@@ -1887,8 +1887,8 @@ count	occurrences	opakovaní
 	Apply these settings to all folders now	Použiť tieto nastavenia na všetky priečinky teraz
 	Folders with settings of their own follow these instead	Priečinky s vlastnými nastaveniami sa namiesto nich budú riadiť týmito
 	Archive now	Archivovať teraz
-	Off: old mail stays where it is until you clean it up.	Vypnuté: stará pošta zostane, kde je, kým ju neupracete.
-	Every {days} days, old mail is archived by each folder's settings.	Každých {days} dní sa stará pošta archivuje podľa nastavení každého priečinka.
+	Off: old mail stays where it is until you clean it up.	Vypnuté: stará pošta zostane, kde je, kým ju nevyčistíte.
+	Every {days} days, old mail is archived by each folder's settings.	Raz za {days} d. sa stará pošta archivuje podľa nastavení každého priečinka.
 	AutoArchive settings…	Nastavenia automatickej archivácie…
 	Don't archive this folder	Tento priečinok nearchivovať
 	Archive it by the default settings	Archivovať podľa predvolených nastavení
@@ -1897,8 +1897,8 @@ count	occurrences	opakovaní
 	months	(mesiace)
 	Folder density	Hustota priečinkov
 	How tightly the folder pane's folders sit	Ako tesne sú priečinky na table priečinkov
-	Spacious	Voľne
-	Medium	Stredne
+	Spacious	Priestranné
+	Medium	Stredné
 	Sort folders A to Z	Zoradiť priečinky od A po Z
 	Work days	Pracovné dni
 	The work week shows these days	Pracovný týždeň zobrazuje tieto dni
@@ -1907,7 +1907,7 @@ count	occurrences	opakovaní
 	Start time	Čas začiatku
 	End time	Čas konca
 	Meeting length	Dĺžka schôdze
-	How long a time free for everyone is looked for	Ako dlho má trvať čas, keď majú všetci voľno
+	How long a time free for everyone is looked for	Aký dlhý spoločný voľný čas sa hľadá
 	Previous free time	Predchádzajúci voľný čas
 	Next free time	Ďalší voľný čas
 	The time before when everyone shown is free, within work hours	Predchádzajúci čas, keď majú všetci zobrazení voľno, v pracovnom čase
@@ -1927,7 +1927,7 @@ count	occurrences	opakovaní
 	Show this group's mail	Zobraziť poštu tejto skupiny
 	Hide this group's mail	Skryť poštu tejto skupiny
 	{heading} ({count}), folded	{heading} ({count}), zbalená
-	Clashes with {event} on your calendar	Prekrýva sa s {event} vo vašom kalendári
+	Clashes with {event} on your calendar	Prekrýva sa s udalosťou {event} vo vašom kalendári
 	Clashes with {n} events on your calendar	Prekrýva sa s udalosťami vo vašom kalendári: {n}
 	In {n} min	O {n} min
 	Line between the appointments and the tasks	Čiara medzi stretnutiami a úlohami
@@ -1935,11 +1935,11 @@ count	occurrences	opakovaní
 	Mark all shown as read	Označiť všetko zobrazené ako prečítané
 	More ways to mark mail read	Ďalšie spôsoby, ako označiť poštu ako prečítanú
 	Nothing else on your calendar then	V tom čase nič iné vo vašom kalendári nie je
-	Right after {event} on your calendar	Hneď po {event} vo vašom kalendári
-	Right before {event} on your calendar	Hneď pred {event} vo vašom kalendári
+	Right after {event} on your calendar	Hneď po udalosti {event} vo vašom kalendári
+	Right before {event} on your calendar	Hneď pred udalosťou {event} vo vašom kalendári
 	{h} h	{h} h
 	Notify of mail in Other too	Upozorňovať aj na poštu v priečinku Ostatné
-	Off, only mail that goes to Focused is announced	Ak je vypnuté, upozorňuje sa len na poštu, ktorá ide do Prioritné
+	Off, only mail that goes to Focused is announced	Vypnuté: upozorňuje sa len na poštu v priečinku Prioritné
 	Copy link	Kopírovať odkaz
 	Add people…	Pridať ľudí…
 	Add people to the group	Pridať ľudí do skupiny
@@ -1977,7 +1977,7 @@ count	occurrences	opakovaní
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Schôdze, ktoré čakajú na vašu odpoveď a ešte nie sú v kalendári. Označené sa pridajú bez odpovede.
 	None: every invitation in the Inbox is in your calendar or answered.	Žiadne: každá pozvánka v Doručenej pošte je v kalendári alebo zodpovedaná.
 	Put in calendar	Pridať do kalendára
-	Still reading {n} messages…	Ešte sa číta správ: {n}…
+	Still reading {n} messages…	Ešte sa čítajú správy: {n}…
 	Sort by	Zoradiť podľa
 	First name	Krstné meno
 	Last name	Priezvisko
@@ -2023,14 +2023,14 @@ count	occurrences	opakovaní
 	Invite…	Pozvať…
 	Name <address>	Meno <adresa>
 	Pick guests from the address book	Vybrať hostí z adresára
-	Someone else goes in your place: they get the invitation to answer, and the organizer is told.	Namiesto vás pôjde niekto iný: dostane pozvánku, aby na ňu odpovedal, a organizátor dostane správu.
+	Someone else goes in your place: they get the invitation to answer, and the organizer is told.	Namiesto vás pôjde niekto iný: dostane pozvánku na odpoveď a organizátor dostane správu.
 	The whole series	Celú sériu
 	This occurrence	Tento výskyt
 	Who goes instead of you	Kto pôjde namiesto vás
 	Who is “{name}”?	Kto je „{name}“?
-	You asked {name} to go in your place.	Požiadali ste {name}, aby šiel namiesto vás.
-	{name} asked you to go in their place.	{name} vás žiada, aby ste šli namiesto neho.
-	{name} asked {delegate} to go in their place.	{name} žiada {delegate}, aby šiel namiesto neho.
+	You asked {name} to go in your place.	Požiadali ste {name} o zastúpenie.
+	{name} asked you to go in their place.	{name} vás žiada o zastúpenie.
+	{name} asked {delegate} to go in their place.	{name} žiada {delegate} o zastúpenie.
 	{name} (delegated to {delegate})	{name} (delegované na {delegate})
 	AI agents	Agenti AI
 	Add MailCraft's MCP server to it: the command mailcraft-cli with the argument mcp	Pridajte doň server MCP aplikácie MailCraft: príkaz mailcraft-cli s argumentom mcp
@@ -2049,7 +2049,7 @@ count	occurrences	opakovaní
 	Run without asking	Spúšťať bez pýtania
 	What AI agents did	Čo urobili agenti AI
 	{n} more waiting	Ďalšie čakajúce: {n}
-	Looked, changed nothing	Pozrel, nič nezmenil
+	Looked, changed nothing	Len čítanie, bez zmien
 	Ran	Spustené
 	You didn't allow it	Nepovolili ste to
 	Didn't run: {why}	Nespustené: {why}
@@ -2058,7 +2058,7 @@ count	occurrences	opakovaní
 	Always allow every command	Vždy povoliť každý príkaz
 	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Stále sa najprv opýta: odosielanie iným ľuďom, kontá a zabezpečenie, web, ukladanie súborov a trvalé odstránenie.
 	Accounts AI agents read	Kontá, ktoré čítajú agenti AI
-	One turned off is left out of all they read, and they can't take pictures of the window	Vypnuté konto je vynechané zo všetkého, čo čítajú, a nemôžu robiť obrázky okna
+	One turned off is left out of all they read, and they can't take pictures of the window	Vypnuté konto je vynechané zo všetkého, čo čítajú, a nemôžu robiť snímky okna
 	… and {n} more characters	… a ďalších {n} znakov
 	A copy installed from MailCraft's releases looks for a newer one and installs it as it closes	Kópia nainštalovaná z vydaní MailCraft hľadá novšiu a nainštaluje ju pri zatvorení
 	A notice under every message sent	Poznámka pod každou odoslanou správou
