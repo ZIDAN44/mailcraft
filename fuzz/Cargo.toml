@@ -21,6 +21,7 @@ bin = [
     { name = "jmap", bench = false, test = false, doc = false, path = "fuzz_targets/jmap.rs" }, # JMAP replies, push events and URLs
     { name = "mime_parse", bench = false, test = false, doc = false, path = "fuzz_targets/mime_parse.rs" }, # raw message sources
     { name = "msg", bench = false, test = false, doc = false, path = "fuzz_targets/pst/msg.rs" }, # Outlook message files (.msg)
+    { name = "office", bench = false, test = false, doc = false, path = "fuzz_targets/office.rs" }, # Word, Excel, PowerPoint and OpenDocument attachments read for their preview
     { name = "pdf", bench = false, test = false, doc = false, path = "fuzz_targets/print/pdf.rs" }, # a message printed: pictures embedded, tables laid out on pages
     { name = "pgp", bench = false, test = false, doc = false, path = "fuzz_targets/crypto/pgp.rs" }, # OpenPGP keys, messages, signatures, PGP/MIME, Autocrypt
     { name = "photo", bench = false, test = false, doc = false, path = "fuzz_targets/photo.rs" }, # photos' EXIF and XMP blocks as they're sent
