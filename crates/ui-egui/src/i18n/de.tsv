@@ -5,7 +5,7 @@
 	  Loading folders…	  Ordner werden geladen…
 	(Top level)	(Oberste Ebene)
 	(no subject)	(kein Betreff)
-	1 attachment	1 Anhang
+	1 attachment	1 Anlage
 	1. List	1. Liste
 	</>	</>
 	Accounts	Konten
@@ -65,7 +65,7 @@
 	Document	Dokument
 	Don't run later rules on mail this one matches	Spätere Regeln nicht auf E-Mails anwenden, auf die diese zutrifft
 	Downloading the message…	Nachricht wird heruntergeladen…
-	Downloading the attachments…	Anhänge werden heruntergeladen…
+	Downloading the attachments…	Anlagen werden heruntergeladen…
 	Draft saved	Entwurf gespeichert
 	[Draft]	[Entwurf]
 	Drafts	Entwürfe
@@ -93,7 +93,7 @@
 	From contains	Absender enthält
 	From {names}	Von {names}
 	Group messages by conversation	Nachrichten nach Unterhaltung gruppieren
-	Has attachments	Hat Anhänge
+	Has attachments	Hat Anlagen
 	Has files	Hat Dateien
 	Heading	Überschrift
 	Hidden from the other recipients	Für die anderen Empfänger nicht sichtbar
@@ -248,7 +248,7 @@
 	Save draft	Entwurf speichern
 	Save draft (Ctrl+S)	Entwurf speichern (Strg+S)
 	Saved in the Outbox: it will be sent when you're back online	Im Postausgang gespeichert: Sie wird gesendet, sobald Sie wieder online sind
-	Saved {n} attachments in {folder}	{n} Anhänge in {folder} gespeichert
+	Saved {n} attachments in {folder}	{n} Anlagen in {folder} gespeichert
 	Saved {path}	Gespeichert: {path}
 	Search folders	Ordner durchsuchen
 	(the rest isn't shown: open the file to see it all)	(der Rest wird nicht angezeigt: Öffnen Sie die Datei, um alles zu sehen)
@@ -375,7 +375,7 @@
 	{a}, {b} and others	{a}, {b} und andere
 	{email} (sample)	{email} (Beispiel)
 	{name} could not be opened: {error}	{name} konnte nicht geöffnet werden: {error}
-	{n} attachments	{n} Anhänge
+	{n} attachments	{n} Anlagen
 	{n} messages in this conversation	{n} Nachrichten in dieser Unterhaltung
 	{n} new messages	{n} neue Nachrichten
 	• List	• Liste
@@ -512,7 +512,7 @@
 	Search people	Kontakte suchen
 	September	September
 	Starts	Beginn
-	Tentative	Vorläufig
+	Tentative	Mit Vorbehalt
 	Week	Woche
 	Your answer:	Ihre Antwort:
 	{from} {month_from} – {to} {month} {year}	{from}. {month_from} – {to}. {month} {year}
@@ -966,7 +966,7 @@ month	May	Mai
 	Sign in with	Anmelden mit
 	NTLM (Secure Password Authentication)	NTLM (gesicherte Kennwortauthentifizierung)
 	No sign-in	Ohne Anmeldung
-	There's no folder to put the attachment in for another app	Es gibt keinen Ordner, in dem der Anhang für eine andere App abgelegt werden kann
+	There's no folder to put the attachment in for another app	Es gibt keinen Ordner, in dem die Anlage für eine andere App abgelegt werden kann
 	Check for updates	Nach Updates suchen
 	Checking…	Wird geprüft…
 	Couldn't check for updates: {error}	Updates konnten nicht gesucht werden: {error}
@@ -1351,8 +1351,8 @@ month	May	Mai
 	Write replies and forwards in a window of their own	Antworten und Weiterleitungen in einem eigenen Fenster schreiben
 	Show Favorites at the top of the folder pane	Favoriten oben im Ordnerbereich zeigen
 	Messages still being sent: {n}. They may not go if MailCraft closes now: wait a moment, or close anyway.	Nachrichten, die noch gesendet werden: {n}. Sie gehen eventuell nicht hinaus, wenn MailCraft jetzt geschlossen wird: kurz warten oder trotzdem schließen.
-	Add meeting invitations to the calendar as tentative when they arrive	Besprechungseinladungen beim Eintreffen als vorläufig in den Kalender eintragen
-	Before they're answered; nothing is sent until you answer	Bevor sie beantwortet sind; nichts wird gesendet, bis du antwortest
+	Add meeting invitations to the calendar as tentative when they arrive	Besprechungseinladungen beim Eintreffen mit Vorbehalt in den Kalender eintragen
+	Before they're answered; nothing is sent until you answer	Bevor sie beantwortet sind; nichts wird gesendet, bis Sie antworten
 	View message source	Nachrichtenquelle anzeigen
 	{n} messages selected	{n} Nachrichten ausgewählt
 	Message source	Nachrichtenquelle
@@ -1434,9 +1434,9 @@ month	May	Mai
 	Remove online meeting	Onlinebesprechung entfernen
 	Add online meeting	Onlinebesprechung hinzufügen
 	Adds {room}: its link as the place, and how to join in the notes	Fügt {room} hinzu: den Link als Ort und in den Notizen, wie man teilnimmt
-	Add your meeting rooms under File › Options › Online meetings	Füge deine Besprechungsräume unter Datei › Optionen › Onlinebesprechungen hinzu
+	Add your meeting rooms under File › Options › Online meetings	Fügen Sie Ihre Besprechungsräume unter Datei › Optionen › Onlinebesprechungen hinzu
 	Choose a room	Raum auswählen
-	Your own meeting rooms (a BigBlueButton, Jitsi or other room's link, and its access code). Add online meeting in an event adds one: its link as the place, and how to join in the notes.	Deine eigenen Besprechungsräume (der Link eines BigBlueButton-, Jitsi- oder anderen Raums und sein Zugangscode). „Onlinebesprechung hinzufügen“ in einem Termin fügt einen hinzu: den Link als Ort und in den Notizen, wie man teilnimmt.
+	Your own meeting rooms (a BigBlueButton, Jitsi or other room's link, and its access code). Add online meeting in an event adds one: its link as the place, and how to join in the notes.	Ihre eigenen Besprechungsräume (der Link eines BigBlueButton-, Jitsi- oder anderen Raums und sein Zugangscode). „Onlinebesprechung hinzufügen“ in einem Termin fügt einen hinzu: den Link als Ort und in den Notizen, wie man teilnimmt.
 	Add an online meeting to all meetings with guests	Allen Besprechungen mit Gästen eine Onlinebesprechung hinzufügen
 	The first room's, as the meeting is made	Die des ersten Raums, wenn die Besprechung erstellt wird
 	access code {code}	Zugangscode {code}
@@ -1444,10 +1444,10 @@ month	May	Mai
 	Add online meeting adds this room unless another is chosen	„Onlinebesprechung hinzufügen“ fügt diesen Raum hinzu, wenn kein anderer gewählt wird
 	Add room	Raum hinzufügen
 	Meeting hosts	Besprechungsserver
-	Links to these servers join a meeting (Teams, Zoom, Google Meet, Webex, BigBlueButton rooms and your rooms' servers already do)	Links zu diesen Servern führen in eine Besprechung (bei Teams, Zoom, Google Meet, Webex, BigBlueButton-Räumen und den Servern deiner Räume schon von selbst)
+	Links to these servers join a meeting (Teams, Zoom, Google Meet, Webex, BigBlueButton rooms and your rooms' servers already do)	Links zu diesen Servern führen in eine Besprechung (bei Teams, Zoom, Google Meet, Webex, BigBlueButton-Räumen und den Servern Ihrer Räume schon von selbst)
 	Dial-in numbers and other lines for the invitation (optional)	Einwahlnummern und weitere Zeilen für die Einladung (optional)
 	Calendar and contacts couldn't be read: changes to them won't be saved	Kalender und Kontakte konnten nicht gelesen werden: Änderungen daran werden nicht gespeichert
-	Your rules couldn't be read: changes to them won't be saved	Deine Regeln konnten nicht gelesen werden: Änderungen daran werden nicht gespeichert
+	Your rules couldn't be read: changes to them won't be saved	Ihre Regeln konnten nicht gelesen werden: Änderungen daran werden nicht gespeichert
 	Snoozed mail couldn't be read: changes to it won't be saved	Zurückgestellte E-Mails konnten nicht gelesen werden: Änderungen daran werden nicht gespeichert
 	What replies waiting in the Outbox answer couldn't be read: that mail may not be marked as answered	Worauf die Antworten im Postausgang antworten, konnte nicht gelesen werden: Diese E-Mails werden möglicherweise nicht als beantwortet markiert
 	Checking your data file	Ihre Datendatei wird geprüft
@@ -1536,9 +1536,9 @@ month	May	Mai
 	{messages} messages in {folders} folders ({time})	{messages} Nachrichten in {folders} Ordnern ({time})
 	{n} attached messages couldn't be read	{n} angehängte Nachrichten konnten nicht gelesen werden
 	{n} attached messages lost some of their files	{n} angehängte Nachrichten haben einige ihrer Dateien verloren
-	{n} attachments couldn't be read	{n} Anhänge konnten nicht gelesen werden
-	{n} attachments were only links to files elsewhere	{n} Anhänge waren nur Verweise auf Dateien an anderer Stelle
-	{n} attachments were too big to bring in	{n} Anhänge waren zu groß für die Übernahme
+	{n} attachments couldn't be read	{n} Anlagen konnten nicht gelesen werden
+	{n} attachments were only links to files elsewhere	{n} Anlagen waren nur Verweise auf Dateien an anderer Stelle
+	{n} attachments were too big to bring in	{n} Anlagen waren zu groß für die Übernahme
 	{n} contacts, calendar items, tasks or notes couldn't be read	{n} Kontakte, Kalenderelemente, Aufgaben oder Notizen konnten nicht gelesen werden
 	{n} folders couldn't be read	{n} Ordner konnten nicht gelesen werden
 	{n} folders of a kind MailCraft has no place for	{n} Ordner einer Art, für die MailCraft keinen Platz hat
@@ -2095,13 +2095,13 @@ count	occurrences	Terminen
 	Fwd: {summary}	WG: {summary}
 	{who} forwarded you this meeting, organized by {organizer}.	{who} hat Ihnen diese Besprechung weitergeleitet, organisiert von {organizer}.
 	{who} asked you to go to this meeting in their place. It's organized by {organizer}.	{who} bittet Sie, stellvertretend an dieser Besprechung teilzunehmen. Sie wird von {organizer} organisiert.
-	Accepted: {summary}	Angenommen: {summary}
-	Tentative: {summary}	Vorläufig: {summary}
-	Declined: {summary}	Abgelehnt: {summary}
+	Accepted: {summary}	Zugesagt: {summary}
+	Tentative: {summary}	Mit Vorbehalt zugesagt: {summary}
+	Declined: {summary}	Abgesagt: {summary}
 	Delegated: {summary}	Delegiert: {summary}
-	{who} accepted the invitation to {summary}.	{who} hat die Einladung zu {summary} angenommen.
-	{who} tentatively accepted the invitation to {summary}.	{who} hat die Einladung zu {summary} vorläufig angenommen.
-	{who} declined the invitation to {summary}.	{who} hat die Einladung zu {summary} abgelehnt.
+	{who} accepted the invitation to {summary}.	{who} hat für {summary} zugesagt.
+	{who} tentatively accepted the invitation to {summary}.	{who} hat für {summary} mit Vorbehalt zugesagt.
+	{who} declined the invitation to {summary}.	{who} hat für {summary} abgesagt.
 	{who} asked {delegate} to go to {summary} in their place.	{who} hat {delegate} gebeten, stellvertretend an {summary} teilzunehmen.
 	New time proposed: {summary}	Neue Zeit vorgeschlagen: {summary}
 	{who} proposes a new time for {summary}: {when}.	{who} schlägt eine neue Zeit für {summary} vor: {when}.
@@ -2138,7 +2138,7 @@ count	occurrences	Terminen
 	(The rest of the message didn't fit in this document.)	(Der Rest der Nachricht passte nicht in dieses Dokument.)
 	Attach files	Dateien anhängen
 	Save as	Speichern unter
-	Save attachments to	Anhänge speichern in
+	Save attachments to	Anlagen speichern in
 	Trust a certificate file	Einer Zertifikatsdatei vertrauen
 	Import categories	Kategorien importieren
 	Open mail file	Maildatei öffnen
