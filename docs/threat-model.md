@@ -128,7 +128,7 @@ reads as it was changed.
   (`MailCraft Files` in Documents) has the permissions the system gives a new folder there.
 - Attachments opened with other apps and their thumbnails stay in the temporary folder, apart
   from a portable copy's and an online-only account's; messages printed (`scratch_dir("print")`)
-  aren't in `SCRATCH`, so they stay in every case.
+  aren't in `SCRATCH`, so they stay in every case (#336).
 - Malware running as the user can do what the user can: read the keychain where the system lets
   it, and the data files.
 
@@ -188,7 +188,7 @@ profile can read the cache.
 | What | Where it's followed |
 |---|---|
 | Data files, search index, settings and log not encrypted on disk | #333 |
-| Printed messages, and outside portable mode attachments opened, left in the temporary folder | (this page) |
+| Printed messages, and outside portable mode attachments opened, left in the temporary folder | #336 |
 | Builds not code-signed | #233, [gaps](gaps.md#4-signed-updates-and-releases) |
 | The browser app's cache not encrypted | (this page) |
 
