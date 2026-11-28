@@ -81,6 +81,7 @@ cd apps/mailcraft-web && trunk serve           # browser: http://127.0.0.1:8774/
 - [Microsoft and Google sign-in](docs/oauth.md)
 - [AI assistants: MailCraft's MCP server](docs/mcp.md)
 - [MailCraft in an organisation: its profile](docs/organisations.md)
+- [What MailCraft keeps safe, from whom, and what's open: its threat model](docs/threat-model.md)
 - [Hosting the web build](packaging/web/README.md)
 
 ## Contribute

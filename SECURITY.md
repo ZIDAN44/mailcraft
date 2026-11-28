@@ -34,3 +34,6 @@ file (`.pst`, `.ost`, `.msg`, `.eml`, `.ics`, `.vcf`), a link or a command:
 
 Crashes from hostile input count, because MailCraft treats every panic as a bug (see
 [Never crash](CLAUDE.md)).
+
+What MailCraft keeps safe, from whom, what the code does about each and what's still open is
+in its [threat model](docs/threat-model.md).
