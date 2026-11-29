@@ -316,6 +316,13 @@ fn operation(shared: &Arc<Mutex<Data>>, doc: &El, routed: String, anchor: String
     }
     let mut d = shared.lock().unwrap();
     d.calls.push(op.name.clone());
+    let mut boxes = Vec::new();
+    op.all("Mailbox", &mut boxes);
+    for address in boxes.iter().filter_map(|b| b.find("EmailAddress")) {
+        if d.others_asked.len() < 10_000 {
+            d.others_asked.push(format!("{} {}", op.name, address.text.trim().to_ascii_lowercase()));
+        }
+    }
     let version = doc.find("RequestServerVersion").and_then(|v| v.attr("Version")).unwrap_or_default().to_string();
     if d.refuses_version(&op.name, &version) {
         drop(d);

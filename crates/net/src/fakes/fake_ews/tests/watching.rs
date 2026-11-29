@@ -294,6 +294,43 @@ fn people_just_opened_dont_wait_for_the_calendars() {
     assert_eq!(sync.events.iter().map(|e| e.event.summary.as_str()).collect::<Vec<_>>(), ["Dana's review"]);
 }
 
+/// Issue #208, still slow in 0.42: a pass asked for by a change made here (an event edited, a
+/// reminder dismissed, Update Folder in the calendar) serves what's asked between its steps too.
+/// It read every calendar with nothing else done, and a group made meanwhile waited for all of it,
+/// a hundred seconds on the reporter's mailbox.
+#[test]
+fn people_just_opened_dont_wait_for_a_pass_asked_for_here() {
+    let mut m = mailbox("watch-asked-pass", &["ana@contoso.example", "ben@contoso.example", "cleo@contoso.example"], |d| {
+        d.pim_slow = Some(Duration::from_millis(400));
+    });
+    until(&m.pool, "the calendars read", |e| matches!(e, Event::DavSynced { .. }));
+    m.pool.submit(Job::SyncDav { account: "watch-asked-pass".into() });
+    let mut pim: Pim = m.store.load_account_doc("watch-asked-pass", PIM_DOC).unwrap();
+    pim.shared.push("dana@contoso.example".into());
+    m.store.save_account_doc("watch-asked-pass", PIM_DOC, &pim).unwrap();
+    m.pool.submit(Job::ReadShared { account: "watch-asked-pass".into(), people: vec!["dana@contoso.example".into()] });
+    let seen = until(&m.pool, "the whole pass", |e| matches!(e, Event::DavSynced { sync, .. } if !sync.people_only));
+    assert!(seen.iter().any(|e| matches!(e, Event::DavSynced { sync, .. } if sync.people_only)), "hers before the pass ended: {seen:?}");
+}
+
+/// Issue #208: a colleague whose calendar is shared for their free/busy time alone, as a company's
+/// usually are, is one ask (its rights were asked first: each ask took a second on a big
+/// Exchange), and isn't asked about again at the next pass, but taken as that.
+#[test]
+fn a_calendar_shared_for_its_times_alone_is_asked_about_once() {
+    let mut m = mailbox("watch-alone", &["erin@contoso.example"], |_| {});
+    until(&m.pool, "the calendars read", |e| matches!(e, Event::DavSynced { .. }));
+    let asked = |m: &Mailbox| m.data.lock().unwrap().others_asked.iter().filter(|a| a.ends_with(" erin@contoso.example")).count();
+    assert_eq!(m.data.lock().unwrap().others_asked, ["FindItem erin@contoso.example"], "her calendar asked for, not its rights");
+    m.pool.submit(Job::SyncDav { account: "watch-alone".into() });
+    let seen = until(&m.pool, "the calendars read again", |e| matches!(e, Event::DavSynced { .. }));
+    assert_eq!(asked(&m), 1, "not asked again");
+    let Some(Event::DavSynced { sync, .. }) = seen.last() else { panic!("{seen:?}") };
+    let erin = mailcraft_model::pim::shared_calendar_id("erin@contoso.example");
+    assert!(sync.calendars.iter().flatten().any(|c| c.id == erin && c.free_busy && c.read_only), "{:?}", sync.calendars);
+    assert!(sync.synced_calendars.contains(&erin));
+}
+
 /// Issue #145: behind a load balancer, the subscription is kept by the mailbox server it was made
 /// on, and the looks go there (affinity asked for, its cookie sent back): a look that reached the
 /// other server was told it wasn't found, twice an hour, and the mail a rule filed meanwhile

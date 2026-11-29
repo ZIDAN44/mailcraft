@@ -241,7 +241,9 @@ fn real_ews_event_moved() {
 /// Issue #208 over Exchange Web Services (grommunio in Docker), run by hand with
 /// `MAILCRAFT_REAL_EWS` and `MAILCRAFT_REAL_EWS_PEOPLE` (two other users of the server): a
 /// calendar group made, its people's calendars are listed in seconds, read on their own, with no
-/// whole calendar pass asked for.
+/// whole calendar pass asked for; and a whole pass after lists them as before. A calendar whose
+/// Default permission is None (set by its owner, an `UpdateFolder` of its `PermissionSet`) is
+/// one shared for its free/busy time alone.
 #[test]
 #[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
 fn real_ews_group_people_come_at_once() {
@@ -266,10 +268,19 @@ fn real_ews_group_people_come_at_once() {
     app.pump(60, "their calendars", |s, e| {
         matches!(e, Event::DavSynced { sync, .. } if sync.people_only) && ids.iter().all(|c| s.pim[&id].calendars.iter().any(|x| &x.id == c))
     });
-    for c in app.s.pim[&id].calendars.iter().filter(|c| ids.contains(&c.id)) {
-        eprintln!("{} free/busy alone: {} read-only: {}", c.name, c.free_busy, c.read_only);
+    let listed = |app: &App| -> Vec<(String, bool, bool)> {
+        let p = &app.s.pim[&id];
+        p.calendars.iter().filter(|c| ids.contains(&c.id)).map(|c| (c.name.clone(), c.free_busy, c.read_only)).collect()
+    };
+    let first = listed(&app);
+    for (name, free_busy, read_only) in &first {
+        eprintln!("{name} free/busy alone: {free_busy} read-only: {read_only}");
     }
     eprintln!("listed after {:?}", began.elapsed());
+    // A whole pass after lists them as before: one shared for its times alone, taken as that
+    // without asking again (issue #208), and one that can be read, read.
+    app.sync_dav(&id);
+    assert_eq!(listed(&app), first);
     let _ = app.s.run("calendar.groupDelete", &json!({"name": "Team 208", "account": id}));
 }
 

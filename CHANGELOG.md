@@ -27,6 +27,7 @@ on GitHub.
 - On Exchange, a meeting you organize shows as yours, accepted, where you're on its guest list (#144), as Outlook puts you there: when the server gave that place no answer, the meeting, a repeating one too, showed as tentative and waiting for your answer. Tried on grommunio.
 - The Day and Schedule views' date heading starts with a capital where the language writes a weekday small (*Понедельник, 30 ноября 2026* in Russian), as the message list's headings do (#206).
 - On Exchange, new mail comes within about half a minute, in any folder (#145): it took four minutes. The look every two minutes started over at whatever MailCraft did meanwhile (a message opened, a colleague's times asked), counted from the end of the full sync and its calendars rather than from when the Inbox was read, and waited for a full sync of many folders. The server is now asked every 30 seconds which folders changed, and those are read then; the Inbox is read every two minutes besides.
+- On Exchange, a new calendar group's people show in seconds while the calendars are being read (#208): a calendar sync begun by a change made here (an event edited, a reminder dismissed, **Update Folder**) held them, and their free/busy times, until it had read every calendar, a minute or two on a big mailbox. A colleague who shares only their free/busy time is asked about once, not twice, and not again at every sync for an hour, so syncs with many colleagues take less time too.
 
 ## 0.43.0 - 2026-11-28
 

@@ -209,6 +209,8 @@ pub struct Data {
     pub pim_slow: Option<std::time::Duration>,
     /// Listing a mail folder but the Inbox takes this long (a big mailbox's full sync).
     pub mail_slow: Option<std::time::Duration>,
+    /// Operations on other people's mailboxes, each as `<operation> <address>`.
+    pub others_asked: Vec<String>,
     /// What came to it and went out, for a test's wait to tell where it stopped
     /// ([`Data::where_it_stopped`]).
     traffic: serving::Traffic,
@@ -280,6 +282,7 @@ impl Default for Data {
             get_events_asked: 0,
             pim_slow: None,
             mail_slow: None,
+            others_asked: Vec::new(),
             traffic: Default::default(),
             next: 0,
         };

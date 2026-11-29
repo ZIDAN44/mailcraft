@@ -521,6 +521,9 @@ struct Worker {
     watch_refused: Option<Instant>,
     /// When that subscription was last asked what changed (or made).
     asked: Option<Instant>,
+    /// Exchange: colleagues whose calendars were found shared for their free/busy time alone, by
+    /// address, and when (issue #208: asked again at every pass, a second each).
+    times_alone: HashMap<String, Instant>,
     /// An Exchange account's calendars and contacts are being read, a step at a time: a Send /
     /// Receive between two steps reads the mail, not them again.
     in_pim: bool,
@@ -665,6 +668,7 @@ impl Worker {
             ews_watch: None,
             watch_refused: None,
             asked: None,
+            times_alone: HashMap::new(),
             in_pim: false,
             search,
             dav_digest: None,
@@ -730,7 +734,14 @@ impl Worker {
                 continue;
             }
             if let Some(job) = self.queue.pop_front() {
-                self.handle(job);
+                // A calendar sync asked for here (a change made, Update Folder) serves what's
+                // asked between its steps, as a full sync's does (issue #208: a calendar group
+                // made meanwhile waited for the whole of it, a hundred seconds on Exchange).
+                if matches!(job, Job::SyncDav { .. }) {
+                    self.sync_dav(Some(&rx));
+                } else {
+                    self.handle(job);
+                }
                 continue;
             }
             if let Some(key) = self.rest.pop_front() {
