@@ -21,9 +21,18 @@ fn the_window_wakes_when_a_message_shown_is_due_to_be_read() {
     a.session.selection = vec![key.clone()];
     a.run("mail.markUnread", json!({}));
     a.run("view.readingOptions", json!({"markRead": true, "when": "shown", "after": 2}));
-    // Until nothing animates any more.
+    // Until nothing animates any more, and the work on threads of its own that wakes it at once
+    // (fonts, the search's index of the mail's text) is done: waited for, not counted in frames,
+    // as a busy computer (a full test run) took longer than 200 frames for it.
     let settled = |ctx: &egui::Context, a: &mut MailApp| {
-        (0..200).map(|_| wakes_in(ctx, a)).find(|d| *d > std::time::Duration::from_millis(500)).unwrap_or_default()
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        loop {
+            let d = wakes_in(ctx, a);
+            if d > std::time::Duration::from_millis(500) || std::time::Instant::now() >= end {
+                return d;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
     };
     let idle = settled(&ctx, &mut a);
     a.session.open_message(&key);

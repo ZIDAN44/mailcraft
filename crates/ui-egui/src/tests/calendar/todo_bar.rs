@@ -121,10 +121,20 @@ fn clicks_in_the_bar_go_where_outlooks_do() {
 
     // Its flag, at the row's end, marks it complete: off the list.
     let row = in_bar(&ctx, &mut a, "Shot list v2", edge);
-    click(&ctx, &mut a, egui::pos2(SIZE.x - 8.0 - 13.0, row.center().y));
+    let flag = egui::pos2(SIZE.x - 8.0 - 13.0, row.center().y);
+    click(&ctx, &mut a, flag);
     settle(&ctx, &mut a);
-    let shown: Vec<String> = drawn(&ctx, &mut a, SIZE).into_iter().map(|(s, _)| s).collect();
-    assert!(!shown.iter().any(|s| s == "Shot list v2"), "marked complete, it's off the list");
+    let all = drawn(&ctx, &mut a, SIZE);
+    let shown: Vec<String> = all.iter().map(|(s, _)| s.clone()).collect();
+    // Failed once in a full run and never alone (36 runs): say what's needed to tell why.
+    let still = a.session.todo_items().into_iter().filter(|i| i.title == "Shot list v2").count();
+    let bar: Vec<_> = all.iter().filter(|(_, r)| r.left() >= edge).collect();
+    assert!(
+        !shown.iter().any(|s| s == "Shot list v2"),
+        "marked complete, it's off the list: clicked {flag:?} on the row at {row:?}; in the task list {still} time(s); \
+         marks still to write: {}; the bar: {bar:?}",
+        a.session.store.as_ref().is_some_and(|s| s.marks_waiting_for("sample", None))
+    );
     assert!(shown.iter().any(|s| s == "Storyboard review on Thursday"));
 
     // The 15th of the month shown: its events under it, the mail kept on screen (issue #154).
