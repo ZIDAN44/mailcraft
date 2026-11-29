@@ -49,6 +49,7 @@ on GitHub.
 - On the File page, the rail is as wide as its longest name in every language, as far as the window leaves room: in Russian, Options' *Конфиденциальность и безопасность* was cut off at its edge. A name that still doesn't fit ends in "…" and shows whole when pointed at (#340).
 - On the File page, the rail scrolls in a short window: with Options open, **About**, **Exit** and Options' last parts were past the window's bottom, out of reach.
 - In Arabic and Hebrew, the File page's rail is at the window's right, its icons and names from its right edge, as the folder pane is: it stayed at the left, its names against its left edge.
+- On Exchange, one occurrence of a repeating event deleted in MailCraft is deleted on the server too, as Outlook deletes it: it was taken out of MailCraft's copy alone, so Outlook on the web and phones still showed it, and the next sync brought it back. Tried on grommunio.
 
 ## 0.43.0 - 2026-11-28
 

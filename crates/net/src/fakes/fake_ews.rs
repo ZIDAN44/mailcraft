@@ -178,6 +178,8 @@ pub struct Data {
     pub unsettable: Vec<String>,
     /// The fields each change of an appointment set or took off, in order.
     pub appointment_changes: Vec<Vec<String>>,
+    /// Occurrences deleted from their series: the series and the occurrence's number.
+    pub occurrences_deleted: Vec<(String, usize)>,
     /// The mailbox's limits, in KB (where it can't send, can't receive, and is warned), said on
     /// its root folder, with every folder's size; `None`: neither said (issue #143).
     pub quota_kb: Option<[i64; 3]>,
@@ -270,6 +272,7 @@ impl Default for Data {
             field_refusals: Vec::new(),
             unsettable: Vec::new(),
             appointment_changes: Vec::new(),
+            occurrences_deleted: Vec::new(),
             quota_kb: None,
             rules: Vec::new(),
             outlook_rules: false,
@@ -619,6 +622,7 @@ mod availability;
 mod directory;
 mod folders;
 mod items;
+mod meetings;
 mod oof;
 mod refusing;
 mod reminders;

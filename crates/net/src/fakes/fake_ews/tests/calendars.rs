@@ -313,3 +313,43 @@ fn a_changed_occurrence_is_changed_without_a_rule() {
     let changes = server.data.lock().unwrap().appointment_changes.clone();
     assert!(!changes.iter().flatten().any(|f| f == "calendar:Recurrence"), "{changes:?}");
 }
+
+/// A weekly series on Mondays from 5 October 2026, `S1` on the server, with `extra` (XML) in it.
+fn weekly(d: &mut Data, cal: &str, extra: &str) {
+    let series = parse(&format!(
+        "<t:CalendarItem><t:Subject>Weekly review</t:Subject><t:UID>weekly-1</t:UID>\
+         <t:Start>2026-10-05T09:00:00Z</t:Start><t:End>2026-10-05T10:00:00Z</t:End>\
+         <t:CalendarItemType>RecurringMaster</t:CalendarItemType>{extra}\
+         <t:Recurrence><t:WeeklyRecurrence><t:Interval>1</t:Interval><t:DaysOfWeek>Monday</t:DaysOfWeek></t:WeeklyRecurrence>\
+         <t:NoEndRecurrence><t:StartDate>2026-10-05Z</t:StartDate></t:NoEndRecurrence></t:Recurrence></t:CalendarItem>"
+    ));
+    d.pim.push(PimItem::new("S1", cal, series.kids[0].clone()));
+}
+
+/// One occurrence of a series deleted here is deleted on the server, as its series' occurrence
+/// of that number (`OccurrenceItemId`), as Outlook deletes it: it was taken out here alone (an
+/// exception of the series' copy here, which no change sent says), and the next sync brought it
+/// back. Sent again, nothing more is asked: the server has it taken out.
+#[test]
+fn an_occurrence_deleted_here_is_deleted_on_exchange() {
+    let (mut d, cal, _) = mailbox();
+    weekly(&mut d, &cal, "");
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let t = |s: &str| mailcraft_jmap::utc_date(s).unwrap();
+    let read = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let mut pim = Pim { events: read.events.clone(), ..Default::default() };
+    let series = pim.events.iter_mut().find(|e| e.event.uid == "weekly-1").expect("the series");
+    series.event.exdates.push(t("2026-10-19T09:00:00Z"));
+    series.dirty = true;
+
+    let sync = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(server.data.lock().unwrap().occurrences_deleted, [("S1".to_string(), 3)]);
+    let back = sync.events.iter().find(|e| e.event.uid == "weekly-1").expect("the series, read again");
+    assert_eq!(back.event.exdates, [t("2026-10-19T09:00:00Z")], "taken out on the server");
+
+    let again = crate::ews_pim::sync(&c, &pim, 1_792_000_200).unwrap();
+    assert!(again.errors.is_empty(), "{:?}", again.errors);
+    assert_eq!(server.data.lock().unwrap().occurrences_deleted.len(), 1, "asked once");
+}

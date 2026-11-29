@@ -88,6 +88,13 @@ impl Data {
     pub(super) fn get_item(&self, op: &El) -> Vec<String> {
         let mime = op.find("IncludeMimeContent").is_some_and(|m| m.text == "true");
         let mut out = Vec::new();
+        // An occurrence named by its series and number.
+        for o in op.child("ItemIds").map(|i| i.children("OccurrenceItemId").collect::<Vec<_>>()).unwrap_or_default() {
+            out.push(match super::meetings::named(o) {
+                Some((master, n)) => self.get_occurrence(&master, n),
+                None => err("ErrorInvalidRequest"),
+            });
+        }
         for id in ids(op.child("ItemIds")) {
             if self.pim.iter().any(|p| p.id == id && self.unrouted(&p.folder)) {
                 out.push(err("ErrorItemNotFound"));
@@ -277,10 +284,22 @@ impl Data {
 
     pub(super) fn delete_item(&mut self, op: &El) -> Vec<String> {
         let mut out = Vec::new();
+        // An occurrence named by its series and number: deleted from its series.
+        for o in op.child("ItemIds").map(|i| i.children("OccurrenceItemId").cloned().collect::<Vec<_>>()).unwrap_or_default() {
+            out.push(match super::meetings::named(&o) {
+                Some((master, n)) => self.delete_occurrence(&master, n),
+                None => err("ErrorInvalidRequest"),
+            });
+        }
         for id in ids(op.child("ItemIds")) {
             // Not an id of Exchange's at all: one starting `MALFORMED`, or none.
             if id.is_empty() || id.starts_with("MALFORMED") {
                 out.push(err(if id.is_empty() { "ErrorInvalidIdEmpty" } else { "ErrorInvalidIdMalformed" }));
+                continue;
+            }
+            // An occurrence's own id (as `GetItem` of one gives it).
+            if let Some(r) = self.delete_occurrence_by_id(&id) {
+                out.push(r);
                 continue;
             }
             if !self.may_change(&id) {

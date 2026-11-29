@@ -110,6 +110,36 @@ fn real_ews_changes_go_as_what_changed() {
     }
 }
 
+/// One occurrence of a series deleted here (taken out of its copy here) is deleted on the
+/// server, by its series and number: it came back with the next sync.
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_an_occurrence_deleted_here_stays_deleted() {
+    let Some((url, user, password)) = server() else {
+        eprintln!("MAILCRAFT_REAL_EWS not set: skipped");
+        return;
+    };
+    let c = Client::connect(&url, &user, &password, &user).unwrap();
+    let series = make_series(&c, "Series one gone", "");
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let third = mailcraft_jmap::utc_date("2026-12-21T09:00:00Z").unwrap();
+        let mut parts = parts_of(&c, "Series one gone");
+        let [master] = &mut parts[..] else { panic!("{parts:?}") };
+        master.event.exdates.push(third);
+        master.dirty = true;
+        let sync = crate::ews_pim::sync(&c, &Pim { events: parts, ..Default::default() }, 1_792_000_100).unwrap();
+        assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+        let after = parts_of(&c, "Series one gone");
+        let [master] = &after[..] else { panic!("{after:?}") };
+        eprintln!("taken out: {:?}", master.event.exdates);
+        assert_eq!(master.event.exdates, [third]);
+    }));
+    delete(&c, &series);
+    if let Err(e) = result {
+        std::panic::resume_unwind(e);
+    }
+}
+
 /// Issue #144: a meeting the user organizes, with them on its guest list (as Outlook lists the
 /// organizer), comes accepted for them: grommunio gives that place no answer at all, and it was
 /// drawn as one waiting for their answer ("No answer yet", tentative), though the meeting is

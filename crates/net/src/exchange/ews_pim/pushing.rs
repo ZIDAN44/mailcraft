@@ -7,11 +7,14 @@ use super::*;
 /// Exchange deletes no task without it ("AffectedTaskOccurrences attribute is required for Task
 /// items", issue #230), and the others take it.
 fn delete(c: &Client, id: &str) -> Result<()> {
-    c.call_one(&format!(
-        "<m:DeleteItem DeleteType=\"MoveToDeletedItems\" SendMeetingCancellations=\"SendToNone\" AffectedTaskOccurrences=\"AllOccurrences\"><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:DeleteItem>",
-        esc(id)
-    ))
-    .map(drop)
+    c.call_one(&deletion(&format!("<t:ItemId Id=\"{}\"/>", esc(id)))).map(drop)
+}
+
+/// A `DeleteItem` of `target` (an `ItemId`, or an `OccurrenceItemId`), as [`delete`] asks it.
+fn deletion(target: &str) -> String {
+    format!(
+        "<m:DeleteItem DeleteType=\"MoveToDeletedItems\" SendMeetingCancellations=\"SendToNone\" AffectedTaskOccurrences=\"AllOccurrences\"><m:ItemIds>{target}</m:ItemIds></m:DeleteItem>"
+    )
 }
 
 /// What was deleted here, deleted there (in someone else's calendar when it was in theirs): one
@@ -54,7 +57,7 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
         };
         let r = in_calendar(c, &e.calendar, || {
             if let Some(occurrence) = &occurrence {
-                update(c, occurrence, &e.event, &fields)
+                update(c, occurrence, &e.event, &fields).map(|r| (r.id, r.key))
             } else if e.href.is_empty() {
                 let body: String = fields.iter().map(|(_, x)| x.as_str()).collect();
                 c.call_one(&format!(
@@ -65,6 +68,7 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                 .map(|m| id_and_key(m.find("ItemId")))
             } else {
                 update(c, &format!("<t:ItemId Id=\"{}\"/>", esc(&e.href)), &e.event, &fields)
+                    .and_then(|r| take_out_occurrences(c, &e.href, &e.event, r.taken_out.as_deref()).map(|()| (r.id, r.key)))
                     .map(|(id, key)| (if id.is_empty() { e.href.clone() } else { id }, key))
             }
         });
@@ -94,24 +98,60 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
 /// changed. Every field went, those not changed too: an answer or a reminder set here rewrote the
 /// series' rule and times, which Exchange won't let be set on some items (issue #312), and a rule
 /// set again makes the series anew, without its changed occurrences (grommunio). The
-/// server's copy can't be read: every field, as before. Nothing to change: nothing sent. Its id
-/// and change key.
-fn update(c: &Client, target: &str, e: &CalEvent, fields: &[(&'static str, String)]) -> Result<(String, String)> {
+/// server's copy can't be read: every field, as before. Nothing to change: nothing sent.
+fn update(c: &Client, target: &str, e: &CalEvent, fields: &[(&'static str, String)]) -> Result<Updated> {
     let theirs = server_copy(c, target);
-    let (updates, names) = event_updates(e, fields, theirs.as_ref().and_then(|t| appointment(t, None)).as_ref());
+    let before = theirs.as_ref().and_then(|t| appointment(t, None));
+    let (updates, names) = event_updates(e, fields, before.as_ref());
+    // A rule set again makes the series anew, none of its occurrences taken out.
+    let taken_out = before.map(|b| b.exdates).filter(|_| !names.contains(&"Recurrence"));
     if names.is_empty() {
-        return Ok(id_and_key(theirs.as_ref().and_then(|t| t.child("ItemId"))));
+        let (id, key) = id_and_key(theirs.as_ref().and_then(|t| t.child("ItemId")));
+        return Ok(Updated { id, key, taken_out });
     }
     c.call_one(&format!(
         "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\" SendMeetingInvitationsOrCancellations=\"SendToNone\"><m:ItemChanges>\
          <t:ItemChange>{target}<t:Updates>{updates}</t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>"
     ))
-    .map(|m| id_and_key(m.find("ItemId")))
+    .map(|m| {
+        let (id, key) = id_and_key(m.find("ItemId"));
+        Updated { id, key, taken_out }
+    })
     .inspect_err(|x| {
         // What kind of item, and what was sent: the notice says the appointment's title alone.
         let kind = theirs.as_ref().and_then(|t| t.text_of("CalendarItemType")).map_or("unknown", str::trim);
         log::warn!("an appointment's change not sent (a {kind} item; sent {}): {x}", names.join(", "));
     })
+}
+
+/// An appointment changed ([`update`]): its id and change key, and the occurrences its server
+/// copy has taken out after the change (`None`: not known).
+struct Updated {
+    id: String,
+    key: String,
+    taken_out: Option<Vec<i64>>,
+}
+
+/// The occurrences taken out of the series `e` here (its `EXDATE`s, a deleted or declined one)
+/// that the server's copy still has (`theirs`: those it has taken out; `None`, not known), deleted
+/// there as Outlook deletes one occurrence: by the series' item `master` and the occurrence's
+/// number (`OccurrenceItemId`). Kept here alone, the next sync brought them back. One the server
+/// has taken out already, or that its series doesn't have, has nothing left to do.
+fn take_out_occurrences(c: &Client, master: &str, e: &CalEvent, theirs: Option<&[i64]>) -> Result<()> {
+    if e.recurrence_id.is_some() || e.rrule.is_none() {
+        return Ok(());
+    }
+    for &at in e.exdates.iter().filter(|at| !theirs.is_some_and(|t| t.contains(at))) {
+        let Some(n) = mailcraft_model::ical::occurrence_number(e, at) else { continue };
+        let target = format!("<t:OccurrenceItemId RecurringMasterId=\"{}\" InstanceIndex=\"{n}\"/>", esc(master));
+        let Some(m) = crate::ews::into_messages(c.call(&deletion(&target))?).into_iter().next() else { continue };
+        let done = ["ErrorCalendarOccurrenceIsDeletedFromRecurrence", "ErrorCalendarOccurrenceIndexIsOutOfRecurrenceRange"];
+        if m.text_of("ResponseCode").is_some_and(|code| done.contains(&code.trim())) {
+            continue;
+        }
+        crate::ews::check_message(&m)?;
+    }
+    Ok(())
 }
 
 /// The appointment `target` as the server has it now (its fields as a sync reads them); `None`
