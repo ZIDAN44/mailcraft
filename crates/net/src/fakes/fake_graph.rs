@@ -85,6 +85,9 @@ pub struct Data {
     /// Once a request whose target holds the first is answered, the token taken becomes the
     /// second: one running out, or revoked, in the middle of a sync.
     pub token_after: Option<(String, String)>,
+    /// The first request whose target holds a text, held unanswered until the test lets it go,
+    /// its token looked at after ([`crate::fake::Hold::on`]).
+    pub hold_on: Option<crate::fake::Hold>,
     /// The organisation's directory (issue #9): (name, address), searched through `/users` and
     /// `/me/people`.
     pub directory: Vec<(String, String)>,
@@ -410,6 +413,10 @@ pub fn serve(data: Data) -> Server {
         for conn in l.incoming() {
             let Ok(mut s) = conn else { continue };
             let Some(r) = s.try_clone().ok().and_then(|c| http::read_request(&mut BufReader::new(c))) else { continue };
+            let held = shared.lock().unwrap().hold_on.take_if(|h| h.holds(&r.target));
+            if let Some(held) = held {
+                held.wait();
+            }
             let (bearer, directory_bearer) = {
                 let d = shared.lock().unwrap();
                 (format!("Bearer {}", d.token.clone().unwrap_or_else(|| TOKEN.into())), d.directory_token.clone().map(|t| format!("Bearer {t}")))

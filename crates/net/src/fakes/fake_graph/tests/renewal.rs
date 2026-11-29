@@ -111,6 +111,39 @@ fn a_renewed_token_refused_after_it_worked_is_renewed_again() {
     r.end_signing_in_again(4);
 }
 
+/// Test failures under load, and what they brought to light: a token renewed for one request (a
+/// look for new mail; every 300 ms in a full run then), and a sync of the folder asked for
+/// meanwhile, which went next, on the new connection. A renewed token was cleared for another
+/// renewal only once the folders were listed, which that sync doesn't do: refused before it was
+/// done (as the Inbox was counted, or its new message downloaded once the list was written), the
+/// token the server had just signed in with was taken for a fresh one refused, and the account
+/// asked to be signed in again, the refresh token never tried. A token the server signed in
+/// with, refused after, is renewed again.
+#[test]
+fn a_renewed_token_refused_in_a_sync_asked_for_meanwhile_is_renewed_again() {
+    for (id, refused_at) in [("test-graph-renew-asked-listed", "/$value"), ("test-graph-renew-asked", "?$select=totalItemCount")] {
+        let mut r = renewing(id, &[T1, T2, T3, REFUSED]);
+        r.server.data.lock().unwrap().deliver(&r.inbox, &mail("After", "m2"), false, "2024-05-06T10:00:00Z");
+        // A sync's first request held while the server stops taking t1, and another sync of the
+        // Inbox asked for: the refusal renews the token, and that sync goes next.
+        let (hold, holding) = crate::fake::Hold::on(&format!("{}/messages?", r.inbox));
+        r.server.data.lock().unwrap().hold_on = Some(hold);
+        r.sync();
+        holding.came();
+        r.server.data.lock().unwrap().token = Some("t2".into());
+        r.sync();
+        // That sync, signed in with t2, held where t2 runs out.
+        let (hold, running_out) = crate::fake::Hold::on(refused_at);
+        r.server.data.lock().unwrap().hold_on = Some(hold);
+        holding.go(crate::fake::LetGo::Answer);
+        running_out.came();
+        r.server.data.lock().unwrap().token = Some("t3".into());
+        running_out.go(crate::fake::LetGo::Answer);
+        r.without_signing_in(&format!("downloaded, t2 refused at {refused_at}"), |r| r.has("After", true));
+        r.end_signing_in_again(4);
+    }
+}
+
 /// Test hang, and what it brought to light: a renewal the sign-in service failed (busy, down or
 /// throttling: HTTP 503, 500, 429, or `temporarily_unavailable` with a 400), or whose connection
 /// dropped with no answer, was taken for the refresh token refused, and the account asked to be

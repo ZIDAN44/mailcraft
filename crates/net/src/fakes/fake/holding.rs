@@ -36,6 +36,17 @@ impl Hold {
         let (go_tx, go_rx) = channel();
         (Hold { text: text.to_string(), came: came_tx, go: go_rx }, Holding { came: came_rx, go: go_tx })
     }
+
+    /// Whether `request` is the one held: another fake server's (Graph's) holds as this one does.
+    pub(crate) fn holds(&self, request: &str) -> bool {
+        request.contains(self.text.as_str())
+    }
+
+    /// Say the held request has come, and wait until the test lets it go (or drops its side).
+    pub(crate) fn wait(self) {
+        let _ = self.came.send(());
+        let _ = self.go.recv();
+    }
 }
 
 impl Holding {
