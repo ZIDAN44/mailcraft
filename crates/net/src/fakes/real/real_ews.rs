@@ -219,6 +219,128 @@ fn real_ews_inbox_rules() {
     assert_eq!(after.unwrap().rules.len(), before.rules.len(), "gone again");
 }
 
+/// Issue #214 on a real server: rules as Outlook makes them (from people, sent to people, several
+/// words) are made on the server as another program would, read as MailCraft's own, and edited:
+/// a person changed, the other kept as the server wrote them. Deleted at the end; any rules
+/// already there are left as they are.
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_rules_made_in_outlook() {
+    use mailcraft_model::organize::{Condition, ServerRule, ServerRuleOp, ServerRules};
+    let Some((url, user, password)) = server() else {
+        eprintln!("MAILCRAFT_REAL_EWS not set: skipped");
+        return;
+    };
+    let domain = user.split('@').nth(1).unwrap_or("ews.test").to_string();
+    let c = crate::ews::Client::connect(&url, &user, &password, &user).unwrap();
+    let address = |name: &str, who: &str| {
+        format!("<t:Address><t:Name>{name}</t:Name><t:EmailAddress>{who}@{domain}</t:EmailAddress><t:RoutingType>SMTP</t:RoutingType></t:Address>")
+    };
+    let made = [
+        (
+            "MailCraft people",
+            format!("<t:FromAddresses>{}{}</t:FromAddresses>", address("Ann Lowe", "ann"), address("Bob Hart", "bob")),
+            "<t:MoveToFolder><t:DistinguishedFolderId Id=\"junkemail\"/></t:MoveToFolder><t:StopProcessingRules>true</t:StopProcessingRules>",
+        ),
+        (
+            "MailCraft words",
+            "<t:ContainsSubjectStrings><t:String>mc-order</t:String><t:String>mc-shipped</t:String></t:ContainsSubjectStrings>".into(),
+            "<t:MarkAsRead>true</t:MarkAsRead>",
+        ),
+        (
+            "MailCraft sent to",
+            format!(
+                "<t:ContainsSubjectStrings><t:String>mc-invoice</t:String></t:ContainsSubjectStrings><t:SentToAddresses>{}</t:SentToAddresses>",
+                address("Bob Hart", "bob")
+            ),
+            "<t:MarkAsRead>true</t:MarkAsRead>",
+        ),
+    ];
+    let ops: String = made
+        .iter()
+        .map(|(name, conditions, actions)| {
+            format!(
+                "<t:CreateRuleOperation><t:Rule><t:DisplayName>{name}</t:DisplayName><t:Priority>1</t:Priority><t:IsEnabled>true</t:IsEnabled>\
+                 <t:Conditions>{conditions}</t:Conditions><t:Actions>{actions}</t:Actions></t:Rule></t:CreateRuleOperation>"
+            )
+        })
+        .collect();
+    let answer = c
+        .call(&format!(
+            "<m:UpdateInboxRules><m:RemoveOutlookRuleBlob>true</m:RemoveOutlookRuleBlob><m:Operations>{ops}</m:Operations></m:UpdateInboxRules>"
+        ))
+        .unwrap();
+    eprintln!("made: {}", answer.write("x"));
+
+    let store = crate::fake::store("real-ews-outlook-rules");
+    let mut pool = Pool::new(store, std::sync::Arc::new(MemoryCredentials::default()));
+    let account = AccountConfig { id: "x1".into(), email: user.clone(), username: user.clone(), ews: Some(url), ..Default::default() };
+    pool.submit(Job::Start { account, password: Some(Secret(password)) });
+    let wait = |pool: &mut Pool, what: &str, f: &dyn Fn(&Event) -> bool| -> Event {
+        let end = Instant::now() + Duration::from_secs(300);
+        while Instant::now() < end {
+            if let Some(e) = pool.wait(Duration::from_millis(100))
+                && f(&e)
+            {
+                return e;
+            }
+        }
+        panic!("no {what}");
+    };
+    wait(&mut pool, "online", &|e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    let rules = |pool: &mut Pool, job: Job| -> (Option<ServerRules>, Option<String>) {
+        pool.submit(job);
+        match wait(pool, "the rules", &|e| matches!(e, Event::ServerRules { .. })) {
+            Event::ServerRules { rules, error, .. } => (rules, error),
+            other => panic!("{other:?}"),
+        }
+    };
+    let (read, error) = rules(&mut pool, Job::GetServerRules { account: "x1".into() });
+    assert_eq!(error, None);
+    let read = read.expect("the server's rules");
+    for r in &read.rules {
+        eprintln!("{}: {:?}\n  {}", r.name, r.rule.as_ref().map(|r| (&r.conditions, r.match_all, &r.actions)), r.raw);
+    }
+    let find = |rules: &ServerRules, name: &str| rules.rules.iter().find(|r| r.name == name).cloned().unwrap_or_else(|| panic!("{name} isn't there"));
+    let people = find(&read, "MailCraft people");
+    let rule = people.rule.clone().expect("from people: said as MailCraft's own");
+    let (ann, bob) = (format!("ann@{domain}"), format!("bob@{domain}"));
+    assert_eq!((rule.conditions.clone(), rule.match_all), (vec![Condition::From(ann.clone()), Condition::From(bob.clone())], false));
+    let words = find(&read, "MailCraft words").rule.expect("several words: said as MailCraft's own");
+    assert_eq!((words.conditions, words.match_all), (vec![Condition::Subject("mc-order".into()), Condition::Subject("mc-shipped".into())], false));
+    let sent_to = find(&read, "MailCraft sent to").rule.expect("sent to people: said as MailCraft's own");
+    assert_eq!(sent_to.conditions, [Condition::Subject("mc-invoice".into()), Condition::To(bob.clone())]);
+
+    // Ann changed for Carol: Bob kept as the server wrote him.
+    let bob_was = {
+        let raw = crate::ews::parse(&people.raw);
+        raw.find("FromAddresses").and_then(|f| f.kids.get(1)).map(|a| a.write("t")).expect("Bob as the server has him")
+    };
+    let mut changed = rule.clone();
+    changed.conditions[0] = Condition::From(format!("carol@{domain}"));
+    let now = ServerRule { rule: Some(changed.clone()), ..people.clone() };
+    let (after, error) = rules(
+        &mut pool,
+        Job::SetServerRules {
+            account: "x1".into(),
+            ops: vec![ServerRuleOp::Set { was: people, now }],
+            drop_outlook_list: false,
+            keywords: Vec::new(),
+        },
+    );
+    assert_eq!(error, None);
+    let after = after.unwrap();
+    let people = find(&after, "MailCraft people");
+    eprintln!("changed: {}", people.raw);
+    assert_eq!(people.rule.as_ref().map(|r| (r.conditions.clone(), r.match_all)), Some((changed.conditions, false)));
+    assert!(people.raw.contains(&bob_was), "Bob kept as he was: {}", people.raw);
+
+    let ops = ["MailCraft people", "MailCraft words", "MailCraft sent to"].map(|n| ServerRuleOp::Delete { was: find(&after, n) }).to_vec();
+    let (gone, error) = rules(&mut pool, Job::SetServerRules { account: "x1".into(), ops, drop_outlook_list: false, keywords: Vec::new() });
+    assert_eq!(error, None);
+    assert!(gone.unwrap().rules.iter().all(|r| !r.name.starts_with("MailCraft ")), "gone again");
+}
+
 /// Free/busy times (issue #140) from a real availability service: an answer for each person
 /// asked about, in order, whatever the server makes of them (what it can't give is said per
 /// person, never a failure of the whole). Printed for a look.

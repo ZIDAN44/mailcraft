@@ -444,16 +444,40 @@ pub struct RuleForm {
     pub server: Option<ServerTarget>,
 }
 
-/// What the editor shows of a rule: its first condition and its first action.
+/// The texts of a rule that looks for any of several of one kind (a rule made in Outlook from
+/// several people, or with several words, issue #214), and that kind.
+fn any_of(r: &Rule) -> Option<(RuleTest, Vec<&str>)> {
+    if r.match_all || r.conditions.len() < 2 {
+        return None;
+    }
+    let mut test = None;
+    let mut texts = Vec::new();
+    for c in &r.conditions {
+        let (kind, text) = match c {
+            Condition::From(t) => (RuleTest::From, t),
+            Condition::To(t) => (RuleTest::To, t),
+            Condition::Subject(t) => (RuleTest::Subject, t),
+            Condition::AnyText(t) => (RuleTest::AnyText, t),
+            Condition::ListId(t) => (RuleTest::ListId, t),
+            Condition::HasAttachment | Condition::Bulk => return None,
+        };
+        if *test.get_or_insert(kind) != kind {
+            return None;
+        }
+        texts.push(text.as_str());
+    }
+    Some((test?, texts))
+}
+
+/// Between the texts of a rule that looks for any of several, as the editor shows them.
+const ANY_OF: &str = "; ";
+
+/// What the editor shows of a rule: its first condition (all its texts, separated by ";", when
+/// it looks for any of several of one kind) and its first action.
 fn shown(r: &Rule) -> (RuleTest, String, RuleDo, String) {
-    let (test, text) = match r.conditions.first() {
-        Some(Condition::From(t)) => (RuleTest::From, t.clone()),
-        Some(Condition::To(t)) => (RuleTest::To, t.clone()),
-        Some(Condition::Subject(t)) => (RuleTest::Subject, t.clone()),
-        Some(Condition::AnyText(t)) => (RuleTest::AnyText, t.clone()),
-        Some(Condition::HasAttachment) => (RuleTest::HasAttachment, String::new()),
-        Some(Condition::ListId(t)) => (RuleTest::ListId, t.clone()),
-        Some(Condition::Bulk) | None => (RuleTest::Bulk, String::new()),
+    let (test, text) = match (any_of(r), r.conditions.first()) {
+        (Some((test, texts)), _) => (test, texts.join(ANY_OF)),
+        (None, first) => shown_condition(first),
     };
     let (action, target) = match r.actions.first() {
         Some(RuleAction::MoveTo(f)) | Some(RuleAction::MoveToAccount { folder: f, .. }) => (RuleDo::MoveTo, f.clone()),
@@ -465,6 +489,19 @@ fn shown(r: &Rule) -> (RuleTest, String, RuleDo, String) {
         Some(RuleAction::Pin) | None => (RuleDo::Pin, String::new()),
     };
     (test, text, action, target)
+}
+
+/// What the editor shows of one condition.
+fn shown_condition(c: Option<&Condition>) -> (RuleTest, String) {
+    match c {
+        Some(Condition::From(t)) => (RuleTest::From, t.clone()),
+        Some(Condition::To(t)) => (RuleTest::To, t.clone()),
+        Some(Condition::Subject(t)) => (RuleTest::Subject, t.clone()),
+        Some(Condition::AnyText(t)) => (RuleTest::AnyText, t.clone()),
+        Some(Condition::HasAttachment) => (RuleTest::HasAttachment, String::new()),
+        Some(Condition::ListId(t)) => (RuleTest::ListId, t.clone()),
+        Some(Condition::Bulk) | None => (RuleTest::Bulk, String::new()),
+    }
 }
 
 /// The account the folder of `r`'s move is in: the one it names, else the rule's own.
@@ -500,16 +537,19 @@ impl RuleForm {
         if self.test.needs_text() && self.text.trim().is_empty() {
             return Err(tl!("Say what to look for").to_string());
         }
-        let t = self.text.trim().to_string();
-        let condition = match self.test {
-            RuleTest::From => Condition::From(t),
-            RuleTest::To => Condition::To(t),
-            RuleTest::Subject => Condition::Subject(t),
-            RuleTest::AnyText => Condition::AnyText(t),
-            RuleTest::HasAttachment => Condition::HasAttachment,
-            RuleTest::Bulk => Condition::Bulk,
-            RuleTest::ListId => Condition::ListId(t),
+        let make = |t: &str| {
+            let t = t.trim().to_string();
+            match self.test {
+                RuleTest::From => Condition::From(t),
+                RuleTest::To => Condition::To(t),
+                RuleTest::Subject => Condition::Subject(t),
+                RuleTest::AnyText => Condition::AnyText(t),
+                RuleTest::HasAttachment => Condition::HasAttachment,
+                RuleTest::Bulk => Condition::Bulk,
+                RuleTest::ListId => Condition::ListId(t),
+            }
         };
+        let condition = make(&self.text);
         let action = match self.action {
             RuleDo::MoveTo if self.target.is_empty() => return Err(tl!("Pick a folder").to_string()),
             RuleDo::MoveTo => move_action(self.scope.as_deref(), self.account.as_deref(), &self.target),
@@ -536,7 +576,18 @@ impl RuleForm {
         let (test, text, act, target) = shown(original);
         let mut rule = Rule { name: self.name.trim().to_string(), stop: self.stop, sent: self.sent, account: self.scope.clone(), ..original.clone() };
         if self.test != test || self.text.trim() != text.trim() {
-            put_first(&mut rule.conditions, condition);
+            match any_of(original) {
+                // Any of several (issue #214): each the box holds, separated by ";".
+                Some(_) if self.test.needs_text() => {
+                    let each: Vec<Condition> = self.text.split(';').filter(|t| !t.trim().is_empty()).map(make).collect();
+                    if each.is_empty() {
+                        return Err(tl!("Say what to look for").to_string());
+                    }
+                    rule.conditions = each;
+                }
+                Some(_) => rule.conditions = vec![condition],
+                None => put_first(&mut rule.conditions, condition),
+            }
         }
         // A move named again when its folder, or whose mail the rule is for, changed (a folder of
         // the rule's own account is named without it).

@@ -312,3 +312,49 @@ fn rules_are_found_and_another_programs_filters_are_said() {
     let size = windows::layout::SIZE.with(std::cell::Cell::get);
     assert!(named(&ctx, &mut a, size).iter().any(|n| n.label.as_deref() == Some("Save") && n.disabled), "Save is off");
 }
+
+/// Issue #214: a rule made in Outlook from several people (any of them) opens with all of them in
+/// the box, separated by ";": one added there is sent with the others, any of them still matching;
+/// one taken out goes; the folder changed alone leaves them as they were.
+#[test]
+fn a_rule_from_several_people_is_edited_with_all_of_them() {
+    let from = |people: &[&str]| people.iter().map(|p| Condition::From(p.to_string())).collect::<Vec<_>>();
+    let rule = Rule {
+        name: "From the team".into(),
+        enabled: true,
+        account: Some("a1".into()),
+        conditions: from(&["ana@team.example", "Jun Park"]),
+        match_all: false,
+        actions: vec![RuleAction::MoveTo("Projects".into())],
+        stop: true,
+        sent: false,
+    };
+    let team = ServerRule {
+        id: "R1".into(),
+        name: rule.name.clone(),
+        priority: 1,
+        enabled: true,
+        rule: Some(rule.clone()),
+        raw: "<a/>".into(),
+        ..Default::default()
+    };
+    let target = crate::dialogs::ServerTarget { account: "a1".into(), id: Some("R1".into()), drop_outlook_list: false };
+    let mut f = crate::dialogs::RuleForm::for_server(target, Some(&team));
+    assert_eq!((f.test, f.text.as_str()), (crate::dialogs::RuleTest::From, "ana@team.example; Jun Park"));
+    let kept = f.clone();
+
+    f.text = "ana@team.example; Jun Park;bo@team.example ; ".into();
+    let saved = f.to_rule().unwrap();
+    assert_eq!((saved.conditions, saved.match_all), (from(&["ana@team.example", "Jun Park", "bo@team.example"]), false));
+
+    f.text = "Jun Park".into();
+    assert_eq!(f.to_rule().unwrap().conditions, from(&["Jun Park"]));
+    f.text = " ; ".into();
+    assert!(f.to_rule().is_err(), "nothing to look for");
+
+    let mut f = kept;
+    f.target = "Archive".into();
+    let saved = f.to_rule().unwrap();
+    assert_eq!((&saved.conditions, saved.match_all), (&rule.conditions, false));
+    assert_eq!(saved.actions, [RuleAction::MoveTo("Archive".into())]);
+}

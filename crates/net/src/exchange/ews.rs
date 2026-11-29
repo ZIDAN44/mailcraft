@@ -891,7 +891,7 @@ use discover::{autodiscover_request, autodiscover_urls};
 pub(crate) use requests::into_messages;
 #[cfg(test)]
 use requests::scheme_token;
-pub use rules::{CHANGED_ELSEWHERE, RuleFolder, read_rules_answer, rule_written};
+pub use rules::{CHANGED_ELSEWHERE, RuleFolder, read_rules_answer, rule_written, rule_written_over};
 mod shared;
 mod sync;
 pub use sync::{sync_folder, sync_folder_as};

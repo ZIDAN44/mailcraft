@@ -362,6 +362,16 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   for. A contact group is kept as a card with its members but no address of its own, so it can't
   be put in To to be expanded: that needs picking a group from the suggestions or the address book.
 
+### 30. Exchange rules that do more than MailCraft's
+
+- **Impact:** An Exchange mailbox's rule made in Outlook that forwards, replies, has an exception,
+  or looks at what MailCraft's rules don't (the body, importance, a size) is listed, turned on or
+  off, moved and deleted, but not edited (#214); nor is one with several people or words in one
+  condition beside another condition.
+- **Workaround:** Edit it in Outlook or Outlook on the web.
+- **Cause:** MailCraft's rule editor has one condition of each kind and the actions MailCraft's own
+  rules have; several texts are "any of them" only when they're the rule's one condition.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.
