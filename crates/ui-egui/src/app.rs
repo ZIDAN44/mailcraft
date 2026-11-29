@@ -120,19 +120,27 @@ impl MailApp {
         ctx.add_plugin(a11y::FocusGuard);
     }
 
-    /// Draw in the chosen language. Chinese, Japanese and Korean fonts are always there as
-    /// fallbacks (the language menu names them in their own script, and mail may be in them),
-    /// the chosen language's own first: they draw shared characters differently.
-    pub(super) fn apply_language(&mut self, ctx: &egui::Context) {
+    /// The chosen language (or the system's) in use, the interface's words and the mail
+    /// MailCraft writes (meeting mail, a reply's header over the original), and the default
+    /// categories, untouched, named in it (issue #235). Each frame does it first; what runs
+    /// before the first frame calls it too: start-up commands (`--cmd mail.reply`) wrote their
+    /// mail in English.
+    pub fn settle_language(&mut self) -> i18n::Lang {
         let lang = i18n::Lang::from_pref(&self.ui.language);
         i18n::set_current(lang);
-        // Meeting mail in the window's language, and the default categories, untouched, named
-        // in it (issue #235).
         if self.ui.words_lang != Some(lang.code()) {
             self.ui.words_lang = Some(lang.code());
             self.session.mail_words = i18n::mail_words();
             self.session.name_default_categories();
         }
+        lang
+    }
+
+    /// Draw in the chosen language. Chinese, Japanese and Korean fonts are always there as
+    /// fallbacks (the language menu names them in their own script, and mail may be in them),
+    /// the chosen language's own first: they draw shared characters differently.
+    pub(super) fn apply_language(&mut self, ctx: &egui::Context) {
+        let lang = self.settle_language();
         // egui's own parts mirrored for Arabic and Hebrew (the Craft apps' egui): submenus open
         // to the left, scroll bars on the left, closed arrows pointing left.
         if ctx.global_style().right_to_left != lang.rtl() {
