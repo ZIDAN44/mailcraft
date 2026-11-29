@@ -17,6 +17,10 @@ mod servers;
 #[path = "real_calendar/lengths.rs"]
 mod lengths;
 
+/// Distribution groups (issues #320, #321), over EWS.
+#[path = "real_calendar/ews_groups.rs"]
+mod ews_groups;
+
 use mailcraft_engine::model::{Event, Job};
 use serde_json::json;
 use servers::{App, basic, between, http, http_as, now};

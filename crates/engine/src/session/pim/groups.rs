@@ -2,7 +2,7 @@
 //! hidden together under it. Each member's calendar is one opened from the account (Open shared
 //! calendar), read as any is, or by its free/busy times when that's all they share.
 
-use mailcraft_model::pim::{CalendarGroup, CalendarInfo, shared_calendar_id};
+use mailcraft_model::pim::{CalendarGroup, CalendarInfo, FoundGroup, shared_calendar_id};
 
 use super::*;
 
@@ -142,6 +142,82 @@ impl Session {
         }
         self.read_people(&account, new_ones);
         Ok(serde_json::json!({"account": account, "group": name}))
+    }
+
+    /// Addresses opened as someone's calendar that the server says are a distribution group's
+    /// (issue #320: "No mailbox with such guid", a group having no calendar of its own): its
+    /// people's calendars are opened instead, as Outlook opens them, in a calendar group named
+    /// after it (or in the calendar group it was put in), each read as any colleague's is. As
+    /// many as can be open (at most [`MEMBERS_MAX`]); those left out, and a group with no one in
+    /// it, are said.
+    pub(super) fn open_found_groups(&mut self, account: &str, found: &[FoundGroup]) {
+        let own = self.account(account).map(|a| a.config.email.to_ascii_lowercase()).unwrap_or_default();
+        for g in found {
+            let address = g.address.trim().to_ascii_lowercase();
+            let id = shared_calendar_id(&address);
+            let p = self.pim_mut(account);
+            // Closed again meanwhile: nothing to open in its place.
+            if !p.shared.contains(&address) {
+                continue;
+            }
+            p.shared.retain(|e| *e != address);
+            p.calendars.retain(|c| c.id != id);
+            p.events.retain(|e| e.calendar != id);
+            let put_in = p.groups.iter().find(|cg| cg.members.contains(&address)).map(|cg| cg.name.clone());
+            for cg in &mut p.groups {
+                cg.members.retain(|e| *e != address);
+            }
+            p.groups.retain(|cg| !cg.members.is_empty());
+            let name: String = g.name.trim().chars().filter(|c| !c.is_control()).take(NAME_MAX).collect();
+            let name = if name.is_empty() { address.clone() } else { name };
+            let mut people: Vec<String> = Vec::new();
+            for m in g.members.iter().filter(|m| m.person) {
+                let e = m.email.trim().to_ascii_lowercase();
+                if mailcraft_model::addr::is_valid_email(&e) && e != own && e != address && !people.contains(&e) {
+                    people.push(e);
+                }
+            }
+            let target = put_in.unwrap_or_else(|| name.clone());
+            // Those that fit: a calendar group holds at most MEMBERS_MAX people, and as many
+            // other calendars can be open.
+            let in_group: Vec<String> =
+                p.groups.iter().find(|cg| cg.name.eq_ignore_ascii_case(&target)).map(|cg| cg.members.clone()).unwrap_or_default();
+            let (mut group_n, mut open_n) = (in_group.len(), p.shared.len());
+            let mut fit: Vec<String> = Vec::new();
+            for e in &people {
+                let to_group = !in_group.contains(e);
+                let to_open = !p.shared.contains(e);
+                if (to_group && group_n >= MEMBERS_MAX) || (to_open && open_n >= MEMBERS_MAX) {
+                    continue;
+                }
+                group_n += usize::from(to_group);
+                open_n += usize::from(to_open);
+                fit.push(e.clone());
+            }
+            self.save_pim(account);
+            if fit.is_empty() {
+                let why = if people.is_empty() {
+                    "a group with no one in it whose calendar can be opened".to_string()
+                } else {
+                    format!("a group: at most {MEMBERS_MAX} other calendars can be open")
+                };
+                self.notice(format!("{name}'s calendar: {why}"), true);
+                continue;
+            }
+            if fit.len() < people.len() {
+                self.notice(
+                    format!(
+                        "{name}'s calendar: a group of {} people; {} of their calendars opened (at most {MEMBERS_MAX} other calendars can be open)",
+                        people.len(),
+                        fit.len()
+                    ),
+                    true,
+                );
+            }
+            if let Err(e) = self.calendar_group_create(Some(account), &target, &fit.join(", ")) {
+                self.notice(format!("{name}'s calendar: {e}"), true);
+            }
+        }
     }
 
     /// Delete a calendar group: its people's calendars close too, but those in another group.

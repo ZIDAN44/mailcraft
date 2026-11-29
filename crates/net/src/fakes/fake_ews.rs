@@ -140,6 +140,9 @@ pub struct Data {
     pub anchors: Vec<String>,
     /// The organisation's directory (Active Directory): (name, address).
     pub directory: Vec<(String, String)>,
+    /// Distribution groups (issues #320, #321): each one's address and its members' (a member
+    /// that's a group's address is a group inside it).
+    pub groups: Vec<(String, Vec<String>)>,
     /// Some of them's job titles and departments (issue #213): (address, title, department).
     pub directory_titles: Vec<(String, String, String)>,
     /// A server whose directory answers name each mailbox by its alias (the address's user part,
@@ -253,6 +256,7 @@ impl Default for Data {
             anchors: Vec::new(),
             directory: Vec::new(),
             directory_titles: Vec::new(),
+            groups: Vec::new(),
             directory_aliases: false,
             photos: Vec::new(),
             agents: Vec::new(),
@@ -538,6 +542,8 @@ impl Data {
     /// Answer one operation: (response element name, response messages).
     fn route(&mut self, op: &El) -> (String, Vec<String>) {
         let out = match op.name.as_str() {
+            // A group has no mailbox: its folders aren't found, as Exchange says.
+            "FindItem" | "GetFolder" if self.names_a_group(op) => vec![refused("ErrorNonExistentMailbox", "No mailbox with such guid.")],
             "GetFolder" => self.get_folder(op),
             "GetReminders" | "PerformReminderAction" => vec![self.reminders_answer(op)],
             "GetInboxRules" => vec![self.inbox_rules_answer()],
@@ -549,6 +555,7 @@ impl Data {
             "ResolveNames" if op.attr("SearchScope") == Some("ActiveDirectory") => vec![self.directory_answer(op)],
             "ResolveNames" => vec![self.resolve_mailbox(op)],
             "FindFolder" => self.find_folder(op),
+            "ExpandDL" => vec![self.expand_group(op)],
             "FindItem" => self.find_item(op),
             "GetItem" => self.get_item(op),
             "CreateItem" => self.create_item(op),
@@ -579,6 +586,11 @@ fn ok(inner: String) -> String {
 /// A response message that failed, with its code.
 fn err(code: &str) -> String {
     format!("<m:R ResponseClass=\"Error\"><m:MessageText>{code}</m:MessageText><m:ResponseCode>{code}</m:ResponseCode></m:R>")
+}
+
+/// A response message that failed, with its code and what it says.
+fn refused(code: &str, text: &str) -> String {
+    format!("<m:R ResponseClass=\"Error\"><m:MessageText>{text}</m:MessageText><m:ResponseCode>{code}</m:ResponseCode></m:R>")
 }
 
 /// The ids an element lists (`ItemIds`, `FolderIds`).

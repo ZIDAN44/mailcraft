@@ -172,6 +172,10 @@ pub struct Client {
     /// The names the directory gives addresses asked of it ([`Client::directory_name_of`]),
     /// `None` for one it has none for: asked once on a connection.
     names: RefCell<HashMap<String, Option<String>>>,
+    /// Who's in each group asked about ([`Client::group_people`], issue #320), `None` for an
+    /// address that isn't a group's: a calendar that can't be read is asked about once on a
+    /// connection, not at every sync.
+    groups: RefCell<HashMap<String, Option<Vec<mailcraft_model::pim::GroupMember>>>>,
 }
 
 /// Another mailbox the account opens (Outlook's shared mailboxes): its address and name.
@@ -443,6 +447,7 @@ impl Client {
             unknown_ids: RefCell::new(Vec::new()),
             text_first_refused: RefCell::new(false),
             names: RefCell::new(HashMap::new()),
+            groups: RefCell::new(HashMap::new()),
         })
     }
 
@@ -868,9 +873,11 @@ pub use availability::{WINDOW_MAX as AVAILABILITY_WINDOW_MAX, answers_in as avai
 mod directory;
 mod discover;
 mod follow_up;
+mod groups;
 pub use directory::DIRECTORY_MAX;
 #[cfg(test)]
 pub(crate) use directory::directory_name;
+pub use groups::{GROUP_MAX, members_in as group_members_answer};
 mod mailbox;
 mod photo;
 pub use photo::MAX_PHOTO;

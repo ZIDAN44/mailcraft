@@ -77,4 +77,36 @@ impl Data {
             None => err("ErrorNameResolutionNoResults"),
         }
     }
+
+    /// `ExpandDL` (issues #320, #321): a group's people, a group inside it said to be one; an
+    /// address that isn't a group's has no results, as Exchange answers.
+    pub(super) fn expand_group(&self, op: &El) -> String {
+        let who = op.find("EmailAddress").map(|e| e.text.trim().to_ascii_lowercase()).unwrap_or_default();
+        let Some((_, members)) = self.groups.iter().find(|(a, _)| a.eq_ignore_ascii_case(&who)) else {
+            return err("ErrorNameResolutionNoResults");
+        };
+        let list: String = members
+            .iter()
+            .map(|m| {
+                let group = self.groups.iter().any(|(a, _)| a.eq_ignore_ascii_case(m));
+                let name = self.directory.iter().find(|(_, a)| a.eq_ignore_ascii_case(m)).map_or(m.as_str(), |(n, _)| n.as_str());
+                format!(
+                    "<t:Mailbox><t:Name>{}</t:Name><t:EmailAddress>{}</t:EmailAddress><t:RoutingType>SMTP</t:RoutingType>\
+                     <t:MailboxType>{}</t:MailboxType></t:Mailbox>",
+                    esc(name),
+                    esc(m),
+                    if group { "PublicDL" } else { "Mailbox" }
+                )
+            })
+            .collect();
+        ok(format!("<m:DLExpansion TotalItemsInView=\"{}\" IncludesLastItemInRange=\"true\">{list}</m:DLExpansion>", members.len()))
+    }
+
+    /// Whether an operation asks for a folder of a group's (a group has no mailbox: Exchange says
+    /// "No mailbox with such guid").
+    pub(super) fn names_a_group(&self, op: &El) -> bool {
+        let mut found = Vec::new();
+        op.all("Mailbox", &mut found);
+        found.iter().filter_map(|m| m.text_of("EmailAddress")).any(|a| self.groups.iter().any(|(g, _)| g.eq_ignore_ascii_case(a.trim())))
+    }
 }

@@ -12,8 +12,10 @@ pub mod signature;
 pub mod vcard;
 pub mod work_hours;
 
+mod groups;
 mod kept_file;
 mod task;
+pub use groups::{FoundGroup, GroupMember};
 pub use kept_file::{KeptFile, kept_file};
 pub use task::*;
 
@@ -490,6 +492,10 @@ pub struct DavSync {
     /// taken in, everything else left as it is.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub people_only: bool,
+    /// Addresses opened as someone's calendar that are distribution groups' (issue #320), with
+    /// their people: their calendars are opened instead.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<FoundGroup>,
     /// Which sync with the server this is, counted up for each account: the engine keeps the
     /// last it took in ([`Pim::dav_pass`]), and the next waits for it. A sync begun before the one
     /// before was taken in read what changed here as it was before that one, and sent it again:

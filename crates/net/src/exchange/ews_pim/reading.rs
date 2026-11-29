@@ -2,6 +2,8 @@
 //! folder, the notes; and each of the folders a sync reads again: the account's calendar,
 //! the shared calendars, its contacts, the public folders' and its notes.
 
+use mailcraft_model::pim::FoundGroup;
+
 use super::*;
 
 /// The account's calendar, read again: its events, and how it's named.
@@ -61,6 +63,19 @@ pub(super) fn read_shared_calendar(
     // at every pass and for each person of a calendar group made (issue #208): one found shared
     // for its times alone lately is taken as that, as it was.
     let read = if asked && alone { None } else { Some(c.in_mailbox(&email, || items_in(c, &parent, RECURRENCE))) };
+    // A distribution group's address, opened as someone's calendar (issue #320): a group has no
+    // calendar ("No mailbox with such guid" on Exchange, refused on grommunio), so its people's
+    // are opened instead (the engine does, from `groups`); not a calendar of its own, nor an
+    // error. Not asked of one Exchange says isn't found: that's a colleague's calendar shared for
+    // their free/busy time alone (#138), one ask each as #208 keeps them, not a group's.
+    if asked
+        && let Some(Err(e)) = &read
+        && !crate::ews::gone(e)
+        && let Some(group) = found_group(c, &email, e)
+    {
+        out.groups.push(group);
+        return;
+    }
     match read {
         None => {
             free_busy = true;
@@ -106,6 +121,24 @@ pub(super) fn read_shared_calendar(
         free_busy,
         ..Default::default()
     });
+}
+
+/// The group `email` is, when its calendar couldn't be read for `why` (a refusal, not a server
+/// out of reach) and the server lists people in it: everyone in it, and its name as the
+/// directory gives it. A server that can't say is taken as saying it isn't one.
+fn found_group(c: &Client, email: &str, why: &NetError) -> Option<FoundGroup> {
+    if !matches!(why, NetError::No(_)) {
+        return None;
+    }
+    let members = match c.group_people(email) {
+        Ok(found) => found?,
+        Err(e) => {
+            log::info!("{email}: whether it's a group: {e}");
+            return None;
+        }
+    };
+    log::info!("{email} is a group of {} people: their calendars instead", members.len());
+    Some(FoundGroup { address: email.to_string(), name: c.directory_name_of(email).unwrap_or_default(), members })
 }
 
 /// The account's contacts, read again: its people, and how the folder's named.

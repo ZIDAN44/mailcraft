@@ -149,3 +149,69 @@ fn people_just_opened_come_on_their_own() {
     assert!(!s.pim[&id].calendars.iter().any(|c| c.id == ana));
     assert_eq!(names(&s), ["Mine"]);
 }
+
+/// Issue #320: a distribution group opened as a colleague's calendar. The server finds it's a
+/// group's (it has no calendar: "No mailbox with such guid"): its people's calendars are opened
+/// instead, in a calendar group named after it, read on their own; the group's own address is
+/// open no more, and nothing is said to have been refused.
+#[test]
+fn a_group_opened_as_a_calendar_opens_its_peoples() {
+    use mailcraft_model::pim::{DavSync, FoundGroup, GroupMember};
+    let (mut s, id) = exchange("cal-group-found");
+    s.run("calendar.openShared", &json!({"email": "post@contoso.example"})).unwrap();
+    s.take_jobs();
+    let person = |e: &str| GroupMember { name: String::new(), email: e.into(), group: false, person: true };
+    let found = |address: &str, name: &str, members: Vec<GroupMember>| FoundGroup { address: address.into(), name: name.into(), members };
+    let members = vec![
+        person("Ana@contoso.example"),
+        person("ben@contoso.example"),
+        person("zoe@contoso.example"),
+        GroupMember { person: false, ..person("ext@else.example") },
+    ];
+    let sync = DavSync {
+        people_only: true,
+        calendars: Some(Vec::new()),
+        groups: vec![found("post@contoso.example", "Post production", members)],
+        ..Default::default()
+    };
+    let said = s.notices.len();
+    s.apply_dav(&id, &sync);
+    let p = &s.pim[&id];
+    assert_eq!(p.shared, ["ana@contoso.example", "ben@contoso.example"], "its people open, the user and a contact elsewhere left out");
+    assert_eq!(p.groups.len(), 1);
+    assert_eq!(
+        (p.groups[0].name.as_str(), p.groups[0].members.clone()),
+        ("Post production", vec!["ana@contoso.example".to_string(), "ben@contoso.example".to_string()])
+    );
+    assert_eq!(s.notices.len(), said, "nothing refused");
+    let jobs = s.take_jobs();
+    assert!(
+        jobs.iter().any(|j| matches!(j, Job::ReadShared { people, .. } if people == &["ana@contoso.example", "ben@contoso.example"])),
+        "{jobs:?}"
+    );
+
+    // Put in a calendar group of its own: its people go there; closed meanwhile: nothing opens.
+    s.run("calendar.groupCreate", &json!({"name": "Team", "members": "cleo@contoso.example; all@contoso.example"})).unwrap();
+    let all = vec![person("dan@contoso.example"), person("ana@contoso.example")];
+    s.apply_dav(&id, &DavSync { people_only: true, groups: vec![found("all@contoso.example", "", all)], ..Default::default() });
+    let team = s.pim[&id].groups.iter().find(|g| g.name == "Team").map(|g| g.members.clone());
+    assert_eq!(team, Some(vec!["cleo@contoso.example".to_string(), "dan@contoso.example".into(), "ana@contoso.example".into()]));
+    assert!(!s.pim[&id].shared.contains(&"all@contoso.example".to_string()));
+    let before = s.pim[&id].shared.clone();
+    s.apply_dav(
+        &id,
+        &DavSync { people_only: true, groups: vec![found("gone@contoso.example", "", vec![person("eve@contoso.example")])], ..Default::default() },
+    );
+    assert_eq!(s.pim[&id].shared, before, "a group no longer open opens no one");
+
+    // A group with no one in it, and one too big: said.
+    s.run("calendar.openShared", &json!({"email": "empty@contoso.example"})).unwrap();
+    s.apply_dav(&id, &DavSync { people_only: true, groups: vec![found("empty@contoso.example", "Empty", Vec::new())], ..Default::default() });
+    assert!(s.notices.last().is_some_and(|n| n.text.contains("Empty") && n.text.contains("no one")), "{:?}", s.notices.last());
+    assert!(!s.pim[&id].shared.contains(&"empty@contoso.example".to_string()));
+    s.run("calendar.openShared", &json!({"email": "big@contoso.example"})).unwrap();
+    let many: Vec<GroupMember> = (0..80).map(|i| person(&format!("p{i}@contoso.example"))).collect();
+    s.apply_dav(&id, &DavSync { people_only: true, groups: vec![found("big@contoso.example", "Big", many)], ..Default::default() });
+    assert_eq!(s.pim[&id].shared.len(), 50, "as many as can be open");
+    assert!(s.notices.last().is_some_and(|n| n.text.contains("Big") && n.text.contains("80")), "{:?}", s.notices.last());
+}

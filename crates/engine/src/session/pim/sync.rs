@@ -279,6 +279,8 @@ impl Session {
         // Invitations put on this computer meanwhile move to the server's calendar, those held
         // go in (issue #30).
         self.calendars_found(account, &answered);
+        // Groups opened as someone's calendar: their people's instead (issue #320).
+        self.open_found_groups(account, &sync.groups);
     }
 }
 
@@ -306,6 +308,8 @@ impl Session {
             self.notice(format!("calendars and contacts: {e}"), true);
         }
         self.save_pim(account);
+        // Groups opened as someone's calendar: their people's instead (issue #320).
+        self.open_found_groups(account, &sync.groups);
     }
 }
 

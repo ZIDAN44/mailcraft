@@ -15,6 +15,7 @@ mod directory;
 mod elsewhere;
 mod follow_up;
 mod free_busy;
+mod groups;
 mod large_folder;
 mod older;
 mod opening;
