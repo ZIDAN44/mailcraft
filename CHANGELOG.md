@@ -61,6 +61,7 @@ on GitHub.
 - In Arabic and Chinese, the small months' weekdays (the calendar's side pane, the To-Do Bar, a date's) each have a letter of their own, ن ث ر خ ج س ح and 一 二 三 四 五 六 日: every day had the same one, the first of its name (ا, 周 or 週).
 - In Arabic and Hebrew, a switch (in **File › Options** and elsewhere) is off with its knob at the right and on with it at the left, as the system's own are: its knob went as in English, at the left for off.
 - In Arabic and Hebrew, the calendar's **Schedule** view runs from the right too: the calendars' names and **Only work hours** are at the right, the day's hours go leftward from them, opened on the working day, and a time dragged across, an event dragged along its row or by its edges go where they're dropped there. It ran from the left, as in English.
+- In Arabic and Hebrew, the formatting bar of a message being written (and of a signature) starts with its font and size at the right, as the rest of the bar runs: they went rightward from the bar's right end, past it, and were cut off.
 
 ## 0.43.0 - 2026-11-28
 

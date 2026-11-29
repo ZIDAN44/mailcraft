@@ -260,3 +260,26 @@ fn a_message_written_in_a_font_is_read_in_it() {
     assert_eq!(crate::reading::body::span_font(&code).family, egui::FontFamily::Monospace);
     frame(&ctx, &mut a, vec![]);
 }
+
+/// In Arabic and Hebrew the formatting bar's font and size start it from the right, as the rest
+/// of the bar does: they went rightward from the bar's right end, past it, out of sight.
+#[test]
+fn the_font_and_size_start_the_bar_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        let (mut a, ctx, _) = writing(&format!("fonts-rtl-{lang}"), Some(Arc::new(OneFont)));
+        a.ui.language = lang.into();
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let all = named(&ctx, &mut a, SIZE);
+        let at = |label: &str| {
+            all.iter()
+                .filter(|n| n.role == Role::ComboBox && n.label.as_deref() == Some(tl!(label)))
+                .find_map(|n| n.rect)
+                .unwrap_or_else(|| panic!("{lang}: {label}"))
+        };
+        let (font, size) = (at("Font"), at("Font size"));
+        assert_eq!(font.center().x > size.center().x, rtl, "{lang}: the font first from the start: {font:?} {size:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}

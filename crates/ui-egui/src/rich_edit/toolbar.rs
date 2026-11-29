@@ -279,7 +279,7 @@ fn font_box(ui: &mut Ui, c: &Compose, cur: &Style, ops: &mut Vec<Op>) {
 fn format_buttons(ui: &mut Ui, t: &Tokens, c: &Compose, cur: &Style, para: rich::Para, ops: &mut Vec<Op>, compact: bool) {
     ui.add_enabled_ui(!c.plain, |ui| {
         // In the middle of the row's height, as the buttons' faces are.
-        ui.allocate_ui_with_layout(vec2(0.0, ROW_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.allocate_ui_with_layout(vec2(0.0, ROW_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
             font_box(ui, c, cur, ops);
             // Text with no size of its own is in the message's (issue #267).
             let shown = cur.size.unwrap_or(c.base_size());
