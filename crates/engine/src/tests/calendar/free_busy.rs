@@ -6,7 +6,7 @@ use mailcraft_model::pim::free_busy::{Busy, FreeBusyAnswer};
 use mailcraft_model::pim::{CalendarInfo, shared_calendar_id};
 
 use super::*;
-use crate::{AgendaItem, FreeBusyState, Module};
+use crate::{AgendaItem, FreeBusyState, GuestTimes, Module};
 
 pub(super) const ANA: &str = "ana@contoso.example";
 
@@ -154,6 +154,45 @@ fn a_week_far_off_is_asked_for_at_once_and_a_failure_is_said_and_tried_again() {
     s.clock.now += 2;
     s.tick();
     assert_eq!(asked(&mut s).len(), 1);
+}
+
+/// Issue #322: a meeting's Scheduling Assistant asking for a colleague's times on another week
+/// (its day) while the calendar shows theirs. Each answer took the place of the other's, so each
+/// asked again, without end: the Work week drew their times and none, by turns, as fast as the
+/// server answered, until MailCraft was restarted. Each keeps its own now, asked once.
+#[test]
+fn the_scheduling_assistant_and_the_calendar_dont_take_each_others_times() {
+    let (mut s, account, id) = with_ana("free-busy-two-askers");
+    s.module = Module::Calendar;
+    s.want_guest_times(&account, &[ANA.to_string()], day("2026-12-14"));
+    let mut jobs = 0;
+    let mut drawn = Vec::new();
+    for _ in 0..40 {
+        s.clock.now += 2;
+        s.tick();
+        for (acc, people, from, to) in asked(&mut s) {
+            jobs += 1;
+            // Busy every day of what's asked, 09:00 to 10:00.
+            let busy = (0..(to - from) / 86_400)
+                .map(|d| Busy {
+                    start: from + d * 86_400 + 9 * 3600,
+                    end: from + d * 86_400 + 10 * 3600,
+                    show_as: ShowAs::Busy,
+                    ..Default::default()
+                })
+                .collect();
+            let answers = vec![FreeBusyAnswer { email: people[0].clone(), busy, error: None, work: None }];
+            s.apply(Event::FreeBusy { account: acc, from, to, answers });
+        }
+        drawn.push(ana_items(&s).len());
+    }
+    assert!(jobs <= 2, "asked {jobs} times");
+    assert!(drawn.iter().all(|n| *n == 7), "the week's times, every frame: {drawn:?}");
+    assert_eq!(s.free_busy_state(&account, &id), Some(FreeBusyState::Shown));
+    match s.guest_times(&account, ANA) {
+        GuestTimes::Known { from, to, .. } => assert!(from <= at("2026-12-14T00:00:00Z") && to >= at("2026-12-15T00:00:00Z")),
+        other => panic!("{other:?}"),
+    }
 }
 
 #[test]
