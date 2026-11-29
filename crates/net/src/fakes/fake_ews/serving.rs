@@ -297,9 +297,19 @@ fn operation(shared: &Arc<Mutex<Data>>, doc: &El, routed: String, anchor: String
         shared.lock().unwrap().held -= 1;
     }
     // A big calendar: listing it takes a while (the server not held meanwhile).
+    // A big mailbox: listing a mail folder but its Inbox takes a while too.
     let slow = {
         let d = shared.lock().unwrap();
-        d.pim_slow.filter(|_| op.name == "FindItem" && d.pim_folder(op.child("ParentFolderIds").and_then(|p| p.kids.first())))
+        let folder = op.child("ParentFolderIds").and_then(|p| p.kids.first());
+        let pim = d.pim_folder(folder);
+        let inbox = folder.and_then(|f| d.folder_id(f)).is_some_and(|id| d.folders.iter().any(|x| x.id == id && x.known.as_deref() == Some("inbox")));
+        if op.name != "FindItem" {
+            None
+        } else if pim {
+            d.pim_slow
+        } else {
+            d.mail_slow.filter(|_| !inbox)
+        }
     };
     if let Some(wait) = slow {
         std::thread::sleep(wait);

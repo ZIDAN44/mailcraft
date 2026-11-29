@@ -26,6 +26,7 @@ on GitHub.
 - An event deleted while the sync storing it was still running stays deleted (#317): one just made came back from the server and stayed there, and one just moved came back until a later sync. It's deleted on the server with the next sync. Tried on grommunio (Exchange) and Radicale.
 - On Exchange, a meeting you organize shows as yours, accepted, where you're on its guest list (#144), as Outlook puts you there: when the server gave that place no answer, the meeting, a repeating one too, showed as tentative and waiting for your answer. Tried on grommunio.
 - The Day and Schedule views' date heading starts with a capital where the language writes a weekday small (*Понедельник, 30 ноября 2026* in Russian), as the message list's headings do (#206).
+- On Exchange, new mail comes within about half a minute, in any folder (#145): it took four minutes. The look every two minutes started over at whatever MailCraft did meanwhile (a message opened, a colleague's times asked), counted from the end of the full sync and its calendars rather than from when the Inbox was read, and waited for a full sync of many folders. The server is now asked every 30 seconds which folders changed, and those are read then; the Inbox is read every two minutes besides.
 
 ## 0.43.0 - 2026-11-28
 

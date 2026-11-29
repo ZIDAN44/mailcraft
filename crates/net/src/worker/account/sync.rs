@@ -61,14 +61,23 @@ impl Worker {
         let idle = matches!(&self.conn, Some(Conn::Imap(c)) if c.has("IDLE"));
         if !idle || inbox.is_none() {
             let next_soon = self.soon.iter().map(|(at, _)| *at).min();
-            let poll = poll_every(&self.acc.id);
-            let wait = next_soon.map_or(poll, |at| at.saturating_duration_since(Instant::now()).min(poll));
-            let Some(got) = self.recv_unless_set_aside(rx, wait) else { return };
+            // The look's time counts from the last (issue #145): a job done meanwhile doesn't put
+            // it off, and one that's due goes ahead of the next job.
+            let due = self.look_due();
+            let wait = next_soon.map_or(due, |at| at.min(due)).saturating_duration_since(Instant::now());
+            let got = if wait.is_zero() { Some(Err(RecvTimeoutError::Timeout)) } else { self.recv_unless_set_aside(rx, wait) };
+            let Some(got) = got else { return };
             match got {
                 Ok(j) => push_job(&mut self.queue, j),
                 Err(RecvTimeoutError::Disconnected) => self.closed = true,
-                Err(RecvTimeoutError::Timeout) if next_soon.is_some_and(|at| at <= Instant::now()) => self.sync_soon_folders(),
-                Err(RecvTimeoutError::Timeout) => self.look_for_mail(),
+                Err(RecvTimeoutError::Timeout) => {
+                    if next_soon.is_some_and(|at| at <= Instant::now()) {
+                        self.sync_soon_folders();
+                    }
+                    if Instant::now() >= self.look_due() {
+                        self.look_for_mail();
+                    }
+                }
             }
             return;
         }
@@ -458,6 +467,24 @@ impl Worker {
             if !self.folders.iter().any(|f| f.path == path) {
                 continue;
             }
+            // An account left to itself: the look after this sync counts from when it read the
+            // Inbox, its first folder, not from its end; and a sync longer than that looks for new
+            // mail between its folders, as the calendars after it do (issue #145: the two minutes
+            // counted from the end, after a minute and more of 47 folders, and new mail waited
+            // four minutes). One looking at set times looks at them, as ever.
+            let left_to_itself = self.check_every().is_none();
+            if left_to_itself && self.folders.iter().any(|f| f.path == path && f.role == FolderRole::Inbox) {
+                self.looked = Some(Instant::now());
+            } else if left_to_itself
+                && matches!(self.conn, Some(Conn::Ews(_)))
+                && self.looked.is_some_and(|t| t >= began)
+                && Instant::now() >= self.look_due()
+            {
+                self.look_for_mail();
+                if self.closed || self.conn.is_none() {
+                    break;
+                }
+            }
             going.folder.clone_from(&path);
             if self.sync_counted(&path) {
                 self.counts_unsaid.push(path);
@@ -491,7 +518,9 @@ impl Worker {
             self.report_quota();
             self.prune_jmap_numbers();
             self.last_full = Some(Instant::now());
-            self.looked = self.last_full;
+            if self.check_every().is_some() || self.looked.is_none_or(|t| t < began) {
+                self.looked = self.last_full;
+            }
             // All of it read: a connection lost from here on is tried again soonest.
             self.backoff = FIRST_BACKOFF;
             // Anything left from a failed attempt gets another try every full sync.

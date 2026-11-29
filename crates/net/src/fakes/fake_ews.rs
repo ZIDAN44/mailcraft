@@ -207,6 +207,8 @@ pub struct Data {
     pub get_events_asked: usize,
     /// Listing a calendar's or address book's items takes this long (a big shared calendar).
     pub pim_slow: Option<std::time::Duration>,
+    /// Listing a mail folder but the Inbox takes this long (a big mailbox's full sync).
+    pub mail_slow: Option<std::time::Duration>,
     /// What came to it and went out, for a test's wait to tell where it stopped
     /// ([`Data::where_it_stopped`]).
     traffic: serving::Traffic,
@@ -277,6 +279,7 @@ impl Default for Data {
             events_per_answer: None,
             get_events_asked: 0,
             pim_slow: None,
+            mail_slow: None,
             traffic: Default::default(),
             next: 0,
         };

@@ -243,8 +243,10 @@ fn real_ews_free_busy() {
 
 /// New mail in a folder other than the Inbox (issue #145: an Inbox rule filed it there) comes
 /// with the next look for mail, the server's subscription saying where, not a quarter of an hour
-/// on with the full sync. The message is made in the Inbox's subfolder `Filed` (made when there
-/// is none), then deleted again.
+/// on with the full sync; and sooner than the Inbox's next look: the subscription is asked what
+/// changed four times as often (here the Inbox every minute, the subscription every 15 seconds).
+/// The message is made in the Inbox's subfolder `Filed` (made when there is none), then deleted
+/// again.
 #[test]
 #[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
 fn real_ews_new_mail_in_any_folder() {
@@ -271,7 +273,7 @@ fn real_ews_new_mail_in_any_folder() {
             .unwrap();
         id_of(&made).expect("a folder made")
     });
-    crate::worker::POLL_FOR.lock().unwrap().push(("x2".into(), Duration::from_secs(2)));
+    crate::worker::POLL_FOR.lock().unwrap().push(("x2".into(), Duration::from_secs(60)));
     let store = crate::fake::store("real-ews-watch");
     let mut pool = Pool::new(store.clone(), std::sync::Arc::new(MemoryCredentials::default()));
     let account = AccountConfig { id: "x2".into(), email: user.clone(), username: user, ews: Some(url), ..Default::default() };
@@ -303,12 +305,14 @@ fn real_ews_new_mail_in_any_folder() {
     while !in_filed() && Instant::now() < end {
         let _ = pool.wait(Duration::from_millis(200));
     }
+    let took = came.elapsed();
     let _ = c.call(&format!(
         "<m:DeleteItem DeleteType=\"HardDelete\"><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:DeleteItem>",
         crate::ews::esc(&item)
     ));
     assert!(in_filed(), "the message in {path} within a minute");
-    eprintln!("came in {:.1} s", came.elapsed().as_secs_f32());
+    eprintln!("came in {:.1} s", took.as_secs_f32());
+    assert!(took < Duration::from_secs(30), "asked for before the Inbox's next look: {took:?}");
 }
 
 /// Issue #161: a task made here is made in the mailbox's Tasks folder and read back with its

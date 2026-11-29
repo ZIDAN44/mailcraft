@@ -490,8 +490,9 @@ struct Worker {
     backoff: Duration,
     next_attempt: Instant,
     last_full: Option<Instant>,
-    /// When the Inbox was last looked at, for an account that looks at set times (issue #58); or,
-    /// on a server with IDLE and no NOTIFY, when the other folders' STATUS was (issue #232).
+    /// When the Inbox was last looked at, for an account that looks at set times (issue #58) or
+    /// every two minutes (issue #145); or, on a server with IDLE and no NOTIFY, when the other
+    /// folders' STATUS was (issue #232).
     looked: Option<Instant>,
     /// The token for searching the organisation's directory (Exchange Online), while it lasts.
     directory_token: Option<crate::oauth::Tokens>,
@@ -518,6 +519,8 @@ struct Worker {
     /// and when one was last refused (asked for again a full sync's time on).
     ews_watch: Option<crate::ews::Watch>,
     watch_refused: Option<Instant>,
+    /// When that subscription was last asked what changed (or made).
+    asked: Option<Instant>,
     /// An Exchange account's calendars and contacts are being read, a step at a time: a Send /
     /// Receive between two steps reads the mail, not them again.
     in_pim: bool,
@@ -661,6 +664,7 @@ impl Worker {
             soon: Vec::new(),
             ews_watch: None,
             watch_refused: None,
+            asked: None,
             in_pim: false,
             search,
             dav_digest: None,

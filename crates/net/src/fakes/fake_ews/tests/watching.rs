@@ -148,6 +148,66 @@ fn new_mail_doesnt_wait_for_the_calendars() {
     );
 }
 
+/// Issue #145, still four minutes in 0.42: the look's two minutes count from when the Inbox was
+/// last read. Each thing asked meanwhile (a message opened, a colleague's times) started them
+/// over, and an account in use looked only at its full sync.
+#[test]
+fn whats_asked_meanwhile_doesnt_put_the_look_off() {
+    let mut m = mailbox("watch-busy", &[], |_| {});
+    until(&m.pool, "the calendars read", |e| matches!(e, Event::DavSynced { .. }));
+    let inbox = m.data.lock().unwrap().by_name("Inbox").unwrap().id.clone();
+    m.data.lock().unwrap().deliver(&inbox, &mail("While busy"), false, "2026-11-28T15:00:00Z");
+    let (from, to) = (1_795_000_000, 1_795_086_400);
+    let mut read = false;
+    // Asked five times in a look's time, for twenty looks' time.
+    for _ in 0..100 {
+        m.pool.submit(Job::FreeBusy { account: "watch-busy".into(), people: vec!["ben@contoso.example".into()], from, to });
+        std::thread::sleep(LOOK / 5);
+        while m.pool.wait(Duration::ZERO).is_some() {}
+        read = subjects(&m.store, "watch-busy", "INBOX").contains(&"While busy".to_string());
+        if read {
+            break;
+        }
+    }
+    assert!(read, "the Inbox looked at while things were asked");
+}
+
+/// Issue #145: an Exchange account told which folders change asks what did four times between two
+/// looks at its Inbox (every 30 seconds), and reads what the server names then, not the Inbox too.
+#[test]
+fn whats_changed_is_asked_between_looks_at_the_inbox() {
+    // Its own times: the Inbox every four seconds, what changed asked every second.
+    crate::worker::POLL_FOR.lock().unwrap().push(("watch-ask".into(), Duration::from_secs(4)));
+    let m = mailbox("watch-ask", &[], |_| {});
+    until(&m.pool, "the calendars read", |e| matches!(e, Event::DavSynced { .. }));
+    m.data.lock().unwrap().deliver(&m.projects, &mail("Asked"), false, "2026-11-28T15:20:00Z");
+    let seen = until(&m.pool, "Projects read", |e| matches!(e, Event::FolderChanged { folder, .. } if folder == "Projects"));
+    let inbox_read = seen.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::Syncing { folder }, .. } if folder == "INBOX"));
+    assert!(!inbox_read, "read when asked, not with the Inbox's look: {seen:?}");
+}
+
+/// Issue #145: a full sync that takes a while (47 folders, a minute and more) looks at new mail
+/// between its folders when the look is due; and the look after it counts from when it read the
+/// Inbox, its first folder, not from its end (with the calendars after it, four minutes).
+#[test]
+fn a_long_full_sync_doesnt_hold_the_look_up() {
+    let mut m = mailbox("watch-long", &[], |d| {
+        for n in 0..8 {
+            d.folder(&format!("Old {n}"), None, None, "IPF.Note");
+        }
+    });
+    until(&m.pool, "the calendars read", |e| matches!(e, Event::DavSynced { .. }));
+    m.data.lock().unwrap().mail_slow = Some(LOOK * 2);
+    m.pool.submit(Job::SyncAll { account: "watch-long".into() });
+    // The Inbox read, the rest of the folders to go: mail comes.
+    until(&m.pool, "a folder past the Inbox", |e| matches!(e, Event::Status { status: SyncStatus::Syncing { folder }, .. } if folder != "INBOX"));
+    let inbox = m.data.lock().unwrap().by_name("Inbox").unwrap().id.clone();
+    m.data.lock().unwrap().deliver(&inbox, &mail("During the full sync"), false, "2026-11-28T15:10:00Z");
+    let done = |e: &Event| matches!(e, Event::Transfer { transfer, .. } if transfer.kind == mailcraft_model::job::TransferKind::Receiving && !transfer.state.is_open());
+    until(&m.pool, "the full sync done", done);
+    assert!(subjects(&m.store, "watch-long", "INBOX").contains(&"During the full sync".to_string()), "read before the full sync ended");
+}
+
 /// Send / Receive while the calendars are read: the mail read then (the status saying so), the
 /// calendars going on after, not read all over again.
 #[test]
