@@ -302,7 +302,7 @@ fn recipient_field(
             let typing_state = people_box::Typing { index: &mut st.suggest_index, dismissed: &mut st.suggest_dismissed, refocus };
             let shown = if showing { suggestions } else { &[] };
             let hint = if list.is_empty() { tl!(hint) } else { "" };
-            let (typed, mut done) = recipients::chips_and_typing(ui, &t, (field, groups), value, edit_id, |ui| {
+            let (typed, mut done) = recipients::chips_and_typing(ui, &t, (Some(field), groups), value, edit_id, |ui| {
                 people_box::edit(ui, &t, edit_id, &mut typing, shown, typing_state, |ui, e| underlined(ui, &t, e.hint_text(hint)))
             });
             done.extend(keyed);

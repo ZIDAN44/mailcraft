@@ -4,7 +4,7 @@
 //! the box's text, what's sent, the same people.
 
 use crate::dialogs::Recipients;
-use crate::reading::compose_chips::{ChipDone, DragRecipient, apply};
+use crate::reading::compose_chips::{ChipDone, DragRecipient, apply, apply_one};
 
 use super::*;
 
@@ -301,4 +301,73 @@ fn a_groups_chip_is_expanded_from_its_menu() {
     click_named(&ctx, &mut a, "Expand group");
     frame(&ctx, &mut a, vec![]);
     assert_eq!(to(&a), "Ana Lima <ana@contoso.example>; Ben Ode <ben@contoso.example>; zoe@x.example; ");
+}
+
+/// The event form open, its guests `guests`.
+fn inviting(name: &str, guests: &str) -> (MailApp, egui::Context) {
+    let (mut a, _) = app(name);
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.ui.dialog = Some(crate::Dialog::new_event(&a.session, Some(NOW + 3 * 86_400)));
+    guests_of(&mut a).clone_from(&guests.to_string());
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    (a, ctx)
+}
+
+fn guests_of(a: &mut MailApp) -> &mut String {
+    match a.ui.dialog.as_mut() {
+        Some(crate::Dialog::Event(f)) => &mut f.guests,
+        _ => panic!("not the event form"),
+    }
+}
+
+/// Issue #314: a meeting's guests are chips, as To's are: each by name (an address alone by
+/// itself), what's still typed after them; × takes one out; Backspace with nothing typed selects
+/// the last and a second takes it out; one is put back to edit. More than fit on a line, the box
+/// grows a line (it was one line of addresses apart by `;`, cut off). The form's guests are the
+/// same people.
+#[test]
+fn a_meetings_guests_are_chips() {
+    let (mut a, ctx) = inviting("guest-chips", "Zoe Park <zoe@studio.example>; ops@studio.example; ki");
+    // What's drawn in the form's Invite row (right of its label; the list has a Zoe Park too).
+    let drawn = drawn_text(&ctx, &mut a, SIZE);
+    let label = drawn.iter().find(|d| d.text == "Invite").map(|d| d.rect).expect("the Invite row");
+    let at = |what: &str| drawn.iter().find(|d| d.text == what && d.rect.left() > label.right() && d.rect.bottom() > label.top()).map(|d| d.rect);
+    let zoe = at("Zoe Park").expect("Zoe's chip, by her name");
+    let ops = at("ops@studio.example").expect("an address alone");
+    assert!(ops.left() > zoe.right() && at("Zoe Park <zoe@studio.example>").is_none(), "side by side, not written out");
+    // After them on their line, or on a line of its own under them where there's too little room.
+    assert!(at("ki").is_some_and(|ki| ki.left() > ops.right() || ki.top() > ops.bottom()), "what's typed, after them");
+    click_named(&ctx, &mut a, "Remove: Zoe Park");
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(guests_of(&mut a).as_str(), "ops@studio.example; ki");
+
+    // Backspace with nothing typed: the last selected, then taken out.
+    guests_of(&mut a).clone_from(&"Zoe Park <zoe@studio.example>; ops@studio.example; ".to_string());
+    frame(&ctx, &mut a, vec![]);
+    click_named(&ctx, &mut a, "Invite");
+    frame(&ctx, &mut a, vec![key(Key::Backspace, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(guests_of(&mut a).as_str(), "Zoe Park <zoe@studio.example>; ops@studio.example; ", "selected, not gone");
+    frame(&ctx, &mut a, vec![key(Key::Backspace, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(guests_of(&mut a).as_str(), "Zoe Park <zoe@studio.example>; ");
+
+    // Put back to edit (a double-click, its menu's Edit): what was typed becomes a chip.
+    let mut guests = "Zoe Park <zoe@studio.example>; ops@studio.example; ki".to_string();
+    assert!(apply_one(&mut guests, vec![ChipDone::Edit(0)]));
+    assert_eq!(guests, "ops@studio.example; ki; Zoe Park <zoe@studio.example>");
+    assert!(!apply_one(&mut guests, vec![ChipDone::Remove(vec![1, 7]), ChipDone::Edit(9)]));
+    assert_eq!(guests, "ops@studio.example; Zoe Park <zoe@studio.example>");
+
+    // Many, typed in: the box grows a line at a time, each a chip.
+    let many: Vec<String> = (1..=9).map(|n| format!("Guest Number {n} <guest{n}@studio.example>")).collect();
+    guests_of(&mut a).clone_from(&format!("{}; ", many.join("; ")));
+    frame(&ctx, &mut a, vec![]);
+    let drawn = drawn_text(&ctx, &mut a, SIZE);
+    let chips: Vec<egui::Rect> = (1..=9).filter_map(|n| drawn.iter().find(|d| d.text == format!("Guest Number {n}")).map(|d| d.rect)).collect();
+    assert_eq!(chips.len(), 9, "each a chip, none folded away while typed in");
+    assert!(chips.last().zip(chips.first()).is_some_and(|(l, f)| l.top() > f.bottom()), "on more than one line: {chips:?}");
 }

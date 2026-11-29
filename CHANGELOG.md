@@ -21,6 +21,7 @@ on GitHub.
 ### Changed
 
 - The Schedule view is easier to read with many people in it (#206): its hours fill the view's width when they're fewer than fill it (with **Only work hours**), and a title is shortened only after a whole word, time too short for its first word being a plain block in its colour, its title and time on hover; it was a box with a letter or two of its title (*З…*, *Обуч…*).
+- A meeting's **Invite** box shows its guests as **To** shows a message's people: each a chip by name (the address on hover), **×** or **Backspace** to take one out, a double-click to edit one, suggestions while you type, **Ctrl+K** to check names, and the box growing a line as they need. It was one line of addresses separated by ";", cut off when long (#314).
 
 ### Fixed
 

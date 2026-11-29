@@ -1,11 +1,13 @@
-//! A meeting's guests in its form (issue #253), as a message's To: the people known suggested as
-//! a name is typed, Ctrl+K checking the names typed (Check Names, issue #211: one person put in,
-//! several offered here to pick from, none said), and Invite… opening the address book. And who
-//! the guests are, with their answers, and whom a guest handed their place to (issue #254).
+//! A meeting's guests in its form (issue #253), as a message's To: each a chip by name (issue
+//! #314), the people known suggested as a name is typed, Ctrl+K checking the names typed (Check
+//! Names, issue #211: one person put in, several offered here to pick from, none said), and
+//! Invite… opening the address book. And who the guests are, with their answers, and whom a guest
+//! handed their place to (issue #254).
 
 use super::*;
 use crate::look::people_box;
-use mailcraft_engine::model::EmailAddress;
+use crate::reading::compose_chips as chips;
+use mailcraft_engine::model::{EmailAddress, addr};
 
 /// A name Check Names found several people for, to pick from.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -18,11 +20,11 @@ pub struct NameAsk {
 pub(super) fn row(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
     form_row(ui, t, true, Some(Icon::People), "Invite", |ui| {
         ui.vertical(|ui| {
-            ui.horizontal(|ui| {
+            // Invite… by the box's first line, as it grows.
+            ui.horizontal_top(|ui| {
                 let book = tl!("Invite…");
                 let w = (ui.available_width() - ui.spacing().item_spacing.x - book_width(ui, book)).max(120.0);
-                let hint = tl!("Add guests");
-                if people_box::in_dialog(ui, t, "guests", tl!("Invite"), &mut f.guests, hint, w, &mut f.guest_box) {
+                if guests_box(ui, t, f, w) {
                     acts.push(Action::CheckGuestNames(false));
                 }
                 if ui
@@ -56,6 +58,63 @@ pub(super) fn row(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Act
             }
         });
     });
+}
+
+/// The guests' box, `width` wide: each a chip by name, its address on hover, × or Backspace
+/// taking one out, a double-click putting one back to edit; what's typed after them suggesting
+/// people; the box a line taller as they need (issue #314: a line of addresses apart by `;`, cut
+/// off once there were more than fit). Whether Ctrl+K was pressed in it (Check Names).
+fn guests_box(ui: &mut Ui, t: &Tokens, f: &mut EventForm, width: f32) -> bool {
+    let id = ui.make_persistent_id(("people", "guests"));
+    let v = ui.visuals();
+    // Framed as a text box is, its edge lit while it's typed in.
+    let stroke = if ui.memory(|m| m.has_focus(id)) { v.selection.stroke } else { v.widgets.inactive.bg_stroke };
+    let frame = egui::Frame::new()
+        .fill(v.text_edit_bg_color())
+        .stroke(stroke)
+        .corner_radius(v.widgets.inactive.corner_radius)
+        .inner_margin(egui::Margin::symmetric(4, 2));
+    frame
+        .show(ui, |ui| {
+            ui.set_width(width - 10.0);
+            let (list, _) = chips::entries(&f.guests);
+            let (_, at) = addr::split_entries(&f.guests);
+            let mut typing = f.guests.get(at..).unwrap_or_default().to_string();
+            let before = typing.clone();
+            // The keys on the chips, before the text box sees them (Backspace with nothing typed
+            // selects the last, a second takes it out).
+            let mut done = Vec::new();
+            chips::keys(ui, id, list.len(), &typing, &mut done);
+            let suggestions = f.guest_box.shown(&typing);
+            let hint = if list.is_empty() { tl!("Add guests") } else { "" };
+            let state = people_box::Typing { index: &mut f.guest_box.index, dismissed: &mut f.guest_box.dismissed, refocus: f.guest_box.refocus };
+            let (typed, drawn) = chips::chips_and_typing(ui, t, (None, &std::collections::HashMap::new()), &f.guests, id, |ui| {
+                people_box::edit(ui, t, id, &mut typing, &suggestions, state, |ui, e| {
+                    let w = ui.available_width();
+                    ui.add(e.frame(egui::Frame::NONE).hint_text(hint).desired_width(w).align(egui::Align2::LEFT_CENTER))
+                        .accessible_name(tl!("Invite"))
+                })
+            });
+            done.extend(drawn);
+            if typing != before {
+                f.guests = format!("{}{typing}", f.guests.get(..at).unwrap_or_default());
+            }
+            if !done.is_empty() {
+                // Kept by their places, which changed.
+                chips::let_go(ui.ctx(), id);
+            }
+            // A chip put back to edit: the box has the keyboard, at the end of it.
+            if chips::apply_one(&mut f.guests, done) {
+                ui.memory_mut(|m| m.request_focus(id));
+                if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), id) {
+                    state.cursor.set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(usize::MAX))));
+                    state.store(ui.ctx(), id);
+                }
+            }
+            f.guest_box.after(ui, &typed);
+            typed.check
+        })
+        .inner
 }
 
 impl crate::Dialog {
