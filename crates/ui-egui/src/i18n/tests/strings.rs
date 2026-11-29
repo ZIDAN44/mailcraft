@@ -372,6 +372,7 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
         "Accept",
         "Tentative",
         "Decline",
+        "Don't answer",
         "Accepted",
         "Declined",
         "No answer yet",

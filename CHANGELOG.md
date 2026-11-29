@@ -74,6 +74,7 @@ on GitHub.
 - In Arabic and Hebrew, **Check names** lists the people a name could be from the right, as **Select names** does: they were at the list's left.
 - In Arabic and Hebrew, a sentence of the interface that starts with a word in Latin letters ("MailCraft …", "Ctrl+Enter …") reads from the right, as it's written: it was laid out left to right, read back to front with its full stop at its start.
 - In Arabic and Hebrew, **Notes** run from the right, the first note at the right, each with its date at its right and its folded corner and files at its left, their count at the left over them: they ran from the left, as in English.
+- **Propose new time**'s **Don't answer** is in every language: it was in English whatever the language.
 
 ## 0.43.0 - 2026-11-28
 
