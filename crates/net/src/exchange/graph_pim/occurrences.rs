@@ -1,9 +1,11 @@
 //! A series' occurrences on Exchange Online, through Graph: one found among the series'
 //! `instances` by when the series starts it, one taken out here deleted there as Outlook deletes
-//! one, and those the series has lost (`cancelledOccurrences`: deleted, declined, or called off
-//! by the organizer) read as its occurrences taken out. Graph lists a series as its master
-//! alone, with no word of those; kept here alone, one deleted here came back at the next sync,
-//! and Outlook on the web and phones still showed it.
+//! one, one changed here changed there (its instance), those the series has lost
+//! (`cancelledOccurrences`: deleted, declined, or called off by the organizer) read as its
+//! occurrences taken out, and those changed there (`exceptionOccurrences`) read as its changed
+//! occurrences. Graph lists a series as its master alone, with no word of those; kept here alone,
+//! one deleted here came back at the next sync, and Outlook on the web and phones still showed
+//! it.
 
 use mailcraft_model::dates::utc_stamp;
 
@@ -68,21 +70,28 @@ pub(super) fn take_out(c: &Client, calendar: &str, href: &str, e: &CalEvent) -> 
     Ok(())
 }
 
-/// The occurrences each series of `events` has lost on the server, read into it as taken out:
-/// its master asked for them (Graph says them of no listing), a few at a time.
-pub(super) fn read_cancelled(c: &Client, events: &mut [StoredEvent]) -> Result<()> {
+/// The occurrences each series of `events` has lost on the server, read into it as taken out,
+/// and those changed there (moved, given a subject, guests or an answer of their own), read with
+/// it as its changed occurrences: its master asked for them (Graph says them of no listing), a
+/// few at a time.
+pub(super) fn read_series(c: &Client, events: &mut Vec<StoredEvent>) -> Result<()> {
     let series: Vec<usize> = (0..events.len())
         .filter(|&i| events.get(i).is_some_and(|e| e.event.rrule.is_some() && e.event.recurrence_id.is_none() && !e.href.is_empty()))
         .collect();
+    // The changed occurrences come with the fields asked of their master.
     let asks: Vec<(&str, String, Option<Value>)> = series
         .iter()
         .filter_map(|&i| events.get(i))
-        .map(|e| ("GET", format!("{}/events/{}?$select=cancelledOccurrences,recurrence", owner_path(&e.calendar), seg(&e.href)), None))
+        .map(|e| {
+            let fields = format!("{EVENT_FIELDS},originalStart,occurrenceId,cancelledOccurrences,exceptionOccurrences");
+            ("GET", format!("{}/events/{}?$select={fields}&$expand=exceptionOccurrences", owner_path(&e.calendar), seg(&e.href)), None)
+        })
         .collect();
     if asks.is_empty() {
         return Ok(());
     }
     let answers = c.batch(&asks)?;
+    let mut parts = Vec::new();
     for (&i, (status, body)) in series.iter().zip(answers) {
         // Gone since it was listed, or someone else's that may be listed but not asked for one
         // by one: nothing to read of it.
@@ -94,8 +103,10 @@ pub(super) fn read_cancelled(c: &Client, events: &mut [StoredEvent]) -> Result<(
             let mut out = cancelled(&e.event, &body);
             out.retain(|at| !e.event.exdates.contains(at));
             e.event.exdates.extend(out);
+            parts.extend(changed(e, &body));
         }
     }
+    events.extend(parts);
     Ok(())
 }
 
@@ -105,26 +116,108 @@ pub(super) fn read_cancelled(c: &Client, events: &mut [StoredEvent]) -> Result<(
 /// starting on that day, as far off UTC's as the series' first one is. One on no such day isn't
 /// said.
 pub(super) fn cancelled(e: &CalEvent, master: &Value) -> Vec<i64> {
-    let day_of = |d: &str| mailcraft_jmap::utc_date(&format!("{}T00:00:00Z", d.get(..10)?)).map(|t| t.div_euclid(86_400));
-    let first = e.start.div_euclid(86_400);
-    let held = master.get("recurrence").and_then(|r| r.get("range")).and_then(|r| r.get("startDate")).and_then(Value::as_str).and_then(day_of);
-    // How many days UTC's day of an occurrence is past its day where the series is held.
-    let shift = held.map_or(0, |h| (first - h).clamp(-1, 1));
-    let plain = CalEvent { exdates: Vec::new(), ..e.clone() };
+    let days = Days::of(e, master);
     let mut out: Vec<i64> = Vec::new();
     for oid in master.get("cancelledOccurrences").and_then(Value::as_array).into_iter().flatten().take(MAX_CANCELLED) {
-        let Some(day) = oid.as_str().and_then(|o| o.rsplit('.').next()).and_then(day_of) else { continue };
-        let day = day + shift;
-        let from = day.saturating_mul(86_400);
-        let found = mailcraft_model::ical::occurrences(std::slice::from_ref(&plain), from, from.saturating_add(86_400))
-            .into_iter()
-            .map(|o| o.start)
-            .find(|at| at.div_euclid(86_400) == day);
-        if let Some(at) = found.filter(|at| !out.contains(at)) {
+        if let Some(at) = oid.as_str().and_then(|o| days.occurrence(o)).filter(|at| !out.contains(at)) {
             out.push(at);
         }
     }
     out
+}
+
+/// The occurrences of a series by the days Graph names them by (`OID.<id>.YYYY-MM-DD`): that
+/// day where the series is held (its recurrence's start day is the day its first occurrence
+/// starts there).
+struct Days {
+    /// The series, none of its occurrences taken out.
+    series: CalEvent,
+    /// How many days UTC's day of an occurrence is past its day where the series is held.
+    shift: i64,
+}
+
+impl Days {
+    fn of(e: &CalEvent, master: &Value) -> Days {
+        let held = master.get("recurrence").and_then(|r| r.get("range")).and_then(|r| r.get("startDate")).and_then(Value::as_str).and_then(day_of);
+        let shift = held.map_or(0, |h| (e.start.div_euclid(86_400) - h).clamp(-1, 1));
+        Days { series: CalEvent { exdates: Vec::new(), ..e.clone() }, shift }
+    }
+
+    /// The occurrence `oid` names: the one starting on its day, as far off UTC's as the series'
+    /// first one is. `None`: none starts then, or it names no day.
+    fn occurrence(&self, oid: &str) -> Option<i64> {
+        let day = day_of(oid.rsplit('.').next()?)? + self.shift;
+        let from = day.saturating_mul(86_400);
+        mailcraft_model::ical::occurrences(std::slice::from_ref(&self.series), from, from.saturating_add(86_400))
+            .into_iter()
+            .map(|o| o.start)
+            .find(|at| at.div_euclid(86_400) == day)
+    }
+}
+
+/// A day (`YYYY-MM-DD`, what follows ignored) as days since 1970.
+fn day_of(d: &str) -> Option<i64> {
+    mailcraft_jmap::utc_date(&format!("{}T00:00:00Z", d.get(..10)?)).map(|t| t.div_euclid(86_400))
+}
+
+/// The changed occurrences (exceptions) Graph's `master` of the series `series` names
+/// (`exceptionOccurrences`), each as that occurrence of it: by when the series started it
+/// (`originalStart`, else the day it names it by), with the series' uid (Graph gives each
+/// occurrence one of its own).
+fn changed(series: &StoredEvent, master: &Value) -> Vec<StoredEvent> {
+    let days = Days::of(&series.event, master);
+    let list = master.get("exceptionOccurrences").and_then(Value::as_array).into_iter().flatten().take(MAX_CANCELLED);
+    list.filter_map(|x| {
+        let at = x.get("originalStart").and_then(Value::as_str).and_then(mailcraft_jmap::utc_date);
+        let at = at.or_else(|| x.get("occurrenceId").and_then(Value::as_str).and_then(|o| days.occurrence(o)))?;
+        let href = s(x, "id");
+        let mut event = event_of(x).filter(|_| !href.is_empty())?;
+        event.uid = series.event.uid.clone();
+        event.recurrence_id = Some(at);
+        event.rrule = None;
+        Some(StoredEvent { calendar: series.calendar.clone(), href, etag: s(x, "changeKey"), event, dirty: false })
+    })
+    .collect()
+}
+
+/// What became of an occurrence changed here ([`push`]).
+pub(super) enum Pushed {
+    /// Changed there: as it's stored now.
+    Stored(Box<StoredEvent>),
+    /// The series there has no such occurrence any more: its copy, read again, stands.
+    Gone,
+    /// Not yet: its series isn't stored there, or has a change of its own still to go.
+    Waiting,
+}
+
+/// One occurrence of a series changed here (moved, given a subject or guests of its own), changed
+/// there as Outlook changes one: its instance (the one read as it, else the series' instance
+/// starting then), not a new event. Sent as a new event, it was one of its own beside the
+/// series, there and here, and the occurrence stayed as it was.
+pub(super) fn push(c: &Client, pim: &Pim, e: &StoredEvent) -> Result<Pushed> {
+    let Some(at) = e.event.recurrence_id else { return Ok(Pushed::Waiting) };
+    let series = pim.events.iter().find(|m| m.event.uid == e.event.uid && m.event.recurrence_id.is_none() && !m.href.is_empty());
+    let Some(series) = series else { return Ok(Pushed::Waiting) };
+    let gone = if series.dirty { Pushed::Waiting } else { Pushed::Gone };
+    let calendar = &series.calendar;
+    let id = if e.href.is_empty() || e.href == series.href {
+        instance(c, calendar, &series.href, at, "")?.map(|i| s(&i, "id"))
+    } else {
+        Some(e.href.clone())
+    };
+    let Some(id) = id else { return Ok(gone) };
+    // As the series' other fields: an occurrence has no rule of its own to say.
+    let mut body = event_json(&e.event);
+    if let Some(fields) = body.as_object_mut() {
+        fields.remove("recurrence");
+    }
+    let b = serde_json::to_vec(&body).map_err(|x| NetError::Protocol(x.to_string()))?;
+    let v = match c.send_raw("PATCH", &format!("{}/events/{}", owner_path(calendar), seg(&id)), "application/json", b) {
+        Err(x) if crate::ews::gone(&x) => return Ok(gone),
+        r => r?,
+    };
+    let href = Some(s(&v, "id")).filter(|h| !h.is_empty()).unwrap_or(id);
+    Ok(Pushed::Stored(Box::new(StoredEvent { calendar: calendar.clone(), href, etag: s(&v, "changeKey"), event: e.event.clone(), dirty: false })))
 }
 
 #[cfg(test)]

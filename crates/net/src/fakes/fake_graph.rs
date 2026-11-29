@@ -92,7 +92,8 @@ pub struct Data {
     /// `/users` refuses the search (a guest, a tenant hiding its users): `/me/people` is asked.
     pub users_forbidden: bool,
     /// A series' occurrences, as `/me/events/{id}/instances` lists them: (series id, its
-    /// occurrences' `{id, start}`, and `originalStart` when given).
+    /// occurrences' `{id, start}`, and `originalStart` when given). One of `"type": "exception"`
+    /// (changed on its own) is among its master's `exceptionOccurrences` too.
     pub instances: Vec<(String, Vec<Value>)>,
     /// A series' occurrences it has lost (deleted), as its master names them when asked for it
     /// by its id (`cancelledOccurrences`): (series id, `OID.<series>.<day>`).

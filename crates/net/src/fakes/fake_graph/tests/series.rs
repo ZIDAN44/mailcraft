@@ -87,3 +87,68 @@ fn an_occurrence_already_gone_on_graph_is_done() {
     assert!(!d.calls.iter().any(|c| c.starts_with("DELETE")), "{:?}", d.calls);
     assert_eq!(d.instances[0].1.len(), 4);
 }
+
+/// Issue #204 on Graph: an occurrence changed in Outlook (the fourth, an hour later in Room 2) is
+/// read as that occurrence of the series, by when the series started it, with the series' uid;
+/// an occurrence changed here (the second, moved and renamed) changes its instance there, not a
+/// new event beside the series, and comes back as the series' changed occurrence. One changed
+/// here that the series there has lost is left to the server's copy.
+#[test]
+fn changed_occurrences_go_both_ways_through_graph() {
+    let mut d = weekly();
+    let at = |t: i64| serde_json::json!({"dateTime": mailcraft_model::dates::utc_date_time(t), "timeZone": "UTC"});
+    let fourth = FIRST + 3 * WEEK;
+    let changed = d.instances[0].1.iter_mut().find(|o| o["id"] == "EV-weekly-4").unwrap();
+    for (k, v) in [
+        ("type", serde_json::json!("exception")),
+        ("iCalUId", serde_json::json!("its-own")),
+        ("subject", serde_json::json!("Stand-up (Room 2)")),
+        ("start", at(fourth + 3600)),
+        ("end", at(fourth + 5400)),
+        ("changeKey", serde_json::json!("ck-4")),
+    ] {
+        changed[k] = v;
+    }
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let read = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400).unwrap();
+    assert!(read.errors.is_empty(), "{:?}", read.errors);
+    let parts: Vec<&StoredEvent> = read.events.iter().filter(|e| e.event.uid == "weekly-1").collect();
+    assert_eq!(parts.len(), 2, "{parts:?}");
+    let four = parts.iter().find(|e| e.event.recurrence_id.is_some()).unwrap();
+    assert_eq!((four.event.recurrence_id, four.event.start, four.href.as_str()), (Some(fourth), fourth + 3600, "EV-weekly-4"));
+    assert_eq!((four.event.summary.as_str(), four.event.rrule.as_deref()), ("Stand-up (Room 2)", None));
+    // The second changed here.
+    let series = read.events.iter().find(|e| e.href == "EV-weekly").unwrap().clone();
+    let second = FIRST + WEEK;
+    let mut moved = StoredEvent { href: String::new(), etag: String::new(), dirty: true, ..series.clone() };
+    moved.event = mailcraft_model::ical::CalEvent {
+        recurrence_id: Some(second),
+        rrule: None,
+        exdates: Vec::new(),
+        summary: "Stand-up (moved)".into(),
+        start: second + 1800,
+        end: second + 3600,
+        ..series.event.clone()
+    };
+    // And one the series there has lost (the fifth).
+    let lost = StoredEvent {
+        event: mailcraft_model::ical::CalEvent { recurrence_id: Some(FIRST + 4 * WEEK), start: FIRST + 4 * WEEK, ..moved.event.clone() },
+        ..moved.clone()
+    };
+    let pim = Pim { events: vec![series, moved, lost], ..Default::default() };
+    let sync = crate::graph_pim::sync(&c, &pim, FIRST - 86_000).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(sync.refused, ["weekly-1"], "the lost one left to the server's copy");
+    {
+        let d = server.data.lock().unwrap();
+        assert!(!d.calls.iter().any(|c| c.starts_with("POST /me/calendars")), "no new event: {:?}", d.calls);
+        assert_eq!(d.events.len(), 1);
+        let two = d.instances[0].1.iter().find(|o| o["id"] == "EV-weekly-2").unwrap();
+        assert_eq!((two["subject"].as_str(), two["type"].as_str()), (Some("Stand-up (moved)"), Some("exception")));
+    }
+    let stored = sync.pushed_events.iter().find(|e| e.event.recurrence_id == Some(second)).unwrap();
+    assert_eq!(stored.href, "EV-weekly-2");
+    let back = sync.events.iter().find(|e| e.event.uid == "weekly-1" && e.event.recurrence_id == Some(second)).unwrap();
+    assert_eq!((back.event.summary.as_str(), back.event.start), ("Stand-up (moved)", second + 1800));
+}

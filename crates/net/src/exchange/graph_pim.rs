@@ -4,7 +4,7 @@
 //! Events and contacts are Graph's JSON resources mapped to and from MailCraft's model: times in
 //! UTC (`Prefer: outlook.timezone="UTC"`), recurrence patterns as RRULEs (RFC 5545), attendees
 //! with their responses. Changes made here go first (new, changed, deleted), then every calendar
-//! and the contacts are read again. A series' occurrences taken out go both ways
+//! and the contacts are read again. A series' occurrences taken out or changed go both ways
 //! ([`occurrences`]).
 
 use mailcraft_model::ical::{Attendee, CalEvent, Privacy, ShowAs, personal, privacy, set_personal, set_privacy, set_show_as, show_as};
@@ -438,6 +438,16 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     // What changed here goes first.
     push_deletions(c, pim, &mut out);
     for e in pim.events.iter().filter(|e| e.dirty) {
+        // One occurrence of a series: changed on its own there.
+        if e.event.recurrence_id.is_some() {
+            match occurrences::push(c, pim, e) {
+                Ok(occurrences::Pushed::Stored(x)) => out.pushed_events.push(*x),
+                Ok(occurrences::Pushed::Gone) => out.refused.push(e.event.uid.clone()),
+                Ok(occurrences::Pushed::Waiting) => {}
+                Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
+            }
+            continue;
+        }
         let body = event_json(&e.event);
         let shared = mailcraft_model::pim::shared_calendar_owner(&e.calendar).is_some();
         let r = if e.href.is_empty() && shared {
@@ -535,8 +545,8 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
         });
     }
     out.calendars = Some(calendars);
-    // The occurrences each series has lost there, taken out here too.
-    occurrences::read_cancelled(c, &mut out.events)?;
+    // The occurrences each series has lost there, taken out here too, and those changed there.
+    occurrences::read_series(c, &mut out.events)?;
     let contacts = c.all(&format!("/me/contacts?$top=100&$select={CONTACT_FIELDS}"), MAX_ITEMS)?;
     for v in &contacts {
         if let Some(card) = card_of(v) {

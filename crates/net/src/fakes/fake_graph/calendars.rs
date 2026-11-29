@@ -19,6 +19,17 @@ impl Data {
                 ok(json!({ "value": list }))
             }
             ("POST", ["me", "calendars", cal, "events"]) => self.new_event(input, cal),
+            // A series' occurrence: changed on its own, it's one of the series' changed ones.
+            ("PATCH", ["me", "events", id]) if self.instances.iter().any(|(_, l)| l.iter().any(|o| o["id"] == *id)) => {
+                let Some(o) = self.instances.iter_mut().flat_map(|(_, l)| l.iter_mut()).find(|o| o["id"] == *id) else { return not_found() };
+                if input.get("recurrence").is_some() {
+                    return error(400, "ErrorInvalidPropertyRequest", "an occurrence has no recurrence of its own");
+                }
+                merge(o, input);
+                o["type"] = json!("exception");
+                o["changeKey"] = json!("ck-occurrence");
+                ok(o.clone())
+            }
             // `/me/events` reaches only this mailbox's own events, as Graph's does.
             ("PATCH", ["me", "events", id]) => {
                 match self.events.iter_mut().find(|e| e["id"] == *id && !e["calendar"].as_str().unwrap_or("").starts_with("user:")) {
@@ -36,7 +47,8 @@ impl Data {
                 self.events.retain(|e| e["id"] != *id || e["calendar"].as_str().unwrap_or("").starts_with("user:"));
                 (204, Vec::new(), "text/plain")
             }
-            // One event by its id: a series' master names the occurrences it has lost then alone.
+            // One event by its id: a series' master names the occurrences it has lost, and those
+            // changed on their own, then alone.
             ("GET", ["me", "events", id]) => {
                 let Some(mut e) = self.events.iter().find(|e| e["id"] == *id && !e["calendar"].as_str().unwrap_or("").starts_with("user:")).cloned()
                 else {
@@ -45,6 +57,8 @@ impl Data {
                 if e.get("recurrence").is_some_and(|r| !r.is_null()) {
                     let lost: Vec<&String> = self.cancelled.iter().filter(|(s, _)| s == id).map(|(_, o)| o).collect();
                     e["cancelledOccurrences"] = json!(lost);
+                    let changed = self.instances.iter().filter(|(s, _)| s == id).flat_map(|(_, l)| l).filter(|o| o["type"] == "exception");
+                    e["exceptionOccurrences"] = json!(changed.cloned().collect::<Vec<_>>());
                 }
                 ok(e)
             }
