@@ -58,36 +58,39 @@ fn show(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     // Its scroll bars beside what scrolls (floating, they covered the rows' done marks).
     crate::theme::solid_scroll_bars(ui);
     egui::Frame::new().inner_margin(Margin::symmetric(8, 6)).show(ui, |ui| {
-        if bar.calendar {
-            head(ui, &t, "Calendar", true, acts);
-            super::calendar::bar_month(s, st, ui, acts);
-            ui.add_space(6.0);
-        }
-        if bar.appointments {
-            head(ui, &t, "Appointments", !bar.calendar, acts);
-            if bar.tasks {
-                // Its share of what's left, the tasks under the line having the rest, each with a
-                // scroll bar of its own; the line is dragged to share it otherwise (issue #196: it
-                // was half, always).
-                let (top, room) = (ui.cursor().top(), (ui.available_height() - TASKS_HEAD - SPLIT_LINE).max(ROW * 4.0));
-                let share = st.todo_split.unwrap_or(f32::from(bar.split) / 100.0);
-                let h = (room * share).max(ROW * 2.0);
-                egui::ScrollArea::vertical().id_salt("todo-bar-appointments").auto_shrink(false).max_height(h).show(ui, |ui| {
-                    appointments(s, &t, st.todo_day, ui, acts);
-                });
-                split_line(ui, &t, (top, room), bar.split, st, acts);
-            } else {
-                egui::ScrollArea::vertical().id_salt("todo-bar-appointments").max_height(ui.available_height()).show(ui, |ui| {
-                    ui.set_min_width(ui.available_width());
-                    appointments(s, &t, st.todo_day, ui, acts);
-                });
+        // From where the interface's text starts: the right in Arabic and Hebrew.
+        crate::bidi::vertical(ui, |ui| {
+            if bar.calendar {
+                head(ui, &t, "Calendar", true, acts);
+                super::calendar::bar_month(s, st, ui, acts);
                 ui.add_space(6.0);
             }
-        }
-        if bar.tasks {
-            head(ui, &t, "Tasks", !bar.calendar && !bar.appointments, acts);
-            tasks(s, st, ui, acts);
-        }
+            if bar.appointments {
+                head(ui, &t, "Appointments", !bar.calendar, acts);
+                if bar.tasks {
+                    // Its share of what's left, the tasks under the line having the rest, each with a
+                    // scroll bar of its own; the line is dragged to share it otherwise (issue #196: it
+                    // was half, always).
+                    let (top, room) = (ui.cursor().top(), (ui.available_height() - TASKS_HEAD - SPLIT_LINE).max(ROW * 4.0));
+                    let share = st.todo_split.unwrap_or(f32::from(bar.split) / 100.0);
+                    let h = (room * share).max(ROW * 2.0);
+                    egui::ScrollArea::vertical().id_salt("todo-bar-appointments").auto_shrink(false).max_height(h).show(ui, |ui| {
+                        appointments(s, &t, st.todo_day, ui, acts);
+                    });
+                    split_line(ui, &t, (top, room), bar.split, st, acts);
+                } else {
+                    egui::ScrollArea::vertical().id_salt("todo-bar-appointments").max_height(ui.available_height()).show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        appointments(s, &t, st.todo_day, ui, acts);
+                    });
+                    ui.add_space(6.0);
+                }
+            }
+            if bar.tasks {
+                head(ui, &t, "Tasks", !bar.calendar && !bar.appointments, acts);
+                tasks(s, st, ui, acts);
+            }
+        });
     });
 }
 

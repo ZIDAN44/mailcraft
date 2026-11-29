@@ -8,7 +8,9 @@ use super::*;
 const PANE_GAP: f32 = 10.0;
 
 /// How the day and week views are laid out across: the hours' gutter, then a pane per calendar
-/// shown side by side (one otherwise), a column per day in each.
+/// shown side by side (one otherwise), a column per day in each. Positions are from the start,
+/// as for left to right: drawn, they're mirrored in a right-to-left interface (Arabic, Hebrew),
+/// the hours at the right and the days running leftward from them, as such calendars are.
 struct Columns {
     /// The days, in order: the work week's may skip some (issue #185).
     days: Vec<i64>,
@@ -113,9 +115,10 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
 /// The calendars' headings, side by side: the name on its colour, × to hide it.
 fn calendar_headings(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, width: f32, acts: &mut Vec<Action>) {
     let (names, _) = ui.allocate_exact_size(vec2(width, 24.0), Sense::hover());
+    let m = crate::bidi::Mirror::new(names);
     for (j, (account, id, name, c)) in cols.cals.iter().enumerate() {
         let r = Rect::from_min_size(pos2(names.min.x + cols.pane_x(j), names.min.y), vec2(cols.pane, 24.0)).shrink2(vec2(0.0, 1.0));
-        ui.painter().rect_filled(r, 3.0, color(*c, t).gamma_multiply(if t.dark { 0.45 } else { 0.3 }));
+        ui.painter().rect_filled(m.rect(r), 3.0, color(*c, t).gamma_multiply(if t.dark { 0.45 } else { 0.3 }));
         let mut label = calendar_name(id, name);
         // Two accounts' "Calendar": which is whose.
         if cols.cals.iter().filter(|(_, _, n, _)| n == name).count() > 1
@@ -123,14 +126,14 @@ fn calendar_headings(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, width
         {
             label = format!("{label} · {email}");
         }
-        ui.painter().with_clip_rect(r.shrink2(vec2(6.0, 0.0)).with_max_x(r.max.x - 24.0)).text(
-            pos2(r.min.x + 8.0, r.center().y),
-            Align2::LEFT_CENTER,
+        ui.painter().with_clip_rect(m.rect(r.shrink2(vec2(6.0, 0.0)).with_max_x(r.max.x - 24.0))).text(
+            m.pos(pos2(r.min.x + 8.0, r.center().y)),
+            m.align(Align2::LEFT_CENTER),
             label.clone(),
             theme::semibold(crate::sizes::CAPTION),
             t.text,
         );
-        let x = Rect::from_center_size(pos2(r.max.x - 12.0, r.center().y), vec2(18.0, 18.0));
+        let x = m.rect(Rect::from_center_size(pos2(r.max.x - 12.0, r.center().y), vec2(18.0, 18.0)));
         let resp = ui.interact(x, ui.scope_id().with(("hide-calendar", account, id)), Sense::click());
         crate::widgets::named(ui, &resp, &format!("{label}: {}", tl!("Close")), true, None);
         if resp.hovered() {
@@ -146,10 +149,11 @@ fn calendar_headings(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, width
 /// Day headings, in every pane: the weekday and the day, today's on the accent.
 fn day_headings(t: &Tokens, ui: &mut Ui, cols: &Columns, width: f32, now: i64) {
     let (head, _) = ui.allocate_exact_size(vec2(width, 40.0), Sense::hover());
+    let m = crate::bidi::Mirror::new(head);
     for j in 0..cols.k {
         for i in 0..cols.n {
             let d = cols.day(i);
-            let x = head.min.x + cols.day_x(i, j);
+            let x = m.start(head.min.x + cols.day_x(i, j), cols.cw);
             let (_, _, dd) = civil_from_days(d);
             let wd = dates::weekday_short(d);
             ui.painter().text(
@@ -197,9 +201,10 @@ fn all_day_strip(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], col
         placed.push((lane, it, (a, b)));
     }
     let (strip, _) = ui.allocate_exact_size(vec2(width, 20.0 * lanes.len().min(4) as f32 + 6.0), Sense::hover());
+    let m = crate::bidi::Mirror::new(strip);
     ui.painter().text(
-        pos2(strip.min.x + cols.gutter - 6.0, strip.min.y + 10.0),
-        Align2::RIGHT_CENTER,
+        m.pos(pos2(strip.min.x + cols.gutter - 6.0, strip.min.y + 10.0)),
+        m.align(Align2::RIGHT_CENTER),
         tl!("All day"),
         theme::regular(crate::sizes::CAPTION),
         t.faint,
@@ -210,18 +215,20 @@ fn all_day_strip(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], col
             pos2(strip.min.x + cols.day_x(a, j) + 2.0, strip.min.y + 3.0 + 20.0 * lane as f32),
             vec2(cols.cw * (b - a + 1) as f32 - 4.0, 18.0),
         );
-        let resp = chip(ui, t, r, it, &title_of(it), s.movable(it));
+        let resp = chip(ui, t, m.rect(r), it, &title_of(it), s.movable(it));
         if resp.clicked()
             && let Some(act) = open(s, it)
         {
             acts.push(act);
         }
         // Dragged along the days (issue #192): by as many days as its first column went.
-        if let Some(drag) = moving::dragged(ui, &resp, r) {
-            let to = cols.column_at(drag.top_left.x + cols.cw / 2.0 - strip.min.x);
+        if let Some(drag) = moving::dragged(ui, &resp, m.rect(r)) {
+            // Where the end of it on its first day went (its right end, right to left).
+            let first = m.rect(Rect::from_min_size(drag.top_left, r.size())).min.x;
+            let to = cols.column_at(first + cols.cw / 2.0 - strip.min.x);
             let by_days = cols.day(to) - cols.day(a);
             let by = if it.all_day { by_days * 86_400 } else { s.local_midnight(cols.day(to)) - s.local_midnight(cols.day(a)) };
-            let ghost = r.translate(vec2(cols.cw * (to - a) as f32, 0.0));
+            let ghost = m.rect(r.translate(vec2(cols.cw * (to - a) as f32, 0.0)));
             let day = crate::i18n::date(&dates::day_short(day_of(it.start, s) + by_days, &s.clock));
             moving::ghost(ui, t, ghost, &format!("{} · {day}", title_of(it)));
             if drag.done
@@ -237,11 +244,12 @@ fn all_day_strip(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], col
 /// names, the days' lines.
 fn hour_lines(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, grid: Rect) {
     let k = cols.k;
+    let m = crate::bidi::Mirror::new(grid);
     // Each calendar's pane faintly in its colour.
     for j in 0..k {
         if let Some(c) = cols.tint(j, t).filter(|_| k > 1) {
             let r = Rect::from_min_size(pos2(grid.min.x + cols.pane_x(j), grid.min.y), vec2(cols.pane, grid.height()));
-            ui.painter().rect_filled(r, 0.0, c.gamma_multiply(if t.dark { 0.1 } else { 0.07 }));
+            ui.painter().rect_filled(m.rect(r), 0.0, c.gamma_multiply(if t.dark { 0.1 } else { 0.07 }));
         }
     }
     // The hours not worked (issue #185): the user's own, or in a colleague's pane theirs, as
@@ -256,7 +264,7 @@ fn hour_lines(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, grid: Rect) 
         let x0 = grid.min.x + cols.day_x(i, j);
         let y = |at: i64| grid.min.y + ((at - day0) as f32 / 3600.0) * HOUR;
         for (a, b) in outside(&work, day0, day1) {
-            ui.painter().rect_filled(Rect::from_min_max(pos2(x0, y(a)), pos2(x0 + cols.cw, y(b))), 0.0, off_hours(t));
+            ui.painter().rect_filled(m.rect(Rect::from_min_max(pos2(x0, y(a)), pos2(x0 + cols.cw, y(b)))), 0.0, off_hours(t));
         }
     }
     for h in 0..24 {
@@ -266,18 +274,20 @@ fn hour_lines(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, grid: Rect) 
         let half = y + HOUR / 2.0;
         for j in 0..k {
             let x0 = grid.min.x + cols.pane_x(j);
-            ui.painter().line_segment([pos2(x0, y), pos2(x0 + cols.pane, y)], egui::Stroke::new(1.0, t.border));
-            ui.painter().line_segment([pos2(x0, half), pos2(x0 + cols.pane, half)], egui::Stroke::new(1.0, t.border.gamma_multiply(0.45)));
+            ui.painter().line_segment([m.pos(pos2(x0, y)), m.pos(pos2(x0 + cols.pane, y))], egui::Stroke::new(1.0, t.border));
+            let faint = egui::Stroke::new(1.0, t.border.gamma_multiply(0.45));
+            ui.painter().line_segment([m.pos(pos2(x0, half)), m.pos(pos2(x0 + cols.pane, half))], faint);
         }
         if h > 0 {
             // As the clock is set (issue #46): `13:00`, or `1 PM`.
             let label = crate::i18n::date(&mailcraft_engine::model::dates::hour_label(h, s.clock.style));
-            ui.painter().text(pos2(grid.min.x + cols.gutter - 6.0, y), Align2::RIGHT_CENTER, label, theme::regular(crate::sizes::CAPTION), t.faint);
+            let at = m.pos(pos2(grid.min.x + cols.gutter - 6.0, y));
+            ui.painter().text(at, m.align(Align2::RIGHT_CENTER), label, theme::regular(crate::sizes::CAPTION), t.faint);
         }
     }
     for j in 0..k {
         for i in 0..=cols.n {
-            let x = grid.min.x + cols.day_x(i, j);
+            let x = m.x(grid.min.x + cols.day_x(i, j));
             ui.painter().line_segment([pos2(x, grid.min.y), pos2(x, grid.max.y)], egui::Stroke::new(1.0, t.border));
         }
     }
@@ -286,9 +296,10 @@ fn hour_lines(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, grid: Rect) 
 /// Click an empty half hour to add an event there (in that pane's calendar).
 fn new_event_slots(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, grid: Rect, acts: &mut Vec<Action>) {
     let (k, cw) = (cols.k, cols.cw);
+    let m = crate::bidi::Mirror::new(grid);
     for j in 0..k {
         for i in 0..cols.n {
-            let col = Rect::from_min_size(pos2(grid.min.x + cols.day_x(i, j), grid.min.y), vec2(cw, grid.height()));
+            let col = m.rect(Rect::from_min_size(pos2(grid.min.x + cols.day_x(i, j), grid.min.y), vec2(cw, grid.height())));
             let r = ui.interact(col, ui.scope_id().with(("hours", cols.day(i), j)), Sense::click_and_drag());
             let half_at = |y: f32| ((y - grid.min.y) / (HOUR / 2.0)).floor().clamp(0.0, 47.0);
             let cal = cols.cals.get(j).filter(|_| k > 1);
@@ -347,6 +358,7 @@ fn new_event_between(s: &Session, start: i64, end: i64, cal: Option<&(String, St
 /// Events, side by side when they overlap (each calendar in its own pane, side by side).
 fn timed_events(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], cols: &Columns, grid: Rect, acts: &mut Vec<Action>) {
     let cw = cols.cw;
+    let m = crate::bidi::Mirror::new(grid);
     for (i, j) in (0..cols.n).flat_map(|i| (0..cols.k).map(move |j| (i, j))) {
         let d = cols.day(i);
         let (day0, day1) = (s.local_midnight(d), s.local_midnight(d + 1));
@@ -359,10 +371,10 @@ fn timed_events(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], cols
             let width = (cw - 6.0) / lanes.max(1) as f32;
             let top = ((it.start.max(day0) - day0) as f32 / 3600.0) * HOUR;
             let bottom = ((it.end.min(day1) - day0) as f32 / 3600.0) * HOUR;
-            let r = Rect::from_min_size(
+            let r = m.rect(Rect::from_min_size(
                 pos2(grid.min.x + cols.day_x(i, j) + 3.0 + width * lane as f32, grid.min.y + top + 1.0),
                 vec2(width - 2.0, (bottom - top - 2.0).max(18.0)),
-            );
+            ));
             // The place beside the time when both fit on one line (a short event still shows it),
             // else on a line of its own.
             let mut text = format!("{}\n{} – {}", title_of(it), hm(it.start, s), hm(it.end, s));
@@ -392,11 +404,11 @@ fn timed_events(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], cols
             // Dragged to another time, or day (issue #192): the day under the pointer (shown in
             // its own calendar's pane), its time as far as its top went, in quarter hours.
             if let Some(drag) = moving::dragged(ui, &resp, r) {
-                let to = cols.column_at(drag.pointer.x - grid.min.x);
+                let to = cols.column_at(m.x(drag.pointer.x) - grid.min.x);
                 let later = moving::quarters((drag.top_left.y - r.min.y) / HOUR * 3600.0);
                 let by = s.local_midnight(cols.day(to)) - day0 + later;
                 let x = grid.min.x + cols.day_x(to, j) + 3.0;
-                let ghost = Rect::from_min_size(pos2(x, r.min.y + later as f32 / 3600.0 * HOUR), vec2(cw - 6.0, r.height()));
+                let ghost = m.rect(Rect::from_min_size(pos2(x, r.min.y + later as f32 / 3600.0 * HOUR), vec2(cw - 6.0, r.height())));
                 moving::ghost(ui, t, ghost, &format!("{}\n{} – {}", title_of(it), hm(it.start + by, s), hm(it.end + by, s)));
                 if drag.done
                     && let Some(a) = moving::moved(it, by)
@@ -447,6 +459,7 @@ fn side_by_side<'a>(todays: &[&'a AgendaItem]) -> Vec<(&'a AgendaItem, usize, us
 /// then with everyone shown.
 fn free_slot(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, grid: Rect, acts: &mut Vec<Action>) {
     let Some((from, to)) = s.free_slot() else { return };
+    let m = crate::bidi::Mirror::new(grid);
     for (i, j) in (0..cols.n).flat_map(|i| (0..cols.k).map(move |j| (i, j))) {
         let d = cols.day(i);
         let (day0, day1) = (s.local_midnight(d), s.local_midnight(d + 1));
@@ -455,7 +468,7 @@ fn free_slot(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, grid: Rect, a
         }
         let y = |at: i64| grid.min.y + ((at.clamp(day0, day1) - day0) as f32 / 3600.0) * HOUR;
         let x0 = grid.min.x + cols.day_x(i, j);
-        let r = Rect::from_min_max(pos2(x0 + 2.0, y(from)), pos2(x0 + cols.cw - 2.0, y(to)));
+        let r = m.rect(Rect::from_min_max(pos2(x0 + 2.0, y(from)), pos2(x0 + cols.cw - 2.0, y(to))));
         if let Some(slot) = marked_slot(s, t, ui, r, ("free-slot", i, j)) {
             acts.push(slot);
         }
@@ -467,10 +480,12 @@ fn now_line(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, grid: Rect) {
     let n_day = today(s);
     if let Some((i, _)) = cols.columns(n_day, n_day) {
         let y = grid.min.y + ((s.clock.now - s.local_midnight(n_day)) as f32 / 3600.0) * HOUR;
+        let m = crate::bidi::Mirror::new(grid);
         for j in 0..cols.k {
             let x0 = grid.min.x + cols.day_x(i, j);
-            ui.painter().line_segment([pos2(x0, y), pos2(x0 + cols.cw, y)], egui::Stroke::new(2.0, t.danger));
-            ui.painter().circle_filled(pos2(x0, y), 4.0, t.danger);
+            // Its dot where the day starts, beside the hours.
+            ui.painter().line_segment([m.pos(pos2(x0, y)), m.pos(pos2(x0 + cols.cw, y))], egui::Stroke::new(2.0, t.danger));
+            ui.painter().circle_filled(m.pos(pos2(x0, y)), 4.0, t.danger);
         }
     }
 }

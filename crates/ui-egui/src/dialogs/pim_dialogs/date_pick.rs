@@ -45,7 +45,12 @@ pub(crate) fn date_field(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String, o
             y * 12 + i64::from(m) - 1
         });
         let mut month: i64 = ui.ctx().data(|d| d.get_temp(shown_id)).unwrap_or(fallback);
-        ui.horizontal(|ui| {
+        let w = 30.0;
+        // From where the interface's text starts, as the calendar's months: Previous and Monday
+        // at the right in Arabic and Hebrew, the days running leftward. Each row as tall as a row
+        // of widgets, as it was.
+        let row_h = ui.spacing().interact_size.y;
+        ui.allocate_ui_with_layout(vec2(w * 7.0, row_h), crate::bidi::row_from_start(egui::Align::Center), |ui| {
             if widgets::tiny_icon_button(ui, Icon::ChevronLeft, "Previous month", t).clicked() {
                 month -= 1;
             }
@@ -59,49 +64,46 @@ pub(crate) fn date_field(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String, o
             }
         });
         ui.ctx().data_mut(|d| d.insert_temp(shown_id, month));
-        let w = 30.0;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            for d in dates::WEEKDAYS {
-                let (r, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
-                ui.painter().text(
-                    r.center(),
-                    egui::Align2::CENTER_CENTER,
-                    tl!(d).chars().next().map(String::from).unwrap_or_default(),
-                    theme::regular(crate::sizes::CAPTION),
-                    t.faint,
-                );
-            }
-        });
+        let (heads, _) = ui.allocate_exact_size(vec2(w * 7.0, row_h.max(18.0)), Sense::hover());
+        let mr = crate::bidi::Mirror::new(heads);
+        for (i, d) in dates::WEEKDAYS.iter().enumerate() {
+            ui.painter().text(
+                egui::pos2(mr.x(heads.min.x + w * (i as f32 + 0.5)), heads.center().y),
+                egui::Align2::CENTER_CENTER,
+                tl!(d).chars().next().map(String::from).unwrap_or_default(),
+                theme::regular(crate::sizes::CAPTION),
+                t.faint,
+            );
+        }
         let start = grid_start(month);
         let this_month = u32::try_from(month.rem_euclid(12) + 1).unwrap_or(1);
         for week in 0..6 {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                for i in 0..7 {
-                    let d = start + week * 7 + i;
-                    let (r, resp) = ui.allocate_exact_size(vec2(w, 24.0), Sense::click());
-                    let (_, dm, dd) = dates::civil_from_days(d);
-                    if Some(d) == chosen {
-                        ui.painter().circle_filled(r.center(), 11.0, t.accent);
-                    } else if resp.hovered() {
-                        ui.painter().circle_filled(r.center(), 11.0, t.hover);
-                    }
-                    let c = if Some(d) == chosen {
-                        t.on_accent
-                    } else if dm == this_month {
-                        t.text
-                    } else {
-                        t.faint
-                    };
-                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, dd.to_string(), theme::regular(crate::sizes::CAPTION), c);
-                    let resp = resp.on_hover_text(dates::typed_day(d, order));
-                    if resp.clicked() {
-                        picked = Some(d);
-                        ui.close();
-                    }
+            let (row, _) = ui.allocate_exact_size(vec2(w * 7.0, row_h.max(24.0)), Sense::hover());
+            let mr = crate::bidi::Mirror::new(row);
+            for i in 0..7 {
+                let d = start + week * 7 + i;
+                let r = mr.rect(egui::Rect::from_min_size(egui::pos2(row.min.x + w * i as f32, row.center().y - 12.0), vec2(w, 24.0)));
+                let resp = ui.interact(r, ui.scope_id().with(("date-pick-day", d)), Sense::click());
+                let (_, dm, dd) = dates::civil_from_days(d);
+                if Some(d) == chosen {
+                    ui.painter().circle_filled(r.center(), 11.0, t.accent);
+                } else if resp.hovered() {
+                    ui.painter().circle_filled(r.center(), 11.0, t.hover);
                 }
-            });
+                let c = if Some(d) == chosen {
+                    t.on_accent
+                } else if dm == this_month {
+                    t.text
+                } else {
+                    t.faint
+                };
+                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, dd.to_string(), theme::regular(crate::sizes::CAPTION), c);
+                let resp = resp.on_hover_text(dates::typed_day(d, order));
+                if resp.clicked() {
+                    picked = Some(d);
+                    ui.close();
+                }
+            }
         }
     });
     if let Some(d) = picked {

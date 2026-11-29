@@ -144,6 +144,13 @@ pub fn row_from_end(align: egui::Align) -> egui::Layout {
     if crate::i18n::current().rtl() { egui::Layout::left_to_right(align) } else { egui::Layout::right_to_left(align) }
 }
 
+/// `ui.horizontal` in the interface's direction: from the right in a right-to-left one, whatever
+/// the layout it's in (egui's own runs from the left, but in a right-to-left column).
+pub fn horizontal<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
+    let size = egui::vec2(ui.available_size_before_wrap().x, ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(size, row_from_start(egui::Align::Center), add)
+}
+
 /// A column against the side the interface's text starts on; egui runs each `horizontal` row in
 /// it from that side too.
 pub fn column() -> egui::Layout {

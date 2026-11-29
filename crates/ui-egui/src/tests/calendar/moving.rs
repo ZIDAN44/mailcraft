@@ -274,3 +274,75 @@ fn an_event_that_cant_be_changed_keeps_its_times() {
     assert!(!held.iter().any(|d| d.text.ends_with("10:00 – 12:00")), "{:?}", held.iter().map(|d| &d.text).collect::<Vec<_>>());
     assert_eq!(when(&a, &uids[0]), before, "as it was");
 }
+
+/// In Hebrew the calendar runs from the right, as such calendars do: Today at the
+/// right of its bar; in the week, the hours at the right and Monday beside them, the days running
+/// leftward to Sunday; the month's and the small month's weeks the same. An event dragged a day's
+/// column leftward goes a day later, in the week (all day too) and in the month (they stayed
+/// Monday at the left).
+#[test]
+fn the_calendar_runs_from_the_right_in_hebrew() {
+    let (mut a, ctx, uids, day) = calendar_with(
+        "rtl-week",
+        "week",
+        &[json!({"summary": "Colour grade", "start": "T10:00", "end": "T11:00"}), json!({"summary": "Festival", "start": "", "allDay": true})],
+    );
+    a.ui.language = "he".into();
+    for _ in 0..3 {
+        texts(&ctx, &mut a, vec![]);
+    }
+    // What's drawn with these words alone.
+    let exact =
+        |drawn: &[Drawn], text: &str| drawn.iter().find(|d| d.text == text && d.seen()).map(|d| d.rect).unwrap_or_else(|| panic!("{text} drawn"));
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let event = at(&drawn, "Colour grade");
+    let hours = exact(&drawn, "10:00");
+    assert!(hours.min.x > event.max.x, "the hours right of the days: {hours:?} {event:?}");
+    // The week's days by their numbers over the hours, between the window's edge and the hours.
+    let first = a.session.cal_days().0;
+    let xs: Vec<f32> = (0..7)
+        .map(|i| {
+            let (_, _, dd) = mailcraft_engine::model::dates::civil_from_days(first + i);
+            let found = drawn.iter().filter(|d| d.seen() && d.text == dd.to_string() && d.rect.max.y < event.min.y && d.rect.max.x < hours.min.x);
+            found.map(|d| d.rect.center().x).fold(f32::NAN, f32::max)
+        })
+        .collect();
+    assert!(xs.windows(2).all(|w| w[0] > w[1] + 20.0), "Monday at the right, Sunday at the left: {xs:?}");
+    let (today, week) = (exact(&drawn, tl!("Today")), exact(&drawn, tl!("Week")));
+    assert!(today.min.x > week.max.x, "Today at the bar's right: {today:?} {week:?}");
+    // A day's column to the left: a day later.
+    let step = xs[0] - xs[1];
+    let (start, end) = when(&a, &uids[0]);
+    let next_day = a.session.local_midnight(day + 1) - a.session.local_midnight(day);
+    drag(&ctx, &mut a, event.center(), event.center() - egui::vec2(step, 0.0), false);
+    assert_eq!(when(&a, &uids[0]), (start + next_day, end + next_day), "a day later");
+    // All day too, from the all-day strip.
+    let festival = at(&texts(&ctx, &mut a, vec![]), "Festival");
+    let before = when(&a, &uids[1]);
+    drag(&ctx, &mut a, festival.center(), festival.center() - egui::vec2(step, 0.0), false);
+    assert_eq!(when(&a, &uids[1]), (before.0 + 86_400, before.1 + 86_400), "all day, a day later");
+
+    // The month: Monday's heading right of Tuesday's, in the month and the small months.
+    a.run("calendar.view", json!({"mode": "month"}));
+    for _ in 0..3 {
+        texts(&ctx, &mut a, vec![]);
+    }
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let (mon, tue) = (exact(&drawn, tl!("Mon")), exact(&drawn, tl!("Tue")));
+    assert!(mon.min.x > tue.max.x, "the month's Monday right of Tuesday: {mon:?} {tue:?}");
+    let letter = |d: &str| tl!(d).chars().next().map(String::from).unwrap_or_default();
+    let (small_mon, small_tue) = (exact(&drawn, &letter("Mon")), exact(&drawn, &letter("Tue")));
+    assert!(small_mon.min.x > small_tue.max.x, "the small month's too: {small_mon:?} {small_tue:?}");
+    // An event a cell to the left: a day later (the one the day has room for; the sample's
+    // stand-up is there too).
+    let (i, chip) = ["Colour grade", "Festival"]
+        .iter()
+        .enumerate()
+        .find_map(|(i, title)| drawn.iter().find(|d| d.seen() && d.text.contains(title)).map(|d| (i, d.rect)))
+        .expect("an event in the month");
+    let moved = when(&a, &uids[i]);
+    drag(&ctx, &mut a, chip.center(), chip.center() - egui::vec2(mon.center().x - tue.center().x, 0.0), false);
+    let later = if i == 1 { 86_400 } else { a.session.local_midnight(day + 2) - a.session.local_midnight(day + 1) };
+    assert_eq!(when(&a, &uids[i]), (moved.0 + later, moved.1 + later), "a day later in the month");
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}

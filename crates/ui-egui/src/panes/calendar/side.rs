@@ -12,56 +12,59 @@ use super::*;
 pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
     egui::ScrollArea::vertical().auto_shrink(false).id_salt("calendar-nav").show(ui, |ui| {
-        // New event is the ribbon's (a second, here, was 75 points from it).
-        months(s, st, ui, acts);
-        ui.add_space(12.0);
-        ui.label(RichText::new(tl!("Calendars")).font(theme::semibold(crate::sizes::CAPTION)).color(t.faint));
-        let groups = groups(s);
-        let grouped = groups.len() > 1;
-        for (a, mailbox, cals) in groups {
-            let Some(p) = s.pim.get(&a.config.id) else { continue };
-            if grouped {
-                group_heading(ui, &t, a, mailbox.as_deref());
+        // From where the interface's text starts: the right in Arabic and Hebrew.
+        crate::bidi::vertical(ui, |ui| {
+            // New event is the ribbon's (a second, here, was 75 points from it).
+            months(s, st, ui, acts);
+            ui.add_space(12.0);
+            ui.label(RichText::new(tl!("Calendars")).font(theme::semibold(crate::sizes::CAPTION)).color(t.faint));
+            let groups = groups(s);
+            let grouped = groups.len() > 1;
+            for (a, mailbox, cals) in groups {
+                let Some(p) = s.pim.get(&a.config.id) else { continue };
+                if grouped {
+                    group_heading(ui, &t, a, mailbox.as_deref());
+                }
+                let rows = Rows {
+                    a,
+                    p,
+                    grouped,
+                    default: p.default_calendar().map(|c| c.id.clone()),
+                    choices: p.calendars.iter().filter(|c| !c.read_only && is_server_calendar(&c.id)).count(),
+                };
+                for c in cals {
+                    calendar_row(s, &t, ui, &rows, c, acts);
+                }
+                // Events kept on this computer while the server's calendars weren't known: offered
+                // to move there (issue #30), once per account.
+                if mailbox.is_none()
+                    && let Some(offer) = s.local_events(&a.config.id)
+                {
+                    local_events(ui, &t, &a.config.id, &offer, acts);
+                }
             }
-            let rows = Rows {
-                a,
-                p,
-                grouped,
-                default: p.default_calendar().map(|c| c.id.clone()),
-                choices: p.calendars.iter().filter(|c| !c.read_only && is_server_calendar(&c.id)).count(),
-            };
-            for c in cals {
-                calendar_row(s, &t, ui, &rows, c, acts);
-            }
-            // Events kept on this computer while the server's calendars weren't known: offered
-            // to move there (issue #30), once per account.
-            if mailbox.is_none()
-                && let Some(offer) = s.local_events(&a.config.id)
-            {
-                local_events(ui, &t, &a.config.id, &offer, acts);
-            }
-        }
-        // Calendar groups (issue #140), under the accounts' calendars.
-        for a in &s.accounts {
-            let Some(p) = s.pim.get(&a.config.id) else { continue };
-            let rows = Rows {
-                a,
-                p,
-                grouped: true,
-                default: p.default_calendar().map(|c| c.id.clone()),
-                choices: p.calendars.iter().filter(|c| !c.read_only && is_server_calendar(&c.id)).count(),
-            };
-            for (g, shown) in s.calendar_groups(&a.config.id) {
-                calendar_group_heading(&t, ui, &a.config.id, &g.name, shown, acts);
-                for e in &g.members {
-                    let id = mailcraft_engine::model::pim::shared_calendar_id(e);
-                    if let Some(c) = p.calendars.iter().find(|c| c.id == id) {
-                        calendar_row(s, &t, ui, &rows, c, acts);
+            // Calendar groups (issue #140), under the accounts' calendars.
+            for a in &s.accounts {
+                let Some(p) = s.pim.get(&a.config.id) else { continue };
+                let rows = Rows {
+                    a,
+                    p,
+                    grouped: true,
+                    default: p.default_calendar().map(|c| c.id.clone()),
+                    choices: p.calendars.iter().filter(|c| !c.read_only && is_server_calendar(&c.id)).count(),
+                };
+                for (g, shown) in s.calendar_groups(&a.config.id) {
+                    calendar_group_heading(&t, ui, &a.config.id, &g.name, shown, acts);
+                    for e in &g.members {
+                        let id = mailcraft_engine::model::pim::shared_calendar_id(e);
+                        if let Some(c) = p.calendars.iter().find(|c| c.id == id) {
+                            calendar_row(s, &t, ui, &rows, c, acts);
+                        }
                     }
                 }
             }
-        }
-        more(s, ui, acts);
+            more(s, ui, acts);
+        });
     });
 }
 

@@ -374,3 +374,46 @@ fn a_task_list_is_made_from_the_tasks_pane() {
     assert!(a.ui.dialog.is_none(), "closed");
     assert_eq!(a.session.pim[&id].new_task_lists, ["Errands"]);
 }
+
+/// In Hebrew a date's month runs from the right, as the calendar's: Previous month at the right
+/// of Next month, Monday's letter right of Tuesday's, the 2nd left of the 1st; a day clicked where
+/// it's drawn is the one picked.
+#[test]
+fn a_dates_month_runs_from_the_right_in_hebrew() {
+    let (mut a, _) = app("task-days-rtl");
+    a.ui.language = "he".into();
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    // A Wednesday: the 1st and 2nd side by side.
+    let due = mailcraft_engine::model::dates::days_from_civil(2026, 7, 15);
+    a.ui.dialog = Some(Dialog::new_task(&a.session, Some(due * 86_400)));
+    for _ in 0..3 {
+        drawn_text(&ctx, &mut a, size);
+    }
+    let pick = named(&ctx, &mut a, size).into_iter().filter(|n| n.name() == Some(tl!("Pick a date"))).filter_map(|n| n.centre()).next_back();
+    click(&ctx, &mut a, pick.expect("the Due date's month"));
+    for _ in 0..3 {
+        drawn_text(&ctx, &mut a, size);
+    }
+    let all = named(&ctx, &mut a, size);
+    let button = |name: &str| all.iter().find(|n| n.name() == Some(tl!(name))).and_then(|n| n.rect).unwrap_or_else(|| panic!("{name}"));
+    let (previous, next) = (button("Previous month"), button("Next month"));
+    assert!(previous.min.x > next.max.x, "Previous month at the right: {previous:?} {next:?}");
+    let drawn = drawn_text(&ctx, &mut a, size);
+    // The month's own, under its arrows (not the form's).
+    let exact = |text: &str| {
+        let found = drawn.iter().find(|d| d.text == text && d.seen() && d.rect.min.y > next.max.y);
+        found.map(|d| d.rect).unwrap_or_else(|| panic!("{text} drawn"))
+    };
+    let letter = |d: &str| tl!(d).chars().next().map(String::from).unwrap_or_default();
+    let (mon, tue) = (exact(&letter("Mon")), exact(&letter("Tue")));
+    assert!(mon.min.x > tue.max.x, "Monday right of Tuesday: {mon:?} {tue:?}");
+    let (first, second) = (exact("1"), exact("2"));
+    assert!(first.min.x > second.max.x, "the 2nd left of the 1st: {first:?} {second:?}");
+    click(&ctx, &mut a, second.center());
+    drawn_text(&ctx, &mut a, size);
+    let Some(Dialog::Task(f)) = &a.ui.dialog else { panic!("the form") };
+    assert_eq!(f.due, "2026-07-02", "the 2nd picked");
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
