@@ -433,3 +433,55 @@ fn the_schedule_runs_from_the_right_in_hebrew() {
     assert_eq!((f.start.as_str(), f.end.as_str(), f.guests.as_str()), ("13:00", "14:00", ANA));
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// In Hebrew a meeting's Scheduling Assistant runs from the right, as the Schedule view does: its
+/// names at the right, the hours going leftward from them, and a click moves the meeting to the
+/// time drawn there (it ran from the left, as in English).
+#[test]
+fn the_scheduling_assistant_runs_from_the_right_in_hebrew() {
+    let (mut a, _) = app("assistant-rtl");
+    a.ui.language = "he".into();
+    a.session.prefs.animations = false;
+    windows::layout::SIZE.with(|s| s.set(egui::vec2(1280.0, 1000.0)));
+    let ctx = egui::Context::default();
+    for p in a.session.pim.values_mut() {
+        p.events.clear();
+    }
+    let today = a.session.clock.local_day(NOW);
+    let monday = today + 7 - i64::from(mailcraft_engine::model::dates::weekday_index(today));
+    let midnight = a.session.clock.midnight(monday);
+    let at = |h: i64| midnight + h * 3600;
+    let mut d = Dialog::new_event(&a.session, Some(at(10)));
+    if let Dialog::Event(f) = &mut d {
+        f.summary = "Planning".into();
+        f.guests = format!("Ana Lima <{ANA}>");
+        f.assist = true;
+    }
+    a.ui.dialog = Some(d);
+    for _ in 0..4 {
+        texts(&ctx, &mut a, vec![]);
+    }
+    let drawn = texts(&ctx, &mut a, vec![]);
+    // Where the letters are (a right-to-left galley's rect starts at its right).
+    let together = drawn.iter().rev().find(|d| d.text == tl!("All together") && d.clip.intersects(d.ink)).map(|d| d.ink).expect("all together");
+    // The hours' names over the rows (the form's own times are elsewhere).
+    let hour = |h: &str| {
+        let over =
+            |d: &&Drawn| d.text == h && d.clip.intersects(d.ink) && d.ink.center().y < together.min.y && d.ink.center().y > together.min.y - 30.0;
+        drawn.iter().find(over).map(|d| d.ink).unwrap_or_else(|| panic!("{h} over the rows"))
+    };
+    let (ten, eleven) = (hour("10:00"), hour("11:00"));
+    assert!(together.min.x > ten.max.x, "the names right of the hours: {together:?} {ten:?}");
+    assert!(eleven.max.x < ten.min.x, "11:00 left of 10:00: {eleven:?} {ten:?}");
+    // The hours' lines, just right of their names; a click three quarters into 13:00's hour.
+    let line = |h: &str| hour(h).max.x + 3.0;
+    let width = line("10:00") - line("11:00");
+    click(&ctx, &mut a, egui::pos2(line("13:00") - width * 0.75, together.center().y));
+    texts(&ctx, &mut a, vec![]);
+    let Some(Dialog::Event(f)) = a.ui.dialog.as_ref() else { panic!("the form stays") };
+    let clock = a.session.clock;
+    let moment = mailcraft_engine::parse_local(&format!("{}T{}", f.date, crate::pim_dialogs::time_param(&f.start)), &clock).map(|(t, _)| t);
+    assert_eq!(moment, Some(at(13) + 1800), "moved to the half hour clicked");
+    windows::layout::SIZE.with(|s| s.set(egui::vec2(1280.0, 800.0)));
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}

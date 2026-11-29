@@ -90,15 +90,19 @@ pub(crate) fn draw(ui: &mut Ui, s: &Session, t: &Tokens, m: &Meeting<'_>) -> Opt
     let x = |t: i64| grid.min.x + (t.clamp(day0, day1) - day0) as f32 / span * grid.width();
     let row_y = |k: usize| grid.min.y + HEAD + ROW_H * k as f32;
     let p = ui.painter_at(rect);
+    // Placed as for left to right, drawn mirrored in a right-to-left interface (Arabic, Hebrew):
+    // the names at the right, the hours going leftward from them, as the Schedule view's.
+    let mm = crate::bidi::Mirror::new(rect);
     // The hours' names and lines.
     for h in first..last {
         let at = x(midnight + h * 3600);
-        p.line_segment([pos2(at, grid.min.y + HEAD), pos2(at, grid.max.y)], egui::Stroke::new(1.0, t.border));
+        p.line_segment([pos2(mm.x(at), grid.min.y + HEAD), pos2(mm.x(at), grid.max.y)], egui::Stroke::new(1.0, t.border));
         let label = crate::i18n::date(&dates::hour_label(
             u32::try_from(s.clock.local(midnight + h * 3600).rem_euclid(86_400) / 3600).unwrap_or(0),
             s.clock.style,
         ));
-        p.text(pos2(at + 3.0, grid.min.y + HEAD / 2.0), Align2::LEFT_CENTER, label, theme::regular(crate::sizes::CAPTION), t.faint);
+        let name = pos2(mm.x(at + 3.0), grid.min.y + HEAD / 2.0);
+        p.text(name, mm.align(Align2::LEFT_CENTER), label, theme::regular(crate::sizes::CAPTION), t.faint);
     }
     // Everyone together first, then each row.
     let names: Vec<String> = std::iter::once(tl!("All together").to_string()).chain(all.iter().map(|r| r.name.clone())).collect();
@@ -107,48 +111,49 @@ pub(crate) fn draw(ui: &mut Ui, s: &Session, t: &Tokens, m: &Meeting<'_>) -> Opt
         p.line_segment([pos2(rect.min.x, y), pos2(grid.max.x, y)], egui::Stroke::new(1.0, t.border));
         let text = Rect::from_min_max(pos2(rect.min.x + 4.0, y), pos2(rect.min.x + NAMES_W - 6.0, y + ROW_H));
         let font = if k == 0 { theme::semibold(crate::sizes::CAPTION) } else { theme::regular(crate::sizes::CAPTION) };
-        p.with_clip_rect(text).text(pos2(text.min.x, text.center().y), Align2::LEFT_CENTER, name, font, t.text);
+        p.with_clip_rect(mm.rect(text)).text(pos2(mm.x(text.min.x), text.center().y), mm.align(Align2::LEFT_CENTER), name, font, t.text);
     }
     for (k, row) in all.iter().enumerate() {
         let (y0, y1) = (row_y(k + 1), row_y(k + 2));
         if let Some(work) = &row.work {
             for (a, b) in outside(work, day0, day1) {
-                p.rect_filled(Rect::from_min_max(pos2(x(a), y0), pos2(x(b), y1)), 0.0, off_hours(t));
+                p.rect_filled(mm.rect(Rect::from_min_max(pos2(x(a), y0), pos2(x(b), y1))), 0.0, off_hours(t));
             }
         }
         if let Some(why) = &row.missing {
             let r = Rect::from_min_max(pos2(grid.min.x, y0), pos2(grid.max.x, y1));
-            p.text(r.left_center() + vec2(6.0, 0.0), Align2::LEFT_CENTER, why, theme::regular(crate::sizes::CAPTION), t.faint);
-            ui.interact(r, egui::Id::unique(("assist-missing", k)), Sense::hover()).on_hover_text(why);
+            let at = pos2(mm.x(r.left() + 6.0), r.center().y);
+            p.text(at, mm.align(Align2::LEFT_CENTER), why, theme::regular(crate::sizes::CAPTION), t.faint);
+            ui.interact(mm.rect(r), egui::Id::unique(("assist-missing", k)), Sense::hover()).on_hover_text(why);
         }
         for (a, b, show_as) in &row.taken {
-            bar(&p, t, (x(*a), x(*b)), (y0, y1), *show_as);
+            bar(&p, t, mm, (x(*a), x(*b)), (y0, y1), *show_as);
         }
     }
     // All together: everyone's time taken.
     let (y0, y1) = (row_y(0), row_y(1));
     for (a, b, show_as) in all.iter().flat_map(|r| r.taken.iter()) {
-        bar(&p, t, (x(*a), x(*b)), (y0, y1), *show_as);
+        bar(&p, t, mm, (x(*a), x(*b)), (y0, y1), *show_as);
     }
     // The meeting, across every row.
-    let band = Rect::from_min_max(pos2(x(m.start), row_y(0)), pos2(x(m.end).max(x(m.start) + 2.0), grid.max.y));
+    let band = mm.rect(Rect::from_min_max(pos2(x(m.start), row_y(0)), pos2(x(m.end).max(x(m.start) + 2.0), grid.max.y)));
     p.rect_filled(band, 2.0, t.accent.gamma_multiply(0.18));
     p.rect_stroke(band, 2.0, egui::Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
     p.line_segment([pos2(rect.min.x, grid.max.y), pos2(grid.max.x, grid.max.y)], egui::Stroke::new(1.0, t.border));
-    // A click on the hours: the meeting moves there, to the half hour.
+    // A click on the hours: the meeting moves there, to the half hour (read where it's drawn).
     let resp = resp.on_hover_text(tl!("Click a time to move the meeting there"));
-    let at = resp.interact_pointer_pos().filter(|_| resp.clicked()).filter(|p| p.x >= grid.min.x && p.y >= grid.min.y + HEAD)?;
+    let at = resp.interact_pointer_pos().filter(|_| resp.clicked()).map(|p| mm.pos(p)).filter(|p| p.x >= grid.min.x && p.y >= grid.min.y + HEAD)?;
     let t0 = day0 + (((at.x - grid.min.x) / grid.width() * span) as i64);
     Some(t0 - (s.clock.local(t0)).rem_euclid(1800))
 }
 
-/// A time taken, in a row between `y0` and `y1`: darker where busy, purple where away, faint
-/// where only tentative.
-fn bar(p: &egui::Painter, t: &Tokens, (x0, x1): (f32, f32), (y0, y1): (f32, f32), show_as: ShowAs) {
+/// A time taken from `x0` to `x1` (as for left to right, drawn through `m`), in a row between
+/// `y0` and `y1`: darker where busy, purple where away, faint where only tentative.
+fn bar(p: &egui::Painter, t: &Tokens, m: crate::bidi::Mirror, (x0, x1): (f32, f32), (y0, y1): (f32, f32), show_as: ShowAs) {
     let c = match show_as {
         ShowAs::OutOfOffice => AWAY.gamma_multiply(0.75),
         ShowAs::Busy => t.accent.gamma_multiply(0.75),
         _ => t.accent.gamma_multiply(0.3),
     };
-    p.rect_filled(Rect::from_min_max(pos2(x0, y0 + 5.0), pos2(x1.max(x0 + 2.0), y1 - 5.0)), 2.0, c);
+    p.rect_filled(m.rect(Rect::from_min_max(pos2(x0, y0 + 5.0), pos2(x1.max(x0 + 2.0), y1 - 5.0))), 2.0, c);
 }
