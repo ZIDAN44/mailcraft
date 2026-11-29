@@ -523,12 +523,16 @@ fn thread_list(
             let who = widgets::one_line(ui, m.from.display(), font, if sent { t.dim } else { t.text }, 154.0);
             let mid = |g: &egui::Galley| rect.center().y - g.size().y / 2.0;
             let room = rect.width() - 170.0 - when.size().x - 20.0;
-            p.galley(egui::pos2(rect.left() + 8.0, mid(&who)), who, t.text);
+            // Placed as for left to right, mirrored in Arabic and Hebrew: who at the right, when
+            // at the left, as the message list has them.
+            let mr = crate::bidi::Mirror::new(rect);
+            let at = |x: f32, g: &egui::Galley| egui::pos2(mr.start(x, g.size().x), mid(g));
+            p.galley(at(rect.left() + 8.0, &who), who, t.text);
             if room > 24.0 {
                 let words = widgets::one_line(ui, &m.preview, theme::regular(crate::sizes::CAPTION), t.dim, room);
-                p.galley(egui::pos2(rect.left() + 170.0, mid(&words)), words, t.dim);
+                p.galley(at(rect.left() + 170.0, &words), words, t.dim);
             }
-            p.galley(egui::pos2(rect.right() - 8.0 - when.size().x, mid(&when)), when, t.dim);
+            p.galley(at(rect.right() - 8.0 - when.size().x, &when), when, t.dim);
             if resp.clicked() && sent {
                 acts.push(Action::Run("message.popOut", json!({"key": k.to_id()})));
             } else if resp.clicked() && !current {

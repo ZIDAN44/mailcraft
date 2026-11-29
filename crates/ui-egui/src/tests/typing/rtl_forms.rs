@@ -208,3 +208,31 @@ fn a_forms_boxes_start_from_the_right_in_hebrew() {
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// A conversation's messages under the one read run from the right in Hebrew, as the message
+/// list does: who at the right, the first words left of them (they were as in English).
+#[test]
+fn a_conversations_rows_run_from_the_right_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        let (mut a, _) = app(&format!("rtl-conversation-{lang}"));
+        a.ui.language = lang.into();
+        a.run("view.conversations", json!({}));
+        a.run("list.open", json!({"key": "sample:1:1:INBOX"}));
+        let ctx = egui::Context::default();
+        let size = egui::vec2(1280.0, 800.0);
+        for _ in 0..4 {
+            drawn_text(&ctx, &mut a, size);
+        }
+        let texts = drawn_text(&ctx, &mut a, size);
+        let said = tf!("{n} messages in this conversation", n = 2);
+        let (caption, pane) = texts.iter().find(|d| d.text == said).map(|d| (d.ink, d.clip)).unwrap_or_else(|| panic!("{lang}: no caption"));
+        // The first row under the caption, in the reading pane: who, and the first words.
+        let under = |d: &&Drawn| d.ink.min.y > caption.max.y && d.ink.min.y < caption.max.y + 26.0 && pane.x_range().contains(d.ink.center().x);
+        let row: Vec<&Drawn> = texts.iter().filter(under).collect();
+        let who = row.iter().find(|d| d.text == "Zoe Park" || d.text == "Sam Okafor").map(|d| d.ink);
+        let words = row.iter().find(|d| d.text.split(' ').count() > 3).map(|d| d.ink);
+        let (Some(who), Some(words)) = (who, words) else { panic!("{lang}: the row: {row:?}") };
+        assert_eq!(who.center().x > words.center().x, rtl, "{lang}: who first: {who:?} {words:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
