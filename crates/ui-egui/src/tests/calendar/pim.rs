@@ -552,7 +552,13 @@ fn form_labels_fit_their_column() {
     use crate::pim_dialogs::{CONTACT_FORM_LABELS, ICON_FORM_LABELS, ICON_W, LABEL_W_MAX, label_column};
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/dialogs");
     let mut files = vec![dir.join("pim_dialogs.rs")];
-    files.extend(std::fs::read_dir(dir.join("pim_dialogs")).unwrap().map(|e| e.unwrap().path()));
+    // Its files, and those of its folders (`meeting/`).
+    let mut folders = vec![dir.join("pim_dialogs")];
+    while let Some(folder) = folders.pop() {
+        for path in std::fs::read_dir(folder).unwrap().map(|e| e.unwrap().path()) {
+            if path.is_dir() { folders.push(path) } else { files.push(path) }
+        }
+    }
     let mut seen = 0;
     for file in files {
         let src = std::fs::read_to_string(&file).unwrap();
