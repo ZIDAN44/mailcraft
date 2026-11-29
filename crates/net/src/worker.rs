@@ -151,6 +151,7 @@ fn between_folders(j: &Job) -> bool {
             | Job::Apply { .. }
             | Job::SearchDirectory { .. }
             | Job::FetchPhoto { .. }
+            | Job::ExpandGroups { .. }
             | Job::ReadShared { .. }
             | Job::FreeBusy { .. }
     )

@@ -78,3 +78,21 @@ fn a_group_opened_as_a_calendar_is_found_with_its_people() {
     assert_eq!(crate::ews_pim::sync(&c, &pim, 1_792_000_000).unwrap().groups.len(), 2);
     assert_eq!(asked(&server), before, "kept for the connection");
 }
+
+/// Issue #321, through the account's worker: who's in a group asked for as a message is begun,
+/// before the account's connection is made, is answered (it said "not connected").
+#[test]
+fn the_worker_says_whos_in_a_group_asked_at_once() {
+    let server = serve(organisation());
+    let store = Store::open(crate::data_files::scratch::scratch("ews-groups-worker")).unwrap();
+    let mut pool = crate::worker::Pool::new(store, Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::Start { account: account("a1", &server.url), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::ExpandGroups { account: "a1".into(), addresses: vec!["post@contoso.example".into(), "bob@contoso.example".into()] });
+    let seen = until(&pool, "who's in it", |e| matches!(e, Event::GroupsExpanded { .. }));
+    let Some(Event::GroupsExpanded { account, groups, error }) = seen.into_iter().rev().find(|e| matches!(e, Event::GroupsExpanded { .. })) else {
+        panic!("no answer")
+    };
+    assert_eq!((account.as_str(), error), ("a1", None));
+    let said: Vec<(&str, Option<usize>)> = groups.iter().map(|(a, m)| (a.as_str(), m.as_ref().map(Vec::len))).collect();
+    assert_eq!(said, [("post@contoso.example", Some(2)), ("bob@contoso.example", None)]);
+}

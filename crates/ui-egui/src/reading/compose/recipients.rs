@@ -8,7 +8,9 @@
 //! go. Dragged, those selected move: onto another box, or to another place in theirs, where the
 //! line shows. The right-click menu moves, copies, edits or takes them out; a double-click puts
 //! one back into the text to edit. One that isn't an address is outlined in red. A box not being
-//! written in shows the chips that fit on a line, and how many more.
+//! written in shows the chips that fit on a line, and how many more. A distribution group's chip
+//! (issue #321) has the people icon before its name, and Expand group in its menu, which puts
+//! its people in its place.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -37,6 +39,8 @@ pub(crate) enum ChipDone {
     /// Chips dropped on this box (from it or another), to go before its entry `at` (its end
     /// when past them).
     Dropped(DragRecipient, usize),
+    /// The group with this address expanded into its people (the engine's to do: it knows them).
+    Expand(String),
 }
 
 /// The widest a chip is drawn; a longer name is cut short (all of it on hover).
@@ -154,13 +158,23 @@ fn arrow(i: &mut egui::InputState, key: egui::Key) -> Option<bool> {
     if i.consume_key(egui::Modifiers::SHIFT, key) { Some(true) } else { i.consume_key(egui::Modifiers::NONE, key).then_some(false) }
 }
 
-/// The label and width of an entry's chip, and the person in it (`None`: not an address).
-fn measured(ui: &Ui, t: &Tokens, entry: &str) -> (String, Arc<egui::Galley>, f32, Option<mailcraft_engine::model::EmailAddress>) {
+/// Room for the people icon before a group's name.
+const GROUP_ICON: f32 = 18.0;
+
+/// The label and width of an entry's chip, and the person in it (`None`: not an address); a
+/// group's chip (`group`) has its icon too.
+fn measured(ui: &Ui, t: &Tokens, entry: &str, group: bool) -> (String, Arc<egui::Galley>, f32, Option<mailcraft_engine::model::EmailAddress>) {
     let person = addr::parse_list(entry).ok().and_then(|list| list.into_iter().next());
     let label = person.as_ref().map_or_else(|| entry.to_string(), |p| p.display().to_string());
     let galley = ui.painter().layout_no_wrap(label.clone(), theme::regular(crate::sizes::BODY), t.text);
-    let w = (galley.size().x + 32.0).clamp(48.0, CHIP_MAX);
+    let icon = if group { GROUP_ICON } else { 0.0 };
+    let w = (galley.size().x + 32.0 + icon).clamp(48.0, CHIP_MAX);
     (label, galley, w, person)
+}
+
+/// How many people are in the group an entry is, when it's one (`groups`: by address, lower case).
+fn group_of(entry: &str, groups: &std::collections::HashMap<String, usize>) -> Option<usize> {
+    groups.get(&email_of(entry).to_ascii_lowercase()).copied()
 }
 
 /// `field`'s chips, a row wrapped as they need, then `typing` (the text box, drawn by `edit`,
@@ -171,7 +185,7 @@ fn measured(ui: &Ui, t: &Tokens, entry: &str) -> (String, Arc<egui::Galley>, f32
 pub(super) fn chips_and_typing<R>(
     ui: &mut Ui,
     t: &Tokens,
-    field: Recipients,
+    (field, groups): (Recipients, &std::collections::HashMap<String, usize>),
     value: &str,
     edit_id: egui::Id,
     edit: impl FnOnce(&mut Ui) -> R,
@@ -182,7 +196,7 @@ pub(super) fn chips_and_typing<R>(
     let mut sel = selected(ui.ctx(), edit_id, list.len());
     let dragging = egui::DragAndDrop::has_payload_of_type::<DragRecipient>(ui.ctx());
     let busy = ui.memory(|m| m.has_focus(edit_id)) || !typing.trim().is_empty() || !sel.chips.is_empty() || dragging;
-    let measures: Vec<_> = list.iter().map(|e| measured(ui, t, e)).collect();
+    let measures: Vec<_> = list.iter().map(|e| measured(ui, t, e, group_of(e, groups).is_some())).collect();
     // Folded: the chips that fit on a line before "+N more" and a small text box.
     let shown = if busy { list.len() } else { fitting(ui, t, &measures, width) };
     let mut rects: Vec<Rect> = Vec::new();
@@ -192,7 +206,7 @@ pub(super) fn chips_and_typing<R>(
         ui.set_width(width);
         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
         for (i, (entry, m)) in list.iter().zip(&measures).enumerate().take(shown) {
-            let c = Chip { field, i, entry, list: &list, measured: m };
+            let c = Chip { field, i, entry, list: &list, measured: m, group: group_of(entry, groups) };
             let (rect, clicked) = chip(ui, t, &c, &mut sel, &mut done);
             rects.push(rect);
             picked |= clicked;
@@ -304,19 +318,23 @@ struct Chip<'a> {
     /// All the box's entries (those selected with it go along).
     list: &'a [String],
     measured: &'a (String, Arc<egui::Galley>, f32, Option<mailcraft_engine::model::EmailAddress>),
+    /// How many people are in it, when it's a group's (issue #321).
+    group: Option<usize>,
 }
 
 /// One entry's chip: its name or address, × to take it out, selected by a click, dragged with
 /// those selected, its menu. Where it's drawn, and whether a click selected it.
 fn chip(ui: &mut Ui, t: &Tokens, c: &Chip<'_>, sel: &mut Selected, done: &mut Vec<ChipDone>) -> (Rect, bool) {
-    let Chip { field, i, entry, list, measured: (label, galley, w, person) } = *c;
+    let Chip { field, i, entry, list, measured: (label, galley, w, person), group } = *c;
+    let in_group = group.map(|n| tf!("Group of {n} people", n = n));
     let w = w.min(ui.available_width().max(48.0));
     let (rect, resp) = ui.allocate_exact_size(vec2(w, ROW_H - 8.0), Sense::click_and_drag());
     let x_rect = Rect::from_center_size(egui::pos2(rect.right() - 11.0, rect.center().y), vec2(16.0, 16.0));
     let x = ui.interact(x_rect, resp.id.with("remove"), Sense::click()).on_hover_text(tl!("Remove"));
     widgets::named(ui, &x, &format!("{}: {label}", tl!("Remove")), true, None);
     let is_selected = sel.chips.contains(&i);
-    widgets::named(ui, &resp, label, true, Some(is_selected));
+    let said = in_group.as_ref().map_or_else(|| label.clone(), |g| format!("{label}, {g}"));
+    widgets::named(ui, &resp, &said, true, Some(is_selected));
     let p = ui.painter();
     let line = match (is_selected, person.is_none()) {
         (_, true) => egui::Stroke::new(1.5, t.danger),
@@ -331,14 +349,22 @@ fn chip(ui: &mut Ui, t: &Tokens, c: &Chip<'_>, sel: &mut Selected, done: &mut Ve
         t.hover_row
     };
     p.rect(rect, (ROW_H - 8.0) / 2.0, fill, line, egui::StrokeKind::Inside);
-    let text_room = Rect::from_min_max(egui::pos2(rect.left() + 9.0, rect.top()), egui::pos2(x_rect.left() - 2.0, rect.bottom()));
+    // A group's people icon before its name, in the text's colour (issue #321).
+    let start = if group.is_some() {
+        let icon = Rect::from_center_size(egui::pos2(rect.left() + 9.0 + 7.0, rect.center().y), vec2(14.0, 14.0));
+        icons::paint(p, icon, Icon::People, t.text);
+        rect.left() + 9.0 + GROUP_ICON
+    } else {
+        rect.left() + 9.0
+    };
+    let text_room = Rect::from_min_max(egui::pos2(start, rect.top()), egui::pos2(x_rect.left() - 2.0, rect.bottom()));
     p.with_clip_rect(text_room).galley(egui::pos2(text_room.left(), rect.center().y - galley.size().y / 2.0), galley.clone(), t.text);
     if x.hovered() {
         p.rect_filled(x_rect, 8.0, t.hover);
     }
     icons::paint(p, x_rect.shrink(4.0), Icon::Close, t.dim);
     let resp = match person {
-        Some(_) => resp.on_hover_text(entry),
+        Some(_) => resp.on_hover_text(in_group.as_ref().map_or_else(|| entry.to_string(), |g| format!("{entry}\n{g}"))),
         None => resp.on_hover_text(tf!("Not an email address: {address}", address = entry)),
     };
     // A click selects it (Ctrl: adds it to, or takes it from, those selected; Shift: those
@@ -394,6 +420,10 @@ fn chip(ui: &mut Ui, t: &Tokens, c: &Chip<'_>, sel: &mut Selected, done: &mut Ve
         });
     }
     resp.context_menu(|ui| {
+        // A group's people in its place (issue #321), as Outlook's Expand.
+        if in_group.is_some() && ui.button(tl!("Expand group")).clicked() {
+            done.push(ChipDone::Expand(email_of(entry)));
+        }
         for (to, name) in [(Recipients::To, "Move to To"), (Recipients::Cc, "Move to Cc"), (Recipients::Bcc, "Move to Bcc")] {
             if to != field && ui.button(tl!(name)).clicked() {
                 done.push(ChipDone::Move(group.clone(), to));

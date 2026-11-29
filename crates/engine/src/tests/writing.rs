@@ -6,6 +6,7 @@ mod check_names;
 mod drafts;
 mod files;
 mod fonts;
+mod groups;
 mod identities;
 mod pictures;
 mod quote;

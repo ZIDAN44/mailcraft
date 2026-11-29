@@ -2287,3 +2287,5 @@ count	occurrences	повторений
 	Change the rules on the server?	Изменить правила на сервере?
 	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook хранит собственную копию этих правил. Если изменить их здесь, эта копия будет удалена, а вместе с ней и правила, которые в Outlook выключены или выполняются только на его компьютере. Это нельзя отменить.
 	Change the rules	Изменить правила
+	Expand group	Развернуть группу
+	Group of {n} people	Группа: {n} чел.

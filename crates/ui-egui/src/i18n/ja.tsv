@@ -2270,3 +2270,5 @@ count	occurrences	回
 	Change the rules on the server?	サーバー上のルールを変更しますか?
 	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook はこれらのルールの独自のコピーを保持しています。ここで変更するとそのコピーが削除され、Outlook でオフにしているルールやそのコンピューターだけで実行されるルールも一緒に削除されます。元に戻すことはできません。
 	Change the rules	ルールを変更
+	Expand group	グループを展開
+	Group of {n} people	{n} 人のグループ

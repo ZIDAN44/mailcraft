@@ -2269,3 +2269,5 @@ count	occurrences	keer
 	Change the rules on the server?	Regels op de server wijzigen?
 	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook bewaart een eigen kopie van deze regels. Als u ze hier wijzigt, wordt die kopie verwijderd, en daarmee de regels die Outlook uitgeschakeld houdt of alleen op die computer uitvoert. Dit kan niet ongedaan worden gemaakt.
 	Change the rules	Regels wijzigen
+	Expand group	Groep uitvouwen
+	Group of {n} people	Groep van {n} personen

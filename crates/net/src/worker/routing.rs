@@ -187,6 +187,9 @@ impl Pool {
             Job::FetchPhoto { account, email } if mail_offline => {
                 self.sink.emit(Event::Photo { account, email, photo: None, error: Some(OFFLINE.into()) });
             }
+            Job::ExpandGroups { account, .. } if mail_offline => {
+                self.sink.emit(Event::GroupsExpanded { account, groups: Vec::new(), error: Some(OFFLINE.into()) });
+            }
             // Working offline: nothing connects, by choice.
             Job::SyncAll { .. } | Job::SyncFolder { .. } | Job::FlushOutbox { .. } if self.offline && !running => {}
             Job::SaveDraft { account, raw, folder, replaces } if mail_offline => self.save_draft_offline(account, raw, folder, replaces),
@@ -335,6 +338,7 @@ impl Pool {
             Job::SearchServer { .. } | Job::SearchDirectory { .. } | Job::FetchPhoto { .. } | Job::GetVacation { .. } | Job::SetVacation { .. } => {
                 true
             }
+            Job::ExpandGroups { .. } => true,
             Job::GetServerRules { .. } | Job::SetServerRules { .. } | Job::FreeBusy { .. } => true,
             Job::FindIdentities { .. } => true,
             Job::FetchBody { key } => self.store.read_body(key).is_none(),

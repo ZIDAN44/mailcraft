@@ -2274,3 +2274,5 @@ count	occurrences	előfordulás
 	Change the rules on the server?	Módosítja a szabályokat a kiszolgálón?
 	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Az Outlook saját másolatot tart ezekről a szabályokról. Ha itt módosítja őket, a másolat törlődik, és vele azok a szabályok is, amelyeket az Outlook kikapcsolva tart vagy csak a saját gépén futtat. Ez nem vonható vissza.
 	Change the rules	Szabályok módosítása
+	Expand group	Csoport kibontása
+	Group of {n} people	{n} fős csoport

@@ -128,6 +128,7 @@ impl Worker {
             Job::ReadShared { people, .. } => self.read_shared(people),
             Job::SearchDirectory { query, .. } => self.search_directory(query),
             Job::FetchPhoto { email, .. } => self.fetch_photo(email),
+            Job::ExpandGroups { addresses, .. } => self.expand_groups(addresses),
             Job::GetServerRules { .. } => self.server_rules(None, &[]),
             Job::SetServerRules { ops, drop_outlook_list, keywords, .. } => self.server_rules(Some((ops, drop_outlook_list)), &keywords),
             Job::FreeBusy { people, from, to, .. } => self.free_busy(people, from, to),

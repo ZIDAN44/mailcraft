@@ -4,6 +4,9 @@
 
 use super::*;
 
+/// The most addresses one ask about groups takes.
+const GROUPS_ASKED: usize = 50;
+
 impl Worker {
     /// Look `query` up in the account's directory and say who was found.
     pub(crate) fn search_directory(&mut self, query: String) {
@@ -41,6 +44,36 @@ impl Worker {
         // one signed in with a token as it is just says why.
         let consent = consent && self.acc.oauth.is_some();
         self.sink.emit(Event::Directory { account: self.id(), query, people, error, consent });
+    }
+
+    /// Ask the organisation's server who's in each of `addresses` (issue #321), and say what
+    /// came of it: only Exchange (EWS) says; a failure stops the asking there.
+    pub(crate) fn expand_groups(&mut self, addresses: Vec<String>) {
+        let mut groups = Vec::new();
+        let mut error = None;
+        // Asked as a message is begun, perhaps before the account's connection is made (it
+        // said "not connected", and the group's chip waited a minute to be asked again).
+        if let Err(e) = self.connected_for_job() {
+            self.sink.emit(Event::GroupsExpanded { account: self.id(), groups, error: Some(e) });
+            return;
+        }
+        match &self.conn {
+            Some(Conn::Ews(c)) => {
+                for a in addresses.into_iter().take(GROUPS_ASKED) {
+                    match c.group_members(&a) {
+                        Ok(m) => groups.push((a, m)),
+                        Err(e) => {
+                            log::info!("{}: who's in {a}: {e}", self.acc.id);
+                            error = Some(e.to_string());
+                            break;
+                        }
+                    }
+                }
+            }
+            Some(_) => error = Some("this account's server doesn't say who's in a group".into()),
+            None => error = Some("not connected".into()),
+        }
+        self.sink.emit(Event::GroupsExpanded { account: self.id(), groups, error });
     }
 
     /// Ask the organisation's server for `email`'s photo (issue #223), and say what came of it.

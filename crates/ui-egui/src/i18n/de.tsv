@@ -2274,3 +2274,5 @@ count	occurrences	Terminen
 	Change the rules on the server?	Regeln auf dem Server ändern?
 	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook hat eine eigene Kopie dieser Regeln. Wenn Sie sie hier ändern, wird diese Kopie entfernt und mit ihr die Regeln, die Outlook ausgeschaltet hält oder nur auf seinem Computer ausführt. Das lässt sich nicht rückgängig machen.
 	Change the rules	Regeln ändern
+	Expand group	Gruppe erweitern
+	Group of {n} people	Gruppe mit {n} Personen

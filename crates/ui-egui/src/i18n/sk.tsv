@@ -2288,3 +2288,5 @@ count	occurrences	opakovaní
 	Change the rules on the server?	Zmeniť pravidlá na serveri?
 	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook si uchováva vlastnú kópiu týchto pravidiel. Ich zmenou tu sa táto kópia odstráni a s ňou aj pravidlá, ktoré má Outlook vypnuté alebo ktoré spúšťa len na svojom počítači. Túto akciu nie je možné vrátiť späť.
 	Change the rules	Zmeniť pravidlá
+	Expand group	Rozbaliť skupinu
+	Group of {n} people	Skupina: {n} ľudí

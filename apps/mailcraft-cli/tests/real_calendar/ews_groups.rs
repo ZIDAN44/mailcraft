@@ -1,4 +1,4 @@
-//! Distribution groups over Exchange Web Services (issue #320), against grommunio in
+//! Distribution groups over Exchange Web Services (issues #320, #321), against grommunio in
 //! Docker (never a real account), run by hand:
 //!
 //! ```text
@@ -63,4 +63,41 @@ fn real_ews_group_opened_as_a_calendar() {
     assert_eq!(members, expected);
     let name = in_group.name.clone();
     let _ = app.s.run("calendar.groupDelete", &json!({"name": name, "account": id}));
+}
+
+/// Issue #321: a group in a message's To is known as one, and Expand puts its people in its
+/// place (one level: a group inside it stays a group, expanded in turn).
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_group_expanded_in_to() {
+    let Some((url, user, password, group, people)) = given() else { return };
+    let mut app = App::open("ews-group-to", &password);
+    let id = app.add(json!({"email": user, "username": user, "password": password, "ews": url}));
+    app.sync_dav(&id);
+    app.s.run("mail.new", &json!({"account": id})).unwrap();
+    app.s.run("compose.update", &json!({"to": format!("{group}; ")})).unwrap();
+    app.s.tick();
+    app.pump(60, "who's in the group", |s, e| matches!(e, Event::GroupsExpanded { .. }) && s.recipient_group(&group).is_some());
+    let mut to: Vec<String> = Vec::new();
+    // Each group in To expanded until none is left.
+    for _ in 0..10 {
+        let text = app.s.compose.as_ref().map(|c| c.to.clone()).unwrap_or_default();
+        let entries = mailcraft_engine::model::addr::parse_valid(&text);
+        to = entries.iter().map(|a| a.email.to_ascii_lowercase()).collect();
+        let Some(g) = to.iter().find(|e| app.s.recipient_group(e).is_some()).cloned() else { break };
+        app.s.run("compose.expandGroup", &json!({"field": "to", "address": g})).unwrap();
+        app.s.tick();
+        let text = app.s.compose.as_ref().map(|c| c.to.clone()).unwrap_or_default();
+        eprintln!("expanded {g}: {text}");
+        // Groups inside it are asked about in turn.
+        let inner: Vec<String> = mailcraft_engine::model::addr::parse_valid(&text).iter().map(|a| a.email.to_ascii_lowercase()).collect();
+        if inner.iter().any(|e| app.s.recipient_group(e).is_none() && !people.contains(e)) {
+            app.pump(60, "the groups inside it", |s, e| {
+                matches!(e, Event::GroupsExpanded { .. }) && inner.iter().all(|x| people.contains(x) || s.recipient_group(x).is_some())
+            });
+        }
+    }
+    to.sort();
+    to.dedup();
+    assert_eq!(to, people, "everyone in it, once each");
 }

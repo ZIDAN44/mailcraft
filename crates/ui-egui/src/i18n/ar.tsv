@@ -2269,3 +2269,5 @@ count	occurrences	مرات
 	Change the rules on the server?	هل تريد تغيير القواعد على الخادم؟
 	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	يحتفظ Outlook بنسخته الخاصة من هذه القواعد. تغييرها هنا يزيل تلك النسخة، ومعها القواعد التي يبقيها Outlook معطّلة أو يشغّلها على جهازه فقط. لا يمكن التراجع عن ذلك.
 	Change the rules	تغيير القواعد
+	Expand group	توسيع المجموعة
+	Group of {n} people	مجموعة من {n} أشخاص

@@ -2287,3 +2287,5 @@ count	occurrences	wystąpieniach
 	Change the rules on the server?	Zmienić reguły na serwerze?
 	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook przechowuje własną kopię tych reguł. Zmiana ich tutaj usuwa tę kopię, a wraz z nią reguły, które Outlook ma wyłączone lub uruchamia tylko na swoim komputerze. Tego nie można cofnąć.
 	Change the rules	Zmień reguły
+	Expand group	Rozwiń grupę
+	Group of {n} people	Grupa: {n} osób

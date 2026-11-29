@@ -85,6 +85,11 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         Job::AllowDirectory { account } => emit(sh, Event::DirectoryAllowed { account: account.id, error: Some(NO_DIRECTORY.into()) }),
         // People's photos are asked of on-premises Exchange (issue #223): the browser's accounts are JMAP.
         Job::FetchPhoto { email, .. } => emit(sh, Event::Photo { account: id.to_string(), email, photo: None, error: None }),
+        // Who's in a group is asked of on-premises Exchange (issue #321): the browser's accounts are
+        // JMAP, whose addresses are no group's here.
+        Job::ExpandGroups { addresses, .. } => {
+            emit(sh, Event::GroupsExpanded { account: id.to_string(), groups: addresses.into_iter().map(|a| (a, None)).collect(), error: None })
+        }
         // Rules on a server are an Exchange mailbox's (issue #139): the browser's accounts are JMAP.
         Job::GetServerRules { .. } | Job::SetServerRules { .. } => emit(
             sh,

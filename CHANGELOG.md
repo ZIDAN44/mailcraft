@@ -16,6 +16,7 @@ on GitHub.
 
 - In the calendar, an event's edge is dragged to change when it starts or ends without opening it, as in Outlook (#318): its top or bottom in Day, Work week and Week, its left or right in the Schedule view, in quarter hours, with the new times outlined while it's dragged and **Esc** to leave it as it was; one occurrence of a repeating event changes on its own. Events are dragged along their row in the Schedule view too. A colleague's free/busy time, an event in a calendar that can't be changed and a meeting someone else organized aren't dragged. Tried with Radicale, Nextcloud, Stalwart and grommunio's Exchange Web Services.
 - On Exchange, a distribution group opened as a colleague's calendar opens its people's calendars, as Outlook does, in a calendar group named after it (or the calendar group it was put in), each free/busy alone where they share no more; a group inside it is counted in. It was refused with "No mailbox with such guid" (#320).
+- On Exchange, a distribution group in a message's **To**, **Cc** or **Bcc** shows as one (the people icon on its chip, how many are in it on hover), and **Expand group** on its right-click menu puts its people in its place, as Outlook's **+** does, so some can be taken out before sending; a group inside it can be expanded in turn (#321).
 
 ### Changed
 

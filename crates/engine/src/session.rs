@@ -467,6 +467,8 @@ pub struct Session {
     pub(crate) todo: pim::TodoMail,
     /// Colleagues' free/busy times, asked for while the calendar shows them (issue #140).
     pub(crate) free_busy: pim::FreeBusyKept,
+    /// The groups found in messages' To, Cc and Bcc, and who's in them (issue #321).
+    pub(crate) recipient_groups: writing::RecipientGroups,
     /// The documents (`rules.json`, `snoozes.json`, `pending-marks.json`) that couldn't be read
     /// at start: never saved over with what's shown or kept in their place.
     pub(crate) docs_unread: HashSet<&'static str>,
@@ -625,6 +627,7 @@ impl Session {
             pim_unread: HashSet::new(),
             todo: pim::TodoMail::default(),
             free_busy: Default::default(),
+            recipient_groups: Default::default(),
             docs_unread: HashSet::new(),
             module: pim::Module::Mail,
             cal_mode: pim::CalMode::Week,

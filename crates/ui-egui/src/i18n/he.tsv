@@ -2269,3 +2269,5 @@ count	occurrences	פעמים
 	Change the rules on the server?	לשנות את הכללים בשרת?
 	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook שומר עותק משלו של הכללים האלה. שינוי שלהם כאן מסיר אותו, ואיתו את הכללים ש-Outlook שומר כבויים או מריץ רק במחשב שלו. לא ניתן לבטל פעולה זו.
 	Change the rules	שינוי הכללים
+	Expand group	הרחבת הקבוצה
+	Group of {n} people	קבוצה של {n} אנשים

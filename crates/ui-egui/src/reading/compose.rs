@@ -90,6 +90,9 @@ struct Form {
     reach: Option<mailcraft_engine::Reach>,
     /// The names of its account's signatures.
     signatures: Vec<String>,
+    /// The groups among its recipients, as its account's server said, and how many people are in
+    /// each (issue #321): their addresses in lower case.
+    groups: std::collections::HashMap<String, usize>,
 }
 
 /// What the form needs from the session (computed before the form borrows the message).
@@ -114,7 +117,8 @@ fn form(s: &mut Session, st: &mut UiState, in_window: bool) -> Form {
         .and_then(|c| s.account(&c.account))
         .map(|a| a.config.signatures.iter().map(|g| g.name.clone()).collect())
         .unwrap_or_default();
-    Form { in_window, accounts, suggestions, clock, can_delay, has_cert, has_pgp, blocked, blocked_text, reach, signatures }
+    let groups = s.recipient_group_sizes();
+    Form { in_window, accounts, suggestions, clock, can_delay, has_cert, has_pgp, blocked, blocked_text, reach, signatures, groups }
 }
 
 /// The message being written, in a window of its own.

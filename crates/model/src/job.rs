@@ -188,6 +188,9 @@ pub enum Job {
     /// Ask the account's server which addresses its mail is sent from (issue #81: a JMAP
     /// server keeps them, as identities). Answered by [`Event::IdentitiesFound`].
     FindIdentities { account: String },
+    /// Ask the account's server who's in each of these groups (issue #321: a distribution group
+    /// in a message's To, Exchange's `ExpandDL`); answered by [`Event::GroupsExpanded`].
+    ExpandGroups { account: String, addresses: Vec<String> },
     /// Put message files into a folder of the account, as mail received and read: `.eml` as they
     /// are, Outlook's `.msg` made standard messages (issue #38). Answered by
     /// [`Event::MessagesFiled`].
@@ -377,6 +380,7 @@ impl Job {
             | Job::ReadShared { account, .. }
             | Job::SearchDirectory { account, .. }
             | Job::FetchPhoto { account, .. }
+            | Job::ExpandGroups { account, .. }
             | Job::FreeBusy { account, .. }
             | Job::FetchCalendar { account, .. }
             | Job::ImportPst { account, .. }
@@ -734,6 +738,13 @@ pub enum Event {
         people: Vec<DirectoryPerson>,
         error: Option<String>,
         consent: bool,
+    },
+    /// Who's in each group a [`Job::ExpandGroups`] asked about (`None`: the address isn't a
+    /// group's), as far as it got, and why it stopped if it did.
+    GroupsExpanded {
+        account: String,
+        groups: Vec<(String, Option<Vec<crate::pim::GroupMember>>)>,
+        error: Option<String>,
     },
     /// The photo a [`Job::FetchPhoto`] found (`None`: the server has none), or why it couldn't
     /// ask.

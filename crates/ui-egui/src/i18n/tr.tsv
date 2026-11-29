@@ -2274,3 +2274,5 @@ count	occurrences	kez
 	Change the rules on the server?	Sunucudaki kurallar değiştirilsin mi?
 	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook bu kuralların kendi kopyasını tutar. Onları burada değiştirmek bu kopyayı ve onunla birlikte Outlook'un kapalı tuttuğu ya da yalnızca kendi bilgisayarında çalıştırdığı kuralları kaldırır. Bu geri alınamaz.
 	Change the rules	Kuralları değiştir
+	Expand group	Grubu genişlet
+	Group of {n} people	{n} kişilik grup

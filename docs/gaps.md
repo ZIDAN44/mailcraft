@@ -352,6 +352,16 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** MailCraft's own rules run on the message list's entries, which keep a few headers,
   not all; Exchange's server rules have no test of one header, only of words anywhere in them.
 
+### 29. Groups in a message's To: what isn't done yet
+
+- **Impact:** An Exchange (EWS) account's distribution groups can be expanded in To, Cc and Bcc
+  (#321), but not an Exchange Online account's, nor a contact group in the address book (one
+  imported from an Outlook data file, say).
+- **Workaround:** Put the group's people in by hand, or write from an on-premises Exchange account.
+- **Cause:** Graph lists a group's members only with directory permissions MailCraft doesn't ask
+  for. A contact group is kept as a card with its members but no address of its own, so it can't
+  be put in To to be expanded: that needs picking a group from the suggestions or the address book.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.

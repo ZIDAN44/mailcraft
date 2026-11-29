@@ -35,9 +35,15 @@ pub(super) fn address_rows(ui: &mut Ui, st: &mut UiState, c: &mut mailcraft_engi
                 }
                 let value = field.of(&mut c.to, &mut c.cc, &mut c.bcc);
                 let (book, check, done, edit_id) =
-                    recipient_field(ui, st, field, label, value, hint, field == Recipients::To && focus_to, &f.suggestions);
+                    recipient_field(ui, st, field, label, value, hint, field == Recipients::To && focus_to, &f.suggestions, &f.groups);
                 boxes.push(edit_id);
                 changed |= !done.is_empty();
+                // A group expanded into its people (issue #321): the engine's, which knows them.
+                for d in &done {
+                    if let recipients::ChipDone::Expand(address) = d {
+                        acts.push(Action::Run("compose.expandGroup", json!({"field": field.code(), "address": address})));
+                    }
+                }
                 // A chip put back to edit: its box has the keyboard, at the end of it.
                 if recipients::apply(c, field, done) {
                     ui.memory_mut(|m| m.request_focus(edit_id));
@@ -262,6 +268,7 @@ fn recipient_field(
     hint: &str,
     focus: bool,
     suggestions: &[Contact],
+    groups: &std::collections::HashMap<String, usize>,
 ) -> (bool, bool, Vec<recipients::ChipDone>, egui::Id) {
     let t = st.tokens;
     let showing = st.suggest_field == Some(field) && !suggestions.is_empty();
@@ -295,7 +302,7 @@ fn recipient_field(
             let typing_state = people_box::Typing { index: &mut st.suggest_index, dismissed: &mut st.suggest_dismissed, refocus };
             let shown = if showing { suggestions } else { &[] };
             let hint = if list.is_empty() { tl!(hint) } else { "" };
-            let (typed, mut done) = recipients::chips_and_typing(ui, &t, field, value, edit_id, |ui| {
+            let (typed, mut done) = recipients::chips_and_typing(ui, &t, (field, groups), value, edit_id, |ui| {
                 people_box::edit(ui, &t, edit_id, &mut typing, shown, typing_state, |ui, e| underlined(ui, &t, e.hint_text(hint)))
             });
             done.extend(keyed);

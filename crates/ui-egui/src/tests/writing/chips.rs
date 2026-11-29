@@ -264,3 +264,41 @@ fn chips_done_on_the_boxes() {
     apply(&mut c, Recipients::Cc, vec![ChipDone::Dropped(DragRecipient { from: Recipients::To, entries: vec!["gone@x.example".into()] }, 0)]);
     assert_eq!((c.to, c.cc, c.bcc), (before.to, before.cc, before.bcc));
 }
+
+/// Issue #321: a group's chip says it's one (its icon, and to a screen reader), and its menu's
+/// Expand group puts its people in its place.
+#[test]
+fn a_groups_chip_is_expanded_from_its_menu() {
+    use mailcraft_engine::model::Event as NetEvent;
+    use mailcraft_engine::model::pim::GroupMember;
+    let (mut a, _) = app("chips-group");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let p = json!({"email": "riley@contoso.example", "password": "pw", "username": "CONTOSO\\riley", "ews": "mail.contoso.example"});
+    let account = a.session.run("account.add", &p).unwrap()["account"].as_str().unwrap().to_string();
+    frame(&ctx, &mut a, vec![]);
+    a.run("mail.new", json!({"account": account}));
+    a.run("compose.update", json!({"to": "Everyone <all@contoso.example>; zoe@x.example; "}));
+    let people = |e: &str, n: &str| GroupMember { name: n.into(), email: e.into(), group: false, person: true };
+    let groups = vec![
+        ("all@contoso.example".to_string(), Some(vec![people("ana@contoso.example", "Ana Lima"), people("ben@contoso.example", "Ben Ode")])),
+        ("zoe@x.example".to_string(), None),
+    ];
+    a.session.apply(NetEvent::GroupsExpanded { account, groups, error: None });
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let named = named(&ctx, &mut a, SIZE);
+    let chip = named.iter().find(|n| n.name().is_some_and(|x| x.starts_with("Everyone"))).expect("the group's chip");
+    assert_eq!(chip.name(), Some("Everyone, Group of 2 people"));
+    assert!(named.iter().any(|n| n.name() == Some("zoe@x.example")), "a person's chip says nothing more");
+    let at = chip.centre().expect("where it is");
+    click_at(&ctx, &mut a, at, egui::PointerButton::Secondary, Modifiers::NONE);
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    click_named(&ctx, &mut a, "Expand group");
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(to(&a), "Ana Lima <ana@contoso.example>; Ben Ode <ben@contoso.example>; zoe@x.example; ");
+}

@@ -2273,3 +2273,5 @@ count	occurrences	회
 	Change the rules on the server?	서버의 규칙을 변경할까요?
 	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook은 이 규칙의 자체 사본을 보관합니다. 여기서 변경하면 그 사본이 제거되고, Outlook이 꺼 둔 규칙이나 해당 컴퓨터에서만 실행하는 규칙도 함께 제거됩니다. 실행 취소할 수 없습니다.
 	Change the rules	규칙 변경
+	Expand group	그룹 확장
+	Group of {n} people	{n}명의 그룹

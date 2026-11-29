@@ -2270,3 +2270,5 @@ count	occurrences	次
 	Change the rules on the server?	要更改服务器上的规则吗?
 	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook 保存着这些规则自己的副本。在此更改它们会删除该副本，以及 Outlook 保持关闭或仅在其计算机上运行的规则。此操作无法撤消。
 	Change the rules	更改规则
+	Expand group	展开组
+	Group of {n} people	{n} 人的组
