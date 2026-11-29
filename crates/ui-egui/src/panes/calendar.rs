@@ -252,10 +252,10 @@ fn mini_month(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>
         }
         ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
             let moved = if bar { &mut st.todo_month } else { &mut st.mini_month };
-            if widgets::tiny_icon_button(ui, Icon::ChevronRight, "Next month", &t).clicked() {
+            if widgets::tiny_icon_button(ui, crate::bidi::later(), "Next month", &t).clicked() {
                 *moved = Some(shown + 1);
             }
-            if widgets::tiny_icon_button(ui, Icon::ChevronLeft, "Previous month", &t).clicked() {
+            if widgets::tiny_icon_button(ui, crate::bidi::earlier(), "Previous month", &t).clicked() {
                 *moved = Some(shown - 1);
             }
         });
@@ -346,10 +346,10 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             if ui.button(tl!("Today")).clicked() {
                 acts.push(Action::Run("calendar.goto", json!({"date": "today"})));
             }
-            if widgets::tiny_icon_button(ui, Icon::ChevronLeft, "Previous", &t).clicked() {
+            if widgets::tiny_icon_button(ui, crate::bidi::earlier(), "Previous", &t).clicked() {
                 acts.push(Action::Run("calendar.goto", json!({"step": -1})));
             }
-            if widgets::tiny_icon_button(ui, Icon::ChevronRight, "Next", &t).clicked() {
+            if widgets::tiny_icon_button(ui, crate::bidi::later(), "Next", &t).clicked() {
                 acts.push(Action::Run("calendar.goto", json!({"step": 1})));
             }
             ui.add_space(6.0);

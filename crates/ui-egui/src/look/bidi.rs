@@ -133,6 +133,17 @@ impl Mirror {
     }
 }
 
+/// The arrow to what comes before (Previous, a month back): pointing left, or right in a
+/// right-to-left interface, where what came before is.
+pub fn earlier() -> crate::icons::Icon {
+    if crate::i18n::current().rtl() { crate::icons::Icon::ChevronRight } else { crate::icons::Icon::ChevronLeft }
+}
+
+/// The arrow to what comes after (Next): pointing right, or left in a right-to-left interface.
+pub fn later() -> crate::icons::Icon {
+    if crate::i18n::current().rtl() { crate::icons::Icon::ChevronLeft } else { crate::icons::Icon::ChevronRight }
+}
+
 /// A row from where the interface's text starts: the left, or the right in a right-to-left
 /// interface (Arabic, Hebrew).
 pub fn row_from_start(align: egui::Align) -> egui::Layout {

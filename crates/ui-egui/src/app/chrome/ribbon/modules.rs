@@ -140,11 +140,11 @@ fn free_time(ui: &mut Ui, s: &Session, t: Tokens, acts: &mut Vec<Action>) {
         }
     });
     let any = !s.shown_calendars().is_empty();
-    let r = widgets::tool_button(ui, Icon::ChevronLeft, "Previous free time", &t, any);
+    let r = widgets::tool_button(ui, crate::bidi::earlier(), "Previous free time", &t, any);
     if r.on_hover_text(tl!("The time before when everyone shown is free, within work hours")).clicked() {
         acts.push(Action::Run("calendar.findFree", json!({"back": true})));
     }
-    let r = widgets::tool_button(ui, Icon::ChevronRight, "Next free time", &t, any);
+    let r = widgets::tool_button(ui, crate::bidi::later(), "Next free time", &t, any);
     if r.on_hover_text(tl!("The next time when everyone shown is free, within work hours")).clicked() {
         acts.push(Action::Run("calendar.findFree", json!({})));
     }

@@ -130,10 +130,13 @@ struct Pen<'a> {
     p: &'a Painter,
     r: Rect,
     s: Stroke,
+    /// Drawn mirrored, its right at the left.
+    flip: bool,
 }
 
 impl Pen<'_> {
     fn pt(&self, x: f32, y: f32) -> Pos2 {
+        let x = if self.flip { 16.0 - x } else { x };
         pos2(self.r.min.x + x / 16.0 * self.r.width(), self.r.min.y + y / 16.0 * self.r.height())
     }
     fn line(&self, pts: &[(f32, f32)]) {
@@ -169,10 +172,19 @@ impl Pen<'_> {
     }
 }
 
+/// Whether `icon` is an arrow along the way the text goes (back, as Undo's is; a reply; forward):
+/// drawn mirrored in a right-to-left interface (Arabic, Hebrew), where back is to the right, as
+/// those systems' own are. A chevron for Previous or Next is picked by its caller
+/// (`bidi::earlier`, `bidi::later`): the same glyphs show what opens and closes.
+fn along_the_text(icon: Icon) -> bool {
+    matches!(icon, Icon::Back | Icon::Reply | Icon::ReplyAll | Icon::Forward)
+}
+
 /// Paint `icon` into `rect` (square works best) in `color`.
 pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
     let w = (rect.width() / 16.0 * 1.35).clamp(1.0, 2.6);
-    let pen = Pen { p, r: rect, s: Stroke::new(w, color) };
+    let flip = along_the_text(icon) && crate::i18n::current().rtl();
+    let pen = Pen { p, r: rect, s: Stroke::new(w, color), flip };
     use std::f32::consts::PI;
     match icon {
         Icon::NewMail => {
@@ -656,6 +668,41 @@ pub fn centered(rect: Rect, size: f32) -> Rect {
 
 #[cfg(test)]
 mod tests {
+    use super::{Icon, paint};
+
+    /// Back (Undo's too), Reply, Reply all and Forward point the other way in a right-to-left
+    /// interface (Arabic, Hebrew), where back is to the right; they pointed the English way there.
+    /// Other glyphs, chevrons too, are drawn as they are.
+    #[test]
+    fn arrows_along_the_text_point_its_way() {
+        fn drawn(icon: Icon, lang: &str) -> Vec<egui::Pos2> {
+            crate::i18n::set_current(crate::i18n::Lang::from_code(lang).unwrap_or(crate::i18n::Lang::EN));
+            let ctx = egui::Context::default();
+            let square = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(16.0, 16.0));
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| paint(ui.painter(), square, icon, egui::Color32::WHITE));
+            out.textures_delta.clear();
+            let mut points = Vec::new();
+            for s in &out.shapes {
+                match &s.shape {
+                    egui::Shape::Path(p) => points.extend(p.points.iter().copied()),
+                    egui::Shape::Circle(c) => points.push(c.center),
+                    _ => {}
+                }
+            }
+            points
+        }
+        for icon in [Icon::Back, Icon::Reply, Icon::ReplyAll, Icon::Forward, Icon::Search, Icon::Send, Icon::ChevronLeft] {
+            let (ltr, rtl) = (drawn(icon, "en"), drawn(icon, "he"));
+            let mirrored = matches!(icon, Icon::Back | Icon::Reply | Icon::ReplyAll | Icon::Forward);
+            assert!(!ltr.is_empty() && ltr.len() == rtl.len(), "{icon:?}");
+            for (a, b) in ltr.iter().zip(&rtl) {
+                let x = if mirrored { 16.0 - a.x } else { a.x };
+                assert!((b.x - x).abs() < 0.01 && (b.y - a.y).abs() < 0.01, "{icon:?}: {a:?} drawn at {b:?} right to left");
+            }
+        }
+        crate::i18n::set_current(crate::i18n::Lang::EN);
+    }
+
     /// Audit S8: each glyph stands for one thing. These are the meanings the audit found sharing
     /// a glyph with others (a clock for a reminder, a meeting's length and Show as; a pencil for
     /// Save draft, Signature and Edit; a person for Bcc and Add to contacts; a star for About and
