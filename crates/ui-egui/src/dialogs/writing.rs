@@ -315,7 +315,7 @@ impl Recipients {
 
 /// Add `a` to a recipient field (`a; b` as Outlook writes them), unless it's there: an address
 /// in the field the same as its own, not one it's a part of (`joann@…`) or in a name.
-pub(super) fn add_to(field: &mut String, a: &mailcraft_engine::model::EmailAddress) {
+pub(crate) fn add_to(field: &mut String, a: &mailcraft_engine::model::EmailAddress) {
     let email = a.email.trim().to_lowercase();
     if email.is_empty() || mailcraft_engine::model::addr::parse_valid(field).iter().any(|x| x.email.to_lowercase() == email) {
         return;

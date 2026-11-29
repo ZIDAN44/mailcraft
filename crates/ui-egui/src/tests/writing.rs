@@ -8,6 +8,7 @@ mod chips;
 mod files;
 mod fonts;
 mod form;
+mod mentions;
 mod names;
 mod quote;
 mod sending;

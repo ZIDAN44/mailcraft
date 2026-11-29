@@ -151,7 +151,7 @@ pub(crate) fn edit(
         *dismissed = None;
     }
     if !suggestions.is_empty() && take.is_none() {
-        take = shown(ui, t, edit_id, &r, suggestions, *index);
+        take = shown(ui, t, edit_id, r.rect.left_bottom(), r.rect.width(), suggestions, *index);
     }
     if let Some(i) = take
         && let Some(c) = suggestions.get(i)
@@ -173,10 +173,11 @@ pub(crate) fn click_over(ui: &Ui) -> bool {
     ui.input(|i| !i.pointer.any_down() && !i.pointer.any_released())
 }
 
-/// The suggestions under the box `r`, `on` highlighted: the one pressed, if any.
-fn shown(ui: &mut Ui, t: &Tokens, edit_id: egui::Id, r: &egui::Response, suggestions: &[Contact], on: usize) -> Option<usize> {
+/// The suggestions under `at` (a box's bottom left, the box `width` wide), `on` highlighted: the
+/// one pressed, if any. A message's text shows them too, under an @mention (issue #313).
+pub(crate) fn shown(ui: &mut Ui, t: &Tokens, edit_id: egui::Id, at: egui::Pos2, width: f32, suggestions: &[Contact], on: usize) -> Option<usize> {
     let mut take = None;
-    let area = egui::Area::new(edit_id.with("suggest")).order(egui::Order::Foreground).fixed_pos(r.rect.left_bottom() + vec2(0.0, 2.0));
+    let area = egui::Area::new(edit_id.with("suggest")).order(egui::Order::Foreground).fixed_pos(at + vec2(0.0, 2.0));
     area.show(ui.ctx(), |ui| {
         egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(4)).show(ui, |ui| {
             // As wide as the longest suggestion (within the box's width, or 360 under a short
@@ -192,7 +193,7 @@ fn shown(ui: &mut Ui, t: &Tokens, edit_id: egui::Id, r: &egui::Response, suggest
                     name + text_w(&c.address.email, &mail_font)
                 })
                 .fold(0.0_f32, f32::max);
-            let w = (widest + 24.0).clamp(200.0, r.rect.width().clamp(360.0, 520.0));
+            let w = (widest + 24.0).clamp(200.0, width.clamp(360.0, 520.0));
             ui.spacing_mut().item_spacing.y = 0.0;
             for (i, c) in suggestions.iter().enumerate() {
                 let (row, resp) = ui.allocate_exact_size(vec2(w, 28.0), egui::Sense::click());

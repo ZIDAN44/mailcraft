@@ -152,6 +152,8 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
         s.compose = Some(taken);
         return;
     };
+    // The people suggested for an @mention being typed (issue #313).
+    rich_edit::refresh_mentions(&mut ed, s);
     let c = &mut taken;
     let mut quote_eds = std::mem::take(&mut st.quote_editors);
     // The block of the quoted original with the cursor, while there is one: the ribbon works on it.

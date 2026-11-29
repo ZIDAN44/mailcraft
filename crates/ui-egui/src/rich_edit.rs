@@ -23,6 +23,7 @@ use crate::{Action, Dialog};
 mod carets;
 mod layout;
 mod links;
+mod mention;
 mod ops;
 mod pictures;
 pub(crate) mod spelling;
@@ -36,6 +37,9 @@ use layout::*;
 pub(crate) use layout::{Card, CardFor};
 pub(crate) use links::link_dialog;
 use links::*;
+pub(crate) use mention::refresh as refresh_mentions;
+#[cfg(test)]
+pub(crate) use mention::{put as mention, query as mention_at};
 pub(crate) use ops::{Op, apply};
 #[cfg(test)]
 pub(crate) use pictures::FIT_WIDTH;
@@ -117,6 +121,8 @@ pub(crate) struct Editor {
     laid: Laid,
     /// The misspelled words, and the one right-clicked (issue #174).
     spelling: spelling::Marks,
+    /// The @mention being typed, and the people suggested for it (issue #313).
+    mention: mention::Mentioning,
 }
 
 impl Editor {
@@ -141,6 +147,7 @@ impl Editor {
             card_rects: Vec::new(),
             laid: Laid::default(),
             spelling: spelling::Marks::default(),
+            mention: mention::Mentioning::default(),
         }
     }
 
@@ -428,6 +435,7 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         }
     }
     if ui.memory(|m| m.has_focus(id)) {
+        mention::keys(ui, ed, c);
         keys(ui, ed, c, acts);
         if !c.plain && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(_)))) {
             paste_formatted(ui, ed, c, id);
@@ -437,6 +445,7 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
     let tokens = *t;
     let own = if plain { HashMap::new() } else { pictures::own_sizes(ui.ctx(), ed, c) };
     let cards: Vec<Card> = if plain { Vec::new() } else { ed.cards.clone() };
+    let mentioning = mention::open(ed);
     // The text box changes the text in this frame, and lays it out at once: its look (and the
     // card's place) moved along with the change, as they are once the frame is over. Laid out
     // with the frame's first ones, all that followed the change was a letter off for a frame: a
@@ -484,7 +493,9 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         .id(id)
         .frame(egui::Frame::NONE)
         .hint_text(hint)
-        .lock_focus(true)
+        // Tab indents; Escape stays the text's while people are suggested for a mention, to
+        // put them away (it took the keyboard from the text).
+        .event_filter(egui::EventFilter { tab: true, horizontal_arrows: true, vertical_arrows: true, escape: mentioning })
         .desired_width(f32::INFINITY)
         .min_size(vec2(ui.available_width(), height))
         .desired_rows(if ed.min_height.is_some() { 1 } else { 4 })
@@ -568,6 +579,7 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         set_selection(ui.ctx(), id, at..at);
         ed.sel = at..at;
     }
+    mention::follow(ui, t, ed, c, &out);
     if !c.plain {
         decorate(ui, t, ed, c, &out.galley, out.galley_pos);
     }
