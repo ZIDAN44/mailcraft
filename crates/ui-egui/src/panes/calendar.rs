@@ -125,7 +125,9 @@ pub fn title(s: &Session) -> String {
                 )
             }
         }
-        CalMode::Day | CalMode::Schedule => long_date(d0),
+        // A heading's first letter a capital where the language writes a weekday small
+        // (issue #206: Russian's read "понедельник, 30 ноября 2026", as #215's list headings had).
+        CalMode::Day | CalMode::Schedule => crate::i18n::heading(&long_date(d0)),
     }
 }
 

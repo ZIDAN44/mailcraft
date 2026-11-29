@@ -43,8 +43,7 @@ fn with_ana(name: &str) -> (MailApp, egui::Context, Vec<Drawn>) {
     a.run("view.calendar", json!({}));
     a.run("calendar.view", json!({"mode": "schedule"}));
     let day = a.session.local_midnight(a.session.cal_days().0);
-    let busy =
-        vec![Busy { start: day + 8 * 3600, end: day + 9 * 3600, show_as: ShowAs::Busy, subject: "Budget review".into(), ..Default::default() }];
+    let busy = vec![Busy { start: day + 8 * 3600, end: day + 9 * 3600, show_as: ShowAs::Busy, subject: "Budget".into(), ..Default::default() }];
     let answers = vec![FreeBusyAnswer { email: ANA.into(), busy, error: None, work: None }];
     a.session.apply(NetEvent::FreeBusy { account, from: day - 86_400, to: day + 2 * 86_400, answers });
     for _ in 0..2 {
@@ -72,7 +71,7 @@ fn each_calendar_shown_has_a_row_on_one_days_hours() {
     let (a, _, drawn) = with_ana("schedule-rows");
     let strings: Vec<&str> = drawn.iter().map(|d| d.text.as_str()).collect();
     // A row for all together, then each calendar's, Ana's among them, on the hours.
-    for row in ["All together", ANA, "Budget review", "09:00", "10:00"] {
+    for row in ["All together", ANA, "Budget", "09:00", "10:00"] {
         at(&drawn, row);
     }
     assert!(strings.contains(&"Schedule"), "the view's button: {strings:?}");
@@ -81,7 +80,7 @@ fn each_calendar_shown_has_a_row_on_one_days_hours() {
     // The rows one under another, all together on top.
     assert!(at(&drawn, "All together").center().y < row(&drawn, ANA).center().y);
     // Her time taken on her row, at its hour.
-    let (review, nine) = (at(&drawn, "Budget review"), at(&drawn, "09:00"));
+    let (review, nine) = (at(&drawn, "Budget"), at(&drawn, "09:00"));
     assert!((review.center().y - row(&drawn, ANA).center().y).abs() < 20.0, "{review:?} {:?}", row(&drawn, ANA));
     assert!(review.max.x <= nine.min.x + 2.0, "08:00 – 09:00: {review:?} {nine:?}");
 }
@@ -213,8 +212,58 @@ fn only_work_hours_narrows_the_day() {
     let hours: Vec<&Drawn> = drawn.iter().filter(|d| d.seen() && d.text.len() == 5 && d.text.as_bytes().get(2) == Some(&b':')).collect();
     let first = hours.iter().min_by(|x, y| x.rect.min.x.total_cmp(&y.rect.min.x)).map(|d| d.text.as_str());
     assert_eq!(first, Some("08:00"), "{:?}", hours.iter().map(|d| &d.text).collect::<Vec<_>>());
-    let (review, nine) = (at(&drawn, "Budget review"), at(&drawn, "09:00"));
+    let (review, nine) = (at(&drawn, "Budget"), at(&drawn, "09:00"));
     assert!(review.max.x <= nine.min.x + 2.0, "her 08:00 – 09:00 still there: {review:?} {nine:?}");
+    // Issue #206: the nine hours across the pane, wider than the whole day's (60 points).
+    let hour = at(&drawn, "10:00").min.x - nine.min.x;
+    let last = hours.iter().map(|d| d.rect.max.x).fold(0.0, f32::max);
+    assert!(hour > 60.0, "{hour}");
+    assert!(last + hour > at(&drawn, "Schedule").max.x - 10.0, "to the pane's end: the last hour at {last}, {hour} wide");
+}
+
+/// Issue #206: a colleague's time too short for a word of its title is a plain block, no stub of
+/// letters (`З…` for Занят, in ten people's rows); its title and time on hover. A title that fits
+/// is drawn.
+#[test]
+fn time_too_short_for_its_title_is_a_plain_block() {
+    let (mut a, ctx, _) = with_ana("schedule-plain-blocks");
+    let account = a.session.accounts[0].config.id.clone();
+    let day = a.session.local_midnight(a.session.cal_days().0);
+    let block = |from: i64, to: i64, subject: &str| Busy {
+        start: day + from,
+        end: day + to,
+        show_as: ShowAs::Busy,
+        subject: subject.into(),
+        ..Default::default()
+    };
+    let titles = ["Budget", "Занят", "Обучение персонала"];
+    let busy =
+        vec![block(8 * 3600, 9 * 3600, titles[0]), block(10 * 3600, 10 * 3600 + 1800, titles[1]), block(11 * 3600, 12 * 3600 + 1800, titles[2])];
+    let answers = vec![FreeBusyAnswer { email: ANA.into(), busy, error: None, work: None }];
+    a.session.apply(NetEvent::FreeBusy { account, from: day - 86_400, to: day + 2 * 86_400, answers });
+    texts(&ctx, &mut a, vec![]);
+    let drawn = texts(&ctx, &mut a, vec![]);
+    assert!(!drawn.iter().any(|d| d.text.contains("Занят")), "a plain block");
+    // The others in whole words, with "…" when more is left (`Обучение…`, never `Обуч…`).
+    let her = row(&drawn, ANA);
+    let on_her_row: Vec<&Drawn> =
+        drawn.iter().filter(|d| d.seen() && (d.rect.center().y - her.center().y).abs() < 12.0 && !d.text.is_empty() && d.text != ANA).collect();
+    assert_eq!(on_her_row.len(), 2, "{on_her_row:?}");
+    for shown in on_her_row {
+        let words = shown.text.strip_suffix('…').unwrap_or(&shown.text);
+        assert!(titles.iter().any(|t| *t == shown.text || (t.starts_with(words) && t[words.len()..].starts_with(' '))), "{shown:?}");
+        // All of it drawn: none of its letters left out for a "…" of the box's own.
+        let font = crate::theme::regular(crate::sizes::CAPTION);
+        let whole = ctx.fonts_mut(|f| f.layout_no_wrap(shown.text.clone(), font, egui::Color32::WHITE).size().x);
+        assert!(shown.ink.width() >= whole - 2.0, "{shown:?}: {whole} wide");
+    }
+    // Its title and time on hover.
+    let p = egui::pos2(at(&drawn, "10:00").min.x + 10.0, row(&drawn, ANA).center().y);
+    let mut tip = texts(&ctx, &mut a, vec![Event::PointerMoved(p)]);
+    for _ in 0..40 {
+        tip = texts(&ctx, &mut a, vec![]);
+    }
+    assert!(tip.iter().any(|d| d.text == "Занят\n10:00 – 10:30"), "{:?}", tip.iter().map(|d| &d.text).collect::<Vec<_>>());
 }
 
 /// Frames at the window's own size after the form was drawn bigger (`drawn_strings`): centred

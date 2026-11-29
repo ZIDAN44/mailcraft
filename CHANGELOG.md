@@ -12,11 +12,16 @@ on GitHub.
 
 *What testers meet with 0.43.*
 
+### Changed
+
+- The Schedule view is easier to read with many people in it (#206): its hours fill the view's width when they're fewer than fill it (with **Only work hours**), and a title is shortened only after a whole word, time too short for its first word being a plain block in its colour, its title and time on hover; it was a box with a letter or two of its title (*З…*, *Обуч…*).
+
 ### Fixed
 
 - On Exchange, a change to an appointment made in MailCraft goes as what you changed, as Outlook writes it (#312): every field went, its repeating and times too, which Exchange refused for some ("Set action is invalid for property.", sent again and refused at every start), and a repeating meeting written so lost the occurrences moved or changed in it. A change Exchange still refuses is said once, naming what it refused, and Exchange's copy is kept. Tried on grommunio.
 - An event deleted while the sync storing it was still running stays deleted (#317): one just made came back from the server and stayed there, and one just moved came back until a later sync. It's deleted on the server with the next sync. Tried on grommunio (Exchange) and Radicale.
 - On Exchange, a meeting you organize shows as yours, accepted, where you're on its guest list (#144), as Outlook puts you there: when the server gave that place no answer, the meeting, a repeating one too, showed as tentative and waiting for your answer. Tried on grommunio.
+- The Day and Schedule views' date heading starts with a capital where the language writes a weekday small (*Понедельник, 30 ноября 2026* in Russian), as the message list's headings do (#206).
 
 ## 0.43.0 - 2026-11-28
 

@@ -279,3 +279,27 @@ fn the_calendar_keeps_its_margins() {
     let link = left("Subscribe to a calendar…");
     assert!(link >= 12.0, "the side pane's link {link} from the window's edge");
 }
+
+/// Issue #206: the Day and Schedule views' heading starts with a capital where the language writes
+/// a weekday small (`Понедельник, 30 ноября 2026`; it read `понедельник`), as the message list's
+/// headings do since #215; the week's and the month's as they were.
+#[test]
+fn the_days_heading_starts_with_a_capital() {
+    let (mut a, _) = app("ru-day-heading");
+    let ctx = egui::Context::default();
+    a.run("view.calendar", json!({}));
+    a.run("calendar.goto", json!({"date": "2026-11-30"}));
+    crate::i18n::set_current(crate::i18n::Lang::from_code("ru").unwrap());
+    a.ui.language = "ru".into();
+    let mut shown = Vec::new();
+    for mode in ["schedule", "day", "week"] {
+        a.run("calendar.view", json!({"mode": mode}));
+        drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 800.0));
+        let drawn = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 800.0));
+        let title = crate::calendar::title(&a.session);
+        shown.push((title.clone(), drawn.contains(&title)));
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    let heading = "Понедельник, 30 ноября 2026".to_string();
+    assert_eq!(shown, [(heading.clone(), true), (heading, true), ("30 ноября – 6 декабря 2026".to_string(), true)]);
+}
