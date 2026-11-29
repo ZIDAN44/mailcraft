@@ -68,6 +68,48 @@ fn a_window_placed_past_the_work_area_is_centred_in_it() {
     assert_eq!(WindowPlace::fit_in(&past, true, TOP_BAR), None);
 }
 
+/// Issue #316: on a Mac, a window that filled the screen's work area, its title bar included,
+/// came back 20 points short at the right and the bottom, as macOS opens a window that size. Once
+/// it has opened it's put back at the size it was left at, which fits there; one that opened at
+/// its size is left as it is, and so is one left bigger than the work area (made to fit it).
+#[test]
+fn a_window_opened_smaller_than_it_was_left_is_put_back() {
+    // A Mac's 1024 x 768 screen at 100 %: the menu bar 31 points tall, the Dock under the work
+    // area; a window's title bar 32 points tall.
+    let screen = rect(0.0, 0.0, 1024.0, 768.0);
+    let work = rect(0.0, 31.0, 1024.0, 674.0);
+    let monitors = Monitors { all: vec![screen], primary: Some(screen), work: vec![work] };
+    let left = WindowPlace { x: 0.0, y: 31.0, w: 1024.0, h: 642.0, maximized: false, monitor: Some([1024.0, 768.0]) };
+    // What the window asks once it has opened at `outer`, left at `place`.
+    let asked = |place: WindowPlace, outer: egui::Rect| {
+        let inner = egui::Rect::from_min_max(outer.min + egui::vec2(0.0, 32.0), outer.max);
+        let ctx = egui::Context::default();
+        crate::set_monitors(&ctx, Some(monitors.clone()));
+        let info = egui::ViewportInfo { monitor_size: Some(screen.size()), ..opened(outer, inner) };
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, inner.size())),
+            viewports: std::iter::once((egui::ViewportId::ROOT, info)).collect(),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| crate::after_open(ui, Some(place)));
+        out.textures_delta.clear();
+        // Its title bar's theme egui tells every window as it opens.
+        out.viewport_output.into_values().flat_map(|v| v.commands).filter(|c| !matches!(c, egui::ViewportCommand::SetTheme(_))).collect::<Vec<_>>()
+    };
+    // As macOS opened it: 1004 x 654, its title bar included.
+    let short = asked(left, rect(0.0, 31.0, 1004.0, 654.0));
+    assert!(short.contains(&egui::ViewportCommand::InnerSize(egui::vec2(1024.0, 642.0))), "back to its size: {short:?}");
+    assert!(short.contains(&egui::ViewportCommand::OuterPosition(egui::pos2(0.0, 31.0))), "where it was: {short:?}");
+    // Opened as it was left: nothing asked.
+    assert_eq!(asked(left, rect(0.0, 31.0, 1024.0, 674.0)), []);
+    // Smaller and away from the edges, opened so: nothing asked.
+    let small = WindowPlace { x: 60.0, y: 90.0, w: 900.0, h: 568.0, ..left };
+    assert_eq!(asked(small, rect(60.0, 90.0, 900.0, 600.0)), []);
+    // Left taller than the work area has room for, title bar included: not put back to that.
+    let tall = WindowPlace { h: 700.0, ..left };
+    assert!(!asked(tall, rect(0.0, 31.0, 1004.0, 654.0)).iter().any(|c| matches!(c, egui::ViewportCommand::InnerSize(s) if s.y > 642.0)));
+}
+
 /// The window opens inside the work area of the monitor most of it is on, in its points; with
 /// none listed it keeps room for a panel on each side of its monitor, as before.
 #[test]

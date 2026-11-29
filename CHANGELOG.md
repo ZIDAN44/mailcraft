@@ -35,6 +35,7 @@ on GitHub.
 - In the To-Do Bar's **Appointments**, every title starts at the same place, the times and lengths before them a column as wide as the widest: a title beside a short length ("2 h") started further left than those beside "30 min" (#315).
 - A click on the To-Do Bar's line between **Appointments** and **Tasks** leaves nothing behind: it left the line lit and the pointer an up-down arrow wherever it went, until something else was clicked. The arrow shows over the line and while it's dragged; from the keyboard, **Tab** reaches the line and **Up** and **Down** move it (#319).
 - The **Reminders** window, now a window of its own over other apps', looks like MailCraft's other windows: its title bar is dark in the dark theme (it was the system's light one), it's as tall as its reminders, to a few rows with the rest scrolling (it was as tall as a dozen with one, empty below its buttons), and it opens where you last left it, not in the middle of the screen (#299).
+- On a Mac, MailCraft's window stretched to fill the screen (not full screen) opens again as it was left: it came back 20 points short at the right and bottom, as macOS opens a window that size smaller (#316).
 
 ## 0.43.0 - 2026-11-28
 

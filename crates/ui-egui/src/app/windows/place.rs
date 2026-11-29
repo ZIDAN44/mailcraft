@@ -235,6 +235,30 @@ impl WindowPlace {
         Some((pos, size))
     }
 
+    /// Where and how big to put back a window restored from this place (in points) that the
+    /// system opened smaller than it, though it fits the work area `work`, frame included: its
+    /// size, where it is, moved in only as far as that takes (issue #316: on a Mac, a window that
+    /// filled the work area, its title bar included, came back 20 points short at the right and
+    /// the bottom, as macOS opens a window that size). None when it opened at its size, or the
+    /// size doesn't fit ([`WindowPlace::fit_in`] makes it).
+    pub fn regrown(self, info: &egui::ViewportInfo, work: egui::Rect) -> Option<(egui::Pos2, egui::Vec2)> {
+        if self.maximized || info.maximized == Some(true) || info.fullscreen == Some(true) || info.minimized == Some(true) {
+            return None;
+        }
+        let inner = info.inner_rect.filter(|r| r.is_finite())?;
+        let outer = info.outer_rect.filter(|r| r.is_finite()).unwrap_or(inner);
+        let frame = (outer.size() - inner.size()).max(egui::Vec2::ZERO);
+        let size = egui::vec2(self.w, self.h);
+        let short = inner.width() < size.x - 1.0 || inner.height() < size.y - 1.0;
+        let room = work.size() + egui::Vec2::splat(UNSEEN_BORDERS) - frame;
+        if !short || size.x > room.x || size.y > room.y {
+            return None;
+        }
+        let free = (work.size() - (size + frame)).max(egui::Vec2::ZERO);
+        let pos = egui::pos2(outer.min.x.clamp(work.min.x, work.min.x + free.x), outer.min.y.clamp(work.min.y, work.min.y + free.y));
+        Some((pos, size))
+    }
+
     /// A place that's sensible to open at: a real size, and on a screen as far as can be told.
     pub fn usable(self) -> Option<WindowPlace> {
         let fine = |v: f32| v.is_finite();
@@ -300,14 +324,18 @@ pub fn after_open(ui: &Ui, place: Option<WindowPlace>) {
             if p.maximized && info.maximized == Some(false) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
             }
+            let work = work_area(&info, monitors(ctx).as_deref(), zoom);
             if let Some(pos) = p.rescue(&info, monitors(ctx).as_deref(), zoom) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
             } else if !p.maximized
-                && let Some((pos, size)) = match work_area(&info, monitors(ctx).as_deref(), zoom) {
+                && let Some((pos, size)) = match work {
                     Some(work) => WindowPlace::fit_in(&info, restored, work),
                     None => WindowPlace::fit(&info, restored),
                 }
             {
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+            } else if restored && let Some((pos, size)) = work.and_then(|work| p.regrown(&info, work)) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
                 ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
             }
