@@ -189,7 +189,7 @@
 	Older	それ以前
 	On / off	オン / オフ
 	Open	開く
-	Open as a PDF to print	印刷用に PDF で開く
+	Print, or open as a PDF to print from the viewer	印刷します。またはビューアーから印刷できるよう PDF で開きます
 	Open in {app}	{app} で開く
 	Open it in the Craft app for this kind of file	この種類のファイル用の Craft アプリで開く
 	Open with the system's app	システムのアプリで開く
@@ -2302,3 +2302,8 @@ count	occurrences	回
 	From:	差出人:
 	Sent:	送信日時:
 	Subject:	件名:
+	{n}% complete	{n}% 完了
+	Sent to the printer	プリンターに送信しました
+	It couldn't be printed: {error}	印刷できませんでした: {error}
+	As shown	表示どおり
+	As a list	一覧として

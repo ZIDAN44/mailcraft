@@ -189,7 +189,7 @@
 	Older	Staršie
 	On / off	Zapnúť / vypnúť
 	Open	Otvoriť
-	Open as a PDF to print	Otvoriť ako PDF na tlač
+	Print, or open as a PDF to print from the viewer	Vytlačiť alebo otvoriť ako PDF na tlač z prehliadača
 	Open in {app}	Otvoriť v aplikácii {app}
 	Open it in the Craft app for this kind of file	Otvoriť v aplikácii Craft pre tento typ súboru
 	Open with the system's app	Otvoriť systémovou aplikáciou
@@ -2320,3 +2320,8 @@ count	occurrences	opakovaní
 	From:	Od:
 	Sent:	Odoslané:
 	Subject:	Predmet:
+	{n}% complete	Dokončené na {n} %
+	Sent to the printer	Odoslané do tlačiarne
+	It couldn't be printed: {error}	Nepodarilo sa vytlačiť: {error}
+	As shown	Ako sa zobrazuje
+	As a list	Ako zoznam

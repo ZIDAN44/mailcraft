@@ -189,7 +189,7 @@
 	Older	Starsze
 	On / off	Wł. / wył.
 	Open	Otwórz
-	Open as a PDF to print	Otwórz jako PDF do wydruku
+	Print, or open as a PDF to print from the viewer	Drukuj lub otwórz jako PDF, aby wydrukować z przeglądarki
 	Open in {app}	Otwórz w {app}
 	Open it in the Craft app for this kind of file	Otwórz w aplikacji Craft dla tego typu plików
 	Open with the system's app	Otwórz w aplikacji systemowej
@@ -2319,3 +2319,8 @@ count	occurrences	wystąpieniach
 	From:	Od:
 	Sent:	Wysłano:
 	Subject:	Temat:
+	{n}% complete	Ukończono w {n}%
+	Sent to the printer	Wysłano do drukarki
+	It couldn't be printed: {error}	Nie udało się wydrukować: {error}
+	As shown	Tak jak widać
+	As a list	Jako lista

@@ -189,7 +189,6 @@
 	Older	Mai vechi
 	On / off	Activ / Inactiv
 	Open	Deschide
-	Open as a PDF to print	Deschide ca PDF pentru imprimare
 	Open in {app}	Deschide în {app}
 	Open it in the Craft app for this kind of file	Deschide în aplicația Craft pentru acest tip de fișier
 	Open with the system's app	Deschide cu aplicația sistemului
@@ -2305,3 +2304,9 @@ count	occurrences	apariții
 	From:	De la:
 	Sent:	Trimis:
 	Subject:	Subiect:
+	Print, or open as a PDF to print from the viewer	Imprimă sau deschide ca PDF pentru a imprima din vizualizator
+	{n}% complete	{n}% finalizat
+	Sent to the printer	Trimis la imprimantă
+	It couldn't be printed: {error}	Nu s-a putut imprima: {error}
+	As shown	Cum este afișat
+	As a list	Ca listă

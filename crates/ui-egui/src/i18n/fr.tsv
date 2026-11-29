@@ -189,7 +189,7 @@
 	Older	Plus ancien
 	On / off	Activer / désactiver
 	Open	Ouvrir
-	Open as a PDF to print	Ouvrir en PDF pour imprimer
+	Print, or open as a PDF to print from the viewer	Imprimer, ou ouvrir en PDF pour imprimer depuis la visionneuse
 	Open in {app}	Ouvrir dans {app}
 	Open it in the Craft app for this kind of file	L’ouvrir dans l’application Craft pour ce type de fichier
 	Open with the system's app	Ouvrir avec l’application du système
@@ -2306,3 +2306,8 @@ count	occurrences	occurrences
 	From:	De :
 	Sent:	Envoyé :
 	Subject:	Objet :
+	{n}% complete	{n} % terminé
+	Sent to the printer	Envoyé à l’imprimante
+	It couldn't be printed: {error}	Impossible d’imprimer : {error}
+	As shown	Tel qu’affiché
+	As a list	Sous forme de liste

@@ -8,6 +8,7 @@ mod deleting;
 mod huge_times;
 mod moving;
 mod people;
+mod printing;
 mod server_cards;
 
 #[test]

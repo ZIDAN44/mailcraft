@@ -17,6 +17,17 @@ impl MailApp {
         // Today and the views are over the calendar (and the views on View): twice, in two
         // orders, they were 70 points apart.
         side_by_side(ui, s, t, acts);
+        widgets::group_sep(ui, &t);
+        // The days on screen on paper (issue #329), as the view shows them or as a list.
+        let r = widgets::menu_tool_button(ui, Icon::Print, "Print", &t, true);
+        egui::Popup::menu(&r).show(|ui| {
+            for (label, shown) in [("As shown", true), ("As a list", false)] {
+                if ui.button(tl!(label)).clicked() {
+                    acts.push(Action::PrintItem(PrintWhat::Calendar { shown }));
+                    ui.close();
+                }
+            }
+        });
     }
 
     /// The View tab of the module shown: how it shows what it holds, and the folder pane.
@@ -61,6 +72,11 @@ impl MailApp {
             && let Some(r) = &picked
         {
             acts.push(Action::Run("task.delete", json!({"uid": r.task.uid})));
+        }
+        widgets::group_sep(ui, &t);
+        // The tasks as they're listed, on paper (issue #329); one alone from its form.
+        if widgets::tool_button(ui, Icon::Print, "Print", &t, true).clicked() {
+            acts.push(Action::PrintItem(PrintWhat::Tasks(self.ui.tasks_query.clone())));
         }
         widgets::group_sep(ui, &t);
         tasks_arrangement(ui, s, t, acts);
@@ -118,6 +134,13 @@ impl MailApp {
             && let Some(p) = &picked
         {
             acts.push(Action::Dialog(Dialog::ConfirmDeleteContact { uid: p.card.uid.clone(), name: p.card.display() }));
+        }
+        widgets::group_sep(ui, &t);
+        // Everyone listed, on paper (issue #329); one alone from their details.
+        if widgets::tool_button(ui, Icon::Print, "Print", &t, true).clicked() {
+            let list = people::shown(s, &mut self.ui);
+            let uids = list.at.iter().filter_map(|(a, i)| s.pim.get(a).and_then(|p| p.cards.get(*i)).map(|c| c.card.uid.clone())).collect();
+            acts.push(Action::PrintItem(PrintWhat::People(uids)));
         }
         widgets::group_sep(ui, &t);
         people_views(ui, &mut self.ui, t);

@@ -189,7 +189,7 @@
 	Older	Daha eski
 	On / off	Açık / kapalı
 	Open	Aç
-	Open as a PDF to print	Yazdırmak için PDF olarak aç
+	Print, or open as a PDF to print from the viewer	Yazdır veya görüntüleyiciden yazdırmak için PDF olarak aç
 	Open in {app}	{app} ile aç
 	Open it in the Craft app for this kind of file	Bu tür dosyalar için olan Craft uygulamasında aç
 	Open with the system's app	Sistemin uygulamasıyla aç
@@ -2306,3 +2306,8 @@ count	occurrences	kez
 	From:	Kimden:
 	Sent:	Gönderildi:
 	Subject:	Konu:
+	{n}% complete	%{n} tamamlandı
+	Sent to the printer	Yazıcıya gönderildi
+	It couldn't be printed: {error}	Yazdırılamadı: {error}
+	As shown	Göründüğü gibi
+	As a list	Liste olarak

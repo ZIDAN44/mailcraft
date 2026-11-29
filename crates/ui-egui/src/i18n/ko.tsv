@@ -189,7 +189,7 @@
 	Older	이전
 	On / off	켜기 / 끄기
 	Open	열기
-	Open as a PDF to print	인쇄용 PDF로 열기
+	Print, or open as a PDF to print from the viewer	인쇄하거나 뷰어에서 인쇄하도록 PDF로 열기
 	Open in {app}	{app}에서 열기
 	Open it in the Craft app for this kind of file	이 종류의 파일용 Craft 앱에서 열기
 	Open with the system's app	시스템 앱으로 열기
@@ -2305,3 +2305,8 @@ count	occurrences	회
 	From:	보낸 사람:
 	Sent:	보낸 날짜:
 	Subject:	제목:
+	{n}% complete	{n}% 완료
+	Sent to the printer	프린터로 보냈습니다
+	It couldn't be printed: {error}	인쇄할 수 없습니다: {error}
+	As shown	보이는 대로
+	As a list	목록으로

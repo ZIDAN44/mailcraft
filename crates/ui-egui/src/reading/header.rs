@@ -251,7 +251,7 @@ fn message_actions(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &
         if !s.selection.is_empty() {
             ui.menu_button(tl!("Snooze"), |ui| crate::organize::snooze_menu(ui, s, &t, acts));
         }
-        if ui.button(tl!("Print")).on_hover_text(tl!("Open as a PDF to print")).clicked() {
+        if ui.button(tl!("Print")).on_hover_text(tl!("Print, or open as a PDF to print from the viewer")).clicked() {
             acts.push(Action::Print);
             ui.close();
         }

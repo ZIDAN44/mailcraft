@@ -155,6 +155,9 @@ impl Services for Desktop {
     fn open_path(&mut self, path: &Path) -> Result<(), String> {
         shell_open(path.as_os_str())
     }
+    fn print_pdf(&mut self, path: &Path, title: &str, quick: bool) -> Result<mailcraft_ui_egui::Printed, String> {
+        crate::platform::printing::print_pdf(path, title, quick, shell_open)
+    }
     fn update_state(&mut self) -> mailcraft_ui_egui::UpdateState {
         self.updater.as_ref().map(self_update::Updater::state).unwrap_or_default()
     }

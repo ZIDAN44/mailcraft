@@ -42,6 +42,9 @@ pub fn mail_words() -> MailWords {
             not_loaded: tl!("Pictures from the web weren't loaded.").into(),
             cut: tl!("(The rest of the message didn't fit in this document.)").into(),
             rtl: crate::i18n::current().rtl(),
+            // A printed event's, contact's or task's words (issue #329): each of the engine's
+            // `PRINT_WORDS`, which the catalogs' test counts in.
+            word: |english| crate::i18n::t(english).to_string(),
         },
         // Over the original a reply or forward quotes, as Outlook writes it in the user's language.
         quote: mailcraft_engine::mime::QuoteWords {

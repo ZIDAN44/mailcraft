@@ -189,7 +189,7 @@
 	Older	Meno recenti
 	On / off	Attiva / disattiva
 	Open	Apri
-	Open as a PDF to print	Apri come PDF da stampare
+	Print, or open as a PDF to print from the viewer	Stampa, o apri come PDF da stampare dal visualizzatore
 	Open in {app}	Apri in {app}
 	Open it in the Craft app for this kind of file	Aprilo nell'app Craft per questo tipo di file
 	Open with the system's app	Apri con l'app del sistema
@@ -2305,3 +2305,8 @@ count	occurrences	ripetizioni
 	From:	Da:
 	Sent:	Inviato:
 	Subject:	Oggetto:
+	{n}% complete	{n}% completato
+	Sent to the printer	Inviato alla stampante
+	It couldn't be printed: {error}	Impossibile stampare: {error}
+	As shown	Come visualizzato
+	As a list	Come elenco

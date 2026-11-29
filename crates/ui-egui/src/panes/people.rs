@@ -524,6 +524,9 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                         {
                             acts.push(Action::Person(e.value.clone()));
                         }
+                        if widgets::pill_button(ui, Icon::Print, "Print", &t).clicked() {
+                            acts.push(Action::PrintItem(crate::PrintWhat::Contact(json!({"uid": c.uid}))));
+                        }
                         // Someone in a shared address book (an organisation's) is only read.
                         if s.person_read_only(&c.uid) {
                             ui.label(RichText::new(tl!("In a shared address book: read-only")).color(t.faint).small());

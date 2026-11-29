@@ -762,6 +762,10 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
     crate::dialogs::button_row_from(
         ui,
         |ui| {
+            // As the form has it, saved or not, as Outlook prints an open form (issue #329).
+            if widgets::secondary(ui, "Print").clicked() {
+                acts.push(Action::PrintItem(crate::PrintWhat::Event(f.params())));
+            }
             if let Some(uid) = f.uid.clone().filter(|_| !f.read_only) {
                 // The user's own meeting with guests: how they're told is asked first (issue #235).
                 let asks = f.asks_cancel;

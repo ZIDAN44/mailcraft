@@ -38,7 +38,8 @@ pub use session::{
     SenderAddresses, SenderMarks, SentFollowUp, ServerSearch, Session, SignedBy, SmimeSettings, SourceView, StartIn, TEXT_SIZE_RANGE, TEXT_SIZES,
     TransferRow, TrustedCertificate, UNDO_SEND_MAX, UndoHold, UpdateCheck, VacationState, View, accent_code, accent_rgb,
     invite::{
-        AnsweredInvites, Fit, Invite, InviteDay, InviteProblem, MailWords, PrintWords, Route, WaitingInvite, forwarding_allowed, proposals_allowed,
+        AnsweredInvites, Fit, Invite, InviteDay, InviteProblem, MailWords, PRINT_WORDS, PrintWords, Route, WaitingInvite, forwarding_allowed,
+        proposals_allowed,
     },
     junk::{JunkList, junk_entry},
     newer_release, parse_key,

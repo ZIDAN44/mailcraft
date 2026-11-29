@@ -519,7 +519,7 @@ impl MessageRow<'_> {
                 (tl!("Reply"), Action::Run("mail.reply", json!({}))),
                 (tl!("Reply all"), Action::Run("mail.replyAll", json!({}))),
                 (tl!("Forward"), Action::Run("mail.forward", json!({}))),
-                (tl!("Quick print"), Action::Print),
+                (tl!("Quick print"), Action::QuickPrint),
             ] {
                 if ui.add_enabled(!several, egui::Button::new(label)).clicked() {
                     acts.push(act);

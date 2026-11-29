@@ -189,7 +189,7 @@
 	Older	أقدم
 	On / off	تشغيل / إيقاف
 	Open	فتح
-	Open as a PDF to print	فتح كملف PDF للطباعة
+	Print, or open as a PDF to print from the viewer	اطبع، أو افتح كملف PDF للطباعة من العارض
 	Open in {app}	فتح في {app}
 	Open it in the Craft app for this kind of file	افتحه في تطبيق Craft لهذا النوع من الملفات
 	Open with the system's app	فتح بتطبيق النظام
@@ -2310,3 +2310,8 @@ count	occurrences	مرات
 	From:	من:
 	Sent:	تاريخ الإرسال:
 	Subject:	الموضوع:
+	{n}% complete	مكتمل بنسبة {n}%
+	Sent to the printer	أُرسل إلى الطابعة
+	It couldn't be printed: {error}	تعذّرت الطباعة: {error}
+	As shown	كما يظهر
+	As a list	كقائمة

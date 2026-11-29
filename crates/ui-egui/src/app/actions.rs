@@ -5,10 +5,13 @@
 mod data_files;
 mod inserting;
 mod names;
+mod printing;
 mod saving;
 mod security;
 
 use crate::*;
+
+pub use printing::PrintWhat;
 
 /// Something a pane asks for; run after drawing so panes only borrow what they read.
 pub enum Action {
@@ -66,8 +69,14 @@ pub enum Action {
     SetDark(Option<bool>),
     /// MailCraft made to start as the user signs in, or not (issue #87).
     StartAtSignIn(bool),
-    /// Print the open message (as a PDF opened in the system's viewer).
+    /// Print the open message: through the system's print dialog where it has one, else as a
+    /// PDF opened in the system's viewer.
     Print,
+    /// Print the open message at once on the default printer (Quick print), where the system
+    /// can; else as [`Action::Print`].
+    QuickPrint,
+    /// Print an event, a contact, a task, or what Calendar, People or Tasks list (issue #329).
+    PrintItem(PrintWhat),
     /// Save the open message as a PDF, or as its `.eml` source.
     ExportPdf,
     SaveMessage,
@@ -385,7 +394,9 @@ impl MailApp {
             Action::UseSmartCard(account) => self.use_smart_card(account),
             Action::UseSystemCertificate(account) => self.use_system_certificate(account),
             // The message and its attachments to files (`actions/saving.rs`).
-            Action::Print => self.print(),
+            Action::Print => self.print(false),
+            Action::QuickPrint => self.print(true),
+            Action::PrintItem(what) => self.print_item(&what),
             Action::ExportPdf => self.save_message(true),
             Action::SaveMessage => self.save_message(false),
             Action::SaveAttachment(i) => self.save_attachment(i),

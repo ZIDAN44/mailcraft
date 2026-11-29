@@ -189,7 +189,7 @@
 	Older	Régebbi
 	On / off	Be / ki
 	Open	Megnyitás
-	Open as a PDF to print	Megnyitás PDF-ként nyomtatáshoz
+	Print, or open as a PDF to print from the viewer	Nyomtatás, vagy megnyitás PDF-ként a megjelenítőből való nyomtatáshoz
 	Open in {app}	Megnyitás ebben az alkalmazásban: {app}
 	Open it in the Craft app for this kind of file	Megnyitás az ehhez a fájltípushoz tartozó Craft alkalmazásban
 	Open with the system's app	Megnyitás a rendszer alapértelmezett alkalmazásával
@@ -2306,3 +2306,8 @@ count	occurrences	előfordulás
 	From:	Feladó:
 	Sent:	Elküldve:
 	Subject:	Tárgy:
+	{n}% complete	{n}%-ban kész
+	Sent to the printer	Elküldve a nyomtatóra
+	It couldn't be printed: {error}	Nem sikerült kinyomtatni: {error}
+	As shown	Ahogy látszik
+	As a list	Listaként

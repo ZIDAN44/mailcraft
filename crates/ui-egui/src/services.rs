@@ -27,6 +27,17 @@ impl Backend for NullBackend {
     }
 }
 
+/// What became of a PDF handed to the system to print (issue #329).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Printed {
+    /// On its way to the printer.
+    Sent,
+    /// The system's print dialog has it: printed from there, or not.
+    Asked,
+    /// The system has no way to print it from here: it's opened in the PDF viewer instead.
+    NotHere,
+}
+
 /// Where a build that updates itself is with the next version (`apps/mailcraft/src/self_update.rs`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum UpdateState {
@@ -163,6 +174,12 @@ pub trait Services {
     fn save_path(&mut self, suggested: &str) -> Option<PathBuf>;
     /// Open a file with the system's default app.
     fn open_path(&mut self, path: &std::path::Path) -> Result<(), String>;
+    /// Print a PDF, `title` its name to the printer: at once on the default printer (`quick`,
+    /// Quick print), else through the system's print dialog. The default: [`Printed::NotHere`].
+    fn print_pdf(&mut self, path: &std::path::Path, title: &str, quick: bool) -> Result<Printed, String> {
+        let _ = (path, title, quick);
+        Ok(Printed::NotHere)
+    }
     /// Where a build that updates itself is with the next version. The default: nowhere.
     fn update_state(&mut self) -> UpdateState {
         UpdateState::None

@@ -11,6 +11,10 @@ use mailcraft_print as print;
 
 use super::*;
 
+mod pim;
+
+pub(super) use pim::commands;
+
 /// CSS pixels to points.
 const PT: f32 = 0.75;
 /// Pictures embedded in one PDF, at most, and their pixels in all.

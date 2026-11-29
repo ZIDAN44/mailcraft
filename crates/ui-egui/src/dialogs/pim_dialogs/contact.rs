@@ -288,14 +288,23 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, t: &Tokens, acts: &mut Vec<Acti
     let mut keep = true;
     let any_email = f.emails.iter().any(|e| !e.trim().is_empty());
     // A row of its own height, as Follow Up's (issue #220).
-    crate::dialogs::button_row(ui, |ui| {
-        if widgets::secondary(ui, "Cancel").clicked() {
-            keep = false;
-        }
-        if widgets::primary_button(ui, "Save", t, !f.name.trim().is_empty() || any_email).clicked() {
-            f.error = None;
-            acts.push(Action::Submit(if f.uid.is_some() { "contact.update" } else { "contact.create" }, f.params()));
-        }
-    });
+    let mut print = false;
+    crate::dialogs::button_row_from(
+        ui,
+        |ui| print = widgets::secondary(ui, "Print").clicked(),
+        |ui| {
+            if widgets::secondary(ui, "Cancel").clicked() {
+                keep = false;
+            }
+            if widgets::primary_button(ui, "Save", t, !f.name.trim().is_empty() || any_email).clicked() {
+                f.error = None;
+                acts.push(Action::Submit(if f.uid.is_some() { "contact.update" } else { "contact.create" }, f.params()));
+            }
+        },
+    );
+    // As the form has it, saved or not, as Outlook prints an open contact (issue #329).
+    if print {
+        acts.push(Action::PrintItem(crate::PrintWhat::Contact(f.params())));
+    }
     keep
 }

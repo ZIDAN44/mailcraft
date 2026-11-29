@@ -189,7 +189,7 @@
 	Older	更早
 	On / off	开 / 关
 	Open	打开
-	Open as a PDF to print	以 PDF 打开以便打印
+	Print, or open as a PDF to print from the viewer	打印，或以 PDF 打开以便从查看器打印
 	Open in {app}	在 {app} 中打开
 	Open it in the Craft app for this kind of file	在适用于此类文件的 Craft 应用中打开
 	Open with the system's app	用系统应用打开
@@ -2311,3 +2311,8 @@ count	occurrences	次
 	From:	发件人:
 	Sent:	发送时间:
 	Subject:	主题:
+	{n}% complete	已完成 {n}%
+	Sent to the printer	已发送到打印机
+	It couldn't be printed: {error}	无法打印：{error}
+	As shown	按显示样式
+	As a list	按列表

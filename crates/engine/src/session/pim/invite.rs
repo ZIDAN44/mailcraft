@@ -39,7 +39,7 @@ pub(crate) use parts::{cancel_parts, delete_items, drop_occurrence, exceptions_f
 use sending::Itip;
 pub use tidy::AnsweredInvites;
 pub(crate) use tidy::WaitingTidy;
-pub use words::{MailWords, PrintWords};
+pub use words::{MailWords, PRINT_WORDS, PrintWords};
 
 /// An invitation (or an answer to one, or a cancellation) in the open message.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -398,7 +398,7 @@ fn opened_file_toolbar(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey,
     let t = &st.tokens;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
-        if widgets::tool_button(ui, Icon::Print, "Print", t, true).on_hover_text(tl!("Open as a PDF to print")).clicked() {
+        if widgets::tool_button(ui, Icon::Print, "Print", t, true).on_hover_text(tl!("Print, or open as a PDF to print from the viewer")).clicked() {
             acts.push(Action::Print);
         }
         let save = widgets::tool_button(ui, Icon::File, "Save", t, true);

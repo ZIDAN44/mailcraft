@@ -48,7 +48,7 @@ pub struct MailWords {
 }
 
 /// The words a printed message has of MailCraft's own, in the window's language.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct PrintWords {
     pub from: String,
     pub to: String,
@@ -62,7 +62,64 @@ pub struct PrintWords {
     /// The window's language is read from the right (Hebrew, Arabic): a printed header starts at
     /// the right.
     pub rtl: bool,
+    /// One of [`PRINT_WORDS`] in the window's language: what a printed event, contact, task or
+    /// list says of MailCraft's own (issue #329).
+    pub word: fn(&str) -> String,
 }
+
+/// Every word of MailCraft's own in a printed event, contact, task, list of people or tasks, or
+/// the calendar's days, in English: [`PrintWords::word`] gives each in the window's language.
+pub const PRINT_WORDS: &[&str] = &[
+    "(no title)",
+    "Accepted",
+    "All day",
+    "Attendees: {names}",
+    "Birthday",
+    "Business",
+    "Calendar",
+    "Categories",
+    "Company",
+    "Completed",
+    "Contacts",
+    "Declined",
+    "Deferred",
+    "Due date",
+    "Email",
+    "Ends",
+    "Every day",
+    "Every month",
+    "Every week",
+    "Every year",
+    "Fax",
+    "High",
+    "Home",
+    "In progress",
+    "Job title",
+    "Location",
+    "Low",
+    "Mobile",
+    "Name",
+    "No answer yet",
+    "Normal",
+    "Not started",
+    "Organizer: {name}",
+    "Other",
+    "Pager",
+    "Phone",
+    "Priority",
+    "Reminder",
+    "Repeats",
+    "Start date",
+    "Starts",
+    "Status",
+    "Subject",
+    "Tasks",
+    "Tentative",
+    "Waiting on someone else",
+    "{month} {year}",
+    "{n}% complete",
+    "{name} (delegated to {delegate})",
+];
 
 impl Default for PrintWords {
     fn default() -> Self {
@@ -76,6 +133,7 @@ impl Default for PrintWords {
             not_loaded: s("Pictures from the web weren't loaded."),
             cut: s("(The rest of the message didn't fit in this document.)"),
             rtl: false,
+            word: same,
         }
     }
 }
