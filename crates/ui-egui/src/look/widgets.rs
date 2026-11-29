@@ -559,7 +559,7 @@ pub fn chip_grid(ui: &mut Ui, id: egui::Id, n: usize, min_w: f32, max_w: f32, h:
     let rows = n.div_ceil(cols);
     ui.scope(|ui| {
         // A solid scroll bar, always shown, so it's plain that there are more.
-        ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+        crate::theme::solid_scroll_bars(ui);
         egui::ScrollArea::vertical().id_salt(id).max_height(max_rows as f32 * (h + gap) - gap).auto_shrink([false, true]).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(gap, gap);
             for r in 0..rows {

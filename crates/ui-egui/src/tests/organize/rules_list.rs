@@ -25,3 +25,49 @@ fn the_rules_list_is_worked_from_above_and_says_what_a_rule_is_for() {
     assert!(texts.iter().any(|d| d.text.starts_with("A rule files, flags or answers mail")), "what a rule is for");
     assert!(close.top() > empty.bottom(), "Close under it");
 }
+
+/// Issue #338: scrolled down past the last rule with a Mac's trackpad, or a mouse that scrolls
+/// smoothly as one does, the pointer left resting on the list: the last rule stays at the list's
+/// end, as a wheel that stops hard leaves it. The list went on a third of its height further,
+/// blank under the last rule, as the panes did before #150: a dialog's scroll style put back the
+/// stretch past the end that MailCraft's style turns off.
+#[test]
+fn scrolling_past_the_last_rule_leaves_no_room_under_it() {
+    let (mut a, _) = app("rules-overscroll");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    frame(&ctx, &mut a, vec![]);
+    a.session.rules = many_rules(30);
+    a.ui.dialog = Some(Dialog::Rules);
+    let row = |texts: &[Drawn], name: &str| texts.iter().filter(|d| d.seen()).find(|d| d.text.starts_with(name)).map(|d| d.rect);
+    let mut texts = Vec::new();
+    for _ in 0..4 {
+        texts = drawn_with(&ctx, &mut a, size, vec![]);
+    }
+    let over = row(&texts, "Rule 0").expect("the first rule").center();
+    let wheel = |dy: f32, source, phase| Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, dy),
+        modifiers: Modifiers::NONE,
+        phase,
+        source,
+    };
+    let scroll = |a: &mut MailApp, dy: f32, source| {
+        let _ = drawn_with(&ctx, a, size, vec![Event::PointerMoved(over), wheel(dy, source, egui::TouchPhase::Start)]);
+        for _ in 0..40 {
+            let _ = drawn_with(&ctx, a, size, vec![Event::PointerMoved(over), wheel(dy, source, egui::TouchPhase::Move)]);
+        }
+        let mut texts = Vec::new();
+        for _ in 0..30 {
+            texts = drawn_with(&ctx, a, size, vec![Event::PointerMoved(over)]);
+        }
+        row(&texts, "Rule 29").map(|r| r.bottom())
+    };
+    // To the end with a wheel that stops there (as every wheel on Windows and Linux does).
+    let end = scroll(&mut a, -60.0, egui::MouseWheelSource::Unknown).expect("the last rule, at the end");
+    let _ = scroll(&mut a, 60.0, egui::MouseWheelSource::Unknown);
+    // Down from the top with a Mac's trackpad, past the end, the pointer resting there (by steps that
+    // don't land on the end itself: from there egui hands them to the dialog's own scrolling).
+    let after = scroll(&mut a, -37.0, egui::MouseWheelSource::Trackpad).expect("the last rule, still drawn");
+    assert!((after - end).abs() < 1.0, "the last rule's bottom went from {end} to {after}: blank space under it");
+}

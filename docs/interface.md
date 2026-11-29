@@ -23,6 +23,9 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   (a list, an editor); something to read is at most `VIEWER_MAX` 720.
 - **Lines:** one line between panes, none round a list or the ribbon's panel beside it; a scroll
   bar at rest is quiet (`theme::tests::a_scroll_bar_at_rest_is_quiet`).
+- **Scrolling** stops at the first and last line, never stretching past them (on a Mac it stayed
+  stretched while the pointer rested, #150, #338); solid bars come from
+  `theme::solid_scroll_bars`, which keeps that (egui's own solid style stretches again).
 
 ## Colour
 

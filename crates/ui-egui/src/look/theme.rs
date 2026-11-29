@@ -569,9 +569,48 @@ pub fn regular(size: f32) -> egui::FontId {
     egui::FontId::proportional(size)
 }
 
+/// Solid scroll bars in `ui`, taking room of their own beside what scrolls, which still stops at
+/// its first and last line. egui's own solid style stretches past them again, and on a Mac what it
+/// pulled past the end of a dialog's list stayed there, blank, while the pointer rested (#338, as
+/// the panes did before #150).
+pub fn solid_scroll_bars(ui: &mut egui::Ui) {
+    let kinetic = ui.spacing().scroll.kinetic;
+    ui.spacing_mut().scroll = egui::style::ScrollStyle { kinetic, ..egui::style::ScrollStyle::solid() };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every place with solid scroll bars gets them through [`solid_scroll_bars`], which keeps
+    /// MailCraft's scrolling: egui's own style turned the stretch past the ends back on (#338).
+    #[test]
+    fn solid_scroll_bars_keep_the_scrolling() {
+        fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let p = e.path();
+                let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+                if p.is_dir() && name != "tests" {
+                    walk(&p, out);
+                } else if name.ends_with(".rs") && name != "tests.rs" && name != "theme.rs" {
+                    out.push(p);
+                }
+            }
+        }
+        let mut files = Vec::new();
+        walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+        assert!(files.len() > 100, "the window's code found: {}", files.len());
+        let mut set = Vec::new();
+        for f in files {
+            let text = std::fs::read_to_string(&f).unwrap_or_default();
+            for (i, line) in text.lines().enumerate() {
+                if line.contains(".scroll = ") && line.contains("ScrollStyle::") {
+                    set.push(format!("{}:{}: {}", f.display(), i + 1, line.trim()));
+                }
+            }
+        }
+        assert!(set.is_empty(), "scroll styles set without theme::solid_scroll_bars:\n{}", set.join("\n"));
+    }
 
     /// Text is drawn at whole pixels (a variable font's Semibold showed as its Regular when binned),
     /// a shade fuller on the light theme.

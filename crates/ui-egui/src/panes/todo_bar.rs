@@ -56,7 +56,7 @@ fn show(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
         ui.ctx().request_repaint();
     }
     // Its scroll bars beside what scrolls (floating, they covered the rows' done marks).
-    ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+    crate::theme::solid_scroll_bars(ui);
     egui::Frame::new().inner_margin(Margin::symmetric(8, 6)).show(ui, |ui| {
         if bar.calendar {
             head(ui, &t, "Calendar", true, acts);

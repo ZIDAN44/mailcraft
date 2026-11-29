@@ -534,7 +534,7 @@ impl Body<'_> {
                         let id = ui.next_auto_id().with("wide-table");
                         // Its bar under it, not over its last row (a floating one hid its numbers).
                         ui.scope(|ui| {
-                            ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+                            crate::theme::solid_scroll_bars(ui);
                             egui::ScrollArea::horizontal().id_salt(id).show(ui, |ui| draw(ui));
                         });
                     } else {
