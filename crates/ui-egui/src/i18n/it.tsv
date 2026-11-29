@@ -2298,3 +2298,7 @@ count	occurrences	ripetizioni
 	Turn off	Disattiva
 	{account}: until {when}	{account}: fino al {when}
 	Ended {when}	Terminate il {when}
+	DD/MM/YYYY	GG/MM/AAAA
+	MM/DD/YYYY	MM/GG/AAAA
+	DD.MM.YYYY	GG.MM.AAAA
+	YYYY.MM.DD	AAAA.MM.GG

@@ -2303,3 +2303,7 @@ count	occurrences	مرات
 	Turn off	إيقاف
 	{account}: until {when}	{account}: حتى {when}
 	Ended {when}	انتهت {when}
+	DD/MM/YYYY	DD/MM/YYYY
+	MM/DD/YYYY	MM/DD/YYYY
+	DD.MM.YYYY	DD.MM.YYYY
+	YYYY.MM.DD	YYYY.MM.DD

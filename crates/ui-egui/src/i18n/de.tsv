@@ -2299,3 +2299,7 @@ count	occurrences	Terminen
 	Turn off	Ausschalten
 	{account}: until {when}	{account}: bis {when}
 	Ended {when}	Beendet {when}
+	DD/MM/YYYY	TT/MM/JJJJ
+	MM/DD/YYYY	MM/TT/JJJJ
+	DD.MM.YYYY	TT.MM.JJJJ
+	YYYY.MM.DD	JJJJ.MM.TT

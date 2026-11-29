@@ -2298,3 +2298,7 @@ count	occurrences	apariții
 	Turn off	Dezactivează
 	{account}: until {when}	{account}: până la {when}
 	Ended {when}	Încheiat {when}
+	DD/MM/YYYY	ZZ/LL/AAAA
+	MM/DD/YYYY	LL/ZZ/AAAA
+	DD.MM.YYYY	ZZ.LL.AAAA
+	YYYY.MM.DD	AAAA.LL.ZZ

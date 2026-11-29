@@ -2294,3 +2294,7 @@ count	occurrences	keer
 	Turn off	Uitzetten
 	{account}: until {when}	{account}: tot {when}
 	Ended {when}	Afgelopen op {when}
+	DD/MM/YYYY	DD/MM/JJJJ
+	MM/DD/YYYY	MM/DD/JJJJ
+	DD.MM.YYYY	DD.MM.JJJJ
+	YYYY.MM.DD	JJJJ.MM.DD

@@ -2299,3 +2299,7 @@ count	occurrences	kez
 	Turn off	Kapat
 	{account}: until {when}	{account}: {when} tarihine kadar
 	Ended {when}	{when} tarihinde bitti
+	DD/MM/YYYY	GG/AA/YYYY
+	MM/DD/YYYY	AA/GG/YYYY
+	DD.MM.YYYY	GG.AA.YYYY
+	YYYY.MM.DD	YYYY.AA.GG

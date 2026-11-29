@@ -95,6 +95,32 @@ fn replies_being_sent_are_a_bar_with_turn_off() {
     assert!(!words(&mut a).iter().any(|t| t == "Automatic replies are on"), "gone once off");
 }
 
+/// An empty date box says how to write a day in the window's language, as the contact form's
+/// birthday does: it said "YYYY-MM-DD" in English in every language (seen in the replies'
+/// dialog, the same in every date box). Each order File › Options offers has its words.
+#[test]
+fn an_empty_date_box_says_how_to_write_a_day_in_the_windows_language() {
+    let (mut a, _) = app("replies-date-hint");
+    let ctx = egui::Context::default();
+    let mut d = Dialog::vacation("sample", &Vacation { enabled: true, text: "Away".into(), ..Default::default() }, false, &a.session.clock);
+    if let Dialog::Vacation(f) = &mut d {
+        f.dated = true;
+    }
+    a.ui.dialog = Some(d);
+    a.ui.language = "de".into();
+    let de = crate::i18n::Lang::all().find(|l| l.code() == "de").unwrap_or(crate::i18n::Lang::EN);
+    crate::i18n::set_current(de);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let words = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    use mailcraft_engine::model::dates::DateOrder;
+    let hints: Vec<&str> = DateOrder::ALL.iter().map(|o| crate::pim_dialogs::date_pattern(*o)).collect();
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    assert_eq!(words.iter().filter(|t| *t == "JJJJ-MM-TT").count(), 2, "both days' boxes: {words:?}");
+    assert_eq!(hints, ["JJJJ-MM-TT", "TT/MM/JJJJ", "MM/TT/JJJJ", "TT.MM.JJJJ", "JJJJ.MM.TT"]);
+}
+
 /// Times of day (issue #330): the server's moments shown as days and times in this computer's
 /// zone, and sent back as typed; one at midnight is the whole day, shown with no time.
 #[test]

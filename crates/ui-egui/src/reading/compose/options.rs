@@ -215,20 +215,22 @@ fn delay_menu(ui: &mut Ui, t: &Tokens, c: &mut mailcraft_engine::Compose, clock:
         }
     }
     ui.separator();
-    // A day and time of one's own (local), kept while the menu is open.
+    // A day and time of one's own (local), kept while the menu is open; the day written and read
+    // in the order File › Options sets, as the other date boxes (it was always YYYY-MM-DD).
     let id = egui::Id::unique(("delay-custom", c.id));
+    let order = clock.style.order;
     let (mut day, mut time) = ui.data(|d| d.get_temp::<(String, String)>(id)).unwrap_or_else(|| {
         let at = c.send_after.unwrap_or(clock.now + 3600);
         let c0 = dates::civil(at, clock);
-        (dates::day_string(clock.local_day(at)), crate::i18n::time_box(c0.hour, c0.minute, clock.style))
+        (dates::typed_day(clock.local_day(at), order), crate::i18n::time_box(c0.hour, c0.minute, clock.style))
     });
     ui.label(RichText::new(tl!("Don't send before")).color(t.dim).small());
     let mut chosen = None;
     ui.horizontal(|ui| {
-        ui.add(crate::widgets::line_edit(&mut day).desired_width(90.0).hint_text("YYYY-MM-DD"));
+        ui.add(crate::widgets::line_edit(&mut day).desired_width(90.0).hint_text(crate::pim_dialogs::date_pattern(order)));
         let (hint, width) = (crate::i18n::time_box(8, 0, clock.style), if clock.style.hours12 { 76.0 } else { 50.0 });
         ui.add(crate::widgets::line_edit(&mut time).desired_width(width).hint_text(hint));
-        let parsed = parse_local(&day, &time).map(|(d, m)| at(d, m));
+        let parsed = dates::read_day(&day, order).and_then(|d| parse_local(&dates::day_string(d), &time)).map(|(d, m)| at(d, m));
         if ui.add_enabled(parsed.is_some_and(|w| w > clock.now), egui::Button::new(tl!("Set"))).clicked() {
             chosen = parsed;
         }

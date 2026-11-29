@@ -2299,3 +2299,7 @@ count	occurrences	ocorrências
 	Turn off	Desativar
 	{account}: until {when}	{account}: até {when}
 	Ended {when}	Terminaram em {when}
+	DD/MM/YYYY	DD/MM/AAAA
+	MM/DD/YYYY	MM/DD/AAAA
+	DD.MM.YYYY	DD.MM.AAAA
+	YYYY.MM.DD	AAAA.MM.DD

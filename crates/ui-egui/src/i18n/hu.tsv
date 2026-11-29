@@ -2299,3 +2299,7 @@ count	occurrences	előfordulás
 	Turn off	Kikapcsolás
 	{account}: until {when}	{account}: eddig: {when}
 	Ended {when}	Véget ért: {when}
+	DD/MM/YYYY	NN/HH/ÉÉÉÉ
+	MM/DD/YYYY	HH/NN/ÉÉÉÉ
+	DD.MM.YYYY	NN.HH.ÉÉÉÉ
+	YYYY.MM.DD	ÉÉÉÉ.HH.NN

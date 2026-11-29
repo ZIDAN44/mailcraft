@@ -2312,3 +2312,7 @@ count	occurrences	повторений
 	Turn off	Отключить
 	{account}: until {when}	{account}: до {when}
 	Ended {when}	Закончились {when}
+	DD/MM/YYYY	ДД/ММ/ГГГГ
+	MM/DD/YYYY	ММ/ДД/ГГГГ
+	DD.MM.YYYY	ДД.ММ.ГГГГ
+	YYYY.MM.DD	ГГГГ.ММ.ДД

@@ -2304,3 +2304,7 @@ count	occurrences	次
 	Turn off	关闭
 	{account}: until {when}	{account}：至 {when}
 	Ended {when}	已于 {when} 结束
+	DD/MM/YYYY	DD/MM/YYYY
+	MM/DD/YYYY	MM/DD/YYYY
+	DD.MM.YYYY	DD.MM.YYYY
+	YYYY.MM.DD	YYYY.MM.DD

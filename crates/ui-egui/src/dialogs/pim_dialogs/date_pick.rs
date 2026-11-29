@@ -114,13 +114,14 @@ pub(crate) fn date_field(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String, o
     typed || picked.is_some()
 }
 
-/// How a day is written in `order`, for an empty box.
-fn pattern(order: dates::DateOrder) -> &'static str {
+/// How a day is written in `order`, for an empty box: in the window's language (`JJJJ-MM-TT` in
+/// German), as the contact form's birthday says it; it was in English in every language.
+pub(crate) fn pattern(order: dates::DateOrder) -> &'static str {
     match order {
-        dates::DateOrder::Iso => "YYYY-MM-DD",
-        dates::DateOrder::DayMonthYear => "DD/MM/YYYY",
-        dates::DateOrder::MonthDayYear => "MM/DD/YYYY",
-        dates::DateOrder::DayMonthYearDots => "DD.MM.YYYY",
-        dates::DateOrder::YearMonthDayDots => "YYYY.MM.DD",
+        dates::DateOrder::Iso => tl!("YYYY-MM-DD"),
+        dates::DateOrder::DayMonthYear => tl!("DD/MM/YYYY"),
+        dates::DateOrder::MonthDayYear => tl!("MM/DD/YYYY"),
+        dates::DateOrder::DayMonthYearDots => tl!("DD.MM.YYYY"),
+        dates::DateOrder::YearMonthDayDots => tl!("YYYY.MM.DD"),
     }
 }

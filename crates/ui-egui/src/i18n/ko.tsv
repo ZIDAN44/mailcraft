@@ -2298,3 +2298,7 @@ count	occurrences	회
 	Turn off	끄기
 	{account}: until {when}	{account}: {when}까지
 	Ended {when}	{when}에 종료됨
+	DD/MM/YYYY	DD/MM/YYYY
+	MM/DD/YYYY	MM/DD/YYYY
+	DD.MM.YYYY	DD.MM.YYYY
+	YYYY.MM.DD	YYYY.MM.DD

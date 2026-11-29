@@ -21,7 +21,7 @@ mod passing;
 mod pattern;
 mod propose;
 mod reminders;
-pub(crate) use date_pick::date_field;
+pub(crate) use date_pick::{date_field, pattern as date_pattern};
 #[cfg(test)]
 pub(crate) use labels::{CONTACT_FORM_LABELS, ICON_FORM_LABELS, LABEL_W_MAX};
 pub(crate) use labels::{ICON_W, label_column};

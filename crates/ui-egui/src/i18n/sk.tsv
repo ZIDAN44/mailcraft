@@ -2313,3 +2313,7 @@ count	occurrences	opakovaní
 	Turn off	Vypnúť
 	{account}: until {when}	{account}: do {when}
 	Ended {when}	Skončili {when}
+	DD/MM/YYYY	DD/MM/RRRR
+	MM/DD/YYYY	MM/DD/RRRR
+	DD.MM.YYYY	DD.MM.RRRR
+	YYYY.MM.DD	RRRR.MM.DD
