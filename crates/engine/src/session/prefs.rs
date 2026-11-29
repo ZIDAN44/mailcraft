@@ -3,6 +3,13 @@
 use super::invite::AnsweredInvites;
 use super::*;
 
+mod ignored;
+mod look;
+
+pub use ignored::IgnoredIds;
+pub use look::{ACCENTS, NORMAL_TEXT, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb, text_size_step};
+use look::{checked_text_size, is_normal_text, normal_text};
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ReadingPane {
@@ -605,19 +612,6 @@ impl Prefs {
     }
 }
 
-/// The accent colours offered by name (issue #8), each `(name, #rrggbb)`: MailCraft's teal
-/// first. Any other colour can be given as `#rrggbb`.
-pub const ACCENTS: [(&str, &str); 8] = [
-    ("teal", "#0e7c86"),
-    ("blue", "#2563c9"),
-    ("indigo", "#4f52b8"),
-    ("violet", "#7a4cc2"),
-    ("rose", "#b8326a"),
-    ("red", "#b83a2c"),
-    ("orange", "#b35a14"),
-    ("green", "#2a7d3a"),
-];
-
 /// Follow-up days read from disk: only what are days (a key too long or empty, a day out of
 /// [`FOLLOW_UP_DAYS`](mailcraft_model::organize::FOLLOW_UP_DAYS), past
 /// [`MAX_FOLLOW_UP`](mailcraft_model::organize::MAX_FOLLOW_UP) are left out).
@@ -664,33 +658,6 @@ fn checked_font<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>
     Ok(read.as_deref().and_then(mailcraft_mime::rich::font_name))
 }
 
-/// The interface's own text size, in percent.
-pub const NORMAL_TEXT: u16 = 100;
-/// The text sizes File › Options › General offers, in percent.
-pub const TEXT_SIZES: [u16; 8] = [80, 90, NORMAL_TEXT, 110, 125, 150, 175, 200];
-/// The least and most text size kept, in percent: the keys go no further.
-pub const TEXT_SIZE_RANGE: std::ops::RangeInclusive<u16> = 80..=200;
-
-/// The next text size up or down from `percent`, by tens, within [`TEXT_SIZE_RANGE`].
-pub fn text_size_step(percent: u16, up: bool) -> u16 {
-    let next = if up { (percent / 10).saturating_add(1).saturating_mul(10) } else { percent.saturating_sub(1) / 10 * 10 };
-    next.clamp(*TEXT_SIZE_RANGE.start(), *TEXT_SIZE_RANGE.end())
-}
-
-fn normal_text() -> u16 {
-    NORMAL_TEXT
-}
-
-fn is_normal_text(percent: &u16) -> bool {
-    *percent == NORMAL_TEXT
-}
-
-/// The text size read from disk: within [`TEXT_SIZE_RANGE`], else the interface's own.
-fn checked_text_size<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u16, D::Error> {
-    let read = <Option<serde_json::Value> as serde::Deserialize>::deserialize(d)?;
-    Ok(read.and_then(|v| v.as_u64()).and_then(|v| u16::try_from(v).ok()).filter(|v| TEXT_SIZE_RANGE.contains(v)).unwrap_or(NORMAL_TEXT))
-}
-
 /// The size for new messages read from disk: only one the size box offers
 /// ([`mime::rich::SIZES`]).
 fn checked_size<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u8>, D::Error> {
@@ -702,112 +669,4 @@ fn checked_size<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u8>, D:
 fn checked_words<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeSet<String>, D::Error> {
     let read = <Vec<String> as serde::Deserialize>::deserialize(d)?;
     Ok(read.iter().filter_map(|w| dictionary_word(w)).take(DICTIONARY_MAX).collect())
-}
-
-/// An accent as it's kept: a name from [`ACCENTS`] or `#rrggbb` (lower case); `""` for
-/// MailCraft's own. `None` when it's neither.
-pub fn accent_code(given: &str) -> Option<String> {
-    let g = given.trim().to_ascii_lowercase();
-    if g.is_empty() || g == "teal" || g == "default" {
-        return Some(String::new());
-    }
-    if ACCENTS.iter().any(|(n, _)| *n == g) {
-        return Some(g);
-    }
-    let hex = g.strip_prefix('#').unwrap_or(&g);
-    (hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit())).then(|| format!("#{hex}"))
-}
-
-/// The colour an accent code stands for (`None`: MailCraft's own).
-pub fn accent_rgb(code: &str) -> Option<[u8; 3]> {
-    let hex = ACCENTS.iter().find(|(n, _)| *n == code).map_or(code, |(_, h)| h);
-    let hex = hex.strip_prefix('#')?;
-    let byte = |i: usize| hex.get(i..i + 2).and_then(|h| u8::from_str_radix(h, 16).ok());
-    Some([byte(0)?, byte(2)?, byte(4)?])
-}
-
-/// The Message-IDs of ignored conversations, each with when it was last added: past
-/// [`IgnoredIds::MAX`] the oldest go (never the ones just added), and they're kept oldest first.
-#[derive(Clone, Debug, Default)]
-pub struct IgnoredIds {
-    ids: HashMap<String, u64>,
-    added: u64,
-}
-
-/// The same ids in the same order (the counts they were added at may differ: read back from a
-/// file, they start again from one).
-impl PartialEq for IgnoredIds {
-    fn eq(&self, other: &Self) -> bool {
-        self.ids.len() == other.ids.len() && self.in_order() == other.in_order()
-    }
-}
-
-impl Eq for IgnoredIds {}
-
-impl IgnoredIds {
-    /// The most ids kept.
-    pub const MAX: usize = 5_000;
-
-    pub fn contains(&self, id: &str) -> bool {
-        self.ids.contains_key(id)
-    }
-
-    pub fn len(&self) -> usize {
-        self.ids.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.ids.is_empty()
-    }
-
-    pub fn remove(&mut self, id: &str) -> bool {
-        self.ids.remove(id).is_some()
-    }
-
-    /// The ids, oldest first.
-    pub fn in_order(&self) -> Vec<&str> {
-        let mut all: Vec<(&String, &u64)> = self.ids.iter().collect();
-        all.sort_unstable_by_key(|(_, at)| **at);
-        all.into_iter().map(|(id, _)| id.as_str()).collect()
-    }
-
-    /// Past [`IgnoredIds::MAX`], the oldest go.
-    fn trim(&mut self) {
-        let excess = self.ids.len().saturating_sub(Self::MAX);
-        if excess == 0 {
-            return;
-        }
-        let mut ats: Vec<u64> = self.ids.values().copied().collect();
-        ats.sort_unstable();
-        // Each id was added at its own count: those up to the excess-th oldest go.
-        if let Some(&last_gone) = ats.get(excess - 1) {
-            self.ids.retain(|_, at| *at > last_gone);
-        }
-    }
-}
-
-/// Added, or added again, as the newest; the oldest go past [`IgnoredIds::MAX`].
-impl Extend<String> for IgnoredIds {
-    fn extend<I: IntoIterator<Item = String>>(&mut self, ids: I) {
-        for id in ids {
-            self.added = self.added.saturating_add(1);
-            self.ids.insert(id, self.added);
-        }
-        self.trim();
-    }
-}
-
-/// Saved as a list, oldest first (as a set was saved before, in its own order).
-impl Serialize for IgnoredIds {
-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        s.collect_seq(self.in_order())
-    }
-}
-
-impl<'de> Deserialize<'de> for IgnoredIds {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let mut ids = IgnoredIds::default();
-        ids.extend(Vec::<String>::deserialize(d)?);
-        Ok(ids)
-    }
 }
