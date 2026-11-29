@@ -10,8 +10,9 @@
 //! itself (a colleague's on the same server) is the server's to take on, as it does whatever it's
 //! told; one to a meeting MailCraft put there from the invitation's mail is mailed.
 //!
-//! Exchange (EWS) gives the user's answer to a meeting in their own calendar there itself, and
-//! mails it to the organizer: MailCraft gives it with the copy, and mails only what it can't.
+//! Exchange (EWS, and Microsoft 365 through Graph) gives the user's answer to a meeting in their
+//! own calendar there itself, and mails it to the organizer: MailCraft gives it with the copy,
+//! and mails only what it can't.
 //!
 //! Microsoft Graph sends the invitations of a meeting stored there itself: MailCraft doesn't. Nor
 //! does an account with calendars and contacts only (issue #61), which has no mail to send them
@@ -98,11 +99,11 @@ impl Session {
         let href = if deleted { copy.iter().find(|e| !e.href.is_empty()).map(|e| e.href.clone()).unwrap_or_default() } else { String::new() };
         // Never stored there: nothing to wait for, and nobody but MailCraft tells the organizer.
         let nothing_stored = deleted && href.is_empty();
-        // Exchange (EWS) gives an answer to a meeting in the account's own calendar itself, as
-        // Outlook gives it there (a response object on its copy, sent with the copy), and mails
-        // the organizer: MailCraft doesn't, beside it. One with no copy there (never stored, or
-        // deleted) is mailed now; one its copy can't take (the user's own there) once the sync
-        // says so (`DavSync::mail_answers`).
+        // Exchange (EWS, Graph) gives an answer to a meeting in the account's own calendar itself,
+        // as Outlook gives it there (on its copy, sent with the copy), and mails the organizer:
+        // MailCraft doesn't, beside it. One with no copy there (never stored, or deleted) is
+        // mailed now; one its copy can't take (the user's own there) once the sync says so
+        // (`DavSync::mail_answers`).
         if matches!(stat, "ACCEPTED" | "TENTATIVE" | "DECLINED") && self.answers_on_server(account, calendar) {
             if deleted || !copy.iter().any(|e| !e.href.is_empty()) {
                 return self.send_reply(account, event, stat);
@@ -126,9 +127,15 @@ impl Session {
     }
 
     /// Whether the server answers meetings in `account`'s `calendar` itself ([`Self::answer_organizer`]):
-    /// an Exchange (EWS) account's own calendar.
+    /// an Exchange (EWS) account's own calendar, or one of a Microsoft 365 (Graph) account's own
+    /// (not a colleague's opened there).
     pub(super) fn answers_on_server(&self, account: &str, calendar: &str) -> bool {
-        calendar == EWS_CALENDAR && self.account(account).is_some_and(|a| a.config.ews.is_some() && a.config.graph.is_none())
+        let Some(a) = self.account(account) else { return false };
+        match (&a.config.graph, &a.config.ews) {
+            (Some(_), _) => is_server_calendar(calendar),
+            (None, Some(_)) => calendar == EWS_CALENDAR,
+            (None, None) => false,
+        }
     }
 
     /// Keep a message to send once the server has the change: the newest of each kind only.

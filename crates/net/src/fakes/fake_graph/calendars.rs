@@ -52,7 +52,9 @@ impl Data {
             ("GET", ["me", "events", id]) => {
                 let Some(mut e) = self.events.iter().find(|e| e["id"] == *id && !e["calendar"].as_str().unwrap_or("").starts_with("user:")).cloned()
                 else {
-                    return not_found();
+                    // One occurrence of a series, by its own id.
+                    let one = self.instances.iter().flat_map(|(_, l)| l).find(|o| o["id"] == *id).cloned();
+                    return one.map_or_else(not_found, ok);
                 };
                 if e.get("recurrence").is_some_and(|r| !r.is_null()) {
                     let lost: Vec<&String> = self.cancelled.iter().filter(|(s, _)| s == id).map(|(_, o)| o).collect();
@@ -88,6 +90,7 @@ impl Data {
                     self.instances.iter().find(|(series, _)| series == id).map(|(_, l)| l.iter().filter(|o| within(o)).cloned().collect::<Vec<_>>());
                 list.map_or_else(not_found, |l| ok(json!({ "value": l })))
             }
+            ("POST", ["me", "events", id, action @ ("accept" | "tentativelyAccept" | "decline")]) => self.answer_meeting(action, id, input),
             ("POST", ["me", "events", id, action @ ("dismissReminder" | "snoozeReminder")]) => {
                 let known = self.events.iter().any(|e| e["id"] == *id) || self.instances.iter().flat_map(|(_, l)| l).any(|o| o["id"] == *id);
                 if !known {
@@ -166,6 +169,32 @@ impl Data {
             })
             .collect();
         ok(json!({ "value": list }))
+    }
+
+    /// The user's answer to the meeting `id` (a series, one event, or one occurrence), as Graph
+    /// takes it: kept as its `responseStatus`, and one declined goes from the calendar. A meeting
+    /// that's the user's own (organized by them) takes none: Graph refuses it, and the client
+    /// never asks.
+    fn answer_meeting(&mut self, action: &str, id: &str, input: &Value) -> Answer {
+        let response = match action {
+            "accept" => "accepted",
+            "tentativelyAccept" => "tentativelyAccepted",
+            _ => "declined",
+        };
+        let own = |e: &Value| e["calendar"].as_str().is_none_or(|c| !c.starts_with("user:"));
+        let events = self.events.iter_mut().filter(|e| own(e));
+        let Some(e) = events.chain(self.instances.iter_mut().flat_map(|(_, l)| l.iter_mut())).find(|e| e["id"] == id) else {
+            return not_found();
+        };
+        if e["isOrganizer"] == true || e["responseStatus"]["response"] == "organizer" {
+            return self.refuse(format!("{action} of the user's own meeting {id}"));
+        }
+        e["responseStatus"] = json!({"response": response});
+        self.answered.push((action.to_string(), id.to_string(), input.clone()));
+        if action == "decline" && !self.delete_instance(id) {
+            self.events.retain(|e| e["id"] != id);
+        }
+        (202, Vec::new(), "text/plain")
     }
 
     /// Delete the occurrence `id` from its series, if it's one: it's named among those the series

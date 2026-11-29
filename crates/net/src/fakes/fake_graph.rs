@@ -98,6 +98,9 @@ pub struct Data {
     /// A series' occurrences it has lost (deleted), as its master names them when asked for it
     /// by its id (`cancelledOccurrences`): (series id, `OID.<series>.<day>`).
     pub cancelled: Vec<(String, String)>,
+    /// Meetings answered on the server (`accept`, `tentativelyAccept` or `decline`, the event's
+    /// or occurrence's id, the request's body).
+    pub answered: Vec<(String, String, Value)>,
     /// Reminders answered (issue #40): (`dismissReminder` or `snoozeReminder`, the event's or
     /// occurrence's id, the request's body).
     pub reminders: Vec<(String, String, Value)>,

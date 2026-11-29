@@ -73,8 +73,9 @@ pub(super) fn take_out(c: &Client, calendar: &str, href: &str, e: &CalEvent) -> 
 /// The occurrences each series of `events` has lost on the server, read into it as taken out,
 /// and those changed there (moved, given a subject, guests or an answer of their own), read with
 /// it as its changed occurrences: its master asked for them (Graph says them of no listing), a
-/// few at a time.
-pub(super) fn read_series(c: &Client, events: &mut Vec<StoredEvent>) -> Result<()> {
+/// few at a time. In the user's own calendars, their own answer (`me`, their addresses) is read
+/// with each.
+pub(super) fn read_series(c: &Client, events: &mut Vec<StoredEvent>, me: &[&str]) -> Result<()> {
     let series: Vec<usize> = (0..events.len())
         .filter(|&i| events.get(i).is_some_and(|e| e.event.rrule.is_some() && e.event.recurrence_id.is_none() && !e.href.is_empty()))
         .collect();
@@ -103,7 +104,8 @@ pub(super) fn read_series(c: &Client, events: &mut Vec<StoredEvent>) -> Result<(
             let mut out = cancelled(&e.event, &body);
             out.retain(|at| !e.event.exdates.contains(at));
             e.event.exdates.extend(out);
-            parts.extend(changed(e, &body));
+            let mine = mailcraft_model::pim::shared_calendar_owner(&e.calendar).is_none();
+            parts.extend(changed(e, &body, if mine { me } else { &[] }));
         }
     }
     events.extend(parts);
@@ -163,8 +165,8 @@ fn day_of(d: &str) -> Option<i64> {
 /// The changed occurrences (exceptions) Graph's `master` of the series `series` names
 /// (`exceptionOccurrences`), each as that occurrence of it: by when the series started it
 /// (`originalStart`, else the day it names it by), with the series' uid (Graph gives each
-/// occurrence one of its own).
-fn changed(series: &StoredEvent, master: &Value) -> Vec<StoredEvent> {
+/// occurrence one of its own) and the user's own answer to it (`me`, their addresses).
+fn changed(series: &StoredEvent, master: &Value, me: &[&str]) -> Vec<StoredEvent> {
     let days = Days::of(&series.event, master);
     let list = master.get("exceptionOccurrences").and_then(Value::as_array).into_iter().flatten().take(MAX_CANCELLED);
     list.filter_map(|x| {
@@ -172,6 +174,7 @@ fn changed(series: &StoredEvent, master: &Value) -> Vec<StoredEvent> {
         let at = at.or_else(|| x.get("occurrenceId").and_then(Value::as_str).and_then(|o| days.occurrence(o)))?;
         let href = s(x, "id");
         let mut event = event_of(x).filter(|_| !href.is_empty())?;
+        answering::own_answer(&mut event, x, me);
         event.uid = series.event.uid.clone();
         event.recurrence_id = Some(at);
         event.rrule = None;
@@ -182,8 +185,8 @@ fn changed(series: &StoredEvent, master: &Value) -> Vec<StoredEvent> {
 
 /// What became of an occurrence changed here ([`push`]).
 pub(super) enum Pushed {
-    /// Changed there: as it's stored now.
-    Stored(Box<StoredEvent>),
+    /// Changed there: as it's stored now, and what was done with the user's answer.
+    Stored(Box<StoredEvent>, Answer),
     /// The series there has no such occurrence any more: its copy, read again, stands.
     Gone,
     /// Not yet: its series isn't stored there, or has a change of its own still to go.
@@ -193,8 +196,10 @@ pub(super) enum Pushed {
 /// One occurrence of a series changed here (moved, given a subject or guests of its own), changed
 /// there as Outlook changes one: its instance (the one read as it, else the series' instance
 /// starting then), not a new event. Sent as a new event, it was one of its own beside the
-/// series, there and here, and the occurrence stayed as it was.
-pub(super) fn push(c: &Client, pim: &Pim, e: &StoredEvent) -> Result<Pushed> {
+/// series, there and here, and the occurrence stayed as it was. In the user's own calendar (`me`,
+/// their addresses), their answer to that occurrence goes first, on its instance
+/// ([`answering`]); declined, it's gone from the calendar there, and nothing more is sent.
+pub(super) fn push(c: &Client, pim: &Pim, e: &StoredEvent, me: Option<&[&str]>) -> Result<Pushed> {
     let Some(at) = e.event.recurrence_id else { return Ok(Pushed::Waiting) };
     let series = pim.events.iter().find(|m| m.event.uid == e.event.uid && m.event.recurrence_id.is_none() && !m.href.is_empty());
     let Some(series) = series else { return Ok(Pushed::Waiting) };
@@ -206,6 +211,17 @@ pub(super) fn push(c: &Client, pim: &Pim, e: &StoredEvent) -> Result<Pushed> {
         Some(e.href.clone())
     };
     let Some(id) = id else { return Ok(gone) };
+    let stored = |href: String, etag: String, answer| {
+        Pushed::Stored(Box::new(StoredEvent { calendar: calendar.clone(), href, etag, event: e.event.clone(), dirty: false }), answer)
+    };
+    let answer = match me.map(|me| answering::answer(c, calendar, &id, &e.event, me)) {
+        Some(Err(x)) if crate::ews::gone(&x) => return Ok(gone),
+        Some(r) => r?,
+        None => Answer::Nothing,
+    };
+    if answer == Answer::Declined {
+        return Ok(stored(id, e.etag.clone(), answer));
+    }
     // As the series' other fields: an occurrence has no rule of its own to say.
     let mut body = event_json(&e.event);
     if let Some(fields) = body.as_object_mut() {
@@ -217,7 +233,7 @@ pub(super) fn push(c: &Client, pim: &Pim, e: &StoredEvent) -> Result<Pushed> {
         r => r?,
     };
     let href = Some(s(&v, "id")).filter(|h| !h.is_empty()).unwrap_or(id);
-    Ok(Pushed::Stored(Box::new(StoredEvent { calendar: calendar.clone(), href, etag: s(&v, "changeKey"), event: e.event.clone(), dirty: false })))
+    Ok(stored(href, s(&v, "changeKey"), answer))
 }
 
 #[cfg(test)]

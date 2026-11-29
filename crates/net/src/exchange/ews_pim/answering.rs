@@ -6,34 +6,8 @@
 //! next sync could take the answer here back.
 
 use super::*;
-
-/// What [`answer`] did.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Answer {
-    /// Nothing to answer: no answer of the user's here, or the server's copy has it already.
-    Nothing,
-    /// Accepted or tentatively accepted there.
-    Given,
-    /// Declined there: the server takes a declined meeting, or occurrence, out of the calendar.
-    Declined,
-    /// The server's copy isn't a meeting the user is invited to (one put in the calendar from the
-    /// invitation's mail is the user's own there): the answer is for MailCraft to mail.
-    Unanswerable,
-}
-
-/// The user's (`me`, their addresses) own place among `e`'s guests, unless the meeting is theirs.
-fn own_place<'a>(e: &'a CalEvent, me: &[&str]) -> Option<&'a mailcraft_model::ical::Attendee> {
-    let mine = |email: &str| me.iter().any(|m| !m.is_empty() && email.eq_ignore_ascii_case(m));
-    if e.organizer.as_ref().is_some_and(|o| mine(&o.email)) {
-        return None;
-    }
-    e.attendees.iter().find(|a| mine(&a.email))
-}
-
-/// Whether the user declined the meeting `e` here.
-pub(super) fn declined(e: &CalEvent, me: &[&str]) -> bool {
-    own_place(e, me).is_some_and(|a| a.partstat == "DECLINED")
-}
+use crate::exchange::answers::own_place;
+pub(super) use crate::exchange::answers::{Answer, declined};
 
 /// Give the answer the user (`me`, their addresses) has in `e` on the server's copy `theirs`, when
 /// that copy has another (`MyResponseType`). The user's own meeting has none to give.

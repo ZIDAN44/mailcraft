@@ -257,8 +257,7 @@ fn a_guests_own_copy_declined_is_mailed_once_deleted() {
 
 /// Microsoft Graph mails the invitations, changes and cancellations of a meeting stored there
 /// itself ("When you create an event that includes attendees, the server sends invitations"):
-/// MailCraft's own made two of each. A guest's answer still goes by mail (Graph's copy can't
-/// be answered by changing it).
+/// MailCraft's own made two of each.
 #[test]
 fn graph_sends_the_users_meeting_itself() {
     let mut s = Session::open(Some(temp("sched-graph")), mailcraft_model::dates::Clock::new(NOW, 0));

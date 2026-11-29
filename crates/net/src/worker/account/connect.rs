@@ -238,7 +238,9 @@ impl Worker {
         let secret = self.secret()?;
         let user = self.acc.login_name().to_string();
         if let Some(url) = &self.acc.graph {
-            self.conn = Some(Conn::Graph(crate::graph::Client::connect(url, &secret)?));
+            // Its addresses and the one it signs in as: a meeting may name the user by any.
+            let me = self.acc.addresses().chain([self.acc.username.as_str()]).chain(self.acc.oauth_user.as_deref());
+            self.conn = Some(Conn::Graph(crate::graph::Client::connect(url, &secret)?.with_addresses(me)));
             self.signed_in();
             return Ok(());
         }

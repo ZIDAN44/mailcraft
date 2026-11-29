@@ -1,6 +1,7 @@
 //! Exchange: on-premises through EWS (signed in with NTLM, Kerberos or Basic), Exchange Online through
 //! Microsoft Graph; mail, and calendars and contacts.
 
+pub(crate) mod answers;
 pub mod ews;
 pub(crate) mod ews_pim;
 pub mod graph;

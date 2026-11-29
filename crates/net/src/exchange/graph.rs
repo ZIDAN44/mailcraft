@@ -55,6 +55,8 @@ const PREFER: &str = "IdType=\"ImmutableId\", outlook.timezone=\"UTC\"";
 pub struct Client {
     base: String,
     auth: String,
+    /// The account's addresses ([`Client::with_addresses`]): a meeting names the user by one.
+    me: Vec<String>,
 }
 
 /// Turn an HTTP failure into the error the worker knows how to handle.
@@ -110,9 +112,23 @@ impl Client {
         if !url.https && !http::is_loopback(&url.host) {
             return Err(NetError::Tls("the Graph address isn't https".into()));
         }
-        let c = Client { base, auth: format!("Bearer {token}") };
+        let c = Client { base, auth: format!("Bearer {token}"), me: Vec::new() };
         c.get("/me/mailFolders/inbox?$select=id")?;
         Ok(c)
+    }
+
+    /// The same session knowing the account's `addresses` (what isn't one is left out): its
+    /// answers to meetings are given on the server's copies ([`crate::graph_pim`]).
+    #[must_use]
+    pub fn with_addresses<'a>(mut self, addresses: impl IntoIterator<Item = &'a str>) -> Client {
+        let most = mailcraft_model::addr::identity::MAX_IDENTITIES + 2;
+        self.me = addresses.into_iter().map(str::trim).filter(|a| a.contains('@')).take(most).map(str::to_string).collect();
+        self
+    }
+
+    /// The account's addresses ([`Client::with_addresses`]).
+    pub(crate) fn own_addresses(&self) -> Vec<&str> {
+        self.me.iter().map(String::as_str).collect()
     }
 
     /// Carry a new access token from now on (the old one ran out).

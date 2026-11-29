@@ -12,6 +12,7 @@ use mailcraft_model::pim::{BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCa
 use mailcraft_model::vcard::{Card, PostalAddress, Typed};
 use serde_json::{Value, json};
 
+use self::answering::Answer;
 use crate::graph::{Client, seg};
 use crate::{NetError, Result};
 
@@ -19,7 +20,7 @@ use crate::{NetError, Result};
 const MAX_ITEMS: usize = 5000;
 /// The address book Graph's contacts go into.
 pub const CONTACTS: &str = "graph:contacts";
-const EVENT_FIELDS: &str = "id,iCalUId,subject,body,start,end,isAllDay,location,attendees,organizer,recurrence,changeKey,isCancelled,type,categories,onlineMeeting,isReminderOn,reminderMinutesBeforeStart,sensitivity,showAs";
+const EVENT_FIELDS: &str = "id,iCalUId,subject,body,start,end,isAllDay,location,attendees,organizer,recurrence,changeKey,isCancelled,type,categories,onlineMeeting,isReminderOn,reminderMinutesBeforeStart,sensitivity,showAs,responseStatus";
 const CONTACT_FIELDS: &str = "id,changeKey,displayName,givenName,surname,emailAddresses,businessPhones,homePhones,mobilePhone,companyName,jobTitle,personalNotes,businessAddress,homeAddress,otherAddress,birthday";
 
 fn s(v: &Value, k: &str) -> String {
@@ -413,6 +414,24 @@ fn push_deletions(c: &Client, pim: &Pim, out: &mut DavSync) {
     }
 }
 
+/// An event stored there, changed here (`body`, its fields): in the user's own calendar (`me`,
+/// their addresses) their answer goes first, as the server's own ([`answering`]); declined, it's
+/// gone from the calendar there, and nothing more is sent. Then its fields, and the occurrences
+/// taken out of it. The event as Graph gave it back, and what was done with the user's answer.
+fn change(c: &Client, e: &StoredEvent, body: &Value, me: Option<&[&str]>) -> Result<(Value, Answer)> {
+    let answer = match me {
+        Some(me) => answering::answer(c, &e.calendar, &e.href, &e.event, me)?,
+        None => Answer::Nothing,
+    };
+    if answer == Answer::Declined {
+        return Ok((json!({"id": e.href, "changeKey": e.etag}), answer));
+    }
+    let b = serde_json::to_vec(body).map_err(|x| NetError::Protocol(x.to_string()))?;
+    let v = c.send_raw("PATCH", &format!("{}/events/{}", owner_path(&e.calendar), seg(&e.href)), "application/json", b)?;
+    occurrences::take_out(c, &e.calendar, &e.href, &e.event)?;
+    Ok((v, answer))
+}
+
 /// Sync an account's calendars and contacts with Exchange Online.
 pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     let mut out = DavSync { caldav_home: Some("graph".into()), carddav_home: Some("graph".into()), checked: now, ..Default::default() };
@@ -437,11 +456,20 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     let default_cal = calendars.iter().find(|x| !x.read_only).map(|x| x.id.clone());
     // What changed here goes first.
     push_deletions(c, pim, &mut out);
+    let me = c.own_addresses();
     for e in pim.events.iter().filter(|e| e.dirty) {
+        let shared = mailcraft_model::pim::shared_calendar_owner(&e.calendar).is_some();
+        // The user's answers are given there in their own calendars ([`answering`]).
+        let mine = (!shared).then_some(me.as_slice());
         // One occurrence of a series: changed on its own there.
         if e.event.recurrence_id.is_some() {
-            match occurrences::push(c, pim, e) {
-                Ok(occurrences::Pushed::Stored(x)) => out.pushed_events.push(*x),
+            match occurrences::push(c, pim, e, mine) {
+                Ok(occurrences::Pushed::Stored(x, answer)) => {
+                    if answer == Answer::Unanswerable {
+                        out.mail_answers.push((x.event.uid.clone(), x.event.recurrence_id));
+                    }
+                    out.pushed_events.push(*x);
+                }
                 Ok(occurrences::Pushed::Gone) => out.refused.push(e.event.uid.clone()),
                 Ok(occurrences::Pushed::Waiting) => {}
                 Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
@@ -449,29 +477,38 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
             continue;
         }
         let body = event_json(&e.event);
-        let shared = mailcraft_model::pim::shared_calendar_owner(&e.calendar).is_some();
         let r = if e.href.is_empty() && shared {
             // Into someone else's calendar (they let this account edit it).
-            c.post(&format!("{}/calendar/events", owner_path(&e.calendar)), &body).map(|v| (v, e.calendar.clone()))
+            c.post(&format!("{}/calendar/events", owner_path(&e.calendar)), &body).map(|v| (v, e.calendar.clone(), Answer::Nothing))
         } else if e.href.is_empty() {
             let cal =
                 if e.calendar == LOCAL || !calendars.iter().any(|x| x.id == e.calendar) { default_cal.clone() } else { Some(e.calendar.clone()) };
             let Some(cal) = cal else { continue };
-            c.post(&format!("/me/calendars/{}/events", seg(&cal)), &body).map(|v| (v, cal))
+            c.post(&format!("/me/calendars/{}/events", seg(&cal)), &body).map(|v| (v, cal, Answer::Nothing))
         } else {
-            let b = serde_json::to_vec(&body).map_err(|x| NetError::Protocol(x.to_string()))?;
-            c.send_raw("PATCH", &format!("{}/events/{}", owner_path(&e.calendar), seg(&e.href)), "application/json", b)
-                .and_then(|v| occurrences::take_out(c, &e.calendar, &e.href, &e.event).map(|()| v))
-                .map(|v| (v, e.calendar.clone()))
+            match change(c, e, &body, mine) {
+                // A meeting declined here, gone with it there already: done, not refused at every
+                // sync.
+                Err(x) if crate::ews::gone(&x) && mine.is_some_and(|me| answering::declined(&e.event, me)) => {
+                    Ok((json!({"id": e.href, "changeKey": e.etag}), Answer::Declined))
+                }
+                r => r,
+            }
+            .map(|(v, answer)| (v, e.calendar.clone(), answer))
         };
         match r {
-            Ok((v, cal)) => out.pushed_events.push(StoredEvent {
-                calendar: cal,
-                href: s(&v, "id"),
-                etag: s(&v, "changeKey"),
-                event: e.event.clone(),
-                dirty: false,
-            }),
+            Ok((v, cal, answer)) => {
+                if answer == Answer::Unanswerable {
+                    out.mail_answers.push((e.event.uid.clone(), None));
+                }
+                out.pushed_events.push(StoredEvent {
+                    calendar: cal,
+                    href: s(&v, "id"),
+                    etag: s(&v, "changeKey"),
+                    event: e.event.clone(),
+                    dirty: false,
+                });
+            }
             Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
         }
     }
@@ -501,7 +538,8 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     for cal in &calendars {
         let list = c.all(&format!("/me/calendars/{}/events?$top=100&$select={EVENT_FIELDS}", seg(&cal.id)), MAX_ITEMS)?;
         for v in &list {
-            if let Some(event) = event_of(v) {
+            if let Some(mut event) = event_of(v) {
+                answering::own_answer(&mut event, v, &me);
                 out.events.push(StoredEvent { calendar: cal.id.clone(), href: s(v, "id"), etag: s(v, "changeKey"), event, dirty: false });
             }
         }
@@ -546,7 +584,7 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     }
     out.calendars = Some(calendars);
     // The occurrences each series has lost there, taken out here too, and those changed there.
-    occurrences::read_series(c, &mut out.events)?;
+    occurrences::read_series(c, &mut out.events, &me)?;
     let contacts = c.all(&format!("/me/contacts?$top=100&$select={CONTACT_FIELDS}"), MAX_ITEMS)?;
     for v in &contacts {
         if let Some(card) = card_of(v) {
@@ -559,6 +597,7 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     Ok(out)
 }
 
+mod answering;
 mod occurrences;
 mod reminders;
 
