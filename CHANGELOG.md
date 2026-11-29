@@ -63,6 +63,7 @@ on GitHub.
 - In Arabic and Hebrew, the calendar's **Schedule** view runs from the right too: the calendars' names and **Only work hours** are at the right, the day's hours go leftward from them, opened on the working day, and a time dragged across, an event dragged along its row or by its edges go where they're dropped there. It ran from the left, as in English.
 - In Arabic and Hebrew, the formatting bar of a message being written (and of a signature) starts with its font and size at the right, as the rest of the bar runs: they went rightward from the bar's right end, past it, and were cut off.
 - In Arabic and Hebrew, dialogs read from the right, as the window does: their title, words and rows start at their right edge, and their buttons are at their left, the main one first from the right on Windows (last on a Mac and Linux), as those systems mirror their own. They were laid out as in English.
+- In Arabic and Hebrew, the event, task, contact and follow-up forms run from the right: each label with its icon at the right edge, the fields after it, **All day** right after the time, and the reminder, repeat, show-as and a series' pattern choices from the right too.
 
 ## 0.43.0 - 2026-11-28
 

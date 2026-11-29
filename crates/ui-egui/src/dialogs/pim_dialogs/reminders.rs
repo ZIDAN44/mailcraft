@@ -20,7 +20,7 @@ pub(super) fn more_rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
     for i in 0..f.more_reminders.len() {
         let Some(mut chosen) = f.more_reminders.get(i).copied().map(Some) else { continue };
         form_row(ui, t, true, None, "", |ui| {
-            ui.allocate_ui_with_layout(vec2(240.0, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.allocate_ui_with_layout(vec2(240.0, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                 let mut choices: Vec<Option<i64>> = REMINDER_CHOICES.iter().map(|m| Some(*m)).collect();
                 // One set elsewhere (another app, a server) stays offered as it is.
                 if !choices.contains(&chosen) {

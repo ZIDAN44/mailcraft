@@ -448,7 +448,8 @@ fn form_header(ui: &mut Ui, t: &Tokens, badge: Result<Icon, String>, title: &str
 }
 
 /// A labelled row of a form: an optional icon and the label in a column of their own, the
-/// field (or fields) after, lined up with the field's first line.
+/// field (or fields) after, lined up with the field's first line: from the right in Arabic and
+/// Hebrew, as the dialog's rows run there.
 /// `icons_used`: the form puts icons before labels, so a row without one is indented to match.
 fn form_row(ui: &mut Ui, t: &Tokens, icons_used: bool, icon: Option<Icon>, label: &str, add: impl FnOnce(&mut Ui)) {
     let text = ui.painter().layout_no_wrap(tl!(label).to_string(), theme::regular(crate::sizes::BODY), t.dim);
@@ -456,10 +457,13 @@ fn form_row(ui: &mut Ui, t: &Tokens, icons_used: bool, icon: Option<Icon>, label
     let width = label_column(ui, icons_used);
     ui.horizontal_top(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(width, FIELD_H), Sense::hover());
+        // Placed as for left to right, mirrored right to left: the icon at the label's start.
+        let m = crate::bidi::Mirror::new(r);
         if let Some(icon) = icon {
-            icons::paint(ui.painter(), egui::Rect::from_center_size(egui::pos2(r.left() + 8.0, r.center().y), vec2(16.0, 16.0)), icon, t.dim);
+            let at = m.rect(egui::Rect::from_center_size(egui::pos2(r.left() + 8.0, r.center().y), vec2(16.0, 16.0)));
+            icons::paint(ui.painter(), at, icon, t.dim);
         }
-        let at = egui::pos2(r.left() + indent, r.center().y - text.size().y / 2.0);
+        let at = egui::pos2(m.start(r.left() + indent, text.size().x), r.center().y - text.size().y / 2.0);
         ui.painter().with_clip_rect(r.intersect(ui.clip_rect())).galley(at, text, t.dim);
         add(ui);
     });
@@ -612,7 +616,7 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
                 time_field(ui, &mut f.start, 9, f.hours12);
             }
             ui.add_space(6.0);
-            ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                 ui.checkbox(&mut f.all_day, tl!("All day"));
             });
         });
@@ -630,7 +634,7 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
             pattern::rows(ui, t, f);
         }
         form_row(ui, t, true, Some(Icon::Bell), "Reminder", |ui| {
-            ui.allocate_ui_with_layout(vec2(CHOICE_W, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.allocate_ui_with_layout(vec2(CHOICE_W, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                 let mut choices: Vec<Option<i64>> = std::iter::once(None).chain(REMINDER_CHOICES.iter().map(|m| Some(*m))).collect();
                 // One set elsewhere (another app, a server) stays offered as it is.
                 if !choices.contains(&f.reminder) {

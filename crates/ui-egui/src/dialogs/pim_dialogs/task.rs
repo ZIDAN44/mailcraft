@@ -234,7 +234,7 @@ pub(super) fn category_chips(ui: &mut Ui, t: &Tokens, all: &[(String, u8)], chos
 
 /// A drop-down of a form, `width` wide, `name`d for a screen reader (its row's name is painted).
 fn choice<T: PartialEq + Copy>(ui: &mut Ui, id: &str, name: &str, width: f32, value: &mut T, options: &[T], label: impl Fn(T) -> &'static str) {
-    ui.allocate_ui_with_layout(vec2(width, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+    ui.allocate_ui_with_layout(vec2(width, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
         let r = egui::ComboBox::from_id_salt(id)
             .width(width - 6.0)
             .selected_text(tl!(label(*value)))
@@ -254,7 +254,7 @@ fn time_kept(ui: &mut Ui, t: &Tokens, day: &str, time: &str) {
     if !day.trim().is_empty() && !time.is_empty() {
         ui.add_space(6.0);
         // On the line the date box is on.
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
             ui.label(RichText::new(time).color(t.dim));
         });
     }
@@ -276,7 +276,7 @@ pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -
     form_row(ui, t, true, Some(Icon::Task), "Status", |ui| {
         choice(ui, "task-status", tl!("Status"), CHOICE_W, &mut f.status, &TaskStatus::ALL, status_label);
         ui.add_space(6.0);
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
             ui.add(egui::DragValue::new(&mut f.percent).range(0..=100).suffix("%"));
             ui.label(RichText::new(tl!("complete")).color(t.dim));
         });
@@ -302,7 +302,7 @@ pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -
         );
     });
     form_row(ui, t, true, Some(Icon::Bell), "Reminder", |ui| {
-        ui.allocate_ui_with_layout(vec2(90.0, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.allocate_ui_with_layout(vec2(90.0, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
             ui.checkbox(&mut f.remind, tl!("Remind me"));
         });
         if f.remind {
@@ -329,7 +329,7 @@ pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -
     if lists.len() > 1 && !f.read_only {
         let shown = lists.iter().find(|l| l.0 == f.list).map(|l| l.1.clone()).unwrap_or_default();
         form_row(ui, t, true, Some(Icon::Task), "Task list", |ui| {
-            ui.allocate_ui_with_layout(vec2(260.0, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.allocate_ui_with_layout(vec2(260.0, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                 let r = egui::ComboBox::from_id_salt("task-list")
                     .width(254.0)
                     .selected_text(shown)
@@ -357,7 +357,7 @@ pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -
     if f.uid.is_none() && f.accounts.len() > 1 {
         let name = f.accounts.get(f.account).map(|a| a.1.clone()).unwrap_or_default();
         form_row(ui, t, true, Some(Icon::Person), "Account", |ui| {
-            ui.allocate_ui_with_layout(vec2(260.0, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.allocate_ui_with_layout(vec2(260.0, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                 let r = egui::ComboBox::from_id_salt("task-account")
                     .width(254.0)
                     .selected_text(name)

@@ -15,7 +15,7 @@ use crate::theme::Tokens;
 /// Show as, in Outlook's order, and the lock beside it.
 pub(super) fn show_as_row(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
     form_row(ui, t, true, Some(Icon::Availability), "Show as", |ui| {
-        ui.allocate_ui_with_layout(vec2(CHOICE_W, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.allocate_ui_with_layout(vec2(CHOICE_W, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
             let r = egui::ComboBox::from_id_salt("event-show-as")
                 .width(CHOICE_W - 6.0)
                 .selected_text(show_as_label(f.show_as))
@@ -33,7 +33,7 @@ pub(super) fn show_as_row(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
         // Wrapped under it when a language's words don't fit beside it.
         ui.allocate_ui_with_layout(
             vec2(ui.available_width(), FIELD_H),
-            egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true),
+            crate::bidi::row_from_start(egui::Align::Center).with_main_wrap(true),
             |ui| {
                 // A checkbox, which says it's a choice (a lock and the word, it was, with
                 // nothing showing it could be clicked).
@@ -85,7 +85,7 @@ pub(super) fn calendar_row(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventFo
     if options.len() > 1 {
         let name = f.calendars.get(f.calendar).map(|c| c.2.clone()).unwrap_or_default();
         form_row(ui, t, true, Some(Icon::Calendar), "Calendar", |ui| {
-            ui.allocate_ui_with_layout(vec2(260.0, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.allocate_ui_with_layout(vec2(260.0, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                 let r = egui::ComboBox::from_id_salt("event-calendar")
                     .width(254.0)
                     .selected_text(name)
