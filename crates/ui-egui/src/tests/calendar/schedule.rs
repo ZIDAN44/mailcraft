@@ -486,8 +486,9 @@ fn the_scheduling_assistant_runs_from_the_right_in_hebrew() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
 
-/// Where an event form's title box, its Rooms… and Invite… buttons (those it has) and Cancel end:
-/// (name, right edge), the title box's first.
+/// Where an event form's title box, its Rooms… and Invite… buttons (those it has) and the button
+/// at its last row's end (Cancel on Windows, Save elsewhere) end: (name, right edge), the title
+/// box's first.
 fn form_ends(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, f32)> {
     let all = named(ctx, a, egui::vec2(1280.0, 1000.0));
     let title = all
@@ -498,7 +499,7 @@ fn form_ends(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, f32)> {
         .min_by(|x, y| x.top().total_cmp(&y.top()))
         .expect("the title box");
     let mut ends = vec![("title".to_string(), title.right())];
-    for w in ["Rooms…", "Invite…", "Cancel"] {
+    for w in ["Rooms…", "Invite…", if crate::dialogs::MAIN_FIRST { "Cancel" } else { "Save" }] {
         if let Some(r) = all.iter().find(|n| n.label.as_deref() == Some(w)).and_then(|n| n.rect) {
             ends.push((w.to_string(), r.right()));
         }
@@ -509,7 +510,8 @@ fn form_ends(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, f32)> {
 /// The Invite row ends where the form does: Invite… was laid out for less room than the button
 /// takes (its words and 10 points a side, where a dialog's buttons have 12), so it ran 4 points
 /// past the form's edge, and everything under it with it (the notes, Save and Cancel); with
-/// Rooms… over it, 8. In Hebrew too, from the other side.
+/// Rooms… over it, 8. In Hebrew too, from the other side. The row's last button is the system's:
+/// Cancel on Windows, Save on a Mac and Linux.
 #[test]
 fn the_invite_row_ends_where_the_form_does() {
     let (mut a, _) = app("invite-edge");
@@ -536,12 +538,13 @@ fn the_invite_row_ends_where_the_form_does() {
             .min_by(|x, y| x.top().total_cmp(&y.top()))
             .expect("the title box");
         let book = all.iter().find(|n| n.label.as_deref() == Some(tl!("Invite…"))).and_then(|n| n.rect).expect("Invite…");
-        let cancel = all.iter().find(|n| n.label.as_deref() == Some(tl!("Cancel"))).and_then(|n| n.rect).expect("Cancel");
+        let end = if crate::dialogs::MAIN_FIRST { tl!("Cancel") } else { tl!("Save") };
+        let last = all.iter().find(|n| n.label.as_deref() == Some(end)).and_then(|n| n.rect).expect("the row's last button");
         // From the right in English, from the left in Hebrew: the button at the row's end.
-        let (book_end, cancel_end, title_end) =
-            if lang == "he" { (book.left(), cancel.left(), title.left()) } else { (book.right(), cancel.right(), title.right()) };
+        let (book_end, last_end, title_end) =
+            if lang == "he" { (book.left(), last.left(), title.left()) } else { (book.right(), last.right(), title.right()) };
         assert!((book_end - title_end).abs() <= 0.5, "{lang}: Invite… {book:?}, the title box {title:?}");
-        assert!((cancel_end - title_end).abs() <= 0.5, "{lang}: Cancel {cancel:?}, the title box {title:?}");
+        assert!((last_end - title_end).abs() <= 0.5, "{lang}: {end} {last:?}, the title box {title:?}");
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
     windows::layout::SIZE.with(|s| s.set(egui::vec2(1280.0, 800.0)));
