@@ -10,11 +10,13 @@ use crate::{Action, Dialog};
 mod dialog_buttons;
 mod form_fields;
 mod row_actions;
+mod segments;
 mod welcome;
 
 pub use dialog_buttons::*;
 pub(crate) use form_fields::{add_row, checkbox_wrapped, field_and_button, line_edit, password_field};
 pub(crate) use row_actions::row_actions;
+pub use segments::{segmented, toggle_segments};
 pub use welcome::welcome;
 
 /// The ribbon's buttons as it's drawn: those from `icons_from` on are icons alone, their labels
@@ -634,59 +636,6 @@ pub fn switch(ui: &mut Ui, t: &Tokens, on: &mut bool, label: &str) -> Response {
         ui.painter().rect_stroke(rect.expand(2.0), 12.0, Stroke::new(1.5, t.accent), egui::StrokeKind::Outside);
     }
     resp
-}
-
-/// One choice among a few, as joined buttons (Theme: System, Light, Dark), labels translated.
-/// The picked one is raised; returns the index clicked, if any.
-pub fn segmented(ui: &mut Ui, t: &Tokens, id: &str, options: &[&str], selected: usize) -> Option<usize> {
-    segments(ui, t, id, options, &|i| i == selected, egui::Role::RadioButton).filter(|i| *i != selected)
-}
-
-/// Several on at once, as joined buttons (the work week's days), each on in the soft accent:
-/// the one clicked, on or off (they were bare words, lit or not). Labels translated by the caller.
-pub fn toggle_segments(ui: &mut Ui, t: &Tokens, id: &str, options: &[&str], on: &dyn Fn(usize) -> bool) -> Option<usize> {
-    segments(ui, t, id, options, on, egui::Role::CheckBox)
-}
-
-/// Joined buttons, those `on` in the soft accent; the one clicked.
-fn segments(ui: &mut Ui, t: &Tokens, id: &str, options: &[&str], is_on: &dyn Fn(usize) -> bool, role: egui::Role) -> Option<usize> {
-    let font = theme::regular(crate::sizes::BODY);
-    let labels: Vec<String> = options.iter().map(|o| o.to_string()).collect();
-    let widths: Vec<f32> = labels.iter().map(|l| ui.painter().layout_no_wrap(l.clone(), font.clone(), t.text).size().x + 24.0).collect();
-    let total: f32 = widths.iter().sum::<f32>() + 4.0;
-    let (rect, _) = ui.allocate_exact_size(vec2(total, 28.0), Sense::hover());
-    ui.painter().rect(rect, f32::from(crate::sizes::CONTROL_RADIUS), t.bg, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-    let mut x = rect.left() + 2.0;
-    let mut clicked = None;
-    for (i, (label, w)) in labels.iter().zip(&widths).enumerate() {
-        let r = egui::Rect::from_min_size(egui::pos2(x, rect.top() + 2.0), vec2(*w, 24.0));
-        let resp = ui.interact(r, ui.scope_id().with(("segment", id, i)), Sense::click());
-        let on = is_on(i);
-        resp.widget_info(|| egui::WidgetInfo::selected(role, ui.is_enabled(), on, label));
-        // The chosen one in the soft accent, its words in the accent (white on a light grey track,
-        // barely lifted in the dark theme, it was hard to tell).
-        if on {
-            ui.painter().rect_filled(r, 4.0, t.accent_soft);
-        } else if resp.hovered() {
-            // A faint look of the chosen one's, never more than it: the hover's own colour was
-            // lighter than the chosen segment's in the dark theme, so the one under the pointer
-            // looked chosen.
-            ui.painter().rect_filled(r, 4.0, t.surface.gamma_multiply(0.5));
-        }
-        let color = if on {
-            t.accent
-        } else if resp.hovered() {
-            t.text
-        } else {
-            t.dim
-        };
-        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, label, if on { theme::semibold(crate::sizes::BODY) } else { font.clone() }, color);
-        if resp.clicked() {
-            clicked = Some(i);
-        }
-        x += w;
-    }
-    clicked
 }
 
 pub fn group_sep(ui: &mut Ui, t: &Tokens) {
