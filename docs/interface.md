@@ -96,8 +96,10 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
 - Side panes are 12 points in from the window's edge.
 - In Arabic and Hebrew the window reads from the right: what starts a row at the left starts it
   at the right (`bidi::Mirror`, `bidi::row_from_start`), joined buttons and the calendar's days
-  run leftward, and an arrow back or forward points the other way (`icons::paint` turns Back,
-  Reply and Forward; Previous and Next take `bidi::earlier` and `bidi::later`).
+  run leftward, a dialog's title and rows start at its right and its buttons are at its left
+  (`button_row` mirrors the system's order), and an arrow back or forward points the other way
+  (`icons::paint` turns Back, Reply and Forward; Previous and Next take `bidi::earlier` and
+  `bidi::later`).
 - Settings apply at once, with no Save. One kind of control per kind of choice: a switch (saying
   On or Off) for on and off, segments for two to four choices, a drop-down for more. Options is in
   parts in the File rail, with Find a setting over them.

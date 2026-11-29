@@ -279,7 +279,7 @@ impl std::fmt::Debug for SignatureEditor {
 /// 150 points and ending in colons). Whether one was picked.
 fn default_picker(ui: &mut Ui, t: &Tokens, id: &str, label: &str, names: &[String], value: &mut Option<String>) -> bool {
     let before = value.clone();
-    ui.vertical(|ui| {
+    crate::bidi::vertical(ui, |ui| {
         label_over(ui, t, label);
         let none = tl!("(none)").to_string();
         let r = egui::ComboBox::from_id_salt(id)

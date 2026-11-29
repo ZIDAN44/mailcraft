@@ -432,7 +432,7 @@ fn held_keys(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>, accou
     for (i, k) in search.keys.iter().enumerate() {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            ui.vertical(|ui| {
+            crate::bidi::vertical(ui, |ui| {
                 ui.label(RichText::new(&k.label).color(t.text));
                 if let Some(info) = search.info(i) {
                     let who = info.emails.first().unwrap_or(&info.name);

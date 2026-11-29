@@ -184,7 +184,7 @@ pub(super) fn rule_fields(ui: &mut Ui, r: &mut AgeForm, id: &str, acts: &mut Vec
     ui.add_enabled_ui(!r.delete, |ui| {
         ui.horizontal(|ui| {
             ui.add_space(22.0);
-            ui.vertical(|ui| {
+            crate::bidi::vertical(ui, |ui| {
                 if widgets::field_and_button(ui, &mut r.path, "archive.pst", tl!("Browse…")) {
                     acts.push(Action::PickArchiveFile);
                 }

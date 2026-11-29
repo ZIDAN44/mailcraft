@@ -57,14 +57,16 @@ fn take_footer(ui: &Ui) -> Option<Option<Rect>> {
     Some(f.at)
 }
 
-/// A dialog's bottom row, right-aligned and one row tall: a layout given all the room left made
-/// every dialog as tall as the last one shown, with its buttons floating halfway down. In a dialog
-/// shown by [`show`], under the part that scrolls, where it stays in sight (the whole dialog
-/// scrolled, and a tall one's buttons were out of sight below the window).
+/// A dialog's bottom row, against its end (the right, or the left in Arabic and Hebrew) and one
+/// row tall: a layout given all the room left made every dialog as tall as the last one shown,
+/// with its buttons floating halfway down. In a dialog shown by [`show`], under the part that
+/// scrolls, where it stays in sight (the whole dialog scrolled, and a tall one's buttons were out
+/// of sight below the window).
 ///
 /// `add` adds Cancel (or Close) first and the main button last: the row puts them in the system's
-/// order, the main button first on Windows (right to left), last elsewhere (left to right, at the
-/// row's end, as wide as it was the frame before).
+/// order, the main button first on Windows (from the row's end back), last elsewhere (from the
+/// start, at the row's end, as wide as it was the frame before); mirrored right to left, as those
+/// systems mirror their own.
 pub(crate) fn button_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     button_row_from(ui, |_| {}, add)
 }
@@ -80,7 +82,7 @@ pub(crate) fn button_row_from<R>(ui: &mut Ui, start: impl FnOnce(&mut Ui), add: 
     first.set_clip_rect(rect.expand(3.0));
     start(&mut first);
     if MAIN_FIRST {
-        let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::right_to_left(egui::Align::Center)));
+        let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(crate::bidi::row_from_end(egui::Align::Center)));
         row.set_clip_rect(rect.expand(3.0));
         let out = add(&mut row);
         needs(ui, row.min_rect().width() + first.min_rect().width());
@@ -89,7 +91,8 @@ pub(crate) fn button_row_from<R>(ui: &mut Ui, start: impl FnOnce(&mut Ui), add: 
     let width_id = ui.scope_id().with("button-row-width");
     let width: f32 = ui.data(|d| d.get_temp(width_id)).unwrap_or(0.0);
     let from = egui::Rect::from_min_max(egui::pos2((rect.right() - width).max(rect.left()), rect.top()), rect.max);
-    let mut row = ui.new_child(egui::UiBuilder::new().max_rect(from).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    let from = crate::bidi::Mirror::new(rect).rect(from);
+    let mut row = ui.new_child(egui::UiBuilder::new().max_rect(from).layout(crate::bidi::row_from_start(egui::Align::Center)));
     row.set_clip_rect(rect.expand(3.0));
     let out = add(&mut row);
     let wide = row.min_rect().width();
@@ -205,7 +208,7 @@ pub(crate) fn show(
                 .id_salt("dialog-body")
                 .max_height(room)
                 .min_scrolled_height(room)
-                .show(ui, |ui| body(ui, d, s, pics, t, acts));
+                .show(ui, |ui| from_start(ui, id, |ui| body(ui, d, s, pics, t, acts)));
             // Its buttons' place, taken by its row: laid out again when it moves (as it opens,
             // or grows), so they're never drawn a frame out of place.
             let taken = ui.data(|data| data.get_temp::<Footer>(footer_id())).is_some_and(|f| f.taken);
@@ -250,6 +253,26 @@ pub(crate) fn show(
     let escape = modal.is_top_modal && !modal.any_popup_open && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
     let beside = modal.backdrop_response.clicked() && d.closes_on_a_click_beside();
     keep && (stays || !(escape || beside || modal.response.should_close()))
+}
+
+/// A dialog's body from where the interface's text starts: its title, labels and rows from the
+/// right in Arabic and Hebrew (egui's rows run from the side their column is against), as wide
+/// as it was the frame before. A column against the right of a window that sizes itself to what's
+/// in it grew it to the screen's width: `set_width` keeps a right-to-left column's right edge.
+fn from_start<R>(ui: &mut Ui, id: egui::Id, add: impl FnOnce(&mut Ui) -> R) -> R {
+    if !crate::i18n::current().rtl() {
+        return add(ui);
+    }
+    let width_id = id.with("body-width");
+    let was: Option<f32> = ui.data(|d| d.get_temp(width_id));
+    let room = egui::Rect::from_min_size(ui.cursor().min, vec2(was.unwrap_or_else(|| ui.available_width()), ui.available_height()));
+    let shown = ui.scope_builder(egui::UiBuilder::new().max_rect(room).layout(crate::bidi::column()), add);
+    let wide = shown.response.rect.width();
+    if was.is_none_or(|w| (w - wide).abs() > 0.5) {
+        ui.data_mut(|d| d.insert_temp(width_id, wide));
+        ui.ctx().request_discard("a right-to-left dialog was measured");
+    }
+    shown.inner
 }
 
 /// How every dialog looks (the main window's, and those over a message's own window).

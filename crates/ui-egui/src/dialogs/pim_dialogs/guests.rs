@@ -19,7 +19,7 @@ pub struct NameAsk {
 /// The guests' row: their box, its address book button, and the names to pick people for.
 pub(super) fn row(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
     form_row(ui, t, true, Some(Icon::People), "Invite", |ui| {
-        ui.vertical(|ui| {
+        crate::bidi::vertical(ui, |ui| {
             // Invite… by the box's first line, as it grows.
             ui.horizontal_top(|ui| {
                 let book = tl!("Invite…");

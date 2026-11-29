@@ -62,6 +62,7 @@ on GitHub.
 - In Arabic and Hebrew, a switch (in **File › Options** and elsewhere) is off with its knob at the right and on with it at the left, as the system's own are: its knob went as in English, at the left for off.
 - In Arabic and Hebrew, the calendar's **Schedule** view runs from the right too: the calendars' names and **Only work hours** are at the right, the day's hours go leftward from them, opened on the working day, and a time dragged across, an event dragged along its row or by its edges go where they're dropped there. It ran from the left, as in English.
 - In Arabic and Hebrew, the formatting bar of a message being written (and of a signature) starts with its font and size at the right, as the rest of the bar runs: they went rightward from the bar's right end, past it, and were cut off.
+- In Arabic and Hebrew, dialogs read from the right, as the window does: their title, words and rows start at their right edge, and their buttons are at their left, the main one first from the right on Windows (last on a Mac and Linux), as those systems mirror their own. They were laid out as in English.
 
 ## 0.43.0 - 2026-11-28
 
