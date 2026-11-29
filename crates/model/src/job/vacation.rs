@@ -43,6 +43,11 @@ pub struct Vacation {
     /// run, in place of MailCraft's: MailCraft's replies and rules on the server don't run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instead: Option<String>,
+    /// IMAP (Sieve, issue #330): another program's filters that run with MailCraft's (this
+    /// script) send a reply of their own as well, turned on there since. The server sends one at
+    /// a time: Pigeonhole then stops the script, sending neither and running no rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub also: Option<String>,
 }
 
 impl Vacation {

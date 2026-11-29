@@ -2288,3 +2288,9 @@ count	occurrences	פעמים
 	the replies stop before they start	התשובות נעצרות לפני שהן מתחילות
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	כל שולח מקבל תשובה אחת, לא תשובה לכל הודעה. הן נשמרות בשרת הדואר שלך, כך שהן פועלות גם כשהמחשב כבוי.
 	Mailing lists, bulk mail and mail sent automatically get no reply.	רשימות תפוצה, דואר המוני ודואר שנשלח אוטומטית אינם מקבלים תשובה.
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	גם המסננים האחרים שלך בשרת („{name}“) שולחים תשובה אוטומטית. השרת שולח תשובה אחת בכל פעם: כששתיהן פעילות הוא עלול לא לשלוח אף אחת ולא להפעיל אף אחד מהכללים שלך. כבה אחת מהן.
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	פעילות, וגם המסננים האחרים שלך בשרת („{name}“) שולחים תשובה: כבה אחת מהן
+	Automatic replies are on	התשובות האוטומטיות פעילות
+	Turn off	כיבוי
+	{account}: until {when}	{account}: עד {when}
+	Ended {when}	הסתיימו ב-{when}

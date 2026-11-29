@@ -94,4 +94,30 @@ mod tests {
         let evil = script(&v, &KeptRules::default(), None, &["a\"@x;discard".to_string()]);
         assert!(evil.contains(r#":addresses ["a\"@x;discard"]"#), "{evil}");
     }
+
+    /// Another program's filters, which ours include, turn a reply of their own on (a webmail
+    /// editing its script without making it the one that runs): said, as the server would send
+    /// neither (Pigeonhole stops the script). Turned off there, nothing's said.
+    #[test]
+    fn another_programs_reply_beside_ours_is_said() {
+        use super::super::tests::{Fake, connect, serve};
+        let (port, st) = serve(Fake {
+            scripts: vec![("roundcube".into(), "require \"fileinto\";\r\n".into())],
+            active: Some("roundcube".into()),
+            sieve: "fileinto vacation include",
+            log: Vec::new(),
+        });
+        let mut c = connect(port);
+        let away = Vacation { enabled: true, text: "Away".into(), ..Default::default() };
+        c.set_vacation(&away).unwrap();
+        assert_eq!(c.vacation().unwrap(), away, "nothing to say yet");
+        {
+            let mut f = st.lock().unwrap();
+            let theirs = f.scripts.iter_mut().find(|(n, _)| n == "roundcube").unwrap();
+            theirs.1 = "require [\"vacation\"];\r\nvacation :days 3 \"Out of the office\";\r\n".into();
+        }
+        let v = c.vacation().unwrap();
+        assert_eq!((v.enabled, v.text.as_str(), v.also.as_deref(), v.sent_by.as_deref()), (true, "Away", Some("roundcube"), None));
+        c.logout();
+    }
 }

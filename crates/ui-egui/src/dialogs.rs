@@ -607,6 +607,7 @@ impl Dialog {
             outside: Outside::from_code(&v.outside),
             sent_by: v.sent_by.clone(),
             instead: v.instead.clone(),
+            also: v.also.clone(),
             formatted: v.formatted,
             sieve: false,
             error: None,

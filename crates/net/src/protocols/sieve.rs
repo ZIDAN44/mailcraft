@@ -359,11 +359,18 @@ impl<S: Read + Write> Client<S> {
         if s.ours.is_some() && !s.ours_runs() {
             v.instead = s.active.clone();
         }
-        if !v.enabled
-            && let Some(name) = s.other_running()
-            && let Some((subject, text)) = vacation_in(&self.get(&name)?)
-        {
-            v = Vacation { enabled: true, subject, text, sent_by: Some(name), instead: v.instead, ..Vacation::default() };
+        let theirs = match s.other_running() {
+            // Unreadable (refused, too long): no reply of theirs to show.
+            Some(name) => self.get(&name).ok().as_deref().and_then(vacation_in).map(|reply| (name, reply)),
+            None => None,
+        };
+        match theirs {
+            Some((name, (subject, text))) if !v.enabled => {
+                v = Vacation { enabled: true, subject, text, sent_by: Some(name), instead: v.instead, ..Vacation::default() };
+            }
+            // Theirs turned on since, in the script ours includes (issue #330).
+            Some((name, _)) => v.also = Some(name),
+            None => {}
         }
         Ok(v)
     }
@@ -704,7 +711,7 @@ NO {6}\r\nFAILED\r\n";
         (port, st)
     }
 
-    fn connect(port: u16) -> Client<std::net::TcpStream> {
+    pub(crate) fn connect(port: u16) -> Client<std::net::TcpStream> {
         let mut c = Client::from_stream(std::net::TcpStream::connect(("127.0.0.1", port)).unwrap()).unwrap();
         c.login("me@studio.example", "pw").unwrap();
         c

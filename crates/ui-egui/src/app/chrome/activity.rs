@@ -14,6 +14,7 @@ use crate::*;
 
 mod info_bar;
 mod panel;
+mod replies;
 
 /// How long the button stays once the work is done (seconds): long enough to look at what it
 /// came to, and so it doesn't blink on and off between one piece of work and the next.
@@ -143,6 +144,9 @@ pub(crate) enum Do {
     SendReceive,
     Restart,
     Compacting(String),
+    /// An account's automatic replies turned off (`account.setVacation`'s params, their text
+    /// kept for next time).
+    RepliesOff(serde_json::Value),
 }
 
 impl Do {
@@ -155,6 +159,7 @@ impl Do {
             Do::SendReceive => Action::SendReceiveWindow,
             Do::Restart => Action::RestartToUpdate,
             Do::Compacting(id) => Action::Dialog(Dialog::Compacting { account: id.clone(), closing: false, since: None }),
+            Do::RepliesOff(params) => Action::Run("account.setVacation", params.clone()),
         }
     }
 }
@@ -258,6 +263,15 @@ impl Activity {
                     severity: Severity::Warning,
                     action: Some(("Details", Do::ImportDetails(account.to_string()))),
                 });
+            }
+        }
+        // Automatic replies being sent now (issue #330), as Outlook says while they're on: easily
+        // forgotten, they answer everyone until turned off.
+        for a in &s.accounts {
+            if let mailcraft_engine::VacationState::Loaded(v) = &a.vacation
+                && crate::dialogs::mailbox::replies_now(v, &s.clock)
+            {
+                self.needs.push(replies::problem(a, v, &s.clock));
             }
         }
         if s.send_receive.unseen_error {

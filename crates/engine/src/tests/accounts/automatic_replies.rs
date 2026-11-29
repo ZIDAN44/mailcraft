@@ -43,6 +43,26 @@ fn a_save_keeps_the_times_the_server_has_on_days_left_as_they_were() {
     assert_eq!((v.starts.as_deref(), v.ends.as_deref()), (Some("2026-12-04T14:00:00Z"), Some("2026-12-09T00:00:00Z")), "the new last day, whole");
 }
 
+/// An Exchange or JMAP account's replies are asked for once it's connected, once (issue #330:
+/// the window says while they're on, as Outlook does); an IMAP account's ManageSieve isn't asked
+/// at every start.
+#[test]
+fn the_replies_are_asked_for_once_an_account_is_connected() {
+    let mut s = Session::open(Some(temp("replies-at-start")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let imap = s.run("account.add", &json!({"email": "zoe@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let add = json!({"email": "riley@studio.example", "password": "pw", "ews": "https://mail.studio.example/EWS/Exchange.asmx"});
+    let id = s.run("account.add", &add).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    s.apply(Event::Status { account: imap.clone(), status: mailcraft_model::SyncStatus::Online { at: NOW } });
+    assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::GetVacation { .. })), "not IMAP's at start");
+    let online = || mailcraft_model::SyncStatus::Online { at: NOW };
+    s.apply(Event::Status { account: id.clone(), status: online() });
+    let asked = |jobs: &[Job]| jobs.iter().filter(|j| matches!(j, Job::GetVacation { account } if *account == id)).count();
+    assert_eq!(asked(&s.take_jobs()), 1);
+    s.apply(Event::Status { account: id.clone(), status: online() });
+    assert_eq!(asked(&s.take_jobs()), 0, "asked once");
+}
+
 /// Times of day, as Outlook sets them (issue #330): in this computer's zone, given as moments;
 /// the time shown kept to the second; the whole day when the time is left empty; a stop before
 /// the start, or a time that isn't one, refused.

@@ -265,6 +265,13 @@ impl Session {
         // Its own details, from its organisation's directory (issue #245), once it can be asked.
         if online {
             self.ask_own_details();
+            // Its automatic replies, once it's connected (issue #330): while they're on, the
+            // window says so, as Outlook does for Exchange. Exchange and JMAP: asked through the
+            // account's own connection. Not IMAP's ManageSieve at every start: a server that
+            // doesn't answer on its port would hold sending up behind it (they share a thread).
+            if self.account(&account).is_some_and(|a| a.vacation == VacationState::Unknown && !a.is_local() && a.config.is_api()) {
+                let _ = self.load_vacation(&account);
+            }
         }
     }
 

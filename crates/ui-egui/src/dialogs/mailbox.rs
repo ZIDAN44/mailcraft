@@ -36,6 +36,8 @@ pub struct VacationForm {
     /// changed there; and another program's filters run in place of MailCraft's.
     pub sent_by: Option<String>,
     pub instead: Option<String>,
+    /// IMAP (issue #330): another program's filters, run with MailCraft's, send a reply too.
+    pub also: Option<String>,
     /// Exchange and JMAP (issue #330): a reply the server keeps formatted, kept so while its
     /// words aren't changed here.
     pub formatted: bool,
@@ -87,6 +89,26 @@ pub(crate) fn shown_end(exact: Option<&str>, day: Option<&str>, end: bool, clock
     }
     let c = dates::civil(t, clock);
     (dates::day_string(clock.local_day(t)), crate::i18n::time_box(c.hour, c.minute, clock.style))
+}
+
+/// Whether the replies' last moment (or day) has gone by: the server sends no more, though
+/// they're on (issue #330).
+pub(crate) fn replies_ended(v: &mailcraft_engine::model::job::Vacation, clock: &dates::Clock) -> bool {
+    match (v.ends.as_deref().and_then(mailcraft_engine::model::job::moment), v.until.as_deref()) {
+        (Some(t), _) => clock.now >= t,
+        (None, Some(d)) => dates::day_string(clock.local_day(clock.now)).as_str() > d,
+        (None, None) => false,
+    }
+}
+
+/// Whether the server is sending these replies now: on, and inside their times (or days).
+pub(crate) fn replies_now(v: &mailcraft_engine::model::job::Vacation, clock: &dates::Clock) -> bool {
+    let started = match (v.starts.as_deref().and_then(mailcraft_engine::model::job::moment), v.from.as_deref()) {
+        (Some(t), _) => clock.now >= t,
+        (None, Some(d)) => dates::day_string(clock.local_day(clock.now)).as_str() >= d,
+        (None, None) => true,
+    };
+    v.enabled && started && !replies_ended(v, clock)
 }
 
 /// When the replies start and stop, as the window writes a day (`dates::day_short`) or a moment
@@ -157,6 +179,21 @@ pub(super) fn vacation(ui: &mut Ui, f: &mut VacationForm, s: &Session, t: &Token
             egui::Label::new(
                 RichText::new(tf!(
                     "MailCraft's automatic replies and rules on the server aren't running: another program made its own filters (“{name}”) the ones that run.",
+                    name = name
+                ))
+                .color(t.warn)
+                .small(),
+            )
+            .wrap(),
+        );
+    }
+    // Theirs on beside MailCraft's (issue #330): the server would send neither.
+    if let Some(name) = &f.also {
+        ui.add_space(6.0);
+        ui.add(
+            egui::Label::new(
+                RichText::new(tf!(
+                    "Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.",
                     name = name
                 ))
                 .color(t.warn)

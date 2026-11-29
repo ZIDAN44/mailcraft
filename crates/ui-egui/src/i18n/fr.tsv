@@ -2293,3 +2293,9 @@ count	occurrences	occurrences
 	the replies stop before they start	les réponses s’arrêtent avant de commencer
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Chaque expéditeur reçoit une réponse, pas une par message. Elles sont conservées sur votre serveur de messagerie et fonctionnent même quand cet ordinateur est éteint.
 	Mailing lists, bulk mail and mail sent automatically get no reply.	Les listes de diffusion, les envois en nombre et les messages envoyés automatiquement ne reçoivent pas de réponse.
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	Vos autres filtres sur le serveur (« {name} ») envoient aussi une réponse automatique. Le serveur n’en envoie qu’une à la fois : si les deux sont activées, il peut n’en envoyer aucune et n’appliquer aucune de vos règles. Désactivez-en une.
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	Activées, et vos autres filtres sur le serveur (« {name} ») en envoient une aussi : désactivez-en une
+	Automatic replies are on	Les réponses automatiques sont activées
+	Turn off	Désactiver
+	{account}: until {when}	{account} : jusqu’au {when}
+	Ended {when}	Terminées le {when}

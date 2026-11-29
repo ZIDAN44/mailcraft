@@ -2292,3 +2292,9 @@ count	occurrences	apariții
 	the replies stop before they start	răspunsurile se opresc înainte să înceapă
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Fiecare expeditor primește un singur răspuns, nu câte unul pentru fiecare mesaj. Rămân pe serverul tău de mail, deci funcționează și cu computerul oprit.
 	Mailing lists, bulk mail and mail sent automatically get no reply.	Listele de corespondență, mailurile în masă și cele trimise automat nu primesc răspuns.
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	Celelalte filtre ale tale de pe server („{name}”) trimit și ele un răspuns automat. Serverul trimite câte unul: cu amândouă active, s-ar putea să nu trimită niciunul și să nu aplice niciuna dintre regulile tale. Dezactivează unul dintre ele.
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	Activ, iar celelalte filtre ale tale de pe server („{name}”) trimit și ele unul: dezactivează unul dintre ele
+	Automatic replies are on	Răspunsurile automate sunt active
+	Turn off	Dezactivează
+	{account}: until {when}	{account}: până la {when}
+	Ended {when}	Încheiat {when}

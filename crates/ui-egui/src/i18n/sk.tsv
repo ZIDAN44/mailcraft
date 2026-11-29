@@ -2307,3 +2307,9 @@ count	occurrences	opakovaní
 	the replies stop before they start	odpovede sa končia skôr, ako sa začnú
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Každý odosielateľ dostane jednu odpoveď, nie jednu na každú správu. Sú uložené na vašom poštovom serveri, takže fungujú, aj keď je tento počítač vypnutý.
 	Mailing lists, bulk mail and mail sent automatically get no reply.	Konferencie, hromadná pošta a automaticky odoslané správy nedostanú odpoveď.
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	Vaše ďalšie filtre na serveri („{name}“) tiež posielajú automatickú odpoveď. Server posiela len jednu naraz: keď sú zapnuté obe, nemusí poslať žiadnu ani spustiť žiadne z vašich pravidiel. Jednu z nich vypnite.
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	Zapnuté a vaše ďalšie filtre na serveri („{name}“) tiež posielajú odpoveď: jednu z nich vypnite
+	Automatic replies are on	Automatické odpovede sú zapnuté
+	Turn off	Vypnúť
+	{account}: until {when}	{account}: do {when}
+	Ended {when}	Skončili {when}

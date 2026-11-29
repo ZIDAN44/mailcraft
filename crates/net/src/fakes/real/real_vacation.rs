@@ -114,6 +114,19 @@ fn real_vacation_sieve_scripts_are_compiled() {
     assert!(ours.contains(&format!("vacation :days 7 :addresses [\"{user}\", \"{alias}\"]")), "{ours}");
     assert!(ours.contains("not anyof(exists \"list-id\""), "{ours}");
     assert_eq!(c.vacation().unwrap(), away);
-    c.set_vacation(&Vacation { enabled: false, ..away }).unwrap();
+    c.set_vacation(&Vacation { enabled: false, ..away.clone() }).unwrap();
+    // Another program's filters, run first: its reply turned on there after MailCraft's is said.
+    c.put("theirs330", "require [\"fileinto\"];\r\n").unwrap();
+    c.activate("theirs330").unwrap();
+    let plain = Vacation { starts: None, ends: None, from: None, until: None, ..away };
+    c.set_vacation(&plain).unwrap();
+    c.put("theirs330", "require [\"vacation\"];\r\nvacation :days 3 \"Out of the office\";\r\n").unwrap();
+    let both = c.vacation().unwrap();
+    eprintln!("{both:?}");
+    assert_eq!((both.enabled, both.also.as_deref()), (true, Some("theirs330")));
+    c.set_vacation(&Vacation { enabled: false, ..plain }).unwrap();
+    // Theirs, which runs again now, sends nothing, and none runs.
+    c.put("theirs330", "require [\"fileinto\"];\r\n").unwrap();
+    c.activate("").unwrap();
     c.logout();
 }

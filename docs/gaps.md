@@ -425,6 +425,18 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   a draft's follow-up is kept in MailCraft's own data rather than in the draft, where it would go
   to the recipients with it.
 
+### 34. Automatic replies: what isn't done yet
+
+- **Impact:** A reply formatted on the server (in Outlook or Outlook on the web) is kept as it is
+  while its words aren't changed, but edited here as plain text: changing its words saves it
+  without its formatting (#330). Outlook on the web's "block my calendar" and "decline
+  meetings" while away aren't offered.
+- **Workaround:** Change a formatted reply's words where it was made. Put an all-day event shown
+  as Away in the calendar, and decline meetings in that time from their invitations.
+- **Cause:** The replies' editor is a text box, not the message editor. Neither Exchange Web
+  Services nor Microsoft Graph keeps the calendar choices with the replies: Outlook on the web
+  makes the event and sends the declines itself, which MailCraft would have to do too.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.

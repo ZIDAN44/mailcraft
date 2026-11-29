@@ -2301,3 +2301,9 @@ count	occurrences	次
 	the replies stop before they start	回覆的結束時間早於開始時間
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	每位寄件者只收到一次回覆，而不是每封郵件都回覆。回覆保存在郵件伺服器上，即使這台電腦關機也能運作。
 	Mailing lists, bulk mail and mail sent automatically get no reply.	郵寄清單、大量郵件和自動寄出的郵件不會收到回覆。
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	伺服器上的其他篩選器（「{name}」）也會傳送自動回覆。伺服器一次只傳送一個：兩者都開啟時，可能一個都不傳送，也不執行你的任何規則。請關閉其中一個。
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	已開啟，伺服器上的其他篩選器（「{name}」）也在傳送：請關閉其中一個
+	Automatic replies are on	自動回覆已開啟
+	Turn off	關閉
+	{account}: until {when}	{account}：至 {when}
+	Ended {when}	已於 {when} 結束

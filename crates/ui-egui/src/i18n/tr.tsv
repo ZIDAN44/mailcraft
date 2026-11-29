@@ -2293,3 +2293,9 @@ count	occurrences	kez
 	the replies stop before they start	yanıtlar başlamadan bitiyor
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Her gönderici her ileti için değil, bir kez yanıt alır. Posta sunucunuzda tutulurlar, bu yüzden bu bilgisayar kapalıyken de çalışırlar.
 	Mailing lists, bulk mail and mail sent automatically get no reply.	E-posta listeleri, toplu postalar ve otomatik gönderilen postalar yanıt almaz.
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	Sunucudaki diğer filtreleriniz (“{name}”) de otomatik yanıt gönderiyor. Sunucu tek seferde bir yanıt gönderir: ikisi de açıkken hiçbirini göndermeyebilir ve kurallarınızın hiçbirini çalıştırmayabilir. Birini kapatın.
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	Açık ve sunucudaki diğer filtreleriniz (“{name}”) de gönderiyor: birini kapatın
+	Automatic replies are on	Otomatik yanıtlar açık
+	Turn off	Kapat
+	{account}: until {when}	{account}: {when} tarihine kadar
+	Ended {when}	{when} tarihinde bitti

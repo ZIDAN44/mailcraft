@@ -271,6 +271,17 @@ fn automatic_replies(t: &Tokens, ui: &mut Ui, a: &AccountState, clock: &mailcraf
         VacationState::Loaded(v) if v.enabled && v.sent_by.is_some() => {
             (t.ok, tf!("On, sent by your other filters on the server (“{name}”)", name = v.sent_by.as_deref().unwrap_or_default()))
         }
+        VacationState::Loaded(v) if v.enabled && v.also.is_some() => (
+            t.warn,
+            tf!(
+                "On, and your other filters on the server (“{name}”) send one too: turn one of them off",
+                name = v.also.as_deref().unwrap_or_default()
+            ),
+        ),
+        // Past their last day (issue #330): the server sends no more, though they're still on.
+        VacationState::Loaded(v) if v.enabled && crate::dialogs::mailbox::replies_ended(v, clock) => {
+            (t.dim, tf!("Ended {when}", when = crate::dialogs::mailbox::shown_when(v, clock).1.unwrap_or_default()))
+        }
         VacationState::Loaded(v) if v.instead.is_some() => {
             (t.warn, tf!("Off: another program's filters (“{name}”) run in place of MailCraft's", name = v.instead.as_deref().unwrap_or_default()))
         }

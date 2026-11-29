@@ -44,6 +44,57 @@ fn an_imap_servers_replies_say_lists_get_none() {
     assert!(words.iter().any(|t| t.starts_with("Each sender gets one reply, not one for every message.")), "{words:?}");
 }
 
+/// Another program's reply turned on beside MailCraft's, in filters ours include: the dialog
+/// says the server may send neither, and to turn one off.
+#[test]
+fn another_programs_reply_beside_ours_is_said_in_the_dialog() {
+    let v = Vacation { enabled: true, text: "Away".into(), also: Some("roundcube".into()), ..Default::default() };
+    let words = dialog_words("replies-also", &v, false);
+    assert!(words.iter().any(|t| t.starts_with("Your other filters on the server (“roundcube”) send an automatic reply too.")), "{words:?}");
+}
+
+/// While an account's replies are being sent, the bar over the panes says so, with when they stop
+/// and Turn off, which turns them off and keeps their text; replies that haven't started or have
+/// ended aren't said there.
+#[test]
+fn replies_being_sent_are_a_bar_with_turn_off() {
+    use mailcraft_engine::model::Event as MailEvent;
+    let (mut a, _) = app("replies-bar");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.session.prefs.work_offline = false;
+    let id = a.session.add_account(mailcraft_engine::model::AccountConfig::guess("zoe@studio.example"), None).unwrap();
+    a.session.apply(MailEvent::Status { account: id.clone(), status: SyncStatus::Online { at: NOW } });
+    let size = egui::vec2(1280.0, 800.0);
+    let words = |a: &mut MailApp| {
+        for _ in 0..3 {
+            drawn_text(&ctx, a, size);
+        }
+        drawn_text(&ctx, a, size).into_iter().map(|d| d.text).collect::<Vec<_>>()
+    };
+    let stamp = mailcraft_engine::model::dates::utc_stamp;
+    let replies = |starts: i64, ends: i64| Vacation {
+        enabled: true,
+        text: "Away".into(),
+        starts: Some(stamp(starts)),
+        ends: Some(stamp(ends)),
+        ..Default::default()
+    };
+    for (v, shown) in [(replies(NOW + 3600, NOW + 7200), false), (replies(NOW - 7200, NOW - 3600), false), (replies(NOW - 3600, NOW + 86_400), true)]
+    {
+        a.session.apply(MailEvent::Vacation { account: id.clone(), vacation: Some(v.clone()), error: None });
+        let w = words(&mut a);
+        assert_eq!(w.iter().any(|t| t == "Automatic replies are on"), shown, "{v:?}: {w:?}");
+    }
+    let w = words(&mut a);
+    assert!(w.iter().any(|t| t.starts_with("zoe@studio.example: until ")), "{w:?}");
+    click_named(&ctx, &mut a, "Turn off");
+    assert!(matches!(a.session.account(&id).map(|x| &x.vacation), Some(mailcraft_engine::VacationState::Loading)), "sent to the server");
+    let off = Vacation { enabled: false, ..replies(NOW - 3600, NOW + 86_400) };
+    a.session.apply(MailEvent::Vacation { account: id.clone(), vacation: Some(off), error: None });
+    assert!(!words(&mut a).iter().any(|t| t == "Automatic replies are on"), "gone once off");
+}
+
 /// Times of day (issue #330): the server's moments shown as days and times in this computer's
 /// zone, and sent back as typed; one at midnight is the whole day, shown with no time.
 #[test]
