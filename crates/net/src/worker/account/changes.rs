@@ -277,6 +277,8 @@ impl Worker {
         } else {
             s.login(&user, &secret)?;
         }
+        // Its automatic replies answer mail to any of its addresses (issue #330).
+        s.addresses = std::iter::once(&self.acc.email).chain(self.acc.identities.iter().map(|i| &i.email)).cloned().collect();
         Ok(s)
     }
 

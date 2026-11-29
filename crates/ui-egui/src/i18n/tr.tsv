@@ -403,7 +403,6 @@
 	Single-line list	Tek satırlı liste
 	One line a message: the sender, the subject and the time	İleti başına tek satır: gönderen, konu ve saat
 	Don't send automatic replies	Otomatik yanıt gönderme
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	Açık oldukları sürece her gönderici günde bir yanıt alır. Posta sunucunuzda tutulurlar, bu yüzden bu bilgisayar kapalıyken de çalışırlar.
 	Empty	Boşalt
 	Empty Deleted Items…	Silinmiş Öğeler'i boşalt…
 	Empty Junk Email…	Gereksiz E-posta'yı boşalt…
@@ -2292,3 +2291,5 @@ count	occurrences	kez
 	It's formatted on your server: changing its words here saves it as plain text.	Sunucunuzda biçimlendirilmiş: metnini burada değiştirirseniz düz metin olarak kaydedilir.
 	Only between these times	Yalnızca bu zamanlar arasında
 	the replies stop before they start	yanıtlar başlamadan bitiyor
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Her gönderici her ileti için değil, bir kez yanıt alır. Posta sunucunuzda tutulurlar, bu yüzden bu bilgisayar kapalıyken de çalışırlar.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	E-posta listeleri, toplu postalar ve otomatik gönderilen postalar yanıt almaz.

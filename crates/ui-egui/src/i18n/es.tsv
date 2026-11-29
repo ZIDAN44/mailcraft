@@ -403,7 +403,6 @@
 	Single-line list	Lista de una línea
 	One line a message: the sender, the subject and the time	Una línea por mensaje: el remitente, el asunto y la hora
 	Don't send automatic replies	No enviar respuestas automáticas
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	Cada remitente recibe una respuesta al día mientras están activadas. Se guardan en tu servidor de correo, así que funcionan aunque este equipo esté apagado.
 	Empty	Vaciar
 	Empty Deleted Items…	Vaciar Elementos eliminados…
 	Empty Junk Email…	Vaciar Correo no deseado…
@@ -2292,3 +2291,5 @@ count	occurrences	repeticiones
 	It's formatted on your server: changing its words here saves it as plain text.	Tiene formato en tu servidor: si cambias aquí su texto, se guarda como texto sin formato.
 	Only between these times	Solo entre estas horas
 	the replies stop before they start	las respuestas terminan antes de empezar
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Cada remitente recibe una respuesta, no una por cada mensaje. Se guardan en tu servidor de correo, así que funcionan aunque este equipo esté apagado.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	Las listas de correo, el correo masivo y el correo enviado automáticamente no reciben respuesta.

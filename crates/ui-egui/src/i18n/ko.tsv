@@ -402,7 +402,6 @@
 	Single-line list	한 줄 목록
 	One line a message: the sender, the subject and the time	메시지마다 한 줄: 보낸 사람, 제목, 시간
 	Don't send automatic replies	자동 회신 보내지 않기
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	켜져 있는 동안 보낸 사람마다 하루에 한 번 회신합니다. 메일 서버에 보관되므로 이 컴퓨터가 꺼져 있어도 작동합니다.
 	Empty	비우기
 	Empty Deleted Items…	지운 편지함 비우기…
 	Empty Junk Email…	정크 메일 비우기…
@@ -2291,3 +2290,5 @@ count	occurrences	회
 	It's formatted on your server: changing its words here saves it as plain text.	서버에서는 서식이 있습니다. 여기서 내용을 바꾸면 일반 텍스트로 저장됩니다.
 	Only between these times	이 기간에만
 	the replies stop before they start	회신 종료가 시작보다 앞서 있습니다
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	보낸 사람마다 메시지마다가 아니라 한 번 회신합니다. 메일 서버에 보관되므로 이 컴퓨터가 꺼져 있어도 작동합니다.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	메일링 리스트, 대량 메일, 자동으로 보낸 메일에는 회신하지 않습니다.

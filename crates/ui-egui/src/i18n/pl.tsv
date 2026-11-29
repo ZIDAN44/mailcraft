@@ -402,7 +402,6 @@
 	Single-line list	Lista jednowierszowa
 	One line a message: the sender, the subject and the time	Jeden wiersz na wiadomość: nadawca, temat i godzina
 	Don't send automatic replies	Nie wysyłaj odpowiedzi automatycznych
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	Każdy nadawca otrzymuje jedną odpowiedź dziennie, dopóki są one włączone. Są przechowywane na serwerze poczty, więc działają także przy wyłączonym komputerze.
 	Empty	Opróżnij
 	Empty Deleted Items…	Opróżnij Kosz…
 	Empty Junk Email…	Opróżnij folder Wiadomości-śmieci…
@@ -2305,3 +2304,5 @@ count	occurrences	wystąpieniach
 	It's formatted on your server: changing its words here saves it as plain text.	Na serwerze ma formatowanie: zmiana jej treści tutaj zapisze ją jako zwykły tekst.
 	Only between these times	Tylko w tym przedziale czasu
 	the replies stop before they start	odpowiedzi kończą się, zanim się zaczną
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Każdy nadawca otrzymuje jedną odpowiedź, a nie po jednej na każdą wiadomość. Są przechowywane na serwerze poczty, więc działają także przy wyłączonym komputerze.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	Listy dyskusyjne, poczta masowa i wiadomości wysłane automatycznie nie dostają odpowiedzi.

@@ -25,6 +25,25 @@ fn a_formatted_reply_says_changing_its_words_saves_it_as_plain_text() {
     assert!(!dialog_words("replies-plain", &plain, true).iter().any(|t| t == note));
 }
 
+/// On an IMAP server MailCraft's script sends them: it says lists and bulk mail get none; the
+/// interval is said without "a day" (it's a week there, once on Exchange).
+#[test]
+fn an_imap_servers_replies_say_lists_get_none() {
+    let (mut a, _) = app("replies-sieve");
+    let ctx = egui::Context::default();
+    let mut d = Dialog::vacation("sample", &Vacation { enabled: true, text: "Away".into(), ..Default::default() }, false, &a.session.clock);
+    if let Dialog::Vacation(f) = &mut d {
+        f.sieve = true;
+    }
+    a.ui.dialog = Some(d);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let words = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    assert!(words.iter().any(|t| t == "Mailing lists, bulk mail and mail sent automatically get no reply."), "{words:?}");
+    assert!(words.iter().any(|t| t.starts_with("Each sender gets one reply, not one for every message.")), "{words:?}");
+}
+
 /// Times of day (issue #330): the server's moments shown as days and times in this computer's
 /// zone, and sent back as typed; one at midnight is the whole day, shown with no time.
 #[test]

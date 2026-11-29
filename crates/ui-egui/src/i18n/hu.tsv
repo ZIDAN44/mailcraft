@@ -403,7 +403,6 @@
 	Single-line list	Egysoros lista
 	One line a message: the sender, the subject and the time	Üzenetenként egy sor: feladó, tárgy és időpont
 	Don't send automatic replies	Ne küldjön automatikus válaszokat
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	Amíg a funkció be van kapcsolva, minden feladó naponta egy választ kap. A válaszokat a levelezőkiszolgáló kezeli, így kikapcsolt számítógép mellett is működnek.
 	Empty	Ürítés
 	Empty Deleted Items…	Törölt elemek ürítése…
 	Empty Junk Email…	Levélszemét ürítése…
@@ -2292,3 +2291,5 @@ count	occurrences	előfordulás
 	It's formatted on your server: changing its words here saves it as plain text.	A kiszolgálón formázva van: ha itt módosítja a szövegét, egyszerű szövegként menti a program.
 	Only between these times	Csak ezen időpontok között
 	the replies stop before they start	a válaszok előbb érnek véget, mint ahogy elkezdődnek
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Minden feladó egy választ kap, nem minden üzenetére egyet. A válaszokat a levelezőkiszolgáló kezeli, így kikapcsolt számítógép mellett is működnek.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	A levelezőlisták, a tömeges levelek és az automatikusan küldött levelek nem kapnak választ.

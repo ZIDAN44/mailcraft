@@ -411,7 +411,6 @@ letter	Sun	ح
 	Single-line list	قائمة بسطر واحد
 	One line a message: the sender, the subject and the time	سطر واحد لكل رسالة: المرسل والموضوع والوقت
 	Don't send automatic replies	لا ترسل ردودًا تلقائية
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	يتلقى كل مرسل ردًا واحدًا يوميًا أثناء تشغيلها. تُحفظ على خادم بريدك، فتعمل حتى عندما يكون هذا الكمبيوتر مطفأ.
 	Empty	إفراغ
 	Empty Deleted Items…	إفراغ العناصر المحذوفة…
 	Empty Junk Email…	إفراغ البريد العشوائي…
@@ -2296,3 +2295,5 @@ count	occurrences	مرات
 	It's formatted on your server: changing its words here saves it as plain text.	إنه منسّق على خادمك: تغيير كلماته هنا يحفظه نصًا عاديًا.
 	Only between these times	بين هذين الوقتين فقط
 	the replies stop before they start	تتوقف الردود قبل أن تبدأ
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	يتلقى كل مرسل ردًا واحدًا، لا ردًا على كل رسالة. تُحفظ على خادم بريدك، فتعمل حتى عندما يكون هذا الكمبيوتر مطفأ.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	لا تتلقى القوائم البريدية والبريد الجماعي والبريد المرسل تلقائيًا أي رد.

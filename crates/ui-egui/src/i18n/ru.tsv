@@ -402,7 +402,6 @@
 	Single-line list	Список в одну строку
 	One line a message: the sender, the subject and the time	Одна строка на сообщение: отправитель, тема и время
 	Don't send automatic replies	Не отправлять автоответы
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	Каждый отправитель получает один ответ в день, пока они включены. Они хранятся на почтовом сервере и работают, даже когда этот компьютер выключен.
 	Empty	Очистить
 	Empty Deleted Items…	Очистить «Удалённые»…
 	Empty Junk Email…	Очистить «Нежелательную почту»…
@@ -2305,3 +2304,5 @@ count	occurrences	повторений
 	It's formatted on your server: changing its words here saves it as plain text.	На сервере он отформатирован: если изменить здесь его текст, он сохранится как обычный текст.
 	Only between these times	Только в этот период
 	the replies stop before they start	ответы заканчиваются раньше, чем начинаются
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Каждый отправитель получает один ответ, а не по ответу на каждое письмо. Они хранятся на почтовом сервере и работают, даже когда этот компьютер выключен.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	Рассылки, массовые письма и письма, отправленные автоматически, ответа не получают.

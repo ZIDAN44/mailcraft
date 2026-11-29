@@ -301,7 +301,12 @@ fn automatic_replies(t: &Tokens, ui: &mut Ui, a: &AccountState, clock: &mailcraf
                     };
                     // Exchange keeps one reply for inside the organisation and one for outside.
                     let exchange = a.config.ews.is_some() || a.config.graph.is_some();
-                    acts.push(Action::Dialog(Dialog::vacation(&a.config.id, &current, exchange, clock)));
+                    let mut d = Dialog::vacation(&a.config.id, &current, exchange, clock);
+                    // IMAP: MailCraft's own Sieve script sends them.
+                    if let Dialog::Vacation(f) = &mut d {
+                        f.sieve = !exchange && a.config.jmap.is_none() && a.config.pop.is_none();
+                    }
+                    acts.push(Action::Dialog(d));
                 }
                 if matches!(a.vacation, VacationState::Loading) {
                     ui.spinner();

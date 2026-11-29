@@ -83,7 +83,7 @@ fn rules_run_on_an_imap_server_through_sieve() {
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: away.clone() });
     until(&pool, "replies on", |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if *v == away));
     let script = ours("replies on");
-    assert!(script.contains("vacation :days 1") && script.contains("orders@shop.example"), "{script}");
+    assert!(script.contains("vacation :days 7") && script.contains("orders@shop.example"), "{script}");
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: mailcraft_model::job::Vacation { enabled: false, ..away } });
     until(&pool, "replies off", |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if !v.enabled));
     assert!(ours("replies off").contains("orders@shop.example"));

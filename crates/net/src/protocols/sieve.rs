@@ -64,6 +64,9 @@ struct Reply {
 pub struct Client<S: Read + Write> {
     io: BufReader<S>,
     caps: Vec<(String, String)>,
+    /// The account's addresses, all answered by its automatic replies (`:addresses`, issue #330:
+    /// mail to an alias got none).
+    pub addresses: Vec<String>,
 }
 
 /// A token of a response line: an atom, a string (quoted or literal), or either inside the
@@ -194,7 +197,7 @@ use super::quote as q;
 impl<S: Read + Write> Client<S> {
     /// Read the greeting (the server's capabilities).
     pub fn from_stream(s: S) -> Result<Client<S>> {
-        let mut c = Client { io: BufReader::new(s), caps: Vec::new() };
+        let mut c = Client { io: BufReader::new(s), caps: Vec::new(), addresses: Vec::new() };
         c.read_caps()?;
         Ok(c)
     }
@@ -313,7 +316,7 @@ impl<S: Read + Write> Client<S> {
                 "your other filters on the server (“{t}”) send automatic replies of their own, and the server sends one at a time: turn those off there first"
             )));
         }
-        self.put(SCRIPT, &script(v, kept, theirs.as_deref()))?;
+        self.put(SCRIPT, &script(v, kept, theirs.as_deref(), &self.addresses))?;
         if runs { self.activate(SCRIPT) } else { self.activate(theirs.as_deref().unwrap_or("")) }
     }
 
@@ -410,7 +413,7 @@ fn sieve_str(s: &str) -> String {
 /// (`kept`). The settings themselves (and the user's own script, which it includes) are kept in
 /// the first lines. The user's script runs first, then the replies, then the rules (a rule that
 /// stops doesn't keep a reply from going).
-pub fn script(v: &Vacation, kept: &KeptRules, include: Option<&str>) -> String {
+pub fn script(v: &Vacation, kept: &KeptRules, include: Option<&str>, addresses: &[String]) -> String {
     let settings = serde_json::to_string(v).unwrap_or_default().replace(['\r', '\n'], " ");
     let mut out = format!("{MARK}{settings}\r\n");
     if let Some(p) = include {
@@ -460,13 +463,11 @@ pub fn script(v: &Vacation, kept: &KeptRules, include: Option<&str>) -> String {
             (None, Some(d)) => tests.push(format!("currentdate :value \"le\" \"date\" {}", sieve_str(d))),
             (None, None) => {}
         }
-        let subject = if v.subject.trim().is_empty() { String::new() } else { format!(":subject {} ", sieve_str(v.subject.trim())) };
-        let action = format!("vacation :days 1 {subject}{};\r\n", sieve_str(&v.text));
-        if tests.is_empty() {
-            out.push_str(&action);
-        } else {
-            out.push_str(&format!("if allof({}) {{\r\n    {action}}}\r\n", tests.join(", ")));
-        }
+        // Never to a mailing list, bulk mail or mail sent automatically (issue #330), whatever the
+        // server skips by itself (Pigeonhole and Stalwart skip most of it).
+        tests.push(format!("not {}", rules::BULK));
+        let action = reply::action(v, addresses);
+        out.push_str(&format!("if allof({}) {{\r\n    {action}}}\r\n", tests.join(", ")));
     }
     out.push_str(&kept.sieve);
     out
@@ -562,11 +563,11 @@ pub(crate) mod tests {
             until: None,
             ..Default::default()
         };
-        let s = script(&v, &KeptRules::default(), Some("filters"));
+        let s = script(&v, &KeptRules::default(), Some("filters"), &[]);
         assert!(s.starts_with(MARK));
         assert!(s.contains(r#"require ["vacation", "include", "date", "relational"];"#), "{s}");
         assert!(s.contains("include :personal \"filters\";"));
-        assert!(s.contains(r#"if allof(currentdate :value "ge" "date" "2026-10-15") {"#));
+        assert!(s.contains(r#"if allof(currentdate :value "ge" "date" "2026-10-15", not anyof(exists "list-id""#), "{s}");
         assert!(
             s.contains(
                 r#":subject "Away \"now\"" "Back on Monday.
@@ -576,12 +577,12 @@ Zoe";"#
         );
         assert_eq!(read_script(&s), Some(v.clone()));
         assert_eq!(read_previous(&s).as_deref(), Some("filters"));
-        let off = script(&Vacation { enabled: false, ..v }, &KeptRules::default(), None);
+        let off = script(&Vacation { enabled: false, ..v }, &KeptRules::default(), None, &[]);
         assert!(!off.contains("vacation :days"), "off: no action");
         assert_eq!(read_script("require \"vacation\";"), None);
         // Settings never break out of the comment line.
         let evil = Vacation { enabled: true, subject: "x\r\nrequire \"fileinto\";".into(), text: "t".into(), ..Default::default() };
-        assert_eq!(script(&evil, &KeptRules::default(), None).lines().next().unwrap().matches("require").count(), 1, "still one comment line");
+        assert_eq!(script(&evil, &KeptRules::default(), None, &[]).lines().next().unwrap().matches("require").count(), 1, "still one comment line");
     }
 
     /// A server's answers, canned; what's sent to it is dropped.

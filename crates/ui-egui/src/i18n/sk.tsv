@@ -403,7 +403,6 @@
 	Single-line list	Jednoriadkový zoznam
 	One line a message: the sender, the subject and the time	Jeden riadok na správu: odosielateľ, predmet a čas
 	Don't send automatic replies	Neodosielať automatické odpovede
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	Každý odosielateľ dostane jednu odpoveď denne, kým sú zapnuté. Sú uložené na vašom poštovom serveri, takže fungujú, aj keď je tento počítač vypnutý.
 	Empty	Vyprázdniť
 	Empty Deleted Items…	Vyprázdniť Odstránené položky…
 	Empty Junk Email…	Vyprázdniť Nevyžiadanú poštu…
@@ -2306,3 +2305,5 @@ count	occurrences	opakovaní
 	It's formatted on your server: changing its words here saves it as plain text.	Na serveri je formátovaná: zmena jej textu tu ju uloží ako obyčajný text.
 	Only between these times	Len medzi týmito časmi
 	the replies stop before they start	odpovede sa končia skôr, ako sa začnú
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Každý odosielateľ dostane jednu odpoveď, nie jednu na každú správu. Sú uložené na vašom poštovom serveri, takže fungujú, aj keď je tento počítač vypnutý.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	Konferencie, hromadná pošta a automaticky odoslané správy nedostanú odpoveď.

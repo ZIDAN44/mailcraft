@@ -68,16 +68,18 @@ fn real_vacation_ews_keeps_times_and_formatting() {
     c.set_vacation(&Vacation::default()).unwrap();
 }
 
-/// Sieve: the script MailCraft writes for replies with times of day, which the server compiles
-/// (a script it can't is refused), read back as written.
+/// Sieve: the script MailCraft writes for replies with times of day, every address of the account
+/// and never to lists, which the server compiles (a script it can't is refused), read back as
+/// written.
 ///
 /// ```text
-/// MAILCRAFT_REAL_SIEVE_VACATION="127.0.0.1:34190 user password" \
+/// MAILCRAFT_REAL_SIEVE_VACATION="127.0.0.1:34190 ann@dv.test pw [alias]" \
 ///   cargo test -p mailcraft-net real_vacation_sieve -- --ignored --nocapture
 /// ```
 ///
 /// The ManageSieve server (plain text: Dovecot's `setup/dovecot.sh`, Mailcow, or Stalwart with
-/// plain-text sign-in allowed), a user and password.
+/// plain-text sign-in allowed), a user (an address) and password, and an address of theirs
+/// besides.
 #[test]
 #[ignore = "needs a real ManageSieve server in MAILCRAFT_REAL_SIEVE_VACATION"]
 fn real_vacation_sieve_scripts_are_compiled() {
@@ -86,10 +88,15 @@ fn real_vacation_sieve_scripts_are_compiled() {
         return;
     };
     let p: Vec<&str> = v.split_whitespace().collect();
-    let [addr, user, password] = p.as_slice() else { panic!("MAILCRAFT_REAL_SIEVE_VACATION: host:port user password") };
+    let (addr, user, password, alias) = match p.as_slice() {
+        [a, u, pw] => (*a, *u, *pw, "alias@studio.example"),
+        [a, u, pw, alias] => (*a, *u, *pw, *alias),
+        _ => panic!("MAILCRAFT_REAL_SIEVE_VACATION: host:port user password [alias]"),
+    };
     let server = super::real_servers::at(addr);
     let mut c = crate::sieve::Client::connect_trusting(&server, server.port, crate::stream::Trusted { certificates: &[], authorities: &[] }).unwrap();
     c.login(user, password).unwrap();
+    c.addresses = vec![user.to_string(), alias.to_string()];
     let away = Vacation {
         enabled: true,
         subject: "Away".into(),
@@ -104,6 +111,8 @@ fn real_vacation_sieve_scripts_are_compiled() {
     let ours = c.get(crate::sieve::SCRIPT).unwrap();
     eprintln!("{ours}");
     assert!(ours.contains(r#"currentdate :zone "+0000" :value "ge" "time" "14:00:00""#), "{ours}");
+    assert!(ours.contains(&format!("vacation :days 7 :addresses [\"{user}\", \"{alias}\"]")), "{ours}");
+    assert!(ours.contains("not anyof(exists \"list-id\""), "{ours}");
     assert_eq!(c.vacation().unwrap(), away);
     c.set_vacation(&Vacation { enabled: false, ..away }).unwrap();
     c.logout();

@@ -411,7 +411,6 @@ letter	Sun	日
 	Single-line list	單行清單
 	One line a message: the sender, the subject and the time	每封郵件一行：寄件者、主旨和時間
 	Don't send automatic replies	不要傳送自動回覆
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	開啟期間，每位寄件者每天收到一次回覆。回覆保存在郵件伺服器上，即使這台電腦關機也能運作。
 	Empty	清空
 	Empty Deleted Items…	清空刪除的郵件…
 	Empty Junk Email…	清空垃圾郵件…
@@ -2300,3 +2299,5 @@ count	occurrences	次
 	It's formatted on your server: changing its words here saves it as plain text.	它在你的伺服器上帶有格式：在此變更文字會將其儲存為純文字。
 	Only between these times	僅在此時間範圍內
 	the replies stop before they start	回覆的結束時間早於開始時間
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	每位寄件者只收到一次回覆，而不是每封郵件都回覆。回覆保存在郵件伺服器上，即使這台電腦關機也能運作。
+	Mailing lists, bulk mail and mail sent automatically get no reply.	郵寄清單、大量郵件和自動寄出的郵件不會收到回覆。

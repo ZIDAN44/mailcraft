@@ -402,7 +402,6 @@
 	Single-line list	רשימה בשורה אחת
 	One line a message: the sender, the subject and the time	שורה אחת לכל הודעה: השולח, הנושא והשעה
 	Don't send automatic replies	אל תשלח תשובות אוטומטיות
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	כל שולח מקבל תשובה אחת ביום כל עוד הן פעילות. הן נשמרות בשרת הדואר שלך, כך שהן פועלות גם כשהמחשב כבוי.
 	Empty	רוקן
 	Empty Deleted Items…	רוקן פריטים שנמחקו…
 	Empty Junk Email…	רוקן דואר זבל…
@@ -2287,3 +2286,5 @@ count	occurrences	פעמים
 	It's formatted on your server: changing its words here saves it as plain text.	היא מעוצבת בשרת שלך: שינוי המילים שלה כאן ישמור אותה כטקסט רגיל.
 	Only between these times	רק בין המועדים האלה
 	the replies stop before they start	התשובות נעצרות לפני שהן מתחילות
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	כל שולח מקבל תשובה אחת, לא תשובה לכל הודעה. הן נשמרות בשרת הדואר שלך, כך שהן פועלות גם כשהמחשב כבוי.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	רשימות תפוצה, דואר המוני ודואר שנשלח אוטומטית אינם מקבלים תשובה.

@@ -39,6 +39,8 @@ pub struct VacationForm {
     /// Exchange and JMAP (issue #330): a reply the server keeps formatted, kept so while its
     /// words aren't changed here.
     pub formatted: bool,
+    /// IMAP: MailCraft's Sieve script sends them, never to a list or bulk mail (issue #330).
+    pub sieve: bool,
     pub error: Option<String>,
 }
 
@@ -138,11 +140,15 @@ pub(super) fn vacation(ui: &mut Ui, f: &mut VacationForm, s: &Session, t: &Token
     title(ui, t, "Automatic replies");
     ui.label(
         RichText::new(tl!(
-            "Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off."
+            "Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off."
         ))
         .color(t.dim)
         .small(),
     );
+    // MailCraft's Sieve script answers no list (issue #330), whatever the server skips itself.
+    if f.sieve {
+        ui.label(RichText::new(tl!("Mailing lists, bulk mail and mail sent automatically get no reply.")).color(t.dim).small());
+    }
     // Another program's filters on the server (issue #243: SOGo's took over, and its replies
     // showed as off here).
     if let Some(name) = &f.instead {

@@ -415,7 +415,9 @@ fn mailbox_settings_over_imap_and_managesieve() {
     crate::fakes::fake_dav::looked_for_today(&store, "a1");
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
     pool.sieve_port = sieve_port;
-    let account = imap_account(imap_port, 1);
+    // An alias of its own (issue #330: its mail is answered too).
+    let alias = mailcraft_model::Identity { email: "hello@studio.example".into(), ..Default::default() };
+    let account = AccountConfig { identities: vec![alias], ..imap_account(imap_port, 1) };
     pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
     let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!(seen.iter().any(|e| matches!(e, Event::Quota { limit: 1_048_576, used, .. } if *used >= 1024)), "GETQUOTAROOT, in bytes");
@@ -426,6 +428,8 @@ fn mailbox_settings_over_imap_and_managesieve() {
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: away.clone() });
     until(&pool, "replies on", |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if *v == away));
     assert_eq!(sieve.lock().unwrap().active.as_deref(), Some(crate::sieve::SCRIPT));
+    let ours = sieve.lock().unwrap().scripts.iter().find(|(n, _)| n == crate::sieve::SCRIPT).map(|(_, s)| s.clone()).unwrap_or_default();
+    assert!(ours.contains(r#":addresses ["me@studio.example", "hello@studio.example"]"#), "{ours}");
 
     // Marking a folder read marks what isn't downloaded too (issue #197).
     st.lock().unwrap().add("Archive", "Unread old", &[]);
