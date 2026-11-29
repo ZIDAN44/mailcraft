@@ -15,16 +15,12 @@ pub(super) fn calendar(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
     card(ui, t, tl!("Calendar"), None, |ui| {
         setting_by(s, "calendar.workTime", ui, t, true, tl!("Work days"), Some(tl!("The work week shows these days")), |ui| {
             // Joined toggles, as the other choices' segments (bare words, lit or not, they were),
-            // Monday first as the calendar's weeks are. The segments go left to right whatever
-            // the row's layout (issue #339: turned round for the row laid out from its end, as
-            // the days were when each was a widget of its own, they read Sunday to Monday), so
-            // in a right-to-left interface the days go in the other way round, to read from the
-            // right.
-            let rtl = crate::i18n::current().rtl();
-            let order: Vec<u32> = if rtl { (0..7).rev().collect() } else { (0..7).collect() };
-            let names: Vec<&str> = order.iter().map(|d| tl!(dates::weekday_short(A_MONDAY + i64::from(*d)))).collect();
-            let on = |i: usize| order.get(i).is_some_and(|d| w.works_on(*d));
-            if let Some(d) = widgets::toggle_segments(ui, t, "work-days", &names, &on).and_then(|i| order.get(i).copied()) {
+            // Monday first as the calendar's weeks are, from where the interface's text starts
+            // (the segments go from the right in a right-to-left one themselves; issue #339: they
+            // were turned round for the row laid out from its end, and read Sunday to Monday).
+            let names: Vec<&str> = (0..7).map(|d| tl!(dates::weekday_short(A_MONDAY + d))).collect();
+            let on = |i: usize| u32::try_from(i).is_ok_and(|d| w.works_on(d));
+            if let Some(d) = widgets::toggle_segments(ui, t, "work-days", &names, &on).and_then(|i| u32::try_from(i).ok()) {
                 let was = w.works_on(d);
                 // The last day worked stays: a week has one at least.
                 if !(was && w.days.count_ones() == 1) {

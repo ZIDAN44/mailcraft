@@ -17,7 +17,8 @@ pub fn toggle_segments(ui: &mut Ui, t: &Tokens, id: &str, options: &[&str], on: 
     segments(ui, t, id, options, on, egui::Role::CheckBox)
 }
 
-/// Joined buttons, those `on` in the soft accent; the one clicked.
+/// Joined buttons, those `on` in the soft accent; the one clicked. The first at the start: the
+/// left, or the right in a right-to-left interface (Arabic, Hebrew), as its words read.
 fn segments(ui: &mut Ui, t: &Tokens, id: &str, options: &[&str], is_on: &dyn Fn(usize) -> bool, role: egui::Role) -> Option<usize> {
     let font = theme::regular(crate::sizes::BODY);
     let labels: Vec<String> = options.iter().map(|o| o.to_string()).collect();
@@ -25,10 +26,11 @@ fn segments(ui: &mut Ui, t: &Tokens, id: &str, options: &[&str], is_on: &dyn Fn(
     let total: f32 = widths.iter().sum::<f32>() + 4.0;
     let (rect, _) = ui.allocate_exact_size(vec2(total, 28.0), Sense::hover());
     ui.painter().rect(rect, f32::from(crate::sizes::CONTROL_RADIUS), t.bg, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+    let m = crate::bidi::Mirror::new(rect);
     let mut x = rect.left() + 2.0;
     let mut clicked = None;
     for (i, (label, w)) in labels.iter().zip(&widths).enumerate() {
-        let r = egui::Rect::from_min_size(egui::pos2(x, rect.top() + 2.0), vec2(*w, 24.0));
+        let r = m.rect(egui::Rect::from_min_size(egui::pos2(x, rect.top() + 2.0), vec2(*w, 24.0)));
         let resp = ui.interact(r, ui.scope_id().with(("segment", id, i)), Sense::click());
         let on = is_on(i);
         resp.widget_info(|| egui::WidgetInfo::selected(role, ui.is_enabled(), on, label));

@@ -115,6 +115,41 @@ fn the_work_days_read_from_the_weeks_first_day() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
 
+/// Joined buttons go from where the interface's text starts, as its rows do: Theme's System,
+/// Light and Dark from the left, or from the right in Hebrew and Arabic (they went left to right
+/// whatever the language), each answering a click where it's drawn.
+#[test]
+fn joined_buttons_go_from_where_the_text_starts() {
+    use crate::tests::*;
+    for (lang, rtl) in [("en", false), ("he", true), ("ar", true)] {
+        let (mut a, _) = app(&format!("segments-{lang}"));
+        a.ui.language = lang.into();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        a.act(crate::Action::Backstage(Page::Options));
+        let size = egui::vec2(1280.0, 800.0);
+        for _ in 0..3 {
+            let _ = drawn_text(&ctx, &mut a, size);
+        }
+        let all = named(&ctx, &mut a, size);
+        let theme: Vec<egui::Rect> = ["System", "Light", "Dark"]
+            .iter()
+            .map(|o| {
+                let name = tl!(*o);
+                let at = all.iter().find(|n| n.role == egui::accesskit::Role::RadioButton && n.label.as_deref() == Some(name));
+                at.and_then(|n| n.rect).unwrap_or_else(|| panic!("{lang}: no {name}"))
+            })
+            .collect();
+        let xs: Vec<f32> = theme.iter().map(|r| r.center().x).collect();
+        assert!(xs.windows(2).all(|w| if rtl { w[0] > w[1] } else { w[0] < w[1] }), "{lang}: System, Light, Dark at {xs:?}");
+        // Dark, clicked where it's drawn, is the theme.
+        click(&ctx, &mut a, theme.get(2).map(|r| r.center()).unwrap_or_default());
+        let _ = drawn_text(&ctx, &mut a, size);
+        assert_eq!(a.ui.dark, Some(true), "{lang}: Dark picked");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
 /// Issue #340: Options' parts are named whole in the rail, in every language, where the window
 /// has room ("Конфиденциальность и безопасность" ran past its edge, cut mid-letter). In the
 /// smallest window a name that still can't fit ends in "…" inside the rail, and a screen reader
