@@ -2292,3 +2292,9 @@ count	occurrences	次
 	Open the message	開啟郵件
 	Flag it in Sent Items to follow up: a reply to it marks it complete	在寄件備份中標示為待處理：收到回覆即標示為完成
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	無法讀取標示為待處理的已傳送郵件：收到回覆也不會標示為完成
+	Rooms…	會議室…
+	The meeting rooms and equipment your server lists	您的伺服器列出的會議室和設備
+	Finding rooms…	正在尋找會議室…
+	Rooms can't be listed: {why}	無法列出會議室：{why}
+	Your server lists no rooms	您的伺服器未列出會議室
+	{name} (equipment)	{name}（設備）

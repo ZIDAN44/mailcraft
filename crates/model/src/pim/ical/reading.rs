@@ -132,12 +132,18 @@ impl<'a> EventReading<'a> {
             }
             "ORGANIZER" => {
                 e.organizer = Some(person(l));
-                e.client_scheduled = schedule_agent_client(l.param("SCHEDULE-AGENT"));
+                e.client_scheduled |= schedule_agent_client(l.param("SCHEDULE-AGENT"));
             }
             "ATTENDEE" => {
-                e.server_delivered |= server_delivered(l.param("SCHEDULE-STATUS"));
+                let who = person(l);
+                // A room the server books (issue #293) is the server's to invite: its delivery
+                // says nothing of the people's, which MailCraft mails, as their lines alone say.
+                if !who.is_room() {
+                    e.server_delivered |= server_delivered(l.param("SCHEDULE-STATUS"));
+                }
+                e.client_scheduled |= schedule_agent_client(l.param("SCHEDULE-AGENT"));
                 if e.attendees.len() < MAX_ATTENDEES {
-                    e.attendees.push(person(l));
+                    e.attendees.push(who);
                 }
             }
             "DTSTAMP" => e.dtstamp = zones.time(l, "").map_or(0, |(t, _, _)| t),

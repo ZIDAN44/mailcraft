@@ -108,9 +108,19 @@ fn events_and_contacts_both_ways() {
         "end": {"dateTime": "2026-10-16T15:00:00.0000000", "timeZone": "UTC"},
         "location": {"displayName": "Lab"}, "categories": ["Clients", " ", "Mix"],
         "organizer": {"emailAddress": {"name": "Ana", "address": "ana@contoso.example"}},
-        "attendees": [{"type": "required", "status": {"response": "tentativelyAccepted"}, "emailAddress": {"name": "Me", "address": "me@contoso.example"}}],
+        "attendees": [{"type": "required", "status": {"response": "tentativelyAccepted"}, "emailAddress": {"name": "Me", "address": "me@contoso.example"}},
+                      {"type": "resource", "status": {"response": "accepted"}, "emailAddress": {"name": "Harbour room", "address": "harbour@contoso.example"}}],
     });
     let e = event_of(&v).unwrap();
+    // Issue #293: the room stays a resource both ways.
+    assert_eq!(
+        e.attendees.iter().map(|a| (a.cutype.as_str(), a.partstat.as_str())).collect::<Vec<_>>(),
+        [("", "TENTATIVE"), ("RESOURCE", "ACCEPTED")]
+    );
+    assert_eq!(
+        event_json(&e)["attendees"].as_array().unwrap().iter().map(|a| a["type"].clone()).collect::<Vec<_>>(),
+        [json!("required"), json!("resource")]
+    );
     assert_eq!((e.uid.as_str(), e.summary.as_str(), e.location.as_str()), ("uid-1", "Mix review", "Lab"));
     assert_eq!(e.end - e.start, 3600);
     assert!(e.description.contains("stems"));

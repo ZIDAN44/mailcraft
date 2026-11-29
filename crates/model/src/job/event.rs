@@ -141,6 +141,13 @@ pub enum Event {
         to: i64,
         answers: Vec<crate::pim::free_busy::FreeBusyAnswer>,
     },
+    /// The meeting rooms and equipment the account's server lists (issue #293), or why they
+    /// couldn't be had.
+    Rooms {
+        account: String,
+        rooms: Vec<crate::pim::rooms::Room>,
+        error: Option<String>,
+    },
     /// A CalDAV / CardDAV sync's result, to merge.
     DavSynced {
         account: String,

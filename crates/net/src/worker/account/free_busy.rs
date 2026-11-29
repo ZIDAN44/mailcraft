@@ -1,6 +1,7 @@
 //! An account's worker: colleagues' free/busy times (issue #140), for their calendars shared
 //! with it for those alone: Exchange's availability service, on premises or Online; a CalDAV
-//! server's that schedules (issue #242, RFC 6638).
+//! server's that schedules (issue #242, RFC 6638). And the rooms the server lists, whose times
+//! are asked for in the same way (issue #293).
 
 use mailcraft_model::pim::free_busy::FreeBusyAnswer;
 
@@ -29,6 +30,41 @@ impl Worker {
             people.into_iter().map(|email| FreeBusyAnswer { email, error: Some(why.clone()), ..Default::default() }).collect()
         });
         self.sink.emit(Event::FreeBusy { account: self.id(), from, to, answers });
+    }
+
+    /// The meeting rooms and equipment the account's server lists (issue #293), said in
+    /// [`Event::Rooms`]: Exchange's room lists (EWS); a CalDAV server's principals of those
+    /// kinds. Exchange Online through Graph lists its rooms only to an app allowed to read the
+    /// organisation's places (`Place.Read.All`), which MailCraft isn't: none, and why.
+    pub(crate) fn find_rooms(&mut self) {
+        let exchange = self.acc.graph.is_some() || self.acc.ews.is_some();
+        let ready = if exchange { self.connected_for_job().map_err(NetError::No) } else { Ok(()) };
+        let r = ready.and_then(|()| match &self.conn {
+            Some(Conn::Ews(c)) => c.rooms(),
+            Some(Conn::Graph(_)) => Err(NetError::No("Exchange Online lists its rooms only to apps allowed to read its places".into())),
+            _ => self.dav_rooms(),
+        });
+        let (rooms, error) = match r {
+            Ok(rooms) => (mailcraft_model::pim::rooms::tidy(rooms), None),
+            Err(e) => {
+                log::info!("{}: rooms: {e}", self.acc.id);
+                (Vec::new(), Some(e.to_string()))
+            }
+        };
+        self.sink.emit(Event::Rooms { account: self.id(), rooms, error });
+    }
+
+    /// The rooms and equipment the account's calendar server lists (issue #293), found from
+    /// where the user's calendars are.
+    fn dav_rooms(&mut self) -> Result<Vec<mailcraft_model::pim::rooms::Room>> {
+        let pim: mailcraft_model::pim::Pim = self.store.load_account_doc(&self.acc.id, mailcraft_model::pim::PIM_DOC).unwrap_or_default();
+        let Some(home) = pim.caldav_home.filter(|h| !h.is_empty()) else {
+            return Err(NetError::No("this account's calendar server isn't known: its rooms can't be asked for".into()));
+        };
+        let dav = self.dav_client()?;
+        let r = dav.rooms(&home);
+        self.dav_digest = dav.digest();
+        r
     }
 
     /// `people`'s free/busy times from the account's calendar server (issue #242): asked of the

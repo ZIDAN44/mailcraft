@@ -66,6 +66,58 @@ impl Client {
     }
 }
 
+/// Most room lists whose rooms are asked for.
+const ROOM_LISTS_MAX: usize = 20;
+
+impl Client {
+    /// The organisation's meeting rooms (issue #293), as Outlook's Room Finder lists them: the
+    /// rooms of each of its room lists (`GetRoomLists`, then `GetRooms`). None when it keeps no
+    /// room lists; a list that can't be read is passed over.
+    pub fn rooms(&self) -> Result<Vec<mailcraft_model::pim::rooms::Room>> {
+        let doc = self.call("<m:GetRoomLists/>")?;
+        let r = doc.find("GetRoomListsResponse").ok_or_else(|| NetError::Protocol("no answer to GetRoomLists".into()))?;
+        check_message(r)?;
+        let lists: Vec<String> = addresses_in(r.find("RoomLists"), "Address").into_iter().map(|(_, a)| a).take(ROOM_LISTS_MAX).collect();
+        let mut out = Vec::new();
+        for list in lists {
+            let r = self.call(&format!("<m:GetRooms><m:RoomList><t:EmailAddress>{}</t:EmailAddress></m:RoomList></m:GetRooms>", esc(&list)));
+            let rooms = r.and_then(|doc| {
+                let r = doc.find("GetRoomsResponse").ok_or_else(|| NetError::Protocol("no answer to GetRooms".into()))?;
+                check_message(r)?;
+                Ok(addresses_in(r.find("Rooms"), "Id"))
+            });
+            match rooms {
+                Ok(rooms) => {
+                    out.extend(rooms.into_iter().map(|(name, email)| mailcraft_model::pim::rooms::Room { email, name, cutype: "ROOM".into() }))
+                }
+                Err(e) => log::info!("rooms of {list}: {e}"),
+            }
+            if out.len() >= mailcraft_model::pim::rooms::ROOMS_MAX {
+                break;
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// The (name, address) of each `kind` element (an `Address`, a room's `Id`) under `list`: an
+/// Exchange address (`/o=…`) left out, as it can't be written to.
+fn addresses_in(list: Option<&El>, kind: &str) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    if let Some(l) = list {
+        l.all(kind, &mut found);
+    }
+    found
+        .into_iter()
+        .filter_map(|a| {
+            let email = a.text_of("EmailAddress").map(str::trim).filter(|e| e.contains('@') && !e.starts_with('/') && e.len() <= 320)?;
+            let name: String = a.text_of("Name").unwrap_or("").chars().filter(|c| !c.is_control()).take(256).collect();
+            Some((name.trim().to_string(), email.to_string()))
+        })
+        .take(mailcraft_model::pim::rooms::ROOMS_MAX)
+        .collect()
+}
+
 /// Most names kept of the directory's answers on a connection.
 const NAMES_KEPT: usize = 500;
 

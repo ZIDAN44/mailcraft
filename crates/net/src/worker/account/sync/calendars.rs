@@ -244,6 +244,8 @@ impl Worker {
                 Ok(Job::SyncDav { .. }) if !self.auth_failed => due = Some(Instant::now()),
                 // Colleagues' free/busy times, from its calendar server (issue #242).
                 Ok(Job::FreeBusy { people, from, to, .. }) => self.free_busy(people, from, to),
+                // Its rooms (issue #293).
+                Ok(Job::FindRooms { .. }) => self.find_rooms(),
                 // Its mail is on this computer only: the pool keeps that itself.
                 Ok(other) => log::debug!("{}: {other:?} isn't for an account with no mail server", self.acc.id),
                 Err(RecvTimeoutError::Timeout) => due = self.calendars_pass(),

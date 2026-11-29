@@ -2289,3 +2289,9 @@ count	occurrences	次
 	Open the message	打开邮件
 	Flag it in Sent Items to follow up: a reply to it marks it complete	在已发送邮件中为其设置后续标志：收到回复即标记为完成
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	无法读取设置了后续标志的已发送邮件：收到回复也不会标记为完成
+	Rooms…	会议室…
+	The meeting rooms and equipment your server lists	您的服务器列出的会议室和设备
+	Finding rooms…	正在查找会议室…
+	Rooms can't be listed: {why}	无法列出会议室：{why}
+	Your server lists no rooms	您的服务器未列出会议室
+	{name} (equipment)	{name}（设备）

@@ -116,6 +116,22 @@ fn a_meetings_answer_is_the_owners_own() {
     assert_eq!(item("Organizer"), ["ACCEPTED", "DECLINED"]);
 }
 
+/// Issue #293: a meeting's room, which Exchange keeps apart from its guests (`Resources`), is
+/// among them, as a room the server answers for, its answer with it.
+#[test]
+fn a_meetings_room_is_among_its_guests() {
+    let xml = "<t:CalendarItem><t:ItemId Id=\"E1\"/><t:Subject>Planning</t:Subject>\
+         <t:Start>2026-10-16T10:00:00Z</t:Start><t:End>2026-10-16T11:00:00Z</t:End>\
+         <t:RequiredAttendees>\
+         <t:Attendee><t:Mailbox><t:Name>Ana</t:Name><t:EmailAddress>ana@contoso.example</t:EmailAddress></t:Mailbox><t:ResponseType>Accept</t:ResponseType></t:Attendee>\
+         </t:RequiredAttendees><t:Resources>\
+         <t:Attendee><t:Mailbox><t:Name>Harbour room</t:Name><t:EmailAddress>harbour@contoso.example</t:EmailAddress></t:Mailbox><t:ResponseType>Decline</t:ResponseType></t:Attendee>\
+         </t:Resources></t:CalendarItem>";
+    let e = stored_events(vec![parse(xml).find("CalendarItem").unwrap().clone()], "cal", &["riley@contoso.example"]).next().unwrap().event;
+    let got: Vec<(&str, &str, bool)> = e.attendees.iter().map(|a| (a.email.as_str(), a.partstat.as_str(), a.is_room())).collect();
+    assert_eq!(got, [("ana@contoso.example", "ACCEPTED", false), ("harbour@contoso.example", "DECLINED", true)]);
+}
+
 /// Issue #144: a meeting the user organized, with them on its guest list (as Outlook lists the
 /// organizer) and that place given no answer (grommunio gives none; `Unknown`), comes accepted for
 /// them: it was drawn as waiting for their answer, tentative. The organizer's place is accepted

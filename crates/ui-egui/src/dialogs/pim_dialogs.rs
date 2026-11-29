@@ -145,6 +145,9 @@ pub struct EventForm {
     /// waits for, when it waits.
     pub name_asks: Vec<NameAsk>,
     pub names_pending: Option<u64>,
+    /// The addresses (lower case) of the rooms and equipment among its guests as it was opened
+    /// (issue #293).
+    pub rooms: Vec<String>,
     /// The user can change the guests (a new event, or one they organize).
     pub can_invite: bool,
     /// The user was invited and hasn't answered.
@@ -324,6 +327,7 @@ impl EventForm {
                 .collect(),
             needs_reply: e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION"),
             guests: e.attendees.iter().map(written).collect::<Vec<_>>().join(", "),
+            rooms: e.attendees.iter().filter(|a| a.is_room()).map(|a| a.email.to_ascii_lowercase()).collect(),
             can_invite: e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase())),
             can_forward: e.organizer.as_ref().is_some_and(|o| !mine.contains(&o.email.to_ascii_lowercase()))
                 && mailcraft_engine::forwarding_allowed(e),
@@ -649,9 +653,7 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
         });
         reminders::more_rows(ui, t, f);
         showing::show_as_row(ui, t, f);
-        form_row(ui, t, true, Some(Icon::Location), "Location", |ui| {
-            field(ui, &mut f.location, tl!("Add a place"), f32::INFINITY);
-        });
+        guests::location_row(ui, s, t, f, acts);
         online_meeting::row(ui, f, t, acts);
         // Categories colour it in the calendar (Outlook's Categorize on an appointment).
         if !f.all_categories.is_empty() {

@@ -2284,3 +2284,9 @@ count	occurrences	előfordulás
 	Open the message	Üzenet megnyitása
 	Flag it in Sent Items to follow up: a reply to it marks it complete	Megjelölés követésre az Elküldött elemek mappában: egy rá érkező válasz elvégzettként jelöli meg
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Nem sikerült beolvasni a követésre elküldött leveleket. Egy rájuk érkező válasz nem jelöli meg őket elvégzettként.
+	Rooms…	Termek…
+	The meeting rooms and equipment your server lists	A kiszolgáló által kínált tárgyalótermek és eszközök
+	Finding rooms…	Termek keresése…
+	Rooms can't be listed: {why}	A termek nem listázhatók: {why}
+	Your server lists no rooms	A kiszolgáló nem kínál termeket
+	{name} (equipment)	{name} (eszköz)

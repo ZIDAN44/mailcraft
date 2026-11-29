@@ -2284,3 +2284,9 @@ count	occurrences	ocorrências
 	Open the message	Abrir a mensagem
 	Flag it in Sent Items to follow up: a reply to it marks it complete	Sinalizar em Itens enviados para acompanhamento: uma resposta a ela a marca como concluída
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Não foi possível ler os e-mails enviados para acompanhamento: uma resposta não os marcará como concluídos
+	Rooms…	Salas…
+	The meeting rooms and equipment your server lists	As salas de reunião e os equipamentos que seu servidor oferece
+	Finding rooms…	Procurando salas…
+	Rooms can't be listed: {why}	Não é possível listar as salas: {why}
+	Your server lists no rooms	Seu servidor não oferece salas
+	{name} (equipment)	{name} (equipamento)

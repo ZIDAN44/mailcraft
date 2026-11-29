@@ -2283,3 +2283,9 @@ count	occurrences	apariții
 	Open the message	Deschide mesajul
 	Flag it in Sent Items to follow up: a reply to it marks it complete	Semnalizează-l în Elemente trimise pentru urmărire: un răspuns la el îl marchează ca finalizat
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Mailurile trimise pentru urmărire nu au putut fi citite: un răspuns la ele nu le va marca drept finalizate
+	Rooms…	Săli…
+	The meeting rooms and equipment your server lists	Sălile de ședință și echipamentele listate de serverul tău
+	Finding rooms…	Se caută săli…
+	Rooms can't be listed: {why}	Sălile nu pot fi listate: {why}
+	Your server lists no rooms	Serverul tău nu listează nicio sală
+	{name} (equipment)	{name} (echipament)

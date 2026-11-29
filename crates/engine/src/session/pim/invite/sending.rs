@@ -68,9 +68,13 @@ impl Session {
         // that's a guest (a list the user also sends as) is.
         let from = event.organizer.as_ref().and_then(|o| config.identity(&o.email)).map(|i| i.email.clone()).unwrap_or_default();
         let me = config.sender(&from).email;
+        // A room on a calendar server that schedules is the server's to book (issue #293): it's
+        // stored for the server to invite, never mailed.
+        let server_books = self.meeting_route(account, &event.uid) == crate::Route::Wait;
         let to: Vec<EmailAddress> = event
             .attendees
             .iter()
+            .filter(|a| !(server_books && a.is_room()))
             .filter(|a| !a.email.eq_ignore_ascii_case(&me) && !a.email.eq_ignore_ascii_case(&config.email) && addr::is_valid_email(&a.email))
             .map(|a| EmailAddress::new(a.name.clone(), a.email.clone()))
             .collect();

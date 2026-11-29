@@ -208,6 +208,10 @@ pub fn event_of(v: &Value) -> Option<CalEvent> {
                     let mut p = person(x)?;
                     p.partstat = partstat(&x.get("status").map(|st| s(st, "response")).unwrap_or_default()).to_string();
                     p.rsvp = true;
+                    // A room or equipment (issue #293): Graph names it a resource, room or not.
+                    if s(x, "type").eq_ignore_ascii_case("resource") {
+                        p.cutype = "RESOURCE".into();
+                    }
                     Some(p)
                 })
                 .collect()
@@ -273,7 +277,13 @@ pub fn event_json(e: &CalEvent) -> Value {
         "isAllDay": e.all_day,
         "start": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.start)), "timeZone": "UTC"}) } else { date_time(e.start) },
         "end": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.end.max(e.start + 86_400))), "timeZone": "UTC"}) } else { date_time(e.end) },
-        "attendees": e.attendees.iter().map(|a| json!({"type": "required", "emailAddress": {"address": a.email, "name": a.name}})).collect::<Vec<_>>(),
+        // A room or equipment as a resource (issue #293): Exchange books it, and it stays one
+        // when the meeting is changed here.
+        "attendees": e
+            .attendees
+            .iter()
+            .map(|a| json!({"type": if a.is_room() { "resource" } else { "required" }, "emailAddress": {"address": a.email, "name": a.name}}))
+            .collect::<Vec<_>>(),
         "categories": e.categories,
     });
     let reminder = mailcraft_model::ical::reminder_minutes(e);

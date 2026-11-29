@@ -20,19 +20,23 @@ pub(crate) struct Meeting<'a> {
     pub account: &'a str,
     /// Its guests: (name shown, address).
     pub guests: &'a [(String, String)],
+    /// The addresses (lower case) of the rooms and equipment among them (issue #293): their rows
+    /// marked with a place's pin.
+    pub rooms: &'a [String],
     pub start: i64,
     pub end: i64,
     /// The meeting being moved, its own time not taken.
     pub uid: Option<&'a str>,
 }
 
-/// What a row shows: its name, its times taken, the hours worked (`None`: not known), and why
-/// its times aren't there (still coming, or can't be had).
+/// What a row shows: its name, its times taken, the hours worked (`None`: not known), why its
+/// times aren't there (still coming, or can't be had), and whether it's a room's.
 struct Row {
     name: String,
     taken: Vec<(i64, i64, ShowAs)>,
     work: Option<Vec<(i64, i64)>>,
     missing: Option<String>,
+    room: bool,
 }
 
 /// The rows: the user's, then each guest's, over `day0..day1`.
@@ -43,9 +47,10 @@ fn rows(s: &Session, m: &Meeting<'_>, (day0, day1): (i64, i64)) -> Vec<Row> {
         .filter(|it| !it.busy_only && it.show_as != ShowAs::Free && it.status != "CANCELLED" && Some(it.uid.as_str()) != m.uid)
         .map(|it| (it.start, it.end.max(it.start + 60), it.show_as))
         .collect();
-    let mut out = vec![Row { name: tl!("You").to_string(), taken: mine, work: Some(s.work_spans(day0, day1)), missing: None }];
+    let mut out = vec![Row { name: tl!("You").to_string(), taken: mine, work: Some(s.work_spans(day0, day1)), missing: None, room: false }];
     for (name, email) in m.guests {
         let name = if name.is_empty() { email.clone() } else { name.clone() };
+        let room = m.rooms.iter().any(|r| r.eq_ignore_ascii_case(email));
         out.push(match s.guest_times(m.account, email) {
             GuestTimes::Known { busy, work, .. } => Row {
                 name,
@@ -56,9 +61,12 @@ fn rows(s: &Session, m: &Meeting<'_>, (day0, day1): (i64, i64)) -> Vec<Row> {
                     .collect(),
                 work: work.map(|w| w.spans(day0, day1)),
                 missing: None,
+                room,
             },
-            GuestTimes::Asking => Row { name, taken: Vec::new(), work: None, missing: Some(tl!("Asking their server…").to_string()) },
-            GuestTimes::Unknown(why) => Row { name, taken: Vec::new(), work: None, missing: Some(tf!("Their times can't be had: {why}", why = why)) },
+            GuestTimes::Asking => Row { name, taken: Vec::new(), work: None, missing: Some(tl!("Asking their server…").to_string()), room },
+            GuestTimes::Unknown(why) => {
+                Row { name, taken: Vec::new(), work: None, missing: Some(tf!("Their times can't be had: {why}", why = why)), room }
+            }
         });
     }
     out
@@ -105,11 +113,20 @@ pub(crate) fn draw(ui: &mut Ui, s: &Session, t: &Tokens, m: &Meeting<'_>) -> Opt
         p.text(name, mm.align(Align2::LEFT_CENTER), label, theme::regular(crate::sizes::CAPTION), t.faint);
     }
     // Everyone together first, then each row.
-    let names: Vec<String> = std::iter::once(tl!("All together").to_string()).chain(all.iter().map(|r| r.name.clone())).collect();
-    for (k, name) in names.iter().enumerate() {
+    let names: Vec<(String, bool)> =
+        std::iter::once((tl!("All together").to_string(), false)).chain(all.iter().map(|r| (r.name.clone(), r.room))).collect();
+    for (k, (name, room)) in names.iter().enumerate() {
         let y = row_y(k);
         p.line_segment([pos2(rect.min.x, y), pos2(grid.max.x, y)], egui::Stroke::new(1.0, t.border));
-        let text = Rect::from_min_max(pos2(rect.min.x + 4.0, y), pos2(rect.min.x + NAMES_W - 6.0, y + ROW_H));
+        // A room's or equipment's row (issue #293): the place's pin before its name.
+        let indent = if *room {
+            let pin = Rect::from_center_size(pos2(rect.min.x + 11.0, y + ROW_H / 2.0), vec2(14.0, 14.0));
+            crate::icons::paint(&p, mm.rect(pin), crate::icons::Icon::Location, t.dim);
+            18.0
+        } else {
+            0.0
+        };
+        let text = Rect::from_min_max(pos2(rect.min.x + 4.0 + indent, y), pos2(rect.min.x + NAMES_W - 6.0, y + ROW_H));
         let font = if k == 0 { theme::semibold(crate::sizes::CAPTION) } else { theme::regular(crate::sizes::CAPTION) };
         p.with_clip_rect(mm.rect(text)).text(pos2(mm.x(text.min.x), text.center().y), mm.align(Align2::LEFT_CENTER), name, font, t.text);
     }

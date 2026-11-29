@@ -2283,3 +2283,9 @@ count	occurrences	회
 	Open the message	메시지 열기
 	Flag it in Sent Items to follow up: a reply to it marks it complete	보낸 편지함에서 후속 조치 플래그를 지정합니다. 회신이 오면 완료로 표시됩니다
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	후속 조치로 보낸 메일을 읽을 수 없습니다. 회신이 와도 완료로 표시되지 않습니다
+	Rooms…	회의실…
+	The meeting rooms and equipment your server lists	서버에 있는 회의실과 장비
+	Finding rooms…	회의실을 찾는 중…
+	Rooms can't be listed: {why}	회의실 목록을 가져올 수 없습니다: {why}
+	Your server lists no rooms	서버에 회의실이 없습니다
+	{name} (equipment)	{name} (장비)

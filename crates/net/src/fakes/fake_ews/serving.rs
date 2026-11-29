@@ -393,7 +393,9 @@ fn newer_id(op: &El) -> Option<String> {
 /// operation), or, for automatic replies and reminders, its parts as they are.
 fn envelope(name: &str, parts: &[String]) -> String {
     // Answers whose result and response code are on the answer itself, not in response messages.
-    let reminders = ["GetReminders", "PerformReminderAction", "GetInboxRules", "UpdateInboxRules"].iter().any(|n| name.starts_with(n));
+    let reminders = ["GetReminders", "PerformReminderAction", "GetInboxRules", "UpdateInboxRules", "GetRoomLists", "GetRooms"]
+        .iter()
+        .any(|n| name.starts_with(n));
     let class = if !reminders {
         String::new()
     } else if parts.concat().contains(">NoError<") {

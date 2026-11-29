@@ -2297,3 +2297,9 @@ count	occurrences	wystąpieniach
 	Open the message	Otwórz wiadomość
 	Flag it in Sent Items to follow up: a reply to it marks it complete	Oznacz w folderze Wysłane do monitorowania: odpowiedź na wiadomość oznacza ją jako ukończoną
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Nie udało się odczytać poczty wysłanej do monitorowania: odpowiedź nie oznaczy jej jako ukończonej
+	Rooms…	Sale…
+	The meeting rooms and equipment your server lists	Sale konferencyjne i sprzęt udostępniane przez serwer
+	Finding rooms…	Wyszukiwanie sal…
+	Rooms can't be listed: {why}	Nie można wyświetlić sal: {why}
+	Your server lists no rooms	Serwer nie udostępnia żadnych sal
+	{name} (equipment)	{name} (sprzęt)

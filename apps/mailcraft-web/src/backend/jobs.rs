@@ -105,6 +105,11 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
                 .collect();
             emit(sh, Event::FreeBusy { account: id.to_string(), from, to, answers })
         }
+        // Meeting rooms (issue #293) are a calendar server's or Exchange's to list: the browser's
+        // JMAP accounts have none (the engine doesn't ask them).
+        Job::FindRooms { .. } => {
+            emit(sh, Event::Rooms { account: id.to_string(), rooms: Vec::new(), error: Some("this account's server lists no rooms".into()) })
+        }
         // Mail past what's kept (issue #4).
         Job::SearchServer { folders, query, search, .. } => search_server(sh, id, &folders, query, search).await,
         Job::MoreMail { folder, more, .. } => {

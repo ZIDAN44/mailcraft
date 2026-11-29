@@ -94,6 +94,21 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
         })
         .params(r#"{"attendees": "a@x, Name <b@y>", "start": "YYYY-MM-DDTHH:MM" (from then on), "minutes": number, "account"?: string, "uid"?: string (the meeting being moved: its own time isn't taken)}"#),
+        // Issue #293: the rooms and equipment the account's server lists, to invite as guests.
+        CommandSpec::new("event.rooms", "Rooms", "Calendar › Event", |s, v| {
+            let account = account_param(s, v)?;
+            if !s.lists_rooms(&account) {
+                return Err(CmdError::Disabled("this account's server lists no rooms".into()));
+            }
+            s.want_rooms(&account);
+            let listed = |rooms: &[mailcraft_model::pim::rooms::Room]| serde_json::to_value(rooms).unwrap_or_default();
+            Ok(match s.rooms_of(&account) {
+                crate::RoomsState::Asking => json!({"account": account, "asking": true}),
+                crate::RoomsState::Known(rooms) => json!({"account": account, "rooms": listed(rooms)}),
+                crate::RoomsState::Failed(why) => json!({"account": account, "error": why}),
+            })
+        })
+        .params(r#"{"account"?: string} (asks its server; call again for what came; a room's address invited in "attendees" goes as a room)"#),
         CommandSpec::new("calendar.freeLength", "Meeting length", "Calendar › Home", |s, v| {
             let m = p::u64(v, "minutes").filter(|m| (15..=1440).contains(m)).ok_or_else(|| CmdError::Params("`minutes` is 15 to 1440".into()))?;
             s.prefs.free_time_minutes = u16::try_from(m).unwrap_or(30);

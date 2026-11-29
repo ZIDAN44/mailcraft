@@ -176,10 +176,15 @@ fn appointment(it: &El, original: Option<i64>) -> Option<CalEvent> {
     let description = if html { mailcraft_mime::html_to_text(&content) } else { content };
     let organizer = it.child("Organizer").and_then(person);
     let mut attendees = Vec::new();
-    for list in ["RequiredAttendees", "OptionalAttendees"] {
+    // Its rooms and equipment too (issue #293), which Exchange keeps apart, as guests the server
+    // answers for.
+    for list in ["RequiredAttendees", "OptionalAttendees", "Resources"] {
         if let Some(l) = it.child(list) {
             for a in l.children("Attendee").take(500) {
                 if let Some(mut p) = person(a) {
+                    if list == "Resources" {
+                        p.cutype = "RESOURCE".into();
+                    }
                     // The organizer among the guests (Outlook lists them) attends their own
                     // meeting, whatever answer the server gives that place (issue #144).
                     let organizes = organizer.as_ref().is_some_and(|o| o.email.eq_ignore_ascii_case(&p.email));

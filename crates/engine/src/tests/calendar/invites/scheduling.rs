@@ -117,6 +117,48 @@ fn the_users_meeting_is_mailed_once_the_server_has_it() {
     assert!(mail.len() == 1 && mail[0].0 == "CANCEL" && mail[0].1.contains("SEQUENCE:4"), "{mail:?}");
 }
 
+/// Issue #293: a room on the server that schedules is the server's to book. MailCraft mails the
+/// people once the server has the meeting, never the room, and the room's booking (the server's
+/// `SCHEDULE-STATUS` on its line, as Nextcloud and Stalwart write it) isn't taken for the people
+/// having been invited.
+#[test]
+fn a_room_is_booked_by_the_server_and_never_mailed() {
+    const ROOM: &str = "harbour@studio.example";
+    let (mut s, id) = imap_session("sched-room");
+    synced(&mut s, &id, true, Vec::new(), Vec::new(), Vec::new());
+    let room = mailcraft_model::pim::rooms::Room { email: ROOM.into(), name: "Harbour room".into(), cutype: "ROOM".into() };
+    s.apply(Event::Rooms { account: id.clone(), rooms: vec![room], error: None });
+    s.take_jobs();
+    let guests = format!("Ann <{ANN}>, Harbour room <{ROOM}>");
+    let made = s.run("event.create", &json!({"account": id, "summary": "Planning", "start": "2026-11-10T10:00", "attendees": guests})).unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    // Stored as the sync stores the user's meeting (`SCHEDULE-AGENT=CLIENT`), then booked.
+    let booked = |e: &mut CalEvent| {
+        e.client_scheduled = true;
+        if let Some(a) = e.attendees.iter_mut().find(|a| a.email == ROOM) {
+            a.partstat = "ACCEPTED".into();
+        }
+    };
+    let server = as_stored(&s, &id, &uid, booked);
+    let written = ical::write_for_server(std::slice::from_ref(&server.event), NOW).replace("\r\n ", "");
+    // The server's copy as it keeps it: the room booked by it.
+    let kept = written.replace("ATTENDEE;CUTYPE=ROOM;", "ATTENDEE;CUTYPE=ROOM;SCHEDULE-STATUS=2.0;");
+    let read = ical::parse(&kept, 0).events.remove(0);
+    assert!(read.client_scheduled && !read.server_delivered, "{kept}");
+    let mine = account_parts(&s, &id, &uid)[0].clone();
+    let pushed = StoredEvent { href: server.href.clone(), etag: server.etag.clone(), dirty: false, ..mine };
+    synced(&mut s, &id, true, vec![pushed], vec![StoredEvent { event: read, ..server }], Vec::new());
+    let to: Vec<Vec<String>> = s
+        .take_jobs()
+        .into_iter()
+        .filter_map(|j| match j {
+            Job::Send { recipients, .. } => Some(recipients),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(to, [vec![ANN.to_string()]], "Ann alone, by mail");
+}
+
 /// Called off before the server had it: the guests, never invited, hear nothing. And a server
 /// that delivered the invitations itself after all (it says so: `SCHEDULE-STATUS`), though
 /// asked not to: MailCraft doesn't send them again.

@@ -2284,3 +2284,9 @@ count	occurrences	kez
 	Open the message	İletiyi aç
 	Flag it in Sent Items to follow up: a reply to it marks it complete	Takip için Gönderilmiş Öğeler'de bayrakla: buna gelen bir yanıt onu tamamlandı olarak işaretler
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Takip için gönderilen postalar okunamadı: bunlara gelen bir yanıt onları tamamlandı olarak işaretlemeyecek
+	Rooms…	Odalar…
+	The meeting rooms and equipment your server lists	Sunucunuzun sunduğu toplantı odaları ve ekipmanlar
+	Finding rooms…	Odalar aranıyor…
+	Rooms can't be listed: {why}	Odalar listelenemiyor: {why}
+	Your server lists no rooms	Sunucunuz hiç oda sunmuyor
+	{name} (equipment)	{name} (ekipman)

@@ -157,3 +157,25 @@ fn real_ews_meeting_answers_go_as_the_servers() {
         std::panic::resume_unwind(e);
     }
 }
+
+/// Issue #293: the organisation's rooms, from its room lists, and a room's free/busy times, run
+/// by hand with `MAILCRAFT_REAL_EWS` and `MAILCRAFT_REAL_EWS_ROOM="<room's address>"` (grommunio:
+/// a user with `displaytypeex=7` in a mailing list, `setup/grommunio.sh` makes `harbour@gro.test`
+/// in `rooms@gro.test`): the room is listed as one, and its times can be asked for as a guest's.
+#[test]
+#[ignore = "needs a real Exchange server with a room list in MAILCRAFT_REAL_EWS and MAILCRAFT_REAL_EWS_ROOM"]
+fn real_ews_rooms_are_listed() {
+    let (Ok(v), Ok(room)) = (std::env::var("MAILCRAFT_REAL_EWS"), std::env::var("MAILCRAFT_REAL_EWS_ROOM")) else {
+        eprintln!("MAILCRAFT_REAL_EWS or MAILCRAFT_REAL_EWS_ROOM isn't set: skipped");
+        return;
+    };
+    let p: Vec<&str> = v.split_whitespace().collect();
+    let [url, user, password] = p.as_slice() else { panic!("MAILCRAFT_REAL_EWS: url user password") };
+    let c = Client::connect(url, user, password, user).unwrap();
+    let rooms = c.rooms().unwrap();
+    eprintln!("rooms: {rooms:?}");
+    assert!(rooms.iter().any(|r| r.email.eq_ignore_ascii_case(&room) && r.cutype == "ROOM" && !r.name.is_empty()), "{rooms:?}");
+    let answers = c.availability(std::slice::from_ref(&room), 1_796_000_000, 1_796_000_000 + 7 * 86_400).unwrap();
+    eprintln!("its times: {answers:?}");
+    assert_eq!(answers.first().map(|a| a.error.clone()), Some(None), "{answers:?}");
+}

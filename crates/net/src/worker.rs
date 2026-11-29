@@ -154,6 +154,7 @@ fn between_folders(j: &Job) -> bool {
             | Job::ExpandGroups { .. }
             | Job::ReadShared { .. }
             | Job::FreeBusy { .. }
+            | Job::FindRooms { .. }
     )
 }
 

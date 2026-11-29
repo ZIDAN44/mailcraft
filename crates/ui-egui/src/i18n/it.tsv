@@ -2283,3 +2283,9 @@ count	occurrences	ripetizioni
 	Open the message	Apri il messaggio
 	Flag it in Sent Items to follow up: a reply to it marks it complete	Contrassegnalo in Posta inviata per il completamento: una risposta lo segna come completato
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Non è stato possibile leggere la posta inviata da completare: una risposta non la segnerà come completata
+	Rooms…	Sale…
+	The meeting rooms and equipment your server lists	Le sale riunioni e le attrezzature che il tuo server elenca
+	Finding rooms…	Ricerca delle sale…
+	Rooms can't be listed: {why}	Impossibile elencare le sale: {why}
+	Your server lists no rooms	Il tuo server non elenca sale
+	{name} (equipment)	{name} (attrezzatura)

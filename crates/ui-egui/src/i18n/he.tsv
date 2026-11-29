@@ -2279,3 +2279,9 @@ count	occurrences	פעמים
 	Open the message	פתח את ההודעה
 	Flag it in Sent Items to follow up: a reply to it marks it complete	סמן אותו בפריטים שנשלחו למעקב: תשובה אליו מסמנת אותו כהושלם
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	לא ניתן היה לקרוא את הדואר שנשלח למעקב: תשובה אליו לא תסמן אותו כהושלם
+	Rooms…	חדרים…
+	The meeting rooms and equipment your server lists	חדרי הישיבות והציוד שהשרת שלך מציע
+	Finding rooms…	מחפשים חדרים…
+	Rooms can't be listed: {why}	אי אפשר להציג את החדרים: {why}
+	Your server lists no rooms	השרת שלך לא מציע חדרים
+	{name} (equipment)	{name} (ציוד)

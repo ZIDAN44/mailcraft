@@ -180,6 +180,10 @@ pub enum Job {
     /// Ask the server when these people's calendars are taken, between `from` and `to` (issue
     /// #140, Exchange's availability service); answered by [`Event::FreeBusy`].
     FreeBusy { account: String, people: Vec<String>, from: i64, to: i64 },
+    /// Ask the account's server for the meeting rooms and equipment it lists (issue #293: a
+    /// CalDAV server's principals of those kinds, Exchange's room lists); answered by
+    /// [`Event::Rooms`].
+    FindRooms { account: String },
     /// Ask the user, in the browser, to let an Exchange Online account search its organisation's
     /// directory (issue #9: a sign-in of its own, for the directory's permissions alone); answered
     /// by [`Event::DirectoryAllowed`].
@@ -384,6 +388,7 @@ impl Job {
             | Job::FetchPhoto { account, .. }
             | Job::ExpandGroups { account, .. }
             | Job::FreeBusy { account, .. }
+            | Job::FindRooms { account }
             | Job::FetchCalendar { account, .. }
             | Job::ImportPst { account, .. }
             | Job::FileMessages { account, .. }

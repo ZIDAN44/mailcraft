@@ -6,6 +6,9 @@
 
 use super::*;
 
+mod rooms;
+pub use rooms::{RoomsKnown, RoomsState};
+
 /// How long a list of people found stays fresh, in seconds.
 pub const FOUND_FOR: i64 = 300;
 /// How long "no one found" (or a failed search) stays fresh, in seconds.
@@ -38,6 +41,8 @@ pub struct Directory {
     /// The job title and department the directory gave each address (lower case) it found
     /// (issue #213), for the Address Book's columns.
     pub details: HashMap<String, (String, String)>,
+    /// The rooms and equipment each account's server listed (issue #293), by account.
+    pub rooms: HashMap<String, RoomsKnown>,
 }
 
 /// A search as it's kept and sent: trimmed, lower case.
@@ -247,6 +252,7 @@ impl Session {
     /// account's address books again.
     pub fn refresh_directory(&mut self) -> CmdResult {
         self.directory.answers.clear();
+        self.directory.rooms.clear();
         self.directory.rev = self.directory.rev.wrapping_add(1);
         let exchange: Vec<String> =
             self.accounts.iter().filter(|a| a.config.ews.is_some() || a.config.graph.is_some()).map(|a| a.config.id.clone()).collect();

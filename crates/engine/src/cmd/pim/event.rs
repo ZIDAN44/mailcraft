@@ -61,9 +61,13 @@ pub(crate) fn event_from(s: &Session, v: &Value, mut e: mailcraft_model::ical::C
             .take(200)
             .map(|a| {
                 let known = before.iter().find(|b| b.email.eq_ignore_ascii_case(&a.email));
+                // A room or equipment stays one; one a server listed is invited as one (issue
+                // #293), for that server to answer for it.
+                let cutype = known.map(|k| k.cutype.clone()).filter(|c| !c.is_empty()).or_else(|| s.room_kind(&a.email).map(str::to_string));
                 mailcraft_model::ical::Attendee {
                     partstat: known.map_or_else(|| "NEEDS-ACTION".to_string(), |k| k.partstat.clone()),
                     rsvp: known.is_none_or(|k| k.rsvp),
+                    cutype: cutype.unwrap_or_default(),
                     email: a.email,
                     name: a.name,
                     ..Default::default()

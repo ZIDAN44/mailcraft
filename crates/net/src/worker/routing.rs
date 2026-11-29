@@ -209,6 +209,9 @@ impl Pool {
                     .collect();
                 self.sink.emit(Event::FreeBusy { account, from, to, answers });
             }
+            Job::FindRooms { account } if !running => {
+                self.sink.emit(Event::Rooms { account, rooms: Vec::new(), error: Some(OFFLINE.into()) });
+            }
             job => return Some(job),
         }
         None

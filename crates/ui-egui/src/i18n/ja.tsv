@@ -2280,3 +2280,9 @@ count	occurrences	回
 	Open the message	メッセージを開く
 	Flag it in Sent Items to follow up: a reply to it marks it complete	送信済みアイテムでフラグを設定します。返信が届くと完了になります
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	フラグを設定して送信したメールを読み込めませんでした。返信が届いても完了になりません
+	Rooms…	会議室…
+	The meeting rooms and equipment your server lists	サーバーにある会議室と備品
+	Finding rooms…	会議室を探しています…
+	Rooms can't be listed: {why}	会議室を一覧表示できません: {why}
+	Your server lists no rooms	サーバーに会議室がありません
+	{name} (equipment)	{name} (備品)

@@ -148,6 +148,8 @@ pub struct Data {
     /// A server whose directory answers name each mailbox by its alias (the address's user part,
     /// issue #9): the full name is only in the contact, when one is asked for.
     pub directory_aliases: bool,
+    /// Room lists (issue #293): each one's name and address, and its rooms' (name, address).
+    pub room_lists: Vec<(String, String, Vec<(String, String)>)>,
     /// People's photos (issue #223): (address, the picture's bytes).
     pub photos: Vec<(String, Vec<u8>)>,
     /// The `User-Agent` of each request.
@@ -263,6 +265,7 @@ impl Default for Data {
             directory_titles: Vec::new(),
             groups: Vec::new(),
             directory_aliases: false,
+            room_lists: Vec::new(),
             photos: Vec::new(),
             agents: Vec::new(),
             only_agent: None,
@@ -563,6 +566,9 @@ impl Data {
             "ResolveNames" => vec![self.resolve_mailbox(op)],
             "FindFolder" => self.find_folder(op),
             "ExpandDL" => vec![self.expand_group(op)],
+            // Room lists and their rooms (issue #293), as Outlook's Room Finder asks.
+            "GetRoomLists" => vec![self.room_lists_answer()],
+            "GetRooms" => vec![self.rooms_answer(op)],
             "FindItem" => self.find_item(op),
             "GetItem" => self.get_item(op),
             "CreateItem" => self.create_item(op),

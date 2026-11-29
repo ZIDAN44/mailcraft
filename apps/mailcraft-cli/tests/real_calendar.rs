@@ -25,6 +25,10 @@ mod ews_groups;
 #[path = "real_calendar/scheduling.rs"]
 mod scheduling;
 
+/// Meeting rooms on a CalDAV server that schedules (issue #293).
+#[path = "real_calendar/rooms.rs"]
+mod rooms;
+
 /// Tasks in a CalDAV server's task lists.
 #[path = "real_calendar/tasks.rs"]
 mod tasks;

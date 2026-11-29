@@ -363,3 +363,37 @@ fn the_worker_answers_a_photo_asked_at_once() {
     assert_eq!((account.as_str(), email.as_str(), error), ("a1", "alice.moreno@contoso.example", None));
     assert_eq!(got, Some(photo));
 }
+
+/// Issue #293: the organisation's rooms, as Outlook's Room Finder lists them: each room list's
+/// rooms, an Exchange-only address left out, names without controls; a server with no room lists
+/// has none.
+#[test]
+fn rooms_come_from_the_room_lists() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.room_lists = vec![
+        (
+            "Head office".into(),
+            "head-office@contoso.example".into(),
+            vec![
+                ("Harbour room".into(), "harbour@contoso.example".into()),
+                ("Loft".into(), "loft@contoso.example".into()),
+                ("Legacy".into(), "/o=Contoso/cn=Recipients/cn=legacy".into()),
+            ],
+        ),
+        ("Annex <&>".into(), "annex@contoso.example".into(), vec![("Garden\u{7} room".into(), "garden@contoso.example".into())]),
+    ];
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let got: Vec<(String, String, String)> = c.rooms().unwrap().into_iter().map(|r| (r.name, r.email, r.cutype)).collect();
+    assert_eq!(
+        got,
+        [
+            ("Harbour room".into(), "harbour@contoso.example".into(), "ROOM".into()),
+            ("Loft".into(), "loft@contoso.example".into(), "ROOM".into()),
+            ("Garden room".into(), "garden@contoso.example".into(), "ROOM".into()),
+        ]
+    );
+    server.data.lock().unwrap().room_lists.clear();
+    assert!(c.rooms().unwrap().is_empty());
+}
