@@ -190,7 +190,14 @@ impl Session {
                 }
             }
         }
-        let Some(next) = self.todo.stale.pop_first() else { return false };
+        // A folder whose marks are still being written is read once they're on disk, as the
+        // window reads no such folder (`Store::marks_waiting_for`): reading it now held the frame
+        // up to ten seconds for them on a slow disk, then read the folder as it was, a message
+        // just marked complete back on the list.
+        let store = self.store.clone();
+        let waiting = |k: &(String, String)| store.as_ref().is_some_and(|s| s.marks_waiting_for(&k.0, Some(&k.1)));
+        let Some(next) = self.todo.stale.iter().find(|k| !waiting(k)).cloned() else { return !self.todo.stale.is_empty() };
+        self.todo.stale.remove(&next);
         // A folder's flagged mail with a reminder in it, read or gone (gap 9): the Reminders
         // window works its list out again at once, not at its next look.
         let reminds = |s: &Session, list: &[SharedSummary]| list.iter().any(|m| s.message_reminder(m).is_some());
