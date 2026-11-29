@@ -54,12 +54,7 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
         };
         let r = in_calendar(c, &e.calendar, || {
             if let Some(occurrence) = &occurrence {
-                let updates = event_updates(&e.event, &fields);
-                c.call_one(&format!(
-                    "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\" SendMeetingInvitationsOrCancellations=\"SendToNone\"><m:ItemChanges>\
-                     <t:ItemChange>{occurrence}<t:Updates>{updates}</t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>"
-                ))
-                .map(|m| id_and_key(m.find("ItemId")))
+                update(c, occurrence, &e.event, &fields)
             } else if e.href.is_empty() {
                 let body: String = fields.iter().map(|(_, x)| x.as_str()).collect();
                 c.call_one(&format!(
@@ -69,16 +64,8 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                 ))
                 .map(|m| id_and_key(m.find("ItemId")))
             } else {
-                let updates = event_updates(&e.event, &fields);
-                c.call_one(&format!(
-                    "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\" SendMeetingInvitationsOrCancellations=\"SendToNone\"><m:ItemChanges>\
-                     <t:ItemChange><t:ItemId Id=\"{}\"/><t:Updates>{updates}</t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>",
-                    esc(&e.href)
-                ))
-                .map(|m| {
-                    let (id, key) = id_and_key(m.find("ItemId"));
-                    (if id.is_empty() { e.href.clone() } else { id }, key)
-                })
+                update(c, &format!("<t:ItemId Id=\"{}\"/>", esc(&e.href)), &e.event, &fields)
+                    .map(|(id, key)| (if id.is_empty() { e.href.clone() } else { id }, key))
             }
         });
         match r {
@@ -90,9 +77,55 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                 event: e.event.clone(),
                 dirty: false,
             }),
+            // A field the server won't let be set on this item: sent again, it's refused again,
+            // at every sync (issue #312). The server's copy, read again in this sync, is kept,
+            // and that's said once.
+            Err(x) if crate::ews::property_refused(&x) => {
+                out.refused.push(e.event.uid.clone());
+                out.errors.push(format!("{}: {x}; the server's copy is kept", e.event.summary));
+            }
             Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
         }
     }
+}
+
+/// Change the appointment `target` (its `ItemId`, or an `OccurrenceItemId`) to `e`: only the
+/// fields its copy on the server doesn't have as they are here, as Outlook writes only what was
+/// changed. Every field went, those not changed too: an answer or a reminder set here rewrote the
+/// series' rule and times, which Exchange won't let be set on some items (issue #312), and a rule
+/// set again makes the series anew, without its changed occurrences (grommunio). The
+/// server's copy can't be read: every field, as before. Nothing to change: nothing sent. Its id
+/// and change key.
+fn update(c: &Client, target: &str, e: &CalEvent, fields: &[(&'static str, String)]) -> Result<(String, String)> {
+    let theirs = server_copy(c, target);
+    let (updates, names) = event_updates(e, fields, theirs.as_ref().and_then(|t| appointment(t, None)).as_ref());
+    if names.is_empty() {
+        return Ok(id_and_key(theirs.as_ref().and_then(|t| t.child("ItemId"))));
+    }
+    c.call_one(&format!(
+        "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\" SendMeetingInvitationsOrCancellations=\"SendToNone\"><m:ItemChanges>\
+         <t:ItemChange>{target}<t:Updates>{updates}</t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>"
+    ))
+    .map(|m| id_and_key(m.find("ItemId")))
+    .inspect_err(|x| {
+        // What kind of item, and what was sent: the notice says the appointment's title alone.
+        let kind = theirs.as_ref().and_then(|t| t.text_of("CalendarItemType")).map_or("unknown", str::trim);
+        log::warn!("an appointment's change not sent (a {kind} item; sent {}): {x}", names.join(", "));
+    })
+}
+
+/// The appointment `target` as the server has it now (its fields as a sync reads them); `None`
+/// when it won't give it.
+fn server_copy(c: &Client, target: &str) -> Option<El> {
+    let m = c
+        .call_one(&format!(
+            "<m:GetItem><m:ItemShape><t:BaseShape>AllProperties</t:BaseShape><t:BodyType>Text</t:BodyType>\
+             <t:AdditionalProperties>{}</t:AdditionalProperties></m:ItemShape><m:ItemIds>{target}</m:ItemIds></m:GetItem>",
+            reading::RECURRENCE
+        ))
+        .inspect_err(|x| log::info!("an appointment's copy on the server not read before changing it: {x}"))
+        .ok()?;
+    m.kids.into_iter().find(|k| k.name == "Items")?.kids.into_iter().find(|k| k.name == "CalendarItem")
 }
 
 /// The occurrence `at` of the series `e` belongs to, as Exchange names it: the series' item and
@@ -106,25 +139,31 @@ fn occurrence_of_series(pim: &Pim, e: &StoredEvent, at: i64) -> Option<String> {
     Some(format!("<t:OccurrenceItemId RecurringMasterId=\"{}\" InstanceIndex=\"{n}\"/>", esc(&master.href)))
 }
 
-/// An appointment's changes, field by field. One that stopped repeating has its rule deleted; a
-/// changed occurrence of a series (issue #204) has none of its own to delete, and isn't asked
-/// to: the server could refuse the change for it.
-pub(super) fn event_updates(e: &CalEvent, fields: &[(&str, String)]) -> String {
-    let mut updates: String = fields
-        .iter()
-        .map(|(name, x)| {
-            let uri = if matches!(*name, "Subject" | "Sensitivity" | "Body" | "Categories" | "ReminderIsSet" | "ReminderMinutesBeforeStart") {
-                format!("item:{name}")
-            } else {
-                format!("calendar:{name}")
-            };
-            format!("<t:SetItemField><t:FieldURI FieldURI=\"{uri}\"/><t:CalendarItem>{x}</t:CalendarItem></t:SetItemField>")
-        })
-        .collect();
-    if e.rrule.is_none() && e.recurrence_id.is_none() {
-        updates.push_str("<t:DeleteItemField><t:FieldURI FieldURI=\"calendar:Recurrence\"/></t:DeleteItemField>");
+/// An appointment's changes, field by field, and the fields' names: those `theirs` (the server's
+/// copy, when it was read) hasn't as `fields` has them, else all. One that stopped repeating has
+/// its rule deleted; a changed occurrence of a series (issue #204) has none of its own to
+/// delete, and isn't asked to: the server could refuse the change for it.
+pub(super) fn event_updates(e: &CalEvent, fields: &[(&'static str, String)], theirs: Option<&CalEvent>) -> (String, Vec<&'static str>) {
+    let now = theirs.map(event_fields);
+    let mut names = Vec::new();
+    let mut updates = String::new();
+    for (name, x) in fields {
+        if now.as_ref().is_some_and(|now| now.iter().any(|(n, y)| n == name && y == x)) {
+            continue;
+        }
+        let uri = if matches!(*name, "Subject" | "Sensitivity" | "Body" | "Categories" | "ReminderIsSet" | "ReminderMinutesBeforeStart") {
+            format!("item:{name}")
+        } else {
+            format!("calendar:{name}")
+        };
+        updates.push_str(&format!("<t:SetItemField><t:FieldURI FieldURI=\"{uri}\"/><t:CalendarItem>{x}</t:CalendarItem></t:SetItemField>"));
+        names.push(*name);
     }
-    updates
+    if e.rrule.is_none() && e.recurrence_id.is_none() && theirs.is_none_or(|t| t.rrule.is_some()) {
+        updates.push_str("<t:DeleteItemField><t:FieldURI FieldURI=\"calendar:Recurrence\"/></t:DeleteItemField>");
+        names.push("Recurrence");
+    }
+    (updates, names)
 }
 
 /// The contacts made or changed here, made again: a contact's addresses and numbers are

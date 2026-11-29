@@ -73,3 +73,24 @@ fn a_merge_keeps_one_of_each_part() {
     s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync(served(3), Vec::new())) });
     assert_eq!(summaries(&s), ["Meeting 0, here", "Meeting 1", "Meeting 2"]);
 }
+
+/// Issue #312: one occurrence changed here, the change refused for good (Exchange keeping a
+/// field of it for itself): the series as the server has it comes back, and that occurrence
+/// with it. Made here and never stored, the changed occurrence stayed, as if stored, for good.
+#[test]
+fn an_occurrence_changed_here_and_refused_gives_way_to_the_series() {
+    let mut s = Session::open(Some(temp("dav-merge-refused-occurrence")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let id = s.run("account.add", &json!({"email": "ana@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let mut weekly = served(1);
+    weekly[0].event.rrule = Some("FREQ=WEEKLY".into());
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync(weekly.clone(), Vec::new())) });
+    let at = NOW + 7 * 86_400;
+    s.run("event.update", &json!({"uid": "e0@dav.example.org", "occurrence": at, "summary": "Meeting 0, that week"})).unwrap();
+    let parts = |s: &Session| s.pim[&id].events.iter().map(|e| (e.event.recurrence_id, e.dirty)).collect::<Vec<_>>();
+    assert_eq!(parts(&s), [(None, false), (Some(at), true)]);
+    let mut refused = sync(weekly, Vec::new());
+    refused.refused = vec!["e0@dav.example.org".into()];
+    refused.errors = vec!["Meeting 0, that week: the server refused: Set action is invalid for property.; the server's copy is kept".into()];
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(refused) });
+    assert_eq!(parts(&s), [(None, false)], "the series as the server has it");
+}

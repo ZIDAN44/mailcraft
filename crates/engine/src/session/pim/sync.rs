@@ -51,6 +51,14 @@ impl Session {
         for e in p.events.iter_mut().filter(|e| refused.contains(e.event.uid.as_str())) {
             e.dirty = false;
         }
+        // A changed occurrence made here that the server never stored (Exchange refusing a field
+        // of it, issue #312): no copy of it comes back, and it stayed, as if stored, for good.
+        p.events.retain(|e| {
+            !(refused.contains(e.event.uid.as_str())
+                && e.href.is_empty()
+                && e.event.recurrence_id.is_some()
+                && mailcraft_model::pim::is_server_calendar(&e.calendar))
+        });
         // What was stored: its address and version, and no longer to send (unless it changed
         // again meanwhile).
         for x in &sync.pushed_events {

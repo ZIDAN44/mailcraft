@@ -12,6 +12,10 @@ on GitHub.
 
 *What testers meet with 0.43.*
 
+### Fixed
+
+- On Exchange, a change to an appointment made in MailCraft goes as what you changed, as Outlook writes it (#312): every field went, its repeating and times too, which Exchange refused for some ("Set action is invalid for property.", sent again and refused at every start), and a repeating meeting written so lost the occurrences moved or changed in it. A change Exchange still refuses is said once, naming what it refused, and Exchange's copy is kept. Tried on grommunio.
+
 ## 0.43.0 - 2026-11-28
 
 *A more polished look: the system's own interface font, and what testers met with 0.42.*

@@ -169,6 +169,12 @@ pub struct Data {
     pub refused_fields: Vec<String>,
     /// Requests refused for a field (`schema.rs`), by the field.
     pub field_refusals: Vec<String>,
+    /// Fields (`calendar:Recurrence`) it won't let be set on its appointments, as Exchange keeps
+    /// some for itself on some items: a change setting one is refused (`ErrorInvalidPropertySet`,
+    /// naming it). A changed occurrence's rule is refused so whatever this holds (issue #312).
+    pub unsettable: Vec<String>,
+    /// The fields each change of an appointment set or took off, in order.
+    pub appointment_changes: Vec<Vec<String>>,
     /// The mailbox's limits, in KB (where it can't send, can't receive, and is warned), said on
     /// its root folder, with every folder's size; `None`: neither said (issue #143).
     pub quota_kb: Option<[i64; 3]>,
@@ -254,6 +260,8 @@ impl Default for Data {
             schema_refusals: 0,
             refused_fields: Vec::new(),
             field_refusals: Vec::new(),
+            unsettable: Vec::new(),
+            appointment_changes: Vec::new(),
             quota_kb: None,
             rules: Vec::new(),
             outlook_rules: false,

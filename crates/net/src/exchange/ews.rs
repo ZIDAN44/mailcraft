@@ -352,6 +352,16 @@ pub(crate) fn no_such_id(e: &NetError) -> bool {
     matches!(e, NetError::No(m) if m.starts_with(NO_SUCH_ID))
 }
 
+/// The code of a refusal to set a field on an item (one the server keeps for itself there, as a
+/// changed occurrence's rule), kept in what it says with the field the server names
+/// ([`check_message`]): sent again, it's refused again (issue #312).
+pub(crate) const PROPERTY_REFUSED: &str = "ErrorInvalidPropertySet";
+
+/// Whether a refusal was of a field that can't be set on that item ([`PROPERTY_REFUSED`]).
+pub(crate) fn property_refused(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if m.contains(PROPERTY_REFUSED))
+}
+
 /// What a `…ResponseMessage` said.
 pub(crate) fn check_message(m: &El) -> Result<()> {
     match m.attr("ResponseClass") {
@@ -363,6 +373,15 @@ pub(crate) fn check_message(m: &El) -> Result<()> {
                 _ if code.starts_with(INVALID_ID) => NetError::No(format!("{NO_SUCH_ID} ({text})")),
                 // Refused for want of rights: said as the server says it, its code kept ([`denied`]).
                 DENIED if !text.contains(DENIED) => NetError::No(format!("{text} ({DENIED})")),
+                // A field that can't be set: which one, as the server names it (its answer's
+                // `MessageXml`), and the code ([`property_refused`]). "Set action is invalid for
+                // property." alone said nothing of which (issue #312).
+                PROPERTY_REFUSED => {
+                    let field = m.find("MessageXml").and_then(|x| x.find("FieldURI")).and_then(|f| f.attr("FieldURI"));
+                    let field: String = field.unwrap_or("").chars().filter(|c| c.is_ascii_alphanumeric() || *c == ':').take(80).collect();
+                    let text = text.trim();
+                    NetError::No(if field.is_empty() { format!("{text} ({code})") } else { format!("{text} ({field}, {code})") })
+                }
                 // Any other (the server busy) is refused as it says.
                 _ => NetError::No(text.to_string()),
             })

@@ -190,8 +190,30 @@ impl Data {
                 out.push(err("ErrorAccessDenied"));
                 continue;
             }
-            if let Some(PimItem { el, .. }) = self.pim.iter_mut().find(|p| p.id == id) {
-                for u in ch.child("Updates").map(|u| u.kids.clone()).unwrap_or_default() {
+            if let Some(n) = self.pim.iter().position(|p| p.id == id) {
+                let updates = ch.child("Updates").map(|u| u.kids.clone()).unwrap_or_default();
+                let uri = |u: &El| u.find("FieldURI").and_then(|f| f.attr("FieldURI")).unwrap_or("").to_string();
+                let (appointment, occurrence) = self.pim.get(n).map_or((false, false), |p| {
+                    (p.el.name == "CalendarItem", matches!(p.el.text_of("CalendarItemType"), Some("Exception" | "Occurrence")))
+                });
+                if appointment {
+                    self.appointment_changes.push(updates.iter().map(uri).collect());
+                }
+                // A field it won't let be set there refuses the whole change, naming the field.
+                let refused = updates
+                    .iter()
+                    .filter(|u| u.name == "SetItemField")
+                    .map(uri)
+                    .find(|f| self.unsettable.contains(f) || (occurrence && f == "calendar:Recurrence"));
+                if let Some(field) = refused {
+                    out.push(format!(
+                        "<m:R ResponseClass=\"Error\"><m:MessageText>Set action is invalid for property.</m:MessageText>\
+                         <m:ResponseCode>ErrorInvalidPropertySet</m:ResponseCode><m:MessageXml><t:FieldURI FieldURI=\"{field}\"/></m:MessageXml></m:R>"
+                    ));
+                    continue;
+                }
+                let Some(PimItem { el, .. }) = self.pim.get_mut(n) else { continue };
+                for u in updates {
                     let field = u.find("FieldURI").and_then(|f| f.attr("FieldURI")).and_then(|f| f.split(':').nth(1)).unwrap_or("").to_string();
                     el.kids.retain(|k| k.name != field);
                     if u.name == "SetItemField"

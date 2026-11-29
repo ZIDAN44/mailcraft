@@ -149,6 +149,12 @@ pub fn event_of(it: &El) -> Option<CalEvent> {
         Some("Exception") => Some(mailcraft_jmap::utc_date(&text(it, "OriginalStart"))?),
         _ => None,
     };
+    appointment(it, original)
+}
+
+/// An appointment as an event, whatever its kind: `original`, the start its series gave it when
+/// it's a changed occurrence of one.
+fn appointment(it: &El, original: Option<i64>) -> Option<CalEvent> {
     let all_day = it.text_of("IsAllDayEvent").is_some_and(|v| v == "true");
     let start = mailcraft_jmap::utc_date(&text(it, "Start"))?;
     let end = mailcraft_jmap::utc_date(&text(it, "End")).unwrap_or(start + 3600).max(start);
@@ -285,7 +291,10 @@ fn event_fields(e: &CalEvent) -> Vec<(&'static str, String)> {
         ("LegacyFreeBusyStatus", format!("<t:LegacyFreeBusyStatus>{}</t:LegacyFreeBusyStatus>", free_busy(e))),
         ("Location", format!("<t:Location>{}</t:Location>", esc(&e.location))),
     ]);
-    if let Some(r) = e.rrule.as_deref().and_then(|r| recurrence_xml(r, e.start)) {
+    // A changed occurrence of a series has no rule of its own, whatever it came with: the server
+    // refuses one set on it (grommunio: "Recurrence cannot be set on a single occurrence",
+    // `ErrorInvalidPropertySet`), and the change was sent again at every sync (issue #312).
+    if let Some(r) = e.rrule.as_deref().filter(|_| e.recurrence_id.is_none()).and_then(|r| recurrence_xml(r, e.start)) {
         f.push(("Recurrence", r));
     }
     f
