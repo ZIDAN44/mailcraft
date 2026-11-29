@@ -197,7 +197,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             // One width with AutoArchive or without (it changed with what it showed).
             ui.set_width(crate::sizes::DIALOG_M);
             title(ui, t, &tf!("{folder} properties", folder = name));
-            egui::Grid::new("folder-props").num_columns(2).spacing(vec2(16.0, 6.0)).show(ui, |ui| {
+            crate::widgets::Grid::new("folder-props").num_columns(2).spacing(vec2(16.0, 6.0)).show(ui, |g| {
                 let rows = [
                     (tl!("Account"), account.clone()),
                     (tl!("Location"), location.clone()),
@@ -206,9 +206,9 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     (tl!("Size on this computer"), widgets::human_bytes(*size)),
                 ];
                 for (label, value) in rows {
-                    ui.label(RichText::new(label).color(t.dim));
-                    ui.label(value);
-                    ui.end_row();
+                    g.cell(|ui| ui.label(RichText::new(label).color(t.dim)));
+                    g.cell(|ui| ui.label(value));
+                    g.end_row();
                 }
             });
             ui.add_space(8.0);

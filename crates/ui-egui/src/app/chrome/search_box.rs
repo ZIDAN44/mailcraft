@@ -299,7 +299,7 @@ impl MailApp {
                 ui.label(RichText::new(tl!("Advanced search")).strong().color(t.text));
                 ui.add_space(4.0);
                 let mut enter = false;
-                egui::Grid::new("search-advanced-fields").num_columns(2).spacing(vec2(10.0, 6.0)).show(ui, |ui| {
+                crate::widgets::Grid::new("search-advanced-fields").num_columns(2).spacing(vec2(10.0, 6.0)).show(ui, |g| {
                     for (label, value) in [
                         (tl!("Words"), &mut form.words),
                         (tl!("From"), &mut form.from),
@@ -308,17 +308,17 @@ impl MailApp {
                         (tl!("Message text"), &mut form.body),
                         (tl!("Other terms"), &mut form.rest),
                     ] {
-                        ui.label(RichText::new(label).color(t.dim));
-                        let r = ui.add(crate::widgets::line_edit(value).desired_width(f32::INFINITY));
-                        enter |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        ui.end_row();
+                        g.cell(|ui| ui.label(RichText::new(label).color(t.dim)));
+                        let r = g.cell(|ui| ui.add(crate::widgets::line_edit(value).desired_width(f32::INFINITY)));
+                        enter |= r.lost_focus() && r.ctx.input(|i| i.key_pressed(egui::Key::Enter));
+                        g.end_row();
                     }
                     // Days as `2024-03-15`: written to the query as `after:` and `before:`.
                     for (label, value) in [(tl!("Received after"), &mut form.received_after), (tl!("Received before"), &mut form.received_before)] {
-                        ui.label(RichText::new(label).color(t.dim));
-                        let r = ui.add(crate::widgets::line_edit(value).hint_text(DAY_HINT).desired_width(120.0));
-                        enter |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        ui.end_row();
+                        g.cell(|ui| ui.label(RichText::new(label).color(t.dim)));
+                        let r = g.cell(|ui| ui.add(crate::widgets::line_edit(value).hint_text(DAY_HINT).desired_width(120.0)));
+                        enter |= r.lost_focus() && r.ctx.input(|i| i.key_pressed(egui::Key::Enter));
+                        g.end_row();
                     }
                 });
                 ui.add_space(4.0);

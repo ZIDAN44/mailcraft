@@ -67,6 +67,7 @@ on GitHub.
 - In Arabic and Hebrew, a meeting's **Scheduling Assistant** runs from the right, as the **Schedule** view does: the names at the right, the hours going leftward from them, and a click moves the meeting to the time under the pointer. It ran from the left, as in English.
 - In Arabic and Hebrew, a message's attachments run from the right, the first at the right, each with its picture and name at its right and its **▾** at its left; a message being written has its files the same way, **×** at the left. They were laid out as in English, from the reading pane's left.
 - In Arabic and Hebrew, the calendar's, People's and Tasks' **Minimize the folder pane** is at the pane's left, where it meets the rest of the window, as Mail's is: it was at the window's right edge.
+- In Arabic and Hebrew, a form's labels are at its right and their values left of them, as the dialog's title: **Folder properties**, **Add an address**, **Edit rule**, **Word count**, **Insert link**, a certificate's details, **Advanced search**, an organization's details and an attachment's header; a table previewed from an attachment has its first column at the right. They were laid out from the left, as in English.
 
 ## 0.43.0 - 2026-11-28
 

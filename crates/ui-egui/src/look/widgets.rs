@@ -9,12 +9,14 @@ use crate::{Action, Dialog};
 
 mod dialog_buttons;
 mod form_fields;
+mod grid;
 mod row_actions;
 mod segments;
 mod welcome;
 
 pub use dialog_buttons::*;
 pub(crate) use form_fields::{add_row, checkbox_wrapped, field_and_button, line_edit, password_field};
+pub(crate) use grid::{Grid, Rows};
 pub(crate) use row_actions::row_actions;
 pub use segments::{segmented, toggle_segments};
 pub use welcome::welcome;

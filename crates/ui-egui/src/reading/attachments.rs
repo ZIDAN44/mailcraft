@@ -422,11 +422,11 @@ pub(super) fn attachment_preview(
         Shown::Pdf => pdf_pages(st, ui, key, a, width, acts),
         Shown::Text { header, text } => {
             if !header.is_empty() {
-                egui::Grid::new(("att-header", a.index)).num_columns(2).spacing(vec2(10.0, 4.0)).show(ui, |ui| {
+                crate::widgets::Grid::new(("att-header", a.index)).num_columns(2).spacing(vec2(10.0, 4.0)).show(ui, |g| {
                     for (k, v) in header {
-                        ui.label(RichText::new(k).color(t.dim));
-                        ui.label(RichText::new(v).color(t.text));
-                        ui.end_row();
+                        g.cell(|ui| ui.label(RichText::new(k).color(t.dim)));
+                        g.cell(|ui| ui.label(RichText::new(v).color(t.text)));
+                        g.end_row();
                     }
                 });
                 ui.add_space(10.0);
@@ -656,23 +656,23 @@ pub(super) fn office_preview(t: &Tokens, ui: &mut Ui, p: &mime::office::Preview,
 pub(super) fn table(t: &Tokens, ui: &mut Ui, id: egui::Id, rows: &[Vec<String>], sheet: bool) {
     let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
     egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).show(ui, |ui| {
-        egui::Grid::new(id).striped(true).spacing(vec2(14.0, 6.0)).show(ui, |ui| {
+        crate::widgets::Grid::new(id).striped(true).spacing(vec2(14.0, 6.0)).show(ui, |g| {
             if sheet {
-                ui.label("");
+                g.cell(|ui| ui.label(""));
                 for c in 0..cols {
-                    ui.label(RichText::new(column_name(c)).color(t.faint).small());
+                    g.cell(|ui| ui.label(RichText::new(column_name(c)).color(t.faint).small()));
                 }
-                ui.end_row();
+                g.end_row();
             }
             for (r, row) in rows.iter().enumerate() {
                 if sheet {
-                    ui.label(RichText::new((r + 1).to_string()).color(t.faint).small());
+                    g.cell(|ui| ui.label(RichText::new((r + 1).to_string()).color(t.faint).small()));
                 }
                 for c in 0..cols {
                     let cell = row.get(c).map_or("", String::as_str);
-                    ui.label(RichText::new(widgets::shorten(cell, 120)).color(t.text));
+                    g.cell(|ui| ui.label(RichText::new(widgets::shorten(cell, 120)).color(t.text)));
                 }
-                ui.end_row();
+                g.end_row();
             }
         });
     });

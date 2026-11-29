@@ -16,98 +16,106 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
         Dialog::EditRule(f) => {
             ui.set_width(crate::sizes::DIALOG_M);
             title(ui, t, if f.index.is_some() { "Edit rule" } else { "New rule" });
-            egui::Grid::new("rule").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |ui| {
-                ui.label(tl!("Name"));
-                ui.add(crate::widgets::line_edit(&mut f.name).desired_width(ui.available_width()));
-                ui.end_row();
+            crate::widgets::Grid::new("rule").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |g| {
+                g.cell(|ui| ui.label(tl!("Name")));
+                g.cell(|ui| ui.add(crate::widgets::line_edit(&mut f.name).desired_width(ui.available_width())));
+                g.end_row();
                 // Mail arriving, or mail sent (issue #202): a rule on a server is for arriving mail.
                 if f.server.is_none() {
-                    let l = ui.label(tl!("Applies to"));
+                    let l = g.cell(|ui| ui.label(tl!("Applies to")));
                     let kinds = [false, true];
                     let said = |sent: bool| if sent { tl!("Mail you send") } else { tl!("Mail that arrives") };
-                    let r = egui::ComboBox::from_id_salt("rule-sent")
-                        .width(ui.available_width())
-                        .selected_text(said(f.sent))
-                        .show_ui(ui, |ui| {
-                            for k in kinds {
-                                ui.selectable_value(&mut f.sent, k, said(k));
-                            }
-                        })
-                        .response
-                        .labelled_by(l.id);
-                    crate::drop_down::keys(ui, &r, &mut f.sent, &kinds);
-                    ui.end_row();
+                    g.cell(|ui| {
+                        let r = egui::ComboBox::from_id_salt("rule-sent")
+                            .width(ui.available_width())
+                            .selected_text(said(f.sent))
+                            .show_ui(ui, |ui| {
+                                for k in kinds {
+                                    ui.selectable_value(&mut f.sent, k, said(k));
+                                }
+                            })
+                            .response
+                            .labelled_by(l.id);
+                        crate::drop_down::keys(ui, &r, &mut f.sent, &kinds);
+                    });
+                    g.end_row();
                     // Mail sent isn't list mail.
                     if f.sent && !f.test.for_sent() {
                         f.test = RuleTest::To;
                     }
                 }
                 if f.server.is_none() && s.accounts.len() > 1 {
-                    let l = ui.label(tl!("For mail to"));
+                    let l = g.cell(|ui| ui.label(tl!("For mail to")));
                     let mut scopes: Vec<Option<String>> = vec![None];
                     scopes.extend(s.accounts.iter().map(|a| Some(a.config.id.clone())));
                     let said = |x: &Option<String>| match x {
                         None => tl!("Every account").to_string(),
                         Some(id) => s.account(id).map_or_else(|| id.clone(), |a| a.config.email.clone()),
                     };
-                    let r = egui::ComboBox::from_id_salt("rule-scope")
-                        .width(ui.available_width())
-                        .selected_text(said(&f.scope))
-                        .show_ui(ui, |ui| {
-                            for x in &scopes {
-                                ui.selectable_value(&mut f.scope, x.clone(), said(x));
-                            }
-                        })
-                        .response
-                        .labelled_by(l.id);
-                    crate::drop_down::keys(ui, &r, &mut f.scope, &scopes);
-                    ui.end_row();
+                    g.cell(|ui| {
+                        let r = egui::ComboBox::from_id_salt("rule-scope")
+                            .width(ui.available_width())
+                            .selected_text(said(&f.scope))
+                            .show_ui(ui, |ui| {
+                                for x in &scopes {
+                                    ui.selectable_value(&mut f.scope, x.clone(), said(x));
+                                }
+                            })
+                            .response
+                            .labelled_by(l.id);
+                        crate::drop_down::keys(ui, &r, &mut f.scope, &scopes);
+                    });
+                    g.end_row();
                 }
-                let l = ui.label(tl!("When mail"));
+                let l = g.cell(|ui| ui.label(tl!("When mail")));
                 // What the server can run: Exchange's rules say less than MailCraft's; Sieve's
                 // say what MailCraft's do (issue #243).
                 let exchange = f.server.as_ref().is_some_and(|t| s.account(&t.account).is_some_and(|a| a.config.ews.is_some()));
                 let tests: Vec<RuleTest> = RuleTest::ALL.into_iter().filter(|x| (!exchange || x.on_server()) && (!f.sent || x.for_sent())).collect();
-                let r = egui::ComboBox::from_id_salt("rule-test")
-                    .width(ui.available_width())
-                    .selected_text(f.test.label())
-                    .show_ui(ui, |ui| {
-                        for x in tests.iter().copied() {
-                            ui.selectable_value(&mut f.test, x, x.label());
-                        }
-                    })
-                    .response
-                    .labelled_by(l.id);
-                crate::drop_down::keys(ui, &r, &mut f.test, &tests);
-                ui.end_row();
-                if f.test.needs_text() {
-                    ui.label("");
-                    ui.add(crate::widgets::line_edit(&mut f.text).hint_text(tl!("Text or address")).desired_width(ui.available_width()));
-                    ui.end_row();
-                }
-                let l = ui.label(tl!("Then"));
-                let actions: Vec<RuleDo> = RuleDo::ALL.into_iter().filter(|x| !exchange || x.on_server()).collect();
-                let r = egui::ComboBox::from_id_salt("rule-do")
-                    .width(ui.available_width())
-                    .selected_text(f.action.label())
-                    .show_ui(ui, |ui| {
-                        for x in actions.iter().copied() {
-                            if ui.selectable_value(&mut f.action, x, x.label()).changed() {
-                                f.target.clear();
+                g.cell(|ui| {
+                    let r = egui::ComboBox::from_id_salt("rule-test")
+                        .width(ui.available_width())
+                        .selected_text(f.test.label())
+                        .show_ui(ui, |ui| {
+                            for x in tests.iter().copied() {
+                                ui.selectable_value(&mut f.test, x, x.label());
                             }
-                        }
-                    })
-                    .response
-                    .labelled_by(l.id);
-                let was = f.action;
-                crate::drop_down::keys(ui, &r, &mut f.action, &actions);
-                if f.action != was {
-                    f.target.clear();
+                        })
+                        .response
+                        .labelled_by(l.id);
+                    crate::drop_down::keys(ui, &r, &mut f.test, &tests);
+                });
+                g.end_row();
+                if f.test.needs_text() {
+                    g.cell(|ui| ui.label(""));
+                    g.cell(|ui| ui.add(crate::widgets::line_edit(&mut f.text).hint_text(tl!("Text or address")).desired_width(ui.available_width())));
+                    g.end_row();
                 }
-                ui.end_row();
+                let l = g.cell(|ui| ui.label(tl!("Then")));
+                let actions: Vec<RuleDo> = RuleDo::ALL.into_iter().filter(|x| !exchange || x.on_server()).collect();
+                g.cell(|ui| {
+                    let r = egui::ComboBox::from_id_salt("rule-do")
+                        .width(ui.available_width())
+                        .selected_text(f.action.label())
+                        .show_ui(ui, |ui| {
+                            for x in actions.iter().copied() {
+                                if ui.selectable_value(&mut f.action, x, x.label()).changed() {
+                                    f.target.clear();
+                                }
+                            }
+                        })
+                        .response
+                        .labelled_by(l.id);
+                    let was = f.action;
+                    crate::drop_down::keys(ui, &r, &mut f.action, &actions);
+                    if f.action != was {
+                        f.target.clear();
+                    }
+                });
+                g.end_row();
                 match f.action {
                     RuleDo::MoveTo => {
-                        let l = ui.label(tl!("Folder"));
+                        let l = g.cell(|ui| ui.label(tl!("Folder")));
                         let shown = f
                             .account
                             .as_deref()
@@ -119,48 +127,52 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                         // A rule on a server moves mail to that mailbox's folders alone.
                         let server = f.server.as_ref().map(|x| x.account.clone());
                         let accounts: Vec<_> = s.accounts.iter().filter(|a| server.as_ref().is_none_or(|x| *x == a.config.id)).collect();
-                        let r = egui::ComboBox::from_id_salt("rule-folder")
-                            .width(ui.available_width())
-                            .selected_text(shown)
-                            .show_ui(ui, |ui| {
-                                for a in &accounts {
-                                    ui.label(RichText::new(&a.config.email).small().color(t.faint));
-                                    for x in a.folders.iter().filter(|x| x.selectable) {
-                                        let on = f.account.as_deref() == Some(a.config.id.as_str()) && f.target == x.path;
-                                        if ui.selectable_label(on, format!("{}{}", "    ".repeat(x.depth()), crate::i18n::folder(x))).clicked() {
-                                            f.account = Some(a.config.id.clone());
-                                            f.target = x.path.clone();
+                        g.cell(|ui| {
+                            let r = egui::ComboBox::from_id_salt("rule-folder")
+                                .width(ui.available_width())
+                                .selected_text(shown)
+                                .show_ui(ui, |ui| {
+                                    for a in &accounts {
+                                        ui.label(RichText::new(&a.config.email).small().color(t.faint));
+                                        for x in a.folders.iter().filter(|x| x.selectable) {
+                                            let on = f.account.as_deref() == Some(a.config.id.as_str()) && f.target == x.path;
+                                            if ui.selectable_label(on, format!("{}{}", "    ".repeat(x.depth()), crate::i18n::folder(x))).clicked() {
+                                                f.account = Some(a.config.id.clone());
+                                                f.target = x.path.clone();
+                                            }
                                         }
                                     }
-                                }
-                            })
-                            .response
-                            .labelled_by(l.id);
-                        let folders: Vec<(Option<String>, String)> = accounts
-                            .iter()
-                            .flat_map(|a| a.folders.iter().filter(|x| x.selectable).map(|x| (Some(a.config.id.clone()), x.path.clone())))
-                            .collect();
-                        let mut at = (f.account.clone(), f.target.clone());
-                        crate::drop_down::keys(ui, &r, &mut at, &folders);
-                        (f.account, f.target) = at;
-                        ui.end_row();
+                                })
+                                .response
+                                .labelled_by(l.id);
+                            let folders: Vec<(Option<String>, String)> = accounts
+                                .iter()
+                                .flat_map(|a| a.folders.iter().filter(|x| x.selectable).map(|x| (Some(a.config.id.clone()), x.path.clone())))
+                                .collect();
+                            let mut at = (f.account.clone(), f.target.clone());
+                            crate::drop_down::keys(ui, &r, &mut at, &folders);
+                            (f.account, f.target) = at;
+                        });
+                        g.end_row();
                     }
                     RuleDo::Categorize => {
-                        let l = ui.label(tl!("Category"));
+                        let l = g.cell(|ui| ui.label(tl!("Category")));
                         let shown = if f.target.is_empty() { tl!("Choose…").to_string() } else { tl!(&f.target).to_string() };
-                        let r = egui::ComboBox::from_id_salt("rule-cat")
-                            .width(ui.available_width())
-                            .selected_text(shown)
-                            .show_ui(ui, |ui| {
-                                for c in &s.prefs.categories {
-                                    ui.selectable_value(&mut f.target, c.name.clone(), &c.name);
-                                }
-                            })
-                            .response
-                            .labelled_by(l.id);
-                        let names: Vec<String> = s.prefs.categories.iter().map(|c| c.name.clone()).collect();
-                        crate::drop_down::keys(ui, &r, &mut f.target, &names);
-                        ui.end_row();
+                        g.cell(|ui| {
+                            let r = egui::ComboBox::from_id_salt("rule-cat")
+                                .width(ui.available_width())
+                                .selected_text(shown)
+                                .show_ui(ui, |ui| {
+                                    for c in &s.prefs.categories {
+                                        ui.selectable_value(&mut f.target, c.name.clone(), &c.name);
+                                    }
+                                })
+                                .response
+                                .labelled_by(l.id);
+                            let names: Vec<String> = s.prefs.categories.iter().map(|c| c.name.clone()).collect();
+                            crate::drop_down::keys(ui, &r, &mut f.target, &names);
+                        });
+                        g.end_row();
                     }
                     _ => {}
                 }

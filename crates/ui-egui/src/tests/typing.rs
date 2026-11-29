@@ -3,6 +3,7 @@
 use super::*;
 
 mod rtl;
+mod rtl_forms;
 mod search_big;
 mod search_frames;
 mod search_tab;

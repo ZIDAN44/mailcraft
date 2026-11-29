@@ -122,7 +122,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 ui.label(RichText::new(tl!("The selected text")).color(t.dim).small());
                 ui.add_space(4.0);
             }
-            egui::Grid::new("word-count").num_columns(2).spacing(vec2(24.0, 6.0)).show(ui, |ui| {
+            crate::widgets::Grid::new("word-count").num_columns(2).spacing(vec2(24.0, 6.0)).show(ui, |g| {
                 for (label, value) in [
                     (tl!("Words"), n.words),
                     (tl!("Characters (no spaces)"), n.chars_no_spaces),
@@ -130,9 +130,9 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     (tl!("Paragraphs"), n.paragraphs),
                     (tl!("Lines"), n.lines),
                 ] {
-                    ui.label(RichText::new(label).color(t.dim));
-                    ui.label(value.to_string());
-                    ui.end_row();
+                    g.cell(|ui| ui.label(RichText::new(label).color(t.dim)));
+                    g.cell(|ui| ui.label(value.to_string()));
+                    g.end_row();
                 }
             });
             ui.add_space(8.0);

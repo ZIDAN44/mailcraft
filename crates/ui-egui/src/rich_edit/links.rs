@@ -80,27 +80,29 @@ pub(crate) fn link_dialog(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Comp
             ui.selectable_value(&mut f.email, true, tl!("Email address"));
         });
         ui.add_space(8.0);
-        let first = egui::Grid::new(("link-grid", c.id)).num_columns(2).spacing(vec2(12.0, 8.0)).show(ui, |ui| {
+        let first = crate::widgets::Grid::new(("link-grid", c.id)).num_columns(2).spacing(vec2(12.0, 8.0)).show(ui, |g| {
             let w = 300.0;
-            ui.label(RichText::new(tl!("Text to display")).color(t.dim));
-            if f.multi {
-                ui.label(RichText::new(tl!("The selected text")).color(t.faint).italics());
-            } else {
-                ui.add(crate::widgets::line_edit(&mut f.text).hint_text(tl!("The address itself")).desired_width(w));
-            }
-            ui.end_row();
+            g.cell(|ui| ui.label(RichText::new(tl!("Text to display")).color(t.dim)));
+            g.cell(|ui| {
+                if f.multi {
+                    ui.label(RichText::new(tl!("The selected text")).color(t.faint).italics());
+                } else {
+                    ui.add(crate::widgets::line_edit(&mut f.text).hint_text(tl!("The address itself")).desired_width(w));
+                }
+            });
+            g.end_row();
             if f.email {
-                ui.label(RichText::new(tl!("Email address")).color(t.dim));
-                let r = ui.add(crate::widgets::line_edit(&mut f.to).hint_text("name@example.com").desired_width(w));
-                ui.end_row();
-                ui.label(RichText::new(tl!("Subject")).color(t.dim));
-                ui.add(crate::widgets::line_edit(&mut f.subject).desired_width(w));
-                ui.end_row();
+                g.cell(|ui| ui.label(RichText::new(tl!("Email address")).color(t.dim)));
+                let r = g.cell(|ui| ui.add(crate::widgets::line_edit(&mut f.to).hint_text("name@example.com").desired_width(w)));
+                g.end_row();
+                g.cell(|ui| ui.label(RichText::new(tl!("Subject")).color(t.dim)));
+                g.cell(|ui| ui.add(crate::widgets::line_edit(&mut f.subject).desired_width(w)));
+                g.end_row();
                 r
             } else {
-                ui.label(RichText::new(tl!("Address")).color(t.dim));
-                let r = ui.add(crate::widgets::line_edit(&mut f.address).hint_text("https://").desired_width(w));
-                ui.end_row();
+                g.cell(|ui| ui.label(RichText::new(tl!("Address")).color(t.dim)));
+                let r = g.cell(|ui| ui.add(crate::widgets::line_edit(&mut f.address).hint_text("https://").desired_width(w)));
+                g.end_row();
                 r
             }
         });

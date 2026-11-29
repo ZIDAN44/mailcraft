@@ -61,38 +61,43 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut AddressForm, s: &Session, t: &Tokens, ac
     ui.add_space(10.0);
     let config = s.account(&f.account).map(|a| &a.config);
     let mut first = None;
-    egui::Grid::new("account-address").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |ui| {
-        ui.label(tl!("Email address"));
-        if f.changing {
-            ui.label(RichText::new(f.address.as_str()).color(t.dim));
-        } else {
-            first = Some(ui.add(crate::widgets::line_edit(&mut f.address).hint_text(tl!("you@example.com")).desired_width(ui.available_width())));
-        }
-        ui.end_row();
-        ui.label(tl!("Name on mail from it"));
+    crate::widgets::Grid::new("account-address").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |g| {
+        g.cell(|ui| ui.label(tl!("Email address")));
+        g.cell(|ui| {
+            if f.changing {
+                ui.label(RichText::new(f.address.as_str()).color(t.dim));
+            } else {
+                first = Some(ui.add(crate::widgets::line_edit(&mut f.address).hint_text(tl!("you@example.com")).desired_width(ui.available_width())));
+            }
+        });
+        g.end_row();
+        g.cell(|ui| ui.label(tl!("Name on mail from it")));
         let own = config.map(|c| c.name.clone()).unwrap_or_default();
-        ui.add(crate::widgets::line_edit(&mut f.name).hint_text(own).desired_width(ui.available_width()));
-        ui.end_row();
-        ui.label(tl!("Replies go to"));
-        ui.add(crate::widgets::line_edit(&mut f.reply_to).hint_text(f.address.trim().to_string()).desired_width(ui.available_width()));
-        ui.end_row();
-        let l = ui.label(tl!("Signature"));
+        g.cell(|ui| ui.add(crate::widgets::line_edit(&mut f.name).hint_text(own).desired_width(ui.available_width())));
+        g.end_row();
+        g.cell(|ui| ui.label(tl!("Replies go to")));
+        let hint = f.address.trim().to_string();
+        g.cell(|ui| ui.add(crate::widgets::line_edit(&mut f.reply_to).hint_text(hint).desired_width(ui.available_width())));
+        g.end_row();
+        let l = g.cell(|ui| ui.label(tl!("Signature")));
         let own = tl!("(the account's own)").to_string();
-        let names: Vec<String> = config.map(|c| c.signatures.iter().map(|g| g.name.clone()).collect()).unwrap_or_default();
-        let r = egui::ComboBox::from_id_salt("account-address-signature")
-            .width(ui.available_width())
-            .selected_text(f.signature.clone().unwrap_or_else(|| own.clone()))
-            .show_ui(ui, |ui| {
-                ui.selectable_value(&mut f.signature, None, own.as_str());
-                for n in &names {
-                    ui.selectable_value(&mut f.signature, Some(n.clone()), n.as_str());
-                }
-            })
-            .response
-            .labelled_by(l.id);
-        let choices: Vec<Option<String>> = std::iter::once(None).chain(names.iter().cloned().map(Some)).collect();
-        crate::drop_down::keys(ui, &r, &mut f.signature, &choices);
-        ui.end_row();
+        let names: Vec<String> = config.map(|c| c.signatures.iter().map(|x| x.name.clone()).collect()).unwrap_or_default();
+        g.cell(|ui| {
+            let r = egui::ComboBox::from_id_salt("account-address-signature")
+                .width(ui.available_width())
+                .selected_text(f.signature.clone().unwrap_or_else(|| own.clone()))
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut f.signature, None, own.as_str());
+                    for n in &names {
+                        ui.selectable_value(&mut f.signature, Some(n.clone()), n.as_str());
+                    }
+                })
+                .response
+                .labelled_by(l.id);
+            let choices: Vec<Option<String>> = std::iter::once(None).chain(names.iter().cloned().map(Some)).collect();
+            crate::drop_down::keys(ui, &r, &mut f.signature, &choices);
+        });
+        g.end_row();
     });
     ui.add_space(6.0);
     // As the reporter of issue #88 asked: the address a new message starts from.
