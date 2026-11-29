@@ -429,7 +429,6 @@
 	On from {from}	Zapnuté od {from}
 	On from {from} until {until}	Zapnuté od {from} do {until}
 	On until {until}	Zapnuté do {until}
-	Only between these days	Len medzi týmito dňami
 	Pictures from the web load only when you ask. These senders' pictures always load:	Obrázky z webu sa načítajú, len keď o to požiadate. Obrázky od týchto odosielateľov sa načítajú vždy:
 	Privacy	Ochrana súkromia
 	Reading	Čítanie
@@ -2305,3 +2304,5 @@ count	occurrences	opakovaní
 	Your server lists no rooms	Váš server neponúka žiadne miestnosti
 	{name} (equipment)	{name} (vybavenie)
 	It's formatted on your server: changing its words here saves it as plain text.	Na serveri je formátovaná: zmena jej textu tu ju uloží ako obyčajný text.
+	Only between these times	Len medzi týmito časmi
+	the replies stop before they start	odpovede sa končia skôr, ako sa začnú

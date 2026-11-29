@@ -32,7 +32,7 @@ pub(super) fn info(
     // What's used every day first; S/MIME and OpenPGP after, in one part that opens (they came
     // first, putting automatic replies and rules two screens down).
     account_settings(s, t, ui, a, acts);
-    automatic_replies(t, ui, a, acts);
+    automatic_replies(t, ui, a, &s.clock, acts);
     rules(s, t, ui, a, acts);
     data_file::mailbox(s, t, has_files, ui, a, b, acts);
     if !a.is_data_file() {
@@ -260,7 +260,7 @@ fn calendars(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut 
 }
 
 /// Automatic replies: on or off, and a button to change them where the server has them.
-fn automatic_replies(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Action>) {
+fn automatic_replies(t: &Tokens, ui: &mut Ui, a: &AccountState, clock: &mailcraft_engine::model::dates::Clock, acts: &mut Vec<Action>) {
     let (color, status) = match &a.vacation {
         _ if a.is_data_file() => (t.faint, tl!("Not available: a data file has no server.").to_string()),
         _ if a.config.is_calendar_only() => (t.faint, tl!("Not available: this account has no mail server.").to_string()),
@@ -276,7 +276,7 @@ fn automatic_replies(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<A
         }
         VacationState::Loaded(v) if v.enabled => (
             t.ok,
-            match (&v.from, &v.until) {
+            match crate::dialogs::mailbox::shown_when(v, clock) {
                 (Some(f), Some(u)) => tf!("On from {from} until {until}", from = f, until = u),
                 (Some(f), None) => tf!("On from {from}", from = f),
                 (None, Some(u)) => tf!("On until {until}", until = u),
@@ -301,7 +301,7 @@ fn automatic_replies(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<A
                     };
                     // Exchange keeps one reply for inside the organisation and one for outside.
                     let exchange = a.config.ews.is_some() || a.config.graph.is_some();
-                    acts.push(Action::Dialog(Dialog::vacation(&a.config.id, &current, exchange)));
+                    acts.push(Action::Dialog(Dialog::vacation(&a.config.id, &current, exchange, clock)));
                 }
                 if matches!(a.vacation, VacationState::Loading) {
                     ui.spinner();

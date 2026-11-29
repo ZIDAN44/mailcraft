@@ -440,6 +440,7 @@ pub(crate) fn tour() {
                     ..Default::default()
                 },
                 false,
+                &a.session.clock,
             ),
             Dialog::vacation(
                 "sample",
@@ -451,6 +452,7 @@ pub(crate) fn tour() {
                     ..Default::default()
                 },
                 true,
+                &a.session.clock,
             ),
             Dialog::ConfirmEmpty { account: "sample".into(), folder: "Trash".into(), name: "Deleted Items".into() },
             Dialog::FolderProperties {

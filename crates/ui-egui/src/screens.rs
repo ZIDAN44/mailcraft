@@ -58,10 +58,14 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
                 subject: "Away".into(),
                 text: "Back soon".into(),
                 from: Some("2026-10-15".into()),
-                until: None,
+                until: Some("2026-10-19".into()),
+                // A time of day on the first, the whole of the last (issue #330).
+                starts: Some("2026-10-15T07:30:00Z".into()),
+                ends: Some("2026-10-20T00:00:00Z".into()),
                 ..Default::default()
             },
             false,
+            &a.session.clock,
         )),
         Some(Dialog::vacation(
             "sample",
@@ -70,9 +74,11 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
                 text: "Back soon".into(),
                 external: Some("Out of office".into()),
                 outside: "known".into(),
+                formatted: true,
                 ..Default::default()
             },
             true,
+            &a.session.clock,
         )),
         Some(Dialog::ConfirmEmpty { account: "sample".into(), folder: "Trash".into(), name: "Deleted Items".into() }),
         Some(Dialog::ConfirmEmpty { account: "sample".into(), folder: "Junk".into(), name: "Junk Email".into() }),

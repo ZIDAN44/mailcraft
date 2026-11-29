@@ -302,7 +302,7 @@ fn rules_are_found_and_another_programs_filters_are_said() {
     }
     // The replies' dialog: said whose they are, and not saved from here.
     a.ui.backstage = None;
-    a.ui.dialog = Some(Dialog::vacation(&id, &sogo, false));
+    a.ui.dialog = Some(Dialog::vacation(&id, &sogo, false, &a.session.clock));
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);
     }

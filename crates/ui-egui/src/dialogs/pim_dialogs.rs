@@ -199,8 +199,13 @@ pub(crate) fn time_param(typed: &str) -> String {
 /// A box to type a time in, `hour` o'clock shown in it while it's empty: wide enough for
 /// `12:30 PM` on a 12-hour clock.
 fn time_field(ui: &mut Ui, value: &mut String, hour: u32, hours12: bool) -> egui::Response {
-    let hint = crate::i18n::time_box(hour, 0, dates::DateStyle { hours12, ..dates::DateStyle::default() });
-    field(ui, value, &hint, if hours12 { 96.0 } else { 70.0 })
+    time_field_hinted(ui, value, (hour, 0), dates::DateStyle { hours12, ..dates::DateStyle::default() })
+}
+
+/// A box to type a time in, `(hour, minute)` shown in it while it's empty, on `style`'s clock.
+pub(crate) fn time_field_hinted(ui: &mut Ui, value: &mut String, (hour, minute): (u32, u32), style: dates::DateStyle) -> egui::Response {
+    let hint = crate::i18n::time_box(hour, minute, style);
+    field(ui, value, &hint, if style.hours12 { 96.0 } else { 70.0 })
 }
 
 impl EventForm {

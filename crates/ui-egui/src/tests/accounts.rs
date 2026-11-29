@@ -102,7 +102,7 @@ fn the_file_page_shows_accounts_replies_space_and_options() {
     a.session.apply(mailcraft_engine::model::Event::Quota { account: id.clone(), used: 3 << 30, limit: 15 << 30 });
     frame(&ctx, &mut a, vec![]);
     // The replies dialog saves through the command; bad dates are reported in it.
-    let mut d = Dialog::vacation(&id, &Default::default(), false);
+    let mut d = Dialog::vacation(&id, &Default::default(), false, &a.session.clock);
     if let Dialog::Vacation(f) = &mut d {
         f.enabled = true;
         f.text = "Back Monday".into();
@@ -136,7 +136,7 @@ fn automatic_replies_keep_who_outside_gets_one() {
             outside: kept.into(),
             ..Default::default()
         };
-        let Dialog::Vacation(f) = Dialog::vacation("sample", &v, true) else { panic!("not the replies dialog") };
+        let Dialog::Vacation(f) = Dialog::vacation("sample", &v, true, &Clock::new(NOW, 0)) else { panic!("not the replies dialog") };
         assert_eq!(f.outside, shown, "{kept:?}");
         let p = f.params();
         assert_eq!(p["outside"], sent, "{kept:?}");
@@ -665,7 +665,7 @@ fn automatic_replies_days_are_picked() {
     let (mut a, _) = app("vacation-days");
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
-    let mut d = Dialog::vacation("sample", &Default::default(), false);
+    let mut d = Dialog::vacation("sample", &Default::default(), false, &Clock::new(NOW, 0));
     if let Dialog::Vacation(f) = &mut d {
         f.enabled = true;
         f.dated = true;

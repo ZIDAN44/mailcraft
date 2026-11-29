@@ -437,7 +437,6 @@ letter	Sun	ح
 	On from {from}	تعمل من {from}
 	On from {from} until {until}	تعمل من {from} حتى {until}
 	On until {until}	تعمل حتى {until}
-	Only between these days	فقط بين هذين اليومين
 	Pictures from the web load only when you ask. These senders' pictures always load:	لا تُحمّل الصور من الويب إلا عندما تطلب. صور هؤلاء المرسلين تُحمّل دائمًا:
 	Privacy	الخصوصية
 	Reading	القراءة
@@ -2295,3 +2294,5 @@ count	occurrences	مرات
 	Your server lists no rooms	لا يعرض الخادم أي غرف
 	{name} (equipment)	{name} (معدات)
 	It's formatted on your server: changing its words here saves it as plain text.	إنه منسّق على خادمك: تغيير كلماته هنا يحفظه نصًا عاديًا.
+	Only between these times	بين هذين الوقتين فقط
+	the replies stop before they start	تتوقف الردود قبل أن تبدأ

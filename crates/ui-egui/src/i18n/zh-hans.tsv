@@ -437,7 +437,6 @@ letter	Sun	日
 	On from {from}	从 {from} 起开启
 	On from {from} until {until}	从 {from} 到 {until} 开启
 	On until {until}	开启至 {until}
-	Only between these days	仅在这些日期之间
 	Pictures from the web load only when you ask. These senders' pictures always load:	来自网络的图片只在你要求时加载。这些发件人的图片始终加载:
 	Privacy	隐私
 	Reading	阅读
@@ -2296,3 +2295,5 @@ count	occurrences	次
 	Your server lists no rooms	您的服务器未列出会议室
 	{name} (equipment)	{name}（设备）
 	It's formatted on your server: changing its words here saves it as plain text.	它在你的服务器上带有格式：在此更改文字会将其保存为纯文本。
+	Only between these times	仅在此时间段内
+	the replies stop before they start	答复的结束时间早于开始时间

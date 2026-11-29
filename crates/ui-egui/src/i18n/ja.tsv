@@ -428,7 +428,6 @@
 	On from {from}	{from} からオン
 	On from {from} until {until}	{from} から {until} までオン
 	On until {until}	{until} までオン
-	Only between these days	この期間だけ
 	Pictures from the web load only when you ask. These senders' pictures always load:	Web 上の画像は指示したときだけ読み込まれます。次の送信者の画像は常に読み込まれます:
 	Privacy	プライバシー
 	Reading	閲覧
@@ -2287,3 +2286,5 @@ count	occurrences	回
 	Your server lists no rooms	サーバーに会議室がありません
 	{name} (equipment)	{name} (備品)
 	It's formatted on your server: changing its words here saves it as plain text.	サーバーでは書式付きです。ここで文面を変えると、書式なしのテキストとして保存されます。
+	Only between these times	この期間のみ
+	the replies stop before they start	返信の終了が開始より前になっています

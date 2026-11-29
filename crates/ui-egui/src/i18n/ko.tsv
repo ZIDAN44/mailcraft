@@ -428,7 +428,6 @@
 	On from {from}	{from}부터 켜짐
 	On from {from} until {until}	{from}부터 {until}까지 켜짐
 	On until {until}	{until}까지 켜짐
-	Only between these days	이 기간에만
 	Pictures from the web load only when you ask. These senders' pictures always load:	웹의 그림은 요청할 때만 불러옵니다. 다음 보낸 사람의 그림은 항상 불러옵니다:
 	Privacy	개인 정보
 	Reading	읽기
@@ -2290,3 +2289,5 @@ count	occurrences	회
 	Your server lists no rooms	서버에 회의실이 없습니다
 	{name} (equipment)	{name} (장비)
 	It's formatted on your server: changing its words here saves it as plain text.	서버에서는 서식이 있습니다. 여기서 내용을 바꾸면 일반 텍스트로 저장됩니다.
+	Only between these times	이 기간에만
+	the replies stop before they start	회신 종료가 시작보다 앞서 있습니다

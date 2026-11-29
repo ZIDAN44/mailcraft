@@ -191,12 +191,26 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("account.setVacation", "Turn automatic replies on or off", "File › Info › Automatic replies", |s, v| {
             let id = account_param(s, v)?;
             let day = |k: &str| p::str(v, k).map(str::trim).filter(|d| !d.is_empty()).map(str::to_string);
+            // A time of day on the first or last day (issue #330): empty for the whole day.
+            let time = |k: &str| match v.get(k).filter(|t| !t.is_null()) {
+                None => Ok(crate::session::ReplyTime::Kept),
+                Some(t) => match t.as_str().map(str::trim) {
+                    Some("") => Ok(crate::session::ReplyTime::WholeDay),
+                    Some(t) => mailcraft_model::dates::read_time(t, &Default::default())
+                        .map(|(h, m)| crate::session::ReplyTime::At(h, m))
+                        .ok_or_else(|| CmdError::Params(format!("`{t}` is not a time (HH:MM)"))),
+                    None => Err(CmdError::Params(format!("`{k}` is a time (HH:MM)"))),
+                },
+            };
+            let times = [time("fromTime")?, time("untilTime")?];
             let vacation = mailcraft_model::job::Vacation {
                 enabled: p::bool(v, "enabled").unwrap_or(true),
                 subject: p::str(v, "subject").unwrap_or_default().chars().take(200).collect(),
                 text: p::str(v, "text").unwrap_or_default().chars().take(20_000).collect(),
                 from: day("from"),
                 until: day("until"),
+                starts: day("starts"),
+                ends: day("ends"),
                 external: p::str(v, "external").map(|t| t.chars().take(20_000).collect::<String>()).filter(|t| !t.trim().is_empty()),
                 outside: match p::str(v, "outside").map(str::trim) {
                     None | Some("" | "all") => String::new(),
@@ -206,9 +220,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 // What the server says of another program's replies, never set from here.
                 ..Default::default()
             };
-            s.set_vacation(&id, vacation)
+            s.set_vacation(&id, vacation, times)
         })
-        .params(r#"{"account"?: string, "enabled": bool, "subject"?: string, "text": string, "from"?: "YYYY-MM-DD", "until"?: "YYYY-MM-DD", "external"?: string (Exchange: another reply for people outside the organisation), "outside"?: "all"|"known"|"none" (Exchange: who outside gets one)}"#)
+        .params(r#"{"account"?: string, "enabled": bool, "subject"?: string, "text": string, "from"?: "YYYY-MM-DD", "until"?: "YYYY-MM-DD", "fromTime"?: "HH:MM" and "untilTime"?: "HH:MM" (local; "" for the whole day; left out, the time the server has on that day stays), "starts"?: and "ends"?: "YYYY-MM-DDTHH:MM:SSZ" (the moments, in place of the days),"external"?: string (Exchange: another reply for people outside the organisation), "outside"?: "all"|"known"|"none" (Exchange: who outside gets one)}"#)
         .asks_when(|_, v| p::bool(v, "enabled") != Some(false)),
     ]
 }

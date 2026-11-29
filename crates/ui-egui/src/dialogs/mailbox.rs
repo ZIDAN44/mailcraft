@@ -1,6 +1,7 @@
 //! Dialogs: an account's automatic replies.
 
 use super::*;
+use mailcraft_engine::model::dates;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
@@ -18,10 +19,12 @@ pub struct VacationForm {
     pub enabled: bool,
     pub subject: String,
     pub text: String,
-    /// Only between two days.
+    /// Only between two days, at these times of day (issue #330; empty: the whole day).
     pub dated: bool,
     pub from: String,
+    pub from_time: String,
     pub until: String,
+    pub until_time: String,
     /// Exchange keeps a reply for people inside the organisation and one for those outside.
     pub exchange: bool,
     /// Outside gets a reply of its own.
@@ -70,6 +73,40 @@ impl Outside {
     }
 }
 
+/// One end of the replies as the form shows it: its day (`YYYY-MM-DD`) and time of day on
+/// `clock`, from its moment when the server has one, else its day alone. A time at midnight is
+/// the whole day: the first's from its start, the last's (the next day's midnight) to its end.
+pub(crate) fn shown_end(exact: Option<&str>, day: Option<&str>, end: bool, clock: &dates::Clock) -> (String, String) {
+    let Some(t) = exact.and_then(mailcraft_engine::model::job::moment) else { return (day.unwrap_or_default().to_string(), String::new()) };
+    let local = clock.local(t);
+    if local.rem_euclid(86_400) == 0 {
+        let d = local.div_euclid(86_400).saturating_sub(i64::from(end));
+        return (dates::day_string(d), String::new());
+    }
+    let c = dates::civil(t, clock);
+    (dates::day_string(clock.local_day(t)), crate::i18n::time_box(c.hour, c.minute, clock.style))
+}
+
+/// When the replies start and stop, as the window writes a day (`dates::day_short`) or a moment
+/// (`dates::when_text`), in the interface's language: a whole day as its day alone.
+pub(crate) fn shown_when(v: &mailcraft_engine::model::job::Vacation, clock: &dates::Clock) -> (Option<String>, Option<String>) {
+    let one = |exact: Option<&str>, day: Option<&str>, end: bool| {
+        if let Some(t) = exact.and_then(mailcraft_engine::model::job::moment) {
+            let local = clock.local(t);
+            return Some(crate::i18n::date(&if local.rem_euclid(86_400) == 0 {
+                dates::day_short(local.div_euclid(86_400).saturating_sub(i64::from(end)), clock)
+            } else {
+                dates::when_text(t, clock)
+            }));
+        }
+        let d = day?;
+        let num = |a: usize, z: usize| d.get(a..z).and_then(|x| x.parse::<u32>().ok());
+        let n = dates::days_from_civil(i64::from(num(0, 4)?), num(5, 7)?, num(8, 10)?);
+        Some(crate::i18n::date(&dates::day_short(n, clock)))
+    };
+    (one(v.starts.as_deref(), v.from.as_deref(), false), one(v.ends.as_deref(), v.until.as_deref(), true))
+}
+
 impl VacationForm {
     pub(crate) fn params(&self) -> serde_json::Value {
         let day = |d: &str| if self.dated && !d.trim().is_empty() { json!(d.trim()) } else { serde_json::Value::Null };
@@ -81,6 +118,11 @@ impl VacationForm {
             "from": day(&self.from),
             "until": day(&self.until),
         });
+        // The times typed, as the command takes them; empty, the whole day.
+        if self.dated {
+            p["fromTime"] = json!(crate::pim_dialogs::time_param(&self.from_time));
+            p["untilTime"] = json!(crate::pim_dialogs::time_param(&self.until_time));
+        }
         if self.exchange {
             p["outside"] = json!(self.outside.code());
             if self.split && self.outside != Outside::NoOne {
@@ -133,7 +175,7 @@ pub(super) fn vacation(ui: &mut Ui, f: &mut VacationForm, s: &Session, t: &Token
         );
     }
     ui.add_space(8.0);
-    ui.add_enabled_ui(theirs.is_none(), |ui| form(ui, f, s.clock.style.order, t));
+    ui.add_enabled_ui(theirs.is_none(), |ui| form(ui, f, s.clock.style, t));
     if let Some(e) = &f.error {
         ui.add_space(6.0);
         field_error(ui, t, e);
@@ -147,21 +189,24 @@ pub(super) fn vacation(ui: &mut Ui, f: &mut VacationForm, s: &Session, t: &Token
 }
 
 /// The replies' fields.
-fn form(ui: &mut Ui, f: &mut VacationForm, order: mailcraft_engine::model::dates::DateOrder, t: &Tokens) {
+fn form(ui: &mut Ui, f: &mut VacationForm, style: mailcraft_engine::model::dates::DateStyle, t: &Tokens) {
     ui.radio_value(&mut f.enabled, false, tl!("Don't send automatic replies"));
     ui.radio_value(&mut f.enabled, true, tl!("Send automatic replies"));
     ui.add_enabled_ui(f.enabled, |ui| {
         ui.add_space(4.0);
-        ui.checkbox(&mut f.dated, tl!("Only between these days"));
+        ui.checkbox(&mut f.dated, tl!("Only between these times"));
         if f.dated {
             // Picked from a month or typed in the user's own order, as an event's days are (they
-            // were typed as YYYY-MM-DD).
+            // were typed as YYYY-MM-DD), each with its time of day as Outlook has them (issue
+            // #330): empty, from the day's start or to its end.
             ui.horizontal(|ui| {
                 ui.label(tl!("From"));
-                crate::pim_dialogs::date_field(ui, t, "vacation-from", &mut f.from, order, None);
+                crate::pim_dialogs::date_field(ui, t, "vacation-from", &mut f.from, style.order, None);
+                crate::pim_dialogs::time_field_hinted(ui, &mut f.from_time, (0, 0), style);
                 ui.add_space(8.0);
                 ui.label(tl!("Until"));
-                crate::pim_dialogs::date_field(ui, t, "vacation-until", &mut f.until, order, None);
+                crate::pim_dialogs::date_field(ui, t, "vacation-until", &mut f.until, style.order, None);
+                crate::pim_dialogs::time_field_hinted(ui, &mut f.until_time, (23, 59), style);
             });
         }
         ui.add_space(4.0);

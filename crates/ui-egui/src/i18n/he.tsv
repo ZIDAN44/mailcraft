@@ -428,7 +428,6 @@
 	On from {from}	פועל מ-{from}
 	On from {from} until {until}	פועל מ-{from} עד {until}
 	On until {until}	פועל עד {until}
-	Only between these days	רק בין הימים האלה
 	Pictures from the web load only when you ask. These senders' pictures always load:	תמונות מהאינטרנט נטענות רק כשאתה מבקש. התמונות של השולחים האלה נטענות תמיד:
 	Privacy	פרטיות
 	Reading	קריאה
@@ -2286,3 +2285,5 @@ count	occurrences	פעמים
 	Your server lists no rooms	השרת שלך לא מציע חדרים
 	{name} (equipment)	{name} (ציוד)
 	It's formatted on your server: changing its words here saves it as plain text.	היא מעוצבת בשרת שלך: שינוי המילים שלה כאן ישמור אותה כטקסט רגיל.
+	Only between these times	רק בין המועדים האלה
+	the replies stop before they start	התשובות נעצרות לפני שהן מתחילות

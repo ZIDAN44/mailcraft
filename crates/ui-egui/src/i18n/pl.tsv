@@ -428,7 +428,6 @@
 	On from {from}	Włączone od {from}
 	On from {from} until {until}	Włączone od {from} do {until}
 	On until {until}	Włączone do {until}
-	Only between these days	Tylko w tych dniach
 	Pictures from the web load only when you ask. These senders' pictures always load:	Obrazy z internetu są ładowane tylko na Twoje żądanie. Obrazy od tych nadawców są ładowane zawsze:
 	Privacy	Prywatność
 	Reading	Czytanie
@@ -2304,3 +2303,5 @@ count	occurrences	wystąpieniach
 	Your server lists no rooms	Serwer nie udostępnia żadnych sal
 	{name} (equipment)	{name} (sprzęt)
 	It's formatted on your server: changing its words here saves it as plain text.	Na serwerze ma formatowanie: zmiana jej treści tutaj zapisze ją jako zwykły tekst.
+	Only between these times	Tylko w tym przedziale czasu
+	the replies stop before they start	odpowiedzi kończą się, zanim się zaczną

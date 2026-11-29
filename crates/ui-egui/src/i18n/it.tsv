@@ -428,7 +428,6 @@
 	On from {from}	Attive dal {from}
 	On from {from} until {until}	Attive dal {from} al {until}
 	On until {until}	Attive fino al {until}
-	Only between these days	Solo tra questi giorni
 	Pictures from the web load only when you ask. These senders' pictures always load:	Le immagini dal Web si caricano solo quando lo chiedi. Le immagini di questi mittenti si caricano sempre:
 	Privacy	Privacy
 	Reading	Lettura
@@ -2290,3 +2289,5 @@ count	occurrences	ripetizioni
 	Your server lists no rooms	Il tuo server non elenca sale
 	{name} (equipment)	{name} (attrezzatura)
 	It's formatted on your server: changing its words here saves it as plain text.	È formattata sul tuo server: se ne cambi il testo qui, viene salvata come testo semplice.
+	Only between these times	Solo tra questi orari
+	the replies stop before they start	le risposte finiscono prima di iniziare

@@ -428,7 +428,6 @@
 	On from {from}	Activ de la {from}
 	On from {from} until {until}	Activ de la {from} până la {until}
 	On until {until}	Activ până la {until}
-	Only between these days	Doar între aceste zile
 	Pictures from the web load only when you ask. These senders' pictures always load:	Imaginile de pe web se încarcă doar când ceri. Imaginile acestor expeditori se încarcă întotdeauna:
 	Privacy	Confidențialitate
 	Reading	Citire
@@ -2290,3 +2289,5 @@ count	occurrences	apariții
 	Your server lists no rooms	Serverul tău nu listează nicio sală
 	{name} (equipment)	{name} (echipament)
 	It's formatted on your server: changing its words here saves it as plain text.	Este formatat pe serverul tău: dacă îi schimbi cuvintele aici, se salvează ca text simplu.
+	Only between these times	Doar între aceste ore
+	the replies stop before they start	răspunsurile se opresc înainte să înceapă

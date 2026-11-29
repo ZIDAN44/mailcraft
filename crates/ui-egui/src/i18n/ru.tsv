@@ -428,7 +428,6 @@
 	On from {from}	Включены с {from}
 	On from {from} until {until}	Включены с {from} по {until}
 	On until {until}	Включены до {until}
-	Only between these days	Только в эти дни
 	Pictures from the web load only when you ask. These senders' pictures always load:	Изображения из интернета загружаются только по вашей просьбе. Изображения этих отправителей загружаются всегда:
 	Privacy	Конфиденциальность
 	Reading	Чтение
@@ -2304,3 +2303,5 @@ count	occurrences	повторений
 	Your server lists no rooms	Ваш сервер не предлагает помещений
 	{name} (equipment)	{name} (оборудование)
 	It's formatted on your server: changing its words here saves it as plain text.	На сервере он отформатирован: если изменить здесь его текст, он сохранится как обычный текст.
+	Only between these times	Только в этот период
+	the replies stop before they start	ответы заканчиваются раньше, чем начинаются

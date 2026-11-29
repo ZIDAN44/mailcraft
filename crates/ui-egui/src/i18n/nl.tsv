@@ -428,7 +428,6 @@
 	On from {from}	Aan vanaf {from}
 	On from {from} until {until}	Aan van {from} tot {until}
 	On until {until}	Aan tot {until}
-	Only between these days	Alleen tussen deze dagen
 	Pictures from the web load only when you ask. These senders' pictures always load:	Afbeeldingen van het web worden alleen geladen als je erom vraagt. Afbeeldingen van deze afzenders worden altijd geladen:
 	Privacy	Privacy
 	Reading	Lezen
@@ -2286,3 +2285,5 @@ count	occurrences	keer
 	Your server lists no rooms	Uw server biedt geen ruimtes aan
 	{name} (equipment)	{name} (apparatuur)
 	It's formatted on your server: changing its words here saves it as plain text.	Op je server is deze opgemaakt: als je de tekst hier wijzigt, wordt hij als platte tekst opgeslagen.
+	Only between these times	Alleen tussen deze tijden
+	the replies stop before they start	de antwoorden stoppen voordat ze beginnen

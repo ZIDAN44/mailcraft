@@ -429,7 +429,6 @@
 	On from {from}	Activées à partir du {from}
 	On from {from} until {until}	Activées du {from} au {until}
 	On until {until}	Activées jusqu’au {until}
-	Only between these days	Uniquement entre ces dates
 	Pictures from the web load only when you ask. These senders' pictures always load:	Les images du Web ne se chargent que si vous le demandez. Celles de ces expéditeurs se chargent toujours :
 	Privacy	Confidentialité
 	Reading	Lecture
@@ -2291,3 +2290,5 @@ count	occurrences	occurrences
 	Your server lists no rooms	Votre serveur ne propose aucune salle
 	{name} (equipment)	{name} (équipement)
 	It's formatted on your server: changing its words here saves it as plain text.	Elle est mise en forme sur votre serveur : en modifier le texte ici l’enregistre en texte brut.
+	Only between these times	Seulement entre ces dates et heures
+	the replies stop before they start	les réponses s’arrêtent avant de commencer

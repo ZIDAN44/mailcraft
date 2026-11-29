@@ -19,7 +19,7 @@ mod deleted;
 mod folders;
 mod frame;
 mod importing;
-mod mailbox;
+pub(crate) mod mailbox;
 mod organize;
 mod other;
 mod person;
@@ -582,15 +582,25 @@ impl Dialog {
     }
 
     /// Automatic replies; `exchange`: the server keeps a reply for outside the organisation too.
-    pub fn vacation(account: &str, v: &mailcraft_engine::model::job::Vacation, exchange: bool) -> Dialog {
+    /// Their moments are shown as days and times on `clock` (issue #330).
+    pub fn vacation(
+        account: &str,
+        v: &mailcraft_engine::model::job::Vacation,
+        exchange: bool,
+        clock: &mailcraft_engine::model::dates::Clock,
+    ) -> Dialog {
+        let (from, from_time) = mailbox::shown_end(v.starts.as_deref(), v.from.as_deref(), false, clock);
+        let (until, until_time) = mailbox::shown_end(v.ends.as_deref(), v.until.as_deref(), true, clock);
         Dialog::Vacation(Box::new(VacationForm {
             account: account.to_string(),
             enabled: v.enabled,
             subject: v.subject.clone(),
             text: v.text.clone(),
-            dated: v.from.is_some() || v.until.is_some(),
-            from: v.from.clone().unwrap_or_default(),
-            until: v.until.clone().unwrap_or_default(),
+            dated: !from.is_empty() || !until.is_empty(),
+            from,
+            from_time,
+            until,
+            until_time,
             exchange,
             split: v.external.is_some(),
             external: v.external.clone().unwrap_or_default(),

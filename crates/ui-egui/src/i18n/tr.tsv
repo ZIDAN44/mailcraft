@@ -429,7 +429,6 @@
 	On from {from}	{from} tarihinden itibaren açık
 	On from {from} until {until}	{from} – {until} arasında açık
 	On until {until}	{until} tarihine kadar açık
-	Only between these days	Yalnızca bu günler arasında
 	Pictures from the web load only when you ask. These senders' pictures always load:	Web'den gelen resimler yalnızca siz istediğinizde yüklenir. Bu göndericilerin resimleri her zaman yüklenir:
 	Privacy	Gizlilik
 	Reading	Okuma
@@ -2291,3 +2290,5 @@ count	occurrences	kez
 	Your server lists no rooms	Sunucunuz hiç oda sunmuyor
 	{name} (equipment)	{name} (ekipman)
 	It's formatted on your server: changing its words here saves it as plain text.	Sunucunuzda biçimlendirilmiş: metnini burada değiştirirseniz düz metin olarak kaydedilir.
+	Only between these times	Yalnızca bu zamanlar arasında
+	the replies stop before they start	yanıtlar başlamadan bitiyor

@@ -437,7 +437,6 @@ letter	Sun	日
 	On from {from}	從 {from} 起開啟
 	On from {from} until {until}	從 {from} 到 {until} 開啟
 	On until {until}	開啟到 {until}
-	Only between these days	只在這些日期之間
 	Pictures from the web load only when you ask. These senders' pictures always load:	來自網路的圖片只在您要求時載入。以下寄件者的圖片一律載入:
 	Privacy	隱私權
 	Reading	閱讀
@@ -2299,3 +2298,5 @@ count	occurrences	次
 	Your server lists no rooms	您的伺服器未列出會議室
 	{name} (equipment)	{name}（設備）
 	It's formatted on your server: changing its words here saves it as plain text.	它在你的伺服器上帶有格式：在此變更文字會將其儲存為純文字。
+	Only between these times	僅在此時間範圍內
+	the replies stop before they start	回覆的結束時間早於開始時間

@@ -67,3 +67,44 @@ fn real_vacation_ews_keeps_times_and_formatting() {
     assert_eq!((crate::jmap::utc_date(&start), inside.as_str()), (Some(1_796_392_800), "Back on Tuesday"));
     c.set_vacation(&Vacation::default()).unwrap();
 }
+
+/// Sieve: the script MailCraft writes for replies with times of day, which the server compiles
+/// (a script it can't is refused), read back as written.
+///
+/// ```text
+/// MAILCRAFT_REAL_SIEVE_VACATION="127.0.0.1:34190 user password" \
+///   cargo test -p mailcraft-net real_vacation_sieve -- --ignored --nocapture
+/// ```
+///
+/// The ManageSieve server (plain text: Dovecot's `setup/dovecot.sh`, Mailcow, or Stalwart with
+/// plain-text sign-in allowed), a user and password.
+#[test]
+#[ignore = "needs a real ManageSieve server in MAILCRAFT_REAL_SIEVE_VACATION"]
+fn real_vacation_sieve_scripts_are_compiled() {
+    let Ok(v) = std::env::var("MAILCRAFT_REAL_SIEVE_VACATION") else {
+        eprintln!("MAILCRAFT_REAL_SIEVE_VACATION not set: skipped");
+        return;
+    };
+    let p: Vec<&str> = v.split_whitespace().collect();
+    let [addr, user, password] = p.as_slice() else { panic!("MAILCRAFT_REAL_SIEVE_VACATION: host:port user password") };
+    let server = super::real_servers::at(addr);
+    let mut c = crate::sieve::Client::connect_trusting(&server, server.port, crate::stream::Trusted { certificates: &[], authorities: &[] }).unwrap();
+    c.login(user, password).unwrap();
+    let away = Vacation {
+        enabled: true,
+        subject: "Away".into(),
+        text: "Back on Monday".into(),
+        from: Some("2026-12-04".into()),
+        until: Some("2026-12-07".into()),
+        starts: Some("2026-12-04T14:00:00Z".into()),
+        ends: Some("2026-12-07T08:30:00Z".into()),
+        ..Default::default()
+    };
+    c.set_vacation(&away).unwrap();
+    let ours = c.get(crate::sieve::SCRIPT).unwrap();
+    eprintln!("{ours}");
+    assert!(ours.contains(r#"currentdate :zone "+0000" :value "ge" "time" "14:00:00""#), "{ours}");
+    assert_eq!(c.vacation().unwrap(), away);
+    c.set_vacation(&Vacation { enabled: false, ..away }).unwrap();
+    c.logout();
+}

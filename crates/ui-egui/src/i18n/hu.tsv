@@ -429,7 +429,6 @@
 	On from {from}	Bekapcsolva ettől: {from}
 	On from {from} until {until}	Bekapcsolva: {from} – {until}
 	On until {until}	Bekapcsolva eddig: {until}
-	Only between these days	Csak a megadott napok között
 	Pictures from the web load only when you ask. These senders' pictures always load:	A webes képek csak kérésre töltődnek be. A következő feladók képei mindig betöltődnek:
 	Privacy	Adatvédelem
 	Reading	Olvasás
@@ -2291,3 +2290,5 @@ count	occurrences	előfordulás
 	Your server lists no rooms	A kiszolgáló nem kínál termeket
 	{name} (equipment)	{name} (eszköz)
 	It's formatted on your server: changing its words here saves it as plain text.	A kiszolgálón formázva van: ha itt módosítja a szövegét, egyszerű szövegként menti a program.
+	Only between these times	Csak ezen időpontok között
+	the replies stop before they start	a válaszok előbb érnek véget, mint ahogy elkezdődnek
