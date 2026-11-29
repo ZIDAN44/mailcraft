@@ -54,6 +54,12 @@ ignore = [
     # rPGP ignores the crypto-bigint notice for the same reason.
     { id = "RUSTSEC-2023-0071", reason = "rsa: local signing, decrypting and Kerberos sign-in only, no oracle" },
     { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 under p256/p384, pgp and cx448: local use only" },
+    # curve25519-dalek's AVX-512 backend multiplies wrongly. 4.x picks that backend only when built
+    # with a nightly compiler (and run on a processor with AVX-512); MailCraft is built with stable,
+    # so 4.1.3 (under pgp 0.21, the newest, through ed25519-dalek 2 and x25519-dalek 2) always
+    # uses the plain backends, which are fine. The fix is in 5.1.0 alone, which sspi's 5 is on;
+    # this goes when pgp moves to curve25519-dalek 5.
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4 under pgp: AVX-512 only on nightly builds; stable here" },
     # chrono and chrono-tz are unmaintained (no vulnerability; every version, no release to move
     # to). The Craft apps' Rust house rules have time go through chrono, as PdfCraft does: a
     # successor is chosen in craft-contrib's standards/house-rules-rust.md first (storytold/pdfcraft#7647).
