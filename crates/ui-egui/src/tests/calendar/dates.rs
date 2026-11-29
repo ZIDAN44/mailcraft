@@ -303,3 +303,19 @@ fn the_days_heading_starts_with_a_capital() {
     let heading = "Понедельник, 30 ноября 2026".to_string();
     assert_eq!(shown, [(heading.clone(), true), (heading, true), ("30 ноября – 6 декабря 2026".to_string(), true)]);
 }
+
+/// A small month's weekday letters tell the days apart in every language: in Arabic they were all
+/// ا (every day's name starts with the article, الاثنين), in Chinese all 周 or 週.
+#[test]
+fn a_small_months_letters_tell_the_days_apart() {
+    for lang in crate::i18n::Lang::all() {
+        crate::i18n::set_current(lang);
+        let letters: std::collections::BTreeSet<String> =
+            mailcraft_engine::model::dates::WEEKDAYS.iter().map(|d| crate::calendar::weekday_letter(d)).collect();
+        assert!(letters.len() >= 4, "{}: {letters:?}", lang.code());
+    }
+    crate::i18n::set_current(crate::i18n::Lang::from_code("ar").unwrap_or(crate::i18n::Lang::EN));
+    let arabic: Vec<String> = mailcraft_engine::model::dates::WEEKDAYS.iter().map(|d| crate::calendar::weekday_letter(d)).collect();
+    assert_eq!(arabic.concat(), "نثرخجسح", "Monday to Sunday");
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}

@@ -45,6 +45,13 @@ pub(crate) fn date_month_name(m: u32) -> &'static str {
     crate::i18n::tc_own("date", english).unwrap_or_else(|| month_name(m))
 }
 
+/// A weekday's letter over a small month's days (`Mon`: a weekday's short name): the first of
+/// its name, or the one the language gives it where that isn't it (Arabic's names all start with
+/// the article, and Chinese's with 周: every day had the same letter).
+pub(crate) fn weekday_letter(day: &str) -> String {
+    crate::i18n::tc_own("letter", day).map_or_else(|| tl!(day).chars().next().map(String::from).unwrap_or_default(), str::to_string)
+}
+
 /// The calendar on a day (`calendar.goto`).
 pub(crate) fn goto(day: i64) -> Action {
     Action::Run("calendar.goto", json!({"date": dates::day_string(day)}))
@@ -269,7 +276,7 @@ fn mini_month(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>
         ui.painter().text(
             pos2(mr.x(heads.min.x + w * (i as f32 + 0.5)), heads.center().y),
             Align2::CENTER_CENTER,
-            tl!(d).chars().next().map(String::from).unwrap_or_default(),
+            weekday_letter(d),
             theme::regular(crate::sizes::CAPTION),
             t.faint,
         );

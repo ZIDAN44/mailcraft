@@ -311,6 +311,15 @@
 	Subject contains	الموضوع يحتوي على
 	Sun	الأحد
 	Sunday	الأحد
+
+# A weekday's letter over a small month's days, where it isn't the first of its short name.
+letter	Mon	ن
+letter	Tue	ث
+letter	Wed	ر
+letter	Thu	خ
+letter	Fri	ج
+letter	Sat	س
+letter	Sun	ح
 	System	النظام
 	Text	نص
 	Text or address	نص أو عنوان

@@ -58,6 +58,7 @@ on GitHub.
 - In Arabic and Hebrew, the calendar runs from the right, as calendars in those languages do: in **Day**, **Work week** and **Week** the hours are at the right and the days go leftward from Monday, in **Month** and the small months (the side pane's, the To-Do Bar's, a date's) Monday is at the right, an event's colour and words start at its right edge, and **Today** and the calendar's headings are at the right. An event dragged goes to the day it's dropped on there. It all stayed as in English.
 - In Arabic and Hebrew, arrows back and forward point the way the language reads: the File page's **Back** and **Undo** point right, as do **Reply** and **Reply all**, **Forward** points left, and so do the calendar's **Next**, a month's and **Next free time**, **Previous** pointing right. They pointed as in English.
 - In **File › Options › Calendar**, each of the **Work days** shows its whole name when pointed at again, and a screen reader is told it (*Monday*, not *Mon*): since 0.43 they showed only the short names.
+- In Arabic and Chinese, the small months' weekdays (the calendar's side pane, the To-Do Bar, a date's) each have a letter of their own, ن ث ر خ ج س ح and 一 二 三 四 五 六 日: every day had the same one, the first of its name (ا, 周 or 週).
 
 ## 0.43.0 - 2026-11-28
 

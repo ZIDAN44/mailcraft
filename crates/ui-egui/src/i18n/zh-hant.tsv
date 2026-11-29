@@ -311,6 +311,15 @@
 	Subject contains	主旨包含
 	Sun	週日
 	Sunday	星期日
+
+# A weekday's letter over a small month's days, where it isn't the first of its short name.
+letter	Mon	一
+letter	Tue	二
+letter	Wed	三
+letter	Thu	四
+letter	Fri	五
+letter	Sat	六
+letter	Sun	日
 	System	系統
 	Text	文字
 	Text or address	文字或地址

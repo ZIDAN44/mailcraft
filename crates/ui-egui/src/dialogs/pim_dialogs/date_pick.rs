@@ -70,7 +70,7 @@ pub(crate) fn date_field(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String, o
             ui.painter().text(
                 egui::pos2(mr.x(heads.min.x + w * (i as f32 + 0.5)), heads.center().y),
                 egui::Align2::CENTER_CENTER,
-                tl!(d).chars().next().map(String::from).unwrap_or_default(),
+                crate::calendar::weekday_letter(d),
                 theme::regular(crate::sizes::CAPTION),
                 t.faint,
             );
