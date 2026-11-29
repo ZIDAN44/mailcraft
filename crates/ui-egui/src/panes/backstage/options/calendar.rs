@@ -18,9 +18,11 @@ pub(super) fn calendar(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
             // Monday first as the calendar's weeks are, from where the interface's text starts
             // (the segments go from the right in a right-to-left one themselves; issue #339: they
             // were turned round for the row laid out from its end, and read Sunday to Monday).
+            // Each one's whole name on hover and to a screen reader.
             let names: Vec<&str> = (0..7).map(|d| tl!(dates::weekday_short(A_MONDAY + d))).collect();
+            let whole: Vec<&str> = (0..7).map(|d| tl!(dates::weekday_long(A_MONDAY + d))).collect();
             let on = |i: usize| u32::try_from(i).is_ok_and(|d| w.works_on(d));
-            if let Some(d) = widgets::toggle_segments(ui, t, "work-days", &names, &on).and_then(|i| u32::try_from(i).ok()) {
+            if let Some(d) = widgets::toggle_segments(ui, t, "work-days", &names, &whole, &on).and_then(|i| u32::try_from(i).ok()) {
                 let was = w.works_on(d);
                 // The last day worked stays: a week has one at least.
                 if !(was && w.days.count_ones() == 1) {

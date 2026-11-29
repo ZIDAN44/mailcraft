@@ -98,7 +98,7 @@ fn the_work_days_read_from_the_weeks_first_day() {
         // 1970-01-05 was a Monday.
         let days: Vec<egui::Rect> = (0..7)
             .map(|d| {
-                let name = tl!(dates::weekday_short(4 + d));
+                let name = tl!(dates::weekday_long(4 + d));
                 let day = all.iter().find(|n| n.role == egui::accesskit::Role::CheckBox && n.label.as_deref() == Some(name));
                 day.and_then(|n| n.rect).unwrap_or_else(|| panic!("{lang}: no {name}"))
             })

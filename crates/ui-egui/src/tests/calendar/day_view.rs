@@ -105,7 +105,7 @@ fn options_sets_the_work_days() {
     }
     ctx.enable_accesskit();
     let all = named(&ctx, &mut a, tall);
-    let sat = all.iter().filter(|n| n.label.as_deref() == Some("Sat")).find_map(Named::centre).unwrap();
+    let sat = all.iter().filter(|n| n.label.as_deref() == Some("Saturday")).find_map(Named::centre).unwrap();
     let press = |pressed| Event::PointerButton { pos: sat, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
     for events in [vec![Event::PointerMoved(sat)], vec![press(true)], vec![press(false)], vec![]] {
         sized_frame(&ctx, &mut a, tall, events);

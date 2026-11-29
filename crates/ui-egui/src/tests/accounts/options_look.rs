@@ -46,10 +46,11 @@ fn mails_options_say_what_they_do() {
 #[test]
 fn work_days_are_toggles() {
     let (mut a, ctx) = options("options-days", crate::backstage::Section::Calendar);
-    let days: Vec<Named> = named(&ctx, &mut a, TALL).into_iter().filter(|n| n.role == Role::CheckBox && n.label.as_deref() == Some("Mon")).collect();
+    let days: Vec<Named> =
+        named(&ctx, &mut a, TALL).into_iter().filter(|n| n.role == Role::CheckBox && n.label.as_deref() == Some("Monday")).collect();
     assert_eq!(days.len(), 1, "Monday a toggle");
     assert!(days[0].selected, "worked");
-    click_named(&ctx, &mut a, "Sat");
+    click_named(&ctx, &mut a, "Saturday");
     assert!(a.session.work_time().works_on(5), "Saturday on");
 }
 
@@ -96,4 +97,26 @@ fn file_pages_say_what_and_why() {
     let texts = drawn_strings(&ctx, &mut a, TALL);
     assert!(has(&texts, "Open data file…") && has(&texts, "Open message file…"), "{texts:?}");
     assert!(has(&texts, "No rules yet: make one in Rules, on the Home tab"), "why Export is off");
+}
+
+/// Each work day shows its whole name when the pointer rests on it, and a screen reader is told
+/// it (Monday, not Mon), as when each day was a widget of its own (0.43 joined them and lost it).
+#[test]
+fn work_days_are_named_whole() {
+    let (mut a, ctx) = options("options-day-names", crate::backstage::Section::Calendar);
+    let all = named(&ctx, &mut a, TALL);
+    let monday = all.iter().find(|n| n.role == Role::CheckBox && n.label.as_deref() == Some("Monday")).and_then(|n| n.centre());
+    assert!(!all.iter().any(|n| n.label.as_deref() == Some("Mon")), "not Mon");
+    let monday = monday.expect("Monday told whole");
+    // The pointer comes and rests: a tooltip waits a moment.
+    let mut drawn = Vec::new();
+    for i in 0..8 {
+        let events = if i == 0 { vec![Event::PointerMoved(monday)] } else { vec![] };
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, TALL);
+        let input = egui::RawInput { screen_rect: Some(screen), events, time: Some(f64::from(i) * 0.25), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+        out.textures_delta.clear();
+        drawn = texts_in(&out.shapes);
+    }
+    assert!(drawn.iter().any(|d| d.text == "Monday"), "whole on hover: {:?}", drawn.iter().map(|d| &d.text).collect::<Vec<_>>());
 }
