@@ -79,6 +79,13 @@ impl Worker {
     /// Ask the organisation's server for `email`'s photo (issue #223), and say what came of it.
     /// Only on-premises Exchange is asked; other accounts have none to give.
     pub(crate) fn fetch_photo(&mut self, email: String) {
+        // Asked as people are shown, perhaps before the account's connection is made: it said
+        // "not connected", taken for no photo for hours.
+        if let Err(e) = self.connected_for_job() {
+            log::info!("{}: photo: {e}", self.acc.id);
+            self.sink.emit(Event::Photo { account: self.id(), email, photo: None, error: Some(e) });
+            return;
+        }
         let r = match &self.conn {
             Some(Conn::Ews(c)) => c.user_photo(&email),
             Some(_) => Ok(None),

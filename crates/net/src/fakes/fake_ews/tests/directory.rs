@@ -341,3 +341,25 @@ fn a_persons_photo_comes_from_the_server() {
     assert_eq!(c.user_photo("not an address").unwrap(), None);
     assert_eq!(server.data.lock().unwrap().calls.iter().filter(|c| *c == "GetUserPhoto").count(), 2, "an address only");
 }
+
+/// A photo asked for as the account starts, before its connection is made, is the server's
+/// answer: it said "not connected", taken for no photo, and the person went without theirs for
+/// six hours (seen in issue #342's log).
+#[test]
+fn the_worker_answers_a_photo_asked_at_once() {
+    let photo = b"\x89PNG\r\n\x1a\nAlice".to_vec();
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.photos.push(("alice.moreno@contoso.example".into(), photo.clone()));
+    let server = serve(d);
+    let store = Store::open(crate::data_files::scratch::scratch("ews-photo-worker")).unwrap();
+    let mut pool = crate::worker::Pool::new(store, Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::Start { account: account("a1", &server.url), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::FetchPhoto { account: "a1".into(), email: "alice.moreno@contoso.example".into() });
+    let seen = until(&pool, "the photo", |e| matches!(e, Event::Photo { .. }));
+    let Some(Event::Photo { account, email, photo: got, error }) = seen.into_iter().rev().find(|e| matches!(e, Event::Photo { .. })) else {
+        panic!("no answer")
+    };
+    assert_eq!((account.as_str(), email.as_str(), error), ("a1", "alice.moreno@contoso.example", None));
+    assert_eq!(got, Some(photo));
+}
