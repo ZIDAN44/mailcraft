@@ -468,10 +468,20 @@ impl UiFont {
     }
 }
 
+/// A font from the computer for Arabic and Hebrew, for when the interface's font hasn't them
+/// (Windows 11's Segoe UI Variable, the Mac's SF, Noto Sans): its Regular, and its Bold for the
+/// interface's Semibold and Bold. Without the Bold, Arabic and Hebrew in a heading, an unread
+/// row or a reply's labels were drawn Regular among bold Latin letters.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RtlFont {
+    pub regular: Vec<u8>,
+    pub bold: Option<Vec<u8>>,
+}
+
 /// [`install_fonts`] with fallbacks, used after the others: for Chinese, Japanese and Korean
 /// (font files and their index in a collection, first preferred), and for Arabic and Hebrew
 /// when the main font hasn't them.
-pub fn install_fonts_with(ctx: &egui::Context, font: &UiFont, cjk: Vec<(Vec<u8>, u32)>, rtl: Option<Vec<u8>>) {
+pub fn install_fonts_with(ctx: &egui::Context, font: &UiFont, cjk: Vec<(Vec<u8>, u32)>, rtl: Option<RtlFont>) {
     crate::bidi::set_coverage(font.regular.as_deref());
     let fonts = font_definitions(font, cjk, rtl);
     crate::mail_fonts::follow(&fonts);
@@ -479,9 +489,13 @@ pub fn install_fonts_with(ctx: &egui::Context, font: &UiFont, cjk: Vec<(Vec<u8>,
 }
 
 /// The fonts [`install_fonts_with`] installs.
-fn font_definitions(font: &UiFont, cjk: Vec<(Vec<u8>, u32)>, rtl: Option<Vec<u8>>) -> FontDefinitions {
+fn font_definitions(font: &UiFont, cjk: Vec<(Vec<u8>, u32)>, rtl: Option<RtlFont>) -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
-    if let Some(bytes) = rtl {
+    let rtl_bold = rtl.as_ref().is_some_and(|r| r.bold.is_some());
+    if let Some(RtlFont { regular: bytes, bold }) = rtl {
+        if let Some(b) = bold {
+            fonts.font_data.insert("rtl-bold".into(), Arc::new(FontData::from_owned(b)));
+        }
         fonts.font_data.insert("rtl".into(), Arc::new(FontData::from_owned(bytes)));
         for family in [FontFamily::Proportional, FontFamily::Monospace] {
             if let Some(f) = fonts.families.get_mut(&family) {
@@ -530,7 +544,15 @@ fn font_definitions(font: &UiFont, cjk: Vec<(Vec<u8>, u32)>, rtl: Option<Vec<u8>
     if let Some(data) = semibold {
         fonts.font_data.insert("system-semibold".into(), Arc::new(data));
     }
-    let family = |first: &[&str]| first.iter().map(|s| s.to_string()).chain(proportional.iter().cloned()).collect::<Vec<_>>();
+    // Arabic and Hebrew in the emphasis faces from the right-to-left font's Bold, right before
+    // its Regular (Latin letters stay the interface font's).
+    let family = |first: &[&str]| {
+        let mut list: Vec<String> = first.iter().map(|s| s.to_string()).chain(proportional.iter().cloned()).collect();
+        if rtl_bold && let Some(at) = list.iter().position(|n| n == "rtl") {
+            list.insert(at, "rtl-bold".into());
+        }
+        list
+    };
     let bold_first: &[&str] = if has_bold { &["system-bold"] } else { &[] };
     let semibold_first: &[&str] = if fonts.font_data.contains_key("system-semibold") { &["system-semibold"] } else { bold_first };
     let (bold_list, semibold_list) = (family(bold_first), family(semibold_first));

@@ -253,8 +253,8 @@ pub struct UiState {
     pub(crate) fonts: thumbs::Fonts,
     /// The interface's font as installed, its weights too (installed again with a CJK fallback).
     pub(crate) ui_font: crate::theme::UiFont,
-    /// A fallback font for Arabic and Hebrew (when the main font hasn't them).
-    pub(crate) rtl_font: Option<Vec<u8>>,
+    /// A fallback font for Arabic and Hebrew, Regular and Bold (when the main font hasn't them).
+    pub(crate) rtl_font: Option<crate::theme::RtlFont>,
     /// The language whose CJK font is loaded.
     pub(crate) cjk_loaded: Option<&'static str>,
     /// The language the meeting mail is written in (`i18n::mail_words`, issue #235).

@@ -275,27 +275,8 @@ impl Services for Desktop {
         }
         fonts::first_readable(candidates)
     }
-    fn rtl_font(&mut self) -> Option<Vec<u8>> {
-        // Fonts with both Arabic and Hebrew first.
-        let candidates: Vec<PathBuf> = if cfg!(target_os = "windows") {
-            let fonts = windows_fonts_dir();
-            vec![fonts.join("tahoma.ttf"), fonts.join("arial.ttf")]
-        } else if cfg!(target_os = "macos") {
-            ["/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf", "/System/Library/Fonts/Supplemental/Tahoma.ttf"]
-                .map(PathBuf::from)
-                .into()
-        } else {
-            [
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-                "/usr/share/fonts/TTF/DejaVuSans.ttf",
-                "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
-                "/usr/share/fonts/noto/NotoSansArabic-Regular.ttf",
-            ]
-            .map(PathBuf::from)
-            .into()
-        };
-        fonts::first_readable(candidates.into_iter().map(|p| (p, 0))).map(|(bytes, _)| bytes)
+    fn rtl_font(&mut self) -> Option<mailcraft_ui_egui::theme::RtlFont> {
+        ui_font::rtl_font()
     }
     fn keeps_running(&self) -> Option<mailcraft_ui_egui::KeptOnClose> {
         tray::offered()

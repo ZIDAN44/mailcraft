@@ -69,6 +69,29 @@ fn the_interface_has_a_semibold() {
     assert_eq!(weight(&font_definitions(&with_static_bold, Vec::new(), None), "system-bold"), Some(700.0), "the window draws the variable one");
 }
 
+/// Arabic and Hebrew from a font of their own (the interface's hasn't them, as Windows 11's
+/// Segoe UI Variable hasn't) are drawn from its Bold in the Semibold and Bold families, before
+/// its Regular: they were drawn Regular among the bold Latin letters (a heading, an unread row,
+/// a reply's labels). Latin letters keep the interface's faces, and plain text the Regular.
+#[test]
+fn arabic_and_hebrew_have_a_bold() {
+    let variable = UiFont { regular: Some(vec![1]), weights: Some([400.0, 600.0, 700.0]), ..UiFont::default() };
+    let rtl = RtlFont { regular: vec![5], bold: Some(vec![6]) };
+    let fonts = font_definitions(&variable, Vec::new(), Some(rtl));
+    let list = |family: FontFamily| fonts.families.get(&family).cloned().unwrap_or_default();
+    let at = |list: &[String], name: &str| list.iter().position(|n| n == name);
+    for (family, first) in [("bold", "system-bold"), ("semibold", "system-semibold")] {
+        let l = list(FontFamily::Name(family.into()));
+        assert_eq!(l.first().map(String::as_str), Some(first), "{l:?}");
+        assert!(at(&l, "rtl-bold").is_some_and(|b| at(&l, "rtl").is_some_and(|r| b + 1 == r)), "{family}: {l:?}");
+    }
+    assert_eq!(at(&list(FontFamily::Proportional), "rtl-bold"), None, "plain text is Regular");
+    assert_eq!(fonts.font_data.get("rtl-bold").map(|d| (*d.font).as_ref().to_vec()), Some(vec![6]));
+    // A font with no Bold: as before, its Regular.
+    let fonts = font_definitions(&variable, Vec::new(), Some(RtlFont { regular: vec![5], bold: None }));
+    assert!(!fonts.font_data.contains_key("rtl-bold") && fonts.families.values().all(|l| !l.iter().any(|n| n == "rtl-bold")));
+}
+
 /// A scroll area with more than it shows draws its bar's handle while the pointer is away
 /// from it: something says there's more.
 #[test]
@@ -117,7 +140,7 @@ fn a_scroll_bar_at_rest_is_quiet() {
 #[test]
 fn chinese_japanese_and_korean_sit_on_the_line() {
     use egui::epaint::text::FallbackAlign::{Baseline, Center};
-    let fonts = font_definitions(&UiFont::default(), vec![(vec![0], 0), (vec![0], 2)], Some(vec![0]));
+    let fonts = font_definitions(&UiFont::default(), vec![(vec![0], 0), (vec![0], 2)], Some(RtlFont { regular: vec![0], bold: None }));
     let align = |name: &str| fonts.font_data.get(name).map(|d| d.tweak.fallback_align);
     assert_eq!((align("cjk-0"), align("cjk-1")), (Some(Baseline), Some(Baseline)));
     assert_eq!(align("rtl"), Some(Center));

@@ -101,6 +101,7 @@ Thanks to mbadici for the Romanian translation (#341).
 - An account that signs in through Microsoft or Google isn't asked to sign in again when a sign-in just renewed is refused partway through reading a folder asked for meanwhile: it's renewed again, as any other refused one is.
 - A reply or forward writes who sent the original, to whom and when in the window's language, as Outlook does: *Von:*, *Gesendet:*, *An:*, *Betreff:* in German, the day named in it too. They were in English whatever the language. A reply's signature still goes above the original, and a draft opened again still has its line over it, whichever language its header was written in.
 - Mail written by a command MailCraft is started with (`--cmd mail.reply`, a meeting's answer) is in the window's language: it was in English, as the commands ran before the language was set.
+- In Arabic and Hebrew, bold text is bold where the interface's font has no Arabic or Hebrew (Windows 11's Segoe UI Variable, the Mac's and Linux's too): headings, unread folders and mail, the selected tab, the main button, a reply's labels and what's written in bold were drawn in regular letters (the interface's font has no Arabic or Hebrew, and the one drawing them gave only its regular face).
 
 ## 0.43.0 - 2026-11-28
 

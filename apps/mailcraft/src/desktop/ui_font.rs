@@ -7,11 +7,13 @@
 //! - macOS: the system font (SF), a variable font; Arial where it can't be read.
 //! - Linux and the BSDs: Noto Sans with its SemiBold; DejaVu Sans, which has none, after it.
 //!
-//! PDFs keep embedding the static faces they always have (`system_fonts`).
+//! PDFs keep embedding the static faces they always have (`system_fonts`). Arabic and Hebrew,
+//! which Segoe UI Variable, SF and Noto Sans haven't, come from another of the system's fonts,
+//! its Regular and its Bold ([`rtl_font`]).
 
 use std::path::{Path, PathBuf};
 
-use mailcraft_ui_egui::theme::UiFont;
+use mailcraft_ui_egui::theme::{RtlFont, UiFont};
 
 /// The weights a variable UI font is drawn at: Regular, Semibold and Bold (its `wght` axis).
 const WEIGHTS: [f32; 3] = [400.0, 600.0, 700.0];
@@ -86,6 +88,39 @@ pub(crate) fn choose(system: System, windows: &Path, read: &dyn Fn(&Path) -> Opt
     found.unwrap_or_default()
 }
 
+/// The font for Arabic and Hebrew on this computer, for when the interface's hasn't them.
+pub(crate) fn rtl_font() -> Option<RtlFont> {
+    let windows = super::windows_fonts_dir();
+    choose_rtl(System::this(), &windows, &|path| super::fonts::first_readable([(path.to_path_buf(), 0)]).map(|(bytes, _)| bytes))
+}
+
+/// The first of `system`'s fonts with Arabic and Hebrew (both first) whose Regular can be read,
+/// with that font's own Bold beside it: the interface's Semibold and Bold draw those letters with
+/// it (a Bold of another font would change their look within a word).
+pub(crate) fn choose_rtl(system: System, windows: &Path, read: &dyn Fn(&Path) -> Option<Vec<u8>>) -> Option<RtlFont> {
+    let pairs: Vec<(PathBuf, PathBuf)> = match system {
+        System::Windows => {
+            [("tahoma.ttf", "tahomabd.ttf"), ("arial.ttf", "arialbd.ttf")].iter().map(|(r, b)| (windows.join(r), windows.join(b))).collect()
+        }
+        System::Mac => [
+            ("/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
+            ("/Library/Fonts/Arial.ttf", "/Library/Fonts/Arial Bold.ttf"),
+            ("/System/Library/Fonts/Supplemental/Tahoma.ttf", "/System/Library/Fonts/Supplemental/Tahoma Bold.ttf"),
+        ]
+        .iter()
+        .map(|(r, b)| (PathBuf::from(r), PathBuf::from(b)))
+        .collect(),
+        System::Other => {
+            let dejavu = ["/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu", "/usr/share/fonts/TTF"]
+                .map(|d| (Path::new(d).join("DejaVuSans.ttf"), Path::new(d).join("DejaVuSans-Bold.ttf")));
+            let noto = ["/usr/share/fonts/truetype/noto", "/usr/share/fonts/noto"]
+                .map(|d| (Path::new(d).join("NotoSansArabic-Regular.ttf"), Path::new(d).join("NotoSansArabic-Bold.ttf")));
+            dejavu.into_iter().chain(noto).collect()
+        }
+    };
+    pairs.iter().find_map(|(regular, bold)| read(regular).map(|regular| RtlFont { regular, bold: read(bold) }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,6 +160,26 @@ mod tests {
         assert_eq!((named(&mac.regular), mac.weights, mac.opsz), (Some("SFNS.ttf"), Some(WEIGHTS), Some(MAC_OPTICAL_SIZE)));
         let old = choose(System::Mac, Path::new(""), &computer(&["Arial.ttf", "Arial Bold.ttf"]));
         assert_eq!((named(&old.regular), named(&old.bold)), (Some("Arial.ttf"), Some("Arial Bold.ttf")));
+    }
+
+    /// Arabic and Hebrew's font comes with its own Bold (Tahoma's on Windows 11, Arial's on a Mac,
+    /// DejaVu Sans's on Linux), for the interface's bold text; one whose Bold is missing still
+    /// gives its Regular, and none is found on a computer with none of them.
+    #[test]
+    fn arabic_and_hebrew_come_with_their_bold() {
+        let dir = Path::new("C:/Windows/Fonts");
+        let windows = choose_rtl(System::Windows, dir, &computer(&["tahoma.ttf", "tahomabd.ttf", "arial.ttf", "arialbd.ttf"]));
+        assert_eq!(
+            windows.as_ref().map(|f| (named(&Some(f.regular.clone())).map(str::to_string), named(&f.bold).map(str::to_string))),
+            Some((Some("tahoma.ttf".into()), Some("tahomabd.ttf".into())))
+        );
+        let no_bold = choose_rtl(System::Windows, dir, &computer(&["tahoma.ttf", "arialbd.ttf"])).unwrap();
+        assert_eq!((named(&Some(no_bold.regular)), no_bold.bold), (Some("tahoma.ttf"), None), "never another font's Bold");
+        let mac = choose_rtl(System::Mac, Path::new(""), &computer(&["Supplemental/Arial.ttf", "Supplemental/Arial Bold.ttf"])).unwrap();
+        assert_eq!(named(&mac.bold), Some("Supplemental/Arial Bold.ttf"));
+        let linux = choose_rtl(System::Other, Path::new(""), &computer(&["dejavu/DejaVuSans.ttf", "dejavu/DejaVuSans-Bold.ttf"])).unwrap();
+        assert_eq!(named(&linux.bold), Some("dejavu/DejaVuSans-Bold.ttf"));
+        assert_eq!(choose_rtl(System::Windows, dir, &computer(&[])), None);
     }
 
     /// Linux: Noto Sans with its SemiBold, wherever the distribution keeps it; DejaVu Sans, which

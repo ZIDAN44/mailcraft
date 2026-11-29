@@ -244,8 +244,9 @@ pub trait Services {
     fn font_pending(&self) -> bool {
         false
     }
-    /// An installed font with Arabic and Hebrew, for when the main font hasn't them.
-    fn rtl_font(&mut self) -> Option<Vec<u8>> {
+    /// An installed font with Arabic and Hebrew, for when the main font hasn't them: its Regular
+    /// and its Bold.
+    fn rtl_font(&mut self) -> Option<crate::theme::RtlFont> {
         None
     }
     /// A picture on the clipboard, as PNG bytes (`None` when there is none).
