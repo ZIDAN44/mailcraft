@@ -2303,3 +2303,6 @@ count	occurrences	kez
 	MM/DD/YYYY	AA/GG/YYYY
 	DD.MM.YYYY	GG.AA.YYYY
 	YYYY.MM.DD	YYYY.AA.GG
+	From:	Kimden:
+	Sent:	Gönderildi:
+	Subject:	Konu:

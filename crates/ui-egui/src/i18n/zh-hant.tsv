@@ -2311,3 +2311,6 @@ count	occurrences	次
 	MM/DD/YYYY	MM/DD/YYYY
 	DD.MM.YYYY	DD.MM.YYYY
 	YYYY.MM.DD	YYYY.MM.DD
+	From:	寄件者:
+	Sent:	寄件日期:
+	Subject:	主旨:

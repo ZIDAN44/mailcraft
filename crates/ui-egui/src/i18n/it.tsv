@@ -2302,3 +2302,6 @@ count	occurrences	ripetizioni
 	MM/DD/YYYY	MM/GG/AAAA
 	DD.MM.YYYY	GG.MM.AAAA
 	YYYY.MM.DD	AAAA.MM.GG
+	From:	Da:
+	Sent:	Inviato:
+	Subject:	Oggetto:

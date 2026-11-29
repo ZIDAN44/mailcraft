@@ -85,6 +85,41 @@ fn a_draft_opens_again_as_it_was_saved() {
     assert!(s.run("draft.edit", &json!({"key": "nonsense"})).is_err());
 }
 
+/// A reply's draft opens again with the line over its original whichever language wrote its
+/// header: one written in a German window, opened in German and in English, and one written
+/// in English (before the header was written in the window's language), opened in German.
+#[test]
+fn a_draft_finds_its_quote_in_any_language() {
+    let mut s = sample_session("draft-reopen-german");
+    for (written, opened, from) in [(true, true, "Von: "), (true, false, "Von: "), (false, true, "From: ")] {
+        s.mail_words = crate::MailWords::default();
+        if written {
+            super::signatures::german_window(&mut s);
+        }
+        let mill = super::quote::open_mill(&mut s);
+        s.run("mail.reply", &json!({})).unwrap();
+        s.run("compose.saveDraft", &json!({})).unwrap();
+        s.run("compose.discard", &json!({})).unwrap();
+        s.mail_words = crate::MailWords::default();
+        if opened {
+            super::signatures::german_window(&mut s);
+        }
+        let key = draft_key(&mut s, "Re: Invoice");
+        s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();
+        let c = s.compose.clone().expect("being written again");
+        let rule = c.body.split('\n').position(|l| l.starts_with(from)).and_then(|l| l.checked_sub(1)).map(|l| c.styles.para(l).rule);
+        assert_eq!(rule, Some(true), "{from}written, opened in German {opened}: {:?}", c.body);
+        // Out of the way of the next round.
+        s.run("compose.discard", &json!({})).unwrap();
+        s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        s.run("mail.delete", &json!({})).unwrap();
+        s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
+        s.run("list.open", &json!({"key": mill.to_id()})).unwrap();
+        s.run("mail.delete", &json!({})).unwrap();
+    }
+}
+
 /// A signature written as HTML code (a card in two columns) comes back as it went in: the same
 /// code, sent as written, its photo in it once; its text in the message where it was.
 #[test]

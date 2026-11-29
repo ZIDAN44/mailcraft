@@ -2302,3 +2302,6 @@ count	occurrences	회
 	MM/DD/YYYY	MM/DD/YYYY
 	DD.MM.YYYY	DD.MM.YYYY
 	YYYY.MM.DD	YYYY.MM.DD
+	From:	보낸 사람:
+	Sent:	보낸 날짜:
+	Subject:	제목:

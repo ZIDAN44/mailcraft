@@ -199,7 +199,51 @@ fn rule_over_quote(s: &Session) {
     let rules: Vec<usize> = c.styles.paras.iter().enumerate().filter(|(_, p)| p.rule).map(|(i, _)| i).collect();
     let [rule] = rules.as_slice() else { panic!("one rule: {rules:?}") };
     assert_eq!(c.body.split('\n').nth(*rule), Some(""), "{:?}", c.body);
-    assert!(c.body.split('\n').nth(rule + 1).is_some_and(|l| l.starts_with("From:")), "{:?}", c.body);
+    let from = |l: &str| mailcraft_model::messages::quoted::is(l, mailcraft_model::messages::quoted::Field::From);
+    assert!(c.body.split('\n').nth(rule + 1).is_some_and(from), "{:?}", c.body);
+}
+
+/// The words a German window gives the engine (the UI fills them from its catalog): the
+/// header over a quoted original in German, its date's day as German names it.
+pub(super) fn german_window(s: &mut Session) {
+    s.mail_words.quote = mime::QuoteWords {
+        from: "Von:".into(),
+        sent: "Gesendet:".into(),
+        to: "An:".into(),
+        cc: "Cc:".into(),
+        subject: "Betreff:".into(),
+        date: |d| {
+            ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+                .into_iter()
+                .zip(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"])
+                .fold(d.to_string(), |d, (en, de)| d.replace(en, de))
+        },
+    };
+}
+
+/// A reply in a German window quotes its original under a German header, as Outlook does in
+/// German; the signature still goes above it, and moves above it when From changes.
+#[test]
+fn a_reply_in_german_quotes_in_german_under_its_signature() {
+    let mut s = sample_session("signatures-german");
+    german_window(&mut s);
+    let desk = second_account(&mut s);
+    s.run("account.setSignature", &json!({"account": desk, "name": "Desk", "signature": "FD"})).unwrap();
+    s.run("list.open", &key_of(&s, "Your proof for the festival poster is ready")).unwrap();
+    s.run("mail.reply", &json!({})).unwrap();
+    let b = body(&s);
+    assert!(b.starts_with("\n\n-- \nRiley Moreno · Studio Lantern\n\n\nVon: Print Shop <orders@printshop.example>\nGesendet: "), "{b:?}");
+    let sent = b.lines().find_map(|l| l.strip_prefix("Gesendet: ")).unwrap_or_default();
+    assert!(["Mo ", "Di ", "Mi ", "Do ", "Fr ", "Sa ", "So "].iter().any(|d| sent.starts_with(d)), "the day as German names it: {sent}");
+    assert!(b.contains("\nBetreff: Your proof for the festival poster is ready\n") && !b.contains("From:") && !b.contains("Sent:"), "{b:?}");
+    rule_over_quote(&s);
+    s.run("compose.update", &json!({"account": desk})).unwrap();
+    assert!(body(&s).starts_with("\n\n-- \nFD\n\n\nVon: "), "the other account's, above the quote: {:?}", body(&s));
+    rule_over_quote(&s);
+    // Sent, the German labels are bold as English ones are.
+    let (_, html, _) = s.compose.as_ref().unwrap().bodies();
+    let html = html.unwrap_or_default();
+    assert!(html.contains("<b>Von:</b>") && html.contains("<b>Gesendet:</b>") && html.contains("<b>Betreff:</b>"), "{html}");
 }
 
 /// A reply whose blank lines above the quote were taken out: the signature goes in above it,

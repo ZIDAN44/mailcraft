@@ -2308,3 +2308,6 @@ count	occurrences	次
 	MM/DD/YYYY	MM/DD/YYYY
 	DD.MM.YYYY	DD.MM.YYYY
 	YYYY.MM.DD	YYYY.MM.DD
+	From:	发件人:
+	Sent:	发送时间:
+	Subject:	主题:

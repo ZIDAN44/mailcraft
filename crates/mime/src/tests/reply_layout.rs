@@ -33,7 +33,7 @@ fn a_reply_quotes_a_table_layout_cleanly() {
     let p = card();
     assert!(!p.layout.is_empty(), "the card has columns");
     for mode in [ReplyMode::Reply, ReplyMode::ReplyAll, ReplyMode::Forward] {
-        let (d, styles) = reply_doc(&p, mode, &[], &Clock::default(), "");
+        let (d, styles) = reply_doc(&p, mode, &[], &Clock::default(), &QuoteWords::default(), "");
         let boxy = |c: char| ('\u{2500}'..='\u{257F}').contains(&c);
         assert!(!d.body.chars().any(boxy), "{mode:?}: {}", d.body);
         // No line padded out to a column.
@@ -69,7 +69,7 @@ fn quoted_pictures_reach_the_layout() {
     let (pictures, _, _) = quoted_pictures_given(&mut p, raw.as_bytes());
     let cid = pictures.first().map(|q| q.cid.clone()).unwrap_or_default();
     assert!(!cid.is_empty(), "{pictures:?}");
-    let (d, styles) = reply_doc(&p, ReplyMode::Forward, &[], &Clock::default(), "");
+    let (d, styles) = reply_doc(&p, ReplyMode::Forward, &[], &Clock::default(), &QuoteWords::default(), "");
     assert!(rich::pictures(&d.body, &styles).contains(&cid), "{}", d.body);
 }
 

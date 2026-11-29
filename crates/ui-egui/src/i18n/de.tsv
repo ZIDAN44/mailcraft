@@ -2303,3 +2303,6 @@ count	occurrences	Terminen
 	MM/DD/YYYY	MM/TT/JJJJ
 	DD.MM.YYYY	TT.MM.JJJJ
 	YYYY.MM.DD	JJJJ.MM.TT
+	From:	Von:
+	Sent:	Gesendet:
+	Subject:	Betreff:

@@ -2299,3 +2299,6 @@ count	occurrences	回
 	MM/DD/YYYY	MM/DD/YYYY
 	DD.MM.YYYY	DD.MM.YYYY
 	YYYY.MM.DD	YYYY.MM.DD
+	From:	差出人:
+	Sent:	送信日時:
+	Subject:	件名:

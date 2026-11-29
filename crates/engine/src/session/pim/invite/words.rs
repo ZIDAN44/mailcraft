@@ -1,9 +1,12 @@
 //! The words of the meeting mail MailCraft writes (issue #235): invitations and their updates,
 //! cancellations, answers, a meeting forwarded or handed on, a new time proposed, and the online
 //! meeting's block in the notes, in the language the window is in (the window gives them; English
-//! here, for the CLI and tests). Each is a template with `{name}`s filled in.
+//! here, for the CLI and tests). Each is a template with `{name}`s filled in. The header over the
+//! original a reply or forward quotes, and a printed message's, go in that language too.
 
 use mailcraft_model::ical::MeetingLabels;
+
+use crate::mime;
 
 /// What meeting mail says, by template.
 #[derive(Clone, Debug)]
@@ -39,6 +42,9 @@ pub struct MailWords {
     pub categories: [String; 5],
     /// A printed message's header and notes (Print, Save as PDF; issue #291).
     pub print: PrintWords,
+    /// Who sent the original under a reply or forward, to whom and when (`Von:`, `Gesendet:`…),
+    /// the date as the language writes it ([`MailWords::date`]).
+    pub quote: mime::QuoteWords,
 }
 
 /// The words a printed message has of MailCraft's own, in the window's language.
@@ -105,6 +111,7 @@ impl Default for MailWords {
             date: same,
             categories: [s("Important"), s("Work"), s("Personal"), s("To do"), s("Later")],
             print: PrintWords::default(),
+            quote: mime::QuoteWords::default(),
         }
     }
 }

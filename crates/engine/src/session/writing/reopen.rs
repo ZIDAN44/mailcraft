@@ -5,6 +5,7 @@
 //! the original under a reply as it came, with what was changed in it; and the message it
 //! answers, which gets its Replied flag once it's sent. Saving it again replaces the saved copy.
 
+use mailcraft_model::messages::quoted::{self, Field};
 use mailcraft_model::thread::norm_id;
 
 use super::signatures::{signature_block, style_signature};
@@ -228,12 +229,13 @@ fn own_text(c: &mut Compose, own: &str) {
 }
 
 /// The line over the original of a reply (an empty paragraph drawn as a rule, which a saved
-/// message's HTML has as `<hr>`): above who sent it to whom and when.
+/// message's HTML has as `<hr>`): above who sent it to whom and when, in whichever language the
+/// reply was written (`From:`, `Von:`…).
 fn rule_over_quote(c: &mut Compose) {
     let lines: Vec<&str> = c.body.split('\n').collect();
     let at = (1..lines.len()).find(|&i| {
-        lines.get(i).is_some_and(|l| is_labelled(l, mime::markup::FROM_LABEL))
-            && lines.get(i + 1).is_some_and(|l| is_labelled(l, mime::markup::SENT_LABEL))
+        lines.get(i).is_some_and(|l| is_labelled(l, Field::From))
+            && lines.get(i + 1).is_some_and(|l| is_labelled(l, Field::Sent))
             && lines.get(i - 1).is_some_and(|l| l.trim().is_empty())
     });
     let Some(at) = at else { return };
@@ -243,7 +245,8 @@ fn rule_over_quote(c: &mut Compose) {
     }
 }
 
-/// Whether a line starts with a header label (`From:`) and the space after it, as a reply writes them.
-fn is_labelled(line: &str, label: &str) -> bool {
-    line.strip_prefix(label).is_some_and(|rest| rest.starts_with(' '))
+/// Whether a line starts with `field`'s label (`From:`, `Von:`…) and the space after it, as a
+/// reply writes them.
+fn is_labelled(line: &str, field: Field) -> bool {
+    quoted::label(line).is_some_and(|(f, end)| f == field && line.get(end..).is_some_and(|rest| rest.starts_with(' ')))
 }

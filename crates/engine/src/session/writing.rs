@@ -400,9 +400,9 @@ impl Session {
         let html = raw.as_deref().filter(|_| parsed.had_html).and_then(mime::html_body).unwrap_or_default();
         let quote = Quote::of(r.key.clone(), original, &parsed, &given, &html).map(Arc::new);
         let (d, styles) = if quote.is_some() {
-            mime::reply_head_doc(&parsed, mode, &self.me(&account), &self.clock, sig)
+            mime::reply_head_doc(&parsed, mode, &self.me(&account), &self.clock, &self.mail_words.quote, sig)
         } else {
-            mime::reply_doc(&parsed, mode, &self.me(&account), &self.clock, sig)
+            mime::reply_doc(&parsed, mode, &self.me(&account), &self.clock, &self.mail_words.quote, sig)
         };
         let id = self.fresh_id();
         let mut attachments = Vec::new();
@@ -472,7 +472,7 @@ impl Session {
         // From the account it goes from (not the data file it's in), with its signature.
         let ReplyHead { account, from, signature, encrypted, scheme } = self.reply_head(&r.key, r.security.as_ref(), &parsed);
         // Who it's to and its subject as a forward's (its text left out: none goes).
-        let (d, _) = mime::reply_head_doc(&parsed, ReplyMode::Forward, &self.me(&account), &self.clock, "");
+        let (d, _) = mime::reply_head_doc(&parsed, ReplyMode::Forward, &self.me(&account), &self.clock, &self.mail_words.quote, "");
         let subject = parsed.subject.trim();
         let name = format!("{}.eml", if subject.is_empty() { "message" } else { subject });
         let id = self.fresh_id();

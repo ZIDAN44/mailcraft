@@ -2303,3 +2303,6 @@ count	occurrences	occurrences
 	MM/DD/YYYY	MM/JJ/AAAA
 	DD.MM.YYYY	JJ.MM.AAAA
 	YYYY.MM.DD	AAAA.MM.JJ
+	From:	De :
+	Sent:	Envoyé :
+	Subject:	Objet :

@@ -99,6 +99,7 @@ Thanks to mbadici for the Romanian translation (#341).
 - On an IMAP server that had neither, the **Drafts** folder made for a draft saved after **Sent Items** was made for a message sent no longer takes Sent Items out of the folder pane: the account had no Sent folder until its folders were next read from the server. Tried with Dovecot.
 - A message marked read just as its folder was being synced stays read, as does any other change made to a message then: the sync could write what the server said before the change over it, and the message showed unread again until the next sync.
 - An account that signs in through Microsoft or Google isn't asked to sign in again when a sign-in just renewed is refused partway through reading a folder asked for meanwhile: it's renewed again, as any other refused one is.
+- A reply or forward writes who sent the original, to whom and when in the window's language, as Outlook does: *Von:*, *Gesendet:*, *An:*, *Betreff:* in German, the day named in it too. They were in English whatever the language. A reply's signature still goes above the original, and a draft opened again still has its line over it, whichever language its header was written in.
 
 ## 0.43.0 - 2026-11-28
 

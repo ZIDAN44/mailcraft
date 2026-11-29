@@ -3,6 +3,7 @@
 //! signature is easily read wrong).
 
 use super::ical::links_in;
+use crate::messages::quoted::{self, Field};
 
 /// The most lines of a signature looked at.
 const SIGNATURE_LINES: usize = 12;
@@ -27,13 +28,13 @@ impl FoundDetails {
 }
 
 /// Where a reply's quoted message begins: a quoted line, Outlook's "Original Message" or its
-/// From header, or a "… wrote:" line.
+/// From header (in any language: `Von:`, `De :`…), or a "… wrote:" line.
 fn quote_starts(line: &str) -> bool {
     let l = line.trim();
     let lower = l.to_ascii_lowercase();
     l.starts_with('>')
         || lower.starts_with("-----original message")
-        || (lower.starts_with("from:") && lower.contains('@'))
+        || (quoted::is(l, Field::From) && l.contains('@'))
         || (lower.ends_with("wrote:") && lower.len() < 200)
 }
 
@@ -166,6 +167,20 @@ mod tests {
         let d = signature_details(text, "Zoe Park");
         assert_eq!(d.phones, ["020 7946 0018"], "not the number quoted from the reply");
         assert!(d.websites.is_empty());
+    }
+
+    /// A reply quoting its original under a German header (as MailCraft and Outlook write one
+    /// in German) or an English one (a German window reading it): the sender's signature is
+    /// what's above it, not the numbers in the quote.
+    #[test]
+    fn a_quote_in_any_language_isnt_their_signature() {
+        for from in ["Von: Riley <riley@studio.example>", "From: Riley <riley@studio.example>", "De : Riley <riley@studio.example>"] {
+            let text = format!(
+                "Danke, bis Montag.\n\nZoe Park\nBüro: 020 7946 0018\n\n________________________________\n{from}\nGesendet: Mo 02.11.2026 09:00\nBetreff: Plan\n\nRuf an: 0800 123 4567\nRiley\n"
+            );
+            let d = signature_details(&text, "Zoe Park");
+            assert_eq!(d.phones, ["020 7946 0018"], "{from}: not the number quoted");
+        }
     }
 
     #[test]
