@@ -72,7 +72,7 @@ fn status_error(status: u16, body: &[u8]) -> Result<()> {
 }
 
 /// [`status_error`] of an answer already read (a `$batch` entry's body).
-fn status_error_of(status: u16, body: Option<&Value>) -> Result<()> {
+pub(crate) fn status_error_of(status: u16, body: Option<&Value>) -> Result<()> {
     let error = body.and_then(|v| v.get("error"));
     let field = |k: &str| error.and_then(|e| e.get(k)).and_then(Value::as_str).unwrap_or_default().to_string();
     let detail = || {
@@ -171,7 +171,7 @@ impl Client {
     /// in input order. Entries answered 429 are resubmitted on their own after the longest
     /// `Retry-After` among them, up to [`BUSY_ROUNDS`] times; whatever is still 429 is returned
     /// as such.
-    fn batch(&self, requests: &[(&str, String, Option<Value>)]) -> Result<Vec<(u16, Value)>> {
+    pub(crate) fn batch(&self, requests: &[(&str, String, Option<Value>)]) -> Result<Vec<(u16, Value)>> {
         let mut out = Vec::with_capacity(requests.len());
         for (n, chunk) in requests.chunks(BATCH).enumerate() {
             let mut results: HashMap<usize, (u16, Value)> = HashMap::new();

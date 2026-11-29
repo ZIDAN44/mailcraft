@@ -15,6 +15,7 @@ mod follow_up;
 mod free_busy;
 mod large_folder;
 mod renewal;
+mod series;
 
 /// HTTP answers from a token endpoint, one per connection, in order: (status, JSON); an empty
 /// status, the connection closed with no answer.

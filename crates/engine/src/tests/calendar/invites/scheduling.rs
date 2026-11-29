@@ -282,8 +282,8 @@ fn graph_sends_the_users_meeting_itself() {
     s.run("event.delete", &json!({"uid": uid})).unwrap();
     assert!(sent(&mut s).is_empty());
     assert!(s.pim[&id].notices.is_empty());
-    // One occurrence of a series off: Graph's copy keeps it (it's stored without exceptions), so
-    // Graph cancels nothing, and MailCraft mails that occurrence's cancellation as it did.
+    // One occurrence of a series off: Graph deletes that occurrence (its instance) and cancels it
+    // itself, as the whole meeting; MailCraft's own made two of it.
     let uid = s
         .run("event.create", &json!({"account": id, "summary": "Weekly", "start": "2026-11-10T10:00", "repeat": "weekly", "attendees": ANN}))
         .unwrap()["uid"]
@@ -293,8 +293,10 @@ fn graph_sends_the_users_meeting_itself() {
     assert!(sent(&mut s).is_empty());
     let week = account_parts(&s, &id, &uid)[0].event.start + 7 * 86_400;
     s.run("event.delete", &json!({"uid": uid, "occurrence": week})).unwrap();
-    let mail = sent(&mut s);
-    assert!(mail.len() == 1 && mail[0].0 == "CANCEL" && mail[0].1.contains("RECURRENCE-ID"), "{mail:?}");
+    assert!(sent(&mut s).is_empty());
+    assert!(s.pim[&id].notices.is_empty());
+    let master = account_parts(&s, &id, &uid).into_iter().find(|e| e.event.recurrence_id.is_none()).cloned().unwrap();
+    assert!(master.dirty && master.event.exdates == [week], "taken out, for the sync to delete there: {master:?}");
 }
 
 /// Issue #235: one occurrence of the user's series changed, on a server that schedules: once the

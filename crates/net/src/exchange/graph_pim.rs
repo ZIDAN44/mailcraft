@@ -4,7 +4,8 @@
 //! Events and contacts are Graph's JSON resources mapped to and from MailCraft's model: times in
 //! UTC (`Prefer: outlook.timezone="UTC"`), recurrence patterns as RRULEs (RFC 5545), attendees
 //! with their responses. Changes made here go first (new, changed, deleted), then every calendar
-//! and the contacts are read again.
+//! and the contacts are read again. A series' occurrences taken out go both ways
+//! ([`occurrences`]).
 
 use mailcraft_model::ical::{Attendee, CalEvent, Privacy, ShowAs, personal, privacy, set_personal, set_privacy, set_show_as, show_as};
 use mailcraft_model::pim::{BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCard, StoredEvent};
@@ -450,6 +451,7 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
         } else {
             let b = serde_json::to_vec(&body).map_err(|x| NetError::Protocol(x.to_string()))?;
             c.send_raw("PATCH", &format!("{}/events/{}", owner_path(&e.calendar), seg(&e.href)), "application/json", b)
+                .and_then(|v| occurrences::take_out(c, &e.calendar, &e.href, &e.event).map(|()| v))
                 .map(|v| (v, e.calendar.clone()))
         };
         match r {
@@ -533,6 +535,8 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
         });
     }
     out.calendars = Some(calendars);
+    // The occurrences each series has lost there, taken out here too.
+    occurrences::read_cancelled(c, &mut out.events)?;
     let contacts = c.all(&format!("/me/contacts?$top=100&$select={CONTACT_FIELDS}"), MAX_ITEMS)?;
     for v in &contacts {
         if let Some(card) = card_of(v) {
@@ -545,6 +549,7 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     Ok(out)
 }
 
+mod occurrences;
 mod reminders;
 
 #[cfg(test)]

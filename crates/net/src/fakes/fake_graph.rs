@@ -92,8 +92,11 @@ pub struct Data {
     /// `/users` refuses the search (a guest, a tenant hiding its users): `/me/people` is asked.
     pub users_forbidden: bool,
     /// A series' occurrences, as `/me/events/{id}/instances` lists them: (series id, its
-    /// occurrences' `{id, start}`).
+    /// occurrences' `{id, start}`, and `originalStart` when given).
     pub instances: Vec<(String, Vec<Value>)>,
+    /// A series' occurrences it has lost (deleted), as its master names them when asked for it
+    /// by its id (`cancelledOccurrences`): (series id, `OID.<series>.<day>`).
+    pub cancelled: Vec<(String, String)>,
     /// Reminders answered (issue #40): (`dismissReminder` or `snoozeReminder`, the event's or
     /// occurrence's id, the request's body).
     pub reminders: Vec<(String, String, Value)>,
