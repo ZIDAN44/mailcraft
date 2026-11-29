@@ -405,7 +405,9 @@ const IDLE_FOR: Duration = Duration::from_secs(10 * 60);
 const POLL_EVERY: Duration = Duration::from_secs(120);
 
 /// Accounts whose test looks for new mail this often instead of [`POLL_EVERY`] (the full sync
-/// left at its quarter of an hour: what the looks bring is theirs alone), by account id.
+/// left at its quarter of an hour: what the looks bring is theirs alone), by account id. Each
+/// stays for the whole run, so a test names an account of its own here, never one other tests
+/// share ("a1"): theirs would look as often, and say so among what they wait for.
 #[cfg(test)]
 pub(crate) static POLL_FOR: Mutex<Vec<(String, Duration)>> = Mutex::new(Vec::new());
 

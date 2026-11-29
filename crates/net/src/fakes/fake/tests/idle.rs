@@ -124,15 +124,18 @@ fn mail_filed_elsewhere_without_notify_shows_at_the_next_look() {
     }
     let port = serve_tcp(&st);
     let store = store("no-notify-filed");
-    crate::fakes::fake_dav::looked_for_today(&store, "a1");
+    // An account of its own: the times below stay for the whole run, and every other account
+    // named "a1" looked every 300 ms after it, its statuses among what other tests waited for.
+    let id = "no-notify-filed";
+    crate::fakes::fake_dav::looked_for_today(&store, id);
     // Looks for new mail every 300 ms in this test (as two minutes do in the app).
-    crate::worker::POLL_FOR.lock().unwrap().push(("a1".into(), std::time::Duration::from_millis(300)));
+    crate::worker::POLL_FOR.lock().unwrap().push((id.into(), std::time::Duration::from_millis(300)));
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: imap_account(port, 1), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: AccountConfig { id: id.into(), ..imap_account(port, 1) }, password: Some(Secret("pw".into())) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     crate::waiting::eventually("IDLE", || st.lock().unwrap().log.last().is_some_and(|l| l == "IDLE"));
     st.lock().unwrap().add("Archive", "Filed by a rule", &[]);
-    let filed = || store.load_folder("a1", "Archive").unwrap().messages.iter().any(|m| m.subject == "Filed by a rule");
+    let filed = || store.load_folder(id, "Archive").unwrap().messages.iter().any(|m| m.subject == "Filed by a rule");
     crate::waiting::events_until_within(&pool, std::time::Duration::from_secs(15), "the filed mail", |_| filed());
-    pool.submit(Job::Remove { account: "a1".into() });
+    pool.submit(Job::Remove { account: id.into() });
 }
