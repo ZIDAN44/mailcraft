@@ -74,3 +74,43 @@ fn options_is_in_parts_with_a_search() {
     let found = drawn_strings(&ctx, &mut a, size);
     assert!(has(&found, "Check spelling as you type") && !has(&found, "Reading pane") && !has(&found, "Theme"), "{found:?}");
 }
+
+/// Issue #339: Options › Calendar's work days go from Monday, the calendar's first day of the
+/// week, to Sunday, from where the interface's text starts: the left (they read Sunday to Monday
+/// there in 0.43), or the right in Hebrew. Clicking one turns that day on or off.
+#[test]
+fn the_work_days_read_from_the_weeks_first_day() {
+    use crate::tests::*;
+    use mailcraft_engine::model::dates;
+    for (lang, rtl) in [("en", false), ("ru", false), ("he", true)] {
+        let (mut a, _) = app(&format!("work-days-{lang}"));
+        a.ui.language = lang.into();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        a.act(crate::Action::Backstage(Page::Options));
+        options_part(&mut a, options::Section::Calendar);
+        // The window clicks are made in.
+        let size = egui::vec2(1280.0, 800.0);
+        for _ in 0..3 {
+            let _ = drawn_text(&ctx, &mut a, size);
+        }
+        let all = named(&ctx, &mut a, size);
+        // 1970-01-05 was a Monday.
+        let days: Vec<egui::Rect> = (0..7)
+            .map(|d| {
+                let name = tl!(dates::weekday_short(4 + d));
+                let day = all.iter().find(|n| n.role == egui::accesskit::Role::CheckBox && n.label.as_deref() == Some(name));
+                day.and_then(|n| n.rect).unwrap_or_else(|| panic!("{lang}: no {name}"))
+            })
+            .collect();
+        let xs: Vec<f32> = days.iter().map(|r| r.center().x).collect();
+        assert!(xs.windows(2).all(|w| if rtl { w[0] > w[1] } else { w[0] < w[1] }), "{lang}: Monday to Sunday at {xs:?}");
+        // Saturday, off in the sample, comes on.
+        let saturday = days.get(5).map(|r| r.center()).unwrap_or_default();
+        click(&ctx, &mut a, saturday);
+        let _ = drawn_text(&ctx, &mut a, size);
+        assert!(a.session.work_time().works_on(5), "{lang}: Saturday worked after its click");
+        assert!(!a.session.work_time().works_on(6), "{lang}: Sunday left off");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
