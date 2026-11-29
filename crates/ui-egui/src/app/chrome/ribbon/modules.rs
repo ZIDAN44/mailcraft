@@ -182,7 +182,16 @@ fn tasks_arrangement(ui: &mut Ui, s: &Session, t: Tokens, acts: &mut Vec<Action>
     let r = widgets::menu_tool_button(ui, Icon::Sort, "Arrange by", &t, true);
     egui::Popup::menu(&r).show(|ui| {
         use mailcraft_engine::TasksOrder as O;
-        for (order, label) in [(O::Due, "Due date"), (O::Priority, "Priority"), (O::Title, "Title (A to Z)"), (O::Modified, "Last changed")] {
+        // Under headings, as Outlook's (issue #325), but A to Z and Last changed.
+        for (order, label) in [
+            (O::Due, "Due date"),
+            (O::Priority, "Priority"),
+            (O::Status, "Status"),
+            (O::Categories, "Categories"),
+            (O::List, "Task list"),
+            (O::Title, "Title (A to Z)"),
+            (O::Modified, "Last changed"),
+        ] {
             if ui.radio(s.prefs.tasks_order == order, tl!(label)).clicked() {
                 acts.push(Action::Run("task.arrange", json!({"by": order.code()})));
                 ui.close();

@@ -111,9 +111,15 @@ pub struct Prefs {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unread_folders: Vec<FolderRef>,
     pub notes_order: NotesOrder,
-    /// How tasks are listed, and whether the list leaves out those done.
+    /// How tasks are listed, and whether the list leaves out those done (Active tasks).
     pub tasks_order: pim::TasksOrder,
     pub tasks_hide_done: bool,
+    /// Which tasks the list shows (issue #325): every one (or the active ones, above), those
+    /// due in the next seven days, overdue, or done.
+    pub tasks_view: pim::TasksView,
+    /// The task list's headings folded away (issue #325), each as its arrangement and key.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub tasks_folded: BTreeSet<String>,
     /// The CalDAV task list the Tasks list shows alone (issue #201); `None`: every task.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tasks_list: Option<String>,
@@ -470,6 +476,8 @@ impl Default for Prefs {
             notes_order: NotesOrder::Modified,
             tasks_order: pim::TasksOrder::Due,
             tasks_hide_done: false,
+            tasks_view: pim::TasksView::All,
+            tasks_folded: BTreeSet::new(),
             tasks_list: None,
             hidden_calendars: BTreeSet::new(),
             calendars_side_by_side: false,

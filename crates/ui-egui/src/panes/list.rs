@@ -282,27 +282,37 @@ fn search_status(s: &Session, t: &theme::Tokens, ui: &mut Ui) {
     });
 }
 
-/// A heading of the list as drawn: its text shown, its text as the list names it (English for a
-/// fixed one), and when folded, how much mail it hides (and how much of that is unread).
-struct Heading<'a> {
-    shown: &'a str,
-    heading: &'a str,
-    folded: Option<(usize, usize)>,
+/// A heading of a list as drawn: its text shown, its text as the list names it (English for a
+/// fixed one), whether it's folded, how much it holds (and how much of that is unread) when
+/// that's said, and what a click on it does, said on hover (while shown, while folded).
+pub(crate) struct Heading<'a> {
+    pub(crate) shown: &'a str,
+    pub(crate) heading: &'a str,
+    pub(crate) folded: bool,
+    pub(crate) count: Option<(usize, usize)>,
+    pub(crate) tips: (&'static str, &'static str),
 }
 
-/// A heading of the list (a date, a sender…), as Outlook's groups (issue #189): an arrow at its
-/// start, down while its mail shows; a click folds it away, the arrow then pointing along the
-/// text and the heading saying how much it hides; clicked again, it shows. Its menu folds or
-/// shows every heading.
-fn group_heading(t: &crate::theme::Tokens, ui: &mut Ui, r: Rect, h: Heading<'_>, acts: &mut Vec<Action>) {
-    let Heading { shown, heading, folded } = h;
+/// What a heading's click or menu asks: it folded (or shown, false), or every heading.
+pub(crate) enum Fold {
+    This(bool),
+    All(bool),
+}
+
+/// A heading of a list (a date, a sender…; the task list's, issue #325), as Outlook's groups
+/// (issue #189): an arrow at its start, down while what's under it shows; a click folds it
+/// away, the arrow then pointing along the text and the heading saying how much it hides;
+/// clicked again, it shows. Its menu folds or shows every heading. `fold` is the command each
+/// asks for.
+pub(crate) fn group_heading(t: &crate::theme::Tokens, ui: &mut Ui, r: Rect, h: Heading<'_>, fold: impl Fn(Fold) -> Action, acts: &mut Vec<Action>) {
+    let Heading { shown, heading, folded, count, tips } = h;
     let resp = ui.interact(r, ui.scope_id().with(("list-heading", heading)), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(r, 0.0, t.hover_row);
     }
     let m = crate::bidi::Mirror::new(r);
     let arrow = Rect::from_center_size(m.pos(r.left_bottom() + vec2(19.0, -14.0)), vec2(10.0, 10.0));
-    icons::paint(ui.painter(), arrow, if folded.is_some() { m.closed() } else { Icon::ChevronDown }, t.dim);
+    icons::paint(ui.painter(), arrow, if folded { m.closed() } else { Icon::ChevronDown }, t.dim);
     let text = ui.painter().text(
         m.pos(r.left_bottom() + vec2(30.0, -8.0)),
         m.align(egui::Align2::LEFT_BOTTOM),
@@ -310,9 +320,9 @@ fn group_heading(t: &crate::theme::Tokens, ui: &mut Ui, r: Rect, h: Heading<'_>,
         theme::semibold(crate::sizes::CAPTION),
         t.dim,
     );
-    let name = match folded {
+    let name = match count {
         Some((count, unread)) => {
-            // How much it hides, in the accent when some of it is unread.
+            // How much it holds, in the accent when some of it is unread.
             let at = if m.on() { text.min.x - 6.0 } else { text.max.x + 6.0 };
             let colour = if unread > 0 { t.accent } else { t.faint };
             ui.painter().text(
@@ -322,31 +332,30 @@ fn group_heading(t: &crate::theme::Tokens, ui: &mut Ui, r: Rect, h: Heading<'_>,
                 theme::regular(crate::sizes::CAPTION),
                 colour,
             );
-            tf!("{heading} ({count}), folded", heading = shown, count = count)
+            if folded { tf!("{heading} ({count}), folded", heading = shown, count = count) } else { format!("{shown} ({count})") }
         }
         None => shown.to_string(),
     };
     crate::widgets::named(ui, &resp, &name, true, None);
-    let fold = |acts: &mut Vec<Action>, folded: bool| acts.push(Action::Run("list.foldGroup", json!({"heading": heading, "folded": folded})));
     resp.context_menu(|ui| {
-        let (label, to) = if folded.is_some() { ("Expand this group", false) } else { ("Collapse this group", true) };
+        let (label, to) = if folded { ("Expand this group", false) } else { ("Collapse this group", true) };
         if ui.button(tl!(label)).clicked() {
-            fold(acts, to);
+            acts.push(fold(Fold::This(to)));
             ui.close();
         }
         ui.separator();
         if ui.button(tl!("Collapse all groups")).clicked() {
-            acts.push(Action::Run("list.collapseAll", json!({})));
+            acts.push(fold(Fold::All(true)));
             ui.close();
         }
         if ui.button(tl!("Expand all groups")).clicked() {
-            acts.push(Action::Run("list.expandAll", json!({})));
+            acts.push(fold(Fold::All(false)));
             ui.close();
         }
     });
-    let tip = if folded.is_some() { tl!("Show this group's mail") } else { tl!("Hide this group's mail") };
+    let tip = if folded { tl!(tips.1) } else { tl!(tips.0) };
     if resp.on_hover_text(tip).clicked() {
-        fold(acts, folded.is_none());
+        acts.push(fold(Fold::This(!folded)));
     }
 }
 
@@ -464,7 +473,19 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
                         _ => None,
                     };
                     let r = Rect::from_min_size(origin + vec2(0.0, top), vec2(width, header_h));
-                    group_heading(&t, ui, r, Heading { shown: &shown, heading: &heading, folded }, acts);
+                    let h = Heading {
+                        shown: &shown,
+                        heading: &heading,
+                        folded: folded.is_some(),
+                        count: folded,
+                        tips: ("Hide this group's mail", "Show this group's mail"),
+                    };
+                    let fold = |f: Fold| match f {
+                        Fold::This(to) => Action::Run("list.foldGroup", json!({"heading": heading, "folded": to})),
+                        Fold::All(true) => Action::Run("list.collapseAll", json!({})),
+                        Fold::All(false) => Action::Run("list.expandAll", json!({})),
+                    };
+                    group_heading(&t, ui, r, h, fold, acts);
                 }
                 Row::Message { index, count, unread } => {
                     let Some(m) = s.list.get(*index) else { continue };

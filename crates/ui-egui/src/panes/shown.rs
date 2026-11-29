@@ -9,12 +9,14 @@
 //! - the search typed; in People, the address book picked;
 //! - in People's List view, the column sorted by, its direction, or the language (a column's
 //!   text, a birthday's month, is what it sorts by);
-//! - in Tasks, Arrange by, or All tasks / Active tasks; in Notes, their order.
+//! - in Tasks, Arrange by, the view (All tasks, Active tasks…), a heading folded, or the day;
+//!   in Notes, their order.
 
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use egui::Ui;
-use mailcraft_engine::{ListedTask, NoteRef, NotesOrder, Person, Session, TasksOrder};
+use mailcraft_engine::{ListedTask, NoteRef, NotesOrder, Person, Session, TaskLine, TasksOrder};
 
 use super::people::{Column, PeopleList};
 
@@ -32,27 +34,52 @@ pub(crate) struct Shown {
     pub(crate) people: Option<(PeopleKey, Rc<PeopleList>)>,
     /// The List view's order: the column sorted by, Z to A, and the language's code.
     pub(crate) phone: Option<((PeopleKey, Option<Column>, bool, &'static str), Rc<[At]>)>,
-    /// Tasks: the revision, the search, Arrange by, whether done ones are hidden, the task list
-    /// shown alone.
-    pub(crate) tasks: Option<(TasksKey, Rc<[At]>)>,
+    /// Tasks: the revision, the search, Arrange by, the view, the task list shown alone, the
+    /// headings folded, the day (issue #325).
+    pub(crate) tasks: Option<(TasksKey, Rc<[TaskLine]>)>,
     /// Notes: the revision, the search, their order.
     pub(crate) notes: Option<((u64, String, NotesOrder), Rc<[At]>)>,
 }
 
 /// What the task list was made for ([`Shown::tasks`]).
-pub(crate) type TasksKey = (u64, String, TasksOrder, bool, Option<String>);
+#[derive(PartialEq)]
+pub(crate) struct TasksKey {
+    revision: u64,
+    query: String,
+    order: TasksOrder,
+    view: &'static str,
+    list: Option<String>,
+    folded: BTreeSet<String>,
+    /// What's due today is under Today, and overdue tomorrow.
+    today: i64,
+}
 
-/// Tasks as the list shows them, made again when what they were made for changed.
-pub(crate) fn tasks(s: &Session, kept: &mut Shown, query: &str) -> Rc<[At]> {
-    let shown_list = s.shown_task_list();
+/// Tasks as the list shows them, under their headings (issue #325), made again when what they
+/// were made for changed.
+pub(crate) fn tasks(s: &Session, kept: &mut Shown, query: &str) -> Rc<[TaskLine]> {
+    let today = mailcraft_engine::model::dates::today(&s.clock);
     let fresh = |k: &TasksKey| {
-        k.0 == s.pim_revision && k.1 == query && k.2 == s.prefs.tasks_order && k.3 == s.prefs.tasks_hide_done && k.4.as_deref() == shown_list
+        k.revision == s.pim_revision
+            && k.query == query
+            && k.order == s.prefs.tasks_order
+            && k.view == s.tasks_view_code()
+            && k.list.as_deref() == s.shown_task_list()
+            && k.folded == s.prefs.tasks_folded
+            && k.today == today
     };
     match &kept.tasks {
         Some((k, list)) if fresh(k) => list.clone(),
         _ => {
-            let list: Rc<[At]> = s.tasks(query).iter().map(|t| (t.account.to_string(), t.at)).collect();
-            let key = (s.pim_revision, query.to_string(), s.prefs.tasks_order, s.prefs.tasks_hide_done, shown_list.map(str::to_string));
+            let list: Rc<[TaskLine]> = s.task_lines(query).into();
+            let key = TasksKey {
+                revision: s.pim_revision,
+                query: query.to_string(),
+                order: s.prefs.tasks_order,
+                view: s.tasks_view_code(),
+                list: s.shown_task_list().map(str::to_string),
+                folded: s.prefs.tasks_folded.clone(),
+                today,
+            };
             kept.tasks = Some((key, list.clone()));
             list
         }

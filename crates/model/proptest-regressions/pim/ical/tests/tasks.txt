@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 8dd735312899986fe1c36a5f7b1ba6e87142f50f3f1c1408b56415e9aa935b68 # shrinks to picks = [4, 21, 5]
+cc 57b48b8af293b7afc3c6d35fa25500b7feaa4f0ffb46434d80526af1a6ec4ab3 # shrinks to id = "< <\u{10a3f}"

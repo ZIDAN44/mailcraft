@@ -47,6 +47,10 @@ pub struct TaskForm {
     pub categories: Vec<String>,
     pub all_categories: Vec<(String, u8)>,
     pub done: bool,
+    /// A new task made from a message: its `Message-ID`, which the task links to (issue #325).
+    pub message: String,
+    /// An existing task links to the message it was made from: it can be opened from here.
+    pub linked: bool,
     pub error: Option<String>,
 }
 
@@ -135,6 +139,7 @@ impl TaskForm {
             categories: t.categories.clone(),
             all_categories: all_categories(s, &t.categories),
             done: t.is_done(),
+            linked: t.message_id().is_some(),
             ..Default::default()
         })
     }
@@ -163,6 +168,9 @@ impl TaskForm {
             None => {
                 if let Some((a, _)) = self.accounts.get(self.account) {
                     p["account"] = json!(a);
+                }
+                if !self.message.is_empty() {
+                    p["message"] = json!(self.message);
                 }
             }
         }
@@ -370,6 +378,16 @@ pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -
                     .accessible_name(tl!("Account"));
                 let all: Vec<usize> = (0..f.accounts.len()).collect();
                 crate::drop_down::keys(ui, &r, &mut f.account, &all);
+            });
+        });
+    }
+    // The message it was made from (issue #325), in a window of its own.
+    if let Some(uid) = f.uid.as_ref().filter(|_| f.linked) {
+        form_row(ui, t, true, Some(Icon::Read), "Message", |ui| {
+            ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+                if ui.link(RichText::new(tl!("Open the message")).color(t.accent)).clicked() {
+                    acts.push(Action::Run("task.openMessage", json!({"uid": uid})));
+                }
             });
         });
     }

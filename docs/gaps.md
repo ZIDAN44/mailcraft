@@ -224,11 +224,17 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Impact:** A task's due or start time of day (Nextcloud's Tasks can give one) shows beside
   its day, and stays when the day is changed here, but can't be set or changed here. MailCraft
   makes a task list (**New task list…** in Tasks), but doesn't rename or delete one, nor sync
-  subtasks as such, nor Microsoft To Do.
-- **Workaround:** Rename or delete a task list, and set due times, in the server's own web page.
+  Microsoft To Do. Subtasks made elsewhere show under their task and keep it when changed here,
+  but a subtask isn't made here, nor moved under another task. A task's files (`ATTACH`) are
+  kept as they are, not shown. A task made from a message in an Exchange account doesn't link to
+  it, as one in a CalDAV task list does.
+- **Workaround:** Rename or delete a task list, set due times, make subtasks and see a task's
+  files in the server's own web page (Nextcloud's Tasks) or in Thunderbird.
 - **Cause:** Tasks are kept by day, as Outlook's are. A collection is taken for a task list only
   when it says it takes `VTODO`s: one that says nothing (SOGo's calendars' `.ics` and `.xml`
-  views) isn't, so tasks don't go where they'd be lost.
+  views) isn't, so tasks don't go where they'd be lost. Outlook has no subtasks to follow, and
+  keeps a task's message as a file in it: Exchange's tasks are written field by field, files
+  aside.
 
 ### 19. Everything with one person: what isn't done yet
 

@@ -417,3 +417,80 @@ fn a_dates_month_runs_from_the_right_in_hebrew() {
     assert_eq!(f.due, "2026-07-02", "the 2nd picked");
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// Issue #325: the task list under headings, each saying how many tasks it holds, folded away
+/// with a click and back with another; a subtask further in than its task (further left in
+/// Hebrew), its task saying how many are done; Outlook's views of Tasks in the side pane.
+#[test]
+fn tasks_under_headings_with_subtasks_further_in() {
+    for lang in ["en", "he"] {
+        let (mut a, _) = app(&format!("tasks-groups-{lang}"));
+        a.ui.language = lang.into();
+        let parent = "task-stage@sample.mailcraft";
+        let uid = a.session.run("task.create", &json!({"title": "Ask about the lights"})).unwrap()["uid"].as_str().unwrap().to_string();
+        let at = a.session.find_task(&uid).unwrap().account;
+        let child = a.session.pim_mut(&at).tasks.iter_mut().find(|t| t.task.uid == uid).unwrap();
+        child.task.extra.push(format!("RELATED-TO;RELTYPE=PARENT:{parent}"));
+        a.run(
+            "task.update",
+            json!({"uid": uid, "due": a.session.find_task(parent).unwrap().task.due.map(|d| {
+                let (y, m, d) = mailcraft_engine::model::dates::civil_from_days(d / 86_400);
+                format!("{y:04}-{m:02}-{d:02}")
+            })}),
+        );
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        a.run("view.module", json!({"name": "tasks"}));
+        let size = egui::vec2(1280.0, 800.0);
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let texts = drawn_text(&ctx, &mut a, size);
+        let ink = |texts: &[Drawn], name: &str| texts.iter().find(|d| d.text == name).map(|d| d.ink);
+        let overdue = if lang == "he" { "באיחור" } else { "Overdue" };
+        // The heading (the side pane has an Overdue too), with how many it holds beside it.
+        let heading = texts.iter().filter(|d| d.text == overdue).find(|h| {
+            texts
+                .iter()
+                .any(|d| d.text == "(1)" && (d.ink.center().y - h.ink.center().y).abs() < 4.0 && (d.ink.center().x - h.ink.center().x).abs() < 80.0)
+        });
+        assert!(heading.is_some(), "{lang}: the Overdue heading and how many it holds: {texts:?}");
+        let (task, sub) = (ink(&texts, "Book the sound stage").unwrap(), ink(&texts, "Ask about the lights").unwrap());
+        assert!(sub.top() > task.top(), "{lang}: right under it");
+        if lang == "he" {
+            assert!(sub.right() < task.right() - 15.0, "{lang}: further in, from the right: {sub:?} {task:?}");
+        } else {
+            assert!(sub.left() > task.left() + 15.0, "{lang}: further in: {sub:?} {task:?}");
+        }
+        if lang == "en" {
+            assert!(texts.iter().any(|d| d.text.contains("0 of 1 subtasks done")), "{texts:?}");
+            // Folded with a click, and back with another.
+            click_named(&ctx, &mut a, "Overdue (1)");
+            frame(&ctx, &mut a, vec![]);
+            let strings = drawn_strings(&ctx, &mut a, size);
+            assert!(!strings.iter().any(|t| t == "Order the festival posters"), "{strings:?}");
+            click_named(&ctx, &mut a, "Overdue (1), folded");
+            frame(&ctx, &mut a, vec![]);
+            assert!(drawn_strings(&ctx, &mut a, size).iter().any(|t| t == "Order the festival posters"));
+            // Outlook's views, in the side pane.
+            click_named(&ctx, &mut a, "Next 7 days");
+            frame(&ctx, &mut a, vec![]);
+            assert_eq!(a.session.tasks_view_code(), "next7Days");
+            assert!(!drawn_strings(&ctx, &mut a, size).iter().any(|t| t == "Order the festival posters"));
+            // A task in two categories, listed under both: each row its own (egui warned of a
+            // control used twice, its done box).
+            a.run("task.view", json!({"view": "all"}));
+            a.run("task.arrange", json!({"by": "categories"}));
+            a.run("task.update", json!({"uid": "task-grade@sample.mailcraft", "categories": ["Work", "Important"]}));
+            for _ in 0..2 {
+                frame(&ctx, &mut a, vec![]);
+            }
+            let strings = drawn_strings(&ctx, &mut a, size);
+            assert_eq!(strings.iter().filter(|t| *t == "Send the grading notes to the client").count(), 2, "{strings:?}");
+            let boxes =
+                named(&ctx, &mut a, size).into_iter().filter(|n| n.label.as_deref() == Some("Mark complete: Send the grading notes to the client"));
+            assert_eq!(boxes.count(), 2, "a done box on each");
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}

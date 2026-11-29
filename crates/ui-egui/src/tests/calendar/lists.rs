@@ -148,8 +148,11 @@ fn long_lists_scroll_in_order_and_follow_changes() {
     let texts = drawn(&ctx, &mut a, vec![]);
     let cards = picked(&texts, a_name, false);
     a_run_of(&cards, &names(&a), 0, true);
-    // Tasks.
+    // Tasks (all done: copies of the sample's done one), under the Completed heading, the
+    // others folded away to leave the room to them (issue #325).
     a.run("view.module", json!({"name": "tasks"}));
+    a.run("task.foldAll", json!({}));
+    a.run("task.foldGroup", json!({"group": "completed", "folded": false}));
     let is_task = |t: &str| t.starts_with("Task 0");
     let all: Vec<String> = a.session.tasks("").iter().map(|t| t.task.title.clone()).filter(|t| is_task(t)).collect();
     a_run_of(&picked(&drawn(&ctx, &mut a, vec![]), is_task, false), &all, 0, true);

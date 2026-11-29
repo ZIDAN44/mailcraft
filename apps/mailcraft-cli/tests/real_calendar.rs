@@ -32,6 +32,9 @@ mod tasks;
 /// Calendars' colours as their server gives them (issue #337).
 #[path = "real_calendar/colours.rs"]
 mod colours;
+/// Subtasks, and a task's link to its message (issue #325).
+#[path = "real_calendar/subtasks.rs"]
+mod subtasks;
 
 use mailcraft_engine::model::{Event, Job};
 use serde_json::json;

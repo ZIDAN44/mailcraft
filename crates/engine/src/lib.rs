@@ -44,8 +44,8 @@ pub use session::{
     newer_release, parse_key,
     pim::{
         AgendaItem, CALENDAR_COLORS, CalColor, CalMode, DueReminder, EVENT_HITS_MAX, EventHit, EventWhen, FREE_LENGTHS, FreeBusyState, GuestTimes,
-        ListedTask, LocalEvents, Module, NoteRef, Person, TASKS_CALENDAR, TODO_BAR_SPLIT, TODO_BAR_WIDTH, TaskRef, TasksOrder, TodoBar, TodoGroup,
-        TodoItem, TodoWhat, parse_local,
+        ListedTask, LocalEvents, Module, NoteRef, Person, SUBTASK_DEPTH_MAX, TASKS_CALENDAR, TODO_BAR_SPLIT, TODO_BAR_WIDTH, TaskHeading, TaskLine,
+        TaskRef, TasksOrder, TasksView, TodoBar, TodoGroup, TodoItem, TodoWhat, parse_local,
     },
     quick_steps::QuickStep,
     search_folders::SearchFolder,

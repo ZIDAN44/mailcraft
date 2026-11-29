@@ -8,7 +8,7 @@
 use egui::{Align2, Margin, Rect, RichText, Sense, Ui, pos2, vec2};
 use mailcraft_engine::model::dates;
 use mailcraft_engine::model::pim::{TaskPriority, TaskStatus};
-use mailcraft_engine::{ListedTask, Session, TasksOrder};
+use mailcraft_engine::{ListedTask, Session, TaskHeading, TaskLine, TasksOrder};
 use serde_json::json;
 
 use crate::icons::Icon;
@@ -16,8 +16,14 @@ use crate::shown;
 use crate::theme::{self, Tokens};
 use crate::{Action, Dialog, UiState, widgets};
 
-/// A row's height.
+/// A row's height, and a heading's (as the message list's).
 const ROW: f32 = 44.0;
+const HEADING_H: f32 = 30.0;
+/// How much further in a subtask starts than its task (issue #325).
+const SUBTASK_INDENT: f32 = 20.0;
+/// The views of Tasks, as `task.view` names them (issue #325: Outlook's).
+const VIEWS: [(&str, &str); 5] =
+    [("all", "All tasks"), ("active", "Active tasks"), ("next7Days", "Next 7 days"), ("overdue", "Overdue"), ("completed", "Completed")];
 /// The columns after the title: due, status, priority (their widths).
 const DUE_W: f32 = 120.0;
 const STATUS_W: f32 = 150.0;
@@ -29,9 +35,11 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     // New task is the ribbon's (a second, here, was 75 points from it).
     ui.with_layout(crate::bidi::column(), |ui| {
         // The views as the folder pane's rows, across the pane: the one place to hide what's
-        // done (the ribbon's Hide completed did the same; these were pills as wide as their words).
-        for (hide, label) in [(false, "All tasks"), (true, "Active tasks")] {
-            let on = s.prefs.tasks_hide_done == hide;
+        // done (the ribbon's Hide completed did the same; these were pills as wide as their words),
+        // and Outlook's other views of Tasks (issue #325).
+        let shown = s.tasks_view_code();
+        for (view, label) in VIEWS {
+            let on = shown == view;
             let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
             widgets::named(ui, &resp, tl!(label), true, Some(on));
             if on || resp.hovered() {
@@ -41,7 +49,7 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
             let g = widgets::one_line(ui, tl!(label), theme::regular(crate::sizes::BODY), if on { t.accent } else { t.text }, rect.width() - 20.0);
             ui.painter().galley(pos2(m.start(rect.left() + 10.0, g.size().x), rect.center().y - g.size().y / 2.0), g, t.text);
             if resp.clicked() && !on {
-                acts.push(Action::Run("task.hideDone", json!({"on": hide})));
+                acts.push(Action::Run("task.view", json!({"view": view})));
             }
         }
         ui.add_space(8.0);
@@ -116,7 +124,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     let t = st.tokens;
     let list = shown::tasks(s, &mut st.shown, &st.tasks_query);
     if list.is_empty() {
-        let empty = st.tasks_query.trim().is_empty() && !s.prefs.tasks_hide_done;
+        let empty = st.tasks_query.trim().is_empty() && s.tasks_view_code() == "all";
         widgets::empty_state(ui, &t, Icon::Task, tl!(if empty { "No tasks yet: New task adds one." } else { "No task matches." }));
         return;
     }
@@ -125,24 +133,55 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     });
     egui::ScrollArea::vertical().auto_shrink(false).id_salt("tasks").show_viewport(ui, |ui, viewport| {
         egui::Frame::new().inner_margin(Margin::symmetric(14, 0)).show(ui, |ui| {
-            // Only the rows in view are laid out, each where it would be with all of them.
-            let pitch = ROW + ui.spacing().item_spacing.y;
+            // Only the rows in view are laid out, each where it would be with all of them: a
+            // heading's shorter than a task's.
+            let gap = ui.spacing().item_spacing.y;
+            let mut tops = Vec::with_capacity(list.len());
+            let mut y = 0.0;
+            for l in list.iter() {
+                tops.push(y);
+                y += gap + if matches!(l, TaskLine::Heading { .. }) { HEADING_H } else { ROW };
+            }
             shown::rows(
                 ui,
                 viewport,
                 list.len(),
-                |k| k as f32 * pitch,
+                |k| tops.get(k).copied().unwrap_or(y),
                 None,
-                |ui, k| match list.get(k).and_then(|at| shown::task(s, at)) {
-                    Some(r) => row(s, &t, st, ui, &r, acts),
-                    None => {
-                        ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
-                    }
+                |ui, k| match list.get(k) {
+                    Some(TaskLine::Heading { heading, key, count, folded }) => group(ui, &t, heading, key, *count, *folded, acts),
+                    Some(TaskLine::Task { account, at, depth, subtasks }) => match shown::task(s, &(account.clone(), *at)) {
+                        // By its line: a task in two categories is listed twice, each its own.
+                        Some(r) => {
+                            ui.push_id(k, |ui| row(s, &t, st, ui, &r, (*depth, *subtasks), acts));
+                        }
+                        None => {
+                            ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
+                        }
+                    },
+                    None => {}
                 },
             );
             ui.add_space(10.0);
         });
     });
+}
+
+/// A heading of the list (issue #325), as the message list's: how many tasks are under it; a
+/// click folds them away, or shows them again.
+fn group(ui: &mut Ui, t: &Tokens, heading: &TaskHeading, key: &str, count: usize, folded: bool, acts: &mut Vec<Action>) {
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), HEADING_H), Sense::hover());
+    let shown = match heading {
+        TaskHeading::Fixed(w) => crate::i18n::heading(tl!(w)),
+        TaskHeading::Category(name) => crate::i18n::category(name).to_string(),
+        TaskHeading::Name(name) => name.clone(),
+    };
+    let h = crate::list::Heading { shown: &shown, heading: key, folded, count: Some((count, 0)), tips: ("Collapse this group", "Expand this group") };
+    let fold = |f: crate::list::Fold| match f {
+        crate::list::Fold::This(to) => Action::Run("task.foldGroup", json!({"group": key, "folded": to})),
+        crate::list::Fold::All(to) => Action::Run("task.foldAll", json!({"folded": to})),
+    };
+    crate::list::group_heading(t, ui, r, h, fold, acts);
 }
 
 /// Where the columns start, from the row's left (as laid out left to right).
@@ -193,8 +232,9 @@ fn headings(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
 }
 
 /// One task: its done box, title (and its notes' first line or categories under it), due day,
-/// status and priority.
-fn row(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, r: &ListedTask<'_>, acts: &mut Vec<Action>) {
+/// status and priority; a subtask further in, `sub` saying how deep and, for a task with
+/// subtasks, how many are done of how many (issue #325).
+fn row(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, r: &ListedTask<'_>, sub: (u8, Option<(usize, usize)>), acts: &mut Vec<Action>) {
     let task = r.task;
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
     let picked = st.task.as_deref() == Some(task.uid.as_str());
@@ -207,8 +247,9 @@ fn row(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, r: &ListedTask<'_
     let start = mr.align(Align2::LEFT_CENTER);
     let done = task.is_done();
     let late = task.overdue(dates::today(&s.clock));
+    let indent = f32::from(sub.0.min(mailcraft_engine::SUBTASK_DEPTH_MAX)) * SUBTASK_INDENT;
     // The done box: a circle, ticked when done.
-    let boxr = mr.rect(Rect::from_center_size(pos2(rect.min.x + 14.0, rect.center().y), vec2(18.0, 18.0)));
+    let boxr = mr.rect(Rect::from_center_size(pos2(rect.min.x + indent + 14.0, rect.center().y), vec2(18.0, 18.0)));
     let tick = ui.interact(boxr.expand(4.0), ui.scope_id().with(("task-done", &task.uid)), Sense::click());
     let ring = if tick.hovered() || done { t.accent } else { t.dim };
     if done {
@@ -228,6 +269,8 @@ fn row(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, r: &ListedTask<'_
         acts.push(Action::Run("task.complete", json!({"uid": task.uid, "done": !done})));
     }
     let (x_title, x_due, x_status, x_priority) = columns(rect.width());
+    // A subtask's title further in, as its box is (as far as the due day leaves room for).
+    let x_title = (x_title + indent).min(x_due - 80.0).max(x_title);
     let p = ui.painter().with_clip_rect(rect);
     // The title, struck through when done.
     let title = if task.title.trim().is_empty() { tl!("(no title)").to_string() } else { task.title.clone() };
@@ -248,6 +291,10 @@ fn row(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, r: &ListedTask<'_
     }
     if task.rrule.is_some() {
         under.push(tl!("Repeats").to_string());
+    }
+    // How many of its subtasks are done (issue #325).
+    if let Some((done, total)) = sub.1 {
+        under.push(tf!("{done} of {total} subtasks done", done = done, total = total));
     }
     // Its categories go first, each a dot in its colour by its name (they were words alone).
     let dots: Vec<(egui::Color32, String)> =
@@ -329,6 +376,11 @@ fn row(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, r: &ListedTask<'_
         }
         if ui.button(tl!(if done { "Mark not complete" } else { "Mark complete" })).clicked() {
             acts.push(Action::Run("task.complete", json!({"uid": task.uid, "done": !done})));
+            ui.close();
+        }
+        // The message it was made from (issue #325).
+        if task.message_id().is_some() && ui.button(tl!("Open the message")).clicked() {
+            acts.push(Action::Run("task.openMessage", json!({"uid": task.uid})));
             ui.close();
         }
         ui.separator();

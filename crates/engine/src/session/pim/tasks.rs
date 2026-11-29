@@ -11,6 +11,9 @@ use mailcraft_model::search::{fold_all, folded_has_phrase};
 use super::reminders::{REMINDER_KEPT_AFTER_END, ReminderKey};
 use super::*;
 
+mod grouping;
+pub use grouping::{SUBTASK_DEPTH_MAX, TaskHeading, TaskLine};
+
 /// Most tasks an account keeps, and most characters in a title and in the notes.
 const MAX_TASKS: usize = 10_000;
 const MAX_TITLE: usize = 1_000;
@@ -40,10 +43,13 @@ pub struct ListedTask<'a> {
 }
 
 /// How tasks are listed (Outlook's Arrange by for tasks). Done ones go last whichever it is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Those but A to Z and Last changed put them under headings, as Outlook's do (issue #325):
+/// [`Session::task_lines`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum TasksOrder {
-    /// The soonest due first; those with no due day after them.
+    /// The soonest due first; those with no due day after them. Under when they're due (Overdue,
+    /// Today… No date), as the To-Do Bar has them.
     #[default]
     Due,
     /// The most important first, then by due day.
@@ -52,10 +58,24 @@ pub enum TasksOrder {
     Title,
     /// The last changed first.
     Modified,
+    /// Under each category, A to Z (a task in two under both), then those in none; by due day.
+    Categories,
+    /// Under each status, in Status's order; by due day.
+    Status,
+    /// Under each task list (Outlook's Folder), as the side pane lists them; by due day.
+    List,
 }
 
 impl TasksOrder {
-    pub const ALL: [TasksOrder; 4] = [TasksOrder::Due, TasksOrder::Priority, TasksOrder::Title, TasksOrder::Modified];
+    pub const ALL: [TasksOrder; 7] = [
+        TasksOrder::Due,
+        TasksOrder::Priority,
+        TasksOrder::Title,
+        TasksOrder::Modified,
+        TasksOrder::Categories,
+        TasksOrder::Status,
+        TasksOrder::List,
+    ];
 
     pub fn code(self) -> &'static str {
         match self {
@@ -63,11 +83,43 @@ impl TasksOrder {
             TasksOrder::Priority => "priority",
             TasksOrder::Title => "title",
             TasksOrder::Modified => "modified",
+            TasksOrder::Categories => "categories",
+            TasksOrder::Status => "status",
+            TasksOrder::List => "list",
         }
     }
 
     pub fn from_code(s: &str) -> Option<TasksOrder> {
         TasksOrder::ALL.into_iter().find(|o| o.code().eq_ignore_ascii_case(s.trim()))
+    }
+}
+
+/// Which tasks the list shows, as Outlook's views of Tasks pick them (issue #325): every one
+/// (or, with `Prefs::tasks_hide_done`, those not done: Active tasks), those due in the next
+/// seven days, those overdue, or those done.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TasksView {
+    #[default]
+    All,
+    /// Not done, due today or in the six days after.
+    Next7Days,
+    Overdue,
+    Completed,
+}
+
+impl TasksView {
+    /// The views, as `task.view` names them: Active tasks is All with the done ones hidden.
+    pub const CODES: [&'static str; 5] = ["all", "active", "next7Days", "overdue", "completed"];
+
+    /// Whether a task not done or done (`t`) is shown, `today` a local day.
+    fn shows(self, t: &Task, today: i64) -> bool {
+        match self {
+            TasksView::All => true,
+            TasksView::Next7Days => !t.is_done() && t.due_day().is_some_and(|d| (today..today.saturating_add(7)).contains(&d)),
+            TasksView::Overdue => t.overdue(today),
+            TasksView::Completed => t.is_done(),
+        }
     }
 }
 
@@ -140,7 +192,10 @@ impl Session {
         let rank = |r: &ListedTask<'_>| std::cmp::Reverse(r.task.priority);
         // The uid borrowed (it was copied for every task, every frame).
         match self.prefs.tasks_order {
-            TasksOrder::Due => out.sort_by_cached_key(|r| (r.task.is_done(), due(r), rank(r), title(r), r.task.uid.as_str())),
+            // Under their headings, by due day ([`Session::task_lines`]).
+            TasksOrder::Due | TasksOrder::Categories | TasksOrder::Status | TasksOrder::List => {
+                out.sort_by_cached_key(|r| (r.task.is_done(), due(r), rank(r), title(r), r.task.uid.as_str()))
+            }
             TasksOrder::Priority => out.sort_by_cached_key(|r| (r.task.is_done(), rank(r), due(r), title(r), r.task.uid.as_str())),
             TasksOrder::Title => out.sort_by_cached_key(|r| (r.task.is_done(), title(r), r.task.uid.as_str())),
             TasksOrder::Modified => out.sort_by_key(|r| (r.task.is_done(), std::cmp::Reverse(r.task.modified), r.task.uid.as_str())),
@@ -161,11 +216,40 @@ impl Session {
         self.pim.values().any(|p| p.task_lists.iter().any(|x| x.id == l)).then_some(l)
     }
 
-    /// The tasks a search finds, done ones left out when the list hides them, in no order; of
-    /// the task list shown alone, when one is.
+    /// The view of the tasks shown (issue #325), as `task.view` names it: Active tasks is every
+    /// task with the done ones hidden.
+    pub fn tasks_view_code(&self) -> &'static str {
+        match self.prefs.tasks_view {
+            TasksView::All if self.prefs.tasks_hide_done => "active",
+            TasksView::All => "all",
+            TasksView::Next7Days => "next7Days",
+            TasksView::Overdue => "overdue",
+            TasksView::Completed => "completed",
+        }
+    }
+
+    /// Show the tasks of a view ([`TasksView::CODES`]).
+    pub fn set_tasks_view(&mut self, code: &str) -> CmdResult {
+        let (view, hide_done) = match code.trim() {
+            c if c.eq_ignore_ascii_case("all") => (TasksView::All, false),
+            c if c.eq_ignore_ascii_case("active") => (TasksView::All, true),
+            c if c.eq_ignore_ascii_case("next7Days") => (TasksView::Next7Days, false),
+            c if c.eq_ignore_ascii_case("overdue") => (TasksView::Overdue, false),
+            c if c.eq_ignore_ascii_case("completed") => (TasksView::Completed, false),
+            c => return Err(CmdError::Params(format!("`view` is {}, not `{c}`", TasksView::CODES.join(", ")))),
+        };
+        self.prefs.tasks_view = view;
+        self.prefs.tasks_hide_done = hide_done;
+        Ok(serde_json::json!({"view": self.tasks_view_code()}))
+    }
+
+    /// The tasks a search finds, of the view shown (done ones left out when the list hides
+    /// them), in no order; of the task list shown alone, when one is.
     fn tasks_matching(&self, query: &str) -> Vec<ListedTask<'_>> {
         let words: Vec<String> = fold_all(query).split(' ').filter(|w| !w.is_empty()).map(str::to_string).collect();
-        let hide_done = self.prefs.tasks_hide_done;
+        let view = self.prefs.tasks_view;
+        let hide_done = self.prefs.tasks_hide_done && view == TasksView::All;
+        let today = mailcraft_model::dates::today(&self.clock);
         let only = self.shown_task_list();
         self.pim
             .iter()
@@ -174,7 +258,8 @@ impl Session {
                     .iter()
                     .enumerate()
                     .filter(|(_, t)| only.is_none_or(|l| t.list == l))
-                    .filter(|(_, t)| !(hide_done && t.task.is_done()) && task_matches(&t.task, &words))
+                    .filter(move |(_, t)| !(hide_done && t.task.is_done()) && view.shows(&t.task, today))
+                    .filter(|(_, t)| task_matches(&t.task, &words))
                     .map(|(at, t)| ListedTask { account: a, list: &t.list, task: &t.task, at })
             })
             .collect()
@@ -191,6 +276,49 @@ impl Session {
     /// folder (issue #161), as its notes go to its Notes folder.
     fn tasks_sync(&self, account: &str) -> bool {
         self.notes_sync(account)
+    }
+
+    /// Whether a task made in `account` (or the one a new task goes to) keeps its link to the
+    /// message it was made from (issue #325): on a CalDAV server, as its `URL`, and on this
+    /// computer; not in an Exchange account's Tasks folder, read back from Exchange as it keeps
+    /// it (Outlook keeps the message itself in the task, as a file, which MailCraft doesn't
+    /// write).
+    pub(crate) fn task_keeps_link(&self, account: Option<&str>) -> bool {
+        self.account_or_shown(account).is_ok_and(|a| !self.tasks_sync(&a))
+    }
+
+    /// The message with this `Message-ID` that's on this computer (issue #325: the one a task
+    /// was made from), wherever it was filed since: the list shown first, then `account`'s
+    /// folders, then every other account's. Folders not read yet are read from the cache, not
+    /// kept read.
+    pub fn message_by_id(&self, id: &str, account: Option<&str>) -> Option<MessageKey> {
+        let id = mailcraft_model::thread::norm_id(id);
+        if id.is_empty() {
+            return None;
+        }
+        let same = |m: &Summary| mailcraft_model::thread::norm_id(&m.message_id) == id;
+        if let Some(m) = self.list.iter().find(|m| same(m)) {
+            return Some(m.key.clone());
+        }
+        let mut accounts: Vec<_> = self.accounts.iter().collect();
+        accounts.sort_by_key(|a| Some(a.config.id.as_str()) != account);
+        for a in accounts {
+            for f in a.folders.iter().filter(|f| f.selectable) {
+                let found = match self.cache.get(&(a.config.id.clone(), f.path.clone())) {
+                    Some(st) => st.messages.iter().find(|m| same(m)).map(|m| m.key.clone()),
+                    // One that can't be read is looked past.
+                    None => self
+                        .store
+                        .as_ref()
+                        .and_then(|s| s.load_folder(&a.config.id, &f.path).ok())
+                        .and_then(|st| st.messages.iter().find(|m| same(m)).map(|m| m.key.clone())),
+                };
+                if found.is_some() {
+                    return found;
+                }
+            }
+        }
+        None
     }
 
     /// The accounts a task list can be made on (issue #294): those whose calendars are on a

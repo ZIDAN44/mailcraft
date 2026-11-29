@@ -470,6 +470,8 @@ impl Dialog {
         if let Dialog::Task(f) = &mut d {
             f.title = p.subject.clone();
             f.notes = p.text.chars().take(4000).collect();
+            // Linked to the message (issue #325), where the task list keeps the link.
+            f.message = m.map(|m| m.message_id.clone()).unwrap_or_default();
         }
         d
     }

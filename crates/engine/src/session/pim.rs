@@ -33,7 +33,7 @@ mod reminders;
 mod series;
 mod sync;
 mod tasks;
-pub use tasks::{ListedTask, TASKS_CALENDAR, TaskRef, TasksOrder};
+pub use tasks::{ListedTask, SUBTASK_DEPTH_MAX, TASKS_CALENDAR, TaskHeading, TaskLine, TaskRef, TasksOrder, TasksView};
 mod todo;
 pub use todo::{TODO_BAR_SPLIT, TODO_BAR_WIDTH, TodoBar, TodoGroup, TodoItem, TodoMail, TodoWhat};
 pub mod web;

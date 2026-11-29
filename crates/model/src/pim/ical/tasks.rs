@@ -233,6 +233,96 @@ fn status_word(t: &Task) -> &'static str {
     }
 }
 
+/// The longest message id a task's link to its message keeps (RFC 5322 §2.1.1's line).
+const MESSAGE_ID_MAX: usize = 998;
+
+/// What's left of a `mid:` address (RFC 2392) after it: an id's characters a URL takes as they
+/// are (RFC 3986's unreserved, `@` and the sub-delimiters), any other `%XX`.
+fn mid_encode(id: &str) -> String {
+    let mut out = String::with_capacity(id.len());
+    for b in id.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=@".contains(&b) {
+            out.push(char::from(b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+impl Task {
+    /// Its own lines among those MailCraft doesn't read (not those of a component inside it),
+    /// each read.
+    fn own_extra(&self) -> impl Iterator<Item = Line> + '_ {
+        let mut depth = 0usize;
+        self.extra.iter().filter_map(move |raw| {
+            let l = parse_line(raw)?;
+            match l.name.as_str() {
+                "BEGIN" => depth = depth.saturating_add(1),
+                "END" => depth = depth.saturating_sub(1),
+                _ if depth == 0 => return Some(l),
+                _ => {}
+            }
+            None
+        })
+    }
+
+    /// The task it's a subtask of (issue #325): its `RELATED-TO` that names its parent, as
+    /// Nextcloud's Tasks, Thunderbird and SOGo write it (`RELTYPE=PARENT`, which is also what
+    /// one without a `RELTYPE` means, RFC 5545 §3.2.15). Kept as written when it's changed here.
+    pub fn parent(&self) -> Option<String> {
+        self.own_extra().find_map(|l| {
+            let parent = l.param("RELTYPE").is_none_or(|r| r.trim_matches('"').trim().eq_ignore_ascii_case("PARENT"));
+            let uid = stored_uid(&l.value);
+            (l.name == "RELATED-TO" && parent && l.param("VALUE").is_none() && !uid.is_empty() && uid != self.uid).then_some(uid)
+        })
+    }
+
+    /// The message it was made from (issue #325): the id its `URL` gives as a `mid:` address
+    /// (RFC 2392), as [`Task::set_message`] writes it.
+    pub fn message_id(&self) -> Option<String> {
+        self.own_extra().find_map(|l| {
+            let v = l.value.trim();
+            let rest = v.get(..4).filter(|p| p.eq_ignore_ascii_case("mid:")).and_then(|_| v.get(4..))?;
+            // A part of the message (`mid:id/part`) is the message.
+            let id = crate::mailto::percent_decode(rest.split('/').next().unwrap_or_default());
+            let id = bare_id(&id);
+            (l.name == "URL" && !id.is_empty() && id.len() <= MESSAGE_ID_MAX).then(|| id.to_string())
+        })
+    }
+
+    /// Link it to the message with this id (its `Message-ID`, with or without its `<>`), kept on
+    /// a CalDAV server as its `URL`, a `mid:` address (RFC 2392): another program shows it as
+    /// the task's link. One it had is replaced; an id too long or empty links nothing.
+    pub fn set_message(&mut self, id: &str) {
+        let id = bare_id(id);
+        if id.is_empty() || id.len() > MESSAGE_ID_MAX || id.chars().any(char::is_control) {
+            return;
+        }
+        // A `URL` of its own at its top level gives way (a task has one, RFC 5545 §3.8.4.6).
+        let mut depth = 0usize;
+        self.extra.retain(|raw| {
+            let name = parse_line(raw).map(|l| l.name).unwrap_or_default();
+            match name.as_str() {
+                "BEGIN" => depth = depth.saturating_add(1),
+                "END" => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            !(depth == 0 && name == "URL")
+        });
+        if self.extra.len() < EXTRA_MAX {
+            self.extra.insert(0, format!("URL:mid:{}", mid_encode(id)));
+        }
+    }
+}
+
+/// A message id without the spaces and angle brackets around it, all of them: what a link is
+/// written with reads back the same. Stripping one layer of each wrote "< <x" as `<x`, read
+/// back as `x`.
+fn bare_id(id: &str) -> &str {
+    id.trim_matches(|c: char| c.is_whitespace() || c == '<' || c == '>')
+}
+
 /// One `VTODO`, folded; `now` is its `DTSTAMP`.
 pub(super) fn write_task(t: &Task, now: i64, out: &mut String) {
     let clean = |s: &str| s.replace(['\r', '\n'], "");
