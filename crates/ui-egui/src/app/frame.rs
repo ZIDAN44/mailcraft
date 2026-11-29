@@ -550,9 +550,9 @@ impl MailApp {
                 });
                 // Minimize, as Outlook's ‹ at the top of its folder pane: in Mail at the end of
                 // the folders' first row (issue #188: a row of its own left a strip above them),
-                // elsewhere above the pane.
+                // elsewhere above the pane, at its end (its left in Arabic and Hebrew, as Mail's).
                 if module != Module::Mail {
-                    ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                    ui.with_layout(crate::bidi::row_from_end(Align::Min), |ui| {
                         let chevron = if rtl { Icon::ChevronRight } else { Icon::ChevronLeft };
                         if widgets::tiny_icon_button(ui, chevron, "Minimize the folder pane", &t).clicked() {
                             acts.push(Action::Run("view.folderPane", json!({"minimized": true})));

@@ -392,3 +392,31 @@ fn the_corners_undo_goes_once_something_newer_is_done() {
     a.run("mail.toggleRead", json!({}));
     assert!(!undo_shown(&ctx, &mut a), "Undo would undo the newer change");
 }
+
+/// In the calendar, People and Tasks, Minimize is at the folder pane's end, as in Mail: at its
+/// left in Arabic and Hebrew, where the pane meets the rest of the window. It stayed at the
+/// right, the pane's outer edge there.
+#[test]
+fn minimize_is_at_the_panes_end_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        let (mut a, _) = app(&format!("pane-minimize-{lang}"));
+        a.ui.language = lang.into();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let size = egui::vec2(1280.0, 800.0);
+        for module in ["calendar", "people", "tasks"] {
+            a.run("view.module", json!({"name": module}));
+            for _ in 0..3 {
+                frame(&ctx, &mut a, vec![]);
+            }
+            let all = named(&ctx, &mut a, size);
+            let minimize =
+                all.iter().find(|n| n.label.as_deref() == Some(tl!("Minimize the folder pane"))).and_then(|n| n.rect).expect("Minimize drawn");
+            // The pane: at the window's left, or its right in Hebrew; Minimize at its other edge.
+            let w = a.ui.pane_sizes.folders.unwrap_or(260.0);
+            let edge = if rtl { size.x - w } else { w };
+            assert!((minimize.center().x - edge).abs() < 40.0, "{lang} {module}: Minimize by the pane's end {edge}: {minimize:?}");
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}

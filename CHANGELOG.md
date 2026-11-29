@@ -66,6 +66,7 @@ on GitHub.
 - In Arabic and Hebrew, the event, task, contact and follow-up forms run from the right: each label with its icon at the right edge, the fields after it, **All day** right after the time, and the reminder, repeat, show-as and a series' pattern choices from the right too.
 - In Arabic and Hebrew, a meeting's **Scheduling Assistant** runs from the right, as the **Schedule** view does: the names at the right, the hours going leftward from them, and a click moves the meeting to the time under the pointer. It ran from the left, as in English.
 - In Arabic and Hebrew, a message's attachments run from the right, the first at the right, each with its picture and name at its right and its **▾** at its left; a message being written has its files the same way, **×** at the left. They were laid out as in English, from the reading pane's left.
+- In Arabic and Hebrew, the calendar's, People's and Tasks' **Minimize the folder pane** is at the pane's left, where it meets the rest of the window, as Mail's is: it was at the window's right edge.
 
 ## 0.43.0 - 2026-11-28
 
