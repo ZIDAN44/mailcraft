@@ -103,6 +103,7 @@ Thanks to mbadici for the Romanian translation (#341).
 - Mail written by a command MailCraft is started with (`--cmd mail.reply`, a meeting's answer) is in the window's language: it was in English, as the commands ran before the language was set.
 - In Arabic and Hebrew, bold text is bold where the interface's font has no Arabic or Hebrew (Windows 11's Segoe UI Variable, the Mac's and Linux's too): headings, unread folders and mail, the selected tab, the main button, a reply's labels and what's written in bold were drawn in regular letters (the interface's font has no Arabic or Hebrew, and the one drawing them gave only its regular face).
 - A message marked complete in the To-Do Bar stays off its list while the disk is slow to keep the change: its folder is read again once the change is written, and the window no longer waits up to ten seconds for it then shows the message back.
+- **Print** and **Save as PDF** print Hebrew and Arabic from the right, as they're read, a paragraph in them starting at the page's right, and Arabic's letters joined as they're written: their letters came out back to front, each line from the left, Arabic's each on its own (#329). In MailCraft in Arabic or Hebrew, the header's names are at the right, their values left of them.
 
 ## 0.43.0 - 2026-11-28
 

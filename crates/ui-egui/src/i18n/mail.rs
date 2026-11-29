@@ -41,6 +41,7 @@ pub fn mail_words() -> MailWords {
             attachments: tl!("Attachments").into(),
             not_loaded: tl!("Pictures from the web weren't loaded.").into(),
             cut: tl!("(The rest of the message didn't fit in this document.)").into(),
+            rtl: crate::i18n::current().rtl(),
         },
         // Over the original a reply or forward quotes, as Outlook writes it in the user's language.
         quote: mailcraft_engine::mime::QuoteWords {

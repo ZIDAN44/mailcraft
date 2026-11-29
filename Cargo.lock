@@ -4228,9 +4228,11 @@ dependencies = [
 name = "mailcraft-print"
 version = "0.44.0"
 dependencies = [
+ "harfrust 0.12.0",
  "image",
  "miniz_oxide 0.9.1",
  "skrifa 0.49.0",
+ "unicode-bidi",
 ]
 
 [[package]]

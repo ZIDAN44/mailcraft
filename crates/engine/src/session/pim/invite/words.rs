@@ -59,6 +59,9 @@ pub struct PrintWords {
     pub not_loaded: String,
     /// At the end of a message too long for the pages.
     pub cut: String,
+    /// The window's language is read from the right (Hebrew, Arabic): a printed header starts at
+    /// the right.
+    pub rtl: bool,
 }
 
 impl Default for PrintWords {
@@ -72,6 +75,7 @@ impl Default for PrintWords {
             attachments: s("Attachments"),
             not_loaded: s("Pictures from the web weren't loaded."),
             cut: s("(The rest of the message didn't fit in this document.)"),
+            rtl: false,
         }
     }
 }

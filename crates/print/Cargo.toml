@@ -20,3 +20,9 @@ miniz_oxide = "0.9"
 # Reads the pictures a message shows (PNG, GIF, WebP, BMP; a JPEG goes in as it is): the version
 # and formats the UI reads them with, so it's built once.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+# Hebrew and Arabic in the order they're read on paper (the Unicode Bidirectional Algorithm):
+# the version the UI orders them with, so it's built once.
+unicode-bidi = "0.3"
+# Letters that join (Arabic) in their joined forms: HarfRust (MIT, pure Rust, wasm-safe), the
+# version egui shapes the window's text with, so it's built once.
+harfrust = "0.12"

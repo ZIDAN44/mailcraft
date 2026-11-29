@@ -134,9 +134,11 @@ impl Lay<'_, '_> {
     }
 
     fn text(&self, lines: &[Vec<Run>], x: f32, width: f32, align: Align, y: &mut f32, ops: &mut Vec<Op>) {
-        rich::lay(self.faces, lines, width.max(NARROWEST), |lead, row| {
+        rich::lay(self.faces, lines, width.max(NARROWEST), |lead, row, rtl| {
             let used = row.iter().map(|p| p.x + p.width).fold(0.0f32, f32::max);
             let shift = match align {
+                // A paragraph that reads from the right starts at the right.
+                Align::Left if rtl => width - used,
                 Align::Left => 0.0,
                 Align::Center => (width - used) / 2.0,
                 Align::Right => width - used,

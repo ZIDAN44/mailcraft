@@ -123,7 +123,7 @@ fn empty_and_hostile_input() {
 }
 
 /// A TrueType font the system has, when it has one of these.
-fn system_font() -> Option<Vec<u8>> {
+pub(crate) fn system_font() -> Option<Vec<u8>> {
     // Windows' fonts are in its folder (`%WINDIR%`), which needn't be `C:\Windows`.
     let windows = std::env::var_os("WINDIR").map_or_else(|| std::path::PathBuf::from("C:\\Windows"), std::path::PathBuf::from).join("Fonts");
     let candidates = [
@@ -180,7 +180,7 @@ fn measure_cutting_a_word_of_accents() {
     let plain = start.elapsed();
     let start = std::time::Instant::now();
     let mut rows = 0;
-    rich::lay(&faces, &[vec![Run { text: word.clone(), ..Default::default() }]], 480.0, |_, _| {
+    rich::lay(&faces, &[vec![Run { text: word.clone(), ..Default::default() }]], 480.0, |_, _, _| {
         rows += 1;
         true
     });
@@ -242,4 +242,35 @@ fn text_in_a_typeface_prints_in_it() {
     objects_are_where_the_xref_says(&p);
     let p = pdf(&doc("Hello"), Some(fonts));
     assert!(!String::from_utf8_lossy(&p).contains("MailCraftFont2"), "not when nothing is in it");
+}
+
+/// Hebrew printed backwards: a PDF draws a string's letters from the left, and they went in the
+/// order they're written. Now a line reads from the right as on screen, and starts at the right:
+/// in a plain message, a formatted one, and the header of a document in Hebrew.
+#[test]
+fn hebrew_reads_from_the_right() {
+    let faces = Faces::helvetica();
+    let right = PAGE_W - MARGIN;
+    let find = |laid: &layout::Laid, text: &str| laid.pages.iter().flatten().find(|p| p.text.trim() == text).cloned();
+    let ends_at_right = |p: &Placed| (p.x + faces.get(p.font).text_width(&p.text, p.size) - right).abs() < 0.5;
+    let header = vec![("שולח".into(), "Ann <ann@studio.example>".into()), (String::new(), "מתי: מחר".into())];
+    let plain = Doc { header, rtl: true, ..doc("שלום עולם\nHello world") };
+    let laid = layout::layout(&plain, "ישיבה", &faces);
+    let line = find(&laid, "םלוע םולש").expect("the line from the right");
+    assert!(ends_at_right(&line), "{line:?}");
+    let latin = find(&laid, "Hello world").unwrap();
+    assert!((latin.x - MARGIN).abs() < 0.01, "a line from the left stays at the left");
+    assert!(ends_at_right(&find(&laid, "הבישי").unwrap()), "the title");
+    // The header's name at the right, its colon after it as read, the value beside it.
+    let name = find(&laid, ":חלוש").expect("the name from the right");
+    assert!(ends_at_right(&name), "{name:?}");
+    let value = find(&laid, "Ann <ann@studio.example>").unwrap();
+    assert!(value.x + faces.get(0).text_width(&value.text, value.size) < name.x, "{value:?} {name:?}");
+    assert!(ends_at_right(&find(&laid, "רחמ :יתמ").expect("a line with no name, across")));
+    // Formatted: the words from the right, each drawn from the right, the line at the right.
+    let words = vec![Run { text: "שלום ".into(), ..Default::default() }, Run { text: "עולם".into(), bold: true, ..Default::default() }];
+    let laid = layout::layout(&Doc { rich: vec![words], ..doc("") }, "t", &faces);
+    let (hello, world) = (find(&laid, "םולש").unwrap(), find(&laid, "םלוע").unwrap());
+    assert!(world.x < hello.x && world.font == 1, "{world:?} {hello:?}");
+    assert!((hello.x + hello.width - right).abs() < 0.5, "{hello:?}");
 }

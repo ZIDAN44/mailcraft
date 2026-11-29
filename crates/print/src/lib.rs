@@ -10,11 +10,13 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+mod bidi;
 mod blocks;
 mod layout;
 mod objects;
 mod picture;
 mod rich;
+mod shaping;
 mod sheet;
 
 pub use blocks::{Align, Block, Cell, HELD_BACK, Line, Table, VAlign, Width};
@@ -42,6 +44,9 @@ pub struct Doc {
     pub blocks: Vec<Block>,
     /// The pictures `blocks` show ([`Run::picture`] names one by its place here).
     pub pictures: Vec<Picture>,
+    /// The document's own words (the header's names) are in a language read from the right
+    /// (Hebrew, Arabic): the header starts at the right, each name before its value.
+    pub rtl: bool,
 }
 
 /// Font files to embed (TrueType or OpenType with TrueType outlines).
@@ -83,6 +88,9 @@ enum Face<'a> {
 
 /// What the layout and the writer read from a font file to embed (skrifa, in font units).
 struct Font<'a> {
+    /// The file, for shaping ([`shaping`]).
+    data: &'a [u8],
+    shaper: shaping::Lazy<'a>,
     charmap: skrifa::charmap::Charmap<'a>,
     advances: skrifa::metrics::GlyphMetrics<'a>,
     metrics: skrifa::metrics::Metrics,
@@ -124,7 +132,13 @@ impl<'a> Font<'a> {
             return None;
         }
         let (size, at) = (skrifa::instance::Size::unscaled(), skrifa::instance::LocationRef::default());
-        Some(Font { charmap: face.charmap(), advances: face.glyph_metrics(size, at), metrics: face.metrics(size, at) })
+        Some(Font {
+            data,
+            shaper: shaping::Lazy::new(),
+            charmap: face.charmap(),
+            advances: face.glyph_metrics(size, at),
+            metrics: face.metrics(size, at),
+        })
     }
 
     /// Width of `c` in thousandths of the font size.
@@ -183,7 +197,7 @@ impl<'a> Face<'a> {
     }
 
     fn text_width(&self, s: &str, size: f32) -> f32 {
-        s.chars().map(|c| self.width(c)).sum::<f32>() * size / 1000.0
+        self.drawn_width(s) * size / 1000.0
     }
 
     /// The bytes of a PDF string drawing `s` with this font.
@@ -192,8 +206,8 @@ impl<'a> Face<'a> {
             Face::Embedded { font, used, .. } => {
                 let mut hex = String::with_capacity(s.len() * 4 + 2);
                 hex.push('<');
-                for c in s.chars().filter(|c| !ignorable(*c)) {
-                    let gid = font.glyph(c);
+                // Letters that join, in their joined forms (Arabic printed as separate letters).
+                for (gid, c) in font.glyphs(s) {
                     used.entry(gid).or_insert(c);
                     let _ = write!(hex, "{gid:04X}");
                 }
@@ -277,7 +291,7 @@ fn helvetica_width(c: char, bold: bool) -> f32 {
 /// A piece of text to place: font (0 regular, 1 bold, then the typefaces: [`Faces`]), size,
 /// position; and for formatted text how wide it is, whether it leans, its colour, a highlight
 /// behind it and lines through it.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct Placed {
     font: usize,
     size: f32,

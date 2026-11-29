@@ -2,7 +2,7 @@
 //! highlight, underlined and struck-through text) wrapped to the page's width, each run in its
 //! own font and size on a shared baseline.
 
-use super::{Faces, Placed, cut_word};
+use super::{Faces, Placed, bidi, cut_word};
 
 /// A run of text in one format.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -95,12 +95,20 @@ pub(super) fn fit(faces: &Faces<'_>, line: &[Run]) -> (f32, f32) {
 }
 
 /// Lay `lines` out `width` wide: `put` is given each line of the page in turn, its pieces placed
-/// from the left edge at 0 and the room it takes down the page; it says whether there was room.
-pub(super) fn lay(faces: &Faces<'_>, lines: &[Vec<Run>], width: f32, mut put: impl FnMut(f32, Vec<Placed>) -> bool) -> bool {
+/// from the left edge at 0 in the order they're read on paper, the room it takes down the page,
+/// and whether its paragraph reads from the right (Hebrew, Arabic: it starts at the right); it
+/// says whether there was room.
+pub(super) fn lay(faces: &Faces<'_>, lines: &[Vec<Run>], width: f32, mut put: impl FnMut(f32, Vec<Placed>, bool) -> bool) -> bool {
     let measure = |run: &Run, text: &str| measured(faces, run, text);
     // A line is as tall as its biggest text, or its tallest picture.
     let lead_of = |row: &[Placed]| row.iter().map(|p| p.picture.map_or(p.size * LEAD / SIZE, |(_, h)| h + OVER_PICTURE)).fold(LEAD, f32::max);
     for line in lines {
+        let rtl = bidi::rtl(&line.iter().map(|r| r.text.as_str()).collect::<String>());
+        // A line of the page, its pieces in the order they're read.
+        let mut put = |lead: f32, mut row: Vec<Placed>| {
+            bidi::row(faces, &mut row, rtl);
+            put(lead, row, rtl)
+        };
         let mut row: Vec<Placed> = Vec::new();
         let mut x = 0.0f32;
         // A space is owed before the next word (one ended the last word, or began this run).
@@ -183,7 +191,7 @@ mod tests {
     fn rows(lines: &[Vec<Run>], width: f32) -> Vec<Vec<Placed>> {
         let faces = Faces::helvetica();
         let mut out = Vec::new();
-        assert!(lay(&faces, lines, width, |_, row| {
+        assert!(lay(&faces, lines, width, |_, row, _| {
             out.push(row);
             true
         }));
@@ -232,7 +240,7 @@ mod tests {
         let faces = Faces::helvetica();
         let huge = Run { size: Some(300.0), ..run(&"x".repeat(400)) };
         let mut leads = Vec::new();
-        assert!(lay(&faces, &[vec![huge]], 100.0, |lead, _| {
+        assert!(lay(&faces, &[vec![huge]], 100.0, |lead, _, _| {
             leads.push(lead);
             true
         }));

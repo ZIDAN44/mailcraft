@@ -79,6 +79,7 @@ impl Session {
             rich: Vec::new(),
             blocks,
             pictures: printing.pictures,
+            rtl: w.rtl,
         };
         let fallbacks: Vec<&[u8]> = self.print_fallbacks.iter().map(|f| (**f).as_ref()).collect();
         // The typefaces its text is in, as the computer has them (issue #323).
