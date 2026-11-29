@@ -62,6 +62,22 @@ impl Session {
         // What was stored: its address and version, and no longer to send (unless it changed
         // again meanwhile).
         for x in &sync.pushed_events {
+            // Deleted here while it was being stored (issue #317): the item stored is deleted,
+            // with the version just stored, as a task's is. A new event has no item to delete
+            // until then, and an event moved had the version before: it stayed on the server,
+            // and came back at the next read. One whose item holds another part still here (a
+            // series kept in one item, one occurrence of it deleted) is written again instead.
+            if !x.href.is_empty()
+                && !p.events.iter().any(|e| e.href == x.href || (e.event.uid == x.event.uid && e.event.recurrence_id == x.event.recurrence_id))
+            {
+                match p.deleted.iter_mut().find(|g| g.href == x.href) {
+                    Some(g) => g.etag = x.etag.clone(),
+                    None => {
+                        p.deleted.push(mailcraft_model::pim::Tombstone { href: x.href.clone(), etag: x.etag.clone(), calendar: x.calendar.clone() })
+                    }
+                }
+                continue;
+            }
             for e in p.events.iter_mut().filter(|e| e.event.uid == x.event.uid && e.event.recurrence_id == x.event.recurrence_id) {
                 e.href = x.href.clone();
                 e.etag = x.etag.clone();
@@ -176,6 +192,10 @@ impl Session {
             let mine = |e: &StoredEvent| !foreign(&e.calendar) && !web(e);
             let part = |e: &StoredEvent| (e.event.uid.clone(), e.event.recurrence_id);
             let events = as_kept(&p.events, &sync.events);
+            // Deleted here since this sync read the server (issue #317): its copy, read before
+            // the deletion went, isn't taken in; the deletion goes with the next sync. It came
+            // back until a later one.
+            let tombstones: HashSet<String> = p.deleted.iter().map(|t| t.href.clone()).collect();
             let mut order: Vec<&String> = sync.synced_calendars.iter().collect();
             order.sort_by_key(|c| foreign(c));
             for cal in order {
@@ -188,7 +208,7 @@ impl Session {
                 // same part (the last it sent of one, if it sent one twice).
                 let mut taken: Vec<&StoredEvent> = Vec::new();
                 let mut parts: HashSet<(String, Option<i64>)> = HashSet::new();
-                for x in events.iter().filter(|x| &x.calendar == cal).rev() {
+                for x in events.iter().filter(|x| &x.calendar == cal && !tombstones.contains(&x.href)).rev() {
                     if foreign(&x.calendar) && own.contains(&part(x)) {
                         continue;
                     }

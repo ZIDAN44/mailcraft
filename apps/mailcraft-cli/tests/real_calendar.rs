@@ -816,3 +816,81 @@ fn real_caldav_meeting_delegated() {
     let _ = org.s.run("event.delete", &json!({"uid": uid}));
     org.sync_dav(&oid);
 }
+
+/// Issue #317 over Exchange Web Services (grommunio in Docker), run by hand with
+/// `MAILCRAFT_REAL_EWS` ([`deleted_while_being_stored`]).
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_deleted_while_being_stored() {
+    let Ok(v) = std::env::var("MAILCRAFT_REAL_EWS") else { return eprintln!("MAILCRAFT_REAL_EWS isn't set: skipped") };
+    let p: Vec<&str> = v.split_whitespace().collect();
+    let [url, user, password] = p.as_slice() else { panic!("MAILCRAFT_REAL_EWS: url user password") };
+    deleted_while_being_stored(|tag| {
+        let mut app = App::open(&format!("ews-{tag}"), password);
+        let id = app.add(json!({"email": user, "username": user, "password": password, "ews": url}));
+        app.sync_dav(&id);
+        (app, id)
+    });
+}
+
+/// Issue #317 over CalDAV, with `MAILCRAFT_REAL_CALENDAR` ([`deleted_while_being_stored`]).
+#[test]
+#[ignore = "needs real IMAP and CalDAV servers in MAILCRAFT_REAL_CALENDAR"]
+fn real_caldav_deleted_while_being_stored() {
+    let Ok(v) = std::env::var("MAILCRAFT_REAL_CALENDAR") else { return eprintln!("MAILCRAFT_REAL_CALENDAR isn't set: skipped") };
+    let p: Vec<&str> = v.split_whitespace().collect();
+    let [imap, calendar] = p.as_slice() else { panic!("MAILCRAFT_REAL_CALENDAR: imap calendar") };
+    let home = calendar.trim_end_matches('/').rsplit_once('/').unwrap().0.to_string() + "/";
+    deleted_while_being_stored(|tag| {
+        let mut app = App::open(&format!("caldav-{tag}"), "pw");
+        let id = app.add_plain(imap, "127.0.0.1:1", json!({"email": USER, "password": "pw"}));
+        app.s.run("account.dav", &json!({"account": id, "caldav": home})).unwrap();
+        app.sync_dav(&id);
+        (app, id)
+    });
+}
+
+/// Issue #317: an event made here and deleted while the pass storing it still runs, and one moved
+/// here and deleted while the pass storing the move runs. Neither comes back, and the next pass
+/// deletes both on the server, as a fresh MailCraft finds. `open`: a MailCraft with the account,
+/// its calendar read.
+fn deleted_while_being_stored(open: impl Fn(&str) -> (App, String)) {
+    let (mut app, id) = open("deleted-meanwhile");
+    let tag = std::process::id();
+    let (new, old) = (format!("Made 317 {tag}"), format!("Moved 317 {tag}"));
+    app.s.run("event.create", &json!({"summary": old, "start": "2026-12-08T10:00", "end": "2026-12-08T11:00", "account": id})).unwrap();
+    app.sync_dav(&id);
+    let uid_of = |app: &App, summary: &str| app.s.pim[&id].events.iter().find(|e| e.event.summary == summary).map(|e| e.event.uid.clone());
+    let moved = uid_of(&app, &old).expect("stored and read back");
+    app.s.run("event.move", &json!({"uid": moved, "by": 3600})).unwrap();
+    app.s.run("event.create", &json!({"summary": new, "start": "2026-12-09T10:00", "end": "2026-12-09T11:00", "account": id})).unwrap();
+    let made = uid_of(&app, &new).expect("made");
+    // The pass that stores both: each deleted here once it's on the server, before the pass is
+    // taken in.
+    for j in app.s.take_jobs().into_iter().filter(|j| !matches!(j, Job::SyncDav { .. })) {
+        app.pool.submit(j);
+    }
+    app.pool.submit(Job::SyncDav { account: id.clone() });
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(180);
+    loop {
+        assert!(std::time::Instant::now() < end, "timed out waiting for the pass");
+        let Some(e) = app.pool.wait(std::time::Duration::from_millis(200)) else { continue };
+        if let Event::DavSynced { sync, .. } = &e
+            && sync.pushed_events.len() == 2
+        {
+            app.s.run("event.delete", &json!({"uid": made})).unwrap();
+            app.s.run("event.delete", &json!({"uid": moved})).unwrap();
+            let _ = app.s.take_jobs();
+            app.s.apply(e);
+            break;
+        }
+        app.s.apply(e);
+    }
+    let here = |app: &App| app.s.pim[&id].events.iter().filter(|e| e.event.summary.contains(&format!("317 {tag}"))).count();
+    assert_eq!(here(&app), 0, "back after the pass was taken in");
+    app.sync_dav(&id);
+    assert_eq!(here(&app), 0, "back after the next pass");
+    let (fresh, fid) = open("deleted-meanwhile-read");
+    let left: Vec<&str> = fresh.s.pim[&fid].events.iter().map(|e| e.event.summary.as_str()).filter(|s| s.contains(&format!("317 {tag}"))).collect();
+    assert!(left.is_empty(), "still on the server: {left:?}");
+}

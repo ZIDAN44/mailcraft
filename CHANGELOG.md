@@ -15,6 +15,7 @@ on GitHub.
 ### Fixed
 
 - On Exchange, a change to an appointment made in MailCraft goes as what you changed, as Outlook writes it (#312): every field went, its repeating and times too, which Exchange refused for some ("Set action is invalid for property.", sent again and refused at every start), and a repeating meeting written so lost the occurrences moved or changed in it. A change Exchange still refuses is said once, naming what it refused, and Exchange's copy is kept. Tried on grommunio.
+- An event deleted while the sync storing it was still running stays deleted (#317): one just made came back from the server and stayed there, and one just moved came back until a later sync. It's deleted on the server with the next sync. Tried on grommunio (Exchange) and Radicale.
 
 ## 0.43.0 - 2026-11-28
 
