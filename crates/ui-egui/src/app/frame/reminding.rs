@@ -29,7 +29,7 @@ impl MailApp {
         if reminders::in_own_window(ctx, &self.session) == in_logic {
             let before = acts.len();
             let t = self.ui.tokens;
-            reminders::show(ctx, &mut self.ui.reminders, &self.session, &t, acts);
+            reminders::show(ctx, &mut self.ui.reminders, &self.session, &t, &mut self.ui.places, acts);
             // An item opened from a window of its own: MailCraft comes forward, where its form is.
             if in_logic && acts.get(before..).is_some_and(|new| new.iter().any(|a| matches!(a, Action::Dialog(_)))) {
                 self.show_window(ctx);

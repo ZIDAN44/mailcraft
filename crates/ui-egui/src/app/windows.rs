@@ -638,6 +638,10 @@ pub(crate) fn forget_open(ctx: &egui::Context, viewport: egui::ViewportId) {
     ctx.data_mut(|d| {
         d.remove::<Option<WindowPlace>>(egui::Id::unique(("after-open", viewport)));
         d.remove::<Raised>(egui::Id::unique(("raised", viewport)));
+        // Its title bar told MailCraft's light or dark again ([`title_bar_follows`]): a window
+        // that opens again under the same id (the Reminders window, issue #299) is a new one,
+        // which egui first tells the system's.
+        d.remove::<(Option<bool>, u8)>(egui::Id::unique(("title-bar-told", viewport)));
     });
 }
 

@@ -361,7 +361,9 @@ fn the_reminders_window_comes_up_over_other_apps() {
     assert_eq!(w.window_level, Some(egui::WindowLevel::AlwaysOnTop));
     assert_eq!(w.active, Some(false), "the keyboard stays where it was");
     assert_eq!(w.title.as_deref(), Some("1 reminder"));
-    assert_eq!(w.inner_size, Some(egui::vec2(230.0, 150.0)), "the same size on the screen at any text size");
+    assert_eq!(w.inner_size, Some(egui::vec2(230.0, 75.0)), "the same size on the screen at any text size");
+    // Its height is its reminders' (issue #299): nothing to resize or maximize.
+    assert_eq!((w.resizable, w.maximize_button), (Some(false), Some(false)));
 
     let tall = egui::vec2(1280.0, 8000.0);
     let _tall = crate::tests::windows::layout::Dressed::new(tall, "");
@@ -408,4 +410,129 @@ fn a_reminder_is_told_of_with_the_window_minimized() {
     frame(&ctx, &mut a, vec![]);
     a.logic(&ctx);
     assert_eq!(told(&shown), 1, "once");
+}
+
+/// The Reminders window as a window of its own, as the system would have it: where it is and how
+/// big (its title bar 28 points over it), moved and resized as it asks, and what it asked.
+#[derive(Default)]
+struct OwnWindow {
+    /// Its inside, on the screen; none until it opens.
+    inner: Option<egui::Rect>,
+    /// Where it was asked to open, as it opened.
+    opened_at: Option<egui::Pos2>,
+    /// Every command it gave.
+    said: Vec<egui::ViewportCommand>,
+    /// Its close button pressed in the next frame.
+    close: bool,
+    /// What it drew last: each text's bottom.
+    bottom: f32,
+}
+
+/// A frame of the main window, `logic` first as eframe runs it, with the Reminders window drawn
+/// into `own`.
+fn reminders_frame(ctx: &egui::Context, a: &mut MailApp) {
+    let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
+    let mut out = ctx.run_ui(input, |ui| {
+        a.logic(ui.ctx());
+        a.ui(ui);
+    });
+    out.textures_delta.clear();
+}
+
+/// Issue #299 (its comments): the Reminders window, a window of its own, looks as MailCraft does:
+/// its title bar told MailCraft's dark each time it opens (it was the system's light one); it's
+/// as tall as its reminders, a few or many (it was as tall as a dozen with one); and it opens
+/// where it was last left (it opened in the middle of the screen).
+#[test]
+fn the_reminders_window_is_mailcrafts_own() {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    const TITLE_BAR: f32 = 28.0;
+    let own = Rc::new(RefCell::new(OwnWindow::default()));
+    {
+        let own = Rc::clone(&own);
+        egui::Context::set_immediate_viewport_renderer(move |ctx, viewport| {
+            let egui::ImmediateViewport { ids, builder, mut viewport_ui_cb } = viewport;
+            let mut w = own.borrow_mut();
+            let inner = *w.inner.get_or_insert_with(|| {
+                let at = builder.position.unwrap_or(egui::pos2(730.0, 390.0));
+                egui::Rect::from_min_size(at + egui::vec2(0.0, TITLE_BAR), builder.inner_size.unwrap_or(egui::vec2(400.0, 400.0)))
+            });
+            if w.opened_at.is_none() {
+                w.opened_at = builder.position;
+            }
+            let info = egui::ViewportInfo {
+                inner_rect: Some(inner),
+                outer_rect: Some(egui::Rect::from_min_max(inner.min - egui::vec2(0.0, TITLE_BAR), inner.max)),
+                monitor_size: Some(egui::vec2(1920.0, 1080.0)),
+                native_pixels_per_point: Some(1.0),
+                events: if std::mem::take(&mut w.close) { vec![egui::ViewportEvent::Close] } else { Vec::new() },
+                ..Default::default()
+            };
+            let mut input = RawInput {
+                viewport_id: ids.this,
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, inner.size())),
+                ..Default::default()
+            };
+            input.viewports.insert(ids.this, info);
+            drop(w);
+            let mut out = ctx.run_ui(input, |ui| viewport_ui_cb(ui));
+            out.textures_delta.clear();
+            let mut w = own.borrow_mut();
+            w.bottom = texts_in(&out.shapes).iter().map(|d| d.rect.bottom()).fold(0.0, f32::max);
+            for c in out.viewport_output.into_values().flat_map(|v| v.commands) {
+                match c {
+                    egui::ViewportCommand::InnerSize(size) => w.inner = Some(egui::Rect::from_min_size(inner.min, size)),
+                    egui::ViewportCommand::OuterPosition(at) => {
+                        w.inner = w.inner.map(|r| egui::Rect::from_min_size(at + egui::vec2(0.0, TITLE_BAR), r.size()));
+                    }
+                    _ => {}
+                }
+                w.said.push(c);
+            }
+        });
+    }
+    let (mut a, _) = app("reminders-own-look");
+    a.ui.dark = Some(true);
+    let ctx = egui::Context::default();
+    ctx.set_embed_viewports(false);
+    reminders_frame(&ctx, &mut a);
+    let day = mailcraft_engine::model::dates::day_string(NOW.div_euclid(86_400));
+    let at = |s: i64| format!("{day}T{:02}:{:02}", s.div_euclid(3600).rem_euclid(24), s.div_euclid(60).rem_euclid(60));
+    a.run("event.create", json!({"summary": "Stand-up", "start": at(NOW + 300), "reminder": 15}));
+    for _ in 0..6 {
+        reminders_frame(&ctx, &mut a);
+    }
+    let dark_told = |w: &OwnWindow| w.said.iter().any(|c| matches!(c, egui::ViewportCommand::SetTheme(egui::SystemTheme::Dark)));
+    let tall = |w: &OwnWindow| w.inner.map_or(0.0, |r| r.height());
+    {
+        let w = own.borrow();
+        assert!(dark_told(&w), "its title bar told MailCraft's dark: {:?}", w.said);
+        // As tall as what it holds: Snooze at its foot, the margin under it.
+        assert!(w.bottom <= tall(&w) && tall(&w) - w.bottom < 30.0, "one reminder: {} tall, drawn to {}", tall(&w), w.bottom);
+    }
+    let one = tall(&own.borrow());
+    // Five due: taller, to a limit, the list scrolling past it.
+    for n in 0..4 {
+        a.run("event.create", json!({"summary": format!("Review {n}"), "start": at(NOW + 360 + n * 60), "reminder": 15}));
+    }
+    for _ in 0..6 {
+        reminders_frame(&ctx, &mut a);
+    }
+    let five = tall(&own.borrow());
+    assert!(five > one + 60.0 && five < 500.0, "one {one}, five {five}");
+    // Moved, then closed: it opens there again, the title bar told again.
+    own.borrow_mut().inner = Some(egui::Rect::from_min_size(egui::pos2(1400.0, 600.0 + TITLE_BAR), egui::vec2(460.0, five)));
+    reminders_frame(&ctx, &mut a);
+    own.borrow_mut().close = true;
+    reminders_frame(&ctx, &mut a);
+    assert!(!crate::reminders::showing(&a.ui.reminders), "closed");
+    *own.borrow_mut() = OwnWindow::default();
+    a.run("event.create", json!({"summary": "Lunch", "start": at(NOW + 600), "reminder": 15}));
+    for _ in 0..6 {
+        reminders_frame(&ctx, &mut a);
+    }
+    let w = own.borrow();
+    assert_eq!(w.opened_at, Some(egui::pos2(1400.0, 600.0)), "where it was left");
+    assert!(dark_told(&w), "told again as it opens again: {:?}", w.said);
 }
