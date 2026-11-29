@@ -106,6 +106,9 @@ fn tags_templates_and_dates() {
     assert_eq!(lang_from_tag("hu").map(Lang::code), Some("hu"));
     assert_eq!(lang_from_tag("hu-HU").map(Lang::code), Some("hu"));
     assert_eq!(lang_from_tag("hu_HU.UTF-8").map(Lang::code), Some("hu"));
+    assert_eq!(lang_from_tag("ro").map(Lang::code), Some("ro"));
+    assert_eq!(lang_from_tag("ro-RO").map(Lang::code), Some("ro"));
+    assert_eq!(lang_from_tag("ro_MD.UTF-8").map(Lang::code), Some("ro"));
     assert_eq!(lang_from_tag("de-AT").map(Lang::code), Some("de"));
     assert_eq!(lang_from_tag("C"), Some(Lang::EN));
     assert_eq!(lang_from_tag("xx"), None);
@@ -121,6 +124,9 @@ fn tags_templates_and_dates() {
     assert_eq!(t("Delete"), "Löschen");
     assert_eq!((t("Archive"), tc("folder", "Archive")), ("Archivieren", "Archiv"), "the command, then the folder");
     assert_eq!(tc("folder", "Projects"), "Projects");
+    set_current(Lang::from_code("ro").unwrap_or(Lang::EN));
+    assert_eq!(number(25_000), "25.000", "Romanian groups thousands with dots");
+    assert_eq!(date("Sat 14 Nov"), "sâm 14 nov");
     set_current(Lang::EN);
     assert_eq!(date("Wed 21:51"), "Wed 21:51");
 }
@@ -225,8 +231,20 @@ fn a_tour_in_the_pseudo_language_only_draws_known_strings() {
 fn the_language_list_reads_in_order() {
     let names: Vec<&str> = Lang::for_picker().iter().map(|l| l.name()).collect();
     assert_eq!(names.len(), LANGUAGES.len());
-    let latin =
-        ["English", "Deutsch", "Español", "Français", "Italiano", "Magyar", "Nederlands", "Polski", "Português (Brasil)", "Slovenčina", "Türkçe"];
+    let latin = [
+        "English",
+        "Deutsch",
+        "Español",
+        "Français",
+        "Italiano",
+        "Magyar",
+        "Nederlands",
+        "Polski",
+        "Português (Brasil)",
+        "Română",
+        "Slovenčina",
+        "Türkçe",
+    ];
     assert_eq!(names.get(..latin.len()), Some(&latin[..]), "{names:?}");
     assert!(names.iter().skip(latin.len()).all(|n| !n.is_ascii()), "{names:?}");
 }
