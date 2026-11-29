@@ -238,6 +238,89 @@ pub(crate) fn into_messages(doc: El) -> Vec<El> {
     out
 }
 
+/// How a refusal for something that isn't on the server begins (EWS's and Graph's).
+pub(crate) const GONE: &str = "not on the server any more";
+
+/// Whether a refusal says the thing isn't on the server any more ([`GONE`]): a delete or an
+/// answer then has nothing left to do. Any other (access denied, the server busy) didn't happen.
+pub(crate) fn gone(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if m.starts_with(GONE))
+}
+
+/// The code of a refusal for want of rights, kept in what it says ([`check_message`]).
+pub(crate) const DENIED: &str = "ErrorAccessDenied";
+
+/// Whether a refusal was for want of rights ([`DENIED`]): a colleague's calendar shared for its
+/// subject and place, not its items, is refused so (issue #140).
+pub(crate) fn denied(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if m.contains(DENIED))
+}
+
+/// How a refusal begins for an id the server can't read as one (EWS's and Graph's): malformed,
+/// or the other transport's. It names nothing there, and never will.
+pub(crate) const NO_SUCH_ID: &str = "not an id of this server's";
+/// How both servers' codes for such an id begin (`ErrorInvalidIdMalformed`, `ErrorInvalidIdEmpty`
+/// and the like).
+pub(crate) const INVALID_ID: &str = "ErrorInvalidId";
+
+/// Whether a refusal says the id can't be one of the server's ([`NO_SUCH_ID`]): asking again
+/// would be refused the same, where any other refusal but [`gone`] (rights, the server busy)
+/// may be taken later.
+pub(crate) fn no_such_id(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if m.starts_with(NO_SUCH_ID))
+}
+
+/// The code of a refusal to set a field on an item (one the server keeps for itself there, as a
+/// changed occurrence's rule), kept in what it says with the field the server names
+/// ([`check_message`]): sent again, it's refused again (issue #312).
+pub(crate) const PROPERTY_REFUSED: &str = "ErrorInvalidPropertySet";
+
+/// Whether a refusal was of a field that can't be set on that item ([`PROPERTY_REFUSED`]).
+pub(crate) fn property_refused(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if m.contains(PROPERTY_REFUSED))
+}
+
+/// What a `…ResponseMessage` said.
+pub(crate) fn check_message(m: &El) -> Result<()> {
+    match m.attr("ResponseClass") {
+        Some("Error") => {
+            let code = m.text_of("ResponseCode").unwrap_or("");
+            let text = m.text_of("MessageText").unwrap_or(code);
+            Err(match code {
+                "ErrorItemNotFound" | "ErrorFolderNotFound" => NetError::No(format!("{GONE} ({text})")),
+                _ if code.starts_with(INVALID_ID) => NetError::No(format!("{NO_SUCH_ID} ({text})")),
+                // Refused for want of rights: said as the server says it, its code kept ([`denied`]).
+                DENIED if !text.contains(DENIED) => NetError::No(format!("{text} ({DENIED})")),
+                // A field that can't be set: which one, as the server names it (its answer's
+                // `MessageXml`), and the code ([`property_refused`]). "Set action is invalid for
+                // property." alone said nothing of which (issue #312).
+                PROPERTY_REFUSED => {
+                    let field = m.find("MessageXml").and_then(|x| x.find("FieldURI")).and_then(|f| f.attr("FieldURI"));
+                    let field: String = field.unwrap_or("").chars().filter(|c| c.is_ascii_alphanumeric() || *c == ':').take(80).collect();
+                    let text = text.trim();
+                    NetError::No(if field.is_empty() { format!("{text} ({code})") } else { format!("{text} ({field}, {code})") })
+                }
+                // Any other (the server busy) is refused as it says.
+                _ => NetError::No(text.to_string()),
+            })
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The `…ResponseMessage` elements of an answer.
+pub(crate) fn messages(doc: &El) -> Vec<&El> {
+    let mut out = Vec::new();
+    if let Some(body) = doc.find("Body") {
+        let mut all = Vec::new();
+        body.all("ResponseMessages", &mut all);
+        for rm in all {
+            out.extend(rm.kids.iter());
+        }
+    }
+    out
+}
+
 impl Client {
     /// Sign the connection in with Kerberos (Negotiate) and send `base` on it: the server's
     /// answer to the signed request. A token the server sends back (mutual authentication, or a
