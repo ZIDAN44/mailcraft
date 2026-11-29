@@ -22,7 +22,7 @@ struct Columns {
     /// A day's column's width.
     cw: f32,
     /// The calendars side by side (account, id, name, colour), when there are several.
-    cals: Vec<(String, String, String, u8)>,
+    cals: Vec<(String, String, String, CalColor)>,
 }
 
 impl Columns {
@@ -79,7 +79,7 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
     let full = ui.available_rect_before_wrap();
     // Side by side (Outlook's): each calendar shown a pane of its own, its days in it, under a
     // heading in its colour.
-    let cals: Vec<(String, String, String, u8)> = if s.prefs.calendars_side_by_side { s.shown_calendars() } else { Vec::new() };
+    let cals: Vec<(String, String, String, CalColor)> = if s.prefs.calendars_side_by_side { s.shown_calendars() } else { Vec::new() };
     let k = if cals.len() > 1 { cals.len() } else { 1 };
     let gaps = PANE_GAP * (k - 1) as f32;
     let pane = ((full.width() - gutter - 16.0 - gaps) / k as f32).max(40.0 * n as f32);
@@ -338,7 +338,7 @@ fn new_event_slots(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, grid: R
 }
 
 /// A new event at `at`, in calendar `cal` (account, calendar id) when it can take one.
-fn new_event_in(s: &Session, at: i64, cal: Option<&(String, String, String, u8)>) -> Action {
+fn new_event_in(s: &Session, at: i64, cal: Option<&(String, String, String, CalColor)>) -> Action {
     let mut d = Dialog::new_event(s, Some(at));
     if let (Dialog::Event(f), Some((account, id, _, _))) = (&mut d, cal)
         && let Some(i) = f.calendars.iter().position(|(a, c, _)| a == account && c == id)
@@ -350,7 +350,7 @@ fn new_event_in(s: &Session, at: i64, cal: Option<&(String, String, String, u8)>
 
 /// A new event from `start` to `end` (dragged over, issue #212), in calendar `cal` as
 /// [`new_event_in`].
-fn new_event_between(s: &Session, start: i64, end: i64, cal: Option<&(String, String, String, u8)>) -> Action {
+fn new_event_between(s: &Session, start: i64, end: i64, cal: Option<&(String, String, String, CalColor)>) -> Action {
     let cal = cal.map(|(account, id, _, _)| (account.as_str(), id.as_str()));
     Action::Dialog(Dialog::Event(Box::new(crate::pim_dialogs::EventForm::between(s, (start, end), cal, &[]))))
 }

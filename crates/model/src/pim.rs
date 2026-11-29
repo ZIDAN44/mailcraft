@@ -12,9 +12,11 @@ pub mod signature;
 pub mod vcard;
 pub mod work_hours;
 
+mod colors;
 mod groups;
 mod kept_file;
 mod task;
+pub use colors::server_color;
 pub use groups::{FoundGroup, GroupMember};
 pub use kept_file::{KeptFile, kept_file};
 pub use task::*;
@@ -34,9 +36,14 @@ pub struct CalendarInfo {
     /// The collection's address on the server, or [`LOCAL`].
     pub id: String,
     pub name: String,
-    /// An index into the UI's palette.
+    /// An index into the UI's palette, given in turn: what it's drawn in when neither the server
+    /// nor the user gave it a colour.
     #[serde(default)]
     pub color: u8,
+    /// The colour the server gives it (red, green, blue: [`server_color`], issue #337), read
+    /// again at each sync.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_color: Option<[u8; 3]>,
     #[serde(default)]
     pub read_only: bool,
     /// The collection's version at the last sync (`getctag` / sync token).
@@ -310,6 +317,10 @@ pub struct Pim {
     /// #30); without one, [`Pim::default_calendar`] picks the account's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chosen_calendar: Option<String>,
+    /// The colours the user chose for calendars (issue #337), by calendar id: an index into the
+    /// calendar palette, drawn over the server's own colour. Kept here, not written to the server.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub chosen_colors: std::collections::BTreeMap<String, u8>,
     /// The calendar the server takes as the user's default (RFC 6638's
     /// `schedule-default-calendar-URL`, issue #278), which [`Pim::default_calendar`] picks when
     /// the user chose none. `Some("")`: the server was asked and names none; `None`: not asked.

@@ -19,8 +19,11 @@ on GitHub.
 - On Exchange, a distribution group in a message's **To**, **Cc** or **Bcc** shows as one (the people icon on its chip, how many are in it on hover), and **Expand group** on its right-click menu puts its people in its place, as Outlook's **+** does, so some can be taken out before sending; a group inside it can be expanded in turn (#321).
 - **@mentions** while writing, as in Outlook: type **@** and the start of a name in a message's text, and the people To would suggest (your address book, then your organisation's directory) are offered; pick one with the arrow keys and **Enter** or **Tab**, or with a click, and "@" and their name go in the text as a link to their address, and they're added to **To** if they aren't among the message's people (#313).
 
+- A calendar's colour can be chosen from its right-click menu in the Calendar's side pane, as Outlook's **Color**: **Automatic** or one of eight colours, its events drawn in it. The colour is kept on this computer, not written to the server (#337).
+
 ### Changed
 
+- Calendars are drawn in the colour their server gives them, as its web page and other apps show them (#337): CalDAV's calendar colour (Apple's `calendar-color`, kept by Nextcloud, SOGo, Stalwart, Radicale and Apple's Calendar) and Exchange Online's. They had colours of MailCraft's own in turn, so most didn't match. A colour too pale for the light theme or too dark for the dark one is deepened or lightened enough to stand out. Tried with Nextcloud, SOGo, Stalwart and Radicale.
 - The Schedule view is easier to read with many people in it (#206): its hours fill the view's width when they're fewer than fill it (with **Only work hours**), and a title is shortened only after a whole word, time too short for its first word being a plain block in its colour, its title and time on hover; it was a box with a letter or two of its title (*З…*, *Обуч…*).
 - A meeting's **Invite** box shows its guests as **To** shows a message's people: each a chip by name (the address on hover), **×** or **Backspace** to take one out, a double-click to edit one, suggestions while you type, **Ctrl+K** to check names, and the box growing a line as they need. It was one line of addresses separated by ";", cut off when long (#314).
 

@@ -209,6 +209,7 @@ pub(super) fn read_public(c: &Client, out: &mut DavSync, calendars: &mut Vec<Cal
                 id: key.clone(),
                 name,
                 color: u8::try_from((n + 3) % 8).unwrap_or(0),
+                server_color: None,
                 read_only: true,
                 ctag: String::new(),
                 foreign: false,

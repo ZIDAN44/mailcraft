@@ -36,10 +36,15 @@ impl Dialog {
 /// had no name).
 const COLOUR_NAMES: [&str; 8] = ["Red", "Orange", "Green", "Blue", "Purple", "Yellow", "Teal", "Pink"];
 
+/// A category colour's name (a calendar's too: they share the colours), in the language shown.
+pub(crate) fn colour_name(c: u8) -> &'static str {
+    tl!(COLOUR_NAMES.get(usize::from(c)).copied().unwrap_or("Red"))
+}
+
 /// A colour dot to pick, the one chosen ringed: whether it was clicked.
 fn swatch(ui: &mut Ui, t: &Tokens, c: u8, chosen: bool) -> bool {
     let (rect, resp) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::click());
-    let name = tl!(COLOUR_NAMES.get(usize::from(c)).copied().unwrap_or("Red"));
+    let name = colour_name(c);
     widgets::named(ui, &resp, name, true, Some(chosen));
     let resp = resp.on_hover_text(name);
     if resp.hovered() {

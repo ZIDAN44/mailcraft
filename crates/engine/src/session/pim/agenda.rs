@@ -18,7 +18,7 @@ pub struct AgendaItem {
     pub start: i64,
     pub end: i64,
     pub all_day: bool,
-    pub color: u8,
+    pub color: CalColor,
     /// The colour of its first category (an index into the category palette), which Outlook
     /// draws an appointment in rather than its calendar's.
     pub category: Option<u8>,
@@ -36,8 +36,19 @@ pub struct AgendaItem {
     pub busy_only: bool,
 }
 
-/// A calendar colour of this or above is an account's colour ([`Session::calendar_color`]).
-pub const ACCOUNT_COLOR: u8 = 16;
+/// What a calendar is drawn in, with its events ([`Session::calendar_color`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CalColor {
+    /// The account's own colour (its index, as its mail shows it).
+    Account(u8),
+    /// The calendar palette's, by index: the one the user chose, or one given in turn.
+    Palette(u8),
+    /// The server's own (red, green, blue: issue #337).
+    Rgb([u8; 3]),
+}
+
+/// How many colours the calendar palette has to choose from (`calendar.color`).
+pub const CALENDAR_COLORS: u8 = 8;
 
 impl Session {
     // ----- the calendar view -----
@@ -117,21 +128,55 @@ impl Session {
     }
 
     /// The calendars shown, in the order the side pane lists them: (account, id, name, colour).
-    pub fn shown_calendars(&self) -> Vec<(String, String, String, u8)> {
+    pub fn shown_calendars(&self) -> Vec<(String, String, String, CalColor)> {
         self.accounts
             .iter()
             .filter_map(|a| self.pim.get(&a.config.id).map(|p| (a, p)))
-            .flat_map(|(a, p)| p.calendars.iter().map(move |c| (a.config.id.clone(), c.id.clone(), c.name.clone(), Session::calendar_color(a, c))))
+            .flat_map(|(a, p)| p.calendars.iter().map(move |c| (a.config.id.clone(), c.id.clone(), c.name.clone(), Session::calendar_color(a, p, c))))
             .filter(|(a, c, _, _)| self.calendar_shown(a, c))
             .collect()
     }
 
-    /// The colour a calendar is drawn in (with its events): an account's own calendar in the
-    /// account's colour, as its mail shows it, so each account's calendar can be told apart
-    /// (they used to share one); its others in theirs. [`ACCOUNT_COLOR`] and above stand for
-    /// an account's colour (`ACCOUNT_COLOR + AccountConfig::color`).
-    pub fn calendar_color(a: &AccountState, c: &mailcraft_model::pim::CalendarInfo) -> u8 {
-        if c.color == 0 { ACCOUNT_COLOR.saturating_add(a.config.color) } else { c.color }
+    /// The colour a calendar is drawn in (with its events): the one the user chose for it here,
+    /// else the server's own, as its other programs show it (issue #337); else one given in
+    /// turn, the account's own calendar in the account's colour, as its mail shows it, so each
+    /// account's calendar can be told apart (they used to share one).
+    pub fn calendar_color(a: &AccountState, p: &Pim, c: &mailcraft_model::pim::CalendarInfo) -> CalColor {
+        match p.chosen_colors.get(&c.id) {
+            Some(&i) => CalColor::Palette(i % CALENDAR_COLORS),
+            None => Session::own_calendar_color(a, c),
+        }
+    }
+
+    /// A calendar's own colour, with none chosen for it here (Automatic): the server's, else
+    /// the one given it in turn ([`Session::calendar_color`]).
+    pub fn own_calendar_color(a: &AccountState, c: &mailcraft_model::pim::CalendarInfo) -> CalColor {
+        if let Some(rgb) = c.server_color {
+            CalColor::Rgb(rgb)
+        } else if c.color == 0 {
+            CalColor::Account(a.config.color)
+        } else {
+            CalColor::Palette(c.color.saturating_sub(1))
+        }
+    }
+
+    /// Draw a calendar in a colour of the palette (`color`), as Outlook's Color on a calendar's
+    /// menu; `None`: its own again (Automatic: the server's, or the one given it). Kept on this
+    /// computer, as which calendars are shown is: a calendar can be someone else's, or shared
+    /// with others who'd see its colour change on the server.
+    pub fn set_calendar_color(&mut self, account: &str, calendar: &str, color: Option<u8>) -> CmdResult {
+        if let Some(c) = color.filter(|c| *c >= CALENDAR_COLORS) {
+            return Err(CmdError::Params(format!("`color` is 0 to {} (not {c})", CALENDAR_COLORS - 1)));
+        }
+        let found = self.pim.get(account).map(|p| super::calendar_named(p, calendar)).transpose()?.flatten().map(|c| c.id.clone());
+        let id = found.ok_or_else(|| CmdError::Params(format!("no calendar `{calendar}` in `{account}`")))?;
+        let p = self.pim_mut(account);
+        match color {
+            Some(c) => p.chosen_colors.insert(id.clone(), c),
+            None => p.chosen_colors.remove(&id),
+        };
+        self.save_pim(account);
+        Ok(serde_json::json!({"account": account, "calendar": id, "color": color}))
     }
 
     /// The occurrences overlapping `[from, to)`, by start, from every calendar that's shown.
@@ -176,7 +221,7 @@ impl Session {
                         start,
                         end,
                         all_day: e.all_day,
-                        color: Session::calendar_color(acc, cal),
+                        color: Session::calendar_color(acc, p, cal),
                         category: e.categories.first().map(|c| self.category_color_of(c)),
                         status: e.status.clone(),
                         needs_reply,

@@ -252,3 +252,22 @@ fn accent_and_status_colours_stand_out() {
         assert!(short.is_empty(), "{which}: {}", short.join("; "));
     }
 }
+
+/// Issue #337: a calendar's colour from its server can be any, a pale yellow on the light pane
+/// or a navy on the dark one, and was to be drawn as it came. It stands out from the pane (3:1)
+/// in both themes, a colour that does already kept as it is; the tick in its box reads on it.
+#[test]
+fn a_servers_calendar_colour_stands_out_in_both_themes() {
+    let said = [[0xFF, 0xFF, 0x00], [0xFF, 0xFF, 0xFF], [0, 0, 0], [0x00, 0x00, 0x40], [0xFF, 0x29, 0x68], [0x00, 0x82, 0xC9], [0x25, 0x28, 0x2C]];
+    for dark in [false, true] {
+        let t = Tokens::for_dark(dark);
+        for c in said {
+            let shown = rgb(standing_out(color(c), t.surface));
+            assert!(contrast(shown, rgb(t.surface)) >= 3.0, "{dark} {c:?}: {shown:?}");
+            let ink = rgb(ink_on(color(shown)));
+            assert!(contrast(ink, shown) >= 3.0, "{dark} {c:?}: {ink:?} on {shown:?}");
+        }
+    }
+    // Nextcloud's blue stands out on the light pane as it is.
+    assert_eq!(rgb(standing_out(color([0x00, 0x82, 0xC9]), Tokens::for_dark(false).surface)), [0x00, 0x82, 0xC9]);
+}

@@ -183,6 +183,8 @@ impl Session {
             list.extend(p.calendars.iter().filter(|c| !on_list.contains(&c.id) && opened_by_hand(&p.shared, &c.id)).cloned());
             let listed: HashSet<String> = list.iter().map(|c| c.id.clone()).collect();
             p.events.retain(|e| e.calendar == LOCAL || listed.contains(&e.calendar) || e.dirty);
+            // A colour chosen for a calendar that's gone goes with it (issue #337).
+            p.chosen_colors.retain(|id, _| listed.contains(id));
             // The user's own copy of a meeting comes before a colleague's: SOGo lists the
             // calendars the user subscribed to in their home, and a meeting both are in is in
             // both, under one uid (a real Mailcow, issue #30). Taken one for the other, the

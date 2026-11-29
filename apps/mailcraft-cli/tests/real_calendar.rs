@@ -29,6 +29,10 @@ mod scheduling;
 #[path = "real_calendar/tasks.rs"]
 mod tasks;
 
+/// Calendars' colours as their server gives them (issue #337).
+#[path = "real_calendar/colours.rs"]
+mod colours;
+
 use mailcraft_engine::model::{Event, Job};
 use serde_json::json;
 use servers::{App, basic, between, http, http_as, now};

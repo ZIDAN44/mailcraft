@@ -17,7 +17,7 @@ const HEAD: f32 = 24.0;
 const LANES: usize = 3;
 
 /// A calendar shown: (account, id, name, colour).
-type Cal = (String, String, String, u8);
+type Cal = (String, String, String, CalColor);
 
 /// A row: a calendar's, or (`None`) all of them together.
 type Row = Option<Cal>;

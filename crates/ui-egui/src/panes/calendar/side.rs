@@ -192,12 +192,14 @@ fn calendar_row(s: &Session, t: &Tokens, ui: &mut Ui, rows: &Rows<'_>, c: &Calen
         }
         // Ticked: shown (in its colour); click to leave it out, as Outlook's boxes.
         let (r, resp) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::click());
-        let c32 = color(Session::calendar_color(a, c), t);
+        let c32 = color(Session::calendar_color(a, p, c), t);
         if shown {
             ui.painter().rect_filled(r, 3.0, c32);
             let p = |x: f32, y: f32| pos2(r.min.x + r.width() * x, r.min.y + r.height() * y);
-            ui.painter().line_segment([p(0.22, 0.52), p(0.42, 0.72)], egui::Stroke::new(1.8, egui::Color32::WHITE));
-            ui.painter().line_segment([p(0.42, 0.72), p(0.78, 0.3)], egui::Stroke::new(1.8, egui::Color32::WHITE));
+            // White, or black in a box too light for it (a server's colour can be any).
+            let tick = egui::Stroke::new(1.8, theme::ink_on(c32));
+            ui.painter().line_segment([p(0.22, 0.52), p(0.42, 0.72)], tick);
+            ui.painter().line_segment([p(0.42, 0.72), p(0.78, 0.3)], tick);
         } else {
             ui.painter().rect_stroke(r.shrink(0.5), 3.0, egui::Stroke::new(1.5, c32), egui::StrokeKind::Inside);
         }
@@ -245,21 +247,22 @@ fn calendar_row(s: &Session, t: &Tokens, ui: &mut Ui, rows: &Rows<'_>, c: &Calen
                 .on_hover_text(tl!("New events and invitations go to this calendar"));
         }
     });
-    // One of the account's that can be added to: right-click makes it the one new
-    // events and invitations go to (issue #30).
-    if choices > 1 && !c.read_only && is_server_calendar(&c.id) && default.as_deref() != Some(c.id.as_str()) {
+    // Right-click: its colour, as Outlook's Color (issue #337); then what else can be done with it.
+    row.response.interact(Sense::click()).context_menu(|ui| {
+        ui.menu_button(tl!("Colour"), |ui| colour_menu(ui, t, rows, c, acts));
         let (account, id) = (a.config.id.clone(), c.id.clone());
-        row.response.interact(Sense::click()).context_menu(|ui| {
+        // One of the account's that can be added to: made the one new events and invitations go
+        // to (issue #30).
+        if choices > 1 && !c.read_only && is_server_calendar(&c.id) && default.as_deref() != Some(c.id.as_str()) {
+            ui.separator();
             if ui.button(tl!("Use as default calendar")).clicked() {
                 acts.push(Action::Run("calendar.setDefault", json!({"account": account, "calendar": id})));
                 ui.close();
             }
-        });
-    }
-    // Subscribed to: right-click reads it again, or removes it.
-    if web.is_some() {
-        let id = c.id.clone();
-        row.response.interact(Sense::click()).context_menu(|ui| {
+        }
+        // Subscribed to: read again, or removed.
+        if web.is_some() {
+            ui.separator();
             if ui.button(tl!("Refresh")).clicked() {
                 acts.push(Action::Run("calendar.refreshSubscribed", json!({"calendar": id})));
                 ui.close();
@@ -268,16 +271,36 @@ fn calendar_row(s: &Session, t: &Tokens, ui: &mut Ui, rows: &Rows<'_>, c: &Calen
                 acts.push(Action::Run("calendar.unsubscribe", json!({"calendar": id})));
                 ui.close();
             }
-        });
-    }
-    // Someone else's calendar opened by hand: right-click closes it.
-    if let Some(email) = shared.filter(|_| opened) {
-        row.response.interact(Sense::click()).context_menu(|ui| {
+        }
+        // Someone else's calendar opened by hand: closed.
+        if let Some(email) = shared.as_ref().filter(|_| opened) {
+            ui.separator();
             if ui.button(tl!("Remove this calendar")).clicked() {
                 acts.push(Action::Run("calendar.closeShared", json!({"email": email})));
                 ui.close();
             }
-        });
+        }
+    });
+}
+
+/// A calendar's colours to choose from: its own (Automatic: the server's, or the one given it),
+/// then the calendar palette's, each with its dot and name, the one it has ticked.
+fn colour_menu(ui: &mut Ui, t: &Tokens, rows: &Rows<'_>, c: &CalendarInfo, acts: &mut Vec<Action>) {
+    let chosen = rows.p.chosen_colors.get(&c.id).copied();
+    let choices = std::iter::once((None, Session::own_calendar_color(rows.a, c), tl!("Automatic")))
+        .chain((0..mailcraft_engine::CALENDAR_COLORS).map(|i| (Some(i), CalColor::Palette(i), crate::dialogs::colour_name(i))));
+    for (i, shown_as, name) in choices {
+        let clicked = ui
+            .horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
+                ui.painter().circle_filled(r.center(), 5.0, color(shown_as, t));
+                ui.selectable_label(chosen == i, name).clicked()
+            })
+            .inner;
+        if clicked {
+            acts.push(Action::Run("calendar.color", json!({"account": rows.a.config.id, "calendar": c.id, "color": i})));
+            ui.close();
+        }
     }
 }
 

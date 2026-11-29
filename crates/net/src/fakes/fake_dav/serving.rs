@@ -169,20 +169,29 @@ impl Data {
                     let names: String = c.iter().map(|n| format!("<c:comp name=\"{n}\"/>")).collect();
                     format!("<c:supported-calendar-component-set>{names}</c:supported-calendar-component-set>")
                 };
-                let col = |kind: &str, name: &str, write: bool, comps: String| {
+                // Its colour in Apple's namespace, under a prefix of its own as Nextcloud's.
+                let color = |href: &str| {
+                    self.colors
+                        .get(href)
+                        .map(|c| format!("<x1:calendar-color xmlns:x1=\"http://apple.com/ns/ical/\">{}</x1:calendar-color>", esc(c)))
+                        .unwrap_or_default()
+                };
+                let col = |kind: &str, name: &str, write: bool, comps: String, href: &str| {
                     format!(
-                        "<d:resourcetype><d:collection/>{kind}</d:resourcetype><d:displayname>{name}</d:displayname><cs:getctag>{}</cs:getctag><d:current-user-privilege-set><d:privilege><d:{}/></d:privilege></d:current-user-privilege-set>{comps}",
+                        "<d:resourcetype><d:collection/>{kind}</d:resourcetype><d:displayname>{name}</d:displayname><cs:getctag>{}</cs:getctag><d:current-user-privilege-set><d:privilege><d:{}/></d:privilege></d:current-user-privilege-set>{comps}{}",
                         self.ctag,
-                        if write { "write" } else { "read" }
+                        if write { "write" } else { "read" },
+                        color(href)
                     )
                 };
                 let says = if path == "/dav/cal/" && self.cal_tasks { comps(&["VEVENT", "VTODO"]) } else { String::new() };
-                let mut rs = vec![response(path, "<d:resourcetype><d:collection/></d:resourcetype>"), response(child, &col(kind, name, true, says))];
+                let mut rs =
+                    vec![response(path, "<d:resourcetype><d:collection/></d:resourcetype>"), response(child, &col(kind, name, true, says, child))];
                 if path == "/dav/cal/" && self.home {
-                    rs.push(response(HOME, &col(kind, "Home", true, String::new())));
+                    rs.push(response(HOME, &col(kind, "Home", true, String::new(), HOME)));
                 }
                 if let (true, Some(read_only)) = (path == "/dav/cal/", self.task_list) {
-                    rs.push(response(TASKS, &col(kind, "Tasks", !read_only, comps(&["VTODO"]))));
+                    rs.push(response(TASKS, &col(kind, "Tasks", !read_only, comps(&["VTODO"]), TASKS)));
                 }
                 found(multistatus(&rs))
             }

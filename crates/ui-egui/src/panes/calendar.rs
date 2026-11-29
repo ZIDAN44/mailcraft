@@ -5,7 +5,7 @@ use egui::{Align2, Color32, Margin, Pos2, Rect, RichText, Sense, Ui, Vec2, pos2,
 use mailcraft_engine::model::dates::{self, civil_from_days, days_from_civil};
 use mailcraft_engine::model::ical::{Privacy, ShowAs};
 use mailcraft_engine::model::pim::work_hours::{outside, overlap};
-use mailcraft_engine::{AgendaItem, CalMode, Session};
+use mailcraft_engine::{AgendaItem, CalColor, CalMode, Session};
 use serde_json::json;
 
 pub(crate) mod assistant;
@@ -64,16 +64,14 @@ pub(crate) fn show_day(day: i64, acts: &mut Vec<Action>) {
     acts.push(goto(day));
 }
 
-/// A calendar's colour: an account's own calendar in the account's colour, others in the
-/// calendar palette (`Session::calendar_color`).
-pub fn color(i: u8, t: &Tokens) -> Color32 {
-    let account = mailcraft_engine::ACCOUNT_COLOR;
-    if i >= account {
-        theme::account_color(i - account)
-    } else if i == 0 {
-        t.accent
-    } else {
-        theme::category_color(i.saturating_sub(1), t.dark)
+/// A calendar's colour (`Session::calendar_color`): the account's, the calendar palette's (the
+/// categories' colours), or the server's own, made to stand out from the pane in the light
+/// theme and the dark alike (issue #337: a server's pale yellow on white, its navy on the dark).
+pub fn color(c: CalColor, t: &Tokens) -> Color32 {
+    match c {
+        CalColor::Account(i) => theme::account_color(i),
+        CalColor::Palette(i) => theme::category_color(i, t.dark),
+        CalColor::Rgb([r, g, b]) => theme::standing_out(Color32::from_rgb(r, g, b), t.surface),
     }
 }
 

@@ -53,6 +53,8 @@ pub struct Data {
     pub replies: Value,
     /// Calendars (id, name), events (with a `calendar` field) and contacts, as Graph has them.
     pub calendars: Vec<(String, String)>,
+    /// Calendars' `hexColor`s (issue #337), by id; empty for one the user never gave a colour.
+    pub colors: Vec<(String, String)>,
     pub events: Vec<Value>,
     pub contacts: Vec<Value>,
     /// Every request, as `METHOD path`.

@@ -234,6 +234,28 @@ pub fn category_color(i: u8, dark: bool) -> Color32 {
     if dark { c.gamma_multiply(1.15) } else { c }
 }
 
+/// A colour from elsewhere (a calendar's, as its server gives it: issue #337) made to stand out
+/// from the pane it's drawn on: darkened on a light pane, lightened on a dark one, as the accent
+/// is, until it has the 3:1 against the pane that what isn't text needs.
+pub fn standing_out(c: Color32, pane: Color32) -> Color32 {
+    let p = rgb(pane);
+    let towards = if luminance(p) > 0.5 { [0, 0, 0] } else { [255, 255, 255] };
+    let mut a = rgb(c);
+    for _ in 0..40 {
+        if contrast(a, p) >= 3.0 {
+            break;
+        }
+        a = mix(a, towards, 0.06);
+    }
+    color(a)
+}
+
+/// What reads drawn on a colour (the tick in a calendar's box): white, or black on one too light
+/// for white's 3:1.
+pub fn ink_on(c: Color32) -> Color32 {
+    if contrast([255, 255, 255], rgb(c)) >= 3.0 { Color32::WHITE } else { Color32::BLACK }
+}
+
 fn tokens_id() -> egui::Id {
     egui::Id::unique("theme-tokens")
 }

@@ -372,6 +372,17 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** MailCraft's rule editor has one condition of each kind and the actions MailCraft's own
   rules have; several texts are "any of them" only when they're the rule's one condition.
 
+### 31. Calendar colours: what isn't done yet
+
+- **Impact:** A colour chosen for a calendar in MailCraft (#337) is one of eight, and shows on this
+  computer only: the server and other devices keep the calendar's own. A calendar subscribed to by
+  its link, and an on-premises Exchange (EWS) account's, have MailCraft's colours, not their own.
+- **Workaround:** Set the colour on the server (Nextcloud's or SOGo's web page, Outlook on the web):
+  MailCraft shows it at the next sync, for every device alike.
+- **Cause:** The choice isn't written to the server: a calendar can be someone else's, or shared
+  with people who'd see it change (Radicale keeps one colour for everyone). EWS has no calendar
+  colour; a calendar file's own (`X-APPLE-CALENDAR-COLOR`, RFC 7986's `COLOR`) isn't read yet.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.

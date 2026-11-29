@@ -32,6 +32,9 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
 - The app colour (the accent) is for the one main button of a surface, the selection, the unread
   bar and links (`ui.link`, which the theme draws in it). Icons are in the text's colour, dim at
   rest.
+- A colour that comes from elsewhere (a calendar's, as its server gives it) is drawn through
+  `theme::standing_out`, which keeps 3:1 against the pane in either theme, and what's drawn on it
+  takes `theme::ink_on` (`theme::tests::a_servers_calendar_colour_stands_out_in_both_themes`).
 - A destructive button (delete for good, empty, remove, replace) is red, `ButtonKind::Danger`.
 - A disabled button looks unavailable (the chrome colour with a border), never like a dark one,
   and what blocks it is said under the field that does.

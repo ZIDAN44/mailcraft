@@ -661,8 +661,8 @@ fn each_accounts_calendar_has_the_accounts_colour() {
     let colour = |s: &Session, account: &str, cal: &str| s.shown_calendars().into_iter().find(|c| c.0 == account && c.1 == cal).map(|c| c.3);
     let (sample, zoe) = (colour(&s, "sample", mailcraft_model::pim::LOCAL).unwrap(), colour(&s, &a, mailcraft_model::pim::LOCAL).unwrap());
     assert_ne!(sample, zoe, "two accounts' calendars, two colours");
-    assert_eq!(zoe, crate::ACCOUNT_COLOR + s.account(&a).unwrap().config.color);
-    assert_eq!(colour(&s, "sample", crate::sample::STUDIO_CALENDAR), Some(3), "another calendar keeps its own");
+    assert_eq!(zoe, crate::CalColor::Account(s.account(&a).unwrap().config.color));
+    assert_eq!(colour(&s, "sample", crate::sample::STUDIO_CALENDAR), Some(crate::CalColor::Palette(2)), "another calendar keeps its own");
     let (from, to) = (s.clock.now - 7 * 86_400, s.clock.now + 7 * 86_400);
     assert!(s.agenda(from, to).iter().filter(|i| i.calendar == mailcraft_model::pim::LOCAL).all(|i| i.color == sample));
 }

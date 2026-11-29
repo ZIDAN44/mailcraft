@@ -222,6 +222,22 @@ fn exchange_calendars_and_contacts_sync_both_ways() {
     assert!(server.data.lock().unwrap().calls.iter().all(|c| !c.contains("contacts/p1")), "a local uid is never sent as an id");
 }
 
+/// Issue #337: Exchange Online's calendars were drawn in colours given in turn, though their
+/// `hexColor` was asked for. Each has the colour the user gave it in Outlook; one never given one
+/// (its `hexColor` empty) has none of its own.
+#[test]
+fn exchange_calendars_have_the_colours_given_them_in_outlook() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.extend([("CAL1".into(), "Calendar".into()), ("CAL2".into(), "Birthdays".into())]);
+    d.colors.push(("CAL2".into(), "#ff8c00".into()));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let sync = crate::graph_pim::sync(&c, &mailcraft_model::pim::Pim::default(), 1_792_000_000).unwrap();
+    let colours: Vec<_> = sync.calendars.unwrap().into_iter().map(|c| (c.id, c.server_color)).collect();
+    assert_eq!(colours, [("CAL1".to_string(), None), ("CAL2".to_string(), Some([0xFF, 0x8C, 0x00]))]);
+}
+
 /// A Microsoft account with no mailbox (signed in with a Gmail address) said "Connecting…" for
 /// good: each refusal was retried at once. It says why and waits until asked.
 #[test]

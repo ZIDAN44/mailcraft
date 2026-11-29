@@ -446,6 +446,8 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
                 id,
                 name: s(v, "name"),
                 color: u8::try_from(i % 8).unwrap_or(0),
+                // The colour the user gave it in Outlook (issue #337); none until they did.
+                server_color: mailcraft_model::pim::server_color(&s(v, "hexColor")),
                 read_only: !v.get("canEdit").and_then(Value::as_bool).unwrap_or(true),
                 ctag: String::new(),
                 foreign: false,
@@ -576,6 +578,7 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
             id,
             name: email.clone(),
             color: u8::try_from(n % 8).unwrap_or(0),
+            server_color: None,
             read_only: can_edit != Some(true) || free_busy,
             ctag: String::new(),
             foreign: false,

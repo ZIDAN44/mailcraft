@@ -523,7 +523,7 @@ impl Session {
                     start,
                     end: start.saturating_add(86_400),
                     all_day: true,
-                    color: ACCOUNT_COLOR.saturating_add(acc.config.color),
+                    color: CalColor::Account(acc.config.color),
                     category: t.categories.first().map(|c| self.category_color_of(c)),
                     status: if t.is_done() { "COMPLETED".into() } else { String::new() },
                     needs_reply: false,

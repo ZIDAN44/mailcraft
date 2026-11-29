@@ -314,7 +314,7 @@ impl Session {
                         start: b.start,
                         end: b.end,
                         all_day,
-                        color: Session::calendar_color(acc, cal),
+                        color: Session::calendar_color(acc, p, cal),
                         category: None,
                         status: if b.show_as == ical::ShowAs::Tentative { "TENTATIVE".into() } else { String::new() },
                         needs_reply: false,

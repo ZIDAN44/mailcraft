@@ -117,7 +117,7 @@ impl Session {
 
     /// The first start (or the last, `back`) of a time `length` long in `window` when the
     /// calendars' owners all work and none of them is taken: after `anchor` (or before it).
-    fn free_in(&self, cals: &[(String, String, String, u8)], (lo, hi): (i64, i64), length: i64, anchor: i64, back: bool) -> Option<i64> {
+    fn free_in(&self, cals: &[(String, String, String, CalColor)], (lo, hi): (i64, i64), length: i64, anchor: i64, back: bool) -> Option<i64> {
         let work = cals.iter().map(|(account, id, ..)| self.calendar_work_spans(account, id, lo, hi)).reduce(|a, b| overlap(&a, &b))?;
         let taken: Vec<(i64, i64)> = self
             .agenda(lo, hi)

@@ -12,7 +12,7 @@ use super::*;
 pub use mailcraft_model::pim::PIM_DOC;
 
 mod agenda;
-pub use agenda::{ACCOUNT_COLOR, AgendaItem};
+pub use agenda::{AgendaItem, CALENDAR_COLORS, CalColor};
 pub mod directory;
 pub use directory::Directory;
 mod find;

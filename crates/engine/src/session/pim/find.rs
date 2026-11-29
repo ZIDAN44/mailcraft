@@ -53,7 +53,7 @@ pub struct EventHit {
     pub upcoming: bool,
     pub categories: Vec<String>,
     /// Its calendar's colour, and its first category's ([`AgendaItem`]'s).
-    pub color: u8,
+    pub color: CalColor,
     pub category: Option<u8>,
     pub privacy: Privacy,
     pub show_as: ShowAs,
@@ -150,7 +150,7 @@ impl Session {
                             recurring: e.rrule.is_some() || e.recurrence_id.is_some(),
                             upcoming: end > now,
                             categories: e.categories.clone(),
-                            color: Session::calendar_color(a, cal),
+                            color: Session::calendar_color(a, p, cal),
                             category: e.categories.first().map(|c| self.category_color_of(c)),
                             privacy,
                             show_as,
