@@ -5,6 +5,7 @@ mod real_dav_lookups;
 mod real_ews;
 mod real_ews_changes;
 mod real_ews_meetings;
+mod real_ews_proxy;
 mod real_layout;
 mod real_notify;
 mod real_pgp;

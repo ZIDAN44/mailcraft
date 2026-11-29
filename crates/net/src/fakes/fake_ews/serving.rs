@@ -76,10 +76,11 @@ pub(super) fn serve_at(data: Data, at: &str) -> Server {
         for conn in l.incoming() {
             let Ok(s) = conn else { continue };
             let shared = shared.clone();
-            if let Ok(mut d) = shared.lock() {
+            let number = shared.lock().map_or(0, |mut d| {
                 d.traffic.connections += 1;
-            }
-            std::thread::spawn(move || serve_connection(s, &shared));
+                d.traffic.connections
+            });
+            std::thread::spawn(move || serve_connection(s, &shared, number));
         }
     });
     Server { url, data }
@@ -118,6 +119,9 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> Option<Request> {
 /// One connection's sign-in: NTLM's handshake, once (or Basic on every request, when set to).
 #[derive(Default)]
 struct SignIn {
+    /// The connection's number, which its challenge is made of: each connection's its own, as
+    /// a real server's are (an answer to one is refused on another).
+    number: usize,
     signed_in: bool,
     challenge: Option<crate::ntlm::Challenge>,
     /// A request was answered on it, signed in.
@@ -150,7 +154,7 @@ impl SignIn {
         } else if !self.signed_in && !open {
             match auth.strip_prefix("NTLM ").and_then(unb64) {
                 Some(m) if m.get(8) == Some(&1) => {
-                    let c = crate::ntlm::make_challenge([9; 8], &[]);
+                    let c = crate::ntlm::make_challenge((0x0909_0909_0909_0909u64 ^ self.number as u64).to_le_bytes(), &[]);
                     self.challenge = crate::ntlm::challenge(&c).ok();
                     respond(s, 401, &[("WWW-Authenticate", format!("{} {}", named("NTLM"), mailcraft_model::base64::encode(&c)))], b"");
                     return false;
@@ -180,9 +184,9 @@ impl SignIn {
 }
 
 /// Requests on one kept-open connection: NTLM signs it in once.
-fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>) {
+fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>, number: usize) {
     let mut reader = BufReader::new(s.try_clone().unwrap());
-    let mut sign_in = SignIn::default();
+    let mut sign_in = SignIn { number, ..SignIn::default() };
     // The request in hand, answered by the time the loop comes round again (every way through
     // it answers), and marked so before the next is waited for.
     let mut in_hand: Option<usize> = None;

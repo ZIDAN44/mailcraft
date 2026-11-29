@@ -389,6 +389,21 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   with people who'd see it change (Radicale keeps one colour for everyone). EWS has no calendar
   colour; a calendar file's own (`X-APPLE-CALENDAR-COLOR`, RFC 7986's `COLOR`) isn't read yet.
 
+### 32. Two Exchange accounts behind a proxy that pools its connections
+
+- **Impact:** Two accounts of different people on one on-premises Exchange server that signs in
+  with NTLM, behind a proxy that passes requests on over a shared set of its own connections to
+  the server (Envoy, as it's set up by default), can be answered as each other: a request goes
+  on the server connection the other account signed in, and Exchange answers it for that one (an
+  Inbox listed as the other's, a folder refused "access denied"). One account, or a proxy that
+  keeps each client connection to its own, isn't affected (#342).
+- **Workaround:** Keep one of the two accounts in another program, or ask the server's
+  administrators to keep each client connection to one of the server's (Envoy's
+  `connection_pool_per_downstream_connection`), as NTLM needs.
+- **Cause:** NTLM signs in a connection, not a request: once signed in, MailCraft's requests
+  carry no sign-in, and the proxy hands each to whichever of its connections is free, signed in
+  by either account. Signing every request in again would take two more round trips each.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.
