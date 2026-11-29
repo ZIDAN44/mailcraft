@@ -372,8 +372,19 @@ fn timed_events(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], cols
                 text.push_str(if w <= r.width() - 8.0 { " · " } else { "\n" });
                 text.push_str(&it.location);
             }
-            let resp = chip(ui, t, r, it, &text, s.movable(it));
-            if resp.clicked()
+            let movable = s.movable(it);
+            let resp = chip(ui, t, r, it, &text, movable);
+            // Its top and bottom edges dragged (issue #318), where they're its start and end (not
+            // where the day cuts it): when it starts, or ends.
+            let ends = moving::Edges {
+                across: false,
+                at: &|at: i64| grid.min.y + 1.0 + (at - day0) as f32 / 3600.0 * HOUR,
+                hour: HOUR,
+                ends: (it.start >= day0, it.end <= day1),
+                label: &|a: i64, b: i64| format!("{}\n{} – {}", title_of(it), hm(a, s), hm(b, s)),
+            };
+            let edge_clicked = movable && moving::edges(ui, t, it, r, &ends, acts);
+            if (resp.clicked() || edge_clicked)
                 && let Some(a) = open(s, it)
             {
                 acts.push(a);

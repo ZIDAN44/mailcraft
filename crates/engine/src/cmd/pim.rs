@@ -2,7 +2,7 @@
 
 use super::*;
 
-use crate::session::pim::MAX_SECONDS;
+use crate::session::pim::{Edge, MAX_SECONDS};
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
@@ -202,18 +202,24 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let uid = p::req_str(v, "uid")?.to_string();
             let by = p::i64(v, "by").ok_or_else(|| CmdError::Params("`by` is how many seconds later (or earlier, below 0) it goes".into()))?;
             let occurrence = p::i64(v, "occurrence").filter(|_| repeats(s, &uid));
+            // Its start or end alone, its edge dragged (issue #318).
+            // Anything else named is refused, not taken for the whole event.
+            let edge = match v.get("edge").filter(|e| !e.is_null()) {
+                Some(name) => Some(name.as_str().and_then(Edge::named).ok_or_else(|| CmdError::Params("`edge` is \"start\" or \"end\"".into()))?),
+                None => None,
+            };
             if let Some(at) = occurrence {
                 let before = s.occurrence_event(&uid, at).map(|e| e.sequence).ok_or_else(|| CmdError::Params(format!("no occurrence of `{uid}` at {at}")))?;
-                let r = s.move_event(&uid, by, occurrence)?;
+                let r = s.move_event(&uid, by, occurrence, edge)?;
                 tell_of_occurrence(s, &uid, at, before)?;
                 return Ok(r);
             }
             let before = s.find_event(&uid).map(|(_, e)| e.event.sequence).ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
-            let r = s.move_event(&uid, by, None)?;
+            let r = s.move_event(&uid, by, None, edge)?;
             tell_of_change(s, &uid, before)?;
             Ok(r)
         })
-        .params(r#"{"uid": string, "by": seconds later (below 0: earlier; an all-day event by whole days), "occurrence"?: unix seconds (that occurrence of a series alone; a series moves only so)} (not a meeting someone else organized)"#)
+        .params(r#"{"uid": string, "by": seconds later (below 0: earlier; an all-day event by whole days), "occurrence"?: unix seconds (that occurrence of a series alone; a series moves only so), "edge"?: "start"|"end" (that end alone moves: the event made longer or shorter)} (not a meeting someone else organized)"#)
         .asks_when(mails_guests),
         CommandSpec::new("event.delete", "Delete event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();

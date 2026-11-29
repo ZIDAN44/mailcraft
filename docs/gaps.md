@@ -187,10 +187,12 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 ### 15. Moving an event: what isn't done yet
 
-- **Impact:** An event's length isn't changed by dragging its edge, and a meeting someone else
-  organized isn't dragged (its time is theirs to change).
-- **Workaround:** Open the event and change its end in its form.
-- **Cause:** The calendar drags an event's box only, not its edges.
+- **Impact:** An all-day event's days aren't changed by dragging its ends (along the all-day row
+  or in the Month view), and a meeting someone else organized isn't dragged (its time is theirs
+  to change).
+- **Workaround:** Open the all-day event and change its end in its form.
+- **Cause:** Only a timed event's edges are dragged: its top and bottom in Day, Work week and
+  Week, its left and right in the Schedule view.
 
 ### 16. People's photos: what isn't shown yet
 

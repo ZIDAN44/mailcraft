@@ -214,3 +214,63 @@ fn hours_dragged_over_make_an_event_that_long() {
     drag(&ctx, &mut a, egui::pos2(x, four.center().y + hour * 0.25), egui::pos2(x, three.center().y + hour * 0.75), false);
     assert_eq!(form(&a), Some(("15:30".into(), "16:30".into())), "dragged upward");
 }
+
+/// Issue #318: an event's top edge dragged changes when it starts, its bottom edge when it ends,
+/// in quarter hours, the other kept; a quarter of an hour long at least; Esc on the way leaves it;
+/// a click on an edge opens it, as on the rest of its box.
+#[test]
+fn an_events_edges_dragged_change_its_start_or_end() {
+    let (mut a, ctx, uids, _) = calendar_with("edges-week", "week", &[json!({"summary": "Colour grade", "start": "T10:00", "end": "T11:00"})]);
+    let (start, end) = when(&a, &uids[0]);
+    let drawn = texts(&ctx, &mut a, vec![]);
+    // The hours' lines, from their names in the gutter; the event's column from its title.
+    let (ten, eleven) = (at(&drawn, "10:00").center().y, at(&drawn, "11:00").center().y);
+    let hour = eleven - ten;
+    let x = at(&drawn, "Colour grade").center().x;
+    // Its top an hour up: it starts at 09:00, ending as it did.
+    drag(&ctx, &mut a, egui::pos2(x, ten + 3.0), egui::pos2(x, ten + 3.0 - hour), false);
+    assert_eq!(when(&a, &uids[0]), (start - 3600, end), "starts an hour sooner");
+    assert!(a.ui.dialog.is_none(), "dragged, not opened");
+    // Its bottom half an hour down: it ends at 11:30.
+    drag(&ctx, &mut a, egui::pos2(x, eleven - 3.0), egui::pos2(x, eleven - 3.0 + hour / 2.0), false);
+    assert_eq!(when(&a, &uids[0]), (start - 3600, end + 1800), "ends half an hour later");
+    // Esc on the way: as it was.
+    let bottom = eleven - 3.0 + hour / 2.0;
+    drag(&ctx, &mut a, egui::pos2(x, bottom), egui::pos2(x, bottom + hour), true);
+    assert_eq!(when(&a, &uids[0]), (start - 3600, end + 1800), "called off");
+    // Its bottom far above its top: a quarter of an hour long.
+    drag(&ctx, &mut a, egui::pos2(x, bottom), egui::pos2(x, bottom - 4.0 * hour), false);
+    assert_eq!(when(&a, &uids[0]), (start - 3600, start - 3600 + 900), "a quarter of an hour at least");
+    // A click on its top edge opens it.
+    texts(&ctx, &mut a, vec![]);
+    click(&ctx, &mut a, egui::pos2(x, ten - hour + 3.0));
+    assert!(matches!(a.ui.dialog, Some(Dialog::Event(_))), "opened");
+}
+
+/// Issue #318: an event in a calendar that can't be changed has no edges to drag: no outline
+/// with new times while one is dragged, and its times as they were.
+#[test]
+fn an_event_that_cant_be_changed_keeps_its_times() {
+    let (mut a, ctx, uids, _) = calendar_with("edges-read-only", "week", &[json!({"summary": "Colour grade", "start": "T10:00", "end": "T11:00"})]);
+    let before = when(&a, &uids[0]);
+    let (account, calendar) = a.session.find_event(&uids[0]).map(|(a, e)| (a.to_string(), e.calendar.clone())).unwrap();
+    let mut marked = 0;
+    for c in a.session.pim_mut(&account).calendars.iter_mut().filter(|c| c.id == calendar) {
+        c.read_only = true;
+        marked += 1;
+    }
+    assert_eq!(marked, 1, "its calendar");
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let (ten, eleven) = (at(&drawn, "10:00").center().y, at(&drawn, "11:00").center().y);
+    let x = at(&drawn, "Colour grade").center().x;
+    // Its bottom edge held and pulled down an hour: no outline saying 10:00 – 12:00.
+    let press = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    let (from, to) = (egui::pos2(x, eleven - 3.0), egui::pos2(x, eleven - 3.0 + (eleven - ten)));
+    texts(&ctx, &mut a, vec![Event::PointerMoved(from)]);
+    texts(&ctx, &mut a, vec![press(from, true)]);
+    texts(&ctx, &mut a, vec![Event::PointerMoved(from.lerp(to, 0.5))]);
+    let held = texts(&ctx, &mut a, vec![Event::PointerMoved(to)]);
+    texts(&ctx, &mut a, vec![press(to, false)]);
+    assert!(!held.iter().any(|d| d.text.ends_with("10:00 – 12:00")), "{:?}", held.iter().map(|d| &d.text).collect::<Vec<_>>());
+    assert_eq!(when(&a, &uids[0]), before, "as it was");
+}

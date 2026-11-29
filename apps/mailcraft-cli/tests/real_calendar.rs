@@ -13,6 +13,10 @@
 #[path = "support/servers.rs"]
 mod servers;
 
+// Issue #318's: an event's start or end changed alone, over CalDAV and EWS.
+#[path = "real_calendar/lengths.rs"]
+mod lengths;
+
 use mailcraft_engine::model::{Event, Job};
 use serde_json::json;
 use servers::{App, basic, between, http, http_as, now};

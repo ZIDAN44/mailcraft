@@ -12,6 +12,10 @@ on GitHub.
 
 *What testers meet with 0.43.*
 
+### Added
+
+- In the calendar, an event's edge is dragged to change when it starts or ends without opening it, as in Outlook (#318): its top or bottom in Day, Work week and Week, its left or right in the Schedule view, in quarter hours, with the new times outlined while it's dragged and **Esc** to leave it as it was; one occurrence of a repeating event changes on its own. Events are dragged along their row in the Schedule view too. A colleague's free/busy time, an event in a calendar that can't be changed and a meeting someone else organized aren't dragged. Tried with Radicale, Nextcloud, Stalwart and grommunio's Exchange Web Services.
+
 ### Changed
 
 - The Schedule view is easier to read with many people in it (#206): its hours fill the view's width when they're fewer than fill it (with **Only work hours**), and a title is shortened only after a whole word, time too short for its first word being a plain block in its colour, its title and time on hover; it was a box with a letter or two of its title (*З…*, *Обуч…*).

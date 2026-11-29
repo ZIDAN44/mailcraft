@@ -26,6 +26,7 @@ pub mod invite;
 mod local;
 pub use local::LocalEvents;
 mod moving;
+pub use moving::Edge;
 mod reminders;
 mod series;
 mod sync;

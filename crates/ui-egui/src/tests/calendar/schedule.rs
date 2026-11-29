@@ -333,3 +333,45 @@ fn a_meetings_form_has_a_scheduling_assistant() {
     let Some(Dialog::Event(f)) = a.ui.dialog.as_ref() else { panic!("the form stays") };
     assert_eq!(moment(&f.date, &f.start), Some(eleven + 1800));
 }
+
+/// Issue #318: in the Schedule view an event of one's own is dragged along its row to another
+/// time, in quarter hours, as long as it was; its right edge to end later, its left to start
+/// sooner. A colleague's time taken isn't dragged: across it, the time of a meeting with them is
+/// chosen, as before.
+#[test]
+fn an_event_is_dragged_along_its_row_and_by_its_ends() {
+    let (mut a, ctx, _) = with_ana("schedule-drag");
+    let day = a.session.cal_days().0;
+    let date = mailcraft_engine::model::dates::day_string(day);
+    let made = a.session.run("event.create", &json!({"summary": "Grade", "start": format!("{date}T10:00"), "end": format!("{date}T11:00")})).unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    let when = |a: &MailApp| a.session.find_event(&uid).map(|(_, e)| (e.event.start, e.event.end)).unwrap();
+    let (start, end) = when(&a);
+    texts(&ctx, &mut a, vec![]);
+    let drawn = texts(&ctx, &mut a, vec![]);
+    // The hours' lines, from their names (just right of their line); the row from the title.
+    let x = |h: &str| at(&drawn, h).min.x - 4.0;
+    let hour = x("11:00") - x("10:00");
+    let y = at(&drawn, "Grade").center().y;
+    // An hour later, from its middle.
+    let from = egui::pos2(x("10:00") + hour / 2.0, y);
+    drag(&ctx, &mut a, from, from + egui::vec2(hour, 0.0));
+    assert_eq!(when(&a), (start + 3600, end + 3600), "an hour later, as long");
+    assert!(a.ui.dialog.is_none(), "moved, not a new meeting");
+    // Its right edge half an hour on: it ends at 12:30.
+    drag(&ctx, &mut a, egui::pos2(x("12:00") - 3.0, y), egui::pos2(x("12:00") - 3.0 + hour / 2.0, y));
+    assert_eq!(when(&a), (start + 3600, end + 5400), "ends later");
+    // Its left edge a quarter of an hour back: it starts at 10:45.
+    drag(&ctx, &mut a, egui::pos2(x("11:00") + 3.0, y), egui::pos2(x("11:00") + 3.0 - hour / 4.0, y));
+    assert_eq!(when(&a), (start + 2700, end + 5400), "starts sooner");
+    assert!(a.ui.dialog.is_none());
+
+    // Ana's time taken stays where it is; dragged across, it's a meeting's time with her.
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let review = at(&drawn, "Budget");
+    let her = a.session.agenda(start - 3 * 3600, end).into_iter().filter(|i| i.busy_only).map(|i| (i.start, i.end)).collect::<Vec<_>>();
+    drag(&ctx, &mut a, review.center(), review.center() + egui::vec2(hour, 0.0));
+    let now = a.session.agenda(start - 3 * 3600, end).into_iter().filter(|i| i.busy_only).map(|i| (i.start, i.end)).collect::<Vec<_>>();
+    assert_eq!(now, her, "hers, as it was");
+    assert!(matches!(&a.ui.dialog, Some(Dialog::Event(f)) if f.guests == ANA), "a meeting with her");
+}
