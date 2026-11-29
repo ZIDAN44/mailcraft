@@ -297,10 +297,13 @@ fn every_catalog_reads_as_it_did() {
             }
         }
     }
+    // Loaded, a right-to-left language's paragraphs that start with a Latin word read from the
+    // right ([`from_the_right`]).
     for l in Lang::all() {
         let (was, _) = parse_as_it_was(l.0.source);
         assert_eq!(l.0.catalog().len(), was.len(), "{}", l.code());
-        assert!(was.iter().all(|(k, t)| l.0.catalog().get(k) == Some(t)), "{}", l.code());
+        let loaded = |t: &String| if l.rtl() { from_the_right(t.clone()) } else { t.clone() };
+        assert!(was.iter().all(|(k, t)| l.0.catalog().get(k) == Some(&loaded(t))), "{}", l.code());
     }
     let (tricky, _) = parse(TRICKY);
     assert_eq!(tricky.len(), 8, "{tricky:?}");
@@ -459,4 +462,36 @@ fn labels_are_in_sentence_case() {
         }
     }
     assert!(titled.is_empty(), "labels in Title Case: {titled:?}");
+}
+
+/// Every Hebrew and Arabic sentence reads from the right, as it's written: one whose first word
+/// is in Latin letters ("MailCraft ישאל שוב אם…", "Ctrl+Enter שולח…") was laid out left to right,
+/// read back to front, its full stop at its start.
+#[test]
+fn right_to_left_translations_read_from_the_right() {
+    for code in ["he", "ar"] {
+        let lang = Lang::from_code(code).unwrap_or(Lang::EN);
+        let mut read = 0;
+        for translation in lang.0.catalog().values() {
+            for p in translation.split('\n').filter(|p| crate::bidi::has_rtl(p)) {
+                let filled = fmt(p, &placeholders(p).into_iter().map(|n| (n, "x")).collect::<Vec<_>>());
+                assert!(crate::bidi::paragraph_rtl(&filled), "{code}: {p:?}");
+                read += 1;
+            }
+        }
+        assert!(read > 1000, "{code}: {read}");
+    }
+    // As drawn: the full stop at the left, Ctrl+Enter at the right.
+    let he = Lang::from_code("he").unwrap_or(Lang::EN);
+    let said = tr(he, "Ctrl+Enter sends the message you're writing.");
+    let ctx = egui::Context::default();
+    let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let job = egui::text::LayoutJob::simple(said.to_string(), egui::FontId::proportional(14.0), egui::Color32::WHITE, f32::INFINITY);
+        let g = ui.fonts_mut(|f| f.layout_job(job));
+        let mut glyphs: Vec<(f32, char)> = g.rows.iter().flat_map(|r| r.row.glyphs.iter().map(|x| (x.pos.x, x.chr))).collect();
+        glyphs.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let seen: String = glyphs.iter().map(|(_, c)| *c).filter(|c| !c.is_whitespace() && *c != '\u{200F}').collect();
+        assert!(seen.starts_with('.') && seen.ends_with("Ctrl+Enter"), "{seen}");
+    });
+    out.textures_delta.clear();
 }

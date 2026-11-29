@@ -72,6 +72,7 @@ on GitHub.
 - In Arabic and Hebrew, a text box's words start at its right, as the system's own boxes do: its hint, the caret of an empty box and what's typed, an address in Latin letters too, in every one-line box (a message's **To**, **Cc** and **Subject** among them) and in the boxes of several lines of forms (an automatic reply, a form's notes, a note). They were at the left, as in English. A message being written keeps each paragraph in its own direction.
 - In Arabic and Hebrew, the other messages of a conversation, listed under the one being read, have who sent each at the right and when at the left, as the message list has them: they were as in English.
 - In Arabic and Hebrew, **Check names** lists the people a name could be from the right, as **Select names** does: they were at the list's left.
+- In Arabic and Hebrew, a sentence of the interface that starts with a word in Latin letters ("MailCraft …", "Ctrl+Enter …") reads from the right, as it's written: it was laid out left to right, read back to front with its full stop at its start.
 
 ## 0.43.0 - 2026-11-28
 

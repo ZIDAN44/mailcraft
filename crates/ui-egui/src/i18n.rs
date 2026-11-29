@@ -77,6 +77,37 @@ fn unescape(text: &str) -> Result<String, String> {
     Ok(out)
 }
 
+/// A right-to-left language's translation with each of its paragraphs reading from the right, as
+/// it's written: one whose first word is in Latin letters ("MailCraft ישאל שוב…", "Ctrl+Enter
+/// שולח…") was laid out left to right, the sentence read back to front, its full stop at its
+/// start. A right-to-left mark (U+200F) before such a paragraph sets its direction (UAX #9, P2).
+/// A value filled in (`{n}`) doesn't count: it's isolated ([`fmt`]). One with no Hebrew or Arabic
+/// letters (a name, a key) is left as it is.
+fn from_the_right(text: String) -> String {
+    let needs = |p: &str| crate::bidi::has_rtl(p) && !crate::bidi::paragraph_rtl(&without_values(p));
+    if !text.split('\n').any(needs) {
+        return text;
+    }
+    let marked: Vec<String> = text.split('\n').map(|p| if needs(p) { format!("\u{200F}{p}") } else { p.to_string() }).collect();
+    marked.join("\n")
+}
+
+/// A template without its `{name}` placeholders.
+fn without_values(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once('{') {
+        out.push_str(before);
+        let Some((_, tail)) = after.split_once('}') else {
+            out.push_str(after);
+            return out;
+        };
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
+}
+
 /// `{name}` placeholders of a template, sorted.
 pub fn placeholders(text: &str) -> Vec<&str> {
     let mut names = Vec::new();
@@ -177,6 +208,7 @@ impl LangInfo {
             }
             let mut catalog = Catalog::default();
             for (key, translation) in entries {
+                let translation = if self.rtl { from_the_right(translation) } else { translation };
                 if let Some((ctx, s)) = key.split_once(CTX) {
                     catalog.contexted.entry(ctx.to_string()).or_default().insert(s.to_string(), translation.clone());
                 }
