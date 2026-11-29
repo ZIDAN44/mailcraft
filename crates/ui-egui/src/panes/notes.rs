@@ -57,9 +57,12 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
         widgets::empty_state(ui, &t, Icon::Note, tl!(if empty { "No notes yet: New note starts one." } else { "No note matches." }));
         return;
     }
-    // How many there are (searched from the box at the top), in the margin over them.
+    // How many there are (searched from the box at the top), in the margin over them at their
+    // end (the left in Arabic and Hebrew).
     let count = ui.painter().layout_no_wrap(tf!("{n} notes", n = notes.len()), theme::regular(crate::sizes::CAPTION), t.faint);
-    ui.painter().galley(ui.max_rect().right_top() + egui::vec2(-18.0 - count.size().x, 2.0), count, t.faint);
+    let m = crate::bidi::Mirror::new(ui.max_rect());
+    let x = m.start(ui.max_rect().right() - 18.0 - count.size().x, count.size().x);
+    ui.painter().galley(egui::pos2(x, ui.max_rect().top() + 2.0), count, t.faint);
     let mut clicked_off = ui.input(|i| i.pointer.primary_pressed()) && ui.rect_contains_pointer(ui.max_rect());
     egui::ScrollArea::vertical().auto_shrink(false).id_salt("notes").show_viewport(ui, |ui, viewport| {
         egui::Frame::new().inner_margin(Margin::same(18)).show(ui, |ui| {
@@ -77,7 +80,9 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                 |k| 18.0 + k as f32 * pitch,
                 editing.map(|i| i / cols),
                 |ui, k| {
-                    ui.horizontal_top(|ui| {
+                    // From where the interface's text starts: the first note at the right in
+                    // Arabic and Hebrew.
+                    ui.allocate_ui_with_layout(vec2(ui.available_width(), size), crate::bidi::row_from_start(egui::Align::Min), |ui| {
                         ui.spacing_mut().item_spacing.x = gap;
                         for n in notes.iter().skip(k.saturating_mul(cols)).take(cols).filter_map(|at| shown::note(s, at)) {
                             if note(s, &t, st, ui, &n, size, acts) {
@@ -122,14 +127,18 @@ fn note(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, n: &mailcraft_en
         egui::Stroke::new(if picked { 2.0 } else { 1.0 }, if picked { t.accent } else { fill.gamma_multiply(0.85) }),
         egui::StrokeKind::Inside,
     );
+    // Its folded corner at the end of its foot, its date at the start (mirrored in Arabic and
+    // Hebrew).
+    let m = crate::bidi::Mirror::new(rect);
     let fold = 18.0;
-    let corner = [rect.right_bottom() - vec2(0.0, fold), rect.right_bottom() - vec2(fold, 0.0), rect.right_bottom() - vec2(fold, fold)];
+    let corner =
+        [rect.right_bottom() - vec2(0.0, fold), rect.right_bottom() - vec2(fold, 0.0), rect.right_bottom() - vec2(fold, fold)].map(|p| m.pos(p));
     ui.painter().add(egui::Shape::convex_polygon(corner.to_vec(), fill.gamma_multiply(0.8), egui::Stroke::NONE));
     let inner = rect.shrink2(vec2(12.0, 10.0));
     let when = crate::i18n::date(&dates::list_time(n.note.modified, &s.clock));
     ui.painter().text(
-        egui::pos2(inner.left(), inner.bottom()),
-        egui::Align2::LEFT_BOTTOM,
+        m.pos(egui::pos2(inner.left(), inner.bottom())),
+        m.align(egui::Align2::LEFT_BOTTOM),
         when,
         theme::regular(crate::sizes::CAPTION),
         INK.gamma_multiply(0.55),
@@ -223,12 +232,15 @@ fn files(ui: &mut Ui, n: &mailcraft_engine::NoteRef<'_>, inner: egui::Rect, id: 
         return false;
     }
     let count = files.len().to_string();
+    // Placed as for left to right, mirrored over the note in Arabic and Hebrew.
+    let m = crate::bidi::Mirror::new(inner);
     let chip = egui::Rect::from_min_size(egui::pos2(inner.right() - 52.0, inner.bottom() - 16.0), vec2(40.0, 16.0));
-    let resp = ui.interact(chip, id.with("files"), Sense::click()).on_hover_text(tf!("{n} attachments", n = files.len()));
+    let resp = ui.interact(m.rect(chip), id.with("files"), Sense::click()).on_hover_text(tf!("{n} attachments", n = files.len()));
     let ink = if resp.hovered() { INK } else { INK.gamma_multiply(0.7) };
     let icon = egui::Rect::from_min_size(chip.min + vec2(4.0, 1.0), vec2(14.0, 14.0));
-    icons::paint(ui.painter(), icon, Icon::Attach, ink);
-    ui.painter().text(egui::pos2(icon.right() + 3.0, chip.center().y), egui::Align2::LEFT_CENTER, count, theme::regular(crate::sizes::CAPTION), ink);
+    icons::paint(ui.painter(), m.rect(icon), Icon::Attach, ink);
+    let at = m.pos(egui::pos2(icon.right() + 3.0, chip.center().y));
+    ui.painter().text(at, m.align(egui::Align2::LEFT_CENTER), count, theme::regular(crate::sizes::CAPTION), ink);
     let uid = &n.note.uid;
     egui::Popup::menu(&resp).show(|ui| {
         for (index, f) in files.iter().enumerate() {

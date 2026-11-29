@@ -258,3 +258,26 @@ fn check_names_lists_people_from_the_right_in_hebrew() {
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// The notes run from the right in Hebrew, as the window does: the first at the right, the next
+/// left of it, their count at the left over them (they ran from the left, as in English).
+#[test]
+fn the_notes_run_from_the_right_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        let (mut a, _) = app(&format!("rtl-notes-{lang}"));
+        a.ui.language = lang.into();
+        a.run("view.module", json!({"name": "notes"}));
+        let ctx = egui::Context::default();
+        let size = egui::vec2(1280.0, 800.0);
+        for _ in 0..4 {
+            drawn_text(&ctx, &mut a, size);
+        }
+        let texts = drawn_text(&ctx, &mut a, size);
+        let note = |title: &str| texts.iter().find(|d| d.text.starts_with(title)).map(|d| d.ink).unwrap_or_else(|| panic!("{lang}: {title:?} drawn"));
+        let (first, second) = (note("Festival poster"), note("Sound mix v3"));
+        assert_eq!(first.center().x > second.center().x, rtl, "{lang}: the first note at the start: {first:?} {second:?}");
+        let count = ink(&texts, &tf!("{n} notes", n = 3));
+        assert_eq!(count.center().x < first.center().x, rtl, "{lang}: the count at the end: {count:?} {first:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
