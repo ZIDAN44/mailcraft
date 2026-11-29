@@ -353,3 +353,89 @@ fn an_occurrence_deleted_here_is_deleted_on_exchange() {
     assert!(again.errors.is_empty(), "{:?}", again.errors);
     assert_eq!(server.data.lock().unwrap().occurrences_deleted.len(), 1, "asked once");
 }
+
+/// Ana's weekly meeting in the account's calendar, as Exchange put it there from her
+/// invitation, the user's answer there `mine` (`MyResponseType`).
+fn anas_meeting(d: &mut Data, cal: &str, mine: &str) {
+    weekly(
+        d,
+        cal,
+        &format!(
+            "<t:MyResponseType>{mine}</t:MyResponseType>\
+             <t:Organizer><t:Mailbox><t:EmailAddress>ana@contoso.example</t:EmailAddress></t:Mailbox></t:Organizer>\
+             <t:RequiredAttendees><t:Attendee><t:Mailbox><t:EmailAddress>riley@contoso.example</t:EmailAddress></t:Mailbox>\
+             <t:ResponseType>Unknown</t:ResponseType></t:Attendee></t:RequiredAttendees>"
+        ),
+    );
+}
+
+/// The user's answer `partstat` given here on the meeting's part `e`.
+fn answered(e: &mut mailcraft_model::pim::StoredEvent, partstat: &str) {
+    for a in e.event.attendees.iter_mut().filter(|a| a.email == "riley@contoso.example") {
+        a.partstat = partstat.into();
+    }
+    e.dirty = true;
+}
+
+/// An answer given here to a meeting in the account's own calendar goes as Exchange's own, as
+/// Outlook gives it: a response object on the server's copy, sent and a copy saved, so the server
+/// tells the organizer and keeps the answer. It was mailed alone, the copy there left unanswered.
+/// Given again, nothing more is sent. One occurrence declined is declined there, which takes it
+/// out of the series.
+#[test]
+fn an_answer_goes_to_exchange_as_its_own() {
+    let (mut d, cal, _) = mailbox();
+    anas_meeting(&mut d, &cal, "NoResponseReceived");
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let t = |s: &str| mailcraft_jmap::utc_date(s).unwrap();
+    let read = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let mut pim = Pim { events: read.events.clone(), ..Default::default() };
+    let series = pim.events.iter_mut().find(|e| e.event.uid == "weekly-1").expect("the series");
+    answered(series, "ACCEPTED");
+    let sync = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert!(sync.mail_answers.is_empty());
+    let sent = |kind: &str, id: &str| (kind.to_string(), id.to_string(), "SendAndSaveCopy".to_string());
+    assert_eq!(server.data.lock().unwrap().responses, [sent("AcceptItem", "S1")]);
+    let back = sync.events.iter().find(|e| e.event.uid == "weekly-1").expect("the series, read again");
+    assert_eq!(back.event.attendees[0].partstat, "ACCEPTED", "the server's copy answered");
+    let again = crate::ews_pim::sync(&c, &pim, 1_792_000_200).unwrap();
+    assert!(again.errors.is_empty(), "{:?}", again.errors);
+    assert_eq!(server.data.lock().unwrap().responses.len(), 1, "answered once");
+
+    // Its second occurrence declined here: declined there.
+    let mut master = back.clone();
+    master.dirty = false;
+    let mut second = master.clone();
+    second.href.clear();
+    second.event.recurrence_id = Some(t("2026-10-12T09:00:00Z"));
+    second.event.start = t("2026-10-12T09:00:00Z");
+    second.event.end = t("2026-10-12T10:00:00Z");
+    second.event.rrule = None;
+    answered(&mut second, "DECLINED");
+    let sync = crate::ews_pim::sync(&c, &Pim { events: vec![master, second], ..Default::default() }, 1_792_000_300).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(server.data.lock().unwrap().responses.last(), Some(&sent("DeclineItem", "S1#2")));
+    let back = sync.events.iter().find(|e| e.event.uid == "weekly-1").expect("the series, read again");
+    assert_eq!(back.event.exdates, [t("2026-10-12T09:00:00Z")], "out of the calendar there");
+}
+
+/// A meeting whose copy on the server is the user's own (one put in the calendar from the
+/// invitation's mail): Exchange can't answer it, so it's said for MailCraft to mail, and nothing
+/// is asked of the server.
+#[test]
+fn an_answer_exchange_cant_give_is_said_to_be_mailed() {
+    let (mut d, cal, _) = mailbox();
+    anas_meeting(&mut d, &cal, "Organizer");
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let read = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let mut pim = Pim { events: read.events.clone(), ..Default::default() };
+    let series = pim.events.iter_mut().find(|e| e.event.uid == "weekly-1").expect("the series");
+    answered(series, "TENTATIVE");
+    let sync = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(sync.mail_answers, [("weekly-1".to_string(), None)]);
+    assert!(server.data.lock().unwrap().responses.is_empty());
+}

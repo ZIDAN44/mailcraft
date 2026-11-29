@@ -50,6 +50,7 @@ on GitHub.
 - On the File page, the rail scrolls in a short window: with Options open, **About**, **Exit** and Options' last parts were past the window's bottom, out of reach.
 - In Arabic and Hebrew, the File page's rail is at the window's right, its icons and names from its right edge, as the folder pane is: it stayed at the left, its names against its left edge.
 - On Exchange, one occurrence of a repeating event deleted in MailCraft is deleted on the server too, as Outlook deletes it: it was taken out of MailCraft's copy alone, so Outlook on the web and phones still showed it, and the next sync brought it back. Tried on grommunio.
+- On Exchange, accepting, tentatively accepting or declining a meeting (or one occurrence of it) answers it on the server, as Outlook does, and the server sends the organizer your answer: MailCraft mailed the answer itself and left the meeting on the server unanswered, so Outlook on the web, phones and the organizer's tracking still waited for it, and the next sync could undo it. A meeting declined goes from the calendar there too. A meeting Exchange can't answer (one MailCraft put in the calendar from the invitation) is answered by mail as before. Tried on grommunio.
 
 ## 0.43.0 - 2026-11-28
 

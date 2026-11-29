@@ -386,6 +386,8 @@ impl Session {
             set_answer(e, &mine, &me, stat);
         }
         let whole = events.iter().any(|e| e.recurrence_id.is_none());
+        // Declined where the server answers (Exchange), its copy stays for it to decline there.
+        let delete = stat == "DECLINED" && !existing.iter().any(|e| !e.href.is_empty() && self.answers_on_server(&account, &e.calendar));
         let p = self.pim_mut(&account);
         let calendar =
             existing.first().map(|e| e.calendar.clone()).or_else(|| p.default_calendar().map(|c| c.id.clone())).unwrap_or_else(|| LOCAL.into());
@@ -395,7 +397,7 @@ impl Session {
             // The series: into the calendar, replacing an earlier copy (an updated
             // invitation); out if declined.
             p.events.retain(|e| e.event.uid != uid);
-            if stat == "DECLINED" {
+            if delete {
                 remote |= delete_items(p, &existing);
             } else {
                 for e in &events {
@@ -434,7 +436,7 @@ impl Session {
         // of the meeting's for an answer to the series, else those naming only these occurrences.
         // Once the server has the answer (issue #101): one it refuses leaves the invitation here.
         let only = (!whole).then_some(answered.as_slice());
-        let gone = if whole && stat == "DECLINED" { existing.as_slice() } else { &[] };
+        let gone = if whole && delete { existing.as_slice() } else { &[] };
         let moved = self.tidy_when_stored(&account, &uid, only, &events, Some(&key), gone);
         Ok(serde_json::json!({"answer": stat, "uid": uid, "moved": moved}))
     }

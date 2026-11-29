@@ -22,6 +22,9 @@ pub use task::*;
 /// The id of a calendar or address book that lives on this computer only.
 pub const LOCAL: &str = "local";
 
+/// The id of an Exchange (EWS) account's own calendar.
+pub const EWS_CALENDAR: &str = "ews:calendar";
+
 /// Where an account's calendars and address books are kept in its cache.
 pub const PIM_DOC: &str = "pim.json";
 
@@ -488,6 +491,11 @@ pub struct DavSync {
     /// uid and occurrence.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub answered: Vec<(String, i64)>,
+    /// Answers to meetings given here that the server can't give on its copy (Exchange's copy
+    /// of a meeting put in its calendar from the invitation's mail is the user's own there): for
+    /// MailCraft to mail the organizer, by uid and occurrence (`None`: the whole meeting).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mail_answers: Vec<(String, Option<i64>)>,
     /// Only the calendars of people just opened ([`crate::Job::ReadShared`], issue #208): theirs
     /// taken in, everything else left as it is.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

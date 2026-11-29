@@ -18,7 +18,7 @@ use crate::graph_pim::{recurrence_of, rrule_of};
 use crate::{NetError, Result};
 
 /// The calendar and address book Exchange's folders go into.
-pub const CALENDAR: &str = "ews:calendar";
+pub const CALENDAR: &str = mailcraft_model::pim::EWS_CALENDAR;
 pub const CONTACTS: &str = "ews:contacts";
 /// Items read from a folder at most, and per `GetItem`.
 const MAX_ITEMS: usize = 5000;
@@ -593,6 +593,7 @@ fn item_may_change(it: &El) -> bool {
     it.child("EffectiveRights").and_then(|r| r.child("Modify")).is_some_and(|m| m.text.trim().eq_ignore_ascii_case("true"))
 }
 
+mod answering;
 mod pass;
 #[cfg(test)]
 pub use pass::sync;

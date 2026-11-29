@@ -44,6 +44,12 @@ impl Session {
         p.deleted.retain(|t| !deleted.contains(t.href.as_str()));
         let told: HashSet<(&str, i64)> = sync.answered.iter().map(|(uid, at)| (uid.as_str(), *at)).collect();
         p.reminder_answers.retain(|a| !told.contains(&(a.uid.as_str(), a.occurrence)));
+        // Answers the server couldn't give on its copy (Exchange's, the user's own there): mailed.
+        for (uid, at) in &sync.mail_answers {
+            for n in p.notices.iter_mut().filter(|n| n.method == "REPLY" && &n.uid == uid && n.event.recurrence_id == *at) {
+                n.by_mail = true;
+            }
+        }
         let kept: HashSet<&str> = sync.kept.iter().map(String::as_str).collect();
         // Changes the server refused for good (SOGo's roles): its copy, read again in this
         // sync, comes back in their place.

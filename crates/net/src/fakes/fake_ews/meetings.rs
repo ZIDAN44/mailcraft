@@ -1,5 +1,6 @@
 //! A series' occurrences named by their series and number (`OccurrenceItemId`), read and
-//! deleted as Exchange does.
+//! deleted as Exchange does; and a meeting answered with a response object (`AcceptItem`,
+//! `TentativelyAcceptItem`, `DeclineItem`) made by `CreateItem`.
 
 use super::*;
 
@@ -114,5 +115,34 @@ impl Data {
     pub(super) fn delete_occurrence_by_id(&mut self, id: &str) -> Option<String> {
         let (master, n) = of_occurrence(id)?;
         Some(self.delete_occurrence(master, n))
+    }
+
+    /// A response object (`AcceptItem`, `TentativelyAcceptItem`, `DeclineItem`) to the meeting
+    /// its `ReferenceItemId` names, sent as `disposition` says: the answer is the item's
+    /// `MyResponseType`; a series or meeting declined goes from the calendar, an occurrence
+    /// declined is deleted from its series, as Exchange does.
+    pub(super) fn respond(&mut self, m: &El, disposition: &str) -> String {
+        let Some(id) = m.child("ReferenceItemId").and_then(|r| r.attr("Id")).map(str::to_string) else {
+            return err("ErrorInvalidIdEmpty");
+        };
+        self.responses.push((m.name.clone(), id.clone(), disposition.to_string()));
+        let answer = match m.name.as_str() {
+            "AcceptItem" => "Accept",
+            "TentativelyAcceptItem" => "Tentative",
+            _ => "Decline",
+        };
+        if let Some((master, n)) = of_occurrence(&id) {
+            return if answer == "Decline" { self.delete_occurrence(master, n) } else { ok(String::new()) };
+        }
+        let Some(n) = self.pim.iter().position(|p| p.id == id) else { return err("ErrorItemNotFound") };
+        if answer == "Decline" {
+            self.pim.remove(n);
+            return ok(String::new());
+        }
+        if let Some(item) = self.pim.get_mut(n) {
+            item.el.kids.retain(|k| k.name != "MyResponseType");
+            item.el.kids.push(El { name: "MyResponseType".into(), text: answer.into(), ..Default::default() });
+        }
+        ok(String::new())
     }
 }

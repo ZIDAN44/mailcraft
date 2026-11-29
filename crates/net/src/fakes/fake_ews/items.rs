@@ -147,6 +147,11 @@ impl Data {
         let folder = op.child("SavedItemFolderId").and_then(|s| s.kids.first()).and_then(|f| self.folder_id(f)).unwrap_or_default();
         let mut out = Vec::new();
         for m in op.child("Items").map(|i| i.kids.clone()).unwrap_or_default() {
+            // An answer to a meeting: in no folder, sent as the operation says.
+            if matches!(m.name.as_str(), "AcceptItem" | "TentativelyAcceptItem" | "DeclineItem") {
+                out.push(self.respond(&m, op.attr("MessageDisposition").unwrap_or("")));
+                continue;
+            }
             let sticky = m.text_of("ItemClass").is_some_and(|c| c.starts_with("IPM.StickyNote"));
             if folder.strip_prefix("mailbox:").is_some_and(|who| !self.editors.iter().any(|e| e == who)) || self.unrouted(&folder) {
                 out.push(err(if self.unrouted(&folder) { "ErrorFolderNotFound" } else { "ErrorAccessDenied" }));
