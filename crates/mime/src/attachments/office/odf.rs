@@ -14,6 +14,11 @@ const MAX_STYLES: usize = 50_000;
 const MAX_STYLE_PARENTS: usize = 16;
 /// Most spaces one `text:s` stands for.
 const MAX_SPACES: usize = 1_000;
+/// Most text one paragraph or cell keeps (`text:s` and repeated cells make more than the file
+/// holds), and most text and cells one preview lays out in all, however the file repeats them.
+const MAX_LINE: usize = 64 << 10;
+const MAX_TEXT: usize = 8 << 20;
+const MAX_CELLS: usize = MAX_SHEETS * MAX_ROWS * MAX_COLS;
 
 /// An OpenDocument text: its paragraphs and tables, in order.
 pub(super) fn text(zip: &Zip<'_>) -> Option<Preview> {
@@ -22,7 +27,7 @@ pub(super) fn text(zip: &Zip<'_>) -> Option<Preview> {
     let mut blocks = Vec::new();
     let mut skip = Skip::default();
     let mut lists = 0usize;
-    let mut tables = Tables { every_cell: true, ..Tables::default() };
+    let mut tables = Tables::new(true);
     let mut para: Option<Para> = None;
     let mut nested = 0usize;
     for t in tokens(&content) {
@@ -49,7 +54,9 @@ pub(super) fn text(zip: &Zip<'_>) -> Option<Preview> {
                         let (bold, italic) = styles.para(attrs);
                         let open = Para { line: Line::new(bold, italic), heading: local(name) == "h", list: lists > 0 };
                         if empty {
-                            close(open, &mut tables, &mut blocks);
+                            if !close(open, &mut tables, &mut blocks) {
+                                break;
+                            }
                         } else {
                             para = Some(open);
                         }
@@ -80,8 +87,10 @@ pub(super) fn text(zip: &Zip<'_>) -> Option<Preview> {
                 }
                 "p" | "h" if nested > 0 => nested -= 1,
                 "p" | "h" => {
-                    if let Some(p) = para.take() {
-                        close(p, &mut tables, &mut blocks);
+                    if let Some(p) = para.take()
+                        && !close(p, &mut tables, &mut blocks)
+                    {
+                        break;
                     }
                 }
                 "table-cell" | "covered-table-cell" => tables.end_cell(),
@@ -102,12 +111,17 @@ pub(super) fn text(zip: &Zip<'_>) -> Option<Preview> {
     Some(Preview::Document(blocks))
 }
 
-/// A paragraph read: into the table's cell it's in, or a block of its own.
-fn close(p: Para, tables: &mut Tables, blocks: &mut Vec<Block>) {
+/// A paragraph read: into the table's cell it's in, or a block of its own. False once the
+/// preview has all the text it lays out.
+fn close(p: Para, tables: &mut Tables, blocks: &mut Vec<Block>) -> bool {
     let runs = p.line.done();
     if !tables.add_text(runs.iter().map(|r| r.text.as_str())) {
+        if !tables.budget.take(runs.iter().map(|r| r.text.len()).sum(), 0) {
+            return false;
+        }
         blocks.push(Block::Paragraph { runs, heading: p.heading, list: p.list });
     }
+    true
 }
 
 /// An OpenDocument spreadsheet: each sheet's name and its cells (rows of columns, from A1).
@@ -115,7 +129,7 @@ pub(super) fn spreadsheet(zip: &Zip<'_>) -> Option<Preview> {
     let content = content(zip)?;
     let mut sheets = Vec::new();
     let mut skip = Skip::default();
-    let mut tables = Tables::default();
+    let mut tables = Tables::new(false);
     let mut name = String::new();
     let mut cur: Option<Line> = None;
     for t in tokens(&content) {
@@ -178,6 +192,7 @@ pub(super) fn presentation(zip: &Zip<'_>) -> Option<Preview> {
     let mut page: Option<Vec<String>> = None;
     let mut cur: Option<Line> = None;
     let mut nested = 0usize;
+    let mut budget = Budget::default();
     for t in tokens(&content) {
         if skip.over(&t) {
             continue;
@@ -222,6 +237,11 @@ pub(super) fn presentation(zip: &Zip<'_>) -> Option<Preview> {
                         && !text.trim().is_empty()
                         && paras.len() < MAX_SLIDE_PARAS
                     {
+                        if !budget.take(text.len(), 0) {
+                            // All the text the preview lays out: the page so far is the last.
+                            out.extend(page.take());
+                            break;
+                        }
                         paras.push(text);
                     }
                 }
@@ -259,6 +279,44 @@ fn inline(name: &str, attrs: &str) -> Option<String> {
         "tab" => Some("\t".into()),
         "line-break" => Some("\n".into()),
         _ => None,
+    }
+}
+
+/// The start of `s`, at most `room` bytes of it, cut between characters.
+fn upto(s: &str, room: usize) -> &str {
+    if s.len() <= room {
+        return s;
+    }
+    let mut cut = room;
+    while !s.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    s.get(..cut).unwrap_or_default()
+}
+
+/// What one preview may still lay out: bytes of text, and cells (each a string, however short).
+struct Budget {
+    text: usize,
+    cells: usize,
+}
+
+impl Default for Budget {
+    fn default() -> Budget {
+        Budget { text: MAX_TEXT, cells: MAX_CELLS }
+    }
+}
+
+impl Budget {
+    /// Takes `text` bytes and `cells` cells from what's left; false, taking nothing, when that's
+    /// more than there is.
+    fn take(&mut self, text: usize, cells: usize) -> bool {
+        match (self.text.checked_sub(text), self.cells.checked_sub(cells)) {
+            (Some(t), Some(c)) => {
+                (self.text, self.cells) = (t, c);
+                true
+            }
+            _ => false,
+        }
     }
 }
 
@@ -303,11 +361,13 @@ struct Line {
     looks: Vec<(bool, bool)>,
     /// The last character added was a space the XML's own spacing gave.
     spaced: bool,
+    /// The text's length so far, up to [`MAX_LINE`].
+    len: usize,
 }
 
 impl Line {
     fn new(bold: bool, italic: bool) -> Line {
-        Line { runs: Vec::new(), looks: vec![(bold, italic)], spaced: true }
+        Line { runs: Vec::new(), looks: vec![(bold, italic)], spaced: true, len: 0 }
     }
 
     fn look(&self) -> (bool, bool) {
@@ -329,6 +389,11 @@ impl Line {
     }
 
     fn add(&mut self, s: &str) {
+        let s = upto(s, MAX_LINE.saturating_sub(self.len));
+        if s.is_empty() {
+            return;
+        }
+        self.len = self.len.saturating_add(s.len());
         let (bold, italic) = self.look();
         match self.runs.last_mut() {
             Some(r) if r.bold == bold && r.italic == italic => r.text.push_str(s),
@@ -377,11 +442,13 @@ impl Line {
 /// Tables being read: a text's (nested ones flatten into the outer one's cell) or a sheet. Rows
 /// and cells repeated (`number-rows-repeated`, `number-columns-repeated`: a sheet's empty rest is
 /// written as one row a million times over) are laid out only as far as the preview shows; in a
-/// sheet, empty ones only move along.
+/// sheet, empty ones only move along. Every cell laid out, and every copy of one, is taken from the
+/// preview's [`Budget`], so a file can't repeat its way past it.
 #[derive(Default)]
 struct Tables {
     /// A text's table: every cell and row shows, empty or not, as its grid has them.
     every_cell: bool,
+    budget: Budget,
     depth: usize,
     rows: Vec<Vec<String>>,
     /// The next row's index, and how many times the row being read repeats.
@@ -395,10 +462,15 @@ struct Tables {
 }
 
 impl Tables {
+    fn new(every_cell: bool) -> Tables {
+        Tables { every_cell, ..Tables::default() }
+    }
+
     fn open(&mut self) {
         self.depth = self.depth.saturating_add(1);
         if self.depth == 1 {
-            *self = Tables { every_cell: self.every_cell, depth: 1, ..Tables::default() };
+            let budget = std::mem::take(&mut self.budget);
+            *self = Tables { every_cell: self.every_cell, budget, depth: 1, ..Tables::default() };
         }
     }
 
@@ -445,10 +517,16 @@ impl Tables {
             return false;
         }
         if let Some(cell) = self.cell.as_mut() {
-            if !cell.is_empty() {
+            if !cell.is_empty() && cell.len() < MAX_LINE {
                 cell.push('\n');
             }
-            cell.extend(text);
+            for t in text {
+                let t = upto(t, MAX_LINE.saturating_sub(cell.len()));
+                if t.is_empty() {
+                    break;
+                }
+                cell.push_str(t);
+            }
         }
         true
     }
@@ -460,10 +538,13 @@ impl Tables {
         let Some(text) = self.cell.take() else { return };
         let times = self.cell_times.max(1);
         if (self.every_cell || !text.is_empty()) && self.col < MAX_COLS {
-            while self.row.len() < self.col {
+            while self.row.len() < self.col && self.budget.take(0, 1) {
                 self.row.push(String::new());
             }
             for _ in 0..times.min(MAX_COLS - self.col) {
+                if self.row.len() < self.col || !self.budget.take(text.len(), 1) {
+                    break;
+                }
                 self.row.push(text.clone());
             }
         }
@@ -477,10 +558,15 @@ impl Tables {
         let row = std::mem::take(&mut self.row);
         let times = self.row_times.max(1);
         if (self.every_cell || !row.is_empty()) && self.row_at < MAX_ROWS {
-            while self.rows.len() < self.row_at {
+            while self.rows.len() < self.row_at && self.budget.take(0, 1) {
                 self.rows.push(Vec::new());
             }
-            for _ in 0..times.min(MAX_ROWS - self.row_at) {
+            // The row's own cells were taken as it was read; each copy of it takes them again.
+            let cost = (row.iter().map(String::len).sum::<usize>(), row.len().max(1));
+            for n in 0..times.min(MAX_ROWS - self.row_at) {
+                if self.rows.len() < self.row_at || (n > 0 && !self.budget.take(cost.0, cost.1)) {
+                    break;
+                }
                 self.rows.push(row.clone());
             }
         }

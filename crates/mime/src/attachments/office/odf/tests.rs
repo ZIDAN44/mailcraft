@@ -185,3 +185,52 @@ fn encrypted_or_broken_files_have_no_preview() {
         }
     }
 }
+
+/// The text a preview holds, and its cells, in all.
+fn size(p: &Preview) -> (usize, usize) {
+    let grid = |rows: &Vec<Vec<String>>| rows.iter().fold((0, 0), |(t, c), r| (t + r.iter().map(String::len).sum::<usize>(), c + r.len().max(1)));
+    match p {
+        Preview::Document(blocks) => blocks.iter().fold((0, 0), |(t, c), b| match b {
+            Block::Paragraph { runs, .. } => (t + runs.iter().map(|r| r.text.len()).sum::<usize>(), c),
+            Block::Table(rows) => {
+                let (gt, gc) = grid(rows);
+                (t + gt, c + gc)
+            }
+        }),
+        Preview::Workbook(sheets) => sheets.iter().fold((0, 0), |(t, c), (_, rows)| {
+            let (gt, gc) = grid(rows);
+            (t + gt, c + gc)
+        }),
+        Preview::Slides(slides) => (slides.iter().flatten().map(String::len).sum(), 0),
+    }
+}
+
+#[test]
+fn repeats_and_spaces_cant_grow_a_preview_past_its_budget() {
+    // One long cell, repeated across every column and down every row of every sheet.
+    let long = "x".repeat(60_000);
+    let sheet = format!(
+        r#"<table:table><table:table-row table:number-rows-repeated="1048576"><table:table-cell table:number-columns-repeated="16384"><text:p>{long}</text:p></table:table-cell></table:table-row></table:table>"#
+    );
+    let ods = format!("<office:spreadsheet>{}</office:spreadsheet>", sheet.repeat(MAX_SHEETS + 5));
+    let Some(p) = preview("a.ods", "", &zip(&[("content.xml", &ods)])) else { panic!("no preview") };
+    let (text, cells) = size(&p);
+    assert!(text <= MAX_TEXT + MAX_LINE && cells <= MAX_CELLS, "{text} bytes, {cells} cells");
+
+    // Spaces a thousand at a time: each paragraph stops at its own limit, the whole at the budget.
+    let spaces = r#"<text:s text:c="1000"/>"#.repeat(200);
+    let para = format!("<text:p>a{spaces}b</text:p>");
+    let odt = format!("<office:text>{}</office:text>", para.repeat(400));
+    let Some(Preview::Document(blocks)) = preview("a.odt", "", &zip(&[("content.xml", &odt)])) else { panic!("no preview") };
+    assert!(blocks.iter().all(|b| matches!(b, Block::Paragraph { runs, .. } if runs.iter().map(|r| r.text.len()).sum::<usize>() <= MAX_LINE)));
+    assert!(size(&Preview::Document(blocks)).0 <= MAX_TEXT + MAX_LINE);
+    let odp = format!("<office:presentation><draw:page>{}</draw:page></office:presentation>", para.repeat(400));
+    let Some(p) = preview("a.odp", "", &zip(&[("content.xml", &odp)])) else { panic!("no preview") };
+    assert!(size(&p).0 <= MAX_TEXT + MAX_LINE);
+
+    // Thousands of small tables in a text, each a million empty rows wide and long.
+    let table = r#"<table:table><table:table-row table:number-rows-repeated="1048576"><table:table-cell table:number-columns-repeated="16384"/></table:table-row></table:table>"#;
+    let odt = format!("<office:text>{}</office:text>", table.repeat(3_000));
+    let Some(p) = preview("a.odt", "", &zip(&[("content.xml", &odt)])) else { panic!("no preview") };
+    assert!(size(&p).1 <= MAX_CELLS + 1, "{} cells", size(&p).1);
+}
