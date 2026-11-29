@@ -1,6 +1,6 @@
 //! Follow Up › Custom… and Add Reminder…: the day a flagged message is due, typed or picked from
-//! a month, and when it reminds (gap 9); for a flagged message of the To-Do Bar (issue #160) or
-//! the messages selected.
+//! a month, and when it reminds (gap 9); for a flagged message of the To-Do Bar (issue #160),
+//! the messages selected, or the message being written (issue #297).
 
 use mailcraft_engine::model::{MessageKey, Summary};
 
@@ -14,6 +14,8 @@ pub enum FollowUpTarget {
     Todo(String),
     /// The messages selected, this many.
     Selection(usize),
+    /// The message being written: its copy in Sent, once it's sent (issue #297).
+    Compose,
 }
 
 /// Messages being given a day of their own, and a reminder.
@@ -51,25 +53,36 @@ impl FollowUpForm {
         Some(f)
     }
 
+    /// The form for the message being written, as it's flagged: Custom…, or (`remind`) Add
+    /// Reminder…, its reminder on.
+    pub fn for_compose(c: &mailcraft_engine::Compose, clock: &dates::Clock, remind: bool) -> FollowUpForm {
+        let f = c.follow_up.unwrap_or_default();
+        FollowUpForm::with(clock, c.subject.clone(), f.due, f.reminder, FollowUpTarget::Compose, remind)
+    }
+
     fn of(s: &Session, m: &Summary, target: FollowUpTarget, remind: bool) -> FollowUpForm {
-        let today = dates::today(&s.clock);
-        let due = s.follow_up_due(m);
-        let reminder = s.message_reminder(m);
+        FollowUpForm::with(&s.clock, m.subject.clone(), s.follow_up_due(m), s.message_reminder(m), target, remind)
+    }
+
+    /// The form for something due on `due` (`None`: none yet), reminding at `reminder`.
+    fn with(clock: &dates::Clock, subject: String, due: Option<i64>, reminder: Option<i64>, target: FollowUpTarget, remind: bool) -> FollowUpForm {
+        let today = dates::today(clock);
         // None yet: nine in the morning of its day (today, when it has none), or the next full
         // hour once that's passed.
         let at = reminder.unwrap_or_else(|| {
-            let nine = s.clock.utc(due.unwrap_or(today).saturating_mul(86_400).saturating_add(9 * 3600));
-            if nine > s.clock.now { nine } else { (s.clock.now.div_euclid(3600) + 1) * 3600 }
+            let nine = clock.utc(due.unwrap_or(today).saturating_mul(86_400).saturating_add(9 * 3600));
+            if nine > clock.now { nine } else { (clock.now.div_euclid(3600) + 1) * 3600 }
         });
+        let c = dates::civil(at, clock);
         FollowUpForm {
             target,
-            subject: m.subject.clone(),
+            subject,
             due: dates::day_string(due.unwrap_or(today)),
             remind: remind || reminder.is_some(),
-            reminder_date: local_date(at, s),
-            reminder_time: local_time(at, s),
-            hours12: s.clock.style.hours12,
-            dates: s.clock.style.order,
+            reminder_date: dates::day_string(clock.local_day(at)),
+            reminder_time: crate::i18n::time_box(c.hour, c.minute, clock.style),
+            hours12: clock.style.hours12,
+            dates: clock.style.order,
         }
     }
 
@@ -90,6 +103,7 @@ impl FollowUpForm {
                 ("todo.flag", p)
             }
             FollowUpTarget::Selection(_) => ("mail.flag", p),
+            FollowUpTarget::Compose => ("compose.update", json!({"followUp": p})),
         })
     }
 }

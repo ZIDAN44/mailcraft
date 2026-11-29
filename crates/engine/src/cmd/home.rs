@@ -395,7 +395,7 @@ pub(super) fn flag(s: &mut Session, v: &Value) -> CmdResult {
 
 /// A follow-up's `reminder` as `mail.flag` takes it (gap 9): a local date and time, a day alone
 /// (at nine in its morning, as a task's), or `none`; not given, `None`.
-fn follow_up_reminder(s: &Session, v: &Value) -> Result<Option<Option<i64>>, CmdError> {
+pub(super) fn follow_up_reminder(s: &Session, v: &Value) -> Result<Option<Option<i64>>, CmdError> {
     match v.get("reminder") {
         None => Ok(None),
         Some(Value::Null) => Ok(Some(None)),
@@ -410,7 +410,7 @@ fn follow_up_reminder(s: &Session, v: &Value) -> Result<Option<Option<i64>>, Cmd
 }
 
 /// A follow-up's `due` as `mail.flag` takes it: a Follow Up choice's day, a date, or `none`.
-fn follow_up_day(s: &Session, d: &str) -> Result<Option<i64>, CmdError> {
+pub(super) fn follow_up_day(s: &Session, d: &str) -> Result<Option<i64>, CmdError> {
     if d.eq_ignore_ascii_case("none") {
         return Ok(None);
     }

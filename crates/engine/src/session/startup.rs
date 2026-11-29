@@ -80,6 +80,8 @@ impl Session {
             seen_uid: HashMap::new(),
             moved_in: changing::MovedIn::default(),
             sent_here: changing::MovedIn::default(),
+            reply_watches: Vec::new(),
+            draft_follow_ups: Vec::new(),
             moved_at: 0,
             transfers: Vec::new(),
             archiving: None,
@@ -163,6 +165,24 @@ impl Session {
                     log::warn!("the flags owed by replies in the Outbox couldn't be read: {e}");
                     s.docs_unread.insert(PENDING_MARKS);
                     s.notice("What replies waiting in the Outbox answer couldn't be read: that mail may not be marked as answered", true);
+                }
+            }
+            match store.load_doc::<Vec<changing::ReplyWatch>>(changing::REPLY_WATCHES) {
+                Ok(w) => s.reply_watches = changing::sound_watches(w),
+                Err(e) => {
+                    // Mail sent with a follow-up flag: its copy may not be flagged, or a reply
+                    // mark it complete. Kept as it is on the disk.
+                    log::warn!("the mail sent waiting for a reply couldn't be read: {e}");
+                    s.docs_unread.insert(changing::REPLY_WATCHES);
+                    s.notice("The mail sent to follow up couldn't be read: a reply to it won't mark it complete", true);
+                }
+            }
+            match store.load_doc::<Vec<changing::DraftFollowUp>>(changing::DRAFT_FOLLOW_UPS) {
+                Ok(d) => s.draft_follow_ups = changing::sound_drafts(d),
+                Err(e) => {
+                    // A draft opened again goes without its follow-up; kept as it is on the disk.
+                    log::warn!("the drafts' follow-ups couldn't be read: {e}");
+                    s.docs_unread.insert(changing::DRAFT_FOLLOW_UPS);
                 }
             }
         }

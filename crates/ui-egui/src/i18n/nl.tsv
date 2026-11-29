@@ -2277,3 +2277,5 @@ count	occurrences	keer
 	No category	Geen categorie
 	{done} of {total} subtasks done	{done} van {total} subtaken klaar
 	Open the message	Bericht openen
+	Flag it in Sent Items to follow up: a reply to it marks it complete	In Verzonden items markeren om op te volgen: een antwoord erop markeert het als voltooid
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	De verzonden e-mail om op te volgen kon niet worden gelezen: een antwoord erop markeert die niet als voltooid

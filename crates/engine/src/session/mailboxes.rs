@@ -257,6 +257,7 @@ impl Session {
         }
         self.reload_folder(account, folder);
         self.note_new_mail(account, folder);
+        self.follow_up_folder_changed(account, folder);
         self.want_index(account, Some(folder));
         let visible = self.search.is_some() || self.view_folders().iter().any(|(a, f)| a == account && f == folder);
         if visible {

@@ -2282,3 +2282,5 @@ count	occurrences	kez
 	No category	Kategori yok
 	{done} of {total} subtasks done	{total} alt görevden {done} tanesi tamamlandı
 	Open the message	İletiyi aç
+	Flag it in Sent Items to follow up: a reply to it marks it complete	Takip için Gönderilmiş Öğeler'de bayrakla: buna gelen bir yanıt onu tamamlandı olarak işaretler
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Takip için gönderilen postalar okunamadı: bunlara gelen bir yanıt onları tamamlandı olarak işaretlemeyecek

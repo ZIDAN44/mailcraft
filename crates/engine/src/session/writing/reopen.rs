@@ -33,6 +33,8 @@ impl Session {
         // From an account that can send (not the data file it's in, whose copy stays as it is).
         let account = self.sending_account(key.account.clone());
         let mut c = self.compose_from_saved(&account, key, &raw)?;
+        // The follow-up it was kept with (issue #297).
+        c.follow_up = self.draft_follow_up(&c.draft_id);
         if account == key.account {
             c.draft = Some(key.clone());
         }

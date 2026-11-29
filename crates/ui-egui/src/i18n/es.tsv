@@ -2282,3 +2282,5 @@ count	occurrences	repeticiones
 	No category	Sin categoría
 	{done} of {total} subtasks done	{done} de {total} subtareas hechas
 	Open the message	Abrir el mensaje
+	Flag it in Sent Items to follow up: a reply to it marks it complete	Marcarlo en Elementos enviados para seguimiento: una respuesta lo marca como completado
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	No se pudo leer el correo enviado con seguimiento: una respuesta no lo marcará como completado

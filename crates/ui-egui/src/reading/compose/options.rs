@@ -1,14 +1,14 @@
 //! The message being written: the row of options under its ribbon (Save draft, Bcc, the format,
-//! importance, a read receipt, signing and encryption, Delay delivery, Replies to; Discard and
-//! Pop out at the right), and when to send a held-back message.
+//! importance, Follow up, a read receipt, signing and encryption, Delay delivery, Replies to;
+//! Discard and Pop out at the right), when to send a held-back message and when it's due.
 
 use super::*;
 
 /// The options under the ribbon: Save draft, Bcc and the message's Options (its format,
-/// importance, a read receipt, signing and encryption, Delay delivery, Replies to) at the left;
-/// Pop out (or in) and Discard at the right, as icons. Each option was a control of its own kind
-/// on the row (buttons, checkboxes, a bare "!" and "↓"), and a long label (German's Pop in) put
-/// the row on two lines.
+/// importance, Follow up, a read receipt, signing and encryption, Delay delivery, Replies to) at
+/// the left; Pop out (or in) and Discard at the right, as icons. Each option was a control of its
+/// own kind on the row (buttons, checkboxes, a bare "!" and "↓"), and a long label (German's Pop
+/// in) put the row on two lines.
 pub(super) fn options_row(ui: &mut Ui, t: &Tokens, c: &mut mailcraft_engine::Compose, f: &Form, acts: &mut Vec<Action>) {
     let (icon, label, id) = if f.in_window { (Icon::PopIn, "Pop in", "compose.popIn") } else { (Icon::PopOut, "Pop out", "compose.popOut") };
     // Where windows can't open (the browser), messages stay in the reading pane.
@@ -41,7 +41,13 @@ fn left_options(ui: &mut Ui, t: &Tokens, c: &mut mailcraft_engine::Compose, f: &
         c.show_bcc = !c.show_bcc;
     }
     // The rest in one menu, lit while one of them is on: Outlook's Tags and Options.
-    let any = c.plain || c.importance != 0 || c.read_receipt || c.send_after.is_some() || c.show_reply_to || !c.reply_to.is_empty();
+    let any = c.plain
+        || c.importance != 0
+        || c.read_receipt
+        || c.send_after.is_some()
+        || c.show_reply_to
+        || !c.reply_to.is_empty()
+        || c.follow_up.is_some();
     let r = widgets::tool_toggle(ui, Icon::Gear, "Options", t, any);
     egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         let mut plain = c.plain;
@@ -55,6 +61,8 @@ fn left_options(ui: &mut Ui, t: &Tokens, c: &mut mailcraft_engine::Compose, f: &
         if ui.checkbox(&mut low, tl!("Low importance")).changed() {
             c.importance = if low { -1 } else { 0 };
         }
+        // Outlook's Follow Up for the sender, with the importance as its Tags have it.
+        ui.menu_button(tl!("Follow up"), |ui| follow_up_menu(ui, t, c, &f.clock, acts)).response.on_hover_text(follow_up_about());
         let mut receipt = c.read_receipt;
         if ui
             .checkbox(&mut receipt, tl!("Read receipt"))
@@ -84,6 +92,63 @@ fn left_options(ui: &mut Ui, t: &Tokens, c: &mut mailcraft_engine::Compose, f: &
         let label = tf!("Sends {when}", when = crate::i18n::date(&dates::when_text(at, &f.clock)));
         let r = widgets::tool_toggle(ui, Icon::Clock, &label, t, true);
         egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| delay_menu(ui, t, c, &f.clock));
+    }
+    // Flagged to follow up: when it's due, in sight, as the reading pane says it.
+    if let Some(due) = c.follow_up.map(|x| x.due) {
+        let label = match due {
+            Some(d) if d == dates::today(&f.clock) => tl!("Follow up · Due today").to_string(),
+            Some(d) => tf!("Follow up · Due {date}", date = crate::i18n::date(&dates::day_short(d, &f.clock))),
+            None => tl!("Follow up").to_string(),
+        };
+        let r = widgets::tool_toggle(ui, Icon::Flag, &label, t, true).on_hover_text(follow_up_about());
+        egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| follow_up_menu(ui, t, c, &f.clock, acts));
+    }
+}
+
+/// What following up a message being written does.
+fn follow_up_about() -> &'static str {
+    tl!("Flag it in Sent Items to follow up: a reply to it marks it complete")
+}
+
+/// Follow up for the message being written (issue #297), as the Follow Up menu flags a message:
+/// today, tomorrow, this week, next week or no day (each with its date), a day and reminder of
+/// its own (Custom…, Add reminder…), and Clear flag. Its copy in Sent is flagged so once it's
+/// sent.
+fn follow_up_menu(ui: &mut Ui, t: &Tokens, c: &mut mailcraft_engine::Compose, clock: &dates::Clock, acts: &mut Vec<Action>) {
+    let reminder = c.follow_up.and_then(|x| x.reminder);
+    let pick = |ui: &mut Ui, label: &str, due: Option<i64>, c: &mut mailcraft_engine::Compose| {
+        let on = c.follow_up.is_some_and(|x| x.due == due);
+        let clicked = ui
+            .horizontal(|ui| {
+                let r = ui.selectable_label(on, tl!(label));
+                if let Some(d) = due {
+                    ui.label(RichText::new(crate::i18n::date(&dates::day_short(d, clock))).color(t.faint).small());
+                }
+                r.clicked()
+            })
+            .inner;
+        if clicked {
+            c.follow_up = Some(mailcraft_engine::SentFollowUp { due, reminder });
+            ui.close();
+        }
+    };
+    for f in dates::FollowUp::ALL {
+        pick(ui, f.label(), Some(f.due(clock)), c);
+    }
+    pick(ui, "No date", None, c);
+    let custom = ui.selectable_label(false, tl!("Custom…")).clicked();
+    let remind = ui.selectable_label(false, tl!("Add reminder…")).clicked();
+    if custom || remind {
+        let form = crate::pim_dialogs::FollowUpForm::for_compose(c, clock, remind);
+        acts.push(Action::Dialog(crate::Dialog::FollowUp(Box::new(form))));
+        ui.close();
+    }
+    if c.follow_up.is_some() {
+        ui.separator();
+        if ui.button(tl!("Clear flag")).clicked() {
+            c.follow_up = None;
+            ui.close();
+        }
     }
 }
 

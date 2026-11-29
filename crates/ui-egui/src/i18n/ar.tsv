@@ -2286,3 +2286,5 @@ count	occurrences	مرات
 	No category	بلا فئة
 	{done} of {total} subtasks done	أُنجزت {done} من {total} من المهام الفرعية
 	Open the message	فتح الرسالة
+	Flag it in Sent Items to follow up: a reply to it marks it complete	يُعلَّم في العناصر المرسلة للمتابعة: الرد عليه يضع عليه علامة مكتمل
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	تعذّرت قراءة البريد المرسل للمتابعة: لن يضع الرد عليه علامة مكتمل

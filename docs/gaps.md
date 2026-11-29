@@ -404,6 +404,18 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   carry no sign-in, and the proxy hands each to whichever of its connections is free, signed in
   by either account. Signing every request in again would take two more round trips each.
 
+### 33. Following up mail sent: what isn't done yet
+
+- **Impact:** A message flagged after it was sent (#297) isn't marked complete by a reply, nor is
+  one flagged in Outlook. A reply counts only by the message it answers (`In-Reply-To`,
+  `References`), not by its subject, and not in Junk Email or Deleted Items. A draft's follow-up
+  is known to the MailCraft that kept it: opened on another computer, the draft has none.
+  Outlook's flag for the recipients isn't offered.
+- **Workaround:** Mark those complete by hand; choose the follow-up again on the other computer.
+- **Cause:** What's watched for a reply is the mail sent with a follow-up, by its Message-ID, and
+  a draft's follow-up is kept in MailCraft's own data rather than in the draft, where it would go
+  to the recipients with it.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.

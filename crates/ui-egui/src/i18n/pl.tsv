@@ -2295,3 +2295,5 @@ count	occurrences	wystąpieniach
 	No category	Bez kategorii
 	{done} of {total} subtasks done	Ukończono {done} z {total} podzadań
 	Open the message	Otwórz wiadomość
+	Flag it in Sent Items to follow up: a reply to it marks it complete	Oznacz w folderze Wysłane do monitorowania: odpowiedź na wiadomość oznacza ją jako ukończoną
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Nie udało się odczytać poczty wysłanej do monitorowania: odpowiedź nie oznaczy jej jako ukończonej

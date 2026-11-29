@@ -136,6 +136,9 @@ pub struct Compose {
     /// The Replies to row is shown.
     #[serde(default)]
     pub show_reply_to: bool,
+    /// Flagged to follow up once sent (issue #297): its copy in Sent is flagged so, until a reply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow_up: Option<SentFollowUp>,
     /// Signed, and encrypted to its recipients, as it's sent: with S/MIME or OpenPGP (`scheme`;
     /// `None`: whichever every recipient can receive), encryption following the recipients while
     /// `encrypt_auto` (the account's option, until the user chooses).
@@ -182,7 +185,7 @@ impl Compose {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         (&self.account, &self.from, &self.to, &self.cc, &self.bcc, &self.reply_to, &self.subject, &self.body).hash(&mut h);
         (&self.signature, &self.signature_name, &self.signature_code, &self.tables).hash(&mut h);
-        (self.importance, self.read_receipt, self.plain, self.send_after, self.sign).hash(&mut h);
+        (self.importance, self.read_receipt, self.plain, self.send_after, self.sign, self.follow_up).hash(&mut h);
         (!self.encrypt_auto).then_some(self.encrypt).hash(&mut h);
         // As the editor keeps them each frame (fitted to the text), and the scheme, by their form.
         let mut styles = self.styles.clone();
@@ -680,6 +683,8 @@ impl Session {
         if !local {
             self.note_sending(&c.account, &raw);
         }
+        let goes = c.send_after.filter(|at| *at > self.clock.now && !local).unwrap_or(self.clock.now);
+        self.watch_for_reply(c, &raw, goes);
         if let Some(at) = c.send_after.filter(|at| *at > self.clock.now && !local).or(undo) {
             let item = OutboxItem {
                 id: c.id,
@@ -708,6 +713,7 @@ impl Session {
             // Not kept in Sent: the message stays open, its draft too.
             if let Some(folder) = &sent_folder {
                 self.file_locally(&c.account, folder, &raw, true)?;
+                self.follow_up_folder_changed(&c.account, folder);
             }
             self.finish_sent(c, true, "Message sent".into());
             return Ok(serde_json::json!({ "sent": c.id, "local": true }));
@@ -745,6 +751,8 @@ impl Session {
         if let Some(draft) = self.saved_copy(c) {
             self.apply_op(&draft.account.clone(), Op::Expunge { keys: vec![draft] });
         }
+        // Its draft's follow-up went with it.
+        self.forget_draft_follow_up(&c.draft_id);
         if self.compose.as_ref().is_some_and(|x| x.id == c.id) {
             self.compose = None;
         }

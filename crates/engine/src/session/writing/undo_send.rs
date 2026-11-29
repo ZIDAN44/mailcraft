@@ -64,6 +64,11 @@ impl Session {
         }
         let hold = self.undo_holds.remove(at);
         let store = self.store.clone().ok_or_else(|| CmdError::Failed("no mail cache".into()))?;
+        // Not watched for a reply under the Message-ID it won't go with; its follow-up stays
+        // with it, as written (issue #297).
+        if let Some(raw) = store.outbox_raw(&hold.account, hold.id) {
+            self.take_watch(&mime::written_message_id(&raw));
+        }
         store.outbox_remove(&hold.account, hold.id).map_err(|e| CmdError::Failed(format!("it couldn't be taken out of the Outbox: {e}")))?;
         // The Replied or Forwarded flag it owed its original goes back with it, for when it's sent.
         if self.pending_marks.remove(&hold.id).is_some() {

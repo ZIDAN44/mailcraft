@@ -2278,3 +2278,5 @@ count	occurrences	回
 	No category	分類なし
 	{done} of {total} subtasks done	サブタスク {total} 件中 {done} 件完了
 	Open the message	メッセージを開く
+	Flag it in Sent Items to follow up: a reply to it marks it complete	送信済みアイテムでフラグを設定します。返信が届くと完了になります
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	フラグを設定して送信したメールを読み込めませんでした。返信が届いても完了になりません

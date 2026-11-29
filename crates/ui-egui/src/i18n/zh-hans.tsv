@@ -2287,3 +2287,5 @@ count	occurrences	次
 	No category	无类别
 	{done} of {total} subtasks done	已完成 {done}/{total} 个子任务
 	Open the message	打开邮件
+	Flag it in Sent Items to follow up: a reply to it marks it complete	在已发送邮件中为其设置后续标志：收到回复即标记为完成
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	无法读取设置了后续标志的已发送邮件：收到回复也不会标记为完成

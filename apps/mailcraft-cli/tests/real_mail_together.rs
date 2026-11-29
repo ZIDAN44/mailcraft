@@ -16,6 +16,10 @@
 #[path = "support/servers.rs"]
 mod servers;
 
+/// A message flagged to follow up while it's written (issue #297), until someone replies.
+#[path = "real_mail_together/follow_up.rs"]
+mod follow_up;
+
 use std::time::{Duration, Instant};
 
 use mailcraft_engine::Session;

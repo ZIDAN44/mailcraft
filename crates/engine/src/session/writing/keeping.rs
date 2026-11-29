@@ -270,6 +270,8 @@ impl Session {
             Some(id) => self.compose_bytes_as(c, &d, id)?,
             None => self.compose_bytes_with_id(c, &d)?,
         };
+        // Its follow-up kept with the draft, in MailCraft's own data (issue #297).
+        self.keep_draft_follow_up(c, &mid);
         Ok((raw, folder, mid))
     }
 

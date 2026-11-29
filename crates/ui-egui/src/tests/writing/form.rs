@@ -165,3 +165,60 @@ fn a_replys_ribbon_is_one_row_and_send_stands_out() {
     let filled = out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == accent && r.rect.contains(send.center())));
     assert!(filled, "Send filled in the app colour");
 }
+
+/// Follow up while writing (issue #297): in Options, as the Follow Up menu flags a message; a day
+/// picked flags it, said on the row with its day ("Follow up · Due …"), and that opens the same
+/// menu again; Custom… asks for the day and reminder in the Custom form, whose OK sets them;
+/// Clear flag takes it off.
+#[test]
+fn a_message_being_written_is_flagged_to_follow_up() {
+    let (mut a, _) = app("form-follow-up");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    let wide = egui::vec2(1280.0, 800.0);
+    frame(&ctx, &mut a, vec![]);
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"subject": "Budget"}));
+    let pick = |ctx: &egui::Context, a: &mut MailApp, what: &str| {
+        for _ in 0..3 {
+            drawn(ctx, a, wide);
+        }
+        // The menu's, drawn over the rest last (the ribbon has a Follow up too).
+        let shown = drawn_text(ctx, a, wide);
+        let at = shown.iter().rev().find(|d| d.text == what).map(|d| d.rect.center());
+        let at = at.unwrap_or_else(|| panic!("no {what:?}: {:?}", shown.iter().map(|d| &d.text).collect::<Vec<_>>()));
+        click(ctx, a, at);
+    };
+    let follow_up = |a: &MailApp| a.session.compose.as_ref().and_then(|c| c.follow_up);
+    let today = mailcraft_engine::model::dates::today(&a.session.clock);
+    pick(&ctx, &mut a, "Options");
+    pick(&ctx, &mut a, "Follow up");
+    pick(&ctx, &mut a, "Tomorrow");
+    assert_eq!(follow_up(&a), Some(mailcraft_engine::SentFollowUp { due: Some(today + 1), reminder: None }));
+    let day = mailcraft_engine::model::dates::day_short(today + 1, &a.session.clock);
+    let said = format!("Follow up · Due {day}");
+    for _ in 0..3 {
+        drawn(&ctx, &mut a, wide);
+    }
+    assert!(drawn(&ctx, &mut a, wide).contains(&said), "{said}: {:?}", drawn(&ctx, &mut a, wide));
+
+    // Custom… from the row's own: the form, for this message; its OK sets the day and reminder.
+    pick(&ctx, &mut a, &said);
+    pick(&ctx, &mut a, "Custom…");
+    let Some(Dialog::FollowUp(f)) = a.ui.dialog.as_mut() else { panic!("the Custom form: {:?}", a.ui.dialog.is_some()) };
+    assert_eq!((f.subject.as_str(), &f.target), ("Budget", &crate::pim_dialogs::follow_up::FollowUpTarget::Compose));
+    assert_eq!(f.due, mailcraft_engine::model::dates::day_string(today + 1), "as it's flagged");
+    f.due = "2026-12-24".into();
+    f.remind = true;
+    f.reminder_date = "2026-12-23".into();
+    pick(&ctx, &mut a, "OK");
+    let f = follow_up(&a).expect("flagged");
+    assert_eq!(f.due, Some(mailcraft_engine::model::dates::days_from_civil(2026, 12, 24)));
+    assert!(f.reminder.is_some());
+
+    // Clear flag: not flagged, nothing said on the row.
+    pick(&ctx, &mut a, "Options");
+    pick(&ctx, &mut a, "Follow up");
+    pick(&ctx, &mut a, "Clear flag");
+    assert_eq!(follow_up(&a), None);
+}

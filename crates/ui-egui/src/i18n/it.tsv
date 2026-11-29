@@ -2281,3 +2281,5 @@ count	occurrences	ripetizioni
 	No category	Nessuna categoria
 	{done} of {total} subtasks done	{done} di {total} sottoattività completate
 	Open the message	Apri il messaggio
+	Flag it in Sent Items to follow up: a reply to it marks it complete	Contrassegnalo in Posta inviata per il completamento: una risposta lo segna come completato
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Non è stato possibile leggere la posta inviata da completare: una risposta non la segnerà come completata

@@ -44,9 +44,10 @@ pub(crate) use accounts::dav_address;
 pub use accounts::{AgeUnit, ArchiveRule, AutoArchive, Compacting, Compaction, FolderArchive, IDLE_AFTER_S};
 pub use accounts::{Changes, ImportState, Imports, TrustedCertificate};
 use changing::Batch;
+pub use changing::SentFollowUp;
 use changing::keys_by_account;
 #[cfg(test)]
-pub(crate) use changing::{MOVED_IN_MAX, MovedIn};
+pub(crate) use changing::{DraftFollowUp, MOVED_IN_MAX, MovedIn, ReplyWatch, sound_drafts, sound_watches};
 #[cfg(test)]
 pub(crate) use opening::source_lines;
 pub use opening::{BodyWork, PreparedBody, SOURCE_SHOWN, SourceView, Toward};
@@ -413,6 +414,10 @@ pub struct Session {
     /// Mail sent from here whose copy in Sent the rules for mail sent wait for (issue #202), by
     /// (account, "", Message-ID).
     pub(crate) sent_here: changing::MovedIn,
+    /// Mail sent with a follow-up flag, waiting for its copy in Sent, then a reply (issue #297).
+    pub(crate) reply_watches: Vec<changing::ReplyWatch>,
+    /// The follow-ups chosen for messages kept as drafts, by the draft's Message-ID (issue #297).
+    pub(crate) draft_follow_ups: Vec<changing::DraftFollowUp>,
     /// When mail was last moved (Unix seconds): its Undo waits for a server to have moved it.
     pub(crate) moved_at: i64,
     /// Mail moved or copied into a folder on this computer, waiting for its source (issue #82).
@@ -477,8 +482,8 @@ pub struct Session {
     pub(crate) free_busy: pim::FreeBusyKept,
     /// The groups found in messages' To, Cc and Bcc, and who's in them (issue #321).
     pub(crate) recipient_groups: writing::RecipientGroups,
-    /// The documents (`rules.json`, `snoozes.json`, `pending-marks.json`) that couldn't be read
-    /// at start: never saved over with what's shown or kept in their place.
+    /// The documents (`rules.json`, `snoozes.json`, `pending-marks.json`, `reply-watches.json`)
+    /// that couldn't be read at start: never saved over with what's shown or kept in their place.
     pub(crate) docs_unread: HashSet<&'static str>,
     /// Mail, Calendar, People, Tasks or Notes.
     pub module: pim::Module,

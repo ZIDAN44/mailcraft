@@ -2282,3 +2282,5 @@ count	occurrences	Terminen
 	No category	Keine Kategorie
 	{done} of {total} subtasks done	{done} von {total} Teilaufgaben erledigt
 	Open the message	Nachricht öffnen
+	Flag it in Sent Items to follow up: a reply to it marks it complete	In „Gesendete Elemente“ zur Nachverfolgung kennzeichnen: eine Antwort darauf markiert es als erledigt
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Die zur Nachverfolgung gesendeten E-Mails konnten nicht gelesen werden: eine Antwort darauf markiert sie nicht als erledigt

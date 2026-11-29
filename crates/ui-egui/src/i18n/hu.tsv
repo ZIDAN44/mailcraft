@@ -2282,3 +2282,5 @@ count	occurrences	előfordulás
 	No category	Nincs kategória
 	{done} of {total} subtasks done	{total} részfeladatból {done} kész
 	Open the message	Üzenet megnyitása
+	Flag it in Sent Items to follow up: a reply to it marks it complete	Megjelölés követésre az Elküldött elemek mappában: egy rá érkező válasz elvégzettként jelöli meg
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Nem sikerült beolvasni a követésre elküldött leveleket. Egy rájuk érkező válasz nem jelöli meg őket elvégzettként.

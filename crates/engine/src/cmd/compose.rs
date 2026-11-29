@@ -19,7 +19,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({ "kept": kept }))
         }),
         CommandSpec::new("compose.update", "Edit message", "Message", compose_update).leaves_body()
-            .params(r#"{"to"?: string, "cc"?: string, "bcc"?: string, "subject"?: string, "body"?: string, "marks"?: bool (the body uses **bold**, *italic*, - lists…), "account"?: string, "from"?: string (one of the account's addresses; "" for its own), "importance"?: "high"|"normal"|"low", "readReceipt"?: bool, "replyTo"?: string (where replies go), "sendAfter"?: number (Unix seconds: held in the Outbox until then; 0 sends at once)}"#)
+            .params(r#"{"to"?: string, "cc"?: string, "bcc"?: string, "subject"?: string, "body"?: string, "marks"?: bool (the body uses **bold**, *italic*, - lists…), "account"?: string, "from"?: string (one of the account's addresses; "" for its own), "importance"?: "high"|"normal"|"low", "readReceipt"?: bool, "replyTo"?: string (where replies go), "sendAfter"?: number (Unix seconds: held in the Outbox until then; 0 sends at once), "followUp"?: {"due": "today"|"tomorrow"|"thisWeek"|"nextWeek"|"none"|"YYYY-MM-DD", "reminder"?: "YYYY-MM-DDTHH:MM"|"none"} (its copy in Sent flagged so, until a reply) | false}"#)
             .when(has_compose),
         // Issue #321: a distribution group in To, Cc or Bcc, its people in its place.
         CommandSpec::new("compose.expandGroup", "Expand group", "Message", |s, v| {
@@ -150,6 +150,17 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
     };
     // The address another account writes its new mail from (issue #88).
     let new_mail_from = account.as_deref().and_then(|a| s.account(a)).map(|a| a.config.new_mail_from().to_string()).unwrap_or_default();
+    // Flagged to follow up once sent (issue #297), as Follow Up › a day flags a message.
+    let follow_up = match v.get("followUp") {
+        None => None,
+        Some(Value::Null | Value::Bool(false)) => Some(None),
+        Some(f @ Value::Object(_)) => {
+            let due = p::str(f, "due").map(|d| super::home::follow_up_day(s, d)).transpose()?.flatten();
+            let reminder = super::home::follow_up_reminder(s, f)?.flatten();
+            Some(Some(crate::SentFollowUp { due, reminder }))
+        }
+        Some(_) => return Err(CmdError::Params(r#"`followUp` is {"due": …, "reminder"?: …} or false"#.into())),
+    };
     let c = s.composing_mut()?;
     if c.sending {
         return Err(CmdError::Disabled("the message is being sent".into()));
@@ -191,6 +202,9 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
     }
     if let Some(at) = p::i64(v, "sendAfter") {
         c.send_after = (at > 0).then_some(at);
+    }
+    if let Some(f) = follow_up {
+        c.follow_up = f;
     }
     let id = c.id;
     // The signature follows the account it's sent from (issue #11), and the address.
