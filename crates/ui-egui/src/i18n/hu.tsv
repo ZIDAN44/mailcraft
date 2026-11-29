@@ -2290,3 +2290,4 @@ count	occurrences	előfordulás
 	Rooms can't be listed: {why}	A termek nem listázhatók: {why}
 	Your server lists no rooms	A kiszolgáló nem kínál termeket
 	{name} (equipment)	{name} (eszköz)
+	It's formatted on your server: changing its words here saves it as plain text.	A kiszolgálón formázva van: ha itt módosítja a szövegét, egyszerű szövegként menti a program.

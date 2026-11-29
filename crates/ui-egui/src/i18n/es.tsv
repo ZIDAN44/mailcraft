@@ -2290,3 +2290,4 @@ count	occurrences	repeticiones
 	Rooms can't be listed: {why}	No se pueden mostrar las salas: {why}
 	Your server lists no rooms	Su servidor no ofrece salas
 	{name} (equipment)	{name} (equipo)
+	It's formatted on your server: changing its words here saves it as plain text.	Tiene formato en tu servidor: si cambias aquí su texto, se guarda como texto sin formato.

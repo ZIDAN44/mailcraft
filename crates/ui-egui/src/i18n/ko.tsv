@@ -2289,3 +2289,4 @@ count	occurrences	회
 	Rooms can't be listed: {why}	회의실 목록을 가져올 수 없습니다: {why}
 	Your server lists no rooms	서버에 회의실이 없습니다
 	{name} (equipment)	{name} (장비)
+	It's formatted on your server: changing its words here saves it as plain text.	서버에서는 서식이 있습니다. 여기서 내용을 바꾸면 일반 텍스트로 저장됩니다.

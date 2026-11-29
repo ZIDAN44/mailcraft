@@ -296,7 +296,7 @@ fn automatic_replies(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<A
             setting_row(ui, t, true, RichText::new(&status).color(color), None, |ui| {
                 if ui.add_enabled(can_change, egui::Button::new(tl!("Change…"))).clicked() {
                     let current = match &a.vacation {
-                        VacationState::Loaded(v) => v.clone(),
+                        VacationState::Loaded(v) => (**v).clone(),
                         _ => Default::default(),
                     };
                     // Exchange keeps one reply for inside the organisation and one for outside.

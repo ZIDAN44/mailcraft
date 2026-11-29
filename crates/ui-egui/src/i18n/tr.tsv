@@ -2290,3 +2290,4 @@ count	occurrences	kez
 	Rooms can't be listed: {why}	Odalar listelenemiyor: {why}
 	Your server lists no rooms	Sunucunuz hiç oda sunmuyor
 	{name} (equipment)	{name} (ekipman)
+	It's formatted on your server: changing its words here saves it as plain text.	Sunucunuzda biçimlendirilmiş: metnini burada değiştirirseniz düz metin olarak kaydedilir.

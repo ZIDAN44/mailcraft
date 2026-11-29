@@ -29,7 +29,13 @@ impl Data {
                 json!({"accountId": ACCOUNT, "notUpdated": {"singleton": {"type": "invalidProperties", "description": "not allowed"}}}),
             );
         }
-        self.vacation = patch;
+        // A patch (RFC 8620 §5.3): the properties named, the others as they were.
+        if !self.vacation.is_object() {
+            self.vacation = json!({});
+        }
+        for (k, v) in patch.as_object().cloned().unwrap_or_default() {
+            self.vacation[k] = v;
+        }
         (name.into(), json!({"accountId": ACCOUNT, "updated": {"singleton": null}}))
     }
 

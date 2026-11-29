@@ -2303,3 +2303,4 @@ count	occurrences	повторений
 	Rooms can't be listed: {why}	Не удаётся получить список помещений: {why}
 	Your server lists no rooms	Ваш сервер не предлагает помещений
 	{name} (equipment)	{name} (оборудование)
+	It's formatted on your server: changing its words here saves it as plain text.	На сервере он отформатирован: если изменить здесь его текст, он сохранится как обычный текст.

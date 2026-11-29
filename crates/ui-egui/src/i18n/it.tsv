@@ -2289,3 +2289,4 @@ count	occurrences	ripetizioni
 	Rooms can't be listed: {why}	Impossibile elencare le sale: {why}
 	Your server lists no rooms	Il tuo server non elenca sale
 	{name} (equipment)	{name} (attrezzatura)
+	It's formatted on your server: changing its words here saves it as plain text.	È formattata sul tuo server: se ne cambi il testo qui, viene salvata come testo semplice.

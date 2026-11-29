@@ -29,7 +29,7 @@ pub use op::{FollowUpDay, Op};
 pub use progress::Work;
 pub use status::{FailureKind, LOCAL_CERTIFICATE, REMOTE_CERTIFICATE, SyncStatus, UntrustedCertificate};
 pub use transfer::{Transfer, TransferKind, TransferState};
-pub use vacation::{Vacation, is_day};
+pub use vacation::{Vacation, is_day, moment};
 
 /// A password in transit. Its `Debug` form is redacted so it never reaches a log.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -2304,3 +2304,4 @@ count	occurrences	opakovaní
 	Rooms can't be listed: {why}	Miestnosti sa nedajú zobraziť: {why}
 	Your server lists no rooms	Váš server neponúka žiadne miestnosti
 	{name} (equipment)	{name} (vybavenie)
+	It's formatted on your server: changing its words here saves it as plain text.	Na serveri je formátovaná: zmena jej textu tu ju uloží ako obyčajný text.

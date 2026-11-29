@@ -52,7 +52,7 @@ impl Session {
     }
 
     /// Change an account's automatic replies on the server.
-    pub fn set_vacation(&mut self, account: &str, v: Vacation) -> CmdResult {
+    pub fn set_vacation(&mut self, account: &str, mut v: Vacation) -> CmdResult {
         for d in [&v.from, &v.until].into_iter().flatten() {
             if !mailcraft_model::job::is_day(d) {
                 return Err(CmdError::Params(format!("`{d}` is not a date (YYYY-MM-DD)")));
@@ -69,6 +69,16 @@ impl Session {
         let a = self.account_mut(account).ok_or_else(|| CmdError::Params(format!("no account `{account}`")))?;
         if a.is_local() {
             return Err(CmdError::Params("this account has no mail server".into()));
+        }
+        // A day left as it was keeps the time the server has on it (issue #330: Outlook's
+        // "Friday 14:00" became all of Friday when saved here).
+        if let VacationState::Loaded(was) = &a.vacation {
+            if v.starts.is_none() && v.from.is_some() && v.from == was.from {
+                v.starts.clone_from(&was.starts);
+            }
+            if v.ends.is_none() && v.until.is_some() && v.until == was.until {
+                v.ends.clone_from(&was.ends);
+            }
         }
         a.vacation = VacationState::Loading;
         self.jobs.push(Job::SetVacation { account: account.to_string(), vacation: v });

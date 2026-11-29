@@ -97,7 +97,7 @@ pub enum VacationState {
     Unknown,
     /// Asked the server.
     Loading,
-    Loaded(Vacation),
+    Loaded(Box<Vacation>),
     /// The server offers none, or reading or changing them failed.
     Failed(String),
 }

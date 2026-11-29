@@ -3,6 +3,7 @@
 use super::*;
 
 mod archiving;
+mod automatic_replies;
 pub(super) mod compacting;
 mod fields_look;
 mod forms;

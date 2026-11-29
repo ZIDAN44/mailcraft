@@ -2290,3 +2290,4 @@ count	occurrences	Terminen
 	Rooms can't be listed: {why}	Räume können nicht aufgelistet werden: {why}
 	Your server lists no rooms	Ihr Server führt keine Räume
 	{name} (equipment)	{name} (Gerät)
+	It's formatted on your server: changing its words here saves it as plain text.	Sie ist auf Ihrem Server formatiert: Wenn Sie hier den Wortlaut ändern, wird sie als reiner Text gespeichert.

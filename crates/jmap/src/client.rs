@@ -374,34 +374,38 @@ impl<H: Http> Client<H> {
         if !self.vacation {
             return Err(Error::No("this server doesn't offer automatic replies".into()));
         }
+        Ok(vacation_of(&self.vacation_response().await?))
+    }
+
+    /// The server's `VacationResponse` singleton, as it has it.
+    async fn vacation_response(&self) -> Result<Value> {
         let r = self.call(&[CORE, VACATION], vec![("VacationResponse/get", json!({"accountId": self.account, "ids": ["singleton"]}))]).await?;
-        let v = list(r.first(), "list").first().cloned().unwrap_or(Value::Null);
-        let day =
-            |k: &str| v.get(k).and_then(Value::as_str).and_then(|d| d.get(..10)).filter(|d| mailcraft_model::job::is_day(d)).map(str::to_string);
-        Ok(mailcraft_model::job::Vacation {
-            enabled: v.get("isEnabled").and_then(Value::as_bool).unwrap_or(false),
-            subject: v.get("subject").and_then(Value::as_str).unwrap_or_default().to_string(),
-            text: v.get("textBody").and_then(Value::as_str).unwrap_or_default().to_string(),
-            from: day("fromDate"),
-            until: day("toDate"),
-            ..Default::default()
-        })
+        Ok(list(r.first(), "list").first().cloned().unwrap_or(Value::Null))
     }
 
     pub async fn set_vacation(&self, v: &mailcraft_model::job::Vacation) -> Result<()> {
         if !self.vacation {
             return Err(Error::No("this server doesn't offer automatic replies".into()));
         }
-        // Dates are whole days: from the start of the first to the end of the last.
-        let from = v.from.as_ref().map(|d| format!("{d}T00:00:00Z"));
-        let to = v.until.as_ref().map(|d| format!("{d}T23:59:59Z"));
-        let patch = json!({
+        // To the second when the moments are known (issue #330), else whole days: from the start
+        // of the first to the end of the last.
+        let bound = |exact: &Option<String>, day: &Option<String>, at: &str| match exact.as_deref().and_then(mailcraft_model::job::moment) {
+            Some(t) => Some(mailcraft_model::dates::utc_stamp(t)),
+            None => day.as_deref().filter(|d| mailcraft_model::job::is_day(d)).map(|d| format!("{d}T{at}Z")),
+        };
+        let mut patch = json!({
             "isEnabled": v.enabled,
             "subject": if v.subject.trim().is_empty() { Value::Null } else { Value::String(v.subject.clone()) },
-            "textBody": v.text,
-            "fromDate": from,
-            "toDate": to,
+            "fromDate": bound(&v.starts, &v.from, "00:00:00"),
+            "toDate": bound(&v.ends, &v.until, "23:59:59"),
         });
+        // Its words changed: the text alone, so a formatted copy of the old words isn't sent
+        // instead. Unchanged, the server's are left as they are, formatting and all (issue #330).
+        let now = vacation_of(&self.vacation_response().await?);
+        if now.text.trim() != v.text.trim() {
+            patch["textBody"] = json!(v.text);
+            patch["htmlBody"] = Value::Null;
+        }
         let r =
             self.call(&[CORE, VACATION], vec![("VacationResponse/set", json!({"accountId": self.account, "update": {"singleton": patch}}))]).await?;
         set_error(r.first(), "notUpdated")
@@ -477,5 +481,30 @@ impl<H: Http> Client<H> {
             );
         }
         Ok(out)
+    }
+}
+
+/// The automatic replies a `VacationResponse` holds: its moments to the second (issue #330), its
+/// text (the words of its HTML when it has no text), and whether it's formatted.
+fn vacation_of(v: &Value) -> mailcraft_model::job::Vacation {
+    let at = |k: &str| v.get(k).and_then(Value::as_str).and_then(crate::utc_date);
+    let (start, end) = (at("fromDate"), at("toDate"));
+    let day = |t: i64| mailcraft_model::dates::day_string(t.div_euclid(86_400));
+    let html = v.get("htmlBody").and_then(Value::as_str).filter(|h| !h.trim().is_empty());
+    // An empty text beside the HTML is none (the reply showed blank).
+    let text = match v.get("textBody").and_then(Value::as_str).filter(|t| !t.trim().is_empty() || html.is_none()) {
+        Some(t) => t.to_string(),
+        None => html.map(|h| mailcraft_mime::html_to_text(h).trim().to_string()).unwrap_or_default(),
+    };
+    mailcraft_model::job::Vacation {
+        enabled: v.get("isEnabled").and_then(Value::as_bool).unwrap_or(false),
+        subject: v.get("subject").and_then(Value::as_str).unwrap_or_default().to_string(),
+        text,
+        from: start.map(day),
+        until: end.map(day),
+        starts: start.map(mailcraft_model::dates::utc_stamp),
+        ends: end.map(mailcraft_model::dates::utc_stamp),
+        formatted: html.is_some(),
+        ..Default::default()
     }
 }

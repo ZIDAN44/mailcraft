@@ -355,6 +355,11 @@ impl Client {
 
     /// The automatic replies.
     pub fn vacation(&self) -> Result<mailcraft_model::job::Vacation> {
+        self.oof().map(|(v, ..)| v)
+    }
+
+    /// The automatic replies, and their two messages as the server keeps them (HTML).
+    fn oof(&self) -> Result<(mailcraft_model::job::Vacation, String, String)> {
         let doc = self.call(&format!(
             "<m:GetUserOofSettingsRequest><t:Mailbox><t:Address>{}</t:Address></t:Mailbox></m:GetUserOofSettingsRequest>",
             esc(&self.email)
@@ -364,43 +369,41 @@ impl Client {
         }
         let s = doc.find("OofSettings").ok_or_else(|| NetError::Protocol("no automatic reply settings".into()))?;
         let state = s.text_of("OofState").unwrap_or("Disabled");
-        let day = |name: &str, end: bool| -> Option<String> {
-            let t = s.find(name)?.text.clone();
-            let secs = jmap::utc_date(&t)?;
-            // The end is the moment after the last day.
-            let secs = if end { secs.saturating_sub(1) } else { secs };
-            Some(mailcraft_model::dates::day_string(secs.div_euclid(86_400)))
-        };
         let scheduled = state == "Scheduled";
-        let reply = |which: &str| {
-            let m = s.find(which).and_then(|r| r.child("Message")).map(|m| m.text.clone()).unwrap_or_default();
-            crate::exchange::reply_text(&m)
-        };
-        let (text, external) = (reply("InternalReply"), reply("ExternalReply"));
+        // To the second, as Outlook schedules them (issue #330); the end is the moment after.
+        let at = |name: &str| s.find(name).and_then(|e| jmap::utc_date(&e.text)).filter(|_| scheduled);
+        let (start, end) = (at("StartTime"), at("EndTime"));
+        let day = |t: i64| mailcraft_model::dates::day_string(t.div_euclid(86_400));
+        let message = |which: &str| s.find(which).and_then(|r| r.child("Message")).map(|m| m.text.clone()).unwrap_or_default();
+        let (inside, outside_html) = (message("InternalReply"), message("ExternalReply"));
+        let (text, external) = (crate::exchange::reply_text(&inside), crate::exchange::reply_text(&outside_html));
         let outside = match s.text_of("ExternalAudience").unwrap_or("All") {
             "None" => "none",
             "Known" => "known",
             _ => "",
         };
-        Ok(mailcraft_model::job::Vacation {
+        let v = mailcraft_model::job::Vacation {
             enabled: state != "Disabled",
             subject: String::new(),
             // Outside, the same unless it says something else (an empty one is the same).
             external: (!external.is_empty() && external != text).then_some(external),
             outside: outside.to_string(),
             text,
-            from: if scheduled { day("StartTime", false) } else { None },
-            until: if scheduled { day("EndTime", true) } else { None },
+            from: start.map(day),
+            until: end.map(|t| day(t.saturating_sub(1))),
+            starts: start.map(mailcraft_model::dates::utc_stamp),
+            ends: end.map(mailcraft_model::dates::utc_stamp),
+            formatted: crate::exchange::reply_formatted(&inside) || crate::exchange::reply_formatted(&outside_html),
             ..Default::default()
-        })
+        };
+        Ok((v, inside, outside_html))
     }
 
     pub fn set_vacation(&self, v: &mailcraft_model::job::Vacation) -> Result<()> {
-        let at = |day: &Option<String>, end: bool| -> Option<String> {
-            let d = day.as_deref().filter(|d| mailcraft_model::job::is_day(d))?;
-            Some(if end { format!("{d}T23:59:59Z") } else { format!("{d}T00:00:00Z") })
+        let bound = |exact: &Option<String>, day: &Option<String>, at: &str| {
+            crate::exchange::reply_bound(exact.as_deref(), day.as_deref(), at).map(mailcraft_model::dates::utc_stamp)
         };
-        let (start, end) = (at(&v.from, false), at(&v.until, true));
+        let (start, end) = (bound(&v.starts, &v.from, "00:00:00"), bound(&v.ends, &v.until, "23:59:59"));
         let state = match (v.enabled, start.is_some() || end.is_some()) {
             (false, _) => "Disabled",
             (true, true) => "Scheduled",
@@ -411,9 +414,14 @@ impl Client {
             start.unwrap_or_else(|| "2000-01-01T00:00:00Z".into()),
             end.unwrap_or_else(|| "2100-01-01T00:00:00Z".into())
         );
+        // The messages as the server keeps them now: their formatting stays while their words do
+        // (unread, nothing is written: they'd go as plain text). With no one outside answered and
+        // no reply for outside given, the server's stays (inside's was written over it).
+        let (_, inside, outside) = self.oof()?;
         // HTML, then escaped for the XML it goes in.
-        let text = esc(&crate::exchange::reply_html(&v.text));
-        let external = esc(&crate::exchange::reply_html(v.external_text()));
+        let text = esc(&crate::exchange::reply_kept(&inside, &v.text));
+        let external =
+            esc(&if v.outside == "none" && v.external.is_none() { outside } else { crate::exchange::reply_kept(&outside, v.external_text()) });
         let audience = match v.outside.as_str() {
             "none" => "None",
             "known" => "Known",

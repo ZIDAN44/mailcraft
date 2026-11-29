@@ -320,11 +320,11 @@ impl Session {
         let mut failed = None;
         if let Some(a) = self.account_mut(account) {
             a.vacation = match (vacation, error) {
-                (Some(v), None) => VacationState::Loaded(v),
+                (Some(v), None) => VacationState::Loaded(Box::new(v)),
                 (Some(v), Some(e)) => {
                     // Read back after a change that failed: show what the server has.
                     failed = Some(e);
-                    VacationState::Loaded(v)
+                    VacationState::Loaded(Box::new(v))
                 }
                 (None, e) => VacationState::Failed(e.unwrap_or_else(|| "this server doesn't offer automatic replies".into())),
             };

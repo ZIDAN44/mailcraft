@@ -2286,3 +2286,4 @@ count	occurrences	回
 	Rooms can't be listed: {why}	会議室を一覧表示できません: {why}
 	Your server lists no rooms	サーバーに会議室がありません
 	{name} (equipment)	{name} (備品)
+	It's formatted on your server: changing its words here saves it as plain text.	サーバーでは書式付きです。ここで文面を変えると、書式なしのテキストとして保存されます。

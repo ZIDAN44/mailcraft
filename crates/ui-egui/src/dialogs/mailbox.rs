@@ -33,6 +33,9 @@ pub struct VacationForm {
     /// changed there; and another program's filters run in place of MailCraft's.
     pub sent_by: Option<String>,
     pub instead: Option<String>,
+    /// Exchange and JMAP (issue #330): a reply the server keeps formatted, kept so while its
+    /// words aren't changed here.
+    pub formatted: bool,
     pub error: Option<String>,
 }
 
@@ -171,6 +174,10 @@ fn form(ui: &mut Ui, f: &mut VacationForm, order: mailcraft_engine::model::dates
         }
         label_over(ui, &Tokens::of(ui), "Message");
         ui.add(crate::widgets::text_area(&mut f.text).hint_text(tl!("I'm away until…")).desired_rows(rows).desired_width(f32::INFINITY));
+        if f.formatted {
+            let note = tl!("It's formatted on your server: changing its words here saves it as plain text.");
+            ui.add(egui::Label::new(RichText::new(note).color(t.dim).small()).wrap());
+        }
         // Exchange: who outside the organisation gets a reply, and which (Outlook's two tabs).
         if f.exchange {
             ui.add_space(6.0);

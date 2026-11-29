@@ -2298,3 +2298,4 @@ count	occurrences	次
 	Rooms can't be listed: {why}	無法列出會議室：{why}
 	Your server lists no rooms	您的伺服器未列出會議室
 	{name} (equipment)	{name}（設備）
+	It's formatted on your server: changing its words here saves it as plain text.	它在你的伺服器上帶有格式：在此變更文字會將其儲存為純文字。

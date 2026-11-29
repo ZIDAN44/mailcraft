@@ -4,6 +4,7 @@ use super::*;
 
 mod archiving;
 mod auto_archive;
+mod automatic_replies;
 mod beside;
 mod calendar_only;
 mod compacting;
