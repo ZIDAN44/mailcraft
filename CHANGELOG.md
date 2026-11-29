@@ -33,6 +33,7 @@ on GitHub.
 - In **Rules**, an Exchange mailbox's rules made in Outlook can be turned on or off, moved, edited (those MailCraft can say) and deleted, and **New rule on the server…** is beside the account's heading, over its rules (#214): each rule said it could be changed here, but every button was off until a box over them was ticked, and **New rule on the server…** came after the last rule. The first change asks once, as it removes Outlook's own copy of the rules for good, with the rules Outlook keeps turned off or runs only on its computer. Those were never on the server, which is why they weren't listed; the list now says so.
 - The calendar no longer flickers without end between colleagues' free/busy times and none: a meeting's **Scheduling Assistant** asking for the same people on another day took the calendar's answer each time, and the calendar took it back, until MailCraft was restarted. Each keeps its own now (#322).
 - In the To-Do Bar's **Appointments**, every title starts at the same place, the times and lengths before them a column as wide as the widest: a title beside a short length ("2 h") started further left than those beside "30 min" (#315).
+- A click on the To-Do Bar's line between **Appointments** and **Tasks** leaves nothing behind: it left the line lit and the pointer an up-down arrow wherever it went, until something else was clicked. The arrow shows over the line and while it's dragged; from the keyboard, **Tab** reaches the line and **Up** and **Down** move it (#319).
 
 ## 0.43.0 - 2026-11-28
 

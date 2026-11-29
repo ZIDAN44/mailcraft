@@ -394,9 +394,11 @@ fn the_line_between_appointments_and_tasks_is_dragged() {
     // Kept with the settings.
     let kept: mailcraft_engine::Prefs = serde_json::from_value(serde_json::to_value(&a.session.prefs).unwrap()).unwrap();
     assert_eq!(kept.todo_bar.split, split);
-    // From the keyboard: a click puts it on the line, Up moves it up a step.
-    let line = egui::pos2(moved.center().x + 60.0, moved.min.y - 8.0);
-    click(&ctx, &mut a, line);
+    // From the keyboard: Shift+Tab from the new task's box reaches the line, Up moves it up a
+    // step.
+    let field = in_bar(&ctx, &mut a, "Type a new task", edge);
+    click(&ctx, &mut a, field.center());
+    frame(&ctx, &mut a, vec![key(Key::Tab, Modifiers::SHIFT)]);
     frame(&ctx, &mut a, vec![Event::Key { key: egui::Key::ArrowUp, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
     settle(&ctx, &mut a);
     assert_eq!(a.session.prefs.todo_bar.split, split - 5);
@@ -404,6 +406,58 @@ fn the_line_between_appointments_and_tasks_is_dragged() {
     a.run("view.todoBar", json!({"split": 99}));
     assert_eq!(a.session.prefs.todo_bar.split, 85);
     assert!(a.session.prefs.todo_bar.appointments && a.session.prefs.todo_bar.tasks, "a split alone leaves the parts as they are");
+}
+
+/// The colour a frame draws the line between the appointments and the tasks in: the one line
+/// across the bar past `edge`.
+fn line_colour(out: &egui::FullOutput, edge: f32) -> egui::Color32 {
+    let across = out.shapes.iter().filter_map(|s| match &s.shape {
+        egui::Shape::LineSegment { points, stroke } if points[0].x >= edge && (points[0].y - points[1].y).abs() < 0.5 => Some(stroke.color),
+        _ => None,
+    });
+    let all: Vec<egui::Color32> = across.collect();
+    assert_eq!(all.len(), 1, "one line across the bar: {all:?}");
+    all[0]
+}
+
+/// Issue #319: the line between the appointments and the tasks, clicked without a drag, isn't
+/// left lit, nor the pointer left as the one for resizing: the up-down pointer is there only
+/// while the pointer is over the line. Reached from the keyboard, it's lit while it has it.
+#[test]
+fn a_click_on_the_line_leaves_nothing_behind() {
+    let (mut a, _) = app("todo-bar-split-click");
+    let ctx = egui::Context::default();
+    a.run("view.todoBar", json!({"width": 320}));
+    a.run("view.todoBar", json!({}));
+    settle(&ctx, &mut a);
+    let edge = SIZE.x - 320.0;
+    let accent = a.ui.tokens.accent;
+    let tasks = in_bar(&ctx, &mut a, "Tasks", edge);
+    let line = egui::pos2(tasks.center().x + 60.0, tasks.min.y - 8.0);
+    let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
+    assert_ne!(line_colour(&out, edge), accent, "at rest");
+    // Over it: the up-down pointer, and the line lit.
+    sized_frame(&ctx, &mut a, SIZE, vec![Event::PointerMoved(line)]);
+    let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
+    assert_eq!(out.platform_output.cursor_icon, egui::CursorIcon::ResizeVertical);
+    assert_eq!(line_colour(&out, edge), accent, "lit under the pointer");
+    // Clicked, then the pointer elsewhere: neither.
+    click(&ctx, &mut a, line);
+    let away = egui::pos2(edge - 300.0, 400.0);
+    frame(&ctx, &mut a, vec![Event::PointerMoved(away)]);
+    let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
+    assert_eq!(out.platform_output.cursor_icon, egui::CursorIcon::Default, "the pointer away from the line");
+    assert_ne!(line_colour(&out, edge), accent, "the line isn't left lit");
+    assert_eq!(a.session.prefs.todo_bar.split, 50, "a click alone moves nothing");
+    // From the keyboard (Shift+Tab from the new task's box): lit while it has the keyboard, the
+    // pointer left as it is.
+    let field = in_bar(&ctx, &mut a, "Type a new task", edge);
+    click(&ctx, &mut a, field.center());
+    frame(&ctx, &mut a, vec![Event::PointerMoved(away)]);
+    frame(&ctx, &mut a, vec![key(Key::Tab, Modifiers::SHIFT)]);
+    let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
+    assert_eq!(line_colour(&out, edge), accent, "lit with the keyboard on it");
+    assert_eq!(out.platform_output.cursor_icon, egui::CursorIcon::Default);
 }
 
 /// Issue #195: each appointment says how long it is under its time, and one starting within the

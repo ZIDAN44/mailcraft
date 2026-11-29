@@ -98,20 +98,20 @@ const SPLIT_LINE: f32 = 10.0;
 
 /// The line between the appointments and the tasks (issue #196), as Outlook's: dragged up or
 /// down, it gives either more room, and stays where it's let go (`view.todoBar`'s `split`, `kept`
-/// now); with the keyboard, Up and Down move it. `top` is where the appointments start, `room`
+/// now); reached with Tab, Up and Down move it. `top` is where the appointments start, `room`
 /// the height the two share.
 fn split_line(ui: &mut Ui, t: &Tokens, (top, room): (f32, f32), kept: u8, st: &mut UiState, acts: &mut Vec<Action>) {
     let (least, most) = (f32::from(*mailcraft_engine::TODO_BAR_SPLIT.start()) / 100.0, f32::from(*mailcraft_engine::TODO_BAR_SPLIT.end()) / 100.0);
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), SPLIT_LINE), Sense::click_and_drag());
     widgets::named(ui, &resp, tl!("Line between the appointments and the tasks"), true, None);
-    // A click puts the keyboard on it, for Up and Down.
-    if resp.clicked() || resp.drag_started() {
-        resp.request_focus();
-    }
-    let active = resp.hovered() || resp.dragged() || resp.has_focus();
-    if active {
+    // The up-down pointer only over the line or while it's dragged, and the keyboard not put on
+    // it by a click (issue #319: a click left it lit, and the pointer a resizing one wherever it
+    // went, for as long as the line had the keyboard).
+    let pointed = resp.hovered() || resp.dragged();
+    if pointed {
         ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
     }
+    let active = pointed || resp.has_focus();
     let y = rect.center().y;
     let stroke = egui::Stroke::new(if active { 2.0 } else { 1.0 }, if active { t.accent } else { t.border });
     ui.painter().line_segment([pos2(rect.min.x, y), pos2(rect.max.x, y)], stroke);
