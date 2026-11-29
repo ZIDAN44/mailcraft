@@ -121,16 +121,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     let t = st.tokens;
     let Some(mut b) = st.backstage.take() else { return };
     let mut close = false;
-    // As wide as its longest name in the language shown (bold, as the page open is), within
-    // reason: "Enregistrer les pièces jointes" was cut at the rail's edge; Options' parts too
-    // ("Datenschutz und Sicherheit").
-    let longest = RAIL_LABELS
-        .iter()
-        .copied()
-        .chain(options::Section::ALL.iter().map(|s| s.label()))
-        .map(|l| ui.painter().layout_no_wrap(tl!(l).to_string(), theme::semibold(crate::sizes::BODY), t.text).size().x)
-        .fold(0.0, f32::max);
-    let rail = (longest + 46.0 + 14.0).clamp(200.0, 280.0);
+    let rail = rail_width(ui, &t);
     egui::Panel::left("backstage-rail").exact_size(rail).frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(0, 10))).show(
         ui,
         |ui| {
@@ -217,6 +208,43 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     }
 }
 
+/// The rail is at least this wide.
+const RAIL_LEAST: f32 = 200.0;
+/// And at most this, however long its names.
+const RAIL_MOST: f32 = 360.0;
+/// What the rail leaves the page beside it, at least, in a narrow window.
+const PAGE_LEAST: f32 = 440.0;
+/// Where a name starts in the rail, from its edge (after the icon), and the room after it.
+const NAME_AT: f32 = 46.0;
+const NAME_AFTER: f32 = 14.0;
+
+/// The rail's width: as wide as its longest name in the language shown (bold, as the page open
+/// is), as far as the window leaves room. "Enregistrer les pièces jointes" was cut at its edge,
+/// then Options' parts ("Datenschutz und Sicherheit"); in Russian "Конфиденциальность и
+/// безопасность" still was at the 280 points it went to (issue #340).
+fn rail_width(ui: &Ui, t: &Tokens) -> f32 {
+    let longest = RAIL_LABELS
+        .iter()
+        .copied()
+        .chain(options::Section::ALL.iter().map(|s| s.label()))
+        .map(|l| ui.painter().layout_no_wrap(tl!(l).to_string(), theme::semibold(crate::sizes::BODY), t.text).size().x)
+        .fold(0.0, f32::max);
+    let most = (ui.available_width() - PAGE_LEAST).clamp(RAIL_LEAST, RAIL_MOST);
+    // A point over: a name as wide as its room, to the last fraction, was cut short to "…".
+    (longest.ceil() + 1.0 + NAME_AT + NAME_AFTER).clamp(RAIL_LEAST, most)
+}
+
+/// A rail row's name, from after its icon: on one line, ending in "…" where the rail is too
+/// narrow for it, the whole of it then on hover (a screen reader is told it whole by the row).
+/// It ran past the rail's edge, cut mid-letter (issue #340).
+fn rail_name(ui: &Ui, row: egui::Rect, resp: egui::Response, label: &str, font: egui::FontId, color: egui::Color32) -> egui::Response {
+    let at = row.left() + NAME_AT;
+    let galley = crate::widgets::one_line(ui, label, font, color, row.right() - NAME_AFTER - at);
+    let elided = galley.elided;
+    ui.painter().galley(egui::pos2(at, row.center().y - galley.size().y / 2.0), galley, color);
+    if elided { resp.on_hover_text(label) } else { resp }
+}
+
 fn rail_item(ui: &mut Ui, t: &Tokens, icon: Icon, label: &str, on: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
     crate::widgets::named(ui, &resp, tl!(label), true, Some(on));
@@ -244,14 +272,8 @@ fn rail_item(ui: &mut Ui, t: &Tokens, icon: Icon, label: &str, on: bool) -> egui
             t.faint
         },
     );
-    ui.painter().text(
-        r.left_center() + vec2(46.0, 0.0),
-        egui::Align2::LEFT_CENTER,
-        tl!(label),
-        if on { theme::semibold(crate::sizes::BODY) } else { theme::regular(crate::sizes::BODY) },
-        if enabled { t.text } else { t.faint },
-    );
-    resp
+    let font = if on { theme::semibold(crate::sizes::BODY) } else { theme::regular(crate::sizes::BODY) };
+    rail_name(ui, r, resp, tl!(label), font, if enabled { t.text } else { t.faint })
 }
 
 /// A thin line between the rail's groups, set in from its edges.
@@ -270,14 +292,8 @@ fn rail_sub_item(ui: &mut Ui, t: &Tokens, label: &str, on: bool) -> egui::Respon
     if on || resp.hovered() {
         ui.painter().rect_filled(inner, f32::from(crate::sizes::CONTROL_RADIUS), if on { t.accent_soft } else { t.hover_row });
     }
-    ui.painter().text(
-        r.left_center() + vec2(46.0, 0.0),
-        egui::Align2::LEFT_CENTER,
-        tl!(label),
-        if on { theme::semibold(crate::sizes::BODY) } else { theme::regular(crate::sizes::BODY) },
-        if on { t.text } else { t.dim },
-    );
-    resp
+    let font = if on { theme::semibold(crate::sizes::BODY) } else { theme::regular(crate::sizes::BODY) };
+    rail_name(ui, r, resp, tl!(label), font, if on { t.text } else { t.dim })
 }
 
 fn heading(ui: &mut Ui, t: &Tokens, text: &str) {

@@ -114,3 +114,74 @@ fn the_work_days_read_from_the_weeks_first_day() {
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// Issue #340: Options' parts are named whole in the rail, in every language, where the window
+/// has room ("Конфиденциальность и безопасность" ran past its edge, cut mid-letter). In the
+/// smallest window a name that still can't fit ends in "…" inside the rail, and a screen reader
+/// is told it whole.
+#[test]
+fn options_parts_are_named_whole_in_the_rail() {
+    use crate::tests::*;
+    // One window, its language and size changed (an app each took a minute on a busy computer).
+    let (mut a, _) = app("rail-names");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.act(crate::Action::Backstage(Page::Options));
+    for lang in crate::i18n::Lang::all() {
+        for size in [egui::vec2(1280.0, 800.0), crate::MIN_WINDOW_SIZE] {
+            let code = lang.code();
+            a.ui.language = code.into();
+            for _ in 0..3 {
+                let _ = sized_frame(&ctx, &mut a, size, vec![]);
+            }
+            let told = named(&ctx, &mut a, size);
+            let out = sized_frame(&ctx, &mut a, size, vec![]);
+            for section in options::Section::ALL {
+                let name = tl!(section.label());
+                // The rail's, the leftmost: a page's heading or a card's title may say it too.
+                let shown = out
+                    .shapes
+                    .iter()
+                    .filter_map(|s| match &s.shape {
+                        egui::Shape::Text(t) if t.galley.job.text == name => Some((t, s.clip_rect)),
+                        _ => None,
+                    })
+                    .min_by(|x, y| x.0.pos.x.total_cmp(&y.0.pos.x));
+                let (t, clip) = shown.unwrap_or_else(|| panic!("{code}: {name} not in the rail"));
+                let glyphs = || t.galley.rows.iter().flat_map(|r| r.row.glyphs.iter().map(move |g| (t.pos.x + r.pos.x + g.max_x(), g.chr)));
+                let right = glyphs().map(|(x, _)| x).fold(f32::NEG_INFINITY, f32::max);
+                assert!(right <= clip.max.x + 0.5, "{code} at {size:?}: {name} cut at the rail's edge ({right} past {})", clip.max.x);
+                let cut = glyphs().last().is_some_and(|(_, c)| c == '…');
+                assert!(size.x < 1280.0 || !cut, "{code}: {name} cut short where there's room");
+                assert!(told.iter().any(|n| n.label.as_deref() == Some(name)), "{code}: {name} told whole to a screen reader");
+            }
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// Issue #340: a rail name too long for it ends in "…" inside it, and shows whole on hover.
+#[test]
+fn a_rail_name_cut_short_is_whole_on_hover() {
+    let t = Tokens::light();
+    let ctx = egui::Context::default();
+    let long = "Конфиденциальность и безопасность";
+    let at = egui::pos2(60.0, 15.0);
+    let mut drawn = Vec::new();
+    // The pointer comes and rests: a tooltip waits a moment.
+    for i in 0..8 {
+        let events = if i == 1 { vec![egui::Event::PointerMoved(at)] } else { vec![] };
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(400.0, 300.0));
+        let input = egui::RawInput { screen_rect: Some(screen), events, time: Some(f64::from(i) * 0.25), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| {
+            egui::Panel::left("rail").exact_size(150.0).frame(egui::Frame::new()).show(ui, |ui| {
+                let _ = rail_sub_item(ui, &t, long, false);
+            });
+        });
+        out.textures_delta.clear();
+        drawn = crate::tests::texts_in(&out.shapes);
+    }
+    let row = drawn.iter().find(|d| d.text == long && d.rect.top() < 30.0).expect("the name in its row");
+    assert!(row.ink.max.x <= 150.0, "inside the rail: {:?}", row.ink);
+    assert!(drawn.iter().any(|d| d.text == long && d.rect.top() >= 30.0), "whole on hover: {drawn:?}");
+}

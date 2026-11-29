@@ -40,6 +40,7 @@ on GitHub.
 - On a Mac, MailCraft's window stretched to fill the screen (not full screen) opens again as it was left: it came back 20 points short at the right and bottom, as macOS opens a window that size smaller (#316).
 - A message is shown and printed in the fonts it was written in, where your computer has them: one you wrote in a font, in **Drafts** and **Sent**, and mail from others too. The reading pane and print showed every message in MailCraft's own font, though the message went in yours (#323).
 - In **File › Options › Calendar**, the **Work days** go from Monday to Sunday again, from where the language starts its lines: since 0.43 they read Sunday to Monday from the left (#339).
+- On the File page, the rail is as wide as its longest name in every language, as far as the window leaves room: in Russian, Options' *Конфиденциальность и безопасность* was cut off at its edge. A name that still doesn't fit ends in "…" and shows whole when pointed at (#340).
 
 ## 0.43.0 - 2026-11-28
 
