@@ -122,68 +122,68 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     let Some(mut b) = st.backstage.take() else { return };
     let mut close = false;
     let rail = rail_width(ui, &t);
-    egui::Panel::left("backstage-rail").exact_size(rail).frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(0, 10))).show(
-        ui,
-        |ui| {
-            // It scrolls in a short window: Options' parts under it took the rest past the
-            // window's bottom, out of reach (About, Exit and the last parts, at the smallest).
-            egui::ScrollArea::vertical().id_salt("backstage-rail").auto_shrink(false).show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                let r = rail_item(ui, &t, Icon::Back, "Back", false);
-                if r.clicked() {
+    // Where the interface's lines start, as the folder pane is: the right in Arabic and Hebrew
+    // (it stayed at the left there, its names against its left edge).
+    let side = if crate::i18n::current().rtl() { egui::Panel::right("backstage-rail") } else { egui::Panel::left("backstage-rail") };
+    side.exact_size(rail).frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(0, 10))).show(ui, |ui| {
+        // It scrolls in a short window: Options' parts under it took the rest past the
+        // window's bottom, out of reach (About, Exit and the last parts, at the smallest).
+        egui::ScrollArea::vertical().id_salt("backstage-rail").auto_shrink(false).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            let r = rail_item(ui, &t, Icon::Back, "Back", false);
+            if r.clicked() {
+                close = true;
+            }
+            // Its groups apart by a line (by space alone, they ran together).
+            rail_divider(ui, &t);
+            for (page, icon, label) in [(Page::Info, Icon::Info, "Info"), (Page::Open, Icon::Folder, "Open & Export")] {
+                if rail_item(ui, &t, icon, label, b.page == page).clicked() {
+                    b.page = page;
+                }
+            }
+            // The open message, as Outlook's File › Save As, Save Attachments and Print.
+            rail_divider(ui, &t);
+            let open = s.reading.as_ref().and_then(|r| r.parsed.as_ref());
+            let attachments = open.is_some_and(|p| !p.attachments.is_empty());
+            for (icon, label, on, action) in [
+                (Icon::File, "Save as", open.is_some(), Action::SaveMessage),
+                (Icon::Attach, "Save attachments", attachments, Action::SaveAll),
+                (Icon::Print, "Print", open.is_some(), Action::Print),
+            ] {
+                let r = ui.add_enabled_ui(on, |ui| rail_item(ui, &t, icon, label, false)).inner;
+                if on && r.clicked() {
+                    acts.push(action);
                     close = true;
                 }
-                // Its groups apart by a line (by space alone, they ran together).
-                rail_divider(ui, &t);
-                for (page, icon, label) in [(Page::Info, Icon::Info, "Info"), (Page::Open, Icon::Folder, "Open & Export")] {
-                    if rail_item(ui, &t, icon, label, b.page == page).clicked() {
-                        b.page = page;
-                    }
+            }
+            rail_divider(ui, &t);
+            for (page, icon, label) in [(Page::Options, Icon::Gear, "Options"), (Page::About, Icon::Unread, "About")] {
+                if rail_item(ui, &t, icon, label, b.page == page).clicked() {
+                    b.page = page;
                 }
-                // The open message, as Outlook's File › Save As, Save Attachments and Print.
-                rail_divider(ui, &t);
-                let open = s.reading.as_ref().and_then(|r| r.parsed.as_ref());
-                let attachments = open.is_some_and(|p| !p.attachments.is_empty());
-                for (icon, label, on, action) in [
-                    (Icon::File, "Save as", open.is_some(), Action::SaveMessage),
-                    (Icon::Attach, "Save attachments", attachments, Action::SaveAll),
-                    (Icon::Print, "Print", open.is_some(), Action::Print),
-                ] {
-                    let r = ui.add_enabled_ui(on, |ui| rail_item(ui, &t, icon, label, false)).inner;
-                    if on && r.clicked() {
-                        acts.push(action);
-                        close = true;
-                    }
-                }
-                rail_divider(ui, &t);
-                for (page, icon, label) in [(Page::Options, Icon::Gear, "Options"), (Page::About, Icon::Unread, "About")] {
-                    if rail_item(ui, &t, icon, label, b.page == page).clicked() {
-                        b.page = page;
-                    }
-                    // Options' parts under it, while it's open.
-                    if page == Page::Options && b.page == Page::Options {
-                        for section in options::Section::ALL {
-                            let on = b.section == section && b.find.trim().is_empty();
-                            if rail_sub_item(ui, &t, section.label(), on).clicked() {
-                                b.section = section;
-                                b.find.clear();
-                            }
+                // Options' parts under it, while it's open.
+                if page == Page::Options && b.page == Page::Options {
+                    for section in options::Section::ALL {
+                        let on = b.section == section && b.find.trim().is_empty();
+                        if rail_sub_item(ui, &t, section.label(), on).clicked() {
+                            b.section = section;
+                            b.find.clear();
                         }
                     }
                 }
-                // Close MailCraft (the desktop app; a browser tab is closed by the browser): apart from
-                // the pages (it sat with Options and About).
-                if st.has_files {
-                    rail_divider(ui, &t);
-                }
-                if st.has_files && rail_item(ui, &t, Icon::Close, "Exit", false).clicked() {
-                    // Exit ends MailCraft, where closing the window only hides it (issue #67).
-                    st.quit_wanted = true;
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-                }
-            });
-        },
-    );
+            }
+            // Close MailCraft (the desktop app; a browser tab is closed by the browser): apart from
+            // the pages (it sat with Options and About).
+            if st.has_files {
+                rail_divider(ui, &t);
+            }
+            if st.has_files && rail_item(ui, &t, Icon::Close, "Exit", false).clicked() {
+                // Exit ends MailCraft, where closing the window only hides it (issue #67).
+                st.quit_wanted = true;
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        });
+    });
     egui::CentralPanel::default().frame(egui::Frame::new().fill(t.bg)).show(ui, |ui| {
         egui::ScrollArea::vertical().auto_shrink(false).id_salt("backstage").show(ui, |ui| {
             egui::Frame::new().inner_margin(Margin { left: 36, right: 36, top: 24, bottom: 32 }).show(ui, |ui| {
@@ -240,12 +240,13 @@ fn rail_width(ui: &Ui, t: &Tokens) -> f32 {
 
 /// A rail row's name, from after its icon: on one line, ending in "…" where the rail is too
 /// narrow for it, the whole of it then on hover (a screen reader is told it whole by the row).
-/// It ran past the rail's edge, cut mid-letter (issue #340).
+/// It ran past the rail's edge, cut mid-letter (issue #340). Right to left, from the row's right.
 fn rail_name(ui: &Ui, row: egui::Rect, resp: egui::Response, label: &str, font: egui::FontId, color: egui::Color32) -> egui::Response {
     let at = row.left() + NAME_AT;
     let galley = crate::widgets::one_line(ui, label, font, color, row.right() - NAME_AFTER - at);
     let elided = galley.elided;
-    ui.painter().galley(egui::pos2(at, row.center().y - galley.size().y / 2.0), galley, color);
+    let x = crate::bidi::Mirror::new(row).start(at, galley.size().x);
+    ui.painter().galley(egui::pos2(x, row.center().y - galley.size().y / 2.0), galley, color);
     if elided { resp.on_hover_text(label) } else { resp }
 }
 
@@ -258,11 +259,13 @@ fn rail_item(ui: &mut Ui, t: &Tokens, icon: Icon, label: &str, on: bool) -> egui
     if on || resp.hovered() {
         ui.painter().rect_filled(inner, f32::from(crate::sizes::CONTROL_RADIUS), if on { t.accent_soft } else { t.hover_row });
     }
+    // Right to left, the bar and the icon at the row's right.
+    let m = crate::bidi::Mirror::new(r);
     if on {
         let bar = egui::Rect::from_center_size(egui::pos2(inner.left() + 2.0, inner.center().y), vec2(3.0, 16.0));
-        ui.painter().rect_filled(bar, 1.5, t.accent);
+        ui.painter().rect_filled(m.rect(bar), 1.5, t.accent);
     }
-    let ir = egui::Rect::from_center_size(r.left_center() + vec2(26.0, 0.0), vec2(18.0, 18.0));
+    let ir = m.rect(egui::Rect::from_center_size(r.left_center() + vec2(26.0, 0.0), vec2(18.0, 18.0)));
     let enabled = ui.is_enabled();
     icons::paint(
         ui.painter(),

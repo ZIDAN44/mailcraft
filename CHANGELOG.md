@@ -42,6 +42,7 @@ on GitHub.
 - In **File › Options › Calendar**, the **Work days** go from Monday to Sunday again, from where the language starts its lines: since 0.43 they read Sunday to Monday from the left (#339).
 - On the File page, the rail is as wide as its longest name in every language, as far as the window leaves room: in Russian, Options' *Конфиденциальность и безопасность* was cut off at its edge. A name that still doesn't fit ends in "…" and shows whole when pointed at (#340).
 - On the File page, the rail scrolls in a short window: with Options open, **About**, **Exit** and Options' last parts were past the window's bottom, out of reach.
+- In Arabic and Hebrew, the File page's rail is at the window's right, its icons and names from its right edge, as the folder pane is: it stayed at the left, its names against its left edge.
 
 ## 0.43.0 - 2026-11-28
 

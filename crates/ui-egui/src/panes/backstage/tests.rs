@@ -138,7 +138,9 @@ fn options_parts_are_named_whole_in_the_rail() {
             let out = sized_frame(&ctx, &mut a, size, vec![]);
             for section in options::Section::ALL {
                 let name = tl!(section.label());
-                // The rail's, the leftmost: a page's heading or a card's title may say it too.
+                // The rail's, nearest the side it's on (the right, right to left): a page's
+                // heading or a card's title may say it too.
+                let side = |x: f32| if lang.rtl() { -x } else { x };
                 let shown = out
                     .shapes
                     .iter()
@@ -146,11 +148,12 @@ fn options_parts_are_named_whole_in_the_rail() {
                         egui::Shape::Text(t) if t.galley.job.text == name => Some((t, s.clip_rect)),
                         _ => None,
                     })
-                    .min_by(|x, y| x.0.pos.x.total_cmp(&y.0.pos.x));
+                    .min_by(|x, y| side(x.0.pos.x).total_cmp(&side(y.0.pos.x)));
                 let (t, clip) = shown.unwrap_or_else(|| panic!("{code}: {name} not in the rail"));
                 let glyphs = || t.galley.rows.iter().flat_map(|r| r.row.glyphs.iter().map(move |g| (t.pos.x + r.pos.x + g.max_x(), g.chr)));
                 let right = glyphs().map(|(x, _)| x).fold(f32::NEG_INFINITY, f32::max);
                 assert!(right <= clip.max.x + 0.5, "{code} at {size:?}: {name} cut at the rail's edge ({right} past {})", clip.max.x);
+                assert!(t.pos.x >= clip.min.x - 0.5, "{code} at {size:?}: {name} cut at the rail's edge ({} before {})", t.pos.x, clip.min.x);
                 let cut = glyphs().last().is_some_and(|(_, c)| c == '…');
                 assert!(size.x < 1280.0 || !cut, "{code}: {name} cut short where there's room");
                 assert!(told.iter().any(|n| n.label.as_deref() == Some(name)), "{code}: {name} told whole to a screen reader");
@@ -184,6 +187,35 @@ fn a_rail_name_cut_short_is_whole_on_hover() {
     let row = drawn.iter().find(|d| d.text == long && d.rect.top() < 30.0).expect("the name in its row");
     assert!(row.ink.max.x <= 150.0, "inside the rail: {:?}", row.ink);
     assert!(drawn.iter().any(|d| d.text == long && d.rect.top() >= 30.0), "whole on hover: {drawn:?}");
+}
+
+/// In Arabic and Hebrew the rail is at the window's right, as the folder pane is, each icon and
+/// name from its right edge (it stayed at the left, its names against its left edge).
+#[test]
+fn the_rail_is_at_the_right_right_to_left() {
+    use crate::tests::*;
+    let (mut a, _) = app("rail-rtl");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.act(crate::Action::Backstage(Page::Options));
+    let size = egui::vec2(1280.0, 800.0);
+    for (code, rtl) in [("en", false), ("he", true), ("ar", true)] {
+        a.ui.language = code.into();
+        for _ in 0..3 {
+            let _ = sized_frame(&ctx, &mut a, size, vec![]);
+        }
+        let name = tl!("Options");
+        let row = named(&ctx, &mut a, size).into_iter().find(|n| n.name() == Some(name)).and_then(|n| n.rect).expect("Options in the rail");
+        let drawn = drawn_text(&ctx, &mut a, size);
+        let text = drawn.iter().filter(|d| d.text == name && row.contains(d.rect.center())).map(|d| d.rect).next().expect("its name");
+        if rtl {
+            assert!((row.right() - size.x).abs() < 0.5, "{code}: the rail against the right: {row:?}");
+            assert!((row.right() - text.right() - 46.0).abs() < 1.0, "{code}: the name from the row's right: {text:?} in {row:?}");
+        } else {
+            assert!(row.left().abs() < 0.5 && (text.left() - row.left() - 46.0).abs() < 1.0, "{code}: {text:?} in {row:?}");
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
 }
 
 /// In the smallest window, with Options' parts open under it, the rail scrolls to its last row:
