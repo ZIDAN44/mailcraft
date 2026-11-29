@@ -109,3 +109,31 @@ fn real_ews_changes_go_as_what_changed() {
         std::panic::resume_unwind(e);
     }
 }
+
+/// Issue #144: a meeting the user organizes, with them on its guest list (as Outlook lists the
+/// organizer), comes accepted for them: grommunio gives that place no answer at all, and it was
+/// drawn as one waiting for their answer ("No answer yet", tentative), though the meeting is
+/// theirs.
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_the_organizers_own_meeting_is_accepted() {
+    let Some((url, user, password)) = server() else {
+        eprintln!("MAILCRAFT_REAL_EWS not set: skipped");
+        return;
+    };
+    let c = Client::connect(&url, &user, &password, &user).unwrap();
+    let guest = |email: &str| format!("<t:Attendee><t:Mailbox><t:EmailAddress>{}</t:EmailAddress></t:Mailbox></t:Attendee>", esc(email));
+    let series =
+        make_series(&c, "Series 144", &format!("<t:RequiredAttendees>{}{}</t:RequiredAttendees>", guest(&user), guest("someone@example.org")));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let parts = parts_of(&c, "Series 144");
+        let [series] = &parts[..] else { panic!("{parts:?}") };
+        let answers: Vec<(String, &str)> = series.event.attendees.iter().map(|a| (a.email.to_ascii_lowercase(), a.partstat.as_str())).collect();
+        eprintln!("{answers:?}, organizer {:?}", series.event.organizer.as_ref().map(|o| &o.email));
+        assert_eq!(answers, [(user.to_ascii_lowercase(), "ACCEPTED"), ("someone@example.org".into(), "NEEDS-ACTION")]);
+    }));
+    delete(&c, &series);
+    if let Err(e) = result {
+        std::panic::resume_unwind(e);
+    }
+}

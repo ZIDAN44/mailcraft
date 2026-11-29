@@ -125,10 +125,13 @@ fn person(m: &El) -> Option<Attendee> {
 /// keeps the answer the invitation came with ("Unknown", or tentative) and isn't changed when the
 /// owner answers: some accepted series showed as tentative or not answered (#144). The place is
 /// under whichever of their addresses the meeting was sent to, not only the account's own: under
-/// another, an accepted series still waited for an answer.
+/// another, an accepted series still waited for an answer. A meeting of their own (`Organizer`)
+/// is accepted there: Outlook lists the organizer among the guests, and the server may give that
+/// place no answer (grommunio gives none), so a series they organized showed as waiting for their
+/// answer, tentative.
 fn own_answer(event: &mut CalEvent, it: &El, me: &[&str]) {
     let partstat = match it.text_of("MyResponseType") {
-        Some("Accept") => "ACCEPTED",
+        Some("Accept" | "Organizer") => "ACCEPTED",
         Some("Tentative") => "TENTATIVE",
         Some("Decline") => "DECLINED",
         _ => return,
@@ -171,12 +174,17 @@ fn appointment(it: &El, original: Option<i64>) -> Option<CalEvent> {
         String::new()
     };
     let description = if html { mailcraft_mime::html_to_text(&content) } else { content };
+    let organizer = it.child("Organizer").and_then(person);
     let mut attendees = Vec::new();
     for list in ["RequiredAttendees", "OptionalAttendees"] {
         if let Some(l) = it.child(list) {
             for a in l.children("Attendee").take(500) {
                 if let Some(mut p) = person(a) {
+                    // The organizer among the guests (Outlook lists them) attends their own
+                    // meeting, whatever answer the server gives that place (issue #144).
+                    let organizes = organizer.as_ref().is_some_and(|o| o.email.eq_ignore_ascii_case(&p.email));
                     p.partstat = match a.text_of("ResponseType").unwrap_or("") {
+                        _ if organizes => "ACCEPTED",
                         "Accept" | "Organizer" => "ACCEPTED",
                         "Decline" => "DECLINED",
                         "Tentative" => "TENTATIVE",
@@ -213,7 +221,7 @@ fn appointment(it: &El, original: Option<i64>) -> Option<CalEvent> {
                     .collect()
             })
             .unwrap_or_default(),
-        organizer: it.child("Organizer").and_then(person),
+        organizer,
         attendees,
         status: if it.text_of("IsCancelled") == Some("true") { "CANCELLED".into() } else { String::new() },
         categories: it

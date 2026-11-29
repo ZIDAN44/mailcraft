@@ -90,7 +90,7 @@ fn categories_both_ways() {
 /// Issue #144: a meeting's answer is the mailbox owner's, as the appointment's `MyResponseType`
 /// says it, not the one their place among the guests kept from the invitation (an accepted
 /// weekly meeting showed as tentative); the other guests' answers stay as they are, and one
-/// with no answer of the owner's (not answered yet, or the organizer's own) is left as it is.
+/// with no answer of the owner's (not answered yet) is left as it is.
 #[test]
 fn a_meetings_answer_is_the_owners_own() {
     let item = |mine: &str| {
@@ -109,8 +109,38 @@ fn a_meetings_answer_is_the_owners_own() {
     assert_eq!(item("Accept"), ["ACCEPTED", "DECLINED"]);
     assert_eq!(item("Decline"), ["DECLINED", "DECLINED"]);
     assert_eq!(item("Tentative"), ["TENTATIVE", "DECLINED"]);
-    for none in ["NoResponseReceived", "Unknown", "Organizer"] {
+    for none in ["NoResponseReceived", "Unknown"] {
         assert_eq!(item(none), ["TENTATIVE", "DECLINED"], "{none}");
+    }
+    // Issue #144: their own meeting, they among its guests, is accepted there.
+    assert_eq!(item("Organizer"), ["ACCEPTED", "DECLINED"]);
+}
+
+/// Issue #144: a meeting the user organized, with them on its guest list (as Outlook lists the
+/// organizer) and that place given no answer (grommunio gives none; `Unknown`), comes accepted for
+/// them: it was drawn as waiting for their answer, tentative. The organizer's place is accepted
+/// in a calendar that isn't theirs too (a colleague's, a public folder's); the guests' stay.
+#[test]
+fn the_organizers_own_place_is_accepted() {
+    let xml = |response: &str| {
+        format!(
+            "<t:CalendarItem><t:ItemId Id=\"E1\"/><t:Subject>1-2-1</t:Subject><t:UID>one-1</t:UID>\
+             <t:Start>2026-10-16T10:00:00Z</t:Start><t:End>2026-10-16T10:30:00Z</t:End>\
+             <t:CalendarItemType>RecurringMaster</t:CalendarItemType><t:MyResponseType>Organizer</t:MyResponseType>\
+             <t:Organizer><t:Mailbox><t:Name>Riley</t:Name><t:EmailAddress>riley@contoso.example</t:EmailAddress></t:Mailbox></t:Organizer>\
+             <t:RequiredAttendees>\
+             <t:Attendee><t:Mailbox><t:EmailAddress>Riley@Contoso.example</t:EmailAddress></t:Mailbox>{response}</t:Attendee>\
+             <t:Attendee><t:Mailbox><t:EmailAddress>ana@contoso.example</t:EmailAddress></t:Mailbox>{response}</t:Attendee>\
+             </t:RequiredAttendees></t:CalendarItem>"
+        )
+    };
+    for response in ["", "<t:ResponseType>Unknown</t:ResponseType>", "<t:ResponseType>NoResponseReceived</t:ResponseType>"] {
+        let it = parse(&xml(response)).find("CalendarItem").unwrap().clone();
+        for me in [&["riley@contoso.example"][..], &[]] {
+            let e = stored_events(vec![it.clone()], "cal", me).next().unwrap().event;
+            let answers: Vec<&str> = e.attendees.iter().map(|a| a.partstat.as_str()).collect();
+            assert_eq!(answers, ["ACCEPTED", "NEEDS-ACTION"], "{response} {me:?}");
+        }
     }
 }
 
