@@ -182,6 +182,9 @@ fn draft_round_trip(app: &mut App, account: &str, to: &str, subject: &str) {
     app.s.run("compose.close", &json!({})).unwrap();
     app.pump(120, "the draft saved", |_, e| matches!(e, mailcraft_engine::model::Event::DraftSaved { .. }));
     assert!(app.s.compose.is_none(), "closed");
+    // Drafts made for it on a server that had none, Sent Items is still the account's (it was
+    // gone until the folders were listed again).
+    assert!(folder(&app.s, account, FolderRole::Sent).is_some(), "Sent Items as Drafts was made");
     wait_in(app, account, FolderRole::Drafts, subject, "the draft");
     let drafts = folder(&app.s, account, FolderRole::Drafts).unwrap();
     // Its source, downloaded as it's read.
@@ -202,9 +205,8 @@ fn draft_round_trip(app: &mut App, account: &str, to: &str, subject: &str) {
     let end = std::time::Instant::now() + std::time::Duration::from_secs(120);
     while kept(&mut app.s, account, FolderRole::Sent, subject).is_none_or(|m| !m.flags.flagged) {
         assert!(std::time::Instant::now() < end, "the copy of the draft sent wasn't flagged");
-        if let Some(sent) = folder(&app.s, account, FolderRole::Sent) {
-            app.pool.submit(mailcraft_engine::model::Job::SyncFolder { account: account.to_string(), folder: sent });
-        }
+        let sent = folder(&app.s, account, FolderRole::Sent).unwrap();
+        app.pool.submit(mailcraft_engine::model::Job::SyncFolder { account: account.to_string(), folder: sent });
         app.settle(2);
     }
     let m = kept(&mut app.s, account, FolderRole::Sent, subject).unwrap();

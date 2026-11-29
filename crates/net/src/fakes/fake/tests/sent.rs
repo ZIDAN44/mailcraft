@@ -164,6 +164,35 @@ fn a_sent_or_drafts_folder_renamed_on_the_server_is_found_again() {
     pool.submit(Job::Remove { account: "a1".into() });
 }
 
+/// A server with neither Sent nor Drafts (Dovecot's new user, found running the follow-up test
+/// there): a message sent makes Sent on the account's second connection, and a draft saved after
+/// makes Drafts on the main one. That one's folders, as it listed them before Sent was made, were
+/// said with Drafts put in: the account had no Sent folder until they were listed again.
+#[test]
+fn drafts_made_after_sent_keeps_sent() {
+    let st = State::new();
+    st.lock().unwrap().boxes.retain(|b| b.name != "Sent" && b.name != "Drafts");
+    let (mut pool, store, _log) = online(&st, "sent-kept");
+    send(&mut pool);
+    copy_in(&st, "Sent");
+    let has = |folders: &[mailcraft_model::Folder], path: &str, role| folders.iter().any(|f| f.path == path && f.role == role);
+    eventually("the account to know Sent", || has(&store.load_folders("a1").unwrap_or_default(), "Sent", FolderRole::Sent));
+    let draft = b"From: me@studio.example\r\nSubject: Plans\r\nMessage-ID: <both@studio.example>\r\n\r\nto finish\r\n".to_vec();
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: draft, folder: "Drafts".into(), replaces: None });
+    let mut seen =
+        until(&pool, "draft saved", |e| matches!(e, Event::DraftSaved { message_id, error: None, .. } if message_id == "both@studio.example"));
+    seen.extend(crate::waiting::until_idle(&pool, "a1"));
+    let lists: Vec<&Vec<mailcraft_model::Folder>> =
+        seen.iter().filter_map(|e| if let Event::Folders { folders, .. } = e { Some(folders) } else { None }).collect();
+    assert!(lists.iter().any(|l| has(l, "Drafts", FolderRole::Drafts)), "Drafts said: {lists:?}");
+    for l in &lists {
+        assert!(has(l, "Sent", FolderRole::Sent), "said without Sent: {:?}", l.iter().map(|f| (&f.path, f.role)).collect::<Vec<_>>());
+    }
+    let kept = store.load_folders("a1").unwrap_or_default();
+    assert!(has(&kept, "Sent", FolderRole::Sent) && has(&kept, "Drafts", FolderRole::Drafts), "written: {kept:?}");
+    pool.submit(Job::Remove { account: "a1".into() });
+}
+
 /// A draft kept on this computer as MailCraft closed, while its save was on its way and got there
 /// too: sent up again at the next connection, it replaces the copy there (the same Message-ID),
 /// so Drafts has it once (found in review: twice).

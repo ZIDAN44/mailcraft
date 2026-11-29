@@ -153,7 +153,8 @@ impl Worker {
 
     /// The account's folder for `role` (Sent Items, Drafts) on an IMAP server that lists none:
     /// one there by its name without the role (another client's), else one made, `name` or
-    /// `INBOX.name` on a server that keeps every folder in the Inbox. Connects to make it.
+    /// `INBOX.name` on a server that keeps every folder in the Inbox, and the folders listed
+    /// again. Connects to make it.
     pub(crate) fn role_folder(&mut self, role: FolderRole, name: &str) -> Result<Option<String>> {
         if let Some(f) = self.folders.iter().find(|f| f.role == role) {
             return Ok(Some(f.path.clone()));
@@ -193,11 +194,25 @@ impl Worker {
             match self.client()?.create(&name) {
                 Ok(()) => {
                     log::info!("{}: no {role:?} folder on the server; made {name}", self.acc.id);
-                    self.folders.retain(|f| f.path != name);
-                    self.folders.push(Folder { account: self.id(), path: name.clone(), delimiter, role, selectable: true, ..Default::default() });
-                    sort_folders(&mut self.folders);
-                    self.publish_folders();
-                    return Ok(Some(name));
+                    // The folders listed again, not this connection's list with the new one put
+                    // in: that list may be from before the account's other connection made one
+                    // (Sent Items, as a message went), and said, it took that one out of the
+                    // account's folders until they were listed again (found on Dovecot: Drafts
+                    // made for a draft, and the account had no Sent folder for a moment).
+                    let second = self.main.is_some();
+                    let listed = self.relist_as(second);
+                    let unlisted = !self.folders.iter().any(|f| f.role == role);
+                    if unlisted {
+                        // Not listed yet, or not listed at all: known here as made.
+                        self.folders.retain(|f| f.path != name);
+                        self.folders.push(Folder { account: self.id(), path: name.clone(), delimiter, role, selectable: true, ..Default::default() });
+                        sort_folders(&mut self.folders);
+                    }
+                    // A list that couldn't be read again isn't said: the one here may be old.
+                    if listed && (second || unlisted) {
+                        self.publish_folders();
+                    }
+                    return Ok(self.folders.iter().find(|f| f.role == role).map(|f| f.path.clone()).or(Some(name)));
                 }
                 // Not allowed there (a server that keeps folders in the Inbox): the next name.
                 Err(NetError::No(m)) => log::info!("{}: making {name}: {m}", self.acc.id),
