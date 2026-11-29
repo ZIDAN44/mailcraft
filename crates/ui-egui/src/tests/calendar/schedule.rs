@@ -375,3 +375,61 @@ fn an_event_is_dragged_along_its_row_and_by_its_ends() {
     assert_eq!(now, her, "hers, as it was");
     assert!(matches!(&a.ui.dialog, Some(Dialog::Event(f)) if f.guests == ANA), "a meeting with her");
 }
+
+/// In Hebrew the Schedule runs from the right, as its calendar does: the rows' names and Only
+/// work hours at the right, the day's hours going leftward from them, opened on the working day,
+/// a time taken between its hours there. A time dragged across, an event dragged along its row
+/// and by its ends go by the hours drawn (it all ran from the left, as in English).
+#[test]
+fn the_schedule_runs_from_the_right_in_hebrew() {
+    let (mut a, ctx, _) = with_ana("schedule-rtl");
+    a.ui.language = "he".into();
+    let day = a.session.cal_days().0;
+    let date = mailcraft_engine::model::dates::day_string(day);
+    let made = a.session.run("event.create", &json!({"summary": "Grade", "start": format!("{date}T10:00"), "end": format!("{date}T11:00")})).unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    let when = |a: &MailApp| a.session.find_event(&uid).map(|(_, e)| (e.event.start, e.event.end)).unwrap();
+    let (start, end) = when(&a);
+    for _ in 0..3 {
+        texts(&ctx, &mut a, vec![]);
+    }
+    let drawn = texts(&ctx, &mut a, vec![]);
+    // Where Hebrew's letters are (a right-to-left galley's rect starts at its right).
+    let ink = |w: &str| drawn.iter().find(|d| d.text == w && d.seen()).map(|d| d.ink).unwrap_or_else(|| panic!("{w} drawn"));
+    let together = ink(tl!("All together"));
+    let (nine, ten) = (at(&drawn, "09:00"), at(&drawn, "10:00"));
+    assert!(together.min.x > nine.max.x, "the names right of the hours: {together:?} {nine:?}");
+    assert!(ten.max.x < nine.min.x, "10:00 left of 09:00: {ten:?} {nine:?}");
+    assert!(!drawn.iter().any(|d| d.text == "00:00" && d.seen()), "opened on the working day, at the right");
+    let only = ink(tl!("Only work hours"));
+    assert!(only.min.x > nine.max.x, "Only work hours at the right: {only:?}");
+    // Her 08:00 – 09:00, right of 09:00's line, which is right of its name.
+    let budget = at(&drawn, "Budget");
+    assert!(budget.min.x >= nine.max.x - 2.0, "08:00 – 09:00: {budget:?} {nine:?}");
+    // Her row: the one level with her time taken.
+    let y = budget.center().y;
+    // The hours' lines, from their names (just left of their line).
+    let x = |h: &str| at(&drawn, h).max.x + 4.0;
+    let hour = x("10:00") - x("11:00");
+    assert!(hour > 50.0, "{hour}");
+
+    // An hour later: a step to the left.
+    let gy = at(&drawn, "Grade").center().y;
+    let from = egui::pos2(x("10:00") - hour / 2.0, gy);
+    drag(&ctx, &mut a, from, from - egui::vec2(hour, 0.0));
+    assert_eq!(when(&a), (start + 3600, end + 3600), "an hour later, as long");
+    assert!(a.ui.dialog.is_none(), "moved, not a new meeting");
+    // Its end at its left edge, half an hour on: it ends at 12:30.
+    drag(&ctx, &mut a, egui::pos2(x("12:00") + 3.0, gy), egui::pos2(x("12:00") + 3.0 - hour / 2.0, gy));
+    assert_eq!(when(&a), (start + 3600, end + 5400), "ends later");
+    // Its start at its right edge, a quarter of an hour back: it starts at 10:45.
+    drag(&ctx, &mut a, egui::pos2(x("11:00") - 3.0, gy), egui::pos2(x("11:00") - 3.0 + hour / 4.0, gy));
+    assert_eq!(when(&a), (start + 2700, end + 5400), "starts sooner");
+    assert!(a.ui.dialog.is_none());
+
+    // 13:00 to 14:00 dragged across her row: a meeting with her then.
+    drag(&ctx, &mut a, egui::pos2(x("13:00") - 5.0, y), egui::pos2(x("14:00") + 5.0, y));
+    let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("a meeting: {:?}", a.ui.dialog.as_ref().map(std::mem::discriminant)) };
+    assert_eq!((f.start.as_str(), f.end.as_str(), f.guests.as_str()), ("13:00", "14:00", ANA));
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}

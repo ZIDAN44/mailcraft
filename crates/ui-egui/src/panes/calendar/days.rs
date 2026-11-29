@@ -390,6 +390,7 @@ fn timed_events(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], cols
             // where the day cuts it): when it starts, or ends.
             let ends = moving::Edges {
                 across: false,
+                leftward: false,
                 at: &|at: i64| grid.min.y + 1.0 + (at - day0) as f32 / 3600.0 * HOUR,
                 hour: HOUR,
                 ends: (it.start >= day0, it.end <= day1),

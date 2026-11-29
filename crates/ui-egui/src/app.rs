@@ -137,6 +137,9 @@ impl MailApp {
         // to the left, scroll bars on the left, closed arrows pointing left.
         if ctx.global_style().right_to_left != lang.rtl() {
             ctx.all_styles_mut(|s| s.right_to_left = lang.rtl());
+            // The Schedule's hours scrolled to the working day again, from the side the day
+            // now starts at (where it's scrolled to is counted from the left).
+            self.ui.cal_scrolled[2] = false;
         }
         let first = if lang.cjk() { lang.code() } else { "zh-hans" };
         // Shown text with Chinese characters no font has (the browser has only the fonts it

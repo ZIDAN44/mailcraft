@@ -91,6 +91,9 @@ fn moved_at(it: &AgendaItem, by: i64, edge: Option<&str>) -> Option<Action> {
 pub(super) struct Edges<'a> {
     /// Left and right (the Schedule view's), or top and bottom.
     pub across: bool,
+    /// Across, later is to the left: the start's edge at the right (the Schedule view in Arabic
+    /// and Hebrew).
+    pub leftward: bool,
     /// Where a moment is, along the way the edges move.
     pub at: &'a dyn Fn(i64) -> f32,
     /// An hour's length there, in points.
@@ -119,7 +122,7 @@ pub(super) fn edges(ui: &mut Ui, t: &Tokens, it: &AgendaItem, r: Rect, e: &Edges
         let handle = match (edge, e.across) {
             ("start", false) => r.with_max_y(r.min.y + grip),
             (_, false) => r.with_min_y(r.max.y - grip),
-            ("start", true) => r.with_max_x(r.min.x + grip),
+            (edge, true) if (edge == "start") != e.leftward => r.with_max_x(r.min.x + grip),
             (_, true) => r.with_min_x(r.max.x - grip),
         };
         let id = ui.scope_id().with(("edge", &it.account, &it.calendar, &it.uid, it.start, edge));
@@ -127,7 +130,11 @@ pub(super) fn edges(ui: &mut Ui, t: &Tokens, it: &AgendaItem, r: Rect, e: &Edges
         clicked |= resp.clicked();
         let Some(drag) = dragged(ui, &resp, handle) else { continue };
         ui.ctx().set_cursor_icon(cursor);
-        let went = if e.across { drag.top_left.x - handle.min.x } else { drag.top_left.y - handle.min.y };
+        let went = match (e.across, e.leftward) {
+            (true, false) => drag.top_left.x - handle.min.x,
+            (true, true) => handle.min.x - drag.top_left.x,
+            (false, _) => drag.top_left.y - handle.min.y,
+        };
         let most = it.end.saturating_sub(it.start).saturating_sub(SHORTEST).max(0);
         let by = quarters(went / e.hour.max(1.0) * 3600.0);
         let (by, start, end) = if edge == "start" {
@@ -138,8 +145,11 @@ pub(super) fn edges(ui: &mut Ui, t: &Tokens, it: &AgendaItem, r: Rect, e: &Edges
             (by, it.start, it.end.saturating_add(by))
         };
         let (a, b) = ((e.at)(start), (e.at)(end));
-        let ghost_r =
-            if e.across { Rect::from_x_y_ranges(a..=b.max(a + 6.0), r.y_range()) } else { Rect::from_x_y_ranges(r.x_range(), a..=b.max(a + 18.0)) };
+        let ghost_r = match (e.across, e.leftward) {
+            (true, false) => Rect::from_x_y_ranges(a..=b.max(a + 6.0), r.y_range()),
+            (true, true) => Rect::from_x_y_ranges(b.min(a - 6.0)..=a, r.y_range()),
+            (false, _) => Rect::from_x_y_ranges(r.x_range(), a..=b.max(a + 18.0)),
+        };
         ghost(ui, t, ghost_r, &(e.label)(start, end));
         if drag.done
             && let Some(act) = moved_at(it, by, Some(edge))
