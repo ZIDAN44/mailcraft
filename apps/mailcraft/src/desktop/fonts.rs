@@ -35,6 +35,29 @@ impl FontSource for CatalogFonts {
     }
 }
 
+/// A family's face as a PDF embeds it (its bold for `bold`): a font file of that face alone,
+/// TrueType outlines (issue #323: a message written in a font printed in the usual one). A face
+/// in a collection is taken out into a file of its own; `None` when it can't be.
+pub(crate) fn print_face(family: &str, bold: bool) -> Option<Arc<[u8]>> {
+    let (bytes, index) = CatalogFonts.face(family, bold)?;
+    single_face(bytes, index)
+}
+
+/// Face `index` of `bytes` as a file of its own, with TrueType outlines; `None` when it has
+/// none (CFF outlines can't be embedded so) or can't be rebuilt.
+fn single_face(bytes: Arc<[u8]>, index: u32) -> Option<Arc<[u8]>> {
+    use skrifa::raw::TableProvider;
+    let font = skrifa::FontRef::from_index(&bytes, index).ok()?;
+    font.glyf().ok()?;
+    if index == 0 && !bytes.starts_with(b"ttcf") {
+        return Some(bytes);
+    }
+    let tables: Vec<(skrifa::raw::types::Tag, u32, &[u8])> =
+        font.table_directory.table_records().iter().filter_map(|r| Some((r.tag(), r.checksum(), font.table_data(r.tag())?.as_bytes()))).collect();
+    let out = sfnt(font.table_directory.sfnt_version(), &tables)?;
+    readable(&out, 0).then(|| Arc::from(out))
+}
+
 /// The largest system font file read: a CJK collection is about 20 MB, Windows' largest about 40.
 const SYSTEM_FONT_MAX: u64 = 96 << 20;
 
@@ -241,6 +264,39 @@ mod tests {
         let plain: Arc<[u8]> = Arc::from(sans.font.as_ref().as_ref());
         assert!(outlines_only(&plain, sans.index).is_none(), "nothing to leave out: as it is");
         assert!(outlines_only(&Arc::from(&b"not a font"[..]), 0).is_none());
+    }
+
+    /// Issue #323: a face a PDF embeds is a file of that face alone: one in a collection (as
+    /// Cambria and most Chinese fonts are) is taken out of it, the face asked for, and a single
+    /// font is given as it is.
+    #[test]
+    fn a_face_to_print_is_a_file_of_its_own() {
+        use skrifa::MetadataProvider;
+        let (one, a) = with_a_bitmap();
+        let one: Arc<[u8]> = Arc::from(one);
+        let same = single_face(Arc::clone(&one), 0).expect("a font");
+        assert!(Arc::ptr_eq(&same, &one), "as it is");
+        // A collection of two faces, both this one: its tables after a header of two offsets.
+        let head = 12 + 2 * 4;
+        let mut ttc = b"ttcf\0\x01\0\0\0\0\0\x02".to_vec();
+        for _ in 0..2 {
+            ttc.extend_from_slice(&u32::try_from(head).unwrap().to_be_bytes());
+        }
+        let mut body = one.to_vec();
+        let count = usize::from(u16::from_be_bytes([body[4], body[5]]));
+        for i in 0..count {
+            let at = 12 + 16 * i + 8;
+            let offset = u32::from_be_bytes(body[at..at + 4].try_into().unwrap()) + u32::try_from(head).unwrap();
+            body[at..at + 4].copy_from_slice(&offset.to_be_bytes());
+        }
+        ttc.extend_from_slice(&body);
+        let ttc: Arc<[u8]> = Arc::from(ttc);
+        assert!(readable(&ttc, 1));
+        let out = single_face(ttc, 1).expect("taken out");
+        assert!(!out.starts_with(b"ttcf") && readable(&out, 0));
+        let font = skrifa::FontRef::from_index(&out, 0).unwrap();
+        assert_eq!(font.charmap().map('a'), Some(a));
+        assert!(single_face(Arc::from(&b"not a font"[..]), 0).is_none());
     }
 
     /// The skrifa the app checks a font with, as `Cargo.lock` has it: `skrifa` alone where the

@@ -261,15 +261,21 @@ const SCRIPT_SIZE: f32 = 0.72;
 fn span_font_at_full_size(sp: &mime::Span) -> egui::FontId {
     // The size the message sets, one of its pixels a point here, as its layout is.
     let size = |unset: f32| sp.size.map_or(unset, f32::from);
+    // The typeface it sets, where the computer has it (issue #323: a message written in a font
+    // was shown in MailCraft's own); code keeps its monospace.
+    let face = |bold: bool| sp.font.as_deref().filter(|_| !sp.code).and_then(|f| crate::mail_fonts::family(f, bold));
     if sp.heading > 0 {
-        theme::bold(size(match sp.heading {
+        let px = size(match sp.heading {
             1 => 22.0,
             2 => 19.0,
             3 => 17.0,
             _ => 15.5,
-        }))
+        });
+        face(true).map_or_else(|| theme::bold(px), |family| egui::FontId::new(px, family))
     } else if sp.code {
         egui::FontId::monospace(size(13.5))
+    } else if let Some(family) = face(sp.bold) {
+        egui::FontId::new(size(14.5), family)
     } else if sp.bold {
         theme::bold(size(14.5))
     } else {
@@ -656,7 +662,7 @@ pub(crate) fn line_width(ui: &Ui, line: &[mime::Span]) -> f32 {
     (ui.ctx().pixels_per_point().to_bits(), table::fonts_stamp(ui)).hash(&mut h);
     for sp in line {
         // What its font is made of (span_font).
-        (&sp.text, sp.heading, sp.code, sp.bold, sp.size, sp.rise == mime::Rise::Normal).hash(&mut h);
+        (&sp.text, sp.heading, sp.code, sp.bold, sp.size, &sp.font, sp.rise == mime::Rise::Normal).hash(&mut h);
     }
     let key = h.finish();
     let store = egui::Id::unique("mailcraft-line-widths");

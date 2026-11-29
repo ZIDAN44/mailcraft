@@ -245,6 +245,9 @@ const SNOOZES_DOC: &str = "snoozes.json";
 /// whole mailbox is several times this).
 const CACHE_MESSAGES: usize = 300_000;
 
+/// A typeface's font file, by its name and whether it's the bold one ([`Session::print_typeface`]).
+pub type PrintTypeface = std::sync::Arc<dyn Fn(&str, bool) -> Option<std::sync::Arc<[u8]>> + Send + Sync>;
+
 /// How many command panics [`Session::run`] has caught in this process: none is the only right
 /// number, so tests that drive the whole window check it (a caught panic is otherwise only a
 /// line in the log).
@@ -454,6 +457,10 @@ pub struct Session {
     pub print_fonts: Option<(Vec<u8>, Option<Vec<u8>>)>,
     /// The fonts a PDF draws what those don't have with, as the window does (issue #291).
     pub print_fallbacks: Vec<std::sync::Arc<dyn AsRef<[u8]> + Send + Sync>>,
+    /// A typeface of the computer's as a PDF embeds it (its bold for `true`): one face, TrueType
+    /// outlines, set by the app (issue #323: a message written in a font printed in the usual
+    /// one). `None` where there are none (the browser, the CLI).
+    pub print_typeface: Option<PrintTypeface>,
     /// Files the window handed over for a command ([`Session::hand`]), by number, newest last.
     pub(crate) handed: Vec<(u64, Vec<u8>)>,
     pub(crate) last_handed: u64,
@@ -620,6 +627,7 @@ impl Session {
             jmap_only: false,
             print_fonts: None,
             print_fallbacks: Vec::new(),
+            print_typeface: None,
             handed: Vec::new(),
             last_handed: 0,
             open_urls: Vec::new(),

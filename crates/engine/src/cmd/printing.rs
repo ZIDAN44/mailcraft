@@ -3,6 +3,7 @@
 //! to click.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use mailcraft_mime::layout;
 use mailcraft_model::MessageKey;
@@ -22,6 +23,8 @@ const PICTURES_BYTES: usize = 64 << 20;
 /// Tables nested deeper than this are printed without their boxes.
 const MAX_DEPTH: usize = 24;
 const LINK: [u8; 3] = [0x0B, 0x57, 0xD0];
+/// Typefaces looked for, at most (the text in others prints in the usual font).
+const MAX_TYPEFACES: usize = 8;
 
 impl Session {
     /// The open message as a PDF: subject, header and the names of its attachments, then the
@@ -46,8 +49,18 @@ impl Session {
         if !files.is_empty() {
             header.push((w.attachments.clone(), files.join(", ")));
         }
-        let mut printing =
-            Printing { s: self, key: &r.key, p: m, raw: None, own: None, pictures: Vec::new(), by_src: HashMap::new(), pixels: 0, not_loaded: false };
+        let mut printing = Printing {
+            s: self,
+            key: &r.key,
+            p: m,
+            raw: None,
+            own: None,
+            pictures: Vec::new(),
+            by_src: HashMap::new(),
+            pixels: 0,
+            not_loaded: false,
+            typefaces: Vec::new(),
+        };
         // A formatted message: its layout, or (one with no columns) its lines.
         let blocks = if !m.layout.is_empty() {
             printing.blocks(&m.layout, 0, false)
@@ -68,7 +81,24 @@ impl Session {
             pictures: printing.pictures,
         };
         let fallbacks: Vec<&[u8]> = self.print_fallbacks.iter().map(|f| (**f).as_ref()).collect();
-        let fonts = self.print_fonts.as_ref().map(|(r, b)| print::Fonts { regular: r, bold: b.as_deref(), fallbacks: &fallbacks });
+        // The typefaces its text is in, as the computer has them (issue #323).
+        let files: Vec<(&str, Arc<[u8]>, Option<Arc<[u8]>>)> = match &self.print_typeface {
+            Some(face) => printing
+                .typefaces
+                .iter()
+                .filter_map(|name| {
+                    let regular = face(name, false)?;
+                    // A typeface with no bold gives its regular face for it: its bold prints in that.
+                    let bold = face(name, true).filter(|b| b[..] != regular[..]);
+                    Some((name.as_str(), regular, bold))
+                })
+                .collect(),
+            None => Vec::new(),
+        };
+        let typefaces: Vec<print::Typeface<'_>> =
+            files.iter().map(|(name, regular, bold)| print::Typeface { name, regular, bold: bold.as_deref() }).collect();
+        let fonts =
+            self.print_fonts.as_ref().map(|(r, b)| print::Fonts { regular: r, bold: b.as_deref(), fallbacks: &fallbacks, typefaces: &typefaces });
         Ok(print::pdf(&doc, fonts))
     }
 }
@@ -90,6 +120,8 @@ struct Printing<'a> {
     pixels: u64,
     /// A picture from the web is left out: not loaded (a tracking one aside, never loaded).
     not_loaded: bool,
+    /// The typefaces its text is in, each once, at most [`MAX_TYPEFACES`].
+    typefaces: Vec<String>,
 }
 
 impl Printing<'_> {
@@ -189,7 +221,14 @@ impl Printing<'_> {
                     on_background,
                     link: s.link.clone(),
                     picture: None,
+                    font: s.font.clone().filter(|_| !s.code),
                 };
+                if let Some(name) = &run.font
+                    && self.typefaces.len() < MAX_TYPEFACES
+                    && !self.typefaces.iter().any(|t| t.eq_ignore_ascii_case(name))
+                {
+                    self.typefaces.push(name.clone());
+                }
                 if let Some(src) = &s.image {
                     match self.picture(src) {
                         Some(index) => {

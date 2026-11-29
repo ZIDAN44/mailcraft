@@ -172,11 +172,11 @@ fn a_word_is_cut_measuring_each_character_once() {
 #[ignore = "a measurement, with a system font"]
 fn measure_cutting_a_word_of_accents() {
     let data = system_font().unwrap();
-    let faces = [Face::parse(&data).unwrap(), Face::Helvetica { bold: true }];
-    assert_eq!(faces[0].width('\u{308}'), 0.0, "the accent takes no room");
+    let faces = Faces { main: [Face::parse(&data).unwrap(), Face::Helvetica { bold: true }], named: Vec::new() };
+    assert_eq!(faces.get(0).width('\u{308}'), 0.0, "the accent takes no room");
     let word = format!("{}{}", "x".repeat(200), "\u{308}".repeat(20_000));
     let start = std::time::Instant::now();
-    let lines = wrap(&faces[0], &word, 11.0, 480.0);
+    let lines = wrap(faces.get(0), &word, 11.0, 480.0);
     let plain = start.elapsed();
     let start = std::time::Instant::now();
     let mut rows = 0;
@@ -207,4 +207,39 @@ fn embeds_a_system_font_when_there_is_one() {
     assert!(text.contains("/Subtype /CIDFontType2") && text.contains("/FontFile2") && text.contains("/ToUnicode"));
     assert!(p.len() < data.len(), "the font file is compressed");
     objects_are_where_the_xref_says(&p);
+}
+
+/// Issue #323: text in a typeface prints in it, when the computer gives its font (a message
+/// written in a font printed in the usual one). Its bold prints in its regular when it has no
+/// bold; a typeface not given, in the usual font. Embedded only when the text uses it; a
+/// collection of faces, which can't be embedded whole, isn't.
+#[test]
+fn text_in_a_typeface_prints_in_it() {
+    let Some(data) = system_font() else {
+        if cfg!(any(windows, target_os = "macos")) {
+            panic!("no system font to embed");
+        }
+        eprintln!("skipped: no system font to embed");
+        return;
+    };
+    let typefaces = [Typeface { name: "Testface", regular: &data, bold: None }, Typeface { name: "Bundle", regular: b"ttcf\0\x01\0\0", bold: None }];
+    let fonts = Fonts { regular: &data, typefaces: &typefaces, ..Default::default() };
+    let run = |text: &str, font: Option<&str>, bold: bool| Run { text: text.into(), font: font.map(Into::into), bold, ..Default::default() };
+    let line = vec![
+        run("Hello", Some("testface"), false),
+        run(" there", None, false),
+        run(" bold", Some("Testface"), true),
+        run(" more", Some("Bundle"), false),
+    ];
+    let written = Doc { rich: vec![line], ..doc("") };
+    let (faces, _) = faces(Some(fonts));
+    assert_eq!(faces.len(), 3, "the collection isn't one to embed");
+    let laid = layout::layout(&written, "t", &faces);
+    let font_of = |word: &str| laid.pages.iter().flatten().find(|p| p.text.trim() == word).map(|p| p.font);
+    assert_eq!((font_of("Hello"), font_of("there"), font_of("bold"), font_of("more")), (Some(2), Some(0), Some(2), Some(0)));
+    let p = pdf(&written, Some(fonts));
+    assert!(String::from_utf8_lossy(&p).contains("/BaseFont /MailCraftFont2"), "embedded");
+    objects_are_where_the_xref_says(&p);
+    let p = pdf(&doc("Hello"), Some(fonts));
+    assert!(!String::from_utf8_lossy(&p).contains("MailCraftFont2"), "not when nothing is in it");
 }

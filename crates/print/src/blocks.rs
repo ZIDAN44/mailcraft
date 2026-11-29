@@ -6,7 +6,7 @@
 //! longest word and wants to be as wide as its longest line; widths a message sets are kept,
 //! and what's left is shared by how much each column wants.
 
-use super::Face;
+use super::Faces;
 use super::rich::{self, Run};
 use super::sheet::Op;
 
@@ -105,7 +105,7 @@ struct Fit {
 
 /// The layout of one message.
 pub(super) struct Lay<'a, 'f> {
-    pub(super) faces: &'a [Face<'f>],
+    pub(super) faces: &'a Faces<'f>,
 }
 
 impl Lay<'_, '_> {

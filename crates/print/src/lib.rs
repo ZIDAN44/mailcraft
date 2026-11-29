@@ -53,6 +53,19 @@ pub struct Fonts<'a> {
     /// first that has a character drawing it, as on screen (issue #291: they printed as empty
     /// boxes). Each is embedded only when a character of the document needs it.
     pub fallbacks: &'a [&'a [u8]],
+    /// The typefaces the text is written in ([`Run::font`]), as the computer has them (issue
+    /// #323: a message written in a font printed in the usual one). Each is embedded only when
+    /// the text uses it; one that can't be embedded prints in the usual font.
+    pub typefaces: &'a [Typeface<'a>],
+}
+
+/// A typeface's font files (TrueType outlines, one face to a file).
+#[derive(Clone, Copy, Debug)]
+pub struct Typeface<'a> {
+    /// Its name, as [`Run::font`] gives it.
+    pub name: &'a str,
+    pub regular: &'a [u8],
+    pub bold: Option<&'a [u8]>,
 }
 
 const PAGE_W: f32 = 595.28;
@@ -261,8 +274,9 @@ fn helvetica_width(c: char, bold: bool) -> f32 {
     f32::from(table.get(i).copied().unwrap_or(556))
 }
 
-/// A piece of text to place: font (0 regular, 1 bold), size, position; and for formatted text
-/// how wide it is, whether it leans, its colour, a highlight behind it and lines through it.
+/// A piece of text to place: font (0 regular, 1 bold, then the typefaces: [`Faces`]), size,
+/// position; and for formatted text how wide it is, whether it leans, its colour, a highlight
+/// behind it and lines through it.
 #[derive(Debug, Default)]
 struct Placed {
     font: usize,
@@ -391,6 +405,57 @@ fn add(objects: &mut Vec<Vec<u8>>, body: Vec<u8>) -> usize {
     objects.len()
 }
 
+/// The fonts a document is written in: the regular and bold ones, and the typefaces its text
+/// names, each with its name and whether it's the bold one. A [`Placed`]'s `font` is its place
+/// here: 0 the regular, 1 the bold, then the typefaces in order.
+struct Faces<'a> {
+    main: [Face<'a>; 2],
+    named: Vec<(&'a str, bool, Face<'a>)>,
+}
+
+impl<'a> Faces<'a> {
+    /// Font `i` (the regular one past the last).
+    fn get(&self, i: usize) -> &Face<'a> {
+        let [regular, bold] = &self.main;
+        match i {
+            0 => regular,
+            1 => bold,
+            i => self.named.get(i - 2).map_or(regular, |(_, _, f)| f),
+        }
+    }
+
+    fn get_mut(&mut self, i: usize) -> &mut Face<'a> {
+        let [regular, bold] = &mut self.main;
+        match i {
+            0 => regular,
+            1 => bold,
+            i => self.named.get_mut(i - 2).map_or(regular, |(_, _, f)| f),
+        }
+    }
+
+    /// The font `run` is printed in: its typeface (its bold, else its regular), else the regular
+    /// or the bold one.
+    fn index(&self, run: &Run) -> usize {
+        if let Some(name) = run.font.as_deref() {
+            let find = |bold: bool| self.named.iter().position(|(n, b, _)| *b == bold && n.eq_ignore_ascii_case(name));
+            if let Some(k) = find(run.bold).or_else(|| find(false)) {
+                return k + 2;
+            }
+        }
+        usize::from(run.bold)
+    }
+
+    fn len(&self) -> usize {
+        self.named.len() + 2
+    }
+
+    /// Helvetica alone (no font given).
+    #[cfg(test)]
+    fn helvetica() -> Faces<'static> {
+        Faces { main: [Face::Helvetica { bold: false }, Face::Helvetica { bold: true }], named: Vec::new() }
+    }
+}
+
 /// The document as PDF bytes.
 pub fn pdf(doc: &Doc, fonts: Option<Fonts<'_>>) -> Vec<u8> {
     let (mut faces, mut extra) = faces(fonts);
@@ -409,10 +474,16 @@ pub fn pdf(doc: &Doc, fonts: Option<Fonts<'_>>) -> Vec<u8> {
     let info = format!("<< /Producer (MailCraft {}) /Title {} >>", env!("CARGO_PKG_VERSION"), info_string(&title)).into_bytes();
     let mut objects: Vec<Vec<u8>> = vec![b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(), Vec::new(), info];
     let mut fonts_dict: String =
-        faces.iter().enumerate().map(|(i, f)| format!("/F{} {} 0 R", i + 1, font_objects(f, i, &mut objects))).collect::<Vec<_>>().join(" ");
-    // A fallback only when the text drew a character with it (each is the whole font file).
-    for (k, f) in extra.iter().enumerate().filter(|(_, f)| matches!(f, Face::Embedded { used, .. } if !used.is_empty())) {
+        faces.main.iter().enumerate().map(|(i, f)| format!("/F{} {} 0 R", i + 1, font_objects(f, i, &mut objects))).collect::<Vec<_>>().join(" ");
+    // A typeface or a fallback only when the text drew a character with it (each is the whole
+    // font file).
+    let used = |f: &Face<'_>| matches!(f, Face::Embedded { used, .. } if !used.is_empty());
+    for (k, (_, _, f)) in faces.named.iter().enumerate().filter(|(_, (_, _, f))| used(f)) {
         let _ = write!(fonts_dict, " /F{} {} 0 R", k + 3, font_objects(f, k + 2, &mut objects));
+    }
+    for (k, f) in extra.iter().enumerate().filter(|(_, f)| used(f)) {
+        let i = faces.len() + k;
+        let _ = write!(fonts_dict, " /F{} {} 0 R", i + 1, font_objects(f, i, &mut objects));
     }
     // The pictures the pages draw, each once.
     let shown: std::collections::BTreeSet<usize> = laid.extras.iter().flat_map(|e| e.images.iter().map(|i| i.index)).collect();
@@ -440,18 +511,31 @@ pub fn pdf(doc: &Doc, fonts: Option<Fonts<'_>>) -> Vec<u8> {
     write_file(&objects)
 }
 
-/// The regular and bold fonts: the ones given when they can be embedded, else Helvetica; and
-/// the fallbacks the writer draws with (`/F3` on), with an embedded regular font only.
-fn faces(fonts: Option<Fonts<'_>>) -> ([Face<'_>; 2], Vec<Face<'_>>) {
+/// Most typefaces embedded in one PDF (the rest print in the usual font).
+const MAX_TYPEFACES: usize = 8;
+
+/// The regular and bold fonts: the ones given when they can be embedded, else Helvetica; the
+/// typefaces given that can be; and the fallbacks the writer draws with (after those), with an
+/// embedded regular font only.
+fn faces(fonts: Option<Fonts<'_>>) -> (Faces<'_>, Vec<Face<'_>>) {
     match fonts.and_then(|f| Face::parse(f.regular).map(|r| (r, f))) {
         Some((regular, f)) => {
             // Measured with the fallbacks the writer has, in the same order.
             let usable: Vec<&[u8]> = f.fallbacks.iter().copied().filter(|d| Font::parse(d).is_some()).collect();
             let extra: Vec<Face<'_>> = usable.iter().filter_map(|d| Face::parse(d)).collect();
             let bold = f.bold.and_then(Face::parse).map_or(Face::Helvetica { bold: true }, |b| b.with_fallbacks(&usable));
-            ([regular.with_fallbacks(&usable), bold], extra)
+            let mut named = Vec::new();
+            for t in f.typefaces.iter().take(MAX_TYPEFACES) {
+                for (data, is_bold) in [(Some(t.regular), false), (t.bold, true)] {
+                    // One face to a file: a collection can't be embedded whole.
+                    if let Some(face) = data.filter(|d| !d.starts_with(b"ttcf")).and_then(Face::parse) {
+                        named.push((t.name, is_bold, face.with_fallbacks(&usable)));
+                    }
+                }
+            }
+            (Faces { main: [regular.with_fallbacks(&usable), bold], named }, extra)
         }
-        None => ([Face::Helvetica { bold: false }, Face::Helvetica { bold: true }], Vec::new()),
+        None => (Faces { main: [Face::Helvetica { bold: false }, Face::Helvetica { bold: true }], named: Vec::new() }, Vec::new()),
     }
 }
 
@@ -459,7 +543,7 @@ fn faces(fonts: Option<Fonts<'_>>) -> ([Face<'_>; 2], Vec<Face<'_>>) {
 /// how high), a laid-out message's boxes and pictures, highlights, the text, the page's number,
 /// and lines under and through the text.
 fn content_stream(
-    faces: &mut [Face<'_>; 2],
+    faces: &mut Faces<'_>,
     fallbacks: &mut [Face<'_>],
     page: &[Placed],
     extra: Option<&objects::Extra>,
@@ -485,7 +569,7 @@ fn content_stream(
     }
     c.push_str("BT\n");
     for p in page {
-        let pieces = faces.get(p.font).map(|f| f.pieces(&p.text)).unwrap_or_default();
+        let pieces = faces.get(p.font).pieces(&p.text);
         if let Some(color) = p.color {
             let _ = write!(c, "{} rg ", rgb(color));
         }
@@ -496,8 +580,8 @@ fn content_stream(
         let mut font = p.font + 1;
         for (k, text) in pieces {
             let (f, enc) = match k {
-                0 => (p.font + 1, faces.get_mut(p.font).map(|f| f.encode(&text)).unwrap_or_default()),
-                k => (k + 2, fallbacks.get_mut(k - 1).map(|f| f.encode(&text)).unwrap_or_default()),
+                0 => (p.font + 1, faces.get_mut(p.font).encode(&text)),
+                k => (faces.len() + k, fallbacks.get_mut(k - 1).map(|f| f.encode(&text)).unwrap_or_default()),
             };
             if f != font {
                 let _ = write!(c, " /F{f} {:.1} Tf", p.size);
@@ -508,8 +592,8 @@ fn content_stream(
         c.push_str(if p.color.is_some() { " 0 g\n" } else { "\n" });
     }
     let footer = format!("{number} / {of}");
-    let fw = faces[0].text_width(&footer, 8.0);
-    let enc = faces[0].encode(&footer);
+    let fw = faces.get(0).text_width(&footer, 8.0);
+    let enc = faces.get_mut(0).encode(&footer);
     let _ = writeln!(c, "0.45 g /F1 8.0 Tf 1 0 0 1 {:.2} {:.2} Tm {enc} Tj 0 g", (PAGE_W - fw) / 2.0, MARGIN / 2.0);
     c.push_str("ET\n");
     // Lines under and through the text, in its colour.

@@ -590,6 +590,8 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                 if let Some(r) = &regular {
                     app.session.print_fonts = Some((r.clone(), bold.clone()));
                 }
+                // And the computer's font for text in a typeface of its own (issue #323).
+                app.session.print_typeface = Some(std::sync::Arc::new(desktop::fonts::print_face));
                 app.install_fonts(ctx, ui_font);
                 // The settings the window opened with (nothing writes them until MailCraft runs).
                 if let Some(v) = &saved_ui {

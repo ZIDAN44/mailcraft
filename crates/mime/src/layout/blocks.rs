@@ -20,6 +20,10 @@ pub(super) struct Ctx {
     pub(super) bold: bool,
     /// Text here is in italics, as the boxes around set it (a cell's `font-style`).
     pub(super) italic: bool,
+    /// The typefaces of text here, as the boxes around write them (a cell's `font-family`).
+    pub(super) face: Option<String>,
+    /// The typefaces the text's marks are of, as they came ([`crate::html::typeface_mark`]).
+    pub(super) faces: std::cell::RefCell<Vec<String>>,
 }
 
 /// What's known of the box a part is in.
@@ -105,8 +109,8 @@ impl Ctx {
     }
 }
 
-/// `f` with the text colour, size, weight and slant `n` sets, if it sets them, as CSS inherits
-/// them.
+/// `f` with the text colour, size, weight, slant and typeface `n` sets, if it sets them, as CSS
+/// inherits them.
 pub(super) fn colored<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R) -> R {
     let size = n.text_size(ctx.size);
     let saved_size = std::mem::replace(&mut ctx.size, size);
@@ -114,10 +118,14 @@ pub(super) fn colored<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R)
     let saved_bold = std::mem::replace(&mut ctx.bold, bold);
     let italic = n.italic(ctx.italic);
     let saved_italic = std::mem::replace(&mut ctx.italic, italic);
+    let saved_face = n.typefaces().map(|face| ctx.face.replace(face.to_string()));
     let r = colored_only(ctx, n, f);
     ctx.size = saved_size;
     ctx.bold = saved_bold;
     ctx.italic = saved_italic;
+    if let Some(face) = saved_face {
+        ctx.face = face;
+    }
     r
 }
 
@@ -199,7 +207,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
     let flush = |pending: &mut String, out: &mut Vec<Block>, ctx: &Ctx| {
         if pending.chars().any(|c| !c.is_whitespace()) || pending.contains("<img") {
             // With the sizes the text was marked with as it was written ([`super::ready`]).
-            let rich = |html: &str| crate::html::html_to_rich_within(html, crate::HTML_MAX, false);
+            let rich = |html: &str| crate::html::html_to_rich_within(html, crate::HTML_MAX, false, &ctx.faces.borrow());
             let rich = match &ctx.color {
                 Some(c) => rich(&format!("{}<div style=\"color:{c}\">{}</div>", ctx.css, pending)),
                 None => rich(&format!("{}{}", ctx.css, pending)),
@@ -597,12 +605,14 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             }
             // A table past what's laid out: read as blocks, one cell after another. A text table
             // here, of box-drawing lines in a monospace font, is no part of a layout.
-            Kid::El(n) if n.tag == "table" || n.has_table(0) => write_flat(k, &mut pending, ctx.size, ctx.bold, ctx.italic),
+            Kid::El(n) if n.tag == "table" || n.has_table(0) => {
+                write_flat(k, &mut pending, ctx.size, ctx.bold, ctx.italic, ctx.face.as_deref(), &ctx.faces)
+            }
             k => {
                 if matches!(k, Kid::El(n) if parted(n, &pending)) {
                     pending.push_str("<br>");
                 }
-                write_shown(k, &mut pending, ctx.size, ctx.bold, ctx.italic);
+                write_shown(k, &mut pending, ctx.size, ctx.bold, ctx.italic, ctx.face.as_deref(), &ctx.faces);
             }
         }
     }

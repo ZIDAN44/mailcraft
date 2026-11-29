@@ -7,7 +7,7 @@ impl Span {
     /// Whether `other` is formatted as this is: everything but the text the same (each field
     /// named, so that one added is compared too).
     fn same_format(&self, other: &Span) -> bool {
-        let Span { text: _, bold, italic, strike, code, link, image, heading, color, background, image_size, size, rise } = self;
+        let Span { text: _, bold, italic, strike, code, link, image, heading, color, background, image_size, size, font, rise } = self;
         *bold == other.bold
             && *italic == other.italic
             && *strike == other.strike
@@ -19,6 +19,7 @@ impl Span {
             && *background == other.background
             && *image_size == other.image_size
             && *size == other.size
+            && *font == other.font
             && *rise == other.rise
     }
 }

@@ -2,10 +2,10 @@
 //! in them go, and that nothing a message can say hangs it.
 
 use super::*;
-use crate::Placed;
+use crate::{Faces, Placed};
 
-fn faces() -> [Face<'static>; 2] {
-    [Face::Helvetica { bold: false }, Face::Helvetica { bold: true }]
+fn faces() -> Faces<'static> {
+    Faces::helvetica()
 }
 
 fn words(text: &str) -> Block {

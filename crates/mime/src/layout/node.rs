@@ -72,7 +72,30 @@ impl Node {
     /// The rest follow, for a value a reader can't read (`width:600px;width:calc(…)`): a
     /// browser takes the last it can.
     pub(super) fn styles_as_written(&self, prop: &str) -> Vec<String> {
-        let decls = self.styles.get_or_init(|| {
+        let (mut marked, mut plain) = (Vec::new(), Vec::new());
+        for d in self.decls().iter().rev().filter(|d| d.prop.eq_ignore_ascii_case(prop)) {
+            if d.important {
+                marked.push(d.value.clone());
+            } else {
+                plain.push(d.value.clone());
+            }
+        }
+        marked.extend(plain);
+        marked
+    }
+
+    /// The typefaces its text is in, as written: its `font-family` (the one that counts, as
+    /// [`Node::styles_as_written`] takes it), a `<font>`'s `face`; `None` where it sets none
+    /// (issue #323).
+    pub(super) fn typefaces(&self) -> Option<&str> {
+        let decls = self.decls();
+        let family = |important: bool| decls.iter().rev().find(|d| d.important == important && d.prop == "font-family").map(|d| d.value.as_str());
+        family(true).or_else(|| family(false)).or_else(|| (self.tag == "font").then(|| self.attr("face")).flatten())
+    }
+
+    /// Its `style`'s declarations, read the first time one is asked for.
+    fn decls(&self) -> &[StyleDecl] {
+        self.styles.get_or_init(|| {
             let Some(style) = self.attr("style") else { return Vec::new() };
             style
                 .split(';')
@@ -86,17 +109,7 @@ impl Node {
                     Some(StyleDecl { prop: k.trim().to_ascii_lowercase(), value, important })
                 })
                 .collect()
-        });
-        let (mut marked, mut plain) = (Vec::new(), Vec::new());
-        for d in decls.iter().rev().filter(|d| d.prop.eq_ignore_ascii_case(prop)) {
-            if d.important {
-                marked.push(d.value.clone());
-            } else {
-                plain.push(d.value.clone());
-            }
-        }
-        marked.extend(plain);
-        marked
+        })
     }
 
     /// The picture behind it: the `background` attribute, or `url(…)` in `background-image` or

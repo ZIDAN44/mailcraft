@@ -1,7 +1,7 @@
 //! A message laid out on pages: its subject, its header, a line under them, then its text
 //! (plain, formatted, or as it's laid out on screen), each piece placed where it's printed.
 
-use super::{Align, Doc, Face, MARGIN, MAX_PAGES, PAGE_H, PAGE_W, Placed, blocks, objects, rich, sheet, wrap};
+use super::{Align, Doc, Faces, MARGIN, MAX_PAGES, PAGE_H, PAGE_W, Placed, blocks, objects, rich, sheet, wrap};
 
 /// The lowest a line of text goes on a page (under it: the page's number).
 const BOTTOM: f32 = MARGIN + 20.0;
@@ -17,17 +17,17 @@ pub(super) struct Laid {
 }
 
 /// Lay `doc` out under `title`.
-pub(super) fn layout(doc: &Doc, title: &str, faces: &[Face<'_>; 2]) -> Laid {
+pub(super) fn layout(doc: &Doc, title: &str, faces: &Faces<'_>) -> Laid {
     let width = PAGE_W - 2.0 * MARGIN;
     let mut pages: Vec<Vec<Placed>> = vec![Vec::new()];
     let mut y = PAGE_H - MARGIN;
-    for line in wrap(&faces[1], title, 16.0, width) {
+    for line in wrap(faces.get(1), title, 16.0, width) {
         place(&mut pages, &mut y, 1, 16.0, 21.0, MARGIN, line);
     }
     y -= 6.0;
-    let label_w = doc.header.iter().map(|(k, _)| faces[1].text_width(&format!("{k}:"), 9.5)).fold(0.0f32, f32::max) + 6.0;
+    let label_w = doc.header.iter().map(|(k, _)| faces.get(1).text_width(&format!("{k}:"), 9.5)).fold(0.0f32, f32::max) + 6.0;
     for (k, v) in &doc.header {
-        let lines = wrap(&faces[0], v, 9.5, width - label_w);
+        let lines = wrap(faces.get(0), v, 9.5, width - label_w);
         for (i, line) in lines.into_iter().enumerate() {
             if i == 0 {
                 let ok = place(&mut pages, &mut y, 1, 9.5, 13.0, MARGIN, format!("{k}:"));
@@ -41,7 +41,7 @@ pub(super) fn layout(doc: &Doc, title: &str, faces: &[Face<'_>; 2]) -> Laid {
     }
     if !doc.note.trim().is_empty() {
         y -= 3.0;
-        for line in wrap(&faces[0], doc.note.trim(), 9.0, width) {
+        for line in wrap(faces.get(0), doc.note.trim(), 9.0, width) {
             place(&mut pages, &mut y, 0, 9.0, 12.0, MARGIN, line);
         }
     }
@@ -53,7 +53,7 @@ pub(super) fn layout(doc: &Doc, title: &str, faces: &[Face<'_>; 2]) -> Laid {
         laid_out(doc, faces, width, &mut pages, &mut extras, &mut y)
     } else if doc.rich.is_empty() {
         // (The lines after one with no page left aren't placed.)
-        wrap(&faces[0], &doc.body, rich::SIZE, width).into_iter().any(|line| !place(&mut pages, &mut y, 0, rich::SIZE, rich::LEAD, MARGIN, line))
+        wrap(faces.get(0), &doc.body, rich::SIZE, width).into_iter().any(|line| !place(&mut pages, &mut y, 0, rich::SIZE, rich::LEAD, MARGIN, line))
     } else {
         // A line of formatted pieces, on one baseline.
         let fitted = rich::lay(faces, &doc.rich, width, |lead, row| {
@@ -77,7 +77,7 @@ pub(super) fn layout(doc: &Doc, title: &str, faces: &[Face<'_>; 2]) -> Laid {
 
 /// A message as it's laid out on screen, from `*y` down (which moves to under it): laid out on
 /// one long sheet, then cut into pages between its lines. True when it didn't all fit.
-fn laid_out(doc: &Doc, faces: &[Face<'_>; 2], width: f32, pages: &mut Vec<Vec<Placed>>, extras: &mut Vec<objects::Extra>, y: &mut f32) -> bool {
+fn laid_out(doc: &Doc, faces: &Faces<'_>, width: f32, pages: &mut Vec<Vec<Placed>>, extras: &mut Vec<objects::Extra>, y: &mut f32) -> bool {
     let mut ops = Vec::new();
     let mut down = 0.0f32;
     blocks::Lay { faces }.blocks(&doc.blocks, 0.0, width, Align::Left, &mut down, &mut ops, 0);
