@@ -71,6 +71,7 @@ on GitHub.
 - In Arabic and Hebrew, the lists in **Categories** and **Rules** run from the right, each colour or switch and name at the right and its buttons at the left, with **Import…** and **Export…** at the left end of the row over them; **Select names** has its names at the right and the addresses left of them; **Insert link** and a message's **MailCraft** alert read from the right with their buttons at the left, and **Open a repeating event**'s **Cancel** is at the row's left end. They were laid out as in English.
 - In Arabic and Hebrew, a text box's words start at its right, as the system's own boxes do: its hint, the caret of an empty box and what's typed, an address in Latin letters too, in every one-line box (a message's **To**, **Cc** and **Subject** among them) and in the boxes of several lines of forms (an automatic reply, a form's notes, a note). They were at the left, as in English. A message being written keeps each paragraph in its own direction.
 - In Arabic and Hebrew, the other messages of a conversation, listed under the one being read, have who sent each at the right and when at the left, as the message list has them: they were as in English.
+- In Arabic and Hebrew, **Check names** lists the people a name could be from the right, as **Select names** does: they were at the list's left.
 
 ## 0.43.0 - 2026-11-28
 

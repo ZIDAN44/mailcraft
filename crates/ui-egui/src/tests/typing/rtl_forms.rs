@@ -186,7 +186,8 @@ fn dialogs_rows_follow_the_direction() {
     for f in files {
         let text = std::fs::read_to_string(&f).unwrap_or_default();
         for (i, line) in text.lines().enumerate() {
-            if line.contains("Layout::left_to_right(") || line.contains("Layout::right_to_left(") {
+            let fixed = ["Layout::left_to_right(", "Layout::right_to_left(", "top_down_justified(egui::Align::Min)"];
+            if fixed.iter().any(|f| line.contains(f)) {
                 found.push(format!("{}:{}: {}", f.display(), i + 1, line.trim()));
             }
         }
@@ -233,6 +234,27 @@ fn a_conversations_rows_run_from_the_right_in_hebrew() {
         let words = row.iter().find(|d| d.text.split(' ').count() > 3).map(|d| d.ink);
         let (Some(who), Some(words)) = (who, words) else { panic!("{lang}: the row: {row:?}") };
         assert_eq!(who.center().x > words.center().x, rtl, "{lang}: who first: {who:?} {words:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// Check Names' people start at the list's right in Hebrew, as Select names' do (they were at its
+/// left).
+#[test]
+fn check_names_lists_people_from_the_right_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        let ask = crate::dialogs::CheckNamesForm {
+            asks: vec![crate::dialogs::NameChoice {
+                field: "to".into(),
+                typed: "ana".into(),
+                people: vec![("Ana Lima".into(), "ana@soundlab.example".into()), (String::new(), "ana.r@studio.example".into())],
+            }],
+            picked: None,
+        };
+        let (_, _, texts) = dialog_texts(lang, Dialog::CheckNames(Box::new(ask)));
+        let (first, second) = (ink(&texts, "Ana Lima  <ana@soundlab.example>"), ink(&texts, "ana.r@studio.example"));
+        let (a, b) = if rtl { (first.max.x, second.max.x) } else { (first.min.x, second.min.x) };
+        assert!((a - b).abs() < 2.0, "{lang}: the people from the start: {first:?} {second:?}");
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }

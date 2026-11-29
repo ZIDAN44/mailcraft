@@ -182,8 +182,9 @@ fn check_names(ui: &mut Ui, f: &mut CheckNamesForm, t: &Tokens, acts: &mut Vec<A
     let mut go = false;
     egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).corner_radius(4.0).inner_margin(Margin::same(4)).show(ui, |ui| {
         egui::ScrollArea::vertical().max_height(240.0).auto_shrink([false, true]).show(ui, |ui| {
-            // Rows the list's width, read from the start as the address book's are.
-            ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+            // Rows the list's width, read from the start as the address book's are (the right in
+            // Arabic and Hebrew).
+            ui.with_layout(crate::bidi::column().with_cross_justify(true), |ui| {
                 for (i, (name, email)) in ask.people.iter().enumerate() {
                     let label = if name.trim().is_empty() { email.clone() } else { format!("{name}  <{email}>") };
                     let r = ui.add(egui::Button::selectable(f.picked == Some(i), label).min_size(vec2(0.0, 24.0)));
