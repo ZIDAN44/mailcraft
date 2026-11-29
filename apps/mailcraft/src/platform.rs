@@ -8,6 +8,7 @@ pub(super) mod appearance;
 pub(super) mod apple_events;
 #[cfg(any(target_os = "macos", test))]
 pub(super) mod notifications;
+pub(super) mod paper;
 pub(super) mod printing;
 pub(super) mod secrets;
 pub(super) mod sign_in;

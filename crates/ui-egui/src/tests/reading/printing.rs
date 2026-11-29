@@ -30,6 +30,10 @@ impl crate::Services for Prints {
         self.handed.borrow_mut().push((path.to_path_buf(), title.to_string(), quick));
         self.answer.clone()
     }
+    // A computer in the US.
+    fn paper(&mut self) -> Option<mailcraft_engine::Paper> {
+        Some(mailcraft_engine::Paper::LETTER)
+    }
 }
 
 /// An app whose printing answers `answer`: what it hands over, and what it opens.
@@ -56,6 +60,8 @@ fn print_and_quick_print_go_to_the_systems_printing() {
     a.act(crate::Action::QuickPrint);
     let (path, title, quick) = handed.borrow().last().cloned().expect("handed to the printer");
     assert!(quick && title == "Summit" && path.extension().is_some_and(|e| e == "pdf"), "{path:?} {title}");
+    // On the system's paper (they were A4 on Letter too).
+    assert!(String::from_utf8_lossy(&std::fs::read(&path).unwrap()).contains("/MediaBox [0 0 612.00 792.00]"), "Letter");
     assert_eq!(last_notice(&a), ("Sent to the printer".to_string(), false));
     assert!(opened.borrow().is_empty(), "nothing opened in the viewer");
     // The dialog has it: nothing more to say.
@@ -138,6 +144,12 @@ fn pdfs_to_look_at() {
         std::fs::write(keep.join(format!("{code}-message.pdf")), s.message_pdf().unwrap()).unwrap();
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
+    // On Letter, as in the US.
+    a.session.mail_words = crate::i18n::mail_words();
+    a.session.print_paper = mailcraft_engine::Paper::LETTER;
+    std::fs::write(keep.join("letter-message.pdf"), a.session.message_pdf().unwrap()).unwrap();
+    let doc = a.session.calendar_doc(from, to, false);
+    std::fs::write(keep.join("letter-calendar-list.pdf"), a.session.pdf_of(&doc)).unwrap();
 }
 
 /// Issue #329: nothing printed from Calendar, People or Tasks. Their ribbons print what they

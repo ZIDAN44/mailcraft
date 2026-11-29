@@ -467,6 +467,9 @@ pub struct Session {
     /// outlines, set by the app (issue #323: a message written in a font printed in the usual
     /// one). `None` where there are none (the browser, the CLI).
     pub print_typeface: Option<PrintTypeface>,
+    /// The paper PDFs are laid out on: the system's default, else the region's (set by the
+    /// window as it prints; A4 until then, and in the CLI).
+    pub print_paper: mailcraft_print::Paper,
     /// Files the window handed over for a command ([`Session::hand`]), by number, newest last.
     pub(crate) handed: Vec<(u64, Vec<u8>)>,
     pub(crate) last_handed: u64,

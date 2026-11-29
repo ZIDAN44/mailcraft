@@ -106,6 +106,7 @@ impl Session {
             print_fonts: None,
             print_fallbacks: Vec::new(),
             print_typeface: None,
+            print_paper: mailcraft_print::Paper::A4,
             handed: Vec::new(),
             last_handed: 0,
             open_urls: Vec::new(),

@@ -11,6 +11,7 @@ impl MailApp {
     /// The message printed (in the browser, downloaded as a PDF): through the system's print
     /// dialog, or at once on the default printer (`quick`, Quick print).
     pub(super) fn print(&mut self, quick: bool) {
+        self.paper_for_pdfs();
         if self.services.downloads() {
             self.download_message(true);
             return;
@@ -65,6 +66,9 @@ impl MailApp {
     /// The message saved where asked, as a PDF or as its `.eml` source (in the browser,
     /// downloaded).
     pub(super) fn save_message(&mut self, pdf: bool) {
+        if pdf {
+            self.paper_for_pdfs();
+        }
         if self.services.downloads() {
             self.download_message(pdf);
             return;

@@ -215,3 +215,22 @@ fn printed_words_are_the_windows() {
         assert!(std::fs::read(&path).unwrap().starts_with(b"%PDF-"), "{id}");
     }
 }
+
+/// PDFs were A4 whatever the paper: in the US, on Letter, the printer scaled them down. They're
+/// laid out on the paper the window says, a message's too.
+#[test]
+fn pdfs_are_on_the_papers_size() {
+    let mut s = sample_session("print-paper");
+    let letter = "/MediaBox [0 0 612.00 792.00]";
+    let a4 = "/MediaBox [0 0 595.28 841.89]";
+    let calendar = |s: &Session| {
+        let (from, to) = s.cal_days();
+        String::from_utf8_lossy(&s.pdf_of(&s.calendar_doc(from, to, false))).into_owned()
+    };
+    assert!(calendar(&s).contains(a4), "A4 unless the window says");
+    s.print_paper = crate::Paper::LETTER;
+    assert!(calendar(&s).contains(letter));
+    let k = key_of(&s, "Storyboard review on Thursday");
+    s.run("list.open", &k).unwrap();
+    assert!(String::from_utf8_lossy(&s.message_pdf().unwrap()).contains(letter), "a message's too");
+}

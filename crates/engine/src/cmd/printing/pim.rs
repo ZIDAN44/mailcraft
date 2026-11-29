@@ -108,6 +108,7 @@ impl Session {
             body: body.to_string(),
             blocks,
             rtl: w.rtl,
+            paper: self.print_paper,
             ..Default::default()
         }
     }

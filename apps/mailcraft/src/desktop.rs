@@ -155,6 +155,9 @@ impl Services for Desktop {
     fn open_path(&mut self, path: &Path) -> Result<(), String> {
         shell_open(path.as_os_str())
     }
+    fn paper(&mut self) -> Option<mailcraft_engine::Paper> {
+        Some(crate::platform::paper::paper())
+    }
     fn print_pdf(&mut self, path: &Path, title: &str, quick: bool) -> Result<mailcraft_ui_egui::Printed, String> {
         crate::platform::printing::print_pdf(path, title, quick, shell_open)
     }

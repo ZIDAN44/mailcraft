@@ -59,9 +59,21 @@ impl MailApp {
         }
     }
 
+    /// PDFs on the system's paper (issue #329: always A4, Letter's users' pages scaled down),
+    /// asked for as the first is made.
+    pub(super) fn paper_for_pdfs(&mut self) {
+        if !self.ui.paper_asked {
+            self.ui.paper_asked = true;
+            if let Some(p) = self.services.paper() {
+                self.session.print_paper = p;
+            }
+        }
+    }
+
     /// `what` printed through the system's print dialog, as Print prints a message; in the
     /// browser, downloaded as a PDF.
     pub(super) fn print_item(&mut self, what: &PrintWhat) {
+        self.paper_for_pdfs();
         let (name, id, params) = self.print_command(what);
         let name: String = name.chars().take(80).collect();
         let name = if name.trim().is_empty() { "MailCraft".to_string() } else { name };

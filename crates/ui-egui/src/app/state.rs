@@ -329,6 +329,9 @@ pub struct UiState {
     /// appointments' share of the height (issue #196); kept once it's let go.
     pub(crate) todo_split: Option<f32>,
     pub(crate) task: Option<String>,
+    /// The system's paper has been asked for ([`crate::Services::paper`]), once, as the first
+    /// PDF is made.
+    pub(crate) paper_asked: bool,
     /// The person whose card is shown (uid).
     pub(crate) person: Option<String>,
     /// What People, Tasks and Notes list, as last made (see `shown`).

@@ -14,12 +14,14 @@ mod bidi;
 mod blocks;
 mod layout;
 mod objects;
+mod paper;
 mod picture;
 mod rich;
 mod shaping;
 mod sheet;
 
 pub use blocks::{Align, Block, Cell, HELD_BACK, Line, Table, VAlign, Width};
+pub use paper::Paper;
 pub use picture::Picture;
 pub use rich::Run;
 
@@ -47,6 +49,8 @@ pub struct Doc {
     /// The document's own words (the header's names) are in a language read from the right
     /// (Hebrew, Arabic): the header starts at the right, each name before its value.
     pub rtl: bool,
+    /// The paper it's laid out on (A4 unless the system or the region says otherwise).
+    pub paper: Paper,
 }
 
 /// Font files to embed (TrueType or OpenType with TrueType outlines).
@@ -73,8 +77,6 @@ pub struct Typeface<'a> {
     pub bold: Option<&'a [u8]>,
 }
 
-const PAGE_W: f32 = 595.28;
-const PAGE_H: f32 = 841.89;
 const MARGIN: f32 = 56.0;
 /// Most pages written (a very long message is cut, with a note).
 const MAX_PAGES: usize = 500;
@@ -474,6 +476,7 @@ impl<'a> Faces<'a> {
 pub fn pdf(doc: &Doc, fonts: Option<Fonts<'_>>) -> Vec<u8> {
     let (mut faces, mut extra) = faces(fonts);
     let title = if doc.title.trim().is_empty() { "(no subject)".to_string() } else { doc.title.clone() };
+    let paper = doc.paper.checked();
     let laid = layout::layout(doc, &title, &faces);
     let n = laid.pages.len();
     // Written before the fonts: a page's text names the glyphs a font embeds.
@@ -481,7 +484,9 @@ pub fn pdf(doc: &Doc, fonts: Option<Fonts<'_>>) -> Vec<u8> {
         .pages
         .iter()
         .enumerate()
-        .map(|(i, page)| content_stream(&mut faces, &mut extra, page, laid.extras.get(i), (i == laid.rule.0).then_some(laid.rule.1), i + 1, n))
+        .map(|(i, page)| {
+            content_stream(&mut faces, &mut extra, page, laid.extras.get(i), (i == laid.rule.0).then_some(laid.rule.1), (i + 1, n), paper.width)
+        })
         .collect();
 
     // Objects: 1 catalog, 2 page tree, 3 info, then fonts, pictures, and page + content pairs.
@@ -514,7 +519,8 @@ pub fn pdf(doc: &Doc, fonts: Option<Fonts<'_>>) -> Vec<u8> {
         let content_ref = add(&mut objects, flate_stream("", c.as_bytes()));
         let annots = laid.extras.get(i).map(objects::Extra::annots).unwrap_or_default();
         let page = format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_W:.2} {PAGE_H:.2}] /Resources << /Font << {fonts_dict} >>{pictures_dict} >> /Contents {content_ref} 0 R{annots} >>"
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /Font << {fonts_dict} >>{pictures_dict} >> /Contents {content_ref} 0 R{annots} >>",
+            paper.width, paper.height
         );
         kids.push(add(&mut objects, page.into_bytes()));
     }
@@ -553,21 +559,21 @@ fn faces(fonts: Option<Fonts<'_>>) -> (Faces<'_>, Vec<Face<'_>>) {
     }
 }
 
-/// Page `number` of `of`'s content stream: the line under the header when it's on it (`rule`,
-/// how high), a laid-out message's boxes and pictures, highlights, the text, the page's number,
-/// and lines under and through the text.
+/// Page `number` of `of`'s content stream, on paper `width` wide: the line under the header when
+/// it's on it (`rule`, how high), a laid-out message's boxes and pictures, highlights, the text,
+/// the page's number, and lines under and through the text.
 fn content_stream(
     faces: &mut Faces<'_>,
     fallbacks: &mut [Face<'_>],
     page: &[Placed],
     extra: Option<&objects::Extra>,
     rule: Option<f32>,
-    number: usize,
-    of: usize,
+    (number, of): (usize, usize),
+    width: f32,
 ) -> String {
     let mut c = String::new();
     if let Some(rule_y) = rule {
-        let _ = writeln!(c, "0.75 G 0.6 w {MARGIN:.2} {rule_y:.2} m {:.2} {rule_y:.2} l S 0 G", PAGE_W - MARGIN);
+        let _ = writeln!(c, "0.75 G 0.6 w {MARGIN:.2} {rule_y:.2} m {:.2} {rule_y:.2} l S 0 G", width - MARGIN);
     }
     // A laid-out message's boxes, under everything; its pictures over them.
     if let Some(e) = extra {
@@ -608,7 +614,7 @@ fn content_stream(
     let footer = format!("{number} / {of}");
     let fw = faces.get(0).text_width(&footer, 8.0);
     let enc = faces.get_mut(0).encode(&footer);
-    let _ = writeln!(c, "0.45 g /F1 8.0 Tf 1 0 0 1 {:.2} {:.2} Tm {enc} Tj 0 g", (PAGE_W - fw) / 2.0, MARGIN / 2.0);
+    let _ = writeln!(c, "0.45 g /F1 8.0 Tf 1 0 0 1 {:.2} {:.2} Tm {enc} Tj 0 g", (width - fw) / 2.0, MARGIN / 2.0);
     c.push_str("ET\n");
     // Lines under and through the text, in its colour.
     for p in page.iter().filter(|p| p.underline || p.strike) {

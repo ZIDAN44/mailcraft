@@ -176,6 +176,11 @@ pub trait Services {
     fn open_path(&mut self, path: &std::path::Path) -> Result<(), String>;
     /// Print a PDF, `title` its name to the printer: at once on the default printer (`quick`,
     /// Quick print), else through the system's print dialog. The default: [`Printed::NotHere`].
+    /// The paper PDFs are laid out on: the system's default, else its region's (Letter in the US,
+    /// A4 in Germany). The default: none known (A4).
+    fn paper(&mut self) -> Option<mailcraft_engine::Paper> {
+        None
+    }
     fn print_pdf(&mut self, path: &std::path::Path, title: &str, quick: bool) -> Result<Printed, String> {
         let _ = (path, title, quick);
         Ok(Printed::NotHere)

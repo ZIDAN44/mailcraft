@@ -250,7 +250,7 @@ fn text_in_a_typeface_prints_in_it() {
 #[test]
 fn hebrew_reads_from_the_right() {
     let faces = Faces::helvetica();
-    let right = PAGE_W - MARGIN;
+    let right = Paper::A4.width - MARGIN;
     let find = |laid: &layout::Laid, text: &str| laid.pages.iter().flatten().find(|p| p.text.trim() == text).cloned();
     let ends_at_right = |p: &Placed| (p.x + faces.get(p.font).text_width(&p.text, p.size) - right).abs() < 0.5;
     let header = vec![("שולח".into(), "Ann <ann@studio.example>".into()), (String::new(), "מתי: מחר".into())];
@@ -273,4 +273,26 @@ fn hebrew_reads_from_the_right() {
     let (hello, world) = (find(&laid, "םולש").unwrap(), find(&laid, "םלוע").unwrap());
     assert!(world.x < hello.x && world.font == 1, "{world:?} {hello:?}");
     assert!((hello.x + hello.width - right).abs() < 0.5, "{hello:?}");
+}
+
+/// Pages were A4 whatever the paper: a PDF printed on Letter in the US was scaled down or cut.
+/// The document's paper is its pages' size, and its text is laid out across and down it.
+#[test]
+fn pages_are_the_papers_size() {
+    let faces = Faces::helvetica();
+    let body = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. ".repeat(400);
+    for paper in [Paper::A4, Paper::LETTER] {
+        let d = Doc { paper, ..doc(&body) };
+        let p = String::from_utf8_lossy(&pdf(&d, None)).into_owned();
+        assert!(p.contains(&format!("/MediaBox [0 0 {:.2} {:.2}]", paper.width, paper.height)), "{paper:?}");
+        let laid = layout::layout(&d, "t", &faces);
+        let placed: Vec<&Placed> = laid.pages.iter().flatten().collect();
+        let right = placed.iter().map(|p| p.x + faces.get(p.font).text_width(&p.text, p.size)).fold(0.0f32, f32::max);
+        let high = placed.iter().map(|p| p.y).fold(0.0f32, f32::max);
+        assert!(right <= paper.width - MARGIN + 0.5 && right > paper.width - MARGIN - 40.0, "{paper:?}: lines to {right}");
+        assert!(high <= paper.height - MARGIN && high > paper.height - MARGIN - 30.0, "{paper:?}: from {high}");
+    }
+    // A size no paper has is A4.
+    let odd = String::from_utf8_lossy(&pdf(&Doc { paper: Paper { width: -1.0, height: 1e9 }, ..doc("x") }, None)).into_owned();
+    assert!(odd.contains("/MediaBox [0 0 595.28 841.89]"));
 }
