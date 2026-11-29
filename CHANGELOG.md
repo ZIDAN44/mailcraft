@@ -89,6 +89,7 @@ Thanks to mbadici for the Romanian translation (#341).
 - In Arabic and Hebrew, **Notes** run from the right, the first note at the right, each with its date at its right and its folded corner and files at its left, their count at the left over them: they ran from the left, as in English.
 - **Propose new time**'s **Don't answer** is in every language: it was in English whatever the language.
 - A meeting's room stays a room when the meeting is changed in MailCraft (#293): it went to the server as a person, and on Exchange Online as a guest who must attend; an Exchange meeting's rooms are among its guests, where they weren't shown.
+- A meeting's form ends at one edge: **Invite…** ran a few points past it, and the notes, **Save** and **Cancel** under it with it (the button's room was worked out from smaller padding than it's drawn with).
 
 ## 0.43.0 - 2026-11-28
 

@@ -486,6 +486,67 @@ fn the_scheduling_assistant_runs_from_the_right_in_hebrew() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
 
+/// Where an event form's title box, its Rooms… and Invite… buttons (those it has) and Cancel end:
+/// (name, right edge), the title box's first.
+fn form_ends(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, f32)> {
+    let all = named(ctx, a, egui::vec2(1280.0, 1000.0));
+    let title = all
+        .iter()
+        .filter(|n| n.role == egui::accesskit::Role::TextInput && n.label.is_none())
+        .filter_map(|n| n.rect)
+        .filter(|r| r.width() > 400.0)
+        .min_by(|x, y| x.top().total_cmp(&y.top()))
+        .expect("the title box");
+    let mut ends = vec![("title".to_string(), title.right())];
+    for w in ["Rooms…", "Invite…", "Cancel"] {
+        if let Some(r) = all.iter().find(|n| n.label.as_deref() == Some(w)).and_then(|n| n.rect) {
+            ends.push((w.to_string(), r.right()));
+        }
+    }
+    ends
+}
+
+/// The Invite row ends where the form does: Invite… was laid out for less room than the button
+/// takes (its words and 10 points a side, where a dialog's buttons have 12), so it ran 4 points
+/// past the form's edge, and everything under it with it (the notes, Save and Cancel); with
+/// Rooms… over it, 8. In Hebrew too, from the other side.
+#[test]
+fn the_invite_row_ends_where_the_form_does() {
+    let (mut a, _) = app("invite-edge");
+    a.session.prefs.animations = false;
+    windows::layout::SIZE.with(|s| s.set(egui::vec2(1280.0, 1000.0)));
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    for lang in ["en", "he"] {
+        a.ui.language = lang.into();
+        crate::i18n::set_current(crate::i18n::Lang::from_code(lang).unwrap_or(crate::i18n::Lang::EN));
+        let mut d = Dialog::new_event(&a.session, None);
+        if let Dialog::Event(f) = &mut d {
+            f.summary = "Planning".into();
+            f.guests = format!("Ana Lima <{ANA}>");
+        }
+        a.ui.dialog = Some(d);
+        settle(&ctx, &mut a);
+        let all = named(&ctx, &mut a, egui::vec2(1280.0, 1000.0));
+        let title = all
+            .iter()
+            .filter(|n| n.role == egui::accesskit::Role::TextInput && n.label.is_none())
+            .filter_map(|n| n.rect)
+            .filter(|r| r.width() > 400.0)
+            .min_by(|x, y| x.top().total_cmp(&y.top()))
+            .expect("the title box");
+        let book = all.iter().find(|n| n.label.as_deref() == Some(tl!("Invite…"))).and_then(|n| n.rect).expect("Invite…");
+        let cancel = all.iter().find(|n| n.label.as_deref() == Some(tl!("Cancel"))).and_then(|n| n.rect).expect("Cancel");
+        // From the right in English, from the left in Hebrew: the button at the row's end.
+        let (book_end, cancel_end, title_end) =
+            if lang == "he" { (book.left(), cancel.left(), title.left()) } else { (book.right(), cancel.right(), title.right()) };
+        assert!((book_end - title_end).abs() <= 0.5, "{lang}: Invite… {book:?}, the title box {title:?}");
+        assert!((cancel_end - title_end).abs() <= 0.5, "{lang}: Cancel {cancel:?}, the title box {title:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    windows::layout::SIZE.with(|s| s.set(egui::vec2(1280.0, 800.0)));
+}
+
 /// Issue #293: Rooms… beside a meeting's place lists the rooms and equipment the account's server
 /// has, as Outlook's: a room picked is a guest, and its name the place; equipment is a guest
 /// alone. In the Scheduling Assistant their rows have a place's pin before their names, and the
@@ -516,10 +577,9 @@ fn a_room_is_picked_from_those_the_server_lists() {
     a.session.pim_mut("sample").caldav_home = Some("https://dav.contoso.example/calendars/riley/".into());
     open(&mut a);
     settle(&ctx, &mut a);
-    // Rooms… at its row's end, over Invite… (whose row runs 4 points further).
-    let all = named(&ctx, &mut a, egui::vec2(1280.0, 1000.0));
-    let edge = |w: &str| all.iter().find(|n| n.label.as_deref() == Some(w)).and_then(|n| n.rect).map(|r| r.right()).unwrap_or_else(|| panic!("{w}"));
-    assert!((edge("Rooms…") - edge("Invite…")).abs() <= 4.5, "{} {}", edge("Rooms…"), edge("Invite…"));
+    // Rooms… at its row's end, over Invite…, both where the form's title box ends.
+    let ends = form_ends(&ctx, &mut a);
+    assert!(ends.iter().all(|(_, x)| (x - ends[0].1).abs() <= 0.5), "{ends:?}");
     click_named(&ctx, &mut a, "Rooms…");
     frame(&ctx, &mut a, vec![]);
     let shown = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 1000.0));

@@ -92,14 +92,22 @@ pub(crate) fn add_row(ui: &mut Ui, text: &mut String, hint: &str, ok: bool, why:
     add
 }
 
+/// How wide a button with `label` is: its words in the body text a button is drawn in (14
+/// points: `TextStyle::Button`, 13.5, isn't what its words are drawn in) and the padding either
+/// side as `ui` gives it (a dialog's is wider than a pane's), at least a control's width. A row
+/// laid out for less ran past its edge by what the button took more: a meeting's Invite… row by
+/// 4 points, its words and 10 points a side where a dialog's buttons have 12.
+pub(crate) fn button_width(ui: &Ui, label: &str) -> f32 {
+    let label_w = ui.painter().layout_no_wrap(label.to_string(), crate::theme::regular(crate::sizes::BODY), Color32::PLACEHOLDER).size().x;
+    (label_w + 2.0 * ui.spacing().button_padding.x).max(ui.spacing().interact_size.x)
+}
+
 /// A text box filling its row but for a button after it (Browse…), the row ending where the
 /// fields above it do (the box was the room less 100 or 112 points, the row ragged): true when
 /// the button is clicked.
 pub(crate) fn field_and_button(ui: &mut Ui, text: &mut String, hint: &str, button: &str) -> bool {
     let gap = ui.spacing().item_spacing.x;
-    let font = egui::TextStyle::Button.resolve(ui.style());
-    let label_w = ui.painter().layout_no_wrap(button.to_string(), font, Color32::PLACEHOLDER).size().x;
-    let button_w = (label_w + 2.0 * ui.spacing().button_padding.x).max(ui.spacing().interact_size.x);
+    let button_w = button_width(ui, button);
     let h = ui.spacing().interact_size.y;
     let mut clicked = false;
     ui.horizontal(|ui| {

@@ -23,12 +23,12 @@ pub(super) fn row(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Act
             // Invite… by the box's first line, as it grows.
             ui.horizontal_top(|ui| {
                 let book = tl!("Invite…");
-                let w = (ui.available_width() - ui.spacing().item_spacing.x - book_width(ui, book)).max(120.0);
+                let w = (ui.available_width() - ui.spacing().item_spacing.x - crate::widgets::button_width(ui, book)).max(120.0);
                 if guests_box(ui, t, f, w) {
                     acts.push(Action::CheckGuestNames(false));
                 }
                 if ui
-                    .add_sized(vec2(book_width(ui, book), FIELD_H), egui::Button::new(book))
+                    .add_sized(vec2(crate::widgets::button_width(ui, book), FIELD_H), egui::Button::new(book))
                     .on_hover_text(tl!("Pick guests from the address book"))
                     .clicked()
                 {
@@ -147,7 +147,7 @@ pub(super) fn location_row(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventFo
             return;
         }
         let label = tl!("Rooms…");
-        let bw = book_width(ui, label);
+        let bw = crate::widgets::button_width(ui, label);
         let w = (ui.available_width() - ui.spacing().item_spacing.x - bw).max(120.0);
         field(ui, &mut f.location, tl!("Add a place"), w);
         let r = ui.add_sized(vec2(bw, FIELD_H), egui::Button::new(label)).on_hover_text(tl!("The meeting rooms and equipment your server lists"));
@@ -221,11 +221,6 @@ fn invite_room(f: &mut EventForm, r: &mailcraft_engine::model::pim::rooms::Room)
         let place = f.location.trim();
         f.location = if place.is_empty() { name.to_string() } else { format!("{place}; {name}") };
     }
-}
-
-/// How wide the address book button is: its label and a little room.
-fn book_width(ui: &Ui, label: &str) -> f32 {
-    ui.painter().layout_no_wrap(label.to_string(), theme::regular(crate::sizes::BODY), Color32::WHITE).size().x + 20.0
 }
 
 /// The guests as the form lists them: each with their answer, or whom they handed their place to.
