@@ -100,6 +100,12 @@ impl Worker {
             e => e,
         })?;
         if let Some(ops) = ops {
+            // The account's folders not listed yet (it was just added): a rule filing mail by a
+            // folder's role (Archive, or Delete into Trash) was refused, the account said to
+            // have no such folder.
+            if self.folders.is_empty() {
+                self.relist();
+            }
             let cx = crate::sieve::RulesContext {
                 roles: self.folders.iter().map(|f| (f.role, f.path.clone())).collect(),
                 keywords: keywords.to_vec(),
