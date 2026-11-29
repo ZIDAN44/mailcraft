@@ -86,15 +86,15 @@ fn row(ui: &mut Ui, t: &Tokens, c: &Category, odd: bool, extra: &str, buttons: i
         ui.painter().rect_filled(rect, 0.0, t.chrome);
     }
     let mut inner =
-        ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(vec2(8.0, 0.0))).layout(crate::bidi::row_from_start(egui::Align::Center)));
     let ui = &mut inner;
     crate::panes::organize::dot(ui, c.color, t.dark);
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+    ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
         // Apart enough that Delete isn't hit for Edit beside it.
         ui.spacing_mut().item_spacing.x = 6.0;
         widgets::row_actions(ui, rect, buttons);
         ui.add_space(6.0);
-        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.with_layout(crate::bidi::row_from_start(egui::Align::Center), |ui| {
             let mut job = egui::text::LayoutJob::default();
             job.append(
                 crate::i18n::category(&c.name),
@@ -200,7 +200,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     acts.push(Action::Dialog(Dialog::new_category(s)));
                 }
                 // The list to a file and back, for a team to use the same keywords.
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
                     if ui.add_enabled(!s.prefs.categories.is_empty(), egui::Button::new(tl!("Export…"))).clicked() {
                         acts.push(Action::ExportCategories);
                     }

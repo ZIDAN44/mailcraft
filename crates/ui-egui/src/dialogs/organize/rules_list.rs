@@ -27,7 +27,7 @@ pub(super) fn rules_list(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Ac
             acts.push(Action::Run("rules.run", json!({"inbox": true})));
         }
         // As Outlook's Rules options: the rules to a file, or rules from one.
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
             if ui.add_enabled(!s.rules.is_empty(), egui::Button::new(tl!("Export…"))).clicked() {
                 acts.push(Action::ExportRules);
             }
@@ -100,14 +100,14 @@ pub(super) fn rules_list(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Ac
                         egui::UiBuilder::new()
                             .id_salt(("rule", i))
                             .max_rect(row.shrink2(vec2(8.0, 0.0)))
-                            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                            .layout(crate::bidi::row_from_start(egui::Align::Center)),
                     );
                     let ui = &mut inner;
                     let mut on = r.enabled;
                     if ui.checkbox(&mut on, "").on_hover_text(tl!("On / off")).changed() {
                         toggled = Some(i);
                     }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
                         // Apart enough that Delete isn't hit for Edit beside it; seen while the row
                         // is pointed at.
                         ui.spacing_mut().item_spacing.x = 6.0;
@@ -130,7 +130,7 @@ pub(super) fn rules_list(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Ac
                             }
                         });
                         ui.add_space(6.0);
-                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.with_layout(crate::bidi::row_from_start(egui::Align::Center), |ui| {
                             let mut job = egui::text::LayoutJob::default();
                             let strong = egui::TextFormat {
                                 font_id: theme::semibold(crate::sizes::BODY),

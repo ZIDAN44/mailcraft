@@ -314,7 +314,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
                     }
                     keep = false;
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
                     if widgets::secondary(ui, "Cancel").clicked() {
                         keep = false;
                     }
@@ -439,7 +439,7 @@ fn held_keys(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>, accou
                     ui.label(RichText::new(format!("{who} · {} · {}", info.issuer, info.key)).color(t.faint).small());
                 }
             });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
                 if ui.button(tl!("Use")).clicked() {
                     acts.push(Action::Run("security.useKey", json!({"account": account, "index": i})));
                     chosen = true;

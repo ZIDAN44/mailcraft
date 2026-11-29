@@ -82,3 +82,111 @@ fn a_forms_box_takes_what_is_typed_where_it_is_drawn() {
     assert_eq!(f.name, "שלום");
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// In Arabic and Hebrew the lists drawn row by row in dialogs start at the right: a category's
+/// name by the dialog's right edge (its colour before it), a rule's too (its switch before it),
+/// and what's done with the list (New, Import, Export) from the right, Export at the far end.
+#[test]
+fn the_categories_and_rules_lists_start_from_the_right_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true), ("ar", true)] {
+        let (a, _, texts) = dialog_texts(lang, Dialog::Categories);
+        let title = ink(&texts, tl!("Categories"));
+        let first = a.session.prefs.categories.first().map(|c| crate::i18n::category(&c.name).to_string()).expect("a category");
+        let name = ink(&texts, &first);
+        let edge = if rtl { title.max.x - name.max.x } else { name.min.x - title.min.x };
+        assert!((0.0..40.0).contains(&edge), "{lang}: the category's name at the start: {name:?} {title:?}");
+        let (new, export) = (ink(&texts, tl!("New category…")), ink(&texts, tl!("Export…")));
+        assert_eq!(new.center().x > export.center().x, rtl, "{lang}: New at the start, Export at the end: {new:?} {export:?}");
+
+        let mut with_rule = app(&format!("rtl-rules-{lang}")).0;
+        let Dialog::EditRule(f) = Dialog::rule_from("zoe@studio.example", None) else { panic!("a rule's form") };
+        with_rule.run("rules.set", json!({"rules": [f.to_rule().expect("a rule")]}));
+        let rule = with_rule.session.rules.first().map(|r| r.name.clone()).expect("a rule");
+        with_rule.ui.language = lang.into();
+        with_rule.ui.dialog = Some(Dialog::Rules);
+        let ctx = egui::Context::default();
+        let size = egui::vec2(1280.0, 800.0);
+        for _ in 0..4 {
+            drawn_text(&ctx, &mut with_rule, size);
+        }
+        let texts = drawn_text(&ctx, &mut with_rule, size);
+        let title = ink(&texts, tl!("Rules"));
+        // The name and what it does, one line.
+        let name = texts.iter().rev().find(|d| d.text.starts_with(&rule)).map(|d| d.ink).expect("the rule's line");
+        let edge = if rtl { title.max.x - name.max.x } else { name.min.x - title.min.x };
+        assert!((0.0..50.0).contains(&edge), "{lang}: the rule's name at the start: {name:?} {title:?}");
+        let (new, export) = (ink(&texts, tl!("New rule…")), ink(&texts, tl!("Export…")));
+        assert_eq!(new.center().x > export.center().x, rtl, "{lang}: New rule at the start: {new:?} {export:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// Select names draws its columns from the start: in Hebrew the names right of the addresses,
+/// under their heading.
+#[test]
+fn select_names_runs_from_the_right_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        let (_, _, texts) = dialog_texts(lang, Dialog::names_for(crate::dialogs::NamesFor::Calendars, ""));
+        let (name, email) = (ink(&texts, "Zoe Park"), ink(&texts, "zoe@studio.example"));
+        assert_eq!(name.center().x > email.center().x, rtl, "{lang}: the name first: {name:?} {email:?}");
+        let (head, address) = (ink(&texts, tl!("Name")), ink(&texts, tl!("Email address")));
+        assert_eq!(head.center().x > address.center().x, rtl, "{lang}: the headings: {head:?} {address:?}");
+        let (start, other) = if rtl { (head.max.x, name.max.x) } else { (head.min.x, name.min.x) };
+        assert!((start - other).abs() < 2.0, "{lang}: the names under their heading: {head:?} {name:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// A message's alert reads from the right in Hebrew: its title (MailCraft) and what's wrong from
+/// the right, after its sign.
+#[test]
+fn a_messages_alert_reads_from_the_right_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        let (mut a, _) = app(&format!("rtl-alert-{lang}"));
+        a.ui.language = lang.into();
+        a.run("mail.new", json!({}));
+        a.ui.compose_alert = Some(crate::reading::ComposeAlert::NoRecipient);
+        let ctx = egui::Context::default();
+        let size = egui::vec2(1280.0, 800.0);
+        for _ in 0..4 {
+            drawn_text(&ctx, &mut a, size);
+        }
+        let texts = drawn_text(&ctx, &mut a, size);
+        let title = ink(&texts, "MailCraft");
+        let said = ink(&texts, tl!("Add at least one name in To, Cc or Bcc before sending."));
+        let (start, other) = if rtl { (title.max.x, said.max.x) } else { (title.min.x, said.min.x) };
+        assert!((start - other).abs() < 2.0, "{lang}: the title over what's wrong, from the start: {title:?} {said:?}");
+        assert_eq!(title.center().x > said.center().x, rtl, "{lang}: from the start: {title:?} {said:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// A dialog's rows run from where the interface's text starts: one laid out from a fixed side
+/// (Categories' and Rules' rows, a row's end) stayed as in English in Arabic and Hebrew. They
+/// are `bidi::row_from_start` and `row_from_end`.
+#[test]
+fn dialogs_rows_follow_the_direction() {
+    fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, out);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                out.push(p);
+            }
+        }
+    }
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = vec![src.join("dialogs.rs"), src.join("rich_edit/links.rs"), src.join("reading/compose/alert.rs")];
+    walk(&src.join("dialogs"), &mut files);
+    let mut found = Vec::new();
+    for f in files {
+        let text = std::fs::read_to_string(&f).unwrap_or_default();
+        for (i, line) in text.lines().enumerate() {
+            if line.contains("Layout::left_to_right(") || line.contains("Layout::right_to_left(") {
+                found.push(format!("{}:{}: {}", f.display(), i + 1, line.trim()));
+            }
+        }
+    }
+    assert!(found.is_empty(), "rows from a fixed side in a dialog:\n{}", found.join("\n"));
+}

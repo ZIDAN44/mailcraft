@@ -68,6 +68,7 @@ on GitHub.
 - In Arabic and Hebrew, a message's attachments run from the right, the first at the right, each with its picture and name at its right and its **▾** at its left; a message being written has its files the same way, **×** at the left. They were laid out as in English, from the reading pane's left.
 - In Arabic and Hebrew, the calendar's, People's and Tasks' **Minimize the folder pane** is at the pane's left, where it meets the rest of the window, as Mail's is: it was at the window's right edge.
 - In Arabic and Hebrew, a form's labels are at its right and their values left of them, as the dialog's title: **Folder properties**, **Add an address**, **Edit rule**, **Word count**, **Insert link**, a certificate's details, **Advanced search**, an organization's details and an attachment's header; a table previewed from an attachment has its first column at the right. They were laid out from the left, as in English.
+- In Arabic and Hebrew, the lists in **Categories** and **Rules** run from the right, each colour or switch and name at the right and its buttons at the left, with **Import…** and **Export…** at the left end of the row over them; **Select names** has its names at the right and the addresses left of them; **Insert link** and a message's **MailCraft** alert read from the right with their buttons at the left, and **Open a repeating event**'s **Cancel** is at the row's left end. They were laid out as in English.
 
 ## 0.43.0 - 2026-11-28
 

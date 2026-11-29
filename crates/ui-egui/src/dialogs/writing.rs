@@ -448,9 +448,11 @@ pub(super) fn select_names(ui: &mut Ui, f: &mut NamesForm, t: &Tokens, acts: &mu
             &[("Name", 6.0), ("Email address", 256.0)]
         };
         let head = ui.allocate_exact_size(vec2(ui.available_width(), 18.0), egui::Sense::hover()).0;
+        // Placed as for left to right, mirrored in Arabic and Hebrew (the names at the right).
+        let m = crate::bidi::Mirror::new(head);
         for (label, x) in cols {
             let g = ui.painter().layout_no_wrap(tl!(label).to_string(), egui::TextStyle::Small.resolve(ui.style()), t.dim);
-            ui.painter().galley(egui::pos2(head.min.x + x, head.center().y - g.size().y / 2.0), g, t.dim);
+            ui.painter().galley(egui::pos2(m.start(head.min.x + x, g.size().x), head.center().y - g.size().y / 2.0), g, t.dim);
         }
         ui.separator();
         // Only the rows in view are laid out: the list holds up to 2,000 people. A row is as tall
@@ -485,10 +487,10 @@ pub(super) fn select_names(ui: &mut Ui, f: &mut NamesForm, t: &Tokens, acts: &mu
                         job.wrap.overflow_character = Some('…');
                         let g = ui.fonts_mut(|f| f.layout_job(job));
                         let cut = g.rows.first().is_some_and(|row| row.glyphs.len() < text.chars().count());
-                        let pos = egui::pos2(rect.min.x + x, rect.center().y - g.size().y / 2.0);
-                        ui.painter()
-                            .with_clip_rect(Rect::from_min_size(egui::pos2(rect.min.x + x, rect.min.y), vec2(w + 2.0, rect.height())))
-                            .galley(pos, g, c);
+                        let m = crate::bidi::Mirror::new(rect);
+                        let pos = egui::pos2(m.start(rect.min.x + x, g.size().x), rect.center().y - g.size().y / 2.0);
+                        let room = m.rect(Rect::from_min_size(egui::pos2(rect.min.x + x, rect.min.y), vec2(w + 2.0, rect.height())));
+                        ui.painter().with_clip_rect(room).galley(pos, g, c);
                         cut
                     };
                     let (name_w, email_x) = if titled { (164.0, 432.0) } else { (244.0, 256.0) };

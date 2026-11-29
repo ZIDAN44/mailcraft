@@ -259,7 +259,7 @@ pub(crate) fn show(
 /// right in Arabic and Hebrew (egui's rows run from the side their column is against), as wide
 /// as it was the frame before. A column against the right of a window that sizes itself to what's
 /// in it grew it to the screen's width: `set_width` keeps a right-to-left column's right edge.
-fn from_start<R>(ui: &mut Ui, id: egui::Id, add: impl FnOnce(&mut Ui) -> R) -> R {
+pub(crate) fn from_start<R>(ui: &mut Ui, id: egui::Id, add: impl FnOnce(&mut Ui) -> R) -> R {
     if !crate::i18n::current().rtl() {
         return add(ui);
     }

@@ -60,7 +60,7 @@ pub(super) fn sections(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Acti
         ui.horizontal(|ui| {
             ui.label(RichText::new(tf!("On the server: {account}", account = email)).strong());
             if matches!(state, ServerRulesState::Loaded { .. }) {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
                     new = ui.button(tl!("New rule on the server…")).clicked();
                 });
             }
@@ -232,7 +232,7 @@ fn rule_row(ui: &mut Ui, s: &Session, t: &Tokens, account: &str, r: &ServerRule,
         egui::UiBuilder::new()
             .id_salt(("server-rule", account, &r.id))
             .max_rect(row.shrink2(vec2(8.0, 0.0)))
-            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+            .layout(crate::bidi::row_from_start(egui::Align::Center)),
     );
     let ui = &mut inner;
     let run = |id: &'static str, extra: serde_json::Value| {
@@ -247,7 +247,7 @@ fn rule_row(ui: &mut Ui, s: &Session, t: &Tokens, account: &str, r: &ServerRule,
     if ui.checkbox(&mut on, "").on_hover_text(tl!("On / off")).changed() {
         wanted = Some(run("rules.serverSwitch", json!({"on": on})));
     }
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+    ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
         // Apart enough that Delete isn't hit for Edit beside it.
         ui.spacing_mut().item_spacing.x = 6.0;
         if !r.not_supported && widgets::tiny_icon_button(ui, Icon::Delete, "Delete", t).clicked() {
@@ -263,7 +263,7 @@ fn rule_row(ui: &mut Ui, s: &Session, t: &Tokens, account: &str, r: &ServerRule,
             wanted = Some(run("rules.serverMove", json!({"up": true})));
         }
         ui.add_space(6.0);
-        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.with_layout(crate::bidi::row_from_start(egui::Align::Center), |ui| {
             if r.in_error {
                 let (ir, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
                 crate::icons::paint(ui.painter(), ir, Icon::Warning, t.warn);
