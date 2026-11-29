@@ -125,59 +125,63 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     egui::Panel::left("backstage-rail").exact_size(rail).frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(0, 10))).show(
         ui,
         |ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
-            let r = rail_item(ui, &t, Icon::Back, "Back", false);
-            if r.clicked() {
-                close = true;
-            }
-            // Its groups apart by a line (by space alone, they ran together).
-            rail_divider(ui, &t);
-            for (page, icon, label) in [(Page::Info, Icon::Info, "Info"), (Page::Open, Icon::Folder, "Open & Export")] {
-                if rail_item(ui, &t, icon, label, b.page == page).clicked() {
-                    b.page = page;
-                }
-            }
-            // The open message, as Outlook's File › Save As, Save Attachments and Print.
-            rail_divider(ui, &t);
-            let open = s.reading.as_ref().and_then(|r| r.parsed.as_ref());
-            let attachments = open.is_some_and(|p| !p.attachments.is_empty());
-            for (icon, label, on, action) in [
-                (Icon::File, "Save as", open.is_some(), Action::SaveMessage),
-                (Icon::Attach, "Save attachments", attachments, Action::SaveAll),
-                (Icon::Print, "Print", open.is_some(), Action::Print),
-            ] {
-                let r = ui.add_enabled_ui(on, |ui| rail_item(ui, &t, icon, label, false)).inner;
-                if on && r.clicked() {
-                    acts.push(action);
+            // It scrolls in a short window: Options' parts under it took the rest past the
+            // window's bottom, out of reach (About, Exit and the last parts, at the smallest).
+            egui::ScrollArea::vertical().id_salt("backstage-rail").auto_shrink(false).show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                let r = rail_item(ui, &t, Icon::Back, "Back", false);
+                if r.clicked() {
                     close = true;
                 }
-            }
-            rail_divider(ui, &t);
-            for (page, icon, label) in [(Page::Options, Icon::Gear, "Options"), (Page::About, Icon::Unread, "About")] {
-                if rail_item(ui, &t, icon, label, b.page == page).clicked() {
-                    b.page = page;
+                // Its groups apart by a line (by space alone, they ran together).
+                rail_divider(ui, &t);
+                for (page, icon, label) in [(Page::Info, Icon::Info, "Info"), (Page::Open, Icon::Folder, "Open & Export")] {
+                    if rail_item(ui, &t, icon, label, b.page == page).clicked() {
+                        b.page = page;
+                    }
                 }
-                // Options' parts under it, while it's open.
-                if page == Page::Options && b.page == Page::Options {
-                    for section in options::Section::ALL {
-                        let on = b.section == section && b.find.trim().is_empty();
-                        if rail_sub_item(ui, &t, section.label(), on).clicked() {
-                            b.section = section;
-                            b.find.clear();
+                // The open message, as Outlook's File › Save As, Save Attachments and Print.
+                rail_divider(ui, &t);
+                let open = s.reading.as_ref().and_then(|r| r.parsed.as_ref());
+                let attachments = open.is_some_and(|p| !p.attachments.is_empty());
+                for (icon, label, on, action) in [
+                    (Icon::File, "Save as", open.is_some(), Action::SaveMessage),
+                    (Icon::Attach, "Save attachments", attachments, Action::SaveAll),
+                    (Icon::Print, "Print", open.is_some(), Action::Print),
+                ] {
+                    let r = ui.add_enabled_ui(on, |ui| rail_item(ui, &t, icon, label, false)).inner;
+                    if on && r.clicked() {
+                        acts.push(action);
+                        close = true;
+                    }
+                }
+                rail_divider(ui, &t);
+                for (page, icon, label) in [(Page::Options, Icon::Gear, "Options"), (Page::About, Icon::Unread, "About")] {
+                    if rail_item(ui, &t, icon, label, b.page == page).clicked() {
+                        b.page = page;
+                    }
+                    // Options' parts under it, while it's open.
+                    if page == Page::Options && b.page == Page::Options {
+                        for section in options::Section::ALL {
+                            let on = b.section == section && b.find.trim().is_empty();
+                            if rail_sub_item(ui, &t, section.label(), on).clicked() {
+                                b.section = section;
+                                b.find.clear();
+                            }
                         }
                     }
                 }
-            }
-            // Close MailCraft (the desktop app; a browser tab is closed by the browser): apart from
-            // the pages (it sat with Options and About).
-            if st.has_files {
-                rail_divider(ui, &t);
-            }
-            if st.has_files && rail_item(ui, &t, Icon::Close, "Exit", false).clicked() {
-                // Exit ends MailCraft, where closing the window only hides it (issue #67).
-                st.quit_wanted = true;
-                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-            }
+                // Close MailCraft (the desktop app; a browser tab is closed by the browser): apart from
+                // the pages (it sat with Options and About).
+                if st.has_files {
+                    rail_divider(ui, &t);
+                }
+                if st.has_files && rail_item(ui, &t, Icon::Close, "Exit", false).clicked() {
+                    // Exit ends MailCraft, where closing the window only hides it (issue #67).
+                    st.quit_wanted = true;
+                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            });
         },
     );
     egui::CentralPanel::default().frame(egui::Frame::new().fill(t.bg)).show(ui, |ui| {

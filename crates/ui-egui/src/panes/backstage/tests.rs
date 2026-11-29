@@ -185,3 +185,28 @@ fn a_rail_name_cut_short_is_whole_on_hover() {
     assert!(row.ink.max.x <= 150.0, "inside the rail: {:?}", row.ink);
     assert!(drawn.iter().any(|d| d.text == long && d.rect.top() >= 30.0), "whole on hover: {drawn:?}");
 }
+
+/// In the smallest window, with Options' parts open under it, the rail scrolls to its last row:
+/// About was past the window's bottom, out of reach.
+#[test]
+fn the_rail_scrolls_in_a_short_window() {
+    use crate::tests::*;
+    let (mut a, _) = app("rail-short");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.act(crate::Action::Backstage(Page::Options));
+    let size = crate::MIN_WINDOW_SIZE;
+    let over_the_rail = egui::pos2(60.0, size.y / 2.0);
+    for _ in 0..30 {
+        let wheel = egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Page,
+            delta: vec2(0.0, -1.0),
+            modifiers: egui::Modifiers::NONE,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+        };
+        let _ = sized_frame(&ctx, &mut a, size, vec![egui::Event::PointerMoved(over_the_rail), wheel]);
+    }
+    let about = named(&ctx, &mut a, size).into_iter().find(|n| n.name() == Some("About")).and_then(|n| n.rect);
+    assert!(about.is_some_and(|r| r.bottom() <= size.y && r.left() < 100.0), "About in reach: {about:?}");
+}
