@@ -175,17 +175,31 @@ fn appointments(s: &Session, t: &Tokens, picked: Option<i64>, ui: &mut Ui, acts:
     let day_of = |it: &AgendaItem| s.clock.local(it.start).div_euclid(86_400).max(today);
     let mut by_day: Vec<&AgendaItem> = coming.iter().collect();
     by_day.sort_by_key(|it| (day_of(it), !it.all_day, it.start));
+    // Each one's time, and how long it is under it (issue #195), as Outlook for Mac's day list.
+    let rows: Vec<(&AgendaItem, String, Option<String>)> = by_day
+        .into_iter()
+        .take(APPOINTMENTS)
+        .map(|it| {
+            let when = if it.all_day { tl!("All day").to_string() } else { super::calendar::hm(it.start, s) };
+            (it, when, (!it.all_day).then(|| length_text(it.end - it.start)))
+        })
+        .collect();
+    // The times and lengths are one column, as wide as the widest of them, so every title starts
+    // at the same place (issue #315: a title beside `2 h` started further in than one beside
+    // `30 min`).
+    let time_w = rows
+        .iter()
+        .flat_map(|(_, when, length)| std::iter::once(when).chain(length))
+        .map(|text| widgets::one_line(ui, text, theme::regular(crate::sizes::CAPTION), t.dim, 70.0).size().x)
+        .fold(0.0, f32::max);
     let mut last = None;
-    for it in by_day.into_iter().take(APPOINTMENTS) {
+    for (it, when, length) in rows {
         let day = day_of(it);
         if last != Some(day) {
             last = Some(day);
             ui.label(RichText::new(super::tasks::relative_day(day, s)).font(theme::semibold(crate::sizes::CAPTION)).color(t.accent));
         }
-        let when = if it.all_day { tl!("All day").to_string() } else { super::calendar::hm(it.start, s) };
-        // How long it is under its time, and how soon it starts when that's within the hour
-        // (issue #195), as Outlook for Mac's day list.
-        let length = (!it.all_day).then(|| length_text(it.end - it.start));
+        // How soon it starts, when that's within the hour (issue #195).
         let soon = starts_soon(it, s.clock.now);
         if soon.is_some() {
             // Counted down a minute at a time.
@@ -206,9 +220,6 @@ fn appointments(s: &Session, t: &Tokens, picked: Option<i64>, ui: &mut Ui, acts:
         let p = ui.painter().with_clip_rect(rect);
         let time = widgets::one_line(ui, &when, theme::regular(crate::sizes::CAPTION), t.dim, 70.0);
         let laid = length.as_ref().map(|l| widgets::one_line(ui, l, theme::regular(crate::sizes::CAPTION), t.faint, 70.0));
-        // The time's column as wide as the wider of its time and its length (`15 min` ran into
-        // the place beside it).
-        let time_w = time.size().x.max(laid.as_ref().map_or(0.0, |l| l.size().x));
         let top = rect.min.y + 5.0 + above;
         p.galley(pos2(mr.start(rect.min.x + 10.0, time.size().x), top + 1.0), time, t.dim);
         if let Some(l) = laid {

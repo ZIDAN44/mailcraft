@@ -443,6 +443,39 @@ fn appointments_say_how_long_and_how_soon() {
     assert!(!shown.iter().any(|(s, r)| s.starts_with("In ") && (r.center().y - check.center().y).abs() < 12.0), "two hours off: no countdown");
 }
 
+/// Issue #315: the times and lengths are one column as wide as its widest, so every title starts
+/// at the same place; one whose length is short (`2 h`, Russian's `2 ч`) had its title further
+/// towards the start than one beside `30 min`. In English and in Russian.
+#[test]
+fn appointment_titles_line_up() {
+    let (mut a, _) = app("todo-bar-column");
+    let ctx = egui::Context::default();
+    a.run("view.todoBar", json!({"width": 360}));
+    a.run("view.todoBar", json!({"part": "appointments", "on": true}));
+    let tomorrow = mailcraft_engine::model::dates::today(&a.session.clock) + 1;
+    let day = mailcraft_engine::model::dates::day_string(tomorrow);
+    for (title, start, end) in [("Colour review", "10:30", "11:00"), ("Training day", "12:20", "14:20"), ("Sound check", "14:40", "15:30")] {
+        a.session.run("event.create", &json!({"summary": title, "start": format!("{day}T{start}"), "end": format!("{day}T{end}")})).unwrap();
+    }
+    let edge = SIZE.x - 360.0;
+    for code in ["en", "ru"] {
+        a.ui.language = code.into();
+        crate::i18n::set_current(crate::i18n::Lang::from_code(code).unwrap());
+        settle(&ctx, &mut a);
+        let shown: Vec<(String, egui::Rect)> = drawn(&ctx, &mut a, SIZE).into_iter().filter(|(_, r)| r.left() >= edge).collect();
+        let starts: Vec<f32> = ["Colour review", "Training day", "Sound check"]
+            .iter()
+            .map(|t| shown.iter().find(|(s, _)| s == t).map(|(_, r)| r.min.x).unwrap_or_else(|| panic!("{t} in {code}: {shown:?}")))
+            .collect();
+        assert!(starts.iter().all(|x| (x - starts[0]).abs() < 0.5), "{code}: the titles start at {starts:?}");
+        // Clear of the widest time or length.
+        let widest = shown.iter().filter(|(s, _)| s.chars().next().is_some_and(|c| c.is_ascii_digit())).map(|(_, r)| r.max.x).fold(0.0, f32::max);
+        assert!(starts[0] > widest, "{code}: the titles start at {} over a time or length to {widest}", starts[0]);
+    }
+    a.ui.language = "en".into();
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
 /// Issue #205: a colleague's calendar opened here stays in the Calendar: their holiday, all day
 /// today, isn't among the bar's appointments; the user's own meeting is.
 #[test]
