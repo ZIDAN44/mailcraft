@@ -446,3 +446,37 @@ fn a_text_preview_opens_its_file_and_reads_a_message_in_the_bodys_font() {
     assert_eq!(family(&ctx, &mut a, vec![("From".into(), "Zoe".into())]), Some(egui::FontFamily::Proportional), "a message");
     assert_eq!(family(&ctx, &mut a, vec![]), Some(egui::FontFamily::Monospace), "a file");
 }
+
+/// In Arabic and Hebrew a message's attachments run from the right, as the reading pane does:
+/// the first file at the right, each chip's name at its right and its ▾ at its left. They ran
+/// from the pane's left, as in English.
+#[test]
+fn attachments_run_from_the_right_in_arabic() {
+    for (lang, rtl) in [("en", false), ("ar", true)] {
+        let (mut a, _) = app(&format!("attach-rtl-{lang}"));
+        a.ui.language = lang.into();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        frame(&ctx, &mut a, vec![]);
+        let k = a.session.list.iter().find(|m| m.subject.contains("festival poster")).map(|m| m.key.clone()).unwrap();
+        a.run("list.open", json!({"key": k.to_id()}));
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let size = egui::vec2(1280.0, 800.0);
+        let texts = drawn_text(&ctx, &mut a, size);
+        let name = |n: &str| texts.iter().find(|d| d.text == n).map(|d| d.ink).unwrap_or_else(|| panic!("{lang}: {n} drawn"));
+        let (first, second) = (name("proof-notes.txt"), name("festival-poster-proof.pdf"));
+        assert_eq!(first.center().x > second.center().x, rtl, "{lang}: the first file at the start: {first:?} {second:?}");
+        // Its ▾: the one on its line nearest it.
+        let mores: Vec<egui::Rect> =
+            named(&ctx, &mut a, size).into_iter().filter(|n| n.label.as_deref() == Some(tl!("More options"))).filter_map(|n| n.rect).collect();
+        let more = mores
+            .iter()
+            .filter(|m| (m.center().y - first.center().y).abs() < 20.0)
+            .min_by(|p, q| (p.center().x - first.center().x).abs().total_cmp(&(q.center().x - first.center().x).abs()))
+            .unwrap_or_else(|| panic!("{lang}: its ▾ in {mores:?}"));
+        assert_eq!(more.center().x < first.center().x, rtl, "{lang}: the ▾ at the chip's end: {more:?} {first:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}

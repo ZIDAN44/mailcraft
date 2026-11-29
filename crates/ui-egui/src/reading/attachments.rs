@@ -196,10 +196,13 @@ pub(super) fn attachment_card(
             ui.close();
         }
     };
-    // The chip: the body (double-click opens, drag copies out) and the ▾ at its right, each lit
-    // when the pointer is over it, as Outlook's are. A click selects the chip.
+    // The chip: the body (double-click opens, drag copies out) and the ▾ at its end, each lit
+    // when the pointer is over it, as Outlook's are. A click selects the chip. Placed as for left
+    // to right, mirrored in a right-to-left interface (Arabic, Hebrew): its picture at the right.
     let (rect, resp) = ui.allocate_exact_size(vec2(w, CHIP_H), Sense::click_and_drag());
-    let more_rect = Rect::from_min_max(egui::pos2(rect.right() - 30.0, rect.top()), rect.max).shrink(2.0);
+    let m = crate::bidi::Mirror::new(rect);
+    let more_ltr = Rect::from_min_max(egui::pos2(rect.right() - 30.0, rect.top()), rect.max).shrink(2.0);
+    let more_rect = m.rect(more_ltr);
     let more = ui.interact(more_rect, resp.id.with("more"), Sense::click()).on_hover_text(tl!("More options"));
     crate::widgets::named(ui, &more, tl!("More options"), true, None);
     // egui counts the chip as hovered under the ▾ too (it senses drags); the ▾ wins there.
@@ -251,7 +254,7 @@ pub(super) fn attachment_card(
             egui::Stroke::new(1.0, if selected { t.accent } else { t.faint.gamma_multiply(0.55) }),
             egui::StrokeKind::Inside,
         );
-        let body = Rect::from_min_max(rect.min, egui::pos2(more_rect.left() - 2.0, rect.bottom())).shrink(2.0);
+        let body = m.rect(Rect::from_min_max(rect.min, egui::pos2(more_ltr.left() - 2.0, rect.bottom())).shrink(2.0));
         if selected || body_hovered {
             p.rect_filled(body, 3.0, if selected { t.accent_soft } else { t.hover_row });
         }
@@ -260,7 +263,8 @@ pub(super) fn attachment_card(
             p.rect_filled(more_rect, 3.0, t.hover_row);
         }
         icons::paint(p, icons::centered(more_rect, 13.0), Icon::ChevronDown, if on_more { t.text } else { t.dim });
-        let r = Rect::from_min_size(egui::pos2(rect.left() + 6.0, rect.center().y - 15.0), vec2(30.0, 30.0));
+        let r_ltr = Rect::from_min_size(egui::pos2(rect.left() + 6.0, rect.center().y - 15.0), vec2(30.0, 30.0));
+        let r = m.rect(r_ltr);
         match &thumb {
             Some(tex) => {
                 let sz = tex.size_vec2();
@@ -274,12 +278,12 @@ pub(super) fn attachment_card(
                 icons::paint(p, icons::centered(r, 17.0), kind_icon(kind), t.accent);
             }
         }
-        let text_x = r.right() + 8.0;
-        let text_w = more_rect.left() - 4.0 - text_x;
+        let text_x = r_ltr.right() + 8.0;
+        let text_w = more_ltr.left() - 4.0 - text_x;
         let name = widgets::one_line(ui, &a.name, theme::regular(crate::sizes::CAPTION), t.text, text_w);
         let size = widgets::one_line(ui, &widgets::human_size(a.size), theme::regular(crate::sizes::CAPTION), t.dim, text_w);
-        p.galley(egui::pos2(text_x, rect.center().y - name.size().y - 1.0), name, t.text);
-        p.galley(egui::pos2(text_x, rect.center().y + 1.0), size, t.dim);
+        p.galley(egui::pos2(m.start(text_x, name.size().x), rect.center().y - name.size().y - 1.0), name, t.text);
+        p.galley(egui::pos2(m.start(text_x, size.size().x), rect.center().y + 1.0), size, t.dim);
     }
     egui::Popup::menu(&more).id(more.id.with("menu")).show(|ui| menu(ui, acts));
     if resp.double_clicked() && !on_more {

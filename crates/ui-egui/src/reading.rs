@@ -284,7 +284,7 @@ fn attachments_strip(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, f
     // How many, over two or more (over one, it said what the chip under it shows); nothing over
     // one but its chip.
     if files.len() > 1 || r.text_first {
-        ui.horizontal(|ui| {
+        crate::bidi::horizontal(ui, |ui| {
             if files.len() > 1 {
                 ui.label(RichText::new(tf!("{n} attachments", n = files.len())).color(t.dim).small());
             }
