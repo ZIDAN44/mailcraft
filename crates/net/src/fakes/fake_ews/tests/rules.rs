@@ -140,6 +140,51 @@ fn rules_made_and_changed_here_go_to_the_server() {
     assert!(after.unwrap().rules.iter().all(|r| r.name != "To my old phone"));
 }
 
+/// A rule moving mail to a special folder, named as Exchange names it.
+const TO_DELETED: &str = "<t:Rule xmlns:t=\"t\"><t:DisplayName>Spam words</t:DisplayName><t:Priority>3</t:Priority><t:IsEnabled>true</t:IsEnabled>\
+     <t:Conditions><t:ContainsSubjectStrings><t:String>prize</t:String></t:ContainsSubjectStrings></t:Conditions>\
+     <t:Actions><t:MoveToFolder><t:DistinguishedFolderId Id=\"deleteditems\"/></t:MoveToFolder></t:Actions></t:Rule>";
+
+/// The rules read before the account's folders were ever listed (an account just added, its
+/// rules read before its first sync; here one that looks only when asked, so nothing syncs):
+/// each rule moving mail to a folder is MailCraft's own, its folder by its path, and can be
+/// edited. They were "made in another program", and stayed so for the session.
+#[test]
+fn rules_read_before_the_folders_are_listed_name_their_folders() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.folder("Deleted Items", None, Some("deleteditems"), "IPF.Note");
+    let projects = d.folder("Projects", None, None, "IPF.Note");
+    d.add_rule(&to_folder("Invoices", "invoice", &projects));
+    d.add_rule(TO_DELETED);
+    let server = serve(d);
+    let store = Store::open(crate::data_files::scratch::scratch("ews-rules-unlisted")).unwrap();
+    let mut pool = crate::worker::Pool::new(store, Arc::new(crate::worker::MemoryCredentials::default()));
+    let account = AccountConfig { check_by_hand: true, ..account("a1", &server.url) };
+    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    let (rules, error) = said(&mut pool, Job::GetServerRules { account: "a1".into() });
+    assert_eq!(error, None);
+    let rules = rules.expect("the rules");
+    let moves = |name: &str| rules.rules.iter().find(|r| r.name == name).and_then(|r| r.rule.as_ref()).map(|r| r.actions.clone());
+    assert_eq!(moves("Invoices"), Some(vec![RuleAction::MoveTo("Projects".into())]), "{rules:?}");
+    assert_eq!(moves("Spam words"), Some(vec![RuleAction::MoveTo("Deleted Items".into())]), "{rules:?}");
+}
+
+/// A folder made in another program since the folders were listed, and a rule moving mail to it:
+/// read here, the rule names it by its path (the folders listed again), as MailCraft's own.
+#[test]
+fn a_rule_to_a_folder_made_elsewhere_names_it() {
+    let mut m = mailbox("made-elsewhere", false);
+    {
+        let mut d = m.data.lock().unwrap();
+        let clients = d.folder("Clients", None, None, "IPF.Note");
+        d.add_rule(&to_folder("Clients", "client", &clients));
+    }
+    let rules = read(&mut m);
+    let clients = rules.rules.iter().find(|r| r.name == "Clients").expect("read");
+    assert_eq!(clients.rule.as_ref().map(|r| r.actions.clone()), Some(vec![RuleAction::MoveTo("Clients".into())]), "{rules:?}");
+}
+
 /// Outlook's own copy of the rules beside the server's: a change isn't made until it's asked to
 /// remove it, and the rules as they are come back with why; then it's made.
 #[test]

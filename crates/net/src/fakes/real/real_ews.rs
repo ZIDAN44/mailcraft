@@ -341,6 +341,61 @@ fn real_ews_rules_made_in_outlook() {
     assert!(gone.unwrap().rules.iter().all(|r| !r.name.starts_with("MailCraft ")), "gone again");
 }
 
+/// A rule moving mail to a folder by its id, read before the account's folders were ever listed
+/// (an account just added; here one that looks only when asked, in a cache of its own): its
+/// folder told by its path, as MailCraft's own, not made in another program. Made on the server
+/// as another program would, deleted at the end.
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_rules_read_before_the_folders_are_listed() {
+    use mailcraft_model::organize::{RuleAction, ServerRuleOp};
+    let Some((url, user, password)) = server() else {
+        eprintln!("MAILCRAFT_REAL_EWS not set: skipped");
+        return;
+    };
+    let c = crate::ews::Client::connect(&url, &user, &password, &user).unwrap();
+    let junk = c
+        .call("<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"junkemail\"/></m:FolderIds></m:GetFolder>")
+        .unwrap();
+    let junk = junk.find("FolderId").and_then(|f| f.attr("Id")).expect("Junk Email's id").to_string();
+    c.call(&format!(
+        "<m:UpdateInboxRules><m:RemoveOutlookRuleBlob>true</m:RemoveOutlookRuleBlob><m:Operations><t:CreateRuleOperation><t:Rule>\
+         <t:DisplayName>MailCraft unlisted</t:DisplayName><t:Priority>1</t:Priority><t:IsEnabled>true</t:IsEnabled>\
+         <t:Conditions><t:ContainsSubjectStrings><t:String>mc-unlisted</t:String></t:ContainsSubjectStrings></t:Conditions>\
+         <t:Actions><t:MoveToFolder><t:FolderId Id=\"{junk}\"/></t:MoveToFolder></t:Actions></t:Rule></t:CreateRuleOperation></m:Operations></m:UpdateInboxRules>"
+    ))
+    .unwrap();
+
+    let store = crate::fake::store("real-ews-rules-unlisted");
+    let mut pool = Pool::new(store.clone(), std::sync::Arc::new(MemoryCredentials::default()));
+    let account = AccountConfig { id: "x1".into(), email: user.clone(), username: user, ews: Some(url), check_by_hand: true, ..Default::default() };
+    pool.submit(Job::Start { account, password: Some(Secret(password)) });
+    let mut rules = |job: Job| {
+        pool.submit(job);
+        let end = Instant::now() + Duration::from_secs(300);
+        while Instant::now() < end {
+            if let Some(Event::ServerRules { rules, error, .. }) = pool.wait(Duration::from_millis(100)) {
+                return (rules, error);
+            }
+        }
+        panic!("no rules");
+    };
+    let (read, error) = rules(Job::GetServerRules { account: "x1".into() });
+    assert_eq!(error, None);
+    let made = read.and_then(|r| r.rules.into_iter().find(|r| r.name == "MailCraft unlisted")).expect("on the server");
+    let actions = made.rule.as_ref().map(|r| r.actions.clone());
+    let (_, error) = rules(Job::SetServerRules {
+        account: "x1".into(),
+        ops: vec![ServerRuleOp::Delete { was: made }],
+        drop_outlook_list: false,
+        keywords: Vec::new(),
+    });
+    assert_eq!(error, None);
+    let path = store.load_folders("x1").unwrap_or_default().into_iter().find(|f| f.role == mailcraft_model::FolderRole::Junk).map(|f| f.path);
+    assert_eq!(actions, path.map(|p| vec![RuleAction::MoveTo(p)]), "its folder by its path");
+    assert!(actions.is_some(), "MailCraft's own, not made in another program");
+}
+
 /// Free/busy times (issue #140) from a real availability service: an answer for each person
 /// asked about, in order, whatever the server makes of them (what it can't give is said per
 /// person, never a failure of the whole). Printed for a look.
