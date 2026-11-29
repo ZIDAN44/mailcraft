@@ -19,11 +19,13 @@ mod picture;
 mod rich;
 mod shaping;
 mod sheet;
+mod whole_words;
 
 pub use blocks::{Align, Block, Cell, HELD_BACK, HourEvent, Hours, HoursDay, Line, Table, VAlign, Width};
 pub use paper::Paper;
 pub use picture::Picture;
 pub use rich::Run;
+pub use whole_words::whole_words;
 
 /// What goes on the pages.
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -378,18 +378,9 @@ fn shown_title(ui: &Ui, cr: Rect, it: &AgendaItem) -> String {
     // As `chip` leaves room: its colour strip, and a private one's lock.
     let room = cr.width() - if it.privacy != Privacy::Public && cr.width() > 30.0 { 25.0 } else { 11.0 };
     let fits = |s: &str| ui.painter().layout_no_wrap(s.to_string(), font.clone(), Color32::PLACEHOLDER).size().x <= room;
-    if fits(&title) {
-        return title;
-    }
-    let mut shown = String::new();
-    for word in title.split_whitespace() {
-        let more = if shown.is_empty() { word.to_string() } else { format!("{shown} {word}") };
-        if !fits(&format!("{more}…")) {
-            break;
-        }
-        shown = more;
-    }
-    if shown.is_empty() { shown } else { shown + "…" }
+    // The rule the printed day and week cut their events' titles by (a plain block here, where
+    // not even the first word fits: the title is on hover).
+    mailcraft_engine::whole_words(&title, 1, false, fits).into_iter().next().unwrap_or_default()
 }
 
 /// Now, down every row, when the day shown is today.

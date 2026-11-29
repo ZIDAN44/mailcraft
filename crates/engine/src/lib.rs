@@ -27,6 +27,8 @@ pub use mailcraft_model as model;
 pub use mailcraft_pgp as pgp;
 /// The paper PDFs are laid out on ([`Session::print_paper`]).
 pub use mailcraft_print::Paper;
+/// A title cut to a narrow box at whole words: the Schedule view's and the printed calendar's.
+pub use mailcraft_print::whole_words;
 pub use mailcraft_smime as smime;
 pub use mailcraft_store as store;
 pub use session::camel as setting_key;
