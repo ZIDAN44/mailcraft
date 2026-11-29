@@ -442,12 +442,11 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Impact:** On Windows, **Print** opens the PDF in the viewer rather than Windows' print
   dialog, and **Quick print** prints only where the PDF's app gives a print command (Edge, Windows'
   own viewer, gives none); on a Mac, **Print** opens the PDF in Preview rather than the print
-  panel (#329). The calendar printed as shown has no hours down its side.
+  panel (#329).
 - **Workaround:** Print from the PDF viewer (Preview's and Edge's **Print** are the system's
   dialog).
 - **Cause:** Windows' print dialog and its printing (GDI, XPS) and AppKit's print panel are
   reached from Rust only through `unsafe` calls, which MailCraft keeps to its smart-card keys.
-  The calendar's days are boxes of events.
 
 ## Not planned
 

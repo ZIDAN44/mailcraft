@@ -10,6 +10,10 @@ use super::Faces;
 use super::rich::{self, Run};
 use super::sheet::Op;
 
+mod hours;
+
+pub use hours::{HourEvent, Hours, HoursDay};
+
 /// Tables nested deeper than this are left out (a message's own are cut at fewer).
 const MAX_DEPTH: usize = 24;
 /// Columns laid out in one table.
@@ -27,6 +31,8 @@ pub enum Block {
     /// Formatted lines.
     Text(Vec<Vec<Run>>),
     Table(Table),
+    /// Days with their hours, as a calendar's day and week views show them.
+    Hours(Hours),
 }
 
 /// How wide something wants to be: in points, or as a share of the room it's in.
@@ -129,6 +135,7 @@ impl Lay<'_, '_> {
                     None => self.table(t, &self.measure(t, depth), x, width, align, y, ops, depth),
                 },
                 Block::Table(_) => {}
+                Block::Hours(h) => self.hours(h, x, width, y, ops),
             }
         }
     }
@@ -206,6 +213,8 @@ impl Lay<'_, '_> {
                     f
                 }
                 Block::Table(_) => Fit::default(),
+                // As wide as it's given.
+                Block::Hours(_) => Fit { min: 100.0, max: 100_000.0 },
             };
             fit.min = fit.min.max(f.min);
             fit.max = fit.max.max(f.max);

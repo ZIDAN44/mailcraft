@@ -81,12 +81,12 @@ impl Session {
     }
 
     /// A local day as the reading pane writes one (`Mon 2026-11-30`), in the window's language.
-    fn print_day(&self, day: i64) -> String {
+    pub(super) fn print_day(&self, day: i64) -> String {
         (self.mail_words.date)(&dates::day_text(day, &self.clock))
     }
 
     /// A time of day (`09:30`, `9:30 AM`), in the window's language.
-    fn print_hm(&self, t: i64) -> String {
+    pub(super) fn print_hm(&self, t: i64) -> String {
         (self.mail_words.date)(&dates::hm(t, &self.clock))
     }
 
@@ -353,7 +353,7 @@ impl Session {
         self.print_doc(&title, Vec::new(), "", vec![block])
     }
 
-    fn event_title(&self, i: &AgendaItem) -> String {
+    pub(super) fn event_title(&self, i: &AgendaItem) -> String {
         if i.summary.trim().is_empty() { self.word("(no title)") } else { i.summary.clone() }
     }
 
@@ -379,10 +379,14 @@ impl Session {
         table(rows, self.mail_words.print.rtl)
     }
 
-    /// The days as the views show them, each a box with its date over its events: a month's
-    /// weeks a row each under the weekdays' names, or the days of a week side by side.
+    /// The days as the views show them: a month's weeks a row each under the weekdays' names,
+    /// each day a box with its date over its events; a day or a week with their hours
+    /// ([`Session::days_with_hours`]).
     fn days_shown<'a>(&self, from: i64, to: i64, on: &dyn Fn(i64) -> Vec<&'a AgendaItem>) -> print::Block {
         let n = to - from;
+        if n <= 7 {
+            return self.days_with_hours(from, to, on);
+        }
         let weeks = n > 7;
         let columns = if weeks { 7 } else { n.max(1) };
         // A week's box is as tall as the page has room for; a month's, a sixth of that.

@@ -20,7 +20,7 @@ mod rich;
 mod shaping;
 mod sheet;
 
-pub use blocks::{Align, Block, Cell, HELD_BACK, Line, Table, VAlign, Width};
+pub use blocks::{Align, Block, Cell, HELD_BACK, HourEvent, Hours, HoursDay, Line, Table, VAlign, Width};
 pub use paper::Paper;
 pub use picture::Picture;
 pub use rich::Run;

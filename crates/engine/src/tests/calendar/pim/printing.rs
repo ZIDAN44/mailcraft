@@ -17,6 +17,13 @@ fn texts(blocks: &[print::Block]) -> Vec<String> {
                     out.extend(texts(&c.blocks));
                 }
             }
+            print::Block::Hours(h) => {
+                for d in &h.days {
+                    out.push(d.heading.clone());
+                    out.extend(d.all_day.iter().cloned());
+                    out.extend(d.events.iter().flat_map(|e| [e.title.clone(), e.detail.clone()]));
+                }
+            }
         }
     }
     out
@@ -142,11 +149,23 @@ fn the_calendars_days_print_as_a_list_and_as_shown() {
     assert_eq!(printed[review][0], "14:00 – 15:30");
     assert!(printed[review][1].ends_with("Screening room"));
     assert!(printed[..review].iter().rev().find(|r| r.len() == 1).is_some_and(|h| h[0].contains("Thu")), "under its day");
-    // As the week shows them: its seven days side by side, each under its date.
+    // As the week shows them (they were boxes of events, no hours): its seven days side by side
+    // with their hours, each event at its time and as long as it lasts, those that overlap side
+    // by side, as the window lays them out, the all-day ones apart.
     let shown = s.calendar_doc(from, to, true);
-    let week = rows(&shown);
-    assert_eq!((week.len(), week[0].len()), (1, 7));
-    assert!(week[0].iter().any(|d| d.contains("Storyboard review")));
+    let Some(print::Block::Hours(week)) = shown.blocks.first() else { panic!("the week with its hours: {shown:?}") };
+    assert_eq!(week.days.len(), 7);
+    assert!(week.first <= 8 && week.last >= 18 && week.labels.len() == usize::try_from(week.last - week.first).unwrap());
+    assert_eq!(week.labels.first().map(String::as_str), Some(format!("{:02}:00", week.first).as_str()));
+    let event = |title: &str| week.days.iter().flat_map(|d| &d.events).find(|e| e.title == title).cloned().unwrap();
+    let review = event("Storyboard review");
+    assert_eq!((review.start, review.end, review.lanes), (14 * 60, 15 * 60 + 30, 1), "{review:?}");
+    assert!(review.detail.starts_with("14:00 – 15:30") && review.detail.ends_with("Screening room"));
+    // Thursday's render farm (9 to 13) and sound mix (11 to 12) overlap: two lanes.
+    let (farm, mix) = (event("Render farm maintenance"), event("Sound mix playback"));
+    assert_eq!((farm.lanes, mix.lanes, farm.lane, mix.lane), (2, 2, 0, 1));
+    assert!(week.days.iter().any(|d| d.all_day.iter().any(|t| t == "Poster to the print shop")), "all day, in the band");
+    assert!(!week.days.iter().flat_map(|d| &d.events).any(|e| e.title == "Poster to the print shop"));
     // A month: the weekdays, then its weeks.
     s.run("calendar.view", &json!({"mode": "month"})).unwrap();
     let (from, to) = s.cal_days();
