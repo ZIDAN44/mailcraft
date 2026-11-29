@@ -17,6 +17,10 @@ pub struct WindowPlace {
     pub h: f32,
     #[serde(default)]
     pub maximized: bool,
+    /// Full screen (a Mac's green button, or a Wayland desktop's), its normal place kept as while
+    /// maximized: it opens there, then goes full screen once it's shown ([`after_open`]).
+    #[serde(default, rename = "fullScreen", skip_serializing_if = "std::ops::Not::not")]
+    pub full_screen: bool,
     /// The size of the monitor it was on, so a window whose monitor went (an external one
     /// unplugged) is brought back on screen ([`WindowPlace::rescue`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -120,10 +124,23 @@ impl WindowPlace {
         }
         let zoom = ui.ctx().zoom_factor();
         let size = ui.input(|i| i.viewport_rect().size());
+        // Full screen: its place as it was before, so it opens there next time and goes full
+        // screen from it, as other Mac apps do; noted as a window filling the screen, it came back
+        // as one, not full screen.
+        if v.fullscreen == Some(true) {
+            match place.as_mut() {
+                Some(p) => p.full_screen = true,
+                None => {
+                    let monitor = monitor_of(&v).map(|m| [m.x, m.y]);
+                    *place = Some(WindowPlace { w: size.x, h: size.y, full_screen: true, monitor, ..WindowPlace::default() }.scaled(zoom));
+                }
+            }
+            return;
+        }
         let maximized = v.maximized == Some(true);
         if maximized {
             match place.as_mut() {
-                Some(p) => p.maximized = true,
+                Some(p) => (p.maximized, p.full_screen) = (true, false),
                 // Never placed: its size as it is, for when it's no longer maximized.
                 None => {
                     let monitor = monitor_of(&v).map(|m| [m.x, m.y]);
@@ -135,7 +152,7 @@ impl WindowPlace {
         let monitor = monitor_of(&v).map(|m| [m.x, m.y]);
         match (v.outer_rect, v.inner_rect) {
             (Some(outer), Some(inner)) => {
-                let here = WindowPlace { x: outer.min.x, y: outer.min.y, w: inner.width(), h: inner.height(), maximized: false, monitor };
+                let here = WindowPlace { x: outer.min.x, y: outer.min.y, w: inner.width(), h: inner.height(), monitor, ..WindowPlace::default() };
                 *place = Some(here.scaled(zoom));
             }
             _ if size.is_finite() && size.x > 0.0 && size.y > 0.0 => {
@@ -281,6 +298,7 @@ impl WindowPlace {
             w: self.w * by,
             h: self.h * by,
             maximized: self.maximized,
+            full_screen: self.full_screen,
             monitor: self.monitor.map(|[w, h]| [w * by, h * by]),
         }
     }
@@ -301,7 +319,8 @@ impl WindowPlace {
 /// What a window does once it has opened, from its place as it opened (`place`), called at the
 /// top of each of its frames before the place is noted again: on the first frame that knows its
 /// monitor, one restored where no monitor is any more is brought back ([`WindowPlace::rescue`]),
-/// and one too big for its screen is made to fit ([`WindowPlace::fit`]).
+/// one too big for its screen is made to fit ([`WindowPlace::fit`]), and one left full screen goes
+/// full screen again.
 ///
 /// [`forget_open`] when it closes, so it does the same when it opens again.
 pub fn after_open(ui: &Ui, place: Option<WindowPlace>) {
@@ -338,6 +357,12 @@ pub fn after_open(ui: &Ui, place: Option<WindowPlace>) {
             } else if restored && let Some((pos, size)) = work.and_then(|work| p.regrown(&info, work)) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
                 ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+            }
+            // Left full screen: asked now, as macOS takes a window full screen only once it's
+            // shown (eframe shows it before this frame's commands), from its normal place, which
+            // it goes back to on leaving full screen.
+            if p.full_screen && info.fullscreen != Some(true) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
             }
             None
         }

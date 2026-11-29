@@ -92,9 +92,9 @@ fn the_text_size_is_set_in_options() {
 /// pixels tall is 24 points; the size a window opens at and its least stay as on the screen.
 #[test]
 fn windows_keep_their_size_and_place_on_the_screen_at_any_text_size() {
-    let kept = WindowPlace { x: 200.0, y: 100.0, w: 1600.0, h: 1200.0, maximized: false, monitor: Some([1920.0, 1080.0]) };
+    let kept = WindowPlace { x: 200.0, y: 100.0, w: 1600.0, h: 1200.0, maximized: false, full_screen: false, monitor: Some([1920.0, 1080.0]) };
     let at_200 = kept.at_zoom(2.0);
-    assert_eq!(at_200, WindowPlace { x: 100.0, y: 50.0, w: 800.0, h: 600.0, maximized: false, monitor: Some([960.0, 540.0]) });
+    assert_eq!(at_200, WindowPlace { x: 100.0, y: 50.0, w: 800.0, h: 600.0, maximized: false, full_screen: false, monitor: Some([960.0, 540.0]) });
     assert_eq!(at_200.at_zoom(0.5), kept, "and back");
     assert_eq!(kept.at_zoom(f32::NAN), kept, "a zoom that makes no sense is the interface's own");
     let b = kept.apply(crate::os_window(), 2.0);

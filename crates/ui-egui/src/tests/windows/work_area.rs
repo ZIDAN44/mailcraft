@@ -1,5 +1,6 @@
-//! A window opening inside the part of its monitor the system leaves to windows (its work area):
-//! below a taskbar along the top, and no bigger than the room beside it (VectorCraft's fix).
+//! A window opening where it was left: inside the part of its monitor the system leaves to windows
+//! (its work area), below a taskbar along the top and no bigger than the room beside it
+//! (VectorCraft's fix), and full screen if it was left so.
 
 use crate::{Monitors, WindowPlace};
 
@@ -79,7 +80,7 @@ fn a_window_opened_smaller_than_it_was_left_is_put_back() {
     let screen = rect(0.0, 0.0, 1024.0, 768.0);
     let work = rect(0.0, 31.0, 1024.0, 674.0);
     let monitors = Monitors { all: vec![screen], primary: Some(screen), work: vec![work] };
-    let left = WindowPlace { x: 0.0, y: 31.0, w: 1024.0, h: 642.0, maximized: false, monitor: Some([1024.0, 768.0]) };
+    let left = WindowPlace { x: 0.0, y: 31.0, w: 1024.0, h: 642.0, maximized: false, full_screen: false, monitor: Some([1024.0, 768.0]) };
     // What the window asks once it has opened at `outer`, left at `place`.
     let asked = |place: WindowPlace, outer: egui::Rect| {
         let inner = egui::Rect::from_min_max(outer.min + egui::vec2(0.0, 32.0), outer.max);
@@ -131,4 +132,61 @@ fn the_work_area_is_the_one_of_the_monitor_its_on() {
     assert_eq!(crate::app::work_area(&on_left, Some(&monitors), 1.0), Some(rect(0.0, 0.0, 1920.0, 1032.0)));
     assert_eq!(crate::app::work_area(&on_left, Some(&Monitors { work: vec![], ..monitors }), 1.0), None);
     assert_eq!(crate::app::work_area(&on_left, None, 1.0), None);
+}
+
+/// On a Mac, a window quit while full screen came back as a normal window filling the screen:
+/// its full-screen frame was noted as its place. Full screen, its place before is kept and it's
+/// noted full screen; it opens at that place and is asked full screen once shown, as other Mac
+/// apps come back; out of full screen again, it's noted as it is.
+#[test]
+fn a_window_left_full_screen_opens_full_screen_again() {
+    let screen = rect(0.0, 0.0, 1440.0, 900.0);
+    let raw = |info: egui::ViewportInfo| egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, info.inner_rect.map_or(screen.size(), |r| r.size()))),
+        viewports: std::iter::once((egui::ViewportId::ROOT, info)).collect(),
+        ..Default::default()
+    };
+    let noted = |info: egui::ViewportInfo, place: &mut Option<WindowPlace>| {
+        let ctx = egui::Context::default();
+        ctx.run_ui(raw(info), |ui| WindowPlace::note(place, ui)).textures_delta.clear();
+    };
+    let at = |outer: egui::Rect, full: bool| egui::ViewportInfo {
+        fullscreen: Some(full),
+        maximized: Some(false),
+        monitor_size: Some(screen.size()),
+        ..opened(outer, egui::Rect::from_min_max(outer.min + egui::vec2(0.0, 32.0), outer.max))
+    };
+    let normal = rect(100.0, 80.0, 1000.0, 732.0);
+    let mut place = None;
+    noted(at(normal, false), &mut place);
+    let before = place.expect("noted");
+    assert_eq!((before.x, before.y, before.w, before.h, before.full_screen), (100.0, 80.0, 1000.0, 700.0, false));
+    // Full screen: the screen's whole size, its title bar hidden.
+    let full = egui::ViewportInfo { inner_rect: Some(screen), outer_rect: Some(screen), ..at(screen, true) };
+    noted(full.clone(), &mut place);
+    let left = place.expect("still noted");
+    assert_eq!(left, WindowPlace { full_screen: true, ..before }, "its place before kept");
+    // Kept so, and read back so; a place kept before full screen was is read as not.
+    let kept = serde_json::to_value(left).unwrap();
+    assert_eq!(kept["fullScreen"], serde_json::json!(true));
+    assert_eq!(serde_json::from_value::<WindowPlace>(kept).unwrap(), left);
+    assert!(serde_json::to_value(before).unwrap().get("fullScreen").is_none());
+    // Opened again: at its place, not maximized, then asked full screen once it's shown.
+    let opened_at = left.apply(crate::os_window(), 1.0);
+    assert_eq!((opened_at.inner_size, opened_at.maximized), (Some(egui::vec2(1000.0, 700.0)), Some(false)));
+    let asked = |info: egui::ViewportInfo| {
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(raw(info), |ui| crate::after_open(ui, Some(left)));
+        out.textures_delta.clear();
+        out.viewport_output.into_values().flat_map(|v| v.commands).filter(|c| matches!(c, egui::ViewportCommand::Fullscreen(_))).collect::<Vec<_>>()
+    };
+    assert_eq!(asked(at(normal, false)), [egui::ViewportCommand::Fullscreen(true)]);
+    assert_eq!(asked(full.clone()), [], "already full screen");
+    // Out of full screen: noted where it is, not full screen.
+    noted(at(rect(200.0, 100.0, 900.0, 632.0), false), &mut place);
+    assert_eq!(place.map(|p| (p.x, p.w, p.full_screen)), Some((200.0, 900.0, false)));
+    // Full screen from its very first frame (never placed): its size noted, full screen.
+    let mut first = None;
+    noted(full, &mut first);
+    assert!(first.is_some_and(|p| p.full_screen && !p.maximized && p.usable().is_some()), "{first:?}");
 }

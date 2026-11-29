@@ -313,7 +313,7 @@ fn craft_fonts_are_the_last_fallbacks() {
 #[test]
 fn window_places_open_only_where_they_make_sense() {
     use crate::WindowPlace;
-    let p = |x: f32, y: f32, w: f32, h: f32| WindowPlace { x, y, w, h, maximized: false, monitor: None };
+    let p = |x: f32, y: f32, w: f32, h: f32| WindowPlace { x, y, w, h, maximized: false, full_screen: false, monitor: None };
     assert!(p(213.0, 157.0, 1011.0, 707.0).usable().is_some());
     assert!(p(-1920.0, 40.0, 900.0, 700.0).usable().is_some(), "a screen to the left");
     assert!(p(100.0, 100.0, 50.0, 40.0).usable().is_none(), "too small to use");
@@ -376,7 +376,7 @@ fn a_window_with_no_known_place_keeps_its_size_and_maximized() {
 #[test]
 fn a_window_whose_monitor_went_comes_back_on_screen() {
     use crate::WindowPlace;
-    let saved = WindowPlace { x: 2100.0, y: 50.0, w: 1200.0, h: 800.0, maximized: false, monitor: Some([1920.0, 1080.0]) };
+    let saved = WindowPlace { x: 2100.0, y: 50.0, w: 1200.0, h: 800.0, maximized: false, full_screen: false, monitor: Some([1920.0, 1080.0]) };
     let info = |monitor: egui::Vec2| egui::ViewportInfo { monitor_size: Some(monitor), ..Default::default() };
     assert_eq!(saved.rescue(&info(egui::vec2(1600.0, 900.0)), None, 1.0), Some(egui::pos2(200.0, 50.0)));
     assert_eq!(saved.rescue(&info(egui::vec2(1920.0, 1080.0)), None, 1.0), None, "the same monitor");
@@ -394,7 +394,7 @@ fn a_window_on_no_monitor_comes_back_though_the_sizes_match() {
     use crate::{Monitors, WindowPlace};
     let left = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1920.0, 1080.0));
     let right = egui::Rect::from_min_size(egui::pos2(1920.0, 0.0), egui::vec2(1920.0, 1080.0));
-    let saved = WindowPlace { x: 2100.0, y: 50.0, w: 1200.0, h: 800.0, maximized: false, monitor: Some([1920.0, 1080.0]) };
+    let saved = WindowPlace { x: 2100.0, y: 50.0, w: 1200.0, h: 800.0, maximized: false, full_screen: false, monitor: Some([1920.0, 1080.0]) };
     let at = |x: f32, y: f32| egui::ViewportInfo {
         monitor_size: Some(egui::vec2(1920.0, 1080.0)),
         outer_rect: Some(egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(1200.0, 830.0))),
