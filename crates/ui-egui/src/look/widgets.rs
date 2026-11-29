@@ -629,7 +629,8 @@ pub fn switch(ui: &mut Ui, t: &Tokens, on: &mut bool, label: &str) -> Response {
     let track = if enabled { track } else { track.gamma_multiply(0.5) };
     let edge = if *on { t.accent } else { t.dim };
     ui.painter().rect(rect, 10.0, track, Stroke::new(1.0, if enabled { edge } else { t.border }), egui::StrokeKind::Inside);
-    let x = egui::lerp(rect.left() + 10.0..=rect.right() - 10.0, k);
+    // Off at the track's start, on at its end: right to left, off at the right.
+    let x = egui::lerp(rect.left() + 10.0..=rect.right() - 10.0, if m.on() { 1.0 - k } else { k });
     let knob = if *on { t.on_accent } else { t.dim };
     ui.painter().circle_filled(egui::pos2(x, rect.center().y), if resp.hovered() && enabled { 6.5 } else { 6.0 }, knob);
     if resp.has_focus() {

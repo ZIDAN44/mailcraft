@@ -59,6 +59,7 @@ on GitHub.
 - In Arabic and Hebrew, arrows back and forward point the way the language reads: the File page's **Back** and **Undo** point right, as do **Reply** and **Reply all**, **Forward** points left, and so do the calendar's **Next**, a month's and **Next free time**, **Previous** pointing right. They pointed as in English.
 - In **File › Options › Calendar**, each of the **Work days** shows its whole name when pointed at again, and a screen reader is told it (*Monday*, not *Mon*): since 0.43 they showed only the short names.
 - In Arabic and Chinese, the small months' weekdays (the calendar's side pane, the To-Do Bar, a date's) each have a letter of their own, ن ث ر خ ج س ح and 一 二 三 四 五 六 日: every day had the same one, the first of its name (ا, 周 or 週).
+- In Arabic and Hebrew, a switch (in **File › Options** and elsewhere) is off with its knob at the right and on with it at the left, as the system's own are: its knob went as in English, at the left for off.
 
 ## 0.43.0 - 2026-11-28
 

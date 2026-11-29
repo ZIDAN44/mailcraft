@@ -120,3 +120,32 @@ fn work_days_are_named_whole() {
     }
     assert!(drawn.iter().any(|d| d.text == "Monday"), "whole on hover: {:?}", drawn.iter().map(|d| &d.text).collect::<Vec<_>>());
 }
+
+/// In Arabic and Hebrew a switch is mirrored, as the system's own are: off with its knob at the
+/// track's right, on at its left. The knob went as in English, at the left for off.
+#[test]
+fn a_switch_is_mirrored_right_to_left() {
+    let t = crate::theme::Tokens::light();
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        crate::i18n::set_current(crate::i18n::Lang::from_code(lang).unwrap());
+        for on in [false, true] {
+            let ctx = egui::Context::default();
+            let mut whole = egui::Rect::NOTHING;
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let mut value = on;
+                whole = crate::widgets::switch(ui, &t, &mut value, "A setting").rect;
+            });
+            out.textures_delta.clear();
+            let knob = out.shapes.iter().find_map(|s| match &s.shape {
+                egui::Shape::Circle(c) if whole.contains(c.center) => Some(c.center.x),
+                _ => None,
+            });
+            // The track: 40 points at the switch's right, or its left right to left.
+            let track = if rtl { whole.min.x..=whole.min.x + 40.0 } else { whole.max.x - 40.0..=whole.max.x };
+            let middle = (track.start() + track.end()) / 2.0;
+            let right = knob.expect("the knob") > middle;
+            assert_eq!(right, on != rtl, "{lang}, {}: knob at the {}", if on { "on" } else { "off" }, if right { "right" } else { "left" });
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
