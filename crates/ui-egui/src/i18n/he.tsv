@@ -1789,8 +1789,6 @@ count	occurrences	פעמים
 	On the server: {account}	בשרת: {account}
 	The server runs these on new mail, even while MailCraft is closed.	השרת מפעיל אותם על דואר חדש, גם כש-MailCraft סגור.
 	Reading the rules on the server…	קורא את הכללים מהשרת…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook שומר עותק משלו של הכללים האלה. שינוי שלהם כאן מסיר אותו, יחד עם כללי Outlook שכבויים או שפועלים רק במחשב שלו.
-	Change them here anyway	לשנות כאן בכל זאת
 	New rule on the server…	כלל חדש בשרת…
 	Made in another program: it can be turned on or off, moved or deleted here	נוצר בתוכנה אחרת: כאן אפשר להפעיל או לכבות, להזיז או למחוק אותו
 	The server can't run this rule as it is	השרת לא יכול להפעיל את הכלל הזה כפי שהוא
@@ -2267,3 +2265,7 @@ count	occurrences	פעמים
 	The system's new mail sound, which its sound settings can change	צליל הדואר החדש של המערכת, שאפשר לשנות בהגדרות הצליל
 	It says inside that it's from {claimed}, but no signature confirms that.	בתוכה כתוב שהיא מאת {claimed}, אבל שום חתימה לא מאשרת זאת.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	היא מוצגת כאילו נשלחה מהכתובת שממנה שרת הדואר קיבל אותה. היזהרו במה שהיא מבקשת.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	כללים שכובו ב-Outlook, או שפועלים רק במחשב שלו, נמצאים בעותק הכללים של Outlook עצמו, ואינם מוצגים כאן.
+	Change the rules on the server?	לשנות את הכללים בשרת?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook שומר עותק משלו של הכללים האלה. שינוי שלהם כאן מסיר אותו, ואיתו את הכללים ש-Outlook שומר כבויים או מריץ רק במחשב שלו. לא ניתן לבטל פעולה זו.
+	Change the rules	שינוי הכללים

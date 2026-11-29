@@ -1794,8 +1794,6 @@ count	occurrences	occurrences
 	On the server: {account}	Sur le serveur : {account}
 	The server runs these on new mail, even while MailCraft is closed.	Le serveur les applique aux nouveaux messages, même quand MailCraft est fermé.
 	Reading the rules on the server…	Lecture des règles sur le serveur…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook garde sa propre copie de ces règles. Les modifier ici la supprime, avec les règles d’Outlook désactivées ou qui ne s’exécutent que sur son ordinateur.
-	Change them here anyway	Les modifier ici quand même
 	New rule on the server…	Nouvelle règle sur le serveur…
 	Made in another program: it can be turned on or off, moved or deleted here	Créée dans un autre programme : on peut l’activer ou la désactiver, la déplacer ou la supprimer ici
 	The server can't run this rule as it is	Le serveur ne peut pas exécuter cette règle telle quelle
@@ -2272,3 +2270,7 @@ count	occurrences	occurrences
 	The system's new mail sound, which its sound settings can change	Le son de nouveau courrier du système, modifiable dans ses paramètres de son
 	It says inside that it's from {claimed}, but no signature confirms that.	L’expéditeur indiqué à l’intérieur est {claimed}, mais aucune signature ne le confirme.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	Il est affiché comme venant de l’adresse depuis laquelle votre serveur de messagerie l’a reçu. Méfiez-vous de ce qu’il demande.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Les règles désactivées dans Outlook, ou exécutées seulement sur son ordinateur, sont dans la copie des règles propre à Outlook et ne sont pas listées ici.
+	Change the rules on the server?	Modifier les règles sur le serveur ?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook garde sa propre copie de ces règles. Les modifier ici la supprime, et avec elle les règles qu'Outlook garde désactivées ou n'exécute que sur son ordinateur. Cette action est irréversible.
+	Change the rules	Modifier les règles

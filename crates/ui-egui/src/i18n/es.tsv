@@ -1794,8 +1794,6 @@ count	occurrences	repeticiones
 	On the server: {account}	En el servidor: {account}
 	The server runs these on new mail, even while MailCraft is closed.	El servidor las aplica al correo nuevo, aunque MailCraft esté cerrado.
 	Reading the rules on the server…	Leyendo las reglas del servidor…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook guarda su propia copia de estas reglas. Si las cambia aquí, esa copia se elimina, junto con las reglas de Outlook desactivadas o que solo se ejecutan en su equipo.
-	Change them here anyway	Cambiarlas aquí de todos modos
 	New rule on the server…	Nueva regla en el servidor…
 	Made in another program: it can be turned on or off, moved or deleted here	Creada en otro programa: aquí se puede activar o desactivar, mover o eliminar
 	The server can't run this rule as it is	El servidor no puede ejecutar esta regla tal como está
@@ -2272,3 +2270,7 @@ count	occurrences	repeticiones
 	The system's new mail sound, which its sound settings can change	El sonido de correo nuevo del sistema, que puede cambiar en la configuración de sonido
 	It says inside that it's from {claimed}, but no signature confirms that.	Por dentro dice que es de {claimed}, pero ninguna firma lo confirma.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	Se muestra como de la dirección desde la que la aceptó su servidor de correo. Tenga cuidado con lo que pide.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Las reglas desactivadas en Outlook, o que solo se ejecutan en su equipo, están en la copia de las reglas propia de Outlook y no aparecen aquí.
+	Change the rules on the server?	¿Cambiar las reglas del servidor?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook guarda su propia copia de estas reglas. Cambiarlas aquí la elimina, y con ella las reglas que Outlook tiene desactivadas o ejecuta solo en su equipo. No se puede deshacer.
+	Change the rules	Cambiar las reglas

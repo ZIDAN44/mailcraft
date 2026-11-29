@@ -365,6 +365,10 @@ These are outside MailCraft's control, or accepted as they are.
 - **Speed on very large `.pst` files.** Files of tens of GB import a little slower than our
   targets and use up to about 1 GB of memory.
 - **Outlook's rules in `.pst` files.** They aren't imported or exported.
+- **Rules turned off in Outlook, and those it runs only on its computer** (#214). Outlook keeps
+  them in its own copy of the rules, in a form of its own; the Exchange server keeps, and gives
+  MailCraft, only the rules it runs. **Rules** says they aren't listed, and changing the rules
+  there asks first, as it removes that copy.
 - **Linked files on another computer or the web.** `.pst` import and export leave them out.
 - **Repeat rules Outlook can't express.** Export writes such a series as its occurrences, up to
   2,000 of them.

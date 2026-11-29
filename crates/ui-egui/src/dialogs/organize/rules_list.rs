@@ -174,5 +174,9 @@ pub(super) fn rules_list(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Ac
         egui::ScrollArea::vertical().id_salt("server-rules").max_height(320.0).show(ui, |ui| server_rules::sections(ui, s, t, acts));
     }
     ui.add_space(6.0);
-    close_row(ui)
+    let open = close_row(ui);
+    if !open {
+        server_rules::forget_asked(ui, s);
+    }
+    open
 }

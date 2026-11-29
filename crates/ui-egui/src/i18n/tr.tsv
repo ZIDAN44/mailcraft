@@ -1794,8 +1794,6 @@ count	occurrences	kez
 	On the server: {account}	Sunucuda: {account}
 	The server runs these on new mail, even while MailCraft is closed.	Sunucu bunları, MailCraft kapalıyken bile yeni postalara uygular.
 	Reading the rules on the server…	Sunucudaki kurallar okunuyor…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook bu kuralların kendi kopyasını tutar. Bunları burada değiştirmek bu kopyayı, kapalı olan ya da yalnızca onun bilgisayarında çalışan Outlook kurallarıyla birlikte kaldırır.
-	Change them here anyway	Yine de burada değiştir
 	New rule on the server…	Sunucuda yeni kural…
 	Made in another program: it can be turned on or off, moved or deleted here	Başka bir programda oluşturuldu: burada açılıp kapatılabilir, taşınabilir ya da silinebilir
 	The server can't run this rule as it is	Sunucu bu kuralı bu hâliyle çalıştıramıyor
@@ -2272,3 +2270,7 @@ count	occurrences	kez
 	The system's new mail sound, which its sound settings can change	Sistemin yeni posta sesi; ses ayarlarından değiştirilebilir
 	It says inside that it's from {claimed}, but no signature confirms that.	İçinde {claimed} tarafından gönderildiği yazıyor, ancak bunu doğrulayan bir imza yok.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	Posta sunucusunun onu aldığı adresten gelmiş gibi gösterilir. İstediklerine karşı dikkatli olun.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Outlook'ta kapatılan ya da yalnızca onun bilgisayarında çalışan kurallar, Outlook'un kendi kural kopyasındadır ve burada listelenmez.
+	Change the rules on the server?	Sunucudaki kurallar değiştirilsin mi?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook bu kuralların kendi kopyasını tutar. Onları burada değiştirmek bu kopyayı ve onunla birlikte Outlook'un kapalı tuttuğu ya da yalnızca kendi bilgisayarında çalıştırdığı kuralları kaldırır. Bu geri alınamaz.
+	Change the rules	Kuralları değiştir

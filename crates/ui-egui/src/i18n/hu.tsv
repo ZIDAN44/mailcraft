@@ -1795,8 +1795,6 @@ count	occurrences	előfordulás
 	On the server: {account}	A kiszolgálón: {account}
 	The server runs these on new mail, even while MailCraft is closed.	A kiszolgáló akkor is alkalmazza ezeket a szabályokat az új levelekre, ha a MailCraft nincs megnyitva.
 	Reading the rules on the server…	Szabályok beolvasása a kiszolgálóról…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Az Outlook saját másolatot tárol ezekről a szabályokról. Ha itt módosítod őket, ez a másolat törlődik, az Outlook kikapcsolt vagy csak helyben futó szabályaival együtt.
-	Change them here anyway	Módosítás itt ennek ellenére
 	New rule on the server…	Új szabály a kiszolgálón…
 	Made in another program: it can be turned on or off, moved or deleted here	Másik programban készült. Itt be- és kikapcsolható, áthelyezhető vagy törölhető.
 	The server can't run this rule as it is	A kiszolgáló ebben a formában nem tudja futtatni a szabályt
@@ -2272,3 +2270,7 @@ count	occurrences	előfordulás
 	The system's new mail sound, which its sound settings can change	A rendszer új levél hangja, amely a hangbeállításokban módosítható
 	It says inside that it's from {claimed}, but no signature confirms that.	Belül azt állítja, hogy {claimed} küldte, de ezt egy aláírás sem erősíti meg.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	Azzal a címmel jelenik meg, amelyről a levelezőkiszolgáló átvette. Legyen óvatos azzal, amit kér.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Az Outlookban kikapcsolt, illetve csak a saját gépén futó szabályok az Outlook saját szabálymásolatában vannak, és itt nem jelennek meg.
+	Change the rules on the server?	Módosítja a szabályokat a kiszolgálón?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Az Outlook saját másolatot tart ezekről a szabályokról. Ha itt módosítja őket, a másolat törlődik, és vele azok a szabályok is, amelyeket az Outlook kikapcsolva tart vagy csak a saját gépén futtat. Ez nem vonható vissza.
+	Change the rules	Szabályok módosítása

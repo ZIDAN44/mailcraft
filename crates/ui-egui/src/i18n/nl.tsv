@@ -1789,8 +1789,6 @@ count	occurrences	keer
 	On the server: {account}	Op de server: {account}
 	The server runs these on new mail, even while MailCraft is closed.	De server past deze toe op nieuwe e-mail, ook als MailCraft gesloten is.
 	Reading the rules on the server…	Regels op de server lezen…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook bewaart een eigen kopie van deze regels. Als u ze hier wijzigt, wordt die kopie verwijderd, met de Outlook-regels die uitgeschakeld zijn of alleen op die computer worden uitgevoerd.
-	Change them here anyway	Toch hier wijzigen
 	New rule on the server…	Nieuwe regel op de server…
 	Made in another program: it can be turned on or off, moved or deleted here	Gemaakt in een ander programma: hier kan deze aan- of uitgezet, verplaatst of verwijderd worden
 	The server can't run this rule as it is	De server kan deze regel zo niet uitvoeren
@@ -2267,3 +2265,7 @@ count	occurrences	keer
 	The system's new mail sound, which its sound settings can change	Het geluid voor nieuwe mail van het systeem, dat u in de geluidsinstellingen kunt wijzigen
 	It says inside that it's from {claimed}, but no signature confirms that.	Binnenin staat dat het van {claimed} komt, maar geen handtekening bevestigt dat.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	Het wordt getoond als afkomstig van het adres waarvan uw mailserver het heeft aangenomen. Wees voorzichtig met wat het vraagt.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Regels die in Outlook zijn uitgeschakeld, of alleen op die computer worden uitgevoerd, staan in Outlooks eigen kopie van de regels en worden hier niet getoond.
+	Change the rules on the server?	Regels op de server wijzigen?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook bewaart een eigen kopie van deze regels. Als u ze hier wijzigt, wordt die kopie verwijderd, en daarmee de regels die Outlook uitgeschakeld houdt of alleen op die computer uitvoert. Dit kan niet ongedaan worden gemaakt.
+	Change the rules	Regels wijzigen

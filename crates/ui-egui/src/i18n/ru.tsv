@@ -1807,8 +1807,6 @@ count	occurrences	повторений
 	On the server: {account}	На сервере: {account}
 	The server runs these on new mail, even while MailCraft is closed.	Сервер применяет их к новой почте, даже когда MailCraft закрыт.
 	Reading the rules on the server…	Чтение правил с сервера…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook хранит собственную копию этих правил. Если изменить их здесь, эта копия будет удалена вместе с правилами Outlook, которые выключены или работают только на его компьютере.
-	Change them here anyway	Всё равно изменить здесь
 	New rule on the server…	Новое правило на сервере…
 	Made in another program: it can be turned on or off, moved or deleted here	Создано в другой программе: здесь его можно включить или выключить, переместить или удалить
 	The server can't run this rule as it is	Сервер не может выполнить это правило в таком виде
@@ -2285,3 +2283,7 @@ count	occurrences	повторений
 	The system's new mail sound, which its sound settings can change	Системный звук новой почты; его можно изменить в настройках звука
 	It says inside that it's from {claimed}, but no signature confirms that.	Внутри указано, что письмо от {claimed}, но ни одна подпись этого не подтверждает.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	Письмо показано как отправленное с адреса, с которого его принял почтовый сервер. Будьте осторожны с тем, о чём оно просит.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Правила, выключенные в Outlook или выполняемые только на его компьютере, хранятся в собственной копии правил Outlook и здесь не показаны.
+	Change the rules on the server?	Изменить правила на сервере?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook хранит собственную копию этих правил. Если изменить их здесь, эта копия будет удалена, а вместе с ней и правила, которые в Outlook выключены или выполняются только на его компьютере. Это нельзя отменить.
+	Change the rules	Изменить правила

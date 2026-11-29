@@ -1790,8 +1790,6 @@ count	occurrences	次
 	On the server: {account}	服务器上：{account}
 	The server runs these on new mail, even while MailCraft is closed.	即使 MailCraft 已关闭，服务器也会对新邮件运行这些规则。
 	Reading the rules on the server…	正在读取服务器上的规则…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook 保存着这些规则的自有副本。在此更改会删除该副本，以及已关闭或仅在其计算机上运行的 Outlook 规则。
-	Change them here anyway	仍在此更改
 	New rule on the server…	在服务器上新建规则…
 	Made in another program: it can be turned on or off, moved or deleted here	在其他程序中创建：此处可以将其打开或关闭、移动或删除
 	The server can't run this rule as it is	服务器无法按原样运行此规则
@@ -2268,3 +2266,7 @@ count	occurrences	次
 	The system's new mail sound, which its sound settings can change	系统的新邮件提示音，可在声音设置中更改
 	It says inside that it's from {claimed}, but no signature confirms that.	邮件内部声称来自 {claimed}，但没有签名能证实这一点。
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	显示的是邮件服务器接收它时的发件地址。请谨慎对待其中的要求。
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	在 Outlook 中关闭的规则，或仅在其计算机上运行的规则，保存在 Outlook 自己的规则副本中，不会在此列出。
+	Change the rules on the server?	要更改服务器上的规则吗?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook 保存着这些规则自己的副本。在此更改它们会删除该副本，以及 Outlook 保持关闭或仅在其计算机上运行的规则。此操作无法撤消。
+	Change the rules	更改规则

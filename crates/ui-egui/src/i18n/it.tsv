@@ -1793,8 +1793,6 @@ count	occurrences	ripetizioni
 	On the server: {account}	Sul server: {account}
 	The server runs these on new mail, even while MailCraft is closed.	Il server le applica alla nuova posta, anche quando MailCraft è chiuso.
 	Reading the rules on the server…	Lettura delle regole sul server…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook conserva una propria copia di queste regole. Modificarle qui la rimuove, insieme alle regole di Outlook disattivate o eseguite solo sul suo computer.
-	Change them here anyway	Modificale qui comunque
 	New rule on the server…	Nuova regola sul server…
 	Made in another program: it can be turned on or off, moved or deleted here	Creata in un altro programma: qui si può attivare o disattivare, spostare o eliminare
 	The server can't run this rule as it is	Il server non può eseguire questa regola così com'è
@@ -2271,3 +2269,7 @@ count	occurrences	ripetizioni
 	The system's new mail sound, which its sound settings can change	Il suono di nuova posta del sistema, modificabile nelle impostazioni audio
 	It says inside that it's from {claimed}, but no signature confirms that.	All’interno dice di provenire da {claimed}, ma nessuna firma lo conferma.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	Viene mostrato come proveniente dall’indirizzo da cui il server di posta l’ha ricevuto. Fai attenzione a ciò che chiede.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Le regole disattivate in Outlook, o eseguite solo sul suo computer, sono nella copia delle regole di Outlook e non sono elencate qui.
+	Change the rules on the server?	Modificare le regole sul server?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook conserva una propria copia di queste regole. Modificarle qui la rimuove, e con essa le regole che Outlook tiene disattivate o esegue solo sul suo computer. L'operazione non può essere annullata.
+	Change the rules	Modifica le regole

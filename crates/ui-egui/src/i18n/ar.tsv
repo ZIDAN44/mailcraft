@@ -1789,8 +1789,6 @@ count	occurrences	مرات
 	On the server: {account}	على الخادم: {account}
 	The server runs these on new mail, even while MailCraft is closed.	يطبّقها الخادم على البريد الجديد، حتى عندما يكون MailCraft مغلقًا.
 	Reading the rules on the server…	جارٍ قراءة القواعد على الخادم…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	يحتفظ Outlook بنسخته الخاصة من هذه القواعد. تغييرها هنا يزيل تلك النسخة، مع قواعد Outlook المعطّلة أو التي تعمل على حاسوبه فقط.
-	Change them here anyway	غيّرها هنا على أي حال
 	New rule on the server…	قاعدة جديدة على الخادم…
 	Made in another program: it can be turned on or off, moved or deleted here	أُنشئت في برنامج آخر: يمكن هنا تشغيلها أو إيقافها أو نقلها أو حذفها
 	The server can't run this rule as it is	لا يستطيع الخادم تشغيل هذه القاعدة كما هي
@@ -2267,3 +2265,7 @@ count	occurrences	مرات
 	The system's new mail sound, which its sound settings can change	صوت البريد الجديد في النظام، ويمكن تغييره من إعدادات الصوت
 	It says inside that it's from {claimed}, but no signature confirms that.	تقول الرسالة في داخلها إنها من {claimed}، لكن لا يوجد توقيع يؤكد ذلك.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	تظهر على أنها من العنوان الذي استلمها منه خادم البريد. كن حذرًا مما تطلبه.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	القواعد المعطّلة في Outlook، أو التي تعمل على جهازه فقط، موجودة في نسخة Outlook الخاصة من القواعد، ولا تظهر هنا.
+	Change the rules on the server?	هل تريد تغيير القواعد على الخادم؟
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	يحتفظ Outlook بنسخته الخاصة من هذه القواعد. تغييرها هنا يزيل تلك النسخة، ومعها القواعد التي يبقيها Outlook معطّلة أو يشغّلها على جهازه فقط. لا يمكن التراجع عن ذلك.
+	Change the rules	تغيير القواعد

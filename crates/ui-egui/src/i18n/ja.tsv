@@ -1790,8 +1790,6 @@ count	occurrences	回
 	On the server: {account}	サーバー上: {account}
 	The server runs these on new mail, even while MailCraft is closed.	MailCraft を閉じていても、サーバーが新着メールに適用します。
 	Reading the rules on the server…	サーバーのルールを読み込んでいます…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook はこのルールの独自のコピーを保持しています。ここで変更するとそのコピーは削除され、オフになっているルールやそのコンピューターでのみ実行されるルールも削除されます。
-	Change them here anyway	それでもここで変更する
 	New rule on the server…	サーバーに新しいルール…
 	Made in another program: it can be turned on or off, moved or deleted here	別のプログラムで作成: ここではオン／オフ、移動、削除ができます
 	The server can't run this rule as it is	サーバーはこのルールをこのままでは実行できません
@@ -2268,3 +2266,7 @@ count	occurrences	回
 	The system's new mail sound, which its sound settings can change	システムの新着メールの音です。サウンドの設定で変更できます
 	It says inside that it's from {claimed}, but no signature confirms that.	内部では {claimed} からのメッセージとされていますが、それを確認する署名はありません。
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	メール サーバーが受け取った送信元のアドレスで表示しています。求められている内容には注意してください。
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Outlook でオフにしたルールや、そのコンピューターだけで実行されるルールは Outlook 独自のルールのコピーにあり、ここには表示されません。
+	Change the rules on the server?	サーバー上のルールを変更しますか?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook はこれらのルールの独自のコピーを保持しています。ここで変更するとそのコピーが削除され、Outlook でオフにしているルールやそのコンピューターだけで実行されるルールも一緒に削除されます。元に戻すことはできません。
+	Change the rules	ルールを変更

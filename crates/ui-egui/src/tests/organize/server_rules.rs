@@ -128,6 +128,79 @@ fn a_rules_note_stays_clear_of_its_buttons() {
     assert!(note.rect.right() <= up.left(), "the note {:?} runs under Move up {:?}", note.rect, up);
 }
 
+/// Issue #214, as the tester met it: rules made in Outlook, which keeps its own copy of them. Each
+/// said it could be turned on or off, moved or deleted here, and nothing could, nor could a rule
+/// be made, until a box over them was ticked; and New rule on the server was under them all. Now
+/// each works, a question first (removing Outlook's copy, and the rules it keeps turned off, can't
+/// be undone), New rule on the server is by the heading, and the rules Outlook keeps turned off
+/// are said not to be listed.
+#[test]
+fn rules_made_in_outlook_are_changed_after_one_question() {
+    let store = scratch_store(Store::open(scratch("rules-outlook-copy")).unwrap());
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let sent = Jobs::default();
+    let mut a = MailApp::new(Session::open(Some(store), Clock::new(NOW, 0)), Box::new(sent.clone()), Box::new(crate::NullServices(NOW)));
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let id = a
+        .session
+        .run("account.add", &json!({"email": "zoe@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}))
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    a.session.take_jobs();
+    let rule = |n: &str, p: u32| ServerRule {
+        id: n.into(),
+        name: format!("Studio {n}"),
+        priority: p,
+        enabled: true,
+        raw: "<b/>".into(),
+        ..Default::default()
+    };
+    a.session.apply(MailEvent::ServerRules {
+        account: id.clone(),
+        rules: Some(ServerRules { outlook_list: true, rules: vec![rule("R1", 1), rule("R2", 2)], ..Default::default() }),
+        error: None,
+    });
+    a.ui.dialog = Some(Dialog::Rules);
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    let mut shown = Vec::new();
+    for _ in 0..4 {
+        shown = drawn_text(&ctx, &mut a, size);
+    }
+    let texts: Vec<String> = shown.iter().map(|d| d.text.clone()).collect();
+    assert!(texts.iter().any(|t| t.contains("turned off in Outlook")), "{texts:?}");
+    let first = shown.iter().find(|d| d.text.starts_with("Studio R1")).expect("its first rule").rect;
+    let all = named(&ctx, &mut a, size);
+    let new = all.iter().find(|n| n.name() == Some("New rule on the server…")).expect("New rule on the server");
+    assert!(!new.disabled, "New rule on the server is on");
+    assert!(new.rect.is_some_and(|r| r.bottom() <= first.top()), "over the rules: {:?} {first:?}", new.rect);
+    // R2 deleted: asked first, nothing sent yet.
+    let row = shown.iter().find(|d| d.text.starts_with("Studio R2")).expect("its second rule").rect;
+    let delete = all
+        .iter()
+        .filter(|n| n.name() == Some("Delete") && !n.disabled)
+        .filter_map(|n| n.rect)
+        .find(|r| (r.center().y - row.center().y).abs() < 10.0)
+        .expect("R2's Delete, on");
+    sent.take();
+    click(&ctx, &mut a, delete.center());
+    frame(&ctx, &mut a, vec![]);
+    assert!(!sent.take().iter().any(|j| matches!(j, Job::SetServerRules { .. })), "asked first");
+    let texts = drawn_strings(&ctx, &mut a, size);
+    assert!(texts.iter().any(|t| t == "Change the rules on the server?"), "{texts:?}");
+    click_named(&ctx, &mut a, "Change the rules");
+    frame(&ctx, &mut a, vec![]);
+    let jobs = sent.take();
+    let set = jobs.iter().find_map(|j| match j {
+        Job::SetServerRules { ops, drop_outlook_list, .. } => Some((ops.clone(), *drop_outlook_list)),
+        _ => None,
+    });
+    let Some((ops, true)) = set else { panic!("sent with Outlook's copy dropped: {jobs:?}") };
+    assert!(matches!(&ops[..], [mailcraft_engine::model::organize::ServerRuleOp::Delete { was }] if was.id == "R2"), "{ops:?}");
+}
+
 /// Issue #243: an IMAP account's rules on its server (Sieve): its section, with the user's other
 /// filters named, and said when MailCraft's aren't running; none for an account whose server
 /// keeps none.

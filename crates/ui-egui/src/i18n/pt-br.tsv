@@ -1794,8 +1794,6 @@ count	occurrences	ocorrências
 	On the server: {account}	No servidor: {account}
 	The server runs these on new mail, even while MailCraft is closed.	O servidor as aplica aos novos e-mails, mesmo com o MailCraft fechado.
 	Reading the rules on the server…	Lendo as regras no servidor…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	O Outlook guarda sua própria cópia destas regras. Alterá-las aqui remove essa cópia, com as regras do Outlook desativadas ou que só rodam no computador dele.
-	Change them here anyway	Alterar aqui mesmo assim
 	New rule on the server…	Nova regra no servidor…
 	Made in another program: it can be turned on or off, moved or deleted here	Criada em outro programa: aqui ela pode ser ativada ou desativada, movida ou excluída
 	The server can't run this rule as it is	O servidor não consegue executar esta regra como está
@@ -2272,3 +2270,7 @@ count	occurrences	ocorrências
 	The system's new mail sound, which its sound settings can change	O som de novo email do sistema, que pode ser alterado nas configurações de som
 	It says inside that it's from {claimed}, but no signature confirms that.	Internamente diz ser de {claimed}, mas nenhuma assinatura confirma isso.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	É mostrada como do endereço do qual seu servidor de email a recebeu. Cuidado com o que ela pede.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	As regras desativadas no Outlook, ou executadas só no computador dele, ficam na cópia de regras do próprio Outlook e não aparecem aqui.
+	Change the rules on the server?	Alterar as regras no servidor?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	O Outlook mantém sua própria cópia destas regras. Alterá-las aqui remove essa cópia e, com ela, as regras que o Outlook mantém desativadas ou executa só no computador dele. Isso não pode ser desfeito.
+	Change the rules	Alterar as regras

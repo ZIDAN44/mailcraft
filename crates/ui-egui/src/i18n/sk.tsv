@@ -1808,8 +1808,6 @@ count	occurrences	opakovaní
 	On the server: {account}	Na serveri: {account}
 	The server runs these on new mail, even while MailCraft is closed.	Server ich používa na novú poštu, aj keď je MailCraft zatvorený.
 	Reading the rules on the server…	Čítajú sa pravidlá na serveri…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook si uchováva vlastnú kópiu týchto pravidiel. Ak ich zmeníte tu, táto kópia sa odstráni spolu s pravidlami Outlooku, ktoré sú vypnuté alebo bežia len na jeho počítači.
-	Change them here anyway	Napriek tomu zmeniť tu
 	New rule on the server…	Nové pravidlo na serveri…
 	Made in another program: it can be turned on or off, moved or deleted here	Vytvorené v inom programe: tu ho možno zapnúť alebo vypnúť, presunúť alebo odstrániť
 	The server can't run this rule as it is	Server nemôže toto pravidlo spustiť v tejto podobe
@@ -2286,3 +2284,7 @@ count	occurrences	opakovaní
 	The system's new mail sound, which its sound settings can change	Zvuk novej pošty zo systému, ktorý sa dá zmeniť v nastaveniach zvuku
 	It says inside that it's from {claimed}, but no signature confirms that.	Vnútri uvádza, že je od {claimed}, ale žiadny podpis to nepotvrdzuje.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	Zobrazuje sa ako od adresy, z ktorej ju prijal poštový server. Buďte opatrní s tým, o čo žiada.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Pravidlá vypnuté v Outlooku alebo spúšťané len na jeho počítači sú vo vlastnej kópii pravidiel Outlooku a nie sú tu uvedené.
+	Change the rules on the server?	Zmeniť pravidlá na serveri?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook si uchováva vlastnú kópiu týchto pravidiel. Ich zmenou tu sa táto kópia odstráni a s ňou aj pravidlá, ktoré má Outlook vypnuté alebo ktoré spúšťa len na svojom počítači. Túto akciu nie je možné vrátiť späť.
+	Change the rules	Zmeniť pravidlá
