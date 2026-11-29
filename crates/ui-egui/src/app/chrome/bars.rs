@@ -110,7 +110,6 @@ impl MailApp {
                                 .id(egui::Id::unique(("mailcraft-module-search", module as u8)))
                                 .hint_text(hint)
                                 .frame(egui::Frame::NONE)
-                                .align(if i18n::current().rtl() { egui::Align2::RIGHT_CENTER } else { egui::Align2::LEFT_CENTER })
                                 .desired_width(search_w - 60.0)
                                 .text_color(t.text),
                         );

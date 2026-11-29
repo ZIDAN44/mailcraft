@@ -473,14 +473,7 @@ fn form_row(ui: &mut Ui, t: &Tokens, icons_used: bool, icon: Option<Icon>, label
 /// A one-line field of a form, `width` wide (the rest of the row when infinite).
 fn field(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> egui::Response {
     let w = if width.is_finite() { width } else { ui.available_width() };
-    ui.add(
-        crate::widgets::line_edit(value)
-            .hint_text(hint)
-            .desired_width(w)
-            .min_size(vec2(w, FIELD_H))
-            .margin(Margin::symmetric(8, 6))
-            .align(egui::Align2::LEFT_CENTER),
-    )
+    ui.add(crate::widgets::line_edit(value).hint_text(hint).desired_width(w).min_size(vec2(w, FIELD_H)).margin(Margin::symmetric(8, 6)))
 }
 
 /// A form's title, in large letters across the form, and the space below it.
@@ -492,8 +485,7 @@ fn title_field(ui: &mut Ui, value: &mut String) {
             .font(theme::semibold(crate::sizes::SUBTITLE))
             .desired_width(w)
             .min_size(vec2(w, 36.0))
-            .margin(Margin::symmetric(10, 8))
-            .align(egui::Align2::LEFT_CENTER),
+            .margin(Margin::symmetric(10, 8)),
     );
     ui.add_space(12.0);
 }
@@ -501,7 +493,7 @@ fn title_field(ui: &mut Ui, value: &mut String) {
 /// A field of several lines, the rest of the row wide.
 fn area(ui: &mut Ui, value: &mut String, hint: &str, rows: usize) -> egui::Response {
     let w = ui.available_width();
-    ui.add(egui::TextEdit::multiline(value).hint_text(hint).desired_width(w).desired_rows(rows).margin(Margin::symmetric(8, 6)))
+    ui.add(crate::widgets::text_area(value).hint_text(hint).desired_width(w).desired_rows(rows).margin(Margin::symmetric(8, 6)))
 }
 
 /// The tallest the notes are shown before they scroll.

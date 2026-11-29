@@ -98,9 +98,10 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   at the right (`bidi::Mirror`, `bidi::row_from_start`), joined buttons and the calendar's days
   run leftward, a dialog's title and rows start at its right and its buttons are at its left
   (`button_row` mirrors the system's order), a form's labels are at its right and their values
-  after them (`widgets::Grid`: egui's own grid runs from the left whatever the language), and an
-  arrow back or forward points the other way (`icons::paint` turns Back, Reply and Forward;
-  Previous and Next take `bidi::earlier` and `bidi::later`).
+  after them (`widgets::Grid`: egui's own grid runs from the left whatever the language), a text
+  box's words start at its right (`widgets::line_edit`, `text_area`), and an arrow back or
+  forward points the other way (`icons::paint` turns Back, Reply and Forward; Previous and Next
+  take `bidi::earlier` and `bidi::later`).
 - Settings apply at once, with no Save. One kind of control per kind of choice: a switch (saying
   On or Off) for on and off, segments for two to four choices, a drop-down for more. Options is in
   parts in the File rail, with Find a setting over them.

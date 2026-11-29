@@ -32,9 +32,27 @@ pub(crate) fn password_field(ui: &mut Ui, text: &mut String, hint: &str) -> Resp
 
 /// A one-line text box, its words in its middle top to bottom. egui's own put them at the top,
 /// so a box taller than its line (a dialog's 32 points) had its spare height all under them.
-/// Every one-line box is made here (`tests::one_line_boxes_are_made_here`).
+/// Its words start where the interface's text does ([`box_align`]). Every one-line box is made
+/// here (`tests::one_line_boxes_are_made_here`).
 pub(crate) fn line_edit(text: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
-    egui::TextEdit::singleline(text).align(egui::Align2::LEFT_CENTER)
+    egui::TextEdit::singleline(text).align(box_align(egui::Align::Center))
+}
+
+/// A text box of several lines for something typed into a form (an automatic reply, a form's
+/// notes), its words from where the interface's text starts ([`box_align`]). A message being
+/// written keeps its own paragraphs' directions (`rich_edit`); text shown to be read, the
+/// direction it's written in.
+pub(crate) fn text_area(text: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
+    egui::TextEdit::multiline(text).align(box_align(egui::Align::Min))
+}
+
+/// Where a text box's words go across it: from where the interface's text starts, the left, or
+/// the right in Arabic and Hebrew, as Windows', the Mac's and GNOME's own boxes do: its hint, the
+/// caret of an empty box, and what's typed, in whatever script (an address typed in Latin
+/// letters too). Each paragraph still reads in its own direction (egui orders it).
+fn box_align(vertical: egui::Align) -> egui::Align2 {
+    let across = if crate::i18n::current().rtl() { egui::Align::Max } else { egui::Align::Min };
+    egui::Align2([across, vertical])
 }
 
 /// A checkbox whose words wrap: the box beside their first line (egui's centred it on all of
@@ -122,5 +140,81 @@ mod tests {
             }
         }
         assert!(bare.is_empty(), "one-line boxes not made with widgets::line_edit:\n{}", bare.join("\n"));
+    }
+
+    /// A box's words start where the interface's text does, from the right in Arabic and Hebrew
+    /// (they were at the left whatever the language): one set to the left again (as the form
+    /// fields and the people boxes were) is a box that reads the wrong way there. A text box of
+    /// several lines is a [`super::text_area`] but for a message being written, the HTML code of
+    /// a signature, and text shown to be read.
+    #[test]
+    fn boxes_start_where_the_text_does() {
+        fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let p = e.path();
+                let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+                if p.is_dir() && name != "tests" {
+                    walk(&p, out);
+                } else if name.ends_with(".rs") && name != "tests.rs" && name != "form_fields.rs" {
+                    out.push(p);
+                }
+            }
+        }
+        // A message being written; a signature's HTML code; a file, an attachment and a part of
+        // a message shown to be read; a test of word selection.
+        const OWN: [(&str, &str); 6] = [
+            ("rich_edit.rs", "TextEdit::multiline(&mut text)"),
+            ("signatures.rs", "TextEdit::multiline(code)"),
+            ("other.rs", "TextEdit::multiline(&mut shown)"),
+            ("attachments.rs", "TextEdit::multiline(&mut text)"),
+            ("body.rs", "TextEdit::multiline(&mut text)"),
+            ("word_select.rs", "TextEdit::multiline(text)"),
+        ];
+        let mut files = Vec::new();
+        walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+        let mut found = Vec::new();
+        for f in files {
+            let name = f.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
+            let text = std::fs::read_to_string(&f).unwrap_or_default();
+            for (i, line) in text.lines().enumerate() {
+                let left = [".align(egui::Align2::LEFT_CENTER)", ".align(egui::Align2::LEFT_TOP)"].iter().any(|a| {
+                    line.find(a).is_some_and(|at| line.get(..at).and_then(|b| b.chars().last()).is_none_or(|c| c == ')' || c.is_whitespace()))
+                });
+                let area = line.contains("TextEdit::multiline(") && !OWN.iter().any(|(file, own)| name == *file && line.contains(own));
+                if left || area {
+                    found.push(format!("{}:{}: {}", f.display(), i + 1, line.trim()));
+                }
+            }
+        }
+        assert!(found.is_empty(), "boxes whose words don't start where the interface's text does:\n{}", found.join("\n"));
+    }
+
+    /// The words of a box, its hint and what's typed: at its left in English, at its right in
+    /// Hebrew, an address typed in Latin letters too; one line or several.
+    #[test]
+    fn a_boxs_words_start_where_the_interfaces_text_does() {
+        for (lang, rtl) in [("en", false), ("he", true), ("ar", true)] {
+            crate::i18n::set_current(crate::i18n::Lang::from_code(lang).unwrap_or(crate::i18n::Lang::EN));
+            for (typed, area) in [("", false), ("riley@studio.example", false), ("שלום", false), ("", true), ("Back on Monday", true)] {
+                let ctx = egui::Context::default();
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 300.0));
+                let (mut boxed, mut texts) = (egui::Rect::NOTHING, Vec::new());
+                for _ in 0..3 {
+                    let mut text = typed.to_string();
+                    let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
+                        let edit = if area { super::text_area(&mut text) } else { super::line_edit(&mut text) };
+                        boxed = ui.add(edit.hint_text("Words of the hint").desired_width(400.0)).rect;
+                    });
+                    texts = crate::tests::texts_in(&out.shapes);
+                    out.textures_delta.clear();
+                }
+                let shown = if typed.is_empty() { "Words of the hint" } else { typed };
+                let ink = texts.iter().find(|d| d.text == shown).map(|d| d.ink).unwrap_or_else(|| panic!("{lang}: {shown:?} drawn"));
+                let (from_left, from_right) = (ink.min.x - boxed.min.x, boxed.max.x - ink.max.x);
+                assert_eq!(from_right < from_left, rtl, "{lang}: {shown:?} from the start: {ink:?} in {boxed:?}");
+                assert!(from_left.min(from_right) < 12.0, "{lang}: {shown:?} at the box's edge: {ink:?} in {boxed:?}");
+            }
+        }
+        crate::i18n::set_current(crate::i18n::Lang::EN);
     }
 }

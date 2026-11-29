@@ -3,9 +3,12 @@
 
 use super::*;
 
-/// Draw `dialog` in `lang` a few frames, then where each text's letters are.
+/// Draw `dialog` in `lang` a few frames, then where each text's letters are. Each in a folder of
+/// its own: two tests of one dialog run at once.
 fn dialog_texts(lang: &str, dialog: Dialog) -> (MailApp, egui::Context, Vec<Drawn>) {
-    let (mut a, _) = app(&format!("rtl-form-{lang}-{}", dialog_name(&dialog)));
+    static DRAWN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = DRAWN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let (mut a, _) = app(&format!("rtl-form-{lang}-{}-{n}", dialog_name(&dialog)));
     a.ui.language = lang.into();
     a.ui.dialog = Some(dialog);
     let ctx = egui::Context::default();
@@ -189,4 +192,19 @@ fn dialogs_rows_follow_the_direction() {
         }
     }
     assert!(found.is_empty(), "rows from a fixed side in a dialog:\n{}", found.join("\n"));
+}
+
+/// In Hebrew a form's boxes have their words at their right, by their labels, an address typed in
+/// Latin letters too (they were at the boxes' left): Edit rule's name and address end together.
+#[test]
+fn a_forms_boxes_start_from_the_right_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        let (_, _, texts) = dialog_texts(lang, Dialog::rule_from("ana@example.com", None));
+        let typed = ink(&texts, "ana@example.com");
+        let name = texts.iter().rev().find(|d| d.text.ends_with("ana@example.com") && d.text != "ana@example.com").map(|d| d.ink);
+        let name = name.unwrap_or_else(|| panic!("{lang}: the rule's name drawn"));
+        let (a, b) = if rtl { (typed.max.x, name.max.x) } else { (typed.min.x, name.min.x) };
+        assert!((a - b).abs() < 2.0, "{lang}: the boxes' words from the start: {typed:?} {name:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
 }

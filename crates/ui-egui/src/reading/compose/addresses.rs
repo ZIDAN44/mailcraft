@@ -176,7 +176,7 @@ fn suggested(s: &mut Session, st: &mut UiState, text: String) -> Vec<Contact> {
 
 /// A field box drawn the way Outlook's are: no frame, a line under it (the accent while typing).
 fn underlined(ui: &mut Ui, t: &Tokens, edit: egui::TextEdit<'_>) -> egui::Response {
-    let r = ui.add_sized(vec2(ui.available_width(), ROW_H - 4.0), edit.frame(egui::Frame::NONE).align(egui::Align2::LEFT_CENTER));
+    let r = ui.add_sized(vec2(ui.available_width(), ROW_H - 4.0), edit.frame(egui::Frame::NONE));
     let y = r.rect.bottom();
     let color = if r.has_focus() { t.accent } else { t.border };
     ui.painter().line_segment([egui::pos2(r.rect.left(), y), egui::pos2(r.rect.right(), y)], egui::Stroke::new(1.0, color));

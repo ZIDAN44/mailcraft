@@ -247,7 +247,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             ui.add(crate::widgets::line_edit(code).desired_width(200.0));
             ui.add_space(6.0);
             label_over(ui, t, "Dial-in numbers and other lines for the invitation (optional)");
-            ui.add(egui::TextEdit::multiline(details).desired_rows(3).desired_width(f32::INFINITY));
+            ui.add(crate::widgets::text_area(details).desired_rows(3).desired_width(f32::INFINITY));
             // What's wrong with the link, under it as it's typed (it was a notice in the corner).
             let link = mailcraft_engine::model::ical::meeting_url(url);
             if !url.trim().is_empty() && link.is_none() {

@@ -230,8 +230,7 @@ pub(crate) fn in_dialog(ui: &mut Ui, t: &Tokens, salt: &str, name: &str, value: 
     let typing = Typing { index: &mut b.index, dismissed: &mut b.dismissed, refocus: b.refocus };
     let typed = edit(ui, t, id, value, &suggestions, typing, |ui, e| {
         let w = if width.is_finite() { width } else { ui.available_width() };
-        ui.add(e.hint_text(hint).desired_width(w).min_size(vec2(w, 30.0)).margin(egui::Margin::symmetric(8, 6)).align(egui::Align2::LEFT_CENTER))
-            .accessible_name(name)
+        ui.add(e.hint_text(hint).desired_width(w).min_size(vec2(w, 30.0)).margin(egui::Margin::symmetric(8, 6))).accessible_name(name)
     });
     b.after(ui, &typed);
     typed.check

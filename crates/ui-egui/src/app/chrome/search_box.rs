@@ -167,7 +167,6 @@ impl MailApp {
             .id(egui::Id::unique("mailcraft-mail-search"))
             .hint_text(tl!("Search mail"))
             .frame(egui::Frame::NONE)
-            .align(if i18n::current().rtl() { egui::Align2::RIGHT_CENTER } else { egui::Align2::LEFT_CENTER })
             .desired_width((width - ui.min_rect().width() - 2.0 * button - ui.spacing().item_spacing.x).max(80.0))
             .text_color(t.text);
         // What it understands, on hover (it was the box's hint, over what was typed).

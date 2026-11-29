@@ -46,7 +46,7 @@ pub fn cancel(ui: &mut Ui, f: &mut CancelForm, t: &Tokens, acts: &mut Vec<Action
     );
     ui.add_space(6.0);
     ui.add(
-        egui::TextEdit::multiline(&mut f.message)
+        crate::widgets::text_area(&mut f.message)
             .hint_text(tl!("Message to your guests"))
             .desired_rows(4)
             .desired_width(f32::INFINITY)

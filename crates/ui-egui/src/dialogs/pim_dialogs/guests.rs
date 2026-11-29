@@ -91,8 +91,7 @@ fn guests_box(ui: &mut Ui, t: &Tokens, f: &mut EventForm, width: f32) -> bool {
             let (typed, drawn) = chips::chips_and_typing(ui, t, (None, &std::collections::HashMap::new()), &f.guests, id, |ui| {
                 people_box::edit(ui, t, id, &mut typing, &suggestions, state, |ui, e| {
                     let w = ui.available_width();
-                    ui.add(e.frame(egui::Frame::NONE).hint_text(hint).desired_width(w).align(egui::Align2::LEFT_CENTER))
-                        .accessible_name(tl!("Invite"))
+                    ui.add(e.frame(egui::Frame::NONE).hint_text(hint).desired_width(w)).accessible_name(tl!("Invite"))
                 })
             });
             done.extend(drawn);

@@ -170,7 +170,7 @@ fn form(ui: &mut Ui, f: &mut VacationForm, order: mailcraft_engine::model::dates
             ui.label(RichText::new(tl!("Inside my organization")).strong().small());
         }
         label_over(ui, &Tokens::of(ui), "Message");
-        ui.add(egui::TextEdit::multiline(&mut f.text).hint_text(tl!("I'm away until…")).desired_rows(rows).desired_width(f32::INFINITY));
+        ui.add(crate::widgets::text_area(&mut f.text).hint_text(tl!("I'm away until…")).desired_rows(rows).desired_width(f32::INFINITY));
         // Exchange: who outside the organisation gets a reply, and which (Outlook's two tabs).
         if f.exchange {
             ui.add_space(6.0);
@@ -184,7 +184,7 @@ fn form(ui: &mut Ui, f: &mut VacationForm, order: mailcraft_engine::model::dates
                 ui.checkbox(&mut f.split, tl!("A different reply for them"));
                 if f.split {
                     ui.add(
-                        egui::TextEdit::multiline(&mut f.external).hint_text(tl!("I'm away until…")).desired_rows(rows).desired_width(f32::INFINITY),
+                        crate::widgets::text_area(&mut f.external).hint_text(tl!("I'm away until…")).desired_rows(rows).desired_width(f32::INFINITY),
                     );
                 }
             }

@@ -142,7 +142,7 @@ fn note(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, n: &mailcraft_en
         // In a child of its own over the paper, so the row of notes doesn't move.
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(text_rect));
         let edit = child.add(
-            egui::TextEdit::multiline(&mut text)
+            crate::widgets::text_area(&mut text)
                 .id(id.with("text"))
                 .frame(egui::Frame::NONE)
                 .text_color(INK)
