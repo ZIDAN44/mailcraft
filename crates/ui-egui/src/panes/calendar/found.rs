@@ -6,10 +6,11 @@
 use std::sync::Arc;
 
 use egui::{Align2, Margin, Rect, RichText, Sense, Ui, pos2, vec2};
+use mailcraft_engine::model::dates;
 use mailcraft_engine::model::ical::Privacy;
 use mailcraft_engine::{EventHit, EventWhen, Session};
 
-use super::{calendar_name, color, event_title, hm, long_date, time_strip};
+use super::{calendar_name, color, event_title, hm, time_strip};
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
 use crate::{Action, Dialog, UiState};
@@ -174,7 +175,9 @@ fn row(s: &Session, t: &Tokens, ui: &mut Ui, h: &EventHit) -> Option<egui::Respo
     time_strip(ui, mr.rect(Rect::from_min_size(rect.min + vec2(2.0, 6.0), vec2(4.0, ROW - 12.0))), c, h.show_as);
     let p = ui.painter().with_clip_rect(rect);
     let date_x = rect.min.x + 16.0;
-    let date = long_date(s.clock.local_day(h.start));
+    // As the lists write a day, as every other day in the window is: it was written out, as the
+    // Day view's heading is ("четверг, 17 декабря 2026" in Russian).
+    let date = crate::i18n::date(&dates::day_short(s.clock.local_day(h.start), &s.clock));
     p.text(mr.pos(pos2(date_x, rect.min.y + 14.0)), start, date.clone(), theme::regular(crate::sizes::CAPTION), t.text);
     let time = if h.all_day { tl!("All day").to_string() } else { format!("{} – {}", hm(h.start, s), hm(h.end, s)) };
     p.text(mr.pos(pos2(date_x, rect.min.y + 32.0)), start, time, theme::regular(crate::sizes::CAPTION), t.dim);

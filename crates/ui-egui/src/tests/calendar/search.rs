@@ -111,13 +111,13 @@ fn many_results_are_listed_and_scrolled() {
     assert_eq!(hits.len(), 40);
     let drawn = seen(&ctx, &mut a);
     let texts: Vec<&str> = drawn.iter().map(|(t, _)| t.as_str()).collect();
-    // Upcoming first, soonest first; each row its date written out and its time.
+    // Upcoming first, soonest first; each row its day as the lists write one, and its time.
     let first = hits.iter().find(|h| h.upcoming).unwrap();
     let day = a.session.clock.local_day(first.start);
     for want in [
         "Upcoming".to_string(),
         first.summary.clone(),
-        crate::calendar::long_date(day),
+        crate::i18n::date(&mailcraft_engine::model::dates::day_short(day, &a.session.clock)),
         format!("{} – {}", crate::calendar::hm(first.start, &a.session), crate::calendar::hm(first.end, &a.session)),
         format!("{} · Blue category · Calendar", first.location),
     ] {
@@ -135,4 +135,31 @@ fn many_results_are_listed_and_scrolled() {
     click(&ctx, &mut a, *at);
     assert!(matches!(&a.ui.dialog, Some(Dialog::Event(f)) if f.summary == last.summary), "{} opened", last.summary);
     assert_eq!(a.session.cal_day(), a.session.clock.local_day(last.start));
+}
+
+/// In Russian the search's results wrote each day out, "четверг, 17 декабря 2026", unlike every
+/// other day in the window. Each is written as the lists write a day (`dates::day_short`), as the
+/// To-Do Bar and the task list do: "чт 17 дек" (in the order the Dates option says), its weekday
+/// small as the message list's "чт 14:05" is.
+#[test]
+fn a_results_day_is_written_as_the_lists_write_one_in_russian() {
+    use mailcraft_engine::model::dates;
+    let (mut a, _) = with_found_events(4);
+    let ctx = egui::Context::default();
+    a.ui.language = "ru".into();
+    crate::i18n::set_current(crate::i18n::Lang::from_code("ru").unwrap());
+    frame(&ctx, &mut a, vec![]);
+    a.ui.cal_search.query = "Measure".into();
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let hits = a.ui.cal_search.results(&a.session).to_vec();
+    let texts: Vec<String> = seen(&ctx, &mut a).into_iter().map(|(t, _)| t).collect();
+    let day = a.session.clock.local_day(hits.first().expect("found").start);
+    let listed = crate::i18n::date(&dates::day_short(day, &a.session.clock));
+    let written_out = crate::calendar::long_date(day);
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    assert_ne!(listed, written_out);
+    assert!(texts.contains(&listed), "{listed:?} in {texts:?}");
+    assert!(!texts.contains(&written_out), "{written_out:?} in {texts:?}");
 }

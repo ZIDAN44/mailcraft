@@ -233,7 +233,8 @@ fn calendar_results_and_the_source_bar_are_mirrored() {
         let rtl = lang == "ar";
         assert_eq!(at(all).center().x > at(past).center().x, rtl, "{lang}: the switches");
         let title = at("Team stand-up");
-        let date = texts.iter().filter(|d| d.text.contains("2026") && (d.ink.center().y - title.center().y).abs() < 6.0).map(|d| d.ink).next();
+        // The date: the other text on the title's line.
+        let date = texts.iter().filter(|d| d.text != "Team stand-up" && (d.ink.center().y - title.center().y).abs() < 6.0).map(|d| d.ink).next();
         let date = date.unwrap_or_else(|| panic!("{lang}: no date by the result in {texts:?}"));
         assert_eq!(date.center().x > title.center().x, rtl, "{lang}: the date's side");
         // A message's source: its bar from the interface's start.
