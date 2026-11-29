@@ -15,9 +15,11 @@ fn big_calendar(a: &mut MailApp, events: usize, tasks: usize) -> Vec<String> {
         due.push(format!("Review {n}"));
     }
     a.run("event.create", json!({"summary": "Old", "start": hm(NOW - 7200), "reminder": "none"}));
-    a.run("task.create", json!({"subject": "Chore"}));
+    a.run("task.create", json!({"title": "Chore"}));
     let p = a.session.pim_mut("sample");
-    let (Some(event), Some(task)) = (p.events.iter().find(|e| e.event.summary == "Old").cloned(), p.tasks.last().cloned()) else {
+    let (Some(event), Some(task)) =
+        (p.events.iter().find(|e| e.event.summary == "Old").cloned(), p.tasks.iter().find(|t| t.task.title == "Chore").cloned())
+    else {
         panic!("the event and task made");
     };
     for n in 0..events {

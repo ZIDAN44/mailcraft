@@ -9,12 +9,14 @@ const FIRST: [&str; 12] = ["Alex", "Blair", "Casey", "Drew", "Emery", "Finley", 
 /// and `notes` notes put in the sample account directly.
 fn big_lists(a: &mut MailApp, people: usize, tasks: usize, notes: usize) {
     a.run("contact.create", json!({"name": "Seed", "emails": "seed@x.example"}));
-    a.run("task.create", json!({"subject": "Seed task"}));
+    a.run("task.create", json!({"title": "Seed task"}));
     a.run("note.create", json!({"text": "Seed note"}));
     let p = a.session.pim_mut("sample");
-    let (Some(card), Some(task), Some(note)) =
-        (p.cards.iter().find(|c| c.card.name == "Seed").cloned(), p.tasks.last().cloned(), p.notes.last().cloned())
-    else {
+    let (Some(card), Some(task), Some(note)) = (
+        p.cards.iter().find(|c| c.card.name == "Seed").cloned(),
+        p.tasks.iter().find(|t| t.task.title == "Seed task").cloned(),
+        p.notes.last().cloned(),
+    ) else {
         panic!("the seeds made");
     };
     for n in 0..people {
@@ -148,11 +150,9 @@ fn long_lists_scroll_in_order_and_follow_changes() {
     let texts = drawn(&ctx, &mut a, vec![]);
     let cards = picked(&texts, a_name, false);
     a_run_of(&cards, &names(&a), 0, true);
-    // Tasks (all done: copies of the sample's done one), under the Completed heading, the
-    // others folded away to leave the room to them (issue #325).
+    // Tasks, by title: one long list, with no headings between them (issue #325).
     a.run("view.module", json!({"name": "tasks"}));
-    a.run("task.foldAll", json!({}));
-    a.run("task.foldGroup", json!({"group": "completed", "folded": false}));
+    a.run("task.arrange", json!({"by": "title"}));
     let is_task = |t: &str| t.starts_with("Task 0");
     let all: Vec<String> = a.session.tasks("").iter().map(|t| t.task.title.clone()).filter(|t| is_task(t)).collect();
     a_run_of(&picked(&drawn(&ctx, &mut a, vec![]), is_task, false), &all, 0, true);
