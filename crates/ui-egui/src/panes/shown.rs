@@ -13,7 +13,7 @@
 //!   in Notes, their order.
 
 use std::collections::BTreeSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use egui::Ui;
 use mailcraft_engine::{ListedTask, NoteRef, NotesOrder, Person, Session, TaskLine, TasksOrder};
@@ -31,14 +31,14 @@ pub(crate) type PeopleKey = (u64, String, Option<(String, String)>, bool);
 #[derive(Default)]
 pub(crate) struct Shown {
     /// People in name order (the side list, Cards, the count).
-    pub(crate) people: Option<(PeopleKey, Rc<PeopleList>)>,
+    pub(crate) people: Option<(PeopleKey, Arc<PeopleList>)>,
     /// The List view's order: the column sorted by, Z to A, and the language's code.
-    pub(crate) phone: Option<((PeopleKey, Option<Column>, bool, &'static str), Rc<[At]>)>,
+    pub(crate) phone: Option<((PeopleKey, Option<Column>, bool, &'static str), Arc<[At]>)>,
     /// Tasks: the revision, the search, Arrange by, the view, the task list shown alone, the
     /// headings folded, the day (issue #325).
-    pub(crate) tasks: Option<(TasksKey, Rc<[TaskLine]>)>,
+    pub(crate) tasks: Option<(TasksKey, Arc<[TaskLine]>)>,
     /// Notes: the revision, the search, their order.
-    pub(crate) notes: Option<((u64, String, NotesOrder), Rc<[At]>)>,
+    pub(crate) notes: Option<((u64, String, NotesOrder), Arc<[At]>)>,
 }
 
 /// What the task list was made for ([`Shown::tasks`]).
@@ -56,7 +56,7 @@ pub(crate) struct TasksKey {
 
 /// Tasks as the list shows them, under their headings (issue #325), made again when what they
 /// were made for changed.
-pub(crate) fn tasks(s: &Session, kept: &mut Shown, query: &str) -> Rc<[TaskLine]> {
+pub(crate) fn tasks(s: &Session, kept: &mut Shown, query: &str) -> Arc<[TaskLine]> {
     let today = mailcraft_engine::model::dates::today(&s.clock);
     let fresh = |k: &TasksKey| {
         k.revision == s.pim_revision
@@ -70,7 +70,7 @@ pub(crate) fn tasks(s: &Session, kept: &mut Shown, query: &str) -> Rc<[TaskLine]
     match &kept.tasks {
         Some((k, list)) if fresh(k) => list.clone(),
         _ => {
-            let list: Rc<[TaskLine]> = s.task_lines(query).into();
+            let list: Arc<[TaskLine]> = s.task_lines(query).into();
             let key = TasksKey {
                 revision: s.pim_revision,
                 query: query.to_string(),
@@ -87,12 +87,12 @@ pub(crate) fn tasks(s: &Session, kept: &mut Shown, query: &str) -> Rc<[TaskLine]
 }
 
 /// Notes as the pane shows them, made again when what they were made for changed.
-pub(crate) fn notes(s: &Session, kept: &mut Shown, query: &str) -> Rc<[At]> {
+pub(crate) fn notes(s: &Session, kept: &mut Shown, query: &str) -> Arc<[At]> {
     let fresh = |k: &(u64, String, NotesOrder)| k.0 == s.pim_revision && k.1 == query && k.2 == s.prefs.notes_order;
     match &kept.notes {
         Some((k, list)) if fresh(k) => list.clone(),
         _ => {
-            let list: Rc<[At]> = s.notes(query).iter().map(|n| (n.account.to_string(), n.at)).collect();
+            let list: Arc<[At]> = s.notes(query).iter().map(|n| (n.account.to_string(), n.at)).collect();
             kept.notes = Some(((s.pim_revision, query.to_string(), s.prefs.notes_order), list.clone()));
             list
         }

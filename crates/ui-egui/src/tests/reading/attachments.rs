@@ -331,7 +331,7 @@ fn selected_attachments_drag_out_together() {
 
 /// Services that remember the files handed to their app.
 #[cfg(windows)]
-pub(super) struct Opens(pub(super) std::rc::Rc<std::cell::RefCell<Vec<std::path::PathBuf>>>);
+pub(super) struct Opens(pub(super) crate::tests::Shared<Vec<std::path::PathBuf>>);
 
 #[cfg(windows)]
 impl crate::Services for Opens {
@@ -353,7 +353,7 @@ impl crate::Services for Opens {
 fn an_attachment_its_app_still_has_open_opens_again() {
     use std::os::windows::fs::OpenOptionsExt;
     let (mut a, _) = app("attach-open-held");
-    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let opened = crate::tests::Shared::new(Vec::new());
     a.services = Box::new(Opens(opened.clone()));
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
@@ -394,7 +394,7 @@ fn an_attachment_its_app_still_has_open_opens_again() {
 fn a_note_s_file_its_app_still_has_open_opens_again() {
     use std::os::windows::fs::OpenOptionsExt;
     let (mut a, _) = app("note-file-open-held");
-    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let opened = crate::tests::Shared::new(Vec::new());
     a.services = Box::new(Opens(opened.clone()));
     a.run("view.module", json!({"name": "notes"}));
     let uid = a.session.notes("")[0].note.uid.clone();

@@ -1,6 +1,6 @@
 //! People: the address books, searchable, with a card for the person picked.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use egui::{Margin, RichText, Sense, Ui, vec2};
 use mailcraft_engine::Session;
@@ -103,7 +103,7 @@ pub(crate) enum Line {
 /// The people shown: those matching the search, in the address book chosen, by name (the first,
 /// or the last when chosen). Made again only on the first frame after they or what picks them
 /// changed (see `shown`).
-pub(crate) fn shown(s: &Session, st: &mut UiState) -> Rc<PeopleList> {
+pub(crate) fn shown(s: &Session, st: &mut UiState) -> Arc<PeopleList> {
     let by_last = st.people_list.by_last_name;
     let fresh = |k: &PeopleKey| k.0 == s.pim_revision && k.1 == st.people_query && k.2 == st.people_book && k.3 == by_last;
     if let Some((k, list)) = &st.shown.people
@@ -130,7 +130,7 @@ pub(crate) fn shown(s: &Session, st: &mut UiState) -> Rc<PeopleList> {
         lines.push(Line::Person(i));
     }
     let at = people.iter().map(|p| (p.account.to_string(), p.at)).collect();
-    let list = Rc::new(PeopleList { at, lines, letters });
+    let list = Arc::new(PeopleList { at, lines, letters });
     st.shown.people = Some(((s.pim_revision, st.people_query.clone(), st.people_book.clone(), by_last), list.clone()));
     list
 }

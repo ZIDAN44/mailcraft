@@ -70,6 +70,29 @@ impl crate::Backend for Jobs {
     }
 }
 
+/// What a test's services and the test both see: `Send`, as the window's services are (its
+/// windows of their own are drawn in passes of their own, `MailApp::shared`).
+#[derive(Default)]
+pub(crate) struct Shared<T>(std::sync::Arc<std::sync::Mutex<T>>);
+
+impl<T> Clone for Shared<T> {
+    fn clone(&self) -> Self {
+        Shared(self.0.clone())
+    }
+}
+
+impl<T> Shared<T> {
+    pub(crate) fn new(v: T) -> Shared<T> {
+        Shared(std::sync::Arc::new(std::sync::Mutex::new(v)))
+    }
+    pub(crate) fn borrow(&self) -> std::sync::MutexGuard<'_, T> {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+    pub(crate) fn borrow_mut(&self) -> std::sync::MutexGuard<'_, T> {
+        self.borrow()
+    }
+}
+
 /// What a test made in the temporary folder, removed when the test's thread ends, passed or not.
 #[derive(Default)]
 struct Scratch {
@@ -637,7 +660,7 @@ line two"
 }
 
 /// The browser's services: a popped-out message goes to a browser window of its own.
-struct PageServices(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
+struct PageServices(crate::tests::Shared<Vec<String>>);
 
 impl crate::Services for PageServices {
     stub_services!(clock, pick_files, save_path);
@@ -775,11 +798,11 @@ impl crate::Services for Recorder {
 /// The browser's services: no files, so downloads and a picker that answers later.
 #[derive(Default)]
 struct WebLike {
-    downloads: std::rc::Rc<std::cell::RefCell<Vec<(String, usize)>>>,
+    downloads: crate::tests::Shared<Vec<(String, usize)>>,
     picked: Vec<(crate::Picked, String, Vec<u8>)>,
-    asked: std::rc::Rc<std::cell::RefCell<Vec<crate::Picked>>>,
+    asked: crate::tests::Shared<Vec<crate::Picked>>,
     /// The file the picker gives next (else a note).
-    hands: std::rc::Rc<std::cell::RefCell<Option<Vec<u8>>>>,
+    hands: crate::tests::Shared<Option<Vec<u8>>>,
 }
 
 impl crate::Services for WebLike {

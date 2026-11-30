@@ -2,20 +2,18 @@
 //! with what the PDF's font doesn't have drawn by the window's own fallback fonts; handed to the
 //! system's printing, and printed from Calendar, People and Tasks (issue #329).
 
-use std::cell::RefCell;
 use std::path::PathBuf;
-use std::rc::Rc;
 
 use super::*;
 use crate::{PrintWhat, Printed};
 
 /// What was handed to the printer: the PDF, its name, at once or not.
-type Handed = Rc<RefCell<Vec<(PathBuf, String, bool)>>>;
+type Handed = crate::tests::Shared<Vec<(PathBuf, String, bool)>>;
 
 /// Services that print as `answer` says, remembering what they were handed and what they opened.
 struct Prints {
     handed: Handed,
-    opened: Rc<RefCell<Vec<PathBuf>>>,
+    opened: crate::tests::Shared<Vec<PathBuf>>,
     answer: Result<Printed, String>,
 }
 
@@ -37,10 +35,10 @@ impl crate::Services for Prints {
 }
 
 /// An app whose printing answers `answer`: what it hands over, and what it opens.
-fn printing(name: &str, answer: Result<Printed, String>) -> (MailApp, Handed, Rc<RefCell<Vec<PathBuf>>>) {
+fn printing(name: &str, answer: Result<Printed, String>) -> (MailApp, Handed, crate::tests::Shared<Vec<PathBuf>>) {
     let (mut a, _) = app(name);
     let handed = Handed::default();
-    let opened = Rc::new(RefCell::new(Vec::new()));
+    let opened = crate::tests::Shared::new(Vec::new());
     a.services = Box::new(Prints { handed: handed.clone(), opened: opened.clone(), answer });
     (a, handed, opened)
 }
@@ -241,7 +239,7 @@ fn open_saying(a: &mut MailApp, uid: u32, html: &str) -> MessageKey {
 fn printing_again_while_the_viewer_has_the_first_open() {
     use std::os::windows::fs::OpenOptionsExt;
     let (mut a, _) = app("print-held");
-    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let opened = crate::tests::Shared::new(Vec::new());
     a.services = Box::new(attachments::Opens(opened.clone()));
     open_saying(&mut a, 9982, "<p>Hello</p>");
     a.act(crate::Action::Print);

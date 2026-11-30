@@ -11,7 +11,7 @@ mod zoom;
 #[test]
 fn in_the_browser_a_popped_out_message_opens_in_a_window_of_its_own() {
     let (a, _) = app("tabs");
-    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let opened = crate::tests::Shared::new(Vec::new());
     let mut a = MailApp::new(a.session, Box::new(NullBackend), Box::new(PageServices(opened.clone())));
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
@@ -37,7 +37,7 @@ fn in_the_browser_a_popped_out_message_opens_in_a_window_of_its_own() {
 #[test]
 fn a_message_page_s_reply_has_the_address_book() {
     let (a, _) = app("page-names");
-    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let opened = crate::tests::Shared::new(Vec::new());
     let mut tab = MailApp::new(a.session, Box::new(NullBackend), Box::new(PageServices(opened)));
     let ctx = egui::Context::default();
     let k = tab.session.list[0].key.clone();
@@ -530,11 +530,11 @@ fn windows_of_their_own_carry_the_app_id() {
 }
 
 /// Services saying the window has no system title bar (Windows, issue #22).
-struct OwnTitleBar(std::rc::Rc<std::cell::Cell<u32>>);
+struct OwnTitleBar(crate::tests::Shared<u32>);
 
 impl OwnTitleBar {
     fn new() -> OwnTitleBar {
-        OwnTitleBar(std::rc::Rc::default())
+        OwnTitleBar(crate::tests::Shared::default())
     }
 }
 
@@ -547,7 +547,7 @@ impl crate::Services for OwnTitleBar {
         true
     }
     fn before_zoom(&mut self) {
-        self.0.set(self.0.get() + 1);
+        *self.0.borrow_mut() += 1;
     }
 }
 
@@ -558,7 +558,7 @@ impl crate::Services for OwnTitleBar {
 fn the_window_is_told_before_its_own_title_bar_zooms_it() {
     let (a, _) = app("told-before-maximize");
     let told = OwnTitleBar::new();
-    let count = std::rc::Rc::clone(&told.0);
+    let count = told.0.clone();
     let mut a = MailApp::new(a.session, Box::new(NullBackend), Box::new(told));
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
@@ -590,20 +590,20 @@ fn the_window_is_told_before_its_own_title_bar_zooms_it() {
     let free = egui::pos2(at("Send / Receive all folders (F9)").x - 20.0, 20.0);
     run(&mut a, click(min), false);
     run(&mut a, vec![], false);
-    assert_eq!(count.get(), 0, "Minimize says nothing");
+    assert_eq!(*count.borrow(), 0, "Minimize says nothing");
     run(&mut a, click(max), false);
-    assert_eq!(count.get(), 1, "the button says so, in the same frame as the command");
+    assert_eq!(*count.borrow(), 1, "the button says so, in the same frame as the command");
     run(&mut a, vec![], false);
-    assert_eq!(count.get(), 1, "once");
+    assert_eq!(*count.borrow(), 1, "once");
     time.set(time.get() + 1.0);
     run(&mut a, click(free), false);
     run(&mut a, click(free), false);
-    assert_eq!(count.get(), 2, "so does a double-click on the bar");
+    assert_eq!(*count.borrow(), 2, "so does a double-click on the bar");
     run(&mut a, vec![], true);
     time.set(time.get() + 1.0);
     run(&mut a, click(max), true);
     run(&mut a, vec![], true);
-    assert_eq!(count.get(), 3, "so does Restore");
+    assert_eq!(*count.borrow(), 3, "so does Restore");
 }
 
 /// Issue #22: on Windows the top bar is the window's title bar, in MailCraft's colour as

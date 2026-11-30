@@ -8,8 +8,20 @@ use mailcraft_engine::model::{Event, Job};
 
 use crate::VideoFrame;
 
+/// What the window's state needs to be shared with the windows of its own, which the desktop
+/// draws each in a pass of its own (`MailApp::shared`): `Send`. Not in the browser, whose
+/// windows are drawn inside the page's pass and whose services hold the page's objects.
+#[cfg(not(target_arch = "wasm32"))]
+pub trait Sendable: Send {}
+#[cfg(not(target_arch = "wasm32"))]
+impl<T: Send + ?Sized> Sendable for T {}
+#[cfg(target_arch = "wasm32")]
+pub trait Sendable {}
+#[cfg(target_arch = "wasm32")]
+impl<T: ?Sized> Sendable for T {}
+
 /// The network side: the desktop app plugs in `mailcraft-net`'s worker pool.
-pub trait Backend {
+pub trait Backend: Sendable {
     fn submit(&mut self, job: Job);
     fn poll(&mut self) -> Vec<Event>;
     /// MailCraft is closing: work that writes to the data files (an import) is paused, and
@@ -146,7 +158,7 @@ pub enum KeptOnClose {
 }
 
 /// Platform services the UI needs.
-pub trait Services {
+pub trait Services: Sendable {
     /// Unix seconds and the local UTC offset in seconds.
     fn clock(&self) -> (i64, i32);
     /// Whether the window has no title bar of the system's and MailCraft's top bar is its title

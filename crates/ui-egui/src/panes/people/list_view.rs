@@ -143,7 +143,7 @@ pub fn column_menu(ui: &mut Ui, list: &mut ListSettings) {
 
 /// The List view's order: the people shown, sorted by the column picked. Made again when they
 /// are, or the column, its direction or the language (a column's words) changed.
-fn phone_order(s: &Session, st: &mut UiState) -> Rc<[At]> {
+fn phone_order(s: &Session, st: &mut UiState) -> Arc<[At]> {
     let people = shown(s, st);
     let lang = crate::i18n::current().code();
     let list = &st.people_list;
@@ -168,7 +168,7 @@ fn phone_order(s: &Session, st: &mut UiState) -> Rc<[At]> {
     if list.descending {
         ps.reverse();
     }
-    let order: Rc<[At]> = ps.iter().map(|p| (p.account.to_string(), p.at)).collect();
+    let order: Arc<[At]> = ps.iter().map(|p| (p.account.to_string(), p.at)).collect();
     let key = ((s.pim_revision, st.people_query.clone(), st.people_book.clone(), list.by_last_name), list.sort, list.descending, lang);
     st.shown.phone = Some((key, order.clone()));
     order

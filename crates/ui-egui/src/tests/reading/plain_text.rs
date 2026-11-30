@@ -101,7 +101,7 @@ fn plain_text_is_in_more_actions_the_view_ribbon_and_options() {
 fn a_message_window_can_be_shown_as_plain_text() {
     let _tall = windows::layout::Dressed::new(SCREEN, "");
     let (a, _) = app("plain-text-window");
-    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let opened = crate::tests::Shared::new(Vec::new());
     let mut a = MailApp::new(a.session, Box::new(NullBackend), Box::new(PageServices(opened)));
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
