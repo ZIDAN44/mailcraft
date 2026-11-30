@@ -1324,6 +1324,9 @@ month	May	Mai
 	The top bar in the panes' colours instead of the accent colour	Die obere Leiste in den Farben der Bereiche statt in der Akzentfarbe
 	Type a name to search your organisation's directory.	Geben Sie einen Namen ein, um das Verzeichnis Ihrer Organisation zu durchsuchen.
 	User-Agent (optional)	User-Agent (optional)
+	Root folder path (optional)	Stammordnerpfad (optional)
+	Left empty: found by itself	Leer: wird selbst ermittelt
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Nur wenn Ihre Ordner im Posteingang erscheinen: der Ordner, in dem Ihr Server sie ablegt, etwa INBOX.
 	Violet	Violett
 	Allow searching the directory…	Durchsuchen des Verzeichnisses erlauben…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft fragt in Ihrem Browser; die Anmeldung für Ihre E-Mails bleibt, wie sie ist

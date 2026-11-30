@@ -1324,6 +1324,9 @@ month	May	Mayıs
 	The top bar in the panes' colours instead of the accent colour	Üst çubuk, vurgu rengi yerine bölmelerin renklerinde
 	Type a name to search your organisation's directory.	Kuruluşunuzun dizininde aramak için bir ad yazın.
 	User-Agent (optional)	User-Agent (isteğe bağlı)
+	Root folder path (optional)	Kök klasör yolu (isteğe bağlı)
+	Left empty: found by itself	Boş bırakılırsa: kendiliğinden bulunur
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Yalnızca klasörleriniz Gelen Kutusu'nun içinde görünüyorsa: sunucunuzun onları tuttuğu klasör, örneğin INBOX.
 	Violet	Mor
 	Allow searching the directory…	Dizinde aramaya izin ver…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft tarayıcınızda sorar; postanızın oturum açma ayarı olduğu gibi kalır

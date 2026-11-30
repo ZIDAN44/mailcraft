@@ -56,6 +56,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 
 ### Fixed
 
+- On a server that keeps every folder under INBOX, as cPanel's and Courier's do (`INBOX.Sent`), Sent Items, Deleted Items and your own folders are shown beside the Inbox, no longer inside it, folded away with it (#353). Where not every folder is under it, an IMAP account's settings have **Root folder path**, as Outlook's do (`rootFolder` in `account.update`); new folders at the top go into it. Tried on Dovecot set up as cPanel's is.
 - A data file open in another copy of MailCraft, an older or newer one, is no longer set aside as damaged and started again empty: MailCraft says it's open in another copy, as it did for a copy of the same version.
 - MailCraft set to start in the notification area comes up when a data file can't be opened as it starts (one held by another program, or damaged), saying so with **Continue** (#260): it waited for **Continue** with its window hidden and no icon in the notification area, and only Task Manager could end it.
 - A file whose size is a multiple of three bytes is saved and opened as it was sent when a mail gateway wrote its footer ("Scanned by …") after it in the message (#260): the footer's letters were still added to the end of the file (only a file of another size was saved right in 0.43.0), and Word said the document couldn't be opened. Tried with Dovecot (IMAP and POP3) and Stalwart.

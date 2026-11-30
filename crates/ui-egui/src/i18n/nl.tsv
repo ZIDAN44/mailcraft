@@ -1319,6 +1319,9 @@ month	May	mei
 	The top bar in the panes' colours instead of the accent colour	De bovenbalk in de kleuren van de deelvensters in plaats van de accentkleur
 	Type a name to search your organisation's directory.	Typ een naam om in de adreslijst van je organisatie te zoeken.
 	User-Agent (optional)	User-Agent (optioneel)
+	Root folder path (optional)	Pad naar hoofdmap (optioneel)
+	Left empty: found by itself	Leeg: wordt vanzelf gevonden
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Alleen als je mappen binnen Postvak IN staan: de map waarin je server ze bewaart, zoals INBOX.
 	Violet	Violet
 	Allow searching the directory…	Zoeken in de adreslijst toestaan…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft vraagt het in je browser; de aanmelding voor je mail blijft zoals hij is

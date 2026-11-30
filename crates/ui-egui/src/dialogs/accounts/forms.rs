@@ -372,6 +372,9 @@ pub struct EditForm {
     pub imap_host: String,
     pub imap_port: String,
     pub imap_security: Security,
+    /// The folder the IMAP server keeps the others in (issue #353, Outlook's Root folder path);
+    /// empty: INBOX when every folder is under it.
+    pub root_folder: String,
     pub smtp_host: String,
     pub smtp_port: String,
     pub smtp_security: Security,
@@ -445,6 +448,7 @@ impl EditForm {
             "imapHost": self.imap_host.trim(),
             "imapPort": port(&self.imap_port),
             "imapSecurity": self.imap_security.code(),
+            "rootFolder": self.root_folder.trim(),
             "smtpHost": self.smtp_host.trim(),
             "smtpPort": port(&self.smtp_port),
             "smtpSecurity": self.smtp_security.code(),

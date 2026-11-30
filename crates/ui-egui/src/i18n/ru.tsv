@@ -1337,6 +1337,9 @@ date	December	декабря
 	The top bar in the panes' colours instead of the accent colour	Верхняя панель в цветах областей, а не в цвете акцента
 	Type a name to search your organisation's directory.	Введите имя для поиска в каталоге вашей организации.
 	User-Agent (optional)	User-Agent (необязательно)
+	Root folder path (optional)	Путь к корневой папке (необязательно)
+	Left empty: found by itself	Пусто — определяется само
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Только если ваши папки показаны внутри папки «Входящие»: папка, в которой сервер их хранит, например INBOX.
 	Violet	Фиолетовый
 	Allow searching the directory…	Разрешить поиск в каталоге…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft спросит в браузере; вход в почту останется прежним

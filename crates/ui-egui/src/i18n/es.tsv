@@ -1324,6 +1324,9 @@ month	May	mayo
 	The top bar in the panes' colours instead of the accent colour	La barra superior con los colores de los paneles en lugar del color de énfasis
 	Type a name to search your organisation's directory.	Escribe un nombre para buscar en el directorio de tu organización.
 	User-Agent (optional)	User-Agent (opcional)
+	Root folder path (optional)	Ruta de la carpeta raíz (opcional)
+	Left empty: found by itself	Si lo dejas vacío: se averigua sola
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Solo si tus carpetas aparecen dentro de la Bandeja de entrada: la carpeta en la que tu servidor las guarda, como INBOX.
 	Violet	Violeta
 	Allow searching the directory…	Permitir buscar en el directorio…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft te lo pregunta en el navegador; el inicio de sesión de tu correo no cambia

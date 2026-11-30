@@ -199,6 +199,12 @@ pub struct AccountConfig {
     /// additional mailboxes"); those the server maps to it open by themselves.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shared_mailboxes: Vec<String>,
+    /// The folder its IMAP server keeps the others in (issue #353, Outlook's Root folder path):
+    /// `INBOX` on cPanel's and Courier's servers, whose Sent is `INBOX.Sent`. The folders under
+    /// it are shown at the top, beside the Inbox, and a new top folder goes in it. `None`: INBOX
+    /// when every folder is under it ([`crate::inbox_root`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub root_folder: Option<String>,
     /// Online only (issue #4): none of the account's mail is kept on this computer. Its folders,
     /// messages, changes waiting for the server and Outbox are held in memory while MailCraft
     /// runs, and a message is downloaded when it's opened. Not for POP, whose mail has no other
@@ -275,6 +281,8 @@ impl AccountConfig {
             identities: _,
             details: _,
             org_signature: _,
+            // Where its folders are shown, and new ones made: the folders listed are the same.
+            root_folder: _,
             email,
             username,
             imap,

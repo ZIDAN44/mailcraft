@@ -1332,6 +1332,9 @@ month	May	5月
 	The top bar in the panes' colours instead of the accent colour	頂端列使用窗格的顏色而非強調色
 	Type a name to search your organisation's directory.	輸入姓名以搜尋組織目錄。
 	User-Agent (optional)	User-Agent（選用）
+	Root folder path (optional)	根資料夾路徑（選用）
+	Left empty: found by itself	留空：自動尋找
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	僅當你的資料夾顯示在收件匣裡面時填寫：伺服器存放它們的資料夾，例如 INBOX。
 	Violet	紫羅蘭
 	Allow searching the directory…	允許搜尋目錄…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft 會在瀏覽器中詢問；郵件的登入保持不變

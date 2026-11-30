@@ -1337,6 +1337,9 @@ date	December	grudnia
 	The top bar in the panes' colours instead of the accent colour	Górny pasek w kolorach okienek zamiast koloru akcentu
 	Type a name to search your organisation's directory.	Wpisz nazwę, aby przeszukać katalog organizacji.
 	User-Agent (optional)	User-Agent (opcjonalnie)
+	Root folder path (optional)	Ścieżka folderu głównego (opcjonalnie)
+	Left empty: found by itself	Puste: znajdowany sam
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Tylko jeśli twoje foldery pokazują się w Skrzynce odbiorczej: folder, w którym serwer je trzyma, na przykład INBOX.
 	Violet	Fioletowy
 	Allow searching the directory…	Zezwól na przeszukiwanie katalogu…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft zapyta w przeglądarce; logowanie do poczty pozostanie bez zmian

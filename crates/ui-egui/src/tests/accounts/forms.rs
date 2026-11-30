@@ -584,7 +584,7 @@ fn every_kind_of_account_draws_its_rows_and_gives_its_params() {
         (
             "account.update".into(),
             json!({"account": "zoe", "email": "zoe@example.org", "name": "Zoe Park", "username": "zoe", "jmap": null,
-                "imapHost": "mail.example.org", "imapPort": 993, "imapSecurity": "none",
+                "imapHost": "mail.example.org", "imapPort": 993, "imapSecurity": "none", "rootFolder": "",
                 "smtpHost": "mail.example.org", "smtpPort": 465, "smtpSecurity": "tls", "smtpUsername": "out", "signIn": "ntlm", "smtpSignIn": "none", "onlineOnly": true})
         )
     );

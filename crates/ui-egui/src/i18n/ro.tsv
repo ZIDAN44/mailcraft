@@ -1322,6 +1322,9 @@ month	May	mai
 	The top bar in the panes' colours instead of the accent colour	Bara de sus în culorile panourilor în loc de culoarea principală
 	Type a name to search your organisation's directory.	Scrie un nume pentru a căuta în directorul organizației tale.
 	User-Agent (optional)	User-Agent (opțional)
+	Root folder path (optional)	Calea folderului rădăcină (opțional)
+	Left empty: found by itself	Lăsat gol: găsit singur
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Doar dacă folderele tale apar în Inbox: folderul în care le ține serverul tău, de exemplu INBOX.
 	Violet	Violet
 	Allow searching the directory…	Permite căutarea în director…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft întreabă în browser; autentificarea mailului tău rămâne așa cum este

@@ -1338,6 +1338,9 @@ date	December	decembra
 	The top bar in the panes' colours instead of the accent colour	Horný pruh vo farbách tabiel namiesto farby zvýraznenia
 	Type a name to search your organisation's directory.	Zadajte meno a prehľadajte adresár vašej organizácie.
 	User-Agent (optional)	User-Agent (nepovinné)
+	Root folder path (optional)	Cesta ku koreňovému priečinku (nepovinné)
+	Left empty: found by itself	Ak zostane prázdne: nájde sa sám
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Len ak sa vaše priečinky zobrazujú v Doručenej pošte: priečinok, v ktorom ich server ukladá, napríklad INBOX.
 	Violet	Fialová
 	Allow searching the directory…	Povoliť prehľadávanie adresára…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft sa opýta v prehliadači; prihlásenie k pošte zostane, ako je

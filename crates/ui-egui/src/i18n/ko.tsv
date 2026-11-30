@@ -1323,6 +1323,9 @@ month	May	5월
 	The top bar in the panes' colours instead of the accent colour	상단 표시줄을 강조 색 대신 창 색으로 표시
 	Type a name to search your organisation's directory.	이름을 입력하면 조직 디렉터리를 검색합니다.
 	User-Agent (optional)	User-Agent(선택 사항)
+	Root folder path (optional)	루트 폴더 경로(선택 사항)
+	Left empty: found by itself	비워 두면: 자동으로 찾음
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	폴더가 받은 편지함 안에 표시될 때만: 서버가 폴더를 보관하는 폴더(예: INBOX).
 	Violet	보라
 	Allow searching the directory…	디렉터리 검색 허용…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft가 브라우저에서 묻습니다. 메일 로그인은 그대로 유지됩니다
