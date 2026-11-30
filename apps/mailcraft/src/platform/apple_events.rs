@@ -149,7 +149,7 @@ pub fn install_menu(ctx: &egui::Context, ask_exit: fn(&egui::Context) -> bool) -
     menu.append(&app_menu)?;
     menu.init_for_nsapp();
     let ctx = ctx.clone();
-    MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+    MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |event: MenuEvent| {
         if event.id.as_ref() == QUIT_ITEM {
             // Quit ends MailCraft, where a close of its window may only put it away
             // (`desktop/tray.rs`); before MailCraft is in the window, the window closes.
@@ -159,7 +159,7 @@ pub fn install_menu(ctx: &egui::Context, ask_exit: fn(&egui::Context) -> bool) -
                 mailcraft_ui_egui::wake(&ctx);
             }
         }
-    }));
+    })));
     MENU.set(Some(menu));
     Ok(())
 }

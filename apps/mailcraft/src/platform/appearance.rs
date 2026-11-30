@@ -52,17 +52,25 @@ fn from_portal(v: u32) -> u8 {
     }
 }
 
+/// On the watcher's thread, for good: zbus 6 drives the connection only inside `block_on`, so the
+/// whole watch runs in one.
 #[cfg(all(unix, not(target_os = "macos")))]
 fn watch(dark: &AtomicU8, wake: &dyn Fn()) {
-    use zbus::zvariant::Value;
+    zbus::block_on(watching(dark, wake));
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+async fn watching(dark: &AtomicU8, wake: &dyn Fn()) {
+    use futures_lite::StreamExt as _;
+    use zbus::Variant;
     const PORTAL: &str = "org.freedesktop.portal.Desktop";
     const SETTINGS: &str = "org.freedesktop.portal.Settings";
     const APPEARANCE: &str = "org.freedesktop.appearance";
     // `Read` (portals before 1.17, which lack `ReadOne`) wraps the value in one more variant.
-    let scheme = |v: &Value| match v {
-        Value::U32(x) => *x,
-        Value::Value(inner) => match **inner {
-            Value::U32(x) => x,
+    let scheme = |v: &Variant| match v {
+        Variant::U32(x) => *x,
+        Variant::Variant(inner) => match **inner {
+            Variant::U32(x) => x,
             _ => 0,
         },
         _ => 0,
@@ -75,38 +83,43 @@ fn watch(dark: &AtomicU8, wake: &dyn Fn()) {
     };
     // A portal that takes the call and never answers would hold this thread for good: each call
     // gives up after 2 s (as GridCraft's theme watcher), and the signals are followed anyway.
-    let Ok(conn) = zbus::blocking::connection::Builder::session().and_then(|b| b.method_timeout(std::time::Duration::from_secs(2)).build()) else {
+    let Ok(conn) = zbus::connection::Builder::session().method_timeout(std::time::Duration::from_secs(2)).build().await else {
         log::info!("colour scheme: no session bus, so the desktop's theme isn't followed");
         return;
     };
-    let read = |method: &str| -> zbus::Result<u32> {
-        let reply = conn.call_method(Some(PORTAL), "/org/freedesktop/portal/desktop", Some(SETTINGS), method, &(APPEARANCE, "color-scheme"))?;
+    let read = async |method: &str| -> zbus::Result<u32> {
+        let reply = conn.call_method(Some(PORTAL), "/org/freedesktop/portal/desktop", Some(SETTINGS), method, &(APPEARANCE, "color-scheme")).await?;
         let body = reply.body();
-        Ok(scheme(&body.deserialize::<Value>()?))
+        Ok(scheme(&body.deserialize::<Variant>()?))
     };
     // Subscribed before the first read, so a change made while it's read isn't missed (as
-    // PhotoCraft's watcher): the iterator queues what comes from here on.
-    let subscribe = || -> zbus::Result<zbus::blocking::MessageIterator> {
+    // PhotoCraft's watcher): the stream queues what comes from here on.
+    let subscribe = async || -> zbus::Result<zbus::MessageStream> {
         let rule =
-            zbus::MatchRule::builder().msg_type(zbus::message::Type::Signal).sender(PORTAL)?.interface(SETTINGS)?.member("SettingChanged")?.build();
-        zbus::blocking::MessageIterator::for_match_rule(rule, &conn, Some(8))
+            zbus::MatchRule::builder().msg_type(zbus::message::Type::Signal).sender(PORTAL).interface(SETTINGS).member("SettingChanged").build()?;
+        zbus::MessageStream::for_match_rule(rule, &conn, std::num::NonZeroUsize::new(8)).await
     };
-    let changes = subscribe_then_read(subscribe, || match read("ReadOne").or_else(|_| read("Read")) {
+    let first = async || match read("ReadOne").await {
         Ok(v) => store(v),
-        Err(e) => log::info!("colour scheme: can't read the desktop's setting: {e}"),
-    });
-    let follow = || -> zbus::Result<()> {
-        for msg in changes? {
+        Err(_) => match read("Read").await {
+            Ok(v) => store(v),
+            Err(e) => log::info!("colour scheme: can't read the desktop's setting: {e}"),
+        },
+    };
+    let changes = subscribe_then_read(subscribe(), first()).await;
+    let follow = async || -> zbus::Result<()> {
+        let mut changes = changes?;
+        while let Some(msg) = changes.next().await {
             let msg = msg?;
             let body = msg.body();
-            let Ok((namespace, key, value)) = body.deserialize::<(String, String, Value<'_>)>() else { continue };
+            let Ok((namespace, key, value)) = body.deserialize::<(String, String, Variant<'_>)>() else { continue };
             if namespace == APPEARANCE && key == "color-scheme" {
                 store(scheme(&value));
             }
         }
         Ok(())
     };
-    if let Err(e) = follow() {
+    if let Err(e) = follow().await {
         log::info!("colour scheme: can't follow the desktop's setting: {e}");
     }
 }
@@ -114,9 +127,9 @@ fn watch(dark: &AtomicU8, wake: &dyn Fn()) {
 /// Subscribe to the changes, then read the setting as it is: in this order, a change made while
 /// it's read comes as a change, where the other way round it was lost.
 #[cfg(any(test, all(unix, not(target_os = "macos"))))]
-fn subscribe_then_read<S>(subscribe: impl FnOnce() -> S, read: impl FnOnce()) -> S {
-    let changes = subscribe();
-    read();
+async fn subscribe_then_read<S>(subscribe: impl Future<Output = S>, read: impl Future<Output = ()>) -> S {
+    let changes = subscribe.await;
+    read.await;
     changes
 }
 
@@ -142,16 +155,15 @@ mod tests {
         let s = SystemDark::default();
         let subscribed = std::cell::Cell::new(false);
         let queued = std::cell::Cell::new(None);
-        subscribe_then_read(
-            || subscribed.set(true),
-            || {
-                s.0.store(from_portal(2), Ordering::Relaxed);
-                // The desktop changes as the answer comes back: told only to a subscriber.
-                if subscribed.get() {
-                    queued.set(Some(1));
-                }
-            },
-        );
+        let started = std::pin::pin!(subscribe_then_read(async { subscribed.set(true) }, async {
+            s.0.store(from_portal(2), Ordering::Relaxed);
+            // The desktop changes as the answer comes back: told only to a subscriber.
+            if subscribed.get() {
+                queued.set(Some(1));
+            }
+        }));
+        // Nothing in it waits: done in one poll.
+        assert!(started.poll(&mut std::task::Context::from_waker(std::task::Waker::noop())).is_ready());
         if let Some(v) = queued.get() {
             s.0.store(from_portal(v), Ordering::Relaxed);
         }
