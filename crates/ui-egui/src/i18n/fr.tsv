@@ -2319,3 +2319,16 @@ count	occurrences	occurrences
 	Saved {time}	Enregistré {time}
 	Save drafts as you write	Enregistrer les brouillons pendant la rédaction
 	A message being written is saved in Drafts this often while it changes	Un message en cours de rédaction est enregistré dans Brouillons à cette fréquence tant qu’il change
+	My templates	Mes modèles
+	No templates yet	Aucun modèle pour l’instant
+	New template…	Nouveau modèle…
+	New template from the selection…	Nouveau modèle à partir de la sélection…
+	Edit templates…	Modifier les modèles…
+	New template	Nouveau modèle
+	Template	Modèle
+	Title	Titre
+	A template needs a title.	Un modèle a besoin d’un titre.
+	A template needs some text.	Un modèle a besoin d’un texte.
+	Another template has that title.	Un autre modèle porte ce titre.
+	Write the template's text, or paste it…	Écrivez le texte du modèle ou collez-le…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Mis en forme comme dans un message : le gras, les couleurs, les listes et les liens sont conservés, pas les images

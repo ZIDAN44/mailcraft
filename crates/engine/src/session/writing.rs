@@ -17,6 +17,7 @@ mod reopen;
 mod sending;
 mod signatures;
 mod tables;
+mod templates;
 mod undo_send;
 pub use autosave::{AutoSave, SAVE_DRAFTS_MAX};
 pub use drafts::Drafted;
@@ -26,6 +27,10 @@ pub use quote::Quote;
 pub use reactions::Reactions;
 pub use sending::SendBlock;
 pub use signatures::signature_parts;
+#[cfg(test)]
+pub(crate) use templates::{TEMPLATE_TEXT_MAX, TEMPLATES_MAX};
+pub use templates::{TEMPLATE_TITLE_MAX, Template};
+pub(crate) use templates::{TEMPLATES_DOC, sound_templates};
 pub use undo_send::{UNDO_SEND_MAX, UndoHold};
 
 /// From this many people (counted as [`SendCheck::Exposed`] says), sending to all of them in To

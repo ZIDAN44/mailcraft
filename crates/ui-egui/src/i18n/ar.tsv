@@ -2323,3 +2323,16 @@ count	occurrences	مرات
 	Saved {time}	حُفظت {time}
 	Save drafts as you write	حفظ المسودات أثناء الكتابة
 	A message being written is saved in Drafts this often while it changes	تُحفظ الرسالة قيد الكتابة في المسودات بهذا التواتر ما دامت تتغير
+	My templates	قوالبي
+	No templates yet	لا توجد قوالب بعد
+	New template…	قالب جديد…
+	New template from the selection…	قالب جديد من النص المحدد…
+	Edit templates…	تحرير القوالب…
+	New template	قالب جديد
+	Template	القالب
+	Title	العنوان
+	A template needs a title.	يحتاج القالب إلى عنوان.
+	A template needs some text.	يحتاج القالب إلى نص.
+	Another template has that title.	يحمل قالب آخر هذا العنوان.
+	Write the template's text, or paste it…	اكتب نص القالب أو الصقه…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	يُنسَّق كما في الرسالة: يُحتفظ بالخط العريض والألوان والقوائم والروابط، ولا يُحتفظ بالصور

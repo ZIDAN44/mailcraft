@@ -2327,3 +2327,16 @@ count	occurrences	次
 	Saved {time}	已於 {time} 儲存
 	Save drafts as you write	撰寫時儲存草稿
 	A message being written is saved in Drafts this often while it changes	正在撰寫的郵件在有變更時依此頻率儲存到草稿
+	My templates	我的範本
+	No templates yet	尚無範本
+	New template…	新增範本…
+	New template from the selection…	從所選內容新增範本…
+	Edit templates…	編輯範本…
+	New template	新增範本
+	Template	範本
+	Title	標題
+	A template needs a title.	範本需要標題。
+	A template needs some text.	範本需要內文。
+	Another template has that title.	另一個範本已使用此標題。
+	Write the template's text, or paste it…	輸入或貼上範本內文…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	格式與郵件中相同：保留粗體、色彩、清單和連結，不保留圖片

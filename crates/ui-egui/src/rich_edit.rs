@@ -47,7 +47,7 @@ pub(crate) use pictures::{fitted_width, own_line, own_size, web_loaded};
 pub use toolbar::Counts;
 #[cfg(test)]
 pub(crate) use toolbar::{count_words, date_choices};
-pub(crate) use toolbar::{ribbon, signature_bar};
+pub(crate) use toolbar::{ribbon, signature_bar, template_bar};
 use tracked::Tracked;
 use undo::{History, Snap};
 
@@ -165,6 +165,14 @@ impl Editor {
 
 /// The id of the signature being edited (the signature editor is a message editor of its own).
 pub(crate) const SIGNATURE_ID: u64 = u64::MAX;
+/// The id of the template being edited (issue #327), as the signature's.
+pub(crate) const TEMPLATE_ID: u64 = u64::MAX - 1;
+
+/// Whether `c` is a message, not a signature or a template edited in a dialog: only a message has
+/// people to look up and files to attach.
+fn a_message(c: &Compose) -> bool {
+    c.id < TEMPLATE_ID
+}
 
 /// A look as the editor draws it (tests).
 #[cfg(test)]
@@ -370,7 +378,7 @@ fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
     if link_k {
         ed.link = Some(LinkForm::open(c, ed.sel.clone()));
     }
-    if book_k && c.id != SIGNATURE_ID {
+    if book_k && a_message(c) {
         acts.push(Action::Dialog(Dialog::select_names(c, crate::dialogs::Recipients::To)));
     }
 }
@@ -484,10 +492,11 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
     let behind = ui.painter().add(egui::Shape::Noop);
     // No hint over a first line that's a list item or indented (its bullet is drawn there).
     let p0 = c.styles.para(0);
-    let hint = match (p0.list == List::None && p0.indent == 0 && ed.min_height.is_none(), c.id == SIGNATURE_ID) {
+    let hint = match (p0.list == List::None && p0.indent == 0 && ed.min_height.is_none(), c.id) {
         (false, _) => "",
-        (true, true) => tl!("Write your signature, or paste it…"),
-        (true, false) => tl!("Write your message…"),
+        (true, SIGNATURE_ID) => tl!("Write your signature, or paste it…"),
+        (true, TEMPLATE_ID) => tl!("Write the template's text, or paste it…"),
+        (true, _) => tl!("Write your message…"),
     };
     let out = egui::TextEdit::multiline(&mut text)
         .id(id)
@@ -633,7 +642,7 @@ fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose, acts: &mut
             ed.refocus = Some(sel.clone());
             // Files copied in a file manager are attached instead (Explorer's: egui sends no
             // paste for them on Ctrl+V).
-            if c.id != SIGNATURE_ID {
+            if a_message(c) {
                 acts.push(Action::PasteFiles);
             }
         }

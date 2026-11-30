@@ -131,7 +131,7 @@ pub(super) fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose) {
 pub(super) fn follow(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, out: &egui::text_edit::TextEditOutput) {
     // Kept through the press on a suggestion, which takes the keyboard from the text as it's made.
     let pressing = !shown(ed).is_empty() && ui.input(|i| i.pointer.any_pressed());
-    let typing = (out.response.has_focus() || pressing) && ed.sel.is_empty() && c.id != SIGNATURE_ID;
+    let typing = (out.response.has_focus() || pressing) && ed.sel.is_empty() && a_message(c);
     let found = if typing { query(&c.body, &c.styles, ed.sel.end) } else { None };
     if found.as_ref().map(|(at, _)| *at) != ed.mention.found.as_ref().map(|(at, _)| *at) {
         ed.mention.index = 0;

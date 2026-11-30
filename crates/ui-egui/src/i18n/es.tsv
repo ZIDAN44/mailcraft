@@ -2319,3 +2319,16 @@ count	occurrences	repeticiones
 	Saved {time}	Guardado {time}
 	Save drafts as you write	Guardar borradores mientras escribe
 	A message being written is saved in Drafts this often while it changes	Un mensaje que se está escribiendo se guarda en Borradores con esta frecuencia mientras cambia
+	My templates	Mis plantillas
+	No templates yet	Aún no hay plantillas
+	New template…	Nueva plantilla…
+	New template from the selection…	Nueva plantilla a partir de la selección…
+	Edit templates…	Editar plantillas…
+	New template	Nueva plantilla
+	Template	Plantilla
+	Title	Título
+	A template needs a title.	Una plantilla necesita un título.
+	A template needs some text.	Una plantilla necesita algo de texto.
+	Another template has that title.	Otra plantilla tiene ese título.
+	Write the template's text, or paste it…	Escriba el texto de la plantilla o péguelo…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Con formato como en un mensaje: se conservan la negrita, los colores, las listas y los vínculos; las imágenes no

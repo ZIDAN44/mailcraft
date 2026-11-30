@@ -16,6 +16,7 @@ mod sending;
 mod signatures;
 mod suggest;
 mod tables;
+mod templates;
 mod undo_send;
 
 #[test]

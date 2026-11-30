@@ -2319,3 +2319,16 @@ count	occurrences	Terminen
 	Saved {time}	Gespeichert {time}
 	Save drafts as you write	Entwürfe beim Schreiben speichern
 	A message being written is saved in Drafts this often while it changes	Eine Nachricht, die Sie schreiben, wird so oft in „Entwürfe“ gespeichert, solange sie sich ändert
+	My templates	Meine Vorlagen
+	No templates yet	Noch keine Vorlagen
+	New template…	Neue Vorlage…
+	New template from the selection…	Neue Vorlage aus der Auswahl…
+	Edit templates…	Vorlagen bearbeiten…
+	New template	Neue Vorlage
+	Template	Vorlage
+	Title	Titel
+	A template needs a title.	Eine Vorlage braucht einen Titel.
+	A template needs some text.	Eine Vorlage braucht etwas Text.
+	Another template has that title.	Eine andere Vorlage hat diesen Titel.
+	Write the template's text, or paste it…	Schreiben Sie den Text der Vorlage oder fügen Sie ihn ein…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Formatiert wie in einer Nachricht: Fett, Farben, Listen und Links bleiben erhalten, Bilder nicht

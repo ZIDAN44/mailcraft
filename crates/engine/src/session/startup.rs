@@ -34,6 +34,7 @@ impl Session {
             sent_away: Vec::new(),
             saving: Vec::new(),
             quiet_saves: HashSet::new(),
+            templates: Arc::default(),
             drafted: writing::DraftedMemo::default(),
             prefs: Prefs::default(),
             mail_words: pim::invite::MailWords::default(),
@@ -177,6 +178,14 @@ impl Session {
                     log::warn!("the mail sent waiting for a reply couldn't be read: {e}");
                     s.docs_unread.insert(changing::REPLY_WATCHES);
                     s.notice("The mail sent to follow up couldn't be read: a reply to it won't mark it complete", true);
+                }
+            }
+            match store.load_doc::<Vec<Template>>(writing::TEMPLATES_DOC) {
+                Ok(t) => s.templates = Arc::new(writing::sound_templates(t)),
+                Err(e) => {
+                    // Kept as they are on the disk; changes to them can't be kept meanwhile.
+                    log::warn!("the templates couldn't be read: {e}");
+                    s.docs_unread.insert(writing::TEMPLATES_DOC);
                 }
             }
             match store.load_doc::<Vec<changing::DraftFollowUp>>(changing::DRAFT_FOLLOW_UPS) {

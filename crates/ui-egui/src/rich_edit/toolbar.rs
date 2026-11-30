@@ -99,7 +99,15 @@ pub(super) fn color_button(
 /// alignment, indent, clear formatting; then names, files, links, pictures, the signature, the
 /// date and time, and the word count. `signatures` are the sending account's, by name (its
 /// Signature menu).
-pub(crate) fn ribbon(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, signatures: &[String], clock: &Clock, acts: &mut Vec<Action>) {
+pub(crate) fn ribbon(
+    ui: &mut Ui,
+    t: &Tokens,
+    ed: &mut Editor,
+    c: &mut Compose,
+    (signatures, templates): (&[String], &[mailcraft_engine::Template]),
+    clock: &Clock,
+    acts: &mut Vec<Action>,
+) {
     let (sel, cur, para) = ribbon_state(ed, c);
     let mut ops: Vec<Op> = Vec::new();
     // In a narrow pane (a reply in the reading pane), what's used less is in More.
@@ -133,6 +141,11 @@ pub(crate) fn ribbon(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, 
                 let r = crate::widgets::tool_button(ui, Icon::Signature, "Signature", t, !c.sending);
                 egui::Popup::menu(&r).show(|ui| signature_menu(ui, c, signatures, acts));
             }
+            // My templates (issue #327): one put in at the cursor; a new one, from the selection.
+            if !compact {
+                let r = crate::widgets::menu_tool_button(ui, Icon::Template, "My templates", t, !c.sending);
+                egui::Popup::menu(&r).show(|ui| template_menu(ui, c, templates, &sel, &mut ops, acts));
+            }
             // The rest, used less: Check Names, the date and time, the word count; in a narrow
             // pane the formatting left out and the files too.
             let more = crate::widgets::icon_more(ui, "More actions", t);
@@ -149,6 +162,9 @@ pub(crate) fn ribbon(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, 
                         ui.close();
                     }
                     ui.add_enabled_ui(!c.sending, |ui| ui.menu_button(tl!("Signature"), |ui| signature_menu(ui, c, signatures, acts)));
+                    ui.add_enabled_ui(!c.sending, |ui| {
+                        ui.menu_button(tl!("My templates"), |ui| template_menu(ui, c, templates, &sel, &mut ops, acts))
+                    });
                 }
                 // The names typed in To, Cc and Bcc looked up (issue #211); Ctrl+K in those boxes.
                 if ui.add_enabled(!c.sending, egui::Button::new(tl!("Check names"))).on_hover_text(tl!("Ctrl+K in To, Cc or Bcc")).clicked() {
@@ -197,6 +213,37 @@ fn signature_menu(ui: &mut Ui, c: &Compose, signatures: &[String], acts: &mut Ve
     ui.separator();
     if ui.button(tl!("Signatures…")).clicked() {
         acts.push(Action::EditSignature { account: c.account.clone(), insert: true });
+        ui.close();
+    }
+}
+
+/// My templates (issue #327): each one, by its title (its first words on hover), put in at the
+/// cursor in place of the selection; a new one, from the selection when there is one; and the
+/// templates to edit.
+fn template_menu(ui: &mut Ui, c: &Compose, templates: &[mailcraft_engine::Template], sel: &Range<usize>, ops: &mut Vec<Op>, acts: &mut Vec<Action>) {
+    egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+        for tm in templates {
+            let first: String = tm.text.chars().take(200).collect();
+            if ui.button(tm.title.as_str()).on_hover_text(first).clicked() {
+                let (text, styles) = tm.parts();
+                ops.push(Op::Template(text, styles));
+                ui.close();
+            }
+        }
+    });
+    if templates.is_empty() {
+        ui.add_enabled(false, egui::Button::new(tl!("No templates yet")));
+    }
+    ui.separator();
+    let picked = !sel.is_empty() && c.body.chars().skip(sel.start).take(sel.end.saturating_sub(sel.start)).any(|ch| !ch.is_whitespace());
+    let label = if picked { tl!("New template from the selection…") } else { tl!("New template…") };
+    if ui.button(label).clicked() {
+        let text = picked.then(|| Box::new(rich::slice(&c.body, &c.styles, sel.clone())));
+        acts.push(Action::Templates { new: true, text });
+        ui.close();
+    }
+    if ui.add_enabled(!templates.is_empty(), egui::Button::new(tl!("Edit templates…"))).clicked() {
+        acts.push(Action::Templates { new: false, text: None });
         ui.close();
     }
 }
@@ -380,6 +427,18 @@ fn less_used_formatting(ui: &mut Ui, ops: &mut Vec<Op>) {
 /// paste or by its shortcuts). One row: at the dialog's width what's used less is in More (it
 /// wrapped onto three rows, Decrease and Increase indent on different ones).
 pub(crate) fn signature_bar(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
+    format_bar(ui, t, ed, c, acts, true);
+}
+
+/// A template's formatting bar (issue #327): the signature's, without pictures, which a template
+/// doesn't keep.
+pub(crate) fn template_bar(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
+    format_bar(ui, t, ed, c, acts, false);
+}
+
+/// The formatting bar of a text edited in a dialog: a signature's, with `pictures`, or a
+/// template's.
+fn format_bar(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>, pictures: bool) {
     let (sel, cur, para) = ribbon_state(ed, c);
     let mut ops: Vec<Op> = Vec::new();
     let compact = ui.available_width() < 700.0;
@@ -388,18 +447,20 @@ pub(crate) fn signature_bar(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Co
         format_buttons(ui, t, c, &cur, para, &mut ops, compact);
         sep(ui, t);
         // Narrow: a link and pictures as icons, named on hover (their words took the row's end).
-        let (link, pictures) = if compact {
-            (crate::widgets::icon_action(ui, Icon::Link, "Link (Ctrl+K)", t), crate::widgets::icon_action(ui, Icon::Image, "Pictures", t))
+        let link = if compact {
+            crate::widgets::icon_action(ui, Icon::Link, "Link (Ctrl+K)", t)
         } else {
-            (
-                crate::widgets::tool_button(ui, Icon::Link, "Link", t, true).on_hover_text(tl!("Ctrl+K")),
-                crate::widgets::tool_button(ui, Icon::Image, "Pictures", t, true),
-            )
+            crate::widgets::tool_button(ui, Icon::Link, "Link", t, true).on_hover_text(tl!("Ctrl+K"))
         };
         if link.clicked() {
             ed.link = Some(LinkForm::open(c, sel.clone()));
         }
-        if pictures.clicked() {
+        let picture = match (pictures, compact) {
+            (false, _) => None,
+            (true, true) => Some(crate::widgets::icon_action(ui, Icon::Image, "Pictures", t)),
+            (true, false) => Some(crate::widgets::tool_button(ui, Icon::Image, "Pictures", t, true)),
+        };
+        if picture.is_some_and(|p| p.clicked()) {
             acts.push(Action::SignaturePicture { paste: false });
         }
         if compact {

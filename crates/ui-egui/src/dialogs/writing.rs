@@ -5,10 +5,14 @@ use serde_json::Value;
 use super::*;
 use crate::icons::Icon;
 
+mod templates;
+pub use templates::TemplatesForm;
+
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
         Dialog::SelectNames(f) => select_names(ui, f, t, acts),
         Dialog::CheckNames(f) => check_names(ui, f, t, acts),
+        Dialog::Templates(f) => templates::draw(ui, f, s, t, acts),
         Dialog::SaveChanges => {
             ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, "Want to save your changes?");

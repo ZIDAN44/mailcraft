@@ -2314,3 +2314,16 @@ count	occurrences	פעמים
 	Saved {time}	נשמר {time}
 	Save drafts as you write	שמירת טיוטות בזמן הכתיבה
 	A message being written is saved in Drafts this often while it changes	הודעה שנכתבת נשמרת בטיוטות בתדירות זו כל עוד היא משתנה
+	My templates	התבניות שלי
+	No templates yet	אין עדיין תבניות
+	New template…	תבנית חדשה…
+	New template from the selection…	תבנית חדשה מהבחירה…
+	Edit templates…	עריכת תבניות…
+	New template	תבנית חדשה
+	Template	תבנית
+	Title	כותרת
+	A template needs a title.	לתבנית נדרשת כותרת.
+	A template needs some text.	לתבנית נדרש טקסט.
+	Another template has that title.	לתבנית אחרת יש כותרת זו.
+	Write the template's text, or paste it…	כתבו את טקסט התבנית או הדביקו אותו…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	מעוצב כמו בהודעה: הדגשה, צבעים, רשימות וקישורים נשמרים, תמונות לא

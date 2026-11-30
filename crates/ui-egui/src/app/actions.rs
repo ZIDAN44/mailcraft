@@ -129,6 +129,12 @@ pub enum Action {
     InsertSignature(Option<String>),
     /// Paste a picture from the clipboard, if there is one.
     PastePicture,
+    /// My templates to edit (issue #327): a new one (`new`), with the text selected in the
+    /// message (`text`) when given; else the first.
+    Templates {
+        new: bool,
+        text: Option<Box<(String, mailcraft_engine::mime::rich::Styles)>>,
+    },
     /// A picture into the signature being edited: from a file, or (`paste`) the clipboard's.
     SignaturePicture {
         paste: bool,
@@ -413,6 +419,9 @@ impl MailApp {
                 self.ui.dialog = Some(Dialog::Signature(Box::new(dialogs::SignatureForm::new(&self.session, &account, insert))));
             }
             Action::InsertSignature(name) => self.insert_signature(name),
+            Action::Templates { new, text } => {
+                self.ui.dialog = Some(Dialog::Templates(Box::new(dialogs::TemplatesForm::new(&self.session, new, text.map(|t| *t)))));
+            }
             Action::InsertPicture => self.insert_picture(),
             Action::PastePicture => self.paste_picture(),
             Action::SignaturePicture { paste } => self.signature_picture(paste),

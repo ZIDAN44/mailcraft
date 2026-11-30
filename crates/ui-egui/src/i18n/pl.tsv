@@ -2332,3 +2332,16 @@ count	occurrences	wystąpieniach
 	Saved {time}	Zapisano {time}
 	Save drafts as you write	Zapisuj wersje robocze podczas pisania
 	A message being written is saved in Drafts this often while it changes	Pisana wiadomość jest zapisywana w Wersjach roboczych tak często, dopóki się zmienia
+	My templates	Moje szablony
+	No templates yet	Brak szablonów
+	New template…	Nowy szablon…
+	New template from the selection…	Nowy szablon z zaznaczenia…
+	Edit templates…	Edytuj szablony…
+	New template	Nowy szablon
+	Template	Szablon
+	Title	Tytuł
+	A template needs a title.	Szablon musi mieć tytuł.
+	A template needs some text.	Szablon musi zawierać tekst.
+	Another template has that title.	Inny szablon ma już ten tytuł.
+	Write the template's text, or paste it…	Wpisz tekst szablonu lub go wklej…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Formatowanie jak w wiadomości: pogrubienie, kolory, listy i łącza zostają, obrazy nie

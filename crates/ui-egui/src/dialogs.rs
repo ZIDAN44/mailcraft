@@ -332,6 +332,10 @@ pub enum Dialog {
         /// has); none for a file dropped on the window.
         open: Option<(mailcraft_engine::model::MessageKey, usize)>,
     },
+    /// My templates (issue #327), opened from a message being written. Last, as a new kind goes:
+    /// a dialog's window is known by its kind's place in this list, and one put among them
+    /// changed the others' (two tests that click in a task's form then clicked elsewhere).
+    Templates(Box<TemplatesForm>),
 }
 
 impl Dialog {
@@ -411,6 +415,7 @@ impl Dialog {
                     | Dialog::WordCount(..)
             )
             || matches!(self, Dialog::Signature(f) if f.insert)
+            || matches!(self, Dialog::Templates(_))
     }
 
     /// The add-account dialog with the address filled in (servers guessed from it).
@@ -776,7 +781,8 @@ fn body(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::reading::Pic
         | Dialog::EmptySubject
         | Dialog::CtrlEnter { .. }
         | Dialog::SendCheck(_)
-        | Dialog::WordCount(..) => writing::draw(ui, d, s, t, acts),
+        | Dialog::WordCount(..)
+        | Dialog::Templates(..) => writing::draw(ui, d, s, t, acts),
         Dialog::ConfirmDeleteContact { .. }
         | Dialog::PicturePreview { .. }
         | Dialog::Preview { .. }

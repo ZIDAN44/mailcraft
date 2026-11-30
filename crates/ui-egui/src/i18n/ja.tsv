@@ -2315,3 +2315,16 @@ count	occurrences	回
 	Saved {time}	{time} に保存
 	Save drafts as you write	作成中に下書きを保存する
 	A message being written is saved in Drafts this often while it changes	作成中のメッセージは、変更がある間この間隔で下書きに保存されます
+	My templates	マイ テンプレート
+	No templates yet	テンプレートはまだありません
+	New template…	新しいテンプレート…
+	New template from the selection…	選択範囲から新しいテンプレート…
+	Edit templates…	テンプレートの編集…
+	New template	新しいテンプレート
+	Template	テンプレート
+	Title	タイトル
+	A template needs a title.	テンプレートにはタイトルが必要です。
+	A template needs some text.	テンプレートには本文が必要です。
+	Another template has that title.	別のテンプレートに同じタイトルがあります。
+	Write the template's text, or paste it…	テンプレートの本文を入力するか貼り付けます…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	メッセージと同じように書式を設定できます。太字、色、リスト、リンクは保持され、画像は保持されません

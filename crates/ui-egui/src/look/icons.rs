@@ -56,6 +56,8 @@ pub enum Icon {
     Edit,
     Save,
     Signature,
+    /// My templates (issue #327): a page, and a piece of it to put in again.
+    Template,
     PersonAdd,
     Download,
     /// Work going on in the background (the Activity button): a pulse, as a heart monitor's line.
@@ -382,6 +384,13 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::Signature => {
             pen.line(&[(2.0, 11.0), (4.0, 5.5), (6.0, 10.5), (8.0, 6.5), (10.0, 10.5), (14.0, 8.5)]);
             pen.line(&[(2.0, 13.5), (14.0, 13.5)]);
+        }
+        Icon::Template => {
+            pen.line(&[(10.5, 7.0), (10.5, 1.5), (2.5, 1.5), (2.5, 12.0), (5.5, 12.0)]);
+            pen.line(&[(4.5, 4.5), (8.5, 4.5)]);
+            pen.rect(5.5, 7.0, 14.0, 14.5);
+            pen.line(&[(7.5, 9.5), (12.0, 9.5)]);
+            pen.line(&[(7.5, 12.0), (10.5, 12.0)]);
         }
         Icon::PersonAdd => {
             pen.circle(6.5, 5.0, 2.8);

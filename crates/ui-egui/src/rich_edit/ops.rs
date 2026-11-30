@@ -27,6 +27,9 @@ pub(crate) enum Op {
     Unlink,
     /// Text put in at the cursor (in place of the selection), as typing would.
     Insert(String),
+    /// A template put in at the cursor (in place of the selection) with its own look (issue
+    /// #327); its words alone in a message sent as plain text, as typing would put them.
+    Template(String, Styles),
 }
 
 /// Apply `op` to the selection (or to what's typed next, when nothing is selected).
@@ -38,6 +41,19 @@ pub(crate) fn apply(ed: &mut Editor, c: &mut Compose, op: Op) {
     if let Op::Insert(text) = &op {
         let style = ed.typing.clone().unwrap_or_else(|| typing_style(&c.body, &c.styles, sel.start));
         replace(ed, c, sel, text, style);
+        return;
+    }
+    if let Op::Template(text, styles) = &op {
+        if c.plain {
+            let style = ed.typing.clone().unwrap_or_else(|| typing_style(&c.body, &c.styles, sel.start));
+            replace(ed, c, sel, text, style);
+            return;
+        }
+        ed.remember(c, sel.end);
+        rich::splice(&mut c.body, &mut c.styles, sel.clone(), text, styles);
+        let end = sel.start.saturating_add(text.chars().count());
+        ed.sel = end..end;
+        ed.typing = None;
         return;
     }
     let collapsed = sel.is_empty();

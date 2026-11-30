@@ -2318,3 +2318,16 @@ count	occurrences	ripetizioni
 	Saved {time}	Salvata {time}
 	Save drafts as you write	Salva le bozze mentre scrivi
 	A message being written is saved in Drafts this often while it changes	Un messaggio in scrittura viene salvato in Bozze con questa frequenza finché cambia
+	My templates	I miei modelli
+	No templates yet	Ancora nessun modello
+	New template…	Nuovo modello…
+	New template from the selection…	Nuovo modello dalla selezione…
+	Edit templates…	Modifica modelli…
+	New template	Nuovo modello
+	Template	Modello
+	Title	Titolo
+	A template needs a title.	Un modello ha bisogno di un titolo.
+	A template needs some text.	Un modello ha bisogno di un testo.
+	Another template has that title.	Un altro modello ha questo titolo.
+	Write the template's text, or paste it…	Scrivi il testo del modello o incollalo…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Formattato come in un messaggio: grassetto, colori, elenchi e collegamenti restano, le immagini no

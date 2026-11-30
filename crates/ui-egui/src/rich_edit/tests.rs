@@ -408,7 +408,7 @@ fn editor_frame(ctx: &egui::Context, ed: &mut Editor, c: &mut Compose) -> Vec<eg
     let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1000.0, 800.0))), ..Default::default() };
     let mut acts = Vec::new();
     let mut out = ctx.run_ui(raw, |ui| {
-        ribbon(ui, &t, ed, c, &[], &clock, &mut acts);
+        ribbon(ui, &t, ed, c, (&[], &[]), &clock, &mut acts);
         egui::ScrollArea::vertical().auto_shrink(false).id_salt("compose-body").show(ui, |ui| body(ui, &t, ed, c, None, &mut acts));
     });
     out.textures_delta.clear();

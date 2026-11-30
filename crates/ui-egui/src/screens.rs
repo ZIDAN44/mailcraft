@@ -253,6 +253,11 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
         Some(Dialog::QuickStep(Box::new(crate::dialogs::QuickStepForm::new(&a.session)))),
         key.map(|key| Dialog::PicturePreview { key, index: 0, name: "colour-key.png".into() }),
         Some(Dialog::copy_to()),
+        Some(Dialog::Templates(Box::new(crate::dialogs::TemplatesForm::new(
+            &a.session,
+            true,
+            Some(("Our bank: Studio Lantern, IBAN on request.".into(), mailcraft_engine::mime::rich::Styles::default())),
+        )))),
     ]
 }
 

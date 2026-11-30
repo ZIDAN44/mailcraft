@@ -2319,3 +2319,16 @@ count	occurrences	előfordulás
 	Saved {time}	Mentve: {time}
 	Save drafts as you write	Piszkozatok mentése írás közben
 	A message being written is saved in Drafts this often while it changes	Az írás alatt álló üzenet ilyen gyakran mentődik a Piszkozatok közé, amíg változik
+	My templates	Saját sablonok
+	No templates yet	Még nincsenek sablonok
+	New template…	Új sablon…
+	New template from the selection…	Új sablon a kijelölésből…
+	Edit templates…	Sablonok szerkesztése…
+	New template	Új sablon
+	Template	Sablon
+	Title	Cím
+	A template needs a title.	A sablonnak cím kell.
+	A template needs some text.	A sablonnak szöveg kell.
+	Another template has that title.	Egy másik sablonnak is ez a címe.
+	Write the template's text, or paste it…	Írja be vagy illessze be a sablon szövegét…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Úgy formázható, mint egy üzenet: a félkövér, a színek, a listák és a hivatkozások megmaradnak, a képek nem

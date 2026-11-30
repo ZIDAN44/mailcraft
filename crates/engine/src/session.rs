@@ -61,7 +61,12 @@ pub use security::{
 };
 pub use send_receive::{SendReceive, TransferRow};
 pub use updates::{UpdateCheck, newer_release};
-pub use writing::{AutoSave, Compose, Drafted, Quote, Reactions, SAVE_DRAFTS_MAX, SendBlock, SendCheck, UNDO_SEND_MAX, UndoHold, signature_parts};
+pub use writing::{
+    AutoSave, Compose, Drafted, Quote, Reactions, SAVE_DRAFTS_MAX, SendBlock, SendCheck, TEMPLATE_TITLE_MAX, Template, UNDO_SEND_MAX, UndoHold,
+    signature_parts,
+};
+#[cfg(test)]
+pub(crate) use writing::{TEMPLATE_TEXT_MAX, TEMPLATES_MAX};
 // The message list's arrangement and rows, named here as before.
 #[cfg(test)]
 pub(crate) use mailboxes::arrange_list;
@@ -421,6 +426,9 @@ pub struct Session {
     pub(crate) reply_watches: Vec<changing::ReplyWatch>,
     /// The follow-ups chosen for messages kept as drafts, by the draft's Message-ID (issue #297).
     pub(crate) draft_follow_ups: Vec<changing::DraftFollowUp>,
+    /// The person's templates, as kept (issue #327): shared with the window, which lists them in
+    /// each message's ribbon, without a copy a frame.
+    pub(crate) templates: Arc<Vec<Template>>,
     /// When mail was last moved (Unix seconds): its Undo waits for a server to have moved it.
     pub(crate) moved_at: i64,
     /// Mail moved or copied into a folder on this computer, waiting for its source (issue #82).

@@ -90,6 +90,8 @@ struct Form {
     reach: Option<mailcraft_engine::Reach>,
     /// The names of its account's signatures.
     signatures: Vec<String>,
+    /// The person's templates (issue #327).
+    templates: std::sync::Arc<Vec<mailcraft_engine::Template>>,
     /// The groups among its recipients, as its account's server said, and how many people are in
     /// each (issue #321): their addresses in lower case.
     groups: std::collections::HashMap<String, usize>,
@@ -118,7 +120,8 @@ fn form(s: &mut Session, st: &mut UiState, in_window: bool) -> Form {
         .map(|a| a.config.signatures.iter().map(|g| g.name.clone()).collect())
         .unwrap_or_default();
     let groups = s.recipient_group_sizes();
-    Form { in_window, accounts, suggestions, clock, can_delay, has_cert, has_pgp, blocked, blocked_text, reach, signatures, groups }
+    let templates = s.templates();
+    Form { in_window, accounts, suggestions, clock, can_delay, has_cert, has_pgp, blocked, blocked_text, reach, signatures, templates, groups }
 }
 
 /// The message being written, in a window of its own.
@@ -174,10 +177,12 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
             egui::Frame::new().fill(t.chrome).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let on_quote = quote_cell.and_then(|n| {
-                    super::quote::with_cell(c, &mut quote_eds, n, |c, ed| rich_edit::ribbon(ui, &t, ed, c, &f.signatures, &f.clock, acts))
+                    super::quote::with_cell(c, &mut quote_eds, n, |c, ed| {
+                        rich_edit::ribbon(ui, &t, ed, c, (&f.signatures, &f.templates), &f.clock, acts)
+                    })
                 });
                 if on_quote.is_none() {
-                    rich_edit::ribbon(ui, &t, &mut ed, c, &f.signatures, &f.clock, acts);
+                    rich_edit::ribbon(ui, &t, &mut ed, c, (&f.signatures, &f.templates), &f.clock, acts);
                 }
             });
             ui.add_space(4.0);

@@ -40,8 +40,8 @@ pub use session::{
     PersonThread, PgpSettings, Picture, Prefs, PreparedBody, PrintTypeface, Quote, ROW_ACTIONS_MAX, Reach, Reactions, ReadInPane, Reading,
     ReadingPane, RevocationCheck, Row, RowAction, SAVE_DRAFTS_MAX, SMIME_DOC, SOURCE_SHOWN, Scheme, Seal, SearchProgress, SearchScope, SearchStats,
     SearchWork, Security, SendBlock, SendCheck, SendReceive, SenderAddresses, SenderMarks, SentFollowUp, ServerSearch, Session, SignedBy,
-    SmimeSettings, SourceView, StartIn, TEXT_SIZE_RANGE, TEXT_SIZES, TransferRow, TrustedCertificate, UNDO_SEND_MAX, UndoHold, UpdateCheck,
-    VacationState, View, accent_code, accent_rgb,
+    SmimeSettings, SourceView, StartIn, TEMPLATE_TITLE_MAX, TEXT_SIZE_RANGE, TEXT_SIZES, Template, TransferRow, TrustedCertificate, UNDO_SEND_MAX,
+    UndoHold, UpdateCheck, VacationState, View, accent_code, accent_rgb,
     invite::{
         AnsweredInvites, Fit, Invite, InviteDay, InviteProblem, MailWords, PRINT_WORDS, PrintWords, Route, WaitingInvite, forwarding_allowed,
         proposals_allowed,

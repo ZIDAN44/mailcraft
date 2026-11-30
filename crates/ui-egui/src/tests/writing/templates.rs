@@ -1,0 +1,86 @@
+//! My templates (issue #327) in the window: picked from the message's ribbon, one goes in at the
+//! cursor with its look, and Undo takes it out; a new one is made from what's selected, in a
+//! dialog over the message.
+
+use super::*;
+
+/// A message being written in the reading pane, two templates kept, the ribbon drawn (narrow
+/// there: My templates is in More actions).
+fn writing(name: &str) -> (MailApp, egui::Context) {
+    let (mut a, _) = app(name);
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.run("templates.save", json!({"title": "Bank details", "text": "IBAN on request"}));
+    a.run("templates.save", json!({"title": "Directions", "text": "Take the second left.", "html": "<p>Take the <b>second</b> left.</p>"}));
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": "ana@soundlab.example", "subject": "Visit", "body": "Hello,\n\nSee you."}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    (a, ctx)
+}
+
+/// My templates' menu, from More actions.
+fn open_templates(ctx: &egui::Context, a: &mut MailApp) {
+    click_named(ctx, a, "More actions");
+    frame(ctx, a, vec![]);
+    click_named(ctx, a, "My templates");
+    frame(ctx, a, vec![]);
+}
+
+#[test]
+fn a_template_goes_in_at_the_cursor_with_its_look() {
+    let (mut a, ctx) = writing("templates-insert");
+    if let Some(ed) = a.ui.editor.as_mut() {
+        ed.refocus = Some(7..7);
+    }
+    frame(&ctx, &mut a, vec![]);
+    open_templates(&ctx, &mut a);
+    click_named(&ctx, &mut a, "Directions");
+    let c = a.session.compose.clone().unwrap();
+    assert_eq!(c.body, "Hello,\nTake the second left.\nSee you.");
+    let second = c.body.find("second").map(|b| c.body[..b].chars().count()).unwrap();
+    assert!(c.styles.style(second).bold, "its look kept");
+    // Undo takes it out again.
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    frame(&ctx, &mut a, vec![Event::ModifiersChanged(Modifiers::COMMAND), key(Key::Z, Modifiers::COMMAND)]);
+    frame(&ctx, &mut a, vec![Event::ModifiersChanged(Modifiers::NONE)]);
+    assert_eq!(a.session.compose.as_ref().map(|c| c.body.as_str()), Some("Hello,\n\nSee you."));
+}
+
+#[test]
+fn a_new_template_starts_from_what_is_selected() {
+    let (mut a, ctx) = writing("templates-new");
+    if let Some(ed) = a.ui.editor.as_mut() {
+        ed.refocus = Some(0..6);
+    }
+    frame(&ctx, &mut a, vec![]);
+    open_templates(&ctx, &mut a);
+    click_named(&ctx, &mut a, "New template from the selection…");
+    let Some(crate::Dialog::Templates(f)) = a.ui.dialog.as_mut() else { panic!("the templates' dialog: {:?}", a.ui.dialog) };
+    assert_eq!((f.editing.as_deref(), f.compose.body.as_str()), (None, "Hello,"), "a new one, the selection's text");
+    assert!(a.ui.dialog.as_ref().is_some_and(crate::Dialog::for_compose), "over the message");
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    let texts = drawn_strings(&ctx, &mut a, size);
+    assert!(has(&texts, "My templates") && has(&texts, "Title") && has(&texts, "A template needs a title."), "{texts:?}");
+    if let Some(crate::Dialog::Templates(f)) = a.ui.dialog.as_mut() {
+        f.title = "Greeting".into();
+    }
+    frame(&ctx, &mut a, vec![]);
+    click_named(&ctx, &mut a, "Save");
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(a.ui.dialog.is_none());
+    assert_eq!(a.session.template("Greeting").map(|t| t.text), Some("Hello,".to_string()));
+    // Another one's title is said, and Save is off.
+    a.act(crate::Action::Templates { new: true, text: None });
+    if let Some(crate::Dialog::Templates(f)) = a.ui.dialog.as_mut() {
+        (f.title, f.compose.body) = ("bank details".into(), "Again".into());
+    }
+    let texts = drawn_strings(&ctx, &mut a, size);
+    assert!(has(&texts, "Another template has that title."), "{texts:?}");
+}
