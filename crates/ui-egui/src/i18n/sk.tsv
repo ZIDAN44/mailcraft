@@ -2277,6 +2277,8 @@ count	occurrences	opakovaní
 	Nothing's going on in the background	Na pozadí nič neprebieha
 	Compose messages in HTML	Písať správy vo formáte HTML
 	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	Správy sa odosielajú ako HTML aj bez formátovania, takže podpis, ktorý pridá poštový server, si zachová formátovanie.
+	Put a line above signatures	Pridať čiaru nad podpisy
+	Signatures start with the “-- ” line that tells mail programs where one begins.	Podpisy začínajú riadkom „-- “, podľa ktorého poštové programy spoznajú, kde podpis začína.
 	Play a sound	Prehrať zvuk
 	The system's new mail sound, which its sound settings can change	Zvuk novej pošty zo systému, ktorý sa dá zmeniť v nastaveniach zvuku
 	It says inside that it's from {claimed}, but no signature confirms that.	Vnútri uvádza, že je od {claimed}, ale žiadny podpis to nepotvrdzuje.

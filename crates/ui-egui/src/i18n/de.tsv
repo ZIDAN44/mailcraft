@@ -2263,6 +2263,8 @@ count	occurrences	Terminen
 	Nothing's going on in the background	Im Hintergrund läuft gerade nichts
 	Compose messages in HTML	Nachrichten im HTML-Format verfassen
 	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	Nachrichten werden auch ohne Formatierung als HTML gesendet, damit eine Signatur, die Ihr Mailserver anfügt, ihre Formatierung behält.
+	Put a line above signatures	Linie über Signaturen einfügen
+	Signatures start with the “-- ” line that tells mail programs where one begins.	Signaturen beginnen mit der Zeile „-- “, an der Mailprogramme eine Signatur erkennen.
 	Play a sound	Einen Ton abspielen
 	The system's new mail sound, which its sound settings can change	Der Ton des Systems für neue E-Mails, den Sie in den Soundeinstellungen ändern können
 	It says inside that it's from {claimed}, but no signature confirms that.	Innen gibt die Nachricht an, von {claimed} zu sein, aber keine Signatur bestätigt das.

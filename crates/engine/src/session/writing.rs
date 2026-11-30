@@ -408,8 +408,8 @@ impl Session {
             return Err(CmdError::Failed(super::STILL_COMING.into()));
         }
         let ReplyHead { account, from, signature, encrypted, scheme } = self.reply_head(&r.key, r.security.as_ref(), &parsed);
-        let block = Self::signature_text(signature.as_ref());
-        let sig = block.strip_prefix(signatures::SIGNATURE_LINE).unwrap_or_default();
+        let block = Self::signature_text(signature.as_ref(), self.prefs.signature_line);
+        let sig = block.as_str();
         let raw = self.readable_raw(&r.key);
         let original = parsed.clone();
         // The pictures in the quoted message go with it (they showed as "[picture]", issue #10).

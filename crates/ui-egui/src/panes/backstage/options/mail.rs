@@ -171,6 +171,20 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             },
             acts,
         );
+        // Issue #354: off, a signature goes in without its `-- ` line, as Outlook puts one in.
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Put a line above signatures"),
+                about: Some(tl!("Signatures start with the “-- ” line that tells mail programs where one begins.")),
+                on: s.prefs.signature_line,
+                cmd: "options.signatureLine",
+            },
+            acts,
+        );
         // Issue #115: Ctrl+Enter sends at once only when that's chosen.
         setting_by(s, "options.ctrlEnter", ui, t, false, tl!("Ctrl+Enter in a message"), None, |ui| {
             use mailcraft_engine::CtrlEnter;

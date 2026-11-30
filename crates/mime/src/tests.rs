@@ -480,7 +480,7 @@ fn replies() {
     assert!(html.contains("Hello team,") && !html.contains("<b>Hello"));
     assert!(markup::has_formatting(&r.body));
     assert_eq!(markup::header_lines("x\n____________\nFrom: a\n  b\nTo: c\n\nFrom: not a header"), [false, false, true, true, true, false, false]);
-    let all = reply(&p, ReplyMode::ReplyAll, &me, &clock, &QuoteWords::default(), "Ann");
+    let all = reply(&p, ReplyMode::ReplyAll, &me, &clock, &QuoteWords::default(), "-- \nAnn");
     let cc: Vec<&str> = all.cc.iter().map(|a| a.email.as_str()).collect();
     assert_eq!(cc, vec!["ops@studio.example", "kim@studio.example"]);
     assert!(all.body.starts_with("\n\n-- \nAnn"));

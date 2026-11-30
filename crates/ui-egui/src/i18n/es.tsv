@@ -2263,6 +2263,8 @@ count	occurrences	repeticiones
 	Nothing's going on in the background	No hay nada en curso en segundo plano
 	Compose messages in HTML	Redactar mensajes en HTML
 	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	Los mensajes se envían en HTML aunque no tengan formato, así la firma que añade su servidor de correo conserva su formato.
+	Put a line above signatures	Poner una línea sobre las firmas
+	Signatures start with the “-- ” line that tells mail programs where one begins.	Las firmas empiezan con la línea «-- », que indica a los programas de correo dónde empieza una.
 	Play a sound	Reproducir un sonido
 	The system's new mail sound, which its sound settings can change	El sonido de correo nuevo del sistema, que puede cambiar en la configuración de sonido
 	It says inside that it's from {claimed}, but no signature confirms that.	Por dentro dice que es de {claimed}, pero ninguna firma lo confirma.

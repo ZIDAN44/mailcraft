@@ -157,6 +157,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             compose_html,
             r#"{"on"?: bool (new messages, replies and forwards go as HTML with nothing formatted too)}"#
         ),
+        toggle!(
+            "options.signatureLine",
+            "Put a line above signatures",
+            "File › Options › Mail",
+            signature_line,
+            r#"{"on"?: bool (a signature put in starts with the `-- ` line; off, it goes in without one, as Outlook puts it)}"#
+        ),
         CommandSpec::new("spelling.addWord", "Add to dictionary", "Message editor › Spelling", |s, v| {
             let word = p::req_str(v, "word")?;
             let w = crate::session::dictionary_word(word).ok_or_else(|| CmdError::Params(format!("`{word}` isn't a word")))?;
