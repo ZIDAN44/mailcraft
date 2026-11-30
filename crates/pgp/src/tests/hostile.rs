@@ -25,11 +25,11 @@ fn literal(data: &[u8]) -> Vec<u8> {
 fn what_decompresses_to_too_much_is_refused() {
     let ana = unlocked("Ana <ana@posteo.example>");
     let big = vec![0u8; MAX + 1024];
-    let mut b = pgp::composed::MessageBuilder::from_bytes("", big).seipd_v1(rand_core::OsRng, pgp::crypto::sym::SymmetricKeyAlgorithm::AES256);
+    let mut b = pgp::composed::MessageBuilder::from_bytes("", big).seipd_v1(rng06(), pgp::crypto::sym::SymmetricKeyAlgorithm::AES256);
     let key: pgp::composed::SignedPublicKey = pgp::composed::Deserializable::from_bytes(&ana.public[..]).unwrap();
-    b.encrypt_to_key(rand_core::OsRng, &key.public_subkeys[0]).unwrap();
+    b.encrypt_to_key(rng06(), &key.public_subkeys[0]).unwrap();
     b.compression(CompressionAlgorithm::ZLIB);
-    let sealed = b.to_vec(rand_core::OsRng).unwrap();
+    let sealed = b.to_vec(rng06()).unwrap();
     assert!(sealed.len() < 1 << 20, "a small message: {}", sealed.len());
     assert_eq!(decrypt(&sealed, &[&ana.secret], &[]).unwrap_err(), Error::TooBig);
 }

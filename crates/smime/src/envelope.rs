@@ -61,7 +61,7 @@ fn written<T>(r: Result<T, der::Error>) -> Result<T, Error> {
 
 /// `content` (a MIME entity) encrypted to each of `recipients` (certificates, DER: the sender's
 /// own among them, so the Sent copy reads too), with `cipher`.
-pub fn encrypt(content: &[u8], recipients: &[Vec<u8>], cipher: Cipher, rng: &mut impl rand_core::CryptoRngCore) -> Result<Vec<u8>, Error> {
+pub fn encrypt(content: &[u8], recipients: &[Vec<u8>], cipher: Cipher, rng: &mut impl rand_core::CryptoRng) -> Result<Vec<u8>, Error> {
     if recipients.is_empty() {
         return Err(Error::Unsupported("encrypting to nobody".into()));
     }
@@ -76,7 +76,7 @@ pub fn encrypt(content: &[u8], recipients: &[Vec<u8>], cipher: Cipher, rng: &mut
         }
         seen.push(r);
         let c = cert::parse(r)?;
-        let spki = &c.tbs_certificate.subject_public_key_info;
+        let spki = c.tbs_certificate().subject_public_key_info();
         // An EC key: the content key wrapped with one agreed by ECDH (RFC 5753).
         if spki.algorithm.oid == oids::EC_PUBLIC_KEY {
             written(infos.insert(RecipientInfo::Kari(crate::kari::recipient(&c, &key, rng)?)))?;
@@ -90,8 +90,8 @@ pub fn encrypt(content: &[u8], recipients: &[Vec<u8>], cipher: Cipher, rng: &mut
         let ktri = KeyTransRecipientInfo {
             version: CmsVersion::V0,
             rid: RecipientIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {
-                issuer: c.tbs_certificate.issuer.clone(),
-                serial_number: c.tbs_certificate.serial_number.clone(),
+                issuer: c.tbs_certificate().issuer().clone(),
+                serial_number: c.tbs_certificate().serial_number().clone(),
             }),
             key_enc_alg: AlgorithmIdentifierOwned { oid: oids::RSA_ENCRYPTION, parameters: Some(Any::null()) },
             enc_key: written(OctetString::new(wrapped))?,
@@ -102,10 +102,10 @@ pub fn encrypt(content: &[u8], recipients: &[Vec<u8>], cipher: Cipher, rng: &mut
     let version = if infos.iter().all(|r| matches!(r, RecipientInfo::Ktri(_))) { CmsVersion::V0 } else { CmsVersion::V2 };
     let (content_type, body) = match cipher {
         Cipher::Aes256Cbc => {
-            use aes::cipher::{BlockEncryptMut as _, KeyIvInit as _, block_padding::Pkcs7};
+            use aes::cipher::{BlockModeEncrypt as _, KeyIvInit as _, block_padding::Pkcs7};
             let mut iv = [0u8; 16];
             rng.fill_bytes(&mut iv);
-            let sealed = cbc::Encryptor::<aes::Aes256>::new(&key.into(), &iv.into()).encrypt_padded_vec_mut::<Pkcs7>(content);
+            let sealed = cbc::Encryptor::<aes::Aes256>::new(&key.into(), &iv.into()).encrypt_padded_vec::<Pkcs7>(content);
             let eci = EncryptedContentInfo {
                 content_type: oids::DATA,
                 content_enc_alg: AlgorithmIdentifierOwned {
@@ -150,7 +150,7 @@ pub fn encrypt(content: &[u8], recipients: &[Vec<u8>], cipher: Cipher, rng: &mut
 /// The content of `cms` (BER or DER `ContentInfo` of `EnvelopedData` or `AuthEnvelopedData`),
 /// decrypted with `id`. The second value says whether it was authenticated (GCM): content
 /// encrypted with CBC can have been changed by someone without the key, so it's shown with care.
-pub fn decrypt(cms: &[u8], id: &Identity, rng: &mut impl rand_core::CryptoRngCore) -> Result<(Vec<u8>, bool), Error> {
+pub fn decrypt(cms: &[u8], id: &Identity, rng: &mut impl rand_core::CryptoRng) -> Result<(Vec<u8>, bool), Error> {
     decrypt_with(cms, id.certificate(), &mut crate::key::Software { key: &id.key, rng })
 }
 
@@ -227,7 +227,7 @@ fn names(rid: &RecipientIdentifier, me: &Certificate) -> bool {
 /// The content key from the recipient info that names `me`.
 fn content_key(infos: &RecipientInfos, me: &Certificate, id: &mut dyn crate::PrivateKey) -> Result<Vec<u8>, Error> {
     // An EC key: the copy wrapped for it by key agreement.
-    if me.tbs_certificate.subject_public_key_info.algorithm.oid == oids::EC_PUBLIC_KEY {
+    if me.tbs_certificate().subject_public_key_info().algorithm.oid == oids::EC_PUBLIC_KEY {
         for r in infos.0.iter() {
             if let RecipientInfo::Kari(k) = r
                 && let Some(Ok(key)) = crate::kari::content_key(k, me, id)
@@ -269,7 +269,7 @@ fn content_key(infos: &RecipientInfos, me: &Certificate, id: &mut dyn crate::Pri
 
 /// The content of `eci` decrypted with `key`; `tag` is the GCM tag when it's authenticated.
 fn open(eci: &EncryptedContentInfo, key: &[u8], tag: Option<&[u8]>) -> Result<Vec<u8>, Error> {
-    use aes::cipher::{BlockDecryptMut as _, KeyIvInit as _, block_padding::Pkcs7};
+    use aes::cipher::{BlockModeDecrypt as _, KeyIvInit as _, block_padding::Pkcs7};
     let sealed = eci.encrypted_content.as_ref().ok_or(Error::Malformed("the encrypted content is missing"))?.as_bytes();
     let alg = &eci.content_enc_alg;
     let iv = || alg.parameters.as_ref().and_then(|p| p.decode_as::<OctetString>().ok()).map(|o| o.as_bytes().to_vec()).ok_or(Error::Decrypt);
@@ -279,9 +279,9 @@ fn open(eci: &EncryptedContentInfo, key: &[u8], tag: Option<&[u8]>) -> Result<Ve
             return Err(Error::Decrypt);
         }
         let out = match len {
-            16 => cbc::Decryptor::<aes::Aes128>::new_from_slices(key, &iv).map_err(|_| Error::Decrypt)?.decrypt_padded_vec_mut::<Pkcs7>(sealed),
-            24 => cbc::Decryptor::<aes::Aes192>::new_from_slices(key, &iv).map_err(|_| Error::Decrypt)?.decrypt_padded_vec_mut::<Pkcs7>(sealed),
-            _ => cbc::Decryptor::<aes::Aes256>::new_from_slices(key, &iv).map_err(|_| Error::Decrypt)?.decrypt_padded_vec_mut::<Pkcs7>(sealed),
+            16 => cbc::Decryptor::<aes::Aes128>::new_from_slices(key, &iv).map_err(|_| Error::Decrypt)?.decrypt_padded_vec::<Pkcs7>(sealed),
+            24 => cbc::Decryptor::<aes::Aes192>::new_from_slices(key, &iv).map_err(|_| Error::Decrypt)?.decrypt_padded_vec::<Pkcs7>(sealed),
+            _ => cbc::Decryptor::<aes::Aes256>::new_from_slices(key, &iv).map_err(|_| Error::Decrypt)?.decrypt_padded_vec::<Pkcs7>(sealed),
         };
         out.map_err(|_| Error::Decrypt)
     };
@@ -295,7 +295,7 @@ fn open(eci: &EncryptedContentInfo, key: &[u8], tag: Option<&[u8]>) -> Result<Ve
         }
         let mut whole = sealed.to_vec();
         whole.extend_from_slice(tag);
-        let nonce = aes_gcm::Nonce::from_slice(nonce);
+        let nonce = &aes_gcm::Nonce::<aes_gcm::aead::consts::U12>::try_from(nonce).map_err(|_| Error::Decrypt)?;
         let out = match len {
             16 => aes_gcm::Aes128Gcm::new_from_slice(key).map_err(|_| Error::Decrypt)?.decrypt(nonce, whole.as_slice()),
             24 => aes_gcm::AesGcm::<aes::Aes192, aes_gcm::aead::consts::U12>::new_from_slice(key)
@@ -316,7 +316,7 @@ fn open(eci: &EncryptedContentInfo, key: &[u8], tag: Option<&[u8]>) -> Result<Ve
             let iv = iv()?;
             cbc::Decryptor::<des::TdesEde3>::new_from_slices(key, &iv)
                 .map_err(|_| Error::Decrypt)?
-                .decrypt_padded_vec_mut::<Pkcs7>(sealed)
+                .decrypt_padded_vec::<Pkcs7>(sealed)
                 .map_err(|_| Error::Decrypt)
         }
         other => Err(Error::Unsupported(format!("encryption {other}"))),

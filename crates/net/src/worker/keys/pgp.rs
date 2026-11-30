@@ -118,13 +118,16 @@ pub(crate) fn forget_all(creds: &dyn Credentials, account: &AccountConfig) {
 
 /// `raw` signed with `secret` (a binary secret key) and/or encrypted to `encrypt_to`, as PGP/MIME.
 pub(crate) fn protect(raw: &[u8], secret: &[u8], sign: bool, encrypt_to: &[Vec<u8>], hide_subject: bool) -> std::result::Result<Vec<u8>, String> {
-    use rand_core::RngCore as _;
-    let boundary = format!("=_mcp{:016x}", rand_core::OsRng.next_u64());
+    use rand_core::Rng as _;
+    let boundary = format!("=_mcp{:016x}", rand_core::UnwrapErr(getrandom::SysRng).next_u64());
     let at = now();
     let keys: Vec<&[u8]> = encrypt_to.iter().map(Vec::as_slice).collect();
-    let mut sign_with = |entity: &[u8]| pgp::sign(entity, secret, at, &mut rand_core::OsRng).map(String::into_bytes).map_err(|e| e.to_string());
-    let mut encrypt_with =
-        |entity: &[u8]| pgp::encrypt(entity, &keys, None, at, &mut rand_core::OsRng).map(String::into_bytes).map_err(|e| e.to_string());
+    let mut sign_with = |entity: &[u8]| {
+        pgp::sign(entity, secret, at, &mut rand_core::UnwrapErr(getrandom::SysRng)).map(String::into_bytes).map_err(|e| e.to_string())
+    };
+    let mut encrypt_with = |entity: &[u8]| {
+        pgp::encrypt(entity, &keys, None, at, &mut rand_core::UnwrapErr(getrandom::SysRng)).map(String::into_bytes).map_err(|e| e.to_string())
+    };
     let signer: Option<mailcraft_mime::smime::Crypto<'_>> = if sign { Some(&mut sign_with) } else { None };
     let encrypter: Option<mailcraft_mime::smime::Crypto<'_>> = if keys.is_empty() { None } else { Some(&mut encrypt_with) };
     mailcraft_mime::pgp::protect(raw, signer, encrypter, hide_subject, &boundary)

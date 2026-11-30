@@ -9,9 +9,19 @@ mod hostile;
 
 const NOW: i64 = 1_800_000_000;
 
+/// The system's generator, as MailCraft's code is given it.
+fn rng() -> rand_core::UnwrapErr<getrandom::SysRng> {
+    rand_core::UnwrapErr(getrandom::SysRng)
+}
+
+/// The same, as rPGP takes it.
+fn rng06() -> crate::rng::Compat<rand_core::UnwrapErr<getrandom::SysRng>> {
+    crate::rng::Compat(rng())
+}
+
 /// A key made here: Ed25519 to sign, X25519 (or none) to encrypt, locked with `passphrase`.
 fn make(uid: &str, passphrase: Option<&str>, encrypts: bool) -> Vec<u8> {
-    let rng = rand_core::OsRng;
+    let rng = rng06();
     let mut sub = Vec::new();
     if encrypts {
         sub.push(
@@ -64,7 +74,7 @@ fn a_secret_key_opens_with_its_passphrase_only() {
 fn mail_encrypted_and_signed_reads_back() {
     let (ana, bo) = (unlocked("Ana <ana@posteo.example>"), unlocked("Bo <bo@studio.example>"));
     let text = b"Content-Type: text/plain\r\n\r\nThe plan.\r\n";
-    let sealed = encrypt(text, &[&ana.public, &bo.public], Some(&bo.secret), NOW, &mut rand_core::OsRng).unwrap();
+    let sealed = encrypt(text, &[&ana.public, &bo.public], Some(&bo.secret), NOW, &mut rng()).unwrap();
     assert!(sealed.starts_with("-----BEGIN PGP MESSAGE-----"));
     assert!(is_encrypted(sealed.as_bytes()));
     assert_eq!(recipients(sealed.as_bytes()).len(), 2);
@@ -79,14 +89,14 @@ fn mail_encrypted_and_signed_reads_back() {
     let zoe = unlocked("Zoe <zoe@posteo.example>");
     assert_eq!(decrypt(sealed.as_bytes(), &[&zoe.secret], &[]).unwrap_err(), Error::Decrypt);
     // Not signed: no check.
-    let plain = encrypt(text, &[&ana.public], None, NOW, &mut rand_core::OsRng).unwrap();
+    let plain = encrypt(text, &[&ana.public], None, NOW, &mut rng()).unwrap();
     assert_eq!(decrypt(plain.as_bytes(), &[&ana.secret], &[&bo.public]).unwrap().check, None);
 }
 
 #[test]
 fn a_changed_message_doesnt_decrypt() {
     let ana = unlocked("Ana <ana@posteo.example>");
-    let sealed = encrypt(&[b'x'; 2000], &[&ana.public], None, NOW, &mut rand_core::OsRng).unwrap();
+    let sealed = encrypt(&[b'x'; 2000], &[&ana.public], None, NOW, &mut rng()).unwrap();
     assert!(decrypt(sealed.as_bytes(), &[&ana.secret], &[]).is_ok(), "as sent, it decrypts");
     // Flip a byte in the middle of the armored body: the base64 or the integrity check fails.
     let mut armored = sealed.into_bytes();
@@ -99,7 +109,7 @@ fn a_changed_message_doesnt_decrypt() {
 fn detached_signatures_hold_or_dont() {
     let (bo, zoe) = (unlocked("Bo <bo@studio.example>"), unlocked("Zoe <zoe@posteo.example>"));
     let part = b"Content-Type: text/plain\r\n\r\nSigned.\r\n";
-    let sig = sign(part, &bo.secret, NOW, &mut rand_core::OsRng).unwrap();
+    let sig = sign(part, &bo.secret, NOW, &mut rng()).unwrap();
     assert!(sig.starts_with("-----BEGIN PGP SIGNATURE-----"));
     assert_eq!(verify(part, sig.as_bytes(), &[&zoe.public, &bo.public]).unwrap(), Check::Good { key: 1, at: Some(NOW), weak: false });
     assert_eq!(verify(b"Content-Type: text/plain\r\n\r\nChanged.\r\n", sig.as_bytes(), &[&bo.public]).unwrap(), Check::Bad);
@@ -110,7 +120,7 @@ fn detached_signatures_hold_or_dont() {
         let k: pgp::composed::SignedSecretKey = pgp::composed::Deserializable::from_bytes(&bo.secret[..]).unwrap();
         let mut b = pgp::composed::MessageBuilder::from_bytes("", &b"hello"[..]);
         b.sign(&k.primary_key, pgp::types::Password::empty(), pgp::crypto::hash::HashAlgorithm::Sha256);
-        b.to_armored_string(rand_core::OsRng, Default::default()).unwrap()
+        b.to_armored_string(rng06(), Default::default()).unwrap()
     };
     assert!(!is_encrypted(signed.as_bytes()));
     let d = open(signed.as_bytes(), &[&bo.public]).unwrap();
@@ -122,11 +132,10 @@ fn detached_signatures_hold_or_dont() {
 fn cleartext_signed_text_is_checked() {
     let bo = unlocked("Bo <bo@studio.example>");
     let k: pgp::composed::SignedSecretKey = pgp::composed::Deserializable::from_bytes(&bo.secret[..]).unwrap();
-    let csf =
-        pgp::composed::CleartextSignedMessage::sign(rand_core::OsRng, "Hello\n- dashes\nthere\n", &k.primary_key, &pgp::types::Password::empty())
-            .unwrap()
-            .to_armored_string(Default::default())
-            .unwrap();
+    let csf = pgp::composed::CleartextSignedMessage::sign(rng06(), "Hello\n- dashes\nthere\n", &k.primary_key, &pgp::types::Password::empty())
+        .unwrap()
+        .to_armored_string(Default::default())
+        .unwrap();
     let Some(Inline::Signed(block)) = inline(csf.as_bytes()) else { panic!("{csf}") };
     let (text, check) = verify_cleartext(block, &[&bo.public]).unwrap();
     assert!(text.starts_with("Hello\r\n- dashes"), "{text:?}");
@@ -140,9 +149,9 @@ fn a_key_without_an_encryption_subkey_says_so() {
     let sign_only = read_secret_key(&make("Sig <sig@studio.example>", None, false), "").unwrap();
     assert!(!sign_only.info.encrypts && sign_only.info.signs);
     assert_eq!(sign_only.info.encryptable(NOW), Err(Problem::NoEncryption));
-    assert_eq!(encrypt(b"x", &[&sign_only.public], None, NOW, &mut rand_core::OsRng).unwrap_err(), Error::CantEncrypt("sig@studio.example".into()));
+    assert_eq!(encrypt(b"x", &[&sign_only.public], None, NOW, &mut rng()).unwrap_err(), Error::CantEncrypt("sig@studio.example".into()));
     // It still signs.
-    assert!(sign(b"x", &sign_only.secret, NOW, &mut rand_core::OsRng).is_ok());
+    assert!(sign(b"x", &sign_only.secret, NOW, &mut rng()).is_ok());
 }
 
 #[test]
@@ -199,7 +208,7 @@ fn a_subkey_someone_else_bound_doesnt_count() {
     let forged = a.to_bytes().unwrap();
     let i = info(&forged).unwrap();
     assert!(!i.encrypts, "Eve's subkey isn't Ana's");
-    assert!(encrypt(b"x", &[&forged], None, NOW, &mut rand_core::OsRng).is_err());
+    assert!(encrypt(b"x", &[&forged], None, NOW, &mut rng()).is_err());
 }
 
 #[test]
@@ -215,7 +224,7 @@ fn junk_never_panics() {
         (0..=255u8).collect(),
     ];
     // Every prefix of a real message and key.
-    let sealed = encrypt(b"hello", &[&ana.public], Some(&ana.secret), NOW, &mut rand_core::OsRng).unwrap().into_bytes();
+    let sealed = encrypt(b"hello", &[&ana.public], Some(&ana.secret), NOW, &mut rng()).unwrap().into_bytes();
     for n in (0..sealed.len()).step_by(7) {
         inputs.push(sealed[..n].to_vec());
     }

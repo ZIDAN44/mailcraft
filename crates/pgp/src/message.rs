@@ -2,6 +2,9 @@
 
 use std::io::Read as _;
 
+use crate::keys::{Part, analyse, parse_public};
+use crate::rng::Compat;
+use crate::{Error, MAX, guard, stamp};
 use pgp::composed::{
     ArmorOptions, CleartextSignedMessage, Deserializable as _, DetachedSignature, Esk, Message, MessageBuilder, SignedSecretKey, SubpacketConfig,
 };
@@ -9,10 +12,6 @@ use pgp::crypto::hash::HashAlgorithm;
 use pgp::crypto::sym::SymmetricKeyAlgorithm;
 use pgp::packet::{Signature, Subpacket, SubpacketData};
 use pgp::types::{KeyDetails, Password, SigningKey, VerifyingKey};
-use rand_core::{CryptoRng, RngCore};
-
-use crate::keys::{Part, analyse, parse_public};
-use crate::{Error, MAX, guard, stamp};
 
 /// What a signature says.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -289,15 +288,16 @@ fn signer(key: &SignedSecretKey, now: i64) -> Result<Signer<'_>, Error> {
 
 /// A detached signature (armored) over `data`, made at `now` with `key` (a binary secret key,
 /// unlocked): SHA-256, binary, as PGP/MIME signs the part exactly as sent.
-pub fn sign(data: &[u8], key: &[u8], now: i64, rng: &mut (impl RngCore + CryptoRng)) -> Result<String, Error> {
+pub fn sign(data: &[u8], key: &[u8], now: i64, rng: &mut impl rand_core::CryptoRng) -> Result<String, Error> {
+    let mut rng = Compat(rng);
     let key = secret(key)?;
     let fail = |_| Error::Failed("the signature can't be made".into());
     let sig = match signer(&key, now)? {
         Signer::Primary(k) => {
-            DetachedSignature::sign_binary_data_with_subpackets(&mut *rng, k, &Password::empty(), HashAlgorithm::Sha256, data, subpackets(k, now)?)
+            DetachedSignature::sign_binary_data_with_subpackets(&mut rng, k, &Password::empty(), HashAlgorithm::Sha256, data, subpackets(k, now)?)
         }
         Signer::Sub(k) => {
-            DetachedSignature::sign_binary_data_with_subpackets(&mut *rng, k, &Password::empty(), HashAlgorithm::Sha256, data, subpackets(k, now)?)
+            DetachedSignature::sign_binary_data_with_subpackets(&mut rng, k, &Password::empty(), HashAlgorithm::Sha256, data, subpackets(k, now)?)
         }
     }
     .map_err(fail)?;
@@ -308,20 +308,15 @@ pub fn sign(data: &[u8], key: &[u8], now: i64, rng: &mut (impl RngCore + CryptoR
 /// keys: each one's newest key that encrypts and is valid at `now`), signed inside with `signer`
 /// (a binary secret key, unlocked) when given. A recipient whose key can't be encrypted to is an
 /// error that names them.
-pub fn encrypt(
-    data: &[u8],
-    recipients: &[&[u8]],
-    signer_key: Option<&[u8]>,
-    now: i64,
-    rng: &mut (impl RngCore + CryptoRng),
-) -> Result<String, Error> {
+pub fn encrypt(data: &[u8], recipients: &[&[u8]], signer_key: Option<&[u8]>, now: i64, rng: &mut impl rand_core::CryptoRng) -> Result<String, Error> {
+    let mut rng = Compat(rng);
     let fail = |_| Error::Failed("it can't be encrypted".into());
     let keys = recipients.iter().map(|r| parse_public(r)).collect::<Result<Vec<_>, _>>()?;
     if keys.is_empty() {
         return Err(Error::Failed("there's no one to encrypt it to".into()));
     }
     let signing = signer_key.map(secret).transpose()?;
-    let mut builder = MessageBuilder::from_bytes("", data.to_vec()).seipd_v1(&mut *rng, SymmetricKeyAlgorithm::AES256);
+    let mut builder = MessageBuilder::from_bytes("", data.to_vec()).seipd_v1(&mut rng, SymmetricKeyAlgorithm::AES256);
     for key in &keys {
         let a = analyse(key);
         let who = || a.info.emails.first().cloned().unwrap_or_else(|| a.info.key_id.clone());
@@ -331,8 +326,8 @@ pub fn encrypt(
         let usable = a.encrypt.iter().filter(|(_, made, until)| *made <= now.saturating_add(86_400) && until.is_none_or(|u| u > now));
         let Some((part, _, _)) = usable.max_by_key(|(_, made, _)| *made) else { return Err(Error::CantEncrypt(who())) };
         match part {
-            Part::Primary => builder.encrypt_to_key(&mut *rng, &key.primary_key).map_err(fail)?,
-            Part::Sub(n) => builder.encrypt_to_key(&mut *rng, &key.public_subkeys.get(*n).ok_or(Error::CantEncrypt(who()))?.key).map_err(fail)?,
+            Part::Primary => builder.encrypt_to_key(&mut rng, &key.primary_key).map_err(fail)?,
+            Part::Sub(n) => builder.encrypt_to_key(&mut rng, &key.public_subkeys.get(*n).ok_or(Error::CantEncrypt(who()))?.key).map_err(fail)?,
         };
     }
     if let Some(key) = &signing {
@@ -341,5 +336,5 @@ pub fn encrypt(
             Signer::Sub(k) => builder.sign_with_subpackets(k, Password::empty(), HashAlgorithm::Sha256, subpackets(k, now)?),
         };
     }
-    builder.to_armored_string(&mut *rng, ArmorOptions::default()).map_err(fail)
+    builder.to_armored_string(&mut rng, ArmorOptions::default()).map_err(fail)
 }

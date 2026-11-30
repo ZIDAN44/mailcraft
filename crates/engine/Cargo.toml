@@ -46,7 +46,8 @@ test-fixtures = []
 [dev-dependencies]
 # S/MIME tests read PEM and play the network layer's decrypting.
 der = { version = "0.8", features = ["pem"] }
-rand_core = { version = "0.6", features = ["getrandom"] }
+rand_core = "0.10"
+getrandom = { version = "0.4", features = ["sys_rng"] }
 # Property tests of the list's index and arrangement (tests/mail/nav.rs).
 proptest = "1"
 # The sample's pictures, drawn in code, decoded (the version the PDF export uses already).

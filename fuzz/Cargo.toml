@@ -53,7 +53,8 @@ mailcraft-smime.path = "../crates/smime" # S/MIME
 mailcraft-pst.path = "../crates/pst" # the .pst reader and writer
 mailcraft-print.path = "../crates/print" # messages as PDF pages
 mailcraft-pgp.path = "../crates/pgp" # OpenPGP
-rand_core = { version = "0.6", features = ["getrandom"] } # the decrypting generator
+rand_core = "0.10" # the decrypting generator
+getrandom = { version = "0.4", features = ["sys_rng"] } # its randomness
 mailcraft-store.path = "../crates/store" # the in-memory cache syncs write to, the search index
 
 # `cargo fuzz ... -O` builds with this profile, debug assertions and overflow checks on.

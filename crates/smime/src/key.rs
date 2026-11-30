@@ -30,10 +30,10 @@ fn unreadable() -> Error {
     Error::Malformed("the private key can't be read")
 }
 
-impl<R: rand_core::CryptoRngCore> PrivateKey for Software<'_, R> {
+impl<R: rand_core::CryptoRng> PrivateKey for Software<'_, R> {
     fn sign_sha256(&mut self, digest: &[u8]) -> Result<Vec<u8>, Error> {
         use signature::hazmat::RandomizedPrehashSigner as _;
-        let info = pkcs8::PrivateKeyInfo::from_der(self.key).map_err(|_| unreadable())?;
+        let info = pkcs8::PrivateKeyInfoRef::from_der(self.key).map_err(|_| unreadable())?;
         let failed = |_| Error::Malformed("can't be signed");
         if info.algorithm.oid == oids::RSA_ENCRYPTION {
             let k = rsa::RsaPrivateKey::from_pkcs8_der(self.key).map_err(|_| unreadable())?;
@@ -56,10 +56,10 @@ impl<R: rand_core::CryptoRngCore> PrivateKey for Software<'_, R> {
         let rng = &mut *self.rng;
         let done = match oaep {
             None => k.decrypt_blinded(rng, rsa::Pkcs1v15Encrypt, wrapped),
-            Some(Hash::Sha1) => k.decrypt_blinded(rng, rsa::Oaep::new::<sha1::Sha1>(), wrapped),
-            Some(Hash::Sha256) => k.decrypt_blinded(rng, rsa::Oaep::new::<sha2::Sha256>(), wrapped),
-            Some(Hash::Sha384) => k.decrypt_blinded(rng, rsa::Oaep::new::<sha2::Sha384>(), wrapped),
-            Some(Hash::Sha512) => k.decrypt_blinded(rng, rsa::Oaep::new::<sha2::Sha512>(), wrapped),
+            Some(Hash::Sha1) => k.decrypt_blinded(rng, rsa::Oaep::<sha1::Sha1>::new(), wrapped),
+            Some(Hash::Sha256) => k.decrypt_blinded(rng, rsa::Oaep::<sha2::Sha256>::new(), wrapped),
+            Some(Hash::Sha384) => k.decrypt_blinded(rng, rsa::Oaep::<sha2::Sha384>::new(), wrapped),
+            Some(Hash::Sha512) => k.decrypt_blinded(rng, rsa::Oaep::<sha2::Sha512>::new(), wrapped),
         };
         done.map_err(|_| Error::Decrypt)
     }
