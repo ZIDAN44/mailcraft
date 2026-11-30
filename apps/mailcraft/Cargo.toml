@@ -128,7 +128,7 @@ ksni = { version = "0.3", default-features = false, features = ["async-io", "blo
 # Signing a made-up release as the release workflow does, for the updater's end-to-end test of
 # signed updates: Ed25519 and BLAKE2b, as MailCraft checks them (both in MailCraft already).
 ring = "0.17"
-blake2 = "0.10"
+blake2 = "0.11"
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dev-dependencies]
 # The drag test plays the user on a virtual X server (Xvfb).
