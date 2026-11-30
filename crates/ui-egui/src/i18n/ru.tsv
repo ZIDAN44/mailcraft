@@ -398,6 +398,7 @@
 	Checking with the server…	Запрос к серверу…
 	Compact list	Компактный список
 	Single-line list	Список в одну строку
+	Shade every other message	Затенять каждое второе сообщение
 	One line a message: the sender, the subject and the time	Одна строка на сообщение: отправитель, тема и время
 	Don't send automatic replies	Не отправлять автоответы
 	Empty	Очистить

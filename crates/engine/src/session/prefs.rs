@@ -178,6 +178,9 @@ pub struct Prefs {
     pub groups: bool,
     /// A message on one line, as a table's row: the sender, the subject, the time.
     pub single_line: bool,
+    /// Every other message in the list on a light shade, as a table's rows, so a row is
+    /// followed across the list.
+    pub striped_list: bool,
     /// The single-line list's columns (issue #345): those hidden, and the widths dragged.
     #[serde(skip_serializing_if = "is_default_columns")]
     pub list_columns: ListColumns,
@@ -511,6 +514,7 @@ impl Default for Prefs {
             folded_groups: BTreeMap::new(),
             groups: true,
             single_line: false,
+            striped_list: false,
             list_columns: ListColumns::default(),
             classic_ribbon: false,
             ribbon_hidden: false,
