@@ -2324,3 +2324,6 @@ count	occurrences	次
 	Reset column widths	重設欄寬
 	{column}, sorted ascending	{column}，遞增排序
 	{column}, sorted descending	{column}，遞減排序
+	Saved {time}	已於 {time} 儲存
+	Save drafts as you write	撰寫時儲存草稿
+	A message being written is saved in Drafts this often while it changes	正在撰寫的郵件在有變更時依此頻率儲存到草稿

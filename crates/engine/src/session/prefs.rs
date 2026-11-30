@@ -278,6 +278,9 @@ pub struct Prefs {
     pub ctrl_enter: CtrlEnter,
     /// Seconds a message sent waits in the Outbox, to be undone (issue #135); 0: none.
     pub undo_send_secs: u32,
+    /// Minutes between saves of a message being written while it changes (issue #327), as
+    /// Outlook's 3 by default; 0: never.
+    pub save_drafts_minutes: u32,
     /// What updating MailCraft by itself does (issue #207): as the copy was installed, releases
     /// only, or never.
     pub updates: crate::policy::Updates,
@@ -520,6 +523,7 @@ impl Default for Prefs {
             confirm_permanent_delete: true,
             ctrl_enter: CtrlEnter::Ask,
             undo_send_secs: 0,
+            save_drafts_minutes: 3,
             updates: crate::policy::Updates::On,
             start_in: StartIn::FirstInbox,
             last_open: None,

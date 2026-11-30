@@ -202,6 +202,34 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                 }
             },
         );
+        // Issue #327: a message being written is saved in Drafts this often while it changes, as
+        // Outlook saves items not sent (every 3 minutes unless set). A number an organisation set
+        // that isn't among these is shown among them.
+        setting_by(
+            s,
+            "options.saveDrafts",
+            ui,
+            t,
+            false,
+            tl!("Save drafts as you write"),
+            Some(tl!("A message being written is saved in Drafts this often while it changes")),
+            |ui| {
+                let now = s.prefs.save_drafts_minutes.min(mailcraft_engine::SAVE_DRAFTS_MAX);
+                let mut every = vec![0u32, 1, 3, 5, 10];
+                if !every.contains(&now) {
+                    every.push(now);
+                    every.sort_unstable();
+                }
+                let labels: Vec<String> = every.iter().map(|n| if *n == 0 { tl!("Off").to_string() } else { tf!("{n} min", n = n) }).collect();
+                let shown: Vec<&str> = labels.iter().map(String::as_str).collect();
+                let at = every.iter().position(|n| *n == now).unwrap_or(0);
+                if let Some(i) = widgets::segmented(ui, t, "save-drafts", &shown, at)
+                    && let Some(n) = every.get(i)
+                {
+                    acts.push(Action::Run("options.saveDrafts", json!({"minutes": n})));
+                }
+            },
+        );
     });
 }
 

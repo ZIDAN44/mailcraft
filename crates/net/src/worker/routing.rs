@@ -249,8 +249,10 @@ impl Pool {
         self.sink.emit(Event::DraftSaved { account: account.clone(), message_id, error });
         // Said after the save's end, so it's the last word on it.
         if kept {
-            self.sink
-                .emit(Event::Notice { account, message: "the draft is kept on this computer; it goes to Drafts when you're back online".into() });
+            self.sink.emit(Event::DraftNotice {
+                account,
+                message: "the draft is kept on this computer; it goes to Drafts when you're back online".into(),
+            });
         }
     }
 

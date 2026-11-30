@@ -20,7 +20,7 @@ mod servers;
 #[path = "real_mail_together/follow_up.rs"]
 mod follow_up;
 
-/// A draft saved again while offline stays one (found with issue #327).
+/// Drafts saved again while offline, and saved on their own while written (issue #327).
 #[path = "real_mail_together/drafts.rs"]
 mod drafts;
 

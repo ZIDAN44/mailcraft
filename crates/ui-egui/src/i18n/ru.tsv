@@ -2329,3 +2329,6 @@ count	occurrences	повторений
 	Reset column widths	Сбросить ширину столбцов
 	{column}, sorted ascending	{column}, по возрастанию
 	{column}, sorted descending	{column}, по убыванию
+	Saved {time}	Сохранено {time}
+	Save drafts as you write	Сохранять черновики во время написания
+	A message being written is saved in Drafts this often while it changes	Сообщение, которое вы пишете, сохраняется в «Черновики» с такой частотой, пока оно меняется

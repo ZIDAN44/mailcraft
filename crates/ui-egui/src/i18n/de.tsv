@@ -2316,3 +2316,6 @@ count	occurrences	Terminen
 	Reset column widths	Spaltenbreiten zurücksetzen
 	{column}, sorted ascending	{column}, aufsteigend sortiert
 	{column}, sorted descending	{column}, absteigend sortiert
+	Saved {time}	Gespeichert {time}
+	Save drafts as you write	Entwürfe beim Schreiben speichern
+	A message being written is saved in Drafts this often while it changes	Eine Nachricht, die Sie schreiben, wird so oft in „Entwürfe“ gespeichert, solange sie sich ändert

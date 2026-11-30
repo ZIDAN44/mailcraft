@@ -2316,3 +2316,6 @@ count	occurrences	occurrences
 	Reset column widths	Réinitialiser la largeur des colonnes
 	{column}, sorted ascending	{column}, tri croissant
 	{column}, sorted descending	{column}, tri décroissant
+	Saved {time}	Enregistré {time}
+	Save drafts as you write	Enregistrer les brouillons pendant la rédaction
+	A message being written is saved in Drafts this often while it changes	Un message en cours de rédaction est enregistré dans Brouillons à cette fréquence tant qu’il change

@@ -4,6 +4,7 @@ use mailcraft_model::lookalike;
 
 use super::*;
 
+mod autosave;
 mod bodies;
 mod check_names;
 mod drafts;
@@ -17,6 +18,7 @@ mod sending;
 mod signatures;
 mod tables;
 mod undo_send;
+pub use autosave::{AutoSave, SAVE_DRAFTS_MAX};
 pub use drafts::Drafted;
 pub(crate) use drafts::DraftedMemo;
 pub use groups::RecipientGroups;
@@ -172,6 +174,18 @@ pub struct Compose {
     /// once the server has it ([`Session::draft_saved`]).
     #[serde(skip)]
     pub saved_as: Option<(u64, Option<Arc<Quote>>)>,
+    /// Saved to a server, and Drafts not listed since: the copy the list shows may be one its
+    /// save replaced, so the copy it has is found by its Message-ID instead (#327: saved again
+    /// at once, the copy the list still showed was replaced, and the newer one stayed too).
+    #[serde(skip)]
+    pub unlisted: bool,
+    /// When it was last saved as a draft, by the session's clock: said beside Save draft
+    /// (issue #327).
+    #[serde(skip)]
+    pub saved_at: Option<i64>,
+    /// Its saving on its own every few minutes (issue #327).
+    #[serde(skip)]
+    pub autosave: AutoSave,
 }
 
 impl Compose {
@@ -748,7 +762,7 @@ impl Session {
                 self.save_pending_marks();
             }
         }
-        if let Some(draft) = self.saved_copy(c) {
+        if let Some(draft) = self.listed_copy(c) {
             self.apply_op(&draft.account.clone(), Op::Expunge { keys: vec![draft] });
         }
         // Its draft's follow-up went with it.

@@ -2316,3 +2316,6 @@ count	occurrences	kez
 	Reset column widths	Sütun genişliklerini sıfırla
 	{column}, sorted ascending	{column}, artan sırada
 	{column}, sorted descending	{column}, azalan sırada
+	Saved {time}	Kaydedildi {time}
+	Save drafts as you write	Yazarken taslakları kaydet
+	A message being written is saved in Drafts this often while it changes	Yazılmakta olan ileti, değiştiği sürece bu sıklıkta Taslaklar'a kaydedilir

@@ -17,6 +17,7 @@ impl Session {
             if self.snoozes.iter().any(|s| s.account == *account && s.folder == *folder) {
                 self.snoozes_looked.folder_changed = true;
             }
+            self.drafts_listed(account, folder);
         }
         match e {
             e @ (Event::Identity { .. }
@@ -210,6 +211,16 @@ impl Session {
                 self.forget_echoes(&account);
                 let who = self.account(&account).map(|a| a.config.email.clone()).unwrap_or(account);
                 self.notice(format!("{who}: {message}"), true);
+            }
+            Event::DraftNotice { account, message } => {
+                self.forget_echoes(&account);
+                // After a draft saved on its own (#327): the message says it was saved.
+                if self.quiet_saves.contains(&account) {
+                    log::info!("{account}: {message}");
+                } else {
+                    let who = self.account(&account).map(|a| a.config.email.clone()).unwrap_or(account);
+                    self.notice(format!("{who}: {message}"), true);
+                }
             }
             Event::SentCopyNotKept { account, error } => {
                 let who = self.account(&account).map(|a| a.config.email.clone()).unwrap_or(account);

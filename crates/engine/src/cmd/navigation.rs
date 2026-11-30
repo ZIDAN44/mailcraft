@@ -56,6 +56,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"seconds": s.prefs.undo_send_secs}))
         }).setting("undo_send_secs")
         .params(r#"{"seconds"?: 0-60 (0: sent at once)}"#),
+        // Issue #327: a message being written saved in Drafts every so often while it changes.
+        CommandSpec::new("options.saveDrafts", "Save drafts as you write", "File › Options › Mail", |s, v| {
+            if let Some(n) = v.get("minutes") {
+                let n = n.as_u64().filter(|n| *n <= u64::from(crate::session::SAVE_DRAFTS_MAX));
+                let n = n.ok_or_else(|| CmdError::Params(format!("`minutes`: 0 to {}", crate::session::SAVE_DRAFTS_MAX)))?;
+                s.prefs.save_drafts_minutes = u32::try_from(n).unwrap_or(0);
+            }
+            Ok(json!({"minutes": s.prefs.save_drafts_minutes}))
+        }).setting("save_drafts_minutes")
+        .params(r#"{"minutes"?: 0-99 (a message being written is saved this often while it changes; 0: never)}"#),
         CommandSpec::new("options.startIn", "Start in", "File › Options › Mail", start_in).setting("start_in").params(
             r#"{"open"?: "firstInbox"|"allInboxes"|"last"|"folder" (what opens at the start), "account"?: string, "folder"?: string (the folder, for "folder")}"#,
         ),

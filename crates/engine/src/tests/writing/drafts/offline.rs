@@ -49,3 +49,38 @@ fn a_draft_saved_again_before_the_server_lists_it_stays_one_draft() {
     assert_eq!(replaces, Some(key), "the copy listed");
     assert_ne!(next, first, "a copy of its own, as each save on the server has");
 }
+
+/// Found with #327 on Dovecot, a draft saved on its own each time its save was done: saved again
+/// before Drafts was listed after a save, it replaced the copy the list still showed (one that
+/// save replaced, under the same Message-ID), and the copy that save filed stayed too: two drafts.
+/// A draft saved is found by its Message-ID until Drafts is listed after its last save.
+#[test]
+fn a_draft_saved_again_before_drafts_is_listed_replaces_the_newest_copy() {
+    let (mut s, id) = server_account("draft-unlisted", json!({"email": "zoe@example.org", "password": "pw"}), &[("Drafts", FolderRole::Drafts)]);
+    s.take_jobs();
+    s.run("mail.new", &json!({"account": id})).unwrap();
+    s.run("compose.update", &json!({"to": "ann@example.org", "subject": "Plans", "body": "One"})).unwrap();
+    s.save_draft().unwrap();
+    let (first, _) = saved(&mut s);
+    s.apply(Event::DraftSaved { account: id.clone(), message_id: first.clone(), error: None });
+    // Saved again before Drafts is listed: the same draft.
+    s.run("compose.update", &json!({"body": "One two"})).unwrap();
+    s.save_draft().unwrap();
+    assert_eq!(saved(&mut s), (first.clone(), None));
+    // Drafts listed meanwhile, as it was after the first save: that copy, which this save replaces.
+    let raw = format!("From: zoe@example.org\r\nSubject: Plans\r\nMessage-ID: <{first}>\r\n\r\nOne\r\n");
+    let key = mailcraft_model::MessageKey { account: id.clone(), folder: "Drafts".into(), validity: 7, uid: 1 };
+    let flags = mailcraft_model::Flags { draft: true, ..Default::default() };
+    file_in(&mut s, mailcraft_mime::summary_from_full(raw.as_bytes(), key.clone(), flags, 0, NOW), Some(raw.as_bytes()));
+    s.apply(Event::DraftSaved { account: id.clone(), message_id: first.clone(), error: None });
+    // Saved again at once: not that copy, gone already, but the newest, found by its Message-ID.
+    s.run("compose.update", &json!({"body": "One two three"})).unwrap();
+    s.save_draft().unwrap();
+    assert_eq!(saved(&mut s), (first.clone(), None), "found by its Message-ID, not the copy listed before");
+    s.apply(Event::DraftSaved { account: id.clone(), message_id: first, error: None });
+    // Listed after it: the copy listed is the newest, and the next save replaces it.
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "Drafts".into() });
+    s.run("compose.update", &json!({"body": "One two three four"})).unwrap();
+    s.save_draft().unwrap();
+    assert_eq!(saved(&mut s).1, Some(key));
+}

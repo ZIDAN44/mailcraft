@@ -2316,3 +2316,6 @@ count	occurrences	repeticiones
 	Reset column widths	Restablecer el ancho de las columnas
 	{column}, sorted ascending	{column}, orden ascendente
 	{column}, sorted descending	{column}, orden descendente
+	Saved {time}	Guardado {time}
+	Save drafts as you write	Guardar borradores mientras escribe
+	A message being written is saved in Drafts this often while it changes	Un mensaje que se está escribiendo se guarda en Borradores con esta frecuencia mientras cambia

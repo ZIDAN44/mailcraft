@@ -1,5 +1,6 @@
 use super::*;
 
+mod autosave;
 mod offline;
 
 /// The draft in Drafts with `subject`.
@@ -177,6 +178,8 @@ fn a_draft_saved_twice_to_a_server_replaces_its_copy() {
         .messages
         .push(mailcraft_mime::summary_from_full(&raw, key.clone(), mailcraft_model::Flags { draft: true, ..Default::default() }, 0, NOW).into());
     store.save_folder(&id, "Drafts", &drafts).unwrap();
+    s.apply(Event::DraftSaved { account: id.clone(), message_id: mailcraft_mime::written_message_id(&raw), error: None });
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "Drafts".into() });
     s.run("compose.update", &json!({"body": "Second"})).unwrap();
     s.run("compose.saveDraft", &json!({})).unwrap();
     let saved = s.take_jobs().into_iter().find_map(|j| match j {

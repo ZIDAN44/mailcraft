@@ -2316,3 +2316,6 @@ count	occurrences	előfordulás
 	Reset column widths	Oszlopszélességek visszaállítása
 	{column}, sorted ascending	{column}, növekvő sorrendben
 	{column}, sorted descending	{column}, csökkenő sorrendben
+	Saved {time}	Mentve: {time}
+	Save drafts as you write	Piszkozatok mentése írás közben
+	A message being written is saved in Drafts this often while it changes	Az írás alatt álló üzenet ilyen gyakran mentődik a Piszkozatok közé, amíg változik

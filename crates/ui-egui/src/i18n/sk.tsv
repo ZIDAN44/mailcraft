@@ -2330,3 +2330,6 @@ count	occurrences	opakovaní
 	Reset column widths	Obnoviť šírku stĺpcov
 	{column}, sorted ascending	{column}, zoradené vzostupne
 	{column}, sorted descending	{column}, zoradené zostupne
+	Saved {time}	Uložené {time}
+	Save drafts as you write	Ukladať koncepty počas písania
+	A message being written is saved in Drafts this often while it changes	Písaná správa sa ukladá do Konceptov takto často, kým sa mení

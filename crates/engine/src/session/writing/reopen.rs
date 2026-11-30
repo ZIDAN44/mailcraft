@@ -149,7 +149,18 @@ impl Session {
     /// saved as, or (saved to a server, which gives the copy its place) the one with the Message-ID
     /// it was last saved with, as this computer keeps Drafts (a sync may have listed it there
     /// before the list read is told).
+    /// Saved, and Drafts not listed since ([`Compose::unlisted`]): none, as the copy listed may
+    /// be one that save replaced.
     pub(super) fn saved_copy(&self, c: &Compose) -> Option<MessageKey> {
+        if c.draft.is_none() && c.unlisted {
+            return None;
+        }
+        self.listed_copy(c)
+    }
+
+    /// [`Session::saved_copy`] as Drafts is listed now, however lately it was saved: what goes
+    /// from Drafts as it's sent (one that's gone already is nothing to take away).
+    pub(super) fn listed_copy(&self, c: &Compose) -> Option<MessageKey> {
         c.draft.clone().or_else(|| {
             let folder = &self.account(&c.account)?.folder(FolderRole::Drafts)?.path;
             let id = norm_id(&c.draft_id);

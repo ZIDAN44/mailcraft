@@ -37,6 +37,12 @@ fn left_options(ui: &mut Ui, t: &Tokens, c: &mut mailcraft_engine::Compose, f: &
     if widgets::tool_button(ui, Icon::Save, "Save draft", t, !c.sending).on_hover_text(tl!("Save draft (Ctrl+S)")).clicked() {
         acts.push(Action::Run("compose.saveDraft", json!({})));
     }
+    // When it was last saved, on its own every few minutes or with Save draft (issue #327):
+    // quietly, beside the button, as the list writes a time.
+    if let Some(at) = c.saved_at {
+        let when = crate::i18n::date(&dates::list_time(at, &f.clock));
+        ui.add(egui::Label::new(RichText::new(tf!("Saved {time}", time = when)).size(crate::sizes::CAPTION).color(t.dim)).truncate());
+    }
     if widgets::tool_button(ui, Icon::EyeOff, if c.show_bcc { "Hide Bcc" } else { "Bcc" }, t, !c.sending).clicked() {
         c.show_bcc = !c.show_bcc;
     }

@@ -79,8 +79,11 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 - **Impact:** On an IMAP server without UIDPLUS, the copy of a draft that a newer save replaces
   is marked deleted rather than removed. MailCraft doesn't show it, but another program may show
-  it, crossed out, until the Drafts folder is expunged.
-- **Workaround:** Purge or compact Drafts in a program that does, or leave it to the server.
+  it, crossed out, until the Drafts folder is expunged. A message being written is saved on its
+  own every 3 minutes while it changes, so writing one for half an hour can leave ten such copies.
+- **Workaround:** Purge or compact Drafts in a program that does, or leave it to the server. To
+  leave fewer, save less often, or not at all, in **File › Options › Mail › Save drafts as you
+  write**.
 - **Cause:** Without UIDPLUS's `UID EXPUNGE`, the only way to remove one message is a plain
   `EXPUNGE`, which removes whatever else is marked deleted in the folder, other programs' mail
   too; moving each copy to Deleted Items instead would fill it with every version saved.

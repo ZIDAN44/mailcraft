@@ -7,7 +7,10 @@
 //!
 //! Dovecot (any user, password `pw`, cleartext allowed; IMAP, then its submission port, which
 //! nothing here sends through). A message saved again while the account works offline stays one
-//! draft in Drafts once it's online (found with #327: each save was a draft of its own).
+//! draft in Drafts once it's online (found with #327: each save was a draft of its own). A message
+//! saved on its own every few minutes while it's written (#327, the session's clock moved on) is
+//! one copy in Drafts, the newest, with nothing said of it; and so it is while working offline,
+//! once online again.
 
 use super::servers::{App, Imap};
 use mailcraft_engine::model::{Event, FolderRole};
@@ -70,4 +73,49 @@ fn real_drafts_saved_offline_twice_are_one_draft() {
     assert_eq!(drafts(&mut other), ["Plans offline"], "one draft");
     let text = other.newest_text("Drafts");
     assert!(text.contains("One two"), "the newer: {text}");
+}
+
+/// Each look three minutes on (the session's clock moved on), the message changed since: saved.
+fn saved_on_its_own(app: &mut App, body: &str) {
+    app.s.run("compose.update", &json!({"body": body})).unwrap();
+    app.s.clock.now += 180;
+    app.s.tick();
+    saved(app);
+}
+
+#[test]
+#[ignore = "needs a real IMAP server in MAILCRAFT_REAL_DRAFTS"]
+fn real_drafts_saved_on_their_own_are_one_copy() {
+    let Some((imap, smtp)) = servers() else { return };
+    let (mut app, id, mut other) = opened("autosave", &imap, &smtp);
+    app.s.run("mail.new", &json!({"account": id})).unwrap();
+    app.s.run("compose.update", &json!({"to": "ann@studio.example", "subject": "Plans on its own", "body": "One"})).unwrap();
+    app.s.tick();
+    for body in ["One", "One two", "One two three", "One two three four"] {
+        saved_on_its_own(&mut app, body);
+    }
+    app.settle(3);
+    let held = other.messages("Drafts");
+    assert_eq!(drafts(&mut other), ["Plans on its own"], "one copy: {held:?}");
+    assert!(!held.iter().any(|m| m.flags.iter().any(|f| f == "\\Deleted")), "none left marked deleted (UIDPLUS): {held:?}");
+    let text = other.newest_text("Drafts");
+    assert!(text.contains("One two three four"), "the newest: {text}");
+    assert!(!app.s.notices.iter().any(|n| n.text.contains("Draft saved") || n.text.contains("draft")), "said nothing: {:?}", app.s.notices);
+    assert!(app.s.compose.as_ref().is_some_and(|c| c.saved_at.is_some()), "when, for the message to say");
+
+    // Offline: saved on this computer each time, quietly; online again, one copy, the newest.
+    app.s.run("mail.workOffline", &json!({"on": true})).unwrap();
+    app.settle(2);
+    for body in ["Offline five", "Offline five six"] {
+        saved_on_its_own(&mut app, body);
+    }
+    assert!(!app.s.notices.iter().any(|n| n.text.contains("draft")), "said nothing offline: {:?}", app.s.notices);
+    app.s.run("mail.workOffline", &json!({"on": false})).unwrap();
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while !other.newest_text("Drafts").contains("Offline five six") {
+        assert!(std::time::Instant::now() < end, "the draft saved offline never got to Drafts");
+        app.settle(1);
+    }
+    app.settle(5);
+    assert_eq!(drafts(&mut other), ["Plans on its own"], "still one copy");
 }

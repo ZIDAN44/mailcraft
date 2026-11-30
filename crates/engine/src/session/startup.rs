@@ -33,6 +33,7 @@ impl Session {
             composes: Vec::new(),
             sent_away: Vec::new(),
             saving: Vec::new(),
+            quiet_saves: HashSet::new(),
             drafted: writing::DraftedMemo::default(),
             prefs: Prefs::default(),
             mail_words: pim::invite::MailWords::default(),

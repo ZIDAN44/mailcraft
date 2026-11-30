@@ -61,7 +61,7 @@ pub use security::{
 };
 pub use send_receive::{SendReceive, TransferRow};
 pub use updates::{UpdateCheck, newer_release};
-pub use writing::{Compose, Drafted, Quote, Reactions, SendBlock, SendCheck, UNDO_SEND_MAX, UndoHold, signature_parts};
+pub use writing::{AutoSave, Compose, Drafted, Quote, Reactions, SAVE_DRAFTS_MAX, SendBlock, SendCheck, UNDO_SEND_MAX, UndoHold, signature_parts};
 // The message list's arrangement and rows, named here as before.
 #[cfg(test)]
 pub(crate) use mailboxes::arrange_list;
@@ -312,6 +312,9 @@ pub struct Session {
     /// held here, out of sight, until the server or this computer has kept the draft
     /// ([`Event::DraftSaved`]), and given back to be written if neither could.
     pub saving: Vec<Compose>,
+    /// The accounts whose last draft save to end was one made on its own (issue #327): where
+    /// that draft went ([`Event::DraftNotice`]) isn't said, as the message says it was saved.
+    pub(crate) quiet_saves: HashSet<String>,
     /// The messages a draft answers or forwards, as last found ([`Session::drafted`]).
     pub(crate) drafted: writing::DraftedMemo,
     pub prefs: Prefs,

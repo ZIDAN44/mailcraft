@@ -2321,3 +2321,6 @@ count	occurrences	次
 	Reset column widths	重置列宽
 	{column}, sorted ascending	{column}，升序
 	{column}, sorted descending	{column}，降序
+	Saved {time}	已于 {time} 保存
+	Save drafts as you write	撰写时保存草稿
+	A message being written is saved in Drafts this often while it changes	正在撰写的邮件在有改动时按此频率保存到草稿

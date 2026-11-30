@@ -2320,3 +2320,6 @@ count	occurrences	مرات
 	Reset column widths	إعادة تعيين عرض الأعمدة
 	{column}, sorted ascending	{column}، مرتب تصاعديًا
 	{column}, sorted descending	{column}، مرتب تنازليًا
+	Saved {time}	حُفظت {time}
+	Save drafts as you write	حفظ المسودات أثناء الكتابة
+	A message being written is saved in Drafts this often while it changes	تُحفظ الرسالة قيد الكتابة في المسودات بهذا التواتر ما دامت تتغير

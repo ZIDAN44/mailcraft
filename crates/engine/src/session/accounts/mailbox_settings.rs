@@ -189,6 +189,7 @@ fn event_account(e: &Event) -> Option<&str> {
         | Event::SentCopyNotKept { account, .. }
         | Event::SendFailed { account, .. }
         | Event::DraftSaved { account, .. }
+        | Event::DraftNotice { account, .. }
         | Event::Queued { account, .. }
         | Event::OpFailed { account, .. }
         | Event::DavSynced { account, .. }

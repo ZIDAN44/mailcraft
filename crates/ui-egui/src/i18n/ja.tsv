@@ -2312,3 +2312,6 @@ count	occurrences	回
 	Reset column widths	列の幅を元に戻す
 	{column}, sorted ascending	{column}、昇順
 	{column}, sorted descending	{column}、降順
+	Saved {time}	{time} に保存
+	Save drafts as you write	作成中に下書きを保存する
+	A message being written is saved in Drafts this often while it changes	作成中のメッセージは、変更がある間この間隔で下書きに保存されます

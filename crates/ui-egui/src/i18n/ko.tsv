@@ -2315,3 +2315,6 @@ count	occurrences	회
 	Reset column widths	열 너비 초기화
 	{column}, sorted ascending	{column}, 오름차순
 	{column}, sorted descending	{column}, 내림차순
+	Saved {time}	{time}에 저장됨
+	Save drafts as you write	작성하는 동안 임시 보관함에 저장
+	A message being written is saved in Drafts this often while it changes	작성 중인 메시지는 바뀌는 동안 이 간격으로 임시 보관함에 저장됩니다

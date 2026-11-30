@@ -2315,3 +2315,6 @@ count	occurrences	ripetizioni
 	Reset column widths	Ripristina la larghezza delle colonne
 	{column}, sorted ascending	{column}, ordine crescente
 	{column}, sorted descending	{column}, ordine decrescente
+	Saved {time}	Salvata {time}
+	Save drafts as you write	Salva le bozze mentre scrivi
+	A message being written is saved in Drafts this often while it changes	Un messaggio in scrittura viene salvato in Bozze con questa frequenza finché cambia

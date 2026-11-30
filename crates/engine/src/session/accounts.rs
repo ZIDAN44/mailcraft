@@ -428,6 +428,7 @@ impl Session {
         for c in self.compose.iter_mut().chain(self.composes.iter_mut()).filter(|c| c.account == id) {
             (c.draft, c.source, c.sending) = (None, None, false);
             (c.on_its_way, c.saves, c.saved_as, c.error) = (None, 0, None, None);
+            (c.saved_at, c.autosave, c.unlisted) = (None, AutoSave::default(), false);
             c.draft_id.clear();
         }
         // Nor is one of its messages still being signed sent on from another account.

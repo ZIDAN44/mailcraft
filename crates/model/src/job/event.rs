@@ -307,6 +307,13 @@ pub enum Event {
         account: String,
         message: String,
     },
+    /// Where a draft whose save just ended ([`Event::DraftSaved`]) went when not to Drafts: kept
+    /// on this computer, and why. Said as a notice, unless the session saved that draft on its
+    /// own while it was being written (issue #327), when the message says it was saved.
+    DraftNotice {
+        account: String,
+        message: String,
+    },
     /// What the server found for a [`Job::SearchServer`]: the messages, now in their folders'
     /// lists, or why it couldn't search. Sent as they're found (more to come until `done`).
     ServerSearched {

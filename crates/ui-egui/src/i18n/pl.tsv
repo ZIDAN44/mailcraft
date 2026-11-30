@@ -2329,3 +2329,6 @@ count	occurrences	wystąpieniach
 	Reset column widths	Przywróć szerokość kolumn
 	{column}, sorted ascending	{column}, sortowanie rosnąco
 	{column}, sorted descending	{column}, sortowanie malejąco
+	Saved {time}	Zapisano {time}
+	Save drafts as you write	Zapisuj wersje robocze podczas pisania
+	A message being written is saved in Drafts this often while it changes	Pisana wiadomość jest zapisywana w Wersjach roboczych tak często, dopóki się zmienia

@@ -2311,3 +2311,6 @@ count	occurrences	פעמים
 	Reset column widths	איפוס רוחב העמודות
 	{column}, sorted ascending	{column}, ממוין בסדר עולה
 	{column}, sorted descending	{column}, ממוין בסדר יורד
+	Saved {time}	נשמר {time}
+	Save drafts as you write	שמירת טיוטות בזמן הכתיבה
+	A message being written is saved in Drafts this often while it changes	הודעה שנכתבת נשמרת בטיוטות בתדירות זו כל עוד היא משתנה
