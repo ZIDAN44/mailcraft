@@ -490,6 +490,24 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   server that holds only 3.0 may refuse one asked for in 4.0 (RFC 6352), which hasn't been tried
   on each.
 
+### 39. Drawn by the processor: costly frames
+
+- **Impact:** On a Windows PC where DirectX 12 offers no graphics card (no driver from the card's
+  maker, a card too old for DirectX 12, Remote Desktop), Windows' software renderer draws the
+  window, and each frame keeps every core of the processor busy for a tenth of a second or more:
+  moving the pointer over the window or dragging it uses the whole processor, and dragging
+  stutters (#168). An idle window draws a frame every 20 seconds, each costing up to a few
+  seconds of processor time spread over its cores.
+- **Workaround:** Install the graphics card maker's driver; `mailcraft.log` names the display
+  drivers Windows has when this happens. Over Remote Desktop, the policy *Use hardware graphics
+  adapters for all Remote Desktop Services sessions* lets the session use the card.
+- **Cause:** The software renderer spreads each frame over all the cores yet gains little from
+  them: a 1600 × 1000 fill takes 164 ms on one core and 76 ms on 32, using 14 times the processor
+  time. egui draws the whole window for each frame, and draws one for every pointer move and
+  window move (storytold/egui's `egui-winit`). Vulkan isn't tried instead: a card with a Vulkan
+  driver has a DirectX 12 one that MailCraft draws with, and on PCs without a graphics card,
+  starting Vulkan (with OpenGL) kept the window from opening (`apps/mailcraft/src/window/graphics.rs`).
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.

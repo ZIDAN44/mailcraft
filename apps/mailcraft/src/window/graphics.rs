@@ -8,6 +8,15 @@
 //! window never opened: the process stayed in the background holding the data files, so later
 //! launches were told another copy had them open. DirectX 12 works there through WARP.
 //!
+//! Drawing with WARP costs the processor dearly (each frame keeps every core busy for a tenth of a
+//! second or more, issue #168), so when DirectX 12 offers nothing else the log names the display
+//! drivers Windows has ([`software_why`]): Windows' own basic driver, or a card whose driver has
+//! no DirectX 12 wgpu takes (resource binding tier 2 and feature level 11_0 at least). Vulkan
+//! isn't tried then: the cards whose makers ship a Vulkan driver for Windows (NVIDIA's from
+//! Kepler, AMD's from GCN, Intel's from Skylake) have a DirectX 12 one wgpu takes, and on PCs
+//! without one, starting Vulkan (with OpenGL) loaded leftover and overlay drivers and kept the
+//! window from opening (above).
+//!
 //! `WGPU_BACKEND` still chooses the backends (and then wgpu picks the adapter, as before),
 //! `WGPU_POWER_PREF=low` puts an integrated GPU before a discrete one (`high` the other way), and
 //! `WGPU_FORCE_FALLBACK_ADAPTER=1` draws with WARP, as a PC without a GPU does. The shaders are
@@ -99,6 +108,49 @@ pub fn windows_build() -> Option<u32> {
 #[cfg(not(windows))]
 pub fn windows_build() -> Option<u32> {
     None
+}
+
+/// The most display drivers [`display_drivers`] names.
+pub const DRIVERS_MAX: usize = 16;
+
+/// The display drivers Windows has installed, by name and version, from the registry's display
+/// device class (a card taken out without being uninstalled can still be there). Read only when
+/// DirectX 12 offers no graphics card, for the log ([`software_why`]).
+#[cfg(windows)]
+pub fn display_drivers() -> Vec<(String, String)> {
+    use winsafe::{HKEY, RegistryValue, co};
+    const DISPLAY_CLASS: &str = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+    let Ok(class) = HKEY::LOCAL_MACHINE.RegOpenKeyEx(Some(DISPLAY_CLASS), co::REG_OPTION::default(), co::KEY::READ) else { return Vec::new() };
+    let Ok(keys) = class.RegEnumKeyEx() else { return Vec::new() };
+    let text = |key: &str, value: &str| match class.RegGetValue(Some(key), Some(value), co::RRF::RT_ANY) {
+        Ok(RegistryValue::Sz(t)) => Some(t.trim().to_string()).filter(|t| !t.is_empty()),
+        _ => None,
+    };
+    // Each driver's key is numbered (0000, 0001…); the others (Configuration, Properties) name none.
+    keys.filter_map(Result::ok)
+        .filter_map(|k| text(&k, "DriverDesc").map(|name| (name, text(&k, "DriverVersion").unwrap_or_default())))
+        .take(DRIVERS_MAX)
+        .collect()
+}
+
+#[cfg(not(windows))]
+pub fn display_drivers() -> Vec<(String, String)> {
+    Vec::new()
+}
+
+/// What the log says when DirectX 12 offered WARP alone (not asked for): the window is drawn by
+/// the processor, at a cost, and which display drivers Windows has, so the reason can be told:
+/// Windows' own basic driver (the card's maker's isn't installed), or a card whose driver has no
+/// DirectX 12 that wgpu can draw with (issue #168: a PC with a graphics card of its own drew with
+/// WARP, and the log couldn't say why).
+pub fn software_why(drivers: &[(String, String)]) -> String {
+    let listed: Vec<String> =
+        drivers.iter().map(|(name, version)| if version.is_empty() { format!("{name:?}") } else { format!("{name:?} (driver {version})") }).collect();
+    let listed = if listed.is_empty() { "none listed".to_string() } else { listed.join(", ") };
+    format!(
+        "DirectX 12 offered no graphics card, so the processor draws the window, each frame taking it far longer than a graphics card \
+         would; Windows' display drivers: {listed}"
+    )
 }
 
 /// The adapter to draw with, by its place in `found`: the best-ranked one that can draw to the
@@ -258,6 +310,9 @@ fn windows_setup(options: &mut eframe::NativeOptions, backends: Option<wgpu::Bac
         if let Some(c) = found.get(at) {
             let how = if c.device == DeviceType::Cpu { " (software: drawn by the processor)" } else { "" };
             log::info!("graphics: drawing with {:?}{how}", c.name);
+            if c.device == DeviceType::Cpu && !software {
+                log::warn!("graphics: {}", software_why(&display_drivers()));
+            }
         }
         Ok(chosen)
     }));
@@ -343,6 +398,22 @@ mod tests {
             n.draws = false;
         }
         assert_eq!(choose(&weak, PowerPreference::None, false), Ok(2));
+    }
+
+    /// DirectX 12 offering WARP alone, the log names the display drivers Windows has (issue
+    /// #168: a PC with a graphics card of its own drew with WARP, and the log couldn't say why).
+    #[test]
+    fn drawing_in_software_names_the_display_drivers() {
+        let drivers =
+            [("NVIDIA GeForce GTX 580".to_string(), "23.21.13.9135".to_string()), ("Microsoft Basic Display Adapter".to_string(), String::new())];
+        let said = software_why(&drivers);
+        assert!(said.contains("processor draws"), "{said}");
+        assert!(said.contains("\"NVIDIA GeForce GTX 580\" (driver 23.21.13.9135)"), "{said}");
+        assert!(said.contains("\"Microsoft Basic Display Adapter\"") && !said.contains("(driver )"), "{said}");
+        assert!(software_why(&[]).contains("none listed"));
+        // Read from this computer's registry: at most a few, each named.
+        let here = display_drivers();
+        assert!(here.len() <= DRIVERS_MAX && here.iter().all(|(name, _)| !name.is_empty()), "{here:?}");
     }
 
     /// Nothing that can draw: an error naming what was found, for the message box.
