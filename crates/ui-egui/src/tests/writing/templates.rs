@@ -65,7 +65,11 @@ fn a_new_template_starts_from_what_is_selected() {
     assert!(a.ui.dialog.as_ref().is_some_and(crate::Dialog::for_compose), "over the message");
     let size = windows::layout::SIZE.with(std::cell::Cell::get);
     let texts = drawn_strings(&ctx, &mut a, size);
-    assert!(has(&texts, "My templates") && has(&texts, "Title") && has(&texts, "A template needs a title."), "{texts:?}");
+    assert!(has(&texts, "My templates") && has(&texts, "Title"), "{texts:?}");
+    // No title yet is no mistake: nothing said, Save off until there is one.
+    assert!(!texts.iter().any(|t| t.starts_with("A template needs") || t.starts_with("Another template")), "{texts:?}");
+    let save = named(&ctx, &mut a, size).into_iter().find(|n| n.label.as_deref() == Some("Save")).expect("Save");
+    assert!(save.disabled, "Save off without a title");
     if let Some(crate::Dialog::Templates(f)) = a.ui.dialog.as_mut() {
         f.title = "Greeting".into();
     }
@@ -81,8 +85,12 @@ fn a_new_template_starts_from_what_is_selected() {
     if let Some(crate::Dialog::Templates(f)) = a.ui.dialog.as_mut() {
         (f.title, f.compose.body) = ("bank details".into(), "Again".into());
     }
-    let texts = drawn_strings(&ctx, &mut a, size);
-    assert!(has(&texts, "Another template has that title."), "{texts:?}");
+    // Said under the Title box, between it and the Text label (it was under the text, docs/
+    // interface.md: an error goes under its field).
+    let drawn = drawn_text(&ctx, &mut a, size);
+    let at = |text: &str| drawn.iter().find(|d| d.text == text).map(|d| d.rect).unwrap_or_else(|| panic!("{text} drawn"));
+    let (title, error, text) = (at("Title"), at("Another template has that title."), at("Text"));
+    assert!(title.max.y < error.min.y && error.max.y < text.min.y, "Title {title:?}, the error {error:?}, Text {text:?}");
 }
 
 /// An organisation's templates (#245) are in the menu first, to put in as the person's are, and
@@ -104,5 +112,5 @@ fn an_organisations_templates_are_listed_not_edited() {
     let Some(crate::Dialog::Templates(f)) = a.ui.dialog.as_mut() else { panic!("the dialog") };
     assert_eq!(f.titles, ["Bank details", "Directions"], "the person's alone");
     (f.title, f.compose.body) = ("data protection".into(), "Mine".into());
-    assert!(f.problem().is_some_and(|p| p.contains("Another template")));
+    assert!(f.title_problem().is_some_and(|p| p.contains("Another template")));
 }

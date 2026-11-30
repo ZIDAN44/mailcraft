@@ -2331,8 +2331,6 @@ count	occurrences	مرات
 	New template	قالب جديد
 	Template	القالب
 	Title	العنوان
-	A template needs a title.	يحتاج القالب إلى عنوان.
-	A template needs some text.	يحتاج القالب إلى نص.
 	Another template has that title.	يحمل قالب آخر هذا العنوان.
 	Write the template's text, or paste it…	اكتب نص القالب أو الصقه…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	يُنسَّق كما في الرسالة: يُحتفظ بالخط العريض والألوان والقوائم والروابط، ولا يُحتفظ بالصور

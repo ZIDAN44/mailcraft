@@ -2340,8 +2340,6 @@ count	occurrences	wystąpieniach
 	New template	Nowy szablon
 	Template	Szablon
 	Title	Tytuł
-	A template needs a title.	Szablon musi mieć tytuł.
-	A template needs some text.	Szablon musi zawierać tekst.
 	Another template has that title.	Inny szablon ma już ten tytuł.
 	Write the template's text, or paste it…	Wpisz tekst szablonu lub go wklej…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Formatowanie jak w wiadomości: pogrubienie, kolory, listy i łącza zostają, obrazy nie

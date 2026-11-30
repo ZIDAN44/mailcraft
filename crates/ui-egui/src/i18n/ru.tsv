@@ -2340,8 +2340,6 @@ count	occurrences	повторений
 	New template	Новый шаблон
 	Template	Шаблон
 	Title	Название
-	A template needs a title.	У шаблона должно быть название.
-	A template needs some text.	В шаблоне должен быть текст.
 	Another template has that title.	Другой шаблон уже так называется.
 	Write the template's text, or paste it…	Напишите текст шаблона или вставьте его…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Форматируется как в сообщении: полужирный, цвета, списки и ссылки сохраняются, изображения — нет

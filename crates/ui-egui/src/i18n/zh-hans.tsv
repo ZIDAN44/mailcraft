@@ -2332,8 +2332,6 @@ count	occurrences	次
 	New template	新建模板
 	Template	模板
 	Title	标题
-	A template needs a title.	模板需要标题。
-	A template needs some text.	模板需要正文。
 	Another template has that title.	另一个模板已使用此标题。
 	Write the template's text, or paste it…	输入或粘贴模板正文…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	格式与邮件中相同：保留粗体、颜色、列表和链接，不保留图片

@@ -2335,8 +2335,6 @@ count	occurrences	次
 	New template	新增範本
 	Template	範本
 	Title	標題
-	A template needs a title.	範本需要標題。
-	A template needs some text.	範本需要內文。
 	Another template has that title.	另一個範本已使用此標題。
 	Write the template's text, or paste it…	輸入或貼上範本內文…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	格式與郵件中相同：保留粗體、色彩、清單和連結，不保留圖片

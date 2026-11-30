@@ -2327,8 +2327,6 @@ count	occurrences	kez
 	New template	Yeni şablon
 	Template	Şablon
 	Title	Başlık
-	A template needs a title.	Şablonun bir başlığı olmalı.
-	A template needs some text.	Şablonun bir metni olmalı.
 	Another template has that title.	Başka bir şablonun başlığı bu.
 	Write the template's text, or paste it…	Şablonun metnini yazın veya yapıştırın…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Bir iletideki gibi biçimlendirilir: kalın yazı, renkler, listeler ve bağlantılar korunur, resimler korunmaz

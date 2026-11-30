@@ -2327,8 +2327,6 @@ count	occurrences	előfordulás
 	New template	Új sablon
 	Template	Sablon
 	Title	Cím
-	A template needs a title.	A sablonnak cím kell.
-	A template needs some text.	A sablonnak szöveg kell.
 	Another template has that title.	Egy másik sablonnak is ez a címe.
 	Write the template's text, or paste it…	Írja be vagy illessze be a sablon szövegét…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Úgy formázható, mint egy üzenet: a félkövér, a színek, a listák és a hivatkozások megmaradnak, a képek nem

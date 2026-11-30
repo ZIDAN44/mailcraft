@@ -2327,8 +2327,6 @@ count	occurrences	occurrences
 	New template	Nouveau modèle
 	Template	Modèle
 	Title	Titre
-	A template needs a title.	Un modèle a besoin d’un titre.
-	A template needs some text.	Un modèle a besoin d’un texte.
 	Another template has that title.	Un autre modèle porte ce titre.
 	Write the template's text, or paste it…	Écrivez le texte du modèle ou collez-le…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Mis en forme comme dans un message : le gras, les couleurs, les listes et les liens sont conservés, pas les images

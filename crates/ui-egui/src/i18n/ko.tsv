@@ -2326,8 +2326,6 @@ count	occurrences	회
 	New template	새 템플릿
 	Template	템플릿
 	Title	제목
-	A template needs a title.	템플릿에는 제목이 있어야 합니다.
-	A template needs some text.	템플릿에는 내용이 있어야 합니다.
 	Another template has that title.	다른 템플릿에 같은 제목이 있습니다.
 	Write the template's text, or paste it…	템플릿 내용을 입력하거나 붙여 넣으세요…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	메시지처럼 서식을 지정합니다. 굵게, 색, 목록, 링크는 유지되고 그림은 유지되지 않습니다
