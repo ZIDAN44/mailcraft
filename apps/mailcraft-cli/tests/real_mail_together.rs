@@ -20,6 +20,10 @@ mod servers;
 #[path = "real_mail_together/follow_up.rs"]
 mod follow_up;
 
+/// A draft saved again while offline stays one (found with issue #327).
+#[path = "real_mail_together/drafts.rs"]
+mod drafts;
+
 use std::time::{Duration, Instant};
 
 use mailcraft_engine::Session;

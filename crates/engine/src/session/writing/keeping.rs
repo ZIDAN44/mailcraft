@@ -265,8 +265,13 @@ impl Session {
             None => return Err(CmdError::Failed("this account has no Drafts folder".into())),
         };
         // While its save is on its way, kept as the same draft (its Message-ID), so the server ends
-        // up with one copy of it, the newer (#53).
-        let (raw, _, mid) = match c.on_its_way.as_ref().map(|_| c.draft_id.clone()).filter(|id| !id.is_empty()) {
+        // up with one copy of it, the newer (#53). So too once saved with no copy of it known on
+        // the server: kept on this computer (offline, or the server out of reach), or not listed
+        // yet, it's found and replaced by its Message-ID (found with #327: each save offline
+        // was another draft, and the next connection filed them all in Drafts).
+        let server = account.is_some_and(|a| !a.is_local());
+        let same = c.on_its_way.is_some() || (server && self.saved_copy(c).is_none());
+        let (raw, _, mid) = match Some(c.draft_id.clone()).filter(|id| same && !id.is_empty()) {
             Some(id) => self.compose_bytes_as(c, &d, id)?,
             None => self.compose_bytes_with_id(c, &d)?,
         };

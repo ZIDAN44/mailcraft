@@ -1,5 +1,7 @@
 use super::*;
 
+mod offline;
+
 /// The draft in Drafts with `subject`.
 fn draft_key(s: &mut Session, subject: &str) -> mailcraft_model::MessageKey {
     s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
