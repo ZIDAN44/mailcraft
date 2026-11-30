@@ -51,6 +51,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 
 ### Fixed
 
+- MailCraft set to start in the notification area comes up when a data file can't be opened as it starts (one held by another program, or damaged), saying so with **Continue** (#260): it waited for **Continue** with its window hidden and no icon in the notification area, and only Task Manager could end it.
 - A file whose size is a multiple of three bytes is saved and opened as it was sent when a mail gateway wrote its footer ("Scanned by …") after it in the message (#260): the footer's letters were still added to the end of the file (only a file of another size was saved right in 0.43.0), and Word said the document couldn't be opened. Tried with Dovecot (IMAP and POP3) and Stalwart.
 - Typing in a message written in a window of its own no longer draws the main window again with each key, which made fast typing there lag a little on Linux (#287): each window of its own (a message being written, a message opened, its source) is now drawn by itself.
 - On Windows, a new mail notification plays the sound chosen for **New Mail Notification** in Windows' sound settings, and a reminder the one chosen for **Calendar Reminder** (#308): Windows played its own sound for them whatever was chosen. **(None)** chosen there makes them silent.
