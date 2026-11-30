@@ -30,6 +30,33 @@ fn peoples_rows_have_room() {
     assert!(y("Jun Watanabe") - y("Ana Lima") >= 52.0 + 20.0, "a row and a letter's heading apart");
 }
 
+/// Issue #324: a person's details show what the contact form has: the department with the job
+/// title and company, web pages as links with their kind, the IM address, the anniversary, the
+/// nickname and profession, each lined up with the rows above and saying what it is.
+#[test]
+fn a_persons_details_show_the_contact_forms_fields() {
+    let (mut a, ctx) = settled("people-details", "people");
+    let uid = "zoe@sample.mailcraft";
+    let more = json!({"uid": uid, "department": "Story", "nickname": "Zo", "profession": "Producer", "anniversary": "2010-06-05",
+        "webPages": [{"value": "https://zoe.example", "kind": "home"}], "ims": ["xmpp:zoe@chat.example"]});
+    a.session.run("contact.update", &more).unwrap();
+    a.ui.person = Some(uid.into());
+    frame(&ctx, &mut a, vec![]);
+    let texts = drawn_text(&ctx, &mut a, SIZE);
+    // The one in the details (the side list names the address too), the rightmost.
+    let at = |s: &str| {
+        texts.iter().filter(|d| d.text == s).map(|d| d.rect).max_by(|x, y| x.left().total_cmp(&y.left())).unwrap_or_else(|| panic!("{s} isn't drawn"))
+    };
+    at("Director · Story · Studio Lantern");
+    for (value, what) in [("https://zoe.example", "Home"), ("xmpp:zoe@chat.example", "IM address"), ("Zo", "Nickname"), ("Producer", "Profession")] {
+        let v = at(value);
+        // What it is, on its line after it (the ribbon has a Home too).
+        let said = texts.iter().any(|d| d.text == what && (d.rect.center().y - v.center().y).abs() < 4.0 && d.rect.left() > v.right());
+        assert!(said, "{what} after {value}");
+        assert!((v.left() - at("zoe@studio.example").left()).abs() < 1.0, "{value} lined up with the address");
+    }
+}
+
 /// C13: hiding what's done has one place, the side pane's Active tasks (a row across it); the
 /// ribbon's Hide completed is gone; a priority is drawn, not a "!".
 #[test]

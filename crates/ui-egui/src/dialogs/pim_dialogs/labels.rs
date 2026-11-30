@@ -42,10 +42,21 @@ pub(crate) const ICON_FORM_LABELS: [&str; 25] = [
     "Until",
     "Message",
 ];
-pub(crate) const CONTACT_FORM_LABELS: [&str; 18] = [
-    "Name",
+pub(crate) const CONTACT_FORM_LABELS: [&str; 29] = [
+    "Full name",
+    "Prefix",
+    "First name",
+    "Middle name",
+    "Last name",
+    "Suffix",
+    "Nickname",
     "Company",
+    "Department",
     "Job title",
+    "Profession",
+    "Web page",
+    "IM address",
+    "Anniversary",
     "Email",
     "Email 2",
     "Email 3",

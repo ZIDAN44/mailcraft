@@ -338,7 +338,7 @@ pub struct UiState {
     /// PDF is made.
     pub(crate) paper_asked: bool,
     /// The person whose card is shown (uid).
-    pub(crate) person: Option<String>,
+    pub person: Option<String>,
     /// What People, Tasks and Notes list, as last made (see `shown`).
     pub(crate) shown: shown::Shown,
     /// The invitation in the open message, worked out once per message and calendar change, with

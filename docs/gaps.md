@@ -473,6 +473,23 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** MailCraft reads the files MIME carries (RFC 2045–2049); uuencode came before MIME
   and has no header to find it by.
 
+### 38. A contact's details: what isn't done yet
+
+- **Impact:** On an Exchange account (EWS or Microsoft 365), a contact's middle name, prefix,
+  suffix, nickname, department, profession, web pages, IM addresses and anniversary aren't read
+  from the server or sent to it: what's typed there stays on this computer until the contact
+  changes on the server (#324). A `.pst` file gives Outlook a contact's name parts and department,
+  but keeps its nickname, profession, IM addresses and anniversary (and web pages past the first)
+  in MailCraft's own text, which MailCraft reads back. A contact's categories, time zone and
+  related people are kept and printed, not edited. Nextcloud gives a vCard 4.0 card as 3.0, so one
+  saved here goes back as 3.0, in Nextcloud's conversion.
+- **Workaround:** Edit those details of an Exchange contact in Outlook or Outlook on the web.
+- **Cause:** Exchange's contacts are read and written field by field, and these fields aren't
+  among them yet (EWS has no prefix field to write). People has no **Categorize** for contacts.
+  MailCraft asks a CardDAV server for its cards without saying which vCard version it wants: a
+  server that holds only 3.0 may refuse one asked for in 4.0 (RFC 6352), which hasn't been tried
+  on each.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.

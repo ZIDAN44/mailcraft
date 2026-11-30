@@ -72,6 +72,16 @@ pub(crate) fn commands(app: &mut MailApp, args: &[String]) {
             "ui.openTask" => {
                 app.ui.dialog = mailcraft_ui_egui::Dialog::open_task(&app.session, p.get("uid").and_then(|v| v.as_str()).unwrap_or_default());
             }
+            // A contact's form, by its uid (`{"uid": …}`).
+            "ui.openContact" => {
+                let uid = p.get("uid").and_then(|v| v.as_str()).unwrap_or_default();
+                app.ui.dialog = app.session.find_person(uid).map(|x| mailcraft_ui_egui::Dialog::edit_contact(x.card));
+            }
+            // Someone's details in People, by their uid (`{"uid": …}`), as a click on them shows.
+            "ui.showPerson" => {
+                app.ui.person = p.get("uid").and_then(|v| v.as_str()).map(str::to_string);
+                app.run("view.module", serde_json::json!({"name": "people"}));
+            }
             // An event's form, by its uid (`{"uid": …}`): the whole of it, at its first start.
             "ui.openEvent" => {
                 let uid = p.get("uid").and_then(|v| v.as_str()).unwrap_or_default();

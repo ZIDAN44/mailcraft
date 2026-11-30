@@ -341,7 +341,12 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                 ui.add_space(10.0);
                 ui.vertical(|ui| {
                     ui.label(RichText::new(&name).font(theme::semibold(crate::sizes::TITLE)).color(t.text));
-                    let role = [c.title.as_str(), c.org.as_str()].iter().filter(|x| !x.is_empty()).copied().collect::<Vec<_>>().join(" · ");
+                    let role = [c.title.as_str(), c.department.as_str(), c.org.as_str()]
+                        .iter()
+                        .filter(|x| !x.is_empty())
+                        .copied()
+                        .collect::<Vec<_>>()
+                        .join(" · ");
                     if !role.is_empty() {
                         ui.label(RichText::new(role).color(t.dim));
                     }
@@ -407,8 +412,45 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                         .join("\n");
                 field(ui, &t, Icon::Location, &lines, kind);
             }
+            // Web pages open at a click, as a link in a message does (issue #324).
+            for page in c.urls() {
+                ui.horizontal(|ui| {
+                    let (r, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+                    icons::paint(ui.painter(), r, Icon::Link, t.accent);
+                    if ui.link(&page.value).clicked() {
+                        acts.push(Action::OpenUrl(page.value.clone()));
+                    }
+                    let kind = match page.kind.as_str() {
+                        "work" => tl!("Business"),
+                        "home" => tl!("Home"),
+                        _ => "",
+                    };
+                    if !kind.is_empty() {
+                        ui.label(RichText::new(kind).color(t.faint).small());
+                    }
+                });
+            }
+            for im in c.ims() {
+                field(ui, &t, Icon::Link, &im.value, tl!("IM address"));
+            }
             if !c.birthday.is_empty() {
                 field(ui, &t, Icon::Calendar, &birthday_shown(&c.birthday), tl!("Birthday"));
+            }
+            let anniversary = c.anniversary();
+            if !anniversary.is_empty() {
+                field(ui, &t, Icon::Calendar, &birthday_shown(&anniversary), tl!("Anniversary"));
+            }
+            // The rest of what the contact form has, each with what it is, lined up with the
+            // rows above (where there's no icon for it).
+            let categories = c.categories().join(", ");
+            for (label, value) in [("Nickname", c.nickname()), ("Profession", c.role()), ("Categories", categories)] {
+                if !value.is_empty() {
+                    ui.horizontal(|ui| {
+                        ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+                        ui.label(RichText::new(value).color(t.text));
+                        ui.label(RichText::new(tl!(label)).color(t.faint).small());
+                    });
+                }
             }
             if !c.note.is_empty() {
                 ui.add_space(10.0);
