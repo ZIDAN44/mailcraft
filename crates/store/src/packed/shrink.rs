@@ -32,6 +32,7 @@ use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 use mailcraft_model::job::{PACE_ONE, Work, compact_ms, next_pace};
+use redb::CompactionMode;
 
 use super::compact::{BIGGEST, Next, batch_after, compress, count};
 use super::*;
@@ -39,6 +40,11 @@ use crate::Shrunk;
 
 /// How long a data file is waited for to be let go of by whoever holds it.
 const TAKE_WAIT: Duration = Duration::from_secs(5);
+/// How the database compacts a data file in place: what it keeps moved to the front and the end
+/// cut off, its pages kept as they are (as before redb 5). Packing its part-filled pages too
+/// (`Maximum`) gave nothing back on mail, which is mostly in values bigger than a page: on an
+/// imported 1.1 GB file with a folder deleted, 4.6 MiB less given back and a slower compaction.
+pub(super) const COMPACTION: CompactionMode = CompactionMode::Balanced;
 /// The most keys a copy notes as written meanwhile: past it, so much changed that the copy is
 /// given up (and tried again later).
 const JOURNAL_MAX: usize = 200_000;
@@ -365,7 +371,7 @@ impl Packs {
         if let Some(hook) = lock(&self.compact_hook).as_ref() {
             hook()?;
         }
-        db.compact().map_err(other)?;
+        db.compact(COMPACTION).map_err(other)?;
         let took = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
         let moved = before.saturating_sub(fs::metadata(&path)?.len());
         let live = walk(&db.begin_read().map_err(disk)?, false)?.live;
