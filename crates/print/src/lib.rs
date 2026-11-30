@@ -94,7 +94,7 @@ enum Face<'a> {
 struct Font<'a> {
     /// The file, for shaping ([`shaping`]).
     data: &'a [u8],
-    shaper: shaping::Lazy<'a>,
+    shaper: shaping::Lazy,
     charmap: skrifa::charmap::Charmap<'a>,
     advances: skrifa::metrics::GlyphMetrics<'a>,
     metrics: skrifa::metrics::Metrics,

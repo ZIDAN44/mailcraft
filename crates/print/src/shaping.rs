@@ -12,29 +12,31 @@ pub(super) fn joins(c: char) -> bool {
     matches!(c, '\u{0600}'..='\u{074F}' | '\u{0750}'..='\u{077F}' | '\u{0860}'..='\u{08FF}' | '\u{FB50}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}')
 }
 
-/// A font as HarfRust shapes with it.
-pub(super) struct Shaper<'a> {
-    font: harfrust::FontRef<'a>,
-    data: harfrust::ShaperData,
+/// A font as HarfRust shapes with it: its own copy of the file (HarfRust's font holds its
+/// data, and keeps the lookups it has read with it, for every word after the first).
+pub(super) struct Shaper {
+    font: harfrust::Font,
 }
 
-impl<'a> Shaper<'a> {
-    fn new(data: &'a [u8]) -> Option<Shaper<'a>> {
-        let font = harfrust::FontRef::new(data).ok()?;
-        let data = harfrust::ShaperData::new(&font);
-        Some(Shaper { font, data })
+impl Shaper {
+    fn new(data: &[u8]) -> Option<Shaper> {
+        let font = harfrust::Font::new(data.to_vec(), 0)?;
+        Some(Shaper { font })
     }
 
     /// `logical` (letters in the order they're written) as glyphs drawn from the left, each with
-    /// the letter it starts.
+    /// the letter it starts; none when it can't be shaped (each letter is then drawn alone).
     fn shape(&self, logical: &str) -> Vec<(u16, char)> {
-        let mut buffer = harfrust::UnicodeBuffer::new();
+        let mut buffer = harfrust::Buffer::new();
         buffer.push_str(logical);
         buffer.set_direction(harfrust::Direction::RightToLeft);
         buffer.guess_segment_properties();
-        let shaper = self.data.shaper(&self.font).build();
-        let out = shaper.shape(buffer, harfrust::ShapeOptions::new());
-        out.glyph_infos()
+        let font = harfrust::ShaperFont::new(&self.font);
+        if harfrust::shape(&font, &mut buffer, harfrust::ShapeOptions::new()).is_err() || !buffer.allocation_successful() {
+            return Vec::new();
+        }
+        buffer
+            .glyph_infos()
             .iter()
             .filter_map(|g| {
                 let gid = u16::try_from(g.glyph_id).ok()?;
@@ -46,10 +48,10 @@ impl<'a> Shaper<'a> {
 }
 
 /// A font's shaper, made the first time it's wanted (most text has no letters that join).
-pub(super) type Lazy<'a> = OnceCell<Option<Shaper<'a>>>;
+pub(super) type Lazy = OnceCell<Option<Shaper>>;
 
-impl<'a> Font<'a> {
-    fn shaper(&self) -> Option<&Shaper<'a>> {
+impl Font<'_> {
+    fn shaper(&self) -> Option<&Shaper> {
         self.shaper.get_or_init(|| Shaper::new(self.data)).as_ref()
     }
 
