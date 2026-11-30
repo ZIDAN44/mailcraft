@@ -528,3 +528,19 @@ fn the_folders_copied_elsewhere_open_with_everything() {
         2
     );
 }
+
+/// A data file another copy of MailCraft has open is never set aside as damaged, whichever redb
+/// that copy was built with (`LockProtocolMismatch`: an older or newer generation of its lock), nor
+/// one whose repair was stopped or whose disk failed: only what isn't a data file is.
+#[test]
+fn only_a_damaged_data_file_is_set_aside() {
+    use redb::{DatabaseError, StorageError};
+    use std::io;
+    let damaged = crate::packed::open::damaged;
+    assert!(!damaged(&DatabaseError::DatabaseAlreadyOpen));
+    assert!(!damaged(&DatabaseError::LockProtocolMismatch), "open in an older or newer MailCraft");
+    assert!(!damaged(&DatabaseError::RepairAborted));
+    assert!(!damaged(&DatabaseError::Storage(StorageError::Io(io::Error::from(io::ErrorKind::PermissionDenied)))));
+    assert!(damaged(&DatabaseError::Storage(StorageError::Io(io::Error::from(io::ErrorKind::InvalidData)))));
+    assert!(damaged(&DatabaseError::Storage(StorageError::Corrupted("a page".into()))));
+}
