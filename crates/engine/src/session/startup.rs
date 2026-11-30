@@ -35,6 +35,7 @@ impl Session {
             saving: Vec::new(),
             quiet_saves: HashSet::new(),
             templates: Arc::default(),
+            templates_shown: Arc::default(),
             drafted: writing::DraftedMemo::default(),
             prefs: Prefs::default(),
             mail_words: pim::invite::MailWords::default(),
@@ -181,7 +182,10 @@ impl Session {
                 }
             }
             match store.load_doc::<Vec<Template>>(writing::TEMPLATES_DOC) {
-                Ok(t) => s.templates = Arc::new(writing::sound_templates(t)),
+                Ok(t) => {
+                    s.templates = Arc::new(writing::sound_templates(t));
+                    s.templates_changed();
+                }
                 Err(e) => {
                     // Kept as they are on the disk; changes to them can't be kept meanwhile.
                     log::warn!("the templates couldn't be read: {e}");

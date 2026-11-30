@@ -106,6 +106,15 @@ pub struct SignatureRule {
     pub replies: bool,
 }
 
+/// A template the organisation gives everyone (issue #327): its title, its text, and its look as
+/// HTML; it can't be changed or deleted in MailCraft.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct OrgTemplate {
+    pub title: String,
+    pub text: String,
+    pub html: String,
+}
+
 /// What's added under every message sent from the domain's accounts.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Disclaimer {
@@ -169,6 +178,8 @@ pub struct Profile {
     pub microsoft: Option<MicrosoftApp>,
     pub signature: Option<SignatureRule>,
     pub disclaimer: Option<Disclaimer>,
+    /// Templates for everyone (issue #327).
+    pub templates: Vec<OrgTemplate>,
 }
 
 /// An organisation's profile as read: the top, those for some domains, where it came from and
@@ -201,6 +212,8 @@ pub struct Effective {
     pub lookups: Lookups,
     pub autoconfig: Option<String>,
     pub microsoft: Option<MicrosoftApp>,
+    /// The templates of the top and of the profiles of the person's domains, each title once.
+    pub templates: Vec<OrgTemplate>,
     /// What of the settings MailCraft didn't take, said (filled in by the session).
     pub notes: Vec<String>,
     /// The locked settings as the settings write them (absent: not written), to check them
@@ -349,6 +362,12 @@ impl Organisation {
         }
         if all.iter().any(|p| p.only_organisation_domains == Some(true)) {
             e.allowed_domains = Some(self.domains());
+        }
+        // Templates: the top's, then those of the profiles of the person's domains.
+        for t in all.iter().flat_map(|p| &p.templates) {
+            if !e.templates.iter().any(|o| o.title.eq_ignore_ascii_case(&t.title)) {
+                e.templates.push(t.clone());
+            }
         }
         e
     }

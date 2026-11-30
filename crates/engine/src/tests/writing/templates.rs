@@ -116,3 +116,43 @@ fn templates_hold_what_they_should_and_no_more() {
     let mut s = Session::open(Some(store), mailcraft_model::dates::Clock::new(NOW, 0));
     assert_eq!(titles(&mut s), ["Ok"]);
 }
+
+/// Issue #327 with #245: an organisation's profile gives templates (the top's, then those of the
+/// profile for the person's domain), listed first, put into a message as the person's are, and
+/// neither changed nor deleted, nor their titles taken; what can't be read is said in File › Info.
+#[test]
+fn an_organisations_templates_are_given_and_kept_as_given() {
+    let profile = json!({
+        "templates": [
+            {"title": "Directions", "text": "Reception is on the ground floor."},
+            {"title": "Data protection", "html": "<p>See <b>our notice</b>.</p>"},
+            {"text": "no title"},
+            "not one"
+        ],
+        "profiles": [{"domains": ["fabrikam.example"], "templates": [{"title": "Fabrikam hours", "text": "9 to 5"}, {"title": "directions", "text": "theirs"}]}]
+    });
+    let o = crate::policy::Organisation::from_sources(vec![("test".into(), profile, true)]);
+    assert_eq!(o.top.templates.len(), 2);
+    assert!(o.ignored.iter().any(|i| i.contains("templates[2]")) && o.ignored.iter().any(|i| i.contains("templates[3]")), "{:?}", o.ignored);
+    let (mut s, _) = server_account("org-templates", json!({"email": "zoe@fabrikam.example", "password": "pw"}), &[("Drafts", FolderRole::Drafts)]);
+    s.run("templates.save", &json!({"title": "Mine", "text": "My own"})).unwrap();
+    s.set_organisation(o);
+    let list = s.run("templates.list", &json!({})).unwrap();
+    let shown: Vec<(String, bool)> =
+        list["templates"].as_array().unwrap().iter().map(|t| (t["title"].as_str().unwrap().to_string(), t["organisation"] == json!(true))).collect();
+    let want = [("Directions", true), ("Data protection", true), ("Fabrikam hours", true), ("Mine", false)];
+    assert_eq!(shown, want.map(|(t, o)| (t.to_string(), o)), "the top's, the domain's (a title once), then the person's");
+    // Not changed, deleted, nor its title taken.
+    assert!(matches!(s.run("templates.save", &json!({"title": "directions", "text": "x"})), Err(CmdError::Params(_))));
+    assert!(matches!(s.run("templates.save", &json!({"title": "Other", "text": "x", "was": "Directions"})), Err(CmdError::Params(_))));
+    assert!(matches!(s.run("templates.remove", &json!({"title": "Directions"})), Err(CmdError::Params(m)) if m.contains("organisation")));
+    // Put into a message, formatted.
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.insertTemplate", &json!({"title": "Data protection"})).unwrap();
+    let c = s.compose.clone().unwrap();
+    assert!(c.body.starts_with("See our notice."), "{}", c.body);
+    assert!(c.styles.style(5).bold);
+    // The profile gone: the person's alone.
+    s.set_organisation(crate::policy::Organisation::default());
+    assert_eq!(titles(&mut s), ["Mine"]);
+}

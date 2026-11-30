@@ -1,6 +1,7 @@
 //! The session: My templates (issue #327), as Outlook has them: pieces of text with a title,
 //! formatted as the message editor formats them, kept for the person on this computer and put
-//! into a message being written where its cursor is.
+//! into a message being written where its cursor is. An organisation's profile may give some
+//! (#245), listed first, which can't be changed here.
 //!
 //! Kept in `templates.json` as their text and, when formatted, their HTML (as signatures keep
 //! theirs), without pictures: a template is words to reuse, and pictures written into a file of
@@ -27,6 +28,9 @@ pub struct Template {
     pub text: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub html: String,
+    /// The organisation's (its profile's): it can't be changed or deleted here.
+    #[serde(skip)]
+    pub organisation: bool,
 }
 
 impl Template {
@@ -41,7 +45,7 @@ impl Template {
         }
         styles.fit(&text);
         let html = if styles.is_plain() { String::new() } else { rich::to_html(&text, &styles) };
-        Some(Template { title, text, html })
+        Some(Template { title, text, html, organisation: false })
     }
 
     /// Its text and look, to put into a message: from its HTML when it has one (pictures left
@@ -70,7 +74,7 @@ impl Template {
         if text.trim().is_empty() && html.trim().is_empty() {
             return None;
         }
-        Some(Template { title, text, html })
+        Some(Template { title, text, html, organisation: self.organisation })
     }
 }
 
@@ -112,27 +116,54 @@ pub(crate) fn sound_templates(read: Vec<Template>) -> Vec<Template> {
     let mut out: Vec<Template> = Vec::new();
     for t in read.into_iter().filter_map(Template::sound) {
         if out.len() < TEMPLATES_MAX && !out.iter().any(|o| o.title.eq_ignore_ascii_case(&t.title)) {
-            out.push(t);
+            out.push(Template { organisation: false, ..t });
         }
     }
     out
 }
 
 impl Session {
-    /// The person's templates, in their order.
+    /// The templates to pick from: the organisation's (its profile's, for the person's accounts'
+    /// domains), then the person's own, in their order, each title once.
     pub fn templates(&self) -> Arc<Vec<Template>> {
-        Arc::clone(&self.templates)
+        Arc::clone(&self.templates_shown)
     }
 
-    /// The template titled `title` (any case).
+    /// [`Session::templates`] made again, the person's or the organisation's having changed.
+    pub(crate) fn templates_changed(&mut self) {
+        let org: Vec<Template> = self
+            .org
+            .templates
+            .iter()
+            .filter_map(|t| Template { title: t.title.clone(), text: t.text.clone(), html: t.html.clone(), organisation: true }.sound())
+            .collect();
+        let mut all = org;
+        for t in self.templates.iter() {
+            if !all.iter().any(|o| o.title.eq_ignore_ascii_case(&t.title)) {
+                all.push(t.clone());
+            }
+        }
+        self.templates_shown = Arc::new(all);
+    }
+
+    /// The template titled `title` (any case), the organisation's first.
     pub fn template(&self, title: &str) -> Option<Template> {
         let title = template_title(title)?;
-        self.templates.iter().find(|t| t.title.eq_ignore_ascii_case(&title)).cloned()
+        self.templates_shown.iter().find(|t| t.title.eq_ignore_ascii_case(&title)).cloned()
+    }
+
+    /// Whether the organisation gives a template titled `title`: one of the person's can't take
+    /// its title, nor can it be changed.
+    fn organisations(&self, title: &str) -> bool {
+        self.templates_shown.iter().any(|t| t.organisation && t.title.eq_ignore_ascii_case(title.trim()))
     }
 
     /// Keep `t` among the person's templates: in the place of the one titled `was` (renamed), or
     /// of one with its title, else at the end. Renamed to another one's title, it's refused.
     pub fn set_template(&mut self, t: Template, was: Option<&str>) -> CmdResult {
+        if self.organisations(&t.title) || was.is_some_and(|w| self.organisations(w)) {
+            return Err(CmdError::Params("your organisation's template has that title, and can't be changed".into()));
+        }
         let at = |s: &Self, title: &str| s.templates.iter().position(|o| o.title.eq_ignore_ascii_case(title.trim()));
         let mine = was.and_then(|w| at(self, w));
         if mine.is_some() && at(self, &t.title).is_some_and(|other| Some(other) != mine) {
@@ -157,7 +188,8 @@ impl Session {
         let before = self.templates.len();
         Arc::make_mut(&mut self.templates).retain(|t| !t.title.eq_ignore_ascii_case(title.trim()));
         if self.templates.len() == before {
-            return Err(CmdError::Params("no template has that title".into()));
+            let why = if self.organisations(title) { "your organisation's template can't be deleted" } else { "no template has that title" };
+            return Err(CmdError::Params(why.into()));
         }
         self.save_templates()?;
         Ok(serde_json::json!({ "removed": title.trim() }))
@@ -177,8 +209,9 @@ impl Session {
         Ok(serde_json::json!({ "end": at.saturating_add(text.chars().count()) }))
     }
 
-    /// The person's templates written to the disk.
+    /// The person's templates written to the disk, and listed again.
     fn save_templates(&mut self) -> Result<(), CmdError> {
+        self.templates_changed();
         // What couldn't be read isn't written over.
         if self.docs_unread.contains(TEMPLATES_DOC) {
             return Err(CmdError::Failed("your templates couldn't be read, so changes to them can't be kept".into()));

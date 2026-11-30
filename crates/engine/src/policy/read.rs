@@ -18,7 +18,7 @@ const NAME_MAX: usize = 2048;
 const IGNORED_MAX: usize = 100;
 
 /// The keys a profile has: anything else is said as not read.
-const KEYS: [&str; 15] = [
+const KEYS: [&str; 16] = [
     "organisation",
     "logo",
     "contact",
@@ -31,6 +31,7 @@ const KEYS: [&str; 15] = [
     "accounts",
     "signature",
     "disclaimer",
+    "templates",
     "profiles",
     "domains",
     "default",
@@ -372,6 +373,9 @@ fn profile(o: &serde_json::Map<String, Value>, at: &str, ignored: &mut Vec<Strin
     if let Some(s) = o.get("signature") {
         p.signature = signature(s, &format!("{at}signature"), ignored);
     }
+    if let Some(t) = o.get("templates") {
+        p.templates = templates(t, &format!("{at}templates"), ignored);
+    }
     if let Some(d) = o.get("disclaimer") {
         match d.as_object() {
             Some(d) => {
@@ -387,6 +391,39 @@ fn profile(o: &serde_json::Map<String, Value>, at: &str, ignored: &mut Vec<Strin
         }
     }
     p
+}
+
+/// The most templates a profile gives, and the longest title.
+const TEMPLATES_MAX: usize = 200;
+const TEMPLATE_TITLE_MAX: usize = 200;
+
+/// A profile's templates (issue #327): a list of `{"title", "text", "html"}`, each with a title and
+/// some text; one that can't be read is said and left out.
+fn templates(v: &Value, at: &str, ignored: &mut Vec<String>) -> Vec<OrgTemplate> {
+    let Some(list) = v.as_array() else {
+        note(ignored, format!("{at}: not a list"));
+        return Vec::new();
+    };
+    if list.len() > TEMPLATES_MAX {
+        note(ignored, format!("{at}: more than {TEMPLATES_MAX}, the rest left out"));
+    }
+    let mut out = Vec::new();
+    for (i, t) in list.iter().take(TEMPLATES_MAX).enumerate() {
+        let here = format!("{at}[{i}]");
+        let Some(o) = t.as_object() else {
+            note(ignored, format!("{here}: not an object"));
+            continue;
+        };
+        let title = text(o.get("title"), &format!("{here}.title"), TEMPLATE_TITLE_MAX, ignored);
+        let body = text(o.get("text"), &format!("{here}.text"), TEXT_MAX, ignored).unwrap_or_default();
+        let html = text_html(o.get("html"), &format!("{here}.html"), ignored);
+        match title {
+            None => note(ignored, format!("{here}: no title")),
+            Some(_) if body.is_empty() && html.is_empty() => note(ignored, format!("{here}: no text")),
+            Some(title) => out.push(OrgTemplate { title, text: body, html }),
+        }
+    }
+    out
 }
 
 /// HTML as given, kept to [`TEXT_MAX`] characters (it's shown and sent as MailCraft cleans any).

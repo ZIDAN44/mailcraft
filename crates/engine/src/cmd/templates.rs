@@ -10,7 +10,11 @@ use super::*;
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("templates.list", "My templates", "Message › My templates", |s, _| {
-            let list: Vec<Value> = s.templates().iter().map(|t| json!({"title": t.title, "text": t.text, "formatted": !t.html.is_empty()})).collect();
+            let list: Vec<Value> = s
+                .templates()
+                .iter()
+                .map(|t| json!({"title": t.title, "text": t.text, "formatted": !t.html.is_empty(), "organisation": t.organisation}))
+                .collect();
             Ok(json!({ "templates": list }))
         }),
         CommandSpec::new("templates.save", "Save template", "Message › My templates", save_template).params(

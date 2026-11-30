@@ -222,7 +222,11 @@ fn signature_menu(ui: &mut Ui, c: &Compose, signatures: &[String], acts: &mut Ve
 /// templates to edit.
 fn template_menu(ui: &mut Ui, c: &Compose, templates: &[mailcraft_engine::Template], sel: &Range<usize>, ops: &mut Vec<Op>, acts: &mut Vec<Action>) {
     egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
-        for tm in templates {
+        for (i, tm) in templates.iter().enumerate() {
+            // The organisation's first, then a line, then the person's.
+            if i > 0 && templates.get(i - 1).is_some_and(|p| p.organisation) && !tm.organisation {
+                ui.separator();
+            }
             let first: String = tm.text.chars().take(200).collect();
             if ui.button(tm.title.as_str()).on_hover_text(first).clicked() {
                 let (text, styles) = tm.parts();
@@ -242,7 +246,7 @@ fn template_menu(ui: &mut Ui, c: &Compose, templates: &[mailcraft_engine::Templa
         acts.push(Action::Templates { new: true, text });
         ui.close();
     }
-    if ui.add_enabled(!templates.is_empty(), egui::Button::new(tl!("Edit templates…"))).clicked() {
+    if ui.add_enabled(templates.iter().any(|t| !t.organisation), egui::Button::new(tl!("Edit templates…"))).clicked() {
         acts.push(Action::Templates { new: false, text: None });
         ui.close();
     }

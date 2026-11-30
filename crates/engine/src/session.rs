@@ -429,6 +429,8 @@ pub struct Session {
     /// The person's templates, as kept (issue #327): shared with the window, which lists them in
     /// each message's ribbon, without a copy a frame.
     pub(crate) templates: Arc<Vec<Template>>,
+    /// The organisation's templates, then the person's ([`Session::templates`]).
+    pub(crate) templates_shown: Arc<Vec<Template>>,
     /// When mail was last moved (Unix seconds): its Undo waits for a server to have moved it.
     pub(crate) moved_at: i64,
     /// Mail moved or copied into a folder on this computer, waiting for its source (issue #82).

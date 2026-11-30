@@ -84,3 +84,25 @@ fn a_new_template_starts_from_what_is_selected() {
     let texts = drawn_strings(&ctx, &mut a, size);
     assert!(has(&texts, "Another template has that title."), "{texts:?}");
 }
+
+/// An organisation's templates (#245) are in the menu first, to put in as the person's are, and
+/// not in the dialog that edits the person's, whose titles can't be theirs.
+#[test]
+fn an_organisations_templates_are_listed_not_edited() {
+    let (mut a, ctx) = writing("templates-org");
+    let profile = json!({"templates": [{"title": "Data protection", "text": "How we keep your data."}]});
+    a.session.set_organisation(mailcraft_engine::policy::Organisation::from_sources(vec![("test".into(), profile, true)]));
+    frame(&ctx, &mut a, vec![]);
+    open_templates(&ctx, &mut a);
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    let texts = drawn_strings(&ctx, &mut a, size);
+    let at = |t: &str| texts.iter().position(|x| x == t);
+    assert!(at("Data protection").is_some() && at("Data protection") < at("Bank details"), "{texts:?}");
+    click_named(&ctx, &mut a, "Data protection");
+    assert!(a.session.compose.as_ref().is_some_and(|c| c.body.starts_with("How we keep your data.")));
+    a.act(crate::Action::Templates { new: false, text: None });
+    let Some(crate::Dialog::Templates(f)) = a.ui.dialog.as_mut() else { panic!("the dialog") };
+    assert_eq!(f.titles, ["Bank details", "Directions"], "the person's alone");
+    (f.title, f.compose.body) = ("data protection".into(), "Mine".into());
+    assert!(f.problem().is_some_and(|p| p.contains("Another template")));
+}

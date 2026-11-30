@@ -145,6 +145,13 @@ impl Session {
     /// What of the profile applies, worked out again: once it's set, and as accounts come and
     /// go (their domains pick the profiles of several institutions).
     pub fn refresh_organisation(&mut self) {
+        self.refresh_effective();
+        // Its templates (issue #327), listed with the person's.
+        self.templates_changed();
+    }
+
+    /// [`Session::refresh_organisation`] but for the templates.
+    fn refresh_effective(&mut self) {
         if self.organisation.is_empty() {
             self.org = crate::policy::Effective::default();
             return;

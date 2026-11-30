@@ -1,7 +1,8 @@
 # MailCraft in an organisation
 
 An IT department can give everyone the same MailCraft: its look, the settings it wants, the
-servers of its mail domains, a signature and a notice under every message, and its policies.
+servers of its mail domains, a signature and a notice under every message, templates to put into
+messages, and its policies.
 Each setting is a **default** (people may change it) or **locked** (they can't). This is the
 **organisation profile**, read as MailCraft starts. Without one, MailCraft is as it always is.
 
@@ -87,6 +88,10 @@ reason to refuse the rest.
     "replies": true
   },
   "disclaimer": {"text": "This message may be confidential.", "html": "<p><small>This message may be confidential.</small></p>"},
+  "templates": [
+    {"title": "Directions", "text": "Reception is on the ground floor, by the main entrance."},
+    {"title": "Data protection", "html": "<p>How we keep your data: <a href=\"https://contoso.example/privacy\">contoso.example/privacy</a></p>"}
+  ],
   "profiles": [
     {"domains": ["fabrikam.example"], "organisation": "Fabrikam", "signature": {"text": "{name}, Fabrikam"}}
   ]
@@ -109,6 +114,7 @@ reason to refuse the rest.
 | `accounts.microsoft` | The organisation's own Microsoft 365 app registration: `clientId`, and `tenant` (its directory's id or domain; without it, any work or school account). It's for the accounts of the organisation's domains (a domain's profile's for its own; the others: `accounts.domains`, those it names servers for, and `tenant` when it's a domain); any other account, a personal one among them, signs in as it always did. An account of those domains signed in before signs in once more. Registering it, and granting its permissions for everyone: [An organisation's own app](oauth.md#an-organisations-own-app). |
 | `signature` | A template: `{name}`, `{title}`, `{department}`, `{phone}`, `{mobile}`, `{office}`, `{company}`, `{email}`. People give their details in File › Info (Exchange and Microsoft 365 fill in name, title and department from the directory, those not given, once the account is online; on Microsoft 365, once the person has allowed searching the directory, which the Address Book offers); in text, a line whose details are missing goes. `text` and `html` (either), `name`, `locked` (it can't be changed or removed, nor another made the default), `newMessages` and `replies` (it's the default for them; `true` unless said). Unlocked, it's put in once, and again only when the profile's changes. |
 | `disclaimer` | A notice under every message sent from the domain's accounts, meeting invitations and answers included (`text`, and `html` for formatted mail), added as it's sent: before it's signed or encrypted, and never in the message being written, where it could be taken out. A reaction, which is its emoji alone, goes without it. |
+| `templates` | Templates for everyone (`title`, and `text` or `html` or both; at most 200), listed first under **My templates** on a message's ribbon and put into a message as the person's own are, but not changed or deleted there; one of the person's can't take a title of theirs. A domain's profile's come after the top's, each title once. |
 | `profiles` | More institutions in one file, each with `domains` (and one `default`), and any key above but `profiles`. |
 
 ### Several institutions
