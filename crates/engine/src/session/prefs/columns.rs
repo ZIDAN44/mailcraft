@@ -1,0 +1,147 @@
+//! The single-line message list's columns (issue #345): which are shown, and how wide each was
+//! dragged, kept from one start to the next as Outlook keeps them.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+
+use super::Arrange;
+
+/// A column of the single-line list, as Outlook's compact list has them. They stand in the order
+/// of [`ListColumn::ALL`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ListColumn {
+    /// The importance the sender set: a ! for high, an arrow down for low.
+    Importance,
+    /// A clip where the message has attachments.
+    Attachment,
+    /// Who it's from (who it went to, in Sent, Drafts and the Outbox).
+    From,
+    Subject,
+    /// When it arrived (was sent, in Sent).
+    Received,
+    Size,
+    /// A dot of each category's colour.
+    Categories,
+    /// Flagged, or its follow-up done.
+    Flag,
+}
+
+impl ListColumn {
+    pub const ALL: [ListColumn; 8] = [
+        ListColumn::Importance,
+        ListColumn::Attachment,
+        ListColumn::From,
+        ListColumn::Subject,
+        ListColumn::Received,
+        ListColumn::Size,
+        ListColumn::Categories,
+        ListColumn::Flag,
+    ];
+
+    /// As `view.listColumns` takes it.
+    pub fn code(self) -> &'static str {
+        match self {
+            ListColumn::Importance => "importance",
+            ListColumn::Attachment => "attachment",
+            ListColumn::From => "from",
+            ListColumn::Subject => "subject",
+            ListColumn::Received => "received",
+            ListColumn::Size => "size",
+            ListColumn::Categories => "categories",
+            ListColumn::Flag => "flag",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<ListColumn> {
+        ListColumn::ALL.into_iter().find(|c| c.code() == code)
+    }
+
+    /// Its name, over it and in the menu that chooses the columns.
+    pub fn label(self) -> &'static str {
+        match self {
+            ListColumn::Importance => "Importance",
+            ListColumn::Attachment => "Attachments",
+            ListColumn::From => "From",
+            ListColumn::Subject => "Subject",
+            ListColumn::Received => "Received",
+            ListColumn::Size => "Size",
+            ListColumn::Categories => "Categories",
+            ListColumn::Flag => "Flag status",
+        }
+    }
+
+    /// What a click on its name arranges the list by (the list's own arrangements, View ›
+    /// Arrange by); none for those the list isn't arranged by.
+    pub fn arrange(self) -> Option<Arrange> {
+        match self {
+            ListColumn::Importance | ListColumn::Categories => None,
+            ListColumn::Attachment => Some(Arrange::Attachments),
+            ListColumn::From => Some(Arrange::From),
+            ListColumn::Subject => Some(Arrange::Subject),
+            ListColumn::Received => Some(Arrange::Date),
+            ListColumn::Size => Some(Arrange::Size),
+            ListColumn::Flag => Some(Arrange::Flag),
+        }
+    }
+}
+
+/// The widths a column may be kept at, in points: a hand-edited or damaged file's are brought
+/// into it (a width of a million points pushed every other column out of the window).
+pub const COLUMN_WIDTH: std::ops::RangeInclusive<u16> = 16..=1200;
+
+/// The single-line list's columns as chosen: those hidden (each shown at first), and the widths
+/// those dragged were left at (the others have their own).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListColumns {
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub hidden: BTreeSet<ListColumn>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub widths: BTreeMap<ListColumn, u16>,
+}
+
+impl ListColumns {
+    pub fn shown(&self, c: ListColumn) -> bool {
+        !self.hidden.contains(&c)
+    }
+
+    /// As kept: the sender and the subject never both hidden (a row would say nothing of the
+    /// message; the subject comes back), widths within [`COLUMN_WIDTH`].
+    pub fn tidy(mut self) -> ListColumns {
+        if self.hidden.contains(&ListColumn::From) && self.hidden.contains(&ListColumn::Subject) {
+            self.hidden.remove(&ListColumn::Subject);
+        }
+        for w in self.widths.values_mut() {
+            *w = (*w).clamp(*COLUMN_WIDTH.start(), *COLUMN_WIDTH.end());
+        }
+        self
+    }
+
+    /// A width as given (points), within [`COLUMN_WIDTH`]; `None` for what isn't a width.
+    pub fn width_of(v: &serde_json::Value) -> Option<u16> {
+        let w = v.as_f64().filter(|w| w.is_finite())?;
+        let (least, most) = (f64::from(*COLUMN_WIDTH.start()), f64::from(*COLUMN_WIDTH.end()));
+        // In range first, so the cast can't wrap.
+        Some(w.round().clamp(least, most) as u16)
+    }
+}
+
+/// Read leniently, as a hand-edited file may have them: a column this version doesn't know is
+/// left out (one from a later version), a width that isn't a number too, the rest tidied.
+impl<'de> Deserialize<'de> for ListColumns {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize, Default)]
+        #[serde(default)]
+        struct Raw {
+            hidden: Vec<serde_json::Value>,
+            widths: BTreeMap<String, serde_json::Value>,
+        }
+        let raw = Raw::deserialize(d)?;
+        let column = |v: &str| ListColumn::from_code(v);
+        let hidden = raw.hidden.iter().filter_map(|v| v.as_str().and_then(column)).collect();
+        let widths = raw.widths.iter().filter_map(|(k, v)| Some((column(k)?, ListColumns::width_of(v)?))).collect();
+        Ok(ListColumns { hidden, widths }.tidy())
+    }
+}

@@ -3,9 +3,11 @@
 use super::invite::AnsweredInvites;
 use super::*;
 
+mod columns;
 mod ignored;
 mod look;
 
+pub use columns::{COLUMN_WIDTH, ListColumn, ListColumns};
 pub use ignored::IgnoredIds;
 pub use look::{ACCENTS, NORMAL_TEXT, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb, text_size_step};
 use look::{checked_text_size, is_normal_text, normal_text};
@@ -176,6 +178,9 @@ pub struct Prefs {
     pub groups: bool,
     /// A message on one line, as a table's row: the sender, the subject, the time.
     pub single_line: bool,
+    /// The single-line list's columns (issue #345): those hidden, and the widths dragged.
+    #[serde(skip_serializing_if = "is_default_columns")]
+    pub list_columns: ListColumns,
     /// The classic ribbon (issue #8): big icons over their labels, in named groups, instead of
     /// one row of small ones.
     pub classic_ribbon: bool,
@@ -503,6 +508,7 @@ impl Default for Prefs {
             folded_groups: BTreeMap::new(),
             groups: true,
             single_line: false,
+            list_columns: ListColumns::default(),
             classic_ribbon: false,
             ribbon_hidden: false,
             open_send_receive: false,
@@ -629,6 +635,10 @@ fn checked_reminders<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<
     let mut kept = BTreeMap::new();
     mailcraft_model::organize::merge_reminders(&mut kept, read);
     Ok(kept)
+}
+
+fn is_default_columns(c: &ListColumns) -> bool {
+    *c == ListColumns::default()
 }
 
 /// A row's buttons read from disk: each once, as many as a row holds.

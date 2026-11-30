@@ -1,5 +1,5 @@
 //! Engine tests: the interface's text size (the comment on issue #267), kept with the
-//! preferences and stepped by its keys.
+//! preferences and stepped by its keys; the single-line list's columns (issue #345).
 
 use super::*;
 
@@ -51,4 +51,81 @@ fn the_text_size_is_kept_and_stepped_by_its_keys() {
     }
     s.run("view.textNormal", &json!({})).unwrap();
     assert!(serde_json::to_value(&s.prefs).unwrap().get("textSize").is_none());
+}
+
+/// Issue #345: the single-line list's columns, each shown or hidden and its width as dragged,
+/// kept with the preferences; From and Subject are never both hidden, a width is kept within
+/// what a column can be, and every width goes back to its own at once.
+#[test]
+fn the_list_columns_are_chosen_and_kept() {
+    use crate::ListColumn;
+    let mut s = Session::blank();
+    assert!(ListColumn::ALL.iter().all(|c| s.prefs.list_columns.shown(*c)), "each shown at first");
+    assert!(serde_json::to_value(&s.prefs).unwrap().get("listColumns").is_none(), "nothing saved while as they start");
+
+    let r = s.run("view.listColumns", &json!({"column": "size", "shown": false})).unwrap();
+    assert_eq!(r["hidden"], json!(["size"]));
+    s.run("view.listColumns", &json!({"column": "from", "shown": false})).unwrap();
+    let both = s.run("view.listColumns", &json!({"column": "subject", "shown": false})).unwrap_err().to_string();
+    assert!(both.contains("can't both be hidden"), "{both}");
+    assert!(s.prefs.list_columns.shown(ListColumn::Subject), "refused, nothing changed");
+    s.run("view.listColumns", &json!({"column": "from", "shown": true})).unwrap();
+
+    let r = s.run("view.listColumns", &json!({"column": "from", "width": 180})).unwrap();
+    assert_eq!(r["widths"], json!({"from": 180}));
+    // Out of what a column can be: brought into it. Not a width: refused.
+    assert_eq!(s.run("view.listColumns", &json!({"column": "received", "width": 1e12})).unwrap()["widths"]["received"], 1200);
+    assert_eq!(s.run("view.listColumns", &json!({"column": "received", "width": -40})).unwrap()["widths"]["received"], 16);
+    for bad in [
+        json!({"column": "received", "width": "wide"}),
+        json!({"column": "nope", "shown": false}),
+        json!({"width": 100}),
+        json!({"column": "size", "shown": "no"}),
+    ] {
+        assert!(s.run("view.listColumns", &bad).is_err(), "{bad}");
+    }
+    assert_eq!(s.prefs.list_columns.widths.get(&ListColumn::Received), Some(&16));
+    // One back to its own.
+    s.run("view.listColumns", &json!({"column": "received", "width": null})).unwrap();
+    assert_eq!(s.prefs.list_columns.widths.keys().copied().collect::<Vec<_>>(), vec![ListColumn::From]);
+
+    // Kept with the preferences, and read back.
+    let saved = serde_json::to_value(&s.prefs).unwrap();
+    assert_eq!(saved["listColumns"], json!({"hidden": ["size"], "widths": {"from": 180}}));
+    let (back, unread) = crate::Prefs::from_saved(&saved).unwrap();
+    assert!(unread.is_empty(), "{unread:?}");
+    assert_eq!(back.list_columns, s.prefs.list_columns);
+
+    // Every width back to its own; the columns shown stay as chosen.
+    s.run("view.listColumns", &json!({"resetWidths": true})).unwrap();
+    assert!(s.prefs.list_columns.widths.is_empty());
+    assert!(!s.prefs.list_columns.shown(ListColumn::Size));
+}
+
+/// Issue #345: a hand-edited or damaged file's columns: one this version doesn't know is left
+/// out, a width that isn't one too, an absurd one brought into range, and From and Subject both
+/// hidden shows the subject; the other settings are read as ever.
+#[test]
+fn the_list_columns_from_a_hand_edited_file() {
+    use crate::ListColumn;
+    let saved = json!({
+        "compact": true,
+        "listColumns": {
+            "hidden": ["from", "subject", "sparkles", 7, null],
+            "widths": {"from": 1e300, "size": -3, "received": "wide", "mood": 90, "subject": 120.6}
+        }
+    });
+    let (p, unread) = crate::Prefs::from_saved(&saved).unwrap();
+    assert!(unread.is_empty(), "{unread:?}");
+    assert!(p.compact);
+    let c = &p.list_columns;
+    assert!(!c.shown(ListColumn::From) && c.shown(ListColumn::Subject), "{c:?}");
+    assert_eq!(c.widths.get(&ListColumn::From), Some(&1200));
+    assert_eq!(c.widths.get(&ListColumn::Size), Some(&16));
+    assert_eq!(c.widths.get(&ListColumn::Subject), Some(&121));
+    assert_eq!(c.widths.len(), 3, "{c:?}");
+    // Not columns at all: as they start, the rest kept.
+    let (p, _) = crate::Prefs::from_saved(&json!({"compact": true, "listColumns": "wide"})).unwrap();
+    assert!(p.compact);
+    assert_eq!(p.list_columns, crate::ListColumns::default());
 }

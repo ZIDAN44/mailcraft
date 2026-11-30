@@ -30,6 +30,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }).setting("groups")
         .params(r#"{"on"?: bool}"#),
         toggle!("view.singleLine", "Single-line list", "View › Layout", single_line),
+        CommandSpec::new("view.listColumns", "Columns", "View › Arrangement", list_columns).setting("list_columns").params(
+            r#"{"column"?: "importance"|"attachment"|"from"|"subject"|"received"|"size"|"categories"|"flag", "shown"?: bool (with "column"; From and Subject can't both be hidden), "width"?: number (points, with "column") | null (its own width), "resetWidths"?: true (every column its own width)} (the single-line list's)"#,
+        ),
         toggle!("view.classicRibbon", "Classic ribbon", "View › Layout", classic_ribbon),
         toggle!("view.hideRibbon", "Hide the ribbon", "View › Layout", ribbon_hidden).key("Mod+F1"),
         CommandSpec::new("view.accent", "Accent colour", "File › Options › Personalize", |s, v| {
@@ -534,6 +537,53 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"address": string, "on"?: bool}"#)
         .asks(),
     ]
+}
+
+/// The single-line list's columns (issue #345): one shown or hidden, one's width as dragged (or
+/// back to its own), or every width back.
+fn list_columns(s: &mut Session, v: &Value) -> CmdResult {
+    let mut cols = s.prefs.list_columns.clone();
+    if p::bool(v, "resetWidths") == Some(true) {
+        cols.widths.clear();
+    }
+    let column =
+        match p::str(v, "column") {
+            Some(code) => Some(crate::ListColumn::from_code(code).ok_or_else(|| {
+                CmdError::Params(format!("`{code}` isn't importance, attachment, from, subject, received, size, categories or flag"))
+            })?),
+            None => None,
+        };
+    if column.is_none() && (v.get("shown").is_some() || v.get("width").is_some()) {
+        return Err(CmdError::Params("say which `column`".into()));
+    }
+    if let Some(c) = column {
+        if let Some(shown) = v.get("shown") {
+            let shown = shown.as_bool().ok_or_else(|| CmdError::Params("`shown` is true or false".into()))?;
+            if shown {
+                cols.hidden.remove(&c);
+            } else {
+                cols.hidden.insert(c);
+            }
+            if cols.hidden.contains(&crate::ListColumn::From) && cols.hidden.contains(&crate::ListColumn::Subject) {
+                return Err(CmdError::Params("From and Subject can't both be hidden".into()));
+            }
+        }
+        match v.get("width") {
+            None => {}
+            Some(Value::Null) => {
+                cols.widths.remove(&c);
+            }
+            Some(w) => {
+                let w = crate::ListColumns::width_of(w).ok_or_else(|| CmdError::Params("`width` is a number of points, or null".into()))?;
+                cols.widths.insert(c, w);
+            }
+        }
+    }
+    s.prefs.list_columns = cols.tidy();
+    let c = &s.prefs.list_columns;
+    let hidden: Vec<&str> = c.hidden.iter().map(|c| c.code()).collect();
+    let widths: serde_json::Map<String, Value> = c.widths.iter().map(|(c, w)| (c.code().to_string(), json!(w))).collect();
+    Ok(json!({"hidden": hidden, "widths": widths}))
 }
 
 /// The External tag (issue #29): on or off, and the organisation's domains.

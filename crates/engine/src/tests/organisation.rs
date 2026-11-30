@@ -375,6 +375,26 @@ fn a_locked_setting_is_read_not_changed() {
     assert!(s.command_locked("options.undoSend").is_some(), "its control is still held");
 }
 
+/// Issue #345: an organisation sets the single-line list's columns as it sets the list's other
+/// settings: a default the person changes, or locked, a change refused.
+#[test]
+fn an_organisation_sets_the_list_columns() {
+    use crate::ListColumn;
+    let mut s = sample_session("org-list-columns");
+    s.set_organisation(org(json!({"settings": {"listColumns": {"hidden": ["size", "categories"], "widths": {"from": 200}}}})));
+    let c = &s.prefs.list_columns;
+    assert!(!c.shown(ListColumn::Size) && !c.shown(ListColumn::Categories) && c.widths.get(&ListColumn::From) == Some(&200), "{c:?}");
+    s.run("view.listColumns", &json!({"column": "size", "shown": true})).unwrap();
+    assert!(s.prefs.list_columns.shown(ListColumn::Size), "a default, changed");
+
+    let mut s = sample_session("org-list-columns-locked");
+    s.set_organisation(org(json!({"settings": {"listColumns": {"value": {"hidden": ["size"]}, "locked": true}}})));
+    assert!(!s.prefs.list_columns.shown(ListColumn::Size));
+    let refused = s.run("view.listColumns", &json!({"column": "size", "shown": true})).unwrap_err().to_string();
+    assert!(refused.contains("Set by your organisation"), "{refused}");
+    assert!(s.command_locked("view.listColumns").is_some(), "the header's menu is held");
+}
+
 /// Every setting a command changes is one an organisation can set and lock (the Reminders
 /// window's, issue #299, came without being one: a profile's was said not to be a setting).
 #[test]
