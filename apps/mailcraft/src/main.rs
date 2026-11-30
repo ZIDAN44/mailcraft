@@ -244,13 +244,10 @@ impl App {
         // An import running pauses: what it read is written before the data files are sealed
         // below (waited for 10 seconds at most; an import stuck longer is let go).
         app.backend.shutdown();
-        // Issue #4: attachments handed to other apps, and pictures made of them, go with
-        // MailCraft when it's portable or keeps an account online only (one still open in an
-        // app stays until that app lets it go).
+        // Files handed to other apps (attachments opened, messages printed, pictures made of
+        // them) go with MailCraft (issue #336); one an app still holds open stays, for later.
         let s = &app.session;
-        if s.portable || s.accounts.iter().any(|a| a.config.keeps_online()) {
-            mailcraft_engine::store::clear_scratch();
-        }
+        mailcraft_engine::store::clear_scratch(handed_kept_on_close(s));
         // The data files sealed, so quitting just after a write (a message marked read) or
         // during an import doesn't cost a full check of the file at the next start. Closing them
         // would, but the accounts' threads hold the store too and are let go, not waited for.
@@ -270,6 +267,14 @@ impl App {
         #[cfg(target_os = "macos")]
         std::process::exit(0);
     }
+}
+
+/// How recently handed to another app a file is kept as MailCraft closes: one handed a moment ago
+/// may not be open in its app yet ([`store::JUST_HANDED`](mailcraft_engine::store::JUST_HANDED)),
+/// unless MailCraft is to leave nothing behind (issue #4: a portable copy, or an account kept
+/// online only), when everything goes.
+fn handed_kept_on_close(s: &Session) -> std::time::Duration {
+    if s.portable || s.accounts.iter().any(|a| a.config.keeps_online()) { std::time::Duration::ZERO } else { mailcraft_engine::store::JUST_HANDED }
 }
 
 fn main() -> eframe::Result {
@@ -323,6 +328,14 @@ fn main() -> eframe::Result {
     };
     let files = launch.files();
     start_logging(&launch);
+    // What's left from before in the folders files are handed to other apps in (a crash, a file
+    // held at the last close) goes once it's a day old (issue #336), on a thread of its own. Not
+    // by a launch that handed over to the running window (it left above), nor by the CLI.
+    if let Err(e) =
+        std::thread::Builder::new().name("left-over".into()).spawn(|| mailcraft_engine::store::clear_scratch(mailcraft_engine::store::LEFT_OVER))
+    {
+        log::warn!("what other apps were handed before stays: {e}");
+    }
     // Notifications under MailCraft's name, before any is sent (issue #193).
     #[cfg(target_os = "macos")]
     platform::notifications::claim();
@@ -675,6 +688,17 @@ mod tests {
         assert!(wxs.contains("<Property Id=\"ARPPRODUCTICON\""), "Apps and features keeps its icon");
         let script = include_str!("../../../packaging/windows/package.ps1");
         assert!(script.contains("ExtractIconEx") && script.contains("has no embedded icon"), "package.ps1 doesn't refuse an exe without an icon");
+    }
+
+    /// Issue #336: closing clears what was handed to other apps for everyone, all but what was
+    /// handed a moment ago; a portable copy leaves nothing (issue #4). Only a portable copy, or
+    /// one keeping an account online only, cleared anything.
+    #[test]
+    fn closing_clears_what_other_apps_were_handed() {
+        let mut s = Session::open(None, Clock::new(0, 0));
+        assert_eq!(handed_kept_on_close(&s), mailcraft_engine::store::JUST_HANDED);
+        s.portable = true;
+        assert_eq!(handed_kept_on_close(&s), std::time::Duration::ZERO);
     }
 
     /// A window that can't open says why, in plain sentences (no gaps left from the source).
