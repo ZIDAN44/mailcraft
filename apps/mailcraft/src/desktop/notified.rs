@@ -43,7 +43,8 @@ pub(crate) fn send(title: &str, body: &str, opens: Option<MessageKey>, clicks: &
         if ours { "MailCraft" } else { "PowerShell" },
         if reaches { "a click starting its link" } else { "its click waited for" }
     );
-    match toast::show(app_id, title, body, link.as_deref(), chime) {
+    let sound = toast::for_toast(chime);
+    match toast::show(app_id, title, body, link.as_deref(), &sound) {
         Ok(true) => {
             log::info!("notification clicked");
             clicks.clicked(opens);

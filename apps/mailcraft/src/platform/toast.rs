@@ -11,7 +11,9 @@
 
 mod link;
 mod shown;
+mod sound;
 pub use shown::{POWERSHELL, show};
+pub use sound::for_toast;
 
 /// MailCraft's id: also the Linux app id and the macOS bundle id.
 pub const APP_ID: &str = mailcraft_ui_egui::APP_ID;
