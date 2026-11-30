@@ -2,11 +2,13 @@ MailCraft portable mode
 
 While this file sits next to mailcraft.exe, MailCraft keeps everything it writes in the
 MailCraftData folder beside it: the account list, the window's state, the log and each account's
-data file. Nothing goes to %APPDATA%, Documents or the Windows registry, and passwords and
-sign-ins are never put in Windows Credential Manager: they are held in memory only, and MailCraft
-asks for them again the next time it starts. New-mail notifications name neither the sender nor
-the subject, since Windows keeps its notifications. Copy the whole folder to move MailCraft with
-its accounts.
+data file. Nothing goes to %APPDATA%, Documents or the Windows registry. Passwords and sign-ins
+are never put in MailCraftData: they are held in memory only, and MailCraft asks for them again
+the next time it starts. When it asks, tick "Remember on this computer" to keep that password in
+this computer's Windows Credential Manager, so MailCraft doesn't ask for it again here; another
+computer still asks. Unticked when it's asked for again, or with the account removed, it's taken
+out of Credential Manager. New-mail notifications name neither the sender nor the subject, since
+Windows keeps its notifications. Copy the whole folder to move MailCraft with its accounts.
 
 To keep no mail at all, not even in MailCraftData, turn on "Online only" for an account (when you
 add it, or in File > Options > Mail): its mail is read from the server and held in memory while

@@ -181,6 +181,11 @@ impl Session {
                 }
             }
             Event::SignedIn { account, user } => self.signed_in(&account, user),
+            Event::Remembered { account } => {
+                if self.account(&account).is_some() {
+                    self.remembered.insert(account);
+                }
+            }
             Event::Discovered { email, config, source } => {
                 self.discovered.insert(email.trim().to_ascii_lowercase(), Some((config.map(|c| *c), source)));
             }

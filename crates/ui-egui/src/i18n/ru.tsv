@@ -2343,3 +2343,5 @@ count	occurrences	повторений
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Форматируется как в сообщении: полужирный, цвета, списки и ссылки сохраняются, изображения — нет
 	Condition	Условие
 	Action	Действие
+	Remember on this computer	Запомнить на этом компьютере
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	Хранится в системной связке ключей этого компьютера, а не в папке MailCraft: на другом компьютере он будет запрошен снова.

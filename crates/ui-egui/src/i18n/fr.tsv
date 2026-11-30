@@ -2330,3 +2330,5 @@ count	occurrences	occurrences
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Mis en forme comme dans un message : le gras, les couleurs, les listes et les liens sont conservés, pas les images
 	Condition	Condition
 	Action	Action
+	Remember on this computer	Mémoriser sur cet ordinateur
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	Conservé dans le trousseau du système de cet ordinateur, pas dans le dossier de MailCraft : sur un autre ordinateur, il est redemandé.

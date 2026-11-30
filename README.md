@@ -50,7 +50,7 @@ Download an installer from [mailcraft.dev](https://mailcraft.dev/#download), whi
 - **Linux:** AppImage, `.deb`, `.rpm`, Flatpak or `.tar.gz`.
 - **FreeBSD:** a tarball.
 
-To run MailCraft portably, put a `portable.txt` file beside the app. It then keeps its data in a `MailCraftData` folder next to it.
+To run MailCraft portably, put a `portable.txt` file beside the app. It then keeps its data in a `MailCraftData` folder next to it. Passwords are never in that folder: a portable copy asks for them at each start, unless **Remember on this computer** was ticked when it asked, which keeps that password in this computer's system keychain (another computer asks again).
 
 ## Build and run
 

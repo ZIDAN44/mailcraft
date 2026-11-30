@@ -19,7 +19,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
     match d {
         Dialog::AddAccount(f) if f.calendar_only => super::dav::add_calendar_only(ui, f, t, acts),
         Dialog::AddAccount(f) => add_account(ui, f, s, t, acts),
-        Dialog::Password { account, email, user, password } => {
+        Dialog::Password { account, email, user, password, remember } => {
             ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, "Sign in again");
             // An account that signs in with a user name of its own says so: asked for "the
@@ -43,9 +43,23 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             if ui.memory(|m| m.focused().is_none()) {
                 r.request_focus();
             }
+            // A portable copy holds it in memory unless asked to keep it here (issue #260).
+            if s.portable {
+                ui.add_space(6.0);
+                widgets::checkbox_wrapped(ui, remember, tl!("Remember on this computer"));
+                if *remember {
+                    let about =
+                        tl!("Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.");
+                    ui.add(egui::Label::new(RichText::new(about).color(t.faint).small()).wrap());
+                }
+            }
             let (ok, cancel) = buttons(ui, t, "Sign in", !password.is_empty());
             if (ok || enter) && !password.is_empty() {
-                acts.push(Action::Run("account.setPassword", json!({"account": account, "password": password})));
+                let mut v = json!({"account": account, "password": password});
+                if s.portable {
+                    v["remember"] = json!(*remember);
+                }
+                acts.push(Action::Run("account.setPassword", v));
                 return false;
             }
             !cancel

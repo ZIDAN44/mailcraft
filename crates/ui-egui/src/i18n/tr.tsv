@@ -2330,3 +2330,5 @@ count	occurrences	kez
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Bir iletideki gibi biçimlendirilir: kalın yazı, renkler, listeler ve bağlantılar korunur, resimler korunmaz
 	Condition	Koşul
 	Action	Eylem
+	Remember on this computer	Bu bilgisayarda hatırla
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	Bu bilgisayarın sistem anahtarlığında tutulur, MailCraft klasöründe değil: başka bir bilgisayarda yeniden sorulur.

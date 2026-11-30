@@ -2330,3 +2330,5 @@ count	occurrences	Terminen
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Formatiert wie in einer Nachricht: Fett, Farben, Listen und Links bleiben erhalten, Bilder nicht
 	Condition	Bedingung
 	Action	Aktion
+	Remember on this computer	Auf diesem Computer merken
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	Wird im Schlüsselbund des Systems auf diesem Computer gespeichert, nicht im MailCraft-Ordner: Auf einem anderen Computer wird erneut danach gefragt.

@@ -152,7 +152,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
         Some(Dialog::add_account_with("zoe@hotmail.com", true)),
         Some(Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", false)))),
         Some(Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", true)))),
-        Some(Dialog::Password { account: "sample".into(), email: "x".into(), user: "riley".into(), password: String::new() }),
+        Some(Dialog::Password { account: "sample".into(), email: "x".into(), user: "riley".into(), password: String::new(), remember: false }),
         Some(Dialog::Certificate { account: "sample".into(), path: "riley.p12".into(), data: None, password: String::new() }),
         Some(Dialog::Certificate { account: "sample".into(), path: String::new(), data: None, password: String::new() }),
         Some(Dialog::Backup(Default::default())),

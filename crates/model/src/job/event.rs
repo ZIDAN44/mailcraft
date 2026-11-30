@@ -112,6 +112,11 @@ pub enum Event {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         user: Option<String>,
     },
+    /// A portable copy found the account's sign-in in this computer's keychain, where the user
+    /// asked for it to be kept (issue #260): asked for it again, the box to keep it is ticked.
+    Remembered {
+        account: String,
+    },
     /// How much of the account's space on the server is used and its limit, in bytes (`limit`
     /// 0: no limit published).
     Quota {

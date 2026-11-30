@@ -151,6 +151,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         Job::Start { .. }
         | Job::SmtpPassword { .. }
         | Job::DavPassword { .. }
+        | Job::Remember { .. }
         | Job::CheckUpdates
         | Job::StopSearch
         | Job::Remove { .. }

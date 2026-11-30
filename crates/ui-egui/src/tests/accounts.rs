@@ -460,6 +460,79 @@ fn googles_app_password_is_asked_for_in_your_language() {
     assert!(texts.contains(&not_sent), "{not_sent}: {texts:?}");
 }
 
+/// Issue #260: a portable copy's password prompt has a box to keep the password on this
+/// computer, off at first. Ticked, Sign in asks for it kept, and the prompt for that account
+/// starts ticked after; unticked, it isn't kept. An installed copy keeps every password in the
+/// keychain: its prompt has no box, and asks nothing of the kind.
+#[test]
+fn a_portable_copy_s_prompt_asks_whether_to_keep_the_password_here() {
+    let (mut a, _) = app("remember-box");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    a.session.portable = true;
+    let id = a.session.add_account(mailcraft_engine::model::AccountConfig::guess("zoe@studio.example"), None).unwrap();
+    a.session.apply(MailEvent::Status { account: id.clone(), status: SyncStatus::NeedsPassword { error: String::new() } });
+    let boxes = |ctx: &egui::Context, a: &mut MailApp| {
+        named(ctx, a, size)
+            .into_iter()
+            .filter(|n| n.role == egui::accesskit::Role::CheckBox && n.label.as_deref() == Some("Remember on this computer"))
+            .count()
+    };
+    let remember = |a: &MailApp| match &a.ui.dialog {
+        Some(Dialog::Password { remember, .. }) => Some(*remember),
+        _ => None,
+    };
+    // The prompt's own Sign in (the bar over the panes has one too, higher up), once it's typed.
+    let sign_in = |ctx: &egui::Context, a: &mut MailApp| {
+        if let Some(Dialog::Password { password, .. }) = &mut a.ui.dialog {
+            *password = "pw".into();
+        }
+        let at = named(ctx, a, size)
+            .into_iter()
+            .filter(|n| n.label.as_deref() == Some("Sign in") && !n.disabled)
+            .filter_map(|n| n.centre())
+            .max_by(|x, y| x.y.total_cmp(&y.y));
+        click(ctx, a, at.expect("the prompt's Sign in"));
+        frame(ctx, a, vec![]);
+    };
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(remember(&a), Some(false), "asked, the box off");
+    assert_eq!(boxes(&ctx, &mut a), 1, "a box to keep it here");
+    click_named(&ctx, &mut a, "Remember on this computer");
+    assert_eq!(remember(&a), Some(true));
+    let texts = drawn_strings(&ctx, &mut a, size);
+    assert!(texts.iter().any(|t| t.starts_with("Kept in this computer's system keychain")), "what that means: {texts:?}");
+    sign_in(&ctx, &mut a);
+    assert!(a.ui.dialog.is_none());
+    assert!(a.session.remembered.contains(&id), "kept on this computer");
+
+    // Turned down by the server and asked again: ticked, as it's kept. Unticked: not kept.
+    a.session.apply(MailEvent::Status { account: id.clone(), status: SyncStatus::NeedsPassword { error: "refused".into() } });
+    a.sign_in_again(&id);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(remember(&a), Some(true), "it was kept");
+    click_named(&ctx, &mut a, "Remember on this computer");
+    assert_eq!(remember(&a), Some(false));
+    sign_in(&ctx, &mut a);
+    assert!(!a.session.remembered.contains(&id), "held in memory only");
+
+    // Installed: no box, and the password goes as it always did.
+    a.session.portable = false;
+    a.sign_in_again(&id);
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(remember(&a).is_some(), "asked");
+    assert_eq!(boxes(&ctx, &mut a), 0, "nothing to choose");
+    let texts = drawn_strings(&ctx, &mut a, size);
+    assert!(!texts.iter().any(|t| t.contains("Remember on this computer")), "{texts:?}");
+    sign_in(&ctx, &mut a);
+    assert!(a.ui.dialog.is_none() && a.session.remembered.is_empty());
+}
+
 /// Issue #58: File › Options gives each account with a server a time of its own to look for mail.
 #[test]
 fn options_gives_each_account_its_time_to_look_for_mail() {

@@ -285,14 +285,16 @@ impl Dialog {
         }))
     }
 
-    pub fn password(a: &AccountConfig) -> Dialog {
+    /// Its password asked for; `remember`, a portable copy keeps it on this computer (issue #260):
+    /// the box starts ticked.
+    pub fn password(a: &AccountConfig, remember: bool) -> Dialog {
         // The user name it signs in with, when that isn't its address (issue #88).
         let user = if a.username.trim().is_empty() || a.username.trim().eq_ignore_ascii_case(a.email.trim()) {
             String::new()
         } else {
             a.username.trim().to_string()
         };
-        Dialog::Password { account: a.id.clone(), email: a.email.clone(), user, password: String::new() }
+        Dialog::Password { account: a.id.clone(), email: a.email.clone(), user, password: String::new(), remember }
     }
 
     /// Show a refused submit's error on the dialog's own error line. False when it has none

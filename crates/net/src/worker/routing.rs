@@ -95,6 +95,8 @@ impl Pool {
                     self.sink.not_kept(&account.id, "the outgoing server's password", &e);
                 }
             }
+            // On this thread, before the start with the password it's for (issue #260).
+            Job::Remember { account, on } => self.creds.remember(&account, on),
             Job::Remove { account } => self.remove_account(&account),
             // Closing with a message written: on disk before the app goes (the worker may be busy
             // or about to stop); filed on the server at the next connection, as offline drafts.

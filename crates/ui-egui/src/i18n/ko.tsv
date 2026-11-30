@@ -2329,3 +2329,5 @@ count	occurrences	회
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	메시지처럼 서식을 지정합니다. 굵게, 색, 목록, 링크는 유지되고 그림은 유지되지 않습니다
 	Condition	조건
 	Action	작업
+	Remember on this computer	이 컴퓨터에 기억
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	이 컴퓨터의 시스템 키체인에 보관되며 MailCraft 폴더에는 저장되지 않습니다. 다른 컴퓨터에서는 다시 묻습니다.

@@ -2334,3 +2334,5 @@ count	occurrences	مرات
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	يُنسَّق كما في الرسالة: يُحتفظ بالخط العريض والألوان والقوائم والروابط، ولا يُحتفظ بالصور
 	Condition	الشرط
 	Action	الإجراء
+	Remember on this computer	تذكّرها على هذا الكمبيوتر
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	تُحفظ في سلسلة مفاتيح النظام على هذا الكمبيوتر، لا في مجلد MailCraft: على كمبيوتر آخر تُطلب مرة أخرى.

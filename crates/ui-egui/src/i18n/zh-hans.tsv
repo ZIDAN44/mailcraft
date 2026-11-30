@@ -2335,3 +2335,5 @@ count	occurrences	次
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	格式与邮件中相同：保留粗体、颜色、列表和链接，不保留图片
 	Condition	条件
 	Action	操作
+	Remember on this computer	在这台电脑上记住
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	保存在这台电脑的系统钥匙串中，而不是 MailCraft 文件夹中: 在另一台电脑上会再次询问。

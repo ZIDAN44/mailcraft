@@ -57,3 +57,45 @@ fn only_password_accounts_choose_how_they_sign_in() {
     let ews = json!({"email": "riley@contoso.example", "password": "pw", "ews": "mail.contoso.example", "signIn": "automatic"});
     assert!(s.run("account.add", &ews).is_ok());
 }
+
+/// Issue #260: a portable copy asked for a password can keep it on this computer. The choice goes
+/// out ahead of the start with the password, so the keychain has it when the password comes; one
+/// found kept there is ticked when asked again; removing the account forgets it. An installed
+/// copy keeps every password in the keychain and has nothing to choose.
+#[test]
+fn a_portable_copy_keeps_a_password_on_this_computer_when_asked() {
+    let mut s = sample_session("remember-portable");
+    s.portable = true;
+    let add = json!({"email": "zoe@example.org", "password": "pw", "imapHost": "mail.example.org", "smtpHost": "mail.example.org"});
+    let id = s.run("account.add", &add).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    s.run("account.setPassword", &json!({"account": id, "password": "pw", "remember": true})).unwrap();
+    assert!(
+        matches!(s.take_jobs().as_slice(), [Job::Remember { account, on: true }, Job::Start { password: Some(p), .. }] if account.id == id && p.0 == "pw")
+    );
+    assert!(s.remembered.contains(&id));
+    // Unticked when asked again: memory only, and what this computer kept forgotten.
+    s.run("account.setPassword", &json!({"account": id, "password": "pw2", "remember": false})).unwrap();
+    assert!(matches!(s.take_jobs().as_slice(), [Job::Remember { on: false, .. }, Job::Start { .. }]));
+    assert!(!s.remembered.contains(&id));
+    // Not said: as it was.
+    s.run("account.setPassword", &json!({"account": id, "password": "pw3"})).unwrap();
+    assert!(matches!(s.take_jobs().as_slice(), [Job::Start { .. }]));
+    // Found kept at a start: ticked; for an account that's gone, nothing.
+    s.apply(Event::Remembered { account: id.clone() });
+    s.apply(Event::Remembered { account: "a99".into() });
+    assert_eq!(s.remembered.iter().collect::<Vec<_>>(), [&id]);
+    s.run("account.remove", &json!({"account": id})).unwrap();
+    assert!(s.remembered.is_empty(), "forgotten with the account");
+    // A password for an account that's gone is refused, and nothing is chosen.
+    assert!(s.run("account.setPassword", &json!({"account": id, "password": "pw", "remember": true})).is_err());
+    assert!(s.remembered.is_empty() && s.take_jobs().iter().all(|j| !matches!(j, Job::Remember { .. })));
+
+    // Installed: nothing to choose.
+    let mut s = sample_session("remember-installed");
+    let id = s.run("account.add", &add).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    s.run("account.setPassword", &json!({"account": id, "password": "pw", "remember": false})).unwrap();
+    assert!(matches!(s.take_jobs().as_slice(), [Job::Start { .. }]));
+    assert!(s.remembered.is_empty());
+}

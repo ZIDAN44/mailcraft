@@ -2344,3 +2344,5 @@ count	occurrences	opakovaní
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Formátuje sa ako v správe: tučné písmo, farby, zoznamy a odkazy zostanú, obrázky nie
 	Condition	Podmienka
 	Action	Akcia
+	Remember on this computer	Zapamätať v tomto počítači
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	Uchováva sa v systémovej kľúčenke tohto počítača, nie v priečinku MailCraft: na inom počítači sa vyžiada znova.

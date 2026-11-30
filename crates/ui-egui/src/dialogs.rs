@@ -65,6 +65,8 @@ pub enum Dialog {
         /// The user name it signs in with, when that isn't its address; else empty.
         user: String,
         password: String,
+        /// A portable copy's box: keep it in this computer's keychain (issue #260).
+        remember: bool,
     },
     /// Deleting for good, asked first: `count` messages, the selection's, or (`one`) a row's own
     /// Delete button's message alone.

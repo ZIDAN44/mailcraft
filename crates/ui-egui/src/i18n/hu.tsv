@@ -2330,3 +2330,5 @@ count	occurrences	előfordulás
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Úgy formázható, mint egy üzenet: a félkövér, a színek, a listák és a hivatkozások megmaradnak, a képek nem
 	Condition	Feltétel
 	Action	Művelet
+	Remember on this computer	Megjegyzés ezen a számítógépen
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	Ennek a számítógépnek a rendszer jelszótárolójában marad, nem a MailCraft mappájában: másik számítógépen újra kéri.

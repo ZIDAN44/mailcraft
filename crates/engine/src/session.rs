@@ -283,6 +283,9 @@ pub struct Session {
     /// start asks), once each while MailCraft runs; the window asks when nothing else is open.
     pub ask_password: Vec<String>,
     asked_password: HashSet<String>,
+    /// Accounts whose sign-in a portable copy keeps in this computer's keychain, as the user
+    /// asked (issue #260): asked for it again, the box to keep it starts ticked.
+    pub remembered: HashSet<String>,
     /// Certificates to ask about now (issue #77): a mail server on this computer showed one no
     /// authority vouches for. The account, the server and the certificate's fingerprint; once
     /// each while MailCraft runs, and the window asks when nothing else is open.

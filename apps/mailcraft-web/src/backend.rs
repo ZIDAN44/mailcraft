@@ -614,6 +614,8 @@ impl Backend for WebBackend {
                 emit(sh, Event::Compacted { account, report: Box::new(report) })
             }
             Job::CancelCompact { .. } => {}
+            // A portable copy's choice: the browser keeps no password past the page.
+            Job::Remember { .. } => {}
             Job::ExportPst { account, .. } => emit(
                 sh,
                 Event::Exported {

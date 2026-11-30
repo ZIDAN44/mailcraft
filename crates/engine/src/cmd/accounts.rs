@@ -95,7 +95,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"account": string} (a Microsoft account over IMAP starts again through Microsoft Graph, for a mailbox Microsoft won't open over IMAP)"#)
         .asks(),
-        CommandSpec::new("account.setPassword", "Sign in again", "File › Accounts", set_password).params(r#"{"account": string, "password": string}"#)
+        CommandSpec::new("account.setPassword", "Sign in again", "File › Accounts", set_password)
+            .params(r#"{"account": string, "password": string, "remember"?: bool (a portable copy's: true keeps it in this computer's keychain, so the next start here doesn't ask; false holds it in memory only and forgets what this computer kept; left out, as before)}"#)
             .asks(),
         CommandSpec::new("account.trustCertificate", "Trust this certificate", "Account status", |s, v| {
             s.trust_certificate(p::req_str(v, "account")?, p::req_str(v, "fingerprint")?)
@@ -423,7 +424,22 @@ pub(super) fn set_password(s: &mut Session, v: &Value) -> CmdResult {
         return Err(CmdError::Params("`password` is empty".into()));
     }
     let config = s.config_of(id)?;
-    s.update_account(config, Some(pw.to_string()))
+    let before = s.jobs.len();
+    let done = s.update_account(config.clone(), Some(pw.to_string()))?;
+    // A portable copy keeps passwords in memory unless asked to keep one on this computer
+    // (issue #260); an installed copy keeps every one in the keychain, with nothing to choose.
+    if let Some(on) = p::bool(v, "remember")
+        && s.portable
+    {
+        if on {
+            s.remembered.insert(config.id.clone());
+        } else {
+            s.remembered.remove(&config.id);
+        }
+        // Ahead of the start with the password, which keeps it where this says.
+        s.jobs.insert(before.min(s.jobs.len()), mailcraft_model::Job::Remember { account: config, on });
+    }
+    Ok(done)
 }
 
 pub(super) fn update_account(s: &mut Session, v: &Value) -> CmdResult {

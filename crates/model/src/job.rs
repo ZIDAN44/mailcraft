@@ -98,6 +98,11 @@ pub enum Job {
     /// Keep the password of an account's calendar and contacts server (its [`crate::DavSettings`]'s
     /// own user name) in the keychain.
     DavPassword { account: AccountConfig, password: Secret },
+    /// A portable copy's choice for an account's sign-in (issue #260): kept in this computer's
+    /// keychain too (`on`), so the next start here doesn't ask for it, or held in memory only,
+    /// what this computer kept of it forgotten. Sent before the [`Job::Start`] with the password
+    /// it's for. An installed copy keeps every sign-in in the keychain and takes no notice.
+    Remember { account: AccountConfig, on: bool },
     /// Stop the worker and forget the stored password.
     Remove { account: String },
     /// Refresh the folder list and every folder.
@@ -365,7 +370,9 @@ pub enum PgpSignature {
 impl Job {
     pub fn account(&self) -> &str {
         match self {
-            Job::Start { account, .. } | Job::SmtpPassword { account, .. } | Job::DavPassword { account, .. } => &account.id,
+            Job::Start { account, .. } | Job::SmtpPassword { account, .. } | Job::DavPassword { account, .. } | Job::Remember { account, .. } => {
+                &account.id
+            }
             Job::FetchBody { key } => &key.account,
             Job::Remove { account }
             | Job::SyncAll { account }

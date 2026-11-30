@@ -200,6 +200,7 @@ impl Worker {
             Job::Start { .. }
             | Job::SmtpPassword { .. }
             | Job::DavPassword { .. }
+            | Job::Remember { .. }
             | Job::Remove { .. }
             | Job::WorkOffline { .. }
             | Job::SetSync { .. } => {}

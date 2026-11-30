@@ -20,6 +20,7 @@ impl Session {
             ask_certificate: Vec::new(),
             asked_certificate: HashSet::new(),
             asked_password: HashSet::new(),
+            remembered: HashSet::new(),
             list: Vec::new(),
             threads: Vec::new(),
             nav: Default::default(),

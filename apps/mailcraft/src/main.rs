@@ -552,9 +552,13 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                 let session = made_session.unwrap_or_else(|| desktop::start::session(None, made));
                 let backend: Box<dyn Backend> = match store {
                     Some(store) => {
-                        // Portable: passwords and sign-ins in memory only, never the system's keychain.
-                        let creds: Arc<dyn Credentials> =
-                            if app_portable { Arc::new(mailcraft_net::worker::MemoryCredentials::default()) } else { Arc::new(Keychain) };
+                        // Portable: passwords and sign-ins in memory, and in this computer's keychain
+                        // only for the accounts the user asked to have kept here (issue #260).
+                        let creds: Arc<dyn Credentials> = if app_portable {
+                            Arc::new(secrets::Remembering::new(Arc::new(Keychain::PORTABLE)))
+                        } else {
+                            Arc::new(Keychain::INSTALLED)
+                        };
                         let pool = Pool::new(store, creds);
                         let ctx = ctx.clone();
                         pool.set_waker(Arc::new(move || mailcraft_ui_egui::wake(&ctx)));

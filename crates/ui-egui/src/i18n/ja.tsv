@@ -2326,3 +2326,5 @@ count	occurrences	回
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	メッセージと同じように書式を設定できます。太字、色、リスト、リンクは保持され、画像は保持されません
 	Condition	条件
 	Action	アクション
+	Remember on this computer	このコンピューターに記憶する
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	このコンピューターのシステムのキーチェーンに保管され、MailCraft のフォルダーには保存されません。別のコンピューターでは再び入力を求められます。

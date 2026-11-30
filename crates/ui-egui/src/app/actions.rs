@@ -206,7 +206,7 @@ impl MailApp {
         if self.ui.dialog.is_none() && self.ui.backstage.is_none() && !self.session.ask_password.is_empty() {
             let id = self.session.ask_password.remove(0);
             if let Some(a) = self.session.account(&id).filter(|a| matches!(a.status, mailcraft_engine::model::SyncStatus::NeedsPassword { .. })) {
-                self.ui.dialog = Some(Dialog::password(&a.config));
+                self.ui.dialog = Some(Dialog::password(&a.config, self.session.remembered.contains(&id)));
             }
         }
         // A mail server with a certificate no authority vouches for asks to be trusted, the same
@@ -595,7 +595,7 @@ impl MailApp {
         {
             self.run("account.signIn", json!({"account": id}));
         } else {
-            self.ui.dialog = Some(Dialog::password(&config));
+            self.ui.dialog = Some(Dialog::password(&config, self.session.remembered.contains(id)));
         }
     }
 
