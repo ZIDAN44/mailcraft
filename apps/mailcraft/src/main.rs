@@ -24,7 +24,7 @@ use mailcraft_engine::model::dates::Clock;
 use mailcraft_engine::model::{Event, Job};
 use mailcraft_engine::store::{OpenProgress, Store, location};
 use mailcraft_net::worker::{Credentials, Pool};
-use mailcraft_ui_egui::{Backend, BootCard, FramePart, MailApp, Services, VideoFrame};
+use mailcraft_ui_egui::{Backend, BootCard, FramePart, MailApp, Services, SharedApp, VideoFrame};
 use secrets::Keychain;
 
 #[cfg(target_os = "macos")]
@@ -70,7 +70,9 @@ fn system_fonts() -> (Option<Vec<u8>>, Option<Vec<u8>>) {
 }
 
 struct App {
-    app: MailApp,
+    /// MailCraft's window state, shared with its windows of their own (each drawn in a pass of
+    /// its own, issue #287): locked for each of the main window's passes.
+    app: SharedApp,
     /// Writes the settings (`ui.json`) on a thread of its own.
     settings: Option<desktop::state_writer::StateWriter>,
     /// The window's GPU device, until its errors are only logged (`graphics::log_errors`).
@@ -128,7 +130,7 @@ impl App {
 
     /// Write the settings when they've changed: a reminder dismissed or a sender blocked isn't
     /// lost if MailCraft is ended without closing (a crash, a power cut, a forced quit).
-    fn keep_state(&mut self, ctx: Option<&egui::Context>, force: bool) {
+    fn keep_state(&mut self, app: &MailApp, ctx: Option<&egui::Context>, force: bool) {
         let since = self.looked.elapsed();
         if !force && since < KEEP_STATE_EVERY {
             // Something may have changed in this frame: look again when it's time, even if
@@ -142,7 +144,7 @@ impl App {
         // Written (when they changed) on the settings' thread: flushed to the disk, the write
         // held the window's frame, for 197 ms once while a data file was being flushed.
         if let Some(w) = &mut self.settings {
-            w.keep(self.app.saved_state());
+            w.keep(app.saved_state());
         }
     }
 }
@@ -151,17 +153,22 @@ impl App {
 // than ending with the messages being written (`MailApp::frame_part_ended`).
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
-        self.app.frame_part_starts(FramePart::Logic);
-        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.logic_unguarded(ctx, frame)));
-        self.app.frame_part_ended(ctx, FramePart::Logic, ran);
+        let shared = Arc::clone(&self.app);
+        let mut app = MailApp::lock(&shared);
+        app.frame_part_starts(FramePart::Logic);
+        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.logic_unguarded(&mut app, ctx, frame)));
+        app.frame_part_ended(ctx, FramePart::Logic, ran);
     }
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        self.app.frame_part_starts(FramePart::Ui);
-        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.ui_unguarded(ui, frame)));
-        self.app.frame_part_ended(ui.ctx(), FramePart::Ui, ran);
+        let shared = Arc::clone(&self.app);
+        let mut app = MailApp::lock(&shared);
+        app.frame_part_starts(FramePart::Ui);
+        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.ui_unguarded(&mut app, ui, frame)));
+        app.frame_part_ended(ui.ctx(), FramePart::Ui, ran);
     }
     fn on_exit(&mut self) {
-        self.exiting();
+        let shared = Arc::clone(&self.app);
+        self.exiting(&mut MailApp::lock(&shared));
     }
 }
 
@@ -170,6 +177,7 @@ impl App {
     // this window comes forward instead of a second one, and opens what that launch handed over.
     fn logic_unguarded(
         &mut self,
+        app: &mut MailApp,
         ctx: &egui::Context,
         #[cfg_attr(not(all(unix, not(target_os = "macos"))), allow(unused_variables))] frame: &mut eframe::Frame,
     ) {
@@ -179,40 +187,40 @@ impl App {
         // The GPU device is gone: what's being written is kept as drafts and MailCraft closes, as
         // nothing can be drawn any more.
         if self.lost.as_ref().is_some_and(graphics::LostWatch::lost) {
-            self.app.graphics_lost(ctx);
+            app.graphics_lost(ctx);
         }
         if let Some(handed) = self.instance.as_ref().and_then(single_instance::Server::take) {
             single_instance::show(ctx, self.native_wayland);
-            handed.give(&mut self.app);
+            handed.give(app);
         }
         #[cfg(target_os = "macos")]
         {
-            apple_events::deliver(&self.finder, &mut self.app, ctx);
-            let unread = self.app.session.inbox_unread();
+            apple_events::deliver(&self.finder, app, ctx);
+            let unread = app.session.inbox_unread();
             if self.badge != Some(unread) {
                 apple_events::dock_badge(unread);
                 self.badge = Some(unread);
             }
         }
         // AI agents' requests (issue #255): answered, minimized or hidden too.
-        self.agents.follow(&mut self.app, ctx);
+        self.agents.follow(app, ctx);
         // What the settings say of updating, for the updater's next check.
         if let Some(u) = &self.updater {
-            u.follow_choice(self.app.session.prefs.updates);
+            u.follow_choice(app.session.prefs.updates);
         }
         // An update ready while the window is minimized or behind others: the system says so.
-        self.app.follow_update(ctx);
-        self.tray.follow(&mut self.app, ctx);
+        app.follow_update(ctx);
+        self.tray.follow(app, ctx);
         // A close from the taskbar or the Dock while minimized: asked about here, as `ui` doesn't run.
-        self.app.logic(ctx);
+        app.logic(ctx);
         // On a Mac a close nothing held open quits through AppKit (`apple_events::quit`); last, so
         // it sees whether a question held the window.
         #[cfg(target_os = "macos")]
         MailApp::quit_instead_of_close(ctx, apple_events::quit);
     }
-    fn ui_unguarded(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+    fn ui_unguarded(&mut self, app: &mut MailApp, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         // Nothing is drawn with a lost device (egui-wgpu would panic making its buffers).
-        if self.app.ui.graphics_lost {
+        if app.ui.graphics_lost {
             return;
         }
         self.frames = self.frames.saturating_add(1);
@@ -222,14 +230,14 @@ impl App {
             graphics::log_errors(&device);
         }
         self.look_at_monitors(ui.ctx(), frame);
-        self.app.ui(ui);
-        self.keep_state(Some(ui.ctx()), false);
-        let dragged = self.app.take_drag_out();
+        app.ui(ui);
+        self.keep_state(app, Some(ui.ctx()), false);
+        let dragged = app.take_drag_out();
         if !dragged.is_empty() {
             drag_out(frame, dragged);
         }
     }
-    fn exiting(&mut self) {
+    fn exiting(&mut self, app: &mut MailApp) {
         if let Some(server) = &self.instance {
             server.close();
         }
@@ -240,17 +248,17 @@ impl App {
         if let Some(u) = &self.updater {
             u.closing();
         }
-        self.keep_state(None, true);
+        self.keep_state(app, None, true);
         if let Some(w) = &mut self.settings {
             w.close();
         }
         // An import running pauses: what it read is written before the data files are sealed
         // below (waited for 10 seconds at most; an import stuck longer is let go).
-        self.app.backend.shutdown();
+        app.backend.shutdown();
         // Issue #4: attachments handed to other apps, and pictures made of them, go with
         // MailCraft when it's portable or keeps an account online only (one still open in an
         // app stays until that app lets it go).
-        let s = &self.app.session;
+        let s = &app.session;
         if s.portable || s.accounts.iter().any(|a| a.config.keeps_online()) {
             mailcraft_engine::store::clear_scratch();
         }
@@ -510,13 +518,13 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
             // The updater wakes the window as the update downloads and is ready.
             if let Some(u) = &updater {
                 let ctx = cc.egui_ctx.clone();
-                u.set_waker(Arc::new(move || ctx.request_repaint()));
+                u.set_waker(Arc::new(move || mailcraft_ui_egui::wake(&ctx)));
             }
             // Linux and the BSDs: the desktop's dark or light, which winit doesn't report there.
             let dark = appearance::SystemDark::default();
             {
                 let ctx = cc.egui_ctx.clone();
-                dark.follow(move || ctx.request_repaint());
+                dark.follow(move || mailcraft_ui_egui::wake(&ctx));
             }
             // The window's font (its Semibold too); PDFs embed the static faces they always have.
             let ui_font = desktop::ui_font::ui_font();
@@ -560,7 +568,7 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                             if app_portable { Arc::new(mailcraft_net::worker::MemoryCredentials::default()) } else { Arc::new(Keychain) };
                         let pool = Pool::new(store, creds);
                         let ctx = ctx.clone();
-                        pool.set_waker(Arc::new(move || ctx.request_repaint()));
+                        pool.set_waker(Arc::new(move || mailcraft_ui_egui::wake(&ctx)));
                         Box::new(PoolBackend(pool))
                     }
                     None => Box::new(mailcraft_ui_egui::NullBackend),
@@ -608,7 +616,7 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                 // commands above answered at once, as they do in the CLI).
                 app.defer_bodies();
                 App {
-                    app,
+                    app: app.shared(),
                     settings: state_path.map(desktop::state_writer::StateWriter::new),
                     lost: gpu.as_ref().map(graphics::LostWatch::new),
                     gpu,

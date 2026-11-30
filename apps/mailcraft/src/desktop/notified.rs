@@ -130,7 +130,7 @@ impl Clicks {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         inner.clicked = Some(opens);
         if let Some(ctx) = &inner.wake {
-            ctx.request_repaint();
+            mailcraft_ui_egui::wake(ctx);
         }
     }
 

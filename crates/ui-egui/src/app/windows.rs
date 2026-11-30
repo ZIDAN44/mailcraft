@@ -2,8 +2,14 @@
 
 use crate::*;
 
+mod passes;
 mod place;
 
+pub(crate) use passes::Draw;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use passes::Passes;
+#[cfg(not(target_arch = "wasm32"))]
+pub use passes::SharedApp;
 #[cfg(test)]
 pub(crate) use place::work_area;
 pub use place::{Monitors, WindowPlace, after_open, set_monitors};
@@ -37,22 +43,13 @@ impl MailApp {
     /// Each message being written in a window of its own (new mail, popped out, or set aside
     /// when another was started), as Outlook keeps every one open. Closing one keeps it in Drafts.
     pub(crate) fn compose_windows(&mut self, ctx: &egui::Context, acts: &mut Vec<Action>) {
-        let before = self.session.compose.as_ref().map(|c| c.id);
         let ids: Vec<u64> = self.session.all_composes().filter(|c| !compose_inline(c, ctx)).map(|c| c.id).collect();
         // A window opening goes a step down and right of those already open.
         let open = ids.len().saturating_sub(1);
         for id in ids {
-            if self.use_compose(id) {
-                let mut mine = Vec::new();
-                self.compose_window(ctx, open, &mut mine);
-                acts.extend(mine.into_iter().map(|a| Action::ForCompose(id, Box::new(a))));
-            }
-        }
-        if let Some(id) = before {
-            self.use_compose(id);
+            self.compose_window(ctx, id, open, acts);
         }
     }
-
     /// Messages dragged from the list over a message being written in a window of its own (issue
     /// #270): the drag says it attaches them, and let go there they're attached and that window
     /// comes forward. Taken before the panes are drawn, so a folder under that window (the main
@@ -61,12 +58,8 @@ impl MailApp {
         if !reading::dragged::dragging(ctx) {
             return;
         }
-        let windows: Vec<(u64, egui::ViewportId)> = self
-            .session
-            .all_composes()
-            .filter(|c| !compose_inline(c, ctx))
-            .map(|c| (c.id, egui::ViewportId::from_hash_of(("compose-window", c.id))))
-            .collect();
+        let windows: Vec<(u64, egui::ViewportId)> =
+            self.session.all_composes().filter(|c| !compose_inline(c, ctx)).map(|c| (c.id, compose_viewport(c.id))).collect();
         if windows.is_empty() {
             return;
         }
@@ -81,17 +74,14 @@ impl MailApp {
         }
     }
 
-    /// The window of the message acted on now, opening `n` steps down and right of the last
-    /// place (as many as are open already).
-    pub(crate) fn compose_window(&mut self, ctx: &egui::Context, n: usize, acts: &mut Vec<Action>) {
-        let Some(c) = self.session.compose.as_ref() else { return };
-        let mine = c.id;
-        let t = self.ui.tokens;
-        let subject = if c.subject.trim().is_empty() { tl!("Untitled").to_string() } else { c.subject.trim().to_string() };
-        let id = egui::ViewportId::from_hash_of(("compose-window", c.id));
+    /// The window of message `mine`, opening `n` steps down and right of the last place (as many
+    /// as are open already).
+    pub(crate) fn compose_window(&mut self, ctx: &egui::Context, mine: u64, n: usize, acts: &mut Vec<Action>) {
+        let Some(c) = self.session.all_composes().find(|c| c.id == mine) else { return };
+        let id = compose_viewport(mine);
         let zoom = ctx.zoom_factor();
         let builder = crate::os_window()
-            .with_title(tf!("{subject} – Message", subject = subject))
+            .with_title(compose_title(c))
             .with_inner_size(at_zoom([900.0, 720.0], zoom))
             .with_min_inner_size(at_zoom([520.0, 420.0], zoom));
         // Where the last one was, and its size; each further one a step down and right.
@@ -100,54 +90,70 @@ impl MailApp {
             Some(p) if opening(ctx, id) => WindowPlace { x: p.x + step, y: p.y + step, ..*p }.apply(builder, zoom),
             _ => builder,
         };
-        let (session, st, services) = (&mut self.session, &mut self.ui, &mut self.services);
-        // Under the frame's guard: a panic in this window's own pass is said once it's over.
-        let mut caught = None;
-        let mut draw = |ui: &mut egui::Ui| {
-            track_place(&mut st.places, "compose", ui);
-            // Started from another app: in front. One set aside when another was started stays
-            // behind the one being written.
-            if st.compose_to_front == Some(mine) {
-                raise_once(ui.ctx(), id);
-            }
-            let mut mine_acts: Vec<Action> = Vec::new();
-            let mut closing = ui.input(|i| i.viewport().close_requested());
-            // Something written: ask first, as Outlook does.
-            if closing && session.compose_written() {
-                ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                st.dialog = Some(Dialog::SaveChanges);
-                st.dialog_for = Some(mine);
-                closing = false;
-            }
-            for p in super::dropped::pasted_files(ui.ctx(), services.as_mut(), session) {
-                mine_acts.push(Action::Run("compose.attach", json!({"path": p.to_string_lossy()})));
-            }
-            egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
-                reading::compose_window(session, st, ui, &mut mine_acts);
-            });
-            // A dialog for a message shows in that message's window only.
-            let here = st.dialog_for.is_none_or(|f| f == mine);
-            if let Some(mut d) = st.dialog.take() {
-                if d.for_compose() && here {
-                    let keep = dialogs::show(ui.ctx(), &mut d, session, &mut st.pictures, &t, &mut mine_acts);
-                    if keep && st.dialog.is_none() {
-                        st.dialog = Some(d);
-                    }
-                } else {
-                    st.dialog = Some(d);
-                }
-            }
-            acts.extend(mine_acts);
-            closing
-        };
-        let close = ctx.show_viewport_immediate(id, builder, |ui, _| super::frame::guarded_window(&mut caught, || draw(ui)));
-        self.window_drawn(ctx, caught);
-        if close {
-            forget_open(ctx, id);
-            acts.push(Action::Run("compose.close", json!({"save": false})));
-        }
+        let draw: Draw = std::sync::Arc::new(move |app: &mut MailApp, ui: &mut Ui, acts: &mut Vec<Action>| app.compose_pass(ui, mine, acts));
+        self.own_window(ctx, id, builder, draw, acts);
     }
 
+    /// The window of message `mine`: drawn with it made the one acted on, its actions done to it.
+    fn compose_pass(&mut self, ui: &mut Ui, mine: u64, acts: &mut Vec<Action>) {
+        let id = compose_viewport(mine);
+        if !self.use_compose(mine) {
+            // Gone since the main window last drew (sent, closed): it stops showing the window.
+            ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+            return;
+        }
+        let Some(c) = self.session.compose.as_ref() else { return };
+        // Drawn by itself, its title follows the subject as it's typed (the main window's pass,
+        // which titles it as it opens, isn't run for a key typed here).
+        let title = compose_title(c);
+        if ui.ctx().viewport_id() == id {
+            let shown = egui::Id::unique(("compose-window-title", mine));
+            if ui.ctx().data(|d| d.get_temp::<String>(shown)).is_some_and(|was| was != title) {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            }
+            ui.ctx().data_mut(|d| d.insert_temp(shown, title));
+        }
+        let t = self.ui.tokens;
+        let (session, st, services) = (&mut self.session, &mut self.ui, &mut self.services);
+        track_place(&mut st.places, "compose", ui);
+        // Started from another app: in front. One set aside when another was started stays
+        // behind the one being written.
+        if st.compose_to_front == Some(mine) {
+            raise_once(ui.ctx(), id);
+        }
+        let mut mine_acts: Vec<Action> = Vec::new();
+        let mut closing = ui.input(|i| i.viewport().close_requested());
+        // Something written: ask first, as Outlook does.
+        if closing && session.compose_written() {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            st.dialog = Some(Dialog::SaveChanges);
+            st.dialog_for = Some(mine);
+            closing = false;
+        }
+        for p in super::dropped::pasted_files(ui.ctx(), services.as_mut(), session) {
+            mine_acts.push(Action::Run("compose.attach", json!({"path": p.to_string_lossy()})));
+        }
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
+            reading::compose_window(session, st, ui, &mut mine_acts);
+        });
+        // A dialog for a message shows in that message's window only.
+        let here = st.dialog_for.is_none_or(|f| f == mine);
+        if let Some(mut d) = st.dialog.take() {
+            if d.for_compose() && here {
+                let keep = dialogs::show(ui.ctx(), &mut d, session, &mut st.pictures, &t, &mut mine_acts);
+                if keep && st.dialog.is_none() {
+                    st.dialog = Some(d);
+                }
+            } else {
+                st.dialog = Some(d);
+            }
+        }
+        if closing {
+            forget_open(ui.ctx(), id);
+            mine_acts.push(Action::Run("compose.close", json!({"save": false})));
+        }
+        acts.extend(mine_acts.into_iter().map(|a| Action::ForCompose(mine, Box::new(a))));
+    }
     /// Show only one message, as its own window does (`key` from [`MessageKey::to_id`]).
     pub fn show_message_page(&mut self, key: &str) {
         let Some(k) = MessageKey::from_id(key) else { return };
@@ -191,7 +197,6 @@ impl MailApp {
     /// Messages opened in windows of their own (double-click), each a native window with the
     /// message's own toolbar; in the browser, each in a browser window of its own.
     pub(crate) fn message_windows(&mut self, ctx: &egui::Context, acts: &mut Vec<Action>) {
-        let t = self.ui.tokens;
         if self.ui.page_message.is_none() {
             // An opened file isn't handed to a page of its own, which couldn't find it again.
             let handed: Vec<MessageKey> =
@@ -202,16 +207,12 @@ impl MailApp {
                 }
             }
         }
-        // Under the frame's guard: a panic in a window's own pass is said once they're drawn.
-        let mut caught = None;
-        for w in self.session.windows.clone() {
-            let key = w.key.clone();
-            let subject =
-                w.parsed.as_ref().map(|p| p.subject.clone()).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| tl!("(no subject)").to_string());
-            let id = egui::ViewportId::from_hash_of(("message-window", key.to_id()));
+        let shown: Vec<(MessageKey, String)> = self.session.windows.iter().map(|w| (w.key.clone(), message_title(w))).collect();
+        for (key, title) in shown {
+            let id = message_viewport(&key);
             let zoom = ctx.zoom_factor();
             let builder = crate::os_window()
-                .with_title(tf!("{subject} – Message", subject = subject))
+                .with_title(title)
                 .with_inner_size(at_zoom([940.0, 740.0], zoom))
                 .with_min_inner_size(at_zoom([480.0, 360.0], zoom));
             // Where the last one was, and its size.
@@ -219,50 +220,79 @@ impl MailApp {
                 Some(p) if opening(ctx, id) => p.apply(builder, zoom),
                 _ => builder,
             };
-            let (session, st) = (&mut self.session, &mut self.ui);
-            let mut draw = |ui: &mut egui::Ui| {
-                // Reading here is the user being back, as much as in the main window.
-                st.compact.note_input(ui);
-                raise_once(ui.ctx(), id);
-                track_place(&mut st.places, "message", ui);
-                let mut mine: Vec<Action> = Vec::new();
-                let closing = ui.input(|i| i.viewport().close_requested() || i.key_pressed(Key::Escape));
-                egui::Panel::top(egui::Id::unique(("message-window-bar", key.to_id())))
-                    .frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(8, 6)).stroke(egui::Stroke::new(1.0, t.border)))
-                    .show(ui, |ui| window_toolbar(ui, session, st, &key, &mut mine));
-                // An opened file is in no cache: its pictures come out of what was read of it.
-                if let Some(raw) = session.opened_file_source(&key) {
-                    st.pictures.keep_source(&key, raw);
-                }
-                egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
-                    reading::window(session, st, ui, w.clone(), &mut mine);
-                });
-                let leave = mine.iter().any(|a| matches!(a, Action::Run("message.closeWindow", _)));
-                // What works on "the open message" works on this window's message.
-                acts.extend(mine.into_iter().map(|a| match a {
-                    Action::OpenAttachment(_)
-                    | Action::SaveAttachment(_)
-                    | Action::OpenInCraft(..)
-                    | Action::DragOut(_)
-                    | Action::SaveAll
-                    | Action::Print
-                    | Action::ExportPdf
-                    | Action::SaveMessage
-                    | Action::Run("attachment.preview", _) => Action::InWindow(key.clone(), Box::new(a)),
-                    a => a,
-                }));
-                closing && !leave
-            };
-            let close = ctx.show_viewport_immediate(id, builder, |ui, _| super::frame::guarded_window(&mut caught, || draw(ui)));
-            if close {
-                forget_open(ctx, id);
-                acts.push(Action::Run("message.closeWindow", json!({"key": key.to_id()})));
-            }
+            let draw: Draw = std::sync::Arc::new(move |app: &mut MailApp, ui: &mut Ui, acts: &mut Vec<Action>| app.message_pass(ui, &key, acts));
+            self.own_window(ctx, id, builder, draw, acts);
         }
-        self.window_drawn(ctx, caught);
+    }
+
+    /// The window of message `key`, opened in a window of its own.
+    fn message_pass(&mut self, ui: &mut Ui, key: &MessageKey, acts: &mut Vec<Action>) {
+        let Some(w) = self.session.windows.iter().find(|w| &w.key == key).cloned() else {
+            // Closed since the main window last drew: it stops showing the window.
+            ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+            return;
+        };
+        let id = message_viewport(key);
+        let t = self.ui.tokens;
+        let (session, st) = (&mut self.session, &mut self.ui);
+        // Reading here is the user being back, as much as in the main window.
+        st.compact.note_input(ui);
+        raise_once(ui.ctx(), id);
+        track_place(&mut st.places, "message", ui);
+        let mut mine: Vec<Action> = Vec::new();
+        let closing = ui.input(|i| i.viewport().close_requested() || i.key_pressed(Key::Escape));
+        egui::Panel::top(egui::Id::unique(("message-window-bar", key.to_id())))
+            .frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(8, 6)).stroke(egui::Stroke::new(1.0, t.border)))
+            .show(ui, |ui| window_toolbar(ui, session, st, key, &mut mine));
+        // An opened file is in no cache: its pictures come out of what was read of it.
+        if let Some(raw) = session.opened_file_source(key) {
+            st.pictures.keep_source(key, raw);
+        }
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
+            reading::window(session, st, ui, w, &mut mine);
+        });
+        let leave = mine.iter().any(|a| matches!(a, Action::Run("message.closeWindow", _)));
+        // What works on "the open message" works on this window's message.
+        acts.extend(mine.into_iter().map(|a| match a {
+            Action::OpenAttachment(_)
+            | Action::SaveAttachment(_)
+            | Action::OpenInCraft(..)
+            | Action::DragOut(_)
+            | Action::SaveAll
+            | Action::Print
+            | Action::ExportPdf
+            | Action::SaveMessage
+            | Action::Run("attachment.preview", _) => Action::InWindow(key.clone(), Box::new(a)),
+            a => a,
+        }));
+        if closing && !leave {
+            forget_open(ui.ctx(), id);
+            acts.push(Action::Run("message.closeWindow", json!({"key": key.to_id()})));
+        }
     }
 }
 
+/// The window of message `id`, being written in a window of its own.
+pub(crate) fn compose_viewport(id: u64) -> egui::ViewportId {
+    egui::ViewportId::from_hash_of(("compose-window", id))
+}
+
+/// The window of message `key`, opened in a window of its own.
+pub(crate) fn message_viewport(key: &MessageKey) -> egui::ViewportId {
+    egui::ViewportId::from_hash_of(("message-window", key.to_id()))
+}
+
+/// The title of a message being written in a window of its own: its subject, or Untitled.
+fn compose_title(c: &mailcraft_engine::Compose) -> String {
+    let subject = if c.subject.trim().is_empty() { tl!("Untitled").to_string() } else { c.subject.trim().to_string() };
+    tf!("{subject} – Message", subject = subject)
+}
+
+/// The title of a message opened in a window of its own: its subject, or that it has none.
+fn message_title(w: &mailcraft_engine::Reading) -> String {
+    let subject = w.parsed.as_ref().map(|p| p.subject.clone()).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| tl!("(no subject)").to_string());
+    tf!("{subject} – Message", subject = subject)
+}
 /// How far a window just opened has come to the front ([`raise_once`]).
 #[derive(Clone, Copy)]
 struct Raised {

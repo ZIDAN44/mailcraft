@@ -51,6 +51,8 @@ use mailcraft_engine::model::{MessageKey, SyncStatus};
 use mailcraft_engine::{CalMode, Module, ReadingPane, SearchScope, Session};
 use serde_json::{Value, json};
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use app::SharedApp;
 pub use app::caption::{MIN_WINDOW_SIZE, take_zooming};
 pub use app::{
     AGENTS_OFF, Action, AgentAnswer, AgentLogLine, AgentOutcome, BootCard, ClipboardRead, FramePart, MailApp, Monitors, PaneSizes, PrintWhat,
@@ -68,6 +70,14 @@ pub const APP_ID: &str = "io.github.zidan44.MailCraft";
 /// compositor's window rules can't match it (as PhotoCraft's extra windows).
 pub(crate) fn os_window() -> egui::ViewportBuilder {
     egui::ViewportBuilder::default().with_app_id(APP_ID)
+}
+
+/// Wake MailCraft from another thread (work done, mail come): the main window's pass, which has
+/// its windows of their own drawn after it. egui's `request_repaint` asks for the window whose
+/// pass is running, which, from another thread, may be a window of its own's (issue #287): the
+/// main window would then miss what woke it.
+pub fn wake(ctx: &egui::Context) {
+    ctx.request_repaint_of(egui::ViewportId::ROOT);
 }
 
 /// A lock that outlives a panic elsewhere (what the window's work shares with its threads is

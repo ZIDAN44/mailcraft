@@ -56,6 +56,9 @@ pub struct UiState {
     pub graphics_lost: bool,
     /// How the frames run under the guard went ([`MailApp::frame_part_ended`]).
     pub(crate) frame_guard: app::frame::FrameGuard,
+    /// The window state its windows of their own lock, each in its own pass (issue #287).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) passes: app::windows::Passes,
     pub close_now: bool,
     /// When the close was last decided (the input's time): [`MailApp::logic`] decides it, and
     /// `ui` in the same pass doesn't again.

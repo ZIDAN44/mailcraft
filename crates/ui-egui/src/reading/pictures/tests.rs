@@ -166,3 +166,34 @@ fn measure_chips_past_the_cap_and_a_burst_let_go() {
     }
     println!("MEASURE {MAX_SLOTS} textures let go at once: {:?}", took / ROUNDS);
 }
+
+/// The same PDF page shown at two widths in two windows, each drawn in a pass of its own (the
+/// reading pane and the message's own window, issue #287): neither window's pass lets the other's
+/// page go. Each let go of the other's, which was then decoded again, without end.
+#[test]
+fn a_page_shown_in_two_windows_stays_in_both() {
+    let ctx = egui::Context::default();
+    let mut p = Pictures::default();
+    let window = egui::ViewportId::from_hash_of("message-window");
+    let page = |px| Want::PdfPage { n: 0, px };
+    let pass = |p: &mut Pictures, viewport: egui::ViewportId, px: u32| {
+        let viewports = [(egui::ViewportId::ROOT, egui::ViewportInfo::default()), (window, egui::ViewportInfo::default())];
+        let input = egui::RawInput { viewport_id: viewport, viewports: viewports.into_iter().collect(), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| {
+            p.get(&key(1), 0, page(px));
+            p.end_frame(ui.ctx(), None, None, &Fonts::default(), &mut crate::NullServices(0));
+        });
+        out.textures_delta.clear();
+    };
+    for _ in 0..3 {
+        pass(&mut p, egui::ViewportId::ROOT, 600);
+        pass(&mut p, window, 900);
+    }
+    assert!(p.slots.contains_key(&(key(1), 0, page(600))), "the reading pane's page");
+    assert!(p.slots.contains_key(&(key(1), 0, page(900))), "the window's page");
+    // The window being resized: its pages at the widths it went through go (the last but one
+    // once it has passed it: it was shown in the window's pass before).
+    pass(&mut p, window, 1000);
+    pass(&mut p, window, 1100);
+    assert!(!p.slots.contains_key(&(key(1), 0, page(900))) && p.slots.contains_key(&(key(1), 0, page(600))));
+}

@@ -284,10 +284,13 @@ impl MailApp {
             // Done to the message whose window asked; a dialog it opens shows there.
             Action::ForCompose(id, inner) => {
                 if self.use_compose(id) {
-                    if matches!(*inner, Action::Dialog(ref d) if d.for_compose()) {
+                    // Opened by it, as a dialog or by a command: for this message (a dialog
+                    // opened for another, the main window's, is said to be for none).
+                    let (opens, had) = (matches!(*inner, Action::Dialog(ref d) if d.for_compose()), self.ui.dialog.is_some());
+                    self.act(*inner);
+                    if opens || (!had && self.ui.dialog.as_ref().is_some_and(Dialog::for_compose)) {
                         self.ui.dialog_for = Some(id);
                     }
-                    self.act(*inner);
                 }
             }
             Action::InWindow(key, inner) => {
@@ -325,6 +328,9 @@ impl MailApp {
                     a.rule.path = dir.join("archive.pst").display().to_string();
                 }
                 self.ui.dialog = Some(d);
+                // For the main window's message, not one in a window of its own (a window's
+                // action says so once it's open, `ForCompose`).
+                self.ui.dialog_for = None;
             }
             Action::FocusSearch => self.ui.focus_search = true,
             Action::FocusMain => self.ui.focus_main = true,

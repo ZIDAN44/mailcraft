@@ -251,7 +251,7 @@ fn listen(dir: &Path, ctx: &egui::Context) -> Result<Listening, String> {
     // Patient: a command waits for the user's answer, which comes within [`ASK_WAIT`] (refused
     // then), so the channel waits a little longer than that rather than its usual hour.
     let waits = Waits { long: ASK_WAIT + Duration::from_secs(60), ..Waits::default() };
-    let hub = Arc::new(Hub::new(Mail, move || wake.request_repaint(), MAX_LINE).with_waits(waits));
+    let hub = Arc::new(Hub::new(Mail, move || mailcraft_ui_egui::wake(&wake), MAX_LINE).with_waits(waits));
     let (tx, requests) = channel();
     let stop = hub.listen_stoppable(listener, token.clone(), tx, true).map_err(|e| e.to_string())?;
     let version = format!("MailCraft {}", env!("CARGO_PKG_VERSION"));

@@ -28,7 +28,7 @@ pub fn listen() -> (Registration, Inbox) {
 /// Ask for a repaint whenever an event lands in `queue`, so it's handled even while idle.
 pub fn repaint_on_arrival(queue: &Inbox, ctx: &egui::Context) {
     let waker = ctx.clone();
-    queue.set_wake(move || waker.request_repaint());
+    queue.set_wake(move || mailcraft_ui_egui::wake(&waker));
 }
 
 /// Called once per frame: every queued file goes to the app just like a path given at
@@ -156,7 +156,7 @@ pub fn install_menu(ctx: &egui::Context, ask_exit: fn(&egui::Context) -> bool) -
             if !ask_exit(&ctx) {
                 // Between frames: egui keeps the command for the next one, which this wakes.
                 ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
-                ctx.request_repaint();
+                mailcraft_ui_egui::wake(&ctx);
             }
         }
     }));

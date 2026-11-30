@@ -141,11 +141,11 @@ impl Booting {
     /// MailCraft, from what it opens with (once that has come).
     fn start(&mut self, ctx: &egui::Context) -> Option<App> {
         let (opened, start) = (self.came.take()?, self.start.take()?);
-        let mut app = start(ctx, opened, self.instance.take());
+        let app = start(ctx, opened, self.instance.take());
         if let Some(hidden) = self.away.take() {
-            app.app.started_away(hidden);
+            MailApp::lock(&app.app).started_away(hidden);
         }
-        std::mem::take(&mut self.handed).give(&mut app.app);
+        std::mem::take(&mut self.handed).give(&mut MailApp::lock(&app.app));
         Some(app)
     }
 }

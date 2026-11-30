@@ -57,6 +57,8 @@ pub(crate) struct Videos {
     asked: HashMap<(Id, Stage), Arc<AtomicBool>>,
     /// Asked for (or taken) in this frame.
     touched: HashSet<(Id, Stage)>,
+    /// Those each window asked for in its last pass.
+    seen: super::pictures::Seen<(Id, Stage)>,
     done: Arc<Mutex<HashMap<(Id, Stage), Made>>>,
 }
 
@@ -108,9 +110,11 @@ impl Videos {
     /// Once a frame, after drawing: the work asked for goes to the pictures lane (or is done
     /// here when there's none), and what was asked for before but not this frame is let go of.
     pub(crate) fn end_frame(&mut self, ctx: &egui::Context, services: &mut dyn Services) {
-        let touched = std::mem::take(&mut self.touched);
+        // Asked for by a window in its last pass (this one's being this pass).
+        self.seen.pass_ended(ctx, std::mem::take(&mut self.touched));
+        let seen = &self.seen;
         self.asked.retain(|id, cancelled| {
-            let keep = touched.contains(id);
+            let keep = seen.contains(id);
             if !keep {
                 cancelled.store(true, Ordering::Relaxed);
             }
@@ -138,7 +142,7 @@ impl Videos {
                     if !cancelled.load(Ordering::Relaxed) {
                         lock(&done).insert(id, made);
                     }
-                    ctx.request_repaint();
+                    crate::wake(&ctx);
                 })
             };
             if let Err(work) = services.background(Lane::Pictures, Work { run, cancelled, first: false }) {

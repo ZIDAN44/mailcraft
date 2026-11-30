@@ -51,6 +51,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 
 ### Fixed
 
+- Typing in a message written in a window of its own no longer draws the main window again with each key, which made fast typing there lag a little on Linux (#287): each window of its own (a message being written, a message opened, its source) is now drawn by itself.
 - On Windows, a new mail notification plays the sound chosen for **New Mail Notification** in Windows' sound settings, and a reminder the one chosen for **Calendar Reminder** (#308): Windows played its own sound for them whatever was chosen. **(None)** chosen there makes them silent.
 - A message saved more than once while its account works offline, or while its server can't be reached, is one draft in **Drafts** once the account connects (#327): each save was kept as a draft of its own, and all of them were filed. Tried with Dovecot.
 - A message saved again a moment after its last save, before **Drafts** was read again, leaves one copy there, as does one saved offline after its copy was on the server (#327): the newer copy was filed beside the one before. Tried with Dovecot.

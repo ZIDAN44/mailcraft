@@ -64,7 +64,7 @@ pub(crate) fn hides_at_start(native_wayland: bool) -> bool {
 pub(crate) fn ask_exit(ctx: &egui::Context) -> bool {
     let sent = ASKS.lock().ok().and_then(|a| a.as_ref().map(|a| a.send(Ask::Exit).is_ok())).unwrap_or(false);
     if sent {
-        ctx.request_repaint();
+        mailcraft_ui_egui::wake(ctx);
     }
     sent
 }
@@ -218,14 +218,14 @@ mod native {
                     return;
                 };
                 let _ = menu_ask.send(asked);
-                menu_ctx.request_repaint();
+                mailcraft_ui_egui::wake(&menu_ctx);
             }));
             TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
                 let clicked = matches!(e, TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. })
                     || matches!(e, TrayIconEvent::DoubleClick { button: MouseButton::Left, .. });
                 if clicked {
                     let _ = ask.send(Ask::Open);
-                    ctx.request_repaint();
+                    mailcraft_ui_egui::wake(&ctx);
                 }
             }));
             Ok(Self { icon, open, exit, words: words.clone() })
@@ -279,7 +279,7 @@ mod native {
         /// draws nothing and would not look).
         fn asked(&self, ask: Ask) {
             let _ = self.ask.send(ask);
-            self.ctx.request_repaint();
+            mailcraft_ui_egui::wake(&self.ctx);
         }
     }
 

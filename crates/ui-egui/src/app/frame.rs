@@ -275,6 +275,8 @@ impl MailApp {
     /// The whole window: the main window's bars and panes, or a message's own page (the
     /// browser's), then what ends every frame.
     pub fn ui(&mut self, ui: &mut Ui) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.forget_closed_windows(ui.ctx());
         let Some(mut acts) = self.begin_frame(ui) else { return };
         if let Some(key) = self.ui.page_message.clone() {
             self.message_page(ui, &key, &mut acts);
@@ -659,11 +661,59 @@ impl MailApp {
         let ctx = ui.ctx().clone();
         let t = self.ui.tokens;
         self.recheck_names(&mut acts);
-        // The people shown: their photos asked after (issue #223).
-        let shown = crate::photos::take_shown(&ctx);
-        if !shown.is_empty() {
-            self.session.want_photos(&shown);
+        self.refresh_dialog(&ctx);
+        // A message window's own dialogs show in that window: the message it's for, else the one
+        // acted on, is written in a window of its own.
+        let dialog_in_window = self
+            .ui
+            .dialog_for
+            .or(self.session.compose.as_ref().map(|c| c.id))
+            .and_then(|id| self.session.all_composes().find(|c| c.id == id))
+            .is_some_and(|c| !compose_inline(c, &ctx));
+        if let Some(mut d) = self.ui.dialog.take() {
+            if dialog_in_window && d.for_compose() {
+                self.ui.dialog = Some(d);
+            } else {
+                // Its boxes of people suggest from the session, which drawing it can't change.
+                d.refresh_people(&mut self.session, &mut acts);
+                let keep = dialogs::show(&ctx, &mut d, &self.session, &mut self.ui.pictures, &t, &mut acts);
+                if keep && self.ui.dialog.is_none() {
+                    self.ui.dialog = Some(d);
+                } else if !keep && self.ui.dialog.is_none() {
+                    self.ui.dialog = d.returns_to();
+                }
+            }
         }
+        // The window's resize edges, over everything, when it has no system frame to resize by;
+        // its title bar over a dialog holding the window.
+        if self.services.own_title_bar() {
+            super::caption::over_a_modal(&ctx, &t);
+            super::caption::resize_zones(ui);
+        }
+        self.toasts(&ctx);
+        self.activity_panel(&ctx);
+        // Commands AI agents asked to run, waiting for the user (issue #255).
+        self.agents_asking_window(&ctx);
+        crate::a11y::said(&ctx);
+        self.undo_bar(&ctx);
+        self.send_receive_window(&ctx);
+        // Calendar reminders: the desktop told of each as it comes, and their window, when it's
+        // in MailCraft's (`logic` opens one of its own).
+        self.remind(&ctx, false, &mut acts);
+        self.after_drawing(&ctx, acts);
+        self.tell_before_zooming(&ctx);
+        let busy = self.session.accounts.iter().any(|a| matches!(a.status, SyncStatus::Connecting | SyncStatus::Syncing { .. }));
+        ctx.request_repaint_after(std::time::Duration::from_secs(if busy || self.ui.toast.is_some() { 1 } else { 20 }));
+        // A message shown waits to be marked read: woken at its time (issue #304), a moment
+        // past it (the clock counts whole seconds).
+        if let Some(secs) = self.session.read_due_in() {
+            ctx.request_repaint_after(std::time::Duration::from_secs(secs).saturating_add(std::time::Duration::from_millis(50)));
+        }
+    }
+
+    /// The dialogs that follow the session, brought up to date before they're drawn (in the main
+    /// window, or a message's own).
+    pub(crate) fn refresh_dialog(&mut self, ctx: &egui::Context) {
         // Invitations in the Inbox: looked for in the session (issue #237).
         if let Some(Dialog::WaitingInvites(f)) = self.ui.dialog.as_mut() {
             f.refresh(&mut self.session, ctx.input(|i| i.time));
@@ -696,45 +746,22 @@ impl MailApp {
             f.directory_rev = self.session.directory.rev;
             f.stale = false;
         }
-        // A message window's own dialogs show in that window.
-        let in_window = self.session.compose.as_ref().is_some_and(|c| !compose_inline(c, &ctx));
-        if let Some(mut d) = self.ui.dialog.take() {
-            if in_window && d.for_compose() {
-                self.ui.dialog = Some(d);
-            } else {
-                // Its boxes of people suggest from the session, which drawing it can't change.
-                d.refresh_people(&mut self.session, &mut acts);
-                let keep = dialogs::show(&ctx, &mut d, &self.session, &mut self.ui.pictures, &t, &mut acts);
-                if keep && self.ui.dialog.is_none() {
-                    self.ui.dialog = Some(d);
-                } else if !keep && self.ui.dialog.is_none() {
-                    self.ui.dialog = d.returns_to();
-                }
-            }
+    }
+
+    /// What ends a pass of the main window or of a window of its own, after drawing: the people
+    /// shown asked after, the pictures asked for, the actions run and the work they ask for sent.
+    pub(crate) fn after_drawing(&mut self, ctx: &egui::Context, acts: Vec<Action>) {
+        // The people shown: their photos asked after (issue #223).
+        let shown = crate::photos::take_shown(ctx);
+        if !shown.is_empty() {
+            self.session.want_photos(&shown);
         }
-        // The window's resize edges, over everything, when it has no system frame to resize by;
-        // its title bar over a dialog holding the window.
-        if self.services.own_title_bar() {
-            super::caption::over_a_modal(&ctx, &t);
-            super::caption::resize_zones(ui);
-        }
-        self.toasts(&ctx);
-        self.activity_panel(&ctx);
-        // Commands AI agents asked to run, waiting for the user (issue #255).
-        self.agents_asking_window(&ctx);
-        crate::a11y::said(&ctx);
-        self.undo_bar(&ctx);
-        self.send_receive_window(&ctx);
-        // Calendar reminders: the desktop told of each as it comes, and their window, when it's
-        // in MailCraft's (`logic` opens one of its own).
-        self.remind(&ctx, false, &mut acts);
         // Video thumbnails the cards asked for.
         for (path, (frame, _)) in self.ui.video_frames.iter_mut().filter(|(_, (f, _))| *f == VideoFrame::Pending) {
             *frame = self.services.video_frame(path);
         }
         crate::reading::bound_video_frames(&mut self.ui);
-        self.pictures_drawn(&ctx);
-
+        self.pictures_drawn(ctx);
         // A search a command started here (the box's, once the typing pauses) runs after the
         // frame was drawn and takes none of its units there: the next frame steps and shows it
         // now, not at the next wake (the settings tick: on a real file the results waited 2–5 s).
@@ -746,18 +773,15 @@ impl MailApp {
         if searched || self.session.search_progress().is_some_and(|p| !p.done) {
             ctx.request_repaint();
         }
-        self.send_body_work(&ctx);
+        self.send_body_work(ctx);
         self.flush_jobs();
         if std::mem::take(&mut self.ui.focus_main) {
             ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
         }
-        self.tell_before_zooming(&ctx);
-        let busy = self.session.accounts.iter().any(|a| matches!(a.status, SyncStatus::Connecting | SyncStatus::Syncing { .. }));
-        ctx.request_repaint_after(std::time::Duration::from_secs(if busy || self.ui.toast.is_some() { 1 } else { 20 }));
-        // A message shown waits to be marked read: woken at its time (issue #304), a moment
-        // past it (the clock counts whole seconds).
-        if let Some(secs) = self.session.read_due_in() {
-            ctx.request_repaint_after(std::time::Duration::from_secs(secs).saturating_add(std::time::Duration::from_millis(50)));
+        // A dialog answered is for no message any more: the next one opened for the main
+        // window's showed in the window the last was for.
+        if self.ui.dialog.is_none() {
+            self.ui.dialog_for = None;
         }
     }
 }
