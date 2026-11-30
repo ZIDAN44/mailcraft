@@ -189,6 +189,21 @@ proptest! {
     }
 }
 
+proptest! {
+    /// Any file of 12 bytes or more, in base64 with or without a gateway's footer after it, comes
+    /// back as it was sent, as a file or as text (#260).
+    #[test]
+    fn any_file_with_a_footer_round_trips(
+        data in proptest::collection::vec(any::<u8>(), 12..2000),
+        footer in proptest::sample::select(vec!["", "\r\n", "\r\n\r\n-- \r\nScanned by Gateway.", "\r\nScanned\r\nby Gateway", "\r\n=== Checked: 0 threats ===", "\r\n_____\r\nSent from my phone"]),
+        text in any::<bool>(),
+    ) {
+        let ctype = if text { "text/plain; charset=iso-8859-1" } else { "application/octet-stream" };
+        let raw = message(&[(file(ctype, "f.bin", "base64"), format!("{}{footer}", base64(&data)).into_bytes())]);
+        prop_assert_eq!(attachment_data(&raw, 0), Some(data));
+    }
+}
+
 /// Found working on #260: a mail gateway that writes its footer into the message's last part
 /// ("Scanned by …") wrote it after a file's base64, and the file came out with the footer's
 /// letters decoded onto its end (a document Word then wouldn't open). Base64 ends at its
@@ -215,7 +230,7 @@ fn a_footer_after_a_files_base64_isnt_the_file() {
     let raw = message(&[(mistaken.into(), b"Total = 12 boxes, see you Monday".to_vec())]);
     let m = mail_parser::MessageParser::default().parse(&raw[..]).unwrap();
     let part = m.parts().find(|p| p.raw_body().starts_with(b"Total")).unwrap();
-    assert_eq!(crate::parts::padded_base64(part), None, "not base64 before its \"=\"");
+    assert_eq!(crate::parts::base64_before_footer(part), None, "not base64 before its \"=\"");
     // Base64 in padded pieces, one after another, is still read whole.
     let pieces = format!("{}\r\n{}", base64(b"one"), base64(b"two!"));
     let raw = message(&[(docx.into(), pieces.into_bytes())]);
@@ -224,4 +239,52 @@ fn a_footer_after_a_files_base64_isnt_the_file() {
     let even: Vec<u8> = data[..300_000].to_vec();
     let raw = message(&[(docx.into(), base64(&even).into_bytes())]);
     assert!(attachment_data(&raw, 0) == Some(even), "unpadded");
+}
+
+/// #260 again: a file whose base64 has no padding (its size a multiple of three, one file in
+/// three: the reporter's own log.docx is one) with a gateway's footer after it still came out
+/// with the footer's letters on its end, and Word said the document was damaged. The base64 ends
+/// where its lines do: a line of words isn't one of them, nor is one after the last, shorter
+/// line, unless it starts another padded piece.
+#[test]
+fn a_footer_after_unpadded_base64_isnt_the_file() {
+    let docx =
+        "Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document; name=\"r.docx\"\r\nContent-Transfer-Encoding: base64";
+    let bytes = |n: u32| -> Vec<u8> { (0..n).map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8).collect() };
+    // 36,819 bytes (no padding, the last line short), and 57 × 600 (no padding, every line full).
+    for data in [bytes(36_819), bytes(57 * 600)] {
+        for footer in [
+            "\r\n\r\n-- \r\nScanned by Gateway. Проверено антивирусом.",
+            "\r\nScanned by Gateway",
+            "\r\n_______________\r\nScanned\r\n",
+            // An "=" in the footer.
+            "\r\nScore = 5 of 5",
+        ] {
+            let raw = message(&[(docx.into(), format!("{}{footer}", base64(&data)).into_bytes())]);
+            assert!(attachment_data(&raw, 0) == Some(data.clone()), "{} bytes, footer {footer:?}", data.len());
+        }
+    }
+    // A word alone on its line, as long as base64 comes in, after the file's last, shorter
+    // line. (After a last line as long as the others, it could be the file's own last line.)
+    let data = bytes(36_819);
+    let raw = message(&[(docx.into(), format!("{}\r\nConfidential\r\nFor its addressee alone.", base64(&data)).into_bytes())]);
+    assert!(attachment_data(&raw, 0) == Some(data.clone()), "a word after the last line");
+    // Padded, then a word alone on its line before the rest of the footer.
+    let data = bytes(36_820);
+    let raw = message(&[(docx.into(), format!("{}\r\nScanned\r\nby Gateway", base64(&data)).into_bytes())]);
+    assert!(attachment_data(&raw, 0) == Some(data.clone()), "padded, then a word");
+    // Padded pieces, one after another, then a footer: every piece is the file's.
+    let data = bytes(36_821);
+    let pieces = format!("{}\r\n{}\r\nScanned by Gateway", base64(&data[..1000]), base64(&data[1000..]));
+    let raw = message(&[(docx.into(), pieces.into_bytes())]);
+    assert!(attachment_data(&raw, 0) == Some(data.clone()), "padded pieces, then a footer");
+    // A damaged line in the middle with more of the file after it isn't a footer: left to the
+    // reading it had (which passes over what isn't base64).
+    let lines = base64(&data);
+    let mut damaged: Vec<&str> = lines.split("\r\n").collect();
+    damaged.insert(10, "not base64 at all");
+    let raw = message(&[(docx.into(), damaged.join("\r\n").into_bytes())]);
+    let m = mail_parser::MessageParser::default().parse(&raw[..]).unwrap();
+    let part = m.parts().find(|p| p.raw_body().starts_with(&lines.as_bytes()[..20])).unwrap();
+    assert_eq!(crate::parts::base64_before_footer(part), None, "more of the file after the line");
 }

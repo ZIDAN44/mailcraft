@@ -24,6 +24,10 @@ mod follow_up;
 #[path = "real_mail_together/drafts.rs"]
 mod drafts;
 
+/// Files saved byte for byte, a footer after one or not (issue #260).
+#[path = "real_mail_together/files.rs"]
+mod files;
+
 use std::time::{Duration, Instant};
 
 use mailcraft_engine::Session;
