@@ -14,8 +14,10 @@ use crate::theme;
 use crate::widgets;
 use crate::{Action, Dialog, UiState};
 
+mod columns;
 mod row;
 
+pub(crate) use columns::{ColumnDrag, Columns};
 use row::{RowOf, message_row};
 
 /// The tops of the list's rows (date headings and messages), worked out again only when the
@@ -364,6 +366,10 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
     let t = st.tokens;
     let sep = ui.available_rect_before_wrap();
     ui.painter().line_segment([sep.left_top(), sep.right_top()], egui::Stroke::new(1.0, t.border));
+    let sent_view = matches!(s.view_role(), Some(FolderRole::Sent | FolderRole::Drafts)) || s.view == mailcraft_engine::View::Outbox;
+    // The single-line list's columns, named over its rows (issue #345).
+    let cols = s.prefs.single_line.then(|| columns::header(s, st, ui, sent_view, acts));
+    let cols = cols.as_ref();
 
     let mh = row_height(s);
     let rows = s.rows();
@@ -418,7 +424,6 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
     } else {
         None
     };
-    let sent_view = matches!(s.view_role(), Some(FolderRole::Sent | FolderRole::Drafts)) || s.view == mailcraft_engine::View::Outbox;
 
     // After the last message: more on the server, or searching it (issue #4).
     let has_footer = s.more_on_server().is_some() || s.search.is_some();
@@ -500,6 +505,7 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
                         drafting,
                         several_folders,
                         tab_stop: tab_stop == Some(&m.key),
+                        cols,
                     };
                     let resp = message_row(s, &t, ui, of, acts);
                     if tab_stop == Some(&m.key) {
@@ -611,6 +617,11 @@ pub(crate) fn arrange_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
     if ui.selectable_label(s.prefs.groups, tl!("Show in groups")).clicked() {
         acts.push(Action::Run("view.groups", json!({})));
         ui.close();
+    }
+    // The single-line list's columns (issue #345), as its header's right-click has them: here
+    // too, for the keyboard.
+    if s.prefs.single_line {
+        ui.menu_button(tl!("Columns"), |ui| columns::columns_menu(ui, s, acts));
     }
     // Every heading folded away, or shown (issue #189): a folder's list in groups.
     let foldable = s.prefs.groups && s.search.is_none();

@@ -96,6 +96,12 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
 
 - A list row has two text sizes (body and caption); unread is the bar at its start and Semibold,
   nothing more.
+- A table's header (People's List view, the single-line message list) names its columns in
+  Semibold caption, dim; the column it's sorted by says which way with ↑ or ↓. A click on a name
+  sorts by it, again the other way; a right-click chooses the columns. Where columns are resized
+  (the message list's), the border between two names is dragged to widen one and double-clicked
+  to put it back; what's left goes to the column holding the most text (the subject), which
+  gives way first when the list narrows.
 - Side panes are 12 points in from the window's edge.
 - In Arabic and Hebrew the window reads from the right: what starts a row at the left starts it
   at the right (`bidi::Mirror`, `bidi::row_from_start`), joined buttons and the calendar's days

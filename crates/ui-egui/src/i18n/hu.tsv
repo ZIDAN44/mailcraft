@@ -2311,3 +2311,8 @@ count	occurrences	előfordulás
 	It couldn't be printed: {error}	Nem sikerült kinyomtatni: {error}
 	As shown	Ahogy látszik
 	As a list	Listaként
+	Importance	Fontosság
+	Received	Érkezett
+	Reset column widths	Oszlopszélességek visszaállítása
+	{column}, sorted ascending	{column}, növekvő sorrendben
+	{column}, sorted descending	{column}, csökkenő sorrendben

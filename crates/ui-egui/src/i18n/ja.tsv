@@ -2307,3 +2307,8 @@ count	occurrences	回
 	It couldn't be printed: {error}	印刷できませんでした: {error}
 	As shown	表示どおり
 	As a list	一覧として
+	Importance	重要度
+	Received	受信日時
+	Reset column widths	列の幅を元に戻す
+	{column}, sorted ascending	{column}、昇順
+	{column}, sorted descending	{column}、降順

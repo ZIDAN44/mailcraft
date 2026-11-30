@@ -2311,3 +2311,8 @@ count	occurrences	occurrences
 	It couldn't be printed: {error}	Impossible d’imprimer : {error}
 	As shown	Tel qu’affiché
 	As a list	Sous forme de liste
+	Importance	Importance
+	Received	Reçu
+	Reset column widths	Réinitialiser la largeur des colonnes
+	{column}, sorted ascending	{column}, tri croissant
+	{column}, sorted descending	{column}, tri décroissant

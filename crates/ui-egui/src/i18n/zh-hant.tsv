@@ -2319,3 +2319,8 @@ count	occurrences	次
 	It couldn't be printed: {error}	無法列印：{error}
 	As shown	按顯示樣式
 	As a list	按清單
+	Importance	重要性
+	Received	接收時間
+	Reset column widths	重設欄寬
+	{column}, sorted ascending	{column}，遞增排序
+	{column}, sorted descending	{column}，遞減排序

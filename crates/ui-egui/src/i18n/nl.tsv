@@ -2306,3 +2306,8 @@ count	occurrences	keer
 	It couldn't be printed: {error}	Afdrukken is mislukt: {error}
 	As shown	Zoals weergegeven
 	As a list	Als lijst
+	Importance	Belang
+	Received	Ontvangen
+	Reset column widths	Kolombreedtes herstellen
+	{column}, sorted ascending	{column}, oplopend gesorteerd
+	{column}, sorted descending	{column}, aflopend gesorteerd

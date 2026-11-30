@@ -2310,3 +2310,8 @@ count	occurrences	회
 	It couldn't be printed: {error}	인쇄할 수 없습니다: {error}
 	As shown	보이는 대로
 	As a list	목록으로
+	Importance	중요도
+	Received	받은 날짜
+	Reset column widths	열 너비 초기화
+	{column}, sorted ascending	{column}, 오름차순
+	{column}, sorted descending	{column}, 내림차순

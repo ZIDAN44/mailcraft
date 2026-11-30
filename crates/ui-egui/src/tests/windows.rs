@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod columns;
 pub(super) mod layout;
 mod source;
 mod work_area;

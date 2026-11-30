@@ -2310,3 +2310,8 @@ count	occurrences	apariții
 	It couldn't be printed: {error}	Nu s-a putut imprima: {error}
 	As shown	Cum este afișat
 	As a list	Ca listă
+	Importance	Importanță
+	Received	Primit
+	Reset column widths	Resetează lățimea coloanelor
+	{column}, sorted ascending	{column}, sortat crescător
+	{column}, sorted descending	{column}, sortat descrescător

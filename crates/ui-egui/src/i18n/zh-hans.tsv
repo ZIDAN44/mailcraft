@@ -2316,3 +2316,8 @@ count	occurrences	次
 	It couldn't be printed: {error}	无法打印：{error}
 	As shown	按显示样式
 	As a list	按列表
+	Importance	重要性
+	Received	接收时间
+	Reset column widths	重置列宽
+	{column}, sorted ascending	{column}，升序
+	{column}, sorted descending	{column}，降序

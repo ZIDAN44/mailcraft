@@ -2310,3 +2310,8 @@ count	occurrences	ripetizioni
 	It couldn't be printed: {error}	Impossibile stampare: {error}
 	As shown	Come visualizzato
 	As a list	Come elenco
+	Importance	Importanza
+	Received	Ricevuto
+	Reset column widths	Ripristina la larghezza delle colonne
+	{column}, sorted ascending	{column}, ordine crescente
+	{column}, sorted descending	{column}, ordine decrescente

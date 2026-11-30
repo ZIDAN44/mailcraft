@@ -2,9 +2,11 @@
 //! the subject line with its markers, the buttons shown on hover, clicks and drags, and its
 //! right-click menu.
 
-use mailcraft_engine::RowAction;
+use mailcraft_engine::{ListColumn, RowAction};
 
 use super::*;
+
+mod single;
 
 /// The message a row shows, and where.
 pub(super) struct RowOf<'a> {
@@ -22,6 +24,8 @@ pub(super) struct RowOf<'a> {
     pub(super) several_folders: bool,
     /// Tab stops here: the list is one stop, on the message it's on (issue #175).
     pub(super) tab_stop: bool,
+    /// The single-line list's columns (issue #345), as its header lays them out.
+    pub(super) cols: Option<&'a Columns>,
 }
 
 /// What a row's pieces share, worked out once.
@@ -49,17 +53,16 @@ struct MessageRow<'a> {
     /// The whole row on that first line (the single-line list): the sender in a column of its
     /// own, then the subject, the markers and the time.
     single: bool,
+    /// The single-line list's columns.
+    cols: Option<&'a Columns>,
 }
 
 /// How far apart a row's lines are: two sizes of text (14 for who and the subject, 12 for the rest),
 /// 20 points apart (19, with four sizes from 11 to 14).
 const LINE_PITCH: f32 = 20.0;
 
-/// The single-line list: the least room the subject keeps before a tag is left out.
-const SUBJECT_LEAST: f32 = 120.0;
-
 pub(super) fn message_row(s: &Session, t: &theme::Tokens, ui: &mut Ui, of: RowOf<'_>, acts: &mut Vec<Action>) -> egui::Response {
-    let RowOf { m, r, count, unread_in_thread, sent_view, drafting, several_folders, tab_stop } = of;
+    let RowOf { m, r, count, unread_in_thread, sent_view, drafting, several_folders, tab_stop, cols } = of;
     let id = ui.make_persistent_id(("row", &m.key));
     let mut sense = Sense::click_and_drag();
     if !tab_stop {
@@ -77,7 +80,7 @@ pub(super) fn message_row(s: &Session, t: &theme::Tokens, ui: &mut Ui, of: RowOf
     let unread = if count > 1 { unread_in_thread > 0 } else { !m.flags.seen };
     // Who the sender is (issue #29): their address beside their name, a warning, External.
     let marks = if sent_view { mailcraft_engine::SenderMarks::default() } else { s.sender_marks(m) };
-    let single = s.prefs.single_line;
+    let single = s.prefs.single_line && cols.is_some();
     let compact = s.prefs.compact || single;
     let first_line = match (single, compact) {
         (true, _) => 5.0,
@@ -103,11 +106,15 @@ pub(super) fn message_row(s: &Session, t: &theme::Tokens, ui: &mut Ui, of: RowOf
         right: r.max.x - 14.0,
         line1: r.min.y + first_line,
         single,
+        cols,
     };
     resp.widget_info(|| row.spoken());
     let p = ui.painter_at(r);
     row.ground(ui, &p);
-    let end = row.sender(ui, &p);
+    let end = match cols {
+        Some(cols) => row.columns(ui, &p, cols),
+        None => row.sender(ui, &p),
+    };
     let icons_w = row.markers(&p, end);
     row.subject(ui, &p, end, icons_w);
     let clicked_action = hovered && row.hover_actions(ui, end, acts);
@@ -186,18 +193,22 @@ impl MessageRow<'_> {
         if self.single { self.line1 } else { self.line1 + LINE_PITCH }
     }
 
-    /// Where the subject starts: under the sender, or after the sender's column in the
-    /// single-line list (about a quarter of the row, so the subjects line up down the list).
+    /// Where the subject starts: under the sender, or in its column in the single-line list.
     fn subject_x(&self) -> f32 {
-        if self.single { self.x + ((self.right - self.x) * 0.26).clamp(96.0, 220.0) + 12.0 } else { self.x }
+        self.span(ListColumn::Subject).map_or(self.x, |(x0, _)| x0)
+    }
+
+    /// Where column `c` of the single-line list is in this row, from and to, when it's shown.
+    fn span(&self, c: ListColumn) -> Option<(f32, f32)> {
+        self.cols.and_then(|cols| cols.get(c)).map(|sp| (self.x + sp.x0, self.x + sp.x1))
     }
 
     /// The avatar, then the first line: the sender (or recipients in Sent) and the time, with
     /// the folder of a search's result, the External tag, a warning and [Draft]. Where the
-    /// subject's line ends: the row's end, or before the time in the single-line list.
+    /// subject's line ends: the row's end. (The single-line list's are in its columns.)
     fn sender(&self, ui: &mut Ui, p: &egui::Painter) -> f32 {
         let (s, t, m, r, mr, marks) = (self.s, self.t, self.m, self.r, self.mr, self.marks);
-        let (unread, count, x, right, line1) = (self.unread, self.count, self.x, self.right, self.line1);
+        let (x, right, line1) = (self.x, self.right, self.line1);
         if !s.prefs.compact && !self.single {
             let nobody = mailcraft_engine::model::EmailAddress::default();
             let who_addr = if self.sent_view { m.to.first().unwrap_or(&nobody) } else { &m.from };
@@ -212,19 +223,11 @@ impl MessageRow<'_> {
         let time_g = p.layout_no_wrap(time, theme::regular(crate::sizes::CAPTION), t.dim);
         let time_w = time_g.size().x;
         p.galley(egui::pos2(mr.start(right - time_w, time_w), line1 + 1.0), time_g, t.dim);
-        // On one line, the time a column of its own, as wide as a recent one's ("Wed 22:22"):
-        // what's before it (a file's clip, a flag) lines up down the list (it hung off times of
-        // different widths).
-        let mut tw = if self.single { time_w.max(time_column(p, s, t)) } else { time_w };
+        let mut tw = time_w;
         // In a narrow list the sender comes first: where a tag before the time would leave the name
         // (and the address beside it) no room to be read, the tag isn't drawn.
         let who_least = if marks.address { 150.0 } else { 90.0 };
-        // On one line it's the subject a tag would leave no room.
-        let (single, subject_x) = (self.single, self.subject_x());
-        let fits = |tw: f32, w: f32| {
-            let left = right - tw - 10.0 - w - 10.0;
-            if single { left - subject_x >= SUBJECT_LEAST } else { left - x >= who_least }
-        };
+        let fits = |tw: f32, w: f32| right - tw - 10.0 - w - 10.0 - x >= who_least;
         // A search over several folders: each result says where it is, before its time.
         if let Some(f) = s.folder(&m.key.account, &m.key.folder).filter(|_| self.several_folders) {
             let name: String = crate::i18n::folder(f).chars().take(24).collect();
@@ -246,7 +249,16 @@ impl MessageRow<'_> {
                 tw += ew + 10.0;
             }
         }
-        let mut who_x = x;
+        self.who(ui, p, x, right - tw - 10.0);
+        right
+    }
+
+    /// Who it's from (or who it went to, in Sent), from `who_x` to `who_right`: a warning sign
+    /// and [Draft] before the name, the address after it when it's shown, then the
+    /// conversation's count.
+    fn who(&self, ui: &mut Ui, p: &egui::Painter, mut who_x: f32, who_right: f32) {
+        let (t, m, mr, marks) = (self.t, self.m, self.mr, self.marks);
+        let (unread, count, line1, single) = (self.unread, self.count, self.line1, self.single);
         // Something about the sender doesn't add up: a warning sign before the name (the reading
         // pane says what).
         if marks.warning {
@@ -271,7 +283,6 @@ impl MessageRow<'_> {
         let badge = (count > 1).then(|| p.layout_no_wrap(count.to_string(), theme::regular(crate::sizes::CAPTION), t.dim));
         let badge_w = badge.as_ref().map_or(0.0, |g| g.size().x + 10.0 + 6.0);
         let who_rtl = crate::bidi::reads_rtl(&who);
-        let who_right = if single { subject_x - 12.0 } else { right - tw - 10.0 };
         let who_font = if unread { theme::semibold(crate::sizes::BODY) } else { theme::regular(crate::sizes::BODY) };
         // The single-line list's sender column too narrow for both: the name alone ("Com… <…@g…"
         // said neither), the address on hover.
@@ -306,15 +317,16 @@ impl MessageRow<'_> {
             let after = if who_rtl && !mr.on() { who_right - badge_w + 6.0 } else { who_x + nw + 6.0 };
             self.count_badge(p, badge, after);
         }
-        if single { right - tw - 10.0 } else { right }
     }
 
     /// The subject line's markers at its end (`right`), unless the row is pointed at (its buttons
     /// go there): pinned, flagged, attachments, S/MIME, importance, answered, then a dot per
-    /// category. How wide they are.
+    /// category. How wide they are. In the single-line list the flag, the clip, the importance
+    /// and the categories have columns of their own ([`MessageRow::columns`]).
     fn markers(&self, p: &egui::Painter, right: f32) -> f32 {
         let (t, m, mr) = (self.t, self.m, self.mr);
         let line2 = self.line2();
+        let own = !self.single;
         let mut icons_w = 0.0;
         let marker = |ic: Icon, color: Color32, w: &mut f32| {
             *w += 18.0;
@@ -325,12 +337,10 @@ impl MessageRow<'_> {
             if m.flags.pinned() {
                 marker(Icon::Pin, t.accent, &mut icons_w);
             }
-            if m.flags.flagged {
-                marker(Icon::Flag, t.flag, &mut icons_w);
-            } else if m.flags.follow_up_complete() {
-                marker(Icon::Done, t.dim, &mut icons_w);
+            if let Some((icon, color)) = self.flag_mark().filter(|_| own) {
+                marker(icon, color, &mut icons_w);
             }
-            if m.has_attachments {
+            if m.has_attachments && own {
                 marker(Icon::Attach, t.dim, &mut icons_w);
             }
             // S/MIME, as the header says (checked once it's opened).
@@ -339,17 +349,9 @@ impl MessageRow<'_> {
                 mailcraft_engine::model::Smime::Signed => marker(Icon::Seal, t.dim, &mut icons_w),
                 mailcraft_engine::model::Smime::None => {}
             }
-            // Importance the sender set: a red ! for high, a ↓ for low.
-            if m.importance != 0 {
+            if m.importance != 0 && own {
                 icons_w += 12.0;
-                let (mark, color) = if m.importance > 0 { ("!", t.danger) } else { ("↓", t.accent) };
-                p.text(
-                    mr.pos(egui::pos2(right - icons_w + 6.0, line2 + 8.0)),
-                    egui::Align2::CENTER_CENTER,
-                    mark,
-                    theme::semibold(crate::sizes::BODY),
-                    color,
-                );
+                self.importance_mark(p, right - icons_w + 6.0);
             }
             if m.flags.answered {
                 marker(Icon::Reply, t.faint, &mut icons_w);
@@ -358,7 +360,7 @@ impl MessageRow<'_> {
             }
         }
         // Categories: a coloured dot each, before the markers.
-        if !self.hovered {
+        if !self.hovered && own {
             for c in self.s.categories_of(m).into_iter().rev().take(4) {
                 icons_w += 13.0;
                 p.circle_filled(mr.pos(egui::pos2(right - icons_w + 7.0, line2 + 8.0)), 5.0, theme::category_color(c.color, t.dark));
@@ -367,16 +369,41 @@ impl MessageRow<'_> {
         icons_w
     }
 
+    /// The flag's mark: flagged, or its follow-up done.
+    fn flag_mark(&self) -> Option<(Icon, Color32)> {
+        let f = &self.m.flags;
+        if f.flagged {
+            Some((Icon::Flag, self.t.flag))
+        } else if f.follow_up_complete() {
+            Some((Icon::Done, self.t.dim))
+        } else {
+            None
+        }
+    }
+
+    /// Importance the sender set, centred on `x`: a red ! for high, a ↓ for low.
+    fn importance_mark(&self, p: &egui::Painter, x: f32) {
+        let (mark, color) = if self.m.importance > 0 { ("!", self.t.danger) } else { ("↓", self.t.accent) };
+        p.text(self.mr.pos(egui::pos2(x, self.line2() + 8.0)), egui::Align2::CENTER_CENTER, mark, theme::semibold(crate::sizes::BODY), color);
+    }
+
     /// The subject, before the markers (`icons_w` wide, ending at `end`), and under it the
     /// preview.
     fn subject(&self, ui: &mut Ui, p: &egui::Painter, end: f32, icons_w: f32) {
         let (t, m, x, right) = (self.t, self.m, self.x, self.right);
         let (line2, subject_x) = (self.line2(), self.subject_x());
         let unread = self.unread;
+        let subj_right = end - icons_w.max(if self.hovered { self.buttons_w() } else { 0.0 }) - 4.0;
+        // The single-line list with its subject hidden: the sender has its room (issue #345).
+        if self.single && self.span(ListColumn::Subject).is_none() {
+            if let Some((from, _)) = self.span(ListColumn::From) {
+                self.who(ui, p, from, subj_right);
+            }
+            return;
+        }
         let subject = if m.subject.is_empty() { tl!("(no subject)").to_string() } else { m.subject.clone() };
         let subj_color = t.text;
         let subj_rtl = crate::bidi::reads_rtl(&subject);
-        let subj_right = end - icons_w.max(if self.hovered { self.buttons_w() } else { 0.0 }) - 4.0;
         let subj_font = if unread { theme::semibold(crate::sizes::BODY) } else { theme::regular(crate::sizes::BODY) };
         let marks = crate::reading::subject_marks(self.s, &subject);
         let subj_g = marked_line(ui, &subject, &marks, subj_font, subj_color, subj_right - subject_x);
@@ -567,14 +594,6 @@ impl MessageRow<'_> {
             item(ui, acts, tl!("View message source"), Action::Run("message.source", json!({"key": key.to_id()})));
         });
     }
-}
-
-/// The single-line list's time column: as wide as a time of this week shows ("Wed 22:22"), in
-/// the language and format shown.
-fn time_column(p: &egui::Painter, s: &Session, t: &theme::Tokens) -> f32 {
-    let sample = s.clock.now.saturating_sub(3 * 86_400);
-    let shown = crate::i18n::date(&dates::list_time(sample - sample.rem_euclid(86_400) + 22 * 3_600 + 22 * 60, &s.clock));
-    p.layout_no_wrap(shown, theme::regular(crate::sizes::CAPTION), t.dim).size().x
 }
 
 /// A line of a row ([`widgets::one_line`]), what the search on found in it marked (issue #173).

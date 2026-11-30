@@ -2311,3 +2311,8 @@ count	occurrences	kez
 	It couldn't be printed: {error}	Yazdırılamadı: {error}
 	As shown	Göründüğü gibi
 	As a list	Liste olarak
+	Importance	Önem
+	Received	Alındı
+	Reset column widths	Sütun genişliklerini sıfırla
+	{column}, sorted ascending	{column}, artan sırada
+	{column}, sorted descending	{column}, azalan sırada

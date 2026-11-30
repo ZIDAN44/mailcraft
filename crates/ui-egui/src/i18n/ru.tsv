@@ -2324,3 +2324,8 @@ count	occurrences	повторений
 	It couldn't be printed: {error}	Не удалось напечатать: {error}
 	As shown	Как на экране
 	As a list	Списком
+	Importance	Важность
+	Received	Получено
+	Reset column widths	Сбросить ширину столбцов
+	{column}, sorted ascending	{column}, по возрастанию
+	{column}, sorted descending	{column}, по убыванию

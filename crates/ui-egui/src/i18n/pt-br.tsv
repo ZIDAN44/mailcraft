@@ -2311,3 +2311,8 @@ count	occurrences	ocorrências
 	It couldn't be printed: {error}	Não foi possível imprimir: {error}
 	As shown	Como exibido
 	As a list	Como lista
+	Importance	Importância
+	Received	Recebido
+	Reset column widths	Redefinir a largura das colunas
+	{column}, sorted ascending	{column}, em ordem crescente
+	{column}, sorted descending	{column}, em ordem decrescente

@@ -156,6 +156,9 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
     for a in mailcraft_engine::RowAction::ALL {
         out.insert(a.label().to_string());
     }
+    for c in mailcraft_engine::ListColumn::ALL {
+        out.insert(c.label().to_string());
+    }
     out.extend(mailcraft_engine::ARRANGE_HEADINGS.map(str::to_string));
     out.insert(mailcraft_engine::PINNED_HEADING.to_string());
     // What a printed event, contact, task or list says (issue #329).

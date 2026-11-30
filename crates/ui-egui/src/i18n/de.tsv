@@ -2311,3 +2311,8 @@ count	occurrences	Terminen
 	It couldn't be printed: {error}	Es konnte nicht gedruckt werden: {error}
 	As shown	Wie angezeigt
 	As a list	Als Liste
+	Importance	Wichtigkeit
+	Received	Empfangen
+	Reset column widths	Spaltenbreiten zurücksetzen
+	{column}, sorted ascending	{column}, aufsteigend sortiert
+	{column}, sorted descending	{column}, absteigend sortiert

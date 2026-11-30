@@ -2306,3 +2306,8 @@ count	occurrences	פעמים
 	It couldn't be printed: {error}	לא ניתן היה להדפיס: {error}
 	As shown	כפי שמוצג
 	As a list	כרשימה
+	Importance	חשיבות
+	Received	התקבל
+	Reset column widths	איפוס רוחב העמודות
+	{column}, sorted ascending	{column}, ממוין בסדר עולה
+	{column}, sorted descending	{column}, ממוין בסדר יורד

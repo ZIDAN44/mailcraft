@@ -2324,3 +2324,8 @@ count	occurrences	wystąpieniach
 	It couldn't be printed: {error}	Nie udało się wydrukować: {error}
 	As shown	Tak jak widać
 	As a list	Jako lista
+	Importance	Ważność
+	Received	Odebrano
+	Reset column widths	Przywróć szerokość kolumn
+	{column}, sorted ascending	{column}, sortowanie rosnąco
+	{column}, sorted descending	{column}, sortowanie malejąco

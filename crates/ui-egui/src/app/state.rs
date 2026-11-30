@@ -298,6 +298,8 @@ pub struct UiState {
     pub(crate) people_book: Option<(String, String)>,
     /// The message list's rows and where each starts, kept while the list stays the same.
     pub(crate) list_rows: Option<list::ListRows>,
+    /// The single-line list's column border being dragged (issue #345).
+    pub(crate) column_drag: Option<list::ColumnDrag>,
     /// How People lays contacts out (Outlook's Change View).
     pub people_view: people::PeopleView,
     /// The People list's columns and sort.

@@ -448,6 +448,18 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** Windows' print dialog and its printing (GDI, XPS) and AppKit's print panel are
   reached from Rust only through `unsafe` calls, which MailCraft keeps to its smart-card keys.
 
+### 36. The message list's columns: what isn't done yet
+
+- **Impact:** The single-line list's columns can't be put in another order, nor widened from the
+  keyboard, and the two-line list has none, as in Outlook (#345). Mail of a Microsoft 365 account
+  through Graph shows no size. Columns Outlook has beyond the eight (To, Sent, Due date, Mailbox
+  and more) aren't there.
+- **Workaround:** The columns are chosen from the keyboard in **By Date ⏷ › Columns**, and a
+  width can be given with `view.listColumns` (`{"column": "from", "width": 200}`).
+- **Cause:** The columns stand in one order and the headers aren't keyboard stops (the list is
+  one stop, issue #175); widths are dragged with the pointer. Graph's messages don't say their size
+  unless asked for an extended property for each one, which hasn't been tried on a tenant.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.

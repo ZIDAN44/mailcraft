@@ -2325,3 +2325,8 @@ count	occurrences	opakovaní
 	It couldn't be printed: {error}	Nepodarilo sa vytlačiť: {error}
 	As shown	Ako sa zobrazuje
 	As a list	Ako zoznam
+	Importance	Dôležitosť
+	Received	Prijaté
+	Reset column widths	Obnoviť šírku stĺpcov
+	{column}, sorted ascending	{column}, zoradené vzostupne
+	{column}, sorted descending	{column}, zoradené zostupne
