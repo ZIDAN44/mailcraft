@@ -25,4 +25,4 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 unicode-bidi = "0.3"
 # Letters that join (Arabic) in their joined forms: HarfRust (MIT, pure Rust, wasm-safe), the
 # version egui shapes the window's text with, so it's built once.
-harfrust = "0.12"
+harfrust = "0.13"
