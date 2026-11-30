@@ -51,6 +51,8 @@ pub(super) fn account() -> Pim {
             typed("+351 9", "work"),
         ],
         org: "Studio Lantern".into(),
+        // Outlook's field for it too (issue #324).
+        department: "Story".into(),
         title: "Director".into(),
         note: "Met at the fair.\nTwice.".into(),
         addresses: vec![

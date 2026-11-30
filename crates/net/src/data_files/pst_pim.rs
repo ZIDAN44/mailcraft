@@ -201,6 +201,8 @@ pub(crate) struct Extra {
     pub given: String,
     pub family: String,
     pub company: String,
+    /// A contact's department (PidTagDepartmentName).
+    pub department: String,
     pub title: String,
     /// A contact's web page (PidLidHtml, else its business or personal home page).
     pub web: String,
@@ -339,6 +341,7 @@ pub(crate) fn extract<'a>(p: &dyn Fn(u16) -> Option<Val<'a>>, named: &Named) -> 
     }
     x.web = [ns(PSETID_ADDRESS, 0x802B), s(0x3A51), s(0x3A50)].into_iter().map(|w| w.trim().to_string()).find(|w| !w.is_empty()).unwrap_or_default();
     x.birthday = p(0x3A42).and_then(|v| v.time());
+    x.department = s(0x3A18);
     x.start = time(PSETID_APPOINTMENT, 0x820D, 0x0060);
     x.end = time(PSETID_APPOINTMENT, 0x820E, 0x0061);
     x.location = ns(PSETID_APPOINTMENT, 0x8208);
@@ -496,6 +499,7 @@ pub(crate) fn card_of(x: &Extra, body: &str, uid: String) -> Card {
         emails: x.emails.iter().map(|e| Typed { value: e.clone(), kind: String::new() }).collect(),
         phones: x.phones.iter().map(|(v, k)| Typed { value: v.clone(), kind: (*k).to_string() }).collect(),
         org: x.company.clone(),
+        department: x.department.clone(),
         title: x.title.clone(),
         note,
         addresses: x.addresses.clone(),

@@ -109,8 +109,12 @@ pub struct Card {
     pub emails: Vec<Typed>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub phones: Vec<Typed>,
+    /// The company, `ORG`'s first part.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub org: String,
+    /// The department: `ORG`'s units after the company, one after another (`Story, Animation`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub department: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub title: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -126,9 +130,15 @@ pub struct Card {
     pub extra: Vec<String>,
     /// The addresses' and numbers' lines as written (`item1.TEL;TYPE=WORK,FAX;PREF=1:…`), by
     /// property and value (`TEL:+1 555 0100`): written back so, with all their types, their
-    /// preference and their group, while they're of the kind read from them.
+    /// preference and their group, while they're of the kind read from them. The lines of the
+    /// name, the organization, the job title, the note and the birthday by property alone
+    /// (`ORG`): written back as they were while they still say what the card does.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub as_written: BTreeMap<String, String>,
+    /// `3.0` for a card read as vCard 3.0, written back so: the lines kept as written are 3.0's
+    /// (a photo's `ENCODING=b`, `TYPE=pref`), which a 4.0 card can't hold. Else 4.0.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub version: String,
 }
 
 impl Card {
@@ -167,7 +177,8 @@ impl Card {
         }
     }
 
-    /// Whether the card matches a search (name, organisation or any address, case-insensitive).
+    /// Whether the card matches a search (name, organisation and department or any address,
+    /// case-insensitive).
     pub fn matches(&self, q: &str) -> bool {
         self.matches_search(&CardSearch::new(q))
     }
@@ -178,6 +189,7 @@ impl Card {
         lower.is_empty()
             || self.display().to_lowercase().contains(lower)
             || self.org.to_lowercase().contains(lower)
+            || self.department.to_lowercase().contains(lower)
             || self.emails.iter().any(|e| e.value.to_lowercase().contains(lower))
             || self.phones.iter().any(|p| p.value.replace(' ', "").contains(q.digits.as_str()))
     }

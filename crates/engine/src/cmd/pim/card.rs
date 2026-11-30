@@ -47,6 +47,8 @@ pub(crate) fn card_from(v: &Value, mut c: mailcraft_model::vcard::Card) -> Resul
             _ => None,
         }
     };
+    // As many as a card read holds (vcard::parse keeps 50 emails and numbers, 20 addresses): a
+    // card from a server, saved, keeps them all.
     if let Some(e) = typed("emails") {
         // Given as text (the contact form's), an address keeps the kind it had.
         let bare = matches!(v.get("emails"), Some(Value::String(_)))
@@ -54,7 +56,7 @@ pub(crate) fn card_from(v: &Value, mut c: mailcraft_model::vcard::Card) -> Resul
         let had = std::mem::take(&mut c.emails);
         c.emails = e
             .into_iter()
-            .take(20)
+            .take(50)
             .map(|mut t| {
                 if bare && let Some(old) = had.iter().find(|o| o.value == t.value) {
                     t.kind.clone_from(&old.kind);
@@ -64,10 +66,10 @@ pub(crate) fn card_from(v: &Value, mut c: mailcraft_model::vcard::Card) -> Resul
             .collect();
     }
     if let Some(ph) = typed("phones") {
-        c.phones = ph.into_iter().take(20).collect();
+        c.phones = ph.into_iter().take(50).collect();
     }
     if let Some(list) = v.get("addresses").and_then(Value::as_array) {
-        let field = |a: &Value, k: &str| p::str(a, k).unwrap_or_default().trim().chars().take(500).collect::<String>();
+        let field = |a: &Value, k: &str| p::str(a, k).unwrap_or_default().trim().chars().take(2000).collect::<String>();
         c.addresses = list
             .iter()
             .filter(|a| a.is_object())
@@ -80,7 +82,7 @@ pub(crate) fn card_from(v: &Value, mut c: mailcraft_model::vcard::Card) -> Resul
                 country: field(a, "country"),
             })
             .filter(|a| !a.is_empty())
-            .take(10)
+            .take(20)
             .collect();
     }
     if let Some(b) = p::str(v, "birthday") {

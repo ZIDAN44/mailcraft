@@ -41,7 +41,7 @@ pub(super) fn separators(v: &str) -> Vec<usize> {
 
 /// What follows the first `n` components of a structured value, as written (`None` when it has
 /// no more).
-fn after_components(v: &str, n: usize) -> Option<&str> {
+pub(super) fn after_components(v: &str, n: usize) -> Option<&str> {
     let i = *separators(v).get(n.checked_sub(1)?)?;
     v.get(i + 1..)
 }
@@ -73,15 +73,68 @@ pub(super) fn written_key(prop: &str, value: &str) -> String {
     format!("{prop}:{value}")
 }
 
-/// Keep an address's or number's line as written, when it can go into the 4.0 card written
-/// back as it is: not 2.1's quoted-printable or character set, nor 3.0's bare `WORK`. Of two
-/// with one value (a number both work and home), the first.
-fn keep_written(c: &mut Card, prop: &str, value: &str, raw: &str, params: &[(String, String)]) {
-    let fits = params.iter().all(|(k, v)| !v.is_empty() && k != "ENCODING" && k != "CHARSET");
-    if fits {
-        c.as_written.entry(written_key(prop, value)).or_insert_with(|| raw.to_string());
+/// Whether a line can go into the card written back as it is: not 2.1's quoted-printable or
+/// character set, nor 3.0's bare `WORK`.
+fn fits(params: &[(String, String)]) -> bool {
+    params.iter().all(|(k, v)| !v.is_empty() && k != "ENCODING" && k != "CHARSET")
+}
+
+/// Keep an address's or number's line as written under `key`, when it [`fits`].
+fn keep_written(c: &mut Card, key: &str, raw: &str, params: &[(String, String)]) {
+    if fits(params) {
+        c.as_written.insert(key.to_string(), raw.to_string());
     }
 }
+
+/// Where the `nth` line of one value is kept, counted from 0: of two with one value (a number
+/// both work and home, with a preference each), each its own.
+pub(super) fn nth_key(key: &str, nth: usize) -> String {
+    if nth == 0 { key.to_string() } else { format!("{key}\u{1f}{nth}") }
+}
+
+/// Where a postal address's line as written is kept: by what it says, its kind aside.
+pub(super) fn address_key(a: &PostalAddress) -> String {
+    written_key("ADR", &[&a.street, &a.city, &a.region, &a.postcode, &a.country].map(|x| x.as_str()).join("\u{1f}"))
+}
+
+/// `N`'s family and given names, and the rest as written (additional names; prefixes;
+/// suffixes), empty when there's none.
+pub(super) fn name_of(value: &str) -> (String, String, String) {
+    let n = components(value);
+    let rest = after_components(value, 2).unwrap_or("");
+    let rest = if rest.chars().all(|ch| ch == ';') { String::new() } else { rest.to_string() };
+    (n.first().cloned().unwrap_or_default(), n.get(1).cloned().unwrap_or_default(), rest)
+}
+
+/// `ORG`'s company, and the units after it, one after another.
+pub(super) fn org_of(value: &str) -> (String, String) {
+    let parts = components(value);
+    let company = parts.first().map(|x| x.trim().to_string()).unwrap_or_default();
+    (company, parts.iter().skip(1).map(|x| x.trim()).filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", "))
+}
+
+/// A text value (`FN`, `TITLE`): its parts, should it have any, one after another.
+pub(super) fn text_of(value: &str) -> String {
+    components(value).join(" ").trim().to_string()
+}
+
+/// A note: as written, but for its escapes.
+pub(super) fn note_of(value: &str) -> String {
+    components(value).join(";")
+}
+
+/// A postal address from `ADR`, its kind aside: the box, the extended address and the street
+/// as the street's lines.
+pub(super) fn address_of(value: &str) -> PostalAddress {
+    let a = components(value);
+    let part = |i: usize| a.get(i).map(|x| x.trim().to_string()).unwrap_or_default();
+    let street = [part(0), part(1), part(2)].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join("\n");
+    PostalAddress { kind: String::new(), street, city: part(3), region: part(4), postcode: part(5), country: part(6) }
+}
+
+/// The properties read into one field each: the first of each; another (a title in a second
+/// language) is kept as written, with the rest.
+const ONE_EACH: [&str; 6] = ["FN", "N", "ORG", "TITLE", "NOTE", "BDAY"];
 
 /// An address's or number's line as it goes back: as written while it's of the kind read from
 /// it, else with its group and other parameters and the new kind as its type.
@@ -107,9 +160,9 @@ pub(super) fn written_again(line: &str, kind_now: &str) -> Option<String> {
 fn kind(params: &[(String, String)]) -> String {
     let mut kinds: Vec<String> = Vec::new();
     for (k, v) in params {
-        let v = v.trim_matches('"');
         if k == "TYPE" {
-            kinds.extend(v.split(',').map(|x| x.trim().to_ascii_lowercase()));
+            // Each value apart from its quotes: some are quoted alone (`"voice,work",PREF`).
+            kinds.extend(v.split(',').map(|x| x.trim().trim_matches('"').trim().to_ascii_lowercase()));
         } else if v.is_empty() {
             kinds.push(k.to_ascii_lowercase());
         }
@@ -234,6 +287,8 @@ pub fn parse(text: &str) -> Vec<Card> {
     }
     let mut cards = Vec::new();
     let mut cur: Option<Card> = None;
+    // Those of [`ONE_EACH`] read into the card's fields.
+    let mut read: Vec<&str> = Vec::new();
     for raw in unfolded {
         let Some((head, value)) = split_line(&raw) else { continue };
         let decoded;
@@ -247,7 +302,10 @@ pub fn parse(text: &str) -> Vec<Card> {
         let name = head.split(';').next().unwrap_or("").rsplit('.').next().unwrap_or("").trim().to_ascii_uppercase();
         let params = params_of(head);
         match name.as_str() {
-            "BEGIN" if value.trim().eq_ignore_ascii_case("VCARD") => cur = Some(Card::default()),
+            "BEGIN" if value.trim().eq_ignore_ascii_case("VCARD") => {
+                cur = Some(Card::default());
+                read.clear();
+            }
             "END" if value.trim().eq_ignore_ascii_case("VCARD") => {
                 if let Some(c) = cur.take()
                     && cards.len() < 50_000
@@ -257,46 +315,58 @@ pub fn parse(text: &str) -> Vec<Card> {
             }
             _ => {
                 let Some(c) = cur.as_mut() else { continue };
-                let text = || components(value).join(" ").trim().to_string();
+                // One that says nothing (`TITLE:`) is kept with the rest: as a field, it would
+                // be left out.
+                let blank = match name.as_str() {
+                    "FN" | "TITLE" => text_of(value).is_empty(),
+                    "NOTE" | "EMAIL" | "TEL" => value.trim().is_empty(),
+                    "ORG" => org_of(value) == Default::default(),
+                    _ => false,
+                };
+                let one = ONE_EACH.iter().find(|p| **p == name).filter(|p| !read.contains(p) && !blank);
+                let first = one.is_some();
                 match name.as_str() {
+                    "VERSION" if value.trim() == "3.0" => c.version = "3.0".into(),
                     "VERSION" | "PRODID" | "REV" => {}
                     "UID" => c.uid = crate::ical::stored_uid(value),
-                    "FN" => c.name = text(),
-                    "N" => {
-                        let n = components(value);
-                        c.family = n.first().cloned().unwrap_or_default();
-                        c.given = n.get(1).cloned().unwrap_or_default();
-                        let rest = after_components(value, 2).unwrap_or("");
-                        c.name_rest = if rest.chars().all(|ch| ch == ';') { String::new() } else { rest.to_string() };
-                    }
-                    "EMAIL" if c.emails.len() < 50 => {
+                    "FN" if first => c.name = text_of(value),
+                    "N" if first => (c.family, c.given, c.name_rest) = name_of(value),
+                    "EMAIL" if c.emails.len() < 50 && !blank => {
                         let t = Typed { value: value.trim().to_string(), kind: kind(&params) };
-                        keep_written(c, "EMAIL", &t.value, &raw, &params);
+                        let nth = c.emails.iter().filter(|e| e.value == t.value).count();
+                        keep_written(c, &nth_key(&written_key("EMAIL", &t.value), nth), &raw, &params);
                         c.emails.push(t);
                     }
-                    "TEL" if c.phones.len() < 50 => {
+                    "TEL" if c.phones.len() < 50 && !blank => {
                         let v = value.trim();
                         let t = Typed { value: v.strip_prefix("tel:").unwrap_or(v).to_string(), kind: kind(&params) };
-                        keep_written(c, "TEL", &t.value, &raw, &params);
+                        let nth = c.phones.iter().filter(|p| p.value == t.value).count();
+                        keep_written(c, &nth_key(&written_key("TEL", &t.value), nth), &raw, &params);
                         c.phones.push(t);
                     }
-                    "ORG" => c.org = components(value).into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", "),
-                    "TITLE" => c.title = text(),
-                    "NOTE" => c.note = components(value).join(";"),
-                    "ADR" if c.addresses.len() < 20 => {
-                        let a = components(value);
-                        let part = |i: usize| a.get(i).map(|x| x.trim().to_string()).unwrap_or_default();
-                        let street = [part(0), part(1), part(2)].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join("\n");
-                        let adr = PostalAddress { kind: kind(&params), street, city: part(3), region: part(4), postcode: part(5), country: part(6) };
-                        if !adr.is_empty() {
-                            c.addresses.push(adr);
-                        }
+                    "ORG" if first => (c.org, c.department) = org_of(value),
+                    "TITLE" if first => c.title = text_of(value),
+                    "NOTE" if first => c.note = note_of(value),
+                    // One with nothing but its parameters (a label alone) is kept with the rest.
+                    "ADR" if c.addresses.len() < 20 && !address_of(value).is_empty() => {
+                        let a = PostalAddress { kind: kind(&params), ..address_of(value) };
+                        let nth = c.addresses.iter().filter(|b| address_key(b) == address_key(&a)).count();
+                        keep_written(c, &nth_key(&address_key(&a), nth), &raw, &params);
+                        c.addresses.push(a);
                     }
-                    "BDAY" if birthday_of(value).is_some() => c.birthday = birthday_of(value).unwrap_or_default(),
+                    "BDAY" if first && birthday_of(value).is_some() => c.birthday = birthday_of(value).unwrap_or_default(),
+                    // And those past what the fields hold (a 51st number, a second title).
                     _ => {
                         if c.extra.len() < 200 {
                             c.extra.push(raw.clone());
                         }
+                        continue;
+                    }
+                }
+                if let Some(p) = one {
+                    read.push(*p);
+                    if fits(&params) {
+                        c.as_written.insert((*p).to_string(), raw.clone());
                     }
                 }
             }

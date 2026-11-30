@@ -1,6 +1,8 @@
 use super::reading::{MAX_INPUT, quoted_printable};
 use super::*;
 
+mod round_trip;
+
 #[test]
 fn reads_both_versions_and_writes_back() {
     let v3 = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zoe-1\r\nFN:Zoe Park\r\nN:Park;Zoe;;;\r\n\
@@ -18,7 +20,8 @@ BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:ann\r\nEMAIL:ann@x.example\r\nEND:VCA
         vec![Typed { value: "zoe@studio.example".into(), kind: "work".into() }, Typed { value: "zoe@home.example".into(), kind: "home".into() }]
     );
     assert_eq!(z.phones[0], Typed { value: "+49 151 234".into(), kind: "cell".into() });
-    assert_eq!((z.org.as_str(), z.title.as_str()), ("Studio Lantern, Story", "Director"));
+    // The company and its department apart (#324).
+    assert_eq!((z.org.as_str(), z.department.as_str(), z.title.as_str()), ("Studio Lantern", "Story", "Director"));
     assert_eq!(z.note, "Prefers mornings, not Mondays.\nCall first.");
     assert_eq!(z.birthday, "1990-04-01");
     // Exchange's placeholder year in, `--MM-DD` out, and back again.
@@ -31,9 +34,9 @@ BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:ann\r\nEMAIL:ann@x.example\r\nEND:VCA
     let back = parse(&write(z));
     assert_eq!(back.len(), 1);
     let unkept = |c: &Card| Card { as_written: BTreeMap::new(), ..c.clone() };
-    assert_eq!(unkept(&back[0]), Card { org: "Studio Lantern\\, Story".replace("\\,", ","), ..unkept(z) });
+    assert_eq!(unkept(&back[0]), unkept(z));
     assert!(z.as_written.iter().all(|(k, v)| back[0].as_written.get(k) == Some(v)), "lines kept as they were read: {:?}", back[0].as_written);
-    assert!(z.matches("lantern") && z.matches("ZOE@home") && z.matches("+49151") && !z.matches("ann"));
+    assert!(z.matches("lantern") && z.matches("story") && z.matches("ZOE@home") && z.matches("+49151") && !z.matches("ann"));
 }
 
 /// Found in the audit: a card's uid or name with a control character was written raw (RFC
