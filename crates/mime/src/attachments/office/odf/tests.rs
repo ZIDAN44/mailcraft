@@ -234,3 +234,28 @@ fn repeats_and_spaces_cant_grow_a_preview_past_its_budget() {
     let Some(p) = preview("a.odt", "", &zip(&[("content.xml", &odt)])) else { panic!("no preview") };
     assert!(size(&p).1 <= MAX_CELLS + 1, "{} cells", size(&p).1);
 }
+
+#[test]
+fn a_texts_table_keeps_its_repeated_rows() {
+    let content = r#"<office:text><table:table>
+      <table:table-row table:number-rows-repeated="3"><table:table-cell><text:p>x</text:p></table:table-cell></table:table-row>
+      <table:table-row><table:table-cell><text:p>y</text:p></table:table-cell></table:table-row>
+    </table:table></office:text>"#;
+    let p = preview("a.odt", "", &zip(&[("content.xml", content)]));
+    assert_eq!(p, Some(Preview::Document(vec![Block::Table(vec![vec!["x".into()], vec!["x".into()], vec!["x".into()], vec!["y".into()]])])));
+}
+
+#[test]
+fn a_sheets_cell_with_only_a_typed_value_shows_it() {
+    let content = r#"<office:spreadsheet><table:table table:name="S"><table:table-row>
+      <table:table-cell office:value-type="float" office:value="12.5"/>
+      <table:table-cell office:value-type="date" office:date-value="2026-11-30"/>
+      <table:table-cell office:value-type="boolean" office:boolean-value="true"/>
+      <table:table-cell office:value-type="string" office:string-value="a &amp; b"/>
+      <table:table-cell office:value-type="currency" office:value="12.5"><text:p>12,50 €</text:p></table:table-cell>
+      <table:table-cell office:value-type="float"/>
+    </table:table-row></table:table></office:spreadsheet>"#;
+    let Some(Preview::Workbook(sheets)) = preview("a.ods", "", &zip(&[("content.xml", content)])) else { panic!("no preview") };
+    // What a paragraph shows comes first; the attribute only stands in for a cell without one.
+    assert_eq!(sheets[0].1, [["12.5", "2026-11-30", "true", "a & b", "12,50 €"]]);
+}

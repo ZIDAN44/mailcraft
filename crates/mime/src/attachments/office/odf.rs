@@ -41,7 +41,7 @@ pub(super) fn text(zip: &Zip<'_>) -> Option<Preview> {
             Tok::Start { name, attrs, empty } => match local(name) {
                 "list" | "list-header" if !empty => lists = lists.saturating_add(1),
                 "table" if !empty => tables.open(),
-                "table-row" if !empty => tables.row(),
+                "table-row" if !empty => tables.row_repeated(repeated(attrs, "number-rows-repeated")),
                 "table-cell" | "covered-table-cell" => tables.cell(attrs, empty),
                 "p" | "h" => {
                     if let Some(p) = para.as_mut() {
@@ -282,6 +282,21 @@ fn inline(name: &str, attrs: &str) -> Option<String> {
     }
 }
 
+/// A cell's value as its attributes hold it, by its `office:value-type` (OpenDocument part 3,
+/// 19.385): what shows when the cell has no paragraph of its own.
+fn typed_value(attrs: &str) -> Option<String> {
+    let name = match attr(attrs, "value-type")? {
+        "float" | "currency" | "percentage" => "value",
+        "date" => "date-value",
+        "time" => "time-value",
+        "boolean" => "boolean-value",
+        "string" => "string-value",
+        _ => return None,
+    };
+    let value = unescape(attr(attrs, name)?);
+    Some(upto(&value, MAX_LINE).to_string())
+}
+
 /// The start of `s`, at most `room` bytes of it, cut between characters.
 fn upto(s: &str, room: usize) -> &str {
     if s.len() <= room {
@@ -459,6 +474,9 @@ struct Tables {
     col: usize,
     cell_times: usize,
     cell: Option<String>,
+    /// The value a sheet's cell holds in its attributes (`office:value` and the like), for a cell
+    /// with no paragraph to show it.
+    value: Option<String>,
 }
 
 impl Tables {
@@ -478,10 +496,6 @@ impl Tables {
     fn close(&mut self) -> Option<Vec<Vec<String>>> {
         self.depth = self.depth.checked_sub(1)?;
         (self.depth == 0).then(|| std::mem::take(&mut self.rows))
-    }
-
-    fn row(&mut self) {
-        self.row_repeated(1);
     }
 
     fn row_repeated(&mut self, times: usize) {
@@ -505,6 +519,7 @@ impl Tables {
         }
         self.cell_times = repeated(attrs, "number-columns-repeated");
         self.cell = Some(String::new());
+        self.value = typed_value(attrs);
         if empty {
             self.end_cell();
         }
@@ -535,7 +550,12 @@ impl Tables {
         if self.depth != 1 {
             return;
         }
-        let Some(text) = self.cell.take() else { return };
+        let Some(mut text) = self.cell.take() else { return };
+        if let Some(value) = self.value.take()
+            && text.is_empty()
+        {
+            text = value;
+        }
         let times = self.cell_times.max(1);
         if (self.every_cell || !text.is_empty()) && self.col < MAX_COLS {
             while self.row.len() < self.col && self.budget.take(0, 1) {
@@ -561,10 +581,12 @@ impl Tables {
             while self.rows.len() < self.row_at && self.budget.take(0, 1) {
                 self.rows.push(Vec::new());
             }
-            // The row's own cells were taken as it was read; each copy of it takes them again.
+            // The row's own cells were taken as it was read (an empty row has none, so it takes
+            // one for itself); each copy of it takes them again.
             let cost = (row.iter().map(String::len).sum::<usize>(), row.len().max(1));
             for n in 0..times.min(MAX_ROWS - self.row_at) {
-                if self.rows.len() < self.row_at || (n > 0 && !self.budget.take(cost.0, cost.1)) {
+                let paid = n == 0 && !row.is_empty();
+                if self.rows.len() < self.row_at || (!paid && !self.budget.take(cost.0, cost.1)) {
                     break;
                 }
                 self.rows.push(row.clone());
