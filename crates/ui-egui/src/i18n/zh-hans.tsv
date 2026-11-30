@@ -328,7 +328,6 @@ letter	Sun	日
 	The link couldn't be opened: {error}	无法打开链接: {error}
 	The sign-in page couldn't be opened: {error}	无法打开登录页面: {error}
 	Theme	主题
-	Then	则
 	These {n} messages will be deleted for good. This can't be undone.	这 {n} 封邮件将被永久删除。此操作无法撤消。
 	This folder	此文件夹
 	This message couldn't be downloaded: {error}	无法下载此邮件: {error}
@@ -364,7 +363,6 @@ letter	Sun	日
 	Wed	周三
 	Wednesday	星期三
 	Welcome to MailCraft	欢迎使用 MailCraft
-	When mail	当邮件
 	Without encryption your password travels in the clear. Use only for local test servers.	不加密时，你的密码会以明文传输。仅用于本地测试服务器。
 	Work	工作
 	Write your message…	撰写邮件…
@@ -2335,3 +2333,5 @@ count	occurrences	次
 	Another template has that title.	另一个模板已使用此标题。
 	Write the template's text, or paste it…	输入或粘贴模板正文…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	格式与邮件中相同：保留粗体、颜色、列表和链接，不保留图片
+	Condition	条件
+	Action	操作

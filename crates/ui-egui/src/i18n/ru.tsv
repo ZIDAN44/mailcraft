@@ -319,7 +319,6 @@
 	The link couldn't be opened: {error}	Не удалось открыть ссылку: {error}
 	The sign-in page couldn't be opened: {error}	Не удалось открыть страницу входа: {error}
 	Theme	Тема оформления
-	Then	Тогда
 	These {n} messages will be deleted for good. This can't be undone.	Эти письма ({n}) будут удалены окончательно. Это нельзя отменить.
 	This folder	Эта папка
 	This message couldn't be downloaded: {error}	Не удалось загрузить это письмо: {error}
@@ -355,7 +354,6 @@
 	Wed	ср
 	Wednesday	среда
 	Welcome to MailCraft	Добро пожаловать в MailCraft
-	When mail	Когда письмо
 	Without encryption your password travels in the clear. Use only for local test servers.	Без шифрования пароль передаётся открытым текстом. Используйте только для локальных тестовых серверов.
 	Work	Работа
 	Write your message…	Напишите письмо…
@@ -2343,3 +2341,5 @@ count	occurrences	повторений
 	Another template has that title.	Другой шаблон уже так называется.
 	Write the template's text, or paste it…	Напишите текст шаблона или вставьте его…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Форматируется как в сообщении: полужирный, цвета, списки и ссылки сохраняются, изображения — нет
+	Condition	Условие
+	Action	Действие

@@ -318,7 +318,6 @@
 	The link couldn't be opened: {error}	Linkul nu a putut fi deschis: {error}
 	The sign-in page couldn't be opened: {error}	Pagina de autentificare nu a putut fi deschisă: {error}
 	Theme	Tema
-	Then	Atunci
 	These {n} messages will be deleted for good. This can't be undone.	Aceste mesaje ({n}) vor fi șterse definitiv. Acțiunea nu poate fi anulată.
 	This folder	Acest folder
 	This message couldn't be downloaded: {error}	Acest mesaj nu a putut fi descărcat: {error}
@@ -354,7 +353,6 @@
 	Wed	mie
 	Wednesday	miercuri
 	Welcome to MailCraft	Bun venit în MailCraft
-	When mail	Când mailul
 	Without encryption your password travels in the clear. Use only for local test servers.	Fără criptare, parola ta circulă în clar. Folosește doar pentru servere locale de test.
 	Work	Serviciu
 	Write your message…	Scrie mesajul…
@@ -2329,3 +2327,5 @@ count	occurrences	apariții
 	Another template has that title.	Alt șablon are acest titlu.
 	Write the template's text, or paste it…	Scrieți textul șablonului sau lipiți-l…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Formatat ca într-un mesaj: aldinul, culorile, listele și linkurile se păstrează, imaginile nu
+	Condition	Condiție
+	Action	Acțiune

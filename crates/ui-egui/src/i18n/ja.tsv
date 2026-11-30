@@ -319,7 +319,6 @@
 	The link couldn't be opened: {error}	リンクを開けませんでした: {error}
 	The sign-in page couldn't be opened: {error}	サインイン ページを開けませんでした: {error}
 	Theme	テーマ
-	Then	アクション
 	These {n} messages will be deleted for good. This can't be undone.	これら {n} 件のメッセージは完全に削除されます。元に戻すことはできません。
 	This folder	このフォルダー
 	This message couldn't be downloaded: {error}	このメッセージをダウンロードできませんでした: {error}
@@ -355,7 +354,6 @@
 	Wed	水
 	Wednesday	水曜日
 	Welcome to MailCraft	MailCraft へようこそ
-	When mail	メールが次の条件のとき
 	Without encryption your password travels in the clear. Use only for local test servers.	暗号化しないと、パスワードが平文で送られます。ローカルのテスト サーバーにのみ使用してください。
 	Work	仕事
 	Write your message…	メッセージを入力…
@@ -2326,3 +2324,5 @@ count	occurrences	回
 	Another template has that title.	別のテンプレートに同じタイトルがあります。
 	Write the template's text, or paste it…	テンプレートの本文を入力するか貼り付けます…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	メッセージと同じように書式を設定できます。太字、色、リスト、リンクは保持され、画像は保持されません
+	Condition	条件
+	Action	アクション

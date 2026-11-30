@@ -319,7 +319,6 @@
 	The link couldn't be opened: {error}	Nie można otworzyć łącza: {error}
 	The sign-in page couldn't be opened: {error}	Nie można otworzyć strony logowania: {error}
 	Theme	Motyw
-	Then	Wtedy
 	These {n} messages will be deleted for good. This can't be undone.	Te wiadomości ({n}) zostaną trwale usunięte. Tej operacji nie można cofnąć.
 	This folder	Ten folder
 	This message couldn't be downloaded: {error}	Nie można pobrać tej wiadomości: {error}
@@ -355,7 +354,6 @@
 	Wed	śr
 	Wednesday	środa
 	Welcome to MailCraft	Witamy w MailCraft
-	When mail	Gdy wiadomość
 	Without encryption your password travels in the clear. Use only for local test servers.	Bez szyfrowania hasło jest przesyłane otwartym tekstem. Używaj tylko w przypadku lokalnych serwerów testowych.
 	Work	Praca
 	Write your message…	Napisz wiadomość…
@@ -2343,3 +2341,5 @@ count	occurrences	wystąpieniach
 	Another template has that title.	Inny szablon ma już ten tytuł.
 	Write the template's text, or paste it…	Wpisz tekst szablonu lub go wklej…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Formatowanie jak w wiadomości: pogrubienie, kolory, listy i łącza zostają, obrazy nie
+	Condition	Warunek
+	Action	Akcja

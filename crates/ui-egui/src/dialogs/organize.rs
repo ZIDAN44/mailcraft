@@ -67,7 +67,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     });
                     g.end_row();
                 }
-                let l = g.cell(|ui| ui.label(tl!("When mail")));
+                let l = g.cell(|ui| ui.label(tl!("Condition")));
                 // What the server can run: Exchange's rules say less than MailCraft's; Sieve's
                 // say what MailCraft's do (issue #243).
                 let exchange = f.server.as_ref().is_some_and(|t| s.account(&t.account).is_some_and(|a| a.config.ews.is_some()));
@@ -91,7 +91,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     g.cell(|ui| ui.add(crate::widgets::line_edit(&mut f.text).hint_text(tl!("Text or address")).desired_width(ui.available_width())));
                     g.end_row();
                 }
-                let l = g.cell(|ui| ui.label(tl!("Then")));
+                let l = g.cell(|ui| ui.label(tl!("Action")));
                 let actions: Vec<RuleDo> = RuleDo::ALL.into_iter().filter(|x| !exchange || x.on_server()).collect();
                 g.cell(|ui| {
                     let r = egui::ComboBox::from_id_salt("rule-do")

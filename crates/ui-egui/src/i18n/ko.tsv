@@ -319,7 +319,6 @@
 	The link couldn't be opened: {error}	링크를 열 수 없습니다: {error}
 	The sign-in page couldn't be opened: {error}	로그인 페이지를 열 수 없습니다: {error}
 	Theme	테마
-	Then	동작
 	These {n} messages will be deleted for good. This can't be undone.	메시지 {n}개가 영구적으로 삭제됩니다. 되돌릴 수 없습니다.
 	This folder	이 폴더
 	This message couldn't be downloaded: {error}	이 메시지를 다운로드할 수 없습니다: {error}
@@ -355,7 +354,6 @@
 	Wed	수
 	Wednesday	수요일
 	Welcome to MailCraft	MailCraft에 오신 것을 환영합니다
-	When mail	메일이 다음과 같을 때
 	Without encryption your password travels in the clear. Use only for local test servers.	암호화하지 않으면 암호가 평문으로 전송됩니다. 로컬 테스트 서버에만 사용하세요.
 	Work	업무
 	Write your message…	메시지를 작성하세요…
@@ -2329,3 +2327,5 @@ count	occurrences	회
 	Another template has that title.	다른 템플릿에 같은 제목이 있습니다.
 	Write the template's text, or paste it…	템플릿 내용을 입력하거나 붙여 넣으세요…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	메시지처럼 서식을 지정합니다. 굵게, 색, 목록, 링크는 유지되고 그림은 유지되지 않습니다
+	Condition	조건
+	Action	작업

@@ -319,7 +319,6 @@
 	The link couldn't be opened: {error}	De koppeling kon niet worden geopend: {error}
 	The sign-in page couldn't be opened: {error}	De aanmeldpagina kon niet worden geopend: {error}
 	Theme	Thema
-	Then	Dan
 	These {n} messages will be deleted for good. This can't be undone.	Deze {n} berichten worden definitief verwijderd. Dit kan niet ongedaan worden gemaakt.
 	This folder	Deze map
 	This message couldn't be downloaded: {error}	Dit bericht kon niet worden gedownload: {error}
@@ -355,7 +354,6 @@
 	Wed	wo
 	Wednesday	woensdag
 	Welcome to MailCraft	Welkom bij MailCraft
-	When mail	Wanneer mail
 	Without encryption your password travels in the clear. Use only for local test servers.	Zonder versleuteling gaat je wachtwoord onversleuteld over het netwerk. Gebruik dit alleen voor lokale testservers.
 	Work	Werk
 	Write your message…	Schrijf je bericht…
@@ -2325,3 +2323,5 @@ count	occurrences	keer
 	Another template has that title.	Een ander sjabloon heeft die titel.
 	Write the template's text, or paste it…	Schrijf de tekst van het sjabloon of plak die…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Opgemaakt zoals in een bericht: vet, kleuren, lijsten en koppelingen blijven, afbeeldingen niet
+	Condition	Voorwaarde
+	Action	Actie

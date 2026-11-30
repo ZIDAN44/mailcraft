@@ -319,7 +319,6 @@
 	The link couldn't be opened: {error}	Odkaz sa nepodarilo otvoriť: {error}
 	The sign-in page couldn't be opened: {error}	Prihlasovaciu stránku sa nepodarilo otvoriť: {error}
 	Theme	Motív
-	Then	Potom
 	These {n} messages will be deleted for good. This can't be undone.	Tieto správy ({n}) sa natrvalo odstránia. Túto akciu nemožno vrátiť späť.
 	This folder	Tento priečinok
 	This message couldn't be downloaded: {error}	Túto správu sa nepodarilo stiahnuť: {error}
@@ -355,7 +354,6 @@
 	Wed	st
 	Wednesday	streda
 	Welcome to MailCraft	Vitajte v MailCrafte
-	When mail	Keď pošta
 	Without encryption your password travels in the clear. Use only for local test servers.	Bez šifrovania sa heslo prenáša nechránené. Používajte len pre lokálne testovacie servery.
 	Work	Práca
 	Write your message…	Napíšte správu…
@@ -2344,3 +2342,5 @@ count	occurrences	opakovaní
 	Another template has that title.	Iná šablóna má tento názov.
 	Write the template's text, or paste it…	Napíšte text šablóny alebo ho vložte…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Formátuje sa ako v správe: tučné písmo, farby, zoznamy a odkazy zostanú, obrázky nie
+	Condition	Podmienka
+	Action	Akcia

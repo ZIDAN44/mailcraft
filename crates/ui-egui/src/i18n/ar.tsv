@@ -328,7 +328,6 @@ letter	Sun	ح
 	The link couldn't be opened: {error}	تعذّر فتح الرابط: {error}
 	The sign-in page couldn't be opened: {error}	تعذّر فتح صفحة تسجيل الدخول: {error}
 	Theme	السمة
-	Then	ثم
 	These {n} messages will be deleted for good. This can't be undone.	ستُحذف هذه الرسائل ({n}) نهائيًا. لا يمكن التراجع عن ذلك.
 	This folder	هذا المجلد
 	This message couldn't be downloaded: {error}	تعذّر تنزيل هذه الرسالة: {error}
@@ -364,7 +363,6 @@ letter	Sun	ح
 	Wed	الأربعاء
 	Wednesday	الأربعاء
 	Welcome to MailCraft	مرحبًا بك في MailCraft
-	When mail	عندما يكون البريد
 	Without encryption your password travels in the clear. Use only for local test servers.	بلا تشفير تنتقل كلمة المرور مكشوفة. استخدمه فقط مع خوادم الاختبار المحلية.
 	Work	العمل
 	Write your message…	اكتب رسالتك…
@@ -2334,3 +2332,5 @@ count	occurrences	مرات
 	Another template has that title.	يحمل قالب آخر هذا العنوان.
 	Write the template's text, or paste it…	اكتب نص القالب أو الصقه…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	يُنسَّق كما في الرسالة: يُحتفظ بالخط العريض والألوان والقوائم والروابط، ولا يُحتفظ بالصور
+	Condition	الشرط
+	Action	الإجراء

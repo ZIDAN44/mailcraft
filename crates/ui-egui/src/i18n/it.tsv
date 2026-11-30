@@ -319,7 +319,6 @@
 	The link couldn't be opened: {error}	Impossibile aprire il collegamento: {error}
 	The sign-in page couldn't be opened: {error}	Impossibile aprire la pagina di accesso: {error}
 	Theme	Tema
-	Then	Allora
 	These {n} messages will be deleted for good. This can't be undone.	Questi {n} messaggi verranno eliminati definitivamente. Non si può annullare.
 	This folder	Questa cartella
 	This message couldn't be downloaded: {error}	Impossibile scaricare questo messaggio: {error}
@@ -355,7 +354,6 @@
 	Wed	mer
 	Wednesday	mercoledì
 	Welcome to MailCraft	Benvenuto in MailCraft
-	When mail	Quando la posta
 	Without encryption your password travels in the clear. Use only for local test servers.	Senza crittografia la password viaggia in chiaro. Usalo solo per server di prova locali.
 	Work	Lavoro
 	Write your message…	Scrivi il messaggio…
@@ -2329,3 +2327,5 @@ count	occurrences	ripetizioni
 	Another template has that title.	Un altro modello ha questo titolo.
 	Write the template's text, or paste it…	Scrivi il testo del modello o incollalo…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Formattato come in un messaggio: grassetto, colori, elenchi e collegamenti restano, le immagini no
+	Condition	Condizione
+	Action	Azione

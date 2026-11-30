@@ -319,7 +319,6 @@
 	The link couldn't be opened: {error}	Nem sikerült megnyitni a hivatkozást: {error}
 	The sign-in page couldn't be opened: {error}	Nem sikerült megnyitni a bejelentkezési oldalt: {error}
 	Theme	Téma
-	Then	Akkor
 	These {n} messages will be deleted for good. This can't be undone.	Ez a(z) {n} üzenet végleg törlődik. Ez nem vonható vissza.
 	This folder	Ez a mappa
 	This message couldn't be downloaded: {error}	Nem sikerült letölteni az üzenetet: {error}
@@ -355,7 +354,6 @@
 	Wed	Sze
 	Wednesday	Szerda
 	Welcome to MailCraft	Üdvözöl a MailCraft!
-	When mail	Ha az üzenet
 	Without encryption your password travels in the clear. Use only for local test servers.	Titkosítás nélkül a jelszó olvasható formában halad át a hálózaton. Csak helyi tesztkiszolgálókhoz használd.
 	Work	Munka
 	Write your message…	Írd ide az üzeneted…
@@ -2330,3 +2328,5 @@ count	occurrences	előfordulás
 	Another template has that title.	Egy másik sablonnak is ez a címe.
 	Write the template's text, or paste it…	Írja be vagy illessze be a sablon szövegét…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Úgy formázható, mint egy üzenet: a félkövér, a színek, a listák és a hivatkozások megmaradnak, a képek nem
+	Condition	Feltétel
+	Action	Művelet

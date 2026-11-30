@@ -319,7 +319,6 @@
 	The link couldn't be opened: {error}	Bağlantı açılamadı: {error}
 	The sign-in page couldn't be opened: {error}	Oturum açma sayfası açılamadı: {error}
 	Theme	Tema
-	Then	Sonra
 	These {n} messages will be deleted for good. This can't be undone.	Bu {n} ileti kalıcı olarak silinecek. Bu işlem geri alınamaz.
 	This folder	Bu klasör
 	This message couldn't be downloaded: {error}	Bu ileti indirilemedi: {error}
@@ -355,7 +354,6 @@
 	Wed	Çar
 	Wednesday	Çarşamba
 	Welcome to MailCraft	MailCraft'a hoş geldiniz
-	When mail	Posta şöyleyse
 	Without encryption your password travels in the clear. Use only for local test servers.	Şifreleme olmadan parolanız açık olarak iletilir. Yalnızca yerel test sunucuları için kullanın.
 	Work	İş
 	Write your message…	İletinizi yazın…
@@ -2330,3 +2328,5 @@ count	occurrences	kez
 	Another template has that title.	Başka bir şablonun başlığı bu.
 	Write the template's text, or paste it…	Şablonun metnini yazın veya yapıştırın…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Bir iletideki gibi biçimlendirilir: kalın yazı, renkler, listeler ve bağlantılar korunur, resimler korunmaz
+	Condition	Koşul
+	Action	Eylem

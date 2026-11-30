@@ -319,7 +319,6 @@
 	The link couldn't be opened: {error}	לא ניתן היה לפתוח את הקישור: {error}
 	The sign-in page couldn't be opened: {error}	לא ניתן היה לפתוח את דף הכניסה: {error}
 	Theme	ערכת נושא
-	Then	אז
 	These {n} messages will be deleted for good. This can't be undone.	{n} ההודעות האלה יימחקו לצמיתות. אי אפשר לבטל את זה.
 	This folder	התיקייה הזו
 	This message couldn't be downloaded: {error}	לא ניתן היה להוריד את ההודעה: {error}
@@ -355,7 +354,6 @@
 	Wed	ד׳
 	Wednesday	יום רביעי
 	Welcome to MailCraft	ברוך הבא ל-MailCraft
-	When mail	כאשר דואר
 	Without encryption your password travels in the clear. Use only for local test servers.	בלי הצפנה הסיסמה עוברת גלויה. השתמש בזה רק בשרתי בדיקה מקומיים.
 	Work	עבודה
 	Write your message…	כתוב את ההודעה שלך…
@@ -2325,3 +2323,5 @@ count	occurrences	פעמים
 	Another template has that title.	לתבנית אחרת יש כותרת זו.
 	Write the template's text, or paste it…	כתבו את טקסט התבנית או הדביקו אותו…
 	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	מעוצב כמו בהודעה: הדגשה, צבעים, רשימות וקישורים נשמרים, תמונות לא
+	Condition	תנאי
+	Action	פעולה

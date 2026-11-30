@@ -42,6 +42,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 
 ### Changed
 
+- A rule's form names what it looks for **Condition** and what it does **Action** (#341): they were *When mail* and *Then*, which left a choice such as *From contains* half a sentence.
 - German says "Sie" throughout (five texts said "du"), answers to invitations use the buttons' words (*Zugesagt*, *Mit Vorbehalt*, *Abgesagt*, where some notices said *angenommen*, *vorläufig* or *abgelehnt*), and attachments are *Anlagen* everywhere (#331).
 - Calendars are drawn in the colour their server gives them, as its web page and other apps show them (#337): CalDAV's calendar colour (Apple's `calendar-color`, kept by Nextcloud, SOGo, Stalwart, Radicale and Apple's Calendar) and Exchange Online's. They had colours of MailCraft's own in turn, so most didn't match. A colour too pale for the light theme or too dark for the dark one is deepened or lightened enough to stand out. Tried with Nextcloud, SOGo, Stalwart and Radicale.
 - On an IMAP server, automatic replies answer a sender once a week, not every day (Sieve's own default, and SOGo's), answer mail sent to any of the account's addresses (mail to an alias got none), and never answer mailing lists, bulk mail, mail sent automatically or a no-reply address, whatever the server skips by itself (#330); the dialog says so. Tried on Mailcow (mail to an alias answered from the alias, a no-reply sender left unanswered), Dovecot and Stalwart.
