@@ -19,7 +19,7 @@ or their organisation's; how they're run is outside this page.
 | Mail, attachments, drafts, calendars, contacts, tasks | Each account's data file, `<Documents>/MailCraft Files/<name>.mailcraft`, a redb database (`crates/store/src/packed.rs`); an Outlook data file opened as a mailbox has its copy beside it (`crates/store/src/beside.rs`) | Unencrypted; the folder has the permissions the system gives a new folder in Documents |
 | The search index | In the account's data file, beside its mail (`crates/store/src/search.rs`) | As the data file |
 | The account list and settings | `accounts.json`, `datafiles.json`, `ui.json` in the app folder (`crates/store/src/lib.rs`, `default_root`) | Unencrypted, with no passwords in them. On Linux and the BSDs the app folder is the user's alone, 0700 (`private_dir`, `crates/store/src/files/atomic.rs`) |
-| Passwords and sign-ins (OAuth tokens) | The system keychain: Credential Manager, the macOS Keychain, the Secret Service (`apps/mailcraft/src/platform/secrets.rs`) | The system's protection. A portable copy keeps them in memory only and asks again at the next start (`apps/mailcraft/src/startup/portable.rs`) |
+| Passwords and sign-ins (OAuth tokens) | The system keychain: Credential Manager, the macOS Keychain, the Secret Service (`apps/mailcraft/src/platform/secrets.rs`) | The system's protection. A portable copy keeps them in memory only and asks again at the next start, unless **Remember on this computer** is ticked: then that computer's keychain keeps the account's sign-in, under a name of the portable copy's own (`apps/mailcraft/src/startup/portable.rs`) |
 | S/MIME and OpenPGP private keys | The system keychain, or a smart card that never lets its key out (`crates/keys`, `crates/engine/src/session/security.rs`, `security/pgp.rs`) | The system's or the card's |
 | Mail that came encrypted | The data file, still encrypted; decrypted for showing, in memory only (`crates/engine/src/session/security.rs`) | As it came |
 | The log | `mailcraft.log` in the app folder (`apps/mailcraft/src/startup/logfile.rs`) | Names accounts, folders and errors; never a message's content or a password |
@@ -117,9 +117,10 @@ reads as it was changed.
   MailCraft's files ([what MailCraft keeps](#what-mailcraft-keeps)).
 - On Linux and the BSDs, the app folder and MailCraft's temporary folder are the user's alone
   (0700), not the shared `/tmp` (`private_dir`, `scratch_dir`).
-- A portable copy leaves nothing in the user's folders or keychain, and clears what it handed to
-  other apps when it closes (`apps/mailcraft/src/main.rs`, `clear_scratch`); so does an account
-  that keeps its mail online only.
+- A portable copy leaves nothing in the user's folders, nor in the keychain unless a password is
+  remembered on that computer, and clears what it handed to other apps when it closes
+  (`apps/mailcraft/src/main.rs`, `clear_scratch`); so does an account that keeps its mail online
+  only.
 
 **Remains:**
 - **Data files, the search index, the settings and the log aren't encrypted.** Without
