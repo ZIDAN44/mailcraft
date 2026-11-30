@@ -45,6 +45,7 @@ pub(super) fn reading(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Actio
             (tl!("Show a line of each message in the list"), None, s.prefs.show_preview, "view.preview"),
             (tl!("Compact list"), None, s.prefs.compact, "view.compact"),
             (tl!("Single-line list"), Some(tl!("One line a message: the sender, the subject and the time")), s.prefs.single_line, "view.singleLine"),
+            (tl!("Shade every other message"), None, s.prefs.striped_list, "view.stripedList"),
         ];
         for (label, about, on, cmd) in switches {
             switch_row(s, ui, t, false, Switch { label, about, on, cmd }, acts);

@@ -407,6 +407,7 @@ letter	Sun	日
 	Checking with the server…	正在向服务器查询…
 	Compact list	紧凑列表
 	Single-line list	单行列表
+	Shade every other message	隔行为邮件添加底色
 	One line a message: the sender, the subject and the time	每封邮件一行：发件人、主题和时间
 	Don't send automatic replies	不发送自动答复
 	Empty	清空

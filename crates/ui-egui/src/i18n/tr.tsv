@@ -399,6 +399,7 @@
 	Checking with the server…	Sunucuyla denetleniyor…
 	Compact list	Sıkı liste
 	Single-line list	Tek satırlı liste
+	Shade every other message	İletileri birer atlayarak gölgelendir
 	One line a message: the sender, the subject and the time	İleti başına tek satır: gönderen, konu ve saat
 	Don't send automatic replies	Otomatik yanıt gönderme
 	Empty	Boşalt

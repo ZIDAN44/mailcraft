@@ -399,6 +399,7 @@
 	Checking with the server…	Vérification auprès du serveur…
 	Compact list	Liste compacte
 	Single-line list	Liste sur une ligne
+	Shade every other message	Griser un message sur deux
 	One line a message: the sender, the subject and the time	Une ligne par message : l’expéditeur, l’objet et l’heure
 	Don't send automatic replies	Ne pas envoyer de réponses automatiques
 	Empty	Vider

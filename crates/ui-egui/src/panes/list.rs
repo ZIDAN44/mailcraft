@@ -506,6 +506,8 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
                         several_folders,
                         tab_stop: tab_stop == Some(&m.key),
                         cols,
+                        // By its place among the list's rows, so a row keeps its shade as the list scrolls.
+                        shaded: s.prefs.striped_list && i % 2 == 1,
                     };
                     let resp = message_row(s, &t, ui, of, acts);
                     if tab_stop == Some(&m.key) {
