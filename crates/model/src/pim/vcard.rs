@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+mod details;
 mod reading;
 #[cfg(test)]
 mod tests;

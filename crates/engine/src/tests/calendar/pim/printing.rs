@@ -103,6 +103,21 @@ fn a_contact_and_people_print() {
     assert!(s.contact_doc(&json!({"uid": "nobody"})).is_err());
     let edited = s.contact_doc(&json!({"uid": sample_uid("zoe"), "title": "Producer"})).unwrap();
     assert_eq!(header(&edited, "Job title"), Some("Producer"));
+    // Every detail the form has (issue #324).
+    let more = json!({"uid": sample_uid("zoe"), "nickname": "Zo", "department": "Story", "profession": "Producer",
+        "webPages": ["https://zoe.example"], "ims": ["xmpp:zoe@chat.example"], "anniversary": "2010-06-05", "categories": ["Film", "VIP"]});
+    let doc = s.contact_doc(&more).unwrap();
+    for (word, value) in [
+        ("Nickname", "Zo"),
+        ("Department", "Story"),
+        ("Profession", "Producer"),
+        ("Web page", "https://zoe.example"),
+        ("IM address", "xmpp:zoe@chat.example"),
+        ("Anniversary", "2010-06-05"),
+        ("Categories", "Film, VIP"),
+    ] {
+        assert_eq!(header(&doc, word), Some(value), "{word}");
+    }
 }
 
 #[test]

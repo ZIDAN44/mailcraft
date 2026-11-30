@@ -218,9 +218,17 @@ impl Session {
             None => Card::default(),
         };
         let c = &super::super::pim::card_from(v, base)?;
-        let mut header = vec![(self.word("Company"), c.org.clone()), (self.word("Job title"), c.title.clone())];
+        let mut header = vec![
+            (self.word("Nickname"), c.nickname()),
+            (self.word("Company"), c.org.clone()),
+            (self.word("Department"), c.department.clone()),
+            (self.word("Job title"), c.title.clone()),
+            (self.word("Profession"), c.role()),
+        ];
         header.extend(c.emails.iter().map(|e| (self.word("Email"), e.value.clone())));
         header.extend(c.phones.iter().map(|ph| (self.phone_kind(&ph.kind), ph.value.clone())));
+        header.extend(c.urls().into_iter().map(|u| (self.word("Web page"), u.value)));
+        header.extend(c.ims().into_iter().map(|u| (self.word("IM address"), u.value)));
         for a in c.addresses.iter().filter(|a| !a.is_empty()) {
             let kind = self.word(match a.kind.as_str() {
                 "work" => "Business",
@@ -233,6 +241,8 @@ impl Session {
         }
         let birthday = mailcraft_model::vcard::birthday_of(&c.birthday).unwrap_or_else(|| c.birthday.clone());
         header.push((self.word("Birthday"), birthday));
+        header.push((self.word("Anniversary"), c.anniversary()));
+        header.push((self.word("Categories"), c.categories().join(", ")));
         Ok(self.print_doc(&c.display(), header, &c.note, Vec::new()))
     }
 

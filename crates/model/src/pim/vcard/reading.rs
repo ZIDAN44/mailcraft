@@ -7,7 +7,7 @@ use super::*;
 pub(super) const MAX_INPUT: usize = 16 << 20;
 
 /// A component of a structured value (`N`, `ORG`): split on unescaped `;`, unescaped.
-fn components(v: &str) -> Vec<String> {
+pub(super) fn components(v: &str) -> Vec<String> {
     let mut out = vec![String::new()];
     let mut it = v.chars();
     while let Some(c) = it.next() {
@@ -61,7 +61,7 @@ pub(super) fn split_line(raw: &str) -> Option<(&str, &str)> {
 }
 
 /// A head's parameters, keys upper-cased (a bare one, 3.0's `WORK`, with an empty value).
-fn params_of(head: &str) -> Vec<(String, String)> {
+pub(super) fn params_of(head: &str) -> Vec<(String, String)> {
     head.split(';')
         .skip(1)
         .map(|p| p.split_once('=').map_or((p.trim().to_ascii_uppercase(), String::new()), |(k, v)| (k.trim().to_ascii_uppercase(), v.to_string())))
@@ -157,7 +157,7 @@ pub(super) fn written_again(line: &str, kind_now: &str) -> Option<String> {
 }
 
 /// The kind from `TYPE` parameters (`TYPE=work`, `TYPE=WORK,VOICE`, 3.0's bare `WORK`).
-fn kind(params: &[(String, String)]) -> String {
+pub(super) fn kind(params: &[(String, String)]) -> String {
     let mut kinds: Vec<String> = Vec::new();
     for (k, v) in params {
         if k == "TYPE" {

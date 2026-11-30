@@ -3,7 +3,7 @@
 use super::reading::{address_key, after_components, name_of, note_of, nth_key, org_of, separators, split_line, text_of, written_again, written_key};
 use super::*;
 
-fn esc(v: &str) -> String {
+pub(super) fn esc(v: &str) -> String {
     v.replace('\\', "\\\\").replace(';', "\\;").replace(',', "\\,").replace("\r\n", "\\n").replace(['\n', '\r'], "\\n")
 }
 

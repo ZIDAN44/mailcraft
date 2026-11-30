@@ -33,6 +33,9 @@ mod rooms;
 #[path = "real_calendar/tasks.rs"]
 mod tasks;
 
+/// Contacts another client wrote, saved here with one field changed (issue #324).
+#[path = "real_calendar/cards.rs"]
+mod cards;
 /// Calendars' colours as their server gives them (issue #337).
 #[path = "real_calendar/colours.rs"]
 mod colours;

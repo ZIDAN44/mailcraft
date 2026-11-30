@@ -1,6 +1,7 @@
 use super::reading::{MAX_INPUT, quoted_printable};
 use super::*;
 
+mod details;
 mod round_trip;
 
 #[test]
