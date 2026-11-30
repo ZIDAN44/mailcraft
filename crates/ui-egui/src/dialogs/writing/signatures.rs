@@ -300,7 +300,7 @@ fn default_picker(ui: &mut Ui, t: &Tokens, id: &str, label: &str, names: &[Strin
     *value != before
 }
 
-pub(super) fn draw(ui: &mut Ui, f: &mut SignatureForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+pub(crate) fn draw(ui: &mut Ui, f: &mut SignatureForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     ui.set_width(crate::sizes::DIALOG_L);
     title(ui, t, "Signatures");
     // Which one: picked from the account's (the one being edited saved first), a new one, or

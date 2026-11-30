@@ -5,7 +5,11 @@ use serde_json::Value;
 use super::*;
 use crate::icons::Icon;
 
+pub(super) mod signatures;
 mod templates;
+pub use signatures::SignatureForm;
+#[cfg(test)]
+pub(crate) use signatures::has_web_pictures;
 pub use templates::TemplatesForm;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {

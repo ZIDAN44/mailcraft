@@ -5,7 +5,7 @@ use mailcraft_engine::model::dates;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
-        Dialog::Signature(f) => super::signatures::draw(ui, f, s, t, acts),
+        Dialog::Signature(f) => super::writing::signatures::draw(ui, f, s, t, acts),
         Dialog::Vacation(f) => vacation(ui, f, s, t, acts),
         // Every other kind is shown by its own group (`body`).
         _ => true,

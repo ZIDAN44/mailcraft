@@ -6,7 +6,7 @@ use mailcraft_engine::Template;
 use mailcraft_engine::mime::rich::{self, Styles};
 use serde_json::Value;
 
-use super::super::signatures::SignatureEditor;
+use super::signatures::SignatureEditor;
 use super::*;
 
 /// The person's templates, the one being edited in an editor of its own.
