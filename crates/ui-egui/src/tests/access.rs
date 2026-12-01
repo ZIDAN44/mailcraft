@@ -127,6 +127,9 @@ fn every_drop_down_says_what_it_is_for() {
     // sign-in methods were read by their value alone).
     a.ui.dialog = Some(Dialog::add_account_with("ana@example.org", true));
     check(&mut a, "account form", wide);
+    // Archive: its age's unit and its folder (as TextureCraft found its own read by value alone).
+    a.ui.dialog = Some(Dialog::Archive(Box::new(crate::dialogs::ArchiveForm::new(&a.session, "sample"))));
+    check(&mut a, "archive", wide);
     a.ui.dialog = None;
     a.act(crate::Action::Backstage(crate::backstage::Page::Options));
     check(&mut a, "File › Options", egui::vec2(1280.0, 2400.0));

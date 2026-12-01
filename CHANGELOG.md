@@ -59,6 +59,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 
 ### Fixed
 
+- Screen readers name the Archive dialog's folder, age and unit by the words beside them; they were read by their value alone.
 - My templates and a meeting's Rooms list stay open when their scroll bar is clicked; a choice, or a click outside them, closes them.
 - Alt+Shift+S no longer sends the message being written, nor Ctrl+Shift+Enter or Ctrl+Alt+Enter one in a window of its own: its keys need their own modifiers alone, as the main window's do.
 - A photo taken on a phone shows and prints the right way up: pictures in a message, their previews and a printed message or PDF turn as the camera says; they showed on their side.
