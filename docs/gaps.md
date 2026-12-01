@@ -491,7 +491,9 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   window, and each frame keeps every core of the processor busy for a tenth of a second or more:
   moving the pointer over the window or dragging it uses the whole processor, and dragging
   stutters (#168). An idle window draws a frame every 20 seconds, each costing up to a few
-  seconds of processor time spread over its cores.
+  seconds of processor time spread over its cores. On Linux and the BSDs, Mesa's software
+  renderer draws it where no graphics card's driver has Vulkan, OpenGL 3.3 or OpenGL ES 3.0
+  (`window/start_again.rs`); how much that costs hasn't been measured.
 - **Workaround:** Install the graphics card maker's driver; `mailcraft.log` names the display
   drivers Windows has when this happens. Over Remote Desktop, the policy *Use hardware graphics
   adapters for all Remote Desktop Services sessions* lets the session use the card.
