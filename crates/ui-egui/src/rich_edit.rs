@@ -601,6 +601,8 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
             .collect();
         ui.painter().set(behind, egui::Shape::Vec(shapes));
     }
+    // Its menu is its own, with more in it than any text box's.
+    crate::app::own_menu(&out.response.ctx, out.response.id);
     text_menu(&out.response, ed, c, acts);
 }
 

@@ -6,6 +6,7 @@ mod edit_menu;
 pub(crate) mod keymap;
 mod panes;
 pub use edit_menu::{EditItem, edit_item_input};
+pub(crate) use edit_menu::{own_menu, picked_input, text_box_menu};
 use keymap::Bound;
 pub(crate) use panes::Pane;
 

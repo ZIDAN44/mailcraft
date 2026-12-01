@@ -697,6 +697,8 @@ impl MailApp {
             super::caption::resize_zones(ui);
         }
         self.toasts(&ctx);
+        // Cut, Copy and Paste on a right-click in the window's text boxes, its dialogs' too.
+        super::text_box_menu(&ctx);
         self.activity_panel(&ctx);
         // Commands AI agents asked to run, waiting for the user (issue #255).
         self.agents_asking_window(&ctx);

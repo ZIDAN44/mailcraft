@@ -44,6 +44,8 @@ pub trait ClipboardRead {
 pub fn clipboard_keys(ctx: &egui::Context, raw: &mut egui::RawInput, clipboard: &mut dyn ClipboardRead) {
     use egui::Key;
     let viewport = raw.viewport_id;
+    // An item picked in a text box's right-click menu, as its key typed.
+    super::super::keys::picked_input(ctx, raw);
     let windows = cfg!(target_os = "windows");
     let (wanted_id, files_id) = (files_wanted(viewport), files_pasted(viewport));
     let wanted = ctx.data(|d| d.get_temp::<bool>(wanted_id)).unwrap_or(false);

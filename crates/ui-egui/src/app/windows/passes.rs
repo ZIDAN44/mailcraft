@@ -83,6 +83,11 @@ impl MailApp {
         let before = self.session.compose.as_ref().map(|c| c.id);
         let mut caught = None;
         super::super::frame::guarded_window(&mut caught, || draw(self, ui, acts));
+        // Its text boxes' right-click menu, in its own pass (drawn in the main window's, the main
+        // window's end has it).
+        if ui.ctx().viewport_id() != egui::ViewportId::ROOT {
+            super::super::text_box_menu(ui.ctx());
+        }
         if let Some(id) = before {
             self.use_compose(id);
         }
