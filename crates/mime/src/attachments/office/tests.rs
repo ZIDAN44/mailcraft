@@ -191,8 +191,7 @@ fn junk_is_no_preview() {
         let _ = preview("a.docx", "", &good[..n]);
     }
     assert_eq!(unescape("a &lt;b&gt; &#65;&#x42; &bogus; &"), "a <b> AB &bogus; &");
-    assert_eq!(cell_ref("AB12"), Some((11, 27)));
-    assert_eq!(cell_ref("1"), None); // Rows and cells numbered at the end of what a number holds, then ones numbered after
+    // Rows and cells numbered at the end of what a number holds, then ones numbered after
     // them: nothing overflows (a row after `r="18446744073709551615"` did, building it in
     // the background each time).
     let top = format!("{}", usize::MAX);
@@ -261,7 +260,11 @@ fn a_long_sheet_shows_its_first_rows() {
         s1.push_str(&format!("<row r=\"{r}\"><c r=\"A{r}\"><v>{r}</v></c></row>"));
     }
     s1.push_str("</sheetData></worksheet>");
-    let grid = sheet(&s1, &[]);
+    let wb = r#"<workbook><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>"#;
+    let Some(Preview::Workbook(sheets)) = preview("x.xlsx", "", &zip(&[("xl/workbook.xml", wb), ("xl/worksheets/sheet1.xml", &s1)])) else {
+        panic!("no preview")
+    };
+    let grid = &sheets[0].1;
     assert_eq!(grid.len(), MAX_ROWS);
     assert_eq!(grid.last().map(|r| r[0].as_str()), Some("500"));
 }

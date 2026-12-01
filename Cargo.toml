@@ -38,6 +38,11 @@ craft-font-catalog = { git = "https://github.com/storytold/craft-libs", rev = "b
 craft-heif = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
 # OpenDocument packages (.odt, .ods, .odp attachments' previews): their zip, manifest and encryption.
 craft-odf = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
+# Excel attachments' previews: the workbook, its strings and a sheet's rows as a stream; craft-opc
+# and craft-xml for the limits a preview reads them within.
+craft-xlsx = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
+craft-opc = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
+craft-xml = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
 craft-proof = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
 # macOS configuration profiles, read for an organisation's profile (issue #245).
 craft-plist = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
