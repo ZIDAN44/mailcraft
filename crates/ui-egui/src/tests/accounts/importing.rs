@@ -589,3 +589,40 @@ fn measure_import_outline() {
     let each = started.elapsed().as_secs_f64() * 1000.0 / 50.0;
     println!("MEASURE import outline, 3000 planned, 2990 in: {each:.3} ms a frame; drawn {} texts, {:016x}", drawn.len(), h.finish());
 }
+
+/// Services whose Save as dialog hands over one path.
+struct SavesAs(std::path::PathBuf);
+
+impl crate::Services for SavesAs {
+    stub_services!(clock, pick_files, open_path);
+    fn save_path(&mut self, _: &str) -> Option<std::path::PathBuf> {
+        Some(self.0.clone())
+    }
+}
+
+/// Issue #360: File › Open & Export's New data file makes an empty data file where it's saved, a
+/// name given without its ending taking `.mailcraft`: a mailbox of its own on this computer, in
+/// the folder pane at once, the File page closed.
+#[test]
+fn a_new_data_file_is_made_where_its_saved() {
+    let dir = scratch("new-data-file-window");
+    let store = scratch_store(Store::open_packed(dir.join("app"), dir.join("MailCraft Files")).unwrap());
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let s = Session::open(Some(store), Clock::new(NOW, 0));
+    let mut a = MailApp::new(s, Box::new(NullBackend), Box::new(SavesAs(dir.join("Kept mail"))));
+    let ctx = egui::Context::default();
+    a.act(Action::Backstage(crate::backstage::Page::Open));
+    let texts = drawn(&ctx, &mut a);
+    assert!(has(&texts, "Make a data file") && has(&texts, "New data file…"), "{texts:?}");
+    a.act(Action::NewDataFile);
+    assert!(dir.join("Kept mail.mailcraft").is_file(), "made where it was saved, its ending added: {:?}", a.session.notices);
+    assert!(a.ui.backstage.is_none(), "the File page closes");
+    assert!(a.session.accounts.iter().any(|x| x.config.name == "Kept mail" && x.is_data_file()));
+    assert!(has(&drawn(&ctx, &mut a), "Kept mail"), "in the folder pane");
+
+    // Where mail isn't kept in data files (the sample mailbox's cache), it isn't offered.
+    let (mut a, _) = app("new-data-file-no-files");
+    a.act(Action::Backstage(crate::backstage::Page::Open));
+    let texts = drawn(&ctx, &mut a);
+    assert!(has(&texts, "Open data file…") && !has(&texts, "New data file…"), "{texts:?}");
+}

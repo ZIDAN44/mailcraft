@@ -2378,3 +2378,9 @@ count	occurrences	次
 	Checkboxes	复选框
 	Select this message	选择此邮件
 	Select none	全部不选
+	New data file	新建数据文件
+	New data file…	新建数据文件…
+	MailCraft data file	MailCraft 数据文件
+	MailCraft data file (.mailcraft)	MailCraft 数据文件 (.mailcraft)
+	Make a data file	创建数据文件
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	此计算机上的一个空数据文件：一个独立的邮箱，没有服务器。移动或复制到其中的邮件保存在这里，而不在服务器上。

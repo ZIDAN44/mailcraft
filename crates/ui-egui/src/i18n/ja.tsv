@@ -2369,3 +2369,9 @@ count	occurrences	回
 	Checkboxes	チェック ボックス
 	Select this message	このメッセージを選択
 	Select none	選択を解除
+	New data file	新しいデータ ファイル
+	New data file…	新しいデータ ファイル…
+	MailCraft data file	MailCraft データ ファイル
+	MailCraft data file (.mailcraft)	MailCraft データ ファイル (.mailcraft)
+	Make a data file	データ ファイルを作成する
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	このコンピューター上の空のデータ ファイル: サーバーのない独立したメールボックスです。移動またはコピーしたメールは、サーバーではなくここに保存されます。

@@ -2373,3 +2373,9 @@ count	occurrences	occurrences
 	Checkboxes	Cases à cocher
 	Select this message	Sélectionner ce message
 	Select none	Ne rien sélectionner
+	New data file	Nouveau fichier de données
+	New data file…	Nouveau fichier de données…
+	MailCraft data file	Fichier de données MailCraft
+	MailCraft data file (.mailcraft)	Fichier de données MailCraft (.mailcraft)
+	Make a data file	Créer un fichier de données
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Un fichier de données vide sur cet ordinateur : une boîte aux lettres à part, sans serveur. Les messages que vous y déplacez ou copiez sont conservés ici, hors du serveur.

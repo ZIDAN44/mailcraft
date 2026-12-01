@@ -52,6 +52,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"path": string (a .pst or .mailcraft data file; its mail goes into a new account on this computer, an Outlook file's copy beside it: archive.pst's in archive.mailcraft, gone on with when it's opened again), "again"?: bool (import it though it's already open as another account), "changes"?: "read" (the file changed since its copy was read, or it's open already: what it has new is added to the copy) | "keep" (the copy opened as it was read), "takeOver"?: bool (its copy is an account of another MailCraft data folder: take it over here; it's refused otherwise, naming that folder)}"#)
         .asks(),
+        CommandSpec::new("account.newDataFile", "New data file", "File › Open & Export", |s, v| s.new_data_file(p::req_str(v, "path")?))
+            .params(r#"{"path": string (a new .mailcraft file, there not yet, in a folder that is)} (a mailbox of its own on this computer, as Outlook's New Outlook Data File: named after the file, Deleted Items in it, its mail kept in that file; removed, the file stays)"#),
         CommandSpec::new("account.stopImport", "Stop importing", "Folder pane › account menu", |s, v| {
             let how = match p::str(v, "how") {
                 None | Some("cancel") => StopHow::Cancel,

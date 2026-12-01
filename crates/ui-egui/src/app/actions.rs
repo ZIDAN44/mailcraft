@@ -163,6 +163,8 @@ pub enum Action {
     DragOut(Vec<usize>),
     /// Choose an Outlook data file and look at it before it's imported.
     OpenDataFile,
+    /// Save a new, empty data file where the user picks (#360): a mailbox of its own.
+    NewDataFile,
     /// A saved message to look at (`.eml`, `.msg`), picked here as one handed over by the system.
     OpenMailFile,
     /// Import the data file at `path` (`again`: though it's open as another account already;
@@ -373,6 +375,7 @@ impl MailApp {
             Action::PickAccountDataFile => self.pick_account_data_file(),
             Action::OpenMailFile => self.open_mail_file(),
             Action::OpenDataFile => self.open_data_file(),
+            Action::NewDataFile => self.new_data_file(),
             Action::ImportDataFile { path, again, changes, take_over } => self.import_data_file(path, again, changes, take_over),
             Action::ImportDetails(account) => {
                 self.ui.import_details = Some(account);

@@ -2373,3 +2373,9 @@ count	occurrences	kez
 	Checkboxes	Onay kutuları
 	Select this message	Bu iletiyi seç
 	Select none	Hiçbirini seçme
+	New data file	Yeni veri dosyası
+	New data file…	Yeni veri dosyası…
+	MailCraft data file	MailCraft veri dosyası
+	MailCraft data file (.mailcraft)	MailCraft veri dosyası (.mailcraft)
+	Make a data file	Veri dosyası oluştur
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Bu bilgisayarda boş bir veri dosyası: sunucusu olmayan ayrı bir posta kutusu. İçine taşıdığınız veya kopyaladığınız postalar sunucuda değil, burada saklanır.

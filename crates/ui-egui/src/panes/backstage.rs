@@ -464,6 +464,24 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
                 });
             },
         );
+        // Only where MailCraft keeps its mail in data files (not the sample mailbox's cache).
+        if s.store.as_ref().is_some_and(|st| st.data_files_dir().is_some()) {
+            card(
+                ui,
+                t,
+                tl!("Make a data file"),
+                Some(tl!(
+                    "An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server."
+                )),
+                |ui| {
+                    setting_row(ui, t, true, name(t, tl!("MailCraft data file (.mailcraft)")), None, |ui| {
+                        if ui.button(tl!("New data file…")).clicked() {
+                            acts.push(Action::NewDataFile);
+                        }
+                    });
+                },
+            );
+        }
         card(
             ui,
             t,

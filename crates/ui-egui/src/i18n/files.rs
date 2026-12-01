@@ -38,6 +38,7 @@ pub fn file_dialog_word(english: &str) -> String {
 pub fn file_kind(ext: &str) -> String {
     match ext.to_ascii_lowercase().as_str() {
         "pst" => tl!("Outlook data file").to_string(),
+        "mailcraft" => tl!("MailCraft data file").to_string(),
         "eml" => tl!("Email message").to_string(),
         "pdf" => tl!("PDF document").to_string(),
         "ics" => tl!("Calendar").to_string(),

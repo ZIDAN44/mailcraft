@@ -2373,3 +2373,9 @@ count	occurrences	Terminen
 	Checkboxes	Kontrollkästchen
 	Select this message	Diese Nachricht auswählen
 	Select none	Keine auswählen
+	New data file	Neue Datendatei
+	New data file…	Neue Datendatei…
+	MailCraft data file	MailCraft-Datendatei
+	MailCraft data file (.mailcraft)	MailCraft-Datendatei (.mailcraft)
+	Make a data file	Datendatei erstellen
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Eine leere Datendatei auf diesem Computer: ein eigenes Postfach ohne Server. E-Mails, die Sie dorthin verschieben oder kopieren, werden hier gespeichert, nicht auf dem Server.

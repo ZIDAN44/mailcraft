@@ -2373,3 +2373,9 @@ count	occurrences	ocorrências
 	Checkboxes	Caixas de seleção
 	Select this message	Selecionar esta mensagem
 	Select none	Desmarcar tudo
+	New data file	Novo arquivo de dados
+	New data file…	Novo arquivo de dados…
+	MailCraft data file	Arquivo de dados do MailCraft
+	MailCraft data file (.mailcraft)	Arquivo de dados do MailCraft (.mailcraft)
+	Make a data file	Criar um arquivo de dados
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Um arquivo de dados vazio neste computador: uma caixa de correio própria, sem servidor. Os e-mails que você mover ou copiar para ele ficam guardados aqui, fora do servidor.

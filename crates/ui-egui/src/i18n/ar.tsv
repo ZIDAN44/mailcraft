@@ -2377,3 +2377,9 @@ count	occurrences	مرات
 	Checkboxes	خانات الاختيار
 	Select this message	تحديد هذه الرسالة
 	Select none	إلغاء تحديد الكل
+	New data file	ملف بيانات جديد
+	New data file…	ملف بيانات جديد…
+	MailCraft data file	ملف بيانات MailCraft
+	MailCraft data file (.mailcraft)	ملف بيانات MailCraft (.mailcraft)
+	Make a data file	إنشاء ملف بيانات
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	ملف بيانات فارغ على هذا الكمبيوتر: صندوق بريد مستقل بلا خادم. يُحفظ البريد الذي تنقله أو تنسخه إليه هنا، خارج الخادم.

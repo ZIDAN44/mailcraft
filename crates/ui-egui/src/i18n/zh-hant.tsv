@@ -2381,3 +2381,9 @@ count	occurrences	次
 	Checkboxes	核取方塊
 	Select this message	選取此郵件
 	Select none	全部不選
+	New data file	新增資料檔
+	New data file…	新增資料檔…
+	MailCraft data file	MailCraft 資料檔
+	MailCraft data file (.mailcraft)	MailCraft 資料檔 (.mailcraft)
+	Make a data file	建立資料檔
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	此電腦上的空白資料檔：一個獨立的信箱，沒有伺服器。移動或複製到其中的郵件會保存在這裡，而不在伺服器上。

@@ -2386,3 +2386,9 @@ count	occurrences	wystąpieniach
 	Checkboxes	Pola wyboru
 	Select this message	Zaznacz tę wiadomość
 	Select none	Odznacz wszystko
+	New data file	Nowy plik danych
+	New data file…	Nowy plik danych…
+	MailCraft data file	Plik danych MailCraft
+	MailCraft data file (.mailcraft)	Plik danych MailCraft (.mailcraft)
+	Make a data file	Utwórz plik danych
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Pusty plik danych na tym komputerze: osobna skrzynka bez serwera. Poczta przeniesiona lub skopiowana do niej jest przechowywana tutaj, poza serwerem.

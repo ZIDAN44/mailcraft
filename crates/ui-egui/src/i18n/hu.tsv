@@ -2373,3 +2373,9 @@ count	occurrences	előfordulás
 	Checkboxes	Jelölőnégyzetek
 	Select this message	Az üzenet kijelölése
 	Select none	Kijelölés megszüntetése
+	New data file	Új adatfájl
+	New data file…	Új adatfájl…
+	MailCraft data file	MailCraft-adatfájl
+	MailCraft data file (.mailcraft)	MailCraft-adatfájl (.mailcraft)
+	Make a data file	Adatfájl létrehozása
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Üres adatfájl ezen a számítógépen: önálló postafiók, kiszolgáló nélkül. A bele áthelyezett vagy másolt levelek itt maradnak, a kiszolgálón kívül.

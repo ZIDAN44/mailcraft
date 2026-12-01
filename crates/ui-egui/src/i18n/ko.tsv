@@ -2372,3 +2372,9 @@ count	occurrences	회
 	Checkboxes	확인란
 	Select this message	이 메시지 선택
 	Select none	모두 선택 해제
+	New data file	새 데이터 파일
+	New data file…	새 데이터 파일…
+	MailCraft data file	MailCraft 데이터 파일
+	MailCraft data file (.mailcraft)	MailCraft 데이터 파일(.mailcraft)
+	Make a data file	데이터 파일 만들기
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	이 컴퓨터에 있는 빈 데이터 파일: 서버가 없는 별도의 사서함입니다. 이곳으로 이동하거나 복사한 메일은 서버가 아닌 여기에 보관됩니다.

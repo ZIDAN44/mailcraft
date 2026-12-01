@@ -135,6 +135,22 @@ impl Store {
         Err("MailCraft keeps no data files here".into())
     }
 
+    /// `account`'s data file is a new, empty one at `source` (Outlook's New Outlook Data File,
+    /// issue #360): made there as it's first written, and the user's own, never removed by
+    /// MailCraft; [`Store::take_on_in_place`] then makes it this account's. Why not, in plain
+    /// words, when it can't be.
+    pub fn new_in_place(&self, account: &str, source: &Path) -> std::result::Result<PathBuf, String> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(x) = self.data_files() {
+            if self.data_file(account).is_some() {
+                return Err("the account has a data file already".into());
+            }
+            return x.name_new_in_place(&safe_segment(account), source);
+        }
+        let _ = (account, source);
+        Err("MailCraft keeps no data files here".into())
+    }
+
     /// The data file named by [`Store::use_in_place`] opened as `account`'s: this data folder's,
     /// noted as the user's own, and its folders and messages this account's. The old account's
     /// changes still to make on its server, and the note of an import into it, go: they were

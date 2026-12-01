@@ -2386,3 +2386,9 @@ count	occurrences	повторений
 	Checkboxes	Флажки
 	Select this message	Выбрать это сообщение
 	Select none	Снять выделение
+	New data file	Новый файл данных
+	New data file…	Новый файл данных…
+	MailCraft data file	Файл данных MailCraft
+	MailCraft data file (.mailcraft)	Файл данных MailCraft (.mailcraft)
+	Make a data file	Создать файл данных
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Пустой файл данных на этом компьютере: отдельный почтовый ящик без сервера. Письма, которые вы перемещаете или копируете в него, хранятся здесь, а не на сервере.
