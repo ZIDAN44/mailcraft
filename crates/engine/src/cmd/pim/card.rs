@@ -143,7 +143,42 @@ pub(crate) fn card_from(v: &Value, mut c: mailcraft_model::vcard::Card) -> Resul
         let ims = kinds_kept(ims, &c.ims(), bare("ims"));
         c.set_ims(&ims);
     }
+    if let Some(x) = p::str(v, "photo") {
+        c.set_photo(photo_of(x)?.as_ref().map(|(kind, bytes)| (*kind, bytes.as_slice())));
+    }
     Ok(c)
+}
+
+/// A picture given for a contact where it isn't kept (an Exchange account's contacts, issue
+/// #307): refused, rather than shown until the next sync takes it away.
+pub(super) fn picture_kept(s: &Session, account: Option<&str>, uid: Option<&str>, v: &Value) -> Result<(), CmdError> {
+    if p::str(v, "photo").is_some_and(|x| !x.trim().is_empty()) && !s.keeps_contact_picture(account, uid) {
+        return Err(CmdError::Disabled("a picture isn't kept in an Exchange account's contacts".into()));
+    }
+    Ok(())
+}
+
+/// The most a contact's picture may be (as large as a card's picture is read).
+const MAX_PHOTO: usize = 512 * 1024;
+
+/// A contact's picture as `contact.create` and `contact.update` take it: a `data:` URI of a PNG,
+/// JPEG, GIF or WebP picture in base64, its kind and bytes; `None` for "" (taken away).
+fn photo_of(x: &str) -> Result<Option<(&'static str, Vec<u8>)>, CmdError> {
+    let x = x.trim();
+    if x.is_empty() {
+        return Ok(None);
+    }
+    let refused =
+        || CmdError::Params("`photo` is a picture as a data: URI (PNG, JPEG, GIF or WebP in base64, at most 512 KB), or \"\" to take it away".into());
+    let (head, data) = x.split_once(',').ok_or_else(refused)?;
+    let head = head.to_ascii_lowercase();
+    let kind = ["png", "jpeg", "gif", "webp"].into_iter().find(|k| head == format!("data:image/{k};base64")).ok_or_else(refused)?;
+    // Larger than a picture's text could be: not decoded at all.
+    if data.len() > MAX_PHOTO.saturating_mul(2) {
+        return Err(refused());
+    }
+    let bytes = mailcraft_mime::decode_base64(data).filter(|b| !b.is_empty() && b.len() <= MAX_PHOTO).ok_or_else(refused)?;
+    Ok(Some((kind, bytes)))
 }
 
 /// The name its parts make, as Outlook's Full Name: prefix, given, middle and family names,

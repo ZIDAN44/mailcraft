@@ -145,3 +145,79 @@ fn real_carddav_cards_keep_what_they_had() {
         assert_eq!(http("GET", &href, &[("Authorization", &basic(&auth))], b"").status, 404, "deleted");
     }
 }
+
+/// Issue #307: a picture added to a contact in MailCraft reaches the CardDAV server in the card,
+/// in its version's form (a `data:` URI in 4.0, `ENCODING=b` in 3.0, the one it had replaced), is
+/// read back from there as the person's photo, and taken away is gone from the server too. Run
+/// by hand with `MAILCRAFT_REAL_CARDS`, as [`real_carddav_cards_keep_what_they_had`].
+#[test]
+#[ignore = "needs a real CardDAV server in MAILCRAFT_REAL_CARDS"]
+fn real_carddav_cards_take_a_picture() {
+    let Ok(v) = std::env::var("MAILCRAFT_REAL_CARDS") else {
+        eprintln!("MAILCRAFT_REAL_CARDS isn't set: skipped");
+        return;
+    };
+    let p: Vec<&str> = v.split_whitespace().collect();
+    let [server, user, password] = p.as_slice() else { panic!("MAILCRAFT_REAL_CARDS: server user password") };
+    let (account_email, login) = user.split_once('=').unwrap_or((user, user));
+    let auth = format!("{login}:{password}");
+    let mut app = App::open("card-pictures", password);
+    let id = app.add(json!({"email": account_email, "username": login, "password": password, "dav": server}));
+    app.sync_dav(&id);
+    let book = app.s.pim[&id].default_book().map(|b| b.id.clone()).expect("an address book on the server");
+    let origin = server.splitn(4, '/').take(3).collect::<Vec<_>>().join("/");
+    let book = if book.starts_with("http") { book } else { format!("{origin}{book}") };
+    // A small PNG (a picture MailCraft's form would make), as a data: URI.
+    let png: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89";
+    let b64 = mailcraft_engine::model::base64::encode(png);
+    // 4.0's comma escaped (RFC 6350 erratum 3845); a server may escape its semicolon too.
+    for (version, card, form) in
+        [("4.0", CARD_4, format!("PHOTO:data:image/png;base64\\,{b64}")), ("3.0", CARD_3, format!("PHOTO;ENCODING=b;TYPE=PNG:{b64}"))]
+    {
+        let uid = format!("mc307-{}-{}", version.replace('.', ""), std::process::id());
+        let href = format!("{}/{uid}.vcf", book.trim_end_matches('/'));
+        let text = card.replace("UID-HERE", &uid);
+        let put = http("PUT", &href, &[("Authorization", &basic(&auth)), ("Content-Type", "text/vcard; charset=utf-8")], text.as_bytes());
+        assert!((200..300).contains(&put.status), "PUT {}: {}", put.status, put.text());
+        let photos = || -> Vec<String> {
+            let text = http("GET", &href, &[("Authorization", &basic(&auth))], b"").text();
+            content_lines(&text).into_iter().filter(|l| prop(l) == "PHOTO").collect()
+        };
+        let synced = |app: &mut App, done: &dyn Fn(&App) -> bool| {
+            for _ in 0..5 {
+                app.sync_dav(&id);
+                if done(app) {
+                    break;
+                }
+            }
+        };
+        synced(&mut app, &|a| a.s.find_person(&uid).is_some());
+        let email = app.s.find_person(&uid).expect("the card read").card.emails[0].value.clone();
+        app.s.run("contact.update", &json!({"uid": uid, "photo": format!("data:image/png;base64,{b64}")})).unwrap();
+        synced(&mut app, &|a| a.s.pim[&id].cards.iter().any(|k| k.card.uid == uid && !k.dirty));
+        // One picture, all of it: as sent, or as the server writes it again (Stalwart makes a 3.0
+        // card's a `data:` URI; Radicale escapes 4.0's semicolon).
+        let kept = photos();
+        assert!(kept.len() == 1 && kept[0].ends_with(&b64), "{version}: the one picture: {kept:?}");
+        if kept != [form.clone()] {
+            eprintln!("{version}: sent as {form:?}, the server has it as {kept:?}");
+        }
+        // Read from the server by MailCraft elsewhere (a data folder of its own): the person's photo.
+        let mut other = App::open(&format!("card-pictures-{}", version.replace('.', "")), password);
+        let other_id = other.add(json!({"email": account_email, "username": login, "password": password, "dav": server}));
+        for _ in 0..5 {
+            other.sync_dav(&other_id);
+            if other.s.find_person(&uid).is_some() {
+                break;
+            }
+        }
+        other.s.want_photos(&[]);
+        assert_eq!(other.s.photo(&email).as_deref(), Some(png), "{version}: read back as the photo");
+        // Taken away.
+        app.s.run("contact.update", &json!({"uid": uid, "photo": ""})).unwrap();
+        synced(&mut app, &|a| a.s.pim[&id].cards.iter().any(|k| k.card.uid == uid && !k.dirty));
+        assert!(photos().is_empty(), "{version}: gone from the server");
+        app.s.run("contact.delete", &json!({"uid": uid})).unwrap();
+        app.sync_dav(&id);
+    }
+}

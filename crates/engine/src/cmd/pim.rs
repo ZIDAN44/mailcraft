@@ -7,6 +7,7 @@ use crate::session::pim::{Edge, MAX_SECONDS};
 mod card;
 mod event;
 pub(super) use card::card_from;
+use card::picture_kept;
 pub(super) use event::event_from;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
@@ -411,15 +412,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }).setting("address_book")
         .params(r#"{"source": "all" | "people" | "book:<account>:<book id>"}"#),
         CommandSpec::new("contact.create", "New contact", "People › New contact", |s, v| {
+            picture_kept(s, p::str(v, "account"), None, v)?;
             let c = card_from(v, mailcraft_model::vcard::Card::default())?;
             s.create_card(p::str(v, "account"), c)
         })
         .params(
-            r#"{"name": string, "prefix"?: string, "given"?: string, "middle"?: string, "family"?: string, "suffix"?: string, "nickname"?: string, "emails"?: [string] | "a, b", "phones"?: [string | {"value": string, "kind"?: "work"|"home"|"cell"|"fax"|"pager"}], "addresses"?: [{"kind"?: "work"|"home", "street"?, "city"?, "region"?, "postcode"?, "country"?}], "webPages"?: [string | {"value": string, "kind"?: "work"|"home"}], "ims"?: [string | {"value": string, "kind"?: "work"|"home"}], "birthday"?: "YYYY-MM-DD" | "", "anniversary"?: "YYYY-MM-DD" | "", "org"?: string, "department"?: string, "title"?: string, "profession"?: string, "categories"?: [string] | "a, b", "note"?: string, "account"?: string}"#,
+            r#"{"name": string, "prefix"?: string, "given"?: string, "middle"?: string, "family"?: string, "suffix"?: string, "nickname"?: string, "emails"?: [string] | "a, b", "phones"?: [string | {"value": string, "kind"?: "work"|"home"|"cell"|"fax"|"pager"}], "addresses"?: [{"kind"?: "work"|"home", "street"?, "city"?, "region"?, "postcode"?, "country"?}], "webPages"?: [string | {"value": string, "kind"?: "work"|"home"}], "ims"?: [string | {"value": string, "kind"?: "work"|"home"}], "birthday"?: "YYYY-MM-DD" | "", "anniversary"?: "YYYY-MM-DD" | "", "org"?: string, "department"?: string, "title"?: string, "profession"?: string, "categories"?: [string] | "a, b", "note"?: string, "photo"?: "data:image/png;base64,…" | "", "account"?: string}"#,
         ),
         CommandSpec::new("contact.update", "Edit contact", "People › Contact", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             let current = s.find_person(&uid).map(|x| x.card.clone()).ok_or_else(|| CmdError::Params(format!("no contact `{uid}`")))?;
+            picture_kept(s, None, Some(&uid), v)?;
             let c = card_from(v, current)?;
             s.update_card(&uid, |x| *x = c)
         })

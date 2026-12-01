@@ -234,6 +234,29 @@ impl Card {
     pub fn set_ims(&mut self, list: &[Typed]) {
         set_typed_lines(&mut self.extra, "IMPP", list);
     }
+
+    /// The card's picture set to `data`, a picture of `kind` (`png`, `jpeg`), or taken away
+    /// (`None`; issue #307). The card then has that one `PHOTO`, any it had (inline or at a web
+    /// address) gone, written in its own version's form: 4.0's `data:` URI (its comma escaped,
+    /// as a 4.0 value's are), 3.0's `ENCODING=b`, 2.1's `ENCODING=BASE64`. The kind isn't
+    /// checked here: the command does that.
+    pub fn set_photo(&mut self, photo: Option<(&str, &[u8])>) {
+        let olds: Vec<usize> = kept(&self.extra, &["PHOTO"]).map(|(i, _, _)| i).collect();
+        for i in olds.into_iter().rev() {
+            drop_line(&mut self.extra, i);
+        }
+        let Some((kind, data)) = photo else { return };
+        let kind: String = kind.trim().chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '+' | '.')).collect();
+        let b64 = crate::base64::encode(data);
+        let line = match self.version.trim() {
+            "3.0" => format!("PHOTO;ENCODING=b;TYPE={}:{b64}", kind.to_ascii_uppercase()),
+            v if v.starts_with('2') => format!("PHOTO;ENCODING=BASE64;TYPE={}:{b64}", kind.to_ascii_uppercase()),
+            // The comma escaped, as every 4.0 value's (RFC 6350 erratum 3845): unescaped, a
+            // server reading the value as a list (Radicale's vobject) keeps only `data:image/…`.
+            _ => format!("PHOTO:data:image/{};base64\\,{b64}", kind.to_ascii_lowercase()),
+        };
+        self.extra.push(line);
+    }
 }
 
 /// A property's lines as values with their kinds.

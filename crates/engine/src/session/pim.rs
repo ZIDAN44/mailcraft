@@ -362,6 +362,19 @@ impl Session {
         Ok(serde_json::json!({"uid": uid, "account": account}))
     }
 
+    /// Whether a contact's picture is kept with its card (issue #307): one on this computer, or
+    /// in a CardDAV address book, which takes the whole card; not in an Exchange account's
+    /// contacts, sent to Graph and EWS field by field without one, where a picture set here would
+    /// be gone at the next sync. `uid`: the contact's; `None`, a new one in `account` (or the
+    /// account shown).
+    pub fn keeps_contact_picture(&self, account: Option<&str>, uid: Option<&str>) -> bool {
+        let (account, here) = match uid.and_then(|u| self.find_person(u)) {
+            Some(p) => (Some(p.account.to_string()), p.book == LOCAL),
+            None => (self.account_or_shown(account).ok(), false),
+        };
+        here || account.and_then(|a| self.pim.get(&a)).is_none_or(|p| !matches!(p.carddav_home.as_deref(), Some("graph" | "ews")))
+    }
+
     /// Whether a person is in an address book that can't be changed here (an organisation's
     /// shared contacts).
     pub fn person_read_only(&self, uid: &str) -> bool {
