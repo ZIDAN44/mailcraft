@@ -29,7 +29,7 @@ use secrets::Keychain;
 
 #[cfg(target_os = "macos")]
 use platform::apple_events;
-use platform::{appearance, secrets};
+use platform::{appearance, secrets, text_size};
 use startup::{args, logfile, portable, single_instance};
 use window::{ClipboardKeys, app_icon, clipboard_files, clipboard_html, drag_out, read_clipboard};
 use window::{display, graphics};
@@ -522,11 +522,14 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                 let ctx = cc.egui_ctx.clone();
                 u.set_waker(Arc::new(move || mailcraft_ui_egui::wake(&ctx)));
             }
-            // Linux and the BSDs: the desktop's dark or light, which winit doesn't report there.
+            // Linux and the BSDs: the desktop's dark or light, which winit doesn't report there,
+            // and its interface font and text size (issue #306; Windows' text size is read as
+            // the window draws).
             let dark = appearance::SystemDark::default();
+            let text = text_size::SystemText::default();
             {
                 let ctx = cc.egui_ctx.clone();
-                dark.follow(move || mailcraft_ui_egui::wake(&ctx));
+                dark.follow(text.clone(), desktop::ui_font::desktop_family, move || mailcraft_ui_egui::wake(&ctx));
             }
             // The window's font (its Semibold too); PDFs embed the static faces they always have.
             let ui_font = desktop::ui_font::ui_font();
@@ -584,6 +587,7 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                     backend,
                     Box::new(Desktop {
                         dark,
+                        text,
                         data: desktop_data,
                         base,
                         moved,
