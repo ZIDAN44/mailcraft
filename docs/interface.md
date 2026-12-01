@@ -109,7 +109,10 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   to put it back; what's left goes to the column holding the most text (the subject), which
   gives way first when the list narrows. Where columns are moved (the message list's), a name is
   dragged to its new place, a line showing where it goes, and its right-click menu moves it a
-  place left or right; the menu lists the columns in the order they stand.
+  place left or right; the menu lists the columns in the order they stand. A column of
+  checkboxes, where there's one, shows the selection (a row's ticks its message in or out, as
+  Ctrl+click; the header's selects all, half-ticked while some are), and a new column a user
+  didn't ask for stays hidden until chosen, so no one's list changes unasked.
 - Side panes are 12 points in from the window's edge.
 - In Arabic and Hebrew the window reads from the right: what starts a row at the left starts it
   at the right (`bidi::Mirror`, `bidi::row_from_start`), joined buttons and the calendar's days

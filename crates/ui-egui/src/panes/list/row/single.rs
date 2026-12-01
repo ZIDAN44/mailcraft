@@ -7,6 +7,23 @@ use super::*;
 const SUBJECT_LEAST: f32 = 120.0;
 
 impl MessageRow<'_> {
+    /// The checkbox in the checkboxes' column (issue #358): ticked while the message is selected;
+    /// a click ticks it in or out of the selection, as Ctrl+click does, and opens nothing. Whether
+    /// it was clicked.
+    pub(super) fn checkbox(&self, ui: &mut Ui, acts: &mut Vec<Action>) -> bool {
+        let Some((x0, x1)) = self.span(ListColumn::Select) else { return false };
+        let at = self.mr.pos(egui::pos2((x0 + x1) / 2.0, self.line1 + 8.0));
+        let room = ui.spacing().icon_width + 6.0;
+        let resp = ui.interact(Rect::from_center_size(at, vec2(room, room)), self.id.with("select"), Sense::click());
+        columns::paint_check(ui, at, &resp, Some(self.selected));
+        let name = tl!("Select this message");
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, self.selected, name));
+        if resp.clicked() {
+            acts.push(Action::Run("list.select", json!({"key": self.m.key.to_id(), "add": true})));
+        }
+        resp.clicked()
+    }
+
     /// Each column's part of the row: the sender, the time, the size, the importance, the clip,
     /// the categories and the flag; the folder of a search's result and the External tag at the
     /// end of the subject's column. Where the subject's line ends (its markers, and its buttons

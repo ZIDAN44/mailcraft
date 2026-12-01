@@ -62,10 +62,10 @@ fn the_list_columns_are_moved_and_kept() {
     let mut s = Session::blank();
     assert_eq!(s.prefs.list_columns.ordered(), ListColumn::ALL);
     let r = s.run("view.listColumns", &json!({"order": ["from", "subject", "received", "flag", "attachment", "importance"]})).unwrap();
-    assert_eq!(r["order"], json!(["from", "subject", "received", "flag", "attachment", "importance", "size", "categories"]));
+    assert_eq!(r["order"], json!(["from", "subject", "received", "flag", "attachment", "importance", "select", "size", "categories"]));
     // One named alone goes first, the others keep their places.
     let r = s.run("view.listColumns", &json!({"order": ["received"]})).unwrap();
-    assert_eq!(r["order"], json!(["received", "from", "subject", "flag", "attachment", "importance", "size", "categories"]));
+    assert_eq!(r["order"], json!(["received", "from", "subject", "flag", "attachment", "importance", "select", "size", "categories"]));
     for bad in [json!({"order": ["nope"]}), json!({"order": "from"}), json!({"order": [3]})] {
         assert!(s.run("view.listColumns", &bad).is_err(), "{bad}");
     }
@@ -80,15 +80,41 @@ fn the_list_columns_are_moved_and_kept() {
     let mut edited = saved.clone();
     edited["listColumns"]["order"] = json!(["flag", "flag", "later", "from"]);
     let (back, _) = crate::Prefs::from_saved(&edited).unwrap();
-    assert_eq!(&back.list_columns.ordered()[..3], [ListColumn::Flag, ListColumn::From, ListColumn::Importance]);
+    // (the checkboxes, which it doesn't name, first: they came after orders were kept)
+    assert_eq!(&back.list_columns.ordered()[..4], [ListColumn::Select, ListColumn::Flag, ListColumn::From, ListColumn::Importance]);
 
     // Their own order again: nothing kept.
     s.run("view.listColumns", &json!({"resetOrder": true})).unwrap();
     assert_eq!(s.prefs.list_columns.ordered(), ListColumn::ALL);
     assert!(serde_json::to_value(&s.prefs).unwrap().get("listColumns").is_none());
     // Moved into their own order: nothing kept either.
-    s.run("view.listColumns", &json!({"order": ["importance", "attachment"]})).unwrap();
+    s.run("view.listColumns", &json!({"order": ["select", "importance", "attachment"]})).unwrap();
     assert!(s.prefs.list_columns.order.is_empty());
+}
+
+/// Issue #358: the checkboxes' column, hidden at first, shown when chosen and kept so; it stands
+/// first, an order from before it was there included; and nothing selected at once.
+#[test]
+fn the_checkboxes_are_chosen_and_kept() {
+    use crate::ListColumn;
+    let mut s = Session::blank();
+    assert!(!s.prefs.list_columns.shown(ListColumn::Select));
+    let r = s.run("view.listColumns", &json!({"column": "select", "shown": true})).unwrap();
+    assert_eq!((r["checkboxes"].clone(), r["hidden"].clone()), (json!(true), json!([])));
+    let saved = serde_json::to_value(&s.prefs).unwrap();
+    assert_eq!(saved["listColumns"], json!({"checkboxes": true}));
+    let (back, _) = crate::Prefs::from_saved(&saved).unwrap();
+    assert!(back.list_columns.shown(ListColumn::Select));
+    // An order kept before the checkboxes were a column: they stand first all the same.
+    let mut older = saved.clone();
+    older["listColumns"]["order"] = json!(["received", "from"]);
+    let (back, _) = crate::Prefs::from_saved(&older).unwrap();
+    assert_eq!(&back.list_columns.ordered()[..3], [ListColumn::Select, ListColumn::Received, ListColumn::From]);
+    // A file saying `hidden: ["select"]`, or not a yes or no: no checkboxes, nothing refused.
+    let (back, _) = crate::Prefs::from_saved(&json!({"listColumns": {"hidden": ["select"], "checkboxes": "yes"}})).unwrap();
+    assert!(!back.list_columns.shown(ListColumn::Select) && back.list_columns.hidden.is_empty());
+    s.run("view.listColumns", &json!({"column": "select", "shown": false})).unwrap();
+    assert!(serde_json::to_value(&s.prefs).unwrap().get("listColumns").is_none(), "nothing kept");
 }
 
 /// Issue #345: the single-line list's columns, each shown or hidden and its width as dragged,
@@ -98,7 +124,7 @@ fn the_list_columns_are_moved_and_kept() {
 fn the_list_columns_are_chosen_and_kept() {
     use crate::ListColumn;
     let mut s = Session::blank();
-    assert!(ListColumn::ALL.iter().all(|c| s.prefs.list_columns.shown(*c)), "each shown at first");
+    assert!(ListColumn::ALL.iter().all(|c| s.prefs.list_columns.shown(*c) != (*c == ListColumn::Select)), "each shown at first, the checkboxes not");
     assert!(serde_json::to_value(&s.prefs).unwrap().get("listColumns").is_none(), "nothing saved while as they start");
 
     let r = s.run("view.listColumns", &json!({"column": "size", "shown": false})).unwrap();

@@ -121,7 +121,8 @@ pub(super) fn message_row(s: &Session, t: &theme::Tokens, ui: &mut Ui, of: RowOf
     };
     let icons_w = row.markers(&p, end);
     row.subject(ui, &p, end, icons_w);
-    let clicked_action = hovered && row.hover_actions(ui, end, acts);
+    let ticked = row.checkbox(ui, acts);
+    let clicked_action = ticked || (hovered && row.hover_actions(ui, end, acts));
     row.clicks(ui, &resp, clicked_action, acts);
     row.menu(&resp, acts);
     // Reply actions need the message open; not one of several selected, which the menu acts on

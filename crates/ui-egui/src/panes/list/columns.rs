@@ -25,7 +25,8 @@ const FROM_LEAST: f32 = 60.0;
 /// The columns left out of a list too narrow for all of them, the first first, before the
 /// sender is made narrower. The sender and the subject never are; the time is last
 /// ([`Columns::lay_out`]).
-const GIVE_WAY: [ListColumn; 5] = [ListColumn::Size, ListColumn::Categories, ListColumn::Importance, ListColumn::Attachment, ListColumn::Flag];
+const GIVE_WAY: [ListColumn; 6] =
+    [ListColumn::Size, ListColumn::Categories, ListColumn::Importance, ListColumn::Attachment, ListColumn::Flag, ListColumn::Select];
 
 /// A column as laid out: from `x0` to `x1`, points from where a row's text starts, left to right
 /// (mirrored as it's drawn in a right-to-left interface).
@@ -195,7 +196,7 @@ fn own_width(c: ListColumn, s: &Session, p: &egui::Painter, width: f32) -> f32 {
         }
         ListColumn::Size => fit(caption(widgets::human_bytes(1_000 * 1_024)) + 4.0),
         ListColumn::Categories => fit(4.0 * CATEGORY_DOT + 4.0),
-        ListColumn::Importance | ListColumn::Attachment | ListColumn::Flag => ICON_COLUMN,
+        ListColumn::Select | ListColumn::Importance | ListColumn::Attachment | ListColumn::Flag => ICON_COLUMN,
     }
 }
 
@@ -306,7 +307,9 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
         let by = arranged_by(span.col, sent_view);
         let label = tl!(name(span.col, sent_view));
         // Each takes a click (a right-click opens its menu), sorting by it where it sorts.
-        let resp = ui.interact(cell, id.with(("name", span.col)), if by.is_some() || !locked { quiet | moves } else { Sense::hover() });
+        // The checkboxes' box selects every message whatever an organisation keeps fixed.
+        let select = span.col == ListColumn::Select;
+        let resp = ui.interact(cell, id.with(("name", span.col)), if by.is_some() || !locked || select { quiet | moves } else { Sense::hover() });
         if resp.drag_started() {
             st.column_move = Some(span.col);
         }
@@ -327,7 +330,18 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
             _ => None,
         };
         let x = left + span.x0;
-        if let Some(icon) = icon {
+        // Every message selected: ticked; some: half (issue #358). By count: the list can be long.
+        let every = !s.list.is_empty() && s.selection.len() >= s.list.len();
+        if select {
+            let state = if every {
+                Some(true)
+            } else if s.selection.is_empty() {
+                Some(false)
+            } else {
+                None
+            };
+            paint_check(ui, m.pos(pos2(x + span.width() / 2.0, rect.center().y)), &resp, state);
+        } else if let Some(icon) = icon {
             // In the column's middle, as the rows' marks are; the arrow after it when there's room.
             let mid = x + span.width() / 2.0;
             let r = m.rect(Rect::from_center_size(pos2(mid, rect.center().y), vec2(14.0, 14.0)));
@@ -347,7 +361,16 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
             Some(false) => tf!("{column}, sorted descending", column = label),
             None => label.to_string(),
         };
-        if by.is_some() {
+        if select {
+            let all = tl!("Select all");
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, every, all));
+            if !every && !s.selection.is_empty() {
+                ui.ctx().accesskit_node_builder(resp.id, |n| n.set_toggled(egui::accesskit::Toggled::Mixed));
+            }
+            if resp.clicked() {
+                acts.push(Action::Run(if every { "list.selectNone" } else { "list.selectAll" }, json!({})));
+            }
+        } else if by.is_some() {
             crate::widgets::named(ui, &resp, &spoken, true, None);
         } else {
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &spoken));
@@ -448,6 +471,26 @@ fn order_action(s: &Session, shown: &[ListColumn]) -> Action {
         .map(ListColumn::code)
         .collect();
     Action::Run("view.listColumns", json!({"order": order}))
+}
+
+/// A checkbox centred at `at`, as egui draws its own (the box, a tick in it), in the look `resp`
+/// has (pointed at, pressed): ticked, not, or `None` half (some of the list selected).
+pub(super) fn paint_check(ui: &Ui, at: egui::Pos2, resp: &egui::Response, state: Option<bool>) {
+    let v = ui.style().interact(resp);
+    let (outer, inner) = (ui.spacing().icon_width, ui.spacing().icon_width_inner);
+    let big = Rect::from_center_size(at, vec2(outer, outer));
+    let small = Rect::from_center_size(at, vec2(inner, inner));
+    ui.painter().rect(big.expand(v.expansion), v.corner_radius, v.bg_fill, v.bg_stroke, egui::StrokeKind::Inside);
+    match state {
+        Some(true) => {
+            let tick = vec![pos2(small.left(), small.center().y), pos2(small.center().x, small.bottom()), pos2(small.right(), small.top())];
+            ui.painter().add(egui::Shape::line(tick, v.fg_stroke));
+        }
+        None => {
+            ui.painter().hline(small.x_range(), small.center().y, v.fg_stroke);
+        }
+        Some(false) => {}
+    }
 }
 
 /// How far a row's text is in from its edges (and the header's names).

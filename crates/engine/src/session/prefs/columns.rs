@@ -13,6 +13,10 @@ use super::Arrange;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ListColumn {
+    /// A checkbox, ticked while the message is selected, ticking it in or out of the selection
+    /// (issue #358, as new Outlook's list has them); its header's selects every message, or none.
+    /// The one column not shown at first ([`ListColumns::checkboxes`]).
+    Select,
     /// The importance the sender set: a ! for high, an arrow down for low.
     Importance,
     /// A clip where the message has attachments.
@@ -30,7 +34,8 @@ pub enum ListColumn {
 }
 
 impl ListColumn {
-    pub const ALL: [ListColumn; 8] = [
+    pub const ALL: [ListColumn; 9] = [
+        ListColumn::Select,
         ListColumn::Importance,
         ListColumn::Attachment,
         ListColumn::From,
@@ -44,6 +49,7 @@ impl ListColumn {
     /// As `view.listColumns` takes it.
     pub fn code(self) -> &'static str {
         match self {
+            ListColumn::Select => "select",
             ListColumn::Importance => "importance",
             ListColumn::Attachment => "attachment",
             ListColumn::From => "from",
@@ -62,6 +68,7 @@ impl ListColumn {
     /// Its name, over it and in the menu that chooses the columns.
     pub fn label(self) -> &'static str {
         match self {
+            ListColumn::Select => "Checkboxes",
             ListColumn::Importance => "Importance",
             ListColumn::Attachment => "Attachments",
             ListColumn::From => "From",
@@ -77,7 +84,7 @@ impl ListColumn {
     /// Arrange by); none for those the list isn't arranged by.
     pub fn arrange(self) -> Option<Arrange> {
         match self {
-            ListColumn::Importance | ListColumn::Categories => None,
+            ListColumn::Select | ListColumn::Importance | ListColumn::Categories => None,
             ListColumn::Attachment => Some(Arrange::Attachments),
             ListColumn::From => Some(Arrange::From),
             ListColumn::Subject => Some(Arrange::Subject),
@@ -104,18 +111,43 @@ pub struct ListColumns {
     pub widths: BTreeMap<ListColumn, u16>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<ListColumn>,
+    /// The checkboxes' column shown ([`ListColumn::Select`]): the others are shown until hidden,
+    /// it until it's chosen, so no one's list changes unasked.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub checkboxes: bool,
 }
 
 impl ListColumns {
     pub fn shown(&self, c: ListColumn) -> bool {
-        !self.hidden.contains(&c)
+        match c {
+            ListColumn::Select => self.checkboxes,
+            c => !self.hidden.contains(&c),
+        }
+    }
+
+    /// Column `c` shown or not.
+    pub fn show(&mut self, c: ListColumn, shown: bool) {
+        match c {
+            ListColumn::Select => self.checkboxes = shown,
+            c if shown => {
+                self.hidden.remove(&c);
+            }
+            c => {
+                self.hidden.insert(c);
+            }
+        }
     }
 
     /// Every column, in the order they stand: as moved, and any the order doesn't name (one a
-    /// later version added) after them, in their own order.
+    /// later version added) after them, in their own order; the checkboxes, which came after
+    /// columns could be moved, first, as they stand at first.
     pub fn ordered(&self) -> Vec<ListColumn> {
         let mut out = self.order.clone();
         out.extend(ListColumn::ALL.into_iter().filter(|c| !self.order.contains(c)));
+        if !self.order.contains(&ListColumn::Select) {
+            out.retain(|c| *c != ListColumn::Select);
+            out.insert(0, ListColumn::Select);
+        }
         out
     }
 
@@ -137,6 +169,8 @@ impl ListColumns {
         if self.hidden.contains(&ListColumn::From) && self.hidden.contains(&ListColumn::Subject) {
             self.hidden.remove(&ListColumn::Subject);
         }
+        // Shown or not by `checkboxes` alone.
+        self.hidden.remove(&ListColumn::Select);
         for w in self.widths.values_mut() {
             *w = (*w).clamp(*COLUMN_WIDTH.start(), *COLUMN_WIDTH.end());
         }
@@ -172,12 +206,14 @@ impl<'de> Deserialize<'de> for ListColumns {
             hidden: Vec<serde_json::Value>,
             widths: BTreeMap<String, serde_json::Value>,
             order: Vec<serde_json::Value>,
+            checkboxes: serde_json::Value,
         }
         let raw = Raw::deserialize(d)?;
         let column = |v: &str| ListColumn::from_code(v);
         let hidden = raw.hidden.iter().filter_map(|v| v.as_str().and_then(column)).collect();
         let widths = raw.widths.iter().filter_map(|(k, v)| Some((column(k)?, ListColumns::width_of(v)?))).collect();
         let order = raw.order.iter().filter_map(|v| v.as_str().and_then(column)).collect();
-        Ok(ListColumns { hidden, widths, order }.tidy())
+        let checkboxes = raw.checkboxes.as_bool().unwrap_or(false);
+        Ok(ListColumns { hidden, widths, order, checkboxes }.tidy())
     }
 }

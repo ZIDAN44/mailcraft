@@ -1,7 +1,8 @@
 //! Issue #345: the single-line list's columns: named over the rows, a border dragged to make one
 //! wider (kept to the next start, a double click putting it back), chosen with a right-click,
 //! the list arranged by the name clicked, from the right in Hebrew, and never overlapping however
-//! narrow the list; #358: moved by a name dragged, or a place at a time from its menu.
+//! narrow the list; #358: moved by a name dragged, or a place at a time from its menu, and the
+//! checkboxes' column.
 
 use super::*;
 use mailcraft_engine::ListColumn;
@@ -279,6 +280,8 @@ fn the_columns_lay_out_over_any_width() {
             }
         }
         s.prefs.list_columns = Default::default();
+        assert_eq!(Columns::lay_out(s, &p, 4000.0, None).spans.len(), ListColumn::ALL.len() - 1, "room for all but the checkboxes, not shown");
+        s.prefs.list_columns.checkboxes = true;
         assert_eq!(Columns::lay_out(s, &p, 4000.0, None).spans.len(), ListColumn::ALL.len(), "room for all");
         s.prefs.list_columns = serde_json::from_value(json!({"hidden": ["from", "subject"]})).unwrap();
         assert!(Columns::lay_out(s, &p, 800.0, None).get(ListColumn::Subject).is_some(), "the subject shown");
@@ -346,4 +349,42 @@ fn a_columns_menu_moves_it_a_place() {
     // All back in their own order.
     a.run("view.listColumns", json!({"resetOrder": true}));
     assert_eq!(a.session.prefs.list_columns.ordered(), ListColumn::ALL);
+}
+
+/// Issue #358: the checkboxes' column, not shown until it's chosen. A row's box ticks its message
+/// into the selection beside those ticked already (it opens nothing in its place); the header's
+/// box selects every message, and with all of them selected, none.
+#[test]
+fn checkboxes_select_messages_and_all_of_them() {
+    let (mut a, ctx) = single_line("columns-checkboxes");
+    let boxes = |ctx: &egui::Context, a: &mut MailApp, label: &str| -> Vec<Named> {
+        named(ctx, a, SIZE).into_iter().filter(|n| n.role == egui::accesskit::Role::CheckBox && n.name() == Some(label)).collect()
+    };
+    assert!(boxes(&ctx, &mut a, "Select all").is_empty(), "none at first");
+    a.run("view.listColumns", json!({"column": "select", "shown": true}));
+    drawn(&ctx, &mut a, SIZE);
+    let rows = boxes(&ctx, &mut a, "Select this message");
+    assert!(rows.len() >= 3, "a box a row: {}", rows.len());
+    let header = boxes(&ctx, &mut a, "Select all");
+    assert_eq!(header.len(), 1);
+    // The boxes stand first: left of the sender's name.
+    assert!(header[0].centre().unwrap().x < at(&drawn(&ctx, &mut a, SIZE), "From").left());
+
+    a.session.selection.clear();
+    let (first, second) = (rows[0].centre().unwrap(), rows[1].centre().unwrap());
+    click(&ctx, &mut a, first);
+    assert_eq!(a.session.selection.len(), 1);
+    click(&ctx, &mut a, second);
+    assert_eq!(a.session.selection.len(), 2, "ticked beside the first, not in its place");
+    let ticked = boxes(&ctx, &mut a, "Select this message").iter().filter(|n| n.selected).count();
+    assert_eq!(ticked, 2, "the two boxes say so");
+    click(&ctx, &mut a, first);
+    assert_eq!(a.session.selection.len(), 1, "ticked out again");
+
+    // The header's: every message, then none.
+    click(&ctx, &mut a, header[0].centre().unwrap());
+    assert_eq!(a.session.selection.len(), a.session.list.len());
+    assert!(boxes(&ctx, &mut a, "Select all").first().is_some_and(|n| n.selected));
+    click(&ctx, &mut a, header[0].centre().unwrap());
+    assert!(a.session.selection.is_empty(), "{:?}", a.session.selection.len());
 }
