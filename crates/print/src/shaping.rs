@@ -395,7 +395,12 @@ mod tests {
         let ids: Vec<u16> = shaped.iter().map(|g| g.id).collect();
         assert_ne!(ids, alone, "a conjunct, not each character alone");
         assert!(shaped.len() < word.chars().count(), "{shaped:?}");
-        assert_eq!(shaped.first().map(|g| g.id), Some(font.glyph('ि')), "the vowel sign before the conjunct: {shaped:?}");
+        // The vowel sign first: its own glyph, or (as the Mac's Devanagari Sangam MN) a form of it
+        // as wide as the conjunct; never a consonant, and not the vowel sign last.
+        let (sign, consonants) = (font.glyph('ि'), [font.glyph('क'), font.glyph('ष')]);
+        let (first, last) = (shaped.first().map(|g| g.id).unwrap_or(0), shaped.last().map(|g| g.id).unwrap_or(0));
+        assert!(first == sign || !consonants.contains(&first), "the vowel sign before the conjunct: {shaped:?}");
+        assert_ne!(last, sign, "the vowel sign isn't drawn after the conjunct: {shaped:?}");
         // The cluster's text said once, as it's written, for copying the PDF's text.
         let said: Vec<&str> = shaped.iter().map(|g| g.text.as_str()).collect();
         assert_eq!(said, ["क्षि", ""]);
