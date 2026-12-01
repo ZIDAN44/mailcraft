@@ -165,6 +165,8 @@ pub enum Action {
     OpenDataFile,
     /// Save a new, empty data file where the user picks (#360): a mailbox of its own.
     NewDataFile,
+    /// Choose a picture for the contact being edited (issue #307).
+    ContactPicture,
     /// A saved message to look at (`.eml`, `.msg`), picked here as one handed over by the system.
     OpenMailFile,
     /// Import the data file at `path` (`again`: though it's open as another account already;
@@ -376,6 +378,7 @@ impl MailApp {
             Action::OpenMailFile => self.open_mail_file(),
             Action::OpenDataFile => self.open_data_file(),
             Action::NewDataFile => self.new_data_file(),
+            Action::ContactPicture => self.contact_picture(),
             Action::ImportDataFile { path, again, changes, take_over } => self.import_data_file(path, again, changes, take_over),
             Action::ImportDetails(account) => {
                 self.ui.import_details = Some(account);

@@ -2378,3 +2378,7 @@ count	occurrences	apariții
 	MailCraft data file (.mailcraft)	Fișier de date MailCraft (.mailcraft)
 	Make a data file	Creați un fișier de date
 	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Un fișier de date gol pe acest computer: o cutie poștală separată, fără server. E-mailurile pe care le mutați sau le copiați în el sunt păstrate aici, nu pe server.
+	Add picture…	Adăugați o imagine…
+	Change picture…	Schimbați imaginea…
+	Remove picture	Eliminați imaginea
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} nu poate fi imaginea unei persoane de contact: nu este o imagine pe care MailCraft o poate citi

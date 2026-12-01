@@ -1,10 +1,13 @@
 //! The contact form: a person's name and its parts, emails, phones by kind, web pages and IM
 //! addresses, business, home and other address, birthday, anniversary, organisation and notes,
-//! as Outlook's contact window has them.
+//! as Outlook's contact window has them, and the person's picture.
 
 use mailcraft_engine::model::vcard::Typed;
 
 use super::*;
+
+mod picture;
+pub(crate) use picture::picture_for_contact;
 
 /// A group's heading in the form: what the rows under it are about.
 fn group_head(ui: &mut Ui, t: &Tokens, name: &str) {
@@ -83,6 +86,10 @@ pub struct ContactForm {
     pub org: String,
     pub title: String,
     pub note: String,
+    /// The person's picture (issue #307), as the card has it or as chosen here, and whether it
+    /// was changed here: sent only then, so a card's own stays as it was written.
+    pub photo: Option<std::sync::Arc<[u8]>>,
+    pub photo_changed: bool,
     pub error: Option<String>,
 }
 
@@ -113,6 +120,7 @@ impl ContactForm {
             note: c.note.clone(),
             birthday: c.birthday.clone(),
             anniversary: c.anniversary(),
+            photo: mailcraft_engine::card_photo(c).map(Into::into),
             ..Default::default()
         };
         f.made = f.composed();
@@ -200,6 +208,9 @@ impl ContactForm {
         });
         if let Some(u) = &self.uid {
             p["uid"] = json!(u);
+        }
+        if self.photo_changed {
+            p["photo"] = json!(self.photo.as_deref().map_or_else(String::new, picture::data_uri));
         }
         p
     }
@@ -319,18 +330,27 @@ fn web_rows(ui: &mut Ui, t: &Tokens, f: &mut ContactForm) {
     }
 }
 
-pub fn contact(ui: &mut Ui, f: &mut ContactForm, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+/// `pictures`: the contact keeps a picture where it's saved (not in an Exchange account's
+/// contacts), so one can be added.
+pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     ui.set_width(crate::sizes::DIALOG_L);
     // The person's initials once a name is typed, as the people list shows them.
     let initials: String = f.name.split_whitespace().filter_map(|w| w.chars().next()).take(2).collect::<String>().to_uppercase();
     let badge = if initials.is_empty() { Ok(Icon::Person) } else { Err(initials) };
-    form_header(ui, t, badge, if f.uid.is_some() { "Edit contact" } else { "New contact" });
+    let title = if f.uid.is_some() { "Edit contact" } else { "New contact" };
+    match picture::texture(ui, f.photo.as_ref()) {
+        Some(photo) => form_header_photo(ui, t, &photo, title),
+        None => form_header(ui, t, badge, title),
+    }
     let tall = ui.ctx().content_rect().height() * 0.62;
     egui::ScrollArea::vertical().max_height(tall.max(260.0)).auto_shrink([false, true]).show(ui, |ui| {
         // Room on the right for the scroll bar, so it doesn't run over the fields.
         ui.set_max_width((ui.available_width() - 14.0).max(120.0));
         // In groups under headings (fifteen rows, one after another, it was).
         group_head(ui, t, "Name and work");
+        if pictures {
+            picture::row(ui, t, f, acts);
+        }
         let was = f.name.clone();
         form_row(ui, t, false, None, "Full name", |ui| {
             field(ui, &mut f.name, "", f32::INFINITY);

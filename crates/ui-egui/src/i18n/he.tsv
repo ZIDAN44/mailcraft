@@ -2374,3 +2374,7 @@ count	occurrences	פעמים
 	MailCraft data file (.mailcraft)	קובץ נתונים של MailCraft (.mailcraft)
 	Make a data file	יצירת קובץ נתונים
 	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	קובץ נתונים ריק במחשב זה: תיבת דואר נפרדת, ללא שרת. דואר שתעביר או תעתיק אליו נשמר כאן, מחוץ לשרת.
+	Add picture…	הוספת תמונה…
+	Change picture…	שינוי תמונה…
+	Remove picture	הסרת תמונה
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} לא יכול לשמש כתמונה של איש קשר: זו לא תמונה ש-MailCraft יכול לקרוא

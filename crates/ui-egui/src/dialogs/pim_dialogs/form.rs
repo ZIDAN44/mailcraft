@@ -30,6 +30,17 @@ pub(super) fn form_header(ui: &mut Ui, t: &Tokens, badge: Result<Icon, String>, 
     ui.add_space(6.0);
 }
 
+/// [`form_header`] with a person's picture where their initials would be (issue #307).
+pub(super) fn form_header_photo(ui: &mut Ui, t: &Tokens, photo: &egui::TextureHandle, title: &str) {
+    ui.spacing_mut().interact_size.y = FIELD_H;
+    ui.horizontal(|ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
+        crate::look::photos::round(ui, photo, r.center(), 16.0);
+        crate::dialogs::title(ui, t, title);
+    });
+    ui.add_space(6.0);
+}
+
 /// A labelled row of a form: an optional icon and the label in a column of their own, the
 /// field (or fields) after, lined up with the field's first line: from the right in Arabic and
 /// Hebrew, as the dialog's rows run there.

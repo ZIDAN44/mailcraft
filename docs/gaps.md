@@ -203,11 +203,13 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 - **Impact:** On Exchange Online (Microsoft 365) and Gmail, colleagues show their initials, not
   the photos their organisation has. Your own photo isn't shown for your account, and a
-  contact's photo can't be added or changed in MailCraft.
+  contact's picture can't be added or changed in an Exchange account's contacts (it can on
+  this computer and in CardDAV address books).
 - **Workaround:** Save the photo in the person's contact elsewhere (Outlook, a phone, the
   address book's website): it shows here once the address book syncs.
 - **Cause:** Only on-premises Exchange is asked for photos (`GetUserPhoto`); Microsoft Graph's
-  own photo request isn't made yet, and the contact form has no picture in it.
+  own photo request isn't made yet. Exchange contacts are sent field by field, and a picture
+  isn't one of them (Graph's contact photo and EWS's contact-photo attachment aren't sent).
 
 ### 17. Meetings: what isn't done yet
 

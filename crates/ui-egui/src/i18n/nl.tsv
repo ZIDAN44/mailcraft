@@ -2374,3 +2374,7 @@ count	occurrences	keer
 	MailCraft data file (.mailcraft)	MailCraft-gegevensbestand (.mailcraft)
 	Make a data file	Een gegevensbestand maken
 	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Een leeg gegevensbestand op deze computer: een eigen postvak, zonder server. E-mail die u erheen verplaatst of kopieert, wordt hier bewaard, niet op de server.
+	Add picture…	Afbeelding toevoegen…
+	Change picture…	Afbeelding wijzigen…
+	Remove picture	Afbeelding verwijderen
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} kan niet de afbeelding van een contactpersoon zijn: het is geen afbeelding die MailCraft kan lezen

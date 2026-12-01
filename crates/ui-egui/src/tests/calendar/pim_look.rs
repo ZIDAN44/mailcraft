@@ -101,6 +101,21 @@ fn forms_ask_for_what_they_need() {
     let texts = drawn_strings(&ctx, &mut a, SIZE);
     assert!(texts.iter().any(|t| t == "Email") && !texts.iter().any(|t| t == "Email 2"), "{texts:?}");
     assert!(texts.iter().any(|t| t == "Name and work"), "in groups");
+    // Scrolled down to it, under the picture and the name's rows.
+    let (over, wheel) = (egui::pos2(640.0, 450.0), egui::vec2(0.0, -20.0));
+    for _ in 0..10 {
+        let e = Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: wheel,
+            modifiers: Modifiers::NONE,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+        };
+        frame(&ctx, &mut a, vec![Event::PointerMoved(over), e]);
+    }
+    for _ in 0..20 {
+        frame(&ctx, &mut a, vec![Event::PointerMoved(over)]);
+    }
     click_named(&ctx, &mut a, "+ Add email");
     frame(&ctx, &mut a, vec![]);
     assert!(drawn_strings(&ctx, &mut a, SIZE).iter().any(|t| t == "Email 2"), "another, asked for");

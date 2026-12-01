@@ -2379,3 +2379,7 @@ count	occurrences	előfordulás
 	MailCraft data file (.mailcraft)	MailCraft-adatfájl (.mailcraft)
 	Make a data file	Adatfájl létrehozása
 	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Üres adatfájl ezen a számítógépen: önálló postafiók, kiszolgáló nélkül. A bele áthelyezett vagy másolt levelek itt maradnak, a kiszolgálón kívül.
+	Add picture…	Kép hozzáadása…
+	Change picture…	Kép módosítása…
+	Remove picture	Kép eltávolítása
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	A(z) {name} nem lehet egy névjegy képe: nem olyan kép, amelyet a MailCraft be tud olvasni

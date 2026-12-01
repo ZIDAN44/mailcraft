@@ -2378,3 +2378,7 @@ count	occurrences	회
 	MailCraft data file (.mailcraft)	MailCraft 데이터 파일(.mailcraft)
 	Make a data file	데이터 파일 만들기
 	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	이 컴퓨터에 있는 빈 데이터 파일: 서버가 없는 별도의 사서함입니다. 이곳으로 이동하거나 복사한 메일은 서버가 아닌 여기에 보관됩니다.
+	Add picture…	사진 추가…
+	Change picture…	사진 변경…
+	Remove picture	사진 제거
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name}은(는) 연락처 사진으로 사용할 수 없습니다: MailCraft가 읽을 수 있는 사진이 아닙니다

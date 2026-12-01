@@ -325,7 +325,11 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
         // Forward or delegate a meeting (issues #234, #254): to whom.
         Dialog::PassMeeting(f) => crate::pim_dialogs::pass(ui, f, t, acts),
         Dialog::CancelMeeting(f) => crate::pim_dialogs::cancel(ui, f, t, acts),
-        Dialog::Contact(f) => crate::pim_dialogs::contact(ui, f, t, acts),
+        // A picture only where the card keeps one (issue #307).
+        Dialog::Contact(f) => {
+            let pictures = s.keeps_contact_picture(None, f.uid.as_deref());
+            crate::pim_dialogs::contact(ui, f, pictures, t, acts)
+        }
         // Every other kind is shown by its own group (`body`).
         _ => true,
     }

@@ -145,6 +145,8 @@ pub enum Picked {
     Categories,
     /// An account's certificate with its key (`.p12` / `.pfx`), by the account's id.
     Certificate(String),
+    /// The picture of the contact being edited (issue #307).
+    ContactPicture,
 }
 
 /// What becomes of the window when it's closed and MailCraft is kept running.

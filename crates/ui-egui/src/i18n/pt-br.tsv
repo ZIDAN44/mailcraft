@@ -2379,3 +2379,7 @@ count	occurrences	ocorrências
 	MailCraft data file (.mailcraft)	Arquivo de dados do MailCraft (.mailcraft)
 	Make a data file	Criar um arquivo de dados
 	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Um arquivo de dados vazio neste computador: uma caixa de correio própria, sem servidor. Os e-mails que você mover ou copiar para ele ficam guardados aqui, fora do servidor.
+	Add picture…	Adicionar imagem…
+	Change picture…	Alterar imagem…
+	Remove picture	Remover imagem
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} não pode ser a imagem de um contato: não é uma imagem que o MailCraft consiga ler

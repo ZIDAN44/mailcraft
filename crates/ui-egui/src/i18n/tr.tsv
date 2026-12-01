@@ -2379,3 +2379,7 @@ count	occurrences	kez
 	MailCraft data file (.mailcraft)	MailCraft veri dosyası (.mailcraft)
 	Make a data file	Veri dosyası oluştur
 	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Bu bilgisayarda boş bir veri dosyası: sunucusu olmayan ayrı bir posta kutusu. İçine taşıdığınız veya kopyaladığınız postalar sunucuda değil, burada saklanır.
+	Add picture…	Resim ekle…
+	Change picture…	Resmi değiştir…
+	Remove picture	Resmi kaldır
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} bir kişinin resmi olamaz: MailCraft'ın okuyabildiği bir resim değil

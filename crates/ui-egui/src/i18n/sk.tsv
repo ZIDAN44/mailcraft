@@ -2393,3 +2393,7 @@ count	occurrences	opakovaní
 	MailCraft data file (.mailcraft)	Dátový súbor MailCraft (.mailcraft)
 	Make a data file	Vytvoriť dátový súbor
 	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Prázdny dátový súbor v tomto počítači: samostatná poštová schránka bez servera. Pošta, ktorú doň presuniete alebo skopírujete, sa uchováva tu, mimo servera.
+	Add picture…	Pridať obrázok…
+	Change picture…	Zmeniť obrázok…
+	Remove picture	Odstrániť obrázok
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} nemôže byť obrázkom kontaktu: nie je to obrázok, ktorý MailCraft dokáže prečítať

@@ -2384,3 +2384,7 @@ count	occurrences	次
 	MailCraft data file (.mailcraft)	MailCraft 数据文件 (.mailcraft)
 	Make a data file	创建数据文件
 	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	此计算机上的一个空数据文件：一个独立的邮箱，没有服务器。移动或复制到其中的邮件保存在这里，而不在服务器上。
+	Add picture…	添加图片…
+	Change picture…	更改图片…
+	Remove picture	删除图片
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} 不能用作联系人的图片：它不是 MailCraft 能读取的图片
