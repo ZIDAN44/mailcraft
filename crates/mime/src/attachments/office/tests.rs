@@ -1,16 +1,20 @@
 use super::*;
 use std::borrow::Cow;
 
-/// A zip of these parts, stored (no compression), as a test archive.
+/// A zip of these parts, stored (no compression), as a test archive: each with its CRC-32, as
+/// `craft-odf`'s reader checks it.
 pub(crate) fn zip(parts: &[(&str, &str)]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut dir = Vec::new();
     for (name, body) in parts {
         let local = u32::try_from(out.len()).unwrap();
         let len = u32::try_from(body.len()).unwrap();
+        let mut crc = flate2::Crc::new();
+        crc.update(body.as_bytes());
+        let crc = crc.sum().to_le_bytes();
         out.extend_from_slice(b"PK\x03\x04");
         out.extend_from_slice(&[20, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-        out.extend_from_slice(&[0, 0, 0, 0]);
+        out.extend_from_slice(&crc);
         out.extend_from_slice(&len.to_le_bytes());
         out.extend_from_slice(&len.to_le_bytes());
         out.extend_from_slice(&u16::try_from(name.len()).unwrap().to_le_bytes());
@@ -19,7 +23,7 @@ pub(crate) fn zip(parts: &[(&str, &str)]) -> Vec<u8> {
         out.extend_from_slice(body.as_bytes());
         dir.extend_from_slice(b"PK\x01\x02");
         dir.extend_from_slice(&[20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-        dir.extend_from_slice(&[0, 0, 0, 0]);
+        dir.extend_from_slice(&crc);
         dir.extend_from_slice(&len.to_le_bytes());
         dir.extend_from_slice(&len.to_le_bytes());
         dir.extend_from_slice(&u16::try_from(name.len()).unwrap().to_le_bytes());

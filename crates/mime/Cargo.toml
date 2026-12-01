@@ -22,6 +22,8 @@ html5ever = "0.40"
 serde = { workspace = true }
 # Office attachments (zip archives) for the reading pane's preview: pure Rust, wasm too.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# OpenDocument attachments' packages, the Craft apps' shared reader: wasm too.
+craft-odf = { workspace = true }
 # Finding MIME boundaries for search without parsing (and decoding) every part: wasm too.
 memchr = "2"
 

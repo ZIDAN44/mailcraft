@@ -5,6 +5,10 @@
 //! The files are zip archives of XML (ECMA-376 / ISO 29500). A small zip reader (stored and
 //! deflated entries) and a tag scanner read just the parts a preview needs. Everything here comes
 //! from mail, so sizes, counts and nesting are capped and nothing can panic.
+//!
+//! OpenDocument files (`.odt`, `.ods`, `.odp`) are zip archives of XML too, and preview the same
+//! way: `office/odf.rs` opens their package with `craft-odf` (the Craft apps' shared reader of
+//! it, its manifest and encryption) and reads the parts with the same tag scanner.
 
 use std::borrow::Cow;
 use std::io::Read;
@@ -56,6 +60,12 @@ pub enum Kind {
     Excel,
     /// A PowerPoint presentation (`.pptx`, `.pptm`).
     PowerPoint,
+    /// An OpenDocument text (`.odt`, `.ott`).
+    OpenDocumentText,
+    /// An OpenDocument spreadsheet (`.ods`, `.ots`).
+    OpenDocumentSpreadsheet,
+    /// An OpenDocument presentation (`.odp`, `.otp`).
+    OpenDocumentPresentation,
 }
 
 /// The kind of Office file a name (or type) is, when it's one this can preview.
@@ -68,6 +78,12 @@ pub fn kind(name: &str, mime: &str) -> Option<Kind> {
         Some(Kind::Excel)
     } else if ext == "pptx" || ext == "pptm" || m.contains("presentationml") {
         Some(Kind::PowerPoint)
+    } else if ext == "odt" || ext == "ott" || m.contains("opendocument.text") {
+        Some(Kind::OpenDocumentText)
+    } else if ext == "ods" || ext == "ots" || m.contains("opendocument.spreadsheet") {
+        Some(Kind::OpenDocumentSpreadsheet)
+    } else if ext == "odp" || ext == "otp" || m.contains("opendocument.presentation") {
+        Some(Kind::OpenDocumentPresentation)
     } else {
         None
     }
@@ -78,11 +94,13 @@ pub fn preview(name: &str, mime: &str, data: &[u8]) -> Option<Preview> {
     if data.len() > MAX_FILE {
         return None;
     }
-    let zip = Zip::new(data)?;
     match kind(name, mime)? {
-        Kind::Word => document(&String::from_utf8_lossy(&zip.read("word/document.xml")?)),
-        Kind::Excel => workbook(&zip),
-        Kind::PowerPoint => slides(&zip),
+        Kind::Word => document(&String::from_utf8_lossy(&Zip::new(data)?.read("word/document.xml")?)),
+        Kind::Excel => workbook(&Zip::new(data)?),
+        Kind::PowerPoint => slides(&Zip::new(data)?),
+        Kind::OpenDocumentText => odf::text(data),
+        Kind::OpenDocumentSpreadsheet => odf::spreadsheet(data),
+        Kind::OpenDocumentPresentation => odf::presentation(data),
     }
 }
 
@@ -678,6 +696,8 @@ fn slides(zip: &Zip<'_>) -> Option<Preview> {
     }
     (!out.is_empty()).then_some(Preview::Slides(out))
 }
+
+mod odf;
 
 #[cfg(test)]
 mod tests;
