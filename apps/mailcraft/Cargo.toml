@@ -20,6 +20,9 @@ screens = ["mailcraft-ui-egui/screens"]
 [dependencies]
 # The update's file flushed as the cache's are (a plain flush where a Mac refuses the full one).
 craft-atomic = { workspace = true }
+# A close of the window quits a Mac through `terminate:` (craft-libs' craft-quit); it does nothing
+# on the other systems.
+craft-quit = { workspace = true }
 mailcraft-engine = { workspace = true }
 mailcraft-net = { workspace = true }
 mailcraft-ui-egui = { workspace = true }
@@ -95,10 +98,8 @@ clipboard-win = "5.4"
 # this small crate hides that behind a safe queue. WordCraft, PdfCraft, GridCraft and DeckCraft
 # depend on it too. The `=` pin is deliberate: read what changed upstream before moving it.
 fmv-macos-events = "=0.1.0"
-# Quitting the Mac way (`platform/apple_events.rs`): `terminate:` from the main queue, and an app menu
-# whose Quit (⌘Q) asks first, as craft-libs' quit crate does. objc2, objc2-app-kit and dispatch2
-# come in through eframe already; muda builds the menu.
-dispatch2 = { version = "0.3.1", default-features = false, features = ["std"] }
+# An app menu whose Quit (⌘Q) asks first (`platform/apple_events.rs`). objc2 and objc2-app-kit come
+# in through eframe already; muda builds the menu.
 objc2 = { version = "0.6.4", default-features = false, features = ["std"] }
 # The Dock's count of unread mail (issue #93), as the window's title has it; the part of each screen
 # windows may use (`window/work_areas.rs`).

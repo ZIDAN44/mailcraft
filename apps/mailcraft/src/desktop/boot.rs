@@ -170,10 +170,9 @@ impl Booting {
             single_instance::show(ctx, self.native_wayland);
             ctx.request_repaint();
         }
-        // On a Mac a close quits through AppKit (`apple_events::quit`), as MailCraft's does
+        // On a Mac a close quits through AppKit (`terminate:`, craft-quit), as MailCraft's does
         // (nothing here asks a question that could hold the window).
-        #[cfg(target_os = "macos")]
-        MailApp::quit_instead_of_close(ctx, apple_events::quit);
+        craft_quit::on_close_request(ctx);
         // Minimized or hidden, the window draws nothing (no `ui`, which asks for the next frame
         // while it draws the card): MailCraft comes into it here all the same, so mail syncs and
         // reminders come, looked for every so often until opening ends. Continue for a problem

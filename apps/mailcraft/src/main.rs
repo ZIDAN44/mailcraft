@@ -204,10 +204,12 @@ impl App {
         self.tray.follow(app, ctx);
         // A close from the taskbar or the Dock while minimized: asked about here, as `ui` doesn't run.
         app.logic(ctx);
-        // On a Mac a close nothing held open quits through AppKit (`apple_events::quit`); last, so
-        // it sees whether a question held the window.
-        #[cfg(target_os = "macos")]
-        MailApp::quit_instead_of_close(ctx, apple_events::quit);
+        // On a Mac a close nothing held open quits through AppKit (`terminate:`, craft-quit); last,
+        // so it sees whether a question held the window. Elsewhere it does nothing. The winit fork
+        // could turn a termination back into a close request (its W14,
+        // `with_close_requested_on_terminate`): MailCraft leaves that off, or the close would come
+        // back here and quit again, round and round.
+        craft_quit::on_close_request(ctx);
     }
     fn ui_unguarded(&mut self, app: &mut MailApp, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         // Nothing is drawn with a lost device (egui-wgpu would panic making its buffers).

@@ -32,6 +32,8 @@ craft-atomic = { git = "https://github.com/storytold/craft-libs", rev = "b24eba6
 # The control channel AI agents reach the open window by, and the MCP server (issue #255).
 craft-control = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
 craft-docpath = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
+# Quitting a Mac the platform's way (`terminate:`), a close of the window routed through it.
+craft-quit = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b", features = ["egui"] }
 craft-mcp-server = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
 craft-font-catalog = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b", default-features = false }
 # HEIF photos (an iPhone's or a Mac's .heic): heic-rs, pure Rust, behind a guard against its panics.

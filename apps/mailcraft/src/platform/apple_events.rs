@@ -52,27 +52,6 @@ pub fn deliver(queue: &Inbox, app: &mut mailcraft_ui_egui::MailApp, ctx: &egui::
     }
 }
 
-/// Quit the Mac way: `-[NSApplication terminate:]`, sent from the main queue, after the event
-/// being handled (winit can't deliver its exit event in the middle of another). Leaving by
-/// closing the eframe window instead drops the window while AppKit's run loop still runs, and in
-/// the next display cycle its Touch Bar code reaches for the view that's gone: an uncaught
-/// Objective-C exception (craft-libs' quit crate found it). winit's `applicationWillTerminate:`
-/// still runs eframe's exit, so `on_exit` saves as it does after a close. Always quits: the
-/// caller cancels the close and keeps the window for it. All safe objc2 calls.
-///
-/// The winit fork could turn a termination back into a close request (its W14, switched on by
-/// `with_close_requested_on_terminate(true)` on the event loop builder). MailCraft must leave it
-/// off: the close would come back here and quit again, round and round.
-pub fn quit() -> bool {
-    dispatch2::DispatchQueue::main().exec_async(|| {
-        // The main queue runs on the main thread, so there's always a marker.
-        if let Some(mtm) = objc2::MainThreadMarker::new() {
-            objc2_app_kit::NSApplication::sharedApplication(mtm).terminate(None);
-        }
-    });
-    true
-}
-
 /// The Dock icon's badge: the Inboxes' unread mail, as the window's title counts it (issue #93),
 /// none when there's none. All safe objc2 calls, on the main thread (where the window's logic
 /// runs; elsewhere nothing happens).
