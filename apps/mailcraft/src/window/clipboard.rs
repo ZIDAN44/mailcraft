@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 /// Runs MailCraft's own keys on each window's input: Cut, Copy and Paste
 /// ([`mailcraft_ui_egui::clipboard_keys`]); on Windows, Alt+numpad character codes
-/// ([`mailcraft_ui_egui::alt_codes`]); on a Mac, Control-click as the right-click
+/// ([`mailcraft_ui_egui::alt_codes`]); on a Mac, the menu bar's Edit items picked for the window
+/// as their keys (before Cut, Copy and Paste's are run), and Control-click as the right-click
 /// ([`mailcraft_ui_egui::control_click`]).
 pub(crate) struct ClipboardKeys;
 
@@ -20,6 +21,8 @@ impl eframe::ViewportHooks for ClipboardKeys {
     fn raw_input(&self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         #[cfg(windows)]
         mailcraft_ui_egui::alt_codes(ctx, raw_input);
+        #[cfg(target_os = "macos")]
+        crate::platform::apple_events::feed(raw_input);
         mailcraft_ui_egui::clipboard_keys(ctx, raw_input, &mut SystemClipboard);
         mailcraft_ui_egui::control_click(ctx, raw_input, cfg!(target_os = "macos"));
     }

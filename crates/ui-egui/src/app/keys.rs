@@ -2,8 +2,10 @@
 
 use crate::*;
 
+mod edit_menu;
 pub(crate) mod keymap;
 mod panes;
+pub use edit_menu::{EditItem, edit_item_input};
 use keymap::Bound;
 pub(crate) use panes::Pane;
 

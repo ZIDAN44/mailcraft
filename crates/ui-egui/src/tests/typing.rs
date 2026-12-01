@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod edit_menu;
 mod rtl;
 mod rtl_forms;
 mod search_big;
