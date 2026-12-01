@@ -398,6 +398,9 @@
 	Checking with the server…	Navragen bij de server…
 	Compact list	Compacte lijst
 	Single-line list	Lijst met één regel
+	Show category names in the list	Categorienamen in de lijst tonen
+	Tint messages in their category's colour	Berichten tinten in de kleur van hun categorie
+	The first category's, when a message has several	Die van de eerste categorie, als een bericht er meerdere heeft
 	Shade every other message	Om het andere bericht arceren
 	One line a message: the sender, the subject and the time	Eén regel per bericht: de afzender, het onderwerp en de tijd
 	Don't send automatic replies	Geen automatische antwoorden verzenden

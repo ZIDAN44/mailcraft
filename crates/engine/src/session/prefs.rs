@@ -178,6 +178,10 @@ pub struct Prefs {
     pub groups: bool,
     /// A message on one line, as a table's row: the sender, the subject, the time.
     pub single_line: bool,
+    /// The list's categories by name, a small label each in their colour, instead of a dot.
+    pub category_names: bool,
+    /// A tagged message's row on a pale wash of its first category's colour.
+    pub category_tint: bool,
     /// Every other message in the list on a light shade, as a table's rows, so a row is
     /// followed across the list.
     pub striped_list: bool,
@@ -517,6 +521,8 @@ impl Default for Prefs {
             folded_groups: BTreeMap::new(),
             groups: true,
             single_line: false,
+            category_names: false,
+            category_tint: false,
             striped_list: false,
             list_columns: ListColumns::default(),
             classic_ribbon: false,

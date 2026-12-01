@@ -398,6 +398,9 @@
 	Checking with the server…	Verifica con il server…
 	Compact list	Elenco compatto
 	Single-line list	Elenco a riga singola
+	Show category names in the list	Mostra i nomi delle categorie nell’elenco
+	Tint messages in their category's colour	Colora i messaggi con il colore della loro categoria
+	The first category's, when a message has several	Quello della prima categoria, se un messaggio ne ha più di una
 	Shade every other message	Ombreggia un messaggio ogni due
 	One line a message: the sender, the subject and the time	Una riga per messaggio: il mittente, l’oggetto e l’ora
 	Don't send automatic replies	Non inviare risposte automatiche

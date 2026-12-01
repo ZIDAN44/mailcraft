@@ -399,6 +399,9 @@
 	Checking with the server…	Consultando al servidor…
 	Compact list	Lista compacta
 	Single-line list	Lista de una línea
+	Show category names in the list	Mostrar los nombres de las categorías en la lista
+	Tint messages in their category's colour	Teñir los mensajes con el color de su categoría
+	The first category's, when a message has several	El de la primera categoría, si un mensaje tiene varias
 	Shade every other message	Sombrear un mensaje de cada dos
 	One line a message: the sender, the subject and the time	Una línea por mensaje: el remitente, el asunto y la hora
 	Don't send automatic replies	No enviar respuestas automáticas

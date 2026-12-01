@@ -398,6 +398,9 @@
 	Checking with the server…	Запрос к серверу…
 	Compact list	Компактный список
 	Single-line list	Список в одну строку
+	Show category names in the list	Показывать названия категорий в списке
+	Tint messages in their category's colour	Подкрашивать сообщения цветом их категории
+	The first category's, when a message has several	Цветом первой категории, если у сообщения их несколько
 	Shade every other message	Затенять каждое второе сообщение
 	One line a message: the sender, the subject and the time	Одна строка на сообщение: отправитель, тема и время
 	Don't send automatic replies	Не отправлять автоответы

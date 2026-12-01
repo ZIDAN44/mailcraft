@@ -6,6 +6,7 @@ use mailcraft_engine::{ListColumn, RowAction};
 
 use super::*;
 
+mod labels;
 mod single;
 
 /// The message a row shows, and where.
@@ -160,6 +161,8 @@ impl MessageRow<'_> {
                 spoken.push(tl!(word).to_string());
             }
         }
+        // Its categories by name, as its dots or labels show them.
+        spoken.extend(s.categories_of(m).iter().map(|c| crate::i18n::category(&c.name).to_string()));
         egui::WidgetInfo::selected(egui::Role::ListItem, true, self.selected, spoken.join(", "))
     }
 
@@ -168,8 +171,14 @@ impl MessageRow<'_> {
         let (t, r, mr, id) = (self.t, self.r, self.mr, self.id);
         let sel = crate::motion::toward(ui.ctx(), id.with("selected"), self.selected, crate::motion::NORMAL);
         let hover = crate::motion::toward(ui.ctx(), id.with("hover"), self.hovered, crate::motion::FAST);
-        // A striped list's shade: a step from the pane toward its lines, plain in light and dark.
-        let rest = if self.shaded { crate::motion::mix(t.surface, t.border, 0.3) } else { egui::Color32::TRANSPARENT };
+        // The row at rest: a tagged message on a wash of its category's colour, when asked;
+        // else a striped list's shade, a step from the pane toward its lines, plain in light
+        // and dark. The pointer's and the selection's over it.
+        let rest = match self.category_tint() {
+            Some(tint) => tint,
+            None if self.shaded => crate::motion::mix(t.surface, t.border, 0.3),
+            None => egui::Color32::TRANSPARENT,
+        };
         let fill = crate::motion::mix(crate::motion::mix(rest, t.hover_row, hover), t.accent_soft, sel);
         p.rect_filled(r.shrink2(vec2(4.0, 1.0)), f32::from(crate::sizes::CONTROL_RADIUS), fill);
         if self.unread {
@@ -366,8 +375,15 @@ impl MessageRow<'_> {
                 marker(Icon::Forward, t.faint, &mut icons_w);
             }
         }
-        // Categories: a coloured dot each, before the markers.
-        if !self.hovered && own {
+        // Categories, before the markers: by name when asked, in at most four tenths of the line;
+        // else a coloured dot each.
+        if !self.hovered && own && self.s.prefs.category_names {
+            let end = right - icons_w;
+            let w = self.category_labels(p, (end - (end - self.x) * 0.4, end), line2, true);
+            if w > 0.0 {
+                icons_w += w + 4.0;
+            }
+        } else if !self.hovered && own {
             for c in self.s.categories_of(m).into_iter().rev().take(4) {
                 icons_w += 13.0;
                 p.circle_filled(mr.pos(egui::pos2(right - icons_w + 7.0, line2 + 8.0)), 5.0, theme::category_color(c.color, t.dark));

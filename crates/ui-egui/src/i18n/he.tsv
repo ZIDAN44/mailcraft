@@ -398,6 +398,9 @@
 	Checking with the server…	בודק מול השרת…
 	Compact list	רשימה צפופה
 	Single-line list	רשימה בשורה אחת
+	Show category names in the list	הצגת שמות הקטגוריות ברשימה
+	Tint messages in their category's colour	צביעת הודעות בצבע הקטגוריה שלהן
+	The first category's, when a message has several	צבע הקטגוריה הראשונה, כשלהודעה יש כמה
 	Shade every other message	הצללת כל הודעה שנייה
 	One line a message: the sender, the subject and the time	שורה אחת לכל הודעה: השולח, הנושא והשעה
 	Don't send automatic replies	אל תשלח תשובות אוטומטיות
