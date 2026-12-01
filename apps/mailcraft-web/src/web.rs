@@ -29,6 +29,7 @@ const MAX_FONT: usize = 40 << 20;
 
 pub fn start() {
     eframe::WebLogger::init(log::LevelFilter::Info).ok();
+    keep_mailcrafts_keys();
     wasm_bindgen_futures::spawn_local(async {
         let Some(document) = web_sys::window().and_then(|w| w.document()) else {
             log::error!("no document");
@@ -135,6 +136,25 @@ pub fn start() {
             }
         }
     });
+}
+
+/// The keys MailCraft runs commands with are its own in the page: the browser's action for them
+/// is held back before eframe hears of them (in the capture phase), which then hands them to the
+/// window as ever. Ctrl+R replied and the browser reloaded the page, losing what was open; eframe
+/// itself never holds back a reload (`mailcraft_ui_egui::browser_claims_key` says which keys).
+fn keep_mailcrafts_keys() {
+    use wasm_bindgen::closure::Closure;
+    let Some(window) = web_sys::window() else { return };
+    let claim = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(|e: web_sys::KeyboardEvent| {
+        if mailcraft_ui_egui::browser_claims_key(&e.key(), e.ctrl_key(), e.alt_key(), e.shift_key(), e.meta_key()) {
+            e.prevent_default();
+        }
+    });
+    if let Err(e) = window.add_event_listener_with_callback_and_bool("keydown", claim.as_ref().unchecked_ref(), true) {
+        log::warn!("MailCraft's keys stay the browser's: {e:?}");
+    }
+    // Kept for the page's life, as eframe keeps its own listeners.
+    claim.forget();
 }
 
 fn query() -> String {

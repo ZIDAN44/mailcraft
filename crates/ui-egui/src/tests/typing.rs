@@ -73,3 +73,23 @@ fn alt_codes_type_their_characters() {
     frame(&ctx, &mut a, vec![]);
     assert!(body_text(&a).ends_with("ÉÈÇé\tÇ"), "{:?}", body_text(&a));
 }
+
+/// In the browser, the keys MailCraft takes from it: Ctrl or ⌘ with a key that runs a command
+/// (Ctrl+R replies; the browser reloaded the page), and a function key that does (F9); not one it
+/// doesn't use, a key that types, copy, cut and paste, nor AltGr's Ctrl and Alt.
+#[test]
+fn in_the_browser_mailcrafts_keys_are_its_own() {
+    use crate::browser_claims_key as claims;
+    assert!(claims("r", true, false, false, false), "Ctrl+R");
+    assert!(claims("R", false, false, false, true), "⌘R");
+    assert!(claims("r", true, false, true, false), "Ctrl+Shift+R");
+    assert!(claims("F9", false, false, false, false), "F9");
+    assert!(!claims("t", true, false, false, false), "Ctrl+T isn't MailCraft's");
+    assert!(!claims("F12", false, false, false, false), "F12 isn't");
+    assert!(!claims("r", false, false, false, false), "typing r");
+    for clipboard in ["c", "x", "v"] {
+        assert!(!claims(clipboard, true, false, false, false), "Ctrl+{clipboard}");
+    }
+    assert!(!claims("e", true, true, false, false), "AltGr+E types €");
+    assert!(!claims("Unidentified", true, false, false, false));
+}

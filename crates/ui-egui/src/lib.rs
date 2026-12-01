@@ -56,7 +56,7 @@ pub use app::SharedApp;
 pub use app::caption::{MIN_WINDOW_SIZE, take_zooming};
 pub use app::{
     AGENTS_OFF, Action, AgentAnswer, AgentLogLine, AgentOutcome, BootCard, ClipboardRead, FramePart, MailApp, Monitors, PaneSizes, PrintWhat,
-    RibbonTab, UiState, WindowPlace, after_open, alt_codes, clipboard_keys, control_click, set_monitors,
+    RibbonTab, UiState, WindowPlace, after_open, alt_codes, browser_claims_key, clipboard_keys, control_click, set_monitors,
 };
 pub(crate) use app::{Pane, SearchDrop, junk_menu, scope_label, use_editor};
 pub use dialogs::{AccountKind, Dialog};

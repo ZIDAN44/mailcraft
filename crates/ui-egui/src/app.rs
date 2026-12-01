@@ -32,6 +32,7 @@ pub use control_click::control_click;
 pub use dropped::{ClipboardRead, clipboard_keys};
 pub use frame::FramePart;
 pub(crate) use keys::Pane;
+pub use keys::browser_claims_key;
 pub use ribbon::RibbonTab;
 pub(crate) use ribbon::junk_menu;
 pub(crate) use search_box::{SearchDrop, SearchTimes, scope_label};

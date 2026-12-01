@@ -59,6 +59,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 
 ### Fixed
 
+- In the browser, Ctrl+R replies (⌘R on a Mac), Ctrl+F forwards and Ctrl+E searches, as in the app: the browser no longer reloads the page, losing what was open, or takes those keys.
 - Screen readers say whether a drop-down's list is open or closed.
 - Shortcut keys in menus are written in the interface's language (Strg+X in German, Ctrl+Maj+1 in French).
 - The Windows installer refuses a per-user install (`ALLUSERS=""`) before writing anything: MailCraft installs for everyone on the computer.

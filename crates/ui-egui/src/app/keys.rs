@@ -359,6 +359,27 @@ fn runs(step_of: impl Fn(&str) -> Option<&'static str>, pressed: Vec<(Key, egui:
     runs
 }
 
+/// In the browser: whether a key pressed (the `KeyboardEvent`'s `key` and its modifiers) is
+/// MailCraft's, the browser's own action for it held back. Ctrl (⌘ on a Mac) with a key that runs
+/// a command, and a function key that does: Ctrl+R replies, where the browser reloaded the page
+/// and what was open went (as AniCraft found, 167a090). Never a key that types, nor copy, cut and
+/// paste (the browser's events for them carry the clipboard), nor AltGr's Ctrl and Alt together.
+pub fn browser_claims_key(key: &str, ctrl: bool, alt: bool, shift: bool, meta: bool) -> bool {
+    let Some(k) = Key::from_name(key).or_else(|| Key::ALL.iter().copied().find(|k| k.name().eq_ignore_ascii_case(key))) else {
+        return false;
+    };
+    if ctrl && alt {
+        return false;
+    }
+    let function = k.name().strip_prefix('F').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    if !(ctrl || meta || function) {
+        return false;
+    }
+    let m = egui::Modifiers { alt, ctrl, shift, mac_cmd: meta, command: ctrl || meta };
+    let combo = combo_of(k, m);
+    !matches!(combo.as_str(), "Mod+C" | "Mod+X" | "Mod+V") && mailcraft_engine::cmd::registry().by_shortcut(&combo).is_some()
+}
+
 /// The command a key goes a message at a time with, the user's own or MailCraft's, if it does:
 /// none for one of two keys, each press of which goes alone.
 fn step_of(reg: &mailcraft_engine::Registry, keymap: &keymap::Keymap, combo: &str) -> Option<&'static str> {
