@@ -2358,3 +2358,8 @@ count	occurrences	occurrences
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Maj+{n}
 	Ctrl+Space	Ctrl+Espace
+	Services	Services
+	Hide MailCraft	Masquer MailCraft
+	Hide others	Masquer les autres
+	Quit MailCraft	Quitter MailCraft
+	Redo	Rétablir

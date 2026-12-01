@@ -2366,3 +2366,8 @@ count	occurrences	次
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+空白鍵
+	Services	服務
+	Hide MailCraft	隱藏 MailCraft
+	Hide others	隱藏其他
+	Quit MailCraft	結束 MailCraft
+	Redo	重做

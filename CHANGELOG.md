@@ -147,6 +147,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 - Attachments opened in another app, messages printed through the PDF viewer and video attachments written out for their pictures are cleared from the temporary folder when MailCraft closes, as Outlook clears its own (#336): they stayed there (a printed message's PDF always, even from a portable copy), unless MailCraft was portable or kept an account online only. One handed over in the last two minutes stays for its app to open, as does one an app still has open on Windows; they go at a later close, or at a start once they're a day old. A portable copy, or one keeping an account online only, still leaves nothing.
 - On Windows, **Open MailCraft** and **Exit** on the notification-area icon's menu work after **Keep MailCraft running when its window is closed** is turned off and on again: they did nothing until MailCraft was started again.
 - On a Mac, MailCraft's icon at 16 and 32 pixels on a screen that isn't Retina (a Finder list, a menu) is given as macOS reads it at those sizes: given as a PNG there, as before, macOS could misread it.
+- On a Mac, the application menu (**About MailCraft**, **Hide MailCraft**, **Quit MailCraft** and the rest) is in the window's language, and changes with it: it was English.
 
 ## 0.43.0 - 2026-11-28
 

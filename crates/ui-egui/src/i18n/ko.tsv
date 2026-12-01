@@ -2357,3 +2357,8 @@ count	occurrences	회
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Services	서비스
+	Hide MailCraft	MailCraft 가리기
+	Hide others	기타 가리기
+	Quit MailCraft	MailCraft 종료
+	Redo	실행 복귀

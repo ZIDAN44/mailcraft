@@ -13,7 +13,7 @@
 //! ignores, so `packaging/macos/Info.plist.in` doesn't register the scheme at all.
 //!
 //! And quitting: an app menu whose Quit (⌘Q) asks first, and the quit itself through
-//! `terminate:` ([`install_menu`], [`quit`]).
+//! `terminate:` ([`install_menu`], [`quit`]); the menu in the window's language ([`relabel`]).
 
 use fmv_macos_events::{Event, Inbox, Registration};
 
@@ -36,6 +36,7 @@ pub fn repaint_on_arrival(queue: &Inbox, ctx: &egui::Context) {
 /// new message), and a Quit from the Dock or the menu closes the window the normal way (so a
 /// draft still gets its "save?" question).
 pub fn deliver(queue: &Inbox, app: &mut mailcraft_ui_egui::MailApp, ctx: &egui::Context) {
+    relabel();
     for event in queue.drain() {
         let files = match event {
             Event::Quit => {
@@ -83,6 +84,38 @@ pub fn dock_badge(unread: u32) {
 thread_local! {
     /// The installed app menu: muda's items must outlive the native menu that shows them.
     static MENU: std::cell::RefCell<Option<muda::Menu>> = const { std::cell::RefCell::new(None) };
+    /// The app menu's items with their words in English, and the language they're in now.
+    static LABELLED: std::cell::RefCell<(Vec<(muda::MenuItemKind, &'static str)>, &'static str)> =
+        const { std::cell::RefCell::new((Vec::new(), "")) };
+}
+
+/// A menu bar item's words in the window's language (WordCraft's application menu stayed
+/// English, 9e68fdb7; MailCraft's was English always).
+fn word(english: &str) -> String {
+    mailcraft_ui_egui::i18n::app_menu_word(english)
+}
+
+/// Puts the app menu in the window's language when it isn't: at its first frame (the menu is
+/// made before the settings are read) and once the language is changed in Options. A look at
+/// the language a frame, nothing more while it stays.
+fn relabel() {
+    let lang = mailcraft_ui_egui::i18n::current().code();
+    LABELLED.with_borrow_mut(|(items, now)| {
+        if *now == lang {
+            return;
+        }
+        for (item, english) in items.iter() {
+            let text = word(english);
+            match item {
+                muda::MenuItemKind::MenuItem(i) => i.set_text(text),
+                muda::MenuItemKind::Predefined(i) => i.set_text(text),
+                muda::MenuItemKind::Submenu(i) => i.set_text(text),
+                muda::MenuItemKind::Check(i) => i.set_text(text),
+                muda::MenuItemKind::Icon(i) => i.set_text(text),
+            }
+        }
+        *now = lang;
+    });
 }
 
 /// muda's id for the menu's Quit.
@@ -95,16 +128,16 @@ const QUIT_ITEM: &str = "mailcraft.quit";
 /// windows take those keys themselves.
 pub fn with_edit_menu<T>(show: impl FnOnce() -> T) -> T {
     use muda::{PredefinedMenuItem, Submenu};
-    let edit = Submenu::new("Edit", true);
+    let edit = Submenu::new(word("Edit"), true);
     let added = edit
         .append_items(&[
-            &PredefinedMenuItem::undo(None),
-            &PredefinedMenuItem::redo(None),
+            &PredefinedMenuItem::undo(Some(&word("Undo"))),
+            &PredefinedMenuItem::redo(Some(&word("Redo"))),
             &PredefinedMenuItem::separator(),
-            &PredefinedMenuItem::cut(None),
-            &PredefinedMenuItem::copy(None),
-            &PredefinedMenuItem::paste(None),
-            &PredefinedMenuItem::select_all(None),
+            &PredefinedMenuItem::cut(Some(&word("Cut"))),
+            &PredefinedMenuItem::copy(Some(&word("Copy"))),
+            &PredefinedMenuItem::paste(Some(&word("Paste"))),
+            &PredefinedMenuItem::select_all(Some(&word("Select all"))),
         ])
         .is_ok()
         && MENU.with_borrow(|m| m.as_ref().is_some_and(|m| m.append(&edit).is_ok()));
@@ -132,16 +165,22 @@ pub fn install_menu(ctx: &egui::Context, ask_exit: fn(&egui::Context) -> bool) -
     if MENU.with_borrow(Option::is_some) {
         return Ok(());
     }
+    // In English until the first frame puts them in the window's language ([`relabel`]).
     let quit = MenuItem::with_id(QUIT_ITEM, "Quit MailCraft", true, Some(Accelerator::new(Modifiers::META, Code::KeyQ)));
+    let about = PredefinedMenuItem::about(Some("About MailCraft"), None);
+    let services = PredefinedMenuItem::services(Some("Services"));
+    let hide = PredefinedMenuItem::hide(Some("Hide MailCraft"));
+    let hide_others = PredefinedMenuItem::hide_others(Some("Hide others"));
+    let show_all = PredefinedMenuItem::show_all(Some("Show all"));
     let app_menu = Submenu::new("MailCraft", true);
     app_menu.append_items(&[
-        &PredefinedMenuItem::about(Some("About MailCraft"), None),
+        &about,
         &PredefinedMenuItem::separator(),
-        &PredefinedMenuItem::services(None),
+        &services,
         &PredefinedMenuItem::separator(),
-        &PredefinedMenuItem::hide(Some("Hide MailCraft")),
-        &PredefinedMenuItem::hide_others(None),
-        &PredefinedMenuItem::show_all(None),
+        &hide,
+        &hide_others,
+        &show_all,
         &PredefinedMenuItem::separator(),
         &quit,
     ])?;
@@ -161,5 +200,14 @@ pub fn install_menu(ctx: &egui::Context, ask_exit: fn(&egui::Context) -> bool) -
         }
     })));
     MENU.set(Some(menu));
+    let labelled = vec![
+        (muda::MenuItemKind::Predefined(about.clone()), "About MailCraft"),
+        (muda::MenuItemKind::Predefined(services.clone()), "Services"),
+        (muda::MenuItemKind::Predefined(hide.clone()), "Hide MailCraft"),
+        (muda::MenuItemKind::Predefined(hide_others.clone()), "Hide others"),
+        (muda::MenuItemKind::Predefined(show_all.clone()), "Show all"),
+        (muda::MenuItemKind::MenuItem(quit.clone()), "Quit MailCraft"),
+    ];
+    LABELLED.set((labelled, "en"));
     Ok(())
 }
