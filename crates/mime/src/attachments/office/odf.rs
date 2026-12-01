@@ -373,7 +373,9 @@ fn repeated(attrs: &str, name: &str) -> usize {
 }
 
 /// Elements whose text isn't the document's: a footnote, a comment, deleted text kept for
-/// tracked changes, a page's speaker notes. Read past whole.
+/// tracked changes, a page's speaker notes, a picture's title and description (its alt text,
+/// `svg:title` and `svg:desc`; `text:title`, a field of the document's title, shows). Read past
+/// whole.
 #[derive(Default)]
 struct Skip {
     depth: usize,
@@ -385,7 +387,11 @@ impl Skip {
         match t {
             Tok::Start { empty: false, .. } if self.depth > 0 => self.depth = self.depth.saturating_add(1),
             Tok::End(_) if self.depth > 0 => self.depth -= 1,
-            Tok::Start { name, empty: false, .. } if matches!(local(name), "note" | "annotation" | "tracked-changes" | "notes") => self.depth = 1,
+            Tok::Start { name, empty: false, .. }
+                if matches!(local(name), "note" | "annotation" | "tracked-changes" | "notes") || matches!(*name, "svg:title" | "svg:desc") =>
+            {
+                self.depth = 1
+            }
             _ => return self.depth > 0,
         }
         true

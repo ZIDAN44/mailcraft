@@ -322,3 +322,17 @@ fn a_manifest_that_only_mentions_encryption_isnt_encrypted() {
     let file = zip(&[("META-INF/manifest.xml", manifest), ("content.xml", "<office:text><text:p>hi</text:p></office:text>")]);
     assert_eq!(preview("a.odt", "", &file), Some(Preview::Document(vec![para(vec![run("hi", false, false)])])));
 }
+
+#[test]
+fn a_pictures_alt_text_isnt_the_documents() {
+    // A picture's title and description (its alt text, `svg:title` and `svg:desc`) aren't text
+    // the document shows; a title field (`text:title`, the document's title) is.
+    let frame = r#"<draw:frame><svg:title>Logo</svg:title><svg:desc>The company's logo</svg:desc><draw:image/></draw:frame>"#;
+    let odt = format!(r#"<office:text><text:p>Before{frame}After <text:title>Plan</text:title></text:p></office:text>"#);
+    let p = preview("a.odt", "", &zip(&[("content.xml", &odt)]));
+    assert_eq!(p, Some(Preview::Document(vec![para(vec![run("BeforeAfter Plan", false, false)])])));
+    let odp = format!(
+        "<office:presentation><draw:page>{frame}<draw:frame><draw:text-box><text:p>Hi</text:p></draw:text-box></draw:frame></draw:page></office:presentation>"
+    );
+    assert_eq!(preview("a.odp", "", &zip(&[("content.xml", &odp)])), Some(Preview::Slides(vec![vec!["Hi".into()]])));
+}
