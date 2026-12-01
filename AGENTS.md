@@ -42,10 +42,12 @@ the owner's commits directly, and dates keep MailCraft's own `model::dates`.
 Dependencies and assets use SPDX identifiers. An expression is allowed when every identifier is in
 this list: `ISC`, `MIT`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `OFL-1.1`,
 `Ubuntu-font-1.0`, `Bitstream-Vera`, `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0`,
-`LicenseRef-Public-Domain`. A crate offering a choice is taken under one of these (`self_cell`'s
-Apache-2.0, never its GPL). What `deny.toml` checks is that list and the permissive ones the
-common Rust crates under every Craft app bring, as the Craft apps' own `deny.toml` allow them:
-`Unicode-3.0` (`unicode-ident`, ICU), `Zlib`, `BSL-1.0`, `0BSD`, `MIT-0`, `Unlicense`,
+`LicenseRef-Public-Domain`, `LicenseRef-SCOWL` (SCOWL's own licence: use, copy, modify,
+distribute and sell, keeping the notice; craft-i18n's ADR 0004 classes it Embeddable). A crate
+offering a choice is taken under one of these (`self_cell`'s Apache-2.0, never its GPL). What
+`deny.toml` checks is that list (but `LicenseRef-SCOWL`, which no crate uses) and the permissive
+ones the common Rust crates under every Craft app bring, as the Craft apps' own `deny.toml` allow
+them: `Unicode-3.0` (`unicode-ident`, ICU), `Zlib`, `BSL-1.0`, `0BSD`, `MIT-0`, `Unlicense`,
 `Apache-2.0 WITH LLVM-exception`, `CDLA-Permissive-2.0` (Mozilla's root certificates), and
 `MPL-2.0` for `option-ext` alone. A new dependency takes from the allowlist above wherever it
 can; one that can't is the owner's call.
