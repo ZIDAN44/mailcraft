@@ -112,9 +112,10 @@ A mail client that crashes loses drafts and trust. **This outranks feature work.
   after a dependency moves, `cargo xtask locks --update` (`cargo xtask ci` checks it).
 - **The Craft apps' shared crates** (storytold/craft-libs) are used where they fit, so their fixes
   arrive with a pin bump: `craft-atomic` (the cache's file writes), `craft-docpath` (paths data
-  files name), `craft-heif` (HEIF photos) and `craft-proof` (spelling), all at one `rev` in `[workspace.dependencies]`. A gap one has is fixed there (a PR
-  to craft-libs), not copied here. Which crates were weighed and why the rest aren't used:
-  `docs/architecture.md`.
+  files name), `craft-heif` (HEIF photos), `craft-odf` (OpenDocument attachments' packages) and
+  `craft-proof` (spelling), all at one `rev` in `[workspace.dependencies]`. A gap one has is
+  fixed there (a PR to craft-libs), not copied here. Which crates were weighed and why the rest
+  aren't used: `docs/architecture.md`.
 
 ## Architecture
 | Layer | Crate | Job |
