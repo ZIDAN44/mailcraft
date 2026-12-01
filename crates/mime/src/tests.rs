@@ -329,6 +329,8 @@ fn html_and_attachments() {
     assert_eq!(a.name, "evil.png");
     assert_eq!(a.mime, "image/png");
     assert_eq!(a.kind(), AttachmentKind::Image);
+    // An iPhone's photo sent as any file is a picture too, by its name.
+    assert_eq!(kind_of("application/octet-stream", "IMG_0001.HEIC"), AttachmentKind::Image);
     assert_eq!(attachment_data(MULTI, 0).unwrap()[..4], [0x89, b'P', b'N', b'G']);
     let s = summary_from_full(MULTI, key(), Flags::default(), 0, 0);
     assert!(s.has_attachments);

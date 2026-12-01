@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use super::*;
 
+mod heif;
+
 pub(super) fn kind_icon(k: AttachmentKind) -> Icon {
     match k {
         AttachmentKind::Image => Icon::Image,
@@ -113,15 +115,21 @@ pub(crate) fn decode_pixels(data: &[u8], max: u32, limit: u32) -> Option<(egui::
     limits.max_image_width = Some(12_000);
     limits.max_image_height = Some(12_000);
     limits.max_alloc = Some(256 << 20);
-    let mut reader = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format().ok()?;
-    reader.limits(limits);
-    // The way up its camera says (a phone's photo, EXIF's orientation), as DesignCraft draws them:
-    // decoded as stored, a photo taken upright showed on its side.
-    use image::ImageDecoder as _;
-    let mut decoder = reader.into_decoder().ok()?;
-    let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
-    let mut decoded = image::DynamicImage::from_decoder(decoder).ok()?;
-    decoded.apply_orientation(orientation);
+    let decoded = if heif::is_heif(data) {
+        // An iPhone's or a Mac's photo, which `image` doesn't read.
+        heif::pixels(data, max)?
+    } else {
+        let mut reader = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format().ok()?;
+        reader.limits(limits);
+        // The way up its camera says (a phone's photo, EXIF's orientation), as DesignCraft draws
+        // them: decoded as stored, a photo taken upright showed on its side.
+        use image::ImageDecoder as _;
+        let mut decoder = reader.into_decoder().ok()?;
+        let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
+        let mut decoded = image::DynamicImage::from_decoder(decoder).ok()?;
+        decoded.apply_orientation(orientation);
+        decoded
+    };
     // Never bigger than the graphics card takes (a software or browser one may take 2048 only).
     let max = max.min(limit).max(1);
     // Shrink large pictures; never enlarge small ones (the painter scales them crisply).

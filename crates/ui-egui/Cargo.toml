@@ -36,6 +36,8 @@ sys-locale = "0.3"
 # Spelling as you type (issue #174): the Craft apps' own checker, its suggestions and the user's
 # words.
 craft-proof = { workspace = true }
+# HEIF photos (.heic, an iPhone's and a Mac's), which `image` doesn't read.
+craft-heif = { workspace = true }
 # PDF attachment thumbnails: a pure-Rust rasterizer (no unsafe code).
 hayro = { version = "0.9", default-features = false }
 # A search's time each frame: std's clock panics in the browser (the version egui's winit uses).
@@ -44,6 +46,8 @@ web-time = "1.1"
 [dev-dependencies]
 # The search tests' big made-up mailbox (`sample::big`).
 mailcraft-engine = { workspace = true, features = ["test-fixtures"] }
+# Synthetic HEIF photos, for the tests of their decoding.
+craft-heif = { workspace = true, features = ["test-support"] }
 # The a11y guard's test: the consumer the system adapters run, fed with our updates. The version
 # egui already brings in, so nothing is built twice.
 accesskit_consumer = "=0.39.2"
