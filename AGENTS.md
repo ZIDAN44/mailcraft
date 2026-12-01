@@ -98,9 +98,9 @@ A mail client that crashes loses drafts and trust. **This outranks feature work.
   every size into `assets/app-icon/` (commit the outputs).
 - Fonts: use installed system fonts at runtime; never bundle proprietary fonts.
 - Spelling: English is SCOWL from craft-i18n's `language-data/`, embedded by `craft-proof` from
-  `CRAFT_I18N_DIR` at the commit in `craft-i18n.rev` (CI checks it out and requires it). Only
-  English comes in (`CRAFT_PROOF_EMBED=en` in `.cargo/config.toml`); never a language pack.
-  Without it MailCraft builds, and English falls back to craft-proof's built-in word list.
+  `CRAFT_I18N_DIR` at the commit in `craft-i18n.rev` (CI and releases check it out and require
+  it). Only English comes in (`CRAFT_PROOF_EMBED=en` in `.cargo/config.toml`); never a language
+  pack. Without it MailCraft builds, and English falls back to craft-proof's built-in word list.
 
 ## Clean room
 - Outlook may be **observed** black-box (screenshots of its window only, kept out of the repo).
@@ -211,8 +211,9 @@ No measurement logs or step-by-step history in the docs: that belongs in commit 
   workflows at `@main`, with their inputs and secrets, and run no jobs of their own. A feature or
   fix doesn't add or change CI; what the shared workflows can't do goes to a craft-common-actions
   issue (or a small PR there, safe for every app and no slower). `deny.yml`, `fuzz.yml` and
-  `release.yml` still run their own jobs: nothing is added to them, and each moves only as a
-  task of its own, once a shared workflow runs it.
+  `release.yml` still run their own jobs: nothing is added to them (but the owner's choice that
+  `release.yml` check out craft-i18n beside craft-fonts), and each moves only as a task of its
+  own, once a shared workflow runs it.
   Their jobs are hardened as the shared ones are: Harden-Runner (audit) first, checkouts that
   keep no credentials, and StepSecurity's copies of third-party actions unless theirs is older
   than the version pinned (`install-action` and `freebsd-vm` stay the originals, and

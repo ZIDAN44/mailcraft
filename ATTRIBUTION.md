@@ -12,10 +12,10 @@ and the Bitstream Vera licence), Noto Emoji (SIL Open Font License 1.1), and Joh
 emoji-icon-font with egui's subset of it, egui-icons (MIT). Builds made with `CRAFT_FONTS_DIR` (the releases) embed
 the fonts listed in [storytold/craft-fonts](https://github.com/storytold/craft-fonts)' `ATTRIBUTION.md`
 (SIL Open Font License 1.1); none are in this repository, and each one's licence is shown on the
-About page. Builds made with `CRAFT_I18N_DIR` (CI) embed, through `craft-proof`, the English
-Language data of [storytold/craft-i18n](https://github.com/storytold/craft-i18n) at the commit in
-`craft-i18n.rev`: the last two rows below, none of it in this repository; SCOWL's notice is shown
-on the About page. The app icon files in `assets/app-icon/`
+About page. Builds made with `CRAFT_I18N_DIR` (CI and the releases) embed, through `craft-proof`,
+the English Language data of [storytold/craft-i18n](https://github.com/storytold/craft-i18n) at
+the commit in `craft-i18n.rev`: the last two rows below, none of it in this repository; SCOWL's
+notice is shown on the About page. The app icon files in `assets/app-icon/`
 are rendered by `cargo xtask icons` from MailCraft's own drawing in `xtask/src/icons.rs`.
 
 `crates/pst` was written from Microsoft's published MS-PST specification. Microsoft's

@@ -116,20 +116,15 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 - **Impact:** Spelling is checked as you type in the interface's language only, and in the
   message's text only (not its subject). There's no Spelling window to go through a message's
-  mistakes one by one (Outlook's F7), and no check before sending. English is checked with
-  SCOWL's dictionary only when MailCraft is built with storytold's `craft-i18n`, which the release
-  builds aren't yet: their English uses the Craft apps' built-in word list, which takes a few
-  common misspellings (`thier`, `untill`, `occured`) as words. In the browser, only English is
-  checked.
+  mistakes one by one (Outlook's F7), and no check before sending. In the browser, only English
+  is checked.
 - **Workaround:** Install a Hunspell dictionary for your language (Linux: the `hunspell-xx`
   package; macOS: `.aff` and `.dic` files in `~/Library/Spelling`; any system: LibreOffice and its
-  language's dictionary). An English Hunspell dictionary installed there is used instead of the
-  built-in list.
-- **Cause:** The checker is the Craft apps' shared `craft-proof`. Its English (SCOWL) comes from
-  storytold's `craft-i18n` at build time (`CRAFT_I18N_DIR`, at the commit in `craft-i18n.rev`): CI
-  builds with it, but `release.yml`, which runs jobs of its own, doesn't check it out yet. The
-  other languages' dictionaries there are download packs, mostly under GPL, LGPL or MPL, which
-  MailCraft doesn't ship; it brings no dictionaries of its own for them.
+  language's dictionary).
+- **Cause:** The checker is the Craft apps' shared `craft-proof`, whose English is SCOWL from
+  storytold's `craft-i18n`. The other languages' dictionaries there are download packs, mostly
+  under GPL, LGPL or MPL, which MailCraft doesn't ship; it brings no dictionaries of its own for
+  them.
 
 ### 10. Screen readers: what isn't read yet
 
