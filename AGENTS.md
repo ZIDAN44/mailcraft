@@ -111,9 +111,13 @@ A mail client that crashes loses drafts and trust. **This outranks feature work.
   8620/8621, OAuth for native apps 8252 + PKCE 7636, SRV discovery 6186.
 - Never copy GPL/LGPL/AGPL code (Thunderbird, Evolution, Stalwart server…). Permissive crates only;
   `deny.toml` (cargo-deny, `.github/workflows/deny.yml`) checks licences, advisories and sources.
-- A fix to a third-party crate goes into a fork on ZIDAN44 (never a `vendor/` copy): one commit per
-  fix, listed in the fork's `PATCHES.md`, pinned by `rev` in `[patch.crates-io]` of both
-  `Cargo.toml` and `fuzz/Cargo.toml` (`cargo xtask ci` checks they match).
+- A third-party crate's bug is worked around in MailCraft's code, or the piece is MailCraft's own
+  (its SMTP client replaced a fork of lettre); a fork is the last resort, a maintenance burden,
+  and only with the owner's OK for that case: for a real bug MailCraft can't work around, never
+  to keep a release's old behaviour (adapt to the latest instead). One is on ZIDAN44 (never a
+  `vendor/` copy): one commit per fix, listed in the fork's `PATCHES.md`, pinned by `rev` in
+  `[patch.crates-io]` of both `Cargo.toml` and `fuzz/Cargo.toml` (`cargo xtask ci` checks they
+  match).
 - `fuzz/Cargo.lock` keeps the versions `Cargo.lock` has, so the weekly run fuzzes what ships:
   after a dependency moves, `cargo xtask locks --update` (`cargo xtask ci` checks it).
 - **The Craft apps' shared crates** (storytold/craft-libs) are used where they fit, so their fixes
