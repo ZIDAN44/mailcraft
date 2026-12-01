@@ -712,6 +712,15 @@ mod tests {
         assert!(script.contains("ExtractIconEx") && script.contains("has no embedded icon"), "package.ps1 doesn't refuse an exe without an icon");
     }
 
+    /// The MSI writes the machine's registry and Program Files: it refuses a per-user install
+    /// before writing anything, and leaves the installed product's repair and removal alone.
+    #[test]
+    fn the_windows_installer_refuses_a_per_user_install() {
+        let wxs = include_str!("../../../packaging/windows/mailcraft.wxs");
+        assert!(wxs.contains("Scope=\"perMachine\""));
+        assert!(wxs.contains("<Launch Condition=\"Installed OR ALLUSERS = 1\""), "a per-user install isn't refused");
+    }
+
     /// Issue #336: closing clears what was handed to other apps for everyone, all but what was
     /// handed a moment ago; a portable copy leaves nothing (issue #4). Only a portable copy, or
     /// one keeping an account online only, cleared anything.
