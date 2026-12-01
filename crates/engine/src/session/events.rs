@@ -299,7 +299,8 @@ impl Session {
                 f.account.clone_from(&account);
             }
         }
-        sort_folders(&mut folders);
+        let (root, imap) = self.account(&account).map(|a| (a.config.root_folder.clone(), a.config.is_imap())).unwrap_or_default();
+        mailcraft_model::arrange_folders(&mut folders, root.as_deref(), imap);
         // The pool counts a folder as it syncs it, and lists them all again now and then
         // (Drafts made, a draft's folder synced) with the others' counts from their last
         // sync, from before mail read here since reached the server: a count it reports

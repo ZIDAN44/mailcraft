@@ -10,14 +10,19 @@ impl Session {
         self.account(account).and_then(|a| a.folders.iter().find_map(|f| f.delimiter))
     }
 
-    /// Where top-level folders go: the root, or `INBOX` on servers that keep every folder under
-    /// it (`INBOX.Sent`, `INBOX.Projects`).
+    /// Where top-level folders go: the account's root folder (issue #353, its settings' Root
+    /// folder path), else `INBOX` on servers that keep every folder under it (`INBOX.Sent`,
+    /// `INBOX.Projects`), else the server's top.
     pub(crate) fn top_parent(&self, account: &str) -> Option<String> {
         let a = self.account(account)?;
         let d = self.delimiter(account)?;
-        let others: Vec<&Folder> = a.folders.iter().filter(|f| !f.path.eq_ignore_ascii_case("INBOX")).collect();
-        let inbox = a.folders.iter().find(|f| f.path.eq_ignore_ascii_case("INBOX"))?;
-        (!others.is_empty() && others.iter().all(|f| f.path.starts_with(&format!("{}{d}", inbox.path)))).then(|| inbox.path.clone())
+        match a.config.root_folder.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
+            Some(r) => {
+                let r = mailcraft_model::utf7::encode(r);
+                Some(r.strip_suffix(d).unwrap_or(&r).to_string()).filter(|r| !r.is_empty())
+            }
+            None => mailcraft_model::inbox_root(&a.folders),
+        }
     }
 
     pub(crate) fn parent_of(path: &str, delimiter: Option<char>) -> Option<&str> {

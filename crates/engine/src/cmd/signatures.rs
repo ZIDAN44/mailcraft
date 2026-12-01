@@ -145,7 +145,7 @@ pub(super) fn insert_signature(s: &mut Session, v: &Value) -> CmdResult {
             .or_else(|| s.account(&account).and_then(|a| a.config.signatures.first().cloned())),
     };
     let sig = sig
-        .filter(|g| !crate::Session::signature_text(Some(g)).is_empty())
+        .filter(|g| !crate::Session::signature_text(Some(g), true).is_empty())
         .ok_or_else(|| CmdError::Params("this account has no signature yet: make one with Signatures…".into()))?;
     // No place given: where a signature goes (above a reply's quote, not under it).
     let at = p::u64(v, "at").and_then(|a| usize::try_from(a).ok());

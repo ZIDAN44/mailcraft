@@ -399,6 +399,10 @@
 	Checking with the server…	Sunucuyla denetleniyor…
 	Compact list	Sıkı liste
 	Single-line list	Tek satırlı liste
+	Show category names in the list	Listede kategori adlarını göster
+	Tint messages in their category's colour	İletileri kategorilerinin rengiyle renklendir
+	The first category's, when a message has several	Bir iletinin birden çok kategorisi varsa ilkinin rengi
+	Shade every other message	İletileri birer atlayarak gölgelendir
 	One line a message: the sender, the subject and the time	İleti başına tek satır: gönderen, konu ve saat
 	Don't send automatic replies	Otomatik yanıt gönderme
 	Empty	Boşalt
@@ -1323,6 +1327,9 @@ month	May	Mayıs
 	The top bar in the panes' colours instead of the accent colour	Üst çubuk, vurgu rengi yerine bölmelerin renklerinde
 	Type a name to search your organisation's directory.	Kuruluşunuzun dizininde aramak için bir ad yazın.
 	User-Agent (optional)	User-Agent (isteğe bağlı)
+	Root folder path (optional)	Kök klasör yolu (isteğe bağlı)
+	Left empty: found by itself	Boş bırakılırsa: kendiliğinden bulunur
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Yalnızca klasörleriniz Gelen Kutusu'nun içinde görünüyorsa: sunucunuzun onları tuttuğu klasör, örneğin INBOX.
 	Violet	Mor
 	Allow searching the directory…	Dizinde aramaya izin ver…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft tarayıcınızda sorar; postanızın oturum açma ayarı olduğu gibi kalır
@@ -2262,6 +2269,8 @@ count	occurrences	kez
 	Nothing's going on in the background	Arka planda devam eden bir işlem yok
 	Compose messages in HTML	İletileri HTML olarak oluştur
 	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	İletiler biçimlendirme olmasa da HTML olarak gönderilir; böylece posta sunucunuzun eklediği imza biçimini korur.
+	Put a line above signatures	İmzaların üstüne çizgi koy
+	Signatures start with the “-- ” line that tells mail programs where one begins.	İmzalar, e-posta programlarına imzanın nerede başladığını gösteren “-- ” satırıyla başlar.
 	Play a sound	Ses çal
 	The system's new mail sound, which its sound settings can change	Sistemin yeni posta sesi; ses ayarlarından değiştirilebilir
 	It says inside that it's from {claimed}, but no signature confirms that.	İçinde {claimed} tarafından gönderildiği yazıyor, ancak bunu doğrulayan bir imza yok.
@@ -2343,3 +2352,23 @@ count	occurrences	kez
 	Add web page	Web sayfası ekle
 	Add IM address	Sohbet adresi ekle
 	Web and IM	Web ve sohbet
+	{key}, waiting for the next key	{key}, sonraki tuş bekleniyor
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	{file} içindeki klavye kısayollarınız okunamadı, bu yüzden MailCraft'ın kendi kısayolları kullanılıyor: {error}
+	Some keys in {file} were left out: {keys}	{file} içindeki bazı tuşlar atlandı: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space
+	Services	Servisler
+	Hide MailCraft	MailCraft’ı gizle
+	Hide others	Diğerlerini gizle
+	Quit MailCraft	MailCraft’tan çık
+	Redo	Yinele
+	Move left	Sola taşı
+	Move right	Sağa taşı
+	Reset column order	Sütun sırasını sıfırla
+	Checkboxes	Onay kutuları
+	Select this message	Bu iletiyi seç
+	Select none	Hiçbirini seçme

@@ -433,7 +433,7 @@ impl Worker {
         // Nothing of it written once its account is removed, the sync on its way (found in review:
         // its folder came back with the Inbox in it, over IMAP, JMAP, Graph, Exchange and POP).
         let result = match self.conn.as_mut() {
-            Some(Conn::Imap(c)) => sync_folder_as(c, &store, &id, path, &opts, seen),
+            Some(Conn::Imap(_)) => self.sync_imap_folder(path, &store, &opts, seen),
             Some(Conn::Jmap(c)) => {
                 let r = jmap::sync_folder_as(c, &mut self.jstate, &store, &id, path, &opts, seen);
                 self.save_jstate();
@@ -490,6 +490,26 @@ impl Worker {
                 self.failed(e);
                 false
             }
+        }
+    }
+
+    /// An IMAP folder synced, its list shown as soon as it's saved, with the changes waiting
+    /// here put back over it (issue #357): then its newest messages are downloaded and its mail
+    /// counted, which took seconds more, or minutes for a first sync's 40 newest of each folder.
+    fn sync_imap_folder(&mut self, path: &str, store: &Store, opts: &SyncOptions, seen: u64) -> Result<SyncReport> {
+        let id = self.id();
+        let listed = match self.conn.as_mut() {
+            Some(Conn::Imap(c)) => crate::sync::list_folder_as(c, store, &id, path, opts, seen)?,
+            _ => return Err(NetError::Closed("not connected".into())),
+        };
+        let r = &listed.report;
+        if r.new + r.changed + r.removed > 0 || r.reset {
+            self.reapply_waiting(path);
+            self.sink.emit(Event::FolderChanged { account: id.clone(), folder: path.to_string() });
+        }
+        match self.conn.as_mut() {
+            Some(Conn::Imap(c)) => crate::sync::finish_folder_as(c, store, &id, path, listed, opts, seen),
+            _ => Err(NetError::Closed("not connected".into())),
         }
     }
 

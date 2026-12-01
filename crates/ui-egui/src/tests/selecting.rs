@@ -472,3 +472,68 @@ fn the_folder_open_is_lit_once() {
         assert!((now[0].center().y - at.center().y).abs() < 1.0, "the one clicked");
     }
 }
+
+/// Issue #348: the user's own keys, from `keymap.json` beside the account list as the window
+/// opens. J goes up instead of down, Ctrl+R taken away writes no reply, and G then I opens All
+/// Inboxes; in the search box G and I are typed, not run. The entry it can't use is said.
+#[test]
+fn keys_of_ones_own_run_their_commands() {
+    let dir = scratch("own-keys");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = r#"{"j": "list.prev", "ctrl+r": null, "g i": {"command": "folder.unified", "params": {"role": "inbox"}}, "q": "no.such"}"#;
+    std::fs::write(dir.join("keymap.json"), file).unwrap();
+    let store = scratch_store(Store::open(&dir).unwrap());
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let s = Session::open(Some(store), Clock::new(NOW, 0));
+    let mut a = MailApp::new(s, Box::new(NullBackend), Box::new(NullServices(NOW)));
+    assert!(a.session.notices.iter().any(|n| n.error && n.text.contains("keymap.json") && n.text.ends_with(": q")), "{:?}", a.session.notices);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![key(Key::Home, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![key(Key::ArrowDown, Modifiers::NONE), key(Key::ArrowDown, Modifiers::NONE)]);
+    let keys = a.session.row_keys();
+    assert_eq!(a.session.focus.as_ref(), Some(&keys[2]));
+    frame(&ctx, &mut a, vec![key(Key::J, Modifiers::NONE), key(Key::J, Modifiers::NONE)]);
+    assert_eq!(a.session.focus.as_ref(), Some(&keys[0]), "J went up, twice");
+    assert!(a.session.reading.is_some());
+    frame(&ctx, &mut a, vec![key(Key::R, Modifiers::COMMAND)]);
+    assert!(a.session.compose.is_none(), "Ctrl+R wrote a reply");
+    // Typed in the search box: not run.
+    frame(&ctx, &mut a, vec![key(Key::E, Modifiers::COMMAND)]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.search_focused);
+    for k in [Key::G, Key::I] {
+        frame(&ctx, &mut a, vec![key(k, Modifiers::NONE)]);
+    }
+    assert!(!matches!(a.session.view, mailcraft_engine::View::Unified { .. }), "run from the search box");
+    ctx.memory_mut(|m| m.stop_text_input());
+    frame(&ctx, &mut a, vec![]);
+    for k in [Key::G, Key::I] {
+        frame(&ctx, &mut a, vec![key(k, Modifiers::NONE)]);
+    }
+    assert!(matches!(a.session.view, mailcraft_engine::View::Unified { .. }), "{:?}", a.session.view);
+}
+
+/// A key of one's own with Shift on punctuation: `Ctrl+Shift+/` is pressed as the system sends
+/// it, the key typing `?` where `/` is (as SoundCraft found), and its command runs; Shift and
+/// a key that names a shortcut as typed keeps that one.
+#[test]
+fn a_shifted_punctuation_key_of_ones_own_runs() {
+    let dir = scratch("own-shifted-keys");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("keymap.json"), r#"{"ctrl+shift+/": "list.prev"}"#).unwrap();
+    let store = scratch_store(Store::open(&dir).unwrap());
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let s = Session::open(Some(store), Clock::new(NOW, 0));
+    let mut a = MailApp::new(s, Box::new(NullBackend), Box::new(NullServices(NOW)));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![key(Key::Home, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![key(Key::ArrowDown, Modifiers::NONE)]);
+    let keys = a.session.row_keys();
+    assert_eq!(a.session.focus.as_ref(), Some(&keys[1]));
+    let shifted = Modifiers::COMMAND | Modifiers::SHIFT;
+    let typed = Event::Key { key: Key::Questionmark, physical_key: Some(Key::Slash), pressed: true, repeat: false, modifiers: shifted };
+    frame(&ctx, &mut a, vec![typed]);
+    assert_eq!(a.session.focus.as_ref(), Some(&keys[0]), "Ctrl+Shift+/ went up");
+}

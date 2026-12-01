@@ -162,8 +162,16 @@ fn calendar_people_and_tasks_print() {
         for _ in 0..2 {
             frame(ctx, a, vec![]);
         }
+        // With a form open there are two Prints: the form's is below the ribbon's. Taken by
+        // place, as the nodes' order follows their ids' hashes, which a new ahash changes.
         for c in clicks {
-            click_named(ctx, a, c);
+            let size = crate::tests::windows::layout::SIZE.with(std::cell::Cell::get);
+            let at = named(ctx, a, size)
+                .iter()
+                .filter(|n| n.label.as_deref() == Some(*c) && !n.disabled)
+                .filter_map(Named::centre)
+                .max_by(|p, q| p.y.total_cmp(&q.y));
+            click(ctx, a, at.unwrap_or_else(|| panic!("no {c} to click")));
         }
         frame(ctx, a, vec![]);
         handed.borrow().last().map(|h| h.1.clone())

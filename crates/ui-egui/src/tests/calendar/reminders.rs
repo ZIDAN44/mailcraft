@@ -169,12 +169,16 @@ fn flagged_mail_reminds_in_the_window() {
     let at = a.session.message_reminder(&m).expect("a reminder set");
     assert!(a.ui.reminders.due.iter().all(|r| r.message.is_none()), "not yet");
 
-    // Its time comes: in the window, once every folder's flagged mail is read.
+    // Its time comes: in the window, once every folder's flagged mail is read (on a thread of its
+    // own: 60 frames weren't always enough while the whole suite ran).
     a.services = Box::new(crate::NullServices(at + 60));
-    for _ in 0..60 {
+    let waited = std::time::Instant::now();
+    let listed = |a: &MailApp| a.ui.reminders.due.iter().find(|r| r.message.as_ref() == Some(&key)).cloned();
+    while listed(&a).is_none() && waited.elapsed() < std::time::Duration::from_secs(10) {
         frame(&ctx, &mut a, vec![]);
+        std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    let r = a.ui.reminders.due.iter().find(|r| r.message.as_ref() == Some(&key)).cloned().expect("listed");
+    let r = listed(&a).expect("listed");
     let row = drawn_text(&ctx, &mut a, size).into_iter().find(|d| d.text.starts_with(&format!("{}  ·", r.summary))).map(|d| d.rect.center());
     click(&ctx, &mut a, row.expect("drawn in the window"));
     let open = last(&mut a, "Open item");

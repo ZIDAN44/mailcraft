@@ -241,6 +241,7 @@ impl Dialog {
             imap_host: a.imap.host.clone(),
             imap_port: a.imap.port.to_string(),
             imap_security: a.imap.security,
+            root_folder: a.root_folder.clone().unwrap_or_default(),
             smtp_host: a.smtp.host.clone(),
             smtp_port: a.smtp.port.to_string(),
             smtp_security: a.smtp.security,

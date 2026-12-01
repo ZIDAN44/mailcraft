@@ -202,9 +202,10 @@ fn own_text(c: &mut Compose, own: &str) {
         return;
     };
     let (mut text, mut styles) = super::tables::text_with_tables(&before, &mut tables);
-    // The `-- ` line above the code is the signature's own.
-    if let Some(cut) = text.rfind('\n').filter(|i| text.get(i + 1..).is_some_and(|l| l.trim() == "--")).or_else(|| (text.trim() == "--").then_some(0))
-    {
+    // The `-- ` line above the code is the signature's own: none, it went in without one (#354).
+    let cut = text.rfind('\n').filter(|i| text.get(i + 1..).is_some_and(|l| l.trim() == "--")).or_else(|| (text.trim() == "--").then_some(0));
+    let line = cut.is_some();
+    if let Some(cut) = cut {
         text.truncate(cut);
         styles.fit(&text);
     }
@@ -220,7 +221,7 @@ fn own_text(c: &mut Compose, own: &str) {
     c.inline.retain(|p| !code.contains(&format!("cid:{}", p.cid)));
     let code = mime::embed_pictures(&code, &theirs);
     let (sig_text, sig_styles, pictures) = mime::signature_html(&code);
-    let block = signature_block(&sig_text);
+    let block = signature_block(&sig_text, line);
     if !text.is_empty() {
         mime::rich::append(&mut text, &mut styles, "\n", &mime::rich::Styles::plain("\n"));
     }

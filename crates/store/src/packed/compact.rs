@@ -199,7 +199,7 @@ pub(super) fn batch_after(
             (Some(k), false) => Bound::Excluded(k.as_str()),
             (Some(k), true) => Bound::Included(k.as_str()),
         };
-        for item in files.range::<&str>((lower, Bound::Unbounded)).map_err(disk)? {
+        for item in files.range((lower, Bound::Unbounded)).map_err(disk)? {
             let (k, v) = item.map_err(disk)?;
             match each(k.value(), v.value())? {
                 Next::Took => last = Some(k.value().to_string()),

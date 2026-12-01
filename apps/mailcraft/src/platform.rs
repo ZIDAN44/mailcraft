@@ -12,6 +12,7 @@ pub(super) mod paper;
 pub(super) mod printing;
 pub(super) mod secrets;
 pub(super) mod sign_in;
+pub(super) mod text_size;
 #[cfg(windows)]
 pub(super) mod toast;
 

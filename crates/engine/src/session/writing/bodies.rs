@@ -83,7 +83,9 @@ impl Compose {
             let end = start + self.signature.chars().count();
             let (code_html, pictures) = mime::signature_code_parts(code, &self.signature_code_tag());
             let code = format!("<div class=\"{}\">{code_html}</div>", mime::SIGNATURE_CLASS);
-            cards.push(Card { range: start + "-- ".len()..end, code, pictures, own_lines: false });
+            // After its `-- ` (the line's break goes with the code), when it has one (#354).
+            let line = if self.signature_line() > 0 { "-- ".len() } else { 0 };
+            cards.push(Card { range: start + line..end, code, pictures, own_lines: false });
         }
         cards.sort_by_key(|c| c.range.start);
         // Never one over another.

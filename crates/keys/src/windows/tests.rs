@@ -71,7 +71,7 @@ fn cng_decrypts_mail_to_an_rsa_key() {
         assert_eq!((plain.as_slice(), auth), (BODY, authenticated), "{name}");
     }
     // MailCraft's own, both kinds.
-    let mut rng = rand_core::OsRng;
+    let mut rng = rand_core::UnwrapErr(getrandom::SysRng);
     for cipher in [mailcraft_smime::Cipher::Aes256Cbc, mailcraft_smime::Cipher::Aes256Gcm] {
         let sealed = mailcraft_smime::encrypt(BODY, std::slice::from_ref(&cert), cipher, &mut rng).unwrap();
         assert_eq!(mailcraft_smime::decrypt_with(&sealed, &cert, k).unwrap().0, BODY);
@@ -90,7 +90,9 @@ fn cng_decrypts_mail_to_an_ec_key() {
         let (plain, _) = mailcraft_smime::decrypt_with(&data(name), &cert, k).unwrap_or_else(|e| panic!("{name}: {e}"));
         assert_eq!(plain, BODY, "{name}");
     }
-    let sealed = mailcraft_smime::encrypt(BODY, std::slice::from_ref(&cert), mailcraft_smime::Cipher::Aes256Gcm, &mut rand_core::OsRng).unwrap();
+    let sealed =
+        mailcraft_smime::encrypt(BODY, std::slice::from_ref(&cert), mailcraft_smime::Cipher::Aes256Gcm, &mut rand_core::UnwrapErr(getrandom::SysRng))
+            .unwrap();
     assert_eq!(mailcraft_smime::decrypt_with(&sealed, &cert, k).unwrap().0, BODY);
 }
 
@@ -172,8 +174,13 @@ fn the_users_store_signs_and_decrypts_with_keys_that_cant_leave_it() {
         let mut k = open(&f.key).unwrap();
         let sig = mailcraft_smime::sign_with(BODY, std::slice::from_ref(&f.cert), &mut k, NOW).unwrap_or_else(|e| panic!("{}: {e}", f.label));
         assert_eq!(mailcraft_smime::verify(&sig, Some(BODY)).unwrap().0.signer, f.cert);
-        let sealed =
-            mailcraft_smime::encrypt(BODY, std::slice::from_ref(&f.cert), mailcraft_smime::Cipher::Aes256Gcm, &mut rand_core::OsRng).unwrap();
+        let sealed = mailcraft_smime::encrypt(
+            BODY,
+            std::slice::from_ref(&f.cert),
+            mailcraft_smime::Cipher::Aes256Gcm,
+            &mut rand_core::UnwrapErr(getrandom::SysRng),
+        )
+        .unwrap();
         assert_eq!(mailcraft_smime::decrypt_with(&sealed, &f.cert, &mut k).unwrap_or_else(|e| panic!("{}: {e}", f.label)).0, BODY);
         if let Ok(dir) = std::env::var("MAILCRAFT_STORE_OUT") {
             let name = if f.label.contains("zoe") { "zoe" } else { "riley" };

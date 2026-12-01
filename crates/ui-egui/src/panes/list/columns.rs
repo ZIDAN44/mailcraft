@@ -1,7 +1,9 @@
 //! The single-line list's columns (issue #345), as Outlook's compact list has them: a header
 //! naming each over the rows, a click on a name arranging the list by it (again: the other way),
-//! the border between two dragged to make one wider (a double click: back to its own width), and
-//! a right-click choosing which are shown. The rows lay their parts out in the same columns.
+//! the border between two dragged to make one wider (a double click: back to its own width), a
+//! name dragged to move its column (#358: the marks at the right, if that's where they're
+//! wanted), and a right-click choosing which are shown. The rows lay their parts out in the same
+//! columns.
 
 use mailcraft_engine::{Arrange, COLUMN_WIDTH, ListColumn};
 
@@ -23,7 +25,8 @@ const FROM_LEAST: f32 = 60.0;
 /// The columns left out of a list too narrow for all of them, the first first, before the
 /// sender is made narrower. The sender and the subject never are; the time is last
 /// ([`Columns::lay_out`]).
-const GIVE_WAY: [ListColumn; 5] = [ListColumn::Size, ListColumn::Categories, ListColumn::Importance, ListColumn::Attachment, ListColumn::Flag];
+const GIVE_WAY: [ListColumn; 6] =
+    [ListColumn::Size, ListColumn::Categories, ListColumn::Importance, ListColumn::Attachment, ListColumn::Flag, ListColumn::Select];
 
 /// A column as laid out: from `x0` to `x1`, points from where a row's text starts, left to right
 /// (mirrored as it's drawn in a right-to-left interface).
@@ -67,11 +70,12 @@ impl Columns {
     /// for the subject is never less than nothing.
     pub(crate) fn lay_out(s: &Session, p: &egui::Painter, width: f32, live: Option<(ListColumn, f32)>) -> Columns {
         let chosen = &s.prefs.list_columns;
-        let mut shown: Vec<ListColumn> = ListColumn::ALL.into_iter().filter(|c| chosen.shown(*c)).collect();
+        let shown_or =
+            |also: Option<ListColumn>| -> Vec<ListColumn> { chosen.ordered().into_iter().filter(|c| chosen.shown(*c) || Some(*c) == also).collect() };
+        let mut shown = shown_or(None);
         // Never both hidden (the settings see to it); here too, whatever the settings say.
         if !shown.contains(&ListColumn::From) && !shown.contains(&ListColumn::Subject) {
-            shown.push(ListColumn::Subject);
-            shown.sort();
+            shown = shown_or(Some(ListColumn::Subject));
         }
         let flex = if shown.contains(&ListColumn::Subject) { ListColumn::Subject } else { ListColumn::From };
         let width = if width.is_finite() { width.max(0.0) } else { 0.0 };
@@ -167,7 +171,7 @@ impl Columns {
 
 /// A column's own width, in a list `width` wide: the sender's a quarter of it (as the
 /// single-line list had before it had columns), the time's as wide as a date shows, the size's
-/// as a size does, an icon's room for it, four categories' dots.
+/// as a size does, an icon's room for it, four categories' dots (or a name or two).
 fn own_width(c: ListColumn, s: &Session, p: &egui::Painter, width: f32) -> f32 {
     let caption = |text: String| p.layout_no_wrap(text, theme::regular(crate::sizes::CAPTION), Color32::WHITE).size().x.ceil();
     // A text's column is as wide as its name too, sorted ("Categories", "Empfangen ↓"), in
@@ -191,8 +195,10 @@ fn own_width(c: ListColumn, s: &Session, p: &egui::Painter, width: f32) -> f32 {
             fit([3, 400].into_iter().map(|d| caption(crate::i18n::date(&dates::list_time(at(d), &s.clock)))).fold(0.0, f32::max) + 4.0)
         }
         ListColumn::Size => fit(caption(widgets::human_bytes(1_000 * 1_024)) + 4.0),
+        // By name, room for a name or two; else four dots.
+        ListColumn::Categories if s.prefs.category_names => fit(110.0),
         ListColumn::Categories => fit(4.0 * CATEGORY_DOT + 4.0),
-        ListColumn::Importance | ListColumn::Attachment | ListColumn::Flag => ICON_COLUMN,
+        ListColumn::Select | ListColumn::Importance | ListColumn::Attachment | ListColumn::Flag => ICON_COLUMN,
     }
 }
 
@@ -296,12 +302,19 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
         }
         _ => cols,
     };
-    // The names, each a button arranging the list by its column.
+    // The names, each a button arranging the list by its column, and dragged to move it.
+    let moves = if locked { Sense::hover() } else { Sense::drag() - Sense::FOCUSABLE };
     for span in &cols.spans {
         let cell = at(span.x0, span.width());
         let by = arranged_by(span.col, sent_view);
         let label = tl!(name(span.col, sent_view));
-        let resp = ui.interact(cell, id.with(("name", span.col)), if by.is_some() { quiet } else { Sense::hover() });
+        // Each takes a click (a right-click opens its menu), sorting by it where it sorts.
+        // The checkboxes' box selects every message whatever an organisation keeps fixed.
+        let select = span.col == ListColumn::Select;
+        let resp = ui.interact(cell, id.with(("name", span.col)), if by.is_some() || !locked || select { quiet | moves } else { Sense::hover() });
+        if resp.drag_started() {
+            st.column_move = Some(span.col);
+        }
         let sorted = by.filter(|a| *a == s.prefs.arrange).map(|a| rising(a) != s.prefs.reverse_sort);
         if resp.hovered() && by.is_some() {
             ui.painter().rect_filled(cell, f32::from(crate::sizes::CONTROL_RADIUS), t.hover);
@@ -319,7 +332,18 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
             _ => None,
         };
         let x = left + span.x0;
-        if let Some(icon) = icon {
+        // Every message selected: ticked; some: half (issue #358). By count: the list can be long.
+        let every = !s.list.is_empty() && s.selection.len() >= s.list.len();
+        if select {
+            let state = if every {
+                Some(true)
+            } else if s.selection.is_empty() {
+                Some(false)
+            } else {
+                None
+            };
+            paint_check(ui, m.pos(pos2(x + span.width() / 2.0, rect.center().y)), &resp, state);
+        } else if let Some(icon) = icon {
             // In the column's middle, as the rows' marks are; the arrow after it when there's room.
             let mid = x + span.width() / 2.0;
             let r = m.rect(Rect::from_center_size(pos2(mid, rect.center().y), vec2(14.0, 14.0)));
@@ -339,7 +363,16 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
             Some(false) => tf!("{column}, sorted descending", column = label),
             None => label.to_string(),
         };
-        if by.is_some() {
+        if select {
+            let all = tl!("Select all");
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, every, all));
+            if !every && !s.selection.is_empty() {
+                ui.ctx().accesskit_node_builder(resp.id, |n| n.set_toggled(egui::accesskit::Toggled::Mixed));
+            }
+            if resp.clicked() {
+                acts.push(Action::Run(if every { "list.selectNone" } else { "list.selectAll" }, json!({})));
+            }
+        } else if by.is_some() {
             crate::widgets::named(ui, &resp, &spoken, true, None);
         } else {
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &spoken));
@@ -354,9 +387,25 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
             });
         }
         let resp = if icon.is_some() { resp.on_hover_text(label) } else { resp };
-        resp.context_menu(|ui| columns_menu(ui, s, acts));
+        resp.context_menu(|ui| {
+            // Moved without the mouse too, a place at a time (left and right as they're drawn).
+            if !locked {
+                for (words, rightward) in [("Move left", false), ("Move right", true)] {
+                    let to = step(&cols, span.col, rightward != m.on());
+                    if ui.add_enabled(to.is_some(), egui::Button::new(tl!(words)).frame(false)).clicked() {
+                        if let Some(to) = to {
+                            acts.push(order_action(s, &to));
+                        }
+                        ui.close();
+                    }
+                }
+                ui.separator();
+            }
+            columns_menu(ui, s, acts)
+        });
     }
     back.context_menu(|ui| columns_menu(ui, s, acts));
+    moving(s, st, ui, &cols, left, rect, acts);
     // A line between two names, where they're dragged.
     for a in cols.spans.iter().take(cols.spans.len().saturating_sub(1)) {
         let (x, y) = (m.x(left + a.x1 + GAP / 2.0), rect.center().y);
@@ -364,6 +413,86 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
     }
     ui.painter().line_segment([rect.left_bottom(), rect.right_bottom()], egui::Stroke::new(1.0, t.border));
     cols
+}
+
+/// A column being moved by its name (issue #358): while dragged, a line where it would go; let
+/// go there, the new order kept. Where it goes is between the two names the pointer is between.
+fn moving(s: &Session, st: &mut UiState, ui: &Ui, cols: &Columns, left: f32, rect: Rect, acts: &mut Vec<Action>) {
+    let Some(col) = st.column_move else { return };
+    let let_go = !ui.input(|i| i.pointer.any_down());
+    let pointer = ui.input(|i| i.pointer.interact_pos());
+    // A column left out meanwhile (the list made narrower), or nothing to point with: no move.
+    let (Some(p), true) = (pointer, cols.get(col).is_some()) else {
+        if let_go {
+            st.column_move = None;
+        }
+        return;
+    };
+    let m = crate::bidi::Mirror::new(rect);
+    let x = m.x(p.x) - left;
+    let others: Vec<Span> = cols.spans.iter().copied().filter(|s| s.col != col).collect();
+    let slot = others.iter().filter(|s| (s.x0 + s.x1) / 2.0 < x).count();
+    if let_go {
+        st.column_move = None;
+        let mut order: Vec<ListColumn> = others.iter().map(|s| s.col).collect();
+        order.insert(slot.min(order.len()), col);
+        if order.iter().ne(cols.spans.iter().map(|s| &s.col)) {
+            acts.push(order_action(s, &order));
+        }
+        return;
+    }
+    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+    let edge = match slot.checked_sub(1).and_then(|i| others.get(i)) {
+        Some(before) => before.x1 + GAP / 2.0,
+        None => others.first().map_or(0.0, |s| s.x0 - GAP / 2.0),
+    };
+    let x = m.x(left + edge);
+    ui.painter().line_segment([pos2(x, rect.top() + 3.0), pos2(x, rect.bottom() - 3.0)], egui::Stroke::new(2.0, st.tokens.accent));
+}
+
+/// The columns shown with `col` a place to the right (`later`) or the left of where it is, in
+/// the order they're laid out; `None` at the end it would go past.
+fn step(cols: &Columns, col: ListColumn, later: bool) -> Option<Vec<ListColumn>> {
+    let mut order: Vec<ListColumn> = cols.spans.iter().map(|s| s.col).collect();
+    let at = order.iter().position(|c| *c == col)?;
+    let to = if later { at.checked_add(1).filter(|t| *t < order.len())? } else { at.checked_sub(1)? };
+    order.swap(at, to);
+    Some(order)
+}
+
+/// Keeping `shown`, the columns laid out in their new order: each takes the place of one laid out
+/// before, in turn; those not laid out (hidden, or left out of a narrow list) keep theirs.
+fn order_action(s: &Session, shown: &[ListColumn]) -> Action {
+    let mut next = shown.iter();
+    let order: Vec<&str> = s
+        .prefs
+        .list_columns
+        .ordered()
+        .into_iter()
+        .map(|c| if shown.contains(&c) { *next.next().unwrap_or(&c) } else { c })
+        .map(ListColumn::code)
+        .collect();
+    Action::Run("view.listColumns", json!({"order": order}))
+}
+
+/// A checkbox centred at `at`, as egui draws its own (the box, a tick in it), in the look `resp`
+/// has (pointed at, pressed): ticked, not, or `None` half (some of the list selected).
+pub(super) fn paint_check(ui: &Ui, at: egui::Pos2, resp: &egui::Response, state: Option<bool>) {
+    let v = ui.style().interact(resp);
+    let (outer, inner) = (ui.spacing().icon_width, ui.spacing().icon_width_inner);
+    let big = Rect::from_center_size(at, vec2(outer, outer));
+    let small = Rect::from_center_size(at, vec2(inner, inner));
+    ui.painter().rect(big.expand(v.expansion), v.corner_radius, v.bg_fill, v.bg_stroke, egui::StrokeKind::Inside);
+    match state {
+        Some(true) => {
+            let tick = vec![pos2(small.left(), small.center().y), pos2(small.center().x, small.bottom()), pos2(small.right(), small.top())];
+            ui.painter().add(egui::Shape::line(tick, v.fg_stroke));
+        }
+        None => {
+            ui.painter().hline(small.x_range(), small.center().y, v.fg_stroke);
+        }
+        Some(false) => {}
+    }
 }
 
 /// How far a row's text is in from its edges (and the header's names).
@@ -375,7 +504,8 @@ pub(super) const ROW_INSET: f32 = 14.0;
 pub(crate) fn columns_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
     let chosen = &s.prefs.list_columns;
     let open = s.command_locked("view.listColumns").is_none();
-    for c in ListColumn::ALL {
+    // In the order they stand (moved, issue #358).
+    for c in chosen.ordered() {
         let shown = chosen.shown(c);
         // The last of the sender and the subject stays.
         let other = match c {
@@ -392,6 +522,10 @@ pub(crate) fn columns_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
     ui.separator();
     if ui.add_enabled(open && !chosen.widths.is_empty(), egui::Button::new(tl!("Reset column widths")).frame(false)).clicked() {
         acts.push(Action::Run("view.listColumns", json!({"resetWidths": true})));
+        ui.close();
+    }
+    if ui.add_enabled(open && !chosen.order.is_empty(), egui::Button::new(tl!("Reset column order")).frame(false)).clicked() {
+        acts.push(Action::Run("view.listColumns", json!({"resetOrder": true})));
         ui.close();
     }
 }

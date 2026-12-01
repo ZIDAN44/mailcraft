@@ -110,7 +110,8 @@ pub fn windows_build() -> Option<u32> {
     None
 }
 
-/// The most display drivers [`display_drivers`] names.
+/// The most display drivers [`display_drivers`] names (Windows' list; elsewhere it names none).
+#[cfg(any(windows, test))]
 pub const DRIVERS_MAX: usize = 16;
 
 /// The display drivers Windows has installed, by name and version, from the registry's display

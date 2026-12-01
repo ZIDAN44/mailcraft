@@ -791,6 +791,10 @@ fn print_opens_the_message_as_it_will_print() {
     assert_eq!(made.len(), 1, "{made:?}");
     let pdf = std::fs::read(&made[0]).unwrap();
     assert!(pdf.starts_with(b"%PDF"), "a PDF");
+    // Issue #336: in a folder cleared as MailCraft closes, as opened attachments' are; every
+    // message printed stayed there.
+    let cleared = mailcraft_engine::store::SCRATCH.iter().any(|name| crate::scratch_dir(name).as_deref() == made[0].parent());
+    assert!(cleared, "{:?} isn't cleared", made[0]);
 }
 
 /// Issue #217: the subject above the message is selected by dragging over it, and copied, as the

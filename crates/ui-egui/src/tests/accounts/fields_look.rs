@@ -28,11 +28,16 @@ fn a_text_boxs_words_sit_in_its_middle() {
     };
     let (mut a, ctx) = form("fields-look-boxes", Dialog::edit_account(&config));
     let texts = drawn_text(&ctx, &mut a, SIZE);
-    let boxes: Vec<egui::Rect> = named(&ctx, &mut a, SIZE).iter().filter(|n| n.role == Role::TextInput).filter_map(|n| n.rect).collect();
+    let boxes: Vec<(egui::Rect, String)> = named(&ctx, &mut a, SIZE)
+        .into_iter()
+        .filter(|n| n.role == Role::TextInput)
+        .filter_map(|n| Some((n.rect?, n.value.unwrap_or_default())))
+        .collect();
     let mut checked = 0;
-    for b in &boxes {
-        // The words drawn inside this box (the address, the name, a server's host).
-        for d in texts.iter().filter(|d| !d.text.trim().is_empty() && b.contains_rect(d.rect)) {
+    for (b, value) in &boxes {
+        // The words drawn inside this box (the address, the name, a server's host): its own, not
+        // a list's behind the dialog that its place happens to cover.
+        for d in texts.iter().filter(|d| !d.text.trim().is_empty() && d.text == *value && b.contains_rect(d.rect)) {
             let off = d.rect.center().y - b.center().y;
             assert!(off.abs() <= 1.0, "\"{}\" is {off:+.1} points from the middle of its box {b:?}", d.text);
             checked += 1;

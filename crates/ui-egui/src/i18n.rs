@@ -569,8 +569,10 @@ fn build_day_halves() -> dates::DayHalves {
     halves
 }
 
+mod app_menu;
 mod files;
 mod mail;
+pub use app_menu::app_menu_word;
 pub use files::{file_dialog_word, file_kind};
 pub use mail::mail_words;
 

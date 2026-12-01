@@ -39,6 +39,11 @@
           Name="CurrentMajorVersionNumber" Type="raw" />
     </Property>
     <Launch Condition="Installed OR WINDOWS10ORLATER" Message="MailCraft needs Windows 10 or later." />
+    <!-- The package writes HKLM and installs into Program Files: a per-user install
+         (`msiexec /i … ALLUSERS=""`) is refused before anything is written; maintenance of the
+         installed product goes on (as Craft Anything's installer does). -->
+    <Launch Condition="Installed OR ALLUSERS = 1"
+        Message="MailCraft is installed for everyone on this computer: run its installer as an administrator, without ALLUSERS set otherwise." />
 
     <Icon Id="MailcraftIcon.ico" SourceFile="$(var.IconPath)" />
     <Property Id="ARPPRODUCTICON" Value="MailcraftIcon.ico" />

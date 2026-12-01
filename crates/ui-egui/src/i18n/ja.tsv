@@ -398,6 +398,10 @@
 	Checking with the server…	サーバーに確認しています…
 	Compact list	コンパクトな一覧
 	Single-line list	1 行の一覧
+	Show category names in the list	一覧にカテゴリ名を表示
+	Tint messages in their category's colour	メッセージをカテゴリの色で色付け
+	The first category's, when a message has several	複数ある場合は最初のカテゴリの色
+	Shade every other message	メッセージを1行おきに網掛け
 	One line a message: the sender, the subject and the time	メッセージごとに 1 行: 差出人、件名、時刻
 	Don't send automatic replies	自動応答を送信しない
 	Empty	空にする
@@ -1319,6 +1323,9 @@ month	May	5月
 	The top bar in the panes' colours instead of the accent colour	上部バーをアクセントカラーではなくウィンドウの色にします
 	Type a name to search your organisation's directory.	名前を入力すると組織のディレクトリを検索します。
 	User-Agent (optional)	User-Agent (任意)
+	Root folder path (optional)	ルート フォルダーのパス (任意)
+	Left empty: found by itself	空欄の場合: 自動で見つけます
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	フォルダーが受信トレイの中に表示される場合のみ: サーバーがフォルダーを置いているフォルダー (INBOX など)。
 	Violet	バイオレット
 	Allow searching the directory…	ディレクトリの検索を許可…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft がブラウザーで確認します。メールのサインインはそのままです
@@ -2258,6 +2265,8 @@ count	occurrences	回
 	Nothing's going on in the background	バックグラウンドで実行中の処理はありません
 	Compose messages in HTML	メッセージを HTML 形式で作成する
 	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	書式を設定していないメッセージも HTML で送信されるため、メール サーバーが追加する署名の書式が保たれます。
+	Put a line above signatures	署名の上に区切り線を入れる
+	Signatures start with the “-- ” line that tells mail programs where one begins.	署名は、メールソフトが署名の始まりを見分ける「-- 」の行で始まります。
 	Play a sound	音を鳴らす
 	The system's new mail sound, which its sound settings can change	システムの新着メールの音です。サウンドの設定で変更できます
 	It says inside that it's from {claimed}, but no signature confirms that.	内部では {claimed} からのメッセージとされていますが、それを確認する署名はありません。
@@ -2339,3 +2348,23 @@ count	occurrences	回
 	Add web page	Web ページを追加
 	Add IM address	IM アドレスを追加
 	Web and IM	Web と IM
+	{key}, waiting for the next key	{key}、次のキーを待っています
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	{file} のキーボード ショートカットを読み取れなかったため、MailCraft のショートカットを使います: {error}
+	Some keys in {file} were left out: {keys}	{file} の一部のキーは使われませんでした: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space
+	Services	サービス
+	Hide MailCraft	MailCraft を隠す
+	Hide others	ほかを隠す
+	Quit MailCraft	MailCraft を終了
+	Redo	やり直す
+	Move left	左へ移動
+	Move right	右へ移動
+	Reset column order	列の順序をリセット
+	Checkboxes	チェック ボックス
+	Select this message	このメッセージを選択
+	Select none	選択を解除

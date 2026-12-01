@@ -29,8 +29,10 @@ use secrets::Keychain;
 
 #[cfg(target_os = "macos")]
 use platform::apple_events;
-use platform::{appearance, secrets};
+use platform::{appearance, secrets, text_size};
 use startup::{args, logfile, portable, single_instance};
+#[cfg(all(unix, not(target_os = "macos")))]
+use window::start_again;
 use window::{ClipboardKeys, app_icon, clipboard_files, clipboard_html, drag_out, read_clipboard};
 use window::{display, graphics};
 
@@ -244,13 +246,10 @@ impl App {
         // An import running pauses: what it read is written before the data files are sealed
         // below (waited for 10 seconds at most; an import stuck longer is let go).
         app.backend.shutdown();
-        // Issue #4: attachments handed to other apps, and pictures made of them, go with
-        // MailCraft when it's portable or keeps an account online only (one still open in an
-        // app stays until that app lets it go).
+        // Files handed to other apps (attachments opened, messages printed, pictures made of
+        // them) go with MailCraft (issue #336); one an app still holds open stays, for later.
         let s = &app.session;
-        if s.portable || s.accounts.iter().any(|a| a.config.keeps_online()) {
-            mailcraft_engine::store::clear_scratch();
-        }
+        mailcraft_engine::store::clear_scratch(handed_kept_on_close(s));
         // The data files sealed, so quitting just after a write (a message marked read) or
         // during an import doesn't cost a full check of the file at the next start. Closing them
         // would, but the accounts' threads hold the store too and are let go, not waited for.
@@ -261,15 +260,32 @@ impl App {
         }
         // The lines logged are written on the log's thread: written before MailCraft ends.
         log::logger().flush();
-        // macOS: end here, before eframe tears the window down. AccessKit's macOS adapter
-        // subclasses the window's content view and puts its class back on teardown; AppKit's
-        // Touch Bar support observes that view, so in the next display cycle it throws ("not
-        // registered") and quitting ends in a crash report (DeckCraft and GridCraft found). Every
-        // way of quitting comes here, and nothing after it is needed: the window's state is
+        // Every way of quitting comes here, and nothing after it is needed: the window's state is
         // saved, the log written and the data files keep what they committed.
-        #[cfg(target_os = "macos")]
-        std::process::exit(0);
+        if ends_before_teardown(cfg!(target_os = "macos"), self.lost.as_ref().is_some_and(graphics::LostWatch::lost)) {
+            std::process::exit(0);
+        }
     }
+}
+
+/// Whether MailCraft ends as it closes, before eframe tears the window down:
+/// - on a Mac: AccessKit's macOS adapter subclasses the window's content view and puts its class
+///   back on teardown; AppKit's Touch Bar support observes that view, so in the next display cycle
+///   it throws ("not registered") and quitting ended in a crash report (DeckCraft and GridCraft
+///   found);
+/// - once the graphics device was lost: wgpu's Vulkan backend panics tearing down the swapchain
+///   of a lost device (gfx-rs/wgpu#9277), and the close after a lost device ended in "the window
+///   couldn't open" (as VectorCraft found, 0b3cf56b8).
+fn ends_before_teardown(mac: bool, device_lost: bool) -> bool {
+    mac || device_lost
+}
+
+/// How recently handed to another app a file is kept as MailCraft closes: one handed a moment ago
+/// may not be open in its app yet ([`store::JUST_HANDED`](mailcraft_engine::store::JUST_HANDED)),
+/// unless MailCraft is to leave nothing behind (issue #4: a portable copy, or an account kept
+/// online only), when everything goes.
+fn handed_kept_on_close(s: &Session) -> std::time::Duration {
+    if s.portable || s.accounts.iter().any(|a| a.config.keeps_online()) { std::time::Duration::ZERO } else { mailcraft_engine::store::JUST_HANDED }
 }
 
 fn main() -> eframe::Result {
@@ -323,6 +339,14 @@ fn main() -> eframe::Result {
     };
     let files = launch.files();
     start_logging(&launch);
+    // What's left from before in the folders files are handed to other apps in (a crash, a file
+    // held at the last close) goes once it's a day old (issue #336), on a thread of its own. Not
+    // by a launch that handed over to the running window (it left above), nor by the CLI.
+    if let Err(e) =
+        std::thread::Builder::new().name("left-over".into()).spawn(|| mailcraft_engine::store::clear_scratch(mailcraft_engine::store::LEFT_OVER))
+    {
+        log::warn!("what other apps were handed before stays: {e}");
+    }
     // Notifications under MailCraft's name, before any is sent (issue #193).
     #[cfg(target_os = "macos")]
     platform::notifications::claim();
@@ -379,6 +403,11 @@ fn main() -> eframe::Result {
             log::logger().flush();
             return Ok(());
         }
+        // A compositor not ready yet, or no adapter that can show the window: on Linux and the
+        // BSDs a new start can get past it (back here only when it couldn't be made).
+        #[cfg(all(unix, not(target_os = "macos")))]
+        Ok(Err(e)) => start_again::or_why(&e),
+        #[cfg(not(all(unix, not(target_os = "macos"))))]
         Ok(Err(e)) => e.to_string(),
         // Where it happened is in the log already (`logfile.rs`); what it said isn't written
         // there, here or on the screen: it can quote what it was working on (a subject, a line
@@ -509,11 +538,14 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                 let ctx = cc.egui_ctx.clone();
                 u.set_waker(Arc::new(move || mailcraft_ui_egui::wake(&ctx)));
             }
-            // Linux and the BSDs: the desktop's dark or light, which winit doesn't report there.
+            // Linux and the BSDs: the desktop's dark or light, which winit doesn't report there,
+            // and its interface font and text size (issue #306; Windows' text size is read as
+            // the window draws).
             let dark = appearance::SystemDark::default();
+            let text = text_size::SystemText::default();
             {
                 let ctx = cc.egui_ctx.clone();
-                dark.follow(move || mailcraft_ui_egui::wake(&ctx));
+                dark.follow(text.clone(), desktop::ui_font::desktop_family, move || mailcraft_ui_egui::wake(&ctx));
             }
             // The window's font (its Semibold too); PDFs embed the static faces they always have.
             let ui_font = desktop::ui_font::ui_font();
@@ -571,6 +603,7 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                     backend,
                     Box::new(Desktop {
                         dark,
+                        text,
                         data: desktop_data,
                         base,
                         moved,
@@ -650,6 +683,15 @@ mod tests {
     use super::*;
     use desktop::video;
 
+    /// MailCraft ends before the window is torn down on a Mac, and anywhere once the graphics
+    /// device was lost; otherwise eframe closes it.
+    #[test]
+    fn it_ends_before_teardown_on_a_mac_or_a_lost_device() {
+        assert!(!ends_before_teardown(false, false));
+        assert!(ends_before_teardown(true, false));
+        assert!(ends_before_teardown(false, true), "a lost device's swapchain panics as it's torn down");
+    }
+
     /// eframe is used without its default features, and copy and paste are one of them since
     /// 0.37: the app had no clipboard (nothing pasted anywhere) until it was named.
     #[test]
@@ -675,6 +717,26 @@ mod tests {
         assert!(wxs.contains("<Property Id=\"ARPPRODUCTICON\""), "Apps and features keeps its icon");
         let script = include_str!("../../../packaging/windows/package.ps1");
         assert!(script.contains("ExtractIconEx") && script.contains("has no embedded icon"), "package.ps1 doesn't refuse an exe without an icon");
+    }
+
+    /// The MSI writes the machine's registry and Program Files: it refuses a per-user install
+    /// before writing anything, and leaves the installed product's repair and removal alone.
+    #[test]
+    fn the_windows_installer_refuses_a_per_user_install() {
+        let wxs = include_str!("../../../packaging/windows/mailcraft.wxs");
+        assert!(wxs.contains("Scope=\"perMachine\""));
+        assert!(wxs.contains("<Launch Condition=\"Installed OR ALLUSERS = 1\""), "a per-user install isn't refused");
+    }
+
+    /// Issue #336: closing clears what was handed to other apps for everyone, all but what was
+    /// handed a moment ago; a portable copy leaves nothing (issue #4). Only a portable copy, or
+    /// one keeping an account online only, cleared anything.
+    #[test]
+    fn closing_clears_what_other_apps_were_handed() {
+        let mut s = Session::open(None, Clock::new(0, 0));
+        assert_eq!(handed_kept_on_close(&s), mailcraft_engine::store::JUST_HANDED);
+        s.portable = true;
+        assert_eq!(handed_kept_on_close(&s), std::time::Duration::ZERO);
     }
 
     /// A window that can't open says why, in plain sentences (no gaps left from the source).

@@ -84,7 +84,7 @@ uds_windows = "1.2"
 winit = { version = "0.30", default-features = false }
 winsafe = { version = "0.0.29", default-features = false, features = ["advapi", "dwm", "shell", "user"] }
 # MailCraft's icon in the notification area, for running with its window closed (`desktop/tray.rs`).
-tray-icon = { version = "0.26", default-features = false }
+tray-icon = { version = "0.27", default-features = false }
 # The clipboard's HTML as the program that copied wrote it (`window/clipboard.rs`): arboard reads
 # its fragment alone. The version arboard uses, so it's built once.
 clipboard-win = "5.4"
@@ -104,7 +104,7 @@ objc2 = { version = "0.6.4", default-features = false, features = ["std"] }
 # windows may use (`window/work_areas.rs`).
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSDockTile", "NSScreen", "objc2-core-foundation"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSArray", "NSEnumerator", "NSGeometry"] }
-muda = { version = "0.21.2", default-features = false }
+muda = { version = "0.22", default-features = false }
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 # Dragging attachments out under X11 (XDND), in safe Rust; and the window's id for it. The
@@ -118,17 +118,22 @@ winit = { version = "0.30", default-features = false, features = ["x11"] }
 x11-dl = "2.21"
 xkbcommon-dl = { version = "0.4.2", features = ["x11"] }
 # The desktop's dark or light preference (the freedesktop portal, `platform/appearance.rs`): winit reports
-# no theme here. zbus comes in through AccessKit already; this only makes it direct.
-zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+# no theme here; and the print portal (`platform/printing.rs`). zbus 6 comes in through
+# notify-rust already, with its own runtime (`default-rt`); this only makes it direct. zbus 6 has
+# no blocking API: each runs its calls in `zbus::block_on` on a thread of its own, and takes the
+# signals off their stream with futures-lite's `next` (the version notify-rust uses).
+zbus = { version = "6", default-features = false, features = ["default-rt"] }
+futures-lite = "2.6"
 # MailCraft's icon in the notification area (a StatusNotifierItem over D-Bus), for running with
-# its window closed (`desktop/tray.rs`). On zbus with async-io, as above.
+# its window closed (`desktop/tray.rs`). On zbus 5 with async-io, as AccessKit's is: ksni 0.3 and
+# the keyring's Secret Service store are still on zbus 5.
 ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
 
 [dev-dependencies]
 # Signing a made-up release as the release workflow does, for the updater's end-to-end test of
 # signed updates: Ed25519 and BLAKE2b, as MailCraft checks them (both in MailCraft already).
 ring = "0.17"
-blake2 = "0.10"
+blake2 = "0.11"
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dev-dependencies]
 # The drag test plays the user on a virtual X server (Xvfb).

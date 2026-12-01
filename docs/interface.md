@@ -53,6 +53,8 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
 - Toolbars are one row: what doesn't fit goes into ⋯ (`fitted_toolbar`), labels drop before
   buttons do. A button with a menu has a drawn arrow (`menu_tool_button`); a split button's arrow
   is against it (`split_arrow`). An icon alone has a tooltip.
+- **The Mac's menu bar** has the application menu and Edit, in the window's language
+  (`i18n::app_menu_word`); Edit's items are MailCraft's own, given to the window as their keys.
 
 ## Dialogs and forms
 
@@ -63,6 +65,10 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   (`field_error`), as a sentence that says what to do.
 - A one-line text box is a `widgets::line_edit`, its words in its middle
   (`form_fields::tests::one_line_boxes_are_made_here`); a multi-line one keeps them at its top.
+- A text box is named for a screen reader, by its label (`labelled_by`) or a name of its own; a
+  placeholder isn't a name (`access::every_text_box_says_what_it_is_for`). Its right-click menu
+  is Cut, Copy, Paste and Select all (`keys::text_box_menu`), run as their keys; one with a fuller
+  menu of its own (the message's text) says so with `keys::own_menu`.
 - A checkbox whose words may wrap uses `checkbox_wrapped`: the box beside the first line. A
   password has an eye to show it (`password_field`); a date has its month to pick from
   (`date_field`).
@@ -101,7 +107,12 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   sorts by it, again the other way; a right-click chooses the columns. Where columns are resized
   (the message list's), the border between two names is dragged to widen one and double-clicked
   to put it back; what's left goes to the column holding the most text (the subject), which
-  gives way first when the list narrows.
+  gives way first when the list narrows. Where columns are moved (the message list's), a name is
+  dragged to its new place, a line showing where it goes, and its right-click menu moves it a
+  place left or right; the menu lists the columns in the order they stand. A column of
+  checkboxes, where there's one, shows the selection (a row's ticks its message in or out, as
+  Ctrl+click; the header's selects all, half-ticked while some are), and a new column a user
+  didn't ask for stays hidden until chosen, so no one's list changes unasked.
 - Side panes are 12 points in from the window's edge.
 - In Arabic and Hebrew the window reads from the right: what starts a row at the left starts it
   at the right (`bidi::Mirror`, `bidi::row_from_start`), joined buttons and the calendar's days

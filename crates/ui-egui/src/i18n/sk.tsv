@@ -399,6 +399,10 @@
 	Checking with the server…	Overuje sa na serveri…
 	Compact list	Kompaktný zoznam
 	Single-line list	Jednoriadkový zoznam
+	Show category names in the list	Zobrazovať názvy kategórií v zozname
+	Tint messages in their category's colour	Podfarbiť správy farbou ich kategórie
+	The first category's, when a message has several	Farbou prvej kategórie, ak má správa viac kategórií
+	Shade every other message	Tieňovať každú druhú správu
 	One line a message: the sender, the subject and the time	Jeden riadok na správu: odosielateľ, predmet a čas
 	Don't send automatic replies	Neodosielať automatické odpovede
 	Empty	Vyprázdniť
@@ -1337,6 +1341,9 @@ date	December	decembra
 	The top bar in the panes' colours instead of the accent colour	Horný pruh vo farbách tabiel namiesto farby zvýraznenia
 	Type a name to search your organisation's directory.	Zadajte meno a prehľadajte adresár vašej organizácie.
 	User-Agent (optional)	User-Agent (nepovinné)
+	Root folder path (optional)	Cesta ku koreňovému priečinku (nepovinné)
+	Left empty: found by itself	Ak zostane prázdne: nájde sa sám
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Len ak sa vaše priečinky zobrazujú v Doručenej pošte: priečinok, v ktorom ich server ukladá, napríklad INBOX.
 	Violet	Fialová
 	Allow searching the directory…	Povoliť prehľadávanie adresára…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft sa opýta v prehliadači; prihlásenie k pošte zostane, ako je
@@ -2276,6 +2283,8 @@ count	occurrences	opakovaní
 	Nothing's going on in the background	Na pozadí nič neprebieha
 	Compose messages in HTML	Písať správy vo formáte HTML
 	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	Správy sa odosielajú ako HTML aj bez formátovania, takže podpis, ktorý pridá poštový server, si zachová formátovanie.
+	Put a line above signatures	Pridať čiaru nad podpisy
+	Signatures start with the “-- ” line that tells mail programs where one begins.	Podpisy začínajú riadkom „-- “, podľa ktorého poštové programy spoznajú, kde podpis začína.
 	Play a sound	Prehrať zvuk
 	The system's new mail sound, which its sound settings can change	Zvuk novej pošty zo systému, ktorý sa dá zmeniť v nastaveniach zvuku
 	It says inside that it's from {claimed}, but no signature confirms that.	Vnútri uvádza, že je od {claimed}, ale žiadny podpis to nepotvrdzuje.
@@ -2357,3 +2366,23 @@ count	occurrences	opakovaní
 	Add web page	Pridať webovú stránku
 	Add IM address	Pridať adresu četu
 	Web and IM	Web a čet
+	{key}, waiting for the next key	{key}, čaká sa na ďalší kláves
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Vaše klávesové skratky v {file} sa nepodarilo prečítať, preto platia skratky MailCraftu: {error}
+	Some keys in {file} were left out: {keys}	Niektoré klávesy v {file} boli vynechané: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+medzerník
+	Services	Služby
+	Hide MailCraft	Skryť MailCraft
+	Hide others	Skryť ostatné
+	Quit MailCraft	Ukončiť MailCraft
+	Redo	Znova
+	Move left	Presunúť doľava
+	Move right	Presunúť doprava
+	Reset column order	Obnoviť poradie stĺpcov
+	Checkboxes	Začiarkavacie políčka
+	Select this message	Vybrať túto správu
+	Select none	Zrušiť výber

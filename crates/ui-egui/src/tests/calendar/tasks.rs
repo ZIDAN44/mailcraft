@@ -391,7 +391,13 @@ fn a_dates_month_runs_from_the_right_in_hebrew() {
     for _ in 0..3 {
         drawn_text(&ctx, &mut a, size);
     }
-    let pick = named(&ctx, &mut a, size).into_iter().filter(|n| n.name() == Some(tl!("Pick a date"))).filter_map(|n| n.centre()).next_back();
+    // The Due date's, the lower of the two (Start date's row is above it): by place, as the
+    // nodes' order follows their ids' hashes, which a new ahash changes.
+    let pick = named(&ctx, &mut a, size)
+        .into_iter()
+        .filter(|n| n.name() == Some(tl!("Pick a date")))
+        .filter_map(|n| n.centre())
+        .max_by(|p, q| p.y.total_cmp(&q.y));
     click(&ctx, &mut a, pick.expect("the Due date's month"));
     for _ in 0..3 {
         drawn_text(&ctx, &mut a, size);

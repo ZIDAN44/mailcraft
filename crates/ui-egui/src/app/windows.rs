@@ -181,7 +181,7 @@ impl MailApp {
         };
         let subject =
             w.parsed.as_ref().map(|p| p.subject.clone()).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| tl!("(no subject)").to_string());
-        let title = tf!("{subject} – Message", subject = subject);
+        let title = window_title(tf!("{subject} – Message", subject = subject));
         if title != self.ui.title_shown {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.ui.title_shown = title;
@@ -285,13 +285,20 @@ pub(crate) fn message_viewport(key: &MessageKey) -> egui::ViewportId {
 /// The title of a message being written in a window of its own: its subject, or Untitled.
 fn compose_title(c: &mailcraft_engine::Compose) -> String {
     let subject = if c.subject.trim().is_empty() { tl!("Untitled").to_string() } else { c.subject.trim().to_string() };
-    tf!("{subject} – Message", subject = subject)
+    window_title(tf!("{subject} – Message", subject = subject))
+}
+
+/// A window's title as every system takes it: without NUL, which winit's X11 window passes on as
+/// a C string and panicked on (as WordCraft found, eb7d54c5). A subject can hold one: a message's
+/// `=?utf-8?q?a=00b?=`, or one pasted.
+pub(crate) fn window_title(text: impl AsRef<str>) -> String {
+    text.as_ref().replace('\0', "")
 }
 
 /// The title of a message opened in a window of its own: its subject, or that it has none.
 fn message_title(w: &mailcraft_engine::Reading) -> String {
     let subject = w.parsed.as_ref().map(|p| p.subject.clone()).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| tl!("(no subject)").to_string());
-    tf!("{subject} – Message", subject = subject)
+    window_title(tf!("{subject} – Message", subject = subject))
 }
 /// How far a window just opened has come to the front ([`raise_once`]).
 #[derive(Clone, Copy)]

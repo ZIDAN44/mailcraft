@@ -735,3 +735,25 @@ fn a_fitted_ribbon_holds_still() {
         }
     }
 }
+
+/// Shade every other message: on, the list's rows alternate with a light shade; off, as it
+/// starts, no row has it.
+#[test]
+fn every_other_message_is_shaded_when_asked() {
+    let (mut a, _) = app("striped-list");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    let shaded = |ctx: &egui::Context, a: &mut MailApp| {
+        let t = a.ui.tokens;
+        let shade = crate::motion::mix(t.surface, t.border, 0.3);
+        frame(ctx, a, vec![]);
+        let out = sized_frame(ctx, a, size, vec![]);
+        out.shapes.iter().filter(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == shade && r.rect.width() > 200.0)).count()
+    };
+    assert_eq!(shaded(&ctx, &mut a), 0, "off as it starts");
+    a.run("view.stripedList", json!({"on": true}));
+    assert!(a.session.prefs.striped_list);
+    assert!(shaded(&ctx, &mut a) >= 2, "every other row shaded");
+    a.run("view.stripedList", json!({"on": false}));
+    assert_eq!(shaded(&ctx, &mut a), 0, "off again");
+}

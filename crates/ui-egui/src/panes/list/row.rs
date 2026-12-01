@@ -6,6 +6,7 @@ use mailcraft_engine::{ListColumn, RowAction};
 
 use super::*;
 
+mod labels;
 mod single;
 
 /// The message a row shows, and where.
@@ -26,6 +27,8 @@ pub(super) struct RowOf<'a> {
     pub(super) tab_stop: bool,
     /// The single-line list's columns (issue #345), as its header lays them out.
     pub(super) cols: Option<&'a Columns>,
+    /// On the light shade every other row has when the list is striped.
+    pub(super) shaded: bool,
 }
 
 /// What a row's pieces share, worked out once.
@@ -55,6 +58,7 @@ struct MessageRow<'a> {
     single: bool,
     /// The single-line list's columns.
     cols: Option<&'a Columns>,
+    shaded: bool,
 }
 
 /// How far apart a row's lines are: two sizes of text (14 for who and the subject, 12 for the rest),
@@ -62,7 +66,7 @@ struct MessageRow<'a> {
 const LINE_PITCH: f32 = 20.0;
 
 pub(super) fn message_row(s: &Session, t: &theme::Tokens, ui: &mut Ui, of: RowOf<'_>, acts: &mut Vec<Action>) -> egui::Response {
-    let RowOf { m, r, count, unread_in_thread, sent_view, drafting, several_folders, tab_stop, cols } = of;
+    let RowOf { m, r, count, unread_in_thread, sent_view, drafting, several_folders, tab_stop, cols, shaded } = of;
     let id = ui.make_persistent_id(("row", &m.key));
     let mut sense = Sense::click_and_drag();
     if !tab_stop {
@@ -107,6 +111,7 @@ pub(super) fn message_row(s: &Session, t: &theme::Tokens, ui: &mut Ui, of: RowOf
         line1: r.min.y + first_line,
         single,
         cols,
+        shaded,
     };
     resp.widget_info(|| row.spoken());
     let p = ui.painter_at(r);
@@ -117,7 +122,8 @@ pub(super) fn message_row(s: &Session, t: &theme::Tokens, ui: &mut Ui, of: RowOf
     };
     let icons_w = row.markers(&p, end);
     row.subject(ui, &p, end, icons_w);
-    let clicked_action = hovered && row.hover_actions(ui, end, acts);
+    let ticked = row.checkbox(ui, acts);
+    let clicked_action = ticked || (hovered && row.hover_actions(ui, end, acts));
     row.clicks(ui, &resp, clicked_action, acts);
     row.menu(&resp, acts);
     // Reply actions need the message open; not one of several selected, which the menu acts on
@@ -155,15 +161,25 @@ impl MessageRow<'_> {
                 spoken.push(tl!(word).to_string());
             }
         }
+        // Its categories by name, as its dots or labels show them.
+        spoken.extend(s.categories_of(m).iter().map(|c| crate::i18n::category(&c.name).to_string()));
         egui::WidgetInfo::selected(egui::Role::ListItem, true, self.selected, spoken.join(", "))
     }
 
-    /// The row's fill (selected, pointed at), the unread bar and the rule under it.
+    /// The row's fill (striped, selected, pointed at), the unread bar and the rule under it.
     fn ground(&self, ui: &Ui, p: &egui::Painter) {
         let (t, r, mr, id) = (self.t, self.r, self.mr, self.id);
         let sel = crate::motion::toward(ui.ctx(), id.with("selected"), self.selected, crate::motion::NORMAL);
         let hover = crate::motion::toward(ui.ctx(), id.with("hover"), self.hovered, crate::motion::FAST);
-        let fill = crate::motion::mix(t.hover_row.gamma_multiply(hover), t.accent_soft, sel);
+        // The row at rest: a tagged message on a wash of its category's colour, when asked;
+        // else a striped list's shade, a step from the pane toward its lines, plain in light
+        // and dark. The pointer's and the selection's over it.
+        let rest = match self.category_tint() {
+            Some(tint) => tint,
+            None if self.shaded => crate::motion::mix(t.surface, t.border, 0.3),
+            None => egui::Color32::TRANSPARENT,
+        };
+        let fill = crate::motion::mix(crate::motion::mix(rest, t.hover_row, hover), t.accent_soft, sel);
         p.rect_filled(r.shrink2(vec2(4.0, 1.0)), f32::from(crate::sizes::CONTROL_RADIUS), fill);
         if self.unread {
             p.rect_filled(mr.rect(Rect::from_min_size(r.min + vec2(4.0, 8.0), vec2(3.0, r.height() - 16.0))), 2.0, t.accent);
@@ -359,8 +375,15 @@ impl MessageRow<'_> {
                 marker(Icon::Forward, t.faint, &mut icons_w);
             }
         }
-        // Categories: a coloured dot each, before the markers.
-        if !self.hovered && own {
+        // Categories, before the markers: by name when asked, in at most four tenths of the line;
+        // else a coloured dot each.
+        if !self.hovered && own && self.s.prefs.category_names {
+            let end = right - icons_w;
+            let w = self.category_labels(p, (end - (end - self.x) * 0.4, end), line2, true);
+            if w > 0.0 {
+                icons_w += w + 4.0;
+            }
+        } else if !self.hovered && own {
             for c in self.s.categories_of(m).into_iter().rev().take(4) {
                 icons_w += 13.0;
                 p.circle_filled(mr.pos(egui::pos2(right - icons_w + 7.0, line2 + 8.0)), 5.0, theme::category_color(c.color, t.dark));

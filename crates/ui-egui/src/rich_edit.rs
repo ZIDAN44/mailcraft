@@ -601,6 +601,10 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
             .collect();
         ui.painter().set(behind, egui::Shape::Vec(shapes));
     }
+    // Its menu is its own, with more in it than any text box's.
+    crate::app::own_menu(&out.response.ctx, out.response.id);
+    // Named for a screen reader, which read it as "edit", nothing more.
+    out.response.ctx.accesskit_node_builder(out.response.id, |n| n.set_label(tl!("Message")));
     text_menu(&out.response, ed, c, acts);
 }
 
@@ -616,7 +620,8 @@ fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose, acts: &mut
     let shown = resp.context_menu(|ui| {
         ui.set_min_width(190.0);
         let item = |ui: &mut Ui, label: &str, keys: &str, enabled: bool| -> bool {
-            let b = egui::Button::new(tl!(label)).shortcut_text(keys);
+            // The keys in the interface's language too (Strg+X in German), as PdfCraft writes them.
+            let b = egui::Button::new(tl!(label)).shortcut_text(tl!(keys));
             let clicked = ui.add_enabled(enabled, b).clicked();
             if clicked {
                 ui.close();

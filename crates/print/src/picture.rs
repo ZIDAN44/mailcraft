@@ -24,6 +24,14 @@ pub(crate) enum Pixels {
     Rgb { rgb: Vec<u8>, alpha: Option<Vec<u8>> },
 }
 
+/// Whether a picture is stored the way up it's seen: no EXIF orientation, or the upright one.
+fn upright(bytes: &[u8]) -> bool {
+    use image::ImageDecoder as _;
+    let Ok(reader) = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format() else { return false };
+    let Ok(mut decoder) = reader.into_decoder() else { return false };
+    decoder.orientation().is_ok_and(|o| o == image::metadata::Orientation::NoTransforms)
+}
+
 impl Picture {
     /// The picture in `bytes` (JPEG, PNG, GIF, WebP or BMP), or none when it isn't one that can
     /// be embedded.
@@ -32,8 +40,9 @@ impl Picture {
             return None;
         }
         if let Some((width, height, components)) = jpeg_size(bytes) {
-            // Grey and colour go in as they are; four components (CMYK) are decoded.
-            if matches!(components, 1 | 3) && width <= 12_000 && height <= 12_000 {
+            // Grey and colour go in as they are; four components (CMYK) are decoded, and so is a
+            // photo its camera stored on its side (EXIF's orientation), to be turned upright.
+            if matches!(components, 1 | 3) && width <= 12_000 && height <= 12_000 && upright(bytes) {
                 return Some(Picture { width, height, data: Pixels::Jpeg { file: bytes.to_vec(), components } });
             }
         }
@@ -43,7 +52,11 @@ impl Picture {
         limits.max_alloc = Some(256 << 20);
         let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
         reader.limits(limits);
-        let decoded = reader.decode().ok()?;
+        use image::ImageDecoder as _;
+        let mut decoder = reader.into_decoder().ok()?;
+        let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
+        let mut decoded = image::DynamicImage::from_decoder(decoder).ok()?;
+        decoded.apply_orientation(orientation);
         let img = if decoded.width() > MAX_SIDE || decoded.height() > MAX_SIDE { decoded.thumbnail(MAX_SIDE, MAX_SIDE) } else { decoded }.to_rgba8();
         let (width, height) = (img.width(), img.height());
         if width == 0 || height == 0 {

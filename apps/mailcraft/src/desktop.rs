@@ -50,6 +50,8 @@ pub(crate) struct Desktop {
     pub(crate) updater: Option<self_update::Updater>,
     /// The desktop's light or dark preference where winit doesn't report one (`appearance.rs`).
     pub(crate) dark: appearance::SystemDark,
+    /// The text size and interface font the system asks for (`text_size.rs`, issue #306).
+    pub(crate) text: text_size::SystemText,
     /// The folder of the last file picked or saved: the next file dialog opens there (attaching
     /// several files from one folder, saving attachments beside each other), as figcraft's do.
     pub(crate) last_dir: Option<PathBuf>,
@@ -137,6 +139,14 @@ impl Services for Desktop {
     }
     fn system_dark(&self) -> Option<bool> {
         self.dark.get()
+    }
+    fn text_scale(&self) -> f32 {
+        #[cfg(windows)]
+        self.text.read_windows();
+        self.text.scale()
+    }
+    fn take_ui_font(&mut self) -> Option<mailcraft_ui_egui::theme::UiFont> {
+        self.text.take_font()
     }
     fn pick_files(&mut self) -> Vec<PathBuf> {
         let files = Self::modal(|| self.dialog(&words("Attach files")).pick_files()).unwrap_or_default();

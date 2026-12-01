@@ -79,6 +79,8 @@ fn full_sync_cycle() {
     let r = sync_folder(&mut c, &store, "a1", "INBOX", &opts).unwrap();
     assert!(!r.touched());
     assert!(!st.lock().unwrap().log.iter().any(|l| l.contains("FLAGS")), "{:?}", st.lock().unwrap().log);
+    // Nor a search for new mail, UIDNEXT the same (issue #357: a round trip per folder per sync).
+    assert!(!st.lock().unwrap().log.iter().any(|l| l.contains(":*")), "{:?}", st.lock().unwrap().log);
 
     // New mail, a flag change and a deletion on the server.
     {
@@ -486,6 +488,7 @@ fn working_offline_keeps_drafts_and_mail_until_back() {
 mod big_folder;
 mod counts;
 mod folder_ops;
+mod hanging_up;
 mod hostile;
 mod idle;
 mod replaying;

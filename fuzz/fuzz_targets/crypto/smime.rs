@@ -23,7 +23,7 @@ fuzz_target!(|input: &[u8]| {
     let _ = smime::cert::server_names(input);
     let _ = smime::cert::check(input, &[input.to_vec()], &[input.to_vec()], 1_800_000_000, "ana@posteo.example");
     if let Some(id) = riley() {
-        let _ = smime::decrypt(input, id, &mut rand_core::OsRng);
+        let _ = smime::decrypt(input, id, &mut rand_core::UnwrapErr(getrandom::SysRng));
     }
     let _ = smime::read_p12(input, "secret");
     // Protected header fields taken from an entity inside a message (RFC 9788), and the outer

@@ -50,6 +50,7 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
                 if !f.oauth {
                     f.sign_in.incoming_ui(ui);
                 }
+                root_folder_field(ui, t, w, &mut f.root_folder);
             }
         }
         // POP and IMAP send over SMTP.

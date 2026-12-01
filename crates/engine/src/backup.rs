@@ -13,6 +13,7 @@
 
 use std::io::{Read, Write};
 
+use aes_gcm::aead::consts::U12;
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 
@@ -129,9 +130,9 @@ fn write_with(backup: &Backup, password: Option<&str>, random: [u8; 28], rounds:
     out.extend(rounds.to_le_bytes());
     out.extend(nonce);
     let cipher = Aes256Gcm::new_from_slice(&key(password, salt, rounds)).map_err(|_| Error::Damaged("its key"))?;
+    let nonce = Nonce::<U12>::try_from(nonce).map_err(|_| Error::Damaged("its nonce"))?;
     // What comes before it is bound to it: a locked backup can't be passed off as an open one.
-    let sealed =
-        cipher.encrypt(Nonce::from_slice(nonce), Payload { msg: &packed, aad: &out }).map_err(|_| Error::Damaged("it couldn't be locked"))?;
+    let sealed = cipher.encrypt(&nonce, Payload { msg: &packed, aad: &out }).map_err(|_| Error::Damaged("it couldn't be locked"))?;
     out.extend(sealed);
     Ok(out)
 }
@@ -148,7 +149,7 @@ pub fn read(bytes: &[u8], password: Option<&str>) -> Result<Backup, Error> {
     let packed = if flags & 1 == 1 {
         let salt = rest.get(..16).ok_or(Error::Damaged("it's cut short"))?;
         let rounds = rest.get(16..20).and_then(|b| b.try_into().ok()).map(u32::from_le_bytes).ok_or(Error::Damaged("it's cut short"))?;
-        let nonce = rest.get(20..32).ok_or(Error::Damaged("it's cut short"))?;
+        let nonce = rest.get(20..32).and_then(|n| Nonce::<U12>::try_from(n).ok()).ok_or(Error::Damaged("it's cut short"))?;
         let sealed = rest.get(32..).ok_or(Error::Damaged("it's cut short"))?;
         if rounds == 0 || rounds > MAX_ROUNDS {
             return Err(Error::Damaged("its key"));
@@ -156,7 +157,7 @@ pub fn read(bytes: &[u8], password: Option<&str>) -> Result<Backup, Error> {
         let password = password.filter(|p| !p.is_empty()).ok_or(Error::NeedsPassword)?;
         let head = bytes.get(..bytes.len().saturating_sub(sealed.len())).unwrap_or_default();
         let cipher = Aes256Gcm::new_from_slice(&key(password, salt, rounds)).map_err(|_| Error::Damaged("its key"))?;
-        opened = cipher.decrypt(Nonce::from_slice(nonce), Payload { msg: sealed, aad: head }).map_err(|_| Error::WrongPassword)?;
+        opened = cipher.decrypt(&nonce, Payload { msg: sealed, aad: head }).map_err(|_| Error::WrongPassword)?;
         opened.as_slice()
     } else {
         rest

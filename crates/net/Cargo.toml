@@ -18,8 +18,10 @@ mailcraft-pgp = { workspace = true }
 mailcraft-keys = { workspace = true }
 # Whether a path a data file names is a local file to read (the Craft apps' own check).
 craft-docpath = { workspace = true }
-# The system's randomness, for S/MIME's keys and signatures.
-rand_core = { version = "0.6", features = ["getrandom"] }
+# The system's randomness, for S/MIME's and OpenPGP's keys and signatures: getrandom's, as a
+# rand_core generator.
+rand_core = "0.10"
+getrandom = { version = "0.4", features = ["sys_rng"] }
 # The roots the system trusts (Windows' and macOS' stores, Linux's bundle), for S/MIME signers.
 rustls-native-certs = "0.8"
 mailcraft-store = { workspace = true }
@@ -33,7 +35,7 @@ webpki-roots = { workspace = true }
 ring = "0.17"
 # Signed updates: a release's minisign signature is Ed25519 (ring, above) over a BLAKE2b-512
 # hash; RustCrypto's BLAKE2, already in MailCraft through OpenPGP's argon2 (MIT or Apache-2.0).
-blake2 = "0.10"
+blake2 = "0.11"
 serde = { workspace = true }
 serde_json = { workspace = true }
 # WebDAV answers (CalDAV, CardDAV).

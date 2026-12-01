@@ -45,7 +45,7 @@ fn one_password_and_the_key_each_message_names() {
     own.take(entry("riley-2025.p12"), NOW).unwrap();
     assert_eq!(own.unlock("secret").len(), 2, "both share their password");
     assert!(own.unlock("wrong").is_empty());
-    let mut rng = rand_core::OsRng;
+    let mut rng = rand_core::UnwrapErr(getrandom::SysRng);
     let body = b"Content-Type: text/plain\r\n\r\nLast year.\r\n";
     let old = entry("riley-2025.p12");
     let to_old = crate::encrypt(body, std::slice::from_ref(&old.cert), crate::Cipher::Aes256Gcm, &mut rng).unwrap();

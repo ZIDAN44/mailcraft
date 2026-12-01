@@ -130,8 +130,9 @@ mod portal {
     use std::collections::HashMap;
     use std::path::Path;
 
+    use futures_lite::StreamExt as _;
     use mailcraft_ui_egui::Printed;
-    use zbus::zvariant::{OwnedValue, Value};
+    use zbus::{OwnedVariant, Variant};
 
     const PORTAL: &str = "org.freedesktop.portal.Desktop";
     const DESKTOP: &str = "/org/freedesktop/portal/desktop";
@@ -140,75 +141,89 @@ mod portal {
     /// `path` handed to the print portal, its dialog first (`ask`; without, the portal asks
     /// anyway, as it decides): on a thread of its own, as the dialog waits for the user. Where
     /// there's no session bus or no print portal, [`Printed::NotHere`].
+    ///
+    /// The thread makes the connection and asks for the portal while this one waits for the
+    /// answer: zbus 6 drives a connection inside `block_on`, so it's made, used and dropped in
+    /// the one `block_on` of the thread that prints.
     pub(super) fn print(path: &Path, title: &str, ask: bool, viewer: super::Viewer) -> Printed {
-        let Ok(conn) = zbus::blocking::connection::Builder::session().and_then(|b| b.method_timeout(std::time::Duration::from_secs(5)).build())
-        else {
-            log::info!("printing: no session bus, so no print portal");
-            return Printed::NotHere;
-        };
-        // Is there a print portal? Its version says so.
-        let version = conn.call_method(Some(PORTAL), DESKTOP, Some("org.freedesktop.DBus.Properties"), "Get", &(PRINT, "version"));
-        if let Err(e) = version {
-            log::info!("printing: no print portal ({e})");
-            return Printed::NotHere;
-        }
-        let Ok(file) = std::fs::File::open(path) else { return Printed::NotHere };
         let (title, path) = (title.to_string(), path.to_path_buf());
+        let (found, here) = std::sync::mpsc::channel();
         let job = move || {
-            if let Err(e) = run(&conn, &file, &title, ask) {
+            let printed = zbus::block_on(async {
+                let Some(conn) = portal().await else { return Ok(()) };
+                let Ok(file) = std::fs::File::open(&path) else { return Ok(()) };
+                let _ = found.send(());
+                run(&conn, &file, &title, ask).await
+            });
+            if let Err(e) = printed {
                 log::warn!("printing: the print portal failed ({e}); the PDF is opened to print from the viewer");
                 let _ = viewer(path.as_os_str());
             }
         };
         match std::thread::Builder::new().name("mailcraft-print".into()).spawn(job) {
-            Ok(_) => Printed::Asked,
-            Err(_) => Printed::NotHere,
+            // Nothing sent (no portal, no file): the sender is dropped, and it's not here.
+            Ok(_) if here.recv().is_ok() => Printed::Asked,
+            _ => Printed::NotHere,
         }
     }
 
+    /// The session bus, where it has a print portal (its version says so).
+    async fn portal() -> Option<zbus::Connection> {
+        let Ok(conn) = zbus::connection::Builder::session().method_timeout(std::time::Duration::from_secs(5)).build().await else {
+            log::info!("printing: no session bus, so no print portal");
+            return None;
+        };
+        let version = conn.call_method(Some(PORTAL), DESKTOP, Some("org.freedesktop.DBus.Properties"), "Get", &(PRINT, "version")).await;
+        if let Err(e) = version {
+            log::info!("printing: no print portal ({e})");
+            return None;
+        }
+        Some(conn)
+    }
+
     /// The dialog (`ask`), then the file to the printer with what was chosen in it.
-    fn run(conn: &zbus::blocking::Connection, file: &std::fs::File, title: &str, ask: bool) -> zbus::Result<()> {
-        let empty: HashMap<&str, Value<'_>> = HashMap::new();
+    async fn run(conn: &zbus::Connection, file: &std::fs::File, title: &str, ask: bool) -> zbus::Result<()> {
+        let empty: HashMap<&str, Variant<'_>> = HashMap::new();
         let mut token = None;
         if ask {
-            let (handle, answers) = listen(conn)?;
-            let options = HashMap::from([("handle_token", Value::from(handle))]);
-            conn.call_method(Some(PORTAL), DESKTOP, Some(PRINT), "PreparePrint", &("", title, &empty, &empty, options))?;
-            let (answer, results) = answer(answers)?;
+            let (handle, answers) = listen(conn).await?;
+            let options = HashMap::from([("handle_token", Variant::from(handle))]);
+            conn.call_method(Some(PORTAL), DESKTOP, Some(PRINT), "PreparePrint", &("", title, &empty, &empty, options)).await?;
+            let (answer, results) = answer(answers).await?;
             // 1: cancelled, 2: ended otherwise; nothing to print.
             if answer != 0 {
                 return Ok(());
             }
             token = results.get("token").and_then(|t| t.downcast_ref::<u32>().ok());
         }
-        let (handle, answers) = listen(conn)?;
-        let mut options = HashMap::from([("handle_token", Value::from(handle))]);
+        let (handle, answers) = listen(conn).await?;
+        let mut options = HashMap::from([("handle_token", Variant::from(handle))]);
         if let Some(t) = token {
-            options.insert("token", Value::U32(t));
+            options.insert("token", Variant::U32(t));
         }
-        let fd = zbus::zvariant::Fd::from(file);
-        conn.call_method(Some(PORTAL), DESKTOP, Some(PRINT), "Print", &("", title, fd, options))?;
-        let (answer, _) = answer(answers)?;
+        let fd = zbus::Fd::from(file);
+        conn.call_method(Some(PORTAL), DESKTOP, Some(PRINT), "Print", &("", title, fd, options)).await?;
+        let (answer, _) = answer(answers).await?;
         log::info!("printing: the print portal answered {answer}");
         Ok(())
     }
 
     /// A request's token, and its answer listened for: before the call, so it can't be missed
     /// (the portal's Request object, at a path made of the caller's name and the token).
-    fn listen(conn: &zbus::blocking::Connection) -> zbus::Result<(String, zbus::blocking::MessageIterator)> {
+    async fn listen(conn: &zbus::Connection) -> zbus::Result<(String, zbus::MessageStream)> {
         static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let token = format!("mailcraft{}", NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         let rule = zbus::MatchRule::builder()
             .msg_type(zbus::message::Type::Signal)
-            .interface("org.freedesktop.portal.Request")?
-            .member("Response")?
-            .path(request_path(conn, &token))?
-            .build();
-        Ok((token, zbus::blocking::MessageIterator::for_match_rule(rule, conn, Some(4))?))
+            .interface("org.freedesktop.portal.Request")
+            .member("Response")
+            .path(request_path(conn, &token))
+            .build()?;
+        Ok((token, zbus::MessageStream::for_match_rule(rule, conn, std::num::NonZeroUsize::new(4)).await?))
     }
 
     /// Where the portal puts the Request object of the call with `token`.
-    fn request_path(conn: &zbus::blocking::Connection, token: &str) -> String {
+    fn request_path(conn: &zbus::Connection, token: &str) -> String {
         let sender = conn.unique_name().map(|n| n.trim_start_matches(':').replace('.', "_")).unwrap_or_default();
         format!("{DESKTOP}/request/{sender}/{token}")
     }
@@ -219,21 +234,24 @@ mod portal {
     #[test]
     #[ignore = "opens the desktop's print dialog"]
     fn the_print_portal_answers_where_mailcraft_listens() {
-        let conn = zbus::blocking::Connection::session().expect("a session bus");
-        let (token, _answers) = listen(&conn).unwrap();
-        let empty: HashMap<&str, Value<'_>> = HashMap::new();
-        let options = HashMap::from([("handle_token", Value::from(token.clone()))]);
-        let reply = conn.call_method(Some(PORTAL), DESKTOP, Some(PRINT), "PreparePrint", &("", "MailCraft", &empty, &empty, options)).unwrap();
-        let handle: zbus::zvariant::OwnedObjectPath = reply.body().deserialize().unwrap();
-        assert_eq!(handle.as_str(), request_path(&conn, &token));
-        std::thread::sleep(std::time::Duration::from_secs(3));
-        conn.call_method(Some(PORTAL), handle.as_str(), Some("org.freedesktop.portal.Request"), "Close", &()).unwrap();
+        zbus::block_on(async {
+            let conn = zbus::Connection::session().await.expect("a session bus");
+            let (token, _answers) = listen(&conn).await.unwrap();
+            let empty: HashMap<&str, Variant<'_>> = HashMap::new();
+            let options = HashMap::from([("handle_token", Variant::from(token.clone()))]);
+            let reply =
+                conn.call_method(Some(PORTAL), DESKTOP, Some(PRINT), "PreparePrint", &("", "MailCraft", &empty, &empty, options)).await.unwrap();
+            let handle: zbus::OwnedObjectPath = reply.body().deserialize().unwrap();
+            assert_eq!(handle.as_str(), request_path(&conn, &token));
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            conn.call_method(Some(PORTAL), handle.as_str(), Some("org.freedesktop.portal.Request"), "Close", &()).await.unwrap();
+        });
     }
 
     /// The answer a request sends: 0 done, 1 cancelled, 2 otherwise; and what it says.
-    fn answer(answers: zbus::blocking::MessageIterator) -> zbus::Result<(u32, HashMap<String, OwnedValue>)> {
-        if let Some(msg) = answers.into_iter().next() {
-            return msg?.body().deserialize::<(u32, HashMap<String, OwnedValue>)>();
+    async fn answer(mut answers: zbus::MessageStream) -> zbus::Result<(u32, HashMap<String, OwnedVariant>)> {
+        if let Some(msg) = answers.next().await {
+            return msg?.body().deserialize::<(u32, HashMap<String, OwnedVariant>)>();
         }
         Err(zbus::Error::Failure("the print portal didn't answer".into()))
     }

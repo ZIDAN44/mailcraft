@@ -209,8 +209,12 @@ fn sending_with_pgp_encrypts_to_known_keys_and_self() {
     // Played as the pool does it: Ana reads it, and the signature inside holds by Riley's key.
     let riley = riley_key();
     let keys: Vec<&[u8]> = encrypt_to.iter().map(Vec::as_slice).collect();
-    let mut sig = |e: &[u8]| pgp::sign(e, &riley.secret, PGP_NOW, &mut rand_core::OsRng).map(String::into_bytes).map_err(|e| e.to_string());
-    let mut enc = |e: &[u8]| pgp::encrypt(e, &keys, None, PGP_NOW, &mut rand_core::OsRng).map(String::into_bytes).map_err(|e| e.to_string());
+    let mut sig = |e: &[u8]| {
+        pgp::sign(e, &riley.secret, PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).map(String::into_bytes).map_err(|e| e.to_string())
+    };
+    let mut enc = |e: &[u8]| {
+        pgp::encrypt(e, &keys, None, PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).map(String::into_bytes).map_err(|e| e.to_string())
+    };
     let sealed = mailcraft_mime::pgp::protect(&raw.0, Some(&mut sig), Some(&mut enc), hide_subject, "=_t").unwrap();
     assert!(String::from_utf8_lossy(&sealed).contains("Subject: [...]"));
     s.apply(Event::Protected { account: "sample".into(), id, raw: Some(Private(sealed)), error: None });
@@ -507,7 +511,7 @@ fn an_unsigned_pgp_message_cant_name_another_sender_nor_bring_their_key() {
     let (_, protected) = mailcraft_mime::smime::protect_headers(&head, &entity, true, false);
     let outside = String::from_utf8_lossy(&head).replace("From: Ana Lima <ana@posteo.example>", "From: Mallory <mallory@evil.example>");
     let riley = riley_key();
-    let armored = pgp::encrypt(&protected, &[riley.public.as_slice()], None, PGP_NOW, &mut rand_core::OsRng).unwrap();
+    let armored = pgp::encrypt(&protected, &[riley.public.as_slice()], None, PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let body = format!(
         "--enc\r\nContent-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n\r\n--enc\r\nContent-Type: application/octet-stream; name=\"encrypted.asc\"\r\n\r\n{armored}\r\n--enc--\r\n"
     );

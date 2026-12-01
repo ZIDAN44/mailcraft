@@ -30,8 +30,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }).setting("groups")
         .params(r#"{"on"?: bool}"#),
         toggle!("view.singleLine", "Single-line list", "View › Layout", single_line),
+        toggle!("view.categoryNames", "Show category names in the list", "View › Layout", category_names),
+        toggle!("view.categoryTint", "Tint messages in their category's colour", "View › Layout", category_tint),
+        toggle!("view.stripedList", "Shade every other message", "View › Layout", striped_list),
         CommandSpec::new("view.listColumns", "Columns", "View › Arrangement", list_columns).setting("list_columns").params(
-            r#"{"column"?: "importance"|"attachment"|"from"|"subject"|"received"|"size"|"categories"|"flag", "shown"?: bool (with "column"; From and Subject can't both be hidden), "width"?: number (points, with "column") | null (its own width), "resetWidths"?: true (every column its own width)} (the single-line list's)"#,
+            r#"{"column"?: "select" (the checkboxes, hidden at first)|"importance"|"attachment"|"from"|"subject"|"received"|"size"|"categories"|"flag", "shown"?: bool (with "column"; From and Subject can't both be hidden), "width"?: number (points, with "column") | null (its own width), "resetWidths"?: true (every column its own width), "order"?: [column, …] (these first, in this order, then the rest as they stand), "resetOrder"?: true (their own order)} (the single-line list's)"#,
         ),
         toggle!("view.classicRibbon", "Classic ribbon", "View › Layout", classic_ribbon),
         toggle!("view.hideRibbon", "Hide the ribbon", "View › Layout", ribbon_hidden).key("Mod+F1"),
@@ -155,6 +158,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             "File › Options › Mail",
             compose_html,
             r#"{"on"?: bool (new messages, replies and forwards go as HTML with nothing formatted too)}"#
+        ),
+        toggle!(
+            "options.signatureLine",
+            "Put a line above signatures",
+            "File › Options › Mail",
+            signature_line,
+            r#"{"on"?: bool (a signature put in starts with the `-- ` line; off, it goes in without one, as Outlook puts it)}"#
         ),
         CommandSpec::new("spelling.addWord", "Add to dictionary", "Message editor › Spelling", |s, v| {
             let word = p::req_str(v, "word")?;
@@ -546,24 +556,36 @@ fn list_columns(s: &mut Session, v: &Value) -> CmdResult {
     if p::bool(v, "resetWidths") == Some(true) {
         cols.widths.clear();
     }
-    let column =
-        match p::str(v, "column") {
-            Some(code) => Some(crate::ListColumn::from_code(code).ok_or_else(|| {
-                CmdError::Params(format!("`{code}` isn't importance, attachment, from, subject, received, size, categories or flag"))
-            })?),
-            None => None,
-        };
+    if p::bool(v, "resetOrder") == Some(true) {
+        cols.order.clear();
+    }
+    // Moved (issue #358): those named first, the rest after them as they stand.
+    if let Some(order) = v.get("order") {
+        let codes = order.as_array().ok_or_else(|| CmdError::Params("`order` is a list of columns".into()))?;
+        let mut first = Vec::with_capacity(codes.len());
+        for code in codes {
+            let c = code.as_str().and_then(crate::ListColumn::from_code).ok_or_else(|| {
+                CmdError::Params(format!(
+                    "`{code}` in `order` isn't select, importance, attachment, from, subject, received, size, categories or flag"
+                ))
+            })?;
+            first.push(c);
+        }
+        cols.reorder(&first);
+    }
+    let column = match p::str(v, "column") {
+        Some(code) => Some(crate::ListColumn::from_code(code).ok_or_else(|| {
+            CmdError::Params(format!("`{code}` isn't select, importance, attachment, from, subject, received, size, categories or flag"))
+        })?),
+        None => None,
+    };
     if column.is_none() && (v.get("shown").is_some() || v.get("width").is_some()) {
         return Err(CmdError::Params("say which `column`".into()));
     }
     if let Some(c) = column {
         if let Some(shown) = v.get("shown") {
             let shown = shown.as_bool().ok_or_else(|| CmdError::Params("`shown` is true or false".into()))?;
-            if shown {
-                cols.hidden.remove(&c);
-            } else {
-                cols.hidden.insert(c);
-            }
+            cols.show(c, shown);
             if cols.hidden.contains(&crate::ListColumn::From) && cols.hidden.contains(&crate::ListColumn::Subject) {
                 return Err(CmdError::Params("From and Subject can't both be hidden".into()));
             }
@@ -583,7 +605,8 @@ fn list_columns(s: &mut Session, v: &Value) -> CmdResult {
     let c = &s.prefs.list_columns;
     let hidden: Vec<&str> = c.hidden.iter().map(|c| c.code()).collect();
     let widths: serde_json::Map<String, Value> = c.widths.iter().map(|(c, w)| (c.code().to_string(), json!(w))).collect();
-    Ok(json!({"hidden": hidden, "widths": widths}))
+    let order: Vec<&str> = c.ordered().into_iter().map(|c| c.code()).collect();
+    Ok(json!({"hidden": hidden, "widths": widths, "order": order, "checkboxes": c.checkboxes}))
 }
 
 /// The External tag (issue #29): on or off, and the organisation's domains.

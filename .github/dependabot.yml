@@ -24,9 +24,6 @@ updates:
     #   0.3 and pkcs12 0.2, which the next one needs (p12-keystore's newer releases take cms
     #   0.3), are still release candidates; rPGP is on this one too until rpgp/rpgp#573. Drop
     #   these once those are stable.
-    # - zbus: notify-rust is on 6, but AccessKit (and its AT-SPI), the tray's ksni and the
-    #   keychain's Secret Service store are on 5, so both are built either way; the theme
-    #   watcher stays on 5 and moves with them.
     # - skrifa: the app checks a font with egui's own (0.44, held there by the egui fork), as a
     #   newer one reads files egui's doesn't and egui stops on; it moves with the fork, by hand.
     #   Dependabot can't hold one crate's skrifa alone, so ui-egui's and print's move by hand too.
@@ -69,8 +66,6 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "x509-cert"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      - dependency-name: "zbus"
-        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "Build"
 

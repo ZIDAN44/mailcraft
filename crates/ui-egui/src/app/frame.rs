@@ -370,7 +370,13 @@ impl MailApp {
         if ctx.options(|o| o.zoom_with_keyboard) {
             ctx.options_mut(|o| o.zoom_with_keyboard = false);
         }
-        let zoom = f32::from(self.session.prefs.text_size) / 100.0;
+        // Over the system's own text size (issue #306), within what the window can be laid out at
+        // (the system's 3 times and MailCraft's 2 would be 6).
+        let zoom = (f32::from(self.session.prefs.text_size) / 100.0 * self.services.text_scale()).clamp(0.5, 4.0);
+        if let Some(font) = self.services.take_ui_font() {
+            self.install_fonts(&ctx, font);
+            ctx.request_repaint();
+        }
         if ctx.zoom_factor() != zoom {
             ctx.set_zoom_factor(zoom);
         }
@@ -691,6 +697,8 @@ impl MailApp {
             super::caption::resize_zones(ui);
         }
         self.toasts(&ctx);
+        // Cut, Copy and Paste on a right-click in the window's text boxes, its dialogs' too.
+        super::text_box_menu(&ctx);
         self.activity_panel(&ctx);
         // Commands AI agents asked to run, waiting for the user (issue #255).
         self.agents_asking_window(&ctx);

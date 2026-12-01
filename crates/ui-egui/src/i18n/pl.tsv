@@ -398,6 +398,10 @@
 	Checking with the server…	Sprawdzanie na serwerze…
 	Compact list	Lista kompaktowa
 	Single-line list	Lista jednowierszowa
+	Show category names in the list	Pokazuj nazwy kategorii na liście
+	Tint messages in their category's colour	Barw wiadomości kolorem ich kategorii
+	The first category's, when a message has several	Kolorem pierwszej kategorii, gdy wiadomość ma kilka
+	Shade every other message	Cieniuj co drugą wiadomość
 	One line a message: the sender, the subject and the time	Jeden wiersz na wiadomość: nadawca, temat i godzina
 	Don't send automatic replies	Nie wysyłaj odpowiedzi automatycznych
 	Empty	Opróżnij
@@ -1336,6 +1340,9 @@ date	December	grudnia
 	The top bar in the panes' colours instead of the accent colour	Górny pasek w kolorach okienek zamiast koloru akcentu
 	Type a name to search your organisation's directory.	Wpisz nazwę, aby przeszukać katalog organizacji.
 	User-Agent (optional)	User-Agent (opcjonalnie)
+	Root folder path (optional)	Ścieżka folderu głównego (opcjonalnie)
+	Left empty: found by itself	Puste: znajdowany sam
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Tylko jeśli twoje foldery pokazują się w Skrzynce odbiorczej: folder, w którym serwer je trzyma, na przykład INBOX.
 	Violet	Fioletowy
 	Allow searching the directory…	Zezwól na przeszukiwanie katalogu…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft zapyta w przeglądarce; logowanie do poczty pozostanie bez zmian
@@ -2275,6 +2282,8 @@ count	occurrences	wystąpieniach
 	Nothing's going on in the background	W tle nic się nie dzieje
 	Compose messages in HTML	Twórz wiadomości w formacie HTML
 	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	Wiadomości są wysyłane jako HTML nawet bez formatowania, więc podpis dodawany przez serwer poczty zachowuje formatowanie.
+	Put a line above signatures	Linia nad podpisami
+	Signatures start with the “-- ” line that tells mail programs where one begins.	Podpisy zaczynają się od wiersza „-- ”, po którym programy pocztowe poznają, gdzie zaczyna się podpis.
 	Play a sound	Odtwarzaj dźwięk
 	The system's new mail sound, which its sound settings can change	Dźwięk nowej poczty z systemu, który można zmienić w ustawieniach dźwięku
 	It says inside that it's from {claimed}, but no signature confirms that.	Wewnątrz podaje, że pochodzi od {claimed}, ale żaden podpis tego nie potwierdza.
@@ -2356,3 +2365,23 @@ count	occurrences	wystąpieniach
 	Add web page	Dodaj stronę internetową
 	Add IM address	Dodaj adres komunikatora
 	Web and IM	Strony i komunikatory
+	{key}, waiting for the next key	{key}, czekanie na następny klawisz
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Nie udało się odczytać twoich skrótów klawiaturowych z {file}, więc działają skróty MailCraft: {error}
+	Some keys in {file} were left out: {keys}	Niektóre klawisze w {file} zostały pominięte: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Spacja
+	Services	Usługi
+	Hide MailCraft	Ukryj MailCraft
+	Hide others	Ukryj pozostałe
+	Quit MailCraft	Zakończ MailCraft
+	Redo	Ponów
+	Move left	Przenieś w lewo
+	Move right	Przenieś w prawo
+	Reset column order	Przywróć kolejność kolumn
+	Checkboxes	Pola wyboru
+	Select this message	Zaznacz tę wiadomość
+	Select none	Odznacz wszystko

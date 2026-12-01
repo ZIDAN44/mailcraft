@@ -17,8 +17,8 @@ fn pem(name: &str) -> Vec<u8> {
     der
 }
 
-fn rng() -> rand_core::OsRng {
-    rand_core::OsRng
+fn rng() -> rand_core::UnwrapErr<getrandom::SysRng> {
+    rand_core::UnwrapErr(getrandom::SysRng)
 }
 
 fn riley() -> Identity {
@@ -325,7 +325,7 @@ fn carrying(sig: &[u8], certs: &[Vec<u8>]) -> Vec<u8> {
     use der::{Decode as _, Encode as _};
     let ci = ::cms::content_info::ContentInfo::from_der(sig).unwrap();
     let sd: ::cms::signed_data::SignedData = ci.content.decode_as().unwrap();
-    let set = der::Any::new(der::Tag::ContextSpecific { constructed: true, number: der::TagNumber::N0 }, certs.concat()).unwrap();
+    let set = der::Any::new(der::Tag::ContextSpecific { constructed: true, number: der::TagNumber(0) }, certs.concat()).unwrap();
     let inner = [
         sd.version.to_der().unwrap(),
         sd.digest_algorithms.to_der().unwrap(),
@@ -336,6 +336,22 @@ fn carrying(sig: &[u8], certs: &[Vec<u8>]) -> Vec<u8> {
     .concat();
     let content = der::Any::new(der::Tag::Sequence, inner).unwrap();
     ::cms::content_info::ContentInfo { content_type: ci.content_type, content }.to_der().unwrap()
+}
+
+/// A `TBSCertificate` (RFC 5280 §4.1) to write, as `x509-cert` writes its own (whose fields it
+/// keeps to itself).
+#[derive(der::Sequence)]
+struct Tbs {
+    #[asn1(context_specific = "0", tag_mode = "EXPLICIT")]
+    version: x509_cert::Version,
+    serial_number: x509_cert::serial_number::SerialNumber,
+    signature: spki::AlgorithmIdentifierOwned,
+    issuer: x509_cert::name::Name,
+    validity: x509_cert::time::Validity,
+    subject: x509_cert::name::Name,
+    subject_public_key_info: spki::SubjectPublicKeyInfoOwned,
+    #[asn1(context_specific = "3", tag_mode = "EXPLICIT", optional = "true")]
+    extensions: Option<Vec<x509_cert::ext::Extension>>,
 }
 
 /// Riley's certificate issued again by a CA of its own (P-256), its extensions written with
@@ -355,27 +371,28 @@ struct SpeltOut {
 
 fn spelt_out() -> SpeltOut {
     use der::{Decode as _, Encode as _};
+    use p256::elliptic_curve::Generate as _;
     use x509_cert::ext::pkix::BasicConstraints;
     let riley = riley();
-    let ca_key = p256::ecdsa::SigningKey::random(&mut rng());
+    let ca_key = p256::ecdsa::SigningKey::generate_from_rng(&mut rng());
     let ca_alg = spki::AlgorithmIdentifierOwned { oid: oids::ECDSA_WITH_SHA256, parameters: None };
     let ca_name: x509_cert::name::Name = "CN=Spelt Out CA".parse().unwrap();
-    let leaf = x509_cert::Certificate::from_der(&riley.chain[0]).unwrap().tbs_certificate;
+    let leaf = x509_cert::Certificate::from_der(&riley.chain[0]).unwrap();
+    let leaf = leaf.tbs_certificate();
+    assert!(leaf.issuer_unique_id().is_none() && leaf.subject_unique_id().is_none(), "what `Tbs` doesn't write");
     let ca_spki = spki::SubjectPublicKeyInfoOwned {
         algorithm: spki::AlgorithmIdentifierOwned { oid: oids::EC_PUBLIC_KEY, parameters: Some(der::Any::encode_from(&oids::P256).unwrap()) },
-        subject_public_key: der::asn1::BitString::from_bytes(ca_key.verifying_key().to_encoded_point(false).as_bytes()).unwrap(),
+        subject_public_key: der::asn1::BitString::from_bytes(ca_key.verifying_key().to_sec1_point(false).as_bytes()).unwrap(),
     };
     let basic = BasicConstraints { ca: true, path_len_constraint: None }.to_der().unwrap();
-    let ca_tbs = x509_cert::TbsCertificate {
+    let ca_tbs = Tbs {
         version: x509_cert::Version::V3,
         serial_number: x509_cert::serial_number::SerialNumber::new(&[1]).unwrap(),
         signature: ca_alg.clone(),
         issuer: ca_name.clone(),
-        validity: leaf.validity,
+        validity: *leaf.validity(),
         subject: ca_name.clone(),
         subject_public_key_info: ca_spki,
-        issuer_unique_id: None,
-        subject_unique_id: None,
         extensions: Some(vec![x509_cert::ext::Extension {
             extn_id: oids::BASIC_CONSTRAINTS,
             critical: true,
@@ -385,9 +402,18 @@ fn spelt_out() -> SpeltOut {
     let ca = issued_over(&ca_tbs.to_der().unwrap(), &ca_key);
     // Riley's, issued by the CA (its authority key identifier, the old CA's, left out).
     let extensions: Vec<_> =
-        leaf.extensions.clone().unwrap().into_iter().filter(|e| e.extn_id != der::asn1::ObjectIdentifier::new_unwrap("2.5.29.35")).collect();
+        leaf.extensions().unwrap().clone().into_iter().filter(|e| e.extn_id != der::asn1::ObjectIdentifier::new_unwrap("2.5.29.35")).collect();
     assert!(extensions.iter().any(|e| !e.critical));
-    let tbs = x509_cert::TbsCertificate { signature: ca_alg, issuer: ca_name, extensions: None, ..leaf };
+    let tbs = Tbs {
+        version: leaf.version(),
+        serial_number: leaf.serial_number().clone(),
+        signature: ca_alg,
+        issuer: ca_name,
+        validity: *leaf.validity(),
+        subject: leaf.subject().clone(),
+        subject_public_key_info: leaf.subject_public_key_info().clone(),
+        extensions: None,
+    };
     let fields = der::Any::from_der(&tbs.to_der().unwrap()).unwrap().value().to_vec();
     let spelt: Vec<u8> = extensions
         .iter()
@@ -398,7 +424,7 @@ fn spelt_out() -> SpeltOut {
         })
         .collect();
     let spelt = der::Any::new(der::Tag::Sequence, spelt).unwrap().to_der().unwrap();
-    let spelt = der::Any::new(der::Tag::ContextSpecific { constructed: true, number: der::TagNumber::N3 }, spelt).unwrap().to_der().unwrap();
+    let spelt = der::Any::new(der::Tag::ContextSpecific { constructed: true, number: der::TagNumber(3) }, spelt).unwrap().to_der().unwrap();
     let tbs_as_written = der::Any::new(der::Tag::Sequence, [fields, spelt].concat()).unwrap().to_der().unwrap();
     let as_written = issued_over(&tbs_as_written, &ca_key);
     let written_again = x509_cert::Certificate::from_der(&as_written).unwrap().to_der().unwrap();
@@ -441,7 +467,7 @@ fn a_certificate_is_checked_as_it_came() {
     assert_eq!(cert::signed_part(&as_written), Some(&tbs_as_written[..]));
     let der_tbs = cert::signed_part(&written_again).unwrap();
     assert_ne!(der_tbs, &tbs_as_written[..]);
-    let over_der = x509_cert::Certificate::from_der(&issued_over(der_tbs, &ca_key)).unwrap().signature;
+    let over_der = x509_cert::Certificate::from_der(&issued_over(der_tbs, &ca_key)).unwrap().signature().clone();
     let mut changed = with_signature(&tbs_as_written, &over_der);
     let (signed, _) = verify(&carrying(&sig, &[changed.clone(), ca.clone()]), Some(BODY)).unwrap();
     assert_eq!(signed.signer, changed);

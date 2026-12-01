@@ -27,7 +27,28 @@ use row::{RowOf, message_row};
 pub(crate) struct ListRows {
     key: (u64, u32, u32),
     tops: Vec<f32>,
+    /// The rows shaded when every other message is ([`banded`]).
+    odd: Vec<bool>,
     total: f32,
+}
+
+/// Which rows are at an odd place among the messages under their heading (each heading's first
+/// message is plain), or among all the messages when the headings aren't shown (`headings`).
+fn banded(rows: &[Row], headings: bool) -> Vec<bool> {
+    let mut place = 0usize;
+    rows.iter()
+        .map(|r| match r {
+            Row::Message { .. } => {
+                place += 1;
+                place.is_multiple_of(2)
+            }
+            Row::Header(_) | Row::Group(_) if headings => {
+                place = 0;
+                false
+            }
+            _ => false,
+        })
+        .collect()
 }
 
 /// What a dragged row carries: the selection goes where it's dropped (the row is selected as
@@ -388,10 +409,10 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
                 Row::Message { .. } => mh,
             };
         }
-        st.list_rows = Some(ListRows { key, tops, total: y });
+        st.list_rows = Some(ListRows { key, tops, odd: banded(rows, s.prefs.groups), total: y });
     }
     let Some(cached) = st.list_rows.take() else { return };
-    let ListRows { tops, total, .. } = &cached;
+    let ListRows { tops, odd, total, .. } = &cached;
     let (tops, total) = (tops.as_slice(), *total);
     if rows.is_empty() {
         ui.vertical_centered(|ui| {
@@ -506,6 +527,8 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
                         several_folders,
                         tab_stop: tab_stop == Some(&m.key),
                         cols,
+                        // By its place under its heading, so a row keeps its shade as the list scrolls.
+                        shaded: s.prefs.striped_list && odd.get(i).copied().unwrap_or(false),
                     };
                     let resp = message_row(s, &t, ui, of, acts);
                     if tab_stop == Some(&m.key) {
@@ -636,6 +659,17 @@ pub(crate) fn arrange_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every other message shaded (#351): the first under each heading is plain, so a heading
+    /// doesn't put two plain or two shaded messages together; without headings shown, the
+    /// messages alternate straight through.
+    #[test]
+    fn each_headings_first_message_is_plain() {
+        let m = || Row::Message { index: 0, count: 1, unread: 0 };
+        let rows = [Row::Header("Today"), m(), Row::Header("Yesterday"), m(), m(), Row::Header("Older"), Row::Folded { count: 2, unread: 0 }];
+        assert_eq!(banded(&rows, true), [false, false, false, false, true, false, false]);
+        assert_eq!(banded(&rows, false), [false, false, false, true, false, false, false]);
+    }
 
     /// The owner's report: in a narrow list "Has files", then "Flagged", wrapped onto a second
     /// line. Those that don't fit go into the "⋯" menu instead, in order; the chosen one stays.

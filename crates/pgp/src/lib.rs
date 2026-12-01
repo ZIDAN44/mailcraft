@@ -26,6 +26,7 @@ mod armor;
 pub mod autocrypt;
 mod keys;
 mod message;
+mod rng;
 
 pub use armor::{Inline, inline};
 #[cfg(test)]

@@ -222,3 +222,24 @@ fn a_message_being_written_is_flagged_to_follow_up() {
     pick(&ctx, &mut a, "Clear flag");
     assert_eq!(follow_up(&a), None);
 }
+
+/// The text's right-click menu says its keys in the interface's language (Strg+X in German), as
+/// PdfCraft's menus do; they were English in every language.
+#[test]
+fn the_text_menus_keys_are_in_the_interfaces_language() {
+    let size = egui::vec2(1280.0, 800.0);
+    let _german = crate::tests::windows::layout::Dressed::new(size, "de");
+    let (mut a, _) = app("text-menu-keys");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"body": "Hello"}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let body = crate::rich_edit::body_id(a.session.compose.as_ref().unwrap());
+    let at = ctx.read_response(body).map(|r| r.rect.center()).expect("the message's text");
+    click_at(&ctx, &mut a, at, egui::PointerButton::Secondary, Modifiers::NONE);
+    let texts = drawn(&ctx, &mut a, size);
+    assert!(has(&texts, "Strg+X") && has(&texts, "Strg+V"), "{texts:?}");
+}

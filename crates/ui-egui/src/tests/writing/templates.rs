@@ -114,3 +114,23 @@ fn an_organisations_templates_are_listed_not_edited() {
     (f.title, f.compose.body) = ("data protection".into(), "Mine".into());
     assert!(f.title_problem().is_some_and(|p| p.contains("Another template")));
 }
+
+/// A click in My templates' menu on none of its items (between its two parts, where its scroll
+/// bar's track also is) leaves it open: it closed on any click inside it, as FigCraft found.
+#[test]
+fn a_click_inside_my_templates_choosing_nothing_keeps_it_open() {
+    let size = egui::vec2(2600.0, 1000.0);
+    // Wide enough for My templates to be a button of its own on the message's ribbon.
+    let _wide = crate::tests::windows::layout::Dressed::new(size, "");
+    let (mut a, ctx) = writing("templates-stay-open");
+    click_named(&ctx, &mut a, "My templates");
+    frame(&ctx, &mut a, vec![]);
+    let nodes = named(&ctx, &mut a, size);
+    let rect = |name: &str| nodes.iter().find(|n| n.name() == Some(name)).and_then(|n| n.rect);
+    let last = rect("Directions").expect("the menu is open");
+    let next = rect("New template…").expect("its second part");
+    click(&ctx, &mut a, egui::pos2(last.center().x, (last.bottom() + next.top()) / 2.0));
+    frame(&ctx, &mut a, vec![]);
+    let open = named(&ctx, &mut a, size).iter().any(|n| n.name() == Some("Directions") && n.rect.is_some());
+    assert!(open, "still open");
+}

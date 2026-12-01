@@ -122,11 +122,12 @@ fn failed(id: &str, e: String) -> Event {
 
 /// `raw` signed and/or encrypted with `me`, as [`Job::Protect`] asks.
 fn protect(raw: &[u8], me: &smime::Identity, sign: bool, encrypt_to: &[Vec<u8>], gcm: bool, hide_subject: bool) -> Result<Vec<u8>, String> {
-    use rand_core::RngCore as _;
-    let boundary = format!("=_mcs{:016x}", rand_core::OsRng.next_u64());
-    let mut sign_with = |entity: &[u8]| smime::sign(entity, me, now(), &mut rand_core::OsRng).map_err(|e| e.to_string());
+    use rand_core::Rng as _;
+    let boundary = format!("=_mcs{:016x}", rand_core::UnwrapErr(getrandom::SysRng).next_u64());
+    let mut sign_with = |entity: &[u8]| smime::sign(entity, me, now(), &mut rand_core::UnwrapErr(getrandom::SysRng)).map_err(|e| e.to_string());
     let cipher = if gcm { smime::Cipher::Aes256Gcm } else { smime::Cipher::Aes256Cbc };
-    let mut encrypt_with = |entity: &[u8]| smime::encrypt(entity, encrypt_to, cipher, &mut rand_core::OsRng).map_err(|e| e.to_string());
+    let mut encrypt_with =
+        |entity: &[u8]| smime::encrypt(entity, encrypt_to, cipher, &mut rand_core::UnwrapErr(getrandom::SysRng)).map_err(|e| e.to_string());
     let signer: Option<mime::smime::Crypto<'_>> = if sign { Some(&mut sign_with) } else { None };
     let encrypter: Option<mime::smime::Crypto<'_>> = if encrypt_to.is_empty() { None } else { Some(&mut encrypt_with) };
     mime::smime::protect(raw, signer, encrypter, gcm, hide_subject, &boundary)
@@ -142,7 +143,7 @@ fn decrypt(sh: &Rcs, id: &str, cms: &[u8]) -> Result<(Vec<u8>, bool), String> {
         None => sh.borrow().smime.get(id).and_then(|ids| ids.iter().find(|i| smime::addressed_to(cms, i.certificate())).cloned()),
     };
     match (me, entry) {
-        (Some(me), _) => smime::decrypt(cms, &me, &mut rand_core::OsRng).map_err(|e| e.to_string()),
+        (Some(me), _) => smime::decrypt(cms, &me, &mut rand_core::UnwrapErr(getrandom::SysRng)).map_err(|e| e.to_string()),
         (None, Some(e)) if own.current.as_ref() == Some(&e) => Err(LOCKED.into()),
         (None, Some(e)) => {
             let until = smime::cert::info(&e.cert).map(|i| mailcraft_engine::model::dates::day_label(i.not_after.div_euclid(86_400))).unwrap_or_default();
