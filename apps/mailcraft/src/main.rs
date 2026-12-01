@@ -258,15 +258,24 @@ impl App {
         }
         // The lines logged are written on the log's thread: written before MailCraft ends.
         log::logger().flush();
-        // macOS: end here, before eframe tears the window down. AccessKit's macOS adapter
-        // subclasses the window's content view and puts its class back on teardown; AppKit's
-        // Touch Bar support observes that view, so in the next display cycle it throws ("not
-        // registered") and quitting ends in a crash report (DeckCraft and GridCraft found). Every
-        // way of quitting comes here, and nothing after it is needed: the window's state is
+        // Every way of quitting comes here, and nothing after it is needed: the window's state is
         // saved, the log written and the data files keep what they committed.
-        #[cfg(target_os = "macos")]
-        std::process::exit(0);
+        if ends_before_teardown(cfg!(target_os = "macos"), self.lost.as_ref().is_some_and(graphics::LostWatch::lost)) {
+            std::process::exit(0);
+        }
     }
+}
+
+/// Whether MailCraft ends as it closes, before eframe tears the window down:
+/// - on a Mac: AccessKit's macOS adapter subclasses the window's content view and puts its class
+///   back on teardown; AppKit's Touch Bar support observes that view, so in the next display cycle
+///   it throws ("not registered") and quitting ended in a crash report (DeckCraft and GridCraft
+///   found);
+/// - once the graphics device was lost: wgpu's Vulkan backend panics tearing down the swapchain
+///   of a lost device (gfx-rs/wgpu#9277), and the close after a lost device ended in "the window
+///   couldn't open" (as VectorCraft found, 0b3cf56b8).
+fn ends_before_teardown(mac: bool, device_lost: bool) -> bool {
+    mac || device_lost
 }
 
 /// How recently handed to another app a file is kept as MailCraft closes: one handed a moment ago
@@ -666,6 +675,15 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
 mod tests {
     use super::*;
     use desktop::video;
+
+    /// MailCraft ends before the window is torn down on a Mac, and anywhere once the graphics
+    /// device was lost; otherwise eframe closes it.
+    #[test]
+    fn it_ends_before_teardown_on_a_mac_or_a_lost_device() {
+        assert!(!ends_before_teardown(false, false));
+        assert!(ends_before_teardown(true, false));
+        assert!(ends_before_teardown(false, true), "a lost device's swapchain panics as it's torn down");
+    }
 
     /// eframe is used without its default features, and copy and paste are one of them since
     /// 0.37: the app had no clipboard (nothing pasted anywhere) until it was named.

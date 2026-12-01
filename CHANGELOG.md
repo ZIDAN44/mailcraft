@@ -59,6 +59,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 
 ### Fixed
 
+- Closing MailCraft after the graphics device stopped (a driver reset) ends it cleanly; it said the window couldn't open.
 - An AI agent's picture of the window comes at once while MailCraft sits idle; it waited for the window's next idle frame, up to 20 seconds.
 - Screen readers name the Archive dialog's folder, age and unit by the words beside them; they were read by their value alone.
 - My templates and a meeting's Rooms list stay open when their scroll bar is clicked; a choice, or a click outside them, closes them.
