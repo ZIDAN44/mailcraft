@@ -59,6 +59,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 
 ### Fixed
 
+- Screen readers say whether a drop-down's list is open or closed.
 - Shortcut keys in menus are written in the interface's language (Strg+X in German, Ctrl+Maj+1 in French).
 - The Windows installer refuses a per-user install (`ALLUSERS=""`) before writing anything: MailCraft installs for everyone on the computer.
 - Closing MailCraft after the graphics device stopped (a driver reset) ends it cleanly; it said the window couldn't open.

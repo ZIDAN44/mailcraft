@@ -19,7 +19,11 @@ pub(crate) fn keys<T: PartialEq + Clone>(ui: &Ui, resp: &Response, v: &mut T, ch
     let focused = ctx.memory(|m| m.focused());
     // Where the keyboard was in the open list, kept until the list closes.
     let in_list = id.with("keyboard in the list");
-    if egui::Popup::is_id_open(ctx, list) {
+    // Said to a screen reader: its list open or closed (egui's ComboBox says neither), as
+    // LightCraft's drop-downs say it (8a046450).
+    let open = egui::Popup::is_id_open(ctx, list);
+    ctx.accesskit_node_builder(id, |node| node.set_expanded(open));
+    if open {
         let item = focused.filter(|f| *f != id);
         // A choice picked with the keyboard (the list's contents, drawn before this, took the
         // press as a click on it).
