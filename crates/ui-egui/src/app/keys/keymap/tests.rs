@@ -61,6 +61,13 @@ fn a_key_beginning_two_keys_does_nothing_alone() {
     assert_eq!(left_out, [("G".to_string(), "it begins two keys too")]);
 }
 
+/// A file saved with a byte order mark, as Notepad and PowerShell 5.1 save one, is read.
+#[test]
+fn a_file_with_a_byte_order_mark_is_read() {
+    let (map, left_out) = parse("\u{feff}{\"j\": \"list.next\"}");
+    assert_eq!((map.key("J"), left_out.len()), (Some(&Bound::Run { id: "list.next", params: None }), 0));
+}
+
 /// A file that isn't an object of keys is an error (said, and MailCraft's keys kept).
 #[test]
 fn a_file_that_isnt_keys_is_an_error() {

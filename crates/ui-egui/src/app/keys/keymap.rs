@@ -76,6 +76,9 @@ impl Keymap {
     /// The file's text: its keys, and those left out with why; an error when it isn't a JSON
     /// object of keys.
     pub(crate) fn parse(text: &str, reg: &Registry) -> Result<(Keymap, Vec<(String, &'static str)>), String> {
+        // A file saved with a byte order mark (Notepad's "UTF-8 with BOM", PowerShell 5.1's
+        // `Out-File`) is read as without one; serde_json refused it whole (as SoundCraft found).
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let Value::Object(entries) = serde_json::from_str::<Value>(text).map_err(|e| e.to_string())? else {
             return Err("it isn't a JSON object of keys and commands".into());
         };
