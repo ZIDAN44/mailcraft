@@ -96,6 +96,29 @@ pub fn sync_folder_as<S: Read + Write>(
     opts: &SyncOptions,
     seen: u64,
 ) -> Result<SyncReport> {
+    let listed = list_folder_as(c, store, account, folder, opts, seen)?;
+    finish_folder_as(c, store, account, folder, listed, opts, seen)
+}
+
+/// A folder's list read from the server and saved: what [`finish_folder_as`] goes on from.
+pub struct Listed {
+    /// What changed in the list.
+    pub report: SyncReport,
+    st: FolderState,
+    exists: u32,
+}
+
+/// [`sync_folder_as`]'s first part: the folder's list brought up to date and saved, which the
+/// window can show from here on (issue #357: a new message showed only once the folder's newest
+/// messages were downloaded, as many as 40 of up to 2 MB each, and its unread mail counted).
+pub fn list_folder_as<S: Read + Write>(
+    c: &mut Client<S>,
+    store: &Store,
+    account: &str,
+    folder: &str,
+    opts: &SyncOptions,
+    seen: u64,
+) -> Result<Listed> {
     let mut st = store.load_folder(account, folder)?;
     // The cached UIDs' range: what's asked of the server about the cache.
     let (mut known_min, mut known_max) = uid_range(&st);
@@ -126,7 +149,7 @@ pub fn sync_folder_as<S: Read + Write>(
         // 3 + 4 from what the server just said.
         apply_flag_changes(&mut st, changed, &mut report);
         drop_gone(store, (account, seen), &mut st, |uid| !vanished.iter().any(|r| r.contains(&uid)), &mut report)?;
-        new_mail(c, &mut st, account, folder, known_max, &mut report)?;
+        new_mail(c, &mut st, account, folder, known_max, info.uid_next, &mut report)?;
         keep_more(c, &mut st, account, folder, opts.window, &mut report)?;
     } else {
         // 3 + 4: changes to what we have (before adding new mail, so only cached UIDs are asked).
@@ -155,7 +178,7 @@ pub fn sync_folder_as<S: Read + Write>(
             fetch_headers(c, &mut st, account, folder, &first, &mut report)?;
             st.window = opts.window;
         } else {
-            new_mail(c, &mut st, account, folder, known_max, &mut report)?;
+            new_mail(c, &mut st, account, folder, known_max, info.uid_next, &mut report)?;
             keep_more(c, &mut st, account, folder, opts.window, &mut report)?;
         }
     }
@@ -165,12 +188,26 @@ pub fn sync_folder_as<S: Read + Write>(
     st.uid_next = if info.uid_next > 0 { info.uid_next } else { max_uid.saturating_add(1) };
     st.highest_modseq = info.highest_modseq;
     if_kept(store, account, seen, || store.save_folder(account, folder, &st))?;
+    Ok(Listed { report, st, exists: info.exists })
+}
 
+/// [`sync_folder_as`]'s second part, after [`list_folder_as`]: the newest sources downloaded
+/// ahead, and the folder's mail counted.
+pub fn finish_folder_as<S: Read + Write>(
+    c: &mut Client<S>,
+    store: &Store,
+    account: &str,
+    folder: &str,
+    listed: Listed,
+    opts: &SyncOptions,
+    seen: u64,
+) -> Result<SyncReport> {
+    let Listed { mut report, mut st, exists } = listed;
     // 5: prefetch the newest sources (in small batches, saving as we go).
     report.fetched = prefetch(c, store, account, folder, &mut st, opts, seen)?;
 
-    report.total = info.exists;
-    report.unread = if info.exists == 0 { 0 } else { u32::try_from(c.uid_search("UNSEEN")?.len()).unwrap_or(u32::MAX) };
+    report.total = exists;
+    report.unread = if exists == 0 { 0 } else { u32::try_from(c.uid_search("UNSEEN")?.len()).unwrap_or(u32::MAX) };
     Ok(report)
 }
 
@@ -480,8 +517,15 @@ fn new_mail<S: Read + Write>(
     account: &str,
     folder: &str,
     known_max: u32,
+    server_next: u32,
     report: &mut SyncReport,
 ) -> Result<()> {
+    // Nothing new since the last sync: a folder's UIDNEXT grows with every message that comes
+    // (RFC 3501 §2.3.1.1), so the search for new mail, a round trip per folder at each sync, is
+    // left out (issue #357). A server that gives none is asked.
+    if server_next > 0 && st.uid_next == server_next {
+        return Ok(());
+    }
     let from = st.uid_next.max(known_max.saturating_add(1)).max(1);
     // `n:*` always returns at least the last message (RFC 3501 §6.4.8): filter.
     let uids: Vec<u32> = c.uid_search(&format!("UID {from}:*"))?.into_iter().filter(|u| *u >= from).collect();
