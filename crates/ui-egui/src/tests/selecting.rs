@@ -513,3 +513,27 @@ fn keys_of_ones_own_run_their_commands() {
     }
     assert!(matches!(a.session.view, mailcraft_engine::View::Unified { .. }), "{:?}", a.session.view);
 }
+
+/// A key of one's own with Shift on punctuation: `Ctrl+Shift+/` is pressed as the system sends
+/// it, the key typing `?` where `/` is (as SoundCraft found), and its command runs; Shift and
+/// a key that names a shortcut as typed keeps that one.
+#[test]
+fn a_shifted_punctuation_key_of_ones_own_runs() {
+    let dir = scratch("own-shifted-keys");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("keymap.json"), r#"{"ctrl+shift+/": "list.prev"}"#).unwrap();
+    let store = scratch_store(Store::open(&dir).unwrap());
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let s = Session::open(Some(store), Clock::new(NOW, 0));
+    let mut a = MailApp::new(s, Box::new(NullBackend), Box::new(NullServices(NOW)));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![key(Key::Home, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![key(Key::ArrowDown, Modifiers::NONE)]);
+    let keys = a.session.row_keys();
+    assert_eq!(a.session.focus.as_ref(), Some(&keys[1]));
+    let shifted = Modifiers::COMMAND | Modifiers::SHIFT;
+    let typed = Event::Key { key: Key::Questionmark, physical_key: Some(Key::Slash), pressed: true, repeat: false, modifiers: shifted };
+    frame(&ctx, &mut a, vec![typed]);
+    assert_eq!(a.session.focus.as_ref(), Some(&keys[0]), "Ctrl+Shift+/ went up");
+}

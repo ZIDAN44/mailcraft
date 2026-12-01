@@ -36,7 +36,8 @@ impl MailApp {
         let reg = self.session.registry();
         let now = ctx.input(|i| i.time);
         let keymap = &self.ui.keymap;
-        let runs = runs(|c| step_of(&reg, keymap, c), pressed(ctx));
+        let known = |c: &str| keymap.key(c).is_some() || keymap.in_pair(c) || reg.by_shortcut(c).is_some();
+        let runs = runs(|c| step_of(&reg, keymap, c), pressed(ctx, known));
         for (key, m, combo, n) in runs {
             if self.key_taken(ctx, key, m, &combo, keyboard) {
                 self.ui.second_key = None;
@@ -289,7 +290,7 @@ impl MailApp {
 }
 
 /// The keys pressed this frame, with their modifiers.
-fn pressed(ctx: &egui::Context) -> Vec<(Key, egui::Modifiers)> {
+fn pressed(ctx: &egui::Context, known: impl Fn(&str) -> bool) -> Vec<(Key, egui::Modifiers)> {
     ctx.input(|i| {
         i.events
             .iter()
@@ -303,12 +304,39 @@ fn pressed(ctx: &egui::Context) -> Vec<(Key, egui::Modifiers)> {
                             Key::Num0 | Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4 | Key::Num5 | Key::Num6 | Key::Num7 | Key::Num8 | Key::Num9
                         )
                     });
-                    Some((digit.unwrap_or(*key), *modifiers))
+                    // A punctuation key with Shift is the character it types (Ctrl+Shift+/ comes
+                    // as `?`): where that names no shortcut, the key where it is (`Ctrl+Shift+/` in
+                    // keymap.json), as SoundCraft matches it. One that names one keeps it.
+                    let key = digit.unwrap_or(*key);
+                    let placed = physical_key.filter(|p| modifiers.shift && *p != key && punctuation(*p));
+                    let key = match placed {
+                        Some(p) if !known(&combo_of(key, *modifiers)) && known(&combo_of(p, *modifiers)) => p,
+                        _ => key,
+                    };
+                    Some((key, *modifiers))
                 }
                 _ => None,
             })
             .collect()
     })
+}
+
+/// The keys that type punctuation, where Shift types another character on them.
+fn punctuation(k: Key) -> bool {
+    matches!(
+        k,
+        Key::Slash
+            | Key::Backslash
+            | Key::Comma
+            | Key::Period
+            | Key::Semicolon
+            | Key::Quote
+            | Key::OpenBracket
+            | Key::CloseBracket
+            | Key::Minus
+            | Key::Equals
+            | Key::Backtick
+    )
 }
 
 /// The keys pressed, each with its shortcut and how many times in a row it goes. A key held
