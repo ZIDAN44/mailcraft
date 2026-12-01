@@ -7,7 +7,8 @@
 //! from mail, so sizes, counts and nesting are capped and nothing can panic.
 //!
 //! OpenDocument files (`.odt`, `.ods`, `.odp`) are zip archives of XML too, and preview the same
-//! way: `office/odf.rs` reads them with the same zip reader and tag scanner.
+//! way: `office/odf.rs` opens their package with `craft-odf` (the Craft apps' shared reader of
+//! it, its manifest and encryption) and reads the parts with the same tag scanner.
 
 use std::borrow::Cow;
 use std::io::Read;
@@ -93,14 +94,13 @@ pub fn preview(name: &str, mime: &str, data: &[u8]) -> Option<Preview> {
     if data.len() > MAX_FILE {
         return None;
     }
-    let zip = Zip::new(data)?;
     match kind(name, mime)? {
-        Kind::Word => document(&String::from_utf8_lossy(&zip.read("word/document.xml")?)),
-        Kind::Excel => workbook(&zip),
-        Kind::PowerPoint => slides(&zip),
-        Kind::OpenDocumentText => odf::text(&zip),
-        Kind::OpenDocumentSpreadsheet => odf::spreadsheet(&zip),
-        Kind::OpenDocumentPresentation => odf::presentation(&zip),
+        Kind::Word => document(&String::from_utf8_lossy(&Zip::new(data)?.read("word/document.xml")?)),
+        Kind::Excel => workbook(&Zip::new(data)?),
+        Kind::PowerPoint => slides(&Zip::new(data)?),
+        Kind::OpenDocumentText => odf::text(data),
+        Kind::OpenDocumentSpreadsheet => odf::spreadsheet(data),
+        Kind::OpenDocumentPresentation => odf::presentation(data),
     }
 }
 

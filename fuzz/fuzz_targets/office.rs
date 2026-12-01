@@ -9,7 +9,8 @@ use mailcraft_mime::office;
 
 const NAMES: [&str; 6] = ["a.docx", "a.xlsx", "a.pptx", "a.odt", "a.ods", "a.odp"];
 
-/// A zip of these parts, stored, as the preview's zip reader takes it.
+/// A zip of these parts, stored, each with its CRC-32 (`craft-odf` checks it for OpenDocument
+/// files), as the preview's readers take it.
 fn zip(parts: &[(&str, &[u8])]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut dir = Vec::new();
@@ -17,14 +18,17 @@ fn zip(parts: &[(&str, &[u8])]) -> Vec<u8> {
         let (Ok(local), Ok(len), Ok(name_len)) = (u32::try_from(out.len()), u32::try_from(body.len()), u16::try_from(name.len())) else {
             return Vec::new();
         };
-        out.extend_from_slice(b"PK\x03\x04\x14\0\0\0\0\0\0\0\0\0\0\0\0\0");
+        let crc = crc32fast::hash(body).to_le_bytes();
+        out.extend_from_slice(b"PK\x03\x04\x14\0\0\0\0\0\0\0\0\0");
+        out.extend_from_slice(&crc);
         out.extend_from_slice(&len.to_le_bytes());
         out.extend_from_slice(&len.to_le_bytes());
         out.extend_from_slice(&name_len.to_le_bytes());
         out.extend_from_slice(&[0, 0]);
         out.extend_from_slice(name.as_bytes());
         out.extend_from_slice(body);
-        dir.extend_from_slice(b"PK\x01\x02\x14\0\x14\0\0\0\0\0\0\0\0\0\0\0\0\0");
+        dir.extend_from_slice(b"PK\x01\x02\x14\0\x14\0\0\0\0\0\0\0\0\0");
+        dir.extend_from_slice(&crc);
         dir.extend_from_slice(&len.to_le_bytes());
         dir.extend_from_slice(&len.to_le_bytes());
         dir.extend_from_slice(&name_len.to_le_bytes());

@@ -36,6 +36,8 @@ craft-mcp-server = { git = "https://github.com/storytold/craft-libs", rev = "b24
 craft-font-catalog = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b", default-features = false }
 # HEIF photos (an iPhone's or a Mac's .heic): heic-rs, pure Rust, behind a guard against its panics.
 craft-heif = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
+# OpenDocument packages (.odt, .ods, .odp attachments' previews): their zip, manifest and encryption.
+craft-odf = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
 craft-proof = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
 # macOS configuration profiles, read for an organisation's profile (issue #245).
 craft-plist = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }

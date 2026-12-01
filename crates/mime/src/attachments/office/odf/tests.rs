@@ -259,3 +259,12 @@ fn a_sheets_cell_with_only_a_typed_value_shows_it() {
     // What a paragraph shows comes first; the attribute only stands in for a cell without one.
     assert_eq!(sheets[0].1, [["12.5", "2026-11-30", "true", "a & b", "12,50 €"]]);
 }
+
+#[test]
+fn a_manifest_that_only_mentions_encryption_isnt_encrypted() {
+    // Its parts are encrypted when the manifest has an `encryption-data` element for one; the
+    // words in a comment, or as a file's name, are not one.
+    let manifest = r#"<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"><!-- no encryption-data here --><manifest:file-entry manifest:full-path="encryption-data.txt" manifest:media-type="text/plain"/></manifest:manifest>"#;
+    let file = zip(&[("META-INF/manifest.xml", manifest), ("content.xml", "<office:text><text:p>hi</text:p></office:text>")]);
+    assert_eq!(preview("a.odt", "", &file), Some(Preview::Document(vec![para(vec![run("hi", false, false)])])));
+}

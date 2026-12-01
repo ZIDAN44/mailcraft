@@ -55,6 +55,7 @@ mailcraft-pst.path = "../crates/pst" # the .pst reader and writer
 mailcraft-print.path = "../crates/print" # messages as PDF pages
 mailcraft-pgp.path = "../crates/pgp" # OpenPGP
 rand_core = "0.10" # the decrypting generator
+crc32fast = "1" # the zips built around Office and OpenDocument parts (their CRCs are checked)
 getrandom = { version = "0.4", features = ["sys_rng"] } # its randomness
 mailcraft-store.path = "../crates/store" # the in-memory cache syncs write to, the search index
 

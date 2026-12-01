@@ -3,7 +3,8 @@
 //! spreadsheet's sheets as grids; a presentation's pages as their text.
 //!
 //! What a file says is in its `content.xml`; the bold and italic of its named styles are in
-//! `styles.xml`. A file whose parts are encrypted (its manifest says how) has no preview.
+//! `styles.xml`. `craft-odf` opens the package, reading a part only when it's asked for and within
+//! the preview's limits. A file whose parts are encrypted (its manifest says how) has no preview.
 
 use std::collections::HashMap;
 
@@ -19,11 +20,14 @@ const MAX_SPACES: usize = 1_000;
 const MAX_LINE: usize = 64 << 10;
 const MAX_TEXT: usize = 8 << 20;
 const MAX_CELLS: usize = MAX_SHEETS * MAX_ROWS * MAX_COLS;
+/// The package's limits: a part as large as an Office file's, the parts read (the manifest, the
+/// content and the styles) at most three of them.
+const LIMITS: craft_odf::Limits = craft_odf::Limits { max_entries: 20_000, max_entry: MAX_PART, max_total: 3 * MAX_PART };
 
 /// An OpenDocument text: its paragraphs and tables, in order.
-pub(super) fn text(zip: &Zip<'_>) -> Option<Preview> {
-    let content = content(zip)?;
-    let styles = Styles::read(zip, &content);
+pub(super) fn text(data: &[u8]) -> Option<Preview> {
+    let (content, styles) = parts(data, true)?;
+    let styles = Styles::read(styles.as_deref(), &content);
     let mut blocks = Vec::new();
     let mut skip = Skip::default();
     let mut lists = 0usize;
@@ -125,8 +129,8 @@ fn close(p: Para, tables: &mut Tables, blocks: &mut Vec<Block>) -> bool {
 }
 
 /// An OpenDocument spreadsheet: each sheet's name and its cells (rows of columns, from A1).
-pub(super) fn spreadsheet(zip: &Zip<'_>) -> Option<Preview> {
-    let content = content(zip)?;
+pub(super) fn spreadsheet(data: &[u8]) -> Option<Preview> {
+    let (content, _) = parts(data, false)?;
     let mut sheets = Vec::new();
     let mut skip = Skip::default();
     let mut tables = Tables::new(false);
@@ -185,8 +189,8 @@ pub(super) fn spreadsheet(zip: &Zip<'_>) -> Option<Preview> {
 }
 
 /// An OpenDocument presentation: each page's paragraphs (its speaker notes left out).
-pub(super) fn presentation(zip: &Zip<'_>) -> Option<Preview> {
-    let content = content(zip)?;
+pub(super) fn presentation(data: &[u8]) -> Option<Preview> {
+    let (content, _) = parts(data, false)?;
     let mut out: Vec<Vec<String>> = Vec::new();
     let mut skip = Skip::default();
     let mut page: Option<Vec<String>> = None;
@@ -257,15 +261,17 @@ pub(super) fn presentation(zip: &Zip<'_>) -> Option<Preview> {
     (!out.is_empty()).then_some(Preview::Slides(out))
 }
 
-/// The file's `content.xml`, unless its parts are encrypted (its manifest gives an
-/// `encryption-data` for them) or it has none.
-fn content(zip: &Zip<'_>) -> Option<String> {
-    if let Some(manifest) = zip.read("META-INF/manifest.xml")
-        && String::from_utf8_lossy(&manifest).contains("encryption-data")
-    {
+/// The file's `content.xml`, and its `styles.xml` when `styles` asks for it; `None` when it isn't
+/// a package, has no content, or its parts are encrypted (its manifest has an `encryption-data`
+/// element for one).
+fn parts(data: &[u8], styles: bool) -> Option<(String, Option<String>)> {
+    let mut package = craft_odf::Package::open(data, &LIMITS).ok()?;
+    if package.is_encrypted() {
         return None;
     }
-    Some(String::from_utf8_lossy(&zip.read("content.xml")?).into_owned())
+    let content = String::from_utf8_lossy(&package.read("content.xml").ok()??).into_owned();
+    let styles = if styles { package.read("styles.xml").ok().flatten().map(|x| String::from_utf8_lossy(&x).into_owned()) } else { None };
+    Some((content, styles))
 }
 
 /// What an element inside a paragraph stands for as text: `text:s`'s spaces (`text:c` of them),
@@ -610,10 +616,10 @@ struct Style {
 }
 
 impl Styles {
-    fn read(zip: &Zip<'_>, content: &str) -> Styles {
+    fn read(styles: Option<&str>, content: &str) -> Styles {
         let mut s = Styles { by_name: HashMap::new() };
-        if let Some(x) = zip.read("styles.xml") {
-            s.add(&String::from_utf8_lossy(&x));
+        if let Some(x) = styles {
+            s.add(x);
         }
         s.add(content);
         s
