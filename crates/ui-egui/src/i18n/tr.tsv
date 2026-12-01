@@ -608,6 +608,7 @@
 	POP and SMTP	POP ve SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	Sunucular: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})
 	Fonts	Yazı tipleri
+	Spelling dictionaries	Yazım denetimi sözlükleri
 	Data files	Veri dosyaları
 	Open folder	Klasörü aç
 	Move…	Taşı…

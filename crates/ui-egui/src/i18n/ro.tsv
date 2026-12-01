@@ -606,6 +606,7 @@
 	POP and SMTP	POP și SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	Servere: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})
 	Fonts	Fonturi
+	Spelling dictionaries	Dicționare ortografice
 	Data files	Fișiere de date
 	Open folder	Deschide folder
 	Move…	Mută…

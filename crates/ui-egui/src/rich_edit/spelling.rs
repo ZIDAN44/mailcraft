@@ -2,8 +2,9 @@
 //! is underlined with a red wavy line, and its right-click menu offers the dictionary's
 //! suggestions, Ignore all (until MailCraft closes) and Add to dictionary (kept with the
 //! preferences). The text is checked in the interface's language, when there's a dictionary for
-//! it (English always: the Craft apps' own word list; others from the Hunspell dictionaries the
-//! system has); a word being typed isn't marked until it's left.
+//! it (English always: SCOWL's, embedded from craft-i18n, or in a build without it the Craft
+//! apps' own word list; others from the Hunspell dictionaries the system has); a word being
+//! typed isn't marked until it's left.
 //!
 //! The checking is the Craft apps' shared `craft-proof`: it takes URLs, addresses, words in
 //! capitals and words with digits as spelled right.
@@ -327,6 +328,29 @@ Can you send the framess?";
         assert_eq!((o.word.as_str(), o.range.clone()), ("tomorow", 8..15));
         assert!(o.suggestions.iter().any(|s| s == "tomorrow"), "{:?}", o.suggestions);
         assert!(Offer::at(&m, text, 2).is_none(), "a word spelled right");
+    }
+
+    /// English is SCOWL when the build embeds craft-i18n's Language data (`CRAFT_I18N_DIR`, as
+    /// CI and releases set it), and SCOWL knows `thier`, `untill` and `occured` for the
+    /// misspellings they are. Built without it, English is craft-proof's own word list, which
+    /// takes them as words (docs/gaps.md).
+    #[test]
+    fn common_misspellings_are_marked_with_the_scowl_dictionary() {
+        crate::i18n::set_current(crate::i18n::Lang::EN);
+        follow(true, &BTreeSet::new());
+        let text = "It occured to me that thier reply came untill noon.";
+        match craft_proof::english_source(ProofLang::En) {
+            Some(craft_proof::EnglishSource::Embedded) => {
+                assert!(craft_proof::scowl::notice().is_some(), "SCOWL's notice, for the About page");
+                assert_eq!(marks(text, None), ["occured", "thier", "untill"]);
+            }
+            Some(craft_proof::EnglishSource::CoreList) => {
+                assert!(craft_proof::scowl::notice().is_none());
+                assert!(marks(text, None).is_empty(), "the built-in list takes them as words");
+            }
+            // An English Hunspell dictionary on this computer: what it knows is its own.
+            other => eprintln!("English spelling from {other:?}: SCOWL's results aren't checked"),
+        }
     }
 
     /// The editor's frame with these input events: what it asked for and what it drew.

@@ -618,6 +618,7 @@ month	May	مايو
 	POP and SMTP	POP و SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	الخوادم: {pop} (POP {pop_port})، {smtp} (SMTP {smtp_port})
 	Fonts	الخطوط
+	Spelling dictionaries	قواميس التدقيق الإملائي
 	Data files	ملفات البيانات
 	Open folder	فتح المجلد
 	Move…	نقل…

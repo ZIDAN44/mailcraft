@@ -12,3 +12,10 @@ xtask = "run --package xtask --"
 # /IGNORE:4199: a binary without wgpu (xtask, most tests) has no OpenGL import to delay, and the
 # linker said so for each one.
 rustflags = ["-Clink-arg=/DELAYLOAD:opengl32.dll", "-Clink-arg=delayimp.lib", "-Clink-arg=/IGNORE:4199"]
+
+# craft-proof embeds the Language data of a craft-i18n checkout (CRAFT_I18N_DIR, at the commit in
+# craft-i18n.rev). Its default also takes the German, Polish, Portuguese and Italian hyphenation
+# patterns, which MailCraft doesn't use: English alone (SCOWL and craft-proof's own English
+# lists) comes in. Set CRAFT_PROOF_EMBED in the environment to override it.
+[env]
+CRAFT_PROOF_EMBED = "en"

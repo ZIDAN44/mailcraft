@@ -608,6 +608,7 @@
 	POP and SMTP	POP e SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	Servidores: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})
 	Fonts	Fontes
+	Spelling dictionaries	Dicionários ortográficos
 	Data files	Arquivos de dados
 	Open folder	Abrir pasta
 	Move…	Mover…

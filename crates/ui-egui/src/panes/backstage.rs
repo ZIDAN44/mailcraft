@@ -699,6 +699,18 @@ fn about(s: &Session, t: &Tokens, (update, logo): (&UpdateState, Option<&egui::T
                 });
         }
     }
+    // So do the English spelling dictionaries built in from craft-i18n (SCOWL): the upstream
+    // README, with SCOWL's notice, the Ispell BSD licence of the affix files and Benjamin
+    // Titze's notice for the Australian words.
+    if let Some(notice) = craft_proof::scowl::notice() {
+        ui.add_space(12.0);
+        ui.label(RichText::new(tl!("Spelling dictionaries")).font(theme::semibold(crate::sizes::BODY)).color(t.text));
+        egui::CollapsingHeader::new(RichText::new("SCOWL · LicenseRef-SCOWL AND BSD-3-Clause").color(t.dim)).id_salt("scowl").show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(220.0).id_salt("scowl-notice").show(ui, |ui| {
+                ui.label(RichText::new(notice).small().color(t.dim));
+            });
+        });
+    }
 }
 
 /// An address as people read it: `%40` and the like written as what they stand for (a server

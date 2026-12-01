@@ -609,6 +609,7 @@ month	May	מאי
 	POP and SMTP	POP ו-SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	שרתים: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})
 	Fonts	גופנים
+	Spelling dictionaries	מילוני איות
 	Data files	קובצי נתונים
 	Open folder	פתח תיקייה
 	Move…	העבר…

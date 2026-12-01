@@ -616,6 +616,7 @@ letter	Sun	日
 	POP and SMTP	POP 和 SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	伺服器：{pop} (POP {pop_port})，{smtp} (SMTP {smtp_port})
 	Fonts	字型
+	Spelling dictionaries	拼字字典
 	Data files	資料檔
 	Open folder	開啟資料夾
 	Move…	移動…

@@ -619,6 +619,7 @@ month	May	5月
 	POP and SMTP	POP 和 SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	服务器：{pop} (POP {pop_port})，{smtp} (SMTP {smtp_port})
 	Fonts	字体
+	Spelling dictionaries	拼写词典
 	Data files	数据文件
 	Open folder	打开文件夹
 	Move…	移动…

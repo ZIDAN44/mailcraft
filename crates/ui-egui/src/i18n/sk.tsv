@@ -608,6 +608,7 @@
 	POP and SMTP	POP a SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	Servery: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})
 	Fonts	Písma
+	Spelling dictionaries	Pravopisné slovníky
 	Data files	Údajové súbory
 	Open folder	Otvoriť priečinok
 	Move…	Presunúť…

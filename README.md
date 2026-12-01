@@ -60,6 +60,13 @@ cargo run -p mailcraft-cli -- commands         # CLI: add, sync, list, read, sea
 cd apps/mailcraft-web && trunk serve           # browser: http://127.0.0.1:8774/?sample
 ```
 
+- English spelling uses the SCOWL dictionaries from [storytold/craft-i18n](https://github.com/storytold/craft-i18n),
+  an optional build input as in the other Craft apps. To build with them, check it out at the
+  commit in `craft-i18n.rev` and point `CRAFT_I18N_DIR` at it (an absolute path):
+  `git clone https://github.com/storytold/craft-i18n ../craft-i18n`,
+  `git -C ../craft-i18n checkout "$(cat craft-i18n.rev)"`, then
+  `CRAFT_I18N_DIR="$PWD/../craft-i18n" cargo run -p mailcraft -- --sample`. Without it MailCraft
+  builds and English uses a smaller built-in word list.
 - The CLI reads your password from `MAILCRAFT_PASSWORD`, or asks for it. It never stores it.
 - MailCraft keeps its data in `%APPDATA%\MailCraft` (Windows), `~/Library/Application Support/MailCraft` (macOS) or `~/.local/share/mailcraft` (Linux). To use another folder, pass `--data DIR` or set `MAILCRAFT_DATA`.
 - To back MailCraft up, copy two folders: that one (the account list and settings) and **MailCraft Files** in Documents, where each account's mail, contacts and calendar are in a `.mailcraft` file of its own. **File › Options › Data files** shows both, with **Open folder** for each; a portable copy has everything in `MailCraftData`. Copy them with MailCraft closed (**File › Exit**: closing the window can leave it running), or with a backup program that copies from a snapshot of the disk, as Time Machine does: a copy taken while MailCraft writes may not open. To bring a backup back, put both folders where they were, on that computer or another, before MailCraft starts; passwords aren't in them, so it asks for each again. **File › Open & Export › Export to Outlook data file** also saves an account as a `.pst` other mail programs open. MailCraft doesn't back itself up on a schedule.

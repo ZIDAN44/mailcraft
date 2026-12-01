@@ -607,6 +607,7 @@
 	POP and SMTP	POP 및 SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	서버: {pop}(POP {pop_port}), {smtp}(SMTP {smtp_port})
 	Fonts	글꼴
+	Spelling dictionaries	맞춤법 사전
 	Data files	데이터 파일
 	Open folder	폴더 열기
 	Move…	이동…

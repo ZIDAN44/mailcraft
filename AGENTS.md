@@ -97,6 +97,10 @@ A mail client that crashes loses drafts and trust. **This outranks feature work.
 - The app icon is MailCraft's own drawing in `xtask/src/icons.rs`; `cargo xtask icons` renders
   every size into `assets/app-icon/` (commit the outputs).
 - Fonts: use installed system fonts at runtime; never bundle proprietary fonts.
+- Spelling: English is SCOWL from craft-i18n's `language-data/`, embedded by `craft-proof` from
+  `CRAFT_I18N_DIR` at the commit in `craft-i18n.rev` (CI checks it out and requires it). Only
+  English comes in (`CRAFT_PROOF_EMBED=en` in `.cargo/config.toml`); never a language pack.
+  Without it MailCraft builds, and English falls back to craft-proof's built-in word list.
 
 ## Clean room
 - Outlook may be **observed** black-box (screenshots of its window only, kept out of the repo).

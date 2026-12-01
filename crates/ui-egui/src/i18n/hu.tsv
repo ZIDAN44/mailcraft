@@ -608,6 +608,7 @@
 	POP and SMTP	POP és SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	Kiszolgálók: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})
 	Fonts	Betűtípusok
+	Spelling dictionaries	Helyesírási szótárak
 	Data files	Adatfájlok
 	Open folder	Mappa megnyitása
 	Move…	Áthelyezés…
