@@ -48,6 +48,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 
 ### Changed
 
+- An Alt code (Alt+0201 for É) is typed as Windows types it, in the code page of the keyboard layout in use, where MailCraft worked it out from tables of its own for the interface's language.
 - On Windows, when DirectX 12 offers no graphics card and the processor draws MailCraft's window, `mailcraft.log` names the display drivers Windows has, so whether the card's maker's driver is missing or the card is too old can be told (#168). Drawn that way, MailCraft uses far more of the processor: [known gaps](docs/gaps.md) says how much, and what helps.
 - A rule's form names what it looks for **Condition** and what it does **Action** (#341): they were *When mail* and *Then*, which left a choice such as *From contains* half a sentence.
 - German says "Sie" throughout (five texts said "du"), answers to invitations use the buttons' words (*Zugesagt*, *Mit Vorbehalt*, *Abgesagt*, where some notices said *angenommen*, *vorläufig* or *abgelehnt*), and attachments are *Anlagen* everywhere (#331).
