@@ -152,6 +152,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 - On Linux and the BSDs, MailCraft started before the desktop's Wayland compositor is ready (a session KDE restores at sign-in) starts again a second later, three times at most: it ended with "Broken pipe (os error 32)".
 - On Linux and the BSDs, a graphics card whose driver has neither Vulkan, OpenGL 3.3 nor OpenGL ES 3.0 (Intel's Ironlake graphics has OpenGL 2.1) draws MailCraft with Mesa's software renderer, on the processor: the window couldn't open, "Failed to create surface for any enabled backend". The log says so.
 - **Print** and **Save as PDF** print Hindi, Bengali, Tamil and the other Indic scripts, Thai, Khmer and Myanmar as they're written, their letters joined and vowel signs in their place: they printed a character at a time (क्षत्रिय as क्षत्रयि). An accent typed after its letter (e and U+0301, as macOS writes é) prints on it, not beside it. Text copied from the PDF comes back as it was written.
+- On Linux and the BSDs, a screenshot copied with xclip, Flameshot or another program that offers a picture alone pastes into a message: MailCraft asked first for copied files and text, the program answered with the picture, and nothing was left to paste. What the clipboard offers is asked now, and only that read.
 
 ## 0.43.0 - 2026-11-28
 

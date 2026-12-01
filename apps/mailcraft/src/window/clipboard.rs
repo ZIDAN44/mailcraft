@@ -3,6 +3,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+#[cfg(all(unix, not(target_os = "macos")))]
+mod offered;
+
 /// Runs MailCraft's own keys on each window's input: Cut, Copy and Paste
 /// ([`mailcraft_ui_egui::clipboard_keys`]); on Windows, Alt+numpad character codes
 /// ([`mailcraft_ui_egui::alt_codes`]); on a Mac, the menu bar's Edit items picked for the window
@@ -37,7 +40,9 @@ impl mailcraft_ui_egui::ClipboardRead for SystemClipboard {
     }
 
     fn paste(&mut self) -> Option<egui::Event> {
-        if let Some(text) = read_clipboard(|c| c.get_text().ok()) {
+        if may_hold(Kind::Text)
+            && let Some(text) = read_clipboard(|c| c.get_text().ok())
+        {
             let text = text.replace("\r\n", "\n");
             return (!text.is_empty()).then_some(egui::Event::Paste(text));
         }
@@ -49,6 +54,29 @@ impl mailcraft_ui_egui::ClipboardRead for SystemClipboard {
         let image = egui::ColorImage::from_rgba_unmultiplied([img.width, img.height], &img.bytes);
         Some(egui::Event::PasteImage(Arc::new(image)))
     }
+}
+
+/// A kind of content a paste reads besides a picture.
+#[derive(Clone, Copy, Debug)]
+enum Kind {
+    Files,
+    Text,
+    /// Windows' HTML is read as the program wrote it (`windows_html`).
+    #[cfg(not(windows))]
+    Html,
+}
+
+/// Whether the clipboard may hold `kind`: on Linux and the BSDs, what its owner offers, asked
+/// first (`clipboard/offered.rs`: a request for what isn't there could spoil the picture's read);
+/// elsewhere it's read to see.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn may_hold(kind: Kind) -> bool {
+    offered::may_hold(kind)
+}
+
+#[cfg(not(all(unix, not(target_os = "macos"))))]
+fn may_hold(_: Kind) -> bool {
+    true
 }
 
 /// How long a clipboard read may wait on the app that copied (Linux and the BSDs).
@@ -75,7 +103,7 @@ pub(crate) fn clipboard_html() -> Option<String> {
     #[cfg(windows)]
     let html = windows_html();
     #[cfg(not(windows))]
-    let html = read_clipboard(|c| c.get().html().ok());
+    let html = if may_hold(Kind::Html) { read_clipboard(|c| c.get().html().ok()) } else { None };
     html.filter(|h| !h.trim().is_empty())
 }
 
@@ -92,6 +120,9 @@ fn windows_html() -> Option<String> {
 /// Files copied in a file manager. PCManFM ends its list with a NUL byte, which stayed on the
 /// last file's name: of two files copied, one was pasted (issue #10).
 pub(crate) fn clipboard_files() -> Vec<PathBuf> {
+    if !may_hold(Kind::Files) {
+        return Vec::new();
+    }
     let files = read_clipboard(|c| c.get().file_list().ok()).unwrap_or_default();
     let nul = char::from(0);
     files.into_iter().map(|p| p.to_str().filter(|s| s.ends_with(nul)).map_or(p.clone(), |s| PathBuf::from(s.trim_end_matches(nul)))).collect()
@@ -102,3 +133,6 @@ pub(crate) fn clipboard_files() -> Vec<PathBuf> {
 pub(crate) fn read_clipboard<T>(read: fn(&mut arboard::Clipboard) -> Option<T>) -> Option<T> {
     read(&mut arboard::Clipboard::new().ok()?)
 }
+
+#[cfg(all(test, unix, not(target_os = "macos")))]
+mod tests;
