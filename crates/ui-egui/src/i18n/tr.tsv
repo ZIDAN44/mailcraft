@@ -399,6 +399,9 @@
 	Checking with the server…	Sunucuyla denetleniyor…
 	Compact list	Sıkı liste
 	Single-line list	Tek satırlı liste
+	Show category names in the list	Listede kategori adlarını göster
+	Tint messages in their category's colour	İletileri kategorilerinin rengiyle renklendir
+	The first category's, when a message has several	Bir iletinin birden çok kategorisi varsa ilkinin rengi
 	One line a message: the sender, the subject and the time	İleti başına tek satır: gönderen, konu ve saat
 	Don't send automatic replies	Otomatik yanıt gönderme
 	Empty	Boşalt

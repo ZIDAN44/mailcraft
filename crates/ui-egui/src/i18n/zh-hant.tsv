@@ -407,6 +407,9 @@ letter	Sun	日
 	Checking with the server…	正在向伺服器確認…
 	Compact list	精簡清單
 	Single-line list	單行清單
+	Show category names in the list	在清單中顯示類別名稱
+	Tint messages in their category's colour	以類別色彩為郵件著色
+	The first category's, when a message has several	郵件有多個類別時，使用第一個類別的色彩
 	One line a message: the sender, the subject and the time	每封郵件一行：寄件者、主旨和時間
 	Don't send automatic replies	不要傳送自動回覆
 	Empty	清空

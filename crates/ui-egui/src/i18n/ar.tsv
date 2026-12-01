@@ -407,6 +407,9 @@ letter	Sun	ح
 	Checking with the server…	جارٍ التحقق مع الخادم…
 	Compact list	قائمة مضغوطة
 	Single-line list	قائمة بسطر واحد
+	Show category names in the list	إظهار أسماء الفئات في القائمة
+	Tint messages in their category's colour	تلوين الرسائل بلون فئتها
+	The first category's, when a message has several	لون الفئة الأولى، إذا كانت للرسالة عدة فئات
 	One line a message: the sender, the subject and the time	سطر واحد لكل رسالة: المرسل والموضوع والوقت
 	Don't send automatic replies	لا ترسل ردودًا تلقائية
 	Empty	إفراغ

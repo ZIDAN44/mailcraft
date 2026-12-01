@@ -399,6 +399,9 @@
 	Checking with the server…	Wird beim Server abgefragt…
 	Compact list	Kompakte Liste
 	Single-line list	Einzeilige Liste
+	Show category names in the list	Kategorienamen in der Liste anzeigen
+	Tint messages in their category's colour	Nachrichten in der Farbe ihrer Kategorie tönen
+	The first category's, when a message has several	Die der ersten Kategorie, wenn eine Nachricht mehrere hat
 	One line a message: the sender, the subject and the time	Eine Zeile je Nachricht: Absender, Betreff und Uhrzeit
 	Don't send automatic replies	Keine automatischen Antworten senden
 	Empty	Leeren

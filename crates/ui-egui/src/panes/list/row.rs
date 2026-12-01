@@ -6,6 +6,7 @@ use mailcraft_engine::{ListColumn, RowAction};
 
 use super::*;
 
+mod labels;
 mod single;
 
 /// The message a row shows, and where.
@@ -163,7 +164,13 @@ impl MessageRow<'_> {
         let (t, r, mr, id) = (self.t, self.r, self.mr, self.id);
         let sel = crate::motion::toward(ui.ctx(), id.with("selected"), self.selected, crate::motion::NORMAL);
         let hover = crate::motion::toward(ui.ctx(), id.with("hover"), self.hovered, crate::motion::FAST);
-        let fill = crate::motion::mix(t.hover_row.gamma_multiply(hover), t.accent_soft, sel);
+        // A tagged message tinted with its category's colour, when asked, under the pointer's
+        // and the selection's.
+        let under = match self.category_tint() {
+            Some(tint) => crate::motion::mix(tint, t.hover_row, hover),
+            None => t.hover_row.gamma_multiply(hover),
+        };
+        let fill = crate::motion::mix(under, t.accent_soft, sel);
         p.rect_filled(r.shrink2(vec2(4.0, 1.0)), f32::from(crate::sizes::CONTROL_RADIUS), fill);
         if self.unread {
             p.rect_filled(mr.rect(Rect::from_min_size(r.min + vec2(4.0, 8.0), vec2(3.0, r.height() - 16.0))), 2.0, t.accent);
@@ -359,8 +366,15 @@ impl MessageRow<'_> {
                 marker(Icon::Forward, t.faint, &mut icons_w);
             }
         }
-        // Categories: a coloured dot each, before the markers.
-        if !self.hovered && own {
+        // Categories, before the markers: by name when asked, in at most four tenths of the line;
+        // else a coloured dot each.
+        if !self.hovered && own && self.s.prefs.category_names {
+            let end = right - icons_w;
+            let w = self.category_labels(p, (end - (end - self.x) * 0.4, end), line2, true);
+            if w > 0.0 {
+                icons_w += w + 4.0;
+            }
+        } else if !self.hovered && own {
             for c in self.s.categories_of(m).into_iter().rev().take(4) {
                 icons_w += 13.0;
                 p.circle_filled(mr.pos(egui::pos2(right - icons_w + 7.0, line2 + 8.0)), 5.0, theme::category_color(c.color, t.dark));

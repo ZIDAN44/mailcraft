@@ -399,6 +399,9 @@
 	Checking with the server…	Ellenőrzés a kiszolgálón…
 	Compact list	Kompakt lista
 	Single-line list	Egysoros lista
+	Show category names in the list	Kategórianevek megjelenítése a listában
+	Tint messages in their category's colour	Üzenetek színezése a kategóriájuk színével
+	The first category's, when a message has several	Az első kategóriáé, ha egy üzenetnek több is van
 	One line a message: the sender, the subject and the time	Üzenetenként egy sor: feladó, tárgy és időpont
 	Don't send automatic replies	Ne küldjön automatikus válaszokat
 	Empty	Ürítés

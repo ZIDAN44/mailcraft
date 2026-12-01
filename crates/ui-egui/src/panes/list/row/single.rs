@@ -40,8 +40,10 @@ impl MessageRow<'_> {
         if let (Some(span), Some((icon, color))) = (self.span(ListColumn::Flag), self.flag_mark()) {
             icon_at(middle(span), icon, color);
         }
-        // A coloured dot each, as many as the column has room for.
-        if let Some((x0, x1)) = self.span(ListColumn::Categories) {
+        // By name when asked, as many as the column has room for; else a coloured dot each.
+        if let Some(span) = self.span(ListColumn::Categories).filter(|_| s.prefs.category_names) {
+            self.category_labels(p, span, line1, false);
+        } else if let Some((x0, x1)) = self.span(ListColumn::Categories) {
             let room = ((x1 - x0) / columns::CATEGORY_DOT).floor().max(0.0) as usize;
             for (i, c) in s.categories_of(m).into_iter().take(room.min(4)).enumerate() {
                 let x = x0 + columns::CATEGORY_DOT * i as f32 + 6.5;

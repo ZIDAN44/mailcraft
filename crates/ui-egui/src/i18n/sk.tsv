@@ -399,6 +399,9 @@
 	Checking with the server…	Overuje sa na serveri…
 	Compact list	Kompaktný zoznam
 	Single-line list	Jednoriadkový zoznam
+	Show category names in the list	Zobrazovať názvy kategórií v zozname
+	Tint messages in their category's colour	Podfarbiť správy farbou ich kategórie
+	The first category's, when a message has several	Farbou prvej kategórie, ak má správa viac kategórií
 	One line a message: the sender, the subject and the time	Jeden riadok na správu: odosielateľ, predmet a čas
 	Don't send automatic replies	Neodosielať automatické odpovede
 	Empty	Vyprázdniť

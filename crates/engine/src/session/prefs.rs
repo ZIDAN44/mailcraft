@@ -178,6 +178,10 @@ pub struct Prefs {
     pub groups: bool,
     /// A message on one line, as a table's row: the sender, the subject, the time.
     pub single_line: bool,
+    /// The list's categories by name, a small label each in their colour, instead of a dot.
+    pub category_names: bool,
+    /// A tagged message's row on a pale wash of its first category's colour.
+    pub category_tint: bool,
     /// The single-line list's columns (issue #345): those hidden, and the widths dragged.
     #[serde(skip_serializing_if = "is_default_columns")]
     pub list_columns: ListColumns,
@@ -511,6 +515,8 @@ impl Default for Prefs {
             folded_groups: BTreeMap::new(),
             groups: true,
             single_line: false,
+            category_names: false,
+            category_tint: false,
             list_columns: ListColumns::default(),
             classic_ribbon: false,
             ribbon_hidden: false,

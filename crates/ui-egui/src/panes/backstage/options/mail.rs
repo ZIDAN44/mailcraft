@@ -45,6 +45,13 @@ pub(super) fn reading(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Actio
             (tl!("Show a line of each message in the list"), None, s.prefs.show_preview, "view.preview"),
             (tl!("Compact list"), None, s.prefs.compact, "view.compact"),
             (tl!("Single-line list"), Some(tl!("One line a message: the sender, the subject and the time")), s.prefs.single_line, "view.singleLine"),
+            (tl!("Show category names in the list"), None, s.prefs.category_names, "view.categoryNames"),
+            (
+                tl!("Tint messages in their category's colour"),
+                Some(tl!("The first category's, when a message has several")),
+                s.prefs.category_tint,
+                "view.categoryTint",
+            ),
         ];
         for (label, about, on, cmd) in switches {
             switch_row(s, ui, t, false, Switch { label, about, on, cmd }, acts);

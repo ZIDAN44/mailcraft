@@ -147,3 +147,45 @@ fn built_in_categories_are_in_the_language_shown() {
     assert_eq!(calendar, "Kalender");
     assert_eq!(crate::i18n::category("Clients"), "Clients", "the user's own as named");
 }
+
+/// Categories by name in the list: off, as it starts, a tagged message shows a dot, its name
+/// nowhere in the list; on, its name in a label, in the two-line list and the single-line one.
+/// Tinted, its row rests on a wash of its category's colour; not, it doesn't.
+#[test]
+fn categories_show_by_name_and_tint_their_messages_when_asked() {
+    let (mut a, _) = app("category-labels");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    frame(&ctx, &mut a, vec![]);
+    let (first, second) = (a.session.list[0].key.clone(), a.session.list[1].key.clone());
+    a.run("list.select", json!({"key": first.to_id()}));
+    a.run("mail.categorize", json!({"category": "Work"}));
+    // Another message chosen: the tagged one's row is neither selected nor open.
+    a.run("list.select", json!({"key": second.to_id()}));
+    let work = a.session.prefs.categories.iter().find(|c| c.name == "Work").map(|c| c.color).expect("the sample's Work");
+    let named = |ctx: &egui::Context, a: &mut MailApp| {
+        frame(ctx, a, vec![]);
+        drawn_text(ctx, a, size).into_iter().filter(|d| d.seen() && d.text == "Work").count()
+    };
+    let tinted = |ctx: &egui::Context, a: &mut MailApp| {
+        let t = a.ui.tokens;
+        let wash = crate::motion::mix(t.surface, crate::theme::category_color(work, t.dark), if t.dark { 0.22 } else { 0.12 });
+        frame(ctx, a, vec![]);
+        let out = sized_frame(ctx, a, size, vec![]);
+        out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == wash && r.rect.width() > 200.0))
+    };
+    let before = named(&ctx, &mut a);
+    a.run("view.categoryNames", json!({"on": true}));
+    assert_eq!(named(&ctx, &mut a), before + 1, "its name in the two-line list");
+    // The single-line list wide enough for its Categories column (narrow, it gives way).
+    a.run("view.readingPane", json!({"value": "off"}));
+    a.run("view.singleLine", json!({"on": true}));
+    assert_eq!(named(&ctx, &mut a), before + 1, "and in the single-line list's column");
+    a.run("view.categoryNames", json!({"on": false}));
+    assert_eq!(named(&ctx, &mut a), before, "a dot again");
+    assert!(!tinted(&ctx, &mut a), "not tinted as it starts");
+    a.run("view.categoryTint", json!({"on": true}));
+    assert!(tinted(&ctx, &mut a), "tinted when asked");
+    a.run("view.singleLine", json!({"on": false}));
+    assert!(tinted(&ctx, &mut a), "in the two-line list too");
+}

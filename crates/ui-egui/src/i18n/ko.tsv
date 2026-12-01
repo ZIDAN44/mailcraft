@@ -398,6 +398,9 @@
 	Checking with the server…	서버에 확인하는 중…
 	Compact list	간단한 목록
 	Single-line list	한 줄 목록
+	Show category names in the list	목록에 범주 이름 표시
+	Tint messages in their category's colour	메시지를 범주 색으로 칠하기
+	The first category's, when a message has several	메시지에 범주가 여러 개이면 첫 번째 범주의 색
 	One line a message: the sender, the subject and the time	메시지마다 한 줄: 보낸 사람, 제목, 시간
 	Don't send automatic replies	자동 회신 보내지 않기
 	Empty	비우기

@@ -397,6 +397,9 @@
 	Checking with the server…	Se verifică la server…
 	Compact list	Listă compactă
 	Single-line list	Listă pe un singur rând
+	Show category names in the list	Afișează numele categoriilor în listă
+	Tint messages in their category's colour	Colorează mesajele în culoarea categoriei lor
+	The first category's, when a message has several	Cea a primei categorii, când un mesaj are mai multe
 	One line a message: the sender, the subject and the time	Un rând pe mesaj: expeditorul, subiectul și ora
 	Don't send automatic replies	Nu trimite răspunsuri automate
 	Empty	Golește

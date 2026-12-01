@@ -399,6 +399,9 @@
 	Checking with the server…	Vérification auprès du serveur…
 	Compact list	Liste compacte
 	Single-line list	Liste sur une ligne
+	Show category names in the list	Afficher le nom des catégories dans la liste
+	Tint messages in their category's colour	Teinter les messages de la couleur de leur catégorie
+	The first category's, when a message has several	Celle de la première catégorie, si un message en a plusieurs
 	One line a message: the sender, the subject and the time	Une ligne par message : l’expéditeur, l’objet et l’heure
 	Don't send automatic replies	Ne pas envoyer de réponses automatiques
 	Empty	Vider

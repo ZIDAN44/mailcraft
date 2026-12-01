@@ -167,7 +167,7 @@ impl Columns {
 
 /// A column's own width, in a list `width` wide: the sender's a quarter of it (as the
 /// single-line list had before it had columns), the time's as wide as a date shows, the size's
-/// as a size does, an icon's room for it, four categories' dots.
+/// as a size does, an icon's room for it, four categories' dots (or a name or two).
 fn own_width(c: ListColumn, s: &Session, p: &egui::Painter, width: f32) -> f32 {
     let caption = |text: String| p.layout_no_wrap(text, theme::regular(crate::sizes::CAPTION), Color32::WHITE).size().x.ceil();
     // A text's column is as wide as its name too, sorted ("Categories", "Empfangen ↓"), in
@@ -191,6 +191,8 @@ fn own_width(c: ListColumn, s: &Session, p: &egui::Painter, width: f32) -> f32 {
             fit([3, 400].into_iter().map(|d| caption(crate::i18n::date(&dates::list_time(at(d), &s.clock)))).fold(0.0, f32::max) + 4.0)
         }
         ListColumn::Size => fit(caption(widgets::human_bytes(1_000 * 1_024)) + 4.0),
+        // By name, room for a name or two; else four dots.
+        ListColumn::Categories if s.prefs.category_names => fit(110.0),
         ListColumn::Categories => fit(4.0 * CATEGORY_DOT + 4.0),
         ListColumn::Importance | ListColumn::Attachment | ListColumn::Flag => ICON_COLUMN,
     }

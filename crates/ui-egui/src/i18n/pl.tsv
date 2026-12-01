@@ -398,6 +398,9 @@
 	Checking with the server…	Sprawdzanie na serwerze…
 	Compact list	Lista kompaktowa
 	Single-line list	Lista jednowierszowa
+	Show category names in the list	Pokazuj nazwy kategorii na liście
+	Tint messages in their category's colour	Barw wiadomości kolorem ich kategorii
+	The first category's, when a message has several	Kolorem pierwszej kategorii, gdy wiadomość ma kilka
 	One line a message: the sender, the subject and the time	Jeden wiersz na wiadomość: nadawca, temat i godzina
 	Don't send automatic replies	Nie wysyłaj odpowiedzi automatycznych
 	Empty	Opróżnij

@@ -398,6 +398,9 @@
 	Checking with the server…	サーバーに確認しています…
 	Compact list	コンパクトな一覧
 	Single-line list	1 行の一覧
+	Show category names in the list	一覧にカテゴリ名を表示
+	Tint messages in their category's colour	メッセージをカテゴリの色で色付け
+	The first category's, when a message has several	複数ある場合は最初のカテゴリの色
 	One line a message: the sender, the subject and the time	メッセージごとに 1 行: 差出人、件名、時刻
 	Don't send automatic replies	自動応答を送信しない
 	Empty	空にする

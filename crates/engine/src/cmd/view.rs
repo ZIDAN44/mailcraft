@@ -30,6 +30,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }).setting("groups")
         .params(r#"{"on"?: bool}"#),
         toggle!("view.singleLine", "Single-line list", "View › Layout", single_line),
+        toggle!("view.categoryNames", "Show category names in the list", "View › Layout", category_names),
+        toggle!("view.categoryTint", "Tint messages in their category's colour", "View › Layout", category_tint),
         CommandSpec::new("view.listColumns", "Columns", "View › Arrangement", list_columns).setting("list_columns").params(
             r#"{"column"?: "importance"|"attachment"|"from"|"subject"|"received"|"size"|"categories"|"flag", "shown"?: bool (with "column"; From and Subject can't both be hidden), "width"?: number (points, with "column") | null (its own width), "resetWidths"?: true (every column its own width)} (the single-line list's)"#,
         ),
