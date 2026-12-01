@@ -4,6 +4,7 @@
 //! desktop has unchanged (GNOME's times its text scaling factor; KDE's). The desktop's answers
 //! come through the settings portal (`appearance.rs`). A Mac has no such setting.
 
+#[cfg(any(test, not(target_os = "macos")))]
 use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -12,6 +13,7 @@ use mailcraft_ui_egui::theme::UiFont;
 
 /// The scales taken: one past them is no setting a desktop makes (Windows' goes from 100 % to
 /// 225 %, GNOME's factor from 0.5 to 3).
+#[cfg(any(test, not(target_os = "macos")))]
 const SCALES: RangeInclusive<f32> = 0.5..=3.0;
 /// The interface font's size on a GNOME desktop left as it came (Cantarell 11, Adwaita Sans 11):
 /// one chosen larger is text that much larger.
@@ -49,7 +51,8 @@ impl SystemText {
     }
 
     /// The scale, as the system said it (`None`, or one out of range: as it comes). Whether it
-    /// changed.
+    /// changed. (A Mac has no system text size: nothing sets it there.)
+    #[cfg(any(test, not(target_os = "macos")))]
     pub(crate) fn set_scale(&self, scale: Option<f32>) -> bool {
         let bits = scale.filter(|s| SCALES.contains(s) && (s - 1.0).abs() > f32::EPSILON).map_or(0, f32::to_bits);
         self.0.scale.swap(bits, Ordering::Relaxed) != bits
