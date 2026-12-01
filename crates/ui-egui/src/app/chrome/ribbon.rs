@@ -256,7 +256,7 @@ pub(crate) fn quick_steps_menu(ui: &mut egui::Ui, s: &Session, acts: &mut Vec<Ac
     for (i, q) in s.prefs.quick_steps.iter().enumerate() {
         let mut b = egui::Button::new(q.name.as_str());
         if i < 9 {
-            b = b.shortcut_text(format!("Ctrl+Shift+{}", i + 1));
+            b = b.shortcut_text(tf!("Ctrl+Shift+{n}", n = i + 1));
         }
         if ui.add_enabled(has, b).clicked() {
             acts.push(Action::Run("quickStep.run", json!({"index": i})));

@@ -2352,3 +2352,9 @@ count	occurrences	előfordulás
 	{key}, waiting for the next key	{key}, várakozás a következő billentyűre
 	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	A(z) {file} billentyűparancsai nem olvashatók, ezért a MailCraft sajátjai érvényesek: {error}
 	Some keys in {file} were left out: {keys}	A(z) {file} néhány billentyűje kimaradt: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space

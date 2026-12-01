@@ -2352,3 +2352,9 @@ count	occurrences	kez
 	{key}, waiting for the next key	{key}, sonraki tuş bekleniyor
 	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	{file} içindeki klavye kısayollarınız okunamadı, bu yüzden MailCraft'ın kendi kısayolları kullanılıyor: {error}
 	Some keys in {file} were left out: {keys}	{file} içindeki bazı tuşlar atlandı: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space

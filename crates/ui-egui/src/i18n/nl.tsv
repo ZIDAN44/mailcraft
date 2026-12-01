@@ -2347,3 +2347,9 @@ count	occurrences	keer
 	{key}, waiting for the next key	{key}, wacht op de volgende toets
 	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Je sneltoetsen in {file} konden niet worden gelezen, dus gelden die van MailCraft: {error}
 	Some keys in {file} were left out: {keys}	Sommige toetsen in {file} zijn weggelaten: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+spatie

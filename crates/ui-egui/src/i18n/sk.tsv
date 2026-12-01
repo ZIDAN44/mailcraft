@@ -2366,3 +2366,9 @@ count	occurrences	opakovaní
 	{key}, waiting for the next key	{key}, čaká sa na ďalší kláves
 	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Vaše klávesové skratky v {file} sa nepodarilo prečítať, preto platia skratky MailCraftu: {error}
 	Some keys in {file} were left out: {keys}	Niektoré klávesy v {file} boli vynechané: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+medzerník

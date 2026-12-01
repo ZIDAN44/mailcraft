@@ -2352,3 +2352,9 @@ count	occurrences	ocorrências
 	{key}, waiting for the next key	{key}, aguardando a próxima tecla
 	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Não foi possível ler seus atalhos de teclado em {file}, então os do MailCraft são usados: {error}
 	Some keys in {file} were left out: {keys}	Algumas teclas em {file} foram deixadas de fora: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Espaço

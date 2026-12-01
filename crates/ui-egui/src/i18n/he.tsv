@@ -2347,3 +2347,9 @@ count	occurrences	פעמים
 	{key}, waiting for the next key	{key}, ממתין למקש הבא
 	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	לא ניתן היה לקרוא את קיצורי המקלדת שלך ב-{file}, ולכן נעשה שימוש בקיצורים של MailCraft: {error}
 	Some keys in {file} were left out: {keys}	חלק מהמקשים ב-{file} הושמטו: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space

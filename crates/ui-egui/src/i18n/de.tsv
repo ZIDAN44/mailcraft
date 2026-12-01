@@ -2352,3 +2352,9 @@ count	occurrences	Terminen
 	{key}, waiting for the next key	{key}, wartet auf die nächste Taste
 	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Ihre Tastenkombinationen in {file} konnten nicht gelesen werden, daher gelten die von MailCraft: {error}
 	Some keys in {file} were left out: {keys}	Einige Tasten in {file} wurden ausgelassen: {keys}
+	Ctrl+X	Strg+X
+	Ctrl+C	Strg+C
+	Ctrl+V	Strg+V
+	Ctrl+A	Strg+A
+	Ctrl+Shift+{n}	Strg+Umschalt+{n}
+	Ctrl+Space	Strg+Leertaste

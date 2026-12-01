@@ -2357,3 +2357,9 @@ count	occurrences	次
 	{key}, waiting for the next key	{key}，正在等待下一个键
 	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	无法读取 {file} 中你的键盘快捷方式，因此使用 MailCraft 自带的快捷方式：{error}
 	Some keys in {file} were left out: {keys}	{file} 中的部分按键已被略过：{keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+空格

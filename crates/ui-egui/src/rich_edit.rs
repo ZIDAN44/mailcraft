@@ -616,7 +616,8 @@ fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose, acts: &mut
     let shown = resp.context_menu(|ui| {
         ui.set_min_width(190.0);
         let item = |ui: &mut Ui, label: &str, keys: &str, enabled: bool| -> bool {
-            let b = egui::Button::new(tl!(label)).shortcut_text(keys);
+            // The keys in the interface's language too (Strg+X in German), as PdfCraft writes them.
+            let b = egui::Button::new(tl!(label)).shortcut_text(tl!(keys));
             let clicked = ui.add_enabled(enabled, b).clicked();
             if clicked {
                 ui.close();

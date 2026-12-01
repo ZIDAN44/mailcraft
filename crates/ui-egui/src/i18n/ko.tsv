@@ -2351,3 +2351,9 @@ count	occurrences	회
 	{key}, waiting for the next key	{key}, 다음 키를 기다리는 중
 	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	{file}의 바로 가기 키를 읽을 수 없어 MailCraft의 바로 가기 키를 사용합니다: {error}
 	Some keys in {file} were left out: {keys}	{file}의 일부 키가 제외되었습니다: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space

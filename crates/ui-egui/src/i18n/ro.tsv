@@ -2351,3 +2351,9 @@ count	occurrences	apariții
 	{key}, waiting for the next key	{key}, se așteaptă tasta următoare
 	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Comenzile rapide de la tastatură din {file} nu au putut fi citite, așa că se folosesc cele ale MailCraft: {error}
 	Some keys in {file} were left out: {keys}	Unele taste din {file} au fost omise: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space

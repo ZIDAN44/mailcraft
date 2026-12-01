@@ -59,6 +59,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 
 ### Fixed
 
+- Shortcut keys in menus are written in the interface's language (Strg+X in German, Ctrl+Maj+1 in French).
 - The Windows installer refuses a per-user install (`ALLUSERS=""`) before writing anything: MailCraft installs for everyone on the computer.
 - Closing MailCraft after the graphics device stopped (a driver reset) ends it cleanly; it said the window couldn't open.
 - An AI agent's picture of the window comes at once while MailCraft sits idle; it waited for the window's next idle frame, up to 20 seconds.

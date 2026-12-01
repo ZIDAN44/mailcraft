@@ -2365,3 +2365,9 @@ count	occurrences	повторений
 	{key}, waiting for the next key	{key}, ожидание следующей клавиши
 	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Не удалось прочитать ваши сочетания клавиш из {file}, поэтому действуют сочетания MailCraft: {error}
 	Some keys in {file} were left out: {keys}	Некоторые клавиши из {file} пропущены: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Пробел
