@@ -49,10 +49,11 @@ pub(super) fn text(data: &[u8]) -> Option<Preview> {
                 "table-cell" | "covered-table-cell" => tables.cell(attrs, empty),
                 "p" | "h" => {
                     if let Some(p) = para.as_mut() {
-                        // A paragraph in one (a frame's caption): its text goes into the outer one.
+                        // A paragraph in one (a frame's caption): its text goes into the outer one,
+                        // on a line of its own.
                         if !empty {
                             nested = nested.saturating_add(1);
-                            p.line.push_raw("\n");
+                            p.line.new_line();
                         }
                     } else {
                         let (bold, italic) = styles.para(attrs);
@@ -89,7 +90,13 @@ pub(super) fn text(data: &[u8]) -> Option<Preview> {
                         p.line.unspan();
                     }
                 }
-                "p" | "h" if nested > 0 => nested -= 1,
+                "p" | "h" if nested > 0 => {
+                    nested -= 1;
+                    // What follows the frame in the outer paragraph: a line of its own too.
+                    if let Some(p) = para.as_mut() {
+                        p.line.new_line();
+                    }
+                }
                 "p" | "h" => {
                     if let Some(p) = para.take()
                         && !close(p, &mut tables, &mut blocks)
@@ -136,6 +143,7 @@ pub(super) fn spreadsheet(data: &[u8]) -> Option<Preview> {
     let mut tables = Tables::new(false);
     let mut name = String::new();
     let mut cur: Option<Line> = None;
+    let mut nested = 0usize;
     for t in tokens(&content) {
         if skip.over(&t) {
             continue;
@@ -154,7 +162,14 @@ pub(super) fn spreadsheet(data: &[u8]) -> Option<Preview> {
                 "table-row" if !empty => tables.row_repeated(repeated(attrs, "number-rows-repeated")),
                 "table-row" => tables.skip_rows(repeated(attrs, "number-rows-repeated")),
                 "table-cell" | "covered-table-cell" => tables.cell(attrs, empty),
-                "p" | "h" if !empty && cur.is_none() => cur = Some(Line::new(false, false)),
+                // A paragraph in the cell's (a frame's caption): on a line of its own in it.
+                "p" | "h" if !empty => match cur.as_mut() {
+                    Some(c) => {
+                        nested = nested.saturating_add(1);
+                        c.new_line();
+                    }
+                    None => cur = Some(Line::new(false, false)),
+                },
                 other => {
                     if let (Some(c), Some(s)) = (cur.as_mut(), inline(other, attrs)) {
                         c.push_raw(&s);
@@ -167,6 +182,12 @@ pub(super) fn spreadsheet(data: &[u8]) -> Option<Preview> {
                 }
             }
             Tok::End(tag) => match local(tag) {
+                "p" | "h" if nested > 0 => {
+                    nested -= 1;
+                    if let Some(c) = cur.as_mut() {
+                        c.new_line();
+                    }
+                }
                 "p" | "h" => {
                     if let Some(c) = cur.take() {
                         tables.add_text(c.done().iter().map(|r| r.text.as_str()));
@@ -218,7 +239,7 @@ pub(super) fn presentation(data: &[u8]) -> Option<Preview> {
                 "p" | "h" if !empty && page.is_some() => match cur.as_mut() {
                     Some(c) => {
                         nested = nested.saturating_add(1);
-                        c.push_raw("\n");
+                        c.new_line();
                     }
                     None => cur = Some(Line::new(false, false)),
                 },
@@ -234,7 +255,12 @@ pub(super) fn presentation(data: &[u8]) -> Option<Preview> {
                 }
             }
             Tok::End(name) => match local(name) {
-                "p" | "h" if nested > 0 => nested -= 1,
+                "p" | "h" if nested > 0 => {
+                    nested -= 1;
+                    if let Some(c) = cur.as_mut() {
+                        c.new_line();
+                    }
+                }
                 "p" | "h" => {
                     let text: String = cur.take().map(|c| c.done().into_iter().map(|r| r.text).collect()).unwrap_or_default();
                     if let Some(paras) = page.as_mut()
@@ -380,15 +406,26 @@ struct Line {
     runs: Vec<Run>,
     /// The bold and italic of the paragraph, then of each span open in it.
     looks: Vec<(bool, bool)>,
+    /// Spans open past the deepest `looks` keeps, closed before any it keeps is.
+    deeper: usize,
     /// The last character added was a space the XML's own spacing gave.
     spaced: bool,
+    /// The next text starts a new line (a frame's paragraph began or ended before it).
+    new_line: bool,
     /// The text's length so far, up to [`MAX_LINE`].
     len: usize,
 }
 
 impl Line {
     fn new(bold: bool, italic: bool) -> Line {
-        Line { runs: Vec::new(), looks: vec![(bold, italic)], spaced: true, len: 0 }
+        Line { runs: Vec::new(), looks: vec![(bold, italic)], deeper: 0, spaced: true, new_line: false, len: 0 }
+    }
+
+    /// What comes next goes on a line of its own, when there's text before it: none at the
+    /// paragraph's start, nor at its end.
+    fn new_line(&mut self) {
+        self.new_line = true;
+        self.spaced = true;
     }
 
     fn look(&self) -> (bool, bool) {
@@ -400,16 +437,29 @@ impl Line {
         let (b, i) = self.look();
         if self.looks.len() < 64 {
             self.looks.push((bold.unwrap_or(b), italic.unwrap_or(i)));
+        } else {
+            // Past the deepest kept: it looks as the one around it, and its end is counted so it
+            // closes itself, not one kept.
+            self.deeper = self.deeper.saturating_add(1);
         }
     }
 
     fn unspan(&mut self) {
-        if self.looks.len() > 1 {
+        if self.deeper > 0 {
+            self.deeper -= 1;
+        } else if self.looks.len() > 1 {
             self.looks.pop();
         }
     }
 
     fn add(&mut self, s: &str) {
+        if std::mem::take(&mut self.new_line) && self.len > 0 {
+            self.put("\n");
+        }
+        self.put(s);
+    }
+
+    fn put(&mut self, s: &str) {
         let s = upto(s, MAX_LINE.saturating_sub(self.len));
         if s.is_empty() {
             return;
@@ -563,7 +613,9 @@ impl Tables {
             text = value;
         }
         let times = self.cell_times.max(1);
-        if (self.every_cell || !text.is_empty()) && self.col < MAX_COLS {
+        // Laid out, and taken from the budget, only in a row the grid shows: one past it is
+        // dropped with its row, and would leave the next table less than it should have.
+        if (self.every_cell || !text.is_empty()) && self.col < MAX_COLS && self.row_at < MAX_ROWS {
             while self.row.len() < self.col && self.budget.take(0, 1) {
                 self.row.push(String::new());
             }

@@ -215,7 +215,7 @@ fn repeats_and_spaces_cant_grow_a_preview_past_its_budget() {
     let ods = format!("<office:spreadsheet>{}</office:spreadsheet>", sheet.repeat(MAX_SHEETS + 5));
     let Some(p) = preview("a.ods", "", &zip(&[("content.xml", &ods)])) else { panic!("no preview") };
     let (text, cells) = size(&p);
-    assert!(text <= MAX_TEXT + MAX_LINE && cells <= MAX_CELLS, "{text} bytes, {cells} cells");
+    assert!(text <= MAX_TEXT && cells <= MAX_CELLS, "{text} bytes, {cells} cells");
 
     // Spaces a thousand at a time: each paragraph stops at its own limit, the whole at the budget.
     let spaces = r#"<text:s text:c="1000"/>"#.repeat(200);
@@ -223,16 +223,70 @@ fn repeats_and_spaces_cant_grow_a_preview_past_its_budget() {
     let odt = format!("<office:text>{}</office:text>", para.repeat(400));
     let Some(Preview::Document(blocks)) = preview("a.odt", "", &zip(&[("content.xml", &odt)])) else { panic!("no preview") };
     assert!(blocks.iter().all(|b| matches!(b, Block::Paragraph { runs, .. } if runs.iter().map(|r| r.text.len()).sum::<usize>() <= MAX_LINE)));
-    assert!(size(&Preview::Document(blocks)).0 <= MAX_TEXT + MAX_LINE);
+    assert!(size(&Preview::Document(blocks)).0 <= MAX_TEXT);
     let odp = format!("<office:presentation><draw:page>{}</draw:page></office:presentation>", para.repeat(400));
     let Some(p) = preview("a.odp", "", &zip(&[("content.xml", &odp)])) else { panic!("no preview") };
-    assert!(size(&p).0 <= MAX_TEXT + MAX_LINE);
+    assert!(size(&p).0 <= MAX_TEXT);
 
     // Thousands of small tables in a text, each a million empty rows wide and long.
     let table = r#"<table:table><table:table-row table:number-rows-repeated="1048576"><table:table-cell table:number-columns-repeated="16384"/></table:table-row></table:table>"#;
     let odt = format!("<office:text>{}</office:text>", table.repeat(3_000));
     let Some(p) = preview("a.odt", "", &zip(&[("content.xml", &odt)])) else { panic!("no preview") };
-    assert!(size(&p).1 <= MAX_CELLS + 1, "{} cells", size(&p).1);
+    assert!(size(&p).1 <= MAX_CELLS, "{} cells", size(&p).1);
+}
+
+#[test]
+fn rows_past_the_grid_leave_the_next_sheet_its_budget() {
+    // The first sheet's grid filled, then cells past it whose text is all the budget there is:
+    // the next sheet's cell still shows, as they aren't laid out.
+    let mut first = String::from(
+        r#"<table:table table:name="A"><table:table-row table:number-rows-repeated="500"><table:table-cell><text:p>a</text:p></table:table-cell></table:table-row>"#,
+    );
+    let mut left = MAX_TEXT - MAX_ROWS;
+    while left > 0 {
+        let n = left.min(MAX_LINE);
+        first.push_str(&format!("<table:table-row><table:table-cell><text:p>{}</text:p></table:table-cell></table:table-row>", "x".repeat(n)));
+        left -= n;
+    }
+    first.push_str("</table:table>");
+    let second = r#"<table:table table:name="B"><table:table-row><table:table-cell><text:p>second</text:p></table:table-cell></table:table-row></table:table>"#;
+    let ods = format!("<office:spreadsheet>{first}{second}</office:spreadsheet>");
+    let Some(Preview::Workbook(sheets)) = preview("a.ods", "", &zip(&[("content.xml", &ods)])) else { panic!("no preview") };
+    assert_eq!(sheets[0].1.len(), MAX_ROWS);
+    assert_eq!(sheets[1], ("B".to_string(), vec![vec!["second".to_string()]]));
+}
+
+#[test]
+fn text_after_a_frames_paragraph_starts_a_line_of_its_own() {
+    // A picture's caption, or a text box, in a paragraph: its own line, and what follows the
+    // frame another (LibreOffice's letter template ran "here" into "<Sender's name>").
+    let frame = "Before<draw:frame><draw:text-box><text:p>Caption</text:p></draw:text-box></draw:frame>After";
+    let odt = format!(
+        "<office:text><text:p>{frame}</text:p><text:p><draw:frame><draw:text-box><text:p>Logo</text:p></draw:text-box></draw:frame>Name</text:p></office:text>"
+    );
+    let Some(Preview::Document(blocks)) = preview("a.odt", "", &zip(&[("content.xml", &odt)])) else { panic!("no preview") };
+    assert_eq!(blocks, vec![para(vec![run("Before\nCaption\nAfter", false, false)]), para(vec![run("Logo\nName", false, false)])]);
+    // A sheet's cell, and a page: the text after the frame is kept, on its own line.
+    let ods = format!(
+        "<office:spreadsheet><table:table table:name=\"S\"><table:table-row><table:table-cell><text:p>{frame}</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet>"
+    );
+    let Some(Preview::Workbook(sheets)) = preview("a.ods", "", &zip(&[("content.xml", &ods)])) else { panic!("no preview") };
+    assert_eq!(sheets[0].1, [["Before\nCaption\nAfter"]]);
+    let odp = format!("<office:presentation><draw:page><text:p>{frame}</text:p></draw:page></office:presentation>");
+    assert_eq!(preview("a.odp", "", &zip(&[("content.xml", &odp)])), Some(Preview::Slides(vec![vec!["Before\nCaption\nAfter".into()]])));
+}
+
+#[test]
+fn spans_past_the_deepest_kept_still_close_their_own() {
+    // Seventy spans inside a bold one: the inner ones past the 64 followed are closed in turn,
+    // so the text after them is still the bold span's.
+    let styles = r#"<office:automatic-styles><style:style style:name="B" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style></office:automatic-styles>"#;
+    let deep = format!("{}inner{}", r#"<text:span text:style-name="N">"#.repeat(70), "</text:span>".repeat(70));
+    let odt = format!(
+        r#"<office:document-content>{styles}<office:body><office:text><text:p><text:span text:style-name="B">{deep}tail</text:span> plain</text:p></office:text></office:body></office:document-content>"#
+    );
+    let p = preview("a.odt", "", &zip(&[("content.xml", &odt)]));
+    assert_eq!(p, Some(Preview::Document(vec![para(vec![run("innertail", true, false), run(" plain", false, false)])])));
 }
 
 #[test]
