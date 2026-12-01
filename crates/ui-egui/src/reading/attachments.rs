@@ -115,7 +115,13 @@ pub(crate) fn decode_pixels(data: &[u8], max: u32, limit: u32) -> Option<(egui::
     limits.max_alloc = Some(256 << 20);
     let mut reader = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format().ok()?;
     reader.limits(limits);
-    let decoded = reader.decode().ok()?;
+    // The way up its camera says (a phone's photo, EXIF's orientation), as DesignCraft draws them:
+    // decoded as stored, a photo taken upright showed on its side.
+    use image::ImageDecoder as _;
+    let mut decoder = reader.into_decoder().ok()?;
+    let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
+    let mut decoded = image::DynamicImage::from_decoder(decoder).ok()?;
+    decoded.apply_orientation(orientation);
     // Never bigger than the graphics card takes (a software or browser one may take 2048 only).
     let max = max.min(limit).max(1);
     // Shrink large pictures; never enlarge small ones (the painter scales them crisply).
