@@ -307,6 +307,8 @@ pub struct UiState {
     pub(crate) list_rows: Option<list::ListRows>,
     /// The single-line list's column border being dragged (issue #345).
     pub(crate) column_drag: Option<list::ColumnDrag>,
+    /// The single-line list's column being moved by its name (issue #358).
+    pub(crate) column_move: Option<mailcraft_engine::ListColumn>,
     /// How People lays contacts out (Outlook's Change View).
     pub people_view: people::PeopleView,
     /// The People list's columns and sort.

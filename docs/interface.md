@@ -107,7 +107,9 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   sorts by it, again the other way; a right-click chooses the columns. Where columns are resized
   (the message list's), the border between two names is dragged to widen one and double-clicked
   to put it back; what's left goes to the column holding the most text (the subject), which
-  gives way first when the list narrows.
+  gives way first when the list narrows. Where columns are moved (the message list's), a name is
+  dragged to its new place, a line showing where it goes, and its right-click menu moves it a
+  place left or right; the menu lists the columns in the order they stand.
 - Side panes are 12 points in from the window's edge.
 - In Arabic and Hebrew the window reads from the right: what starts a row at the left starts it
   at the right (`bidi::Mirror`, `bidi::row_from_start`), joined buttons and the calendar's days

@@ -53,6 +53,44 @@ fn the_text_size_is_kept_and_stepped_by_its_keys() {
     assert!(serde_json::to_value(&s.prefs).unwrap().get("textSize").is_none());
 }
 
+/// Issue #358: the single-line list's columns moved, the order kept with the preferences, named
+/// columns first and the rest as they stand, back to their own order at once; nothing kept while
+/// they stand in their own.
+#[test]
+fn the_list_columns_are_moved_and_kept() {
+    use crate::ListColumn;
+    let mut s = Session::blank();
+    assert_eq!(s.prefs.list_columns.ordered(), ListColumn::ALL);
+    let r = s.run("view.listColumns", &json!({"order": ["from", "subject", "received", "flag", "attachment", "importance"]})).unwrap();
+    assert_eq!(r["order"], json!(["from", "subject", "received", "flag", "attachment", "importance", "size", "categories"]));
+    // One named alone goes first, the others keep their places.
+    let r = s.run("view.listColumns", &json!({"order": ["received"]})).unwrap();
+    assert_eq!(r["order"], json!(["received", "from", "subject", "flag", "attachment", "importance", "size", "categories"]));
+    for bad in [json!({"order": ["nope"]}), json!({"order": "from"}), json!({"order": [3]})] {
+        assert!(s.run("view.listColumns", &bad).is_err(), "{bad}");
+    }
+    assert_eq!(s.prefs.list_columns.ordered().first(), Some(&ListColumn::Received), "refused, nothing changed");
+
+    // Kept, and read back; a hand-edited file's unknown or repeated columns are left out, and
+    // the ones it doesn't name stand after it.
+    let saved = serde_json::to_value(&s.prefs).unwrap();
+    assert_eq!(saved["listColumns"]["order"][0], "received");
+    let (back, _) = crate::Prefs::from_saved(&saved).unwrap();
+    assert_eq!(back.list_columns.ordered(), s.prefs.list_columns.ordered());
+    let mut edited = saved.clone();
+    edited["listColumns"]["order"] = json!(["flag", "flag", "later", "from"]);
+    let (back, _) = crate::Prefs::from_saved(&edited).unwrap();
+    assert_eq!(&back.list_columns.ordered()[..3], [ListColumn::Flag, ListColumn::From, ListColumn::Importance]);
+
+    // Their own order again: nothing kept.
+    s.run("view.listColumns", &json!({"resetOrder": true})).unwrap();
+    assert_eq!(s.prefs.list_columns.ordered(), ListColumn::ALL);
+    assert!(serde_json::to_value(&s.prefs).unwrap().get("listColumns").is_none());
+    // Moved into their own order: nothing kept either.
+    s.run("view.listColumns", &json!({"order": ["importance", "attachment"]})).unwrap();
+    assert!(s.prefs.list_columns.order.is_empty());
+}
+
 /// Issue #345: the single-line list's columns, each shown or hidden and its width as dragged,
 /// kept with the preferences; From and Subject are never both hidden, a width is kept within
 /// what a column can be, and every width goes back to its own at once.

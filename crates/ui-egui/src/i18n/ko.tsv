@@ -2362,3 +2362,6 @@ count	occurrences	회
 	Hide others	기타 가리기
 	Quit MailCraft	MailCraft 종료
 	Redo	실행 복귀
+	Move left	왼쪽으로 이동
+	Move right	오른쪽으로 이동
+	Reset column order	열 순서 초기화

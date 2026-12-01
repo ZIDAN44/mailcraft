@@ -1,7 +1,9 @@
 //! The single-line list's columns (issue #345), as Outlook's compact list has them: a header
 //! naming each over the rows, a click on a name arranging the list by it (again: the other way),
-//! the border between two dragged to make one wider (a double click: back to its own width), and
-//! a right-click choosing which are shown. The rows lay their parts out in the same columns.
+//! the border between two dragged to make one wider (a double click: back to its own width), a
+//! name dragged to move its column (#358: the marks at the right, if that's where they're
+//! wanted), and a right-click choosing which are shown. The rows lay their parts out in the same
+//! columns.
 
 use mailcraft_engine::{Arrange, COLUMN_WIDTH, ListColumn};
 
@@ -67,11 +69,12 @@ impl Columns {
     /// for the subject is never less than nothing.
     pub(crate) fn lay_out(s: &Session, p: &egui::Painter, width: f32, live: Option<(ListColumn, f32)>) -> Columns {
         let chosen = &s.prefs.list_columns;
-        let mut shown: Vec<ListColumn> = ListColumn::ALL.into_iter().filter(|c| chosen.shown(*c)).collect();
+        let shown_or =
+            |also: Option<ListColumn>| -> Vec<ListColumn> { chosen.ordered().into_iter().filter(|c| chosen.shown(*c) || Some(*c) == also).collect() };
+        let mut shown = shown_or(None);
         // Never both hidden (the settings see to it); here too, whatever the settings say.
         if !shown.contains(&ListColumn::From) && !shown.contains(&ListColumn::Subject) {
-            shown.push(ListColumn::Subject);
-            shown.sort();
+            shown = shown_or(Some(ListColumn::Subject));
         }
         let flex = if shown.contains(&ListColumn::Subject) { ListColumn::Subject } else { ListColumn::From };
         let width = if width.is_finite() { width.max(0.0) } else { 0.0 };
@@ -296,12 +299,17 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
         }
         _ => cols,
     };
-    // The names, each a button arranging the list by its column.
+    // The names, each a button arranging the list by its column, and dragged to move it.
+    let moves = if locked { Sense::hover() } else { Sense::drag() - Sense::FOCUSABLE };
     for span in &cols.spans {
         let cell = at(span.x0, span.width());
         let by = arranged_by(span.col, sent_view);
         let label = tl!(name(span.col, sent_view));
-        let resp = ui.interact(cell, id.with(("name", span.col)), if by.is_some() { quiet } else { Sense::hover() });
+        // Each takes a click (a right-click opens its menu), sorting by it where it sorts.
+        let resp = ui.interact(cell, id.with(("name", span.col)), if by.is_some() || !locked { quiet | moves } else { Sense::hover() });
+        if resp.drag_started() {
+            st.column_move = Some(span.col);
+        }
         let sorted = by.filter(|a| *a == s.prefs.arrange).map(|a| rising(a) != s.prefs.reverse_sort);
         if resp.hovered() && by.is_some() {
             ui.painter().rect_filled(cell, f32::from(crate::sizes::CONTROL_RADIUS), t.hover);
@@ -354,9 +362,25 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
             });
         }
         let resp = if icon.is_some() { resp.on_hover_text(label) } else { resp };
-        resp.context_menu(|ui| columns_menu(ui, s, acts));
+        resp.context_menu(|ui| {
+            // Moved without the mouse too, a place at a time (left and right as they're drawn).
+            if !locked {
+                for (words, rightward) in [("Move left", false), ("Move right", true)] {
+                    let to = step(&cols, span.col, rightward != m.on());
+                    if ui.add_enabled(to.is_some(), egui::Button::new(tl!(words)).frame(false)).clicked() {
+                        if let Some(to) = to {
+                            acts.push(order_action(s, &to));
+                        }
+                        ui.close();
+                    }
+                }
+                ui.separator();
+            }
+            columns_menu(ui, s, acts)
+        });
     }
     back.context_menu(|ui| columns_menu(ui, s, acts));
+    moving(s, st, ui, &cols, left, rect, acts);
     // A line between two names, where they're dragged.
     for a in cols.spans.iter().take(cols.spans.len().saturating_sub(1)) {
         let (x, y) = (m.x(left + a.x1 + GAP / 2.0), rect.center().y);
@@ -364,6 +388,66 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
     }
     ui.painter().line_segment([rect.left_bottom(), rect.right_bottom()], egui::Stroke::new(1.0, t.border));
     cols
+}
+
+/// A column being moved by its name (issue #358): while dragged, a line where it would go; let
+/// go there, the new order kept. Where it goes is between the two names the pointer is between.
+fn moving(s: &Session, st: &mut UiState, ui: &Ui, cols: &Columns, left: f32, rect: Rect, acts: &mut Vec<Action>) {
+    let Some(col) = st.column_move else { return };
+    let let_go = !ui.input(|i| i.pointer.any_down());
+    let pointer = ui.input(|i| i.pointer.interact_pos());
+    // A column left out meanwhile (the list made narrower), or nothing to point with: no move.
+    let (Some(p), true) = (pointer, cols.get(col).is_some()) else {
+        if let_go {
+            st.column_move = None;
+        }
+        return;
+    };
+    let m = crate::bidi::Mirror::new(rect);
+    let x = m.x(p.x) - left;
+    let others: Vec<Span> = cols.spans.iter().copied().filter(|s| s.col != col).collect();
+    let slot = others.iter().filter(|s| (s.x0 + s.x1) / 2.0 < x).count();
+    if let_go {
+        st.column_move = None;
+        let mut order: Vec<ListColumn> = others.iter().map(|s| s.col).collect();
+        order.insert(slot.min(order.len()), col);
+        if order.iter().ne(cols.spans.iter().map(|s| &s.col)) {
+            acts.push(order_action(s, &order));
+        }
+        return;
+    }
+    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+    let edge = match slot.checked_sub(1).and_then(|i| others.get(i)) {
+        Some(before) => before.x1 + GAP / 2.0,
+        None => others.first().map_or(0.0, |s| s.x0 - GAP / 2.0),
+    };
+    let x = m.x(left + edge);
+    ui.painter().line_segment([pos2(x, rect.top() + 3.0), pos2(x, rect.bottom() - 3.0)], egui::Stroke::new(2.0, st.tokens.accent));
+}
+
+/// The columns shown with `col` a place to the right (`later`) or the left of where it is, in
+/// the order they're laid out; `None` at the end it would go past.
+fn step(cols: &Columns, col: ListColumn, later: bool) -> Option<Vec<ListColumn>> {
+    let mut order: Vec<ListColumn> = cols.spans.iter().map(|s| s.col).collect();
+    let at = order.iter().position(|c| *c == col)?;
+    let to = if later { at.checked_add(1).filter(|t| *t < order.len())? } else { at.checked_sub(1)? };
+    order.swap(at, to);
+    Some(order)
+}
+
+/// Keeping `shown`, the columns laid out in their new order: each takes the place of one laid out
+/// before, in turn; those not laid out (hidden, or left out of a narrow list) keep theirs.
+fn order_action(s: &Session, shown: &[ListColumn]) -> Action {
+    let mut next = shown.iter();
+    let order: Vec<&str> = s
+        .prefs
+        .list_columns
+        .ordered()
+        .into_iter()
+        .map(|c| if shown.contains(&c) { *next.next().unwrap_or(&c) } else { c })
+        .map(ListColumn::code)
+        .collect();
+    Action::Run("view.listColumns", json!({"order": order}))
 }
 
 /// How far a row's text is in from its edges (and the header's names).
@@ -375,7 +459,8 @@ pub(super) const ROW_INSET: f32 = 14.0;
 pub(crate) fn columns_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
     let chosen = &s.prefs.list_columns;
     let open = s.command_locked("view.listColumns").is_none();
-    for c in ListColumn::ALL {
+    // In the order they stand (moved, issue #358).
+    for c in chosen.ordered() {
         let shown = chosen.shown(c);
         // The last of the sender and the subject stays.
         let other = match c {
@@ -392,6 +477,10 @@ pub(crate) fn columns_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
     ui.separator();
     if ui.add_enabled(open && !chosen.widths.is_empty(), egui::Button::new(tl!("Reset column widths")).frame(false)).clicked() {
         acts.push(Action::Run("view.listColumns", json!({"resetWidths": true})));
+        ui.close();
+    }
+    if ui.add_enabled(open && !chosen.order.is_empty(), egui::Button::new(tl!("Reset column order")).frame(false)).clicked() {
+        acts.push(Action::Run("view.listColumns", json!({"resetOrder": true})));
         ui.close();
     }
 }

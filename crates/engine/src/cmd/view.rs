@@ -32,7 +32,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         toggle!("view.singleLine", "Single-line list", "View › Layout", single_line),
         toggle!("view.stripedList", "Shade every other message", "View › Layout", striped_list),
         CommandSpec::new("view.listColumns", "Columns", "View › Arrangement", list_columns).setting("list_columns").params(
-            r#"{"column"?: "importance"|"attachment"|"from"|"subject"|"received"|"size"|"categories"|"flag", "shown"?: bool (with "column"; From and Subject can't both be hidden), "width"?: number (points, with "column") | null (its own width), "resetWidths"?: true (every column its own width)} (the single-line list's)"#,
+            r#"{"column"?: "importance"|"attachment"|"from"|"subject"|"received"|"size"|"categories"|"flag", "shown"?: bool (with "column"; From and Subject can't both be hidden), "width"?: number (points, with "column") | null (its own width), "resetWidths"?: true (every column its own width), "order"?: [column, …] (these first, in this order, then the rest as they stand), "resetOrder"?: true (their own order)} (the single-line list's)"#,
         ),
         toggle!("view.classicRibbon", "Classic ribbon", "View › Layout", classic_ribbon),
         toggle!("view.hideRibbon", "Hide the ribbon", "View › Layout", ribbon_hidden).key("Mod+F1"),
@@ -554,6 +554,21 @@ fn list_columns(s: &mut Session, v: &Value) -> CmdResult {
     if p::bool(v, "resetWidths") == Some(true) {
         cols.widths.clear();
     }
+    if p::bool(v, "resetOrder") == Some(true) {
+        cols.order.clear();
+    }
+    // Moved (issue #358): those named first, the rest after them as they stand.
+    if let Some(order) = v.get("order") {
+        let codes = order.as_array().ok_or_else(|| CmdError::Params("`order` is a list of columns".into()))?;
+        let mut first = Vec::with_capacity(codes.len());
+        for code in codes {
+            let c = code.as_str().and_then(crate::ListColumn::from_code).ok_or_else(|| {
+                CmdError::Params(format!("`{code}` in `order` isn't importance, attachment, from, subject, received, size, categories or flag"))
+            })?;
+            first.push(c);
+        }
+        cols.reorder(&first);
+    }
     let column =
         match p::str(v, "column") {
             Some(code) => Some(crate::ListColumn::from_code(code).ok_or_else(|| {
@@ -591,7 +606,8 @@ fn list_columns(s: &mut Session, v: &Value) -> CmdResult {
     let c = &s.prefs.list_columns;
     let hidden: Vec<&str> = c.hidden.iter().map(|c| c.code()).collect();
     let widths: serde_json::Map<String, Value> = c.widths.iter().map(|(c, w)| (c.code().to_string(), json!(w))).collect();
-    Ok(json!({"hidden": hidden, "widths": widths}))
+    let order: Vec<&str> = c.ordered().into_iter().map(|c| c.code()).collect();
+    Ok(json!({"hidden": hidden, "widths": widths, "order": order}))
 }
 
 /// The External tag (issue #29): on or off, and the organisation's domains.
