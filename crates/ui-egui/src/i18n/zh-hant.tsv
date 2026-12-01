@@ -2357,3 +2357,6 @@ count	occurrences	次
 	Add web page	新增網頁
 	Add IM address	新增即時通訊地址
 	Web and IM	網頁和即時通訊
+	{key}, waiting for the next key	{key}，正在等待下一個按鍵
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	無法讀取 {file} 中你的鍵盤快速鍵，因此使用 MailCraft 內建的快速鍵：{error}
+	Some keys in {file} were left out: {keys}	{file} 中的部分按鍵已略過：{keys}

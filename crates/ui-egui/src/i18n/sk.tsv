@@ -2363,3 +2363,6 @@ count	occurrences	opakovaní
 	Add web page	Pridať webovú stránku
 	Add IM address	Pridať adresu četu
 	Web and IM	Web a čet
+	{key}, waiting for the next key	{key}, čaká sa na ďalší kláves
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Vaše klávesové skratky v {file} sa nepodarilo prečítať, preto platia skratky MailCraftu: {error}
+	Some keys in {file} were left out: {keys}	Niektoré klávesy v {file} boli vynechané: {keys}

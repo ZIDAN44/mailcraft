@@ -75,6 +75,13 @@ impl MailApp {
             Some(Err(e)) => session.notice(tf!("Your mail couldn't be moved, so it stays where it was: {error}", error = e), true),
             None => {}
         }
+        // The user's own keyboard shortcuts, beside the account list and settings (not in the data
+        // files' folder). A cache kept in memory, the browser's, has no folder ("memory").
+        let folder = session.store.as_ref().map(|s| s.root().to_path_buf()).filter(|r| r.is_absolute());
+        let (keymap, said) = folder.map(|f| keys::keymap::Keymap::read(&f, &session.registry())).unwrap_or_default();
+        if let Some(said) = said {
+            session.notice(said, true);
+        }
         let craft_apps: Vec<(&'static str, PathBuf)> = ["pdfcraft", "wordcraft", "gridcraft", "deckcraft", "photocraft", "filmcraft", "soundcraft"]
             .into_iter()
             .filter_map(|c| services.craft_app(c).map(|p| (c, p)))
@@ -93,6 +100,7 @@ impl MailApp {
             // Until the ribbon and the list are first drawn: every button labelled, a page of ten.
             ribbon_icons_from: usize::MAX,
             list_page: 10,
+            keymap,
             language: i18n::AUTO.into(),
             title_base: "MailCraft".into(),
             ..UiState::default()

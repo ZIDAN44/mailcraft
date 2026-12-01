@@ -208,6 +208,10 @@ pub struct UiState {
     pub(crate) backstage_typing: bool,
     /// How many message rows the list shows at once: a page, for Page Up and Page Down.
     pub(crate) list_page: u64,
+    /// The user's own keyboard shortcuts (`keymap.json`, issue #348).
+    pub(crate) keymap: super::keys::keymap::Keymap,
+    /// The first of two of the user's keys, pressed: it, and when (the input's time).
+    pub(crate) second_key: Option<(String, f64)>,
     /// A message source's window to bring to the front (asked for again while open).
     pub(crate) raise_source: Option<MessageKey>,
     /// The message sources shown as their header only (by key).

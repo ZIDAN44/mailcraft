@@ -2345,3 +2345,6 @@ count	occurrences	回
 	Add web page	Web ページを追加
 	Add IM address	IM アドレスを追加
 	Web and IM	Web と IM
+	{key}, waiting for the next key	{key}、次のキーを待っています
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	{file} のキーボード ショートカットを読み取れなかったため、MailCraft のショートカットを使います: {error}
+	Some keys in {file} were left out: {keys}	{file} の一部のキーは使われませんでした: {keys}

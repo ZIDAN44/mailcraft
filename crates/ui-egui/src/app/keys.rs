@@ -1,8 +1,10 @@
-//! Keyboard shortcuts, Outlook's, dispatched to commands.
+//! Keyboard shortcuts, Outlook's and the user's own, dispatched to commands.
 
 use crate::*;
 
+pub(crate) mod keymap;
 mod panes;
+use keymap::Bound;
 pub(crate) use panes::Pane;
 
 /// Where the keyboard was this frame, for the keys the window's parts keep for themselves.
@@ -32,17 +34,23 @@ impl MailApp {
         let text_selected = ctx.plugin_opt::<egui::text_selection::LabelSelectionState>().is_some_and(|p| p.lock().has_selection());
         let keyboard = Keyboard { typing, text_selected, text_keys };
         let reg = self.session.registry();
-        for (key, m, combo, n) in runs(&reg, pressed(ctx)) {
+        let now = ctx.input(|i| i.time);
+        let keymap = &self.ui.keymap;
+        let runs = runs(|c| step_of(&reg, keymap, c), pressed(ctx));
+        for (key, m, combo, n) in runs {
             if self.key_taken(ctx, key, m, &combo, keyboard) {
+                self.ui.second_key = None;
                 continue;
             }
-            let Some(spec) = reg.by_shortcut(&combo) else { continue };
-            let id = spec.id;
+            let Some((id, given)) = self.bound(ctx, &reg, &combo, now) else { continue };
+            let Some(spec) = reg.get(id) else { continue };
             if self.intercepted(ctx, id, &combo) {
                 continue;
             }
             // Page Up and Page Down go as many rows as the list shows.
-            let params = if id.ends_with("PageUp") || id.ends_with("PageDown") {
+            let params = if let Some(given) = given {
+                given
+            } else if id.ends_with("PageUp") || id.ends_with("PageDown") {
                 json!({"rows": self.ui.list_page})
             } else if steps(id) {
                 json!({"by": n})
@@ -63,6 +71,27 @@ impl MailApp {
                 self.ui.scroll_to_focus = true;
                 self.ui.focus_row_at = Some(ctx.input(|i| i.time));
             }
+        }
+    }
+
+    /// What a key runs, with the params the user's own keys give it (issue #348): the second of
+    /// two of theirs, else one of theirs, else MailCraft's shortcut. `None` for nothing: a key
+    /// taken away, or the first of two (waiting for the second, and said so).
+    fn bound(&mut self, ctx: &egui::Context, reg: &mailcraft_engine::Registry, combo: &str, now: f64) -> Option<(&'static str, Option<Value>)> {
+        let first = self.ui.second_key.take().filter(|(_, at)| now - at <= keymap::SECOND_KEY_WAIT).map(|(first, _)| first);
+        let mine = match first.and_then(|first| self.ui.keymap.pair(&first, combo)) {
+            Some(b) => Some(b.clone()),
+            None if self.ui.keymap.begins_pair(combo) => {
+                self.ui.second_key = Some((combo.to_string(), now));
+                crate::a11y::announce(ctx, tf!("{key}, waiting for the next key", key = combo), false);
+                return None;
+            }
+            None => self.ui.keymap.key(combo).cloned(),
+        };
+        match mine {
+            Some(Bound::Run { id, params }) => Some((id, params)),
+            Some(Bound::Off) => None,
+            None => reg.by_shortcut(combo).map(|spec| (spec.id, None)),
         }
     }
 
@@ -286,14 +315,13 @@ fn pressed(ctx: &egui::Context) -> Vec<(Key, egui::Modifiers)> {
 /// down repeats faster than a frame is drawn: the presses of Down or Up (J, K, with Shift too)
 /// queued in a row go as one step of so many messages, so only the message landed on is read,
 /// and a frame costs one step whatever the repeat rate.
-fn runs(reg: &mailcraft_engine::Registry, pressed: Vec<(Key, egui::Modifiers)>) -> Vec<(Key, egui::Modifiers, String, i64)> {
+fn runs(step_of: impl Fn(&str) -> Option<&'static str>, pressed: Vec<(Key, egui::Modifiers)>) -> Vec<(Key, egui::Modifiers, String, i64)> {
     let mut runs: Vec<(Key, egui::Modifiers, String, i64)> = Vec::new();
     for (key, m) in pressed {
         let combo = combo_of(key, m);
-        let step = |c: &str| reg.by_shortcut(c).map(|spec| spec.id).filter(|id| steps(id));
         if let Some(last) = runs.last_mut()
-            && let Some(id) = step(&combo)
-            && step(&last.2) == Some(id)
+            && let Some(id) = step_of(&combo)
+            && step_of(&last.2) == Some(id)
         {
             last.3 = last.3.saturating_add(1);
             continue;
@@ -301,6 +329,20 @@ fn runs(reg: &mailcraft_engine::Registry, pressed: Vec<(Key, egui::Modifiers)>) 
         runs.push((key, m, combo, 1));
     }
     runs
+}
+
+/// The command a key goes a message at a time with, the user's own or MailCraft's, if it does:
+/// none for one of two keys, each press of which goes alone.
+fn step_of(reg: &mailcraft_engine::Registry, keymap: &keymap::Keymap, combo: &str) -> Option<&'static str> {
+    if keymap.in_pair(combo) {
+        return None;
+    }
+    let id = match keymap.key(combo) {
+        Some(Bound::Run { id, params: None }) => Some(*id),
+        Some(_) => None,
+        None => reg.by_shortcut(combo).map(|spec| spec.id),
+    };
+    id.filter(|id| steps(id))
 }
 
 /// Whether a shortcut's command is the message list's or acts on the mail selected in it (new

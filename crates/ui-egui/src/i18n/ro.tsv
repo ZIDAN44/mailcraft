@@ -2348,3 +2348,6 @@ count	occurrences	apariții
 	Add web page	Adaugă pagină web
 	Add IM address	Adaugă adresă de chat
 	Web and IM	Web și chat
+	{key}, waiting for the next key	{key}, se așteaptă tasta următoare
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Comenzile rapide de la tastatură din {file} nu au putut fi citite, așa că se folosesc cele ale MailCraft: {error}
+	Some keys in {file} were left out: {keys}	Unele taste din {file} au fost omise: {keys}

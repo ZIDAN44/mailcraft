@@ -2362,3 +2362,6 @@ count	occurrences	повторений
 	Add web page	Добавить веб-страницу
 	Add IM address	Добавить адрес мессенджера
 	Web and IM	Веб и мессенджеры
+	{key}, waiting for the next key	{key}, ожидание следующей клавиши
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Не удалось прочитать ваши сочетания клавиш из {file}, поэтому действуют сочетания MailCraft: {error}
+	Some keys in {file} were left out: {keys}	Некоторые клавиши из {file} пропущены: {keys}

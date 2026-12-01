@@ -2344,3 +2344,6 @@ count	occurrences	keer
 	Add web page	Webpagina toevoegen
 	Add IM address	Chatadres toevoegen
 	Web and IM	Web en chat
+	{key}, waiting for the next key	{key}, wacht op de volgende toets
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Je sneltoetsen in {file} konden niet worden gelezen, dus gelden die van MailCraft: {error}
+	Some keys in {file} were left out: {keys}	Sommige toetsen in {file} zijn weggelaten: {keys}

@@ -2349,3 +2349,6 @@ count	occurrences	kez
 	Add web page	Web sayfası ekle
 	Add IM address	Sohbet adresi ekle
 	Web and IM	Web ve sohbet
+	{key}, waiting for the next key	{key}, sonraki tuş bekleniyor
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	{file} içindeki klavye kısayollarınız okunamadı, bu yüzden MailCraft'ın kendi kısayolları kullanılıyor: {error}
+	Some keys in {file} were left out: {keys}	{file} içindeki bazı tuşlar atlandı: {keys}

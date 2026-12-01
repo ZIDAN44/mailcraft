@@ -2353,3 +2353,6 @@ count	occurrences	مرات
 	Add web page	إضافة صفحة ويب
 	Add IM address	إضافة عنوان دردشة
 	Web and IM	الويب والدردشة
+	{key}, waiting for the next key	{key}، في انتظار المفتاح التالي
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	تعذّرت قراءة اختصارات لوحة المفاتيح في {file}، لذا تُستخدم اختصارات MailCraft: {error}
+	Some keys in {file} were left out: {keys}	تُركت بعض المفاتيح في {file}: {keys}

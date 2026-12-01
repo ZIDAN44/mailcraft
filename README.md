@@ -70,6 +70,7 @@ cd apps/mailcraft-web && trunk serve           # browser: http://127.0.0.1:8774/
 
 - [Setting up your email account](https://mailcraft.dev/setup)
 - [Switching from Outlook](https://mailcraft.dev/switch-from-outlook)
+- [Keyboard shortcuts of your own](docs/keyboard.md)
 - [Opening a `.pst` file without Outlook](https://mailcraft.dev/open-pst-without-outlook)
 - [Running MailCraft from a USB stick](https://mailcraft.dev/portable)
 - [What each version added](CHANGELOG.md)

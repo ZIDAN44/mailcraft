@@ -2349,3 +2349,6 @@ count	occurrences	Terminen
 	Add web page	Webseite hinzufügen
 	Add IM address	Chat-Adresse hinzufügen
 	Web and IM	Web und Chat
+	{key}, waiting for the next key	{key}, wartet auf die nächste Taste
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Ihre Tastenkombinationen in {file} konnten nicht gelesen werden, daher gelten die von MailCraft: {error}
+	Some keys in {file} were left out: {keys}	Einige Tasten in {file} wurden ausgelassen: {keys}

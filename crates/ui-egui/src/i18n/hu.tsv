@@ -2349,3 +2349,6 @@ count	occurrences	előfordulás
 	Add web page	Weboldal hozzáadása
 	Add IM address	Csevegőcím hozzáadása
 	Web and IM	Web és csevegés
+	{key}, waiting for the next key	{key}, várakozás a következő billentyűre
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	A(z) {file} billentyűparancsai nem olvashatók, ezért a MailCraft sajátjai érvényesek: {error}
+	Some keys in {file} were left out: {keys}	A(z) {file} néhány billentyűje kimaradt: {keys}

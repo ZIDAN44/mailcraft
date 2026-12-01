@@ -2362,3 +2362,6 @@ count	occurrences	wystąpieniach
 	Add web page	Dodaj stronę internetową
 	Add IM address	Dodaj adres komunikatora
 	Web and IM	Strony i komunikatory
+	{key}, waiting for the next key	{key}, czekanie na następny klawisz
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Nie udało się odczytać twoich skrótów klawiaturowych z {file}, więc działają skróty MailCraft: {error}
+	Some keys in {file} were left out: {keys}	Niektóre klawisze w {file} zostały pominięte: {keys}

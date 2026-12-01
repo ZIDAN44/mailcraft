@@ -2344,3 +2344,6 @@ count	occurrences	פעמים
 	Add web page	הוספת דף אינטרנט
 	Add IM address	הוספת כתובת צ'אט
 	Web and IM	אינטרנט וצ'אט
+	{key}, waiting for the next key	{key}, ממתין למקש הבא
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	לא ניתן היה לקרוא את קיצורי המקלדת שלך ב-{file}, ולכן נעשה שימוש בקיצורים של MailCraft: {error}
+	Some keys in {file} were left out: {keys}	חלק מהמקשים ב-{file} הושמטו: {keys}
