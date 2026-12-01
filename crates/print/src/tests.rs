@@ -102,7 +102,7 @@ fn wrapping() {
 fn what_shows_as_nothing_prints_as_nothing() {
     let padded = "A\u{34F}\u{200C}\u{A0}\u{200B}\u{FEFF}B\u{FE0F}";
     let mut helvetica = Face::Helvetica { bold: false };
-    assert_eq!(helvetica.encode(padded), "(A\\240B)");
+    assert_eq!(helvetica.encode(padded), "[(A\\240B)] TJ");
     assert_eq!(helvetica.text_width(padded, 10.0), helvetica.text_width("A\u{A0}B", 10.0));
     let Some(data) = system_font() else { return };
     let face = Face::parse(&data).unwrap();

@@ -7,11 +7,11 @@
 //! writes the bytes.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 mod bidi;
 mod blocks;
+mod codes;
 mod layout;
 mod objects;
 mod paper;
@@ -86,7 +86,7 @@ const MAX_PAGES: usize = 500;
 /// A font as the layout and the writer see it. An embedded one measures what it doesn't have
 /// with its `fallbacks`' metrics (the writer's own faces for them draw it).
 enum Face<'a> {
-    Embedded { data: &'a [u8], font: Box<Font<'a>>, used: BTreeMap<u16, char>, fallbacks: Vec<Font<'a>> },
+    Embedded { data: &'a [u8], font: Box<Font<'a>>, codes: codes::Codes, fallbacks: Vec<Font<'a>> },
     Helvetica { bold: bool },
 }
 
@@ -153,7 +153,7 @@ impl<'a> Font<'a> {
 
 impl<'a> Face<'a> {
     fn parse(data: &'a [u8]) -> Option<Face<'a>> {
-        Some(Face::Embedded { data, font: Box::new(Font::parse(data)?), used: BTreeMap::new(), fallbacks: Vec::new() })
+        Some(Face::Embedded { data, font: Box::new(Font::parse(data)?), codes: codes::Codes::default(), fallbacks: Vec::new() })
     }
 
     /// Measuring what it lacks with these fonts' metrics (ones that can't be embedded left out).
@@ -187,10 +187,20 @@ impl<'a> Face<'a> {
         }
     }
 
-    /// `s` in pieces by the font that draws them ([`Face::drawn_by`]), in order.
+    /// `s` in pieces by the font that draws them ([`Face::drawn_by`]), in order. A mark or a
+    /// joiner goes with the letter before it, to be shaped with it ([`shaping`]).
     fn pieces(&self, s: &str) -> Vec<(usize, String)> {
         let mut out: Vec<(usize, String)> = Vec::new();
-        for c in s.chars().filter(|c| !ignorable(*c)) {
+        for c in s.chars() {
+            if let Some((_, piece)) = out.last_mut()
+                && shaping::rides(piece.chars().last(), c)
+            {
+                piece.push(c);
+                continue;
+            }
+            if ignorable(c) {
+                continue;
+            }
             let k = self.drawn_by(c);
             match out.last_mut() {
                 Some((last, piece)) if *last == k => piece.push(c),
@@ -204,22 +214,12 @@ impl<'a> Face<'a> {
         self.drawn_width(s) * size / 1000.0
     }
 
-    /// The bytes of a PDF string drawing `s` with this font.
+    /// The operators drawing `s` with this font, from where the pen is.
     fn encode(&mut self, s: &str) -> String {
         match self {
-            Face::Embedded { font, used, .. } => {
-                let mut hex = String::with_capacity(s.len() * 4 + 2);
-                hex.push('<');
-                // Letters that join, in their joined forms (Arabic printed as separate letters).
-                for (gid, c) in font.glyphs(s) {
-                    used.entry(gid).or_insert(c);
-                    let _ = write!(hex, "{gid:04X}");
-                }
-                hex.push('>');
-                hex
-            }
+            Face::Embedded { font, codes, .. } => shaping::show(font, codes, s),
             Face::Helvetica { .. } => {
-                let mut lit = String::from("(");
+                let mut lit = String::from("[(");
                 for c in s.chars().filter(|c| !ignorable(*c)) {
                     match win_ansi(c) {
                         b'(' | b')' | b'\\' => {
@@ -232,7 +232,7 @@ impl<'a> Face<'a> {
                         b => lit.push(char::from(b)),
                     }
                 }
-                lit.push(')');
+                lit.push_str(")] TJ");
                 lit
             }
         }
@@ -498,7 +498,7 @@ pub fn pdf(doc: &Doc, fonts: Option<Fonts<'_>>) -> Vec<u8> {
         faces.main.iter().enumerate().map(|(i, f)| format!("/F{} {} 0 R", i + 1, font_objects(f, i, &mut objects))).collect::<Vec<_>>().join(" ");
     // A typeface or a fallback only when the text drew a character with it (each is the whole
     // font file).
-    let used = |f: &Face<'_>| matches!(f, Face::Embedded { used, .. } if !used.is_empty());
+    let used = |f: &Face<'_>| matches!(f, Face::Embedded { codes, .. } if !codes.is_empty());
     for (k, (_, _, f)) in faces.named.iter().enumerate().filter(|(_, (_, _, f))| used(f)) {
         let _ = write!(fonts_dict, " /F{} {} 0 R", k + 3, font_objects(f, k + 2, &mut objects));
     }
@@ -609,14 +609,14 @@ fn content_stream(
                 let _ = write!(c, " /F{f} {:.1} Tf", p.size);
                 font = f;
             }
-            let _ = write!(c, " {enc} Tj");
+            let _ = write!(c, " {enc}");
         }
         c.push_str(if p.color.is_some() { " 0 g\n" } else { "\n" });
     }
     let footer = format!("{number} / {of}");
     let fw = faces.get(0).text_width(&footer, 8.0);
     let enc = faces.get_mut(0).encode(&footer);
-    let _ = writeln!(c, "0.45 g /F1 8.0 Tf 1 0 0 1 {:.2} {:.2} Tm {enc} Tj 0 g", (width - fw) / 2.0, MARGIN / 2.0);
+    let _ = writeln!(c, "0.45 g /F1 8.0 Tf 1 0 0 1 {:.2} {:.2} Tm {enc} 0 g", (width - fw) / 2.0, MARGIN / 2.0);
     c.push_str("ET\n");
     // Lines under and through the text, in its colour.
     for p in page.iter().filter(|p| p.underline || p.strike) {
@@ -631,15 +631,16 @@ fn content_stream(
 }
 
 /// Write the `i`th font's objects into `objects`; the number of the one a page names. An
-/// embedded font is its file, its descriptor, a CID font of the glyphs used, and a map from
-/// them back to the characters they draw (so the text can be searched and copied).
+/// embedded font is its file, its descriptor, a CID font of the codes its text names its glyphs
+/// by ([`codes`]: each one's glyph and width), and a map from them back to the text they stand
+/// for (so the text can be searched and copied).
 fn font_objects(face: &Face<'_>, i: usize, objects: &mut Vec<Vec<u8>>) -> usize {
-    let (data, font, used) = match face {
+    let (data, font, codes) = match face {
         Face::Helvetica { bold } => {
             let name = if *bold { "Helvetica-Bold" } else { "Helvetica" };
             return add(objects, format!("<< /Type /Font /Subtype /Type1 /BaseFont /{name} /Encoding /WinAnsiEncoding >>").into_bytes());
         }
-        Face::Embedded { data, font, used, .. } => (data, font, used),
+        Face::Embedded { data, font, codes, .. } => (data, font, codes),
     };
     let upem = font.units_per_em();
     let scale = |v: f32| (v * 1000.0 / upem).round() as i32;
@@ -659,24 +660,27 @@ fn font_objects(face: &Face<'_>, i: usize, objects: &mut Vec<Vec<u8>>) -> usize 
     );
     let desc_ref = add(objects, descriptor.into_bytes());
     let mut w = String::from("[");
-    for gid in used.keys() {
-        let _ = write!(w, " {gid} [{}]", scale(font.advance(*gid)));
+    for (code, _, _, width) in codes.iter() {
+        let _ = write!(w, " {code} [{width:.2}]");
     }
     w.push_str(" ]");
+    // Each code's glyph ([`codes`]).
+    let map_ref = add(objects, flate_stream("", &codes.glyph_map()));
     let cid = format!(
-        "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /MailCraftFont{i} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor {desc_ref} 0 R /DW 1000 /W {w} /CIDToGIDMap /Identity >>"
+        "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /MailCraftFont{i} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor {desc_ref} 0 R /DW 1000 /W {w} /CIDToGIDMap {map_ref} 0 R >>"
     );
     let cid_ref = add(objects, cid.into_bytes());
     let mut cmap = String::from(
         "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def /CMapName /Adobe-Identity-UCS def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange\n",
     );
-    let pairs: Vec<(&u16, &char)> = used.iter().collect();
-    for chunk in pairs.chunks(100) {
+    // A code that's part of the glyph before it says nothing: an empty string (left out, a
+    // reader of the text wrote it as a code, "(cid:3)").
+    let said: Vec<(u16, &str)> = codes.iter().map(|(code, _, text, _)| (code, text)).collect();
+    for chunk in said.chunks(100) {
         let _ = writeln!(cmap, "{} beginbfchar", chunk.len());
-        for (gid, c) in chunk {
-            let mut units = [0u16; 2];
-            let hex: String = c.encode_utf16(&mut units).iter().map(|u| format!("{u:04X}")).collect();
-            let _ = writeln!(cmap, "<{gid:04X}> <{hex}>");
+        for (code, text) in chunk {
+            let hex: String = text.encode_utf16().map(|u| format!("{u:04X}")).collect();
+            let _ = writeln!(cmap, "<{code:04X}> <{hex}>");
         }
         cmap.push_str("endbfchar\n");
     }
