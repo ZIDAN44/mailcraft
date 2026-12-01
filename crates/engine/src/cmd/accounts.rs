@@ -19,7 +19,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"account"?: string, "folder"?: string (Deleted Items and Junk are emptied for good; any other folder's mail goes to Deleted Items), "role"?: "trash"|"junk"}"#)
         .asks(),
         CommandSpec::new("account.add", "Add account", "File › Accounts", add_account)
-            .params(r#"{"email": string, "password"?: string, "oauth"?: "google"|"microsoft", "deferSignIn"?: bool, "local"?: bool, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: "tls"|"starttls"|"none", "smtpHost"?: string, "smtpPort"?: number, "smtpSecurity"?: …, "smtpUsername"?: string and "smtpPassword"?: string (the outgoing server's own sign-in, when it isn't the incoming server's), "signIn"?: "automatic"|"password"|"ntlm" (how the incoming server is signed in to), "smtpSignIn"?: "automatic"|"password"|"ntlm"|"none" (the outgoing server's; "none": it takes mail without a sign-in), "jmap"?: string (a JMAP session URL, instead of IMAP and SMTP), "pop"?: true (POP3 instead of IMAP: popHost, popPort, popSecurity, "popDelete"?: bool to remove mail from the server once downloaded, else a copy stays: "popKeepDays"?: number (removed that many days after downloading; 14 when not given, 0 for never), "popDeleteWithTrash"?: bool (removed once deleted here for good)), "pst"?: string (an existing Outlook data file whose mail comes in first), "ews"?: string|true (on-premises Exchange: its EWS address or server name, or true to find it with Autodiscover; username DOMAIN\\user or an address), "graph"?: true|string (Exchange Online through Microsoft Graph; signs in with Microsoft), "dav"?: string (calendars and contacts only, with no mail server: its CalDAV and CardDAV server's address; signs in as username, or the address, with password), "caldav"?: string and "carddav"?: string (a mail account's calendar and contacts servers, as its provider's settings name them; else found from the address), "userAgent"?: string (with ews: the User-Agent its requests name instead of MailCraft's, for a server that lets in only clients it knows), "onlineOnly"?: bool (keep none of its mail on this computer; not for POP)}"#)
+            .params(r#"{"email": string, "password"?: string, "oauth"?: "google"|"microsoft", "deferSignIn"?: bool, "local"?: bool, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: "tls"|"starttls"|"none", "smtpHost"?: string, "smtpPort"?: number, "smtpSecurity"?: …, "smtpUsername"?: string and "smtpPassword"?: string (the outgoing server's own sign-in, when it isn't the incoming server's), "signIn"?: "automatic"|"password"|"ntlm" (how the incoming server is signed in to), "smtpSignIn"?: "automatic"|"password"|"ntlm"|"none" (the outgoing server's; "none": it takes mail without a sign-in), "jmap"?: string (a JMAP session URL, instead of IMAP and SMTP), "pop"?: true (POP3 instead of IMAP: popHost, popPort, popSecurity, "popDelete"?: bool to remove mail from the server once downloaded, else a copy stays: "popKeepDays"?: number (removed that many days after downloading; 14 when not given, 0 for never), "popDeleteWithTrash"?: bool (removed once deleted here for good)), "pst"?: string (an existing Outlook data file whose mail comes in first), "ews"?: string|true (on-premises Exchange: its EWS address or server name, or true to find it with Autodiscover; username DOMAIN\\user or an address), "graph"?: true|string (Exchange Online through Microsoft Graph; signs in with Microsoft), "dav"?: string (calendars and contacts only, with no mail server: its CalDAV and CardDAV server's address; signs in as username, or the address, with password), "caldav"?: string and "carddav"?: string (a mail account's calendar and contacts servers, as its provider's settings name them; else found from the address), "userAgent"?: string (with ews: the User-Agent its requests name instead of MailCraft's, for a server that lets in only clients it knows), "onlineOnly"?: bool (keep none of its mail on this computer; not for POP), "rootFolder"?: string (IMAP: the folder the server keeps the others in, such as INBOX)}"#)
             .asks(),
         CommandSpec::new("account.exportPst", "Export to Outlook data file", "File › Open & Export", |s, v| {
             let path = p::req_str(v, "path")?.to_string();
@@ -170,7 +170,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("account.removeAddress", "Remove an address", "File › Info › Account settings", remove_address)
             .params(r#"{"account": string, "address": string}"#),
         CommandSpec::new("account.update", "Account settings", "File › Info › Account settings", update_account).params(
-            r#"{"account": string, "name"?: string, "email"?: string (the address its mail goes from; IMAP and POP accounts), "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: …, "smtpHost"?: …, "smtpUsername"?: string|null (the outgoing server's own sign-in; null: the incoming server's), "smtpPassword"?: string, "signIn"?: "automatic"|"password"|"ntlm", "smtpSignIn"?: "automatic"|"password"|"ntlm"|"none", "jmap"?: string|null, "popHost"?: …, "popDelete"?: bool, "popKeepDays"?: number, "popDeleteWithTrash"?: bool, "onlineOnly"?: bool, "ews"?: string, "userAgent"?: string (Exchange: the User-Agent its requests name; "" for MailCraft's)}"#,
+            r#"{"account": string, "name"?: string, "email"?: string (the address its mail goes from; IMAP and POP accounts), "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: …, "smtpHost"?: …, "smtpUsername"?: string|null (the outgoing server's own sign-in; null: the incoming server's), "smtpPassword"?: string, "signIn"?: "automatic"|"password"|"ntlm", "smtpSignIn"?: "automatic"|"password"|"ntlm"|"none", "jmap"?: string|null, "popHost"?: …, "popDelete"?: bool, "popKeepDays"?: number, "popDeleteWithTrash"?: bool, "onlineOnly"?: bool, "ews"?: string, "userAgent"?: string (Exchange: the User-Agent its requests name; "" for MailCraft's), "rootFolder"?: string|null (IMAP: the folder the server keeps the others in, such as INBOX; its folders are shown at the top and new ones go in it; ""/null: INBOX when every folder is under it)}"#,
         )
         .asks(),
         CommandSpec::new("account.mailbox", "Mailbox settings", "File › Info › Mailbox settings", |s, v| {
@@ -284,6 +284,7 @@ pub(super) fn add_account(s: &mut Session, v: &Value) -> CmdResult {
     };
     let plain = local || jmap.is_some() || graph.is_some() || ews.is_some();
     let user_agent = if ews.is_some() { user_agent_param(v)?.flatten() } else { None };
+    let root_folder = if plain || pop.is_some() { None } else { root_folder_param(v)?.flatten() };
     let password = p::str(v, "password").map(str::to_string);
     // Graph signs in with Microsoft, unless given a token to use as it is.
     let oauth = p::str(v, "oauth")
@@ -333,6 +334,7 @@ pub(super) fn add_account(s: &mut Session, v: &Value) -> CmdResult {
             (!caldav.is_empty() || !carddav.is_empty()).then_some(mailcraft_model::DavSettings { caldav, carddav, username: None })
         },
         user_agent,
+        root_folder,
         trusted_certificates: Vec::new(),
         trusted_authorities: Vec::new(),
         details: Default::default(),
@@ -403,6 +405,24 @@ pub(super) fn ews_url(typed: &str) -> String {
 
 /// `userAgent` (issue #9): `None` when it isn't given, `Some(None)` when it's empty (MailCraft's
 /// own), else the one to name; refused when it can't go in a header.
+/// `rootFolder` (issue #353, Outlook's Root folder path): the folder an IMAP server keeps the
+/// others in, as typed (`INBOX` or `INBOX.`); `Some(None)` for none ("" or null), `None` when
+/// not given.
+fn root_folder_param(v: &Value) -> Result<Option<Option<String>>, CmdError> {
+    match v.get("rootFolder") {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(None)),
+        Some(Value::String(s)) => {
+            let root = s.trim();
+            if root.chars().count() > 200 || root.chars().any(|c| c.is_control() || c == '*' || c == '%') {
+                return Err(CmdError::Params(format!("`{root}` can't be a folder's name")));
+            }
+            Ok(Some((!root.is_empty()).then(|| root.to_string())))
+        }
+        Some(_) => Err(CmdError::Params("`rootFolder` is a folder's name, or null".into())),
+    }
+}
+
 fn user_agent_param(v: &Value) -> Result<Option<Option<String>>, CmdError> {
     match v.get("userAgent") {
         None | Some(Value::Null) => Ok(None),
@@ -506,6 +526,9 @@ pub(super) fn update_account(s: &mut Session, v: &Value) -> CmdResult {
         if c.imap.host.is_empty() || c.imap.port == 0 || c.smtp.host.is_empty() || c.smtp.port == 0 {
             return Err(CmdError::Params("incoming and outgoing server names and ports are required".into()));
         }
+        if let Some(root) = root_folder_param(v)? {
+            c.root_folder = root;
+        }
     }
     if let Some(on) = p::bool(v, "onlineOnly") {
         c.online_only = on;
@@ -600,6 +623,7 @@ pub(super) fn list_accounts(s: &mut Session, _: &Value) -> CmdResult {
             "pop": a.config.pop.as_ref().map(|p| format!("{}:{} ({})", p.host, p.port, p.security.code())),
             "ews": a.config.ews,
             "userAgent": a.config.user_agent,
+            "rootFolder": a.config.root_folder,
             "imap": format!("{}:{} ({})", a.config.imap.host, a.config.imap.port, a.config.imap.security.code()),
             "smtp": format!("{}:{} ({})", a.config.smtp.host, a.config.smtp.port, a.config.smtp.security.code()),
             "status": a.status,

@@ -121,7 +121,7 @@ pub fn reply(p: &Parsed, mode: ReplyMode, me: &[String], clock: &Clock, words: &
 }
 
 /// A reply or forward of `p` to edit: the draft (its body the editable text) and the text's
-/// styles.
+/// styles. `signature` goes above the original as it's given, its `-- ` line and all.
 pub fn reply_doc(p: &Parsed, mode: ReplyMode, me: &[String], clock: &Clock, words: &QuoteWords, signature: &str) -> (Draft, rich::Styles) {
     reply_doc_with(p, mode, me, clock, words, signature, true)
 }
@@ -142,7 +142,7 @@ fn reply_doc_with(
     with_body: bool,
 ) -> (Draft, rich::Styles) {
     let mine = |a: &EmailAddress| me.iter().any(|m| m.eq_ignore_ascii_case(a.email.trim()));
-    let sig = if signature.trim().is_empty() { String::new() } else { format!("\n\n-- \n{}", signature.trim_end()) };
+    let sig = if signature.trim().is_empty() { String::new() } else { format!("\n\n{}", signature.trim_end()) };
     // The cursor's line, the signature, a blank line, then the original under its rule.
     let mut body = sig;
     let mut styles = rich::Styles::plain(&body);

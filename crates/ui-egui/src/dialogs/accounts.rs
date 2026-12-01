@@ -272,6 +272,16 @@ pub(super) fn user_agent_field(ui: &mut Ui, t: &Tokens, w: f32, agent: &mut Stri
     ui.add(egui::Label::new(note.small()).wrap());
 }
 
+/// The folder an IMAP server keeps the others in (issue #353, Outlook's Root folder path): for a
+/// server whose folders show inside the Inbox when not every one is in it.
+pub(super) fn root_folder_field(ui: &mut Ui, t: &Tokens, w: f32, root: &mut String) {
+    ui.add_space(4.0);
+    field_label(ui, "Root folder path (optional)");
+    ui.add_sized([w, crate::sizes::CONTROL_H], crate::widgets::line_edit(root).hint_text(tl!("Left empty: found by itself")).char_limit(200));
+    let note = tl!("Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.");
+    ui.add(egui::Label::new(RichText::new(note).color(t.faint).small()).wrap());
+}
+
 /// Online only (issue #4), as an account is added or changed: none of its mail on this computer.
 pub(super) fn online_only(ui: &mut Ui, t: &Tokens, on: &mut bool) {
     ui.add_space(6.0);

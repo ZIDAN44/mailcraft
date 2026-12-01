@@ -343,7 +343,8 @@ impl Session {
         if op.is_folder_op()
             && let Ok(mut folders) = store.load_folders(account)
         {
-            sort_folders(&mut folders);
+            let (root, imap) = self.account(account).map(|a| (a.config.root_folder.clone(), a.config.is_imap())).unwrap_or_default();
+            mailcraft_model::arrange_folders(&mut folders, root.as_deref(), imap);
             if let Some(a) = self.account_mut(account) {
                 a.folders = folders;
             }
@@ -438,7 +439,8 @@ impl Session {
                 | Op::EmptyFolder { .. }
                 | Op::MarkFolderRead { .. } => {}
             }
-            sort_folders(&mut a.folders);
+            let (root, imap) = (a.config.root_folder.clone(), a.config.is_imap());
+            mailcraft_model::arrange_folders(&mut a.folders, root.as_deref(), imap);
         }
         match op {
             Op::CreateFolder { .. } => {}

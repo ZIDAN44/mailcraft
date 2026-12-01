@@ -270,6 +270,8 @@ impl MailApp {
         } else {
             format!("{view} – {base}")
         };
+        // A folder's name is the server's: NUL taken out, as a subject's ([`window_title`]).
+        let title = super::window_title(title);
         if title != self.ui.title_shown {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.ui.title_shown = title;

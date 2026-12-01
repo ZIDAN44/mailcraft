@@ -329,6 +329,8 @@ fn html_and_attachments() {
     assert_eq!(a.name, "evil.png");
     assert_eq!(a.mime, "image/png");
     assert_eq!(a.kind(), AttachmentKind::Image);
+    // An iPhone's photo sent as any file is a picture too, by its name.
+    assert_eq!(kind_of("application/octet-stream", "IMG_0001.HEIC"), AttachmentKind::Image);
     assert_eq!(attachment_data(MULTI, 0).unwrap()[..4], [0x89, b'P', b'N', b'G']);
     let s = summary_from_full(MULTI, key(), Flags::default(), 0, 0);
     assert!(s.has_attachments);
@@ -480,7 +482,7 @@ fn replies() {
     assert!(html.contains("Hello team,") && !html.contains("<b>Hello"));
     assert!(markup::has_formatting(&r.body));
     assert_eq!(markup::header_lines("x\n____________\nFrom: a\n  b\nTo: c\n\nFrom: not a header"), [false, false, true, true, true, false, false]);
-    let all = reply(&p, ReplyMode::ReplyAll, &me, &clock, &QuoteWords::default(), "Ann");
+    let all = reply(&p, ReplyMode::ReplyAll, &me, &clock, &QuoteWords::default(), "-- \nAnn");
     let cc: Vec<&str> = all.cc.iter().map(|a| a.email.as_str()).collect();
     assert_eq!(cc, vec!["ops@studio.example", "kim@studio.example"]);
     assert!(all.body.starts_with("\n\n-- \nAnn"));

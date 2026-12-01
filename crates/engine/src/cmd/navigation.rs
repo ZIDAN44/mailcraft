@@ -153,6 +153,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"key": "account:validity:uid:folder"} (its folder opened, the Focused or Other tab that has it, a filter hiding it lifted)"#),
         CommandSpec::new("list.select", "Select", "Message list", select).leaves_body().params(r#"{"key": string, "add"?: bool}"#),
         CommandSpec::new("list.selectAll", "Select all", "Message list", select_all).leaves_body().key("Mod+A"),
+        // Issue #358: the checkboxes' header, every message ticked, ticks them all out.
+        CommandSpec::new("list.selectNone", "Select none", "Message list", |s, _| {
+            s.select_no_message();
+            Ok(json!({"selected": s.selection.len()}))
+        })
+        .leaves_body(),
         // Issue #189: a heading folded away, or its mail shown again, as Outlook's groups.
         CommandSpec::new("list.foldGroup", "Collapse this group", "Message list (a heading)", |s, v| s.fold_group(p::req_str(v, "heading")?, p::bool(v, "folded")))
             .params(r#"{"heading": string (as the list shows it: "Today", a sender's name…), "folded"?: bool (default: the other way)}"#),

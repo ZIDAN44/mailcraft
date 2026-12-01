@@ -11,6 +11,8 @@
 //! what an audit changed in moving mail to another account: its categories and the day it came
 //! go with it, and it's deleted where it was once its copy is there. And a rule moving one
 //! account's mail into another account's folder.
+//!
+//! `real_folders_under_inbox_are_top_folders` is a server of its own: see its comment.
 
 #[path = "support/servers.rs"]
 mod servers;
@@ -112,4 +114,74 @@ fn real_awkward_names_and_mail_between_accounts() {
     app.settle(8);
     assert_eq!(theirs.subjects("Projects"), ["Note 3"]);
     assert!(!other.subjects("INBOX").contains(&"Note 3".to_string()), "moved by the rule");
+}
+
+/// A server that keeps every folder under INBOX (issue #353), as cPanel's and Courier's do,
+/// through a real IMAP server on this computer (never a real account), run by hand:
+///
+/// ```text
+/// printf 'auth_allow_cleartext = yes\nnamespace inbox {\n  prefix = INBOX.\n  separator = .\n
+///   mailbox Sent {\n    auto = subscribe\n    special_use = \\Sent\n  }\n
+///   mailbox Drafts {\n    auto = subscribe\n    special_use = \\Drafts\n  }\n
+///   mailbox Trash {\n    auto = subscribe\n    special_use = \\Trash\n  }\n}\n' > /tmp/inbox-root.conf
+/// docker run --rm -d --name mc-dovecot-root -e USER_PASSWORD=pw -p 127.0.0.1:31144:31143 \
+///   -v /tmp/inbox-root.conf:/etc/dovecot/conf.d/inbox-root.conf:ro dovecot/dovecot:2.4.1
+/// MAILCRAFT_REAL_ROOT="127.0.0.1:31144" \
+///   cargo test -p mailcraft-cli --test real_awkward real_folders_under -- --ignored --nocapture
+/// ```
+///
+/// Dovecot whose namespace has the prefix `INBOX.` (any user, password `pw`, cleartext
+/// allowed; the `printf` is one line). Found there: Sent Items, Deleted Items and the user's
+/// folders were all shown inside the Inbox, folded away with it.
+#[test]
+#[ignore = "needs a real IMAP server with INBOX as its root in MAILCRAFT_REAL_ROOT"]
+fn real_folders_under_inbox_are_top_folders() {
+    let Ok(imap) = std::env::var("MAILCRAFT_REAL_ROOT") else {
+        eprintln!("MAILCRAFT_REAL_ROOT isn't set: skipped");
+        return;
+    };
+    let imap = imap.trim();
+    let user = format!("root{}", std::process::id());
+    let mut server = Imap::connect(imap, &user, "pw");
+    // The server refuses a folder outside INBOX.
+    assert!(server.try_cmd("CREATE Outside").contains(" NO "), "a server with INBOX as its root");
+    for f in ["INBOX.Projects", "INBOX.Projects.2026"] {
+        server.create(f);
+    }
+
+    let mut app = App::open("root-folder", "pw");
+    let smtp = format!("{}:1", imap.rsplit_once(':').unwrap().0);
+    let id = app.add_plain(imap, &smtp, json!({"email": format!("{user}@test.example"), "username": user, "password": "pw"}));
+    app.pump(120, "its folders", |s, _| s.account(&id).is_some_and(|a| a.folders.iter().any(|f| f.path == "INBOX.Projects.2026")));
+    let shown = |app: &App| -> Vec<(String, usize)> {
+        let a = app.s.account(&id).unwrap();
+        app.s.pane_folders(a).iter().map(|f| (f.path.clone(), f.depth())).collect()
+    };
+    let pane = shown(&app);
+    eprintln!("{pane:?}");
+    assert_eq!(pane.first().map(|f| f.0.as_str()), Some("INBOX"));
+    for (path, depth) in [("INBOX.Sent", 0), ("INBOX.Trash", 0), ("INBOX.Drafts", 0), ("INBOX.Projects", 0), ("INBOX.Projects.2026", 1)] {
+        assert!(pane.contains(&(path.to_string(), depth)), "{path} at {depth}: {pane:?}");
+    }
+    let at = |p: &str| pane.iter().position(|f| f.0 == p).unwrap();
+    assert!(at("INBOX.Projects") > at("INBOX.Sent") && at("INBOX.Projects") > at("INBOX.Trash"), "{pane:?}");
+
+    // A folder made at the top, and one moved there, go under INBOX, where the server takes them.
+    app.s.run("folder.create", &json!({"account": id, "name": "Plans"})).unwrap();
+    app.settle(6);
+    app.s.run("folder.move", &json!({"account": id, "folder": "INBOX.Projects.2026"})).unwrap();
+    app.settle(6);
+    let listed = server.cmd("LIST \"\" \"*\"");
+    for path in ["INBOX.Plans", "INBOX.2026"] {
+        assert!(listed.contains(&format!(" {path}\r\n")), "{path} on the server: {listed}");
+    }
+    assert!(!listed.contains("INBOX.Projects.2026"), "{listed}");
+    assert!(shown(&app).contains(&("INBOX.2026".to_string(), 0)), "{:?}", shown(&app));
+
+    // Given as the account's root folder path, it's the same.
+    app.s.run("account.update", &json!({"account": id, "rootFolder": "INBOX"})).unwrap();
+    assert!(shown(&app).contains(&("INBOX.Sent".to_string(), 0)), "{:?}", shown(&app));
+    server.cmd("DELETE INBOX.Plans");
+    server.cmd("DELETE INBOX.2026");
+    server.cmd("DELETE INBOX.Projects");
 }

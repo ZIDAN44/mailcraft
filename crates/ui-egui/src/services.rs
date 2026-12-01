@@ -409,6 +409,17 @@ pub trait Services: Sendable {
     fn system_dark(&self) -> Option<bool> {
         None
     }
+    /// How much larger the system asks text to be (issue #306): Windows' Accessibility › Text
+    /// size, the desktop's interface font size on Linux; 1 for none. MailCraft's own Text size
+    /// scales it again.
+    fn text_scale(&self) -> f32 {
+        1.0
+    }
+    /// The interface font the desktop asks for, once it's known and found (Linux and the BSDs: the
+    /// one chosen in the desktop's settings), for the window to draw in from then on.
+    fn take_ui_font(&mut self) -> Option<crate::theme::UiFont> {
+        None
+    }
 }
 
 /// Services for tests: a fixed clock, no dialogs.

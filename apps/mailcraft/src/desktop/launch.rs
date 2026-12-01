@@ -159,7 +159,7 @@ pub(crate) fn window(
     let own_keys = true;
     if own_keys {
         options.clipboard_shortcuts = false;
-        options.viewport_hooks = Some(Arc::new(ClipboardKeys { pages: mailcraft_ui_egui::alt_code_pages() }));
+        options.viewport_hooks = Some(Arc::new(ClipboardKeys));
     }
     // Linux and the BSDs: through XWayland on a Wayland desktop, so attachments drag in and out.
     #[cfg(all(unix, not(target_os = "macos")))]

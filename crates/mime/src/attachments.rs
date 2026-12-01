@@ -324,7 +324,7 @@ pub fn kind_of(mime: &str, name: &str) -> AttachmentKind {
     let mime = mime.to_ascii_lowercase();
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     // Sent as `application/octet-stream`, a picture this can show is still one (by its name).
-    if mime.starts_with("image/") || ["png", "jpg", "jpeg", "gif", "webp", "bmp"].contains(&ext.as_str()) {
+    if mime.starts_with("image/") || ["png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "heif"].contains(&ext.as_str()) {
         AttachmentKind::Image
     } else if mime.starts_with("video/") {
         AttachmentKind::Video

@@ -102,7 +102,7 @@ fn wrapping() {
 fn what_shows_as_nothing_prints_as_nothing() {
     let padded = "A\u{34F}\u{200C}\u{A0}\u{200B}\u{FEFF}B\u{FE0F}";
     let mut helvetica = Face::Helvetica { bold: false };
-    assert_eq!(helvetica.encode(padded), "(A\\240B)");
+    assert_eq!(helvetica.encode(padded), "[(A\\240B)] TJ");
     assert_eq!(helvetica.text_width(padded, 10.0), helvetica.text_width("A\u{A0}B", 10.0));
     let Some(data) = system_font() else { return };
     let face = Face::parse(&data).unwrap();
@@ -295,4 +295,34 @@ fn pages_are_the_papers_size() {
     // A size no paper has is A4.
     let odd = String::from_utf8_lossy(&pdf(&Doc { paper: Paper { width: -1.0, height: 1e9 }, ..doc("x") }, None)).into_owned();
     assert!(odd.contains("/MediaBox [0 0 595.28 841.89]"));
+}
+
+/// A 4 by 2 JPEG whose camera says to turn it a quarter clockwise to see it (EXIF orientation 6,
+/// as a phone stores a photo taken upright): an EXIF block put in after the file's start.
+fn sideways_jpeg() -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(4, 2, image::Rgb([200, 100, 50])).write_to(&mut out, image::ImageFormat::Jpeg).unwrap();
+    let jpeg = out.into_inner();
+    // TIFF, little-endian: one entry, Orientation (0x0112), a SHORT of 6.
+    let mut exif = b"Exif\0\0II\x2a\0\x08\0\0\0\x01\0".to_vec();
+    exif.extend_from_slice(&[0x12, 0x01, 0x03, 0, 0x01, 0, 0, 0, 0x06, 0, 0, 0, 0, 0, 0, 0]);
+    let len = u16::try_from(exif.len() + 2).unwrap().to_be_bytes();
+    let mut file = jpeg[..2].to_vec();
+    file.extend_from_slice(&[0xFF, 0xE1, len[0], len[1]]);
+    file.extend_from_slice(&exif);
+    file.extend_from_slice(&jpeg[2..]);
+    file
+}
+
+/// A phone's photo, stored on its side with the way up said, is printed upright (DesignCraft's
+/// 074033b9): decoded and turned, not embedded as stored.
+#[test]
+fn a_photo_stored_on_its_side_is_printed_upright() {
+    let p = Picture::decode(&sideways_jpeg()).unwrap();
+    assert_eq!((p.width, p.height), (2, 4));
+    assert!(matches!(p.data, picture::Pixels::Rgb { .. }), "turned, not the file as stored");
+    // One stored upright still goes in as it is.
+    let mut plain = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(4, 2, image::Rgb([1, 2, 3])).write_to(&mut plain, image::ImageFormat::Jpeg).unwrap();
+    assert!(matches!(Picture::decode(&plain.into_inner()).unwrap().data, picture::Pixels::Jpeg { .. }));
 }

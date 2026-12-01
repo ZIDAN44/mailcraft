@@ -84,7 +84,7 @@ impl Session {
                         f.account.clone_from(&config.id);
                     }
                 }
-                sort_folders(&mut folders);
+                mailcraft_model::arrange_folders(&mut folders, config.root_folder.as_deref(), config.is_imap());
                 self.accounts.push(AccountState {
                     config,
                     folders,
@@ -636,6 +636,8 @@ impl Session {
         // server changes.
         let other_user = config.is_calendar_only() && a.config.username != config.username;
         a.config = config.clone();
+        // Its root folder changed (issue #353): its folders where they now go, at once.
+        mailcraft_model::arrange_folders(&mut a.folders, config.root_folder.as_deref(), config.is_imap());
         let server = config.has_server();
         self.save_accounts();
         if other_user {

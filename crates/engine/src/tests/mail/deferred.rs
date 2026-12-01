@@ -292,6 +292,7 @@ fn the_commands_that_leave_the_body_waiting_are_these() {
         "list.select",
         "list.selectRange",
         "list.selectAll",
+        "list.selectNone",
         "list.next",
         "list.prev",
         "list.first",

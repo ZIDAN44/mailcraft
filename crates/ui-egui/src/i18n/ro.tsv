@@ -400,6 +400,7 @@
 	Show category names in the list	Afișează numele categoriilor în listă
 	Tint messages in their category's colour	Colorează mesajele în culoarea categoriei lor
 	The first category's, when a message has several	Cea a primei categorii, când un mesaj are mai multe
+	Shade every other message	Umbrește fiecare al doilea mesaj
 	One line a message: the sender, the subject and the time	Un rând pe mesaj: expeditorul, subiectul și ora
 	Don't send automatic replies	Nu trimite răspunsuri automate
 	Empty	Golește
@@ -1324,6 +1325,9 @@ month	May	mai
 	The top bar in the panes' colours instead of the accent colour	Bara de sus în culorile panourilor în loc de culoarea principală
 	Type a name to search your organisation's directory.	Scrie un nume pentru a căuta în directorul organizației tale.
 	User-Agent (optional)	User-Agent (opțional)
+	Root folder path (optional)	Calea folderului rădăcină (opțional)
+	Left empty: found by itself	Lăsat gol: găsit singur
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Doar dacă folderele tale apar în Inbox: folderul în care le ține serverul tău, de exemplu INBOX.
 	Violet	Violet
 	Allow searching the directory…	Permite căutarea în director…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft întreabă în browser; autentificarea mailului tău rămâne așa cum este
@@ -2263,6 +2267,8 @@ count	occurrences	apariții
 	Nothing's going on in the background	Nu se întâmplă nimic în fundal
 	Compose messages in HTML	Scrie mesajele în HTML
 	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	Mesajele pleacă în HTML chiar și fără formatare, astfel încât o semnătură adăugată de serverul tău de mail își păstrează formatarea.
+	Put a line above signatures	Pune o linie deasupra semnăturilor
+	Signatures start with the “-- ” line that tells mail programs where one begins.	Semnăturile încep cu rândul „-- ”, după care programele de e-mail știu unde începe o semnătură.
 	Play a sound	Redă un sunet
 	The system's new mail sound, which its sound settings can change	Sunetul sistemului pentru mail nou, pe care îl pot schimba setările lui de sunet
 	It says inside that it's from {claimed}, but no signature confirms that.	În interior scrie că este de la {claimed}, dar nicio semnătură nu confirmă asta.
@@ -2345,3 +2351,23 @@ count	occurrences	apariții
 	Add web page	Adaugă pagină web
 	Add IM address	Adaugă adresă de chat
 	Web and IM	Web și chat
+	{key}, waiting for the next key	{key}, se așteaptă tasta următoare
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Comenzile rapide de la tastatură din {file} nu au putut fi citite, așa că se folosesc cele ale MailCraft: {error}
+	Some keys in {file} were left out: {keys}	Unele taste din {file} au fost omise: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space
+	Services	Servicii
+	Hide MailCraft	Ascunde MailCraft
+	Hide others	Ascunde-le pe celelalte
+	Quit MailCraft	Închide MailCraft
+	Redo	Refă
+	Move left	Mută la stânga
+	Move right	Mută la dreapta
+	Reset column order	Resetează ordinea coloanelor
+	Checkboxes	Casete de selectare
+	Select this message	Selectează acest mesaj
+	Select none	Deselectează tot

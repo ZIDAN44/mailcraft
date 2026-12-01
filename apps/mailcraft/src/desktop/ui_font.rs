@@ -88,6 +88,80 @@ pub(crate) fn choose(system: System, windows: &Path, read: &dyn Fn(&Path) -> Opt
     found.unwrap_or_default()
 }
 
+/// What fontconfig answered for a pattern: the family it found (another than the one asked for,
+/// when that's missing), its file, the face in it, and whether it's a variable font.
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Matched {
+    pub(crate) family: String,
+    pub(crate) file: PathBuf,
+    pub(crate) index: u32,
+    pub(crate) variable: bool,
+}
+
+/// The interface font family the desktop chose (Linux and the BSDs, issue #306), as fontconfig
+/// finds it: its Regular, Semibold and Bold, or one variable file at each weight. `None` when the
+/// family isn't installed (fontconfig answers with another, which isn't taken) or egui can't read
+/// it: the window keeps the font it has. None elsewhere, where the system's font is fixed.
+pub(crate) fn desktop_family(family: &str) -> Option<UiFont> {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let read = |path: &Path| super::fonts::first_readable([(path.to_path_buf(), 0)]).map(|(bytes, _)| bytes);
+        family_faces(family, &fc_match, &read)
+    }
+    #[cfg(not(all(unix, not(target_os = "macos"))))]
+    {
+        let _ = family;
+        None
+    }
+}
+
+/// [`desktop_family`] with fontconfig asked through `matched` and files read with `read`.
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+pub(crate) fn family_faces(family: &str, matched: &dyn Fn(&str) -> Option<Matched>, read: &dyn Fn(&Path) -> Option<Vec<u8>>) -> Option<UiFont> {
+    // Its name as a fontconfig pattern: `-`, `:` and `,` mean something there.
+    let name: String = family.chars().flat_map(|c| if matches!(c, '\\' | '-' | ':' | ',') { vec!['\\', c] } else { vec![c] }).collect();
+    // Only that family's own faces, the first in their file (a collection's others aren't drawn).
+    let face = |style: &str| matched(&format!("{name}{style}")).filter(|m| m.family.eq_ignore_ascii_case(family) && m.index == 0);
+    let regular = face("")?;
+    if regular.variable {
+        let bytes = read(&regular.file)?;
+        return Some(UiFont { regular: Some(bytes.clone()), bold: Some(bytes), weights: Some(WEIGHTS), ..UiFont::default() });
+    }
+    let bold = face(":bold").filter(|m| m.file != regular.file);
+    // No Semibold of its own: its Bold is the emphasis, as DejaVu Sans's is.
+    let semibold = face(":semibold").filter(|m| m.file != regular.file).or_else(|| bold.clone());
+    Some(UiFont {
+        regular: Some(read(&regular.file)?),
+        semibold: semibold.and_then(|m| read(&m.file)),
+        bold: bold.and_then(|m| read(&m.file)),
+        ..UiFont::default()
+    })
+}
+
+/// fontconfig's best face for `pattern` (`fc-match`, as the desktop's own toolkits match fonts);
+/// `None` without fontconfig or an answer.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn fc_match(pattern: &str) -> Option<Matched> {
+    let out = std::process::Command::new("fc-match").args(["-f", "%{family[0]}\n%{file}\n%{index}\n%{variable}\n", pattern]).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    parse_match(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// `fc-match`'s answer in the format [`fc_match`] asks for.
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+fn parse_match(text: &str) -> Option<Matched> {
+    let mut lines = text.lines();
+    let family = lines.next()?.trim().to_string();
+    let file = lines.next()?.trim();
+    let index = lines.next()?.trim().parse().ok()?;
+    let variable = lines.next().is_some_and(|v| v.trim().eq_ignore_ascii_case("true"));
+    // A file's whole path, as fontconfig gives it (Unix's: these tests run on Windows too).
+    (!family.is_empty() && file.starts_with('/')).then(|| Matched { family, file: PathBuf::from(file), index, variable })
+}
+
 /// The font for Arabic and Hebrew on this computer, for when the interface's hasn't them.
 pub(crate) fn rtl_font() -> Option<RtlFont> {
     let windows = super::windows_fonts_dir();
@@ -180,6 +254,84 @@ mod tests {
         let linux = choose_rtl(System::Other, Path::new(""), &computer(&["dejavu/DejaVuSans.ttf", "dejavu/DejaVuSans-Bold.ttf"])).unwrap();
         assert_eq!(named(&linux.bold), Some("dejavu/DejaVuSans-Bold.ttf"));
         assert_eq!(choose_rtl(System::Windows, dir, &computer(&[])), None);
+    }
+
+    /// fontconfig, asked for a pattern, as a computer with these faces answers it: the face of the
+    /// family asked for at the style asked for, else of that family's Regular, else DejaVu Sans.
+    fn fontconfig(faces: &'static [(&'static str, &'static str, &'static str, bool)]) -> impl Fn(&str) -> Option<Matched> {
+        move |pattern: &str| {
+            let at = pattern.rfind(':').filter(|i| !pattern[..*i].ends_with('\\')).unwrap_or(pattern.len());
+            let (family, style) = pattern.split_at(at);
+            let family = family.replace('\\', "");
+            let pick = |style: &str| faces.iter().find(|(f, s, _, _)| f.eq_ignore_ascii_case(&family) && *s == style);
+            let (f, _, file, variable) = pick(style).or_else(|| pick("")).or_else(|| faces.iter().find(|(f, ..)| *f == "DejaVu Sans"))?;
+            Some(Matched { family: f.to_string(), file: PathBuf::from(file), index: 0, variable: *variable })
+        }
+    }
+
+    /// The desktop's chosen family (issue #306): its own Regular, Semibold and Bold; a variable
+    /// one at each weight; its Bold as the emphasis when it has no Semibold; none when it isn't
+    /// installed (fontconfig's stand-in isn't taken), and nothing asked of a name's odd letters.
+    #[test]
+    fn the_desktops_family_is_found_with_fontconfig() {
+        let faces: &[(&str, &str, &str, bool)] = &[
+            ("Inter", "", "/f/Inter-Regular.ttf", false),
+            ("Inter", ":semibold", "/f/Inter-SemiBold.ttf", false),
+            ("Inter", ":bold", "/f/Inter-Bold.ttf", false),
+            ("Cantarell", "", "/f/Cantarell-VF.otf", true),
+            ("Ubuntu", "", "/f/Ubuntu-R.ttf", false),
+            ("Ubuntu", ":bold", "/f/Ubuntu-B.ttf", false),
+            ("DejaVu Sans", "", "/f/DejaVuSans.ttf", false),
+        ];
+        let read = computer(&["Inter-Regular.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf", "Cantarell-VF.otf", "Ubuntu-R.ttf", "Ubuntu-B.ttf"]);
+        let found = |family: &str| family_faces(family, &fontconfig(faces), &read);
+        let inter = found("Inter").unwrap();
+        assert_eq!(
+            (named(&inter.regular), named(&inter.semibold), named(&inter.bold)),
+            (Some("Inter-Regular.ttf"), Some("Inter-SemiBold.ttf"), Some("Inter-Bold.ttf"))
+        );
+        let cantarell = found("cantarell").unwrap();
+        assert_eq!((named(&cantarell.regular), cantarell.weights), (Some("Cantarell-VF.otf"), Some(WEIGHTS)));
+        let ubuntu = found("Ubuntu").unwrap();
+        assert_eq!((named(&ubuntu.semibold), named(&ubuntu.bold)), (Some("Ubuntu-B.ttf"), Some("Ubuntu-B.ttf")));
+        assert_eq!(found("Not Installed"), None);
+        let asked = std::cell::RefCell::new(Vec::new());
+        let _ = family_faces(
+            "Noto Sans-Odd:Name",
+            &|p: &str| {
+                asked.borrow_mut().push(p.to_string());
+                None
+            },
+            &read,
+        );
+        assert_eq!(asked.borrow().first().map(String::as_str), Some("Noto Sans\\-Odd\\:Name"));
+    }
+
+    /// This computer's fontconfig, run by hand (`MAILCRAFT_FONTCONFIG=1`, DejaVu Sans installed,
+    /// as Debian's and Ubuntu's have it): the family found, its Semibold its Bold; a family not
+    /// installed isn't taken for fontconfig's stand-in.
+    #[test]
+    #[ignore = "needs fontconfig with DejaVu Sans: MAILCRAFT_FONTCONFIG=1"]
+    #[cfg(all(unix, not(target_os = "macos")))]
+    fn finds_a_family_with_this_computers_fontconfig() {
+        if std::env::var_os("MAILCRAFT_FONTCONFIG").is_none() {
+            eprintln!("MAILCRAFT_FONTCONFIG isn't set: skipped");
+            return;
+        }
+        let dejavu = desktop_family("DejaVu Sans").expect("DejaVu Sans found");
+        assert!(dejavu.regular.is_some() && dejavu.semibold.is_some() && dejavu.bold.is_some());
+        assert_eq!(desktop_family("No Such Family Here"), None);
+    }
+
+    /// `fc-match`'s answer: its four lines; a path that isn't whole or a missing line is none.
+    #[test]
+    fn fontconfigs_answer_is_read() {
+        let m = parse_match("Inter\n/usr/share/fonts/Inter.ttf\n0\nFalse\n").unwrap();
+        assert_eq!((m.family.as_str(), m.index, m.variable), ("Inter", 0, false));
+        assert!(parse_match("Cantarell\n/usr/share/fonts/Cantarell-VF.otf\n0\nTrue\n").unwrap().variable);
+        assert_eq!(parse_match("Inter\nrelative.ttf\n0\nFalse\n"), None);
+        assert_eq!(parse_match("Inter\n/f.ttf\n"), None);
+        assert_eq!(parse_match(""), None);
     }
 
     /// Linux: Noto Sans with its SemiBold, wherever the distribution keeps it; DejaVu Sans, which

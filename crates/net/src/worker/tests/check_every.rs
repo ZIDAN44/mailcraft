@@ -108,11 +108,18 @@ fn a_long_time_is_quiet_but_send_receive_still_looks() {
 #[test]
 fn a_connection_the_server_dropped_meanwhile_is_no_error() {
     let (st, pool, _store) = start("check-every-dropped", Some(3));
-    st.lock().unwrap().add("INBOX", "New one", &[]);
-    st.lock().unwrap().hang_up = true;
+    let before = {
+        let mut st = st.lock().unwrap();
+        st.add("INBOX", "New one", &[]);
+        st.hang_up();
+        st.log.len()
+    };
     let said = until(&pool, "the mail", inbox_changed);
     assert_eq!(pool.waits_begun("a1"), 0, "waited to try again: {said:?}");
     assert!(!said.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::Error { .. }, .. } | Event::Notice { .. })), "{said:?}");
+    // Found on a connection made again: the one dropped wasn't used.
+    let ahead = st.lock().unwrap().log[before..].to_vec();
+    assert!(ahead.iter().any(|c| c.to_ascii_uppercase().starts_with("LOGIN")), "{ahead:?}");
     pool_done(pool);
 }
 

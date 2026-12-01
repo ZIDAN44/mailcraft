@@ -172,13 +172,19 @@ pub(super) fn rule_fields(ui: &mut Ui, r: &mut AgeForm, id: &str, acts: &mut Vec
         AgeUnit::Months => crate::i18n::tc("interval", "months"),
     };
     ui.horizontal(|ui| {
-        ui.label(tl!("Archive mail older than"));
-        ui.add(egui::DragValue::new(&mut r.older_than).range(1..=999));
-        egui::ComboBox::from_id_salt(("archive-unit", id)).selected_text(unit(r.unit)).show_ui(ui, |ui| {
-            for u in AgeUnit::ALL {
-                ui.selectable_value(&mut r.unit, u, unit(u));
-            }
-        });
+        // The number and its unit named by the words before them: a screen reader read the unit
+        // alone (as TextureCraft found with its own drop-downs).
+        let l = ui.label(tl!("Archive mail older than"));
+        ui.add(egui::DragValue::new(&mut r.older_than).range(1..=999)).labelled_by(l.id);
+        egui::ComboBox::from_id_salt(("archive-unit", id))
+            .selected_text(unit(r.unit))
+            .show_ui(ui, |ui| {
+                for u in AgeUnit::ALL {
+                    ui.selectable_value(&mut r.unit, u, unit(u));
+                }
+            })
+            .response
+            .labelled_by(l.id);
     });
     ui.radio_value(&mut r.delete, false, tl!("Move old mail to this file"));
     ui.add_enabled_ui(!r.delete, |ui| {
@@ -269,20 +275,25 @@ fn archive(ui: &mut Ui, f: &mut ArchiveForm, s: &Session, t: &Tokens, acts: &mut
         .wrap(),
     );
     ui.add_space(8.0);
-    ui.label(RichText::new(tl!("Archive this folder and the folders in it")).color(t.text));
+    let l = ui.label(RichText::new(tl!("Archive this folder and the folders in it")).color(t.text));
     let folders: Vec<&Folder> =
         s.account(&f.account).map(|a| a.folders.iter().filter(|x| x.selectable && !x.path.starts_with('\0')).collect()).unwrap_or_default();
     let shown = |path: Option<&str>| match path.and_then(|p| folders.iter().find(|x| x.path == p)) {
         Some(x) => crate::i18n::folder(x),
         None => tl!("All folders").to_string(),
     };
-    egui::ComboBox::from_id_salt("archive-folder").width(ui.available_width()).selected_text(shown(f.folder.as_deref())).show_ui(ui, |ui| {
-        ui.selectable_value(&mut f.folder, None, tl!("All folders"));
-        for x in &folders {
-            let indent = "   ".repeat(x.depth());
-            ui.selectable_value(&mut f.folder, Some(x.path.clone()), format!("{indent}{}", crate::i18n::folder(x)));
-        }
-    });
+    egui::ComboBox::from_id_salt("archive-folder")
+        .width(ui.available_width())
+        .selected_text(shown(f.folder.as_deref()))
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut f.folder, None, tl!("All folders"));
+            for x in &folders {
+                let indent = "   ".repeat(x.depth());
+                ui.selectable_value(&mut f.folder, Some(x.path.clone()), format!("{indent}{}", crate::i18n::folder(x)));
+            }
+        })
+        .response
+        .labelled_by(l.id);
     ui.add_space(6.0);
     ui.label(RichText::new(tl!("Archive mail received before")).color(t.text));
     ui.horizontal(|ui| {

@@ -34,6 +34,8 @@ craft-control = { git = "https://github.com/storytold/craft-libs", rev = "b24eba
 craft-docpath = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
 craft-mcp-server = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
 craft-font-catalog = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b", default-features = false }
+# HEIF photos (an iPhone's or a Mac's .heic): heic-rs, pure Rust, behind a guard against its panics.
+craft-heif = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
 craft-proof = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
 # macOS configuration profiles, read for an organisation's profile (issue #245).
 craft-plist = { git = "https://github.com/storytold/craft-libs", rev = "b24eba64758f1b9135e7a3afab1af88260f9323b" }
@@ -86,17 +88,17 @@ debug = false
 opt-level = 3
 lto = "thin"
 
-# egui 0.37 and winit 0.30.13 as the Craft apps build them: storytold's forks, pinned to the
-# same revisions as GridCraft, WordCraft, PdfCraft, DeckCraft and PhotoCraft. Each fix in them is
-# listed in the fork's PATCHES.md; bump these with the other apps.
+# egui 0.37 and winit 0.30.13 as the Craft apps build them: storytold's forks, egui's `next`
+# branch and winit's `craft/0.30.13`, as DeckCraft and PhotoCraft pin them. Each fix in them is
+# listed in the fork's PATCHES.md; bump these as the other apps do.
 [patch.crates-io]
-ecolor = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
-emath = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
-epaint = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
-epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
-egui = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
-egui-winit = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
-egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
-egui_glow = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
-eframe = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
-winit = { git = "https://github.com/storytold/winit.git", rev = "a517b3846ee8457d84ee4975110bfda6797c44dc" }
+ecolor = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
+emath = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
+epaint = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
+epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
+egui = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
+egui-winit = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
+egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
+egui_glow = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
+eframe = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
+winit = { git = "https://github.com/storytold/winit.git", rev = "0a5c099553bbfd2d0eb650eae817f2d7462a1e8d" }

@@ -243,10 +243,13 @@ fn send_button(ui: &mut Ui, t: &Tokens, sending: bool, blocked: Option<&str>) ->
 fn field(ui: &mut Ui, t: &Tokens, label: &str, value: &mut String, hint: &str, check_addresses: bool, focus: bool) {
     ui.horizontal(|ui| {
         // At the start of its column, as To's and Cc's are (centred, it started 8 points off).
-        ui.allocate_ui_with_layout(vec2(LABEL_W, ROW_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
-            ui.label(RichText::new(tl!(label)).color(t.dim).size(crate::sizes::BODY));
-        });
-        let r = underlined(ui, t, crate::widgets::line_edit(value).hint_text(tl!(hint)));
+        let l = ui
+            .allocate_ui_with_layout(vec2(LABEL_W, ROW_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+                ui.label(RichText::new(tl!(label)).color(t.dim).size(crate::sizes::BODY))
+            })
+            .inner;
+        // Named by its label, for a screen reader (it read "edit", nothing more).
+        let r = underlined(ui, t, crate::widgets::line_edit(value).hint_text(tl!(hint))).labelled_by(l.id);
         if focus {
             r.request_focus();
         }
@@ -274,7 +277,7 @@ fn recipient_field(
     let showing = st.suggest_field == Some(field) && !suggestions.is_empty();
     let refocus = st.suggest_refocus == Some(field);
     let edit_id = ui.scope_id().with(("recipient", field.code()));
-    let (pressed, typed, done) = ui
+    let (pressed, label_id, typed, done) = ui
         .horizontal(|ui| {
             // The field's button opens the address book (the caller's to show).
             let b = label_button(ui, &t, label, true);
@@ -309,10 +312,12 @@ fn recipient_field(
             if typing != before {
                 *value = format!("{}{typing}", value.get(..at).unwrap_or_default());
             }
-            (b.clicked(), typed, done)
+            (b.clicked(), b.id, typed, done)
         })
         .inner;
+    // Named by its label, for a screen reader (it read "edit", nothing more).
     let r = &typed.response;
+    let _ = r.clone().labelled_by(label_id);
     if focus {
         r.request_focus();
     }

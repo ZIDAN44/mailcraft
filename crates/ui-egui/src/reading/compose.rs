@@ -272,9 +272,9 @@ fn shortcuts(ui: &mut Ui, c: &mailcraft_engine::Compose, f: &Form, ctrl_enter: m
     }
     let (alt_s, send_key, save_key) = ui.input_mut(|i| {
         (
-            i.consume_key(egui::Modifiers::ALT, egui::Key::S),
-            f.in_window && i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter),
-            f.in_window && i.consume_key(egui::Modifiers::COMMAND, egui::Key::S),
+            consume_exact(i, egui::Modifiers::ALT, egui::Key::S),
+            f.in_window && consume_exact(i, egui::Modifiers::COMMAND, egui::Key::Enter),
+            f.in_window && consume_exact(i, egui::Modifiers::COMMAND, egui::Key::S),
         )
     });
     // Ctrl+Enter asks first, or does nothing, as set (issue #115); Alt+S sends as ever.
@@ -286,6 +286,20 @@ fn shortcuts(ui: &mut Ui, c: &mailcraft_engine::Compose, f: &Form, ctrl_enter: m
     if save_key {
         acts.push(Action::Run("compose.saveDraft", json!({})));
     }
+}
+
+/// Whether `key` was pressed with `modifiers` and no others, taken from the input if so. egui's
+/// `consume_key` takes it with Shift or Alt held besides: Ctrl+Shift+Enter and Ctrl+Alt+Enter sent
+/// the message in a window of its own, and Alt+Shift+S anywhere, where the main window's keys
+/// are exact (as StencilCraft found, a7f3883).
+fn consume_exact(i: &mut egui::InputState, modifiers: egui::Modifiers, key: egui::Key) -> bool {
+    let mut found = false;
+    i.events.retain(|e| {
+        let hit = !found && matches!(e, egui::Event::Key { key: k, pressed: true, modifiers: m, .. } if *k == key && m.matches_exact(modifiers));
+        found |= hit;
+        !hit
+    });
+    found
 }
 
 /// A picture on the clipboard is pasted as a picture. On the desktop egui takes Ctrl+V as a

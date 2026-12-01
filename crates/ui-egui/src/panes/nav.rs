@@ -55,10 +55,11 @@ fn folder_key(account: &str, path: &str) -> String {
     format!("folder:{account}/{path}")
 }
 
-/// The folders a folder is inside (`A/B/C` → `A`, `A/B`), as the starts of its own path.
+/// The folders a folder is inside (`A/B/C` → `A`, `A/B`), as the starts of its own path. Not the
+/// account's root folder (issue #353): `INBOX.Sent` is beside the Inbox, not in it.
 fn ancestors(f: &Folder) -> impl Iterator<Item = &str> {
     let d = f.delimiter.unwrap_or('/');
-    f.path.char_indices().filter(move |&(_, c)| c == d).filter_map(|(i, _)| f.path.get(..i))
+    f.path.char_indices().filter(move |&(i, c)| c == d && i >= f.root).filter_map(|(i, _)| f.path.get(..i))
 }
 
 /// An account's folder tree as the pane shows it this frame: which folders have folders in them

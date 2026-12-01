@@ -52,6 +52,7 @@ pub(super) fn reading(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Actio
                 s.prefs.category_tint,
                 "view.categoryTint",
             ),
+            (tl!("Shade every other message"), None, s.prefs.striped_list, "view.stripedList"),
         ];
         for (label, about, on, cmd) in switches {
             switch_row(s, ui, t, false, Switch { label, about, on, cmd }, acts);
@@ -174,6 +175,20 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                 about: Some(tl!("Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.")),
                 on: s.prefs.compose_html,
                 cmd: "options.composeHtml",
+            },
+            acts,
+        );
+        // Issue #354: off, a signature goes in without its `-- ` line, as Outlook puts one in.
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Put a line above signatures"),
+                about: Some(tl!("Signatures start with the “-- ” line that tells mail programs where one begins.")),
+                on: s.prefs.signature_line,
+                cmd: "options.signatureLine",
             },
             acts,
         );

@@ -27,6 +27,8 @@ pub(super) struct RowOf<'a> {
     pub(super) tab_stop: bool,
     /// The single-line list's columns (issue #345), as its header lays them out.
     pub(super) cols: Option<&'a Columns>,
+    /// On the light shade every other row has when the list is striped.
+    pub(super) shaded: bool,
 }
 
 /// What a row's pieces share, worked out once.
@@ -56,6 +58,7 @@ struct MessageRow<'a> {
     single: bool,
     /// The single-line list's columns.
     cols: Option<&'a Columns>,
+    shaded: bool,
 }
 
 /// How far apart a row's lines are: two sizes of text (14 for who and the subject, 12 for the rest),
@@ -63,7 +66,7 @@ struct MessageRow<'a> {
 const LINE_PITCH: f32 = 20.0;
 
 pub(super) fn message_row(s: &Session, t: &theme::Tokens, ui: &mut Ui, of: RowOf<'_>, acts: &mut Vec<Action>) -> egui::Response {
-    let RowOf { m, r, count, unread_in_thread, sent_view, drafting, several_folders, tab_stop, cols } = of;
+    let RowOf { m, r, count, unread_in_thread, sent_view, drafting, several_folders, tab_stop, cols, shaded } = of;
     let id = ui.make_persistent_id(("row", &m.key));
     let mut sense = Sense::click_and_drag();
     if !tab_stop {
@@ -108,6 +111,7 @@ pub(super) fn message_row(s: &Session, t: &theme::Tokens, ui: &mut Ui, of: RowOf
         line1: r.min.y + first_line,
         single,
         cols,
+        shaded,
     };
     resp.widget_info(|| row.spoken());
     let p = ui.painter_at(r);
@@ -118,7 +122,8 @@ pub(super) fn message_row(s: &Session, t: &theme::Tokens, ui: &mut Ui, of: RowOf
     };
     let icons_w = row.markers(&p, end);
     row.subject(ui, &p, end, icons_w);
-    let clicked_action = hovered && row.hover_actions(ui, end, acts);
+    let ticked = row.checkbox(ui, acts);
+    let clicked_action = ticked || (hovered && row.hover_actions(ui, end, acts));
     row.clicks(ui, &resp, clicked_action, acts);
     row.menu(&resp, acts);
     // Reply actions need the message open; not one of several selected, which the menu acts on
@@ -159,18 +164,20 @@ impl MessageRow<'_> {
         egui::WidgetInfo::selected(egui::Role::ListItem, true, self.selected, spoken.join(", "))
     }
 
-    /// The row's fill (selected, pointed at), the unread bar and the rule under it.
+    /// The row's fill (striped, selected, pointed at), the unread bar and the rule under it.
     fn ground(&self, ui: &Ui, p: &egui::Painter) {
         let (t, r, mr, id) = (self.t, self.r, self.mr, self.id);
         let sel = crate::motion::toward(ui.ctx(), id.with("selected"), self.selected, crate::motion::NORMAL);
         let hover = crate::motion::toward(ui.ctx(), id.with("hover"), self.hovered, crate::motion::FAST);
-        // A tagged message tinted with its category's colour, when asked, under the pointer's
-        // and the selection's.
-        let under = match self.category_tint() {
-            Some(tint) => crate::motion::mix(tint, t.hover_row, hover),
-            None => t.hover_row.gamma_multiply(hover),
+        // The row at rest: a tagged message on a wash of its category's colour, when asked;
+        // else a striped list's shade, a step from the pane toward its lines, plain in light
+        // and dark. The pointer's and the selection's over it.
+        let rest = match self.category_tint() {
+            Some(tint) => tint,
+            None if self.shaded => crate::motion::mix(t.surface, t.border, 0.3),
+            None => egui::Color32::TRANSPARENT,
         };
-        let fill = crate::motion::mix(under, t.accent_soft, sel);
+        let fill = crate::motion::mix(crate::motion::mix(rest, t.hover_row, hover), t.accent_soft, sel);
         p.rect_filled(r.shrink2(vec2(4.0, 1.0)), f32::from(crate::sizes::CONTROL_RADIUS), fill);
         if self.unread {
             p.rect_filled(mr.rect(Rect::from_min_size(r.min + vec2(4.0, 8.0), vec2(3.0, r.height() - 16.0))), 2.0, t.accent);

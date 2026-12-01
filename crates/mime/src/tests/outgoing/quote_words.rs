@@ -22,7 +22,7 @@ Date: Wed, 14 Oct 2026 09:30:00 +0000\r\nMessage-ID: <m1@studio.example>\r\nCont
 fn a_reply_quotes_the_original_in_the_windows_language() {
     let clock = Clock::new(1_792_000_000, 0)
         .styled(mailcraft_model::dates::DateStyle { order: mailcraft_model::dates::DateOrder::DayMonthYearDots, ..Default::default() });
-    let r = reply(&simple(), ReplyMode::Reply, &[], &clock, &german(), "Ann");
+    let r = reply(&simple(), ReplyMode::Reply, &[], &clock, &german(), "-- \nAnn");
     let tail = &r.body[r.body.find(markup::RULE).unwrap()..];
     assert_eq!(
         tail,

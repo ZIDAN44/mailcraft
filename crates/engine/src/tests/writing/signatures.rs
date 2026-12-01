@@ -409,3 +409,48 @@ fn a_formatted_signature_keeps_its_look() {
     assert!(s.default_signature("sample", false).unwrap().html.is_empty());
     assert!(s.run("account.setSignature", &json!({"account": "sample", "signature": "x", "html": "<p><b>\u{0}"})).is_ok(), "junk HTML");
 }
+
+/// Without the `-- ` line (#354), as Outlook puts a signature in: new messages, replies and a
+/// signature chosen from the menu have none, and the signature is still found, switched and
+/// sent as its HTML code. A draft saved without it comes back without it.
+#[test]
+fn signatures_go_in_without_their_line_when_asked() {
+    let mut s = sample_session("signature-no-line");
+    assert!(s.prefs.signature_line, "the line, as it starts");
+    s.run("options.signatureLine", &json!({"on": false})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    assert!(body(&s).ends_with("\n\nRiley Moreno · Studio Lantern") && !body(&s).contains("--"), "{:?}", body(&s));
+    s.run("account.setSignature", &json!({"account": "sample", "name": "Short", "signature": "Riley"})).unwrap();
+    s.run("compose.insertSignature", &json!({"name": "Short"})).unwrap();
+    assert!(body(&s).ends_with("\n\nRiley") && !body(&s).contains("Lantern"), "switched: {:?}", body(&s));
+    s.run("compose.discard", &json!({})).unwrap();
+    let k = key_of(&s, "Your proof for the festival poster is ready");
+    s.run("list.open", &k).unwrap();
+    s.run("mail.reply", &json!({})).unwrap();
+    assert!(body(&s).starts_with("\n\nRiley Moreno · Studio Lantern\n\n") && !body(&s).contains("-- \n"), "{:?}", body(&s));
+    s.run("compose.discard", &json!({})).unwrap();
+
+    // Its HTML code stands for the whole of its text, and is what's sent.
+    let code = "<table><tr><td><b>Riley Moreno</b></td><td>Producer</td></tr></table>";
+    s.run("account.setSignature", &json!({"account": "sample", "name": "Signature", "signature": "", "code": code})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    let c = s.compose.clone().unwrap();
+    let card = c.signature_card().expect("the code's place");
+    assert_eq!(c.body.chars().skip(card.start).take(card.len()).collect::<String>(), c.signature, "the whole signature: {:?}", c.body);
+    let html = c.bodies_with(&c.signature_code).1.unwrap_or_default();
+    assert!(html.contains("<table") && !html.contains("-- "), "{html}");
+    s.run("compose.update", &json!({"to": "ann@x.example", "subject": "No line", "body": format!("Hello Ann,{}", c.body)})).unwrap();
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.run("compose.discard", &json!({})).unwrap();
+    s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
+    let key = key_of(&s, "No line");
+    s.run("list.open", &key).unwrap();
+    s.run("draft.edit", &key).unwrap();
+    let c = s.compose.clone().unwrap();
+    assert!(c.body.starts_with("Hello Ann,") && !c.body.contains("--") && c.signature_at().is_some(), "{:?}", c.body);
+    // With the line, a draft keeps it too, as it was written.
+    s.run("compose.discard", &json!({})).unwrap();
+    s.run("options.signatureLine", &json!({"on": true})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    assert!(s.compose.as_ref().unwrap().body.contains("-- \n"), "back on");
+}

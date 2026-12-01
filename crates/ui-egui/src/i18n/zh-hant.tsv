@@ -410,6 +410,7 @@ letter	Sun	日
 	Show category names in the list	在清單中顯示類別名稱
 	Tint messages in their category's colour	以類別色彩為郵件著色
 	The first category's, when a message has several	郵件有多個類別時，使用第一個類別的色彩
+	Shade every other message	隔行為郵件加上底色
 	One line a message: the sender, the subject and the time	每封郵件一行：寄件者、主旨和時間
 	Don't send automatic replies	不要傳送自動回覆
 	Empty	清空
@@ -1334,6 +1335,9 @@ month	May	5月
 	The top bar in the panes' colours instead of the accent colour	頂端列使用窗格的顏色而非強調色
 	Type a name to search your organisation's directory.	輸入姓名以搜尋組織目錄。
 	User-Agent (optional)	User-Agent（選用）
+	Root folder path (optional)	根資料夾路徑（選用）
+	Left empty: found by itself	留空：自動尋找
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	僅當你的資料夾顯示在收件匣裡面時填寫：伺服器存放它們的資料夾，例如 INBOX。
 	Violet	紫羅蘭
 	Allow searching the directory…	允許搜尋目錄…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft 會在瀏覽器中詢問；郵件的登入保持不變
@@ -2273,6 +2277,8 @@ count	occurrences	次
 	Nothing's going on in the background	背景沒有正在進行的工作
 	Compose messages in HTML	以 HTML 格式撰寫郵件
 	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	即使沒有設定格式，郵件也以 HTML 傳送，讓郵件伺服器加入的簽名保留其格式。
+	Put a line above signatures	在簽名上方加一行分隔線
+	Signatures start with the “-- ” line that tells mail programs where one begins.	簽名以「-- 」一行開頭，郵件程式據此辨識簽名從哪裡開始。
 	Play a sound	播放音效
 	The system's new mail sound, which its sound settings can change	系統的新郵件音效，可在音效設定中變更
 	It says inside that it's from {claimed}, but no signature confirms that.	郵件內部聲稱來自 {claimed}，但沒有簽章能證實這一點。
@@ -2354,3 +2360,23 @@ count	occurrences	次
 	Add web page	新增網頁
 	Add IM address	新增即時通訊地址
 	Web and IM	網頁和即時通訊
+	{key}, waiting for the next key	{key}，正在等待下一個按鍵
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	無法讀取 {file} 中你的鍵盤快速鍵，因此使用 MailCraft 內建的快速鍵：{error}
+	Some keys in {file} were left out: {keys}	{file} 中的部分按鍵已略過：{keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+空白鍵
+	Services	服務
+	Hide MailCraft	隱藏 MailCraft
+	Hide others	隱藏其他
+	Quit MailCraft	結束 MailCraft
+	Redo	重做
+	Move left	左移
+	Move right	右移
+	Reset column order	重設欄順序
+	Checkboxes	核取方塊
+	Select this message	選取此郵件
+	Select none	全部不選

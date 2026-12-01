@@ -402,6 +402,7 @@
 	Show category names in the list	Mostrar los nombres de las categorías en la lista
 	Tint messages in their category's colour	Teñir los mensajes con el color de su categoría
 	The first category's, when a message has several	El de la primera categoría, si un mensaje tiene varias
+	Shade every other message	Sombrear un mensaje de cada dos
 	One line a message: the sender, the subject and the time	Una línea por mensaje: el remitente, el asunto y la hora
 	Don't send automatic replies	No enviar respuestas automáticas
 	Empty	Vaciar
@@ -1326,6 +1327,9 @@ month	May	mayo
 	The top bar in the panes' colours instead of the accent colour	La barra superior con los colores de los paneles en lugar del color de énfasis
 	Type a name to search your organisation's directory.	Escribe un nombre para buscar en el directorio de tu organización.
 	User-Agent (optional)	User-Agent (opcional)
+	Root folder path (optional)	Ruta de la carpeta raíz (opcional)
+	Left empty: found by itself	Si lo dejas vacío: se averigua sola
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Solo si tus carpetas aparecen dentro de la Bandeja de entrada: la carpeta en la que tu servidor las guarda, como INBOX.
 	Violet	Violeta
 	Allow searching the directory…	Permitir buscar en el directorio…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft te lo pregunta en el navegador; el inicio de sesión de tu correo no cambia
@@ -2265,6 +2269,8 @@ count	occurrences	repeticiones
 	Nothing's going on in the background	No hay nada en curso en segundo plano
 	Compose messages in HTML	Redactar mensajes en HTML
 	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	Los mensajes se envían en HTML aunque no tengan formato, así la firma que añade su servidor de correo conserva su formato.
+	Put a line above signatures	Poner una línea sobre las firmas
+	Signatures start with the “-- ” line that tells mail programs where one begins.	Las firmas empiezan con la línea «-- », que indica a los programas de correo dónde empieza una.
 	Play a sound	Reproducir un sonido
 	The system's new mail sound, which its sound settings can change	El sonido de correo nuevo del sistema, que puede cambiar en la configuración de sonido
 	It says inside that it's from {claimed}, but no signature confirms that.	Por dentro dice que es de {claimed}, pero ninguna firma lo confirma.
@@ -2346,3 +2352,23 @@ count	occurrences	repeticiones
 	Add web page	Añadir página web
 	Add IM address	Añadir dirección de chat
 	Web and IM	Web y chat
+	{key}, waiting for the next key	{key}, esperando la siguiente tecla
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	No se pudieron leer tus métodos abreviados de teclado de {file}, así que se usan los de MailCraft: {error}
+	Some keys in {file} were left out: {keys}	Algunas teclas de {file} se han omitido: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Mayús+{n}
+	Ctrl+Space	Ctrl+Espacio
+	Services	Servicios
+	Hide MailCraft	Ocultar MailCraft
+	Hide others	Ocultar otros
+	Quit MailCraft	Salir de MailCraft
+	Redo	Rehacer
+	Move left	Mover a la izquierda
+	Move right	Mover a la derecha
+	Reset column order	Restablecer el orden de las columnas
+	Checkboxes	Casillas
+	Select this message	Seleccionar este mensaje
+	Select none	No seleccionar nada

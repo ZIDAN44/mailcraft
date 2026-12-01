@@ -402,6 +402,7 @@
 	Show category names in the list	Kategorienamen in der Liste anzeigen
 	Tint messages in their category's colour	Nachrichten in der Farbe ihrer Kategorie tönen
 	The first category's, when a message has several	Die der ersten Kategorie, wenn eine Nachricht mehrere hat
+	Shade every other message	Jede zweite Nachricht schattieren
 	One line a message: the sender, the subject and the time	Eine Zeile je Nachricht: Absender, Betreff und Uhrzeit
 	Don't send automatic replies	Keine automatischen Antworten senden
 	Empty	Leeren
@@ -1326,6 +1327,9 @@ month	May	Mai
 	The top bar in the panes' colours instead of the accent colour	Die obere Leiste in den Farben der Bereiche statt in der Akzentfarbe
 	Type a name to search your organisation's directory.	Geben Sie einen Namen ein, um das Verzeichnis Ihrer Organisation zu durchsuchen.
 	User-Agent (optional)	User-Agent (optional)
+	Root folder path (optional)	Stammordnerpfad (optional)
+	Left empty: found by itself	Leer: wird selbst ermittelt
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Nur wenn Ihre Ordner im Posteingang erscheinen: der Ordner, in dem Ihr Server sie ablegt, etwa INBOX.
 	Violet	Violett
 	Allow searching the directory…	Durchsuchen des Verzeichnisses erlauben…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft fragt in Ihrem Browser; die Anmeldung für Ihre E-Mails bleibt, wie sie ist
@@ -2265,6 +2269,8 @@ count	occurrences	Terminen
 	Nothing's going on in the background	Im Hintergrund läuft gerade nichts
 	Compose messages in HTML	Nachrichten im HTML-Format verfassen
 	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	Nachrichten werden auch ohne Formatierung als HTML gesendet, damit eine Signatur, die Ihr Mailserver anfügt, ihre Formatierung behält.
+	Put a line above signatures	Linie über Signaturen einfügen
+	Signatures start with the “-- ” line that tells mail programs where one begins.	Signaturen beginnen mit der Zeile „-- “, an der Mailprogramme eine Signatur erkennen.
 	Play a sound	Einen Ton abspielen
 	The system's new mail sound, which its sound settings can change	Der Ton des Systems für neue E-Mails, den Sie in den Soundeinstellungen ändern können
 	It says inside that it's from {claimed}, but no signature confirms that.	Innen gibt die Nachricht an, von {claimed} zu sein, aber keine Signatur bestätigt das.
@@ -2346,3 +2352,23 @@ count	occurrences	Terminen
 	Add web page	Webseite hinzufügen
 	Add IM address	Chat-Adresse hinzufügen
 	Web and IM	Web und Chat
+	{key}, waiting for the next key	{key}, wartet auf die nächste Taste
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Ihre Tastenkombinationen in {file} konnten nicht gelesen werden, daher gelten die von MailCraft: {error}
+	Some keys in {file} were left out: {keys}	Einige Tasten in {file} wurden ausgelassen: {keys}
+	Ctrl+X	Strg+X
+	Ctrl+C	Strg+C
+	Ctrl+V	Strg+V
+	Ctrl+A	Strg+A
+	Ctrl+Shift+{n}	Strg+Umschalt+{n}
+	Ctrl+Space	Strg+Leertaste
+	Services	Dienste
+	Hide MailCraft	MailCraft ausblenden
+	Hide others	Andere ausblenden
+	Quit MailCraft	MailCraft beenden
+	Redo	Wiederholen
+	Move left	Nach links verschieben
+	Move right	Nach rechts verschieben
+	Reset column order	Spaltenreihenfolge zurücksetzen
+	Checkboxes	Kontrollkästchen
+	Select this message	Diese Nachricht auswählen
+	Select none	Keine auswählen

@@ -25,13 +25,14 @@ use files::dropped;
 
 pub use actions::{Action, PrintWhat};
 pub use agents::{AGENTS_OFF, AgentAnswer, AgentLogLine, AgentOutcome, Agents};
-pub use alt_code::{alt_code_pages, alt_codes};
+pub use alt_code::alt_codes;
 pub(crate) use bodies::Bodies;
 pub use boot::BootCard;
 pub use control_click::control_click;
 pub use dropped::{ClipboardRead, clipboard_keys};
 pub use frame::FramePart;
-pub(crate) use keys::Pane;
+pub use keys::{EditItem, browser_claims_key, edit_item_input};
+pub(crate) use keys::{Pane, own_menu, text_box_menu};
 pub use ribbon::RibbonTab;
 pub(crate) use ribbon::junk_menu;
 pub(crate) use search_box::{SearchDrop, SearchTimes, scope_label};
@@ -42,7 +43,7 @@ pub use windows::SharedApp;
 #[cfg(test)]
 pub(crate) use windows::{Draw, work_area};
 pub use windows::{Monitors, WindowPlace, after_open, set_monitors};
-pub(crate) use windows::{at_zoom, forget_open, opening, track_place};
+pub(crate) use windows::{at_zoom, forget_open, opening, track_place, window_title};
 
 pub struct MailApp {
     pub session: Session,
@@ -75,6 +76,13 @@ impl MailApp {
             Some(Err(e)) => session.notice(tf!("Your mail couldn't be moved, so it stays where it was: {error}", error = e), true),
             None => {}
         }
+        // The user's own keyboard shortcuts, beside the account list and settings (not in the data
+        // files' folder). A cache kept in memory, the browser's, has no folder ("memory").
+        let folder = session.store.as_ref().map(|s| s.root().to_path_buf()).filter(|r| r.is_absolute());
+        let (keymap, said) = folder.map(|f| keys::keymap::Keymap::read(&f, &session.registry())).unwrap_or_default();
+        if let Some(said) = said {
+            session.notice(said, true);
+        }
         let craft_apps: Vec<(&'static str, PathBuf)> = ["pdfcraft", "wordcraft", "gridcraft", "deckcraft", "photocraft", "filmcraft", "soundcraft"]
             .into_iter()
             .filter_map(|c| services.craft_app(c).map(|p| (c, p)))
@@ -93,6 +101,7 @@ impl MailApp {
             // Until the ribbon and the list are first drawn: every button labelled, a page of ten.
             ribbon_icons_from: usize::MAX,
             list_page: 10,
+            keymap,
             language: i18n::AUTO.into(),
             title_base: "MailCraft".into(),
             ..UiState::default()
