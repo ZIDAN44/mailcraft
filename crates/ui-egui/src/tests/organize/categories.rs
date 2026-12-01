@@ -189,3 +189,30 @@ fn categories_show_by_name_and_tint_their_messages_when_asked() {
     a.run("view.singleLine", json!({"on": false}));
     assert!(tinted(&ctx, &mut a), "in the two-line list too");
 }
+
+/// A tagged message's categories are said with its row, by name, the way its dots or labels show
+/// them; a screen reader heard none of them, the names shown or not (review of #356).
+#[test]
+fn a_rows_categories_are_said_with_it() {
+    let (mut a, _) = app("category-spoken");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let (key, subject) = (a.session.list[0].key.clone(), a.session.list[0].subject.clone());
+    let said = |ctx: &egui::Context, a: &mut MailApp| -> String {
+        named(ctx, a, egui::vec2(1280.0, 800.0))
+            .into_iter()
+            .filter(|n| n.role == egui::accesskit::Role::ListItem)
+            .filter_map(|n| n.label)
+            .find(|l| l.contains(&format!(", {subject}, ")))
+            .unwrap_or_default()
+    };
+    assert!(!said(&ctx, &mut a).is_empty(), "its row is there");
+    assert!(!said(&ctx, &mut a).contains("Work"), "not tagged yet");
+    a.run("list.select", json!({"key": key.to_id()}));
+    a.run("mail.categorize", json!({"category": "Work"}));
+    a.run("mail.categorize", json!({"category": "Personal"}));
+    assert!(said(&ctx, &mut a).ends_with(", Work, Personal"), "{}", said(&ctx, &mut a));
+    a.run("view.categoryNames", json!({"on": true}));
+    assert!(said(&ctx, &mut a).ends_with(", Work, Personal"), "the same with their names shown");
+}

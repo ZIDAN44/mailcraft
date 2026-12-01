@@ -161,6 +161,8 @@ impl MessageRow<'_> {
                 spoken.push(tl!(word).to_string());
             }
         }
+        // Its categories by name, as its dots or labels show them.
+        spoken.extend(s.categories_of(m).iter().map(|c| crate::i18n::category(&c.name).to_string()));
         egui::WidgetInfo::selected(egui::Role::ListItem, true, self.selected, spoken.join(", "))
     }
 
