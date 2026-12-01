@@ -31,6 +31,8 @@ use secrets::Keychain;
 use platform::apple_events;
 use platform::{appearance, secrets, text_size};
 use startup::{args, logfile, portable, single_instance};
+#[cfg(all(unix, not(target_os = "macos")))]
+use window::start_again;
 use window::{ClipboardKeys, app_icon, clipboard_files, clipboard_html, drag_out, read_clipboard};
 use window::{display, graphics};
 
@@ -401,6 +403,11 @@ fn main() -> eframe::Result {
             log::logger().flush();
             return Ok(());
         }
+        // A compositor not ready yet, or no adapter that can show the window: on Linux and the
+        // BSDs a new start can get past it (back here only when it couldn't be made).
+        #[cfg(all(unix, not(target_os = "macos")))]
+        Ok(Err(e)) => start_again::or_why(&e),
+        #[cfg(not(all(unix, not(target_os = "macos"))))]
         Ok(Err(e)) => e.to_string(),
         // Where it happened is in the log already (`logfile.rs`); what it said isn't written
         // there, here or on the screen: it can quote what it was working on (a subject, a line

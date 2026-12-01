@@ -149,6 +149,8 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 - On Windows, **Open MailCraft** and **Exit** on the notification-area icon's menu work after **Keep MailCraft running when its window is closed** is turned off and on again: they did nothing until MailCraft was started again.
 - On a Mac, MailCraft's icon at 16 and 32 pixels on a screen that isn't Retina (a Finder list, a menu) is given as macOS reads it at those sizes: given as a PNG there, as before, macOS could misread it.
 - On a Mac, the application menu (**About MailCraft**, **Hide MailCraft**, **Quit MailCraft** and the rest) is in the window's language, and changes with it: it was English.
+- On Linux and the BSDs, MailCraft started before the desktop's Wayland compositor is ready (a session KDE restores at sign-in) starts again a second later, three times at most: it ended with "Broken pipe (os error 32)".
+- On Linux and the BSDs, a graphics card whose driver has neither Vulkan, OpenGL 3.3 nor OpenGL ES 3.0 (Intel's Ironlake graphics has OpenGL 2.1) draws MailCraft with Mesa's software renderer, on the processor: the window couldn't open, "Failed to create surface for any enabled backend". The log says so.
 
 ## 0.43.0 - 2026-11-28
 
