@@ -144,7 +144,11 @@ pub(crate) fn ribbon(
             // My templates (issue #327): one put in at the cursor; a new one, from the selection.
             if !compact {
                 let r = crate::widgets::menu_tool_button(ui, Icon::Template, "My templates", t, !c.sending);
-                egui::Popup::menu(&r).show(|ui| template_menu(ui, c, templates, &sel, &mut ops, acts));
+                // Closed by a click outside it (or a template chosen): a click on its scroll bar
+                // closed it, as FigCraft found with its own long menus.
+                egui::Popup::menu(&r)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .show(|ui| template_menu(ui, c, templates, &sel, &mut ops, acts));
             }
             // The rest, used less: Check Names, the date and time, the word count; in a narrow
             // pane the formatting left out and the files too.
