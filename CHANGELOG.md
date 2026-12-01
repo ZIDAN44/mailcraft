@@ -59,6 +59,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 
 ### Fixed
 
+- Alt+Shift+S no longer sends the message being written, nor Ctrl+Shift+Enter or Ctrl+Alt+Enter one in a window of its own: its keys need their own modifiers alone, as the main window's do.
 - A photo taken on a phone shows and prints the right way up: pictures in a message, their previews and a printed message or PDF turn as the camera says; they showed on their side.
 - A message whose subject holds a NUL character (`=?utf-8?q?a=00b?=`) no longer stops MailCraft on Linux under X11 as its window opens, nor does a folder or reminder named with one: window titles leave it out, as WordCraft's do.
 - A new message in its own window, and a message opened in one, are read by screen readers: their buttons, boxes and text, as the main window's are. They showed a screen reader nothing (storytold's egui gives every window its own accessibility adapter, emilk/egui#8810). Checked with Windows UI Automation.
