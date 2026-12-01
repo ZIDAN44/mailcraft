@@ -603,6 +603,8 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
     }
     // Its menu is its own, with more in it than any text box's.
     crate::app::own_menu(&out.response.ctx, out.response.id);
+    // Named for a screen reader, which read it as "edit", nothing more.
+    out.response.ctx.accesskit_node_builder(out.response.id, |n| n.set_label(tl!("Message")));
     text_menu(&out.response, ed, c, acts);
 }
 

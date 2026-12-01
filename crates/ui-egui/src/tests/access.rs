@@ -340,3 +340,47 @@ fn the_empty_reading_pane_is_translated_once() {
     let shown: Vec<&String> = texts.iter().filter(|t| t.contains("Select a message to read it")).collect();
     assert_eq!(shown, ["⟦Select a message to read it⟧"], "{texts:?}");
 }
+
+/// The text boxes a frame tells a screen reader of with nothing to say what they're for: no name
+/// of their own (a hint counts: egui gives it as the name), no label they're named by.
+fn unnamed_text_boxes(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
+    let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
+    let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+    out.textures_delta.clear();
+    let tree = out.platform_output.accesskit_update.expect("AccessKit is on");
+    tree.nodes
+        .iter()
+        .filter(|(_, n)| matches!(n.role(), Role::TextInput | Role::MultilineTextInput | Role::SearchInput | Role::PasswordInput))
+        .filter(|(_, n)| n.label().is_none_or(|l| l.trim().is_empty()) && n.labelled_by().is_empty())
+        .map(|(_, n)| format!("{:?} holding {:?} at {:?}", n.role(), n.value().unwrap_or_default(), n.bounds()))
+        .collect()
+}
+
+/// A message being written (its To, Cc, Subject and its text), the main window and the File
+/// page: every text box says what it's for, as Windows' Narrator and Orca read it (the message's
+/// own window read its four boxes as "edit", nothing more).
+#[test]
+fn every_text_box_says_what_it_is_for() {
+    let (mut a, _) = app("access-text-boxes");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let mut seen = Vec::new();
+    let mut check = |a: &mut MailApp, what: &str| {
+        for _ in 0..3 {
+            frame(&ctx, a, vec![]);
+        }
+        for u in unnamed_text_boxes(&ctx, a) {
+            seen.push(format!("{what}: {u}"));
+        }
+    };
+    check(&mut a, "main window");
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"subject": "Plans", "body": "Hello"}));
+    check(&mut a, "new message");
+    a.run("compose.discard", json!({}));
+    a.run("ui.file", json!({}));
+    check(&mut a, "File page");
+    seen.sort();
+    seen.dedup();
+    assert!(seen.is_empty(), "{} text boxes a screen reader can't say the purpose of:\n{}", seen.len(), seen.join("\n"));
+}
