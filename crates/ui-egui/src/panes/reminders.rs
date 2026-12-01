@@ -118,7 +118,7 @@ fn snooze_label(snooze: Snooze) -> String {
 /// about as tall as one reminder takes, then made as tall as its reminders ([`fit_height`]).
 pub(crate) fn own_window(title: &str, zoom: f32) -> egui::ViewportBuilder {
     crate::os_window()
-        .with_title(title)
+        .with_title(crate::app::window_title(title))
         .with_inner_size(crate::app::at_zoom([WIDTH, 150.0], zoom))
         .with_min_inner_size(crate::app::at_zoom([WIDTH, LEAST_HEIGHT], zoom))
         .with_resizable(false)

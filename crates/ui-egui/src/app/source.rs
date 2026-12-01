@@ -13,7 +13,7 @@ impl MailApp {
             .iter()
             .map(|v| {
                 let subject = if v.subject.trim().is_empty() { tl!("(no subject)").to_string() } else { v.subject.trim().to_string() };
-                (v.key.clone(), tf!("{subject} – Message source", subject = subject))
+                (v.key.clone(), super::windows::window_title(tf!("{subject} – Message source", subject = subject)))
             })
             .collect();
         for (key, title) in shown {

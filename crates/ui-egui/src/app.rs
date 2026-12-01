@@ -42,7 +42,7 @@ pub use windows::SharedApp;
 #[cfg(test)]
 pub(crate) use windows::{Draw, work_area};
 pub use windows::{Monitors, WindowPlace, after_open, set_monitors};
-pub(crate) use windows::{at_zoom, forget_open, opening, track_place};
+pub(crate) use windows::{at_zoom, forget_open, opening, track_place, window_title};
 
 pub struct MailApp {
     pub session: Session,
