@@ -486,6 +486,7 @@ fn working_offline_keeps_drafts_and_mail_until_back() {
 mod big_folder;
 mod counts;
 mod folder_ops;
+mod hanging_up;
 mod hostile;
 mod idle;
 mod replaying;
