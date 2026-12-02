@@ -45,6 +45,7 @@ pub use tnef::fixtures as tnef_fixtures;
 mod tables;
 pub use tables::{Pasted, PastedTable, TABLE_CELLS_MAX, TABLE_CLASS, TABLE_CODE_MAX, pasted_tables};
 mod trackers;
+mod uuencode;
 pub use attachments::{
     AttachmentInfo, AttachmentKind, HtmlRefs, MAX_WANTED, PendingFile, TEXT_FIRST, attachment_data, attachment_out, attachment_text,
     attachments_data, attachments_moved, attachments_out, craft_app_for, data_picture, draft_carries_files, index_doc, is_text_first, kind_of,
@@ -70,6 +71,7 @@ pub use tnef::{
     unsupported_code_page, utf16_code_page,
 };
 pub use trackers::{SenderCheck, Trackers, clean_link, trackers, tracks_click};
+pub use uuencode::{UuFile, files as uuencoded_files};
 
 /// `bytes` read in the character set `charset` names (`iso-8859-1`, `shift_jis`), when it's one
 /// known: for showing a source's text that isn't UTF-8 (View message source, issue #27).
@@ -165,7 +167,8 @@ fn summary_from_message(m: &Message<'_>, key: MessageKey, flags: Flags, size: u3
     let html_only = m.text_body().next().is_some_and(|p| is_html(&p));
     let text = match m.body_html(0).filter(|_| html_only) {
         Some(h) => html::html_to_words(capped(&h, PREVIEW_HTML)),
-        None => m.body_text(0).map(|t| t.into_owned()).unwrap_or_default(),
+        // Files written into it (uuencode) aren't its words.
+        None => m.body_text(0).map(|t| uuencode::without(&t).into_owned()).unwrap_or_default(),
     };
     let mut s = Summary {
         key,

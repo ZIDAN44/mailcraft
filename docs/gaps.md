@@ -458,17 +458,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   one stop, issue #175); widths are dragged with the pointer. Graph's messages don't say their size
   unless asked for an extended property for each one, which hasn't been tried on a tenant.
 
-### 37. Files written into a message's text (uuencode)
-
-- **Impact:** A file an old mail program or a script wrote into the text itself, between
-  `begin 644 name` and `end` lines (uuencode), isn't listed as an attachment: its lines show as
-  text (found with #260).
-- **Workaround:** Save the message (**File › Save as**, an `.eml` file) and decode it
-  with a uudecode tool.
-- **Cause:** MailCraft reads the files MIME carries (RFC 2045–2049); uuencode came before MIME
-  and has no header to find it by.
-
-### 38. A contact's details: what isn't done yet
+### 37. A contact's details: what isn't done yet
 
 - **Impact:** On an Exchange account (EWS or Microsoft 365), a contact's middle name, prefix,
   suffix, nickname, department, profession, web pages, IM addresses and anniversary aren't read
@@ -485,7 +475,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   server that holds only 3.0 may refuse one asked for in 4.0 (RFC 6352), which hasn't been tried
   on each.
 
-### 39. Drawn by the processor: costly frames
+### 38. Drawn by the processor: costly frames
 
 - **Impact:** On a Windows PC where DirectX 12 offers no graphics card (no driver from the card's
   maker, a card too old for DirectX 12, Remote Desktop), Windows' software renderer draws the

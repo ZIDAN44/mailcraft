@@ -55,6 +55,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 - On a Mac, an **Edit** menu in the menu bar: **Undo**, **Redo**, **Cut**, **Copy**, **Paste** and **Select all** do in the text box being typed in, in any of MailCraft's windows, what their keys do.
 - A right-click in a text box (the search box, a dialog's fields, a message's subject) offers **Cut**, **Copy**, **Paste** and **Select all**, as the text of a message being written does: with the mouse alone nothing could be pasted there. Paste puts in copied files, text or a picture, as **Ctrl+V** does; a password is never cut or copied.
 - HEIC and HEIF photos, as iPhones and Macs send them, show a thumbnail on their attachment card and open in **Preview**, upright: they showed as a file's icon only. A photo larger than a 24-megapixel camera's shows the preview picture it carries.
+- A file written into a message's text with uuencode, between `begin 644 name` and `end` lines, as old mail programs and scripts send one (found with #260), is listed with the message's attachments, opened, saved and forwarded as they are, and counted by the paperclip and `has:attachment`; its lines no longer show as text. Tried with Dovecot.
 
 ### Changed
 

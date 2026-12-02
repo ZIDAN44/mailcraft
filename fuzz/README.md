@@ -88,4 +88,5 @@ The fuzzer keeps what it finds in `corpus/` and `artifacts/`. Git ignores both f
 | `signature` | A signature as HTML code or a saved web page |
 | `signature_details` | A message's text read for the phone numbers and web addresses in its signature |
 | `tnef` | `winmail.dat` (TNEF): files, body, attached messages, compressed RTF |
+| `uuencode` | Files written into a message's text with uuencode, alone and as a message's text |
 | `office` | A Word, Excel, PowerPoint or OpenDocument attachment read for its preview: as the whole file, and its XML parts in a zip |

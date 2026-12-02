@@ -10,7 +10,8 @@
 //! a `"` or a `\` in them were shown, and asked for, with the server's escapes still in. Then
 //! what an audit changed in moving mail to another account: its categories and the day it came
 //! go with it, and it's deleted where it was once its copy is there. And a rule moving one
-//! account's mail into another account's folder.
+//! account's mail into another account's folder. And a file written into a message's text with
+//! uuencode, as an old mail program sends it: listed as the message's attachment, and saved whole.
 //!
 //! `real_folders_under_inbox_are_top_folders` is a server of its own: see its comment.
 
@@ -184,4 +185,39 @@ fn real_folders_under_inbox_are_top_folders() {
     server.cmd("DELETE INBOX.Plans");
     server.cmd("DELETE INBOX.2026");
     server.cmd("DELETE INBOX.Projects");
+}
+
+/// A file written into a message's text with uuencode (an old mail program's, a script's), from
+/// the Dovecot of `real_awkward_names_and_mail_between_accounts`: listed as an attachment, its
+/// lines not shown, and saved as it was sent.
+#[test]
+#[ignore = "needs a real IMAP server in MAILCRAFT_REAL_AWKWARD"]
+fn real_uuencoded_file_is_an_attachment() {
+    let Ok(imap) = std::env::var("MAILCRAFT_REAL_AWKWARD") else {
+        eprintln!("MAILCRAFT_REAL_AWKWARD isn't set: skipped");
+        return;
+    };
+    let imap = imap.trim();
+    let user = format!("uu{}", std::process::id());
+    // "Cat\n" twice, written as `uuencode cats.txt cats.txt` writes it.
+    let raw = "From: Ana <ana@x.example>\r\nTo: kim@test.example\r\nSubject: The file\r\nDate: Mon, 2 Nov 2026 10:00:00 +0000\r\n\
+               Message-ID: <uu@x.example>\r\n\r\nHere it is.\r\n\r\nbegin 644 cats.txt\r\n(0V%T\"D-A=`H`\r\n`\r\nend\r\n\r\nAna\r\n";
+    Imap::connect(imap, &user, "pw").append("INBOX", "", raw.as_bytes());
+
+    let mut app = App::open("uuencode", "pw");
+    let smtp = format!("{}:1", imap.rsplit_once(':').unwrap().0);
+    let id = app.add_plain(imap, &smtp, json!({"email": format!("{user}@test.example"), "username": user, "password": "pw"}));
+    let key = app.wait_for_mail(&id, "The file");
+    app.s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    app.pump(60, "the message read", |s, _| s.reading.as_ref().is_some_and(|r| r.parsed.is_some()));
+    let parsed = app.s.reading.as_ref().and_then(|r| r.parsed.clone()).unwrap();
+    let files: Vec<(&str, usize)> = parsed.attachments.iter().map(|a| (a.name.as_str(), a.size)).collect();
+    eprintln!("files {files:?}; text {:?}", parsed.text);
+    assert_eq!(files, [("cats.txt", 8)]);
+    assert!(!parsed.text.contains("begin 644") && parsed.text.contains("Here it is.") && parsed.text.contains("Ana"), "{:?}", parsed.text);
+    assert!(app.s.summary(&key).is_some_and(|m| m.has_attachments), "the paperclip");
+    let saved = app.dir.join("cats.txt");
+    app.s.run("attachment.save", &json!({"index": 0, "path": saved.to_string_lossy()})).unwrap();
+    app.settle(2);
+    assert_eq!(std::fs::read(&saved).unwrap(), b"Cat\nCat\n");
 }

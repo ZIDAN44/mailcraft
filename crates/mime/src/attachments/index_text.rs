@@ -146,7 +146,11 @@ impl Walk {
                     scope.html.push('\n');
                     scope.html.push_str(&text);
                 } else {
-                    self.push_text(&text);
+                    // Files written into it (uuencode): files, by their names, not its text.
+                    for (_, f) in crate::uuencode::blocks(&text) {
+                        self.file(Some(f.name.chars().take(MAX_NAME).collect()));
+                    }
+                    self.push_text(&crate::uuencode::without(&text));
                 }
             } else if html && part.is_some() {
                 scope.html_raw.push(whole);
