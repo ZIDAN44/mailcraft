@@ -117,6 +117,9 @@ fn dates_and_categories_inside_groups_are_reached() {
     let eight = format!("{}category:Work{}", "(".repeat(8), ")".repeat(8));
     assert_eq!(Query::with_keywords(&eight, kw), format!("{}keyword:$label2{}", "(".repeat(8), ")".repeat(8)));
     assert_eq!(Query::with_keywords("-(-category:Work)", kw), "-(-keyword:$label2)");
+    // A `)` after an open quote is inside it: the category is `Work)`, which isn't one.
+    assert_eq!(Query::with_keywords("(category:\"Work)", kw), "(category:\"Work)");
+    assert_eq!(Query::with_keywords("(category:\"Work\")", kw), "(keyword:$label2)");
 }
 
 #[test]

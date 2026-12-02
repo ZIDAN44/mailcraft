@@ -238,7 +238,9 @@ impl Query {
                     _ => ("", rest),
                 };
                 let mut body = inner;
+                // One after an open quote (`category:"Work)`) is inside it, as `pieces` reads it.
                 while depth > 0
+                    && body.matches('"').count() % 2 == 0
                     && let Some(b) = body.strip_suffix(')')
                 {
                     body = b;
