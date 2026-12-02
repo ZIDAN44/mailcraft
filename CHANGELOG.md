@@ -8,7 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 version is a milestone, named in italics under its heading. Numbers like (#11) are tester issues
 on GitHub.
 
-## 0.44.0
+## 0.45.0
+
+*What testers meet with 0.44.*
+
+## 0.44.0 - 2026-12-02
 
 *What testers meet with 0.43.*
 
