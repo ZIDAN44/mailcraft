@@ -18,15 +18,17 @@ impl Query {
     /// it: each word alone, a phrase as its words. Nothing it looks for not to be there.
     pub fn sought(&self, field: &Field) -> Vec<Vec<String>> {
         let mut out = Vec::new();
-        for c in self.clauses.iter().filter(|c| !c.negated) {
-            sought_in(&c.term, field, &mut out);
+        for c in &self.clauses {
+            sought_in(&c.term, field, c.negated, &mut out);
         }
         out
     }
 }
 
-fn sought_in(term: &Term, field: &Field, out: &mut Vec<Vec<String>>) {
-    let here = |f: &Field| *f == Field::Any || f == field;
+/// `negated`: the term is wanted not to be there (an odd number of `-` around it): nothing of
+/// it is marked. A group's negation passes down, so `-(-subject:a subject:b)` marks a.
+fn sought_in(term: &Term, field: &Field, negated: bool, out: &mut Vec<Vec<String>>) {
+    let here = |f: &Field| !negated && (*f == Field::Any || f == field);
     match term {
         Term::Words(f, words) if here(f) => {
             out.extend(words.iter().map(|w| fold_word(w).into_owned()).filter(|w| !w.is_empty()).map(|w| vec![w]));
@@ -39,7 +41,12 @@ fn sought_in(term: &Term, field: &Field, out: &mut Vec<Vec<String>>) {
         }
         Term::AnyOf(any) => {
             for t in any {
-                sought_in(t, field, out);
+                sought_in(t, field, negated, out);
+            }
+        }
+        Term::All(all) => {
+            for c in all {
+                sought_in(&c.term, field, negated != c.negated, out);
             }
         }
         _ => {}
