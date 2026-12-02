@@ -12,6 +12,10 @@ on GitHub.
 
 *What testers meet with 0.44.*
 
+### Added
+
+- **Print preview** in a message's ⋯ menu, and in its window's: the message as it prints, opened in your PDF viewer to look over and print from there, as **Print** did before it went to the system's print dialog, which shows no pages (#323).
+
 ### Fixed
 
 - A draft opened again from **Drafts** is in the fonts and sizes it was written in, the message's own and a word's own, and goes out in them: it came back in MailCraft's own font (#323).

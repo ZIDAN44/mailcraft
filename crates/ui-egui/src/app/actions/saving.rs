@@ -1,6 +1,7 @@
 //! The open message and its attachments (and a note's files) to files: printed, saved where
 //! asked, handed to another app; in the browser, downloaded.
 
+use super::PrintTo;
 use crate::*;
 
 /// Most numbered folders a file to be opened in another app is tried in, while its name's file in
@@ -9,21 +10,22 @@ const OPEN_COPIES: usize = 20;
 
 impl MailApp {
     /// The message printed (in the browser, downloaded as a PDF): through the system's print
-    /// dialog, or at once on the default printer (`quick`, Quick print).
-    pub(super) fn print(&mut self, quick: bool) {
+    /// dialog, at once on the default printer (Quick print), or opened as it prints in the PDF
+    /// viewer (Print preview), as `to` says.
+    pub(super) fn print(&mut self, to: PrintTo) {
         self.paper_for_pdfs();
         if self.services.downloads() {
             self.download_message(true);
             return;
         }
         let name = self.message_file_name();
-        self.print_with(&name, "message.exportPdf", json!({}), quick);
+        self.print_with(&name, "message.exportPdf", json!({}), to);
     }
 
     /// What the command `id` writes as a PDF (its `params` and the path), printed as `name`: handed
     /// to the system's printing ([`Self::hand_to_printer`]). Not asked where to save it first
     /// (that's Save as PDF): a copy of MailCraft's own, in its scratch folder.
-    pub(super) fn print_with(&mut self, name: &str, id: &str, mut params: Value, quick: bool) {
+    pub(super) fn print_with(&mut self, name: &str, id: &str, mut params: Value, to: PrintTo) {
         let title = name.to_string();
         let name = mailcraft_engine::mime::sanitize_filename(&format!("{name}.pdf"));
         let Some(dir) = crate::scratch_dir("print") else {
@@ -45,7 +47,7 @@ impl MailApp {
             params["path"] = json!(path.to_string_lossy());
             match self.session.run(id, &params) {
                 Ok(_) => {
-                    self.hand_to_printer(&path, &title, quick);
+                    self.hand_to_printer(&path, &title, to);
                     return;
                 }
                 // One that's there and couldn't be written over: held.

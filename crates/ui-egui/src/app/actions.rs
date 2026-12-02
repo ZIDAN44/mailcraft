@@ -11,6 +11,7 @@ mod security;
 
 use crate::*;
 
+pub(crate) use printing::PrintTo;
 pub use printing::PrintWhat;
 
 /// Something a pane asks for; run after drawing so panes only borrow what they read.
@@ -75,6 +76,9 @@ pub enum Action {
     /// Print the open message at once on the default printer (Quick print), where the system
     /// can; else as [`Action::Print`].
     QuickPrint,
+    /// The open message as it prints, opened in the PDF viewer to look over and print from
+    /// there (issue #323: the system's print dialog shows no pages).
+    PrintPreview,
     /// Print an event, a contact, a task, or what Calendar, People or Tasks list (issue #329).
     PrintItem(PrintWhat),
     /// Save the open message as a PDF, or as its `.eml` source.
@@ -414,8 +418,9 @@ impl MailApp {
             Action::UseSmartCard(account) => self.use_smart_card(account),
             Action::UseSystemCertificate(account) => self.use_system_certificate(account),
             // The message and its attachments to files (`actions/saving.rs`).
-            Action::Print => self.print(false),
-            Action::QuickPrint => self.print(true),
+            Action::Print => self.print(PrintTo::Dialog),
+            Action::QuickPrint => self.print(PrintTo::Quick),
+            Action::PrintPreview => self.print(PrintTo::Preview),
             Action::PrintItem(what) => self.print_item(&what),
             Action::ExportPdf => self.save_message(true),
             Action::SaveMessage => self.save_message(false),

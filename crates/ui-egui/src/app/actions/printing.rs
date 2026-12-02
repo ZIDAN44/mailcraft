@@ -22,6 +22,17 @@ pub enum PrintWhat {
     Calendar { shown: bool },
 }
 
+/// Where something printed goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PrintTo {
+    /// The system's print dialog (Print).
+    Dialog,
+    /// The default printer, at once (Quick print).
+    Quick,
+    /// The PDF viewer, to look it over as it prints (Print preview, issue #323).
+    Preview,
+}
+
 /// A text field of a form's params, when it says something.
 fn text_of(v: &Value, k: &str) -> Option<String> {
     v.get(k).and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).map(str::to_string)
@@ -99,14 +110,19 @@ impl MailApp {
             }
             return;
         }
-        self.print_with(&name, id, params, false);
+        self.print_with(&name, id, params, PrintTo::Dialog);
     }
 
     /// The PDF at `path` (`title` its name) handed to the system's printing: its print dialog,
-    /// or the default printer at once (`quick`). Where the system has no way to print it from
-    /// here, it's opened in the PDF viewer, to print from there (as Print did before, issue #97).
-    pub(super) fn hand_to_printer(&mut self, path: &std::path::Path, title: &str, quick: bool) {
-        match self.services.print_pdf(path, title, quick) {
+    /// or the default printer at once (Quick print). Where the system has no way to print it
+    /// from here, and for Print preview, it's opened in the PDF viewer, to look over and print
+    /// from there (as Print did before, issue #97).
+    pub(super) fn hand_to_printer(&mut self, path: &std::path::Path, title: &str, to: PrintTo) {
+        let printed = match to {
+            PrintTo::Preview => Ok(Printed::NotHere),
+            PrintTo::Dialog | PrintTo::Quick => self.services.print_pdf(path, title, to == PrintTo::Quick),
+        };
+        match printed {
             Ok(Printed::Sent) => self.session.notice(tl!("Sent to the printer"), false),
             Ok(Printed::Asked) => {}
             Ok(Printed::NotHere) => match self.services.open_path(path) {

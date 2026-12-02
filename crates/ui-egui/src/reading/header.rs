@@ -255,6 +255,11 @@ fn message_actions(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &
             acts.push(Action::Print);
             ui.close();
         }
+        // Issue #323: the system's print dialog shows no pages; this shows it as it prints.
+        if ui.button(tl!("Print preview")).clicked() {
+            acts.push(Action::PrintPreview);
+            ui.close();
+        }
         if ui.button(tl!("Save as PDF…")).clicked() {
             acts.push(Action::ExportPdf);
             ui.close();

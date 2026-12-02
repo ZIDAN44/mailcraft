@@ -101,6 +101,29 @@ fn prints_hover_text_says_what_it_does() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
 
+/// Issue #323 (and #97): with Print going to the system's print dialog, which shows no pages,
+/// there was no way left to look a message over as it prints before printing. Print preview
+/// opens it as it prints in the PDF viewer (as Print did before), whatever the system's
+/// printing can do; it's beside Print in the message's ⋯ menu, and its window's.
+#[test]
+fn print_preview_shows_it_as_it_prints() {
+    let (mut a, handed, opened) = printing("print-preview-viewer", Ok(Printed::Asked));
+    open_saying(&mut a, 9991, "<p>Hello</p>");
+    a.act(crate::Action::PrintPreview);
+    assert!(handed.borrow().is_empty(), "not handed to the printer");
+    let shown = opened.borrow().last().cloned().expect("opened in the viewer");
+    assert!(std::fs::read(&shown).unwrap().starts_with(b"%PDF-") && shown.file_name().is_some_and(|n| n == "Summit.pdf"), "{shown:?}");
+    // Offered beside Print, in every language.
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    for file in ["reading/header.rs", "app/windows.rs"] {
+        let code = std::fs::read_to_string(src.join(file)).unwrap();
+        assert!(code.contains("Action::PrintPreview") && code.contains("\"Print preview\""), "{file}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::from_code("de").unwrap());
+    assert_ne!(crate::i18n::t("Print preview"), "Print preview");
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
 /// Hand-run: what Calendar, People and Tasks print, and a message in Hebrew and Arabic, in
 /// English, German, Hebrew and Arabic, with a system font, into the folder `MAILCRAFT_KEEP_PDF`
 /// names, to look at (`cargo test -p mailcraft-ui-egui --lib pdfs_to_look_at -- --ignored`).

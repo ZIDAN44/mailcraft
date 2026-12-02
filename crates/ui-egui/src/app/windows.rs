@@ -260,6 +260,7 @@ impl MailApp {
             | Action::DragOut(_)
             | Action::SaveAll
             | Action::Print
+            | Action::PrintPreview
             | Action::ExportPdf
             | Action::SaveMessage
             | Action::Run("attachment.preview", _) => Action::InWindow(key.clone(), Box::new(a)),
@@ -412,6 +413,12 @@ fn more_and_close(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts
     let t = &st.tokens;
     let more = widgets::more_pill(ui, "More actions", t);
     egui::Popup::menu(&more).show(|ui| {
+        // Issue #323: as the reading pane's ⋯ has it, the message as it prints (this window's,
+        // an opened file's too: [`Action::InWindow`]).
+        if ui.button(tl!("Print preview")).clicked() {
+            acts.push(Action::PrintPreview);
+            ui.close();
+        }
         if ui.button(tl!("View message source")).clicked() {
             acts.push(Action::Run("message.source", json!({"key": key.to_id()})));
             ui.close();
