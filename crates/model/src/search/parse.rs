@@ -222,15 +222,21 @@ impl Query {
         let out: Vec<String> = tokens
             .into_iter()
             .map(|tok| {
-                // A group's brackets around it (`(category:x`, `category:x)`) stay as they are.
-                let open = tok.len() - tok.trim_start_matches(['(', '-']).len();
-                let (brackets, inner) = tok.split_at_checked(open).unwrap_or(("", tok.as_str()));
-                let (brackets, neg, inner) = match brackets.strip_suffix('-') {
-                    Some(b) => (b, "-", inner),
-                    None => (brackets, "", inner),
+                // A group's brackets around it (`(category:x`, `category:x)`) stay as they are,
+                // peeled as `grouping::pieces` peels them: no deeper than it reads groups, one
+                // past that part of the word.
+                let mut rest = tok.as_str();
+                while depth < grouping::MAX_DEPTH
+                    && let Some(r) = rest.strip_prefix('(').or_else(|| rest.strip_prefix("-("))
+                {
+                    rest = r;
+                    depth += 1;
+                }
+                let brackets = tok.get(..tok.len() - rest.len()).unwrap_or_default();
+                let (neg, inner) = match rest.strip_prefix('-') {
+                    Some(r) if !r.is_empty() => ("-", r),
+                    _ => ("", rest),
                 };
-                // As deep as `grouping::pieces` reads them: one past that is part of its word.
-                depth = depth.saturating_add(brackets.matches('(').count()).min(grouping::MAX_DEPTH);
                 let mut body = inner;
                 while depth > 0
                     && let Some(b) = body.strip_suffix(')')

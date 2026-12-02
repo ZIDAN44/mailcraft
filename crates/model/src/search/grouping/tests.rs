@@ -112,6 +112,11 @@ fn dates_and_categories_inside_groups_are_reached() {
     // no category there, so none is put through).
     let deep = format!("{}category:Work{}", "(".repeat(10), ")".repeat(10));
     assert_eq!(Query::with_keywords(&deep, kw), deep);
+    let deep = format!("{}category:Work{}", "(".repeat(9), ")".repeat(8));
+    assert_eq!(Query::with_keywords(&deep, kw), deep, "the ninth is part of the word");
+    let eight = format!("{}category:Work{}", "(".repeat(8), ")".repeat(8));
+    assert_eq!(Query::with_keywords(&eight, kw), format!("{}keyword:$label2{}", "(".repeat(8), ")".repeat(8)));
+    assert_eq!(Query::with_keywords("-(-category:Work)", kw), "-(-keyword:$label2)");
 }
 
 #[test]
