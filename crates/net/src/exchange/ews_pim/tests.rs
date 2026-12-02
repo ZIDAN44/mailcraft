@@ -319,3 +319,47 @@ fn only_what_changed_is_sent() {
     assert_eq!(names, ["Recurrence"]);
     assert!(updates.contains("DeleteItemField"), "{updates}");
 }
+
+/// Issue #365: an appointment's zone, as Exchange names it (2013's `StartTimeZoneId`, or 2010's
+/// `StartTimeZone`), is the event's, so that its series repeats at its time of day there; and
+/// one written goes with its zone, its rule counted from its day there.
+#[test]
+fn an_appointments_zone_both_ways() {
+    let item = |zone: &str, all_day: bool| {
+        let xml = format!(
+            "<t:CalendarItem><t:ItemId Id=\"z1\"/><t:Subject>Stand-up</t:Subject><t:Start>2026-10-19T07:00:00Z</t:Start>\
+             <t:End>2026-10-19T07:15:00Z</t:End><t:IsAllDayEvent>{all_day}</t:IsAllDayEvent>{zone}</t:CalendarItem>"
+        );
+        event_of(parse(&xml).find("CalendarItem").unwrap()).unwrap().tzid
+    };
+    assert_eq!(item("<t:StartTimeZoneId>W. Europe Standard Time</t:StartTimeZoneId>", false), "Europe/Berlin");
+    assert_eq!(item("<t:StartTimeZone Id=\"Eastern Standard Time\" Name=\"x\"><t:Periods/></t:StartTimeZone>", false), "America/New_York");
+    assert_eq!(item("<t:StartTimeZoneId>UTC</t:StartTimeZoneId>", false), "UTC");
+    assert_eq!(item("<t:StartTimeZoneId>Mars Standard Time</t:StartTimeZoneId>", false), "", "not a zone");
+    assert_eq!(item("", false), "", "none said");
+    assert_eq!(item("<t:StartTimeZoneId>W. Europe Standard Time</t:StartTimeZoneId>", true), "", "all day");
+
+    // Mondays at 00:30 in Amsterdam: Sunday evenings in UTC.
+    let start = mailcraft_jmap::utc_date("2026-10-18T22:30:00Z").unwrap();
+    let e = CalEvent {
+        summary: "Night run".into(),
+        start,
+        end: start + 1800,
+        tzid: "Europe/Amsterdam".into(),
+        rrule: Some("FREQ=WEEKLY".into()),
+        ..Default::default()
+    };
+    let xml: String = event_fields(&e).into_iter().map(|(_, x)| x).collect();
+    assert!(xml.contains("<t:StartTimeZone Id=\"Central Europe Standard Time\"/><t:EndTimeZone Id=\"Central Europe Standard Time\"/>"), "{xml}");
+    assert!(xml.contains("<t:DaysOfWeek>Monday</t:DaysOfWeek>") && xml.contains("<t:StartDate>2026-10-19</t:StartDate>"), "{xml}");
+    // In no zone, all day, or a changed occurrence (its series' zone's): no zone written.
+    for e in
+        [CalEvent { tzid: String::new(), ..e.clone() }, CalEvent { all_day: true, ..e.clone() }, CalEvent { recurrence_id: Some(start), ..e.clone() }]
+    {
+        assert!(!event_fields(&e).iter().any(|(n, _)| n.contains("TimeZone")), "{e:?}");
+    }
+    // The server's copy in the same zone: nothing to send for it.
+    let theirs = CalEvent { tzid: "Europe/Budapest".into(), ..e.clone() };
+    let here = CalEvent { tzid: "Europe/Budapest".into(), summary: "Night run!".into(), ..e };
+    assert_eq!(pushing::event_updates(&here, &event_fields(&here), Some(&theirs)).1, ["Subject"]);
+}

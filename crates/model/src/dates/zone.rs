@@ -134,6 +134,20 @@ impl Zone {
         WINDOWS.iter().find(|(iana, _)| *iana == name).map(|(_, w)| *w)
     }
 
+    /// A Windows name to give a server that knows zones by those alone (Exchange): its own, else
+    /// one keeping the same time as it, day by day, for the year from `from` (Amsterdam's is
+    /// Berlin's `W. Europe Standard Time`, Lisbon's London's). UTC is `UTC`.
+    pub fn windows_like(&self, from: i64) -> Option<&'static str> {
+        if *self == Zone::UTC {
+            return Some("UTC");
+        }
+        if let Some(w) = self.windows_name() {
+            return Some(w);
+        }
+        let days = |z: Zone| (0..400).map(move |d: i64| z.offset_at(from.saturating_add(d * 86_400)));
+        WINDOWS.iter().find(|(iana, _)| iana.parse::<chrono_tz::Tz>().is_ok_and(|tz| days(Zone::Named(tz)).eq(days(*self)))).map(|(_, w)| *w)
+    }
+
     /// Its IANA name, if it has one.
     pub fn name(&self) -> Option<&'static str> {
         match self {
@@ -231,6 +245,26 @@ mod tests {
         }
         assert_eq!(Zone::named("Europe/Lisbon").and_then(|z| z.windows_name()), None);
         assert_eq!(Zone::Fixed(3600).windows_name(), None);
+    }
+
+    #[test]
+    fn a_windows_name_for_every_zone_that_keeps_one_s_time() {
+        let from = at(2026, 1, 1, 0, 0);
+        let like = |id: &str| Zone::named(id).and_then(|z| z.windows_like(from));
+        assert_eq!(like("Europe/Berlin"), Some("W. Europe Standard Time"));
+        // Another zone's, keeping its time all year (Budapest's is the first such for Amsterdam).
+        for (id, other) in [("Europe/Amsterdam", "Europe/Berlin"), ("Europe/Lisbon", "Europe/London")] {
+            let w = like(id).unwrap_or_else(|| panic!("{id}"));
+            let (a, b) = (Zone::named(w).unwrap(), Zone::named(other).unwrap());
+            assert!((0..400).all(|d| a.offset_at(from + d * 86_400) == b.offset_at(from + d * 86_400)), "{id}: {w}");
+        }
+        assert_eq!(like("UTC"), Some("UTC"));
+        assert_eq!(like("Etc/UTC"), Some("UTC"));
+        // An offset no Windows zone keeps: none.
+        assert_eq!(Zone::Fixed(3600 * 14 + 1800).windows_like(from), None);
+        for t in [i64::MIN, i64::MAX] {
+            let _ = Zone::named("Europe/Amsterdam").map(|z| z.windows_like(t));
+        }
     }
 
     #[test]

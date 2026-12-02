@@ -14,7 +14,7 @@ use mailcraft_model::vcard::{Card, PostalAddress, Typed};
 use serde_json::{Value, json};
 
 use crate::ews::{Client, El, esc};
-use crate::graph_pim::{recurrence_of, rrule_of};
+use crate::graph_pim::{recurrence_of, rrule_of, rule_start, windows_zone, zone_of_name};
 use crate::{NetError, Result};
 
 /// The calendar and address book Exchange's folders go into.
@@ -213,6 +213,13 @@ fn appointment(it: &El, original: Option<i64>) -> Option<CalEvent> {
         start,
         end,
         all_day,
+        // The zone it was made in (issue #365): its series repeats at that time of day there.
+        // `StartTimeZoneId` is Exchange 2013's; 2010 names it on `StartTimeZone`.
+        tzid: if all_day {
+            String::new()
+        } else {
+            it.text_of("StartTimeZoneId").or_else(|| it.child("StartTimeZone").and_then(|z| z.attr("Id"))).map(zone_of_name).unwrap_or_default()
+        },
         rrule: if original.is_some() { None } else { it.child("Recurrence").and_then(recurrence_json).as_ref().and_then(rrule_of) },
         recurrence_id: original.map(|t| if all_day { day(t) } else { t }),
         // The occurrences taken out of a series (issue #204): each by its start.
@@ -307,8 +314,15 @@ fn event_fields(e: &CalEvent) -> Vec<(&'static str, String)> {
     // A changed occurrence of a series has no rule of its own, whatever it came with: the server
     // refuses one set on it (grommunio: "Recurrence cannot be set on a single occurrence",
     // `ErrorInvalidPropertySet`), and the change was sent again at every sync (issue #312).
-    if let Some(r) = e.rrule.as_deref().filter(|_| e.recurrence_id.is_none()).and_then(|r| recurrence_xml(r, e.start)) {
+    if let Some(r) = e.rrule.as_deref().filter(|_| e.recurrence_id.is_none()).and_then(|r| recurrence_xml(r, rule_start(e))) {
         f.push(("Recurrence", r));
+    }
+    // Its zone, by the Windows name Exchange knows it by (issue #365): without one, the server
+    // repeats a series at the same UTC time, an hour off once summer time starts or ends. A
+    // changed occurrence is its series' zone's, and isn't sent one (as it isn't a rule).
+    if let Some((_, zone)) = windows_zone(e).filter(|_| e.recurrence_id.is_none()) {
+        f.push(("StartTimeZone", format!("<t:StartTimeZone Id=\"{}\"/>", esc(zone))));
+        f.push(("EndTimeZone", format!("<t:EndTimeZone Id=\"{}\"/>", esc(zone))));
     }
     f
 }

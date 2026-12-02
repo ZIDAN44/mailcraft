@@ -10,6 +10,24 @@ use mailcraft_model::pim::{LOCAL, StoredCard, StoredEvent};
 use super::*;
 
 impl Session {
+    /// An Exchange account's events that came with no zone, in the computer's (issue #365):
+    /// Exchange names the zone each was made in, and one that names none (made by a program
+    /// that gave none) was taken as UTC, its series an hour off once summer time started or
+    /// ended. The sync with those, when there are any.
+    fn in_computers_zone(&self, account: &str, sync: &mailcraft_model::pim::DavSync) -> Option<mailcraft_model::pim::DavSync> {
+        let exchange = self.account(account).is_some_and(|a| a.config.ews.is_some() || a.config.graph.is_some());
+        let unzoned = |e: &StoredEvent| !e.event.all_day && e.event.tzid.is_empty();
+        if !exchange || !sync.events.iter().any(unzoned) {
+            return None;
+        }
+        let zone = self.clock.zone.and_then(|z| z.name())?;
+        let mut sync = sync.clone();
+        for e in sync.events.iter_mut().filter(|e| unzoned(e)) {
+            e.event.tzid = zone.to_string();
+        }
+        Some(sync)
+    }
+
     /// Merge what a CalDAV / CardDAV sync found. Changes made here since stay (and go to the
     /// server next time); everything else follows the server.
     pub fn apply_dav(&mut self, account: &str, sync: &mailcraft_model::pim::DavSync) {
@@ -17,6 +35,14 @@ impl Session {
             self.apply_people(account, sync);
             return;
         }
+        let zoned;
+        let sync = match self.in_computers_zone(account, sync) {
+            Some(z) => {
+                zoned = z;
+                &zoned
+            }
+            None => sync,
+        };
         // The answers given here to invitations put on this computer, before the server's copy
         // of the same meeting (CalDAV scheduling) takes their place (issue #30).
         let answered = self.answered_here(account);

@@ -10,6 +10,7 @@
 use mailcraft_model::ical::{Attendee, CalEvent, Privacy, ShowAs, personal, privacy, set_personal, set_privacy, set_show_as, show_as};
 use mailcraft_model::pim::{BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCard, StoredEvent};
 use mailcraft_model::vcard::{Card, PostalAddress, Typed};
+use mailcraft_model::zone::Zone;
 use serde_json::{Value, json};
 
 use self::answering::Answer;
@@ -20,7 +21,7 @@ use crate::{NetError, Result};
 const MAX_ITEMS: usize = 5000;
 /// The address book Graph's contacts go into.
 pub const CONTACTS: &str = "graph:contacts";
-const EVENT_FIELDS: &str = "id,iCalUId,subject,body,start,end,isAllDay,location,attendees,organizer,recurrence,changeKey,isCancelled,type,categories,onlineMeeting,isReminderOn,reminderMinutesBeforeStart,sensitivity,showAs,responseStatus";
+const EVENT_FIELDS: &str = "id,iCalUId,subject,body,start,end,isAllDay,location,attendees,organizer,recurrence,changeKey,isCancelled,type,categories,onlineMeeting,isReminderOn,reminderMinutesBeforeStart,sensitivity,showAs,responseStatus,originalStartTimeZone";
 const CONTACT_FIELDS: &str = "id,changeKey,displayName,givenName,surname,emailAddresses,businessPhones,homePhones,mobilePhone,companyName,jobTitle,personalNotes,businessAddress,homeAddress,otherAddress,birthday";
 
 fn s(v: &Value, k: &str) -> String {
@@ -34,6 +35,44 @@ fn when(v: Option<&Value>) -> Option<i64> {
 
 fn date_time(t: i64) -> Value {
     json!({"dateTime": mailcraft_model::dates::utc_date_time(t), "timeZone": "UTC"})
+}
+
+/// An event's start or end, `t`: in its zone, by the Windows name Exchange knows it by (issue
+/// #365), so that a series keeps its time of day there when summer time starts or ends; else
+/// in UTC.
+fn event_time(e: &CalEvent, t: i64) -> Value {
+    match windows_zone(e) {
+        Some((zone, name)) => json!({"dateTime": mailcraft_model::dates::utc_date_time(zone.local(t)), "timeZone": name}),
+        None => date_time(t),
+    }
+}
+
+/// The zone Exchange names (a Windows name, an IANA one, or Graph's `tzone://Microsoft/Utc`) as
+/// an event keeps it: its IANA name, or `UTC`. Empty when it isn't a zone (Graph's
+/// `tzone://Microsoft/Custom`): the engine takes the computer's.
+pub fn zone_of_name(name: &str) -> String {
+    let name = name.trim();
+    match Zone::named(name.strip_prefix("tzone://Microsoft/").unwrap_or(name)) {
+        Some(Zone::UTC) => "UTC".into(),
+        Some(z) => z.name().map_or_else(|| z.id(), str::to_string),
+        None => String::new(),
+    }
+}
+
+/// The zone an event's times are in and the Windows name Exchange knows it by: none for an
+/// all-day event, or one in no zone (its times are UTC).
+pub fn windows_zone(e: &CalEvent) -> Option<(Zone, &'static str)> {
+    if e.all_day || e.tzid.is_empty() {
+        return None;
+    }
+    let zone = Zone::named(&e.tzid)?;
+    Some((zone, zone.windows_like(e.start)?))
+}
+
+/// Where an event's rule is counted from: its start as the clock shows it in its zone (its day
+/// there, not UTC's).
+pub fn rule_start(e: &CalEvent) -> i64 {
+    windows_zone(e).map_or(e.start, |(zone, _)| zone.local(e.start))
 }
 
 fn ymd(t: i64) -> String {
@@ -236,6 +275,8 @@ pub fn event_of(v: &Value) -> Option<CalEvent> {
         start,
         end,
         all_day,
+        // The zone it was made in (issue #365): its series repeats at that time of day there.
+        tzid: if all_day { String::new() } else { zone_of_name(&s(v, "originalStartTimeZone")) },
         rrule: v.get("recurrence").filter(|r| !r.is_null()).and_then(rrule_of),
         organizer: v.get("organizer").and_then(person),
         attendees,
@@ -275,8 +316,8 @@ pub fn event_json(e: &CalEvent) -> Value {
         "body": {"contentType": "text", "content": e.description},
         "location": {"displayName": e.location},
         "isAllDay": e.all_day,
-        "start": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.start)), "timeZone": "UTC"}) } else { date_time(e.start) },
-        "end": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.end.max(e.start + 86_400))), "timeZone": "UTC"}) } else { date_time(e.end) },
+        "start": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.start)), "timeZone": "UTC"}) } else { event_time(e, e.start) },
+        "end": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.end.max(e.start + 86_400))), "timeZone": "UTC"}) } else { event_time(e, e.end) },
         // A room or equipment as a resource (issue #293): Exchange books it, and it stays one
         // when the meeting is changed here.
         "attendees": e
@@ -291,7 +332,7 @@ pub fn event_json(e: &CalEvent) -> Value {
     if let Some(m) = reminder {
         v["reminderMinutesBeforeStart"] = json!(m);
     }
-    v["recurrence"] = e.rrule.as_deref().and_then(|r| recurrence_of(r, e.start)).unwrap_or(Value::Null);
+    v["recurrence"] = e.rrule.as_deref().and_then(|r| recurrence_of(r, rule_start(e))).unwrap_or(Value::Null);
     v["sensitivity"] = json!(match privacy(e) {
         _ if personal(e) => "personal",
         Privacy::Public => "normal",

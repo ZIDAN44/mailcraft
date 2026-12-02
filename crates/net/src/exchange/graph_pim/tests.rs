@@ -186,3 +186,42 @@ fn private_and_show_as_both_ways() {
     set_privacy(&mut e, Privacy::Public);
     assert_eq!(event_json(&e)["sensitivity"], json!("normal"));
 }
+
+/// Issue #365: an event's zone, as Graph names it (`originalStartTimeZone`), is the event's, so
+/// that its series repeats at its time of day there; and one written goes in its zone, its rule
+/// counted from its day there.
+#[test]
+fn an_events_zone_both_ways() {
+    let read = |zone: &str| {
+        let v = json!({
+            "iCalUId": "z1", "subject": "Stand-up", "isAllDay": false, "originalStartTimeZone": zone,
+            "start": {"dateTime": "2026-10-19T07:00:00.0000000", "timeZone": "UTC"},
+            "end": {"dateTime": "2026-10-19T07:15:00.0000000", "timeZone": "UTC"}
+        });
+        event_of(&v).unwrap().tzid
+    };
+    assert_eq!(read("W. Europe Standard Time"), "Europe/Berlin");
+    assert_eq!(read("Europe/Paris"), "Europe/Paris");
+    assert_eq!(read("tzone://Microsoft/Utc"), "UTC");
+    assert_eq!(read("tzone://Microsoft/Custom"), "", "not one MailCraft knows");
+
+    // Mondays at 00:30 in Berlin: Sunday evenings in UTC.
+    let start = mailcraft_jmap::utc_date("2026-10-18T22:30:00Z").unwrap();
+    let e = CalEvent {
+        summary: "Night run".into(),
+        start,
+        end: start + 1800,
+        tzid: "Europe/Berlin".into(),
+        rrule: Some("FREQ=WEEKLY".into()),
+        ..Default::default()
+    };
+    let v = event_json(&e);
+    assert_eq!(v["start"]["timeZone"], "W. Europe Standard Time", "{v}");
+    assert!(v["start"]["dateTime"].as_str().unwrap().starts_with("2026-10-19T00:30:00"), "{v}");
+    assert!(v["end"]["dateTime"].as_str().unwrap().starts_with("2026-10-19T01:00:00"), "{v}");
+    assert_eq!(v["recurrence"]["pattern"]["daysOfWeek"], json!(["monday"]), "{v}");
+    assert_eq!(v["recurrence"]["range"]["startDate"], "2026-10-19", "{v}");
+    // In no zone: UTC, as before.
+    let v = event_json(&CalEvent { tzid: String::new(), ..e });
+    assert_eq!(v["start"]["timeZone"], "UTC", "{v}");
+}
