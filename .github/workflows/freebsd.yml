@@ -37,6 +37,11 @@ jobs:
       # The same craft-fonts commit as release.yml, release-artcraft.yml and ci.yml, so this builds and
       # tests with the fonts that ship.
       craft-fonts-ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+      # A build that dropped those fonts fails here, as it would in release.yml.
+      require-craft-fonts: true
+      # packaging/freebsd/package.sh run and its archive read back, as release.yml packages it, so
+      # a broken package shows up within a week rather than at a release (x86_64 only).
+      run-package-check: true
       # aarch64 is cross-compiled in the x86_64 VM now (it was emulated, and outlasted the 5-hour
       # limit), but it's a second VM run: x86_64 always, aarch64 only when asked for by hand.
       architectures: ${{ github.event_name == 'workflow_dispatch' && inputs.aarch64 && '["x86_64","aarch64"]' || '["x86_64"]' }}
