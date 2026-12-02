@@ -53,6 +53,8 @@ pub struct Data {
     pub replies: Value,
     /// Calendars (id, name), events (with a `calendar` field) and contacts, as Graph has them.
     pub calendars: Vec<(String, String)>,
+    /// Calendars' `hexColor`s (issue #337), by id; empty for one the user never gave a colour.
+    pub colors: Vec<(String, String)>,
     pub events: Vec<Value>,
     pub contacts: Vec<Value>,
     /// Every request, as `METHOD path`.
@@ -83,6 +85,9 @@ pub struct Data {
     /// Once a request whose target holds the first is answered, the token taken becomes the
     /// second: one running out, or revoked, in the middle of a sync.
     pub token_after: Option<(String, String)>,
+    /// The first request whose target holds a text, held unanswered until the test lets it go,
+    /// its token looked at after ([`crate::fake::Hold::on`]).
+    pub hold_on: Option<crate::fake::Hold>,
     /// The organisation's directory (issue #9): (name, address), searched through `/users` and
     /// `/me/people`.
     pub directory: Vec<(String, String)>,
@@ -92,8 +97,15 @@ pub struct Data {
     /// `/users` refuses the search (a guest, a tenant hiding its users): `/me/people` is asked.
     pub users_forbidden: bool,
     /// A series' occurrences, as `/me/events/{id}/instances` lists them: (series id, its
-    /// occurrences' `{id, start}`).
+    /// occurrences' `{id, start}`, and `originalStart` when given). One of `"type": "exception"`
+    /// (changed on its own) is among its master's `exceptionOccurrences` too.
     pub instances: Vec<(String, Vec<Value>)>,
+    /// A series' occurrences it has lost (deleted), as its master names them when asked for it
+    /// by its id (`cancelledOccurrences`): (series id, `OID.<series>.<day>`).
+    pub cancelled: Vec<(String, String)>,
+    /// Meetings answered on the server (`accept`, `tentativelyAccept` or `decline`, the event's
+    /// or occurrence's id, the request's body).
+    pub answered: Vec<(String, String, Value)>,
     /// Reminders answered (issue #40): (`dismissReminder` or `snoozeReminder`, the event's or
     /// occurrence's id, the request's body).
     pub reminders: Vec<(String, String, Value)>,
@@ -401,6 +413,10 @@ pub fn serve(data: Data) -> Server {
         for conn in l.incoming() {
             let Ok(mut s) = conn else { continue };
             let Some(r) = s.try_clone().ok().and_then(|c| http::read_request(&mut BufReader::new(c))) else { continue };
+            let held = shared.lock().unwrap().hold_on.take_if(|h| h.holds(&r.target));
+            if let Some(held) = held {
+                held.wait();
+            }
             let (bearer, directory_bearer) = {
                 let d = shared.lock().unwrap();
                 (format!("Bearer {}", d.token.clone().unwrap_or_else(|| TOKEN.into())), d.directory_token.clone().map(|t| format!("Bearer {t}")))

@@ -129,7 +129,7 @@ pub(super) fn pull_back(
     if deflate >= DEFLATE_NOW || !(running || stopped) {
         return Ok(());
     }
-    let before = files.range::<&str>(..key).map_err(disk)?.next_back().transpose().map_err(disk)?.map(|(k, _)| k.value().to_string());
+    let before = files.range(..key).map_err(disk)?.next_back().transpose().map_err(disk)?.map(|(k, _)| k.value().to_string());
     let mut to = before.unwrap_or_default();
     if let Some(b) = back.map(|b| String::from_utf8_lossy(&b).into_owned()).filter(|b| *b < to) {
         to = b;

@@ -80,7 +80,7 @@ pub(super) fn section_header(ui: &mut Ui, t: &Tokens, label: &str, open: bool) -
         m.pos(egui::pos2(rect.min.x + 18.0, rect.center().y)),
         m.align(egui::Align2::LEFT_CENTER),
         tl!(label),
-        theme::bold(12.0),
+        theme::semibold(crate::sizes::CAPTION),
         t.faint,
     );
     resp
@@ -131,7 +131,7 @@ pub(super) fn row(ui: &mut Ui, t: &Tokens, icon: Icon, label: &str, count: Count
     let sel = crate::motion::toward(&ctx, resp.id.with("selected"), selected, crate::motion::NORMAL);
     let hover = crate::motion::toward(&ctx, resp.id.with("hover"), resp.hovered(), crate::motion::FAST);
     let fill = if hovering_drop { t.accent.gamma_multiply(0.3) } else { crate::motion::mix(t.hover_row.gamma_multiply(hover), t.accent_soft, sel) };
-    ui.painter().rect_filled(rect, 6.0, fill);
+    ui.painter().rect_filled(rect, f32::from(crate::sizes::CONTROL_RADIUS), fill);
     // Right to left: the icon on the right, the count on the left.
     let m = crate::bidi::Mirror::new(rect);
     if sel > 0.0 {
@@ -142,7 +142,7 @@ pub(super) fn row(ui: &mut Ui, t: &Tokens, icon: Icon, label: &str, count: Count
     let x = rect.min.x + 10.0 + depth as f32 * size.indent;
     let ir = m.rect(egui::Rect::from_min_size(egui::pos2(x, rect.center().y - 8.0), vec2(16.0, 16.0)));
     icons::paint(ui.painter(), ir, icon, if selected { t.accent } else { t.dim });
-    let font = if unread > 0 || selected { theme::bold(size.text) } else { theme::regular(size.text) };
+    let font = if unread > 0 || selected { theme::semibold(size.text) } else { theme::regular(size.text) };
     let counted = matches!(count, Count::Unread(n) | Count::Items(n) if n > 0);
     let inset = corner_inset(ui, rect);
     let text_right = rect.max.x - inset - if counted { 40.0 } else { 8.0 };
@@ -152,13 +152,21 @@ pub(super) fn row(ui: &mut Ui, t: &Tokens, icon: Icon, label: &str, count: Count
     let resp = if galley.elided { resp.on_hover_text(label) } else { resp };
     let gy = rect.center().y - galley.size().y / 2.0;
     ui.painter().galley(egui::pos2(m.start(x + 24.0, galley.size().x), gy), galley, t.text);
-    let shown = match count {
-        Count::Unread(n) if n > 0 => Some((n.to_string(), theme::bold(12.5), t.accent)),
-        Count::Items(n) if n > 0 => Some((format!("[{n}]"), theme::regular(12.5), t.dim)),
-        _ => None,
-    };
-    if let Some((text, font, color)) = shown {
-        ui.painter().text(m.pos(egui::pos2(rect.max.x - 10.0 - inset, rect.center().y)), m.align(egui::Align2::RIGHT_CENTER), text, font, color);
+    // Unread: a small badge, the soft accent with the number in the accent (a bare number);
+    // Drafts' count of items as it was.
+    match count {
+        Count::Unread(n) if n > 0 => {
+            let g = ui.painter().layout_no_wrap(n.to_string(), theme::semibold(crate::sizes::CAPTION), t.accent);
+            let w = (g.size().x + 12.0).max(20.0);
+            let badge = m.rect(egui::Rect::from_min_size(egui::pos2(rect.max.x - 8.0 - inset - w, rect.center().y - 9.0), vec2(w, 18.0)));
+            ui.painter().rect_filled(badge, 9.0, t.accent_soft);
+            ui.painter().galley(badge.center() - g.size() / 2.0, g, t.accent);
+        }
+        Count::Items(n) if n > 0 => {
+            let at = m.pos(egui::pos2(rect.max.x - 10.0 - inset, rect.center().y));
+            ui.painter().text(at, m.align(egui::Align2::RIGHT_CENTER), format!("[{n}]"), theme::regular(crate::sizes::CAPTION), t.dim);
+        }
+        _ => {}
     }
     resp
 }

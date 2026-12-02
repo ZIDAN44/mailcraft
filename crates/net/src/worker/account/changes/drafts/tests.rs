@@ -68,3 +68,27 @@ fn each_way_a_save_goes_has_its_one_outcome() {
         assert_eq!(asked.get(), looks, "save {n}, ours {ours}, removed {removed}");
     }
 }
+
+/// Found with #327 on Dovecot: a draft listed on the server, saved twice offline. The first save,
+/// kept here, was to replace the copy on the server; the second, the same draft by its Message-ID
+/// (the session knows no copy of it listed since), replaced that one here and replaced no copy,
+/// so the copy on the server stayed beside the new one once filed. It replaces what the version
+/// it takes the place of was to.
+#[test]
+fn a_newer_version_of_a_kept_draft_replaces_the_copy_it_was_to() {
+    let store = crate::fake::store("kept-inherits");
+    let order = Order::default();
+    let copy = MessageKey { account: "a1".into(), folder: "Drafts".into(), validity: 7, uid: 4 };
+    let first = b"Subject: Plans\r\nMessage-ID: <p@studio.example>\r\n\r\none\r\n".to_vec();
+    let second = b"Subject: Plans\r\nMessage-ID: <p@studio.example>\r\n\r\none two\r\n".to_vec();
+    keep_draft(&store, "a1", "Drafts", Some(copy.clone()), first, false, &order).unwrap();
+    keep_draft(&store, "a1", "Drafts", None, second, false, &order).unwrap();
+    let kept = stored::load(&store, "a1").unwrap();
+    assert_eq!(kept.len(), 1, "one version kept");
+    assert_eq!(kept[0].replaces, Some(copy), "the copy on the server, still to be replaced");
+    // Another draft (its own Message-ID) takes nothing from it.
+    let other = b"Subject: Other\r\nMessage-ID: <o@studio.example>\r\n\r\nother\r\n".to_vec();
+    keep_draft(&store, "a1", "Drafts", None, other, false, &order).unwrap();
+    let kept = stored::load(&store, "a1").unwrap();
+    assert_eq!(kept.iter().filter(|k| k.replaces.is_none()).count(), 1);
+}

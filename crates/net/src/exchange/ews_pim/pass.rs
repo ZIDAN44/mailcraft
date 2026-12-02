@@ -24,13 +24,22 @@ pub struct Pass {
     calendars: Vec<CalendarInfo>,
     books: Vec<BookInfo>,
     step: Step,
+    /// Colleagues found sharing their free/busy time alone lately ([`Pass::sharing_times_alone`]).
+    alone: Vec<String>,
 }
 
 impl Pass {
     /// A pass at `now` (the time it says the calendars were checked).
     pub fn new(now: i64) -> Pass {
         let out = DavSync { caldav_home: Some("ews".into()), carddav_home: Some("ews".into()), checked: now, ..Default::default() };
-        Pass { out, calendars: Vec::new(), books: Vec::new(), step: Step::Push }
+        Pass { out, calendars: Vec::new(), books: Vec::new(), step: Step::Push, alone: Vec::new() }
+    }
+
+    /// The pass with `people` (addresses, in lower case) found sharing their free/busy time alone
+    /// lately: their calendars are taken as that, not asked for again (issue #208).
+    pub fn sharing_times_alone(mut self, people: Vec<String>) -> Pass {
+        self.alone = people;
+        self
     }
 
     /// One step: `Some` with what was read once the last is done. A server that can't be reached
@@ -54,7 +63,8 @@ impl Pass {
             }
             Step::Shared(mut left, n) if !left.is_empty() => {
                 let next = left.remove(0);
-                read_shared_calendar(c, next, n, out, &mut self.calendars);
+                let alone = self.alone.iter().any(|e| e.eq_ignore_ascii_case(&next.0));
+                read_shared_calendar(c, next, n, alone, out, &mut self.calendars);
                 Step::Shared(left, n.saturating_add(1))
             }
             Step::Shared(..) => {
@@ -92,13 +102,13 @@ impl Pass {
 /// The calendars of `people` just opened, read on their own (issue #208: they came with the
 /// next whole pass, minutes later on a big mailbox): each as a pass reads it, in its colour (its
 /// place among those opened), marked as theirs alone ([`DavSync::people_only`]). One no longer
-/// open is left out.
+/// open is left out. Each is asked for, as they were just opened (by hand, or in a group).
 pub fn read_people(c: &Client, pim: &Pim, people: &[String], now: i64) -> DavSync {
     let mut out = DavSync { checked: now, people_only: true, ..Default::default() };
     let mut calendars = Vec::new();
     for email in people {
         let Some(n) = pim.shared.iter().position(|e| e == email) else { continue };
-        read_shared_calendar(c, (email.clone(), email.clone(), true), n, &mut out, &mut calendars);
+        read_shared_calendar(c, (email.clone(), email.clone(), true), n, false, &mut out, &mut calendars);
     }
     out.calendars = Some(calendars);
     mailcraft_model::pim::separate_shared_uids(&mut out.events);

@@ -45,7 +45,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .when(|s| if s.outbox.is_empty() { Some("the Outbox is empty") } else { None })
         .asks(),
         // Undo Send (issue #135): a message sent, still waiting, back into the form.
-        CommandSpec::new("outbox.undoSend", "Undo Send", "Outbox", |s, v| s.undo_send(p::u64(v, "id")))
+        CommandSpec::new("outbox.undoSend", "Undo send", "Outbox", |s, v| s.undo_send(p::u64(v, "id")))
             .params(r#"{"id"?: number (a message held to be undone; else the newest)}"#),
         CommandSpec::new("options.undoSend", "Wait before sending, to undo Send", "File › Options › Mail", |s, v| {
             if let Some(n) = v.get("seconds") {
@@ -56,6 +56,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"seconds": s.prefs.undo_send_secs}))
         }).setting("undo_send_secs")
         .params(r#"{"seconds"?: 0-60 (0: sent at once)}"#),
+        // Issue #327: a message being written saved in Drafts every so often while it changes.
+        CommandSpec::new("options.saveDrafts", "Save drafts as you write", "File › Options › Mail", |s, v| {
+            if let Some(n) = v.get("minutes") {
+                let n = n.as_u64().filter(|n| *n <= u64::from(crate::session::SAVE_DRAFTS_MAX));
+                let n = n.ok_or_else(|| CmdError::Params(format!("`minutes`: 0 to {}", crate::session::SAVE_DRAFTS_MAX)))?;
+                s.prefs.save_drafts_minutes = u32::try_from(n).unwrap_or(0);
+            }
+            Ok(json!({"minutes": s.prefs.save_drafts_minutes}))
+        }).setting("save_drafts_minutes")
+        .params(r#"{"minutes"?: 0-99 (a message being written is saved this often while it changes; 0: never)}"#),
         CommandSpec::new("options.startIn", "Start in", "File › Options › Mail", start_in).setting("start_in").params(
             r#"{"open"?: "firstInbox"|"allInboxes"|"last"|"folder" (what opens at the start), "account"?: string, "folder"?: string (the folder, for "folder")}"#,
         ),
@@ -125,6 +135,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"folder": string, "on"?: bool, "account"?: string}"#)
         .when(has_account),
+        // A shared mailbox's mail left unread when looked at (issue #203). Not an organisation's
+        // setting: it names the person's own folders, as Favorites do.
+        CommandSpec::new("folder.markReadWhenShown", "Mark as read in the reading pane", "Folder menu", |s, v| {
+            let account = account_param(s, v)?;
+            s.set_marks_read_when_shown(&account, p::req_str(v, "folder")?, p::bool(v, "on"))
+        })
+        .params(r#"{"folder": string, "on"?: bool (none: switch; off: its mail and its subfolders' stays unread when shown in the reading pane), "account"?: string}"#)
+        .when(has_account),
         CommandSpec::new("list.open", "Open message", "Message list", open_message).leaves_body().params(r#"{"key": "account:validity:uid:folder"}"#),
         // A new-mail notification clicked (issue #273): the message where it is.
         CommandSpec::new("message.reveal", "Show the message in its folder", "A notification", |s, v| {
@@ -135,6 +153,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"key": "account:validity:uid:folder"} (its folder opened, the Focused or Other tab that has it, a filter hiding it lifted)"#),
         CommandSpec::new("list.select", "Select", "Message list", select).leaves_body().params(r#"{"key": string, "add"?: bool}"#),
         CommandSpec::new("list.selectAll", "Select all", "Message list", select_all).leaves_body().key("Mod+A"),
+        // Issue #358: the checkboxes' header, every message ticked, ticks them all out.
+        CommandSpec::new("list.selectNone", "Select none", "Message list", |s, _| {
+            s.select_no_message();
+            Ok(json!({"selected": s.selection.len()}))
+        })
+        .leaves_body(),
         // Issue #189: a heading folded away, or its mail shown again, as Outlook's groups.
         CommandSpec::new("list.foldGroup", "Collapse this group", "Message list (a heading)", |s, v| s.fold_group(p::req_str(v, "heading")?, p::bool(v, "folded")))
             .params(r#"{"heading": string (as the list shows it: "Today", a sender's name…), "folded"?: bool (default: the other way)}"#),
@@ -213,9 +237,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"sources": s.sources.len()}))
         })
         .params(r#"{"key": string}"#),
-        CommandSpec::new("message.saveAs", "Save as", "File › Save As", save_message).params(r#"{"path": string}"#).when(has_reading)
+        CommandSpec::new("message.saveAs", "Save as", "File › Save as", save_message).params(r#"{"path": string}"#).when(has_reading)
             .asks(),
-        CommandSpec::new("message.exportPdf", "Save as PDF", "File › Save As", export_pdf).params(r#"{"path": string}"#).when(has_reading)
+        CommandSpec::new("message.exportPdf", "Save as PDF", "File › Save as", export_pdf).params(r#"{"path": string}"#).when(has_reading)
             .asks(),
         CommandSpec::new("message.showPictures", "Show pictures", "Reading pane", |s, v| s.show_pictures(p::bool(v, "always").unwrap_or(false)))
             .params(r#"{"always"?: bool}"#)

@@ -7,6 +7,8 @@ use super::*;
 mod folder_edits;
 mod follow_up;
 pub(crate) use folder_edits::keys_by_account;
+pub use follow_up::SentFollowUp;
+pub(crate) use follow_up::{DRAFT_FOLLOW_UPS, DraftFollowUp, REPLY_WATCHES, ReplyWatch, sound_drafts, sound_watches};
 
 /// The most moves into an Inbox or Junk remembered ([`MovedIn`]) before the oldest are
 /// forgotten: the server's answer takes each out again, so only those it never confirms stay.
@@ -341,7 +343,8 @@ impl Session {
         if op.is_folder_op()
             && let Ok(mut folders) = store.load_folders(account)
         {
-            sort_folders(&mut folders);
+            let (root, imap) = self.account(account).map(|a| (a.config.root_folder.clone(), a.config.is_imap())).unwrap_or_default();
+            mailcraft_model::arrange_folders(&mut folders, root.as_deref(), imap);
             if let Some(a) = self.account_mut(account) {
                 a.folders = folders;
             }
@@ -436,7 +439,8 @@ impl Session {
                 | Op::EmptyFolder { .. }
                 | Op::MarkFolderRead { .. } => {}
             }
-            sort_folders(&mut a.folders);
+            let (root, imap) = (a.config.root_folder.clone(), a.config.is_imap());
+            mailcraft_model::arrange_folders(&mut a.folders, root.as_deref(), imap);
         }
         match op {
             Op::CreateFolder { .. } => {}
@@ -459,8 +463,14 @@ impl Session {
                 // Its place in the user's order too (issue #183).
                 self.order_follows_folder(account, from, Some(to), delimiter);
                 self.folds_follow_folder(account, from, Some(to), delimiter);
-                // A folder's own AutoArchive setting goes with it (issue #180).
+                // A folder's own AutoArchive setting goes with it (issue #180), and its mail kept
+                // unread in the reading pane (issue #203).
                 for f in self.prefs.auto_archive.folders.iter_mut().filter(|f| f.account == account) {
+                    if let Some(new) = mailcraft_model::rebase_path(&f.folder, from, to, delimiter) {
+                        f.folder = new;
+                    }
+                }
+                for f in self.prefs.unread_folders.iter_mut().filter(|f| f.account == account) {
                     if let Some(new) = mailcraft_model::rebase_path(&f.folder, from, to, delimiter) {
                         f.folder = new;
                     }
@@ -472,6 +482,7 @@ impl Session {
                     favs.retain(|f| f.account != account || !mailcraft_model::is_within(&f.folder, path, delimiter));
                 }
                 self.prefs.auto_archive.folders.retain(|f| f.account != account || !mailcraft_model::is_within(&f.folder, path, delimiter));
+                self.prefs.unread_folders.retain(|f| f.account != account || !mailcraft_model::is_within(&f.folder, path, delimiter));
                 self.order_follows_folder(account, path, None, delimiter);
                 self.folds_follow_folder(account, path, None, delimiter);
                 if matches!(&self.view, View::Folder { account: va, folder } if va == account && mailcraft_model::is_within(folder, path, delimiter))

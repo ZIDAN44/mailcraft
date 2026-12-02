@@ -5,6 +5,9 @@ use mailcraft_model::FOLLOW_UP_COMPLETE;
 
 use super::*;
 
+mod drafts;
+mod sent;
+
 /// Mark Complete unflags the message and marks it done today; Undo flags it again, due as it
 /// was, and forgets the day done; flagging again or Clear Flag ends the completed state, and
 /// their Undo brings back the days it was due and done; the list arranged by the flag shows it

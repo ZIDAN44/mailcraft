@@ -90,7 +90,7 @@ fn categories_both_ways() {
 /// Issue #144: a meeting's answer is the mailbox owner's, as the appointment's `MyResponseType`
 /// says it, not the one their place among the guests kept from the invitation (an accepted
 /// weekly meeting showed as tentative); the other guests' answers stay as they are, and one
-/// with no answer of the owner's (not answered yet, or the organizer's own) is left as it is.
+/// with no answer of the owner's (not answered yet) is left as it is.
 #[test]
 fn a_meetings_answer_is_the_owners_own() {
     let item = |mine: &str| {
@@ -109,8 +109,54 @@ fn a_meetings_answer_is_the_owners_own() {
     assert_eq!(item("Accept"), ["ACCEPTED", "DECLINED"]);
     assert_eq!(item("Decline"), ["DECLINED", "DECLINED"]);
     assert_eq!(item("Tentative"), ["TENTATIVE", "DECLINED"]);
-    for none in ["NoResponseReceived", "Unknown", "Organizer"] {
+    for none in ["NoResponseReceived", "Unknown"] {
         assert_eq!(item(none), ["TENTATIVE", "DECLINED"], "{none}");
+    }
+    // Issue #144: their own meeting, they among its guests, is accepted there.
+    assert_eq!(item("Organizer"), ["ACCEPTED", "DECLINED"]);
+}
+
+/// Issue #293: a meeting's room, which Exchange keeps apart from its guests (`Resources`), is
+/// among them, as a room the server answers for, its answer with it.
+#[test]
+fn a_meetings_room_is_among_its_guests() {
+    let xml = "<t:CalendarItem><t:ItemId Id=\"E1\"/><t:Subject>Planning</t:Subject>\
+         <t:Start>2026-10-16T10:00:00Z</t:Start><t:End>2026-10-16T11:00:00Z</t:End>\
+         <t:RequiredAttendees>\
+         <t:Attendee><t:Mailbox><t:Name>Ana</t:Name><t:EmailAddress>ana@contoso.example</t:EmailAddress></t:Mailbox><t:ResponseType>Accept</t:ResponseType></t:Attendee>\
+         </t:RequiredAttendees><t:Resources>\
+         <t:Attendee><t:Mailbox><t:Name>Harbour room</t:Name><t:EmailAddress>harbour@contoso.example</t:EmailAddress></t:Mailbox><t:ResponseType>Decline</t:ResponseType></t:Attendee>\
+         </t:Resources></t:CalendarItem>";
+    let e = stored_events(vec![parse(xml).find("CalendarItem").unwrap().clone()], "cal", &["riley@contoso.example"]).next().unwrap().event;
+    let got: Vec<(&str, &str, bool)> = e.attendees.iter().map(|a| (a.email.as_str(), a.partstat.as_str(), a.is_room())).collect();
+    assert_eq!(got, [("ana@contoso.example", "ACCEPTED", false), ("harbour@contoso.example", "DECLINED", true)]);
+}
+
+/// Issue #144: a meeting the user organized, with them on its guest list (as Outlook lists the
+/// organizer) and that place given no answer (grommunio gives none; `Unknown`), comes accepted for
+/// them: it was drawn as waiting for their answer, tentative. The organizer's place is accepted
+/// in a calendar that isn't theirs too (a colleague's, a public folder's); the guests' stay.
+#[test]
+fn the_organizers_own_place_is_accepted() {
+    let xml = |response: &str| {
+        format!(
+            "<t:CalendarItem><t:ItemId Id=\"E1\"/><t:Subject>1-2-1</t:Subject><t:UID>one-1</t:UID>\
+             <t:Start>2026-10-16T10:00:00Z</t:Start><t:End>2026-10-16T10:30:00Z</t:End>\
+             <t:CalendarItemType>RecurringMaster</t:CalendarItemType><t:MyResponseType>Organizer</t:MyResponseType>\
+             <t:Organizer><t:Mailbox><t:Name>Riley</t:Name><t:EmailAddress>riley@contoso.example</t:EmailAddress></t:Mailbox></t:Organizer>\
+             <t:RequiredAttendees>\
+             <t:Attendee><t:Mailbox><t:EmailAddress>Riley@Contoso.example</t:EmailAddress></t:Mailbox>{response}</t:Attendee>\
+             <t:Attendee><t:Mailbox><t:EmailAddress>ana@contoso.example</t:EmailAddress></t:Mailbox>{response}</t:Attendee>\
+             </t:RequiredAttendees></t:CalendarItem>"
+        )
+    };
+    for response in ["", "<t:ResponseType>Unknown</t:ResponseType>", "<t:ResponseType>NoResponseReceived</t:ResponseType>"] {
+        let it = parse(&xml(response)).find("CalendarItem").unwrap().clone();
+        for me in [&["riley@contoso.example"][..], &[]] {
+            let e = stored_events(vec![it.clone()], "cal", me).next().unwrap().event;
+            let answers: Vec<&str> = e.attendees.iter().map(|a| a.partstat.as_str()).collect();
+            assert_eq!(answers, ["ACCEPTED", "NEEDS-ACTION"], "{response} {me:?}");
+        }
     }
 }
 
@@ -223,8 +269,53 @@ fn a_series_changed_and_cancelled_occurrences() {
 fn a_changed_occurrence_keeps_its_series() {
     let mut e = CalEvent { summary: "Weekly review".into(), start: 1_791_900_000, end: 1_791_903_600, ..Default::default() };
     let rule = "DeleteItemField><t:FieldURI FieldURI=\"calendar:Recurrence\"";
-    assert!(pushing::event_updates(&e, &event_fields(&e)).contains(rule), "a single appointment");
+    assert!(pushing::event_updates(&e, &event_fields(&e), None).0.contains(rule), "a single appointment");
     e.recurrence_id = Some(1_791_795_600);
-    let updates = pushing::event_updates(&e, &event_fields(&e));
+    let (updates, _) = pushing::event_updates(&e, &event_fields(&e), None);
     assert!(!updates.contains(rule) && updates.contains("calendar:Start"), "{updates}");
+}
+
+/// Issue #312: a changed occurrence is sent no rule, even one it came with (an invitation for
+/// one occurrence may carry its series' RRULE): the server refuses one set on it, and the change
+/// was sent again, refused again, at every sync.
+#[test]
+fn a_changed_occurrence_is_sent_no_rule() {
+    let mut e = CalEvent { summary: "1-2-1".into(), start: 1_791_900_000, end: 1_791_901_800, ..Default::default() };
+    e.rrule = Some("FREQ=WEEKLY;BYDAY=MO".into());
+    assert!(event_fields(&e).iter().any(|(n, _)| *n == "Recurrence"), "the series' own");
+    e.recurrence_id = Some(1_791_900_000);
+    let names: Vec<&str> = event_fields(&e).iter().map(|(n, _)| *n).collect();
+    assert!(!names.contains(&"Recurrence") && names.contains(&"Start"), "{names:?}");
+}
+
+/// Issue #312: only what differs from the server's copy is sent, as Outlook writes only what was
+/// changed: a reminder set here doesn't rewrite the series' rule and times, which the server may
+/// keep for itself on that item. One that stopped repeating has its rule taken off only where
+/// the server's copy has one.
+#[test]
+fn only_what_changed_is_sent() {
+    let series = CalEvent {
+        summary: "1-2-1".into(),
+        start: 1_791_900_000,
+        end: 1_791_901_800,
+        rrule: Some("FREQ=WEEKLY;BYDAY=MO".into()),
+        ..Default::default()
+    };
+    let mut here = series.clone();
+    mailcraft_model::ical::set_reminder(&mut here, Some(10));
+    let (updates, names) = pushing::event_updates(&here, &event_fields(&here), Some(&series));
+    assert_eq!(names, ["ReminderIsSet", "ReminderMinutesBeforeStart"]);
+    assert!(!updates.contains("calendar:"), "{updates}");
+    // The server's copy not read: everything, as before.
+    let (_, all) = pushing::event_updates(&here, &event_fields(&here), None);
+    assert!(all.contains(&"Recurrence") && all.contains(&"Start"), "{all:?}");
+    // Nothing changed: nothing to send.
+    assert!(pushing::event_updates(&series, &event_fields(&series), Some(&series)).1.is_empty());
+    // A single appointment stays one: its rule isn't taken off a copy that has none.
+    let single = CalEvent { rrule: None, ..series.clone() };
+    let (updates, names) = pushing::event_updates(&single, &event_fields(&single), Some(&single));
+    assert!(names.is_empty() && updates.is_empty(), "{updates}");
+    let (updates, names) = pushing::event_updates(&single, &event_fields(&single), Some(&series));
+    assert_eq!(names, ["Recurrence"]);
+    assert!(updates.contains("DeleteItemField"), "{updates}");
 }

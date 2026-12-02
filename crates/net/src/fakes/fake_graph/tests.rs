@@ -9,12 +9,14 @@ use super::*;
 use crate::fakes::exchange_e2e::{Exchange, OnServer, an_exchange_account_end_to_end};
 use crate::waiting::{eventually, until};
 
+mod answers;
 mod checks;
 mod directory;
 mod follow_up;
 mod free_busy;
 mod large_folder;
 mod renewal;
+mod series;
 
 /// HTTP answers from a token endpoint, one per connection, in order: (status, JSON); an empty
 /// status, the connection closed with no answer.
@@ -220,6 +222,22 @@ fn exchange_calendars_and_contacts_sync_both_ways() {
     assert!(server.data.lock().unwrap().calls.iter().all(|c| !c.contains("contacts/p1")), "a local uid is never sent as an id");
 }
 
+/// Issue #337: Exchange Online's calendars were drawn in colours given in turn, though their
+/// `hexColor` was asked for. Each has the colour the user gave it in Outlook; one never given one
+/// (its `hexColor` empty) has none of its own.
+#[test]
+fn exchange_calendars_have_the_colours_given_them_in_outlook() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.extend([("CAL1".into(), "Calendar".into()), ("CAL2".into(), "Birthdays".into())]);
+    d.colors.push(("CAL2".into(), "#ff8c00".into()));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let sync = crate::graph_pim::sync(&c, &mailcraft_model::pim::Pim::default(), 1_792_000_000).unwrap();
+    let colours: Vec<_> = sync.calendars.unwrap().into_iter().map(|c| (c.id, c.server_color)).collect();
+    assert_eq!(colours, [("CAL1".to_string(), None), ("CAL2".to_string(), Some([0xFF, 0x8C, 0x00]))]);
+}
+
 /// A Microsoft account with no mailbox (signed in with a Gmail address) said "Connecting…" for
 /// good: each refusal was retried at once. It says why and waits until asked.
 #[test]
@@ -318,6 +336,8 @@ fn an_exchange_account_syncs_changes_and_sends_through_graph() {
         text: "Back on Monday".into(),
         from: Some("2026-10-15".into()),
         until: Some("2026-10-20".into()),
+        starts: Some("2026-10-15T00:00:00Z".into()),
+        ends: Some("2026-10-20T23:59:59Z".into()),
         external: Some("Out of office".into()),
         outside: "none".into(),
         ..Default::default()
@@ -560,6 +580,39 @@ fn automatic_replies_come_back_as_typed_however_often_they_are_saved() {
     // A reply another program set, as a page: read as HTML.
     server.data.lock().unwrap().replies["internalReplyMessage"] = json!("<html><body><div>Back &amp; forth</div><div>R&amp;D</div></body></html>");
     assert_eq!(c.vacation().unwrap().text, "Back & forth\nR&D");
+}
+
+/// Issue #330: replies Outlook scheduled from Friday 14:00 (in the mailbox's zone, as Graph gives
+/// them when asked) to Monday 08:30 UTC, formatted, are saved back as they were when only their
+/// state changes; they became whole days, in plain text.
+#[test]
+fn automatic_replies_keep_their_times_and_formatting_when_saved() {
+    let html = "<html><body><p><b>Away</b> until <a href=\"https://example.org\">Monday</a></p></body></html>";
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.replies = json!({
+        "status": "scheduled",
+        "externalAudience": "all",
+        "internalReplyMessage": html,
+        "externalReplyMessage": html,
+        "scheduledStartDateTime": {"dateTime": "2026-12-04T14:00:00.0000000", "timeZone": "W. Europe Standard Time"},
+        "scheduledEndDateTime": {"dateTime": "2026-12-07T08:30:00.0000000", "timeZone": "UTC"},
+    });
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let read = c.vacation().unwrap();
+    assert_eq!((read.starts.as_deref(), read.ends.as_deref()), (Some("2026-12-04T13:00:00Z"), Some("2026-12-07T08:30:00Z")));
+    assert!(read.formatted, "{read:?}");
+    c.set_vacation(&read).unwrap();
+    let r = server.data.lock().unwrap().replies.clone();
+    assert_eq!(r["scheduledStartDateTime"], json!({"dateTime": "2026-12-04T13:00:00", "timeZone": "UTC"}));
+    assert_eq!(r["scheduledEndDateTime"], json!({"dateTime": "2026-12-07T08:30:00", "timeZone": "UTC"}));
+    assert_eq!((r["internalReplyMessage"].as_str(), r["externalReplyMessage"].as_str()), (Some(html), Some(html)), "the formatting kept");
+    // No one outside answered: the reply for outside is left as it was.
+    c.set_vacation(&Vacation { outside: "none".into(), text: "Back on Tuesday".into(), ..read }).unwrap();
+    let r = server.data.lock().unwrap().replies.clone();
+    assert_eq!(r["internalReplyMessage"], "Back on Tuesday", "changed: written as its text");
+    assert_eq!(r["externalReplyMessage"], html, "outside's, left as it was");
 }
 
 /// A delete Graph refuses (an event in someone's calendar this account may only read: 403) isn't

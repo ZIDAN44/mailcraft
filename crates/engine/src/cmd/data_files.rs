@@ -52,6 +52,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"path": string (a .pst or .mailcraft data file; its mail goes into a new account on this computer, an Outlook file's copy beside it: archive.pst's in archive.mailcraft, gone on with when it's opened again), "again"?: bool (import it though it's already open as another account), "changes"?: "read" (the file changed since its copy was read, or it's open already: what it has new is added to the copy) | "keep" (the copy opened as it was read), "takeOver"?: bool (its copy is an account of another MailCraft data folder: take it over here; it's refused otherwise, naming that folder)}"#)
         .asks(),
+        CommandSpec::new("account.newDataFile", "New data file", "File › Open & Export", |s, v| s.new_data_file(p::req_str(v, "path")?))
+            .params(r#"{"path": string (a new .mailcraft file, there not yet, in a folder that is)} (a mailbox of its own on this computer, as Outlook's New Outlook Data File: named after the file, Deleted Items in it, its mail kept in that file; removed, the file stays)"#),
         CommandSpec::new("account.stopImport", "Stop importing", "Folder pane › account menu", |s, v| {
             let how = match p::str(v, "how") {
                 None | Some("cancel") => StopHow::Cancel,
@@ -97,10 +99,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .asks(),
         CommandSpec::new("autoArchive.set", "AutoArchive settings", "File › Options › Data files", |s, v| {
             let every = p::u64(v, "everyDays").map(|n| u32::try_from(n).unwrap_or(u32::MAX));
-            s.set_auto_archive(every, p::bool(v, "prompt"), p::bool(v, "show"), rule_change(v))
+            let set = s.set_auto_archive(every, p::bool(v, "prompt"), p::bool(v, "show"), rule_change(v))?;
+            // Saved: then every folder follows them, those with settings of their own too.
+            if p::bool(v, "allFolders") == Some(true) {
+                s.auto_archive_to_all()?;
+            }
+            Ok(set)
         })
         .leaves_body()
-        .params(r#"{"everyDays"?: number (runs every so many days, up to 60; 0: never), "prompt"?: bool (asks first), "show"?: bool (the file shown in the folder list), "olderThan"?: number (1 to 999), "unit"?: "days"|"weeks"|"months", "delete"?: bool (deleted for good, not archived), "path"?: string (the .pst file it's archived to)} (the default settings, for folders without their own)"#)
+        .params(r#"{"everyDays"?: number (runs every so many days, up to 60; 0: never), "prompt"?: bool (asks first), "show"?: bool (the file shown in the folder list), "olderThan"?: number (1 to 999), "unit"?: "days"|"weeks"|"months", "delete"?: bool (deleted for good, not archived), "path"?: string (the .pst file it's archived to), "allFolders"?: bool (once saved, every folder follows them, those with settings of their own too)} (the default settings, for folders without their own)"#)
         .asks_when(deletes_or_files),
         CommandSpec::new("autoArchive.folder", "Folder's AutoArchive settings", "Folder › Properties", |s, v| {
             let account = account_param(s, v)?;

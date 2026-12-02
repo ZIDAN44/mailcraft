@@ -140,11 +140,16 @@ pub struct Data {
     pub anchors: Vec<String>,
     /// The organisation's directory (Active Directory): (name, address).
     pub directory: Vec<(String, String)>,
+    /// Distribution groups (issues #320, #321): each one's address and its members' (a member
+    /// that's a group's address is a group inside it).
+    pub groups: Vec<(String, Vec<String>)>,
     /// Some of them's job titles and departments (issue #213): (address, title, department).
     pub directory_titles: Vec<(String, String, String)>,
     /// A server whose directory answers name each mailbox by its alias (the address's user part,
     /// issue #9): the full name is only in the contact, when one is asked for.
     pub directory_aliases: bool,
+    /// Room lists (issue #293): each one's name and address, and its rooms' (name, address).
+    pub room_lists: Vec<(String, String, Vec<(String, String)>)>,
     /// People's photos (issue #223): (address, the picture's bytes).
     pub photos: Vec<(String, Vec<u8>)>,
     /// The `User-Agent` of each request.
@@ -169,6 +174,17 @@ pub struct Data {
     pub refused_fields: Vec<String>,
     /// Requests refused for a field (`schema.rs`), by the field.
     pub field_refusals: Vec<String>,
+    /// Fields (`calendar:Recurrence`) it won't let be set on its appointments, as Exchange keeps
+    /// some for itself on some items: a change setting one is refused (`ErrorInvalidPropertySet`,
+    /// naming it). A changed occurrence's rule is refused so whatever this holds (issue #312).
+    pub unsettable: Vec<String>,
+    /// The fields each change of an appointment set or took off, in order.
+    pub appointment_changes: Vec<Vec<String>>,
+    /// Occurrences deleted from their series: the series and the occurrence's number.
+    pub occurrences_deleted: Vec<(String, usize)>,
+    /// Meetings answered with a response object: its kind (`AcceptItem`…), the item it
+    /// answers, and its `MessageDisposition`.
+    pub responses: Vec<(String, String, String)>,
     /// The mailbox's limits, in KB (where it can't send, can't receive, and is warned), said on
     /// its root folder, with every folder's size; `None`: neither said (issue #143).
     pub quota_kb: Option<[i64; 3]>,
@@ -201,6 +217,10 @@ pub struct Data {
     pub get_events_asked: usize,
     /// Listing a calendar's or address book's items takes this long (a big shared calendar).
     pub pim_slow: Option<std::time::Duration>,
+    /// Listing a mail folder but the Inbox takes this long (a big mailbox's full sync).
+    pub mail_slow: Option<std::time::Duration>,
+    /// Operations on other people's mailboxes, each as `<operation> <address>`.
+    pub others_asked: Vec<String>,
     /// What came to it and went out, for a test's wait to tell where it stopped
     /// ([`Data::where_it_stopped`]).
     traffic: serving::Traffic,
@@ -243,7 +263,9 @@ impl Default for Data {
             anchors: Vec::new(),
             directory: Vec::new(),
             directory_titles: Vec::new(),
+            groups: Vec::new(),
             directory_aliases: false,
+            room_lists: Vec::new(),
             photos: Vec::new(),
             agents: Vec::new(),
             only_agent: None,
@@ -254,6 +276,10 @@ impl Default for Data {
             schema_refusals: 0,
             refused_fields: Vec::new(),
             field_refusals: Vec::new(),
+            unsettable: Vec::new(),
+            appointment_changes: Vec::new(),
+            occurrences_deleted: Vec::new(),
+            responses: Vec::new(),
             quota_kb: None,
             rules: Vec::new(),
             outlook_rules: false,
@@ -269,6 +295,8 @@ impl Default for Data {
             events_per_answer: None,
             get_events_asked: 0,
             pim_slow: None,
+            mail_slow: None,
+            others_asked: Vec::new(),
             traffic: Default::default(),
             next: 0,
         };
@@ -524,6 +552,8 @@ impl Data {
     /// Answer one operation: (response element name, response messages).
     fn route(&mut self, op: &El) -> (String, Vec<String>) {
         let out = match op.name.as_str() {
+            // A group has no mailbox: its folders aren't found, as Exchange says.
+            "FindItem" | "GetFolder" if self.names_a_group(op) => vec![refused("ErrorNonExistentMailbox", "No mailbox with such guid.")],
             "GetFolder" => self.get_folder(op),
             "GetReminders" | "PerformReminderAction" => vec![self.reminders_answer(op)],
             "GetInboxRules" => vec![self.inbox_rules_answer()],
@@ -535,6 +565,10 @@ impl Data {
             "ResolveNames" if op.attr("SearchScope") == Some("ActiveDirectory") => vec![self.directory_answer(op)],
             "ResolveNames" => vec![self.resolve_mailbox(op)],
             "FindFolder" => self.find_folder(op),
+            "ExpandDL" => vec![self.expand_group(op)],
+            // Room lists and their rooms (issue #293), as Outlook's Room Finder asks.
+            "GetRoomLists" => vec![self.room_lists_answer()],
+            "GetRooms" => vec![self.rooms_answer(op)],
             "FindItem" => self.find_item(op),
             "GetItem" => self.get_item(op),
             "CreateItem" => self.create_item(op),
@@ -567,6 +601,11 @@ fn err(code: &str) -> String {
     format!("<m:R ResponseClass=\"Error\"><m:MessageText>{code}</m:MessageText><m:ResponseCode>{code}</m:ResponseCode></m:R>")
 }
 
+/// A response message that failed, with its code and what it says.
+fn refused(code: &str, text: &str) -> String {
+    format!("<m:R ResponseClass=\"Error\"><m:MessageText>{text}</m:MessageText><m:ResponseCode>{code}</m:ResponseCode></m:R>")
+}
+
 /// The ids an element lists (`ItemIds`, `FolderIds`).
 fn ids(el: Option<&El>) -> Vec<String> {
     el.map(|e| e.kids.iter().filter_map(|k| k.attr("Id").map(str::to_string)).collect()).unwrap_or_default()
@@ -593,6 +632,7 @@ mod availability;
 mod directory;
 mod folders;
 mod items;
+mod meetings;
 mod oof;
 mod refusing;
 mod reminders;

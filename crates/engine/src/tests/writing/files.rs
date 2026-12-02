@@ -5,7 +5,7 @@
 use super::*;
 
 /// A TrueType font the system has, when it has one of these (as the print crate's tests find one).
-fn system_font() -> Option<Vec<u8>> {
+pub(super) fn system_font() -> Option<Vec<u8>> {
     // Windows' fonts are in its folder (`%WINDIR%`), which needn't be `C:\Windows`.
     let windows = std::env::var_os("WINDIR").map_or_else(|| std::path::PathBuf::from("C:\\Windows"), std::path::PathBuf::from).join("Fonts");
     let candidates = [

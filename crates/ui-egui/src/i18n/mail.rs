@@ -41,6 +41,19 @@ pub fn mail_words() -> MailWords {
             attachments: tl!("Attachments").into(),
             not_loaded: tl!("Pictures from the web weren't loaded.").into(),
             cut: tl!("(The rest of the message didn't fit in this document.)").into(),
+            rtl: crate::i18n::current().rtl(),
+            // A printed event's, contact's or task's words (issue #329): each of the engine's
+            // `PRINT_WORDS`, which the catalogs' test counts in.
+            word: |english| crate::i18n::t(english).to_string(),
+        },
+        // Over the original a reply or forward quotes, as Outlook writes it in the user's language.
+        quote: mailcraft_engine::mime::QuoteWords {
+            from: tl!("From:").into(),
+            sent: tl!("Sent:").into(),
+            to: tl!("To:").into(),
+            cc: tl!("Cc:").into(),
+            subject: tl!("Subject:").into(),
+            date: super::date,
         },
     }
 }
@@ -97,6 +110,29 @@ mod tests {
                 assert_eq!(names(theirs), names(&ours), "{}: {theirs}", lang.code());
             }
         }
+        set_current(Lang::EN);
+    }
+
+    /// The header over a quoted original, in every language, is one that what reads a quote
+    /// back knows (the line over it in a draft opened again, its labels bold, where someone's
+    /// signature ends): each label the field it names, whole, on one line.
+    #[test]
+    fn every_languages_quote_labels_are_read_back() {
+        use mailcraft_engine::model::messages::quoted::{Field, label};
+        for lang in std::iter::once(Lang::EN).chain(Lang::for_picker()) {
+            set_current(lang);
+            let q = mail_words().quote;
+            for (text, field) in
+                [(&q.from, Field::From), (&q.sent, Field::Sent), (&q.to, Field::To), (&q.cc, Field::Cc), (&q.subject, Field::Subject)]
+            {
+                assert_eq!(label(&format!("{text} x")), Some((field, text.len())), "{}: {text}", lang.code());
+                assert!(!text.contains('\n'), "{}: {text}", lang.code());
+            }
+        }
+        set_current(Lang::from_code("de").expect("German"));
+        let de = mail_words().quote;
+        assert_eq!([de.from, de.sent, de.subject], ["Von:", "Gesendet:", "Betreff:"]);
+        assert!((de.date)("Wed 14.10.2026 12:00").starts_with("Mi"), "the day as German names it");
         set_current(Lang::EN);
     }
 }

@@ -130,6 +130,7 @@ fn the_font_for_new_messages_is_set_in_options_and_written_in() {
     ctx.enable_accesskit();
     crate::mail_fonts::install(&ctx, Arc::new(OneFont));
     a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    options_part(&mut a, crate::backstage::Section::Mail);
     let tall = egui::vec2(1280.0, 2400.0);
     for _ in 0..3 {
         sized_frame(&ctx, &mut a, tall, vec![]);
@@ -181,6 +182,7 @@ fn the_size_for_new_messages_is_set_in_options_and_written_in() {
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    options_part(&mut a, crate::backstage::Section::Mail);
     let tall = egui::vec2(1280.0, 2400.0);
     for _ in 0..3 {
         sized_frame(&ctx, &mut a, tall, vec![]);
@@ -233,4 +235,51 @@ fn the_signature_editor_shows_the_font_for_new_messages() {
     a.session.prefs.compose_size = Some(14);
     let form = crate::dialogs::SignatureForm::new(&a.session, "sample", false);
     assert_eq!((form.compose.font.as_deref(), form.compose.size), (Some("Testface"), None));
+}
+
+/// Issue #323: a message written in a font (the one for new messages here) is read in it, in
+/// Drafts and Sent as at whoever it went to: the reader drew it in MailCraft's own. A font this
+/// computer hasn't is drawn in the reader's own, never in a family nothing fills; code keeps its
+/// monospace.
+#[test]
+fn a_message_written_in_a_font_is_read_in_it() {
+    let (mut a, ctx, _) = writing("fonts-read", Some(Arc::new(OneFont)));
+    a.session.compose.as_mut().expect("written").font = Some("Testface".into());
+    let (_, html, _) = a.session.compose.clone().expect("written").bodies();
+    let raw = format!("From: riley@studio.example\r\nSubject: Plan\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{}", html.expect("sent as HTML"));
+    let read = mailcraft_engine::mime::parse(raw.as_bytes()).expect("it parses");
+    let family = crate::mail_fonts::family("Testface", false).expect("offered here");
+    let spans: Vec<_> = read.rich.iter().flatten().filter(|s| !s.text.trim().is_empty()).collect();
+    assert!(!spans.is_empty());
+    for sp in spans {
+        assert_eq!(crate::reading::body::span_font(sp).family, family, "{sp:?}");
+    }
+    let tahoma = mailcraft_engine::mime::Span { text: "x".into(), font: Some("Tahoma".into()), ..Default::default() };
+    assert_eq!(crate::reading::body::span_font(&tahoma).family, egui::FontFamily::Proportional, "not on this computer");
+    let code = mailcraft_engine::mime::Span { code: true, font: Some("Testface".into()), ..tahoma };
+    assert_eq!(crate::reading::body::span_font(&code).family, egui::FontFamily::Monospace);
+    frame(&ctx, &mut a, vec![]);
+}
+
+/// In Arabic and Hebrew the formatting bar's font and size start it from the right, as the rest
+/// of the bar does: they went rightward from the bar's right end, past it, out of sight.
+#[test]
+fn the_font_and_size_start_the_bar_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        let (mut a, ctx, _) = writing(&format!("fonts-rtl-{lang}"), Some(Arc::new(OneFont)));
+        a.ui.language = lang.into();
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let all = named(&ctx, &mut a, SIZE);
+        let at = |label: &str| {
+            all.iter()
+                .filter(|n| n.role == Role::ComboBox && n.label.as_deref() == Some(tl!(label)))
+                .find_map(|n| n.rect)
+                .unwrap_or_else(|| panic!("{lang}: {label}"))
+        };
+        let (font, size) = (at("Font"), at("Font size"));
+        assert_eq!(font.center().x > size.center().x, rtl, "{lang}: the font first from the start: {font:?} {size:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
 }

@@ -30,10 +30,12 @@ pub(super) const CHIP_H: f32 = 42.0;
 const LABEL_W: f32 = 76.0;
 
 /// Width of the Send button beside the address rows, and the gap after it.
-const SEND_W: f32 = 66.0;
+const SEND_W: f32 = 84.0;
 const SEND_GAP: f32 = 10.0;
-/// How far in the rows under Send start (Replies to, Subject, the attachments): past it.
-const PAST_SEND: f32 = SEND_W + SEND_GAP;
+/// How far in the rows under Send start (Replies to, Subject, the attachments): past it, as the
+/// rows beside it are (after Send and its gap, each followed by a row's spacing, 8, less the one
+/// a row under it puts after this).
+const PAST_SEND: f32 = SEND_W + SEND_GAP + 8.0;
 
 const ROW_H: f32 = 30.0;
 
@@ -51,17 +53,20 @@ pub(crate) fn send_block_text(b: SendBlock) -> String {
 /// Why the message can't be sent, over the form, with a way to add an account when one would
 /// send it.
 fn send_block_bar(ui: &mut Ui, t: &Tokens, b: SendBlock, acts: &mut Vec<Action>) {
-    egui::Frame::new().fill(t.warn.gamma_multiply(0.14)).corner_radius(6).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.horizontal(|ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
-            icons::paint(ui.painter(), r, Icon::Warning, t.warn);
-            ui.add(egui::Label::new(RichText::new(send_block_text(b)).color(t.text)).wrap());
-            if b != SendBlock::NoOutgoingServer && ui.button(tl!("Add an account")).clicked() {
-                acts.push(Action::Dialog(crate::Dialog::add_account()));
-            }
-        });
-    });
+    egui::Frame::new().fill(t.warn.gamma_multiply(0.14)).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::symmetric(10, 6)).show(
+        ui,
+        |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+                icons::paint(ui.painter(), r, Icon::Warning, t.warn);
+                ui.add(egui::Label::new(RichText::new(send_block_text(b)).color(t.text)).wrap());
+                if b != SendBlock::NoOutgoingServer && ui.button(tl!("Add an account")).clicked() {
+                    acts.push(Action::Dialog(crate::Dialog::add_account()));
+                }
+            });
+        },
+    );
 }
 
 /// What the form needs from the session, read before the message is taken out of it.
@@ -85,6 +90,11 @@ struct Form {
     reach: Option<mailcraft_engine::Reach>,
     /// The names of its account's signatures.
     signatures: Vec<String>,
+    /// The person's templates (issue #327).
+    templates: std::sync::Arc<Vec<mailcraft_engine::Template>>,
+    /// The groups among its recipients, as its account's server said, and how many people are in
+    /// each (issue #321): their addresses in lower case.
+    groups: std::collections::HashMap<String, usize>,
 }
 
 /// What the form needs from the session (computed before the form borrows the message).
@@ -109,7 +119,9 @@ fn form(s: &mut Session, st: &mut UiState, in_window: bool) -> Form {
         .and_then(|c| s.account(&c.account))
         .map(|a| a.config.signatures.iter().map(|g| g.name.clone()).collect())
         .unwrap_or_default();
-    Form { in_window, accounts, suggestions, clock, can_delay, has_cert, has_pgp, blocked, blocked_text, reach, signatures }
+    let groups = s.recipient_group_sizes();
+    let templates = s.templates();
+    Form { in_window, accounts, suggestions, clock, can_delay, has_cert, has_pgp, blocked, blocked_text, reach, signatures, templates, groups }
 }
 
 /// The message being written, in a window of its own.
@@ -143,6 +155,8 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
         s.compose = Some(taken);
         return;
     };
+    // The people suggested for an @mention being typed (issue #313).
+    rich_edit::refresh_mentions(&mut ed, s);
     let c = &mut taken;
     let mut quote_eds = std::mem::take(&mut st.quote_editors);
     // The block of the quoted original with the cursor, while there is one: the ribbon works on it.
@@ -160,13 +174,15 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
         // the way it's written).
         ui.with_layout(crate::bidi::column(), |ui| {
             // The Message ribbon.
-            egui::Frame::new().fill(t.chrome).corner_radius(6).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
+            egui::Frame::new().fill(t.chrome).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let on_quote = quote_cell.and_then(|n| {
-                    super::quote::with_cell(c, &mut quote_eds, n, |c, ed| rich_edit::ribbon(ui, &t, ed, c, &f.signatures, &f.clock, acts))
+                    super::quote::with_cell(c, &mut quote_eds, n, |c, ed| {
+                        rich_edit::ribbon(ui, &t, ed, c, (&f.signatures, &f.templates), &f.clock, acts)
+                    })
                 });
                 if on_quote.is_none() {
-                    rich_edit::ribbon(ui, &t, &mut ed, c, &f.signatures, &f.clock, acts);
+                    rich_edit::ribbon(ui, &t, &mut ed, c, (&f.signatures, &f.templates), &f.clock, acts);
                 }
             });
             ui.add_space(4.0);
@@ -177,9 +193,13 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
             }
             if let Some(e) = &c.error {
                 ui.add_space(4.0);
-                egui::Frame::new().fill(t.danger.gamma_multiply(0.12)).corner_radius(6).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
-                    ui.label(RichText::new(tf!("Not sent: {error}", error = crate::i18n::error(e))).color(t.danger));
-                });
+                egui::Frame::new()
+                    .fill(t.danger.gamma_multiply(0.12))
+                    .corner_radius(crate::sizes::SURFACE_RADIUS)
+                    .inner_margin(Margin::symmetric(10, 6))
+                    .show(ui, |ui| {
+                        ui.label(RichText::new(tf!("Not sent: {error}", error = crate::i18n::error(e))).color(t.danger));
+                    });
             }
             ui.add_space(6.0);
             ui.add_enabled_ui(!c.sending, |ui| {
@@ -252,9 +272,9 @@ fn shortcuts(ui: &mut Ui, c: &mailcraft_engine::Compose, f: &Form, ctrl_enter: m
     }
     let (alt_s, send_key, save_key) = ui.input_mut(|i| {
         (
-            i.consume_key(egui::Modifiers::ALT, egui::Key::S),
-            f.in_window && i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter),
-            f.in_window && i.consume_key(egui::Modifiers::COMMAND, egui::Key::S),
+            consume_exact(i, egui::Modifiers::ALT, egui::Key::S),
+            f.in_window && consume_exact(i, egui::Modifiers::COMMAND, egui::Key::Enter),
+            f.in_window && consume_exact(i, egui::Modifiers::COMMAND, egui::Key::S),
         )
     });
     // Ctrl+Enter asks first, or does nothing, as set (issue #115); Alt+S sends as ever.
@@ -266,6 +286,20 @@ fn shortcuts(ui: &mut Ui, c: &mailcraft_engine::Compose, f: &Form, ctrl_enter: m
     if save_key {
         acts.push(Action::Run("compose.saveDraft", json!({})));
     }
+}
+
+/// Whether `key` was pressed with `modifiers` and no others, taken from the input if so. egui's
+/// `consume_key` takes it with Shift or Alt held besides: Ctrl+Shift+Enter and Ctrl+Alt+Enter sent
+/// the message in a window of its own, and Alt+Shift+S anywhere, where the main window's keys
+/// are exact (as StencilCraft found, a7f3883).
+fn consume_exact(i: &mut egui::InputState, modifiers: egui::Modifiers, key: egui::Key) -> bool {
+    let mut found = false;
+    i.events.retain(|e| {
+        let hit = !found && matches!(e, egui::Event::Key { key: k, pressed: true, modifiers: m, .. } if *k == key && m.matches_exact(modifiers));
+        found |= hit;
+        !hit
+    });
+    found
 }
 
 /// A picture on the clipboard is pasted as a picture. On the desktop egui takes Ctrl+V as a
@@ -292,7 +326,12 @@ fn attach_dropped(ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
     let held_over = ui.ctx().input(|state| !state.raw.hovered_files.is_empty());
     let dropped = ui.ctx().input(|state| state.raw.dropped_files.clone());
     if held_over {
-        ui.painter().rect_stroke(ui.max_rect().shrink(2.0), 6.0, egui::Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
+        ui.painter().rect_stroke(
+            ui.max_rect().shrink(2.0),
+            f32::from(crate::sizes::CONTROL_RADIUS),
+            egui::Stroke::new(2.0, t.accent),
+            egui::StrokeKind::Inside,
+        );
     }
     for f in dropped.iter().take(100).filter(|f| f.path().is_absolute()) {
         acts.push(Action::Run("compose.attach", json!({"path": f.path().to_string_lossy()})));

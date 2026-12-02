@@ -154,6 +154,8 @@ pub(crate) fn fonts_stamp(ui: &Ui) -> u64 {
             (name, data.index, bytes.as_ptr().addr(), bytes.len()).hash(&mut h);
         }
         fonts.families.hash(&mut h);
+        // The computer's fonts a message's typeface is drawn in, once they've been found.
+        crate::mail_fonts::families().len().hash(&mut h);
         h.finish()
     })
 }

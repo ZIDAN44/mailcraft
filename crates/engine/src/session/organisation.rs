@@ -21,7 +21,7 @@ pub const BY_ORGANISATION: &str = "Set by your organisation";
 
 /// The settings an organisation may set: every one MailCraft has but the person's own state
 /// (what's open, folded, ordered or searched lately, and what names their accounts' folders).
-pub const ORG_SETTINGS: [&str; 83] = [
+pub const ORG_SETTINGS: [&str; 98] = [
     "updates",
     "readingPane",
     "conversations",
@@ -30,6 +30,7 @@ pub const ORG_SETTINGS: [&str; 83] = [
     "notesOrder",
     "tasksOrder",
     "tasksHideDone",
+    "tasksView",
     "calendarsSideBySide",
     "scheduleWorkHours",
     "calendarMonths",
@@ -44,6 +45,10 @@ pub const ORG_SETTINGS: [&str; 83] = [
     "folderDensity",
     "groups",
     "singleLine",
+    "categoryNames",
+    "categoryTint",
+    "stripedList",
+    "listColumns",
     "classicRibbon",
     "ribbonHidden",
     "openSendReceive",
@@ -55,9 +60,14 @@ pub const ORG_SETTINGS: [&str; 83] = [
     "confirmPermanentDelete",
     "notify",
     "notifyOther",
+    "notifySound",
     "spelling",
     "dictionary",
     "composeFont",
+    "composeSize",
+    "composeHtml",
+    "signatureLine",
+    "textSize",
     "closeToTray",
     "startInTray",
     "trayUnread",
@@ -71,6 +81,7 @@ pub const ORG_SETTINGS: [&str; 83] = [
     "replyWindow",
     "ctrlEnter",
     "undoSendSecs",
+    "saveDraftsMinutes",
     "startIn",
     "showFavorites",
     "tentativeInvites",
@@ -83,6 +94,7 @@ pub const ORG_SETTINGS: [&str; 83] = [
     "answeredReplies",
     "arrange",
     "reverseSort",
+    "rowActions",
     "workOffline",
     "todoBar",
     "followUp",
@@ -90,6 +102,7 @@ pub const ORG_SETTINGS: [&str; 83] = [
     "mailReminders",
     "quickSteps",
     "animations",
+    "remindersOnTop",
     "compactOnClose",
     "autoArchive",
     "searchFolders",
@@ -98,6 +111,8 @@ pub const ORG_SETTINGS: [&str; 83] = [
     "keepPhotoLocation",
     "cleanLinks",
     "autoPictures",
+    "allPictures",
+    "messageNotes",
     "checkRevocation",
     "senderAddresses",
     "externalTag",
@@ -134,6 +149,13 @@ impl Session {
     /// What of the profile applies, worked out again: once it's set, and as accounts come and
     /// go (their domains pick the profiles of several institutions).
     pub fn refresh_organisation(&mut self) {
+        self.refresh_effective();
+        // Its templates (issue #327), listed with the person's.
+        self.templates_changed();
+    }
+
+    /// [`Session::refresh_organisation`] but for the templates.
+    fn refresh_effective(&mut self) {
         if self.organisation.is_empty() {
             self.org = crate::policy::Effective::default();
             return;

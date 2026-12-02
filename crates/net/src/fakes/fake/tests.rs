@@ -79,6 +79,8 @@ fn full_sync_cycle() {
     let r = sync_folder(&mut c, &store, "a1", "INBOX", &opts).unwrap();
     assert!(!r.touched());
     assert!(!st.lock().unwrap().log.iter().any(|l| l.contains("FLAGS")), "{:?}", st.lock().unwrap().log);
+    // Nor a search for new mail, UIDNEXT the same (issue #357: a round trip per folder per sync).
+    assert!(!st.lock().unwrap().log.iter().any(|l| l.contains(":*")), "{:?}", st.lock().unwrap().log);
 
     // New mail, a flag change and a deletion on the server.
     {
@@ -415,7 +417,9 @@ fn mailbox_settings_over_imap_and_managesieve() {
     crate::fakes::fake_dav::looked_for_today(&store, "a1");
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
     pool.sieve_port = sieve_port;
-    let account = imap_account(imap_port, 1);
+    // An alias of its own (issue #330: its mail is answered too).
+    let alias = mailcraft_model::Identity { email: "hello@studio.example".into(), ..Default::default() };
+    let account = AccountConfig { identities: vec![alias], ..imap_account(imap_port, 1) };
     pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
     let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!(seen.iter().any(|e| matches!(e, Event::Quota { limit: 1_048_576, used, .. } if *used >= 1024)), "GETQUOTAROOT, in bytes");
@@ -426,6 +430,8 @@ fn mailbox_settings_over_imap_and_managesieve() {
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: away.clone() });
     until(&pool, "replies on", |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if *v == away));
     assert_eq!(sieve.lock().unwrap().active.as_deref(), Some(crate::sieve::SCRIPT));
+    let ours = sieve.lock().unwrap().scripts.iter().find(|(n, _)| n == crate::sieve::SCRIPT).map(|(_, s)| s.clone()).unwrap_or_default();
+    assert!(ours.contains(r#":addresses ["me@studio.example", "hello@studio.example"]"#), "{ours}");
 
     // Marking a folder read marks what isn't downloaded too (issue #197).
     st.lock().unwrap().add("Archive", "Unread old", &[]);
@@ -458,7 +464,7 @@ fn working_offline_keeps_drafts_and_mail_until_back() {
     pool.submit(Job::SaveDraft { account: "a1".into(), raw: draft, folder: "INBOX".into(), replaces: None });
     // Kept on this computer is kept: the message held for it can go (#53); then it's said where.
     until(&pool, "draft saved", |e| matches!(e, Event::DraftSaved { account, error: None, .. } if account == "a1"));
-    until(&pool, "draft kept", |e| matches!(e, Event::Notice { message, .. } if message.contains("kept on this computer")));
+    until(&pool, "draft kept", |e| matches!(e, Event::DraftNotice { message, .. } if message.contains("kept on this computer")));
     pool.submit(Job::Send {
         account: "a1".into(),
         id: 7,
@@ -482,6 +488,7 @@ fn working_offline_keeps_drafts_and_mail_until_back() {
 mod big_folder;
 mod counts;
 mod folder_ops;
+mod hanging_up;
 mod hostile;
 mod idle;
 mod replaying;

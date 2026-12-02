@@ -2,8 +2,10 @@
 //! MailCraft writes in `<exe dir>/MailCraftData`: the account list, the window's state, the log
 //! and the accounts' data files, so a copy on a USB stick leaves nothing in `%APPDATA%`,
 //! Documents or the system's keychain. Passwords and sign-ins are then held in memory only and
-//! asked for again at the next start, and new-mail notifications name neither sender nor subject
-//! (the system keeps them). The Windows portable zip ships with `portable.txt`; the MSI doesn't.
+//! asked for again at the next start, unless the user asks for one to be kept on this computer
+//! (issue #260, `platform/secrets/remembered.rs`), and new-mail notifications name neither
+//! sender nor subject (the system keeps them). The Windows portable zip ships with
+//! `portable.txt`; the MSI doesn't.
 //! The Craft apps share the scheme (PdfCraft's `portable.rs`, PhotoCraft's `app_dirs.rs`,
 //! craft-libs' `craft-settings`); on macOS the marker goes beside the `.app`, since writing
 //! inside a signed bundle breaks its signature.

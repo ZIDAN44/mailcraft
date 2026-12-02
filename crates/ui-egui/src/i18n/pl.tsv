@@ -164,7 +164,6 @@
 	Copy {n} messages	Kopiuj wiadomości: {n}
 	Move “{folder}” to	Przenieś „{folder}” do
 	Name	Nazwa
-	Names <addresses>, separated by ; or ,	Nazwy <adresy>, oddzielone ; lub ,
 	New category	Nowa kategoria
 	New category…	Nowa kategoria…
 	New folder	Nowy folder
@@ -190,7 +189,7 @@
 	Older	Starsze
 	On / off	Wł. / wył.
 	Open	Otwórz
-	Open as a PDF to print	Otwórz jako PDF do wydruku
+	Print, or open as a PDF to print from the viewer	Drukuj lub otwórz jako PDF, aby wydrukować z przeglądarki
 	Open in {app}	Otwórz w {app}
 	Open it in the Craft app for this kind of file	Otwórz w aplikacji Craft dla tego typu plików
 	Open with the system's app	Otwórz w aplikacji systemowej
@@ -280,7 +279,6 @@
 	Sep	wrz
 	Server settings	Ustawienia serwera
 	Servers: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})	Serwery: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})
-	Settings found: {source}	Znaleziono ustawienia: {source}
 	Show a desktop notification when new mail arrives	Pokazuj powiadomienie na pulpicie po nadejściu nowej poczty
 	Keep MailCraft running when its window is closed	Pozostaw MailCraft uruchomiony po zamknięciu okna
 	Start MailCraft in the notification area	Uruchamiaj MailCraft w obszarze powiadomień
@@ -313,18 +311,14 @@
 	Subject contains	Temat zawiera
 	Sun	niedz
 	Sunday	niedziela
-	Switch to dark mode	Przełącz na tryb ciemny
-	Switch to light mode	Przełącz na tryb jasny
 	System	System
 	Text	Tekst
 	Text or address	Tekst lub adres
 	The PDF couldn't be opened: {error}	Nie można otworzyć pliku PDF: {error}
-	The folder and everything in it will be moved to Deleted Items.	Folder wraz z całą zawartością zostanie przeniesiony do Kosza.
 	The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.	Folder, jego podfoldery i cała poczta w nich zostaną trwale usunięte. Tej operacji nie można cofnąć.
 	The link couldn't be opened: {error}	Nie można otworzyć łącza: {error}
 	The sign-in page couldn't be opened: {error}	Nie można otworzyć strony logowania: {error}
 	Theme	Motyw
-	Then	Wtedy
 	These {n} messages will be deleted for good. This can't be undone.	Te wiadomości ({n}) zostaną trwale usunięte. Tej operacji nie można cofnąć.
 	This folder	Ten folder
 	This message couldn't be downloaded: {error}	Nie można pobrać tej wiadomości: {error}
@@ -360,7 +354,6 @@
 	Wed	śr
 	Wednesday	środa
 	Welcome to MailCraft	Witamy w MailCraft
-	When mail	Gdy wiadomość
 	Without encryption your password travels in the clear. Use only for local test servers.	Bez szyfrowania hasło jest przesyłane otwartym tekstem. Używaj tylko w przypadku lokalnych serwerów testowych.
 	Work	Praca
 	Write your message…	Napisz wiadomość…
@@ -393,7 +386,7 @@
 	Server: {url} (JMAP)	Serwer: {url} (JMAP)
 	Open in new window	Otwórz w nowym oknie
 	{subject} – Message	{subject} – Wiadomość
-	About	Informacje
+	About	O programie
 	About MailCraft	MailCraft – informacje
 	Account information	Informacje o koncie
 	Account settings	Ustawienia konta
@@ -405,9 +398,12 @@
 	Checking with the server…	Sprawdzanie na serwerze…
 	Compact list	Lista kompaktowa
 	Single-line list	Lista jednowierszowa
+	Show category names in the list	Pokazuj nazwy kategorii na liście
+	Tint messages in their category's colour	Barw wiadomości kolorem ich kategorii
+	The first category's, when a message has several	Kolorem pierwszej kategorii, gdy wiadomość ma kilka
+	Shade every other message	Cieniuj co drugą wiadomość
 	One line a message: the sender, the subject and the time	Jeden wiersz na wiadomość: nadawca, temat i godzina
 	Don't send automatic replies	Nie wysyłaj odpowiedzi automatycznych
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	Każdy nadawca otrzymuje jedną odpowiedź dziennie, dopóki są one włączone. Są przechowywane na serwerze poczty, więc działają także przy wyłączonym komputerze.
 	Empty	Opróżnij
 	Empty Deleted Items…	Opróżnij Kosz…
 	Empty Junk Email…	Opróżnij folder Wiadomości-śmieci…
@@ -433,7 +429,6 @@
 	On from {from}	Włączone od {from}
 	On from {from} until {until}	Włączone od {from} do {until}
 	On until {until}	Włączone do {until}
-	Only between these days	Tylko w tych dniach
 	Pictures from the web load only when you ask. These senders' pictures always load:	Obrazy z internetu są ładowane tylko na Twoje żądanie. Obrazy od tych nadawców są ładowane zawsze:
 	Privacy	Prywatność
 	Reading	Czytanie
@@ -573,20 +568,17 @@
 	Center (Ctrl+E)	Wyśrodkuj (Ctrl+E)
 	Align right (Ctrl+R)	Wyrównaj do prawej (Ctrl+R)
 	Clear all formatting (Ctrl+Space)	Wyczyść całe formatowanie (Ctrl+Spacja)
-	Address Book	Książka adresowa
 	Ctrl+Shift+B	Ctrl+Shift+B
-	Attach File	Dołącz plik
 	Ctrl+K	Ctrl+K
 	Pictures	Obrazy
 	Address	Adres
 	Insert	Wstaw
 	Remove link	Usuń link
-	Select Names	Wybierz nazwy
+	Select names	Wybierz nazwy
 	Search	Wyszukaj
 	Name or address	Nazwa lub adres
 	All addresses	Wszystkie adresy
 	Contacts	Kontakty
-	Email Address	Adres e-mail
 	No one found.	Nie znaleziono nikogo.
 	To ->	Do ->
 	Cc ->	DW ->
@@ -615,6 +607,7 @@
 	POP and SMTP	POP i SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	Serwery: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})
 	Fonts	Czcionki
+	Spelling dictionaries	Słowniki pisowni
 	Data files	Pliki danych
 	Open folder	Otwórz folder
 	Move…	Przenieś…
@@ -636,7 +629,7 @@
 	Kept until deleted from Deleted Items	Przechowywana do usunięcia z Kosza
 	Kept for good	Przechowywana na stałe
 	Arrange by: {field}	Uporządkuj według: {field}
-	By {field} ⏷	Według: {field} ⏷
+	By {field}	Według: {field}
 	Reverse sort	Odwróć sortowanie
 	Show in groups	Pokaż w grupach
 	Size	Rozmiar
@@ -673,8 +666,7 @@
 	Folder pane	Okienko folderów
 	Minimize the folder pane	Minimalizuj okienko folderów
 	Show the folder pane	Pokaż okienko folderów
-	Save As	Zapisz jako
-	Save Attachments	Zapisz załączniki
+	Save attachments	Zapisz załączniki
 	Exit	Zakończ
 	High importance	Wysoka ważność
 	Low importance	Niska ważność
@@ -687,17 +679,14 @@
 	Run it now on the mail already in the Inbox	Uruchom ją teraz dla wiadomości w Skrzynce odbiorczej
 	Run on the mail already in the Inbox	Uruchom dla wiadomości w Skrzynce odbiorczej
 	More options	Więcej opcji
-	Save As…	Zapisz jako…
-	Save All Attachments…	Zapisz wszystkie załączniki…
+	Save all attachments…	Zapisz wszystkie załączniki…
 	This picture can't be shown.	Nie można wyświetlić tego obrazu.
-	Close Search	Zamknij wyszukiwanie
+	Close search	Zamknij wyszukiwanie
 	Look in	Szukaj w
 	Account	Konto
 	Account settings…	Ustawienia konta…
 	Delete all…	Usuń wszystko…
 	Delete all	Usuń wszystko
-	Delete everything in “{folder}”?	Usunąć całą zawartość folderu „{folder}”?
-	Every message in it will be moved to Deleted Items.	Wszystkie znajdujące się w nim wiadomości zostaną przeniesione do Kosza.
 	Find related	Znajdź powiązane
 	Messages in this conversation	Wiadomości w tej konwersacji
 	Messages from sender	Wiadomości od nadawcy
@@ -708,7 +697,7 @@
 	Messages	Wiadomości
 	Open file location	Otwórz lokalizację pliku
 	Properties…	Właściwości…
-	{folder} Properties	Właściwości: {folder}
+	{folder} properties	Właściwości: {folder}
 	Size on this computer	Rozmiar na tym komputerze
 	Quick print	Szybkie drukowanie
 	Always move to Focused	Zawsze przenoś do Priorytetowych
@@ -718,12 +707,6 @@
 	Mark complete	Oznacz jako ukończone
 	Clear flag	Wyczyść flagę
 	This week	W tym tygodniu
-	Follow up.	Monitoruj.
-	Follow up. Due today.	Monitoruj. Termin: dzisiaj.
-	Follow up. Due {date}.	Monitoruj. Termin: {date}.
-	Follow up. Overdue: it was due {date}.	Monitoruj. Po terminie: termin upłynął {date}.
-	Completed.	Ukończono.
-	Completed on {date}.	Ukończono {date}.
 	This message was sent with high importance.	Ta wiadomość została wysłana z wysoką ważnością.
 	This message was sent with low importance.	Ta wiadomość została wysłana z niską ważnością.
 	Delay delivery	Opóźnij dostarczenie
@@ -828,7 +811,6 @@
 	A message opened in its own window (double-click) is always marked as read.	Wiadomość otwarta w osobnym oknie (dwukrotnym kliknięciem) jest zawsze oznaczana jako przeczytana.
 	Mark messages as read in the reading pane	Oznaczaj wiadomości jako przeczytane w okienku odczytu
 	When I choose another message	Po wybraniu innej wiadomości
-	When it's shown, after	Po wyświetleniu, po upływie
 	seconds	s
 	Arrange by	Rozmieść według
 	Last changed	Ostatnia zmiana
@@ -845,8 +827,6 @@
 	Shown: click to hide it	Widoczny: kliknij, aby ukryć
 	Side by side	Obok siebie
 	Mail kept on this computer	Poczta przechowywana na tym komputerze
-	Of each folder, keep	Z każdego folderu przechowuj
-	Download in full for reading offline	Pobieraj w całości do czytania offline
 	New mail always comes in. Older mail past these stays on the server; the rest of each message is downloaded when it's opened.	Nowa poczta jest zawsze pobierana. Starsza poczta poza tym zakresem pozostaje na serwerze; pozostała część każdej wiadomości jest pobierana przy jej otwarciu.
 	the newest 1,000	najnowsze 1000
 	the newest 40	najnowsze 40
@@ -1000,9 +980,6 @@ date	December	grudnia
 	Sign in with	Logowanie za pomocą
 	NTLM (Secure Password Authentication)	NTLM (bezpieczne uwierzytelnianie hasłem)
 	No sign-in	Bez logowania
-	Its user name	Jego nazwa użytkownika
-	Its password	Jego hasło
-	Password (unchanged when empty)	Hasło (puste = bez zmian)
 	There's no folder to put the attachment in for another app	Brak folderu, w którym można umieścić załącznik dla innej aplikacji
 	Check for updates	Sprawdź aktualizacje
 	Checking…	Sprawdzanie…
@@ -1048,12 +1025,12 @@ date	December	grudnia
 	1 week	1 tydzień
 	{n} weeks	{n} tyg.
 	0 minutes before start	0 min przed rozpoczęciem
-	1 Reminder	1 przypomnienie
-	{n} Reminders	Przypomnienia: {n}
+	1 reminder	1 przypomnienie
+	{n} reminders	Przypomnienia: {n}
 	Click Snooze to be reminded again in:	Kliknij „Odłóż”, aby otrzymać ponowne przypomnienie za:
 	Dismiss	Odrzuć
-	Dismiss All	Odrzuć wszystkie
-	Open Item	Otwórz element
+	Dismiss all	Odrzuć wszystkie
+	Open item	Otwórz element
 	Overdue	Zaległe
 	Now	Teraz
 	In {n} minutes	Za {n} min
@@ -1124,10 +1101,10 @@ date	December	grudnia
 	Also being written:	Pisane są także:
 	Play animations	Odtwarzaj animacje
 	Hovers, selections and panes ease into place; off, everything changes at once	Wskazania, zaznaczenia i okienka zmieniają się płynnie; po wyłączeniu wszystko zmienia się od razu
-	Current Folder	Bieżący folder
+	Current folder	Bieżący folder
 	Subfolders	Podfoldery
-	Current Mailbox	Bieżąca skrzynka pocztowa
-	All Mailboxes	Wszystkie skrzynki pocztowe
+	Current mailbox	Bieżąca skrzynka pocztowa
+	All mailboxes	Wszystkie skrzynki pocztowe
 	Recent searches	Ostatnie wyszukiwania
 	Clear recent searches	Wyczyść ostatnie wyszukiwania
 	Advanced search	Wyszukiwanie zaawansowane
@@ -1244,9 +1221,7 @@ date	December	grudnia
 	Import the .p12 or .pfx file your certificate came in, or use one on a smart card.	Zaimportuj plik .p12 lub .pfx, w którym otrzymano certyfikat, albo użyj certyfikatu z karty inteligentnej.
 	Look in the Keychain	Szukaj w pęku kluczy
 	Looking…	Wyszukiwanie…
-	The card's PIN	Kod PIN karty
 	The key stays on the card; its PIN is kept in the system's keychain.	Klucz pozostaje na karcie; kod PIN jest przechowywany w systemowym pęku kluczy.
-	The module your card came with (OpenSC's reads most cards):	Moduł dostarczony z kartą (moduł OpenSC obsługuje większość kart):
 	Use	Użyj
 	no certificate with its key was found	nie znaleziono certyfikatu z kluczem
 	the PIN is wrong, or the card is locked	kod PIN jest nieprawidłowy lub karta jest zablokowana
@@ -1270,7 +1245,6 @@ date	December	grudnia
 	Use one from Windows…	Wybierz z systemu Windows…
 	Use one from the Keychain…	Wybierz z pęku kluczy…
 	the certificate is in another computer's certificate store	certyfikat jest w magazynie certyfikatów innego komputera
-	Or use one this computer has	Lub użyj certyfikatu z tego komputera
 	On a smart card, or kept by the system: the key stays where it is.	Na karcie inteligentnej lub przechowywany przez system: klucz pozostaje na miejscu.
 	Windows can't agree a key with this EC key (its provider may keep it for signing only)	System Windows nie może uzgodnić klucza z tym kluczem EC (jego dostawca może go przechowywać tylko do podpisywania)
 	the card has few PIN tries left, so MailCraft won't try it: give its PIN again (File › Info › Security › Use a smart card…)	na karcie zostało niewiele prób wprowadzenia kodu PIN, więc MailCraft nie będzie próbować: podaj ponownie kod PIN (Plik › Informacje › Zabezpieczenia › Użyj karty inteligentnej…)
@@ -1319,7 +1293,6 @@ date	December	grudnia
 	Looked for when the account syncs	Wyszukiwany podczas synchronizacji konta
 	MailCraft looks for your calendars and contacts on your mail provider's server. If it can't find them, give the addresses from your provider's help pages; leave one empty to keep looking for it.	MailCraft szuka kalendarzy i kontaktów na serwerze dostawcy poczty. Jeśli ich nie znajdzie, podaj adresy ze stron pomocy dostawcy; pozostaw pole puste, aby nadal go szukać.
 	No calendars were found at the address given: check it, and its sign-in	Pod podanym adresem nie znaleziono kalendarzy: sprawdź adres i dane logowania
-	Password (kept: type to change it)	Hasło (zapisane: wpisz, aby je zmienić)
 	Some providers want an app password for calendars: make one in your account's settings there.	Niektórzy dostawcy wymagają hasła do aplikacji dla kalendarzy: utwórz je w ustawieniach konta u dostawcy.
 	The calendar server has its own user name and password	Serwer kalendarza ma własną nazwę użytkownika i hasło
 	Your provider's calendar server wasn't found: give its address	Nie znaleziono serwera kalendarza dostawcy: podaj jego adres
@@ -1340,8 +1313,7 @@ date	December	grudnia
 	Appearance	Wygląd
 	Expand	Rozwiń
 	Collapse	Zwiń
-	Sent To	Wysłane do
-	Has Attachments	Z załącznikami
+	Sent to	Wysłane do
 	To:	Do:
 	Cc:	DW:
 	Accent colour	Kolor akcentu
@@ -1354,7 +1326,6 @@ date	December	grudnia
 	Only if your organisation's server refuses MailCraft: the name of a mail program it lets in.	Tylko jeśli serwer organizacji odrzuca MailCraft: nazwa programu pocztowego, który wpuszcza.
 	Only letters, digits, spaces and punctuation, up to 256 characters.	Tylko litery, cyfry, spacje i znaki interpunkcyjne, maksymalnie 256 znaków.
 	Orange	Pomarańczowy
-	Plain top bar	Zwykły górny pasek
 	Minimize	Minimalizuj
 	Maximize	Maksymalizuj
 	Restore	Przywróć
@@ -1370,6 +1341,9 @@ date	December	grudnia
 	The top bar in the panes' colours instead of the accent colour	Górny pasek w kolorach okienek zamiast koloru akcentu
 	Type a name to search your organisation's directory.	Wpisz nazwę, aby przeszukać katalog organizacji.
 	User-Agent (optional)	User-Agent (opcjonalnie)
+	Root folder path (optional)	Ścieżka folderu głównego (opcjonalnie)
+	Left empty: found by itself	Puste: znajdowany sam
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Tylko jeśli twoje foldery pokazują się w Skrzynce odbiorczej: folder, w którym serwer je trzyma, na przykład INBOX.
 	Violet	Fioletowy
 	Allow searching the directory…	Zezwól na przeszukiwanie katalogu…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft zapyta w przeglądarce; logowanie do poczty pozostanie bez zmian
@@ -1426,8 +1400,6 @@ date	December	grudnia
 	Default signatures for {email}	Domyślne podpisy dla {email}
 	New signature	Nowy podpis
 	No signatures yet	Brak podpisów
-	New messages:	Nowe wiadomości:
-	Replies/forwards:	Odpowiedzi/przekazania:
 	Another signature has that name.	Inny podpis ma już tę nazwę.
 	Add to the list	Dodaj do listy
 	All categories…	Wszystkie kategorie…
@@ -1476,7 +1448,6 @@ date	December	grudnia
 	Online meetings	Spotkania online
 	Join:	Dołącz:
 	Access code:	Kod dostępu:
-	Access code	Kod dostępu
 	Remove online meeting	Usuń spotkanie online
 	Add online meeting	Dodaj spotkanie online
 	Adds {room}: its link as the place, and how to join in the notes	Dodaje {room}: link jako miejsce, a w notatkach sposób dołączenia
@@ -1730,14 +1701,12 @@ date	December	grudnia
 	They come with their mail, or from a key file they gave you.	Przychodzą wraz z ich pocztą lub z otrzymanego od nich pliku klucza.
 	Import someone's key…	Importuj klucz innej osoby…
 	Import OpenPGP key	Importuj klucz OpenPGP
-	The passphrase {file} is locked with (none, if it has none):	Hasło chroniące {file} (puste, jeśli go nie ma):
 	Its secret part is kept in the system's keychain, not in MailCraft's files; the passphrase isn't kept.	Część prywatna jest przechowywana w systemowym magazynie kluczy, a nie w plikach MailCraft; hasło nie jest zapisywane.
 	this account has no OpenPGP key to decrypt it with (File › Info › Security)	to konto nie ma klucza OpenPGP, którym można by ją odszyfrować (Plik › Informacje › Zabezpieczenia)
 	it can't be decrypted with your OpenPGP key	nie można jej odszyfrować posiadanym kluczem OpenPGP
 	your OpenPGP keys are used by the MailCraft desktop app, not in the browser	klucze OpenPGP są używane przez aplikację komputerową MailCraft, a nie w przeglądarce
 	Not sent yet: this is a draft.	Jeszcze nie wysłano: to wersja robocza.
 	Show web pictures unless a message looks suspicious	Pokazuj obrazy z sieci, chyba że wiadomość wygląda podejrzanie
-	Pictures load as a message opens, when your mail server confirmed who sent it and it isn't in Junk. The server each picture is on can see your IP address and when you opened it. Tracking pictures stay blocked	Obrazy są ładowane przy otwieraniu wiadomości, gdy serwer poczty potwierdził nadawcę, a wiadomość nie jest w folderze Wiadomości-śmieci. Serwer, na którym jest dany obraz, widzi adres IP i czas otwarcia. Obrazy śledzące pozostają zablokowane
 	This message looks suspicious or its sender couldn't be confirmed, so its pictures stay hidden.	Ta wiadomość wygląda podejrzanie lub nie udało się potwierdzić jej nadawcy, więc jej obrazy pozostają ukryte.
 	These senders' pictures always load, even when a message looks suspicious:	Obrazy od tych nadawców są zawsze ładowane, nawet gdy wiadomość wygląda podejrzanie:
 	Open a mail file	Otwórz plik wiadomości
@@ -1789,7 +1758,6 @@ nth	fourth	czwarty
 nth	last	ostatni
 count	occurrences	wystąpieniach
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	Obrazy z internetu nie są tu wyświetlane. Po powrocie do kodu HTML bez wprowadzania tu zmian zostaną zachowane.
-	Messages on a light background	Wiadomości na jasnym tle
 	In the dark theme, messages keep the light page and colours they were written in	W ciemnym motywie wiadomości zachowują jasną stronę i kolory, w jakich zostały napisane
 	Show messages on a light background	Pokaż wiadomości na jasnym tle
 	Show messages on the dark background	Pokaż wiadomości na ciemnym tle
@@ -1843,12 +1811,10 @@ count	occurrences	wystąpieniach
 	On the server: {account}	Na serwerze: {account}
 	The server runs these on new mail, even while MailCraft is closed.	Serwer stosuje je do nowej poczty, nawet gdy MailCraft jest zamknięty.
 	Reading the rules on the server…	Odczytywanie reguł z serwera…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook przechowuje własną kopię tych reguł. Zmiana ich tutaj usunie tę kopię wraz z regułami Outlooka, które są wyłączone lub działają tylko na jego komputerze.
-	Change them here anyway	Mimo to zmień je tutaj
 	New rule on the server…	Nowa reguła na serwerze…
 	Made in another program: it can be turned on or off, moved or deleted here	Utworzona w innym programie: można ją tutaj włączyć lub wyłączyć, przenieść albo usunąć
 	The server can't run this rule as it is	Serwer nie może wykonać tej reguły w obecnej postaci
-	Undo Send	Cofnij wysyłanie
+	Undo send	Cofnij wysyłanie
 	A message you send waits this long in the Outbox, with Undo, before it goes.	Wysyłana wiadomość czeka tyle czasu w Skrzynce nadawczej, z możliwością cofnięcia, zanim zostanie wysłana.
 	Sending · {n} s	Wysyłanie · {n} s
 	Sending {count} messages · {n} s	Wysyłanie wiadomości: {count} · {n} s
@@ -1917,8 +1883,7 @@ count	occurrences	wystąpieniach
 	Show the archive file in the folder list	Pokazuj plik archiwum na liście folderów
 	For folders without settings of their own	Dla folderów bez własnych ustawień
 	Apply these settings to all folders now	Zastosuj teraz te ustawienia do wszystkich folderów
-	Folders with settings of their own follow these instead.	Foldery z własnymi ustawieniami będą stosować te ustawienia.
-	It's been {days} days: archive old mail now, as AutoArchive is set to?	Minęło dni: {days}. Zarchiwizować teraz starą pocztę zgodnie z ustawieniami autoarchiwizacji?
+	Folders with settings of their own follow these instead	Foldery z własnymi ustawieniami będą stosować te ustawienia
 	Archive now	Archiwizuj teraz
 	Off: old mail stays where it is until you clean it up.	Wyłączone: stara poczta pozostaje na miejscu do czasu ręcznego oczyszczenia.
 	Every {days} days, old mail is archived by each folder's settings.	Odstęp w dniach: {days}. Stara poczta jest archiwizowana według ustawień każdego folderu.
@@ -1983,7 +1948,7 @@ count	occurrences	wystąpieniach
 	Recorded in your calendar.	Zapisano w kalendarzu.
 	Record guests' answers to your meetings as they arrive	Zapisuj odpowiedzi gości na spotkania zaraz po ich nadejściu
 	One from someone not on the guest list, or to an earlier version, waits for Record the answer	Odpowiedź od osoby spoza listy gości lub dotycząca wcześniejszej wersji czeka na użycie przycisku „Zapisz odpowiedź”
-	Check Names	Sprawdź nazwy
+	Check names	Sprawdź nazwy
 	Ctrl+K in To, Cc or Bcc	Ctrl+K w polu Do, DW lub UDW
 	No one found for {names}	Nie znaleziono nikogo dla: {names}
 	Still looking up {names} in the directory	Trwa wyszukiwanie w katalogu: {names}
@@ -2213,3 +2178,221 @@ count	occurrences	wystąpieniach
 	New task list	Nowa lista zadań
 	Task list name	Nazwa listy zadań
 	New task list…	Nowa lista zadań…
+	Reminders over other apps' windows	Przypomnienia nad oknami innych aplikacji
+	The Reminders window comes up over the app you're working in, without taking the keyboard from it.	Okno przypomnień pojawia się nad aplikacją, w której pracujesz, nie odbierając jej klawiatury.
+	Above a message: its tracking pictures, links that report clicks, and text it hides from you	Nad wiadomością: jej obrazy śledzące, linki zgłaszające kliknięcia i tekst, który przed Tobą ukrywa
+	Ask	Pytaj
+	Notes about tracking and hidden text	Uwagi o śledzeniu i ukrytym tekście
+	Show web pictures	Pokazuj obrazy z internetu
+	This message is in Junk Email or its sender is blocked, so its pictures stay hidden.	Ta wiadomość jest w folderze Wiadomości-śmieci lub jej nadawca jest zablokowany, więc jej obrazy pozostają ukryte.
+	Unless suspicious	Chyba że podejrzana
+	Unless suspicious: when your mail server confirmed who sent a message. Always: every message but those in Junk and from blocked senders. The server each picture is on can see your IP address and when you opened it; tracking pictures stay blocked	Chyba że podejrzana: gdy serwer poczty potwierdził, kto wysłał wiadomość. Zawsze: każda wiadomość oprócz tych w folderze Wiadomości-śmieci i od zablokowanych nadawców. Serwer, na którym jest każdy obraz, widzi Twój adres IP i to, kiedy otwarto wiadomość; obrazy śledzące pozostają zablokowane
+	For mail to	Dla poczty do
+	Every account	Wszystkie konta
+	Mark as read in the reading pane	Oznaczaj jako przeczytane w okienku odczytu
+	Turned off for a folder it's in	Wyłączone dla folderu, w którym się znajduje
+	Not in {folders}: a folder's right-click menu turns it off and on.	Oprócz: {folders}. Menu kontekstowe folderu to wyłącza i włącza.
+	“{name}” deleted.	Usunięto „{name}”.
+	Writing	Pisanie
+	Privacy and safety	Prywatność i bezpieczeństwo
+	Find a setting	Znajdź ustawienie
+	No setting matches that.	Żadne ustawienie nie pasuje.
+	Search mail	Wyszukaj w poczcie
+	Old mail is being archived already: wait until that's done.	Stara poczta jest już archiwizowana: poczekaj, aż to się skończy.
+	no access	brak dostępu
+	already open	już otwarte
+	1 message moved to Deleted Items	Przeniesiono 1 wiadomość do Kosza
+	{n} messages moved to Deleted Items	Przeniesiono wiadomości do Kosza: {n}
+	“{folder}” moved to Deleted Items	Przeniesiono „{folder}” do Kosza
+	Found the server settings for {domain}.	Znaleziono ustawienia serwera dla {domain}.
+	Outgoing server's user name	Nazwa użytkownika serwera poczty wychodzącej
+	Outgoing server's password	Hasło serwera poczty wychodzącej
+	Saved: type to replace it	Zapisane: wpisz, aby zastąpić
+	Show the password	Pokaż hasło
+	Hide the password	Ukryj hasło
+	Purple	Fioletowy
+	Keyword on the server: {keyword}	Słowo kluczowe na serwerze: {keyword}
+	A rule files, flags or answers mail as it arrives. New rule… makes one.	Reguła porządkuje, oznacza flagą lub odpowiada na pocztę, gdy przychodzi. „Nowa reguła…” tworzy regułę.
+	Use this address	Użyj tego adresu
+	Not now	Nie teraz
+	AutoArchive is due: archive old mail now, as it's set to?	Pora na autoarchiwizację: zarchiwizować teraz starą pocztę zgodnie z ustawieniami?
+	Passphrase	Hasło klucza
+	Leave it empty if {file} has none.	Pozostaw puste, jeśli {file} go nie ma.
+	Card module	Moduł karty
+	Card PIN	PIN karty
+	The one your card came with. OpenSC's works with most cards.	Ten dołączony do karty. Moduł OpenSC działa z większością kart.
+	No email certificates were found in Windows' Personal store.	W magazynie Osobisty systemu Windows nie znaleziono certyfikatów poczty.
+	No email certificates were found in the Keychain.	W pęku kluczy nie znaleziono certyfikatów poczty.
+	Install the one your organisation or certificate authority gave you in Windows, or import its file under Security in File › Options.	Zainstaluj w systemie Windows certyfikat od organizacji lub urzędu certyfikacji albo zaimportuj jego plik w sekcji Zabezpieczenia w Plik › Opcje.
+	Add the one your organisation or certificate authority gave you to the Keychain, or import its file under Security in File › Options.	Dodaj do pęku kluczy certyfikat od organizacji lub urzędu certyfikacji albo zaimportuj jego plik w sekcji Zabezpieczenia w Plik › Opcje.
+	No certificate with its key was found on the card.	Na karcie nie znaleziono certyfikatu z kluczem.
+	Check the card is in its reader and the module is the one it came with.	Sprawdź, czy karta jest w czytniku, a moduł to ten dołączony do karty.
+	Choose the file old mail goes to, or to delete it.	Wybierz plik na starą pocztę albo wybierz jej usunięcie.
+	Find someone	Znajdź osobę
+	New messages	Nowe wiadomości
+	Replies and forwards	Odpowiedzi i przekazania
+	More formatting	Więcej formatowania
+	Follow up · Due today	Monitoruj · Termin: dzisiaj
+	Follow up · Due {date}	Monitoruj · Termin: {date}
+	Follow up · Overdue: it was due {date}	Monitoruj · Po terminie: termin upłynął {date}
+	Completed on {date}	Ukończono {date}
+	Add recipients	Dodaj adresatów
+	Add guests	Dodaj gości
+	Close the To-Do Bar	Zamknij pasek Do zrobienia
+	Take it off	Usuń
+	Name and work	Imię i praca
+	More	Więcej
+	Add email	Dodaj e-mail
+	Add phone	Dodaj telefon
+	Marked as read	Oznaczanie jako przeczytane
+	As soon as it's shown	Od razu po wyświetleniu
+	{n} seconds after it's shown	{n} s po wyświetleniu
+	Messages kept from each folder	Wiadomości przechowywane z każdego folderu
+	Messages downloaded in full to read offline	Wiadomości pobierane w całości do czytania offline
+	Keep messages light in the dark theme	Zostaw wiadomości jasne w ciemnym motywie
+	Top bar in the panes' colours	Górny pasek w kolorach okienek
+	Use a certificate on this computer	Użyj certyfikatu z tego komputera
+	How MailCraft works	Jak działa MailCraft
+	No rules yet: make one in Rules, on the Home tab.	Brak reguł: utwórz regułę w Regułach na karcie Narzędzia główne.
+	Open data file…	Otwórz plik danych…
+	Open message file…	Otwórz plik wiadomości…
+	Open on GitHub	Otwórz w GitHub
+	Outlook or MailCraft data file	Plik danych Outlook lub MailCraft
+	Saved message (.eml or .msg)	Zapisana wiadomość (.eml lub .msg)
+	Signing and encrypting mail: S/MIME certificates and OpenPGP keys	Podpisywanie i szyfrowanie poczty: certyfikaty S/MIME i klucze OpenPGP
+	Updates	Aktualizacje
+	Access code (optional)	Kod dostępu (opcjonalnie)
+	Add a meeting room	Dodaj pokój spotkań
+	Add a room	Dodaj pokój
+	Add room…	Dodaj pokój…
+	That isn't a meeting link: paste the room's https:// address.	To nie jest link do spotkania: wklej adres https:// pokoju.
+	That isn't a server's name, such as jitsi.example.org.	To nie jest nazwa serwera, np. jitsi.example.org.
+	Type an address (name@example.com) or a domain (@example.com).	Wpisz adres (nazwa@example.com) lub domenę (@example.com).
+	Activity	Aktywność
+	Mail isn't sent or received until you go online	Poczta nie jest wysyłana ani odbierana, dopóki nie przejdziesz w tryb online
+	Go online	Przejdź w tryb online
+	Couldn't connect	Nie udało się połączyć
+	It installs when you close MailCraft, or now as it restarts	Zainstaluje się po zamknięciu MailCraft lub teraz, przy ponownym uruchomieniu
+	Exporting {account} to {file}	Eksportowanie {account} do {file}
+	Deleting old mail	Usuwanie starej poczty
+	Archiving old mail to {file}	Archiwizowanie starej poczty w {file}
+	Making your mail searchable	Przygotowywanie poczty do wyszukiwania
+	{n} messages so far	Do tej pory wiadomości: {n}
+	Needs you	Wymaga uwagi
+	Recent	Ostatnie
+	Nothing's going on in the background	W tle nic się nie dzieje
+	Compose messages in HTML	Twórz wiadomości w formacie HTML
+	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	Wiadomości są wysyłane jako HTML nawet bez formatowania, więc podpis dodawany przez serwer poczty zachowuje formatowanie.
+	Put a line above signatures	Linia nad podpisami
+	Signatures start with the “-- ” line that tells mail programs where one begins.	Podpisy zaczynają się od wiersza „-- ”, po którym programy pocztowe poznają, gdzie zaczyna się podpis.
+	Play a sound	Odtwarzaj dźwięk
+	The system's new mail sound, which its sound settings can change	Dźwięk nowej poczty z systemu, który można zmienić w ustawieniach dźwięku
+	It says inside that it's from {claimed}, but no signature confirms that.	Wewnątrz podaje, że pochodzi od {claimed}, ale żaden podpis tego nie potwierdza.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	Jest pokazywana jako wiadomość z adresu, z którego przyjął ją serwer poczty. Uważaj na to, o co prosi.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Reguły wyłączone w Outlooku lub uruchamiane tylko na jego komputerze są we własnej kopii reguł Outlooka i nie są tu wyświetlane.
+	Change the rules on the server?	Zmienić reguły na serwerze?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook przechowuje własną kopię tych reguł. Zmiana ich tutaj usuwa tę kopię, a wraz z nią reguły, które Outlook ma wyłączone lub uruchamia tylko na swoim komputerze. Tego nie można cofnąć.
+	Change the rules	Zmień reguły
+	Expand group	Rozwiń grupę
+	Group of {n} people	Grupa: {n} osób
+	Don't answer	Nie odpowiadaj
+	Colour	Kolor
+	Next 7 days	Następne 7 dni
+	No category	Bez kategorii
+	{done} of {total} subtasks done	Ukończono {done} z {total} podzadań
+	Open the message	Otwórz wiadomość
+	Flag it in Sent Items to follow up: a reply to it marks it complete	Oznacz w folderze Wysłane do monitorowania: odpowiedź na wiadomość oznacza ją jako ukończoną
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Nie udało się odczytać poczty wysłanej do monitorowania: odpowiedź nie oznaczy jej jako ukończonej
+	Rooms…	Sale…
+	The meeting rooms and equipment your server lists	Sale konferencyjne i sprzęt udostępniane przez serwer
+	Finding rooms…	Wyszukiwanie sal…
+	Rooms can't be listed: {why}	Nie można wyświetlić sal: {why}
+	Your server lists no rooms	Serwer nie udostępnia żadnych sal
+	{name} (equipment)	{name} (sprzęt)
+	It's formatted on your server: changing its words here saves it as plain text.	Na serwerze ma formatowanie: zmiana jej treści tutaj zapisze ją jako zwykły tekst.
+	Only between these times	Tylko w tym przedziale czasu
+	the replies stop before they start	odpowiedzi kończą się, zanim się zaczną
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Każdy nadawca otrzymuje jedną odpowiedź, a nie po jednej na każdą wiadomość. Są przechowywane na serwerze poczty, więc działają także przy wyłączonym komputerze.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	Listy dyskusyjne, poczta masowa i wiadomości wysłane automatycznie nie dostają odpowiedzi.
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	Twoje inne filtry na serwerze („{name}”) też wysyłają automatyczną odpowiedź. Serwer wysyła jedną naraz: gdy obie są włączone, może nie wysłać żadnej i nie wykonać żadnej z Twoich reguł. Wyłącz jedną z nich.
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	Włączone, a Twoje inne filtry na serwerze („{name}”) też ją wysyłają: wyłącz jedną z nich
+	Automatic replies are on	Odpowiedzi automatyczne są włączone
+	Turn off	Wyłącz
+	{account}: until {when}	{account}: do {when}
+	Ended {when}	Zakończone {when}
+	DD/MM/YYYY	DD/MM/RRRR
+	MM/DD/YYYY	MM/DD/RRRR
+	DD.MM.YYYY	DD.MM.RRRR
+	YYYY.MM.DD	RRRR.MM.DD
+	From:	Od:
+	Sent:	Wysłano:
+	Subject:	Temat:
+	{n}% complete	Ukończono w {n}%
+	Sent to the printer	Wysłano do drukarki
+	It couldn't be printed: {error}	Nie udało się wydrukować: {error}
+	As shown	Tak jak widać
+	As a list	Jako lista
+	Importance	Ważność
+	Received	Odebrano
+	Reset column widths	Przywróć szerokość kolumn
+	{column}, sorted ascending	{column}, sortowanie rosnąco
+	{column}, sorted descending	{column}, sortowanie malejąco
+	Saved {time}	Zapisano {time}
+	Save drafts as you write	Zapisuj wersje robocze podczas pisania
+	A message being written is saved in Drafts this often while it changes	Pisana wiadomość jest zapisywana w Wersjach roboczych tak często, dopóki się zmienia
+	My templates	Moje szablony
+	No templates yet	Brak szablonów
+	New template…	Nowy szablon…
+	New template from the selection…	Nowy szablon z zaznaczenia…
+	Edit templates…	Edytuj szablony…
+	New template	Nowy szablon
+	Template	Szablon
+	Title	Tytuł
+	Another template has that title.	Inny szablon ma już ten tytuł.
+	Write the template's text, or paste it…	Wpisz tekst szablonu lub go wklej…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Formatowanie jak w wiadomości: pogrubienie, kolory, listy i łącza zostają, obrazy nie
+	Condition	Warunek
+	Action	Akcja
+	Remember on this computer	Zapamiętaj na tym komputerze
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	Przechowywane w systemowym magazynie kluczy tego komputera, nie w folderze MailCraft: na innym komputerze trzeba je podać ponownie.
+	Nickname	Pseudonim
+	Profession	Zawód
+	IM address	Adres komunikatora
+	Anniversary	Rocznica
+	Middle name	Drugie imię
+	Prefix	Przedrostek
+	Suffix	Przyrostek
+	Add name details	Dodaj szczegóły imienia
+	Add web page	Dodaj stronę internetową
+	Add IM address	Dodaj adres komunikatora
+	Web and IM	Strony i komunikatory
+	{key}, waiting for the next key	{key}, czekanie na następny klawisz
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Nie udało się odczytać twoich skrótów klawiaturowych z {file}, więc działają skróty MailCraft: {error}
+	Some keys in {file} were left out: {keys}	Niektóre klawisze w {file} zostały pominięte: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Spacja
+	Services	Usługi
+	Hide MailCraft	Ukryj MailCraft
+	Hide others	Ukryj pozostałe
+	Quit MailCraft	Zakończ MailCraft
+	Redo	Ponów
+	Move left	Przenieś w lewo
+	Move right	Przenieś w prawo
+	Reset column order	Przywróć kolejność kolumn
+	Checkboxes	Pola wyboru
+	Select this message	Zaznacz tę wiadomość
+	Select none	Odznacz wszystko
+	New data file	Nowy plik danych
+	New data file…	Nowy plik danych…
+	MailCraft data file	Plik danych MailCraft
+	MailCraft data file (.mailcraft)	Plik danych MailCraft (.mailcraft)
+	Make a data file	Utwórz plik danych
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Pusty plik danych na tym komputerze: osobna skrzynka bez serwera. Poczta przeniesiona lub skopiowana do niej jest przechowywana tutaj, poza serwerem.
+	Add picture…	Dodaj zdjęcie…
+	Change picture…	Zmień zdjęcie…
+	Remove picture	Usuń zdjęcie
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} nie może być zdjęciem kontaktu: to nie jest obraz, który MailCraft potrafi odczytać

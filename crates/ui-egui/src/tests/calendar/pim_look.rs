@@ -1,0 +1,191 @@
+//! People, Tasks, Notes and the event, task and contact forms as they read (audit C12 to C20):
+//! rows with room, one place for a filter, a note picked before it's written on, grouped fields,
+//! categories from a drop-down, the event form's details where they belong.
+
+use egui::accesskit::Role;
+
+use super::*;
+
+const SIZE: egui::Vec2 = egui::vec2(1280.0, 900.0);
+
+fn settled(name: &str, module: &str) -> (MailApp, egui::Context) {
+    let (mut a, _) = app(name);
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.session.prefs.animations = false;
+    frame(&ctx, &mut a, vec![]);
+    a.run("view.module", json!({"name": module}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    (a, ctx)
+}
+
+/// C12: a person's row in the side list has room for two lines (it was 40 points).
+#[test]
+fn peoples_rows_have_room() {
+    let (mut a, ctx) = settled("people-rows", "people");
+    let texts = drawn_text(&ctx, &mut a, SIZE);
+    let y = |name: &str| texts.iter().find(|d| d.text == name).map(|d| d.rect.top()).unwrap_or_else(|| panic!("{name}"));
+    assert!(y("Jun Watanabe") - y("Ana Lima") >= 52.0 + 20.0, "a row and a letter's heading apart");
+}
+
+/// Issue #324: a person's details show what the contact form has: the department with the job
+/// title and company, web pages as links with their kind, the IM address, the anniversary, the
+/// nickname and profession, each lined up with the rows above and saying what it is.
+#[test]
+fn a_persons_details_show_the_contact_forms_fields() {
+    let (mut a, ctx) = settled("people-details", "people");
+    let uid = "zoe@sample.mailcraft";
+    let more = json!({"uid": uid, "department": "Story", "nickname": "Zo", "profession": "Producer", "anniversary": "2010-06-05",
+        "webPages": [{"value": "https://zoe.example", "kind": "home"}], "ims": ["xmpp:zoe@chat.example"]});
+    a.session.run("contact.update", &more).unwrap();
+    a.ui.person = Some(uid.into());
+    frame(&ctx, &mut a, vec![]);
+    let texts = drawn_text(&ctx, &mut a, SIZE);
+    // The one in the details (the side list names the address too), the rightmost.
+    let at = |s: &str| {
+        texts.iter().filter(|d| d.text == s).map(|d| d.rect).max_by(|x, y| x.left().total_cmp(&y.left())).unwrap_or_else(|| panic!("{s} isn't drawn"))
+    };
+    at("Director · Story · Studio Lantern");
+    for (value, what) in [("https://zoe.example", "Home"), ("xmpp:zoe@chat.example", "IM address"), ("Zo", "Nickname"), ("Producer", "Profession")] {
+        let v = at(value);
+        // What it is, on its line after it (the ribbon has a Home too).
+        let said = texts.iter().any(|d| d.text == what && (d.rect.center().y - v.center().y).abs() < 4.0 && d.rect.left() > v.right());
+        assert!(said, "{what} after {value}");
+        assert!((v.left() - at("zoe@studio.example").left()).abs() < 1.0, "{value} lined up with the address");
+    }
+}
+
+/// C13: hiding what's done has one place, the side pane's Active tasks (a row across it); the
+/// ribbon's Hide completed is gone; a priority is drawn, not a "!".
+#[test]
+fn tasks_have_one_filter() {
+    let (mut a, ctx) = settled("tasks-filter", "tasks");
+    let texts = drawn_strings(&ctx, &mut a, SIZE);
+    assert!(!texts.iter().any(|t| t == "Hide completed" || t == "!"), "{texts:?}");
+    let rows = named(&ctx, &mut a, SIZE);
+    let active = rows.iter().find(|n| n.label.as_deref() == Some("Active tasks")).and_then(|n| n.rect).expect("Active tasks");
+    assert!(active.width() > 150.0, "across the side pane: {active:?}");
+    click_named(&ctx, &mut a, "Active tasks");
+    assert!(a.session.prefs.tasks_hide_done);
+}
+
+/// C14: a click picks a note (Delete and Color take it), a double click writes on it; the side
+/// pane is the strip alone.
+#[test]
+fn a_note_is_picked_then_written_on() {
+    let (mut a, ctx) = settled("notes-pick", "notes");
+    let texts = drawn_text(&ctx, &mut a, SIZE);
+    let note = texts.iter().find(|d| d.text.starts_with("Festival poster")).map(|d| d.rect.center()).expect("a note");
+    let off =
+        |ctx: &egui::Context, a: &mut MailApp| named(ctx, a, SIZE).iter().find(|n| n.label.as_deref() == Some("Delete")).is_none_or(|n| n.disabled);
+    assert!(off(&ctx, &mut a), "nothing picked");
+    click(&ctx, &mut a, note);
+    assert!(a.ui.note_picked.is_some() && a.ui.note_edit.is_none(), "picked, not written on");
+    assert!(!off(&ctx, &mut a), "Delete takes it");
+    click(&ctx, &mut a, note);
+    assert!(a.ui.note_edit.is_some(), "a double click writes on it");
+    assert!(!named(&ctx, &mut a, SIZE).iter().any(|n| n.label.as_deref() == Some("Show the folder pane")), "no pane to open");
+}
+
+/// C15 and C16: the contact form shows one email and "+ Add email" for another; a task's
+/// categories are picked from Categorize, not a row of pills.
+#[test]
+fn forms_ask_for_what_they_need() {
+    let (mut a, ctx) = settled("forms-ask", "people");
+    a.ui.dialog = Some(Dialog::new_contact());
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let texts = drawn_strings(&ctx, &mut a, SIZE);
+    assert!(texts.iter().any(|t| t == "Email") && !texts.iter().any(|t| t == "Email 2"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Name and work"), "in groups");
+    // Scrolled down to it, under the picture and the name's rows.
+    let (over, wheel) = (egui::pos2(640.0, 450.0), egui::vec2(0.0, -20.0));
+    for _ in 0..10 {
+        let e = Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: wheel,
+            modifiers: Modifiers::NONE,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+        };
+        frame(&ctx, &mut a, vec![Event::PointerMoved(over), e]);
+    }
+    for _ in 0..20 {
+        frame(&ctx, &mut a, vec![Event::PointerMoved(over)]);
+    }
+    click_named(&ctx, &mut a, "+ Add email");
+    frame(&ctx, &mut a, vec![]);
+    assert!(drawn_strings(&ctx, &mut a, SIZE).iter().any(|t| t == "Email 2"), "another, asked for");
+    a.run("view.module", json!({"name": "tasks"}));
+    a.ui.dialog = Some(Dialog::new_task(&a.session, None));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let texts = drawn_strings(&ctx, &mut a, SIZE);
+    assert!(texts.iter().any(|t| t == "Categorize") && !texts.iter().any(|t| t == "● Important"), "{texts:?}");
+}
+
+/// C20: All day sits on the Starts row, Private is a checkbox.
+#[test]
+fn the_event_forms_details_are_where_they_belong() {
+    let (mut a, ctx) = settled("event-details", "calendar");
+    a.ui.dialog = Some(Dialog::new_event(&a.session, None));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let texts = drawn_text(&ctx, &mut a, SIZE);
+    let y = |w: &str| texts.iter().find(|d| d.text == w).map(|d| d.rect.center().y).unwrap_or_else(|| panic!("{w}"));
+    // (The day view behind it has an "All day" of its own.)
+    let starts = y("Starts");
+    assert!(texts.iter().any(|d| d.text == "All day" && (d.rect.center().y - starts).abs() < 6.0), "on the Starts row");
+    let private = named(&ctx, &mut a, SIZE).into_iter().find(|n| n.label.as_deref() == Some("Private"));
+    assert!(private.is_some_and(|n| n.role == Role::CheckBox), "a checkbox");
+}
+
+/// In Arabic and Hebrew the event form's rows run from the right, as the dialog does: Starts at
+/// the right, its date left of it, the time left of that and All day after them; Reminder's choice
+/// left of its label. They ran from the left, as in English.
+#[test]
+fn the_event_forms_rows_run_from_the_right_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true), ("ar", true)] {
+        let (mut a, ctx) = settled(&format!("event-rtl-{lang}"), "calendar");
+        a.ui.language = lang.into();
+        let d = Dialog::new_event(&a.session, None);
+        let Dialog::Event(f) = &d else { panic!("an event's form") };
+        let (date, time) = (f.date.clone(), f.start.clone());
+        a.ui.dialog = Some(d);
+        for _ in 0..4 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let texts = drawn_text(&ctx, &mut a, SIZE);
+        // The form's own: the last drawn (the calendar behind it has an All day too), where its
+        // letters are (a right-to-left galley's rect starts at its right).
+        let at = |w: &str| {
+            texts
+                .iter()
+                .rev()
+                .find(|d| d.text == w)
+                .map(|d| d.ink)
+                .unwrap_or_else(|| panic!("{lang}: no {w:?} in {:?}", texts.iter().map(|d| d.text.as_str()).collect::<Vec<_>>()))
+        };
+        let row = [at(tl!("Starts")), at(&date), at(&time), at(tl!("All day"))];
+        for pair in row.windows(2) {
+            let after = if rtl { pair[1].max.x < pair[0].min.x } else { pair[1].min.x > pair[0].max.x };
+            assert!(after, "{lang}: {:?} after {:?}", pair[1], pair[0]);
+        }
+        // The label by the form's edge (its icon's room before it), as the title is; All day just
+        // after the time (it was at the row's far end).
+        let title = at(tl!("New event"));
+        let (label, time, all_day) = (row[0], row[2], row[3]);
+        let (inset, gap) =
+            if rtl { (title.max.x - label.max.x, time.min.x - all_day.max.x) } else { (label.min.x - title.min.x, all_day.min.x - time.max.x) };
+        assert!(inset < 40.0, "{lang}: the label {inset} from the edge: {label:?} {title:?}");
+        assert!(gap < 90.0, "{lang}: All day {gap} after the time: {all_day:?} {time:?}");
+        let (reminder, chosen) = (at(tl!("Reminder")), at(&crate::pim_dialogs::reminder_label(Some(15))));
+        assert_eq!(chosen.center().x < reminder.center().x, rtl, "{lang}: the reminder's choice after its label");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}

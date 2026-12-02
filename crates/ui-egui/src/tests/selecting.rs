@@ -356,7 +356,7 @@ fn a_heading_clicked_folds_its_mail_away() {
     assert_eq!(list_rows(&ctx, &mut a).len(), 0, "every message folded away");
     assert!(a.session.rows().iter().all(|r| !matches!(r, Row::Message { .. })));
     // The list's arrangement menu shows them all again.
-    click_named(&ctx, &mut a, "By Date ⏷");
+    click_named(&ctx, &mut a, "By Date");
     click_named(&ctx, &mut a, "Expand all groups");
     frame(&ctx, &mut a, vec![]);
     assert_eq!(a.session.rows().len(), rows);
@@ -394,4 +394,146 @@ fn a_rows_buttons_leave_the_selection_alone() {
     assert!(a.session.summary(&target).is_none(), "that message deleted");
     assert_eq!(a.session.selection, selected, "the selection stays");
     assert_eq!(a.session.reading.as_ref().map(|r| r.key.clone()), open, "so does the message open");
+}
+
+/// Mail by conversation, a conversation's older message open (picked in the reading pane's
+/// conversation, or opened from elsewhere): its conversation's row is the selected one. No row
+/// was, the conversation's row standing for its newest message.
+#[test]
+fn a_conversations_row_is_selected_while_one_of_its_messages_is_open() {
+    let (mut a, _) = app("conversation-row-selected");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.run("view.conversations", json!({}));
+    let thread = a.session.threads.iter().find(|t| t.messages.len() > 1).expect("the sample has a conversation").clone();
+    let mut keys: Vec<_> = thread.messages.iter().filter_map(|&i| a.session.list.get(i)).map(|m| (m.when(), m.key.clone())).collect();
+    keys.sort();
+    let oldest = keys.first().map(|(_, k)| k.clone()).unwrap();
+    a.run("list.open", json!({"key": oldest.to_id()}));
+    for _ in 0..3 {
+        let _ = named(&ctx, &mut a, egui::vec2(1280.0, 800.0));
+    }
+    let rows: Vec<Named> =
+        named(&ctx, &mut a, egui::vec2(1280.0, 800.0)).into_iter().filter(|n| n.role == Role::ListItem && n.rect.is_some()).collect();
+    let selected: Vec<_> = rows.iter().filter(|n| n.selected).filter_map(Named::name).collect();
+    let all: Vec<_> = rows.iter().map(|n| (n.name().unwrap_or("").chars().take(30).collect::<String>(), n.selected)).collect();
+    assert_eq!(selected.len(), 1, "one row selected, the conversation's: {selected:?} {all:?}");
+}
+
+/// An unread message is told by the bar at its row's start and its sender and subject in
+/// Semibold; its subject and time in the app colour too made four marks, and the list loud.
+#[test]
+fn unread_is_the_bar_and_semibold_not_colour() {
+    let (mut a, _) = app("unread-marks");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let unread = a.session.list.iter().find(|m| !m.flags.seen).cloned().expect("the sample has unread mail");
+    let size = egui::vec2(1280.0, 800.0);
+    let out = sized_frame(&ctx, &mut a, size, vec![]);
+    let accent = a.ui.tokens.accent;
+    let colour_of = |text: &str| {
+        out.shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Text(t) if t.galley.job.text == text => {
+                let own = t.galley.job.sections.first().map(|x| x.format.color).filter(|c| *c != egui::Color32::PLACEHOLDER);
+                Some(t.override_text_color.or(own).unwrap_or(t.fallback_color))
+            }
+            _ => None,
+        })
+    };
+    let subject = colour_of(&unread.subject).expect("its subject drawn");
+    assert_ne!(subject, accent, "the subject in the text's colour");
+    let time = crate::i18n::date(&mailcraft_engine::model::dates::list_time(unread.when(), &a.session.clock));
+    assert_ne!(colour_of(&time), Some(accent), "the time quiet");
+}
+
+/// The folder open is lit once in the folder pane: the Inbox, in Favorites and in its account,
+/// was lit in both. Picked in Favorites, its favourite is the one lit; in its account, that.
+#[test]
+fn the_folder_open_is_lit_once() {
+    let (mut a, _) = app("folder-lit-once");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = egui::vec2(1280.0, 800.0);
+    frame(&ctx, &mut a, vec![]);
+    let lit = |ctx: &egui::Context, a: &mut MailApp| {
+        named(ctx, a, size).into_iter().filter(|n| n.role == Role::TreeItem && n.selected).filter_map(|n| n.rect).collect::<Vec<_>>()
+    };
+    let inboxes: Vec<egui::Rect> = named(&ctx, &mut a, size)
+        .into_iter()
+        .filter(|n| n.role == Role::TreeItem && n.name().is_some_and(|l| l.starts_with("Inbox")))
+        .filter_map(|n| n.rect)
+        .collect();
+    assert_eq!(inboxes.len(), 2, "in Favorites and in its account");
+    for at in inboxes {
+        click(&ctx, &mut a, at.center());
+        frame(&ctx, &mut a, vec![]);
+        let now = lit(&ctx, &mut a);
+        assert_eq!(now.len(), 1, "lit once: {now:?}");
+        assert!((now[0].center().y - at.center().y).abs() < 1.0, "the one clicked");
+    }
+}
+
+/// Issue #348: the user's own keys, from `keymap.json` beside the account list as the window
+/// opens. J goes up instead of down, Ctrl+R taken away writes no reply, and G then I opens All
+/// Inboxes; in the search box G and I are typed, not run. The entry it can't use is said.
+#[test]
+fn keys_of_ones_own_run_their_commands() {
+    let dir = scratch("own-keys");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = r#"{"j": "list.prev", "ctrl+r": null, "g i": {"command": "folder.unified", "params": {"role": "inbox"}}, "q": "no.such"}"#;
+    std::fs::write(dir.join("keymap.json"), file).unwrap();
+    let store = scratch_store(Store::open(&dir).unwrap());
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let s = Session::open(Some(store), Clock::new(NOW, 0));
+    let mut a = MailApp::new(s, Box::new(NullBackend), Box::new(NullServices(NOW)));
+    assert!(a.session.notices.iter().any(|n| n.error && n.text.contains("keymap.json") && n.text.ends_with(": q")), "{:?}", a.session.notices);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![key(Key::Home, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![key(Key::ArrowDown, Modifiers::NONE), key(Key::ArrowDown, Modifiers::NONE)]);
+    let keys = a.session.row_keys();
+    assert_eq!(a.session.focus.as_ref(), Some(&keys[2]));
+    frame(&ctx, &mut a, vec![key(Key::J, Modifiers::NONE), key(Key::J, Modifiers::NONE)]);
+    assert_eq!(a.session.focus.as_ref(), Some(&keys[0]), "J went up, twice");
+    assert!(a.session.reading.is_some());
+    frame(&ctx, &mut a, vec![key(Key::R, Modifiers::COMMAND)]);
+    assert!(a.session.compose.is_none(), "Ctrl+R wrote a reply");
+    // Typed in the search box: not run.
+    frame(&ctx, &mut a, vec![key(Key::E, Modifiers::COMMAND)]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.search_focused);
+    for k in [Key::G, Key::I] {
+        frame(&ctx, &mut a, vec![key(k, Modifiers::NONE)]);
+    }
+    assert!(!matches!(a.session.view, mailcraft_engine::View::Unified { .. }), "run from the search box");
+    ctx.memory_mut(|m| m.stop_text_input());
+    frame(&ctx, &mut a, vec![]);
+    for k in [Key::G, Key::I] {
+        frame(&ctx, &mut a, vec![key(k, Modifiers::NONE)]);
+    }
+    assert!(matches!(a.session.view, mailcraft_engine::View::Unified { .. }), "{:?}", a.session.view);
+}
+
+/// A key of one's own with Shift on punctuation: `Ctrl+Shift+/` is pressed as the system sends
+/// it, the key typing `?` where `/` is (as SoundCraft found), and its command runs; Shift and
+/// a key that names a shortcut as typed keeps that one.
+#[test]
+fn a_shifted_punctuation_key_of_ones_own_runs() {
+    let dir = scratch("own-shifted-keys");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("keymap.json"), r#"{"ctrl+shift+/": "list.prev"}"#).unwrap();
+    let store = scratch_store(Store::open(&dir).unwrap());
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let s = Session::open(Some(store), Clock::new(NOW, 0));
+    let mut a = MailApp::new(s, Box::new(NullBackend), Box::new(NullServices(NOW)));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![key(Key::Home, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![key(Key::ArrowDown, Modifiers::NONE)]);
+    let keys = a.session.row_keys();
+    assert_eq!(a.session.focus.as_ref(), Some(&keys[1]));
+    let shifted = Modifiers::COMMAND | Modifiers::SHIFT;
+    let typed = Event::Key { key: Key::Questionmark, physical_key: Some(Key::Slash), pressed: true, repeat: false, modifiers: shifted };
+    frame(&ctx, &mut a, vec![typed]);
+    assert_eq!(a.session.focus.as_ref(), Some(&keys[0]), "Ctrl+Shift+/ went up");
 }

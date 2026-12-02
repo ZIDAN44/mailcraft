@@ -1,0 +1,169 @@
+//! Changes made here to a real Exchange Web Services server's calendar (grommunio in Docker;
+//! never a real account), run by hand, as `real_ews.rs`'s tests are:
+//!
+//! ```text
+//! bash .claude/skills/mailcraft-issues/reference/setup/grommunio.sh <password>
+//! MAILCRAFT_REAL_EWS="http://127.0.0.1:28080/EWS/Exchange.asmx ann@gro.test <password>" \
+//!   cargo test -p mailcraft-net real_ews_changes -- --ignored --nocapture --test-threads 1
+//! ```
+//!
+//! Each makes what it needs in the mailbox's calendar and deletes it again.
+
+use mailcraft_model::pim::{Pim, StoredEvent};
+
+use crate::ews::{Client, El, esc};
+
+/// `url user password` from the environment, or `None` (the test is skipped).
+fn server() -> Option<(String, String, String)> {
+    let v = std::env::var("MAILCRAFT_REAL_EWS").ok()?;
+    let mut parts = v.split_whitespace().map(str::to_string);
+    Some((parts.next()?, parts.next()?, parts.next()?))
+}
+
+fn id_of(doc: &El) -> Option<String> {
+    doc.find("ItemId")?.attr("Id").map(str::to_string)
+}
+
+/// A weekly series of six from Monday 7 December 2026, `subject`, with `attendees` (XML, none
+/// sent anything): its id.
+fn make_series(c: &Client, subject: &str, attendees: &str) -> String {
+    let made = c
+        .call(&format!(
+            "<m:CreateItem SendMeetingInvitations=\"SendToNone\"><m:SavedItemFolderId><t:DistinguishedFolderId Id=\"calendar\"/>\
+             </m:SavedItemFolderId><m:Items><t:CalendarItem><t:Subject>{}</t:Subject>\
+             <t:Start>2026-12-07T09:00:00Z</t:Start><t:End>2026-12-07T09:30:00Z</t:End>{attendees}\
+             <t:Recurrence><t:WeeklyRecurrence><t:Interval>1</t:Interval><t:DaysOfWeek>Monday</t:DaysOfWeek></t:WeeklyRecurrence>\
+             <t:NumberedRecurrence><t:StartDate>2026-12-07Z</t:StartDate><t:NumberOfOccurrences>6</t:NumberOfOccurrences></t:NumberedRecurrence>\
+             </t:Recurrence></t:CalendarItem></m:Items></m:CreateItem>",
+            esc(subject)
+        ))
+        .unwrap();
+    id_of(&made).expect("the series made")
+}
+
+fn delete(c: &Client, id: &str) {
+    let _ = c.call(&format!(
+        "<m:DeleteItem DeleteType=\"HardDelete\" SendMeetingCancellations=\"SendToNone\"><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:DeleteItem>",
+        esc(id)
+    ));
+}
+
+/// The parts of the event `subject` begins as a sync reads them.
+fn parts_of(c: &Client, subject: &str) -> Vec<StoredEvent> {
+    let sync = crate::ews_pim::sync(c, &Pim::default(), 1_792_000_000).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    sync.events.into_iter().filter(|e| e.event.summary.starts_with(subject)).collect()
+}
+
+/// Issue #312: a place set here on a series with a changed occurrence, and that occurrence
+/// changed here though it came with the series' rule. Every field went: the series' rule set
+/// again took its changed occurrences off it (grommunio, as Exchange, makes the series anew), and
+/// the rule set on the occurrence was refused ("Recurrence cannot be set on a single
+/// occurrence", `ErrorInvalidPropertySet`) at every sync. What changed goes alone now.
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_changes_go_as_what_changed() {
+    let Some((url, user, password)) = server() else {
+        eprintln!("MAILCRAFT_REAL_EWS not set: skipped");
+        return;
+    };
+    let c = Client::connect(&url, &user, &password, &user).unwrap();
+    let series = make_series(&c, "Series 312", "");
+    let moved = c.call_all(&format!(
+        "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\" SendMeetingInvitationsOrCancellations=\"SendToNone\"><m:ItemChanges>\
+         <t:ItemChange><t:OccurrenceItemId RecurringMasterId=\"{}\" InstanceIndex=\"2\"/><t:Updates>\
+         <t:SetItemField><t:FieldURI FieldURI=\"item:Subject\"/><t:CalendarItem><t:Subject>Series 312, moved</t:Subject></t:CalendarItem></t:SetItemField>\
+         <t:SetItemField><t:FieldURI FieldURI=\"calendar:Start\"/><t:CalendarItem><t:Start>2026-12-15T14:00:00Z</t:Start></t:CalendarItem></t:SetItemField>\
+         <t:SetItemField><t:FieldURI FieldURI=\"calendar:End\"/><t:CalendarItem><t:End>2026-12-15T14:30:00Z</t:End></t:CalendarItem></t:SetItemField>\
+         </t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>",
+        esc(&series)
+    ));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        moved.unwrap();
+        let mut parts = parts_of(&c, "Series 312");
+        assert_eq!(parts.len(), 2, "the series and its moved occurrence");
+        let rule = parts.iter().find(|p| p.event.recurrence_id.is_none()).and_then(|p| p.event.rrule.clone());
+        for p in &mut parts {
+            if p.event.recurrence_id.is_some() {
+                p.event.summary = "Series 312, moved again".into();
+                p.event.rrule = rule.clone();
+            } else {
+                p.event.location = "Room 2".into();
+            }
+            p.dirty = true;
+        }
+        let sync = crate::ews_pim::sync(&c, &Pim { events: parts, ..Default::default() }, 1_792_000_100).unwrap();
+        assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+        assert_eq!(sync.pushed_events.len(), 2);
+        let after = parts_of(&c, "Series 312");
+        for e in &after {
+            eprintln!("{:?} {:?} {:?}", e.event.summary, e.event.recurrence_id, e.event.location);
+        }
+        let master = after.iter().find(|e| e.event.recurrence_id.is_none()).expect("the series");
+        assert_eq!(master.event.location, "Room 2");
+        let moved = after.iter().find(|e| e.event.recurrence_id.is_some()).expect("its changed occurrence kept");
+        assert_eq!(moved.event.summary, "Series 312, moved again");
+    }));
+    delete(&c, &series);
+    if let Err(e) = result {
+        std::panic::resume_unwind(e);
+    }
+}
+
+/// One occurrence of a series deleted here (taken out of its copy here) is deleted on the
+/// server, by its series and number: it came back with the next sync.
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_an_occurrence_deleted_here_stays_deleted() {
+    let Some((url, user, password)) = server() else {
+        eprintln!("MAILCRAFT_REAL_EWS not set: skipped");
+        return;
+    };
+    let c = Client::connect(&url, &user, &password, &user).unwrap();
+    let series = make_series(&c, "Series one gone", "");
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let third = mailcraft_jmap::utc_date("2026-12-21T09:00:00Z").unwrap();
+        let mut parts = parts_of(&c, "Series one gone");
+        let [master] = &mut parts[..] else { panic!("{parts:?}") };
+        master.event.exdates.push(third);
+        master.dirty = true;
+        let sync = crate::ews_pim::sync(&c, &Pim { events: parts, ..Default::default() }, 1_792_000_100).unwrap();
+        assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+        let after = parts_of(&c, "Series one gone");
+        let [master] = &after[..] else { panic!("{after:?}") };
+        eprintln!("taken out: {:?}", master.event.exdates);
+        assert_eq!(master.event.exdates, [third]);
+    }));
+    delete(&c, &series);
+    if let Err(e) = result {
+        std::panic::resume_unwind(e);
+    }
+}
+
+/// Issue #144: a meeting the user organizes, with them on its guest list (as Outlook lists the
+/// organizer), comes accepted for them: grommunio gives that place no answer at all, and it was
+/// drawn as one waiting for their answer ("No answer yet", tentative), though the meeting is
+/// theirs.
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_the_organizers_own_meeting_is_accepted() {
+    let Some((url, user, password)) = server() else {
+        eprintln!("MAILCRAFT_REAL_EWS not set: skipped");
+        return;
+    };
+    let c = Client::connect(&url, &user, &password, &user).unwrap();
+    let guest = |email: &str| format!("<t:Attendee><t:Mailbox><t:EmailAddress>{}</t:EmailAddress></t:Mailbox></t:Attendee>", esc(email));
+    let series =
+        make_series(&c, "Series 144", &format!("<t:RequiredAttendees>{}{}</t:RequiredAttendees>", guest(&user), guest("someone@example.org")));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let parts = parts_of(&c, "Series 144");
+        let [series] = &parts[..] else { panic!("{parts:?}") };
+        let answers: Vec<(String, &str)> = series.event.attendees.iter().map(|a| (a.email.to_ascii_lowercase(), a.partstat.as_str())).collect();
+        eprintln!("{answers:?}, organizer {:?}", series.event.organizer.as_ref().map(|o| &o.email));
+        assert_eq!(answers, [(user.to_ascii_lowercase(), "ACCEPTED"), ("someone@example.org".into(), "NEEDS-ACTION")]);
+    }));
+    delete(&c, &series);
+    if let Err(e) = result {
+        std::panic::resume_unwind(e);
+    }
+}

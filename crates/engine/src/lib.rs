@@ -25,27 +25,33 @@ use serde_json::Value;
 pub use mailcraft_mime as mime;
 pub use mailcraft_model as model;
 pub use mailcraft_pgp as pgp;
+/// The paper PDFs are laid out on ([`Session::print_paper`]).
+pub use mailcraft_print::Paper;
+/// A title cut to a narrow box at whole words: the Schedule view's and the printed calendar's.
+pub use mailcraft_print::whole_words;
 pub use mailcraft_smime as smime;
 pub use mailcraft_store as store;
 pub use session::camel as setting_key;
 pub use session::{
-    ACCENTS, ARRANGE_HEADINGS, AccountState, AgeUnit, ArchiveRule, Arrange, AutoArchive, BY_ORGANISATION, BodyWork, CardSearch, Changes, Compacting,
-    Compaction, Compose, CtrlEnter, DETAILS, Drafted, Filed, FolderArchive, FolderDensity, FolderRef, IDLE_AFTER_S, ImportState, Imports, IndexPass,
-    KeySource, KnownCert, KnownKey, ListFilter, Lock, MoveTarget, NORMAL_TEXT, NotesOrder, Notice, ORG_SETTINGS, PANICS_CAUGHT, PGP_DOC,
-    PINNED_HEADING, PaneSection, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread, PgpSettings, Picture, Prefs,
-    PreparedBody, Quote, ROW_ACTIONS_MAX, Reach, Reactions, ReadInPane, Reading, ReadingPane, RevocationCheck, Row, RowAction, SMIME_DOC,
-    SOURCE_SHOWN, Scheme, Seal, SearchProgress, SearchScope, SearchStats, SearchWork, Security, SendBlock, SendCheck, SendReceive, SenderAddresses,
-    SenderMarks, ServerSearch, Session, SignedBy, SmimeSettings, SourceView, StartIn, TEXT_SIZE_RANGE, TEXT_SIZES, TransferRow, TrustedCertificate,
-    UNDO_SEND_MAX, UndoHold, UpdateCheck, VacationState, View, accent_code, accent_rgb,
+    ACCENTS, ARRANGE_HEADINGS, AccountState, AgeUnit, ArchiveRule, Arrange, AutoArchive, BY_ORGANISATION, BodyWork, COLUMN_WIDTH, CardSearch,
+    Changes, Compacting, Compaction, Compose, CtrlEnter, DETAILS, Drafted, Filed, FolderArchive, FolderDensity, FolderRef, IDLE_AFTER_S, ImportState,
+    Imports, IndexPass, KeySource, KnownCert, KnownKey, ListColumn, ListColumns, ListFilter, Lock, MoveTarget, NO_HELD_KEYS, NORMAL_TEXT, NotesOrder,
+    Notice, ORG_SETTINGS, PANICS_CAUGHT, PGP_DOC, PINNED_HEADING, PaneSection, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer,
+    PersonThread, PgpSettings, Picture, Prefs, PreparedBody, PrintTypeface, Quote, ROW_ACTIONS_MAX, Reach, Reactions, ReadInPane, Reading,
+    ReadingPane, RevocationCheck, Row, RowAction, SAVE_DRAFTS_MAX, SMIME_DOC, SOURCE_SHOWN, Scheme, Seal, SearchProgress, SearchScope, SearchStats,
+    SearchWork, Security, SendBlock, SendCheck, SendReceive, SenderAddresses, SenderMarks, SentFollowUp, ServerSearch, Session, SignedBy,
+    SmimeSettings, SourceView, StartIn, TEMPLATE_TITLE_MAX, TEXT_SIZE_RANGE, TEXT_SIZES, Template, TransferRow, TrustedCertificate, UNDO_SEND_MAX,
+    UndoHold, UpdateCheck, VacationState, View, accent_code, accent_rgb, card_photo,
     invite::{
-        AnsweredInvites, Fit, Invite, InviteDay, InviteProblem, MailWords, PrintWords, Route, WaitingInvite, forwarding_allowed, proposals_allowed,
+        AnsweredInvites, Fit, Invite, InviteDay, InviteProblem, MailWords, PRINT_WORDS, PrintWords, Route, WaitingInvite, forwarding_allowed,
+        proposals_allowed,
     },
     junk::{JunkList, junk_entry},
     newer_release, parse_key,
     pim::{
-        ACCOUNT_COLOR, AgendaItem, CalMode, DueReminder, EVENT_HITS_MAX, EventHit, EventWhen, FREE_LENGTHS, FreeBusyState, GuestTimes, ListedTask,
-        LocalEvents, Module, NoteRef, Person, TASKS_CALENDAR, TODO_BAR_SPLIT, TODO_BAR_WIDTH, TaskRef, TasksOrder, TodoBar, TodoGroup, TodoItem,
-        TodoWhat, parse_local,
+        AgendaItem, CALENDAR_COLORS, CalColor, CalMode, DueReminder, EVENT_HITS_MAX, EventHit, EventWhen, FREE_LENGTHS, FreeBusyState, GuestTimes,
+        ListedTask, LocalEvents, Module, NoteRef, Person, RoomsState, SUBTASK_DEPTH_MAX, TASKS_CALENDAR, TODO_BAR_SPLIT, TODO_BAR_WIDTH, TaskHeading,
+        TaskLine, TaskRef, TasksOrder, TasksView, TodoBar, TodoGroup, TodoItem, TodoWhat, parse_local, side_by_side,
     },
     quick_steps::QuickStep,
     search_folders::SearchFolder,

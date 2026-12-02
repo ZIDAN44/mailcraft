@@ -158,14 +158,14 @@ impl Batch {
             match self.step(&shared) {
                 Step::Made => {
                     shared.stats.wakes.fetch_add(1, Ordering::Relaxed);
-                    ctx.request_repaint();
+                    crate::wake(&ctx);
                 }
                 Step::Read => {}
                 Step::Full => shared.wait_for_room(&self.cancelled),
                 Step::Ended => break,
             }
         }
-        ctx.request_repaint();
+        crate::wake(&ctx);
     }
 
     fn failed(&self, index: usize, want: Want) -> Done {

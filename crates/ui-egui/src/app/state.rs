@@ -56,6 +56,9 @@ pub struct UiState {
     pub graphics_lost: bool,
     /// How the frames run under the guard went ([`MailApp::frame_part_ended`]).
     pub(crate) frame_guard: app::frame::FrameGuard,
+    /// The window state its windows of their own lock, each in its own pass (issue #287).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) passes: app::windows::Passes,
     pub close_now: bool,
     /// When the close was last decided (the input's time): [`MailApp::logic`] decides it, and
     /// `ui` in the same pass doesn't again.
@@ -177,6 +180,13 @@ pub struct UiState {
     /// when there are too many).
     pub(crate) web_pictures: reading::FrameLru<String, Option<egui::TextureHandle>, { reading::WEB_PICTURES }>,
     pub toast: Option<(String, bool, f64)>,
+    /// The words spelling takes as right: the dictionary's and the names', made again when the
+    /// contacts, the accounts' names or the dictionary change (by the key with them).
+    pub(crate) spelling_words: (Option<(u64, usize, usize)>, std::collections::BTreeSet<String>),
+    /// The notice said with Undo, and what it undoes: the notices' count once it was given, and
+    /// the change it undoes, by how many were remembered then and how many could be undone (its
+    /// Undo shows while that's still the last).
+    pub(crate) toast_undo: Option<(usize, u64, usize)>,
     pub(crate) seen_notices: usize,
     pub(crate) scroll_to_focus: bool,
     /// When the list's focus last moved by the keyboard: the row it's on takes the keyboard once
@@ -198,6 +208,10 @@ pub struct UiState {
     pub(crate) backstage_typing: bool,
     /// How many message rows the list shows at once: a page, for Page Up and Page Down.
     pub(crate) list_page: u64,
+    /// The user's own keyboard shortcuts (`keymap.json`, issue #348).
+    pub(crate) keymap: super::keys::keymap::Keymap,
+    /// The first of two of the user's keys, pressed: it, and when (the input's time).
+    pub(crate) second_key: Option<(String, f64)>,
     /// A message source's window to bring to the front (asked for again while open).
     pub(crate) raise_source: Option<MessageKey>,
     /// The message sources shown as their header only (by key).
@@ -244,8 +258,10 @@ pub struct UiState {
     pub language: String,
     /// The fonts installed, kept to add a CJK fallback later (and for PDF thumbnails).
     pub(crate) fonts: thumbs::Fonts,
-    /// A fallback font for Arabic and Hebrew (when the main font hasn't them).
-    pub(crate) rtl_font: Option<Vec<u8>>,
+    /// The interface's font as installed, its weights too (installed again with a CJK fallback).
+    pub(crate) ui_font: crate::theme::UiFont,
+    /// A fallback font for Arabic and Hebrew, Regular and Bold (when the main font hasn't them).
+    pub(crate) rtl_font: Option<crate::theme::RtlFont>,
     /// The language whose CJK font is loaded.
     pub(crate) cjk_loaded: Option<&'static str>,
     /// The language the meeting mail is written in (`i18n::mail_words`, issue #235).
@@ -289,6 +305,10 @@ pub struct UiState {
     pub(crate) people_book: Option<(String, String)>,
     /// The message list's rows and where each starts, kept while the list stays the same.
     pub(crate) list_rows: Option<list::ListRows>,
+    /// The single-line list's column border being dragged (issue #345).
+    pub(crate) column_drag: Option<list::ColumnDrag>,
+    /// The single-line list's column being moved by its name (issue #358).
+    pub(crate) column_move: Option<mailcraft_engine::ListColumn>,
     /// How People lays contacts out (Outlook's Change View).
     pub people_view: people::PeopleView,
     /// The People list's columns and sort.
@@ -303,6 +323,8 @@ pub struct UiState {
     /// the keyboard to give its text box.
     pub(crate) notes_query: String,
     pub(crate) note_edit: Option<(String, String)>,
+    /// The note picked (a click), for the ribbon's Delete and Color; a double click writes on it.
+    pub(crate) note_picked: Option<String>,
     pub(crate) note_focus: bool,
     /// Tasks: the search, and the task picked (uid).
     pub(crate) tasks_query: String,
@@ -318,8 +340,11 @@ pub struct UiState {
     /// appointments' share of the height (issue #196); kept once it's let go.
     pub(crate) todo_split: Option<f32>,
     pub(crate) task: Option<String>,
+    /// The system's paper has been asked for ([`crate::Services::paper`]), once, as the first
+    /// PDF is made.
+    pub(crate) paper_asked: bool,
     /// The person whose card is shown (uid).
-    pub(crate) person: Option<String>,
+    pub person: Option<String>,
     /// What People, Tasks and Notes list, as last made (see `shown`).
     pub(crate) shown: shown::Shown,
     /// The invitation in the open message, worked out once per message and calendar change, with
@@ -333,8 +358,10 @@ pub struct UiState {
     pub(crate) opened_files: HashMap<PathBuf, String>,
     /// The platform can drag files out.
     pub(crate) can_drag_out: bool,
-    /// The account whose import's details are shown, beside the status bar.
+    /// The account whose import's details are shown, in the Activity panel.
     pub(crate) import_details: Option<String>,
+    /// The Activity button and panel, and the bar over the panes.
+    pub(crate) activity: super::chrome::activity::ActivityUi,
     /// Send / Receive's progress window.
     pub(crate) send_receive: super::chrome::send_receive::SendReceiveUi,
 }

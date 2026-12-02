@@ -347,7 +347,7 @@ fn a_compaction_sets_the_baseline() {
     let file = t.join("Files").join("zoe@studio.example.mailcraft");
     {
         let mut db = redb::Database::create(&file).unwrap();
-        db.compact().unwrap();
+        db.compact(super::super::shrink::COMPACTION).unwrap();
     }
     let s = Store::open_packed(t.join("app"), t.join("Files")).unwrap();
     let before = s.data_file_health("a1").unwrap().unwrap();

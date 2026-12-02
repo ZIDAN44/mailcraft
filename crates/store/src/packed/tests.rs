@@ -1,4 +1,5 @@
 use mailcraft_model::{AccountConfig, Flags, MessageKey, Summary};
+use redb::ReadableTable;
 
 use crate::Store;
 use crate::tests::process::{child, command, retry_while_held};

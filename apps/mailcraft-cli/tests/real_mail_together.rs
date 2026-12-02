@@ -16,6 +16,18 @@
 #[path = "support/servers.rs"]
 mod servers;
 
+/// A message flagged to follow up while it's written (issue #297), until someone replies.
+#[path = "real_mail_together/follow_up.rs"]
+mod follow_up;
+
+/// Drafts saved again while offline, and saved on their own while written (issue #327).
+#[path = "real_mail_together/drafts.rs"]
+mod drafts;
+
+/// Files saved byte for byte, a footer after one or not (issue #260).
+#[path = "real_mail_together/files.rs"]
+mod files;
+
 use std::time::{Duration, Instant};
 
 use mailcraft_engine::Session;

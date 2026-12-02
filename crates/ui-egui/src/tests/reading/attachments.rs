@@ -331,7 +331,7 @@ fn selected_attachments_drag_out_together() {
 
 /// Services that remember the files handed to their app.
 #[cfg(windows)]
-pub(super) struct Opens(pub(super) std::rc::Rc<std::cell::RefCell<Vec<std::path::PathBuf>>>);
+pub(super) struct Opens(pub(super) crate::tests::Shared<Vec<std::path::PathBuf>>);
 
 #[cfg(windows)]
 impl crate::Services for Opens {
@@ -353,7 +353,7 @@ impl crate::Services for Opens {
 fn an_attachment_its_app_still_has_open_opens_again() {
     use std::os::windows::fs::OpenOptionsExt;
     let (mut a, _) = app("attach-open-held");
-    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let opened = crate::tests::Shared::new(Vec::new());
     a.services = Box::new(Opens(opened.clone()));
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
@@ -394,7 +394,7 @@ fn an_attachment_its_app_still_has_open_opens_again() {
 fn a_note_s_file_its_app_still_has_open_opens_again() {
     use std::os::windows::fs::OpenOptionsExt;
     let (mut a, _) = app("note-file-open-held");
-    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let opened = crate::tests::Shared::new(Vec::new());
     a.services = Box::new(Opens(opened.clone()));
     a.run("view.module", json!({"name": "notes"}));
     let uid = a.session.notes("")[0].note.uid.clone();
@@ -411,4 +411,72 @@ fn a_note_s_file_its_app_still_has_open_opens_again() {
     assert!(a.session.notices.iter().all(|n| !n.error), "{:?}", a.session.notices);
     assert_eq!(*opened.borrow(), [first.clone(), first], "the same file, opened again");
     drop(held);
+}
+
+/// Audit D24: an attachment's text preview has Open beside Close, as a picture's has; an attached
+/// message's text reads in the body's font (it was monospace, a file's stays so).
+#[test]
+fn a_text_preview_opens_its_file_and_reads_a_message_in_the_bodys_font() {
+    let (mut a, _) = app("attachment-preview-open");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let k = a.session.list.iter().find(|m| m.subject.starts_with("Your proof")).map(|m| m.key.clone()).unwrap();
+    a.run("list.open", json!({"key": k.to_id()}));
+    frame(&ctx, &mut a, vec![]);
+    a.act(crate::Action::Run("attachment.preview", json!({"index": 0})));
+    assert!(matches!(&a.ui.dialog, Some(Dialog::Preview { open: Some((key, 0)), .. }) if *key == k), "{:?}", a.ui.dialog.is_some());
+    let size = egui::vec2(1280.0, 800.0);
+    for _ in 0..3 {
+        let _ = drawn_text(&ctx, &mut a, size);
+    }
+    assert!(named(&ctx, &mut a, size).iter().any(|n| n.label.as_deref() == Some("Open")), "Open beside Close");
+    // A message's text, proportional; a file's, monospace.
+    let family = |ctx: &egui::Context, a: &mut MailApp, header: Vec<(String, String)>| {
+        a.ui.dialog = Some(Dialog::Preview { title: "x".into(), header, text: "Are you at your desk?".into(), warning: None, open: None });
+        let _ = sized_frame(ctx, a, size, vec![]);
+        let out = sized_frame(ctx, a, size, vec![]);
+        out.shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Text(t) if t.galley.job.text == "Are you at your desk?" => {
+                t.galley.job.sections.first().map(|s| s.format.font_id.family.clone())
+            }
+            _ => None,
+        })
+    };
+    assert_eq!(family(&ctx, &mut a, vec![("From".into(), "Zoe".into())]), Some(egui::FontFamily::Proportional), "a message");
+    assert_eq!(family(&ctx, &mut a, vec![]), Some(egui::FontFamily::Monospace), "a file");
+}
+
+/// In Arabic and Hebrew a message's attachments run from the right, as the reading pane does:
+/// the first file at the right, each chip's name at its right and its ▾ at its left. They ran
+/// from the pane's left, as in English.
+#[test]
+fn attachments_run_from_the_right_in_arabic() {
+    for (lang, rtl) in [("en", false), ("ar", true)] {
+        let (mut a, _) = app(&format!("attach-rtl-{lang}"));
+        a.ui.language = lang.into();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        frame(&ctx, &mut a, vec![]);
+        let k = a.session.list.iter().find(|m| m.subject.contains("festival poster")).map(|m| m.key.clone()).unwrap();
+        a.run("list.open", json!({"key": k.to_id()}));
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let size = egui::vec2(1280.0, 800.0);
+        let texts = drawn_text(&ctx, &mut a, size);
+        let name = |n: &str| texts.iter().find(|d| d.text == n).map(|d| d.ink).unwrap_or_else(|| panic!("{lang}: {n} drawn"));
+        let (first, second) = (name("proof-notes.txt"), name("festival-poster-proof.pdf"));
+        assert_eq!(first.center().x > second.center().x, rtl, "{lang}: the first file at the start: {first:?} {second:?}");
+        // Its ▾: the one on its line nearest it.
+        let mores: Vec<egui::Rect> =
+            named(&ctx, &mut a, size).into_iter().filter(|n| n.label.as_deref() == Some(tl!("More options"))).filter_map(|n| n.rect).collect();
+        let more = mores
+            .iter()
+            .filter(|m| (m.center().y - first.center().y).abs() < 20.0)
+            .min_by(|p, q| (p.center().x - first.center().x).abs().total_cmp(&(q.center().x - first.center().x).abs()))
+            .unwrap_or_else(|| panic!("{lang}: its ▾ in {mores:?}"));
+        assert_eq!(more.center().x < first.center().x, rtl, "{lang}: the ▾ at the chip's end: {more:?} {first:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
 }

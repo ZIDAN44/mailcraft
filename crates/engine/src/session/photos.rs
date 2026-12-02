@@ -59,14 +59,19 @@ pub fn card_photo(card: &mailcraft_model::vcard::Card) -> Option<Vec<u8>> {
             p == "encoding=b" || p == "encoding=base64"
         });
         let data = if base64 {
-            value
+            value.to_string()
         } else {
-            match value.trim().split_once(',') {
-                Some((kind, data)) if kind.to_ascii_lowercase().starts_with("data:image/") && kind.to_ascii_lowercase().ends_with(";base64") => data,
+            // A 4.0 value's escapes undone (`base64\,`, as RFC 6350 erratum 3845 writes it, and
+            // `\;`, as Radicale writes it back).
+            let value = value.trim().replace("\\,", ",").replace("\\;", ";");
+            match value.split_once(',') {
+                Some((kind, data)) if kind.to_ascii_lowercase().starts_with("data:image/") && kind.to_ascii_lowercase().ends_with(";base64") => {
+                    data.to_string()
+                }
                 _ => continue,
             }
         };
-        if let Some(bytes) = mailcraft_mime::decode_base64(data).filter(|b| !b.is_empty() && b.len() <= MAX_BYTES) {
+        if let Some(bytes) = mailcraft_mime::decode_base64(&data).filter(|b| !b.is_empty() && b.len() <= MAX_BYTES) {
             return Some(bytes);
         }
     }

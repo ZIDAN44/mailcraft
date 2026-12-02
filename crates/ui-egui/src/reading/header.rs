@@ -35,7 +35,7 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, p
             if part == Part::All {
                 conversation(ui, acts);
             }
-            sender_card(s, &t, ui, o, acts);
+            let beside = sender_card(s, st, ui, o, acts);
             ui.add_space(8.0);
             follow_up_line(s, &t, ui, o.summary);
             if let Some(w) = &r.warning {
@@ -47,8 +47,8 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, p
             if let Some(name) = s.opened_file_name(&r.key) {
                 opened_file_bar(&t, ui, name);
             }
-            action_bar(s, st, ui, o, acts);
-            ui.add_space(12.0);
+            action_bar(s, st, ui, o, beside, acts);
+            ui.add_space(if beside { 4.0 } else { 12.0 });
         }
         if part != Part::Pinned {
             reactions::reactions_row(s, &t, ui, &r.key, acts);
@@ -65,10 +65,6 @@ fn subject_line(s: &Session, t: &Tokens, ui: &mut Ui, o: &Open<'_>, acts: &mut V
     ui.horizontal_wrapped(|ui| {
         let subject = if o.p.subject.is_empty() { tl!("(no subject)") } else { o.p.subject.as_str() };
         subject_heading(ui, subject, t, &subject_marks(s, subject));
-        if o.summary.is_some_and(|m| m.flags.flagged) {
-            let (ir, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
-            icons::paint(ui.painter(), ir, Icon::Flag, t.flag);
-        }
     });
     if let Some(m) = o.summary {
         let cats = s.categories_of(m);
@@ -85,7 +81,7 @@ fn subject_line(s: &Session, t: &Tokens, ui: &mut Ui, o: &Open<'_>, acts: &mut V
                         egui::Frame::new().stroke(egui::Stroke::new(1.0, color.gamma_multiply(0.6)))
                     };
                     let chip = frame.corner_radius(10).inner_margin(Margin::symmetric(8, 2)).show(ui, |ui| {
-                        ui.label(RichText::new(&c.name).color(color).small());
+                        ui.label(RichText::new(crate::i18n::category(&c.name)).color(color).small());
                     });
                     if !listed {
                         let r = chip
@@ -103,32 +99,49 @@ fn subject_line(s: &Session, t: &Tokens, ui: &mut Ui, o: &Open<'_>, acts: &mut V
     }
 }
 
-/// The sender card: the avatar, who it's from (External, Add to contacts), To and Cc, and the
-/// date beside them or under them.
-fn sender_card(s: &Session, t: &Tokens, ui: &mut Ui, o: &Open<'_>, acts: &mut Vec<Action>) {
+/// The sender card: the avatar, who it's from (External, Add to contacts), To and Cc, and at its
+/// end what can be done with the message (Reply, Reply all, Forward, React, More) over the date,
+/// or the date under them when the pane is too narrow. Whether the message's actions are in it.
+fn sender_card(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut Vec<Action>) -> bool {
+    let t = &st.tokens;
     let p = o.p;
+    let actions = has_actions(s, o);
+    let mut drawn = false;
     ui.horizontal_top(|ui| {
-        let (ar, _) = ui.allocate_exact_size(vec2(44.0, 44.0), Sense::hover());
-        crate::photos::avatar(ui, s, ar.center(), 21.0, &p.from.email, &p.from.initials(), theme::avatar_color(&p.from.email, t.dark));
+        let (ar, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
+        crate::photos::avatar(ui, s, ar.center(), 20.0, &p.from.email, &p.from.initials(), theme::avatar_color(&p.from.email, t.dark));
         ui.add_space(4.0);
         // The date to the right, with room kept for it (the address ran under it in a
         // narrow pane); under the sender when the pane is too narrow for both.
         let when = o.summary.map_or(p.date, |m| if p.date > 0 { p.date } else { m.date });
         // None at all (a message file without one): no date, rather than 1970's.
-        let when = if when > 0 { crate::i18n::date(&dates::full_time(when, &s.clock)) } else { String::new() };
+        let when = if when > 0 { crate::i18n::date(&dates::when_text(when, &s.clock)) } else { String::new() };
         let date = egui::WidgetText::from(RichText::new(when).color(t.dim).small()).into_galley(
             ui,
             Some(egui::TextWrapMode::Extend),
             f32::INFINITY,
             egui::TextStyle::Small,
         );
-        let rest = ui.available_width() - date.size().x - 16.0;
+        // The date on the name's line, before the actions, when there's room for both (under
+        // them, it sat on the To and Cc lines, off the name's).
+        let inline = actions && ui.available_width() - ACTIONS_W - date.size().x - 12.0 - 16.0 >= 260.0;
+        let end = if inline {
+            ACTIONS_W + 12.0 + date.size().x
+        } else if actions {
+            date.size().x.max(ACTIONS_W)
+        } else {
+            date.size().x
+        };
+        let rest = ui.available_width() - end - 16.0;
         let beside = rest >= 200.0;
         let room = if beside { rest } else { ui.available_width() };
         ui.allocate_ui_with_layout(vec2(room, 0.0), crate::bidi::column(), |ui| {
             ui.set_max_width(room);
+            // To and Cc close under the name (each line took a control's height and more).
+            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.spacing_mut().interact_size.y = 16.0;
             ui.horizontal_wrapped(|ui| {
-                let name = person_link(ui, t, RichText::new(p.from.display()).font(theme::bold(15.0)).color(t.text));
+                let name = person_link(ui, t, RichText::new(p.from.display()).font(theme::semibold(crate::sizes::BODY)).color(t.text));
                 person_menus(s, t, &name, &p.from, acts);
                 if !p.from.name.is_empty() {
                     ui.label(RichText::new(format!("<{}>", p.from.email)).color(t.dim));
@@ -138,7 +151,7 @@ fn sender_card(s: &Session, t: &Tokens, ui: &mut Ui, o: &Open<'_>, acts: &mut Ve
                     let _ = external_tag(ui, t);
                 }
                 let known = known_contact(s, &p.from.email).is_some();
-                if !known && !p.from.email.is_empty() && widgets::tiny_icon_button(ui, Icon::Person, "Add to contacts", t).clicked() {
+                if !known && !p.from.email.is_empty() && widgets::tiny_icon_button(ui, Icon::PersonAdd, "Add to contacts", t).clicked() {
                     acts.push(Action::Dialog(crate::Dialog::contact_from(&p.from)));
                 }
             });
@@ -168,8 +181,119 @@ fn sender_card(s: &Session, t: &Tokens, ui: &mut Ui, o: &Open<'_>, acts: &mut Ve
         });
         if beside {
             ui.with_layout(crate::bidi::row_from_end(egui::Align::Min), |ui| {
-                ui.label(date);
+                // At the row's end, the date under the actions' end.
+                let end = if crate::i18n::current().rtl() { egui::Align::Min } else { egui::Align::Max };
+                if inline {
+                    ui.allocate_ui_with_layout(vec2(ACTIONS_W, 32.0), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+                        message_actions(s, st, ui, o, acts);
+                    });
+                    drawn = true;
+                    ui.add_space(12.0);
+                    ui.allocate_ui_with_layout(vec2(date.size().x, 32.0), crate::bidi::row_from_end(egui::Align::Center), |ui| {
+                        ui.label(date);
+                    });
+                    return;
+                }
+                ui.with_layout(egui::Layout::top_down(end), |ui| {
+                    if actions {
+                        ui.allocate_ui_with_layout(vec2(ACTIONS_W, 32.0), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+                            message_actions(s, st, ui, o, acts);
+                        });
+                        drawn = true;
+                    }
+                    ui.with_layout(crate::bidi::row_from_end(egui::Align::Min), |ui| {
+                        ui.label(date);
+                    });
+                });
             });
+        }
+    });
+    drawn
+}
+
+/// The width of a message's actions: five buttons, two points apart.
+const ACTIONS_W: f32 = 5.0 * 32.0 + 4.0 * 2.0;
+
+/// Whether the message has Reply, Forward and the rest over it (not an Outbox item or a draft,
+/// which have their own; not in a window of its own, whose ribbon has them).
+fn has_actions(s: &Session, o: &Open<'_>) -> bool {
+    !o.in_window
+        && s.outbox_entry(&o.r.key).is_none()
+        && s.view_role() != Some(mailcraft_engine::model::FolderRole::Drafts)
+        && o.summary.is_none_or(|m| !m.flags.draft)
+}
+
+/// Reply, Reply all, Forward, React and More (the rest, in a menu): borderless icons, as
+/// Windows' own apps draw a pane's commands (eight bordered buttons with their words took two
+/// rows of a narrow pane, or of a German one).
+fn message_actions(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut Vec<Action>) {
+    let t = st.tokens;
+    let (r, p) = (o.r, o.p);
+    ui.spacing_mut().item_spacing.x = 2.0;
+    if widgets::icon_action(ui, Icon::Reply, "Reply", &t).clicked() {
+        acts.push(Action::Run("mail.reply", json!({})));
+    }
+    if widgets::icon_action(ui, Icon::ReplyAll, "Reply all", &t).clicked() {
+        acts.push(Action::Run("mail.replyAll", json!({})));
+    }
+    if widgets::icon_action(ui, Icon::Forward, "Forward", &t).clicked() {
+        acts.push(Action::Run("mail.forward", json!({})));
+    }
+    // Not to a reaction itself, a list's mail, or encrypted mail (it would go unencrypted).
+    if o.summary.is_none_or(|m| m.reaction.is_empty() && !m.bulk) && !p.bulk && r.security.as_ref().is_none_or(|sec| sec.lock.is_none()) {
+        reactions::react_button(ui, &t, acts);
+    }
+    // More, as Outlook's ⋯: Snooze, Print, Save and the rest.
+    let more = widgets::icon_more(ui, "More actions", &t);
+    egui::Popup::menu(&more).show(|ui| {
+        // Issue #274: Snooze beside the message, as the ribbon's (what's selected: the message
+        // open).
+        if !s.selection.is_empty() {
+            ui.menu_button(tl!("Snooze"), |ui| crate::organize::snooze_menu(ui, s, &t, acts));
+        }
+        if ui.button(tl!("Print")).on_hover_text(tl!("Print, or open as a PDF to print from the viewer")).clicked() {
+            acts.push(Action::Print);
+            ui.close();
+        }
+        if ui.button(tl!("Save as PDF…")).clicked() {
+            acts.push(Action::ExportPdf);
+            ui.close();
+        }
+        if ui.button(tl!("Save as email (.eml)…")).clicked() {
+            acts.push(Action::SaveMessage);
+            ui.close();
+        }
+        ui.separator();
+        if ui.button(tl!("Reply with meeting")).clicked() {
+            acts.push(Action::Dialog(crate::Dialog::meeting_from(s, p)));
+            ui.close();
+        }
+        // The message made into an event or a task of the user's own (issue #297).
+        if ui.button(tl!("Create event")).clicked() {
+            acts.push(Action::Dialog(crate::Dialog::event_from(s, p)));
+            ui.close();
+        }
+        if ui.button(tl!("Create task")).clicked() {
+            acts.push(Action::Dialog(crate::Dialog::task_from(s, p, s.summary(&r.key))));
+            ui.close();
+        }
+        if ui.button(tl!("Forward as attachment")).clicked() {
+            acts.push(Action::Run("mail.forwardAsAttachment", json!({})));
+            ui.close();
+        }
+        if ui.button(tl!("View message source")).clicked() {
+            acts.push(Action::Run("message.source", json!({"key": r.key.to_id()})));
+            ui.close();
+        }
+        plain_text_check(s, st, ui, &r.key, p, acts);
+        // In the dark theme: the message on a light page or the dark one (issue #109), here
+        // rather than a row of its own over the text.
+        if t.dark {
+            let mut light = s.prefs.light_messages;
+            if ui.checkbox(&mut light, tl!("Show messages on a light background")).clicked() {
+                acts.push(Action::Run("view.lightMessages", json!({})));
+                ui.close();
+            }
         }
     });
 }
@@ -188,9 +312,10 @@ fn follow_up_line(s: &Session, t: &Tokens, ui: &mut Ui, summary: Option<&Summary
         if complete {
             let (ir, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
             icons::paint(ui.painter(), ir, Icon::Done, t.dim);
+            // A bar's words, not sentences: no full stops, its parts joined by " · ".
             let text = match summary.and_then(|m| s.follow_up_done(m)) {
-                Some(d) => tf!("Completed on {date}.", date = crate::i18n::date(&dates::day_text(d, &s.clock))),
-                None => tl!("Completed.").to_string(),
+                Some(d) => tf!("Completed on {date}", date = crate::i18n::date(&dates::day_short(d, &s.clock))),
+                None => tl!("Completed").to_string(),
             };
             ui.label(RichText::new(text).color(t.dim).small());
             ui.add_space(10.0);
@@ -201,11 +326,11 @@ fn follow_up_line(s: &Session, t: &Tokens, ui: &mut Ui, summary: Option<&Summary
             icons::paint(ui.painter(), ir, Icon::Flag, t.flag);
             let text = match due {
                 Some(d) if d < today => {
-                    tf!("Follow up. Overdue: it was due {date}.", date = crate::i18n::date(&dates::day_text(d, &s.clock)))
+                    tf!("Follow up · Overdue: it was due {date}", date = crate::i18n::date(&dates::day_short(d, &s.clock)))
                 }
-                Some(d) if d == today => tl!("Follow up. Due today.").to_string(),
-                Some(d) => tf!("Follow up. Due {date}.", date = crate::i18n::date(&dates::day_text(d, &s.clock))),
-                None => tl!("Follow up.").to_string(),
+                Some(d) if d == today => tl!("Follow up · Due today").to_string(),
+                Some(d) => tf!("Follow up · Due {date}", date = crate::i18n::date(&dates::day_short(d, &s.clock))),
+                None => tl!("Follow up").to_string(),
             };
             let overdue = due.is_some_and(|d| d < today);
             ui.label(RichText::new(text).color(if overdue { t.danger } else { t.dim }).small());
@@ -229,7 +354,7 @@ fn outbox_says(item: &mailcraft_engine::store::OutboxItem, s: &Session) -> Strin
         Some(e) if crate::i18n::fixed_reason(e).is_some() => tf!("Waiting in the Outbox. Last try: {error}", error = crate::i18n::error(e)),
         Some(e) if e != "offline" => tf!("Waiting in the Outbox. Last try: {error}", error = widgets::shorten(e, 140)),
         _ if item.not_before > s.clock.now => {
-            tf!("Held in the Outbox: it will be sent {when}.", when = crate::i18n::date(&dates::full_time(item.not_before, &s.clock)))
+            tf!("Held in the Outbox: it will be sent {when}.", when = crate::i18n::date(&dates::when_text(item.not_before, &s.clock)))
         }
         _ => tl!("Waiting in the Outbox: it will be sent when you're back online.").to_string(),
     }
@@ -238,20 +363,23 @@ fn outbox_says(item: &mailcraft_engine::store::OutboxItem, s: &Session) -> Strin
 /// What can be done with the message: one waiting in the Outbox is sent now, edited or deleted;
 /// a draft is carried on with or deleted; other mail is answered, printed, saved and the rest
 /// (not in a window of its own, whose ribbon has them).
-fn action_bar(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut Vec<Action>) {
+fn action_bar(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, beside: bool, acts: &mut Vec<Action>) {
     let t = st.tokens;
-    let (r, p) = (o.r, o.p);
+    let r = o.r;
     if let Some((_, item)) = s.outbox_entry(&r.key) {
-        egui::Frame::new().fill(t.warn.gamma_multiply(0.12)).corner_radius(6).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
-            ui.label(RichText::new(outbox_says(&item, s)).color(t.text));
-        });
+        egui::Frame::new().fill(t.warn.gamma_multiply(0.12)).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::symmetric(10, 6)).show(
+            ui,
+            |ui| {
+                ui.label(RichText::new(outbox_says(&item, s)).color(t.text));
+            },
+        );
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             if widgets::pill_button(ui, Icon::Send, "Send now", &t).clicked() {
                 acts.push(Action::Run("outbox.send", json!({"key": r.key.to_id()})));
             }
-            if widgets::pill_button(ui, Icon::Drafts, "Edit", &t).clicked() {
+            if widgets::pill_button(ui, Icon::Edit, "Edit", &t).clicked() {
                 acts.push(Action::Run("outbox.edit", json!({"key": r.key.to_id()})));
             }
             if widgets::pill_button(ui, Icon::Delete, "Delete", &t).clicked() {
@@ -260,86 +388,23 @@ fn action_bar(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut V
         });
     } else if s.view_role() == Some(mailcraft_engine::model::FolderRole::Drafts) || o.summary.is_some_and(|m| m.flags.draft) {
         // A draft: carried on with, as it was saved.
-        egui::Frame::new().fill(t.accent_soft).corner_radius(6).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
+        egui::Frame::new().fill(t.accent_soft).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(RichText::new(tl!("Not sent yet: this is a draft.")).color(t.text));
         });
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            if widgets::pill_button(ui, Icon::Drafts, "Edit", &t).clicked() {
+            if widgets::pill_button(ui, Icon::Edit, "Edit", &t).clicked() {
                 acts.push(Action::Run("draft.edit", json!({"key": r.key.to_id()})));
             }
             if widgets::pill_button(ui, Icon::Delete, "Delete", &t).clicked() {
                 acts.push(Action::Run("mail.delete", json!({})));
             }
         });
-    } else if !o.in_window {
-        // Wrapped: a narrow pane cut off Save and More.
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-            if widgets::pill_button(ui, Icon::Reply, "Reply", &t).clicked() {
-                acts.push(Action::Run("mail.reply", json!({})));
-            }
-            if widgets::pill_button(ui, Icon::ReplyAll, "Reply all", &t).clicked() {
-                acts.push(Action::Run("mail.replyAll", json!({})));
-            }
-            if widgets::pill_button(ui, Icon::Forward, "Forward", &t).clicked() {
-                acts.push(Action::Run("mail.forward", json!({})));
-            }
-            // Not to a reaction itself, a list's mail, or encrypted mail (it would go
-            // unencrypted).
-            if o.summary.is_none_or(|m| m.reaction.is_empty() && !m.bulk) && !p.bulk && r.security.as_ref().is_none_or(|sec| sec.lock.is_none()) {
-                reactions::react_button(ui, &t, acts);
-            }
-            // Issue #274: Snooze beside the message, as the ribbon's (what's selected: the
-            // message open).
-            if !s.selection.is_empty() {
-                let snooze = widgets::pill_button(ui, Icon::Clock, "Snooze", &t);
-                egui::Popup::menu(&snooze).show(|ui| crate::organize::snooze_menu(ui, s, &t, acts));
-            }
-            ui.add_space(6.0);
-            if widgets::pill_button(ui, Icon::Print, "Print", &t).on_hover_text(tl!("Open as a PDF to print")).clicked() {
-                acts.push(Action::Print);
-            }
-            let more = widgets::pill_button(ui, Icon::File, "Save", &t);
-            egui::Popup::menu(&more).show(|ui| {
-                if ui.button(tl!("Save as PDF…")).clicked() {
-                    acts.push(Action::ExportPdf);
-                    ui.close();
-                }
-                if ui.button(tl!("Save as email (.eml)…")).clicked() {
-                    acts.push(Action::SaveMessage);
-                    ui.close();
-                }
-            });
-            // More, as Outlook's ⋯ beside Forward.
-            let more = widgets::more_pill(ui, "More actions", &t);
-            egui::Popup::menu(&more).show(|ui| {
-                if ui.button(tl!("Reply with meeting")).clicked() {
-                    acts.push(Action::Dialog(crate::Dialog::meeting_from(s, p)));
-                    ui.close();
-                }
-                // The message made into an event or a task of the user's own (issue #297).
-                if ui.button(tl!("Create event")).clicked() {
-                    acts.push(Action::Dialog(crate::Dialog::event_from(s, p)));
-                    ui.close();
-                }
-                if ui.button(tl!("Create task")).clicked() {
-                    acts.push(Action::Dialog(crate::Dialog::task_from(s, p, s.summary(&r.key))));
-                    ui.close();
-                }
-                if ui.button(tl!("Forward as attachment")).clicked() {
-                    acts.push(Action::Run("mail.forwardAsAttachment", json!({})));
-                    ui.close();
-                }
-                if ui.button(tl!("View message source")).clicked() {
-                    acts.push(Action::Run("message.source", json!({"key": r.key.to_id()})));
-                    ui.close();
-                }
-                plain_text_check(s, st, ui, &r.key, p, acts);
-            });
-        });
+    } else if !beside && has_actions(s, o) {
+        // A pane too narrow for them beside who it's from: on a row of their own.
+        ui.horizontal(|ui| message_actions(s, st, ui, o, acts));
     }
 }
 

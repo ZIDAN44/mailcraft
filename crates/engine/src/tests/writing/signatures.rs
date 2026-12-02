@@ -199,7 +199,51 @@ fn rule_over_quote(s: &Session) {
     let rules: Vec<usize> = c.styles.paras.iter().enumerate().filter(|(_, p)| p.rule).map(|(i, _)| i).collect();
     let [rule] = rules.as_slice() else { panic!("one rule: {rules:?}") };
     assert_eq!(c.body.split('\n').nth(*rule), Some(""), "{:?}", c.body);
-    assert!(c.body.split('\n').nth(rule + 1).is_some_and(|l| l.starts_with("From:")), "{:?}", c.body);
+    let from = |l: &str| mailcraft_model::messages::quoted::is(l, mailcraft_model::messages::quoted::Field::From);
+    assert!(c.body.split('\n').nth(rule + 1).is_some_and(from), "{:?}", c.body);
+}
+
+/// The words a German window gives the engine (the UI fills them from its catalog): the
+/// header over a quoted original in German, its date's day as German names it.
+pub(super) fn german_window(s: &mut Session) {
+    s.mail_words.quote = mime::QuoteWords {
+        from: "Von:".into(),
+        sent: "Gesendet:".into(),
+        to: "An:".into(),
+        cc: "Cc:".into(),
+        subject: "Betreff:".into(),
+        date: |d| {
+            ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+                .into_iter()
+                .zip(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"])
+                .fold(d.to_string(), |d, (en, de)| d.replace(en, de))
+        },
+    };
+}
+
+/// A reply in a German window quotes its original under a German header, as Outlook does in
+/// German; the signature still goes above it, and moves above it when From changes.
+#[test]
+fn a_reply_in_german_quotes_in_german_under_its_signature() {
+    let mut s = sample_session("signatures-german");
+    german_window(&mut s);
+    let desk = second_account(&mut s);
+    s.run("account.setSignature", &json!({"account": desk, "name": "Desk", "signature": "FD"})).unwrap();
+    s.run("list.open", &key_of(&s, "Your proof for the festival poster is ready")).unwrap();
+    s.run("mail.reply", &json!({})).unwrap();
+    let b = body(&s);
+    assert!(b.starts_with("\n\n-- \nRiley Moreno · Studio Lantern\n\n\nVon: Print Shop <orders@printshop.example>\nGesendet: "), "{b:?}");
+    let sent = b.lines().find_map(|l| l.strip_prefix("Gesendet: ")).unwrap_or_default();
+    assert!(["Mo ", "Di ", "Mi ", "Do ", "Fr ", "Sa ", "So "].iter().any(|d| sent.starts_with(d)), "the day as German names it: {sent}");
+    assert!(b.contains("\nBetreff: Your proof for the festival poster is ready\n") && !b.contains("From:") && !b.contains("Sent:"), "{b:?}");
+    rule_over_quote(&s);
+    s.run("compose.update", &json!({"account": desk})).unwrap();
+    assert!(body(&s).starts_with("\n\n-- \nFD\n\n\nVon: "), "the other account's, above the quote: {:?}", body(&s));
+    rule_over_quote(&s);
+    // Sent, the German labels are bold as English ones are.
+    let (_, html, _) = s.compose.as_ref().unwrap().bodies();
+    let html = html.unwrap_or_default();
+    assert!(html.contains("<b>Von:</b>") && html.contains("<b>Gesendet:</b>") && html.contains("<b>Betreff:</b>"), "{html}");
 }
 
 /// A reply whose blank lines above the quote were taken out: the signature goes in above it,
@@ -364,4 +408,49 @@ fn a_formatted_signature_keeps_its_look() {
     s.run("account.setSignature", &json!({"account": "sample", "signature": "R."})).unwrap();
     assert!(s.default_signature("sample", false).unwrap().html.is_empty());
     assert!(s.run("account.setSignature", &json!({"account": "sample", "signature": "x", "html": "<p><b>\u{0}"})).is_ok(), "junk HTML");
+}
+
+/// Without the `-- ` line (#354), as Outlook puts a signature in: new messages, replies and a
+/// signature chosen from the menu have none, and the signature is still found, switched and
+/// sent as its HTML code. A draft saved without it comes back without it.
+#[test]
+fn signatures_go_in_without_their_line_when_asked() {
+    let mut s = sample_session("signature-no-line");
+    assert!(s.prefs.signature_line, "the line, as it starts");
+    s.run("options.signatureLine", &json!({"on": false})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    assert!(body(&s).ends_with("\n\nRiley Moreno · Studio Lantern") && !body(&s).contains("--"), "{:?}", body(&s));
+    s.run("account.setSignature", &json!({"account": "sample", "name": "Short", "signature": "Riley"})).unwrap();
+    s.run("compose.insertSignature", &json!({"name": "Short"})).unwrap();
+    assert!(body(&s).ends_with("\n\nRiley") && !body(&s).contains("Lantern"), "switched: {:?}", body(&s));
+    s.run("compose.discard", &json!({})).unwrap();
+    let k = key_of(&s, "Your proof for the festival poster is ready");
+    s.run("list.open", &k).unwrap();
+    s.run("mail.reply", &json!({})).unwrap();
+    assert!(body(&s).starts_with("\n\nRiley Moreno · Studio Lantern\n\n") && !body(&s).contains("-- \n"), "{:?}", body(&s));
+    s.run("compose.discard", &json!({})).unwrap();
+
+    // Its HTML code stands for the whole of its text, and is what's sent.
+    let code = "<table><tr><td><b>Riley Moreno</b></td><td>Producer</td></tr></table>";
+    s.run("account.setSignature", &json!({"account": "sample", "name": "Signature", "signature": "", "code": code})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    let c = s.compose.clone().unwrap();
+    let card = c.signature_card().expect("the code's place");
+    assert_eq!(c.body.chars().skip(card.start).take(card.len()).collect::<String>(), c.signature, "the whole signature: {:?}", c.body);
+    let html = c.bodies_with(&c.signature_code).1.unwrap_or_default();
+    assert!(html.contains("<table") && !html.contains("-- "), "{html}");
+    s.run("compose.update", &json!({"to": "ann@x.example", "subject": "No line", "body": format!("Hello Ann,{}", c.body)})).unwrap();
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.run("compose.discard", &json!({})).unwrap();
+    s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
+    let key = key_of(&s, "No line");
+    s.run("list.open", &key).unwrap();
+    s.run("draft.edit", &key).unwrap();
+    let c = s.compose.clone().unwrap();
+    assert!(c.body.starts_with("Hello Ann,") && !c.body.contains("--") && c.signature_at().is_some(), "{:?}", c.body);
+    // With the line, a draft keeps it too, as it was written.
+    s.run("compose.discard", &json!({})).unwrap();
+    s.run("options.signatureLine", &json!({"on": true})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    assert!(s.compose.as_ref().unwrap().body.contains("-- \n"), "back on");
 }

@@ -50,7 +50,10 @@ pub(super) fn account() -> Pim {
             typed("+351 8", "video"),
             typed("+351 9", "work"),
         ],
+        // Outlook's fields for these too (issue #324).
+        name_rest: "Maria;Dr.;Jr.".into(),
         org: "Studio Lantern".into(),
+        department: "Story".into(),
         title: "Director".into(),
         note: "Met at the fair.\nTwice.".into(),
         addresses: vec![

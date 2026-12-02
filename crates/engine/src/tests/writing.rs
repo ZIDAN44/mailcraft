@@ -6,6 +6,7 @@ mod check_names;
 mod drafts;
 mod files;
 mod fonts;
+mod groups;
 mod identities;
 mod pictures;
 mod quote;
@@ -15,6 +16,7 @@ mod signature_code;
 mod signatures;
 mod spelling;
 mod tables;
+mod templates;
 mod undo_send;
 
 #[test]

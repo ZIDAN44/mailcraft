@@ -64,7 +64,7 @@ pub(crate) fn hides_at_start(native_wayland: bool) -> bool {
 pub(crate) fn ask_exit(ctx: &egui::Context) -> bool {
     let sent = ASKS.lock().ok().and_then(|a| a.as_ref().map(|a| a.send(Ask::Exit).is_ok())).unwrap_or(false);
     if sent {
-        ctx.request_repaint();
+        mailcraft_ui_egui::wake(ctx);
     }
     sent
 }
@@ -206,10 +206,12 @@ mod native {
                 .build()
                 .map_err(|e| e.to_string())?;
             // Its events come on the window's thread, between frames: each wakes the window
-            // (hidden, it draws nothing and would not look).
+            // (hidden, it draws nothing and would not look). The menu's handler is this icon's
+            // own, its items' ids in it: an icon made again (the option turned off and on) puts
+            // its own in place (muda 0.22; 0.21 kept the first one set, the old icon's ids).
             let (open_id, exit_id) = (open.id().clone(), exit.id().clone());
             let (menu_ask, menu_ctx) = (ask.clone(), ctx.clone());
-            MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
+            MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e: MenuEvent| {
                 let asked = if e.id == open_id {
                     Ask::Open
                 } else if e.id == exit_id {
@@ -218,14 +220,16 @@ mod native {
                     return;
                 };
                 let _ = menu_ask.send(asked);
-                menu_ctx.request_repaint();
-            }));
+                mailcraft_ui_egui::wake(&menu_ctx);
+            })));
+            // Kept from the first icon on (tray-icon 0.27 still sets it once), which is as well:
+            // it says nothing of this icon's own, the Tray's sender and the window's context.
             TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
                 let clicked = matches!(e, TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. })
                     || matches!(e, TrayIconEvent::DoubleClick { button: MouseButton::Left, .. });
                 if clicked {
                     let _ = ask.send(Ask::Open);
-                    ctx.request_repaint();
+                    mailcraft_ui_egui::wake(&ctx);
                 }
             }));
             Ok(Self { icon, open, exit, words: words.clone() })
@@ -253,7 +257,7 @@ mod native {
 
     impl Drop for Icon {
         fn drop(&mut self) {
-            MenuEvent::set_event_handler(None::<fn(MenuEvent)>);
+            MenuEvent::set_event_handler(None);
             TrayIconEvent::set_event_handler(None::<fn(TrayIconEvent)>);
         }
     }
@@ -279,7 +283,7 @@ mod native {
         /// draws nothing and would not look).
         fn asked(&self, ask: Ask) {
             let _ = self.ask.send(ask);
-            self.ctx.request_repaint();
+            mailcraft_ui_egui::wake(&self.ctx);
         }
     }
 

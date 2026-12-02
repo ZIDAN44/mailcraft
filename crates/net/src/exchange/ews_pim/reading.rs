@@ -2,6 +2,8 @@
 //! folder, the notes; and each of the folders a sync reads again: the account's calendar,
 //! the shared calendars, its contacts, the public folders' and its notes.
 
+use mailcraft_model::pim::FoundGroup;
+
 use super::*;
 
 /// The account's calendar, read again: its events, and how it's named.
@@ -44,21 +46,51 @@ pub(super) fn shared_calendars(c: &Client, pim: &Pim) -> Vec<SharedCalendar> {
 
 /// One of [`shared_calendars`] (the `n`th: its colour), read: their mailbox's calendar folder,
 /// the delegate permissions they gave deciding whether it can be read, and whether changed.
-pub(super) fn read_shared_calendar(c: &Client, (email, name, asked): SharedCalendar, n: usize, out: &mut DavSync, calendars: &mut Vec<CalendarInfo>) {
+/// `alone`: it was found shared for its free/busy time alone lately, and isn't asked for again.
+pub(super) fn read_shared_calendar(
+    c: &Client,
+    (email, name, asked): SharedCalendar,
+    n: usize,
+    alone: bool,
+    out: &mut DavSync,
+    calendars: &mut Vec<CalendarInfo>,
+) {
     let id = mailcraft_model::pim::shared_calendar_id(&email);
     let parent = calendar_folder(Some(&email));
-    // Editable when the folder's rights say so, or (some servers say nothing useful about
-    // another mailbox's folder) when its events do, as Outlook finds by trying.
-    let folder_rights = c.in_mailbox(&email, || may_edit(c, &parent));
-    let mut can_edit = *folder_rights.as_ref().unwrap_or(&false);
+    let mut can_edit = false;
     let mut free_busy = false;
-    match c.in_mailbox(&email, || items_in(c, &parent, RECURRENCE)) {
-        Ok(read) => {
-            read.say(out, &name);
-            can_edit |= read.items.iter().any(item_may_change);
+    // Each ask about a colleague's calendar that isn't shared took a second on a big Exchange,
+    // at every pass and for each person of a calendar group made (issue #208): one found shared
+    // for its times alone lately is taken as that, as it was.
+    let read = if asked && alone { None } else { Some(c.in_mailbox(&email, || items_in(c, &parent, RECURRENCE))) };
+    // A distribution group's address, opened as someone's calendar (issue #320): a group has no
+    // calendar ("No mailbox with such guid" on Exchange, refused on grommunio), so its people's
+    // are opened instead (the engine does, from `groups`); not a calendar of its own, nor an
+    // error. Not asked of one Exchange says isn't found: that's a colleague's calendar shared for
+    // their free/busy time alone (#138), one ask each as #208 keeps them, not a group's.
+    if asked
+        && let Some(Err(e)) = &read
+        && !crate::ews::gone(e)
+        && let Some(group) = found_group(c, &email, e)
+    {
+        out.groups.push(group);
+        return;
+    }
+    match read {
+        None => {
+            free_busy = true;
+            out.synced_calendars.push(id.clone());
+        }
+        Some(Ok(read)) => {
+            // Editable when the folder's rights say so, or (some servers say nothing useful
+            // about another mailbox's folder) when its events do, as Outlook finds by trying.
+            // Asked once it's read: one that can't be read can't be changed either.
+            let folder_rights = c.in_mailbox(&email, || may_edit(c, &parent));
+            can_edit = *folder_rights.as_ref().unwrap_or(&false) || read.items.iter().any(item_may_change);
             if !can_edit && let Err(e) = &folder_rights {
                 log::info!("{email}'s calendar rights: {e}");
             }
+            read.say(out, &name);
             out.events.extend(stored_events(read.items, &id, &[email.as_str()]));
             out.synced_calendars.push(id.clone());
         }
@@ -67,13 +99,13 @@ pub(super) fn read_shared_calendar(c: &Client, (email, name, asked): SharedCalen
         // it's shared for free/busy time alone, as a company's usually are (issue #138), and
         // refuses it when it's shared for subject and place too (#140): it's shown by those
         // times, asked for apart, and says why if there are none.
-        Err(e) if asked && (crate::ews::gone(&e) || crate::ews::denied(&e)) => {
+        Some(Err(e)) if asked && (crate::ews::gone(&e) || crate::ews::denied(&e)) => {
             log::info!("{email}'s calendar: free/busy time alone ({e})");
             free_busy = true;
             out.synced_calendars.push(id.clone());
         }
-        Err(e) if asked => out.errors.push(format!("{email}'s calendar: {e}")),
-        Err(e) => {
+        Some(Err(e)) if asked => out.errors.push(format!("{email}'s calendar: {e}")),
+        Some(Err(e)) => {
             log::info!("shared mailbox {email}: no calendar ({e})");
             return;
         }
@@ -89,6 +121,24 @@ pub(super) fn read_shared_calendar(c: &Client, (email, name, asked): SharedCalen
         free_busy,
         ..Default::default()
     });
+}
+
+/// The group `email` is, when its calendar couldn't be read for `why` (a refusal, not a server
+/// out of reach) and the server lists people in it: everyone in it, and its name as the
+/// directory gives it. A server that can't say is taken as saying it isn't one.
+fn found_group(c: &Client, email: &str, why: &NetError) -> Option<FoundGroup> {
+    if !matches!(why, NetError::No(_)) {
+        return None;
+    }
+    let members = match c.group_people(email) {
+        Ok(found) => found?,
+        Err(e) => {
+            log::info!("{email}: whether it's a group: {e}");
+            return None;
+        }
+    };
+    log::info!("{email} is a group of {} people: their calendars instead", members.len());
+    Some(FoundGroup { address: email.to_string(), name: c.directory_name_of(email).unwrap_or_default(), members })
 }
 
 /// The account's contacts, read again: its people, and how the folder's named.
@@ -159,6 +209,7 @@ pub(super) fn read_public(c: &Client, out: &mut DavSync, calendars: &mut Vec<Cal
                 id: key.clone(),
                 name,
                 color: u8::try_from((n + 3) % 8).unwrap_or(0),
+                server_color: None,
                 read_only: true,
                 ctag: String::new(),
                 foreign: false,

@@ -84,12 +84,13 @@ fn an_exchange_accounts_rules_on_the_server_are_shown_and_changed() {
 }
 
 /// Issue #214: a rule made in another program, its note beside its name, is cut short before the
-/// row's buttons (the whole of it on hover): the note ran under ↑, ↓ and Delete, and past the
-/// dialog's edge.
+/// row's buttons (the whole of it on hover): the note ran under Move up, Move down and Delete,
+/// and past the dialog's edge.
 #[test]
 fn a_rules_note_stays_clear_of_its_buttons() {
     let (mut a, _) = app("rules-note-width");
     let ctx = egui::Context::default();
+    ctx.enable_accesskit();
     let id = a
         .session
         .run("account.add", &json!({"email": "zoe@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}))
@@ -118,8 +119,86 @@ fn a_rules_note_stays_clear_of_its_buttons() {
         shown = drawn_text(&ctx, &mut a, size);
     }
     let note = shown.iter().find(|d| d.text.starts_with("Forward the studio's invoices R2")).expect("the rule's row");
-    let up = shown.iter().filter(|d| d.text == "↑").map(|d| d.rect).find(|r| (r.center().y - note.rect.center().y).abs() < 10.0).expect("its ↑");
-    assert!(note.rect.right() <= up.left(), "the note {:?} runs under ↑ {:?}", note.rect, up);
+    let up = named(&ctx, &mut a, size)
+        .into_iter()
+        .filter(|n| n.name() == Some("Move up"))
+        .filter_map(|n| n.rect)
+        .find(|r| (r.center().y - note.rect.center().y).abs() < 10.0)
+        .expect("its Move up");
+    assert!(note.rect.right() <= up.left(), "the note {:?} runs under Move up {:?}", note.rect, up);
+}
+
+/// Issue #214, as the tester met it: rules made in Outlook, which keeps its own copy of them. Each
+/// said it could be turned on or off, moved or deleted here, and nothing could, nor could a rule
+/// be made, until a box over them was ticked; and New rule on the server was under them all. Now
+/// each works, a question first (removing Outlook's copy, and the rules it keeps turned off, can't
+/// be undone), New rule on the server is by the heading, and the rules Outlook keeps turned off
+/// are said not to be listed.
+#[test]
+fn rules_made_in_outlook_are_changed_after_one_question() {
+    let store = scratch_store(Store::open(scratch("rules-outlook-copy")).unwrap());
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let sent = Jobs::default();
+    let mut a = MailApp::new(Session::open(Some(store), Clock::new(NOW, 0)), Box::new(sent.clone()), Box::new(crate::NullServices(NOW)));
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let id = a
+        .session
+        .run("account.add", &json!({"email": "zoe@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}))
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    a.session.take_jobs();
+    let rule = |n: &str, p: u32| ServerRule {
+        id: n.into(),
+        name: format!("Studio {n}"),
+        priority: p,
+        enabled: true,
+        raw: "<b/>".into(),
+        ..Default::default()
+    };
+    a.session.apply(MailEvent::ServerRules {
+        account: id.clone(),
+        rules: Some(ServerRules { outlook_list: true, rules: vec![rule("R1", 1), rule("R2", 2)], ..Default::default() }),
+        error: None,
+    });
+    a.ui.dialog = Some(Dialog::Rules);
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    let mut shown = Vec::new();
+    for _ in 0..4 {
+        shown = drawn_text(&ctx, &mut a, size);
+    }
+    let texts: Vec<String> = shown.iter().map(|d| d.text.clone()).collect();
+    assert!(texts.iter().any(|t| t.contains("turned off in Outlook")), "{texts:?}");
+    let first = shown.iter().find(|d| d.text.starts_with("Studio R1")).expect("its first rule").rect;
+    let all = named(&ctx, &mut a, size);
+    let new = all.iter().find(|n| n.name() == Some("New rule on the server…")).expect("New rule on the server");
+    assert!(!new.disabled, "New rule on the server is on");
+    assert!(new.rect.is_some_and(|r| r.bottom() <= first.top()), "over the rules: {:?} {first:?}", new.rect);
+    // R2 deleted: asked first, nothing sent yet.
+    let row = shown.iter().find(|d| d.text.starts_with("Studio R2")).expect("its second rule").rect;
+    let delete = all
+        .iter()
+        .filter(|n| n.name() == Some("Delete") && !n.disabled)
+        .filter_map(|n| n.rect)
+        .find(|r| (r.center().y - row.center().y).abs() < 10.0)
+        .expect("R2's Delete, on");
+    sent.take();
+    click(&ctx, &mut a, delete.center());
+    frame(&ctx, &mut a, vec![]);
+    assert!(!sent.take().iter().any(|j| matches!(j, Job::SetServerRules { .. })), "asked first");
+    let texts = drawn_strings(&ctx, &mut a, size);
+    assert!(texts.iter().any(|t| t == "Change the rules on the server?"), "{texts:?}");
+    click_named(&ctx, &mut a, "Change the rules");
+    frame(&ctx, &mut a, vec![]);
+    let jobs = sent.take();
+    let set = jobs.iter().find_map(|j| match j {
+        Job::SetServerRules { ops, drop_outlook_list, .. } => Some((ops.clone(), *drop_outlook_list)),
+        _ => None,
+    });
+    let Some((ops, true)) = set else { panic!("sent with Outlook's copy dropped: {jobs:?}") };
+    assert!(matches!(&ops[..], [mailcraft_engine::model::organize::ServerRuleOp::Delete { was }] if was.id == "R2"), "{ops:?}");
 }
 
 /// Issue #243: an IMAP account's rules on its server (Sieve): its section, with the user's other
@@ -223,7 +302,7 @@ fn rules_are_found_and_another_programs_filters_are_said() {
     }
     // The replies' dialog: said whose they are, and not saved from here.
     a.ui.backstage = None;
-    a.ui.dialog = Some(Dialog::vacation(&id, &sogo, false));
+    a.ui.dialog = Some(Dialog::vacation(&id, &sogo, false, &a.session.clock));
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);
     }
@@ -232,4 +311,50 @@ fn rules_are_found_and_another_programs_filters_are_said() {
     assert!(texts.iter().any(|t| t.starts_with("These are the replies your other filters on the server (“sogo”) send")), "{texts:?}");
     let size = windows::layout::SIZE.with(std::cell::Cell::get);
     assert!(named(&ctx, &mut a, size).iter().any(|n| n.label.as_deref() == Some("Save") && n.disabled), "Save is off");
+}
+
+/// Issue #214: a rule made in Outlook from several people (any of them) opens with all of them in
+/// the box, separated by ";": one added there is sent with the others, any of them still matching;
+/// one taken out goes; the folder changed alone leaves them as they were.
+#[test]
+fn a_rule_from_several_people_is_edited_with_all_of_them() {
+    let from = |people: &[&str]| people.iter().map(|p| Condition::From(p.to_string())).collect::<Vec<_>>();
+    let rule = Rule {
+        name: "From the team".into(),
+        enabled: true,
+        account: Some("a1".into()),
+        conditions: from(&["ana@team.example", "Jun Park"]),
+        match_all: false,
+        actions: vec![RuleAction::MoveTo("Projects".into())],
+        stop: true,
+        sent: false,
+    };
+    let team = ServerRule {
+        id: "R1".into(),
+        name: rule.name.clone(),
+        priority: 1,
+        enabled: true,
+        rule: Some(rule.clone()),
+        raw: "<a/>".into(),
+        ..Default::default()
+    };
+    let target = crate::dialogs::ServerTarget { account: "a1".into(), id: Some("R1".into()), drop_outlook_list: false };
+    let mut f = crate::dialogs::RuleForm::for_server(target, Some(&team));
+    assert_eq!((f.test, f.text.as_str()), (crate::dialogs::RuleTest::From, "ana@team.example; Jun Park"));
+    let kept = f.clone();
+
+    f.text = "ana@team.example; Jun Park;bo@team.example ; ".into();
+    let saved = f.to_rule().unwrap();
+    assert_eq!((saved.conditions, saved.match_all), (from(&["ana@team.example", "Jun Park", "bo@team.example"]), false));
+
+    f.text = "Jun Park".into();
+    assert_eq!(f.to_rule().unwrap().conditions, from(&["Jun Park"]));
+    f.text = " ; ".into();
+    assert!(f.to_rule().is_err(), "nothing to look for");
+
+    let mut f = kept;
+    f.target = "Archive".into();
+    let saved = f.to_rule().unwrap();
+    assert_eq!((&saved.conditions, saved.match_all), (&rule.conditions, false));
+    assert_eq!(saved.actions, [RuleAction::MoveTo("Archive".into())]);
 }

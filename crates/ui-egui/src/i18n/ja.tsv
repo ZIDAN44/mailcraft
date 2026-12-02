@@ -164,7 +164,6 @@
 	Copy {n} messages	{n} 件のメッセージをコピー
 	Move “{folder}” to	「{folder}」の移動先
 	Name	名前
-	Names <addresses>, separated by ; or ,	名前 <アドレス> を ; または , で区切って入力
 	New category	新しい分類項目
 	New category…	新しい分類項目…
 	New folder	新しいフォルダー
@@ -190,7 +189,7 @@
 	Older	それ以前
 	On / off	オン / オフ
 	Open	開く
-	Open as a PDF to print	印刷用に PDF で開く
+	Print, or open as a PDF to print from the viewer	印刷します。またはビューアーから印刷できるよう PDF で開きます
 	Open in {app}	{app} で開く
 	Open it in the Craft app for this kind of file	この種類のファイル用の Craft アプリで開く
 	Open with the system's app	システムのアプリで開く
@@ -280,7 +279,6 @@
 	Sep	9月
 	Server settings	サーバー設定
 	Servers: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})	サーバー: {imap} (IMAP {imap_port})、{smtp} (SMTP {smtp_port})
-	Settings found: {source}	設定が見つかりました: {source}
 	Show a desktop notification when new mail arrives	新しいメールが届いたらデスクトップ通知を表示する
 	Keep MailCraft running when its window is closed	ウィンドウを閉じても MailCraft を実行したままにする
 	Start MailCraft in the notification area	MailCraft を通知領域で起動する
@@ -313,18 +311,14 @@
 	Subject contains	件名に次を含む
 	Sun	日
 	Sunday	日曜日
-	Switch to dark mode	ダーク モードに切り替え
-	Switch to light mode	ライト モードに切り替え
 	System	システム
 	Text	テキスト
 	Text or address	テキストまたはアドレス
 	The PDF couldn't be opened: {error}	PDF を開けませんでした: {error}
-	The folder and everything in it will be moved to Deleted Items.	フォルダーとその中身はすべて削除済みアイテムに移動されます。
 	The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.	フォルダー、そのサブフォルダー、その中のすべてのメールが完全に削除されます。元に戻すことはできません。
 	The link couldn't be opened: {error}	リンクを開けませんでした: {error}
 	The sign-in page couldn't be opened: {error}	サインイン ページを開けませんでした: {error}
 	Theme	テーマ
-	Then	アクション
 	These {n} messages will be deleted for good. This can't be undone.	これら {n} 件のメッセージは完全に削除されます。元に戻すことはできません。
 	This folder	このフォルダー
 	This message couldn't be downloaded: {error}	このメッセージをダウンロードできませんでした: {error}
@@ -360,7 +354,6 @@
 	Wed	水
 	Wednesday	水曜日
 	Welcome to MailCraft	MailCraft へようこそ
-	When mail	メールが次の条件のとき
 	Without encryption your password travels in the clear. Use only for local test servers.	暗号化しないと、パスワードが平文で送られます。ローカルのテスト サーバーにのみ使用してください。
 	Work	仕事
 	Write your message…	メッセージを入力…
@@ -405,9 +398,12 @@
 	Checking with the server…	サーバーに確認しています…
 	Compact list	コンパクトな一覧
 	Single-line list	1 行の一覧
+	Show category names in the list	一覧にカテゴリ名を表示
+	Tint messages in their category's colour	メッセージをカテゴリの色で色付け
+	The first category's, when a message has several	複数ある場合は最初のカテゴリの色
+	Shade every other message	メッセージを1行おきに網掛け
 	One line a message: the sender, the subject and the time	メッセージごとに 1 行: 差出人、件名、時刻
 	Don't send automatic replies	自動応答を送信しない
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	オンの間、送信者ごとに 1 日 1 回返信します。メール サーバーに保存されるので、このコンピューターの電源が切れていても動作します。
 	Empty	空にする
 	Empty Deleted Items…	削除済みアイテムを空にする…
 	Empty Junk Email…	迷惑メールを空にする…
@@ -433,7 +429,6 @@
 	On from {from}	{from} からオン
 	On from {from} until {until}	{from} から {until} までオン
 	On until {until}	{until} までオン
-	Only between these days	この期間だけ
 	Pictures from the web load only when you ask. These senders' pictures always load:	Web 上の画像は指示したときだけ読み込まれます。次の送信者の画像は常に読み込まれます:
 	Privacy	プライバシー
 	Reading	閲覧
@@ -576,20 +571,17 @@ month	May	5月
 	Center (Ctrl+E)	中央揃え (Ctrl+E)
 	Align right (Ctrl+R)	右揃え (Ctrl+R)
 	Clear all formatting (Ctrl+Space)	すべての書式をクリア (Ctrl+Space)
-	Address Book	アドレス帳
 	Ctrl+Shift+B	Ctrl+Shift+B
-	Attach File	ファイルの添付
 	Ctrl+K	Ctrl+K
 	Pictures	画像
 	Address	アドレス
 	Insert	挿入
 	Remove link	リンクの削除
-	Select Names	名前の選択
+	Select names	名前の選択
 	Search	検索
 	Name or address	名前またはアドレス
 	All addresses	すべてのアドレス
 	Contacts	連絡先
-	Email Address	電子メール アドレス
 	No one found.	見つかりませんでした。
 	To ->	宛先 ->
 	Cc ->	CC ->
@@ -618,6 +610,7 @@ month	May	5月
 	POP and SMTP	POP と SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	サーバー: {pop} (POP {pop_port})、{smtp} (SMTP {smtp_port})
 	Fonts	フォント
+	Spelling dictionaries	スペルチェック辞書
 	Data files	データ ファイル
 	Open folder	フォルダーを開く
 	Move…	移動…
@@ -639,7 +632,7 @@ month	May	5月
 	Kept until deleted from Deleted Items	[削除済みアイテム] から削除するまで保存
 	Kept for good	無期限に保存
 	Arrange by: {field}	並べ替え: {field}
-	By {field} ⏷	{field} 順 ⏷
+	By {field}	{field} 順
 	Reverse sort	逆順に並べ替え
 	Show in groups	グループで表示
 	Size	サイズ
@@ -676,8 +669,7 @@ month	May	5月
 	Folder pane	フォルダー ウィンドウ
 	Minimize the folder pane	フォルダー ウィンドウを最小化
 	Show the folder pane	フォルダー ウィンドウを表示
-	Save As	名前を付けて保存
-	Save Attachments	添付ファイルの保存
+	Save attachments	添付ファイルの保存
 	Exit	終了
 	High importance	重要度 - 高
 	Low importance	重要度 - 低
@@ -690,17 +682,14 @@ month	May	5月
 	Run it now on the mail already in the Inbox	受信トレイにあるメールに今すぐ実行する
 	Run on the mail already in the Inbox	受信トレイにあるメールに実行
 	More options	その他のオプション
-	Save As…	名前を付けて保存…
-	Save All Attachments…	すべての添付ファイルを保存…
+	Save all attachments…	すべての添付ファイルを保存…
 	This picture can't be shown.	この画像は表示できません。
-	Close Search	検索を閉じる
+	Close search	検索を閉じる
 	Look in	検索場所
 	Account	アカウント
 	Account settings…	アカウント設定…
 	Delete all…	すべて削除…
 	Delete all	すべて削除
-	Delete everything in “{folder}”?	「{folder}」の中身をすべて削除しますか?
-	Every message in it will be moved to Deleted Items.	中のメッセージはすべて [削除済みアイテム] に移動します。
 	Find related	関連アイテムの検索
 	Messages in this conversation	このスレッドのメッセージ
 	Messages from sender	差出人からのメッセージ
@@ -711,7 +700,7 @@ month	May	5月
 	Messages	メッセージ
 	Open file location	ファイルの場所を開く
 	Properties…	プロパティ…
-	{folder} Properties	{folder} のプロパティ
+	{folder} properties	{folder} のプロパティ
 	Size on this computer	このコンピューター上のサイズ
 	Quick print	クイック印刷
 	Always move to Focused	常に [優先] に移動
@@ -721,12 +710,6 @@ month	May	5月
 	Mark complete	完了にする
 	Clear flag	フラグをクリア
 	This week	今週
-	Follow up.	フォローアップ。
-	Follow up. Due today.	フォローアップ。期限は今日です。
-	Follow up. Due {date}.	フォローアップ。期限は {date} です。
-	Follow up. Overdue: it was due {date}.	フォローアップ。期限切れ: 期限は {date} でした。
-	Completed.	完了しました。
-	Completed on {date}.	{date} に完了しました。
 	This message was sent with high importance.	このメッセージは重要度 - 高で送信されました。
 	This message was sent with low importance.	このメッセージは重要度 - 低で送信されました。
 	Delay delivery	配信タイミング
@@ -831,7 +814,6 @@ month	May	5月
 	A message opened in its own window (double-click) is always marked as read.	別のウィンドウで開いたメッセージ (ダブルクリック) は常に既読になります。
 	Mark messages as read in the reading pane	閲覧ウィンドウでメッセージを既読にする
 	When I choose another message	別のメッセージを選んだとき
-	When it's shown, after	表示されてから
 	seconds	秒後
 	Arrange by	並べ替え
 	Last changed	最終更新
@@ -848,8 +830,6 @@ month	May	5月
 	Shown: click to hide it	表示中: クリックで非表示
 	Side by side	並べて表示
 	Mail kept on this computer	このコンピューターに保持するメール
-	Of each folder, keep	各フォルダーで保持
-	Download in full for reading offline	オフラインで読むために全体をダウンロード
 	New mail always comes in. Older mail past these stays on the server; the rest of each message is downloaded when it's opened.	新着メールは常に届きます。これより古いメールはサーバーに残り、各メッセージの残りは開いたときにダウンロードされます。
 	the newest 1,000	最新 1,000 件
 	the newest 40	最新 40 件
@@ -983,9 +963,6 @@ month	May	5月
 	Sign in with	サインイン方法
 	NTLM (Secure Password Authentication)	NTLM (セキュリティで保護されたパスワード認証)
 	No sign-in	サインインしない
-	Its user name	そのユーザー名
-	Its password	そのパスワード
-	Password (unchanged when empty)	パスワード (空欄なら変更なし)
 	There's no folder to put the attachment in for another app	別のアプリに渡す添付ファイルを置くフォルダーがありません
 	Check for updates	更新プログラムの確認
 	Checking…	確認しています…
@@ -1031,12 +1008,12 @@ month	May	5月
 	1 week	1 週間
 	{n} weeks	{n} 週間
 	0 minutes before start	開始の 0 分前
-	1 Reminder	1 件のアラーム
-	{n} Reminders	{n} 件のアラーム
+	1 reminder	1 件のアラーム
+	{n} reminders	{n} 件のアラーム
 	Click Snooze to be reminded again in:	[再通知] をクリックすると、次の時間後に再度通知します:
 	Dismiss	アラームを消す
-	Dismiss All	すべてのアラームを消す
-	Open Item	アイテムを開く
+	Dismiss all	すべてのアラームを消す
+	Open item	アイテムを開く
 	Overdue	期限切れ
 	Now	今
 	In {n} minutes	{n} 分後
@@ -1107,10 +1084,10 @@ month	May	5月
 	Also being written:	ほかに作成中:
 	Play animations	アニメーションを再生する
 	Hovers, selections and panes ease into place; off, everything changes at once	ホバー、選択、ウィンドウ枠がなめらかに切り替わります。オフにするとすぐに切り替わります
-	Current Folder	現在のフォルダー
+	Current folder	現在のフォルダー
 	Subfolders	サブフォルダー
-	Current Mailbox	現在のメールボックス
-	All Mailboxes	すべてのメールボックス
+	Current mailbox	現在のメールボックス
+	All mailboxes	すべてのメールボックス
 	Recent searches	最近の検索
 	Clear recent searches	最近の検索をクリア
 	Advanced search	詳細検索
@@ -1227,9 +1204,7 @@ month	May	5月
 	Import the .p12 or .pfx file your certificate came in, or use one on a smart card.	証明書が入っていた .p12 または .pfx ファイルをインポートするか、スマートカード上の証明書を使います。
 	Look in the Keychain	キーチェーンを探す
 	Looking…	探しています…
-	The card's PIN	カードの PIN
 	The key stays on the card; its PIN is kept in the system's keychain.	鍵はカードに残り、PIN はシステムのキーチェーンに保管されます。
-	The module your card came with (OpenSC's reads most cards):	カードに付属のモジュール (OpenSC のものはほとんどのカードを読めます):
 	Use	使う
 	no certificate with its key was found	鍵付きの証明書が見つかりませんでした
 	the PIN is wrong, or the card is locked	PIN が違うか、カードがロックされています
@@ -1253,7 +1228,6 @@ month	May	5月
 	Use one from Windows…	Windows のものを使う…
 	Use one from the Keychain…	キーチェーンのものを使う…
 	the certificate is in another computer's certificate store	証明書は別のコンピューターの証明書ストアにあります
-	Or use one this computer has	またはこのコンピューターにあるものを使う
 	On a smart card, or kept by the system: the key stays where it is.	スマートカード上、またはシステムが保管しているもの。鍵はその場所に残ります。
 	Windows can't agree a key with this EC key (its provider may keep it for signing only)	Windows はこの EC 鍵で鍵を合意できません (プロバイダーが署名専用にしている可能性があります)
 	the card has few PIN tries left, so MailCraft won't try it: give its PIN again (File › Info › Security › Use a smart card…)	カードの PIN の残り回数が少ないため、MailCraft は試しません。PIN をもう一度入力してください (ファイル › 情報 › セキュリティ › スマートカードを使う…)
@@ -1302,7 +1276,6 @@ month	May	5月
 	Looked for when the account syncs	アカウントの同期時に検索します
 	MailCraft looks for your calendars and contacts on your mail provider's server. If it can't find them, give the addresses from your provider's help pages; leave one empty to keep looking for it.	MailCraft はメール プロバイダーのサーバーで予定表と連絡先を探します。見つからない場合は、プロバイダーのヘルプに載っているアドレスを入力してください。空欄にした項目は引き続き自動で探します。
 	No calendars were found at the address given: check it, and its sign-in	入力したアドレスに予定表が見つかりません: アドレスとサインイン情報を確認してください
-	Password (kept: type to change it)	パスワード (保存済み: 変更するには入力)
 	Some providers want an app password for calendars: make one in your account's settings there.	予定表にアプリ パスワードが必要なプロバイダーもあります: プロバイダーのアカウント設定で作成してください。
 	The calendar server has its own user name and password	予定表サーバーに専用のユーザー名とパスワードがある
 	Your provider's calendar server wasn't found: give its address	プロバイダーの予定表サーバーが見つかりません: アドレスを入力してください
@@ -1323,8 +1296,7 @@ month	May	5月
 	Appearance	外観
 	Expand	展開
 	Collapse	折りたたむ
-	Sent To	宛先
-	Has Attachments	添付ファイルあり
+	Sent to	宛先
 	To:	宛先:
 	Cc:	CC:
 	Accent colour	アクセントカラー
@@ -1337,7 +1309,6 @@ month	May	5月
 	Only if your organisation's server refuses MailCraft: the name of a mail program it lets in.	組織のサーバーが MailCraft を拒否する場合のみ: そのサーバーが受け入れるメールソフトの名前。
 	Only letters, digits, spaces and punctuation, up to 256 characters.	英字、数字、スペース、句読点のみ、256 文字まで。
 	Orange	オレンジ
-	Plain top bar	シンプルな上部バー
 	Minimize	最小化
 	Maximize	最大化
 	Restore	元に戻す
@@ -1353,6 +1324,9 @@ month	May	5月
 	The top bar in the panes' colours instead of the accent colour	上部バーをアクセントカラーではなくウィンドウの色にします
 	Type a name to search your organisation's directory.	名前を入力すると組織のディレクトリを検索します。
 	User-Agent (optional)	User-Agent (任意)
+	Root folder path (optional)	ルート フォルダーのパス (任意)
+	Left empty: found by itself	空欄の場合: 自動で見つけます
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	フォルダーが受信トレイの中に表示される場合のみ: サーバーがフォルダーを置いているフォルダー (INBOX など)。
 	Violet	バイオレット
 	Allow searching the directory…	ディレクトリの検索を許可…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft がブラウザーで確認します。メールのサインインはそのままです
@@ -1409,8 +1383,6 @@ month	May	5月
 	Default signatures for {email}	{email} の既定の署名
 	New signature	新しい署名
 	No signatures yet	署名はまだありません
-	New messages:	新しいメッセージ:
-	Replies/forwards:	返信と転送:
 	Another signature has that name.	同じ名前の署名がすでにあります。
 	Add to the list	一覧に追加
 	All categories…	すべての分類…
@@ -1459,7 +1431,6 @@ month	May	5月
 	Online meetings	オンライン会議
 	Join:	参加：
 	Access code:	アクセスコード：
-	Access code	アクセスコード
 	Remove online meeting	オンライン会議を削除
 	Add online meeting	オンライン会議を追加
 	Adds {room}: its link as the place, and how to join in the notes	{room} を追加します: リンクを場所に、参加方法をメモに入れます
@@ -1713,14 +1684,12 @@ month	May	5月
 	They come with their mail, or from a key file they gave you.	相手のメールと一緒に届くか、受け取った鍵ファイルから取り込みます。
 	Import someone's key…	他の人の鍵を取り込む…
 	Import OpenPGP key	OpenPGP 鍵を取り込む
-	The passphrase {file} is locked with (none, if it has none):	{file} を保護しているパスフレーズ (ない場合は空欄):
 	Its secret part is kept in the system's keychain, not in MailCraft's files; the passphrase isn't kept.	秘密部分は MailCraft のファイルではなくシステムのキーチェーンに保管され、パスフレーズは保管されません。
 	this account has no OpenPGP key to decrypt it with (File › Info › Security)	このアカウントには復号に使う OpenPGP 鍵がありません (ファイル › 情報 › セキュリティ)
 	it can't be decrypted with your OpenPGP key	あなたの OpenPGP 鍵では復号できません
 	your OpenPGP keys are used by the MailCraft desktop app, not in the browser	OpenPGP 鍵はブラウザーではなく、MailCraft のデスクトップ版で使われます
 	Not sent yet: this is a draft.	まだ送信されていません。これは下書きです。
 	Show web pictures unless a message looks suspicious	不審なメッセージ以外は Web の画像を表示する
-	Pictures load as a message opens, when your mail server confirmed who sent it and it isn't in Junk. The server each picture is on can see your IP address and when you opened it. Tracking pictures stay blocked	メール サーバーが送信者を確認でき、迷惑メールにないメッセージは、開いたときに画像を読み込みます。各画像のサーバーには IP アドレスと開いた時刻が伝わります。トラッキング画像はブロックされたままです
 	This message looks suspicious or its sender couldn't be confirmed, so its pictures stay hidden.	このメッセージは不審であるか送信者を確認できないため、画像は非表示のままです。
 	These senders' pictures always load, even when a message looks suspicious:	これらの送信者の画像は、メッセージが不審に見える場合でも常に読み込まれます:
 	Open a mail file	メール ファイルを開く
@@ -1772,7 +1741,6 @@ nth	fourth	第4
 nth	last	最終
 count	occurrences	回
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	Web 上の画像はここには表示されません。ここで変更せずに HTML コードに戻すと、画像は保持されます。
-	Messages on a light background	メッセージを明るい背景で表示
 	In the dark theme, messages keep the light page and colours they were written in	ダーク テーマでも、メッセージは書かれたときの明るいページと色のまま表示されます
 	Show messages on a light background	メッセージを明るい背景で表示する
 	Show messages on the dark background	メッセージを暗い背景で表示する
@@ -1826,12 +1794,10 @@ count	occurrences	回
 	On the server: {account}	サーバー上: {account}
 	The server runs these on new mail, even while MailCraft is closed.	MailCraft を閉じていても、サーバーが新着メールに適用します。
 	Reading the rules on the server…	サーバーのルールを読み込んでいます…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook はこのルールの独自のコピーを保持しています。ここで変更するとそのコピーは削除され、オフになっているルールやそのコンピューターでのみ実行されるルールも削除されます。
-	Change them here anyway	それでもここで変更する
 	New rule on the server…	サーバーに新しいルール…
 	Made in another program: it can be turned on or off, moved or deleted here	別のプログラムで作成: ここではオン／オフ、移動、削除ができます
 	The server can't run this rule as it is	サーバーはこのルールをこのままでは実行できません
-	Undo Send	送信の取り消し
+	Undo send	送信の取り消し
 	A message you send waits this long in the Outbox, with Undo, before it goes.	送信したメッセージは、送信されるまでこの時間だけ送信トレイで待機し、取り消すことができます。
 	Sending · {n} s	送信中 · {n} 秒
 	Sending {count} messages · {n} s	{count} 件のメッセージを送信中 · {n} 秒
@@ -1900,8 +1866,7 @@ count	occurrences	回
 	Show the archive file in the folder list	アーカイブ ファイルをフォルダー一覧に表示
 	For folders without settings of their own	独自の設定がないフォルダー
 	Apply these settings to all folders now	これらの設定を今すぐすべてのフォルダーに適用
-	Folders with settings of their own follow these instead.	独自の設定があるフォルダーも、代わりにこれらの設定に従います。
-	It's been {days} days: archive old mail now, as AutoArchive is set to?	{days} 日経過しました: 自動アーカイブの設定どおり、古いメールを今すぐアーカイブしますか?
+	Folders with settings of their own follow these instead	独自の設定があるフォルダーも、代わりにこれらの設定に従います
 	Archive now	今すぐアーカイブ
 	Off: old mail stays where it is until you clean it up.	オフ: 古いメールは整理するまでそのままです。
 	Every {days} days, old mail is archived by each folder's settings.	{days} 日ごとに、各フォルダーの設定に従って古いメールをアーカイブします。
@@ -1966,7 +1931,7 @@ count	occurrences	回
 	Recorded in your calendar.	予定表に反映しました。
 	Record guests' answers to your meetings as they arrive	会議への出席者の回答を届いた時点で予定表に反映する
 	One from someone not on the guest list, or to an earlier version, waits for Record the answer	出席者一覧にない人からの回答や、以前の版への回答は「回答を反映」を待ちます
-	Check Names	名前の確認
+	Check names	名前の確認
 	Ctrl+K in To, Cc or Bcc	宛先、CC、BCC で Ctrl+K
 	No one found for {names}	{names} に該当する人が見つかりません
 	Still looking up {names} in the directory	{names} をディレクトリで検索しています
@@ -2196,3 +2161,221 @@ count	occurrences	回
 	New task list	新しいタスク リスト
 	Task list name	タスク リストの名前
 	New task list…	新しいタスク リスト…
+	Reminders over other apps' windows	アラームを他のアプリのウィンドウの前面に表示
+	The Reminders window comes up over the app you're working in, without taking the keyboard from it.	作業中のアプリの前面にアラーム ウィンドウを表示します。キーボードの入力先は変わりません。
+	Above a message: its tracking pictures, links that report clicks, and text it hides from you	メッセージの上部: トラッキング画像、クリックを報告するリンク、あなたから隠しているテキスト
+	Ask	確認する
+	Notes about tracking and hidden text	トラッキングと隠しテキストに関する注記
+	Show web pictures	Web 上の画像を表示
+	This message is in Junk Email or its sender is blocked, so its pictures stay hidden.	このメッセージは迷惑メールにあるか、差出人が受信拒否されているため、画像は非表示のままです。
+	Unless suspicious	疑わしくない場合
+	Unless suspicious: when your mail server confirmed who sent a message. Always: every message but those in Junk and from blocked senders. The server each picture is on can see your IP address and when you opened it; tracking pictures stay blocked	疑わしくない場合: メール サーバーが差出人を確認したとき。常に: 迷惑メールにあるものと受信拒否された差出人からのもの以外のすべてのメッセージ。各画像のあるサーバーには、あなたの IP アドレスとメッセージを開いた日時がわかります。トラッキング画像は引き続きブロックされます
+	For mail to	対象のアカウント
+	Every account	すべてのアカウント
+	Mark as read in the reading pane	閲覧ウィンドウで既読にする
+	Turned off for a folder it's in	このフォルダーを含むフォルダーでオフになっています
+	Not in {folders}: a folder's right-click menu turns it off and on.	{folders} を除く: フォルダーの右クリック メニューでオフとオンを切り替えます。
+	“{name}” deleted.	「{name}」を削除しました。
+	Writing	作成
+	Privacy and safety	プライバシーと安全
+	Find a setting	設定を検索
+	No setting matches that.	一致する設定はありません。
+	Search mail	メールを検索
+	Old mail is being archived already: wait until that's done.	古いメールはすでにアーカイブ中です。終わるまでお待ちください。
+	no access	アクセス権がありません
+	already open	すでに開いています
+	1 message moved to Deleted Items	1 件のメッセージを削除済みアイテムに移動しました
+	{n} messages moved to Deleted Items	{n} 件のメッセージを削除済みアイテムに移動しました
+	“{folder}” moved to Deleted Items	「{folder}」を削除済みアイテムに移動しました
+	Found the server settings for {domain}.	{domain} のサーバー設定が見つかりました。
+	Outgoing server's user name	送信サーバーのユーザー名
+	Outgoing server's password	送信サーバーのパスワード
+	Saved: type to replace it	保存済み: 置き換えるには入力します
+	Show the password	パスワードを表示
+	Hide the password	パスワードを隠す
+	Purple	紫
+	Keyword on the server: {keyword}	サーバー上のキーワード: {keyword}
+	A rule files, flags or answers mail as it arrives. New rule… makes one.	ルールは届いたメールを整理、フラグ設定、返信します。[新しいルール…] で作成します。
+	Use this address	このアドレスを使う
+	Not now	後で
+	AutoArchive is due: archive old mail now, as it's set to?	自動アーカイブの時期です。設定どおり古いメールを今アーカイブしますか?
+	Passphrase	パスフレーズ
+	Leave it empty if {file} has none.	{file} にない場合は空のままにします。
+	Card module	カード モジュール
+	Card PIN	カードの PIN
+	The one your card came with. OpenSC's works with most cards.	カードに付属のものです。OpenSC のものはほとんどのカードで使えます。
+	No email certificates were found in Windows' Personal store.	Windows の個人ストアにメール用の証明書が見つかりませんでした。
+	No email certificates were found in the Keychain.	キーチェーンにメール用の証明書が見つかりませんでした。
+	Install the one your organisation or certificate authority gave you in Windows, or import its file under Security in File › Options.	組織または証明機関から受け取った証明書を Windows にインストールするか、[ファイル] › [オプション] の [セキュリティ] でそのファイルをインポートします。
+	Add the one your organisation or certificate authority gave you to the Keychain, or import its file under Security in File › Options.	組織または証明機関から受け取った証明書をキーチェーンに追加するか、[ファイル] › [オプション] の [セキュリティ] でそのファイルをインポートします。
+	No certificate with its key was found on the card.	カードにキー付きの証明書が見つかりませんでした。
+	Check the card is in its reader and the module is the one it came with.	カードがリーダーに入っていて、モジュールがカード付属のものか確認してください。
+	Choose the file old mail goes to, or to delete it.	古いメールの保存先ファイルを選ぶか、削除を選んでください。
+	Find someone	ユーザーを検索
+	New messages	新しいメッセージ
+	Replies and forwards	返信と転送
+	More formatting	その他の書式
+	Follow up · Due today	フォローアップ · 期限は今日です
+	Follow up · Due {date}	フォローアップ · 期限は {date} です
+	Follow up · Overdue: it was due {date}	フォローアップ · 期限切れ: 期限は {date} でした
+	Completed on {date}	{date} に完了しました
+	Add recipients	宛先を追加
+	Add guests	出席者を追加
+	Close the To-Do Bar	To Do バーを閉じる
+	Take it off	外す
+	Name and work	名前と勤務先
+	More	その他
+	Add email	メールを追加
+	Add phone	電話番号を追加
+	Marked as read	既読にするタイミング
+	As soon as it's shown	表示したらすぐ
+	{n} seconds after it's shown	表示から {n} 秒後
+	Messages kept from each folder	フォルダーごとに保持するメッセージ
+	Messages downloaded in full to read offline	オフラインで読むために全体をダウンロードするメッセージ
+	Keep messages light in the dark theme	ダーク テーマでもメッセージを明るく表示
+	Top bar in the panes' colours	上部バーをウィンドウの各部と同じ色に
+	Use a certificate on this computer	このコンピューターの証明書を使う
+	How MailCraft works	MailCraft のしくみ
+	No rules yet: make one in Rules, on the Home tab.	ルールはまだありません。[ホーム] タブの [ルール] で作成します。
+	Open data file…	データ ファイルを開く…
+	Open message file…	メッセージ ファイルを開く…
+	Open on GitHub	GitHub で開く
+	Outlook or MailCraft data file	Outlook または MailCraft のデータ ファイル
+	Saved message (.eml or .msg)	保存したメッセージ (.eml または .msg)
+	Signing and encrypting mail: S/MIME certificates and OpenPGP keys	メールの署名と暗号化: S/MIME 証明書と OpenPGP キー
+	Updates	更新
+	Access code (optional)	アクセス コード (省略可)
+	Add a meeting room	会議室を追加
+	Add a room	会議室を追加
+	Add room…	会議室を追加…
+	That isn't a meeting link: paste the room's https:// address.	会議のリンクではありません。会議室の https:// アドレスを貼り付けてください。
+	That isn't a server's name, such as jitsi.example.org.	サーバー名 (jitsi.example.org など) ではありません。
+	Type an address (name@example.com) or a domain (@example.com).	アドレス (name@example.com) またはドメイン (@example.com) を入力してください。
+	Activity	アクティビティ
+	Mail isn't sent or received until you go online	オンラインに戻るまでメールは送受信されません
+	Go online	オンラインにする
+	Couldn't connect	接続できませんでした
+	It installs when you close MailCraft, or now as it restarts	MailCraft を閉じたとき、または今すぐ再起動するとインストールされます
+	Exporting {account} to {file}	{account} を {file} にエクスポート中
+	Deleting old mail	古いメールを削除中
+	Archiving old mail to {file}	古いメールを {file} にアーカイブ中
+	Making your mail searchable	メールを検索できるようにしています
+	{n} messages so far	これまでに {n} 件
+	Needs you	対応が必要
+	Recent	最近
+	Nothing's going on in the background	バックグラウンドで実行中の処理はありません
+	Compose messages in HTML	メッセージを HTML 形式で作成する
+	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	書式を設定していないメッセージも HTML で送信されるため、メール サーバーが追加する署名の書式が保たれます。
+	Put a line above signatures	署名の上に区切り線を入れる
+	Signatures start with the “-- ” line that tells mail programs where one begins.	署名は、メールソフトが署名の始まりを見分ける「-- 」の行で始まります。
+	Play a sound	音を鳴らす
+	The system's new mail sound, which its sound settings can change	システムの新着メールの音です。サウンドの設定で変更できます
+	It says inside that it's from {claimed}, but no signature confirms that.	内部では {claimed} からのメッセージとされていますが、それを確認する署名はありません。
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	メール サーバーが受け取った送信元のアドレスで表示しています。求められている内容には注意してください。
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Outlook でオフにしたルールや、そのコンピューターだけで実行されるルールは Outlook 独自のルールのコピーにあり、ここには表示されません。
+	Change the rules on the server?	サーバー上のルールを変更しますか?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook はこれらのルールの独自のコピーを保持しています。ここで変更するとそのコピーが削除され、Outlook でオフにしているルールやそのコンピューターだけで実行されるルールも一緒に削除されます。元に戻すことはできません。
+	Change the rules	ルールを変更
+	Expand group	グループを展開
+	Group of {n} people	{n} 人のグループ
+	Don't answer	返信しない
+	Colour	色
+	Next 7 days	今後 7 日間
+	No category	分類なし
+	{done} of {total} subtasks done	サブタスク {total} 件中 {done} 件完了
+	Open the message	メッセージを開く
+	Flag it in Sent Items to follow up: a reply to it marks it complete	送信済みアイテムでフラグを設定します。返信が届くと完了になります
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	フラグを設定して送信したメールを読み込めませんでした。返信が届いても完了になりません
+	Rooms…	会議室…
+	The meeting rooms and equipment your server lists	サーバーにある会議室と備品
+	Finding rooms…	会議室を探しています…
+	Rooms can't be listed: {why}	会議室を一覧表示できません: {why}
+	Your server lists no rooms	サーバーに会議室がありません
+	{name} (equipment)	{name} (備品)
+	It's formatted on your server: changing its words here saves it as plain text.	サーバーでは書式付きです。ここで文面を変えると、書式なしのテキストとして保存されます。
+	Only between these times	この期間のみ
+	the replies stop before they start	返信の終了が開始より前になっています
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	送信者ごとに返信は 1 回で、メッセージごとではありません。メール サーバーに保存されるので、このコンピューターの電源が切れていても動作します。
+	Mailing lists, bulk mail and mail sent automatically get no reply.	メーリング リスト、一括送信メール、自動送信されたメールには返信しません。
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	サーバー上の別のフィルター (「{name}」) も自動応答を送ります。サーバーは一度に 1 つしか送らないため、両方がオンだと、どちらも送らず、ルールも実行されないことがあります。どちらかをオフにしてください。
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	オン。サーバー上の別のフィルター (「{name}」) も送っています。どちらかをオフにしてください
+	Automatic replies are on	自動応答がオンです
+	Turn off	オフにする
+	{account}: until {when}	{account}: {when} まで
+	Ended {when}	{when} に終了
+	DD/MM/YYYY	DD/MM/YYYY
+	MM/DD/YYYY	MM/DD/YYYY
+	DD.MM.YYYY	DD.MM.YYYY
+	YYYY.MM.DD	YYYY.MM.DD
+	From:	差出人:
+	Sent:	送信日時:
+	Subject:	件名:
+	{n}% complete	{n}% 完了
+	Sent to the printer	プリンターに送信しました
+	It couldn't be printed: {error}	印刷できませんでした: {error}
+	As shown	表示どおり
+	As a list	一覧として
+	Importance	重要度
+	Received	受信日時
+	Reset column widths	列の幅を元に戻す
+	{column}, sorted ascending	{column}、昇順
+	{column}, sorted descending	{column}、降順
+	Saved {time}	{time} に保存
+	Save drafts as you write	作成中に下書きを保存する
+	A message being written is saved in Drafts this often while it changes	作成中のメッセージは、変更がある間この間隔で下書きに保存されます
+	My templates	マイ テンプレート
+	No templates yet	テンプレートはまだありません
+	New template…	新しいテンプレート…
+	New template from the selection…	選択範囲から新しいテンプレート…
+	Edit templates…	テンプレートの編集…
+	New template	新しいテンプレート
+	Template	テンプレート
+	Title	タイトル
+	Another template has that title.	別のテンプレートに同じタイトルがあります。
+	Write the template's text, or paste it…	テンプレートの本文を入力するか貼り付けます…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	メッセージと同じように書式を設定できます。太字、色、リスト、リンクは保持され、画像は保持されません
+	Condition	条件
+	Action	アクション
+	Remember on this computer	このコンピューターに記憶する
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	このコンピューターのシステムのキーチェーンに保管され、MailCraft のフォルダーには保存されません。別のコンピューターでは再び入力を求められます。
+	Nickname	ニックネーム
+	Profession	職業
+	IM address	IM アドレス
+	Anniversary	記念日
+	Middle name	ミドルネーム
+	Prefix	敬称（前）
+	Suffix	敬称（後）
+	Add name details	名前の詳細を追加
+	Add web page	Web ページを追加
+	Add IM address	IM アドレスを追加
+	Web and IM	Web と IM
+	{key}, waiting for the next key	{key}、次のキーを待っています
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	{file} のキーボード ショートカットを読み取れなかったため、MailCraft のショートカットを使います: {error}
+	Some keys in {file} were left out: {keys}	{file} の一部のキーは使われませんでした: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space
+	Services	サービス
+	Hide MailCraft	MailCraft を隠す
+	Hide others	ほかを隠す
+	Quit MailCraft	MailCraft を終了
+	Redo	やり直す
+	Move left	左へ移動
+	Move right	右へ移動
+	Reset column order	列の順序をリセット
+	Checkboxes	チェック ボックス
+	Select this message	このメッセージを選択
+	Select none	選択を解除
+	New data file	新しいデータ ファイル
+	New data file…	新しいデータ ファイル…
+	MailCraft data file	MailCraft データ ファイル
+	MailCraft data file (.mailcraft)	MailCraft データ ファイル (.mailcraft)
+	Make a data file	データ ファイルを作成する
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	このコンピューター上の空のデータ ファイル: サーバーのない独立したメールボックスです。移動またはコピーしたメールは、サーバーではなくここに保存されます。
+	Add picture…	画像を追加…
+	Change picture…	画像を変更…
+	Remove picture	画像を削除
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} は連絡先の画像にできません: MailCraft で読み取れる画像ではありません

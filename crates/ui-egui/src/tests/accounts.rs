@@ -3,11 +3,14 @@
 use super::*;
 
 mod archiving;
+mod automatic_replies;
 pub(super) mod compacting;
+mod fields_look;
 mod forms;
 mod held_keys;
 pub(super) mod importing;
 mod offers;
+mod options_look;
 mod send_receive;
 
 pub(super) fn jmap_form() -> Dialog {
@@ -99,7 +102,7 @@ fn the_file_page_shows_accounts_replies_space_and_options() {
     a.session.apply(mailcraft_engine::model::Event::Quota { account: id.clone(), used: 3 << 30, limit: 15 << 30 });
     frame(&ctx, &mut a, vec![]);
     // The replies dialog saves through the command; bad dates are reported in it.
-    let mut d = Dialog::vacation(&id, &Default::default(), false);
+    let mut d = Dialog::vacation(&id, &Default::default(), false, &a.session.clock);
     if let Dialog::Vacation(f) = &mut d {
         f.enabled = true;
         f.text = "Back Monday".into();
@@ -133,7 +136,7 @@ fn automatic_replies_keep_who_outside_gets_one() {
             outside: kept.into(),
             ..Default::default()
         };
-        let Dialog::Vacation(f) = Dialog::vacation("sample", &v, true) else { panic!("not the replies dialog") };
+        let Dialog::Vacation(f) = Dialog::vacation("sample", &v, true, &Clock::new(NOW, 0)) else { panic!("not the replies dialog") };
         assert_eq!(f.outside, shown, "{kept:?}");
         let p = f.params();
         assert_eq!(p["outside"], sent, "{kept:?}");
@@ -330,10 +333,11 @@ fn an_account_is_kept_online_only_from_the_forms() {
     assert!(matches!(&a.ui.dialog, Some(Dialog::AddAccount(f)) if f.online_only == Some(false) && f.params().get("onlineOnly").is_none()));
 }
 
-/// A dozen accounts waiting for their password: the status bar shows as many as fit and "+N"
-/// for the rest, never over "Items" and "Unread" on its left (they ran over them).
+/// A dozen accounts waiting for their password: the bar over the panes says the first and how
+/// many more, and the Activity panel lists them all, none past the window's edge (in the status
+/// bar they ran over what was beside them).
 #[test]
-fn many_accounts_waiting_dont_cover_the_counts() {
+fn many_accounts_waiting_fit_the_status() {
     let (mut a, _) = app("status-many");
     let ctx = egui::Context::default();
     for n in 0..12 {
@@ -342,19 +346,28 @@ fn many_accounts_waiting_dont_cover_the_counts() {
     }
     let ids: Vec<String> = a.session.accounts.iter().filter(|x| x.config.email.starts_with("waiting")).map(|x| x.config.id.clone()).collect();
     assert_eq!(ids.len(), 12);
-    let mut texts = Vec::new();
-    for _ in 0..3 {
-        for id in &ids {
-            a.session.apply(MailEvent::Status { account: id.clone(), status: SyncStatus::NeedsPassword { error: String::new() } });
-        }
-        let drawn = drawn_text(&ctx, &mut a, egui::vec2(1000.0, 700.0));
-        texts = drawn.into_iter().filter(|d| d.rect.min.y > 675.0).map(|d| (d.text, d.rect.min.x, d.rect.max.x)).collect();
+    for id in &ids {
+        a.session.apply(MailEvent::Status { account: id.clone(), status: SyncStatus::NeedsPassword { error: String::new() } });
     }
-    let counts_end = texts.iter().filter(|(s, ..)| s.starts_with("Items") || s.starts_with("Unread")).map(|(_, _, r)| *r).fold(0.0, f32::max);
-    let waiting: Vec<_> = texts.iter().filter(|(s, ..)| s.contains("waiting") && s.contains(':') || s.starts_with('+')).collect();
-    assert!(counts_end > 0.0, "{texts:?}");
-    assert!(waiting.iter().any(|(s, ..)| s.starts_with('+')), "the rest as +N: {texts:?}");
-    assert!(waiting.iter().all(|(_, l, _)| *l > counts_end), "nothing over the counts: {texts:?}");
+    let size = egui::vec2(1000.0, 1400.0);
+    let texts: Vec<String> = (0..3).map(|_| drawn_strings(&ctx, &mut a, size)).last().unwrap_or_default();
+    // The sample's mailbox counts too: it's offline, and that waits on you as well.
+    let more = texts.iter().find(|t| t.ends_with(" more")).cloned().unwrap_or_default();
+    assert!(more == "12 more" || more == "11 more", "the first, and how many more: {texts:?}");
+    a.ui.activity.open = true;
+    let mut drawn = Vec::new();
+    for _ in 0..4 {
+        drawn = drawn_text(&ctx, &mut a, size);
+    }
+    // Where their letters are (a right-to-left row lays a text out from its end).
+    // The panel's, at the window's end (the folder pane lists the accounts too).
+    let listed: Vec<_> = drawn
+        .iter()
+        .filter(|d| d.text.starts_with("waiting") && d.text.ends_with("@studio.example") && d.rect.left() > 500.0)
+        .map(|d| (d.text.clone(), d.ink.min.x, d.ink.max.x))
+        .collect();
+    assert_eq!(listed.len(), 12, "each in the panel: {listed:?}");
+    assert!(listed.iter().all(|(_, l, r)| *l >= 0.0 && *r <= 1000.0), "inside the window: {listed:?}");
 }
 
 /// An account's trouble that needs you is told apart from one that only waits to be tried again:
@@ -387,12 +400,15 @@ fn an_account_s_trouble_is_said_and_offers_what_helps() {
     for (status, said) in cases {
         a.session.apply(MailEvent::Status { account: id.clone(), status });
         a.ui.dialog = None;
+        // The sample's offline mailbox would come first: it isn't what's tried here.
+        a.session.prefs.work_offline = false;
         drawn_text(&ctx, &mut a, size);
         let texts = drawn_strings(&ctx, &mut a, size);
-        let link = said.map(|w| format!("zoe@example.org: {w}"));
-        // Waiting for you: a link saying what. Otherwise counted among the disconnected.
-        assert_eq!(texts.iter().any(|t| Some(t) == link.as_ref()), said.is_some(), "{said:?}: {texts:?}");
-        assert_eq!(texts.iter().any(|t| t == "1 account disconnected"), said.is_none(), "{said:?}: {texts:?}");
+        // Waiting for you: the bar over the panes says what. Otherwise, why it's disconnected,
+        // and trying again.
+        assert!(texts.iter().any(|t| t == "zoe@example.org"), "{said:?}: {texts:?}");
+        assert_eq!(texts.iter().any(|t| Some(t.as_str()) == said), said.is_some(), "{said:?}: {texts:?}");
+        assert_eq!(texts.iter().any(|t| t == "Try again"), said.is_none(), "{said:?}: {texts:?}");
         assert!(words.iter().filter(|w| Some(**w) != said).all(|w| !texts.iter().any(|t| t.ends_with(w))), "{said:?}: {texts:?}");
         a.act(crate::Action::SignInAgain(id.clone()));
         match (said, &a.ui.dialog) {
@@ -444,6 +460,79 @@ fn googles_app_password_is_asked_for_in_your_language() {
     assert!(texts.contains(&not_sent), "{not_sent}: {texts:?}");
 }
 
+/// Issue #260: a portable copy's password prompt has a box to keep the password on this
+/// computer, off at first. Ticked, Sign in asks for it kept, and the prompt for that account
+/// starts ticked after; unticked, it isn't kept. An installed copy keeps every password in the
+/// keychain: its prompt has no box, and asks nothing of the kind.
+#[test]
+fn a_portable_copy_s_prompt_asks_whether_to_keep_the_password_here() {
+    let (mut a, _) = app("remember-box");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    a.session.portable = true;
+    let id = a.session.add_account(mailcraft_engine::model::AccountConfig::guess("zoe@studio.example"), None).unwrap();
+    a.session.apply(MailEvent::Status { account: id.clone(), status: SyncStatus::NeedsPassword { error: String::new() } });
+    let boxes = |ctx: &egui::Context, a: &mut MailApp| {
+        named(ctx, a, size)
+            .into_iter()
+            .filter(|n| n.role == egui::accesskit::Role::CheckBox && n.label.as_deref() == Some("Remember on this computer"))
+            .count()
+    };
+    let remember = |a: &MailApp| match &a.ui.dialog {
+        Some(Dialog::Password { remember, .. }) => Some(*remember),
+        _ => None,
+    };
+    // The prompt's own Sign in (the bar over the panes has one too, higher up), once it's typed.
+    let sign_in = |ctx: &egui::Context, a: &mut MailApp| {
+        if let Some(Dialog::Password { password, .. }) = &mut a.ui.dialog {
+            *password = "pw".into();
+        }
+        let at = named(ctx, a, size)
+            .into_iter()
+            .filter(|n| n.label.as_deref() == Some("Sign in") && !n.disabled)
+            .filter_map(|n| n.centre())
+            .max_by(|x, y| x.y.total_cmp(&y.y));
+        click(ctx, a, at.expect("the prompt's Sign in"));
+        frame(ctx, a, vec![]);
+    };
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(remember(&a), Some(false), "asked, the box off");
+    assert_eq!(boxes(&ctx, &mut a), 1, "a box to keep it here");
+    click_named(&ctx, &mut a, "Remember on this computer");
+    assert_eq!(remember(&a), Some(true));
+    let texts = drawn_strings(&ctx, &mut a, size);
+    assert!(texts.iter().any(|t| t.starts_with("Kept in this computer's system keychain")), "what that means: {texts:?}");
+    sign_in(&ctx, &mut a);
+    assert!(a.ui.dialog.is_none());
+    assert!(a.session.remembered.contains(&id), "kept on this computer");
+
+    // Turned down by the server and asked again: ticked, as it's kept. Unticked: not kept.
+    a.session.apply(MailEvent::Status { account: id.clone(), status: SyncStatus::NeedsPassword { error: "refused".into() } });
+    a.sign_in_again(&id);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(remember(&a), Some(true), "it was kept");
+    click_named(&ctx, &mut a, "Remember on this computer");
+    assert_eq!(remember(&a), Some(false));
+    sign_in(&ctx, &mut a);
+    assert!(!a.session.remembered.contains(&id), "held in memory only");
+
+    // Installed: no box, and the password goes as it always did.
+    a.session.portable = false;
+    a.sign_in_again(&id);
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(remember(&a).is_some(), "asked");
+    assert_eq!(boxes(&ctx, &mut a), 0, "nothing to choose");
+    let texts = drawn_strings(&ctx, &mut a, size);
+    assert!(!texts.iter().any(|t| t.contains("Remember on this computer")), "{texts:?}");
+    sign_in(&ctx, &mut a);
+    assert!(a.ui.dialog.is_none() && a.session.remembered.is_empty());
+}
+
 /// Issue #58: File › Options gives each account with a server a time of its own to look for mail.
 #[test]
 fn options_gives_each_account_its_time_to_look_for_mail() {
@@ -452,6 +541,7 @@ fn options_gives_each_account_its_time_to_look_for_mail() {
     a.act(crate::Action::Submit("account.add", json!({"email": "zoe@example.org", "password": "pw", "imapHost": "mail.example.org"})));
     let id = a.session.accounts.iter().find(|x| x.config.email == "zoe@example.org").map(|x| x.config.id.clone()).unwrap();
     a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    options_part(&mut a, crate::backstage::Section::Mail);
     let tall = egui::vec2(1280.0, 3000.0);
     drawn_text(&ctx, &mut a, tall);
     let texts = drawn_strings(&ctx, &mut a, tall);
@@ -481,15 +571,16 @@ fn a_local_mailbox_isnt_called_the_sample() {
     assert!(!texts.iter().any(|t| t.contains("sample mailbox")), "{texts:?}");
 }
 
-/// What the status bar costs a frame with 100,000 messages in the list, then with a dozen
-/// accounts more; and a fingerprint of what it draws (the same before and after a change that
-/// only makes it faster). Run in release under the machine's lock:
-/// `cargo test --release -p mailcraft-ui-egui --lib measure_status_bar -- --ignored --nocapture`.
+/// What working out the Activity and drawing its bar over the panes cost a frame with 100,000
+/// messages in the list, then with a dozen accounts more waiting for their password; and a
+/// fingerprint of what's drawn (the same before and after a change that only makes it faster).
+/// Run in release under the machine's lock:
+/// `cargo test --release -p mailcraft-ui-egui --lib measure_activity -- --ignored --nocapture`.
 #[test]
 #[ignore = "a measurement: run in release"]
-fn measure_status_bar() {
+fn measure_activity() {
     use std::hash::{Hash, Hasher};
-    let (mut a, _) = app("measure-status-bar");
+    let (mut a, _) = app("measure-activity");
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
     let first = a.session.list.first().map(|m| (**m).clone()).unwrap();
@@ -503,8 +594,11 @@ fn measure_status_bar() {
         .collect();
     a.session.revision = a.session.revision.wrapping_add(1);
     let bar = |a: &mut MailApp| {
-        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 26.0))), ..Default::default() };
-        let mut out = ctx.run_ui(input, |ui| a.status_bar(ui));
+        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 40.0))), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| {
+            a.note_activity(ui.ctx());
+            a.info_bar(ui);
+        });
         out.textures_delta.clear();
         texts_in(&out.shapes)
     };
@@ -513,7 +607,7 @@ fn measure_status_bar() {
             for n in 0..12 {
                 let c = mailcraft_engine::model::AccountConfig::guess(&format!("more{n}@studio.example"));
                 let id = a.session.add_account(c, None).unwrap();
-                a.session.apply(MailEvent::Status { account: id, status: SyncStatus::Online { at: NOW - 600 } });
+                a.session.apply(MailEvent::Status { account: id, status: SyncStatus::NeedsPassword { error: String::new() } });
             }
         }
         let drawn = bar(&mut a);
@@ -526,7 +620,7 @@ fn measure_status_bar() {
             let _ = bar(&mut a);
         }
         let each = t.elapsed().as_secs_f64() * 1000.0 / 200.0;
-        println!("MEASURE status bar, {case}: {each:.3} ms a frame; drawn {} texts, {:016x}", drawn.len(), h.finish());
+        println!("MEASURE activity, {case}: {each:.3} ms a frame; drawn {} texts, {:016x}", drawn.len(), h.finish());
     }
 }
 
@@ -553,13 +647,14 @@ fn saved_settings_keep_what_can_be_read() {
 
 /// Issue #105: a mail server elsewhere showing a certificate no authority vouches for is asked
 /// about with what the certificate says of itself; trusting it keeps it with the account, and
-/// Server settings lists it with Stop trusting, next to Trust a certificate file….
+/// Account settings lists it with Stop trusting, next to Trust a certificate file….
 #[test]
 fn a_server_elsewhere_s_certificate_is_asked_about_and_listed() {
     use mailcraft_engine::model::{FailureKind, UntrustedCertificate};
     let (mut a, _) = app("trust-elsewhere");
     let ctx = egui::Context::default();
-    let size = egui::vec2(1280.0, 800.0);
+    // Tall enough for Account settings whole, its certificates at its end.
+    let size = egui::vec2(1280.0, 1000.0);
     a.act(crate::Action::Submit("account.add", json!({"email": "zoe@corp.test", "password": "pw", "imapHost": "mail.corp.test"})));
     let id = a.session.accounts.iter().find(|x| x.config.email == "zoe@corp.test").map(|x| x.config.id.clone()).unwrap();
     let print = "0a1b2c3d".repeat(8);
@@ -607,4 +702,53 @@ fn a_server_elsewhere_s_certificate_is_asked_about_and_listed() {
     let texts = settled(&mut a);
     assert!(has(&texts, "Trust a certificate file…"), "{texts:?}");
     assert!(!texts.iter().any(|t| t == "Trusted when asked"), "{texts:?}");
+}
+
+/// The status says something only when there's something to say: with all well, no bar (one
+/// along the bottom said "Items: 7  Unread: 2" and the accounts' state all the time); an account
+/// that needs its password, said over the panes, under the ribbon.
+#[test]
+fn the_status_shows_only_problems_and_work() {
+    let (mut a, _) = app("status-quiet");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    for _ in 0..3 {
+        let _ = drawn_text(&ctx, &mut a, size);
+    }
+    let quiet = drawn_strings(&ctx, &mut a, size);
+    assert!(!quiet.iter().any(|t| t.starts_with("Items: ") || t.starts_with("Unread: ")), "no counts: {quiet:?}");
+    let status = ["All folders are up to date", "Offline", "Sample mailbox (offline)", "Updating…", "Connecting…"];
+    assert!(!quiet.iter().any(|t| status.contains(&t.as_str())), "nothing to say: {quiet:?}");
+    let c = mailcraft_engine::model::AccountConfig::guess("zoe@studio.example");
+    let id = a.session.add_account(c, None).unwrap();
+    a.session.apply(MailEvent::Status { account: id, status: SyncStatus::NeedsPassword { error: String::new() } });
+    let mut said = Vec::new();
+    for _ in 0..3 {
+        said = drawn_text(&ctx, &mut a, size);
+    }
+    let ribbon = a.ui.ribbon_rect.expect("the ribbon").bottom();
+    let password = said.iter().find(|d| d.text.contains("Password needed")).expect("said");
+    assert!(password.rect.top() > ribbon && password.rect.top() < ribbon + 40.0, "under the ribbon: {:?}", password.rect);
+}
+
+/// Audit D20: automatic replies' days are picked from a month or typed in the user's own order,
+/// as an event's are (they were typed as YYYY-MM-DD).
+#[test]
+fn automatic_replies_days_are_picked() {
+    let (mut a, _) = app("vacation-days");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let mut d = Dialog::vacation("sample", &Default::default(), false, &Clock::new(NOW, 0));
+    if let Dialog::Vacation(f) = &mut d {
+        f.enabled = true;
+        f.dated = true;
+        f.from = "2026-12-21".into();
+    }
+    a.ui.dialog = Some(d);
+    let size = egui::vec2(1280.0, 900.0);
+    for _ in 0..3 {
+        let _ = drawn_text(&ctx, &mut a, size);
+    }
+    let picks = named(&ctx, &mut a, size).into_iter().filter(|n| n.label.as_deref() == Some("Pick a date")).count();
+    assert_eq!(picks, 2, "From and Until each picked from a month");
 }

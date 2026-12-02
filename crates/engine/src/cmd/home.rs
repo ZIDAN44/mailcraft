@@ -13,7 +13,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("mail.delete", "Delete", "Home › Delete", delete).key("Delete").params(r#"{"permanent"?: bool}"#).on_selection(has_selection)
             .asks_when(deletes_for_good),
         CommandSpec::new("list.rowAction", "A message's own button in the list", "Message list › row", row_action)
-            .params(r#"{"key": string, "action": "delete"|"archive"|"flag"|"read"|"pin"} (that message alone, what's selected and open kept)"#)
+            .params(r#"{"key": string, "action": "delete"|"archive"|"flag"|"read"|"pin", "permanent"?: bool (with delete: for good)} (that message alone, what's selected and open kept)"#)
             .asks_when(row_deletes_for_good),
         CommandSpec::new("mail.archive", "Archive", "Home › Delete", |s, _| s.move_selection(MoveTarget::Role(FolderRole::Archive)))
             .key("Backspace")
@@ -134,9 +134,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             ))
         }),
         CommandSpec::new("category.create", "New category", "Home › Tags › Categorize", |s, v| {
-            s.add_category(p::req_str(v, "name")?, color(v), p::str(v, "keyword"))
+            let at = match v.get("at") {
+                None | Some(Value::Null) => None,
+                Some(n) => Some(n.as_u64().and_then(|n| usize::try_from(n).ok()).ok_or_else(|| CmdError::Params("`at` is a place in the list, from 0".into()))?),
+            };
+            let made = s.add_category(p::req_str(v, "name")?, color(v), p::str(v, "keyword"))?;
+            if let Some(at) = at {
+                s.place_last_category(at);
+            }
+            Ok(made)
         })
-        .params(r#"{"name": string, "color"?: number, "keyword"?: string (the IMAP keyword, e.g. "$label6"; else made from the name as Thunderbird does)}"#),
+        .params(r#"{"name": string, "color"?: number, "keyword"?: string (the IMAP keyword, e.g. "$label6"; else made from the name as Thunderbird does), "at"?: number (its place in the list, from 0; default: the end)}"#),
         CommandSpec::new("category.edit", "Edit category", "Home › Tags › Categorize › All Categories", |s, v| {
             s.edit_category(p::req_str(v, "name")?, p::str(v, "newName"), color(v), p::str(v, "keyword"))
         })
@@ -173,7 +181,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.set_rules(rules)
         })
         .params(
-            r#"{"rule": {"name": string, "conditions": [{"if": "from"|"to"|"subject"|"anyText", "value": string} | {"if": "hasAttachment"|"bulk"}], "matchAll"?: bool, "actions": [{"do": "moveTo", "value": folder} | {"do": "moveToRole", "value": "archive"|…} | {"do": "categorize", "value": name} | {"do": "markRead"|"flag"|"pin"|"delete"}], "account"?: string, "stop"?: bool, "enabled"?: bool, "sent"?: bool (on mail you send, as its copy reaches Sent, not mail arriving)}}"#,
+            r#"{"rule": {"name": string, "conditions": [{"if": "from"|"to"|"subject"|"anyText", "value": string} | {"if": "hasAttachment"|"bulk"}], "matchAll"?: bool, "actions": [{"do": "moveTo", "value": folder} | {"do": "moveToAccount", "value": {"account": string, "folder": string}} (another account's folder) | {"do": "moveToRole", "value": "archive"|…} | {"do": "categorize", "value": name} | {"do": "markRead"|"flag"|"pin"|"delete"}], "account"?: string, "stop"?: bool, "enabled"?: bool, "sent"?: bool (on mail you send, as its copy reaches Sent, not mail arriving)}}"#,
         ),
         CommandSpec::new("rules.delete", "Delete rule", "Home › Rules", |s, v| {
             let i = p::u64(v, "index").and_then(|i| usize::try_from(i).ok()).ok_or_else(|| CmdError::Params("`index` is required".into()))?;
@@ -276,7 +284,7 @@ fn row_action(s: &mut Session, v: &Value) -> CmdResult {
     let selection = std::mem::replace(&mut s.selection, vec![key.clone()]);
     let (focus, anchor, reading) = (s.focus.take(), s.anchor.take(), s.reading.take());
     let done = match action {
-        crate::RowAction::Delete => delete(s, &json!({})),
+        crate::RowAction::Delete => delete(s, &json!({"permanent": p::bool(v, "permanent").unwrap_or(false)})),
         crate::RowAction::Archive => s.move_selection(MoveTarget::Role(FolderRole::Archive)),
         crate::RowAction::Flag => flag(s, &json!({})),
         crate::RowAction::Read => s.flag_selection(Flag::Seen, None),
@@ -387,7 +395,7 @@ pub(super) fn flag(s: &mut Session, v: &Value) -> CmdResult {
 
 /// A follow-up's `reminder` as `mail.flag` takes it (gap 9): a local date and time, a day alone
 /// (at nine in its morning, as a task's), or `none`; not given, `None`.
-fn follow_up_reminder(s: &Session, v: &Value) -> Result<Option<Option<i64>>, CmdError> {
+pub(super) fn follow_up_reminder(s: &Session, v: &Value) -> Result<Option<Option<i64>>, CmdError> {
     match v.get("reminder") {
         None => Ok(None),
         Some(Value::Null) => Ok(Some(None)),
@@ -402,7 +410,7 @@ fn follow_up_reminder(s: &Session, v: &Value) -> Result<Option<Option<i64>>, Cmd
 }
 
 /// A follow-up's `due` as `mail.flag` takes it: a Follow Up choice's day, a date, or `none`.
-fn follow_up_day(s: &Session, d: &str) -> Result<Option<i64>, CmdError> {
+pub(super) fn follow_up_day(s: &Session, d: &str) -> Result<Option<i64>, CmdError> {
     if d.eq_ignore_ascii_case("none") {
         return Ok(None);
     }

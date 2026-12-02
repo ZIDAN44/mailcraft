@@ -8,17 +8,24 @@ use crate::*;
 const OPEN_COPIES: usize = 20;
 
 impl MailApp {
-    /// The message as a PDF, saved where asked, then opened to print from the viewer (in the
-    /// browser, downloaded).
-    pub(super) fn print(&mut self) {
+    /// The message printed (in the browser, downloaded as a PDF): through the system's print
+    /// dialog, or at once on the default printer (`quick`, Quick print).
+    pub(super) fn print(&mut self, quick: bool) {
+        self.paper_for_pdfs();
         if self.services.downloads() {
             self.download_message(true);
             return;
         }
-        // Shown as it will print before it prints (issue #97): straight into the PDF viewer, its
-        // pages there to look at and print. Not asked where to save it first (that's Save as
-        // PDF): a copy of MailCraft's own, in its scratch folder.
-        let name = mailcraft_engine::mime::sanitize_filename(&format!("{}.pdf", self.message_file_name()));
+        let name = self.message_file_name();
+        self.print_with(&name, "message.exportPdf", json!({}), quick);
+    }
+
+    /// What the command `id` writes as a PDF (its `params` and the path), printed as `name`: handed
+    /// to the system's printing ([`Self::hand_to_printer`]). Not asked where to save it first
+    /// (that's Save as PDF): a copy of MailCraft's own, in its scratch folder.
+    pub(super) fn print_with(&mut self, name: &str, id: &str, mut params: Value, quick: bool) {
+        let title = name.to_string();
+        let name = mailcraft_engine::mime::sanitize_filename(&format!("{name}.pdf"));
         let Some(dir) = crate::scratch_dir("print") else {
             self.session.notice(tl!("There's no folder to put the PDF in for the viewer"), true);
             return;
@@ -35,12 +42,10 @@ impl MailApp {
                 continue;
             }
             let path = folder.join(&name);
-            match self.session.run("message.exportPdf", &json!({"path": path.to_string_lossy()})) {
+            params["path"] = json!(path.to_string_lossy());
+            match self.session.run(id, &params) {
                 Ok(_) => {
-                    match self.services.open_path(&path) {
-                        Ok(()) => self.session.notice(tl!("Opened as a PDF: print it from the viewer"), false),
-                        Err(e) => self.session.notice(tf!("The PDF couldn't be opened: {error}", error = e), true),
-                    }
+                    self.hand_to_printer(&path, &title, quick);
                     return;
                 }
                 // One that's there and couldn't be written over: held.
@@ -61,6 +66,9 @@ impl MailApp {
     /// The message saved where asked, as a PDF or as its `.eml` source (in the browser,
     /// downloaded).
     pub(super) fn save_message(&mut self, pdf: bool) {
+        if pdf {
+            self.paper_for_pdfs();
+        }
         if self.services.downloads() {
             self.download_message(pdf);
             return;

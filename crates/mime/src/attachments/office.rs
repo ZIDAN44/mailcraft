@@ -3,8 +3,14 @@
 //! workbook's sheets as grids, a presentation's slides as their text.
 //!
 //! The files are zip archives of XML (ECMA-376 / ISO 29500). A small zip reader (stored and
-//! deflated entries) and a tag scanner read just the parts a preview needs. Everything here comes
-//! from mail, so sizes, counts and nesting are capped and nothing can panic.
+//! deflated entries) and a tag scanner read just the parts a preview needs of a document or a
+//! presentation; a workbook is read with `craft-xlsx` (the Craft apps' shared reader), a sheet as
+//! a stream of rows stopped past those shown. Everything here comes from mail, so sizes, counts
+//! and nesting are capped and nothing can panic.
+//!
+//! OpenDocument files (`.odt`, `.ods`, `.odp`) are zip archives of XML too, and preview the same
+//! way: `office/odf.rs` opens their package with `craft-odf` (the Craft apps' shared reader of
+//! it, its manifest and encryption) and reads the parts with the same tag scanner.
 
 use std::borrow::Cow;
 use std::io::Read;
@@ -56,6 +62,12 @@ pub enum Kind {
     Excel,
     /// A PowerPoint presentation (`.pptx`, `.pptm`).
     PowerPoint,
+    /// An OpenDocument text (`.odt`, `.ott`).
+    OpenDocumentText,
+    /// An OpenDocument spreadsheet (`.ods`, `.ots`).
+    OpenDocumentSpreadsheet,
+    /// An OpenDocument presentation (`.odp`, `.otp`).
+    OpenDocumentPresentation,
 }
 
 /// The kind of Office file a name (or type) is, when it's one this can preview.
@@ -68,6 +80,12 @@ pub fn kind(name: &str, mime: &str) -> Option<Kind> {
         Some(Kind::Excel)
     } else if ext == "pptx" || ext == "pptm" || m.contains("presentationml") {
         Some(Kind::PowerPoint)
+    } else if ext == "odt" || ext == "ott" || m.contains("opendocument.text") {
+        Some(Kind::OpenDocumentText)
+    } else if ext == "ods" || ext == "ots" || m.contains("opendocument.spreadsheet") {
+        Some(Kind::OpenDocumentSpreadsheet)
+    } else if ext == "odp" || ext == "otp" || m.contains("opendocument.presentation") {
+        Some(Kind::OpenDocumentPresentation)
     } else {
         None
     }
@@ -78,11 +96,13 @@ pub fn preview(name: &str, mime: &str, data: &[u8]) -> Option<Preview> {
     if data.len() > MAX_FILE {
         return None;
     }
-    let zip = Zip::new(data)?;
     match kind(name, mime)? {
-        Kind::Word => document(&String::from_utf8_lossy(&zip.read("word/document.xml")?)),
-        Kind::Excel => workbook(&zip),
-        Kind::PowerPoint => slides(&zip),
+        Kind::Word => document(&String::from_utf8_lossy(&Zip::new(data)?.read("word/document.xml")?)),
+        Kind::Excel => workbook(data),
+        Kind::PowerPoint => slides(&Zip::new(data)?),
+        Kind::OpenDocumentText => odf::text(data),
+        Kind::OpenDocumentSpreadsheet => odf::spreadsheet(data),
+        Kind::OpenDocumentPresentation => odf::presentation(data),
     }
 }
 
@@ -472,155 +492,89 @@ fn document(xml: &str) -> Option<Preview> {
 
 // ----- Excel -----
 
-fn workbook(zip: &Zip<'_>) -> Option<Preview> {
-    // Shared strings: each <si> is one string, its <t> pieces joined.
-    let mut shared: Vec<String> = Vec::new();
-    if let Some(x) = zip.read("xl/sharedStrings.xml") {
-        let mut cur: Option<String> = None;
-        let mut in_t = false;
-        let mut in_phonetic = false;
-        for t in tokens(&String::from_utf8_lossy(&x)) {
-            match t {
-                Tok::Start { name, empty, .. } => match local(name) {
-                    "si" if !empty => cur = Some(String::new()),
-                    "si" => shared.push(String::new()),
-                    "rPh" if !empty => in_phonetic = true,
-                    "t" if !empty => in_t = true,
-                    _ => {}
-                },
-                Tok::Text(s) if in_t && !in_phonetic => {
-                    if let Some(c) = cur.as_mut() {
-                        c.push_str(&s);
-                    }
-                }
-                Tok::Text(_) => {}
-                Tok::End(name) => match local(name) {
-                    "t" => in_t = false,
-                    "rPh" => in_phonetic = false,
-                    "si" => shared.push(cur.take().unwrap_or_default()),
-                    _ => {}
-                },
-            }
-            if shared.len() > 1_000_000 {
-                break;
-            }
-        }
+/// What an Excel file's package is read within: a part as large as the other Office files' may
+/// be, and the workbook, its strings and the sheets shown four of those in all.
+fn xlsx_limits() -> craft_xlsx::Limits {
+    let max_input = usize::try_from(MAX_PART).unwrap_or(usize::MAX);
+    craft_xlsx::Limits {
+        package: craft_opc::Limits::new(20_000, MAX_PART, 4 * MAX_PART),
+        xml: craft_xml::Limits { max_input, ..craft_xml::Limits::DEFAULT },
+        ..craft_xlsx::Limits::default()
     }
-    // The sheets as the workbook lists them, each followed to its part.
-    let listed = in_order(zip, "xl/workbook.xml", "xl/_rels/workbook.xml.rels", "sheet", "xl/", MAX_SHEETS);
+}
+
+/// An Excel workbook, with `craft-xlsx`: its sheets in tab order, each a stream of rows read only
+/// as far as the rows shown.
+fn workbook(data: &[u8]) -> Option<Preview> {
+    let mut package = craft_xlsx::Package::open(data, &xlsx_limits()).ok()?;
+    let book = package.workbook().ok()?;
+    let strings = package.shared_strings().unwrap_or_default();
     let mut sheets = Vec::new();
-    for (n, (name, part)) in listed.into_iter().enumerate() {
-        let Some(x) = zip.read(&part) else { continue };
-        let name = name.filter(|s| !s.is_empty()).unwrap_or_else(|| format!("Sheet{}", n + 1));
-        sheets.push((name, sheet(&String::from_utf8_lossy(&x), &shared)));
-    }
-    if !sheets.is_empty() {
-        return Some(Preview::Workbook(sheets));
-    }
-    // A package without its relationships, or whose relationships lead to no part that reads:
-    // its parts by number, its names in order.
-    let mut names = Vec::new();
-    if let Some(x) = zip.read("xl/workbook.xml") {
-        for t in tokens(&String::from_utf8_lossy(&x)) {
-            if let Tok::Start { name, attrs, .. } = t
-                && local(name) == "sheet"
-            {
-                names.push(attr(attrs, "name").map(|n| unescape(n).into_owned()).unwrap_or_default());
+    for (n, entry) in book.sheets.iter().take(MAX_SHEETS).enumerate() {
+        // A package without its relationships, or one that leads to no part there is: the part
+        // by its number, as Excel names them (the preview was an empty workbook).
+        let mut entry = entry.clone();
+        if !entry.part.as_deref().is_some_and(|p| package.opc().has(p)) {
+            entry.part = Some(format!("xl/worksheets/sheet{}.xml", n + 1));
+        }
+        let mut grid: Vec<Vec<String>> = Vec::new();
+        let mut stopped = false;
+        let read = package.sheet(&entry, |row| {
+            let r = usize::try_from(row.index).unwrap_or(usize::MAX);
+            // Rows come in order (Excel takes a sheet whose rows don't for damaged): the rest are
+            // past what's shown, and aren't read.
+            if r >= MAX_ROWS {
+                stopped = true;
+                return Err(craft_xlsx::Error::TooLarge("past the rows a preview shows".into()));
             }
+            for cell in &row.cells {
+                let c = usize::try_from(cell.at.col).unwrap_or(usize::MAX);
+                let text = shown(&cell.value, &strings);
+                if c < MAX_COLS && !text.is_empty() {
+                    place(&mut grid, r, c, text);
+                }
+            }
+            Ok(())
+        });
+        // A sheet with no part to read (a chart's, or one missing) isn't one to show.
+        if read.is_err() && !stopped {
+            continue;
         }
-    }
-    for n in 1..=MAX_SHEETS {
-        let part = format!("xl/worksheets/sheet{n}.xml");
-        if !zip.has(&part) {
-            break;
-        }
-        let Some(x) = zip.read(&part) else { continue };
-        let name = names.get(n - 1).cloned().filter(|s| !s.is_empty()).unwrap_or_else(|| format!("Sheet{n}"));
-        sheets.push((name, sheet(&String::from_utf8_lossy(&x), &shared)));
+        let name = if entry.name.is_empty() { format!("Sheet{}", n + 1) } else { entry.name };
+        sheets.push((name, grid));
     }
     Some(Preview::Workbook(sheets))
 }
 
-/// `B7` → (row 6, column 1).
-fn cell_ref(r: &str) -> Option<(usize, usize)> {
-    let letters: String = r.chars().take_while(char::is_ascii_alphabetic).collect();
-    let digits = r.get(letters.len()..)?;
-    let mut col = 0usize;
-    for c in letters.chars() {
-        col = col.checked_mul(26)?.checked_add(usize::from(u8::try_from(c.to_ascii_uppercase()).ok()?.checked_sub(b'A')?) + 1)?;
+/// What a cell shows as the file saved it: a number as written, a string, `TRUE` or `FALSE`, an
+/// error's text, a date as written.
+fn shown(value: &craft_xlsx::CellValue, strings: &[craft_xlsx::StringItem]) -> String {
+    use craft_xlsx::CellValue;
+    match value {
+        CellValue::Empty => String::new(),
+        CellValue::Number(n) => craft_xlsx::num(*n),
+        CellValue::Shared(i) => usize::try_from(*i).ok().and_then(|i| strings.get(i)).map(|s| s.text.to_string()).unwrap_or_default(),
+        CellValue::Text(t) => t.to_string(),
+        CellValue::Inline(s) => s.text.to_string(),
+        CellValue::Bool(b) => if *b { "TRUE" } else { "FALSE" }.into(),
+        CellValue::Error(e) => e.as_str().into(),
+        CellValue::Date(text) | CellValue::Invalid(text) => text.clone(),
     }
-    let row: usize = digits.parse().ok()?;
-    Some((row.checked_sub(1)?, col.checked_sub(1)?))
 }
 
-fn sheet(xml: &str, shared: &[String]) -> Vec<Vec<String>> {
-    let mut grid: Vec<Vec<String>> = Vec::new();
-    let mut at: Option<(usize, usize, String)> = None;
-    let mut next_col = 0usize;
-    let mut row_no = 0usize;
-    let mut value = String::new();
-    let mut in_v = false;
-    for t in tokens(xml) {
-        match t {
-            Tok::Start { name, attrs, empty } => match local(name) {
-                "row" => {
-                    row_no = attr(attrs, "r").and_then(|r| r.parse::<usize>().ok()).unwrap_or_else(|| row_no.saturating_add(1));
-                    // Rows come in order (Excel takes a sheet whose rows don't for damaged): the rest are
-                    // past what's shown.
-                    if row_no > MAX_ROWS {
-                        break;
-                    }
-                    next_col = 0;
-                }
-                "c" => {
-                    let (r, c) = attr(attrs, "r").and_then(cell_ref).unwrap_or((row_no.saturating_sub(1), next_col));
-                    next_col = c.saturating_add(1);
-                    at = if empty { None } else { Some((r, c, attr(attrs, "t").unwrap_or_default().to_string())) };
-                    value.clear();
-                }
-                "v" | "t" if !empty && at.is_some() => in_v = true,
-                _ => {}
-            },
-            Tok::Text(s) if in_v => value.push_str(&s),
-            Tok::Text(_) => {}
-            Tok::End(name) => match local(name) {
-                "v" | "t" => in_v = false,
-                "c" => {
-                    let Some((r, c, kind)) = at.take() else { continue };
-                    if r >= MAX_ROWS || c >= MAX_COLS {
-                        continue;
-                    }
-                    let shown = match kind.as_str() {
-                        "s" => value.trim().parse::<usize>().ok().and_then(|i| shared.get(i).cloned()).unwrap_or_default(),
-                        "b" => {
-                            if value.trim() == "1" {
-                                "TRUE".into()
-                            } else {
-                                "FALSE".into()
-                            }
-                        }
-                        _ => value.clone(),
-                    };
-                    if shown.is_empty() {
-                        continue;
-                    }
-                    while grid.len() <= r {
-                        grid.push(Vec::new());
-                    }
-                    if let Some(row) = grid.get_mut(r) {
-                        while row.len() <= c {
-                            row.push(String::new());
-                        }
-                        if let Some(cell) = row.get_mut(c) {
-                            *cell = shown;
-                        }
-                    }
-                }
-                _ => {}
-            },
+/// `text` at row `r`, column `c` of the grid, the rows and cells before it filled in empty.
+fn place(grid: &mut Vec<Vec<String>>, r: usize, c: usize, text: String) {
+    while grid.len() <= r {
+        grid.push(Vec::new());
+    }
+    if let Some(row) = grid.get_mut(r) {
+        while row.len() <= c {
+            row.push(String::new());
+        }
+        if let Some(cell) = row.get_mut(c) {
+            *cell = text;
         }
     }
-    grid
 }
 
 // ----- PowerPoint -----
@@ -678,6 +632,8 @@ fn slides(zip: &Zip<'_>) -> Option<Preview> {
     }
     (!out.is_empty()).then_some(Preview::Slides(out))
 }
+
+mod odf;
 
 #[cfg(test)]
 mod tests;

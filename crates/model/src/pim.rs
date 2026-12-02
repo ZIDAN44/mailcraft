@@ -8,17 +8,25 @@ use crate::vcard::Card;
 
 pub mod free_busy;
 pub mod ical;
+pub mod rooms;
 pub mod signature;
 pub mod vcard;
 pub mod work_hours;
 
+mod colors;
+mod groups;
 mod kept_file;
 mod task;
+pub use colors::server_color;
+pub use groups::{FoundGroup, GroupMember};
 pub use kept_file::{KeptFile, kept_file};
 pub use task::*;
 
 /// The id of a calendar or address book that lives on this computer only.
 pub const LOCAL: &str = "local";
+
+/// The id of an Exchange (EWS) account's own calendar.
+pub const EWS_CALENDAR: &str = "ews:calendar";
 
 /// Where an account's calendars and address books are kept in its cache.
 pub const PIM_DOC: &str = "pim.json";
@@ -29,9 +37,14 @@ pub struct CalendarInfo {
     /// The collection's address on the server, or [`LOCAL`].
     pub id: String,
     pub name: String,
-    /// An index into the UI's palette.
+    /// An index into the UI's palette, given in turn: what it's drawn in when neither the server
+    /// nor the user gave it a colour.
     #[serde(default)]
     pub color: u8,
+    /// The colour the server gives it (red, green, blue: [`server_color`], issue #337), read
+    /// again at each sync.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_color: Option<[u8; 3]>,
     #[serde(default)]
     pub read_only: bool,
     /// The collection's version at the last sync (`getctag` / sync token).
@@ -305,6 +318,10 @@ pub struct Pim {
     /// #30); without one, [`Pim::default_calendar`] picks the account's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chosen_calendar: Option<String>,
+    /// The colours the user chose for calendars (issue #337), by calendar id: an index into the
+    /// calendar palette, drawn over the server's own colour. Kept here, not written to the server.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub chosen_colors: std::collections::BTreeMap<String, u8>,
     /// The calendar the server takes as the user's default (RFC 6638's
     /// `schedule-default-calendar-URL`, issue #278), which [`Pim::default_calendar`] picks when
     /// the user chose none. `Some("")`: the server was asked and names none; `None`: not asked.
@@ -486,10 +503,19 @@ pub struct DavSync {
     /// uid and occurrence.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub answered: Vec<(String, i64)>,
+    /// Answers to meetings given here that the server can't give on its copy (Exchange's copy
+    /// of a meeting put in its calendar from the invitation's mail is the user's own there): for
+    /// MailCraft to mail the organizer, by uid and occurrence (`None`: the whole meeting).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mail_answers: Vec<(String, Option<i64>)>,
     /// Only the calendars of people just opened ([`crate::Job::ReadShared`], issue #208): theirs
     /// taken in, everything else left as it is.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub people_only: bool,
+    /// Addresses opened as someone's calendar that are distribution groups' (issue #320), with
+    /// their people: their calendars are opened instead.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<FoundGroup>,
     /// Which sync with the server this is, counted up for each account: the engine keeps the
     /// last it took in ([`Pim::dav_pass`]), and the next waits for it. A sync begun before the one
     /// before was taken in read what changed here as it was before that one, and sent it again:

@@ -19,15 +19,21 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({ "kept": kept }))
         }),
         CommandSpec::new("compose.update", "Edit message", "Message", compose_update).leaves_body()
-            .params(r#"{"to"?: string, "cc"?: string, "bcc"?: string, "subject"?: string, "body"?: string, "marks"?: bool (the body uses **bold**, *italic*, - lists…), "account"?: string, "from"?: string (one of the account's addresses; "" for its own), "importance"?: "high"|"normal"|"low", "readReceipt"?: bool, "replyTo"?: string (where replies go), "sendAfter"?: number (Unix seconds: held in the Outbox until then; 0 sends at once)}"#)
+            .params(r#"{"to"?: string, "cc"?: string, "bcc"?: string, "subject"?: string, "body"?: string, "marks"?: bool (the body uses **bold**, *italic*, - lists…), "account"?: string, "from"?: string (one of the account's addresses; "" for its own), "importance"?: "high"|"normal"|"low", "readReceipt"?: bool, "replyTo"?: string (where replies go), "sendAfter"?: number (Unix seconds: held in the Outbox until then; 0 sends at once), "followUp"?: {"due": "today"|"tomorrow"|"thisWeek"|"nextWeek"|"none"|"YYYY-MM-DD", "reminder"?: "YYYY-MM-DDTHH:MM"|"none"} (its copy in Sent flagged so, until a reply) | false}"#)
             .when(has_compose),
-        CommandSpec::new("compose.checkNames", "Check Names", "Message", |s, _| s.check_names())
+        // Issue #321: a distribution group in To, Cc or Bcc, its people in its place.
+        CommandSpec::new("compose.expandGroup", "Expand group", "Message", |s, v| {
+            s.expand_recipient_group(p::req_str(v, "field")?, p::req_str(v, "address")?)
+        })
+        .params(r#"{"field": "to"|"cc"|"bcc", "address": string (a group's, as the account's server said)}"#)
+        .when(has_compose),
+        CommandSpec::new("compose.checkNames", "Check names", "Message", |s, _| s.check_names())
             .params(r#"{} (the names typed in To, Cc and Bcc that aren't addresses, looked up: one person is put in; answers {"resolved": n, "several": [{"field", "typed", "people": [{"name", "email"}]}] to pick from with compose.pickName, "none": [{"field", "typed"}], "pending": [{"field", "typed"}] (a directory still asked)})"#)
             .when(has_compose),
         // A box of people elsewhere: a meeting's guests (issue #253).
-        CommandSpec::new("names.check", "Check Names", "Event › Invite", |s, v| s.check_names_in(p::req_str(v, "text")?))
+        CommandSpec::new("names.check", "Check names", "Event › Invite", |s, v| s.check_names_in(p::req_str(v, "text")?))
             .params(r#"{"text": string (names and addresses, as a recipient box has them)} (answers {"text": the box with each name that's one person put in, "resolved": n, "several": [{"typed", "people": [{"name", "email"}]}], "none": [{"typed"}], "pending": [{"typed"}] (a directory still asked)})"#),
-        CommandSpec::new("compose.pickName", "Pick a name", "Message › Check Names", |s, v| {
+        CommandSpec::new("compose.pickName", "Pick a name", "Message › Check names", |s, v| {
             let field = p::req_str(v, "field")?;
             let typed = p::req_str(v, "typed")?;
             let person = mailcraft_model::EmailAddress { name: p::str(v, "name").unwrap_or_default().to_string(), email: p::req_str(v, "email")?.to_string() };
@@ -144,6 +150,17 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
     };
     // The address another account writes its new mail from (issue #88).
     let new_mail_from = account.as_deref().and_then(|a| s.account(a)).map(|a| a.config.new_mail_from().to_string()).unwrap_or_default();
+    // Flagged to follow up once sent (issue #297), as Follow Up › a day flags a message.
+    let follow_up = match v.get("followUp") {
+        None => None,
+        Some(Value::Null | Value::Bool(false)) => Some(None),
+        Some(f @ Value::Object(_)) => {
+            let due = p::str(f, "due").map(|d| super::home::follow_up_day(s, d)).transpose()?.flatten();
+            let reminder = super::home::follow_up_reminder(s, f)?.flatten();
+            Some(Some(crate::SentFollowUp { due, reminder }))
+        }
+        Some(_) => return Err(CmdError::Params(r#"`followUp` is {"due": …, "reminder"?: …} or false"#.into())),
+    };
     let c = s.composing_mut()?;
     if c.sending {
         return Err(CmdError::Disabled("the message is being sent".into()));
@@ -185,6 +202,9 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
     }
     if let Some(at) = p::i64(v, "sendAfter") {
         c.send_after = (at > 0).then_some(at);
+    }
+    if let Some(f) = follow_up {
+        c.follow_up = f;
     }
     let id = c.id;
     // The signature follows the account it's sent from (issue #11), and the address.

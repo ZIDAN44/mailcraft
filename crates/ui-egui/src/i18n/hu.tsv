@@ -164,7 +164,6 @@
 	Copy {n} messages	{n} üzenet másolása
 	Move “{folder}” to	A(z) „{folder}” mappa áthelyezése ide
 	Name	Név
-	Names <addresses>, separated by ; or ,	Nevek <címek>, pontosvesszővel (;) vagy vesszővel (,) elválasztva
 	New category	Új kategória
 	New category…	Új kategória…
 	New folder	Új mappa
@@ -190,7 +189,7 @@
 	Older	Régebbi
 	On / off	Be / ki
 	Open	Megnyitás
-	Open as a PDF to print	Megnyitás PDF-ként nyomtatáshoz
+	Print, or open as a PDF to print from the viewer	Nyomtatás, vagy megnyitás PDF-ként a megjelenítőből való nyomtatáshoz
 	Open in {app}	Megnyitás ebben az alkalmazásban: {app}
 	Open it in the Craft app for this kind of file	Megnyitás az ehhez a fájltípushoz tartozó Craft alkalmazásban
 	Open with the system's app	Megnyitás a rendszer alapértelmezett alkalmazásával
@@ -280,7 +279,6 @@
 	Sep	szept.
 	Server settings	Kiszolgálóbeállítások
 	Servers: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})	Kiszolgálók: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})
-	Settings found: {source}	Beállítások forrása: {source}
 	Show a desktop notification when new mail arrives	Asztali értesítés új üzenet érkezésekor
 	Keep MailCraft running when its window is closed	A MailCraft fusson tovább az ablak bezárása után is
 	Start MailCraft in the notification area	A MailCraft indítása az értesítési területen
@@ -313,18 +311,14 @@
 	Subject contains	A tárgy tartalmazza
 	Sun	V
 	Sunday	Vasárnap
-	Switch to dark mode	Váltás sötét módra
-	Switch to light mode	Váltás világos módra
 	System	Rendszer
 	Text	Szöveg
 	Text or address	Szöveg vagy cím
 	The PDF couldn't be opened: {error}	Nem sikerült megnyitni a PDF-et: {error}
-	The folder and everything in it will be moved to Deleted Items.	A mappa a teljes tartalmával együtt a Törölt elemek közé kerül.
 	The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.	A mappa, az almappái és a bennük lévő összes üzenet végleg törlődik. Ez nem vonható vissza.
 	The link couldn't be opened: {error}	Nem sikerült megnyitni a hivatkozást: {error}
 	The sign-in page couldn't be opened: {error}	Nem sikerült megnyitni a bejelentkezési oldalt: {error}
 	Theme	Téma
-	Then	Akkor
 	These {n} messages will be deleted for good. This can't be undone.	Ez a(z) {n} üzenet végleg törlődik. Ez nem vonható vissza.
 	This folder	Ez a mappa
 	This message couldn't be downloaded: {error}	Nem sikerült letölteni az üzenetet: {error}
@@ -360,7 +354,6 @@
 	Wed	Sze
 	Wednesday	Szerda
 	Welcome to MailCraft	Üdvözöl a MailCraft!
-	When mail	Ha az üzenet
 	Without encryption your password travels in the clear. Use only for local test servers.	Titkosítás nélkül a jelszó olvasható formában halad át a hálózaton. Csak helyi tesztkiszolgálókhoz használd.
 	Work	Munka
 	Write your message…	Írd ide az üzeneted…
@@ -406,9 +399,12 @@
 	Checking with the server…	Ellenőrzés a kiszolgálón…
 	Compact list	Kompakt lista
 	Single-line list	Egysoros lista
+	Show category names in the list	Kategórianevek megjelenítése a listában
+	Tint messages in their category's colour	Üzenetek színezése a kategóriájuk színével
+	The first category's, when a message has several	Az első kategóriáé, ha egy üzenetnek több is van
+	Shade every other message	Minden második üzenet árnyékolása
 	One line a message: the sender, the subject and the time	Üzenetenként egy sor: feladó, tárgy és időpont
 	Don't send automatic replies	Ne küldjön automatikus válaszokat
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	Amíg a funkció be van kapcsolva, minden feladó naponta egy választ kap. A válaszokat a levelezőkiszolgáló kezeli, így kikapcsolt számítógép mellett is működnek.
 	Empty	Ürítés
 	Empty Deleted Items…	Törölt elemek ürítése…
 	Empty Junk Email…	Levélszemét ürítése…
@@ -434,7 +430,6 @@
 	On from {from}	Bekapcsolva ettől: {from}
 	On from {from} until {until}	Bekapcsolva: {from} – {until}
 	On until {until}	Bekapcsolva eddig: {until}
-	Only between these days	Csak a megadott napok között
 	Pictures from the web load only when you ask. These senders' pictures always load:	A webes képek csak kérésre töltődnek be. A következő feladók képei mindig betöltődnek:
 	Privacy	Adatvédelem
 	Reading	Olvasás
@@ -574,20 +569,17 @@
 	Center (Ctrl+E)	Középre igazítás (Ctrl+E)
 	Align right (Ctrl+R)	Jobbra igazítás (Ctrl+R)
 	Clear all formatting (Ctrl+Space)	Minden formázás törlése (Ctrl+Space)
-	Address Book	Címjegyzék
 	Ctrl+Shift+B	Ctrl+Shift+B
-	Attach File	Fájl csatolása
 	Ctrl+K	Ctrl+K
 	Pictures	Képek
 	Address	Cím
 	Insert	Beszúrás
 	Remove link	Hivatkozás eltávolítása
-	Select Names	Nevek kiválasztása
+	Select names	Nevek kiválasztása
 	Search	Keresés
 	Name or address	Név vagy cím
 	All addresses	Összes cím
 	Contacts	Névjegyek
-	Email Address	E-mail-cím
 	No one found.	Nincs találat.
 	To ->	Címzett ->
 	Cc ->	Másolat ->
@@ -616,6 +608,7 @@
 	POP and SMTP	POP és SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	Kiszolgálók: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})
 	Fonts	Betűtípusok
+	Spelling dictionaries	Helyesírási szótárak
 	Data files	Adatfájlok
 	Open folder	Mappa megnyitása
 	Move…	Áthelyezés…
@@ -637,7 +630,7 @@
 	Kept until deleted from Deleted Items	Megőrzés a Törölt elemekből való törlésig
 	Kept for good	Megőrzés határozatlan ideig
 	Arrange by: {field}	Rendezés eszerint: {field}
-	By {field} ⏷	{field} szerint ⏷
+	By {field}	{field} szerint
 	Reverse sort	Rendezési sorrend megfordítása
 	Show in groups	Megjelenítés csoportokban
 	Size	Méret
@@ -674,8 +667,7 @@
 	Folder pane	Mappapanel
 	Minimize the folder pane	Mappapanel összecsukása
 	Show the folder pane	Mappapanel megjelenítése
-	Save As	Mentés másként
-	Save Attachments	Mellékletek mentése
+	Save attachments	Mellékletek mentése
 	Exit	Kilépés
 	High importance	Kiemelt fontosság
 	Low importance	Alacsony fontosság
@@ -688,17 +680,14 @@
 	Run it now on the mail already in the Inbox	Futtatás most a már beérkezett üzeneteken
 	Run on the mail already in the Inbox	Futtatás a már beérkezett üzeneteken
 	More options	További beállítások
-	Save As…	Mentés másként…
-	Save All Attachments…	Összes melléklet mentése…
+	Save all attachments…	Összes melléklet mentése…
 	This picture can't be shown.	Ez a kép nem jeleníthető meg.
-	Close Search	Keresés bezárása
+	Close search	Keresés bezárása
 	Look in	Keresés helye
 	Account	Fiók
 	Account settings…	Fiókbeállítások…
 	Delete all…	Összes törlése…
 	Delete all	Összes törlése
-	Delete everything in “{folder}”?	Törlöd a(z) „{folder}” mappa teljes tartalmát?
-	Every message in it will be moved to Deleted Items.	A mappa összes üzenete a Törölt elemek közé kerül.
 	Find related	Kapcsolódó üzenetek keresése
 	Messages in this conversation	A beszélgetés üzenetei
 	Messages from sender	A feladó üzenetei
@@ -709,7 +698,7 @@
 	Messages	Üzenetek
 	Open file location	Fájl helyének megnyitása
 	Properties…	Tulajdonságok…
-	{folder} Properties	A(z) {folder} mappa tulajdonságai
+	{folder} properties	A(z) {folder} mappa tulajdonságai
 	Size on this computer	Méret ezen a számítógépen
 	Quick print	Gyorsnyomtatás
 	Always move to Focused	Mindig kerüljön a Fontos lapra
@@ -719,12 +708,6 @@
 	Mark complete	Megjelölés elvégzettként
 	Clear flag	Jelölés törlése
 	This week	Ezen a héten
-	Follow up.	Követésre megjelölve.
-	Follow up. Due today.	Követésre megjelölve. Határidő: ma.
-	Follow up. Due {date}.	Követésre megjelölve. Határidő: {date}.
-	Follow up. Overdue: it was due {date}.	Követésre megjelölve. Lejárt határidő: {date}.
-	Completed.	Elvégezve.
-	Completed on {date}.	Elvégezve ekkor: {date}.
 	This message was sent with high importance.	Az üzenet kiemelt fontossággal érkezett.
 	This message was sent with low importance.	Az üzenet alacsony fontossággal érkezett.
 	Delay delivery	Küldés késleltetése
@@ -829,7 +812,6 @@
 	A message opened in its own window (double-click) is always marked as read.	A külön ablakban (dupla kattintással) megnyitott üzenet mindig olvasottnak lesz jelölve.
 	Mark messages as read in the reading pane	Üzenetek megjelölése olvasottként az olvasópanelen
 	When I choose another message	Amikor másik üzenetet választok
-	When it's shown, after	A megjelenítés után ennyi idővel:
 	seconds	másodperc
 	Arrange by	Rendezés szempontja
 	Last changed	Utolsó módosítás
@@ -846,8 +828,6 @@
 	Shown: click to hide it	Látható: kattints az elrejtéshez
 	Side by side	Egymás mellett
 	Mail kept on this computer	Ezen a számítógépen tárolt levelek
-	Of each folder, keep	Megőrzés mappánként:
-	Download in full for reading offline	Teljes letöltés a kapcsolat nélküli olvasáshoz
 	New mail always comes in. Older mail past these stays on the server; the rest of each message is downloaded when it's opened.	Az új levelek mindig megérkeznek. Az ezen a határon túli régebbi levelek a kiszolgálón maradnak; az üzenet többi része megnyitáskor töltődik le.
 	the newest 1,000	a legújabb 1000 üzenet
 	the newest 40	a legújabb 40 üzenet
@@ -988,9 +968,6 @@ month	May	május
 	Sign in with	Bejelentkezési mód
 	NTLM (Secure Password Authentication)	NTLM (biztonságos jelszó-hitelesítés)
 	No sign-in	Nincs bejelentkezés
-	Its user name	A kiszolgálóhoz tartozó felhasználónév
-	Its password	A kiszolgálóhoz tartozó jelszó
-	Password (unchanged when empty)	Jelszó (ha üres, nem változik)
 	There's no folder to put the attachment in for another app	Nincs mappa, ahová a melléklet menthető lenne a másik alkalmazás számára
 	Check for updates	Frissítések keresése
 	Checking…	Ellenőrzés…
@@ -1036,12 +1013,12 @@ month	May	május
 	1 week	1 hét
 	{n} weeks	{n} hét
 	0 minutes before start	A kezdés időpontjában
-	1 Reminder	1 emlékeztető
-	{n} Reminders	{n} emlékeztető
+	1 reminder	1 emlékeztető
+	{n} reminders	{n} emlékeztető
 	Click Snooze to be reminded again in:	A Halasztás gombbal ennyi idő múlva kapsz újabb emlékeztetőt:
 	Dismiss	Elvetés
-	Dismiss All	Összes elvetése
-	Open Item	Elem megnyitása
+	Dismiss all	Összes elvetése
+	Open item	Elem megnyitása
 	Overdue	Lejárt
 	Now	Most
 	In {n} minutes	{n} perc múlva
@@ -1112,10 +1089,10 @@ month	May	május
 	Also being written:	További szerkesztés alatt álló üzenetek:
 	Play animations	Animációk lejátszása
 	Hovers, selections and panes ease into place; off, everything changes at once	Az egérmutató ráhúzásakor, kijelöléskor és a panelek változásakor animáció jelenik meg. Kikapcsolva minden azonnal változik.
-	Current Folder	Jelenlegi mappa
+	Current folder	Jelenlegi mappa
 	Subfolders	Almappák
-	Current Mailbox	Jelenlegi postafiók
-	All Mailboxes	Összes postafiók
+	Current mailbox	Jelenlegi postafiók
+	All mailboxes	Összes postafiók
 	Recent searches	Legutóbbi keresések
 	Clear recent searches	Legutóbbi keresések törlése
 	Advanced search	Speciális keresés
@@ -1232,9 +1209,7 @@ month	May	május
 	Import the .p12 or .pfx file your certificate came in, or use one on a smart card.	Importáld a tanúsítványt tartalmazó .p12 vagy .pfx fájlt, vagy használj intelligens kártyán tárolt tanúsítványt.
 	Look in the Keychain	Keresés a Kulcskarikában
 	Looking…	Keresés…
-	The card's PIN	A kártya PIN-kódja
 	The key stays on the card; its PIN is kept in the system's keychain.	A kulcs a kártyán marad, a PIN-kódot pedig a rendszer jelszótárolója őrzi.
-	The module your card came with (OpenSC's reads most cards):	A kártyához tartozó modul (az OpenSC modulja a legtöbb kártyát kezeli):
 	Use	Használat
 	no certificate with its key was found	nem található olyan tanúsítvány, amelyhez a kulcs is elérhető
 	the PIN is wrong, or the card is locked	hibás a PIN-kód, vagy zárolva van a kártya
@@ -1258,7 +1233,6 @@ month	May	május
 	Use one from Windows…	Használat a Windows tanúsítványtárából…
 	Use one from the Keychain…	Használat a Kulcskarikából…
 	the certificate is in another computer's certificate store	a tanúsítvány egy másik számítógép tanúsítványtárában van
-	Or use one this computer has	Vagy használj ezen a számítógépen már elérhető tanúsítványt
 	On a smart card, or kept by the system: the key stays where it is.	Intelligens kártyán vagy a rendszerben tárolt tanúsítvány: a kulcs a helyén marad.
 	Windows can't agree a key with this EC key (its provider may keep it for signing only)	a Windows nem tud ezzel az EC-kulccsal kulcsegyeztetést végezni (lehet, hogy a kulcsszolgáltató csak aláírásra engedi használni)
 	the card has few PIN tries left, so MailCraft won't try it: give its PIN again (File › Info › Security › Use a smart card…)	már csak kevés PIN-próbálkozás maradt, ezért a MailCraft nem próbálkozik: add meg újra a PIN-kódot (Fájl › Információ › Tanúsítványok és titkosítás › Intelligens kártya használata…)
@@ -1307,7 +1281,6 @@ month	May	május
 	Looked for when the account syncs	Keresés a fiók szinkronizálásakor
 	MailCraft looks for your calendars and contacts on your mail provider's server. If it can't find them, give the addresses from your provider's help pages; leave one empty to keep looking for it.	A MailCraft a levelezőszolgáltatód kiszolgálóján keresi a naptáraidat és a névjegyeidet. Ha nem találja őket, add meg a szolgáltató súgójában szereplő címeket. Hagyd üresen azt a mezőt, amelyhez továbbra is automatikus keresést szeretnél.
 	No calendars were found at the address given: check it, and its sign-in	A megadott címen nem található naptár. Ellenőrizd a címet és a bejelentkezési adatokat.
-	Password (kept: type to change it)	Jelszó (mentve; a módosításhoz írj be újat)
 	Some providers want an app password for calendars: make one in your account's settings there.	Egyes szolgáltatók alkalmazásjelszót kérnek a naptárakhoz. A szolgáltatónál, a fiókbeállításokban hozhatsz létre ilyet.
 	The calendar server has its own user name and password	A naptárkiszolgáló külön felhasználónevet és jelszót használ
 	Your provider's calendar server wasn't found: give its address	Nem található a szolgáltatód naptárkiszolgálója. Add meg a címét.
@@ -1328,8 +1301,7 @@ month	May	május
 	Appearance	Megjelenés
 	Expand	Kibontás
 	Collapse	Összecsukás
-	Sent To	Címzett
-	Has Attachments	Van melléklete
+	Sent to	Címzett
 	To:	Címzett:
 	Cc:	Másolat:
 	Accent colour	Kiemelőszín
@@ -1342,7 +1314,6 @@ month	May	május
 	Only if your organisation's server refuses MailCraft: the name of a mail program it lets in.	Csak akkor töltsd ki, ha a szervezeted kiszolgálója elutasítja a MailCraftot. Olyan levelezőprogram nevét add meg, amelyet a kiszolgáló elfogad.
 	Only letters, digits, spaces and punctuation, up to 256 characters.	Csak betűk, számjegyek, szóközök és írásjelek használhatók, legfeljebb 256 karakterig.
 	Orange	Narancssárga
-	Plain top bar	Egyszínű felső sáv
 	Minimize	Kis méret
 	Maximize	Teljes méret
 	Restore	Előző méret
@@ -1358,6 +1329,9 @@ month	May	május
 	The top bar in the panes' colours instead of the accent colour	A felső sáv a kiemelőszín helyett a panelek színét használja
 	Type a name to search your organisation's directory.	Írj be egy nevet a szervezeted címtárában való kereséshez.
 	User-Agent (optional)	User-Agent (nem kötelező)
+	Root folder path (optional)	Gyökérmappa elérési útja (nem kötelező)
+	Left empty: found by itself	Üresen hagyva magától megtalálja
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Csak akkor töltsd ki, ha a mappáid a Beérkezett üzenetek mappán belül jelennek meg: az a mappa, amelyben a kiszolgálód tartja őket, például INBOX.
 	Violet	Ibolya
 	Allow searching the directory…	Címtárkeresés engedélyezése…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	A Microsoft a böngészőben kér engedélyt. A levelezéshez használt bejelentkezés nem változik.
@@ -1414,8 +1388,6 @@ month	May	május
 	Default signatures for {email}	Alapértelmezett aláírások ehhez a fiókhoz: {email}
 	New signature	Új aláírás
 	No signatures yet	Még nincsenek aláírások
-	New messages:	Új üzenetek:
-	Replies/forwards:	Válaszok és továbbítások:
 	Another signature has that name.	Már van ilyen nevű aláírás.
 	Add to the list	Hozzáadás a listához
 	All categories…	Összes kategória…
@@ -1464,7 +1436,6 @@ month	May	május
 	Online meetings	Online értekezletek
 	Join:	Csatlakozás:
 	Access code:	Hozzáférési kód:
-	Access code	Hozzáférési kód
 	Remove online meeting	Online értekezlet eltávolítása
 	Add online meeting	Online értekezlet hozzáadása
 	Adds {room}: its link as the place, and how to join in the notes	A(z) {room} szoba hozzáadása: a hivatkozás a helyszínhez, a csatlakozási útmutató a jegyzetekbe kerül
@@ -1718,14 +1689,12 @@ month	May	május
 	They come with their mail, or from a key file they gave you.	A kulcsok a leveleikkel érkeznek, vagy az általuk átadott kulcsfájlból importálhatók.
 	Import someone's key…	Más személy kulcsának importálása…
 	Import OpenPGP key	OpenPGP-kulcs importálása
-	The passphrase {file} is locked with (none, if it has none):	A(z) {file} jelszava (ha nincs jelszava, hagyd üresen):
 	Its secret part is kept in the system's keychain, not in MailCraft's files; the passphrase isn't kept.	A titkos részt a rendszer jelszótárolója őrzi, nem a MailCraft saját fájljai. A jelszót a program nem tárolja.
 	this account has no OpenPGP key to decrypt it with (File › Info › Security)	ehhez a fiókhoz nincs a visszafejtéshez használható OpenPGP-kulcs (Fájl › Információ › Tanúsítványok és titkosítás)
 	it can't be decrypted with your OpenPGP key	az OpenPGP-kulcsoddal nem fejthető vissza
 	your OpenPGP keys are used by the MailCraft desktop app, not in the browser	az OpenPGP-kulcsaidat a MailCraft asztali alkalmazása tudja használni, a böngészős változat nem
 	Not sent yet: this is a draft.	Még nincs elküldve: ez egy piszkozat.
 	Show web pictures unless a message looks suspicious	Webes képek megjelenítése, ha az üzenet nem gyanús
-	Pictures load as a message opens, when your mail server confirmed who sent it and it isn't in Junk. The server each picture is on can see your IP address and when you opened it. Tracking pictures stay blocked	A képek megnyitáskor betöltődnek, ha a levelezőkiszolgáló ellenőrizte a feladót, és az üzenet nincs a Levélszemét mappában. A képet kiszolgáló szerver láthatja az IP-címedet és a megnyitás időpontját. A követőképek továbbra is blokkolva maradnak.
 	This message looks suspicious or its sender couldn't be confirmed, so its pictures stay hidden.	Az üzenet gyanúsnak tűnik, vagy a feladót nem sikerült ellenőrizni, ezért a képek rejtve maradnak.
 	These senders' pictures always load, even when a message looks suspicious:	A következő feladók képei akkor is betöltődnek, ha az üzenet gyanúsnak tűnik:
 	Open a mail file	Üzenetfájl megnyitása
@@ -1777,7 +1746,6 @@ nth	fourth	negyedik
 nth	last	utolsó
 count	occurrences	előfordulás
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	A webes képek itt nem jelennek meg. Ha itt nem módosítasz semmit, és visszaváltasz a HTML-kódra, megmaradnak.
-	Messages on a light background	Üzenetek világos háttéren
 	In the dark theme, messages keep the light page and colours they were written in	Sötét téma esetén az üzenetek megtartják eredeti világos hátterüket és színeiket
 	Show messages on a light background	Üzenetek megjelenítése világos háttéren
 	Show messages on the dark background	Üzenetek megjelenítése sötét háttéren
@@ -1831,12 +1799,10 @@ count	occurrences	előfordulás
 	On the server: {account}	A kiszolgálón: {account}
 	The server runs these on new mail, even while MailCraft is closed.	A kiszolgáló akkor is alkalmazza ezeket a szabályokat az új levelekre, ha a MailCraft nincs megnyitva.
 	Reading the rules on the server…	Szabályok beolvasása a kiszolgálóról…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Az Outlook saját másolatot tárol ezekről a szabályokról. Ha itt módosítod őket, ez a másolat törlődik, az Outlook kikapcsolt vagy csak helyben futó szabályaival együtt.
-	Change them here anyway	Módosítás itt ennek ellenére
 	New rule on the server…	Új szabály a kiszolgálón…
 	Made in another program: it can be turned on or off, moved or deleted here	Másik programban készült. Itt be- és kikapcsolható, áthelyezhető vagy törölhető.
 	The server can't run this rule as it is	A kiszolgáló ebben a formában nem tudja futtatni a szabályt
-	Undo Send	Küldés visszavonása
+	Undo send	Küldés visszavonása
 	A message you send waits this long in the Outbox, with Undo, before it goes.	A Küldés gomb megnyomása után az üzenet ennyi ideig vár a kimenő üzenetek között. Ezalatt visszavonhatod a küldést.
 	Sending · {n} s	Küldés · {n} mp
 	Sending {count} messages · {n} s	{count} üzenet küldése · {n} mp
@@ -1905,8 +1871,7 @@ count	occurrences	előfordulás
 	Show the archive file in the folder list	Az archiválási fájl megjelenítése a mappalistában
 	For folders without settings of their own	Saját beállítások nélküli mappákhoz
 	Apply these settings to all folders now	Beállítások alkalmazása most az összes mappára
-	Folders with settings of their own follow these instead.	A saját beállításokkal rendelkező mappák ehelyett az itt megadott beállításokat fogják használni.
-	It's been {days} days: archive old mail now, as AutoArchive is set to?	Eltelt {days} nap. Archiválja most a régi e-maileket az automatikus archiválás beállításai szerint?
+	Folders with settings of their own follow these instead	A saját beállításokkal rendelkező mappák ehelyett az itt megadott beállításokat fogják használni
 	Archive now	Archiválás most
 	Off: old mail stays where it is until you clean it up.	Ki: A régi e-mailek a helyükön maradnak, amíg kézzel nem rendezi őket.
 	Every {days} days, old mail is archived by each folder's settings.	A régi e-mailek archiválása {days} naponta történik, az egyes mappák beállításai szerint.
@@ -1971,7 +1936,7 @@ count	occurrences	előfordulás
 	Recorded in your calendar.	Rögzítve a naptáradban.
 	Record guests' answers to your meetings as they arrive	A meghívottak értekezletekre adott válaszainak rögzítése érkezéskor
 	One from someone not on the guest list, or to an earlier version, waits for Record the answer	A meghívottak listáján nem szereplő személy válasza vagy egy korábbi változatra adott válasz a Válasz rögzítése parancsra vár
-	Check Names	Nevek ellenőrzése
+	Check names	Nevek ellenőrzése
 	Ctrl+K in To, Cc or Bcc	Ctrl+K a Címzett, a Másolat vagy a Titkos másolat mezőben
 	No one found for {names}	Nincs találat: {names}
 	Still looking up {names} in the directory	Keresés a címtárban még folyamatban: {names}
@@ -2200,3 +2165,221 @@ count	occurrences	előfordulás
 	New task list	Új feladatlista
 	Task list name	A feladatlista neve
 	New task list…	Új feladatlista…
+	Reminders over other apps' windows	Emlékeztetők más alkalmazások ablakai fölött
+	The Reminders window comes up over the app you're working in, without taking the keyboard from it.	Az Emlékeztetők ablak annak az alkalmazásnak az ablaka fölött jelenik meg, amelyben dolgozik, anélkül hogy elvenné tőle a billentyűzetet.
+	Above a message: its tracking pictures, links that report clicks, and text it hides from you	Az üzenet fölött: a követőképei, a kattintásokat jelentő hivatkozások és az Ön elől elrejtett szöveg
+	Ask	Kérdezzen
+	Notes about tracking and hidden text	Megjegyzések a követésről és a rejtett szövegről
+	Show web pictures	Webes képek megjelenítése
+	This message is in Junk Email or its sender is blocked, so its pictures stay hidden.	Ez az üzenet a Levélszemét mappában van, vagy a feladója le van tiltva, ezért a képei rejtve maradnak.
+	Unless suspicious	Kivéve, ha gyanús
+	Unless suspicious: when your mail server confirmed who sent a message. Always: every message but those in Junk and from blocked senders. The server each picture is on can see your IP address and when you opened it; tracking pictures stay blocked	Kivéve, ha gyanús: ha a levelezőkiszolgálója megerősítette, ki küldte az üzenetet. Mindig: minden üzenetnél, kivéve a Levélszemét mappában lévőket és a letiltott feladóktól érkezőket. Az a kiszolgáló, amelyen egy kép van, látja az IP-címét és azt, mikor nyitotta meg az üzenetet; a követőképek továbbra is tiltva maradnak
+	For mail to	Ennek a levelei
+	Every account	Minden fiók
+	Mark as read in the reading pane	Megjelölés olvasottként az olvasópanelen
+	Turned off for a folder it's in	Kikapcsolva egy mappánál, amelyben benne van
+	Not in {folders}: a folder's right-click menu turns it off and on.	Kivéve: {folders}. Egy mappa helyi menüje ki- és bekapcsolja.
+	“{name}” deleted.	„{name}” törölve.
+	Writing	Írás
+	Privacy and safety	Adatvédelem és biztonság
+	Find a setting	Beállítás keresése
+	No setting matches that.	Nincs ilyen beállítás.
+	Search mail	Keresés a levelekben
+	Old mail is being archived already: wait until that's done.	A régi levelek archiválása már folyamatban van: várjon, amíg befejeződik.
+	no access	nincs hozzáférés
+	already open	már meg van nyitva
+	1 message moved to Deleted Items	1 üzenet áthelyezve a Törölt elemek mappába
+	{n} messages moved to Deleted Items	{n} üzenet áthelyezve a Törölt elemek mappába
+	“{folder}” moved to Deleted Items	„{folder}” áthelyezve a Törölt elemek mappába
+	Found the server settings for {domain}.	Megvannak a(z) {domain} kiszolgálóbeállításai.
+	Outgoing server's user name	A kimenő kiszolgáló felhasználóneve
+	Outgoing server's password	A kimenő kiszolgáló jelszava
+	Saved: type to replace it	Mentve: a cseréhez írja be az újat
+	Show the password	Jelszó megjelenítése
+	Hide the password	Jelszó elrejtése
+	Purple	Lila
+	Keyword on the server: {keyword}	Kulcsszó a kiszolgálón: {keyword}
+	A rule files, flags or answers mail as it arrives. New rule… makes one.	A szabály beérkezéskor mappába teszi, megjelöli vagy megválaszolja a leveleket. Az „Új szabály…” létrehoz egyet.
+	Use this address	Ez a cím legyen
+	Not now	Most nem
+	AutoArchive is due: archive old mail now, as it's set to?	Esedékes az automatikus archiválás: archiválja most a régi leveleket a beállítás szerint?
+	Passphrase	Jelmondat
+	Leave it empty if {file} has none.	Hagyja üresen, ha a(z) {file} fájlnak nincs.
+	Card module	Kártyamodul
+	Card PIN	Kártya PIN-kódja
+	The one your card came with. OpenSC's works with most cards.	Amelyiket a kártyához kapta. Az OpenSC-é a legtöbb kártyával működik.
+	No email certificates were found in Windows' Personal store.	A Windows Személyes tárolójában nincs e-mail-tanúsítvány.
+	No email certificates were found in the Keychain.	A kulcskarikában nincs e-mail-tanúsítvány.
+	Install the one your organisation or certificate authority gave you in Windows, or import its file under Security in File › Options.	Telepítse a Windowsba a szervezetétől vagy hitelesítésszolgáltatótól kapottat, vagy importálja a fájlját a Fájl › Beállítások Tanúsítványok és titkosítás részében.
+	Add the one your organisation or certificate authority gave you to the Keychain, or import its file under Security in File › Options.	Adja hozzá a kulcskarikához a szervezetétől vagy hitelesítésszolgáltatótól kapottat, vagy importálja a fájlját a Fájl › Beállítások Tanúsítványok és titkosítás részében.
+	No certificate with its key was found on the card.	A kártyán nincs tanúsítvány a kulcsával együtt.
+	Check the card is in its reader and the module is the one it came with.	Ellenőrizze, hogy a kártya az olvasóban van-e, és a modul az, amelyiket hozzá kapta.
+	Choose the file old mail goes to, or to delete it.	Válassza ki a fájlt, ahová a régi levelek kerülnek, vagy válassza a törlésüket.
+	Find someone	Valaki keresése
+	New messages	Új üzenetek
+	Replies and forwards	Válaszok és továbbítások
+	More formatting	További formázás
+	Follow up · Due today	Követésre megjelölve · Határidő: ma
+	Follow up · Due {date}	Követésre megjelölve · Határidő: {date}
+	Follow up · Overdue: it was due {date}	Követésre megjelölve · Lejárt határidő: {date}
+	Completed on {date}	Elvégezve ekkor: {date}
+	Add recipients	Címzettek hozzáadása
+	Add guests	Vendégek hozzáadása
+	Close the To-Do Bar	Teendősáv bezárása
+	Take it off	Eltávolítás
+	Name and work	Név és munka
+	More	Egyéb
+	Add email	E-mail-cím hozzáadása
+	Add phone	Telefonszám hozzáadása
+	Marked as read	Olvasottnak jelölés
+	As soon as it's shown	Amint megjelenik
+	{n} seconds after it's shown	{n} másodperccel a megjelenése után
+	Messages kept from each folder	Mappánként megőrzött üzenetek
+	Messages downloaded in full to read offline	Offline olvasáshoz teljesen letöltött üzenetek
+	Keep messages light in the dark theme	Az üzenetek világosak maradnak a sötét témában
+	Top bar in the panes' colours	Felső sáv a panelek színeivel
+	Use a certificate on this computer	A számítógépen lévő tanúsítvány használata
+	How MailCraft works	Így működik a MailCraft
+	No rules yet: make one in Rules, on the Home tab.	Még nincs szabály: a Kezdőlap lap Szabályok gombjával hozhat létre egyet.
+	Open data file…	Adatfájl megnyitása…
+	Open message file…	Üzenetfájl megnyitása…
+	Open on GitHub	Megnyitás a GitHubon
+	Outlook or MailCraft data file	Outlook- vagy MailCraft-adatfájl
+	Saved message (.eml or .msg)	Mentett üzenet (.eml vagy .msg)
+	Signing and encrypting mail: S/MIME certificates and OpenPGP keys	Levelek aláírása és titkosítása: S/MIME-tanúsítványok és OpenPGP-kulcsok
+	Updates	Frissítések
+	Access code (optional)	Belépési kód (nem kötelező)
+	Add a meeting room	Megbeszélésterem hozzáadása
+	Add a room	Terem hozzáadása
+	Add room…	Terem hozzáadása…
+	That isn't a meeting link: paste the room's https:// address.	Ez nem megbeszélés hivatkozása: illessze be a terem https:// címét.
+	That isn't a server's name, such as jitsi.example.org.	Ez nem kiszolgálónév, például jitsi.example.org.
+	Type an address (name@example.com) or a domain (@example.com).	Írjon be egy címet (nev@example.com) vagy tartományt (@example.com).
+	Activity	Tevékenység
+	Mail isn't sent or received until you go online	A levelek küldése és fogadása csak online módban történik
+	Go online	Online mód
+	Couldn't connect	Nem sikerült csatlakozni
+	It installs when you close MailCraft, or now as it restarts	A MailCraft bezárásakor települ, vagy most, újraindítással
+	Exporting {account} to {file}	{account} exportálása ide: {file}
+	Deleting old mail	Régi levelek törlése
+	Archiving old mail to {file}	Régi levelek archiválása ide: {file}
+	Making your mail searchable	Levelek kereshetővé tétele
+	{n} messages so far	Eddig {n} üzenet
+	Needs you	Teendő
+	Recent	Legutóbbi
+	Nothing's going on in the background	Nincs folyamatban háttérművelet
+	Compose messages in HTML	Üzenetek írása HTML formátumban
+	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	Az üzenetek formázás nélkül is HTML-ként mennek el, így a levelezőkiszolgáló által hozzáadott aláírás megtartja a formázását.
+	Put a line above signatures	Vonal az aláírások fölé
+	Signatures start with the “-- ” line that tells mail programs where one begins.	Az aláírások a „-- ” sorral kezdődnek, amelyből a levelezőprogramok tudják, hol kezdődik az aláírás.
+	Play a sound	Hang lejátszása
+	The system's new mail sound, which its sound settings can change	A rendszer új levél hangja, amely a hangbeállításokban módosítható
+	It says inside that it's from {claimed}, but no signature confirms that.	Belül azt állítja, hogy {claimed} küldte, de ezt egy aláírás sem erősíti meg.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	Azzal a címmel jelenik meg, amelyről a levelezőkiszolgáló átvette. Legyen óvatos azzal, amit kér.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Az Outlookban kikapcsolt, illetve csak a saját gépén futó szabályok az Outlook saját szabálymásolatában vannak, és itt nem jelennek meg.
+	Change the rules on the server?	Módosítja a szabályokat a kiszolgálón?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Az Outlook saját másolatot tart ezekről a szabályokról. Ha itt módosítja őket, a másolat törlődik, és vele azok a szabályok is, amelyeket az Outlook kikapcsolva tart vagy csak a saját gépén futtat. Ez nem vonható vissza.
+	Change the rules	Szabályok módosítása
+	Expand group	Csoport kibontása
+	Group of {n} people	{n} fős csoport
+	Don't answer	Ne válaszoljon
+	Colour	Szín
+	Next 7 days	Következő 7 nap
+	No category	Nincs kategória
+	{done} of {total} subtasks done	{total} részfeladatból {done} kész
+	Open the message	Üzenet megnyitása
+	Flag it in Sent Items to follow up: a reply to it marks it complete	Megjelölés követésre az Elküldött elemek mappában: egy rá érkező válasz elvégzettként jelöli meg
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Nem sikerült beolvasni a követésre elküldött leveleket. Egy rájuk érkező válasz nem jelöli meg őket elvégzettként.
+	Rooms…	Termek…
+	The meeting rooms and equipment your server lists	A kiszolgáló által kínált tárgyalótermek és eszközök
+	Finding rooms…	Termek keresése…
+	Rooms can't be listed: {why}	A termek nem listázhatók: {why}
+	Your server lists no rooms	A kiszolgáló nem kínál termeket
+	{name} (equipment)	{name} (eszköz)
+	It's formatted on your server: changing its words here saves it as plain text.	A kiszolgálón formázva van: ha itt módosítja a szövegét, egyszerű szövegként menti a program.
+	Only between these times	Csak ezen időpontok között
+	the replies stop before they start	a válaszok előbb érnek véget, mint ahogy elkezdődnek
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Minden feladó egy választ kap, nem minden üzenetére egyet. A válaszokat a levelezőkiszolgáló kezeli, így kikapcsolt számítógép mellett is működnek.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	A levelezőlisták, a tömeges levelek és az automatikusan küldött levelek nem kapnak választ.
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	A kiszolgálón lévő többi szűrője („{name}”) is küld automatikus választ. A kiszolgáló egyszerre csak egyet küld: ha mindkettő be van kapcsolva, lehet, hogy egyiket sem küldi el, és egyik szabályát sem futtatja. Kapcsolja ki az egyiket.
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	Bekapcsolva, és a kiszolgálón lévő többi szűrője („{name}”) is küld egyet: kapcsolja ki az egyiket
+	Automatic replies are on	Az automatikus válaszok be vannak kapcsolva
+	Turn off	Kikapcsolás
+	{account}: until {when}	{account}: eddig: {when}
+	Ended {when}	Véget ért: {when}
+	DD/MM/YYYY	NN/HH/ÉÉÉÉ
+	MM/DD/YYYY	HH/NN/ÉÉÉÉ
+	DD.MM.YYYY	NN.HH.ÉÉÉÉ
+	YYYY.MM.DD	ÉÉÉÉ.HH.NN
+	From:	Feladó:
+	Sent:	Elküldve:
+	Subject:	Tárgy:
+	{n}% complete	{n}%-ban kész
+	Sent to the printer	Elküldve a nyomtatóra
+	It couldn't be printed: {error}	Nem sikerült kinyomtatni: {error}
+	As shown	Ahogy látszik
+	As a list	Listaként
+	Importance	Fontosság
+	Received	Érkezett
+	Reset column widths	Oszlopszélességek visszaállítása
+	{column}, sorted ascending	{column}, növekvő sorrendben
+	{column}, sorted descending	{column}, csökkenő sorrendben
+	Saved {time}	Mentve: {time}
+	Save drafts as you write	Piszkozatok mentése írás közben
+	A message being written is saved in Drafts this often while it changes	Az írás alatt álló üzenet ilyen gyakran mentődik a Piszkozatok közé, amíg változik
+	My templates	Saját sablonok
+	No templates yet	Még nincsenek sablonok
+	New template…	Új sablon…
+	New template from the selection…	Új sablon a kijelölésből…
+	Edit templates…	Sablonok szerkesztése…
+	New template	Új sablon
+	Template	Sablon
+	Title	Cím
+	Another template has that title.	Egy másik sablonnak is ez a címe.
+	Write the template's text, or paste it…	Írja be vagy illessze be a sablon szövegét…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Úgy formázható, mint egy üzenet: a félkövér, a színek, a listák és a hivatkozások megmaradnak, a képek nem
+	Condition	Feltétel
+	Action	Művelet
+	Remember on this computer	Megjegyzés ezen a számítógépen
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	Ennek a számítógépnek a rendszer jelszótárolójában marad, nem a MailCraft mappájában: másik számítógépen újra kéri.
+	Nickname	Becenév
+	Profession	Foglalkozás
+	IM address	Csevegőcím
+	Anniversary	Évforduló
+	Middle name	Középső név
+	Prefix	Előtag
+	Suffix	Utótag
+	Add name details	Névadatok hozzáadása
+	Add web page	Weboldal hozzáadása
+	Add IM address	Csevegőcím hozzáadása
+	Web and IM	Web és csevegés
+	{key}, waiting for the next key	{key}, várakozás a következő billentyűre
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	A(z) {file} billentyűparancsai nem olvashatók, ezért a MailCraft sajátjai érvényesek: {error}
+	Some keys in {file} were left out: {keys}	A(z) {file} néhány billentyűje kimaradt: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space
+	Services	Szolgáltatások
+	Hide MailCraft	A MailCraft elrejtése
+	Hide others	A többi elrejtése
+	Quit MailCraft	Kilépés a MailCraftból
+	Redo	Újra
+	Move left	Mozgatás balra
+	Move right	Mozgatás jobbra
+	Reset column order	Oszlopsorrend visszaállítása
+	Checkboxes	Jelölőnégyzetek
+	Select this message	Az üzenet kijelölése
+	Select none	Kijelölés megszüntetése
+	New data file	Új adatfájl
+	New data file…	Új adatfájl…
+	MailCraft data file	MailCraft-adatfájl
+	MailCraft data file (.mailcraft)	MailCraft-adatfájl (.mailcraft)
+	Make a data file	Adatfájl létrehozása
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Üres adatfájl ezen a számítógépen: önálló postafiók, kiszolgáló nélkül. A bele áthelyezett vagy másolt levelek itt maradnak, a kiszolgálón kívül.
+	Add picture…	Kép hozzáadása…
+	Change picture…	Kép módosítása…
+	Remove picture	Kép eltávolítása
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	A(z) {name} nem lehet egy névjegy képe: nem olyan kép, amelyet a MailCraft be tud olvasni

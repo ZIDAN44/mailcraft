@@ -15,7 +15,7 @@ pub use auto_archive::{AgeUnit, ArchiveRule, AutoArchive, AutoArchiving, FolderA
 pub(crate) use importing::REMOVE_BACKSTOP;
 pub(crate) use importing::data_file_path;
 pub use importing::{Changes, ImportState, Imports};
-pub use mailbox_settings::{Compacting, Compaction, IDLE_AFTER_S};
+pub use mailbox_settings::{Compacting, Compaction, IDLE_AFTER_S, ReplyTime};
 pub use trusting::TrustedCertificate;
 
 /// A local account with more messages than this keeps the counts it saved when it opens, rather
@@ -50,6 +50,15 @@ pub(super) struct ExportLeft {
     pub(super) folders: usize,
 }
 
+/// An account's mail being written to an Outlook data file ([`Session::exporting_now`]).
+#[derive(Clone, Debug)]
+pub(crate) struct Exporting {
+    account: String,
+    path: String,
+    /// Messages written so far, as the export last said.
+    messages: usize,
+}
+
 impl Session {
     /// The accounts the cache keeps, with their folders. Remote ones get a `Start` job (password
     /// from the keychain); local ones are counted again, unless big; what's already cached isn't new.
@@ -75,7 +84,7 @@ impl Session {
                         f.account.clone_from(&config.id);
                     }
                 }
-                sort_folders(&mut folders);
+                mailcraft_model::arrange_folders(&mut folders, config.root_folder.as_deref(), config.is_imap());
                 self.accounts.push(AccountState {
                     config,
                     folders,
@@ -214,6 +223,12 @@ impl Session {
         format!("a{n}")
     }
 
+    /// The account whose mail is being written to a data file, the file, and how many messages
+    /// are in it so far (the Activity panel's; it was a notice every few seconds).
+    pub fn exporting_now(&self) -> Option<(&str, &str, usize)> {
+        self.exporting.as_ref().map(|e| (e.account.as_str(), e.path.as_str(), e.messages))
+    }
+
     /// Write an account's mail to an Outlook data file at `path`.
     pub fn export_pst(&mut self, account: &str, path: &str) -> CmdResult {
         let path = path.trim();
@@ -230,6 +245,7 @@ impl Session {
             reminder: self.prefs.mail_reminders.clone(),
         };
         self.jobs.push(Job::ExportPst { account: account.to_string(), path: path.to_string(), name, follow_up });
+        self.exporting = Some(Exporting { account: account.to_string(), path: path.to_string(), messages: 0 });
         Ok(serde_json::json!({ "account": account, "exporting": true }))
     }
 
@@ -237,8 +253,17 @@ impl Session {
     pub(super) fn exported(&mut self, account: &str, messages: usize, left: ExportLeft, done: bool, error: Option<String>) {
         let ExportLeft { skipped, already, occurrences, replaced, folders } = left;
         let name = self.account(account).map(|a| a.config.email.clone()).unwrap_or_default();
+        if !done {
+            if let Some(e) = self.exporting.as_mut().filter(|e| e.account == account) {
+                e.messages = messages;
+            }
+            return;
+        }
+        if self.exporting.as_ref().is_some_and(|e| e.account == account) {
+            self.exporting = None;
+        }
         match (done, error) {
-            (false, _) => self.notice(format!("{name}: {messages} messages exported so far…"), false),
+            (false, _) => {}
             (true, Some(e)) => self.notice(format!("{name} could not be exported: {e}"), true),
             (true, None) => {
                 let mut more = Vec::new();
@@ -377,6 +402,7 @@ impl Session {
             self.save_imports();
         }
         self.held.remove(id);
+        self.remembered.remove(id);
         self.pim.remove(id);
         self.pim_revision = self.pim_revision.wrapping_add(1);
         // An account added later under the same id has its own calendar and contacts to save.
@@ -403,6 +429,7 @@ impl Session {
         for c in self.compose.iter_mut().chain(self.composes.iter_mut()).filter(|c| c.account == id) {
             (c.draft, c.source, c.sending) = (None, None, false);
             (c.on_its_way, c.saves, c.saved_as, c.error) = (None, 0, None, None);
+            (c.saved_at, c.autosave, c.unlisted) = (None, AutoSave::default(), false);
             c.draft_id.clear();
         }
         // Nor is one of its messages still being signed sent on from another account.
@@ -609,6 +636,8 @@ impl Session {
         // server changes.
         let other_user = config.is_calendar_only() && a.config.username != config.username;
         a.config = config.clone();
+        // Its root folder changed (issue #353): its folders where they now go, at once.
+        mailcraft_model::arrange_folders(&mut a.folders, config.root_folder.as_deref(), config.is_imap());
         let server = config.has_server();
         self.save_accounts();
         if other_user {

@@ -66,21 +66,39 @@ pub fn avatar(ui: &Ui, s: &Session, center: Pos2, radius: f32, email: &str, init
         }
     };
     match texture {
-        Some(tex) => {
-            let rect = Rect::from_center_size(center, vec2(radius * 2.0, radius * 2.0));
-            // The middle of a photo that isn't square, as much as fills the circle.
-            let [w, h] = tex.size().map(|v| v.max(1) as f32);
-            let uv = if w > h {
-                let cut = (1.0 - h / w) / 2.0;
-                Rect::from_min_max(pos2(cut, 0.0), pos2(1.0 - cut, 1.0))
-            } else {
-                let cut = (1.0 - w / h) / 2.0;
-                Rect::from_min_max(pos2(0.0, cut), pos2(1.0, 1.0 - cut))
-            };
-            egui::Image::new((tex.id(), rect.size())).uv(uv).corner_radius(radius).paint_at(ui, rect);
-        }
+        Some(tex) => round(ui, &tex, center, radius),
         None => widgets::avatar(ui, center, radius, initials, color),
     }
+}
+
+/// A photo in a circle: the middle of one that isn't square, as much as fills it.
+pub fn round(ui: &Ui, tex: &egui::TextureHandle, center: Pos2, radius: f32) {
+    let rect = Rect::from_center_size(center, vec2(radius * 2.0, radius * 2.0));
+    let [w, h] = tex.size().map(|v| v.max(1) as f32);
+    let uv = if w > h {
+        let cut = (1.0 - h / w) / 2.0;
+        Rect::from_min_max(pos2(cut, 0.0), pos2(1.0 - cut, 1.0))
+    } else {
+        let cut = (1.0 - w / h) / 2.0;
+        Rect::from_min_max(pos2(0.0, cut), pos2(1.0, 1.0 - cut))
+    };
+    egui::Image::new((tex.id(), rect.size())).uv(uv).corner_radius(radius).paint_at(ui, rect);
+}
+
+/// A photo as a picture to draw, made once for the bytes it's given (`name`: one of its own for
+/// each place that draws one); `None` when it can't be read.
+pub fn texture_of(ui: &Ui, name: &str, photo: &Arc<[u8]>) -> Option<egui::TextureHandle> {
+    type One = Arc<Mutex<Option<(Arc<[u8]>, Option<egui::TextureHandle>)>>>;
+    let one = ui.ctx().data_mut(|d| d.get_temp_mut_or_default::<One>(egui::Id::unique("photo-texture").with(name)).clone());
+    let mut k = one.lock().ok()?;
+    if !k.as_ref().is_some_and(|(made_of, _)| Arc::ptr_eq(made_of, photo)) {
+        let limit = ui.ctx().input(|i| i.max_texture_side).try_into().unwrap_or(u32::MAX);
+        let tex = crate::reading::decode_pixels(photo, DECODED, limit).map(|(image, filter)| {
+            ui.ctx().load_texture(format!("photo:{name}"), image, egui::TextureOptions { magnification: egui::TextureFilter::Linear, ..filter })
+        });
+        *k = Some((photo.clone(), tex));
+    }
+    k.as_ref().and_then(|(_, t)| t.clone())
 }
 
 /// Who was shown since this was last asked: the session asks after their photos.

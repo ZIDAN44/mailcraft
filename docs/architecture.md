@@ -47,6 +47,11 @@ In the browser (`apps/mailcraft-web`), the same `ui-egui` and engine run over JM
 - `net` covers IMAP, POP3, SMTP, JMAP push, Microsoft Graph, EWS with NTLM (Windows sign-in over
   HTTP, and over IMAP, POP3 and SMTP when an account asks for it), CalDAV/CardDAV, ManageSieve,
   HTTP, DNS and OAuth.
+- The mail protocols' clients are MailCraft's own (IMAP with `imap-proto`'s parser), over one
+  connection layer, `net/src/stream.rs`: TLS through rustls, and one check of a server's
+  certificate, in the handshake, for every protocol. SMTP used `lettre` until 0.43: its strict
+  reading of replies (#309) couldn't be fixed from outside it, and it checked certificates only
+  after its own handshake.
 - `keys` is the one crate with `unsafe`. The crate denies it, and only `windows/cng.rs` and
   `macos/sec.rs` allow it.
 - `.pst` files (Outlook data files) go through MailCraft's own crate, `pst`, written from
@@ -260,13 +265,18 @@ MailCraft uses what the other Craft apps share where it fits, so the suite's fix
 |---|---|---|
 | `craft-atomic` (craft-libs) | yes: `crates/store/src/files/atomic.rs` | The cache's file writes: a new scratch file never written through one at its name, a plain flush where a Mac's network share refuses a full one, renames tried again while Windows holds a file |
 | `craft-docpath` (craft-libs) | yes: `.pst` linked files | Whether a path a data file names is a local file: device names, Windows' file streams and `\\?\` forms refused |
-| `craft-proof` (craft-libs) | yes: `crates/ui-egui/src/rich_edit/spelling.rs` | Spelling as you type (#174): the words it knows, its suggestions, the user's words. Built without `craft-i18n`'s data, so English is its built-in word list and other languages are the system's Hunspell dictionaries |
+| `craft-heif` (craft-libs) | yes: `crates/ui-egui/src/reading/attachments/heif.rs` | HEIF photos (an iPhone's or a Mac's `.heic`) shown and previewed: heic-rs, pure Rust, its panics caught, as FigCraft takes them (9c73a6bf) |
+| `craft-odf` (craft-libs) | yes: `crates/mime/src/attachments/office/odf.rs` | OpenDocument attachments' packages for their preview (#292): the zip, read a part at a time within the preview's limits, its CRCs checked and its manifest read for encryption |
+| `craft-ods` (craft-libs) | not yet | It reads a whole spreadsheet into memory, every cell of every sheet, or refuses one past its limits: on a 20,000-row sheet 360 ms and 200,000 cells kept, where the preview shows 500 rows and reads them in 117 ms. Taken once it can stop after the rows a preview shows |
+| `craft-xlsx` (craft-libs) | yes: `crates/mime/src/attachments/office.rs` | Excel attachments' previews: the workbook and its strings, and a sheet as a stream of rows stopped past the 500 shown, within the preview's limits (`craft-opc`'s and `craft-xml`'s). The same grid as MailCraft's own reader gave; 31 ms for a 20,000-row sheet where that took 14 |
+| `craft-docx`, `craft-pptx` (craft-libs) | no | Each builds the whole document (the word model, or a deck's masters, animations, media and fonts) from every part of the file, under limits a caller can't lower, for the paragraphs or slide text a preview shows; a document whose main part is damaged has no preview. MailCraft's own reader takes just those parts |
+| `craft-proof` (craft-libs) | yes: `crates/ui-egui/src/rich_edit/spelling.rs` | Spelling as you type (#174): the words it knows, its suggestions, the user's words. English is SCOWL (American, British, Canadian and Australian), from `craft-i18n`'s `language-data/` embedded at build time from `CRAFT_I18N_DIR` at the commit in `craft-i18n.rev` (CI and `release.yml` check it out and require it); English alone, as `.cargo/config.toml`'s `CRAFT_PROOF_EMBED=en` says, never a language pack. Built without it, English is craft-proof's built-in word list. Other languages are the system's Hunspell dictionaries |
 | craft-fonts, craft-common-actions | yes | The fonts in releases; CI, packaging lint and the FreeBSD and Windows ARM64 builds |
 | Dependabot, `SECURITY.md` | yes | Weekly grouped dependency updates; private vulnerability reports |
 | `craft-update` (craft-libs) | no | Built for signed suite releases: it refuses unsigned builds on Windows and macOS (an Apple team of the suite's), skips pre-releases, and wants an asset's version to equal its tag's. MailCraft's own updater (`docs/updates.md`) takes its ways of telling installs apart instead |
-| `craft-quit` (craft-libs) | not yet | `apple_events::quit` and `MailApp::quit_instead_of_close` are current copies of it; the swap is macOS code, to be built and tried on a Mac |
+| `craft-quit` (craft-libs) | yes: `apps/mailcraft/src/main.rs` | A close of the window quits a Mac through `terminate:` (`on_close_request`, last in `logic`), unless a question held it; nothing on the other systems. Its app menu isn't taken: MailCraft's own menu's Quit ends MailCraft even when a close only puts it in the tray, beside its Edit menu |
 | `craft-dialogs` (craft-libs) | not yet | File dialogs that don't block the window (a macOS crash with a blocking one); every file picker would become ask-then-answer, and no Craft app uses it yet |
-| `craft-i18n` | no | Its catalogs are storytold's repository, for its apps; MailCraft's would move there by a PR to it. Its rule that a missing translation never fails is the opposite of MailCraft's |
+| `craft-i18n` | its English Language data only (see `craft-proof`) | Its catalogs are storytold's repository, for its apps; MailCraft's would move there by a PR to it. Its rule that a missing translation never fails is the opposite of MailCraft's |
 | Flatpak OCI publishing (`flatpak-oci.sh`) | no | Publishes to storytold's registry from the shared release, which MailCraft's releases don't use; a Flatpak updates through the software installer |
 | SonarCloud | no | Needs a SonarCloud project and token for ZIDAN44, and its coverage builds run on every push |
 | Contributor credits (`contributors/`) | no | The generator is shared, but the About page credits are each app's own code, for one maintainer |

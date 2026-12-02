@@ -3,6 +3,42 @@
 
 use super::*;
 
+/// Issue #323: a message written in a font prints in it (as it's read: Drafts, Sent), the
+/// computer's font for it embedded in the PDF, as the app gives it (`print_typeface`). It
+/// printed in the usual font. Without the computer's fonts, in the usual one.
+#[test]
+fn a_message_written_in_a_font_prints_in_it() {
+    let Some(font) = super::files::system_font() else {
+        if cfg!(any(windows, target_os = "macos")) {
+            panic!("no system font to embed");
+        }
+        return;
+    };
+    let mut s = sample_session("print-font");
+    s.run("options.composeFont", &json!({"font": "Testface"})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ann@x.example", "subject": "Plan", "body": "Hello"})).unwrap();
+    let (_, html, _) = s.compose.clone().unwrap().bodies();
+    let raw = format!("From: riley@studio.example\r\nSubject: Plan\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{}", html.unwrap());
+    s.run("compose.discard", &json!({})).unwrap();
+    let k = key_of(&s, "Storyboard review on Thursday");
+    s.run("list.open", &k).unwrap();
+    s.reading.as_mut().unwrap().parsed = Some(std::sync::Arc::new(mailcraft_mime::parse(raw.as_bytes()).unwrap()));
+    s.print_fonts = Some((font.clone(), None));
+    let usual = String::from_utf8_lossy(&s.message_pdf().unwrap()).into_owned();
+    assert!(usual.contains("MailCraftFont0") && !usual.contains("MailCraftFont2"), "no typefaces given: the usual font");
+    let face: std::sync::Arc<[u8]> = std::sync::Arc::from(font);
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = std::sync::Arc::clone(&asked);
+    s.print_typeface = Some(std::sync::Arc::new(move |name: &str, bold: bool| {
+        seen.lock().unwrap().push((name.to_string(), bold));
+        name.eq_ignore_ascii_case("Testface").then(|| std::sync::Arc::clone(&face))
+    }));
+    let printed = String::from_utf8_lossy(&s.message_pdf().unwrap()).into_owned();
+    assert!(printed.contains("/BaseFont /MailCraftFont2"), "its typeface embedded");
+    assert_eq!(*asked.lock().unwrap(), [("Testface".to_string(), false), ("Testface".to_string(), true)]);
+}
+
 #[test]
 fn the_font_for_new_messages_is_kept_and_sent() {
     let mut s = sample_session("compose-font");
@@ -111,4 +147,45 @@ fn the_size_for_new_messages_is_kept_and_sent() {
         p["composeSize"] = on_disk.clone();
         assert_eq!(serde_json::from_value::<crate::Prefs>(p).unwrap().compose_size, read, "{on_disk}");
     }
+}
+
+/// Compose messages in HTML (issue #305), as Outlook's "Compose messages in this format": a
+/// message with nothing formatted goes as HTML too, so what the server adds to it (Exchange's
+/// HTML signature) is added as HTML. It went as text, and the signature as plain text with it.
+/// Off unless chosen; a message set to plain text stays plain text.
+#[test]
+fn new_messages_can_always_go_as_html() {
+    let mut s = sample_session("compose-html");
+    assert!(!s.prefs.compose_html, "off unless chosen");
+    assert_eq!(s.run("options.composeHtml", &json!({"on": true})).unwrap()["on"], true);
+
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ann@x.example", "subject": "Plan", "body": "Hello"})).unwrap();
+    let c = s.compose.clone().unwrap();
+    let (text, html, _) = c.bodies();
+    assert!(text.contains("Hello"));
+    assert!(html.as_deref().is_some_and(|h| h.contains("Hello")), "{html:?}");
+    let mut plain = c.clone();
+    plain.plain = true;
+    assert_eq!(plain.bodies().1, None, "plain text stays plain text");
+    s.run("compose.discard", &json!({})).unwrap();
+
+    // A reply and a forward are written so too (with what they quote, they go as HTML anyway).
+    let key = s.list.first().map(|m| m.key.clone()).unwrap();
+    s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    for answer in ["mail.reply", "mail.forward"] {
+        s.run(answer, &json!({})).unwrap();
+        assert!(s.compose.as_ref().is_some_and(|c| c.html), "{answer}");
+        s.run("compose.discard", &json!({})).unwrap();
+    }
+
+    // Off again: as text, as before.
+    s.run("options.composeHtml", &json!({"on": false})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ann@x.example", "subject": "Plan", "body": "Hello"})).unwrap();
+    assert_eq!(s.compose.clone().unwrap().bodies().1, None);
+    // Kept with the preferences.
+    s.run("options.composeHtml", &json!({"on": true})).unwrap();
+    let saved = serde_json::to_value(&s.prefs).unwrap();
+    assert_eq!(saved["composeHtml"], true);
 }

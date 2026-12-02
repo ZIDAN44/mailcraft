@@ -45,12 +45,14 @@ pub(super) fn reading(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Actio
             (tl!("Show a line of each message in the list"), None, s.prefs.show_preview, "view.preview"),
             (tl!("Compact list"), None, s.prefs.compact, "view.compact"),
             (tl!("Single-line list"), Some(tl!("One line a message: the sender, the subject and the time")), s.prefs.single_line, "view.singleLine"),
+            (tl!("Show category names in the list"), None, s.prefs.category_names, "view.categoryNames"),
             (
-                tl!("Classic ribbon"),
-                Some(tl!("Big buttons with their names under them, in named groups")),
-                s.prefs.classic_ribbon,
-                "view.classicRibbon",
+                tl!("Tint messages in their category's colour"),
+                Some(tl!("The first category's, when a message has several")),
+                s.prefs.category_tint,
+                "view.categoryTint",
             ),
+            (tl!("Shade every other message"), None, s.prefs.striped_list, "view.stripedList"),
         ];
         for (label, about, on, cmd) in switches {
             switch_row(s, ui, t, false, Switch { label, about, on, cmd }, acts);
@@ -76,78 +78,44 @@ pub(super) fn reading(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Actio
             },
         );
         if on {
-            ui.indent("read-when", |ui| {
+            // When, one drop-down (two radio buttons and a box for seconds, it was).
+            setting(ui, t, false, tl!("Marked as read"), None, |ui| {
                 let shown = s.prefs.read_in_pane == mailcraft_engine::ReadInPane::Shown;
-                ui.horizontal(|ui| {
-                    if ui.radio(shown, tl!("When it's shown, after")).clicked() {
-                        acts.push(Action::Run("view.readingOptions", json!({"when": "shown"})));
+                let secs = s.prefs.read_after_secs;
+                let said = |shown: bool, secs: u32| match (shown, secs) {
+                    (false, _) => tl!("When I choose another message").to_string(),
+                    (true, 0) => tl!("As soon as it's shown").to_string(),
+                    (true, n) => tf!("{n} seconds after it's shown", n = n),
+                };
+                let mut choices: Vec<(bool, u32)> = vec![(true, 0), (true, 5), (true, 15), (false, secs)];
+                if shown && ![0, 5, 15].contains(&secs) {
+                    choices.insert(3, (true, secs));
+                }
+                egui::ComboBox::from_id_salt("read-when").selected_text(said(shown, secs)).width(240.0).show_ui(ui, |ui| {
+                    for (when, n) in choices {
+                        let now = shown == when && (!when || secs == n);
+                        if ui.selectable_label(now, said(when, n)).clicked() && !now {
+                            let p = if when { json!({"when": "shown", "after": n}) } else { json!({"when": "left"}) };
+                            acts.push(Action::Run("view.readingOptions", p));
+                        }
                     }
-                    let mut secs = s.prefs.read_after_secs;
-                    if ui.add_enabled(shown, egui::DragValue::new(&mut secs).range(0..=999).speed(0.2)).changed() {
-                        acts.push(Action::Run("view.readingOptions", json!({"after": secs})));
-                    }
-                    ui.label(tl!("seconds"));
                 });
-                if ui.radio(!shown, tl!("When I choose another message")).clicked() {
-                    acts.push(Action::Run("view.readingOptions", json!({"when": "left"})));
+            });
+            ui.indent("read-when", |ui| {
+                // The folders whose mail is left unread, from their own menus (issue #203).
+                let left: Vec<String> =
+                    s.prefs.unread_folders.iter().filter_map(|r| s.folder(&r.account, &r.folder)).map(crate::i18n::folder).collect();
+                if !left.is_empty() {
+                    let names = left.join(", ");
+                    ui.label(
+                        egui::RichText::new(tf!("Not in {folders}: a folder's right-click menu turns it off and on.", folders = names))
+                            .color(t.faint)
+                            .small(),
+                    );
                 }
             });
             ui.add_space(8.0);
         }
-        let windows = [
-            (tl!("Write new messages in a window of their own"), s.prefs.new_mail_window, "view.newMailWindow"),
-            (tl!("Write replies and forwards in a window of their own"), s.prefs.reply_window, "view.replyWindow"),
-        ];
-        for (label, on, cmd) in windows {
-            switch_row(s, ui, t, false, Switch { label, about: None, on, cmd }, acts);
-        }
-        // Issue #174: in the interface's language, which says when it has no dictionary here.
-        let lang = crate::rich_edit::spelling::language();
-        let missing = (!crate::rich_edit::spelling::has_dictionary(lang))
-            .then(|| tf!("There's no spelling dictionary for {language} on this computer.", language = crate::i18n::current().name()));
-        let about = missing.as_deref().unwrap_or(tl!("Misspelled words are underlined in red. Right-click one for suggestions."));
-        switch_row(
-            s,
-            ui,
-            t,
-            false,
-            Switch { label: tl!("Check spelling as you type"), about: Some(about), on: s.prefs.spelling, cmd: "options.spelling" },
-            acts,
-        );
-        compose_font(s, t, ui, acts);
-        compose_size(s, t, ui, acts);
-        // Issue #115: Ctrl+Enter sends at once only when that's chosen.
-        setting_by(s, "options.ctrlEnter", ui, t, false, tl!("Ctrl+Enter in a message"), None, |ui| {
-            use mailcraft_engine::CtrlEnter;
-            let ways = [CtrlEnter::Ask, CtrlEnter::Send, CtrlEnter::Nothing];
-            let now = ways.iter().position(|w| *w == s.prefs.ctrl_enter).unwrap_or(0);
-            if let Some(i) = widgets::segmented(ui, t, "ctrl-enter", &[tl!("Ask first"), tl!("Send"), tl!("Do nothing")], now)
-                && let Some(w) = ways.get(i)
-            {
-                acts.push(Action::Run("options.ctrlEnter", json!({"does": w})));
-            }
-        });
-        // Issue #135: a message sent waits this long in the Outbox, so it can be taken back.
-        setting_by(
-            s,
-            "options.undoSend",
-            ui,
-            t,
-            false,
-            tl!("Undo Send"),
-            Some(tl!("A message you send waits this long in the Outbox, with Undo, before it goes.")),
-            |ui| {
-                const WAITS: [u32; 5] = [0, 5, 10, 20, 30];
-                let labels: Vec<String> = WAITS.iter().map(|n| if *n == 0 { tl!("Off").to_string() } else { tf!("{n} s", n = n) }).collect();
-                let shown: Vec<&str> = labels.iter().map(String::as_str).collect();
-                let now = WAITS.iter().position(|n| *n == s.prefs.undo_send_secs).unwrap_or(0);
-                if let Some(i) = widgets::segmented(ui, t, "undo-send", &shown, now)
-                    && let Some(n) = WAITS.get(i)
-                {
-                    acts.push(Action::Run("options.undoSend", json!({"seconds": n})));
-                }
-            },
-        );
         // Every message as plain text, as Outlook's own setting for all mail: here, out of the
         // way, and View › Plain text; one message's More actions (⋯) and Show formatted switch
         // that message alone.
@@ -167,6 +135,124 @@ pub(super) fn reading(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Actio
             },
         );
     });
+    writing(s, t, ui, acts);
+}
+
+/// How messages are written: in a window or the reading pane, spelling, the font, Ctrl+Enter
+/// and Undo Send (they were in the Reading card).
+fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
+    card(ui, t, tl!("Writing"), None, |ui| {
+        let windows = [
+            (tl!("Write new messages in a window of their own"), s.prefs.new_mail_window, "view.newMailWindow"),
+            (tl!("Write replies and forwards in a window of their own"), s.prefs.reply_window, "view.replyWindow"),
+        ];
+        for (i, (label, on, cmd)) in windows.into_iter().enumerate() {
+            switch_row(s, ui, t, i == 0, Switch { label, about: None, on, cmd }, acts);
+        }
+        // Issue #174: in the interface's language, which says when it has no dictionary here.
+        let lang = crate::rich_edit::spelling::language();
+        let missing = (!crate::rich_edit::spelling::has_dictionary(lang))
+            .then(|| tf!("There's no spelling dictionary for {language} on this computer.", language = crate::i18n::current().name()));
+        let about = missing.as_deref().unwrap_or(tl!("Misspelled words are underlined in red. Right-click one for suggestions."));
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch { label: tl!("Check spelling as you type"), about: Some(about), on: s.prefs.spelling, cmd: "options.spelling" },
+            acts,
+        );
+        compose_font(s, t, ui, acts);
+        compose_size(s, t, ui, acts);
+        // Issue #305: HTML with nothing formatted too, for a signature the server adds as HTML.
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Compose messages in HTML"),
+                about: Some(tl!("Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.")),
+                on: s.prefs.compose_html,
+                cmd: "options.composeHtml",
+            },
+            acts,
+        );
+        // Issue #354: off, a signature goes in without its `-- ` line, as Outlook puts one in.
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Put a line above signatures"),
+                about: Some(tl!("Signatures start with the “-- ” line that tells mail programs where one begins.")),
+                on: s.prefs.signature_line,
+                cmd: "options.signatureLine",
+            },
+            acts,
+        );
+        // Issue #115: Ctrl+Enter sends at once only when that's chosen.
+        setting_by(s, "options.ctrlEnter", ui, t, false, tl!("Ctrl+Enter in a message"), None, |ui| {
+            use mailcraft_engine::CtrlEnter;
+            let ways = [CtrlEnter::Ask, CtrlEnter::Send, CtrlEnter::Nothing];
+            let now = ways.iter().position(|w| *w == s.prefs.ctrl_enter).unwrap_or(0);
+            if let Some(i) = widgets::segmented(ui, t, "ctrl-enter", &[tl!("Ask first"), tl!("Send"), tl!("Do nothing")], now)
+                && let Some(w) = ways.get(i)
+            {
+                acts.push(Action::Run("options.ctrlEnter", json!({"does": w})));
+            }
+        });
+        // Issue #135: a message sent waits this long in the Outbox, so it can be taken back.
+        setting_by(
+            s,
+            "options.undoSend",
+            ui,
+            t,
+            false,
+            tl!("Undo send"),
+            Some(tl!("A message you send waits this long in the Outbox, with Undo, before it goes.")),
+            |ui| {
+                const WAITS: [u32; 5] = [0, 5, 10, 20, 30];
+                let labels: Vec<String> = WAITS.iter().map(|n| if *n == 0 { tl!("Off").to_string() } else { tf!("{n} s", n = n) }).collect();
+                let shown: Vec<&str> = labels.iter().map(String::as_str).collect();
+                let now = WAITS.iter().position(|n| *n == s.prefs.undo_send_secs).unwrap_or(0);
+                if let Some(i) = widgets::segmented(ui, t, "undo-send", &shown, now)
+                    && let Some(n) = WAITS.get(i)
+                {
+                    acts.push(Action::Run("options.undoSend", json!({"seconds": n})));
+                }
+            },
+        );
+        // Issue #327: a message being written is saved in Drafts this often while it changes, as
+        // Outlook saves items not sent (every 3 minutes unless set). A number an organisation set
+        // that isn't among these is shown among them.
+        setting_by(
+            s,
+            "options.saveDrafts",
+            ui,
+            t,
+            false,
+            tl!("Save drafts as you write"),
+            Some(tl!("A message being written is saved in Drafts this often while it changes")),
+            |ui| {
+                let now = s.prefs.save_drafts_minutes.min(mailcraft_engine::SAVE_DRAFTS_MAX);
+                let mut every = vec![0u32, 1, 3, 5, 10];
+                if !every.contains(&now) {
+                    every.push(now);
+                    every.sort_unstable();
+                }
+                let labels: Vec<String> = every.iter().map(|n| if *n == 0 { tl!("Off").to_string() } else { tf!("{n} min", n = n) }).collect();
+                let shown: Vec<&str> = labels.iter().map(String::as_str).collect();
+                let at = every.iter().position(|n| *n == now).unwrap_or(0);
+                if let Some(i) = widgets::segmented(ui, t, "save-drafts", &shown, at)
+                    && let Some(n) = every.get(i)
+                {
+                    acts.push(Action::Run("options.saveDrafts", json!({"minutes": n})));
+                }
+            },
+        );
+    });
 }
 
 /// How much mail is kept on this computer, as Outlook's "Mail to keep offline".
@@ -177,19 +263,25 @@ pub(super) fn kept(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>)
         tl!("Mail kept on this computer"),
         Some(tl!("New mail always comes in. Older mail past these stays on the server; the rest of each message is downloaded when it's opened.")),
         |ui| {
-            setting_by(s, "account.keepMail", ui, t, true, tl!("Of each folder, keep"), None, |ui| {
+            // Said as the language writes numbers (in English in every one, it was), and what the
+            // numbers count in the setting's name.
+            setting_by(s, "account.keepMail", ui, t, true, tl!("Messages kept from each folder"), None, |ui| {
                 let values = [1000u32, 5000, 20000, 0];
                 let now = values.iter().position(|v| *v == s.prefs.keep_messages).unwrap_or(0);
-                if let Some(i) = widgets::segmented(ui, t, "keep", &["1,000", "5,000", "20,000", tl!("All")], now)
+                let shown: Vec<String> = values[..3].iter().map(|v| crate::i18n::number(u64::from(*v))).collect();
+                let labels = [shown[0].as_str(), shown[1].as_str(), shown[2].as_str(), tl!("All")];
+                if let Some(i) = widgets::segmented(ui, t, "keep", &labels, now)
                     && let Some(n) = values.get(i)
                 {
                     acts.push(Action::Run("account.keepMail", json!({"messages": n})));
                 }
             });
-            setting_by(s, "account.keepMail", ui, t, false, tl!("Download in full for reading offline"), None, |ui| {
+            setting_by(s, "account.keepMail", ui, t, false, tl!("Messages downloaded in full to read offline"), None, |ui| {
                 let values = [40u32, 200, 1000];
                 let now = values.iter().position(|v| *v == s.prefs.keep_offline).unwrap_or(0);
-                if let Some(i) = widgets::segmented(ui, t, "offline", &["40", "200", "1,000"], now)
+                let shown: Vec<String> = values.iter().map(|v| crate::i18n::number(u64::from(*v))).collect();
+                let labels: Vec<&str> = shown.iter().map(String::as_str).collect();
+                if let Some(i) = widgets::segmented(ui, t, "offline", &labels, now)
                     && let Some(n) = values.get(i)
                 {
                     acts.push(Action::Run("account.keepMail", json!({"offline": n})));

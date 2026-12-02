@@ -44,6 +44,12 @@ impl Session {
         p.deleted.retain(|t| !deleted.contains(t.href.as_str()));
         let told: HashSet<(&str, i64)> = sync.answered.iter().map(|(uid, at)| (uid.as_str(), *at)).collect();
         p.reminder_answers.retain(|a| !told.contains(&(a.uid.as_str(), a.occurrence)));
+        // Answers the server couldn't give on its copy (Exchange's, the user's own there): mailed.
+        for (uid, at) in &sync.mail_answers {
+            for n in p.notices.iter_mut().filter(|n| n.method == "REPLY" && &n.uid == uid && n.event.recurrence_id == *at) {
+                n.by_mail = true;
+            }
+        }
         let kept: HashSet<&str> = sync.kept.iter().map(String::as_str).collect();
         // Changes the server refused for good (SOGo's roles): its copy, read again in this
         // sync, comes back in their place.
@@ -51,9 +57,33 @@ impl Session {
         for e in p.events.iter_mut().filter(|e| refused.contains(e.event.uid.as_str())) {
             e.dirty = false;
         }
+        // A changed occurrence made here that the server never stored (Exchange refusing a field
+        // of it, issue #312): no copy of it comes back, and it stayed, as if stored, for good.
+        p.events.retain(|e| {
+            !(refused.contains(e.event.uid.as_str())
+                && e.href.is_empty()
+                && e.event.recurrence_id.is_some()
+                && mailcraft_model::pim::is_server_calendar(&e.calendar))
+        });
         // What was stored: its address and version, and no longer to send (unless it changed
         // again meanwhile).
         for x in &sync.pushed_events {
+            // Deleted here while it was being stored (issue #317): the item stored is deleted,
+            // with the version just stored, as a task's is. A new event has no item to delete
+            // until then, and an event moved had the version before: it stayed on the server,
+            // and came back at the next read. One whose item holds another part still here (a
+            // series kept in one item, one occurrence of it deleted) is written again instead.
+            if !x.href.is_empty()
+                && !p.events.iter().any(|e| e.href == x.href || (e.event.uid == x.event.uid && e.event.recurrence_id == x.event.recurrence_id))
+            {
+                match p.deleted.iter_mut().find(|g| g.href == x.href) {
+                    Some(g) => g.etag = x.etag.clone(),
+                    None => {
+                        p.deleted.push(mailcraft_model::pim::Tombstone { href: x.href.clone(), etag: x.etag.clone(), calendar: x.calendar.clone() })
+                    }
+                }
+                continue;
+            }
             for e in p.events.iter_mut().filter(|e| e.event.uid == x.event.uid && e.event.recurrence_id == x.event.recurrence_id) {
                 e.href = x.href.clone();
                 e.etag = x.etag.clone();
@@ -153,6 +183,8 @@ impl Session {
             list.extend(p.calendars.iter().filter(|c| !on_list.contains(&c.id) && opened_by_hand(&p.shared, &c.id)).cloned());
             let listed: HashSet<String> = list.iter().map(|c| c.id.clone()).collect();
             p.events.retain(|e| e.calendar == LOCAL || listed.contains(&e.calendar) || e.dirty);
+            // A colour chosen for a calendar that's gone goes with it (issue #337).
+            p.chosen_colors.retain(|id, _| listed.contains(id));
             // The user's own copy of a meeting comes before a colleague's: SOGo lists the
             // calendars the user subscribed to in their home, and a meeting both are in is in
             // both, under one uid (a real Mailcow, issue #30). Taken one for the other, the
@@ -168,6 +200,10 @@ impl Session {
             let mine = |e: &StoredEvent| !foreign(&e.calendar) && !web(e);
             let part = |e: &StoredEvent| (e.event.uid.clone(), e.event.recurrence_id);
             let events = as_kept(&p.events, &sync.events);
+            // Deleted here since this sync read the server (issue #317): its copy, read before
+            // the deletion went, isn't taken in; the deletion goes with the next sync. It came
+            // back until a later one.
+            let tombstones: HashSet<String> = p.deleted.iter().map(|t| t.href.clone()).collect();
             let mut order: Vec<&String> = sync.synced_calendars.iter().collect();
             order.sort_by_key(|c| foreign(c));
             for cal in order {
@@ -180,7 +216,7 @@ impl Session {
                 // same part (the last it sent of one, if it sent one twice).
                 let mut taken: Vec<&StoredEvent> = Vec::new();
                 let mut parts: HashSet<(String, Option<i64>)> = HashSet::new();
-                for x in events.iter().filter(|x| &x.calendar == cal).rev() {
+                for x in events.iter().filter(|x| &x.calendar == cal && !tombstones.contains(&x.href)).rev() {
                     if foreign(&x.calendar) && own.contains(&part(x)) {
                         continue;
                     }
@@ -251,6 +287,8 @@ impl Session {
         // Invitations put on this computer meanwhile move to the server's calendar, those held
         // go in (issue #30).
         self.calendars_found(account, &answered);
+        // Groups opened as someone's calendar: their people's instead (issue #320).
+        self.open_found_groups(account, &sync.groups);
     }
 }
 
@@ -278,6 +316,8 @@ impl Session {
             self.notice(format!("calendars and contacts: {e}"), true);
         }
         self.save_pim(account);
+        // Groups opened as someone's calendar: their people's instead (issue #320).
+        self.open_found_groups(account, &sync.groups);
     }
 }
 

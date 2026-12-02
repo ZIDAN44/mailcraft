@@ -1,11 +1,13 @@
-//! A meeting's guests in its form (issue #253), as a message's To: the people known suggested as
-//! a name is typed, Ctrl+K checking the names typed (Check Names, issue #211: one person put in,
-//! several offered here to pick from, none said), and Invite… opening the address book. And who
-//! the guests are, with their answers, and whom a guest handed their place to (issue #254).
+//! A meeting's guests in its form (issue #253), as a message's To: each a chip by name (issue
+//! #314), the people known suggested as a name is typed, Ctrl+K checking the names typed (Check
+//! Names, issue #211: one person put in, several offered here to pick from, none said), and
+//! Invite… opening the address book. And who the guests are, with their answers, and whom a guest
+//! handed their place to (issue #254).
 
 use super::*;
 use crate::look::people_box;
-use mailcraft_engine::model::EmailAddress;
+use crate::reading::compose_chips as chips;
+use mailcraft_engine::model::{EmailAddress, addr};
 
 /// A name Check Names found several people for, to pick from.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -17,16 +19,16 @@ pub struct NameAsk {
 /// The guests' row: their box, its address book button, and the names to pick people for.
 pub(super) fn row(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
     form_row(ui, t, true, Some(Icon::People), "Invite", |ui| {
-        ui.vertical(|ui| {
-            ui.horizontal(|ui| {
+        crate::bidi::vertical(ui, |ui| {
+            // Invite… by the box's first line, as it grows.
+            ui.horizontal_top(|ui| {
                 let book = tl!("Invite…");
-                let w = (ui.available_width() - ui.spacing().item_spacing.x - book_width(ui, book)).max(120.0);
-                let hint = tl!("Names <addresses>, separated by ; or ,");
-                if people_box::in_dialog(ui, t, "guests", tl!("Invite"), &mut f.guests, hint, w, &mut f.guest_box) {
+                let w = (ui.available_width() - ui.spacing().item_spacing.x - crate::widgets::button_width(ui, book)).max(120.0);
+                if guests_box(ui, t, f, w) {
                     acts.push(Action::CheckGuestNames(false));
                 }
                 if ui
-                    .add_sized(vec2(book_width(ui, book), FIELD_H), egui::Button::new(book))
+                    .add_sized(vec2(crate::widgets::button_width(ui, book), FIELD_H), egui::Button::new(book))
                     .on_hover_text(tl!("Pick guests from the address book"))
                     .clicked()
                 {
@@ -58,6 +60,62 @@ pub(super) fn row(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Act
     });
 }
 
+/// The guests' box, `width` wide: each a chip by name, its address on hover, × or Backspace
+/// taking one out, a double-click putting one back to edit; what's typed after them suggesting
+/// people; the box a line taller as they need (issue #314: a line of addresses apart by `;`, cut
+/// off once there were more than fit). Whether Ctrl+K was pressed in it (Check Names).
+fn guests_box(ui: &mut Ui, t: &Tokens, f: &mut EventForm, width: f32) -> bool {
+    let id = ui.make_persistent_id(("people", "guests"));
+    let v = ui.visuals();
+    // Framed as a text box is, its edge lit while it's typed in.
+    let stroke = if ui.memory(|m| m.has_focus(id)) { v.selection.stroke } else { v.widgets.inactive.bg_stroke };
+    let frame = egui::Frame::new()
+        .fill(v.text_edit_bg_color())
+        .stroke(stroke)
+        .corner_radius(v.widgets.inactive.corner_radius)
+        .inner_margin(egui::Margin::symmetric(4, 2));
+    frame
+        .show(ui, |ui| {
+            ui.set_width(width - 10.0);
+            let (list, _) = chips::entries(&f.guests);
+            let (_, at) = addr::split_entries(&f.guests);
+            let mut typing = f.guests.get(at..).unwrap_or_default().to_string();
+            let before = typing.clone();
+            // The keys on the chips, before the text box sees them (Backspace with nothing typed
+            // selects the last, a second takes it out).
+            let mut done = Vec::new();
+            chips::keys(ui, id, list.len(), &typing, &mut done);
+            let suggestions = f.guest_box.shown(&typing);
+            let hint = if list.is_empty() { tl!("Add guests") } else { "" };
+            let state = people_box::Typing { index: &mut f.guest_box.index, dismissed: &mut f.guest_box.dismissed, refocus: f.guest_box.refocus };
+            let (typed, drawn) = chips::chips_and_typing(ui, t, (None, &std::collections::HashMap::new()), &f.guests, id, |ui| {
+                people_box::edit(ui, t, id, &mut typing, &suggestions, state, |ui, e| {
+                    let w = ui.available_width();
+                    ui.add(e.frame(egui::Frame::NONE).hint_text(hint).desired_width(w)).accessible_name(tl!("Invite"))
+                })
+            });
+            done.extend(drawn);
+            if typing != before {
+                f.guests = format!("{}{typing}", f.guests.get(..at).unwrap_or_default());
+            }
+            if !done.is_empty() {
+                // Kept by their places, which changed.
+                chips::let_go(ui.ctx(), id);
+            }
+            // A chip put back to edit: the box has the keyboard, at the end of it.
+            if chips::apply_one(&mut f.guests, done) {
+                ui.memory_mut(|m| m.request_focus(id));
+                if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), id) {
+                    state.cursor.set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(usize::MAX))));
+                    state.store(ui.ctx(), id);
+                }
+            }
+            f.guest_box.after(ui, &typed);
+            typed.check
+        })
+        .inner
+}
+
 impl crate::Dialog {
     /// The suggestions of a dialog's boxes of people, made for what's typed in them (before it's
     /// drawn: drawing can't change the session); a meeting's Check Names asked again once the
@@ -77,9 +135,93 @@ impl crate::Dialog {
     }
 }
 
-/// How wide the address book button is: its label and a little room.
-fn book_width(ui: &Ui, label: &str) -> f32 {
-    ui.painter().layout_no_wrap(label.to_string(), theme::regular(13.5), Color32::WHITE).size().x + 20.0
+/// The place's row: its box, and Rooms… beside it where the calendar's account lists meeting
+/// rooms (issue #293), as Outlook's: a room picked is invited as a guest its server answers for,
+/// and its name goes into the place; equipment is invited alone.
+pub(super) fn location_row(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
+    let account = f.calendars.get(f.calendar).map(|c| c.0.clone()).unwrap_or_default();
+    let rooms = f.can_invite && !f.read_only && s.lists_rooms(&account);
+    form_row(ui, t, true, Some(Icon::Location), "Location", |ui| {
+        if !rooms {
+            field(ui, &mut f.location, tl!("Add a place"), f32::INFINITY);
+            return;
+        }
+        let label = tl!("Rooms…");
+        let bw = crate::widgets::button_width(ui, label);
+        let w = (ui.available_width() - ui.spacing().item_spacing.x - bw).max(120.0);
+        field(ui, &mut f.location, tl!("Add a place"), w);
+        let r = ui.add_sized(vec2(bw, FIELD_H), egui::Button::new(label)).on_hover_text(tl!("The meeting rooms and equipment your server lists"));
+        if r.clicked() {
+            acts.push(Action::Run("event.rooms", json!({"account": account})));
+        }
+        // Against the side the interface's text starts on (the right in Arabic and Hebrew);
+        // closed by a click outside it or a room chosen, not one on its scroll bar.
+        egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+            ui.set_width(ROOMS_LIST_W);
+            crate::bidi::vertical(ui, |ui| room_list(ui, s, t, f, &account))
+        });
+    });
+}
+
+/// The tallest the list of rooms is before it scrolls, and its width (a long name wraps).
+const ROOMS_LIST_H: f32 = 320.0;
+const ROOMS_LIST_W: f32 = 280.0;
+
+/// The rooms the account's server lists, to pick one from: those invited already ticked.
+fn room_list(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, account: &str) {
+    let note = |ui: &mut Ui, text: &str| {
+        ui.add(egui::Label::new(RichText::new(text).color(t.dim)).wrap());
+    };
+    let rooms = match s.rooms_of(account) {
+        mailcraft_engine::RoomsState::Asking => return note(ui, tl!("Finding rooms…")),
+        mailcraft_engine::RoomsState::Failed(why) => return note(ui, &tf!("Rooms can't be listed: {why}", why = why)),
+        mailcraft_engine::RoomsState::Known([]) => return note(ui, tl!("Your server lists no rooms")),
+        mailcraft_engine::RoomsState::Known(rooms) => rooms,
+    };
+    let invited = invited(&f.guests);
+    // As tall as its rooms, up to a point (a popup's scrolled list kept the height of two).
+    let row = ui.spacing().interact_size.y + ui.spacing().item_spacing.y;
+    let tall = (row * rooms.len() as f32).min(ROOMS_LIST_H);
+    egui::ScrollArea::vertical().id_salt("event-rooms").max_height(ROOMS_LIST_H).min_scrolled_height(tall).show(ui, |ui| {
+        for r in rooms {
+            let on = invited.iter().any(|e| e.eq_ignore_ascii_case(&r.email));
+            let name = if r.cutype == "RESOURCE" { tf!("{name} (equipment)", name = r.shown()) } else { r.shown().to_string() };
+            if ui.add(egui::Button::selectable(on, name)).on_hover_text(&r.email).clicked() {
+                if !on {
+                    invite_room(f, r);
+                }
+                ui.close();
+            }
+        }
+    });
+}
+
+/// The addresses among the guests typed.
+fn invited(guests: &str) -> Vec<String> {
+    let (list, _) = addr::split_entries(guests);
+    list.into_iter().filter_map(|r| guests.get(r)).flat_map(|e| addr::parse_list(e).unwrap_or_default()).map(|a| a.email).collect()
+}
+
+/// Invite a room picked (issue #293): among the guests before what's being typed, and a room's
+/// name into the place (after what's there), as Outlook puts it; equipment isn't a place.
+fn invite_room(f: &mut EventForm, r: &mailcraft_engine::model::pim::rooms::Room) {
+    let (_, at) = addr::split_entries(&f.guests);
+    // What's typed last, when it's a whole address already, is a guest before the room.
+    let last = f.guests.get(at..).unwrap_or_default().trim();
+    let at = if addr::parse_list(last).is_ok_and(|l| !l.is_empty()) { f.guests.len() } else { at };
+    let head = f.guests.get(..at).unwrap_or_default().trim_end().trim_end_matches([',', ';']).trim_end();
+    let typing = f.guests.get(at..).unwrap_or_default().trim();
+    let entry = EmailAddress::new(&r.name, &r.email).to_string();
+    f.guests = if head.is_empty() { format!("{entry}, {typing}") } else { format!("{head}, {entry}, {typing}") };
+    let email = r.email.to_ascii_lowercase();
+    if !f.rooms.contains(&email) {
+        f.rooms.push(email);
+    }
+    let name = r.shown();
+    if r.cutype != "RESOURCE" && !f.location.to_lowercase().contains(&name.to_lowercase()) {
+        let place = f.location.trim();
+        f.location = if place.is_empty() { name.to_string() } else { format!("{place}; {name}") };
+    }
 }
 
 /// The guests as the form lists them: each with their answer, or whom they handed their place to.
@@ -111,7 +253,13 @@ pub(super) fn scheduling(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm
         f.assist_asked = Some(asked);
         acts.push(Action::Run("event.scheduling", json!({"account": account, "attendees": f.guests, "date": dates::day_string(day)})));
     }
-    let m = crate::panes::calendar::assistant::Meeting { account: &account, guests: &guests, start, end, uid: f.uid.as_deref() };
+    // The rooms among them (issue #293): those its server listed, and those it had as it opened.
+    let rooms: Vec<String> = guests
+        .iter()
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .filter(|e| f.rooms.contains(e) || s.room_kind(e).is_some_and(mailcraft_engine::model::ical::is_room_type))
+        .collect();
+    let m = crate::panes::calendar::assistant::Meeting { account: &account, guests: &guests, rooms: &rooms, start, end, uid: f.uid.as_deref() };
     let known = guests.iter().any(|(_, e)| matches!(s.guest_times(&account, e), mailcraft_engine::GuestTimes::Known { .. }));
     let mut moved = None;
     form_row(ui, t, true, None, "", |ui| {

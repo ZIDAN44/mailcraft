@@ -100,7 +100,7 @@ pub(super) fn shared_header(
     section_drag(ui, t, &resp, rect, sections, at, acts);
     let dropping = resp.dnd_hover_payload::<DragKeys>().is_some() || resp.dnd_hover_payload::<DragFolder>().is_some();
     if resp.hovered() || dropping {
-        ui.painter().rect_filled(rect, 6.0, if dropping { t.accent.gamma_multiply(0.3) } else { t.hover_row });
+        ui.painter().rect_filled(rect, f32::from(crate::sizes::CONTROL_RADIUS), if dropping { t.accent.gamma_multiply(0.3) } else { t.hover_row });
     }
     let m = crate::bidi::Mirror::new(rect);
     let chev = m.rect(egui::Rect::from_min_size(egui::pos2(rect.min.x + 6.0, rect.center().y - 6.0), vec2(12.0, 12.0)));
@@ -113,14 +113,14 @@ pub(super) fn shared_header(
     let unread: u32 =
         if open { 0 } else { a.folders.iter().filter(|f| f.mailbox == top.mailbox && f.mailbox_role == FolderRole::Inbox).map(|f| f.unread).sum() };
     let right = rect.max.x - inset - if unread > 0 { 40.0 } else { 8.0 };
-    let g = crate::widgets::one_line(ui, &name, theme::bold(size.heading), t.text, right - rect.min.x - 40.0);
+    let g = crate::widgets::one_line(ui, &name, theme::semibold(size.heading), t.text, right - rect.min.x - 40.0);
     ui.painter().galley(egui::pos2(m.start(rect.min.x + 40.0, g.size().x), rect.center().y - g.size().y / 2.0), g, t.text);
     if unread > 0 {
         ui.painter().text(
             m.pos(egui::pos2(rect.max.x - 10.0 - inset, rect.center().y)),
             m.align(egui::Align2::RIGHT_CENTER),
             unread.to_string(),
-            theme::bold(12.5),
+            theme::semibold(crate::sizes::CAPTION),
             t.accent,
         );
     }

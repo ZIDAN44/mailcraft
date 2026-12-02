@@ -61,9 +61,10 @@ pub struct State {
     pub search_delay: std::time::Duration,
     /// A hostile server: after the next `NOOP`, this is sent over and over, forever.
     pub flood: Option<Vec<u8>>,
-    /// The connection the next command comes on is dropped without an answer, as a server drops
-    /// one that's been quiet.
-    pub hang_up: bool,
+    /// The connections open now, by number, for [`State::hang_up`] to drop.
+    open: Vec<(u64, std::net::TcpStream)>,
+    /// How many connections were made.
+    connections: u64,
     /// How long each read of the connection waits (a server trickling its answer).
     pub trickle: std::time::Duration,
     /// Mail delivered to the Inbox (this subject) when a command containing this text first
@@ -109,7 +110,8 @@ impl State {
             refuse_passwords: None,
             search_delay: std::time::Duration::ZERO,
             flood: None,
-            hang_up: false,
+            open: Vec::new(),
+            connections: 0,
             trickle: std::time::Duration::ZERO,
             deliver_on: None,
             create_under: None,
@@ -144,6 +146,29 @@ impl State {
             m.flags = flags.iter().map(|s| s.to_string()).collect();
             m.modseq = ms;
         }
+    }
+
+    /// Drop every connection open now, as a server lets go of quiet ones; one made after is kept.
+    /// (Dropping the connection the next command came on instead could drop a new one, made
+    /// after the quiet one was let go: a worker test failed so, once in a busy run.)
+    pub fn hang_up(&mut self) {
+        for (_, s) in self.open.drain(..) {
+            let _ = s.shutdown(std::net::Shutdown::Both);
+        }
+    }
+
+    /// A connection made: kept to be dropped by [`State::hang_up`] until it ends. Its number.
+    pub(crate) fn opened(&mut self, sock: &std::net::TcpStream) -> u64 {
+        self.connections += 1;
+        if let Ok(s) = sock.try_clone() {
+            self.open.push((self.connections, s));
+        }
+        self.connections
+    }
+
+    /// A connection ended (its copy here kept it open otherwise).
+    pub(crate) fn closed(&mut self, n: u64) {
+        self.open.retain(|(i, _)| *i != n);
     }
 
     /// Put a whole message (as sent) in a mailbox.
@@ -385,6 +410,18 @@ impl Fake {
                 self.selected = None;
             }
             self.ok(tag, "");
+        } else if upper.starts_with("STATUS ") {
+            let name = quoted_arg(rest);
+            let line = st
+                .mailbox(&name)
+                .map(|b| format!("* STATUS \"{}\" (MESSAGES {} UIDNEXT {} UIDVALIDITY {})", b.name, b.msgs.len(), b.uid_next, b.validity));
+            match line {
+                Some(l) => {
+                    self.say(&l);
+                    self.ok(tag, "");
+                }
+                None => self.say(&format!("{tag} NO no such folder")),
+            }
         } else if upper.starts_with("APPEND ") && st.refuse_appends.is_some_and(|text| rest.contains(text)) {
             self.say(&format!("{tag} NO won't keep it"));
         } else if upper.starts_with("APPEND ") {

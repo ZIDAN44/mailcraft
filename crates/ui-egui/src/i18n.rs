@@ -37,7 +37,7 @@ pub struct LangInfo {
     catalog: OnceLock<Catalog>,
 }
 
-pub static LANGUAGES: [LangInfo; 18] = [
+pub static LANGUAGES: [LangInfo; 19] = [
     LangInfo { code: "en", name: "English", source: "", cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "es", name: "Español", source: include_str!("i18n/es.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "fr", name: "Français", source: include_str!("i18n/fr.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
@@ -49,6 +49,7 @@ pub static LANGUAGES: [LangInfo; 18] = [
     LangInfo { code: "tr", name: "Türkçe", source: include_str!("i18n/tr.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "sk", name: "Slovenčina", source: include_str!("i18n/sk.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "pl", name: "Polski", source: include_str!("i18n/pl.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
+    LangInfo { code: "ro", name: "Română", source: include_str!("i18n/ro.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "ru", name: "Русский", source: include_str!("i18n/ru.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "ja", name: "日本語", source: include_str!("i18n/ja.tsv"), cjk: true, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "ko", name: "한국어", source: include_str!("i18n/ko.tsv"), cjk: true, rtl: false, catalog: OnceLock::new() },
@@ -75,6 +76,37 @@ fn unescape(text: &str) -> Result<String, String> {
         }
     }
     Ok(out)
+}
+
+/// A right-to-left language's translation with each of its paragraphs reading from the right, as
+/// it's written: one whose first word is in Latin letters ("MailCraft ישאל שוב…", "Ctrl+Enter
+/// שולח…") was laid out left to right, the sentence read back to front, its full stop at its
+/// start. A right-to-left mark (U+200F) before such a paragraph sets its direction (UAX #9, P2).
+/// A value filled in (`{n}`) doesn't count: it's isolated ([`fmt`]). One with no Hebrew or Arabic
+/// letters (a name, a key) is left as it is.
+fn from_the_right(text: String) -> String {
+    let needs = |p: &str| crate::bidi::has_rtl(p) && !crate::bidi::paragraph_rtl(&without_values(p));
+    if !text.split('\n').any(needs) {
+        return text;
+    }
+    let marked: Vec<String> = text.split('\n').map(|p| if needs(p) { format!("\u{200F}{p}") } else { p.to_string() }).collect();
+    marked.join("\n")
+}
+
+/// A template without its `{name}` placeholders.
+fn without_values(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once('{') {
+        out.push_str(before);
+        let Some((_, tail)) = after.split_once('}') else {
+            out.push_str(after);
+            return out;
+        };
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
 }
 
 /// `{name}` placeholders of a template, sorted.
@@ -177,6 +209,7 @@ impl LangInfo {
             }
             let mut catalog = Catalog::default();
             for (key, translation) in entries {
+                let translation = if self.rtl { from_the_right(translation) } else { translation };
                 if let Some((ctx, s)) = key.split_once(CTX) {
                     catalog.contexted.entry(ctx.to_string()).or_default().insert(s.to_string(), translation.clone());
                 }
@@ -287,6 +320,39 @@ thread_local! {
 /// Set the language the interface is drawn in (each frame, from the setting).
 pub fn set_current(lang: Lang) {
     CURRENT.set(lang);
+}
+
+/// A category's name as shown: one of the five MailCraft starts with, while it's still called
+/// that, in the language shown (they stayed English in every language); any other as it's named.
+pub fn category(name: &str) -> &str {
+    const BUILT_IN: [&str; 5] = ["Important", "Work", "Personal", "To do", "Later"];
+    if BUILT_IN.contains(&name) { t(name) } else { name }
+}
+
+/// A calendar's name as shown: one called "Calendar" (this computer's, or a server's first, as
+/// most servers name it) in the language shown.
+pub fn calendar(name: &str) -> &str {
+    if name == "Calendar" { t(name) } else { name }
+}
+
+/// A whole number as the language writes it, its thousands grouped ("1,000", "1.000",
+/// "1 000"): the Options' counts were in English in every language.
+pub fn number(n: u64) -> String {
+    let sep = match current().code() {
+        "de" | "es" | "it" | "nl" | "pt-br" | "ro" | "tr" => ".",
+        "fr" => "\u{202f}",
+        "hu" | "pl" | "ru" | "sk" => "\u{a0}",
+        _ => ",",
+    };
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push_str(sep);
+        }
+        out.push(c);
+    }
+    out
 }
 
 pub fn current() -> Lang {
@@ -503,8 +569,10 @@ fn build_day_halves() -> dates::DayHalves {
     halves
 }
 
+mod app_menu;
 mod files;
 mod mail;
+pub use app_menu::app_menu_word;
 pub use files::{file_dialog_word, file_kind};
 pub use mail::mail_words;
 

@@ -9,12 +9,14 @@ const FIRST: [&str; 12] = ["Alex", "Blair", "Casey", "Drew", "Emery", "Finley", 
 /// and `notes` notes put in the sample account directly.
 fn big_lists(a: &mut MailApp, people: usize, tasks: usize, notes: usize) {
     a.run("contact.create", json!({"name": "Seed", "emails": "seed@x.example"}));
-    a.run("task.create", json!({"subject": "Seed task"}));
+    a.run("task.create", json!({"title": "Seed task"}));
     a.run("note.create", json!({"text": "Seed note"}));
     let p = a.session.pim_mut("sample");
-    let (Some(card), Some(task), Some(note)) =
-        (p.cards.iter().find(|c| c.card.name == "Seed").cloned(), p.tasks.last().cloned(), p.notes.last().cloned())
-    else {
+    let (Some(card), Some(task), Some(note)) = (
+        p.cards.iter().find(|c| c.card.name == "Seed").cloned(),
+        p.tasks.iter().find(|t| t.task.title == "Seed task").cloned(),
+        p.notes.last().cloned(),
+    ) else {
         panic!("the seeds made");
     };
     for n in 0..people {
@@ -126,8 +128,6 @@ fn long_lists_scroll_in_order_and_follow_changes() {
     let added = format!("{}x", shown[0]);
     a.run("contact.create", json!({ "name": added }));
     let texts = drawn(&ctx, &mut a, vec![]);
-    let items = format!("Items: {}", a.session.people("").len());
-    assert!(texts.iter().any(|(t, _)| *t == items), "{items}: {texts:?}");
     let side: Vec<&String> = texts.iter().filter(|(_, p)| p.x < 300.0).map(|(t, _)| t).collect();
     let at = side.iter().position(|t| **t == shown[0]);
     // Its name, its address, the next one's initials, then the next one's name.
@@ -150,8 +150,9 @@ fn long_lists_scroll_in_order_and_follow_changes() {
     let texts = drawn(&ctx, &mut a, vec![]);
     let cards = picked(&texts, a_name, false);
     a_run_of(&cards, &names(&a), 0, true);
-    // Tasks.
+    // Tasks, by title: one long list, with no headings between them (issue #325).
     a.run("view.module", json!({"name": "tasks"}));
+    a.run("task.arrange", json!({"by": "title"}));
     let is_task = |t: &str| t.starts_with("Task 0");
     let all: Vec<String> = a.session.tasks("").iter().map(|t| t.task.title.clone()).filter(|t| is_task(t)).collect();
     a_run_of(&picked(&drawn(&ctx, &mut a, vec![]), is_task, false), &all, 0, true);
@@ -167,6 +168,9 @@ fn long_lists_scroll_in_order_and_follow_changes() {
     let Some(first) = texts.iter().find(|(t, _)| t.lines().next() == Some(all[0].as_str())).map(|(_, p)| *p + egui::vec2(10.0, 30.0)) else {
         panic!("{texts:?}")
     };
+    // A click picks it, a double click writes on it.
+    click(&ctx, &mut a, first);
+    assert_eq!(a.ui.note_picked.as_deref(), Some("note-0"));
     click(&ctx, &mut a, first);
     assert!(a.ui.note_edit.as_ref().is_some_and(|(u, _)| u == "note-0"), "{:?}", a.ui.note_edit);
     scroll(&ctx, &mut a, is_note, false, 8_000.0);

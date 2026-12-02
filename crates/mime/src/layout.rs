@@ -20,6 +20,7 @@ mod flat;
 mod node;
 mod parse;
 mod ready;
+mod row_spans;
 mod write;
 pub(crate) use blocks::background_pictures;
 use blocks::*;
@@ -406,9 +407,10 @@ pub fn inline_css(html: &str) -> String {
     done.unwrap_or_else(|_| html.to_string())
 }
 
-/// Whether HTML (lower-cased) sets the size of its text (`font-size`, `<font>`).
+/// Whether HTML (lower-cased) sets the size or the typeface of its text (`font-size`,
+/// `font-family`, `<font>`).
 fn sets_sizes(lower: &str) -> bool {
-    lower.contains("font-size") || lower.contains("<font")
+    lower.contains("font-size") || lower.contains("font-family") || lower.contains("<font")
 }
 
 /// Whether HTML (lower-cased) has a style sheet or sets sizes: what writing styles in changes.
@@ -536,13 +538,13 @@ fn write(k: &Kid, out: &mut String) {
 }
 
 /// [`write`], as it's shown ([`How::shown`]).
-fn write_shown(k: &Kid, out: &mut String, size: u16, bold: bool, italic: bool) {
-    write_as(k, out, How::shown(size, bold, italic));
+fn write_shown(k: &Kid, out: &mut String, size: u16, bold: bool, italic: bool, face: Option<&str>, faces: &std::cell::RefCell<Vec<String>>) {
+    write_as(k, out, How::shown(size, bold, italic, face, faces));
 }
 
 /// [`write_shown`], every table in it written as blocks.
-fn write_flat(k: &Kid, out: &mut String, size: u16, bold: bool, italic: bool) {
-    write_as(k, out, How::flat(size, bold, italic));
+fn write_flat(k: &Kid, out: &mut String, size: u16, bold: bool, italic: bool, face: Option<&str>, faces: &std::cell::RefCell<Vec<String>>) {
+    write_as(k, out, How::flat(size, bold, italic, face, faces));
 }
 
 /// A copy of a part of the tree, all of what's under it too (a deep copy).
@@ -616,7 +618,19 @@ pub(crate) fn html_layout_within(html: &str, max: usize) -> Vec<Block> {
         let root = parse(html);
         let mut css = String::new();
         collect_css(&root, &mut css, 0);
-        let mut ctx = Ctx { css, cells: 0, buttons: 0, color: None, around: Around::default(), unwrapped: 0, size: 0, bold: false, italic: false };
+        let mut ctx = Ctx {
+            css,
+            cells: 0,
+            buttons: 0,
+            color: None,
+            around: Around::default(),
+            unwrapped: 0,
+            size: 0,
+            bold: false,
+            italic: false,
+            face: None,
+            faces: Default::default(),
+        };
         let body = find(&root, "body", 0).unwrap_or(&root);
         // A body of a set width is a column of that width, as a box would be.
         let out = if body.tag == "body" && matches!(body.width(), Some(Width::Px(_))) {

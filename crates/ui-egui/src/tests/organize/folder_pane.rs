@@ -84,6 +84,40 @@ fn the_folder_tree_collapses_and_its_menu_knows_favorites() {
     }
 }
 
+/// Issue #203: a folder's menu turns off marking its mail read in the reading pane, its
+/// subfolders' too; in a subfolder of one that's off it's greyed (the folder above's to change),
+/// and it's turned on again where it was turned off.
+#[test]
+fn a_folders_menu_leaves_its_mail_unread() {
+    let (mut a, _) = app("folder-menu-unread");
+    let ctx = egui::Context::default();
+    let label = "Mark as read in the reading pane";
+    let at = |texts: &[(String, egui::Pos2)], name: &str| texts.iter().filter(|(t, _)| t == name).map(|(_, p)| *p + egui::vec2(4.0, 6.0)).next_back();
+    let choose = |ctx: &egui::Context, a: &mut MailApp, folder: &str| {
+        let texts = pane(ctx, a, 2000.0, vec![]);
+        let Some(p) = at(&texts, folder) else { panic!("{folder} drawn: {texts:?}") };
+        let right = |pressed| Event::PointerButton { pos: p, button: egui::PointerButton::Secondary, pressed, modifiers: Modifiers::NONE };
+        pane(ctx, a, 2000.0, vec![Event::PointerMoved(p)]);
+        pane(ctx, a, 2000.0, vec![right(true)]);
+        pane(ctx, a, 2000.0, vec![right(false)]);
+        let menu = pane(ctx, a, 2000.0, vec![]);
+        let Some(item) = at(&menu, label) else { panic!("{label} in the menu: {menu:?}") };
+        let click = |pressed| Event::PointerButton { pos: item, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        pane(ctx, a, 2000.0, vec![Event::PointerMoved(item)]);
+        pane(ctx, a, 2000.0, vec![click(true)]);
+        pane(ctx, a, 2000.0, vec![click(false)]);
+        pane(ctx, a, 2000.0, vec![key(Key::Escape, Modifiers::NONE)]);
+    };
+    let off = |a: &MailApp| a.session.prefs.unread_folders.iter().map(|f| f.folder.clone()).collect::<Vec<_>>();
+    choose(&ctx, &mut a, "Projects");
+    assert_eq!(off(&a), ["Projects"]);
+    assert!(a.session.unread_folder_of("sample", "Projects/Short film").is_some(), "its subfolder's too");
+    choose(&ctx, &mut a, "Short film");
+    assert_eq!(off(&a), ["Projects"], "greyed in the subfolder");
+    choose(&ctx, &mut a, "Projects");
+    assert!(off(&a).is_empty(), "on again");
+}
+
 /// What the folder pane costs a frame with 3,300 folders (300 with ten in each) and ten of them
 /// in Favorites: every folder open, every one of the 300 collapsed, and the account collapsed;
 /// and a fingerprint of what it draws (the same before and after a change that only makes it
@@ -269,4 +303,120 @@ fn a_folder_dropped_at_an_edge_goes_beside_it() {
     assert_eq!(order(&ctx, &mut a), ["Clients", "Zeta", "Projects"]);
     a.run("folder.sortAZ", json!({"account": "sample"}));
     assert_eq!(order(&ctx, &mut a), ["Clients", "Projects", "Zeta"]);
+}
+
+/// Audit D12: Delete All in a folder other than Deleted Items, and a folder deleted into Deleted
+/// Items, are done at once, as a message deleted is, and said in the corner with **Undo**, which
+/// puts it back. They asked first, though either could be undone.
+#[test]
+fn deleting_into_deleted_items_asks_nothing_and_offers_undo() {
+    let (mut a, _) = app("folder-menu-undo");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    // The corner's notice at once, not fading in over a clock that doesn't move here.
+    a.session.prefs.animations = false;
+    let at = |texts: &[(String, egui::Pos2)], name: &str| texts.iter().filter(|(t, _)| t == name).map(|(_, p)| *p + egui::vec2(4.0, 6.0)).next_back();
+    let choose = |ctx: &egui::Context, a: &mut MailApp, folder: &str, label: &str| {
+        let texts = pane(ctx, a, 2000.0, vec![]);
+        let Some(p) = at(&texts, folder) else { panic!("{folder} drawn: {texts:?}") };
+        let right = |pressed| Event::PointerButton { pos: p, button: egui::PointerButton::Secondary, pressed, modifiers: Modifiers::NONE };
+        pane(ctx, a, 2000.0, vec![Event::PointerMoved(p)]);
+        pane(ctx, a, 2000.0, vec![right(true)]);
+        pane(ctx, a, 2000.0, vec![right(false)]);
+        let menu = pane(ctx, a, 2000.0, vec![]);
+        let Some(item) = at(&menu, label) else { panic!("{label} in the menu: {menu:?}") };
+        let click = |pressed| Event::PointerButton { pos: item, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        pane(ctx, a, 2000.0, vec![Event::PointerMoved(item)]);
+        pane(ctx, a, 2000.0, vec![click(true)]);
+        pane(ctx, a, 2000.0, vec![click(false)]);
+    };
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    let inbox = |a: &MailApp| a.session.store.as_ref().unwrap().load_folder("sample", "INBOX").unwrap().messages.len();
+    let n = inbox(&a);
+    assert!(n > 1);
+
+    choose(&ctx, &mut a, "Inbox", "Delete all");
+    assert!(a.ui.dialog.is_none(), "asked: {:?}", a.ui.dialog);
+    assert_eq!(inbox(&a), 0);
+    for _ in 0..4 {
+        let _ = drawn_strings(&ctx, &mut a, size);
+    }
+    let said = drawn_strings(&ctx, &mut a, size);
+    assert!(has(&said, &format!("{n} messages moved to Deleted Items")), "{said:?}");
+    click_named(&ctx, &mut a, "Undo");
+    assert_eq!(inbox(&a), n, "back");
+
+    choose(&ctx, &mut a, "Projects", "Delete folder");
+    assert!(a.ui.dialog.is_none(), "asked: {:?}", a.ui.dialog);
+    assert!(a.session.folder("sample", "Projects").is_none());
+    for _ in 0..4 {
+        let _ = drawn_strings(&ctx, &mut a, size);
+    }
+    let said = drawn_strings(&ctx, &mut a, size);
+    assert!(has(&said, "“Projects” moved to Deleted Items"), "{said:?}");
+    click_named(&ctx, &mut a, "Undo");
+    assert!(a.session.folder("sample", "Projects").is_some(), "back");
+    // Once undone, the corner offers no Undo.
+    let left = named(&ctx, &mut a, size);
+    assert!(!left.iter().any(|n| n.label.as_deref() == Some("Undo")), "Undo left after undoing");
+}
+
+/// The corner's **Undo** undoes what it says and nothing newer: once another change is made, it
+/// goes, even with the list of changes to undo full (its length the same after).
+#[test]
+fn the_corners_undo_goes_once_something_newer_is_done() {
+    let (mut a, _) = app("folder-undo-newer");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.session.prefs.animations = false;
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    let first = a.session.list[0].key.to_id();
+    a.run("list.select", json!({"key": first}));
+    // Undo's list full.
+    for _ in 0..25 {
+        a.run("mail.toggleRead", json!({}));
+    }
+    let full = a.session.undo.len();
+    a.run("folder.empty", json!({"account": "sample", "folder": "INBOX"}));
+    assert_eq!(a.session.undo.len(), full, "full: the oldest went");
+    let undo_shown = |ctx: &egui::Context, a: &mut MailApp| {
+        for _ in 0..4 {
+            let _ = drawn_strings(ctx, a, size);
+        }
+        named(ctx, a, size).iter().any(|n| n.label.as_deref() == Some("Undo"))
+    };
+    assert!(undo_shown(&ctx, &mut a));
+    a.run("folder.open", json!({"account": "sample", "folder": "Trash"}));
+    let moved = a.session.list[0].key.to_id();
+    a.run("list.select", json!({"key": moved}));
+    a.run("mail.toggleRead", json!({}));
+    assert!(!undo_shown(&ctx, &mut a), "Undo would undo the newer change");
+}
+
+/// In the calendar, People and Tasks, Minimize is at the folder pane's end, as in Mail: at its
+/// left in Arabic and Hebrew, where the pane meets the rest of the window. It stayed at the
+/// right, the pane's outer edge there.
+#[test]
+fn minimize_is_at_the_panes_end_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        let (mut a, _) = app(&format!("pane-minimize-{lang}"));
+        a.ui.language = lang.into();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let size = egui::vec2(1280.0, 800.0);
+        for module in ["calendar", "people", "tasks"] {
+            a.run("view.module", json!({"name": module}));
+            for _ in 0..3 {
+                frame(&ctx, &mut a, vec![]);
+            }
+            let all = named(&ctx, &mut a, size);
+            let minimize =
+                all.iter().find(|n| n.label.as_deref() == Some(tl!("Minimize the folder pane"))).and_then(|n| n.rect).expect("Minimize drawn");
+            // The pane: at the window's left, or its right in Hebrew; Minimize at its other edge.
+            let w = a.ui.pane_sizes.folders.unwrap_or(260.0);
+            let edge = if rtl { size.x - w } else { w };
+            assert!((minimize.center().x - edge).abs() < 40.0, "{lang} {module}: Minimize by the pane's end {edge}: {minimize:?}");
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
 }

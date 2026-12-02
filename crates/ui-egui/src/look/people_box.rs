@@ -3,7 +3,8 @@
 //! Backspace after a whole person taking all of them, and Ctrl+K asking for Check Names. A
 //! message's boxes keep what's typed in the window's state; a dialog's (a meeting's guests,
 //! issue #253; who a meeting is forwarded or delegated to, issue #254) keep it in a
-//! [`PeopleBox`] of their own.
+//! [`PeopleBox`] of their own; one whose people are chips (a meeting's guests, issue #314) hands
+//! it what's typed after them.
 
 use egui::{Ui, vec2};
 use mailcraft_engine::Session;
@@ -36,7 +37,10 @@ impl PeopleBox {
     /// what's typed is done, or Escape hid them.
     pub(crate) fn refresh(&mut self, s: &mut Session, text: &str) {
         let token = mailcraft_engine::model::contacts::last_token(text);
-        if !self.typing || token.is_empty() || self.dismissed.as_deref() == Some(text) {
+        // Escape hid them for the box's text, or for what's typed after its chips.
+        let (_, at) = mailcraft_engine::model::addr::split_entries(text);
+        let typed = text.get(at..).unwrap_or_default();
+        if !self.typing || token.is_empty() || self.dismissed.as_deref().is_some_and(|d| d == text || d == typed) {
             self.suggestions.clear();
             self.made_for = None;
             return;
@@ -49,6 +53,27 @@ impl PeopleBox {
         self.suggestions =
             s.suggest_contacts(token, SHOWN + 2).into_iter().filter(|x| !present.contains(&x.address.email.to_lowercase())).take(SHOWN).collect();
         self.made_for = Some(made_for);
+    }
+
+    /// The suggestions to show under it, `typing` being what's typed in its text box: none while
+    /// it isn't typed in, or Escape hid them.
+    pub(crate) fn shown(&self, typing: &str) -> Vec<Contact> {
+        if self.typing && self.dismissed.as_deref() != Some(typing) { self.suggestions.clone() } else { Vec::new() }
+    }
+
+    /// After its text box's frame (`typed`): whether it's being typed in, the cursor kept
+    /// through the click that picked a suggestion.
+    pub(crate) fn after(&mut self, ui: &Ui, typed: &Typed) {
+        if self.refocus && click_over(ui) {
+            self.refocus = false;
+        }
+        if typed.took {
+            self.refocus = true;
+        }
+        self.typing = typed.response.has_focus() || typed.took || self.refocus;
+        if !self.typing {
+            self.suggestions.clear();
+        }
     }
 }
 
@@ -115,7 +140,7 @@ pub(crate) fn edit(
         *dismissed = Some(value.clone());
     }
     let check = ui.memory(|m| m.has_focus(edit_id)) && ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::K));
-    let r = draw(ui, egui::TextEdit::singleline(value).id(edit_id));
+    let r = draw(ui, crate::widgets::line_edit(value).id(edit_id));
     // Picked from the suggestions: the box stays the one being typed in, cursor at the end,
     // until the click that picked is over.
     if refocus {
@@ -126,7 +151,7 @@ pub(crate) fn edit(
         *dismissed = None;
     }
     if !suggestions.is_empty() && take.is_none() {
-        take = shown(ui, t, edit_id, &r, suggestions, *index);
+        take = shown(ui, t, edit_id, r.rect.left_bottom(), r.rect.width(), suggestions, *index);
     }
     if let Some(i) = take
         && let Some(c) = suggestions.get(i)
@@ -148,16 +173,18 @@ pub(crate) fn click_over(ui: &Ui) -> bool {
     ui.input(|i| !i.pointer.any_down() && !i.pointer.any_released())
 }
 
-/// The suggestions under the box `r`, `on` highlighted: the one pressed, if any.
-fn shown(ui: &mut Ui, t: &Tokens, edit_id: egui::Id, r: &egui::Response, suggestions: &[Contact], on: usize) -> Option<usize> {
+/// The suggestions under `at` (a box's bottom left, the box `width` wide), `on` highlighted: the
+/// one pressed, if any. A message's text shows them too, under an @mention (issue #313).
+pub(crate) fn shown(ui: &mut Ui, t: &Tokens, edit_id: egui::Id, at: egui::Pos2, width: f32, suggestions: &[Contact], on: usize) -> Option<usize> {
     let mut take = None;
-    let area = egui::Area::new(edit_id.with("suggest")).order(egui::Order::Foreground).fixed_pos(r.rect.left_bottom() + vec2(0.0, 2.0));
+    let area = egui::Area::new(edit_id.with("suggest")).order(egui::Order::Foreground).fixed_pos(at + vec2(0.0, 2.0));
     area.show(ui.ctx(), |ui| {
         egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(4)).show(ui, |ui| {
-            // As wide as the longest suggestion (within the box's width), every row taking a
-            // click anywhere on it: the name, and the address dimmer beside it.
-            let name_font = theme::regular(13.5);
-            let mail_font = theme::regular(12.5);
+            // As wide as the longest suggestion (within the box's width, or 360 under a short
+            // one: what's typed after a box's chips, issue #314, cut the address short), every
+            // row taking a click anywhere on it: the name, and the address dimmer beside it.
+            let name_font = theme::regular(crate::sizes::BODY);
+            let mail_font = theme::regular(crate::sizes::CAPTION);
             let text_w = |text: &str, font: &egui::FontId| ui.fonts_mut(|f| f.layout_no_wrap(text.to_string(), font.clone(), t.text).size().x);
             let widest = suggestions
                 .iter()
@@ -166,7 +193,7 @@ fn shown(ui: &mut Ui, t: &Tokens, edit_id: egui::Id, r: &egui::Response, suggest
                     name + text_w(&c.address.email, &mail_font)
                 })
                 .fold(0.0_f32, f32::max);
-            let w = (widest + 24.0).clamp(200.0, r.rect.width().clamp(200.0, 520.0));
+            let w = (widest + 24.0).clamp(200.0, width.clamp(360.0, 520.0));
             ui.spacing_mut().item_spacing.y = 0.0;
             for (i, c) in suggestions.iter().enumerate() {
                 let (row, resp) = ui.allocate_exact_size(vec2(w, 28.0), egui::Sense::click());
@@ -199,22 +226,12 @@ fn shown(ui: &mut Ui, t: &Tokens, edit_id: egui::Id, r: &egui::Response, suggest
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn in_dialog(ui: &mut Ui, t: &Tokens, salt: &str, name: &str, value: &mut String, hint: &str, width: f32, b: &mut PeopleBox) -> bool {
     let id = ui.make_persistent_id(("people", salt));
-    let suggestions = if b.typing && b.dismissed.as_deref() != Some(value.as_str()) { b.suggestions.clone() } else { Vec::new() };
+    let suggestions = b.shown(value);
     let typing = Typing { index: &mut b.index, dismissed: &mut b.dismissed, refocus: b.refocus };
     let typed = edit(ui, t, id, value, &suggestions, typing, |ui, e| {
         let w = if width.is_finite() { width } else { ui.available_width() };
-        ui.add(e.hint_text(hint).desired_width(w).min_size(vec2(w, 30.0)).margin(egui::Margin::symmetric(8, 6)).align(egui::Align2::LEFT_CENTER))
-            .accessible_name(name)
+        ui.add(e.hint_text(hint).desired_width(w).min_size(vec2(w, 30.0)).margin(egui::Margin::symmetric(8, 6))).accessible_name(name)
     });
-    if b.refocus && click_over(ui) {
-        b.refocus = false;
-    }
-    if typed.took {
-        b.refocus = true;
-    }
-    b.typing = typed.response.has_focus() || typed.took || b.refocus;
-    if !b.typing {
-        b.suggestions.clear();
-    }
+    b.after(ui, &typed);
     typed.check
 }

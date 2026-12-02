@@ -58,7 +58,7 @@ impl DavForm {
 }
 
 pub(crate) fn draw(ui: &mut Ui, f: &mut DavForm, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(480.0);
+    ui.set_width(crate::sizes::DIALOG_M);
     title(ui, t, "Calendars and contacts");
     let about = tl!(
         "MailCraft looks for your calendars and contacts on your mail provider's server. If it can't find them, give the addresses from your provider's help pages; leave one empty to keep looking for it."
@@ -67,19 +67,22 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut DavForm, t: &Tokens, acts: &mut Vec<Acti
     ui.add_space(10.0);
     let w = ui.available_width();
     ui.label(RichText::new(tl!("Calendar server (CalDAV)")).color(t.text));
-    ui.add(egui::TextEdit::singleline(&mut f.caldav).hint_text("https://dav.example.com/calendars/").desired_width(w));
+    ui.add(crate::widgets::line_edit(&mut f.caldav).hint_text("https://dav.example.com/calendars/").desired_width(w));
     found(ui, t, &f.caldav, f.found_caldav.as_deref());
     ui.add_space(6.0);
     ui.label(RichText::new(tl!("Contacts server (CardDAV)")).color(t.text));
-    ui.add(egui::TextEdit::singleline(&mut f.carddav).hint_text("https://dav.example.com/addressbooks/").desired_width(w));
+    ui.add(crate::widgets::line_edit(&mut f.carddav).hint_text("https://dav.example.com/addressbooks/").desired_width(w));
     found(ui, t, &f.carddav, f.found_carddav.as_deref());
     ui.add_space(8.0);
     ui.checkbox(&mut f.own, tl!("The calendar server has its own user name and password"));
     if f.own {
-        ui.add(egui::TextEdit::singleline(&mut f.username).hint_text(tl!("User name")).desired_width(w));
+        label_over(ui, &Tokens::of(ui), "User name");
+        ui.add(crate::widgets::line_edit(&mut f.username).desired_width(w));
         let kept = f.kept.as_deref().is_some_and(|k| k == f.username.trim());
-        let hint = if kept { tl!("Password (kept: type to change it)") } else { tl!("Password") };
-        ui.add(egui::TextEdit::singleline(&mut f.password).password(true).hint_text(hint).desired_width(w));
+        // The hint says one is kept, "Saved", as the other password boxes do.
+        let hint = if kept { tl!("Saved: type to replace it") } else { "" };
+        label_over(ui, &Tokens::of(ui), "Password");
+        widgets::password_field(ui, &mut f.password, hint);
         ui.label(
             RichText::new(tl!("Some providers want an app password for calendars: make one in your account's settings there."))
                 .color(t.faint)
@@ -88,7 +91,7 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut DavForm, t: &Tokens, acts: &mut Vec<Acti
     }
     if let Some(e) = &f.error {
         ui.add_space(4.0);
-        ui.label(RichText::new(e.as_str()).color(t.danger).small());
+        crate::dialogs::field_error(ui, t, e);
     }
     let kept = f.kept.as_deref().is_some_and(|k| k == f.username.trim());
     let ready = !f.own || (!f.username.trim().is_empty() && (kept || !f.password.is_empty()));
@@ -109,7 +112,7 @@ fn found(ui: &mut Ui, t: &Tokens, typed: &str, found: Option<&str>) {
 /// Adding a calendar-only account (issue #61): a CalDAV and CardDAV server with no email. Its
 /// address names the account, as every account's does, and the meetings it organises.
 pub(crate) fn add_calendar_only(ui: &mut Ui, f: &mut super::AccountForm, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(440.0);
+    ui.set_width(crate::sizes::DIALOG_M);
     title(ui, t, "Add calendars and contacts");
     super::about(
         ui,
@@ -120,28 +123,27 @@ pub(crate) fn add_calendar_only(ui: &mut Ui, f: &mut super::AccountForm, t: &Tok
     );
     ui.add_space(10.0);
     // Who you are, as when an email account is added; then the server, and who signs in to it.
-    let size = vec2(300.0, 26.0);
-    egui::Grid::new("calendar-account").num_columns(2).spacing(vec2(12.0, 8.0)).show(ui, |ui| {
-        ui.label(tl!("Email address"));
-        ui.add(egui::TextEdit::singleline(&mut f.email).hint_text(tl!("you@example.com")).min_size(size).desired_width(size.x));
-        ui.end_row();
-        ui.label(tl!("Your name"));
-        ui.add(egui::TextEdit::singleline(&mut f.name).hint_text(tl!("Shown on mail you send")).min_size(size).desired_width(size.x));
-        ui.end_row();
-        ui.label(tl!("Password"));
-        ui.add(egui::TextEdit::singleline(&mut f.password).password(true).min_size(size).desired_width(size.x));
-        ui.end_row();
-    });
+    let (w, h) = (ui.available_width(), crate::sizes::CONTROL_H);
+    {
+        super::field_label(ui, "Email address");
+        ui.add_sized([w, h], crate::widgets::line_edit(&mut f.email).hint_text(tl!("you@example.com")));
+        ui.add_space(6.0);
+        super::field_label(ui, "Your name");
+        ui.add_sized([w, h], crate::widgets::line_edit(&mut f.name).hint_text(tl!("Shown on mail you send")));
+        ui.add_space(6.0);
+        super::field_label(ui, "Password");
+        widgets::password_field(ui, &mut f.password, "");
+    }
     ui.add_space(10.0);
     let w = ui.available_width();
     super::field_label(ui, "Calendar and contacts server");
-    ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut f.dav_url).hint_text("https://cloud.example.com/remote.php/dav"));
+    ui.add_sized([w, crate::sizes::CONTROL_H], crate::widgets::line_edit(&mut f.dav_url).hint_text("https://cloud.example.com/remote.php/dav"));
     ui.add_space(6.0);
     super::field_label(ui, "User name");
-    ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut f.username).hint_text(tl!("Usually the email address")));
+    ui.add_sized([w, crate::sizes::CONTROL_H], crate::widgets::line_edit(&mut f.username).hint_text(tl!("Usually the email address")));
     if let Some(e) = &f.error {
         ui.add_space(6.0);
-        ui.add(egui::Label::new(RichText::new(e.as_str()).color(t.danger)).wrap());
+        crate::dialogs::field_error(ui, t, e);
     }
     ui.add_space(8.0);
     if ui.link(RichText::new(tl!("Add an email account instead")).color(t.accent).small()).clicked() {

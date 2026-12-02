@@ -39,6 +39,14 @@ fn wrapped_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.allocate_ui_with_layout(vec2(ui.available_width(), ROW_H), layout, add).inner
 }
 
+/// The message ribbon's row: one line while a button can still give up its words to fit (what
+/// runs past its end shows [`crate::widgets::fitted_toolbar`] it must), wrapped once none can.
+fn fitted_row<R>(ui: &mut Ui, id: egui::Id, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let all_icons = ui.ctx().data(|d| d.get_temp::<usize>(id)) == Some(0);
+    let layout = crate::bidi::row_from_start(egui::Align::Min).with_main_wrap(all_icons);
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), ROW_H), layout, add).inner
+}
+
 pub(super) enum Face<'a> {
     Icon(Icon),
     Letter(&'a str, TextFormat),
@@ -60,7 +68,7 @@ pub(super) fn color_button(
     if resp.hovered() {
         ui.painter().rect_filled(rect, 4.0, t.hover);
     }
-    ui.painter().text(rect.center() - vec2(4.0, 3.0), egui::Align2::CENTER_CENTER, letter, theme::regular(14.0), t.text);
+    ui.painter().text(rect.center() - vec2(4.0, 3.0), egui::Align2::CENTER_CENTER, letter, theme::regular(crate::sizes::BODY), t.text);
     let bar = Rect::from_min_size(egui::pos2(rect.min.x + 6.0, rect.max.y - 7.0), vec2(16.0, 3.5));
     let shown = current.map_or(if letter == "A" { t.text } else { Color32::TRANSPARENT }, |c| Color32::from_rgb(c[0], c[1], c[2]));
     ui.painter().rect_filled(bar, 1.0, shown);
@@ -91,68 +99,161 @@ pub(super) fn color_button(
 /// alignment, indent, clear formatting; then names, files, links, pictures, the signature, the
 /// date and time, and the word count. `signatures` are the sending account's, by name (its
 /// Signature menu).
-pub(crate) fn ribbon(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, signatures: &[String], clock: &Clock, acts: &mut Vec<Action>) {
+pub(crate) fn ribbon(
+    ui: &mut Ui,
+    t: &Tokens,
+    ed: &mut Editor,
+    c: &mut Compose,
+    (signatures, templates): (&[String], &[mailcraft_engine::Template]),
+    clock: &Clock,
+    acts: &mut Vec<Action>,
+) {
     let (sel, cur, para) = ribbon_state(ed, c);
     let mut ops: Vec<Op> = Vec::new();
-    wrapped_row(ui, |ui| {
-        ui.spacing_mut().item_spacing.x = 2.0;
-        format_buttons(ui, t, c, &cur, para, &mut ops);
-        sep(ui, t);
-        if crate::widgets::tool_button(ui, Icon::AddressBook, "Address Book", t, !c.sending).on_hover_text(tl!("Ctrl+Shift+B")).clicked() {
-            acts.push(Action::Dialog(Dialog::select_names(c, crate::dialogs::Recipients::To)));
-        }
-        // The names typed in To, Cc and Bcc looked up (issue #211); Ctrl+K in those boxes.
-        if crate::widgets::tool_button(ui, Icon::Person, "Check Names", t, !c.sending).on_hover_text(tl!("Ctrl+K in To, Cc or Bcc")).clicked() {
-            acts.push(Action::Run("compose.checkNames", serde_json::json!({})));
-        }
-        if crate::widgets::tool_button(ui, Icon::Attach, "Attach File", t, !c.sending).clicked() {
-            acts.push(Action::AttachFiles);
-        }
-        if crate::widgets::tool_button(ui, Icon::Link, "Link", t, !c.sending && !c.plain).on_hover_text(tl!("Ctrl+K")).clicked() {
-            ed.link = Some(LinkForm::open(c, sel.clone()));
-        }
-        if crate::widgets::tool_button(ui, Icon::Image, "Pictures", t, !c.sending && !c.plain).clicked() {
-            acts.push(Action::InsertPicture);
-        }
-        // The account's signatures, one picked replacing the one in the message, or making and
-        // changing them, from the message (Outlook's Signature menu on the Message ribbon).
-        let r = crate::widgets::tool_button(ui, Icon::Drafts, "Signature", t, !c.sending);
-        egui::Popup::menu(&r).show(|ui| {
-            for name in signatures {
-                let on = c.signature_name.eq_ignore_ascii_case(name) && c.signature_at().is_some();
-                if ui.add(egui::Button::selectable(on, name.as_str())).clicked() {
-                    acts.push(Action::InsertSignature(Some(name.clone())));
+    // In a narrow pane (a reply in the reading pane), what's used less is in More.
+    let compact = ui.available_width() < 920.0;
+    // One row, its buttons' words given up from the end as the width needs (as the main
+    // ribbon's), wrapping only when even their icons don't fit: it wrapped onto three rows of a
+    // reply in the reading pane, over half of it before the text.
+    let fit = egui::Id::unique(("message-ribbon", c.id));
+    crate::widgets::fitted_toolbar(ui, fit, |ui| {
+        fitted_row(ui, fit, |ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            format_buttons(ui, t, c, &cur, para, &mut ops, compact);
+            sep(ui, t);
+            if !compact
+                && crate::widgets::tool_button(ui, Icon::AddressBook, "Address book", t, !c.sending).on_hover_text(tl!("Ctrl+Shift+B")).clicked()
+            {
+                acts.push(Action::Dialog(Dialog::select_names(c, crate::dialogs::Recipients::To)));
+            }
+            if crate::widgets::tool_button(ui, Icon::Attach, "Attach file", t, !c.sending).clicked() {
+                acts.push(Action::AttachFiles);
+            }
+            if crate::widgets::tool_button(ui, Icon::Link, "Link", t, !c.sending && !c.plain).on_hover_text(tl!("Ctrl+K")).clicked() {
+                ed.link = Some(LinkForm::open(c, sel.clone()));
+            }
+            if !compact && crate::widgets::tool_button(ui, Icon::Image, "Pictures", t, !c.sending && !c.plain).clicked() {
+                acts.push(Action::InsertPicture);
+            }
+            // The account's signatures, one picked replacing the one in the message, or making
+            // and changing them, from the message (Outlook's Signature menu on the Message ribbon).
+            if !compact {
+                let r = crate::widgets::tool_button(ui, Icon::Signature, "Signature", t, !c.sending);
+                egui::Popup::menu(&r).show(|ui| signature_menu(ui, c, signatures, acts));
+            }
+            // My templates (issue #327): one put in at the cursor; a new one, from the selection.
+            if !compact {
+                let r = crate::widgets::menu_tool_button(ui, Icon::Template, "My templates", t, !c.sending);
+                // Closed by a click outside it (or a template chosen): a click on its scroll bar
+                // closed it, as FigCraft found with its own long menus.
+                egui::Popup::menu(&r)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .show(|ui| template_menu(ui, c, templates, &sel, &mut ops, acts));
+            }
+            // The rest, used less: Check Names, the date and time, the word count; in a narrow
+            // pane the formatting left out and the files too.
+            let more = crate::widgets::icon_more(ui, "More actions", t);
+            egui::Popup::menu(&more).show(|ui| {
+                if compact {
+                    less_used_formatting(ui, &mut ops);
+                    ui.separator();
+                    if ui.add_enabled(!c.sending, egui::Button::new(tl!("Address book"))).on_hover_text(tl!("Ctrl+Shift+B")).clicked() {
+                        acts.push(Action::Dialog(Dialog::select_names(c, crate::dialogs::Recipients::To)));
+                        ui.close();
+                    }
+                    if ui.add_enabled(!c.sending && !c.plain, egui::Button::new(tl!("Pictures"))).clicked() {
+                        acts.push(Action::InsertPicture);
+                        ui.close();
+                    }
+                    ui.add_enabled_ui(!c.sending, |ui| ui.menu_button(tl!("Signature"), |ui| signature_menu(ui, c, signatures, acts)));
+                    ui.add_enabled_ui(!c.sending, |ui| {
+                        ui.menu_button(tl!("My templates"), |ui| template_menu(ui, c, templates, &sel, &mut ops, acts))
+                    });
+                }
+                // The names typed in To, Cc and Bcc looked up (issue #211); Ctrl+K in those boxes.
+                if ui.add_enabled(!c.sending, egui::Button::new(tl!("Check names"))).on_hover_text(tl!("Ctrl+K in To, Cc or Bcc")).clicked() {
+                    acts.push(Action::Run("compose.checkNames", serde_json::json!({})));
                     ui.close();
                 }
-            }
-            if signatures.is_empty() {
-                ui.add_enabled(false, egui::Button::new(tl!("No signatures yet")));
-            }
-            ui.separator();
-            if ui.button(tl!("Signatures…")).clicked() {
-                acts.push(Action::EditSignature { account: c.account.clone(), insert: true });
-                ui.close();
-            }
-        });
-        // Today's date or the time at the cursor, in one of a few ways (Outlook's Date & Time).
-        let r = crate::widgets::tool_button(ui, Icon::Calendar, "Date & time", t, !c.sending);
-        egui::Popup::menu(&r).show(|ui| {
-            for text in date_choices(clock) {
-                if ui.button(text.as_str()).clicked() {
-                    ops.push(Op::Insert(text));
+                // Today's date or the time at the cursor, in one of a few ways (Outlook's Date &
+                // Time).
+                ui.add_enabled_ui(!c.sending, |ui| {
+                    ui.menu_button(tl!("Date & time"), |ui| {
+                        for text in date_choices(clock) {
+                            if ui.button(text.as_str()).clicked() {
+                                ops.push(Op::Insert(text));
+                                ui.close();
+                            }
+                        }
+                    });
+                });
+                // How much is written: the selection's count, or the whole message's.
+                if ui.button(tl!("Word count")).clicked() {
+                    let range = if sel.is_empty() { 0..c.body.chars().count() } else { sel.clone() };
+                    let text: String = chars_in(&c.body, range).filter(|ch| *ch != rich::PICTURE).collect();
+                    acts.push(Action::Dialog(Dialog::WordCount(count_words(&text), !sel.is_empty())));
                     ui.close();
                 }
-            }
-        });
-        // How much is written: the selection's count, or the whole message's.
-        if crate::widgets::tool_button(ui, Icon::ListNumber, "Word count", t, true).clicked() {
-            let range = if sel.is_empty() { 0..c.body.chars().count() } else { sel.clone() };
-            let text: String = chars_in(&c.body, range).filter(|ch| *ch != rich::PICTURE).collect();
-            acts.push(Action::Dialog(Dialog::WordCount(count_words(&text), !sel.is_empty())));
-        }
+            });
+        })
     });
     link_dialog(ui, t, ed, c);
     apply_ops(ui.ctx(), ed, c, ops);
+}
+
+/// The Signature menu: the account's signatures, one picked replacing the one in the message, and
+/// Signatures… to make and change them.
+fn signature_menu(ui: &mut Ui, c: &Compose, signatures: &[String], acts: &mut Vec<Action>) {
+    for name in signatures {
+        let on = c.signature_name.eq_ignore_ascii_case(name) && c.signature_at().is_some();
+        if ui.add(egui::Button::selectable(on, name.as_str())).clicked() {
+            acts.push(Action::InsertSignature(Some(name.clone())));
+            ui.close();
+        }
+    }
+    if signatures.is_empty() {
+        ui.add_enabled(false, egui::Button::new(tl!("No signatures yet")));
+    }
+    ui.separator();
+    if ui.button(tl!("Signatures…")).clicked() {
+        acts.push(Action::EditSignature { account: c.account.clone(), insert: true });
+        ui.close();
+    }
+}
+
+/// My templates (issue #327): each one, by its title (its first words on hover), put in at the
+/// cursor in place of the selection; a new one, from the selection when there is one; and the
+/// templates to edit.
+fn template_menu(ui: &mut Ui, c: &Compose, templates: &[mailcraft_engine::Template], sel: &Range<usize>, ops: &mut Vec<Op>, acts: &mut Vec<Action>) {
+    egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+        for (i, tm) in templates.iter().enumerate() {
+            // The organisation's first, then a line, then the person's.
+            if i > 0 && templates.get(i - 1).is_some_and(|p| p.organisation) && !tm.organisation {
+                ui.separator();
+            }
+            let first: String = tm.text.chars().take(200).collect();
+            if ui.button(tm.title.as_str()).on_hover_text(first).clicked() {
+                let (text, styles) = tm.parts();
+                ops.push(Op::Template(text, styles));
+                ui.close();
+            }
+        }
+    });
+    if templates.is_empty() {
+        ui.add_enabled(false, egui::Button::new(tl!("No templates yet")));
+    }
+    ui.separator();
+    let picked = !sel.is_empty() && c.body.chars().skip(sel.start).take(sel.end.saturating_sub(sel.start)).any(|ch| !ch.is_whitespace());
+    let label = if picked { tl!("New template from the selection…") } else { tl!("New template…") };
+    if ui.button(label).clicked() {
+        let text = picked.then(|| Box::new(rich::slice(&c.body, &c.styles, sel.clone())));
+        acts.push(Action::Templates { new: true, text });
+        ui.close();
+    }
+    if ui.add_enabled(templates.iter().any(|t| !t.organisation), egui::Button::new(tl!("Edit templates…"))).clicked() {
+        acts.push(Action::Templates { new: false, text: None });
+        ui.close();
+    }
 }
 
 /// What a ribbon shows the buttons for: the selection (inside the text), the look there (what
@@ -230,10 +331,10 @@ fn font_box(ui: &mut Ui, c: &Compose, cur: &Style, ops: &mut Vec<Op>) {
 
 /// The font, its size, bold / italic / underline / strikethrough, colours, lists, alignment,
 /// indent and clear formatting: the formatting the Message ribbon and the signature editor share.
-fn format_buttons(ui: &mut Ui, t: &Tokens, c: &Compose, cur: &Style, para: rich::Para, ops: &mut Vec<Op>) {
+fn format_buttons(ui: &mut Ui, t: &Tokens, c: &Compose, cur: &Style, para: rich::Para, ops: &mut Vec<Op>, compact: bool) {
     ui.add_enabled_ui(!c.plain, |ui| {
         // In the middle of the row's height, as the buttons' faces are.
-        ui.allocate_ui_with_layout(vec2(0.0, ROW_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.allocate_ui_with_layout(vec2(0.0, ROW_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
             font_box(ui, c, cur, ops);
             // Text with no size of its own is in the message's (issue #267).
             let shown = cur.size.unwrap_or(c.base_size());
@@ -260,7 +361,7 @@ fn format_buttons(ui: &mut Ui, t: &Tokens, c: &Compose, cur: &Style, para: rich:
         let letter = |bold: bool, italic: bool, under: bool, strike: bool| {
             let line = Stroke::new(1.2, t.text);
             TextFormat {
-                font_id: if bold { theme::bold(15.0) } else { theme::regular(15.0) },
+                font_id: if bold { theme::bold(15.0) } else { theme::regular(crate::sizes::BODY) },
                 color: t.text,
                 italics: italic,
                 underline: if under { line } else { Stroke::NONE },
@@ -274,6 +375,10 @@ fn format_buttons(ui: &mut Ui, t: &Tokens, c: &Compose, cur: &Style, para: rich:
             ("U", letter(false, false, true, false), cur.underline, "Underline (Ctrl+U)", Op::Underline),
             ("ab", letter(false, false, false, true), cur.strike, "Strikethrough", Op::Strike),
         ] {
+            // Narrow: in More.
+            if compact && op == Op::Strike {
+                continue;
+            }
             if fmt_button(ui, t, Face::Letter(s, face), on, tip).clicked() {
                 ops.push(op);
             }
@@ -295,6 +400,10 @@ fn format_buttons(ui: &mut Ui, t: &Tokens, c: &Compose, cur: &Style, para: rich:
             (Icon::AlignRight, para.align == Align::Right, "Align right (Ctrl+R)", Op::Align(Align::Right)),
             (Icon::ClearFormat, false, "Clear all formatting (Ctrl+Space)", Op::Clear),
         ] {
+            // Narrow: all but the lists in More.
+            if compact && !matches!(op, Op::Bullets | Op::Numbers) {
+                continue;
+            }
             if fmt_button(ui, t, Face::Icon(ic), on, tip).clicked() {
                 ops.push(op);
             }
@@ -302,21 +411,69 @@ fn format_buttons(ui: &mut Ui, t: &Tokens, c: &Compose, cur: &Style, para: rich:
     });
 }
 
+/// The formatting used less, as menu items: in More when the bar is narrow (strikethrough,
+/// indenting, alignment, clearing it).
+fn less_used_formatting(ui: &mut Ui, ops: &mut Vec<Op>) {
+    for (tip, op) in [
+        ("Strikethrough", Op::Strike),
+        ("Decrease indent (Ctrl+Shift+T)", Op::Outdent),
+        ("Increase indent (Ctrl+T)", Op::Indent),
+        ("Align left (Ctrl+L)", Op::Align(Align::Left)),
+        ("Center (Ctrl+E)", Op::Align(Align::Center)),
+        ("Align right (Ctrl+R)", Op::Align(Align::Right)),
+        ("Clear all formatting (Ctrl+Space)", Op::Clear),
+    ] {
+        if ui.button(tl!(tip)).clicked() {
+            ops.push(op);
+            ui.close();
+        }
+    }
+}
+
 /// The signature editor's bar (Outlook's signature editor has one): the formatting, a link, and
 /// pictures (issue #11: signatures were thought to be plain text, their formatting there only to
-/// paste or by its shortcuts).
+/// paste or by its shortcuts). One row: at the dialog's width what's used less is in More (it
+/// wrapped onto three rows, Decrease and Increase indent on different ones).
 pub(crate) fn signature_bar(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
+    format_bar(ui, t, ed, c, acts, true);
+}
+
+/// A template's formatting bar (issue #327): the signature's, without pictures, which a template
+/// doesn't keep.
+pub(crate) fn template_bar(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
+    format_bar(ui, t, ed, c, acts, false);
+}
+
+/// The formatting bar of a text edited in a dialog: a signature's, with `pictures`, or a
+/// template's.
+fn format_bar(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>, pictures: bool) {
     let (sel, cur, para) = ribbon_state(ed, c);
     let mut ops: Vec<Op> = Vec::new();
+    let compact = ui.available_width() < 700.0;
     wrapped_row(ui, |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
-        format_buttons(ui, t, c, &cur, para, &mut ops);
+        format_buttons(ui, t, c, &cur, para, &mut ops, compact);
         sep(ui, t);
-        if crate::widgets::tool_button(ui, Icon::Link, "Link", t, true).on_hover_text(tl!("Ctrl+K")).clicked() {
+        // Narrow: a link and pictures as icons, named on hover (their words took the row's end).
+        let link = if compact {
+            crate::widgets::icon_action(ui, Icon::Link, "Link (Ctrl+K)", t)
+        } else {
+            crate::widgets::tool_button(ui, Icon::Link, "Link", t, true).on_hover_text(tl!("Ctrl+K"))
+        };
+        if link.clicked() {
             ed.link = Some(LinkForm::open(c, sel.clone()));
         }
-        if crate::widgets::tool_button(ui, Icon::Image, "Pictures", t, true).clicked() {
+        let picture = match (pictures, compact) {
+            (false, _) => None,
+            (true, true) => Some(crate::widgets::icon_action(ui, Icon::Image, "Pictures", t)),
+            (true, false) => Some(crate::widgets::tool_button(ui, Icon::Image, "Pictures", t, true)),
+        };
+        if picture.is_some_and(|p| p.clicked()) {
             acts.push(Action::SignaturePicture { paste: false });
+        }
+        if compact {
+            let more = crate::widgets::icon_more(ui, "More formatting", t);
+            egui::Popup::menu(&more).show(|ui| less_used_formatting(ui, &mut ops));
         }
     });
     apply_ops(ui.ctx(), ed, c, ops);

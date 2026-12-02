@@ -8,7 +8,8 @@ use mailcraft_engine::model::pim::shared_calendar_owner;
 
 use super::*;
 
-/// The width of an hour, and the height of a row and of the hours' heading.
+/// The width of an hour at least (wider when the hours shown fill less than the pane), and the
+/// height of a row and of the hours' heading.
 const HOUR_W: f32 = 60.0;
 const ROW_H: f32 = 34.0;
 const HEAD: f32 = 24.0;
@@ -16,7 +17,7 @@ const HEAD: f32 = 24.0;
 const LANES: usize = 3;
 
 /// A calendar shown: (account, id, name, colour).
-type Cal = (String, String, String, u8);
+type Cal = (String, String, String, CalColor);
 
 /// A row: a calendar's, or (`None`) all of them together.
 type Row = Option<Cal>;
@@ -34,9 +35,14 @@ pub(super) fn schedule(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[Agen
         rows.push(None);
     }
     rows.extend(cals.iter().cloned().map(Some));
+    let rtl = crate::i18n::current().rtl();
     let mut only = s.prefs.schedule_work_hours;
-    if ui.checkbox(&mut only, tl!("Only work hours")).changed() {
+    // From where the interface's text starts, as the rows' names are.
+    if crate::bidi::horizontal(ui, |ui| ui.checkbox(&mut only, tl!("Only work hours"))).inner.changed() {
         acts.push(Action::Run("calendar.scheduleWorkHours", json!({ "on": only })));
+        // Right to left, shown from the day's start again: where it's scrolled to is counted
+        // from the left.
+        st.cal_scrolled[2] &= !rtl;
     }
     let (day0, day1) = (s.local_midnight(d0), s.local_midnight(d0 + 1));
     let (day0, day1) = if s.prefs.schedule_work_hours { work_window(s, &cals, day0, day1) } else { (day0, day1) };
@@ -46,19 +52,34 @@ pub(super) fn schedule(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[Agen
     let label_w = (ui.available_width() * 0.28).clamp(90.0, 200.0);
     let height = HEAD + ROW_H * rows.len() as f32;
     egui::ScrollArea::vertical().auto_shrink(false).id_salt("schedule-rows").show(ui, |ui| {
-        ui.horizontal_top(|ui| {
+        // The names at the start, the hours going on from them: from the right in Arabic and
+        // Hebrew, as the calendar's days do.
+        ui.with_layout(crate::bidi::row_from_start(egui::Align::Min), |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             let (names, _) = ui.allocate_exact_size(vec2(label_w, height), Sense::hover());
             row_names(s, &t, ui, names, &rows);
+            // The hours shown across the pane's width when they're fewer than fill it (Only work
+            // hours): wider boxes, so more titles fit (issue #206: nine hours took half of it,
+            // and ten people's meetings were a letter or two each).
+            let hour_w = ((ui.available_width() - 2.0) / hours).floor().max(HOUR_W);
             let mut scroll = egui::ScrollArea::horizontal().id_salt("schedule-hours").auto_shrink([false, true]);
-            // Opened on the working day the first time it's shown (the whole day's).
-            if !st.cal_scrolled[2] && !s.prefs.schedule_work_hours {
-                scroll = scroll.horizontal_scroll_offset(HOUR_W * 7.5);
+            // Opened on the working day the first time it's shown (the whole day's). Right to
+            // left, the day starts at the right: scrolled from the left to there.
+            if !st.cal_scrolled[2] && (rtl || !s.prefs.schedule_work_hours) {
+                let into = if s.prefs.schedule_work_hours { 0.0 } else { hour_w * 7.5 };
+                let offset = if rtl { (hour_w * hours - ui.available_width() - into).max(0.0) } else { into };
+                scroll = scroll.horizontal_scroll_offset(offset);
                 st.cal_scrolled[2] = true;
             }
             scroll.show(ui, |ui| {
-                let (grid, _) = ui.allocate_exact_size(vec2(HOUR_W * hours, height), Sense::hover());
-                let day = Day { day0, day1, grid };
+                // From the scrolled area's left, whichever way the row runs (right to left, it
+                // ran out past the area's left edge, and was scrolled to its end).
+                let grid = ui
+                    .with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
+                        ui.allocate_exact_size(vec2(hour_w * hours, height), Sense::hover()).0
+                    })
+                    .inner;
+                let day = Day { day0, day1, grid, hour_w, m: crate::bidi::Mirror::new(grid) };
                 off_hours_rows(s, &t, ui, &day, &rows);
                 hour_lines(s, &t, ui, &day, rows.len());
                 for (k, row) in rows.iter().enumerate() {
@@ -74,7 +95,7 @@ pub(super) fn schedule(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[Agen
                 }
                 // The time found free for everyone (issue #186), across every row.
                 if let Some((from, to)) = s.free_slot().filter(|(a, b)| *a < day.day1 && *b > day.day0) {
-                    let r = Rect::from_min_max(pos2(day.x(from), grid.min.y + HEAD), pos2(day.x(to), grid.max.y)).shrink2(vec2(1.0, 2.0));
+                    let r = day.span(from, to, grid.min.y + HEAD..=grid.max.y, 0.0).shrink2(vec2(1.0, 2.0));
                     if let Some(slot) = marked_slot(s, &t, ui, r, ("free-slot", 0, 0)) {
                         acts.push(slot);
                     }
@@ -95,22 +116,44 @@ fn work_window(s: &Session, cals: &[Cal], day0: i64, day1: i64) -> (i64, i64) {
     if to > from { (from, to) } else { (day0, day1) }
 }
 
-/// The day on screen: where it starts and ends, and the hours' area.
+/// The day on screen: where it starts and ends, the hours' area and an hour's width. Places are
+/// worked out as for left to right and drawn through `m`: mirrored in a right-to-left interface
+/// (Arabic, Hebrew), where the day starts at the right.
 struct Day {
     day0: i64,
     day1: i64,
     grid: Rect,
+    hour_w: f32,
+    m: crate::bidi::Mirror,
 }
 
 impl Day {
-    fn x(&self, t: i64) -> f32 {
-        self.grid.min.x + (t.clamp(self.day0, self.day1) - self.day0) as f32 / 3600.0 * HOUR_W
+    /// Where the moment `t` is, as for left to right.
+    fn ltr_x(&self, t: i64) -> f32 {
+        self.grid.min.x + (t.clamp(self.day0, self.day1) - self.day0) as f32 / 3600.0 * self.hour_w
     }
 
-    /// The half hour at `x`, counted from the day's start.
+    /// Where the moment `t` is drawn.
+    fn x(&self, t: i64) -> f32 {
+        self.m.x(self.ltr_x(t))
+    }
+
+    /// The time from `a` to `b` over `y`, `least` wide at least, as drawn.
+    fn span(&self, a: i64, b: i64, y: impl Into<egui::Rangef>, least: f32) -> Rect {
+        let x0 = self.ltr_x(a);
+        self.m.rect(Rect::from_x_y_ranges(x0..=self.ltr_x(b).max(x0 + least), y))
+    }
+
+    /// The half hour drawn at `x`, counted from the day's start.
     fn half(&self, x: f32) -> i64 {
         let last = ((self.day1 - self.day0) / 1800 - 1).max(0);
-        (((x - self.grid.min.x) / (HOUR_W / 2.0)).floor() as i64).clamp(0, last)
+        (((self.m.x(x) - self.grid.min.x) / (self.hour_w / 2.0)).floor() as i64).clamp(0, last)
+    }
+
+    /// How far along a row `secs` later is drawn: leftward, right to left.
+    fn along(&self, secs: i64) -> f32 {
+        let x = secs as f32 / 3600.0 * self.hour_w;
+        if self.m.on() { -x } else { x }
     }
 }
 
@@ -132,10 +175,13 @@ fn row_names(s: &Session, t: &Tokens, ui: &mut Ui, names: Rect, rows: &[Row]) {
                 (label, color(*c, t))
             }
         };
-        ui.painter().circle_filled(pos2(r.min.x + 10.0, r.center().y), 4.0, c);
+        // Its colour at the row's start, the name after it: from the right, right to left.
+        let m = crate::bidi::Mirror::new(r);
+        ui.painter().circle_filled(m.pos(pos2(r.min.x + 10.0, r.center().y)), 4.0, c);
         let text = r.with_min_x(r.min.x + 20.0).with_max_x(r.max.x - 6.0);
-        let font = if row.is_none() { theme::bold(12.0) } else { theme::regular(12.0) };
-        ui.painter().with_clip_rect(text).text(pos2(text.min.x, text.center().y), Align2::LEFT_CENTER, label, font, t.text);
+        let font = if row.is_none() { theme::semibold(crate::sizes::CAPTION) } else { theme::regular(crate::sizes::CAPTION) };
+        let at = pos2(m.x(text.min.x), text.center().y);
+        ui.painter().with_clip_rect(m.rect(text)).text(at, m.align(Align2::LEFT_CENTER), label, font, t.text);
     }
 }
 
@@ -151,7 +197,7 @@ fn off_hours_rows(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, rows: &[Row])
         };
         let y = day.grid.min.y + HEAD + ROW_H * k as f32;
         for (a, b) in outside(&work, day.day0, day.day1) {
-            ui.painter().rect_filled(Rect::from_min_max(pos2(day.x(a), y), pos2(day.x(b), y + ROW_H)), 0.0, off_hours(t));
+            ui.painter().rect_filled(day.span(a, b, y..=y + ROW_H, 0.0), 0.0, off_hours(t));
         }
     }
 }
@@ -161,13 +207,16 @@ fn hour_lines(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, rows: usize) {
     let g = day.grid;
     let hours = ((day.day1 - day.day0) / 3600).max(1);
     for h in 0..=hours {
-        let x = g.min.x + HOUR_W * h as f32;
-        ui.painter().line_segment([pos2(x, g.min.y + HEAD), pos2(x, g.max.y)], egui::Stroke::new(1.0, t.border));
+        let x = g.min.x + day.hour_w * h as f32;
+        let line = day.m.x(x);
+        ui.painter().line_segment([pos2(line, g.min.y + HEAD), pos2(line, g.max.y)], egui::Stroke::new(1.0, t.border));
         if h < hours {
             // The local hour the line stands at: the day may start later (Only work hours).
             let hour = s.clock.local(day.day0.saturating_add(h.saturating_mul(3600))).rem_euclid(86_400) / 3600;
             let at = crate::i18n::date(&mailcraft_engine::model::dates::hour_label(u32::try_from(hour).unwrap_or(0), s.clock.style));
-            ui.painter().text(pos2(x + 4.0, g.min.y + HEAD / 2.0), Align2::LEFT_CENTER, at, theme::regular(11.0), t.faint);
+            // After its line, the way the hours go.
+            let name = pos2(day.m.x(x + 4.0), g.min.y + HEAD / 2.0);
+            ui.painter().text(name, day.m.align(Align2::LEFT_CENTER), at, theme::regular(crate::sizes::CAPTION), t.faint);
         }
     }
     for k in 0..=rows {
@@ -182,9 +231,7 @@ fn hour_lines(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, rows: usize) {
 fn choose_time(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, r: Rect, row: &Row, cals: &[Cal], acts: &mut Vec<Action>) {
     let id = ui.scope_id().with(("schedule-row", row.as_ref().map(|(a, c, ..)| (a.clone(), c.clone()))));
     let resp = ui.interact(r, id, Sense::click_and_drag());
-    let slot = |a: i64, b: i64| {
-        Rect::from_min_max(pos2(day.grid.min.x + a as f32 * HOUR_W / 2.0, r.min.y), pos2(day.grid.min.x + (b + 1) as f32 * HOUR_W / 2.0, r.max.y))
-    };
+    let slot = |a: i64, b: i64| day.span(day.day0 + a * 1800, day.day0 + (b + 1) * 1800, r.y_range(), 0.0);
     // Where a drag began, kept while it lasts: the pointer's own record of it is gone by the
     // frame it's let go in.
     if resp.drag_started()
@@ -253,8 +300,7 @@ fn together(t: &Tokens, ui: &mut Ui, day: &Day, r: Rect, items: &[&AgendaItem]) 
     };
     taken.sort_by_key(|it| weight(it));
     for it in taken {
-        let (x0, x1) = (day.x(it.start), day.x(it.end.max(it.start + 60)));
-        let bar = Rect::from_min_max(pos2(x0, r.min.y + 6.0), pos2(x1.max(x0 + 2.0), r.max.y - 6.0));
+        let bar = day.span(it.start, it.end.max(it.start + 60), r.min.y + 6.0..=r.max.y - 6.0, 2.0);
         let c = match it.show_as {
             ShowAs::OutOfOffice => AWAY,
             ShowAs::Busy => t.accent,
@@ -282,18 +328,59 @@ fn row_items(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, r: Rect, items: &[
     }
     let h = (ROW_H - 4.0) / lane_end.len().clamp(1, LANES) as f32;
     for (it, lane) in sorted.into_iter().zip(lanes) {
-        let (x0, x1) = (day.x(it.start), day.x(it.end.max(it.start + 60)));
-        let cr = Rect::from_min_size(pos2(x0 + 1.0, r.min.y + 2.0 + h * lane as f32), vec2((x1 - x0 - 2.0).max(6.0), h - 1.0));
-        // Opened, not dragged: a row's time is the person's, the day's across the hours.
-        let resp = chip(ui, t, cr, it, &title_of(it), false);
+        let (x0, x1) = (day.ltr_x(it.start), day.ltr_x(it.end.max(it.start + 60)));
+        let cr = day.m.rect(Rect::from_min_size(pos2(x0 + 1.0, r.min.y + 2.0 + h * lane as f32), vec2((x1 - x0 - 2.0).max(6.0), h - 1.0)));
+        // Dragged along its row to another time, and by its left and right edges to start or
+        // end then (issue #318), as in the other views; not all day (it moves by days), nor a
+        // colleague's time taken or one in a calendar that can't be changed.
+        let movable = !it.all_day && s.movable(it);
+        let resp = chip(ui, t, cr, it, &shown_title(ui, cr, it), movable);
         let when = if it.all_day { tl!("All day").to_string() } else { format!("{} – {}", hm(it.start, s), hm(it.end, s)) };
         let tip = if it.location.is_empty() { format!("{}\n{when}", title_of(it)) } else { format!("{}\n{when} · {}", title_of(it), it.location) };
-        if resp.on_hover_text(tip).clicked()
+        let resp = resp.on_hover_text(tip);
+        let ends = moving::Edges {
+            across: true,
+            leftward: day.m.on(),
+            at: &|at: i64| day.x(at),
+            hour: day.hour_w,
+            ends: (it.start >= day.day0, it.end <= day.day1),
+            label: &|a: i64, b: i64| format!("{} – {}", hm(a, s), hm(b, s)),
+        };
+        let edge_clicked = movable && moving::edges(ui, t, it, cr, &ends, acts);
+        if (resp.clicked() || edge_clicked)
             && let Some(a) = open(s, it)
         {
             acts.push(a);
         }
+        if let Some(drag) = moving::dragged(ui, &resp, cr) {
+            let by = moving::quarters((drag.top_left.x - cr.min.x) / day.along(3600) * 3600.0);
+            let ghost = cr.translate(vec2(day.along(by), 0.0));
+            moving::ghost(ui, t, ghost, &format!("{} – {}", hm(it.start + by, s), hm(it.end + by, s)));
+            if drag.done
+                && let Some(a) = moving::moved(it, by)
+            {
+                acts.push(a);
+            }
+        }
     }
+}
+
+/// An event's title on its row as far as it fits in whole words, on a line of the box, with "…"
+/// after them when more is left: a plain block where not even its first word fits, its title and
+/// time on hover (issue #206: ten people's meetings were boxes cut to a letter or two, `З…` for
+/// Занят, `Обуч…`).
+fn shown_title(ui: &Ui, cr: Rect, it: &AgendaItem) -> String {
+    let title = title_of(it);
+    let font = theme::regular(crate::sizes::CAPTION);
+    if cr.height() < ui.fonts_mut(|f| f.row_height(&font)) + 2.0 {
+        return String::new();
+    }
+    // As `chip` leaves room: its colour strip, and a private one's lock.
+    let room = cr.width() - if it.privacy != Privacy::Public && cr.width() > 30.0 { 25.0 } else { 11.0 };
+    let fits = |s: &str| ui.painter().layout_no_wrap(s.to_string(), font.clone(), Color32::PLACEHOLDER).size().x <= room;
+    // The rule the printed day and week cut their events' titles by (a plain block here, where
+    // not even the first word fits: the title is on hover).
+    mailcraft_engine::whole_words(&title, 1, false, fits).into_iter().next().unwrap_or_default()
 }
 
 /// Now, down every row, when the day shown is today.

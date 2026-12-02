@@ -43,6 +43,7 @@ impl Session {
             id: id.clone(),
             name: if name.is_empty() { host } else { name.clone() },
             color,
+            server_color: None,
             read_only: true,
             ctag: String::new(),
             foreign: false,
@@ -63,6 +64,7 @@ impl Session {
         let p = self.pim_mut(&account);
         p.subscribed.retain(|w| w.id != id);
         p.calendars.retain(|c| c.id != id);
+        p.chosen_colors.remove(&id);
         p.events.retain(|e| e.calendar != id);
         self.after_pim_change(&account, false);
         Ok(serde_json::json!({"unsubscribed": id}))

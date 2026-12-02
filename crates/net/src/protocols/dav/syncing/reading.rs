@@ -33,6 +33,8 @@ impl Run<'_> {
                     id: c.href.clone(),
                     name: name.clone(),
                     color: known.map_or(u8::try_from(n % 8).unwrap_or(0), |k| k.color),
+                    // Its own colour, as the server's other programs show it (issue #337).
+                    server_color: c.props.get("calendar-color").and_then(|s| mailcraft_model::pim::server_color(s)),
                     read_only: c.writable == Some(false),
                     ctag: kept_tag.clone(),
                     foreign: c.foreign,

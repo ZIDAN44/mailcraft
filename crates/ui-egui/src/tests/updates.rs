@@ -1,9 +1,6 @@
 //! A newer MailCraft on its way: the bar and the notification when it's ready, and what closing
 //! says about it.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use super::*;
 use crate::{Action, UpdateState};
 
@@ -18,7 +15,7 @@ struct Asked {
     tray: Option<crate::KeptOnClose>,
 }
 
-struct Updating(Rc<RefCell<Asked>>);
+struct Updating(crate::tests::Shared<Asked>);
 
 impl crate::Services for Updating {
     stub_services!(clock, pick_files, save_path);
@@ -47,8 +44,8 @@ impl crate::Services for Updating {
     }
 }
 
-fn updating(a: &mut MailApp) -> Rc<RefCell<Asked>> {
-    let asked = Rc::new(RefCell::new(Asked::default()));
+fn updating(a: &mut MailApp) -> crate::tests::Shared<Asked> {
+    let asked = crate::tests::Shared::new(Asked::default());
     a.services = Box::new(Updating(asked.clone()));
     asked
 }
@@ -324,7 +321,7 @@ struct System {
 }
 
 /// Services where starting at sign-in can be set.
-struct SignsIn(Rc<RefCell<System>>);
+struct SignsIn(crate::tests::Shared<System>);
 
 impl crate::Services for SignsIn {
     stub_services!();
@@ -362,7 +359,7 @@ fn mailcraft_can_start_as_you_sign_in() {
     a.act(Action::Backstage(crate::backstage::Page::Options));
     assert_eq!(switch(&mut a), None, "not where it can't be set");
 
-    let system = Rc::new(RefCell::new(System { at_sign_in: true, refuses: None }));
+    let system = crate::tests::Shared::new(System { at_sign_in: true, refuses: None });
     let mut a = MailApp::new(Session::open(None, Clock::new(NOW, 0)), Box::new(NullBackend), Box::new(SignsIn(system.clone())));
     assert_eq!(a.ui.at_sign_in, Some(true), "read as it starts");
     a.act(Action::Backstage(crate::backstage::Page::Options));

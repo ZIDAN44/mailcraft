@@ -53,7 +53,6 @@ pub(crate) use compose::TableCards;
 pub use compose::compose_window;
 #[cfg(test)]
 pub(crate) use compose::parse_local;
-#[cfg(test)]
 pub(crate) use compose::recipients as compose_chips;
 #[cfg(test)]
 pub(crate) use compose::send_block_text;
@@ -171,7 +170,8 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
     if let Some(p) = pinned {
         let o = Open { r: &r, p, summary: summary.as_ref(), in_window };
         let top = ui.cursor().top();
-        egui::Frame::new().inner_margin(Margin { left: 24, right: 24, top: 18, bottom: 0 }).show(ui, |ui| {
+        // The subject on the list's title's line (READING_TOP: 18 put it 8 points under it).
+        egui::Frame::new().inner_margin(Margin { left: 24, right: 24, top: READING_TOP, bottom: 0 }).show(ui, |ui| {
             header::header(s, st, ui, &o, header::Part::Pinned, acts);
             attachments_strip(s, st, ui, &o, shown_formatted(s, st, &r.key, p), acts);
         });
@@ -181,7 +181,7 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
         ui.painter().line_segment([egui::pos2(line.left() + 24.0, edge), egui::pos2(line.right() - 24.0, edge)], egui::Stroke::new(1.0, t.border));
     }
     egui::ScrollArea::vertical().auto_shrink(false).id_salt(("reading", in_window, r.key.to_id(), viewing)).show(ui, |ui| {
-        let top = if pinned.is_some() { 12 } else { 18 };
+        let top = if pinned.is_some() { 12 } else { READING_TOP };
         egui::Frame::new().inner_margin(Margin { left: 24, right: 24, top, bottom: 24 }).show(ui, |ui| {
             let Some(p) = &r.parsed else {
                 not_ready(ui, &t, &r, summary.as_ref(), getting_ready, acts);
@@ -189,8 +189,9 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
             };
             let o = Open { r: &r, p, summary: summary.as_ref(), in_window };
             if pinned.is_some() {
+                let below_edge = ui.cursor().top();
                 header::header(s, st, ui, &o, header::Part::Scrolled, acts);
-                message_text(s, st, ui, &o, shown_formatted(s, st, &r.key, p), acts);
+                message_text(s, st, ui, &o, shown_formatted(s, st, &r.key, p), Some(below_edge), acts);
                 return;
             }
             // Previewing an attachment: back to the message, and what can be done with the file.
@@ -222,7 +223,7 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
                 attachment_preview(s, st, ui, &r.key, p, a, acts);
                 return;
             }
-            message_text(s, st, ui, &o, formatted, acts);
+            message_text(s, st, ui, &o, formatted, None, acts);
         });
     });
 }
@@ -280,20 +281,22 @@ fn attachments_strip(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, f
     if files.is_empty() {
         return;
     }
-    ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(if files.len() == 1 { tl!("1 attachment").to_string() } else { tf!("{n} attachments", n = files.len()) })
-                .color(t.dim)
-                .small(),
-        );
-        // Its text came first (issue #24): the files are on their way.
-        if r.text_first {
-            ui.add(egui::Spinner::new().size(11.0));
-            ui.label(RichText::new(tl!("Downloading the attachments…")).color(t.dim).small());
-        } else if files.len() > 1 && ui.link(RichText::new(tl!("Save all…")).small()).clicked() {
-            acts.push(Action::SaveAll);
-        }
-    });
+    // How many, over two or more (over one, it said what the chip under it shows); nothing over
+    // one but its chip.
+    if files.len() > 1 || r.text_first {
+        crate::bidi::horizontal(ui, |ui| {
+            if files.len() > 1 {
+                ui.label(RichText::new(tf!("{n} attachments", n = files.len())).color(t.dim).small());
+            }
+            // Its text came first (issue #24): the files are on their way.
+            if r.text_first {
+                ui.add(egui::Spinner::new().size(11.0));
+                ui.label(RichText::new(tl!("Downloading the attachments…")).color(t.dim).small());
+            } else if files.len() > 1 && ui.link(RichText::new(tl!("Save all…")).small()).clicked() {
+                acts.push(Action::SaveAll);
+            }
+        });
+    }
     // Wrapped into rows, scrolling past three, as Outlook's are.
     widgets::chip_grid(ui, egui::Id::unique(("attachments", r.key.to_id())), files.len(), 240.0, 400.0, CHIP_H, 3, |ui, i, w| {
         if let Some(a) = files.get(i) {
@@ -305,10 +308,13 @@ fn attachments_strip(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, f
 
 /// The message's text, under the bars about it (words hidden, its formatting, its mailing list):
 /// formatted, or plain, selected as one whatever it's drawn as.
-fn message_text(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, formatted: bool, acts: &mut Vec<Action>) {
+/// `edge`: where the kept header's edge (its own line) leaves off, when it's kept at the top: the
+/// text's line is drawn only if something came between them.
+fn message_text(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, formatted: bool, edge: Option<f32>, acts: &mut Vec<Action>) {
     let t = st.tokens;
     let (r, p) = (o.r, o.p);
-    if p.hidden_words > 0 {
+    // Unless the notes are turned off (issue #276).
+    if p.hidden_words > 0 && s.prefs.message_notes {
         hidden_bar(&t, ui, &r.key, p);
     }
     if p.had_html {
@@ -333,24 +339,14 @@ fn message_text(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, format
         });
         ui.add_space(6.0);
     }
-    // In the dark theme: the message on a light page or the dark one, switched here too (issue #109).
-    if t.dark {
-        // A row of its own, its height only (a layout of the rest took all the height left, and
-        // the text went below the pane).
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), 22.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let (icon, tip) = if s.prefs.light_messages {
-                (Icon::Moon, "Show messages on the dark background")
-            } else {
-                (Icon::Sun, "Show messages on a light background")
-            };
-            if widgets::tiny_icon_button(ui, icon, tip, &t).clicked() {
-                acts.push(Action::Run("view.lightMessages", json!({})));
-            }
-        });
-    }
+    // Right under the kept header's line (the space between two parts of a column apart), a
+    // second would make two with nothing between.
     let sep = ui.available_rect_before_wrap();
-    ui.painter().line_segment([sep.left_top(), sep.right_top()], egui::Stroke::new(1.0, t.border));
-    ui.add_space(12.0);
+    let nothing = ui.spacing().item_spacing.y + 1.0;
+    if edge.is_none_or(|at| sep.top() > at + nothing) {
+        ui.painter().line_segment([sep.left_top(), sep.right_top()], egui::Stroke::new(1.0, t.border));
+        ui.add_space(12.0);
+    }
     if han_missing(ui, &p.text) {
         st.han_missing = true;
     }
@@ -358,7 +354,7 @@ fn message_text(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, format
         // The light theme's colours for the text, on its page: put back once it's drawn.
         let light = theme::Tokens::light();
         st.tokens = light;
-        egui::Frame::new().fill(light.surface).corner_radius(6).inner_margin(Margin::same(14)).show(ui, |ui| {
+        egui::Frame::new().fill(light.surface).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::same(14)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             // Text drawn in the visuals' colour (plain text, labels) and links too, here only.
             let v = ui.visuals_mut();
@@ -394,11 +390,11 @@ fn message_body(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, format
     } else if crate::bidi::has_rtl(&p.text) {
         // Right-to-left text, against the right edge where it starts; selected with the
         // pointer as it reads, and right-click copies it as written too.
-        let job = egui::text::LayoutJob::simple(p.text.clone(), theme::regular(14.5), t.text, ui.available_width());
+        let job = egui::text::LayoutJob::simple(p.text.clone(), theme::regular(crate::sizes::BODY), t.text, ui.available_width());
         let r = text_selection::rtl_run(st, ui, job);
         rtl_copy_menu(&r, None, &p.text);
     } else {
-        text_selection::run(st, ui, RichText::new(&p.text).font(theme::regular(14.5)).color(t.text), None);
+        text_selection::run(st, ui, RichText::new(&p.text).font(theme::regular(crate::sizes::BODY)).color(t.text), None);
     }
     // Laid out by what's in view, a long text's copy of all of it is its text.
     let long = if formatted { long_text::many_lines(p) } else { p.text.len() > long_text::LONG };
@@ -421,7 +417,7 @@ pub(crate) fn external_tag(ui: &mut Ui, t: &Tokens) -> egui::Response {
 
 /// A message file opened to be looked at (issue #56): where it's from, and what it's spared.
 fn opened_file_bar(t: &Tokens, ui: &mut Ui, name: &str) {
-    egui::Frame::new().fill(t.chrome).stroke(egui::Stroke::new(1.0, t.border)).corner_radius(6).inner_margin(Margin::symmetric(10, 6)).show(
+    egui::Frame::new().fill(t.chrome).stroke(egui::Stroke::new(1.0, t.border)).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::symmetric(10, 6)).show(
         ui,
         |ui| {
             ui.set_width(ui.available_width());
@@ -458,21 +454,28 @@ pub(crate) fn sender_warning(t: &Tokens, ui: &mut Ui, w: &mailcraft_engine::mode
             tf!("Careful: you know {name} as {known}, but this comes from {real}.", name = name, known = known, real = real)
         }
     };
-    egui::Frame::new().fill(t.danger.gamma_multiply(0.12)).corner_radius(6).inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.horizontal(|ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
-            icons::paint(ui.painter(), r, Icon::Warning, t.danger);
-            ui.vertical(|ui| {
-                ui.label(RichText::new(what).color(t.text));
-                ui.label(
-                    RichText::new(tl!("Don't open its links or attachments, or answer it, unless you're sure who sent it.")).color(t.dim).small(),
-                );
+    egui::Frame::new().fill(t.danger.gamma_multiply(0.12)).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::symmetric(10, 8)).show(
+        ui,
+        |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+                icons::paint(ui.painter(), r, Icon::Warning, t.danger);
+                ui.vertical(|ui| {
+                    ui.label(RichText::new(what).color(t.text));
+                    ui.label(
+                        RichText::new(tl!("Don't open its links or attachments, or answer it, unless you're sure who sent it.")).color(t.dim).small(),
+                    );
+                });
             });
-        });
-    });
+        },
+    );
     ui.add_space(8.0);
 }
+
+/// How far down the pane the subject starts: as far as the list's title, beside it, so the two
+/// headings share a line.
+const READING_TOP: i8 = 10;
 
 /// The reading pane with no message in it, saying `msg` (as shown: its callers translate it).
 fn empty(ui: &mut Ui, t: &Tokens, msg: &str) {
@@ -495,44 +498,48 @@ fn thread_list(
         if thread.is_empty() { s.summary(open).into_iter().collect() } else { thread.iter().filter_map(|k| s.summary(k)).collect() };
     let mut rows: Vec<(&Summary, bool)> = here.into_iter().map(|m| (m, false)).chain(aside.iter().map(|m| (&**m, true))).collect();
     rows.sort_by_key(|(m, _)| m.when());
-    egui::Frame::new().fill(t.chrome).stroke(egui::Stroke::new(1.0, t.border)).corner_radius(8).inner_margin(Margin::symmetric(10, 8)).show(
-        ui,
-        |ui| {
-            ui.label(RichText::new(tf!("{n} messages in this conversation", n = rows.len())).color(t.dim).small());
-            for (m, sent) in rows {
-                let k = &m.key;
-                let current = k == open;
-                let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-                if current || resp.hovered() {
-                    ui.painter().rect_filled(rect, 4.0, if current { t.accent_soft } else { t.hover_row });
-                }
-                let font = if !m.flags.seen && !sent { theme::bold(13.0) } else { theme::regular(13.0) };
-                let p = ui.painter_at(rect);
-                // Who, the first words and when, each in its own room: the words ran on under
-                // the time in a narrow pane, and a long name under the words. One from Sent
-                // Items says so before its time.
-                let folder = sent
-                    .then(|| s.account(&k.account).and_then(|a| a.folder(mailcraft_engine::model::FolderRole::Sent)).map(crate::i18n::folder))
-                    .flatten();
-                let date = crate::i18n::date(&dates::list_time(m.when(), &s.clock));
-                let when = p.layout_no_wrap(folder.map_or(date.clone(), |f| format!("{f} · {date}")), theme::regular(12.0), t.dim);
-                let who = widgets::one_line(ui, m.from.display(), font, if sent { t.dim } else { t.text }, 154.0);
-                let mid = |g: &egui::Galley| rect.center().y - g.size().y / 2.0;
-                let room = rect.width() - 170.0 - when.size().x - 20.0;
-                p.galley(egui::pos2(rect.left() + 8.0, mid(&who)), who, t.text);
-                if room > 24.0 {
-                    let words = widgets::one_line(ui, &m.preview, theme::regular(12.5), t.dim, room);
-                    p.galley(egui::pos2(rect.left() + 170.0, mid(&words)), words, t.dim);
-                }
-                p.galley(egui::pos2(rect.right() - 8.0 - when.size().x, mid(&when)), when, t.dim);
-                if resp.clicked() && sent {
-                    acts.push(Action::Run("message.popOut", json!({"key": k.to_id()})));
-                } else if resp.clicked() && !current {
-                    acts.push(Action::Open(k.clone()));
-                }
+    // A plain list under its caption, as the message's own parts are (it was a box of its own, a
+    // fourth kind of container in the pane).
+    egui::Frame::new().inner_margin(Margin::symmetric(0, 2)).show(ui, |ui| {
+        ui.label(RichText::new(tf!("{n} messages in this conversation", n = rows.len())).color(t.dim).small());
+        ui.add_space(2.0);
+        for (m, sent) in rows {
+            let k = &m.key;
+            let current = k == open;
+            let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
+            if current || resp.hovered() {
+                ui.painter().rect_filled(rect, 4.0, if current { t.accent_soft } else { t.hover_row });
             }
-        },
-    );
+            let font = if !m.flags.seen && !sent { theme::semibold(crate::sizes::BODY) } else { theme::regular(crate::sizes::BODY) };
+            let p = ui.painter_at(rect);
+            // Who, the first words and when, each in its own room: the words ran on under
+            // the time in a narrow pane, and a long name under the words. One from Sent
+            // Items says so before its time.
+            let folder = sent
+                .then(|| s.account(&k.account).and_then(|a| a.folder(mailcraft_engine::model::FolderRole::Sent)).map(crate::i18n::folder))
+                .flatten();
+            let date = crate::i18n::date(&dates::list_time(m.when(), &s.clock));
+            let when = p.layout_no_wrap(folder.map_or(date.clone(), |f| format!("{f} · {date}")), theme::regular(crate::sizes::CAPTION), t.dim);
+            let who = widgets::one_line(ui, m.from.display(), font, if sent { t.dim } else { t.text }, 154.0);
+            let mid = |g: &egui::Galley| rect.center().y - g.size().y / 2.0;
+            let room = rect.width() - 170.0 - when.size().x - 20.0;
+            // Placed as for left to right, mirrored in Arabic and Hebrew: who at the right, when
+            // at the left, as the message list has them.
+            let mr = crate::bidi::Mirror::new(rect);
+            let at = |x: f32, g: &egui::Galley| egui::pos2(mr.start(x, g.size().x), mid(g));
+            p.galley(at(rect.left() + 8.0, &who), who, t.text);
+            if room > 24.0 {
+                let words = widgets::one_line(ui, &m.preview, theme::regular(crate::sizes::CAPTION), t.dim, room);
+                p.galley(at(rect.left() + 170.0, &words), words, t.dim);
+            }
+            p.galley(at(rect.right() - 8.0 - when.size().x, &when), when, t.dim);
+            if resp.clicked() && sent {
+                acts.push(Action::Run("message.popOut", json!({"key": k.to_id()})));
+            } else if resp.clicked() && !current {
+                acts.push(Action::Open(k.clone()));
+            }
+        }
+    });
 }
 
 /// Whether `text` has Chinese characters (or kana, hangul) that no font installed now can draw:

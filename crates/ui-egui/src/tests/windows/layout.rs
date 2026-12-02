@@ -169,11 +169,14 @@ fn a_small_window_keeps_room_to_read_and_write() {
     let over: Vec<_> = found.iter().filter(|f| f.starts_with("over")).collect();
     assert!(over.is_empty(), "{over:?}");
     let top = |name: &str| drawn.iter().find(|p| p.text == crate::i18n::t(name)).map(|p| p.ink.min.y);
-    // Two buttons side by side in the ribbon: on one row, or the second at the start of the next.
-    let (book, next) = (top("Address Book"), top("Check Names"));
-    assert!(book.is_some() && next.is_some(), "the ribbon's buttons are drawn");
-    let apart = next.unwrap_or(0.0) - book.unwrap_or(0.0);
-    assert!((0.0..=40.0).contains(&apart), "rows {apart} apart");
+    // The ribbon's buttons on one row (their words given up as it needs), or the next at the
+    // start of the next row: the font size's box and the words still drawn no further apart
+    // than that.
+    let bold = top("11").expect("the ribbon is drawn");
+    for name in ["Attach file", "Link"] {
+        let apart = top(name).map_or(0.0, |y| y - bold);
+        assert!((0.0..=40.0).contains(&apart), "{name}: rows {apart} apart");
+    }
 }
 
 /// The calendar, tasks, people and the File page in the smallest window, in languages with long
@@ -373,7 +376,16 @@ fn the_ribbon_hides_and_a_tab_shows_it_for_now() {
         frame(&ctx, &mut a, vec![]);
     }
     let ribbon = a.ui.ribbon_rect.expect("the ribbon is drawn");
-    let rows_before = a.ui.list_page;
+    // Where the list's first row is: higher once the ribbon's room is the list's.
+    let first_row = |ctx: &egui::Context, a: &mut MailApp| {
+        named(ctx, a, SIZE.with(Cell::get))
+            .iter()
+            .filter(|n| n.role == egui::accesskit::Role::ListItem)
+            .filter_map(|n| n.rect)
+            .map(|r| r.top())
+            .fold(f32::INFINITY, f32::min)
+    };
+    let row_before = first_row(&ctx, &mut a);
     a.run("view.hideRibbon", json!({}));
     assert!(a.session.prefs.ribbon_hidden);
     for _ in 0..3 {
@@ -381,7 +393,8 @@ fn the_ribbon_hides_and_a_tab_shows_it_for_now() {
     }
     assert!(a.ui.ribbon_rect.is_none(), "the ribbon's buttons are gone");
     assert!(a.ui.top_bar_rect.is_some(), "the top bar, with the tabs, stays");
-    assert!(a.ui.list_page > rows_before, "{} rows, {rows_before} before", a.ui.list_page);
+    let row_after = first_row(&ctx, &mut a);
+    assert!(row_after < row_before - 20.0, "the list's first row at {row_after}, {row_before} before");
     // A tab shows its buttons, over where they were.
     click_named(&ctx, &mut a, "View");
     frame(&ctx, &mut a, vec![]);
@@ -406,12 +419,14 @@ fn the_ribbon_hides_and_a_tab_shows_it_for_now() {
     assert!(a.ui.ribbon_rect.is_none(), "its tab clicked again puts it away");
     // Ctrl+F1 brings it back for good.
     frame(&ctx, &mut a, vec![key(egui::Key::F1, egui::Modifiers::COMMAND)]);
-    for _ in 0..2 {
+    for _ in 0..6 {
         frame(&ctx, &mut a, vec![]);
     }
     assert!(!a.session.prefs.ribbon_hidden);
     assert!(a.ui.ribbon_rect.is_some());
-    assert_eq!(a.ui.list_page, rows_before);
+    // The list under it again (the View tab, picked above, is the one shown: its own height).
+    let back = a.ui.ribbon_rect.map_or(0.0, |r| r.bottom());
+    assert!(first_row(&ctx, &mut a) > back, "the list under the ribbon");
 }
 
 /// The single-line list's head is one line: the folder's name, and on the same line the filter,
@@ -434,7 +449,7 @@ fn the_single_line_list_has_its_head_on_one_line() {
         (name, menu)
     };
     a.run("view.singleLine", json!({}));
-    let (name, filter) = places(&ctx, &mut a, "All ⏷");
+    let (name, filter) = places(&ctx, &mut a, "All");
     let name = name.expect("the folder's name is on the filter's line");
     assert!(filter.left() > name.right(), "the filter after the name: {name:?} {filter:?}");
     // Its menu has the filters.
@@ -443,7 +458,7 @@ fn the_single_line_list_has_its_head_on_one_line() {
     click_named(&ctx, &mut a, "Unread");
     frame(&ctx, &mut a, vec![]);
     assert_eq!(a.session.filter, mailcraft_engine::ListFilter::Unread);
-    places(&ctx, &mut a, "Unread ⏷");
+    places(&ctx, &mut a, "Unread");
 }
 
 /// The single-line list's head keeps the Inbox's Focused and Other: one of them clicked shows
@@ -651,6 +666,7 @@ fn it_starts_in_the_folder_chosen() {
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
     a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    options_part(&mut a, crate::backstage::Section::Mail);
     let tall = egui::vec2(1280.0, 2400.0);
     drawn_text(&ctx, &mut a, tall);
     let shown = drawn_strings(&ctx, &mut a, tall);
@@ -694,4 +710,50 @@ fn a_long_searchs_heading_stays_in_the_list() {
     let heading = heading.expect("the search's heading");
     assert_eq!(a.ui.pane_sizes.list, Some(list), "the list keeps its width");
     assert!(heading.rect.right() <= folders + list, "{:?} runs past the list's edge at {}", heading.rect, folders + list);
+}
+
+/// The ribbon fitted to a window too narrow for all its words keeps its buttons where they are,
+/// frame after frame: a menu button's arrow went with its words, the fit put them back for room
+/// it hadn't, and the ribbon changed every frame (a click went to the wrong button).
+#[test]
+fn a_fitted_ribbon_holds_still() {
+    let (mut a, _) = app("ribbon-still");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let k = first_message(&a);
+    a.run("list.open", json!({"key": k}));
+    // Every width from 900 to 1400: one where the fit is on the edge flips with each frame.
+    for w in (900..=1400).step_by(10).map(|w| w as f32) {
+        let size = egui::vec2(w, 800.0);
+        for _ in 0..4 {
+            sized_frame(&ctx, &mut a, size, vec![]);
+        }
+        let flag = |ctx: &egui::Context, a: &mut MailApp| named(ctx, a, size).into_iter().find(|n| n.name() == Some("Flag")).and_then(|n| n.rect);
+        let first = flag(&ctx, &mut a);
+        for _ in 0..3 {
+            assert_eq!(flag(&ctx, &mut a), first, "{w}: Flag moved");
+        }
+    }
+}
+
+/// Shade every other message: on, the list's rows alternate with a light shade; off, as it
+/// starts, no row has it.
+#[test]
+fn every_other_message_is_shaded_when_asked() {
+    let (mut a, _) = app("striped-list");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    let shaded = |ctx: &egui::Context, a: &mut MailApp| {
+        let t = a.ui.tokens;
+        let shade = crate::motion::mix(t.surface, t.border, 0.3);
+        frame(ctx, a, vec![]);
+        let out = sized_frame(ctx, a, size, vec![]);
+        out.shapes.iter().filter(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == shade && r.rect.width() > 200.0)).count()
+    };
+    assert_eq!(shaded(&ctx, &mut a), 0, "off as it starts");
+    a.run("view.stripedList", json!({"on": true}));
+    assert!(a.session.prefs.striped_list);
+    assert!(shaded(&ctx, &mut a) >= 2, "every other row shaded");
+    a.run("view.stripedList", json!({"on": false}));
+    assert_eq!(shaded(&ctx, &mut a), 0, "off again");
 }

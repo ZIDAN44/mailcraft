@@ -51,11 +51,12 @@
 pub use platform::service;
 
 /// What keeps the window borderless while it draws its own title bar: shared by the start-up
-/// screen, then MailCraft.
+/// screen, then MailCraft (`Send`, as all MailCraft's window state is: its windows of their own
+/// are drawn in passes of their own).
 #[derive(Clone)]
 pub(crate) struct FrameGuard {
-    keep: std::rc::Rc<dyn Fn()>,
-    before_zoom: std::rc::Rc<dyn Fn()>,
+    keep: std::sync::Arc<dyn Fn() + Send + Sync>,
+    before_zoom: std::sync::Arc<dyn Fn() + Send + Sync>,
 }
 
 impl FrameGuard {
@@ -76,7 +77,7 @@ mod platform {
     use super::FrameGuard;
     use eframe::wgpu::rwh::{HasWindowHandle, RawWindowHandle};
     use std::cell::Cell;
-    use std::rc::Rc;
+    use std::sync::{Arc, Mutex, PoisonError};
     use std::time::{Duration, Instant};
     use winsafe::prelude::Handle;
     use winsafe::{AtomStr, HWND, HwndPlace, POINT, SIZE, co};
@@ -115,6 +116,11 @@ mod platform {
         }
     }
 
+    /// The frame, a panic while it was held or not.
+    fn locked(frame: &Mutex<Frame>) -> std::sync::MutexGuard<'_, Frame> {
+        frame.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// A monitor edge.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     enum Edge {
@@ -143,10 +149,12 @@ mod platform {
         if let Err(e) = hwnd.DwmExtendFrameIntoClientArea(&shadow) {
             log::warn!("window frame: the window has no shadow: {e}");
         }
-        let frame = Rc::new(Frame { hwnd, keeps_caption: windows_11(), zooming_until: Cell::new(None) });
+        let frame = Frame { hwnd, keeps_caption: windows_11(), zooming_until: Cell::new(None) };
         frame.keep();
-        let keeps = Rc::clone(&frame);
-        Some(FrameGuard { keep: Rc::new(move || keeps.keep()), before_zoom: Rc::new(move || frame.before_zoom()) })
+        // Only ever used on the window's thread: the lock never waits.
+        let frame = Arc::new(Mutex::new(frame));
+        let keeps = Arc::clone(&frame);
+        Some(FrameGuard { keep: Arc::new(move || locked(&keeps).keep()), before_zoom: Arc::new(move || locked(&frame).before_zoom()) })
     }
 
     /// The top-level window with the given raw handle. `EnumWindows` hands out real `HWND`s, so

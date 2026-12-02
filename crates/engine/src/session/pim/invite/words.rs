@@ -1,9 +1,12 @@
 //! The words of the meeting mail MailCraft writes (issue #235): invitations and their updates,
 //! cancellations, answers, a meeting forwarded or handed on, a new time proposed, and the online
 //! meeting's block in the notes, in the language the window is in (the window gives them; English
-//! here, for the CLI and tests). Each is a template with `{name}`s filled in.
+//! here, for the CLI and tests). Each is a template with `{name}`s filled in. The header over the
+//! original a reply or forward quotes, and a printed message's, go in that language too.
 
 use mailcraft_model::ical::MeetingLabels;
+
+use crate::mime;
 
 /// What meeting mail says, by template.
 #[derive(Clone, Debug)]
@@ -39,10 +42,13 @@ pub struct MailWords {
     pub categories: [String; 5],
     /// A printed message's header and notes (Print, Save as PDF; issue #291).
     pub print: PrintWords,
+    /// Who sent the original under a reply or forward, to whom and when (`Von:`, `Gesendet:`…),
+    /// the date as the language writes it ([`MailWords::date`]).
+    pub quote: mime::QuoteWords,
 }
 
 /// The words a printed message has of MailCraft's own, in the window's language.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct PrintWords {
     pub from: String,
     pub to: String,
@@ -53,7 +59,73 @@ pub struct PrintWords {
     pub not_loaded: String,
     /// At the end of a message too long for the pages.
     pub cut: String,
+    /// The window's language is read from the right (Hebrew, Arabic): a printed header starts at
+    /// the right.
+    pub rtl: bool,
+    /// One of [`PRINT_WORDS`] in the window's language: what a printed event, contact, task or
+    /// list says of MailCraft's own (issue #329).
+    pub word: fn(&str) -> String,
 }
+
+/// Every word of MailCraft's own in a printed event, contact, task, list of people or tasks, or
+/// the calendar's days, in English: [`PrintWords::word`] gives each in the window's language.
+pub const PRINT_WORDS: &[&str] = &[
+    "(no title)",
+    "Accepted",
+    "All day",
+    "Anniversary",
+    "Attendees: {names}",
+    "Birthday",
+    "Business",
+    "Calendar",
+    "Categories",
+    "Company",
+    "Completed",
+    "Contacts",
+    "Declined",
+    "Deferred",
+    "Department",
+    "Due date",
+    "Email",
+    "Ends",
+    "Every day",
+    "Every month",
+    "Every week",
+    "Every year",
+    "Fax",
+    "High",
+    "IM address",
+    "Home",
+    "In progress",
+    "Job title",
+    "Location",
+    "Low",
+    "Mobile",
+    "Name",
+    "Nickname",
+    "No answer yet",
+    "Normal",
+    "Not started",
+    "Organizer: {name}",
+    "Other",
+    "Pager",
+    "Phone",
+    "Priority",
+    "Profession",
+    "Reminder",
+    "Repeats",
+    "Start date",
+    "Starts",
+    "Status",
+    "Subject",
+    "Tasks",
+    "Tentative",
+    "Waiting on someone else",
+    "Web page",
+    "{month} {year}",
+    "{n}% complete",
+    "{name} (delegated to {delegate})",
+];
 
 impl Default for PrintWords {
     fn default() -> Self {
@@ -66,6 +138,8 @@ impl Default for PrintWords {
             attachments: s("Attachments"),
             not_loaded: s("Pictures from the web weren't loaded."),
             cut: s("(The rest of the message didn't fit in this document.)"),
+            rtl: false,
+            word: same,
         }
     }
 }
@@ -105,6 +179,7 @@ impl Default for MailWords {
             date: same,
             categories: [s("Important"), s("Work"), s("Personal"), s("To do"), s("Later")],
             print: PrintWords::default(),
+            quote: mime::QuoteWords::default(),
         }
     }
 }

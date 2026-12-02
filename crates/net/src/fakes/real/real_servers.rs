@@ -524,7 +524,13 @@ fn real_calendar_by_hand_and_a_renewed_certificate() {
     }
     let old = mailcraft_smime::read_p12(&data("riley-2025.p12"), "secret").unwrap();
     let body = b"Content-Type: text/plain\r\n\r\nSent before the renewal.\r\n";
-    let cms = mailcraft_smime::encrypt(body, std::slice::from_ref(&old.chain[0]), mailcraft_smime::Cipher::Aes256Gcm, &mut rand_core::OsRng).unwrap();
+    let cms = mailcraft_smime::encrypt(
+        body,
+        std::slice::from_ref(&old.chain[0]),
+        mailcraft_smime::Cipher::Aes256Gcm,
+        &mut rand_core::UnwrapErr(getrandom::SysRng),
+    )
+    .unwrap();
     let key = mailcraft_model::MessageKey { account: "d1".into(), folder: "INBOX".into(), validity: 1, uid: 9 };
     pool.submit(Job::Decrypt { account: a, key, cms });
     let seen = until(&pool, 30, "decrypted", |e| matches!(e, Event::Decrypted { .. }));

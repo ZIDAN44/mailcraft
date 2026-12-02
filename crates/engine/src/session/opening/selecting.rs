@@ -104,6 +104,13 @@ impl Session {
         }
     }
 
+    /// Nothing selected (issue #358, the checkboxes' header): the reading pane empty, as with
+    /// several selected; the focus stays where it was, for the keys.
+    pub fn select_no_message(&mut self) {
+        self.selection.clear();
+        self.after_selecting();
+    }
+
     /// From the anchor to message row `to`: as many keys copied as rows in the range.
     fn select_to(&mut self, to: usize, add: bool) -> CmdResult {
         // No anchor (nothing was chosen yet, or it left the list): where the focus is, else here.

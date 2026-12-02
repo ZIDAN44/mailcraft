@@ -74,6 +74,8 @@ pub struct Data {
     pub home: bool,
     /// Refuse to move items (`MOVE` answers 405), as a server that moves nothing.
     pub no_moves: bool,
+    /// Calendars' colours, as the server says them (`calendar-color`, issue #337), by href.
+    pub colors: BTreeMap<String, String>,
 }
 
 /// Whether an `Authorization` value answers the fake's Digest challenge for this request.

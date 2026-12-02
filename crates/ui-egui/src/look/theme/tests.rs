@@ -1,0 +1,296 @@
+use super::*;
+
+/// Every place with solid scroll bars gets them through [`solid_scroll_bars`], which keeps
+/// MailCraft's scrolling: egui's own style turned the stretch past the ends back on (#338).
+#[test]
+fn solid_scroll_bars_keep_the_scrolling() {
+    fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let p = e.path();
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+            if p.is_dir() && name != "tests" {
+                walk(&p, out);
+            } else if name.ends_with(".rs") && name != "tests.rs" && name != "theme.rs" {
+                out.push(p);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+    assert!(files.len() > 100, "the window's code found: {}", files.len());
+    let mut set = Vec::new();
+    for f in files {
+        let text = std::fs::read_to_string(&f).unwrap_or_default();
+        for (i, line) in text.lines().enumerate() {
+            if line.contains(".scroll = ") && line.contains("ScrollStyle::") {
+                set.push(format!("{}:{}: {}", f.display(), i + 1, line.trim()));
+            }
+        }
+    }
+    assert!(set.is_empty(), "scroll styles set without theme::solid_scroll_bars:\n{}", set.join("\n"));
+}
+
+/// Text is drawn at whole pixels (a variable font's Semibold showed as its Regular when binned),
+/// a shade fuller on the light theme.
+#[test]
+fn text_is_drawn_at_whole_pixels_and_full_on_light() {
+    let ctx = egui::Context::default();
+    apply(&ctx, &Tokens::light());
+    let light = ctx.global_style().visuals.text_options;
+    assert!(!light.subpixel_binning);
+    assert_eq!(light.color_transfer_function, egui::epaint::FontColorTransferFunction::Gamma(TEXT_GAMMA));
+    apply(&ctx, &Tokens::dark());
+    let dark = ctx.global_style().visuals.text_options;
+    assert!(!dark.subpixel_binning);
+    assert_eq!(dark.color_transfer_function, egui::epaint::FontColorTransferFunction::DARK_MODE_DEFAULT);
+}
+
+/// A variable UI font's three faces share its file, each at its weight; static faces each have
+/// their own; with no Semibold face, the interface's emphasis is drawn in Bold.
+#[test]
+fn the_interface_has_a_semibold() {
+    let weight = |fonts: &FontDefinitions, name: &str| fonts.font_data.get(name).and_then(|d| d.tweak.coords.as_ref().first().map(|c| c.1));
+    let first = |fonts: &FontDefinitions, family: &str| fonts.families.get(&FontFamily::Name(family.into())).and_then(|f| f.first().cloned());
+    let variable = UiFont { regular: Some(vec![1]), weights: Some([400.0, 600.0, 700.0]), ..UiFont::default() };
+    let fonts = font_definitions(&variable, Vec::new(), None);
+    assert_eq!((weight(&fonts, "system"), weight(&fonts, "system-semibold"), weight(&fonts, "system-bold")), (Some(400.0), Some(600.0), Some(700.0)));
+    assert_eq!(first(&fonts, "semibold").as_deref(), Some("system-semibold"));
+    assert_eq!(first(&fonts, "bold").as_deref(), Some("system-bold"));
+    let faces = UiFont { regular: Some(vec![1]), semibold: Some(vec![2]), bold: Some(vec![3]), ..UiFont::default() };
+    let fonts = font_definitions(&faces, Vec::new(), None);
+    assert_eq!(weight(&fonts, "system-semibold"), None, "a static face isn't varied");
+    assert_eq!(first(&fonts, "semibold").as_deref(), Some("system-semibold"));
+    let no_semibold = UiFont::faces(Some(vec![1]), Some(vec![3]));
+    let fonts = font_definitions(&no_semibold, Vec::new(), None);
+    assert_eq!(first(&fonts, "semibold").as_deref(), Some("system-bold"), "Bold stands in");
+    assert_eq!(no_semibold.pair(), (Some(vec![1]), Some(vec![3])));
+    let with_static_bold = UiFont { bold: Some(vec![9]), ..variable.clone() };
+    assert_eq!(with_static_bold.pair(), (Some(vec![1]), Some(vec![9])), "pictures get the static Bold");
+    assert_eq!(weight(&font_definitions(&with_static_bold, Vec::new(), None), "system-bold"), Some(700.0), "the window draws the variable one");
+}
+
+/// Arabic and Hebrew from a font of their own (the interface's hasn't them, as Windows 11's
+/// Segoe UI Variable hasn't) are drawn from its Bold in the Semibold and Bold families, before
+/// its Regular: they were drawn Regular among the bold Latin letters (a heading, an unread row,
+/// a reply's labels). Latin letters keep the interface's faces, and plain text the Regular.
+#[test]
+fn arabic_and_hebrew_have_a_bold() {
+    let variable = UiFont { regular: Some(vec![1]), weights: Some([400.0, 600.0, 700.0]), ..UiFont::default() };
+    let rtl = RtlFont { regular: vec![5], bold: Some(vec![6]) };
+    let fonts = font_definitions(&variable, Vec::new(), Some(rtl));
+    let list = |family: FontFamily| fonts.families.get(&family).cloned().unwrap_or_default();
+    let at = |list: &[String], name: &str| list.iter().position(|n| n == name);
+    for (family, first) in [("bold", "system-bold"), ("semibold", "system-semibold")] {
+        let l = list(FontFamily::Name(family.into()));
+        assert_eq!(l.first().map(String::as_str), Some(first), "{l:?}");
+        assert!(at(&l, "rtl-bold").is_some_and(|b| at(&l, "rtl").is_some_and(|r| b + 1 == r)), "{family}: {l:?}");
+    }
+    assert_eq!(at(&list(FontFamily::Proportional), "rtl-bold"), None, "plain text is Regular");
+    assert_eq!(fonts.font_data.get("rtl-bold").map(|d| (*d.font).as_ref().to_vec()), Some(vec![6]));
+    // A font with no Bold: as before, its Regular.
+    let fonts = font_definitions(&variable, Vec::new(), Some(RtlFont { regular: vec![5], bold: None }));
+    assert!(!fonts.font_data.contains_key("rtl-bold") && fonts.families.values().all(|l| !l.iter().any(|n| n == "rtl-bold")));
+}
+
+/// A scroll area with more than it shows draws its bar's handle while the pointer is away
+/// from it: something says there's more.
+#[test]
+fn a_scroll_bar_shows_with_the_pointer_elsewhere() {
+    let ctx = egui::Context::default();
+    apply(&ctx, &Tokens::light());
+    let handles = |ctx: &egui::Context| {
+        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| {
+            egui::ScrollArea::vertical().auto_shrink(false).max_height(200.0).show(ui, |ui| {
+                for i in 0..40 {
+                    ui.label(format!("row {i}"));
+                }
+            });
+        });
+        out.textures_delta.clear();
+        // Filled shapes along the area's right edge, not transparent: the handle.
+        out.shapes
+            .iter()
+            .filter(|c| match &c.shape {
+                egui::Shape::Rect(r) => r.rect.min.x > 380.0 && r.fill.a() > 0,
+                _ => false,
+            })
+            .count()
+    };
+    // A few passes: egui eases the bar in.
+    let mut shown = 0;
+    for _ in 0..30 {
+        shown = handles(&ctx);
+    }
+    assert!(shown > 0, "no scroll bar drawn");
+}
+
+/// Audit S7: at rest the bar is quieter than under the pointer (at full strength always, it
+/// was the darkest line on screen).
+#[test]
+fn a_scroll_bar_at_rest_is_quiet() {
+    let ctx = egui::Context::default();
+    apply(&ctx, &Tokens::light());
+    let scroll = ctx.global_style().spacing.scroll;
+    assert!(scroll.dormant_handle_opacity > 0.0 && scroll.dormant_handle_opacity < scroll.active_handle_opacity * 0.5, "{scroll:?}");
+}
+
+/// Chinese, Japanese and Korean fallbacks sit on the main font's line; the others (Arabic and
+/// Hebrew, symbols) stay centred on it.
+#[test]
+fn chinese_japanese_and_korean_sit_on_the_line() {
+    use egui::epaint::text::FallbackAlign::{Baseline, Center};
+    let fonts = font_definitions(&UiFont::default(), vec![(vec![0], 0), (vec![0], 2)], Some(RtlFont { regular: vec![0], bold: None }));
+    let align = |name: &str| fonts.font_data.get(name).map(|d| d.tweak.fallback_align);
+    assert_eq!((align("cjk-0"), align("cjk-1")), (Some(Baseline), Some(Baseline)));
+    assert_eq!(align("rtl"), Some(Center));
+    for (i, f) in crate::craft_fonts::fallbacks().enumerate() {
+        let cjk = f.scripts.iter().any(|s| ["Jpan", "Hans", "Hang", "Kore"].contains(s));
+        assert_eq!(align(&format!("craft-{i}")), Some(if cjk { Baseline } else { Center }), "{}", f.family);
+    }
+}
+
+/// Issue #41: a pale tint on a pale page is still a box (a newsletter's light yellow blocks
+/// on light grey, as Outlook shows them); the page's own colour, or one a shade off it, isn't.
+#[test]
+fn a_pale_tint_is_a_box() {
+    let t = Tokens::light();
+    let grey = [0xf2, 0xf2, 0xf2];
+    assert_eq!(box_color(Some([0xff, 0xf8, 0xcc]), grey, &t), Some([0xff, 0xf8, 0xcc]));
+    assert_eq!(box_color(Some([0xcc, 0xe8, 0xff]), grey, &t), Some([0xcc, 0xe8, 0xff]));
+    assert_eq!(box_color(Some(grey), grey, &t), None);
+    assert_eq!(box_color(Some([0xf4, 0xf4, 0xf4]), grey, &t), None);
+    assert_eq!(box_color(Some([0xff, 0xff, 0xff]), [0xff, 0xff, 0xff], &t), None);
+}
+
+/// Issue #227: on the dark page a pale tint behind text stays (Jira's pink and green change
+/// marks were dropped with the grey boxes, the old and new values read as one), as a light
+/// blue badge did; grey and white boxes still go.
+#[test]
+fn a_pale_tint_stays_on_the_dark_page() {
+    let t = Tokens::dark();
+    let page = surface_rgb(&t);
+    for tint in [[0xff, 0xe6, 0xe6], [0xd6, 0xfb, 0xdc], [0xaa, 0xd5, 0xff], [0xff, 0xf8, 0xcc]] {
+        assert_eq!(box_color(Some(tint), page, &t), Some(tint), "{tint:x?}");
+    }
+    for grey in [[0xff, 0xff, 0xff], [0xf4, 0xf4, 0xf4], [0xf2, 0xf2, 0xf2], [0xe8, 0xe8, 0xe8], [0xf7, 0xf7, 0xf5], [0xfa, 0xfa, 0xff]] {
+        assert_eq!(box_color(Some(grey), page, &t), None, "{grey:x?}");
+    }
+    // The text on a tint kept: dark, to read on it.
+    let (text, bg) = mail_colors(None, Some([0xff, 0xe6, 0xe6]), &t, Color32::WHITE);
+    assert_eq!((text, bg), (Color32::BLACK, Some(Color32::from_rgb(0xff, 0xe6, 0xe6))));
+}
+
+/// Every theme a user can pick (issue #8): light and dark, MailCraft's teal, each named
+/// accent and colours chosen freely (the hardest: white, black, yellow, pure green, grey),
+/// with the top bar coloured and plain.
+fn every_theme() -> Vec<(String, Tokens)> {
+    let mut accents: Vec<(String, Option<[u8; 3]>)> = vec![("teal".into(), None)];
+    accents.extend(mailcraft_engine::ACCENTS.iter().map(|(n, _)| (n.to_string(), mailcraft_engine::accent_rgb(n))));
+    for hex in ["#ffffff", "#000000", "#ffff00", "#00ff00", "#808080", "#ff00ff", "#0000ff", "#7fffd4"] {
+        accents.push((hex.into(), mailcraft_engine::accent_rgb(hex)));
+    }
+    let mut out = Vec::new();
+    for dark in [false, true] {
+        for (name, a) in &accents {
+            for plain in [false, true] {
+                let which = format!("{} {name}{}", if dark { "dark" } else { "light" }, if plain { " plain bar" } else { "" });
+                out.push((which, Tokens::themed(dark, *a, plain)));
+            }
+        }
+    }
+    out
+}
+
+/// MailCraft's own teal is the theme it always had, and its dark top bar is now deep enough
+/// for white on it.
+#[test]
+fn the_default_accent_is_the_theme_as_it_was() {
+    for dark in [false, true] {
+        let (t, was) = (Tokens::themed(dark, None, false), Tokens::for_dark(dark));
+        assert_eq!(t, was);
+        assert!(contrast(rgb(t.on_bar), rgb(t.bar)) >= 4.5, "{dark}: {}", contrast(rgb(t.on_bar), rgb(t.bar)));
+    }
+}
+
+/// Issue #8: the panes, the chrome around them and the lines between them told apart, in both
+/// themes, and text that reads on every pane (WCAG: 4.5 for text, 3 for the faintest notes).
+#[test]
+fn panes_borders_and_text_stand_apart() {
+    for (which, t) in every_theme() {
+        let c = |a: Color32, b: Color32| contrast(rgb(a), rgb(b));
+        assert!(c(t.border, t.surface) >= 1.4, "{which}: border on a pane {}", c(t.border, t.surface));
+        assert!(c(t.border, t.chrome) >= 1.3, "{which}: border on the chrome {}", c(t.border, t.chrome));
+        if t.dark {
+            assert!(c(t.surface, t.chrome) >= 1.15, "dark: a pane against the folder pane {}", c(t.surface, t.chrome));
+        }
+        for under in [t.surface, t.chrome, t.bg] {
+            assert!(c(t.text, under) >= 7.0, "{which}: text {}", c(t.text, under));
+            assert!(c(t.dim, under) >= 4.5, "{which}: dim text {}", c(t.dim, under));
+            assert!(c(t.faint, under) >= 3.0, "{which}: faint text {}", c(t.faint, under));
+        }
+        // Issue #45: the label the ribbon's buttons give a command that can't be used now
+        // reads on the ribbon and the panes, and is still told apart from one that can; the
+        // classic ribbon's group captions read too.
+        let (on, off) = (crate::widgets::command_label(&t, true), crate::widgets::command_label(&t, false));
+        for under in [t.surface, t.chrome] {
+            assert!(c(off, under) >= 4.5, "{which}: a disabled label {}", c(off, under));
+            assert!(c(on, under) >= 2.0 * c(off, under), "{which}: as strong as an enabled one");
+            let caption = crate::widgets::group_caption(&t);
+            assert!(c(caption, under) >= 4.5, "{which}: a group's caption {}", c(caption, under));
+        }
+    }
+}
+
+/// The app colour and the status colours where they're drawn (gridcraft's contrast test
+/// taught this: its dark danger red and a selected heading fell short). Text on the New
+/// mail button and in links, unread times and selected rows reads (4.5); icons, flags and
+/// marks stand out (3).
+#[test]
+fn accent_and_status_colours_stand_out() {
+    for (which, t) in every_theme() {
+        let c = |a: Color32, b: Color32| contrast(rgb(a), rgb(b));
+        let mut short = Vec::new();
+        let mut need = |what: &str, a: Color32, b: Color32, min: f32| {
+            if c(a, b) < min {
+                short.push(format!("{what} {:.2} < {min}", c(a, b)));
+            }
+        };
+        need("on_accent on accent", t.on_accent, t.accent, 4.5);
+        need("on_bar on bar", t.on_bar, t.bar, 4.5);
+        for (name, under) in [("surface", t.surface), ("chrome", t.chrome), ("bg", t.bg)] {
+            // Text in the app colour is drawn on the panes, not on the window behind them.
+            if name != "bg" {
+                need(&format!("accent text on {name}"), t.accent, under, 4.5);
+            }
+            for (s, col) in [("danger", t.danger), ("flag", t.flag), ("ok", t.ok), ("warn", t.warn)] {
+                need(&format!("{s} on {name}"), col, under, 3.0);
+            }
+        }
+        for (name, under) in [("accent_soft", t.accent_soft), ("hover", t.hover), ("hover_row", t.hover_row)] {
+            need(&format!("text on {name}"), t.text, under, 7.0);
+            need(&format!("dim on {name}"), t.dim, under, 4.5);
+            need(&format!("accent on {name}"), t.accent, under, 3.0);
+        }
+        assert!(short.is_empty(), "{which}: {}", short.join("; "));
+    }
+}
+
+/// Issue #337: a calendar's colour from its server can be any, a pale yellow on the light pane
+/// or a navy on the dark one, and was to be drawn as it came. It stands out from the pane (3:1)
+/// in both themes, a colour that does already kept as it is; the tick in its box reads on it.
+#[test]
+fn a_servers_calendar_colour_stands_out_in_both_themes() {
+    let said = [[0xFF, 0xFF, 0x00], [0xFF, 0xFF, 0xFF], [0, 0, 0], [0x00, 0x00, 0x40], [0xFF, 0x29, 0x68], [0x00, 0x82, 0xC9], [0x25, 0x28, 0x2C]];
+    for dark in [false, true] {
+        let t = Tokens::for_dark(dark);
+        for c in said {
+            let shown = rgb(standing_out(color(c), t.surface));
+            assert!(contrast(shown, rgb(t.surface)) >= 3.0, "{dark} {c:?}: {shown:?}");
+            let ink = rgb(ink_on(color(shown)));
+            assert!(contrast(ink, shown) >= 3.0, "{dark} {c:?}: {ink:?} on {shown:?}");
+        }
+    }
+    // Nextcloud's blue stands out on the light pane as it is.
+    assert_eq!(rgb(standing_out(color([0x00, 0x82, 0xC9]), Tokens::for_dark(false).surface)), [0x00, 0x82, 0xC9]);
+}

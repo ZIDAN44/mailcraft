@@ -5,8 +5,8 @@ use super::*;
 
 // Where raised and lowered text start and end, and where text of a size starts (the first plus
 // its size in pixels) and ends ([`super::marks`]).
-pub(crate) use super::marks::SIZE_END;
-use super::marks::{SCRIPT_END, SIZES as SIZE_MARKS, SUB as SUB_MARK, SUP as SUP_MARK};
+use super::marks::{SCRIPT_END, SIZES as SIZE_MARKS, SUB as SUB_MARK, SUP as SUP_MARK, TYPEFACES, TYPEFACES_MAX, typeface_index};
+pub(crate) use super::marks::{SIZE_END, TYPEFACE_END};
 /// The sizes marked, in pixels.
 const SMALLEST: u16 = 9;
 const LARGEST: u16 = 96;
@@ -14,6 +14,24 @@ const LARGEST: u16 = 96;
 /// The mark that starts text of `px` pixels, held to what can be read and drawn.
 pub(crate) fn size_mark(px: u16) -> char {
     char::from_u32(SIZE_MARKS + u32::from(px.clamp(SMALLEST, LARGEST))).unwrap_or(SIZE_END)
+}
+
+/// The mark that starts text in typeface `name` (its letters, digits, spaces, `-` and `_`, at
+/// most [`crate::rich::FONT_NAME_MAX`]): its place among `faces`, the typefaces the message names
+/// as they come; none past [`TYPEFACES_MAX`] of them. [`TYPEFACE_END`] ends it (issue #323: a
+/// message's font was shown in MailCraft's own). A place, not the name: a name written before
+/// each piece of text made a long paragraph longer than a line is read as, cut in two.
+pub(crate) fn typeface_mark(name: &str, faces: &mut Vec<String>) -> Option<char> {
+    let name = crate::rich::font_name(name)?;
+    let i = match faces.iter().position(|f| *f == name) {
+        Some(i) => i,
+        None if faces.len() < TYPEFACES_MAX => {
+            faces.push(name);
+            faces.len() - 1
+        }
+        None => return None,
+    };
+    char::from_u32(TYPEFACES.checked_add(u32::try_from(i).ok()?)?)
 }
 
 /// The size a character marks, held to what [`size_mark`] writes.
@@ -70,25 +88,48 @@ fn script_tag(lower: &str) -> Option<(bool, char)> {
     rest.as_bytes().get(3).is_some_and(|b| *b == b'>' || *b == b'/' || b.is_ascii_whitespace()).then_some((closing, mark))
 }
 
-/// The spans of a line split where what's raised or lowered, or of a size, starts and ends
-/// ([`mark_scripts`], [`size_mark`]), without the marks. What's raised and left open ends with
-/// its line; a size goes on to the next (`size`, 0 for none: a long paragraph is several lines).
-pub(super) fn scripts_split(spans: Vec<Span>, size: &mut u16) -> Vec<Span> {
-    let marks = |c: char| matches!(c, SUP_MARK | SUB_MARK | SCRIPT_END | SIZE_END) || marked_size(c).is_some();
-    if *size == 0 && !spans.iter().any(|s| s.text.contains(marks)) {
+/// The spans of a line split where what's raised or lowered, of a size or in a typeface, starts
+/// and ends ([`mark_scripts`], [`size_mark`], [`typeface_marks`]), without the marks. What's
+/// raised and left open ends with its line; a size and a typeface go on to the next (`size`, 0
+/// for none, and `face`: a long paragraph is several lines). A typeface's mark is its place among
+/// `faces`.
+pub(super) fn scripts_split(spans: Vec<Span>, size: &mut u16, face: &mut Option<String>, faces: &[String]) -> Vec<Span> {
+    let marks =
+        |c: char| matches!(c, SUP_MARK | SUB_MARK | SCRIPT_END | SIZE_END | TYPEFACE_END) || marked_size(c).is_some() || typeface_index(c).is_some();
+    if *size == 0 && face.is_none() && !spans.iter().any(|s| s.text.contains(marks)) {
         return spans;
     }
     let mut out: Vec<Span> = Vec::with_capacity(spans.len() + 4);
     let mut rise = Rise::Normal;
     for sp in spans {
         let mut part = String::new();
-        let stamped = |text: String, rise: Rise, size: u16| Span { text, rise, size: (size > 0).then_some(size), ..sp.clone() };
+        let stamped = |text: String, rise: Rise, size: u16, face: &Option<String>| Span {
+            text,
+            rise,
+            size: (size > 0).then_some(size),
+            font: face.clone(),
+            ..sp.clone()
+        };
         for c in sp.text.chars() {
+            if let Some(i) = typeface_index(c) {
+                if !part.is_empty() {
+                    out.push(stamped(std::mem::take(&mut part), rise, *size, face));
+                }
+                *face = faces.get(i).cloned();
+                continue;
+            }
             let (next_rise, next_size) = match c {
                 SUP_MARK => (Rise::Sup, *size),
                 SUB_MARK => (Rise::Sub, *size),
                 SCRIPT_END => (Rise::Normal, *size),
                 SIZE_END => (rise, 0),
+                TYPEFACE_END => {
+                    if !part.is_empty() {
+                        out.push(stamped(std::mem::take(&mut part), rise, *size, face));
+                    }
+                    *face = None;
+                    continue;
+                }
                 c => match marked_size(c) {
                     Some(px) => (rise, px),
                     None => {
@@ -98,13 +139,13 @@ pub(super) fn scripts_split(spans: Vec<Span>, size: &mut u16) -> Vec<Span> {
                 },
             };
             if !part.is_empty() {
-                out.push(stamped(std::mem::take(&mut part), rise, *size));
+                out.push(stamped(std::mem::take(&mut part), rise, *size, face));
             }
             rise = next_rise;
             *size = next_size;
         }
         if !part.is_empty() || sp.image.is_some() {
-            out.push(stamped(part, rise, *size));
+            out.push(stamped(part, rise, *size, face));
         }
     }
     out

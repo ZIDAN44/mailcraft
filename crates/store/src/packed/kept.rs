@@ -261,7 +261,7 @@ impl Tables<'_> {
         let Some(v) = self.files.remove(key).map_err(disk)?.map(|g| g.value().to_vec()) else { return Ok(None) };
         let Some(len) = pieced_len(&v) else { return Ok(Some(v)) };
         let mut out = Vec::with_capacity(usize::try_from(len).unwrap_or(0).min(RESERVE_MAX));
-        for (_, piece) in self.pieces.extract_from_if((key, 0)..=(key, u32::MAX), |_, _| true).map_err(disk)?.flatten() {
+        for (_, piece) in self.pieces.extract_if((key, 0)..=(key, u32::MAX), |_, _| true).map_err(disk)?.flatten() {
             out.extend_from_slice(piece.value());
         }
         Ok(Some(out))

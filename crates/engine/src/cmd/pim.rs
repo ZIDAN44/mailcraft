@@ -2,7 +2,13 @@
 
 use super::*;
 
-use crate::session::pim::MAX_SECONDS;
+use crate::session::pim::{Edge, MAX_SECONDS};
+
+mod card;
+mod event;
+pub(super) use card::card_from;
+use card::picture_kept;
+pub(super) use event::event_from;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
@@ -89,6 +95,21 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
         })
         .params(r#"{"attendees": "a@x, Name <b@y>", "start": "YYYY-MM-DDTHH:MM" (from then on), "minutes": number, "account"?: string, "uid"?: string (the meeting being moved: its own time isn't taken)}"#),
+        // Issue #293: the rooms and equipment the account's server lists, to invite as guests.
+        CommandSpec::new("event.rooms", "Rooms", "Calendar › Event", |s, v| {
+            let account = account_param(s, v)?;
+            if !s.lists_rooms(&account) {
+                return Err(CmdError::Disabled("this account's server lists no rooms".into()));
+            }
+            s.want_rooms(&account);
+            let listed = |rooms: &[mailcraft_model::pim::rooms::Room]| serde_json::to_value(rooms).unwrap_or_default();
+            Ok(match s.rooms_of(&account) {
+                crate::RoomsState::Asking => json!({"account": account, "asking": true}),
+                crate::RoomsState::Known(rooms) => json!({"account": account, "rooms": listed(rooms)}),
+                crate::RoomsState::Failed(why) => json!({"account": account, "error": why}),
+            })
+        })
+        .params(r#"{"account"?: string} (asks its server; call again for what came; a room's address invited in "attendees" goes as a room)"#),
         CommandSpec::new("calendar.freeLength", "Meeting length", "Calendar › Home", |s, v| {
             let m = p::u64(v, "minutes").filter(|m| (15..=1440).contains(m)).ok_or_else(|| CmdError::Params("`minutes` is 15 to 1440".into()))?;
             s.prefs.free_time_minutes = u16::try_from(m).unwrap_or(30);
@@ -202,18 +223,24 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let uid = p::req_str(v, "uid")?.to_string();
             let by = p::i64(v, "by").ok_or_else(|| CmdError::Params("`by` is how many seconds later (or earlier, below 0) it goes".into()))?;
             let occurrence = p::i64(v, "occurrence").filter(|_| repeats(s, &uid));
+            // Its start or end alone, its edge dragged (issue #318).
+            // Anything else named is refused, not taken for the whole event.
+            let edge = match v.get("edge").filter(|e| !e.is_null()) {
+                Some(name) => Some(name.as_str().and_then(Edge::named).ok_or_else(|| CmdError::Params("`edge` is \"start\" or \"end\"".into()))?),
+                None => None,
+            };
             if let Some(at) = occurrence {
                 let before = s.occurrence_event(&uid, at).map(|e| e.sequence).ok_or_else(|| CmdError::Params(format!("no occurrence of `{uid}` at {at}")))?;
-                let r = s.move_event(&uid, by, occurrence)?;
+                let r = s.move_event(&uid, by, occurrence, edge)?;
                 tell_of_occurrence(s, &uid, at, before)?;
                 return Ok(r);
             }
             let before = s.find_event(&uid).map(|(_, e)| e.event.sequence).ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
-            let r = s.move_event(&uid, by, None)?;
+            let r = s.move_event(&uid, by, None, edge)?;
             tell_of_change(s, &uid, before)?;
             Ok(r)
         })
-        .params(r#"{"uid": string, "by": seconds later (below 0: earlier; an all-day event by whole days), "occurrence"?: unix seconds (that occurrence of a series alone; a series moves only so)} (not a meeting someone else organized)"#)
+        .params(r#"{"uid": string, "by": seconds later (below 0: earlier; an all-day event by whole days), "occurrence"?: unix seconds (that occurrence of a series alone; a series moves only so), "edge"?: "start"|"end" (that end alone moves: the event made longer or shorter)} (not a meeting someone else organized)"#)
         .asks_when(mails_guests),
         CommandSpec::new("event.delete", "Delete event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
@@ -243,9 +270,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 // The whole meeting waits for its item to be deleted; one occurrence, for the
                 // series to be stored without it.
                 let href = if e.recurrence_id.is_some() { String::new() } else { href };
-                // Graph's copy can't leave one occurrence out (the series is stored without
-                // exceptions), so Graph tells nobody of it: MailCraft does.
-                let route = if route == crate::Route::Server && e.recurrence_id.is_some() { crate::Route::Now } else { route };
+                // Graph deletes one occurrence as the whole meeting, and tells the guests itself.
                 s.tell_guests(&account, &e, "CANCEL", route, &href)?;
             }
             Ok(r)
@@ -355,7 +380,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .key("Mod+Shift+B")
         .params(r#"{"query"?: string, "source"?: "all" | "people" | "book:<account>:<book id>" (default: the one it opens with)}"#),
-        CommandSpec::new("contact.searchDirectory", "Search the directory", "Message › Names › Address Book", |s, v| {
+        CommandSpec::new("contact.searchDirectory", "Search the directory", "Message › Names › Address book", |s, v| {
             let q = p::req_str(v, "query")?;
             s.look_up_directory(q, true);
             let people = s.directory_people(q);
@@ -367,17 +392,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .when(|s| s.directory_accounts().is_empty().then_some("the organisation directory is searched through an Exchange account"))
         .params(r#"{"query": string}"#),
-        CommandSpec::new("contact.allowDirectory", "Allow searching the directory", "Message › Names › Address Book", |s, v| {
+        CommandSpec::new("contact.allowDirectory", "Allow searching the directory", "Message › Names › Address book", |s, v| {
             s.allow_directory(p::str(v, "account"))
         })
         .params(r#"{"account"?: string (default: each Exchange Online account waiting for permission)}"#)
         .asks(),
-        CommandSpec::new("contact.refreshDirectory", "Refresh address books", "Message › Names › Address Book", |s, _| s.refresh_directory())
+        CommandSpec::new("contact.refreshDirectory", "Refresh address books", "Message › Names › Address book", |s, _| s.refresh_directory())
             .when(|s| {
                 (!s.accounts.iter().any(|a| a.config.ews.is_some() || a.config.graph.is_some()))
                     .then_some("address books are refreshed from an Exchange account")
             }),
-        CommandSpec::new("contact.defaultBook", "Address book to open with", "Message › Names › Address Book", |s, v| {
+        CommandSpec::new("contact.defaultBook", "Address book to open with", "Message › Names › Address book", |s, v| {
             let source = p::req_str(v, "source")?.trim().to_string();
             if source != "all" && source != "people" && !s.address_books().iter().any(|(b, _, _)| *b == source) {
                 return Err(CmdError::Params(format!("no address book `{source}`")));
@@ -387,15 +412,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }).setting("address_book")
         .params(r#"{"source": "all" | "people" | "book:<account>:<book id>"}"#),
         CommandSpec::new("contact.create", "New contact", "People › New contact", |s, v| {
+            picture_kept(s, p::str(v, "account"), None, v)?;
             let c = card_from(v, mailcraft_model::vcard::Card::default())?;
             s.create_card(p::str(v, "account"), c)
         })
         .params(
-            r#"{"name": string, "emails"?: [string] | "a, b", "phones"?: [string | {"value": string, "kind"?: "work"|"home"|"cell"|"fax"|"pager"}], "addresses"?: [{"kind"?: "work"|"home", "street"?, "city"?, "region"?, "postcode"?, "country"?}], "birthday"?: "YYYY-MM-DD" | "", "org"?: string, "title"?: string, "note"?: string, "account"?: string}"#,
+            r#"{"name": string, "prefix"?: string, "given"?: string, "middle"?: string, "family"?: string, "suffix"?: string, "nickname"?: string, "emails"?: [string] | "a, b", "phones"?: [string | {"value": string, "kind"?: "work"|"home"|"cell"|"fax"|"pager"}], "addresses"?: [{"kind"?: "work"|"home", "street"?, "city"?, "region"?, "postcode"?, "country"?}], "webPages"?: [string | {"value": string, "kind"?: "work"|"home"}], "ims"?: [string | {"value": string, "kind"?: "work"|"home"}], "birthday"?: "YYYY-MM-DD" | "", "anniversary"?: "YYYY-MM-DD" | "", "org"?: string, "department"?: string, "title"?: string, "profession"?: string, "categories"?: [string] | "a, b", "note"?: string, "photo"?: "data:image/png;base64,…" | "", "account"?: string}"#,
         ),
         CommandSpec::new("contact.update", "Edit contact", "People › Contact", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             let current = s.find_person(&uid).map(|x| x.card.clone()).ok_or_else(|| CmdError::Params(format!("no contact `{uid}`")))?;
+            picture_kept(s, None, Some(&uid), v)?;
             let c = card_from(v, current)?;
             s.update_card(&uid, |x| *x = c)
         })
@@ -474,229 +501,6 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"uid": string, "index": number (its place among the note's files), "path": string, "open"?: bool (saved to be opened by another app: never a file that runs code)}"#)
             .asks(),
     ]
-}
-
-/// An event from command params, starting from `e` (what's not given stays).
-pub(super) fn event_from(s: &Session, v: &Value, mut e: mailcraft_model::ical::CalEvent) -> Result<mailcraft_model::ical::CalEvent, CmdError> {
-    let when = |k: &str| -> Result<Option<(i64, bool)>, CmdError> {
-        match p::str(v, k) {
-            Some(x) => {
-                parse_local(x, &s.clock).map(Some).ok_or_else(|| CmdError::Params(format!("`{x}` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)")))
-            }
-            // Unix seconds, within the years a date written out can name (sums with one past
-            // them overflowed: a panic in a debug build, a time long past in a release one).
-            None => match v.get(k).and_then(Value::as_i64) {
-                Some(n) if !(-MAX_SECONDS..MAX_SECONDS).contains(&n) => Err(CmdError::Params(format!("`{k}`: {n} is no time a calendar has"))),
-                n => Ok(n.map(|n| (n, false))),
-            },
-        }
-    };
-    let length = e.end.saturating_sub(e.start);
-    if let Some((t, all_day)) = when("start")? {
-        e.start = t;
-        e.all_day = p::bool(v, "allDay").unwrap_or(all_day);
-        // Moved, it keeps its length (a half-hour meeting became an hour long); a new one, with
-        // none yet, is an hour long, or a day.
-        let length = if e.all_day {
-            length.max(86_400)
-        } else if length > 0 {
-            length
-        } else {
-            3600
-        };
-        e.end = t.saturating_add(length);
-    } else if let Some(a) = p::bool(v, "allDay") {
-        e.all_day = a;
-    }
-    if let Some((t, all_day)) = when("end")? {
-        // An all-day end date is the last day shown: the event ends the day after.
-        e.end = if all_day && e.all_day { t.saturating_add(86_400) } else { t };
-    }
-    if e.all_day {
-        // Times kept in the calendar's file are whatever it holds: none overflows here.
-        e.start = e.start.saturating_sub(e.start.rem_euclid(86_400));
-        e.end = e.end.saturating_sub(e.end.rem_euclid(86_400)).max(e.start.saturating_add(86_400));
-    } else if e.tzid.is_empty()
-        && let Some(zone) = s.clock.zone.and_then(|z| z.name())
-    {
-        // In the user's zone: it repeats at the same time of day there, summer or winter.
-        e.tzid = zone.to_string();
-    }
-    for (k, field) in [("summary", &mut e.summary), ("location", &mut e.location), ("description", &mut e.description)] {
-        if let Some(x) = p::str(v, k) {
-            *field = x.chars().take(10_000).collect();
-        }
-    }
-    if let Some(list) = p::str(v, "attendees") {
-        let people = mailcraft_model::addr::parse_list(list).map_err(|bad| CmdError::Params(format!("not an email address: {bad}")))?;
-        let before = std::mem::take(&mut e.attendees);
-        e.attendees = people
-            .into_iter()
-            .take(200)
-            .map(|a| {
-                let known = before.iter().find(|b| b.email.eq_ignore_ascii_case(&a.email));
-                mailcraft_model::ical::Attendee {
-                    partstat: known.map_or_else(|| "NEEDS-ACTION".to_string(), |k| k.partstat.clone()),
-                    rsvp: known.is_none_or(|k| k.rsvp),
-                    email: a.email,
-                    name: a.name,
-                    ..Default::default()
-                }
-            })
-            .collect();
-    }
-    if let Some(list) = categories_param(v) {
-        e.categories = list;
-    }
-    // Its reminder: minutes before it starts, or none.
-    match v.get("reminder") {
-        Some(Value::Null) => mailcraft_model::ical::set_reminder(&mut e, None),
-        Some(Value::String(x)) if matches!(x.trim(), "" | "none") => mailcraft_model::ical::set_reminder(&mut e, None),
-        Some(x) => match x.as_i64().or_else(|| x.as_str().and_then(|t| t.trim().parse().ok())) {
-            // The same as it has: left as it is (written again, it moved in the event's lines,
-            // and an event saved unchanged was a change, issue #102).
-            Some(m) if mailcraft_model::ical::reminder_minutes(&e) == Some(m) => {}
-            Some(m) if (0..=mailcraft_model::ical::REMINDER_MAX_MINUTES).contains(&m) => mailcraft_model::ical::set_reminder(&mut e, Some(m)),
-            _ => return Err(CmdError::Params("`reminder` is minutes before it starts (0 to four weeks) or none".into())),
-        },
-        None => {}
-    }
-    // Its reminders, each (issue #224: Google's "an hour before and 2 minutes before"), in place
-    // of the one `reminder` sets: kept as they are when they're the ones it has.
-    if let Some(x) = v.get("reminders") {
-        let wrong = || {
-            CmdError::Params(format!(
-                "`reminders` is a list of at most {} times, minutes before it starts (0 to four weeks)",
-                mailcraft_model::ical::REMINDERS_MAX
-            ))
-        };
-        let list = x.as_array().filter(|l| l.len() <= mailcraft_model::ical::REMINDERS_MAX).ok_or_else(wrong)?;
-        let minutes = list
-            .iter()
-            .map(|m| m.as_i64().filter(|m| (0..=mailcraft_model::ical::REMINDER_MAX_MINUTES).contains(m)).ok_or_else(wrong))
-            .collect::<Result<Vec<i64>, CmdError>>()?;
-        mailcraft_model::ical::set_reminders(&mut e, &minutes);
-    }
-    // Private, and how it shows its time (issue #32): a classification set elsewhere stays
-    // unless one is asked for.
-    if let Some(x) = p::str(v, "privacy") {
-        let privacy =
-            mailcraft_model::ical::Privacy::from_code(x).ok_or_else(|| CmdError::Params(format!("`{x}` is not public, private or confidential")))?;
-        mailcraft_model::ical::set_privacy(&mut e, privacy);
-    }
-    if let Some(x) = p::str(v, "showAs") {
-        let show = mailcraft_model::ical::ShowAs::from_code(x)
-            .ok_or_else(|| CmdError::Params(format!("`{x}` is not free, workingElsewhere, tentative, busy or oof")))?;
-        mailcraft_model::ical::set_show_as(&mut e, show);
-    }
-    match repeat_param(v)? {
-        // No repeat: none of a file's added dates either.
-        Some(None) => (e.rrule, e.rdates) = (None, Vec::new()),
-        Some(rule) => {
-            e.rrule = rule;
-            // A last day (the form's "Until"): the end of that day where the event is (issue #103).
-            mailcraft_model::ical::until_where_it_is(&mut e);
-        }
-        None => {}
-    }
-    super::meetings::apply(s, v, &mut e)?;
-    Ok(e)
-}
-
-/// A card from command params, starting from `c`.
-pub(super) fn card_from(v: &Value, mut c: mailcraft_model::vcard::Card) -> Result<mailcraft_model::vcard::Card, CmdError> {
-    let list = |k: &str| -> Option<Vec<String>> {
-        match v.get(k)? {
-            Value::String(s) => Some(s.split([',', ';', '\n']).map(str::trim).filter(|x| !x.is_empty()).map(str::to_string).collect()),
-            Value::Array(a) => Some(a.iter().filter_map(Value::as_str).map(str::trim).filter(|x| !x.is_empty()).map(str::to_string).collect()),
-            _ => None,
-        }
-    };
-    // The name as shown, sent back unchanged (the contact form always sends it), keeps its parts.
-    if let Some(n) = p::str(v, "name")
-        && n.trim() != c.display()
-    {
-        c.name = n.trim().chars().take(300).collect();
-        c.given.clear();
-        c.family.clear();
-        c.name_rest.clear();
-    }
-    use mailcraft_model::vcard::{PostalAddress, Typed};
-    // A list of values, each a string or {"value", "kind"} (a phone's kind: work, home, cell,
-    // fax, pager, or none).
-    let typed = |k: &str| -> Option<Vec<Typed>> {
-        match v.get(k)? {
-            Value::Array(a) => Some(
-                a.iter()
-                    .filter_map(|x| match x {
-                        Value::String(s) => Some(Typed { value: s.trim().to_string(), kind: String::new() }),
-                        Value::Object(_) => Some(Typed {
-                            value: p::str(x, "value").or_else(|| p::str(x, "number")).unwrap_or_default().trim().to_string(),
-                            kind: p::str(x, "kind").unwrap_or_default().trim().to_ascii_lowercase(),
-                        }),
-                        _ => None,
-                    })
-                    .filter(|t| !t.value.is_empty())
-                    .map(|mut t| {
-                        t.value = t.value.chars().take(300).collect();
-                        t.kind = t.kind.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(20).collect();
-                        t
-                    })
-                    .collect(),
-            ),
-            Value::String(_) => list(k).map(|l| l.into_iter().map(|value| Typed { value, kind: String::new() }).collect()),
-            _ => None,
-        }
-    };
-    if let Some(e) = typed("emails") {
-        // Given as text (the contact form's), an address keeps the kind it had.
-        let bare = matches!(v.get("emails"), Some(Value::String(_)))
-            || v.get("emails").and_then(Value::as_array).is_some_and(|a| a.iter().all(Value::is_string));
-        let had = std::mem::take(&mut c.emails);
-        c.emails = e
-            .into_iter()
-            .take(20)
-            .map(|mut t| {
-                if bare && let Some(old) = had.iter().find(|o| o.value == t.value) {
-                    t.kind.clone_from(&old.kind);
-                }
-                t
-            })
-            .collect();
-    }
-    if let Some(ph) = typed("phones") {
-        c.phones = ph.into_iter().take(20).collect();
-    }
-    if let Some(list) = v.get("addresses").and_then(Value::as_array) {
-        let field = |a: &Value, k: &str| p::str(a, k).unwrap_or_default().trim().chars().take(500).collect::<String>();
-        c.addresses = list
-            .iter()
-            .filter(|a| a.is_object())
-            .map(|a| PostalAddress {
-                kind: field(a, "kind").to_ascii_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect(),
-                street: field(a, "street"),
-                city: field(a, "city"),
-                region: field(a, "region"),
-                postcode: field(a, "postcode"),
-                country: field(a, "country"),
-            })
-            .filter(|a| !a.is_empty())
-            .take(10)
-            .collect();
-    }
-    if let Some(b) = p::str(v, "birthday") {
-        c.birthday = if b.trim().is_empty() {
-            String::new()
-        } else {
-            mailcraft_model::vcard::birthday_of(b).ok_or_else(|| CmdError::Params(format!("`{b}` is not a date (YYYY-MM-DD)")))?
-        };
-    }
-    for (k, field) in [("org", &mut c.org), ("title", &mut c.title), ("note", &mut c.note)] {
-        if let Some(x) = p::str(v, k) {
-            *field = x.chars().take(10_000).collect();
-        }
-    }
-    Ok(c)
 }
 
 /// The user organizes this event and it has guests to tell.

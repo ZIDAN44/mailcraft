@@ -1,12 +1,32 @@
 //! An event moved to another time or day, as it's dragged in the calendar (issue #192): all of
 //! it, as long as it was. One that repeats moves the occurrence dragged, on its own, as Outlook
 //! does (issue #241): the series moved for one occurrence went wrong on its days (Monday's moved
-//! to Tuesday, the rule still said Mondays).
+//! to Tuesday, the rule still said Mondays). Its start or its end moves alone as its edge is
+//! dragged (issue #318), making it longer or shorter.
 
 use super::*;
 
 /// Furthest an event is moved at once: ten years.
 const MOVE_MOST: i64 = 10 * 366 * 86_400;
+
+/// The end of an event that a drag of its edge moves alone (issue #318): its start (a box's top,
+/// or its left in the Schedule view) or its end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edge {
+    Start,
+    End,
+}
+
+impl Edge {
+    /// The edge a command names: `start` or `end`.
+    pub fn named(name: &str) -> Option<Edge> {
+        match name {
+            "start" => Some(Edge::Start),
+            "end" => Some(Edge::End),
+            _ => None,
+        }
+    }
+}
 
 impl Session {
     /// Why the event `uid` can't be moved, if it can't: one that repeats, one in a calendar that
@@ -55,7 +75,9 @@ impl Session {
 
     /// Move the event `uid` by `by` seconds, all of it: an all-day one by whole days. With
     /// `occurrence`, that occurrence of a repeating event alone (issue #241), from where it is now.
-    pub fn move_event(&mut self, uid: &str, by: i64, occurrence: Option<i64>) -> CmdResult {
+    /// With `edge`, that end of it alone (issue #318): it's made longer or shorter, its start kept
+    /// before its end.
+    pub fn move_event(&mut self, uid: &str, by: i64, occurrence: Option<i64>, edge: Option<Edge>) -> CmdResult {
         if let Some(why) = self.why_not_movable_at(uid, occurrence) {
             return Err(CmdError::Params(why.into()));
         }
@@ -66,9 +88,27 @@ impl Session {
         if all_day && by % 86_400 != 0 {
             return Err(CmdError::Params("an all-day event is moved by whole days".into()));
         }
+        if let Some(edge) = edge {
+            let now = match occurrence {
+                Some(at) => self.occurrence_event(uid, at),
+                None => self.find_event(uid).map(|(_, e)| e.event.clone()),
+            };
+            let (start, end) = now.map(|e| (e.start, e.end)).ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
+            let (start, end) = match edge {
+                Edge::Start => (start.saturating_add(by), end),
+                Edge::End => (start, end.saturating_add(by)),
+            };
+            if end <= start {
+                return Err(CmdError::Params("an event's start stays before its end".into()));
+            }
+        }
         let shift = |e: &mut CalEvent| {
-            e.start = e.start.saturating_add(by);
-            e.end = e.end.saturating_add(by);
+            if edge != Some(Edge::End) {
+                e.start = e.start.saturating_add(by);
+            }
+            if edge != Some(Edge::Start) {
+                e.end = e.end.saturating_add(by);
+            }
         };
         match occurrence {
             Some(at) => self.update_occurrence(uid, at, shift),

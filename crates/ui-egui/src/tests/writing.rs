@@ -8,12 +8,15 @@ mod chips;
 mod files;
 mod fonts;
 mod form;
+mod mentions;
 mod names;
 mod quote;
+mod saved;
 mod sending;
 mod signatures;
 mod suggest;
 mod tables;
+mod templates;
 mod undo_send;
 
 #[test]
@@ -175,7 +178,7 @@ fn a_refused_dialog_submit_is_said() {
     assert_eq!(a.session.notices.len(), before + 2, "{:?}", a.session.notices);
     assert!(a.session.notices.last().is_some_and(|n| n.error));
     // A dialog with its own error line keeps showing it there, and only there.
-    a.ui.dialog = Some(Dialog::rule_from("zoe@studio.example"));
+    a.ui.dialog = Some(Dialog::rule_from("zoe@studio.example", None));
     a.act(crate::Action::Submit("rules.set", json!({"rules": "not a list"})));
     assert_eq!(a.session.notices.len(), before + 2, "{:?}", a.session.notices);
     let Some(Dialog::EditRule(f)) = &a.ui.dialog else { panic!("no dialog") };
@@ -409,38 +412,27 @@ fn closing_while_minimized_still_asks() {
     assert!(matches!(a.ui.dialog, Some(Dialog::SaveOnClose(1))));
 }
 
-/// macOS quits through `terminate:` rather than closing the window: a close nothing holds open
-/// is taken over (once, the window kept for the quit), one a question holds open isn't, and a
-/// frame with no close leaves the quit alone. Elsewhere `quit` says no and eframe closes.
+/// macOS quits through `terminate:` rather than closing the window (craft-quit's
+/// `on_close_request`, after `logic`), unless the close was cancelled in that frame. That's
+/// MailCraft's part: with nothing being written its `logic` lets a close through, and with a
+/// message being written it holds the window (`CancelClose`) for the question, so the quit waits
+/// for the answer.
 #[test]
-fn a_close_becomes_the_platform_quit_unless_something_asks() {
+fn a_close_is_held_for_the_question_before_the_platform_quit() {
     let ctx = egui::Context::default();
-    // Nothing being written: the quit runs, and the window waits for it.
+    let cancelled =
+        |out: &egui::LogicOutput| out.viewport_commands.get(&egui::ViewportId::ROOT).is_some_and(|c| c.contains(&egui::ViewportCommand::CancelClose));
+    // Nothing being written: nothing holds the close.
     let (mut a, _) = app("quit-takes-over");
-    let quits = std::cell::Cell::new(0);
-    let mut out = ctx.run_logic(&close_input(), |ctx| {
-        a.logic(ctx);
-        assert!(MailApp::quit_instead_of_close(ctx, || {
-            quits.set(quits.get() + 1);
-            true
-        }));
-    });
-    assert_eq!(quits.get(), 1);
-    assert!(out.viewport_commands.remove(&egui::ViewportId::ROOT).unwrap_or_default().contains(&egui::ViewportCommand::CancelClose));
-    // A platform without a quit of its own: nothing taken over, eframe closes.
-    let out = ctx.run_logic(&close_input(), |ctx| assert!(!MailApp::quit_instead_of_close(ctx, || false)));
-    assert!(out.viewport_commands.get(&egui::ViewportId::ROOT).is_none_or(|c| !c.contains(&egui::ViewportCommand::CancelClose)));
-    // No close asked for: no quit.
-    let _ = ctx.run_logic(&RawInput::default(), |ctx| assert!(!MailApp::quit_instead_of_close(ctx, || panic!("no close, no quit"))));
-    // A message being written: the question holds the window, and the quit waits for the answer.
+    let out = ctx.run_logic(&close_input(), |ctx| a.logic(ctx));
+    assert!(!cancelled(&out), "nothing asks, so a close (or the Mac's quit) goes ahead");
+    // A message being written: the question holds the window.
     frame(&ctx, &mut a, vec![]);
     a.run("mail.new", json!({}));
     a.run("compose.update", json!({"subject": "Not lost to Cmd+Q"}));
     frame(&ctx, &mut a, vec![]);
-    let _ = ctx.run_logic(&RawInput { time: Some(50.0), ..close_input() }, |ctx| {
-        a.logic(ctx);
-        assert!(!MailApp::quit_instead_of_close(ctx, || panic!("asked first")));
-    });
+    let out = ctx.run_logic(&RawInput { time: Some(50.0), ..close_input() }, |ctx| a.logic(ctx));
+    assert!(cancelled(&out), "held for the question, so the quit doesn't run");
     assert!(matches!(a.ui.dialog, Some(Dialog::SaveOnClose(1))));
 }
 

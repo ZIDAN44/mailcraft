@@ -63,7 +63,7 @@ pub(super) fn rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
         PatternFreq::Yearly => "years",
     };
     form_row(ui, t, true, None, "Repeats every", |ui| {
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
             ui.add(egui::DragValue::new(&mut p.interval).range(1..=PATTERN_MAX)).accessible_name(tl!("Repeats every"));
             ui.label(crate::i18n::tc("interval", unit));
         });
@@ -71,7 +71,7 @@ pub(super) fn rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
     match p.freq {
         PatternFreq::Daily => {}
         PatternFreq::Weekly => form_row(ui, t, true, None, "On these days", |ui| {
-            ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                 let start = dates::weekday_index(day);
                 for (i, name) in (0u32..).zip(dates::WEEKDAYS) {
                     // None picked: the start's.
@@ -117,7 +117,7 @@ pub(super) fn rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
                 p.nth = None;
             }
             form_row(ui, t, true, None, "Which day", |ui| {
-                ui.allocate_ui_with_layout(vec2(300.0, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.allocate_ui_with_layout(vec2(300.0, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                     let r = egui::ComboBox::from_id_salt("event-repeat-day")
                         .width(294.0)
                         .selected_text(label(p.nth))
@@ -136,7 +136,7 @@ pub(super) fn rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
     // When it ends: a list, and the count or the last day beside it, on one line (the form stays
     // short enough to keep its buttons in view).
     form_row(ui, t, true, None, "Series ends", |ui| {
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
             // A month on, as a first guess.
             if until_text.trim().is_empty() {
                 *until_text = dates::day_string(day.saturating_add(30));

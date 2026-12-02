@@ -31,7 +31,7 @@ impl Compose {
         let cards = self.cards(code);
         let used = mime::rich::pictures(&self.body, &styles);
         let pictures: Vec<mime::InlinePicture> = self.inline.iter().filter(|p| used.contains(&p.cid)).cloned().collect();
-        if self.plain || (cards.is_empty() && styles.is_plain() && pictures.is_empty() && self.font.is_none() && self.size.is_none()) {
+        if self.plain || (!self.html && cards.is_empty() && styles.is_plain() && pictures.is_empty() && self.font.is_none() && self.size.is_none()) {
             return (text, None, Vec::new());
         }
         if cards.is_empty() {
@@ -83,7 +83,9 @@ impl Compose {
             let end = start + self.signature.chars().count();
             let (code_html, pictures) = mime::signature_code_parts(code, &self.signature_code_tag());
             let code = format!("<div class=\"{}\">{code_html}</div>", mime::SIGNATURE_CLASS);
-            cards.push(Card { range: start + "-- ".len()..end, code, pictures, own_lines: false });
+            // After its `-- ` (the line's break goes with the code), when it has one (#354).
+            let line = if self.signature_line() > 0 { "-- ".len() } else { 0 };
+            cards.push(Card { range: start + line..end, code, pictures, own_lines: false });
         }
         cards.sort_by_key(|c| c.range.start);
         // Never one over another.

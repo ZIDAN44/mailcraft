@@ -14,6 +14,7 @@ pub(crate) mod organisation;
 pub(crate) mod start;
 pub(crate) mod state_writer;
 pub(crate) mod tray;
+pub(crate) mod ui_font;
 pub(super) mod video;
 pub(crate) mod video_frames;
 pub(crate) mod window_frame;
@@ -49,6 +50,8 @@ pub(crate) struct Desktop {
     pub(crate) updater: Option<self_update::Updater>,
     /// The desktop's light or dark preference where winit doesn't report one (`appearance.rs`).
     pub(crate) dark: appearance::SystemDark,
+    /// The text size and interface font the system asks for (`text_size.rs`, issue #306).
+    pub(crate) text: text_size::SystemText,
     /// The folder of the last file picked or saved: the next file dialog opens there (attaching
     /// several files from one folder, saving attachments beside each other), as figcraft's do.
     pub(crate) last_dir: Option<PathBuf>,
@@ -137,6 +140,14 @@ impl Services for Desktop {
     fn system_dark(&self) -> Option<bool> {
         self.dark.get()
     }
+    fn text_scale(&self) -> f32 {
+        #[cfg(windows)]
+        self.text.read_windows();
+        self.text.scale()
+    }
+    fn take_ui_font(&mut self) -> Option<mailcraft_ui_egui::theme::UiFont> {
+        self.text.take_font()
+    }
     fn pick_files(&mut self) -> Vec<PathBuf> {
         let files = Self::modal(|| self.dialog(&words("Attach files")).pick_files()).unwrap_or_default();
         self.used(files.first(), false);
@@ -153,6 +164,12 @@ impl Services for Desktop {
     }
     fn open_path(&mut self, path: &Path) -> Result<(), String> {
         shell_open(path.as_os_str())
+    }
+    fn paper(&mut self) -> Option<mailcraft_engine::Paper> {
+        Some(crate::platform::paper::paper())
+    }
+    fn print_pdf(&mut self, path: &Path, title: &str, quick: bool) -> Result<mailcraft_ui_egui::Printed, String> {
+        crate::platform::printing::print_pdf(path, title, quick, shell_open)
     }
     fn update_state(&mut self) -> mailcraft_ui_egui::UpdateState {
         self.updater.as_ref().map(self_update::Updater::state).unwrap_or_default()
@@ -274,27 +291,8 @@ impl Services for Desktop {
         }
         fonts::first_readable(candidates)
     }
-    fn rtl_font(&mut self) -> Option<Vec<u8>> {
-        // Fonts with both Arabic and Hebrew first.
-        let candidates: Vec<PathBuf> = if cfg!(target_os = "windows") {
-            let fonts = windows_fonts_dir();
-            vec![fonts.join("tahoma.ttf"), fonts.join("arial.ttf")]
-        } else if cfg!(target_os = "macos") {
-            ["/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf", "/System/Library/Fonts/Supplemental/Tahoma.ttf"]
-                .map(PathBuf::from)
-                .into()
-        } else {
-            [
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-                "/usr/share/fonts/TTF/DejaVuSans.ttf",
-                "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
-                "/usr/share/fonts/noto/NotoSansArabic-Regular.ttf",
-            ]
-            .map(PathBuf::from)
-            .into()
-        };
-        fonts::first_readable(candidates.into_iter().map(|p| (p, 0))).map(|(bytes, _)| bytes)
+    fn rtl_font(&mut self) -> Option<mailcraft_ui_egui::theme::RtlFont> {
+        ui_font::rtl_font()
     }
     fn keeps_running(&self) -> Option<mailcraft_ui_egui::KeptOnClose> {
         tray::offered()
@@ -427,16 +425,17 @@ impl Services for Desktop {
         shell_open(std::ffi::OsStr::new(url))
     }
     fn notify(&mut self, title: &str, body: &str) {
-        self.notify_about(title, body, None);
+        self.notify_about(title, body, None, false);
     }
-    fn notify_about(&mut self, title: &str, body: &str, opens: Option<mailcraft_engine::model::MessageKey>) {
+    fn notify_about(&mut self, title: &str, body: &str, opens: Option<mailcraft_engine::model::MessageKey>, sound: bool) {
         let (title, body) = (title.to_string(), body.to_string());
         let clicks = self.clicks.clone();
         let sending = notified::Sending { portable: self.portable, root: self.root.clone() };
         // Off the UI thread: the notification service can be slow, or missing. Clicked,
         // MailCraft comes forward at the message (issue #273).
         off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
-            notified::send(&title, &body, opens, &clicks, &sending, false);
+            let chime = if sound { notified::Chime::NewMail } else { notified::Chime::Silent };
+            notified::send(&title, &body, opens, &clicks, &sending, chime);
         });
     }
     fn notify_reminder(&mut self, title: &str, body: &str) {
@@ -445,7 +444,7 @@ impl Services for Desktop {
         let sending = notified::Sending { portable: self.portable, root: self.root.clone() };
         // With a sound, each one (issue #239); clicked, MailCraft comes forward.
         off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
-            notified::send(&title, &body, None, &clicks, &sending, true);
+            notified::send(&title, &body, None, &clicks, &sending, notified::Chime::Reminder);
         });
     }
     fn notification_clicked(&mut self) -> Option<Option<mailcraft_engine::model::MessageKey>> {

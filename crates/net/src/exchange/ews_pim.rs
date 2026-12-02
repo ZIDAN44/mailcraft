@@ -18,7 +18,7 @@ use crate::graph_pim::{recurrence_of, rrule_of};
 use crate::{NetError, Result};
 
 /// The calendar and address book Exchange's folders go into.
-pub const CALENDAR: &str = "ews:calendar";
+pub const CALENDAR: &str = mailcraft_model::pim::EWS_CALENDAR;
 pub const CONTACTS: &str = "ews:contacts";
 /// Items read from a folder at most, and per `GetItem`.
 const MAX_ITEMS: usize = 5000;
@@ -125,10 +125,13 @@ fn person(m: &El) -> Option<Attendee> {
 /// keeps the answer the invitation came with ("Unknown", or tentative) and isn't changed when the
 /// owner answers: some accepted series showed as tentative or not answered (#144). The place is
 /// under whichever of their addresses the meeting was sent to, not only the account's own: under
-/// another, an accepted series still waited for an answer.
+/// another, an accepted series still waited for an answer. A meeting of their own (`Organizer`)
+/// is accepted there: Outlook lists the organizer among the guests, and the server may give that
+/// place no answer (grommunio gives none), so a series they organized showed as waiting for their
+/// answer, tentative.
 fn own_answer(event: &mut CalEvent, it: &El, me: &[&str]) {
     let partstat = match it.text_of("MyResponseType") {
-        Some("Accept") => "ACCEPTED",
+        Some("Accept" | "Organizer") => "ACCEPTED",
         Some("Tentative") => "TENTATIVE",
         Some("Decline") => "DECLINED",
         _ => return,
@@ -149,6 +152,12 @@ pub fn event_of(it: &El) -> Option<CalEvent> {
         Some("Exception") => Some(mailcraft_jmap::utc_date(&text(it, "OriginalStart"))?),
         _ => None,
     };
+    appointment(it, original)
+}
+
+/// An appointment as an event, whatever its kind: `original`, the start its series gave it when
+/// it's a changed occurrence of one.
+fn appointment(it: &El, original: Option<i64>) -> Option<CalEvent> {
     let all_day = it.text_of("IsAllDayEvent").is_some_and(|v| v == "true");
     let start = mailcraft_jmap::utc_date(&text(it, "Start"))?;
     let end = mailcraft_jmap::utc_date(&text(it, "End")).unwrap_or(start + 3600).max(start);
@@ -165,12 +174,22 @@ pub fn event_of(it: &El) -> Option<CalEvent> {
         String::new()
     };
     let description = if html { mailcraft_mime::html_to_text(&content) } else { content };
+    let organizer = it.child("Organizer").and_then(person);
     let mut attendees = Vec::new();
-    for list in ["RequiredAttendees", "OptionalAttendees"] {
+    // Its rooms and equipment too (issue #293), which Exchange keeps apart, as guests the server
+    // answers for.
+    for list in ["RequiredAttendees", "OptionalAttendees", "Resources"] {
         if let Some(l) = it.child(list) {
             for a in l.children("Attendee").take(500) {
                 if let Some(mut p) = person(a) {
+                    if list == "Resources" {
+                        p.cutype = "RESOURCE".into();
+                    }
+                    // The organizer among the guests (Outlook lists them) attends their own
+                    // meeting, whatever answer the server gives that place (issue #144).
+                    let organizes = organizer.as_ref().is_some_and(|o| o.email.eq_ignore_ascii_case(&p.email));
                     p.partstat = match a.text_of("ResponseType").unwrap_or("") {
+                        _ if organizes => "ACCEPTED",
                         "Accept" | "Organizer" => "ACCEPTED",
                         "Decline" => "DECLINED",
                         "Tentative" => "TENTATIVE",
@@ -207,7 +226,7 @@ pub fn event_of(it: &El) -> Option<CalEvent> {
                     .collect()
             })
             .unwrap_or_default(),
-        organizer: it.child("Organizer").and_then(person),
+        organizer,
         attendees,
         status: if it.text_of("IsCancelled") == Some("true") { "CANCELLED".into() } else { String::new() },
         categories: it
@@ -285,7 +304,10 @@ fn event_fields(e: &CalEvent) -> Vec<(&'static str, String)> {
         ("LegacyFreeBusyStatus", format!("<t:LegacyFreeBusyStatus>{}</t:LegacyFreeBusyStatus>", free_busy(e))),
         ("Location", format!("<t:Location>{}</t:Location>", esc(&e.location))),
     ]);
-    if let Some(r) = e.rrule.as_deref().and_then(|r| recurrence_xml(r, e.start)) {
+    // A changed occurrence of a series has no rule of its own, whatever it came with: the server
+    // refuses one set on it (grommunio: "Recurrence cannot be set on a single occurrence",
+    // `ErrorInvalidPropertySet`), and the change was sent again at every sync (issue #312).
+    if let Some(r) = e.rrule.as_deref().filter(|_| e.recurrence_id.is_none()).and_then(|r| recurrence_xml(r, e.start)) {
         f.push(("Recurrence", r));
     }
     f
@@ -576,6 +598,7 @@ fn item_may_change(it: &El) -> bool {
     it.child("EffectiveRights").and_then(|r| r.child("Modify")).is_some_and(|m| m.text.trim().eq_ignore_ascii_case("true"))
 }
 
+mod answering;
 mod pass;
 #[cfg(test)]
 pub use pass::sync;

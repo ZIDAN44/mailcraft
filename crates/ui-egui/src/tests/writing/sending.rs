@@ -242,3 +242,25 @@ fn ctrl_enter_asks_before_sending() {
     assert!(matches!(a.ui.dialog, Some(Dialog::CtrlEnter { .. })), "asked in its window");
     assert_eq!(a.session.compose, written, "not sent");
 }
+
+/// The message's own keys are exact: Alt+Shift+S isn't Alt+S, and sends nothing (egui's
+/// `consume_key` took it with Shift besides, as StencilCraft found); Alt+S still sends.
+#[test]
+fn a_send_key_with_another_modifier_sends_nothing() {
+    let (mut a, _) = app("exact-send-keys");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": "ann@example.org", "subject": "Plans", "body": "See you"}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let press = |a: &mut MailApp, m: Modifiers| {
+        frame(&ctx, a, vec![Event::ModifiersChanged(m), key(Key::S, m)]);
+        frame(&ctx, a, vec![Event::ModifiersChanged(Modifiers::NONE)]);
+    };
+    press(&mut a, Modifiers::ALT | Modifiers::SHIFT);
+    assert!(a.session.compose.is_some(), "Alt+Shift+S sent it");
+    press(&mut a, Modifiers::ALT);
+    assert!(a.session.compose.is_none(), "Alt+S sends");
+}

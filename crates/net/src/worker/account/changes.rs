@@ -128,9 +128,11 @@ impl Worker {
             Job::ReadShared { people, .. } => self.read_shared(people),
             Job::SearchDirectory { query, .. } => self.search_directory(query),
             Job::FetchPhoto { email, .. } => self.fetch_photo(email),
+            Job::ExpandGroups { addresses, .. } => self.expand_groups(addresses),
             Job::GetServerRules { .. } => self.server_rules(None, &[]),
             Job::SetServerRules { ops, drop_outlook_list, keywords, .. } => self.server_rules(Some((ops, drop_outlook_list)), &keywords),
             Job::FreeBusy { people, from, to, .. } => self.free_busy(people, from, to),
+            Job::FindRooms { .. } => self.find_rooms(),
             // Only a JMAP server keeps the addresses its mail is sent from where a mail
             // program can ask for them.
             Job::FindIdentities { .. } => {
@@ -198,6 +200,7 @@ impl Worker {
             Job::Start { .. }
             | Job::SmtpPassword { .. }
             | Job::DavPassword { .. }
+            | Job::Remember { .. }
             | Job::Remove { .. }
             | Job::WorkOffline { .. }
             | Job::SetSync { .. } => {}
@@ -275,6 +278,8 @@ impl Worker {
         } else {
             s.login(&user, &secret)?;
         }
+        // Its automatic replies answer mail to any of its addresses (issue #330).
+        s.addresses = std::iter::once(&self.acc.email).chain(self.acc.identities.iter().map(|i| &i.email)).cloned().collect();
         Ok(s)
     }
 

@@ -45,26 +45,47 @@ impl Worker {
         if self.acc.is_imap() {
             return self.sieve_rules(set.map(|(ops, _)| ops.as_slice()), keywords);
         }
+        let (rules, missed) = self.exchange_rules(set)?;
+        // A folder a rule names that the last listing didn't have: the account's folders not
+        // listed yet (it was just added), or the folder made in another program since. The
+        // folders listed again, the rules are read once more, so that rule is MailCraft's own
+        // and can be edited (it showed as made in another program, and the Rules dialog reads
+        // them only once).
+        if missed && self.relist() {
+            return self.exchange_rules(None).map(|(rules, _)| rules);
+        }
+        Ok(rules)
+    }
+
+    /// Exchange's Inbox rules, changed first by `set`; and whether one of them names a folder
+    /// that isn't in the folder list here (the rule is then made in another program).
+    fn exchange_rules(&mut self, set: Option<&(Vec<ServerRuleOp>, bool)>) -> Result<(ServerRules, bool)> {
         let Some(Conn::Ews(c)) = &self.conn else {
             return Err(NetError::No("only an Exchange account keeps rules on its server that MailCraft can show".into()));
         };
         let (jstate, folders) = (&self.jstate, &self.folders);
+        let missed = std::cell::Cell::new(false);
         // A folder a rule names, by its path here (its change key aside: only its id says
         // which folder it is).
         let path = |f: crate::ews::RuleFolder<'_>| -> Option<String> {
-            match f {
+            let found = match f {
                 crate::ews::RuleFolder::Id(id) => jstate.mailboxes.iter().find(|(_, v)| v.as_str() == id).map(|(p, _)| p.clone()),
+                // A special folder MailCraft has no role for isn't missed: no listing would find it.
                 crate::ews::RuleFolder::Distinguished(name) => {
                     let role = role_of(name)?;
                     folders.iter().find(|f| f.role == role).map(|f| f.path.clone())
                 }
-            }
+            };
+            missed.set(missed.get() || found.is_none());
+            found
         };
         let id = |p: &str| jstate.mailboxes.get(p).cloned();
         if let Some((ops, drop_outlook_list)) = set {
             c.update_inbox_rules(ops, *drop_outlook_list, &path, &id)?;
         }
-        c.inbox_rules(&path)
+        missed.set(false);
+        let rules = c.inbox_rules(&path)?;
+        Ok((rules, missed.get()))
     }
 
     /// MailCraft's rules in its Sieve script (issue #243), changed first by `ops`: written with
@@ -79,6 +100,12 @@ impl Worker {
             e => e,
         })?;
         if let Some(ops) = ops {
+            // The account's folders not listed yet (it was just added): a rule filing mail by a
+            // folder's role (Archive, or Delete into Trash) was refused, the account said to
+            // have no such folder.
+            if self.folders.is_empty() {
+                self.relist();
+            }
             let cx = crate::sieve::RulesContext {
                 roles: self.folders.iter().map(|f| (f.role, f.path.clone())).collect(),
                 keywords: keywords.to_vec(),

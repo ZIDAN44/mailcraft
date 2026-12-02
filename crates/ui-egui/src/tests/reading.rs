@@ -5,6 +5,8 @@ use super::*;
 mod attachments;
 mod conversation_sent;
 mod links;
+mod mail_view;
+mod notes;
 mod notified;
 mod people;
 mod person;
@@ -12,6 +14,7 @@ mod pinned_header;
 mod plain_text;
 mod printing;
 mod reactions;
+mod read_wait;
 mod search_marks;
 
 #[test]
@@ -70,6 +73,29 @@ fn dialogs_fit_what_they_show() {
     let remove = Dialog::RemoveAccount { account: "sample".into(), email: "x".into() };
     let small = height(&ctx, &shown(&mut a, remove));
     assert!(small > 0.0 && small < 220.0, "Remove account: {small}");
+}
+
+/// A dialog taller than the window keeps its buttons in sight, under the part that scrolls, and
+/// stays clear of the window's edges: the whole of it scrolled, Add account's Connect and Cancel
+/// out of sight below, the dialog touching the window's top and bottom.
+#[test]
+fn a_tall_dialogs_buttons_stay_in_sight() {
+    let (mut a, _) = app("dialog-tall");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = egui::vec2(1280.0, 560.0);
+    a.ui.dialog = Some(Dialog::add_account_with("zoe@hotmail.com", true));
+    for _ in 0..4 {
+        let _ = sized_frame(&ctx, &mut a, size, vec![]);
+    }
+    let nodes = named(&ctx, &mut a, size);
+    for label in ["Connect", "Cancel"] {
+        let r = nodes.iter().filter(|n| n.name() == Some(label)).find_map(|n| n.rect).unwrap_or_else(|| panic!("no {label}"));
+        assert!(r.top() >= 0.0 && r.bottom() <= size.y - 24.0, "{label} at {r:?}, in a window {} tall", size.y);
+    }
+    let id = egui::Id::unique(("dialog", std::mem::discriminant(a.ui.dialog.as_ref().unwrap())));
+    let whole = ctx.memory(|m| m.area_rect(id)).expect("the dialog");
+    assert!(whole.top() >= 24.0 && whole.bottom() <= size.y - 24.0, "clear of the window's edges: {whole:?}");
 }
 
 #[test]
@@ -765,6 +791,10 @@ fn print_opens_the_message_as_it_will_print() {
     assert_eq!(made.len(), 1, "{made:?}");
     let pdf = std::fs::read(&made[0]).unwrap();
     assert!(pdf.starts_with(b"%PDF"), "a PDF");
+    // Issue #336: in a folder cleared as MailCraft closes, as opened attachments' are; every
+    // message printed stayed there.
+    let cleared = mailcraft_engine::store::SCRATCH.iter().any(|name| crate::scratch_dir(name).as_deref() == made[0].parent());
+    assert!(cleared, "{:?} isn't cleared", made[0]);
 }
 
 /// Issue #217: the subject above the message is selected by dragging over it, and copied, as the

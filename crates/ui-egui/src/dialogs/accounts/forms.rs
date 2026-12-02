@@ -115,14 +115,16 @@ impl SmtpSignIn {
     }
 
     pub(crate) fn ui(&mut self, ui: &mut Ui, w: f32) {
-        ui.checkbox(&mut self.own, tl!("The outgoing server has its own user name and password"));
+        widgets::checkbox_wrapped(ui, &mut self.own, tl!("The outgoing server has its own user name and password"));
         if self.own {
-            ui.horizontal(|ui| {
-                let half = ((w - 30.0) / 2.0).max(100.0);
-                ui.add_space(22.0);
-                ui.add_sized([half, 26.0], egui::TextEdit::singleline(&mut self.username).hint_text(tl!("Its user name")));
-                let hint = if self.kept { tl!("Password (unchanged when empty)") } else { tl!("Its password") };
-                ui.add_sized([half, 26.0], egui::TextEdit::singleline(&mut self.password).password(true).hint_text(hint));
+            super::indented(ui, |ui| {
+                let w = (w - 22.0).max(120.0);
+                super::field_label(ui, "Outgoing server's user name");
+                ui.add_sized([w, crate::sizes::CONTROL_H], crate::widgets::line_edit(&mut self.username));
+                ui.add_space(6.0);
+                super::field_label(ui, "Outgoing server's password");
+                let hint = if self.kept { tl!("Saved: type to replace it") } else { "" };
+                ui.allocate_ui(vec2(w, crate::sizes::CONTROL_H), |ui| widgets::password_field(ui, &mut self.password, hint));
             });
         }
     }
@@ -262,7 +264,7 @@ impl PopKeep {
             ui.horizontal(|ui| {
                 ui.add_space(22.0);
                 ui.checkbox(&mut self.for_days, tl!("Remove it from the server after"));
-                ui.add_enabled(self.for_days, egui::TextEdit::singleline(&mut self.days).desired_width(36.0).align(egui::Align2::CENTER_TOP));
+                ui.add_enabled(self.for_days, crate::widgets::line_edit(&mut self.days).desired_width(36.0).align(egui::Align2::CENTER_CENTER));
                 ui.label(tl!("days"));
             });
             ui.horizontal(|ui| {
@@ -370,6 +372,9 @@ pub struct EditForm {
     pub imap_host: String,
     pub imap_port: String,
     pub imap_security: Security,
+    /// The folder the IMAP server keeps the others in (issue #353, Outlook's Root folder path);
+    /// empty: INBOX when every folder is under it.
+    pub root_folder: String,
     pub smtp_host: String,
     pub smtp_port: String,
     pub smtp_security: Security,
@@ -443,6 +448,7 @@ impl EditForm {
             "imapHost": self.imap_host.trim(),
             "imapPort": port(&self.imap_port),
             "imapSecurity": self.imap_security.code(),
+            "rootFolder": self.root_folder.trim(),
             "smtpHost": self.smtp_host.trim(),
             "smtpPort": port(&self.smtp_port),
             "smtpSecurity": self.smtp_security.code(),

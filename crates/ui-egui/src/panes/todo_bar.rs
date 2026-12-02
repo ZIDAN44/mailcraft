@@ -55,37 +55,42 @@ fn show(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     if bar.tasks && s.todo_step() {
         ui.ctx().request_repaint();
     }
+    // Its scroll bars beside what scrolls (floating, they covered the rows' done marks).
+    crate::theme::solid_scroll_bars(ui);
     egui::Frame::new().inner_margin(Margin::symmetric(8, 6)).show(ui, |ui| {
-        if bar.calendar {
-            head(ui, &t, "Calendar", "calendar", acts);
-            super::calendar::bar_month(s, st, ui, acts);
-            ui.add_space(6.0);
-        }
-        if bar.appointments {
-            head(ui, &t, "Appointments", "appointments", acts);
-            if bar.tasks {
-                // Its share of what's left, the tasks under the line having the rest, each with a
-                // scroll bar of its own; the line is dragged to share it otherwise (issue #196: it
-                // was half, always).
-                let (top, room) = (ui.cursor().top(), (ui.available_height() - TASKS_HEAD - SPLIT_LINE).max(ROW * 4.0));
-                let share = st.todo_split.unwrap_or(f32::from(bar.split) / 100.0);
-                let h = (room * share).max(ROW * 2.0);
-                egui::ScrollArea::vertical().id_salt("todo-bar-appointments").auto_shrink(false).max_height(h).show(ui, |ui| {
-                    appointments(s, &t, st.todo_day, ui, acts);
-                });
-                split_line(ui, &t, (top, room), bar.split, st, acts);
-            } else {
-                egui::ScrollArea::vertical().id_salt("todo-bar-appointments").max_height(ui.available_height()).show(ui, |ui| {
-                    ui.set_min_width(ui.available_width());
-                    appointments(s, &t, st.todo_day, ui, acts);
-                });
+        // From where the interface's text starts: the right in Arabic and Hebrew.
+        crate::bidi::vertical(ui, |ui| {
+            if bar.calendar {
+                head(ui, &t, "Calendar", true, acts);
+                super::calendar::bar_month(s, st, ui, acts);
                 ui.add_space(6.0);
             }
-        }
-        if bar.tasks {
-            head(ui, &t, "Tasks", "tasks", acts);
-            tasks(s, st, ui, acts);
-        }
+            if bar.appointments {
+                head(ui, &t, "Appointments", !bar.calendar, acts);
+                if bar.tasks {
+                    // Its share of what's left, the tasks under the line having the rest, each with a
+                    // scroll bar of its own; the line is dragged to share it otherwise (issue #196: it
+                    // was half, always).
+                    let (top, room) = (ui.cursor().top(), (ui.available_height() - TASKS_HEAD - SPLIT_LINE).max(ROW * 4.0));
+                    let share = st.todo_split.unwrap_or(f32::from(bar.split) / 100.0);
+                    let h = (room * share).max(ROW * 2.0);
+                    egui::ScrollArea::vertical().id_salt("todo-bar-appointments").auto_shrink(false).max_height(h).show(ui, |ui| {
+                        appointments(s, &t, st.todo_day, ui, acts);
+                    });
+                    split_line(ui, &t, (top, room), bar.split, st, acts);
+                } else {
+                    egui::ScrollArea::vertical().id_salt("todo-bar-appointments").max_height(ui.available_height()).show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        appointments(s, &t, st.todo_day, ui, acts);
+                    });
+                    ui.add_space(6.0);
+                }
+            }
+            if bar.tasks {
+                head(ui, &t, "Tasks", !bar.calendar && !bar.appointments, acts);
+                tasks(s, st, ui, acts);
+            }
+        });
     });
 }
 
@@ -96,20 +101,20 @@ const SPLIT_LINE: f32 = 10.0;
 
 /// The line between the appointments and the tasks (issue #196), as Outlook's: dragged up or
 /// down, it gives either more room, and stays where it's let go (`view.todoBar`'s `split`, `kept`
-/// now); with the keyboard, Up and Down move it. `top` is where the appointments start, `room`
+/// now); reached with Tab, Up and Down move it. `top` is where the appointments start, `room`
 /// the height the two share.
 fn split_line(ui: &mut Ui, t: &Tokens, (top, room): (f32, f32), kept: u8, st: &mut UiState, acts: &mut Vec<Action>) {
     let (least, most) = (f32::from(*mailcraft_engine::TODO_BAR_SPLIT.start()) / 100.0, f32::from(*mailcraft_engine::TODO_BAR_SPLIT.end()) / 100.0);
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), SPLIT_LINE), Sense::click_and_drag());
     widgets::named(ui, &resp, tl!("Line between the appointments and the tasks"), true, None);
-    // A click puts the keyboard on it, for Up and Down.
-    if resp.clicked() || resp.drag_started() {
-        resp.request_focus();
-    }
-    let active = resp.hovered() || resp.dragged() || resp.has_focus();
-    if active {
+    // The up-down pointer only over the line or while it's dragged, and the keyboard not put on
+    // it by a click (issue #319: a click left it lit, and the pointer a resizing one wherever it
+    // went, for as long as the line had the keyboard).
+    let pointed = resp.hovered() || resp.dragged();
+    if pointed {
         ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
     }
+    let active = pointed || resp.has_focus();
     let y = rect.center().y;
     let stroke = egui::Stroke::new(if active { 2.0 } else { 1.0 }, if active { t.accent } else { t.border });
     ui.painter().line_segment([pos2(rect.min.x, y), pos2(rect.max.x, y)], stroke);
@@ -136,14 +141,18 @@ fn split_line(ui: &mut Ui, t: &Tokens, (top, room): (f32, f32), kept: u8, st: &m
 }
 
 /// A part's name, and the ✕ that closes it.
-fn head(ui: &mut Ui, t: &Tokens, name: &str, part: &str, acts: &mut Vec<Action>) {
+/// A part's heading; the first one's has the bar's Close (each part had one of its own, three
+/// crosses down the bar; a part is turned off in View's To-Do Bar menu).
+fn head(ui: &mut Ui, t: &Tokens, name: &str, close: bool, acts: &mut Vec<Action>) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tl!(name)).font(theme::bold(12.0)).color(t.dim));
-        ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
-            if widgets::tiny_icon_button(ui, Icon::Close, "Close", t).clicked() {
-                acts.push(Action::Run("view.todoBar", json!({"part": part, "on": false})));
-            }
-        });
+        ui.label(RichText::new(tl!(name)).font(theme::semibold(crate::sizes::CAPTION)).color(t.dim));
+        if close {
+            ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
+                if widgets::tiny_icon_button(ui, Icon::Close, "Close the To-Do Bar", t).clicked() {
+                    acts.push(Action::Run("view.todoBar", json!({"off": true})));
+                }
+            });
+        }
     });
 }
 
@@ -160,7 +169,7 @@ fn appointments(s: &Session, t: &Tokens, picked: Option<i64>, ui: &mut Ui, acts:
     if coming.is_empty() {
         let none = if picked.is_some() { tl!("Nothing on this day") } else { tl!("Nothing in the next 7 days") };
         if let Some(day) = picked {
-            ui.label(RichText::new(super::tasks::relative_day(day, s)).font(theme::bold(11.5)).color(t.accent));
+            ui.label(RichText::new(super::tasks::relative_day(day, s)).font(theme::semibold(crate::sizes::CAPTION)).color(t.accent));
         }
         ui.label(RichText::new(none).color(t.faint).small());
         return;
@@ -169,17 +178,31 @@ fn appointments(s: &Session, t: &Tokens, picked: Option<i64>, ui: &mut Ui, acts:
     let day_of = |it: &AgendaItem| s.clock.local(it.start).div_euclid(86_400).max(today);
     let mut by_day: Vec<&AgendaItem> = coming.iter().collect();
     by_day.sort_by_key(|it| (day_of(it), !it.all_day, it.start));
+    // Each one's time, and how long it is under it (issue #195), as Outlook for Mac's day list.
+    let rows: Vec<(&AgendaItem, String, Option<String>)> = by_day
+        .into_iter()
+        .take(APPOINTMENTS)
+        .map(|it| {
+            let when = if it.all_day { tl!("All day").to_string() } else { super::calendar::hm(it.start, s) };
+            (it, when, (!it.all_day).then(|| length_text(it.end - it.start)))
+        })
+        .collect();
+    // The times and lengths are one column, as wide as the widest of them, so every title starts
+    // at the same place (issue #315: a title beside `2 h` started further in than one beside
+    // `30 min`).
+    let time_w = rows
+        .iter()
+        .flat_map(|(_, when, length)| std::iter::once(when).chain(length))
+        .map(|text| widgets::one_line(ui, text, theme::regular(crate::sizes::CAPTION), t.dim, 70.0).size().x)
+        .fold(0.0, f32::max);
     let mut last = None;
-    for it in by_day.into_iter().take(APPOINTMENTS) {
+    for (it, when, length) in rows {
         let day = day_of(it);
         if last != Some(day) {
             last = Some(day);
-            ui.label(RichText::new(super::tasks::relative_day(day, s)).font(theme::bold(11.5)).color(t.accent));
+            ui.label(RichText::new(super::tasks::relative_day(day, s)).font(theme::semibold(crate::sizes::CAPTION)).color(t.accent));
         }
-        let when = if it.all_day { tl!("All day").to_string() } else { super::calendar::hm(it.start, s) };
-        // How long it is under its time, and how soon it starts when that's within the hour
-        // (issue #195), as Outlook for Mac's day list.
-        let length = (!it.all_day).then(|| length_text(it.end - it.start));
+        // How soon it starts, when that's within the hour (issue #195).
         let soon = starts_soon(it, s.clock.now);
         if soon.is_some() {
             // Counted down a minute at a time.
@@ -198,11 +221,8 @@ fn appointments(s: &Session, t: &Tokens, picked: Option<i64>, ui: &mut Ui, acts:
         let stripe = mr.rect(Rect::from_min_size(rect.min + vec2(1.0, 3.0), vec2(3.0, h - 6.0)));
         ui.painter().rect_filled(stripe, 1.5, it.category.map_or_else(|| super::calendar::color(it.color, t), |i| theme::category_color(i, t.dark)));
         let p = ui.painter().with_clip_rect(rect);
-        let time = widgets::one_line(ui, &when, theme::regular(11.5), t.dim, 70.0);
-        let laid = length.as_ref().map(|l| widgets::one_line(ui, l, theme::regular(11.0), t.faint, 70.0));
-        // The time's column as wide as the wider of its time and its length (`15 min` ran into
-        // the place beside it).
-        let time_w = time.size().x.max(laid.as_ref().map_or(0.0, |l| l.size().x));
+        let time = widgets::one_line(ui, &when, theme::regular(crate::sizes::CAPTION), t.dim, 70.0);
+        let laid = length.as_ref().map(|l| widgets::one_line(ui, l, theme::regular(crate::sizes::CAPTION), t.faint, 70.0));
         let top = rect.min.y + 5.0 + above;
         p.galley(pos2(mr.start(rect.min.x + 10.0, time.size().x), top + 1.0), time, t.dim);
         if let Some(l) = laid {
@@ -210,14 +230,14 @@ fn appointments(s: &Session, t: &Tokens, picked: Option<i64>, ui: &mut Ui, acts:
         }
         let room = (rect.width() - 22.0 - time_w).max(10.0);
         if let Some(soon) = &soon {
-            let badge = widgets::one_line(ui, soon, theme::bold(11.0), t.accent, rect.width() - 16.0);
+            let badge = widgets::one_line(ui, soon, theme::semibold(crate::sizes::CAPTION), t.accent, rect.width() - 16.0);
             p.galley(pos2(mr.start(rect.min.x + 10.0, badge.size().x), rect.min.y + 4.0), badge, t.accent);
         }
         let title = if it.summary.trim().is_empty() { tl!("(no title)").to_string() } else { it.summary.clone() };
-        let title = widgets::one_line(ui, &title, theme::regular(13.0), t.text, room);
+        let title = widgets::one_line(ui, &title, theme::regular(crate::sizes::BODY), t.text, room);
         p.galley(pos2(mr.start(rect.min.x + 18.0 + time_w, title.size().x), top), title, t.text);
         if !it.location.trim().is_empty() {
-            let place = widgets::one_line(ui, it.location.trim(), theme::regular(11.5), t.faint, room);
+            let place = widgets::one_line(ui, it.location.trim(), theme::regular(crate::sizes::CAPTION), t.faint, room);
             p.galley(pos2(mr.start(rect.min.x + 18.0 + time_w, place.size().x), top + 17.0), place, t.faint);
         }
         // Read as it's shown: its time, how long and how soon, then what it is.
@@ -254,7 +274,10 @@ fn tasks(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let can_add = !s.accounts.is_empty();
     let typed = ui.add_enabled(
         can_add,
-        egui::TextEdit::singleline(&mut st.todo_new).hint_text(tl!("Type a new task")).desired_width(f32::INFINITY).font(theme::regular(13.0)),
+        crate::widgets::line_edit(&mut st.todo_new)
+            .hint_text(tl!("Type a new task"))
+            .desired_width(f32::INFINITY)
+            .font(theme::regular(crate::sizes::BODY)),
     );
     if typed.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !st.todo_new.trim().is_empty() {
         acts.push(Action::Run("task.create", json!({"title": st.todo_new.trim(), "due": dates::day_string(dates::today(&s.clock))})));
@@ -275,7 +298,7 @@ fn tasks(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
                 group = Some(it.group);
                 ui.add_space(4.0);
                 let color = if it.group == TodoGroup::Overdue { t.danger } else { t.accent };
-                ui.label(RichText::new(tl!(it.group.label())).font(theme::bold(11.5)).color(color));
+                ui.label(RichText::new(tl!(it.group.label())).font(theme::semibold(crate::sizes::CAPTION)).color(color));
                 ui.add_space(2.0);
             }
             row(s, &t, ui, it, acts);
@@ -322,7 +345,7 @@ fn row(s: &Session, t: &Tokens, ui: &mut Ui, it: &TodoItem, acts: &mut Vec<Actio
     let kind = mr.rect(Rect::from_center_size(pos2(rect.min.x + 11.0, rect.center().y), vec2(14.0, 14.0)));
     icons::paint(ui.painter(), kind, if mail { Icon::Read } else { Icon::Task }, t.dim);
     let room = (rect.width() - 50.0).max(10.0);
-    let galley = widgets::one_line(ui, &title, theme::regular(13.0), t.text, room);
+    let galley = widgets::one_line(ui, &title, theme::regular(crate::sizes::BODY), t.text, room);
     let at = pos2(mr.start(rect.min.x + 24.0, galley.size().x), rect.center().y - galley.size().y / 2.0);
     ui.painter().with_clip_rect(rect).galley(at, galley, t.text);
     widgets::named(ui, &resp, &title, true, None);
@@ -355,7 +378,7 @@ fn menu(s: &Session, t: &Tokens, ui: &mut Ui, it: &TodoItem, acts: &mut Vec<Acti
     ui.menu_button(tl!("Follow up"), |ui| {
         for f in dates::FollowUp::ALL {
             let day = f.due(&s.clock);
-            let when = crate::i18n::date(&dates::day_text(day, &s.clock));
+            let when = crate::i18n::date(&dates::day_short(day, &s.clock));
             let clicked = ui
                 .horizontal(|ui| {
                     let r = ui.selectable_label(it.due == Some(day), tl!(f.label()));

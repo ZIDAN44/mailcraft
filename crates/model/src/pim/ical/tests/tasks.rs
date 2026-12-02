@@ -152,6 +152,25 @@ proptest::proptest! {
         let (tasks, tasks_back, events, events_back) = round_trip(&text);
         proptest::prop_assert_eq!((tasks, events), (tasks_back, events_back), "{:?}", text);
     }
+
+    /// Issue #325: any message id a task is linked to reads back the same from what's written
+    /// (or, with a character no id has, links nothing), and its other lines stay.
+    #[test]
+    fn a_message_link_survives_writing(id in "\\PC{0,60}") {
+        let mut t = Task { uid: "t".into(), title: "x".into(), extra: vec!["X-KEPT:1".into()], ..Default::default() };
+        t.set_message(&id);
+        let back = parse(&write_calendar(&[], &[t.clone()], 1_800_000_000), 0).tasks.remove(0);
+        let want = id.trim_matches(|c: char| c.is_whitespace() || c == '<' || c == '>').to_string();
+        proptest::prop_assert_eq!(back.message_id(), t.message_id(), "{:?}", id);
+        if let Some(read) = t.message_id() {
+            proptest::prop_assert_eq!(back.message_id(), Some(want));
+            // Linked again to the id it reads back, it writes the same link.
+            let mut again = t.clone();
+            again.set_message(&read);
+            proptest::prop_assert_eq!(&again.extra, &t.extra, "{:?}", id);
+        }
+        proptest::prop_assert!(back.extra.iter().any(|l| l == "X-KEPT:1"));
+    }
 }
 
 /// What the proptest builds calendars of.
@@ -235,4 +254,55 @@ END:VTODO\r\nEND:VCALENDAR\r\n";
     assert!(back.contains("DTSTART:20261123T080000Z"), "its start unchanged: {back}");
     assert_eq!(back.matches("BEGIN:VALARM").count(), 1, "the new reminder alone: {back}");
     assert!(!back.contains("CANCELLED") && !back.contains("ACTION:AUDIO"), "{back}");
+}
+
+/// Issue #325: a subtask, as Nextcloud's Tasks and Thunderbird write one, keeps its parent when
+/// it's changed here; a `RELATED-TO` that names a child or a sibling, or one inside an alarm,
+/// isn't its parent, nor is the task itself.
+#[test]
+fn a_subtask_keeps_its_parent() {
+    let todos = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Nextcloud Tasks v0.16.1\r\n\
+BEGIN:VTODO\r\nUID:parent-1\r\nSUMMARY:Plan the trip\r\nEND:VTODO\r\n\
+BEGIN:VTODO\r\nUID:child-1\r\nSUMMARY:Book flights\r\nRELATED-TO;RELTYPE=PARENT:parent-1\r\nX-APPLE-SORT-ORDER:2\r\nEND:VTODO\r\n\
+BEGIN:VTODO\r\nUID:child-2\r\nSUMMARY:Pack\r\nRELATED-TO:parent-1\r\nEND:VTODO\r\n\
+BEGIN:VTODO\r\nUID:other\r\nSUMMARY:Sibling\r\nRELATED-TO;RELTYPE=SIBLING:parent-1\r\nRELATED-TO;RELTYPE=CHILD:child-1\r\n\
+BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT1H\r\nRELATED-TO:parent-1\r\nEND:VALARM\r\nEND:VTODO\r\n\
+BEGIN:VTODO\r\nUID:self\r\nSUMMARY:Itself\r\nRELATED-TO;RELTYPE=\"PARENT\":self\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+    let cal = parse(todos, 0);
+    let parents: Vec<Option<String>> = cal.tasks.iter().map(Task::parent).collect();
+    assert_eq!(parents, [None, Some("parent-1".into()), Some("parent-1".into()), None, None]);
+    // Changed here, done: its parent and what else it said go back as they were.
+    let mut child = cal.tasks[1].clone();
+    child.title = "Book the flights".into();
+    child.set_done(true, 1_800_000_000);
+    let back = write_calendar(&[], &[child], 1_800_000_000);
+    assert!(back.contains("RELATED-TO;RELTYPE=PARENT:parent-1") && back.contains("X-APPLE-SORT-ORDER:2"), "{back}");
+    assert_eq!(parse(&back, 0).tasks[0].parent().as_deref(), Some("parent-1"));
+}
+
+/// Issue #325: a task made from a message links to it by its `Message-ID`, as a `mid:` address
+/// in its `URL` (RFC 2392), which reads back as the id; another task's `URL` (a web page) isn't
+/// a message, and a link set again replaces the one it had.
+#[test]
+fn a_task_links_to_its_message() {
+    let mut t = Task { uid: "t".into(), title: "Answer Sam".into(), ..Default::default() };
+    assert_eq!(t.message_id(), None);
+    t.set_message("<CAF=x7 r@mail.example>");
+    assert_eq!(t.extra, ["URL:mid:CAF=x7%20r@mail.example"]);
+    let back = write_calendar(&[], &[t.clone()], 1_800_000_000);
+    assert!(back.contains("URL:mid:CAF=x7%20r@mail.example"), "{back}");
+    let read = parse(&back, 0).tasks.remove(0);
+    assert_eq!(read.message_id().as_deref(), Some("CAF=x7 r@mail.example"));
+    t.set_message("second@mail.example");
+    assert_eq!((t.extra.len(), t.message_id().as_deref()), (1, Some("second@mail.example")));
+    // Nothing to link: as it was.
+    for bad in ["", "<>", &"x".repeat(2000), "a\r\nURL:https://evil.example"] {
+        let mut u = t.clone();
+        u.set_message(bad);
+        assert_eq!(u.extra, t.extra, "{bad:?}");
+    }
+    let web = parse("BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:w\r\nURL:https://tracker.example/1\r\nEND:VTODO\r\nEND:VCALENDAR\r\n", 0);
+    assert_eq!(web.tasks[0].message_id(), None);
+    let part = parse("BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:w\r\nURL:MID:abc%40mail.example/part2\r\nEND:VTODO\r\nEND:VCALENDAR\r\n", 0);
+    assert_eq!(part.tasks[0].message_id().as_deref(), Some("abc@mail.example"));
 }

@@ -63,7 +63,9 @@ fn card() -> impl Strategy<Value = Card> {
             given: given.replace('\n', " "),
             family: family.replace('\n', " "),
             emails: emails.into_iter().map(|t| Typed { value: t.value.trim().to_string(), kind: t.kind }).collect(),
-            phones: phones.into_iter().map(|t| Typed { value: t.value.trim().to_string(), kind: t.kind }).collect(),
+            // A number of spaces alone is none: a line saying nothing is kept as it was, not read
+            // as a number (as the contact form leaves one out).
+            phones: phones.into_iter().map(|t| Typed { value: t.value.trim().to_string(), kind: t.kind }).filter(|t| !t.value.is_empty()).collect(),
             org: org.replace('\n', " "),
             title: title.replace('\n', " "),
             note,
@@ -82,6 +84,73 @@ fn card() -> impl Strategy<Value = Card> {
             birthday: birthday.to_string(),
             ..Default::default()
         })
+}
+
+/// A line another client writes in a card (issue #324): a property MailCraft reads into a field
+/// or keeps, with parameters, a group, escapes, several parts, and values that meet.
+fn server_line() -> impl Strategy<Value = String> {
+    let props = prop::sample::select(vec![
+        "FN;LANGUAGE=de",
+        "N",
+        "N;SORT-AS=\"x,y\"",
+        "NICKNAME",
+        "ORG",
+        "ORG;SORT-AS=x",
+        "TITLE",
+        "TITLE;LANGUAGE=de",
+        "ROLE",
+        "NOTE",
+        "NOTE;LANGUAGE=fr",
+        "EMAIL",
+        "EMAIL;TYPE=work",
+        "EMAIL;TYPE=home;PREF=1",
+        "TEL",
+        "TEL;TYPE=cell",
+        "TEL;VALUE=uri;TYPE=\"voice,work\"",
+        "TEL;TYPE=\"voice,work\",PREF;VALUE=URI",
+        "EMAIL;TYPE=\"home\",\"pref\"",
+        "item1.TEL",
+        "ADR",
+        "ADR;TYPE=work",
+        "ADR;TYPE=home;LABEL=\"x\\ny\"",
+        "item2.ADR",
+        "URL",
+        "URL;TYPE=work",
+        "IMPP;PREF=1",
+        "BDAY",
+        "ANNIVERSARY",
+        "CATEGORIES",
+        "RELATED;TYPE=spouse",
+        "TZ",
+        "X-CUSTOM;X-P=1",
+        "item1.X-ABLabel",
+        "GENDER",
+    ]);
+    let part = prop_oneof![r"[ab]{0,2}", r"[a-zA-Z0-9 .@+éü]{1,10}"];
+    let date = prop::sample::select(vec!["19850412", "--0412", "1985-04-12", "19850412T101500Z", "circa 1800"]);
+    (props, prop::collection::vec(part, 1..6), prop::sample::select(vec![";", ",", "\\,", "\\;", " "]), date).prop_map(|(p, parts, sep, date)| {
+        let value = match p {
+            "BDAY" | "ANNIVERSARY" => date.to_string(),
+            "TEL;VALUE=uri;TYPE=\"voice,work\"" => format!("tel:+1-{}", parts.len()),
+            _ => parts.join(sep),
+        };
+        format!("{p}:{value}")
+    })
+}
+
+/// A card's content lines, unfolded and sorted, without those any writer makes its own.
+fn content_lines(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for l in text.split("\r\n") {
+        match (l.strip_prefix(' '), out.last_mut()) {
+            (Some(rest), Some(prev)) => prev.push_str(rest),
+            _ if !l.is_empty() => out.push(l.to_string()),
+            _ => {}
+        }
+    }
+    out.retain(|l| !l.starts_with("PRODID:"));
+    out.sort();
+    out
 }
 
 /// A message with an id, references and a conversation index drawn from small sets, so they
@@ -172,6 +241,41 @@ proptest! {
         // the same text.
         prop_assert_eq!(&Card { as_written: Default::default(), ..back[0].clone() }, &c, "{}", text);
         prop_assert_eq!(vcard::write(&back[0]), text);
+    }
+
+    /// A card another client wrote, read, one of its fields changed (or none) and written back:
+    /// every line of the other properties comes back as it was (issue #324).
+    #[test]
+    fn a_card_from_elsewhere_keeps_what_was_not_changed(
+        lines in prop::collection::vec(server_line(), 0..14),
+        three in any::<bool>(),
+        edit in 0usize..11,
+    ) {
+        let version = if three { "3.0" } else { "4.0" };
+        let card = format!("BEGIN:VCARD\r\nVERSION:{version}\r\nUID:x\r\nFN:Zoe\r\nN:Park;Zoe;;;\r\n{}\r\nEND:VCARD\r\n", lines.join("\r\n"));
+        let mut c = vcard::parse(&card).remove(0);
+        let changed: &[&str] = match edit {
+            1 => { c.title = "Changed".into(); &["TITLE"] }
+            2 => { c.note = "Changed".into(); &["NOTE"] }
+            3 => { c.org = "Changed".into(); &["ORG"] }
+            4 => { c.department = "Changed".into(); &["ORG"] }
+            5 => { c.phones.push(Typed { value: "+1 555".into(), kind: "home".into() }); &["TEL"] }
+            6 => { c.emails.push(Typed { value: "new@x.example".into(), kind: String::new() }); &["EMAIL"] }
+            7 => { c.birthday = "2001-02-03".into(); &["BDAY"] }
+            8 => { c.given = "Changed".into(); &["N"] }
+            9 => { c.addresses.iter_mut().take(1).for_each(|a| a.city = "Changed".into()); &["ADR"] }
+            // Every kind as the contact form sends it back: nothing changes.
+            10 => {
+                let form = |k: &str| k.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect::<String>();
+                c.phones.iter_mut().chain(c.emails.iter_mut()).for_each(|t| t.kind = form(&t.kind));
+                &[]
+            }
+            _ => &[],
+        };
+        let out = vcard::write(&c);
+        let prop = |l: &str| l.split([';', ':']).next().unwrap_or("").rsplit('.').next().unwrap_or("").to_ascii_uppercase();
+        let other = |text: &str| content_lines(text).into_iter().filter(|l| !changed.contains(&prop(l).as_str())).collect::<Vec<_>>();
+        prop_assert_eq!(other(&out), other(&card), "{}", out);
     }
 
     /// Any folder name survives IMAP's modified UTF-7, and the wire form is ASCII.

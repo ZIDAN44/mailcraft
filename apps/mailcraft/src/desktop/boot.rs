@@ -138,14 +138,68 @@ impl Booting {
         self.start(ui.ctx())
     }
 
+    /// Each pass, the window drawn or not: put away as it started, brought forward when started
+    /// again, and MailCraft once it can be in the window.
+    fn follow(&mut self, ctx: &egui::Context) -> Option<App> {
+        if let Some(guard) = &self.frame_guard {
+            guard.keep();
+        }
+        // Started put away (issue #116): hidden from its first frame (eframe shows a window once
+        // it has drawn, and this comes after), or minimized where a hidden window couldn't be
+        // brought back.
+        if std::mem::take(&mut self.put_away) {
+            let hidden = super::tray::hides_at_start(self.native_wayland);
+            ctx.send_viewport_cmd(if hidden { egui::ViewportCommand::Visible(false) } else { egui::ViewportCommand::Minimized(true) });
+            self.away = Some(hidden);
+        }
+        // Started again meanwhile: this window comes forward, and opens what was handed over
+        // once MailCraft is in it.
+        if let Some(handed) = self.instance.as_ref().and_then(single_instance::Server::take) {
+            self.away = None;
+            single_instance::show(ctx, self.native_wayland);
+            self.handed.open.extend(handed.open);
+            self.handed.attach.extend(handed.attach);
+        }
+        self.look();
+        // A data file that couldn't be opened is said on the card, and MailCraft waits for
+        // Continue: put away, the window comes up for it (#260). Hidden, it waited unseen for
+        // good, with no icon in the notification area (MailCraft makes it once it's in the
+        // window), and only Task Manager could end it.
+        if self.asks_while_away() {
+            self.away = None;
+            single_instance::show(ctx, self.native_wayland);
+            ctx.request_repaint();
+        }
+        // On a Mac a close quits through AppKit (`terminate:`, craft-quit), as MailCraft's does
+        // (nothing here asks a question that could hold the window).
+        craft_quit::on_close_request(ctx);
+        // Minimized or hidden, the window draws nothing (no `ui`, which asks for the next frame
+        // while it draws the card): MailCraft comes into it here all the same, so mail syncs and
+        // reminders come, looked for every so often until opening ends. Continue for a problem
+        // is pressed in `ui`.
+        if self.card.may_go(&self.progress, self.came.is_some()) {
+            return self.start(ctx);
+        }
+        if self.came.is_none() || self.progress.stage() != OpenStage::Done {
+            ctx.request_repaint_after(LOOK_AGAIN);
+        }
+        None
+    }
+
+    /// Whether the card asks something (Continue, for a data file that couldn't be opened) while
+    /// the window is put away.
+    fn asks_while_away(&self) -> bool {
+        self.away.is_some() && self.came.is_some() && self.progress.stage() == OpenStage::Done && !self.card.may_go(&self.progress, true)
+    }
+
     /// MailCraft, from what it opens with (once that has come).
     fn start(&mut self, ctx: &egui::Context) -> Option<App> {
         let (opened, start) = (self.came.take()?, self.start.take()?);
-        let mut app = start(ctx, opened, self.instance.take());
+        let app = start(ctx, opened, self.instance.take());
         if let Some(hidden) = self.away.take() {
-            app.app.started_away(hidden);
+            MailApp::lock(&app.app).started_away(hidden);
         }
-        std::mem::take(&mut self.handed).give(&mut app.app);
+        std::mem::take(&mut self.handed).give(&mut MailApp::lock(&app.app));
         Some(app)
     }
 }
@@ -160,41 +214,9 @@ impl eframe::App for Window {
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         match self {
             Window::Running(app) => eframe::App::logic(app.as_mut(), ctx, frame),
-            // Started again meanwhile: this window comes forward, and opens what was handed over
-            // once MailCraft is in it.
             Window::Booting(b) => {
-                if let Some(guard) = &b.frame_guard {
-                    guard.keep();
-                }
-                // Started put away (issue #116): hidden from its first frame (eframe shows a
-                // window once it has drawn, and this comes after), or minimized where a hidden
-                // window couldn't be brought back.
-                if std::mem::take(&mut b.put_away) {
-                    let hidden = super::tray::hides_at_start(b.native_wayland);
-                    ctx.send_viewport_cmd(if hidden { egui::ViewportCommand::Visible(false) } else { egui::ViewportCommand::Minimized(true) });
-                    b.away = Some(hidden);
-                }
-                if let Some(handed) = b.instance.as_ref().and_then(single_instance::Server::take) {
-                    b.away = None;
-                    single_instance::show(ctx, b.native_wayland);
-                    b.handed.open.extend(handed.open);
-                    b.handed.attach.extend(handed.attach);
-                }
-                b.look();
-                // On a Mac a close quits through AppKit (`apple_events::quit`), as MailCraft's does
-                // (nothing here asks a question that could hold the window).
-                #[cfg(target_os = "macos")]
-                MailApp::quit_instead_of_close(ctx, apple_events::quit);
-                // Minimized or hidden, the window draws nothing (no `ui`, which asks for the next
-                // frame while it draws the card): MailCraft comes into it here all the same, so
-                // mail syncs and reminders come, looked for every so often until opening ends.
-                // Continue for a problem is pressed in `ui`.
-                if b.card.may_go(&b.progress, b.came.is_some())
-                    && let Some(app) = b.start(ctx)
-                {
+                if let Some(app) = b.follow(ctx) {
                     *self = Window::Running(Box::new(app));
-                } else if b.came.is_none() || b.progress.stage() != OpenStage::Done {
-                    ctx.request_repaint_after(LOOK_AGAIN);
                 }
             }
         }
@@ -242,3 +264,6 @@ impl eframe::App for Window {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

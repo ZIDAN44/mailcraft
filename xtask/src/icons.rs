@@ -143,32 +143,43 @@ pub fn png(size: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// An `.icns` file from PNGs keyed by pixel size. macOS reads PNG data in every entry type used here.
-pub fn icns(pngs: &[(u32, Vec<u8>)]) -> Result<Vec<u8>, String> {
-    // (entry type, pixel size): 1x and @2x variants of 16–512 pt.
-    const TYPES: &[(&[u8; 4], u32)] = &[
-        (b"icp4", 16),
-        (b"ic11", 32),
-        (b"icp5", 32),
-        (b"ic12", 64),
-        (b"ic07", 128),
-        (b"ic13", 256),
-        (b"ic08", 256),
-        (b"ic14", 512),
-        (b"ic09", 512),
-        (b"ic10", 1024),
-    ];
+/// An `.icns` file from PNGs and straight-alpha RGBA pixels keyed by pixel size. macOS misreads
+/// PNG in the 16 and 32 px slots of a screen that isn't Retina (a Finder list, the Dock's menu):
+/// those are the legacy RGB and mask entries, as Apple's own tools write them (ArtCraft's
+/// launcher found it, 8f7847a). The Retina and larger slots keep the PNG.
+pub fn icns(pngs: &[(u32, Vec<u8>)], rgba: &[(u32, Vec<u8>)]) -> Result<Vec<u8>, String> {
+    // (entry type, pixel size): the @2x variants of 16 and 32 pt, and 64–512 pt.
+    const TYPES: &[(&[u8; 4], u32)] =
+        &[(b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic13", 256), (b"ic08", 256), (b"ic14", 512), (b"ic09", 512), (b"ic10", 1024)];
     let mut body = Vec::new();
+    for (colour, mask, size) in [(b"is32", b"s8mk", 16), (b"il32", b"l8mk", 32)] {
+        let pixels = rgba.iter().find(|(s, _)| *s == size).map(|(_, p)| p).ok_or(format!("icns: no {size} px pixels"))?;
+        if pixels.len() != (size * size * 4) as usize {
+            return Err(format!("icns: the {size} px pixels aren't {size}×{size}"));
+        }
+        // Four bytes a pixel, the first unused (the uncompressed form: macOS's run-length
+        // decoder drops the last blue sample), and the alpha apart in the mask.
+        let rgb: Vec<u8> = pixels.as_chunks::<4>().0.iter().flat_map(|p| [0, p[0], p[1], p[2]]).collect();
+        let alpha: Vec<u8> = pixels.as_chunks::<4>().0.iter().map(|p| p[3]).collect();
+        entry(&mut body, colour, &rgb)?;
+        entry(&mut body, mask, &alpha)?;
+    }
     for (kind, size) in TYPES {
         let png = pngs.iter().find(|(s, _)| s == size).map(|(_, p)| p).ok_or(format!("icns: no {size} px image"))?;
-        body.extend_from_slice(*kind);
-        body.extend_from_slice(&u32::try_from(png.len() + 8).map_err(|_| "icns: image too large")?.to_be_bytes());
-        body.extend_from_slice(png);
+        entry(&mut body, kind, png)?;
     }
     let mut out = b"icns".to_vec();
     out.extend_from_slice(&u32::try_from(body.len() + 8).map_err(|_| "icns: too large")?.to_be_bytes());
     out.extend_from_slice(&body);
     Ok(out)
+}
+
+/// One entry of an `.icns`: its type, its length with the header, its data.
+fn entry(body: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) -> Result<(), String> {
+    body.extend_from_slice(kind);
+    body.extend_from_slice(&u32::try_from(data.len() + 8).map_err(|_| "icns: image too large")?.to_be_bytes());
+    body.extend_from_slice(data);
+    Ok(())
 }
 
 fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -196,7 +207,8 @@ pub fn run(root: &Path) -> Result<(), String> {
     write(&dir.join(format!("hicolor/scalable/apps/{ID}.svg")), svg().as_bytes())?;
     let ico: Vec<Vec<u8>> = ICO.iter().filter_map(|s| pngs.iter().find(|(p, _)| p == s).map(|(_, b)| b.clone())).collect();
     write(&dir.join("mailcraft.ico"), &crate::ico::pack(&ico)?)?;
-    write(&dir.join("mailcraft.icns"), &icns(&pngs)?)?;
+    let small: Vec<(u32, Vec<u8>)> = [16, 32].into_iter().map(|size| (size, render(size))).collect();
+    write(&dir.join("mailcraft.icns"), &icns(&pngs, &small)?)?;
     Ok(())
 }
 
@@ -236,15 +248,83 @@ mod tests {
         assert!(darkest_in_envelope < 160, "the flap disappears at 16 px");
     }
 
+    /// The entries of an `.icns`, by type.
+    fn entries(icns: &[u8]) -> Vec<(String, Vec<u8>)> {
+        let mut out = Vec::new();
+        let mut at = 8;
+        while at + 8 <= icns.len() {
+            let len = u32::from_be_bytes(icns[at + 4..at + 8].try_into().unwrap()) as usize;
+            out.push((String::from_utf8_lossy(&icns[at..at + 4]).into_owned(), icns[at + 8..at + len].to_vec()));
+            at += len;
+        }
+        out
+    }
+
+    fn small() -> Vec<(u32, Vec<u8>)> {
+        [16, 32].into_iter().map(|s| (s, render(s))).collect()
+    }
+
     #[test]
     fn packs_icns_entries() {
         let pngs: Vec<(u32, Vec<u8>)> = [16, 32, 64, 128, 256, 512, 1024].iter().map(|&s| (s, vec![s as u8; 3])).collect();
-        let f = icns(&pngs).unwrap();
+        let f = icns(&pngs, &small()).unwrap();
         assert_eq!(&f[..4], b"icns");
         assert_eq!(u32::from_be_bytes(f[4..8].try_into().unwrap()) as usize, f.len());
-        assert_eq!(&f[8..12], b"icp4");
-        assert_eq!(u32::from_be_bytes(f[12..16].try_into().unwrap()), 11);
-        assert!(icns(&pngs[1..]).is_err());
+        let e = entries(&f);
+        let kinds: Vec<&str> = e.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(kinds, ["is32", "s8mk", "il32", "l8mk", "ic11", "ic12", "ic07", "ic13", "ic08", "ic14", "ic09", "ic10"]);
+        // The small sizes are pixels, never a PNG: four bytes a pixel, and the alpha apart.
+        let sixteen = render(16);
+        assert_eq!(e[0].1.len(), 16 * 16 * 4);
+        assert_eq!(&e[0].1[..4], &[0, sixteen[0], sixteen[1], sixteen[2]]);
+        assert_eq!(e[1].1, sixteen.as_chunks::<4>().0.iter().map(|p| p[3]).collect::<Vec<u8>>());
+        assert_eq!(e[3].1.len(), 32 * 32);
+        assert_eq!(e[4].1, pngs[1].1, "the 16 pt @2x slot keeps the 32 px PNG");
+        assert!(icns(&pngs[..6], &small()).is_err(), "no 1024 px image");
+        assert!(icns(&pngs, &small()[..1]).is_err());
+        assert!(icns(&pngs, &[(16, vec![0; 3]), (32, render(32))]).is_err());
+    }
+
+    #[test]
+    fn the_committed_icns_has_the_small_sizes_as_pixels() {
+        let path = crate::root().join("assets/app-icon/mailcraft.icns");
+        let icns = std::fs::read(&path).unwrap();
+        let e = entries(&icns);
+        for (kind, size) in [("s8mk", 16), ("l8mk", 32)] {
+            assert!(e.iter().any(|(k, d)| k == kind && d.len() == size * size), "no {size} px mask in {}", path.display());
+        }
+        assert!(!e.iter().any(|(k, _)| k == "icp4" || k == "icp5"), "a small PNG macOS misreads");
+    }
+
+    /// macOS's own tool reads the small sizes back as drawn: every pixel's colour and alpha.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_reads_the_small_sizes_as_drawn() {
+        let dir = std::env::temp_dir().join(format!("mailcraft-icns-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("icon.icns");
+        let set = dir.join("icon.iconset");
+        let pngs: Vec<(u32, Vec<u8>)> = [32, 64, 128, 256, 512, 1024].iter().map(|&s| (s, png(s, &render(s)).unwrap())).collect();
+        std::fs::write(&file, icns(&pngs, &small()).unwrap()).unwrap();
+        let out = std::process::Command::new("/usr/bin/iconutil").args(["-c", "iconset"]).arg(&file).arg("-o").arg(&set).output().unwrap();
+        assert!(out.status.success(), "iconutil: {}", String::from_utf8_lossy(&out.stderr));
+        for (name, size) in [("icon_16x16.png", 16), ("icon_32x32.png", 32)] {
+            let mut reader = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(set.join(name)).unwrap())).read_info().unwrap();
+            let mut read = vec![0; reader.output_buffer_size().unwrap()];
+            let info = reader.next_frame(&mut read).unwrap();
+            assert_eq!((info.width, info.height, info.color_type), (size, size, png::ColorType::Rgba), "{name}");
+            // The alpha exactly; the colour within what premultiplying a partly clear pixel
+            // rounds away; nothing for a clear one.
+            let drawn = render(size);
+            let differs = |r: &[u8], d: &[u8]| {
+                let off = if d[3] == 0 { 255 } else { 255 / u32::from(d[3]) + 1 };
+                r[3] != d[3] || (0..3).any(|i| u32::from(r[i].abs_diff(d[i])) > off)
+            };
+            let first = read.as_chunks::<4>().0.iter().zip(drawn.as_chunks::<4>().0).position(|(r, d)| differs(r, d));
+            assert!(first.is_none(), "{name} differs at pixel {first:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

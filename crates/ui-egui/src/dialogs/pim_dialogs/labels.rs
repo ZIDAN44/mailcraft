@@ -15,7 +15,8 @@ pub(crate) const ICON_W: f32 = 24.0;
 /// new time, a series' pattern), and of the contact form, which has none: every label
 /// [`form_row`](super::form_row) is given, so the column fits them all (a test holds the lists
 /// to the forms).
-pub(crate) const ICON_FORM_LABELS: [&str; 23] = [
+pub(crate) const ICON_FORM_LABELS: [&str; 25] = [
+    "Online meeting",
     "Starts",
     "Ends",
     "Start",
@@ -39,11 +40,24 @@ pub(crate) const ICON_FORM_LABELS: [&str; 23] = [
     "Account",
     "Your answer",
     "Until",
+    "Message",
 ];
-pub(crate) const CONTACT_FORM_LABELS: [&str; 18] = [
-    "Name",
+pub(crate) const CONTACT_FORM_LABELS: [&str; 30] = [
+    "Picture",
+    "Full name",
+    "Prefix",
+    "First name",
+    "Middle name",
+    "Last name",
+    "Suffix",
+    "Nickname",
     "Company",
+    "Department",
     "Job title",
+    "Profession",
+    "Web page",
+    "IM address",
+    "Anniversary",
     "Email",
     "Email 2",
     "Email 3",
@@ -75,7 +89,7 @@ pub(crate) fn label_column(ui: &Ui, icons_used: bool) -> f32 {
     let (labels, indent): (&[&str], f32) = if icons_used { (&ICON_FORM_LABELS, ICON_W) } else { (&CONTACT_FORM_LABELS, 0.0) };
     let widest = labels
         .iter()
-        .map(|l| ui.painter().layout_no_wrap(tl!(l).to_string(), theme::regular(13.0), Color32::PLACEHOLDER).size().x)
+        .map(|l| ui.painter().layout_no_wrap(tl!(l).to_string(), theme::regular(crate::sizes::BODY), Color32::PLACEHOLDER).size().x)
         .fold(0.0, f32::max);
     let w = (indent + widest + 12.0).clamp(LABEL_W, LABEL_W_MAX);
     ui.ctx().data_mut(|d| d.insert_temp(id, (pass, w)));

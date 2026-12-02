@@ -552,7 +552,13 @@ fn form_labels_fit_their_column() {
     use crate::pim_dialogs::{CONTACT_FORM_LABELS, ICON_FORM_LABELS, ICON_W, LABEL_W_MAX, label_column};
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/dialogs");
     let mut files = vec![dir.join("pim_dialogs.rs")];
-    files.extend(std::fs::read_dir(dir.join("pim_dialogs")).unwrap().map(|e| e.unwrap().path()));
+    // Its files, and those of its folders (`meeting/`).
+    let mut folders = vec![dir.join("pim_dialogs")];
+    while let Some(folder) = folders.pop() {
+        for path in std::fs::read_dir(folder).unwrap().map(|e| e.unwrap().path()) {
+            if path.is_dir() { folders.push(path) } else { files.push(path) }
+        }
+    }
     let mut seen = 0;
     for file in files {
         let src = std::fs::read_to_string(&file).unwrap();
@@ -689,4 +695,63 @@ fn an_events_form_moves_it_to_another_calendar() {
     // Exchange's calendars (no CalDAV home): no box.
     a.session.pim.get_mut("sample").unwrap().caldav_home = Some(String::new());
     assert!(offered(&mut a, &gym).is_empty());
+}
+
+/// Issue #324: a card from another client, opened in the contact form and saved with nothing
+/// changed, goes back line for line; its name's parts, nickname, department, profession, web
+/// pages, IM address and anniversary are in the form, and the full name follows the parts typed
+/// while it's what they made.
+#[test]
+fn a_full_card_goes_through_the_contact_form_unchanged() {
+    use mailcraft_engine::model::pim::StoredCard;
+    use mailcraft_engine::model::vcard;
+    let (mut a, _) = app("contact-full");
+    let text = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zoe-full\r\nN:Park-Lee;Zoë;Marie;Dr.;PhD\r\nFN:Dr. Zoë Marie Park-Lee PhD\r\n\
+NICKNAME:Zo\r\nORG:Studio Lantern;Story\r\nTITLE:Director\r\nROLE:Producer\r\nEMAIL;type=INTERNET;type=WORK;type=pref:zoe@studio.example\r\n\
+TEL;type=CELL;type=VOICE;type=pref:+49 151 234\r\nitem1.TEL:+1 555 0199\r\nitem1.X-ABLabel:Studio fax\r\n\
+item2.ADR;type=WORK;type=pref:;;1 Main St;Springfield;IL;62701;USA\r\nADR;type=HOME:PO Box 12;Flat 2;Rue Haute 9;Gent;;9000;Belgium\r\n\
+item3.URL;type=pref:https://studio.example\r\nURL;type=HOME:https://zoe.example\r\nIMPP;X-SERVICE-TYPE=Jabber;type=HOME:xmpp:zoe@chat.example\r\n\
+BDAY;value=date:1985-04-12\r\nX-ANNIVERSARY:2010-06-05\r\nCATEGORIES:Clients,Film\r\nNOTE:Prefers mornings.\r\nX-CUSTOM:kept\r\nEND:VCARD\r\n";
+    let card = vcard::parse(text).remove(0);
+    a.session.pim.get_mut("sample").unwrap().cards.push(StoredCard { book: "local".into(), card: card.clone(), ..Default::default() });
+    let f = crate::pim_dialogs::ContactForm::edit(&card);
+    assert_eq!([&f.prefix, &f.given, &f.middle, &f.family, &f.suffix, &f.nickname], ["Dr.", "Zoë", "Marie", "Park-Lee", "PhD", "Zo"]);
+    assert_eq!([&f.department, &f.profession, &f.anniversary, &f.ims[0]], ["Story", "Producer", "2010-06-05", "xmpp:zoe@chat.example"]);
+    assert_eq!(
+        f.pages.iter().map(|p| (p.value.as_str(), p.kind.as_str())).collect::<Vec<_>>(),
+        [("https://studio.example", ""), ("https://zoe.example", "home")]
+    );
+    a.act(crate::Action::Submit("contact.update", f.params()));
+    let saved = a.session.find_person("zoe-full").unwrap().card.clone();
+    let lines = |t: &str| {
+        let mut l: Vec<String> = t.split("\r\n").filter(|l| !l.is_empty() && !l.starts_with("PRODID")).map(str::to_string).collect();
+        l.sort();
+        l
+    };
+    assert_eq!(lines(&vcard::write(&saved)), lines(text));
+    // A new contact's full name is made of the parts typed, until it's typed itself.
+    let ctx = egui::Context::default();
+    a.ui.dialog = Some(Dialog::new_contact());
+    frame(&ctx, &mut a, vec![]);
+    if let Some(Dialog::Contact(f)) = a.ui.dialog.as_mut() {
+        (f.given, f.family) = ("Ann".into(), "Lee".into());
+    }
+    frame(&ctx, &mut a, vec![]);
+    assert!(matches!(a.ui.dialog.as_ref(), Some(Dialog::Contact(f)) if f.name == "Ann Lee"));
+    // And the other way, as Outlook fills the parts from Full Name: while they're what the name
+    // made, a name typed gives them; once they're more, it doesn't.
+    let mut f = crate::pim_dialogs::ContactForm { name: "Lee, Ann".into(), ..Default::default() };
+    f.name_typed("");
+    assert_eq!((f.given.as_str(), f.family.as_str()), ("Ann", "Lee"));
+    f.name = "Ann May Lee".into();
+    f.name_typed("Lee, Ann");
+    assert_eq!((f.given.as_str(), f.family.as_str()), ("Ann May", "Lee"));
+    let mut f = crate::pim_dialogs::ContactForm { name: "Ann Lee".into(), given: "Ann".into(), family: "Lee".into(), ..Default::default() };
+    f.name = "Anna Lee-Park".into();
+    f.name_typed("Ann Lee");
+    assert_eq!((f.given.as_str(), f.family.as_str()), ("Anna", "Lee-Park"));
+    f.suffix = "PhD".into();
+    f.name = "Anna Park".into();
+    f.name_typed("Anna Lee-Park");
+    assert_eq!(f.family, "Lee-Park", "a suffix given: the parts are the person's own");
 }

@@ -75,6 +75,8 @@ pub struct AutoArchiveForm {
     pub prompt: bool,
     pub show: bool,
     pub rule: AgeForm,
+    /// Once saved, folders with settings of their own follow these too.
+    pub all_folders: bool,
     pub error: Option<String>,
 }
 
@@ -88,6 +90,7 @@ impl AutoArchiveForm {
             prompt: a.prompt,
             show: a.show,
             rule: AgeForm::of(&a.rule, default_path),
+            all_folders: false,
             error: None,
         }
     }
@@ -96,6 +99,9 @@ impl AutoArchiveForm {
     pub(crate) fn params(&self) -> serde_json::Value {
         let mut p = json!({ "everyDays": if self.on { self.every } else { 0 }, "prompt": self.prompt, "show": self.show });
         self.rule.put(&mut p);
+        if self.all_folders {
+            p["allFolders"] = json!(true);
+        }
         p
     }
 }
@@ -153,7 +159,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
     match d {
         Dialog::Archive(f) => archive(ui, f, s, t, acts),
         Dialog::AutoArchive(f) => auto_archive(ui, f, t, acts),
-        Dialog::AutoArchiveDue => auto_archive_due(ui, s, t, acts),
+        Dialog::AutoArchiveDue => auto_archive_due(ui, t, acts),
         _ => true,
     }
 }
@@ -166,23 +172,29 @@ pub(super) fn rule_fields(ui: &mut Ui, r: &mut AgeForm, id: &str, acts: &mut Vec
         AgeUnit::Months => crate::i18n::tc("interval", "months"),
     };
     ui.horizontal(|ui| {
-        ui.label(tl!("Archive mail older than"));
-        ui.add(egui::DragValue::new(&mut r.older_than).range(1..=999));
-        egui::ComboBox::from_id_salt(("archive-unit", id)).selected_text(unit(r.unit)).show_ui(ui, |ui| {
-            for u in AgeUnit::ALL {
-                ui.selectable_value(&mut r.unit, u, unit(u));
-            }
-        });
+        // The number and its unit named by the words before them: a screen reader read the unit
+        // alone (as TextureCraft found with its own drop-downs).
+        let l = ui.label(tl!("Archive mail older than"));
+        ui.add(egui::DragValue::new(&mut r.older_than).range(1..=999)).labelled_by(l.id);
+        egui::ComboBox::from_id_salt(("archive-unit", id))
+            .selected_text(unit(r.unit))
+            .show_ui(ui, |ui| {
+                for u in AgeUnit::ALL {
+                    ui.selectable_value(&mut r.unit, u, unit(u));
+                }
+            })
+            .response
+            .labelled_by(l.id);
     });
     ui.radio_value(&mut r.delete, false, tl!("Move old mail to this file"));
     ui.add_enabled_ui(!r.delete, |ui| {
         ui.horizontal(|ui| {
             ui.add_space(22.0);
-            let width = (ui.available_width() - 100.0).max(120.0);
-            ui.add_sized([width, 26.0], egui::TextEdit::singleline(&mut r.path).hint_text("archive.pst"));
-            if ui.button(tl!("Browse…")).clicked() {
-                acts.push(Action::PickArchiveFile);
-            }
+            crate::bidi::vertical(ui, |ui| {
+                if widgets::field_and_button(ui, &mut r.path, "archive.pst", tl!("Browse…")) {
+                    acts.push(Action::PickArchiveFile);
+                }
+            });
         });
     });
     ui.radio_value(&mut r.delete, true, tl!("Delete old mail for good"));
@@ -190,7 +202,7 @@ pub(super) fn rule_fields(ui: &mut Ui, r: &mut AgeForm, id: &str, acts: &mut Vec
 
 /// File › Options › Data files › AutoArchive settings.
 fn auto_archive(ui: &mut Ui, f: &mut AutoArchiveForm, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(500.0);
+    ui.set_width(crate::sizes::DIALOG_L);
     title(ui, t, "AutoArchive");
     ui.add(
         egui::Label::new(
@@ -215,14 +227,12 @@ fn auto_archive(ui: &mut Ui, f: &mut AutoArchiveForm, t: &Tokens, acts: &mut Vec
     ui.label(RichText::new(tl!("For folders without settings of their own")).strong());
     rule_fields(ui, &mut f.rule, "auto", acts);
     ui.add_space(6.0);
-    let all =
-        ui.button(tl!("Apply these settings to all folders now")).on_hover_text(tl!("Folders with settings of their own follow these instead."));
-    if all.clicked() {
-        acts.push(Action::Run("autoArchive.applyToAll", json!({})));
-    }
+    // With Save, as the rest of the dialog (a button here did it at once, with the settings as
+    // saved before, not as shown, and Cancel didn't undo it).
+    ui.checkbox(&mut f.all_folders, tl!("Folders with settings of their own follow these instead"));
     if let Some(e) = &f.error {
         ui.add_space(4.0);
-        ui.add(egui::Label::new(RichText::new(e.as_str()).color(t.danger).small()).wrap());
+        field_error(ui, t, e);
     }
     let ready = f.rule.delete || !f.rule.path.trim().is_empty();
     let (ok, cancel) = buttons(ui, t, "Save", ready);
@@ -234,13 +244,14 @@ fn auto_archive(ui: &mut Ui, f: &mut AutoArchiveForm, t: &Tokens, acts: &mut Vec
 }
 
 /// AutoArchive is due, and asks first.
-fn auto_archive_due(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(420.0);
+fn auto_archive_due(ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+    ui.set_width(crate::sizes::DIALOG_M);
     title(ui, t, "AutoArchive");
-    let days = s.prefs.auto_archive.every_days;
-    let asked = tf!("It's been {days} days: archive old mail now, as AutoArchive is set to?", days = days);
+    // No count of days ("It's been 0 days" when it was set to run at every start).
+    let asked = tl!("AutoArchive is due: archive old mail now, as it's set to?");
     ui.add(egui::Label::new(RichText::new(asked).color(t.dim)).wrap());
-    let (ok, cancel) = buttons(ui, t, "Archive now", true);
+    // Not now: asked again later (it was Cancel).
+    let (ok, cancel) = super::frame::buttons_or(ui, t, "Archive now", "Not now", true);
     if ok {
         acts.push(Action::Run("autoArchive.run", json!({})));
         return false;
@@ -252,7 +263,7 @@ fn auto_archive_due(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>
 }
 
 fn archive(ui: &mut Ui, f: &mut ArchiveForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(480.0);
+    ui.set_width(crate::sizes::DIALOG_M);
     title(ui, t, "Clean up old items");
     ui.add(
         egui::Label::new(
@@ -264,20 +275,25 @@ fn archive(ui: &mut Ui, f: &mut ArchiveForm, s: &Session, t: &Tokens, acts: &mut
         .wrap(),
     );
     ui.add_space(8.0);
-    ui.label(RichText::new(tl!("Archive this folder and the folders in it")).color(t.text));
+    let l = ui.label(RichText::new(tl!("Archive this folder and the folders in it")).color(t.text));
     let folders: Vec<&Folder> =
         s.account(&f.account).map(|a| a.folders.iter().filter(|x| x.selectable && !x.path.starts_with('\0')).collect()).unwrap_or_default();
     let shown = |path: Option<&str>| match path.and_then(|p| folders.iter().find(|x| x.path == p)) {
         Some(x) => crate::i18n::folder(x),
         None => tl!("All folders").to_string(),
     };
-    egui::ComboBox::from_id_salt("archive-folder").width(ui.available_width()).selected_text(shown(f.folder.as_deref())).show_ui(ui, |ui| {
-        ui.selectable_value(&mut f.folder, None, tl!("All folders"));
-        for x in &folders {
-            let indent = "   ".repeat(x.depth());
-            ui.selectable_value(&mut f.folder, Some(x.path.clone()), format!("{indent}{}", crate::i18n::folder(x)));
-        }
-    });
+    egui::ComboBox::from_id_salt("archive-folder")
+        .width(ui.available_width())
+        .selected_text(shown(f.folder.as_deref()))
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut f.folder, None, tl!("All folders"));
+            for x in &folders {
+                let indent = "   ".repeat(x.depth());
+                ui.selectable_value(&mut f.folder, Some(x.path.clone()), format!("{indent}{}", crate::i18n::folder(x)));
+            }
+        })
+        .response
+        .labelled_by(l.id);
     ui.add_space(6.0);
     ui.label(RichText::new(tl!("Archive mail received before")).color(t.text));
     ui.horizontal(|ui| {
@@ -285,17 +301,12 @@ fn archive(ui: &mut Ui, f: &mut ArchiveForm, s: &Session, t: &Tokens, acts: &mut
     });
     ui.add_space(6.0);
     ui.label(RichText::new(tl!("Archive file")).color(t.text));
-    ui.horizontal(|ui| {
-        let browse = tl!("Browse…");
-        let width = (ui.available_width() - 100.0).max(120.0);
-        ui.add_sized([width, 26.0], egui::TextEdit::singleline(&mut f.path).hint_text("archive.pst"));
-        if ui.button(browse).clicked() {
-            acts.push(Action::PickArchiveFile);
-        }
-    });
+    if widgets::field_and_button(ui, &mut f.path, "archive.pst", tl!("Browse…")) {
+        acts.push(Action::PickArchiveFile);
+    }
     if let Some(e) = &f.error {
         ui.add_space(4.0);
-        ui.add(egui::Label::new(RichText::new(e.as_str()).color(t.danger).small()).wrap());
+        field_error(ui, t, e);
     }
     let ready = !f.path.trim().is_empty() && crate::pim_dialogs::pattern_day(&f.before).is_some();
     let (ok, cancel) = buttons(ui, t, "Archive", ready);

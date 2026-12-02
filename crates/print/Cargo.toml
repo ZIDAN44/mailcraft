@@ -13,10 +13,17 @@ workspace = true
 [dependencies]
 # Reads the font it embeds (glyphs, widths, metrics): the maintained successor to ttf-parser, and
 # the version the UI uses, so it's built once.
-skrifa = "0.49"
+skrifa = "0.50"
 # Compressed page and font streams.
 # The version flate2 (the PDF reader's) uses, so it's built once.
 miniz_oxide = "0.9"
 # Reads the pictures a message shows (PNG, GIF, WebP, BMP; a JPEG goes in as it is): the version
 # and formats the UI reads them with, so it's built once.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+# Hebrew and Arabic in the order they're read on paper (the Unicode Bidirectional Algorithm):
+# the version the UI orders them with, so it's built once.
+unicode-bidi = "0.3"
+# Letters that join (Arabic) in their joined forms: HarfRust (MIT, pure Rust, wasm-safe), as
+# egui shapes the window's text (its fork holds an older one). It reads fonts with the skrifa
+# above's read-fonts, so the two move together.
+harfrust = "0.16"

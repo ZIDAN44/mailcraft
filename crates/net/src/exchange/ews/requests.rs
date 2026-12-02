@@ -1,5 +1,8 @@
 //! EWS: SOAP requests on a kept connection, signed in with NTLM or Basic, and their answers.
 
+use std::collections::BTreeMap;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+
 use super::*;
 
 impl Client {
@@ -67,9 +70,20 @@ impl Client {
         } else if let Some(mailbox) = self.anchor.borrow().as_ref() {
             base = base.header("X-AnchorMailbox", mailbox);
         }
+        let gate = Gate::of(&self.url);
+        let mut again = false;
         for attempt in 0..4 {
             let scheme = *self.scheme.borrow();
             let was_signed_in = *self.signed_in.borrow();
+            // A connection signs in with no other request to the server begun meanwhile, from any
+            // connection of this program's ([`Gate`]).
+            let signing_in = matches!(scheme, Scheme::Kerberos | Scheme::Ntlm(_)) && !was_signed_in;
+            let _signing = if signing_in {
+                Some(gate.sign_in())
+            } else {
+                gate.request();
+                None
+            };
             let resp = match scheme {
                 Scheme::Kerberos if !was_signed_in => match self.kerberos(&base) {
                     Ok(resp) => resp,
@@ -103,6 +117,12 @@ impl Client {
                             }
                             return Err(NetError::Auth("the server didn't answer the sign-in".into()));
                         };
+                        // The connection closed with the challenge (a proxy that closes them after
+                        // so many requests): the answer on a new one was refused, and taken for a
+                        // wrong password. The sign-in starts again there.
+                        if attempt < 3 && !self.conn.borrow().as_ref().is_some_and(Conn::usable) {
+                            continue;
+                        }
                         let challenge = unb64(token).ok_or_else(|| NetError::Protocol("bad NTLM challenge".into()))?;
                         // The channel the challenge came on, which the answer goes on too.
                         let binding = self.channel_binding()?.map(|b| crate::stream::binding::ntlm_hash(&b));
@@ -116,6 +136,9 @@ impl Client {
                 }
                 Scheme::Ntlm(_) | Scheme::Kerberos | Scheme::Unknown => self.send_on_conn(&base)?,
             };
+            if signing_in && *self.signed_in.borrow() {
+                gate.took(&self.user, &self.password);
+            }
             if resp.status != 401 {
                 return Ok(resp);
             }
@@ -139,6 +162,16 @@ impl Client {
             // in again, once. Taken for a refused password, that was asked for anew.
             if scheme == next && was_signed_in && attempt < 3 {
                 *self.signed_in.borrow_mut() = false;
+                continue;
+            }
+            // A sign-in refused with the password the server took before, in this run: its
+            // answer went down another of the server's connections than its challenge's (a proxy
+            // that closed its connection to the server between them, or took it for another
+            // program's request). Signed in again once, on a new connection; a password changed
+            // on the server since is refused again, and said so.
+            if signing_in && scheme == next && !again && attempt < 3 && gate.took_before(&self.user, &self.password) {
+                again = true;
+                *self.conn.borrow_mut() = None;
                 continue;
             }
             if scheme == next || attempt >= 3 {
@@ -197,6 +230,93 @@ impl Client {
     }
 }
 
+/// The gates of the servers EWS is reached at, by origin ([`Gate`]).
+static GATES: Mutex<BTreeMap<String, Arc<Gate>>> = Mutex::new(BTreeMap::new());
+
+/// Most sign-ins a [`Gate`] remembers the server took.
+const TOOK_MAX: usize = 16;
+
+/// What the requests to one server go through: one sign-in at a time, and no request begun
+/// while one is under way. NTLM signs in a connection in two requests, the second on the
+/// connection the first was answered on; a proxy that passes each request on over whichever of
+/// its own connections to the server is free (Envoy, by default) sent one connection's answer
+/// down another's when a request of the account's other connection came between them, and the
+/// server refused it (issue #342): taken for a wrong password, the account was asked for it
+/// again and again. With nothing begun between them, the proxy's connection freed last, the one
+/// the challenge came on, takes the answer too. Requests already out go on (a long download
+/// doesn't hold a sign-in up, nor what's sent meanwhile).
+#[derive(Default)]
+struct Gate {
+    /// A connection of this program's is signing in to the server.
+    signing_in: Mutex<bool>,
+    /// Told when a sign-in ends.
+    signed: Condvar,
+    /// The sign-ins the server took in this run: a fingerprint of each user name and password
+    /// (the password itself isn't kept here), the latest last.
+    took: Mutex<Vec<u64>>,
+}
+
+/// A sign-in under way at a [`Gate`]; it ends when dropped.
+struct SigningIn<'a>(&'a Gate);
+
+impl Drop for SigningIn<'_> {
+    fn drop(&mut self) {
+        *self.0.signing_in.lock().unwrap_or_else(PoisonError::into_inner) = false;
+        self.0.signed.notify_all();
+    }
+}
+
+impl Gate {
+    /// The gate of the server at `url` (by its origin).
+    fn of(url: &str) -> Arc<Gate> {
+        let origin = http::Url::parse(url).map(|u| u.origin()).unwrap_or_else(|_| url.to_ascii_lowercase());
+        GATES.lock().unwrap_or_else(PoisonError::into_inner).entry(origin).or_default().clone()
+    }
+
+    /// Once no sign-in is under way: its lock, held.
+    fn quiet(&self) -> MutexGuard<'_, bool> {
+        let mut busy = self.signing_in.lock().unwrap_or_else(PoisonError::into_inner);
+        while *busy {
+            busy = self.signed.wait(busy).unwrap_or_else(PoisonError::into_inner);
+        }
+        busy
+    }
+
+    /// A request may begin: no sign-in under way.
+    fn request(&self) {
+        drop(self.quiet());
+    }
+
+    /// A sign-in begins, once no other is under way.
+    fn sign_in(&self) -> SigningIn<'_> {
+        *self.quiet() = true;
+        SigningIn(self)
+    }
+
+    fn fingerprint(user: &str, password: &str) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (user, password).hash(&mut h);
+        h.finish()
+    }
+
+    /// The server took `user`'s sign-in with `password`.
+    fn took(&self, user: &str, password: &str) {
+        let f = Gate::fingerprint(user, password);
+        let mut took = self.took.lock().unwrap_or_else(PoisonError::into_inner);
+        took.retain(|t| *t != f);
+        if took.len() >= TOOK_MAX {
+            took.remove(0);
+        }
+        took.push(f);
+    }
+
+    /// Whether the server took `user`'s sign-in with `password` before, in this run.
+    fn took_before(&self, user: &str, password: &str) -> bool {
+        self.took.lock().unwrap_or_else(PoisonError::into_inner).contains(&Gate::fingerprint(user, password))
+    }
+}
+
 /// What a `WWW-Authenticate` value gives for the sign-in scheme `scheme`: its token (`NTLM <token>`,
 /// `""` when it names the scheme alone), the scheme's name taken in any case (RFC 9110 11.1) and
 /// whole (`NTLMfoo` isn't NTLM); `None` for another scheme.
@@ -234,6 +354,89 @@ pub(crate) fn into_messages(doc: El) -> Vec<El> {
     let mut out = Vec::new();
     if let Some(b) = body(doc) {
         walk(b, &mut out);
+    }
+    out
+}
+
+/// How a refusal for something that isn't on the server begins (EWS's and Graph's).
+pub(crate) const GONE: &str = "not on the server any more";
+
+/// Whether a refusal says the thing isn't on the server any more ([`GONE`]): a delete or an
+/// answer then has nothing left to do. Any other (access denied, the server busy) didn't happen.
+pub(crate) fn gone(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if m.starts_with(GONE))
+}
+
+/// The code of a refusal for want of rights, kept in what it says ([`check_message`]).
+pub(crate) const DENIED: &str = "ErrorAccessDenied";
+
+/// Whether a refusal was for want of rights ([`DENIED`]): a colleague's calendar shared for its
+/// subject and place, not its items, is refused so (issue #140).
+pub(crate) fn denied(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if m.contains(DENIED))
+}
+
+/// How a refusal begins for an id the server can't read as one (EWS's and Graph's): malformed,
+/// or the other transport's. It names nothing there, and never will.
+pub(crate) const NO_SUCH_ID: &str = "not an id of this server's";
+/// How both servers' codes for such an id begin (`ErrorInvalidIdMalformed`, `ErrorInvalidIdEmpty`
+/// and the like).
+pub(crate) const INVALID_ID: &str = "ErrorInvalidId";
+
+/// Whether a refusal says the id can't be one of the server's ([`NO_SUCH_ID`]): asking again
+/// would be refused the same, where any other refusal but [`gone`] (rights, the server busy)
+/// may be taken later.
+pub(crate) fn no_such_id(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if m.starts_with(NO_SUCH_ID))
+}
+
+/// The code of a refusal to set a field on an item (one the server keeps for itself there, as a
+/// changed occurrence's rule), kept in what it says with the field the server names
+/// ([`check_message`]): sent again, it's refused again (issue #312).
+pub(crate) const PROPERTY_REFUSED: &str = "ErrorInvalidPropertySet";
+
+/// Whether a refusal was of a field that can't be set on that item ([`PROPERTY_REFUSED`]).
+pub(crate) fn property_refused(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if m.contains(PROPERTY_REFUSED))
+}
+
+/// What a `…ResponseMessage` said.
+pub(crate) fn check_message(m: &El) -> Result<()> {
+    match m.attr("ResponseClass") {
+        Some("Error") => {
+            let code = m.text_of("ResponseCode").unwrap_or("");
+            let text = m.text_of("MessageText").unwrap_or(code);
+            Err(match code {
+                "ErrorItemNotFound" | "ErrorFolderNotFound" => NetError::No(format!("{GONE} ({text})")),
+                _ if code.starts_with(INVALID_ID) => NetError::No(format!("{NO_SUCH_ID} ({text})")),
+                // Refused for want of rights: said as the server says it, its code kept ([`denied`]).
+                DENIED if !text.contains(DENIED) => NetError::No(format!("{text} ({DENIED})")),
+                // A field that can't be set: which one, as the server names it (its answer's
+                // `MessageXml`), and the code ([`property_refused`]). "Set action is invalid for
+                // property." alone said nothing of which (issue #312).
+                PROPERTY_REFUSED => {
+                    let field = m.find("MessageXml").and_then(|x| x.find("FieldURI")).and_then(|f| f.attr("FieldURI"));
+                    let field: String = field.unwrap_or("").chars().filter(|c| c.is_ascii_alphanumeric() || *c == ':').take(80).collect();
+                    let text = text.trim();
+                    NetError::No(if field.is_empty() { format!("{text} ({code})") } else { format!("{text} ({field}, {code})") })
+                }
+                // Any other (the server busy) is refused as it says.
+                _ => NetError::No(text.to_string()),
+            })
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The `…ResponseMessage` elements of an answer.
+pub(crate) fn messages(doc: &El) -> Vec<&El> {
+    let mut out = Vec::new();
+    if let Some(body) = doc.find("Body") {
+        let mut all = Vec::new();
+        body.all("ResponseMessages", &mut all);
+        for rm in all {
+            out.extend(rm.kids.iter());
+        }
     }
     out
 }

@@ -4,9 +4,11 @@ use mailcraft_model::lookalike;
 
 use super::*;
 
+mod autosave;
 mod bodies;
 mod check_names;
 mod drafts;
+mod groups;
 mod keeping;
 mod outbox;
 mod quote;
@@ -15,13 +17,20 @@ mod reopen;
 mod sending;
 mod signatures;
 mod tables;
+mod templates;
 mod undo_send;
+pub use autosave::{AutoSave, SAVE_DRAFTS_MAX};
 pub use drafts::Drafted;
 pub(crate) use drafts::DraftedMemo;
+pub use groups::RecipientGroups;
 pub use quote::Quote;
 pub use reactions::Reactions;
 pub use sending::SendBlock;
 pub use signatures::signature_parts;
+#[cfg(test)]
+pub(crate) use templates::{TEMPLATE_TEXT_MAX, TEMPLATES_MAX};
+pub use templates::{TEMPLATE_TITLE_MAX, Template};
+pub(crate) use templates::{TEMPLATES_DOC, sound_templates};
 pub use undo_send::{UNDO_SEND_MAX, UndoHold};
 
 /// From this many people (counted as [`SendCheck::Exposed`] says), sending to all of them in To
@@ -106,6 +115,10 @@ pub struct Compose {
     /// Its text's size in points where none is set on it (issue #267), as the font is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<u8>,
+    /// Sent as HTML with nothing in it formatted too (issue #305): messages were set to be
+    /// composed in HTML when it was begun.
+    #[serde(default)]
+    pub html: bool,
     /// The pictures placed in the text (each where a [`mime::rich::PICTURE`] stands).
     #[serde(default)]
     pub inline: Vec<mime::InlinePicture>,
@@ -130,6 +143,9 @@ pub struct Compose {
     /// The Replies to row is shown.
     #[serde(default)]
     pub show_reply_to: bool,
+    /// Flagged to follow up once sent (issue #297): its copy in Sent is flagged so, until a reply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow_up: Option<SentFollowUp>,
     /// Signed, and encrypted to its recipients, as it's sent: with S/MIME or OpenPGP (`scheme`;
     /// `None`: whichever every recipient can receive), encryption following the recipients while
     /// `encrypt_auto` (the account's option, until the user chooses).
@@ -163,6 +179,18 @@ pub struct Compose {
     /// once the server has it ([`Session::draft_saved`]).
     #[serde(skip)]
     pub saved_as: Option<(u64, Option<Arc<Quote>>)>,
+    /// Saved to a server, and Drafts not listed since: the copy the list shows may be one its
+    /// save replaced, so the copy it has is found by its Message-ID instead (#327: saved again
+    /// at once, the copy the list still showed was replaced, and the newer one stayed too).
+    #[serde(skip)]
+    pub unlisted: bool,
+    /// When it was last saved as a draft, by the session's clock: said beside Save draft
+    /// (issue #327).
+    #[serde(skip)]
+    pub saved_at: Option<i64>,
+    /// Its saving on its own every few minutes (issue #327).
+    #[serde(skip)]
+    pub autosave: AutoSave,
 }
 
 impl Compose {
@@ -176,7 +204,7 @@ impl Compose {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         (&self.account, &self.from, &self.to, &self.cc, &self.bcc, &self.reply_to, &self.subject, &self.body).hash(&mut h);
         (&self.signature, &self.signature_name, &self.signature_code, &self.tables).hash(&mut h);
-        (self.importance, self.read_receipt, self.plain, self.send_after, self.sign).hash(&mut h);
+        (self.importance, self.read_receipt, self.plain, self.send_after, self.sign, self.follow_up).hash(&mut h);
         (!self.encrypt_auto).then_some(self.encrypt).hash(&mut h);
         // As the editor keeps them each frame (fitted to the text), and the scheme, by their form.
         let mut styles = self.styles.clone();
@@ -334,8 +362,8 @@ impl Session {
         let sig = self.signature_for(&account, &from, false);
         let id = self.fresh_id();
         let window = self.prefs.new_mail_window;
-        let (font, size) = (self.prefs.compose_font.clone(), self.prefs.compose_size);
-        self.open_compose(Compose { id, account, from, window, font, size, ..Default::default() });
+        let (font, size, html) = (self.prefs.compose_font.clone(), self.prefs.compose_size, self.prefs.compose_html);
+        self.open_compose(Compose { id, account, from, window, font, size, html, ..Default::default() });
         self.put_signature(sig.as_ref(), None)?;
         self.compose.as_mut().ok_or_else(|| CmdError::Failed("compose".into()))
     }
@@ -380,8 +408,8 @@ impl Session {
             return Err(CmdError::Failed(super::STILL_COMING.into()));
         }
         let ReplyHead { account, from, signature, encrypted, scheme } = self.reply_head(&r.key, r.security.as_ref(), &parsed);
-        let block = Self::signature_text(signature.as_ref());
-        let sig = block.strip_prefix(signatures::SIGNATURE_LINE).unwrap_or_default();
+        let block = Self::signature_text(signature.as_ref(), self.prefs.signature_line);
+        let sig = block.as_str();
         let raw = self.readable_raw(&r.key);
         let original = parsed.clone();
         // The pictures in the quoted message go with it (they showed as "[picture]", issue #10).
@@ -391,9 +419,9 @@ impl Session {
         let html = raw.as_deref().filter(|_| parsed.had_html).and_then(mime::html_body).unwrap_or_default();
         let quote = Quote::of(r.key.clone(), original, &parsed, &given, &html).map(Arc::new);
         let (d, styles) = if quote.is_some() {
-            mime::reply_head_doc(&parsed, mode, &self.me(&account), &self.clock, sig)
+            mime::reply_head_doc(&parsed, mode, &self.me(&account), &self.clock, &self.mail_words.quote, sig)
         } else {
-            mime::reply_doc(&parsed, mode, &self.me(&account), &self.clock, sig)
+            mime::reply_doc(&parsed, mode, &self.me(&account), &self.clock, &self.mail_words.quote, sig)
         };
         let id = self.fresh_id();
         let mut attachments = Vec::new();
@@ -434,6 +462,7 @@ impl Session {
             quote,
             font: self.prefs.compose_font.clone(),
             size: self.prefs.compose_size,
+            html: self.prefs.compose_html,
             ..Default::default()
         });
         self.style_signature(signature.as_ref());
@@ -462,7 +491,7 @@ impl Session {
         // From the account it goes from (not the data file it's in), with its signature.
         let ReplyHead { account, from, signature, encrypted, scheme } = self.reply_head(&r.key, r.security.as_ref(), &parsed);
         // Who it's to and its subject as a forward's (its text left out: none goes).
-        let (d, _) = mime::reply_head_doc(&parsed, ReplyMode::Forward, &self.me(&account), &self.clock, "");
+        let (d, _) = mime::reply_head_doc(&parsed, ReplyMode::Forward, &self.me(&account), &self.clock, &self.mail_words.quote, "");
         let subject = parsed.subject.trim();
         let name = format!("{}.eml", if subject.is_empty() { "message" } else { subject });
         let id = self.fresh_id();
@@ -484,6 +513,7 @@ impl Session {
             window: self.prefs.reply_window,
             font: self.prefs.compose_font.clone(),
             size: self.prefs.compose_size,
+            html: self.prefs.compose_html,
             ..Default::default()
         };
         c.set_text(String::new());
@@ -672,6 +702,8 @@ impl Session {
         if !local {
             self.note_sending(&c.account, &raw);
         }
+        let goes = c.send_after.filter(|at| *at > self.clock.now && !local).unwrap_or(self.clock.now);
+        self.watch_for_reply(c, &raw, goes);
         if let Some(at) = c.send_after.filter(|at| *at > self.clock.now && !local).or(undo) {
             let item = OutboxItem {
                 id: c.id,
@@ -700,6 +732,7 @@ impl Session {
             // Not kept in Sent: the message stays open, its draft too.
             if let Some(folder) = &sent_folder {
                 self.file_locally(&c.account, folder, &raw, true)?;
+                self.follow_up_folder_changed(&c.account, folder);
             }
             self.finish_sent(c, true, "Message sent".into());
             return Ok(serde_json::json!({ "sent": c.id, "local": true }));
@@ -734,9 +767,11 @@ impl Session {
                 self.save_pending_marks();
             }
         }
-        if let Some(draft) = self.saved_copy(c) {
+        if let Some(draft) = self.listed_copy(c) {
             self.apply_op(&draft.account.clone(), Op::Expunge { keys: vec![draft] });
         }
+        // Its draft's follow-up went with it.
+        self.forget_draft_follow_up(&c.draft_id);
         if self.compose.as_ref().is_some_and(|x| x.id == c.id) {
             self.compose = None;
         }

@@ -56,12 +56,25 @@ pub struct PersonForm {
     /// The name or address typed to find someone else, and who it finds.
     pub lookup: String,
     pub people_found: Vec<Contact>,
+    /// Finding someone else: its box shown (opened from the header's search icon; it was the
+    /// dialog's first line, over the person), and given the keys once as it opens.
+    pub finding: bool,
+    pub find_focus: bool,
 }
 
 impl PersonForm {
     pub fn new(s: &mut Session, email: &str) -> PersonForm {
         let all = s.person_activity(email);
-        PersonForm { shown: all.clone(), all, query: String::new(), tab: PersonTab::Overview, lookup: String::new(), people_found: Vec::new() }
+        PersonForm {
+            shown: all.clone(),
+            all,
+            query: String::new(),
+            tab: PersonTab::Overview,
+            lookup: String::new(),
+            people_found: Vec::new(),
+            finding: false,
+            find_focus: false,
+        }
     }
 
     /// Search within it (an empty search shows it all).
@@ -72,15 +85,18 @@ impl PersonForm {
 }
 
 pub(super) fn draw(ui: &mut Ui, f: &mut PersonForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    let w = (ui.ctx().content_rect().width() * 0.6).clamp(420.0, 760.0);
+    let w = (ui.ctx().content_rect().width() * 0.6).clamp(420.0, crate::sizes::VIEWER_MAX);
     ui.set_width(w);
-    lookup(ui, f, t, acts);
-    ui.add_space(8.0);
+    // The person first, as the dialog's title; finding someone else from the header's icon.
     header(ui, f, s, t, acts);
+    if f.finding {
+        ui.add_space(6.0);
+        lookup(ui, f, t, acts);
+    }
     found(ui, f, s, t, acts);
     ui.add_space(8.0);
     let r = ui.add(
-        egui::TextEdit::singleline(&mut f.query).id(search_id()).hint_text(tl!("Search within everything with them")).desired_width(f32::INFINITY),
+        crate::widgets::line_edit(&mut f.query).id(search_id()).hint_text(tl!("Search within everything with them")).desired_width(f32::INFINITY),
     );
     if r.changed() {
         let q = f.query.clone();
@@ -128,7 +144,8 @@ pub(super) fn draw(ui: &mut Ui, f: &mut PersonForm, s: &Session, t: &Tokens, act
 fn label(tab: PersonTab, a: &PersonActivity) -> String {
     match tab {
         PersonTab::Overview => tl!("Overview").to_string(),
-        PersonTab::Mail => tf!("Mail ({n})", n = a.message_count()),
+        // Counted as it's listed, by conversation ("Mail (3)" over two rows).
+        PersonTab::Mail => tf!("Mail ({n})", n = a.threads.len()),
         PersonTab::Files => tf!("Files ({n})", n = a.files.len()),
         PersonTab::Meetings => tf!("Meetings ({n})", n = a.meetings.len()),
         PersonTab::Links => tf!("Links ({n})", n = a.links.len()),
@@ -139,9 +156,11 @@ fn label(tab: PersonTab, a: &PersonActivity) -> String {
 /// Someone else, by name or address: those mail was exchanged with and the contacts (the app
 /// asks, [`Action::PersonLookup`]); a click shows everything with them.
 fn lookup(ui: &mut Ui, f: &mut PersonForm, t: &Tokens, acts: &mut Vec<Action>) {
-    let r = ui.add(
-        egui::TextEdit::singleline(&mut f.lookup).id(lookup_id()).hint_text(tl!("Find someone by name or address")).desired_width(f32::INFINITY),
-    );
+    let r = ui
+        .add(crate::widgets::line_edit(&mut f.lookup).id(lookup_id()).hint_text(tl!("Find someone by name or address")).desired_width(f32::INFINITY));
+    if std::mem::take(&mut f.find_focus) {
+        r.request_focus();
+    }
     if r.changed() {
         acts.push(Action::PersonLookup(f.lookup.clone()));
     }
@@ -161,7 +180,7 @@ fn lookup(ui: &mut Ui, f: &mut PersonForm, t: &Tokens, acts: &mut Vec<Action>) {
 }
 
 /// Who they are, their addresses, and what can be done with them.
-fn header(ui: &mut Ui, f: &PersonForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
+fn header(ui: &mut Ui, f: &mut PersonForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
     let a = &f.all;
     let known = s.contact_by_address(&a.email);
     let who = EmailAddress::new(&a.name, &a.email);
@@ -169,18 +188,18 @@ fn header(ui: &mut Ui, f: &PersonForm, s: &Session, t: &Tokens, acts: &mut Vec<A
         let (ar, _) = ui.allocate_exact_size(vec2(48.0, 48.0), Sense::hover());
         crate::photos::avatar(ui, s, ar.center(), 23.0, &a.email, &who.initials(), theme::avatar_color(&a.email, t.dark));
         ui.add_space(6.0);
-        ui.vertical(|ui| {
-            let r = ui.label(RichText::new(&a.name).font(theme::bold(18.0)).color(t.text));
-            // What the dialog is called, to a screen reader.
-            ui.ctx().data_mut(|d| d.insert_temp(title_id(), Some(r.id)));
-            if let Some(c) = known {
-                let what = [c.title.as_str(), c.org.as_str()].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
-                if !what.is_empty() {
-                    ui.label(RichText::new(what).color(t.dim));
-                }
-            }
-            ui.label(RichText::new(a.addresses.join(", ")).color(t.dim).small());
+        // Finding someone else, at the row's end.
+        let mut toggle = false;
+        ui.with_layout(crate::bidi::row_from_end(egui::Align::Min), |ui| {
+            toggle = widgets::icon_action(ui, Icon::Search, "Find someone", t).clicked();
+            ui.with_layout(crate::bidi::column(), |ui| {
+                header_text(ui, a, known, t);
+            });
         });
+        if toggle {
+            f.finding = !f.finding;
+            f.find_focus = f.finding;
+        }
     });
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
@@ -197,6 +216,24 @@ fn header(ui: &mut Ui, f: &PersonForm, s: &Session, t: &Tokens, acts: &mut Vec<A
     });
 }
 
+/// The header's words: the name as the dialog's title, what they do, and their addresses when
+/// they aren't the name itself (someone known by address alone had it twice).
+fn header_text(ui: &mut Ui, a: &PersonActivity, known: Option<&mailcraft_engine::model::vcard::Card>, t: &Tokens) {
+    let r = ui.label(RichText::new(&a.name).font(theme::semibold(crate::sizes::SUBTITLE)).color(t.text));
+    // What the dialog is called, to a screen reader.
+    ui.ctx().data_mut(|d| d.insert_temp(title_id(), Some(r.id)));
+    if let Some(c) = known {
+        let what = [c.title.as_str(), c.org.as_str()].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
+        if !what.is_empty() {
+            ui.label(RichText::new(what).color(t.dim));
+        }
+    }
+    let only_the_name = a.addresses.len() == 1 && a.addresses.first().is_some_and(|x| x.eq_ignore_ascii_case(a.name.trim()));
+    if !only_the_name {
+        ui.label(RichText::new(a.addresses.join(", ")).color(t.dim).small());
+    }
+}
+
 /// What their signature gives that their contact doesn't have: offered, never put in by itself.
 fn found(ui: &mut Ui, f: &PersonForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
     let got = &f.all.found;
@@ -204,27 +241,32 @@ fn found(ui: &mut Ui, f: &PersonForm, s: &Session, t: &Tokens, acts: &mut Vec<Ac
         return;
     }
     ui.add_space(8.0);
-    egui::Frame::new().fill(t.bg).corner_radius(6).inner_margin(Margin::same(8)).stroke(egui::Stroke::new(1.0, t.border)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.label(RichText::new(tl!("In their signature")).color(t.dim).small());
-        ui.horizontal_wrapped(|ui| {
-            for phone in &got.phones {
-                ui.label(RichText::new(phone).color(t.text));
-                ui.add_space(8.0);
-            }
-            for site in &got.websites {
-                let r = ui.add(egui::Label::new(RichText::new(site).color(t.accent).underline()).sense(Sense::click()));
-                if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                    let url = if site.contains("://") { site.clone() } else { format!("https://{site}") };
-                    acts.push(Action::OpenUrl(url));
+    egui::Frame::new()
+        .fill(t.bg)
+        .corner_radius(crate::sizes::SURFACE_RADIUS)
+        .inner_margin(Margin::same(8))
+        .stroke(egui::Stroke::new(1.0, t.border))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(RichText::new(tl!("In their signature")).color(t.dim).small());
+            ui.horizontal_wrapped(|ui| {
+                for phone in &got.phones {
+                    ui.label(RichText::new(phone).color(t.text));
+                    ui.add_space(8.0);
                 }
-                ui.add_space(8.0);
+                for site in &got.websites {
+                    let r = ui.add(egui::Label::new(RichText::new(site).color(t.accent).underline()).sense(Sense::click()));
+                    if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        let url = if site.contains("://") { site.clone() } else { format!("https://{site}") };
+                        acts.push(Action::OpenUrl(url));
+                    }
+                    ui.add_space(8.0);
+                }
+            });
+            if !got.phones.is_empty() && ui.button(tl!("Add to their contact…")).clicked() {
+                acts.push(Action::Dialog(with_phones(s, f)));
             }
         });
-        if !got.phones.is_empty() && ui.button(tl!("Add to their contact…")).clicked() {
-            acts.push(Action::Dialog(with_phones(s, f)));
-        }
-    });
 }
 
 /// Their contact's form (a new one when they have none) with the numbers their signature gives
@@ -256,9 +298,9 @@ fn row(ui: &mut Ui, t: &Tokens, main: &str, strong: bool, side: &str, hint: &str
         ui.painter().rect_filled(rect, 4.0, t.hover);
     }
     let m = crate::bidi::Mirror::new(rect);
-    let side_g = ui.painter().layout_no_wrap(side.to_string(), theme::regular(12.0), t.dim);
+    let side_g = ui.painter().layout_no_wrap(side.to_string(), theme::regular(crate::sizes::CAPTION), t.dim);
     let main_w = (w - side_g.size().x - 24.0).max(40.0);
-    let font = if strong { theme::bold(13.0) } else { theme::regular(13.0) };
+    let font = if strong { theme::semibold(crate::sizes::BODY) } else { theme::regular(crate::sizes::BODY) };
     let g = widgets::one_line(ui, main, font, t.text, main_w);
     let y = |h: f32| rect.center().y - h / 2.0;
     ui.painter().galley(egui::pos2(m.start(rect.left() + 6.0, g.size().x), y(g.size().y)), g, t.text);
@@ -288,10 +330,16 @@ fn overview(ui: &mut Ui, f: &mut PersonForm, s: &Session, t: &Tokens, acts: &mut
             ui.add_space(8.0);
         }
         empty = false;
-        let heading = ui.add(egui::Label::new(RichText::new(label(tab, a)).font(theme::bold(14.0)).color(t.accent)).sense(Sense::click()));
-        if heading.on_hover_text(tl!("Show all")).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-            go = Some(tab);
-        }
+        // A heading in the text's colour, with Show all at its end (each heading was a link in
+        // the app colour).
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(label(tab, a)).font(theme::semibold(crate::sizes::BODY)).color(t.text));
+            ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
+                if ui.link(RichText::new(tl!("Show all")).color(t.accent).small()).clicked() {
+                    go = Some(tab);
+                }
+            });
+        });
         ui.push_id(("overview", tab as u8), |ui| match tab {
             PersonTab::Overview => true,
             PersonTab::Mail => mail(ui, a, s, t, acts, OVERVIEW_ROWS, false),
@@ -374,7 +422,7 @@ fn files(ui: &mut Ui, a: &PersonActivity, s: &Session, t: &Tokens, acts: &mut Ve
 /// The meetings they organise or are asked to: a click opens one.
 fn meetings(ui: &mut Ui, a: &PersonActivity, s: &Session, t: &Tokens, acts: &mut Vec<Action>, limit: usize) -> bool {
     for (i, m) in a.meetings.iter().take(limit).enumerate() {
-        let when = if m.all_day { dates::day_text(m.start.div_euclid(86_400), &s.clock) } else { dates::full_time(m.start, &s.clock) };
+        let when = if m.all_day { dates::day_short(m.start.div_euclid(86_400), &s.clock) } else { dates::when_text(m.start, &s.clock) };
         let summary = if m.summary.trim().is_empty() { tl!("(no subject)").to_string() } else { m.summary.clone() };
         let hint = if m.theirs { tl!("They organise it") } else { tl!("They're invited") };
         if ui.push_id(("meeting", i), |ui| row(ui, t, &summary, false, &crate::i18n::date(&when), hint)).inner.clicked()

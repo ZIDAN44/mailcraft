@@ -182,6 +182,8 @@ impl Session {
         // written, so its signature comes off; one encrypted opens once it's been decrypted
         // (it's asked for as the message is shown). Opened as it stood, the text was the
         // encryption's file, and the message that waited was gone.
+        // Watched under the Message-ID it waits with (issue #297), whatever it's sealed in.
+        let waits_as = mime::written_message_id(&stored);
         let (raw, signed, encrypted) = self.as_written(key, stored);
         if crate::session::security::is_sealed(&raw) {
             return Err(CmdError::Disabled("the message is encrypted: it opens to be changed once it has been decrypted".into()));
@@ -200,6 +202,9 @@ impl Session {
         c.show_bcc = !bcc.is_empty();
         // What it answers comes with what the Outbox owed it, below.
         (c.source, c.mode) = (None, None);
+        // Its follow-up comes with it; it's watched again under the Message-ID it goes with
+        // (issue #297).
+        c.follow_up = self.take_watch(&waits_as);
         // Not a copy in Drafts to replace.
         c.draft_id.clear();
         // Signed and encrypted again as it goes; held back until the time it was to go.

@@ -1,4 +1,5 @@
-//! The reading pane's header, kept at the top while the message's text scrolls (issue #151).
+//! The reading pane's header, kept at the top while the message's text scrolls (issue #151), and
+//! what it says of how the message was protected.
 
 use super::*;
 
@@ -63,4 +64,86 @@ fn the_header_stays_at_the_top_as_the_text_scrolls() {
             assert!(subject_after.is_none_or(|r| r.top() < subject.top() - 100.0), "a short pane scrolls it all: {subject_after:?}");
         }
     }
+}
+
+/// One line between the kept header and the message's text: the header's own edge drew one
+/// and the text a second 17 points under it, with nothing between them.
+#[test]
+fn one_line_parts_the_kept_header_from_the_text() {
+    let size = egui::vec2(1280.0, 800.0);
+    let (mut a, _) = app("pinned-header-one-line");
+    let ctx = egui::Context::default();
+    long_message(&mut a);
+    for _ in 0..5 {
+        let _ = drawn_with(&ctx, &mut a, size, vec![]);
+    }
+    let out = sized_frame(&ctx, &mut a, size, vec![]);
+    let texts = texts_in(&out.shapes);
+    let subject = seen_at(&texts, "Quarterly plan").expect("the subject");
+    let text = seen_at(&texts, "Line 1 of the plan").expect("the text");
+    // The pane's rules: level lines most of its width (the list's rows have their own).
+    let lines: Vec<f32> = out
+        .shapes
+        .iter()
+        .filter_map(|s| match &s.shape {
+            egui::Shape::LineSegment { points: [p, q], .. } if (p.y - q.y).abs() < 0.5 && (p.x - q.x).abs() > 300.0 => Some((p.y, p.x.min(q.x))),
+            _ => None,
+        })
+        .filter(|&(y, x)| y > subject.bottom() && y < text.top() && x >= subject.left() - 30.0)
+        .map(|(y, _)| y)
+        .collect();
+    assert_eq!(lines.len(), 1, "one line above the text, not {lines:?}");
+}
+
+/// The header is short, the text close under it: Reply and the rest are icons at the end of the
+/// sender's row, over the date (eight bordered buttons with words took a row, or two, of their
+/// own), To and Cc close under the name. It took nearly half the pane.
+#[test]
+fn the_header_is_short_and_its_actions_beside_the_sender() {
+    let size = egui::vec2(1280.0, 800.0);
+    let (mut a, _) = app("header-short");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    long_message(&mut a);
+    for _ in 0..5 {
+        let _ = drawn_with(&ctx, &mut a, size, vec![]);
+    }
+    let texts = drawn_with(&ctx, &mut a, size, vec![]);
+    let subject = seen_at(&texts, "Quarterly plan").expect("the subject");
+    let text = seen_at(&texts, "Line 1 of the plan").expect("the text");
+    let sender = seen_at(&texts, "Sam Okafor").expect("who it's from");
+    assert!(text.top() - subject.top() < 150.0, "the text {} points under the subject", text.top() - subject.top());
+    let reply = named(&ctx, &mut a, size)
+        .into_iter()
+        .filter(|n| n.name() == Some("Reply"))
+        .filter_map(|n| n.rect)
+        .max_by(|x, y| x.left().total_cmp(&y.left()));
+    let reply = reply.expect("Reply over the message");
+    assert!(reply.top() < sender.bottom() && reply.bottom() > sender.top() - 8.0, "on the sender's row: {reply:?} {sender:?}");
+    assert!(reply.left() > sender.right(), "at its end: {reply:?}");
+}
+
+/// A sender named inside a protected message that no signature confirms (GHSA-54mx-6wcm-6mjg):
+/// the header says so as a warning, naming them, under the green Encrypted line.
+#[test]
+fn a_sender_named_inside_that_nothing_confirms_is_warned_of() {
+    let (mut a, _) = app("claimed-from");
+    let ctx = egui::Context::default();
+    let k = a.session.list.first().map(|m| m.key.clone()).unwrap();
+    a.run("list.open", json!({"key": k.to_id()}));
+    let claimed = mailcraft_engine::Security {
+        lock: Some(mailcraft_engine::Lock::Open { authenticated: true }),
+        headers: true,
+        claimed_from: Some("director@studio.example".into()),
+        ..Default::default()
+    };
+    if let Some(r) = a.session.reading.as_mut() {
+        r.security = Some(claimed);
+    }
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 800.0));
+    assert!(texts.iter().any(|t| t == "It says inside that it's from director@studio.example, but no signature confirms that."), "{texts:?}");
+    assert!(texts.iter().any(|t| t.starts_with("It's shown as from the address its mail server took it from.")), "{texts:?}");
 }

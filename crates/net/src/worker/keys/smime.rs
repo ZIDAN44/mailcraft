@@ -80,7 +80,7 @@ impl Me {
     /// `f` done with the private key, wherever it is.
     fn with_key<T>(&self, f: impl FnOnce(&mut dyn smime::PrivateKey) -> std::result::Result<T, smime::Error>) -> std::result::Result<T, KeyError> {
         match &self.key {
-            MyKey::Software(key) => f(&mut smime::key::Software { key, rng: &mut rand_core::OsRng }).map_err(other),
+            MyKey::Software(key) => f(&mut smime::key::Software { key, rng: &mut rand_core::UnwrapErr(getrandom::SysRng) }).map_err(other),
             MyKey::Held { at, pin } => with_held(at, pin.as_ref().map(|p| p.0.as_str()), mailcraft_keys::pkcs11::PinFrom::Kept, f),
         }
     }
@@ -167,8 +167,8 @@ pub(crate) fn protect(
     gcm: bool,
     hide_subject: bool,
 ) -> std::result::Result<Vec<u8>, KeyError> {
-    use rand_core::RngCore as _;
-    let boundary = format!("=_mcs{:016x}", rand_core::OsRng.next_u64());
+    use rand_core::Rng as _;
+    let boundary = format!("=_mcs{:016x}", rand_core::UnwrapErr(getrandom::SysRng).next_u64());
     // The MIME layer's errors are text: a kept PIN refused is noted here, past it.
     let mut pin_refused = false;
     let mut sign_with = |entity: &[u8]| {
@@ -178,7 +178,8 @@ pub(crate) fn protect(
         })
     };
     let cipher = if gcm { smime::Cipher::Aes256Gcm } else { smime::Cipher::Aes256Cbc };
-    let mut encrypt_with = |entity: &[u8]| smime::encrypt(entity, encrypt_to, cipher, &mut rand_core::OsRng).map_err(|e| e.to_string());
+    let mut encrypt_with =
+        |entity: &[u8]| smime::encrypt(entity, encrypt_to, cipher, &mut rand_core::UnwrapErr(getrandom::SysRng)).map_err(|e| e.to_string());
     let signer: Option<mailcraft_mime::smime::Crypto<'_>> = if sign { Some(&mut sign_with) } else { None };
     let encrypter: Option<mailcraft_mime::smime::Crypto<'_>> = if encrypt_to.is_empty() { None } else { Some(&mut encrypt_with) };
     let done = mailcraft_mime::smime::protect(raw, signer, encrypter, gcm, hide_subject, &boundary);
@@ -432,7 +433,7 @@ MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer
                 "neither the subject nor the text shows"
             );
             let mailcraft_mime::smime::Protection::Encrypted(cms) = mailcraft_mime::smime::protection(&sent) else { panic!("{text}") };
-            let (entity, authenticated) = smime::decrypt(&cms, &riley, &mut rand_core::OsRng).unwrap();
+            let (entity, authenticated) = smime::decrypt(&cms, &riley, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
             assert_eq!(authenticated, gcm);
             let inner = mailcraft_mime::smime::with_entity(&sent, &entity);
             let mailcraft_mime::smime::Protection::Signed { content, signature } = mailcraft_mime::smime::protection(&inner) else { panic!() };
@@ -471,7 +472,7 @@ X-Mailer: MailCraft 0.26.0\r\nUser-Agent: MailCraft\r\nMIME-Version: 1.0\r\nCont
         // And encrypted too: nothing of what sent it inside, nor in the HP-Outer list.
         let sealed = protect(raw, &Me::from(riley.clone()), true, std::slice::from_ref(&riley.chain[0]), true, true).unwrap();
         let mailcraft_mime::smime::Protection::Encrypted(cms) = mailcraft_mime::smime::protection(&sealed) else { panic!() };
-        let (entity, _) = smime::decrypt(&cms, &riley, &mut rand_core::OsRng).unwrap();
+        let (entity, _) = smime::decrypt(&cms, &riley, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
         assert!(!String::from_utf8_lossy(&entity).contains("X-Mailer"));
     }
 

@@ -375,7 +375,7 @@ fn a_data_file_compacts_in_place() {
     let opened = t.elapsed();
     let shrinks = Shrinks::watch(&file);
     let t = Instant::now();
-    let compacted = db.compact().unwrap();
+    let compacted = db.compact(crate::packed::shrink::COMPACTION).unwrap();
     let took = t.elapsed();
     // As the app will: an empty sealed commit, so a crash after it opens without a repair.
     let t = Instant::now();

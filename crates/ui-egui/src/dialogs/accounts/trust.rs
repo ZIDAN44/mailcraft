@@ -23,20 +23,20 @@ fn day(s: &Session, at: i64) -> String {
 /// What a certificate elsewhere says of itself: for whom (and which servers), by whom, when.
 fn what_it_says(ui: &mut Ui, s: &Session, t: &Tokens, shown: &UntrustedCertificate) {
     // A row it has nothing for (a certificate that couldn't be read) is left out.
-    let row = |ui: &mut Ui, label: String, value: String| {
+    let row = |g: &mut crate::widgets::Rows<'_>, label: String, value: String| {
         if value.trim().is_empty() {
             return;
         }
-        ui.label(RichText::new(label).color(t.faint).small());
-        ui.add(egui::Label::new(RichText::new(value).color(t.text)).wrap());
-        ui.end_row();
+        g.cell(|ui| ui.label(RichText::new(label).color(t.faint).small()));
+        g.cell(|ui| ui.add(egui::Label::new(RichText::new(value).color(t.text)).wrap()));
+        g.end_row();
     };
-    egui::Grid::new("untrusted-certificate").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
+    crate::widgets::Grid::new("untrusted-certificate").num_columns(2).spacing([12.0, 4.0]).show(ui, |g| {
         let names = if shown.names.is_empty() { shown.subject.clone() } else { shown.names.join(", ") };
-        row(ui, tl!("Issued to").to_string(), names);
-        row(ui, tl!("Issued by").to_string(), shown.issuer.clone());
+        row(g, tl!("Issued to").to_string(), names);
+        row(g, tl!("Issued by").to_string(), shown.issuer.clone());
         if shown.not_after > 0 {
-            row(ui, tl!("Valid").to_string(), tf!("{from} to {until}", from = day(s, shown.not_before), until = day(s, shown.not_after)));
+            row(g, tl!("Valid").to_string(), tf!("{from} to {until}", from = day(s, shown.not_before), until = day(s, shown.not_after)));
         }
     });
 }
@@ -44,7 +44,7 @@ fn what_it_says(ui: &mut Ui, s: &Session, t: &Tokens, shown: &UntrustedCertifica
 /// Whether the dialog stays open.
 pub(crate) fn draw(ui: &mut Ui, d: &Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     let Dialog::TrustCertificate { account, shown } = d else { return false };
-    ui.set_width(460.0);
+    ui.set_width(crate::sizes::DIALOG_M);
     if shown.remote {
         title(ui, t, "Trust this mail server's certificate?");
     } else {

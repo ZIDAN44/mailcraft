@@ -232,3 +232,210 @@ fn an_answer_to_a_meeting_sent_to_another_address_is_the_users() {
     let answers: Vec<(&str, &str)> = sprint.event.attendees.iter().map(|a| (a.email.as_str(), a.partstat.as_str())).collect();
     assert_eq!(answers, [("Riley.Lee@contoso.example", "ACCEPTED"), ("ana@contoso.example", "NEEDS-ACTION")]);
 }
+
+/// Issue #312: a change made here to a meeting someone else organizes goes as what changed alone:
+/// every field went, its rule and times too, which Exchange keeps for itself on some items
+/// ("Set action is invalid for property."), and the change was refused at every sync. One the
+/// server still won't take is said once, naming the field, and the server's copy is kept.
+#[test]
+fn a_change_goes_as_what_changed_and_one_refused_is_settled() {
+    let (mut d, cal, _) = mailbox();
+    let series = parse(
+        "<t:CalendarItem><t:Subject>1-2-1</t:Subject><t:UID>one-1</t:UID>\
+         <t:Start>2026-10-05T09:00:00Z</t:Start><t:End>2026-10-05T09:30:00Z</t:End>\
+         <t:CalendarItemType>RecurringMaster</t:CalendarItemType><t:MyResponseType>Accept</t:MyResponseType>\
+         <t:LegacyFreeBusyStatus>Busy</t:LegacyFreeBusyStatus>\
+         <t:Organizer><t:Mailbox><t:EmailAddress>ana@contoso.example</t:EmailAddress></t:Mailbox></t:Organizer>\
+         <t:Recurrence><t:WeeklyRecurrence><t:Interval>1</t:Interval><t:DaysOfWeek>Monday</t:DaysOfWeek></t:WeeklyRecurrence>\
+         <t:NoEndRecurrence><t:StartDate>2026-10-05Z</t:StartDate></t:NoEndRecurrence></t:Recurrence></t:CalendarItem>",
+    );
+    d.pim.push(PimItem::new("S3", cal, series.kids[0].clone()));
+    // As Exchange may on a meeting organized by someone else: its rule and time are theirs.
+    d.unsettable = vec!["calendar:Recurrence".into(), "calendar:Start".into()];
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let read = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let mut pim = Pim { events: read.events.clone(), ..Default::default() };
+    let one = pim.events.iter_mut().find(|e| e.event.uid == "one-1").expect("the series");
+    mailcraft_model::ical::set_reminder(&mut one.event, Some(10));
+    one.dirty = true;
+
+    // A reminder set here: the reminder goes, and nothing else.
+    let sync = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(sync.pushed_events.len(), 1);
+    assert_eq!(server.data.lock().unwrap().appointment_changes, [["item:ReminderIsSet", "item:ReminderMinutesBeforeStart"]]);
+
+    // Moved here, where the server won't move it: said once, naming the field; given up, and
+    // the server's copy read again in its place.
+    let one = pim.events.iter_mut().find(|e| e.event.uid == "one-1").expect("the series");
+    one.event.start += 3600;
+    one.event.end += 3600;
+    let sync = crate::ews_pim::sync(&c, &pim, 1_792_000_200).unwrap();
+    assert_eq!(sync.refused, ["one-1"]);
+    assert_eq!(sync.errors.len(), 1, "{:?}", sync.errors);
+    let said = &sync.errors[0];
+    assert!(said.starts_with("1-2-1: ") && said.contains("calendar:Start") && said.ends_with("the server's copy is kept"), "{said}");
+    assert!(sync.pushed_events.is_empty());
+    let theirs = sync.events.iter().find(|e| e.event.uid == "one-1").expect("the server's copy, read again");
+    assert_eq!(theirs.event.start, mailcraft_jmap::utc_date("2026-10-05T09:00:00Z").unwrap());
+}
+
+/// Issue #312: a changed occurrence of a series that came with the series' rule (an invitation
+/// for one occurrence may carry it) is changed without it: the server refuses a rule set on an
+/// occurrence (grommunio says so), and the change was refused at every sync.
+#[test]
+fn a_changed_occurrence_is_changed_without_a_rule() {
+    let (mut d, cal, _) = mailbox();
+    let moved = parse(
+        "<t:CalendarItem><t:Subject>Weekly review, Tuesday</t:Subject><t:UID>weekly-1</t:UID>\
+         <t:Start>2026-10-13T14:00:00Z</t:Start><t:End>2026-10-13T15:00:00Z</t:End>\
+         <t:OriginalStart>2026-10-12T09:00:00Z</t:OriginalStart><t:CalendarItemType>Exception</t:CalendarItemType></t:CalendarItem>",
+    );
+    d.pim.push(PimItem::new("X1", cal, moved.kids[0].clone()));
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let t = |s: &str| mailcraft_jmap::utc_date(s).unwrap();
+    let event = mailcraft_model::ical::CalEvent {
+        uid: "weekly-1".into(),
+        summary: "Weekly review, Tuesday afternoon".into(),
+        start: t("2026-10-13T14:00:00Z"),
+        end: t("2026-10-13T15:00:00Z"),
+        recurrence_id: Some(t("2026-10-12T09:00:00Z")),
+        rrule: Some("FREQ=WEEKLY;BYDAY=MO".into()),
+        ..Default::default()
+    };
+    let part =
+        mailcraft_model::pim::StoredEvent { calendar: crate::ews_pim::CALENDAR.into(), href: "X1".into(), etag: String::new(), event, dirty: true };
+    let sync = crate::ews_pim::sync(&c, &Pim { events: vec![part], ..Default::default() }, 1_792_000_000).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(sync.pushed_events.len(), 1);
+    let changes = server.data.lock().unwrap().appointment_changes.clone();
+    assert!(!changes.iter().flatten().any(|f| f == "calendar:Recurrence"), "{changes:?}");
+}
+
+/// A weekly series on Mondays from 5 October 2026, `S1` on the server, with `extra` (XML) in it.
+fn weekly(d: &mut Data, cal: &str, extra: &str) {
+    let series = parse(&format!(
+        "<t:CalendarItem><t:Subject>Weekly review</t:Subject><t:UID>weekly-1</t:UID>\
+         <t:Start>2026-10-05T09:00:00Z</t:Start><t:End>2026-10-05T10:00:00Z</t:End>\
+         <t:CalendarItemType>RecurringMaster</t:CalendarItemType>{extra}\
+         <t:Recurrence><t:WeeklyRecurrence><t:Interval>1</t:Interval><t:DaysOfWeek>Monday</t:DaysOfWeek></t:WeeklyRecurrence>\
+         <t:NoEndRecurrence><t:StartDate>2026-10-05Z</t:StartDate></t:NoEndRecurrence></t:Recurrence></t:CalendarItem>"
+    ));
+    d.pim.push(PimItem::new("S1", cal, series.kids[0].clone()));
+}
+
+/// One occurrence of a series deleted here is deleted on the server, as its series' occurrence
+/// of that number (`OccurrenceItemId`), as Outlook deletes it: it was taken out here alone (an
+/// exception of the series' copy here, which no change sent says), and the next sync brought it
+/// back. Sent again, nothing more is asked: the server has it taken out.
+#[test]
+fn an_occurrence_deleted_here_is_deleted_on_exchange() {
+    let (mut d, cal, _) = mailbox();
+    weekly(&mut d, &cal, "");
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let t = |s: &str| mailcraft_jmap::utc_date(s).unwrap();
+    let read = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let mut pim = Pim { events: read.events.clone(), ..Default::default() };
+    let series = pim.events.iter_mut().find(|e| e.event.uid == "weekly-1").expect("the series");
+    series.event.exdates.push(t("2026-10-19T09:00:00Z"));
+    series.dirty = true;
+
+    let sync = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(server.data.lock().unwrap().occurrences_deleted, [("S1".to_string(), 3)]);
+    let back = sync.events.iter().find(|e| e.event.uid == "weekly-1").expect("the series, read again");
+    assert_eq!(back.event.exdates, [t("2026-10-19T09:00:00Z")], "taken out on the server");
+
+    let again = crate::ews_pim::sync(&c, &pim, 1_792_000_200).unwrap();
+    assert!(again.errors.is_empty(), "{:?}", again.errors);
+    assert_eq!(server.data.lock().unwrap().occurrences_deleted.len(), 1, "asked once");
+}
+
+/// Ana's weekly meeting in the account's calendar, as Exchange put it there from her
+/// invitation, the user's answer there `mine` (`MyResponseType`).
+fn anas_meeting(d: &mut Data, cal: &str, mine: &str) {
+    weekly(
+        d,
+        cal,
+        &format!(
+            "<t:MyResponseType>{mine}</t:MyResponseType>\
+             <t:Organizer><t:Mailbox><t:EmailAddress>ana@contoso.example</t:EmailAddress></t:Mailbox></t:Organizer>\
+             <t:RequiredAttendees><t:Attendee><t:Mailbox><t:EmailAddress>riley@contoso.example</t:EmailAddress></t:Mailbox>\
+             <t:ResponseType>Unknown</t:ResponseType></t:Attendee></t:RequiredAttendees>"
+        ),
+    );
+}
+
+/// The user's answer `partstat` given here on the meeting's part `e`.
+fn answered(e: &mut mailcraft_model::pim::StoredEvent, partstat: &str) {
+    for a in e.event.attendees.iter_mut().filter(|a| a.email == "riley@contoso.example") {
+        a.partstat = partstat.into();
+    }
+    e.dirty = true;
+}
+
+/// An answer given here to a meeting in the account's own calendar goes as Exchange's own, as
+/// Outlook gives it: a response object on the server's copy, sent and a copy saved, so the server
+/// tells the organizer and keeps the answer. It was mailed alone, the copy there left unanswered.
+/// Given again, nothing more is sent. One occurrence declined is declined there, which takes it
+/// out of the series.
+#[test]
+fn an_answer_goes_to_exchange_as_its_own() {
+    let (mut d, cal, _) = mailbox();
+    anas_meeting(&mut d, &cal, "NoResponseReceived");
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let t = |s: &str| mailcraft_jmap::utc_date(s).unwrap();
+    let read = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let mut pim = Pim { events: read.events.clone(), ..Default::default() };
+    let series = pim.events.iter_mut().find(|e| e.event.uid == "weekly-1").expect("the series");
+    answered(series, "ACCEPTED");
+    let sync = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert!(sync.mail_answers.is_empty());
+    let sent = |kind: &str, id: &str| (kind.to_string(), id.to_string(), "SendAndSaveCopy".to_string());
+    assert_eq!(server.data.lock().unwrap().responses, [sent("AcceptItem", "S1")]);
+    let back = sync.events.iter().find(|e| e.event.uid == "weekly-1").expect("the series, read again");
+    assert_eq!(back.event.attendees[0].partstat, "ACCEPTED", "the server's copy answered");
+    let again = crate::ews_pim::sync(&c, &pim, 1_792_000_200).unwrap();
+    assert!(again.errors.is_empty(), "{:?}", again.errors);
+    assert_eq!(server.data.lock().unwrap().responses.len(), 1, "answered once");
+
+    // Its second occurrence declined here: declined there.
+    let mut master = back.clone();
+    master.dirty = false;
+    let mut second = master.clone();
+    second.href.clear();
+    second.event.recurrence_id = Some(t("2026-10-12T09:00:00Z"));
+    second.event.start = t("2026-10-12T09:00:00Z");
+    second.event.end = t("2026-10-12T10:00:00Z");
+    second.event.rrule = None;
+    answered(&mut second, "DECLINED");
+    let sync = crate::ews_pim::sync(&c, &Pim { events: vec![master, second], ..Default::default() }, 1_792_000_300).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(server.data.lock().unwrap().responses.last(), Some(&sent("DeclineItem", "S1#2")));
+    let back = sync.events.iter().find(|e| e.event.uid == "weekly-1").expect("the series, read again");
+    assert_eq!(back.event.exdates, [t("2026-10-12T09:00:00Z")], "out of the calendar there");
+}
+
+/// A meeting whose copy on the server is the user's own (one put in the calendar from the
+/// invitation's mail): Exchange can't answer it, so it's said for MailCraft to mail, and nothing
+/// is asked of the server.
+#[test]
+fn an_answer_exchange_cant_give_is_said_to_be_mailed() {
+    let (mut d, cal, _) = mailbox();
+    anas_meeting(&mut d, &cal, "Organizer");
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let read = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let mut pim = Pim { events: read.events.clone(), ..Default::default() };
+    let series = pim.events.iter_mut().find(|e| e.event.uid == "weekly-1").expect("the series");
+    answered(series, "TENTATIVE");
+    let sync = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(sync.mail_answers, [("weekly-1".to_string(), None)]);
+    assert!(server.data.lock().unwrap().responses.is_empty());
+}

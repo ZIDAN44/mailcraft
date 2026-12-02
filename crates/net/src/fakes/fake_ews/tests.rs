@@ -15,6 +15,7 @@ mod directory;
 mod elsewhere;
 mod follow_up;
 mod free_busy;
+mod groups;
 mod large_folder;
 mod older;
 mod opening;
@@ -78,6 +79,8 @@ fn an_on_premises_exchange_account_works_through_ews() {
         text: "Back on Monday".into(),
         from: Some("2026-10-15".into()),
         until: Some("2026-10-20".into()),
+        starts: Some("2026-10-15T00:00:00Z".into()),
+        ends: Some("2026-10-20T23:59:59Z".into()),
         ..Default::default()
     };
     // Another reply for people outside the organisation, to the user's contacts only; then one
@@ -167,6 +170,48 @@ fn automatic_replies_come_back_as_typed_however_often_they_are_saved() {
     assert_eq!(c.vacation().unwrap().text, "Back & forth\nR&D");
 }
 
+/// Issue #330: replies set in Outlook from Friday 14:00 to Monday 08:30, formatted, are saved
+/// back as they were when only their state changes: they became all of Friday to the end of
+/// Monday, in plain text. A reply whose words change is written as its text.
+#[test]
+fn automatic_replies_keep_their_times_and_formatting_when_saved() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let html = "<html><body><p><b>Away</b> until <a href=\"https://example.org\">Monday</a></p><p>Riley</p></body></html>";
+    let outside = "<p><i>Out of office</i></p>";
+    d.oof = Oof {
+        state: "Scheduled".into(),
+        start: "2026-12-04T14:00:00.000000Z".into(),
+        end: "2026-12-07T08:30:00.000000Z".into(),
+        inside: html.into(),
+        outside: outside.into(),
+        audience: "All".into(),
+    };
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let read = c.vacation().unwrap();
+    assert_eq!((read.starts.as_deref(), read.ends.as_deref()), (Some("2026-12-04T14:00:00Z"), Some("2026-12-07T08:30:00Z")));
+    assert_eq!((read.from.as_deref(), read.until.as_deref()), (Some("2026-12-04"), Some("2026-12-07")));
+    assert!(read.formatted && read.text.contains("Away") && read.text.contains("Monday"), "{read:?}");
+    c.set_vacation(&Vacation { enabled: false, ..read.clone() }).unwrap();
+    c.set_vacation(&read).unwrap();
+    {
+        let d = server.data.lock().unwrap();
+        assert_eq!((d.oof.state.as_str(), d.oof.start.as_str(), d.oof.end.as_str()), ("Scheduled", "2026-12-04T14:00:00Z", "2026-12-07T08:30:00Z"));
+        assert_eq!((d.oof.inside.as_str(), d.oof.outside.as_str()), (html, outside), "the formatting kept");
+    }
+    // No one outside answered (as the dialog saves it, with no reply for outside): theirs is
+    // left as it was; it became the reply inside.
+    c.set_vacation(&Vacation { outside: "none".into(), external: None, ..read.clone() }).unwrap();
+    {
+        let d = server.data.lock().unwrap();
+        assert_eq!((d.oof.outside.as_str(), d.oof.audience.as_str()), (outside, "None"));
+    }
+    c.set_vacation(&Vacation { text: "Back on Tuesday".into(), ..read }).unwrap();
+    let d = server.data.lock().unwrap();
+    assert_eq!((d.oof.inside.as_str(), d.oof.outside.as_str()), ("Back on Tuesday", outside), "the changed one as its text");
+}
+
 /// A server (or a proxy before it) naming its sign-in schemes in lower case: its `ntlm` challenge
 /// is answered as `NTLM`'s.
 #[test]
@@ -193,6 +238,74 @@ fn ntlm_reauthenticates_after_a_401_on_an_existing_connection() {
     assert_eq!(server.data.lock().unwrap().ntlm_reauthentications, 1, "one successful reauthentication on the existing connection");
     assert_eq!(c.mailboxes().unwrap().len(), 1);
     assert_eq!(server.data.lock().unwrap().ntlm_reauthentications, 1, "no repeated authentication expiry");
+}
+
+/// Behind a proxy that passes each request on over whichever of its connections to the server is
+/// free (Envoy's way, issue #342), an account's connections signing in at once had one's NTLM
+/// answer land on the connection another's challenge was given on: refused, and taken for a
+/// wrong password. Signed in one at a time, every request goes through.
+#[test]
+fn ntlm_through_a_pooling_proxy_is_never_taken_for_a_wrong_password() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let port = crate::http::Url::parse(&server.url).unwrap().port;
+    let proxy = crate::fakes::pooling::Pooling { slow: Duration::from_millis(20), ..Default::default() };
+    let url = format!("http://127.0.0.1:{}/EWS/Exchange.asmx", proxy.to(port));
+    let workers: Vec<_> = (0..6)
+        .map(|_| {
+            let url = url.clone();
+            std::thread::spawn(move || {
+                let mut failed = Vec::new();
+                // A connection made again each round, as one after the server closed the last.
+                for _ in 0..5 {
+                    match crate::ews::Client::connect(&url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example") {
+                        Ok(c) => failed.extend((0..2).filter_map(|_| c.mailboxes().err()).map(|e| e.to_string())),
+                        Err(e) => failed.push(e.to_string()),
+                    }
+                }
+                failed
+            })
+        })
+        .collect();
+    let failed: Vec<String> = workers.into_iter().flat_map(|w| w.join().unwrap()).collect();
+    assert!(failed.is_empty(), "{} failed: {:?}", failed.len(), failed.first());
+}
+
+/// Behind a proxy that closed its connection to the server between a challenge and its answer
+/// (issue #342: one that closes them after so many requests), the answer went to the server on
+/// another and was refused: with the password the server took minutes before, that was taken
+/// for a wrong one. Signed in again, once, it goes through; a wrong password is still refused
+/// once (the test after).
+#[test]
+fn ntlm_signs_in_again_once_when_a_proxy_lost_the_challenge() {
+    let mut d = Data { expire_ntlm_once: true, ..Default::default() };
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let port = crate::http::Url::parse(&server.url).unwrap().port;
+    // The second sign-in's challenge: the one the server asks for again after its first.
+    let proxy = crate::fakes::pooling::Pooling { close_after_challenge: Some(2), ..Default::default() };
+    let url = format!("http://127.0.0.1:{}/EWS/Exchange.asmx", proxy.to(port));
+    let c = crate::ews::Client::connect(&url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    assert_eq!(c.mailboxes().unwrap().len(), 1, "signed in again after the lost challenge");
+    assert_eq!(server.data.lock().unwrap().handshakes, 2, "the first sign-in and the one done again");
+}
+
+/// A proxy that closed the client's connection with the challenge (one that closes them after so
+/// many requests, each client connection with its own to the server): the answer went on a new
+/// connection, to a server connection that gave no challenge, and was refused as a wrong
+/// password at the first sign-in. The sign-in starts again on the new connection.
+#[test]
+fn ntlm_starts_again_when_the_connection_closed_with_the_challenge() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let port = crate::http::Url::parse(&server.url).unwrap().port;
+    let proxy = crate::fakes::pooling::Pooling { close_client_after_challenge: Some(1), per_client: true, ..Default::default() };
+    let url = format!("http://127.0.0.1:{}/EWS/Exchange.asmx", proxy.to(port));
+    let c = crate::ews::Client::connect(&url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    assert_eq!(server.data.lock().unwrap().handshakes, 1, "signed in on the new connection");
+    assert_eq!(c.mailboxes().unwrap().len(), 1);
 }
 
 /// A rejected NTLM Type 3 response must fail instead of retrying forever.

@@ -162,6 +162,7 @@ fn outlook_data_files_open_as_accounts_on_this_computer() {
     s.prefs.follow_up.insert("due@example.com".into(), 20_000);
     s.prefs.follow_up_done.insert("done@example.com".into(), 19_990);
     s.run("account.exportPst", &json!({"path": "C:/out/Archive.pst", "account": id})).unwrap();
+    assert_eq!(s.exporting_now(), Some((id.as_str(), "C:/out/Archive.pst", 0)), "under way, for the Activity panel");
     assert!(matches!(s.take_jobs().as_slice(), [Job::ExportPst { account, path, name, follow_up }]
         if *account == id && path == "C:/out/Archive.pst" && name == "Archive 2024" && follow_up.due.get("due@example.com") == Some(&20_000)
             && follow_up.done.get("done@example.com") == Some(&19_990)));
@@ -176,7 +177,8 @@ fn outlook_data_files_open_as_accounts_on_this_computer() {
         done: false,
         error: None,
     });
-    assert!(s.notices.last().is_some_and(|n| n.text.contains("100 messages exported so far")));
+    assert_eq!(s.exporting_now(), Some((id.as_str(), "C:/out/Archive.pst", 100)));
+    assert!(!s.notices.iter().any(|n| n.text.contains("so far")), "no notice every few seconds");
     s.apply(Event::Exported {
         account: id.clone(),
         messages: 120,
@@ -189,6 +191,7 @@ fn outlook_data_files_open_as_accounts_on_this_computer() {
         error: None,
     });
     assert!(s.notices.last().is_some_and(|n| !n.error && n.text.contains("120 messages exported (3 not on this computer")));
+    assert_eq!(s.exporting_now(), None, "done");
     // A series Outlook can't keep the rule of, written one occurrence at a time: the user is told.
     s.apply(Event::Exported {
         account: id.clone(),
@@ -434,4 +437,64 @@ fn a_pop_account_uses_its_mailcraft_file_where_it_is() {
     assert!(matches!(s.take_jobs().as_slice(), [Job::ImportPst { path, .. }] if *path == junk), "held until the file is in");
     assert_eq!(store.data_file(&id), None);
     assert!(s.notices.last().is_some_and(|n| n.text.contains("can't be used where it is") && n.text.contains("wasn't closed properly")));
+}
+
+/// Issue #360: a data file made from nothing, as Outlook's New Outlook Data File: a mailbox of
+/// its own on this computer, with no server, its file where it was asked for and Deleted Items in
+/// it. Mail moved there from another mailbox stays there, MailCraft opened again finds it, and
+/// removing the mailbox leaves the file. A name that isn't a MailCraft data file's, a file there
+/// already, or a folder that isn't there: refused, and nothing made.
+#[test]
+fn a_new_data_file_is_a_mailbox_kept_on_this_computer() {
+    let dir = scratch("new-data-file");
+    let store = Store::open_packed(dir.join("app"), dir.join("MailCraft Files")).unwrap();
+    assert!(sample::seed_if_empty(&store, NOW).unwrap());
+    let mut s = Session::open(Some(store.clone()), mailcraft_model::dates::Clock::new(NOW, 0));
+    s.take_jobs();
+    std::fs::create_dir_all(dir.join("Archives")).unwrap();
+    let file = dir.join("Archives").join("Old mail.mailcraft");
+    let path = file.to_string_lossy().into_owned();
+    let made = s.run("account.newDataFile", &json!({"path": path})).unwrap();
+    let id = made["account"].as_str().unwrap().to_string();
+    assert!(s.take_jobs().iter().all(|j| !matches!(j, Job::Start { .. })), "no server to connect to");
+    let a = s.account(&id).unwrap();
+    assert!(a.is_local() && a.is_data_file(), "{:?}", a.config);
+    assert_eq!(a.config.name, "Old mail");
+    assert_eq!(a.folders.iter().map(|f| (f.path.as_str(), f.role)).collect::<Vec<_>>(), [("Deleted Items", FolderRole::Trash)]);
+    assert_eq!(store.data_file(&id).as_deref(), Some(file.as_path()), "its mail is kept where it was asked for");
+    assert!(file.is_file());
+
+    // A folder of its own, and a message moved there from the sample's Inbox.
+    s.run("folder.create", &json!({"account": id, "name": "Kept"})).unwrap();
+    s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
+    let subject = s.list[0].subject.clone();
+    s.run("list.select", &json!({"key": s.list[0].key.to_id()})).unwrap();
+    let moved = s.run("mail.move", &json!({"folder": "Kept", "account": id})).unwrap();
+    assert_eq!(moved["moved"].as_u64(), Some(1), "{moved}");
+    let kept =
+        |s: &Session| s.store.as_ref().unwrap().load_folder(&id, "Kept").unwrap().messages.iter().map(|m| m.subject.clone()).collect::<Vec<_>>();
+    assert_eq!(kept(&s), std::slice::from_ref(&subject));
+
+    // MailCraft opened again: the mailbox, its folders and its mail are there.
+    drop(s);
+    let mut s = Session::open(Some(store.clone()), mailcraft_model::dates::Clock::new(NOW, 0));
+    let a = s.account(&id).unwrap();
+    assert!(a.folders.iter().any(|f| f.path == "Kept") && a.folders.iter().any(|f| f.role == FolderRole::Trash));
+    assert_eq!(kept(&s), [subject]);
+    // Removed: the file stays where it is.
+    let removed = s.run("account.remove", &json!({"account": id})).unwrap();
+    assert_eq!(removed["dataFile"].as_str(), Some(path.as_str()));
+    assert!(file.is_file());
+
+    // Refused, and nothing made: a file there already, another kind of file, no such folder.
+    let accounts = s.accounts.len();
+    for (bad, why) in [
+        (path.clone(), "there already"),
+        (dir.join("Archives").join("Old mail.pst").to_string_lossy().into_owned(), ".mailcraft"),
+        (dir.join("Not here").join("New.mailcraft").to_string_lossy().into_owned(), "folder"),
+    ] {
+        let e = s.run("account.newDataFile", &json!({"path": bad})).unwrap_err().to_string();
+        assert!(e.contains(why), "{bad}: {e}");
+    }
+    assert_eq!(s.accounts.len(), accounts);
 }

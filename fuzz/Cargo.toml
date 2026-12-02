@@ -21,6 +21,7 @@ bin = [
     { name = "jmap", bench = false, test = false, doc = false, path = "fuzz_targets/jmap.rs" }, # JMAP replies, push events and URLs
     { name = "mime_parse", bench = false, test = false, doc = false, path = "fuzz_targets/mime_parse.rs" }, # raw message sources
     { name = "msg", bench = false, test = false, doc = false, path = "fuzz_targets/pst/msg.rs" }, # Outlook message files (.msg)
+    { name = "office", bench = false, test = false, doc = false, path = "fuzz_targets/office.rs" }, # Word, Excel, PowerPoint and OpenDocument attachments read for their preview
     { name = "pdf", bench = false, test = false, doc = false, path = "fuzz_targets/print/pdf.rs" }, # a message printed: pictures embedded, tables laid out on pages
     { name = "pgp", bench = false, test = false, doc = false, path = "fuzz_targets/crypto/pgp.rs" }, # OpenPGP keys, messages, signatures, PGP/MIME, Autocrypt
     { name = "photo", bench = false, test = false, doc = false, path = "fuzz_targets/photo.rs" }, # photos' EXIF and XMP blocks as they're sent
@@ -35,6 +36,7 @@ bin = [
     { name = "sieve", bench = false, test = false, doc = false, path = "fuzz_targets/sieve.rs" }, # another program's Sieve script, read for its automatic reply
     { name = "signature", bench = false, test = false, doc = false, path = "fuzz_targets/signature.rs" }, # signatures as HTML code and saved web pages
     { name = "signature_details", bench = false, test = false, doc = false, path = "fuzz_targets/pim/signature_details.rs" }, # a message's text read for its signature's details
+    { name = "smtp", bench = false, test = false, doc = false, path = "fuzz_targets/smtp.rs" }, # a whole SMTP submission from the server side
     { name = "smime", bench = false, test = false, doc = false, path = "fuzz_targets/crypto/smime.rs" }, # signatures, encrypted mail, certificates, .p12
     { name = "tnef", bench = false, test = false, doc = false, path = "fuzz_targets/tnef.rs" }, # Outlook's winmail.dat and compressed RTF
     { name = "vcard", bench = false, test = false, doc = false, path = "fuzz_targets/pim/vcard.rs" }, # contact cards
@@ -52,7 +54,9 @@ mailcraft-smime.path = "../crates/smime" # S/MIME
 mailcraft-pst.path = "../crates/pst" # the .pst reader and writer
 mailcraft-print.path = "../crates/print" # messages as PDF pages
 mailcraft-pgp.path = "../crates/pgp" # OpenPGP
-rand_core = { version = "0.6", features = ["getrandom"] } # the decrypting generator
+rand_core = "0.10" # the decrypting generator
+crc32fast = "1" # the zips built around Office and OpenDocument parts (their CRCs are checked)
+getrandom = { version = "0.4", features = ["sys_rng"] } # its randomness
 mailcraft-store.path = "../crates/store" # the in-memory cache syncs write to, the search index
 
 # `cargo fuzz ... -O` builds with this profile, debug assertions and overflow checks on.

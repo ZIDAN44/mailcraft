@@ -16,6 +16,13 @@ use mailcraft_model::organize::{Condition, Rule, RuleAction};
 
 use super::sieve_str;
 
+/// Bulk mail, as MailCraft tells it (`mime::is_bulk`): a list's headers, a precedence of bulk,
+/// list or junk, mail sent automatically, or from a no-reply address. Rules test it; automatic
+/// replies never answer it (issue #330).
+pub(super) const BULK: &str = "anyof(exists \"list-id\", exists \"list-unsubscribe\", header :is \"precedence\" [\"bulk\", \"list\", \"junk\"], \
+     allof(exists \"auto-submitted\", not header :is \"auto-submitted\" \"no\"), \
+     address :localpart :is \"from\" [\"noreply\", \"no-reply\", \"donotreply\"])";
+
 /// MailCraft's rules on the server as it keeps them in its script: the rules, in the order they
 /// run, and the Sieve they were written as, with the extensions it needs.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,6 +135,7 @@ fn rule_parts(rule: &Rule, cx: &Context) -> Result<(String, String, Vec<&'static
                 let p = cx.folder(FolderRole::Trash)?.to_string();
                 folder.get_or_insert(p);
             }
+            RuleAction::MoveToAccount { .. } => return Err("a rule on the server can't move mail into another account".into()),
         }
     }
     let mut actions = String::new();
@@ -165,12 +173,7 @@ fn test(c: &Condition, cx: &Context, needs: &mut Vec<&'static str>) -> Result<St
         Condition::Subject(t) => contains(&["subject"], t),
         Condition::AnyText(t) => contains(&["from", "to", "cc", "subject"], t),
         Condition::ListId(t) => contains(&["list-id"], t),
-        // As MailCraft tells bulk mail (`mime::is_bulk`): a list's headers, a precedence of bulk,
-        // list or junk, mail sent automatically, or from a no-reply address.
-        Condition::Bulk => "anyof(exists \"list-id\", exists \"list-unsubscribe\", header :is \"precedence\" [\"bulk\", \"list\", \"junk\"], \
-             allof(exists \"auto-submitted\", not header :is \"auto-submitted\" \"no\"), \
-             address :localpart :is \"from\" [\"noreply\", \"no-reply\", \"donotreply\"])"
-            .into(),
+        Condition::Bulk => BULK.into(),
         Condition::HasAttachment => {
             if !cx.has("mime") {
                 return Err("this server's Sieve can't tell whether mail has attachments (mime)".into());

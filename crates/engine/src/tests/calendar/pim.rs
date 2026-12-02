@@ -8,6 +8,7 @@ mod deleting;
 mod huge_times;
 mod moving;
 mod people;
+mod printing;
 mod server_cards;
 
 #[test]
@@ -214,7 +215,7 @@ fn dav_results_merge_without_losing_local_changes() {
     let p = s.pim.get(&id).unwrap();
     assert_eq!(p.calendars.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Work"], "the empty calendar on this computer gives way");
     assert_eq!(p.events.len(), 2);
-    assert!(s.agenda(NOW, NOW + 86_400).iter().any(|i| i.summary == "Review" && i.color == 2));
+    assert!(s.agenda(NOW, NOW + 86_400).iter().any(|i| i.summary == "Review" && i.color == crate::CalColor::Palette(1)));
 
     // An edit here goes to the server; the server meanwhile dropped "Lunch".
     s.take_jobs();

@@ -4,6 +4,8 @@
 
 use std::sync::atomic::AtomicBool;
 
+use redb::ReadableTable;
+
 use super::compact::{Kept, old_store, read_back};
 use super::*;
 

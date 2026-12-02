@@ -133,6 +133,17 @@ impl Mirror {
     }
 }
 
+/// The arrow to what comes before (Previous, a month back): pointing left, or right in a
+/// right-to-left interface, where what came before is.
+pub fn earlier() -> crate::icons::Icon {
+    if crate::i18n::current().rtl() { crate::icons::Icon::ChevronRight } else { crate::icons::Icon::ChevronLeft }
+}
+
+/// The arrow to what comes after (Next): pointing right, or left in a right-to-left interface.
+pub fn later() -> crate::icons::Icon {
+    if crate::i18n::current().rtl() { crate::icons::Icon::ChevronLeft } else { crate::icons::Icon::ChevronRight }
+}
+
 /// A row from where the interface's text starts: the left, or the right in a right-to-left
 /// interface (Arabic, Hebrew).
 pub fn row_from_start(align: egui::Align) -> egui::Layout {
@@ -142,6 +153,13 @@ pub fn row_from_start(align: egui::Align) -> egui::Layout {
 /// A row from where the interface's text ends: the right, or the left in a right-to-left one.
 pub fn row_from_end(align: egui::Align) -> egui::Layout {
     if crate::i18n::current().rtl() { egui::Layout::left_to_right(align) } else { egui::Layout::right_to_left(align) }
+}
+
+/// `ui.horizontal` in the interface's direction: from the right in a right-to-left one, whatever
+/// the layout it's in (egui's own runs from the left, but in a right-to-left column).
+pub fn horizontal<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
+    let size = egui::vec2(ui.available_size_before_wrap().x, ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(size, row_from_start(egui::Align::Center), add)
 }
 
 /// A column against the side the interface's text starts on; egui runs each `horizontal` row in

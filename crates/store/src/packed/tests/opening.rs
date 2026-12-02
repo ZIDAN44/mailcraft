@@ -293,7 +293,7 @@ fn a_data_file_marked_on_its_thread_opens_again() {
 /// (as another copy of MailCraft would) is still refused: its lock moved past the data, not gone.
 #[test]
 fn reads_through_handles_of_their_own_see_every_write() {
-    use redb::{ReadableDatabase, ReadableTableMetadata, TableDefinition};
+    use redb::{ReadableDatabase, ReadableTable, ReadableTableMetadata, TableDefinition};
     const T: TableDefinition<u64, &[u8]> = TableDefinition::new("t");
     let value = |i: u64| vec![u8::try_from(i % 251).unwrap(); 4096 + usize::try_from(i % 7).unwrap() * 1000];
     let t = temp("handles");
@@ -348,8 +348,10 @@ fn reads_through_handles_of_their_own_see_every_write() {
 /// Where the system has no byte-range locks (FreeBSD), the database locks the whole data file
 /// while it's open, and a file open that way counts as in use: asked through the range alone,
 /// "unsupported" read as "not open", and a data file an account had open was copied as it was
-/// written (the FreeBSD CI's `an_account_starts_from_an_existing_data_file`). Linux and Windows
-/// hold the whole-file lock too, so the fallback is proved here as well.
+/// written (the FreeBSD CI's `an_account_starts_from_an_existing_data_file`). Windows holds the
+/// whole-file lock too, so the fallback is proved there as well; on Linux redb 5 holds byte
+/// ranges alone (its whole-file lock is only where ranges aren't had, as on NFS), and the file
+/// counts as in use through them.
 #[cfg(any(target_os = "linux", target_os = "freebsd", windows))]
 #[test]
 fn a_data_file_locked_whole_is_in_use() {
@@ -357,11 +359,12 @@ fn a_data_file_locked_whole_is_in_use() {
     std::fs::create_dir_all(&t).unwrap();
     let path = t.join("a.mailcraft");
     let db = redb::Database::builder().create_with_backend(super::super::handles::DataFile::open(&path).unwrap()).unwrap();
+    #[cfg(any(target_os = "freebsd", windows))]
     assert!(super::super::handles::whole_file_held(&path).unwrap(), "open to write");
-    assert!(super::super::handles::in_use(&path).unwrap());
+    assert!(super::super::handles::in_use(&path).unwrap(), "open to write");
     drop(db);
     assert!(!super::super::handles::whole_file_held(&path).unwrap(), "closed");
-    assert!(!super::super::handles::in_use(&path).unwrap());
+    assert!(!super::super::handles::in_use(&path).unwrap(), "closed");
 }
 
 /// An account removed while another thread still writes for it (an import not stopped yet, as
@@ -524,4 +527,20 @@ fn the_folders_copied_elsewhere_open_with_everything() {
         std::fs::read_dir(&files).unwrap().filter(|e| e.as_ref().is_ok_and(|e| e.path().extension().is_some_and(|x| x == "mailcraft"))).count(),
         2
     );
+}
+
+/// A data file another copy of MailCraft has open is never set aside as damaged, whichever redb
+/// that copy was built with (`LockProtocolMismatch`: an older or newer generation of its lock), nor
+/// one whose repair was stopped or whose disk failed: only what isn't a data file is.
+#[test]
+fn only_a_damaged_data_file_is_set_aside() {
+    use redb::{DatabaseError, StorageError};
+    use std::io;
+    let damaged = crate::packed::open::damaged;
+    assert!(!damaged(&DatabaseError::DatabaseAlreadyOpen));
+    assert!(!damaged(&DatabaseError::LockProtocolMismatch), "open in an older or newer MailCraft");
+    assert!(!damaged(&DatabaseError::RepairAborted));
+    assert!(!damaged(&DatabaseError::Storage(StorageError::Io(io::Error::from(io::ErrorKind::PermissionDenied)))));
+    assert!(damaged(&DatabaseError::Storage(StorageError::Io(io::Error::from(io::ErrorKind::InvalidData)))));
+    assert!(damaged(&DatabaseError::Storage(StorageError::Corrupted("a page".into()))));
 }

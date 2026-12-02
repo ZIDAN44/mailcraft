@@ -17,6 +17,7 @@ impl Session {
             if self.snoozes.iter().any(|s| s.account == *account && s.folder == *folder) {
                 self.snoozes_looked.folder_changed = true;
             }
+            self.drafts_listed(account, folder);
         }
         match e {
             e @ (Event::Identity { .. }
@@ -54,6 +55,7 @@ impl Session {
             }
             Event::DirectoryAllowed { account, error } => self.directory_allowed(&account, error),
             Event::Photo { email, photo, error, .. } => self.photo_came(&email, photo, error),
+            Event::GroupsExpanded { account, groups, error } => self.groups_expanded(&account, groups, error.as_deref()),
             Event::ServerSearched { account, query, keys, error, done } => {
                 self.archive_searched(&account, &query, &keys, error.as_deref(), done);
                 if let Some(ss) = self.server_search.as_mut().filter(|ss| ss.sent == query) {
@@ -115,6 +117,7 @@ impl Session {
             Event::Vacation { account, vacation, error } => self.vacation_read(&account, vacation, error),
             Event::ServerRules { account, rules, error } => self.server_rules_read(&account, rules, error),
             Event::FreeBusy { account, from, to, answers } => self.free_busy_answered(&account, from, to, answers),
+            Event::Rooms { account, rooms, error } => self.rooms_answered(&account, rooms, error),
             // Its text first (issue #24): shown, and nothing else until the whole message comes.
             Event::Body { key, raw } if mime::is_text_first(&raw) => self.show_body(&key, &raw),
             Event::Body { key, raw } => {
@@ -178,6 +181,11 @@ impl Session {
                 }
             }
             Event::SignedIn { account, user } => self.signed_in(&account, user),
+            Event::Remembered { account } => {
+                if self.account(&account).is_some() {
+                    self.remembered.insert(account);
+                }
+            }
             Event::Discovered { email, config, source } => {
                 self.discovered.insert(email.trim().to_ascii_lowercase(), Some((config.map(|c| *c), source)));
             }
@@ -208,6 +216,16 @@ impl Session {
                 self.forget_echoes(&account);
                 let who = self.account(&account).map(|a| a.config.email.clone()).unwrap_or(account);
                 self.notice(format!("{who}: {message}"), true);
+            }
+            Event::DraftNotice { account, message } => {
+                self.forget_echoes(&account);
+                // After a draft saved on its own (#327): the message says it was saved.
+                if self.quiet_saves.contains(&account) {
+                    log::info!("{account}: {message}");
+                } else {
+                    let who = self.account(&account).map(|a| a.config.email.clone()).unwrap_or(account);
+                    self.notice(format!("{who}: {message}"), true);
+                }
             }
             Event::SentCopyNotKept { account, error } => {
                 let who = self.account(&account).map(|a| a.config.email.clone()).unwrap_or(account);
@@ -263,6 +281,13 @@ impl Session {
         // Its own details, from its organisation's directory (issue #245), once it can be asked.
         if online {
             self.ask_own_details();
+            // Its automatic replies, once it's connected (issue #330): while they're on, the
+            // window says so, as Outlook does for Exchange. Exchange and JMAP: asked through the
+            // account's own connection. Not IMAP's ManageSieve at every start: a server that
+            // doesn't answer on its port would hold sending up behind it (they share a thread).
+            if self.account(&account).is_some_and(|a| a.vacation == VacationState::Unknown && !a.is_local() && a.config.is_api()) {
+                let _ = self.load_vacation(&account);
+            }
         }
     }
 
@@ -274,7 +299,8 @@ impl Session {
                 f.account.clone_from(&account);
             }
         }
-        sort_folders(&mut folders);
+        let (root, imap) = self.account(&account).map(|a| (a.config.root_folder.clone(), a.config.is_imap())).unwrap_or_default();
+        mailcraft_model::arrange_folders(&mut folders, root.as_deref(), imap);
         // The pool counts a folder as it syncs it, and lists them all again now and then
         // (Drafts made, a draft's folder synced) with the others' counts from their last
         // sync, from before mail read here since reached the server: a count it reports
@@ -318,11 +344,11 @@ impl Session {
         let mut failed = None;
         if let Some(a) = self.account_mut(account) {
             a.vacation = match (vacation, error) {
-                (Some(v), None) => VacationState::Loaded(v),
+                (Some(v), None) => VacationState::Loaded(Box::new(v)),
                 (Some(v), Some(e)) => {
                     // Read back after a change that failed: show what the server has.
                     failed = Some(e);
-                    VacationState::Loaded(v)
+                    VacationState::Loaded(Box::new(v))
                 }
                 (None, e) => VacationState::Failed(e.unwrap_or_else(|| "this server doesn't offer automatic replies".into())),
             };

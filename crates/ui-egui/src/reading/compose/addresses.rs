@@ -9,22 +9,24 @@ use crate::look::people_box;
 /// encrypted, and the subject. `focus_to`: a new message starts in To.
 pub(super) fn address_rows(ui: &mut Ui, st: &mut UiState, c: &mut mailcraft_engine::Compose, f: &Form, focus_to: bool, acts: &mut Vec<Action>) {
     let t = st.tokens;
-    // Send beside the address rows (From, To, Cc and Bcc when shown).
-    let rows = if c.show_bcc { 4.0 } else { 3.0 };
-    let height = rows * ROW_H + (rows - 1.0) * 6.0;
+    // Send beside the address rows (From, To, Cc and Bcc when shown), at their top.
     ui.horizontal_top(|ui| {
-        if send_button(ui, &t, height, c.sending, f.blocked_text.as_deref()).clicked() {
+        if send_button(ui, &t, c.sending, f.blocked_text.as_deref()).clicked() {
             send(c, f.blocked, acts);
         }
         ui.add_space(SEND_GAP);
         crate::bidi::vertical(ui, |ui| {
-            from_row(ui, &t, c, &f.accounts, acts);
+            // From only with a choice to make: one account's was a greyed row saying the obvious.
+            if f.accounts.len() > 1 {
+                from_row(ui, &t, c, &f.accounts, acts);
+            }
             // Each box's text box, and whether chips were taken out, moved or put in another
             // order: then none stays selected (they're kept by their places, which changed).
             let (mut boxes, mut changed) = (Vec::new(), false);
             // To, Cc and Bcc open the address book, as in Outlook.
             for (field, label, hint) in [
-                (Recipients::To, "To", "Names <addresses>, separated by ; or ,"),
+                // Said plainly (it was "Names <addresses>, separated by ; or ,").
+                (Recipients::To, "To", "Add recipients"),
                 (Recipients::Cc, "Cc", ""),
                 (Recipients::Bcc, "Bcc", "Hidden from the other recipients"),
             ] {
@@ -33,9 +35,15 @@ pub(super) fn address_rows(ui: &mut Ui, st: &mut UiState, c: &mut mailcraft_engi
                 }
                 let value = field.of(&mut c.to, &mut c.cc, &mut c.bcc);
                 let (book, check, done, edit_id) =
-                    recipient_field(ui, st, field, label, value, hint, field == Recipients::To && focus_to, &f.suggestions);
+                    recipient_field(ui, st, field, label, value, hint, field == Recipients::To && focus_to, &f.suggestions, &f.groups);
                 boxes.push(edit_id);
                 changed |= !done.is_empty();
+                // A group expanded into its people (issue #321): the engine's, which knows them.
+                for d in &done {
+                    if let recipients::ChipDone::Expand(address) = d {
+                        acts.push(Action::Run("compose.expandGroup", json!({"field": field.code(), "address": address})));
+                    }
+                }
                 // A chip put back to edit: its box has the keyboard, at the end of it.
                 if recipients::apply(c, field, done) {
                     ui.memory_mut(|m| m.request_focus(edit_id));
@@ -168,7 +176,7 @@ fn suggested(s: &mut Session, st: &mut UiState, text: String) -> Vec<Contact> {
 
 /// A field box drawn the way Outlook's are: no frame, a line under it (the accent while typing).
 fn underlined(ui: &mut Ui, t: &Tokens, edit: egui::TextEdit<'_>) -> egui::Response {
-    let r = ui.add_sized(vec2(ui.available_width(), ROW_H - 4.0), edit.frame(egui::Frame::NONE).align(egui::Align2::LEFT_CENTER));
+    let r = ui.add_sized(vec2(ui.available_width(), ROW_H - 4.0), edit.frame(egui::Frame::NONE));
     let y = r.rect.bottom();
     let color = if r.has_focus() { t.accent } else { t.border };
     ui.painter().line_segment([egui::pos2(r.rect.left(), y), egui::pos2(r.rect.right(), y)], egui::Stroke::new(1.0, color));
@@ -180,18 +188,23 @@ fn label_button(ui: &mut Ui, t: &Tokens, label: &str, enabled: bool) -> egui::Re
     label_button_menu(ui, t, label, enabled, false)
 }
 
-/// A label button that opens a menu: its label and a small drawn chevron, centred together.
+/// A field's label that opens something (the address book, From's accounts): the field's label as
+/// Subject's is, at the same place, underlined under the pointer, with a small drawn chevron
+/// when it opens a menu. (A framed button with its words centred, Outlook 2010's, set To and Cc
+/// apart from Subject beside them.)
 fn label_button_menu(ui: &mut Ui, t: &Tokens, label: &str, enabled: bool, menu: bool) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(LABEL_W - 8.0, ROW_H - 4.0), if enabled { Sense::click() } else { Sense::hover() });
     crate::widgets::named(ui, &resp, tl!(label), enabled, None);
-    let fill = if resp.hovered() && enabled { t.hover } else { t.surface };
-    ui.painter().rect(rect, 3.0, fill, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-    let color = if enabled { t.text } else { t.dim };
-    let galley = ui.painter().layout_no_wrap(tl!(label).to_string(), theme::regular(13.0), color);
-    let chevron = if menu { 14.0 } else { 0.0 };
-    let left = rect.center().x - (galley.size().x + chevron) / 2.0;
+    let hovered = resp.hovered() && enabled;
+    let color = if hovered { t.text } else { t.dim };
+    let galley = ui.painter().layout_no_wrap(tl!(label).to_string(), theme::regular(crate::sizes::BODY), color);
+    let left = crate::bidi::Mirror::new(rect).start(rect.left(), galley.size().x);
     let text_pos = egui::pos2(left, rect.center().y - galley.size().y / 2.0);
     let text_w = galley.size().x;
+    if hovered {
+        let y = text_pos.y + galley.size().y;
+        ui.painter().hline(left..=left + text_w, y, egui::Stroke::new(1.0, color));
+    }
     ui.painter().galley(text_pos, galley, color);
     if menu {
         let r = egui::Rect::from_center_size(egui::pos2(left + text_w + 4.0 + 5.0, rect.center().y + 0.5), vec2(10.0, 10.0));
@@ -201,18 +214,26 @@ fn label_button_menu(ui: &mut Ui, t: &Tokens, label: &str, enabled: bool, menu: 
     resp
 }
 
-/// Outlook's tall Send button beside the address rows. `blocked`: why the message can't go from
-/// its account; it's drawn off, and a click says why.
-fn send_button(ui: &mut Ui, t: &Tokens, height: f32, sending: bool, blocked: Option<&str>) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(SEND_W, height), if sending { Sense::hover() } else { Sense::click() });
+/// Send, beside the address rows at their top: the message's one button in the app colour (a tall
+/// white tile, quieter than New mail, it was). `blocked`: why the message can't go from its
+/// account; it's drawn off, and a click says why.
+fn send_button(ui: &mut Ui, t: &Tokens, sending: bool, blocked: Option<&str>) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(SEND_W, crate::sizes::CONTROL_H), if sending { Sense::hover() } else { Sense::click() });
     let on = !sending && blocked.is_none();
     crate::widgets::named(ui, &resp, if sending { tl!("Sending…") } else { tl!("Send") }, on, None);
-    let fill = if resp.hovered() && on { t.hover } else { t.surface };
-    ui.painter().rect(rect, 4.0, fill, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-    let icon = egui::Rect::from_center_size(rect.center() - vec2(0.0, 10.0), vec2(24.0, 24.0));
-    icons::paint(ui.painter(), icon, Icon::Send, if on { t.accent } else { t.dim });
+    let fill = match (on, resp.hovered()) {
+        (false, _) => ui.visuals().widgets.inactive.bg_fill,
+        (true, false) => t.accent,
+        (true, true) => t.accent.gamma_multiply(0.88),
+    };
+    let ink = if on { t.on_accent } else { t.faint };
+    ui.painter().rect_filled(rect, f32::from(crate::sizes::CONTROL_RADIUS), fill);
     let label = if sending { tl!("Sending…") } else { tl!("Send") };
-    ui.painter().text(rect.center() + vec2(0.0, 16.0), egui::Align2::CENTER_CENTER, label, theme::regular(12.5), if on { t.text } else { t.dim });
+    let galley = ui.painter().layout_no_wrap(label.to_string(), theme::semibold(crate::sizes::BODY), ink);
+    let m = crate::bidi::Mirror::new(rect);
+    let start = rect.center().x - (galley.size().x + 22.0) / 2.0;
+    icons::paint(ui.painter(), m.rect(egui::Rect::from_min_size(egui::pos2(start, rect.center().y - 8.0), vec2(16.0, 16.0))), Icon::Send, ink);
+    ui.painter().galley(egui::pos2(m.start(start + 22.0, galley.size().x), rect.center().y - galley.size().y / 2.0), galley, ink);
     match blocked {
         Some(why) => resp.on_hover_text(why),
         None => resp.on_hover_text(tl!("Send (Ctrl+Enter)")),
@@ -221,8 +242,14 @@ fn send_button(ui: &mut Ui, t: &Tokens, height: f32, sending: bool, blocked: Opt
 
 fn field(ui: &mut Ui, t: &Tokens, label: &str, value: &mut String, hint: &str, check_addresses: bool, focus: bool) {
     ui.horizontal(|ui| {
-        ui.add_sized(vec2(LABEL_W, ROW_H), egui::Label::new(RichText::new(tl!(label)).color(t.dim)));
-        let r = underlined(ui, t, egui::TextEdit::singleline(value).hint_text(tl!(hint)));
+        // At the start of its column, as To's and Cc's are (centred, it started 8 points off).
+        let l = ui
+            .allocate_ui_with_layout(vec2(LABEL_W, ROW_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+                ui.label(RichText::new(tl!(label)).color(t.dim).size(crate::sizes::BODY))
+            })
+            .inner;
+        // Named by its label, for a screen reader (it read "edit", nothing more).
+        let r = underlined(ui, t, crate::widgets::line_edit(value).hint_text(tl!(hint))).labelled_by(l.id);
         if focus {
             r.request_focus();
         }
@@ -244,12 +271,13 @@ fn recipient_field(
     hint: &str,
     focus: bool,
     suggestions: &[Contact],
+    groups: &std::collections::HashMap<String, usize>,
 ) -> (bool, bool, Vec<recipients::ChipDone>, egui::Id) {
     let t = st.tokens;
     let showing = st.suggest_field == Some(field) && !suggestions.is_empty();
     let refocus = st.suggest_refocus == Some(field);
     let edit_id = ui.scope_id().with(("recipient", field.code()));
-    let (pressed, typed, done) = ui
+    let (pressed, label_id, typed, done) = ui
         .horizontal(|ui| {
             // The field's button opens the address book (the caller's to show).
             let b = label_button(ui, &t, label, true);
@@ -277,17 +305,19 @@ fn recipient_field(
             let typing_state = people_box::Typing { index: &mut st.suggest_index, dismissed: &mut st.suggest_dismissed, refocus };
             let shown = if showing { suggestions } else { &[] };
             let hint = if list.is_empty() { tl!(hint) } else { "" };
-            let (typed, mut done) = recipients::chips_and_typing(ui, &t, field, value, edit_id, |ui| {
+            let (typed, mut done) = recipients::chips_and_typing(ui, &t, (Some(field), groups), value, edit_id, |ui| {
                 people_box::edit(ui, &t, edit_id, &mut typing, shown, typing_state, |ui, e| underlined(ui, &t, e.hint_text(hint)))
             });
             done.extend(keyed);
             if typing != before {
                 *value = format!("{}{typing}", value.get(..at).unwrap_or_default());
             }
-            (b.clicked(), typed, done)
+            (b.clicked(), b.id, typed, done)
         })
         .inner;
+    // Named by its label, for a screen reader (it read "edit", nothing more).
     let r = &typed.response;
+    let _ = r.clone().labelled_by(label_id);
     if focus {
         r.request_focus();
     }

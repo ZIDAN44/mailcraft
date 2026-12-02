@@ -47,6 +47,10 @@ pub struct TaskForm {
     pub categories: Vec<String>,
     pub all_categories: Vec<(String, u8)>,
     pub done: bool,
+    /// A new task made from a message: its `Message-ID`, which the task links to (issue #325).
+    pub message: String,
+    /// An existing task links to the message it was made from: it can be opened from here.
+    pub linked: bool,
     pub error: Option<String>,
 }
 
@@ -135,6 +139,7 @@ impl TaskForm {
             categories: t.categories.clone(),
             all_categories: all_categories(s, &t.categories),
             done: t.is_done(),
+            linked: t.message_id().is_some(),
             ..Default::default()
         })
     }
@@ -164,6 +169,9 @@ impl TaskForm {
                 if let Some((a, _)) = self.accounts.get(self.account) {
                     p["account"] = json!(a);
                 }
+                if !self.message.is_empty() {
+                    p["message"] = json!(self.message);
+                }
             }
         }
         // The list chosen, when one was (a new task goes to the account's default otherwise).
@@ -192,29 +200,49 @@ fn writable_lists(s: &Session) -> Vec<(String, String, String, bool)> {
         .collect()
 }
 
-/// The categories to pick from, as chips: those chosen filled in their colour.
+/// The categories chosen, each a small chip in a tint of its colour with the text's colour (a
+/// click takes it off), then Categorize, a drop-down of them all with their colours. Every one
+/// was an outlined pill in its colour, the loudest thing in the form, and a chosen one white on
+/// its colour (on yellow, unreadable).
 pub(super) fn category_chips(ui: &mut Ui, t: &Tokens, all: &[(String, u8)], chosen: &mut Vec<String>) {
+    let colour = |name: &str| all.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map_or(t.dim, |(_, c)| theme::category_color(*c, t.dark));
+    let dot_and = |name: &str, colour: Color32, tail: &str| {
+        let mut job = egui::text::LayoutJob::default();
+        let font = theme::regular(crate::sizes::CAPTION);
+        job.append("●", 0.0, egui::TextFormat { font_id: font.clone(), color: colour, ..Default::default() });
+        job.append(crate::i18n::category(name), 4.0, egui::TextFormat { font_id: font.clone(), color: t.text, ..Default::default() });
+        if !tail.is_empty() {
+            job.append(tail, 6.0, egui::TextFormat { font_id: font, color: t.dim, ..Default::default() });
+        }
+        job
+    };
     ui.horizontal_wrapped(|ui| {
-        for (name, color) in all {
-            let on = chosen.iter().any(|c| c.eq_ignore_ascii_case(name));
-            let c = theme::category_color(*color, t.dark);
-            let text = RichText::new(format!("● {name}")).color(if on { Color32::WHITE } else { c });
-            let r =
-                ui.add(egui::Button::new(text).fill(if on { c } else { Color32::TRANSPARENT }).stroke(egui::Stroke::new(1.0, c)).corner_radius(10));
-            if r.clicked() {
-                if on {
-                    chosen.retain(|x| !x.eq_ignore_ascii_case(name));
-                } else {
-                    chosen.push(name.clone());
-                }
+        for name in chosen.clone() {
+            let c = colour(&name);
+            let chip = egui::Button::new(dot_and(&name, c, "×")).fill(c.gamma_multiply(0.18)).stroke(egui::Stroke::NONE).corner_radius(10);
+            if ui.add(chip).on_hover_text(tl!("Take it off")).clicked() {
+                chosen.retain(|x| !x.eq_ignore_ascii_case(&name));
             }
         }
+        let r = widgets::dropdown_label(ui, tl!("Categorize"), t);
+        egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+            for (name, c) in all {
+                let mut on = chosen.iter().any(|x| x.eq_ignore_ascii_case(name));
+                if ui.checkbox(&mut on, dot_and(name, theme::category_color(*c, t.dark), "")).changed() {
+                    if on {
+                        chosen.push(name.clone());
+                    } else {
+                        chosen.retain(|x| !x.eq_ignore_ascii_case(name));
+                    }
+                }
+            }
+        });
     });
 }
 
 /// A drop-down of a form, `width` wide, `name`d for a screen reader (its row's name is painted).
 fn choice<T: PartialEq + Copy>(ui: &mut Ui, id: &str, name: &str, width: f32, value: &mut T, options: &[T], label: impl Fn(T) -> &'static str) {
-    ui.allocate_ui_with_layout(vec2(width, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+    ui.allocate_ui_with_layout(vec2(width, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
         let r = egui::ComboBox::from_id_salt(id)
             .width(width - 6.0)
             .selected_text(tl!(label(*value)))
@@ -234,14 +262,14 @@ fn time_kept(ui: &mut Ui, t: &Tokens, day: &str, time: &str) {
     if !day.trim().is_empty() && !time.is_empty() {
         ui.add_space(6.0);
         // On the line the date box is on.
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
             ui.label(RichText::new(time).color(t.dim));
         });
     }
 }
 
 pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(540.0);
+    ui.set_width(crate::sizes::DIALOG_L);
     form_header(ui, t, Ok(Icon::Task), if f.uid.is_some() { "Task" } else { "New task" });
     title_field(ui, &mut f.title);
     form_row(ui, t, true, Some(Icon::Calendar), "Start date", |ui| {
@@ -254,9 +282,9 @@ pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -
     });
     let before = f.status;
     form_row(ui, t, true, Some(Icon::Task), "Status", |ui| {
-        choice(ui, "task-status", tl!("Status"), 220.0, &mut f.status, &TaskStatus::ALL, status_label);
+        choice(ui, "task-status", tl!("Status"), CHOICE_W, &mut f.status, &TaskStatus::ALL, status_label);
         ui.add_space(6.0);
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
             ui.add(egui::DragValue::new(&mut f.percent).range(0..=100).suffix("%"));
             ui.label(RichText::new(tl!("complete")).color(t.dim));
         });
@@ -270,19 +298,19 @@ pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -
             _ => f.percent,
         };
     }
-    form_row(ui, t, true, Some(Icon::Star), "Priority", |ui| {
+    form_row(ui, t, true, Some(Icon::Priority), "Priority", |ui| {
         choice(
             ui,
             "task-priority",
             tl!("Priority"),
-            140.0,
+            CHOICE_W,
             &mut f.priority,
             &[TaskPriority::Low, TaskPriority::Normal, TaskPriority::High],
             priority_label,
         );
     });
-    form_row(ui, t, true, Some(Icon::Clock), "Reminder", |ui| {
-        ui.allocate_ui_with_layout(vec2(90.0, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+    form_row(ui, t, true, Some(Icon::Bell), "Reminder", |ui| {
+        ui.allocate_ui_with_layout(vec2(90.0, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
             ui.checkbox(&mut f.remind, tl!("Remind me"));
         });
         if f.remind {
@@ -309,7 +337,7 @@ pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -
     if lists.len() > 1 && !f.read_only {
         let shown = lists.iter().find(|l| l.0 == f.list).map(|l| l.1.clone()).unwrap_or_default();
         form_row(ui, t, true, Some(Icon::Task), "Task list", |ui| {
-            ui.allocate_ui_with_layout(vec2(260.0, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.allocate_ui_with_layout(vec2(260.0, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                 let r = egui::ComboBox::from_id_salt("task-list")
                     .width(254.0)
                     .selected_text(shown)
@@ -337,7 +365,7 @@ pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -
     if f.uid.is_none() && f.accounts.len() > 1 {
         let name = f.accounts.get(f.account).map(|a| a.1.clone()).unwrap_or_default();
         form_row(ui, t, true, Some(Icon::Person), "Account", |ui| {
-            ui.allocate_ui_with_layout(vec2(260.0, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.allocate_ui_with_layout(vec2(260.0, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                 let r = egui::ComboBox::from_id_salt("task-account")
                     .width(254.0)
                     .selected_text(name)
@@ -353,6 +381,16 @@ pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -
             });
         });
     }
+    // The message it was made from (issue #325), in a window of its own.
+    if let Some(uid) = f.uid.as_ref().filter(|_| f.linked) {
+        form_row(ui, t, true, Some(Icon::Read), "Message", |ui| {
+            ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+                if ui.link(RichText::new(tl!("Open the message")).color(t.accent)).clicked() {
+                    acts.push(Action::Run("task.openMessage", json!({"uid": uid})));
+                }
+            });
+        });
+    }
     egui::ScrollArea::vertical().id_salt("task-notes").max_height(NOTES_MAX_H).show(ui, |ui| {
         area(ui, &mut f.notes, tl!("Notes"), 4);
     });
@@ -362,29 +400,40 @@ pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -
     }
     if let Some(e) = &f.error {
         ui.add_space(6.0);
-        ui.label(RichText::new(e).color(t.danger));
+        crate::dialogs::field_error(ui, t, e);
     }
     footer_rule(ui, t);
     let mut keep = true;
-    ui.horizontal(|ui| {
-        if let Some(uid) = f.uid.clone().filter(|_| !f.read_only) {
-            if ui.button(tl!("Delete")).clicked() {
-                acts.push(Action::Submit("task.delete", json!({"uid": uid})));
+    let ready = !f.title.trim().is_empty() && !f.read_only;
+    let (mut saved, mut cancel) = (false, false);
+    crate::dialogs::button_row_from(
+        ui,
+        |ui| {
+            // As the form has it, saved or not, as Outlook prints an open form (issue #329).
+            if widgets::secondary(ui, "Print").clicked() {
+                acts.push(Action::PrintItem(crate::PrintWhat::Task(f.params())));
             }
-            let mark = if f.done { "Mark not complete" } else { "Mark complete" };
-            if ui.button(tl!(mark)).clicked() {
-                acts.push(Action::Submit("task.complete", json!({"uid": uid, "done": !f.done})));
+            if let Some(uid) = f.uid.clone().filter(|_| !f.read_only) {
+                if widgets::secondary(ui, "Delete").clicked() {
+                    acts.push(Action::Submit("task.delete", json!({"uid": uid})));
+                }
+                let mark = if f.done { "Mark not complete" } else { "Mark complete" };
+                if widgets::secondary(ui, mark).clicked() {
+                    acts.push(Action::Submit("task.complete", json!({"uid": uid, "done": !f.done})));
+                }
             }
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if widgets::accent_button(ui, crate::icons::Icon::Task, "Save", t, !f.title.trim().is_empty() && !f.read_only).clicked() {
-                f.error = None;
-                acts.push(Action::Submit(if f.uid.is_some() { "task.update" } else { "task.create" }, f.params()));
-            }
-            if ui.button(tl!("Cancel")).clicked() {
-                keep = false;
-            }
-        });
-    });
+        },
+        |ui| {
+            cancel = widgets::secondary(ui, "Cancel").clicked();
+            saved = widgets::primary_button(ui, "Save", t, ready).clicked();
+        },
+    );
+    if saved {
+        f.error = None;
+        acts.push(Action::Submit(if f.uid.is_some() { "task.update" } else { "task.create" }, f.params()));
+    }
+    if cancel {
+        keep = false;
+    }
     keep
 }

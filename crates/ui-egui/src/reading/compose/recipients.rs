@@ -8,7 +8,12 @@
 //! go. Dragged, those selected move: onto another box, or to another place in theirs, where the
 //! line shows. The right-click menu moves, copies, edits or takes them out; a double-click puts
 //! one back into the text to edit. One that isn't an address is outlined in red. A box not being
-//! written in shows the chips that fit on a line, and how many more.
+//! written in shows the chips that fit on a line, and how many more. A distribution group's chip
+//! (issue #321) has the people icon before its name, and Expand group in its menu, which puts
+//! its people in its place.
+//!
+//! A box of people of its own (a meeting's guests, issue #314) has its chips the same way, but
+//! for moving them to another box ([`apply_one`]).
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -37,6 +42,8 @@ pub(crate) enum ChipDone {
     /// Chips dropped on this box (from it or another), to go before its entry `at` (its end
     /// when past them).
     Dropped(DragRecipient, usize),
+    /// The group with this address expanded into its people (the engine's to do: it knows them).
+    Expand(String),
 }
 
 /// The widest a chip is drawn; a longer name is cut short (all of it on hover).
@@ -50,7 +57,7 @@ const TYPING_MIN: f32 = 140.0;
 const FOLDED_TYPING: f32 = 40.0;
 
 /// A box's entries: each as written, and what's being typed after them.
-pub(super) fn entries(value: &str) -> (Vec<String>, String) {
+pub(crate) fn entries(value: &str) -> (Vec<String>, String) {
     let (ranges, at) = addr::split_entries(value);
     let entries = ranges.into_iter().filter_map(|r| value.get(r)).map(str::to_string).collect();
     (entries, value.get(at..).unwrap_or_default().to_string())
@@ -100,7 +107,7 @@ fn keep(ctx: &egui::Context, edit_id: egui::Id, s: Selected) {
 
 /// None of the box's chips selected (its chips taken out, moved or put in another order: those
 /// selected were kept by their places).
-pub(super) fn let_go(ctx: &egui::Context, edit_id: egui::Id) {
+pub(crate) fn let_go(ctx: &egui::Context, edit_id: egui::Id) {
     keep(ctx, edit_id, Selected::default());
 }
 
@@ -109,7 +116,7 @@ pub(super) fn let_go(ctx: &egui::Context, edit_id: egui::Id) {
 /// last goes back to the text), Backspace and Delete take them out, Esc lets them go, and typing
 /// lets them go too; with none, ← at the start of the text, or Backspace with nothing typed,
 /// selects the last.
-pub(super) fn keys(ui: &mut Ui, edit_id: egui::Id, n: usize, typing: &str, done: &mut Vec<ChipDone>) {
+pub(crate) fn keys(ui: &mut Ui, edit_id: egui::Id, n: usize, typing: &str, done: &mut Vec<ChipDone>) {
     if !ui.memory(|m| m.has_focus(edit_id)) || n == 0 {
         return;
     }
@@ -154,24 +161,35 @@ fn arrow(i: &mut egui::InputState, key: egui::Key) -> Option<bool> {
     if i.consume_key(egui::Modifiers::SHIFT, key) { Some(true) } else { i.consume_key(egui::Modifiers::NONE, key).then_some(false) }
 }
 
-/// The label and width of an entry's chip, and the person in it (`None`: not an address).
-fn measured(ui: &Ui, t: &Tokens, entry: &str) -> (String, Arc<egui::Galley>, f32, Option<mailcraft_engine::model::EmailAddress>) {
+/// Room for the people icon before a group's name.
+const GROUP_ICON: f32 = 18.0;
+
+/// The label and width of an entry's chip, and the person in it (`None`: not an address); a
+/// group's chip (`group`) has its icon too.
+fn measured(ui: &Ui, t: &Tokens, entry: &str, group: bool) -> (String, Arc<egui::Galley>, f32, Option<mailcraft_engine::model::EmailAddress>) {
     let person = addr::parse_list(entry).ok().and_then(|list| list.into_iter().next());
     let label = person.as_ref().map_or_else(|| entry.to_string(), |p| p.display().to_string());
-    let galley = ui.painter().layout_no_wrap(label.clone(), theme::regular(13.0), t.text);
-    let w = (galley.size().x + 32.0).clamp(48.0, CHIP_MAX);
+    let galley = ui.painter().layout_no_wrap(label.clone(), theme::regular(crate::sizes::BODY), t.text);
+    let icon = if group { GROUP_ICON } else { 0.0 };
+    let w = (galley.size().x + 32.0 + icon).clamp(48.0, CHIP_MAX);
     (label, galley, w, person)
 }
 
-/// `field`'s chips, a row wrapped as they need, then `typing` (the text box, drawn by `edit`,
-/// whose id is `edit_id`). A box not being written in (no keyboard, nothing typed, none
-/// selected, nothing dragged) shows the chips that fit on one line and how many more; a click
-/// there gives it the keyboard, and it shows them all. Chips dropped on it are taken, where the
-/// line shows. What was done, for [`apply`].
-pub(super) fn chips_and_typing<R>(
+/// How many people are in the group an entry is, when it's one (`groups`: by address, lower case).
+fn group_of(entry: &str, groups: &std::collections::HashMap<String, usize>) -> Option<usize> {
+    groups.get(&email_of(entry).to_ascii_lowercase()).copied()
+}
+
+/// `field`'s chips (`None`: a box of its own, whose chips go to no other box), a row wrapped as
+/// they need, then `typing` (the text box, drawn by `edit`, whose id is `edit_id`). A box not
+/// being written in (no keyboard, nothing typed, none selected, nothing dragged) shows the chips
+/// that fit on one line and how many more; a click there gives it the keyboard, and it shows
+/// them all. Chips dropped on it are taken, where the line shows. What was done, for [`apply`]
+/// (or [`apply_one`]).
+pub(crate) fn chips_and_typing<R>(
     ui: &mut Ui,
     t: &Tokens,
-    field: Recipients,
+    (field, groups): (Option<Recipients>, &std::collections::HashMap<String, usize>),
     value: &str,
     edit_id: egui::Id,
     edit: impl FnOnce(&mut Ui) -> R,
@@ -182,7 +200,7 @@ pub(super) fn chips_and_typing<R>(
     let mut sel = selected(ui.ctx(), edit_id, list.len());
     let dragging = egui::DragAndDrop::has_payload_of_type::<DragRecipient>(ui.ctx());
     let busy = ui.memory(|m| m.has_focus(edit_id)) || !typing.trim().is_empty() || !sel.chips.is_empty() || dragging;
-    let measures: Vec<_> = list.iter().map(|e| measured(ui, t, e)).collect();
+    let measures: Vec<_> = list.iter().map(|e| measured(ui, t, e, group_of(e, groups).is_some())).collect();
     // Folded: the chips that fit on a line before "+N more" and a small text box.
     let shown = if busy { list.len() } else { fitting(ui, t, &measures, width) };
     let mut rects: Vec<Rect> = Vec::new();
@@ -192,7 +210,7 @@ pub(super) fn chips_and_typing<R>(
         ui.set_width(width);
         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
         for (i, (entry, m)) in list.iter().zip(&measures).enumerate().take(shown) {
-            let c = Chip { field, i, entry, list: &list, measured: m };
+            let c = Chip { field, i, entry, list: &list, measured: m, group: group_of(entry, groups) };
             let (rect, clicked) = chip(ui, t, &c, &mut sel, &mut done);
             rects.push(rect);
             picked |= clicked;
@@ -231,8 +249,11 @@ pub(super) fn chips_and_typing<R>(
     }
     keep(ui.ctx(), edit_id, sel);
     // Chips dropped on this box: where the line shows, before the chip under the pointer.
-    let area = ui.interact(inner.response.rect, ui.scope_id().with(("recipient-drop", field.code())), Sense::hover());
-    if dragging && area.contains_pointer() {
+    if let Some(field) = field
+        && dragging
+        && let area = ui.interact(inner.response.rect, ui.scope_id().with(("recipient-drop", field.code())), Sense::hover())
+        && area.contains_pointer()
+    {
         let pointer = ui.input(|i| i.pointer.latest_pos());
         let at = pointer.map_or(rects.len(), |p| insert_at(&rects, p));
         let from_here = egui::DragAndDrop::payload::<DragRecipient>(ui.ctx()).is_some_and(|p| p.from == field);
@@ -258,8 +279,9 @@ fn fitting(ui: &Ui, t: &Tokens, measures: &[(String, Arc<egui::Galley>, f32, Opt
     if all + 4.0 + TYPING_MIN <= width {
         return widths.len();
     }
-    let more =
-        |hidden: usize| ui.painter().layout_no_wrap(format!("+{}", tf!("{n} more", n = hidden)), theme::regular(13.0), t.accent).size().x + 16.0;
+    let more = |hidden: usize| {
+        ui.painter().layout_no_wrap(format!("+{}", tf!("{n} more", n = hidden)), theme::regular(crate::sizes::BODY), t.accent).size().x + 16.0
+    };
     let mut used = 0.0;
     let mut k = 0;
     for (i, w) in widths.iter().enumerate() {
@@ -297,25 +319,29 @@ fn marker_x(rects: &[Rect], at: usize) -> Option<f32> {
 
 /// What a chip is drawn from.
 struct Chip<'a> {
-    field: Recipients,
+    field: Option<Recipients>,
     i: usize,
     entry: &'a str,
     /// All the box's entries (those selected with it go along).
     list: &'a [String],
     measured: &'a (String, Arc<egui::Galley>, f32, Option<mailcraft_engine::model::EmailAddress>),
+    /// How many people are in it, when it's a group's (issue #321).
+    group: Option<usize>,
 }
 
 /// One entry's chip: its name or address, × to take it out, selected by a click, dragged with
 /// those selected, its menu. Where it's drawn, and whether a click selected it.
 fn chip(ui: &mut Ui, t: &Tokens, c: &Chip<'_>, sel: &mut Selected, done: &mut Vec<ChipDone>) -> (Rect, bool) {
-    let Chip { field, i, entry, list, measured: (label, galley, w, person) } = *c;
+    let Chip { field, i, entry, list, measured: (label, galley, w, person), group } = *c;
+    let in_group = group.map(|n| tf!("Group of {n} people", n = n));
     let w = w.min(ui.available_width().max(48.0));
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, ROW_H - 8.0), Sense::click_and_drag());
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, ROW_H - 8.0), if field.is_some() { Sense::click_and_drag() } else { Sense::click() });
     let x_rect = Rect::from_center_size(egui::pos2(rect.right() - 11.0, rect.center().y), vec2(16.0, 16.0));
     let x = ui.interact(x_rect, resp.id.with("remove"), Sense::click()).on_hover_text(tl!("Remove"));
     widgets::named(ui, &x, &format!("{}: {label}", tl!("Remove")), true, None);
     let is_selected = sel.chips.contains(&i);
-    widgets::named(ui, &resp, label, true, Some(is_selected));
+    let said = in_group.as_ref().map_or_else(|| label.clone(), |g| format!("{label}, {g}"));
+    widgets::named(ui, &resp, &said, true, Some(is_selected));
     let p = ui.painter();
     let line = match (is_selected, person.is_none()) {
         (_, true) => egui::Stroke::new(1.5, t.danger),
@@ -330,14 +356,22 @@ fn chip(ui: &mut Ui, t: &Tokens, c: &Chip<'_>, sel: &mut Selected, done: &mut Ve
         t.hover_row
     };
     p.rect(rect, (ROW_H - 8.0) / 2.0, fill, line, egui::StrokeKind::Inside);
-    let text_room = Rect::from_min_max(egui::pos2(rect.left() + 9.0, rect.top()), egui::pos2(x_rect.left() - 2.0, rect.bottom()));
+    // A group's people icon before its name, in the text's colour (issue #321).
+    let start = if group.is_some() {
+        let icon = Rect::from_center_size(egui::pos2(rect.left() + 9.0 + 7.0, rect.center().y), vec2(14.0, 14.0));
+        icons::paint(p, icon, Icon::People, t.text);
+        rect.left() + 9.0 + GROUP_ICON
+    } else {
+        rect.left() + 9.0
+    };
+    let text_room = Rect::from_min_max(egui::pos2(start, rect.top()), egui::pos2(x_rect.left() - 2.0, rect.bottom()));
     p.with_clip_rect(text_room).galley(egui::pos2(text_room.left(), rect.center().y - galley.size().y / 2.0), galley.clone(), t.text);
     if x.hovered() {
         p.rect_filled(x_rect, 8.0, t.hover);
     }
     icons::paint(p, x_rect.shrink(4.0), Icon::Close, t.dim);
     let resp = match person {
-        Some(_) => resp.on_hover_text(entry),
+        Some(_) => resp.on_hover_text(in_group.as_ref().map_or_else(|| entry.to_string(), |g| format!("{entry}\n{g}"))),
         None => resp.on_hover_text(tf!("Not an email address: {address}", address = entry)),
     };
     // A click selects it (Ctrl: adds it to, or takes it from, those selected; Shift: those
@@ -377,7 +411,9 @@ fn chip(ui: &mut Ui, t: &Tokens, c: &Chip<'_>, sel: &mut Selected, done: &mut Ve
     if resp.double_clicked() {
         done.push(ChipDone::Edit(i));
     }
-    if resp.drag_started() {
+    if let Some(field) = field
+        && resp.drag_started()
+    {
         if !is_selected {
             *sel = Selected::one(i);
         }
@@ -393,12 +429,18 @@ fn chip(ui: &mut Ui, t: &Tokens, c: &Chip<'_>, sel: &mut Selected, done: &mut Ve
         });
     }
     resp.context_menu(|ui| {
-        for (to, name) in [(Recipients::To, "Move to To"), (Recipients::Cc, "Move to Cc"), (Recipients::Bcc, "Move to Bcc")] {
-            if to != field && ui.button(tl!(name)).clicked() {
-                done.push(ChipDone::Move(group.clone(), to));
-            }
+        // A group's people in its place (issue #321), as Outlook's Expand.
+        if in_group.is_some() && ui.button(tl!("Expand group")).clicked() {
+            done.push(ChipDone::Expand(email_of(entry)));
         }
-        ui.separator();
+        if let Some(field) = field {
+            for (to, name) in [(Recipients::To, "Move to To"), (Recipients::Cc, "Move to Cc"), (Recipients::Bcc, "Move to Bcc")] {
+                if to != field && ui.button(tl!(name)).clicked() {
+                    done.push(ChipDone::Move(group.clone(), to));
+                }
+            }
+            ui.separator();
+        }
         let copy = if group.len() > 1 { tl!("Copy addresses") } else { tl!("Copy address") };
         if ui.button(copy).clicked() {
             let addresses: Vec<String> = group.iter().filter_map(|&j| list.get(j)).map(|e| email_of(e)).collect();
@@ -427,20 +469,7 @@ pub(crate) fn apply(c: &mut mailcraft_engine::Compose, field: Recipients, done: 
     for d in done {
         let (mut list, typing) = entries(field.of(&mut c.to, &mut c.cc, &mut c.bcc));
         match d {
-            ChipDone::Remove(at) => {
-                let taken = take(&mut list, &at);
-                if !taken.is_empty() {
-                    *field.of(&mut c.to, &mut c.cc, &mut c.bcc) = addr::join_entries(&list, &typing);
-                }
-            }
-            ChipDone::Edit(i) if i < list.len() => {
-                let entry = list.remove(i);
-                if !typing.trim().is_empty() {
-                    list.push(typing.trim().to_string());
-                }
-                *field.of(&mut c.to, &mut c.cc, &mut c.bcc) = addr::join_entries(&list, &entry);
-                editing = true;
-            }
+            ChipDone::Remove(_) | ChipDone::Edit(_) => editing |= apply_one(field.of(&mut c.to, &mut c.cc, &mut c.bcc), vec![d]),
             ChipDone::Move(at, to) if to != field => {
                 let taken = take(&mut list, &at);
                 if !taken.is_empty() {
@@ -478,6 +507,33 @@ pub(crate) fn apply(c: &mut mailcraft_engine::Compose, field: Recipients, done: 
                 }
                 *p.from.of(&mut c.to, &mut c.cc, &mut c.bcc) = addr::join_entries(&from, &from_typing);
                 add_entries(c, field, moved, at);
+            }
+            _ => {}
+        }
+    }
+    editing
+}
+
+/// What was done to the chips of a box of its own (`value`): taken out, or put back into the text
+/// being typed (what was being typed becoming a chip of its own). Whether one was put back to
+/// edit (its box then takes the keyboard).
+pub(crate) fn apply_one(value: &mut String, done: Vec<ChipDone>) -> bool {
+    let mut editing = false;
+    for d in done {
+        let (mut list, typing) = entries(value);
+        match d {
+            ChipDone::Remove(at) => {
+                if !take(&mut list, &at).is_empty() {
+                    *value = addr::join_entries(&list, &typing);
+                }
+            }
+            ChipDone::Edit(i) if i < list.len() => {
+                let entry = list.remove(i);
+                if !typing.trim().is_empty() {
+                    list.push(typing.trim().to_string());
+                }
+                *value = addr::join_entries(&list, &entry);
+                editing = true;
             }
             _ => {}
         }

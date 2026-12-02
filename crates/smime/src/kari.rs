@@ -15,6 +15,7 @@ use cms::enveloped_data::{
 };
 use der::asn1::{BitString, ObjectIdentifier as Oid, OctetString};
 use der::{Any, Encode, Sequence};
+use p256::elliptic_curve::Generate;
 use spki::AlgorithmIdentifierOwned;
 use x509_cert::Certificate;
 
@@ -92,21 +93,23 @@ fn kek(hash: Hash, z: &[u8], key_info: AlgorithmIdentifierOwned, ukm: Option<&Oc
 }
 
 fn wrap(kek: &[u8], cek: &[u8]) -> Result<Vec<u8>, Error> {
+    use aes_kw::KeyInit as _;
     let mut out = vec![0u8; cek.len() + 8];
     let done = match kek.len() {
-        16 => aes_kw::KekAes128::try_from(kek).ok().and_then(|k| k.wrap(cek, &mut out).ok()),
-        24 => aes_kw::KekAes192::try_from(kek).ok().and_then(|k| k.wrap(cek, &mut out).ok()),
-        _ => aes_kw::KekAes256::try_from(kek).ok().and_then(|k| k.wrap(cek, &mut out).ok()),
+        16 => aes_kw::KwAes128::new_from_slice(kek).ok().and_then(|k| k.wrap_key(cek, &mut out).ok().map(|_| ())),
+        24 => aes_kw::KwAes192::new_from_slice(kek).ok().and_then(|k| k.wrap_key(cek, &mut out).ok().map(|_| ())),
+        _ => aes_kw::KwAes256::new_from_slice(kek).ok().and_then(|k| k.wrap_key(cek, &mut out).ok().map(|_| ())),
     };
     done.map(|_| out).ok_or(Error::Malformed("the key can't be wrapped"))
 }
 
 fn unwrap(kek: &[u8], wrapped: &[u8]) -> Option<Vec<u8>> {
+    use aes_kw::KeyInit as _;
     let mut out = vec![0u8; wrapped.len().checked_sub(8)?];
     let ok = match kek.len() {
-        16 => aes_kw::KekAes128::try_from(kek).ok()?.unwrap(wrapped, &mut out).is_ok(),
-        24 => aes_kw::KekAes192::try_from(kek).ok()?.unwrap(wrapped, &mut out).is_ok(),
-        _ => aes_kw::KekAes256::try_from(kek).ok()?.unwrap(wrapped, &mut out).is_ok(),
+        16 => aes_kw::KwAes128::new_from_slice(kek).ok()?.unwrap_key(wrapped, &mut out).is_ok(),
+        24 => aes_kw::KwAes192::new_from_slice(kek).ok()?.unwrap_key(wrapped, &mut out).is_ok(),
+        _ => aes_kw::KwAes256::new_from_slice(kek).ok()?.unwrap_key(wrapped, &mut out).is_ok(),
     };
     ok.then_some(out)
 }
@@ -117,20 +120,20 @@ fn curve(spki: &spki::SubjectPublicKeyInfoOwned) -> Option<Oid> {
 }
 
 /// A recipient info for `cert` (an EC certificate) carrying `cek`.
-pub(crate) fn recipient(cert: &Certificate, cek: &[u8], rng: &mut impl rand_core::CryptoRngCore) -> Result<KeyAgreeRecipientInfo, Error> {
-    let spki = &cert.tbs_certificate.subject_public_key_info;
+pub(crate) fn recipient(cert: &Certificate, cek: &[u8], rng: &mut impl rand_core::CryptoRng) -> Result<KeyAgreeRecipientInfo, Error> {
+    let spki = cert.tbs_certificate().subject_public_key_info();
     let point = spki.subject_public_key.raw_bytes();
     let (z, ours) = match curve(spki) {
         Some(c) if c == oids::P256 => {
             let them = p256::PublicKey::from_sec1_bytes(point).map_err(|_| Error::Malformed("a recipient's key can't be read"))?;
-            let eph = p256::ecdh::EphemeralSecret::random(rng);
-            let ours = p256::EncodedPoint::from(eph.public_key()).as_bytes().to_vec();
+            let eph: p256::ecdh::EphemeralSecret = Generate::generate_from_rng(rng);
+            let ours = p256::Sec1Point::from(eph.public_key()).as_bytes().to_vec();
             (eph.diffie_hellman(&them).raw_secret_bytes().to_vec(), ours)
         }
         Some(c) if c == oids::P384 => {
             let them = p384::PublicKey::from_sec1_bytes(point).map_err(|_| Error::Malformed("a recipient's key can't be read"))?;
-            let eph = p384::ecdh::EphemeralSecret::random(rng);
-            let ours = p384::EncodedPoint::from(eph.public_key()).as_bytes().to_vec();
+            let eph: p384::ecdh::EphemeralSecret = Generate::generate_from_rng(rng);
+            let ours = p384::Sec1Point::from(eph.public_key()).as_bytes().to_vec();
             (eph.diffie_hellman(&them).raw_secret_bytes().to_vec(), ours)
         }
         _ => return Err(Error::Unsupported("encrypting to this kind of EC key".into())),
@@ -149,8 +152,8 @@ pub(crate) fn recipient(cert: &Certificate, cek: &[u8], rng: &mut impl rand_core
         key_enc_alg: AlgorithmIdentifierOwned { oid: SHA384_KDF, parameters: Some(params) },
         recipient_enc_keys: vec![RecipientEncryptedKey {
             rid: KeyAgreeRecipientIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {
-                issuer: cert.tbs_certificate.issuer.clone(),
-                serial_number: cert.tbs_certificate.serial_number.clone(),
+                issuer: cert.tbs_certificate().issuer().clone(),
+                serial_number: cert.tbs_certificate().serial_number().clone(),
             }),
             enc_key: OctetString::new(wrapped).map_err(|_| Error::Malformed("can't be written"))?,
         }],

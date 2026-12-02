@@ -95,6 +95,8 @@ impl Pool {
                     self.sink.not_kept(&account.id, "the outgoing server's password", &e);
                 }
             }
+            // On this thread, before the start with the password it's for (issue #260).
+            Job::Remember { account, on } => self.creds.remember(&account, on),
             Job::Remove { account } => self.remove_account(&account),
             // Closing with a message written: on disk before the app goes (the worker may be busy
             // or about to stop); filed on the server at the next connection, as offline drafts.
@@ -187,6 +189,9 @@ impl Pool {
             Job::FetchPhoto { account, email } if mail_offline => {
                 self.sink.emit(Event::Photo { account, email, photo: None, error: Some(OFFLINE.into()) });
             }
+            Job::ExpandGroups { account, .. } if mail_offline => {
+                self.sink.emit(Event::GroupsExpanded { account, groups: Vec::new(), error: Some(OFFLINE.into()) });
+            }
             // Working offline: nothing connects, by choice.
             Job::SyncAll { .. } | Job::SyncFolder { .. } | Job::FlushOutbox { .. } if self.offline && !running => {}
             Job::SaveDraft { account, raw, folder, replaces } if mail_offline => self.save_draft_offline(account, raw, folder, replaces),
@@ -205,6 +210,9 @@ impl Pool {
                     .map(|email| mailcraft_model::pim::free_busy::FreeBusyAnswer { email, error: Some(OFFLINE.into()), ..Default::default() })
                     .collect();
                 self.sink.emit(Event::FreeBusy { account, from, to, answers });
+            }
+            Job::FindRooms { account } if !running => {
+                self.sink.emit(Event::Rooms { account, rooms: Vec::new(), error: Some(OFFLINE.into()) });
             }
             job => return Some(job),
         }
@@ -243,8 +251,10 @@ impl Pool {
         self.sink.emit(Event::DraftSaved { account: account.clone(), message_id, error });
         // Said after the save's end, so it's the last word on it.
         if kept {
-            self.sink
-                .emit(Event::Notice { account, message: "the draft is kept on this computer; it goes to Drafts when you're back online".into() });
+            self.sink.emit(Event::DraftNotice {
+                account,
+                message: "the draft is kept on this computer; it goes to Drafts when you're back online".into(),
+            });
         }
     }
 
@@ -335,6 +345,7 @@ impl Pool {
             Job::SearchServer { .. } | Job::SearchDirectory { .. } | Job::FetchPhoto { .. } | Job::GetVacation { .. } | Job::SetVacation { .. } => {
                 true
             }
+            Job::ExpandGroups { .. } => true,
             Job::GetServerRules { .. } | Job::SetServerRules { .. } | Job::FreeBusy { .. } => true,
             Job::FindIdentities { .. } => true,
             Job::FetchBody { key } => self.store.read_body(key).is_none(),

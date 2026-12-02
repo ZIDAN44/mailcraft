@@ -134,8 +134,26 @@ fn apply(store: &Store, sink: &Sink, account: &str, op: Op, wake: Option<Sender<
     }
 }
 
-/// [`apply`]'s change made in the cache and queued for the server.
+/// [`apply`]'s change queued for the server and made in the cache. A change to messages is
+/// queued first: a sync of their folder on the account's thread writes what it read before over
+/// the cache, then puts back the changes queued by then ([`Worker::reapply_waiting`]), so one made
+/// in the cache before it was queued could come between the two and be lost (found by a test
+/// under load: a message read here showed unread again until the next sync). A change to the
+/// folders is made in the cache first, as before: no sync puts those back from the queue.
 fn make(store: &Store, sink: &Sink, account: &str, op: &Op) {
+    let queue = || {
+        let queued = store.add_op(account, op.clone());
+        if let Err(e) = &queued {
+            sink.emit(Event::Notice { account: account.to_string(), message: e.to_string() });
+        }
+        queued.is_ok()
+    };
+    let first = !op.is_folder_op();
+    let queued = first && queue();
+    #[cfg(test)]
+    if first {
+        between_writes(account);
+    }
     match store.apply_op(account, op) {
         Ok(changed) => {
             // A list that can't be read isn't said: said empty, the account would show no folders
@@ -146,18 +164,38 @@ fn make(store: &Store, sink: &Sink, account: &str, op: &Op) {
                     Err(e) => log::warn!("{account}: the folders couldn't be read again: {e}"),
                 }
             }
-            if let Err(e) = store.add_op(account, op.clone()) {
-                sink.emit(Event::Notice { account: account.to_string(), message: e.to_string() });
+            if !first {
+                #[cfg(test)]
+                between_writes(account);
+                queue();
             }
             for folder in changed {
                 sink.emit(Event::FolderChanged { account: account.to_string(), folder });
             }
         }
         Err(e) => {
+            // Nothing queued that the cache doesn't have.
+            if queued && let Err(e) = store.remove_op(account, op) {
+                log::warn!("{account}: a change the cache couldn't take is still queued for the server: {e}");
+            }
             let folders = op.keys().iter().map(|k| k.folder.clone()).collect();
             echo_failed(sink, account, folders, e.to_string());
         }
     }
+}
+
+/// Tests: what runs once between a change's two writes (the cache and the queue for the server),
+/// for the account named: a change held there while something else goes on.
+#[cfg(test)]
+pub(super) static BETWEEN_WRITES: Mutex<Vec<(String, Box<dyn FnOnce() + Send>)>> = Mutex::new(Vec::new());
+
+#[cfg(test)]
+fn between_writes(account: &str) {
+    let mut held = BETWEEN_WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some(at) = held.iter().position(|(a, _)| a == account) else { return };
+    let (_, then) = held.remove(at);
+    drop(held);
+    then();
 }
 
 /// A change that didn't reach the cache: said, and its folders read again (the window has it

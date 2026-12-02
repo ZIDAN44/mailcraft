@@ -14,6 +14,10 @@ fn read_all(s: &mut Session) {
         if !s.todo_step() {
             return;
         }
+        // Frames go on while a folder's marks are written; the bar reads it once they are.
+        if let Some(store) = &s.store {
+            store.flush_marks();
+        }
     }
     panic!("the folders were never all read");
 }

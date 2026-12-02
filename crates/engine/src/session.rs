@@ -33,6 +33,7 @@ mod prefs;
 mod searching;
 mod security;
 mod send_receive;
+mod startup;
 mod updates;
 mod writing;
 #[cfg(test)]
@@ -40,26 +41,33 @@ pub(crate) use accounts::REMOVE_BACKSTOP;
 pub(crate) use accounts::RuleChange;
 pub(crate) use accounts::data_file_path;
 pub(crate) use accounts::dav_address;
-pub use accounts::{AgeUnit, ArchiveRule, AutoArchive, Compacting, Compaction, FolderArchive, IDLE_AFTER_S};
+pub use accounts::{AgeUnit, ArchiveRule, AutoArchive, Compacting, Compaction, FolderArchive, IDLE_AFTER_S, ReplyTime};
 pub use accounts::{Changes, ImportState, Imports, TrustedCertificate};
 use changing::Batch;
+pub use changing::SentFollowUp;
 use changing::keys_by_account;
 #[cfg(test)]
-pub(crate) use changing::{MOVED_IN_MAX, MovedIn};
+pub(crate) use changing::{DraftFollowUp, MOVED_IN_MAX, MovedIn, ReplyWatch, sound_drafts, sound_watches};
 #[cfg(test)]
 pub(crate) use opening::source_lines;
 pub use opening::{BodyWork, PreparedBody, SOURCE_SHOWN, SourceView, Toward};
+pub use photos::card_photo;
 pub use searching::{
     IndexPass, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread, SearchProgress, SearchScope, SearchStats, SearchWork,
     ServerSearch,
 };
 pub use security::{
-    CardSearch, KeySource, KnownCert, KnownKey, Lock, PGP_DOC, PgpSettings, Reach, RevocationCheck, SMIME_DOC, Scheme, Seal, Security, SignedBy,
-    SmimeSettings,
+    CardSearch, KeySource, KnownCert, KnownKey, Lock, NO_HELD_KEYS, PGP_DOC, PgpSettings, Reach, RevocationCheck, SMIME_DOC, Scheme, Seal, Security,
+    SignedBy, SmimeSettings,
 };
 pub use send_receive::{SendReceive, TransferRow};
 pub use updates::{UpdateCheck, newer_release};
-pub use writing::{Compose, Drafted, Quote, Reactions, SendBlock, SendCheck, UNDO_SEND_MAX, UndoHold, signature_parts};
+pub use writing::{
+    AutoSave, Compose, Drafted, Quote, Reactions, SAVE_DRAFTS_MAX, SendBlock, SendCheck, TEMPLATE_TITLE_MAX, Template, UNDO_SEND_MAX, UndoHold,
+    signature_parts,
+};
+#[cfg(test)]
+pub(crate) use writing::{TEMPLATE_TEXT_MAX, TEMPLATES_MAX};
 // The message list's arrangement and rows, named here as before.
 #[cfg(test)]
 pub(crate) use mailboxes::arrange_list;
@@ -68,8 +76,8 @@ pub use mailboxes::{ARRANGE_HEADINGS, Arrange, ListFilter, PINNED_HEADING, ROW_A
 pub use opening::SenderMarks;
 pub use organize::{junk, quick_steps, search_folders, server_rules};
 pub use prefs::{
-    ACCENTS, AGENTS_ALWAYS_MAX, CtrlEnter, DICTIONARY_MAX, FolderDensity, NORMAL_TEXT, NotesOrder, Prefs, ReadInPane, ReadingPane, SenderAddresses,
-    StartIn, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb, dictionary_word, text_size_step,
+    ACCENTS, AGENTS_ALWAYS_MAX, COLUMN_WIDTH, CtrlEnter, DICTIONARY_MAX, FolderDensity, ListColumn, ListColumns, NORMAL_TEXT, NotesOrder, Prefs,
+    ReadInPane, ReadingPane, SenderAddresses, StartIn, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb, dictionary_word, text_size_step,
 };
 pub mod pim;
 pub use pim::invite;
@@ -95,7 +103,7 @@ pub enum VacationState {
     Unknown,
     /// Asked the server.
     Loading,
-    Loaded(Vacation),
+    Loaded(Box<Vacation>),
     /// The server offers none, or reading or changing them failed.
     Failed(String),
 }
@@ -165,6 +173,9 @@ pub enum Undo {
     /// keyword and reminder changes that put them back, by account, and each message's due and
     /// done days and reminder as MailCraft kept them.
     FollowUp { ops: Vec<(String, Vec<Op>)>, days: Vec<FollowUpWas> },
+    /// A folder deleted into Deleted Items: its account, where it went (`from`) and where it was
+    /// (`to`).
+    Folder { account: String, from: String, to: String },
 }
 
 /// A message's follow-up as MailCraft kept it, for Undo: by its follow-up id, its due and done
@@ -242,6 +253,9 @@ const SNOOZES_DOC: &str = "snoozes.json";
 /// whole mailbox is several times this).
 const CACHE_MESSAGES: usize = 300_000;
 
+/// A typeface's font file, by its name and whether it's the bold one ([`Session::print_typeface`]).
+pub type PrintTypeface = std::sync::Arc<dyn Fn(&str, bool) -> Option<std::sync::Arc<[u8]>> + Send + Sync>;
+
 /// How many command panics [`Session::run`] has caught in this process: none is the only right
 /// number, so tests that drive the whole window check it (a caught panic is otherwise only a
 /// line in the log).
@@ -270,6 +284,9 @@ pub struct Session {
     /// start asks), once each while MailCraft runs; the window asks when nothing else is open.
     pub ask_password: Vec<String>,
     asked_password: HashSet<String>,
+    /// Accounts whose sign-in a portable copy keeps in this computer's keychain, as the user
+    /// asked (issue #260): asked for it again, the box to keep it starts ticked.
+    pub remembered: HashSet<String>,
     /// Certificates to ask about now (issue #77): a mail server on this computer showed one no
     /// authority vouches for. The account, the server and the certificate's fingerprint; once
     /// each while MailCraft runs, and the window asks when nothing else is open.
@@ -304,6 +321,9 @@ pub struct Session {
     /// held here, out of sight, until the server or this computer has kept the draft
     /// ([`Event::DraftSaved`]), and given back to be written if neither could.
     pub saving: Vec<Compose>,
+    /// The accounts whose last draft save to end was one made on its own (issue #327): where
+    /// that draft went ([`Event::DraftNotice`]) isn't said, as the message says it was saved.
+    pub(crate) quiet_saves: HashSet<String>,
     /// The messages a draft answers or forwards, as last found ([`Session::drafted`]).
     pub(crate) drafted: writing::DraftedMemo,
     pub prefs: Prefs,
@@ -322,6 +342,9 @@ pub struct Session {
     pub(crate) opened_files: Vec<opening::OpenedFile>,
     /// What the last changes can be put back to, newest last (Undo, Ctrl+Z).
     pub undo: Vec<Undo>,
+    /// How many changes have been remembered for Undo since MailCraft opened: tells the last
+    /// from a newer one once `undo` is full (its length stays the same then).
+    pub undo_given: u64,
     /// Bumped whenever `list` changes.
     pub revision: u64,
     /// Bumped whenever a calendar, a task list or an address book changes (an account's go with
@@ -381,6 +404,10 @@ pub struct Session {
     smime_own: HashMap<String, security::OwnCerts>,
     trust_roots: Vec<Vec<u8>>,
     opened: security::Opened,
+    /// Messages whose protected From differs from the outer one and is confirmed by a signature
+    /// that holds for it ([`Session::unwrap`]): shown so when they're read again unchecked
+    /// ([`Session::as_written`]); any other is shown from its outer From.
+    sender_confirmed: HashSet<MessageKey>,
     opening: HashSet<MessageKey>,
     decrypt_errors: HashMap<MessageKey, String>,
     /// Answers still to come for messages asked to be decrypted before their keys came to
@@ -399,12 +426,23 @@ pub struct Session {
     /// Mail sent from here whose copy in Sent the rules for mail sent wait for (issue #202), by
     /// (account, "", Message-ID).
     pub(crate) sent_here: changing::MovedIn,
+    /// Mail sent with a follow-up flag, waiting for its copy in Sent, then a reply (issue #297).
+    pub(crate) reply_watches: Vec<changing::ReplyWatch>,
+    /// The follow-ups chosen for messages kept as drafts, by the draft's Message-ID (issue #297).
+    pub(crate) draft_follow_ups: Vec<changing::DraftFollowUp>,
+    /// The person's templates, as kept (issue #327): shared with the window, which lists them in
+    /// each message's ribbon, without a copy a frame.
+    pub(crate) templates: Arc<Vec<Template>>,
+    /// The organisation's templates, then the person's ([`Session::templates`]).
+    pub(crate) templates_shown: Arc<Vec<Template>>,
     /// When mail was last moved (Unix seconds): its Undo waits for a server to have moved it.
     pub(crate) moved_at: i64,
     /// Mail moved or copied into a folder on this computer, waiting for its source (issue #82).
     pub(crate) transfers: Vec<mailboxes::Transfer>,
     /// Old mail being archived to a data file (issue #179), one at a time.
     pub(crate) archiving: Option<accounts::Archiving>,
+    /// An account's mail being written to an Outlook data file, and how far it has come.
+    pub(crate) exporting: Option<accounts::Exporting>,
     /// AutoArchive's groups still to archive, and its question (issue #180).
     pub(crate) auto_archiving: accounts::AutoArchiving,
     /// Mail that arrived and may hold an invitation, waiting for its body (issue #20).
@@ -442,6 +480,13 @@ pub struct Session {
     pub print_fonts: Option<(Vec<u8>, Option<Vec<u8>>)>,
     /// The fonts a PDF draws what those don't have with, as the window does (issue #291).
     pub print_fallbacks: Vec<std::sync::Arc<dyn AsRef<[u8]> + Send + Sync>>,
+    /// A typeface of the computer's as a PDF embeds it (its bold for `true`): one face, TrueType
+    /// outlines, set by the app (issue #323: a message written in a font printed in the usual
+    /// one). `None` where there are none (the browser, the CLI).
+    pub print_typeface: Option<PrintTypeface>,
+    /// The paper PDFs are laid out on: the system's default, else the region's (set by the
+    /// window as it prints; A4 until then, and in the CLI).
+    pub print_paper: mailcraft_print::Paper,
     /// Files the window handed over for a command ([`Session::hand`]), by number, newest last.
     pub(crate) handed: Vec<(u64, Vec<u8>)>,
     pub(crate) last_handed: u64,
@@ -455,8 +500,10 @@ pub struct Session {
     pub(crate) todo: pim::TodoMail,
     /// Colleagues' free/busy times, asked for while the calendar shows them (issue #140).
     pub(crate) free_busy: pim::FreeBusyKept,
-    /// The documents (`rules.json`, `snoozes.json`, `pending-marks.json`) that couldn't be read
-    /// at start: never saved over with what's shown or kept in their place.
+    /// The groups found in messages' To, Cc and Bcc, and who's in them (issue #321).
+    pub(crate) recipient_groups: writing::RecipientGroups,
+    /// The documents (`rules.json`, `snoozes.json`, `pending-marks.json`, `reply-watches.json`)
+    /// that couldn't be read at start: never saved over with what's shown or kept in their place.
     pub(crate) docs_unread: HashSet<&'static str>,
     /// Mail, Calendar, People, Tasks or Notes.
     pub module: pim::Module,
@@ -506,183 +553,6 @@ const NOTICE_MAX: usize = 50;
 const ACCOUNT_COLORS: u8 = 8;
 
 impl Session {
-    /// A session over a cache. Remote accounts get a `Start` job (password from the keychain).
-    pub fn open(store: Option<Store>, clock: Clock) -> Session {
-        let mut s = Session {
-            store,
-            accounts: Vec::new(),
-            view: View::Empty,
-            filter: ListFilter::All,
-            search: None,
-            search_folder: None,
-            server_search: None,
-            searches: 0,
-            recent_in_memory: Vec::new(),
-            showing_more: None,
-            ask_password: Vec::new(),
-            ask_certificate: Vec::new(),
-            asked_certificate: HashSet::new(),
-            asked_password: HashSet::new(),
-            list: Vec::new(),
-            threads: Vec::new(),
-            nav: Default::default(),
-            selection: Vec::new(),
-            focus: None,
-            anchor: None,
-            reading: None,
-            windows: Vec::new(),
-            sources: Vec::new(),
-            compose: None,
-            composes: Vec::new(),
-            sent_away: Vec::new(),
-            saving: Vec::new(),
-            drafted: writing::DraftedMemo::default(),
-            prefs: Prefs::default(),
-            mail_words: pim::invite::MailWords::default(),
-            clock,
-            notices: Vec::new(),
-            filed: Vec::new(),
-            opened_file: None,
-            opened_files: Vec::new(),
-            undo: Vec::new(),
-            revision: 0,
-            pim_revision: 0,
-            outbox: Vec::new(),
-            flushed: BTreeSet::new(),
-            sent_indexes: HashMap::new(),
-            undo_holds: Vec::new(),
-            jobs: Vec::new(),
-            cache: HashMap::new(),
-            cache_order: Vec::new(),
-            echoes: mailboxes::Echoes::default(),
-            reported_counts: HashMap::new(),
-            counts_stale: HashSet::new(),
-            marks_deferred: BTreeMap::new(),
-            pending_marks: BTreeMap::new(),
-            cache_limit: CACHE_MESSAGES,
-            contacts: None,
-            contacts_at: 0,
-            contacts_kept: None,
-            directory: pim::Directory::default(),
-            photos: photos::Photos::default(),
-            contacts_built: 0,
-            senders: None,
-            smime: HashMap::new(),
-            smime_own: HashMap::new(),
-            trust_roots: Vec::new(),
-            opened: security::Opened::default(),
-            opening: HashSet::new(),
-            decrypt_errors: HashMap::new(),
-            stale_decrypts: HashMap::new(),
-            protecting: HashMap::new(),
-            revocation: Default::default(),
-            cards: Default::default(),
-            pgp: Default::default(),
-            seen_uid: HashMap::new(),
-            moved_in: changing::MovedIn::default(),
-            sent_here: changing::MovedIn::default(),
-            moved_at: 0,
-            transfers: Vec::new(),
-            archiving: None,
-            auto_archiving: Default::default(),
-            arrived_invites: Vec::new(),
-            tidy_waiting: Vec::new(),
-            new_mail: Vec::new(),
-            rules: Vec::new(),
-            snoozes: Vec::new(),
-            snoozes_looked: organize::SnoozesLooked::default(),
-            #[cfg(test)]
-            snooze_looks: 0,
-            focus_other: false,
-            pictures: HashMap::new(),
-            pictures_for: BTreeSet::new(),
-            discovered: HashMap::new(),
-            held: HashMap::new(),
-            oauth_available: Vec::new(),
-            portable: false,
-            jmap_only: false,
-            print_fonts: None,
-            print_fallbacks: Vec::new(),
-            handed: Vec::new(),
-            last_handed: 0,
-            open_urls: Vec::new(),
-            pim: HashMap::new(),
-            pim_unread: HashSet::new(),
-            todo: pim::TodoMail::default(),
-            free_busy: Default::default(),
-            docs_unread: HashSet::new(),
-            module: pim::Module::Mail,
-            cal_mode: pim::CalMode::Week,
-            cal_day: None,
-            free_slot: None,
-            search_state: Default::default(),
-            shown: 0,
-            body: Default::default(),
-            importing: Imports::default(),
-            send_receive: SendReceive::default(),
-            indexing: Default::default(),
-            compaction: Compaction::default(),
-            read_due: None,
-            read_on_leave: None,
-            registry: Arc::new(crate::cmd::registry()),
-            // Compose ids also name Outbox entries, which outlive a session: start from the clock.
-            next_id: u64::try_from(clock.now.max(0)).unwrap_or(0).saturating_mul(1000),
-            seed: (clock.now as u64) ^ 0x9E37_79B9_7F4A_7C15 ^ process_random(),
-            build_sha: None,
-            updates_stable_only: false,
-            organisation: std::sync::Arc::default(),
-            org: crate::policy::Effective::default(),
-            update: UpdateCheck::NotAsked,
-        };
-        if let Some(store) = s.store.clone() {
-            match store.load_doc(RULES_DOC) {
-                Ok(r) => s.rules = r,
-                Err(e) => {
-                    log::warn!("the rules couldn't be read: {e}");
-                    s.docs_unread.insert(RULES_DOC);
-                    s.notice("Your rules couldn't be read: changes to them won't be saved", true);
-                }
-            }
-            match store.load_doc(SNOOZES_DOC) {
-                Ok(z) => s.snoozes = z,
-                Err(e) => {
-                    log::warn!("snoozed mail couldn't be read: {e}");
-                    s.docs_unread.insert(SNOOZES_DOC);
-                    s.notice("Snoozed mail couldn't be read: changes to it won't be saved", true);
-                }
-            }
-            match store.load_doc::<Vec<(u64, MessageKey, Flag)>>(PENDING_MARKS) {
-                Ok(marks) => s.pending_marks = marks.into_iter().map(|(id, k, f)| (id, (k, f))).collect(),
-                Err(e) => {
-                    // The Replied and Forwarded flags replies in the Outbox owe: ones owed from
-                    // now on are set if they go before MailCraft closes, but never saved over it.
-                    // Said, as for the rules and the snoozed mail: what they answer may never show
-                    // as answered.
-                    log::warn!("the flags owed by replies in the Outbox couldn't be read: {e}");
-                    s.docs_unread.insert(PENDING_MARKS);
-                    s.notice("What replies waiting in the Outbox answer couldn't be read: that mail may not be marked as answered", true);
-                }
-            }
-        }
-        s.load_accounts();
-        for id in s.accounts.iter().map(|a| a.config.id.clone()).collect::<Vec<_>>() {
-            s.mark_role(&id, FolderRole::Junk);
-            s.read_drafts(&id);
-        }
-        s.refresh_outbox();
-        s.restore_unsent();
-        s.load_pim();
-        s.load_smime();
-        s.view = s.default_view();
-        s.refresh_list();
-        s
-    }
-
-    /// A session with no cache (tests, previews).
-    pub fn blank() -> Session {
-        Session::open(None, Clock::default())
-    }
-
     pub fn registry(&self) -> Arc<Registry> {
         self.registry.clone()
     }

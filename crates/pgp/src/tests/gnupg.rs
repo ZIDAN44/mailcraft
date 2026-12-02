@@ -34,7 +34,7 @@ fn gnupg_keys_read_as_they_are() {
     assert!(rev.revoked.is_some());
     assert!(matches!(rev.encryptable(NOW), Err(Problem::Revoked(_))));
     for k in ["sign-only.asc", "expired.asc", "revoked.asc"] {
-        assert!(encrypt(b"x", &[&public(k)], None, NOW, &mut rand_core::OsRng).is_err(), "{k}");
+        assert!(encrypt(b"x", &[&public(k)], None, NOW, &mut rng()).is_err(), "{k}");
     }
 }
 

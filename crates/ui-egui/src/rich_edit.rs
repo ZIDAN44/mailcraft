@@ -23,6 +23,7 @@ use crate::{Action, Dialog};
 mod carets;
 mod layout;
 mod links;
+mod mention;
 mod ops;
 mod pictures;
 pub(crate) mod spelling;
@@ -36,6 +37,9 @@ use layout::*;
 pub(crate) use layout::{Card, CardFor};
 pub(crate) use links::link_dialog;
 use links::*;
+pub(crate) use mention::refresh as refresh_mentions;
+#[cfg(test)]
+pub(crate) use mention::{put as mention, query as mention_at};
 pub(crate) use ops::{Op, apply};
 #[cfg(test)]
 pub(crate) use pictures::FIT_WIDTH;
@@ -43,7 +47,7 @@ pub(crate) use pictures::{fitted_width, own_line, own_size, web_loaded};
 pub use toolbar::Counts;
 #[cfg(test)]
 pub(crate) use toolbar::{count_words, date_choices};
-pub(crate) use toolbar::{ribbon, signature_bar};
+pub(crate) use toolbar::{ribbon, signature_bar, template_bar};
 use tracked::Tracked;
 use undo::{History, Snap};
 
@@ -117,6 +121,8 @@ pub(crate) struct Editor {
     laid: Laid,
     /// The misspelled words, and the one right-clicked (issue #174).
     spelling: spelling::Marks,
+    /// The @mention being typed, and the people suggested for it (issue #313).
+    mention: mention::Mentioning,
 }
 
 impl Editor {
@@ -141,6 +147,7 @@ impl Editor {
             card_rects: Vec::new(),
             laid: Laid::default(),
             spelling: spelling::Marks::default(),
+            mention: mention::Mentioning::default(),
         }
     }
 
@@ -158,6 +165,14 @@ impl Editor {
 
 /// The id of the signature being edited (the signature editor is a message editor of its own).
 pub(crate) const SIGNATURE_ID: u64 = u64::MAX;
+/// The id of the template being edited (issue #327), as the signature's.
+pub(crate) const TEMPLATE_ID: u64 = u64::MAX - 1;
+
+/// Whether `c` is a message, not a signature or a template edited in a dialog: only a message has
+/// people to look up and files to attach.
+fn a_message(c: &Compose) -> bool {
+    c.id < TEMPLATE_ID
+}
 
 /// A look as the editor draws it (tests).
 #[cfg(test)]
@@ -363,7 +378,7 @@ fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
     if link_k {
         ed.link = Some(LinkForm::open(c, ed.sel.clone()));
     }
-    if book_k && c.id != SIGNATURE_ID {
+    if book_k && a_message(c) {
         acts.push(Action::Dialog(Dialog::select_names(c, crate::dialogs::Recipients::To)));
     }
 }
@@ -428,6 +443,7 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         }
     }
     if ui.memory(|m| m.has_focus(id)) {
+        mention::keys(ui, ed, c);
         keys(ui, ed, c, acts);
         if !c.plain && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(_)))) {
             paste_formatted(ui, ed, c, id);
@@ -437,6 +453,7 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
     let tokens = *t;
     let own = if plain { HashMap::new() } else { pictures::own_sizes(ui.ctx(), ed, c) };
     let cards: Vec<Card> = if plain { Vec::new() } else { ed.cards.clone() };
+    let mentioning = mention::open(ed);
     // The text box changes the text in this frame, and lays it out at once: its look (and the
     // card's place) moved along with the change, as they are once the frame is over. Laid out
     // with the frame's first ones, all that followed the change was a letter off for a frame: a
@@ -475,16 +492,19 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
     let behind = ui.painter().add(egui::Shape::Noop);
     // No hint over a first line that's a list item or indented (its bullet is drawn there).
     let p0 = c.styles.para(0);
-    let hint = match (p0.list == List::None && p0.indent == 0 && ed.min_height.is_none(), c.id == SIGNATURE_ID) {
+    let hint = match (p0.list == List::None && p0.indent == 0 && ed.min_height.is_none(), c.id) {
         (false, _) => "",
-        (true, true) => tl!("Write your signature, or paste it…"),
-        (true, false) => tl!("Write your message…"),
+        (true, SIGNATURE_ID) => tl!("Write your signature, or paste it…"),
+        (true, TEMPLATE_ID) => tl!("Write the template's text, or paste it…"),
+        (true, _) => tl!("Write your message…"),
     };
     let out = egui::TextEdit::multiline(&mut text)
         .id(id)
         .frame(egui::Frame::NONE)
         .hint_text(hint)
-        .lock_focus(true)
+        // Tab indents; Escape stays the text's while people are suggested for a mention, to
+        // put them away (it took the keyboard from the text).
+        .event_filter(egui::EventFilter { tab: true, horizontal_arrows: true, vertical_arrows: true, escape: mentioning })
         .desired_width(f32::INFINITY)
         .min_size(vec2(ui.available_width(), height))
         .desired_rows(if ed.min_height.is_some() { 1 } else { 4 })
@@ -568,6 +588,7 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         set_selection(ui.ctx(), id, at..at);
         ed.sel = at..at;
     }
+    mention::follow(ui, t, ed, c, &out);
     if !c.plain {
         decorate(ui, t, ed, c, &out.galley, out.galley_pos);
     }
@@ -580,6 +601,10 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
             .collect();
         ui.painter().set(behind, egui::Shape::Vec(shapes));
     }
+    // Its menu is its own, with more in it than any text box's.
+    crate::app::own_menu(&out.response.ctx, out.response.id);
+    // Named for a screen reader, which read it as "edit", nothing more.
+    out.response.ctx.accesskit_node_builder(out.response.id, |n| n.set_label(tl!("Message")));
     text_menu(&out.response, ed, c, acts);
 }
 
@@ -595,7 +620,8 @@ fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose, acts: &mut
     let shown = resp.context_menu(|ui| {
         ui.set_min_width(190.0);
         let item = |ui: &mut Ui, label: &str, keys: &str, enabled: bool| -> bool {
-            let b = egui::Button::new(tl!(label)).shortcut_text(keys);
+            // The keys in the interface's language too (Strg+X in German), as PdfCraft writes them.
+            let b = egui::Button::new(tl!(label)).shortcut_text(tl!(keys));
             let clicked = ui.add_enabled(enabled, b).clicked();
             if clicked {
                 ui.close();
@@ -621,7 +647,7 @@ fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose, acts: &mut
             ed.refocus = Some(sel.clone());
             // Files copied in a file manager are attached instead (Explorer's: egui sends no
             // paste for them on Ctrl+V).
-            if c.id != SIGNATURE_ID {
+            if a_message(c) {
                 acts.push(Action::PasteFiles);
             }
         }

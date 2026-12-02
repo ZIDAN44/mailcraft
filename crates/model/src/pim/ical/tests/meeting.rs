@@ -206,6 +206,24 @@ fn quoted_mail_with_dashed_lines_isnt_a_meeting() {
     assert_eq!(e.description, quoted);
 }
 
+/// The same in another language: a German quote, as MailCraft writes one under its rule and as
+/// Outlook does under its dashed line, a link in it, isn't a meeting either.
+#[test]
+fn quoted_mail_in_german_isnt_a_meeting() {
+    for quoted in [
+        "Treffen wir uns?\n\n________________________________\nVon: Zoe <zoe@studio.example>\nGesendet: Mi 14.10.2026 12:00\nBetreff: Plan\n\nhttps://docs.example.org/plan\n--------------------\nDanke",
+        "Treffen wir uns?\n\n-----Ursprüngliche Nachricht-----\nVon: Zoe\nSiehe https://docs.example.org/plan\n--------------------\nDanke",
+    ] {
+        let mut e = CalEvent { description: quoted.into(), ..Default::default() };
+        assert_eq!(e.online_meeting(), None, "{quoted}");
+        assert!(!e.remove_online_meeting());
+        e.add_online_meeting(&room(), &MeetingLabels::default());
+        assert!(e.description.starts_with(quoted), "{:?}", e.description);
+        assert!(e.remove_online_meeting());
+        assert_eq!(e.description, quoted);
+    }
+}
+
 /// A room's link and details as kept are ones its block is found by again: added twice it's
 /// there once, and it comes out whole without its `CONFERENCE` (Exchange keeps none).
 #[test]

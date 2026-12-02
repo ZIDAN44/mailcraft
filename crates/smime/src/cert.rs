@@ -57,17 +57,17 @@ pub(crate) fn parse(der_bytes: &[u8]) -> Result<Certificate, Error> {
 /// What `cert` (DER) says.
 pub fn info(cert: &[u8]) -> Result<CertInfo, Error> {
     let c = parse(cert)?;
-    let tbs = &c.tbs_certificate;
+    let tbs = c.tbs_certificate();
     let emails = emails(&c);
-    let name = name_part(&tbs.subject, oids::COMMON_NAME).or_else(|| emails.first().cloned()).unwrap_or_default();
-    let issuer = name_part(&tbs.issuer, oids::COMMON_NAME).or_else(|| name_part(&tbs.issuer, oids::ORGANIZATION)).unwrap_or_default();
+    let name = name_part(tbs.subject(), oids::COMMON_NAME).or_else(|| emails.first().cloned()).unwrap_or_default();
+    let issuer = name_part(tbs.issuer(), oids::COMMON_NAME).or_else(|| name_part(tbs.issuer(), oids::ORGANIZATION)).unwrap_or_default();
     let fingerprint = sha2::Sha256::digest(cert).iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":");
     Ok(CertInfo {
         name,
         emails,
         issuer,
-        not_before: secs(tbs.validity.not_before.to_unix_duration()),
-        not_after: secs(tbs.validity.not_after.to_unix_duration()),
+        not_before: secs(tbs.validity().not_before.to_unix_duration()),
+        not_after: secs(tbs.validity().not_after.to_unix_duration()),
         fingerprint,
         key: key_description(&c),
     })
@@ -89,11 +89,9 @@ pub(crate) fn emails(c: &Certificate) -> Vec<String> {
             }
         }
     }
-    for rdn in &c.tbs_certificate.subject.0 {
-        for atv in rdn.0.iter().filter(|a| a.oid == oids::EMAIL_ADDRESS) {
-            if let Some(t) = text(&atv.value) {
-                out.push(t.trim().to_lowercase());
-            }
+    for atv in c.tbs_certificate().subject().iter().filter(|a| a.oid == oids::EMAIL_ADDRESS) {
+        if let Some(t) = text(&atv.value) {
+            out.push(t.trim().to_lowercase());
         }
     }
     each_once(out)
@@ -127,7 +125,7 @@ pub fn server_names(cert: &[u8]) -> Vec<String> {
         }
     }
     if alternative.is_none()
-        && let Some(cn) = name_part(&c.tbs_certificate.subject, oids::COMMON_NAME)
+        && let Some(cn) = name_part(c.tbs_certificate().subject(), oids::COMMON_NAME)
     {
         out.extend(ascii(&cn));
     }
@@ -152,7 +150,7 @@ fn each_once(found: Vec<String>) -> Vec<String> {
 
 /// The extension `oid` of `c` (its first), decoded as `T`.
 pub(crate) fn extension<T: for<'a> Decode<'a>>(c: &Certificate, oid: ObjectIdentifier) -> Option<T> {
-    let e = c.tbs_certificate.extensions.as_ref()?.iter().find(|e| e.extn_id == oid)?;
+    let e = c.tbs_certificate().extensions()?.iter().find(|e| e.extn_id == oid)?;
     T::from_der(e.extn_value.as_bytes()).ok()
 }
 
@@ -163,7 +161,7 @@ pub(crate) fn key_id(c: &Certificate) -> Option<Vec<u8>> {
 
 /// Whether an issuer and serial number (a signer's or a recipient's identifier) name `c`.
 pub(crate) fn is_named(c: &Certificate, issuer: &x509_cert::name::Name, serial: &x509_cert::serial_number::SerialNumber) -> bool {
-    *issuer == c.tbs_certificate.issuer && *serial == c.tbs_certificate.serial_number
+    issuer == c.tbs_certificate().issuer() && serial == c.tbs_certificate().serial_number()
 }
 
 /// Whether a subject key identifier (a signer's or a recipient's identifier) names `c`.
@@ -173,7 +171,7 @@ pub(crate) fn has_key_id(c: &Certificate, id: &[u8]) -> bool {
 
 /// The first value of an attribute in a name (`CN`, `O`…), as text.
 fn name_part(name: &x509_cert::name::Name, oid: ObjectIdentifier) -> Option<String> {
-    name.0.iter().flat_map(|rdn| rdn.0.iter()).find(|a| a.oid == oid).and_then(|a| text(&a.value)).filter(|t| !t.trim().is_empty())
+    name.iter().find(|a| a.oid == oid).and_then(|a| text(&a.value)).filter(|t| !t.trim().is_empty())
 }
 
 /// A directory string as text, whichever string type it was written in.
@@ -193,7 +191,7 @@ fn text(v: &der::Any) -> Option<String> {
 }
 
 fn key_description(c: &Certificate) -> String {
-    let spki = &c.tbs_certificate.subject_public_key_info;
+    let spki = c.tbs_certificate().subject_public_key_info();
     if spki.algorithm.oid == oids::RSA_ENCRYPTION {
         let bits = public_rsa(spki).map(|k| rsa::traits::PublicKeyParts::size(&k) * 8).unwrap_or(0);
         return format!("RSA {bits}");
@@ -273,10 +271,10 @@ pub(crate) fn signature_holds(
             (false, Hash::Sha256) => k.verify(rsa::Pkcs1v15Sign::new::<sha2::Sha256>(), &hashed, signature),
             (false, Hash::Sha384) => k.verify(rsa::Pkcs1v15Sign::new::<sha2::Sha384>(), &hashed, signature),
             (false, Hash::Sha512) => k.verify(rsa::Pkcs1v15Sign::new::<sha2::Sha512>(), &hashed, signature),
-            (true, Hash::Sha1) => k.verify(rsa::Pss::new::<sha1::Sha1>(), &hashed, signature),
-            (true, Hash::Sha256) => k.verify(rsa::Pss::new::<sha2::Sha256>(), &hashed, signature),
-            (true, Hash::Sha384) => k.verify(rsa::Pss::new::<sha2::Sha384>(), &hashed, signature),
-            (true, Hash::Sha512) => k.verify(rsa::Pss::new::<sha2::Sha512>(), &hashed, signature),
+            (true, Hash::Sha1) => k.verify(rsa::Pss::<sha1::Sha1>::new(), &hashed, signature),
+            (true, Hash::Sha256) => k.verify(rsa::Pss::<sha2::Sha256>::new(), &hashed, signature),
+            (true, Hash::Sha384) => k.verify(rsa::Pss::<sha2::Sha384>::new(), &hashed, signature),
+            (true, Hash::Sha512) => k.verify(rsa::Pss::<sha2::Sha512>::new(), &hashed, signature),
         };
         return ok.is_ok();
     }
@@ -355,13 +353,13 @@ pub fn newer(a: &[u8], b: &[u8], now: i64) -> bool {
 
 /// Whether a certificate (DER) is a root: issued by itself.
 pub fn self_signed(cert: &[u8]) -> bool {
-    parse(cert).is_ok_and(|c| c.tbs_certificate.subject == c.tbs_certificate.issuer)
+    parse(cert).is_ok_and(|c| c.tbs_certificate().subject() == c.tbs_certificate().issuer())
 }
 
 /// Whether the certificate `issuer` (DER) signed `cert` (DER).
 pub(crate) fn issued_by(cert: &[u8], issuer: &[u8]) -> bool {
     match (parse(cert), parse(issuer)) {
-        (Ok(c), Ok(i)) => i.tbs_certificate.subject == c.tbs_certificate.issuer && issued(cert, &c, &i),
+        (Ok(c), Ok(i)) => i.tbs_certificate().subject() == c.tbs_certificate().issuer() && issued(cert, &c, &i),
         _ => false,
     }
 }
@@ -369,8 +367,8 @@ pub(crate) fn issued_by(cert: &[u8], issuer: &[u8]) -> bool {
 /// Whether `issuer` signed `cert` (both DER).
 fn issued(cert: &[u8], c: &Certificate, issuer: &Certificate) -> bool {
     let Some(tbs) = signed_part(cert) else { return false };
-    let Some(sig) = c.signature.as_bytes() else { return false };
-    signature_holds(&issuer.tbs_certificate.subject_public_key_info, &c.signature_algorithm, None, tbs, sig)
+    let Some(sig) = c.signature().as_bytes() else { return false };
+    signature_holds(issuer.tbs_certificate().subject_public_key_info(), c.signature_algorithm(), None, tbs, sig)
 }
 
 fn is_ca(c: &Certificate) -> bool {
@@ -378,7 +376,7 @@ fn is_ca(c: &Certificate) -> bool {
 }
 
 pub(crate) fn in_date(c: &Certificate, now: i64) -> Result<(), Problem> {
-    let v = &c.tbs_certificate.validity;
+    let v = c.tbs_certificate().validity();
     let (from, until) = (secs(v.not_before.to_unix_duration()), secs(v.not_after.to_unix_duration()));
     if now < from {
         return Err(Problem::NotYetValid(from));
@@ -437,11 +435,11 @@ pub fn check_with_path(signer: &[u8], others: &[Vec<u8>], roots: &[&[u8]], now: 
         }
         let (der_now, c) = &current;
         let up = pool.iter().find_map(|(d, subject, whole)| {
-            if *d == der_now.as_slice() || subject.as_ref() != Some(&c.tbs_certificate.issuer) {
+            if *d == der_now.as_slice() || subject.as_ref() != Some(c.tbs_certificate().issuer()) {
                 return None;
             }
             let cand = whole.get_or_init(|| parse(d).ok()).as_ref()?;
-            (cand.tbs_certificate.subject == c.tbs_certificate.issuer && issued(der_now, c, cand)).then_some((d, cand))
+            (cand.tbs_certificate().subject() == c.tbs_certificate().issuer() && issued(der_now, c, cand)).then_some((d, cand))
         });
         let Some((d, cand)) = up else { break };
         // A root is one of `roots` however it was reached: messages often carry the root too.
@@ -471,12 +469,12 @@ fn subject_of(cert: &[u8]) -> Option<Name> {
     let mut r = der::SliceReader::new(cert).ok()?;
     for _ in 0..2 {
         // Certificate ::= SEQUENCE { tbsCertificate SEQUENCE { … } … }
-        if der::Header::decode(&mut r).ok()?.tag != Tag::Sequence {
+        if der::Header::decode(&mut r).ok()?.tag() != Tag::Sequence {
             return None;
         }
     }
     // version [0] EXPLICIT (absent for v1), serialNumber, signature, issuer, validity, subject.
-    if r.peek_tag().ok()? == (Tag::ContextSpecific { constructed: true, number: der::TagNumber::N0 }) {
+    if Tag::peek(&r).ok()? == (Tag::ContextSpecific { constructed: true, number: der::TagNumber(0) }) {
         r.tlv_bytes().ok()?;
     }
     for _ in 0..4 {

@@ -12,60 +12,59 @@ use super::*;
 pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
     egui::ScrollArea::vertical().auto_shrink(false).id_salt("calendar-nav").show(ui, |ui| {
-        if widgets::accent_button(ui, Icon::Plus, "New event", &t, !s.accounts.is_empty()).clicked() {
-            acts.push(Action::Dialog(Dialog::new_event(s, None)));
-        }
-        ui.add_space(10.0);
-        months(s, st, ui, acts);
-        ui.add_space(12.0);
-        ui.label(RichText::new(tl!("Calendars")).font(theme::bold(12.0)).color(t.faint));
-        let several = s.pim.values().map(|p| p.calendars.len()).sum::<usize>() > 1;
-        let groups = groups(s);
-        let grouped = groups.len() > 1;
-        for (a, mailbox, cals) in groups {
-            let Some(p) = s.pim.get(&a.config.id) else { continue };
-            if grouped {
-                group_heading(ui, &t, a, mailbox.as_deref());
+        // From where the interface's text starts: the right in Arabic and Hebrew.
+        crate::bidi::vertical(ui, |ui| {
+            // New event is the ribbon's (a second, here, was 75 points from it).
+            months(s, st, ui, acts);
+            ui.add_space(12.0);
+            ui.label(RichText::new(tl!("Calendars")).font(theme::semibold(crate::sizes::CAPTION)).color(t.faint));
+            let groups = groups(s);
+            let grouped = groups.len() > 1;
+            for (a, mailbox, cals) in groups {
+                let Some(p) = s.pim.get(&a.config.id) else { continue };
+                if grouped {
+                    group_heading(ui, &t, a, mailbox.as_deref());
+                }
+                let rows = Rows {
+                    a,
+                    p,
+                    grouped,
+                    default: p.default_calendar().map(|c| c.id.clone()),
+                    choices: p.calendars.iter().filter(|c| !c.read_only && is_server_calendar(&c.id)).count(),
+                };
+                for c in cals {
+                    calendar_row(s, &t, ui, &rows, c, acts);
+                }
+                // Events kept on this computer while the server's calendars weren't known: offered
+                // to move there (issue #30), once per account.
+                if mailbox.is_none()
+                    && let Some(offer) = s.local_events(&a.config.id)
+                {
+                    local_events(ui, &t, &a.config.id, &offer, acts);
+                }
             }
-            let rows = Rows {
-                a,
-                p,
-                grouped,
-                default: p.default_calendar().map(|c| c.id.clone()),
-                choices: p.calendars.iter().filter(|c| !c.read_only && is_server_calendar(&c.id)).count(),
-            };
-            for c in cals {
-                calendar_row(s, &t, ui, &rows, c, acts);
-            }
-            // Events kept on this computer while the server's calendars weren't known: offered
-            // to move there (issue #30), once per account.
-            if mailbox.is_none()
-                && let Some(offer) = s.local_events(&a.config.id)
-            {
-                local_events(ui, &t, &a.config.id, &offer, acts);
-            }
-        }
-        // Calendar groups (issue #140), under the accounts' calendars.
-        for a in &s.accounts {
-            let Some(p) = s.pim.get(&a.config.id) else { continue };
-            let rows = Rows {
-                a,
-                p,
-                grouped: true,
-                default: p.default_calendar().map(|c| c.id.clone()),
-                choices: p.calendars.iter().filter(|c| !c.read_only && is_server_calendar(&c.id)).count(),
-            };
-            for (g, shown) in s.calendar_groups(&a.config.id) {
-                calendar_group_heading(&t, ui, &a.config.id, &g.name, shown, acts);
-                for e in &g.members {
-                    let id = mailcraft_engine::model::pim::shared_calendar_id(e);
-                    if let Some(c) = p.calendars.iter().find(|c| c.id == id) {
-                        calendar_row(s, &t, ui, &rows, c, acts);
+            // Calendar groups (issue #140), under the accounts' calendars.
+            for a in &s.accounts {
+                let Some(p) = s.pim.get(&a.config.id) else { continue };
+                let rows = Rows {
+                    a,
+                    p,
+                    grouped: true,
+                    default: p.default_calendar().map(|c| c.id.clone()),
+                    choices: p.calendars.iter().filter(|c| !c.read_only && is_server_calendar(&c.id)).count(),
+                };
+                for (g, shown) in s.calendar_groups(&a.config.id) {
+                    calendar_group_heading(&t, ui, &a.config.id, &g.name, shown, acts);
+                    for e in &g.members {
+                        let id = mailcraft_engine::model::pim::shared_calendar_id(e);
+                        if let Some(c) = p.calendars.iter().find(|c| c.id == id) {
+                            calendar_row(s, &t, ui, &rows, c, acts);
+                        }
                     }
                 }
             }
-        }
-        more(s, ui, several, acts);
+            more(s, ui, acts);
+        });
     });
 }
 
@@ -117,7 +116,7 @@ fn group_heading(ui: &mut Ui, t: &Tokens, a: &mailcraft_engine::AccountState, ma
             ui.painter().circle_filled(r.center(), 4.0, theme::account_color(a.config.color));
         }
         let name = mailbox.map_or_else(|| a.config.email.clone(), str::to_string);
-        ui.add(egui::Label::new(RichText::new(name).font(theme::bold(12.0)).color(t.dim)).truncate());
+        ui.add(egui::Label::new(RichText::new(name).font(theme::semibold(crate::sizes::CAPTION)).color(t.dim)).truncate());
     });
 }
 
@@ -141,7 +140,7 @@ fn calendar_group_heading(t: &Tokens, ui: &mut Ui, account: &str, name: &str, sh
         if resp.on_hover_text(tip).clicked() {
             acts.push(Action::Run("calendar.groupShow", json!({"account": account, "name": name, "shown": !shown})));
         }
-        ui.add(egui::Label::new(RichText::new(name).font(theme::bold(12.0)).color(t.dim)).selectable(false).truncate());
+        ui.add(egui::Label::new(RichText::new(name).font(theme::semibold(crate::sizes::CAPTION)).color(t.dim)).selectable(false).truncate());
     });
     let (account, name) = (account.to_string(), name.to_string());
     row.response.interact(Sense::click()).context_menu(|ui| {
@@ -193,12 +192,14 @@ fn calendar_row(s: &Session, t: &Tokens, ui: &mut Ui, rows: &Rows<'_>, c: &Calen
         }
         // Ticked: shown (in its colour); click to leave it out, as Outlook's boxes.
         let (r, resp) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::click());
-        let c32 = color(Session::calendar_color(a, c), t);
+        let c32 = color(Session::calendar_color(a, p, c), t);
         if shown {
             ui.painter().rect_filled(r, 3.0, c32);
             let p = |x: f32, y: f32| pos2(r.min.x + r.width() * x, r.min.y + r.height() * y);
-            ui.painter().line_segment([p(0.22, 0.52), p(0.42, 0.72)], egui::Stroke::new(1.8, egui::Color32::WHITE));
-            ui.painter().line_segment([p(0.42, 0.72), p(0.78, 0.3)], egui::Stroke::new(1.8, egui::Color32::WHITE));
+            // White, or black in a box too light for it (a server's colour can be any).
+            let tick = egui::Stroke::new(1.8, theme::ink_on(c32));
+            ui.painter().line_segment([p(0.22, 0.52), p(0.42, 0.72)], tick);
+            ui.painter().line_segment([p(0.42, 0.72), p(0.78, 0.3)], tick);
         } else {
             ui.painter().rect_stroke(r.shrink(0.5), 3.0, egui::Stroke::new(1.5, c32), egui::StrokeKind::Inside);
         }
@@ -246,21 +247,22 @@ fn calendar_row(s: &Session, t: &Tokens, ui: &mut Ui, rows: &Rows<'_>, c: &Calen
                 .on_hover_text(tl!("New events and invitations go to this calendar"));
         }
     });
-    // One of the account's that can be added to: right-click makes it the one new
-    // events and invitations go to (issue #30).
-    if choices > 1 && !c.read_only && is_server_calendar(&c.id) && default.as_deref() != Some(c.id.as_str()) {
+    // Right-click: its colour, as Outlook's Color (issue #337); then what else can be done with it.
+    row.response.interact(Sense::click()).context_menu(|ui| {
+        ui.menu_button(tl!("Colour"), |ui| colour_menu(ui, t, rows, c, acts));
         let (account, id) = (a.config.id.clone(), c.id.clone());
-        row.response.interact(Sense::click()).context_menu(|ui| {
+        // One of the account's that can be added to: made the one new events and invitations go
+        // to (issue #30).
+        if choices > 1 && !c.read_only && is_server_calendar(&c.id) && default.as_deref() != Some(c.id.as_str()) {
+            ui.separator();
             if ui.button(tl!("Use as default calendar")).clicked() {
                 acts.push(Action::Run("calendar.setDefault", json!({"account": account, "calendar": id})));
                 ui.close();
             }
-        });
-    }
-    // Subscribed to: right-click reads it again, or removes it.
-    if web.is_some() {
-        let id = c.id.clone();
-        row.response.interact(Sense::click()).context_menu(|ui| {
+        }
+        // Subscribed to: read again, or removed.
+        if web.is_some() {
+            ui.separator();
             if ui.button(tl!("Refresh")).clicked() {
                 acts.push(Action::Run("calendar.refreshSubscribed", json!({"calendar": id})));
                 ui.close();
@@ -269,29 +271,42 @@ fn calendar_row(s: &Session, t: &Tokens, ui: &mut Ui, rows: &Rows<'_>, c: &Calen
                 acts.push(Action::Run("calendar.unsubscribe", json!({"calendar": id})));
                 ui.close();
             }
-        });
-    }
-    // Someone else's calendar opened by hand: right-click closes it.
-    if let Some(email) = shared.filter(|_| opened) {
-        row.response.interact(Sense::click()).context_menu(|ui| {
+        }
+        // Someone else's calendar opened by hand: closed.
+        if let Some(email) = shared.as_ref().filter(|_| opened) {
+            ui.separator();
             if ui.button(tl!("Remove this calendar")).clicked() {
                 acts.push(Action::Run("calendar.closeShared", json!({"email": email})));
                 ui.close();
             }
-        });
+        }
+    });
+}
+
+/// A calendar's colours to choose from: its own (Automatic: the server's, or the one given it),
+/// then the calendar palette's, each with its dot and name, the one it has ticked.
+fn colour_menu(ui: &mut Ui, t: &Tokens, rows: &Rows<'_>, c: &CalendarInfo, acts: &mut Vec<Action>) {
+    let chosen = rows.p.chosen_colors.get(&c.id).copied();
+    let choices = std::iter::once((None, Session::own_calendar_color(rows.a, c), tl!("Automatic")))
+        .chain((0..mailcraft_engine::CALENDAR_COLORS).map(|i| (Some(i), CalColor::Palette(i), crate::dialogs::colour_name(i))));
+    for (i, shown_as, name) in choices {
+        let clicked = ui
+            .horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
+                ui.painter().circle_filled(r.center(), 5.0, color(shown_as, t));
+                ui.selectable_label(chosen == i, name).clicked()
+            })
+            .inner;
+        if clicked {
+            acts.push(Action::Run("calendar.color", json!({"account": rows.a.config.id, "calendar": c.id, "color": i})));
+            ui.close();
+        }
     }
 }
 
 /// Under the calendars: side by side, opening a shared calendar, subscribing to one.
-fn more(s: &Session, ui: &mut Ui, several: bool, acts: &mut Vec<Action>) {
-    // Each in a column of its own, or all together (Outlook's side-by-side view).
-    if several {
-        ui.add_space(4.0);
-        let mut on = s.prefs.calendars_side_by_side;
-        if ui.checkbox(&mut on, tl!("Side by side")).on_hover_text(tl!("Day and week show each calendar in a pane of its own")).changed() {
-            acts.push(Action::Run("calendar.sideBySide", json!({"on": on})));
-        }
-    }
+fn more(s: &Session, ui: &mut Ui, acts: &mut Vec<Action>) {
+    // (Side by side is the ribbon's: a checkbox here read as one of the calendars.)
     // Outlook's Open Calendar: someone's calendar shared with an Exchange account (or their
     // free/busy time from a CalDAV server that schedules, issue #242); and its calendar groups
     // (issue #140).

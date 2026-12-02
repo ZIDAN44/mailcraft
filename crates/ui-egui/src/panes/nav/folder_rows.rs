@@ -24,6 +24,11 @@ pub(super) fn dropped_mail(ui: &Ui, account: &str, folder: &str) -> Action {
     Action::Run(if copy { "mail.copy" } else { "mail.move" }, json!({"folder": folder, "account": account}))
 }
 
+/// The folder last picked from Favorites (its account and path): its favourite's row is the one lit.
+fn favorite_pick_id() -> egui::Id {
+    egui::Id::unique("nav-favorite-pick")
+}
+
 /// A folder's row; `collapse` is whether it's collapsed, for one with folders in it (it gets
 /// an arrow).
 pub(super) fn folder_row(
@@ -36,7 +41,11 @@ pub(super) fn folder_row(
     favorite: bool,
     collapse: Option<bool>,
 ) {
-    let selected = s.search.is_none() && matches!(&s.view, View::Folder { account, folder } if *account == f.account && *folder == f.path);
+    // The folder open lit once: in Favorites when it was picked there, else in its account's tree
+    // (both rows were lit).
+    let open = s.search.is_none() && matches!(&s.view, View::Folder { account, folder } if *account == f.account && *folder == f.path);
+    let from_favorites = ui.data(|d| d.get_temp::<(String, String)>(favorite_pick_id())).is_some_and(|(a, p)| a == f.account && p == f.path);
+    let selected = open && favorite == from_favorites;
     // In Favorites, a shared mailbox's folder says whose it is (its Inbox isn't the account's).
     let shared_top = f.mailbox.as_ref().and_then(|_| {
         let top = f.delimiter.and_then(|d| f.path.split(d).next()).unwrap_or(&f.path);
@@ -68,6 +77,13 @@ pub(super) fn folder_row(
         }
     }
     if f.selectable && resp.clicked() {
+        ui.data_mut(|d| {
+            if favorite {
+                d.insert_temp(favorite_pick_id(), (f.account.clone(), f.path.clone()));
+            } else {
+                d.remove::<(String, String)>(favorite_pick_id());
+            }
+        });
         acts.push(Action::Run("folder.open", json!({"account": f.account, "folder": f.path})));
     }
     if f.selectable && dropped::<DragKeys>(&resp).is_some() {
@@ -115,15 +131,28 @@ pub(super) fn folder_row(
             acts.push(Action::Run("mail.markAllRead", json!({"account": account, "folder": path})));
             ui.close();
         }
-        // Delete All, as Outlook's: Deleted Items and Junk are emptied for good, any other
-        // folder's mail goes to Deleted Items.
-        if f.selectable && ui.button(tl!("Delete all…")).clicked() {
-            acts.push(Action::Dialog(Dialog::ConfirmEmpty {
-                account: account.clone(),
-                folder: path.clone(),
-                name: crate::i18n::folder(f),
-                for_good: matches!(f.look(), FolderRole::Trash | FolderRole::Junk),
-            }));
+        // Its mail, and its subfolders', left unread when shown in the reading pane (issue #203:
+        // a shared mailbox, where unread mail is what nobody has dealt with yet). Off on a folder
+        // above it, it's greyed: that folder's to change. Greyed too while the reading pane marks
+        // nothing read (File › Options › Mail).
+        let own = s.prefs.unread_folders.iter().any(|r| r.account == *account && r.folder == *path);
+        let above = !own && s.unread_folder_of(account, path).is_some();
+        let mut on = !own && !above;
+        let r = ui.add_enabled(s.prefs.mark_read_on_open && !above, egui::Checkbox::new(&mut on, tl!("Mark as read in the reading pane")));
+        let r = if above { r.on_disabled_hover_text(tl!("Turned off for a folder it's in")) } else { r };
+        if r.changed() {
+            acts.push(Action::Run("folder.markReadWhenShown", json!({"account": account, "folder": path, "on": on})));
+            ui.close();
+        }
+        // Delete All, as Outlook's: Deleted Items and Junk are emptied for good, asked first; any
+        // other folder's mail goes to Deleted Items at once, with Undo.
+        let for_good = matches!(f.look(), FolderRole::Trash | FolderRole::Junk);
+        if f.selectable && ui.button(tl!(if for_good { "Delete all…" } else { "Delete all" })).clicked() {
+            if for_good {
+                acts.push(Action::Dialog(Dialog::ConfirmEmpty { account: account.clone(), folder: path.clone(), name: crate::i18n::folder(f) }));
+            } else {
+                acts.push(Action::Run("folder.empty", json!({"account": account, "folder": path})));
+            }
             ui.close();
         }
         ui.separator();
@@ -149,8 +178,14 @@ pub(super) fn folder_row(
                     }
                 }
             }
-            if ui.button(RichText::new(tl!("Delete folder…")).color(t.danger)).clicked() {
-                acts.push(Action::Dialog(Dialog::delete_folder(s, f)));
+            // For good (in Deleted Items) asked first; else into Deleted Items, with Undo.
+            let for_good = crate::dialogs::folder_goes_for_good(s, f);
+            if ui.button(RichText::new(tl!(if for_good { "Delete folder…" } else { "Delete folder" })).color(t.danger)).clicked() {
+                if for_good {
+                    acts.push(Action::Dialog(Dialog::delete_folder(f)));
+                } else {
+                    acts.push(Action::Run("folder.delete", json!({"account": account, "folder": path})));
+                }
                 ui.close();
             }
         }

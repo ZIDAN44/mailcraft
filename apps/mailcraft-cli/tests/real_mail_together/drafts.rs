@@ -1,0 +1,121 @@
+//! Drafts through a real IMAP server on this computer (never a real account), run by hand:
+//!
+//! ```text
+//! MAILCRAFT_REAL_DRAFTS="127.0.0.1:31143 127.0.0.1:31587" \
+//!   cargo test -p mailcraft-cli --test real_mail_together real_drafts -- --ignored --nocapture --test-threads 1
+//! ```
+//!
+//! Dovecot (any user, password `pw`, cleartext allowed; IMAP, then its submission port, which
+//! nothing here sends through). A message saved again while the account works offline stays one
+//! draft in Drafts once it's online (found with #327: each save was a draft of its own). A message
+//! saved on its own every few minutes while it's written (#327, the session's clock moved on) is
+//! one copy in Drafts, the newest, with nothing said of it; and so it is while working offline,
+//! once online again.
+
+use super::servers::{App, Imap};
+use mailcraft_engine::model::{Event, FolderRole};
+use serde_json::json;
+
+/// The IMAP and SMTP servers, or `None` (skipped) when the variable isn't set.
+fn servers() -> Option<(String, String)> {
+    let Ok(v) = std::env::var("MAILCRAFT_REAL_DRAFTS") else {
+        eprintln!("MAILCRAFT_REAL_DRAFTS isn't set: skipped");
+        return None;
+    };
+    let mut p = v.split_whitespace().map(str::to_string);
+    Some((p.next().expect("MAILCRAFT_REAL_DRAFTS: imap smtp"), p.next().expect("MAILCRAFT_REAL_DRAFTS: imap smtp")))
+}
+
+/// A new user's MailCraft, its Drafts listed; the other side's view of the mailbox too.
+fn opened(tag: &str, imap: &str, smtp: &str) -> (App, String, Imap) {
+    let user = format!("{tag}{}@studio.example", std::process::id());
+    let mut other = Imap::connect(imap, &user, "pw");
+    other.create("Drafts");
+    let mut app = App::open(tag, "pw");
+    let id = app.add_plain(imap, smtp, json!({"email": user, "name": "Dana", "password": "pw"}));
+    app.pump(120, "Drafts listed", |s, _| s.account(&id).is_some_and(|a| a.folder(FolderRole::Drafts).is_some()));
+    (app, id, other)
+}
+
+/// Wait for the save just asked for to be said done.
+fn saved(app: &mut App) {
+    app.pump(60, "the draft saved", |_, e| matches!(e, Event::DraftSaved { error: None, .. }));
+}
+
+/// The drafts in Drafts that aren't marked deleted, by subject.
+fn drafts(other: &mut Imap) -> Vec<String> {
+    other.messages("Drafts").into_iter().filter(|m| !m.flags.iter().any(|f| f == "\\Deleted")).map(|m| m.subject).collect()
+}
+
+#[test]
+#[ignore = "needs a real IMAP server in MAILCRAFT_REAL_DRAFTS"]
+fn real_drafts_saved_offline_twice_are_one_draft() {
+    let Some((imap, smtp)) = servers() else { return };
+    let (mut app, id, mut other) = opened("offline", &imap, &smtp);
+    app.s.run("mail.workOffline", &json!({"on": true})).unwrap();
+    app.settle(2);
+    app.s.run("mail.new", &json!({"account": id})).unwrap();
+    app.s.run("compose.update", &json!({"to": "ann@studio.example", "subject": "Plans offline", "body": "One"})).unwrap();
+    app.s.run("compose.saveDraft", &json!({})).unwrap();
+    saved(&mut app);
+    app.s.run("compose.update", &json!({"body": "One two"})).unwrap();
+    app.s.run("compose.saveDraft", &json!({})).unwrap();
+    saved(&mut app);
+    assert!(drafts(&mut other).is_empty(), "offline: nothing on the server yet");
+    app.s.run("mail.workOffline", &json!({"on": false})).unwrap();
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while drafts(&mut other).is_empty() {
+        assert!(std::time::Instant::now() < end, "the draft never got to Drafts");
+        app.settle(1);
+    }
+    // Whatever else was on its way gets there too.
+    app.settle(5);
+    assert_eq!(drafts(&mut other), ["Plans offline"], "one draft");
+    let text = other.newest_text("Drafts");
+    assert!(text.contains("One two"), "the newer: {text}");
+}
+
+/// Each look three minutes on (the session's clock moved on), the message changed since: saved.
+fn saved_on_its_own(app: &mut App, body: &str) {
+    app.s.run("compose.update", &json!({"body": body})).unwrap();
+    app.s.clock.now += 180;
+    app.s.tick();
+    saved(app);
+}
+
+#[test]
+#[ignore = "needs a real IMAP server in MAILCRAFT_REAL_DRAFTS"]
+fn real_drafts_saved_on_their_own_are_one_copy() {
+    let Some((imap, smtp)) = servers() else { return };
+    let (mut app, id, mut other) = opened("autosave", &imap, &smtp);
+    app.s.run("mail.new", &json!({"account": id})).unwrap();
+    app.s.run("compose.update", &json!({"to": "ann@studio.example", "subject": "Plans on its own", "body": "One"})).unwrap();
+    app.s.tick();
+    for body in ["One", "One two", "One two three", "One two three four"] {
+        saved_on_its_own(&mut app, body);
+    }
+    app.settle(3);
+    let held = other.messages("Drafts");
+    assert_eq!(drafts(&mut other), ["Plans on its own"], "one copy: {held:?}");
+    assert!(!held.iter().any(|m| m.flags.iter().any(|f| f == "\\Deleted")), "none left marked deleted (UIDPLUS): {held:?}");
+    let text = other.newest_text("Drafts");
+    assert!(text.contains("One two three four"), "the newest: {text}");
+    assert!(!app.s.notices.iter().any(|n| n.text.contains("Draft saved") || n.text.contains("draft")), "said nothing: {:?}", app.s.notices);
+    assert!(app.s.compose.as_ref().is_some_and(|c| c.saved_at.is_some()), "when, for the message to say");
+
+    // Offline: saved on this computer each time, quietly; online again, one copy, the newest.
+    app.s.run("mail.workOffline", &json!({"on": true})).unwrap();
+    app.settle(2);
+    for body in ["Offline five", "Offline five six"] {
+        saved_on_its_own(&mut app, body);
+    }
+    assert!(!app.s.notices.iter().any(|n| n.text.contains("draft")), "said nothing offline: {:?}", app.s.notices);
+    app.s.run("mail.workOffline", &json!({"on": false})).unwrap();
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while !other.newest_text("Drafts").contains("Offline five six") {
+        assert!(std::time::Instant::now() < end, "the draft saved offline never got to Drafts");
+        app.settle(1);
+    }
+    app.settle(5);
+    assert_eq!(drafts(&mut other), ["Plans on its own"], "still one copy");
+}

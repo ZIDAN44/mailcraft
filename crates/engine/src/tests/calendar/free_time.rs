@@ -168,3 +168,61 @@ fn a_meetings_guests_times_are_asked_for_and_the_next_free_time_found() {
     s.free_busy_due();
     assert!(matches!(s.take_jobs().as_slice(), [Job::FreeBusy { .. }]), "asked again");
 }
+
+/// Issue #293: a meeting room the account's server lists. Asked for once (not on an account whose
+/// server can't list them), it's invited as a room (`CUTYPE=ROOM`) and stays one when the meeting
+/// is changed; its times are a guest's, which Next free time goes around.
+#[test]
+fn a_room_the_server_lists_is_invited_as_one_and_its_times_counted() {
+    const ROOM: &str = "harbour@contoso.example";
+    let (mut s, account, id) = quiet("rooms");
+    s.run("calendar.show", &json!({"account": account, "calendar": id, "shown": false})).unwrap();
+    s.module = Module::Mail;
+    s.take_jobs();
+    assert!(matches!(s.run("event.rooms", &json!({"account": account})), Err(CmdError::Disabled(_))), "a server that doesn't schedule");
+    s.pim_mut(&account).auto_schedule = true;
+    s.pim_mut(&account).caldav_home = Some("https://dav.contoso.example/calendars/riley/".into());
+    let r = s.run("event.rooms", &json!({"account": account})).unwrap();
+    assert_eq!(r["asking"], true, "{r}");
+    assert!(matches!(s.take_jobs().as_slice(), [Job::FindRooms { account: a }] if *a == account));
+    s.run("event.rooms", &json!({"account": account})).unwrap();
+    assert!(s.take_jobs().is_empty(), "asked once while it's awaited");
+    let rooms = vec![
+        mailcraft_model::pim::rooms::Room { email: ROOM.into(), name: "Harbour room".into(), cutype: "ROOM".into() },
+        mailcraft_model::pim::rooms::Room { email: "projector@contoso.example".into(), name: "Projector".into(), cutype: "RESOURCE".into() },
+    ];
+    s.apply(Event::Rooms { account: account.clone(), rooms, error: None });
+    let r = s.run("event.rooms", &json!({"account": account})).unwrap();
+    assert_eq!(r["rooms"][0]["email"], ROOM, "{r}");
+    assert_eq!(r["rooms"][1]["cutype"], "RESOURCE", "{r}");
+    assert!(s.take_jobs().is_empty(), "fresh: not asked again");
+
+    let guests = format!("Ana <{ANA}>, Harbour room <{ROOM}>");
+    let made =
+        s.run("event.create", &json!({"summary": "Planning", "start": "2026-11-02T08:00", "end": "2026-11-02T09:00", "attendees": guests})).unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    let kinds = |s: &Session| s.find_event(&uid).unwrap().1.event.attendees.iter().map(|a| (a.email.clone(), a.cutype.clone())).collect::<Vec<_>>();
+    assert_eq!(kinds(&s), [(ANA.to_string(), String::new()), (ROOM.to_string(), "ROOM".to_string())]);
+    let written = mailcraft_model::ical::write(std::slice::from_ref(&s.find_event(&uid).unwrap().1.event), Some("REQUEST"), 0).replace("\r\n ", "");
+    assert!(written.contains(&format!("CUTYPE=ROOM:mailto:{ROOM}")), "{written}");
+    // Forgotten (a refresh), the room stays one as the meeting is changed.
+    s.refresh_directory().unwrap();
+    assert_eq!(s.room_kind(ROOM), None);
+    s.run("event.update", &json!({"uid": uid, "summary": "Planning (moved)", "attendees": format!("Harbour room <{ROOM}>, {ANA}")})).unwrap();
+    assert_eq!(kinds(&s), [(ROOM.to_string(), "ROOM".to_string()), (ANA.to_string(), String::new())]);
+
+    // Its times, asked for as a guest's: booked till ten, Next free time goes past them.
+    s.take_jobs();
+    s.run("event.scheduling", &json!({"account": account, "attendees": ROOM, "date": "2026-11-02"})).unwrap();
+    let jobs = s.take_jobs();
+    let Some(Job::FreeBusy { people, from, to, .. }) = jobs.iter().find(|j| matches!(j, Job::FreeBusy { .. })).cloned() else { panic!("{jobs:?}") };
+    assert_eq!(people, [ROOM]);
+    let answers = vec![FreeBusyAnswer {
+        email: ROOM.into(),
+        busy: vec![busy("2026-11-02T08:00:00Z", "2026-11-02T10:00:00Z", ShowAs::Busy, "")],
+        ..Default::default()
+    }];
+    s.apply(Event::FreeBusy { account: account.clone(), from, to, answers });
+    let r = s.run("event.nextFree", &json!({"account": account, "attendees": ROOM, "start": "2026-11-02T08:00", "minutes": 60, "uid": uid})).unwrap();
+    assert_eq!(found(&r).0, "2026-11-02T10:00:00Z");
+}

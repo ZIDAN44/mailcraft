@@ -21,7 +21,7 @@ pub mod layout;
 pub use attachments::office;
 pub use rich::markup;
 pub mod rich;
-pub use outgoing::reply::{ReplyMode, quoted_body, reply, reply_doc, reply_head_doc};
+pub use outgoing::reply::{QuoteWords, ReplyMode, quoted_body, reply, reply_doc, reply_head_doc};
 
 use mail_builder::MessageBuilder;
 use mail_builder::headers::content_type::ContentType;
@@ -55,7 +55,7 @@ pub use attachments::{IndexStats, index_doc_stats};
 pub use attachments::{REACTIONS, is_reaction_text, reaction};
 use attachments::{attached, fields, files_of, has_real_attachments, header_raw, reaction_of};
 use files::attachment_name;
-pub use files::{alt_code_char, alt_code_pages, harmless_to_open, mime_from_name, runs_code, sanitize_filename};
+pub use files::{harmless_to_open, mime_from_name, runs_code, sanitize_filename};
 use hidden::hidden_text_where;
 pub use hidden::{HIDDEN_WORDS_MIN, hidden_text};
 use html::*;
@@ -366,6 +366,10 @@ pub struct Span {
     /// How big it is, in pixels, as the message sets it (`font-size`, `<font size>`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<u16>,
+    /// The typeface it's in, as the message sets it (`font-family`, `<font face>`): its first,
+    /// none for a generic one or MailCraft's own (issue #323: shown and printed in it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font: Option<String>,
     /// Raised or lowered, smaller (`<sup>`, `<sub>`).
     #[serde(default, skip_serializing_if = "Rise::is_normal")]
     pub rise: Rise,
@@ -438,7 +442,8 @@ pub fn parse(raw: &[u8]) -> Option<Parsed> {
             }
             // Flowing text at the size it sets; a layout has its own ([`layout::Block`]).
             let sized = if layout.is_empty() { layout::sized_html(h) } else { None };
-            (html::html_to_rich_within(sized.as_deref().unwrap_or(h), WRITTEN_MAX, r.hidden), images, layout)
+            let (text, faces) = sized.as_ref().map_or((h, &[][..]), |(s, f)| (s.as_str(), f.as_slice()));
+            (html::html_to_rich_within(text, WRITTEN_MAX, r.hidden, faces), images, layout)
         }
         _ => (Vec::new(), Vec::new(), Vec::new()),
     };

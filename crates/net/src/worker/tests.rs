@@ -6,6 +6,7 @@ mod check_every;
 mod counts;
 mod drafts;
 mod edits;
+mod listed_first;
 mod offline_answers;
 mod opening;
 mod outbox_once;

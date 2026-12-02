@@ -9,19 +9,18 @@ use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
 
-mod cancelling;
 mod contact;
 mod date_pick;
 pub(crate) mod follow_up;
+mod form;
 mod guests;
 mod labels;
+mod meeting;
 mod online_meeting;
 pub(crate) use online_meeting::labels as meeting_labels;
-mod passing;
 mod pattern;
-mod propose;
 mod reminders;
-pub(crate) use date_pick::date_field;
+pub(crate) use date_pick::{date_field, pattern as date_pattern};
 #[cfg(test)]
 pub(crate) use labels::{CONTACT_FORM_LABELS, ICON_FORM_LABELS, LABEL_W_MAX};
 pub(crate) use labels::{ICON_W, label_column};
@@ -30,23 +29,21 @@ mod repeat;
 mod showing;
 mod snooze;
 mod task;
-mod waiting;
-pub use cancelling::{CancelForm, cancel};
+pub(crate) use contact::picture_for_contact;
 pub use contact::{ContactForm, contact};
 pub use follow_up::{FollowUpForm, follow_up};
+use form::{CHOICE_W, FIELD_H, NOTES_MAX_H, area, field, footer_rule, form_header, form_header_photo, form_row, link_label, notes, title_field};
 pub use guests::NameAsk;
+pub use meeting::{CancelForm, PassForm, Passing, ProposeForm, WaitingForm, cancel, pass, propose, waiting};
 pub use online_meeting::MeetingState;
 #[cfg(test)]
 pub(crate) use online_meeting::{add as online_meeting_add, remove as online_meeting_remove};
-pub use passing::{PassForm, Passing, pass};
-pub use propose::{ProposeForm, propose};
 pub use repeat::Repeat;
 use repeat::repeat_row;
 use showing::writable_calendars;
 pub use snooze::{SnoozeForm, snooze};
 use task::category_chips;
 pub use task::{TaskForm, status_label, task};
-pub use waiting::{WaitingForm, waiting};
 
 /// A new event's reminder (Outlook's default for appointments).
 pub const DEFAULT_REMINDER: i64 = 15;
@@ -145,6 +142,9 @@ pub struct EventForm {
     /// waits for, when it waits.
     pub name_asks: Vec<NameAsk>,
     pub names_pending: Option<u64>,
+    /// The addresses (lower case) of the rooms and equipment among its guests as it was opened
+    /// (issue #293).
+    pub rooms: Vec<String>,
     /// The user can change the guests (a new event, or one they organize).
     pub can_invite: bool,
     /// The user was invited and hasn't answered.
@@ -196,8 +196,13 @@ pub(crate) fn time_param(typed: &str) -> String {
 /// A box to type a time in, `hour` o'clock shown in it while it's empty: wide enough for
 /// `12:30 PM` on a 12-hour clock.
 fn time_field(ui: &mut Ui, value: &mut String, hour: u32, hours12: bool) -> egui::Response {
-    let hint = crate::i18n::time_box(hour, 0, dates::DateStyle { hours12, ..dates::DateStyle::default() });
-    field(ui, value, &hint, if hours12 { 96.0 } else { 70.0 })
+    time_field_hinted(ui, value, (hour, 0), dates::DateStyle { hours12, ..dates::DateStyle::default() })
+}
+
+/// A box to type a time in, `(hour, minute)` shown in it while it's empty, on `style`'s clock.
+pub(crate) fn time_field_hinted(ui: &mut Ui, value: &mut String, (hour, minute): (u32, u32), style: dates::DateStyle) -> egui::Response {
+    let hint = crate::i18n::time_box(hour, minute, style);
+    field(ui, value, &hint, if style.hours12 { 96.0 } else { 70.0 })
 }
 
 impl EventForm {
@@ -324,6 +329,7 @@ impl EventForm {
                 .collect(),
             needs_reply: e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION"),
             guests: e.attendees.iter().map(written).collect::<Vec<_>>().join(", "),
+            rooms: e.attendees.iter().filter(|a| a.is_room()).map(|a| a.email.to_ascii_lowercase()).collect(),
             can_invite: e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase())),
             can_forward: e.organizer.as_ref().is_some_and(|o| !mine.contains(&o.email.to_ascii_lowercase()))
                 && mailcraft_engine::forwarding_allowed(e),
@@ -421,135 +427,6 @@ fn partstat_label(p: &str) -> &'static str {
     }
 }
 
-/// Height of a one-line field.
-const FIELD_H: f32 = 30.0;
-
-/// A form's heading: a round badge (an icon, or a person's initials) and the title.
-fn form_header(ui: &mut Ui, t: &Tokens, badge: Result<Icon, String>, title: &str) {
-    ui.horizontal(|ui| {
-        let (r, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
-        ui.painter().circle_filled(r.center(), 20.0, t.accent_soft);
-        match badge {
-            Ok(icon) => icons::paint(ui.painter(), icons::centered(r, 20.0), icon, t.accent),
-            Err(initials) => {
-                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, initials, theme::bold(15.0), t.accent);
-            }
-        }
-        ui.add_space(6.0);
-        ui.label(RichText::new(tl!(title)).font(theme::bold(19.0)).color(t.text));
-    });
-    ui.add_space(12.0);
-}
-
-/// A labelled row of a form: an optional icon and the label in a column of their own, the
-/// field (or fields) after, lined up with the field's first line.
-/// `icons_used`: the form puts icons before labels, so a row without one is indented to match.
-fn form_row(ui: &mut Ui, t: &Tokens, icons_used: bool, icon: Option<Icon>, label: &str, add: impl FnOnce(&mut Ui)) {
-    let text = ui.painter().layout_no_wrap(tl!(label).to_string(), theme::regular(13.0), t.dim);
-    let indent = if icons_used { ICON_W } else { 0.0 };
-    let width = label_column(ui, icons_used);
-    ui.horizontal_top(|ui| {
-        let (r, _) = ui.allocate_exact_size(vec2(width, FIELD_H), Sense::hover());
-        if let Some(icon) = icon {
-            icons::paint(ui.painter(), egui::Rect::from_center_size(egui::pos2(r.left() + 8.0, r.center().y), vec2(16.0, 16.0)), icon, t.dim);
-        }
-        let at = egui::pos2(r.left() + indent, r.center().y - text.size().y / 2.0);
-        ui.painter().with_clip_rect(r.intersect(ui.clip_rect())).galley(at, text, t.dim);
-        add(ui);
-    });
-    ui.add_space(8.0);
-}
-
-/// A one-line field of a form, `width` wide (the rest of the row when infinite).
-fn field(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> egui::Response {
-    let w = if width.is_finite() { width } else { ui.available_width() };
-    ui.add(
-        egui::TextEdit::singleline(value)
-            .hint_text(hint)
-            .desired_width(w)
-            .min_size(vec2(w, FIELD_H))
-            .margin(Margin::symmetric(8, 6))
-            .align(egui::Align2::LEFT_CENTER),
-    )
-}
-
-/// A form's title, in large letters across the form, and the space below it.
-fn title_field(ui: &mut Ui, value: &mut String) {
-    let w = ui.available_width();
-    ui.add(
-        egui::TextEdit::singleline(value)
-            .hint_text(tl!("Add a title"))
-            .font(theme::bold(16.0))
-            .desired_width(w)
-            .min_size(vec2(w, 36.0))
-            .margin(Margin::symmetric(10, 8))
-            .align(egui::Align2::LEFT_CENTER),
-    );
-    ui.add_space(12.0);
-}
-
-/// A field of several lines, the rest of the row wide.
-fn area(ui: &mut Ui, value: &mut String, hint: &str, rows: usize) -> egui::Response {
-    let w = ui.available_width();
-    ui.add(egui::TextEdit::multiline(value).hint_text(hint).desired_width(w).desired_rows(rows).margin(Margin::symmetric(8, 6)))
-}
-
-/// The tallest the notes are shown before they scroll.
-const NOTES_MAX_H: f32 = 320.0;
-
-/// An event's notes to read (issue #1): an invitation reads as it does in Outlook, each link
-/// under its words and opened from there, long addresses shortened, the whole scrolling when
-/// it's tall.
-fn notes(ui: &mut Ui, t: &Tokens, text: &str, acts: &mut Vec<Action>) {
-    egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).corner_radius(6.0).inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        egui::ScrollArea::vertical().id_salt("event-notes-read").max_height(NOTES_MAX_H).show(ui, |ui| {
-            ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
-            let mut blank = 0;
-            for line in mailcraft_engine::model::ical::note_lines(text) {
-                // Runs of blank lines as one gap.
-                if line.iter().all(|p| matches!(p, mailcraft_engine::model::ical::NotePart::Text(s) if s.trim().is_empty())) {
-                    blank += 1;
-                    if blank == 1 {
-                        ui.add_space(6.0);
-                    }
-                    continue;
-                }
-                blank = 0;
-                ui.horizontal_wrapped(|ui| {
-                    for part in line {
-                        match part {
-                            mailcraft_engine::model::ical::NotePart::Text(s) => {
-                                ui.label(RichText::new(s).color(t.text));
-                            }
-                            mailcraft_engine::model::ical::NotePart::Link { label, url } => {
-                                let shown = if label == url { link_label(&url, 56) } else { label };
-                                if ui.link(shown).on_hover_text(&url).clicked() {
-                                    acts.push(Action::OpenUrl(url));
-                                }
-                            }
-                        }
-                    }
-                });
-            }
-        });
-    });
-}
-
-/// A web address as a link shows it: without its scheme (`meet.example.org/abc`), cut to `max`
-/// characters. The notes box's links get the box's width; those on a row after a label, less.
-fn link_label(url: &str, max: usize) -> String {
-    widgets::shorten(url.split_once("://").map_or(url, |(_, r)| r), max)
-}
-
-/// The line above a form's buttons.
-fn footer_rule(ui: &mut Ui, t: &Tokens) {
-    ui.add_space(6.0);
-    let r = ui.available_rect_before_wrap();
-    ui.painter().line_segment([r.left_top(), r.right_top()], egui::Stroke::new(1.0, t.border));
-    ui.add_space(10.0);
-}
-
 /// A date and time as typed, in minutes on the local clock (`None`: not one yet). An all-day
 /// event's is its date's midnight.
 pub(crate) fn typed_moment(date: &str, time: &str, all_day: bool) -> Option<i64> {
@@ -583,7 +460,7 @@ pub(crate) fn end_follows_start(f: &mut EventForm, before: Option<i64>) {
 }
 
 pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(540.0);
+    ui.set_width(crate::sizes::DIALOG_L);
     form_header(ui, t, Ok(Icon::Calendar), if f.uid.is_some() { "Event" } else { "New event" });
     // An online meeting (Teams, Zoom…): Join, as Outlook has it, read-only calendar or not.
     if let Some(url) = f.join.clone() {
@@ -592,15 +469,19 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
         }
         ui.add_space(8.0);
     }
-    online_meeting::row(ui, f, t, acts);
     ui.add_enabled_ui(!f.read_only, |ui| {
         title_field(ui, &mut f.summary);
         let start_before = typed_moment(&f.date, &f.start, f.all_day);
+        // All day on the row it changes first (it sat at the end of Ends).
         form_row(ui, t, true, Some(Icon::Clock), "Starts", |ui| {
             date_pick::date_field(ui, t, "event-start", &mut f.date, f.dates, None);
             if !f.all_day {
                 time_field(ui, &mut f.start, 9, f.hours12);
             }
+            ui.add_space(6.0);
+            ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+                ui.checkbox(&mut f.all_day, tl!("All day"));
+            });
         });
         end_follows_start(f, start_before);
         form_row(ui, t, true, None, "Ends", |ui| {
@@ -608,10 +489,6 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
             if !f.all_day {
                 time_field(ui, &mut f.end, 10, f.hours12);
             }
-            ui.add_space(6.0);
-            ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.checkbox(&mut f.all_day, tl!("All day"));
-            });
         });
         // One occurrence on its own has no repeat of its own (issue #241).
         if !f.this_occurrence {
@@ -619,15 +496,15 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
             pattern::follow_choice(f);
             pattern::rows(ui, t, f);
         }
-        form_row(ui, t, true, Some(Icon::Clock), "Reminder", |ui| {
-            ui.allocate_ui_with_layout(vec2(200.0, FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        form_row(ui, t, true, Some(Icon::Bell), "Reminder", |ui| {
+            ui.allocate_ui_with_layout(vec2(CHOICE_W, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                 let mut choices: Vec<Option<i64>> = std::iter::once(None).chain(REMINDER_CHOICES.iter().map(|m| Some(*m))).collect();
                 // One set elsewhere (another app, a server) stays offered as it is.
                 if !choices.contains(&f.reminder) {
                     choices.push(f.reminder);
                 }
                 let r = egui::ComboBox::from_id_salt("event-reminder")
-                    .width(194.0)
+                    .width(CHOICE_W - 6.0)
                     .selected_text(reminder_label(f.reminder))
                     .show_ui(ui, |ui| {
                         for c in choices.iter().copied() {
@@ -638,12 +515,13 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
                     .accessible_name(tl!("Reminder"));
                 crate::drop_down::keys(ui, &r, &mut f.reminder, &choices);
             });
+            // Another, right after the box (a link on a row of its own broke the rows' rhythm).
+            reminders::add_button(ui, t, f);
         });
         reminders::more_rows(ui, t, f);
         showing::show_as_row(ui, t, f);
-        form_row(ui, t, true, Some(Icon::Location), "Location", |ui| {
-            field(ui, &mut f.location, tl!("Add a place"), f32::INFINITY);
-        });
+        guests::location_row(ui, s, t, f, acts);
+        online_meeting::row(ui, f, t, acts);
         // Categories colour it in the calendar (Outlook's Categorize on an appointment).
         if !f.all_categories.is_empty() {
             form_row(ui, t, true, Some(Icon::Tag), "Categories", |ui| {
@@ -736,41 +614,53 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
     }
     if let Some(e) = &f.error {
         ui.add_space(6.0);
-        ui.label(RichText::new(e).color(t.danger));
+        crate::dialogs::field_error(ui, t, e);
     }
     footer_rule(ui, t);
     let mut keep = true;
-    ui.horizontal(|ui| {
-        if let Some(uid) = f.uid.clone().filter(|_| !f.read_only) {
-            // The user's own meeting with guests: how they're told is asked first (issue #235).
-            let asks = f.asks_cancel;
-            let mut delete = |occurrence: Option<i64>| {
-                acts.push(if asks {
-                    Action::Dialog(crate::Dialog::CancelMeeting(CancelForm::new(&uid, &f.summary, occurrence)))
-                } else {
-                    Action::Submit("event.delete", json!({"uid": uid, "occurrence": occurrence}))
-                });
-            };
-            if f.this_occurrence || f.recurring {
-                if ui.button(tl!("Delete this occurrence")).clicked() {
-                    delete(f.occurrence);
-                }
-                if !f.this_occurrence && ui.button(tl!("Delete the series")).clicked() {
+    let (mut saved, mut cancel) = (false, false);
+    let ready = !f.summary.trim().is_empty();
+    let read_only = f.read_only;
+    crate::dialogs::button_row_from(
+        ui,
+        |ui| {
+            // As the form has it, saved or not, as Outlook prints an open form (issue #329).
+            if widgets::secondary(ui, "Print").clicked() {
+                acts.push(Action::PrintItem(crate::PrintWhat::Event(f.params())));
+            }
+            if let Some(uid) = f.uid.clone().filter(|_| !f.read_only) {
+                // The user's own meeting with guests: how they're told is asked first (issue #235).
+                let asks = f.asks_cancel;
+                let mut delete = |occurrence: Option<i64>| {
+                    acts.push(if asks {
+                        Action::Dialog(crate::Dialog::CancelMeeting(CancelForm::new(&uid, &f.summary, occurrence)))
+                    } else {
+                        Action::Submit("event.delete", json!({"uid": uid, "occurrence": occurrence}))
+                    });
+                };
+                if f.this_occurrence || f.recurring {
+                    if widgets::secondary(ui, "Delete this occurrence").clicked() {
+                        delete(f.occurrence);
+                    }
+                    if !f.this_occurrence && widgets::secondary(ui, "Delete the series").clicked() {
+                        delete(None);
+                    }
+                } else if widgets::secondary(ui, "Delete").clicked() {
                     delete(None);
                 }
-            } else if ui.button(tl!("Delete")).clicked() {
-                delete(None);
             }
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if !f.read_only && widgets::accent_button(ui, crate::icons::Icon::Calendar, "Save", t, !f.summary.trim().is_empty()).clicked() {
-                f.error = None;
-                acts.push(Action::Submit(if f.uid.is_some() { "event.update" } else { "event.create" }, f.params()));
-            }
-            if ui.button(tl!(if f.read_only { "Close" } else { "Cancel" })).clicked() {
-                keep = false;
-            }
-        });
-    });
+        },
+        |ui| {
+            cancel = widgets::secondary(ui, if read_only { "Close" } else { "Cancel" }).clicked();
+            saved = !read_only && widgets::primary_button(ui, "Save", t, ready).clicked();
+        },
+    );
+    if saved {
+        f.error = None;
+        acts.push(Action::Submit(if f.uid.is_some() { "event.update" } else { "event.create" }, f.params()));
+    }
+    if cancel {
+        keep = false;
+    }
     keep
 }

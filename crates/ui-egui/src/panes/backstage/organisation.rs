@@ -90,11 +90,11 @@ fn details(t: &Tokens, a: &AccountState, ui: &mut Ui, acts: &mut Vec<Action>) {
         .data_mut(|d| d.get_temp::<Vec<String>>(id))
         .unwrap_or_else(|| mailcraft_engine::DETAILS.iter().map(|k| a.config.details.get(*k).cloned().unwrap_or_default()).collect());
     values.resize(mailcraft_engine::DETAILS.len(), String::new());
-    egui::Grid::new(("org-details-grid", a.config.id.as_str())).num_columns(2).spacing(vec2(12.0, 6.0)).show(ui, |ui| {
+    crate::widgets::Grid::new(("org-details-grid", a.config.id.as_str())).num_columns(2).spacing(vec2(12.0, 6.0)).show(ui, |g| {
         for (label, value) in labels.iter().zip(values.iter_mut()) {
-            ui.label(RichText::new(*label).color(t.dim));
-            ui.add(egui::TextEdit::singleline(value).desired_width(280.0).char_limit(200)).accessible_name(*label);
-            ui.end_row();
+            g.cell(|ui| ui.label(RichText::new(*label).color(t.dim)));
+            g.cell(|ui| ui.add(crate::widgets::line_edit(value).desired_width(280.0).char_limit(200)).accessible_name(*label));
+            g.end_row();
         }
     });
     let saved: Vec<String> = mailcraft_engine::DETAILS.iter().map(|k| a.config.details.get(*k).cloned().unwrap_or_default()).collect();

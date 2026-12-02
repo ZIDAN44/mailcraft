@@ -121,10 +121,20 @@ fn clicks_in_the_bar_go_where_outlooks_do() {
 
     // Its flag, at the row's end, marks it complete: off the list.
     let row = in_bar(&ctx, &mut a, "Shot list v2", edge);
-    click(&ctx, &mut a, egui::pos2(SIZE.x - 8.0 - 13.0, row.center().y));
+    let flag = egui::pos2(SIZE.x - 8.0 - 13.0, row.center().y);
+    click(&ctx, &mut a, flag);
     settle(&ctx, &mut a);
-    let shown: Vec<String> = drawn(&ctx, &mut a, SIZE).into_iter().map(|(s, _)| s).collect();
-    assert!(!shown.iter().any(|s| s == "Shot list v2"), "marked complete, it's off the list");
+    let all = drawn(&ctx, &mut a, SIZE);
+    let shown: Vec<String> = all.iter().map(|(s, _)| s.clone()).collect();
+    // Failed once in a full run and never alone (36 runs): say what's needed to tell why.
+    let still = a.session.todo_items().into_iter().filter(|i| i.title == "Shot list v2").count();
+    let bar: Vec<_> = all.iter().filter(|(_, r)| r.left() >= edge).collect();
+    assert!(
+        !shown.iter().any(|s| s == "Shot list v2"),
+        "marked complete, it's off the list: clicked {flag:?} on the row at {row:?}; in the task list {still} time(s); \
+         marks still to write: {}; the bar: {bar:?}",
+        a.session.store.as_ref().is_some_and(|s| s.marks_waiting_for("sample", None))
+    );
     assert!(shown.iter().any(|s| s == "Storyboard review on Thursday"));
 
     // The 15th of the month shown: its events under it, the mail kept on screen (issue #154).
@@ -197,13 +207,15 @@ fn the_bar_is_at_the_left_in_hebrew() {
 fn the_view_tab_turns_its_parts_on_and_off() {
     let (mut a, _) = app("todo-bar-menu");
     let ctx = egui::Context::default();
+    ctx.enable_accesskit();
     a.ui.tab = crate::RibbonTab::View;
     settle(&ctx, &mut a);
     let find = |ctx: &egui::Context, a: &mut MailApp, what: &str, under: f32| {
         let all = drawn(ctx, a, SIZE);
         all.iter().find(|(s, r)| s == what && r.top() > under).map(|(_, r)| *r).unwrap_or_else(|| panic!("no {what:?} under {under}"))
     };
-    let button = find(&ctx, &mut a, "To-Do Bar", 0.0);
+    // By its name (in a narrower ribbon its words give way, its icon stays).
+    let button = named(&ctx, &mut a, SIZE).into_iter().find(|n| n.name() == Some("To-Do Bar")).and_then(|n| n.rect).expect("To-Do Bar");
     click(&ctx, &mut a, button.center());
     // The menu, under the ribbon: its three parts and Off.
     let under = button.bottom();
@@ -392,9 +404,11 @@ fn the_line_between_appointments_and_tasks_is_dragged() {
     // Kept with the settings.
     let kept: mailcraft_engine::Prefs = serde_json::from_value(serde_json::to_value(&a.session.prefs).unwrap()).unwrap();
     assert_eq!(kept.todo_bar.split, split);
-    // From the keyboard: a click puts it on the line, Up moves it up a step.
-    let line = egui::pos2(moved.center().x + 60.0, moved.min.y - 8.0);
-    click(&ctx, &mut a, line);
+    // From the keyboard: Shift+Tab from the new task's box reaches the line, Up moves it up a
+    // step.
+    let field = in_bar(&ctx, &mut a, "Type a new task", edge);
+    click(&ctx, &mut a, field.center());
+    frame(&ctx, &mut a, vec![key(Key::Tab, Modifiers::SHIFT)]);
     frame(&ctx, &mut a, vec![Event::Key { key: egui::Key::ArrowUp, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
     settle(&ctx, &mut a);
     assert_eq!(a.session.prefs.todo_bar.split, split - 5);
@@ -402,6 +416,58 @@ fn the_line_between_appointments_and_tasks_is_dragged() {
     a.run("view.todoBar", json!({"split": 99}));
     assert_eq!(a.session.prefs.todo_bar.split, 85);
     assert!(a.session.prefs.todo_bar.appointments && a.session.prefs.todo_bar.tasks, "a split alone leaves the parts as they are");
+}
+
+/// The colour a frame draws the line between the appointments and the tasks in: the one line
+/// across the bar past `edge`.
+fn line_colour(out: &egui::FullOutput, edge: f32) -> egui::Color32 {
+    let across = out.shapes.iter().filter_map(|s| match &s.shape {
+        egui::Shape::LineSegment { points, stroke } if points[0].x >= edge && (points[0].y - points[1].y).abs() < 0.5 => Some(stroke.color),
+        _ => None,
+    });
+    let all: Vec<egui::Color32> = across.collect();
+    assert_eq!(all.len(), 1, "one line across the bar: {all:?}");
+    all[0]
+}
+
+/// Issue #319: the line between the appointments and the tasks, clicked without a drag, isn't
+/// left lit, nor the pointer left as the one for resizing: the up-down pointer is there only
+/// while the pointer is over the line. Reached from the keyboard, it's lit while it has it.
+#[test]
+fn a_click_on_the_line_leaves_nothing_behind() {
+    let (mut a, _) = app("todo-bar-split-click");
+    let ctx = egui::Context::default();
+    a.run("view.todoBar", json!({"width": 320}));
+    a.run("view.todoBar", json!({}));
+    settle(&ctx, &mut a);
+    let edge = SIZE.x - 320.0;
+    let accent = a.ui.tokens.accent;
+    let tasks = in_bar(&ctx, &mut a, "Tasks", edge);
+    let line = egui::pos2(tasks.center().x + 60.0, tasks.min.y - 8.0);
+    let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
+    assert_ne!(line_colour(&out, edge), accent, "at rest");
+    // Over it: the up-down pointer, and the line lit.
+    sized_frame(&ctx, &mut a, SIZE, vec![Event::PointerMoved(line)]);
+    let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
+    assert_eq!(out.platform_output.cursor_icon, egui::CursorIcon::ResizeVertical);
+    assert_eq!(line_colour(&out, edge), accent, "lit under the pointer");
+    // Clicked, then the pointer elsewhere: neither.
+    click(&ctx, &mut a, line);
+    let away = egui::pos2(edge - 300.0, 400.0);
+    frame(&ctx, &mut a, vec![Event::PointerMoved(away)]);
+    let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
+    assert_eq!(out.platform_output.cursor_icon, egui::CursorIcon::Default, "the pointer away from the line");
+    assert_ne!(line_colour(&out, edge), accent, "the line isn't left lit");
+    assert_eq!(a.session.prefs.todo_bar.split, 50, "a click alone moves nothing");
+    // From the keyboard (Shift+Tab from the new task's box): lit while it has the keyboard, the
+    // pointer left as it is.
+    let field = in_bar(&ctx, &mut a, "Type a new task", edge);
+    click(&ctx, &mut a, field.center());
+    frame(&ctx, &mut a, vec![Event::PointerMoved(away)]);
+    frame(&ctx, &mut a, vec![key(Key::Tab, Modifiers::SHIFT)]);
+    let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
+    assert_eq!(line_colour(&out, edge), accent, "lit with the keyboard on it");
+    assert_eq!(out.platform_output.cursor_icon, egui::CursorIcon::Default);
 }
 
 /// Issue #195: each appointment says how long it is under its time, and one starting within the
@@ -439,6 +505,39 @@ fn appointments_say_how_long_and_how_soon() {
     let check = find("Sound check").expect("listed");
     assert!(find("30 min").is_some_and(|r| (r.center().y - check.center().y).abs() < 30.0), "its length");
     assert!(!shown.iter().any(|(s, r)| s.starts_with("In ") && (r.center().y - check.center().y).abs() < 12.0), "two hours off: no countdown");
+}
+
+/// Issue #315: the times and lengths are one column as wide as its widest, so every title starts
+/// at the same place; one whose length is short (`2 h`, Russian's `2 ч`) had its title further
+/// towards the start than one beside `30 min`. In English and in Russian.
+#[test]
+fn appointment_titles_line_up() {
+    let (mut a, _) = app("todo-bar-column");
+    let ctx = egui::Context::default();
+    a.run("view.todoBar", json!({"width": 360}));
+    a.run("view.todoBar", json!({"part": "appointments", "on": true}));
+    let tomorrow = mailcraft_engine::model::dates::today(&a.session.clock) + 1;
+    let day = mailcraft_engine::model::dates::day_string(tomorrow);
+    for (title, start, end) in [("Colour review", "10:30", "11:00"), ("Training day", "12:20", "14:20"), ("Sound check", "14:40", "15:30")] {
+        a.session.run("event.create", &json!({"summary": title, "start": format!("{day}T{start}"), "end": format!("{day}T{end}")})).unwrap();
+    }
+    let edge = SIZE.x - 360.0;
+    for code in ["en", "ru"] {
+        a.ui.language = code.into();
+        crate::i18n::set_current(crate::i18n::Lang::from_code(code).unwrap());
+        settle(&ctx, &mut a);
+        let shown: Vec<(String, egui::Rect)> = drawn(&ctx, &mut a, SIZE).into_iter().filter(|(_, r)| r.left() >= edge).collect();
+        let starts: Vec<f32> = ["Colour review", "Training day", "Sound check"]
+            .iter()
+            .map(|t| shown.iter().find(|(s, _)| s == t).map(|(_, r)| r.min.x).unwrap_or_else(|| panic!("{t} in {code}: {shown:?}")))
+            .collect();
+        assert!(starts.iter().all(|x| (x - starts[0]).abs() < 0.5), "{code}: the titles start at {starts:?}");
+        // Clear of the widest time or length.
+        let widest = shown.iter().filter(|(s, _)| s.chars().next().is_some_and(|c| c.is_ascii_digit())).map(|(_, r)| r.max.x).fold(0.0, f32::max);
+        assert!(starts[0] > widest, "{code}: the titles start at {} over a time or length to {widest}", starts[0]);
+    }
+    a.ui.language = "en".into();
+    crate::i18n::set_current(crate::i18n::Lang::EN);
 }
 
 /// Issue #205: a colleague's calendar opened here stays in the Calendar: their holiday, all day
@@ -479,4 +578,22 @@ fn a_colleagues_calendar_stays_out_of_the_bar() {
     s.pim_mut(&account).events.push(StoredEvent { calendar: ana, event: away, ..Default::default() });
     assert!(free && crate::calendar::busy_days(s, day, day + 1).contains(&day), "the Calendar's month");
     assert!(!crate::calendar::bar_busy_days(s, day, day + 1).contains(&day), "the bar's");
+}
+
+/// Audit M24: one Close for the whole bar, on its first part's heading (each of its three parts
+/// had one of its own); it closes the bar.
+#[test]
+fn the_bar_has_one_close() {
+    let (mut a, _) = app("todo-bar-close");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    for part in ["calendar", "appointments", "tasks"] {
+        a.run("view.todoBar", json!({"part": part, "on": true}));
+    }
+    settle(&ctx, &mut a);
+    let closes = named(&ctx, &mut a, SIZE).into_iter().filter(|n| n.label.as_deref() == Some("Close the To-Do Bar")).count();
+    assert_eq!(closes, 1);
+    click_named(&ctx, &mut a, "Close the To-Do Bar");
+    assert!(!a.session.prefs.todo_bar.shown(), "the bar closed");
 }

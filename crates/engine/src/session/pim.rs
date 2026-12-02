@@ -11,8 +11,10 @@ use super::*;
 
 pub use mailcraft_model::pim::PIM_DOC;
 
+mod agenda;
+pub use agenda::{AgendaItem, CALENDAR_COLORS, CalColor, side_by_side};
 pub mod directory;
-pub use directory::Directory;
+pub use directory::{Directory, RoomsState};
 mod find;
 pub use find::{EVENT_HITS_MAX, EventHit, EventWhen};
 mod free_busy;
@@ -26,11 +28,12 @@ pub mod invite;
 mod local;
 pub use local::LocalEvents;
 mod moving;
+pub use moving::Edge;
 mod reminders;
 mod series;
 mod sync;
 mod tasks;
-pub use tasks::{ListedTask, TASKS_CALENDAR, TaskRef, TasksOrder};
+pub use tasks::{ListedTask, SUBTASK_DEPTH_MAX, TASKS_CALENDAR, TaskHeading, TaskLine, TaskRef, TasksOrder, TasksView};
 mod todo;
 pub use todo::{TODO_BAR_SPLIT, TODO_BAR_WIDTH, TodoBar, TodoGroup, TodoItem, TodoMail, TodoWhat};
 pub mod web;
@@ -102,39 +105,6 @@ pub struct DueReminder {
     pub message: Option<MessageKey>,
 }
 
-/// One occurrence of an event, ready to draw. Times are Unix seconds; all-day events start at
-/// local midnight of their first day.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AgendaItem {
-    pub account: String,
-    pub calendar: String,
-    pub uid: String,
-    /// When this occurrence starts as the event's rule has it (names it for edits).
-    pub occurrence: i64,
-    pub recurring: bool,
-    pub summary: String,
-    pub location: String,
-    pub start: i64,
-    pub end: i64,
-    pub all_day: bool,
-    pub color: u8,
-    /// The colour of its first category (an index into the category palette), which Outlook
-    /// draws an appointment in rather than its calendar's.
-    pub category: Option<u8>,
-    /// `TENTATIVE`, `CANCELLED`…
-    pub status: String,
-    /// The user's reply is awaited (`NEEDS-ACTION`).
-    pub needs_reply: bool,
-    /// Who sees what of it, and how it shows its time (issue #32).
-    pub privacy: ical::Privacy,
-    pub show_as: ical::ShowAs,
-    /// A task due that day ([`Session::task_items`]), not an event: `uid` is the task's.
-    pub task: bool,
-    /// A time a colleague's calendar shared for its free/busy time alone has taken (issue
-    /// #140): its subject only when they share that, and nothing to open.
-    pub busy_only: bool,
-}
-
 /// A person in an address book, borrowed from it: a card can carry its picture and files
 /// (megabytes of base64), and the People module lists everyone on every frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -145,9 +115,6 @@ pub struct Person<'a> {
     /// Its place among its account's cards (`Pim::cards`), to find it again without a search.
     pub at: usize,
 }
-
-/// A calendar colour of this or above is an account's colour ([`Session::calendar_color`]).
-pub const ACCOUNT_COLOR: u8 = 16;
 
 impl Session {
     pub(crate) fn load_pim(&mut self) {
@@ -202,167 +169,6 @@ impl Session {
             Some(a) => Err(CmdError::Params(format!("no account `{a}`"))),
             None => self.current_account().map(|a| a.config.id.clone()).ok_or_else(|| CmdError::Disabled("add an account first".into())),
         }
-    }
-
-    // ----- the calendar view -----
-
-    /// The local day (days since the epoch) the calendar shows.
-    pub fn cal_day(&self) -> i64 {
-        self.cal_day.unwrap_or_else(|| mailcraft_model::dates::today(&self.clock))
-    }
-
-    /// The local days on screen: a day (the Schedule view's too), the work week (from its first
-    /// worked day to its last, issue #185: `cal_day_list` has those alone), the week (Monday
-    /// first) or the weeks of the month.
-    pub fn cal_days(&self) -> (i64, i64) {
-        let d = self.cal_day();
-        let monday = |x: i64| x - i64::from(weekday_index(x));
-        match self.cal_mode {
-            CalMode::Day | CalMode::Schedule => (d, d + 1),
-            CalMode::WorkWeek => match self.work_week_days()[..] {
-                [first, .., last] => (first, last + 1),
-                [only] => (only, only + 1),
-                [] => (monday(d), monday(d) + 5),
-            },
-            CalMode::Week => (monday(d), monday(d) + 7),
-            CalMode::Month => {
-                let (y, m, _) = civil_from_days(d);
-                let first = monday(days_from_civil(y, m, 1));
-                (first, first + 42)
-            }
-        }
-    }
-
-    /// The Unix time a local day starts.
-    pub fn local_midnight(&self, day: i64) -> i64 {
-        self.clock.midnight(day)
-    }
-
-    /// Move the calendar: to a date, today, or by `step` days, weeks or months (its mode).
-    pub fn cal_goto(&mut self, date: Option<&str>, step: i64) -> CmdResult {
-        let mut d = self.cal_day();
-        match date.map(str::trim) {
-            Some("today") | Some("") => d = mailcraft_model::dates::today(&self.clock),
-            Some(s) => {
-                d = parse_local(s, &Clock::default())
-                    .map(|(t, _)| t.div_euclid(86_400))
-                    .ok_or_else(|| CmdError::Params(format!("`{s}` is not a date (YYYY-MM-DD)")))?;
-            }
-            None => {}
-        }
-        let step = step.clamp(-1200, 1200);
-        // Moved by hand (not the view changed): a time found free is looked for from the days
-        // shown again.
-        if date.is_some() || step != 0 {
-            self.free_slot = None;
-        }
-        d = match self.cal_mode {
-            CalMode::Day | CalMode::Schedule => d + step,
-            CalMode::WorkWeek | CalMode::Week => d + 7 * step,
-            CalMode::Month => {
-                let (y, m, day) = civil_from_days(d);
-                let total = i64::from(m) - 1 + step;
-                let (yy, mm) = (y + total.div_euclid(12), u32::try_from(total.rem_euclid(12) + 1).unwrap_or(1));
-                days_from_civil(yy, mm, day.min(28))
-            }
-        };
-        self.cal_day = Some(d);
-        Ok(serde_json::json!({"date": day_string(d), "mode": self.cal_mode}))
-    }
-
-    /// The key a calendar is shown or hidden under (`Prefs::hidden_calendars`).
-    pub fn calendar_key(account: &str, calendar: &str) -> String {
-        format!("{account}/{calendar}")
-    }
-
-    /// Whether a calendar is shown (ticked) in the calendar.
-    pub fn calendar_shown(&self, account: &str, calendar: &str) -> bool {
-        !self.prefs.hidden_calendars.contains(&Session::calendar_key(account, calendar))
-    }
-
-    /// The calendars shown, in the order the side pane lists them: (account, id, name, colour).
-    pub fn shown_calendars(&self) -> Vec<(String, String, String, u8)> {
-        self.accounts
-            .iter()
-            .filter_map(|a| self.pim.get(&a.config.id).map(|p| (a, p)))
-            .flat_map(|(a, p)| p.calendars.iter().map(move |c| (a.config.id.clone(), c.id.clone(), c.name.clone(), Session::calendar_color(a, c))))
-            .filter(|(a, c, _, _)| self.calendar_shown(a, c))
-            .collect()
-    }
-
-    /// The colour a calendar is drawn in (with its events): an account's own calendar in the
-    /// account's colour, as its mail shows it, so each account's calendar can be told apart
-    /// (they used to share one); its others in theirs. [`ACCOUNT_COLOR`] and above stand for
-    /// an account's colour (`ACCOUNT_COLOR + AccountConfig::color`).
-    pub fn calendar_color(a: &AccountState, c: &mailcraft_model::pim::CalendarInfo) -> u8 {
-        if c.color == 0 { ACCOUNT_COLOR.saturating_add(a.config.color) } else { c.color }
-    }
-
-    /// The occurrences overlapping `[from, to)`, by start, from every calendar that's shown.
-    /// (Each with its calendar's colour: [`Session::calendar_color`].)
-    pub fn agenda(&self, from: i64, to: i64) -> Vec<AgendaItem> {
-        let mut out = self.agenda_where(from, to, |account, cal| self.calendar_shown(account, &cal.id));
-        self.free_busy_items(from, to, &mut out);
-        out.sort_by(|a, b| (b.all_day, a.start, &a.summary).cmp(&(a.all_day, b.start, &b.summary)));
-        out
-    }
-
-    /// The events between `from` and `to` of the calendars `keep` takes (an account's id, the
-    /// calendar), unsorted.
-    pub(super) fn agenda_where(&self, from: i64, to: i64, keep: impl Fn(&str, &mailcraft_model::pim::CalendarInfo) -> bool) -> Vec<AgendaItem> {
-        // Every address of the accounts' (their others too: an invitation to one needs its
-        // answer like any).
-        let mine = self.my_addresses();
-        let mut out = Vec::new();
-        for (account, p) in &self.pim {
-            let Some(acc) = self.account(account) else { continue };
-            for cal in p.calendars.iter().filter(|c| keep(account, c)) {
-                // Borrowed, not copied: this runs each frame the calendar is drawn, and an
-                // imported event can carry files.
-                let events: Vec<&CalEvent> = p.events.iter().filter(|e| e.calendar == cal.id).map(|e| &e.event).collect();
-                // All-day events are dates, not times: widen the window by a day each way.
-                for o in ical::occurrences(&events, from.saturating_sub(86_400), to.saturating_add(86_400)) {
-                    let Some(e) = events.get(o.event) else { continue };
-                    let (start, end) = if e.all_day { (self.clock.utc(o.start), self.clock.utc(o.end)) } else { (o.start, o.end) };
-                    if start >= to || end.max(start.saturating_add(1)) <= from || super::invite::declined_occurrence(e, &mine) {
-                        continue;
-                    }
-                    let needs_reply = e.attendees.iter().any(|a| a.partstat == "NEEDS-ACTION" && super::invite::is_mine(&a.email, &mine));
-                    let (privacy, show_as) = ical::showing(e);
-                    out.push(AgendaItem {
-                        account: account.clone(),
-                        calendar: cal.id.clone(),
-                        uid: e.uid.clone(),
-                        occurrence: e.recurrence_id.unwrap_or(o.start),
-                        recurring: e.rrule.is_some() || e.recurrence_id.is_some(),
-                        summary: e.summary.clone(),
-                        location: e.location.clone(),
-                        start,
-                        end,
-                        all_day: e.all_day,
-                        color: Session::calendar_color(acc, cal),
-                        category: e.categories.first().map(|c| self.category_color_of(c)),
-                        status: e.status.clone(),
-                        needs_reply,
-                        privacy,
-                        show_as,
-                        task: false,
-                        busy_only: false,
-                    });
-                }
-            }
-        }
-        out
-    }
-
-    /// A category's colour by its name: the one made with that name (mail and events share
-    /// them), else one picked from the name (a category from the server MailCraft has no colour
-    /// for still gets the same one every time).
-    pub fn category_color_of(&self, name: &str) -> u8 {
-        if let Some(c) = self.prefs.categories.iter().find(|c| c.name.eq_ignore_ascii_case(name.trim())) {
-            return c.color;
-        }
-        super::organize::categories::color_from_name(name)
     }
 
     /// The event (master, not an instance) with a uid, and its account.
@@ -507,6 +313,19 @@ impl Session {
         out
     }
 
+    /// The words of the user's own names and their contacts' (Riley, Moreno, Okafor…): spelled
+    /// right as they're written, not underlined in a signature or a greeting.
+    pub fn name_words(&self) -> std::collections::BTreeSet<String> {
+        let names =
+            self.accounts.iter().map(|a| a.config.name.as_str()).chain(self.pim.values().flat_map(|p| p.cards.iter().map(|c| c.card.name.as_str())));
+        names
+            .flat_map(|n| n.split(|c: char| !c.is_alphabetic() && c != '\'' && c != '-'))
+            .map(|w| w.trim_matches(|c: char| c == '\'' || c == '-'))
+            .filter(|w| w.chars().count() > 1)
+            .map(str::to_string)
+            .collect()
+    }
+
     /// The contact someone is saved as, by their address (of several, the first by name, as
     /// [`Session::people`] lists them). The reading pane asks it of each name above a message
     /// on every frame: searching the address book for each took milliseconds.
@@ -541,6 +360,19 @@ impl Session {
         p.cards.push(StoredCard { book: book.clone(), href: String::new(), etag: String::new(), card, dirty: book != LOCAL });
         self.after_pim_change(&account, book != LOCAL);
         Ok(serde_json::json!({"uid": uid, "account": account}))
+    }
+
+    /// Whether a contact's picture is kept with its card (issue #307): one on this computer, or
+    /// in a CardDAV address book, which takes the whole card; not in an Exchange account's
+    /// contacts, sent to Graph and EWS field by field without one, where a picture set here would
+    /// be gone at the next sync. `uid`: the contact's; `None`, a new one in `account` (or the
+    /// account shown).
+    pub fn keeps_contact_picture(&self, account: Option<&str>, uid: Option<&str>) -> bool {
+        let (account, here) = match uid.and_then(|u| self.find_person(u)) {
+            Some(p) => (Some(p.account.to_string()), p.book == LOCAL),
+            None => (self.account_or_shown(account).ok(), false),
+        };
+        here || account.and_then(|a| self.pim.get(&a)).is_none_or(|p| !matches!(p.carddav_home.as_deref(), Some("graph" | "ews")))
     }
 
     /// Whether a person is in an address book that can't be changed here (an organisation's

@@ -92,9 +92,9 @@ fn the_text_size_is_set_in_options() {
 /// pixels tall is 24 points; the size a window opens at and its least stay as on the screen.
 #[test]
 fn windows_keep_their_size_and_place_on_the_screen_at_any_text_size() {
-    let kept = WindowPlace { x: 200.0, y: 100.0, w: 1600.0, h: 1200.0, maximized: false, monitor: Some([1920.0, 1080.0]) };
+    let kept = WindowPlace { x: 200.0, y: 100.0, w: 1600.0, h: 1200.0, maximized: false, full_screen: false, monitor: Some([1920.0, 1080.0]) };
     let at_200 = kept.at_zoom(2.0);
-    assert_eq!(at_200, WindowPlace { x: 100.0, y: 50.0, w: 800.0, h: 600.0, maximized: false, monitor: Some([960.0, 540.0]) });
+    assert_eq!(at_200, WindowPlace { x: 100.0, y: 50.0, w: 800.0, h: 600.0, maximized: false, full_screen: false, monitor: Some([960.0, 540.0]) });
     assert_eq!(at_200.at_zoom(0.5), kept, "and back");
     assert_eq!(kept.at_zoom(f32::NAN), kept, "a zoom that makes no sense is the interface's own");
     let b = kept.apply(crate::os_window(), 2.0);
@@ -113,4 +113,44 @@ fn windows_keep_their_size_and_place_on_the_screen_at_any_text_size() {
     assert_eq!(crate::app::work_area(&at(100.0), Some(&one), 2.0), Some(rect(0.0, 24.0, 960.0, 516.0)));
     assert_eq!(crate::app::at_zoom([520.0, 420.0], 2.0), [260.0, 210.0]);
     assert_eq!(crate::app::at_zoom([520.0, 420.0], 0.0), [520.0, 420.0]);
+}
+
+/// What a desktop asks (issue #306): text half again as large, and its own interface font.
+struct Desktop {
+    font: Option<crate::theme::UiFont>,
+}
+
+impl crate::Services for Desktop {
+    stub_services!();
+    fn text_scale(&self) -> f32 {
+        1.5
+    }
+    fn take_ui_font(&mut self) -> Option<crate::theme::UiFont> {
+        self.font.take()
+    }
+}
+
+/// The system's text size is the window's, MailCraft's own Text size over it; the desktop's
+/// interface font, once found, is the one drawn in.
+#[test]
+fn the_systems_text_size_and_font_are_followed() {
+    let dir = scratch("system-text");
+    let store = scratch_store(Store::open(&dir).unwrap());
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let s = Session::open(Some(store), Clock::new(NOW, 0));
+    // egui's own faces, told apart by a setting of the desktop's (a font file egui can't read
+    // stops it: the desktop's side hands over only one it can).
+    let font = crate::theme::UiFont { opsz: Some(11.0), ..Default::default() };
+    let mut a = MailApp::new(s, Box::new(NullBackend), Box::new(Desktop { font: Some(font.clone()) }));
+    let ctx = egui::Context::default();
+    // The first frame loads the fonts alone; egui zooms from the pass after it's set.
+    for _ in 0..3 {
+        sized_frame(&ctx, &mut a, SIZE, vec![]);
+    }
+    assert_eq!(ctx.zoom_factor(), 1.5);
+    assert_eq!(a.ui.ui_font, font);
+    a.run("view.textSize", json!({"percent": 120}));
+    sized_frame(&ctx, &mut a, SIZE, vec![]);
+    sized_frame(&ctx, &mut a, SIZE, vec![]);
+    assert!((ctx.zoom_factor() - 1.8).abs() < 1e-6, "{}", ctx.zoom_factor());
 }

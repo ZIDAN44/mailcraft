@@ -76,6 +76,31 @@ pub struct Attendee {
     /// Who handed them their place (`DELEGATED-FROM`, §3.2.4): the first one named.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub delegated_from: String,
+    /// What kind of guest (`CUTYPE`, RFC 5545 §3.2.3, issue #293): `ROOM` or `RESOURCE` for a
+    /// meeting room or equipment, which its server answers for; empty for a person (`INDIVIDUAL`,
+    /// the default).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cutype: String,
+}
+
+impl Attendee {
+    /// A meeting room or equipment (issue #293), not a person.
+    pub fn is_room(&self) -> bool {
+        is_room_type(&self.cutype)
+    }
+}
+
+/// Whether a calendar user type (`CUTYPE`) is a room's or equipment's.
+pub fn is_room_type(cutype: &str) -> bool {
+    matches!(cutype, "ROOM" | "RESOURCE")
+}
+
+/// A calendar user type as kept: in capitals, letters, digits and `-` alone, at most 30 of them
+/// (it's written back into a line); a person's (`INDIVIDUAL`, the default) as none.
+pub fn cutype_kept(v: &str) -> String {
+    let t: String = v.trim().trim_matches('"').chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(30).collect();
+    let t = t.to_ascii_uppercase();
+    if t == "INDIVIDUAL" { String::new() } else { t }
 }
 
 /// One event (or one changed instance of a recurring event, when `recurrence_id` is set).
@@ -407,6 +432,7 @@ fn person(l: &Line) -> Attendee {
         rsvp: l.param("RSVP").is_some_and(|r| r.eq_ignore_ascii_case("TRUE")),
         delegated_to: l.param("DELEGATED-TO").map(first_address).unwrap_or_default(),
         delegated_from: l.param("DELEGATED-FROM").map(first_address).unwrap_or_default(),
+        cutype: l.param("CUTYPE").map(cutype_kept).unwrap_or_default(),
     }
 }
 
@@ -589,6 +615,11 @@ fn mailbox(prop: &str, a: &Attendee, client: bool) -> String {
     if a.rsvp {
         s.push_str(";RSVP=TRUE");
     }
+    // A room or equipment (issue #293): its server answers for it.
+    let cutype = cutype_kept(&a.cutype);
+    if !cutype.is_empty() {
+        s.push_str(&format!(";CUTYPE={cutype}"));
+    }
     // An address in quotes: what would end the quotes, the line or the value, out.
     let address = |v: &str| v.replace(['"', '\r', '\n', ',', ';', ':'], "");
     if !a.delegated_to.is_empty() {
@@ -669,11 +700,15 @@ fn write_one(e: &CalEvent, now: i64, purpose: Purpose, out: &mut String) {
     if e.sequence > 0 {
         lines.push(format!("SEQUENCE:{}", e.sequence));
     }
+    // The rooms of the user's own meeting are the server's to book (issue #293), MailCraft
+    // inviting the people: their lines go without SCHEDULE-AGENT=CLIENT, and the organizer's too
+    // (Stalwart books no room under a CLIENT organizer).
+    let rooms_by_server = client && !is_guest_copy(e) && e.attendees.iter().any(Attendee::is_room);
     if let Some(o) = &e.organizer {
-        lines.push(mailbox("ORGANIZER", o, client));
+        lines.push(mailbox("ORGANIZER", o, client && !rooms_by_server));
     }
     for a in &e.attendees {
-        lines.push(mailbox("ATTENDEE", a, client));
+        lines.push(mailbox("ATTENDEE", a, client && !(rooms_by_server && a.is_room())));
     }
     lines.extend(whole(e.extra.iter().filter(|x| purpose == Purpose::Server || !is_guest_copy_line(x)), &[]));
     lines.push("END:VEVENT".into());

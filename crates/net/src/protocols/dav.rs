@@ -533,7 +533,7 @@ impl Dav {
                 // Where, and on which condition: what tells a wrong address (404, issue #147's
                 // Zoho) from a copy the server says changed (412) in the log (never the item).
                 log::info!("calendars and contacts: PUT {url} ({}) answered HTTP {s}", cond.0);
-                Ok(Err(Refused::from_status(s)))
+                Ok(Err(rejected(s, &resp.body).unwrap_or_else(|| Refused::from_status(s))))
             }
         }
     }
@@ -644,7 +644,7 @@ pub fn schedules_in(headers: &[(String, String)]) -> bool {
 }
 
 /// Why a server didn't store or delete an item.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused {
     /// Not allowed (403): SOGo's roles let a user change some events of a calendar shared with
     /// them (its public ones, say) and not others.
@@ -654,6 +654,9 @@ pub enum Refused {
     UidTaken,
     /// Changed on the server since it was read (412).
     Changed,
+    /// Turned down, in the server's words (issue #293: SOGo refuses a meeting with a room that's
+    /// booked at its time, 409 with `{"reject":"…"}`, where other servers have the room decline).
+    Rejected(String),
     Other(u16),
 }
 
@@ -674,9 +677,23 @@ impl std::fmt::Display for Refused {
             Refused::Forbidden => write!(f, "the server doesn't allow this change (HTTP 403)"),
             Refused::UidTaken => write!(f, "the calendar has this event already (HTTP 409)"),
             Refused::Changed => write!(f, "changed on the server meanwhile"),
+            Refused::Rejected(why) => write!(f, "the server turned it down: {why}"),
             Refused::Other(s) => write!(f, "the server refused it (HTTP {s})"),
         }
     }
+}
+
+/// A refusal in the server's own words: SOGo's 409 for a meeting with a room booked at its time,
+/// `<D:error>{"reject":"Maximum number of simultaneous bookings (1) reached for resource …"}</D:error>`
+/// (issue #293). Its words without controls, at most 300 characters; `None` for any other answer.
+fn rejected(status: u16, body: &[u8]) -> Option<Refused> {
+    if status != 409 {
+        return None;
+    }
+    let doc = crate::xml::parse(&String::from_utf8_lossy(body));
+    let said: serde_json::Value = serde_json::from_str(doc.find("error")?.text.trim()).ok()?;
+    let why: String = said.get("reject")?.as_str()?.chars().filter(|c| !c.is_control()).take(300).collect();
+    (!why.trim().is_empty()).then(|| Refused::Rejected(why.trim().to_string()))
 }
 
 /// Whether a calendar collection holds events: it says it takes `VEVENT`, or says nothing of
@@ -768,6 +785,7 @@ pub use free_busy::schedule_answers;
 pub(crate) mod guard;
 mod multistatus;
 pub use multistatus::multistatus;
+mod rooms;
 mod syncing;
 pub use syncing::sync;
 #[cfg(test)]

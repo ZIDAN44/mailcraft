@@ -10,6 +10,10 @@ fn read_all(s: &mut Session) {
         if !s.todo_step() {
             return;
         }
+        // Frames go on while a folder's marks are written; the bar reads it once they are.
+        if let Some(store) = &s.store {
+            store.flush_marks();
+        }
     }
     panic!("the folders were never all read");
 }
@@ -279,4 +283,31 @@ fn the_bars_appointments_are_the_users_own() {
     };
     assert_eq!(names(s.agenda(NOW, NOW + 86_400)), ["Ana's holiday", "Mine", "Sam's review"], "the Calendar's");
     assert_eq!(names(s.todo_appointments(NOW, NOW + 86_400)), ["Mine"], "the bar's");
+}
+
+/// A message marked complete from the bar while its mark is still being written (the store's
+/// thread for marks slow, as on a busy disk) stays off the list: its folder is read again once
+/// the mark is on disk, not before. It was read at once, the window's frame waiting up to ten
+/// seconds for the mark and then reading the folder as it was, flagged: the message came back
+/// (seen as a To-Do Bar test failing in full runs, its marks still to be written).
+#[test]
+fn a_message_marked_complete_stays_off_while_its_mark_is_written() {
+    let mut s = sample_session("todo-marks-waiting");
+    read_all(&mut s);
+    let flagged = mail(&s.todo_items());
+    let key = flagged.iter().find(|(t, ..)| t == "Shot list v2").map(|(.., k)| k.clone()).unwrap();
+    let store = s.store.clone().unwrap();
+    let paused = store.pause_marks();
+    s.run("todo.complete", &json!({"key": key})).unwrap();
+    assert!(store.marks_waiting(), "the mark not written yet");
+    let started = std::time::Instant::now();
+    for _ in 0..20 {
+        s.todo_step();
+    }
+    assert!(started.elapsed() < std::time::Duration::from_secs(2), "the frames waited for the mark: {:?}", started.elapsed());
+    assert!(!mail(&s.todo_items()).iter().any(|(.., k)| *k == key), "back on the list before its mark was written");
+    drop(paused);
+    assert!(store.flush_marks());
+    read_all(&mut s);
+    assert!(!mail(&s.todo_items()).iter().any(|(.., k)| *k == key), "read again once written: still off");
 }

@@ -32,7 +32,22 @@ impl MailApp {
         }
     }
 
-    /// The status bar and the folder pane show how it goes from here.
+    /// A new, empty data file (#360), as Outlook's New Outlook Data File, where the user saves
+    /// it: a mailbox of its own on this computer, in the folder pane at once. A name given
+    /// without its ending gets `.mailcraft`.
+    pub(super) fn new_data_file(&mut self) {
+        let suggested = format!("{}.mailcraft", crate::i18n::tc("folder", "Archive"));
+        let Some(mut path) = self.services.save_path(&suggested) else { return };
+        if path.extension().is_none() {
+            path.set_extension("mailcraft");
+        }
+        match self.session.run("account.newDataFile", &json!({"path": path.to_string_lossy().trim()})) {
+            Ok(_) => self.ui.backstage = None,
+            Err(e) => self.session.notice(e.to_string(), true),
+        }
+    }
+
+    /// The Activity panel and the folder pane show how it goes from here.
     pub(super) fn import_data_file(&mut self, path: String, again: bool, changes: Option<mailcraft_engine::Changes>, take_over: bool) {
         match self.session.run(
             "account.importPst",

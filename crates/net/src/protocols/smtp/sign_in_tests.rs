@@ -73,6 +73,14 @@ fn sent(lines: &Arc<Mutex<Vec<String>>>) -> Vec<String> {
     lines.lock().unwrap().clone()
 }
 
+/// [`send_with`], which is to go through: one that doesn't fails the test, saying why and what
+/// the server was sent.
+fn send_ok(port: u16, method: SignInMethod, lines: &Arc<Mutex<Vec<String>>>) {
+    if let Err(e) = send_with(port, method) {
+        panic!("{method:?}: {e:?}; the server was sent {:?}", sent(lines));
+    }
+}
+
 /// A server that takes NTLM alone (an Exchange server whose plain passwords are turned off) is
 /// signed in to with it, left to MailCraft or chosen: the answer proves the password, which
 /// never crosses. It was refused ("No compatible authentication mechanism was found").
@@ -80,7 +88,7 @@ fn sent(lines: &Arc<Mutex<Vec<String>>>) -> Vec<String> {
 fn ntlm_is_used_when_its_all_the_server_takes() {
     for method in [SignInMethod::Automatic, SignInMethod::Ntlm] {
         let (port, lines) = server("NTLM GSSAPI", "235 2.7.0 welcome\r\n");
-        send_with(port, method).unwrap();
+        send_ok(port, method, &lines);
         let lines = sent(&lines);
         assert!(lines.iter().any(|l| l == "AUTH NTLM"), "{method:?}: {lines:?}");
         let answer = lines.iter().find(|l| l.starts_with("TlRMTVNTUAAD")).expect("the NTLM answer");
@@ -104,12 +112,12 @@ fn ntlm_is_used_when_its_all_the_server_takes() {
 #[test]
 fn the_chosen_method_is_the_one_used() {
     let (port, lines) = server("PLAIN LOGIN NTLM", "235 2.7.0 welcome\r\n");
-    send_with(port, SignInMethod::Ntlm).unwrap();
+    send_ok(port, SignInMethod::Ntlm, &lines);
     let lines = sent(&lines);
     assert!(lines.iter().any(|l| l == "AUTH NTLM") && !lines.iter().any(|l| l.starts_with("AUTH PLAIN")), "{lines:?}");
     for method in [SignInMethod::Automatic, SignInMethod::Password] {
         let (port, lines) = server("PLAIN LOGIN NTLM", "235 2.7.0 welcome\r\n");
-        send_with(port, method).unwrap();
+        send_ok(port, method, &lines);
         let lines = sent(&lines);
         assert!(lines.iter().any(|l| l.starts_with("AUTH PLAIN")) && !lines.iter().any(|l| l == "AUTH NTLM"), "{method:?}: {lines:?}");
     }
@@ -126,12 +134,12 @@ fn the_chosen_method_is_the_one_used() {
 fn a_server_that_offers_no_sign_in_is_sent_to_without_one() {
     for method in [SignInMethod::Automatic, SignInMethod::None] {
         let (port, lines) = server("", "");
-        send_with(port, method).unwrap();
+        send_ok(port, method, &lines);
         let lines = sent(&lines);
         assert!(!lines.iter().any(|l| l.starts_with("AUTH")) && lines.iter().any(|l| l == "DATA"), "{method:?}: {lines:?}");
     }
     let (port, lines) = server("PLAIN", "");
-    send_with(port, SignInMethod::None).unwrap();
+    send_ok(port, SignInMethod::None, &lines);
     assert!(!sent(&lines).iter().any(|l| l.starts_with("AUTH")), "No sign-in chosen: none, though it's offered");
     let (port, _) = server("", "");
     let e = send_with(port, SignInMethod::Password).unwrap_err();
@@ -139,7 +147,7 @@ fn a_server_that_offers_no_sign_in_is_sent_to_without_one() {
 }
 
 /// Offering only methods MailCraft doesn't speak, the server is said to, naming them: it was
-/// lettre's "No compatible authentication mechanism was found".
+/// "No compatible authentication mechanism was found".
 #[test]
 fn methods_mailcraft_doesnt_speak_are_named() {
     let (port, lines) = server("CRAM-MD5 GSSAPI", "");
@@ -149,22 +157,21 @@ fn methods_mailcraft_doesnt_speak_are_named() {
 }
 
 /// A server that refuses a second `EHLO` in its session (IONOS's, issue #165: "503 Bad sequence
-/// of commands", every message refused): the password goes by what the first one named, with no
-/// second asked; one that names nothing MailCraft's mail library knows is asked again, and a
-/// refusal of that is taken as nothing more named.
+/// of commands", every message refused): the sign-in goes by what the one `EHLO` named, never
+/// asked again, NTLM too.
 #[test]
 fn a_server_that_says_hello_once_is_signed_in_to() {
     for method in [SignInMethod::Automatic, SignInMethod::Password] {
         let (port, lines) = server_as("PLAIN LOGIN", "", true);
-        send_with(port, method).unwrap_or_else(|e| panic!("{method:?}: {e}"));
+        send_ok(port, method, &lines);
         let lines = sent(&lines);
         assert_eq!(lines.iter().filter(|l| l.starts_with("EHLO")).count(), 1, "{method:?}: {lines:?}");
         assert!(lines.iter().any(|l| l.starts_with("AUTH PLAIN") || l.starts_with("AUTH LOGIN")), "{lines:?}");
         assert!(lines.iter().any(|l| l.starts_with("MAIL FROM")), "sent: {lines:?}");
     }
-    // NTLM is only seen by asking again: asked, refused, nothing more known; left to MailCraft
-    // (no sign-in it knows of), sent as a server taking mail without one.
-    let (port, lines) = server_as("NTLM", "", true);
-    send_with(port, SignInMethod::Automatic).unwrap();
-    assert!(sent(&lines).iter().any(|l| l.starts_with("MAIL FROM")));
+    let (port, lines) = server_as("NTLM", "235 2.7.0 welcome\r\n", true);
+    send_ok(port, SignInMethod::Automatic, &lines);
+    let lines = sent(&lines);
+    assert_eq!(lines.iter().filter(|l| l.starts_with("EHLO")).count(), 1, "{lines:?}");
+    assert!(lines.iter().any(|l| l == "AUTH NTLM") && lines.iter().any(|l| l.starts_with("MAIL FROM")), "{lines:?}");
 }

@@ -168,6 +168,7 @@ impl Channel {
         if !self.asking.is_empty() {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
+        keep_painting(&self.shots, ctx);
     }
 
     fn answer_decided(&mut self, app: &mut MailApp) {
@@ -251,7 +252,7 @@ fn listen(dir: &Path, ctx: &egui::Context) -> Result<Listening, String> {
     // Patient: a command waits for the user's answer, which comes within [`ASK_WAIT`] (refused
     // then), so the channel waits a little longer than that rather than its usual hour.
     let waits = Waits { long: ASK_WAIT + Duration::from_secs(60), ..Waits::default() };
-    let hub = Arc::new(Hub::new(Mail, move || wake.request_repaint(), MAX_LINE).with_waits(waits));
+    let hub = Arc::new(Hub::new(Mail, move || mailcraft_ui_egui::wake(&wake), MAX_LINE).with_waits(waits));
     let (tx, requests) = channel();
     let stop = hub.listen_stoppable(listener, token.clone(), tx, true).map_err(|e| e.to_string())?;
     let version = format!("MailCraft {}", env!("CARGO_PKG_VERSION"));
@@ -295,6 +296,15 @@ fn base64(data: &[u8]) -> String {
         }
     }
     out
+}
+
+/// Frames go on while a picture of the window is on its way: egui-wgpu reads it back only at a
+/// later frame, and an idle window drew none until its next idle frame, twenty seconds on (as
+/// DeckCraft found, b760926b).
+fn keep_painting(shots: &AtomicUsize, ctx: &egui::Context) {
+    if shots.load(Ordering::Acquire) > 0 {
+        ctx.request_repaint_after(Duration::from_millis(30));
+    }
 }
 
 #[cfg(test)]
@@ -358,5 +368,20 @@ mod tests {
         assert_eq!(read_connection(&dir).unwrap().map(|c| c.port), Some(port));
         drop(theirs);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A picture waiting has the window drawn again soon; none waiting, nothing more is asked.
+    #[test]
+    fn a_picture_on_its_way_keeps_the_window_drawing() {
+        let ctx = egui::Context::default();
+        let asked: Arc<std::sync::Mutex<Vec<Duration>>> = Arc::default();
+        let noted = asked.clone();
+        ctx.set_repaint_observer(move |r| noted.lock().unwrap().push(r.delay));
+        let shots = AtomicUsize::new(0);
+        keep_painting(&shots, &ctx);
+        assert!(asked.lock().unwrap().is_empty(), "nothing waiting");
+        shots.store(1, Ordering::Release);
+        keep_painting(&shots, &ctx);
+        assert_eq!(*asked.lock().unwrap(), [Duration::from_millis(30)], "a picture on its way");
     }
 }

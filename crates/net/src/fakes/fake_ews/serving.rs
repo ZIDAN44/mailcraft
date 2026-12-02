@@ -76,10 +76,11 @@ pub(super) fn serve_at(data: Data, at: &str) -> Server {
         for conn in l.incoming() {
             let Ok(s) = conn else { continue };
             let shared = shared.clone();
-            if let Ok(mut d) = shared.lock() {
+            let number = shared.lock().map_or(0, |mut d| {
                 d.traffic.connections += 1;
-            }
-            std::thread::spawn(move || serve_connection(s, &shared));
+                d.traffic.connections
+            });
+            std::thread::spawn(move || serve_connection(s, &shared, number));
         }
     });
     Server { url, data }
@@ -118,6 +119,9 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> Option<Request> {
 /// One connection's sign-in: NTLM's handshake, once (or Basic on every request, when set to).
 #[derive(Default)]
 struct SignIn {
+    /// The connection's number, which its challenge is made of: each connection's its own, as
+    /// a real server's are (an answer to one is refused on another).
+    number: usize,
     signed_in: bool,
     challenge: Option<crate::ntlm::Challenge>,
     /// A request was answered on it, signed in.
@@ -150,7 +154,7 @@ impl SignIn {
         } else if !self.signed_in && !open {
             match auth.strip_prefix("NTLM ").and_then(unb64) {
                 Some(m) if m.get(8) == Some(&1) => {
-                    let c = crate::ntlm::make_challenge([9; 8], &[]);
+                    let c = crate::ntlm::make_challenge((0x0909_0909_0909_0909u64 ^ self.number as u64).to_le_bytes(), &[]);
                     self.challenge = crate::ntlm::challenge(&c).ok();
                     respond(s, 401, &[("WWW-Authenticate", format!("{} {}", named("NTLM"), mailcraft_model::base64::encode(&c)))], b"");
                     return false;
@@ -180,9 +184,9 @@ impl SignIn {
 }
 
 /// Requests on one kept-open connection: NTLM signs it in once.
-fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>) {
+fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>, number: usize) {
     let mut reader = BufReader::new(s.try_clone().unwrap());
-    let mut sign_in = SignIn::default();
+    let mut sign_in = SignIn { number, ..SignIn::default() };
     // The request in hand, answered by the time the loop comes round again (every way through
     // it answers), and marked so before the next is waited for.
     let mut in_hand: Option<usize> = None;
@@ -297,15 +301,32 @@ fn operation(shared: &Arc<Mutex<Data>>, doc: &El, routed: String, anchor: String
         shared.lock().unwrap().held -= 1;
     }
     // A big calendar: listing it takes a while (the server not held meanwhile).
+    // A big mailbox: listing a mail folder but its Inbox takes a while too.
     let slow = {
         let d = shared.lock().unwrap();
-        d.pim_slow.filter(|_| op.name == "FindItem" && d.pim_folder(op.child("ParentFolderIds").and_then(|p| p.kids.first())))
+        let folder = op.child("ParentFolderIds").and_then(|p| p.kids.first());
+        let pim = d.pim_folder(folder);
+        let inbox = folder.and_then(|f| d.folder_id(f)).is_some_and(|id| d.folders.iter().any(|x| x.id == id && x.known.as_deref() == Some("inbox")));
+        if op.name != "FindItem" {
+            None
+        } else if pim {
+            d.pim_slow
+        } else {
+            d.mail_slow.filter(|_| !inbox)
+        }
     };
     if let Some(wait) = slow {
         std::thread::sleep(wait);
     }
     let mut d = shared.lock().unwrap();
     d.calls.push(op.name.clone());
+    let mut boxes = Vec::new();
+    op.all("Mailbox", &mut boxes);
+    for address in boxes.iter().filter_map(|b| b.find("EmailAddress")) {
+        if d.others_asked.len() < 10_000 {
+            d.others_asked.push(format!("{} {}", op.name, address.text.trim().to_ascii_lowercase()));
+        }
+    }
     let version = doc.find("RequestServerVersion").and_then(|v| v.attr("Version")).unwrap_or_default().to_string();
     if d.refuses_version(&op.name, &version) {
         drop(d);
@@ -372,7 +393,9 @@ fn newer_id(op: &El) -> Option<String> {
 /// operation), or, for automatic replies and reminders, its parts as they are.
 fn envelope(name: &str, parts: &[String]) -> String {
     // Answers whose result and response code are on the answer itself, not in response messages.
-    let reminders = ["GetReminders", "PerformReminderAction", "GetInboxRules", "UpdateInboxRules"].iter().any(|n| name.starts_with(n));
+    let reminders = ["GetReminders", "PerformReminderAction", "GetInboxRules", "UpdateInboxRules", "GetRoomLists", "GetRooms"]
+        .iter()
+        .any(|n| name.starts_with(n));
     let class = if !reminders {
         String::new()
     } else if parts.concat().contains(">NoError<") {

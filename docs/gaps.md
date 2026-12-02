@@ -46,8 +46,9 @@ Some things are left out on purpose; they are listed under [Not planned](#not-pl
 Test builds update themselves ([how test builds update](updates.md)). These parts are missing:
 
 - **Impact:**
-  - An update is checked only by its SHA-256 checksum. That proves the download is intact, not
-    who made it.
+  - The builds aren't code-signed (Windows SmartScreen, macOS notarization): an update is
+    checked by the project's own signature on the release's checksums
+    ([signed updates](updates.md#signed-updates)), not by a certificate the system knows.
   - On a standard (non-administrator) macOS account, a copy in `/Applications` isn't replaced.
   - Every tester gets a new build within the hour. There is no staged rollout.
   - Each update downloads the whole installer. There are no delta downloads.
@@ -55,10 +56,11 @@ Test builds update themselves ([how test builds update](updates.md)). These part
     from the keychain.
 - **Workaround:** On a standard macOS account, keep MailCraft in `~/Applications`. On macOS,
   choose **Always Allow** when asked (it lasts until the next update).
-- **Cause:** An Ed25519 signature on updates and releases needs a signing key that only the
-  owner can create. The keychain ties an app's passwords to its Apple developer team, and a
-  build signed without an Apple certificate has none, so each build is a new app to it; a
-  designated requirement by bundle id doesn't change that.
+- **Cause:** Code-signing certificates (Windows, Apple) are paid for and in a person's or a
+  company's name. The keychain
+  ties an app's passwords to its Apple developer team, and a build signed without an Apple
+  certificate has none, so each build is a new app to it; a designated requirement by bundle id
+  doesn't change that.
 
 ### 5. OpenPGP: what isn't done yet
 
@@ -77,8 +79,11 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 - **Impact:** On an IMAP server without UIDPLUS, the copy of a draft that a newer save replaces
   is marked deleted rather than removed. MailCraft doesn't show it, but another program may show
-  it, crossed out, until the Drafts folder is expunged.
-- **Workaround:** Purge or compact Drafts in a program that does, or leave it to the server.
+  it, crossed out, until the Drafts folder is expunged. A message being written is saved on its
+  own every 3 minutes while it changes, so writing one for half an hour can leave ten such copies.
+- **Workaround:** Purge or compact Drafts in a program that does, or leave it to the server. To
+  leave fewer, save less often, or not at all, in **File › Options › Mail › Save drafts as you
+  write**.
 - **Cause:** Without UIDPLUS's `UID EXPUNGE`, the only way to remove one message is a plain
   `EXPUNGE`, which removes whatever else is marked deleted in the folder, other programs' mail
   too; moving each copy to Deleted Items instead would fill it with every version saved.
@@ -111,31 +116,24 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 - **Impact:** Spelling is checked as you type in the interface's language only, and in the
   message's text only (not its subject). There's no Spelling window to go through a message's
-  mistakes one by one (Outlook's F7), and no check before sending. English uses the Craft apps'
-  built-in word list, which takes a few common misspellings (`thier`, `untill`, `occured`) as
-  words. In the browser, only English is checked.
+  mistakes one by one (Outlook's F7), and no check before sending. In the browser, only English
+  is checked.
 - **Workaround:** Install a Hunspell dictionary for your language (Linux: the `hunspell-xx`
   package; macOS: `.aff` and `.dic` files in `~/Library/Spelling`; any system: LibreOffice and its
-  language's dictionary). An English Hunspell dictionary installed there is used instead of the
-  built-in list.
-- **Cause:** The checker is the Craft apps' shared `craft-proof`. Its better English (SCOWL) and
-  its other languages' data come from storytold's `craft-i18n` at build time, which MailCraft's
-  builds don't include yet; it brings no dictionaries of its own for other languages.
+  language's dictionary).
+- **Cause:** The checker is the Craft apps' shared `craft-proof`, whose English is SCOWL from
+  storytold's `craft-i18n`. The other languages' dictionaries there are download packs, mostly
+  under GPL, LGPL or MPL, which MailCraft doesn't ship; it brings no dictionaries of its own for
+  them.
 
 ### 10. Screen readers: what isn't read yet
 
-- **Impact:** A window of its own (a new message, which opens in one unless turned off, and a
-  message opened with Enter or a double-click) shows a screen reader nothing at all. In the main
-  window, a message's text is read as one text, by line, word and letter, but not what it's made
-  of: a heading, a list's items, a table's cells and a link are read as lines of text, with
+- **Impact:** A message's text is read as one text, by line, word and letter, but not what it's
+  made of: a heading, a list's items, a table's cells and a link are read as lines of text, with
   nothing saying what they are, and a screen reader can't go from heading to heading.
-- **Workaround:** Turn off **New messages in their own window** in **File › Options › Mail**
-  (replies stay in the main window as they start), and read messages in the reading pane rather
-  than opening them. Tab goes to each link in a message, read as a link.
-- **Cause:** egui's eframe gives only the main window an adapter for screen readers; a fix for
-  the others is in review upstream (emilk/egui#8810). A message's text is drawn in runs laid out
-  from it, which don't keep its headings, lists and tables as such; a screen reader needs them
-  told, as WordCraft tells its page's.
+- **Workaround:** Tab goes to each link in a message, read as a link.
+- **Cause:** A message's text is drawn in runs laid out from it, which don't keep its headings,
+  lists and tables as such; a screen reader needs them told, as WordCraft tells its page's.
 
 ### 11. Archiving: what isn't done yet
 
@@ -164,15 +162,24 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 ### 13. Finding a time: what isn't done yet
 
 - **Impact:** Every guest counts as required, in a meeting's Scheduling Assistant and in the
-  calendar's **Next free time**, and rooms aren't looked at. The meeting's band in the assistant
-  is moved with a click, not dragged, and shows its day alone. Exchange's own suggested times
-  aren't asked for.
+  calendar's **Next free time**. The meeting's band in the assistant is moved with a click, not
+  dragged, and shows its day alone. Exchange's own suggested times aren't asked for. **Rooms…**
+  lists no rooms on Exchange Online (Microsoft 365) or SOGo, and shows no room's size or what's
+  in it; on Exchange it lists the rooms of the organisation's room lists alone, as Outlook's Room
+  Finder does. A room SOGo turns down (booked at that time) leaves the meeting unsaved on the
+  server, the sync saying why each time, until its time or its room is changed. Where MailCraft
+  mails a meeting's invitations, a room invited by its address alone (not picked from
+  **Rooms…**) gets one by mail too, as a person does.
 - **Workaround:** Leave an optional guest out while finding the time, and add them after; for a
-  day other than the meeting's, change its date.
+  day other than the meeting's, change its date. Invite a room **Rooms…** doesn't list by its
+  address: its server answers for it all the same, and its times show in the assistant.
 - **Cause:** The search goes over the times MailCraft has (the calendar's, and the guests'
   free/busy times), which works for every kind of account, where the servers' own suggestions
   (Exchange's `SuggestionsViewOptions`, Microsoft Graph's `findMeetingTimes`) come from those
-  servers alone; MailCraft's guests have no optional kind yet.
+  servers alone; MailCraft's guests have no optional kind yet. Microsoft Graph lists rooms only
+  to an app allowed to read the organisation's places (`Place.Read.All`), which MailCraft isn't;
+  SOGo names its rooms as people (`INDIVIDUAL`) to the calendar apps, and refuses a booking
+  that clashes as the meeting is stored, where other servers have the room decline it.
 
 ### 14. Message list groups: what isn't done yet
 
@@ -185,20 +192,24 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 ### 15. Moving an event: what isn't done yet
 
-- **Impact:** An event's length isn't changed by dragging its edge, and a meeting someone else
-  organized isn't dragged (its time is theirs to change).
-- **Workaround:** Open the event and change its end in its form.
-- **Cause:** The calendar drags an event's box only, not its edges.
+- **Impact:** An all-day event's days aren't changed by dragging its ends (along the all-day row
+  or in the Month view), and a meeting someone else organized isn't dragged (its time is theirs
+  to change).
+- **Workaround:** Open the all-day event and change its end in its form.
+- **Cause:** Only a timed event's edges are dragged: its top and bottom in Day, Work week and
+  Week, its left and right in the Schedule view.
 
 ### 16. People's photos: what isn't shown yet
 
 - **Impact:** On Exchange Online (Microsoft 365) and Gmail, colleagues show their initials, not
   the photos their organisation has. Your own photo isn't shown for your account, and a
-  contact's photo can't be added or changed in MailCraft.
+  contact's picture can't be added or changed in an Exchange account's contacts (it can on
+  this computer and in CardDAV address books).
 - **Workaround:** Save the photo in the person's contact elsewhere (Outlook, a phone, the
   address book's website): it shows here once the address book syncs.
 - **Cause:** Only on-premises Exchange is asked for photos (`GetUserPhoto`); Microsoft Graph's
-  own photo request isn't made yet, and the contact form has no picture in it.
+  own photo request isn't made yet. Exchange contacts are sent field by field, and a picture
+  isn't one of them (Graph's contact photo and EWS's contact-photo attachment aren't sent).
 
 ### 17. Meetings: what isn't done yet
 
@@ -220,11 +231,17 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Impact:** A task's due or start time of day (Nextcloud's Tasks can give one) shows beside
   its day, and stays when the day is changed here, but can't be set or changed here. MailCraft
   makes a task list (**New task list…** in Tasks), but doesn't rename or delete one, nor sync
-  subtasks as such, nor Microsoft To Do.
-- **Workaround:** Rename or delete a task list, and set due times, in the server's own web page.
+  Microsoft To Do. Subtasks made elsewhere show under their task and keep it when changed here,
+  but a subtask isn't made here, nor moved under another task. A task's files (`ATTACH`) are
+  kept as they are, not shown. A task made from a message in an Exchange account doesn't link to
+  it, as one in a CalDAV task list does.
+- **Workaround:** Rename or delete a task list, set due times, make subtasks and see a task's
+  files in the server's own web page (Nextcloud's Tasks) or in Thunderbird.
 - **Cause:** Tasks are kept by day, as Outlook's are. A collection is taken for a task list only
   when it says it takes `VTODO`s: one that says nothing (SOGo's calendars' `.ics` and `.xml`
-  views) isn't, so tasks don't go where they'd be lost.
+  views) isn't, so tasks don't go where they'd be lost. Outlook has no subtasks to follow, and
+  keeps a task's message as a file in it: Exchange's tasks are written field by field, files
+  aside.
 
 ### 19. Everything with one person: what isn't done yet
 
@@ -348,6 +365,146 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** MailCraft's own rules run on the message list's entries, which keep a few headers,
   not all; Exchange's server rules have no test of one header, only of words anywhere in them.
 
+### 29. Groups in a message's To: what isn't done yet
+
+- **Impact:** An Exchange (EWS) account's distribution groups can be expanded in To, Cc and Bcc
+  (#321), but not an Exchange Online account's, nor a contact group in the address book (one
+  imported from an Outlook data file, say).
+- **Workaround:** Put the group's people in by hand, or write from an on-premises Exchange account.
+- **Cause:** Graph lists a group's members only with directory permissions MailCraft doesn't ask
+  for. A contact group is kept as a card with its members but no address of its own, so it can't
+  be put in To to be expanded: that needs picking a group from the suggestions or the address book.
+
+### 30. Exchange rules that do more than MailCraft's
+
+- **Impact:** An Exchange mailbox's rule made in Outlook that forwards, replies, has an exception,
+  or looks at what MailCraft's rules don't (the body, importance, a size) is listed, turned on or
+  off, moved and deleted, but not edited (#214); nor is one with several people or words in one
+  condition beside another condition.
+- **Workaround:** Edit it in Outlook or Outlook on the web.
+- **Cause:** MailCraft's rule editor has one condition of each kind and the actions MailCraft's own
+  rules have; several texts are "any of them" only when they're the rule's one condition.
+
+### 31. Calendar colours: what isn't done yet
+
+- **Impact:** A colour chosen for a calendar in MailCraft (#337) is one of eight, and shows on this
+  computer only: the server and other devices keep the calendar's own. A calendar subscribed to by
+  its link, and an on-premises Exchange (EWS) account's, have MailCraft's colours, not their own.
+- **Workaround:** Set the colour on the server (Nextcloud's or SOGo's web page, Outlook on the web):
+  MailCraft shows it at the next sync, for every device alike.
+- **Cause:** The choice isn't written to the server: a calendar can be someone else's, or shared
+  with people who'd see it change (Radicale keeps one colour for everyone). EWS has no calendar
+  colour; a calendar file's own (`X-APPLE-CALENDAR-COLOR`, RFC 7986's `COLOR`) isn't read yet.
+
+### 32. Two Exchange accounts behind a proxy that pools its connections
+
+- **Impact:** Two accounts of different people on one on-premises Exchange server that signs in
+  with NTLM, behind a proxy that passes requests on over a shared set of its own connections to
+  the server (Envoy, as it's set up by default), can be answered as each other: a request goes
+  on the server connection the other account signed in, and Exchange answers it for that one (an
+  Inbox listed as the other's, a folder refused "access denied"). One account, or a proxy that
+  keeps each client connection to its own, isn't affected (#342).
+- **Workaround:** Keep one of the two accounts in another program, or ask the server's
+  administrators to keep each client connection to one of the server's (Envoy's
+  `connection_pool_per_downstream_connection`), as NTLM needs.
+- **Cause:** NTLM signs in a connection, not a request: once signed in, MailCraft's requests
+  carry no sign-in, and the proxy hands each to whichever of its connections is free, signed in
+  by either account. Signing every request in again would take two more round trips each.
+
+### 33. Following up mail sent: what isn't done yet
+
+- **Impact:** A message flagged after it was sent (#297) isn't marked complete by a reply, nor is
+  one flagged in Outlook. A reply counts only by the message it answers (`In-Reply-To`,
+  `References`), not by its subject, and not in Junk Email or Deleted Items. A draft's follow-up
+  is known to the MailCraft that kept it: opened on another computer, the draft has none.
+  Outlook's flag for the recipients isn't offered.
+- **Workaround:** Mark those complete by hand; choose the follow-up again on the other computer.
+- **Cause:** What's watched for a reply is the mail sent with a follow-up, by its Message-ID, and
+  a draft's follow-up is kept in MailCraft's own data rather than in the draft, where it would go
+  to the recipients with it.
+
+### 34. Automatic replies: what isn't done yet
+
+- **Impact:** A reply formatted on the server (in Outlook or Outlook on the web) is kept as it is
+  while its words aren't changed, but edited here as plain text: changing its words saves it
+  without its formatting (#330). Outlook on the web's "block my calendar" and "decline
+  meetings" while away aren't offered.
+- **Workaround:** Change a formatted reply's words where it was made. Put an all-day event shown
+  as Away in the calendar, and decline meetings in that time from their invitations.
+- **Cause:** The replies' editor is a text box, not the message editor. Neither Exchange Web
+  Services nor Microsoft Graph keeps the calendar choices with the replies: Outlook on the web
+  makes the event and sends the declines itself, which MailCraft would have to do too.
+
+### 35. Printing: what isn't done yet
+
+- **Impact:** On Windows, **Print** opens the PDF in the viewer rather than Windows' print
+  dialog, and **Quick print** prints only where the PDF's app gives a print command (Edge, Windows'
+  own viewer, gives none); on a Mac, **Print** opens the PDF in Preview rather than the print
+  panel (#329).
+- **Workaround:** Print from the PDF viewer (Preview's and Edge's **Print** are the system's
+  dialog).
+- **Cause:** Windows' print dialog and its printing (GDI, XPS) and AppKit's print panel are
+  reached from Rust only through `unsafe` calls, which MailCraft keeps to its smart-card keys.
+
+### 36. The message list's columns: what isn't done yet
+
+- **Impact:** The single-line list's columns can't be put in another order, nor widened from the
+  keyboard, and the two-line list has none, as in Outlook (#345). Mail of a Microsoft 365 account
+  through Graph shows no size. Columns Outlook has beyond the eight (To, Sent, Due date, Mailbox
+  and more) aren't there.
+- **Workaround:** The columns are chosen from the keyboard in **By Date ⏷ › Columns**, and a
+  width can be given with `view.listColumns` (`{"column": "from", "width": 200}`).
+- **Cause:** The columns stand in one order and the headers aren't keyboard stops (the list is
+  one stop, issue #175); widths are dragged with the pointer. Graph's messages don't say their size
+  unless asked for an extended property for each one, which hasn't been tried on a tenant.
+
+### 37. Files written into a message's text (uuencode)
+
+- **Impact:** A file an old mail program or a script wrote into the text itself, between
+  `begin 644 name` and `end` lines (uuencode), isn't listed as an attachment: its lines show as
+  text (found with #260).
+- **Workaround:** Save the message (**File › Save as**, an `.eml` file) and decode it
+  with a uudecode tool.
+- **Cause:** MailCraft reads the files MIME carries (RFC 2045–2049); uuencode came before MIME
+  and has no header to find it by.
+
+### 38. A contact's details: what isn't done yet
+
+- **Impact:** On an Exchange account (EWS or Microsoft 365), a contact's middle name, prefix,
+  suffix, nickname, department, profession, web pages, IM addresses and anniversary aren't read
+  from the server or sent to it: what's typed there stays on this computer until the contact
+  changes on the server (#324). A `.pst` file gives Outlook a contact's name parts and department,
+  but keeps its nickname, profession, IM addresses and anniversary (and web pages past the first)
+  in MailCraft's own text, which MailCraft reads back. A contact's categories, time zone and
+  related people are kept and printed, not edited. Nextcloud gives a vCard 4.0 card as 3.0, so one
+  saved here goes back as 3.0, in Nextcloud's conversion.
+- **Workaround:** Edit those details of an Exchange contact in Outlook or Outlook on the web.
+- **Cause:** Exchange's contacts are read and written field by field, and these fields aren't
+  among them yet (EWS has no prefix field to write). People has no **Categorize** for contacts.
+  MailCraft asks a CardDAV server for its cards without saying which vCard version it wants: a
+  server that holds only 3.0 may refuse one asked for in 4.0 (RFC 6352), which hasn't been tried
+  on each.
+
+### 39. Drawn by the processor: costly frames
+
+- **Impact:** On a Windows PC where DirectX 12 offers no graphics card (no driver from the card's
+  maker, a card too old for DirectX 12, Remote Desktop), Windows' software renderer draws the
+  window, and each frame keeps every core of the processor busy for a tenth of a second or more:
+  moving the pointer over the window or dragging it uses the whole processor, and dragging
+  stutters (#168). An idle window draws a frame every 20 seconds, each costing up to a few
+  seconds of processor time spread over its cores. On Linux and the BSDs, Mesa's software
+  renderer draws it where no graphics card's driver has Vulkan, OpenGL 3.3 or OpenGL ES 3.0
+  (`window/start_again.rs`); how much that costs hasn't been measured.
+- **Workaround:** Install the graphics card maker's driver; `mailcraft.log` names the display
+  drivers Windows has when this happens. Over Remote Desktop, the policy *Use hardware graphics
+  adapters for all Remote Desktop Services sessions* lets the session use the card.
+- **Cause:** The software renderer spreads each frame over all the cores yet gains little from
+  them: a 1600 × 1000 fill takes 164 ms on one core and 76 ms on 32, using 14 times the processor
+  time. egui draws the whole window for each frame, and draws one for every pointer move and
+  window move (storytold/egui's `egui-winit`). Vulkan isn't tried instead: a card with a Vulkan
+  driver has a DirectX 12 one that MailCraft draws with, and on PCs without a graphics card,
+  starting Vulkan (with OpenGL) kept the window from opening (`apps/mailcraft/src/window/graphics.rs`).
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.
@@ -361,6 +518,10 @@ These are outside MailCraft's control, or accepted as they are.
 - **Speed on very large `.pst` files.** Files of tens of GB import a little slower than our
   targets and use up to about 1 GB of memory.
 - **Outlook's rules in `.pst` files.** They aren't imported or exported.
+- **Rules turned off in Outlook, and those it runs only on its computer** (#214). Outlook keeps
+  them in its own copy of the rules, in a form of its own; the Exchange server keeps, and gives
+  MailCraft, only the rules it runs. **Rules** says they aren't listed, and changing the rules
+  there asks first, as it removes that copy.
 - **Linked files on another computer or the web.** `.pst` import and export leave them out.
 - **Repeat rules Outlook can't express.** Export writes such a series as its occurrences, up to
   2,000 of them.

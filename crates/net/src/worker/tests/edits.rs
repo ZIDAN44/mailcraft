@@ -88,3 +88,48 @@ fn a_change_the_cache_cant_take_is_said_and_read_again() {
     s.fail(None, None);
     assert!(s.load_ops("a1").unwrap().is_empty(), "nothing queued that the cache doesn't have");
 }
+
+/// Test failure under load, and what it brought to light: a read mark made as a sync of its
+/// folder went was lost from the cache. The sync read the folder before the mark, wrote it back
+/// with the server's flags after it, and put back the changes queued by then; the mark was made
+/// in the cache first and queued second, so one queued just after that missed both, and the
+/// message showed unread again until the next sync. (A full test run looked at the Inbox every
+/// 300 ms then: the end-to-end test's mark was gone just after it was said made.) Each change
+/// is queued before it's made in the cache now: a sync that writes over it puts it back.
+#[test]
+fn a_mark_made_as_its_folder_syncs_is_kept() {
+    let st = crate::fake::State::new();
+    st.lock().unwrap().add("INBOX", "hello", &[]);
+    let id = "marked-mid-sync";
+    let store = crate::fake::store(id);
+    crate::fakes::fake_dav::looked_for_today(&store, id);
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let account = AccountConfig { smtp: no_smtp(), ..imap_account(id, crate::fake::serve_tcp(&st)) };
+    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    crate::waiting::until_idle(&pool, id);
+    let key = store.load_folder(id, "INBOX").unwrap().messages[0].key.clone();
+    // The Inbox's sync held at its SELECT, the folder read from the cache by then.
+    let (hold, holding) = crate::fake::Hold::on("SELECT \"INBOX\"");
+    st.lock().unwrap().hold_on = Some(hold);
+    pool.submit(Job::SyncFolder { account: id.into(), folder: "INBOX".into() });
+    holding.came();
+    // The mark made, and held between its two writes until the sync is done.
+    let (came, at_mark) = mpsc::channel();
+    let (go, let_go) = mpsc::channel::<()>();
+    let hold_mark = move || {
+        let _ = came.send(());
+        let _ = let_go.recv_timeout(crate::waiting::DEADLINE);
+    };
+    crate::worker::edits::BETWEEN_WRITES.lock().unwrap().push((id.into(), Box::new(hold_mark)));
+    pool.submit(Job::Apply { account: id.into(), op: Op::SetFlag { keys: vec![key.clone()], flag: Flag::Seen, on: true } });
+    assert!(at_mark.recv_timeout(crate::waiting::DEADLINE).is_ok(), "the mark never came between its writes");
+    holding.go(crate::fake::LetGo::Answer);
+    crate::waiting::until_idle(&pool, id);
+    go.send(()).unwrap();
+    // Sent to the server once made: the cache has it by then.
+    eventually("the mark on the server", || st.lock().unwrap().mailbox("INBOX").unwrap().msgs[0].flags.iter().any(|f| f == "\\Seen"));
+    let read = store.load_folder(id, "INBOX").unwrap().find(key.uid).is_some_and(|m| m.flags.seen);
+    assert!(read, "the mark kept in the cache");
+    pool.submit(Job::Remove { account: id.into() });
+}

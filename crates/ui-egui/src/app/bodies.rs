@@ -63,7 +63,7 @@ impl MailApp {
                     *done = Some((n, prepared));
                 }
                 drop(done);
-                ctx.request_repaint();
+                crate::wake(&ctx);
             }
         });
         if let Err(work) = self.services.background(Lane::Reading, Work { run, cancelled: Arc::new(AtomicBool::new(false)), first: false }) {

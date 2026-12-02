@@ -14,8 +14,10 @@ use crate::theme;
 use crate::widgets;
 use crate::{Action, Dialog, UiState};
 
+mod columns;
 mod row;
 
+pub(crate) use columns::{ColumnDrag, Columns};
 use row::{RowOf, message_row};
 
 /// The tops of the list's rows (date headings and messages), worked out again only when the
@@ -25,7 +27,28 @@ use row::{RowOf, message_row};
 pub(crate) struct ListRows {
     key: (u64, u32, u32),
     tops: Vec<f32>,
+    /// The rows shaded when every other message is ([`banded`]).
+    odd: Vec<bool>,
     total: f32,
+}
+
+/// Which rows are at an odd place among the messages under their heading (each heading's first
+/// message is plain), or among all the messages when the headings aren't shown (`headings`).
+fn banded(rows: &[Row], headings: bool) -> Vec<bool> {
+    let mut place = 0usize;
+    rows.iter()
+        .map(|r| match r {
+            Row::Message { .. } => {
+                place += 1;
+                place.is_multiple_of(2)
+            }
+            Row::Header(_) | Row::Group(_) if headings => {
+                place = 0;
+                false
+            }
+            _ => false,
+        })
+        .collect()
 }
 
 /// What a dragged row carries: the selection goes where it's dropped (the row is selected as
@@ -33,6 +56,12 @@ pub(crate) struct ListRows {
 pub struct DragKeys;
 
 const HEADER_H: f32 = 30.0;
+
+/// A date heading's height: a row's in the single-line list (30 against its rows' 28, the list's
+/// lines fell out of step under each heading).
+fn header_height(s: &Session) -> f32 {
+    if s.prefs.single_line { row_height(s) } else { HEADER_H }
+}
 
 fn row_height(s: &Session) -> f32 {
     // One line a message, whatever else is set: no avatar, no second line, no preview.
@@ -67,7 +96,7 @@ fn list_head(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>
     // Cut short where it's too long, the whole of it on hover (issue #200): a search's heading
     // holds its query, and a long one widened the list as far as it goes, then ran past it.
     ui.horizontal(|ui| {
-        ui.add(egui::Label::new(RichText::new(crate::view_title(s)).font(theme::bold(18.0)).color(t.text)).truncate());
+        ui.add(egui::Label::new(RichText::new(crate::view_title(s)).font(theme::semibold(crate::sizes::SUBTITLE)).color(t.text)).truncate());
     });
     ui.add_space(4.0);
     if s.focus_split() {
@@ -77,9 +106,12 @@ fn list_head(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>
     ui.horizontal(|ui| {
         // How the list is arranged, kept at the right (as Outlook's "By Date" above its list):
         // the tabs wrap in what's left, so long words (Dutch, German…) never run into it.
-        let arrange = tf!("By {field} ⏷", field = tl!(s.prefs.arrange.label()));
+        let arrange = tf!("By {field}", field = tl!(s.prefs.arrange.label()));
         let right = if s.search.is_none() {
-            ui.painter().layout_no_wrap(arrange.clone(), egui::TextStyle::Small.resolve(ui.style()), t.dim).size().x + 54.0
+            ui.painter().layout_no_wrap(arrange.clone(), theme::regular(crate::sizes::CAPTION), t.dim).size().x
+                + 26.0
+                + 32.0
+                + 2.0 * ui.spacing().item_spacing.x
         } else {
             0.0
         };
@@ -88,16 +120,12 @@ fn list_head(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>
         // stay on one line: those that don't fit go into a "⋯" menu after the rest (the chosen
         // one always shows), so the head keeps its height however narrow the pane.
         let shown: Vec<ListFilter> = ListFilter::ALL.into_iter().chain((!ListFilter::ALL.contains(&s.filter)).then_some(s.filter)).collect();
-        let font = |on: bool| if on { theme::bold(12.5) } else { theme::regular(12.5) };
+        let font = |on: bool| if on { theme::semibold(crate::sizes::CAPTION) } else { theme::regular(crate::sizes::CAPTION) };
         let pad = ui.spacing().button_padding.x * 2.0;
         let gap = ui.spacing().item_spacing.x;
         let width = |f: ListFilter| ui.painter().layout_no_wrap(tl!(f.label()).to_string(), font(s.filter == f), t.dim).size().x + pad;
-        let scope = s.search.as_ref().filter(|_| s.open_search_folder_name().is_none());
-        let scope_w = scope.map_or(0.0, |(_, current)| {
-            let label = format!("{} ▾", crate::scope_label(*current));
-            ui.painter().layout_no_wrap(label, egui::TextStyle::Small.resolve(ui.style()), t.dim).size().x + pad + 8.0 + gap
-        });
-        let (kept, hidden) = fit_tabs(&shown, s.filter, width, left_w - scope_w, gap);
+        // (Where a search looks is the search box's: here too, it was said twice.)
+        let (kept, hidden) = fit_tabs(&shown, s.filter, width, left_w, gap);
         ui.allocate_ui_with_layout(vec2(left_w, 22.0), crate::bidi::row_from_start(egui::Align::Center), |ui| {
             for f in kept {
                 let on = s.filter == f;
@@ -124,32 +152,14 @@ fn list_head(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>
                     }
                 });
             }
-            // A Search Folder always looks everywhere: no scope to pick.
-            if let Some((q, current)) = scope {
-                ui.add_space(8.0);
-                ui.menu_button(RichText::new(format!("{} ▾", crate::scope_label(*current))).small(), |ui| {
-                    for scope in SearchScope::ALL {
-                        if ui.selectable_label(scope == *current, crate::scope_label(scope)).clicked() {
-                            acts.push(Action::Run("search.run", json!({"query": q, "scope": scope.code()})));
-                            ui.close();
-                        }
-                    }
-                })
-                .response
-                .on_hover_text(tl!("Look in"));
-            }
         });
         if s.search.is_none() {
             ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
-                let rev = s.prefs.reverse_sort;
-                if ui
-                    .add(egui::Button::new(RichText::new(if rev { "↓" } else { "↑" }).color(t.dim)).frame_when_inactive(false))
-                    .on_hover_text(tl!("Reverse sort"))
-                    .clicked()
-                {
+                // The sort's way as the app's own icon (a bare "↑" before).
+                if widgets::icon_action(ui, Icon::Sort, "Reverse sort", t).clicked() {
                     acts.push(Action::Run("view.reverseSort", json!({})));
                 }
-                let r = ui.add(egui::Button::new(RichText::new(arrange).color(t.dim).small()).frame_when_inactive(false));
+                let r = widgets::dropdown_label(ui, &arrange, t);
                 egui::Popup::menu(&r).show(|ui| arrange_menu(ui, s, acts));
             });
         }
@@ -163,7 +173,8 @@ fn focus_tabs(s: &Session, t: &theme::Tokens, ui: &mut Ui, size: f32, others: [b
     for other in others {
         let label = if other { "Other" } else { "Focused" };
         let on = s.focus_other == other;
-        let text = RichText::new(tl!(label)).color(if on { t.text } else { t.dim }).font(if on { theme::bold(size) } else { theme::regular(size) });
+        let text =
+            RichText::new(tl!(label)).color(if on { t.text } else { t.dim }).font(if on { theme::semibold(size) } else { theme::regular(size) });
         let r = ui.add(egui::Button::new(text).frame_when_inactive(false));
         if on {
             ui.painter().line_segment(
@@ -182,34 +193,16 @@ fn focus_tabs(s: &Session, t: &theme::Tokens, ui: &mut Ui, size: f32, others: [b
 fn list_head_line(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     ui.horizontal(|ui| {
         ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
+            // (Where a search looks is the search box's.)
             if s.search.is_none() {
-                let rev = s.prefs.reverse_sort;
-                if ui
-                    .add(egui::Button::new(RichText::new(if rev { "↓" } else { "↑" }).color(t.dim)).frame_when_inactive(false))
-                    .on_hover_text(tl!("Reverse sort"))
-                    .clicked()
-                {
+                if widgets::icon_action(ui, Icon::Sort, "Reverse sort", t).clicked() {
                     acts.push(Action::Run("view.reverseSort", json!({})));
                 }
-                let arrange = tf!("By {field} ⏷", field = tl!(s.prefs.arrange.label()));
-                let r = ui.add(egui::Button::new(RichText::new(arrange).color(t.dim).small()).frame_when_inactive(false));
+                let arrange = tf!("By {field}", field = tl!(s.prefs.arrange.label()));
+                let r = widgets::dropdown_label(ui, &arrange, t);
                 egui::Popup::menu(&r).show(|ui| arrange_menu(ui, s, acts));
-            } else if let Some((q, current)) = s.search.as_ref().filter(|_| s.open_search_folder_name().is_none()) {
-                ui.menu_button(RichText::new(format!("{} ▾", crate::scope_label(*current))).small(), |ui| {
-                    for scope in SearchScope::ALL {
-                        if ui.selectable_label(scope == *current, crate::scope_label(scope)).clicked() {
-                            acts.push(Action::Run("search.run", json!({"query": q, "scope": scope.code()})));
-                            ui.close();
-                        }
-                    }
-                })
-                .response
-                .on_hover_text(tl!("Look in"));
             }
-            // A filter chosen stands out, as its tab's underline does.
-            let chosen = s.filter != ListFilter::All;
-            let text = RichText::new(format!("{} ⏷", tl!(s.filter.label()))).color(if chosen { t.accent } else { t.dim }).small();
-            let r = ui.add(egui::Button::new(text).frame_when_inactive(false));
+            let r = widgets::dropdown_label(ui, tl!(s.filter.label()), t);
             crate::widgets::named(ui, &r, tl!("Filter"), true, None);
             egui::Popup::menu(&r).show(|ui| {
                 for f in ListFilter::ALL.into_iter().chain((!ListFilter::ALL.contains(&s.filter)).then_some(s.filter)) {
@@ -225,7 +218,7 @@ fn list_head_line(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Ac
             }
             // The name has what's left, cut short where it's too long.
             ui.with_layout(crate::bidi::row_from_start(egui::Align::Center), |ui| {
-                ui.add(egui::Label::new(RichText::new(crate::view_title(s)).font(theme::bold(13.5)).color(t.text)).truncate());
+                ui.add(egui::Label::new(RichText::new(crate::view_title(s)).font(theme::semibold(crate::sizes::BODY)).color(t.text)).truncate());
             });
         });
     });
@@ -312,59 +305,80 @@ fn search_status(s: &Session, t: &theme::Tokens, ui: &mut Ui) {
     });
 }
 
-/// A heading of the list as drawn: its text shown, its text as the list names it (English for a
-/// fixed one), and when folded, how much mail it hides (and how much of that is unread).
-struct Heading<'a> {
-    shown: &'a str,
-    heading: &'a str,
-    folded: Option<(usize, usize)>,
+/// A heading of a list as drawn: its text shown, its text as the list names it (English for a
+/// fixed one), whether it's folded, how much it holds (and how much of that is unread) when
+/// that's said, and what a click on it does, said on hover (while shown, while folded).
+pub(crate) struct Heading<'a> {
+    pub(crate) shown: &'a str,
+    pub(crate) heading: &'a str,
+    pub(crate) folded: bool,
+    pub(crate) count: Option<(usize, usize)>,
+    pub(crate) tips: (&'static str, &'static str),
 }
 
-/// A heading of the list (a date, a sender…), as Outlook's groups (issue #189): an arrow at its
-/// start, down while its mail shows; a click folds it away, the arrow then pointing along the
-/// text and the heading saying how much it hides; clicked again, it shows. Its menu folds or
-/// shows every heading.
-fn group_heading(t: &crate::theme::Tokens, ui: &mut Ui, r: Rect, h: Heading<'_>, acts: &mut Vec<Action>) {
-    let Heading { shown, heading, folded } = h;
+/// What a heading's click or menu asks: it folded (or shown, false), or every heading.
+pub(crate) enum Fold {
+    This(bool),
+    All(bool),
+}
+
+/// A heading of a list (a date, a sender…; the task list's, issue #325), as Outlook's groups
+/// (issue #189): an arrow at its start, down while what's under it shows; a click folds it
+/// away, the arrow then pointing along the text and the heading saying how much it hides;
+/// clicked again, it shows. Its menu folds or shows every heading. `fold` is the command each
+/// asks for.
+pub(crate) fn group_heading(t: &crate::theme::Tokens, ui: &mut Ui, r: Rect, h: Heading<'_>, fold: impl Fn(Fold) -> Action, acts: &mut Vec<Action>) {
+    let Heading { shown, heading, folded, count, tips } = h;
     let resp = ui.interact(r, ui.scope_id().with(("list-heading", heading)), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(r, 0.0, t.hover_row);
     }
     let m = crate::bidi::Mirror::new(r);
     let arrow = Rect::from_center_size(m.pos(r.left_bottom() + vec2(19.0, -14.0)), vec2(10.0, 10.0));
-    icons::paint(ui.painter(), arrow, if folded.is_some() { m.closed() } else { Icon::ChevronDown }, t.dim);
-    let text = ui.painter().text(m.pos(r.left_bottom() + vec2(30.0, -8.0)), m.align(egui::Align2::LEFT_BOTTOM), shown, theme::bold(12.5), t.dim);
-    let name = match folded {
+    icons::paint(ui.painter(), arrow, if folded { m.closed() } else { Icon::ChevronDown }, t.dim);
+    let text = ui.painter().text(
+        m.pos(r.left_bottom() + vec2(30.0, -8.0)),
+        m.align(egui::Align2::LEFT_BOTTOM),
+        shown,
+        theme::semibold(crate::sizes::CAPTION),
+        t.dim,
+    );
+    let name = match count {
         Some((count, unread)) => {
-            // How much it hides, in the accent when some of it is unread.
+            // How much it holds, in the accent when some of it is unread.
             let at = if m.on() { text.min.x - 6.0 } else { text.max.x + 6.0 };
             let colour = if unread > 0 { t.accent } else { t.faint };
-            ui.painter().text(pos2(at, text.max.y), m.align(egui::Align2::LEFT_BOTTOM), format!("({count})"), theme::regular(12.0), colour);
-            tf!("{heading} ({count}), folded", heading = shown, count = count)
+            ui.painter().text(
+                pos2(at, text.max.y),
+                m.align(egui::Align2::LEFT_BOTTOM),
+                format!("({count})"),
+                theme::regular(crate::sizes::CAPTION),
+                colour,
+            );
+            if folded { tf!("{heading} ({count}), folded", heading = shown, count = count) } else { format!("{shown} ({count})") }
         }
         None => shown.to_string(),
     };
     crate::widgets::named(ui, &resp, &name, true, None);
-    let fold = |acts: &mut Vec<Action>, folded: bool| acts.push(Action::Run("list.foldGroup", json!({"heading": heading, "folded": folded})));
     resp.context_menu(|ui| {
-        let (label, to) = if folded.is_some() { ("Expand this group", false) } else { ("Collapse this group", true) };
+        let (label, to) = if folded { ("Expand this group", false) } else { ("Collapse this group", true) };
         if ui.button(tl!(label)).clicked() {
-            fold(acts, to);
+            acts.push(fold(Fold::This(to)));
             ui.close();
         }
         ui.separator();
         if ui.button(tl!("Collapse all groups")).clicked() {
-            acts.push(Action::Run("list.collapseAll", json!({})));
+            acts.push(fold(Fold::All(true)));
             ui.close();
         }
         if ui.button(tl!("Expand all groups")).clicked() {
-            acts.push(Action::Run("list.expandAll", json!({})));
+            acts.push(fold(Fold::All(false)));
             ui.close();
         }
     });
-    let tip = if folded.is_some() { tl!("Show this group's mail") } else { tl!("Hide this group's mail") };
+    let tip = if folded { tl!(tips.1) } else { tl!(tips.0) };
     if resp.on_hover_text(tip).clicked() {
-        fold(acts, folded.is_none());
+        acts.push(fold(Fold::This(!folded)));
     }
 }
 
@@ -373,11 +387,15 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
     let t = st.tokens;
     let sep = ui.available_rect_before_wrap();
     ui.painter().line_segment([sep.left_top(), sep.right_top()], egui::Stroke::new(1.0, t.border));
+    let sent_view = matches!(s.view_role(), Some(FolderRole::Sent | FolderRole::Drafts)) || s.view == mailcraft_engine::View::Outbox;
+    // The single-line list's columns, named over its rows (issue #345).
+    let cols = s.prefs.single_line.then(|| columns::header(s, st, ui, sent_view, acts));
+    let cols = cols.as_ref();
 
     let mh = row_height(s);
     let rows = s.rows();
     // Not shown in groups: the headings take no room and aren't drawn.
-    let header_h = if s.prefs.groups { HEADER_H } else { 0.0 };
+    let header_h = if s.prefs.groups { header_height(s) } else { 0.0 };
     let key = (s.nav_structure(), mh.to_bits(), header_h.to_bits());
     if st.list_rows.as_ref().is_none_or(|c| c.key != key || c.tops.len() != rows.len()) {
         let mut tops = Vec::with_capacity(rows.len());
@@ -391,10 +409,10 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
                 Row::Message { .. } => mh,
             };
         }
-        st.list_rows = Some(ListRows { key, tops, total: y });
+        st.list_rows = Some(ListRows { key, tops, odd: banded(rows, s.prefs.groups), total: y });
     }
     let Some(cached) = st.list_rows.take() else { return };
-    let ListRows { tops, total, .. } = &cached;
+    let ListRows { tops, odd, total, .. } = &cached;
     let (tops, total) = (tops.as_slice(), *total);
     if rows.is_empty() {
         ui.vertical_centered(|ui| {
@@ -427,7 +445,6 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
     } else {
         None
     };
-    let sent_view = matches!(s.view_role(), Some(FolderRole::Sent | FolderRole::Drafts)) || s.view == mailcraft_engine::View::Outbox;
 
     // After the last message: more on the server, or searching it (issue #4).
     let has_footer = s.more_on_server().is_some() || s.search.is_some();
@@ -481,8 +498,20 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
                         Some(Row::Folded { count, unread }) => Some((*count, *unread)),
                         _ => None,
                     };
-                    let r = Rect::from_min_size(origin + vec2(0.0, top), vec2(width, HEADER_H));
-                    group_heading(&t, ui, r, Heading { shown: &shown, heading: &heading, folded }, acts);
+                    let r = Rect::from_min_size(origin + vec2(0.0, top), vec2(width, header_h));
+                    let h = Heading {
+                        shown: &shown,
+                        heading: &heading,
+                        folded: folded.is_some(),
+                        count: folded,
+                        tips: ("Hide this group's mail", "Show this group's mail"),
+                    };
+                    let fold = |f: Fold| match f {
+                        Fold::This(to) => Action::Run("list.foldGroup", json!({"heading": heading, "folded": to})),
+                        Fold::All(true) => Action::Run("list.collapseAll", json!({})),
+                        Fold::All(false) => Action::Run("list.expandAll", json!({})),
+                    };
+                    group_heading(&t, ui, r, h, fold, acts);
                 }
                 Row::Message { index, count, unread } => {
                     let Some(m) = s.list.get(*index) else { continue };
@@ -497,6 +526,9 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
                         drafting,
                         several_folders,
                         tab_stop: tab_stop == Some(&m.key),
+                        cols,
+                        // By its place under its heading, so a row keeps its shade as the list scrolls.
+                        shaded: s.prefs.striped_list && odd.get(i).copied().unwrap_or(false),
                     };
                     let resp = message_row(s, &t, ui, of, acts);
                     if tab_stop == Some(&m.key) {
@@ -609,6 +641,11 @@ pub(crate) fn arrange_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
         acts.push(Action::Run("view.groups", json!({})));
         ui.close();
     }
+    // The single-line list's columns (issue #345), as its header's right-click has them: here
+    // too, for the keyboard.
+    if s.prefs.single_line {
+        ui.menu_button(tl!("Columns"), |ui| columns::columns_menu(ui, s, acts));
+    }
     // Every heading folded away, or shown (issue #189): a folder's list in groups.
     let foldable = s.prefs.groups && s.search.is_none();
     for (label, cmd) in [("Collapse all groups", "list.collapseAll"), ("Expand all groups", "list.expandAll")] {
@@ -622,6 +659,17 @@ pub(crate) fn arrange_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every other message shaded (#351): the first under each heading is plain, so a heading
+    /// doesn't put two plain or two shaded messages together; without headings shown, the
+    /// messages alternate straight through.
+    #[test]
+    fn each_headings_first_message_is_plain() {
+        let m = || Row::Message { index: 0, count: 1, unread: 0 };
+        let rows = [Row::Header("Today"), m(), Row::Header("Yesterday"), m(), m(), Row::Header("Older"), Row::Folded { count: 2, unread: 0 }];
+        assert_eq!(banded(&rows, true), [false, false, false, false, true, false, false]);
+        assert_eq!(banded(&rows, false), [false, false, false, true, false, false, false]);
+    }
 
     /// The owner's report: in a narrow list "Has files", then "Flagged", wrapped onto a second
     /// line. Those that don't fit go into the "⋯" menu instead, in order; the chosen one stays.

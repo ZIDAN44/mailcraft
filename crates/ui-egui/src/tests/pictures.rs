@@ -5,6 +5,7 @@ use super::*;
 use crate::rich_edit::{FIT_WIDTH, own_size};
 
 mod bodies;
+mod contact;
 mod videos;
 
 fn pointer(ctx: &egui::Context, a: &mut MailApp, events: Vec<Event>) {
@@ -655,4 +656,29 @@ fn the_lanes_are_tended_while_pictures_are_made_on_them() {
     let after = tended.load(Ordering::Relaxed);
     pump(&ctx, &mut a, WINDOW, 3, |_| false);
     assert_eq!(tended.load(Ordering::Relaxed), after, "nothing on the lane: left alone");
+}
+
+/// A 4 by 2 JPEG whose camera says to turn it a quarter clockwise to see it (EXIF orientation 6,
+/// as a phone stores a photo taken upright): an EXIF block put in after the file's start.
+fn sideways_jpeg() -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(4, 2, image::Rgb([200, 100, 50])).write_to(&mut out, image::ImageFormat::Jpeg).unwrap();
+    let jpeg = out.into_inner();
+    // TIFF, little-endian: one entry, Orientation (0x0112), a SHORT of 6.
+    let mut exif = b"Exif\0\0II\x2a\0\x08\0\0\0\x01\0".to_vec();
+    exif.extend_from_slice(&[0x12, 0x01, 0x03, 0, 0x01, 0, 0, 0, 0x06, 0, 0, 0, 0, 0, 0, 0]);
+    let len = u16::try_from(exif.len() + 2).unwrap().to_be_bytes();
+    let mut file = jpeg[..2].to_vec();
+    file.extend_from_slice(&[0xFF, 0xE1, len[0], len[1]]);
+    file.extend_from_slice(&exif);
+    file.extend_from_slice(&jpeg[2..]);
+    file
+}
+
+/// A phone's photo, stored on its side with the way up said, shows upright in a message
+/// (DesignCraft's 074033b9).
+#[test]
+fn a_photo_stored_on_its_side_shows_upright() {
+    let (image, _) = crate::reading::decode_pixels(&sideways_jpeg(), 512, 4096).unwrap();
+    assert_eq!(image.size, [2, 4]);
 }

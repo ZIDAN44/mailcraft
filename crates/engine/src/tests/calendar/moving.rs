@@ -114,3 +114,51 @@ fn what_cant_be_moved_says_why() {
     // A task due that day isn't an event to move.
     assert!(!s.movable(&crate::AgendaItem { task: true, ..item.clone() }));
 }
+
+/// Issue #318: an event's start or end moved alone, as its edge is dragged: made longer or
+/// shorter, its start kept before its end; one occurrence of a series on its own; a meeting's
+/// guests told.
+#[test]
+fn an_events_start_or_end_moves_alone() {
+    let mut s = sample_session("move-edges");
+    let uid = made(&mut s, json!({"summary": "Colour grade", "start": "2026-10-21T10:15", "end": "2026-10-21T11:45"}));
+    let (start, end) = when(&s, &uid);
+    s.run("event.move", &json!({"uid": uid, "by": 1800, "edge": "end"})).unwrap();
+    assert_eq!(when(&s, &uid), (start, end + 1800), "half an hour longer");
+    s.run("event.move", &json!({"uid": uid, "by": -900, "edge": "start"})).unwrap();
+    assert_eq!(when(&s, &uid), (start - 900, end + 1800), "a quarter of an hour sooner");
+    s.run("event.move", &json!({"uid": uid, "by": 3600, "edge": "start"})).unwrap();
+    assert_eq!(when(&s, &uid), (start + 2700, end + 1800), "shorter at its start");
+    let length = end + 1800 - (start + 2700);
+    for bad in [
+        json!({"uid": uid, "by": length, "edge": "start"}),
+        json!({"uid": uid, "by": -length, "edge": "end"}),
+        json!({"uid": uid, "by": -86_400, "edge": "end"}),
+        json!({"uid": uid, "by": 900, "edge": "middle"}),
+        json!({"uid": uid, "by": 900, "edge": 3}),
+    ] {
+        assert!(s.run("event.move", &bad).is_err(), "{bad}");
+    }
+    assert_eq!(when(&s, &uid), (start + 2700, end + 1800), "as it was");
+
+    // An all-day one a day longer, not an hour.
+    let festival = made(&mut s, json!({"summary": "Festival", "start": "2026-10-21", "end": "2026-10-22", "allDay": true}));
+    let (f0, f1) = when(&s, &festival);
+    assert!(s.run("event.move", &json!({"uid": festival, "by": 3600, "edge": "end"})).is_err());
+    s.run("event.move", &json!({"uid": festival, "by": 86_400, "edge": "end"})).unwrap();
+    assert_eq!(when(&s, &festival), (f0, f1 + 86_400));
+
+    // One occurrence of a series, alone; the series as a whole isn't.
+    let weekly = made(&mut s, json!({"summary": "Stand-up", "start": "2026-10-21T09:00", "end": "2026-10-21T09:30", "repeat": "weekly"}));
+    let (w0, w1) = when(&s, &weekly);
+    let week = 7 * 86_400;
+    assert!(s.run("event.move", &json!({"uid": weekly, "by": 900, "edge": "end"})).is_err(), "the series");
+    s.run("event.move", &json!({"uid": weekly, "occurrence": w0 + week, "by": 900, "edge": "end"})).unwrap();
+    let shown: Vec<(i64, i64)> = s.agenda(w0, w0 + 3 * week).into_iter().filter(|i| i.uid == weekly).map(|i| (i.start, i.end)).collect();
+    assert_eq!(shown, [(w0, w1), (w0 + week, w1 + week + 900), (w0 + 2 * week, w1 + 2 * week)]);
+
+    // A meeting the user organizes: its guests told.
+    let meeting = made(&mut s, json!({"summary": "Trailer cut", "start": "2026-10-22T15:00", "attendees": "Zoe Park <zoe@studio.example>"}));
+    s.run("event.move", &json!({"uid": meeting, "by": 1800, "edge": "end"})).unwrap();
+    assert_eq!(invitations(&s, "Trailer cut"), 2, "the guests are told");
+}

@@ -164,7 +164,6 @@
 	Copy {n} messages	复制 {n} 封邮件
 	Move “{folder}” to	将“{folder}”移动到
 	Name	名称
-	Names <addresses>, separated by ; or ,	姓名 <地址>，用 ; 或 , 分隔
 	New category	新建类别
 	New category…	新建类别…
 	New folder	新建文件夹
@@ -190,7 +189,7 @@
 	Older	更早
 	On / off	开 / 关
 	Open	打开
-	Open as a PDF to print	以 PDF 打开以便打印
+	Print, or open as a PDF to print from the viewer	打印，或以 PDF 打开以便从查看器打印
 	Open in {app}	在 {app} 中打开
 	Open it in the Craft app for this kind of file	在适用于此类文件的 Craft 应用中打开
 	Open with the system's app	用系统应用打开
@@ -280,7 +279,6 @@
 	Sep	9月
 	Server settings	服务器设置
 	Servers: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})	服务器: {imap} (IMAP {imap_port})，{smtp} (SMTP {smtp_port})
-	Settings found: {source}	已找到设置: {source}
 	Show a desktop notification when new mail arrives	收到新邮件时显示桌面通知
 	Keep MailCraft running when its window is closed	关闭窗口后让 MailCraft 继续运行
 	Start MailCraft in the notification area	在通知区域启动 MailCraft
@@ -313,18 +311,23 @@
 	Subject contains	主题包含
 	Sun	周日
 	Sunday	星期日
-	Switch to dark mode	切换到深色模式
-	Switch to light mode	切换到浅色模式
+
+# A weekday's letter over a small month's days, where it isn't the first of its short name.
+letter	Mon	一
+letter	Tue	二
+letter	Wed	三
+letter	Thu	四
+letter	Fri	五
+letter	Sat	六
+letter	Sun	日
 	System	系统
 	Text	文本
 	Text or address	文本或地址
 	The PDF couldn't be opened: {error}	无法打开 PDF: {error}
-	The folder and everything in it will be moved to Deleted Items.	文件夹及其所有内容将移动到“已删除邮件”。
 	The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.	文件夹、其子文件夹及其中的所有邮件将被永久删除。此操作无法撤消。
 	The link couldn't be opened: {error}	无法打开链接: {error}
 	The sign-in page couldn't be opened: {error}	无法打开登录页面: {error}
 	Theme	主题
-	Then	则
 	These {n} messages will be deleted for good. This can't be undone.	这 {n} 封邮件将被永久删除。此操作无法撤消。
 	This folder	此文件夹
 	This message couldn't be downloaded: {error}	无法下载此邮件: {error}
@@ -360,7 +363,6 @@
 	Wed	周三
 	Wednesday	星期三
 	Welcome to MailCraft	欢迎使用 MailCraft
-	When mail	当邮件
 	Without encryption your password travels in the clear. Use only for local test servers.	不加密时，你的密码会以明文传输。仅用于本地测试服务器。
 	Work	工作
 	Write your message…	撰写邮件…
@@ -405,9 +407,12 @@
 	Checking with the server…	正在向服务器查询…
 	Compact list	紧凑列表
 	Single-line list	单行列表
+	Show category names in the list	在列表中显示类别名称
+	Tint messages in their category's colour	用类别颜色为邮件着色
+	The first category's, when a message has several	邮件有多个类别时，使用第一个类别的颜色
+	Shade every other message	隔行为邮件添加底色
 	One line a message: the sender, the subject and the time	每封邮件一行：发件人、主题和时间
 	Don't send automatic replies	不发送自动答复
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	开启期间，每位发件人每天收到一次答复。答复保存在邮件服务器上，因此即使这台电脑关机也能工作。
 	Empty	清空
 	Empty Deleted Items…	清空已删除邮件…
 	Empty Junk Email…	清空垃圾邮件…
@@ -433,7 +438,6 @@
 	On from {from}	从 {from} 起开启
 	On from {from} until {until}	从 {from} 到 {until} 开启
 	On until {until}	开启至 {until}
-	Only between these days	仅在这些日期之间
 	Pictures from the web load only when you ask. These senders' pictures always load:	来自网络的图片只在你要求时加载。这些发件人的图片始终加载:
 	Privacy	隐私
 	Reading	阅读
@@ -576,20 +580,17 @@ month	May	5月
 	Center (Ctrl+E)	居中 (Ctrl+E)
 	Align right (Ctrl+R)	右对齐 (Ctrl+R)
 	Clear all formatting (Ctrl+Space)	清除所有格式 (Ctrl+空格)
-	Address Book	通讯簿
 	Ctrl+Shift+B	Ctrl+Shift+B
-	Attach File	附加文件
 	Ctrl+K	Ctrl+K
 	Pictures	图片
 	Address	地址
 	Insert	插入
 	Remove link	删除链接
-	Select Names	选择姓名
+	Select names	选择姓名
 	Search	搜索
 	Name or address	姓名或地址
 	All addresses	所有地址
 	Contacts	联系人
-	Email Address	电子邮件地址
 	No one found.	未找到任何人。
 	To ->	收件人 ->
 	Cc ->	抄送 ->
@@ -618,6 +619,7 @@ month	May	5月
 	POP and SMTP	POP 和 SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	服务器：{pop} (POP {pop_port})，{smtp} (SMTP {smtp_port})
 	Fonts	字体
+	Spelling dictionaries	拼写词典
 	Data files	数据文件
 	Open folder	打开文件夹
 	Move…	移动…
@@ -639,7 +641,7 @@ month	May	5月
 	Kept until deleted from Deleted Items	保留到从“已删除邮件”中删除为止
 	Kept for good	一直保留
 	Arrange by: {field}	排列方式：{field}
-	By {field} ⏷	按{field} ⏷
+	By {field}	按{field}
 	Reverse sort	反向排序
 	Show in groups	按组显示
 	Size	大小
@@ -676,8 +678,7 @@ month	May	5月
 	Folder pane	文件夹窗格
 	Minimize the folder pane	最小化文件夹窗格
 	Show the folder pane	显示文件夹窗格
-	Save As	另存为
-	Save Attachments	保存附件
+	Save attachments	保存附件
 	Exit	退出
 	High importance	重要性 - 高
 	Low importance	重要性 - 低
@@ -690,17 +691,14 @@ month	May	5月
 	Run it now on the mail already in the Inbox	立即对收件箱中已有的邮件运行
 	Run on the mail already in the Inbox	对收件箱中已有的邮件运行
 	More options	更多选项
-	Save As…	另存为…
-	Save All Attachments…	保存所有附件…
+	Save all attachments…	保存所有附件…
 	This picture can't be shown.	无法显示此图片。
-	Close Search	关闭搜索
+	Close search	关闭搜索
 	Look in	搜索范围
 	Account	帐户
 	Account settings…	帐户设置…
 	Delete all…	全部删除…
 	Delete all	全部删除
-	Delete everything in “{folder}”?	删除“{folder}”中的所有内容?
-	Every message in it will be moved to Deleted Items.	其中的所有邮件都将移到“已删除邮件”。
 	Find related	查找相关
 	Messages in this conversation	此对话中的邮件
 	Messages from sender	来自发件人的邮件
@@ -711,7 +709,7 @@ month	May	5月
 	Messages	邮件
 	Open file location	打开文件位置
 	Properties…	属性…
-	{folder} Properties	{folder} 属性
+	{folder} properties	{folder} 属性
 	Size on this computer	在此电脑上的大小
 	Quick print	快速打印
 	Always move to Focused	始终移到“重点”
@@ -721,12 +719,6 @@ month	May	5月
 	Mark complete	标记为完成
 	Clear flag	清除标志
 	This week	本周
-	Follow up.	后续处理。
-	Follow up. Due today.	后续处理。今天到期。
-	Follow up. Due {date}.	后续处理。{date} 到期。
-	Follow up. Overdue: it was due {date}.	后续处理。已过期:原定 {date} 到期。
-	Completed.	已完成。
-	Completed on {date}.	已于 {date} 完成。
 	This message was sent with high importance.	此邮件以高重要性发送。
 	This message was sent with low importance.	此邮件以低重要性发送。
 	Delay delivery	延迟传递
@@ -831,7 +823,6 @@ month	May	5月
 	A message opened in its own window (double-click) is always marked as read.	在单独窗口中打开的邮件（双击）总是标为已读。
 	Mark messages as read in the reading pane	在阅读窗格中将邮件标为已读
 	When I choose another message	当我选择其他邮件时
-	When it's shown, after	显示后，经过
 	seconds	秒
 	Arrange by	排列方式
 	Last changed	最近更改
@@ -848,8 +839,6 @@ month	May	5月
 	Shown: click to hide it	已显示：单击以隐藏
 	Side by side	并排
 	Mail kept on this computer	保存在此电脑上的邮件
-	Of each folder, keep	每个文件夹保留
-	Download in full for reading offline	完整下载以便脱机阅读
 	New mail always comes in. Older mail past these stays on the server; the rest of each message is downloaded when it's opened.	新邮件总会收到。更早的邮件留在服务器上；每封邮件的其余部分在打开时下载。
 	the newest 1,000	最新 1,000 封
 	the newest 40	最新 40 封
@@ -983,9 +972,6 @@ month	May	5月
 	Sign in with	登录方式
 	NTLM (Secure Password Authentication)	NTLM（安全密码身份验证）
 	No sign-in	不登录
-	Its user name	其用户名
-	Its password	其密码
-	Password (unchanged when empty)	密码（留空则不变）
 	There's no folder to put the attachment in for another app	没有文件夹可存放要交给其他应用的附件
 	Check for updates	检查更新
 	Checking…	正在检查…
@@ -1031,12 +1017,12 @@ month	May	5月
 	1 week	1 周
 	{n} weeks	{n} 周
 	0 minutes before start	开始前 0 分钟
-	1 Reminder	1 个提醒
-	{n} Reminders	{n} 个提醒
+	1 reminder	1 个提醒
+	{n} reminders	{n} 个提醒
 	Click Snooze to be reminded again in:	单击“暂停提醒”，在以下时间后再次提醒:
 	Dismiss	关闭
-	Dismiss All	全部关闭
-	Open Item	打开项目
+	Dismiss all	全部关闭
+	Open item	打开项目
 	Overdue	已过期
 	Now	现在
 	In {n} minutes	{n} 分钟后
@@ -1107,10 +1093,10 @@ month	May	5月
 	Also being written:	其他正在撰写的邮件:
 	Play animations	播放动画
 	Hovers, selections and panes ease into place; off, everything changes at once	悬停、选择和窗格平滑过渡；关闭后一切立即变化
-	Current Folder	当前文件夹
+	Current folder	当前文件夹
 	Subfolders	子文件夹
-	Current Mailbox	当前邮箱
-	All Mailboxes	所有邮箱
+	Current mailbox	当前邮箱
+	All mailboxes	所有邮箱
 	Recent searches	最近的搜索
 	Clear recent searches	清除最近的搜索
 	Advanced search	高级搜索
@@ -1227,9 +1213,7 @@ month	May	5月
 	Import the .p12 or .pfx file your certificate came in, or use one on a smart card.	导入证书附带的 .p12 或 .pfx 文件，或使用智能卡上的证书。
 	Look in the Keychain	在钥匙串中查找
 	Looking…	正在查找…
-	The card's PIN	卡的 PIN 码
 	The key stays on the card; its PIN is kept in the system's keychain.	密钥留在卡上；PIN 码保存在系统钥匙串中。
-	The module your card came with (OpenSC's reads most cards):	卡附带的模块（OpenSC 的模块能读取大多数卡）：
 	Use	使用
 	no certificate with its key was found	未找到带有密钥的证书
 	the PIN is wrong, or the card is locked	PIN 码错误，或卡已被锁定
@@ -1253,7 +1237,6 @@ month	May	5月
 	Use one from Windows…	使用 Windows 中的…
 	Use one from the Keychain…	使用钥匙串中的…
 	the certificate is in another computer's certificate store	该证书在另一台电脑的证书存储中
-	Or use one this computer has	或使用这台电脑上已有的证书
 	On a smart card, or kept by the system: the key stays where it is.	在智能卡上，或由系统保管：密钥保留在原处。
 	Windows can't agree a key with this EC key (its provider may keep it for signing only)	Windows 无法用此 EC 密钥协商密钥（其提供程序可能仅将其用于签名）
 	the card has few PIN tries left, so MailCraft won't try it: give its PIN again (File › Info › Security › Use a smart card…)	这张卡剩余的 PIN 尝试次数不多，所以 MailCraft 不会尝试：请再次输入 PIN（文件 › 信息 › 安全 › 使用智能卡…）
@@ -1302,7 +1285,6 @@ month	May	5月
 	Looked for when the account syncs	账户同步时查找
 	MailCraft looks for your calendars and contacts on your mail provider's server. If it can't find them, give the addresses from your provider's help pages; leave one empty to keep looking for it.	MailCraft 会在邮件服务商的服务器上查找你的日历和联系人。如果找不到，请填写服务商帮助页面中的地址；留空的项目会继续自动查找。
 	No calendars were found at the address given: check it, and its sign-in	在填写的地址上没有找到日历：请检查地址和登录信息
-	Password (kept: type to change it)	密码（已保存：输入以更改）
 	Some providers want an app password for calendars: make one in your account's settings there.	部分服务商要求日历使用应用专用密码：请在其账户设置中创建。
 	The calendar server has its own user name and password	日历服务器有自己的用户名和密码
 	Your provider's calendar server wasn't found: give its address	没有找到服务商的日历服务器：请填写其地址
@@ -1323,8 +1305,7 @@ month	May	5月
 	Appearance	外观
 	Expand	展开
 	Collapse	折叠
-	Sent To	发送给
-	Has Attachments	有附件
+	Sent to	发送给
 	To:	收件人:
 	Cc:	抄送:
 	Accent colour	强调色
@@ -1337,7 +1318,6 @@ month	May	5月
 	Only if your organisation's server refuses MailCraft: the name of a mail program it lets in.	仅当组织的服务器拒绝 MailCraft 时填写：它允许的邮件程序的名称。
 	Only letters, digits, spaces and punctuation, up to 256 characters.	只能包含字母、数字、空格和标点，最多 256 个字符。
 	Orange	橙色
-	Plain top bar	简洁顶部栏
 	Minimize	最小化
 	Maximize	最大化
 	Restore	还原
@@ -1353,6 +1333,9 @@ month	May	5月
 	The top bar in the panes' colours instead of the accent colour	顶部栏使用窗格的颜色而不是强调色
 	Type a name to search your organisation's directory.	输入姓名以搜索组织目录。
 	User-Agent (optional)	User-Agent（可选）
+	Root folder path (optional)	根文件夹路径（可选）
+	Left empty: found by itself	留空：自动查找
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	仅当你的文件夹显示在收件箱里面时填写：服务器存放它们的文件夹，例如 INBOX。
 	Violet	紫罗兰
 	Allow searching the directory…	允许搜索目录…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft 会在浏览器中询问；邮件的登录保持不变
@@ -1409,8 +1392,6 @@ month	May	5月
 	Default signatures for {email}	{email} 的默认签名
 	New signature	新建签名
 	No signatures yet	还没有签名
-	New messages:	新邮件:
-	Replies/forwards:	答复和转发:
 	Another signature has that name.	已有同名的签名。
 	Add to the list	添加到列表
 	All categories…	所有类别…
@@ -1459,7 +1440,6 @@ month	May	5月
 	Online meetings	联机会议
 	Join:	加入：
 	Access code:	访问码：
-	Access code	访问码
 	Remove online meeting	删除联机会议
 	Add online meeting	添加联机会议
 	Adds {room}: its link as the place, and how to join in the notes	添加 {room}:链接作为地点，备注中写明如何加入
@@ -1713,14 +1693,12 @@ month	May	5月
 	They come with their mail, or from a key file they gave you.	它们随对方的邮件一起到达，或来自对方给你的密钥文件。
 	Import someone's key…	导入别人的密钥…
 	Import OpenPGP key	导入 OpenPGP 密钥
-	The passphrase {file} is locked with (none, if it has none):	保护 {file} 的密码短语（没有就留空）：
 	Its secret part is kept in the system's keychain, not in MailCraft's files; the passphrase isn't kept.	其私密部分保存在系统钥匙串中，而不在 MailCraft 的文件里；密码短语不会保存。
 	this account has no OpenPGP key to decrypt it with (File › Info › Security)	此帐户没有可用于解密的 OpenPGP 密钥（文件 › 信息 › 安全）
 	it can't be decrypted with your OpenPGP key	无法用你的 OpenPGP 密钥解密
 	your OpenPGP keys are used by the MailCraft desktop app, not in the browser	你的 OpenPGP 密钥由 MailCraft 桌面应用使用，而不在浏览器中使用
 	Not sent yet: this is a draft.	尚未发送：这是草稿。
 	Show web pictures unless a message looks suspicious	除非邮件看起来可疑，否则显示网络图片
-	Pictures load as a message opens, when your mail server confirmed who sent it and it isn't in Junk. The server each picture is on can see your IP address and when you opened it. Tracking pictures stay blocked	如果邮件服务器已确认发件人且邮件不在垃圾邮件中，打开邮件时会加载图片。每张图片所在的服务器都能看到你的 IP 地址和打开时间。跟踪图片仍被阻止
 	This message looks suspicious or its sender couldn't be confirmed, so its pictures stay hidden.	此邮件看起来可疑或无法确认发件人，因此其图片保持隐藏。
 	These senders' pictures always load, even when a message looks suspicious:	这些发件人的图片始终加载，即使邮件看起来可疑：
 	Open a mail file	打开邮件文件
@@ -1772,7 +1750,6 @@ nth	fourth	第四个
 nth	last	最后一个
 count	occurrences	次
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	此处不显示来自网络的图片。不在此处修改并切换回 HTML 代码，图片即会保留。
-	Messages on a light background	在浅色背景上显示邮件
 	In the dark theme, messages keep the light page and colours they were written in	在深色主题下，邮件保留其撰写时的浅色页面和颜色
 	Show messages on a light background	在浅色背景上显示邮件
 	Show messages on the dark background	在深色背景上显示邮件
@@ -1826,12 +1803,10 @@ count	occurrences	次
 	On the server: {account}	服务器上：{account}
 	The server runs these on new mail, even while MailCraft is closed.	即使 MailCraft 已关闭，服务器也会对新邮件运行这些规则。
 	Reading the rules on the server…	正在读取服务器上的规则…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook 保存着这些规则的自有副本。在此更改会删除该副本，以及已关闭或仅在其计算机上运行的 Outlook 规则。
-	Change them here anyway	仍在此更改
 	New rule on the server…	在服务器上新建规则…
 	Made in another program: it can be turned on or off, moved or deleted here	在其他程序中创建：此处可以将其打开或关闭、移动或删除
 	The server can't run this rule as it is	服务器无法按原样运行此规则
-	Undo Send	撤消发送
+	Undo send	撤消发送
 	A message you send waits this long in the Outbox, with Undo, before it goes.	发送的邮件会先在发件箱中等待这段时间，期间可以撤消，然后再发出。
 	Sending · {n} s	正在发送 · {n} 秒
 	Sending {count} messages · {n} s	正在发送 {count} 封邮件 · {n} 秒
@@ -1900,8 +1875,7 @@ count	occurrences	次
 	Show the archive file in the folder list	在文件夹列表中显示存档文件
 	For folders without settings of their own	用于没有自己设置的文件夹
 	Apply these settings to all folders now	立即将这些设置应用到所有文件夹
-	Folders with settings of their own follow these instead.	有自己设置的文件夹也将改用这些设置。
-	It's been {days} days: archive old mail now, as AutoArchive is set to?	已经过了 {days} 天：要按自动存档的设置立即存档旧邮件吗？
+	Folders with settings of their own follow these instead	有自己设置的文件夹也将改用这些设置
 	Archive now	立即存档
 	Off: old mail stays where it is until you clean it up.	关闭：旧邮件会留在原处，直到你自己清理。
 	Every {days} days, old mail is archived by each folder's settings.	每 {days} 天，按各文件夹的设置存档旧邮件。
@@ -1966,7 +1940,7 @@ count	occurrences	次
 	Recorded in your calendar.	已记录到日历。
 	Record guests' answers to your meetings as they arrive	收到时记录来宾对你的会议的答复
 	One from someone not on the guest list, or to an earlier version, waits for Record the answer	来自来宾名单以外的人或针对早先版本的答复，等待“记录答复”
-	Check Names	检查姓名
+	Check names	检查姓名
 	Ctrl+K in To, Cc or Bcc	在收件人、抄送或密送中按 Ctrl+K
 	No one found for {names}	找不到 {names}
 	Still looking up {names} in the directory	仍在目录中查找 {names}
@@ -2196,3 +2170,221 @@ count	occurrences	次
 	New task list	新建任务列表
 	Task list name	任务列表名称
 	New task list…	新建任务列表…
+	Reminders over other apps' windows	提醒显示在其他应用的窗口之上
+	The Reminders window comes up over the app you're working in, without taking the keyboard from it.	提醒窗口显示在你正在使用的应用之上，但不会抢走它的键盘输入。
+	Above a message: its tracking pictures, links that report clicks, and text it hides from you	邮件上方：其中的跟踪图片、报告点击的链接，以及对你隐藏的文本
+	Ask	询问
+	Notes about tracking and hidden text	关于跟踪和隐藏文本的提示
+	Show web pictures	显示网络图片
+	This message is in Junk Email or its sender is blocked, so its pictures stay hidden.	此邮件位于垃圾邮件中或其发件人已被阻止，因此其图片保持隐藏。
+	Unless suspicious	除非可疑
+	Unless suspicious: when your mail server confirmed who sent a message. Always: every message but those in Junk and from blocked senders. The server each picture is on can see your IP address and when you opened it; tracking pictures stay blocked	除非可疑：当你的邮件服务器确认了邮件的发件人时。始终：除垃圾邮件中的邮件和被阻止发件人的邮件外的所有邮件。每张图片所在的服务器可以看到你的 IP 地址以及你打开邮件的时间；跟踪图片仍被阻止
+	For mail to	适用于发送到
+	Every account	所有帐户
+	Mark as read in the reading pane	在阅读窗格中标为已读
+	Turned off for a folder it's in	已在包含它的文件夹上关闭
+	Not in {folders}: a folder's right-click menu turns it off and on.	不包括 {folders}：可在文件夹的右键菜单中关闭和开启。
+	“{name}” deleted.	已删除“{name}”。
+	Writing	撰写
+	Privacy and safety	隐私和安全
+	Find a setting	查找设置
+	No setting matches that.	没有匹配的设置。
+	Search mail	搜索邮件
+	Old mail is being archived already: wait until that's done.	已在归档旧邮件：请等待完成。
+	no access	无访问权限
+	already open	已经打开
+	1 message moved to Deleted Items	已将 1 封邮件移到已删除邮件
+	{n} messages moved to Deleted Items	已将 {n} 封邮件移到已删除邮件
+	“{folder}” moved to Deleted Items	已将“{folder}”移到已删除邮件
+	Found the server settings for {domain}.	已找到 {domain} 的服务器设置。
+	Outgoing server's user name	发送服务器的用户名
+	Outgoing server's password	发送服务器的密码
+	Saved: type to replace it	已保存：输入以替换
+	Show the password	显示密码
+	Hide the password	隐藏密码
+	Purple	紫色
+	Keyword on the server: {keyword}	服务器上的关键字：{keyword}
+	A rule files, flags or answers mail as it arrives. New rule… makes one.	规则会在邮件到达时将其归档、标记或回复。“新建规则…”可创建规则。
+	Use this address	使用此地址
+	Not now	以后再说
+	AutoArchive is due: archive old mail now, as it's set to?	到了自动存档的时间：要按设置立即存档旧邮件吗？
+	Passphrase	密码短语
+	Leave it empty if {file} has none.	如果 {file} 没有，请留空。
+	Card module	卡模块
+	Card PIN	卡 PIN
+	The one your card came with. OpenSC's works with most cards.	卡附带的模块。OpenSC 的模块适用于大多数卡。
+	No email certificates were found in Windows' Personal store.	在 Windows 的“个人”存储中未找到电子邮件证书。
+	No email certificates were found in the Keychain.	在钥匙串中未找到电子邮件证书。
+	Install the one your organisation or certificate authority gave you in Windows, or import its file under Security in File › Options.	在 Windows 中安装你的组织或证书颁发机构给你的证书，或在“文件 › 选项”的“安全”中导入其文件。
+	Add the one your organisation or certificate authority gave you to the Keychain, or import its file under Security in File › Options.	将你的组织或证书颁发机构给你的证书添加到钥匙串，或在“文件 › 选项”的“安全”中导入其文件。
+	No certificate with its key was found on the card.	卡上未找到带密钥的证书。
+	Check the card is in its reader and the module is the one it came with.	请检查卡是否在读卡器中，以及模块是否为卡附带的模块。
+	Choose the file old mail goes to, or to delete it.	请选择旧邮件要存入的文件，或选择删除旧邮件。
+	Find someone	查找某人
+	New messages	新邮件
+	Replies and forwards	答复和转发
+	More formatting	更多格式
+	Follow up · Due today	后续处理 · 今天到期
+	Follow up · Due {date}	后续处理 · {date} 到期
+	Follow up · Overdue: it was due {date}	后续处理 · 已过期:原定 {date} 到期
+	Completed on {date}	已于 {date} 完成
+	Add recipients	添加收件人
+	Add guests	添加来宾
+	Close the To-Do Bar	关闭待办事项栏
+	Take it off	移除
+	Name and work	姓名和工作
+	More	更多
+	Add email	添加电子邮件
+	Add phone	添加电话
+	Marked as read	标记为已读
+	As soon as it's shown	显示后立即
+	{n} seconds after it's shown	显示 {n} 秒后
+	Messages kept from each folder	每个文件夹保留的邮件
+	Messages downloaded in full to read offline	完整下载以供脱机阅读的邮件
+	Keep messages light in the dark theme	在深色主题中保持邮件为浅色
+	Top bar in the panes' colours	顶部栏使用窗格的颜色
+	Use a certificate on this computer	使用此计算机上的证书
+	How MailCraft works	MailCraft 的工作方式
+	No rules yet: make one in Rules, on the Home tab.	还没有规则：可在“开始”选项卡的“规则”中创建。
+	Open data file…	打开数据文件…
+	Open message file…	打开邮件文件…
+	Open on GitHub	在 GitHub 上打开
+	Outlook or MailCraft data file	Outlook 或 MailCraft 数据文件
+	Saved message (.eml or .msg)	保存的邮件(.eml 或 .msg)
+	Signing and encrypting mail: S/MIME certificates and OpenPGP keys	签名和加密邮件：S/MIME 证书和 OpenPGP 密钥
+	Updates	更新
+	Access code (optional)	访问代码(可选)
+	Add a meeting room	添加会议室
+	Add a room	添加会议室
+	Add room…	添加会议室…
+	That isn't a meeting link: paste the room's https:// address.	这不是会议链接：请粘贴会议室的 https:// 地址。
+	That isn't a server's name, such as jitsi.example.org.	这不是服务器名称，例如 jitsi.example.org。
+	Type an address (name@example.com) or a domain (@example.com).	请输入地址(name@example.com)或域(@example.com)。
+	Activity	活动
+	Mail isn't sent or received until you go online	联网之前不会收发邮件
+	Go online	联网
+	Couldn't connect	无法连接
+	It installs when you close MailCraft, or now as it restarts	关闭 MailCraft 时安装，或立即重启安装
+	Exporting {account} to {file}	正在将 {account} 导出到 {file}
+	Deleting old mail	正在删除旧邮件
+	Archiving old mail to {file}	正在将旧邮件归档到 {file}
+	Making your mail searchable	正在为邮件建立搜索索引
+	{n} messages so far	目前已处理 {n} 封
+	Needs you	需要处理
+	Recent	最近
+	Nothing's going on in the background	后台没有正在进行的任务
+	Compose messages in HTML	以 HTML 格式撰写邮件
+	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	即使没有设置格式，邮件也以 HTML 发送，这样邮件服务器添加的签名能保留其格式。
+	Put a line above signatures	在签名上方加一行分隔线
+	Signatures start with the “-- ” line that tells mail programs where one begins.	签名以“-- ”一行开头，邮件程序据此识别签名从哪里开始。
+	Play a sound	播放声音
+	The system's new mail sound, which its sound settings can change	系统的新邮件提示音，可在声音设置中更改
+	It says inside that it's from {claimed}, but no signature confirms that.	邮件内部声称来自 {claimed}，但没有签名能证实这一点。
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	显示的是邮件服务器接收它时的发件地址。请谨慎对待其中的要求。
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	在 Outlook 中关闭的规则，或仅在其计算机上运行的规则，保存在 Outlook 自己的规则副本中，不会在此列出。
+	Change the rules on the server?	要更改服务器上的规则吗?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook 保存着这些规则自己的副本。在此更改它们会删除该副本，以及 Outlook 保持关闭或仅在其计算机上运行的规则。此操作无法撤消。
+	Change the rules	更改规则
+	Expand group	展开组
+	Group of {n} people	{n} 人的组
+	Don't answer	不答复
+	Colour	颜色
+	Next 7 days	未来 7 天
+	No category	无类别
+	{done} of {total} subtasks done	已完成 {done}/{total} 个子任务
+	Open the message	打开邮件
+	Flag it in Sent Items to follow up: a reply to it marks it complete	在已发送邮件中为其设置后续标志：收到回复即标记为完成
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	无法读取设置了后续标志的已发送邮件：收到回复也不会标记为完成
+	Rooms…	会议室…
+	The meeting rooms and equipment your server lists	您的服务器列出的会议室和设备
+	Finding rooms…	正在查找会议室…
+	Rooms can't be listed: {why}	无法列出会议室：{why}
+	Your server lists no rooms	您的服务器未列出会议室
+	{name} (equipment)	{name}（设备）
+	It's formatted on your server: changing its words here saves it as plain text.	它在你的服务器上带有格式：在此更改文字会将其保存为纯文本。
+	Only between these times	仅在此时间段内
+	the replies stop before they start	答复的结束时间早于开始时间
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	每位发件人只收到一次答复，而不是每封邮件都答复。答复保存在邮件服务器上，因此即使这台电脑关机也能工作。
+	Mailing lists, bulk mail and mail sent automatically get no reply.	邮件列表、群发邮件和自动发送的邮件不会收到答复。
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	服务器上的其他筛选器（“{name}”）也会发送自动答复。服务器一次只发送一个：两者都开启时，可能一个都不发送，也不运行你的任何规则。请关闭其中一个。
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	已开启，服务器上的其他筛选器（“{name}”）也在发送：请关闭其中一个
+	Automatic replies are on	自动答复已开启
+	Turn off	关闭
+	{account}: until {when}	{account}：至 {when}
+	Ended {when}	已于 {when} 结束
+	DD/MM/YYYY	DD/MM/YYYY
+	MM/DD/YYYY	MM/DD/YYYY
+	DD.MM.YYYY	DD.MM.YYYY
+	YYYY.MM.DD	YYYY.MM.DD
+	From:	发件人:
+	Sent:	发送时间:
+	Subject:	主题:
+	{n}% complete	已完成 {n}%
+	Sent to the printer	已发送到打印机
+	It couldn't be printed: {error}	无法打印：{error}
+	As shown	按显示样式
+	As a list	按列表
+	Importance	重要性
+	Received	接收时间
+	Reset column widths	重置列宽
+	{column}, sorted ascending	{column}，升序
+	{column}, sorted descending	{column}，降序
+	Saved {time}	已于 {time} 保存
+	Save drafts as you write	撰写时保存草稿
+	A message being written is saved in Drafts this often while it changes	正在撰写的邮件在有改动时按此频率保存到草稿
+	My templates	我的模板
+	No templates yet	还没有模板
+	New template…	新建模板…
+	New template from the selection…	从所选内容新建模板…
+	Edit templates…	编辑模板…
+	New template	新建模板
+	Template	模板
+	Title	标题
+	Another template has that title.	另一个模板已使用此标题。
+	Write the template's text, or paste it…	输入或粘贴模板正文…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	格式与邮件中相同：保留粗体、颜色、列表和链接，不保留图片
+	Condition	条件
+	Action	操作
+	Remember on this computer	在这台电脑上记住
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	保存在这台电脑的系统钥匙串中，而不是 MailCraft 文件夹中: 在另一台电脑上会再次询问。
+	Nickname	昵称
+	Profession	职业
+	IM address	即时通讯地址
+	Anniversary	纪念日
+	Middle name	中间名
+	Prefix	前缀
+	Suffix	后缀
+	Add name details	添加姓名详细信息
+	Add web page	添加网页
+	Add IM address	添加即时通讯地址
+	Web and IM	网页和即时通讯
+	{key}, waiting for the next key	{key}，正在等待下一个键
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	无法读取 {file} 中你的键盘快捷方式，因此使用 MailCraft 自带的快捷方式：{error}
+	Some keys in {file} were left out: {keys}	{file} 中的部分按键已被略过：{keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+空格
+	Services	服务
+	Hide MailCraft	隐藏 MailCraft
+	Hide others	隐藏其他
+	Quit MailCraft	退出 MailCraft
+	Redo	重做
+	Move left	左移
+	Move right	右移
+	Reset column order	重置列顺序
+	Checkboxes	复选框
+	Select this message	选择此邮件
+	Select none	全部不选
+	New data file	新建数据文件
+	New data file…	新建数据文件…
+	MailCraft data file	MailCraft 数据文件
+	MailCraft data file (.mailcraft)	MailCraft 数据文件 (.mailcraft)
+	Make a data file	创建数据文件
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	此计算机上的一个空数据文件：一个独立的邮箱，没有服务器。移动或复制到其中的邮件保存在这里，而不在服务器上。
+	Add picture…	添加图片…
+	Change picture…	更改图片…
+	Remove picture	删除图片
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} 不能用作联系人的图片：它不是 MailCraft 能读取的图片

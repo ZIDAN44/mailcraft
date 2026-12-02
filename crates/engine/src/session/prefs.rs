@@ -3,6 +3,15 @@
 use super::invite::AnsweredInvites;
 use super::*;
 
+mod columns;
+mod ignored;
+mod look;
+
+pub use columns::{COLUMN_WIDTH, ListColumn, ListColumns};
+pub use ignored::IgnoredIds;
+pub use look::{ACCENTS, NORMAL_TEXT, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb, text_size_step};
+use look::{checked_text_size, is_normal_text, normal_text};
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ReadingPane {
@@ -106,10 +115,20 @@ pub struct Prefs {
     /// window does).
     pub mark_read_on_open: bool,
     pub read_in_pane: ReadInPane,
+    /// Folders whose mail the reading pane doesn't mark read, with the folders within them (issue
+    /// #203: a shared mailbox, where unread mail is what nobody has dealt with yet).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unread_folders: Vec<FolderRef>,
     pub notes_order: NotesOrder,
-    /// How tasks are listed, and whether the list leaves out those done.
+    /// How tasks are listed, and whether the list leaves out those done (Active tasks).
     pub tasks_order: pim::TasksOrder,
     pub tasks_hide_done: bool,
+    /// Which tasks the list shows (issue #325): every one (or the active ones, above), those
+    /// due in the next seven days, overdue, or done.
+    pub tasks_view: pim::TasksView,
+    /// The task list's headings folded away (issue #325), each as its arrangement and key.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub tasks_folded: BTreeSet<String>,
     /// The CalDAV task list the Tasks list shows alone (issue #201); `None`: every task.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tasks_list: Option<String>,
@@ -159,6 +178,16 @@ pub struct Prefs {
     pub groups: bool,
     /// A message on one line, as a table's row: the sender, the subject, the time.
     pub single_line: bool,
+    /// The list's categories by name, a small label each in their colour, instead of a dot.
+    pub category_names: bool,
+    /// A tagged message's row on a pale wash of its first category's colour.
+    pub category_tint: bool,
+    /// Every other message in the list on a light shade, as a table's rows, so a row is
+    /// followed across the list.
+    pub striped_list: bool,
+    /// The single-line list's columns (issue #345): those hidden, and the widths dragged.
+    #[serde(skip_serializing_if = "is_default_columns")]
+    pub list_columns: ListColumns,
     /// The classic ribbon (issue #8): big icons over their labels, in named groups, instead of
     /// one row of small ones.
     pub classic_ribbon: bool,
@@ -190,6 +219,10 @@ pub struct Prefs {
     /// With the Focused Inbox on, new mail in Other is announced too (issue #199): off, only
     /// Focused mail is, as Outlook does.
     pub notify_other: bool,
+    /// A new mail notification plays the system's new mail sound (issue #308), as Outlook's
+    /// "Play a sound" does: on Windows its New Mail Notification sound, which Windows' sound
+    /// settings can change to any file. On unless turned off.
+    pub notify_sound: bool,
     /// Check spelling as you type (issue #174): misspelled words underlined in the message
     /// editor, as Outlook does (on unless turned off).
     pub spelling: bool,
@@ -205,6 +238,14 @@ pub struct Prefs {
     /// the font; `None`: MailCraft's own ([`mime::rich::DEFAULT_SIZE`]).
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "checked_size")]
     pub compose_size: Option<u8>,
+    /// Compose messages in HTML (issue #305), as Outlook's "Compose messages in this format": new
+    /// messages, replies and forwards go as HTML with nothing formatted in them too, so what the
+    /// server adds (Exchange's HTML signature) is added as HTML. Off: they go as text alone
+    /// until something is formatted.
+    pub compose_html: bool,
+    /// A signature put in starts with the `-- ` line (RFC 3676's delimiter, which mail programs
+    /// find a signature by); off (#354), it goes in as Outlook puts one, without.
+    pub signature_line: bool,
     /// The interface's text size in percent (the comment on issue #267): everything in the
     /// window drawn larger or smaller, as a browser zooms; 100 is MailCraft's own.
     #[serde(default = "normal_text", skip_serializing_if = "is_normal_text", deserialize_with = "checked_text_size")]
@@ -247,6 +288,9 @@ pub struct Prefs {
     pub ctrl_enter: CtrlEnter,
     /// Seconds a message sent waits in the Outbox, to be undone (issue #135); 0: none.
     pub undo_send_secs: u32,
+    /// Minutes between saves of a message being written while it changes (issue #327), as
+    /// Outlook's 3 by default; 0: never.
+    pub save_drafts_minutes: u32,
     /// What updating MailCraft by itself does (issue #207): as the copy was installed, releases
     /// only, or never.
     pub updates: crate::policy::Updates,
@@ -348,6 +392,9 @@ pub struct Prefs {
     /// Play animations: hovers and selections easing, panes sliding, notices sliding in (off:
     /// everything changes at once).
     pub animations: bool,
+    /// The Reminders window comes up over other apps' windows, without taking the keyboard
+    /// (issue #299: drawn in MailCraft's window, it was behind the app being worked in).
+    pub reminders_on_top: bool,
     /// Compact data files as MailCraft closes, when one has room to give back and that takes
     /// no longer than closing waits for (File › Options › Data files; off unless chosen: it's
     /// done when MailCraft is left alone, or by hand, either way).
@@ -377,6 +424,14 @@ pub struct Prefs {
     /// ([`Session::pictures_load_alone`]). Off at first: every message asks.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub auto_pictures: bool,
+    /// With [`Prefs::auto_pictures`], every message's web pictures load, looking suspicious or
+    /// not, as Outlook's do with automatic downloads on (issue #276): all but those in Junk and
+    /// from blocked senders. Off at first.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub all_pictures: bool,
+    /// The notes above a message about what tracks its reader and the text it hides from them
+    /// (issue #276: some would rather not see them). On at first.
+    pub message_notes: bool,
     /// Ask a signer's certificate's authority whether it was withdrawn (OCSP or its CRL), as
     /// signed mail is shown. Off at first: the authority learns whose mail is being read.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -442,9 +497,12 @@ impl Default for Prefs {
             conversations: false,
             mark_read_on_open: true,
             read_in_pane: ReadInPane::Shown,
+            unread_folders: Vec::new(),
             notes_order: NotesOrder::Modified,
             tasks_order: pim::TasksOrder::Due,
             tasks_hide_done: false,
+            tasks_view: pim::TasksView::All,
+            tasks_folded: BTreeSet::new(),
             tasks_list: None,
             hidden_calendars: BTreeSet::new(),
             calendars_side_by_side: false,
@@ -463,6 +521,10 @@ impl Default for Prefs {
             folded_groups: BTreeMap::new(),
             groups: true,
             single_line: false,
+            category_names: false,
+            category_tint: false,
+            striped_list: false,
+            list_columns: ListColumns::default(),
             classic_ribbon: false,
             ribbon_hidden: false,
             open_send_receive: false,
@@ -474,16 +536,20 @@ impl Default for Prefs {
             confirm_permanent_delete: true,
             ctrl_enter: CtrlEnter::Ask,
             undo_send_secs: 0,
+            save_drafts_minutes: 3,
             updates: crate::policy::Updates::On,
             start_in: StartIn::FirstInbox,
             last_open: None,
             favorites: None,
             notify: true,
             notify_other: false,
+            notify_sound: true,
             spelling: true,
             dictionary: BTreeSet::new(),
             compose_font: None,
             compose_size: None,
+            compose_html: false,
+            signature_line: true,
             text_size: NORMAL_TEXT,
             close_to_tray: false,
             start_in_tray: false,
@@ -521,6 +587,7 @@ impl Default for Prefs {
             reminders: BTreeMap::new(),
             search_folders: Vec::new(),
             animations: true,
+            reminders_on_top: true,
             compact_on_close: false,
             auto_archive: AutoArchive::default(),
             search_scope: SearchScope::Mailbox,
@@ -528,6 +595,8 @@ impl Default for Prefs {
             keep_photo_location: false,
             clean_links: true,
             auto_pictures: false,
+            all_pictures: false,
+            message_notes: true,
             check_revocation: false,
             sender_addresses: SenderAddresses::Strangers,
             external_tag: false,
@@ -567,19 +636,6 @@ impl Prefs {
     }
 }
 
-/// The accent colours offered by name (issue #8), each `(name, #rrggbb)`: MailCraft's teal
-/// first. Any other colour can be given as `#rrggbb`.
-pub const ACCENTS: [(&str, &str); 8] = [
-    ("teal", "#0e7c86"),
-    ("blue", "#2563c9"),
-    ("indigo", "#4f52b8"),
-    ("violet", "#7a4cc2"),
-    ("rose", "#b8326a"),
-    ("red", "#b83a2c"),
-    ("orange", "#b35a14"),
-    ("green", "#2a7d3a"),
-];
-
 /// Follow-up days read from disk: only what are days (a key too long or empty, a day out of
 /// [`FOLLOW_UP_DAYS`](mailcraft_model::organize::FOLLOW_UP_DAYS), past
 /// [`MAX_FOLLOW_UP`](mailcraft_model::organize::MAX_FOLLOW_UP) are left out).
@@ -597,6 +653,10 @@ fn checked_reminders<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<
     let mut kept = BTreeMap::new();
     mailcraft_model::organize::merge_reminders(&mut kept, read);
     Ok(kept)
+}
+
+fn is_default_columns(c: &ListColumns) -> bool {
+    *c == ListColumns::default()
 }
 
 /// A row's buttons read from disk: each once, as many as a row holds.
@@ -626,33 +686,6 @@ fn checked_font<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>
     Ok(read.as_deref().and_then(mailcraft_mime::rich::font_name))
 }
 
-/// The interface's own text size, in percent.
-pub const NORMAL_TEXT: u16 = 100;
-/// The text sizes File › Options › General offers, in percent.
-pub const TEXT_SIZES: [u16; 8] = [80, 90, NORMAL_TEXT, 110, 125, 150, 175, 200];
-/// The least and most text size kept, in percent: the keys go no further.
-pub const TEXT_SIZE_RANGE: std::ops::RangeInclusive<u16> = 80..=200;
-
-/// The next text size up or down from `percent`, by tens, within [`TEXT_SIZE_RANGE`].
-pub fn text_size_step(percent: u16, up: bool) -> u16 {
-    let next = if up { (percent / 10).saturating_add(1).saturating_mul(10) } else { percent.saturating_sub(1) / 10 * 10 };
-    next.clamp(*TEXT_SIZE_RANGE.start(), *TEXT_SIZE_RANGE.end())
-}
-
-fn normal_text() -> u16 {
-    NORMAL_TEXT
-}
-
-fn is_normal_text(percent: &u16) -> bool {
-    *percent == NORMAL_TEXT
-}
-
-/// The text size read from disk: within [`TEXT_SIZE_RANGE`], else the interface's own.
-fn checked_text_size<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u16, D::Error> {
-    let read = <Option<serde_json::Value> as serde::Deserialize>::deserialize(d)?;
-    Ok(read.and_then(|v| v.as_u64()).and_then(|v| u16::try_from(v).ok()).filter(|v| TEXT_SIZE_RANGE.contains(v)).unwrap_or(NORMAL_TEXT))
-}
-
 /// The size for new messages read from disk: only one the size box offers
 /// ([`mime::rich::SIZES`]).
 fn checked_size<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u8>, D::Error> {
@@ -664,112 +697,4 @@ fn checked_size<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u8>, D:
 fn checked_words<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeSet<String>, D::Error> {
     let read = <Vec<String> as serde::Deserialize>::deserialize(d)?;
     Ok(read.iter().filter_map(|w| dictionary_word(w)).take(DICTIONARY_MAX).collect())
-}
-
-/// An accent as it's kept: a name from [`ACCENTS`] or `#rrggbb` (lower case); `""` for
-/// MailCraft's own. `None` when it's neither.
-pub fn accent_code(given: &str) -> Option<String> {
-    let g = given.trim().to_ascii_lowercase();
-    if g.is_empty() || g == "teal" || g == "default" {
-        return Some(String::new());
-    }
-    if ACCENTS.iter().any(|(n, _)| *n == g) {
-        return Some(g);
-    }
-    let hex = g.strip_prefix('#').unwrap_or(&g);
-    (hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit())).then(|| format!("#{hex}"))
-}
-
-/// The colour an accent code stands for (`None`: MailCraft's own).
-pub fn accent_rgb(code: &str) -> Option<[u8; 3]> {
-    let hex = ACCENTS.iter().find(|(n, _)| *n == code).map_or(code, |(_, h)| h);
-    let hex = hex.strip_prefix('#')?;
-    let byte = |i: usize| hex.get(i..i + 2).and_then(|h| u8::from_str_radix(h, 16).ok());
-    Some([byte(0)?, byte(2)?, byte(4)?])
-}
-
-/// The Message-IDs of ignored conversations, each with when it was last added: past
-/// [`IgnoredIds::MAX`] the oldest go (never the ones just added), and they're kept oldest first.
-#[derive(Clone, Debug, Default)]
-pub struct IgnoredIds {
-    ids: HashMap<String, u64>,
-    added: u64,
-}
-
-/// The same ids in the same order (the counts they were added at may differ: read back from a
-/// file, they start again from one).
-impl PartialEq for IgnoredIds {
-    fn eq(&self, other: &Self) -> bool {
-        self.ids.len() == other.ids.len() && self.in_order() == other.in_order()
-    }
-}
-
-impl Eq for IgnoredIds {}
-
-impl IgnoredIds {
-    /// The most ids kept.
-    pub const MAX: usize = 5_000;
-
-    pub fn contains(&self, id: &str) -> bool {
-        self.ids.contains_key(id)
-    }
-
-    pub fn len(&self) -> usize {
-        self.ids.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.ids.is_empty()
-    }
-
-    pub fn remove(&mut self, id: &str) -> bool {
-        self.ids.remove(id).is_some()
-    }
-
-    /// The ids, oldest first.
-    pub fn in_order(&self) -> Vec<&str> {
-        let mut all: Vec<(&String, &u64)> = self.ids.iter().collect();
-        all.sort_unstable_by_key(|(_, at)| **at);
-        all.into_iter().map(|(id, _)| id.as_str()).collect()
-    }
-
-    /// Past [`IgnoredIds::MAX`], the oldest go.
-    fn trim(&mut self) {
-        let excess = self.ids.len().saturating_sub(Self::MAX);
-        if excess == 0 {
-            return;
-        }
-        let mut ats: Vec<u64> = self.ids.values().copied().collect();
-        ats.sort_unstable();
-        // Each id was added at its own count: those up to the excess-th oldest go.
-        if let Some(&last_gone) = ats.get(excess - 1) {
-            self.ids.retain(|_, at| *at > last_gone);
-        }
-    }
-}
-
-/// Added, or added again, as the newest; the oldest go past [`IgnoredIds::MAX`].
-impl Extend<String> for IgnoredIds {
-    fn extend<I: IntoIterator<Item = String>>(&mut self, ids: I) {
-        for id in ids {
-            self.added = self.added.saturating_add(1);
-            self.ids.insert(id, self.added);
-        }
-        self.trim();
-    }
-}
-
-/// Saved as a list, oldest first (as a set was saved before, in its own order).
-impl Serialize for IgnoredIds {
-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        s.collect_seq(self.in_order())
-    }
-}
-
-impl<'de> Deserialize<'de> for IgnoredIds {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let mut ids = IgnoredIds::default();
-        ids.extend(Vec::<String>::deserialize(d)?);
-        Ok(ids)
-    }
 }

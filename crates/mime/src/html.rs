@@ -6,7 +6,7 @@ use std::collections::{HashMap, VecDeque};
 mod body;
 mod deep;
 mod entities;
-mod fonts;
+pub(crate) mod fonts;
 mod footers;
 mod lines;
 pub(crate) mod marks;
@@ -30,7 +30,7 @@ use page::no_page_background;
 pub(crate) use plain::{html_whole, plain_body, readable_headers};
 pub use quote::*;
 use scripts::scripts_split;
-pub(crate) use scripts::{SIZE_END, mark_scripts, plain_scripts, size_mark};
+pub(crate) use scripts::{SIZE_END, TYPEFACE_END, mark_scripts, plain_scripts, size_mark, typeface_mark};
 pub use signature::*;
 pub(crate) use tags::{Attribute, attribute, attributes, tag_end, void};
 
@@ -320,13 +320,13 @@ pub fn local_pictures(html: &str, mut read: impl FnMut(&str) -> Option<(String, 
 /// out is plain data. Never panics; empty when conversion fails.
 pub fn html_to_rich(html: &str) -> RichText {
     // A size is marked before ([`crate::layout::sized_html`]): none the HTML writes itself.
-    html_to_rich_within(&marks::without(html, marks::is_size), HTML_MAX, false)
+    html_to_rich_within(&marks::without(html, marks::is_size), HTML_MAX, false, &[])
 }
 
 /// [`html_to_rich`], up to `max` characters of `html` (more for what MailCraft wrote from a
 /// message cut at the cap, [`crate::WRITTEN_MAX`]), what's marked hidden from Outlook left out
-/// when `hidden` ([`marked_hidden`]).
-pub(crate) fn html_to_rich_within(html: &str, max: usize, hidden: bool) -> RichText {
+/// when `hidden` ([`marked_hidden`]); `faces`, the typefaces its marks are of ([`typeface_mark`]).
+pub(crate) fn html_to_rich_within(html: &str, max: usize, hidden: bool, faces: &[String]) -> RichText {
     let html = flat_if_too_deep(crate::capped(html, max));
     let html = html.as_ref();
     // Wide enough that paragraphs stay one line each (the UI wraps them to the pane).
@@ -338,6 +338,7 @@ pub(crate) fn html_to_rich_within(html: &str, max: usize, hidden: bool) -> RichT
     let mut out: RichText = Vec::new();
     let mut blank = 0;
     let mut size = 0u16;
+    let mut face: Option<String> = None;
     // The heading the line before is a line of (0: none).
     let mut heading = 0u8;
     for line in lines.into_iter().take(RICH_MAX_LINES) {
@@ -349,7 +350,7 @@ pub(crate) fn html_to_rich_within(html: &str, max: usize, hidden: bool) -> RichT
         for sp in &mut spans {
             sp.text = sp.text.replace([HEADING_MARK, PICTURE_MARK], "");
         }
-        let mut spans = scripts_split(spans, &mut size);
+        let mut spans = scripts_split(spans, &mut size, &mut face, faces);
         bullet(&mut spans);
         table_rules(&mut spans);
         spans.retain(|s| !s.text.is_empty() || s.image.is_some());

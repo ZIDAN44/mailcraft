@@ -83,7 +83,7 @@ fn rules_run_on_an_imap_server_through_sieve() {
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: away.clone() });
     until(&pool, "replies on", |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if *v == away));
     let script = ours("replies on");
-    assert!(script.contains("vacation :days 1") && script.contains("orders@shop.example"), "{script}");
+    assert!(script.contains("vacation :days 7") && script.contains("orders@shop.example"), "{script}");
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: mailcraft_model::job::Vacation { enabled: false, ..away } });
     until(&pool, "replies off", |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if !v.enabled));
     assert!(ours("replies off").contains("orders@shop.example"));
@@ -183,5 +183,33 @@ fn another_programs_reply_is_shown_and_never_doubled() {
     let (v, _) = vacation(&mut pool, Job::GetVacation { account: "a1".into() });
     let v = v.unwrap();
     assert_eq!((v.enabled, v.sent_by.as_deref(), v.instead.as_deref()), (true, Some("sogo"), None));
+    pool.submit(Job::Remove { account: "a1".into() });
+}
+
+/// A rule filing mail by a folder's role, made before the account's folders were ever listed
+/// (an account just added; here one that looks only when asked, so nothing syncs): written with
+/// the folder's path. It was refused, the account said to have no Archive folder.
+#[test]
+fn a_rule_by_a_folders_role_is_written_before_the_folders_are_listed() {
+    let st = State::new();
+    let imap_port = serve_tcp(&st);
+    let (sieve_port, sieve) = crate::sieve::tests::serve(crate::sieve::tests::Fake {
+        scripts: Vec::new(),
+        active: None,
+        sieve: "fileinto imap4flags vacation include",
+        log: Vec::new(),
+    });
+    let store = store("sieve-unlisted");
+    crate::fakes::fake_dav::looked_for_today(&store, "a1");
+    let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.sieve_port = sieve_port;
+    let account = AccountConfig { check_by_hand: true, ..imap_account(imap_port, 1) };
+    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    let op = new_rule("Old news", vec![Condition::Subject("newsletter".into())], vec![RuleAction::MoveToRole(mailcraft_model::FolderRole::Archive)]);
+    let (got, error) = rules(&mut pool, set(vec![op]));
+    assert_eq!(error, None);
+    assert_eq!(got.map(|g| g.rules.len()), Some(1));
+    let script = sieve.lock().unwrap().scripts.iter().find(|(n, _)| n == crate::sieve::SCRIPT).map(|(_, s)| s.clone()).expect("written");
+    assert!(script.contains("fileinto \"Archive\";"), "{script}");
     pool.submit(Job::Remove { account: "a1".into() });
 }

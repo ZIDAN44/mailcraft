@@ -30,8 +30,78 @@ pub(crate) fn contents<'m>(p: MessagePart<'m>) -> Cow<'m, [u8]> {
             }
         }
         PartKind::Multipart => Cow::Borrowed(&[]),
-        PartKind::Binary | PartKind::InlineBinary | PartKind::Message(_) => p.decoded(),
+        PartKind::Binary | PartKind::InlineBinary => base64_before_footer(p).map_or_else(|| p.decoded(), Cow::Owned),
+        PartKind::Message(_) => p.decoded(),
     }
+}
+
+/// A base64 part's bytes when words follow its base64: what follows isn't the part's (a footer
+/// a mail gateway writes into the message's last part, "Scanned by …"). mail-parser decoded on
+/// past it, and the footer's letters came out at the end of the file (#260). Base64 ends at its
+/// padding (RFC 2045: "=" is used only at the end of the data), and a program writes it in
+/// lines of one width, the last one shorter: a line after that one is another piece only when
+/// it ends in padding too (a program that writes it in padded pieces, one after another), so a
+/// word alone on its line after a file with no padding (one in three files has none) isn't read
+/// as base64. `None` for any other part, which mail-parser decodes as it is: nothing but base64,
+/// words from its start (text sent as base64 by mistake, which mail-parser's reading, or its
+/// source, shows best), or more lines of the file's width after the words (a damaged line in
+/// the file, which mail-parser's reading passes over).
+pub(crate) fn base64_before_footer(p: MessagePart<'_>) -> Option<Vec<u8>> {
+    if p.encoding() != Encoding::Base64 {
+        return None;
+    }
+    let lines = || p.raw_body().split(|&b| b == b'\n').map(<[u8]>::trim_ascii).filter(|l| !l.is_empty());
+    // Words, with their spaces and stops, aren't base64.
+    let base64_line = |line: &[u8]| line.iter().all(|&b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='));
+    // Found before the lines are gathered: most parts have none.
+    let footer = lines().position(|l| !base64_line(l))?;
+    let lines: Vec<&[u8]> = lines().collect();
+    let (data, after) = lines.split_at(footer);
+    // A program's lines are longer than this (they hold 12 bytes and more), unless the file is
+    // tiny; a word or two from the start is text sent as base64 by mistake.
+    let width = data.first().map(|l| l.len()).filter(|&w| w >= 16)?;
+    if after.iter().any(|l| l.len() == width && base64_line(l)) {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut rest = data;
+    while let Some(first) = rest.first() {
+        // A piece: lines as long as its first, up to a shorter one or its padding.
+        let w = first.len();
+        let mut n = 0;
+        for (i, l) in rest.iter().enumerate() {
+            if i > 0 && l.len() > w {
+                break;
+            }
+            n = i + 1;
+            if l.len() < w || l.contains(&b'=') {
+                break;
+            }
+        }
+        let (mut piece, mut next) = rest.split_at(n);
+        // Whole, its padding only at its end.
+        let whole = |chars: &[u8]| {
+            chars.len().is_multiple_of(4)
+                && chars.iter().position(|&b| b == b'=').is_none_or(|i| i + 2 >= chars.len() && chars.iter().skip(i).all(|&b| b == b'='))
+        };
+        // Its shorter last line not whole with the rest (a word after a file whose lines are all
+        // as long): the piece ends before it, and so does the file.
+        if !whole(&piece.concat())
+            && let Some((_, full)) = piece.split_last().filter(|(_, full)| !full.is_empty() && whole(&full.concat()))
+        {
+            piece = full;
+            next = &[];
+        }
+        let chars = piece.concat();
+        // After the first, a piece is padded.
+        if !whole(&chars) || (!out.is_empty() && !chars.ends_with(b"=")) {
+            break;
+        }
+        let Ok(bytes) = encodify::base64::LENIENT.decode(&chars) else { break };
+        out.extend_from_slice(&bytes);
+        rest = next;
+    }
+    (!out.is_empty()).then_some(out)
 }
 
 /// A text part's bytes, the transfer encoding undone. One whose base64 can't be read is its
@@ -40,6 +110,10 @@ pub(crate) fn contents<'m>(p: MessagePart<'m>) -> Cow<'m, [u8]> {
 fn text_bytes(p: MessagePart<'_>) -> Cow<'_, [u8]> {
     if p.encoding() != Encoding::Base64 {
         return p.decoded();
+    }
+    // A footer after its base64 isn't the text's, nor a sign it was never base64.
+    if let Some(bytes) = base64_before_footer(p) {
+        return Cow::Owned(bytes);
     }
     match p.decoded_checked() {
         (_, problems) if problems.contains(DecodeProblems::MALFORMED_TRANSFER_ENCODING) => Cow::Borrowed(p.raw_body()),

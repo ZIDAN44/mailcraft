@@ -248,7 +248,9 @@ fn flowing_text_keeps_its_size() {
     let sized: Vec<&crate::Span> = p.rich.iter().flatten().filter(|s| s.text.contains("word")).collect();
     assert!(sized.len() > 1 && sized.iter().all(|s| s.size == Some(10)), "every line of it: {} {:?}", sized.len(), sized.first());
     assert!(p.rich.iter().flatten().filter(|s| s.text.contains("Plain")).all(|s| s.size.is_none()), "{:?}", p.rich);
-    let table = sized_html(r#"<p style="font-size:10px">Words</p><table><tr><td style="font-size:10px">Cell</td></tr></table>"#).unwrap_or_default();
+    let table = sized_html(r#"<p style="font-size:10px">Words</p><table><tr><td style="font-size:10px">Cell</td></tr></table>"#)
+        .map(|(html, _)| html)
+        .unwrap_or_default();
     assert!(table.contains('\u{F000A}') && table.contains(">Cell<"), "{table:?}");
     assert!(!p.text.chars().any(|c| ('\u{F0000}'..='\u{F0100}').contains(&c)), "the plain text has no marks");
 }

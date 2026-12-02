@@ -164,7 +164,6 @@
 	Copy {n} messages	{n} berichten kopiëren
 	Move “{folder}” to	“{folder}” verplaatsen naar
 	Name	Naam
-	Names <addresses>, separated by ; or ,	Namen <adressen>, gescheiden door ; of ,
 	New category	Nieuwe categorie
 	New category…	Nieuwe categorie…
 	New folder	Nieuwe map
@@ -190,7 +189,7 @@
 	Older	Ouder
 	On / off	Aan / uit
 	Open	Openen
-	Open as a PDF to print	Als pdf openen om af te drukken
+	Print, or open as a PDF to print from the viewer	Afdrukken, of als pdf openen om vanuit de viewer af te drukken
 	Open in {app}	Openen in {app}
 	Open it in the Craft app for this kind of file	Openen in de Craft-app voor dit soort bestanden
 	Open with the system's app	Openen met de app van het systeem
@@ -280,7 +279,6 @@
 	Sep	sep
 	Server settings	Serverinstellingen
 	Servers: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})	Servers: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})
-	Settings found: {source}	Instellingen gevonden: {source}
 	Show a desktop notification when new mail arrives	Een bureaubladmelding tonen wanneer er nieuwe mail binnenkomt
 	Keep MailCraft running when its window is closed	MailCraft actief houden wanneer het venster wordt gesloten
 	Start MailCraft in the notification area	MailCraft starten in het systeemvak
@@ -313,18 +311,14 @@
 	Subject contains	Onderwerp bevat
 	Sun	zo
 	Sunday	zondag
-	Switch to dark mode	Overschakelen naar donkere modus
-	Switch to light mode	Overschakelen naar lichte modus
 	System	Systeem
 	Text	Tekst
 	Text or address	Tekst of adres
 	The PDF couldn't be opened: {error}	De pdf kon niet worden geopend: {error}
-	The folder and everything in it will be moved to Deleted Items.	De map en alles erin worden naar Verwijderde items verplaatst.
 	The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.	De map, de submappen en alle mail erin worden definitief verwijderd. Dit kan niet ongedaan worden gemaakt.
 	The link couldn't be opened: {error}	De koppeling kon niet worden geopend: {error}
 	The sign-in page couldn't be opened: {error}	De aanmeldpagina kon niet worden geopend: {error}
 	Theme	Thema
-	Then	Dan
 	These {n} messages will be deleted for good. This can't be undone.	Deze {n} berichten worden definitief verwijderd. Dit kan niet ongedaan worden gemaakt.
 	This folder	Deze map
 	This message couldn't be downloaded: {error}	Dit bericht kon niet worden gedownload: {error}
@@ -360,7 +354,6 @@
 	Wed	wo
 	Wednesday	woensdag
 	Welcome to MailCraft	Welkom bij MailCraft
-	When mail	Wanneer mail
 	Without encryption your password travels in the clear. Use only for local test servers.	Zonder versleuteling gaat je wachtwoord onversleuteld over het netwerk. Gebruik dit alleen voor lokale testservers.
 	Work	Werk
 	Write your message…	Schrijf je bericht…
@@ -393,7 +386,7 @@
 	Server: {url} (JMAP)	Server: {url} (JMAP)
 	Open in new window	Openen in nieuw venster
 	{subject} – Message	{subject} – Bericht
-	About	Info
+	About	Over MailCraft
 	About MailCraft	Over MailCraft
 	Account information	Accountgegevens
 	Account settings	Accountinstellingen
@@ -405,9 +398,12 @@
 	Checking with the server…	Navragen bij de server…
 	Compact list	Compacte lijst
 	Single-line list	Lijst met één regel
+	Show category names in the list	Categorienamen in de lijst tonen
+	Tint messages in their category's colour	Berichten tinten in de kleur van hun categorie
+	The first category's, when a message has several	Die van de eerste categorie, als een bericht er meerdere heeft
+	Shade every other message	Om het andere bericht arceren
 	One line a message: the sender, the subject and the time	Eén regel per bericht: de afzender, het onderwerp en de tijd
 	Don't send automatic replies	Geen automatische antwoorden verzenden
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	Elke afzender krijgt één antwoord per dag zolang ze aanstaan. Ze staan op je mailserver, dus ze werken ook als deze computer uit staat.
 	Empty	Leegmaken
 	Empty Deleted Items…	Verwijderde items leegmaken…
 	Empty Junk Email…	Ongewenste e-mail leegmaken…
@@ -433,7 +429,6 @@
 	On from {from}	Aan vanaf {from}
 	On from {from} until {until}	Aan van {from} tot {until}
 	On until {until}	Aan tot {until}
-	Only between these days	Alleen tussen deze dagen
 	Pictures from the web load only when you ask. These senders' pictures always load:	Afbeeldingen van het web worden alleen geladen als je erom vraagt. Afbeeldingen van deze afzenders worden altijd geladen:
 	Privacy	Privacy
 	Reading	Lezen
@@ -573,20 +568,17 @@
 	Center (Ctrl+E)	Centreren (Ctrl+E)
 	Align right (Ctrl+R)	Rechts uitlijnen (Ctrl+R)
 	Clear all formatting (Ctrl+Space)	Alle opmaak wissen (Ctrl+spatie)
-	Address Book	Adresboek
 	Ctrl+Shift+B	Ctrl+Shift+B
-	Attach File	Bestand bijvoegen
 	Ctrl+K	Ctrl+K
 	Pictures	Afbeeldingen
 	Address	Adres
 	Insert	Invoegen
 	Remove link	Koppeling verwijderen
-	Select Names	Namen selecteren
+	Select names	Namen selecteren
 	Search	Zoeken
 	Name or address	Naam of adres
 	All addresses	Alle adressen
 	Contacts	Contactpersonen
-	Email Address	E-mailadres
 	No one found.	Niemand gevonden.
 	To ->	Aan ->
 	Cc ->	CC ->
@@ -615,6 +607,7 @@
 	POP and SMTP	POP en SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})
 	Fonts	Lettertypen
+	Spelling dictionaries	Spellingwoordenboeken
 	Data files	Gegevensbestanden
 	Open folder	Map openen
 	Move…	Verplaatsen…
@@ -636,7 +629,7 @@
 	Kept until deleted from Deleted Items	Bewaard tot het uit Verwijderde items is verwijderd
 	Kept for good	Voorgoed bewaard
 	Arrange by: {field}	Rangschikken op: {field}
-	By {field} ⏷	Op {field} ⏷
+	By {field}	Op {field}
 	Reverse sort	Omgekeerd sorteren
 	Show in groups	In groepen weergeven
 	Size	Grootte
@@ -673,8 +666,7 @@
 	Folder pane	Mappenvenster
 	Minimize the folder pane	Het mappenvenster minimaliseren
 	Show the folder pane	Het mappenvenster weergeven
-	Save As	Opslaan als
-	Save Attachments	Bijlagen opslaan
+	Save attachments	Bijlagen opslaan
 	Exit	Afsluiten
 	High importance	Hoge urgentie
 	Low importance	Lage urgentie
@@ -687,17 +679,14 @@
 	Run it now on the mail already in the Inbox	Nu uitvoeren op de mail die al in Postvak IN staat
 	Run on the mail already in the Inbox	Uitvoeren op de mail die al in Postvak IN staat
 	More options	Meer opties
-	Save As…	Opslaan als…
-	Save All Attachments…	Alle bijlagen opslaan…
+	Save all attachments…	Alle bijlagen opslaan…
 	This picture can't be shown.	Deze afbeelding kan niet worden weergegeven.
-	Close Search	Zoeken sluiten
+	Close search	Zoeken sluiten
 	Look in	Zoeken in
 	Account	Account
 	Account settings…	Accountinstellingen…
 	Delete all…	Alles verwijderen…
 	Delete all	Alles verwijderen
-	Delete everything in “{folder}”?	Alles in “{folder}” verwijderen?
-	Every message in it will be moved to Deleted Items.	Elk bericht erin wordt naar Verwijderde items verplaatst.
 	Find related	Verwante zoeken
 	Messages in this conversation	Berichten in dit gesprek
 	Messages from sender	Berichten van afzender
@@ -708,7 +697,7 @@
 	Messages	Berichten
 	Open file location	Bestandslocatie openen
 	Properties…	Eigenschappen…
-	{folder} Properties	Eigenschappen van {folder}
+	{folder} properties	Eigenschappen van {folder}
 	Size on this computer	Grootte op deze computer
 	Quick print	Snel afdrukken
 	Always move to Focused	Altijd naar Prioriteit verplaatsen
@@ -718,12 +707,6 @@
 	Mark complete	Als voltooid markeren
 	Clear flag	Markering wissen
 	This week	Deze week
-	Follow up.	Opvolgen.
-	Follow up. Due today.	Opvolgen. Vervalt vandaag.
-	Follow up. Due {date}.	Opvolgen. Vervalt {date}.
-	Follow up. Overdue: it was due {date}.	Opvolgen. Te laat: het verviel {date}.
-	Completed.	Voltooid.
-	Completed on {date}.	Voltooid op {date}.
 	This message was sent with high importance.	Dit bericht is verzonden met hoge urgentie.
 	This message was sent with low importance.	Dit bericht is verzonden met lage urgentie.
 	Delay delivery	Bezorging uitstellen
@@ -830,7 +813,6 @@ month	May	mei
 	A message opened in its own window (double-click) is always marked as read.	Een bericht dat in een eigen venster wordt geopend (dubbelklikken) wordt altijd als gelezen gemarkeerd.
 	Mark messages as read in the reading pane	Berichten in het leesvenster als gelezen markeren
 	When I choose another message	Wanneer ik een ander bericht kies
-	When it's shown, after	Wanneer het wordt getoond, na
 	seconds	seconden
 	Arrange by	Rangschikken op
 	Last changed	Laatst gewijzigd
@@ -847,8 +829,6 @@ month	May	mei
 	Shown: click to hide it	Getoond: klik om te verbergen
 	Side by side	Naast elkaar
 	Mail kept on this computer	E-mail op deze computer bewaard
-	Of each folder, keep	Van elke map bewaren
-	Download in full for reading offline	Volledig downloaden om offline te lezen
 	New mail always comes in. Older mail past these stays on the server; the rest of each message is downloaded when it's opened.	Nieuwe e-mail komt altijd binnen. Oudere e-mail blijft op de server; de rest van elk bericht wordt bij openen gedownload.
 	the newest 1,000	de nieuwste 1.000
 	the newest 40	de nieuwste 40
@@ -982,9 +962,6 @@ month	May	mei
 	Sign in with	Aanmelden met
 	NTLM (Secure Password Authentication)	NTLM (beveiligde wachtwoordverificatie)
 	No sign-in	Zonder aanmelden
-	Its user name	Gebruikersnaam ervan
-	Its password	Wachtwoord ervan
-	Password (unchanged when empty)	Wachtwoord (ongewijzigd als leeg)
 	There's no folder to put the attachment in for another app	Er is geen map om de bijlage voor een andere app in te zetten
 	Check for updates	Controleren op updates
 	Checking…	Bezig met controleren…
@@ -1030,12 +1007,12 @@ month	May	mei
 	1 week	1 week
 	{n} weeks	{n} weken
 	0 minutes before start	0 minuten voor aanvang
-	1 Reminder	1 herinnering
-	{n} Reminders	{n} herinneringen
+	1 reminder	1 herinnering
+	{n} reminders	{n} herinneringen
 	Click Snooze to be reminded again in:	Klik op Uitstellen om opnieuw te worden herinnerd over:
 	Dismiss	Negeren
-	Dismiss All	Alles negeren
-	Open Item	Item openen
+	Dismiss all	Alles negeren
+	Open item	Item openen
 	Overdue	Te laat
 	Now	Nu
 	In {n} minutes	Over {n} minuten
@@ -1106,10 +1083,10 @@ month	May	mei
 	Also being written:	Ook in bewerking:
 	Play animations	Animaties afspelen
 	Hovers, selections and panes ease into place; off, everything changes at once	Aanwijzen, selecties en deelvensters schuiven soepel op hun plek; uit: alles verandert meteen
-	Current Folder	Huidige map
+	Current folder	Huidige map
 	Subfolders	Submappen
-	Current Mailbox	Huidig postvak
-	All Mailboxes	Alle postvakken
+	Current mailbox	Huidig postvak
+	All mailboxes	Alle postvakken
 	Recent searches	Recente zoekopdrachten
 	Clear recent searches	Recente zoekopdrachten wissen
 	Advanced search	Geavanceerd zoeken
@@ -1226,9 +1203,7 @@ month	May	mei
 	Import the .p12 or .pfx file your certificate came in, or use one on a smart card.	Importeer het .p12- of .pfx-bestand waarin uw certificaat kwam, of gebruik er een op een smartcard.
 	Look in the Keychain	In de sleutelhanger zoeken
 	Looking…	Zoeken…
-	The card's PIN	De pincode van de kaart
 	The key stays on the card; its PIN is kept in the system's keychain.	De sleutel blijft op de kaart; de pincode wordt in de sleutelhanger van het systeem bewaard.
-	The module your card came with (OpenSC's reads most cards):	De module die bij uw kaart hoort (die van OpenSC leest de meeste kaarten):
 	Use	Gebruiken
 	no certificate with its key was found	er is geen certificaat met zijn sleutel gevonden
 	the PIN is wrong, or the card is locked	de pincode is onjuist, of de kaart is geblokkeerd
@@ -1252,7 +1227,6 @@ month	May	mei
 	Use one from Windows…	Een uit Windows gebruiken…
 	Use one from the Keychain…	Een uit de sleutelhanger gebruiken…
 	the certificate is in another computer's certificate store	het certificaat staat in het certificaatarchief van een andere computer
-	Or use one this computer has	Of een gebruiken die deze computer heeft
 	On a smart card, or kept by the system: the key stays where it is.	Op een smartcard, of door het systeem bewaard: de sleutel blijft waar hij is.
 	Windows can't agree a key with this EC key (its provider may keep it for signing only)	Windows kan met deze EC-sleutel geen sleutel afspreken (de provider houdt hem misschien alleen voor ondertekenen)
 	the card has few PIN tries left, so MailCraft won't try it: give its PIN again (File › Info › Security › Use a smart card…)	de kaart heeft nog maar weinig pinpogingen, dus MailCraft probeert het niet: geef de pincode opnieuw (Bestand › Info › Beveiliging › Een smartcard gebruiken…)
@@ -1301,7 +1275,6 @@ month	May	mei
 	Looked for when the account syncs	Wordt gezocht als het account synchroniseert
 	MailCraft looks for your calendars and contacts on your mail provider's server. If it can't find them, give the addresses from your provider's help pages; leave one empty to keep looking for it.	MailCraft zoekt uw agenda's en contactpersonen op de server van uw e-mailprovider. Als ze niet gevonden worden, geef dan de adressen uit de helppagina's van uw provider op; laat er een leeg om ernaar te blijven zoeken.
 	No calendars were found at the address given: check it, and its sign-in	Op het opgegeven adres zijn geen agenda's gevonden: controleer het, en de aanmelding
-	Password (kept: type to change it)	Wachtwoord (bewaard: typ om te wijzigen)
 	Some providers want an app password for calendars: make one in your account's settings there.	Sommige providers vragen een app-wachtwoord voor agenda's: maak er een aan in uw accountinstellingen daar.
 	The calendar server has its own user name and password	De agendaserver heeft een eigen gebruikersnaam en wachtwoord
 	Your provider's calendar server wasn't found: give its address	De agendaserver van uw provider is niet gevonden: geef het adres op
@@ -1322,8 +1295,7 @@ month	May	mei
 	Appearance	Weergave
 	Expand	Uitvouwen
 	Collapse	Samenvouwen
-	Sent To	Verzonden aan
-	Has Attachments	Met bijlagen
+	Sent to	Verzonden aan
 	To:	Aan:
 	Cc:	CC:
 	Accent colour	Accentkleur
@@ -1336,7 +1308,6 @@ month	May	mei
 	Only if your organisation's server refuses MailCraft: the name of a mail program it lets in.	Alleen als de server van je organisatie MailCraft weigert: de naam van een mailprogramma dat hij wel toelaat.
 	Only letters, digits, spaces and punctuation, up to 256 characters.	Alleen letters, cijfers, spaties en leestekens, hooguit 256 tekens.
 	Orange	Oranje
-	Plain top bar	Eenvoudige bovenbalk
 	Minimize	Minimaliseren
 	Maximize	Maximaliseren
 	Restore	Herstellen
@@ -1352,6 +1323,9 @@ month	May	mei
 	The top bar in the panes' colours instead of the accent colour	De bovenbalk in de kleuren van de deelvensters in plaats van de accentkleur
 	Type a name to search your organisation's directory.	Typ een naam om in de adreslijst van je organisatie te zoeken.
 	User-Agent (optional)	User-Agent (optioneel)
+	Root folder path (optional)	Pad naar hoofdmap (optioneel)
+	Left empty: found by itself	Leeg: wordt vanzelf gevonden
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Alleen als je mappen binnen Postvak IN staan: de map waarin je server ze bewaart, zoals INBOX.
 	Violet	Violet
 	Allow searching the directory…	Zoeken in de adreslijst toestaan…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft vraagt het in je browser; de aanmelding voor je mail blijft zoals hij is
@@ -1408,8 +1382,6 @@ month	May	mei
 	Default signatures for {email}	Standaardhandtekeningen voor {email}
 	New signature	Nieuwe handtekening
 	No signatures yet	Nog geen handtekeningen
-	New messages:	Nieuwe berichten:
-	Replies/forwards:	Antwoorden en doorsturen:
 	Another signature has that name.	Een andere handtekening heeft die naam al.
 	Add to the list	Aan de lijst toevoegen
 	All categories…	Alle categorieën…
@@ -1458,7 +1430,6 @@ month	May	mei
 	Online meetings	Onlinevergaderingen
 	Join:	Deelnemen:
 	Access code:	Toegangscode:
-	Access code	Toegangscode
 	Remove online meeting	Onlinevergadering verwijderen
 	Add online meeting	Onlinevergadering toevoegen
 	Adds {room}: its link as the place, and how to join in the notes	Voegt {room} toe: de link als locatie, en in de notities hoe je deelneemt
@@ -1712,14 +1683,12 @@ month	May	mei
 	They come with their mail, or from a key file they gave you.	Ze komen mee met hun mail, of uit een sleutelbestand dat ze u gaven.
 	Import someone's key…	Sleutel van iemand importeren…
 	Import OpenPGP key	OpenPGP-sleutel importeren
-	The passphrase {file} is locked with (none, if it has none):	De wachtwoordzin waarmee {file} is beveiligd (leeg als er geen is):
 	Its secret part is kept in the system's keychain, not in MailCraft's files; the passphrase isn't kept.	Het geheime deel wordt in de sleutelhanger van het systeem bewaard, niet in de bestanden van MailCraft; de wachtwoordzin wordt niet bewaard.
 	this account has no OpenPGP key to decrypt it with (File › Info › Security)	dit account heeft geen OpenPGP-sleutel om het te ontsleutelen (Bestand › Info › Beveiliging)
 	it can't be decrypted with your OpenPGP key	het kan niet worden ontsleuteld met uw OpenPGP-sleutel
 	your OpenPGP keys are used by the MailCraft desktop app, not in the browser	uw OpenPGP-sleutels worden gebruikt door de desktop-app van MailCraft, niet in de browser
 	Not sent yet: this is a draft.	Nog niet verzonden: dit is een concept.
 	Show web pictures unless a message looks suspicious	Webafbeeldingen tonen tenzij een bericht verdacht lijkt
-	Pictures load as a message opens, when your mail server confirmed who sent it and it isn't in Junk. The server each picture is on can see your IP address and when you opened it. Tracking pictures stay blocked	Afbeeldingen worden geladen zodra een bericht opent, als uw e-mailserver de afzender heeft bevestigd en het niet in Ongewenste e-mail staat. De server van elke afbeelding kan uw IP-adres zien en wanneer u het opende. Volgafbeeldingen blijven geblokkeerd
 	This message looks suspicious or its sender couldn't be confirmed, so its pictures stay hidden.	Dit bericht lijkt verdacht of de afzender kon niet worden bevestigd, dus de afbeeldingen blijven verborgen.
 	These senders' pictures always load, even when a message looks suspicious:	Afbeeldingen van deze afzenders worden altijd geladen, ook als een bericht verdacht lijkt:
 	Open a mail file	Een e-mailbestand openen
@@ -1771,7 +1740,6 @@ nth	fourth	vierde
 nth	last	laatste
 count	occurrences	keer
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	Afbeeldingen van het web worden hier niet getoond. Ga terug naar de HTML-code zonder hier iets te wijzigen en ze blijven bewaard.
-	Messages on a light background	Berichten op een lichte achtergrond
 	In the dark theme, messages keep the light page and colours they were written in	In het donkere thema houden berichten de lichte pagina en de kleuren waarin ze geschreven zijn
 	Show messages on a light background	Berichten op een lichte achtergrond tonen
 	Show messages on the dark background	Berichten op de donkere achtergrond tonen
@@ -1825,12 +1793,10 @@ count	occurrences	keer
 	On the server: {account}	Op de server: {account}
 	The server runs these on new mail, even while MailCraft is closed.	De server past deze toe op nieuwe e-mail, ook als MailCraft gesloten is.
 	Reading the rules on the server…	Regels op de server lezen…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook bewaart een eigen kopie van deze regels. Als u ze hier wijzigt, wordt die kopie verwijderd, met de Outlook-regels die uitgeschakeld zijn of alleen op die computer worden uitgevoerd.
-	Change them here anyway	Toch hier wijzigen
 	New rule on the server…	Nieuwe regel op de server…
 	Made in another program: it can be turned on or off, moved or deleted here	Gemaakt in een ander programma: hier kan deze aan- of uitgezet, verplaatst of verwijderd worden
 	The server can't run this rule as it is	De server kan deze regel zo niet uitvoeren
-	Undo Send	Verzenden ongedaan maken
+	Undo send	Verzenden ongedaan maken
 	A message you send waits this long in the Outbox, with Undo, before it goes.	Een verzonden bericht wacht zo lang in Postvak UIT, met Ongedaan maken, voordat het vertrekt.
 	Sending · {n} s	Verzenden · {n} s
 	Sending {count} messages · {n} s	{count} berichten verzenden · {n} s
@@ -1899,8 +1865,7 @@ count	occurrences	keer
 	Show the archive file in the folder list	Het archiefbestand in de mappenlijst tonen
 	For folders without settings of their own	Voor mappen zonder eigen instellingen
 	Apply these settings to all folders now	Deze instellingen nu op alle mappen toepassen
-	Folders with settings of their own follow these instead.	Mappen met eigen instellingen volgen dan deze.
-	It's been {days} days: archive old mail now, as AutoArchive is set to?	Er zijn {days} dagen voorbij: oude mail nu archiveren, zoals AutoArchiveren is ingesteld?
+	Folders with settings of their own follow these instead	Mappen met eigen instellingen volgen dan deze
 	Archive now	Nu archiveren
 	Off: old mail stays where it is until you clean it up.	Uit: oude mail blijft waar die is tot u opruimt.
 	Every {days} days, old mail is archived by each folder's settings.	Elke {days} dagen wordt oude mail gearchiveerd volgens de instellingen van elke map.
@@ -1965,7 +1930,7 @@ count	occurrences	keer
 	Recorded in your calendar.	Vastgelegd in uw agenda.
 	Record guests' answers to your meetings as they arrive	Antwoorden van genodigden op uw vergaderingen bij aankomst vastleggen
 	One from someone not on the guest list, or to an earlier version, waits for Record the answer	Een antwoord van iemand die niet op de gastenlijst staat, of op een eerdere versie, wacht op ‘Het antwoord vastleggen’
-	Check Names	Namen controleren
+	Check names	Namen controleren
 	Ctrl+K in To, Cc or Bcc	Ctrl+K in Aan, CC of BCC
 	No one found for {names}	Niemand gevonden voor {names}
 	Still looking up {names} in the directory	{names} wordt nog in de adreslijst gezocht
@@ -2195,3 +2160,221 @@ count	occurrences	keer
 	New task list	Nieuwe takenlijst
 	Task list name	Naam van de takenlijst
 	New task list…	Nieuwe takenlijst…
+	Reminders over other apps' windows	Herinneringen boven de vensters van andere apps
+	The Reminders window comes up over the app you're working in, without taking the keyboard from it.	Het venster Herinneringen verschijnt boven de app waarin u werkt, zonder het toetsenbord over te nemen.
+	Above a message: its tracking pictures, links that report clicks, and text it hides from you	Boven een bericht: de volgafbeeldingen, koppelingen die klikken melden, en tekst die het voor u verbergt
+	Ask	Vragen
+	Notes about tracking and hidden text	Opmerkingen over volgen en verborgen tekst
+	Show web pictures	Afbeeldingen van het web weergeven
+	This message is in Junk Email or its sender is blocked, so its pictures stay hidden.	Dit bericht staat in Ongewenste e-mail of de afzender is geblokkeerd, dus de afbeeldingen blijven verborgen.
+	Unless suspicious	Tenzij verdacht
+	Unless suspicious: when your mail server confirmed who sent a message. Always: every message but those in Junk and from blocked senders. The server each picture is on can see your IP address and when you opened it; tracking pictures stay blocked	Tenzij verdacht: als uw mailserver heeft bevestigd wie een bericht heeft verzonden. Altijd: elk bericht behalve die in Ongewenste e-mail en van geblokkeerde afzenders. De server waarop een afbeelding staat, ziet uw IP-adres en wanneer u het bericht opende; volgafbeeldingen blijven geblokkeerd
+	For mail to	Voor e-mail aan
+	Every account	Alle accounts
+	Mark as read in the reading pane	Als gelezen markeren in het leesvenster
+	Turned off for a folder it's in	Uitgeschakeld voor een map waarin deze staat
+	Not in {folders}: a folder's right-click menu turns it off and on.	Niet in {folders}: het snelmenu van een map zet dit uit en aan.
+	“{name}” deleted.	“{name}” verwijderd.
+	Writing	Schrijven
+	Privacy and safety	Privacy en veiligheid
+	Find a setting	Instelling zoeken
+	No setting matches that.	Geen instelling komt overeen.
+	Search mail	Mail zoeken
+	Old mail is being archived already: wait until that's done.	Oude e-mail wordt al gearchiveerd: wacht tot dat klaar is.
+	no access	geen toegang
+	already open	al geopend
+	1 message moved to Deleted Items	1 bericht verplaatst naar Verwijderde items
+	{n} messages moved to Deleted Items	{n} berichten verplaatst naar Verwijderde items
+	“{folder}” moved to Deleted Items	‘{folder}’ verplaatst naar Verwijderde items
+	Found the server settings for {domain}.	De serverinstellingen voor {domain} zijn gevonden.
+	Outgoing server's user name	Gebruikersnaam van de uitgaande server
+	Outgoing server's password	Wachtwoord van de uitgaande server
+	Saved: type to replace it	Opgeslagen: typ om te vervangen
+	Show the password	Wachtwoord tonen
+	Hide the password	Wachtwoord verbergen
+	Purple	Paars
+	Keyword on the server: {keyword}	Trefwoord op de server: {keyword}
+	A rule files, flags or answers mail as it arrives. New rule… makes one.	Een regel archiveert, markeert of beantwoordt e-mail zodra die binnenkomt. ‘Nieuwe regel…’ maakt er een.
+	Use this address	Dit adres gebruiken
+	Not now	Niet nu
+	AutoArchive is due: archive old mail now, as it's set to?	Automatisch archiveren staat gepland: oude e-mail nu archiveren, zoals ingesteld?
+	Passphrase	Wachtwoordzin
+	Leave it empty if {file} has none.	Laat leeg als {file} er geen heeft.
+	Card module	Kaartmodule
+	Card PIN	Pincode van de kaart
+	The one your card came with. OpenSC's works with most cards.	De module die bij uw kaart hoort. Die van OpenSC werkt met de meeste kaarten.
+	No email certificates were found in Windows' Personal store.	Er zijn geen e-mailcertificaten gevonden in het persoonlijke archief van Windows.
+	No email certificates were found in the Keychain.	Er zijn geen e-mailcertificaten gevonden in de sleutelhanger.
+	Install the one your organisation or certificate authority gave you in Windows, or import its file under Security in File › Options.	Installeer het certificaat van uw organisatie of certificeringsinstantie in Windows, of importeer het bestand onder Beveiliging in Bestand › Opties.
+	Add the one your organisation or certificate authority gave you to the Keychain, or import its file under Security in File › Options.	Voeg het certificaat van uw organisatie of certificeringsinstantie toe aan de sleutelhanger, of importeer het bestand onder Beveiliging in Bestand › Opties.
+	No certificate with its key was found on the card.	Er is op de kaart geen certificaat met sleutel gevonden.
+	Check the card is in its reader and the module is the one it came with.	Controleer of de kaart in de lezer zit en of de module bij de kaart hoort.
+	Choose the file old mail goes to, or to delete it.	Kies het bestand voor oude e-mail, of kies ervoor die te verwijderen.
+	Find someone	Iemand zoeken
+	New messages	Nieuwe berichten
+	Replies and forwards	Antwoorden en doorsturen
+	More formatting	Meer opmaak
+	Follow up · Due today	Opvolgen · Vervalt vandaag
+	Follow up · Due {date}	Opvolgen · Vervalt {date}
+	Follow up · Overdue: it was due {date}	Opvolgen · Te laat: het verviel {date}
+	Completed on {date}	Voltooid op {date}
+	Add recipients	Geadresseerden toevoegen
+	Add guests	Gasten toevoegen
+	Close the To-Do Bar	Takenbalk sluiten
+	Take it off	Verwijderen
+	Name and work	Naam en werk
+	More	Meer
+	Add email	E-mailadres toevoegen
+	Add phone	Telefoonnummer toevoegen
+	Marked as read	Als gelezen gemarkeerd
+	As soon as it's shown	Zodra het wordt getoond
+	{n} seconds after it's shown	{n} seconden nadat het wordt getoond
+	Messages kept from each folder	Berichten die per map worden bewaard
+	Messages downloaded in full to read offline	Berichten die volledig worden gedownload om offline te lezen
+	Keep messages light in the dark theme	Berichten licht houden in het donkere thema
+	Top bar in the panes' colours	Bovenbalk in de kleuren van de deelvensters
+	Use a certificate on this computer	Een certificaat op deze computer gebruiken
+	How MailCraft works	Hoe MailCraft werkt
+	No rules yet: make one in Rules, on the Home tab.	Nog geen regels: maak er een via Regels, op het tabblad Start.
+	Open data file…	Gegevensbestand openen…
+	Open message file…	Berichtbestand openen…
+	Open on GitHub	Openen op GitHub
+	Outlook or MailCraft data file	Outlook- of MailCraft-gegevensbestand
+	Saved message (.eml or .msg)	Opgeslagen bericht (.eml of .msg)
+	Signing and encrypting mail: S/MIME certificates and OpenPGP keys	E-mail ondertekenen en versleutelen: S/MIME-certificaten en OpenPGP-sleutels
+	Updates	Updates
+	Access code (optional)	Toegangscode (optioneel)
+	Add a meeting room	Een vergaderruimte toevoegen
+	Add a room	Een ruimte toevoegen
+	Add room…	Ruimte toevoegen…
+	That isn't a meeting link: paste the room's https:// address.	Dat is geen vergaderlink: plak het https://-adres van de ruimte.
+	That isn't a server's name, such as jitsi.example.org.	Dat is geen servernaam, zoals jitsi.example.org.
+	Type an address (name@example.com) or a domain (@example.com).	Typ een adres (naam@example.com) of een domein (@example.com).
+	Activity	Activiteit
+	Mail isn't sent or received until you go online	E-mail wordt pas verzonden en ontvangen als je online gaat
+	Go online	Online gaan
+	Couldn't connect	Kan geen verbinding maken
+	It installs when you close MailCraft, or now as it restarts	Het wordt geïnstalleerd als je MailCraft sluit, of nu bij het herstarten
+	Exporting {account} to {file}	{account} wordt geëxporteerd naar {file}
+	Deleting old mail	Oude e-mail wordt verwijderd
+	Archiving old mail to {file}	Oude e-mail wordt gearchiveerd in {file}
+	Making your mail searchable	Je e-mail wordt doorzoekbaar gemaakt
+	{n} messages so far	Tot nu toe {n} berichten
+	Needs you	Vraagt om aandacht
+	Recent	Recent
+	Nothing's going on in the background	Er gebeurt niets op de achtergrond
+	Compose messages in HTML	Berichten opstellen in HTML
+	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	Berichten gaan ook zonder opmaak als HTML weg, zodat een handtekening die uw mailserver toevoegt zijn opmaak houdt.
+	Put a line above signatures	Een lijn boven handtekeningen zetten
+	Signatures start with the “-- ” line that tells mail programs where one begins.	Handtekeningen beginnen met de regel ‘-- ’, waaraan e-mailprogramma’s zien waar een handtekening begint.
+	Play a sound	Een geluid afspelen
+	The system's new mail sound, which its sound settings can change	Het geluid voor nieuwe mail van het systeem, dat u in de geluidsinstellingen kunt wijzigen
+	It says inside that it's from {claimed}, but no signature confirms that.	Binnenin staat dat het van {claimed} komt, maar geen handtekening bevestigt dat.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	Het wordt getoond als afkomstig van het adres waarvan uw mailserver het heeft aangenomen. Wees voorzichtig met wat het vraagt.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Regels die in Outlook zijn uitgeschakeld, of alleen op die computer worden uitgevoerd, staan in Outlooks eigen kopie van de regels en worden hier niet getoond.
+	Change the rules on the server?	Regels op de server wijzigen?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook bewaart een eigen kopie van deze regels. Als u ze hier wijzigt, wordt die kopie verwijderd, en daarmee de regels die Outlook uitgeschakeld houdt of alleen op die computer uitvoert. Dit kan niet ongedaan worden gemaakt.
+	Change the rules	Regels wijzigen
+	Expand group	Groep uitvouwen
+	Group of {n} people	Groep van {n} personen
+	Don't answer	Niet antwoorden
+	Colour	Kleur
+	Next 7 days	Komende 7 dagen
+	No category	Geen categorie
+	{done} of {total} subtasks done	{done} van {total} subtaken klaar
+	Open the message	Bericht openen
+	Flag it in Sent Items to follow up: a reply to it marks it complete	In Verzonden items markeren om op te volgen: een antwoord erop markeert het als voltooid
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	De verzonden e-mail om op te volgen kon niet worden gelezen: een antwoord erop markeert die niet als voltooid
+	Rooms…	Ruimtes…
+	The meeting rooms and equipment your server lists	De vergaderruimtes en apparatuur die uw server aanbiedt
+	Finding rooms…	Ruimtes zoeken…
+	Rooms can't be listed: {why}	Ruimtes kunnen niet worden weergegeven: {why}
+	Your server lists no rooms	Uw server biedt geen ruimtes aan
+	{name} (equipment)	{name} (apparatuur)
+	It's formatted on your server: changing its words here saves it as plain text.	Op je server is deze opgemaakt: als je de tekst hier wijzigt, wordt hij als platte tekst opgeslagen.
+	Only between these times	Alleen tussen deze tijden
+	the replies stop before they start	de antwoorden stoppen voordat ze beginnen
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Elke afzender krijgt één antwoord, niet één per bericht. Ze staan op je mailserver, dus ze werken ook als deze computer uit staat.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	Mailinglijsten, bulkmail en automatisch verstuurde mail krijgen geen antwoord.
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	Je andere filters op de server (‘{name}’) versturen ook een automatisch antwoord. De server verstuurt er één tegelijk: staan beide aan, dan verstuurt hij er mogelijk geen en voert hij geen van je regels uit. Zet er één uit.
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	Aan, en je andere filters op de server (‘{name}’) versturen er ook een: zet er één uit
+	Automatic replies are on	Automatische antwoorden staan aan
+	Turn off	Uitzetten
+	{account}: until {when}	{account}: tot {when}
+	Ended {when}	Afgelopen op {when}
+	DD/MM/YYYY	DD/MM/JJJJ
+	MM/DD/YYYY	MM/DD/JJJJ
+	DD.MM.YYYY	DD.MM.JJJJ
+	YYYY.MM.DD	JJJJ.MM.DD
+	From:	Van:
+	Sent:	Verzonden:
+	Subject:	Onderwerp:
+	{n}% complete	{n}% voltooid
+	Sent to the printer	Naar de printer gestuurd
+	It couldn't be printed: {error}	Afdrukken is mislukt: {error}
+	As shown	Zoals weergegeven
+	As a list	Als lijst
+	Importance	Belang
+	Received	Ontvangen
+	Reset column widths	Kolombreedtes herstellen
+	{column}, sorted ascending	{column}, oplopend gesorteerd
+	{column}, sorted descending	{column}, aflopend gesorteerd
+	Saved {time}	Opgeslagen {time}
+	Save drafts as you write	Concepten opslaan tijdens het schrijven
+	A message being written is saved in Drafts this often while it changes	Een bericht dat u schrijft, wordt zo vaak in Concepten opgeslagen zolang het verandert
+	My templates	Mijn sjablonen
+	No templates yet	Nog geen sjablonen
+	New template…	Nieuw sjabloon…
+	New template from the selection…	Nieuw sjabloon van de selectie…
+	Edit templates…	Sjablonen bewerken…
+	New template	Nieuw sjabloon
+	Template	Sjabloon
+	Title	Titel
+	Another template has that title.	Een ander sjabloon heeft die titel.
+	Write the template's text, or paste it…	Schrijf de tekst van het sjabloon of plak die…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Opgemaakt zoals in een bericht: vet, kleuren, lijsten en koppelingen blijven, afbeeldingen niet
+	Condition	Voorwaarde
+	Action	Actie
+	Remember on this computer	Onthouden op deze computer
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	Bewaard in de sleutelhanger van het systeem op deze computer, niet in de MailCraft-map: op een andere computer wordt er opnieuw om gevraagd.
+	Nickname	Bijnaam
+	Profession	Beroep
+	IM address	Chatadres
+	Anniversary	Jubileum
+	Middle name	Tweede naam
+	Prefix	Voorvoegsel
+	Suffix	Achtervoegsel
+	Add name details	Naamgegevens toevoegen
+	Add web page	Webpagina toevoegen
+	Add IM address	Chatadres toevoegen
+	Web and IM	Web en chat
+	{key}, waiting for the next key	{key}, wacht op de volgende toets
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Je sneltoetsen in {file} konden niet worden gelezen, dus gelden die van MailCraft: {error}
+	Some keys in {file} were left out: {keys}	Sommige toetsen in {file} zijn weggelaten: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+spatie
+	Services	Voorzieningen
+	Hide MailCraft	Verberg MailCraft
+	Hide others	Verberg andere
+	Quit MailCraft	Stop MailCraft
+	Redo	Opnieuw
+	Move left	Naar links verplaatsen
+	Move right	Naar rechts verplaatsen
+	Reset column order	Kolomvolgorde herstellen
+	Checkboxes	Selectievakjes
+	Select this message	Dit bericht selecteren
+	Select none	Niets selecteren
+	New data file	Nieuw gegevensbestand
+	New data file…	Nieuw gegevensbestand…
+	MailCraft data file	MailCraft-gegevensbestand
+	MailCraft data file (.mailcraft)	MailCraft-gegevensbestand (.mailcraft)
+	Make a data file	Een gegevensbestand maken
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Een leeg gegevensbestand op deze computer: een eigen postvak, zonder server. E-mail die u erheen verplaatst of kopieert, wordt hier bewaard, niet op de server.
+	Add picture…	Afbeelding toevoegen…
+	Change picture…	Afbeelding wijzigen…
+	Remove picture	Afbeelding verwijderen
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} kan niet de afbeelding van een contactpersoon zijn: het is geen afbeelding die MailCraft kan lezen

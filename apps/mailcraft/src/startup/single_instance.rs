@@ -107,7 +107,7 @@ impl Server {
         }
         self.asks.show.store(true, Ordering::Release);
         if let Some(ctx) = self.asks.wake.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
-            ctx.request_repaint();
+            mailcraft_ui_egui::wake(ctx);
         }
     }
 

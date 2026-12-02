@@ -164,7 +164,6 @@
 	Copy {n} messages	메시지 {n}개 복사
 	Move “{folder}” to	"{folder}" 이동 위치
 	Name	이름
-	Names <addresses>, separated by ; or ,	이름 <주소>, ; 또는 ,로 구분
 	New category	새 범주
 	New category…	새 범주…
 	New folder	새 폴더
@@ -190,7 +189,7 @@
 	Older	이전
 	On / off	켜기 / 끄기
 	Open	열기
-	Open as a PDF to print	인쇄용 PDF로 열기
+	Print, or open as a PDF to print from the viewer	인쇄하거나 뷰어에서 인쇄하도록 PDF로 열기
 	Open in {app}	{app}에서 열기
 	Open it in the Craft app for this kind of file	이 종류의 파일용 Craft 앱에서 열기
 	Open with the system's app	시스템 앱으로 열기
@@ -280,7 +279,6 @@
 	Sep	9월
 	Server settings	서버 설정
 	Servers: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})	서버: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})
-	Settings found: {source}	설정을 찾았습니다: {source}
 	Show a desktop notification when new mail arrives	새 메일이 오면 데스크톱 알림 표시
 	Keep MailCraft running when its window is closed	창을 닫아도 MailCraft 계속 실행
 	Start MailCraft in the notification area	알림 영역에서 MailCraft 시작
@@ -313,18 +311,14 @@
 	Subject contains	제목에 포함
 	Sun	일
 	Sunday	일요일
-	Switch to dark mode	어두운 모드로 전환
-	Switch to light mode	밝은 모드로 전환
 	System	시스템
 	Text	텍스트
 	Text or address	텍스트 또는 주소
 	The PDF couldn't be opened: {error}	PDF를 열 수 없습니다: {error}
-	The folder and everything in it will be moved to Deleted Items.	폴더와 그 안의 모든 항목이 지운 편지함으로 이동합니다.
 	The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.	폴더, 하위 폴더 및 그 안의 모든 메일이 영구적으로 삭제됩니다. 되돌릴 수 없습니다.
 	The link couldn't be opened: {error}	링크를 열 수 없습니다: {error}
 	The sign-in page couldn't be opened: {error}	로그인 페이지를 열 수 없습니다: {error}
 	Theme	테마
-	Then	동작
 	These {n} messages will be deleted for good. This can't be undone.	메시지 {n}개가 영구적으로 삭제됩니다. 되돌릴 수 없습니다.
 	This folder	이 폴더
 	This message couldn't be downloaded: {error}	이 메시지를 다운로드할 수 없습니다: {error}
@@ -360,7 +354,6 @@
 	Wed	수
 	Wednesday	수요일
 	Welcome to MailCraft	MailCraft에 오신 것을 환영합니다
-	When mail	메일이 다음과 같을 때
 	Without encryption your password travels in the clear. Use only for local test servers.	암호화하지 않으면 암호가 평문으로 전송됩니다. 로컬 테스트 서버에만 사용하세요.
 	Work	업무
 	Write your message…	메시지를 작성하세요…
@@ -405,9 +398,12 @@
 	Checking with the server…	서버에 확인하는 중…
 	Compact list	간단한 목록
 	Single-line list	한 줄 목록
+	Show category names in the list	목록에 범주 이름 표시
+	Tint messages in their category's colour	메시지를 범주 색으로 칠하기
+	The first category's, when a message has several	메시지에 범주가 여러 개이면 첫 번째 범주의 색
+	Shade every other message	메시지를 한 줄씩 걸러 음영 표시
 	One line a message: the sender, the subject and the time	메시지마다 한 줄: 보낸 사람, 제목, 시간
 	Don't send automatic replies	자동 회신 보내지 않기
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	켜져 있는 동안 보낸 사람마다 하루에 한 번 회신합니다. 메일 서버에 보관되므로 이 컴퓨터가 꺼져 있어도 작동합니다.
 	Empty	비우기
 	Empty Deleted Items…	지운 편지함 비우기…
 	Empty Junk Email…	정크 메일 비우기…
@@ -433,7 +429,6 @@
 	On from {from}	{from}부터 켜짐
 	On from {from} until {until}	{from}부터 {until}까지 켜짐
 	On until {until}	{until}까지 켜짐
-	Only between these days	이 기간에만
 	Pictures from the web load only when you ask. These senders' pictures always load:	웹의 그림은 요청할 때만 불러옵니다. 다음 보낸 사람의 그림은 항상 불러옵니다:
 	Privacy	개인 정보
 	Reading	읽기
@@ -573,20 +568,17 @@
 	Center (Ctrl+E)	가운데 맞춤(Ctrl+E)
 	Align right (Ctrl+R)	오른쪽 맞춤(Ctrl+R)
 	Clear all formatting (Ctrl+Space)	모든 서식 지우기(Ctrl+Space)
-	Address Book	주소록
 	Ctrl+Shift+B	Ctrl+Shift+B
-	Attach File	파일 첨부
 	Ctrl+K	Ctrl+K
 	Pictures	그림
 	Address	주소
 	Insert	삽입
 	Remove link	링크 제거
-	Select Names	이름 선택
+	Select names	이름 선택
 	Search	검색
 	Name or address	이름 또는 주소
 	All addresses	모든 주소
 	Contacts	연락처
-	Email Address	전자 메일 주소
 	No one found.	아무도 없습니다.
 	To ->	받는 사람 ->
 	Cc ->	참조 ->
@@ -615,6 +607,7 @@
 	POP and SMTP	POP 및 SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	서버: {pop}(POP {pop_port}), {smtp}(SMTP {smtp_port})
 	Fonts	글꼴
+	Spelling dictionaries	맞춤법 사전
 	Data files	데이터 파일
 	Open folder	폴더 열기
 	Move…	이동…
@@ -636,7 +629,7 @@
 	Kept until deleted from Deleted Items	지운 편지함에서 삭제할 때까지 보관
 	Kept for good	계속 보관
 	Arrange by: {field}	정렬 기준: {field}
-	By {field} ⏷	{field} 기준 ⏷
+	By {field}	{field} 기준
 	Reverse sort	역순 정렬
 	Show in groups	그룹으로 표시
 	Size	크기
@@ -673,8 +666,7 @@
 	Folder pane	폴더 창
 	Minimize the folder pane	폴더 창 최소화
 	Show the folder pane	폴더 창 표시
-	Save As	다른 이름으로 저장
-	Save Attachments	첨부 파일 저장
+	Save attachments	첨부 파일 저장
 	Exit	끝내기
 	High importance	높은 중요도
 	Low importance	낮은 중요도
@@ -687,17 +679,14 @@
 	Run it now on the mail already in the Inbox	받은 편지함에 이미 있는 메일에 지금 실행
 	Run on the mail already in the Inbox	받은 편지함에 이미 있는 메일에 실행
 	More options	추가 옵션
-	Save As…	다른 이름으로 저장…
-	Save All Attachments…	모든 첨부 파일 저장…
+	Save all attachments…	모든 첨부 파일 저장…
 	This picture can't be shown.	이 그림을 표시할 수 없습니다.
-	Close Search	검색 닫기
+	Close search	검색 닫기
 	Look in	찾을 위치
 	Account	계정
 	Account settings…	계정 설정…
 	Delete all…	모두 삭제…
 	Delete all	모두 삭제
-	Delete everything in “{folder}”?	“{folder}”의 모든 항목을 삭제할까요?
-	Every message in it will be moved to Deleted Items.	안의 모든 메시지가 지운 편지함으로 이동합니다.
 	Find related	관련 항목 찾기
 	Messages in this conversation	이 대화의 메시지
 	Messages from sender	보낸 사람의 메시지
@@ -708,7 +697,7 @@
 	Messages	메시지
 	Open file location	파일 위치 열기
 	Properties…	속성…
-	{folder} Properties	{folder} 속성
+	{folder} properties	{folder} 속성
 	Size on this computer	이 컴퓨터의 크기
 	Quick print	빠른 인쇄
 	Always move to Focused	항상 [중요]로 이동
@@ -718,12 +707,6 @@
 	Mark complete	완료로 표시
 	Clear flag	플래그 지우기
 	This week	이번 주
-	Follow up.	후속 조치.
-	Follow up. Due today.	후속 조치. 오늘까지입니다.
-	Follow up. Due {date}.	후속 조치. 기한: {date}.
-	Follow up. Overdue: it was due {date}.	후속 조치. 기한 지남: {date}까지였습니다.
-	Completed.	완료됨.
-	Completed on {date}.	{date}에 완료됨.
 	This message was sent with high importance.	이 메시지는 높은 중요도로 보낸 것입니다.
 	This message was sent with low importance.	이 메시지는 낮은 중요도로 보낸 것입니다.
 	Delay delivery	배달 지연
@@ -828,7 +811,6 @@
 	A message opened in its own window (double-click) is always marked as read.	별도 창에서 연 메시지(두 번 클릭)는 항상 읽음으로 표시됩니다.
 	Mark messages as read in the reading pane	읽기 창에서 메시지를 읽음으로 표시
 	When I choose another message	다른 메시지를 고를 때
-	When it's shown, after	표시된 후
 	seconds	초
 	Arrange by	정렬 기준
 	Last changed	마지막 변경
@@ -845,8 +827,6 @@
 	Shown: click to hide it	표시됨: 클릭하여 숨기기
 	Side by side	나란히 보기
 	Mail kept on this computer	이 컴퓨터에 보관할 메일
-	Of each folder, keep	각 폴더에서 보관
-	Download in full for reading offline	오프라인으로 읽도록 전체 다운로드
 	New mail always comes in. Older mail past these stays on the server; the rest of each message is downloaded when it's opened.	새 메일은 항상 들어옵니다. 그보다 오래된 메일은 서버에 남고, 각 메시지의 나머지는 열 때 다운로드됩니다.
 	the newest 1,000	최신 1,000개
 	the newest 40	최신 40개
@@ -986,9 +966,6 @@ month	May	5월
 	Sign in with	로그인 방법
 	NTLM (Secure Password Authentication)	NTLM(보안 암호 인증)
 	No sign-in	로그인 안 함
-	Its user name	해당 사용자 이름
-	Its password	해당 암호
-	Password (unchanged when empty)	암호(비워 두면 그대로)
 	There's no folder to put the attachment in for another app	다른 앱에 넘길 첨부 파일을 둘 폴더가 없습니다
 	Check for updates	업데이트 확인
 	Checking…	확인하는 중…
@@ -1034,12 +1011,12 @@ month	May	5월
 	1 week	1주
 	{n} weeks	{n}주
 	0 minutes before start	시작 0분 전
-	1 Reminder	미리 알림 1개
-	{n} Reminders	미리 알림 {n}개
+	1 reminder	미리 알림 1개
+	{n} reminders	미리 알림 {n}개
 	Click Snooze to be reminded again in:	다시 알림을 클릭하면 다음 시간 후에 다시 알립니다:
 	Dismiss	해제
-	Dismiss All	모두 해제
-	Open Item	항목 열기
+	Dismiss all	모두 해제
+	Open item	항목 열기
 	Overdue	기한 지남
 	Now	지금
 	In {n} minutes	{n}분 후
@@ -1110,10 +1087,10 @@ month	May	5월
 	Also being written:	작성 중인 다른 메시지:
 	Play animations	애니메이션 재생
 	Hovers, selections and panes ease into place; off, everything changes at once	마우스 오버, 선택, 창이 부드럽게 바뀝니다. 끄면 모든 것이 즉시 바뀝니다
-	Current Folder	현재 폴더
+	Current folder	현재 폴더
 	Subfolders	하위 폴더
-	Current Mailbox	현재 사서함
-	All Mailboxes	모든 사서함
+	Current mailbox	현재 사서함
+	All mailboxes	모든 사서함
 	Recent searches	최근 검색
 	Clear recent searches	최근 검색 지우기
 	Advanced search	고급 검색
@@ -1230,9 +1207,7 @@ month	May	5월
 	Import the .p12 or .pfx file your certificate came in, or use one on a smart card.	인증서가 들어 있던 .p12 또는 .pfx 파일을 가져오거나, 스마트 카드의 인증서를 사용하세요.
 	Look in the Keychain	키체인에서 찾기
 	Looking…	찾는 중…
-	The card's PIN	카드 PIN
 	The key stays on the card; its PIN is kept in the system's keychain.	키는 카드에 남고, PIN은 시스템 키체인에 보관됩니다.
-	The module your card came with (OpenSC's reads most cards):	카드와 함께 제공된 모듈 (OpenSC 모듈은 대부분의 카드를 읽습니다):
 	Use	사용
 	no certificate with its key was found	키가 있는 인증서를 찾지 못했습니다
 	the PIN is wrong, or the card is locked	PIN이 틀렸거나 카드가 잠겨 있습니다
@@ -1256,7 +1231,6 @@ month	May	5월
 	Use one from Windows…	Windows의 것 사용…
 	Use one from the Keychain…	키체인의 것 사용…
 	the certificate is in another computer's certificate store	인증서가 다른 컴퓨터의 인증서 저장소에 있습니다
-	Or use one this computer has	또는 이 컴퓨터에 있는 인증서 사용
 	On a smart card, or kept by the system: the key stays where it is.	스마트 카드에 있거나 시스템이 보관하는 것: 키는 그 자리에 남습니다.
 	Windows can't agree a key with this EC key (its provider may keep it for signing only)	Windows가 이 EC 키로 키를 합의할 수 없습니다 (공급자가 서명 전용으로 보관할 수 있습니다)
 	the card has few PIN tries left, so MailCraft won't try it: give its PIN again (File › Info › Security › Use a smart card…)	카드의 PIN 시도 횟수가 얼마 남지 않아 MailCraft가 시도하지 않습니다: PIN을 다시 입력하세요 (파일 › 정보 › 보안 › 스마트 카드 사용…)
@@ -1305,7 +1279,6 @@ month	May	5월
 	Looked for when the account syncs	계정을 동기화할 때 찾습니다
 	MailCraft looks for your calendars and contacts on your mail provider's server. If it can't find them, give the addresses from your provider's help pages; leave one empty to keep looking for it.	MailCraft는 메일 제공업체의 서버에서 일정과 연락처를 찾습니다. 찾지 못하면 제공업체 도움말에 있는 주소를 입력하세요. 비워 둔 항목은 계속 자동으로 찾습니다.
 	No calendars were found at the address given: check it, and its sign-in	입력한 주소에서 일정을 찾지 못했습니다: 주소와 로그인 정보를 확인하세요
-	Password (kept: type to change it)	암호 (저장됨: 바꾸려면 입력)
 	Some providers want an app password for calendars: make one in your account's settings there.	일부 제공업체는 일정에 앱 암호를 요구합니다: 그곳 계정 설정에서 만드세요.
 	The calendar server has its own user name and password	일정 서버에 별도의 사용자 이름과 암호가 있음
 	Your provider's calendar server wasn't found: give its address	제공업체의 일정 서버를 찾지 못했습니다: 주소를 입력하세요
@@ -1326,8 +1299,7 @@ month	May	5월
 	Appearance	모양
 	Expand	펼치기
 	Collapse	접기
-	Sent To	받는 사람
-	Has Attachments	첨부 파일 있음
+	Sent to	받는 사람
 	To:	받는 사람:
 	Cc:	참조:
 	Accent colour	강조 색
@@ -1340,7 +1312,6 @@ month	May	5월
 	Only if your organisation's server refuses MailCraft: the name of a mail program it lets in.	조직 서버가 MailCraft를 거부할 때만: 서버가 허용하는 메일 프로그램 이름.
 	Only letters, digits, spaces and punctuation, up to 256 characters.	문자, 숫자, 공백, 문장 부호만 최대 256자까지.
 	Orange	주황
-	Plain top bar	단순한 상단 표시줄
 	Minimize	최소화
 	Maximize	최대화
 	Restore	이전 크기로 복원
@@ -1356,6 +1327,9 @@ month	May	5월
 	The top bar in the panes' colours instead of the accent colour	상단 표시줄을 강조 색 대신 창 색으로 표시
 	Type a name to search your organisation's directory.	이름을 입력하면 조직 디렉터리를 검색합니다.
 	User-Agent (optional)	User-Agent(선택 사항)
+	Root folder path (optional)	루트 폴더 경로(선택 사항)
+	Left empty: found by itself	비워 두면: 자동으로 찾음
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	폴더가 받은 편지함 안에 표시될 때만: 서버가 폴더를 보관하는 폴더(예: INBOX).
 	Violet	보라
 	Allow searching the directory…	디렉터리 검색 허용…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft가 브라우저에서 묻습니다. 메일 로그인은 그대로 유지됩니다
@@ -1412,8 +1386,6 @@ month	May	5월
 	Default signatures for {email}	{email}의 기본 서명
 	New signature	새 서명
 	No signatures yet	아직 서명이 없습니다
-	New messages:	새 메시지:
-	Replies/forwards:	회신 및 전달:
 	Another signature has that name.	같은 이름의 서명이 이미 있습니다.
 	Add to the list	목록에 추가
 	All categories…	모든 범주…
@@ -1462,7 +1434,6 @@ month	May	5월
 	Online meetings	온라인 모임
 	Join:	참가:
 	Access code:	액세스 코드:
-	Access code	액세스 코드
 	Remove online meeting	온라인 모임 제거
 	Add online meeting	온라인 모임 추가
 	Adds {room}: its link as the place, and how to join in the notes	{room}을(를) 추가합니다: 링크는 장소로, 참가 방법은 메모로 들어갑니다
@@ -1716,14 +1687,12 @@ month	May	5월
 	They come with their mail, or from a key file they gave you.	그 사람들의 메일과 함께 오거나, 받은 키 파일에서 가져옵니다.
 	Import someone's key…	다른 사람의 키 가져오기…
 	Import OpenPGP key	OpenPGP 키 가져오기
-	The passphrase {file} is locked with (none, if it has none):	{file}을(를) 보호하는 암호 문구 (없으면 비워 두기):
 	Its secret part is kept in the system's keychain, not in MailCraft's files; the passphrase isn't kept.	비밀 부분은 MailCraft의 파일이 아니라 시스템 키체인에 보관되며, 암호 문구는 보관되지 않습니다.
 	this account has no OpenPGP key to decrypt it with (File › Info › Security)	이 계정에는 해독할 OpenPGP 키가 없습니다 (파일 › 정보 › 보안)
 	it can't be decrypted with your OpenPGP key	내 OpenPGP 키로 해독할 수 없습니다
 	your OpenPGP keys are used by the MailCraft desktop app, not in the browser	OpenPGP 키는 브라우저가 아니라 MailCraft 데스크톱 앱에서 사용됩니다
 	Not sent yet: this is a draft.	아직 보내지 않음: 임시 보관 메시지입니다.
 	Show web pictures unless a message looks suspicious	메시지가 의심스럽지 않으면 웹 그림 표시
-	Pictures load as a message opens, when your mail server confirmed who sent it and it isn't in Junk. The server each picture is on can see your IP address and when you opened it. Tracking pictures stay blocked	메일 서버가 보낸 사람을 확인했고 정크 메일에 있지 않으면 메시지를 열 때 그림을 불러옵니다. 각 그림의 서버는 IP 주소와 메시지를 연 시각을 볼 수 있습니다. 추적 그림은 계속 차단됩니다
 	This message looks suspicious or its sender couldn't be confirmed, so its pictures stay hidden.	이 메시지는 의심스럽거나 보낸 사람을 확인할 수 없어 그림을 숨겨 둡니다.
 	These senders' pictures always load, even when a message looks suspicious:	이 보낸 사람의 그림은 메시지가 의심스러워 보여도 항상 불러옵니다:
 	Open a mail file	메일 파일 열기
@@ -1775,7 +1744,6 @@ nth	fourth	넷째
 nth	last	마지막
 count	occurrences	회
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	웹의 그림은 여기에 표시되지 않습니다. 여기서 바꾸지 않고 HTML 코드로 돌아가면 그대로 유지됩니다.
-	Messages on a light background	메시지를 밝은 배경에 표시
 	In the dark theme, messages keep the light page and colours they were written in	어두운 테마에서도 메시지는 작성된 밝은 페이지와 색을 그대로 유지합니다
 	Show messages on a light background	메시지를 밝은 배경에 표시
 	Show messages on the dark background	메시지를 어두운 배경에 표시
@@ -1829,12 +1797,10 @@ count	occurrences	회
 	On the server: {account}	서버: {account}
 	The server runs these on new mail, even while MailCraft is closed.	MailCraft가 닫혀 있어도 서버가 새 메일에 적용합니다.
 	Reading the rules on the server…	서버의 규칙을 읽는 중…
-	Outlook keeps its own copy of these rules. Changing them here removes it, with Outlook's rules that are turned off or run only on its computer.	Outlook은 이 규칙의 자체 사본을 보관합니다. 여기서 변경하면 그 사본이 꺼져 있거나 해당 컴퓨터에서만 실행되는 Outlook 규칙과 함께 제거됩니다.
-	Change them here anyway	그래도 여기서 변경
 	New rule on the server…	서버에 새 규칙…
 	Made in another program: it can be turned on or off, moved or deleted here	다른 프로그램에서 만듦: 여기서는 켜거나 끄고, 옮기거나 삭제할 수 있습니다
 	The server can't run this rule as it is	서버가 이 규칙을 이대로 실행할 수 없습니다
-	Undo Send	보내기 취소
+	Undo send	보내기 취소
 	A message you send waits this long in the Outbox, with Undo, before it goes.	보낸 메시지는 나가기 전에 이 시간 동안 보낼 편지함에서 기다리며, 취소할 수 있습니다.
 	Sending · {n} s	보내는 중 · {n}초
 	Sending {count} messages · {n} s	메시지 {count}개 보내는 중 · {n}초
@@ -1903,8 +1869,7 @@ count	occurrences	회
 	Show the archive file in the folder list	폴더 목록에 보관 파일 표시
 	For folders without settings of their own	자체 설정이 없는 폴더
 	Apply these settings to all folders now	지금 모든 폴더에 이 설정 적용
-	Folders with settings of their own follow these instead.	자체 설정이 있는 폴더도 대신 이 설정을 따릅니다.
-	It's been {days} days: archive old mail now, as AutoArchive is set to?	{days}일이 지났습니다. 자동 보관 설정대로 지금 오래된 메일을 보관할까요?
+	Folders with settings of their own follow these instead	자체 설정이 있는 폴더도 대신 이 설정을 따릅니다
 	Archive now	지금 보관
 	Off: old mail stays where it is until you clean it up.	꺼짐: 정리할 때까지 오래된 메일은 그대로 있습니다.
 	Every {days} days, old mail is archived by each folder's settings.	{days}일마다 각 폴더의 설정에 따라 오래된 메일을 보관합니다.
@@ -1969,7 +1934,7 @@ count	occurrences	회
 	Recorded in your calendar.	일정에 기록했습니다.
 	Record guests' answers to your meetings as they arrive	내 모임에 대한 참석자 응답을 도착하면 기록
 	One from someone not on the guest list, or to an earlier version, waits for Record the answer	참석자 목록에 없는 사람의 응답이나 이전 버전에 대한 응답은 '응답 기록'을 기다립니다
-	Check Names	이름 확인
+	Check names	이름 확인
 	Ctrl+K in To, Cc or Bcc	받는 사람, 참조, 숨은 참조에서 Ctrl+K
 	No one found for {names}	{names}에 해당하는 사람이 없습니다
 	Still looking up {names} in the directory	디렉터리에서 {names}을(를) 아직 찾는 중입니다
@@ -2199,3 +2164,221 @@ count	occurrences	회
 	New task list	새 작업 목록
 	Task list name	작업 목록 이름
 	New task list…	새 작업 목록…
+	Reminders over other apps' windows	다른 앱 창 위에 미리 알림 표시
+	The Reminders window comes up over the app you're working in, without taking the keyboard from it.	작업 중인 앱 위에 미리 알림 창이 나타나며, 키보드 입력은 그 앱에 그대로 남습니다.
+	Above a message: its tracking pictures, links that report clicks, and text it hides from you	메시지 위: 추적 그림, 클릭을 보고하는 링크, 숨겨진 텍스트
+	Ask	묻기
+	Notes about tracking and hidden text	추적 및 숨겨진 텍스트에 대한 안내
+	Show web pictures	웹 그림 표시
+	This message is in Junk Email or its sender is blocked, so its pictures stay hidden.	이 메시지는 정크 메일에 있거나 보낸 사람이 차단되어 그림이 숨겨진 상태로 유지됩니다.
+	Unless suspicious	의심스럽지 않으면
+	Unless suspicious: when your mail server confirmed who sent a message. Always: every message but those in Junk and from blocked senders. The server each picture is on can see your IP address and when you opened it; tracking pictures stay blocked	의심스럽지 않으면: 메일 서버가 메시지를 보낸 사람을 확인한 경우. 항상: 정크 메일에 있는 메시지와 차단된 보낸 사람의 메시지를 제외한 모든 메시지. 각 그림이 있는 서버는 사용자의 IP 주소와 메시지를 연 시간을 볼 수 있으며, 추적 그림은 계속 차단됩니다
+	For mail to	대상 계정
+	Every account	모든 계정
+	Mark as read in the reading pane	읽기 창에서 읽음으로 표시
+	Turned off for a folder it's in	이 폴더를 포함하는 폴더에서 꺼져 있음
+	Not in {folders}: a folder's right-click menu turns it off and on.	{folders} 제외: 폴더의 오른쪽 클릭 메뉴에서 끄고 켭니다.
+	“{name}” deleted.	"{name}"을(를) 삭제했습니다.
+	Writing	작성
+	Privacy and safety	개인 정보 및 안전
+	Find a setting	설정 찾기
+	No setting matches that.	일치하는 설정이 없습니다.
+	Search mail	메일 검색
+	Old mail is being archived already: wait until that's done.	오래된 메일을 이미 보관하는 중입니다. 끝날 때까지 기다리세요.
+	no access	액세스 권한 없음
+	already open	이미 열려 있음
+	1 message moved to Deleted Items	메시지 1개를 지운 편지함으로 옮겼습니다
+	{n} messages moved to Deleted Items	메시지 {n}개를 지운 편지함으로 옮겼습니다
+	“{folder}” moved to Deleted Items	'{folder}'을(를) 지운 편지함으로 옮겼습니다
+	Found the server settings for {domain}.	{domain}의 서버 설정을 찾았습니다.
+	Outgoing server's user name	보내는 서버의 사용자 이름
+	Outgoing server's password	보내는 서버의 암호
+	Saved: type to replace it	저장됨: 바꾸려면 입력하세요
+	Show the password	암호 표시
+	Hide the password	암호 숨기기
+	Purple	보라
+	Keyword on the server: {keyword}	서버의 키워드: {keyword}
+	A rule files, flags or answers mail as it arrives. New rule… makes one.	규칙은 메일이 도착할 때 정리하거나 플래그를 지정하거나 회신합니다. '새 규칙…'으로 만듭니다.
+	Use this address	이 주소 사용
+	Not now	나중에
+	AutoArchive is due: archive old mail now, as it's set to?	자동 보관할 때가 되었습니다. 설정대로 지금 오래된 메일을 보관할까요?
+	Passphrase	암호 문구
+	Leave it empty if {file} has none.	{file}에 없으면 비워 두세요.
+	Card module	카드 모듈
+	Card PIN	카드 PIN
+	The one your card came with. OpenSC's works with most cards.	카드와 함께 제공된 모듈입니다. OpenSC 모듈은 대부분의 카드에서 작동합니다.
+	No email certificates were found in Windows' Personal store.	Windows 개인 저장소에서 메일 인증서를 찾지 못했습니다.
+	No email certificates were found in the Keychain.	키체인에서 메일 인증서를 찾지 못했습니다.
+	Install the one your organisation or certificate authority gave you in Windows, or import its file under Security in File › Options.	조직이나 인증 기관에서 받은 인증서를 Windows에 설치하거나, 파일 › 옵션의 보안에서 해당 파일을 가져오세요.
+	Add the one your organisation or certificate authority gave you to the Keychain, or import its file under Security in File › Options.	조직이나 인증 기관에서 받은 인증서를 키체인에 추가하거나, 파일 › 옵션의 보안에서 해당 파일을 가져오세요.
+	No certificate with its key was found on the card.	카드에서 키가 있는 인증서를 찾지 못했습니다.
+	Check the card is in its reader and the module is the one it came with.	카드가 리더기에 있고 모듈이 카드와 함께 제공된 것인지 확인하세요.
+	Choose the file old mail goes to, or to delete it.	오래된 메일을 보낼 파일을 고르거나 삭제를 선택하세요.
+	Find someone	사람 찾기
+	New messages	새 메시지
+	Replies and forwards	회신 및 전달
+	More formatting	기타 서식
+	Follow up · Due today	후속 조치 · 오늘까지입니다
+	Follow up · Due {date}	후속 조치 · 기한: {date}
+	Follow up · Overdue: it was due {date}	후속 조치 · 기한 지남: {date}까지였습니다
+	Completed on {date}	{date}에 완료됨
+	Add recipients	받는 사람 추가
+	Add guests	참석자 추가
+	Close the To-Do Bar	할 일 모음 닫기
+	Take it off	제거
+	Name and work	이름 및 직장
+	More	기타
+	Add email	메일 추가
+	Add phone	전화 추가
+	Marked as read	읽음으로 표시
+	As soon as it's shown	표시되는 즉시
+	{n} seconds after it's shown	표시되고 {n}초 후
+	Messages kept from each folder	폴더마다 보관할 메시지
+	Messages downloaded in full to read offline	오프라인으로 읽도록 전체를 받을 메시지
+	Keep messages light in the dark theme	어두운 테마에서도 메시지를 밝게 유지
+	Top bar in the panes' colours	위쪽 막대를 창 영역 색으로
+	Use a certificate on this computer	이 컴퓨터의 인증서 사용
+	How MailCraft works	MailCraft의 작동 방식
+	No rules yet: make one in Rules, on the Home tab.	아직 규칙이 없습니다. 홈 탭의 규칙에서 만드세요.
+	Open data file…	데이터 파일 열기…
+	Open message file…	메시지 파일 열기…
+	Open on GitHub	GitHub에서 열기
+	Outlook or MailCraft data file	Outlook 또는 MailCraft 데이터 파일
+	Saved message (.eml or .msg)	저장한 메시지(.eml 또는 .msg)
+	Signing and encrypting mail: S/MIME certificates and OpenPGP keys	메일 서명 및 암호화: S/MIME 인증서와 OpenPGP 키
+	Updates	업데이트
+	Access code (optional)	액세스 코드(선택 사항)
+	Add a meeting room	회의실 추가
+	Add a room	회의실 추가
+	Add room…	회의실 추가…
+	That isn't a meeting link: paste the room's https:// address.	회의 링크가 아닙니다. 회의실의 https:// 주소를 붙여 넣으세요.
+	That isn't a server's name, such as jitsi.example.org.	jitsi.example.org 같은 서버 이름이 아닙니다.
+	Type an address (name@example.com) or a domain (@example.com).	주소(name@example.com)나 도메인(@example.com)을 입력하세요.
+	Activity	활동
+	Mail isn't sent or received until you go online	온라인으로 전환할 때까지 메일을 보내거나 받지 않습니다
+	Go online	온라인으로 전환
+	Couldn't connect	연결할 수 없습니다
+	It installs when you close MailCraft, or now as it restarts	MailCraft를 닫을 때 또는 지금 다시 시작하면 설치됩니다
+	Exporting {account} to {file}	{account}을(를) {file}(으)로 내보내는 중
+	Deleting old mail	오래된 메일 삭제 중
+	Archiving old mail to {file}	오래된 메일을 {file}에 보관하는 중
+	Making your mail searchable	메일을 검색할 수 있도록 준비하는 중
+	{n} messages so far	지금까지 {n}개
+	Needs you	확인 필요
+	Recent	최근
+	Nothing's going on in the background	백그라운드에서 진행 중인 작업이 없습니다
+	Compose messages in HTML	HTML 형식으로 메시지 작성
+	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	서식이 없는 메시지도 HTML로 보내므로 메일 서버가 추가하는 서명의 서식이 유지됩니다.
+	Put a line above signatures	서명 위에 구분선 넣기
+	Signatures start with the “-- ” line that tells mail programs where one begins.	서명은 메일 프로그램이 서명의 시작을 알아보는 “-- ” 줄로 시작합니다.
+	Play a sound	소리 재생
+	The system's new mail sound, which its sound settings can change	시스템의 새 메일 소리이며, 소리 설정에서 바꿀 수 있습니다
+	It says inside that it's from {claimed}, but no signature confirms that.	내부에는 {claimed}에게서 왔다고 되어 있지만, 이를 확인하는 서명은 없습니다.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	메일 서버가 받은 주소에서 온 것으로 표시됩니다. 요청하는 내용에 주의하세요.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Outlook에서 끈 규칙이나 해당 컴퓨터에서만 실행되는 규칙은 Outlook 자체 규칙 사본에 있어 여기에 표시되지 않습니다.
+	Change the rules on the server?	서버의 규칙을 변경할까요?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook은 이 규칙의 자체 사본을 보관합니다. 여기서 변경하면 그 사본이 제거되고, Outlook이 꺼 둔 규칙이나 해당 컴퓨터에서만 실행하는 규칙도 함께 제거됩니다. 실행 취소할 수 없습니다.
+	Change the rules	규칙 변경
+	Expand group	그룹 확장
+	Group of {n} people	{n}명의 그룹
+	Don't answer	응답 안 함
+	Colour	색
+	Next 7 days	다음 7일
+	No category	범주 없음
+	{done} of {total} subtasks done	하위 작업 {total}개 중 {done}개 완료
+	Open the message	메시지 열기
+	Flag it in Sent Items to follow up: a reply to it marks it complete	보낸 편지함에서 후속 조치 플래그를 지정합니다. 회신이 오면 완료로 표시됩니다
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	후속 조치로 보낸 메일을 읽을 수 없습니다. 회신이 와도 완료로 표시되지 않습니다
+	Rooms…	회의실…
+	The meeting rooms and equipment your server lists	서버에 있는 회의실과 장비
+	Finding rooms…	회의실을 찾는 중…
+	Rooms can't be listed: {why}	회의실 목록을 가져올 수 없습니다: {why}
+	Your server lists no rooms	서버에 회의실이 없습니다
+	{name} (equipment)	{name} (장비)
+	It's formatted on your server: changing its words here saves it as plain text.	서버에서는 서식이 있습니다. 여기서 내용을 바꾸면 일반 텍스트로 저장됩니다.
+	Only between these times	이 기간에만
+	the replies stop before they start	회신 종료가 시작보다 앞서 있습니다
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	보낸 사람마다 메시지마다가 아니라 한 번 회신합니다. 메일 서버에 보관되므로 이 컴퓨터가 꺼져 있어도 작동합니다.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	메일링 리스트, 대량 메일, 자동으로 보낸 메일에는 회신하지 않습니다.
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	서버의 다른 필터(“{name}”)도 자동 회신을 보냅니다. 서버는 한 번에 하나만 보내므로 둘 다 켜져 있으면 아무것도 보내지 않고 규칙도 실행하지 않을 수 있습니다. 둘 중 하나를 끄세요.
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	켜짐. 서버의 다른 필터(“{name}”)도 보내고 있습니다. 둘 중 하나를 끄세요
+	Automatic replies are on	자동 회신이 켜져 있습니다
+	Turn off	끄기
+	{account}: until {when}	{account}: {when}까지
+	Ended {when}	{when}에 종료됨
+	DD/MM/YYYY	DD/MM/YYYY
+	MM/DD/YYYY	MM/DD/YYYY
+	DD.MM.YYYY	DD.MM.YYYY
+	YYYY.MM.DD	YYYY.MM.DD
+	From:	보낸 사람:
+	Sent:	보낸 날짜:
+	Subject:	제목:
+	{n}% complete	{n}% 완료
+	Sent to the printer	프린터로 보냈습니다
+	It couldn't be printed: {error}	인쇄할 수 없습니다: {error}
+	As shown	보이는 대로
+	As a list	목록으로
+	Importance	중요도
+	Received	받은 날짜
+	Reset column widths	열 너비 초기화
+	{column}, sorted ascending	{column}, 오름차순
+	{column}, sorted descending	{column}, 내림차순
+	Saved {time}	{time}에 저장됨
+	Save drafts as you write	작성하는 동안 임시 보관함에 저장
+	A message being written is saved in Drafts this often while it changes	작성 중인 메시지는 바뀌는 동안 이 간격으로 임시 보관함에 저장됩니다
+	My templates	내 템플릿
+	No templates yet	아직 템플릿이 없습니다
+	New template…	새 템플릿…
+	New template from the selection…	선택한 내용으로 새 템플릿…
+	Edit templates…	템플릿 편집…
+	New template	새 템플릿
+	Template	템플릿
+	Title	제목
+	Another template has that title.	다른 템플릿에 같은 제목이 있습니다.
+	Write the template's text, or paste it…	템플릿 내용을 입력하거나 붙여 넣으세요…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	메시지처럼 서식을 지정합니다. 굵게, 색, 목록, 링크는 유지되고 그림은 유지되지 않습니다
+	Condition	조건
+	Action	작업
+	Remember on this computer	이 컴퓨터에 기억
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	이 컴퓨터의 시스템 키체인에 보관되며 MailCraft 폴더에는 저장되지 않습니다. 다른 컴퓨터에서는 다시 묻습니다.
+	Nickname	별명
+	Profession	직업
+	IM address	메신저 주소
+	Anniversary	기념일
+	Middle name	중간 이름
+	Prefix	접두사
+	Suffix	접미사
+	Add name details	이름 세부 정보 추가
+	Add web page	웹 페이지 추가
+	Add IM address	메신저 주소 추가
+	Web and IM	웹 및 메신저
+	{key}, waiting for the next key	{key}, 다음 키를 기다리는 중
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	{file}의 바로 가기 키를 읽을 수 없어 MailCraft의 바로 가기 키를 사용합니다: {error}
+	Some keys in {file} were left out: {keys}	{file}의 일부 키가 제외되었습니다: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space
+	Services	서비스
+	Hide MailCraft	MailCraft 가리기
+	Hide others	기타 가리기
+	Quit MailCraft	MailCraft 종료
+	Redo	실행 복귀
+	Move left	왼쪽으로 이동
+	Move right	오른쪽으로 이동
+	Reset column order	열 순서 초기화
+	Checkboxes	확인란
+	Select this message	이 메시지 선택
+	Select none	모두 선택 해제
+	New data file	새 데이터 파일
+	New data file…	새 데이터 파일…
+	MailCraft data file	MailCraft 데이터 파일
+	MailCraft data file (.mailcraft)	MailCraft 데이터 파일(.mailcraft)
+	Make a data file	데이터 파일 만들기
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	이 컴퓨터에 있는 빈 데이터 파일: 서버가 없는 별도의 사서함입니다. 이곳으로 이동하거나 복사한 메일은 서버가 아닌 여기에 보관됩니다.
+	Add picture…	사진 추가…
+	Change picture…	사진 변경…
+	Remove picture	사진 제거
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name}은(는) 연락처 사진으로 사용할 수 없습니다: MailCraft가 읽을 수 있는 사진이 아닙니다

@@ -6,6 +6,12 @@ use mailcraft_model::organize::MAX_FOLLOW_UP;
 
 use super::*;
 
+mod drafts;
+mod replies;
+pub(crate) use drafts::{DRAFT_FOLLOW_UPS, DraftFollowUp, sound_drafts};
+pub use replies::SentFollowUp;
+pub(crate) use replies::{REPLY_WATCHES, ReplyWatch, sound_watches};
+
 impl Session {
     /// Flag `sel` (or clear the flag): one marked complete no longer is, a fresh flag has no due
     /// day, and a cleared one neither. The changes that put the flags back, by account.
@@ -191,13 +197,7 @@ impl Session {
             return Err(CmdError::Disabled("no message selected".into()));
         }
         let was = self.follow_up_days_of(sel);
-        let mut undo = self.set_flagged(sel, true);
-        if let Some(due) = due {
-            undo = then(self.send_due_day(sel, due), undo);
-        }
-        if let Some(at) = reminder {
-            undo = then(self.set_reminders(sel, at), undo);
-        }
+        let undo = self.flag_for_follow_up(sel, due, reminder);
         self.remember_follow_up(undo, was);
         let mut out = serde_json::json!({ "flagged": true, "count": sel.len() });
         if let Some(due) = due {
@@ -207,6 +207,19 @@ impl Session {
             out["reminder"] = serde_json::json!(at);
         }
         Ok(out)
+    }
+
+    /// [`Session::follow_up_with`]'s changes, with nothing for Undo: the changes that put them
+    /// back, by account.
+    fn flag_for_follow_up(&mut self, sel: &[SharedSummary], due: Option<Option<i64>>, reminder: Option<Option<i64>>) -> Vec<(String, Vec<Op>)> {
+        let mut undo = self.set_flagged(sel, true);
+        if let Some(due) = due {
+            undo = then(self.send_due_day(sel, due), undo);
+        }
+        if let Some(at) = reminder {
+            undo = then(self.set_reminders(sel, at), undo);
+        }
+        undo
     }
 
     /// Give flagged messages a due day (`None`: none), on the server that keeps it and here. The
@@ -259,10 +272,18 @@ impl Session {
             return Err(CmdError::Disabled("no message selected".into()));
         }
         let was = self.follow_up_days_of(&sel);
+        let undo = self.complete(&sel);
+        self.remember_follow_up(undo, was);
+        Ok(serde_json::json!({ "flagged": false, "complete": true, "count": sel.len() }))
+    }
+
+    /// [`Session::complete_messages`]'s changes, with nothing for Undo: the changes that put the
+    /// flags back, by account.
+    fn complete(&mut self, sel: &[&Summary]) -> Vec<(String, Vec<Op>)> {
         let today = mailcraft_model::dates::today(&self.clock);
         let flagged = keys_by_account(sel.iter().filter(|m| m.flags.flagged).map(|m| m.key.clone()));
         let marked = keys_by_account(sel.iter().filter(|m| !m.flags.has(FOLLOW_UP_COMPLETE)).map(|m| m.key.clone()));
-        for m in &sel {
+        for m in sel {
             // Done today, unless it was already done (marked complete again).
             let id = m.follow_up_id();
             if !(m.flags.follow_up_complete() && self.prefs.follow_up_done.contains_key(&id))
@@ -286,9 +307,8 @@ impl Session {
             self.apply_op(&a, Op::SetKeyword { keys, keyword: FOLLOW_UP_COMPLETE.into(), on: true });
         }
         // Done, it reminds no more (as Outlook's Mark Complete).
-        let reminders_back = self.set_reminders(&sel, None);
-        self.remember_follow_up(then(undo.into_iter().collect(), reminders_back), was);
-        Ok(serde_json::json!({ "flagged": false, "complete": true, "count": sel.len() }))
+        let reminders_back = self.set_reminders(sel, None);
+        then(undo.into_iter().collect(), reminders_back)
     }
 
     /// When a flagged message is due, if a day was given.

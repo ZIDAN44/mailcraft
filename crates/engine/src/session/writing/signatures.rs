@@ -10,9 +10,10 @@ use super::*;
 /// The line a signature starts with (RFC 3676's delimiter, [`signature_block`]).
 pub(super) const SIGNATURE_LINE: &str = "-- \n";
 
-/// A signature as it goes into a message: after the usual `-- ` line.
-pub fn signature_block(sig: &str) -> String {
-    format!("{SIGNATURE_LINE}{}", sig.trim_end())
+/// A signature as it goes into a message: after the usual `-- ` line, or without it (`line`
+/// off, #354).
+pub fn signature_block(sig: &str, line: bool) -> String {
+    format!("{}{}", if line { SIGNATURE_LINE } else { "" }, sig.trim_end())
 }
 
 /// A signature's text, look and pictures: as its HTML has them, else its plain text.
@@ -36,7 +37,9 @@ pub fn style_signature(c: &mut Compose, sig: &(String, mime::rich::Styles), pict
     if c.signature.is_empty() || styles.is_plain() {
         return;
     }
-    let mut block = SIGNATURE_LINE.to_string();
+    // With its `-- ` line or without, as it went in.
+    let line = c.signature.strip_prefix(SIGNATURE_LINE).is_some_and(|rest| rest == text.trim_end());
+    let mut block = if line { SIGNATURE_LINE.to_string() } else { String::new() };
     let mut block_styles = mime::rich::Styles::plain(&block);
     mime::rich::append(&mut block, &mut block_styles, text.trim_end(), styles);
     if block != c.signature {
@@ -93,18 +96,24 @@ impl Compose {
     /// out, so what's written looks as it goes (issue #90).
     pub fn signature_card(&self) -> Option<std::ops::Range<usize>> {
         let whole = self.signature_place()?;
-        Some(whole.start + SIGNATURE_LINE.chars().count()..whole.end)
+        Some(whole.start + self.signature_line()..whole.end)
+    }
+
+    /// The characters of the `-- ` line the signature put in starts with: none when it went in
+    /// without one (#354).
+    pub(super) fn signature_line(&self) -> usize {
+        if self.signature.starts_with(SIGNATURE_LINE) { SIGNATURE_LINE.chars().count() } else { 0 }
     }
 
     /// The characters of the whole signature where [`Compose::signature_card`] has its code
     /// drawn: its `-- ` line and its text. One thing in the message: taken out whole, never
     /// written in.
     pub fn signature_place(&self) -> Option<std::ops::Range<usize>> {
-        if self.plain || self.signature_code.trim().is_empty() || !self.signature.starts_with(SIGNATURE_LINE) {
+        if self.plain || self.signature_code.trim().is_empty() {
             return None;
         }
         let at = self.body.get(..self.signature_at()?)?.chars().count();
-        let (line, end) = (SIGNATURE_LINE.chars().count(), self.signature.chars().count());
+        let (line, end) = (self.signature_line(), self.signature.chars().count());
         (line < end).then_some(at..at + end)
     }
 
@@ -199,9 +208,10 @@ impl Session {
         });
     }
 
-    /// A signature's text as it first goes in: plain, its look given after ([`style_signature`]).
-    pub(crate) fn signature_text(sig: Option<&Signature>) -> String {
-        sig.map(|s| signature_parts(s).0).filter(|t| !t.trim().is_empty()).map(|t| signature_block(&t)).unwrap_or_default()
+    /// A signature's text as it first goes in: plain, its look given after ([`style_signature`]),
+    /// after its `-- ` line or without it (`line`).
+    pub(crate) fn signature_text(sig: Option<&Signature>, line: bool) -> String {
+        sig.map(|s| signature_parts(s).0).filter(|t| !t.trim().is_empty()).map(|t| signature_block(&t, line)).unwrap_or_default()
     }
 
     /// A tag for the `cid:`s of a signature's pictures in the message being written
@@ -231,7 +241,7 @@ impl Session {
     /// Outlook replaces the one there); otherwise it goes in at character `at`, on a line of its
     /// own, or (no `at`) where a signature goes. The range it now takes.
     pub fn put_signature(&mut self, sig: Option<&Signature>, at: Option<usize>) -> Result<std::ops::Range<usize>, CmdError> {
-        let block = Self::signature_text(sig);
+        let block = Self::signature_text(sig, self.prefs.signature_line);
         let c = self.composing_mut()?;
         if c.sending {
             return Err(CmdError::Disabled("the message is being sent".into()));

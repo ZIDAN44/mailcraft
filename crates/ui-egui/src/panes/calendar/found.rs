@@ -6,10 +6,11 @@
 use std::sync::Arc;
 
 use egui::{Align2, Margin, Rect, RichText, Sense, Ui, pos2, vec2};
+use mailcraft_engine::model::dates;
 use mailcraft_engine::model::ical::Privacy;
 use mailcraft_engine::{EventHit, EventWhen, Session};
 
-use super::{calendar_name, color, event_title, hm, long_date, time_strip};
+use super::{calendar_name, color, event_title, hm, time_strip};
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
 use crate::{Action, Dialog, UiState};
@@ -126,7 +127,11 @@ pub(crate) fn found(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
                     heading = Some(h.upcoming);
                     ui.add_space(6.0);
                     ui.with_layout(crate::bidi::column(), |ui| {
-                        ui.label(RichText::new(if h.upcoming { tl!("Upcoming") } else { tl!("Past") }).font(theme::bold(13.0)).color(t.dim));
+                        ui.label(
+                            RichText::new(if h.upcoming { tl!("Upcoming") } else { tl!("Past") })
+                                .font(theme::semibold(crate::sizes::BODY))
+                                .color(t.dim),
+                        );
                     });
                     ui.add_space(2.0);
                 }
@@ -170,10 +175,12 @@ fn row(s: &Session, t: &Tokens, ui: &mut Ui, h: &EventHit) -> Option<egui::Respo
     time_strip(ui, mr.rect(Rect::from_min_size(rect.min + vec2(2.0, 6.0), vec2(4.0, ROW - 12.0))), c, h.show_as);
     let p = ui.painter().with_clip_rect(rect);
     let date_x = rect.min.x + 16.0;
-    let date = long_date(s.clock.local_day(h.start));
-    p.text(mr.pos(pos2(date_x, rect.min.y + 14.0)), start, date.clone(), theme::regular(12.5), t.text);
+    // As the lists write a day, as every other day in the window is: it was written out, as the
+    // Day view's heading is ("четверг, 17 декабря 2026" in Russian).
+    let date = crate::i18n::date(&dates::day_short(s.clock.local_day(h.start), &s.clock));
+    p.text(mr.pos(pos2(date_x, rect.min.y + 14.0)), start, date.clone(), theme::regular(crate::sizes::CAPTION), t.text);
     let time = if h.all_day { tl!("All day").to_string() } else { format!("{} – {}", hm(h.start, s), hm(h.end, s)) };
-    p.text(mr.pos(pos2(date_x, rect.min.y + 32.0)), start, time, theme::regular(12.0), t.dim);
+    p.text(mr.pos(pos2(date_x, rect.min.y + 32.0)), start, time, theme::regular(crate::sizes::CAPTION), t.dim);
     // The subject and what's under it, after the date's column (narrower on a narrow pane).
     let x = date_x + (rect.width() * 0.3).clamp(150.0, 240.0);
     let mut sx = x;
@@ -190,7 +197,7 @@ fn row(s: &Session, t: &Tokens, ui: &mut Ui, h: &EventHit) -> Option<egui::Respo
         mr.pos(pos2(sx, rect.min.y + 14.0)),
         start,
         title.clone(),
-        theme::bold(13.0),
+        theme::semibold(crate::sizes::BODY),
         t.text,
     );
     let calendar = s
@@ -204,7 +211,7 @@ fn row(s: &Session, t: &Tokens, ui: &mut Ui, h: &EventHit) -> Option<egui::Respo
         mr.pos(pos2(x, rect.min.y + 32.0)),
         start,
         under.join(" · "),
-        theme::regular(12.0),
+        theme::regular(crate::sizes::CAPTION),
         t.dim,
     );
     ui.painter().line_segment([rect.left_bottom(), rect.right_bottom()], egui::Stroke::new(1.0, t.border));

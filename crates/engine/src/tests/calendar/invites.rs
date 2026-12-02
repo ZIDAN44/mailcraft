@@ -10,6 +10,7 @@ use crate::InviteProblem;
 mod answered_invites;
 mod backlog;
 mod delegating;
+mod exchange;
 mod fit;
 mod forwarding;
 mod invite_placing;

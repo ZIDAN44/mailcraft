@@ -12,9 +12,9 @@ pub(crate) use day::repeats as invite_repeats_for_tests;
 /// is a local midnight), else the date and time it starts and the time it ends.
 pub(crate) fn invite_when(e: &mailcraft_engine::model::ical::CalEvent, s: &Session) -> String {
     if e.all_day {
-        crate::i18n::date(&dates::day_text(s.clock.local_day(s.clock.utc(e.start)), &s.clock))
+        crate::i18n::date(&dates::day_short(s.clock.local_day(s.clock.utc(e.start)), &s.clock))
     } else {
-        format!("{} – {}", crate::i18n::date(&dates::full_time(e.start, &s.clock)), crate::calendar::hm(e.end, s))
+        format!("{} – {}", crate::i18n::date(&dates::when_text(e.start, &s.clock)), crate::calendar::hm(e.end, s))
     }
 }
 
@@ -41,7 +41,7 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
             let (r, _) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
             icons::paint(ui.painter(), r, Icon::Calendar, t.accent);
             ui.vertical(|ui| {
-                ui.label(RichText::new(&e.summary).font(theme::bold(15.0)).color(t.text));
+                ui.label(RichText::new(&e.summary).font(theme::semibold(crate::sizes::BODY)).color(t.text));
                 ui.label(RichText::new(invite_when(e, s)).color(t.dim));
                 if let Some(rule) = e.rrule.as_deref().filter(|r| !r.trim().is_empty()) {
                     ui.label(RichText::new(day::repeats(rule)).color(t.dim));

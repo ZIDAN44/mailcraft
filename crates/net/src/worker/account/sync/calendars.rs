@@ -5,6 +5,9 @@ use super::*;
 
 /// How often a calendar-only account looks at its calendars, unless asked to look at set times.
 const CALENDAR_MINUTES: u32 = 15;
+/// How long a colleague's Exchange calendar found shared for its free/busy time alone is taken as
+/// that, not asked for again (issue #208); MailCraft started again asks at once.
+const TIMES_ALONE_FOR: Duration = Duration::from_secs(3600);
 /// The longest a calendar-only account waits to try again after its server couldn't be reached.
 const MOST_BACKOFF: Duration = Duration::from_secs(300);
 /// Where a Google account's access token may go for its calendars and contacts: Google's CalDAV
@@ -27,7 +30,8 @@ impl Worker {
         // On-premises Exchange: its calendar and contacts through EWS.
         if matches!(self.conn, Some(Conn::Ews(_))) {
             let pim = self.pim_taken_in();
-            let mut pass = crate::ews_pim::Pass::new(now());
+            let alone = self.sharing_times_alone(&pim);
+            let mut pass = crate::ews_pim::Pass::new(now()).sharing_times_alone(alone.clone());
             self.in_pim = true;
             let read = loop {
                 let step = match &self.conn {
@@ -44,6 +48,9 @@ impl Worker {
                 }
             };
             self.in_pim = false;
+            if let Ok(sync) = &read {
+                self.note_times_alone(sync, &alone);
+            }
             self.exchange_read(read, &pim);
             return;
         }
@@ -73,7 +80,28 @@ impl Worker {
         };
         let pim: mailcraft_model::pim::Pim = self.store.load_account_doc(&self.acc.id, mailcraft_model::pim::PIM_DOC).unwrap_or_default();
         let sync = crate::ews_pim::read_people(c, &pim, &people, now());
+        self.note_times_alone(&sync, &[]);
         self.sink.emit(Event::DavSynced { account: self.id(), sync: Box::new(sync) });
+    }
+
+    /// The colleagues open in `pim` whose calendars were found shared for their free/busy time
+    /// alone lately ([`TIMES_ALONE_FOR`]): not asked for again.
+    fn sharing_times_alone(&self, pim: &mailcraft_model::pim::Pim) -> Vec<String> {
+        let lately = |e: &String| self.times_alone.get(&e.to_ascii_lowercase()).is_some_and(|at| at.elapsed() < TIMES_ALONE_FOR);
+        pim.shared.iter().filter(|e| lately(e)).cloned().collect()
+    }
+
+    /// What a read of colleagues' calendars found: those shared for their free/busy time alone
+    /// noted (but `skipped`, which weren't asked), those that can be read forgotten.
+    fn note_times_alone(&mut self, sync: &mailcraft_model::pim::DavSync, skipped: &[String]) {
+        for c in sync.calendars.iter().flatten() {
+            let Some(email) = mailcraft_model::pim::shared_calendar_owner(&c.id).map(str::to_ascii_lowercase) else { continue };
+            if !c.free_busy {
+                self.times_alone.remove(&email);
+            } else if !skipped.iter().any(|s| s.eq_ignore_ascii_case(&email)) && self.times_alone.len() < 1000 {
+                self.times_alone.insert(email, Instant::now());
+            }
+        }
     }
 
     /// An Exchange account's calendars and contacts, read or not. What the server wouldn't give
@@ -216,6 +244,8 @@ impl Worker {
                 Ok(Job::SyncDav { .. }) if !self.auth_failed => due = Some(Instant::now()),
                 // Colleagues' free/busy times, from its calendar server (issue #242).
                 Ok(Job::FreeBusy { people, from, to, .. }) => self.free_busy(people, from, to),
+                // Its rooms (issue #293).
+                Ok(Job::FindRooms { .. }) => self.find_rooms(),
                 // Its mail is on this computer only: the pool keeps that itself.
                 Ok(other) => log::debug!("{}: {other:?} isn't for an account with no mail server", self.acc.id),
                 Err(RecvTimeoutError::Timeout) => due = self.calendars_pass(),

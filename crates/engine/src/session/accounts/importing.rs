@@ -12,6 +12,7 @@ use super::*;
 mod beside;
 mod follow_up;
 mod in_place;
+mod new_file;
 mod note;
 mod stopping;
 
