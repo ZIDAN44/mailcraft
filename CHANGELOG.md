@@ -12,6 +12,10 @@ on GitHub.
 
 *What testers meet with 0.44.*
 
+### Fixed
+
+- A draft opened again from **Drafts** is in the fonts and sizes it was written in, the message's own and a word's own, and goes out in them: it came back in MailCraft's own font (#323).
+
 ## 0.44.0 - 2026-12-02
 
 *What testers meet with 0.43.*

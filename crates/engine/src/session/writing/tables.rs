@@ -113,7 +113,7 @@ pub(super) fn text_with_tables(html: &str, tables: &mut Vec<mime::PastedTable>) 
     let mut rest = html.to_string();
     while tables.len() < TABLES_MAX {
         let Some((before, code, after)) = mime::split_marked(&rest, mime::TABLE_CLASS) else { break };
-        let (t, st) = rich::from_rich(&mime::html_to_rich(&before));
+        let (t, st) = rich::from_written(&mime::written_rich(&before));
         rich::append(&mut text, &mut styles, &t, &st);
         let table = mime::pasted_tables(&code).into_iter().flatten().find_map(|p| match p {
             mime::Pasted::Table(t) => Some(t),
@@ -130,7 +130,7 @@ pub(super) fn text_with_tables(html: &str, tables: &mut Vec<mime::PastedTable>) 
             }
             // No table any more (a table of one cell is a box of text): its text.
             None => {
-                let (t, st) = rich::from_rich(&mime::html_to_rich(&code));
+                let (t, st) = rich::from_written(&mime::written_rich(&code));
                 let lines = format!("{t}\n");
                 let mut line_styles = st;
                 line_styles.fit(&lines);
@@ -139,7 +139,7 @@ pub(super) fn text_with_tables(html: &str, tables: &mut Vec<mime::PastedTable>) 
         }
         rest = after;
     }
-    let (t, st) = rich::from_rich(&mime::html_to_rich(&rest));
+    let (t, st) = rich::from_written(&mime::written_rich(&rest));
     if t.trim().is_empty() {
         // Nothing after the last table: no empty line after it.
         if text.ends_with('\n') {

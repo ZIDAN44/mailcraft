@@ -189,3 +189,56 @@ fn new_messages_can_always_go_as_html() {
     let saved = serde_json::to_value(&s.prefs).unwrap();
     assert_eq!(saved["composeHtml"], true);
 }
+
+/// Issue #323, again: a draft opened again from Drafts to carry on writing it came back in
+/// MailCraft's own font, the font it was written in and a word's own font and size gone; sent
+/// or saved again, it went in that. They stay.
+#[test]
+fn a_draft_opened_again_keeps_its_fonts() {
+    let mut s = sample_session("draft-fonts");
+    s.run("options.composeFont", &json!({"font": "Georgia"})).unwrap();
+    s.run("options.composeSize", &json!({"size": 14})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ann@x.example", "subject": "Fonts kept", "body": "Hello Anna"})).unwrap();
+    {
+        let c = s.compose.as_mut().unwrap();
+        c.styles = mailcraft_mime::rich::Styles::plain(&c.body);
+        c.styles.restyle(&c.body, 6..10, |st| mailcraft_mime::rich::Style { font: Some("Courier New".into()), size: Some(18), ..st.clone() });
+    }
+    let (_, written, _) = s.compose.clone().unwrap().bodies();
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.run("compose.discard", &json!({})).unwrap();
+    // Opened again where the font for new messages is another now.
+    s.run("options.composeFont", &json!({"font": null})).unwrap();
+    s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
+    let key = s.list.iter().find(|m| m.subject == "Fonts kept").map(|m| m.key.clone()).expect("in Drafts");
+    s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();
+    let c = s.compose.clone().expect("being written again");
+    assert_eq!(c.body, "Hello Anna");
+    let at = |i: usize| c.styles.style(i);
+    assert_eq!((at(0).font.as_deref(), at(0).size), (Some("Georgia"), Some(14)), "{written:?}");
+    assert_eq!((at(7).font.as_deref(), at(7).size), (Some("Courier New"), Some(18)), "{written:?}");
+    let (_, again, _) = c.bodies();
+    let again = again.unwrap_or_default();
+    assert!(again.contains("Georgia") && again.contains("font-family:'Courier New',sans-serif; font-size:18pt"), "{again}");
+    s.run("compose.discard", &json!({})).unwrap();
+
+    // With a table in it: the text after the table too (it's read apart from what's before).
+    s.run("options.composeFont", &json!({"font": "Georgia"})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ann@x.example", "subject": "Prices kept", "body": "Prices below"})).unwrap();
+    s.run("compose.pasteHtml", &json!({"html": "<table><tr><td>Paper</td><td>12.50</td></tr><tr><td>Ink</td><td>8.00</td></tr></table>"})).unwrap();
+    let n = s.compose.as_ref().unwrap().body.chars().count();
+    s.run("compose.pasteHtml", &json!({"html": "<p>Thanks</p>", "at": n})).unwrap();
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.run("compose.discard", &json!({})).unwrap();
+    s.run("options.composeFont", &json!({"font": null})).unwrap();
+    s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
+    let key = s.list.iter().find(|m| m.subject == "Prices kept").map(|m| m.key.clone()).expect("in Drafts");
+    s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();
+    let c = s.compose.clone().expect("being written again");
+    let last = c.body.chars().count() - 1;
+    assert!(c.body.ends_with("Thanks"), "{:?}", c.body);
+    assert_eq!(c.styles.style(0).font.as_deref(), Some("Georgia"), "before the table");
+    assert_eq!(c.styles.style(last).font.as_deref(), Some("Georgia"), "after the table: {:?}", c.body);
+}

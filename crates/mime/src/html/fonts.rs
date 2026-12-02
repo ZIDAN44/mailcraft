@@ -33,7 +33,7 @@ pub(crate) fn family(v: &str) -> Option<String> {
 }
 
 /// Points from pixels, as a whole size (7.5 is taken as 8).
-fn points(px: f32) -> Option<u8> {
+pub(crate) fn points(px: f32) -> Option<u8> {
     let pt = (px * 0.75).round();
     (pt.is_finite() && pt >= 1.0).then(|| u8::try_from(pt.min(96.0) as u32).unwrap_or(DEFAULT_SIZE))
 }

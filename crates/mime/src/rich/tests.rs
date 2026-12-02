@@ -163,3 +163,25 @@ fn a_message_is_written_in_its_own_size() {
     assert_eq!(to_html_in(text, &s, None, Some(0)), own);
     assert_eq!((font_size(Some(36)), font_size(Some(37)), font_size(None)), (Some(36), None, None));
 }
+
+/// A draft opened again keeps the fonts and sizes it was written in (issue #323: its text came
+/// back in MailCraft's own font): the message's own, and one set on a word.
+#[test]
+fn a_draft_opened_again_keeps_its_fonts() {
+    let text = "Dear Anna, see you soon";
+    let mut s = Styles::plain(text);
+    s.restyle(text, 11..14, |st| Style { font: Some("Courier New".into()), size: Some(16), ..st.clone() });
+    s.restyle(text, 19..23, |st| Style { size: Some(11), ..st.clone() });
+    let html = to_html_in(text, &s, Some("Georgia"), Some(14));
+    let (back, st) = from_written(&crate::written_rich(&html));
+    assert_eq!(back, text);
+    let at = |i: usize| st.style(i);
+    assert_eq!((at(0).font.as_deref(), at(0).size), (Some("Georgia"), Some(14)), "the message's own: {html}");
+    assert_eq!((at(12).font.as_deref(), at(12).size), (Some("Courier New"), Some(16)), "a word's own: {html}");
+    assert_eq!((at(20).font.as_deref(), at(20).size), (Some("Georgia"), Some(11)), "smaller than the message's: {html}");
+    // Sent again, it's the same message.
+    assert_eq!(to_html_in(&back, &st, Some("Georgia"), Some(14)), html);
+    // MailCraft's own font stays MailCraft's own, not a typeface set on every word.
+    let (_, own) = from_written(&crate::written_rich(&to_html(text, &Styles::plain(text))));
+    assert_eq!(own.style(0).font, None);
+}

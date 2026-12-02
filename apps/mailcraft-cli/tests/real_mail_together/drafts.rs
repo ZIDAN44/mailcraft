@@ -10,7 +10,8 @@
 //! draft in Drafts once it's online (found with #327: each save was a draft of its own). A message
 //! saved on its own every few minutes while it's written (#327, the session's clock moved on) is
 //! one copy in Drafts, the newest, with nothing said of it; and so it is while working offline,
-//! once online again.
+//! once online again. A draft written in a font and opened again from the server's Drafts is in
+//! that font still, a word's own font and size too (#323: it came back in MailCraft's own).
 
 use super::servers::{App, Imap};
 use mailcraft_engine::model::{Event, FolderRole};
@@ -118,4 +119,35 @@ fn real_drafts_saved_on_their_own_are_one_copy() {
     }
     app.settle(5);
     assert_eq!(drafts(&mut other), ["Plans on its own"], "still one copy");
+}
+
+#[test]
+#[ignore = "needs a real IMAP server in MAILCRAFT_REAL_DRAFTS"]
+fn real_drafts_keep_their_fonts() {
+    let Some((imap, smtp)) = servers() else { return };
+    let (mut app, id, mut other) = opened("fonts", &imap, &smtp);
+    app.s.run("options.composeFont", &json!({"font": "Georgia"})).unwrap();
+    app.s.run("options.composeSize", &json!({"size": 14})).unwrap();
+    app.s.run("mail.new", &json!({"account": id})).unwrap();
+    app.s.run("compose.update", &json!({"to": "ann@studio.example", "subject": "Plans in Georgia", "body": "Hello Anna"})).unwrap();
+    {
+        let c = app.s.compose.as_mut().unwrap();
+        c.styles = mailcraft_engine::mime::rich::Styles::plain(&c.body);
+        c.styles.restyle(&c.body, 6..10, |st| mailcraft_engine::mime::rich::Style { font: Some("Courier New".into()), size: Some(18), ..st.clone() });
+    }
+    app.s.run("compose.saveDraft", &json!({})).unwrap();
+    saved(&mut app);
+    app.s.run("compose.discard", &json!({})).unwrap();
+    assert_eq!(drafts(&mut other), ["Plans in Georgia"], "on the server");
+    // As the server keeps it: listed from there, opened again.
+    app.s.run("folder.open", &json!({"account": id, "folder": "Drafts"})).unwrap();
+    app.pump(60, "the draft listed", |s, _| s.folder_state(&id, "Drafts").messages.iter().any(|m| m.subject == "Plans in Georgia"));
+    let key = app.key(&id, "Drafts", "Plans in Georgia");
+    app.s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    app.pump(60, "the draft read", |s, _| s.readable_raw(&key).is_some());
+    app.s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();
+    let c = app.s.compose.clone().expect("being written again");
+    let at = |i: usize| c.styles.style(i);
+    assert_eq!((at(0).font.as_deref(), at(0).size), (Some("Georgia"), Some(14)));
+    assert_eq!((at(7).font.as_deref(), at(7).size), (Some("Courier New"), Some(18)));
 }

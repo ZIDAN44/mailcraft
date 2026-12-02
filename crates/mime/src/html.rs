@@ -323,6 +323,16 @@ pub fn html_to_rich(html: &str) -> RichText {
     html_to_rich_within(&marks::without(html, marks::is_size), HTML_MAX, false, &[])
 }
 
+/// A message MailCraft wrote (a draft opened again) as rich text, each run in the size and
+/// typeface it was written in (issue #323: [`html_to_rich`] reads neither, and the draft came
+/// back in MailCraft's own font).
+pub fn written_rich(html: &str) -> RichText {
+    match crate::layout::sized_html(html) {
+        Some((sized, faces)) => html_to_rich_within(&sized, HTML_MAX, false, &faces),
+        None => html_to_rich(html),
+    }
+}
+
 /// [`html_to_rich`], up to `max` characters of `html` (more for what MailCraft wrote from a
 /// message cut at the cap, [`crate::WRITTEN_MAX`]), what's marked hidden from Outlook left out
 /// when `hidden` ([`marked_hidden`]); `faces`, the typefaces its marks are of ([`typeface_mark`]).
