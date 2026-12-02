@@ -447,14 +447,15 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 ### 36. The message list's columns: what isn't done yet
 
-- **Impact:** The single-line list's columns can't be put in another order, nor widened from the
-  keyboard, and the two-line list has none, as in Outlook (#345). Mail of a Microsoft 365 account
-  through Graph shows no size. Columns Outlook has beyond the eight (To, Sent, Due date, Mailbox
-  and more) aren't there.
-- **Workaround:** The columns are chosen from the keyboard in **By Date ⏷ › Columns**, and a
-  width can be given with `view.listColumns` (`{"column": "from", "width": 200}`).
-- **Cause:** The columns stand in one order and the headers aren't keyboard stops (the list is
-  one stop, issue #175); widths are dragged with the pointer. Graph's messages don't say their size
+- **Impact:** The single-line list's columns can't be moved or widened from the keyboard, and the
+  two-line list has none, as in Outlook (#345). Mail of a Microsoft 365 account through Graph
+  shows no size. Columns Outlook has beyond MailCraft's nine (To, Sent, Due date, Mailbox and
+  more) aren't there.
+- **Workaround:** The columns are chosen from the keyboard in **By Date ⏷ › Columns**, and an
+  order or a width can be given with `view.listColumns` (`{"order": ["subject", "from"]}`,
+  `{"column": "from", "width": 200}`).
+- **Cause:** The headers aren't keyboard stops (the list is one stop, issue #175): a column is
+  moved and widened with the pointer, from its header. Graph's messages don't say their size
   unless asked for an extended property for each one, which hasn't been tried on a tenant.
 
 ### 37. A contact's details: what isn't done yet
