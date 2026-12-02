@@ -168,6 +168,39 @@ fn people_lay_out_as_a_list_cards_or_a_phone_list() {
     assert_eq!(a.ui.people_list.sort, Some(crate::people::Column::Book));
 }
 
+/// #363: how many contacts are shown is written in every layout, People's too (it was left out
+/// there), for the book chosen and the search typed, and one is "1 person".
+#[test]
+fn every_people_layout_says_how_many_are_shown() {
+    use mailcraft_engine::model::pim::{BookInfo, StoredCard};
+    let (mut a, _) = app("people-count");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let pim = a.session.pim.get_mut("sample").unwrap();
+    pim.books.push(BookInfo { id: "club".into(), name: "Club".into(), ..Default::default() });
+    let card = mailcraft_engine::model::vcard::Card { uid: "quill".into(), name: "Quill Ostrander".into(), ..Default::default() };
+    pim.cards.push(StoredCard { book: "club".into(), card, ..Default::default() });
+    a.session.pim_revision += 1;
+    a.run("view.module", json!({"name": "people"}));
+    let everyone = a.session.people("").len();
+    assert!(everyone > 1);
+    let says = |a: &mut MailApp, text: &str| drawn_text(&ctx, a, egui::vec2(1280.0, 800.0)).iter().any(|d| d.text == text);
+    for v in crate::people::PeopleView::ALL {
+        a.ui.people_view = v;
+        a.ui.people_book = None;
+        a.ui.people_query.clear();
+        frame(&ctx, &mut a, vec![]);
+        assert!(says(&mut a, &format!("{everyone} people")), "{v:?}: everyone");
+        a.ui.people_book = Some(("sample".into(), "club".into()));
+        frame(&ctx, &mut a, vec![]);
+        assert!(says(&mut a, "1 person"), "{v:?}: one book");
+        a.ui.people_book = None;
+        a.ui.people_query = "ostrander".into();
+        frame(&ctx, &mut a, vec![]);
+        assert!(says(&mut a, "1 person"), "{v:?}: a search");
+    }
+}
+
 /// Audit #471: the List view's Address book column names a server's address book as the side
 /// pane does: one with no name (or the server's own "Contacts") is "Contacts" in the language
 /// shown (the column left it blank).
