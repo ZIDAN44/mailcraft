@@ -62,9 +62,10 @@ const FIELDS: &[&str] = &[
     "before",
 ];
 
-/// True for a bare `field:` (optionally negated) still missing its value.
+/// True for a bare `field:` (optionally negated, or opening a group: `(from:`) still missing its
+/// value.
 fn field_waiting(tok: &str) -> bool {
-    let name = tok.strip_prefix('-').unwrap_or(tok);
+    let name = tok.trim_start_matches(['(', '-']);
     name.strip_suffix(':').is_some_and(|k| FIELDS.iter().any(|f| f.eq_ignore_ascii_case(k)))
 }
 
@@ -77,16 +78,23 @@ fn yes_no(v: &str) -> Option<bool> {
 }
 
 /// `larger:2 MB` as one word: a unit after a space belongs to the size before it (it was a
-/// size of 2 bytes and the word "mb").
+/// size of 2 bytes and the word "mb"). In a group too: `(larger:10 KB)`, the unit carrying the
+/// brackets that close groups open (`grouping::pieces` takes them off).
 fn size_units_joined(tokens: Vec<String>) -> Vec<String> {
     let bare_size = |tok: &str| {
-        let t = tok.strip_prefix('-').unwrap_or(tok).to_ascii_lowercase();
+        let t = tok.trim_start_matches(['(', '-']).to_ascii_lowercase();
         let v = t.strip_prefix("larger:").or_else(|| t.strip_prefix("smaller:"));
         v.is_some_and(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_digit() || c == '.'))
     };
     let mut out: Vec<String> = Vec::with_capacity(tokens.len());
+    // Groups open, so a `)` counts only while one is.
+    let mut open = 0usize;
     for t in tokens {
-        let unit = matches!(t.to_ascii_lowercase().as_str(), "b" | "k" | "kb" | "m" | "mb" | "g" | "gb");
+        let body = t.trim_start_matches(['(', '-']);
+        open = open.saturating_add(t.get(..t.len() - body.len()).unwrap_or_default().matches('(').count()).min(grouping::MAX_DEPTH);
+        let closes = (t.len() - t.trim_end_matches(')').len()).min(open);
+        open -= closes;
+        let unit = t.get(..t.len() - closes).is_some_and(|u| matches!(u.to_ascii_lowercase().as_str(), "b" | "k" | "kb" | "m" | "mb" | "g" | "gb"));
         match out.last_mut() {
             Some(prev) if unit && bare_size(prev) => prev.push_str(&t),
             _ => out.push(t),
@@ -221,7 +229,8 @@ impl Query {
                     Some(b) => (b, "-", inner),
                     None => (brackets, "", inner),
                 };
-                depth += brackets.matches('(').count();
+                // As deep as `grouping::pieces` reads them: one past that is part of its word.
+                depth = depth.saturating_add(brackets.matches('(').count()).min(grouping::MAX_DEPTH);
                 let mut body = inner;
                 while depth > 0
                     && let Some(b) = body.strip_suffix(')')

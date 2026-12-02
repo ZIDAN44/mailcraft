@@ -108,10 +108,37 @@ fn dates_and_categories_inside_groups_are_reached() {
     assert_eq!(Query::with_keywords("(category:Work OR -category:Work)", kw), "(keyword:$label2 OR -keyword:$label2)");
     // A `)` with no group open is part of the word, as the search reads it.
     assert_eq!(Query::with_keywords("category:Work)", kw), "category:Work)");
+    // Nor past the deepest groups go, where the search keeps the brackets in the word (it reads
+    // no category there, so none is put through).
+    let deep = format!("{}category:Work{}", "(".repeat(10), ")".repeat(10));
+    assert_eq!(Query::with_keywords(&deep, kw), deep);
 }
 
 #[test]
 fn highlights_skip_what_a_group_leaves_out() {
     let sought = Query::parse("(subject:kickoff -subject:budget) OR body:scene").sought(&Field::Subject);
     assert_eq!(sought, vec![vec!["kickoff".to_string()]]);
+}
+
+#[test]
+fn brackets_keep_what_the_words_mean() {
+    // An `OR` with a bracket on it is an `OR`: one with nothing after it is dropped.
+    assert_eq!(Query::parse("(from:zoe OR)").clauses, Query::parse("from:zoe").clauses);
+    assert_eq!(Query::parse("(from:zoe OR) is:unread").clauses, Query::parse("from:zoe is:unread").clauses);
+    assert_eq!(clause("(OR zoe)").term, clause("OR zoe").term, "the word, with nothing before it");
+    // A size's unit and a field's value after a space, inside brackets too.
+    assert_eq!(clause("(larger:10 KB)").term, Term::Size(true, 10 * 1024));
+    assert_eq!(clause("(is:unread larger:2 mb)").term, clause("is:unread larger:2mb").term);
+    assert_eq!(Query::parse("(is:unread larger:2 mb)").clauses, Query::parse("is:unread larger:2mb").clauses);
+    assert_eq!(clause("(from: zoe)").term, clause("from:zoe").term);
+    assert_eq!(Query::parse("-(from: zoe is:unread)").clauses, Query::parse("-(from:zoe is:unread)").clauses);
+    // Outside a group, a `)` after a unit stays the word it was.
+    assert_eq!(Query::parse("larger:10 kb)").clauses.len(), 2);
+}
+
+#[test]
+fn highlights_follow_negation_down_through_groups() {
+    // Not (not kickoff and budget): kickoff is wanted, budget isn't.
+    assert_eq!(Query::parse("-(-subject:kickoff subject:budget)").sought(&Field::Subject), vec![vec!["kickoff".to_string()]]);
+    assert!(Query::parse("-(subject:kickoff OR subject:budget)").sought(&Field::Subject).is_empty());
 }

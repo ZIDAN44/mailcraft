@@ -57,7 +57,11 @@ pub(super) fn pieces(tokens: impl IntoIterator<Item = String>) -> Vec<Piece> {
             rest = rest.get(..rest.len() - 1).unwrap_or_default();
             closes += 1;
         }
-        if !rest.is_empty() {
+        // `(from:zoe OR)`: an `OR` with brackets on it is one (`build` reads a leading one as
+        // the word, as it does a bare one).
+        if rest == "OR" {
+            out.push(Piece::Or);
+        } else if !rest.is_empty() {
             out.push(Piece::Term(rest.to_string()));
         }
         for _ in 0..closes {
