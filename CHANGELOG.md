@@ -75,6 +75,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 
 - A meeting invitation on an Exchange account (on premises, or Microsoft 365) is in the calendar once, as the server puts it there; MailCraft added a copy of its own beside it (#364).
 - A repeating meeting on an Exchange account (on premises, or Microsoft 365) keeps its time of day when summer time starts or ends: MailCraft reads the time zone Exchange gives it, writes the zone with a series made or changed here, and takes the computer's for one that has none. It repeated at the same UTC time, an hour off (#365). Tried with grommunio.
+- Calendars and contacts (iCloud, a CalDAV and CardDAV server) can be added for an address whose mail is already in MailCraft, as an Apple ID that is a mail account's address: they were turned away as already added. Their account is named with its server over its calendars and address books (#366). Tried with Mailcow (SOGo).
 - In the browser, Ctrl+R replies (⌘R on a Mac), Ctrl+F forwards and Ctrl+E searches, as in the app: the browser no longer reloads the page, losing what was open, or takes those keys.
 - Screen readers say whether a drop-down's list is open or closed.
 - Shortcut keys in menus are written in the interface's language (Strg+X in German, Ctrl+Maj+1 in French).

@@ -408,7 +408,8 @@ impl Session {
                 serde_json::from_value(v).map_err(|e| CmdError::Failed(format!("not a MailCraft rules file: rule {}: {e}", i + 1)))?;
             rule.account = None;
             if let Some(email) = email.filter(|e| !e.is_empty()) {
-                match self.accounts.iter().find(|a| a.config.email.eq_ignore_ascii_case(&email)) {
+                // Its mail account's, not calendars and contacts at that address (issue #366).
+                match self.accounts.iter().find(|a| !a.config.is_calendar_only() && a.config.email.eq_ignore_ascii_case(&email)) {
                     Some(a) => rule.account = Some(a.config.id.clone()),
                     // Kept for that account only: off until it's chosen again.
                     None => {

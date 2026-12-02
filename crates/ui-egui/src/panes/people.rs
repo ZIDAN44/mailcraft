@@ -143,7 +143,7 @@ fn books(s: &Session, st: &mut UiState, ui: &mut Ui) {
         .accounts
         .iter()
         .filter_map(|a| s.pim.get(&a.config.id).map(|p| (a, p)))
-        .flat_map(|(a, p)| p.books.iter().map(move |b| (a.config.id.clone(), b.clone(), a.config.email.clone())))
+        .flat_map(|(a, p)| p.books.iter().map(move |b| (a.config.id.clone(), b.clone(), s.account_heading(&a.config.id))))
         .collect();
     if all.len() < 2 {
         if st.people_book.is_some() {
@@ -463,7 +463,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             }
             ui.add_space(14.0);
             if let Some(a) = s.account(p.account) {
-                ui.label(RichText::new(tf!("In the address book of {account}", account = a.config.email)).color(t.faint).small());
+                ui.label(RichText::new(tf!("In the address book of {account}", account = s.account_heading(&a.config.id))).color(t.faint).small());
             }
         });
     });

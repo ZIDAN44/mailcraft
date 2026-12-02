@@ -136,7 +136,7 @@ impl Session {
         if let Some(why) = self.org_refuses_servers(&config) {
             return Err(CmdError::Params(why.into()));
         }
-        if self.accounts.iter().any(|a| a.config.email.eq_ignore_ascii_case(&config.email)) {
+        if self.accounts.iter().any(|a| a.config.is_same_account(&config)) {
             return Err(CmdError::Params(format!("{} is already added", config.email)));
         }
         if config.username.trim().is_empty() {

@@ -170,7 +170,7 @@ fn row_names(s: &Session, t: &Tokens, ui: &mut Ui, names: Rect, rows: &[Row]) {
                 if rows.iter().flatten().filter(|(_, _, n, _)| n == name).count() > 1
                     && let Some(a) = s.account(account)
                 {
-                    label = format!("{label} · {}", a.config.email);
+                    label = format!("{label} · {}", s.account_heading(&a.config.id));
                 }
                 (label, color(*c, t))
             }

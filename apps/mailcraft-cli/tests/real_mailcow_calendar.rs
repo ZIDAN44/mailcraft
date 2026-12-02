@@ -224,3 +224,39 @@ fn real_mailcow_private_events_and_shared_calendars() {
     assert!(therapy.contains("CLASS:PRIVATE") && therapy.contains("TRANSP:OPAQUE"), "{therapy}");
     m.clean_calendars(&[0], MARK);
 }
+
+/// Issue #366: the calendars and contacts of an address whose mail is already in MailCraft (an
+/// Apple ID that is the address of a mail account), added as an account of their own: both
+/// work, side by side; the same one twice is turned away.
+#[test]
+#[ignore = "needs a Mailcow on this computer in MAILCRAFT_REAL_MAILCOW"]
+fn real_mailcow_calendars_beside_the_mail_at_one_address() {
+    let Some(m) = Mailcow::from_env() else { return };
+    m.clean_calendars(&[0], MARK);
+    let (mut ann, mail) = App::new(&m, 0, "same-address");
+    let (email, password) = m.user(0);
+    let dav = json!({"email": email, "password": password, "dav": format!("{}/", m.web)});
+    let cal = ann.s.run("account.add", &dav).expect("calendars and contacts beside the mail")["account"].as_str().unwrap().to_string();
+    assert_ne!(mail, cal);
+    assert!(ann.s.run("account.add", &dav).is_err_and(|e| e.to_string().contains("already added")));
+
+    // The mail account's mail, and the other's calendars, each from its server.
+    ann.pump(120, "the mail account's folders", |s, _| {
+        s.account(&mail).is_some_and(|a| a.folder(mailcraft_engine::model::FolderRole::Inbox).is_some())
+    });
+    ann.sync_dav(&cal);
+    let personal = ann.s.pim[&cal].default_calendar().map(|c| c.id.clone()).expect("SOGo's calendar");
+    assert!(personal.ends_with(&format!("/SOGo/dav/{email}/Calendar/personal/")), "{personal}");
+    let made = format!("{MARK} Same address");
+    let uid = ann.s.run("event.create", &json!({"account": cal, "summary": made, "start": "2026-11-18T10:00"})).unwrap()["uid"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    ann.pump(120, "stored in SOGo", |s, _| s.find_event(&uid).is_some_and(|(_, e)| !e.dirty && !e.href.is_empty()));
+    assert!(vevent(&stored(&m, &made)).contains(&format!("UID:{uid}")));
+    // Named apart over their calendars.
+    assert_eq!(ann.s.account_heading(&mail), email);
+    assert_eq!(ann.s.account_heading(&cal), format!("{email} · 127.0.0.1"));
+    eprintln!("{} and {} side by side", ann.s.account_heading(&mail), ann.s.account_heading(&cal));
+    m.clean_calendars(&[0], MARK);
+}

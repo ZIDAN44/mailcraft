@@ -488,7 +488,8 @@ pub(super) fn update_account(s: &mut Session, v: &Value) -> CmdResult {
         if !mailcraft_model::addr::is_valid_email(e) {
             return Err(CmdError::Params(format!("`{e}` is not an email address")));
         }
-        if s.accounts.iter().any(|a| a.config.id != c.id && a.config.email.eq_ignore_ascii_case(e)) {
+        let moved = AccountConfig { email: e.to_string(), ..c.clone() };
+        if s.accounts.iter().any(|a| a.config.id != c.id && a.config.is_same_account(&moved)) {
             return Err(CmdError::Params(format!("{e} is already added")));
         }
         c.email = e.to_string();

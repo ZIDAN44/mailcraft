@@ -61,7 +61,7 @@ fn calendars(s: &Session) -> Vec<(String, String, String)> {
         if let Some(p) = s.pim.get(&a.config.id) {
             for c in &p.calendars {
                 let name = calendar_name(&c.id, &c.name);
-                out.push((a.config.id.clone(), c.id.clone(), format!("{name} · {}", a.config.email)));
+                out.push((a.config.id.clone(), c.id.clone(), format!("{name} · {}", s.account_heading(&a.config.id))));
             }
         }
     }

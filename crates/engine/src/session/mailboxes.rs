@@ -79,6 +79,22 @@ impl Session {
         self.accounts.iter().find(|a| a.config.id == id)
     }
 
+    /// How account `id` is named over its calendars and address books: its address, and a
+    /// calendar-only account's server too while another account has that address (issue #366:
+    /// an Apple ID that is a mail account's address), so the two aren't named the same.
+    pub fn account_heading(&self, id: &str) -> String {
+        let Some(a) = self.account(id) else { return String::new() };
+        let email = &a.config.email;
+        let shared = self.accounts.iter().any(|o| o.config.id != id && o.config.email.trim().eq_ignore_ascii_case(email.trim()));
+        let dav = a.config.dav.as_ref().filter(|_| shared && a.config.is_calendar_only());
+        let url = dav.map(|d| if d.caldav.trim().is_empty() { d.carddav.trim() } else { d.caldav.trim() }).unwrap_or_default();
+        let rest = url.split_once("://").map_or(url, |(_, r)| r);
+        match rest.split(['/', '?', '#', ':']).next().filter(|h| !h.is_empty()) {
+            Some(host) => format!("{email} · {host}"),
+            None => email.clone(),
+        }
+    }
+
     /// A copy of account `id`'s settings, to change and give to [`Session::update_account`] (or
     /// a job); the error that there's no such account.
     pub(crate) fn config_of(&self, id: &str) -> Result<AccountConfig, CmdError> {

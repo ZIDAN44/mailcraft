@@ -482,6 +482,23 @@ impl AccountConfig {
         self.is_local() && self.dav.as_ref().is_some_and(|d| !d.caldav.trim().is_empty() || !d.carddav.trim().is_empty())
     }
 
+    /// Whether `other` is this account added again: the same address, and both with mail, or
+    /// both calendars and contacts only at the same server. An Apple ID may be the address of a
+    /// mail account here already (issue #366): its iCloud calendars are another account.
+    pub fn is_same_account(&self, other: &AccountConfig) -> bool {
+        if !self.email.trim().eq_ignore_ascii_case(other.email.trim()) {
+            return false;
+        }
+        let server = |c: &AccountConfig| {
+            c.dav.as_ref().map(|d| (d.caldav.trim().trim_end_matches('/').to_lowercase(), d.carddav.trim().trim_end_matches('/').to_lowercase()))
+        };
+        match (self.is_calendar_only(), other.is_calendar_only()) {
+            (false, false) => true,
+            (true, true) => server(self) == server(other),
+            _ => false,
+        }
+    }
+
     /// Whether it has a server to connect to: its mail's, or a calendar-only account's.
     pub fn has_server(&self) -> bool {
         !self.is_local() || self.is_calendar_only()

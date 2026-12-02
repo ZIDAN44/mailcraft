@@ -23,7 +23,7 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
             for (a, mailbox, cals) in groups {
                 let Some(p) = s.pim.get(&a.config.id) else { continue };
                 if grouped {
-                    group_heading(ui, &t, a, mailbox.as_deref());
+                    group_heading(ui, &t, a, &s.account_heading(&a.config.id), mailbox.as_deref());
                 }
                 let rows = Rows {
                     a,
@@ -106,7 +106,7 @@ fn groups(s: &Session) -> Vec<Group<'_>> {
 }
 
 /// A group's heading: the account's colour and address, or a shared mailbox's name.
-fn group_heading(ui: &mut Ui, t: &Tokens, a: &mailcraft_engine::AccountState, mailbox: Option<&str>) {
+fn group_heading(ui: &mut Ui, t: &Tokens, a: &mailcraft_engine::AccountState, heading: &str, mailbox: Option<&str>) {
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
@@ -115,7 +115,7 @@ fn group_heading(ui: &mut Ui, t: &Tokens, a: &mailcraft_engine::AccountState, ma
         } else {
             ui.painter().circle_filled(r.center(), 4.0, theme::account_color(a.config.color));
         }
-        let name = mailbox.map_or_else(|| a.config.email.clone(), str::to_string);
+        let name = mailbox.unwrap_or(heading);
         ui.add(egui::Label::new(RichText::new(name).font(theme::semibold(crate::sizes::CAPTION)).color(t.dim)).truncate());
     });
 }
@@ -222,7 +222,7 @@ fn calendar_row(s: &Session, t: &Tokens, ui: &mut Ui, rows: &Rows<'_>, c: &Calen
             };
             format!("{}\n{state}", w.url)
         } else {
-            a.config.email.clone()
+            s.account_heading(&a.config.id)
         };
         let tip = match free_busy {
             None => tip,
