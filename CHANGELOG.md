@@ -59,6 +59,7 @@ Thanks to mbadici for the Romanian translation (#341), and to HPG84 for reviewin
 
 ### Changed
 
+- In everything with someone, **Add to their contact…** puts the web addresses their signature gives in their contact's web pages too, as business web pages after those it has, now that the contact form has them (#324); it's offered for a signature that gives a web address alone. It put in their phone numbers only.
 - People's side pane says how many contacts it shows in the People layout too, above the A–Z list, as Cards and List did (#363): those in the address book chosen, or in every book, and those the search finds. One is "1 person".
 - An Alt code (Alt+0201 for É) is typed as Windows types it, in the code page of the keyboard layout in use, where MailCraft worked it out from tables of its own for the interface's language.
 - On Windows, when DirectX 12 offers no graphics card and the processor draws MailCraft's window, `mailcraft.log` names the display drivers Windows has, so whether the card's maker's driver is missing or the card is too old can be told (#168). Drawn that way, MailCraft uses far more of the processor: [known gaps](docs/gaps.md) says how much, and what helps.

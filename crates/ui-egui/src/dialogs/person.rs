@@ -263,15 +263,15 @@ fn found(ui: &mut Ui, f: &PersonForm, s: &Session, t: &Tokens, acts: &mut Vec<Ac
                     ui.add_space(8.0);
                 }
             });
-            if !got.phones.is_empty() && ui.button(tl!("Add to their contact…")).clicked() {
-                acts.push(Action::Dialog(with_phones(s, f)));
+            if ui.button(tl!("Add to their contact…")).clicked() {
+                acts.push(Action::Dialog(with_found(s, f)));
             }
         });
 }
 
 /// Their contact's form (a new one when they have none) with the numbers their signature gives
-/// put in its empty places.
-fn with_phones(s: &Session, f: &PersonForm) -> Dialog {
+/// put in its empty places, and its web addresses as business web pages after those it has.
+fn with_found(s: &Session, f: &PersonForm) -> Dialog {
     let a = &f.all;
     let mut form = match s.contact_by_address(&a.email) {
         Some(card) => crate::pim_dialogs::ContactForm::edit(card),
@@ -282,6 +282,16 @@ fn with_phones(s: &Session, f: &PersonForm) -> Dialog {
         match [0, 2, 4, 1].into_iter().find(|i| form.phones.get(*i).is_some_and(|p| p.trim().is_empty())).and_then(|i| form.phones.get_mut(i)) {
             Some(place) => phone.clone_into(place),
             None => form.more_phones.push(mailcraft_engine::model::vcard::Typed { value: phone.clone(), kind: String::new() }),
+        }
+    }
+    for site in &a.found.websites {
+        if form.pages.iter().any(|p| p.value.trim().eq_ignore_ascii_case(site)) {
+            continue;
+        }
+        let page = mailcraft_engine::model::vcard::Typed { value: site.clone(), kind: "work".into() };
+        match form.pages.iter_mut().find(|p| p.value.trim().is_empty()) {
+            Some(empty) => *empty = page,
+            None => form.pages.push(page),
         }
     }
     Dialog::Contact(Box::new(form))

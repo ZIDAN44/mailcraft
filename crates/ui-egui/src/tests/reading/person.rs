@@ -202,6 +202,9 @@ fn a_signatures_number_is_offered_for_their_contact() {
     click_named(&ctx, &mut a, "Add to their contact…");
     let Some(Dialog::Contact(f)) = &a.ui.dialog else { panic!("no contact form") };
     assert_eq!((f.uid.as_deref(), f.emails[0].as_str(), f.phones[0].as_str()), (None, "pat@far.example", "+44 20 7946 0958"));
+    // Their web address too, as a business web page.
+    let pages: Vec<(&str, &str)> = f.pages.iter().map(|p| (p.value.as_str(), p.kind.as_str())).collect();
+    assert_eq!(pages, [("www.pat.example", "work")]);
 
     // Zoe has a contact, her mobile in it: a number from her signature goes in the next place.
     let raw = b"From: Zoe Park <zoe@studio.example>\r\nTo: riley@studio.example\r\nSubject: Desk line\r\nDate: Mon, 16 Nov 2026 11:00:00 +0000\r\nMessage-ID: <desk@studio.example>\r\n\r\nNew desk.\r\n\r\nZoe Park\r\nDesk: 020 7946 0018\r\nMobile: +1 555 0142\r\n";
@@ -214,6 +217,25 @@ fn a_signatures_number_is_offered_for_their_contact() {
     assert!(f.uid.is_some(), "her own contact");
     assert_eq!(f.phones[0], "020 7946 0018");
     assert_eq!(f.phones[2], "+1 555 0142", "her mobile where it was");
+}
+
+/// A signature that gives a web address alone offers it for their contact too: the contact form
+/// has web pages (#324), so it goes in as one, after those the contact has.
+#[test]
+fn a_signatures_web_address_is_offered_for_their_contact() {
+    let (mut a, _) = app("person-signature-web");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let raw = b"From: Pat Example <pat@far.example>\r\nTo: riley@studio.example\r\nSubject: The cut\r\nDate: Mon, 16 Nov 2026 10:00:00 +0000\r\nMessage-ID: <cut@far.example>\r\n\r\nHere it is.\r\n\r\n-- \r\nPat Example\r\nhttps://pat.example/studio\r\n";
+    with_raw(&mut a, 9962, raw);
+    a.act(crate::Action::Person("pat@far.example".into()));
+    assert_eq!((person(&a).all.found.phones.len(), person(&a).all.found.websites.as_slice()), (0, &["https://pat.example/studio".to_string()][..]));
+    shown(&ctx, &mut a);
+    click_named(&ctx, &mut a, "Add to their contact…");
+    let Some(Dialog::Contact(f)) = &a.ui.dialog else { panic!("no contact form") };
+    let pages: Vec<(&str, &str)> = f.pages.iter().map(|p| (p.value.as_str(), p.kind.as_str())).collect();
+    assert_eq!(pages, [("https://pat.example/studio", "work")]);
+    assert!(f.phones.iter().all(|p| p.is_empty()), "no number given");
 }
 
 /// Audit D17: someone known by their address alone has it once, as the dialog's title (it was

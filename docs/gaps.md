@@ -248,13 +248,12 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Impact:** Its files and links come from the mail with them that's on this computer, the
   newest 300 messages; mail not downloaded yet (an account kept online only) isn't counted, and
   it says how many. Its search finds a word of a message's text in those 300; older mail by its
-  subject, names and first lines. The web addresses in their signature are shown, not offered
-  for their contact; only the newest of their messages with a signature is read. Someone
-  writing from an address their contact doesn't have shows apart.
+  subject, names and first lines. Only the newest of their messages with a signature is read
+  for the numbers and web addresses offered for their contact. Someone writing from an address
+  their contact doesn't have shows apart.
 - **Workaround:** Open a message to download it. Add their other addresses to their contact to
   see them as one person.
-- **Cause:** It's made from what's on this computer, nothing asked of a server. The contact form
-  has Outlook's places for phone numbers, not yet one for a web page.
+- **Cause:** It's made from what's on this computer, nothing asked of a server.
 
 ### 20. AI agents: what isn't done yet
 
