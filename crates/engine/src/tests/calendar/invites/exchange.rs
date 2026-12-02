@@ -137,3 +137,55 @@ fn a_meeting_declined_from_its_invitation_on_exchange() {
         assert!(s.pim[&id].deleted.is_empty(), "not deleted unsaid: {:?}", s.pim[&id].deleted);
     }
 }
+
+/// An invitation that arrives on an Exchange account (issue #364): Exchange puts the meeting in
+/// the calendar itself as it's delivered, as Outlook finds it there, so no copy of MailCraft's is
+/// made beside it (the meeting was in the calendar twice); the calendar is read again to show the
+/// server's. Answered before that copy is here, the answer waits for it rather than making one.
+#[test]
+fn an_invitation_on_exchange_is_the_servers_to_put_in_the_calendar() {
+    for graph in KINDS {
+        let (mut s, id, _) = exchange_meeting("arrives", graph);
+        let new = invitation("new@studio.example", "Grade review", 0);
+        let ics = mailcraft_model::ical::write(std::slice::from_ref(&new), Some("REQUEST"), NOW);
+        let raw = calendar_mail(ZOE, "Grade review", "text/calendar; method=REQUEST", ics.into_bytes(), "<i2@x>");
+        let inbox = mailcraft_model::Folder {
+            account: id.clone(),
+            path: "INBOX".into(),
+            role: mailcraft_model::FolderRole::Inbox,
+            selectable: true,
+            ..Default::default()
+        };
+        s.apply(Event::Folders { account: id.clone(), folders: vec![inbox] });
+        let key = file_whole(&mut s, mailcraft_model::MessageKey { account: id.clone(), folder: "INBOX".into(), validity: 1, uid: 2 }, &raw);
+        let arrived = s.summary(&key).cloned().expect("the invitation's summary");
+        s.take_jobs();
+        s.invitations_arrived(&[arrived]);
+        assert!(kept(&s, &id, &new.uid).is_empty(), "{graph}: no copy of MailCraft's beside the server's");
+        let jobs = s.take_jobs();
+        assert!(jobs.iter().any(|j| matches!(j, Job::SyncDav { .. })), "{graph}: the calendar read again: {jobs:?}");
+
+        // Answered before the server's copy is read: nothing made, nothing mailed.
+        s.run("folder.open", &json!({"account": id, "folder": "INBOX"})).unwrap();
+        s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        assert!(s.run("invite.respond", &json!({"answer": "accepted"})).is_err(), "{graph}");
+        assert!(kept(&s, &id, &new.uid).is_empty(), "{graph}");
+        assert!(!mailed(&s.take_jobs()), "{graph}");
+
+        // The server's copy comes with the sync: the meeting is there once, and answered there.
+        let theirs = StoredEvent { calendar: calendar(graph), href: "S2".into(), etag: "ck".into(), event: new.clone(), dirty: false };
+        let sync = DavSync {
+            calendars: Some(vec![CalendarInfo { id: calendar(graph), name: "Calendar".into(), ..Default::default() }]),
+            synced_calendars: vec![calendar(graph)],
+            events: vec![theirs],
+            checked: NOW,
+            ..Default::default()
+        };
+        s.apply_dav(&id, &sync);
+        s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+        let parts = kept(&s, &id, &new.uid);
+        let [one] = &parts[..] else { panic!("{graph}: {parts:?}") };
+        assert_eq!((one.href.as_str(), one.event.attendees[0].partstat.as_str()), ("S2", "ACCEPTED"));
+        assert!(!mailed(&s.take_jobs()), "{graph}");
+    }
+}

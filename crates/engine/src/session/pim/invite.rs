@@ -372,6 +372,15 @@ impl Session {
         let uid = cal.events.first().map(|e| e.uid.clone()).unwrap_or_default();
         // The user's own copy (not a colleague's of the same meeting, in a calendar of theirs).
         let existing: Vec<StoredEvent> = self.stored_parts(&uid).map(|(_, parts)| parts.into_iter().cloned().collect()).unwrap_or_default();
+        // On Exchange the answer is given on the server's copy of the meeting (issue #364): one
+        // made here before that copy is read would be the meeting twice. It's read again first.
+        if existing.is_empty() && self.exchange_places_invites(&account) {
+            let job = Job::SyncDav { account: account.clone() };
+            if !self.jobs.contains(&job) {
+                self.jobs.push(job);
+            }
+            return Err(CmdError::Disabled("the meeting is still being read from the server's calendar: answer it in a moment".into()));
+        }
         let mut events: Vec<CalEvent> = cal.events.into_iter().filter(|e| e.uid == uid).collect();
         // Sent by someone other than the organizer (a guest passing it on, a service for the
         // organizer): what the calendar has of it stays, only the user's answer changes.

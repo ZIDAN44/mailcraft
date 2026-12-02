@@ -229,6 +229,12 @@ impl Session {
         self.release_held(account, true);
     }
 
+    /// Whether `account`'s calendar is on Exchange (on premises through EWS, or Microsoft 365
+    /// through Graph), whose server puts the invitations it delivers in the calendar itself.
+    pub(crate) fn exchange_places_invites(&self, account: &str) -> bool {
+        self.account(account).is_some_and(|a| a.config.ews.is_some() || a.config.graph.is_some())
+    }
+
     /// An invitation put on this computer for an account with a server (its calendar there not
     /// found yet): remembered, to move there once it is.
     pub(super) fn placed_here(&mut self, account: &str, calendar: &str, uid: &str) {
@@ -251,6 +257,17 @@ impl Session {
     /// already (CalDAV scheduling) isn't added twice. Whether anything changed.
     pub(super) fn take_calendar(&mut self, account: &str, ics: &str, sender: &str) -> bool {
         let cal = ical::parse_in(ics, self.clock.local_zone());
+        // Exchange puts an invitation in the calendar itself as it's delivered, and changes or
+        // cancels it there as its organizer does, as Outlook finds it (issue #364): a copy made
+        // here beside the server's had the meeting in the calendar twice. Its calendar is read
+        // again instead, so the server's copy shows soon.
+        if self.exchange_places_invites(account) {
+            let job = Job::SyncDav { account: account.to_string() };
+            if !self.jobs.contains(&job) {
+                self.jobs.push(job);
+            }
+            return false;
+        }
         let Some(uid) = cal.events.first().map(|e| e.uid.clone()).filter(|u| !u.trim().is_empty()) else { return false };
         let mine = self.my_addresses();
         // The user's own meeting (a copy to themselves): theirs already.
