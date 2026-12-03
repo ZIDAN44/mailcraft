@@ -39,7 +39,9 @@ program from taking over the sign-in.
    - An account over IMAP: `IMAP.AccessAsUser.All` and `SMTP.Send` at `outlook.office.com`.
    - An account through Microsoft Graph: `Mail.ReadWrite`, `Mail.Send`,
      `MailboxSettings.ReadWrite`, `Calendars.ReadWrite`, `Calendars.ReadWrite.Shared` and
-     `Contacts.ReadWrite`.
+     `Contacts.ReadWrite`. With shared mailboxes added to the account, Microsoft's
+     permissions for reading and sending other people's mail through a delegated access are
+     asked too: `Mail.ReadWrite.Shared` and `Mail.Send.Shared`.
    - Searching a work or school directory, asked the first time someone allows it:
      `User.ReadBasic.All` and `People.Read`.
 
