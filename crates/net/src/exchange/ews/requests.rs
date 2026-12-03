@@ -125,6 +125,9 @@ impl Client {
                         let resp = self.send_on_conn(&base.clone().header("Authorization", &format!("{name} {}", base64::encode(&answer))))?;
                         if resp.status != 401 {
                             *self.signed_in.borrow_mut() = true;
+                        } else {
+                            let anchored = base.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("X-AnchorMailbox"));
+                            log::warn!("{}", refusal_note(&first, &resp, anchored));
                         }
                         resp
                     }
@@ -356,6 +359,22 @@ impl Gate {
     fn took_before(&self, user: &str, password: &str) -> bool {
         self.took.lock().unwrap_or_else(PoisonError::into_inner).contains(&Gate::fingerprint(user, password))
     }
+}
+
+/// What the log says of an NTLM answer refused after the server's challenge (issue #372): which
+/// of the server's machines sent each, where it says (Exchange's `X-FEServer`, else `Server`), so
+/// a proxy that passes a sign-in's two halves to different machines shows; and whether the request
+/// named the mailbox (`X-AnchorMailbox`), which a proxy may route by.
+pub(super) fn refusal_note(challenge: &Response, refusal: &Response, anchored: bool) -> String {
+    let by = |r: &Response| {
+        let named = r.header("X-FEServer").or_else(|| r.header("Server")).unwrap_or("").trim();
+        let named: String = named.chars().filter(|c| !c.is_control()).take(64).collect();
+        if named.is_empty() { "a server that doesn't say".to_string() } else { named }
+    };
+    let (from, to) = (by(challenge), by(refusal));
+    let same = if from == to { "the same" } else { "another" };
+    let anchored = if anchored { "named" } else { "not named" };
+    format!("NTLM: the answer to the challenge from {from} was refused by {to} ({same}); the mailbox {anchored} for a proxy to route by")
 }
 
 /// What a `WWW-Authenticate` value gives for the sign-in scheme `scheme`: its token (`NTLM <token>`,

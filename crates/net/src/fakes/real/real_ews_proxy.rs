@@ -12,6 +12,10 @@
 //!
 //! With a second user, a second account of the same server's runs beside the first, and each is
 //! asked for the other's photo. One at a time: the server's log is read for each.
+//!
+//! The wrong password's test wants an Envoy holding no connection signed in (the setup just run):
+//! with Envoy's default pool, one kept signed in from a test before takes its first request,
+//! which goes unsigned, as that user's, and it's never refused.
 
 use std::time::{Duration, Instant};
 

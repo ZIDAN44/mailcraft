@@ -227,6 +227,27 @@ fn sign_in_schemes_by_their_whole_name_in_any_case() {
     }
 }
 
+/// Issue #372: a refused NTLM answer is logged with the machine that sent the challenge and the
+/// one that refused it (Exchange's `X-FEServer`), so a proxy splitting the two shows; what a
+/// server sends there is kept short and on one line.
+#[test]
+fn a_refused_ntlm_answer_says_which_servers_took_part() {
+    let from = |headers: &[(&str, &str)]| http::Response {
+        status: 401,
+        headers: headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+        body: Vec::new(),
+    };
+    let split = refusal_note(&from(&[("x-feserver", "EX01"), ("Server", "envoy")]), &from(&[("X-FEServer", "EX02")]), true);
+    assert!(split.contains("from EX01 was refused by EX02 (another)"), "{split}");
+    assert!(split.contains("the mailbox named"), "{split}");
+    let same = refusal_note(&from(&[("X-FEServer", "EX01")]), &from(&[("X-FEServer", "EX01")]), false);
+    assert!(same.contains("by EX01 (the same)") && same.contains("not named"), "{same}");
+    let proxy = refusal_note(&from(&[("Server", "envoy")]), &from(&[]), false);
+    assert!(proxy.contains("from envoy was refused by a server that doesn't say"), "{proxy}");
+    let odd = refusal_note(&from(&[("X-FEServer", &format!("EX\n01{}", "x".repeat(200)))]), &from(&[]), false);
+    assert!(!odd.contains('\n') && odd.len() < 220, "{odd}");
+}
+
 /// Issue #145: the mailbox server's cookie a load balancer sets is taken as it can go back in a
 /// header: among other cookies, in any case; not one with a line break, a separator or no value,
 /// nor a huge one.
