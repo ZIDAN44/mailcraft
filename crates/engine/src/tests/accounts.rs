@@ -556,6 +556,25 @@ fn shared_mailboxes_are_added_and_removed() {
     assert!(s.run("account.removeSharedMailbox", &json!({"account": id, "address": "sales@contoso.example"})).is_err());
 }
 
+/// The same on Microsoft 365 (Graph): added by address and removed again, with the junk refused
+/// as on EWS. (Their folders come with the account's mail, and mail in them is read and sent
+/// from them: `shared_mailboxes_*` in mailcraft-net's Graph tests it against the fake server.)
+#[test]
+fn shared_mailboxes_are_added_on_microsoft_365() {
+    let mut s = sample_session("shared-mailboxes-graph");
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "riley@contoso.example", "graph": true})).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    s.run("account.addSharedMailbox", &json!({"account": id, "address": "Sales <sales@contoso.example>"})).unwrap();
+    assert_eq!(s.account(&id).unwrap().config.shared_mailboxes, ["sales@contoso.example"]);
+    for bad in ["SALES@contoso.example", "riley@contoso.example", "not an address"] {
+        assert!(s.run("account.addSharedMailbox", &json!({"account": id, "address": bad})).is_err(), "{bad}");
+    }
+    assert!(s.run("account.addSharedMailbox", &json!({"account": "sample", "address": "x@y.example"})).is_err(), "not Exchange");
+    s.run("account.removeSharedMailbox", &json!({"account": id, "address": "sales@CONTOSO.example"})).unwrap();
+    assert!(s.account(&id).unwrap().config.shared_mailboxes.is_empty());
+}
+
 /// Issue #3: an account whose outgoing server has its own user name and password. The user name
 /// is kept with the account, the password goes to the keychain on its own (never in the
 /// account's settings), a new one needs its password, and turning it off signs in as IMAP does.

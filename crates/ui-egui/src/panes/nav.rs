@@ -284,9 +284,10 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
                     acts.push(Action::EditSignature { account: config.id.clone(), insert: false });
                     ui.close();
                 }
-                // Exchange: another mailbox opened beside this one, as Outlook's Open these
-                // additional mailboxes.
-                if config.ews.is_some() && ui.button(tl!("Add shared mailbox…")).clicked() {
+                // Exchange (EWS, Microsoft 365): another mailbox opened beside this one, as
+                // Outlook's Open these additional mailboxes.
+                let exchange = config.ews.is_some() || config.graph.is_some();
+                if exchange && ui.button(tl!("Add shared mailbox…")).clicked() {
                     acts.push(Action::Dialog(Dialog::AddSharedMailbox { account: config.id.clone(), address: String::new(), error: None }));
                     ui.close();
                 }

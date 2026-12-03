@@ -1,0 +1,117 @@
+//! Microsoft Graph: other people's mailboxes (the shared mailboxes an account has Full Access
+//! to, added by hand as Outlook's Open these additional mailboxes are). Their mail lives under
+//! `/users/{mailbox}/…`, where the account's own would be `/me/…`: requests are aimed there
+//! while one of their folders is worked in ([`Client::in_folder`]), and each mailbox's folders
+//! are listed ([`Client::another_mailbox`]) for [`Folder::mailbox`] and [`Folder::mailbox_role`]
+//! to say whose they are and what each is there.
+
+use std::collections::HashMap;
+
+use mailcraft_model::FolderRole;
+
+use super::*;
+
+/// Most shared mailboxes an account opens.
+const MAX_SHARED: usize = 20;
+
+impl Client {
+    /// The shared mailboxes the account has added by hand (their addresses): only those
+    /// ([`Client::added_shared`]) are listed; the folders a relist finds name the rest.
+    pub fn set_shared(&self, addresses: &[String]) {
+        *self.shared_added.borrow_mut() = addresses.iter().map(|a| a.trim().to_string()).filter(|a| a.contains('@')).take(MAX_SHARED).collect();
+    }
+
+    /// The addresses added by hand ([`Client::set_shared`]).
+    pub(super) fn added_shared(&self) -> Vec<String> {
+        self.shared_added.borrow().clone()
+    }
+
+    /// Whether the mailbox at `address` is the account's shared one: added by hand, or its
+    /// folders listed ([`Client::another_mailbox`]) — its mail is read in it, and sent from it.
+    pub(super) fn is_shared(&self, address: &str) -> bool {
+        let a = address.trim();
+        self.shared_added.borrow().iter().chain(self.shared_open.borrow().iter()).any(|m| m.eq_ignore_ascii_case(a))
+    }
+
+    /// Run `f` with its requests sent in the shared mailbox whose folder `id` is (its mail
+    /// lives under `/users/{mailbox}/…`); as they are when it's the account's own.
+    pub(crate) fn in_folder<T>(&self, id: &str, f: impl FnOnce() -> Result<T>) -> Result<T> {
+        if self.anchor.borrow().is_some() {
+            return f();
+        }
+        let shared = self.shared_roles.borrow().get(id).map(|(address, _)| address.clone());
+        match shared {
+            Some(address) => self.in_mailbox(&address, f),
+            None => f(),
+        }
+    }
+
+    /// Run `f` with its requests sent in the mailbox of `address`: under it, where the
+    /// account's own path would be ([`Client::url`]). One already under way stays there.
+    pub(crate) fn in_mailbox<T>(&self, address: &str, f: impl FnOnce() -> Result<T>) -> Result<T> {
+        if self.anchor.borrow().is_some() {
+            return f();
+        }
+        let before = self.anchor.replace(Some(address.trim().to_string()));
+        let r = f();
+        *self.anchor.borrow_mut() = before;
+        r
+    }
+
+    /// Whose mailbox the folder with `id` is in ([`Client::another_mailbox`]), and the role it
+    /// has there: `None` for the account's own.
+    pub(crate) fn mailbox_of(&self, id: &str) -> Option<(String, FolderRole)> {
+        self.shared_roles.borrow().get(id).cloned()
+    }
+
+    /// The mailbox's well-known folders' ids with their roles, and the bookkeeping ones left
+    /// out with them; the id of the folder the top-level folders sit in too (the Inbox's
+    /// parent), which the shared mailbox's folders are listed under.
+    pub(super) fn known_folders(&self) -> Result<(HashMap<String, FolderRole>, Vec<String>, Option<String>)> {
+        let roles = [
+            ("inbox", FolderRole::Inbox),
+            ("drafts", FolderRole::Drafts),
+            ("sentitems", FolderRole::Sent),
+            ("deleteditems", FolderRole::Trash),
+            ("junkemail", FolderRole::Junk),
+            ("archive", FolderRole::Archive),
+        ];
+        let hidden = ["outbox", "conversationhistory", "syncissues", "recoverableitemsdeletions"];
+        let wk: Vec<(&str, String, Option<Value>)> =
+            roles.iter().map(|(n, _)| *n).chain(hidden).map(|n| ("GET", format!("/me/mailFolders/{n}?$select=id,parentFolderId"), None)).collect();
+        let bodies: Vec<Option<Value>> = self.batch(&wk)?.into_iter().map(|(s, b)| (s == 200).then_some(b)).collect();
+        let id = |b: &Option<Value>| b.as_ref().and_then(|v| v.get("id").and_then(Value::as_str)).map(str::to_string);
+        let role_of: HashMap<String, FolderRole> = roles.iter().zip(&bodies).filter_map(|((_, r), b)| Some((id(b)?, *r))).collect();
+        let skip: Vec<String> = bodies.iter().skip(roles.len()).filter_map(id).collect();
+        let root = bodies.first().and_then(Option::as_ref).and_then(|b| b.get("parentFolderId").and_then(Value::as_str)).map(str::to_string);
+        Ok((role_of, skip, root))
+    }
+
+    /// A shared mailbox's mail folders, under a folder named for it (its address; the
+    /// directory's name for the mailbox isn't the mail's to ask), asked for in that mailbox.
+    /// Each folder's role there is noted ([`Folder::mailbox_role`] says it): `Other` for the
+    /// top one and the folders that aren't special there. Nothing when the account can't open
+    /// the mailbox (no Inbox found in it).
+    pub(crate) fn another_mailbox(&self, address: &str) -> Result<Vec<Mailbox>> {
+        self.in_mailbox(address, || {
+            let (role_of, mut skip, top) = self.known_folders()?;
+            let Some(top) = top else { return Ok(Vec::new()) };
+            self.shared_roles.borrow_mut().insert(top.clone(), (address.to_string(), FolderRole::Other));
+            // Its folders, as many in all as the account's own; the one named for it on top.
+            let mailboxes = self.folders_of(&skip, &role_of, MAX_FOLDERS.saturating_sub(1))?;
+            let mut out =
+                vec![Mailbox { id: top.clone(), name: address.trim().to_string(), parent: None, role: FolderRole::Other, total: 0, unread: 0 }];
+            {
+                let mut roles = self.shared_roles.borrow_mut();
+                for m in mailboxes {
+                    let role = role_of.get(&m.id).copied().unwrap_or(FolderRole::Other);
+                    // One whose parent isn't said goes under the one named for it.
+                    roles.entry(m.id.clone()).or_insert_with(|| (address.to_string(), role));
+                    skip.push(m.id.clone());
+                    out.push(Mailbox { parent: Some(m.parent.unwrap_or_else(|| top.clone())), role: FolderRole::Other, ..m });
+                }
+            }
+            Ok(out)
+        })
+    }
+}

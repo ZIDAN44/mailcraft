@@ -10,6 +10,7 @@
 //! JMAP transport's ([`jmap::State`], [`jmap::folders`]). Several small requests go as one
 //! `$batch` (four per batch; see [`BATCH`]).
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use mailcraft_mime as mime;
@@ -57,6 +58,17 @@ pub struct Client {
     auth: String,
     /// The account's addresses ([`Client::with_addresses`]): a meeting names the user by one.
     me: Vec<String>,
+    /// Shared mailboxes added to the account by hand (their addresses).
+    shared_added: RefCell<Vec<String>>,
+    /// The shared mailboxes whose folders were listed: their mail is read in them, and sent from
+    /// them.
+    shared_open: RefCell<Vec<String>>,
+    /// The folders of the shared mailboxes listed: the mailbox each is in (its address) and the
+    /// role it has there (`Other` for its top folder and the folders that aren't special here).
+    shared_roles: RefCell<HashMap<String, (String, FolderRole)>>,
+    /// The mailbox requests are aimed at (`/users/{mailbox}/…` instead of `/me/…`) while a
+    /// shared mailbox's folder is worked in.
+    anchor: RefCell<Option<String>>,
 }
 
 /// Turn an HTTP failure into the error the worker knows how to handle.
@@ -112,7 +124,15 @@ impl Client {
         if !url.https && !http::is_loopback(&url.host) {
             return Err(NetError::Tls("the Graph address isn't https".into()));
         }
-        let c = Client { base, auth: format!("Bearer {token}"), me: Vec::new() };
+        let c = Client {
+            base,
+            auth: format!("Bearer {token}"),
+            me: Vec::new(),
+            shared_added: RefCell::new(Vec::new()),
+            shared_open: RefCell::new(Vec::new()),
+            shared_roles: RefCell::new(HashMap::new()),
+            anchor: RefCell::new(None),
+        };
         c.get("/me/mailFolders/inbox?$select=id")?;
         Ok(c)
     }
@@ -136,6 +156,25 @@ impl Client {
         self.auth = format!("Bearer {token}");
     }
 
+    /// A request's whole address (`base` + its path): `/me/…` where the anchored mailbox's own
+    /// path is written (`/users/{mailbox}/…`, [`Client::in_mailbox`]), or on the shared server
+    /// where it's kept.
+    pub(crate) fn url(&self, path: &str) -> String {
+        format!("{}{}", self.base, self.path_of(path))
+    }
+
+    /// A request's path ([`Client::url`], without the base): a `$batch` entry's, which Graph
+    /// wants relative.
+    pub(crate) fn path_of(&self, path: &str) -> String {
+        match self.anchor.borrow().as_deref() {
+            Some(mailbox) if path.starts_with("/me/") => {
+                let rest = path.split_at("/me/".len()).1.to_string();
+                format!("/users/{}/{rest}", seg(mailbox))
+            }
+            _ => path.to_string(),
+        }
+    }
+
     fn request(&self, mut r: Request) -> Result<Value> {
         for (name, value) in [("Authorization", self.auth.as_str()), ("Accept", "application/json"), ("Prefer", PREFER)] {
             r = r.header(name, value);
@@ -149,16 +188,16 @@ impl Client {
     }
 
     pub(crate) fn get(&self, path: &str) -> Result<Value> {
-        self.request(Request::get(&format!("{}{path}", self.base), MAX_JSON))
+        self.request(Request::get(&self.url(path), MAX_JSON))
     }
 
     pub(crate) fn post(&self, path: &str, body: &Value) -> Result<Value> {
         let bytes = serde_json::to_vec(body).map_err(|e| NetError::Protocol(e.to_string()))?;
-        self.request(Request::post(&format!("{}{path}", self.base), "application/json", bytes, MAX_JSON))
+        self.request(Request::post(&self.url(path), "application/json", bytes, MAX_JSON))
     }
 
     pub(crate) fn send_raw(&self, method: &str, path: &str, content_type: &str, body: Vec<u8>) -> Result<Value> {
-        let mut r = Request::post(&format!("{}{path}", self.base), content_type, body, MAX_JSON);
+        let mut r = Request::post(&self.url(path), content_type, body, MAX_JSON);
         r.method = method.into();
         self.request(r)
     }
@@ -167,7 +206,7 @@ impl Client {
     pub(crate) fn all(&self, path: &str, limit: usize) -> Result<Vec<Value>> {
         let origin = http::Url::parse(&self.base)?.origin();
         let mut out = Vec::new();
-        let mut url = format!("{}{path}", self.base);
+        let mut url = self.url(path);
         for _ in 0..MAX_PAGES {
             let v = self.request(Request::get(&url, MAX_JSON))?;
             out.extend(v.get("value").and_then(Value::as_array).cloned().unwrap_or_default());
@@ -195,7 +234,10 @@ impl Client {
             let mut round = 0;
             while !todo.is_empty() && round < BUSY_ROUNDS {
                 round += 1;
-                let entries: Vec<Value> = todo.iter().filter_map(|&i| chunk.get(i).map(|req| batch_entry(i, req))).collect();
+                let entries: Vec<Value> = todo
+                    .iter()
+                    .filter_map(|&i| chunk.get(i).map(|(method, url, body)| batch_entry(i, &(*method, self.path_of(url), body.clone()))))
+                    .collect();
                 let reply = self.post("/$batch", &json!({ "requests": entries }))?;
                 let by_id: HashMap<&str, &Value> = reply
                     .get("responses")
@@ -241,37 +283,44 @@ impl Client {
     }
 
     /// The mail folders, with roles for the well-known ones; the Outbox and Exchange's own
-    /// bookkeeping folders are left out.
+    /// bookkeeping folders are left out. Each shared mailbox the account has added by hand is
+    /// listed under a folder of its own (named so it can't be taken for one of the account's
+    /// folders) when the account can open it.
     pub fn mailboxes(&self) -> Result<Vec<Mailbox>> {
-        let roles = [
-            ("inbox", FolderRole::Inbox),
-            ("drafts", FolderRole::Drafts),
-            ("sentitems", FolderRole::Sent),
-            ("deleteditems", FolderRole::Trash),
-            ("junkemail", FolderRole::Junk),
-            ("archive", FolderRole::Archive),
-        ];
-        let hidden = ["outbox", "conversationhistory", "syncissues", "recoverableitemsdeletions"];
-        let wk: Vec<(&str, String, Option<Value>)> =
-            roles.iter().map(|(n, _)| *n).chain(hidden).map(|n| ("GET", format!("/me/mailFolders/{n}?$select=id"), None)).collect();
-        let ids: Vec<Option<String>> = self
-            .batch(&wk)?
-            .into_iter()
-            .map(|(s, b)| if s == 200 { b.get("id").and_then(Value::as_str).map(str::to_string) } else { None })
-            .collect();
-        let role_of: HashMap<String, FolderRole> = roles.iter().zip(&ids).filter_map(|((_, r), id)| Some((id.clone()?, *r))).collect();
-        let skip: Vec<String> = ids.iter().skip(roles.len()).flatten().cloned().collect();
+        let (role_of, skip, _) = self.known_folders()?;
+        let mut out = self.folders_of(&skip, &role_of, MAX_FOLDERS)?;
+        // A shared mailbox's folders, under a folder of its own; one the account can't open
+        // (no Full Access on it, or nothing of it there) is left out.
+        let mut open = Vec::new();
+        for address in self.added_shared() {
+            match self.another_mailbox(&address) {
+                Ok(mut theirs) if theirs.len() > 1 => {
+                    log::info!("shared mailbox {}: {} folders", address, theirs.len().saturating_sub(1));
+                    open.push(address.clone());
+                    out.append(&mut theirs);
+                }
+                Ok(_) => log::info!("shared mailbox {}: no folders", address),
+                Err(e) => log::warn!("shared mailbox {}: {e}", address),
+            }
+        }
+        *self.shared_open.borrow_mut() = open;
+        Ok(out)
+    }
 
+    /// The mail folders under the mailbox's root (`me`, or another mailbox's once its requests
+    /// are anchored there), a folder at a time with its children following, up to `max`: their
+    /// names, parents and counts, with the roles the well-known ids have.
+    fn folders_of(&self, skip: &[String], role_of: &HashMap<String, FolderRole>, max: usize) -> Result<Vec<Mailbox>> {
         let mut out: Vec<Mailbox> = Vec::new();
         let mut listed: HashSet<String> = HashSet::new();
-        let mut pending: Vec<Value> = self.all(&format!("/me/mailFolders?$top=100&$select={FOLDER_FIELDS}"), MAX_FOLDERS)?;
+        let mut pending: Vec<Value> = self.all(&format!("/me/mailFolders?$top=100&$select={FOLDER_FIELDS}"), max)?;
         while let Some(f) = pending.pop() {
             let Some(id) = f.get("id").and_then(Value::as_str).map(str::to_string) else { continue };
-            if skip.contains(&id) || out.len() >= MAX_FOLDERS || !listed.insert(id.clone()) {
+            if skip.contains(&id) || out.len() >= max || !listed.insert(id.clone()) {
                 continue;
             }
             if f.get("childFolderCount").and_then(Value::as_u64).unwrap_or(0) > 0 {
-                pending.extend(self.all(&format!("/me/mailFolders/{}/childFolders?$top=100&$select={FOLDER_FIELDS}", seg(&id)), MAX_FOLDERS)?);
+                pending.extend(self.all(&format!("/me/mailFolders/{}/childFolders?$top=100&$select={FOLDER_FIELDS}", seg(&id)), max)?);
             }
             let count = |k: &str| f.get(k).and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
             out.push(Mailbox {
@@ -327,7 +376,7 @@ impl Client {
 
     /// A message's MIME source.
     pub fn download(&self, id: &str) -> Result<Vec<u8>> {
-        let r = Request::get(&format!("{}/me/messages/{}/$value", self.base, seg(id)), MAX_MIME)
+        let r = Request::get(&self.url(&format!("/me/messages/{}/$value", seg(id))), MAX_MIME)
             .header("Authorization", &self.auth)
             .header("Prefer", "IdType=\"ImmutableId\"");
         let resp = send_through_limits(&r)?;
@@ -580,6 +629,13 @@ pub fn list_folders(c: &Client, st: &mut State, account: &str) -> Result<Vec<Fol
     let mut found = jmap::folders(account, &boxes);
     st.mailboxes = found.iter().map(|(f, id)| (f.path.clone(), id.clone())).collect();
     jmap::name_special(&mut found, &boxes);
+    // A shared mailbox's folders say whose they are, and what each is there.
+    for (f, id) in &mut found {
+        if let Some((address, role)) = c.mailbox_of(id) {
+            f.mailbox = Some(address);
+            f.mailbox_role = role;
+        }
+    }
     Ok(found.into_iter().map(|(f, _)| f).collect())
 }
 
@@ -607,58 +663,84 @@ pub fn find_on_server(
     cap: usize,
 ) -> Result<(Vec<MessageKey>, usize)> {
     let id = st.mailbox(folder)?.to_string();
-    let fs = store.load_folder(account, folder)?;
-    if fs.validity != VALIDITY {
-        return Ok((Vec::new(), 0));
-    }
-    let cap = cap.min(jmap::FOUND_MAX);
-    let ask = if query.text.is_empty() {
-        let mut f = Vec::new();
-        if let Some(u) = query.unread {
-            f.push(format!("isRead eq {}", !u));
+    c.in_folder(&id, || {
+        let fs = store.load_folder(account, folder)?;
+        if fs.validity != VALIDITY {
+            return Ok((Vec::new(), 0));
         }
-        if let Some(on) = query.flagged {
-            f.push(format!("flag/flagStatus {} 'flagged'", if on { "eq" } else { "ne" }));
+        let cap = cap.min(jmap::FOUND_MAX);
+        let ask = if query.text.is_empty() {
+            let mut f = Vec::new();
+            if let Some(u) = query.unread {
+                f.push(format!("isRead eq {}", !u));
+            }
+            if let Some(on) = query.flagged {
+                f.push(format!("flag/flagStatus {} 'flagged'", if on { "eq" } else { "ne" }));
+            }
+            if let Some(a) = query.attachment {
+                f.push(format!("hasAttachments eq {a}"));
+            }
+            // When it came, as the list has it (issue #179).
+            if let Some(t) = query.after {
+                f.push(format!("receivedDateTime ge {}", mailcraft_model::dates::utc_stamp(t)));
+            }
+            if let Some(t) = query.before {
+                f.push(format!("receivedDateTime lt {}", mailcraft_model::dates::utc_stamp(t)));
+            }
+            format!("$filter={}", http::pct(&f.join(" and ")))
+        } else {
+            format!("$search={}", http::pct(&format!("\"{}\"", query.text.replace('"', "\\\""))))
+        };
+        let found = c.all(&format!("/me/mailFolders/{}/messages?{ask}&$top={}&$select={HEADER_FIELDS}", seg(&id), cap.clamp(1, 1000)), cap)?;
+        let found: Vec<&Value> =
+            found.iter().filter(|m| query.admits(&flags(m), m.get("hasAttachments").and_then(Value::as_bool).unwrap_or(false))).collect();
+        let mut numbers = Vec::new();
+        let mut have = crate::exchange::window::kept_numbers(&fs);
+        let mut new = Vec::new();
+        for m in found {
+            let Some(mid) = m.get("id").and_then(Value::as_str) else { continue };
+            let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(mid) };
+            numbers.push(key.uid);
+            if have.insert(key.uid) {
+                new.push(message_summary(m, key));
+            }
         }
-        if let Some(a) = query.attachment {
-            f.push(format!("hasAttachments eq {a}"));
-        }
-        // When it came, as the list has it (issue #179).
-        if let Some(t) = query.after {
-            f.push(format!("receivedDateTime ge {}", mailcraft_model::dates::utc_stamp(t)));
-        }
-        if let Some(t) = query.before {
-            f.push(format!("receivedDateTime lt {}", mailcraft_model::dates::utc_stamp(t)));
-        }
-        format!("$filter={}", http::pct(&f.join(" and ")))
-    } else {
-        format!("$search={}", http::pct(&format!("\"{}\"", query.text.replace('"', "\\\""))))
-    };
-    let found = c.all(&format!("/me/mailFolders/{}/messages?{ask}&$top={}&$select={HEADER_FIELDS}", seg(&id), cap.clamp(1, 1000)), cap)?;
-    let found: Vec<&Value> =
-        found.iter().filter(|m| query.admits(&flags(m), m.get("hasAttachments").and_then(Value::as_bool).unwrap_or(false))).collect();
-    let mut numbers = Vec::new();
-    let mut have = crate::exchange::window::kept_numbers(&fs);
-    let mut new = Vec::new();
-    for m in found {
-        let Some(mid) = m.get("id").and_then(Value::as_str) else { continue };
-        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(mid) };
-        numbers.push(key.uid);
-        if have.insert(key.uid) {
-            new.push(message_summary(m, key));
-        }
-    }
-    crate::exchange::window::found(st, store, (account, seen), folder, fs, &numbers, new)
+        crate::exchange::window::found(st, store, (account, seen), folder, fs, &numbers, new)
+    })
 }
 
 /// Download one message's source (and cache it, unless the account was removed since it had been
 /// removed `seen` times).
 pub fn fetch_body(c: &Client, st: &State, store: &Store, key: &MessageKey, seen: u64) -> Result<(Vec<u8>, Option<Summary>)> {
-    crate::exchange::window::fetch_body(st, store, key, seen, |id| c.download(id))
+    // A shared mailbox's message: read in that mailbox.
+    match st.mailbox(&key.folder).ok().map(str::to_string) {
+        Some(folder) => c.in_folder(&folder, || crate::exchange::window::fetch_body(st, store, key, seen, |id| c.download(id))),
+        None => crate::exchange::window::fetch_body(st, store, key, seen, |id| c.download(id)),
+    }
 }
 
 /// Apply one change on the server.
 pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
+    let on_folder = |keys: &[MessageKey]| keys.first().and_then(|k| st.mailbox(&k.folder).ok().map(str::to_string));
+    // What the change happens in: a shared mailbox's folder has it asked for in that mailbox.
+    let folder = match op {
+        Op::SetFlag { keys, .. }
+        | Op::SetFollowUp { keys, .. }
+        | Op::SetReminder { keys, .. }
+        | Op::SetKeyword { keys, .. }
+        | Op::Move { keys, .. }
+        | Op::Expunge { keys } => on_folder(keys),
+        Op::CreateFolder { path } => st.split_path(path).ok().and_then(|(parent, _)| parent).and_then(|p| st.mailbox(&p).ok().map(str::to_string)),
+        Op::RenameFolder { from, .. } => st.mailbox(from).ok().map(str::to_string),
+        Op::DeleteFolder { path } | Op::EmptyFolder { path } | Op::MarkFolderRead { path } => st.mailbox(path).ok().map(str::to_string),
+    };
+    match folder {
+        Some(id) => c.in_folder(&id, || apply_one(c, st, op)),
+        None => apply_one(c, st, op),
+    }
+}
+
+fn apply_one(c: &Client, st: &State, op: &Op) -> Result<()> {
     let ids = |keys: &[MessageKey]| crate::exchange::window::server_ids(st, keys);
     let patch_all = |keys: &[MessageKey], patch: Value| -> Result<()> {
         let reqs: Vec<(&str, String, Option<Value>)> =
@@ -716,26 +798,35 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
 
 /// Store a draft in a folder.
 pub fn append(c: &Client, st: &State, folder: &str, raw: &[u8]) -> Result<String> {
-    c.import(raw, Some(st.mailbox(folder)?))
+    let id = st.mailbox(folder).map(str::to_string)?;
+    c.in_folder(&id, || c.import(raw, Some(&id)))
 }
 
 /// Send a message. The MIME source names the recipients for Exchange, so anyone only on the
-/// envelope (Bcc) goes into a `Bcc:` header, which Exchange removes before delivery.
-pub fn send(c: &Client, raw: &[u8], recipients: &[String]) -> Result<()> {
-    match crate::exchange::window::with_bcc(raw, recipients) {
-        Some(with) => c.send_mime(&with),
+/// envelope (Bcc) goes into a `Bcc:` header, which Exchange removes before delivery. Sent from
+/// the shared mailbox the account has (`from` is one of) in that mailbox; elsewhere in it as
+/// the account's own.
+pub fn send(c: &Client, raw: &[u8], from: Option<&str>, recipients: &[String]) -> Result<()> {
+    let with = crate::exchange::window::with_bcc(raw, recipients);
+    let send = |c: &Client| match &with {
+        Some(w) => c.send_mime(w),
         None => c.send_mime(raw),
+    };
+    match from.filter(|a| c.is_shared(a)) {
+        Some(mb) => c.in_mailbox(mb, || send(c)),
+        None => send(c),
     }
 }
 
 mod availability;
 mod directory;
 mod flags;
+pub use directory::{needs_consent, search_directory, search_directory_full};
 use flags::{flag_patch, flags, reminder_expand};
+mod shared;
 mod sync;
 pub use sync::{sync_folder, sync_folder_as};
 mod text_first;
-pub use directory::{needs_consent, search_directory, search_directory_full};
 pub use text_first::fetch_text;
 
 #[cfg(test)]

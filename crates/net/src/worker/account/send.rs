@@ -289,7 +289,7 @@ impl Worker {
                 self.connect()?;
             }
             let Some(Conn::Graph(c)) = &self.conn else { return Err(NetError::Closed("not connected".into())) };
-            return crate::graph::send(c, raw, recipients);
+            return crate::graph::send(c, raw, Some(from), recipients);
         }
         if self.acc.ews.is_some() {
             if self.conn.is_none() {

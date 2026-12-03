@@ -33,7 +33,14 @@ impl Data {
     pub(super) fn on_mail_folders(&mut self, method: &str, parts: &[&str], input: &Value, path: &str, query: &str, base: &str) -> Answer {
         match (method, parts) {
             ("GET", ["me", "mailFolders"]) => {
-                self.page(self.folders.iter().filter(|f| f.parent == ROOT).map(|f| self.folder_json(f)).collect(), path, query, base)
+                // A shared mailbox's (asked for through `/users/{who}/…`) sit under its own
+                // root, not the account's one; never both at once in the folders held.
+                self.page(
+                    self.folders.iter().filter(|f| f.parent == ROOT || f.parent == SHARED_ROOT).map(|f| self.folder_json(f)).collect(),
+                    path,
+                    query,
+                    base,
+                )
             }
             ("POST", ["me", "mailFolders"]) => {
                 let id = self.folder(input["displayName"].as_str().unwrap_or("?"), None, None);

@@ -149,7 +149,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("account.addSharedMailbox", "Add a shared mailbox", "File › Info › Account settings", |s, v| {
             shared_mailbox(s, v, true)
         })
-        .params(r#"{"account": string, "address": string (a mailbox the account has access to on the Exchange server)}"#),
+        .params(r#"{"account": string, "address": string (a mailbox the account has access to on the Exchange server, its mail there read and sent from)}"#),
         CommandSpec::new("account.removeSharedMailbox", "Remove a shared mailbox", "File › Info › Account settings", |s, v| {
             shared_mailbox(s, v, false)
         })
@@ -685,13 +685,14 @@ pub(super) fn remove_address(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({ "account": id, "address": address, "removed": true }))
 }
 
-/// Add a shared mailbox to an Exchange account by its address (Outlook's "Open these additional
-/// mailboxes"), or remove one; the account connects again to list its folders.
+/// Add a shared mailbox to an Exchange (EWS or Microsoft 365) account by its address (Outlook's
+/// "Open these additional mailboxes"), or remove one; the account connects again to list its
+/// folders.
 pub(super) fn shared_mailbox(s: &mut Session, v: &Value, add: bool) -> CmdResult {
     let id = p::req_str(v, "account")?;
     let mut c = s.config_of(id)?;
-    if c.ews.is_none() {
-        return Err(CmdError::Params("shared mailboxes are opened on Exchange accounts (EWS)".into()));
+    if c.ews.is_none() && c.graph.is_none() {
+        return Err(CmdError::Params("shared mailboxes are opened on Exchange accounts (EWS, Microsoft 365)".into()));
     }
     let address = p::req_str(v, "address")?.trim().to_string();
     let parsed = mailcraft_model::addr::parse_list(&address).map_err(|bad| CmdError::Params(format!("not an email address: {bad}")))?;
