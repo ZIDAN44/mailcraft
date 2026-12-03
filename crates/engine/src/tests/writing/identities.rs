@@ -423,3 +423,35 @@ fn mail_is_written_from_a_shared_mailbox() {
     let parsed = mailcraft_mime::parse(&raw).unwrap();
     assert_eq!((parsed.from.name.as_str(), parsed.from.email.as_str()), ("", "sales@contoso.example"));
 }
+
+/// An answer-all to a message addressed to the shared mailbox the account opens (answered from
+/// it) doesn't copy the reply to that mailbox: it's the answer's own address, not one of the
+/// people copied.
+#[test]
+fn an_answer_from_a_shared_mailbox_is_not_copied_to_the_mailbox() {
+    let mut s = sample_session("identities-shared-reply");
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "riley@contoso.example", "graph": true})).unwrap()["account"].as_str().unwrap().to_string();
+    s.run("account.addSharedMailbox", &json!({"account": id, "address": "Sales <sales@contoso.example>"})).unwrap();
+    // Its Inbox, as the server lists it (a folder of the shared mailbox).
+    let folder = mailcraft_model::Folder {
+        account: id.clone(),
+        path: "sales@contoso.example/Inbox".into(),
+        selectable: true,
+        mailbox: Some("sales@contoso.example".into()),
+        ..Default::default()
+    };
+    s.apply(Event::Folders { account: id.clone(), folders: vec![folder] });
+    let raw = "From: Ann Lee <ann@x.example>\r\nTo: sales@contoso.example, bob@x.example\r\nSubject: The order\r\nMessage-ID: <order@x>\r\n\r\nWhen is it in?\r\n";
+    let key =
+        file_whole(&mut s, MessageKey { account: id.clone(), folder: "sales@contoso.example/Inbox".into(), validity: 7, uid: 1 }, raw.as_bytes());
+    s.run("folder.open", &json!({"account": id, "folder": "sales@contoso.example/Inbox"})).unwrap();
+    assert!(s.list.iter().any(|m| m.key == key), "the message shown in the shared mailbox's Inbox");
+    s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    s.run("mail.replyAll", &json!({})).unwrap();
+    let c = s.compose.as_ref().unwrap();
+    assert_eq!(c.from, "sales@contoso.example", "answered from the shared mailbox");
+    assert!(c.to.contains("ann@x.example"), "{}", c.to);
+    assert!(c.cc.contains("bob@x.example"), "{}", c.cc);
+    assert!(!c.cc.contains("sales@contoso.example"), "{}", c.cc);
+}

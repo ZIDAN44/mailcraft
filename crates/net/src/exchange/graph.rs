@@ -721,22 +721,60 @@ pub fn fetch_body(c: &Client, st: &State, store: &Store, key: &MessageKey, seen:
 
 /// Apply one change on the server.
 pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
-    let on_folder = |keys: &[MessageKey]| keys.first().and_then(|k| st.mailbox(&k.folder).ok().map(str::to_string));
-    // What the change happens in: a shared mailbox's folder has it asked for in that mailbox.
-    let folder = match op {
-        Op::SetFlag { keys, .. }
-        | Op::SetFollowUp { keys, .. }
-        | Op::SetReminder { keys, .. }
-        | Op::SetKeyword { keys, .. }
-        | Op::Move { keys, .. }
-        | Op::Expunge { keys } => on_folder(keys),
-        Op::CreateFolder { path } => st.split_path(path).ok().and_then(|(parent, _)| parent).and_then(|p| st.mailbox(&p).ok().map(str::to_string)),
-        Op::RenameFolder { from, .. } => st.mailbox(from).ok().map(str::to_string),
-        Op::DeleteFolder { path } | Op::EmptyFolder { path } | Op::MarkFolderRead { path } => st.mailbox(path).ok().map(str::to_string),
-    };
-    match folder {
-        Some(id) => c.in_folder(&id, || apply_one(c, st, op)),
+    // A change on messages can touch more than one mailbox (keys of more than one folder):
+    // grouped by mailbox, each group's change asked for in theirs. A folder change is asked
+    // for in the mailbox its folder is in; `None`: the account's own ([`Client::in_folder`]
+    // answers in that one when the folder isn't a shared mailbox's).
+    if op.keys().is_empty() {
+        let mailbox = match op {
+            // Split's parent is already the mailbox id behind the parent path: asked for again,
+            // a mailbox id wouldn't be found as a path and the change would lose its mailbox.
+            Op::CreateFolder { path } => st.split_path(path).ok().and_then(|(parent, _)| parent),
+            Op::RenameFolder { from, .. } => st.mailbox(from).ok().map(str::to_string),
+            Op::DeleteFolder { path } | Op::EmptyFolder { path } | Op::MarkFolderRead { path } => st.mailbox(path).ok().map(str::to_string),
+            Op::SetFlag { .. } | Op::SetFollowUp { .. } | Op::SetReminder { .. } | Op::SetKeyword { .. } | Op::Move { .. } | Op::Expunge { .. } => {
+                None
+            }
+        };
+        return apply_in(c, st, op, mailbox.as_deref());
+    }
+    let mut groups: Vec<(Option<String>, Vec<MessageKey>)> = Vec::new();
+    for k in op.keys() {
+        let mailbox = st.mailbox(&k.folder).ok().map(str::to_string);
+        match groups.iter_mut().find(|(m, _)| *m == mailbox) {
+            Some((_, keys)) => keys.push(k.clone()),
+            None => groups.push((mailbox, vec![k.clone()])),
+        }
+    }
+    let mut r = Ok(());
+    for (mailbox, keys) in groups {
+        r = r.and(apply_in(c, st, &op_with_keys(op, keys), mailbox.as_deref()));
+    }
+    r
+}
+
+/// Apply one change, asked for in the mailbox whose folder `mailbox` is, where it's a shared
+/// mailbox's.
+fn apply_in(c: &Client, st: &State, op: &Op, mailbox: Option<&str>) -> Result<()> {
+    match mailbox {
+        Some(id) => c.in_folder(id, || apply_one(c, st, op)),
         None => apply_one(c, st, op),
+    }
+}
+
+/// The change, on these messages only (a change grouped by mailbox is applied a group at a
+/// time; the groups are of its own kinds of change, so the rest is said again as it was).
+fn op_with_keys(op: &Op, keys: Vec<MessageKey>) -> Op {
+    match op {
+        Op::SetFlag { flag, on, .. } => Op::SetFlag { keys, flag: *flag, on: *on },
+        Op::SetFollowUp { due, .. } => Op::SetFollowUp { keys, due: *due },
+        Op::SetReminder { at, .. } => Op::SetReminder { keys, at: *at },
+        Op::SetKeyword { keyword, on, .. } => Op::SetKeyword { keys, keyword: keyword.clone(), on: *on },
+        Op::Move { to, .. } => Op::Move { keys, to: to.clone() },
+        Op::Expunge { .. } => Op::Expunge { keys },
+        Op::CreateFolder { .. } | Op::RenameFolder { .. } | Op::DeleteFolder { .. } | Op::EmptyFolder { .. } | Op::MarkFolderRead { .. } => {
+            op.clone()
+        }
     }
 }
 

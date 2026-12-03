@@ -82,7 +82,7 @@ impl Worker {
                 self.transfer_ended(Transfer { done: 1, ..going }, None);
                 log::info!("{}: message {id} sent to {} recipient(s)", self.acc.id, recipients.len());
                 self.sink.emit(Event::Sent { account: self.id(), id: *id });
-                self.file_sent_quick(*id, raw, sent_folder.clone());
+                self.file_sent_quick(*id, raw, from, sent_folder.clone());
             }
             Err(e) if e.is_retryable() => {
                 log::info!("{}: sending on the second connection: {e}; left to the main one", self.acc.id);
@@ -222,10 +222,26 @@ impl Worker {
         Ok(None)
     }
 
+    /// The Sent folder to read after a message went out `from`: a shared mailbox's own (where a
+    /// server files the copy when it files it itself: Graph files it under `/users/{from}`),
+    /// else `None` for the folders' own (the account's) to be picked.
+    fn sent_folder_of(&self, from: &str) -> Option<String> {
+        if !self.acc.is_api() {
+            return None;
+        }
+        // The account's role-Sent folder isn't the shared mailbox's (that one has role `Other`
+        // and its own role there, noted in [`Folder::mailbox_role`]); so the folders are gone
+        // over all.
+        self.folders
+            .iter()
+            .find(|f| f.mailbox_role == FolderRole::Sent && f.mailbox.as_deref().is_some_and(|m| m.eq_ignore_ascii_case(from.trim())))
+            .map(|f| f.path.clone())
+    }
+
     /// A sent message's copy: Exchange, Graph and JMAP file it themselves; IMAP servers get one
     /// (not Gmail, which files its own). Then the main connection reads Sent Items, now and, where
     /// the server files it a moment later, again then.
-    pub(crate) fn file_sent_quick(&mut self, id: u64, raw: &[u8], sent_folder: Option<String>) {
+    pub(crate) fn file_sent_quick(&mut self, id: u64, raw: &[u8], from: &str, sent_folder: Option<String>) {
         // What the main connection has listed since this one started.
         if let Ok(listed) = self.store.load_folders(&self.acc.id)
             && !listed.is_empty()
@@ -233,7 +249,7 @@ impl Worker {
             self.folders = listed;
         }
         let folder = if self.acc.is_api() || self.files_itself() {
-            sent_folder.or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()))
+            self.sent_folder_of(from).or(sent_folder).or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()))
         } else {
             match self.save_sent_copy(id, raw, sent_folder) {
                 Ok(f) => f,
@@ -368,7 +384,7 @@ impl Worker {
             }
             return;
         }
-        self.after_sent(id, raw, sent_folder);
+        self.after_sent(id, raw, from, sent_folder);
     }
 
     /// Send what waits in the Outbox, oldest first. Stops at the first failure that may clear
@@ -407,7 +423,7 @@ impl Worker {
                         self.outbox_done.insert(item.id);
                     }
                     let folder = item.sent_folder.take();
-                    self.after_sent(item.id, &raw, folder);
+                    self.after_sent(item.id, &raw, &item.from, folder);
                     if let Some(e) = kept {
                         log::error!("{}: message {} sent, but it couldn't be taken out of the Outbox: {e}", self.acc.id, item.id);
                         let message = format!(
@@ -442,11 +458,15 @@ impl Worker {
     }
 
     /// A message went out: tell the engine and file a copy in Sent.
-    pub(crate) fn after_sent(&mut self, id: u64, raw: &[u8], sent_folder: Option<String>) {
+    pub(crate) fn after_sent(&mut self, id: u64, raw: &[u8], from: &str, sent_folder: Option<String>) {
         self.sink.emit(Event::Sent { account: self.id(), id });
         if self.acc.is_api() {
-            // Filed when it was submitted.
-            let sent = sent_folder.or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()));
+            // Filed when it was submitted. Sent from a shared mailbox, its Sent Items is read
+            // (that's where the copy is filed), the account's own otherwise.
+            let sent = self
+                .sent_folder_of(from)
+                .or(sent_folder)
+                .or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()));
             if let Some(f) = sent.filter(|_| self.conn.is_some()) {
                 self.sync_one(&f);
                 // Graph and Exchange file the copy a moment later: look again then.

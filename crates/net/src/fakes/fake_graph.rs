@@ -173,7 +173,10 @@ pub struct Data {
     asked_immutable: bool,
     /// Set per request: it asked for the messages' single-value extended properties.
     asked_props: bool,
-    late: Vec<(std::time::Instant, Vec<u8>)>,
+    /// The mailbox whose request is being answered (`None` for the account's own): a sent
+    /// `sendMail` filed later keeps it, so its copy lands in that mailbox's Sent Items.
+    now_mailbox: Option<String>,
+    late: Vec<(std::time::Instant, Vec<u8>, Option<String>)>,
     next: u32,
 }
 
@@ -275,9 +278,17 @@ impl Data {
     fn route(&mut self, method: &str, target: &str, body: &[u8], base: &str) -> Answer {
         self.calls.push(format!("{method} {target}"));
         let now = std::time::Instant::now();
-        for (_, raw) in self.late.extract_if(.., |(at, _)| *at <= now).collect::<Vec<_>>() {
-            let sent = self.resolve("sentitems").unwrap_or_default();
-            self.deliver(&sent, &raw, true, "2030-01-01T00:00:00Z");
+        // A copy kept for a shared mailbox's sendMail is filed in that mailbox's Sent Items,
+        // the account's own in its; so each carries whose it is.
+        for (_at, raw, mailbox) in self.late.extract_if(.., |(at, _, _)| *at <= now).collect::<Vec<_>>() {
+            let file = |d: &mut Data| {
+                let sent = d.resolve("sentitems").unwrap_or_default();
+                d.deliver(&sent, &raw, true, "2030-01-01T00:00:00Z");
+            };
+            match mailbox {
+                Some(who) => drop(self.as_mailbox_owned(&who, file)),
+                None => file(self),
+            }
         }
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
@@ -330,8 +341,10 @@ impl Data {
         std::mem::swap(&mut self.folders, &mut self.shared[i].folders);
         std::mem::swap(&mut self.messages, &mut self.shared[i].messages);
         std::mem::swap(&mut self.sent, &mut self.shared[i].sent);
+        self.now_mailbox = Some(self.shared[i].address.clone());
         let mine: Vec<&str> = std::iter::once("me").chain(parts[2..].iter().copied()).collect();
         let r = f(self, &mine);
+        self.now_mailbox = None;
         std::mem::swap(&mut self.folders, &mut self.shared[i].folders);
         std::mem::swap(&mut self.messages, &mut self.shared[i].messages);
         std::mem::swap(&mut self.sent, &mut self.shared[i].sent);
@@ -339,6 +352,15 @@ impl Data {
         self.messages = own.1;
         self.sent = own.2;
         r
+    }
+
+    /// A request run as a shared mailbox, its mail put in the account's place for it and taken
+    /// back out after, without an answer ([`Data::as_mailbox`], which one needs).
+    fn as_mailbox_owned(&mut self, who: &str, f: impl FnOnce(&mut Data)) -> Answer {
+        self.as_mailbox(who, &["_", "_"], |d, _| {
+            f(d);
+            (202, Vec::new(), "text/plain")
+        })
     }
 
     /// A request breaking what the fake checks of the client: kept for the test to fail on, and

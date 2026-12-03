@@ -142,3 +142,92 @@ fn a_shared_mailbox_not_opened_is_left_out() {
     assert!(found.iter().all(|f| f.mailbox.is_none()), "{found:?}");
     assert_eq!(found.len(), 1, "the account's own Inbox: {found:?}");
 }
+
+/// A folder made under the shared mailbox's top one is made there (the change asked for in its
+/// mailbox, in the top folder the folder list gave as the parent).
+#[test]
+fn a_folder_made_under_the_shared_mailbox_is_made_there() {
+    let (server, _) = shared_server(0);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_addresses(["me@contoso.example"]);
+    c.set_shared(&["help@contoso.example".to_string()]);
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "g1").unwrap();
+    crate::graph::apply_remote(&c, &st, &Op::CreateFolder { path: "help@contoso.example/Made here".into() }).unwrap();
+    let d = server.data.lock().unwrap();
+    assert!(d.shared[0].folders.iter().any(|f| f.name == "Made here"), "{:?}", d.shared[0].folders);
+    assert!(!d.folders.iter().any(|f| f.name == "Made here"));
+    assert!(
+        d.calls.iter().any(|call| call.contains("/users/help%40contoso.example/mailFolders") && call.contains("childFolders")),
+        "{:?}",
+        d.calls.last()
+    );
+}
+
+/// One change on mail in both mailboxes (a selection over both) is asked for in each: the
+/// shared mailbox's copies there, the account's own in its own.
+#[test]
+fn a_change_on_mail_in_both_mailboxes_is_asked_for_in_each() {
+    let (server, _) = shared_server(1);
+    let store = crate::fake::store("shared-graph-both");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.opts.prefetch = 0;
+    let mut acc = account("g1", &server.base);
+    acc.shared_mailboxes = vec!["help@contoso.example".to_string()];
+    pool.submit(Job::Start { account: acc, password: Some(Secret(TOKEN.into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    // The shared mailbox's key first: asked for as one change in one mailbox, the account's own
+    // would be looked for in the shared mailbox's and not found there.
+    let own: MessageKey = store.load_folder("g1", "INBOX").unwrap().messages[0].key.clone();
+    let shared: MessageKey = store.load_folder("g1", "help@contoso.example/Inbox").unwrap().messages[0].key.clone();
+    pool.submit(Job::Apply { account: "g1".into(), op: Op::SetFlag { keys: vec![shared, own], flag: mailcraft_model::Flag::Seen, on: true } });
+    eventually("the mail marked read in the shared mailbox", || server.data.lock().unwrap().shared[0].messages[0].read);
+    eventually("the account's own read", || server.data.lock().unwrap().messages[0].read);
+    until_idle(&pool, "g1");
+}
+
+/// Mail sent from the shared mailbox finds its copy in that mailbox's Sent Items (the account
+/// looks there after the send; the server files it a moment later), not in the account's own.
+#[test]
+fn the_copies_of_mail_sent_from_the_shared_mailbox_come_in_from_its_sent_items() {
+    let mut d = Data { file_late: true, ..Default::default() };
+    {
+        let inbox = d.folder("Inbox", None, Some("inbox"));
+        d.deliver(&inbox, &mail("me@contoso.example", "Own0"), false, "2024-05-06T09:00:00Z");
+    }
+    {
+        let s = d.shared("help@contoso.example");
+        let inbox = s.folder("Inbox", None, Some("inbox"));
+        s.deliver(&inbox, &mail("help@contoso.example", "Shared"), false, "2024-05-06T10:00:00Z");
+        s.folder("Sent Items", None, Some("sentitems"));
+    }
+    let server = serve(d);
+    let store = crate::fake::store("shared-graph-sent");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.opts.prefetch = 0;
+    let mut acc = account("g1", &server.base);
+    acc.shared_mailboxes = vec!["help@contoso.example".to_string()];
+    pool.submit(Job::Start { account: acc, password: Some(Secret(TOKEN.into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    let raw = "From: help@contoso.example\r\nTo: zoe@studio.example\r\nSubject: From help\r\nMessage-ID: <help@x>\r\n\r\nHello.\r\n";
+    pool.submit(Job::Send {
+        account: "g1".into(),
+        id: 1,
+        raw: raw.as_bytes().to_vec(),
+        from: "help@contoso.example".into(),
+        recipients: vec!["zoe@studio.example".to_string()],
+        sent_folder: None,
+    });
+    until(&pool, "sent", |e| matches!(e, Event::Sent { .. } | Event::SendFailed { .. }));
+    // The copy filed in the shared mailbox's Sent Items, not the account's own.
+    eventually("the copy filed in the shared mailbox's Sent Items", || {
+        server.data.lock().unwrap().shared[0].messages.iter().any(|m| m.raw == raw.as_bytes())
+    });
+    // And read in from there.
+    eventually("the copy read in from the shared mailbox's Sent Items", || {
+        store.load_folder("g1", "help@contoso.example/Sent Items").is_ok_and(|fs| fs.messages.iter().any(|m| m.subject == "From help"))
+    });
+    assert!(
+        !store.load_folder("g1", "help@contoso.example/Inbox").unwrap().messages.iter().any(|m| m.subject == "From help"),
+        "the copy read in from the wrong folder of the shared mailbox"
+    );
+}
