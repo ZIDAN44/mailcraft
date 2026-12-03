@@ -240,9 +240,23 @@ impl eframe::App for Window {
         }
     }
 
+    #[cfg(not(target_os = "macos"))]
     fn on_exit(&mut self) {
+        self.exiting(|app| eframe::App::on_exit(app));
+    }
+
+    // A Mac's eframe has OpenGL too (`window/graphics.rs`), and hands its context to `on_exit`.
+    #[cfg(target_os = "macos")]
+    fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
+        self.exiting(|app| eframe::App::on_exit(app, gl));
+    }
+}
+
+impl Window {
+    /// The window closing: MailCraft's own `on_exit` (`running`) once it's in it.
+    fn exiting(&mut self, running: impl FnOnce(&mut dyn eframe::App)) {
         match self {
-            Window::Running(app) => eframe::App::on_exit(app.as_mut()),
+            Window::Running(app) => running(app.as_mut()),
             // Closed before MailCraft was in it: the data files are left to the thread opening
             // them (a check stopped part-way is done again next time).
             Window::Booting(b) => {

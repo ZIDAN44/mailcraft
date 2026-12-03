@@ -106,6 +106,9 @@ objc2 = { version = "0.6.4", default-features = false, features = ["std"] }
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSDockTile", "NSScreen", "objc2-core-foundation"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSArray", "NSEnumerator", "NSGeometry"] }
 muda = { version = "0.22", default-features = false }
+# OpenGL, for a Mac whose graphics have no Metal (issue #373; `window/graphics.rs`): eframe's glow
+# renderer draws the window there. wgpu stays the renderer everywhere else.
+eframe = { workspace = true, features = ["glow"] }
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 # Dragging attachments out under X11 (XDND), in safe Rust; and the window's id for it. The

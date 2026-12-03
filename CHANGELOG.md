@@ -15,6 +15,7 @@ on GitHub.
 ### Added
 
 - **Print preview** in a message's ⋯ menu, and in its window's: the message as it prints, opened in your PDF viewer to look over and print from there, as **Print** did before it went to the system's print dialog, which shows no pages (#323).
+- MailCraft opens on a Mac whose graphics have no Metal (such as one from before 2012 under OpenCore Legacy Patcher): its window is drawn with OpenGL there. `MAILCRAFT_RENDERER=gl` draws with OpenGL on any Mac (#373).
 
 ### Fixed
 

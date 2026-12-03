@@ -165,7 +165,14 @@ impl eframe::App for App {
         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.ui_unguarded(&mut app, ui, frame)));
         app.frame_part_ended(ui.ctx(), FramePart::Ui, ran);
     }
+    #[cfg(not(target_os = "macos"))]
     fn on_exit(&mut self) {
+        let shared = Arc::clone(&self.app);
+        self.exiting(&mut MailApp::lock(&shared));
+    }
+    // A Mac's eframe has OpenGL too (`window/graphics.rs`), and hands its context to `on_exit`.
+    #[cfg(target_os = "macos")]
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         let shared = Arc::clone(&self.app);
         self.exiting(&mut MailApp::lock(&shared));
     }
