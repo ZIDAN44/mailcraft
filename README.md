@@ -52,6 +52,19 @@ Download an installer from [mailcraft.dev](https://mailcraft.dev/#download), whi
 
 To run MailCraft portably, put a `portable.txt` file beside the app. It then keeps its data in a `MailCraftData` folder next to it. Passwords are never in that folder: a portable copy asks for them at each start, unless **Remember on this computer** was ticked when it asked, which keeps that password in this computer's system keychain (another computer asks again).
 
+## Uninstall
+
+1. In MailCraft, remove each account (**File** › **Info** › **Remove account**). This also deletes the passwords MailCraft kept in the system keychain.
+2. Remove the app:
+   - **Windows:** in **Settings** › **Apps**, choose MailCraft, then **Uninstall**. For the portable zip, delete its folder.
+   - **macOS:** drag MailCraft from **Applications** to the Bin.
+   - **Linux:** with the package manager it came from (`sudo apt remove mailcraft`, `sudo dnf remove mailcraft`, `flatpak uninstall --delete-data io.github.zidan44.MailCraft`), or delete the AppImage.
+3. To remove your mail and settings too, delete these two folders:
+   - the data files: `MailCraft Files` in your Documents folder, unless you moved them elsewhere;
+   - the settings: `%APPDATA%\MailCraft` on Windows, `~/Library/Application Support/MailCraft` on macOS, `~/.local/share/mailcraft` on Linux.
+
+   A portable copy keeps both in the `MailCraftData` folder beside it.
+
 ## Build and run
 
 ```bash
