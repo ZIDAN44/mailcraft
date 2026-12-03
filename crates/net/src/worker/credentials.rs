@@ -93,6 +93,8 @@ impl super::Sink {
     /// saved in the keychain, and why.
     pub(super) fn not_kept(&self, account: &str, what: &str, error: &str) {
         let message = format!("{what} could not be saved in the keychain: {error}");
+        // In the log too: a notice alone was gone by the time the next start asked again (#260).
+        log::warn!("{account}: {message}");
         self.emit(mailcraft_model::job::Event::Notice { account: account.to_string(), message });
     }
 }

@@ -133,19 +133,40 @@ pub fn store(service: &str, user: &str, secret: &str) -> Result<(), String> {
     }
 }
 
-/// The secret kept under `user`.
+/// The secret kept under `user`. One the keychain wouldn't give (not one that isn't there) is
+/// logged: a portable copy that remembered a password and asked for it again said nothing of why
+/// (issue #260).
 pub fn load(service: &str, user: &str) -> Option<String> {
     let _turn = one_at_a_time();
     #[cfg(windows)]
     {
-        let first = keyring::Entry::new(service, user).ok()?.get_secret().ok()?;
+        let first = read(service, user)?;
         let Some((n, _)) = header(&first) else { return legacy(&first) };
-        let rest: Option<Vec<Vec<u8>>> = (2..=n).map(|i| keyring::Entry::new(service, &part_name(user, i)).ok()?.get_secret().ok()).collect();
+        let rest: Option<Vec<Vec<u8>>> = (2..=n).map(|i| read(service, &part_name(user, i))).collect();
         join(&first, &rest?)
     }
     #[cfg(not(windows))]
     {
-        keyring::Entry::new(service, user).ok()?.get_password().ok()
+        logged(service, keyring::Entry::new(service, user).and_then(|e| e.get_password()))
+    }
+}
+
+/// One entry's bytes.
+#[cfg(windows)]
+fn read(service: &str, user: &str) -> Option<Vec<u8>> {
+    logged(service, keyring::Entry::new(service, user).and_then(|e| e.get_secret()))
+}
+
+/// What the keychain gave, its refusal logged (by the service alone: the entry names the
+/// account's address).
+fn logged<T>(service: &str, got: keyring::Result<T>) -> Option<T> {
+    match got {
+        Ok(v) => Some(v),
+        Err(keyring::Error::NoEntry) => None,
+        Err(e) => {
+            log::warn!("keychain ({service}): a password couldn't be read: {e}");
+            None
+        }
     }
 }
 
