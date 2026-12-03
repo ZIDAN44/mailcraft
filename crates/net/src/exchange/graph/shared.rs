@@ -79,9 +79,21 @@ impl Client {
         let hidden = ["outbox", "conversationhistory", "syncissues", "recoverableitemsdeletions"];
         let wk: Vec<(&str, String, Option<Value>)> =
             roles.iter().map(|(n, _)| *n).chain(hidden).map(|n| ("GET", format!("/me/mailFolders/{n}?$select=id,parentFolderId"), None)).collect();
-        let bodies: Vec<Option<Value>> = self.batch(&wk)?.into_iter().map(|(s, b)| (s == 200).then_some(b)).collect();
+        let batched = self.batch(&wk)?;
+        let bodies: Vec<Option<Value>> = batched.iter().map(|(s, b)| (*s == 200).then_some(b.clone())).collect();
         let id = |b: &Option<Value>| b.as_ref().and_then(|v| v.get("id").and_then(Value::as_str)).map(str::to_string);
         let role_of: HashMap<String, FolderRole> = roles.iter().zip(&bodies).filter_map(|((_, r), b)| Some((id(b)?, *r))).collect();
+        // Nothing came back, and Microsoft denied the mailbox itself (an account without the
+        // sign-in's permission for other people's mailboxes, or without Full Access on it):
+        // said, rather than a mailbox silently without folders.
+        if role_of.is_empty()
+            && batched.iter().any(|(s, b)| *s == 403 && b.pointer("/error/code").and_then(Value::as_str) == Some("ErrorAccessDenied"))
+        {
+            return Err(NetError::No(
+                "Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it"
+                    .into(),
+            ));
+        }
         let skip: Vec<String> = bodies.iter().skip(roles.len()).filter_map(id).collect();
         let root = bodies.first().and_then(Option::as_ref).and_then(|b| b.get("parentFolderId").and_then(Value::as_str)).map(str::to_string);
         Ok((role_of, skip, root))

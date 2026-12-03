@@ -147,6 +147,12 @@ pub fn provider_for_account(account: &mailcraft_model::AccountConfig) -> Option<
     let mut p = provider_of(account.oauth.as_deref()?, &account.email)?;
     if account.graph.is_some() && p.id == "microsoft" {
         p.scope = GRAPH_SCOPE.into();
+        // Shared mailboxes the account has added: Microsoft's delegate access takes the .Shared
+        // permissions, and the sign-in carried so far doesn't cover them; asked for from the
+        // next sign-in on (the owner is sent there when the mailbox stays refused).
+        if !account.shared_mailboxes.is_empty() {
+            p.scope = format!("{} {GRAPH_SHARED_SCOPE}", p.scope);
+        }
     }
     Some(p)
 }
@@ -169,6 +175,12 @@ pub fn directory_provider(account: &mailcraft_model::AccountConfig) -> Option<Pr
 }
 
 const GRAPH_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared https://graph.microsoft.com/Contacts.ReadWrite offline_access";
+
+/// What reading and sending from the shared mailboxes the account was given Full Access to takes,
+/// on top of [`GRAPH_SCOPE`] (as UCSLabs/mailcraft#70 decided: asked for only when the account
+/// has shared mailboxes, never with a plain sign-in). Work and school accounts only: Microsoft
+/// refuses the permissions for a personal one, which has no shared mailboxes.
+const GRAPH_SHARED_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite.Shared https://graph.microsoft.com/Mail.Send.Shared";
 
 /// The providers with a registration, so sign-in can be offered.
 pub fn available() -> Vec<String> {
@@ -502,6 +514,36 @@ pub(crate) mod tests {
         assert!(microsoft_for(&apps, "me@outlook.example").is_none_or(|p| p.auth_url.contains("/common/") && !p.client_id.starts_with("0f1e")));
         // No account yet: MailCraft's own, else the organisation's, so sign-in is offered.
         assert!(microsoft_for(&apps, "").is_some());
+    }
+
+    /// A Graph account's scope takes the .Shared permissions when (and only when) it has shared
+    /// mailboxes: Microsoft's delegate access refuses the mailbox without them.
+    #[test]
+    fn graph_scope_takes_the_shared_permissions_with_shared_mailboxes() {
+        // A registration through the organisation's app (issue #245), as no build of the tests
+        // carries MailCraft's own.
+        set_organisation_apps(vec![OrganisationApp {
+            domains: vec!["contoso.example".into()],
+            client_id: "0f1e2d3c-aaaa-bbbb-cccc-111122223333".into(),
+            tenant: Some("contoso.example".into()),
+        }]);
+        let mut a = mailcraft_model::AccountConfig {
+            email: "riley@contoso.example".into(),
+            oauth: Some("microsoft".into()),
+            graph: Some(mailcraft_model::GRAPH_URL.into()),
+            ..Default::default()
+        };
+        let plain = provider_for_account(&a).unwrap();
+        assert!(
+            plain.scope.contains("Mail.ReadWrite ") && !plain.scope.contains("Mail.ReadWrite.Shared") && !plain.scope.contains("Mail.Send.Shared"),
+            "no shared mailboxes, no .Shared mail permissions: {}",
+            plain.scope
+        );
+        a.shared_mailboxes = vec!["help@contoso.example".into()];
+        let shared = provider_for_account(&a).unwrap();
+        assert!(shared.scope.contains("Mail.ReadWrite.Shared"), "{}", shared.scope);
+        assert!(shared.scope.contains("Mail.Send.Shared"), "{}", shared.scope);
+        assert!(shared.scope.contains("offline_access"), "{}", shared.scope);
     }
 
     /// A provider whose endpoints are local test servers.

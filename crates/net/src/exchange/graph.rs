@@ -299,7 +299,7 @@ impl Client {
                     open.push(address.clone());
                     out.append(&mut theirs);
                 }
-                Ok(_) => log::info!("shared mailbox {}: no folders", address),
+                Ok(theirs) => log::info!("shared mailbox {}: no folders ({} came back)", address, theirs.len()),
                 Err(e) => log::warn!("shared mailbox {}: {e}", address),
             }
         }

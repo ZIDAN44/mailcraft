@@ -22,7 +22,7 @@ on GitHub.
 
 - An event, a task, a contact or a person's card opens in a window of its own, as a message does: move it anywhere on the screen and size it, and the next one of its kind opens where the last was. The main window waits behind it, as behind a dialog; a click there brings the window forward (#370).
 
-- **Shared mailboxes on a Microsoft 365 account**, as on an Exchange one: **Add shared mailbox…** adds one (in the account's right-click menu and **File › Info › Account settings › Shared mailboxes**), its folders follow the account's as a mailbox of its own, its mail is read there and a reply or new mail with its address goes out of it.
+- **Shared mailboxes on a Microsoft 365 account**, as on an Exchange one: **Add shared mailbox…** adds one (in the account's right-click menu and **File › Info › Account settings › Shared mailboxes**), its folders follow the account's as a mailbox of its own, its mail is read there and a reply or new mail with its address goes out of it. Opening the first one asks once for the permissions of other people's mailboxes (`Mail.ReadWrite.Shared`, `Mail.Send.Shared`) at the next sign-in.
 
 ### Fixed
 
