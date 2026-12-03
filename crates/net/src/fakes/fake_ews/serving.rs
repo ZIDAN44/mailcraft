@@ -145,6 +145,13 @@ impl SignIn {
             (d.basic, d.open, d.lower_case_schemes)
         };
         let named = |scheme: &str| if lower { scheme.to_ascii_lowercase() } else { scheme.to_string() };
+        // An NTLM sign-in on a connection signed in starts its sign-in again, as IIS does: an
+        // answer to another connection's challenge, handed to this one by a proxy (issue #372),
+        // isn't taken for this one's sign-in.
+        if !basic && !open && self.signed_in && auth.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("ntlm ")) {
+            self.signed_in = false;
+            self.challenge = None;
+        }
         if basic && !open {
             let expected = format!("Basic {}", mailcraft_model::base64::encode(format!("{DOMAIN}\\{USER}:{PASSWORD}").as_bytes()));
             if auth != expected {
@@ -162,6 +169,7 @@ impl SignIn {
                 Some(m) if m.get(8) == Some(&3) => {
                     let ok = self.challenge.as_ref().is_some_and(|c| crate::ntlm::verify(c, &m, USER, DOMAIN, PASSWORD));
                     if !ok {
+                        shared.lock().unwrap().refused += 1;
                         respond(s, 401, &[("WWW-Authenticate", "NTLM".into()), ("WWW-Authenticate", "Negotiate".into())], b"");
                         return false;
                     }

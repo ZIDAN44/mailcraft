@@ -19,6 +19,7 @@ on GitHub.
 ### Fixed
 
 - A draft opened again from **Drafts** is in the fonts and sizes it was written in, the message's own and a word's own, and goes out in them: it came back in MailCraft's own font (#323).
+- An on-premises Exchange account signed in with NTLM behind a proxy such as Envoy no longer asks for its password again just after it starts: a sign-in begun while the account's other connection had a request out could have its answer passed to the wrong connection and refused (#372).
 
 ## 0.44.0 - 2026-12-02
 

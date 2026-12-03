@@ -75,15 +75,10 @@ impl Client {
         for attempt in 0..4 {
             let scheme = *self.scheme.borrow();
             let was_signed_in = *self.signed_in.borrow();
-            // A connection signs in with no other request to the server begun meanwhile, from any
-            // connection of this program's ([`Gate`]).
+            // A connection signs in with no other request to the server out or begun meanwhile,
+            // from any connection of this program's ([`Gate`]).
             let signing_in = matches!(scheme, Scheme::Kerberos | Scheme::Ntlm(_)) && !was_signed_in;
-            let _signing = if signing_in {
-                Some(gate.sign_in())
-            } else {
-                gate.request();
-                None
-            };
+            let (_signing, _out) = if signing_in { (Some(gate.sign_in()), None) } else { (None, Some(gate.request())) };
             let resp = match scheme {
                 Scheme::Kerberos if !was_signed_in => match self.kerberos(&base) {
                     Ok(resp) => resp,
@@ -243,26 +238,56 @@ const TOOK_MAX: usize = 16;
 /// down another's when a request of the account's other connection came between them, and the
 /// server refused it (issue #342): taken for a wrong password, the account was asked for it
 /// again and again. With nothing begun between them, the proxy's connection freed last, the one
-/// the challenge came on, takes the answer too. Requests already out go on (a long download
-/// doesn't hold a sign-in up, nor what's sent meanwhile).
+/// the challenge came on, takes the answer too.
+///
+/// A sign-in also waits for the requests already out to be answered (up to [`OUT_WAIT`]): one
+/// begun before it and answered between its challenge and its answer freed its server connection
+/// last, and the proxy handed the answer to that one (issue #372: a connection syncing while
+/// another signed in, refused on every try).
 #[derive(Default)]
 struct Gate {
-    /// A connection of this program's is signing in to the server.
-    signing_in: Mutex<bool>,
-    /// Told when a sign-in ends.
-    signed: Condvar,
+    state: Mutex<Traffic>,
+    /// Told when a sign-in or a request ends.
+    changed: Condvar,
     /// The sign-ins the server took in this run: a fingerprint of each user name and password
     /// (the password itself isn't kept here), the latest last.
     took: Mutex<Vec<u64>>,
 }
+
+/// What's going on at a [`Gate`].
+#[derive(Default)]
+struct Traffic {
+    /// A connection of this program's is signing in to the server.
+    signing_in: bool,
+    /// Sign-ins waiting for their turn: no request begins meanwhile, so they get it.
+    waiting: usize,
+    /// Requests out, not answered yet.
+    out: usize,
+}
+
+/// Longest a sign-in waits for the requests already out to be answered: one the server takes
+/// long over doesn't hold it up for good.
+const OUT_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// A sign-in under way at a [`Gate`]; it ends when dropped.
 struct SigningIn<'a>(&'a Gate);
 
 impl Drop for SigningIn<'_> {
     fn drop(&mut self) {
-        *self.0.signing_in.lock().unwrap_or_else(PoisonError::into_inner) = false;
-        self.0.signed.notify_all();
+        self.0.traffic().signing_in = false;
+        self.0.changed.notify_all();
+    }
+}
+
+/// A request out at a [`Gate`]; answered when dropped.
+struct Out<'a>(&'a Gate);
+
+impl Drop for Out<'_> {
+    fn drop(&mut self) {
+        let mut t = self.0.traffic();
+        t.out = t.out.saturating_sub(1);
+        drop(t);
+        self.0.changed.notify_all();
     }
 }
 
@@ -273,23 +298,39 @@ impl Gate {
         GATES.lock().unwrap_or_else(PoisonError::into_inner).entry(origin).or_default().clone()
     }
 
-    /// Once no sign-in is under way: its lock, held.
-    fn quiet(&self) -> MutexGuard<'_, bool> {
-        let mut busy = self.signing_in.lock().unwrap_or_else(PoisonError::into_inner);
-        while *busy {
-            busy = self.signed.wait(busy).unwrap_or_else(PoisonError::into_inner);
+    fn traffic(&self) -> MutexGuard<'_, Traffic> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// A request begins, once no sign-in is under way or waiting; it's out until dropped.
+    fn request(&self) -> Out<'_> {
+        let mut t = self.traffic();
+        while t.signing_in || t.waiting > 0 {
+            t = self.changed.wait(t).unwrap_or_else(PoisonError::into_inner);
         }
-        busy
+        t.out = t.out.saturating_add(1);
+        Out(self)
     }
 
-    /// A request may begin: no sign-in under way.
-    fn request(&self) {
-        drop(self.quiet());
-    }
-
-    /// A sign-in begins, once no other is under way.
+    /// A sign-in begins, once no other is under way and the requests out are answered (or
+    /// [`OUT_WAIT`] has gone by).
     fn sign_in(&self) -> SigningIn<'_> {
-        *self.quiet() = true;
+        let mut t = self.traffic();
+        t.waiting = t.waiting.saturating_add(1);
+        while t.signing_in {
+            t = self.changed.wait(t).unwrap_or_else(PoisonError::into_inner);
+        }
+        // Its turn: no other sign-in begins now, nor any request.
+        t.signing_in = true;
+        let until = std::time::Instant::now().checked_add(OUT_WAIT);
+        while t.out > 0 {
+            let left = until.map_or(std::time::Duration::ZERO, |u| u.saturating_duration_since(std::time::Instant::now()));
+            if left.is_zero() {
+                break;
+            }
+            t = self.changed.wait_timeout(t, left).unwrap_or_else(PoisonError::into_inner).0;
+        }
+        t.waiting = t.waiting.saturating_sub(1);
         SigningIn(self)
     }
 

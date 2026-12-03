@@ -244,6 +244,11 @@ fn ntlm_reauthenticates_after_a_401_on_an_existing_connection() {
 /// free (Envoy's way, issue #342), an account's connections signing in at once had one's NTLM
 /// answer land on the connection another's challenge was given on: refused, and taken for a
 /// wrong password. Signed in one at a time, every request goes through.
+///
+/// Issue #372: a request begun before a sign-in and answered between its challenge and its answer
+/// freed its server connection last, and the answer went there: on a connection signed in, an
+/// NTLM answer starts its sign-in again (as IIS does), and with no challenge of its own it was
+/// refused, now and then twice, and the account asked for its password. No answer is refused.
 #[test]
 fn ntlm_through_a_pooling_proxy_is_never_taken_for_a_wrong_password() {
     let mut d = Data::default();
@@ -270,6 +275,7 @@ fn ntlm_through_a_pooling_proxy_is_never_taken_for_a_wrong_password() {
         .collect();
     let failed: Vec<String> = workers.into_iter().flat_map(|w| w.join().unwrap()).collect();
     assert!(failed.is_empty(), "{} failed: {:?}", failed.len(), failed.first());
+    assert_eq!(server.data.lock().unwrap().refused, 0, "no answer went to another connection than its challenge's");
 }
 
 /// Behind a proxy that closed its connection to the server between a challenge and its answer

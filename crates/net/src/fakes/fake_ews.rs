@@ -106,6 +106,9 @@ pub struct Data {
     pub expire_ntlm_once: bool,
     /// Handshakes done again on a connection signed in before ([`Data::expire_ntlm_once`]).
     pub ntlm_reauthentications: usize,
+    /// NTLM answers refused: a wrong password, or one that came on another connection than its
+    /// challenge.
+    pub refused: usize,
     /// The EWS address, for Autodiscover's answer.
     pub url: String,
     /// People whose calendars this account may change (delegates with editor rights).
@@ -248,6 +251,7 @@ impl Default for Data {
             handshakes: 0,
             expire_ntlm_once: false,
             ntlm_reauthentications: 0,
+            refused: 0,
             url: String::new(),
             editors: Vec::new(),
             item_rights_only: false,
