@@ -6,6 +6,7 @@ mod columns;
 mod items;
 pub(super) mod layout;
 mod own_passes;
+mod sizes;
 mod source;
 mod titles;
 mod work_area;

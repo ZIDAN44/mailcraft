@@ -16,7 +16,7 @@ pub use passes::SharedApp;
 #[cfg(test)]
 pub(crate) use place::work_area;
 pub use place::{Monitors, WindowPlace, after_open, set_monitors};
-pub(crate) use place::{at_zoom, forget_open, opening, title_bars_in, track_place};
+pub(crate) use place::{at_zoom, forget_open, opening, placed, title_bars_in, track_place};
 
 impl MailApp {
     /// Make message `id` the one acted on, with its editor (selection, undo) at hand.
@@ -83,16 +83,11 @@ impl MailApp {
         let Some(c) = self.session.all_composes().find(|c| c.id == mine) else { return };
         let id = compose_viewport(mine);
         let zoom = ctx.zoom_factor();
-        let builder = crate::os_window()
-            .with_title(compose_title(c))
-            .with_inner_size(at_zoom([900.0, 720.0], zoom))
-            .with_min_inner_size(at_zoom([520.0, 420.0], zoom));
+        let builder = crate::os_window().with_title(compose_title(c)).with_min_inner_size(at_zoom([520.0, 420.0], zoom));
         // Where the last one was, and its size; each further one a step down and right.
         let step = 28.0 * (n % 8) as f32;
-        let builder = match self.ui.places.get("compose") {
-            Some(p) if opening(ctx, id) => WindowPlace { x: p.x + step, y: p.y + step, ..*p }.apply(builder, zoom),
-            _ => builder,
-        };
+        let place = self.ui.places.get("compose").map(|p| WindowPlace { x: p.x + step, y: p.y + step, ..*p });
+        let builder = placed(ctx, id, builder, [900.0, 720.0], place);
         let draw: Draw = std::sync::Arc::new(move |app: &mut MailApp, ui: &mut Ui, acts: &mut Vec<Action>| app.compose_pass(ui, mine, acts));
         self.own_window(ctx, id, builder, draw, acts);
     }
@@ -211,18 +206,19 @@ impl MailApp {
             }
         }
         let shown: Vec<(MessageKey, String)> = self.session.windows.iter().map(|w| (w.key.clone(), message_title(w))).collect();
+        // A window closed from its toolbar (Reply, Delete) opens afresh: where the last was, and
+        // as big. Only its title bar's close forgot it.
+        let now: Vec<egui::ViewportId> = shown.iter().map(|(k, _)| message_viewport(k)).collect();
+        for gone in self.ui.message_windows_shown.iter().filter(|v| !now.contains(v)) {
+            forget_open(ctx, *gone);
+        }
+        self.ui.message_windows_shown = now;
         for (key, title) in shown {
             let id = message_viewport(&key);
             let zoom = ctx.zoom_factor();
-            let builder = crate::os_window()
-                .with_title(title)
-                .with_inner_size(at_zoom([940.0, 740.0], zoom))
-                .with_min_inner_size(at_zoom([480.0, 360.0], zoom));
+            let builder = crate::os_window().with_title(title).with_min_inner_size(at_zoom([480.0, 360.0], zoom));
             // Where the last one was, and its size.
-            let builder = match self.ui.places.get("message") {
-                Some(p) if opening(ctx, id) => p.apply(builder, zoom),
-                _ => builder,
-            };
+            let builder = placed(ctx, id, builder, [940.0, 740.0], self.ui.places.get("message").copied());
             let draw: Draw = std::sync::Arc::new(move |app: &mut MailApp, ui: &mut Ui, acts: &mut Vec<Action>| app.message_pass(ui, &key, acts));
             self.own_window(ctx, id, builder, draw, acts);
         }

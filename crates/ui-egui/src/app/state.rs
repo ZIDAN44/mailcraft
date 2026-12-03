@@ -278,6 +278,9 @@ pub struct UiState {
     pub title_base: String,
     /// This page is a message's own window (the browser): only that message is shown.
     pub page_message: Option<MessageKey>,
+    /// The message windows shown last frame: one no longer shown, however it closed, opens afresh
+    /// next time ([`crate::app::forget_open`]).
+    pub(crate) message_windows_shown: Vec<egui::ViewportId>,
     pub(crate) title_shown: String,
     /// Raise the main window on the next frame.
     pub(crate) focus_main: bool,

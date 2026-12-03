@@ -427,6 +427,29 @@ fn monitor_of(info: &egui::ViewportInfo) -> Option<egui::Vec2> {
     info.monitor_size.filter(|m| m.is_finite() && m.x > 0.0 && m.y > 0.0)
 }
 
+/// The builder of window `viewport` with its size and place: while it's opening, `place` (where
+/// windows of its kind were last) or, with none, `size` (in the monitor's own points); once open,
+/// neither. eframe makes a window the size each pass's builder says when it differs from the
+/// last, so a size given on every pass put a window the user had sized back to the first one,
+/// as it opened at the last one's (issue #390).
+pub(crate) fn placed(
+    ctx: &egui::Context,
+    viewport: egui::ViewportId,
+    b: egui::ViewportBuilder,
+    size: [f32; 2],
+    place: Option<WindowPlace>,
+) -> egui::ViewportBuilder {
+    if !opening(ctx, viewport) {
+        return b;
+    }
+    let zoom = ctx.zoom_factor();
+    let b = b.with_inner_size(at_zoom(size, zoom));
+    match place {
+        Some(p) => p.apply(b, zoom),
+        None => b,
+    }
+}
+
 /// True until [`after_open`] has run for this viewport. Saved geometry goes into the builder
 /// only then; egui turns a changed builder position into a move command, and windows of one
 /// kind share a saved place, so passing it on later frames dragged sibling windows around.

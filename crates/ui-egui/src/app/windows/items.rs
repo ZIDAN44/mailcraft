@@ -20,12 +20,8 @@ impl MailApp {
     pub(crate) fn item_window(&mut self, ctx: &egui::Context, kind: &'static str, title: String, acts: &mut Vec<Action>) {
         let id = item_viewport(kind);
         let zoom = ctx.zoom_factor();
-        let builder =
-            crate::os_window().with_title(window_title(title)).with_inner_size(at_zoom(ITEM_SIZE, zoom)).with_min_inner_size(at_zoom(ITEM_MIN, zoom));
-        let builder = match self.ui.places.get(kind) {
-            Some(p) if opening(ctx, id) => p.apply(builder, zoom),
-            _ => builder,
-        };
+        let builder = crate::os_window().with_title(window_title(title)).with_min_inner_size(at_zoom(ITEM_MIN, zoom));
+        let builder = placed(ctx, id, builder, ITEM_SIZE, self.ui.places.get(kind).copied());
         let draw: Draw = std::sync::Arc::new(move |app: &mut MailApp, ui: &mut Ui, acts: &mut Vec<Action>| app.item_pass(ui, kind, acts));
         self.own_window(ctx, id, builder, draw, acts);
         // The main window waits, dimmed as behind a dialog; a click on it brings the form forward

@@ -27,6 +27,7 @@ on GitHub.
 - An on-premises Exchange account signed in with NTLM behind a proxy such as Envoy no longer asks for its password again just after it starts: a sign-in begun while the account's other connection had a request out could have its answer passed to the wrong connection and refused (#372).
 - On a Linux desktop drawn through X11, such as Linux Mint's Cinnamon, text is no longer larger than the desktop's: its text scaling factor was applied twice since 0.44 (#287).
 - "… needs its password" is said in the window's language, not in English (#260).
+- A message's window opens at the size the last one was made, and stays so: it went back to its first size as it opened (#390). So do a message being written, a message's source and an event, task or contact in its own window.
 
 ## 0.44.0 - 2026-12-02
 

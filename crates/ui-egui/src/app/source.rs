@@ -19,14 +19,8 @@ impl MailApp {
         for (key, title) in shown {
             let id = source_viewport(&key);
             let zoom = ctx.zoom_factor();
-            let builder = crate::os_window()
-                .with_title(title)
-                .with_inner_size(super::windows::at_zoom([860.0, 680.0], zoom))
-                .with_min_inner_size(super::windows::at_zoom([420.0, 300.0], zoom));
-            let builder = match self.ui.places.get("source") {
-                Some(p) if super::windows::opening(ctx, id) => p.apply(builder, zoom),
-                _ => builder,
-            };
+            let builder = crate::os_window().with_title(title).with_min_inner_size(super::windows::at_zoom([420.0, 300.0], zoom));
+            let builder = super::windows::placed(ctx, id, builder, [860.0, 680.0], self.ui.places.get("source").copied());
             let draw: super::windows::Draw =
                 std::sync::Arc::new(move |app: &mut MailApp, ui: &mut Ui, acts: &mut Vec<Action>| app.source_pass(ui, &key, acts));
             self.own_window(ctx, id, builder, draw, acts);
