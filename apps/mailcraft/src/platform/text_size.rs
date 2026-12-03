@@ -36,6 +36,10 @@ struct Shared {
     /// The family that font is of, so the same one isn't looked for again.
     #[cfg(any(test, all(unix, not(target_os = "macos"))))]
     family: Mutex<Option<String>>,
+    /// The window is an X11 one, whose scale has GNOME's text scaling factor in it already
+    /// ([`chosen`]).
+    #[cfg(any(test, all(unix, not(target_os = "macos"))))]
+    x11: std::sync::atomic::AtomicBool,
     /// When Windows' setting was last read: again two seconds on at most.
     #[cfg(windows)]
     read_at: Mutex<Option<std::time::Instant>>,
@@ -73,6 +77,18 @@ impl SystemText {
         };
         *self.0.font.lock().unwrap_or_else(PoisonError::into_inner) = Some(font);
         true
+    }
+
+    /// The window is drawn through X11 (`display.rs`): set before the desktop is followed.
+    #[cfg(any(test, all(unix, not(target_os = "macos"))))]
+    pub(crate) fn drawn_through_x11(&self, x11: bool) {
+        self.0.x11.store(x11, Ordering::Relaxed);
+    }
+
+    /// Whether the window is drawn through X11.
+    #[cfg(any(test, all(unix, not(target_os = "macos"))))]
+    pub(crate) fn x11(&self) -> bool {
+        self.0.x11.load(Ordering::Relaxed)
     }
 
     /// The desktop's interface font, once found, for the window to draw in from now on.
@@ -160,14 +176,16 @@ pub(crate) fn kdeglobals_font(text: &str) -> Option<(String, f32)> {
 
 /// The desktop's interface font family and text scale, from what it said (`None` where it said
 /// nothing): KDE's font against KDE's own size; else GNOME's against GNOME's, times its text
-/// scaling factor.
+/// scaling factor, but in an X11 window (`x11`): GNOME's and Cinnamon's settings daemons put the
+/// factor in `Xft.dpi`, which winit makes an X11 window's scale of, so the text was made larger
+/// twice (issue #287: magnified on Linux Mint's Cinnamon, right at 80 to 90 %).
 #[cfg(any(test, all(unix, not(target_os = "macos"))))]
-pub(crate) fn chosen(gnome_font: Option<&str>, factor: Option<f64>, kde: Option<&str>) -> (Option<String>, Option<f32>) {
+pub(crate) fn chosen(gnome_font: Option<&str>, factor: Option<f64>, kde: Option<&str>, x11: bool) -> (Option<String>, Option<f32>) {
     let (font, base) = match kde.and_then(kde_font) {
         Some(font) => (Some(font), KDE_POINTS),
         None => (gnome_font.and_then(pango_font), GNOME_POINTS),
     };
-    let factor = factor.filter(|f| f.is_finite()).map_or(1.0, |f| f as f32);
+    let factor = factor.filter(|f| f.is_finite() && !x11).map_or(1.0, |f| f as f32);
     let scale = font.as_ref().map_or(1.0, |(_, points)| points / base) * factor;
     (font.map(|(family, _)| family), Some(scale))
 }

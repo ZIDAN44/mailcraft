@@ -552,6 +552,8 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
             // the window draws).
             let dark = appearance::SystemDark::default();
             let text = text_size::SystemText::default();
+            #[cfg(all(unix, not(target_os = "macos")))]
+            text.drawn_through_x11(x11);
             {
                 let ctx = cc.egui_ctx.clone();
                 dark.follow(text.clone(), desktop::ui_font::desktop_family, move || mailcraft_ui_egui::wake(&ctx));

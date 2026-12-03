@@ -199,7 +199,7 @@ impl Said {
     /// Hands it to the window: its scale, and its font family found (off the window's thread:
     /// fontconfig is asked and the files read here). Whether the window has something new.
     fn apply(&self, text: &SystemText, find: Find) -> bool {
-        let (family, scale) = super::text_size::chosen(self.gnome_font.as_deref(), self.factor, self.kde_font.as_deref());
+        let (family, scale) = super::text_size::chosen(self.gnome_font.as_deref(), self.factor, self.kde_font.as_deref(), text.x11());
         let scaled = text.set_scale(scale);
         let font = family.is_some_and(|f| text.set_family(&f, find));
         scaled || font

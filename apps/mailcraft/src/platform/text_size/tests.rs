@@ -65,10 +65,24 @@ fn a_family_is_looked_for_once() {
 /// scaling factor, KDE's against 10, nothing said as it comes.
 #[test]
 fn the_desktops_font_and_size_are_chosen() {
-    assert_eq!(chosen(Some("Cantarell 11"), Some(1.0), None), (Some("Cantarell".into()), Some(1.0)));
-    assert_eq!(chosen(Some("Inter 13.75"), Some(1.2), None), (Some("Inter".into()), Some(1.5)));
-    assert_eq!(chosen(None, Some(1.25), None), (None, Some(1.25)), "the factor alone");
-    assert_eq!(chosen(Some("Cantarell 11"), None, Some("Noto Sans,12,-1,5,400")), (Some("Noto Sans".into()), Some(1.2)), "KDE's first");
-    assert_eq!(chosen(Some("Cantarell 11"), Some(f64::NAN), None), (Some("Cantarell".into()), Some(1.0)));
-    assert_eq!(chosen(None, None, None), (None, Some(1.0)));
+    assert_eq!(chosen(Some("Cantarell 11"), Some(1.0), None, false), (Some("Cantarell".into()), Some(1.0)));
+    assert_eq!(chosen(Some("Inter 13.75"), Some(1.2), None, false), (Some("Inter".into()), Some(1.5)));
+    assert_eq!(chosen(None, Some(1.25), None, false), (None, Some(1.25)), "the factor alone");
+    assert_eq!(chosen(Some("Cantarell 11"), None, Some("Noto Sans,12,-1,5,400"), false), (Some("Noto Sans".into()), Some(1.2)), "KDE's first");
+    assert_eq!(chosen(Some("Cantarell 11"), Some(f64::NAN), None, false), (Some("Cantarell".into()), Some(1.0)));
+    assert_eq!(chosen(None, None, None, false), (None, Some(1.0)));
+}
+
+/// Issue #287: on Linux Mint's Cinnamon (X11) text was made larger twice, magnified until set to
+/// 80 or 90 %: GNOME's and Cinnamon's text scaling factor is in `Xft.dpi`, so in the window's
+/// scale already. An X11 window takes the font's size alone; a Wayland one the factor too.
+#[test]
+fn an_x11_windows_scale_has_the_factor_already() {
+    assert_eq!(chosen(None, Some(1.25), None, true), (None, Some(1.0)), "the factor alone: in the window's scale");
+    assert_eq!(chosen(Some("Inter 13.75"), Some(1.2), None, true), (Some("Inter".into()), Some(1.25)), "the font's size alone");
+    assert_eq!(chosen(Some("Inter 13.75"), Some(1.2), None, false), (Some("Inter".into()), Some(1.5)), "on Wayland both");
+    let text = SystemText::default();
+    assert!(!text.x11());
+    text.drawn_through_x11(true);
+    assert!(text.x11());
 }
