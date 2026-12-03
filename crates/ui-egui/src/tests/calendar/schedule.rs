@@ -292,6 +292,28 @@ fn ones_own_meeting_shows_its_first_word_cut_short() {
     assert!(!drawn.iter().any(|d| in_hour(&d, "12:00", "13:00") && d.text.starts_with("Об")), "a plain block");
 }
 
+/// Issue #383: two events that overlap share their row's height; one that overlaps nothing keeps
+/// all of it, its title drawn (one overlap made every event of the row half as tall, too low for
+/// a title).
+#[test]
+fn only_events_that_overlap_share_their_rows_height() {
+    let (mut a, ctx, _) = with_ana("schedule-lanes");
+    let day = a.session.cal_days().0;
+    let date = mailcraft_engine::model::dates::day_string(day);
+    for (summary, start, end) in [("Grade", "T10:00", "T11:00"), ("Mix", "T10:30", "T11:30"), ("Colour", "T15:00", "T16:00")] {
+        a.session.run("event.create", &json!({"summary": summary, "start": format!("{date}{start}"), "end": format!("{date}{end}")})).unwrap();
+    }
+    texts(&ctx, &mut a, vec![]);
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let own = row(&drawn, "Calendar");
+    let alone = at(&drawn, "Colour");
+    assert!((alone.center().y - own.center().y).abs() < 8.0, "on its row: {alone:?} {own:?}");
+    // Those that overlap: half as tall, too low for a title.
+    for shared in ["Grade", "Mix"] {
+        assert!(!drawn.iter().any(|d| d.text.starts_with(shared)), "{shared}: half the row");
+    }
+}
+
 /// Frames at the window's own size after the form was drawn bigger (`drawn_strings`): centred
 /// again, it has stopped moving before a click is aimed at it. With the craft-fonts fallbacks
 /// built in, as CI builds, it moves for a frame longer than without.
