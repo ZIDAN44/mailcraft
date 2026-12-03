@@ -29,6 +29,7 @@ on GitHub.
 - On a Linux desktop drawn through X11, such as Linux Mint's Cinnamon, text is no longer larger than the desktop's: its text scaling factor was applied twice since 0.44 (#287).
 - "… needs its password" is said in the window's language, not in English (#260).
 - A message's window opens at the size the last one was made, and stays so: it went back to its first size as it opened (#390). So do a message being written, a message's source and an event, task or contact in its own window.
+- In the calendar's Day, Work week and Week, a click on a free half hour makes an event of that half hour, the one lit up, as a drag over it does: it made one an hour long (#381).
 
 ## 0.44.0 - 2026-12-02
 
