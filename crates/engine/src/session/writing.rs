@@ -385,10 +385,7 @@ impl Session {
             // One's own mail, written from one of them, is followed up from it.
             let own = config.identity(&parsed.from.email).map(|i| i.email.clone());
             // Mail in a shared mailbox is answered from it, when the account still has it added.
-            let shared = self
-                .folder(&account, &key.folder)
-                .and_then(|f| f.mailbox.clone())
-                .filter(|mailbox| config.shared_mailboxes.iter().any(|a| a.eq_ignore_ascii_case(mailbox)));
+            let shared = self.folder(&account, &key.folder).and_then(|f| f.mailbox.clone()).filter(|mailbox| config.has_shared(mailbox));
             // Sent to none of its addresses (a list's mail, a hidden copy): from the one its new
             // mail is written from (issue #88).
             own.or_else(|| {

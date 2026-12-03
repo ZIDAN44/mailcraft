@@ -88,16 +88,19 @@ pub(super) fn address_rows(ui: &mut Ui, st: &mut UiState, c: &mut mailcraft_engi
 
 /// From's choices: the accounts that can send (and the one it's from, whatever it is), each with
 /// its other addresses under it (issue #81): the account, the address ("" its own), and who
-/// that is.
+/// that is — its shared mailboxes among the others, named by the address alone (that mailbox's
+/// name isn't known here).
 pub(super) fn from_choices(s: &Session) -> Vec<(String, String, String)> {
     let from = s.compose.as_ref().map(|c| c.account.as_str()).unwrap_or_default();
     s.accounts
         .iter()
         .filter(|a| a.config.id == from || s.send_block(&a.config.id).is_none())
         .flat_map(|a| {
-            let own = (a.config.id.clone(), String::new(), a.config.sender("").to_string());
-            let others = a.config.identities.iter().map(move |i| (a.config.id.clone(), i.email.clone(), a.config.sender(&i.email).to_string()));
-            std::iter::once(own).chain(others)
+            let config = &a.config;
+            let own = (config.id.clone(), String::new(), config.sender("").to_string());
+            let others = config.identities.iter().map(move |i| (config.id.clone(), i.email.clone(), config.sender(&i.email).to_string()));
+            let shared = config.shared_mailboxes.iter().map(move |m| (config.id.clone(), m.clone(), config.sender(m).to_string()));
+            std::iter::once(own).chain(others).chain(shared)
         })
         .collect()
 }

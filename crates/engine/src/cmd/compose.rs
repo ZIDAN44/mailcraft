@@ -19,7 +19,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({ "kept": kept }))
         }),
         CommandSpec::new("compose.update", "Edit message", "Message", compose_update).leaves_body()
-            .params(r#"{"to"?: string, "cc"?: string, "bcc"?: string, "subject"?: string, "body"?: string, "marks"?: bool (the body uses **bold**, *italic*, - lists…), "account"?: string, "from"?: string (one of the account's addresses; "" for its own), "importance"?: "high"|"normal"|"low", "readReceipt"?: bool, "replyTo"?: string (where replies go), "sendAfter"?: number (Unix seconds: held in the Outbox until then; 0 sends at once), "followUp"?: {"due": "today"|"tomorrow"|"thisWeek"|"nextWeek"|"none"|"YYYY-MM-DD", "reminder"?: "YYYY-MM-DDTHH:MM"|"none"} (its copy in Sent flagged so, until a reply) | false}"#)
+            .params(r#"{"to"?: string, "cc"?: string, "bcc"?: string, "subject"?: string, "body"?: string, "marks"?: bool (the body uses **bold**, *italic*, - lists…), "account"?: string, "from"?: string (one of the account's addresses, a shared mailbox's of it included; "" for its own), "importance"?: "high"|"normal"|"low", "readReceipt"?: bool, "replyTo"?: string (where replies go), "sendAfter"?: number (Unix seconds: held in the Outbox until then; 0 sends at once), "followUp"?: {"due": "today"|"tomorrow"|"thisWeek"|"nextWeek"|"none"|"YYYY-MM-DD", "reminder"?: "YYYY-MM-DDTHH:MM"|"none"} (its copy in Sent flagged so, until a reply) | false}"#)
             .when(has_compose),
         // Issue #321: a distribution group in To, Cc or Bcc, its people in its place.
         CommandSpec::new("compose.expandGroup", "Expand group", "Message", |s, v| {
@@ -135,16 +135,19 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
     {
         return Err(CmdError::Params(format!("no account `{a}`")));
     }
-    // Which of the account's addresses it's from (issue #81): the account's own is none.
+    // Which of the account's addresses it's from (issue #81): the account's own is none, a
+    // shared mailbox it opens one of the others.
     let from = match p::str(v, "from") {
         Some(address) => {
             let of = account.clone().or_else(|| s.compose.as_ref().map(|c| c.account.clone())).unwrap_or_default();
             let config = s.account(&of).map(|a| &a.config).ok_or_else(|| CmdError::Disabled(NOT_WRITING.into()))?;
-            match config.identity(address) {
+            let from = match config.identity(address) {
                 Some(i) => Some(i.email.clone()),
                 None if address.trim().is_empty() || config.email.eq_ignore_ascii_case(address.trim()) => Some(String::new()),
-                None => return Err(CmdError::Params(format!("`{}` isn't one of this account's addresses", address.trim()))),
-            }
+                // A shared mailbox the account opens (shared mailboxes): the address as the account keeps it.
+                None => config.shared(address).map(str::to_string),
+            };
+            Some(from.ok_or_else(|| CmdError::Params(format!("`{}` isn't one of this account's addresses", address.trim())))?)
         }
         None => None,
     };
