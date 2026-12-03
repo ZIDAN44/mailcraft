@@ -6,9 +6,18 @@ use crate::dialogs::Recipients;
 use crate::look::people_box;
 
 /// Send, beside From, To, Cc and Bcc (when shown); then Replies to (when shown), who can read it
-/// encrypted, and the subject. `focus_to`: a new message starts in To.
-pub(super) fn address_rows(ui: &mut Ui, st: &mut UiState, c: &mut mailcraft_engine::Compose, f: &Form, focus_to: bool, acts: &mut Vec<Action>) {
+/// encrypted, and the subject. `focus_to`: a new message starts in To. Whether the boxes of
+/// people take Esc next (people suggested, chips selected), not the message.
+pub(super) fn address_rows(
+    ui: &mut Ui,
+    st: &mut UiState,
+    c: &mut mailcraft_engine::Compose,
+    f: &Form,
+    focus_to: bool,
+    acts: &mut Vec<Action>,
+) -> bool {
     let t = st.tokens;
+    let mut held = false;
     // Send beside the address rows (From, To, Cc and Bcc when shown), at their top.
     ui.horizontal_top(|ui| {
         if send_button(ui, &t, c.sending, f.blocked_text.as_deref()).clicked() {
@@ -62,12 +71,14 @@ pub(super) fn address_rows(ui: &mut Ui, st: &mut UiState, c: &mut mailcraft_engi
                 }
             }
             if changed {
-                for edit_id in boxes {
-                    recipients::let_go(ui.ctx(), edit_id);
+                for edit_id in &boxes {
+                    recipients::let_go(ui.ctx(), *edit_id);
                 }
             }
+            held = boxes.iter().any(|edit_id| !recipients::selected(ui.ctx(), *edit_id, usize::MAX).chips.is_empty());
         });
     });
+    held |= st.suggest_field.is_some() && !f.suggestions.is_empty();
     if c.show_reply_to || !c.reply_to.is_empty() {
         ui.horizontal(|ui| {
             ui.add_space(PAST_SEND);
@@ -84,6 +95,7 @@ pub(super) fn address_rows(ui: &mut Ui, st: &mut UiState, c: &mut mailcraft_engi
         ui.add_space(PAST_SEND);
         crate::bidi::vertical(ui, |ui| field(ui, &t, "Subject", &mut c.subject, "Add a subject", false, false));
     });
+    held
 }
 
 /// From's choices: the accounts that can send (and the one it's from, whatever it is), each with

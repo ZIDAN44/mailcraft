@@ -243,3 +243,57 @@ fn the_text_menus_keys_are_in_the_interfaces_language() {
     let texts = drawn(&ctx, &mut a, size);
     assert!(has(&texts, "Strg+X") && has(&texts, "Strg+V"), "{texts:?}");
 }
+
+/// Esc closes a message written in the main window, as closing its window does (issue #377):
+/// while the keyboard is in it, and once the people suggested are put away (the first Esc's).
+/// Nothing written, it closes; written, it asks first, as closing does. The keyboard elsewhere,
+/// Esc is not the message's.
+#[test]
+fn escape_closes_a_message_written_in_the_main_window() {
+    let (mut a, _) = app("escape-inline");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    let esc = || vec![key(Key::Escape, Modifiers::NONE)];
+    a.run("contact.create", json!({"name": "Quinn Saved", "emails": "quinn.saved@example.org"}));
+    frame(&ctx, &mut a, vec![]);
+    // Nothing written: To has the keyboard, and Esc closes it.
+    a.run("mail.new", json!({}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    frame(&ctx, &mut a, esc());
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.session.compose.is_none() && a.ui.dialog.is_none(), "closed, nothing asked");
+    // People suggested for what's typed: Esc puts them away, the message stays.
+    a.run("mail.new", json!({}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    frame(&ctx, &mut a, vec![Event::Text("qu".into())]);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let texts = drawn(&ctx, &mut a, size);
+    assert!(has(&texts, "quinn.saved@example.org"), "suggested: {texts:?}");
+    frame(&ctx, &mut a, esc());
+    frame(&ctx, &mut a, vec![]);
+    let texts = drawn(&ctx, &mut a, size);
+    assert!(a.session.compose.is_some() && !has(&texts, "quinn.saved@example.org"), "only the suggestions put away: {texts:?}");
+    // Then Esc: written in, so the question closing asks.
+    frame(&ctx, &mut a, esc());
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.session.compose.is_some() && matches!(a.ui.dialog, Some(crate::Dialog::SaveChanges)), "asked first");
+    // Esc puts the question away, and the message stays.
+    frame(&ctx, &mut a, esc());
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.session.compose.is_some() && a.ui.dialog.is_none(), "the question put away");
+    // The keyboard in the search box over it: Esc isn't the message's.
+    a.ui.focus_search = true;
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    frame(&ctx, &mut a, esc());
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.session.compose.is_some() && a.ui.dialog.is_none(), "the keyboard elsewhere: the message stays");
+}

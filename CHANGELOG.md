@@ -36,6 +36,7 @@ on GitHub.
 - A message laid out in columns shows its lines outside its body too, such as the details of a request (its link, author, due date, subject) a help desk puts before the description it was sent: they were left out (#389).
 - A table of values inside another table, such as a help desk's in the column of its notice, keeps its columns in a pane too narrow for its words, scrolled sideways: it went one cell to a line, each as wide as the table (#389).
 - A meeting opened again shows every guest in **Invite** as a chip: the last was text, its name and address, on a line of its own; so too after the address book's **OK**, a meeting made from the Schedule view and **Reply with meeting** (#378).
+- **Esc** closes a message being written, as closing its window does: at once with nothing written, else asking whether to save it. In the main window it does so while the keyboard is in the message. With people suggested under To, Cc or Bcc, Esc puts them away first and the box keeps the keyboard (#377).
 
 ## 0.44.0 - 2026-12-02
 

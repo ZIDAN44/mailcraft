@@ -124,15 +124,39 @@ fn form(s: &mut Session, st: &mut UiState, in_window: bool) -> Form {
     Form { in_window, accounts, suggestions, clock, can_delay, has_cert, has_pgp, blocked, blocked_text, reach, signatures, templates, groups }
 }
 
-/// The message being written, in a window of its own.
-pub fn compose_window(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
-    compose(s, st, ui, acts, true);
+/// The message being written, in a window of its own. Whether Esc was pressed to close it
+/// ([`escape`]): the window's to do, as its title bar's close.
+pub fn compose_window(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) -> bool {
+    compose(s, st, ui, acts, true)
 }
 
-pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>, in_window: bool) {
+/// Esc closes the message being written, as Outlook's does (issue #377): pressed in its window,
+/// or in the main window while the keyboard is in it. Not while it has something else to do
+/// there, as of the frame before (egui lets go of the keyboard as Esc comes, before anything is
+/// drawn): putting away the people suggested, letting go of chips selected, closing a list or a
+/// menu or a dialog over it. Nor once something has taken it (the people suggested for a
+/// mention). `area`: where the message is drawn; `held`: what's in it takes Esc. Whether it was
+/// pressed to close it.
+fn escape(ui: &Ui, st: &UiState, id: u64, in_window: bool, area: Rect, held: bool) -> bool {
+    let ctx = ui.ctx();
+    let ready_id = egui::Id::unique(("compose-escape", id));
+    let ready = ctx.data(|d| d.get_temp::<bool>(ready_id)).unwrap_or(false);
+    let pressed = ready && st.dialog.is_none() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    // Whether the keyboard is in it (a text box's visible part, which a long text scrolls past).
+    let keys_here =
+        in_window || ctx.memory(|m| m.focused()).and_then(|f| ctx.read_response(f)).is_some_and(|r| area.contains(r.interact_rect.center()));
+    let ready = keys_here && !held && st.dialog.is_none() && !egui::Popup::is_any_open(ctx);
+    ctx.data_mut(|d| d.insert_temp(ready_id, ready));
+    pressed
+}
+
+/// Whether Esc was pressed to close it, in a window of its own ([`escape`]); in the main window
+/// it's closed here, as there's no window to close.
+pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>, in_window: bool) -> bool {
     let t = st.tokens;
+    let area = ui.max_rect();
     if !in_window {
-        st.compose_area = Some((ui.ctx().cumulative_pass_nr(), ui.max_rect()));
+        st.compose_area = Some((ui.ctx().cumulative_pass_nr(), area));
     }
     attach_dropped(ui, &t, acts);
     dragged::onto_message(ui, &t, acts);
@@ -144,7 +168,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     let f = form(s, st, in_window);
     // Out of the session while its form is drawn, so the original under a reply can be drawn
     // from the session as the reading pane draws a message; put back after.
-    let Some(mut taken) = s.compose.take() else { return };
+    let Some(mut taken) = s.compose.take() else { return false };
     // The pictures from the web the reader was shown, for the ones this message quotes.
     rich_edit::web_loaded(ui.ctx(), &s.pictures);
     // The editor's state belongs to one message.
@@ -153,7 +177,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     }
     let Some(mut ed) = st.editor.take() else {
         s.compose = Some(taken);
-        return;
+        return false;
     };
     // The people suggested for an @mention being typed (issue #313).
     rich_edit::refresh_mentions(&mut ed, s);
@@ -169,6 +193,8 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     let focus_body = fresh && !focus_to;
     shortcuts(ui, c, &f, s.prefs.ctrl_enter, acts);
     super::quote::select_all(st, ui, c, &mut ed, &mut quote_eds);
+    // Whether the boxes of people take Esc (suggestions shown, chips selected).
+    let mut held = false;
     egui::Frame::new().inner_margin(Margin { left: 16, right: 16, top: 8, bottom: 12 }).show(ui, |ui| {
         // From the right in a right-to-left interface, its rows too (the message's own text goes
         // the way it's written).
@@ -204,7 +230,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
             ui.add_space(6.0);
             ui.add_enabled_ui(!c.sending, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
-                addresses::address_rows(ui, st, c, &f, focus_to, acts);
+                held = addresses::address_rows(ui, st, c, &f, focus_to, acts);
                 if !c.attachments.is_empty() {
                     chips::attachment_chips(ui, &t, s.prefs.keep_photo_location, c, acts);
                 }
@@ -238,7 +264,17 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     st.quote_editors = quote_eds;
     st.signature_cards.retain(|id, _| *id == taken.id || s.composes.iter().any(|c| c.id == *id));
     st.table_cards.retain(|id, _| *id == taken.id || s.composes.iter().any(|c| c.id == *id));
+    let escaped = escape(ui, st, taken.id, in_window, area, held);
     s.compose = Some(taken);
+    // In the main window, closed as its window would be: asked about first once written in.
+    if escaped && !in_window {
+        acts.push(if s.compose_written() {
+            Action::Dialog(crate::Dialog::SaveChanges)
+        } else {
+            Action::Run("compose.close", json!({"save": false}))
+        });
+    }
+    escaped
 }
 
 /// The other messages being written, each a click away.

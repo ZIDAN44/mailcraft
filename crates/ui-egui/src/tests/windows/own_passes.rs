@@ -137,6 +137,36 @@ fn a_window_of_its_own_closes_by_itself() {
     assert!(!after.viewport_output.contains_key(&window), "and no longer has the window");
 }
 
+/// Esc in a message's own window closes it as its title bar's close does (issue #377): at once
+/// with nothing written, else asking first, for that message, in its window.
+#[test]
+fn escape_in_a_window_of_its_own_closes_it_as_closing_does() {
+    let esc = || vec![key(Key::Escape, Modifiers::NONE)];
+    let (app, ctx, _, window, out) = reply_in_its_window("own-pass-escape-asks");
+    let reply = MailApp::lock(&app).session.compose.as_ref().map(|c| c.id);
+    window_pass(&ctx, &out, window, vec![]);
+    MailApp::lock(&app).run("compose.update", json!({"body": "Still being written."}));
+    window_pass(&ctx, &out, window, vec![]);
+    window_pass(&ctx, &out, window, esc());
+    {
+        let a = MailApp::lock(&app);
+        assert_eq!(a.session.all_composes().count(), 1, "kept until answered");
+        assert!(matches!(a.ui.dialog, Some(Dialog::SaveChanges)) && a.ui.dialog_for == reply, "asked, in its window");
+    }
+    // Esc again puts the question away (Cancel), the message still there.
+    window_pass(&ctx, &out, window, esc());
+    window_pass(&ctx, &out, window, vec![]);
+    let a = MailApp::lock(&app);
+    assert!(a.ui.dialog.is_none() && a.session.all_composes().count() == 1, "the question put away, the message kept");
+    drop(a);
+    // Nothing written: closed at once.
+    let (app, ctx, _, window, out) = reply_in_its_window("own-pass-escape-closes");
+    window_pass(&ctx, &out, window, vec![]);
+    window_pass(&ctx, &out, window, esc());
+    let a = MailApp::lock(&app);
+    assert!(a.session.all_composes().count() == 0 && a.ui.dialog.is_none(), "closed, nothing asked");
+}
+
 /// A panic in a window's own pass is caught there, said in the main window, and the window drawn
 /// again; one that panics pass after pass is let go, with what's being written kept as drafts.
 #[test]
