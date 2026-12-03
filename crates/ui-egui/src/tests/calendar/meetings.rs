@@ -181,7 +181,7 @@ fn a_guest_named_with_a_comma_stays_one_guest() {
     assert!(made.is_ok(), "{made:?}");
     let e = a.session.agenda(NOW, NOW + 60 * 86_400).into_iter().find(|i| i.summary == "Cut review").unwrap();
     let Some(Dialog::Event(f)) = Dialog::open_event(&a.session, &e.uid, e.occurrence) else { panic!("no form") };
-    assert_eq!(f.guests, "\"Park, Zoe\" <zoe@studio.example>, ann@x.example");
+    assert_eq!(f.guests, "\"Park, Zoe\" <zoe@studio.example>; ann@x.example; ");
     assert_eq!(f.organizer.as_deref(), Some("Riley Moreno <riley@studio.example>"));
     let params = f.params();
     a.ui.dialog = Some(Dialog::Event(f));

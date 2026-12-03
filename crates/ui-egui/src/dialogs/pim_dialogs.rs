@@ -255,7 +255,7 @@ impl EventForm {
             }
         }
         let guests: Vec<mailcraft_engine::model::EmailAddress> = guests.iter().map(|e| mailcraft_engine::model::EmailAddress::new("", e)).collect();
-        f.guests = mailcraft_engine::model::addr::format_list(&guests);
+        f.guests = mailcraft_engine::model::addr::format_field(&guests);
         f
     }
 
@@ -328,7 +328,11 @@ impl EventForm {
                 })
                 .collect(),
             needs_reply: e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION"),
-            guests: e.attendees.iter().map(written).collect::<Vec<_>>().join(", "),
+            // A separator after the last, as after the others: each is a chip, none still being
+            // typed (issue #378).
+            guests: mailcraft_engine::model::addr::format_field(
+                &e.attendees.iter().map(|a| mailcraft_engine::model::EmailAddress::new(&a.name, &a.email)).collect::<Vec<_>>(),
+            ),
             rooms: e.attendees.iter().filter(|a| a.is_room()).map(|a| a.email.to_ascii_lowercase()).collect(),
             can_invite: e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase())),
             can_forward: e.organizer.as_ref().is_some_and(|o| !mine.contains(&o.email.to_ascii_lowercase()))

@@ -371,3 +371,74 @@ fn a_meetings_guests_are_chips() {
     assert_eq!(chips.len(), 9, "each a chip, none folded away while typed in");
     assert!(chips.last().zip(chips.first()).is_some_and(|(l, f)| l.top() > f.bottom()), "on more than one line: {chips:?}");
 }
+
+/// Nothing is left being typed after the guests: the last is a chip as the others are.
+fn all_chips(guests: &str) -> bool {
+    let (list, at) = mailcraft_engine::model::addr::split_entries(guests);
+    !list.is_empty() && guests.get(at..).is_some_and(|rest| rest.trim().is_empty())
+}
+
+/// Issue #378: a saved meeting opened again showed its last guest as text, `Name <address>` on a
+/// line of its own, after the others' chips: the form was filled with no separator after the
+/// last, so it read as still being typed. Every way the form is filled with people (a meeting
+/// opened, the Schedule view's, Reply with meeting, the address book's OK) makes each a chip.
+#[test]
+fn a_reopened_meetings_last_guest_is_a_chip() {
+    let (mut a, _) = app("guest-chips-reopened");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let made = a.session.run(
+        "event.create",
+        &json!({"summary": "Stand-up", "start": "2026-10-20T10:00", "end": "2026-10-20T10:30",
+            "attendees": "Zoe Park <zoe@studio.example>, \"Lee, Ann\" <ann@x.example>, Kim Bo <kim@x.example>"}),
+    );
+    assert!(made.is_ok(), "{made:?}");
+    let e = a.session.agenda(NOW, NOW + 60 * 86_400).into_iter().find(|i| i.summary == "Stand-up").expect("made");
+    a.ui.dialog = Dialog::open_event(&a.session, &e.uid, e.occurrence);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(all_chips(guests_of(&mut a)), "{}", guests_of(&mut a));
+    // Typed in, the box shows them all (not folded to a line with how many more).
+    click_named(&ctx, &mut a, "Invite");
+    frame(&ctx, &mut a, vec![]);
+    let drawn = drawn_text(&ctx, &mut a, SIZE);
+    let label = drawn.iter().find(|d| d.text == "Invite").map(|d| d.rect).expect("the Invite row");
+    let at = |what: &str| drawn.iter().find(|d| d.text == what && d.rect.left() > label.right() && d.rect.bottom() > label.top()).map(|d| d.rect);
+    assert!(
+        at("Kim Bo").is_some() && at("Kim Bo <kim@x.example>").is_none(),
+        "the last by name, not written out: {:?}",
+        drawn.iter().filter(|d| d.text.contains("Kim") || d.text == "Invite").map(|d| (&d.text, d.rect)).collect::<Vec<_>>()
+    );
+    let named = named(&ctx, &mut a, SIZE);
+    for who in ["Zoe Park", "Lee, Ann", "Kim Bo"] {
+        assert!(named.iter().any(|n| n.name() == Some(&format!("Remove: {who}"))), "{who}: a chip with its ×");
+    }
+    // Saved again as it is: the same three guests.
+    let params = match &a.ui.dialog {
+        Some(Dialog::Event(f)) => f.params(),
+        _ => panic!("not the event form"),
+    };
+    let sent = params["attendees"].as_str().unwrap_or_default();
+    assert_eq!(mailcraft_engine::model::addr::parse_list(sent).map(|l| l.len()), Ok(3), "{sent}");
+
+    // The address book's OK: what it had, each a chip.
+    click_named(&ctx, &mut a, "Invite…");
+    let Some(Dialog::SelectNames(names)) = a.ui.dialog.as_mut() else { panic!("{:?}", a.ui.dialog) };
+    names.to = format!("{}; ana@soundlab.example", names.to);
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    click_named(&ctx, &mut a, "OK");
+    frame(&ctx, &mut a, vec![]);
+    assert!(all_chips(guests_of(&mut a)) && guests_of(&mut a).contains("ana@soundlab.example"), "{}", guests_of(&mut a));
+
+    // The Schedule view's meeting, and Reply with meeting.
+    let f = crate::pim_dialogs::EventForm::between(&a.session, (NOW, NOW + 3600), None, &["ana@soundlab.example".to_string()]);
+    assert!(all_chips(&f.guests), "{}", f.guests);
+    let k = a.session.list.first().map(|m| m.key.clone()).expect("a message");
+    a.run("list.open", json!({"key": k.to_id()}));
+    let parsed = a.session.reading.as_ref().and_then(|r| r.parsed.clone()).expect("read");
+    let Dialog::Event(f) = Dialog::meeting_from(&a.session, &parsed) else { panic!("not the event form") };
+    assert!(all_chips(&f.guests), "{}", f.guests);
+}
