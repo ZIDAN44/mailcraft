@@ -60,6 +60,11 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
 
 - Through `dialogs/frame.rs`: a 20-point Semibold title, the body scrolling while the buttons stay
   in sight, never taller than the window. A form isn't closed by a click beside it.
+- An item opened (an event, a task, a contact, a person's card) is a window of its own, as a
+  message is (`Dialog::window_kind`, `app/windows/items.rs`): moved and sized as the user likes,
+  the next of its kind where the last was, its form filling it (`dialogs::form_width`), its title
+  the item's name and what it is. The main window waits behind it, dimmed as behind a dialog, and
+  a click there brings it forward. Inside a page (the browser) it's a dialog.
 - A field's label is over it (`label_over`), never only a placeholder; fields fill the width they
   have, short ones (a port, a year) are as wide as what they hold. An error goes under its field
   (`field_error`), as a sentence that says what to do.

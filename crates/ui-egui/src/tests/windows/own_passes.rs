@@ -9,11 +9,11 @@ use super::*;
 use crate::SharedApp;
 
 /// The repaints asked for: of which window, and in how long.
-type Asked = Arc<Mutex<Vec<(egui::ViewportId, Duration)>>>;
+pub(super) type Asked = Arc<Mutex<Vec<(egui::ViewportId, Duration)>>>;
 
 /// A context whose windows of their own are windows, as the desktop's are, noting every repaint
 /// asked for (eframe is told of the soonest).
-fn desktop() -> (egui::Context, Asked) {
+pub(super) fn desktop() -> (egui::Context, Asked) {
     let ctx = egui::Context::default();
     ctx.set_embed_viewports(false);
     let asked: Asked = Arc::default();
@@ -23,7 +23,7 @@ fn desktop() -> (egui::Context, Asked) {
 }
 
 /// A pass of the main window, as the desktop app runs it.
-fn main_pass(ctx: &egui::Context, app: &SharedApp) -> egui::FullOutput {
+pub(super) fn main_pass(ctx: &egui::Context, app: &SharedApp) -> egui::FullOutput {
     let mut a = MailApp::lock(app);
     let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
     let mut out = ctx.run_ui(input, |ui| {

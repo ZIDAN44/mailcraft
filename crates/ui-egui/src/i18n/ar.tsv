@@ -2389,3 +2389,6 @@ count	occurrences	مرات
 	Change picture…	تغيير الصورة…
 	Remove picture	إزالة الصورة
 	{name} can't be a contact's picture: it isn't a picture MailCraft can read	لا يمكن استخدام {name} صورةً لجهة اتصال: ليست صورة يستطيع MailCraft قراءتها
+	{name} – Event	{name} – حدث
+	{name} – Task	{name} – مهمة
+	{name} – Contact	{name} – جهة اتصال

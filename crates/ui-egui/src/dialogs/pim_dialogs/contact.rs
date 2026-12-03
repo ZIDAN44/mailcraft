@@ -333,7 +333,7 @@ fn web_rows(ui: &mut Ui, t: &Tokens, f: &mut ContactForm) {
 /// `pictures`: the contact keeps a picture where it's saved (not in an Exchange account's
 /// contacts), so one can be added.
 pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(crate::sizes::DIALOG_L);
+    ui.set_width(crate::dialogs::form_width(ui, crate::sizes::DIALOG_L));
     // The person's initials once a name is typed, as the people list shows them.
     let initials: String = f.name.split_whitespace().filter_map(|w| w.chars().next()).take(2).collect::<String>().to_uppercase();
     let badge = if initials.is_empty() { Ok(Icon::Person) } else { Err(initials) };
@@ -342,10 +342,7 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, t: &Tokens, act
         Some(photo) => form_header_photo(ui, t, &photo, title),
         None => form_header(ui, t, badge, title),
     }
-    let tall = ui.ctx().content_rect().height() * 0.62;
-    egui::ScrollArea::vertical().max_height(tall.max(260.0)).auto_shrink([false, true]).show(ui, |ui| {
-        // Room on the right for the scroll bar, so it doesn't run over the fields.
-        ui.set_max_width((ui.available_width() - 14.0).max(120.0));
+    let mut fields = |ui: &mut Ui| {
         // In groups under headings (fifteen rows, one after another, it was).
         group_head(ui, t, "Name and work");
         if pictures {
@@ -480,7 +477,19 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, t: &Tokens, act
         form_row(ui, t, false, None, "Notes", |ui| {
             area(ui, &mut f.note, "", 3);
         });
-    });
+    };
+    if crate::dialogs::in_a_window(ui) {
+        // In a window of its own, the dialog's own part scrolls the fields, as tall as the
+        // window (a second scroll bar inside it stopped short of the window's bottom).
+        fields(ui);
+    } else {
+        let tall = (ui.ctx().content_rect().height() * 0.62).max(260.0);
+        egui::ScrollArea::vertical().max_height(tall).auto_shrink([false, true]).show(ui, |ui| {
+            // Room on the right for the scroll bar, so it doesn't run over the fields.
+            ui.set_max_width((ui.available_width() - 14.0).max(120.0));
+            fields(ui);
+        });
+    }
     if let Some(e) = &f.error {
         crate::dialogs::field_error(ui, t, e);
     }

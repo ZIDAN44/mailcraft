@@ -2384,3 +2384,6 @@ count	occurrences	ripetizioni
 	Change picture…	Cambia immagine…
 	Remove picture	Rimuovi immagine
 	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} non può essere l’immagine di un contatto: non è un’immagine che MailCraft sa leggere
+	{name} – Event	{name} – Evento
+	{name} – Task	{name} – Attività
+	{name} – Contact	{name} – Contatto

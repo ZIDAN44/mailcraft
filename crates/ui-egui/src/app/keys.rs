@@ -107,7 +107,9 @@ impl MailApp {
         if let Some(d) = &self.ui.dialog {
             // Not the part of a compaction that has a data file to itself: it can't be put away.
             let stays = matches!(d, Dialog::Compacting { account, .. } if self.session.compaction.exclusive(account));
-            if !stays && escape {
+            // An item's form in a window of its own is put away by Esc there, not here.
+            let elsewhere = Self::item_window_kind(ctx, d).is_some();
+            if !stays && escape && !elsewhere {
                 self.ui.dialog = None;
             }
             return true;

@@ -2,9 +2,12 @@
 
 use crate::*;
 
+mod items;
 mod passes;
 mod place;
 
+#[cfg(test)]
+pub(crate) use items::item_viewport;
 pub(crate) use passes::Draw;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use passes::Passes;

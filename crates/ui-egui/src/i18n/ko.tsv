@@ -2384,3 +2384,6 @@ count	occurrences	회
 	Change picture…	사진 변경…
 	Remove picture	사진 제거
 	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name}은(는) 연락처 사진으로 사용할 수 없습니다: MailCraft가 읽을 수 있는 사진이 아닙니다
+	{name} – Event	{name} – 일정
+	{name} – Task	{name} – 작업
+	{name} – Contact	{name} – 연락처

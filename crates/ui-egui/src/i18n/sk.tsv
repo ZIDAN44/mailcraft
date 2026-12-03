@@ -2399,3 +2399,6 @@ count	occurrences	opakovaní
 	Change picture…	Zmeniť obrázok…
 	Remove picture	Odstrániť obrázok
 	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} nemôže byť obrázkom kontaktu: nie je to obrázok, ktorý MailCraft dokáže prečítať
+	{name} – Event	{name} – Udalosť
+	{name} – Task	{name} – Úloha
+	{name} – Contact	{name} – Kontakt

@@ -2385,3 +2385,6 @@ count	occurrences	Terminen
 	Change picture…	Bild ändern…
 	Remove picture	Bild entfernen
 	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} kann nicht als Bild eines Kontakts verwendet werden: Es ist kein Bild, das MailCraft lesen kann
+	{name} – Event	{name} – Termin
+	{name} – Task	{name} – Aufgabe
+	{name} – Contact	{name} – Kontakt

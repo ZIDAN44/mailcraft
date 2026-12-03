@@ -2398,3 +2398,6 @@ count	occurrences	повторений
 	Change picture…	Изменить изображение…
 	Remove picture	Удалить изображение
 	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} нельзя сделать изображением контакта: это не изображение, которое может прочитать MailCraft
+	{name} – Event	{name} – Событие
+	{name} – Task	{name} – Задача
+	{name} – Contact	{name} – Контакт

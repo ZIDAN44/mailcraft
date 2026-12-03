@@ -2393,3 +2393,6 @@ count	occurrences	次
 	Change picture…	變更圖片…
 	Remove picture	移除圖片
 	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} 無法作為連絡人的圖片：它不是 MailCraft 能讀取的圖片
+	{name} – Event	{name} – 活動
+	{name} – Task	{name} – 任務
+	{name} – Contact	{name} – 連絡人

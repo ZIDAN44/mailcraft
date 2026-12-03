@@ -2380,3 +2380,6 @@ count	occurrences	פעמים
 	Change picture…	שינוי תמונה…
 	Remove picture	הסרת תמונה
 	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} לא יכול לשמש כתמונה של איש קשר: זו לא תמונה ש-MailCraft יכול לקרוא
+	{name} – Event	{name} – אירוע
+	{name} – Task	{name} – משימה
+	{name} – Contact	{name} – איש קשר

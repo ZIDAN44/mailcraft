@@ -2381,3 +2381,6 @@ count	occurrences	回
 	Change picture…	画像を変更…
 	Remove picture	画像を削除
 	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} は連絡先の画像にできません: MailCraft で読み取れる画像ではありません
+	{name} – Event	{name} – 予定
+	{name} – Task	{name} – タスク
+	{name} – Contact	{name} – 連絡先

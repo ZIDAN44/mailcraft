@@ -2380,3 +2380,6 @@ count	occurrences	keer
 	Change picture…	Afbeelding wijzigen…
 	Remove picture	Afbeelding verwijderen
 	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} kan niet de afbeelding van een contactpersoon zijn: het is geen afbeelding die MailCraft kan lezen
+	{name} – Event	{name} – Afspraak
+	{name} – Task	{name} – Taak
+	{name} – Contact	{name} – Contactpersoon

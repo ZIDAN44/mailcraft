@@ -2385,3 +2385,6 @@ count	occurrences	előfordulás
 	Change picture…	Kép módosítása…
 	Remove picture	Kép eltávolítása
 	{name} can't be a contact's picture: it isn't a picture MailCraft can read	A(z) {name} nem lehet egy névjegy képe: nem olyan kép, amelyet a MailCraft be tud olvasni
+	{name} – Event	{name} – Esemény
+	{name} – Task	{name} – Feladat
+	{name} – Contact	{name} – Névjegy

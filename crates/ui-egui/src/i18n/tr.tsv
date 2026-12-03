@@ -2385,3 +2385,6 @@ count	occurrences	kez
 	Change picture…	Resmi değiştir…
 	Remove picture	Resmi kaldır
 	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} bir kişinin resmi olamaz: MailCraft'ın okuyabildiği bir resim değil
+	{name} – Event	{name} – Etkinlik
+	{name} – Task	{name} – Görev
+	{name} – Contact	{name} – Kişi

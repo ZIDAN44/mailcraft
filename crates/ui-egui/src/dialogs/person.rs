@@ -86,7 +86,7 @@ impl PersonForm {
 
 pub(super) fn draw(ui: &mut Ui, f: &mut PersonForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     let w = (ui.ctx().content_rect().width() * 0.6).clamp(420.0, crate::sizes::VIEWER_MAX);
-    ui.set_width(w);
+    ui.set_width(crate::dialogs::form_width(ui, w));
     // The person first, as the dialog's title; finding someone else from the header's icon.
     header(ui, f, s, t, acts);
     if f.finding {
@@ -110,8 +110,8 @@ pub(super) fn draw(ui: &mut Ui, f: &mut PersonForm, s: &Session, t: &Tokens, act
         f.tab = *tab;
     }
     ui.add_space(6.0);
-    let tall = (ui.ctx().content_rect().height() * 0.45).max(160.0);
-    egui::ScrollArea::vertical().id_salt(("person-part", f.tab as u8)).max_height(tall).auto_shrink([false, true]).show(ui, |ui| {
+    let salt = ("person-part", f.tab as u8);
+    let mut part = |ui: &mut Ui| {
         let a = &f.shown;
         let empty = match f.tab {
             PersonTab::Overview => overview(ui, f, s, t, acts),
@@ -125,7 +125,14 @@ pub(super) fn draw(ui: &mut Ui, f: &mut PersonForm, s: &Session, t: &Tokens, act
             let why = if f.query.trim().is_empty() { tl!("Nothing here.") } else { tl!("Nothing here matches the search.") };
             ui.label(RichText::new(why).color(t.dim));
         }
-    });
+    };
+    if crate::dialogs::in_a_window(ui) {
+        // In a window of its own, the dialog's own part scrolls it, as tall as the window.
+        part(ui);
+    } else {
+        let tall = (ui.ctx().content_rect().height() * 0.45).max(160.0);
+        egui::ScrollArea::vertical().id_salt(salt).max_height(tall).auto_shrink([false, true]).show(ui, part);
+    }
     // What it's made of: the mail on this computer.
     if f.all.not_downloaded > 0 {
         ui.add_space(4.0);

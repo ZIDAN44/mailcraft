@@ -93,6 +93,41 @@ impl Dialog {
         Dialog::AddAccount(Box::new(f))
     }
 
+    /// An item opened (an event, a task, a contact, a person) rather than a question: shown in a
+    /// window of its own where there are windows (issue #370), as a message opened is. Its kind,
+    /// under which the window's place is kept for the next one of that kind.
+    pub fn window_kind(&self) -> Option<&'static str> {
+        match self {
+            Dialog::Event(_) => Some("event"),
+            Dialog::Task(_) => Some("task"),
+            Dialog::Contact(_) => Some("contact"),
+            Dialog::Person(_) => Some("person"),
+            _ => None,
+        }
+    }
+
+    /// The title of an item's window of its own ([`Dialog::window_kind`]): its name and what it
+    /// is, or the form's heading while it has none.
+    pub fn window_title(&self) -> String {
+        let named = |name: &str, with: fn(&str) -> String, heading: &str| {
+            let name = name.trim();
+            if name.is_empty() { tl!(heading).to_string() } else { with(name) }
+        };
+        match self {
+            Dialog::Event(f) => named(&f.summary, |n| tf!("{name} – Event", name = n), if f.uid.is_some() { "Event" } else { "New event" }),
+            Dialog::Task(f) => named(&f.title, |n| tf!("{name} – Task", name = n), if f.uid.is_some() { "Task" } else { "New task" }),
+            Dialog::Contact(f) => named(&f.name, |n| tf!("{name} – Contact", name = n), if f.uid.is_some() { "Edit contact" } else { "New contact" }),
+            Dialog::Person(f) => {
+                if f.all.name.trim().is_empty() {
+                    f.all.email.clone()
+                } else {
+                    f.all.name.trim().to_string()
+                }
+            }
+            _ => String::new(),
+        }
+    }
+
     pub fn move_to() -> Dialog {
         Dialog::MoveTo { filter: String::new(), copy: false, chosen: None }
     }
