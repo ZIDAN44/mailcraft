@@ -2393,3 +2393,5 @@ count	occurrences	次
 	{name} – Event	{name} – 事件
 	{name} – Task	{name} – 任务
 	{name} – Contact	{name} – 联系人
+	{email} needs its password	{email} 需要密码
+	{email} needs you to sign in again	{email} 需要重新登录

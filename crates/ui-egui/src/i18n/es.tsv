@@ -2388,3 +2388,5 @@ count	occurrences	repeticiones
 	{name} – Event	{name} – Evento
 	{name} – Task	{name} – Tarea
 	{name} – Contact	{name} – Contacto
+	{email} needs its password	{email} necesita la contraseña
+	{email} needs you to sign in again	{email} necesita que vuelvas a iniciar sesión

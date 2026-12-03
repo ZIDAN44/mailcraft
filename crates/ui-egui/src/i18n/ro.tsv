@@ -2387,3 +2387,5 @@ count	occurrences	apariții
 	{name} – Event	{name} – Eveniment
 	{name} – Task	{name} – Sarcină
 	{name} – Contact	{name} – Contact
+	{email} needs its password	{email} are nevoie de parolă
+	{email} needs you to sign in again	{email}: autentifică-te din nou

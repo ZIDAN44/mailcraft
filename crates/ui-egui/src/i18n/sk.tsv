@@ -2402,3 +2402,5 @@ count	occurrences	opakovaní
 	{name} – Event	{name} – Udalosť
 	{name} – Task	{name} – Úloha
 	{name} – Contact	{name} – Kontakt
+	{email} needs its password	{email} potrebuje heslo
+	{email} needs you to sign in again	{email}: prihláste sa znova

@@ -2383,3 +2383,5 @@ count	occurrences	פעמים
 	{name} – Event	{name} – אירוע
 	{name} – Task	{name} – משימה
 	{name} – Contact	{name} – איש קשר
+	{email} needs its password	{email} צריך את הסיסמה
+	{email} needs you to sign in again	{email}: צריך להיכנס שוב

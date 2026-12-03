@@ -2388,3 +2388,5 @@ count	occurrences	ocorrências
 	{name} – Event	{name} – Evento
 	{name} – Task	{name} – Tarefa
 	{name} – Contact	{name} – Contato
+	{email} needs its password	{email} precisa da senha
+	{email} needs you to sign in again	{email}: entre novamente

@@ -2392,3 +2392,5 @@ count	occurrences	مرات
 	{name} – Event	{name} – حدث
 	{name} – Task	{name} – مهمة
 	{name} – Contact	{name} – جهة اتصال
+	{email} needs its password	يحتاج {email} إلى كلمة المرور
+	{email} needs you to sign in again	يحتاج {email} إلى تسجيل الدخول مجددًا

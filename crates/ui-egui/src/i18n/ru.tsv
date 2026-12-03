@@ -2401,3 +2401,5 @@ count	occurrences	повторений
 	{name} – Event	{name} – Событие
 	{name} – Task	{name} – Задача
 	{name} – Contact	{name} – Контакт
+	{email} needs its password	Для {email} нужен пароль
+	{email} needs you to sign in again	{email}: войдите снова

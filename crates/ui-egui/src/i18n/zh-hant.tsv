@@ -2396,3 +2396,5 @@ count	occurrences	次
 	{name} – Event	{name} – 活動
 	{name} – Task	{name} – 任務
 	{name} – Contact	{name} – 連絡人
+	{email} needs its password	{email} 需要密碼
+	{email} needs you to sign in again	{email} 需要重新登入

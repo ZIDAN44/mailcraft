@@ -2383,3 +2383,5 @@ count	occurrences	keer
 	{name} – Event	{name} – Afspraak
 	{name} – Task	{name} – Taak
 	{name} – Contact	{name} – Contactpersoon
+	{email} needs its password	{email} heeft het wachtwoord nodig
+	{email} needs you to sign in again	{email}: meld u opnieuw aan

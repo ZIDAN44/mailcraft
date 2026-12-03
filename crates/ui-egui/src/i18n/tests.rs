@@ -68,6 +68,24 @@ fn the_snooze_hint_names_the_snooze_button() {
     set_current(Lang::EN);
 }
 
+/// Issue #260: "eol@example.org needs its password" came up in English in a Russian window: a
+/// notice naming an account is translated around its address, a server's reason after it too.
+#[test]
+fn an_account_needing_its_password_is_said_in_the_windows_language() {
+    let ru = Lang::from_code("ru").unwrap();
+    set_current(ru);
+    assert_eq!(notice("ann@studio.example needs its password"), "Для ann@studio.example нужен пароль");
+    assert_eq!(notice("ann@studio.example needs you to sign in again"), "ann@studio.example: войдите снова");
+    let google = format!("ann@gmail.com needs its password: sign-in failed: {}", mailcraft_engine::model::GOOGLE_APP_PASSWORD_NEEDED);
+    assert_eq!(notice(&google), format!("Для ann@gmail.com нужен пароль: {}", t(mailcraft_engine::model::GOOGLE_APP_PASSWORD_NEEDED)));
+    assert_eq!(notice("ann@studio.example needs its password: LOGIN refused"), "Для ann@studio.example нужен пароль: LOGIN refused");
+    // Not this notice: words before the address, or something else after it.
+    assert_eq!(notice("Your mail needs its password checked"), "Your mail needs its password checked");
+    assert_eq!(notice("ann@studio.example needs its passwords"), "ann@studio.example needs its passwords");
+    set_current(Lang::EN);
+    assert_eq!(notice("ann@studio.example needs its password"), "ann@studio.example needs its password");
+}
+
 /// Every interface string is in every catalog. With `MAILCRAFT_DUMP_STRINGS=<file>` set, the
 /// strings are also written to that file, one a line, for a new language's catalog to start from.
 #[test]

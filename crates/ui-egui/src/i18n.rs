@@ -385,11 +385,37 @@ pub fn error(e: &str) -> String {
 /// A notice as shown: translated where its text is fixed, or "Not sent: " and a
 /// [`fixed_reason`].
 pub fn notice(text: &str) -> String {
+    if let Some(shown) = account_notice(text) {
+        return shown;
+    }
     match (fixed_reason(text), text.starts_with("Not sent: ")) {
         (Some(r), true) => tfmt("Not sent: {error}", &[("error", &r)]),
         (Some(r), false) => r,
         (None, _) => t(text).to_string(),
     }
+}
+
+/// A notice the engine writes as an account's address and what it needs ("{email} needs its
+/// password", then ": " and the server's reason when there is one), translated: it came out in
+/// English in a Russian window (issue #260), its address keeping the whole from the catalogs.
+fn account_notice(text: &str) -> Option<String> {
+    const PASSWORD: &str = " needs its password";
+    const SIGN_IN: &str = " needs you to sign in again";
+    let (at, len, password) = [(PASSWORD, true), (SIGN_IN, false)].into_iter().find_map(|(what, p)| text.find(what).map(|at| (at, what.len(), p)))?;
+    let who = text.get(..at)?;
+    let why = match text.get(at + len..)? {
+        "" => None,
+        rest => Some(error(rest.strip_prefix(": ")?)),
+    };
+    // An address has no spaces: words before it aren't this notice.
+    if who.is_empty() || who.contains(char::is_whitespace) {
+        return None;
+    }
+    let shown = if password { tf!("{email} needs its password", email = who) } else { tf!("{email} needs you to sign in again", email = who) };
+    Some(match why {
+        Some(why) => format!("{shown}: {why}"),
+        None => shown,
+    })
 }
 
 /// Separates a context from the English in catalog keys.
