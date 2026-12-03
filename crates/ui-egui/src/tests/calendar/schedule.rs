@@ -266,6 +266,32 @@ fn time_too_short_for_its_title_is_a_plain_block() {
     assert!(tip.iter().any(|d| d.text == "Занят\n10:00 – 10:30"), "{:?}", tip.iter().map(|d| &d.text).collect::<Vec<_>>());
 }
 
+/// Issue #382: one's own meeting whose first word is too long for its box shows as much of that
+/// word as fits, with "…", three letters at least (it was a plain block, a Russian day's meetings
+/// mostly blank); fewer, a plain block still, as a colleague's time taken is.
+#[test]
+fn ones_own_meeting_shows_its_first_word_cut_short() {
+    let (mut a, ctx, _) = with_ana("schedule-cut-word");
+    let day = a.session.cal_days().0;
+    let date = mailcraft_engine::model::dates::day_string(day);
+    for (summary, start, end) in [("Синхронизация команды", "T10:00", "T11:00"), ("Обучение", "T12:00", "T12:10")] {
+        a.session.run("event.create", &json!({"summary": summary, "start": format!("{date}{start}"), "end": format!("{date}{end}")})).unwrap();
+    }
+    texts(&ctx, &mut a, vec![]);
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let x = |h: &str| at(&drawn, h).min.x - 4.0;
+    let in_hour = |d: &&Drawn, h: &str, next: &str| d.seen() && d.rect.min.x > x(h) && d.rect.max.x < x(next);
+    let ten: Vec<&Drawn> = drawn.iter().filter(|d| in_hour(d, "10:00", "11:00") && d.text.ends_with('…')).collect();
+    let [shown] = ten.as_slice() else { panic!("one title at 10:00: {:?}", drawn.iter().map(|d| &d.text).collect::<Vec<_>>()) };
+    let letters = shown.text.strip_suffix('…').unwrap_or_default();
+    assert!(letters.chars().count() >= 3 && "Синхронизация".starts_with(letters), "{shown:?}");
+    // All of it drawn, in its box: none of its letters left out for a "…" of the box's own.
+    let whole = ctx.fonts_mut(|f| f.layout_no_wrap(shown.text.clone(), crate::theme::regular(crate::sizes::CAPTION), egui::Color32::WHITE).size().x);
+    assert!(shown.ink.width() >= whole - 2.0 && shown.ink.max.x < x("11:00"), "{shown:?}: {whole} wide");
+    // Ten minutes: no room for three letters, a plain block.
+    assert!(!drawn.iter().any(|d| in_hour(&d, "12:00", "13:00") && d.text.starts_with("Об")), "a plain block");
+}
+
 /// Frames at the window's own size after the form was drawn bigger (`drawn_strings`): centred
 /// again, it has stopped moving before a click is aimed at it. With the craft-fonts fallbacks
 /// built in, as CI builds, it moves for a frame longer than without.

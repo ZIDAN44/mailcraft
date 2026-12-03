@@ -30,6 +30,7 @@ on GitHub.
 - "… needs its password" is said in the window's language, not in English (#260).
 - A message's window opens at the size the last one was made, and stays so: it went back to its first size as it opened (#390). So do a message being written, a message's source and an event, task or contact in its own window.
 - In the calendar's Day, Work week and Week, a click on a free half hour makes an event of that half hour, the one lit up, as a drag over it does: it made one an hour long (#381).
+- In the Schedule view, a meeting of your own whose first word is too long for its box shows as much of that word as fits, with "…", when that's three letters at least (*Синхр…*): since 0.44 it was a plain block, and a day of Russian titles was mostly blank. A colleague's time taken is still a plain block where no whole word fits (#382).
 
 ## 0.44.0 - 2026-12-02
 

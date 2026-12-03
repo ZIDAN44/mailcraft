@@ -365,10 +365,16 @@ fn row_items(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, r: Rect, items: &[
     }
 }
 
+/// The fewest letters of a word cut short that are worth showing (issue #382): fewer, as `З…`, told
+/// nothing (issue #206).
+const CUT_LETTERS: usize = 3;
+
 /// An event's title on its row as far as it fits in whole words, on a line of the box, with "…"
-/// after them when more is left: a plain block where not even its first word fits, its title and
-/// time on hover (issue #206: ten people's meetings were boxes cut to a letter or two, `З…` for
-/// Занят, `Обуч…`).
+/// after them when more is left (issue #206: ten people's meetings were boxes cut to a letter or
+/// two, `З…` for Занят). Where not even its first word fits: one's own as much of that word as
+/// fits, with "…", when that's three letters at least, as Outlook cuts it (issue #382: long first
+/// words, as Russian's, left most of a day's meetings blank); else, and a colleague's time taken,
+/// a plain block, its title and time on hover.
 fn shown_title(ui: &Ui, cr: Rect, it: &AgendaItem) -> String {
     let title = title_of(it);
     let font = theme::regular(crate::sizes::CAPTION);
@@ -378,9 +384,27 @@ fn shown_title(ui: &Ui, cr: Rect, it: &AgendaItem) -> String {
     // As `chip` leaves room: its colour strip, and a private one's lock.
     let room = cr.width() - if it.privacy != Privacy::Public && cr.width() > 30.0 { 25.0 } else { 11.0 };
     let fits = |s: &str| ui.painter().layout_no_wrap(s.to_string(), font.clone(), Color32::PLACEHOLDER).size().x <= room;
-    // The rule the printed day and week cut their events' titles by (a plain block here, where
-    // not even the first word fits: the title is on hover).
-    mailcraft_engine::whole_words(&title, 1, false, fits).into_iter().next().unwrap_or_default()
+    // The rule the printed day and week cut their events' titles by.
+    let whole = mailcraft_engine::whole_words(&title, 1, false, fits).into_iter().next();
+    whole.or_else(|| (!it.busy_only).then(|| cut_word(&title, &fits)).flatten()).unwrap_or_default()
+}
+
+/// As much of `title`'s first word as fits with "…" after it, when that's [`CUT_LETTERS`] at
+/// least. No more than 200 letters are tried: a word of a thousand marks of no width would be
+/// laid out a thousand times a frame.
+fn cut_word(title: &str, fits: &impl Fn(&str) -> bool) -> Option<String> {
+    let word = title.split_whitespace().next()?;
+    let mut kept = String::new();
+    let mut letters = 0;
+    for c in word.chars().take(200) {
+        kept.push(c);
+        if !fits(&format!("{kept}…")) {
+            kept.pop();
+            break;
+        }
+        letters += 1;
+    }
+    (letters >= CUT_LETTERS).then(|| format!("{kept}…"))
 }
 
 /// Now, down every row, when the day shown is today.
