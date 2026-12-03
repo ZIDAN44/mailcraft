@@ -205,34 +205,70 @@ impl Session {
             if self.windows.len() >= MAX_WINDOWS {
                 self.windows.remove(0);
             }
-            let cached = self.body_raw(key);
-            let mut w = Reading {
-                key: key.clone(),
-                parsed: None,
-                error: None,
-                thread: Vec::new(),
-                aside: Vec::new(),
-                warning: None,
-                security: None,
-                text_first: false,
-            };
-            match cached {
-                Some(raw) => {
-                    let (shown, security) = self.unwrap(key, &raw);
-                    w.parsed = self.parse_for_reading(key, &shown);
-                    w.error = w.parsed.is_none().then(|| UNREADABLE.to_string());
-                    let from = w.parsed.as_ref().map(|p| (p.from.clone(), p.bulk));
-                    w.warning = from.and_then(|(from, bulk)| self.message_warning(key, &from, bulk));
-                    w.security = security;
-                }
-                None => self.jobs.push(Job::FetchBody { key: key.clone() }),
-            }
+            let w = self.window_reading(key);
             self.windows.push(w);
             self.forget_closed_files();
             // Opened on its own (a double-click): read, whatever the reading pane does.
             self.mark_seen(key);
         }
         Ok(serde_json::json!({"key": key.to_id(), "windows": self.windows.len()}))
+    }
+
+    /// Message `key` as its window shows it: read from the cache, or asked for.
+    fn window_reading(&mut self, key: &MessageKey) -> Reading {
+        let mut w = Reading {
+            key: key.clone(),
+            parsed: None,
+            error: None,
+            thread: Vec::new(),
+            aside: Vec::new(),
+            warning: None,
+            security: None,
+            text_first: false,
+        };
+        match self.body_raw(key) {
+            Some(raw) => {
+                let (shown, security) = self.unwrap(key, &raw);
+                w.parsed = self.parse_for_reading(key, &shown);
+                w.error = w.parsed.is_none().then(|| UNREADABLE.to_string());
+                let from = w.parsed.as_ref().map(|p| (p.from.clone(), p.bulk));
+                w.warning = from.and_then(|(from, bulk)| self.message_warning(key, &from, bulk));
+                w.security = security;
+            }
+            None => self.jobs.push(Job::FetchBody { key: key.clone() }),
+        }
+        w
+    }
+
+    /// The message `by` rows from `key` in the list, in the order it shows them (a conversation
+    /// as its row, or its messages where it's opened out): where the window showing `key` goes on
+    /// to (issue #391). `None` past either end, or for a message not in the list.
+    pub fn window_neighbour(&self, key: &MessageKey, by: i64) -> Option<MessageKey> {
+        let at = i64::try_from(self.msg_row_of(key)?).ok()?;
+        let to = usize::try_from(at.checked_add(by)?).ok()?;
+        self.row_key(to).filter(|k| *k != key).cloned()
+    }
+
+    /// The window showing `key` shows the message `by` rows from it in the list instead
+    /// ([`Session::window_neighbour`]), read as a message opened in its window is; one open in
+    /// another window already is shown here, that window closed.
+    pub fn step_window(&mut self, key: &MessageKey, by: i64) -> CmdResult {
+        let at = self.windows.iter().position(|w| &w.key == key).ok_or_else(|| CmdError::Params(format!("`{}` is not open", key.to_id())))?;
+        let to = self.window_neighbour(key, by).ok_or_else(|| CmdError::Disabled("there's no message there in the list".into()))?;
+        let w = self.window_reading(&to);
+        let at = match self.windows.iter().position(|w| w.key == to) {
+            Some(other) => {
+                self.windows.remove(other);
+                if other < at { at.saturating_sub(1) } else { at }
+            }
+            None => at,
+        };
+        if let Some(slot) = self.windows.get_mut(at) {
+            *slot = w;
+        }
+        self.forget_closed_files();
+        self.mark_seen(&to);
+        Ok(serde_json::json!({"key": to.to_id()}))
     }
 
     pub fn close_window(&mut self, key: &MessageKey) {

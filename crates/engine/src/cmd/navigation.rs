@@ -229,6 +229,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"windows": s.windows.len()}))
         })
         .params(r#"{"key": string}"#),
+        // Issue #391: a message window goes on to the next message in the list, or back, as
+        // Outlook's arrows do.
+        CommandSpec::new("message.windowNext", "Next message", "Message window", |s, v| step_window(s, v, 1))
+            .key("Ctrl+.")
+            .params(r#"{"key": string (the window's message)}"#),
+        CommandSpec::new("message.windowPrevious", "Previous message", "Message window", |s, v| step_window(s, v, -1))
+            .key("Ctrl+,")
+            .params(r#"{"key": string (the window's message)}"#),
         CommandSpec::new("message.source", "View message source", "View › Message (and a message's right-click menu)", message_source)
             .params(r#"{"key"?: string (default: the message read, else the one with the focus), "headers"?: bool (the text: its header only)}"#),
         CommandSpec::new("message.closeSource", "Close the message source", "Message source window", |s, v| {
@@ -483,6 +491,12 @@ const BY: &str = r#"{"by"?: number (rows to go: default 1)}"#;
 
 fn by(v: &Value) -> i64 {
     p::u64(v, "by").map_or(1, |n| i64::try_from(n.clamp(1, 10_000)).unwrap_or(1))
+}
+
+/// The window of the message `key` names goes on `by` messages in the list (issue #391).
+fn step_window(s: &mut Session, v: &Value, by: i64) -> CmdResult {
+    let k = parse_key(v).ok_or_else(|| CmdError::Params("`key` is required (the window's message)".into()))?;
+    s.step_window(&k, by)
 }
 
 /// A message's source in a window of its own (issue #27); its text, as shown there, comes back.

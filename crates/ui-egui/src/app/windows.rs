@@ -184,6 +184,7 @@ impl MailApp {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.ui.title_shown = title;
         }
+        step_keys(ui, &self.session, key, acts);
         egui::Panel::top("message-page-bar")
             .frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(8, 6)).stroke(egui::Stroke::new(1.0, t.border)))
             .show(ui, |ui| window_toolbar(ui, &self.session, &self.ui, key, acts));
@@ -206,15 +207,31 @@ impl MailApp {
             }
         }
         let shown: Vec<(MessageKey, String)> = self.session.windows.iter().map(|w| (w.key.clone(), message_title(w))).collect();
-        // A window closed from its toolbar (Reply, Delete) opens afresh: where the last was, and
-        // as big. Only its title bar's close forgot it.
-        let now: Vec<egui::ViewportId> = shown.iter().map(|(k, _)| message_viewport(k)).collect();
+        // Windows gone on to another message ([`MailApp::step_window`]) and closed since.
+        self.ui.window_of.retain(|k, _| shown.iter().any(|(s, _)| s.to_id() == *k));
+        // A message opened again whose own window went on to another: a window of its own, not
+        // that one drawn twice.
+        for (k, _) in &shown {
+            let own = egui::ViewportId::from_hash_of(("message-window", k.to_id()));
+            if !self.ui.window_of.contains_key(&k.to_id()) && self.ui.window_of.values().any(|v| *v == own) {
+                // As many tries as there can be windows (eight), and more: one is always free.
+                let free = (1..=16u32)
+                    .map(|n| egui::ViewportId::from_hash_of(("message-window", k.to_id(), n)))
+                    .find(|id| !self.ui.window_of.values().any(|v| v == id));
+                if let Some(id) = free {
+                    self.ui.window_of.insert(k.to_id(), id);
+                }
+            }
+        }
+        // A window closed from its toolbar (Reply, Delete), or by going on to a message open in
+        // it, opens afresh: where the last was, and as big. Only its title bar's close forgot it.
+        let now: Vec<egui::ViewportId> = shown.iter().map(|(k, _)| message_viewport(&self.ui.window_of, k)).collect();
         for gone in self.ui.message_windows_shown.iter().filter(|v| !now.contains(v)) {
             forget_open(ctx, *gone);
         }
         self.ui.message_windows_shown = now;
         for (key, title) in shown {
-            let id = message_viewport(&key);
+            let id = message_viewport(&self.ui.window_of, &key);
             let zoom = ctx.zoom_factor();
             let builder = crate::os_window().with_title(title).with_min_inner_size(at_zoom([480.0, 360.0], zoom));
             // Where the last one was, and its size.
@@ -231,9 +248,10 @@ impl MailApp {
             ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             return;
         };
-        let id = message_viewport(key);
+        let id = message_viewport(&self.ui.window_of, key);
         let t = self.ui.tokens;
         let (session, st) = (&mut self.session, &mut self.ui);
+        step_keys(ui, session, key, acts);
         // Reading here is the user being back, as much as in the main window.
         st.compact.note_input(ui);
         raise_once(ui.ctx(), id);
@@ -278,8 +296,42 @@ pub(crate) fn compose_viewport(id: u64) -> egui::ViewportId {
 }
 
 /// The window of message `key`, opened in a window of its own.
-pub(crate) fn message_viewport(key: &MessageKey) -> egui::ViewportId {
-    egui::ViewportId::from_hash_of(("message-window", key.to_id()))
+pub(crate) fn message_viewport(window_of: &HashMap<String, egui::ViewportId>, key: &MessageKey) -> egui::ViewportId {
+    let id = key.to_id();
+    window_of.get(&id).copied().unwrap_or_else(|| egui::ViewportId::from_hash_of(("message-window", id)))
+}
+
+impl MailApp {
+    /// The window of message `key` goes on `by` messages in the list (issue #391), staying the
+    /// same window: where it is, as big, its title the new message's.
+    pub(crate) fn step_window(&mut self, key: &MessageKey, by: i64) {
+        let id = message_viewport(&self.ui.window_of, key);
+        let Some(to) = self.answer(if by < 0 { "message.windowPrevious" } else { "message.windowNext" }, json!({"key": key.to_id()})) else { return };
+        let Some(to) = to["key"].as_str().and_then(MessageKey::from_id) else { return };
+        self.ui.window_of.remove(&key.to_id());
+        self.ui.window_of.insert(to.to_id(), id);
+        if self.ui.page_message.as_ref() == Some(key) {
+            self.ui.page_message = Some(to);
+        }
+    }
+}
+
+/// Ctrl+. and Ctrl+, in a message's window: the next message in the list, or the one before
+/// (issue #391), as Outlook's message window has them. With none there (the list's end, an opened
+/// file's window), nothing happens, as its arrow is dimmed.
+fn step_keys(ui: &Ui, s: &Session, key: &MessageKey, acts: &mut Vec<Action>) {
+    let command = egui::Modifiers::COMMAND;
+    let (next, previous) = ui.input_mut(|i| (i.consume_key(command, Key::Period), i.consume_key(command, Key::Comma)));
+    let by = if next {
+        1
+    } else if previous {
+        -1
+    } else {
+        return;
+    };
+    if s.window_neighbour(key, by).is_some() {
+        acts.push(Action::StepWindow(key.clone(), by));
+    }
 }
 
 /// The title of a message being written in a window of its own: its subject, or Untitled.
@@ -400,6 +452,13 @@ fn toolbar_row(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts: &
         if widgets::tool_button(ui, Icon::Print, "Print", t, true).clicked() {
             acts.push(Action::Open(key.clone()));
             acts.push(Action::Print);
+        }
+        widgets::group_sep(ui, t);
+        // The message before or after this one in the list (issue #391).
+        for (by, icon, label) in [(-1, Icon::ChevronUp, "Previous message"), (1, Icon::ChevronDown, "Next message")] {
+            if widgets::tool_button(ui, icon, label, t, s.window_neighbour(key, by).is_some()).clicked() {
+                acts.push(Action::StepWindow(key.clone(), by));
+            }
         }
         more_and_close(ui, s, st, key, acts);
     });

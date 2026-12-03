@@ -193,6 +193,9 @@ pub enum Action {
     PickAccountDataFile,
     /// An action from a message's own window, on that message (its attachments, Save As, Print).
     InWindow(MessageKey, Box<Action>),
+    /// The window of a message goes on so many messages in the list (issue #391): the next, or
+    /// with -1 the one before.
+    StepWindow(MessageKey, i64),
     /// Choose where to write an account's mail as an Outlook data file.
     ExportDataFile(String),
     /// Show a folder in the system's file manager.
@@ -316,6 +319,7 @@ impl MailApp {
                     self.session.reading = main;
                 }
             }
+            Action::StepWindow(key, by) => self.step_window(&key, by),
             // Closing.
             Action::CloseAnyway => self.close_anyway(),
             Action::RestartToUpdate => self.restart_to_update(),

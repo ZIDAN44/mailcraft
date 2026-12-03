@@ -278,6 +278,9 @@ pub struct UiState {
     pub title_base: String,
     /// This page is a message's own window (the browser): only that message is shown.
     pub page_message: Option<MessageKey>,
+    /// The window a message is shown in, by the message's key, where it isn't the window it was
+    /// opened in: one gone on to the next message stays the same window (issue #391).
+    pub(crate) window_of: HashMap<String, egui::ViewportId>,
     /// The message windows shown last frame: one no longer shown, however it closed, opens afresh
     /// next time ([`crate::app::forget_open`]).
     pub(crate) message_windows_shown: Vec<egui::ViewportId>,
