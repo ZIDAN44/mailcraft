@@ -122,21 +122,25 @@ pub(crate) fn family_faces(family: &str, matched: &dyn Fn(&str) -> Option<Matche
     // Its name as a fontconfig pattern: `-`, `:` and `,` mean something there.
     let name: String = family.chars().flat_map(|c| if matches!(c, '\\' | '-' | ':' | ',') { vec!['\\', c] } else { vec![c] }).collect();
     // Only that family's own faces, the first in their file (a collection's others aren't drawn).
-    let face = |style: &str| matched(&format!("{name}{style}")).filter(|m| m.family.eq_ignore_ascii_case(family) && m.index == 0);
+    let ours = |m: &Matched| m.family.eq_ignore_ascii_case(family);
+    let face = |style: &str| matched(&format!("{name}{style}")).filter(|m| ours(m) && m.index == 0);
     let regular = face("")?;
-    if regular.variable {
+    // A variable font: answered as one, or as its named faces in its one file (the Bold one
+    // numbered in the index's high bits, as Ubuntu 24.04's Ubuntu is, #397).
+    let named_bold = matched(&format!("{name}:bold")).is_some_and(|m| ours(&m) && m.file == regular.file && m.index >> 16 != 0);
+    if regular.variable || named_bold {
         let bytes = read(&regular.file)?;
         return Some(UiFont { regular: Some(bytes.clone()), bold: Some(bytes), weights: Some(WEIGHTS), ..UiFont::default() });
     }
     let bold = face(":bold").filter(|m| m.file != regular.file);
     // No Semibold of its own: its Bold is the emphasis, as DejaVu Sans's is.
     let semibold = face(":semibold").filter(|m| m.file != regular.file).or_else(|| bold.clone());
-    Some(UiFont {
-        regular: Some(read(&regular.file)?),
-        semibold: semibold.and_then(|m| read(&m.file)),
-        bold: bold.and_then(|m| read(&m.file)),
-        ..UiFont::default()
-    })
+    // Neither: not taken, or nothing in the interface would be bold (the window's font has one).
+    let (semibold, bold) = (semibold.and_then(|m| read(&m.file)), bold.and_then(|m| read(&m.file)));
+    if semibold.is_none() && bold.is_none() {
+        return None;
+    }
+    Some(UiFont { regular: Some(read(&regular.file)?), semibold, bold, ..UiFont::default() })
 }
 
 /// fontconfig's best face for `pattern` (`fc-match`, as the desktop's own toolkits match fonts);
@@ -305,6 +309,28 @@ mod tests {
             &read,
         );
         assert_eq!(asked.borrow().first().map(String::as_str), Some("Noto Sans\\-Odd\\:Name"));
+    }
+
+    /// Issue #397: Ubuntu 24.04's (and Linux Mint 22's) Ubuntu is one variable file, and
+    /// fontconfig answers with its named faces in it: the Regular face 0 and not variable, the
+    /// Bold face 327680 of the same file. Those were left out, so the family came with no Bold or
+    /// Semibold and nothing in the interface was bold. It's drawn as a variable font at each
+    /// weight now. A family with no Bold of its own at all isn't taken (the window keeps the font
+    /// it has, which has one).
+    #[test]
+    fn a_variable_family_named_by_its_faces_is_drawn_at_each_weight() {
+        let file = "/usr/share/fonts/truetype/ubuntu/Ubuntu[wdth,wght].ttf";
+        let ubuntu = |pattern: &str| {
+            let index = if pattern.contains(':') { 327_680 } else { 0 };
+            Some(Matched { family: "Ubuntu".into(), file: PathBuf::from(file), index, variable: false })
+        };
+        let read = computer(&["Ubuntu[wdth,wght].ttf", "Lonely-Regular.ttf"]);
+        let found = family_faces("Ubuntu", &ubuntu, &read).unwrap();
+        let face = Some("Ubuntu[wdth,wght].ttf");
+        assert_eq!((named(&found.regular), named(&found.bold), found.weights), (face, face, Some(WEIGHTS)));
+        // One file, one face: fontconfig answers every style with it.
+        let lonely = |_: &str| Some(Matched { family: "Lonely".into(), file: PathBuf::from("/f/Lonely-Regular.ttf"), index: 0, variable: false });
+        assert_eq!(family_faces("Lonely", &lonely, &read), None, "no Bold of its own");
     }
 
     /// This computer's fontconfig, run by hand (`MAILCRAFT_FONTCONFIG=1`, DejaVu Sans installed,
