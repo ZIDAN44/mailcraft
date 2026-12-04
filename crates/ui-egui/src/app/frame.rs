@@ -18,6 +18,12 @@ pub(crate) const TOP_BAR_MARGIN: (i8, i8) = (8, 5);
 /// The longest pause between the two clicks of a double-click, in seconds: the half second
 /// Windows and macOS accept by default.
 pub(crate) const DOUBLE_CLICK_SECONDS: f64 = 0.5;
+/// How far one notch of a mouse wheel scrolls, in points: three rows of a pane, as the desktop's
+/// lists scroll three lines a notch (issue #392). egui's own 40 points, about a row and a half,
+/// took dozens of notches through a long folder list. A touchpad gives points, not notches, and
+/// isn't changed. Windows and Linux only: a Mac's wheel gives its accelerated lines of about ten
+/// points each, which egui's 40 outruns already, and the browser's page reads its own units.
+pub(crate) const WHEEL_NOTCH: f32 = 3.0 * crate::sizes::PANE_CONTROL_H;
 const LIST_LEAST: f32 = 280.0;
 const READING_LEAST: f32 = 300.0;
 
@@ -303,6 +309,9 @@ impl MailApp {
         // one for two single clicks, and the message didn't open (as AniCraft found).
         if ctx.options(|o| o.input_options.max_double_click_delay < DOUBLE_CLICK_SECONDS) {
             ctx.options_mut(|o| o.input_options.max_double_click_delay = DOUBLE_CLICK_SECONDS);
+        }
+        if !cfg!(any(target_os = "macos", target_arch = "wasm32")) && ctx.options(|o| o.input_options.line_scroll_speed < WHEEL_NOTCH) {
+            ctx.options_mut(|o| o.input_options.line_scroll_speed = WHEEL_NOTCH);
         }
         self.ui.keeps_running = self.services.keeps_running();
         // Done in `logic` already when the app runs it, as the close is.

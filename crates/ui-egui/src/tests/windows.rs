@@ -121,6 +121,21 @@ fn a_relaxed_double_click_opens_the_message() {
     assert_eq!(a.session.windows.len(), 1, "the message opened in its own window");
 }
 
+/// One notch of a mouse wheel scrolls a pane three rows, as the desktop's lists do (issue #392):
+/// egui's own 40 points, a row and a half, made a long folder list slow to get through.
+#[test]
+fn a_wheel_notch_scrolls_three_rows() {
+    let (mut a, _) = app("wheel-notch");
+    let ctx = egui::Context::default();
+    // The first frame installs the fonts and draws nothing.
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    // A Mac keeps egui's own: its wheel's lines are a few points each.
+    let want = if cfg!(target_os = "macos") { egui::InputOptions::default().line_scroll_speed } else { 3.0 * crate::sizes::PANE_CONTROL_H };
+    assert_eq!(ctx.options(|o| o.input_options.line_scroll_speed), want);
+}
+
 /// A message's own window: its attachment buttons work on its message, not the one in the
 /// reading pane (they used to act on the reading pane's, and fail).
 #[test]
