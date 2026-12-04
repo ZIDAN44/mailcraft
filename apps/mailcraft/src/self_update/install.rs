@@ -77,14 +77,18 @@ pub(super) fn msi_step(file: &Path) -> String {
 
 /// The PowerShell step unzipping the portable zip over `dir` (its one top folder's contents).
 /// The zip goes only once it's copied in, as the MSI goes only once installed: one that can't
-/// be unpacked or copied stays, to be tried again rather than downloaded again.
+/// be unpacked or copied stays, to be tried again rather than downloaded again. A file in use is
+/// tried again for half a minute: Windows may hold the exe a moment after MailCraft has ended
+/// (Defender looking at it), and copied once, the update failed and the old version reopened.
+/// A copy refused for good (no permission) isn't an `IOException`, and fails at once.
 pub(super) fn portable_step(zip: &Path, dir: &Path) -> String {
     let tmp = dir.join(".mailcraft-update");
     format!(
         "$t = {t}; $ok = $false; Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue; \
          try {{ Expand-Archive -LiteralPath {z} -DestinationPath $t -Force -ErrorAction Stop; \
          $top = Get-ChildItem -LiteralPath $t -Directory | Select-Object -First 1; \
-         if ($top) {{ Copy-Item -Path (Join-Path $top.FullName '*') -Destination {d} -Recurse -Force -ErrorAction Stop; $ok = $true }} }} \
+         if ($top) {{ $n = 0; while (-not $ok) {{ try {{ Copy-Item -Path (Join-Path $top.FullName '*') -Destination {d} -Recurse -Force -ErrorAction Stop; $ok = $true }} \
+         catch [System.IO.IOException] {{ $n++; if ($n -ge 60) {{ throw }}; Start-Sleep -Milliseconds 500 }} }} }} }} \
          catch {{ Write-Output $_ }}; \
          Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue; \
          if ($ok) {{ Remove-Item -LiteralPath {z} -ErrorAction SilentlyContinue }}",

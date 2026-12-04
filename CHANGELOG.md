@@ -45,6 +45,7 @@ on GitHub.
 - On an on-premises Exchange account, an appointment made or changed elsewhere (in Outlook on the web, on a phone) shows in the calendar as soon as new mail would, within half a minute: it waited for the next full sync, ten minutes and more (#388). So do contacts, tasks and notes.
 - On an on-premises Exchange account, a change to an appointment's notes or **Show as** is no longer refused with "Set action is invalid for property" on a meeting someone else organised: its time zone was sent with it, though its time hadn't changed (#312). A change Exchange still refuses is said each time; a second one to the same appointment was lost with nothing said.
 - On an on-premises Exchange account, an invitation accepted in MailCraft goes to **Deleted Items** (or the folder chosen) as **After answering a meeting invitation** says, once Exchange has the answer, though it refused another field of the change: it stayed in the Inbox (#385).
+- On Windows, **Restart to update** in a portable copy installs the new version when Windows holds MailCraft's program a moment after it has closed (as it can while it looks the file over): the copy is tried again for half a minute. It was tried once, and the old version reopened.
 
 ## 0.44.0 - 2026-12-02
 

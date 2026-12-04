@@ -321,6 +321,38 @@ fn a_damaged_portable_zip_is_kept() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Windows may hold an exe a moment after its process has ended (Restart to update reopened the
+/// old version: "being used by another process", a second after MailCraft ended). The copy is
+/// tried again until it's let go, here two seconds on.
+#[cfg(windows)]
+#[test]
+fn an_exe_held_a_moment_after_mailcraft_ends_is_still_replaced() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = scratch("zip-held");
+    let app = dir.join("MailCraft");
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::write(app.join("mailcraft.exe"), b"old").unwrap();
+    let top = dir.join("pack").join("mailcraft-0.40.0-windows-x64");
+    std::fs::create_dir_all(&top).unwrap();
+    std::fs::write(top.join("mailcraft.exe"), b"new").unwrap();
+    let zip = dir.join("new.zip");
+    let q = |p: &Path| ps_quote(&p.display().to_string());
+    let ps =
+        |script: &str| std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script]).status().unwrap();
+    assert!(ps(&format!("Compress-Archive -Path {} -DestinationPath {}", q(&top), q(&zip))).success());
+    // Open with no sharing, as the system held it, and let go two seconds on.
+    let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(app.join("mailcraft.exe")).unwrap();
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        drop(held);
+    });
+    ps(&portable_step(&zip, &app));
+    release.join().unwrap();
+    assert_eq!(std::fs::read(app.join("mailcraft.exe")).unwrap(), b"new", "replaced once let go");
+    assert!(!zip.exists(), "installed: the download goes");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Updates turned off in the settings (issue #207, or by an organisation, #245): a check asks
 /// nothing, and an update downloaded before isn't installed as MailCraft closes. Before the
 /// settings are read, nothing is asked either. On, the same check asks the feed (here one
