@@ -155,6 +155,28 @@ impl Client {
         Ok((role_of, skip, root))
     }
 
+    /// Each shared mailbox's folders added to `out` ([`Client::mailboxes`]), under a folder of
+    /// its own; one the account can't open (no Full Access on it, or nothing of it there) is
+    /// left out.
+    pub(super) fn shared_mailboxes(&self, out: &mut Vec<Mailbox>) {
+        let mut open = Vec::new();
+        self.shared_tried.set(Some(std::time::Instant::now()));
+        for address in self.added_shared() {
+            match self.another_mailbox(&address) {
+                Ok(mut theirs) if theirs.len() > 1 => {
+                    log::info!("shared mailbox {}: {} folders", address, theirs.len().saturating_sub(1));
+                    open.push(address.clone());
+                    out.append(&mut theirs);
+                }
+                Ok(theirs) => log::info!("shared mailbox {}: no folders ({} came back)", address, theirs.len()),
+                Err(e) => log::warn!("shared mailbox {}: {e}", address),
+            }
+        }
+        // One not listed is asked for again a while later ([`Client::in_folder`]).
+        self.shared_listed.set(open.len() == self.added_shared().len());
+        *self.shared_open.borrow_mut() = open;
+    }
+
     /// A shared mailbox's mail folders, under a folder named for it (its address; the
     /// directory's name for the mailbox isn't the mail's to ask), asked for in that mailbox.
     /// Each folder's role there is noted ([`Folder::mailbox_role`] says it): `Other` for the

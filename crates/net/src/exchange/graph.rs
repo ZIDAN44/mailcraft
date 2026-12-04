@@ -300,24 +300,7 @@ impl Client {
     pub fn mailboxes(&self) -> Result<Vec<Mailbox>> {
         let (role_of, skip, _) = self.known_folders()?;
         let mut out = self.folders_of(&skip, &role_of, MAX_FOLDERS)?;
-        // A shared mailbox's folders, under a folder of its own; one the account can't open
-        // (no Full Access on it, or nothing of it there) is left out.
-        let mut open = Vec::new();
-        self.shared_tried.set(Some(std::time::Instant::now()));
-        for address in self.added_shared() {
-            match self.another_mailbox(&address) {
-                Ok(mut theirs) if theirs.len() > 1 => {
-                    log::info!("shared mailbox {}: {} folders", address, theirs.len().saturating_sub(1));
-                    open.push(address.clone());
-                    out.append(&mut theirs);
-                }
-                Ok(theirs) => log::info!("shared mailbox {}: no folders ({} came back)", address, theirs.len()),
-                Err(e) => log::warn!("shared mailbox {}: {e}", address),
-            }
-        }
-        // One not listed is asked for again a while later ([`Client::in_folder`]).
-        self.shared_listed.set(open.len() == self.added_shared().len());
-        *self.shared_open.borrow_mut() = open;
+        self.shared_mailboxes(&mut out);
         Ok(out)
     }
 
