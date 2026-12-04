@@ -2410,3 +2410,7 @@ count	occurrences	kez
 	The toolbar has its own buttons again.	Araç çubuğu yeniden kendi düğmelerine döndü.
 	Toolbar	Araç çubuğu
 	“{name}” taken off the toolbar.	“{name}” araç çubuğundan kaldırıldı.
+	{address} couldn't be opened: {error}	{address} açılamadı: {error}
+	none of its folders could be opened: ask for Full Access to it	klasörlerinden hiçbiri açılamadı: tam erişim isteyin
+	you don't have access to it: ask for Full Access to it	erişiminiz yok: tam erişim isteyin
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft bu posta kutusunu reddediyor: erişiminiz olan posta kutularının okunmasını onaylamak için yeniden oturum açın veya tam erişim isteyin

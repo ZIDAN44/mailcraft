@@ -2410,3 +2410,7 @@ count	occurrences	Terminen
 	The toolbar has its own buttons again.	Die Symbolleiste hat wieder ihre eigenen Schaltflächen.
 	Toolbar	Symbolleiste
 	“{name}” taken off the toolbar.	„{name}“ von der Symbolleiste entfernt.
+	{address} couldn't be opened: {error}	{address} konnte nicht geöffnet werden: {error}
+	none of its folders could be opened: ask for Full Access to it	keiner seiner Ordner konnte geöffnet werden: bitten Sie um Vollzugriff darauf
+	you don't have access to it: ask for Full Access to it	Sie haben keinen Zugriff darauf: bitten Sie um Vollzugriff darauf
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft verweigert dieses Postfach: Melden Sie sich erneut an, um das Lesen der Postfächer zu erlauben, auf die Sie Zugriff haben, oder bitten Sie um Vollzugriff darauf

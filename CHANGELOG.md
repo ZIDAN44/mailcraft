@@ -28,6 +28,7 @@ on GitHub.
 - **Download** in **File › About** updates MailCraft in place, as an automatic update does, with **Update MailCraft by itself** off too: the new version downloads, is checked and offers **Restart to update**, its progress shown there. The setting decides only whether MailCraft looks and downloads by itself. A copy that can't update itself still opens the release's page (#386).
 
 - **Shared mailboxes on a Microsoft 365 account**, as on an Exchange one: **Add shared mailbox…** adds one (in the account's right-click menu and **File › Info › Account settings › Shared mailboxes**), its folders follow the account's as a mailbox of its own, its mail is read there and a reply or new mail with its address goes out of it. Adding the first one signs in again, once, for the permissions of other people's mailboxes (`Mail.ReadWrite.Shared`, `Mail.Send.Shared`).
+- A shared mailbox added to an Exchange or Microsoft 365 account that can't be opened (no Full Access to it, or a sign-in to approve) is said under **File › Info › Account settings › Shared mailboxes**, with why in your language: it was only in the log, and the mailbox just never came.
 
 ### Fixed
 

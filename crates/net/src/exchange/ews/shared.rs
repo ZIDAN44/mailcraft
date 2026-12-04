@@ -90,6 +90,12 @@ impl Client {
         self.shared_listed.borrow_mut().take();
     }
 
+    /// The shared mailboxes added by hand that the last folder listing couldn't open: each one's
+    /// address, and why.
+    pub fn refused_shared(&self) -> Vec<(String, String)> {
+        self.shared_refused.borrow().clone()
+    }
+
     /// [`Client::shared_mailboxes`]: those the folder listing just found, else asked now.
     pub(crate) fn listed_shared_mailboxes(&self) -> Vec<SharedMailbox> {
         Listed::take(&self.shared_listed).unwrap_or_else(|| self.shared_mailboxes())

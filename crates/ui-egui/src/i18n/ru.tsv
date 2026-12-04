@@ -2423,3 +2423,7 @@ count	occurrences	повторений
 	The toolbar has its own buttons again.	На панели инструментов снова исходные кнопки.
 	Toolbar	Панель инструментов
 	“{name}” taken off the toolbar.	«{name}» убрано с панели инструментов.
+	{address} couldn't be opened: {error}	Не удалось открыть {address}: {error}
+	none of its folders could be opened: ask for Full Access to it	не удалось открыть ни одной папки: попросите полный доступ к ящику
+	you don't have access to it: ask for Full Access to it	у вас нет доступа к ящику: попросите полный доступ к нему
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft отказывает в доступе к этому ящику: войдите снова, чтобы разрешить чтение ящиков, к которым у вас есть доступ, или попросите полный доступ к нему

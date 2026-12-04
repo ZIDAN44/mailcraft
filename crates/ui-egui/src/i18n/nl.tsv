@@ -2405,3 +2405,7 @@ count	occurrences	keer
 	The toolbar has its own buttons again.	De werkbalk heeft weer zijn eigen knoppen.
 	Toolbar	Werkbalk
 	“{name}” taken off the toolbar.	“{name}” van de werkbalk gehaald.
+	{address} couldn't be opened: {error}	{address} kon niet worden geopend: {error}
+	none of its folders could be opened: ask for Full Access to it	geen van de mappen kon worden geopend: vraag om volledige toegang ertoe
+	you don't have access to it: ask for Full Access to it	u hebt er geen toegang toe: vraag om volledige toegang ertoe
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft weigert dit postvak: meld u opnieuw aan om het lezen van de postvakken waartoe u toegang hebt goed te keuren, of vraag om volledige toegang ertoe

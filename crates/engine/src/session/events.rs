@@ -114,6 +114,11 @@ impl Session {
                     a.quota = Some((used, limit));
                 }
             }
+            Event::SharedRefused { account, refused } => {
+                if let Some(a) = self.account_mut(&account) {
+                    a.shared_refused = refused;
+                }
+            }
             Event::Vacation { account, vacation, error } => self.vacation_read(&account, vacation, error),
             Event::ServerRules { account, rules, error } => self.server_rules_read(&account, rules, error),
             Event::FreeBusy { account, from, to, answers } => self.free_busy_answered(&account, from, to, answers),

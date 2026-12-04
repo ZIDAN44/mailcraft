@@ -405,6 +405,16 @@ pub const GOOGLE_APP_PASSWORDS: &str = "https://myaccount.google.com/apppassword
 /// Said in place of Google's English text, so it can be translated.
 pub const GOOGLE_APP_PASSWORD_NEEDED: &str = "Google doesn't let mail apps sign in with your Google password while 2-Step Verification is on. Make an app password at https://myaccount.google.com/apppasswords and enter it here instead.";
 
+/// Why a shared mailbox added to an Exchange or Microsoft 365 account didn't open, said in
+/// Account settings in these words so it can be translated: nothing of it came back.
+pub const SHARED_MAILBOX_EMPTY: &str = "none of its folders could be opened: ask for Full Access to it";
+/// … Exchange refused it for want of rights (`ErrorAccessDenied`).
+pub const SHARED_MAILBOX_DENIED: &str = "you don't have access to it: ask for Full Access to it";
+/// … Microsoft 365 refused it: the sign-in may not have approved reading other people's
+/// mailboxes, or there's no Full Access on it.
+pub const SHARED_MAILBOX_REFUSED: &str =
+    "Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it";
+
 /// Google's refusal of an account's own password where an app password is needed: IMAP's
 /// `[ALERT] Application-specific password required: https://support.google.com/…`, SMTP's
 /// `534-5.7.9 Application-specific password required.`

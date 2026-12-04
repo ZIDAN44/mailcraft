@@ -2409,3 +2409,7 @@ count	occurrences	apariții
 	The toolbar has its own buttons again.	Bara de instrumente are din nou butoanele proprii.
 	Toolbar	Bară de instrumente
 	“{name}” taken off the toolbar.	„{name}” a fost eliminat de pe bara de instrumente.
+	{address} couldn't be opened: {error}	{address} nu a putut fi deschis: {error}
+	none of its folders could be opened: ask for Full Access to it	niciunul dintre dosarele sale nu a putut fi deschis: cere acces complet la ea
+	you don't have access to it: ask for Full Access to it	nu ai acces la ea: cere acces complet la ea
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft refuză această căsuță: conectează-te din nou pentru a aproba citirea căsuțelor la care ai acces sau cere acces complet la ea

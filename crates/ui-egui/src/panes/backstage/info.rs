@@ -220,7 +220,25 @@ fn shared_mailboxes(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Ac
     let id = &a.config.id;
     let added = &a.config.shared_mailboxes;
     let about = if added.is_empty() { tl!("Mailboxes you have full access to open by themselves.").to_string() } else { added.join(", ") };
-    setting_row(ui, t, false, name(t, tl!("Shared mailboxes")), Some(note(t, &about)), |ui| {
+    // One the last listing couldn't open, and why (no Full Access, or a sign-in to approve
+    // them): said here, or it just never came.
+    let refused: Vec<String> = a
+        .shared_refused
+        .iter()
+        .filter(|(who, _)| added.iter().any(|m| m.eq_ignore_ascii_case(who)))
+        .map(|(who, why)| tf!("{address} couldn't be opened: {error}", address = who, error = crate::i18n::error(why)))
+        .collect();
+    // The mailboxes in the note's colour, and only what went wrong in the warning's.
+    let about: egui::WidgetText = if refused.is_empty() {
+        note(t, &about).into()
+    } else {
+        let mut job = egui::text::LayoutJob::default();
+        let font = theme::regular(crate::sizes::CAPTION);
+        job.append(&about, 0.0, egui::TextFormat { font_id: font.clone(), color: t.faint, ..Default::default() });
+        job.append(&format!("\n{}", refused.join("\n")), 0.0, egui::TextFormat { font_id: font, color: t.warn, ..Default::default() });
+        job.into()
+    };
+    setting_row_at(ui, t, false, name(t, tl!("Shared mailboxes")), Some(about), |ui| {
         if ui.button(tl!("Add…")).clicked() {
             acts.push(Action::Dialog(Dialog::AddSharedMailbox { account: id.clone(), address: String::new(), error: None }));
         }

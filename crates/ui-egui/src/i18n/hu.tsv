@@ -2410,3 +2410,7 @@ count	occurrences	előfordulás
 	The toolbar has its own buttons again.	Az eszköztáron ismét a saját gombjai vannak.
 	Toolbar	Eszköztár
 	“{name}” taken off the toolbar.	„{name}” eltávolítva az eszköztárról.
+	{address} couldn't be opened: {error}	Nem sikerült megnyitni: {address}: {error}
+	none of its folders could be opened: ask for Full Access to it	egyik mappája sem nyílt meg: kérjen hozzá teljes hozzáférést
+	you don't have access to it: ask for Full Access to it	nincs hozzáférése: kérjen hozzá teljes hozzáférést
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	A Microsoft elutasítja ezt a postafiókot: jelentkezzen be újra, és engedélyezze azoknak a postafiókoknak az olvasását, amelyekhez hozzáfér, vagy kérjen hozzá teljes hozzáférést

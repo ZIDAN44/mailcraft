@@ -152,6 +152,9 @@ pub struct Client {
     /// The shared mailboxes whose folders were listed: requests about their calendars are
     /// routed to them.
     shared_open: RefCell<Vec<String>>,
+    /// The shared mailboxes added by hand the last listing couldn't open, and why
+    /// ([`Client::refused_shared`]).
+    shared_refused: RefCell<Vec<(String, String)>>,
     /// The account's Autodiscover answer, once asked (`None` inside when there was none).
     discovered: RefCell<Option<Option<String>>>,
     /// The folders of the shared mailboxes listed: the mailbox each is in (its address) and the
@@ -283,6 +286,7 @@ impl Client {
             anchor: RefCell::new(None),
             shared_added: RefCell::new(Vec::new()),
             shared_open: RefCell::new(Vec::new()),
+            shared_refused: RefCell::new(Vec::new()),
             discovered: RefCell::new(None),
             shared_roles: RefCell::new(HashMap::new()),
             pf_listed: RefCell::new(None),

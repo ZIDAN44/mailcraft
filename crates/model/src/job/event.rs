@@ -67,6 +67,13 @@ pub enum Event {
         #[serde(default, skip_serializing_if = "FailureKind::is_other")]
         kind: FailureKind,
     },
+    /// The shared mailboxes added to an Exchange or Microsoft 365 account that its folder
+    /// listing couldn't open, each one's address and why (said in Account settings); none when
+    /// every one opened. Said after each listing of its folders.
+    SharedRefused {
+        account: String,
+        refused: Vec<(String, String)>,
+    },
     /// A mailbox change could not be applied on the server (it was rolled back locally).
     OpFailed {
         account: String,

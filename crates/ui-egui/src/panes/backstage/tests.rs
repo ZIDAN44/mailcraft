@@ -19,7 +19,7 @@ fn a_setting_rows_controls_never_cover_its_text() {
                         &t,
                         true,
                         name(&t, "Account"),
-                        Some(note(&t, "Its contacts, calendar, notes and tasks go inside it too.")),
+                        Some(note(&t, "Its contacts, calendar, notes and tasks go inside it too.").into()),
                         |ui| {
                             let _ = ui.button("Export…");
                             egui::ComboBox::from_id_salt("account")

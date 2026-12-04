@@ -33,6 +33,12 @@ impl Client {
         self.shared_again.set(wait);
     }
 
+    /// The shared mailboxes added that the last folder listing couldn't open: each one's
+    /// address, and why.
+    pub fn refused_shared(&self) -> Vec<(String, String)> {
+        self.shared_refused.borrow().clone()
+    }
+
     /// The addresses added by hand ([`Client::set_shared`]).
     pub(super) fn added_shared(&self) -> Vec<String> {
         self.shared_added.borrow().clone()
@@ -145,10 +151,7 @@ impl Client {
         if role_of.is_empty()
             && batched.iter().any(|(s, b)| *s == 403 && b.pointer("/error/code").and_then(Value::as_str) == Some("ErrorAccessDenied"))
         {
-            return Err(NetError::No(
-                "Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it"
-                    .into(),
-            ));
+            return Err(NetError::No(mailcraft_model::SHARED_MAILBOX_REFUSED.into()));
         }
         let skip: Vec<String> = bodies.iter().skip(roles.len()).filter_map(id).collect();
         let root = bodies.first().and_then(Option::as_ref).and_then(|b| b.get("parentFolderId").and_then(Value::as_str)).map(str::to_string);
@@ -160,6 +163,7 @@ impl Client {
     /// left out.
     pub(super) fn shared_mailboxes(&self, out: &mut Vec<Mailbox>) {
         let mut open = Vec::new();
+        let mut refused = Vec::new();
         self.shared_tried.set(Some(std::time::Instant::now()));
         for address in self.added_shared() {
             match self.another_mailbox(&address) {
@@ -168,13 +172,20 @@ impl Client {
                     open.push(address.clone());
                     out.append(&mut theirs);
                 }
-                Ok(theirs) => log::info!("shared mailbox {}: no folders ({} came back)", address, theirs.len()),
-                Err(e) => log::warn!("shared mailbox {}: {e}", address),
+                Ok(theirs) => {
+                    log::info!("shared mailbox {}: no folders ({} came back)", address, theirs.len());
+                    refused.push((address, mailcraft_model::SHARED_MAILBOX_EMPTY.to_string()));
+                }
+                Err(e) => {
+                    log::warn!("shared mailbox {}: {e}", address);
+                    refused.push((address, e.to_string()));
+                }
             }
         }
         // One not listed is asked for again a while later ([`Client::in_folder`]).
         self.shared_listed.set(open.len() == self.added_shared().len());
         *self.shared_open.borrow_mut() = open;
+        *self.shared_refused.borrow_mut() = refused;
     }
 
     /// A shared mailbox's mail folders, under a folder named for it (its address; the

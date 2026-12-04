@@ -94,6 +94,9 @@ pub struct AccountState {
     pub vacation: VacationState,
     /// Its Inbox rules on the server (Exchange's), as last read.
     pub server_rules: server_rules::ServerRulesState,
+    /// Its shared mailboxes the last folder listing couldn't open, each one's address and why
+    /// (an Exchange or Microsoft 365 account's; said in Account settings).
+    pub shared_refused: Vec<(String, String)>,
 }
 
 /// What is known of an account's automatic replies.

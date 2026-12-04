@@ -435,3 +435,30 @@ fn a_late_copy_for_a_shared_mailbox_down_a_moment_is_filed() {
     let d = server.data.lock().unwrap();
     assert_eq!(d.shared[0].messages.len(), 1, "its copy filed in the shared mailbox's Sent Items");
 }
+
+/// A shared mailbox the account can't open is said, with why, by the folder listing and by the
+/// worker after it (for Account settings): it was only in the log, and the mailbox just never
+/// came. One that opens isn't; the next listing says it again, or that none is refused.
+#[test]
+fn a_shared_mailbox_that_cant_be_opened_is_said() {
+    let (server, _) = shared_server(0);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_addresses(["me@contoso.example"]);
+    c.set_shared(&["help@contoso.example".to_string(), "nobody@contoso.example".to_string()]);
+    crate::graph::list_folders(&c, &mut crate::jmap::State::default(), "g1").unwrap();
+    let refused = c.refused_shared();
+    assert_eq!(refused.iter().map(|(a, _)| a.as_str()).collect::<Vec<_>>(), ["nobody@contoso.example"], "{refused:?}");
+    assert!(!refused[0].1.is_empty(), "with why");
+    // The account's worker says it.
+    let store = crate::fake::store("shared-graph-refused");
+    let mut pool = crate::worker::Pool::new(store, Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.opts.prefetch = 0;
+    let mut acc = account("g1", &server.base);
+    acc.shared_mailboxes = vec!["help@contoso.example".to_string(), "nobody@contoso.example".to_string()];
+    pool.submit(Job::Start { account: acc, password: Some(Secret(TOKEN.into())) });
+    until(
+        &pool,
+        "the refused one said",
+        |e| matches!(e, Event::SharedRefused { account, refused } if account == "g1" && refused.len() == 1 && refused[0].0 == "nobody@contoso.example"),
+    );
+    until_idle(&pool, "g1");
+}

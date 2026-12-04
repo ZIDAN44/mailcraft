@@ -63,6 +63,8 @@ pub struct Client {
     /// The shared mailboxes whose folders were listed: their mail is read in them, and sent from
     /// them.
     shared_open: RefCell<Vec<String>>,
+    /// The shared mailboxes the last listing couldn't open, and why ([`Client::refused_shared`]).
+    shared_refused: RefCell<Vec<(String, String)>>,
     /// The folders of the shared mailboxes listed: the mailbox each is in (its address) and the
     /// role it has there (`Other` for its top folder and the folders that aren't special here).
     shared_roles: RefCell<HashMap<String, (String, FolderRole)>>,
@@ -138,6 +140,7 @@ impl Client {
             me: Vec::new(),
             shared_added: RefCell::new(Vec::new()),
             shared_open: RefCell::new(Vec::new()),
+            shared_refused: RefCell::new(Vec::new()),
             shared_roles: RefCell::new(HashMap::new()),
             shared_listed: Cell::new(false),
             shared_tried: Cell::new(None),

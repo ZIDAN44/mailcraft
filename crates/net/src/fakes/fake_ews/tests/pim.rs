@@ -770,3 +770,24 @@ fn a_changed_contact_is_made_again_and_refusals_are_said() {
     assert!(sync.events.iter().any(|e| e.event.summary == "Review"));
     assert_eq!((sync.synced_calendars.len(), sync.synced_books.len()), (1, 0));
 }
+
+/// A shared mailbox added by hand that can't be opened (no access to it) is said, with why, so
+/// Account settings can show it: it was only in the log, and the mailbox just never came. Why is
+/// in MailCraft's words, which are translated, not the server's. One the server maps to the
+/// account by itself and won't open isn't: it wasn't asked for.
+#[test]
+fn a_shared_mailbox_added_that_cant_be_opened_is_said() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let box_ =
+        |address: &str, name: &str, automap: bool| SharedBox { address: address.into(), name: name.into(), automap, legacy: false, granted: false };
+    d.shared_mailbox(box_("boss@contoso.example", "Boss", false));
+    d.shared_mailbox(box_("ceo@contoso.example", "CEO", true));
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    c.set_shared(&["boss@contoso.example".to_string()]);
+    crate::ews::list_folders(&c, &mut crate::jmap::State::default(), "a1").unwrap();
+    let refused = c.refused_shared();
+    assert_eq!(refused.iter().map(|(a, _)| a.as_str()).collect::<Vec<_>>(), ["boss@contoso.example"], "{refused:?}");
+    assert_eq!(refused[0].1, mailcraft_model::SHARED_MAILBOX_DENIED, "with why");
+}

@@ -2410,3 +2410,7 @@ count	occurrences	ocorrências
 	The toolbar has its own buttons again.	A barra de ferramentas voltou aos botões próprios.
 	Toolbar	Barra de ferramentas
 	“{name}” taken off the toolbar.	“{name}” removido da barra de ferramentas.
+	{address} couldn't be opened: {error}	Não foi possível abrir {address}: {error}
+	none of its folders could be opened: ask for Full Access to it	nenhuma das pastas pôde ser aberta: peça acesso total a ela
+	you don't have access to it: ask for Full Access to it	você não tem acesso a ela: peça acesso total a ela
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	A Microsoft recusa esta caixa: entre novamente para aprovar a leitura das caixas às quais você tem acesso, ou peça acesso total a ela

@@ -2418,3 +2418,7 @@ count	occurrences	次
 	The toolbar has its own buttons again.	工具列已恢復原有按鈕。
 	Toolbar	工具列
 	“{name}” taken off the toolbar.	已從工具列移除「{name}」。
+	{address} couldn't be opened: {error}	無法開啟 {address}: {error}
+	none of its folders could be opened: ask for Full Access to it	無法開啟其任何資料夾：請申請對它的完整存取權
+	you don't have access to it: ask for Full Access to it	你沒有存取權：請申請對它的完整存取權
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft 拒絕了此信箱：請重新登入以核准讀取你有存取權的信箱，或申請對它的完整存取權

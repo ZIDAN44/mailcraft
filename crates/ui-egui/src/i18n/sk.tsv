@@ -2424,3 +2424,7 @@ count	occurrences	opakovaní
 	The toolbar has its own buttons again.	Panel nástrojov má opäť pôvodné tlačidlá.
 	Toolbar	Panel nástrojov
 	“{name}” taken off the toolbar.	„{name}“ odstránené z panela nástrojov.
+	{address} couldn't be opened: {error}	{address} sa nepodarilo otvoriť: {error}
+	none of its folders could be opened: ask for Full Access to it	nepodarilo sa otvoriť žiadny z jej priečinkov: požiadajte o úplný prístup k nej
+	you don't have access to it: ask for Full Access to it	nemáte k nej prístup: požiadajte o úplný prístup k nej
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft odmieta túto schránku: prihláste sa znova a schváľte čítanie schránok, ku ktorým máte prístup, alebo požiadajte o úplný prístup k nej

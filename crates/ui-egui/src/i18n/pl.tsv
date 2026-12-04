@@ -2423,3 +2423,7 @@ count	occurrences	wystąpieniach
 	The toolbar has its own buttons again.	Pasek narzędzi ma znowu domyślne przyciski.
 	Toolbar	Pasek narzędzi
 	“{name}” taken off the toolbar.	Usunięto „{name}” z paska narzędzi.
+	{address} couldn't be opened: {error}	Nie można otworzyć {address}: {error}
+	none of its folders could be opened: ask for Full Access to it	nie udało się otworzyć żadnego z jej folderów: poproś o pełny dostęp do niej
+	you don't have access to it: ask for Full Access to it	nie masz do niej dostępu: poproś o pełny dostęp do niej
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft odmawia dostępu do tej skrzynki: zaloguj się ponownie, aby zatwierdzić odczyt skrzynek, do których masz dostęp, lub poproś o pełny dostęp do niej

@@ -12,6 +12,7 @@ pub(super) mod importing;
 mod offers;
 mod options_look;
 mod send_receive;
+mod shared_mailboxes;
 
 pub(super) fn jmap_form() -> Dialog {
     let mut d = Dialog::add_account_with("zoe@fastmail.example", true);

@@ -2406,3 +2406,7 @@ count	occurrences	回
 	The toolbar has its own buttons again.	ツール バーを既定のボタンに戻しました。
 	Toolbar	ツール バー
 	“{name}” taken off the toolbar.	「{name}」をツール バーから削除しました。
+	{address} couldn't be opened: {error}	{address} を開けませんでした: {error}
+	none of its folders could be opened: ask for Full Access to it	フォルダーを 1 つも開けませんでした: フル アクセス権を依頼してください
+	you don't have access to it: ask for Full Access to it	アクセス権がありません: フル アクセス権を依頼してください
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft がこのメールボックスを拒否しています: もう一度サインインして、アクセス権のあるメールボックスの読み取りを承認するか、フル アクセス権を依頼してください

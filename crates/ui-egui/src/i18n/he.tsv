@@ -2405,3 +2405,7 @@ count	occurrences	פעמים
 	The toolbar has its own buttons again.	סרגל הכלים חזר לכפתורים המקוריים שלו.
 	Toolbar	סרגל כלים
 	“{name}” taken off the toolbar.	„{name}” הוסר מסרגל הכלים.
+	{address} couldn't be opened: {error}	לא ניתן היה לפתוח את {address}: {error}
+	none of its folders could be opened: ask for Full Access to it	לא ניתן היה לפתוח אף אחת מהתיקיות שלה: בקש גישה מלאה אליה
+	you don't have access to it: ask for Full Access to it	אין לך גישה אליה: בקש גישה מלאה אליה
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft מסרבת לתיבה הזו: היכנס שוב כדי לאשר קריאה של התיבות שיש לך גישה אליהן, או בקש גישה מלאה אליה

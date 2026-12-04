@@ -91,6 +91,7 @@ impl Worker {
                 if say {
                     self.publish_folders();
                 }
+                self.say_refused_shared();
                 true
             }
             Err(e) if quiet => {
@@ -102,6 +103,20 @@ impl Worker {
                 false
             }
         }
+    }
+
+    /// The shared mailboxes added that the listing just done couldn't open, and why (none when
+    /// every one opened): said for Account settings, an Exchange or Microsoft 365 account's.
+    fn say_refused_shared(&self) {
+        if self.acc.shared_mailboxes.is_empty() {
+            return;
+        }
+        let refused = match self.conn.as_ref() {
+            Some(Conn::Graph(c)) => c.refused_shared(),
+            Some(Conn::Ews(c)) => c.refused_shared(),
+            _ => return,
+        };
+        self.sink.emit(Event::SharedRefused { account: self.id(), refused });
     }
 
     /// The folders the list on disk has while changes to the folders wait to be sent (none when

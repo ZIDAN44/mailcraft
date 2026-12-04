@@ -2414,3 +2414,7 @@ count	occurrences	مرات
 	The toolbar has its own buttons again.	عاد شريط الأدوات إلى أزراره الأصلية.
 	Toolbar	شريط الأدوات
 	“{name}” taken off the toolbar.	تمت إزالة «{name}» من شريط الأدوات.
+	{address} couldn't be opened: {error}	تعذّر فتح {address}: {error}
+	none of its folders could be opened: ask for Full Access to it	تعذّر فتح أي من مجلداته: اطلب وصولاً كاملاً إليه
+	you don't have access to it: ask for Full Access to it	ليس لديك وصول إليه: اطلب وصولاً كاملاً إليه
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	ترفض Microsoft هذا الصندوق: سجّل الدخول مرة أخرى للموافقة على قراءة الصناديق التي لديك وصول إليها، أو اطلب وصولاً كاملاً إليه

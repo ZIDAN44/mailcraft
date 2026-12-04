@@ -2409,3 +2409,7 @@ count	occurrences	회
 	The toolbar has its own buttons again.	도구 모음을 기본 단추로 되돌렸습니다.
 	Toolbar	도구 모음
 	“{name}” taken off the toolbar.	"{name}"을(를) 도구 모음에서 제거했습니다.
+	{address} couldn't be opened: {error}	{address}을(를) 열 수 없습니다: {error}
+	none of its folders could be opened: ask for Full Access to it	폴더를 하나도 열 수 없습니다: 모든 권한을 요청하세요
+	you don't have access to it: ask for Full Access to it	액세스 권한이 없습니다: 모든 권한을 요청하세요
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft가 이 사서함을 거부합니다: 다시 로그인하여 액세스 권한이 있는 사서함 읽기를 승인하거나 모든 권한을 요청하세요

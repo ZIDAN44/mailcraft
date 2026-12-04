@@ -575,6 +575,20 @@ fn shared_mailboxes_are_added_on_microsoft_365() {
     assert!(s.account(&id).unwrap().config.shared_mailboxes.is_empty());
 }
 
+/// The shared mailboxes the account's listing couldn't open are kept with it, each with why,
+/// for Account settings to say; the next listing's word replaces them.
+#[test]
+fn the_shared_mailboxes_refused_are_kept_with_the_account() {
+    let mut s = sample_session("shared-mailboxes-refused");
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "riley@contoso.example", "graph": true})).unwrap()["account"].as_str().unwrap().to_string();
+    let refused = vec![("sales@contoso.example".to_string(), "no access".to_string())];
+    s.apply(Event::SharedRefused { account: id.clone(), refused: refused.clone() });
+    assert_eq!(s.account(&id).unwrap().shared_refused, refused);
+    s.apply(Event::SharedRefused { account: id.clone(), refused: Vec::new() });
+    assert!(s.account(&id).unwrap().shared_refused.is_empty(), "opened now");
+}
+
 /// An address is the account's other address or its shared mailbox, never both: From would
 /// list it twice, and the mail sent from the shared mailbox's row went as the other address.
 /// Either is refused while it's the other.

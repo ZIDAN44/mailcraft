@@ -42,6 +42,10 @@ impl Client {
         // Shared mailboxes, each under a folder of its own (named so it can't be taken for one
         // of the account's folders).
         let mut open = Vec::new();
+        // One added by hand that won't open is said; one the server maps by itself wasn't asked
+        // for.
+        let mut refused = Vec::new();
+        let added = |address: &str| self.shared_added.borrow().iter().any(|a| a.eq_ignore_ascii_case(address));
         self.shared_roles.borrow_mut().clear();
         // Kept for the calendars and contacts read next.
         let found = self.shared_mailboxes();
@@ -55,11 +59,24 @@ impl Client {
                     open.push(sm.address.clone());
                     out.extend(f);
                 }
-                Ok(_) => log::info!("shared mailbox {}: no folders", sm.address),
-                Err(e) => log::warn!("shared mailbox {}: {e}", sm.address),
+                Ok(_) => {
+                    log::info!("shared mailbox {}: no folders", sm.address);
+                    if added(&sm.address) {
+                        refused.push((sm.address.clone(), mailcraft_model::SHARED_MAILBOX_EMPTY.to_string()));
+                    }
+                }
+                Err(e) => {
+                    log::warn!("shared mailbox {}: {e}", sm.address);
+                    // No rights to it: said in words that can be translated, not the server's.
+                    let why = if super::requests::denied(&e) { mailcraft_model::SHARED_MAILBOX_DENIED.to_string() } else { e.to_string() };
+                    if added(&sm.address) {
+                        refused.push((sm.address.clone(), why));
+                    }
+                }
             }
         }
         *self.shared_open.borrow_mut() = open;
+        *self.shared_refused.borrow_mut() = refused;
         Ok(out)
     }
 

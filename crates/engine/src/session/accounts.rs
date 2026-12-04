@@ -92,6 +92,7 @@ impl Session {
                     quota: None,
                     vacation: VacationState::Unknown,
                     server_rules: Default::default(),
+                    shared_refused: Vec::new(),
                 });
             }
         }
@@ -168,6 +169,7 @@ impl Session {
             quota: None,
             vacation: VacationState::Unknown,
             server_rules: Default::default(),
+            shared_refused: Vec::new(),
         });
         self.save_accounts();
         self.move_to_sending_account();

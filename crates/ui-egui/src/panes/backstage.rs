@@ -336,16 +336,17 @@ fn card(ui: &mut Ui, t: &Tokens, title: &str, about: Option<&str>, body: impl Fn
 /// the controls leave; when that's too little (a narrow window, wide controls), the controls go
 /// under the text instead, so the two never overlap.
 fn setting_row(ui: &mut Ui, t: &Tokens, first: bool, label: RichText, about: Option<RichText>, control: impl FnOnce(&mut Ui)) {
-    let _ = setting_row_at(ui, t, first, label, about, control);
+    let _ = setting_row_at(ui, t, first, label, about.map(Into::into), control);
 }
 
-/// [`setting_row`], saying where the text and the controls went.
+/// [`setting_row`], saying where the text and the controls went; its line under the name may be
+/// in more than one colour (a note, then what went wrong).
 fn setting_row_at(
     ui: &mut Ui,
     t: &Tokens,
     first: bool,
     label: RichText,
-    about: Option<RichText>,
+    about: Option<egui::WidgetText>,
     control: impl FnOnce(&mut Ui),
 ) -> (egui::Rect, egui::Rect) {
     if !first {
@@ -361,7 +362,7 @@ fn setting_row_at(
     let (controls_w, text_h): (f32, f32) = ui.data(|d| d.get_temp(id)).unwrap_or((300.0, 0.0));
     let full = ui.available_width();
     let gap = 24.0;
-    let text = |ui: &mut Ui, label: RichText, about: Option<RichText>| {
+    let text = |ui: &mut Ui, label: RichText, about: Option<egui::WidgetText>| {
         ui.spacing_mut().item_spacing.y = 2.0;
         match about {
             Some(about) => {

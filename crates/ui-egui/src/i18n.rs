@@ -372,9 +372,14 @@ pub fn tfmt(template: &str, args: &[(&str, &str)]) -> String {
 
 /// MailCraft's own words for a refusal, found in an error (Google asking for an app password,
 /// issue #164: after "sign-in failed: " where the server's refusal of a message passes it
-/// on), translated; `None` for a server's own words, which aren't.
+/// on; why a shared mailbox didn't open), translated; `None` for a server's own words, which
+/// aren't.
 pub fn fixed_reason(error: &str) -> Option<String> {
-    [mailcraft_engine::model::GOOGLE_APP_PASSWORD_NEEDED].into_iter().find(|r| error.contains(r)).map(|r| t(r).to_string())
+    use mailcraft_engine::model::{GOOGLE_APP_PASSWORD_NEEDED, SHARED_MAILBOX_DENIED, SHARED_MAILBOX_EMPTY, SHARED_MAILBOX_REFUSED};
+    [GOOGLE_APP_PASSWORD_NEEDED, SHARED_MAILBOX_DENIED, SHARED_MAILBOX_EMPTY, SHARED_MAILBOX_REFUSED]
+        .into_iter()
+        .find(|r| error.contains(r))
+        .map(|r| t(r).to_string())
 }
 
 /// An error as shown: [`fixed_reason`] alone where it holds one, else as it is.
