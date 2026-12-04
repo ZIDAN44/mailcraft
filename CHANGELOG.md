@@ -23,6 +23,7 @@ on GitHub.
 
 - An event, a task, a contact or a person's card opens in a window of its own, as a message does: move it anywhere on the screen and size it, and the next one of its kind opens where the last was. The main window waits behind it, as behind a dialog; a click there brings the window forward (#370).
 - A meeting's form lists its guests above its notes, by their answers: the organizer first, then accepted, tentative, declined and no answer yet, each with how many, and each guest with their photo or initials. They were a line of text under the notes (#384).
+- Notes has the folder pane as the other modules do, saying how many notes there are, so the modules' buttons stay in their row at its foot rather than moving to a strip on the left; minimize the pane for the strip in every module (#387).
 
 ### Fixed
 

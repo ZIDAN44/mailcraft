@@ -246,3 +246,35 @@ fn a_meetings_guests_are_listed_by_their_answers() {
     let said = named(&ctx, &mut a, SIZE);
     assert!(said.iter().any(|n| n.name() == Some("Kim Bo") && n.role == Role::Label), "each guest said to a screen reader");
 }
+
+/// Issue #387: the modules' buttons are where they are in every module, Notes too: a row at the
+/// foot of the folder pane (in Notes they were a strip down the window's left, the minimized
+/// pane's), and down the strip in every module once the pane is minimized.
+#[test]
+fn the_module_buttons_stay_put_in_notes() {
+    let (mut a, ctx) = settled("notes-module-buttons", "tasks");
+    let calendar = |ctx: &egui::Context, a: &mut MailApp| {
+        let all = named(ctx, a, SIZE);
+        let found = all.iter().filter(|n| n.role == Role::Button && n.label.as_deref() == Some("Calendar")).find_map(|n| n.rect);
+        found.unwrap_or_else(|| panic!("the Calendar module's button"))
+    };
+    let tasks = calendar(&ctx, &mut a);
+    a.run("view.module", json!({"name": "notes"}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let notes = calendar(&ctx, &mut a);
+    assert!((notes.center() - tasks.center()).length() < 1.0, "Notes {notes:?}, Tasks {tasks:?}");
+    // The pane minimized: the strip, in Notes as in Tasks.
+    a.run("view.folderPane", json!({"minimized": true}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let notes = calendar(&ctx, &mut a);
+    a.run("view.module", json!({"name": "tasks"}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let tasks = calendar(&ctx, &mut a);
+    assert!((notes.center() - tasks.center()).length() < 1.0, "minimized: Notes {notes:?}, Tasks {tasks:?}");
+}
