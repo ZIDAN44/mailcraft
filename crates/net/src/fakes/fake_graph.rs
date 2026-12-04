@@ -13,7 +13,8 @@ use super::http;
 pub const TOKEN: &str = "test-token";
 const ROOT: &str = "root";
 /// A shared mailbox's root (its top-level folders' parent), not the account's own one: its
-/// mail lives under its root as the account's own does under theirs.
+/// mail lives under its root as the account's own does under theirs. Each mailbox's is its own,
+/// this followed by its number ([`SharedMailBox::root`]).
 const SHARED_ROOT: &str = "shared-root";
 
 /// The account these tests sign in with (`id`, `me@contoso.example`), on the fake at `base`.
@@ -57,6 +58,9 @@ pub struct SharedMailBox {
     pub messages: Vec<Msg>,
     /// MIME sources handed to its `sendMail`.
     pub sent: Vec<Vec<u8>>,
+    /// Its number among the shared mailboxes, in its ids: no two mailboxes' ids are the same,
+    /// as no two real ones' are.
+    number: usize,
     next: u32,
 }
 
@@ -64,8 +68,14 @@ impl SharedMailBox {
     /// In it, a folder (in no other, `known` its well-known name): its id.
     pub fn folder(&mut self, name: &str, parent: Option<&str>, known: Option<&str>) -> String {
         let id = self.id("SF");
-        self.folders.push(Fo { id: id.clone(), name: name.into(), parent: parent.unwrap_or(SHARED_ROOT).into(), known: known.map(str::to_string) });
+        let parent = parent.map_or_else(|| self.root(), str::to_string);
+        self.folders.push(Fo { id: id.clone(), name: name.into(), parent, known: known.map(str::to_string) });
         id
+    }
+
+    /// Its root: its top-level folders' parent.
+    fn root(&self) -> String {
+        format!("{SHARED_ROOT}-{}", self.number)
     }
 
     /// In it, a message filed: its id.
@@ -88,7 +98,7 @@ impl SharedMailBox {
 
     fn id(&mut self, prefix: &str) -> String {
         self.next += 1;
-        format!("{prefix}{}", self.next)
+        format!("{prefix}{}-{}", self.number, self.next)
     }
 }
 
@@ -222,7 +232,8 @@ impl Data {
         let i = match self.shared.iter().position(|s| s.address.eq_ignore_ascii_case(address)) {
             Some(i) => i,
             None => {
-                self.shared.push(SharedMailBox { address: address.trim().to_string(), ..Default::default() });
+                let number = self.shared.len() + 1;
+                self.shared.push(SharedMailBox { address: address.trim().to_string(), number, ..Default::default() });
                 self.shared.len() - 1
             }
         };

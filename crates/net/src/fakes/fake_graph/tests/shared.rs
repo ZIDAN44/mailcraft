@@ -335,3 +335,34 @@ fn a_move_between_mailboxes_that_fails_leaves_one_copy() {
     crate::graph::apply_remote(&c, &st, &to_inbox).unwrap();
     assert_eq!(copies(&server), (0, 1));
 }
+
+/// Two shared mailboxes: each one's folders say it's theirs, and its mail is read there. (The
+/// fake gave both the same ids, so the second's folders were taken for the first's.)
+#[test]
+fn two_shared_mailboxes_keep_their_own_folders() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    for who in ["help@contoso.example", "sales@contoso.example"] {
+        let s = d.shared(who);
+        let inbox = s.folder("Inbox", None, Some("inbox"));
+        s.deliver(&inbox, &mail(who, who), false, "2024-05-06T10:00:00Z");
+    }
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_addresses(["me@contoso.example"]);
+    c.set_shared(&["help@contoso.example".to_string(), "sales@contoso.example".to_string()]);
+    let mut st = crate::jmap::State::default();
+    let found = crate::graph::list_folders(&c, &mut st, "g1").unwrap();
+    let store = crate::fake::store("shared-graph-two");
+    let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
+    for who in ["help@contoso.example", "sales@contoso.example"] {
+        for path in [who.to_string(), format!("{who}/Inbox")] {
+            let f = found.iter().find(|f| f.path == path).unwrap_or_else(|| panic!("{path}: {found:?}"));
+            assert_eq!(f.mailbox.as_deref(), Some(who), "{path}");
+        }
+        let inbox = format!("{who}/Inbox");
+        crate::graph::sync_folder(&c, &mut st, &store, "g1", &inbox, &opts).unwrap();
+        let key = store.load_folder("g1", &inbox).unwrap().messages[0].key.clone();
+        let (raw, _) = crate::graph::fetch_body(&c, &st, &store, &key, 0).unwrap();
+        assert_eq!(raw, mail(who, who), "{who}'s own mail");
+    }
+}

@@ -34,9 +34,9 @@ impl Data {
         match (method, parts) {
             ("GET", ["me", "mailFolders"]) => {
                 // A shared mailbox's (asked for through `/users/{who}/…`) sit under its own
-                // root, not the account's one; never both at once in the folders held.
+                // root, not the account's one; never two mailboxes' at once in the folders held.
                 self.page(
-                    self.folders.iter().filter(|f| f.parent == ROOT || f.parent == SHARED_ROOT).map(|f| self.folder_json(f)).collect(),
+                    self.folders.iter().filter(|f| f.parent == ROOT || f.parent.starts_with(SHARED_ROOT)).map(|f| self.folder_json(f)).collect(),
                     path,
                     query,
                     base,
