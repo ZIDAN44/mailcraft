@@ -393,6 +393,60 @@ fn the_corners_undo_goes_once_something_newer_is_done() {
     assert!(!undo_shown(&ctx, &mut a), "Undo would undo the newer change");
 }
 
+/// A shared mailbox's folder goes to *its* Deleted Items, undoes; without one, deleting it
+/// goes for good, which [`crate::dialogs::folder_goes_for_good`] must say the menu asks for
+/// (not a permanent delete without a word).
+#[test]
+fn a_shared_mailboxs_folder_is_deleted_in_its_mailbox() {
+    let (mut a, _) = app("folder-shared-delete");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.session.prefs.animations = false;
+    let shared = |p: &str, role| mailcraft_engine::model::Folder {
+        account: "sample".into(),
+        path: p.into(),
+        delimiter: Some('/'),
+        mailbox: Some("sales@contoso.example".into()),
+        mailbox_role: role,
+        selectable: true,
+        ..Default::default()
+    };
+    // The listing the server keeps: a folder change is applied to it too, and the session's copy
+    // is read back from it after the change.
+    let own = |p: &str, role| mailcraft_engine::model::Folder {
+        account: "sample".into(),
+        path: p.into(),
+        delimiter: Some('/'),
+        role,
+        selectable: true,
+        ..Default::default()
+    };
+    let folders = vec![
+        own("INBOX", mailcraft_engine::model::FolderRole::Inbox),
+        own("Trash", mailcraft_engine::model::FolderRole::Trash),
+        shared("sales@contoso.example", mailcraft_engine::model::FolderRole::Other),
+        shared("sales@contoso.example/Deleted Items", mailcraft_engine::model::FolderRole::Trash),
+        shared("sales@contoso.example/Planning", mailcraft_engine::model::FolderRole::Other),
+    ];
+    a.session.store.as_ref().unwrap().save_folders("sample", &folders).unwrap();
+    a.session.apply(MailEvent::Folders { account: "sample".into(), folders });
+    // Its menu says Delete folder, and deleting files it in that mailbox's Deleted Items.
+    let texts = pane(&ctx, &mut a, 2000.0, vec![]);
+    assert!(texts.iter().any(|(t, _)| t == "sales@contoso.example"), "{texts:?}");
+    a.run("folder.delete", json!({"account": "sample", "folder": "sales@contoso.example/Planning"}));
+    let after = a.session.accounts[0].folders.iter().map(|f| f.path.clone()).collect::<Vec<_>>();
+    assert!(a.session.folder("sample", "sales@contoso.example/Deleted Items/Planning").is_some(), "{after:?}");
+    assert!(a.session.folder("sample", "sales@contoso.example/Planning").is_none());
+    // One whose mailbox has no Deleted Items listed goes for good, so the menu asks first: the
+    // folder stays while the dialog is up, and goes once it's confirmed.
+    a.session.accounts[0].folders.retain(|f| f.path != "sales@contoso.example/Deleted Items");
+    let goes_for_good =
+        crate::dialogs::folder_goes_for_good(&a.session, &shared("sales@contoso.example/Planning", mailcraft_engine::model::FolderRole::Other));
+    assert!(goes_for_good, "asked when its mailbox has no Deleted Items");
+    a.run("folder.delete", json!({"account": "sample", "folder": "sales@contoso.example/Planning"}));
+    assert!(a.session.folder("sample", "sales@contoso.example/Planning").is_none(), "still deleted for good");
+}
+
 /// In the calendar, People and Tasks, Minimize is at the folder pane's end, as in Mail: at its
 /// left in Arabic and Hebrew, where the pane meets the rest of the window. It stayed at the
 /// right, the pane's outer edge there.
