@@ -15,7 +15,7 @@ pub(crate) const ICON_W: f32 = 24.0;
 /// new time, a series' pattern), and of the contact form, which has none: every label
 /// [`form_row`](super::form_row) is given, so the column fits them all (a test holds the lists
 /// to the forms).
-pub(crate) const ICON_FORM_LABELS: [&str; 25] = [
+pub(crate) const ICON_FORM_LABELS: [&str; 26] = [
     "Online meeting",
     "Starts",
     "Ends",
@@ -34,6 +34,7 @@ pub(crate) const ICON_FORM_LABELS: [&str; 25] = [
     "Categories",
     "Task list",
     "Invite",
+    "Guests",
     "Calendar",
     "Status",
     "Priority",

@@ -540,7 +540,7 @@ fn a_meeting_is_delegated_from_its_card_and_its_form() {
     let e = a.session.find_event(&uid).unwrap().1.event.clone();
     let f = crate::pim_dialogs::EventForm::open(&a.session, &uid, e.start).expect("its form");
     assert!(f.can_delegate);
-    assert!(f.attendees.iter().any(|(_, answer, to)| answer == "DELEGATED" && to == "Sam Okafor"), "{:?}", f.attendees);
+    assert!(f.attendees.iter().any(|g| g.answer == "DELEGATED" && g.delegate == "Sam Okafor"), "{:?}", f.attendees);
     a.ui.dialog = Some(Dialog::Event(Box::new(f)));
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);
