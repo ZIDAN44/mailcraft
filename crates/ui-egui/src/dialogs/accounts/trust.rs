@@ -3,6 +3,11 @@
 //! for the account. On this computer a bridge to a mail service makes its own; elsewhere a
 //! company's or a home server may, and so could someone in between: what the certificate says
 //! of itself is shown, and only whoever runs the server can confirm its fingerprint.
+//!
+//! One made out to other names than the server's (a domain's own name for its mail service's
+//! server, issue #402) is said to be so. Where the mail service's own servers are for its names
+//! (the ISP database says which), using them is offered instead, checked as usual, and nothing is
+//! trusted; only where there are none is trusting it offered.
 
 use super::*;
 use mailcraft_engine::model::UntrustedCertificate;
@@ -45,6 +50,9 @@ fn what_it_says(ui: &mut Ui, s: &Session, t: &Tokens, shown: &UntrustedCertifica
 pub(crate) fn draw(ui: &mut Ui, d: &Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     let Dialog::TrustCertificate { account, shown } = d else { return false };
     ui.set_width(crate::sizes::DIALOG_M);
+    if shown.other_names {
+        return other_names(ui, s, t, account, shown, acts);
+    }
     if shown.remote {
         title(ui, t, "Trust this mail server's certificate?");
     } else {
@@ -85,6 +93,78 @@ pub(crate) fn draw(ui: &mut Ui, d: &Dialog, s: &Session, t: &Tokens, acts: &mut 
         ui.add(egui::Label::new(RichText::new(tl!("Your organisation doesn't allow trusting a certificate by hand.")).color(t.warn).small()).wrap());
     }
     let (ok, cancel) = buttons(ui, t, "Trust this certificate", allowed);
+    if ok {
+        acts.push(Action::Run("account.trustCertificate", json!({"account": account, "fingerprint": shown.fingerprint})));
+        return false;
+    }
+    !cancel
+}
+
+/// A certificate made out to other names than the server's (issue #402): the mail service's own
+/// servers offered where its certificate is for them, else trusting it. Whether the dialog stays
+/// open.
+fn other_names(ui: &mut Ui, s: &Session, t: &Tokens, account: &str, shown: &UntrustedCertificate, acts: &mut Vec<Action>) -> bool {
+    let config = s.account(account).map(|a| a.config.clone());
+    let instead = config.as_ref().and_then(|c| s.provider_servers(account, &shown.host).and_then(|p| p.applied(c, &shown.host)));
+    let looking = s.looking_for_provider_servers(account, &shown.host);
+    if instead.is_some() {
+        title(ui, t, "Use your mail service's server?");
+    } else {
+        title(ui, t, "Trust a certificate made out to other names?");
+    }
+    if let Some(c) = &config {
+        ui.label(RichText::new(c.email.as_str()).strong());
+        ui.add_space(4.0);
+    }
+    let names = if shown.names.is_empty() { shown.subject.clone() } else { shown.names.join(", ") };
+    let about = tf!(
+        "The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.",
+        host = shown.host,
+        names = names
+    );
+    ui.add(egui::Label::new(RichText::new(about).color(t.dim)).wrap());
+    ui.add_space(10.0);
+    if let Some(changed) = instead {
+        // The servers it would use, each once.
+        let mut servers: Vec<String> = Vec::new();
+        for s in [Some(&changed.imap), changed.pop.as_ref(), Some(&changed.smtp)].into_iter().flatten() {
+            if !s.host.eq_ignore_ascii_case(&shown.host) && !servers.contains(&s.host) {
+                servers.push(s.host.clone());
+            }
+        }
+        let use_them = tf!(
+            "Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.",
+            servers = servers.join(", ")
+        );
+        ui.add(egui::Label::new(RichText::new(use_them).color(t.text)).wrap());
+        let (ok, cancel) = buttons(ui, t, "Use your mail service's server", true);
+        if ok {
+            acts.push(Action::Run("account.useProviderServers", json!({"account": account, "host": shown.host})));
+            return false;
+        }
+        return !cancel;
+    }
+    if looking {
+        ui.add(egui::Label::new(RichText::new(tl!("Looking for your mail service's own servers…")).color(t.faint).small()).wrap());
+        ui.add_space(8.0);
+    }
+    what_it_says(ui, s, t, shown);
+    ui.add_space(8.0);
+    ui.label(RichText::new(tl!("Certificate fingerprint (SHA-256)")).color(t.faint).small());
+    ui.add(egui::Label::new(RichText::new(in_fours(&shown.fingerprint)).monospace().color(t.text)).selectable(true));
+    ui.add_space(8.0);
+    let only_if = tl!(
+        "Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work."
+    );
+    ui.add(egui::Label::new(RichText::new(only_if).color(t.faint).small()).wrap());
+    ui.add(egui::Label::new(RichText::new(tl!("MailCraft asks again if the server shows another certificate.")).color(t.faint).small()).wrap());
+    // Not where the organisation doesn't allow trusting a certificate by hand (issue #245), nor
+    // while the mail service's own servers are still looked for.
+    let allowed = !s.org.no_certificate_exceptions;
+    if !allowed {
+        ui.add(egui::Label::new(RichText::new(tl!("Your organisation doesn't allow trusting a certificate by hand.")).color(t.warn).small()).wrap());
+    }
+    let (ok, cancel) = buttons(ui, t, "Trust this certificate", allowed && !looking);
     if ok {
         acts.push(Action::Run("account.trustCertificate", json!({"account": account, "fingerprint": shown.fingerprint})));
         return false;

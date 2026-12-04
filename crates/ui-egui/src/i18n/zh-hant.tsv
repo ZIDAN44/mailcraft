@@ -2422,3 +2422,10 @@ count	occurrences	次
 	none of its folders could be opened: ask for Full Access to it	無法開啟其任何資料夾：請申請對它的完整存取權
 	you don't have access to it: ask for Full Access to it	你沒有存取權：請申請對它的完整存取權
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft 拒絕了此信箱：請重新登入以核准讀取你有存取權的信箱，或申請對它的完整存取權
+	Use your mail service's server?	要使用你的郵件服務的伺服器嗎？
+	Trust a certificate made out to other names?	要信任為其他名稱簽發的憑證嗎？
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	{host} 出示的憑證是為 {names} 簽發的，而不是為 {host}。郵件服務可能在使用自己名稱的伺服器上處理你的網域的郵件，但你和伺服器之間的人也可能出示這樣的憑證。
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	你的郵件服務為此提供的是 {servers}，憑證正是為這個名稱簽發的。MailCraft 可以改用它，照常檢查，無需信任任何內容。
+	Use your mail service's server	使用郵件服務的伺服器
+	Looking for your mail service's own servers…	正在尋找你的郵件服務自己的伺服器…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	只有在你的郵件服務確認其伺服器使用這些名稱，或者把它提供的名稱填入伺服器設定沒有作用時，才信任它。

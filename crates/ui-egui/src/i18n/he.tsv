@@ -2409,3 +2409,10 @@ count	occurrences	פעמים
 	none of its folders could be opened: ask for Full Access to it	לא ניתן היה לפתוח אף אחת מהתיקיות שלה: בקש גישה מלאה אליה
 	you don't have access to it: ask for Full Access to it	אין לך גישה אליה: בקש גישה מלאה אליה
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft מסרבת לתיבה הזו: היכנס שוב כדי לאשר קריאה של התיבות שיש לך גישה אליהן, או בקש גישה מלאה אליה
+	Use your mail service's server?	להשתמש בשרת של שירות הדואר שלך?
+	Trust a certificate made out to other names?	לתת אמון באישור שהונפק לשמות אחרים?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	האישור ש-{host} מציג הונפק ל-{names}, ולא ל-{host}. שירות דואר עשוי להפעיל את הדואר של הדומיין שלך על שרתים בשמות משלו, אבל גם מישהו שנמצא בינך לבין השרת יכול להציג אישור כזה.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	שירות הדואר שלך מציין {servers} לשם כך, והאישור הונפק לשם הזה. MailCraft יכולה להשתמש בו במקום, עם הבדיקה הרגילה: אין צורך לתת אמון בשום דבר.
+	Use your mail service's server	שימוש בשרת של שירות הדואר
+	Looking for your mail service's own servers…	מחפש את השרתים של שירות הדואר שלך…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	תן בו אמון רק אם שירות הדואר מאשר שהשרתים שלו נקראים בשמות האלה, או אם הזנת השם שהוא מציין בהגדרות השרת לא עובדת.

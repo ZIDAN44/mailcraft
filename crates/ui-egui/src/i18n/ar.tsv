@@ -2418,3 +2418,10 @@ count	occurrences	مرات
 	none of its folders could be opened: ask for Full Access to it	تعذّر فتح أي من مجلداته: اطلب وصولاً كاملاً إليه
 	you don't have access to it: ask for Full Access to it	ليس لديك وصول إليه: اطلب وصولاً كاملاً إليه
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	ترفض Microsoft هذا الصندوق: سجّل الدخول مرة أخرى للموافقة على قراءة الصناديق التي لديك وصول إليها، أو اطلب وصولاً كاملاً إليه
+	Use your mail service's server?	هل تستخدم خادم خدمة البريد الخاصة بك؟
+	Trust a certificate made out to other names?	هل تثق بشهادة صادرة لأسماء أخرى؟
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	الشهادة التي يعرضها {host} صادرة لـ {names}، وليس لـ {host}. قد تشغّل خدمة البريد بريد نطاقك على خوادم بأسمائها هي، لكن شخصًا بينك وبين الخادم قد يعرض شهادة كهذه أيضًا.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	تعطي خدمة البريد الخاصة بك {servers} لهذا الغرض، والشهادة صادرة له. يمكن لـ MailCraft استخدامه بدلًا من ذلك مع التحقق المعتاد: لا حاجة إلى الثقة بشيء.
+	Use your mail service's server	استخدام خادم خدمة البريد
+	Looking for your mail service's own servers…	جارٍ البحث عن خوادم خدمة البريد الخاصة بك…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	لا تثق بها إلا إذا أكدت خدمة البريد أن خوادمها تحمل هذه الأسماء، أو إذا لم ينجح وضع الاسم الذي تعطيه في إعدادات الخادم.

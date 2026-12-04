@@ -2409,3 +2409,10 @@ count	occurrences	keer
 	none of its folders could be opened: ask for Full Access to it	geen van de mappen kon worden geopend: vraag om volledige toegang ertoe
 	you don't have access to it: ask for Full Access to it	u hebt er geen toegang toe: vraag om volledige toegang ertoe
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft weigert dit postvak: meld u opnieuw aan om het lezen van de postvakken waartoe u toegang hebt goed te keuren, of vraag om volledige toegang ertoe
+	Use your mail service's server?	De server van je maildienst gebruiken?
+	Trust a certificate made out to other names?	Een certificaat voor andere namen vertrouwen?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	Het certificaat dat {host} toont, is uitgegeven voor {names}, niet voor {host}. Een maildienst kan de mail van je domein op servers met eigen namen draaien, maar iemand tussen jou en de server kan ook zo'n certificaat tonen.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	Je maildienst geeft hiervoor {servers} op, en voor die naam is het certificaat uitgegeven. MailCraft kan die in plaats daarvan gebruiken, gecontroleerd zoals altijd: je hoeft niets te vertrouwen.
+	Use your mail service's server	Server van de maildienst gebruiken
+	Looking for your mail service's own servers…	De eigen servers van je maildienst worden gezocht…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Vertrouw het alleen als je maildienst bevestigt dat zijn servers deze namen hebben, of als de naam die hij opgeeft in de serverinstellingen niet werkt.

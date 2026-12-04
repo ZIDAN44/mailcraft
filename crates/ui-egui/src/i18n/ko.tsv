@@ -2413,3 +2413,10 @@ count	occurrences	회
 	none of its folders could be opened: ask for Full Access to it	폴더를 하나도 열 수 없습니다: 모든 권한을 요청하세요
 	you don't have access to it: ask for Full Access to it	액세스 권한이 없습니다: 모든 권한을 요청하세요
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft가 이 사서함을 거부합니다: 다시 로그인하여 액세스 권한이 있는 사서함 읽기를 승인하거나 모든 권한을 요청하세요
+	Use your mail service's server?	메일 서비스의 서버를 사용하시겠습니까?
+	Trust a certificate made out to other names?	다른 이름으로 발급된 인증서를 신뢰하시겠습니까?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	{host}이(가) 보여 준 인증서는 {host}이(가) 아니라 {names}에 대해 발급되었습니다. 메일 서비스는 도메인의 메일을 자체 이름의 서버에서 운영할 수 있지만, 사용자와 서버 사이에 있는 누군가도 이런 인증서를 보여 줄 수 있습니다.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	메일 서비스는 이 용도로 {servers}을(를) 안내하며, 인증서는 그 이름으로 발급되었습니다. MailCraft는 대신 그 서버를 평소처럼 확인하며 사용할 수 있으므로 따로 신뢰할 것이 없습니다.
+	Use your mail service's server	메일 서비스의 서버 사용
+	Looking for your mail service's own servers…	메일 서비스의 자체 서버를 찾는 중…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	메일 서비스가 자사 서버가 이 이름을 쓴다고 확인해 주거나, 서비스가 안내하는 이름을 서버 설정에 넣어도 되지 않을 때만 신뢰하세요.

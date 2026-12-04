@@ -2410,3 +2410,10 @@ count	occurrences	回
 	none of its folders could be opened: ask for Full Access to it	フォルダーを 1 つも開けませんでした: フル アクセス権を依頼してください
 	you don't have access to it: ask for Full Access to it	アクセス権がありません: フル アクセス権を依頼してください
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft がこのメールボックスを拒否しています: もう一度サインインして、アクセス権のあるメールボックスの読み取りを承認するか、フル アクセス権を依頼してください
+	Use your mail service's server?	メールサービスのサーバーを使用しますか？
+	Trust a certificate made out to other names?	別の名前に対して発行された証明書を信頼しますか？
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	{host} が提示した証明書は {host} ではなく {names} に対して発行されています。メールサービスは独自の名前のサーバーでドメインのメールを運用していることがありますが、あなたとサーバーの間にいる第三者も同じような証明書を提示できます。
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	メールサービスはこの用途に {servers} を指定しており、証明書はその名前に対して発行されています。代わりにそちらを使えば、MailCraft は通常どおり確認でき、何かを信頼する必要はありません。
+	Use your mail service's server	メールサービスのサーバーを使用
+	Looking for your mail service's own servers…	メールサービス自身のサーバーを探しています…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	メールサービスが自社のサーバーがこれらの名前であることを確認した場合、またはサービスが指定する名前をサーバー設定に入力してもうまくいかない場合にのみ信頼してください。

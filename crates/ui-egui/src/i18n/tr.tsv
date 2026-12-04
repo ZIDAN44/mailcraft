@@ -2414,3 +2414,10 @@ count	occurrences	kez
 	none of its folders could be opened: ask for Full Access to it	klasörlerinden hiçbiri açılamadı: tam erişim isteyin
 	you don't have access to it: ask for Full Access to it	erişiminiz yok: tam erişim isteyin
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft bu posta kutusunu reddediyor: erişiminiz olan posta kutularının okunmasını onaylamak için yeniden oturum açın veya tam erişim isteyin
+	Use your mail service's server?	Posta hizmetinizin sunucusu kullanılsın mı?
+	Trust a certificate made out to other names?	Başka adlar için verilmiş bir sertifikaya güvenilsin mi?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	{host} sunucusunun gösterdiği sertifika {host} için değil, {names} için verilmiş. Bir posta hizmeti alan adınızın postasını kendi adlarını taşıyan sunucularda çalıştırabilir, ancak sizinle sunucu arasındaki biri de böyle bir sertifika gösterebilir.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	Posta hizmetiniz bunun için {servers} adresini veriyor ve sertifika bu ad için verilmiş. MailCraft bunun yerine onu her zamanki gibi denetleyerek kullanabilir: hiçbir şeye güvenmeniz gerekmez.
+	Use your mail service's server	Posta hizmetinin sunucusunu kullan
+	Looking for your mail service's own servers…	Posta hizmetinizin kendi sunucuları aranıyor…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Yalnızca posta hizmetiniz sunucularının bu adları taşıdığını onaylarsa ya da verdiği adı sunucu ayarlarına yazmak işe yaramazsa güvenin.

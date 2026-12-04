@@ -2414,3 +2414,10 @@ count	occurrences	repeticiones
 	none of its folders could be opened: ask for Full Access to it	no se pudo abrir ninguna de sus carpetas: pide acceso completo a él
 	you don't have access to it: ask for Full Access to it	no tienes acceso a él: pide acceso completo a él
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft rechaza este buzón: vuelve a iniciar sesión para aprobar la lectura de los buzones a los que tienes acceso, o pide acceso completo a él
+	Use your mail service's server?	¿Usar el servidor de tu servicio de correo?
+	Trust a certificate made out to other names?	¿Confiar en un certificado emitido para otros nombres?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	El certificado que muestra {host} está emitido para {names}, no para {host}. Un servicio de correo puede llevar el correo de tu dominio en servidores con sus propios nombres, pero alguien entre tú y el servidor también podría mostrar un certificado así.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	Tu servicio de correo indica {servers} para esto, y el certificado está emitido para ese nombre. MailCraft puede usarlo en su lugar, comprobado como siempre: no hace falta confiar en nada.
+	Use your mail service's server	Usar el servidor del servicio de correo
+	Looking for your mail service's own servers…	Buscando los servidores propios de tu servicio de correo…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Confía en él solo si tu servicio de correo confirma que sus servidores usan estos nombres, o si poner el nombre que indica en la configuración del servidor no funciona.

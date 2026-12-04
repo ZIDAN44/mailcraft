@@ -35,6 +35,7 @@ on GitHub.
 
 ### Fixed
 
+- A mail server whose certificate is made out to other names than the one your account uses, as a domain's own `imap.` name for its mail service's server shows, can be used (#402). Where the ISP database knows your mail service and its certificate is for that service's servers (Google, Outlook.com, GMX, Posteo, Strato, one.com, OVH and others), MailCraft offers **Use your mail service's server**, checked as usual with nothing to trust. Elsewhere it asks whether to trust that certificate, says it's made out to other names, and asks again if it changes. Your organisation's **certificateExceptions** setting turns trusting it off.
 - A server whose certificate is made out to other names says which, in plain words, and to use the server name your mail service gives (a domain's own `imap.` name pointing at mailbox.org's server said only `DnsName("*.mailbox.org")`) (#402).
 - Mail from an Exchange or Outlook.com account's data file has its sender and recipients where the file gives their address only as their name: the mail you sent came in with no **From**, and Outlook's own sync messages with no **To**.
 - A table copied from a message goes into Excel or another spreadsheet a row to a row and a cell to a cell (every cell came one under another), and a table sent from Google Sheets through Gmail has its columns as wide as it set them (they shrank to their words) (#393).

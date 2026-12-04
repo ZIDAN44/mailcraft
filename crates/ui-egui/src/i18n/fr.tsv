@@ -2414,3 +2414,10 @@ count	occurrences	occurrences
 	none of its folders could be opened: ask for Full Access to it	aucun de ses dossiers n'a pu être ouvert : demandez un accès complet à celle-ci
 	you don't have access to it: ask for Full Access to it	vous n'y avez pas accès : demandez un accès complet à celle-ci
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft refuse cette boîte : reconnectez-vous pour autoriser la lecture des boîtes auxquelles vous avez accès, ou demandez un accès complet à celle-ci
+	Use your mail service's server?	Utiliser le serveur de votre service de messagerie ?
+	Trust a certificate made out to other names?	Faire confiance à un certificat établi pour d'autres noms ?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	Le certificat que présente {host} est établi pour {names}, et non pour {host}. Un service de messagerie peut gérer le courrier de votre domaine sur des serveurs à ses propres noms, mais quelqu'un placé entre vous et le serveur pourrait aussi présenter un tel certificat.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	Votre service de messagerie indique {servers} pour cela, et le certificat est établi pour ce nom. MailCraft peut l'utiliser à la place, vérifié comme d'habitude : rien à approuver.
+	Use your mail service's server	Utiliser le serveur du service de messagerie
+	Looking for your mail service's own servers…	Recherche des serveurs propres à votre service de messagerie…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Ne l'approuvez que si votre service de messagerie confirme que ses serveurs portent ces noms, ou si le nom qu'il indique ne fonctionne pas dans les paramètres du serveur.

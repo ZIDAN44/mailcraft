@@ -1,0 +1,103 @@
+//! A mail server's certificate made out to other names than the server's (a domain's own name
+//! for its mail service's server, issue #402): the mail service's own servers offered where its
+//! certificate is for them, else trusting it, asked as made out to other names.
+
+use mailcraft_engine::model::{FailureKind, Security, ServerConfig, UntrustedCertificate};
+
+use super::*;
+
+/// An account on a domain's own server name, refused for a certificate made out to its mail
+/// service's names: the account and the certificate's fingerprint.
+fn refused(a: &mut crate::MailApp, ctx: &egui::Context) -> (String, String) {
+    a.act(crate::Action::Submit("account.add", json!({"email": "zoe@studio.example", "password": "pw", "imapHost": "imap.studio.example"})));
+    let id = a.session.accounts.iter().find(|x| x.config.email == "zoe@studio.example").map(|x| x.config.id.clone()).unwrap();
+    let print = "0a1b2c3d".repeat(8);
+    let shown = UntrustedCertificate {
+        host: "imap.studio.example".into(),
+        fingerprint: print.clone(),
+        remote: true,
+        subject: "mailhost.example".into(),
+        issuer: "R11".into(),
+        names: vec!["*.mailhost.example".into(), "mailhost.example".into()],
+        not_before: 1_700_000_000,
+        not_after: 1_900_000_000,
+        other_names: true,
+    };
+    let status = SyncStatus::Error { error: shown.refusal(), kind: FailureKind::UntrustedCertificate(Box::new(shown)) };
+    a.session.apply(MailEvent::Status { account: id.clone(), status });
+    a.ui.dialog = None;
+    a.announce(ctx);
+    assert!(matches!(&a.ui.dialog, Some(Dialog::TrustCertificate { shown, .. }) if shown.other_names), "asked at once");
+    (id, print)
+}
+
+/// What the dialog draws once it has faded in, and its buttons that can be clicked.
+fn settled(ctx: &egui::Context, a: &mut crate::MailApp) -> (Vec<String>, Vec<String>) {
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    for _ in 0..3 {
+        frame(ctx, a, vec![]);
+    }
+    let texts = drawn_strings(ctx, a, size);
+    let buttons =
+        named(ctx, a, size).into_iter().filter(|n| n.role == egui::accesskit::Role::Button && !n.disabled).filter_map(|n| n.label).collect();
+    (texts, buttons)
+}
+
+/// While the mail service's servers are looked for, the certificate is shown as made out to
+/// other names and can't be trusted yet; found, and its certificate for them, using them is
+/// offered instead of trusting it, and changes the account's server, trusting nothing.
+#[test]
+fn the_mail_service_s_server_is_offered_before_trusting() {
+    let (mut a, _) = app("trust-other-names");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let (id, _) = refused(&mut a, &ctx);
+    let (texts, buttons) = settled(&ctx, &mut a);
+    for said in
+        ["Trust a certificate made out to other names?", "*.mailhost.example, mailhost.example", "Looking for your mail service's own servers…"]
+    {
+        assert!(texts.iter().any(|t| t.contains(said)), "{said}: {texts:?}");
+    }
+    assert!(!buttons.iter().any(|b| b == "Trust this certificate"), "not while looking: {buttons:?}");
+
+    let imap = ServerConfig { host: "imap.mailhost.example".into(), port: 993, security: Security::Tls };
+    a.session.apply(MailEvent::ProviderServers {
+        account: id.clone(),
+        host: "imap.studio.example".into(),
+        imap: Some(imap.clone()),
+        pop: None,
+        smtp: None,
+    });
+    let (texts, buttons) = settled(&ctx, &mut a);
+    for said in ["Use your mail service's server?", "imap.mailhost.example", "nothing needs trusting"] {
+        assert!(texts.iter().any(|t| t.contains(said)), "{said}: {texts:?}");
+    }
+    assert!(buttons.iter().any(|b| b == "Use your mail service's server"), "{buttons:?}");
+    assert!(!buttons.iter().any(|b| b == "Trust this certificate"), "the safer way alone: {buttons:?}");
+    click_named(&ctx, &mut a, "Use your mail service's server");
+    let config = a.session.account(&id).map(|x| x.config.clone()).unwrap();
+    assert_eq!(config.imap, imap);
+    assert!(config.trusted_certificates.is_empty());
+    assert!(a.ui.dialog.is_none());
+}
+
+/// Where the mail service gives no server its certificate is for, trusting it is offered, as
+/// made out to other names, and kept by its fingerprint.
+#[test]
+fn a_certificate_for_other_names_is_trusted_when_nothing_safer_is_found() {
+    let (mut a, _) = app("trust-other-names-none");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let (id, print) = refused(&mut a, &ctx);
+    a.session.apply(MailEvent::ProviderServers { account: id.clone(), host: "imap.studio.example".into(), imap: None, pop: None, smtp: None });
+    let (texts, buttons) = settled(&ctx, &mut a);
+    assert!(!texts.iter().any(|t| t.contains("Looking for")), "{texts:?}");
+    for said in ["Trust a certificate made out to other names?", "Trust it only if your mail service confirms", "0A1B 2C3D 0A1B 2C3D"] {
+        assert!(texts.iter().any(|t| t.contains(said)), "{said}: {texts:?}");
+    }
+    assert!(!buttons.iter().any(|b| b == "Use your mail service's server"), "{buttons:?}");
+    click_named(&ctx, &mut a, "Trust this certificate");
+    let config = a.session.account(&id).map(|x| x.config.clone()).unwrap();
+    assert_eq!(config.trusted_certificates, [print]);
+    assert_eq!(config.imap.host, "imap.studio.example");
+}

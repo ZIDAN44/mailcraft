@@ -2414,3 +2414,10 @@ count	occurrences	Terminen
 	none of its folders could be opened: ask for Full Access to it	keiner seiner Ordner konnte geöffnet werden: bitten Sie um Vollzugriff darauf
 	you don't have access to it: ask for Full Access to it	Sie haben keinen Zugriff darauf: bitten Sie um Vollzugriff darauf
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft verweigert dieses Postfach: Melden Sie sich erneut an, um das Lesen der Postfächer zu erlauben, auf die Sie Zugriff haben, oder bitten Sie um Vollzugriff darauf
+	Use your mail service's server?	Den Server Ihres Maildienstes verwenden?
+	Trust a certificate made out to other names?	Einem Zertifikat für andere Namen vertrauen?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	Das Zertifikat, das {host} zeigt, ist für {names} ausgestellt, nicht für {host}. Ein Maildienst kann die Mails Ihrer Domain auf Servern mit eigenen Namen betreiben, aber auch jemand zwischen Ihnen und dem Server könnte ein solches Zertifikat zeigen.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	Ihr Maildienst gibt dafür {servers} an, und für diesen Namen ist das Zertifikat ausgestellt. MailCraft kann stattdessen diesen verwenden, wie gewohnt geprüft: Sie müssen nichts als vertrauenswürdig einstufen.
+	Use your mail service's server	Server des Maildienstes verwenden
+	Looking for your mail service's own servers…	Die eigenen Server Ihres Maildienstes werden gesucht…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Vertrauen Sie ihm nur, wenn Ihr Maildienst bestätigt, dass seine Server diese Namen tragen, oder wenn der Name, den er angibt, in den Servereinstellungen nicht funktioniert.

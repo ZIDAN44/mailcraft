@@ -2413,3 +2413,10 @@ count	occurrences	apariții
 	none of its folders could be opened: ask for Full Access to it	niciunul dintre dosarele sale nu a putut fi deschis: cere acces complet la ea
 	you don't have access to it: ask for Full Access to it	nu ai acces la ea: cere acces complet la ea
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft refuză această căsuță: conectează-te din nou pentru a aproba citirea căsuțelor la care ai acces sau cere acces complet la ea
+	Use your mail service's server?	Folosești serverul serviciului tău de mail?
+	Trust a certificate made out to other names?	Ai încredere într-un certificat emis pentru alte nume?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	Certificatul pe care îl arată {host} este emis pentru {names}, nu pentru {host}. Un serviciu de mail poate găzdui mailul domeniului tău pe servere cu nume proprii, dar și cineva aflat între tine și server ar putea arăta un astfel de certificat.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	Serviciul tău de mail indică {servers} pentru asta, iar certificatul este emis pentru acest nume. MailCraft îl poate folosi în schimb, verificat ca de obicei: nu trebuie să ai încredere în nimic.
+	Use your mail service's server	Folosește serverul serviciului de mail
+	Looking for your mail service's own servers…	Se caută serverele proprii ale serviciului tău de mail…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Ai încredere în el doar dacă serviciul tău de mail confirmă că serverele lui poartă aceste nume sau dacă numele pe care îl indică nu funcționează în setările serverului.

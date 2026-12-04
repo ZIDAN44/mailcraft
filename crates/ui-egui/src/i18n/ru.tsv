@@ -2427,3 +2427,10 @@ count	occurrences	повторений
 	none of its folders could be opened: ask for Full Access to it	не удалось открыть ни одной папки: попросите полный доступ к ящику
 	you don't have access to it: ask for Full Access to it	у вас нет доступа к ящику: попросите полный доступ к нему
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft отказывает в доступе к этому ящику: войдите снова, чтобы разрешить чтение ящиков, к которым у вас есть доступ, или попросите полный доступ к нему
+	Use your mail service's server?	Использовать сервер вашей почтовой службы?
+	Trust a certificate made out to other names?	Доверять сертификату, выданному на другие имена?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	Сертификат, который показывает {host}, выдан на {names}, а не на {host}. Почтовая служба может обслуживать почту вашего домена на серверах со своими именами, но и кто-то между вами и сервером мог бы показать такой сертификат.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	Ваша почтовая служба указывает для этого {servers}, и сертификат выдан на это имя. MailCraft может использовать его вместо этого, с обычной проверкой: доверять ничему не нужно.
+	Use your mail service's server	Использовать сервер почтовой службы
+	Looking for your mail service's own servers…	Поиск собственных серверов вашей почтовой службы…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Доверяйте ему, только если почтовая служба подтвердит, что её серверы носят эти имена, или если указанное ею имя не работает в настройках сервера.

@@ -2413,3 +2413,10 @@ count	occurrences	ripetizioni
 	none of its folders could be opened: ask for Full Access to it	non è stato possibile aprire nessuna delle sue cartelle: chiedi l'accesso completo
 	you don't have access to it: ask for Full Access to it	non hai accesso: chiedi l'accesso completo
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft rifiuta questa cassetta: accedi di nuovo per approvare la lettura delle cassette a cui hai accesso, o chiedi l'accesso completo
+	Use your mail service's server?	Usare il server del tuo servizio di posta?
+	Trust a certificate made out to other names?	Considerare attendibile un certificato rilasciato per altri nomi?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	Il certificato mostrato da {host} è rilasciato per {names}, non per {host}. Un servizio di posta può gestire la posta del tuo dominio su server con nomi propri, ma anche qualcuno tra te e il server potrebbe mostrare un certificato del genere.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	Il tuo servizio di posta indica {servers} per questo, e il certificato è rilasciato per quel nome. MailCraft può usarlo al suo posto, verificato come al solito: non c'è nulla da considerare attendibile.
+	Use your mail service's server	Usa il server del servizio di posta
+	Looking for your mail service's own servers…	Ricerca dei server del tuo servizio di posta…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Consideralo attendibile solo se il tuo servizio di posta conferma che i suoi server usano questi nomi, o se il nome che indica non funziona nelle impostazioni del server.

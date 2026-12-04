@@ -2414,3 +2414,10 @@ count	occurrences	előfordulás
 	none of its folders could be opened: ask for Full Access to it	egyik mappája sem nyílt meg: kérjen hozzá teljes hozzáférést
 	you don't have access to it: ask for Full Access to it	nincs hozzáférése: kérjen hozzá teljes hozzáférést
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	A Microsoft elutasítja ezt a postafiókot: jelentkezzen be újra, és engedélyezze azoknak a postafiókoknak az olvasását, amelyekhez hozzáfér, vagy kérjen hozzá teljes hozzáférést
+	Use your mail service's server?	A levelezőszolgáltatód kiszolgálóját használod?
+	Trust a certificate made out to other names?	Megbízol egy más nevekre kiállított tanúsítványban?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	A(z) {host} által mutatott tanúsítvány erre szól: {names}, nem erre: {host}. Egy levelezőszolgáltatás a saját nevű kiszolgálóin is kezelheti a tartományod leveleit, de egy közted és a kiszolgáló között álló harmadik fél is mutathat ilyen tanúsítványt.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	A levelezőszolgáltatód ehhez ezt adja meg: {servers}, és a tanúsítvány erre a névre szól. A MailCraft ezt használhatja helyette, a szokásos ellenőrzéssel: semmiben sem kell megbíznod.
+	Use your mail service's server	A szolgáltató kiszolgálójának használata
+	Looking for your mail service's own servers…	A levelezőszolgáltatód saját kiszolgálóinak keresése…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Csak akkor bízz meg benne, ha a levelezőszolgáltatód megerősíti, hogy a kiszolgálói ezeket a neveket használják, vagy ha az általa megadott név a kiszolgáló beállításaiban nem működik.

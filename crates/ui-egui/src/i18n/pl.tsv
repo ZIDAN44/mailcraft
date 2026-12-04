@@ -2427,3 +2427,10 @@ count	occurrences	wystąpieniach
 	none of its folders could be opened: ask for Full Access to it	nie udało się otworzyć żadnego z jej folderów: poproś o pełny dostęp do niej
 	you don't have access to it: ask for Full Access to it	nie masz do niej dostępu: poproś o pełny dostęp do niej
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft odmawia dostępu do tej skrzynki: zaloguj się ponownie, aby zatwierdzić odczyt skrzynek, do których masz dostęp, lub poproś o pełny dostęp do niej
+	Use your mail service's server?	Użyć serwera Twojej usługi poczty?
+	Trust a certificate made out to other names?	Ufać certyfikatowi wystawionemu na inne nazwy?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	Certyfikat pokazany przez {host} jest wystawiony na {names}, a nie na {host}. Usługa poczty może obsługiwać pocztę Twojej domeny na serwerach o własnych nazwach, ale taki certyfikat mógłby też pokazać ktoś między Tobą a serwerem.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	Twoja usługa poczty podaje do tego {servers}, a certyfikat jest wystawiony na tę nazwę. MailCraft może użyć jej zamiast tego, sprawdzając jak zwykle: nie trzeba niczemu ufać.
+	Use your mail service's server	Użyj serwera usługi poczty
+	Looking for your mail service's own servers…	Szukanie własnych serwerów Twojej usługi poczty…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Ufaj mu tylko wtedy, gdy usługa poczty potwierdzi, że jej serwery mają te nazwy, albo gdy podana przez nią nazwa nie działa w ustawieniach serwera.

@@ -2428,3 +2428,10 @@ count	occurrences	opakovaní
 	none of its folders could be opened: ask for Full Access to it	nepodarilo sa otvoriť žiadny z jej priečinkov: požiadajte o úplný prístup k nej
 	you don't have access to it: ask for Full Access to it	nemáte k nej prístup: požiadajte o úplný prístup k nej
 	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft odmieta túto schránku: prihláste sa znova a schváľte čítanie schránok, ku ktorým máte prístup, alebo požiadajte o úplný prístup k nej
+	Use your mail service's server?	Použiť server vašej poštovej služby?
+	Trust a certificate made out to other names?	Dôverovať certifikátu vystavenému na iné názvy?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	Certifikát, ktorý ukazuje {host}, je vystavený na {names}, nie na {host}. Poštová služba môže prevádzkovať poštu vašej domény na serveroch s vlastnými názvami, ale taký certifikát by mohol ukázať aj niekto medzi vami a serverom.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	Vaša poštová služba na to uvádza {servers} a certifikát je vystavený na tento názov. MailCraft ho môže použiť namiesto toho, s bežnou kontrolou: nemusíte ničomu dôverovať.
+	Use your mail service's server	Použiť server poštovej služby
+	Looking for your mail service's own servers…	Hľadajú sa vlastné servery vašej poštovej služby…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Dôverujte mu, len ak vaša poštová služba potvrdí, že jej servery majú tieto názvy, alebo ak názov, ktorý uvádza, v nastaveniach servera nefunguje.

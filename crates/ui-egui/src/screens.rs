@@ -260,6 +260,21 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
             Some(("Our bank: Studio Lantern, IBAN on request.".into(), mailcraft_engine::mime::rich::Styles::default())),
         )))),
         Some(Dialog::customize_toolbar(mailcraft_engine::Module::Mail)),
+        // Made out to other names (issue #402), the mail service's servers not found.
+        Some(Dialog::TrustCertificate {
+            account: "sample".into(),
+            shown: Box::new(mailcraft_engine::model::UntrustedCertificate {
+                host: "imap.studio.example".into(),
+                fingerprint: "0a1b2c3d".repeat(8),
+                remote: true,
+                subject: "mailhost.example".into(),
+                issuer: "R11".into(),
+                names: vec!["*.mailhost.example".into(), "mailhost.example".into()],
+                not_before: 1_700_000_000,
+                not_after: 1_900_000_000,
+                other_names: true,
+            }),
+        }),
     ]
 }
 
