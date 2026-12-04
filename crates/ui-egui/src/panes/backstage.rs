@@ -450,7 +450,7 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
             t,
             tl!("Open a data file"),
             Some(tl!(
-                "Bring in an Outlook data file (.pst) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer."
+                "Bring in an Outlook data file (.pst, .ost) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer."
             )),
             |ui| {
                 let files: Vec<&str> = s.accounts.iter().filter(|a| a.is_data_file()).map(|a| a.config.email.as_str()).collect();

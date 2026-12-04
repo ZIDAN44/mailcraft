@@ -384,8 +384,8 @@ impl Services for Desktop {
         }
         Self::modal(|| {
             d.set_title(words("Open data file"))
-                .add_filter(words("Data files"), &["pst", "mailcraft"])
-                .add_filter(words("Outlook data files"), &["pst"])
+                .add_filter(words("Data files"), &["pst", "ost", "mailcraft"])
+                .add_filter(words("Outlook data files"), &["pst", "ost"])
                 .add_filter(words("MailCraft data files"), &["mailcraft"])
                 .pick_file()
         })

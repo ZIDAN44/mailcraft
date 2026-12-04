@@ -790,7 +790,7 @@
 	Existing data file (optional)	Mevcut veri dosyası (isteğe bağlı)
 	Mail from an old .pst or .mailcraft file comes in first	Önce eski bir .pst veya .mailcraft dosyasındaki postalar alınır
 	Open a data file	Bir veri dosyası aç
-	Bring in an Outlook data file (.pst) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Bir Outlook veri dosyası (.pst) veya MailCraft veri dosyası (.mailcraft) getirin. Klasörleriyle birlikte kendi posta kutusu olarak açılır ve bu bilgisayarda tutulur.
+	Bring in an Outlook data file (.pst, .ost) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Bir Outlook veri dosyası (.pst, .ost) veya MailCraft veri dosyası (.mailcraft) getirin. Klasörleriyle birlikte kendi posta kutusu olarak açılır ve bu bilgisayarda tutulur.
 	Move up	Yukarı taşı
 	Move down	Aşağı taşı
 	Updating…	Güncelleniyor…

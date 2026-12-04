@@ -31,7 +31,7 @@ of your mail on your computer, so it works offline.
 ## Features
 
 - **Familiar:** three panes, a ribbon and the usual Outlook shortcuts. Drag messages onto folders.
-- **Accounts:** IMAP or POP with SMTP, JMAP, and Exchange Online (Graph) or on-premises (EWS). Sign in with Gmail or Microsoft 365, see *All Inboxes*, and open or export `.pst` files.
+- **Accounts:** IMAP or POP with SMTP, JMAP, and Exchange Online (Graph) or on-premises (EWS). Sign in with Gmail or Microsoft 365, see *All Inboxes*, open `.pst` and `.ost` files, and export `.pst` ones.
 - **Works offline:** every folder is kept on disk and synced in the background. Changes you make offline go to the server when you reconnect.
 - **Reading and writing:** conversations, formatted HTML, picture thumbnails, rich-text replies, signatures, drafts, an Outbox, **Print** and **Save as PDF**.
 - **Organising:** archive, flag, pin, snooze, categories, Focused and Other, rules, and Undo.
@@ -117,6 +117,6 @@ cd apps/mailcraft-web && trunk serve           # browser: http://127.0.0.1:8774/
 
 MailCraft is dual-licensed under MIT OR Apache-2.0.
 
-It is built on [`mail-parser`](https://github.com/stalwartlabs/mail-parser), [`mail-builder`](https://github.com/stalwartlabs/mail-builder), [`imap-proto`](https://github.com/djc/tokio-imap), [`rustls`](https://github.com/rustls/rustls), [`html2text`](https://github.com/jugglerchris/rust-html2text), [`hayro`](https://github.com/LaurenzV/hayro) and [`egui`](https://github.com/emilk/egui). `.pst` files go through MailCraft's own crate, written from Microsoft's published specification.
+It is built on [`mail-parser`](https://github.com/stalwartlabs/mail-parser), [`mail-builder`](https://github.com/stalwartlabs/mail-builder), [`imap-proto`](https://github.com/djc/tokio-imap), [`rustls`](https://github.com/rustls/rustls), [`html2text`](https://github.com/jugglerchris/rust-html2text), [`hayro`](https://github.com/LaurenzV/hayro) and [`egui`](https://github.com/emilk/egui). `.pst` files go through MailCraft's own crate, written from Microsoft's published specification; the layout of Outlook 2013's offline `.ost` files, which it leaves out, from those files' own bytes, checked against libyal's notes on the format and java-libpst.
 
 Microsoft Outlook is a trademark of Microsoft. MailCraft is not affiliated with Microsoft and uses none of its code, icons or assets.

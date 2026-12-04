@@ -790,7 +790,7 @@
 	Existing data file (optional)	Meglévő adatfájl (nem kötelező)
 	Mail from an old .pst or .mailcraft file comes in first	Először a régi .pst vagy .mailcraft fájl levelei töltődnek be
 	Open a data file	Adatfájl megnyitása
-	Bring in an Outlook data file (.pst) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Outlook-adatfájl (.pst) vagy MailCraft-adatfájl (.mailcraft) betöltése. A fájl a mappáival együtt külön postafiókként nyílik meg, és ezen a számítógépen marad.
+	Bring in an Outlook data file (.pst, .ost) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Outlook-adatfájl (.pst, .ost) vagy MailCraft-adatfájl (.mailcraft) betöltése. A fájl a mappáival együtt külön postafiókként nyílik meg, és ezen a számítógépen marad.
 	Move up	Mozgatás felfelé
 	Move down	Mozgatás lefelé
 	Updating…	Frissítés…

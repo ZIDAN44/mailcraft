@@ -459,10 +459,14 @@ fn record_key(store: &PstStore) -> String {
 
 /// The node of one of the store's special folders (`0x35E2`: the Outbox, `0x35E3`: Deleted
 /// Items, `0x35E4`: Sent Items),
-/// from its entry id (flags, the store's 16-byte key, then the node id).
+/// from its entry id (flags, the store's 16-byte key, then the node id). An offline copy's are
+/// longer, naming the folder by the server's ID, not a node: none then.
 fn special_folder(store: &PstStore, prop: u16) -> Option<u32> {
     let (_, v) = store.properties().iter().find(|(id, _)| **id == prop)?;
     let PropertyValue::Binary(b) = v else { return None };
+    if b.buffer().len() != 24 {
+        return None;
+    }
     let id = b.buffer().get(20..24)?;
     Some(u32::from_le_bytes([*id.first()?, *id.get(1)?, *id.get(2)?, *id.get(3)?]))
 }

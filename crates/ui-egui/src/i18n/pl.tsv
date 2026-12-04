@@ -789,7 +789,7 @@
 	Existing data file (optional)	Istniejący plik danych (opcjonalnie)
 	Mail from an old .pst or .mailcraft file comes in first	Najpierw zostanie wczytana poczta ze starego pliku .pst lub .mailcraft
 	Open a data file	Otwórz plik danych
-	Bring in an Outlook data file (.pst) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Wczytaj plik danych programu Outlook (.pst) lub MailCraft (.mailcraft). Otworzy się jako osobna skrzynka pocztowa z własnymi folderami, przechowywana na tym komputerze.
+	Bring in an Outlook data file (.pst, .ost) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Wczytaj plik danych programu Outlook (.pst, .ost) lub MailCraft (.mailcraft). Otworzy się jako osobna skrzynka pocztowa z własnymi folderami, przechowywana na tym komputerze.
 	Move up	Przenieś w górę
 	Move down	Przenieś w dół
 	Updating…	Aktualizowanie…

@@ -76,6 +76,18 @@ fn counts_saved_during_an_import_keep_its_folders() {
     assert_eq!((saved.unread, saved.total), (held.unread, held.total));
 }
 
+/// Outlook names an offline copy after its account's address (`me@corp.example.ost`): opened,
+/// it's a data file's account all the same, and its name is no address of the user's.
+#[test]
+fn an_offline_copy_named_as_an_address_is_a_data_file() {
+    let mut s = sample_session("ost-named");
+    let id = s.run("account.importPst", &json!({"path": "C:/Outlook/riley@corp.example.ost"})).unwrap()["account"].as_str().unwrap().to_string();
+    let a = s.account(&id).unwrap();
+    assert_eq!((a.config.name.as_str(), a.config.email.as_str()), ("riley@corp.example", "riley@corp.example.ost"));
+    assert!(a.is_data_file());
+    assert!(!s.my_addresses().iter().any(|m| m.contains("corp.example")), "{:?}", s.my_addresses());
+}
+
 #[test]
 fn outlook_data_files_open_as_accounts_on_this_computer() {
     let mut s = sample_session("pst");

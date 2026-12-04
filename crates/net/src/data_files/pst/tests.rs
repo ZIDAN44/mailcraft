@@ -94,14 +94,37 @@ fn clean_header(raw: &[u8]) -> Vec<String> {
     lines
 }
 
+/// Outlook's offline copy of a server account (`.ost`) comes in as a data file does, and is
+/// never written.
 #[test]
-fn an_offline_copy_is_explained() {
+fn an_offline_copy_is_imported() {
     let dir = scratch("ost");
     let file = dir.join("me@example.com.ost");
-    std::fs::write(&file, b"!BDN\0\0\0\0SO$\0rest").unwrap();
+    let message = write::NewMessage {
+        subject: "Kept offline",
+        sender_name: "Riley Moreno",
+        sender_email: "riley@example.com",
+        recipients: &[],
+        body: "Read from the offline copy.",
+        html_body: None,
+        message_id: "<ost@example.com>",
+        delivery_time: 133_485_408_000_000_000,
+        message_class: "IPM.Note",
+        properties: &[],
+    };
+    write::create_with(&file, &["Inbox"], &message, &[]).unwrap();
+    // The client magic says it's an offline copy (MS-PST 2.2.2.6), its header's CRCs made again.
+    let mut bytes = std::fs::read(&file).unwrap();
+    bytes[8..10].copy_from_slice(b"SO");
+    let partial = mailcraft_pst::crc(&bytes[8..8 + 471]);
+    bytes[4..8].copy_from_slice(&partial.to_le_bytes());
+    let full = mailcraft_pst::crc(&bytes[8..8 + 516]);
+    bytes[524..528].copy_from_slice(&full.to_le_bytes());
+    std::fs::write(&file, &bytes).unwrap();
     let store = Store::open(dir.join("cache")).unwrap();
-    let e = import(&file, &store, "a1", &mut |_| {}).unwrap_err();
-    assert!(e.contains(".ost") && e.contains("add the account"), "{e}");
+    let done = import(&file, &store, "a1", &mut |_| {}).unwrap();
+    assert_eq!((done.messages, done.skipped), (1, 0), "{done:?}");
+    assert_eq!(std::fs::read(&file).unwrap(), bytes, "the file itself is never changed");
 }
 
 #[test]
@@ -123,7 +146,7 @@ fn imports_a_data_file() {
         NewRecipient { name: "Ana Ruiz", email: "ana@example.com", recipient_type: RecipientType::To, ..Default::default() },
         NewRecipient { name: "Ben", email: "ben@example.com", recipient_type: RecipientType::Cc, ..Default::default() },
     ];
-    let message = NewMessage {
+    let message = write::NewMessage {
         subject: "Quarterly plan — café",
         sender_name: "Riley Moreno",
         sender_email: "riley@example.com",

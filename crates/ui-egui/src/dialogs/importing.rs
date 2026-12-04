@@ -142,7 +142,7 @@ impl Offer {
             // time then. What's new can be read in when the copy notes what came in from the
             // file before, so it's told from what was deleted here.
             let changed =
-                facts.zip(s.data_source(&account)).is_some_and(|(f, r)| f.is_pst() && r.size > 0 && (f.size, f.modified) != (r.size, r.modified));
+                facts.zip(s.data_source(&account)).is_some_and(|(f, r)| f.is_outlook() && r.size > 0 && (f.size, f.modified) != (r.size, r.modified));
             let rereadable = changed && s.can_read_changes(&account);
             return Offer::OpenAs { account, changed, rereadable };
         }
@@ -213,7 +213,7 @@ fn open_data_file(ui: &mut Ui, path: &str, s: &Session, t: &Tokens, acts: &mut V
 /// What was found of a file looked at: the copy made beside it before (another data folder's,
 /// changed since), or where its copy goes; and the room for it. Whether there's room to import.
 fn facts_notes(ui: &mut Ui, t: &Tokens, f: &DataFileFacts) -> bool {
-    let outlook = f.is_pst();
+    let outlook = f.is_outlook();
     if !f.copy.is_empty() {
         say(ui, tf!("MailCraft's copy of this file is beside it, with what was changed in MailCraft: {file}", file = f.copy), t.dim);
         if !f.copy_held_by.is_empty() {

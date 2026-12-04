@@ -788,7 +788,7 @@
 	Existing data file (optional)	Fișier de date existent (opțional)
 	Mail from an old .pst or .mailcraft file comes in first	Mailurile dintr-un fișier .pst sau .mailcraft vechi sunt importate primele
 	Open a data file	Deschide un fișier de date
-	Bring in an Outlook data file (.pst) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Importă un fișier de date Outlook (.pst) sau unul MailCraft (.mailcraft). Se deschide ca o căsuță poștală separată, cu folderele ei, păstrată pe acest computer.
+	Bring in an Outlook data file (.pst, .ost) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Importă un fișier de date Outlook (.pst, .ost) sau unul MailCraft (.mailcraft). Se deschide ca o căsuță poștală separată, cu folderele ei, păstrată pe acest computer.
 	Move up	Mută în sus
 	Move down	Mută în jos
 	Updating…	Se actualizează…

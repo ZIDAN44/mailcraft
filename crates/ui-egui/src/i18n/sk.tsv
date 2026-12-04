@@ -790,7 +790,7 @@
 	Existing data file (optional)	Existujúci údajový súbor (nepovinné)
 	Mail from an old .pst or .mailcraft file comes in first	Najprv sa načíta pošta zo starého súboru .pst alebo z .mailcraft
 	Open a data file	Otvoriť údajový súbor
-	Bring in an Outlook data file (.pst) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Načítanie údajového súboru Outlooku (.pst) alebo MailCraftu (.mailcraft). Otvorí sa ako samostatná schránka so svojimi priečinkami, uložená na tomto počítači.
+	Bring in an Outlook data file (.pst, .ost) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Načítanie údajového súboru Outlooku (.pst, .ost) alebo MailCraftu (.mailcraft). Otvorí sa ako samostatná schránka so svojimi priečinkami, uložená na tomto počítači.
 	Move up	Posunúť nahor
 	Move down	Posunúť nadol
 	Updating…	Aktualizuje sa…

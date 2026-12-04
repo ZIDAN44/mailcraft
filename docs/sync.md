@@ -154,7 +154,9 @@ server.
 
 - It reads the file with MailCraft's own `pst` crate and rebuilds each item as a standard message.
 - It treats the file as hostile input. Bad items are skipped and counted, and sizes are capped.
-- It refuses `.ost` files.
+- It reads `.ost` files (Outlook's offline copies of server accounts) as it reads `.pst` files, and
+  never writes them. Outlook 2013 and later keep theirs in 4 KiB pages with zlib-compressed blocks,
+  a layout MS-PST leaves out; `crates/pst/src/ndb/header.rs` says what differs.
 
 ## In the browser
 

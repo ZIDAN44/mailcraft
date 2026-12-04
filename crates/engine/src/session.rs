@@ -121,9 +121,12 @@ impl AccountState {
         self.config.is_local()
     }
 
-    /// An Outlook data file opened here (its "address" is the file's name).
+    /// An Outlook data file opened here (its "address" is the file's name, which can look like
+    /// one: Outlook names an offline copy `me@corp.example.ost`).
     pub fn is_data_file(&self) -> bool {
-        self.is_local() && !addr::is_valid_email(&self.config.email)
+        self.is_local()
+            && (!addr::is_valid_email(&self.config.email)
+                || mailcraft_model::job::DataFileKind::of(&self.config.email) != mailcraft_model::job::DataFileKind::Unknown)
     }
 }
 

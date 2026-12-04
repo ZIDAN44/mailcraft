@@ -32,7 +32,7 @@ impl Pool {
                 error: Some("the data file couldn't be looked at: it may be damaged".into()),
                 ..DataFileFacts::default()
             });
-            let beside = if facts.error.is_none() && facts.is_pst() { store.copy_beside(Path::new(&path)) } else { None };
+            let beside = if facts.error.is_none() && facts.is_outlook() { store.copy_beside(Path::new(&path)) } else { None };
             let found = beside.as_ref().and_then(|b| b.found.clone());
             // Beside the file, unless that can't be written; or read again afresh, with the data
             // files, before what's new is added to the copy.
@@ -79,7 +79,7 @@ pub(super) fn drive_for(path: &str) -> Arc<dyn crate::space::Space> {
 /// What the data file at `path` holds, planned (an Outlook one's plan kept in `looked`).
 pub(super) fn look_at(path: &str, looked: &Mutex<Option<Looked>>) -> DataFileFacts {
     let mut facts = facts_of(path);
-    if facts.error.is_none() && facts.is_pst() {
+    if facts.error.is_none() && facts.is_outlook() {
         match crate::pst::inspect(Path::new(path)) {
             Ok(planned) => {
                 (facts.messages, facts.folders, facts.pim_items, facts.bytes) = (planned.messages, planned.folders, planned.pim_items, planned.bytes);

@@ -169,6 +169,8 @@ impl Session {
     pub(crate) fn my_addresses(&self) -> Vec<String> {
         self.accounts
             .iter()
+            // A data file's account has the file's name for an address.
+            .filter(|a| !a.is_data_file())
             .flat_map(|a| a.config.addresses().chain([a.config.username.as_str()]))
             .map(|e| e.trim().to_ascii_lowercase())
             .filter(|e| e.contains('@'))

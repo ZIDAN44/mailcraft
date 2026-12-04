@@ -19,6 +19,7 @@ on GitHub.
 - A message's window goes on to the next message in the list, or back to the one before, with the arrows in its toolbar or **Ctrl+.** and **Ctrl+,**, as Outlook's does, staying where it is and as big (#391).
 - A distribution group's chip in **To**, **Cc** or **Bcc** has a **+** before its name, as in Outlook: a click puts the group's people in its place, as **Expand group** in its right-click menu does (#321).
 - **Customize toolbar**, from a right-click on the ribbon or **File › Options › General**: each module's Home tab has the buttons you choose, in your order. Take a button off (with Undo), add one from those the module can have (another module's **New**, **Send / Receive**, **Mark all as read**…), drag one to its place (or move it up or down), or **Reset toolbar** for its own again. A narrow window fits them as before, and they're kept with your settings (#380).
+- **Outlook's offline data files (`.ost`)** open as `.pst` files do, in **File › Open & Export › Open Outlook data file**: the mail of an account that's gone, or of a computer being left, read from the copy Outlook kept, its folders, messages, people and files. Outlook 2013 and later keep theirs in a layout of their own, with bigger pages and compressed blocks, which MailCraft now reads. The file itself is never changed: MailCraft's copy goes beside it. One that Windows Information Protection encrypted is said to be so (#399).
 
 ### Changed
 
