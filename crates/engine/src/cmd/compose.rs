@@ -84,6 +84,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"key": string (a message in Drafts)}"#),
         CommandSpec::new("compose.removeAttachment", "Remove attachment", "Message › Insert", remove_attachment).params(r#"{"index": number}"#).when(has_compose),
+        CommandSpec::new("compose.saveAttachment", "Save attachment", "Message › Insert", save_compose_attachment)
+            .params(r#"{"index": number, "path": string, "open"?: bool (saved to be opened by another app: never a file that runs code)}"#)
+            .when(has_compose)
+            .asks(),
         CommandSpec::new("compose.send", "Send", "Message", |s, v| {
             s.send_compose(p::bool(v, "allowEmptySubject").unwrap_or(false), p::bool(v, "checked").unwrap_or(false))
         })
@@ -462,6 +466,21 @@ pub(super) fn remove_attachment(s: &mut Session, v: &Value) -> CmdResult {
     }
     let a = c.attachments.remove(i);
     Ok(json!({"removed": a.name}))
+}
+
+/// A file of the message being written saved at `path`: to be opened in another app (`open`),
+/// as one of a message read is ([`save_attachment`]), never one that could run a program.
+pub(super) fn save_compose_attachment(s: &mut Session, v: &Value) -> CmdResult {
+    let index = p::u64(v, "index").and_then(|i| usize::try_from(i).ok()).ok_or_else(|| CmdError::Params("`index` is required".into()))?;
+    let path = p::req_str(v, "path")?;
+    if p::bool(v, "open").unwrap_or(false) {
+        refuse_runnable(path)?;
+    }
+    let c = s.composing()?;
+    let a = c.attachments.get(index).ok_or_else(|| CmdError::Params(format!("no attachment {index}")))?;
+    std::fs::write(path, &a.data).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
+    mark_from_internet(std::path::Path::new(path), &a.data);
+    Ok(json!({"saved": path, "bytes": a.data.len()}))
 }
 
 /// Close the message being written: kept in Drafts (unless `save` is false or nothing was

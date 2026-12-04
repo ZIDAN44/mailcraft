@@ -174,6 +174,29 @@ impl MailApp {
         }
     }
 
+    /// A file of the message being written, opened in another app as one read is (saved for it
+    /// first, never when it could run a program); in the browser, downloaded.
+    pub(super) fn open_compose_attachment(&mut self, i: usize) {
+        let Some((id, name, data)) = self.session.compose.as_ref().and_then(|c| c.attachments.get(i).map(|a| (c.id, a.name.clone(), a.data.clone())))
+        else {
+            return;
+        };
+        let file = mailcraft_engine::mime::sanitize_filename(&name);
+        if self.services.downloads() {
+            self.services.download(&file, &data);
+            return;
+        }
+        if !self.ui.has_files {
+            return;
+        }
+        let from = Some(format!("compose:{id}#{i}:{}", data.len()));
+        if let Some(path) = self.write_for_app(&file, "compose.saveAttachment", json!({"index": i, "open": true}), from, None)
+            && let Err(e) = self.services.open_path(&path)
+        {
+            self.session.notice(tf!("{name} could not be opened: {error}", name = name, error = e), true);
+        }
+    }
+
     /// Every attachment (`None`), or some (by index), saved into a folder picked; in the
     /// browser, every one downloaded.
     pub(super) fn save_attachments(&mut self, some: Option<Vec<usize>>) {

@@ -4,7 +4,8 @@
 use super::*;
 
 /// The attachments under the subject, wrapped into rows and scrolling past two, as Outlook's
-/// are; each one's × takes it out.
+/// are; each one's × takes it out, and a double-click (or Open in its menu) opens it, as an
+/// attachment read opens.
 pub(super) fn attachment_chips(ui: &mut Ui, t: &Tokens, keep_photo_location: bool, c: &mailcraft_engine::Compose, acts: &mut Vec<Action>) {
     ui.horizontal(|ui| {
         ui.add_space(past_send(ui) + label_w(ui));
@@ -14,7 +15,7 @@ pub(super) fn attachment_chips(ui: &mut Ui, t: &Tokens, keep_photo_location: boo
             let n = c.attachments.len();
             widgets::chip_grid(ui, egui::Id::unique(("compose-attachments", c.id)), n, 220.0, 320.0, 28.0, 2, |ui, i, w| {
                 let Some(a) = c.attachments.get(i) else { return };
-                let (rect, resp) = ui.allocate_exact_size(vec2(w, 28.0), Sense::hover());
+                let (rect, resp) = ui.allocate_exact_size(vec2(w, 28.0), Sense::click());
                 // Placed as for left to right, mirrored right to left: the clip at the right, ×
                 // at the left.
                 let m = crate::bidi::Mirror::new(rect);
@@ -39,7 +40,19 @@ pub(super) fn attachment_chips(ui: &mut Ui, t: &Tokens, keep_photo_location: boo
                 let text = format!("{} ({})", a.name, widgets::human_size(a.data.len()));
                 let g = widgets::one_line(ui, &text, theme::regular(crate::sizes::CAPTION), t.text, x_ltr.left() - 4.0 - (ir.right() + 6.0));
                 p.galley(egui::pos2(m.start(ir.right() + 6.0, g.size().x), rect.center().y - g.size().y / 2.0), g, t.text);
-                resp.on_hover_text(a.name.clone());
+                if resp.double_clicked() && !x.hovered() {
+                    acts.push(Action::OpenComposeAttachment(i));
+                }
+                resp.on_hover_text(a.name.clone()).context_menu(|ui| {
+                    if ui.button(tl!("Open")).clicked() {
+                        acts.push(Action::OpenComposeAttachment(i));
+                        ui.close();
+                    }
+                    if ui.button(tl!("Remove")).clicked() {
+                        remove = Some(i);
+                        ui.close();
+                    }
+                });
                 if x.clicked() {
                     remove = Some(i);
                 }

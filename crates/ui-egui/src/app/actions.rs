@@ -47,6 +47,8 @@ pub enum Action {
     GuestsFromBook,
     OpenAttachment(usize),
     SaveAttachment(usize),
+    /// A file of the message being written, opened in another app as an attachment read is.
+    OpenComposeAttachment(usize),
     /// Something to tell the user, as the app's notices do (already in their language).
     Notice(String),
     /// A picture in an open message (`src` as it names it) saved as a file (issue #110).
@@ -436,6 +438,7 @@ impl MailApp {
             Action::Notice(text) => self.session.notice(text, true),
             Action::SavePicture { key, src } => self.save_picture(&key, &src),
             Action::OpenAttachment(i) => self.open_attachment(i),
+            Action::OpenComposeAttachment(i) => self.open_compose_attachment(i),
             Action::SaveAll => self.save_attachments(None),
             Action::SaveAttachments(v) => self.save_attachments(Some(v)),
             Action::OpenInCraft(i, cmd) => self.open_in_craft(i, cmd),
