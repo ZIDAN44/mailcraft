@@ -7,7 +7,7 @@ use mailcraft_model::{AccountConfig, Event, Job, SyncStatus};
 
 use super::*;
 use crate::fakes::exchange_e2e::{Exchange, OnServer, an_exchange_account_end_to_end};
-use crate::waiting::{eventually, until};
+use crate::waiting::{eventually, until, until_idle};
 
 mod answers;
 mod checks;
@@ -17,6 +17,7 @@ mod free_busy;
 mod large_folder;
 mod renewal;
 mod series;
+mod shared;
 
 /// HTTP answers from a token endpoint, one per connection, in order: (status, JSON); an empty
 /// status, the connection closed with no answer.

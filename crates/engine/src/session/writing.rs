@@ -250,6 +250,20 @@ impl Session {
         v
     }
 
+    /// The addresses an answer from `from` counts as one's own (`me`): all the accounts' and
+    /// the account's username, with `from` when it's a shared mailbox's of the account (it
+    /// isn't one of the accounts' addresses) — mail addressed to it isn't answered with it
+    /// among the people copied.
+    pub(super) fn me_replying(&self, account: &str, from: &str) -> Vec<String> {
+        let mut v = self.me(account);
+        if let Some(config) = self.account(account).map(|a| &a.config)
+            && config.has_shared(from)
+        {
+            v.push(config.shared(from).unwrap_or_default().to_string());
+        }
+        v
+    }
+
     /// A new message from a `mailto:` link (MailCraft as the system's mail app): its addresses,
     /// subject and first words, above the signature. Nothing is attached and nothing is sent.
     pub fn mailto_compose(&mut self, m: &mailcraft_model::mailto::Mailto) -> CmdResult {
@@ -384,14 +398,23 @@ impl Session {
             let sent_to = |email: &str| parsed.to.iter().chain(&parsed.cc).any(|t| t.email.eq_ignore_ascii_case(email));
             // One's own mail, written from one of them, is followed up from it.
             let own = config.identity(&parsed.from.email).map(|i| i.email.clone());
+            // Mail in a shared mailbox is answered from it, when the account still has it added.
+            let shared = self.folder(&account, &key.folder).and_then(|f| f.mailbox.clone()).filter(|mailbox| config.has_shared(mailbox));
             // Sent to none of its addresses (a list's mail, a hidden copy): from the one its new
             // mail is written from (issue #88).
             own.or_else(|| {
-                if sent_to(&config.email) {
-                    None
-                } else {
-                    config.identities.iter().find(|i| sent_to(&i.email)).map(|i| i.email.clone()).or_else(|| Some(config.new_mail_from().to_string()))
-                }
+                shared.or_else(|| {
+                    if sent_to(&config.email) {
+                        None
+                    } else {
+                        config
+                            .identities
+                            .iter()
+                            .find(|i| sent_to(&i.email))
+                            .map(|i| i.email.clone())
+                            .or_else(|| Some(config.new_mail_from().to_string()))
+                    }
+                })
             })
         });
         let from = from.unwrap_or_default();
@@ -418,10 +441,11 @@ impl Session {
         // has no tables), after who sent it to whom and when, which stay the text's.
         let html = raw.as_deref().filter(|_| parsed.had_html).and_then(mime::html_body).unwrap_or_default();
         let quote = Quote::of(r.key.clone(), original, &parsed, &given, &html).map(Arc::new);
+        let me = self.me_replying(&account, &from);
         let (d, styles) = if quote.is_some() {
-            mime::reply_head_doc(&parsed, mode, &self.me(&account), &self.clock, &self.mail_words.quote, sig)
+            mime::reply_head_doc(&parsed, mode, &me, &self.clock, &self.mail_words.quote, sig)
         } else {
-            mime::reply_doc(&parsed, mode, &self.me(&account), &self.clock, &self.mail_words.quote, sig)
+            mime::reply_doc(&parsed, mode, &me, &self.clock, &self.mail_words.quote, sig)
         };
         let id = self.fresh_id();
         let mut attachments = Vec::new();

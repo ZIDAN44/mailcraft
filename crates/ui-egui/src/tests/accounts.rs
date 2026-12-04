@@ -73,6 +73,25 @@ fn the_account_form_adds_exchange_accounts() {
     assert!(added.config.graph.is_some() && added.config.oauth.is_some());
 }
 
+/// The first shared mailbox added to a Microsoft 365 account signs in at once, so Microsoft's
+/// permissions for other people's mail are approved (the mailbox was refused until then, said
+/// only in the log); the next one added doesn't.
+#[test]
+fn adding_the_first_shared_mailbox_on_microsoft_365_signs_in() {
+    let (mut a, _) = app("shared-mailbox-sign-in");
+    a.session.oauth_available = vec!["microsoft".into()];
+    let id =
+        a.session.run("account.add", &json!({"email": "riley@contoso.example", "graph": true})).unwrap()["account"].as_str().unwrap().to_string();
+    let signs_in = |a: &mut MailApp| a.session.take_jobs().iter().any(|j| matches!(j, mailcraft_engine::model::Job::SignIn { .. }));
+    signs_in(&mut a);
+    for (address, asked) in [("sales@contoso.example", true), ("help@contoso.example", false)] {
+        a.ui.dialog = Some(Dialog::AddSharedMailbox { account: id.clone(), address: address.into(), error: None });
+        a.act(crate::Action::Submit("account.addSharedMailbox", json!({"account": id, "address": address})));
+        assert!(a.ui.dialog.is_none(), "{address}: added");
+        assert_eq!(signs_in(&mut a), asked, "{address}");
+    }
+}
+
 #[test]
 fn the_file_page_shows_accounts_replies_space_and_options() {
     let (mut a, _) = app("backstage");

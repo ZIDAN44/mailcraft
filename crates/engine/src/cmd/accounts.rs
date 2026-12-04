@@ -149,7 +149,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("account.addSharedMailbox", "Add a shared mailbox", "File › Info › Account settings", |s, v| {
             shared_mailbox(s, v, true)
         })
-        .params(r#"{"account": string, "address": string (a mailbox the account has access to on the Exchange server)}"#),
+        .params(r#"{"account": string, "address": string (a mailbox the account has access to on the Exchange server, its mail there read and sent from)}"#),
         CommandSpec::new("account.removeSharedMailbox", "Remove a shared mailbox", "File › Info › Account settings", |s, v| {
             shared_mailbox(s, v, false)
         })
@@ -664,6 +664,10 @@ pub(super) fn set_address(s: &mut Session, v: &Value) -> CmdResult {
     if taken {
         return Err(CmdError::Params(format!("{} is another account's address", identity.email.trim())));
     }
+    // One of its shared mailboxes: From would list it twice (its mail is sent from that mailbox).
+    if c.shared_mailboxes.iter().any(|m| m.eq_ignore_ascii_case(identity.email.trim())) {
+        return Err(CmdError::Params(format!("{} is one of this account's shared mailboxes", identity.email.trim())));
+    }
     let added = c.identity(&identity.email).is_none();
     c.set_identity(identity.clone()).map_err(CmdError::Params)?;
     let email = c.identity(&identity.email).map(|i| i.email.clone()).unwrap_or_default();
@@ -685,13 +689,14 @@ pub(super) fn remove_address(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({ "account": id, "address": address, "removed": true }))
 }
 
-/// Add a shared mailbox to an Exchange account by its address (Outlook's "Open these additional
-/// mailboxes"), or remove one; the account connects again to list its folders.
+/// Add a shared mailbox to an Exchange (EWS or Microsoft 365) account by its address (Outlook's
+/// "Open these additional mailboxes"), or remove one; the account connects again to list its
+/// folders.
 pub(super) fn shared_mailbox(s: &mut Session, v: &Value, add: bool) -> CmdResult {
     let id = p::req_str(v, "account")?;
     let mut c = s.config_of(id)?;
-    if c.ews.is_none() {
-        return Err(CmdError::Params("shared mailboxes are opened on Exchange accounts (EWS)".into()));
+    if c.ews.is_none() && c.graph.is_none() {
+        return Err(CmdError::Params("shared mailboxes are opened on Exchange accounts (EWS, Microsoft 365)".into()));
     }
     let address = p::req_str(v, "address")?.trim().to_string();
     let parsed = mailcraft_model::addr::parse_list(&address).map_err(|bad| CmdError::Params(format!("not an email address: {bad}")))?;
@@ -705,6 +710,10 @@ pub(super) fn shared_mailbox(s: &mut Session, v: &Value, add: bool) -> CmdResult
         if known.is_some() {
             return Err(CmdError::Params(format!("{email} is already open in this account")));
         }
+        // One of its other addresses: From would list it twice, the mail going from that address.
+        if c.identity(&email).is_some() {
+            return Err(CmdError::Params(format!("{email} is one of this account's other addresses")));
+        }
         if c.shared_mailboxes.len() >= 20 {
             return Err(CmdError::Params("at most 20 shared mailboxes".into()));
         }
@@ -713,6 +722,10 @@ pub(super) fn shared_mailbox(s: &mut Session, v: &Value, add: bool) -> CmdResult
         let at = known.ok_or_else(|| CmdError::Params(format!("{email} isn't open in this account")))?;
         c.shared_mailboxes.remove(at);
     }
+    // The first on Microsoft 365 with Microsoft's sign-in: its permissions for other people's
+    // mail are asked for from the next sign-in on (a refreshed token keeps those granted), so
+    // the UI signs in now, or the mailbox stays refused.
+    let sign_in = add && c.graph.is_some() && c.oauth.is_some() && c.shared_mailboxes.len() == 1;
     s.update_account(c, None)?;
-    Ok(json!({ "account": id, "address": email, "added": add }))
+    Ok(json!({ "account": id, "address": email, "added": add, "signIn": sign_in }))
 }

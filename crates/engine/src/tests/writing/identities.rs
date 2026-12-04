@@ -396,3 +396,62 @@ fn new_mail_is_written_from_the_address_chosen_for_it() {
     let back: mailcraft_model::AccountConfig = serde_json::from_value(kept).unwrap();
     assert_eq!(back.new_mail_from(), "press@example.org");
 }
+
+/// Mail is written from a shared mailbox the account opens too: its address is taken for From
+/// (the address as the account keeps it), the message goes out from it, the server told that
+/// mailbox sends it; an address that isn't the account's is still refused.
+#[test]
+fn mail_is_written_from_a_shared_mailbox() {
+    let mut s = sample_session("identities-shared");
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "riley@contoso.example", "graph": true})).unwrap()["account"].as_str().unwrap().to_string();
+    s.run("account.addSharedMailbox", &json!({"account": id, "address": "Sales <sales@contoso.example>"})).unwrap();
+    s.take_jobs();
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"account": id, "to": "ann@x.example", "subject": "Your order", "body": "The order is in."})).unwrap();
+    assert!(matches!(s.run("compose.update", &json!({"from": "else@where.example"})), Err(CmdError::Params(_))));
+    s.run("compose.update", &json!({"from": " SALES@contoso.example "})).unwrap();
+    assert_eq!(s.compose.as_ref().unwrap().from, "sales@contoso.example");
+    // Back to the account's own by none.
+    s.run("compose.update", &json!({"from": ""})).unwrap();
+    assert_eq!(s.compose.as_ref().unwrap().from, "");
+    s.run("compose.update", &json!({"from": "sales@contoso.example"})).unwrap();
+    s.run("compose.send", &json!({})).unwrap();
+    let jobs = s.take_jobs();
+    let Some(Job::Send { from, raw, .. }) = jobs.into_iter().find(|j| matches!(j, Job::Send { .. })) else { panic!("nothing sent") };
+    assert_eq!(from, "sales@contoso.example", "who the server is told sends it");
+    let parsed = mailcraft_mime::parse(&raw).unwrap();
+    assert_eq!((parsed.from.name.as_str(), parsed.from.email.as_str()), ("", "sales@contoso.example"));
+}
+
+/// An answer-all to a message addressed to the shared mailbox the account opens (answered from
+/// it) doesn't copy the reply to that mailbox: it's the answer's own address, not one of the
+/// people copied.
+#[test]
+fn an_answer_from_a_shared_mailbox_is_not_copied_to_the_mailbox() {
+    let mut s = sample_session("identities-shared-reply");
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "riley@contoso.example", "graph": true})).unwrap()["account"].as_str().unwrap().to_string();
+    s.run("account.addSharedMailbox", &json!({"account": id, "address": "Sales <sales@contoso.example>"})).unwrap();
+    // Its Inbox, as the server lists it (a folder of the shared mailbox).
+    let folder = mailcraft_model::Folder {
+        account: id.clone(),
+        path: "sales@contoso.example/Inbox".into(),
+        selectable: true,
+        mailbox: Some("sales@contoso.example".into()),
+        ..Default::default()
+    };
+    s.apply(Event::Folders { account: id.clone(), folders: vec![folder] });
+    let raw = "From: Ann Lee <ann@x.example>\r\nTo: sales@contoso.example, bob@x.example\r\nSubject: The order\r\nMessage-ID: <order@x>\r\n\r\nWhen is it in?\r\n";
+    let key =
+        file_whole(&mut s, MessageKey { account: id.clone(), folder: "sales@contoso.example/Inbox".into(), validity: 7, uid: 1 }, raw.as_bytes());
+    s.run("folder.open", &json!({"account": id, "folder": "sales@contoso.example/Inbox"})).unwrap();
+    assert!(s.list.iter().any(|m| m.key == key), "the message shown in the shared mailbox's Inbox");
+    s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    s.run("mail.replyAll", &json!({})).unwrap();
+    let c = s.compose.as_ref().unwrap();
+    assert_eq!(c.from, "sales@contoso.example", "answered from the shared mailbox");
+    assert!(c.to.contains("ann@x.example"), "{}", c.to);
+    assert!(c.cc.contains("bob@x.example"), "{}", c.cc);
+    assert!(!c.cc.contains("sales@contoso.example"), "{}", c.cc);
+}

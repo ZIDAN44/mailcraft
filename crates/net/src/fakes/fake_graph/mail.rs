@@ -33,7 +33,14 @@ impl Data {
     pub(super) fn on_mail_folders(&mut self, method: &str, parts: &[&str], input: &Value, path: &str, query: &str, base: &str) -> Answer {
         match (method, parts) {
             ("GET", ["me", "mailFolders"]) => {
-                self.page(self.folders.iter().filter(|f| f.parent == ROOT).map(|f| self.folder_json(f)).collect(), path, query, base)
+                // A shared mailbox's (asked for through `/users/{who}/…`) sit under its own
+                // root, not the account's one; never two mailboxes' at once in the folders held.
+                self.page(
+                    self.folders.iter().filter(|f| f.parent == ROOT || f.parent.starts_with(SHARED_ROOT)).map(|f| self.folder_json(f)).collect(),
+                    path,
+                    query,
+                    base,
+                )
             }
             ("POST", ["me", "mailFolders"]) => {
                 let id = self.folder(input["displayName"].as_str().unwrap_or("?"), None, None);
@@ -166,6 +173,7 @@ impl Data {
                 None => not_found(),
             },
             ("GET", ["me", "messages", id]) => self.message(id).map_or_else(not_found, |m| ok(self.message_json(m))),
+            ("PATCH", ["me", "messages", _]) if self.unchangeable => error(500, "ErrorInternalServerError", "can't change it"),
             ("PATCH", ["me", "messages", id]) => match self.messages.iter_mut().find(|m| m.id == plain_id(id)) {
                 Some(m) => {
                     if let Some(r) = input["isRead"].as_bool() {
@@ -221,7 +229,7 @@ impl Data {
             return error(400, "ErrorInvalidRecipients", "no such recipient");
         }
         if self.file_late {
-            self.late.push((std::time::Instant::now() + std::time::Duration::from_secs(1), raw.clone()));
+            self.late.push((std::time::Instant::now() + std::time::Duration::from_secs(1), raw.clone(), self.now_mailbox.clone()));
         } else {
             let sent = self.resolve("sentitems").unwrap_or_default();
             self.deliver(&sent, &raw, true, "2030-01-01T00:00:00Z");

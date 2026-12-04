@@ -88,8 +88,14 @@ pub fn fetch_text(c: &Client, st: &State, store: &Store, key: &MessageKey) -> Re
     }
     let fs = store.load_folder(&key.account, &key.folder)?;
     let files = fs.find(key.uid).is_some_and(|m| m.has_attachments);
-    match st.id(key.uid).filter(|_| files) {
-        Some(id) => c.download_text(id),
+    match st.id(key.uid).filter(|_| files).map(str::to_string) {
+        Some(id) => {
+            // A shared mailbox's message: read in that mailbox.
+            match st.mailbox(&key.folder).ok().map(str::to_string) {
+                Some(folder) => c.in_folder(&folder, || c.download_text(&id)),
+                None => c.download_text(&id),
+            }
+        }
         None => Ok(None),
     }
 }

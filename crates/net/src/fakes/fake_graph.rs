@@ -12,6 +12,10 @@ use super::http;
 
 pub const TOKEN: &str = "test-token";
 const ROOT: &str = "root";
+/// A shared mailbox's root (its top-level folders' parent), not the account's own one: its
+/// mail lives under its root as the account's own does under theirs. Each mailbox's is its own,
+/// this followed by its number ([`SharedMailBox::root`]).
+const SHARED_ROOT: &str = "shared-root";
 
 /// The account these tests sign in with (`id`, `me@contoso.example`), on the fake at `base`.
 pub fn account(id: &str, base: &str) -> mailcraft_model::AccountConfig {
@@ -44,12 +48,70 @@ pub struct Msg {
     pub received: String,
 }
 
+/// One shared mailbox's mail, as the fake has it. Its requests under `/users/{address}/…` are
+/// answered as the account's own under `/me/…` are, once its folders, messages and sent list
+/// are put in the account's place ([`Data::as_mailbox`]).
+#[derive(Default)]
+pub struct SharedMailBox {
+    pub address: String,
+    pub folders: Vec<Fo>,
+    pub messages: Vec<Msg>,
+    /// MIME sources handed to its `sendMail`.
+    pub sent: Vec<Vec<u8>>,
+    /// Its number among the shared mailboxes, in its ids: no two mailboxes' ids are the same,
+    /// as no two real ones' are.
+    number: usize,
+    next: u32,
+}
+
+impl SharedMailBox {
+    /// In it, a folder (in no other, `known` its well-known name): its id.
+    pub fn folder(&mut self, name: &str, parent: Option<&str>, known: Option<&str>) -> String {
+        let id = self.id("SF");
+        let parent = parent.map_or_else(|| self.root(), str::to_string);
+        self.folders.push(Fo { id: id.clone(), name: name.into(), parent, known: known.map(str::to_string) });
+        id
+    }
+
+    /// Its root: its top-level folders' parent.
+    fn root(&self) -> String {
+        format!("{SHARED_ROOT}-{}", self.number)
+    }
+
+    /// In it, a message filed: its id.
+    pub fn deliver(&mut self, folder: &str, raw: &[u8], read: bool, received: &str) -> String {
+        let id = self.id("SM");
+        self.messages.push(Msg {
+            id: id.clone(),
+            folder: folder.into(),
+            raw: raw.to_vec(),
+            read,
+            flagged: false,
+            complete: false,
+            due: None,
+            props: Vec::new(),
+            draft: false,
+            received: received.into(),
+        });
+        id
+    }
+
+    fn id(&mut self, prefix: &str) -> String {
+        self.next += 1;
+        format!("{prefix}{}-{}", self.number, self.next)
+    }
+}
+
 #[derive(Default)]
 pub struct Data {
     pub folders: Vec<Fo>,
     pub messages: Vec<Msg>,
     /// MIME sources handed to `sendMail`.
     pub sent: Vec<Vec<u8>>,
+    /// The shared mailboxes the account has opened ([`Data::shared`]). Their mail answers only
+    /// requests addressed to them (`/users/{address}/…`), as the account's own do those under
+    /// `/me/…`.
+    pub shared: Vec<SharedMailBox>,
     pub replies: Value,
     /// Calendars (id, name), events (with a `calendar` field) and contacts, as Graph has them.
     pub calendars: Vec<(String, String)>,
@@ -68,6 +130,13 @@ pub struct Data {
     pub others: Vec<(String, bool)>,
     /// Messages whose source can't be had (the server fails on it).
     pub unreadable: Vec<String>,
+    /// A message's change (its read state, flag…) fails on the server.
+    pub unchangeable: bool,
+    /// The shared mailboxes' requests fail on the server (a moment it's down).
+    pub shared_down: bool,
+    /// Only the listing of the shared mailboxes' folders fails (their well-known folders are
+    /// found).
+    pub shared_lists_down: bool,
     /// People's free/busy times (issue #140): (address, a `scheduleItem` as Graph gives it, in
     /// UTC). Anyone asked about who has none here and isn't in [`Data::others`] or the
     /// directory isn't found.
@@ -121,7 +190,10 @@ pub struct Data {
     asked_immutable: bool,
     /// Set per request: it asked for the messages' single-value extended properties.
     asked_props: bool,
-    late: Vec<(std::time::Instant, Vec<u8>)>,
+    /// The mailbox whose request is being answered (`None` for the account's own): a sent
+    /// `sendMail` filed later keeps it, so its copy lands in that mailbox's Sent Items.
+    now_mailbox: Option<String>,
+    late: Vec<(std::time::Instant, Vec<u8>, Option<String>)>,
     next: u32,
 }
 
@@ -157,6 +229,20 @@ impl Data {
     pub fn message(&self, id: &str) -> Option<&Msg> {
         let id = plain_id(id);
         self.messages.iter().find(|m| m.id == id)
+    }
+
+    /// A shared mailbox the account opens (`address`, not one it has): the entry to give folders
+    /// and messages to.
+    pub fn shared(&mut self, address: &str) -> &mut SharedMailBox {
+        let i = match self.shared.iter().position(|s| s.address.eq_ignore_ascii_case(address)) {
+            Some(i) => i,
+            None => {
+                let number = self.shared.len() + 1;
+                self.shared.push(SharedMailBox { address: address.trim().to_string(), number, ..Default::default() });
+                self.shared.len() - 1
+            }
+        };
+        &mut self.shared[i]
     }
 
     pub fn by_name(&self, name: &str) -> Option<&Fo> {
@@ -210,10 +296,21 @@ impl Data {
     fn route(&mut self, method: &str, target: &str, body: &[u8], base: &str) -> Answer {
         self.calls.push(format!("{method} {target}"));
         let now = std::time::Instant::now();
-        for (_, raw) in self.late.extract_if(.., |(at, _)| *at <= now).collect::<Vec<_>>() {
-            let sent = self.resolve("sentitems").unwrap_or_default();
-            self.deliver(&sent, &raw, true, "2030-01-01T00:00:00Z");
+        // A copy kept for a shared mailbox's sendMail is filed in that mailbox's Sent Items,
+        // the account's own in its; so each carries whose it is. Filed even while that
+        // mailbox's requests fail ([`Data::shared_down`]): the server took the mail.
+        let down = (std::mem::take(&mut self.shared_down), std::mem::take(&mut self.shared_lists_down));
+        for (_at, raw, mailbox) in self.late.extract_if(.., |(at, _, _)| *at <= now).collect::<Vec<_>>() {
+            let file = |d: &mut Data| {
+                let sent = d.resolve("sentitems").unwrap_or_default();
+                d.deliver(&sent, &raw, true, "2030-01-01T00:00:00Z");
+            };
+            match mailbox {
+                Some(who) => drop(self.as_mailbox_owned(&who, file)),
+                None => file(self),
+            }
         }
+        (self.shared_down, self.shared_lists_down) = down;
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
         let input: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
@@ -240,11 +337,55 @@ impl Data {
             (_, ["me", "messages", ..]) => self.on_messages(method, &parts, &input, body, query),
             ("POST", ["me", "sendMail"]) => self.send_mail(body),
             (_, ["me", "mailboxSettings", ..]) => self.on_mailbox_settings(method, &parts, &input),
+            // A shared mailbox's: answered as the account's own are, its `/users/{who}/…`
+            // written `/me/…` where the handlers read it, with its mail put in its place.
+            (_, ["users", who, "mailFolders", ..]) => {
+                self.as_mailbox(who, &parts, |d, mine| d.on_mail_folders(method, mine, &input, path, query, base))
+            }
+            (_, ["users", who, "messages", ..]) => self.as_mailbox(who, &parts, |d, mine| d.on_messages(method, mine, &input, body, query)),
+            ("POST", ["users", who, "sendMail"]) => self.as_mailbox(who, &parts, |d, _| d.send_mail(body)),
             ("GET" | "POST" | "PATCH" | "DELETE", ["users", who, ..]) => self.on_others(method, who, &parts, &input),
             ("POST", ["me", "calendar", "getSchedule"]) => self.schedule(&input),
             (_, ["me", "calendars" | "events" | "contacts", ..]) => self.on_pim(method, &parts, &input, query),
             _ => not_found(),
         }
+    }
+
+    /// Run `f` as a request in a shared mailbox ([`Data::shared`]): its folders, messages and
+    /// sent list put in the account's place, its request's `users/{who}/…` written `/me/…`
+    /// where the handlers read it, all taken back out after (nothing of its mail answered to
+    /// the account's own request, and the account's own not to one of its).
+    fn as_mailbox(&mut self, who: &str, parts: &[&str], f: impl FnOnce(&mut Data, &[&str]) -> Answer) -> Answer {
+        let who = crate::oauth::unpct(who);
+        let Some(i) = self.shared.iter().position(|s| s.address.eq_ignore_ascii_case(&who)) else { return not_found() };
+        let listing = matches!(parts.get(2..), Some(["mailFolders"])) || parts.last() == Some(&"childFolders");
+        if self.shared_down || self.shared_lists_down && listing {
+            return error(503, "ServiceUnavailable", "the mailbox is down a moment");
+        }
+        let own = (std::mem::take(&mut self.folders), std::mem::take(&mut self.messages), std::mem::take(&mut self.sent));
+        std::mem::swap(&mut self.folders, &mut self.shared[i].folders);
+        std::mem::swap(&mut self.messages, &mut self.shared[i].messages);
+        std::mem::swap(&mut self.sent, &mut self.shared[i].sent);
+        self.now_mailbox = Some(self.shared[i].address.clone());
+        let mine: Vec<&str> = std::iter::once("me").chain(parts[2..].iter().copied()).collect();
+        let r = f(self, &mine);
+        self.now_mailbox = None;
+        std::mem::swap(&mut self.folders, &mut self.shared[i].folders);
+        std::mem::swap(&mut self.messages, &mut self.shared[i].messages);
+        std::mem::swap(&mut self.sent, &mut self.shared[i].sent);
+        self.folders = own.0;
+        self.messages = own.1;
+        self.sent = own.2;
+        r
+    }
+
+    /// A request run as a shared mailbox, its mail put in the account's place for it and taken
+    /// back out after, without an answer ([`Data::as_mailbox`], which one needs).
+    fn as_mailbox_owned(&mut self, who: &str, f: impl FnOnce(&mut Data)) -> Answer {
+        self.as_mailbox(who, &["_", "_"], |d, _| {
+            f(d);
+            (202, Vec::new(), "text/plain")
+        })
     }
 
     /// A request breaking what the fake checks of the client: kept for the test to fail on, and

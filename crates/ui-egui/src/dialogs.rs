@@ -343,9 +343,20 @@ pub enum Dialog {
 }
 
 /// Whether deleting `f` deletes it for good (it's in Deleted Items, or its account has none),
-/// which is asked first; else it goes to Deleted Items, with Undo.
+/// which is asked first; else it goes to Deleted Items, with Undo. The Deleted Items of
+/// `f`'s mailbox counts, the engine files there ([`Session::delete_folder`]): a shared
+/// mailbox's folder with none listed goes for good.
 pub(crate) fn folder_goes_for_good(s: &Session, f: &Folder) -> bool {
-    let trash = s.account(&f.account).and_then(|a| a.folder(mailcraft_engine::model::FolderRole::Trash)).map(|t| t.path.clone());
+    let trash = s.account(&f.account).and_then(|a| match f.mailbox.as_deref() {
+        Some(mb) => a
+            .folders
+            .iter()
+            .find(|t| {
+                t.mailbox_role == mailcraft_engine::model::FolderRole::Trash && t.mailbox.as_deref().is_some_and(|m| m.eq_ignore_ascii_case(mb))
+            })
+            .map(|t| t.path.clone()),
+        None => a.folder(mailcraft_engine::model::FolderRole::Trash).map(|t| t.path.clone()),
+    });
     trash.is_none_or(|t| mailcraft_engine::model::is_within(&f.path, &t, f.delimiter))
 }
 

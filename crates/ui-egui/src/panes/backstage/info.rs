@@ -151,7 +151,9 @@ fn account_settings(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts
         if !a.is_data_file() {
             other_addresses(t, ui, a, acts);
         }
-        if a.config.ews.is_some() {
+        // Exchange (EWS, Microsoft 365): its shared mailboxes, opened by themselves.
+        let exchange = a.config.ews.is_some() || a.config.graph.is_some();
+        if exchange {
             shared_mailboxes(t, ui, a, acts);
         }
         // Calendars and contacts: where they were found, or the addresses given by hand (the
@@ -213,7 +215,7 @@ fn other_addresses(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Act
     });
 }
 
-/// An Exchange account's shared mailboxes, opened by themselves: added, removed.
+/// An Exchange account's (EWS, Microsoft 365) shared mailboxes, opened by themselves: added, removed.
 fn shared_mailboxes(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Action>) {
     let id = &a.config.id;
     let added = &a.config.shared_mailboxes;
