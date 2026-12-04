@@ -218,6 +218,68 @@ fn remote_folder_changes_are_queued_as_jobs() {
     assert!(matches!(s.take_jobs().as_slice(), [Job::Apply { op: Op::DeleteFolder { path }, .. }] if path == "INBOX.Trash.Plans"));
 }
 
+/// A folder of a shared mailbox stays in its mailbox: it can't be moved into the account's
+/// own folders (nor one of those into it — the server refuses the move and the folder would
+/// come back at the next sync), and deleted, it goes to that mailbox's Deleted Items, not the
+/// account's.
+#[test]
+fn a_shared_mailboxs_folder_stays_in_its_mailbox() {
+    let store = temp("shared-folder-moves");
+    let mut s = Session::open(Some(store), mailcraft_model::dates::Clock::new(NOW, 0));
+    let id = s.run("account.add", &json!({"email": "zoe@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let own = |p: &str, role| mailcraft_model::Folder {
+        account: id.clone(),
+        path: p.into(),
+        delimiter: Some('/'),
+        role,
+        selectable: true,
+        ..Default::default()
+    };
+    let shared = |p: &str, there: FolderRole| mailcraft_model::Folder {
+        account: id.clone(),
+        path: p.into(),
+        delimiter: Some('/'),
+        mailbox: Some("sales@contoso.example".into()),
+        mailbox_role: there,
+        selectable: true,
+        ..Default::default()
+    };
+    // The mailbox's folder on top, its folders under it, as the listing says them.
+    s.apply(Event::Folders {
+        account: id.clone(),
+        folders: vec![
+            own("INBOX", FolderRole::Inbox),
+            own("Trash", FolderRole::Trash),
+            own("Work", FolderRole::Other),
+            shared("sales@contoso.example", FolderRole::Other),
+            shared("sales@contoso.example/Deleted Items", FolderRole::Trash),
+            shared("sales@contoso.example/Inbox", FolderRole::Inbox),
+            shared("sales@contoso.example/Planning", FolderRole::Other),
+        ],
+    });
+    s.take_jobs();
+
+    // Between the mailboxes is refused, either way.
+    assert!(s.run("folder.move", &json!({"account": id, "folder": "sales@contoso.example/Planning", "parent": "Work"})).is_err());
+    assert!(s.run("folder.move", &json!({"account": id, "folder": "Work", "parent": "sales@contoso.example/Planning"})).is_err());
+    // To the top means the account's top for the account's own folders, refused for the shared
+    // mailbox's; within the shared mailbox works.
+    assert!(s.run("folder.move", &json!({"account": id, "folder": "Work"})).is_ok());
+    assert!(s.run("folder.move", &json!({"account": id, "folder": "sales@contoso.example/Planning"})).is_err());
+    s.run("folder.create", &json!({"account": id, "name": "Notes", "parent": "sales@contoso.example/Planning"})).unwrap();
+    s.run("folder.move", &json!({"account": id, "folder": "sales@contoso.example/Planning/Notes", "parent": "sales@contoso.example"})).unwrap();
+    assert!(s.folder(&id, "sales@contoso.example/Notes").is_some());
+
+    // Deleted, the folder waits in that mailbox's Deleted Items.
+    s.run("folder.delete", &json!({"account": id, "folder": "sales@contoso.example/Notes"})).unwrap();
+    assert!(
+        s.folder(&id, "sales@contoso.example/Deleted Items/Notes").is_some(),
+        "{:?}",
+        s.account(&id).unwrap().folders.iter().map(|f| f.path.clone()).collect::<Vec<_>>()
+    );
+    assert!(s.folder(&id, "Trash/Notes").is_none());
+}
+
 #[test]
 fn messages_open_in_windows_of_their_own() {
     let mut s = sample_session("windows");

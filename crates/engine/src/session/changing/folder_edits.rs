@@ -29,6 +29,15 @@ impl Session {
         delimiter.and_then(|d| path.rsplit_once(d)).map(|(p, _)| p)
     }
 
+    /// Whether two folders belong to one mailbox (`None`: the account's own).
+    fn one_mailbox(a: Option<&str>, b: Option<&str>) -> bool {
+        match (a, b) {
+            (Some(x), Some(y)) => x.eq_ignore_ascii_case(y),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+
     /// A user folder (not Inbox or another special folder) that exists, for changing.
     pub(crate) fn user_folder(&self, account: &str, path: &str) -> Result<Folder, CmdError> {
         if self.account(account).is_none() {
@@ -82,11 +91,17 @@ impl Session {
         let f = self.user_folder(account, path)?;
         let d = f.delimiter.or(self.delimiter(account));
         let d = d.ok_or_else(|| CmdError::Failed("this server has no subfolders".into()))?;
+        // A folder of a shared mailbox can't move into the account's other mailbox's folders:
+        // the server refuses the move, and the folder comes back at the next sync.
+        let there = match parent {
+            Some(p) => self.folder(account, p).ok_or_else(|| CmdError::Params(format!("no folder `{p}`")))?.mailbox.clone(),
+            None => None,
+        };
+        if !Self::one_mailbox(f.mailbox.as_deref(), there.as_deref()) {
+            return Err(CmdError::Params("a folder can't be moved between mailboxes".into()));
+        }
         let parent = match parent {
             Some(p) => {
-                if self.folder(account, p).is_none() {
-                    return Err(CmdError::Params(format!("no folder `{p}`")));
-                }
                 if mailcraft_model::is_within(p, path, Some(d)) {
                     return Err(CmdError::Params("a folder can't be moved into itself".into()));
                 }
@@ -114,7 +129,17 @@ impl Session {
     pub fn delete_folder(&mut self, account: &str, path: &str, permanent: bool) -> CmdResult {
         let f = self.user_folder(account, path)?;
         let d = f.delimiter.or(self.delimiter(account));
-        let trash = self.account(account).and_then(|a| a.folder(FolderRole::Trash)).map(|t| t.path.clone());
+        let trash = self.account(account).and_then(|a| match f.mailbox.as_deref() {
+            // A shared mailbox's folder goes into that mailbox's own Deleted Items, not the
+            // account's: it can't be moved between mailboxes any more than it can be renamed
+            // into one (`None` when that mailbox's isn't listed: deleted for good, then).
+            Some(mb) => a
+                .folders
+                .iter()
+                .find(|t| t.mailbox_role == FolderRole::Trash && t.mailbox.as_deref().is_some_and(|m| m.eq_ignore_ascii_case(mb)))
+                .map(|t| t.path.clone()),
+            None => a.folder(FolderRole::Trash).map(|t| t.path.clone()),
+        });
         let in_trash = trash.as_deref().is_some_and(|t| mailcraft_model::is_within(path, t, d));
         if let (Some(trash), Some(d), false, false) = (&trash, d, in_trash, permanent) {
             // Like deleting mail: the folder waits in Deleted Items.
