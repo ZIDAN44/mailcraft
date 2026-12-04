@@ -71,8 +71,12 @@ fn past_the_depth_cap_a_response_keeps_its_properties() {
 #[test]
 fn item_names_dont_collide() {
     assert_eq!(resource_name("plain-uid_1.2", "ics"), "plain-uid_1.2.ics", "a plain uid is its own name");
+    // Issue #401: MailCraft's own uids (`…@mailcraft`) too, as Zimbra has it: it sends any other
+    // name away (302, to the uid's own) and an event made here never reached it.
+    let ours = "77b039e448c87230-1796389125001@mailcraft";
+    assert_eq!(resource_name(ours, "ics"), format!("{ours}.ics"));
     let odd = resource_name("a/b c@x", "ics");
-    assert!(odd.starts_with("a-b-c-x~") && odd.ends_with(".ics"), "{odd}");
+    assert!(odd.starts_with("a-b-c@x~") && odd.ends_with(".ics"), "{odd}");
     assert_ne!(resource_name("a/b", "ics"), resource_name("a b", "ics"), "changed characters don't collide");
     assert_ne!(resource_name("a-b", "ics"), resource_name("a b", "ics"));
     let long = "z".repeat(200);
@@ -82,7 +86,7 @@ fn item_names_dont_collide() {
     assert_eq!(one, resource_name(&format!("{long}1"), "ics"), "stable");
     for uid in ["", "é", "../..", "a\r\nb", &"€".repeat(500), &long] {
         let n = resource_name(uid, "vcf");
-        assert!(n.len() <= NAME_KEEP + 21 && n.chars().all(|c| c.is_ascii_alphanumeric() || "-_.~".contains(c)), "{uid:?}: {n}");
+        assert!(n.len() <= NAME_KEEP + 21 && n.chars().all(|c| c.is_ascii_alphanumeric() || "-_.~@".contains(c)), "{uid:?}: {n}");
     }
 }
 

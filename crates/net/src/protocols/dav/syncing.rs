@@ -16,9 +16,10 @@ const CALENDAR_DATA: &str = "text/calendar; charset=utf-8";
 /// A file name for a new item (one already on the server keeps the address it has). A short
 /// uid of plain characters is the name; any other keeps its readable start and adds `~` and a
 /// hash of the whole uid, so two uids alike in what's kept still get names of their own (a plain
-/// name never has a `~`).
+/// name never has a `~`). `@` is plain (an address's path may have it, RFC 3986): MailCraft's own
+/// uids have one, and Zimbra takes an event only by its uid's name (#401).
 pub(super) fn resource_name(uid: &str, ext: &str) -> String {
-    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.');
+    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@');
     if !uid.is_empty() && uid.len() <= NAME_KEEP && uid.chars().all(plain) {
         return format!("{uid}.{ext}");
     }
