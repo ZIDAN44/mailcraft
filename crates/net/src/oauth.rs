@@ -177,9 +177,9 @@ pub fn directory_provider(account: &mailcraft_model::AccountConfig) -> Option<Pr
 const GRAPH_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared https://graph.microsoft.com/Contacts.ReadWrite offline_access";
 
 /// What reading and sending from the shared mailboxes the account was given Full Access to takes,
-/// on top of [`GRAPH_SCOPE`] (as UCSLabs/mailcraft#70 decided: asked for only when the account
-/// has shared mailboxes, never with a plain sign-in). Work and school accounts only: Microsoft
-/// refuses the permissions for a personal one, which has no shared mailboxes.
+/// on top of [`GRAPH_SCOPE`]: asked for only when the account has shared mailboxes, never with
+/// a plain sign-in. Work and school accounts only: Microsoft refuses the permissions for a
+/// personal one, which has no shared mailboxes.
 const GRAPH_SHARED_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite.Shared https://graph.microsoft.com/Mail.Send.Shared";
 
 /// The providers with a registration, so sign-in can be offered.
