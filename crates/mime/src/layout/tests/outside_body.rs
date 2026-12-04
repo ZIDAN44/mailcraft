@@ -40,3 +40,24 @@ fn words_outside_the_body_are_shown() {
     )));
     assert!(!head.contains("Ticket title") && !head.contains("color"), "{head}");
 }
+
+/// A `<head>` left open: what isn't a head's (a paragraph, words) ends it, as a browser reads
+/// it, and shows. The notice's lines were read as the head's, and hidden with it.
+#[test]
+fn a_head_left_open_ends_where_the_words_start() {
+    for html in [
+        format!("<html><head><meta charset=\"utf-8\"><style>p {{ margin: 0 }}</style>{NOTICE}<body>{DESCRIPTION}</body></html>"),
+        format!("<html><head><title>Request</title>Request details:<br>Description:<body>{DESCRIPTION}</body></html>"),
+    ] {
+        let shown = words(&html_layout(&html));
+        assert!(shown.starts_with("Request details:|"), "{shown}\n{html}");
+        assert!(shown.contains("|Description:|Hello,|") && shown.ends_with("|Thanks"), "{shown}");
+        assert!(!shown.contains("margin") && !shown.contains("|Request|"), "the head's own stay out: {shown}");
+    }
+    // What a head holds stays in it: Office's settings, a `<noscript>`'s styles, its links.
+    let html = format!(
+        "<html><head><meta name=x><link rel=stylesheet href=a.css><base href=\"https://x.example/\"><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><noscript><style>p {{ color: red }}</style></noscript><script>var a = 1;</script><body>{DESCRIPTION}</body></html>"
+    );
+    let shown = words(&html_layout(&html));
+    assert!(shown.starts_with("Hello,|") && !shown.contains("96"), "{shown}");
+}
