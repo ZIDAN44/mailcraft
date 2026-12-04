@@ -4,6 +4,7 @@ use super::*;
 
 mod archiving;
 mod auto_archive;
+mod checking;
 mod importing;
 mod mailbox_settings;
 mod trusting;
@@ -11,6 +12,7 @@ pub(in crate::session) use archiving::ArchiveReport;
 pub(crate) use archiving::Archiving;
 pub(crate) use auto_archive::RuleChange;
 pub use auto_archive::{AgeUnit, ArchiveRule, AutoArchive, AutoArchiving, FolderArchive};
+pub use checking::AccountCheck;
 #[cfg(test)]
 pub(crate) use importing::REMOVE_BACKSTOP;
 pub(crate) use importing::data_file_path;

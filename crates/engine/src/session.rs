@@ -26,6 +26,7 @@ mod events;
 mod mailboxes;
 mod opening;
 mod organisation;
+pub(crate) use organisation::NO_EXCEPTIONS;
 pub use organisation::{BY_ORGANISATION, DETAILS, ORG_SETTINGS, camel};
 mod organize;
 mod photos;
@@ -41,8 +42,8 @@ pub(crate) use accounts::REMOVE_BACKSTOP;
 pub(crate) use accounts::RuleChange;
 pub(crate) use accounts::data_file_path;
 pub(crate) use accounts::dav_address;
+pub use accounts::{AccountCheck, Changes, ImportState, Imports, TrustedCertificate};
 pub use accounts::{AgeUnit, ArchiveRule, AutoArchive, Compacting, Compaction, FolderArchive, IDLE_AFTER_S, ReplyTime};
-pub use accounts::{Changes, ImportState, Imports, TrustedCertificate};
 use changing::Batch;
 pub use changing::SentFollowUp;
 use changing::keys_by_account;
@@ -302,6 +303,10 @@ pub struct Session {
     /// certificate is made out to other names (issue #402): looked for once each while MailCraft
     /// runs, `None` while that's under way.
     provider_servers: HashMap<(String, String), Option<accounts::ProviderServers>>,
+    /// The latest check of an account's settings (Connect and Save in its windows), and the
+    /// number the last one was asked with.
+    account_check: Option<accounts::AccountCheck>,
+    checks: u64,
     /// The messages on screen, newest first.
     pub list: Vec<SharedSummary>,
     /// Conversations over `list` (when [`Prefs::conversations`] is on).

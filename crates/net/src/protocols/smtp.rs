@@ -98,6 +98,25 @@ struct Trust<'a> {
 /// the sign-in, then `MAIL` / `RCPT` / `DATA` and `QUIT`. The server's certificates are checked
 /// in the handshake, so one the system distrusts, or the account doesn't, never hears a word.
 fn submit(server: &ServerConfig, sign_in: SignIn<'_>, envelope: &Envelope, raw: &[u8], recipients: &[String], trust: &Trust<'_>) -> Result<()> {
+    let (mut conn, offers) = open(server, recipients, trust)?;
+    let sent = after_greeting(&mut conn, &offers, sign_in, envelope, raw, recipients);
+    conn.quit();
+    sent
+}
+
+/// Sign in to an account's outgoing server as `sign_in` says, and leave: what checking its
+/// settings does before it's added ([`crate::worker`]'s account check). Nothing is sent.
+pub fn sign_in_only(server: &ServerConfig, sign_in: SignIn<'_>, trusted: Trusted<'_>) -> Result<()> {
+    let trust = Trust { verifier: crate::stream::system_verifier().map_err(NetError::Tls)?, trusted };
+    let (mut conn, offers) = open(server, &[], &trust)?;
+    let signed = sign_in_to(&mut conn, &offers, &sign_in, &[]);
+    conn.quit();
+    signed
+}
+
+/// The connection made, secured as `server` says (from the start, or by STARTTLS), greeted and
+/// asked what it offers: ready to sign in.
+fn open(server: &ServerConfig, recipients: &[String], trust: &Trust<'_>) -> Result<(Conn<Stream>, Offers)> {
     let host = server.host.as_str();
     let sock = crate::stream::tcp(host, server.port)?;
     // Greeted with this computer's own address on the way to the server (#50).
@@ -123,9 +142,7 @@ fn submit(server: &ServerConfig, sign_in: SignIn<'_>, envelope: &Envelope, raw: 
         // clear isn't to be relied on.
         offers = ehlo(&mut conn, &hello, recipients)?;
     }
-    let sent = after_greeting(&mut conn, &offers, sign_in, envelope, raw, recipients);
-    conn.quit();
-    sent
+    Ok((conn, offers))
 }
 
 /// MailCraft's side of a session over a connection already open (and secured, where it's to be):

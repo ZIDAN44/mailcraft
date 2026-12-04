@@ -169,6 +169,7 @@ impl Worker {
             | Job::FetchCalendar { .. }
             | Job::Discover { .. }
             | Job::FindProviderServers { .. }
+            | Job::CheckAccount { .. }
             | Job::SignIn { .. }
             | Job::AllowDirectory { .. }
             | Job::ImportPst { .. }

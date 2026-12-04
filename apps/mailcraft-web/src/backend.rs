@@ -8,7 +8,7 @@ use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
 use mailcraft_engine::model::job::{CompactReport, DataFileFacts};
-use mailcraft_engine::model::{AccountConfig, Event, Folder, FolderRole, Job, Op, SyncStatus, sort_folders};
+use mailcraft_engine::model::{AccountConfig, Checked, Event, Folder, FolderRole, Job, Op, SyncStatus, sort_folders};
 use mailcraft_engine::store::Store;
 use mailcraft_jmap::{Client, Error, State, SyncOptions};
 use mailcraft_ui_egui::Backend;
@@ -587,6 +587,8 @@ impl Backend for WebBackend {
             // Nor a mail service's servers (a browser's accounts are JMAP, which trust nothing by
             // hand): none found.
             Job::FindProviderServers { account, host, .. } => emit(sh, Event::ProviderServers { account, host, imap: None, pop: None, smtp: None }),
+            // Nor a check before an account is added: it's added, and connecting says how it went.
+            Job::CheckAccount { check, .. } => emit(sh, Event::AccountChecked { check, incoming: Checked::Skipped, outgoing: Checked::Skipped }),
             Job::SignIn { account } => {
                 status(sh, &account.id, SyncStatus::NeedsPassword { error: "signing in through Google or Microsoft needs the desktop app".into() })
             }

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{AccountConfig, Flags, Folder, Identity, MessageKey, ServerConfig, Summary};
 
+mod check;
 mod compact;
 pub mod eta;
 mod event;
@@ -20,6 +21,7 @@ mod status;
 mod transfer;
 mod vacation;
 pub mod work;
+pub use check::{Checked, CheckedAt};
 pub use compact::*;
 pub use eta::Eta;
 pub use event::Event;
@@ -155,6 +157,12 @@ pub enum Job {
     /// database alone, which a network can't forge, for the address's domain and then its mail
     /// exchanger's, the ways `rules` allow. Answered by [`Event::ProviderServers`].
     FindProviderServers { account: String, email: String, host: String, names: Vec<String>, rules: crate::DiscoverRules },
+    /// Check an account's settings before it's added or its servers change: its incoming server
+    /// and its outgoing one each signed in to once, nothing read or written, then left. `password`
+    /// is what was typed; `None` takes the one kept for `account.id` (its servers changed, the
+    /// password not), and `smtp_password` the outgoing server's own likewise. Answered by
+    /// [`Event::AccountChecked`] with the same `check`.
+    CheckAccount { check: u64, account: AccountConfig, password: Option<Secret>, smtp_password: Option<Secret> },
     /// Sign an OAuth account in through the browser; it starts once signed in.
     SignIn { account: AccountConfig },
     /// Work offline (every account's connection closed, changes and mail kept to send later), or
@@ -422,6 +430,8 @@ impl Job {
             | Job::Discover { .. }
             // Looked for on a thread of its own: the account's may be busy failing to connect.
             | Job::FindProviderServers { .. }
+            // Not an account's yet (or not as it is): checked on a thread of its own.
+            | Job::CheckAccount { .. }
             | Job::WorkOffline { .. }
             | Job::SetSync { .. }
             | Job::CheckUpdates

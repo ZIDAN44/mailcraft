@@ -2,8 +2,11 @@
 
 use super::*;
 
+mod checking;
+
 pub(super) fn commands() -> Vec<CommandSpec> {
-    vec![
+    let mut all = checking::commands();
+    all.extend(vec![
         CommandSpec::new("folder.empty", "Empty folder", "Folder › Empty", |s, v| {
             let account = account_param(s, v)?;
             let folder = match (p::str(v, "folder"), p::str(v, "role")) {
@@ -19,7 +22,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"account"?: string, "folder"?: string (Deleted Items and Junk are emptied for good; any other folder's mail goes to Deleted Items), "role"?: "trash"|"junk"}"#)
         .asks(),
         CommandSpec::new("account.add", "Add account", "File › Accounts", add_account)
-            .params(r#"{"email": string, "password"?: string, "oauth"?: "google"|"microsoft", "deferSignIn"?: bool, "local"?: bool, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: "tls"|"starttls"|"none", "smtpHost"?: string, "smtpPort"?: number, "smtpSecurity"?: …, "smtpUsername"?: string and "smtpPassword"?: string (the outgoing server's own sign-in, when it isn't the incoming server's), "signIn"?: "automatic"|"password"|"ntlm" (how the incoming server is signed in to), "smtpSignIn"?: "automatic"|"password"|"ntlm"|"none" (the outgoing server's; "none": it takes mail without a sign-in), "jmap"?: string (a JMAP session URL, instead of IMAP and SMTP), "pop"?: true (POP3 instead of IMAP: popHost, popPort, popSecurity, "popDelete"?: bool to remove mail from the server once downloaded, else a copy stays: "popKeepDays"?: number (removed that many days after downloading; 14 when not given, 0 for never), "popDeleteWithTrash"?: bool (removed once deleted here for good)), "pst"?: string (an existing Outlook data file whose mail comes in first), "ews"?: string|true (on-premises Exchange: its EWS address or server name, or true to find it with Autodiscover; username DOMAIN\\user or an address), "graph"?: true|string (Exchange Online through Microsoft Graph; signs in with Microsoft), "dav"?: string (calendars and contacts only, with no mail server: its CalDAV and CardDAV server's address; signs in as username, or the address, with password), "caldav"?: string and "carddav"?: string (a mail account's calendar and contacts servers, as its provider's settings name them; else found from the address), "userAgent"?: string (with ews: the User-Agent its requests name instead of MailCraft's, for a server that lets in only clients it knows), "onlineOnly"?: bool (keep none of its mail on this computer; not for POP), "rootFolder"?: string (IMAP: the folder the server keeps the others in, such as INBOX)}"#)
+            .params(r#"{"email": string, "password"?: string, "oauth"?: "google"|"microsoft", "deferSignIn"?: bool, "local"?: bool, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: "tls"|"starttls"|"none", "smtpHost"?: string, "smtpPort"?: number, "smtpSecurity"?: …, "smtpUsername"?: string and "smtpPassword"?: string (the outgoing server's own sign-in, when it isn't the incoming server's), "signIn"?: "automatic"|"password"|"ntlm" (how the incoming server is signed in to), "smtpSignIn"?: "automatic"|"password"|"ntlm"|"none" (the outgoing server's; "none": it takes mail without a sign-in), "jmap"?: string (a JMAP session URL, instead of IMAP and SMTP), "pop"?: true (POP3 instead of IMAP: popHost, popPort, popSecurity, "popDelete"?: bool to remove mail from the server once downloaded, else a copy stays: "popKeepDays"?: number (removed that many days after downloading; 14 when not given, 0 for never), "popDeleteWithTrash"?: bool (removed once deleted here for good)), "pst"?: string (an existing Outlook data file whose mail comes in first), "ews"?: string|true (on-premises Exchange: its EWS address or server name, or true to find it with Autodiscover; username DOMAIN\\user or an address), "graph"?: true|string (Exchange Online through Microsoft Graph; signs in with Microsoft), "dav"?: string (calendars and contacts only, with no mail server: its CalDAV and CardDAV server's address; signs in as username, or the address, with password), "caldav"?: string and "carddav"?: string (a mail account's calendar and contacts servers, as its provider's settings name them; else found from the address), "userAgent"?: string (with ews: the User-Agent its requests name instead of MailCraft's, for a server that lets in only clients it knows), "onlineOnly"?: bool (keep none of its mail on this computer; not for POP), "rootFolder"?: string (IMAP: the folder the server keeps the others in, such as INBOX), "trustedCertificates"?: [string] (fingerprints of servers' own certificates the user trusted as the settings were checked)}"#)
             .asks(),
         CommandSpec::new("account.exportPst", "Export to Outlook data file", "File › Open & Export", |s, v| {
             let path = p::req_str(v, "path")?.to_string();
@@ -176,7 +179,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("account.removeAddress", "Remove an address", "File › Info › Account settings", remove_address)
             .params(r#"{"account": string, "address": string}"#),
         CommandSpec::new("account.update", "Account settings", "File › Info › Account settings", update_account).params(
-            r#"{"account": string, "name"?: string, "email"?: string (the address its mail goes from; IMAP and POP accounts), "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: …, "smtpHost"?: …, "smtpUsername"?: string|null (the outgoing server's own sign-in; null: the incoming server's), "smtpPassword"?: string, "signIn"?: "automatic"|"password"|"ntlm", "smtpSignIn"?: "automatic"|"password"|"ntlm"|"none", "jmap"?: string|null, "popHost"?: …, "popDelete"?: bool, "popKeepDays"?: number, "popDeleteWithTrash"?: bool, "onlineOnly"?: bool, "ews"?: string, "userAgent"?: string (Exchange: the User-Agent its requests name; "" for MailCraft's), "rootFolder"?: string|null (IMAP: the folder the server keeps the others in, such as INBOX; its folders are shown at the top and new ones go in it; ""/null: INBOX when every folder is under it)}"#,
+            r#"{"account": string, "name"?: string, "email"?: string (the address its mail goes from; IMAP and POP accounts), "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: …, "smtpHost"?: …, "smtpUsername"?: string|null (the outgoing server's own sign-in; null: the incoming server's), "smtpPassword"?: string, "signIn"?: "automatic"|"password"|"ntlm", "smtpSignIn"?: "automatic"|"password"|"ntlm"|"none", "jmap"?: string|null, "popHost"?: …, "popDelete"?: bool, "popKeepDays"?: number, "popDeleteWithTrash"?: bool, "onlineOnly"?: bool, "ews"?: string, "userAgent"?: string (Exchange: the User-Agent its requests name; "" for MailCraft's), "rootFolder"?: string|null (IMAP: the folder the server keeps the others in, such as INBOX; its folders are shown at the top and new ones go in it; ""/null: INBOX when every folder is under it), "trustedCertificates"?: [string] (fingerprints of servers' own certificates the user trusted as the changed settings were checked; added to those trusted)}"#,
         )
         .asks(),
         CommandSpec::new("account.mailbox", "Mailbox settings", "File › Info › Mailbox settings", |s, v| {
@@ -231,7 +234,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"account"?: string, "enabled": bool, "subject"?: string, "text": string, "from"?: "YYYY-MM-DD", "until"?: "YYYY-MM-DD", "fromTime"?: "HH:MM" and "untilTime"?: "HH:MM" (local; "" for the whole day; left out, the time the server has on that day stays), "starts"?: and "ends"?: "YYYY-MM-DDTHH:MM:SSZ" (the moments, in place of the days),"external"?: string (Exchange: another reply for people outside the organisation), "outside"?: "all"|"known"|"none" (Exchange: who outside gets one)}"#)
         .asks_when(|_, v| p::bool(v, "enabled") != Some(false)),
-    ]
+    ]);
+    all
 }
 
 pub(super) fn server(v: &Value, prefix: &str, guess: &ServerConfig) -> Result<ServerConfig, CmdError> {
@@ -257,6 +261,29 @@ pub(super) fn add_account(s: &mut Session, v: &Value) -> CmdResult {
     if let Some(server) = p::str(v, "dav") {
         return add_calendar_only(s, v, server);
     }
+    let NewAccount { config, password, smtp_password, pst } = new_account(s, v)?;
+    let id = s.add_account(config, password)?;
+    if let Some(pw) = smtp_password {
+        s.keep_smtp_password(&id, pw);
+    }
+    if let Some(path) = pst {
+        s.attach_data_file(&id, &path)?;
+    }
+    Ok(json!({"account": id}))
+}
+
+/// The account `account.add` makes from its params (the organisation's servers already in), and
+/// what goes with it: what `account.check` checks before it's added.
+pub(super) struct NewAccount {
+    pub(super) config: AccountConfig,
+    pub(super) password: Option<String>,
+    /// The outgoing server's own password.
+    pub(super) smtp_password: Option<String>,
+    /// A data file whose mail comes in first.
+    pub(super) pst: Option<String>,
+}
+
+pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError> {
     let email = p::req_str(v, "email")?;
     let guess = AccountConfig::guess(email);
     let local = p::bool(v, "local").unwrap_or(false);
@@ -371,14 +398,28 @@ pub(super) fn add_account(s: &mut Session, v: &Value) -> CmdResult {
         Some(path) => Some(crate::session::data_file_path(path)?.to_string()),
         None => None,
     };
-    let id = s.add_account(config, password)?;
-    if let Some(pw) = smtp_password {
-        s.keep_smtp_password(&id, pw);
+    config.trusted_certificates = trusted_certificates(s, v)?;
+    Ok(NewAccount { config, password, smtp_password, pst })
+}
+
+/// `trustedCertificates`: the fingerprints of certificates the user trusted as the account's
+/// settings were checked, before it was added (a server's own, asked about in its window).
+fn trusted_certificates(s: &Session, v: &Value) -> Result<Vec<String>, CmdError> {
+    let Some(given) = v.get("trustedCertificates").and_then(Value::as_array).filter(|a| !a.is_empty()) else { return Ok(Vec::new()) };
+    if s.org.no_certificate_exceptions {
+        return Err(CmdError::Disabled(crate::session::NO_EXCEPTIONS.into()));
     }
-    if let Some(path) = pst {
-        s.attach_data_file(&id, &path)?;
+    let mut kept: Vec<String> = Vec::new();
+    for f in given.iter().take(mailcraft_model::MAX_TRUSTED_CERTIFICATES) {
+        let f = f.as_str().unwrap_or_default().trim().to_ascii_lowercase();
+        if !mailcraft_model::is_certificate_fingerprint(&f) {
+            return Err(CmdError::Params("`trustedCertificates`: each a certificate's SHA-256 in hex, 64 characters".into()));
+        }
+        if !kept.contains(&f) {
+            kept.push(f);
+        }
     }
-    Ok(json!({"account": id}))
+    Ok(kept)
 }
 
 /// `account.add` with `dav`: calendars and contacts only (issue #61), with no mail server.
@@ -470,6 +511,18 @@ pub(super) fn set_password(s: &mut Session, v: &Value) -> CmdResult {
 
 pub(super) fn update_account(s: &mut Session, v: &Value) -> CmdResult {
     let id = p::req_str(v, "account")?;
+    let (c, smtp_password) = updated_account(s, v)?;
+    let done = s.update_account(c, None)?;
+    if let Some(pw) = smtp_password {
+        s.keep_smtp_password(id, pw);
+    }
+    Ok(done)
+}
+
+/// The account as `account.update`'s params change it, and the outgoing server's own password
+/// given with them: what `account.check` checks before it's saved.
+pub(super) fn updated_account(s: &Session, v: &Value) -> Result<(AccountConfig, Option<String>), CmdError> {
+    let id = p::req_str(v, "account")?;
     let mut c = s.config_of(id)?;
     if c.is_local() && !c.is_calendar_only() {
         return Err(CmdError::Params("the sample mailbox has no server settings".into()));
@@ -542,11 +595,15 @@ pub(super) fn update_account(s: &mut Session, v: &Value) -> CmdResult {
     }
     sign_in_methods(v, &mut c)?;
     let smtp_password = smtp_sign_in(v, &mut c, false)?;
-    let done = s.update_account(c, None)?;
-    if let Some(pw) = smtp_password {
-        s.keep_smtp_password(id, pw);
+    // A server's own certificate trusted as the changed settings were checked: added to those
+    // trusted already, the newest kept.
+    for f in trusted_certificates(s, v)? {
+        c.trusted_certificates.retain(|t| !t.eq_ignore_ascii_case(&f));
+        c.trusted_certificates.push(f);
     }
-    Ok(done)
+    let over = c.trusted_certificates.len().saturating_sub(mailcraft_model::MAX_TRUSTED_CERTIFICATES);
+    c.trusted_certificates.drain(..over);
+    Ok((c, smtp_password))
 }
 
 /// The outgoing server's own sign-in, as Outlook's "Log on using" for SMTP (issue #3: its user

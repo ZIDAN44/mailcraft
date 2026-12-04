@@ -27,6 +27,10 @@
 #[path = "support/servers.rs"]
 mod servers;
 
+/// An account's settings checked before it's added, on these servers.
+#[path = "real_certificates/checking.rs"]
+mod checking;
+
 /// A server that offers only older encryption (its own servers and run line there).
 #[path = "real_certificates/old_encryption.rs"]
 mod old_encryption;

@@ -7,6 +7,7 @@ mod auto_archive;
 mod automatic_replies;
 mod beside;
 mod calendar_only;
+mod checking;
 mod compacting;
 mod data_files;
 mod half_done;
