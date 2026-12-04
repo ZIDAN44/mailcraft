@@ -413,3 +413,25 @@ fn a_shared_mailbox_whose_folders_were_not_listed_is_listed_again() {
     let (got, _) = crate::graph::fetch_body(&second, &st, &store, &key, 0).unwrap();
     assert_eq!(got, raw);
 }
+
+/// The fake files a sent copy kept for a shared mailbox even when it falls due while that
+/// mailbox's requests fail ([`Data::shared_down`]): the server took the mail, so its copy is
+/// filed all the same. It was dropped, and the copy never came.
+#[test]
+fn a_late_copy_for_a_shared_mailbox_down_a_moment_is_filed() {
+    let mut d = Data { file_late: true, ..Default::default() };
+    d.folder("Inbox", None, Some("inbox"));
+    d.shared("help@contoso.example").folder("Sent Items", None, Some("sentitems"));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_addresses(["me@contoso.example"]);
+    c.set_shared(&["help@contoso.example".to_string()]);
+    let raw = "From: help@contoso.example\r\nTo: zoe@studio.example\r\nSubject: Late\r\n\r\nHello.\r\n";
+    crate::graph::send(&c, raw.as_bytes(), Some("help@contoso.example"), &["zoe@studio.example".to_string()]).unwrap();
+    server.data.lock().unwrap().shared_down = true;
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    // Due now: a request to the server files it.
+    c.get("/me/mailFolders/inbox?$select=id").unwrap();
+    server.data.lock().unwrap().shared_down = false;
+    let d = server.data.lock().unwrap();
+    assert_eq!(d.shared[0].messages.len(), 1, "its copy filed in the shared mailbox's Sent Items");
+}

@@ -297,7 +297,9 @@ impl Data {
         self.calls.push(format!("{method} {target}"));
         let now = std::time::Instant::now();
         // A copy kept for a shared mailbox's sendMail is filed in that mailbox's Sent Items,
-        // the account's own in its; so each carries whose it is.
+        // the account's own in its; so each carries whose it is. Filed even while that
+        // mailbox's requests fail ([`Data::shared_down`]): the server took the mail.
+        let down = (std::mem::take(&mut self.shared_down), std::mem::take(&mut self.shared_lists_down));
         for (_at, raw, mailbox) in self.late.extract_if(.., |(at, _, _)| *at <= now).collect::<Vec<_>>() {
             let file = |d: &mut Data| {
                 let sent = d.resolve("sentitems").unwrap_or_default();
@@ -308,6 +310,7 @@ impl Data {
                 None => file(self),
             }
         }
+        (self.shared_down, self.shared_lists_down) = down;
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
         let input: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
