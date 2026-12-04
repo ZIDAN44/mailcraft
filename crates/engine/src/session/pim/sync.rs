@@ -309,7 +309,7 @@ impl Session {
         // Meeting messages waiting for the server (see `invite::notices`), and answered
         // invitations waiting to go out of the way.
         self.after_dav_sync(account);
-        self.tidy_after_sync(account, &sync.refused);
+        self.tidy_after_sync(account, sync);
         // Invitations put on this computer meanwhile move to the server's calendar, those held
         // go in (issue #30).
         self.calendars_found(account, &answered);

@@ -62,6 +62,7 @@ fn real_ews_invitation_is_in_the_calendar_once() {
             "<m:CreateItem SendMeetingInvitations=\"SendToAllAndSaveCopy\"><m:SavedItemFolderId><t:DistinguishedFolderId Id=\"calendar\"/>\
              </m:SavedItemFolderId><m:Items><t:CalendarItem><t:Subject>{}</t:Subject><t:Start>{}</t:Start><t:End>{}</t:End>\
              <t:RequiredAttendees><t:Attendee><t:Mailbox><t:EmailAddress>{}</t:EmailAddress></t:Mailbox></t:Attendee></t:RequiredAttendees>\
+             <t:StartTimeZone Id=\"W. Europe Standard Time\"/><t:EndTimeZone Id=\"W. Europe Standard Time\"/>\
              </t:CalendarItem></m:Items></m:CreateItem>",
             esc(&summary),
             at(start),
@@ -98,6 +99,13 @@ fn real_ews_invitation_is_in_the_calendar_once() {
     guest.settle(3);
     guest.sync_dav(&gid);
     assert_eq!(copies(&guest, &gid, &summary), 1, "still once, answered");
+    // Issue #385: the invitation answered goes to Deleted Items, as the setting says (it's
+    // Outlook's way, a new install's): it stayed in the Inbox.
+    let errors: Vec<String> = guest.s.notices.iter().filter(|n| n.error).map(|n| n.text.clone()).collect();
+    let inbox = guest.s.folder_state(&gid, "INBOX").messages.iter().any(|m| m.subject.contains(&summary));
+    assert!(!inbox, "the invitation left the Inbox (notices: {errors:?})");
+    let trash = guest.s.account(&gid).and_then(|a| a.folder(mailcraft_engine::model::FolderRole::Trash)).map(|f| f.path.clone()).unwrap();
+    assert!(guest.s.folder_state(&gid, &trash).messages.iter().any(|m| m.subject.contains(&summary)), "in {trash}");
 
     let _ = org.call(&format!(
         "<m:DeleteItem DeleteType=\"HardDelete\" SendMeetingCancellations=\"SendToNone\"><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:DeleteItem>",

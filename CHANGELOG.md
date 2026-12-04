@@ -41,6 +41,7 @@ on GitHub.
 - The line under **To**, **Cc** and **Bcc** runs under the whole field, people's chips included, as **Subject**'s does: it started after the last chip (#379).
 - In Russian and other languages with long words, a message's **Send** holds its icon and word, its labels' column is as wide as its longest label (**Bcc**'s ran into its field), and the question for an occurrence of a repeating event shows **Open the series** whole, with **Cancel** beside it rather than over it (#376).
 - On an on-premises Exchange account, a change to an appointment's notes or **Show as** is no longer refused with "Set action is invalid for property" on a meeting someone else organised: its time zone was sent with it, though its time hadn't changed (#312). A change Exchange still refuses is said each time; a second one to the same appointment was lost with nothing said.
+- On an on-premises Exchange account, an invitation accepted in MailCraft goes to **Deleted Items** (or the folder chosen) as **After answering a meeting invitation** says, once Exchange has the answer, though it refused another field of the change: it stayed in the Inbox (#385).
 
 ## 0.44.0 - 2026-12-02
 
