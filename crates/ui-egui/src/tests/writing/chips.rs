@@ -269,9 +269,42 @@ fn chips_done_on_the_boxes() {
 /// Expand group puts its people in its place.
 #[test]
 fn a_groups_chip_is_expanded_from_its_menu() {
+    let (mut a, ctx) = group_in_to("chips-group");
+    let named = named(&ctx, &mut a, SIZE);
+    let chip = named.iter().find(|n| n.name().is_some_and(|x| x.starts_with("Everyone"))).expect("the group's chip");
+    assert_eq!(chip.name(), Some("Everyone, Group of 2 people"));
+    assert!(named.iter().any(|n| n.name() == Some("zoe@x.example")), "a person's chip says nothing more");
+    let at = chip.centre().expect("where it is");
+    click_at(&ctx, &mut a, at, egui::PointerButton::Secondary, Modifiers::NONE);
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    click_named(&ctx, &mut a, "Expand group");
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(to(&a), "Ana Lima <ana@contoso.example>; Ben Ode <ben@contoso.example>; zoe@x.example; ");
+}
+
+/// The comment on issue #321: a group's chip has a + at its start, left of its name, as
+/// Outlook's, which expands it in one click; a person's chip has none.
+#[test]
+fn a_groups_chip_is_expanded_by_its_plus() {
+    let (mut a, ctx) = group_in_to("chips-group-plus");
+    let named = named(&ctx, &mut a, SIZE);
+    let plus = named.iter().find(|n| n.name() == Some("Expand group: Everyone")).and_then(|n| n.rect).expect("the group's +");
+    assert!(!named.iter().any(|n| n.name() == Some("Expand group: zoe@x.example")), "a person's chip has none");
+    let name = in_boxes(&ctx, &mut a).into_iter().find(|d| d.text == "Everyone").map(|d| d.rect).expect("the group's name");
+    assert!(plus.right() <= name.left() && (plus.center().y - name.center().y).abs() <= 2.0, "left of its name: {plus:?} {name:?}");
+    click_at(&ctx, &mut a, plus.center(), egui::PointerButton::Primary, Modifiers::NONE);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(to(&a), "Ana Lima <ana@contoso.example>; Ben Ode <ben@contoso.example>; zoe@x.example; ");
+}
+
+/// A new message from an Exchange account, Everyone (a group of two, as its server said) and a
+/// person in To.
+fn group_in_to(name: &str) -> (MailApp, egui::Context) {
     use mailcraft_engine::model::Event as NetEvent;
     use mailcraft_engine::model::pim::GroupMember;
-    let (mut a, _) = app("chips-group");
+    let (mut a, _) = app(name);
     a.session.prefs.new_mail_window = false;
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
@@ -289,18 +322,7 @@ fn a_groups_chip_is_expanded_from_its_menu() {
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);
     }
-    let named = named(&ctx, &mut a, SIZE);
-    let chip = named.iter().find(|n| n.name().is_some_and(|x| x.starts_with("Everyone"))).expect("the group's chip");
-    assert_eq!(chip.name(), Some("Everyone, Group of 2 people"));
-    assert!(named.iter().any(|n| n.name() == Some("zoe@x.example")), "a person's chip says nothing more");
-    let at = chip.centre().expect("where it is");
-    click_at(&ctx, &mut a, at, egui::PointerButton::Secondary, Modifiers::NONE);
-    for _ in 0..2 {
-        frame(&ctx, &mut a, vec![]);
-    }
-    click_named(&ctx, &mut a, "Expand group");
-    frame(&ctx, &mut a, vec![]);
-    assert_eq!(to(&a), "Ana Lima <ana@contoso.example>; Ben Ode <ben@contoso.example>; zoe@x.example; ");
+    (a, ctx)
 }
 
 /// The event form open, its guests `guests`.
