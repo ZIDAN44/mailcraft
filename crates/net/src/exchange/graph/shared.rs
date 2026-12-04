@@ -19,6 +19,7 @@ impl Client {
     /// ([`Client::added_shared`]) are listed; the folders a relist finds name the rest.
     pub fn set_shared(&self, addresses: &[String]) {
         *self.shared_added.borrow_mut() = addresses.iter().map(|a| a.trim().to_string()).filter(|a| a.contains('@')).take(MAX_SHARED).collect();
+        self.shared_listed.set(false);
     }
 
     /// The addresses added by hand ([`Client::set_shared`]).
@@ -34,15 +35,32 @@ impl Client {
     }
 
     /// Run `f` with its requests sent in the shared mailbox whose folder `id` is (its mail
-    /// lives under `/users/{mailbox}/…`); as they are when it's the account's own.
+    /// lives under `/users/{mailbox}/…`); as they are when it's the account's own. Their
+    /// folders are listed first on a connection that hasn't (or a shared one's would be asked
+    /// for in the account's own mailbox, where it isn't).
     pub(crate) fn in_folder<T>(&self, id: &str, f: impl FnOnce() -> Result<T>) -> Result<T> {
         if self.anchor.borrow().is_some() {
             return f();
         }
+        self.list_shared();
         let shared = self.shared_roles.borrow().get(id).map(|(address, _)| address.clone());
         match shared {
             Some(address) => self.in_mailbox(&address, f),
             None => f(),
+        }
+    }
+
+    /// The shared mailboxes' folders noted (`shared_roles`), once a connection, when it hasn't
+    /// listed its folders: one the account can't open is left out, as a listing leaves it.
+    fn list_shared(&self) {
+        // Not from within another mailbox: its folders would be asked for there.
+        if self.anchor.borrow().is_some() || self.shared_listed.replace(true) {
+            return;
+        }
+        for address in self.added_shared() {
+            if let Err(e) = self.another_mailbox(&address) {
+                log::info!("shared mailbox {address}: {e}");
+            }
         }
     }
 
@@ -72,6 +90,7 @@ impl Client {
     /// Whose mailbox the folder with `id` is in ([`Client::another_mailbox`]), and the role it
     /// has there: `None` for the account's own.
     pub(crate) fn mailbox_of(&self, id: &str) -> Option<(String, FolderRole)> {
+        self.list_shared();
         self.shared_roles.borrow().get(id).cloned()
     }
 

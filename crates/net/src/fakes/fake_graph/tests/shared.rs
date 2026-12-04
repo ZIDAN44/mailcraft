@@ -279,3 +279,31 @@ fn mail_moved_between_mailboxes_goes_there() {
     assert_eq!(there.folder, trash);
     assert!(!there.read, "unread, as it was");
 }
+
+/// A shared mailbox's mail opened on a connection that hasn't listed the folders (the second
+/// connection, which opens mail while the first is busy): read in that mailbox all the same.
+/// The folders' mailboxes were known only from a listing, so it was asked for in the account's
+/// own, where it isn't, and didn't open.
+#[test]
+fn shared_mail_opens_on_a_connection_that_listed_no_folders() {
+    let (server, raw) = shared_server(1);
+    let first = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_addresses(["me@contoso.example"]);
+    first.set_shared(&["help@contoso.example".to_string()]);
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&first, &mut st, "g1").unwrap();
+    let store = crate::fake::store("shared-graph-second-connection");
+    let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
+    crate::graph::sync_folder(&first, &mut st, &store, "g1", "help@contoso.example/Inbox", &opts).unwrap();
+    let key = store.load_folder("g1", "help@contoso.example/Inbox").unwrap().messages[0].key.clone();
+    let second = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_addresses(["me@contoso.example"]);
+    second.set_shared(&["help@contoso.example".to_string()]);
+    let (got, _) = crate::graph::fetch_body(&second, &st, &store, &key, 0).unwrap();
+    assert_eq!(got, raw);
+    // Moved into the account's own Inbox from another such connection: it goes there too.
+    let third = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_addresses(["me@contoso.example"]);
+    third.set_shared(&["help@contoso.example".to_string()]);
+    crate::graph::apply_remote(&third, &st, &Op::Move { keys: vec![key], to: "INBOX".into() }).unwrap();
+    let d = server.data.lock().unwrap();
+    assert!(d.shared[0].messages.iter().all(|m| m.raw != raw), "gone from the shared mailbox");
+    assert!(d.messages.iter().any(|m| m.raw == raw), "in the account's own");
+}

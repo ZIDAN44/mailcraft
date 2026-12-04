@@ -10,7 +10,7 @@
 //! JMAP transport's ([`jmap::State`], [`jmap::folders`]). Several small requests go as one
 //! `$batch` (four per batch; see [`BATCH`]).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 
 use mailcraft_mime as mime;
@@ -66,6 +66,10 @@ pub struct Client {
     /// The folders of the shared mailboxes listed: the mailbox each is in (its address) and the
     /// role it has there (`Other` for its top folder and the folders that aren't special here).
     shared_roles: RefCell<HashMap<String, (String, FolderRole)>>,
+    /// Whether the shared mailboxes' folders were listed on this connection (`shared_roles`
+    /// holds them then): a connection that listed none, as the second one opening mail, lists
+    /// them before working in one of their folders ([`Client::in_folder`]).
+    shared_listed: Cell<bool>,
     /// The mailbox requests are aimed at (`/users/{mailbox}/…` instead of `/me/…`) while a
     /// shared mailbox's folder is worked in.
     anchor: RefCell<Option<String>>,
@@ -131,6 +135,7 @@ impl Client {
             shared_added: RefCell::new(Vec::new()),
             shared_open: RefCell::new(Vec::new()),
             shared_roles: RefCell::new(HashMap::new()),
+            shared_listed: Cell::new(false),
             anchor: RefCell::new(None),
         };
         c.get("/me/mailFolders/inbox?$select=id")?;
@@ -292,6 +297,7 @@ impl Client {
         // A shared mailbox's folders, under a folder of its own; one the account can't open
         // (no Full Access on it, or nothing of it there) is left out.
         let mut open = Vec::new();
+        self.shared_listed.set(true);
         for address in self.added_shared() {
             match self.another_mailbox(&address) {
                 Ok(mut theirs) if theirs.len() > 1 => {
