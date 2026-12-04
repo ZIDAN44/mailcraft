@@ -40,6 +40,7 @@ on GitHub.
 - **Esc** closes a message being written, as closing its window does: at once with nothing written, else asking whether to save it. In the main window it does so while the keyboard is in the message. With people suggested under To, Cc or Bcc, Esc puts them away first and the box keeps the keyboard (#377).
 - The line under **To**, **Cc** and **Bcc** runs under the whole field, people's chips included, as **Subject**'s does: it started after the last chip (#379).
 - In Russian and other languages with long words, a message's **Send** holds its icon and word, its labels' column is as wide as its longest label (**Bcc**'s ran into its field), and the question for an occurrence of a repeating event shows **Open the series** whole, with **Cancel** beside it rather than over it (#376).
+- On an on-premises Exchange account, a change to an appointment's notes or **Show as** is no longer refused with "Set action is invalid for property" on a meeting someone else organised: its time zone was sent with it, though its time hadn't changed (#312). A change Exchange still refuses is said each time; a second one to the same appointment was lost with nothing said.
 
 ## 0.44.0 - 2026-12-02
 

@@ -112,7 +112,11 @@ impl Worker {
             Ok(mut sync) => {
                 self.stamp(&mut sync, pim);
                 let said = (!sync.errors.is_empty()).then(|| sync.errors.join("; "));
-                if said.is_some() && said == self.dav_said {
+                // A change refused for good is said each time, never taken for the same trouble
+                // again (issue #312): it isn't sent again, so each is a change of the user's lost,
+                // and a second change to the same appointment, refused the same way, was lost
+                // with nothing said.
+                if said.is_some() && said == self.dav_said && sync.refused.is_empty() {
                     sync.errors.clear();
                 }
                 self.dav_said = said;

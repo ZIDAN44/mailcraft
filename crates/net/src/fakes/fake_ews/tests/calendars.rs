@@ -281,6 +281,41 @@ fn a_change_goes_as_what_changed_and_one_refused_is_settled() {
     assert_eq!(theirs.event.start, mailcraft_jmap::utc_date("2026-10-05T09:00:00Z").unwrap());
 }
 
+/// Issue #312: a change the server refuses for good is said each time. A second change to the
+/// same appointment, refused the same way, was taken for the trouble said at the sync before and
+/// left unsaid: the change was lost, and nothing said so.
+#[test]
+fn each_change_refused_is_said() {
+    let (mut d, ..) = mailbox();
+    d.unsettable = vec!["item:Body".into()];
+    let server = serve(d);
+    let store = store("calendar-refused-twice");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::Start { account: account("a1", &server.url), password: Some(Secret(PASSWORD.into())) });
+    let synced = |pool: &crate::worker::Pool| {
+        let seen = until(pool, "the calendar", |e| matches!(e, Event::DavSynced { .. }));
+        match seen.into_iter().next_back() {
+            Some(Event::DavSynced { sync, .. }) => *sync,
+            other => panic!("{other:?}"),
+        }
+    };
+    let read = synced(&pool);
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    for notes in ["Bring the figures", "Bring the figures and the plan"] {
+        // Its notes changed here, as the engine keeps them until the server has them.
+        let mut pim = Pim { events: read.events.clone(), dav_checked: Some(read.checked), ..Default::default() };
+        let review = pim.events.iter_mut().find(|e| e.event.uid == "review-1").expect("the appointment");
+        review.event.description = notes.into();
+        review.dirty = true;
+        store.save_account_doc("a1", PIM_DOC, &pim).unwrap();
+        pool.submit(Job::SyncDav { account: "a1".into() });
+        let sync = synced(&pool);
+        assert_eq!(sync.refused, ["review-1"], "{notes}");
+        assert!(sync.errors.iter().any(|e| e.starts_with("Review: ") && e.contains("item:Body")), "{notes}: said: {:?}", sync.errors);
+    }
+    drop(pool);
+}
+
 /// Issue #312: a changed occurrence of a series that came with the series' rule (an invitation
 /// for one occurrence may carry it) is changed without it: the server refuses a rule set on an
 /// occurrence (grommunio says so), and the change was refused at every sync.

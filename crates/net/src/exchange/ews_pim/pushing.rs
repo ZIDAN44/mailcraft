@@ -222,10 +222,17 @@ fn occurrence_of_series(pim: &Pim, e: &StoredEvent, at: i64) -> Option<String> {
 /// delete, and isn't asked to: the server could refuse the change for it.
 pub(super) fn event_updates(e: &CalEvent, fields: &[(&'static str, String)], theirs: Option<&CalEvent>) -> (String, Vec<&'static str>) {
     let now = theirs.map(event_fields);
+    let changed = |name: &str, x: &String| !now.as_ref().is_some_and(|now| now.iter().any(|(n, y)| *n == name && y == x));
+    // The zone goes with the times or the rule it's of, never alone (issue #312): it says how
+    // they're counted, and with neither changed it changes nothing. Exchange refused it
+    // alone on a meeting someone else organised ("Set action is invalid for property",
+    // `calendar:StartTimeZone`), when its name there wasn't the one MailCraft gives that zone, or
+    // the server's copy named none, and the change made here was lost.
+    let timed = fields.iter().any(|(n, x)| matches!(*n, "Start" | "End" | "Recurrence") && changed(n, x));
     let mut names = Vec::new();
     let mut updates = String::new();
     for (name, x) in fields {
-        if now.as_ref().is_some_and(|now| now.iter().any(|(n, y)| n == name && y == x)) {
+        if !changed(name, x) || (!timed && matches!(*name, "StartTimeZone" | "EndTimeZone")) {
             continue;
         }
         let uri = if matches!(*name, "Subject" | "Sensitivity" | "Body" | "Categories" | "ReminderIsSet" | "ReminderMinutesBeforeStart") {

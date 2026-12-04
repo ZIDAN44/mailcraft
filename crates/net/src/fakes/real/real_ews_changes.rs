@@ -167,3 +167,53 @@ fn real_ews_the_organizers_own_meeting_is_accepted() {
         std::panic::resume_unwind(e);
     }
 }
+
+/// Issue #312: a change to an appointment's notes goes without its zone. One whose copy there
+/// names its zone otherwise than MailCraft would (or none it knows: the computer's is taken for
+/// it) had the zone sent alone, which Exchange refused on a meeting someone else organised. The
+/// notes go alone; the times moved, the zone goes with them.
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_a_zone_goes_only_with_its_times() {
+    let Some((url, user, password)) = server() else {
+        eprintln!("MAILCRAFT_REAL_EWS not set: skipped");
+        return;
+    };
+    let c = Client::connect(&url, &user, &password, &user).unwrap();
+    let made = c
+        .call(
+            "<m:CreateItem SendMeetingInvitations=\"SendToNone\"><m:SavedItemFolderId><t:DistinguishedFolderId Id=\"calendar\"/>\
+             </m:SavedItemFolderId><m:Items><t:CalendarItem><t:Subject>Webinar 312</t:Subject>\
+             <t:Start>2026-12-09T15:00:00Z</t:Start><t:End>2026-12-09T16:00:00Z</t:End></t:CalendarItem></m:Items></m:CreateItem>",
+        )
+        .unwrap();
+    let id = id_of(&made).expect("made");
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let parts = parts_of(&c, "Webinar 312");
+        let [webinar] = &parts[..] else { panic!("{parts:?}") };
+        eprintln!("its zone there: {:?}", webinar.event.tzid);
+        let mut here = webinar.clone();
+        here.event.tzid = if webinar.event.tzid == "Asia/Tokyo" { "Europe/Amsterdam" } else { "Asia/Tokyo" }.into();
+        here.event.description = "Questions in the chat".into();
+        here.dirty = true;
+        let sync = crate::ews_pim::sync(&c, &Pim { events: vec![here.clone()], ..Default::default() }, 1_792_000_100).unwrap();
+        assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+        let after = parts_of(&c, "Webinar 312");
+        let [after] = &after[..] else { panic!("{after:?}") };
+        assert_eq!(after.event.description, "Questions in the chat");
+        assert_eq!(after.event.tzid, webinar.event.tzid, "its zone not set alone");
+        // Moved an hour: its zone with its times.
+        here.event.start += 3600;
+        here.event.end += 3600;
+        let sync = crate::ews_pim::sync(&c, &Pim { events: vec![here.clone()], ..Default::default() }, 1_792_000_200).unwrap();
+        assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+        let after = parts_of(&c, "Webinar 312");
+        let [after] = &after[..] else { panic!("{after:?}") };
+        assert_eq!((after.event.start, after.event.tzid.as_str()), (here.event.start, here.event.tzid.as_str()));
+    }));
+    delete(&c, &id);
+    if let Err(e) = result {
+        std::panic::resume_unwind(e);
+    }
+}
+
