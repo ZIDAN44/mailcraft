@@ -164,13 +164,15 @@ impl Client {
         self.in_mailbox(address, || {
             let (role_of, mut skip, top) = self.known_folders()?;
             let Some(top) = top else { return Ok(Vec::new()) };
-            self.shared_roles.borrow_mut().insert(top.clone(), (address.to_string(), FolderRole::Other));
             // Its folders, as many in all as the account's own; the one named for it on top.
+            // Noted only once they're all listed: the top one noted alone would be taken for the
+            // mailbox listed ([`Client::list_shared`]), and its folders never asked for again.
             let mailboxes = self.folders_of(&skip, &role_of, MAX_FOLDERS.saturating_sub(1))?;
             let mut out =
                 vec![Mailbox { id: top.clone(), name: address.trim().to_string(), parent: None, role: FolderRole::Other, total: 0, unread: 0 }];
             {
                 let mut roles = self.shared_roles.borrow_mut();
+                roles.insert(top.clone(), (address.to_string(), FolderRole::Other));
                 for m in mailboxes {
                     let role = role_of.get(&m.id).copied().unwrap_or(FolderRole::Other);
                     // One whose parent isn't said goes under the one named for it.

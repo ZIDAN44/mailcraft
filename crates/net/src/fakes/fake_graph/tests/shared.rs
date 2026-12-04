@@ -390,3 +390,26 @@ fn a_shared_mailbox_not_listed_a_moment_is_listed_again() {
     let (got, _) = crate::graph::fetch_body(&second, &st, &store, &key, 0).unwrap();
     assert_eq!(got, raw);
 }
+
+/// The same when only its folders' listing failed, its well-known folders found: the top one
+/// noted alone was taken for the mailbox listed, so it wasn't asked for again.
+#[test]
+fn a_shared_mailbox_whose_folders_were_not_listed_is_listed_again() {
+    let (server, raw) = shared_server(0);
+    let first = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_addresses(["me@contoso.example"]);
+    first.set_shared(&["help@contoso.example".to_string()]);
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&first, &mut st, "g1").unwrap();
+    let store = crate::fake::store("shared-graph-folders-listed-again");
+    let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
+    crate::graph::sync_folder(&first, &mut st, &store, "g1", "help@contoso.example/Inbox", &opts).unwrap();
+    let key = store.load_folder("g1", "help@contoso.example/Inbox").unwrap().messages[0].key.clone();
+    let second = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_addresses(["me@contoso.example"]);
+    second.set_shared(&["help@contoso.example".to_string()]);
+    second.list_shared_again_after(std::time::Duration::ZERO);
+    server.data.lock().unwrap().shared_lists_down = true;
+    assert!(crate::graph::fetch_body(&second, &st, &store, &key, 0).is_err(), "its folders not listed");
+    server.data.lock().unwrap().shared_lists_down = false;
+    let (got, _) = crate::graph::fetch_body(&second, &st, &store, &key, 0).unwrap();
+    assert_eq!(got, raw);
+}
