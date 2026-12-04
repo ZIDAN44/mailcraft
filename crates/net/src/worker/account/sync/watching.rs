@@ -108,6 +108,14 @@ impl Worker {
                 return Vec::new();
             }
         };
+        // The calendar (or contacts, tasks, notes) changed elsewhere, an appointment made in OWA
+        // (issue #388): read with a pass of their own next, not at the next full sync, ten
+        // minutes and more on. One under way may have read that folder already: another follows.
+        let pim = self.ews_watch.as_ref().map(|w| w.pim.as_slice()).unwrap_or_default();
+        if ids.iter().any(|id| pim.contains(id)) {
+            log::info!("{}: the calendars or contacts changed on the server", self.acc.id);
+            self.pim_changed = true;
+        }
         let mut paths: Vec<String> = Vec::new();
         for id in ids {
             let Some(path) = self.jstate.mailboxes.iter().find(|(_, v)| **v == id).map(|(p, _)| p.clone()) else { continue };

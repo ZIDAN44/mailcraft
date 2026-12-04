@@ -256,6 +256,47 @@ fn the_end_follows_the_start() {
     assert_eq!(f.end, "11:00");
 }
 
+/// Issue #376: the question for an occurrence of a series shows its three buttons whole, side by
+/// side, in every language. In Russian "Открыть всю серию" was cut off and Cancel drawn over it.
+#[test]
+fn an_occurrences_question_shows_its_buttons_whole_in_every_language() {
+    let (mut a, _) = app("occurrence-languages");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = egui::vec2(1280.0, 800.0);
+    frame(&ctx, &mut a, vec![]);
+    a.run("event.create", json!({"summary": "Stand-up", "start": "2026-10-21T09:00", "end": "2026-10-21T09:15", "repeat": "weekly"}));
+    let second = a.session.agenda(NOW - 86_400, NOW + 30 * 86_400).into_iter().filter(|i| i.summary == "Stand-up").nth(1).expect("an occurrence");
+    for lang in crate::i18n::Lang::all() {
+        let code = lang.code();
+        a.ui.language = code.into();
+        a.ui.dialog = Dialog::open_item(&a.session, &second.uid, second.occurrence);
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let told = named(&ctx, &mut a, size);
+        let texts = drawn_text(&ctx, &mut a, size);
+        let buttons: Vec<egui::Rect> = ["Open this occurrence", "Open the series", "Cancel"]
+            .iter()
+            .map(|b| {
+                let name = tl!(*b);
+                let at = told.iter().find(|n| n.role == egui::accesskit::Role::Button && n.name() == Some(name)).and_then(|n| n.rect);
+                let at = at.unwrap_or_else(|| panic!("{code}: {name}"));
+                let word = texts.iter().find(|d| d.text == name && at.contains(d.rect.center())).unwrap_or_else(|| panic!("{code}: {name}'s words"));
+                assert!(at.contains_rect(word.ink) && word.clip.contains_rect(word.ink), "{code}: {name} whole in {at:?}: {:?}", word.ink);
+                at
+            })
+            .collect();
+        for (i, b) in buttons.iter().enumerate() {
+            for c in buttons.iter().skip(i + 1) {
+                assert!(!b.intersects(c.shrink(0.5)), "{code}: buttons over each other: {buttons:?}");
+            }
+        }
+    }
+    a.ui.dialog = None;
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
 /// Issue #241: an occurrence of a series opened from the calendar asks whether that occurrence
 /// or the series is opened. This occurrence: a form at its own date, with no Repeat, which saves
 /// that occurrence alone; the series opens as before.

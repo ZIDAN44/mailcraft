@@ -328,28 +328,20 @@ fn new_event_slots(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, grid: R
                 let slot = Rect::from_min_size(pos2(col.min.x, grid.min.y + half_at(p.y) * HOUR / 2.0), vec2(cw, HOUR / 2.0)).shrink(1.0);
                 ui.painter().rect_filled(slot, 2.0, t.hover_row);
             }
+            // Clicked: the half hour lit up, as long as a drag over it alone (issue #381; the
+            // form's own length, an hour, was more than what the light showed).
             if r.clicked()
                 && let Some(p) = r.interact_pointer_pos()
             {
-                acts.push(new_event_in(s, day0 + half_at(p.y) as i64 * 1800, cal));
+                let at = day0 + half_at(p.y) as i64 * 1800;
+                acts.push(new_event_between(s, at, at + 1800, cal));
             }
         }
     }
 }
 
-/// A new event at `at`, in calendar `cal` (account, calendar id) when it can take one.
-fn new_event_in(s: &Session, at: i64, cal: Option<&(String, String, String, CalColor)>) -> Action {
-    let mut d = Dialog::new_event(s, Some(at));
-    if let (Dialog::Event(f), Some((account, id, _, _))) = (&mut d, cal)
-        && let Some(i) = f.calendars.iter().position(|(a, c, _)| a == account && c == id)
-    {
-        f.calendar = i;
-    }
-    Action::Dialog(d)
-}
-
-/// A new event from `start` to `end` (dragged over, issue #212), in calendar `cal` as
-/// [`new_event_in`].
+/// A new event from `start` to `end` (dragged over, issue #212, or one half hour clicked), in
+/// calendar `cal` (account, calendar id) when it can take one.
 fn new_event_between(s: &Session, start: i64, end: i64, cal: Option<&(String, String, String, CalColor)>) -> Action {
     let cal = cal.map(|(account, id, _, _)| (account.as_str(), id.as_str()));
     Action::Dialog(Dialog::Event(Box::new(crate::pim_dialogs::EventForm::between(s, (start, end), cal, &[]))))

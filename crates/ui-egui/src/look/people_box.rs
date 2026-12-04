@@ -140,7 +140,10 @@ pub(crate) fn edit(
         *dismissed = Some(value.clone());
     }
     let check = ui.memory(|m| m.has_focus(edit_id)) && ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::K));
-    let r = draw(ui, crate::widgets::line_edit(value).id(edit_id));
+    // While people are suggested, Esc is the box's, to put them away: it keeps the keyboard (egui
+    // let go of it as Esc came, and a message being written then took Esc as its own, issue #377).
+    let keys = egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, tab: false, escape: !suggestions.is_empty() };
+    let r = draw(ui, crate::widgets::line_edit(value).id(edit_id).event_filter(keys));
     // Picked from the suggestions: the box stays the one being typed in, cursor at the end,
     // until the click that picked is over.
     if refocus {

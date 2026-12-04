@@ -29,6 +29,8 @@ impl Worker {
         }
         // On-premises Exchange: its calendar and contacts through EWS.
         if matches!(self.conn, Some(Conn::Ews(_))) {
+            // What the server said changed so far is read by this pass (issue #388).
+            self.pim_changed = false;
             let pim = self.pim_taken_in();
             let alone = self.sharing_times_alone(&pim);
             let mut pass = crate::ews_pim::Pass::new(now()).sharing_times_alone(alone.clone());
@@ -112,7 +114,11 @@ impl Worker {
             Ok(mut sync) => {
                 self.stamp(&mut sync, pim);
                 let said = (!sync.errors.is_empty()).then(|| sync.errors.join("; "));
-                if said.is_some() && said == self.dav_said {
+                // A change refused for good is said each time, never taken for the same trouble
+                // again (issue #312): it isn't sent again, so each is a change of the user's lost,
+                // and a second change to the same appointment, refused the same way, was lost
+                // with nothing said.
+                if said.is_some() && said == self.dav_said && sync.refused.is_empty() {
                     sync.errors.clear();
                 }
                 self.dav_said = said;

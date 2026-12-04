@@ -2397,3 +2397,21 @@ count	occurrences	次
 	{email} needs you to sign in again	{email} 需要重新登录
 	Previous message	上一封邮件
 	Next message	下一封邮件
+	Guests	来宾
+	Organizer	组织者
+	{answer}: {n}	{answer}：{n}
+	Couldn't download the update: {error}	无法下载更新：{error}
+	Calendar views	日历视图
+	People views	联系人视图
+	Customize toolbar	自定义工具栏
+	Customize toolbar…	自定义工具栏…
+	Its own buttons, in their own order	原有按钮，按原有顺序
+	More buttons	更多按钮
+	No buttons on this toolbar. Add one from those below.	此工具栏上没有按钮。请从下方添加一个。
+	On the toolbar	工具栏上
+	Reset toolbar	重置工具栏
+	The buttons each module's Home tab shows, and their order	每个模块的“开始”选项卡显示的按钮及其顺序
+	The buttons on the Home tab, in their order. Changes show at once.	“开始”选项卡上的按钮及其顺序。更改会立即显示。
+	The toolbar has its own buttons again.	工具栏已恢复原有按钮。
+	Toolbar	工具栏
+	“{name}” taken off the toolbar.	已从工具栏移除“{name}”。

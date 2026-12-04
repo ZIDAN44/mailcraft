@@ -2392,3 +2392,21 @@ count	occurrences	ocorrências
 	{email} needs you to sign in again	{email}: entre novamente
 	Previous message	Mensagem anterior
 	Next message	Próxima mensagem
+	Guests	Convidados
+	Organizer	Organizador
+	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Não foi possível baixar a atualização: {error}
+	Calendar views	Modos de exibição do calendário
+	People views	Modos de exibição de pessoas
+	Customize toolbar	Personalizar barra de ferramentas
+	Customize toolbar…	Personalizar barra de ferramentas…
+	Its own buttons, in their own order	Os botões próprios, na ordem original
+	More buttons	Mais botões
+	No buttons on this toolbar. Add one from those below.	Não há botões nesta barra de ferramentas. Adicione um dos abaixo.
+	On the toolbar	Na barra de ferramentas
+	Reset toolbar	Redefinir barra de ferramentas
+	The buttons each module's Home tab shows, and their order	Os botões que a guia Início de cada módulo mostra, e sua ordem
+	The buttons on the Home tab, in their order. Changes show at once.	Os botões da guia Início, na sua ordem. As alterações aparecem na hora.
+	The toolbar has its own buttons again.	A barra de ferramentas voltou aos botões próprios.
+	Toolbar	Barra de ferramentas
+	“{name}” taken off the toolbar.	“{name}” removido da barra de ferramentas.

@@ -2392,3 +2392,21 @@ count	occurrences	Terminen
 	{email} needs you to sign in again	{email}: Bitte erneut anmelden
 	Previous message	Vorherige Nachricht
 	Next message	Nächste Nachricht
+	Guests	Gäste
+	Organizer	Organisator
+	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Das Update konnte nicht heruntergeladen werden: {error}
+	Calendar views	Kalenderansichten
+	People views	Kontaktansichten
+	Customize toolbar	Symbolleiste anpassen
+	Customize toolbar…	Symbolleiste anpassen…
+	Its own buttons, in their own order	Die eigenen Schaltflächen in ihrer eigenen Reihenfolge
+	More buttons	Weitere Schaltflächen
+	No buttons on this toolbar. Add one from those below.	Keine Schaltflächen auf dieser Symbolleiste. Fügen Sie eine der unten stehenden hinzu.
+	On the toolbar	Auf der Symbolleiste
+	Reset toolbar	Symbolleiste zurücksetzen
+	The buttons each module's Home tab shows, and their order	Die Schaltflächen auf der Registerkarte Start jedes Moduls und ihre Reihenfolge
+	The buttons on the Home tab, in their order. Changes show at once.	Die Schaltflächen auf der Registerkarte Start in ihrer Reihenfolge. Änderungen werden sofort angezeigt.
+	The toolbar has its own buttons again.	Die Symbolleiste hat wieder ihre eigenen Schaltflächen.
+	Toolbar	Symbolleiste
+	“{name}” taken off the toolbar.	„{name}“ von der Symbolleiste entfernt.

@@ -53,6 +53,10 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
 - Toolbars are one row: what doesn't fit goes into ⋯ (`fitted_toolbar`), labels drop before
   buttons do. A button with a menu has a drawn arrow (`menu_tool_button`); a split button's arrow
   is against it (`split_arrow`). An icon alone has a tooltip.
+- A module's Home tab is the user's own: **Customize toolbar** (a right-click on the ribbon, or
+  File › Options) adds, takes off and orders its buttons. What it can have is that module's list
+  in `engine/src/toolbar.rs`; a new Home button goes there and is drawn by its id
+  (`ribbon/toolbar.rs`).
 - **The Mac's menu bar** has the application menu and Edit, in the window's language
   (`i18n::app_menu_word`); Edit's items are MailCraft's own, given to the window as their keys.
 

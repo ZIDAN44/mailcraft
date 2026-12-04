@@ -185,6 +185,12 @@ impl Services for Desktop {
             u.keep_for_later();
         }
     }
+    fn update_now(&mut self) -> bool {
+        self.updater.as_ref().inspect(|u| u.update_now()).is_some()
+    }
+    fn update_failed(&mut self) -> Option<String> {
+        self.updater.as_ref().and_then(self_update::Updater::take_failed)
+    }
     fn data_folder(&self) -> Option<(PathBuf, bool)> {
         self.data.clone().map(|d| (d, self.base.is_some()))
     }

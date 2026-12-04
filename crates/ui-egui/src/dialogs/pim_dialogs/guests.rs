@@ -224,16 +224,90 @@ fn invite_room(f: &mut EventForm, r: &mailcraft_engine::model::pim::rooms::Room)
     }
 }
 
-/// The guests as the form lists them: each with their answer, or whom they handed their place to.
-pub(super) fn listed(attendees: &[(String, String, String)]) -> String {
-    attendees
-        .iter()
-        .map(|(who, answer, to)| match answer.as_str() {
-            "DELEGATED" if !to.is_empty() => tf!("{name} (delegated to {delegate})", name = who, delegate = to),
-            _ => format!("{who} ({})", tl!(partstat_label(answer))),
-        })
-        .collect::<Vec<_>>()
-        .join(", ")
+/// A guest of a meeting opened, as its answers list them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Guest {
+    /// Their name (their address when they have none), and address.
+    pub name: String,
+    pub email: String,
+    /// Their answer (`ACCEPTED`, `NEEDS-ACTION`…), and whom they handed their place to (issue #254).
+    pub answer: String,
+    pub delegate: String,
+}
+
+/// The answers' groups, in their order (`partstat_label`'s words): each guest is in one.
+const ANSWERS: [&str; 5] = ["Accepted", "Tentative", "Declined", "Delegated", "No answer yet"];
+
+/// Who a meeting's guests are, by their answers (issue #384): the organizer first, then those who
+/// accepted, said maybe, declined, sent another, and haven't answered, each group with how many,
+/// each guest with their photo or initials, their address on hover. Above the notes, where it's
+/// seen without scrolling past them (it was a line of text under them).
+pub(super) fn answers(ui: &mut Ui, s: &Session, t: &Tokens, f: &EventForm) {
+    if f.attendees.is_empty() {
+        return;
+    }
+    let host = f.organizer.as_deref().and_then(|o| addr::parse_list(o).ok()).and_then(|l| l.into_iter().next());
+    // The organizer among their guests (Exchange lists them) is listed once, as the organizer.
+    let hosting = |g: &Guest| host.as_ref().is_some_and(|h| h.email.eq_ignore_ascii_case(&g.email));
+    form_row(ui, t, true, Some(Icon::People), "Guests", |ui| {
+        crate::bidi::vertical(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 4.0;
+            if let Some(h) = &host {
+                people(ui, s, t, tl!("Organizer"), &[(h.display().to_string(), h.clone())]);
+            }
+            for answer in ANSWERS {
+                let these: Vec<(String, EmailAddress)> = f
+                    .attendees
+                    .iter()
+                    .filter(|g| partstat_label(&g.answer) == answer && !hosting(g))
+                    .map(|g| {
+                        let shown = if answer == "Delegated" && !g.delegate.is_empty() {
+                            tf!("{name} (delegated to {delegate})", name = g.name, delegate = g.delegate)
+                        } else {
+                            g.name.clone()
+                        };
+                        // One with no name is shown by their address (`Guest::name`).
+                        let name = if g.name == g.email { "" } else { g.name.as_str() };
+                        (shown, EmailAddress::new(name, &g.email))
+                    })
+                    .collect();
+                if !these.is_empty() {
+                    let head = tf!("{answer}: {n}", answer = tl!(answer), n = crate::i18n::number(these.len() as u64));
+                    people(ui, s, t, &head, &these);
+                }
+            }
+        });
+    });
+}
+
+/// The longest a guest's name is shown in the list (their whole name and address on hover).
+const NAME_MAX: usize = 48;
+
+/// A group of guests (what's shown, who) after its heading, side by side as many as fit on a
+/// line (a line a group, as long as they fit: a guest a line made a form of a dozen guests a
+/// page long): each their photo or initials, and their name.
+fn people(ui: &mut Ui, s: &Session, t: &Tokens, head: &str, these: &[(String, EmailAddress)]) {
+    const PHOTO: f32 = 20.0;
+    // From where the interface's text starts (the right in Arabic and Hebrew), as the rows are.
+    let width = ui.available_width();
+    ui.allocate_ui_with_layout(vec2(width, PHOTO + 4.0), crate::bidi::row_from_start(egui::Align::Center).with_main_wrap(true), |ui| {
+        ui.set_width(width);
+        ui.spacing_mut().item_spacing = vec2(16.0, 4.0);
+        ui.label(RichText::new(head).font(theme::semibold(crate::sizes::CAPTION)).color(t.dim));
+        for (shown, who) in these {
+            let text = widgets::shorten(shown, NAME_MAX);
+            let galley = ui.painter().layout_no_wrap(text.clone(), theme::regular(crate::sizes::BODY), t.text);
+            let (r, resp) = ui.allocate_exact_size(vec2(PHOTO + 6.0 + galley.size().x, PHOTO + 4.0), Sense::hover());
+            let m = crate::bidi::Mirror::new(r);
+            let photo = m.rect(egui::Rect::from_min_size(egui::pos2(r.left(), r.center().y - PHOTO / 2.0), vec2(PHOTO, PHOTO)));
+            crate::photos::avatar(ui, s, photo.center(), PHOTO / 2.0, &who.email, &who.initials(), theme::avatar_color(&who.email, t.dark));
+            let at = egui::pos2(m.start(r.left() + PHOTO + 6.0, galley.size().x), r.center().y - galley.size().y / 2.0);
+            ui.painter().galley(at, galley, t.text);
+            let hover = if who.name.is_empty() || who.email.is_empty() { shown.clone() } else { format!("{shown} <{}>", who.email) };
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
+            resp.on_hover_text(hover);
+        }
+    });
 }
 
 /// The Scheduling Assistant (issue #277), under the guests: how many are free at the meeting's

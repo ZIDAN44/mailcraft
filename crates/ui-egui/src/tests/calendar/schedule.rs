@@ -9,6 +9,8 @@ use mailcraft_engine::model::pim::{CalendarInfo, shared_calendar_id};
 use super::*;
 
 const ANA: &str = "ana@contoso.example";
+/// Her, as a meeting's guests have her: a chip, nothing still being typed after it (issue #378).
+const ANA_INVITED: &str = "ana@contoso.example; ";
 
 fn texts(ctx: &egui::Context, a: &mut MailApp, events: Vec<Event>) -> Vec<Drawn> {
     drawn_with(ctx, a, windows::layout::SIZE.with(std::cell::Cell::get), events)
@@ -97,7 +99,7 @@ fn a_time_dragged_across_makes_a_meeting_with_those_people() {
     drag(&ctx, &mut a, egui::pos2(x("10:00") + 5.0, y), egui::pos2(x("11:00") - 5.0, y));
     let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("a meeting: {:?}", a.ui.dialog.as_ref().map(std::mem::discriminant)) };
     assert_eq!((f.start.as_str(), f.end.as_str()), ("10:00", "11:00"));
-    assert_eq!(f.guests, ANA);
+    assert_eq!(f.guests, ANA_INVITED);
     let (account, calendar, _) = &f.calendars[f.calendar];
     assert_eq!(account, &a.session.accounts[0].config.id);
     assert_ne!(calendar, &shared_calendar_id(ANA), "her calendar is hers");
@@ -108,7 +110,7 @@ fn a_time_dragged_across_makes_a_meeting_with_those_people() {
     let together = at(&drawn, "All together").center().y;
     click(&ctx, &mut a, egui::pos2(x("13:00") + 40.0, together));
     let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("a meeting") };
-    assert_eq!((f.start.as_str(), f.end.as_str(), f.guests.as_str()), ("13:30", "14:00", ANA), "a click: its half hour");
+    assert_eq!((f.start.as_str(), f.end.as_str(), f.guests.as_str()), ("13:30", "14:00", ANA_INVITED), "a click: its half hour");
 }
 
 /// The Schedule view moves a day at a time.
@@ -188,7 +190,7 @@ fn the_next_free_time_is_marked_and_makes_the_meeting() {
     let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("a meeting: {:?}", a.ui.dialog.as_ref().map(std::mem::discriminant)) };
     assert_eq!(
         (f.start.as_str(), f.end.as_str(), f.guests.as_str()),
-        (crate::calendar::hm(from, &a.session).as_str(), crate::calendar::hm(to, &a.session).as_str(), ANA)
+        (crate::calendar::hm(from, &a.session).as_str(), crate::calendar::hm(to, &a.session).as_str(), ANA_INVITED)
     );
     // Moved by hand, it's gone.
     a.ui.dialog = None;
@@ -264,6 +266,54 @@ fn time_too_short_for_its_title_is_a_plain_block() {
         tip = texts(&ctx, &mut a, vec![]);
     }
     assert!(tip.iter().any(|d| d.text == "Занят\n10:00 – 10:30"), "{:?}", tip.iter().map(|d| &d.text).collect::<Vec<_>>());
+}
+
+/// Issue #382: one's own meeting whose first word is too long for its box shows as much of that
+/// word as fits, with "…", three letters at least (it was a plain block, a Russian day's meetings
+/// mostly blank); fewer, a plain block still, as a colleague's time taken is.
+#[test]
+fn ones_own_meeting_shows_its_first_word_cut_short() {
+    let (mut a, ctx, _) = with_ana("schedule-cut-word");
+    let day = a.session.cal_days().0;
+    let date = mailcraft_engine::model::dates::day_string(day);
+    for (summary, start, end) in [("Синхронизация команды", "T10:00", "T11:00"), ("Обучение", "T12:00", "T12:10")] {
+        a.session.run("event.create", &json!({"summary": summary, "start": format!("{date}{start}"), "end": format!("{date}{end}")})).unwrap();
+    }
+    texts(&ctx, &mut a, vec![]);
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let x = |h: &str| at(&drawn, h).min.x - 4.0;
+    let in_hour = |d: &&Drawn, h: &str, next: &str| d.seen() && d.rect.min.x > x(h) && d.rect.max.x < x(next);
+    let ten: Vec<&Drawn> = drawn.iter().filter(|d| in_hour(d, "10:00", "11:00") && d.text.ends_with('…')).collect();
+    let [shown] = ten.as_slice() else { panic!("one title at 10:00: {:?}", drawn.iter().map(|d| &d.text).collect::<Vec<_>>()) };
+    let letters = shown.text.strip_suffix('…').unwrap_or_default();
+    assert!(letters.chars().count() >= 3 && "Синхронизация".starts_with(letters), "{shown:?}");
+    // All of it drawn, in its box: none of its letters left out for a "…" of the box's own.
+    let whole = ctx.fonts_mut(|f| f.layout_no_wrap(shown.text.clone(), crate::theme::regular(crate::sizes::CAPTION), egui::Color32::WHITE).size().x);
+    assert!(shown.ink.width() >= whole - 2.0 && shown.ink.max.x < x("11:00"), "{shown:?}: {whole} wide");
+    // Ten minutes: no room for three letters, a plain block.
+    assert!(!drawn.iter().any(|d| in_hour(&d, "12:00", "13:00") && d.text.starts_with("Об")), "a plain block");
+}
+
+/// Issue #383: two events that overlap share their row's height; one that overlaps nothing keeps
+/// all of it, its title drawn (one overlap made every event of the row half as tall, too low for
+/// a title).
+#[test]
+fn only_events_that_overlap_share_their_rows_height() {
+    let (mut a, ctx, _) = with_ana("schedule-lanes");
+    let day = a.session.cal_days().0;
+    let date = mailcraft_engine::model::dates::day_string(day);
+    for (summary, start, end) in [("Grade", "T10:00", "T11:00"), ("Mix", "T10:30", "T11:30"), ("Colour", "T15:00", "T16:00")] {
+        a.session.run("event.create", &json!({"summary": summary, "start": format!("{date}{start}"), "end": format!("{date}{end}")})).unwrap();
+    }
+    texts(&ctx, &mut a, vec![]);
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let own = row(&drawn, "Calendar");
+    let alone = at(&drawn, "Colour");
+    assert!((alone.center().y - own.center().y).abs() < 8.0, "on its row: {alone:?} {own:?}");
+    // Those that overlap: half as tall, too low for a title.
+    for shared in ["Grade", "Mix"] {
+        assert!(!drawn.iter().any(|d| d.text.starts_with(shared)), "{shared}: half the row");
+    }
 }
 
 /// Frames at the window's own size after the form was drawn bigger (`drawn_strings`): centred
@@ -373,7 +423,7 @@ fn an_event_is_dragged_along_its_row_and_by_its_ends() {
     drag(&ctx, &mut a, review.center(), review.center() + egui::vec2(hour, 0.0));
     let now = a.session.agenda(start - 3 * 3600, end).into_iter().filter(|i| i.busy_only).map(|i| (i.start, i.end)).collect::<Vec<_>>();
     assert_eq!(now, her, "hers, as it was");
-    assert!(matches!(&a.ui.dialog, Some(Dialog::Event(f)) if f.guests == ANA), "a meeting with her");
+    assert!(matches!(&a.ui.dialog, Some(Dialog::Event(f)) if f.guests == ANA_INVITED), "a meeting with her");
 }
 
 /// In Hebrew the Schedule runs from the right, as its calendar does: the rows' names and Only
@@ -430,7 +480,7 @@ fn the_schedule_runs_from_the_right_in_hebrew() {
     // 13:00 to 14:00 dragged across her row: a meeting with her then.
     drag(&ctx, &mut a, egui::pos2(x("13:00") - 5.0, y), egui::pos2(x("14:00") + 5.0, y));
     let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("a meeting: {:?}", a.ui.dialog.as_ref().map(std::mem::discriminant)) };
-    assert_eq!((f.start.as_str(), f.end.as_str(), f.guests.as_str()), ("13:00", "14:00", ANA));
+    assert_eq!((f.start.as_str(), f.end.as_str(), f.guests.as_str()), ("13:00", "14:00", ANA_INVITED));
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
 

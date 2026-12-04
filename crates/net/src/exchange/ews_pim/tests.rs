@@ -363,3 +363,28 @@ fn an_appointments_zone_both_ways() {
     let here = CalEvent { tzid: "Europe/Budapest".into(), summary: "Night run!".into(), ..e };
     assert_eq!(pushing::event_updates(&here, &event_fields(&here), Some(&theirs)).1, ["Subject"]);
 }
+
+/// Issue #312: an appointment's zone goes with its times or rule, never alone. A meeting someone
+/// else organised whose copy on the server names no zone MailCraft knows (it took the computer's)
+/// had its zone sent with a change to its notes, and Exchange refused it ("Set action is invalid
+/// for property", `calendar:StartTimeZone`): the change was lost.
+#[test]
+fn a_zone_goes_only_with_its_times() {
+    let start = mailcraft_jmap::utc_date("2026-12-03T09:00:00Z").unwrap();
+    let theirs = CalEvent { summary: "Webinar".into(), description: "Join us".into(), start, end: start + 3600, ..Default::default() };
+    let here = CalEvent { tzid: "Europe/Amsterdam".into(), description: "Join us. Bring questions".into(), ..theirs.clone() };
+    let (updates, names) = pushing::event_updates(&here, &event_fields(&here), Some(&theirs));
+    assert_eq!(names, ["Body"], "{updates}");
+    // Named otherwise there: still not sent alone.
+    let berlin = CalEvent { tzid: "Europe/Berlin".into(), ..theirs.clone() };
+    assert_eq!(pushing::event_updates(&here, &event_fields(&here), Some(&berlin)).1, ["Body"]);
+    // Moved: its zone goes with its times.
+    let moved = CalEvent { start: start + 3600, end: start + 7200, ..here.clone() };
+    let (updates, names) = pushing::event_updates(&moved, &event_fields(&moved), Some(&theirs));
+    assert_eq!(names, ["Body", "Start", "End", "StartTimeZone", "EndTimeZone"], "{updates}");
+    // Made repeating: with its rule.
+    let weekly = CalEvent { rrule: Some("FREQ=WEEKLY".into()), ..here.clone() };
+    assert!(pushing::event_updates(&weekly, &event_fields(&weekly), Some(&theirs)).1.ends_with(&["Recurrence", "StartTimeZone", "EndTimeZone"]));
+    // The server's copy not read: every field, as before.
+    assert!(pushing::event_updates(&here, &event_fields(&here), None).1.contains(&"StartTimeZone"));
+}

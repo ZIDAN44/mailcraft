@@ -379,11 +379,11 @@ fn tables_from_outlook_and_excel_keep_their_columns_in_a_narrow_pane() {
                 assert!((w.iter().sum::<f32>() - room).abs() < 0.5, "all the room: {room} {w:?}");
                 assert!(w.iter().zip(&m.columns).all(|(w, f)| f.is_some_and(|f| *w + 0.5 >= f.min)), "{room}: {w:?} {:?}", m.columns);
             }
-            assert_eq!(sideways(t, m.whole, room), None, "it fits in {room}");
+            assert_eq!(sideways(t, m.whole, room, false), None, "it fits in {room}");
         }
         // Narrower than its widest words: as wide as those, scrolled, and side by side there.
         let least = m.whole.map(|f| f.min).expect("measured");
-        assert_eq!(sideways(t, m.whole, least - 30.0), Some(least));
+        assert_eq!(sideways(t, m.whole, least - 30.0, false), Some(least));
         assert!(t.rows.iter().all(|row| !cell_widths(row, &columns, &m.columns, least, 0.0).1));
     }
     // A page's columns, a row of one cell over them, aren't a grid: they go one under the other.
@@ -391,7 +391,52 @@ fn tables_from_outlook_and_excel_keep_their_columns_in_a_narrow_pane() {
         html_layout(r#"<table width="600"><tr><td colspan="2">Header</td></tr><tr><td width="300">Left</td><td width="300">Right</td></tr></table>"#);
     let t = all_tables(&page).first().copied().expect("a table");
     let m = with_ui(|ui| measured(ui, &key(), t));
-    assert_eq!(sideways(t, m.whole, 10.0), None);
+    assert_eq!(sideways(t, m.whole, 10.0, false), None);
+}
+
+/// A help desk's notice (#389): a table of four columns, a heading row and a row of values, one
+/// of them a long identifier, in the 600-pixel column of the notice. In a pane too narrow for
+/// its words it went one cell to a line, each as wide as the table, the identifier past the
+/// cell's edge. It's drawn as wide as its words, scrolled sideways, its columns side by side, as
+/// one in no other table is. A grid of pictures there (a newsletter's products) still goes one
+/// under the other.
+#[test]
+fn a_table_of_values_in_a_notices_column_keeps_its_columns() {
+    let head = |w: u32, text: &str| format!("<th width={w} style=\"background-color:#2e75b6;color:#ffffff\">{text}</th>");
+    let notice = format!(
+        r#"<table width="600" align="center" cellpadding="0" cellspacing="0"><tr><td style="padding:16px">
+        <p>Hello,</p>
+        <table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse"><tr>{}{}{}{}</tr>
+        <tr><td align="center">4815162342</td><td align="center">7f3e9a2c-61b4-4d0e-9b8a-2f6c1d5e4a3b-0042-7781</td><td align="center">1 250,00</td><td align="center">01.12.2026</td></tr></table>
+        </td></tr></table>"#,
+        head(110, "Article"),
+        head(450, "OMNI identifier"),
+        head(100, "Amount in the payment"),
+        head(120, "Date of the operation")
+    );
+    let blocks = html_layout(&notice);
+    let all = all_tables(&blocks);
+    let t = all.iter().copied().find(|t| t.rows.len() == 2).unwrap_or_else(|| panic!("the table of values: {blocks:?}"));
+    let m = with_ui(|ui| measured(ui, &key(), t));
+    let least = m.whole.map(|f| f.min).expect("measured");
+    let room = least - 60.0;
+    let columns = column_widths(&t.rows);
+    assert!(t.rows.iter().any(|row| cell_widths(row, &columns, &m.columns, room, 0.0).1), "too narrow: its rows would stack");
+    assert_eq!(sideways(t, m.whole, room, true), Some(least), "drawn as wide as its words, scrolled");
+    assert!(t.rows.iter().all(|row| !cell_widths(row, &columns, &m.columns, least, 0.0).1), "side by side there");
+    assert_eq!(sideways(t, m.whole, least + 10.0, true), None, "it fits");
+    // A newsletter's grid of products in its page: one under the other, as before.
+    let product = |n: u32| format!("<td width=\"280\"><img src=\"cid:p{n}@x\" width=\"260\" height=\"260\"><p>Product {n}</p></td>");
+    let products = html_layout(&format!(
+        "<table width=\"600\" align=\"center\"><tr><td><table width=\"600\"><tr>{}{}</tr><tr>{}{}</tr></table></td></tr></table>",
+        product(1),
+        product(2),
+        product(3),
+        product(4)
+    ));
+    let grid = all_tables(&products).into_iter().find(|t| t.rows.len() == 2).unwrap_or_else(|| panic!("the products: {products:?}"));
+    let m = with_ui(|ui| measured(ui, &key(), grid));
+    assert_eq!(sideways(grid, m.whole, 100.0, true), None);
 }
 
 /// Every table in `blocks`, those inside others too (in their cells and the boxes over them).

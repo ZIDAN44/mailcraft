@@ -215,6 +215,26 @@ fn hours_dragged_over_make_an_event_that_long() {
     assert_eq!(form(&a), Some(("15:30".into(), "16:30".into())), "dragged upward");
 }
 
+/// Issue #381: a click on a half hour makes an event of that half hour, the one lit up, as a drag
+/// over it alone does (it made one an hour long, the form's own length).
+#[test]
+fn a_click_on_a_half_hour_makes_a_half_hour_event() {
+    let (mut a, ctx, _, _) = calendar_with("click-new", "day", &[]);
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let (three, four) = (at(&drawn, "15:00"), at(&drawn, "16:00"));
+    let hour = four.center().y - three.center().y;
+    let x = three.max.x + 120.0;
+    let form = |a: &MailApp| match &a.ui.dialog {
+        Some(crate::Dialog::Event(f)) => Some((f.start.clone(), f.end.clone())),
+        _ => None,
+    };
+    click(&ctx, &mut a, egui::pos2(x, three.center().y + hour * 0.75));
+    assert_eq!(form(&a), Some(("15:30".into(), "16:00".into())), "the half hour clicked");
+    a.ui.dialog = None;
+    click(&ctx, &mut a, egui::pos2(x, three.center().y + hour * 0.25));
+    assert_eq!(form(&a), Some(("15:00".into(), "15:30".into())), "the first half");
+}
+
 /// Issue #318: an event's top edge dragged changes when it starts, its bottom edge when it ends,
 /// in quarter hours, the other kept; a quarter of an hour long at least; Esc on the way leaves it;
 /// a click on an edge opens it, as on the rest of its box.

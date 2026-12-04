@@ -120,20 +120,25 @@ impl MailApp {
             raise_once(ui.ctx(), id);
         }
         let mut mine_acts: Vec<Action> = Vec::new();
-        let mut closing = ui.input(|i| i.viewport().close_requested());
+        let requested = ui.input(|i| i.viewport().close_requested());
+        for p in super::dropped::pasted_files(ui.ctx(), services.as_mut(), session) {
+            mine_acts.push(Action::Run("compose.attach", json!({"path": p.to_string_lossy()})));
+        }
+        // Esc there closes it as its title bar's close does (issue #377).
+        let escaped = egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(t.surface))
+            .show(ui, |ui| reading::compose_window(session, st, ui, &mut mine_acts))
+            .inner;
+        let mut closing = requested || escaped;
         // Something written: ask first, as Outlook does.
         if closing && session.compose_written() {
-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            if requested {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            }
             st.dialog = Some(Dialog::SaveChanges);
             st.dialog_for = Some(mine);
             closing = false;
         }
-        for p in super::dropped::pasted_files(ui.ctx(), services.as_mut(), session) {
-            mine_acts.push(Action::Run("compose.attach", json!({"path": p.to_string_lossy()})));
-        }
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
-            reading::compose_window(session, st, ui, &mut mine_acts);
-        });
         // A dialog for a message shows in that message's window only.
         let here = st.dialog_for.is_none_or(|f| f == mine);
         if let Some(mut d) = st.dialog.take() {

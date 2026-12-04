@@ -159,9 +159,26 @@ pub(super) fn table_place(own: mime::layout::Align, content: mime::layout::Align
 /// or more, one under another) whose columns, each as narrow as its widest word (`whole`,
 /// measured), don't fit. As a browser shows it, not one cell to a line, its columns lost (#152).
 /// `None`: it fits, or isn't a grid (a page's columns, which go one under the other).
-pub(crate) fn sideways(table: &mime::layout::Table, whole: Option<Fit>, width: f32) -> Option<f32> {
+///
+/// One in another table (`nested`) only when it's a table of values: its cells hold words and
+/// nothing else, no pictures and no boxes. A help desk's table of four columns, in the column of
+/// its notice, went one cell to a line, each as wide as the table, a long value past its edge
+/// (#389); a newsletter's grid of products, inside its page's table, still goes one under the
+/// other in a narrow pane.
+pub(crate) fn sideways(table: &mime::layout::Table, whole: Option<Fit>, width: f32, nested: bool) -> Option<f32> {
     let grid = table.rows.len() > 1 && table.rows.iter().all(|r| r.len() > 1);
-    whole.map(|f| f.min).filter(|least| grid && *least > width + 0.5)
+    let shown = !nested || of_values(table);
+    whole.map(|f| f.min).filter(|least| grid && shown && *least > width + 0.5)
+}
+
+/// Whether every cell of `table` holds words alone (or nothing): no picture, no box of its own.
+fn of_values(table: &mime::layout::Table) -> bool {
+    use mime::layout::Block;
+    table.rows.iter().flatten().all(|c| {
+        c.background_image.is_none()
+            && c.overlays.is_empty()
+            && c.blocks.iter().all(|b| matches!(b, Block::Text(lines) if lines.iter().flatten().all(|s| s.image.is_none())))
+    })
 }
 
 /// Wider than this unwrapped, what a cell holds is a paragraph: squeezed into a column narrower

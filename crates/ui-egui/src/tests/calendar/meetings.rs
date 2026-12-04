@@ -181,7 +181,7 @@ fn a_guest_named_with_a_comma_stays_one_guest() {
     assert!(made.is_ok(), "{made:?}");
     let e = a.session.agenda(NOW, NOW + 60 * 86_400).into_iter().find(|i| i.summary == "Cut review").unwrap();
     let Some(Dialog::Event(f)) = Dialog::open_event(&a.session, &e.uid, e.occurrence) else { panic!("no form") };
-    assert_eq!(f.guests, "\"Park, Zoe\" <zoe@studio.example>, ann@x.example");
+    assert_eq!(f.guests, "\"Park, Zoe\" <zoe@studio.example>; ann@x.example; ");
     assert_eq!(f.organizer.as_deref(), Some("Riley Moreno <riley@studio.example>"));
     let params = f.params();
     a.ui.dialog = Some(Dialog::Event(f));
@@ -540,7 +540,7 @@ fn a_meeting_is_delegated_from_its_card_and_its_form() {
     let e = a.session.find_event(&uid).unwrap().1.event.clone();
     let f = crate::pim_dialogs::EventForm::open(&a.session, &uid, e.start).expect("its form");
     assert!(f.can_delegate);
-    assert!(f.attendees.iter().any(|(_, answer, to)| answer == "DELEGATED" && to == "Sam Okafor"), "{:?}", f.attendees);
+    assert!(f.attendees.iter().any(|g| g.answer == "DELEGATED" && g.delegate == "Sam Okafor"), "{:?}", f.attendees);
     a.ui.dialog = Some(Dialog::Event(Box::new(f)));
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);

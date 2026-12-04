@@ -32,9 +32,17 @@ pub(crate) fn paper(color: u8, dark: bool) -> Color32 {
 
 const INK: Color32 = Color32::from_rgb(0x1F, 0x23, 0x28);
 
-/// The side pane, never shown open: Notes has the strip alone (it held a count and nothing else;
-/// the count is over the notes, [`show`]).
-pub fn nav(_s: &Session, _st: &mut UiState, _ui: &mut Ui, _acts: &mut Vec<Action>) {}
+/// The side pane: how many notes there are, as Tasks' says how many tasks; the modules' buttons
+/// at its foot, where every module has them (issue #387: Notes had the minimized pane's strip
+/// alone, and the buttons moved to the left going there). Minimized, the count is over the notes
+/// ([`show`]).
+pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, _acts: &mut Vec<Action>) {
+    let t = st.tokens;
+    let n = shown::notes(s, &mut st.shown, &st.notes_query).len();
+    ui.with_layout(crate::bidi::column(), |ui| {
+        ui.label(RichText::new(tf!("{n} notes", n = n)).color(t.faint).small());
+    });
+}
 
 /// Start a note and write on it at once (the app makes it, then opens it by its uid).
 pub(crate) fn new_note(st: &mut UiState, acts: &mut Vec<Action>) {
@@ -57,12 +65,14 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
         widgets::empty_state(ui, &t, Icon::Note, tl!(if empty { "No notes yet: New note starts one." } else { "No note matches." }));
         return;
     }
-    // How many there are (searched from the box at the top), in the margin over them at their
-    // end (the left in Arabic and Hebrew).
-    let count = ui.painter().layout_no_wrap(tf!("{n} notes", n = notes.len()), theme::regular(crate::sizes::CAPTION), t.faint);
-    let m = crate::bidi::Mirror::new(ui.max_rect());
-    let x = m.start(ui.max_rect().right() - 18.0 - count.size().x, count.size().x);
-    ui.painter().galley(egui::pos2(x, ui.max_rect().top() + 2.0), count, t.faint);
+    // How many there are (searched from the box at the top): the side pane says it; minimized, in
+    // the margin over them at their end (the left in Arabic and Hebrew).
+    if s.prefs.folder_pane_minimized {
+        let count = ui.painter().layout_no_wrap(tf!("{n} notes", n = notes.len()), theme::regular(crate::sizes::CAPTION), t.faint);
+        let m = crate::bidi::Mirror::new(ui.max_rect());
+        let x = m.start(ui.max_rect().right() - 18.0 - count.size().x, count.size().x);
+        ui.painter().galley(egui::pos2(x, ui.max_rect().top() + 2.0), count, t.faint);
+    }
     let mut clicked_off = ui.input(|i| i.pointer.primary_pressed()) && ui.rect_contains_pointer(ui.max_rect());
     egui::ScrollArea::vertical().auto_shrink(false).id_salt("notes").show_viewport(ui, |ui, viewport| {
         egui::Frame::new().inner_margin(Margin::same(18)).show(ui, |ui| {

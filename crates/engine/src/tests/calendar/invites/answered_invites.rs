@@ -318,3 +318,38 @@ fn an_invitation_moves_once_the_server_has_the_answer() {
     s.apply(Event::DavSynced { account: "sample".into(), sync: Box::new(stored) });
     assert!(has(&mut s, "Trash", "REQUEST 1") && !has(&mut s, "INBOX", "REQUEST 1"));
 }
+
+/// Issue #385: Exchange gives an answer first, as its own, then sets the fields that differ, and
+/// may refuse one of those. The answer is on its copy all the same: the invitation goes, as the
+/// setting says. It stayed in the Inbox. A copy read back without the answer keeps it there.
+#[test]
+fn an_answer_the_server_has_moves_its_invitation_though_a_field_was_refused() {
+    let mut s = sample_session("answered-field-refused");
+    let master = weekly_series(&mut s);
+    let uid = master.uid.clone();
+    let update = CalEvent { sequence: 2, attendees: vec![me("NEEDS-ACTION")], ..master.clone() };
+    deliver(&mut s, 1, ANA, "REQUEST", &[update], NOW);
+    s.run("invite.respond", &json!({"answer": "tentative"})).unwrap();
+    let synced = |s: &mut Session, answer: &str| {
+        let read: Vec<StoredEvent> = parts(s, &uid)
+            .into_iter()
+            .map(|e| {
+                let mut e = e.clone();
+                e.dirty = false;
+                e.event.attendees = vec![me(answer)];
+                e
+            })
+            .collect();
+        let calendars = Some(s.pim["sample"].calendars.clone());
+        let synced_calendars = read.iter().map(|e| e.calendar.clone()).take(1).collect();
+        let sync = DavSync { refused: vec![uid.clone()], events: read, calendars, synced_calendars, checked: NOW, ..Default::default() };
+        s.apply(Event::DavSynced { account: "sample".into(), sync: Box::new(sync) });
+    };
+    // Read back without it (the answer not given): it stays, to be answered again.
+    synced(&mut s, "ACCEPTED");
+    assert!(has(&mut s, "INBOX", "REQUEST 1"));
+    // Answered again; read back with it: it goes.
+    s.run("invite.respond", &json!({"answer": "tentative"})).unwrap();
+    synced(&mut s, "TENTATIVE");
+    assert!(has(&mut s, "Trash", "REQUEST 1") && !has(&mut s, "INBOX", "REQUEST 1"));
+}

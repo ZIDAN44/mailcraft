@@ -311,23 +311,17 @@ fn together(t: &Tokens, ui: &mut Ui, day: &Day, r: Rect, items: &[&AgendaItem]) 
     }
 }
 
-/// A calendar's events on its row, in lanes where they overlap; a click opens one (a
+/// A calendar's events on its row, in lanes where they overlap: those that overlap one another,
+/// directly or through others, share the row's height, the rest have all of it, as Outlook draws
+/// them (issue #383: one overlap made every event of the day half as tall). A click opens one (a
 /// colleague's time taken opens nothing).
 fn row_items(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, r: Rect, items: &[&AgendaItem], acts: &mut Vec<Action>) {
     let mut sorted: Vec<&AgendaItem> = items.to_vec();
     sorted.sort_by_key(|it| (it.start, -(it.end - it.start)));
-    let mut lane_end: Vec<i64> = Vec::new();
-    let mut lanes = Vec::with_capacity(sorted.len());
-    for it in &sorted {
-        let lane = lane_end.iter().position(|e| *e <= it.start).unwrap_or(lane_end.len()).min(LANES - 1);
-        match lane_end.get_mut(lane) {
-            Some(e) => *e = (*e).max(it.end),
-            None => lane_end.push(it.end),
-        }
-        lanes.push(lane);
-    }
-    let h = (ROW_H - 4.0) / lane_end.len().clamp(1, LANES) as f32;
-    for (it, lane) in sorted.into_iter().zip(lanes) {
+    // Each taken as long as it's drawn: a minute, 6 points wide, at least.
+    let least = ((6.0 / day.hour_w.max(1.0) * 3600.0) as i64).max(60);
+    for (it, lane, lanes) in mailcraft_engine::side_by_side(&sorted, least) {
+        let (lane, h) = (lane.min(LANES - 1), (ROW_H - 4.0) / lanes.clamp(1, LANES) as f32);
         let (x0, x1) = (day.ltr_x(it.start), day.ltr_x(it.end.max(it.start + 60)));
         let cr = day.m.rect(Rect::from_min_size(pos2(x0 + 1.0, r.min.y + 2.0 + h * lane as f32), vec2((x1 - x0 - 2.0).max(6.0), h - 1.0)));
         // Dragged along its row to another time, and by its left and right edges to start or
@@ -365,10 +359,16 @@ fn row_items(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, r: Rect, items: &[
     }
 }
 
+/// The fewest letters of a word cut short that are worth showing (issue #382): fewer, as `З…`, told
+/// nothing (issue #206).
+const CUT_LETTERS: usize = 3;
+
 /// An event's title on its row as far as it fits in whole words, on a line of the box, with "…"
-/// after them when more is left: a plain block where not even its first word fits, its title and
-/// time on hover (issue #206: ten people's meetings were boxes cut to a letter or two, `З…` for
-/// Занят, `Обуч…`).
+/// after them when more is left (issue #206: ten people's meetings were boxes cut to a letter or
+/// two, `З…` for Занят). Where not even its first word fits: one's own as much of that word as
+/// fits, with "…", when that's three letters at least, as Outlook cuts it (issue #382: long first
+/// words, as Russian's, left most of a day's meetings blank); else, and a colleague's time taken,
+/// a plain block, its title and time on hover.
 fn shown_title(ui: &Ui, cr: Rect, it: &AgendaItem) -> String {
     let title = title_of(it);
     let font = theme::regular(crate::sizes::CAPTION);
@@ -378,9 +378,27 @@ fn shown_title(ui: &Ui, cr: Rect, it: &AgendaItem) -> String {
     // As `chip` leaves room: its colour strip, and a private one's lock.
     let room = cr.width() - if it.privacy != Privacy::Public && cr.width() > 30.0 { 25.0 } else { 11.0 };
     let fits = |s: &str| ui.painter().layout_no_wrap(s.to_string(), font.clone(), Color32::PLACEHOLDER).size().x <= room;
-    // The rule the printed day and week cut their events' titles by (a plain block here, where
-    // not even the first word fits: the title is on hover).
-    mailcraft_engine::whole_words(&title, 1, false, fits).into_iter().next().unwrap_or_default()
+    // The rule the printed day and week cut their events' titles by.
+    let whole = mailcraft_engine::whole_words(&title, 1, false, fits).into_iter().next();
+    whole.or_else(|| (!it.busy_only).then(|| cut_word(&title, &fits)).flatten()).unwrap_or_default()
+}
+
+/// As much of `title`'s first word as fits with "…" after it, when that's [`CUT_LETTERS`] at
+/// least. No more than 200 letters are tried: a word of a thousand marks of no width would be
+/// laid out a thousand times a frame.
+fn cut_word(title: &str, fits: &impl Fn(&str) -> bool) -> Option<String> {
+    let word = title.split_whitespace().next()?;
+    let mut kept = String::new();
+    let mut letters = 0;
+    for c in word.chars().take(200) {
+        kept.push(c);
+        if !fits(&format!("{kept}…")) {
+            kept.pop();
+            break;
+        }
+        letters += 1;
+    }
+    (letters >= CUT_LETTERS).then(|| format!("{kept}…"))
 }
 
 /// Now, down every row, when the day shown is today.

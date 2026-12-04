@@ -26,7 +26,14 @@ pub struct Watch {
     /// The mailbox server that keeps it, as the load balancer names it ([`BACKEND_COOKIE`]);
     /// empty when the server gave none (one server, or an older Exchange).
     pub cookie: String,
+    /// The ids of the mailbox's Calendar, Contacts, Tasks and Notes folders, which the calendars
+    /// and contacts' pass reads (issue #388): a change there is read then, not at the next full
+    /// sync. Empty when the server wouldn't say.
+    pub pim: Vec<String>,
 }
+
+/// The folders [`Watch::pim`] names, as Exchange knows them.
+const PIM_FOLDERS: [&str; 4] = ["calendar", "contacts", "tasks", "notes"];
 
 impl Client {
     /// A subscription to every folder of the mailbox, lasting `minutes` between looks (1 to
@@ -39,19 +46,25 @@ impl Client {
             "<m:Subscribe><m:PullSubscriptionRequest SubscribeToAllFolders=\"true\"><t:EventTypes>{events}</t:EventTypes>\
              <t:Timeout>{timeout}</t:Timeout></m:PullSubscriptionRequest></m:Subscribe>"
         );
-        match self.subscribe(&all) {
+        // The calendar's and contacts' folders, for the pass that reads them (issue #388).
+        let pim = self.pim_folder_ids().unwrap_or_else(|e| {
+            log::info!("the calendar's folder not found ({e}): a change there is read with the next full sync");
+            Vec::new()
+        });
+        let watched = match self.subscribe(&all) {
             Ok(w) => Ok(w),
             Err(e) if folders.is_empty() => Err(e),
             Err(e) => {
                 log::info!("subscribing to every folder at once: {e}; to each instead");
-                let ids: String = folders.iter().take(CHANGED_MAX).map(|id| format!("<t:FolderId Id=\"{}\"/>", esc(id))).collect();
+                let ids: String = folders.iter().chain(&pim).take(CHANGED_MAX).map(|id| format!("<t:FolderId Id=\"{}\"/>", esc(id))).collect();
                 let each = format!(
                     "<m:Subscribe><m:PullSubscriptionRequest><t:FolderIds>{ids}</t:FolderIds><t:EventTypes>{events}</t:EventTypes>\
                      <t:Timeout>{timeout}</t:Timeout></m:PullSubscriptionRequest></m:Subscribe>"
                 );
                 self.subscribe(&each)
             }
-        }
+        };
+        watched.map(|w| Watch { pim, ..w })
     }
 
     /// Make a subscription, kept by the mailbox server that took it: asked for with affinity to it
@@ -65,6 +78,16 @@ impl Client {
         let mut w = watch_in(m)?;
         w.cookie = cookie.unwrap_or_default();
         Ok(w)
+    }
+
+    /// The ids of the mailbox's own Calendar, Contacts, Tasks and Notes folders ([`Watch::pim`]),
+    /// those it has.
+    fn pim_folder_ids(&self) -> Result<Vec<String>> {
+        let ids: String = PIM_FOLDERS.iter().map(|n| format!("<t:DistinguishedFolderId Id=\"{n}\"/>")).collect();
+        let doc = self.call(&format!(
+            "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds>{ids}</m:FolderIds></m:GetFolder>"
+        ))?;
+        Ok(folder_ids(&doc).into_iter().flatten().filter(|id| !id.is_empty() && id.len() <= 1024).collect())
     }
 
     /// Run an operation on the mailbox server a subscription is kept by: affinity asked for, with
@@ -132,7 +155,7 @@ fn watch_in(m: &El) -> Result<Watch> {
     let id = m.text_of("SubscriptionId").map(str::trim).filter(|s| !s.is_empty() && s.len() <= 1024);
     let id = id.ok_or_else(|| NetError::Protocol("the server gave no subscription".into()))?;
     let watermark = m.text_of("Watermark").map(str::trim).filter(|s| s.len() <= 1024).unwrap_or("");
-    Ok(Watch { id: id.to_string(), watermark: watermark.to_string(), cookie: String::new() })
+    Ok(Watch { id: id.to_string(), watermark: watermark.to_string(), ..Default::default() })
 }
 
 /// What one `GetEvents` answer says.

@@ -189,3 +189,92 @@ fn the_event_forms_rows_run_from_the_right_in_hebrew() {
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// Issue #384: a meeting someone else organized lists its guests by their answers, above its
+/// notes: the organizer first (once, though Exchange lists them among the guests too), then
+/// those who accepted, said maybe, declined and haven't answered, each group with how many, each
+/// guest by name. They were one line of text under the notes.
+#[test]
+fn a_meetings_guests_are_listed_by_their_answers() {
+    let (mut a, ctx) = settled("guest-answers", "calendar");
+    let made = a.session.run(
+        "event.create",
+        &json!({"summary": "Grading", "start": "2026-10-20T10:00", "end": "2026-10-20T11:00", "description": "Bring the reels.",
+            "attendees": "riley@studio.example"}),
+    );
+    let uid = made.ok().and_then(|r| r["uid"].as_str().map(str::to_string)).expect("made");
+    let guest = |name: &str, email: &str, partstat: &str| mailcraft_engine::model::ical::Attendee {
+        name: name.into(),
+        email: email.into(),
+        partstat: partstat.into(),
+        ..Default::default()
+    };
+    for e in a.session.pim.get_mut("sample").expect("its calendar").events.iter_mut().filter(|e| e.event.uid == uid) {
+        e.event.organizer = Some(guest("Ann Lowe", "ann@x.example", ""));
+        e.event.attendees = vec![
+            guest("Ann Lowe", "ann@x.example", "ACCEPTED"),
+            guest("Zoe Park", "zoe@studio.example", "ACCEPTED"),
+            guest("Riley Moreno", "riley@studio.example", "ACCEPTED"),
+            guest("Kim Bo", "kim@x.example", "TENTATIVE"),
+            guest("", "ops@x.example", "NEEDS-ACTION"),
+        ];
+    }
+    let start = a.session.find_event(&uid).map(|(_, e)| e.event.start).expect("kept");
+    a.ui.dialog = Dialog::open_event(&a.session, &uid, start);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let texts = drawn_text(&ctx, &mut a, SIZE);
+    let y = |w: &str| texts.iter().find(|d| d.text == w).map(|d| d.rect.center().y).unwrap_or_else(|| panic!("no {w:?}"));
+    assert!((y("Organizer") - y("Guests")).abs() < 12.0, "on the Guests row");
+    let heads = ["Organizer", "Ann Lowe", "Accepted: 2", "Zoe Park", "Tentative: 1", "Kim Bo", "No answer yet: 1", "ops@x.example"];
+    for pair in heads.windows(2) {
+        assert!(y(pair[1]) >= y(pair[0]) - 2.0, "{} under {}", pair[1], pair[0]);
+    }
+    // A group a line, after its heading.
+    let x = |w: &str| texts.iter().find(|d| d.text == w).map(|d| d.rect).unwrap_or_else(|| panic!("no {w:?}"));
+    let (head, zoe, riley, kim) = (x("Accepted: 2"), x("Zoe Park"), x("Riley Moreno"), x("Kim Bo"));
+    assert!((zoe.center().y - head.center().y).abs() < 4.0 && zoe.left() > head.right(), "{zoe:?} after {head:?}");
+    assert!((riley.center().y - zoe.center().y).abs() < 4.0 && kim.top() > zoe.bottom(), "the next group on a line of its own");
+    assert_eq!(texts.iter().filter(|d| d.text == "Ann Lowe").count(), 1, "the organizer once");
+    // Their initials where there's no photo; one with no name, their address's first letter (it
+    // was taken for a name: OE).
+    assert!(["AL", "KB", "O"].iter().all(|i| texts.iter().any(|d| d.text == *i)) && !texts.iter().any(|d| d.text == "OE"));
+    assert!(!texts.iter().any(|d| d.text.starts_with("Declined")), "no group for no one");
+    assert!(y("No answer yet: 1") < y("Bring the reels."), "above the notes");
+    assert!(!texts.iter().any(|d| d.text.starts_with("Attendees:") || d.text.starts_with("Organizer:")), "not a line of text any more");
+    let said = named(&ctx, &mut a, SIZE);
+    assert!(said.iter().any(|n| n.name() == Some("Kim Bo") && n.role == Role::Label), "each guest said to a screen reader");
+}
+
+/// Issue #387: the modules' buttons are where they are in every module, Notes too: a row at the
+/// foot of the folder pane (in Notes they were a strip down the window's left, the minimized
+/// pane's), and down the strip in every module once the pane is minimized.
+#[test]
+fn the_module_buttons_stay_put_in_notes() {
+    let (mut a, ctx) = settled("notes-module-buttons", "tasks");
+    let calendar = |ctx: &egui::Context, a: &mut MailApp| {
+        let all = named(ctx, a, SIZE);
+        let found = all.iter().filter(|n| n.role == Role::Button && n.label.as_deref() == Some("Calendar")).find_map(|n| n.rect);
+        found.unwrap_or_else(|| panic!("the Calendar module's button"))
+    };
+    let tasks = calendar(&ctx, &mut a);
+    a.run("view.module", json!({"name": "notes"}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let notes = calendar(&ctx, &mut a);
+    assert!((notes.center() - tasks.center()).length() < 1.0, "Notes {notes:?}, Tasks {tasks:?}");
+    // The pane minimized: the strip, in Notes as in Tasks.
+    a.run("view.folderPane", json!({"minimized": true}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let notes = calendar(&ctx, &mut a);
+    a.run("view.module", json!({"name": "tasks"}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let tasks = calendar(&ctx, &mut a);
+    assert!((notes.center() - tasks.center()).length() < 1.0, "minimized: Notes {notes:?}, Tasks {tasks:?}");
+}

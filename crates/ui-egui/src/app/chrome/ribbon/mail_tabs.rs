@@ -4,150 +4,199 @@ use super::quick_steps_menu;
 use crate::*;
 
 /// Whether a command can run now (its button is greyed out when it can't).
-fn enabled(s: &Session, id: &str) -> bool {
+pub(super) fn enabled(s: &Session, id: &str) -> bool {
     s.registry().get(id).is_some_and(|c| (c.enabled)(s).is_none()) && s.command_locked(id).is_none()
 }
 
-/// Home: new items, deleting, moving, responding, tags and finding.
+/// Home: the toolbar as the user made it (issue #380), Outlook's Home unless changed: new items,
+/// deleting, moving, responding, tags and finding, each group named on the classic ribbon.
 pub(super) fn ribbon_home(ui: &mut Ui, s: &Session, t: Tokens, acts: &mut Vec<Action>) {
-    if widgets::accent_button(ui, Icon::NewMail, "New mail", &t, enabled(s, "mail.new")).on_hover_text(tl!("New mail (Ctrl+N)")).clicked() {
-        acts.push(Action::Run("mail.new", json!({})));
-    }
-    // New items of other kinds, as Outlook's New Email drop-down.
-    let r = widgets::split_arrow(ui, "New items", &t);
-    egui::Popup::menu(&r).show(|ui| {
-        if ui.button(tl!("Email message")).clicked() {
-            acts.push(Action::Run("mail.new", json!({})));
-            ui.close();
-        }
-        if ui.button(tl!("Event")).clicked() {
-            acts.push(Action::Dialog(Dialog::new_event(s, None)));
-            ui.close();
-        }
-        if ui.button(tl!("Contact")).clicked() {
-            acts.push(Action::Dialog(Dialog::new_contact()));
-            ui.close();
-        }
-    });
-    widgets::group(ui, &t, "New", false);
-    if widgets::tool_button(ui, Icon::Delete, "Delete", &t, enabled(s, "mail.delete")).on_hover_text(tl!("Delete (Del)")).clicked() {
-        // Asked first when it's for good (`act_run`).
-        acts.push(Action::Run("mail.delete", json!({})));
-    }
-    // Ignore the conversation, as Outlook's Delete drop-down.
-    let r = widgets::split_arrow(ui, "More delete options", &t);
-    egui::Popup::menu(&r).show(|ui| {
-        let ignoring = !s.selection.is_empty() && s.selected_iter().all(|m| s.is_ignored(m));
-        let label = if ignoring { "Stop ignoring the conversation" } else { "Ignore the conversation" };
-        if ui
-            .add_enabled(enabled(s, "mail.ignore"), egui::Button::new(tl!(label)))
-            .on_hover_text(tl!("Its messages, and replies that arrive later, go to Deleted Items"))
-            .clicked()
-        {
-            acts.push(Action::Run("mail.ignore", json!({})));
-            ui.close();
-        }
-        // Clean Up: what a later reply quotes in full goes to Deleted Items.
-        ui.separator();
-        let tip = tl!("Messages quoted in full by a later reply go to Deleted Items");
-        if ui.add_enabled(enabled(s, "mail.cleanUp"), egui::Button::new(tl!("Clean up conversation"))).on_hover_text(tip).clicked() {
-            acts.push(Action::Run("mail.cleanUp", json!({})));
-            ui.close();
-        }
-        if ui.add_enabled(enabled(s, "folder.cleanUp"), egui::Button::new(tl!("Clean up folder"))).on_hover_text(tip).clicked() {
-            acts.push(Action::Run("folder.cleanUp", json!({})));
-            ui.close();
-        }
-    });
-    if widgets::tool_button(ui, Icon::Archive, "Archive", &t, enabled(s, "mail.archive")).on_hover_text(tl!("Archive (Backspace)")).clicked() {
-        acts.push(Action::Run("mail.archive", json!({})));
-    }
-    let in_junk = s.view_role() == Some(mailcraft_engine::model::FolderRole::Junk);
-    let (jid, jl) = if in_junk { ("mail.notJunk", "Not junk") } else { ("mail.junk", "Report junk") };
-    if widgets::tool_button(ui, Icon::Junk, jl, &t, enabled(s, jid)).clicked() {
-        acts.push(Action::Run(jid, json!({})));
-    }
-    // The Junk drop-down: the sender's lists, as Outlook's.
-    let r = widgets::split_arrow(ui, "Junk options", &t);
-    egui::Popup::menu(&r).show(|ui| junk_menu(ui, s, acts));
-    widgets::group(ui, &t, "Delete", false);
-    if widgets::tool_button(ui, Icon::Move, "Move to", &t, enabled(s, "mail.move")).on_hover_text(tl!("Move to a folder (Ctrl+Shift+V)")).clicked() {
-        acts.push(Action::Dialog(Dialog::move_to()));
-    }
-    // Quick Steps: each done to the selection in one click (Ctrl+Shift+1…9).
-    let r = widgets::menu_tool_button(ui, Icon::Steps, "Quick steps", &t, true);
-    egui::Popup::menu(&r).show(|ui| quick_steps_menu(ui, s, acts));
-    // Rules (issue #243: Home had no way to them): one made from the message, or all of them.
-    let r = widgets::menu_tool_button(ui, Icon::Rules, "Rules", &t, true);
-    egui::Popup::menu(&r).show(|ui| {
-        let sender = s.first_selected().map(|m| m.from.email.clone()).filter(|e| !e.is_empty());
-        if ui.add_enabled(sender.is_some(), egui::Button::new(tl!("Create rule…"))).clicked() {
-            let account = s.first_selected().map(|m| m.key.account.as_str());
-            acts.push(Action::Dialog(Dialog::rule_from(sender.as_deref().unwrap_or_default(), account)));
-        }
-        if ui.button(tl!("Manage rules")).clicked() {
-            acts.push(Action::Dialog(Dialog::Rules));
-        }
-    });
-    widgets::group(ui, &t, "Move", false);
-    for (id, icon, label, tip) in [
-        ("mail.reply", Icon::Reply, "Reply", "Reply (Ctrl+R)"),
-        ("mail.replyAll", Icon::ReplyAll, "Reply all", "Reply all (Ctrl+Shift+R)"),
-        ("mail.forward", Icon::Forward, "Forward", "Forward (Ctrl+F)"),
-    ] {
-        if widgets::tool_button(ui, icon, label, &t, enabled(s, id)).on_hover_text(tl!(tip)).clicked() {
-            acts.push(Action::Run(id, json!({})));
-        }
-    }
-    widgets::group(ui, &t, "Respond", false);
-    let first = s.first_selected();
-    let first_unread = first.is_some_and(|m| !m.flags.seen);
-    let (ricon, rlabel) = if first_unread { (Icon::Read, "Mark read") } else { (Icon::Unread, "Mark unread") };
-    if widgets::tool_button(ui, ricon, rlabel, &t, enabled(s, "mail.toggleRead")).on_hover_text(tl!("Read / Unread (Ctrl+Q / Ctrl+U)")).clicked() {
-        acts.push(Action::Run("mail.toggleRead", json!({})));
-    }
-    // Mark All as Read for the folder on view (issue #197), as Outlook's Folder tab has it.
-    let r = widgets::split_arrow(ui, "More ways to mark mail read", &t);
-    egui::Popup::menu(&r).show(|ui| {
-        let all = match &s.view {
-            mailcraft_engine::View::Folder { account, folder } => {
-                let name = s.folder(account, folder).map_or_else(|| folder.clone(), crate::i18n::folder);
-                tf!("Mark all in {folder} as read", folder = name)
+    super::toolbar::row(
+        ui,
+        s,
+        &t,
+        Module::Mail,
+        true,
+        |_| true,
+        |ui, item, acts| {
+            if !mail_item(ui, s, t, item.id, acts) {
+                super::toolbar::shared_item(ui, s, &t, item.id, acts);
             }
-            _ => tl!("Mark all shown as read").to_string(),
-        };
-        if ui.add_enabled(enabled(s, "mail.markAllRead"), egui::Button::new(all)).clicked() {
-            acts.push(Action::Run("mail.markAllRead", json!({})));
-            ui.close();
+        },
+        acts,
+    );
+}
+
+/// One of Mail's own buttons on its toolbar, drawn (false for what isn't one).
+fn mail_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut Vec<Action>) -> bool {
+    match id {
+        "mail.new" => {
+            if widgets::accent_button(ui, Icon::NewMail, "New mail", &t, enabled(s, "mail.new")).on_hover_text(tl!("New mail (Ctrl+N)")).clicked() {
+                acts.push(Action::Run("mail.new", json!({})));
+            }
+            // New items of other kinds, as Outlook's New Email drop-down.
+            let r = widgets::split_arrow(ui, "New items", &t);
+            egui::Popup::menu(&r).show(|ui| {
+                if ui.button(tl!("Email message")).clicked() {
+                    acts.push(Action::Run("mail.new", json!({})));
+                    ui.close();
+                }
+                if ui.button(tl!("Event")).clicked() {
+                    acts.push(Action::Dialog(Dialog::new_event(s, None)));
+                    ui.close();
+                }
+                if ui.button(tl!("Contact")).clicked() {
+                    acts.push(Action::Dialog(Dialog::new_contact()));
+                    ui.close();
+                }
+            });
         }
-    });
-    if widgets::tool_button(ui, Icon::Flag, "Flag", &t, enabled(s, "mail.flag")).on_hover_text(tl!("Flag / Unflag (Insert)")).clicked() {
-        acts.push(Action::Run("mail.flag", json!({})));
-    }
-    // Follow Up: when it's due, as Outlook's flag drop-down.
-    let r = widgets::split_arrow(ui, "Follow up", &t);
-    egui::Popup::menu(&r).show(|ui| organize::follow_up_menu(ui, s, &t, acts));
-    let sel = !s.selection.is_empty();
-    let r = widgets::menu_tool_button(ui, Icon::Tag, "Categorize", &t, sel);
-    egui::Popup::menu(&r).show(|ui| organize::categorize_menu(ui, s, &t, acts));
-    let pinned = first.is_some_and(|m| m.flags.pinned());
-    if widgets::tool_button(ui, Icon::Pin, if pinned { "Unpin" } else { "Pin" }, &t, sel).clicked() {
-        acts.push(Action::Run("mail.pin", json!({"on": !pinned})));
-    }
-    let r = widgets::menu_tool_button(ui, Icon::Clock, "Snooze", &t, sel);
-    egui::Popup::menu(&r).show(|ui| organize::snooze_menu(ui, s, &t, acts));
-    widgets::group(ui, &t, "Tags", false);
-    // Show only some mail, as Outlook's Filter Email.
-    let r = widgets::menu_tool_button(ui, Icon::Funnel, "Filter", &t, true);
-    egui::Popup::menu(&r).show(|ui| {
-        for f in mailcraft_engine::ListFilter::EVERY {
-            if ui.selectable_label(s.filter == f, tl!(f.label())).clicked() {
-                acts.push(Action::Run("list.filter", json!({"value": f.code()})));
-                ui.close();
+        "mail.delete" => {
+            if widgets::tool_button(ui, Icon::Delete, "Delete", &t, enabled(s, "mail.delete")).on_hover_text(tl!("Delete (Del)")).clicked() {
+                // Asked first when it's for good (`act_run`).
+                acts.push(Action::Run("mail.delete", json!({})));
+            }
+            // Ignore the conversation, as Outlook's Delete drop-down.
+            let r = widgets::split_arrow(ui, "More delete options", &t);
+            egui::Popup::menu(&r).show(|ui| {
+                let ignoring = !s.selection.is_empty() && s.selected_iter().all(|m| s.is_ignored(m));
+                let label = if ignoring { "Stop ignoring the conversation" } else { "Ignore the conversation" };
+                if ui
+                    .add_enabled(enabled(s, "mail.ignore"), egui::Button::new(tl!(label)))
+                    .on_hover_text(tl!("Its messages, and replies that arrive later, go to Deleted Items"))
+                    .clicked()
+                {
+                    acts.push(Action::Run("mail.ignore", json!({})));
+                    ui.close();
+                }
+                // Clean Up: what a later reply quotes in full goes to Deleted Items.
+                ui.separator();
+                let tip = tl!("Messages quoted in full by a later reply go to Deleted Items");
+                if ui.add_enabled(enabled(s, "mail.cleanUp"), egui::Button::new(tl!("Clean up conversation"))).on_hover_text(tip).clicked() {
+                    acts.push(Action::Run("mail.cleanUp", json!({})));
+                    ui.close();
+                }
+                if ui.add_enabled(enabled(s, "folder.cleanUp"), egui::Button::new(tl!("Clean up folder"))).on_hover_text(tip).clicked() {
+                    acts.push(Action::Run("folder.cleanUp", json!({})));
+                    ui.close();
+                }
+            });
+        }
+        "mail.archive" => {
+            if widgets::tool_button(ui, Icon::Archive, "Archive", &t, enabled(s, "mail.archive")).on_hover_text(tl!("Archive (Backspace)")).clicked()
+            {
+                acts.push(Action::Run("mail.archive", json!({})));
             }
         }
-    });
-    widgets::group(ui, &t, "Find", true);
+        "mail.junk" => {
+            let in_junk = s.view_role() == Some(mailcraft_engine::model::FolderRole::Junk);
+            let (jid, jl) = if in_junk { ("mail.notJunk", "Not junk") } else { ("mail.junk", "Report junk") };
+            if widgets::tool_button(ui, Icon::Junk, jl, &t, enabled(s, jid)).clicked() {
+                acts.push(Action::Run(jid, json!({})));
+            }
+            // The Junk drop-down: the sender's lists, as Outlook's.
+            let r = widgets::split_arrow(ui, "Junk options", &t);
+            egui::Popup::menu(&r).show(|ui| junk_menu(ui, s, acts));
+        }
+        "mail.move" => {
+            if widgets::tool_button(ui, Icon::Move, "Move to", &t, enabled(s, "mail.move"))
+                .on_hover_text(tl!("Move to a folder (Ctrl+Shift+V)"))
+                .clicked()
+            {
+                acts.push(Action::Dialog(Dialog::move_to()));
+            }
+        }
+        "quickStep.list" => {
+            // Quick Steps: each done to the selection in one click (Ctrl+Shift+1…9).
+            let r = widgets::menu_tool_button(ui, Icon::Steps, "Quick steps", &t, true);
+            egui::Popup::menu(&r).show(|ui| quick_steps_menu(ui, s, acts));
+        }
+        "rules.list" => {
+            // Rules (issue #243: Home had no way to them): one made from the message, or all of them.
+            let r = widgets::menu_tool_button(ui, Icon::Rules, "Rules", &t, true);
+            egui::Popup::menu(&r).show(|ui| {
+                let sender = s.first_selected().map(|m| m.from.email.clone()).filter(|e| !e.is_empty());
+                if ui.add_enabled(sender.is_some(), egui::Button::new(tl!("Create rule…"))).clicked() {
+                    let account = s.first_selected().map(|m| m.key.account.as_str());
+                    acts.push(Action::Dialog(Dialog::rule_from(sender.as_deref().unwrap_or_default(), account)));
+                }
+                if ui.button(tl!("Manage rules")).clicked() {
+                    acts.push(Action::Dialog(Dialog::Rules));
+                }
+            });
+        }
+        "mail.reply" | "mail.replyAll" | "mail.forward" => {
+            let (icon, label, tip) = match id {
+                "mail.reply" => (Icon::Reply, "Reply", "Reply (Ctrl+R)"),
+                "mail.replyAll" => (Icon::ReplyAll, "Reply all", "Reply all (Ctrl+Shift+R)"),
+                _ => (Icon::Forward, "Forward", "Forward (Ctrl+F)"),
+            };
+            if widgets::tool_button(ui, icon, label, &t, enabled(s, id)).on_hover_text(tl!(tip)).clicked() {
+                acts.push(Action::Run(id, json!({})));
+            }
+        }
+        "mail.toggleRead" => {
+            let first_unread = s.first_selected().is_some_and(|m| !m.flags.seen);
+            let (ricon, rlabel) = if first_unread { (Icon::Read, "Mark read") } else { (Icon::Unread, "Mark unread") };
+            if widgets::tool_button(ui, ricon, rlabel, &t, enabled(s, "mail.toggleRead"))
+                .on_hover_text(tl!("Read / Unread (Ctrl+Q / Ctrl+U)"))
+                .clicked()
+            {
+                acts.push(Action::Run("mail.toggleRead", json!({})));
+            }
+            // Mark All as Read for the folder on view (issue #197), as Outlook's Folder tab has it.
+            let r = widgets::split_arrow(ui, "More ways to mark mail read", &t);
+            egui::Popup::menu(&r).show(|ui| {
+                let all = match &s.view {
+                    mailcraft_engine::View::Folder { account, folder } => {
+                        let name = s.folder(account, folder).map_or_else(|| folder.clone(), crate::i18n::folder);
+                        tf!("Mark all in {folder} as read", folder = name)
+                    }
+                    _ => tl!("Mark all shown as read").to_string(),
+                };
+                if ui.add_enabled(enabled(s, "mail.markAllRead"), egui::Button::new(all)).clicked() {
+                    acts.push(Action::Run("mail.markAllRead", json!({})));
+                    ui.close();
+                }
+            });
+        }
+        "mail.flag" => {
+            if widgets::tool_button(ui, Icon::Flag, "Flag", &t, enabled(s, "mail.flag")).on_hover_text(tl!("Flag / Unflag (Insert)")).clicked() {
+                acts.push(Action::Run("mail.flag", json!({})));
+            }
+            // Follow Up: when it's due, as Outlook's flag drop-down.
+            let r = widgets::split_arrow(ui, "Follow up", &t);
+            egui::Popup::menu(&r).show(|ui| organize::follow_up_menu(ui, s, &t, acts));
+        }
+        "mail.categorize" => {
+            let r = widgets::menu_tool_button(ui, Icon::Tag, "Categorize", &t, !s.selection.is_empty());
+            egui::Popup::menu(&r).show(|ui| organize::categorize_menu(ui, s, &t, acts));
+        }
+        "mail.pin" => {
+            let pinned = s.first_selected().is_some_and(|m| m.flags.pinned());
+            if widgets::tool_button(ui, Icon::Pin, if pinned { "Unpin" } else { "Pin" }, &t, !s.selection.is_empty()).clicked() {
+                acts.push(Action::Run("mail.pin", json!({"on": !pinned})));
+            }
+        }
+        "mail.snooze" => {
+            let r = widgets::menu_tool_button(ui, Icon::Clock, "Snooze", &t, !s.selection.is_empty());
+            egui::Popup::menu(&r).show(|ui| organize::snooze_menu(ui, s, &t, acts));
+        }
+        "list.filter" => {
+            // Show only some mail, as Outlook's Filter Email.
+            let r = widgets::menu_tool_button(ui, Icon::Funnel, "Filter", &t, true);
+            egui::Popup::menu(&r).show(|ui| {
+                for f in mailcraft_engine::ListFilter::EVERY {
+                    if ui.selectable_label(s.filter == f, tl!(f.label())).clicked() {
+                        acts.push(Action::Run("list.filter", json!({"value": f.code()})));
+                        ui.close();
+                    }
+                }
+            });
+        }
+        _ => return false,
+    }
+    true
 }
 
 /// Send / Receive: every folder, this one, the Outbox, its progress (`progress`: its window

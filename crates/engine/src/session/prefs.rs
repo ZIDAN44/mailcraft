@@ -188,6 +188,10 @@ pub struct Prefs {
     /// The single-line list's columns (issue #345): those hidden, and the widths dragged.
     #[serde(skip_serializing_if = "is_default_columns")]
     pub list_columns: ListColumns,
+    /// Each module's toolbar as the user made it (issue #380), by module (`mail`, `calendar`…):
+    /// its buttons' ids in order ([`crate::toolbar`]). A module without one has its own.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub toolbars: BTreeMap<String, Vec<String>>,
     /// The classic ribbon (issue #8): big icons over their labels, in named groups, instead of
     /// one row of small ones.
     pub classic_ribbon: bool,
@@ -525,6 +529,7 @@ impl Default for Prefs {
             category_tint: false,
             striped_list: false,
             list_columns: ListColumns::default(),
+            toolbars: BTreeMap::new(),
             classic_ribbon: false,
             ribbon_hidden: false,
             open_send_receive: false,

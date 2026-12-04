@@ -2400,3 +2400,21 @@ count	occurrences	次
 	{email} needs you to sign in again	{email} 需要重新登入
 	Previous message	上一封郵件
 	Next message	下一封郵件
+	Guests	來賓
+	Organizer	召集人
+	{answer}: {n}	{answer}：{n}
+	Couldn't download the update: {error}	無法下載更新：{error}
+	Calendar views	行事曆檢視
+	People views	連絡人檢視
+	Customize toolbar	自訂工具列
+	Customize toolbar…	自訂工具列…
+	Its own buttons, in their own order	原有按鈕，依原有順序
+	More buttons	更多按鈕
+	No buttons on this toolbar. Add one from those below.	此工具列上沒有按鈕。請從下方新增一個。
+	On the toolbar	工具列上
+	Reset toolbar	重設工具列
+	The buttons each module's Home tab shows, and their order	每個模組的「常用」索引標籤顯示的按鈕及其順序
+	The buttons on the Home tab, in their order. Changes show at once.	「常用」索引標籤上的按鈕及其順序。變更會立即顯示。
+	The toolbar has its own buttons again.	工具列已恢復原有按鈕。
+	Toolbar	工具列
+	“{name}” taken off the toolbar.	已從工具列移除「{name}」。

@@ -9,8 +9,8 @@
 //! line shows. The right-click menu moves, copies, edits or takes them out; a double-click puts
 //! one back into the text to edit. One that isn't an address is outlined in red. A box not being
 //! written in shows the chips that fit on a line, and how many more. A distribution group's chip
-//! (issue #321) has the people icon before its name, and Expand group in its menu, which puts
-//! its people in its place.
+//! (issue #321) has a + and the people icon before its name; the + and Expand group in its
+//! menu put its people in its place.
 //!
 //! A box of people of its own (a meeting's guests, issue #314) has its chips the same way, but
 //! for moving them to another box ([`apply_one`]).
@@ -164,13 +164,16 @@ fn arrow(i: &mut egui::InputState, key: egui::Key) -> Option<bool> {
 /// Room for the people icon before a group's name.
 const GROUP_ICON: f32 = 18.0;
 
+/// Room for a group's + before its people icon, which expands it in one click (issue #321).
+const EXPAND_W: f32 = 18.0;
+
 /// The label and width of an entry's chip, and the person in it (`None`: not an address); a
 /// group's chip (`group`) has its icon too.
 fn measured(ui: &Ui, t: &Tokens, entry: &str, group: bool) -> (String, Arc<egui::Galley>, f32, Option<mailcraft_engine::model::EmailAddress>) {
     let person = addr::parse_list(entry).ok().and_then(|list| list.into_iter().next());
     let label = person.as_ref().map_or_else(|| entry.to_string(), |p| p.display().to_string());
     let galley = ui.painter().layout_no_wrap(label.clone(), theme::regular(crate::sizes::BODY), t.text);
-    let icon = if group { GROUP_ICON } else { 0.0 };
+    let icon = if group { EXPAND_W + GROUP_ICON } else { 0.0 };
     let w = (galley.size().x + 32.0 + icon).clamp(48.0, CHIP_MAX);
     (label, galley, w, person)
 }
@@ -339,6 +342,13 @@ fn chip(ui: &mut Ui, t: &Tokens, c: &Chip<'_>, sel: &mut Selected, done: &mut Ve
     let x_rect = Rect::from_center_size(egui::pos2(rect.right() - 11.0, rect.center().y), vec2(16.0, 16.0));
     let x = ui.interact(x_rect, resp.id.with("remove"), Sense::click()).on_hover_text(tl!("Remove"));
     widgets::named(ui, &x, &format!("{}: {label}", tl!("Remove")), true, None);
+    // A group's +, at its start: its people in its place in one click, as Outlook's (issue #321).
+    let expand = group.map(|_| {
+        let r = Rect::from_center_size(egui::pos2(rect.left() + 9.0 + 7.0, rect.center().y), vec2(16.0, 16.0));
+        let e = ui.interact(r, resp.id.with("expand"), Sense::click()).on_hover_text(tl!("Expand group"));
+        widgets::named(ui, &e, &format!("{}: {label}", tl!("Expand group")), true, None);
+        e
+    });
     let is_selected = sel.chips.contains(&i);
     let said = in_group.as_ref().map_or_else(|| label.clone(), |g| format!("{label}, {g}"));
     widgets::named(ui, &resp, &said, true, Some(is_selected));
@@ -356,11 +366,15 @@ fn chip(ui: &mut Ui, t: &Tokens, c: &Chip<'_>, sel: &mut Selected, done: &mut Ve
         t.hover_row
     };
     p.rect(rect, (ROW_H - 8.0) / 2.0, fill, line, egui::StrokeKind::Inside);
-    // A group's people icon before its name, in the text's colour (issue #321).
-    let start = if group.is_some() {
-        let icon = Rect::from_center_size(egui::pos2(rect.left() + 9.0 + 7.0, rect.center().y), vec2(14.0, 14.0));
+    // A group's + and people icon before its name, in the text's colour (issue #321).
+    let start = if let Some(e) = &expand {
+        if e.hovered() {
+            p.rect_filled(e.rect, f32::from(crate::sizes::CONTROL_RADIUS), t.hover);
+        }
+        icons::paint(p, e.rect.shrink(2.0), Icon::Expand, t.text);
+        let icon = Rect::from_center_size(egui::pos2(rect.left() + 9.0 + EXPAND_W + 7.0, rect.center().y), vec2(14.0, 14.0));
         icons::paint(p, icon, Icon::People, t.text);
-        rect.left() + 9.0 + GROUP_ICON
+        rect.left() + 9.0 + EXPAND_W + GROUP_ICON
     } else {
         rect.left() + 9.0
     };
@@ -407,6 +421,9 @@ fn chip(ui: &mut Ui, t: &Tokens, c: &Chip<'_>, sel: &mut Selected, done: &mut Ve
     let group: Vec<usize> = if is_selected && sel.chips.len() > 1 { sel.chips.iter().copied().collect() } else { vec![i] };
     if x.clicked() {
         done.push(ChipDone::Remove(vec![i]));
+    }
+    if expand.as_ref().is_some_and(egui::Response::clicked) {
+        done.push(ChipDone::Expand(email_of(entry)));
     }
     if resp.double_clicked() {
         done.push(ChipDone::Edit(i));

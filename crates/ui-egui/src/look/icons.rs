@@ -126,6 +126,8 @@ pub enum Icon {
     Source,
     /// Two rows of squares (the classic ribbon's big buttons).
     Ribbon,
+    /// A plus in a small square, as a tree's (a group opened into its people, issue #321).
+    Expand,
 }
 
 struct Pen<'a> {
@@ -328,6 +330,11 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::Plus => {
             pen.line(&[(8.0, 2.5), (8.0, 13.5)]);
             pen.line(&[(2.5, 8.0), (13.5, 8.0)]);
+        }
+        Icon::Expand => {
+            pen.rect(2.0, 2.0, 14.0, 14.0);
+            pen.line(&[(8.0, 5.0), (8.0, 11.0)]);
+            pen.line(&[(5.0, 8.0), (11.0, 8.0)]);
         }
         Icon::ViewDay => {
             pen.rect(1.5, 2.5, 14.5, 13.5);

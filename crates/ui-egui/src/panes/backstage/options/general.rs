@@ -55,6 +55,12 @@ pub(super) fn general(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Act
             cmd: "view.classicRibbon",
         };
         switch_row(s, ui, &t, false, classic, acts);
+        // Issue #380: each module's toolbar made one's own (also from a right-click on the ribbon).
+        setting_by(s, "view.toolbar", ui, &t, false, tl!("Toolbar"), Some(tl!("The buttons each module's Home tab shows, and their order")), |ui| {
+            if ui.button(tl!("Customize toolbar…")).clicked() {
+                acts.push(Action::Dialog(Dialog::customize_toolbar(s.module)));
+            }
+        });
         // Windows, Linux and the BSDs: the top bar is the window's title bar (issue #22), or the
         // system's is kept.
         if cfg!(any(windows, all(unix, not(target_os = "macos")))) {

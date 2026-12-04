@@ -21,6 +21,10 @@ pub enum Action {
     CloseAnyway,
     /// Close, install the downloaded version, and open it.
     RestartToUpdate,
+    /// File › About's Download (issue #386): the newer version downloaded in place, as an
+    /// automatic update is, where this copy updates itself; else this page (its file or its
+    /// release page) opens.
+    UpdateNow(String),
     /// Closing, with the update asked about: installed as MailCraft closes (true), or kept for
     /// later (false).
     UpdateOnClose(bool),
@@ -323,6 +327,7 @@ impl MailApp {
             // Closing.
             Action::CloseAnyway => self.close_anyway(),
             Action::RestartToUpdate => self.restart_to_update(),
+            Action::UpdateNow(page) => self.update_now(page),
             Action::CompactOnClose(account) => self.compact_on_close(account),
             Action::UpdateOnClose(install) => self.update_on_close(install),
             // Commands, and what the window does itself.

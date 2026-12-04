@@ -33,7 +33,7 @@ pub(crate) use contact::picture_for_contact;
 pub use contact::{ContactForm, contact};
 pub use follow_up::{FollowUpForm, follow_up};
 use form::{CHOICE_W, FIELD_H, NOTES_MAX_H, area, field, footer_rule, form_header, form_header_photo, form_row, link_label, notes, title_field};
-pub use guests::NameAsk;
+pub use guests::{Guest, NameAsk};
 pub use meeting::{CancelForm, PassForm, Passing, ProposeForm, WaitingForm, cancel, pass, propose, waiting};
 pub use online_meeting::MeetingState;
 #[cfg(test)]
@@ -132,8 +132,8 @@ pub struct EventForm {
     pub privacy: mailcraft_engine::model::ical::Privacy,
     pub show_as: mailcraft_engine::model::ical::ShowAs,
     pub organizer: Option<String>,
-    /// (who, their answer, whom they handed their place to).
-    pub attendees: Vec<(String, String, String)>,
+    /// Its guests and their answers, as it was opened.
+    pub attendees: Vec<Guest>,
     /// The guests, as typed (`Name <address>, …`): editable on the user's own events.
     pub guests: String,
     /// Their box: the people suggested as a name is typed (issue #253).
@@ -255,7 +255,7 @@ impl EventForm {
             }
         }
         let guests: Vec<mailcraft_engine::model::EmailAddress> = guests.iter().map(|e| mailcraft_engine::model::EmailAddress::new("", e)).collect();
-        f.guests = mailcraft_engine::model::addr::format_list(&guests);
+        f.guests = mailcraft_engine::model::addr::format_field(&guests);
         f
     }
 
@@ -324,11 +324,20 @@ impl EventForm {
                 .iter()
                 .map(|a| {
                     let to = e.attendees.iter().find(|d| d.email.eq_ignore_ascii_case(&a.delegated_to)).filter(|d| !d.name.is_empty());
-                    (shown(a), a.partstat.clone(), to.map_or_else(|| a.delegated_to.clone(), shown))
+                    Guest {
+                        name: shown(a),
+                        email: a.email.clone(),
+                        answer: a.partstat.clone(),
+                        delegate: to.map_or_else(|| a.delegated_to.clone(), shown),
+                    }
                 })
                 .collect(),
             needs_reply: e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION"),
-            guests: e.attendees.iter().map(written).collect::<Vec<_>>().join(", "),
+            // A separator after the last, as after the others: each is a chip, none still being
+            // typed (issue #378).
+            guests: mailcraft_engine::model::addr::format_field(
+                &e.attendees.iter().map(|a| mailcraft_engine::model::EmailAddress::new(&a.name, &a.email)).collect::<Vec<_>>(),
+            ),
             rooms: e.attendees.iter().filter(|a| a.is_room()).map(|a| a.email.to_ascii_lowercase()).collect(),
             can_invite: e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase())),
             can_forward: e.organizer.as_ref().is_some_and(|o| !mine.contains(&o.email.to_ascii_lowercase()))
@@ -533,6 +542,11 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
             guests::scheduling(ui, s, t, f, acts);
         }
         showing::calendar_row(ui, s, t, f);
+    });
+    // Its guests by their answers, above the notes (issue #384): read, so not dimmed with the
+    // fields of a calendar that can't be changed.
+    guests::answers(ui, s, t, f);
+    ui.add_enabled_ui(!f.read_only, |ui| {
         if !f.reading_notes {
             // Tall notes scroll in their box: the dialog keeps its buttons on screen.
             egui::ScrollArea::vertical().id_salt("event-notes").max_height(NOTES_MAX_H).show(ui, |ui| {
@@ -567,12 +581,10 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
         ui.add_space(4.0);
         ui.label(RichText::new(tl!("Changes apply to this occurrence alone.")).color(t.faint).small());
     }
-    if let Some(o) = &f.organizer {
+    // With guests, the organizer heads their list above.
+    if let Some(o) = f.organizer.as_ref().filter(|_| f.attendees.is_empty()) {
         ui.add_space(4.0);
         ui.label(RichText::new(tf!("Organizer: {name}", name = o)).color(t.dim).small());
-    }
-    if !f.attendees.is_empty() {
-        ui.add(egui::Label::new(RichText::new(tf!("Attendees: {names}", names = guests::listed(&f.attendees))).color(t.dim).small()).wrap());
     }
     if f.needs_reply
         && let Some(uid) = &f.uid

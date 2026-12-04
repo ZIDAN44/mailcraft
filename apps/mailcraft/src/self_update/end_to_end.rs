@@ -151,6 +151,37 @@ fn a_release_build_updates_to_the_next_release_from_end_to_end() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Issue #386: with updates off, nothing is asked by itself; File › About's Download has the
+/// newer version downloaded and checked at once, ready to install as an automatic update is.
+#[test]
+fn download_by_hand_gets_the_update_ready_with_updates_off() {
+    let dir = scratch("by-hand");
+    let kind = if cfg!(windows) { Kind::Portable(dir.join("MailCraft").join("mailcraft.exe")) } else { Kind::Tarball(dir.join("MailCraft")) };
+    let name = format!("mailcraft-0.33.0{}", kind.suffix());
+    let file = b"the new MailCraft".to_vec();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://127.0.0.1:{}/", listener.local_addr().unwrap().port());
+    let list = format!("[{}]", release_json(&base, "v0.33.0", &name, &file, false));
+    let asked = serve(listener, vec![("/releases".to_string(), list.into_bytes()), (format!("/download/v0.33.0/{name}"), file.clone())]);
+    let data = dir.join("data-folder");
+    std::fs::create_dir_all(&data).unwrap();
+    let mut u = Updater::new(kind, data.clone(), mailcraft_net::updates::Feed::local(&base).unwrap(), "0.32.0".into(), true);
+    u.keys = &[];
+    u.follow_choice(mailcraft_engine::policy::Updates::Off);
+    let u = u.launch(None, Some(Duration::ZERO)).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(asked.lock().unwrap().is_empty(), "off: nothing asked by itself");
+    u.update_now();
+    wait_for("the download asked for", 60, || matches!(u.status(), Status::Ready { .. }));
+    assert_eq!(u.state(), UpdateState::Ready { version: "0.33.0".into(), asks: InstallAsks::Nothing });
+    assert_eq!(std::fs::read(data.join(DOWNLOADS).join(&name)).unwrap(), file, "downloaded and checked");
+    assert!(u.installs_on_close(), "installed as MailCraft closes, or with Restart now");
+    assert_eq!(u.take_failed(), None);
+    u.keep_for_later();
+    u.closing();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Base64, as minisign writes its keys and signatures.
 fn base64(bytes: &[u8]) -> String {
     const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

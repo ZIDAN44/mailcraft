@@ -269,9 +269,42 @@ fn chips_done_on_the_boxes() {
 /// Expand group puts its people in its place.
 #[test]
 fn a_groups_chip_is_expanded_from_its_menu() {
+    let (mut a, ctx) = group_in_to("chips-group");
+    let named = named(&ctx, &mut a, SIZE);
+    let chip = named.iter().find(|n| n.name().is_some_and(|x| x.starts_with("Everyone"))).expect("the group's chip");
+    assert_eq!(chip.name(), Some("Everyone, Group of 2 people"));
+    assert!(named.iter().any(|n| n.name() == Some("zoe@x.example")), "a person's chip says nothing more");
+    let at = chip.centre().expect("where it is");
+    click_at(&ctx, &mut a, at, egui::PointerButton::Secondary, Modifiers::NONE);
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    click_named(&ctx, &mut a, "Expand group");
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(to(&a), "Ana Lima <ana@contoso.example>; Ben Ode <ben@contoso.example>; zoe@x.example; ");
+}
+
+/// The comment on issue #321: a group's chip has a + at its start, left of its name, as
+/// Outlook's, which expands it in one click; a person's chip has none.
+#[test]
+fn a_groups_chip_is_expanded_by_its_plus() {
+    let (mut a, ctx) = group_in_to("chips-group-plus");
+    let named = named(&ctx, &mut a, SIZE);
+    let plus = named.iter().find(|n| n.name() == Some("Expand group: Everyone")).and_then(|n| n.rect).expect("the group's +");
+    assert!(!named.iter().any(|n| n.name() == Some("Expand group: zoe@x.example")), "a person's chip has none");
+    let name = in_boxes(&ctx, &mut a).into_iter().find(|d| d.text == "Everyone").map(|d| d.rect).expect("the group's name");
+    assert!(plus.right() <= name.left() && (plus.center().y - name.center().y).abs() <= 2.0, "left of its name: {plus:?} {name:?}");
+    click_at(&ctx, &mut a, plus.center(), egui::PointerButton::Primary, Modifiers::NONE);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(to(&a), "Ana Lima <ana@contoso.example>; Ben Ode <ben@contoso.example>; zoe@x.example; ");
+}
+
+/// A new message from an Exchange account, Everyone (a group of two, as its server said) and a
+/// person in To.
+fn group_in_to(name: &str) -> (MailApp, egui::Context) {
     use mailcraft_engine::model::Event as NetEvent;
     use mailcraft_engine::model::pim::GroupMember;
-    let (mut a, _) = app("chips-group");
+    let (mut a, _) = app(name);
     a.session.prefs.new_mail_window = false;
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
@@ -289,18 +322,7 @@ fn a_groups_chip_is_expanded_from_its_menu() {
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);
     }
-    let named = named(&ctx, &mut a, SIZE);
-    let chip = named.iter().find(|n| n.name().is_some_and(|x| x.starts_with("Everyone"))).expect("the group's chip");
-    assert_eq!(chip.name(), Some("Everyone, Group of 2 people"));
-    assert!(named.iter().any(|n| n.name() == Some("zoe@x.example")), "a person's chip says nothing more");
-    let at = chip.centre().expect("where it is");
-    click_at(&ctx, &mut a, at, egui::PointerButton::Secondary, Modifiers::NONE);
-    for _ in 0..2 {
-        frame(&ctx, &mut a, vec![]);
-    }
-    click_named(&ctx, &mut a, "Expand group");
-    frame(&ctx, &mut a, vec![]);
-    assert_eq!(to(&a), "Ana Lima <ana@contoso.example>; Ben Ode <ben@contoso.example>; zoe@x.example; ");
+    (a, ctx)
 }
 
 /// The event form open, its guests `guests`.
@@ -370,4 +392,103 @@ fn a_meetings_guests_are_chips() {
     let chips: Vec<egui::Rect> = (1..=9).filter_map(|n| drawn.iter().find(|d| d.text == format!("Guest Number {n}")).map(|d| d.rect)).collect();
     assert_eq!(chips.len(), 9, "each a chip, none folded away while typed in");
     assert!(chips.last().zip(chips.first()).is_some_and(|(l, f)| l.top() > f.bottom()), "on more than one line: {chips:?}");
+}
+
+/// Nothing is left being typed after the guests: the last is a chip as the others are.
+fn all_chips(guests: &str) -> bool {
+    let (list, at) = mailcraft_engine::model::addr::split_entries(guests);
+    !list.is_empty() && guests.get(at..).is_some_and(|rest| rest.trim().is_empty())
+}
+
+/// Issue #378: a saved meeting opened again showed its last guest as text, `Name <address>` on a
+/// line of its own, after the others' chips: the form was filled with no separator after the
+/// last, so it read as still being typed. Every way the form is filled with people (a meeting
+/// opened, the Schedule view's, Reply with meeting, the address book's OK) makes each a chip.
+#[test]
+fn a_reopened_meetings_last_guest_is_a_chip() {
+    let (mut a, _) = app("guest-chips-reopened");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let made = a.session.run(
+        "event.create",
+        &json!({"summary": "Stand-up", "start": "2026-10-20T10:00", "end": "2026-10-20T10:30",
+            "attendees": "Zoe Park <zoe@studio.example>, \"Lee, Ann\" <ann@x.example>, Kim Bo <kim@x.example>"}),
+    );
+    assert!(made.is_ok(), "{made:?}");
+    let e = a.session.agenda(NOW, NOW + 60 * 86_400).into_iter().find(|i| i.summary == "Stand-up").expect("made");
+    a.ui.dialog = Dialog::open_event(&a.session, &e.uid, e.occurrence);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(all_chips(guests_of(&mut a)), "{}", guests_of(&mut a));
+    // Typed in, the box shows them all (not folded to a line with how many more).
+    click_named(&ctx, &mut a, "Invite");
+    frame(&ctx, &mut a, vec![]);
+    let drawn = drawn_text(&ctx, &mut a, SIZE);
+    let label = drawn.iter().find(|d| d.text == "Invite").map(|d| d.rect).expect("the Invite row");
+    let at = |what: &str| drawn.iter().find(|d| d.text == what && d.rect.left() > label.right() && d.rect.bottom() > label.top()).map(|d| d.rect);
+    assert!(
+        at("Kim Bo").is_some() && at("Kim Bo <kim@x.example>").is_none(),
+        "the last by name, not written out: {:?}",
+        drawn.iter().filter(|d| d.text.contains("Kim") || d.text == "Invite").map(|d| (&d.text, d.rect)).collect::<Vec<_>>()
+    );
+    let named = named(&ctx, &mut a, SIZE);
+    for who in ["Zoe Park", "Lee, Ann", "Kim Bo"] {
+        assert!(named.iter().any(|n| n.name() == Some(&format!("Remove: {who}"))), "{who}: a chip with its ×");
+    }
+    // Saved again as it is: the same three guests.
+    let params = match &a.ui.dialog {
+        Some(Dialog::Event(f)) => f.params(),
+        _ => panic!("not the event form"),
+    };
+    let sent = params["attendees"].as_str().unwrap_or_default();
+    assert_eq!(mailcraft_engine::model::addr::parse_list(sent).map(|l| l.len()), Ok(3), "{sent}");
+
+    // The address book's OK: what it had, each a chip.
+    click_named(&ctx, &mut a, "Invite…");
+    let Some(Dialog::SelectNames(names)) = a.ui.dialog.as_mut() else { panic!("{:?}", a.ui.dialog) };
+    names.to = format!("{}; ana@soundlab.example", names.to);
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    click_named(&ctx, &mut a, "OK");
+    frame(&ctx, &mut a, vec![]);
+    assert!(all_chips(guests_of(&mut a)) && guests_of(&mut a).contains("ana@soundlab.example"), "{}", guests_of(&mut a));
+
+    // The Schedule view's meeting, and Reply with meeting.
+    let f = crate::pim_dialogs::EventForm::between(&a.session, (NOW, NOW + 3600), None, &["ana@soundlab.example".to_string()]);
+    assert!(all_chips(&f.guests), "{}", f.guests);
+    let k = a.session.list.first().map(|m| m.key.clone()).expect("a message");
+    a.run("list.open", json!({"key": k.to_id()}));
+    let parsed = a.session.reading.as_ref().and_then(|r| r.parsed.clone()).expect("read");
+    let Dialog::Event(f) = Dialog::meeting_from(&a.session, &parsed) else { panic!("not the event form") };
+    assert!(all_chips(&f.guests), "{}", f.guests);
+}
+
+/// The line under To runs under its whole field, chips and all, as Subject's does: from where
+/// its first chip starts to where Subject's line ends (issue #379: it started after the chips).
+#[test]
+fn the_line_under_to_runs_under_its_chips() {
+    let (mut a, ctx) = writing_to("chips-underline", "Zoe Park <zoe@studio.example>; ");
+    let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
+    let texts = crate::tests::texts_in(&out.shapes);
+    // The chip right of To's label (the list, left of it, has a Zoe Park of its own).
+    let label = texts.iter().find(|d| d.text == "To").map(|d| d.rect).expect("To's label");
+    let chip = texts.iter().find(|d| d.text == "Zoe Park" && d.rect.left() > label.right()).map(|d| d.rect).expect("the chip");
+    let subject = texts.iter().find(|d| d.text == "Add a subject").map(|d| d.rect).expect("Subject's box");
+    let lines: Vec<(f32, f32, f32)> = out
+        .shapes
+        .iter()
+        .filter_map(|s| match &s.shape {
+            egui::Shape::LineSegment { points: [p, q], .. } if (p.y - q.y).abs() < 0.5 => Some((p.y, p.x.min(q.x), p.x.max(q.x))),
+            _ => None,
+        })
+        .collect();
+    let under = |r: egui::Rect| {
+        lines.iter().copied().filter(|(y, ..)| *y > r.bottom() && *y < r.bottom() + 12.0).max_by(|a, b| (a.2 - a.1).total_cmp(&(b.2 - b.1)))
+    };
+    let to_line = under(chip).expect("a line under the To row");
+    let subject_line = under(subject).expect("a line under Subject");
+    assert!(to_line.1 <= chip.left() && to_line.2 >= chip.right(), "under the chip {chip:?}: {to_line:?}");
+    assert!((to_line.2 - subject_line.2).abs() <= 1.0, "ends where Subject's does: {to_line:?} {subject_line:?}");
 }

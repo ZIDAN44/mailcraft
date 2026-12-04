@@ -260,13 +260,15 @@ fn check_names_lists_people_from_the_right_in_hebrew() {
 }
 
 /// The notes run from the right in Hebrew, as the window does: the first at the right, the next
-/// left of it, their count at the left over them (they ran from the left, as in English).
+/// left of it, their count at the left over them (they ran from the left, as in English), with
+/// the folder pane minimized (open, it says the count).
 #[test]
 fn the_notes_run_from_the_right_in_hebrew() {
     for (lang, rtl) in [("en", false), ("he", true)] {
         let (mut a, _) = app(&format!("rtl-notes-{lang}"));
         a.ui.language = lang.into();
         a.run("view.module", json!({"name": "notes"}));
+        a.run("view.folderPane", json!({"minimized": true}));
         let ctx = egui::Context::default();
         let size = egui::vec2(1280.0, 800.0);
         for _ in 0..4 {

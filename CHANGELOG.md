@@ -17,10 +17,15 @@ on GitHub.
 - **Print preview** in a message's ⋯ menu, and in its window's: the message as it prints, opened in your PDF viewer to look over and print from there, as **Print** did before it went to the system's print dialog, which shows no pages (#323).
 - MailCraft opens on a Mac whose graphics have no Metal (such as one from before 2012 under OpenCore Legacy Patcher): its window is drawn with OpenGL there. `MAILCRAFT_RENDERER=gl` draws with OpenGL on any Mac (#373).
 - A message's window goes on to the next message in the list, or back to the one before, with the arrows in its toolbar or **Ctrl+.** and **Ctrl+,**, as Outlook's does, staying where it is and as big (#391).
+- A distribution group's chip in **To**, **Cc** or **Bcc** has a **+** before its name, as in Outlook: a click puts the group's people in its place, as **Expand group** in its right-click menu does (#321).
+- **Customize toolbar**, from a right-click on the ribbon or **File › Options › General**: each module's Home tab has the buttons you choose, in your order. Take a button off (with Undo), add one from those the module can have (another module's **New**, **Send / Receive**, **Mark all as read**…), drag one to its place (or move it up or down), or **Reset toolbar** for its own again. A narrow window fits them as before, and they're kept with your settings (#380).
 
 ### Changed
 
 - An event, a task, a contact or a person's card opens in a window of its own, as a message does: move it anywhere on the screen and size it, and the next one of its kind opens where the last was. The main window waits behind it, as behind a dialog; a click there brings the window forward (#370).
+- A meeting's form lists its guests above its notes, by their answers: the organizer first, then accepted, tentative, declined and no answer yet, each with how many, and each guest with their photo or initials. They were a line of text under the notes (#384).
+- Notes has the folder pane as the other modules do, saying how many notes there are, so the modules' buttons stay in their row at its foot rather than moving to a strip on the left; minimize the pane for the strip in every module (#387).
+- **Download** in **File › About** updates MailCraft in place, as an automatic update does, with **Update MailCraft by itself** off too: the new version downloads, is checked and offers **Restart to update**, its progress shown there. The setting decides only whether MailCraft looks and downloads by itself. A copy that can't update itself still opens the release's page (#386).
 
 - **Shared mailboxes on a Microsoft 365 account**, as on an Exchange one: **Add shared mailbox…** adds one (in the account's right-click menu and **File › Info › Account settings › Shared mailboxes**), its folders follow the account's as a mailbox of its own, its mail is read there and a reply or new mail with its address goes out of it. Adding the first one signs in again, once, for the permissions of other people's mailboxes (`Mail.ReadWrite.Shared`, `Mail.Send.Shared`).
 
@@ -31,6 +36,19 @@ on GitHub.
 - On a Linux desktop drawn through X11, such as Linux Mint's Cinnamon, text is no longer larger than the desktop's: its text scaling factor was applied twice since 0.44 (#287).
 - "… needs its password" is said in the window's language, not in English (#260).
 - A message's window opens at the size the last one was made, and stays so: it went back to its first size as it opened (#390). So do a message being written, a message's source and an event, task or contact in its own window.
+- In the calendar's Day, Work week and Week, a click on a free half hour makes an event of that half hour, the one lit up, as a drag over it does: it made one an hour long (#381).
+- In the Schedule view, a meeting of your own whose first word is too long for its box shows as much of that word as fits, with "…", when that's three letters at least (*Синхр…*): since 0.44 it was a plain block, and a day of Russian titles was mostly blank. A colleague's time taken is still a plain block where no whole word fits (#382).
+- In the Schedule view, only events that overlap share their row's height: one overlap made every event of the row half as tall, too low for its title (#383).
+- A message laid out in columns shows its lines outside its body too, such as the details of a request (its link, author, due date, subject) a help desk puts before the description it was sent: they were left out (#389).
+- A table of values inside another table, such as a help desk's in the column of its notice, keeps its columns in a pane too narrow for its words, scrolled sideways: it went one cell to a line, each as wide as the table (#389).
+- A meeting opened again shows every guest in **Invite** as a chip: the last was text, its name and address, on a line of its own; so too after the address book's **OK**, a meeting made from the Schedule view and **Reply with meeting** (#378).
+- **Esc** closes a message being written, as closing its window does: at once with nothing written, else asking whether to save it. In the main window it does so while the keyboard is in the message. With people suggested under To, Cc or Bcc, Esc puts them away first and the box keeps the keyboard (#377).
+- The line under **To**, **Cc** and **Bcc** runs under the whole field, people's chips included, as **Subject**'s does: it started after the last chip (#379).
+- In Russian and other languages with long words, a message's **Send** holds its icon and word, its labels' column is as wide as its longest label (**Bcc**'s ran into its field), and the question for an occurrence of a repeating event shows **Open the series** whole, with **Cancel** beside it rather than over it (#376).
+- On an on-premises Exchange account, an appointment made or changed elsewhere (in Outlook on the web, on a phone) shows in the calendar as soon as new mail would, within half a minute: it waited for the next full sync, ten minutes and more (#388). So do contacts, tasks and notes.
+- On an on-premises Exchange account, a change to an appointment's notes or **Show as** is no longer refused with "Set action is invalid for property" on a meeting someone else organised: its time zone was sent with it, though its time hadn't changed (#312). A change Exchange still refuses is said each time; a second one to the same appointment was lost with nothing said.
+- On an on-premises Exchange account, an invitation accepted in MailCraft goes to **Deleted Items** (or the folder chosen) as **After answering a meeting invitation** says, once Exchange has the answer, though it refused another field of the change: it stayed in the Inbox (#385).
+- On Windows, **Restart to update** in a portable copy installs the new version when Windows holds MailCraft's program a moment after it has closed (as it can while it looks the file over): the copy is tried again for half a minute. It was tried once, and the old version reopened.
 
 ## 0.44.0 - 2026-12-02
 

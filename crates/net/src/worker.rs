@@ -525,6 +525,9 @@ struct Worker {
     watch_refused: Option<Instant>,
     /// When that subscription was last asked what changed (or made).
     asked: Option<Instant>,
+    /// It said the calendars or contacts changed since their last pass began (issue #388): one
+    /// is due.
+    pim_changed: bool,
     /// Exchange: colleagues whose calendars were found shared for their free/busy time alone, by
     /// address, and when (issue #208: asked again at every pass, a second each).
     times_alone: HashMap<String, Instant>,
@@ -672,6 +675,7 @@ impl Worker {
             ews_watch: None,
             watch_refused: None,
             asked: None,
+            pim_changed: false,
             times_alone: HashMap::new(),
             in_pim: false,
             search,
@@ -782,6 +786,11 @@ impl Worker {
                     continue;
                 }
                 self.sync_all(&rx);
+                continue;
+            }
+            // Exchange said its calendar changed (issue #388): read now, not at the full sync.
+            if std::mem::take(&mut self.pim_changed) {
+                self.sync_dav(Some(&rx));
                 continue;
             }
             self.wait_for_mail(&rx);

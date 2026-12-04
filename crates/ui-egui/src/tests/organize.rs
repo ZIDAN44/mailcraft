@@ -1,4 +1,4 @@
-//! UI tests: rules, junk lists, Search Folders and Quick Steps.
+//! UI tests: rules, junk lists, Search Folders, Quick Steps and the toolbar.
 
 use super::*;
 
@@ -9,6 +9,7 @@ mod row_buttons;
 mod rules_list;
 mod sent_rules;
 mod server_rules;
+mod toolbar;
 
 #[test]
 fn organising_renders_and_rules_save() {

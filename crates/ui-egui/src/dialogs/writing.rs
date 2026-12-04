@@ -587,7 +587,10 @@ pub(super) fn select_names(ui: &mut Ui, f: &mut NamesForm, t: &Tokens, acts: &mu
             // closes it.
             NamesFor::Guests => {
                 if let Some(e) = f.event.as_mut() {
-                    e.guests = f.to.trim().to_string();
+                    // A separator after the last: a chip as the others, not text still being
+                    // typed (issue #378).
+                    let to = f.to.trim().trim_end_matches([';', ',']).trim_end();
+                    e.guests = if to.is_empty() { String::new() } else { format!("{to}; ") };
                 }
                 return false;
             }

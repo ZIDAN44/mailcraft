@@ -153,7 +153,7 @@ impl Dialog {
                 guests.push(a.clone());
             }
         }
-        f.guests = mailcraft_engine::model::addr::format_list(&guests);
+        f.guests = mailcraft_engine::model::addr::format_field(&guests);
         f.description = p.text.chars().take(4000).collect();
         Dialog::Event(Box::new(f))
     }
@@ -246,6 +246,11 @@ impl Dialog {
     /// Everything with the person at `email` (issue #178).
     pub fn person(s: &mut Session, email: &str) -> Dialog {
         Dialog::Person(Box::new(PersonForm::new(s, email)))
+    }
+
+    /// Customize toolbar, on `module`'s (issue #380).
+    pub fn customize_toolbar(module: mailcraft_engine::Module) -> Dialog {
+        Dialog::Toolbar(Box::new(ToolbarForm { module }))
     }
 
     pub fn new_contact() -> Dialog {

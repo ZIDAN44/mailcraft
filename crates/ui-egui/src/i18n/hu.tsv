@@ -2392,3 +2392,21 @@ count	occurrences	előfordulás
 	{email} needs you to sign in again	{email}: újra be kell jelentkezni
 	Previous message	Előző üzenet
 	Next message	Következő üzenet
+	Guests	Vendégek
+	Organizer	Szervező
+	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Nem sikerült letölteni a frissítést: {error}
+	Calendar views	Naptárnézetek
+	People views	Személynézetek
+	Customize toolbar	Eszköztár testreszabása
+	Customize toolbar…	Eszköztár testreszabása…
+	Its own buttons, in their own order	A saját gombjai, a saját sorrendjükben
+	More buttons	További gombok
+	No buttons on this toolbar. Add one from those below.	Ezen az eszköztáron nincs gomb. Adjon hozzá egyet az alábbiak közül.
+	On the toolbar	Az eszköztáron
+	Reset toolbar	Eszköztár visszaállítása
+	The buttons each module's Home tab shows, and their order	Az egyes modulok Kezdőlap lapján látható gombok és sorrendjük
+	The buttons on the Home tab, in their order. Changes show at once.	A Kezdőlap lap gombjai, sorrendben. A módosítások azonnal megjelennek.
+	The toolbar has its own buttons again.	Az eszköztáron ismét a saját gombjai vannak.
+	Toolbar	Eszköztár
+	“{name}” taken off the toolbar.	„{name}” eltávolítva az eszköztárról.

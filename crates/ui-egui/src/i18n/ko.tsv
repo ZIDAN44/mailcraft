@@ -2391,3 +2391,21 @@ count	occurrences	회
 	{email} needs you to sign in again	{email}에 다시 로그인하세요
 	Previous message	이전 메시지
 	Next message	다음 메시지
+	Guests	참석자
+	Organizer	주최자
+	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	업데이트를 다운로드할 수 없습니다: {error}
+	Calendar views	일정 보기
+	People views	사람 보기
+	Customize toolbar	도구 모음 사용자 지정
+	Customize toolbar…	도구 모음 사용자 지정…
+	Its own buttons, in their own order	기본 단추를 기본 순서로
+	More buttons	기타 단추
+	No buttons on this toolbar. Add one from those below.	이 도구 모음에 단추가 없습니다. 아래에서 하나를 추가하세요.
+	On the toolbar	도구 모음에 있음
+	Reset toolbar	도구 모음 초기화
+	The buttons each module's Home tab shows, and their order	각 모듈의 홈 탭에 표시되는 단추와 그 순서
+	The buttons on the Home tab, in their order. Changes show at once.	홈 탭의 단추와 그 순서입니다. 변경 내용은 바로 표시됩니다.
+	The toolbar has its own buttons again.	도구 모음을 기본 단추로 되돌렸습니다.
+	Toolbar	도구 모음
+	“{name}” taken off the toolbar.	"{name}"을(를) 도구 모음에서 제거했습니다.

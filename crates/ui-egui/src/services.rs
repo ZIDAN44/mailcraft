@@ -214,6 +214,16 @@ pub trait Services: Sendable {
     }
     /// Leave the waiting version for later: not installed as MailCraft closes this time.
     fn keep_update_for_later(&mut self) {}
+    /// File › About's Download (issue #386): the newest version downloaded now, checked and
+    /// offered with Restart now, as an automatic update is, whatever the setting says. False
+    /// where this copy can't update itself (the default): the release's page opens instead.
+    fn update_now(&mut self) -> bool {
+        false
+    }
+    /// Why the version asked for with [`Services::update_now`] couldn't be had, once.
+    fn update_failed(&mut self) -> Option<String> {
+        None
+    }
     /// Show a desktop notification (new mail). The default does nothing.
     fn notify(&mut self, _title: &str, _body: &str) {}
     /// [`Services::notify`] for new mail: clicked, MailCraft comes forward and shows `opens`

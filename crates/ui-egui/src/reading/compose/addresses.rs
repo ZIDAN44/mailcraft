@@ -6,9 +6,18 @@ use crate::dialogs::Recipients;
 use crate::look::people_box;
 
 /// Send, beside From, To, Cc and Bcc (when shown); then Replies to (when shown), who can read it
-/// encrypted, and the subject. `focus_to`: a new message starts in To.
-pub(super) fn address_rows(ui: &mut Ui, st: &mut UiState, c: &mut mailcraft_engine::Compose, f: &Form, focus_to: bool, acts: &mut Vec<Action>) {
+/// encrypted, and the subject. `focus_to`: a new message starts in To. Whether the boxes of
+/// people take Esc next (people suggested, chips selected), not the message.
+pub(super) fn address_rows(
+    ui: &mut Ui,
+    st: &mut UiState,
+    c: &mut mailcraft_engine::Compose,
+    f: &Form,
+    focus_to: bool,
+    acts: &mut Vec<Action>,
+) -> bool {
     let t = st.tokens;
+    let mut held = false;
     // Send beside the address rows (From, To, Cc and Bcc when shown), at their top.
     ui.horizontal_top(|ui| {
         if send_button(ui, &t, c.sending, f.blocked_text.as_deref()).clicked() {
@@ -62,28 +71,31 @@ pub(super) fn address_rows(ui: &mut Ui, st: &mut UiState, c: &mut mailcraft_engi
                 }
             }
             if changed {
-                for edit_id in boxes {
-                    recipients::let_go(ui.ctx(), edit_id);
+                for edit_id in &boxes {
+                    recipients::let_go(ui.ctx(), *edit_id);
                 }
             }
+            held = boxes.iter().any(|edit_id| !recipients::selected(ui.ctx(), *edit_id, usize::MAX).chips.is_empty());
         });
     });
+    held |= st.suggest_field.is_some() && !f.suggestions.is_empty();
     if c.show_reply_to || !c.reply_to.is_empty() {
         ui.horizontal(|ui| {
-            ui.add_space(PAST_SEND);
+            ui.add_space(past_send(ui));
             crate::bidi::vertical(ui, |ui| field(ui, &t, "Replies to", &mut c.reply_to, "Where replies go instead of to you", true, false));
         });
     }
     if let Some(r) = f.reach.as_ref().filter(|r| !matches!(r, mailcraft_engine::Reach::NotSetUp | mailcraft_engine::Reach::NoOne)) {
         ui.horizontal(|ui| {
-            ui.add_space(PAST_SEND + LABEL_W);
+            ui.add_space(past_send(ui) + label_w(ui));
             security::encryption_line(ui, &t, r, c.encrypt);
         });
     }
     ui.horizontal(|ui| {
-        ui.add_space(PAST_SEND);
+        ui.add_space(past_send(ui));
         crate::bidi::vertical(ui, |ui| field(ui, &t, "Subject", &mut c.subject, "Add a subject", false, false));
     });
+    held
 }
 
 /// From's choices: the accounts that can send (and the one it's from, whatever it is), each with
@@ -179,11 +191,20 @@ fn suggested(s: &mut Session, st: &mut UiState, text: String) -> Vec<Contact> {
 
 /// A field box drawn the way Outlook's are: no frame, a line under it (the accent while typing).
 fn underlined(ui: &mut Ui, t: &Tokens, edit: egui::TextEdit<'_>) -> egui::Response {
-    let r = ui.add_sized(vec2(ui.available_width(), ROW_H - 4.0), edit.frame(egui::Frame::NONE));
-    let y = r.rect.bottom();
-    let color = if r.has_focus() { t.accent } else { t.border };
-    ui.painter().line_segment([egui::pos2(r.rect.left(), y), egui::pos2(r.rect.right(), y)], egui::Stroke::new(1.0, color));
+    let r = unframed(ui, edit);
+    underline(ui, t, r.rect.x_range(), r.rect.bottom(), r.has_focus());
     r
+}
+
+/// A field box with no frame, its line drawn by the caller ([`underline`]).
+fn unframed(ui: &mut Ui, edit: egui::TextEdit<'_>) -> egui::Response {
+    ui.add_sized(vec2(ui.available_width(), ROW_H - 4.0), edit.frame(egui::Frame::NONE))
+}
+
+/// The line under a field, across `x` at `y`: the accent while it's typed in.
+fn underline(ui: &Ui, t: &Tokens, x: egui::Rangef, y: f32, typing: bool) {
+    let color = if typing { t.accent } else { t.border };
+    ui.painter().hline(x, y, egui::Stroke::new(1.0, color));
 }
 
 /// A small framed button naming a field (To, Cc…), as in Outlook's message window.
@@ -196,7 +217,7 @@ fn label_button(ui: &mut Ui, t: &Tokens, label: &str, enabled: bool) -> egui::Re
 /// when it opens a menu. (A framed button with its words centred, Outlook 2010's, set To and Cc
 /// apart from Subject beside them.)
 fn label_button_menu(ui: &mut Ui, t: &Tokens, label: &str, enabled: bool, menu: bool) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(LABEL_W - 8.0, ROW_H - 4.0), if enabled { Sense::click() } else { Sense::hover() });
+    let (rect, resp) = ui.allocate_exact_size(vec2(label_w(ui) - 8.0, ROW_H - 4.0), if enabled { Sense::click() } else { Sense::hover() });
     crate::widgets::named(ui, &resp, tl!(label), enabled, None);
     let hovered = resp.hovered() && enabled;
     let color = if hovered { t.text } else { t.dim };
@@ -221,7 +242,7 @@ fn label_button_menu(ui: &mut Ui, t: &Tokens, label: &str, enabled: bool, menu: 
 /// white tile, quieter than New mail, it was). `blocked`: why the message can't go from its
 /// account; it's drawn off, and a click says why.
 fn send_button(ui: &mut Ui, t: &Tokens, sending: bool, blocked: Option<&str>) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(SEND_W, crate::sizes::CONTROL_H), if sending { Sense::hover() } else { Sense::click() });
+    let (rect, resp) = ui.allocate_exact_size(vec2(send_w(ui), crate::sizes::CONTROL_H), if sending { Sense::hover() } else { Sense::click() });
     let on = !sending && blocked.is_none();
     crate::widgets::named(ui, &resp, if sending { tl!("Sending…") } else { tl!("Send") }, on, None);
     let fill = match (on, resp.hovered()) {
@@ -234,9 +255,9 @@ fn send_button(ui: &mut Ui, t: &Tokens, sending: bool, blocked: Option<&str>) ->
     let label = if sending { tl!("Sending…") } else { tl!("Send") };
     let galley = ui.painter().layout_no_wrap(label.to_string(), theme::semibold(crate::sizes::BODY), ink);
     let m = crate::bidi::Mirror::new(rect);
-    let start = rect.center().x - (galley.size().x + 22.0) / 2.0;
+    let start = rect.center().x - (galley.size().x + SEND_ICON) / 2.0;
     icons::paint(ui.painter(), m.rect(egui::Rect::from_min_size(egui::pos2(start, rect.center().y - 8.0), vec2(16.0, 16.0))), Icon::Send, ink);
-    ui.painter().galley(egui::pos2(m.start(start + 22.0, galley.size().x), rect.center().y - galley.size().y / 2.0), galley, ink);
+    ui.painter().galley(egui::pos2(m.start(start + SEND_ICON, galley.size().x), rect.center().y - galley.size().y / 2.0), galley, ink);
     match blocked {
         Some(why) => resp.on_hover_text(why),
         None => resp.on_hover_text(tl!("Send (Ctrl+Enter)")),
@@ -245,9 +266,12 @@ fn send_button(ui: &mut Ui, t: &Tokens, sending: bool, blocked: Option<&str>) ->
 
 fn field(ui: &mut Ui, t: &Tokens, label: &str, value: &mut String, hint: &str, check_addresses: bool, focus: bool) {
     ui.horizontal(|ui| {
-        // At the start of its column, as To's and Cc's are (centred, it started 8 points off).
+        // At the start of its column, as To's and Cc's are (centred, it started 8 points off); the
+        // column as wide as theirs, so its box starts where theirs do (issue #376).
+        let w = label_w(ui);
         let l = ui
-            .allocate_ui_with_layout(vec2(LABEL_W, ROW_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+            .allocate_ui_with_layout(vec2(w, ROW_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+                ui.set_min_width(w);
                 ui.label(RichText::new(tl!(label)).color(t.dim).size(crate::sizes::BODY))
             })
             .inner;
@@ -308,9 +332,15 @@ fn recipient_field(
             let typing_state = people_box::Typing { index: &mut st.suggest_index, dismissed: &mut st.suggest_dismissed, refocus };
             let shown = if showing { suggestions } else { &[] };
             let hint = if list.is_empty() { tl!(hint) } else { "" };
+            // The field's whole width, chips and all, from after its label.
+            let across = ui.available_rect_before_wrap().x_range();
             let (typed, mut done) = recipients::chips_and_typing(ui, &t, (Some(field), groups), value, edit_id, |ui| {
-                people_box::edit(ui, &t, edit_id, &mut typing, shown, typing_state, |ui, e| underlined(ui, &t, e.hint_text(hint)))
+                people_box::edit(ui, &t, edit_id, &mut typing, shown, typing_state, |ui, e| unframed(ui, e.hint_text(hint)))
             });
+            // Its line under all of it, as Subject's: under the text box alone, it started after
+            // the chips (issue #379).
+            let r = &typed.response;
+            underline(ui, &t, across, r.rect.bottom(), r.has_focus());
             done.extend(keyed);
             if typing != before {
                 *value = format!("{}{typing}", value.get(..at).unwrap_or_default());
@@ -346,7 +376,7 @@ fn address_check(ui: &mut Ui, t: &Tokens, value: &str, check_addresses: bool) {
         && let Err(bad) = addr::parse_list(value)
     {
         ui.horizontal(|ui| {
-            ui.add_space(LABEL_W);
+            ui.add_space(label_w(ui));
             ui.label(RichText::new(tf!("Not an email address: {address}", address = bad)).color(t.danger).small());
         });
     }

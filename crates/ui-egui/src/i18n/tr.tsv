@@ -2392,3 +2392,21 @@ count	occurrences	kez
 	{email} needs you to sign in again	{email}: yeniden oturum açın
 	Previous message	Önceki ileti
 	Next message	Sonraki ileti
+	Guests	Konuklar
+	Organizer	Düzenleyen
+	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Güncelleme indirilemedi: {error}
+	Calendar views	Takvim görünümleri
+	People views	Kişi görünümleri
+	Customize toolbar	Araç çubuğunu özelleştir
+	Customize toolbar…	Araç çubuğunu özelleştir…
+	Its own buttons, in their own order	Kendi düğmeleri, kendi sıralarında
+	More buttons	Diğer düğmeler
+	No buttons on this toolbar. Add one from those below.	Bu araç çubuğunda düğme yok. Aşağıdakilerden birini ekleyin.
+	On the toolbar	Araç çubuğunda
+	Reset toolbar	Araç çubuğunu sıfırla
+	The buttons each module's Home tab shows, and their order	Her modülün Giriş sekmesinde gösterilen düğmeler ve sıraları
+	The buttons on the Home tab, in their order. Changes show at once.	Giriş sekmesindeki düğmeler, sıralarıyla. Değişiklikler hemen görünür.
+	The toolbar has its own buttons again.	Araç çubuğu yeniden kendi düğmelerine döndü.
+	Toolbar	Araç çubuğu
+	“{name}” taken off the toolbar.	“{name}” araç çubuğundan kaldırıldı.

@@ -36,11 +36,15 @@ impl Data {
         self.balance_turn
     }
 
-    /// What every mail folder holds now.
+    /// What every folder of the mailbox holds now: its mail, and its appointments, contacts and
+    /// the like (issue #388), each as it is now (a change to one is one too).
     fn mail_now(&self) -> BTreeMap<String, Seen> {
         let mut now: BTreeMap<String, Seen> = BTreeMap::new();
         for it in &self.items {
             now.entry(it.folder.clone()).or_default().push((it.id.clone(), it.read, it.flagged));
+        }
+        for p in self.pim.iter().filter(|p| self.folders.iter().any(|f| f.id == p.folder && f.owner.is_empty())) {
+            now.entry(p.folder.clone()).or_default().push((format!("{}:{:?}", p.id, p.el), false, false));
         }
         for v in now.values_mut() {
             v.sort();
