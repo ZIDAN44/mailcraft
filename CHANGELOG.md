@@ -29,6 +29,7 @@ on GitHub.
 
 ### Fixed
 
+- A date's month, in a task's **Start date** and **Due date** and the other forms' dates, opens on today's month when the box has no date (it opened on a January far from today), and stays open going from month to month: **Next month** and **Previous month** closed it (#394).
 - On Linux Mint 22, Ubuntu 24.04 and other desktops whose interface font is a variable one named by its weights (Ubuntu's own), unread messages, headings and buttons are bold again: since 0.44 took the desktop's font, nothing in the window was (#397).
 - A file in a message being written opens with a double-click, or **Open** in its right-click menu, as one in a message read does: one a forward carries over and one attached. A click on it did nothing.
 - Send / Receive's progress window goes by itself a few seconds after all is done well, opened from **Show progress** too (it stayed until closed), and not while the pointer is over it; one that failed stays on why. **Esc** puts it away, and a click outside it once nothing is under way.

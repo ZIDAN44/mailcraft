@@ -424,6 +424,39 @@ fn a_dates_month_runs_from_the_right_in_hebrew() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
 
+/// Issue #394: a date with none in its box opens on today's month (it opened on January of a
+/// fixed year, far from today), and stays open as months go by with Next month (any click in it
+/// closed it, so going a month on meant opening it again).
+#[test]
+fn a_dates_month_opens_on_today_and_stays_open_going_on() {
+    let (mut a, _) = app("task-days-today");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    a.ui.dialog = Some(Dialog::new_task(&a.session, None));
+    for _ in 0..3 {
+        drawn_text(&ctx, &mut a, size);
+    }
+    // The Due date's, the lower of the two.
+    let pick = named(&ctx, &mut a, size)
+        .into_iter()
+        .filter(|n| n.name() == Some(tl!("Pick a date")))
+        .filter_map(|n| n.centre())
+        .max_by(|p, q| p.y.total_cmp(&q.y));
+    click(&ctx, &mut a, pick.expect("the Due date's month"));
+    let (y, m, _) = mailcraft_engine::model::dates::civil_from_days(mailcraft_engine::model::dates::today(&a.session.clock));
+    let heading = |y: i64, m: u32| format!("{} {y}", crate::calendar::month_name(m));
+    let shown = |a: &mut crate::MailApp, text: &str| {
+        (0..3).for_each(|_| drop(drawn_text(&ctx, a, size)));
+        drawn_text(&ctx, a, size).iter().any(|d| d.text == text && d.seen())
+    };
+    assert!(shown(&mut a, &heading(y, m)), "today's month: {}", heading(y, m));
+    let next = named(&ctx, &mut a, size).into_iter().find(|n| n.name() == Some(tl!("Next month"))).and_then(|n| n.centre());
+    click(&ctx, &mut a, next.expect("Next month"));
+    let (ny, nm) = if m == 12 { (y + 1, 1) } else { (y, m + 1) };
+    assert!(shown(&mut a, &heading(ny, nm)), "still open, on the next month: {}", heading(ny, nm));
+}
+
 /// Issue #325: the task list under headings, each saying how many tasks it holds, folded away
 /// with a click and back with another; a subtask further in than its task (further left in
 /// Hebrew), its task saying how many are done; Outlook's views of Tasks in the side pane.

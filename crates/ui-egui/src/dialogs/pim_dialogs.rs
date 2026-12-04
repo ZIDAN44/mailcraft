@@ -20,7 +20,7 @@ mod online_meeting;
 pub(crate) use online_meeting::labels as meeting_labels;
 mod pattern;
 mod reminders;
-pub(crate) use date_pick::{date_field, pattern as date_pattern};
+pub(crate) use date_pick::{date_field, pattern as date_pattern, set_today};
 #[cfg(test)]
 pub(crate) use labels::{CONTACT_FORM_LABELS, ICON_FORM_LABELS, LABEL_W_MAX};
 pub(crate) use labels::{ICON_W, label_column};

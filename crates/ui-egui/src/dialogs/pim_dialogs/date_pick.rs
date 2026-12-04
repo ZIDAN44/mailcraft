@@ -11,6 +11,15 @@ fn grid_start(month: i64) -> i64 {
     first - i64::from(dates::weekday_index(first))
 }
 
+/// Where today is kept for the date boxes' months ([`set_today`]).
+const TODAY: &str = "date-pick-today";
+
+/// Today (a local day), for a month opened on a box with no date in it to show its own: the
+/// window says it each frame, as the forms holding the boxes don't all know it.
+pub(crate) fn set_today(ctx: &egui::Context, day: i64) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(TODAY), day));
+}
+
 /// A date box and its month: true when the date changed (typed or picked). `id` tells this
 /// form's boxes apart. `text` is the form's (`YYYY-MM-DD` when it's a day, else what was typed,
 /// which the form refuses as it did); the box shows and reads it in `order` (issue #162: always
@@ -38,9 +47,13 @@ pub(crate) fn date_field(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String, o
         }
     }
     let mut picked = None;
-    egui::Popup::menu(&button).id(egui::Id::unique(("date-pick", id))).show(|ui| {
+    // Open while months go by: a click in it (Next month) closed it, as it does a menu (#394).
+    let popup = egui::Popup::menu(&button).id(egui::Id::unique(("date-pick", id)));
+    popup.close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         let chosen = form_day(text);
-        let fallback = chosen.map_or(2026 * 12, |d| {
+        // The date's month, or today's with none (#394: a fixed January, far from today).
+        let today: Option<i64> = ui.ctx().data(|d| d.get_temp(egui::Id::unique(TODAY)));
+        let fallback = chosen.or(today).map_or(2026 * 12, |d| {
             let (y, m, _) = dates::civil_from_days(d);
             y * 12 + i64::from(m) - 1
         });
