@@ -201,7 +201,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                         {
                             st.org_logo_tex = Some(ui.ctx().load_texture("organisation-logo", img.clone(), egui::TextureOptions::LINEAR));
                         }
-                        about(s, &t, (&st.update, st.org_logo_tex.as_ref()), ui, acts)
+                        about(s, &t, (&st.update, st.update_failed.as_deref(), st.org_logo_tex.as_ref()), ui, acts)
                     }
                 }
             });
@@ -584,9 +584,10 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
     });
 }
 
-/// Check for updates, and what it found: a newer release to download (its installer for this
-/// system, else its page) and what's new in it. Nothing installs by itself.
-fn updates(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
+/// Check for updates, and what it found: a newer release to download (in place where this copy
+/// updates itself, issue #386; else its installer for this system, or its page) and what's new
+/// in it. `update`: the download, once it's under way (its progress is said under the card).
+fn updates(s: &Session, t: &Tokens, (update, failed): (&UpdateState, Option<&str>), ui: &mut Ui, acts: &mut Vec<Action>) {
     use mailcraft_engine::UpdateCheck;
     if s.jmap_only {
         return;
@@ -609,8 +610,9 @@ fn updates(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                 let name = r.tag.trim_start_matches('v').to_string();
                 ui.label(RichText::new(tf!("MailCraft {version} is available.", version = name)).color(t.text).strong());
                 let target = if r.download.is_empty() { r.page.clone() } else { r.download.clone() };
-                if widgets::accent_button(ui, Icon::Download, "Download", t, true).on_hover_text(&target).clicked() {
-                    acts.push(Action::OpenUrl(target));
+                // On its way, or ready: said under the card, with Restart to update.
+                if *update == UpdateState::None && widgets::accent_button(ui, Icon::Download, "Download", t, true).clicked() {
+                    acts.push(Action::UpdateNow(target));
                 }
                 if ui.link(tl!("What's new")).on_hover_text(&r.page).clicked() {
                     acts.push(Action::OpenUrl(r.page.clone()));
@@ -621,9 +623,18 @@ fn updates(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             }
         }
     });
+    if let Some(e) = failed {
+        ui.label(RichText::new(tf!("Couldn't download the update: {error}", error = e)).color(t.danger));
+    }
 }
 
-fn about(s: &Session, t: &Tokens, (update, logo): (&UpdateState, Option<&egui::TextureHandle>), ui: &mut Ui, acts: &mut Vec<Action>) {
+fn about(
+    s: &Session,
+    t: &Tokens,
+    (update, failed, logo): (&UpdateState, Option<&str>, Option<&egui::TextureHandle>),
+    ui: &mut Ui,
+    acts: &mut Vec<Action>,
+) {
     heading(ui, t, "About MailCraft");
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(56.0, 56.0), Sense::hover());
@@ -657,7 +668,7 @@ fn about(s: &Session, t: &Tokens, (update, logo): (&UpdateState, Option<&egui::T
     }
     ui.add_space(14.0);
     // In cards with rows, as the other File pages are (a layout of its own, it had).
-    card(ui, t, tl!("Updates"), None, |ui| updates(s, t, ui, acts));
+    card(ui, t, tl!("Updates"), None, |ui| updates(s, t, (update, failed), ui, acts));
     // A test build that updates itself: its next version on the way, or downloaded.
     match update {
         UpdateState::Ready { version, .. } => {

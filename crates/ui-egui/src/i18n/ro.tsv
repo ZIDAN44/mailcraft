@@ -2394,3 +2394,4 @@ count	occurrences	apariții
 	Guests	Invitați
 	Organizer	Organizator
 	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Nu s-a putut descărca actualizarea: {error}

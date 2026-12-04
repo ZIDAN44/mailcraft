@@ -2409,3 +2409,4 @@ count	occurrences	opakovaní
 	Guests	Hostia
 	Organizer	Organizátor
 	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Aktualizáciu sa nepodarilo stiahnuť: {error}

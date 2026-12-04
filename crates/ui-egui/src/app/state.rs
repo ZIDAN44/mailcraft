@@ -65,6 +65,8 @@ pub struct UiState {
     pub(crate) close_checked: Option<f64>,
     /// Where the updater is, from [`Services::update_state`].
     pub update: UpdateState,
+    /// Why the update asked for with File › About's Download couldn't be had (issue #386).
+    pub(crate) update_failed: Option<String>,
     /// The ready version whose bar was put away (Later), and the one the system was told of.
     pub(crate) update_later: Option<String>,
     pub(crate) update_told: Option<String>,

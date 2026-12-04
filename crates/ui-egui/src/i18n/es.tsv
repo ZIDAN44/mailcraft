@@ -2395,3 +2395,4 @@ count	occurrences	repeticiones
 	Guests	Invitados
 	Organizer	Organizador
 	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	No se pudo descargar la actualización: {error}

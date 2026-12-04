@@ -13,6 +13,12 @@ struct Asked {
     restart: bool,
     /// What a close does when MailCraft is kept running.
     tray: Option<crate::KeptOnClose>,
+    /// This copy updates itself in place; the times it was asked to now (File › About's
+    /// Download), why that failed, and the pages opened instead.
+    in_place: bool,
+    now: u32,
+    failed: Option<String>,
+    opened: Vec<String>,
 }
 
 struct Updating(crate::tests::Shared<Asked>);
@@ -41,6 +47,18 @@ impl crate::Services for Updating {
     }
     fn notify(&mut self, title: &str, _body: &str) {
         self.0.borrow_mut().notified.push(title.to_string());
+    }
+    fn update_now(&mut self) -> bool {
+        let mut a = self.0.borrow_mut();
+        a.now += u32::from(a.in_place);
+        a.in_place
+    }
+    fn update_failed(&mut self) -> Option<String> {
+        self.0.borrow_mut().failed.take()
+    }
+    fn open_url(&mut self, url: &str) -> Result<(), String> {
+        self.0.borrow_mut().opened.push(url.to_string());
+        Ok(())
     }
 }
 
@@ -456,4 +474,53 @@ fn the_first_start_after_an_update_says_how_it_ended() {
         assert_eq!(a.ui.update_outcome, None);
         assert!(!texts.iter().any(|(t, _)| t == said));
     }
+}
+
+/// Issue #386: with "Update MailCraft by itself" off, File › About's Download downloads the newer
+/// version in place where this copy updates itself, as an automatic update does (it opened the
+/// release's page): its progress is said there and Download goes while it's on its way; why it
+/// couldn't be had is said. A copy that can't update itself opens the page as before.
+#[test]
+fn download_in_about_updates_in_place() {
+    let (mut a, _) = app("update-now");
+    let asked = updating(&mut a);
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.run("options.updates", json!({"value": "off"}));
+    let release = mailcraft_engine::model::job::Release {
+        tag: "v0.46.0".into(),
+        version: "0.46.0".into(),
+        page: "https://example.com/releases/v0.46.0".into(),
+        download: "https://example.com/mailcraft-0.46.0.zip".into(),
+        ..Default::default()
+    };
+    a.session.update = mailcraft_engine::UpdateCheck::Available(release);
+    a.act(Action::Backstage(crate::backstage::Page::About));
+    frame(&ctx, &mut a, vec![]);
+    // A copy that updates itself: downloaded in place, the page not opened.
+    asked.borrow_mut().in_place = true;
+    click_named(&ctx, &mut a, "Download");
+    let done = {
+        let asked = asked.borrow();
+        (asked.now, asked.opened.len())
+    };
+    assert_eq!(done, (1, 0), "downloaded in place");
+    asked.borrow_mut().state = UpdateState::Downloading { version: "0.46.0".into(), done: 1, total: 4 };
+    frame(&ctx, &mut a, vec![]);
+    let texts = drawn_text(&ctx, &mut a, egui::vec2(1280.0, 800.0));
+    assert!(texts.iter().any(|d| d.text.starts_with("Downloading MailCraft 0.46.0")), "its progress said");
+    assert!(!texts.iter().any(|d| d.text == "Download"), "on its way: Download goes");
+    // It couldn't be had: said, and Download is back to try again.
+    asked.borrow_mut().state = UpdateState::None;
+    asked.borrow_mut().failed = Some("the server didn't answer".into());
+    frame(&ctx, &mut a, vec![]);
+    let texts = drawn_text(&ctx, &mut a, egui::vec2(1280.0, 800.0));
+    assert!(texts.iter().any(|d| d.text == "Couldn't download the update: the server didn't answer"), "why said");
+    click_named(&ctx, &mut a, "Download");
+    assert_eq!(asked.borrow().now, 2);
+    assert!(a.ui.update_failed.is_none(), "asked again: what failed before goes");
+    // A copy that can't update itself: the file's page, as before.
+    asked.borrow_mut().in_place = false;
+    click_named(&ctx, &mut a, "Download");
+    assert_eq!(asked.borrow().opened, ["https://example.com/mailcraft-0.46.0.zip"]);
 }

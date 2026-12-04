@@ -2390,3 +2390,4 @@ count	occurrences	keer
 	Guests	Gasten
 	Organizer	Organisator
 	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Kan de update niet downloaden: {error}

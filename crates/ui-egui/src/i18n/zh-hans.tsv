@@ -2400,3 +2400,4 @@ count	occurrences	次
 	Guests	来宾
 	Organizer	组织者
 	{answer}: {n}	{answer}：{n}
+	Couldn't download the update: {error}	无法下载更新：{error}

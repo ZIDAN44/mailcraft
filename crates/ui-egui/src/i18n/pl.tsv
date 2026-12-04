@@ -2408,3 +2408,4 @@ count	occurrences	wystąpieniach
 	Guests	Goście
 	Organizer	Organizator
 	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Nie można pobrać aktualizacji: {error}

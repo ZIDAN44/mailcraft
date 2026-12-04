@@ -275,6 +275,13 @@ struct Shared {
     /// What the settings say of updating (issue #207, an organisation's #245): [`CHOICE_ON`] and
     /// the rest. Read at each check, and as MailCraft closes.
     choice: std::sync::atomic::AtomicU8,
+    /// File › About's Download was clicked (issue #386): the update is looked for and downloaded
+    /// at once, and installed as an automatic one is, whatever the settings say.
+    asked: AtomicBool,
+    /// Looked for at once: the thread's next check is now, not at its time.
+    now: AtomicBool,
+    /// Why the update asked for couldn't be had, until the window takes it.
+    failed: Mutex<Option<String>>,
 }
 
 /// Updating as the copy was installed, releases only, never; and not known yet (the settings
@@ -421,17 +428,40 @@ impl Updater {
         matches!(self.shared.choice.load(Ordering::Acquire), CHOICE_ON | CHOICE_STABLE)
     }
 
+    /// File › About's Download (issue #386): the newest release looked for and downloaded now,
+    /// checked, and offered with Restart now, as an automatic update is, whatever the settings
+    /// say (they decide only whether MailCraft does it by itself). The window shows its progress
+    /// ([`Updater::state`]), or why it couldn't be had ([`Updater::take_failed`]).
+    pub fn update_now(&self) {
+        *self.shared.failed.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        self.shared.asked.store(true, Ordering::SeqCst);
+        self.shared.now.store(true, Ordering::SeqCst);
+        let _held = self.shared.asleep.lock().unwrap_or_else(PoisonError::into_inner);
+        self.shared.wake.notify_all();
+    }
+
+    /// Why the update asked for with [`Updater::update_now`] couldn't be had, once.
+    pub fn take_failed(&self) -> Option<String> {
+        self.shared.failed.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+
+    /// Whether what's waiting is installed as MailCraft closes: updating is on, or the update was
+    /// asked for by hand (issue #386); and it wasn't kept for later.
+    fn installs_on_close(&self) -> bool {
+        (self.updating() || self.shared.asked.load(Ordering::SeqCst)) && !self.shared.later.load(Ordering::SeqCst)
+    }
+
     /// MailCraft is closing: install what's waiting (unless kept for later, or updating is off),
     /// and stop a download (what came of it is carried on from next time).
     pub fn closing(&self) {
         self.shared.stop.store(true, Ordering::SeqCst);
         self.shared.wake.notify_all();
-        // Downloaded before updating was turned off (here, or by an organisation): it stays put.
-        if !self.updating() {
-            return;
-        }
-        if self.shared.later.load(Ordering::SeqCst) {
-            log::info!("updates: the update waits for the next time MailCraft closes");
+        // Downloaded before updating was turned off (here, or by an organisation), and not asked
+        // for by hand: it stays put.
+        if !self.installs_on_close() {
+            if self.shared.later.load(Ordering::SeqCst) {
+                log::info!("updates: the update waits for the next time MailCraft closes");
+            }
             return;
         }
         if let Err(e) = self.install(self.shared.restart.load(Ordering::SeqCst)) {
@@ -448,10 +478,23 @@ impl Updater {
         let mut etag: Option<String> = None;
         let mut failed = 0u32;
         loop {
-            match self.check(build_sha, &mut etag) {
-                Ok(()) => failed = 0,
+            // Asked for by hand: looked for whatever the settings say, the list asked for whole.
+            let asked = self.shared.now.swap(false, Ordering::SeqCst);
+            if asked {
+                etag = None;
+            }
+            match self.check_asked(build_sha, &mut etag, asked) {
+                Ok(()) => {
+                    failed = 0;
+                    if asked && self.status() == Status::Waiting {
+                        self.say_failed("there's no newer version to update to".into());
+                    }
+                }
                 Err(e) => {
                     log::info!("updates: {e}");
+                    if asked {
+                        self.say_failed(e);
+                    }
                     failed = failed.saturating_add(1);
                     // The list is asked for whole again: its ETag would say "unchanged" and the
                     // download that failed would never be tried again in this run.
@@ -465,7 +508,13 @@ impl Updater {
         }
     }
 
-    /// Wait `d`: false when MailCraft is closing.
+    /// Why the update asked for couldn't be had, for the window.
+    fn say_failed(&self, why: String) {
+        *self.shared.failed.lock().unwrap_or_else(PoisonError::into_inner) = Some(why);
+        self.wake_window();
+    }
+
+    /// Wait `d`, or until an update is asked for: false when MailCraft is closing.
     fn sleep(&self, d: Duration) -> bool {
         let deadline = std::time::Instant::now() + d;
         let mut asleep = self.shared.asleep.lock().unwrap_or_else(PoisonError::into_inner);
@@ -474,7 +523,7 @@ impl Updater {
                 return false;
             }
             let now = std::time::Instant::now();
-            if now >= deadline {
+            if now >= deadline || self.shared.now.load(Ordering::SeqCst) {
                 return true;
             }
             asleep = match self.shared.wake.wait_timeout(asleep, deadline - now) {
@@ -484,11 +533,17 @@ impl Updater {
         }
     }
 
-    /// One look at the releases, and the download of a newer one.
+    /// One look at the releases, and the download of a newer one, as the thread takes it.
+    #[cfg(test)]
     fn check(&self, build_sha: Option<&str>, etag: &mut Option<String>) -> Result<(), String> {
+        self.check_asked(build_sha, etag, false)
+    }
+
+    /// [`Updater::check`]; `asked`: by hand, whatever the settings say (issue #386).
+    fn check_asked(&self, build_sha: Option<&str>, etag: &mut Option<String>, asked: bool) -> Result<(), String> {
         // Turned off in the settings (or by the organisation), or the settings not read yet:
-        // nothing asked.
-        if !self.updating() {
+        // nothing asked, unless asked for by hand.
+        if !self.updating() && !asked {
             return Ok(());
         }
         let choice = self.shared.choice.load(Ordering::Acquire);

@@ -2395,3 +2395,4 @@ count	occurrences	előfordulás
 	Guests	Vendégek
 	Organizer	Szervező
 	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Nem sikerült letölteni a frissítést: {error}

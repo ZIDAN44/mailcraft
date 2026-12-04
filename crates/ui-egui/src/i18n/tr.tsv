@@ -2395,3 +2395,4 @@ count	occurrences	kez
 	Guests	Konuklar
 	Organizer	Düzenleyen
 	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Güncelleme indirilemedi: {error}

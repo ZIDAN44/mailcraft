@@ -2395,3 +2395,4 @@ count	occurrences	occurrences
 	Guests	Invités
 	Organizer	Organisateur
 	{answer}: {n}	{answer} : {n}
+	Couldn't download the update: {error}	Impossible de télécharger la mise à jour : {error}

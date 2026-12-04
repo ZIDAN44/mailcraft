@@ -2391,3 +2391,4 @@ count	occurrences	回
 	Guests	出席者
 	Organizer	開催者
 	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	更新プログラムをダウンロードできませんでした: {error}

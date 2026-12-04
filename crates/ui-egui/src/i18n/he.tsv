@@ -2390,3 +2390,4 @@ count	occurrences	פעמים
 	Guests	אורחים
 	Organizer	מארגן
 	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	לא ניתן היה להוריד את העדכון: {error}

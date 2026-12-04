@@ -2394,3 +2394,4 @@ count	occurrences	회
 	Guests	참석자
 	Organizer	주최자
 	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	업데이트를 다운로드할 수 없습니다: {error}

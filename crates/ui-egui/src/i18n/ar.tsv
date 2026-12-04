@@ -2399,3 +2399,4 @@ count	occurrences	مرات
 	Guests	الضيوف
 	Organizer	المنظّم
 	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	تعذّر تنزيل التحديث: {error}

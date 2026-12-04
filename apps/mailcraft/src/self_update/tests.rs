@@ -344,6 +344,37 @@ fn updates_turned_off_ask_nothing() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Issue #386: with updates off, File › About's Download asks the feed at once (here one nothing
+/// answers at), and says why the update couldn't be had; what's downloaded once it was asked for
+/// installs as MailCraft closes, unless kept for later.
+#[test]
+fn an_update_asked_for_by_hand_is_had_with_updates_off() {
+    let dir = scratch("by-hand");
+    let feed = mailcraft_net::updates::Feed::local("http://127.0.0.1:9/").unwrap();
+    let mut u = Updater::new(Kind::Msi(PathBuf::from(r"C:\Program Files\MailCraft\mailcraft.exe")), dir.clone(), feed, "0.24.0".into(), false);
+    u.follow_choice(mailcraft_engine::policy::Updates::Off);
+    assert!(!u.installs_on_close(), "off: nothing installs as MailCraft closes");
+    u.keys = &[];
+    let u = u.launch(None, Some(Duration::ZERO)).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(u.take_failed(), None, "off: nothing asked by itself");
+    u.update_now();
+    let end = std::time::Instant::now() + Duration::from_secs(30);
+    let failed = loop {
+        if let Some(why) = u.take_failed() {
+            break why;
+        }
+        assert!(std::time::Instant::now() < end, "the feed asked at once");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert!(!failed.is_empty());
+    assert!(u.installs_on_close(), "asked for: installed as MailCraft closes, as an automatic one is");
+    u.keep_for_later();
+    assert!(!u.installs_on_close(), "kept for later");
+    u.closing();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The first start after an update says how it ended, once: this is the version installed, or
 /// the one that didn't install is offered again; nothing while it may still be installing, a
 /// day on, or with no marker (as EffectCraft's updater says at its first start after an update).

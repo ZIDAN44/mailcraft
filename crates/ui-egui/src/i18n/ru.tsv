@@ -2408,3 +2408,4 @@ count	occurrences	повторений
 	Guests	Участники
 	Organizer	Организатор
 	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Не удалось скачать обновление: {error}
