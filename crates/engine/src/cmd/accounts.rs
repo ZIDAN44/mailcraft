@@ -664,6 +664,10 @@ pub(super) fn set_address(s: &mut Session, v: &Value) -> CmdResult {
     if taken {
         return Err(CmdError::Params(format!("{} is another account's address", identity.email.trim())));
     }
+    // One of its shared mailboxes: From would list it twice (its mail is sent from that mailbox).
+    if c.shared_mailboxes.iter().any(|m| m.eq_ignore_ascii_case(identity.email.trim())) {
+        return Err(CmdError::Params(format!("{} is one of this account's shared mailboxes", identity.email.trim())));
+    }
     let added = c.identity(&identity.email).is_none();
     c.set_identity(identity.clone()).map_err(CmdError::Params)?;
     let email = c.identity(&identity.email).map(|i| i.email.clone()).unwrap_or_default();
@@ -705,6 +709,10 @@ pub(super) fn shared_mailbox(s: &mut Session, v: &Value, add: bool) -> CmdResult
         }
         if known.is_some() {
             return Err(CmdError::Params(format!("{email} is already open in this account")));
+        }
+        // One of its other addresses: From would list it twice, the mail going from that address.
+        if c.identity(&email).is_some() {
+            return Err(CmdError::Params(format!("{email} is one of this account's other addresses")));
         }
         if c.shared_mailboxes.len() >= 20 {
             return Err(CmdError::Params("at most 20 shared mailboxes".into()));

@@ -575,6 +575,23 @@ fn shared_mailboxes_are_added_on_microsoft_365() {
     assert!(s.account(&id).unwrap().config.shared_mailboxes.is_empty());
 }
 
+/// An address is the account's other address or its shared mailbox, never both: From would
+/// list it twice, and the mail sent from the shared mailbox's row went as the other address.
+/// Either is refused while it's the other.
+#[test]
+fn an_address_is_never_both_another_address_and_a_shared_mailbox() {
+    let mut s = sample_session("shared-mailbox-or-address");
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "riley@contoso.example", "graph": true})).unwrap()["account"].as_str().unwrap().to_string();
+    s.run("account.setAddress", &json!({"account": id, "address": "shop@contoso.example"})).unwrap();
+    s.run("account.addSharedMailbox", &json!({"account": id, "address": "sales@contoso.example"})).unwrap();
+    assert!(s.run("account.addSharedMailbox", &json!({"account": id, "address": "Shop@contoso.example"})).is_err(), "already another address");
+    assert!(s.run("account.setAddress", &json!({"account": id, "address": "SALES@contoso.example"})).is_err(), "already a shared mailbox");
+    let c = &s.account(&id).unwrap().config;
+    assert_eq!(c.shared_mailboxes, ["sales@contoso.example"]);
+    assert_eq!(c.identities.iter().map(|i| i.email.as_str()).collect::<Vec<_>>(), ["shop@contoso.example"]);
+}
+
 /// The first shared mailbox added to a Microsoft 365 account asks for a sign-in: Microsoft's
 /// permissions for other people's mail are asked for from the next sign-in on (a token
 /// refreshed keeps those granted), so the mailbox was refused, said only in the log, until the
