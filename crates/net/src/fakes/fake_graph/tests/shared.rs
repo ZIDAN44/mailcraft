@@ -307,3 +307,31 @@ fn shared_mail_opens_on_a_connection_that_listed_no_folders() {
     assert!(d.shared[0].messages.iter().all(|m| m.raw != raw), "gone from the shared mailbox");
     assert!(d.messages.iter().any(|m| m.raw == raw), "in the account's own");
 }
+
+/// A move between mailboxes that fails once its copy is filed (its read state not set there)
+/// leaves the mail where it was, and only there: the copy filed is taken away again. It stayed,
+/// so the mail was in both mailboxes, and the move asked for again filed another.
+#[test]
+fn a_move_between_mailboxes_that_fails_leaves_one_copy() {
+    let (server, raw) = shared_server(0);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_addresses(["me@contoso.example"]);
+    c.set_shared(&["help@contoso.example".to_string()]);
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "g1").unwrap();
+    let store = crate::fake::store("shared-graph-move-fails");
+    let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
+    crate::graph::sync_folder(&c, &mut st, &store, "g1", "help@contoso.example/Inbox", &opts).unwrap();
+    let key = store.load_folder("g1", "help@contoso.example/Inbox").unwrap().messages[0].key.clone();
+    let copies = |server: &Server| {
+        let d = server.data.lock().unwrap();
+        (d.shared[0].messages.iter().filter(|m| m.raw == raw).count(), d.messages.iter().filter(|m| m.raw == raw).count())
+    };
+    let to_inbox = Op::Move { keys: vec![key], to: "INBOX".into() };
+    server.data.lock().unwrap().unchangeable = true;
+    assert!(crate::graph::apply_remote(&c, &st, &to_inbox).is_err(), "the move failed");
+    assert_eq!(copies(&server), (1, 0), "where it was, and only there");
+    // Asked for again, once the server takes it: moved, once.
+    server.data.lock().unwrap().unchangeable = false;
+    crate::graph::apply_remote(&c, &st, &to_inbox).unwrap();
+    assert_eq!(copies(&server), (0, 1));
+}

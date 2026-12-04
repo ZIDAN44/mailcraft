@@ -772,7 +772,9 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
 /// ones'. Graph moves and copies within one mailbox only, and asked for one into another it
 /// finds no such folder there: so each is read in its own mailbox, filed in `dest` (as Graph
 /// files a MIME message, a draft there) with its read state, and then removed where it was. One
-/// that can't be read or filed stays where it was, and the change fails.
+/// that can't be read, filed or given its read state there stays where it was, and only there
+/// (a copy filed is taken away again: asked for again, the move would file another), and the
+/// change fails. One whose removal fails keeps its copy: the server may have removed it.
 fn move_between(c: &Client, st: &State, keys: &[MessageKey], from: Option<&str>, dest: &str) -> Result<()> {
     let within = |folder: Option<&str>, f: &dyn Fn() -> Result<Value>| match folder {
         Some(id) => c.in_folder(id, f),
@@ -785,13 +787,19 @@ fn move_between(c: &Client, st: &State, keys: &[MessageKey], from: Option<&str>,
         };
         let read = within(from, &|| c.get(&format!("/me/messages/{}?$select=isRead", seg(&id))))?.get("isRead").and_then(Value::as_bool);
         let made = c.in_folder(dest, || c.import(&raw, Some(dest)))?;
+        let one = |verb: &str, target: &str, body: Option<Value>| {
+            c.batch_ok(&[(verb, format!("/me/messages/{}", seg(target)), body)]).map(|()| Value::Null)
+        };
         // Filed as Graph files a draft (read): read or unread as it was.
-        if let Some(read) = read {
-            within(Some(dest), &|| {
-                c.batch_ok(&[("PATCH", format!("/me/messages/{}", seg(&made)), Some(json!({"isRead": read})))]).map(|()| Value::Null)
-            })?;
+        if let Some(read) = read
+            && let Err(e) = within(Some(dest), &|| one("PATCH", &made, Some(json!({"isRead": read}))))
+        {
+            if let Err(again) = within(Some(dest), &|| one("DELETE", &made, None)) {
+                log::warn!("a message's copy filed in another mailbox couldn't be taken away: {again}");
+            }
+            return Err(e);
         }
-        within(from, &|| c.batch_ok(&[("DELETE", format!("/me/messages/{}", seg(&id)), None)]).map(|()| Value::Null))?;
+        within(from, &|| one("DELETE", &id, None))?;
     }
     Ok(())
 }

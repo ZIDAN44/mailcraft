@@ -173,6 +173,7 @@ impl Data {
                 None => not_found(),
             },
             ("GET", ["me", "messages", id]) => self.message(id).map_or_else(not_found, |m| ok(self.message_json(m))),
+            ("PATCH", ["me", "messages", _]) if self.unchangeable => error(500, "ErrorInternalServerError", "can't change it"),
             ("PATCH", ["me", "messages", id]) => match self.messages.iter_mut().find(|m| m.id == plain_id(id)) {
                 Some(m) => {
                     if let Some(r) = input["isRead"].as_bool() {

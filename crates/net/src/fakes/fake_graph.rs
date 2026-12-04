@@ -120,6 +120,8 @@ pub struct Data {
     pub others: Vec<(String, bool)>,
     /// Messages whose source can't be had (the server fails on it).
     pub unreadable: Vec<String>,
+    /// A message's change (its read state, flag…) fails on the server.
+    pub unchangeable: bool,
     /// People's free/busy times (issue #140): (address, a `scheduleItem` as Graph gives it, in
     /// UTC). Anyone asked about who has none here and isn't in [`Data::others`] or the
     /// directory isn't found.
