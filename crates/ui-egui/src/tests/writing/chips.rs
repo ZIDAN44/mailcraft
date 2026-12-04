@@ -442,3 +442,31 @@ fn a_reopened_meetings_last_guest_is_a_chip() {
     let Dialog::Event(f) = Dialog::meeting_from(&a.session, &parsed) else { panic!("not the event form") };
     assert!(all_chips(&f.guests), "{}", f.guests);
 }
+
+/// The line under To runs under its whole field, chips and all, as Subject's does: from where
+/// its first chip starts to where Subject's line ends (issue #379: it started after the chips).
+#[test]
+fn the_line_under_to_runs_under_its_chips() {
+    let (mut a, ctx) = writing_to("chips-underline", "Zoe Park <zoe@studio.example>; ");
+    let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
+    let texts = crate::tests::texts_in(&out.shapes);
+    // The chip right of To's label (the list, left of it, has a Zoe Park of its own).
+    let label = texts.iter().find(|d| d.text == "To").map(|d| d.rect).expect("To's label");
+    let chip = texts.iter().find(|d| d.text == "Zoe Park" && d.rect.left() > label.right()).map(|d| d.rect).expect("the chip");
+    let subject = texts.iter().find(|d| d.text == "Add a subject").map(|d| d.rect).expect("Subject's box");
+    let lines: Vec<(f32, f32, f32)> = out
+        .shapes
+        .iter()
+        .filter_map(|s| match &s.shape {
+            egui::Shape::LineSegment { points: [p, q], .. } if (p.y - q.y).abs() < 0.5 => Some((p.y, p.x.min(q.x), p.x.max(q.x))),
+            _ => None,
+        })
+        .collect();
+    let under = |r: egui::Rect| {
+        lines.iter().copied().filter(|(y, ..)| *y > r.bottom() && *y < r.bottom() + 12.0).max_by(|a, b| (a.2 - a.1).total_cmp(&(b.2 - b.1)))
+    };
+    let to_line = under(chip).expect("a line under the To row");
+    let subject_line = under(subject).expect("a line under Subject");
+    assert!(to_line.1 <= chip.left() && to_line.2 >= chip.right(), "under the chip {chip:?}: {to_line:?}");
+    assert!((to_line.2 - subject_line.2).abs() <= 1.0, "ends where Subject's does: {to_line:?} {subject_line:?}");
+}

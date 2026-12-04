@@ -188,11 +188,20 @@ fn suggested(s: &mut Session, st: &mut UiState, text: String) -> Vec<Contact> {
 
 /// A field box drawn the way Outlook's are: no frame, a line under it (the accent while typing).
 fn underlined(ui: &mut Ui, t: &Tokens, edit: egui::TextEdit<'_>) -> egui::Response {
-    let r = ui.add_sized(vec2(ui.available_width(), ROW_H - 4.0), edit.frame(egui::Frame::NONE));
-    let y = r.rect.bottom();
-    let color = if r.has_focus() { t.accent } else { t.border };
-    ui.painter().line_segment([egui::pos2(r.rect.left(), y), egui::pos2(r.rect.right(), y)], egui::Stroke::new(1.0, color));
+    let r = unframed(ui, edit);
+    underline(ui, t, r.rect.x_range(), r.rect.bottom(), r.has_focus());
     r
+}
+
+/// A field box with no frame, its line drawn by the caller ([`underline`]).
+fn unframed(ui: &mut Ui, edit: egui::TextEdit<'_>) -> egui::Response {
+    ui.add_sized(vec2(ui.available_width(), ROW_H - 4.0), edit.frame(egui::Frame::NONE))
+}
+
+/// The line under a field, across `x` at `y`: the accent while it's typed in.
+fn underline(ui: &Ui, t: &Tokens, x: egui::Rangef, y: f32, typing: bool) {
+    let color = if typing { t.accent } else { t.border };
+    ui.painter().hline(x, y, egui::Stroke::new(1.0, color));
 }
 
 /// A small framed button naming a field (To, Cc…), as in Outlook's message window.
@@ -317,9 +326,15 @@ fn recipient_field(
             let typing_state = people_box::Typing { index: &mut st.suggest_index, dismissed: &mut st.suggest_dismissed, refocus };
             let shown = if showing { suggestions } else { &[] };
             let hint = if list.is_empty() { tl!(hint) } else { "" };
+            // The field's whole width, chips and all, from after its label.
+            let across = ui.available_rect_before_wrap().x_range();
             let (typed, mut done) = recipients::chips_and_typing(ui, &t, (Some(field), groups), value, edit_id, |ui| {
-                people_box::edit(ui, &t, edit_id, &mut typing, shown, typing_state, |ui, e| underlined(ui, &t, e.hint_text(hint)))
+                people_box::edit(ui, &t, edit_id, &mut typing, shown, typing_state, |ui, e| unframed(ui, e.hint_text(hint)))
             });
+            // Its line under all of it, as Subject's: under the text box alone, it started after
+            // the chips (issue #379).
+            let r = &typed.response;
+            underline(ui, &t, across, r.rect.bottom(), r.has_focus());
             done.extend(keyed);
             if typing != before {
                 *value = format!("{}{typing}", value.get(..at).unwrap_or_default());
