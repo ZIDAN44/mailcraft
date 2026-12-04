@@ -27,6 +27,10 @@
 #[path = "support/servers.rs"]
 mod servers;
 
+/// A server that offers only older encryption (its own servers and run line there).
+#[path = "real_certificates/old_encryption.rs"]
+mod old_encryption;
+
 use std::time::{Duration, Instant};
 
 use mailcraft_engine::model::{Event, FailureKind, SyncStatus, UntrustedCertificate};

@@ -495,6 +495,18 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   driver has a DirectX 12 one that MailCraft draws with, and on PCs without a graphics card,
   starting Vulkan (with OpenGL) kept the window from opening (`apps/mailcraft/src/window/graphics.rs`).
 
+### 39. A server that offers only older encryption
+
+- **Impact:** A mail server that offers only TLS 1.0 or 1.1, or TLS 1.2 with RSA or DHE key
+  exchange or CBC ciphers alone, can't be used: MailCraft refuses it, naming the version and
+  cipher it chose. Outlook still connects to such servers, through Windows' own TLS.
+- **Workaround:** Ask the server's administrator to turn on TLS 1.2 with an ECDHE cipher and
+  AES-GCM or ChaCha20, or TLS 1.3; the error says what it offers now. A host's other servers
+  (its SMTP server, or IMAP) may already have it.
+- **Cause:** rustls, MailCraft's TLS, has none of the older kinds, on purpose: RSA key exchange
+  keeps no forward secrecy, and a 1024-bit DHE key is too short. Using the system's TLS for such
+  a server, when the user asks, would be a second TLS path through `net/src/stream.rs`.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.
