@@ -440,11 +440,16 @@ fn a_shared_mailboxs_folder_is_deleted_in_its_mailbox() {
     // One whose mailbox has no Deleted Items listed goes for good, so the menu asks first: the
     // folder stays while the dialog is up, and goes once it's confirmed.
     a.session.accounts[0].folders.retain(|f| f.path != "sales@contoso.example/Deleted Items");
+    let folders = a.session.accounts[0].folders.clone();
+    a.session.store.as_ref().unwrap().save_folders("sample", &folders).unwrap();
+    a.session.apply(MailEvent::Folders { account: "sample".into(), folders });
+    a.run("folder.create", json!({"account": "sample", "name": "Notes", "parent": "sales@contoso.example"}));
+    assert!(a.session.folder("sample", "sales@contoso.example/Notes").is_some(), "made before deleting it");
     let goes_for_good =
-        crate::dialogs::folder_goes_for_good(&a.session, &shared("sales@contoso.example/Planning", mailcraft_engine::model::FolderRole::Other));
+        crate::dialogs::folder_goes_for_good(&a.session, &shared("sales@contoso.example/Notes", mailcraft_engine::model::FolderRole::Other));
     assert!(goes_for_good, "asked when its mailbox has no Deleted Items");
-    a.run("folder.delete", json!({"account": "sample", "folder": "sales@contoso.example/Planning"}));
-    assert!(a.session.folder("sample", "sales@contoso.example/Planning").is_none(), "still deleted for good");
+    a.run("folder.delete", json!({"account": "sample", "folder": "sales@contoso.example/Notes"}));
+    assert!(a.session.folder("sample", "sales@contoso.example/Notes").is_none(), "deleted for good once confirmed");
 }
 
 /// In the calendar, People and Tasks, Minimize is at the folder pane's end, as in Mail: at its
