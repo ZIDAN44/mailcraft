@@ -748,9 +748,46 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
     }
     let mut r = Ok(());
     for (mailbox, keys) in groups {
+        // Into a folder of another mailbox: Graph moves within one mailbox only.
+        if let Op::Move { to, .. } = op
+            && let Ok(dest) = st.mailbox(to)
+            && !c.one_mailbox(mailbox.as_deref(), Some(dest))
+        {
+            r = r.and(move_between(c, st, &keys, mailbox.as_deref(), dest));
+            continue;
+        }
         r = r.and(apply_in(c, st, &op_with_keys(op, keys), mailbox.as_deref()));
     }
     r
+}
+
+/// Messages moved into a folder of another mailbox (`dest`, from the folder `from` is, `None`
+/// for one the account's own mailbox has): the account's own and a shared one's, or two shared
+/// ones'. Graph moves and copies within one mailbox only, and asked for one into another it
+/// finds no such folder there: so each is read in its own mailbox, filed in `dest` (as Graph
+/// files a MIME message, a draft there) with its read state, and then removed where it was. One
+/// that can't be read or filed stays where it was, and the change fails.
+fn move_between(c: &Client, st: &State, keys: &[MessageKey], from: Option<&str>, dest: &str) -> Result<()> {
+    let within = |folder: Option<&str>, f: &dyn Fn() -> Result<Value>| match folder {
+        Some(id) => c.in_folder(id, f),
+        None => f(),
+    };
+    for (id, _) in crate::exchange::window::server_ids(st, keys) {
+        let raw = match from {
+            Some(folder) => c.in_folder(folder, || c.download(&id))?,
+            None => c.download(&id)?,
+        };
+        let read = within(from, &|| c.get(&format!("/me/messages/{}?$select=isRead", seg(&id))))?.get("isRead").and_then(Value::as_bool);
+        let made = c.in_folder(dest, || c.import(&raw, Some(dest)))?;
+        // Filed as Graph files a draft (read): read or unread as it was.
+        if let Some(read) = read {
+            within(Some(dest), &|| {
+                c.batch_ok(&[("PATCH", format!("/me/messages/{}", seg(&made)), Some(json!({"isRead": read})))]).map(|()| Value::Null)
+            })?;
+        }
+        within(from, &|| c.batch_ok(&[("DELETE", format!("/me/messages/{}", seg(&id)), None)]).map(|()| Value::Null))?;
+    }
+    Ok(())
 }
 
 /// Apply one change, asked for in the mailbox whose folder `mailbox` is, where it's a shared

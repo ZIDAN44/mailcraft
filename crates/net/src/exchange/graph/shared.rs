@@ -58,6 +58,17 @@ impl Client {
         r
     }
 
+    /// Whether the folders with these ids are in one mailbox (`None`: one of the account's own,
+    /// as a folder not of a shared mailbox is).
+    pub(crate) fn one_mailbox(&self, a: Option<&str>, b: Option<&str>) -> bool {
+        let whose = |id: Option<&str>| id.and_then(|id| self.mailbox_of(id)).map(|(address, _)| address);
+        match (whose(a), whose(b)) {
+            (Some(x), Some(y)) => x.eq_ignore_ascii_case(&y),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+
     /// Whose mailbox the folder with `id` is in ([`Client::another_mailbox`]), and the role it
     /// has there: `None` for the account's own.
     pub(crate) fn mailbox_of(&self, id: &str) -> Option<(String, FolderRole)> {

@@ -231,3 +231,51 @@ fn the_copies_of_mail_sent_from_the_shared_mailbox_come_in_from_its_sent_items()
         "the copy read in from the wrong folder of the shared mailbox"
     );
 }
+
+/// Mail moved between the account's own mailbox and a shared one goes there: Graph moves (and
+/// copies) within one mailbox only, so it's read in its own, filed in the other's folder with
+/// its read state, and removed where it was. Asked for as a move, the server refused it (not
+/// found there) and the mail stayed, while MailCraft showed it moved until the next sync. Both
+/// ways: into the shared mailbox's Inbox, and deleted from it into the account's own Deleted
+/// Items (where Delete puts mail of a shared mailbox, as on EWS).
+#[test]
+fn mail_moved_between_mailboxes_goes_there() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    d.folder("Deleted Items", None, Some("deleteditems"));
+    d.deliver(&inbox, &mail("me@contoso.example", "Own"), true, "2024-05-06T09:00:00Z");
+    {
+        let s = d.shared("help@contoso.example");
+        let inbox = s.folder("Inbox", None, Some("inbox"));
+        s.deliver(&inbox, &mail("help@contoso.example", "Shared"), false, "2024-05-06T10:00:00Z");
+    }
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_addresses(["me@contoso.example"]);
+    c.set_shared(&["help@contoso.example".to_string()]);
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "g1").unwrap();
+    let store = crate::fake::store("shared-graph-move-between");
+    let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
+    for folder in ["INBOX", "help@contoso.example/Inbox"] {
+        crate::graph::sync_folder(&c, &mut st, &store, "g1", folder, &opts).unwrap();
+    }
+    let key = |folder: &str| store.load_folder("g1", folder).unwrap().messages[0].key.clone();
+
+    // The account's own mail into the shared mailbox's Inbox, read as it was.
+    crate::graph::apply_remote(&c, &st, &Op::Move { keys: vec![key("INBOX")], to: "help@contoso.example/Inbox".into() }).unwrap();
+    {
+        let d = server.data.lock().unwrap();
+        assert!(!d.messages.iter().any(|m| m.raw == mail("me@contoso.example", "Own")), "gone from the account's own Inbox");
+        let there = d.shared[0].messages.iter().find(|m| m.raw == mail("me@contoso.example", "Own")).expect("in the shared mailbox");
+        assert!(there.read, "read, as it was");
+    }
+
+    // The shared mailbox's mail deleted: into the account's own Deleted Items.
+    crate::graph::apply_remote(&c, &st, &Op::Move { keys: vec![key("help@contoso.example/Inbox")], to: "Deleted Items".into() }).unwrap();
+    let d = server.data.lock().unwrap();
+    assert!(!d.shared[0].messages.iter().any(|m| m.raw == mail("help@contoso.example", "Shared")), "gone from the shared mailbox");
+    let trash = d.resolve("deleteditems").unwrap();
+    let there = d.messages.iter().find(|m| m.raw == mail("help@contoso.example", "Shared")).expect("in the account's own");
+    assert_eq!(there.folder, trash);
+    assert!(!there.read, "unread, as it was");
+}
