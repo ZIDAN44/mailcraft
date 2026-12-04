@@ -81,18 +81,18 @@ pub(super) fn address_rows(
     held |= st.suggest_field.is_some() && !f.suggestions.is_empty();
     if c.show_reply_to || !c.reply_to.is_empty() {
         ui.horizontal(|ui| {
-            ui.add_space(PAST_SEND);
+            ui.add_space(past_send(ui));
             crate::bidi::vertical(ui, |ui| field(ui, &t, "Replies to", &mut c.reply_to, "Where replies go instead of to you", true, false));
         });
     }
     if let Some(r) = f.reach.as_ref().filter(|r| !matches!(r, mailcraft_engine::Reach::NotSetUp | mailcraft_engine::Reach::NoOne)) {
         ui.horizontal(|ui| {
-            ui.add_space(PAST_SEND + LABEL_W);
+            ui.add_space(past_send(ui) + label_w(ui));
             security::encryption_line(ui, &t, r, c.encrypt);
         });
     }
     ui.horizontal(|ui| {
-        ui.add_space(PAST_SEND);
+        ui.add_space(past_send(ui));
         crate::bidi::vertical(ui, |ui| field(ui, &t, "Subject", &mut c.subject, "Add a subject", false, false));
     });
     held
@@ -214,7 +214,7 @@ fn label_button(ui: &mut Ui, t: &Tokens, label: &str, enabled: bool) -> egui::Re
 /// when it opens a menu. (A framed button with its words centred, Outlook 2010's, set To and Cc
 /// apart from Subject beside them.)
 fn label_button_menu(ui: &mut Ui, t: &Tokens, label: &str, enabled: bool, menu: bool) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(LABEL_W - 8.0, ROW_H - 4.0), if enabled { Sense::click() } else { Sense::hover() });
+    let (rect, resp) = ui.allocate_exact_size(vec2(label_w(ui) - 8.0, ROW_H - 4.0), if enabled { Sense::click() } else { Sense::hover() });
     crate::widgets::named(ui, &resp, tl!(label), enabled, None);
     let hovered = resp.hovered() && enabled;
     let color = if hovered { t.text } else { t.dim };
@@ -239,7 +239,7 @@ fn label_button_menu(ui: &mut Ui, t: &Tokens, label: &str, enabled: bool, menu: 
 /// white tile, quieter than New mail, it was). `blocked`: why the message can't go from its
 /// account; it's drawn off, and a click says why.
 fn send_button(ui: &mut Ui, t: &Tokens, sending: bool, blocked: Option<&str>) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(SEND_W, crate::sizes::CONTROL_H), if sending { Sense::hover() } else { Sense::click() });
+    let (rect, resp) = ui.allocate_exact_size(vec2(send_w(ui), crate::sizes::CONTROL_H), if sending { Sense::hover() } else { Sense::click() });
     let on = !sending && blocked.is_none();
     crate::widgets::named(ui, &resp, if sending { tl!("Sending…") } else { tl!("Send") }, on, None);
     let fill = match (on, resp.hovered()) {
@@ -252,9 +252,9 @@ fn send_button(ui: &mut Ui, t: &Tokens, sending: bool, blocked: Option<&str>) ->
     let label = if sending { tl!("Sending…") } else { tl!("Send") };
     let galley = ui.painter().layout_no_wrap(label.to_string(), theme::semibold(crate::sizes::BODY), ink);
     let m = crate::bidi::Mirror::new(rect);
-    let start = rect.center().x - (galley.size().x + 22.0) / 2.0;
+    let start = rect.center().x - (galley.size().x + SEND_ICON) / 2.0;
     icons::paint(ui.painter(), m.rect(egui::Rect::from_min_size(egui::pos2(start, rect.center().y - 8.0), vec2(16.0, 16.0))), Icon::Send, ink);
-    ui.painter().galley(egui::pos2(m.start(start + 22.0, galley.size().x), rect.center().y - galley.size().y / 2.0), galley, ink);
+    ui.painter().galley(egui::pos2(m.start(start + SEND_ICON, galley.size().x), rect.center().y - galley.size().y / 2.0), galley, ink);
     match blocked {
         Some(why) => resp.on_hover_text(why),
         None => resp.on_hover_text(tl!("Send (Ctrl+Enter)")),
@@ -263,9 +263,12 @@ fn send_button(ui: &mut Ui, t: &Tokens, sending: bool, blocked: Option<&str>) ->
 
 fn field(ui: &mut Ui, t: &Tokens, label: &str, value: &mut String, hint: &str, check_addresses: bool, focus: bool) {
     ui.horizontal(|ui| {
-        // At the start of its column, as To's and Cc's are (centred, it started 8 points off).
+        // At the start of its column, as To's and Cc's are (centred, it started 8 points off); the
+        // column as wide as theirs, so its box starts where theirs do (issue #376).
+        let w = label_w(ui);
         let l = ui
-            .allocate_ui_with_layout(vec2(LABEL_W, ROW_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+            .allocate_ui_with_layout(vec2(w, ROW_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+                ui.set_min_width(w);
                 ui.label(RichText::new(tl!(label)).color(t.dim).size(crate::sizes::BODY))
             })
             .inner;
@@ -370,7 +373,7 @@ fn address_check(ui: &mut Ui, t: &Tokens, value: &str, check_addresses: bool) {
         && let Err(bad) = addr::parse_list(value)
     {
         ui.horizontal(|ui| {
-            ui.add_space(LABEL_W);
+            ui.add_space(label_w(ui));
             ui.label(RichText::new(tf!("Not an email address: {address}", address = bad)).color(t.danger).small());
         });
     }

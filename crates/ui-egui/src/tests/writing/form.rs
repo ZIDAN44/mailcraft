@@ -244,6 +244,65 @@ fn the_text_menus_keys_are_in_the_interfaces_language() {
     assert!(has(&texts, "Strg+X") && has(&texts, "Strg+V"), "{texts:?}");
 }
 
+/// Issue #376: in every language, Send holds its word and icon, and each label (To, Cc, Bcc,
+/// Subject) ends before its field starts. In Russian the icon stood out of Send, "Отправить"
+/// past its edge, and "Скрытая копия" ran into its field, the labels' column as wide as "Копия".
+#[test]
+fn send_and_the_labels_fit_their_words_in_every_language() {
+    let (mut a, _) = app("form-languages");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = egui::vec2(1280.0, 800.0);
+    frame(&ctx, &mut a, vec![]);
+    a.run("mail.new", json!({}));
+    if let Some(c) = a.session.compose.as_mut() {
+        c.show_bcc = true;
+    }
+    for lang in crate::i18n::Lang::all() {
+        a.ui.language = lang.code().into();
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let told = named(&ctx, &mut a, size);
+        let out = sized_frame(&ctx, &mut a, size, vec![]);
+        let texts = crate::tests::texts_in(&out.shapes);
+        // The fields' lines under them, across: where each field is.
+        let lines: Vec<(f32, egui::Rangef)> = out
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                egui::Shape::LineSegment { points: [p, q], .. } if (p.y - q.y).abs() < 0.5 => {
+                    Some((p.y, egui::Rangef::new(p.x.min(q.x), p.x.max(q.x))))
+                }
+                _ => None,
+            })
+            .collect();
+        let code = lang.code();
+        // Send: its word inside it, with room for its icon.
+        let send = told.iter().find(|n| n.role == egui::accesskit::Role::Button && n.name() == Some(tl!("Send"))).and_then(|n| n.rect);
+        let send = send.unwrap_or_else(|| panic!("{code}: Send"));
+        let word = texts.iter().find(|d| d.text == tl!("Send") && send.contains_rect(d.rect.shrink(1.0))).map(|d| d.ink);
+        let word = word.unwrap_or_else(|| panic!("{code}: Send's word inside it {send:?}"));
+        assert!(word.width() + 16.0 + 6.0 <= send.width(), "{code}: room in Send {send:?} for its icon and {word:?}");
+        // Each label clear of its field (the line under it, beside it).
+        for label in ["To", "Cc", "Bcc", "Subject"] {
+            let name = tl!(label);
+            // The label beside Send's column (the list and the ribbon say some of these too).
+            let ink = texts.iter().find(|d| d.text == name && d.rect.top() >= send.top() - 2.0 && d.rect.left() > send.left() - 400.0).map(|d| d.ink);
+            let ink = ink.unwrap_or_else(|| panic!("{code}: {label}'s label"));
+            let field = lines
+                .iter()
+                .filter(|(y, x)| *y > ink.bottom() && *y < ink.bottom() + 12.0 && x.span() > 200.0)
+                .map(|(_, x)| *x)
+                .max_by(|a, b| a.span().total_cmp(&b.span()));
+            let field = field.unwrap_or_else(|| panic!("{code}: {label}'s field under {ink:?}"));
+            assert!(ink.max.x <= field.min || ink.min.x >= field.max, "{code}: {label}'s label {ink:?} into its field {field:?}");
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
 /// Esc closes a message written in the main window, as closing its window does (issue #377):
 /// while the keyboard is in it, and once the people suggested are put away (the first Esc's).
 /// Nothing written, it closes; written, it asks first, as closing does. The keyboard elsewhere,

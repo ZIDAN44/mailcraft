@@ -39,6 +39,7 @@ on GitHub.
 - A meeting opened again shows every guest in **Invite** as a chip: the last was text, its name and address, on a line of its own; so too after the address book's **OK**, a meeting made from the Schedule view and **Reply with meeting** (#378).
 - **Esc** closes a message being written, as closing its window does: at once with nothing written, else asking whether to save it. In the main window it does so while the keyboard is in the message. With people suggested under To, Cc or Bcc, Esc puts them away first and the box keeps the keyboard (#377).
 - The line under **To**, **Cc** and **Bcc** runs under the whole field, people's chips included, as **Subject**'s does: it started after the last chip (#379).
+- In Russian and other languages with long words, a message's **Send** holds its icon and word, its labels' column is as wide as its longest label (**Bcc**'s ran into its field), and the question for an occurrence of a repeating event shows **Open the series** whole, with **Cancel** beside it rather than over it (#376).
 
 ## 0.44.0 - 2026-12-02
 

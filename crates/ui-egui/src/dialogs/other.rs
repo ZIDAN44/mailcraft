@@ -294,31 +294,36 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
         Dialog::WaitingInvites(f) => crate::pim_dialogs::waiting(ui, f, s, t, acts),
         // An occurrence of a repeating event (issue #241): it alone, or the series.
         Dialog::OpenRecurring { uid, occurrence, summary } => {
-            ui.set_width(crate::sizes::DIALOG_M);
+            // As wide as its buttons need in the language shown: in Russian "Открыть всю серию"
+            // was cut off, Cancel drawn over it (issue #376).
+            use widgets::ButtonKind::{Primary, Secondary};
+            let buttons = [(Primary, "Open this occurrence"), (Secondary, "Open the series"), (Secondary, "Cancel")];
+            let need = buttons.iter().map(|(k, l)| widgets::dialog_button_w(ui, *k, l)).sum::<f32>() + 2.0 * ui.spacing().item_spacing.x;
+            let width = [crate::sizes::DIALOG_M, crate::sizes::DIALOG_L].into_iter().find(|w| need <= *w).unwrap_or(need.ceil());
+            ui.set_width(width);
             title(ui, t, "Open a repeating event");
             ui.add(egui::Label::new(RichText::new(summary.as_str()).color(t.dim)).truncate());
             ui.add_space(4.0);
             ui.label(RichText::new(crate::i18n::date(&mailcraft_engine::model::dates::when_text(*occurrence, &s.clock))).color(t.dim));
             ui.add_space(12.0);
             let mut keep = true;
-            ui.horizontal(|ui| {
-                if widgets::accent_button(ui, crate::icons::Icon::Calendar, "Open this occurrence", t, true).clicked() {
-                    if let Some(d) = Dialog::open_occurrence(s, uid, *occurrence) {
-                        acts.push(Action::Dialog(d));
-                    }
+            // In the system's order, as every dialog's (Cancel was drawn over what was beside it).
+            button_row(ui, |ui| {
+                if widgets::secondary(ui, "Cancel").clicked() {
                     keep = false;
                 }
-                if ui.button(tl!("Open the series")).clicked() {
+                if widgets::secondary(ui, "Open the series").clicked() {
                     if let Some(d) = Dialog::open_event(s, uid, *occurrence) {
                         acts.push(Action::Dialog(d));
                     }
                     keep = false;
                 }
-                ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
-                    if widgets::secondary(ui, "Cancel").clicked() {
-                        keep = false;
+                if widgets::primary_button(ui, "Open this occurrence", t, true).clicked() {
+                    if let Some(d) = Dialog::open_occurrence(s, uid, *occurrence) {
+                        acts.push(Action::Dialog(d));
                     }
-                });
+                    keep = false;
+                }
             });
             keep
         }

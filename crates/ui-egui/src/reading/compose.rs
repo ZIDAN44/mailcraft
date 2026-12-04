@@ -26,16 +26,53 @@ pub(crate) use tables::TableCards;
 /// Height of an attachment chip.
 pub(super) const CHIP_H: f32 = 42.0;
 
-/// Width of the labels and label buttons left of the message's fields.
+/// Width of the labels and label buttons left of the message's fields, at least ([`label_w`]).
 const LABEL_W: f32 = 76.0;
 
-/// Width of the Send button beside the address rows, and the gap after it.
+/// The labels left of the message's fields.
+const LABELS: [&str; 6] = ["From", "To", "Cc", "Bcc", "Replies to", "Subject"];
+
+/// Room for From's chevron after its label.
+const CHEVRON_W: f32 = 14.0;
+
+/// Width of the Send button beside the address rows, at least ([`send_w`]), and the gap after it.
 const SEND_W: f32 = 84.0;
 const SEND_GAP: f32 = 10.0;
+
+/// Room in Send for its icon and the gap after it, and on each side of what it holds.
+const SEND_ICON: f32 = 22.0;
+const SEND_PAD: f32 = 12.0;
+
+/// How wide `text` is in `font`.
+fn text_w(ui: &Ui, text: &str, font: egui::FontId) -> f32 {
+    ui.painter().layout_no_wrap(text.to_string(), font, egui::Color32::PLACEHOLDER).size().x
+}
+
+/// The labels' column: as wide as its longest label in the language shown, as each field starts
+/// after it (in Russian "Скрытая копия" ran into its field, its column as wide as "Копия", issue
+/// #376).
+fn label_w(ui: &Ui) -> f32 {
+    let widest = LABELS
+        .iter()
+        .map(|l| text_w(ui, tl!(l), theme::regular(crate::sizes::BODY)) + if *l == "From" { CHEVRON_W } else { 0.0 })
+        .fold(0.0, f32::max);
+    // Its button's own gap after it, and a few points before the field.
+    (widest.ceil() + 8.0 + 4.0).max(LABEL_W)
+}
+
+/// Send's width: as its word and icon need in the language shown, saying Send or Sending… (its
+/// icon stood out of it in Russian, "Отправить" past its edge, issue #376).
+fn send_w(ui: &Ui) -> f32 {
+    let widest = [tl!("Send"), tl!("Sending…")].into_iter().map(|l| text_w(ui, l, theme::semibold(crate::sizes::BODY))).fold(0.0, f32::max);
+    (widest.ceil() + SEND_ICON + 2.0 * SEND_PAD).max(SEND_W)
+}
+
 /// How far in the rows under Send start (Replies to, Subject, the attachments): past it, as the
 /// rows beside it are (after Send and its gap, each followed by a row's spacing, 8, less the one
 /// a row under it puts after this).
-const PAST_SEND: f32 = SEND_W + SEND_GAP + 8.0;
+fn past_send(ui: &Ui) -> f32 {
+    send_w(ui) + SEND_GAP + 8.0
+}
 
 const ROW_H: f32 = 30.0;
 

@@ -36,11 +36,10 @@ pub enum ButtonKind {
 /// [`crate::sizes::BUTTON_MIN_W`] wide (Cancel was shorter and narrower than the button beside
 /// it). One that can't be used now is drawn quiet, not as a darker button.
 pub fn dialog_button(ui: &mut Ui, kind: ButtonKind, label: &str, t: &Tokens, enabled: bool) -> Response {
-    use crate::sizes::{BUTTON_MIN_W, CONTROL_H, CONTROL_RADIUS};
+    use crate::sizes::{CONTROL_H, CONTROL_RADIUS};
     let label = tl!(label);
-    let font = if kind == ButtonKind::Secondary { theme::regular(crate::sizes::BODY) } else { theme::semibold(crate::sizes::BODY) };
-    let galley = ui.painter().layout_no_wrap(label.to_string(), font, t.text);
-    let size = vec2((galley.size().x + 32.0).max(BUTTON_MIN_W), CONTROL_H);
+    let galley = ui.painter().layout_no_wrap(label.to_string(), button_font(kind), t.text);
+    let size = vec2(button_w(galley.size().x), CONTROL_H);
     let (rect, resp) = ui.allocate_exact_size(size, if enabled { Sense::click() } else { Sense::hover() });
     named(ui, &resp, label, enabled, None);
     let hovered = enabled && resp.hovered();
@@ -63,6 +62,22 @@ pub fn dialog_button(ui: &mut Ui, kind: ButtonKind, label: &str, t: &Tokens, ena
     }
     ui.painter().galley_with_override_text_color(rect.center() - galley.size() / 2.0, galley, ink);
     resp
+}
+
+/// A dialog button's words' font: Semibold on a filled one.
+fn button_font(kind: ButtonKind) -> egui::FontId {
+    if kind == ButtonKind::Secondary { theme::regular(crate::sizes::BODY) } else { theme::semibold(crate::sizes::BODY) }
+}
+
+/// A dialog button's width for words `text_w` wide.
+fn button_w(text_w: f32) -> f32 {
+    (text_w + 32.0).max(crate::sizes::BUTTON_MIN_W)
+}
+
+/// How wide [`dialog_button`] draws `label` of `kind`, in the language shown: for a dialog made as
+/// wide as its row of buttons needs.
+pub(crate) fn dialog_button_w(ui: &Ui, kind: ButtonKind, label: &str) -> f32 {
+    button_w(ui.painter().layout_no_wrap(tl!(label).to_string(), button_font(kind), Color32::PLACEHOLDER).size().x)
 }
 
 /// A dialog's main button (OK, Connect, Save…): filled in the app colour, words only.
