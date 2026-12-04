@@ -584,6 +584,9 @@ impl Backend for WebBackend {
             }
             // No autoconfiguration in the browser: the user gives the JMAP address.
             Job::Discover { email, .. } => emit(sh, Event::Discovered { email, config: None, source: String::new() }),
+            // Nor a mail service's servers (a browser's accounts are JMAP, which trust nothing by
+            // hand): none found.
+            Job::FindProviderServers { account, host, .. } => emit(sh, Event::ProviderServers { account, host, imap: None, pop: None, smtp: None }),
             Job::SignIn { account } => {
                 status(sh, &account.id, SyncStatus::NeedsPassword { error: "signing in through Google or Microsoft needs the desktop app".into() })
             }

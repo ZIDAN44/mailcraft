@@ -173,8 +173,8 @@ impl ServerCertVerifier for Distrusting {
 }
 
 mod own;
-pub(crate) use own::Own;
 pub use own::Trusted;
+pub(crate) use own::{Own, names_host};
 
 #[cfg(test)]
 pub(crate) mod test_certs;

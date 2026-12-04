@@ -298,6 +298,10 @@ pub struct Session {
     /// each while MailCraft runs, and the window asks when nothing else is open.
     pub ask_certificate: Vec<(String, mailcraft_model::UntrustedCertificate)>,
     asked_certificate: HashSet<(String, String)>,
+    /// The servers an account's mail service gives, by the account and the server whose
+    /// certificate is made out to other names (issue #402): looked for once each while MailCraft
+    /// runs, `None` while that's under way.
+    provider_servers: HashMap<(String, String), Option<accounts::ProviderServers>>,
     /// The messages on screen, newest first.
     pub list: Vec<SharedSummary>,
     /// Conversations over `list` (when [`Prefs::conversations`] is on).

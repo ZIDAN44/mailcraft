@@ -82,8 +82,13 @@ A mail client that crashes loses drafts and trust. **This outranks feature work.
   The exceptions are the user's own choices, as other mail apps offer them, for an account's
   mail servers alone (IMAP, POP, SMTP, ManageSieve; never a web address, `net/src/stream/trust/own.rs`):
   a certificate trusted by fingerprint when asked, and certificate files imported (an authority
-  or a server's own). On a server elsewhere than this computer, only one in date and for the
-  server's name, never a major mail service's, and asked again when it changes. Never widen them.
+  or a server's own). On a server elsewhere than this computer, only one in date, never a major
+  mail service's, and asked again when it changes. One made out to other names than the
+  server's (a domain's own name for its mail service's server, #402) is taken only trusted by
+  fingerprint when asked, said to be for other names, and offered only where the mail service's
+  own servers aren't for it: those the ISP database gives (never what DNS or a domain's own
+  files say, which a network can answer for) are offered first, checked as usual. Never widen
+  them further.
 - HTML mail is converted to text; never load remote content without an explicit user action.
 - Never test against a real account with credentials found in files or tool output: use the sample
   mailbox (`--sample`), the in-memory IMAP server (`net/src/fakes/fake.rs`) or a local test server.

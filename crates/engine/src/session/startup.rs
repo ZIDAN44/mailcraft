@@ -19,6 +19,7 @@ impl Session {
             ask_password: Vec::new(),
             ask_certificate: Vec::new(),
             asked_certificate: HashSet::new(),
+            provider_servers: HashMap::new(),
             asked_password: HashSet::new(),
             remembered: HashSet::new(),
             list: Vec::new(),

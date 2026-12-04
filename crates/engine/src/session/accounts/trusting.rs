@@ -2,9 +2,13 @@
 //! (issues #77 and #105): a mail server's certificate no authority vouches for, asked about once
 //! and trusted by its fingerprint, and certificates imported from files (an authority a company
 //! runs, or a server's own). For the account's mail servers only; the network layer says how far
-//! (`net/src/stream/trust/own.rs`).
+//! (`net/src/stream/trust/own.rs`). A certificate made out to other names than the server's
+//! (a domain's own name for its mail service's server, issue #402) has the servers the mail
+//! service gives looked for, to change to where the certificate is for them: the connection is
+//! then checked in full, and nothing needs trusting.
 
 use super::*;
+use mailcraft_model::ServerConfig;
 
 /// A certificate an account trusts, for showing.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -14,6 +18,40 @@ pub struct TrustedCertificate {
     /// Whom it's for, and who issued it, when it came from a file (one trusted when asked is
     /// known by its fingerprint alone).
     pub name: Option<(String, String)>,
+}
+
+/// The servers an account's mail service gives, each where the certificate its server showed is
+/// for it (issue #402).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProviderServers {
+    pub imap: Option<ServerConfig>,
+    pub pop: Option<ServerConfig>,
+    pub smtp: Option<ServerConfig>,
+}
+
+impl ProviderServers {
+    /// The account as it is with each of its servers named `host` changed to the mail
+    /// service's own of that kind, or `None` when there's none to change to.
+    pub fn applied(&self, config: &AccountConfig, host: &str) -> Option<AccountConfig> {
+        let named = |s: &ServerConfig| s.host.trim().eq_ignore_ascii_case(host.trim());
+        let mut changed = config.clone();
+        let mut any = false;
+        if let Some(to) = self.imap.as_ref().filter(|_| named(&config.imap)) {
+            changed.imap = to.clone();
+            any = true;
+        }
+        if let (Some(to), Some(pop)) = (self.pop.as_ref(), changed.pop.as_mut())
+            && named(pop)
+        {
+            *pop = to.clone();
+            any = true;
+        }
+        if let Some(to) = self.smtp.as_ref().filter(|_| named(&config.smtp)) {
+            changed.smtp = to.clone();
+            any = true;
+        }
+        any.then_some(changed)
+    }
 }
 
 impl Session {
@@ -28,9 +66,76 @@ impl Session {
         let mut shown = (**shown).clone();
         shown.host = shown.host.trim().to_string();
         shown.fingerprint = shown.fingerprint.to_ascii_lowercase();
+        // Made out to other names: the mail service's own servers are looked for, once.
+        if shown.other_names && shown.remote {
+            self.find_provider_servers(account, &shown);
+        }
         if self.asked_certificate.len() < 64 && self.asked_certificate.insert((account.to_string(), shown.fingerprint.clone())) {
             self.ask_certificate.push((account.to_string(), shown));
         }
+    }
+
+    /// Look for the servers the account's mail service gives, for its server `shown.host`, whose
+    /// certificate is made out to `shown.names`; once each while MailCraft runs.
+    fn find_provider_servers(&mut self, account: &str, shown: &mailcraft_model::UntrustedCertificate) {
+        let key = (account.to_string(), shown.host.to_ascii_lowercase());
+        if self.provider_servers.contains_key(&key) || self.provider_servers.len() >= 64 {
+            return;
+        }
+        let Ok(config) = self.mail_servers_of(account) else { return };
+        self.provider_servers.insert(key, None);
+        let rules = self.discover_rules();
+        let names = shown.names.iter().take(64).cloned().collect();
+        self.push_job(mailcraft_model::Job::FindProviderServers {
+            account: account.to_string(),
+            email: config.email,
+            host: shown.host.clone(),
+            names,
+            rules,
+        });
+    }
+
+    /// The mail service's servers were looked for (issue #402).
+    pub(crate) fn found_provider_servers(
+        &mut self,
+        account: String,
+        host: String,
+        imap: Option<ServerConfig>,
+        pop: Option<ServerConfig>,
+        smtp: Option<ServerConfig>,
+    ) {
+        let key = (account, host.trim().to_ascii_lowercase());
+        // Only what was asked for.
+        if let Some(slot) = self.provider_servers.get_mut(&key) {
+            *slot = Some(ProviderServers { imap, pop, smtp });
+        }
+    }
+
+    /// The servers an account's mail service gives for its server `host`, whose certificate is
+    /// made out to other names: `None` while they're looked for, or when they aren't; empty when
+    /// none was found.
+    pub fn provider_servers(&self, account: &str, host: &str) -> Option<&ProviderServers> {
+        self.provider_servers.get(&(account.to_string(), host.trim().to_ascii_lowercase())).and_then(Option::as_ref)
+    }
+
+    /// Whether the servers an account's mail service gives for its server `host` are being looked
+    /// for.
+    pub fn looking_for_provider_servers(&self, account: &str, host: &str) -> bool {
+        matches!(self.provider_servers.get(&(account.to_string(), host.trim().to_ascii_lowercase())), Some(None))
+    }
+
+    /// Change an account's servers named `host`, whose certificate is made out to other names, to
+    /// those its mail service gives, which that certificate is for (issue #402), and connect
+    /// again: checked in full, nothing trusted by hand.
+    pub fn use_provider_servers(&mut self, account: &str, host: &str) -> CmdResult {
+        let config = self.mail_servers_of(account)?;
+        let changed = self
+            .provider_servers(account, host)
+            .and_then(|found| found.applied(&config, host))
+            .ok_or_else(|| CmdError::Params("the mail service gives no server for that one that its certificate is for".into()))?;
+        let servers = serde_json::json!({ "imap": changed.imap, "pop": changed.pop, "smtp": changed.smtp });
+        self.update_account(changed, None)?;
+        Ok(serde_json::json!({ "account": account, "servers": servers }))
     }
 
     /// The account, if it connects to mail servers of its own (IMAP or POP, and SMTP): what it

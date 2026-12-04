@@ -108,6 +108,16 @@ pub enum Event {
         config: Option<Box<AccountConfig>>,
         source: String,
     },
+    /// The servers the mail service of an account's address gives, for each of its kinds, where
+    /// the certificate `host` showed is made out to that server's name; `None` where it isn't,
+    /// or nothing was found ([`Job::FindProviderServers`], issue #402).
+    ProviderServers {
+        account: String,
+        host: String,
+        imap: Option<ServerConfig>,
+        pop: Option<ServerConfig>,
+        smtp: Option<ServerConfig>,
+    },
     /// Show this page in the browser (an OAuth sign-in page).
     OpenUrl {
         url: String,

@@ -303,4 +303,26 @@ impl Pool {
             self.sink.emit(Event::Discovered { email: asked, config: None, source: String::new() });
         }
     }
+
+    /// The servers an account's mail service gives where its certificate is for them (issue
+    /// #402), looked for on a thread of its own: the account's may be busy failing to connect.
+    pub(super) fn find_provider_servers(
+        &self,
+        account: String,
+        email: String,
+        host: String,
+        names: Vec<String>,
+        rules: mailcraft_model::DiscoverRules,
+    ) {
+        let (sink, asked) = (self.sink.clone(), (account.clone(), host.clone()));
+        let spawned = spawn("mail-provider", move || {
+            let found = crate::autoconfig::provider_servers(&email, &names, &rules);
+            sink.emit(Event::ProviderServers { account, host, imap: found.imap, pop: found.pop, smtp: found.smtp });
+        });
+        if let Err(e) = spawned {
+            log::warn!("the mail service's servers: {e}");
+            let (account, host) = asked;
+            self.sink.emit(Event::ProviderServers { account, host, imap: None, pop: None, smtp: None });
+        }
+    }
 }

@@ -102,9 +102,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.trust_certificate(p::req_str(v, "account")?, p::req_str(v, "fingerprint")?)
         })
         .params(
-            r#"{"account": string, "fingerprint": string (the SHA-256, in hex, of the certificate a mail server showed that no authority vouches for: it's trusted for that account's IMAP, POP, SMTP and Sieve servers, elsewhere than this computer only while it's in date and for the server's name)}"#,
+            r#"{"account": string, "fingerprint": string (the SHA-256, in hex, of the certificate a mail server showed that no authority vouches for: it's trusted for that account's IMAP, POP, SMTP and Sieve servers, elsewhere than this computer only while it's in date)}"#,
         )
         .asks(),
+        CommandSpec::new("account.useProviderServers", "Use the mail service's servers", "Account status", |s, v| {
+            s.use_provider_servers(p::req_str(v, "account")?, p::req_str(v, "host")?)
+        })
+        .params(
+            r#"{"account": string, "host": string (an account's server whose certificate is made out to other names: each of its servers of that name is changed to the one its mail service gives, which the certificate is for, found when the certificate was shown)}"#,
+        ),
         CommandSpec::new("account.trustCertificateFile", "Trust a certificate file", "File › Accounts › Server settings", |s, v| {
             let account = p::req_str(v, "account")?.to_string();
             let data = match p::bytes(v, "data", 64 << 10)? {

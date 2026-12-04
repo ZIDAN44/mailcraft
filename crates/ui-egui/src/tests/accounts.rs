@@ -687,6 +687,7 @@ fn a_server_elsewhere_s_certificate_is_asked_about_and_listed() {
         names: vec!["mail.corp.test".into()],
         not_before: 1_700_000_000,
         not_after: 1_900_000_000,
+        other_names: false,
     };
     let status = SyncStatus::Error { error: shown.refusal(), kind: FailureKind::UntrustedCertificate(Box::new(shown)) };
     a.session.apply(MailEvent::Status { account: id.clone(), status });

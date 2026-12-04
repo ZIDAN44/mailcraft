@@ -7,7 +7,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AccountConfig, Flags, Folder, Identity, MessageKey, Summary};
+use crate::{AccountConfig, Flags, Folder, Identity, MessageKey, ServerConfig, Summary};
 
 mod compact;
 pub mod eta;
@@ -27,7 +27,7 @@ pub use import::*;
 pub use keys::{HeldKey, Revocation};
 pub use op::{FollowUpDay, Op};
 pub use progress::Work;
-pub use status::{FailureKind, LOCAL_CERTIFICATE, REMOTE_CERTIFICATE, SyncStatus, UntrustedCertificate};
+pub use status::{FailureKind, LOCAL_CERTIFICATE, OTHER_NAMES_CERTIFICATE, REMOTE_CERTIFICATE, SyncStatus, UntrustedCertificate};
 pub use transfer::{Transfer, TransferKind, TransferState};
 pub use vacation::{Vacation, is_day, moment};
 
@@ -150,6 +150,11 @@ pub enum Job {
     FetchCalendar { account: String, calendar: String, url: String, etag: String, modified: String },
     /// Look up the server settings for an address (autoconfiguration), the ways `rules` allow.
     Discover { email: String, rules: crate::DiscoverRules },
+    /// Look for the servers the mail service of an account's address gives, when one of its
+    /// servers, `host`, showed a certificate made out to `names` (issue #402): in the ISP
+    /// database alone, which a network can't forge, for the address's domain and then its mail
+    /// exchanger's, the ways `rules` allow. Answered by [`Event::ProviderServers`].
+    FindProviderServers { account: String, email: String, host: String, names: Vec<String>, rules: crate::DiscoverRules },
     /// Sign an OAuth account in through the browser; it starts once signed in.
     SignIn { account: AccountConfig },
     /// Work offline (every account's connection closed, changes and mail kept to send later), or
@@ -415,6 +420,8 @@ impl Job {
             | Job::ReadMessageFile { .. }
             | Job::InspectDataFile { .. }
             | Job::Discover { .. }
+            // Looked for on a thread of its own: the account's may be busy failing to connect.
+            | Job::FindProviderServers { .. }
             | Job::WorkOffline { .. }
             | Job::SetSync { .. }
             | Job::CheckUpdates

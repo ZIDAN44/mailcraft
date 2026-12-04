@@ -147,6 +147,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
                 names: vec!["mail.corp.test".into(), "imap.corp.test".into()],
                 not_before: 1_700_000_000,
                 not_after: 1_900_000_000,
+                other_names: false,
             }),
         }),
         Some(Dialog::add_account_with("zoe@hotmail.com", true)),

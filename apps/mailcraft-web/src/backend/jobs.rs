@@ -158,6 +158,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::FetchUrl { .. }
         | Job::FetchCalendar { .. }
         | Job::Discover { .. }
+        | Job::FindProviderServers { .. }
         | Job::SignIn { .. }
         | Job::ImportPst { .. }
         | Job::RereadDataFile { .. }
