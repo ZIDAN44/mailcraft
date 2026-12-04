@@ -81,8 +81,13 @@ impl Body<'_> {
             content
         };
         let mut took = vec![0.0; row.len()];
+        // Copied a row to a line and a cell to a tab, side by side or stacked (#393).
+        text_selection::row(st);
         if stack {
             for (i, c) in row.iter().enumerate() {
+                if i > 0 {
+                    text_selection::cell(st);
+                }
                 if !c.blocks.is_empty()
                     && let Some(t) = took.get_mut(i)
                 {
@@ -93,6 +98,9 @@ impl Body<'_> {
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = room.spacing;
                 for (i, w) in widths.iter().enumerate() {
+                    if i > 0 {
+                        text_selection::cell(st);
+                    }
                     let h = cell(self, st, ui, i, *w);
                     if let Some(t) = took.get_mut(i) {
                         *t = h;

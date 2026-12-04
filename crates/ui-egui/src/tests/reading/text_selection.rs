@@ -75,6 +75,22 @@ fn ctrl_a_selects_the_whole_message_and_copies_it_in_order() {
     assert!(got.contains("in it.\n"), "a line break between blocks: {got:?}");
 }
 
+/// A table copied goes into a spreadsheet as it was (#393): a cell to a tab and a row to a line,
+/// as a browser copies one, an empty cell keeping its column. Each cell was a line of its own,
+/// pasted into Excel one under another.
+#[test]
+fn a_table_is_copied_a_row_to_a_line_and_a_cell_to_a_tab() {
+    let (mut a, _) = app("select-table-copy");
+    let ctx = egui::Context::default();
+    let html = "<html><body><p>Our figures:</p><table border=1><tr><td>a</td><td>b</td><td>c</td></tr>\
+        <tr><td>1</td><td></td><td>3</td></tr><tr><td>5</td><td>6</td><td>7</td></tr></table><p>Thanks</p></body></html>";
+    let area = open(&mut a, &ctx, html_message(html));
+    click_at(&ctx, &mut a, area.left_top() + egui::vec2(4.0, 8.0), egui::PointerButton::Primary, Modifiers::NONE);
+    frame(&ctx, &mut a, vec![key(Key::A, Modifiers::COMMAND)]);
+    let got = copied(&ctx, &mut a, vec![Event::Copy]).expect("copied");
+    assert!(got.contains("Our figures:\na\tb\tc\n1\t\t3\n5\t6\t7\nThanks"), "{got:?}");
+}
+
 /// With the message list clicked after the text, Ctrl+A is the list's again: every message.
 #[test]
 fn ctrl_a_in_the_message_list_still_selects_its_messages() {

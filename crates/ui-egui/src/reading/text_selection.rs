@@ -8,11 +8,12 @@
 //! at or past the view's top or bottom, it scrolls, faster the farther out), Shift+click,
 //! Shift with the arrows, Home and End (Ctrl too) move it across runs, keeping it in view, and
 //! Ctrl+A takes the whole text. A copy joins what's selected in reading order, a line break
-//! between lines. The keys are the text's while it has the keyboard: from a press in it until a
-//! press elsewhere (the message list keeps Ctrl+A and the arrows) or a box taking the keys; a
-//! message's own window gives them to its text from the start. Another message shown in its
-//! place lets go of a text's selection and keys. On a touch screen a finger dragged over the
-//! text scrolls it, as over egui's labels: a press there only places the selection's start.
+//! between lines (a tab between a table's cells). The keys are the text's while it has the
+//! keyboard: from a press in it until a press elsewhere (the message list keeps Ctrl+A and the
+//! arrows) or a box taking the keys; a message's own window gives them to its text from the start.
+//! Another message shown in its place lets go of a text's selection and keys. On a touch screen a
+//! finger dragged over the text scrolls it, as over egui's labels: a press there only places the
+//! selection's start.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -71,6 +72,8 @@ struct Run {
     n: u32,
     /// Line breaks before it: 0 on the line of the run before, 1 on the next, 2 after a gap.
     breaks: u8,
+    /// Copied after this many tabs instead: the first of a table's next cell in its row (#393).
+    tabs: u8,
     galley: Arc<Galley>,
     pos: Pos2,
     color: Color32,
@@ -123,6 +126,7 @@ pub(crate) struct Doc {
     part: u32,
     n: u32,
     breaks: u8,
+    tabs: u8,
     top: f32,
     runs: Vec<Run>,
     /// What's under the runs, between and beside them.
@@ -201,7 +205,8 @@ impl Doc {
         for (i, r) in self.runs.iter().enumerate() {
             let Some(range) = self.range_of(i) else { continue };
             if !first {
-                (0..r.breaks).for_each(|_| out.push('\n'));
+                let (sep, n) = if r.tabs > 0 { ('\t', r.tabs) } else { ('\n', r.breaks) };
+                (0..n).for_each(|_| out.push(sep));
             }
             first = false;
             out.push_str(slice_char_range(r.galley.text(), CharIndex(range.start)..CharIndex(range.end)));
@@ -442,7 +447,7 @@ pub(crate) fn begin(st: &mut UiState, ui: &mut Ui, id: egui::Id, window: bool) {
     }
     d.window = window;
     d.runs.clear();
-    (d.part, d.n, d.breaks) = (0, 0, 0);
+    (d.part, d.n, d.breaks, d.tabs) = (0, 0, 0, 0);
     d.top = ui.cursor().top();
     // Under the text (its runs are on top): a press or drag between lines is the text's, not a
     // drag of the scroll area. Not on a touch screen, where a finger's drag scrolls (as over
@@ -474,6 +479,22 @@ pub(crate) fn line(st: &mut UiState) {
 pub(crate) fn blank(st: &mut UiState) {
     if let Some((_, d)) = &mut st.text_selection.cur {
         d.breaks = d.breaks.max(1).saturating_add(1).min(MAX_BREAKS);
+    }
+}
+
+/// A table's row starts: its first cell on a line of its own, copied so (a cell to a tab, a row
+/// to a line, as a browser copies a table and a spreadsheet reads it, #393).
+pub(crate) fn row(st: &mut UiState) {
+    if let Some((_, d)) = &mut st.text_selection.cur {
+        (d.breaks, d.tabs) = (d.breaks.max(1), 0);
+    }
+}
+
+/// The next cell of a table's row starts: what it holds is copied after a tab (one for each cell
+/// before it with nothing in it, which keep their columns).
+pub(crate) fn cell(st: &mut UiState) {
+    if let Some((_, d)) = &mut st.text_selection.cur {
+        d.tabs = d.tabs.saturating_add(1);
     }
 }
 
@@ -512,11 +533,12 @@ pub(crate) fn run(st: &mut UiState, ui: &mut Ui, text: impl Into<egui::WidgetTex
     };
     let painter = ui.painter().clone();
     let slot = painter.add(egui::Shape::Noop);
-    let breaks = std::mem::take(&mut d.breaks);
+    let (breaks, tabs) = (std::mem::take(&mut d.breaks), std::mem::take(&mut d.tabs));
     d.runs.push(Run {
         part: d.part,
         n: d.n,
         breaks,
+        tabs,
         galley,
         pos,
         color,

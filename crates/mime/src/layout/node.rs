@@ -606,6 +606,38 @@ impl Node {
         }
         out
     }
+
+    /// The widths a table's columns are given by its `<col>`s (`<col width="100">`, or in their
+    /// style; a `<colgroup>`'s own for its columns when it holds none), one for each column they
+    /// span, `None` where none is said: Google Sheets sizes a table so, as Gmail sends it (#393).
+    pub(super) fn column_widths(&self) -> Vec<Option<Width>> {
+        /// Columns read at most (a hostile `span`, or thousands of `<col>`s).
+        const MOST: usize = 1000;
+        let span = |n: &Node| n.attr("span").and_then(|s| s.trim().parse::<usize>().ok()).unwrap_or(1).clamp(1, MOST);
+        let mut out = Vec::new();
+        let mut add = |n: &Node, width: Option<Width>| {
+            let room = MOST.saturating_sub(out.len());
+            out.extend(std::iter::repeat_n(width, span(n).min(room)));
+        };
+        for k in &self.kids {
+            let Kid::El(n) = k else { continue };
+            match n.tag.as_str() {
+                "col" => add(n, n.width()),
+                "colgroup" => {
+                    let cols: Vec<&Node> =
+                        n.kids.iter().filter_map(|k| if let Kid::El(c) = k { Some(c) } else { None }).filter(|c| c.tag == "col").collect();
+                    if cols.is_empty() {
+                        add(n, n.width());
+                    }
+                    for c in cols {
+                        add(c, c.width().or_else(|| n.width()));
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
+    }
 }
 
 impl Node {
