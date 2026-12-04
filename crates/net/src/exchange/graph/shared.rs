@@ -14,12 +14,23 @@ use super::*;
 /// Most shared mailboxes an account opens.
 const MAX_SHARED: usize = 20;
 
+/// How long after a shared mailbox's folders couldn't be listed they're asked for again: a
+/// mailbox the account can't open costs a request a minute at most, not one a change.
+pub(super) const SHARED_AGAIN: std::time::Duration = std::time::Duration::from_secs(60);
+
 impl Client {
     /// The shared mailboxes the account has added by hand (their addresses): only those
     /// ([`Client::added_shared`]) are listed; the folders a relist finds name the rest.
     pub fn set_shared(&self, addresses: &[String]) {
         *self.shared_added.borrow_mut() = addresses.iter().map(|a| a.trim().to_string()).filter(|a| a.contains('@')).take(MAX_SHARED).collect();
         self.shared_listed.set(false);
+        self.shared_tried.set(None);
+    }
+
+    /// A test's wait before listing a shared mailbox again ([`SHARED_AGAIN`]).
+    #[cfg(test)]
+    pub(crate) fn list_shared_again_after(&self, wait: std::time::Duration) {
+        self.shared_again.set(wait);
     }
 
     /// The addresses added by hand ([`Client::set_shared`]).
@@ -50,18 +61,33 @@ impl Client {
         }
     }
 
-    /// The shared mailboxes' folders noted (`shared_roles`), once a connection, when it hasn't
-    /// listed its folders: one the account can't open is left out, as a listing leaves it.
+    /// The shared mailboxes' folders noted (`shared_roles`) on a connection that hasn't listed
+    /// them all: those not noted yet, and again a while later ([`SHARED_AGAIN`]) for one that
+    /// couldn't be (down a moment, or one the account can't open).
     fn list_shared(&self) {
         // Not from within another mailbox: its folders would be asked for there.
-        if self.anchor.borrow().is_some() || self.shared_listed.replace(true) {
+        if self.anchor.borrow().is_some() || self.shared_listed.get() {
             return;
         }
+        if self.shared_tried.get().is_some_and(|at| at.elapsed() < self.shared_again.get()) {
+            return;
+        }
+        self.shared_tried.set(Some(std::time::Instant::now()));
+        let mut all = true;
         for address in self.added_shared() {
-            if let Err(e) = self.another_mailbox(&address) {
-                log::info!("shared mailbox {address}: {e}");
+            if self.shared_roles.borrow().values().any(|(a, _)| a.eq_ignore_ascii_case(&address)) {
+                continue;
+            }
+            match self.another_mailbox(&address) {
+                Ok(found) if found.len() > 1 => {}
+                Ok(_) => all = false,
+                Err(e) => {
+                    log::info!("shared mailbox {address}: {e}");
+                    all = false;
+                }
             }
         }
+        self.shared_listed.set(all);
     }
 
     /// Run `f` with its requests sent in the mailbox of `address`: under it, where the

@@ -66,10 +66,14 @@ pub struct Client {
     /// The folders of the shared mailboxes listed: the mailbox each is in (its address) and the
     /// role it has there (`Other` for its top folder and the folders that aren't special here).
     shared_roles: RefCell<HashMap<String, (String, FolderRole)>>,
-    /// Whether the shared mailboxes' folders were listed on this connection (`shared_roles`
+    /// Whether every shared mailbox's folders were listed on this connection (`shared_roles`
     /// holds them then): a connection that listed none, as the second one opening mail, lists
     /// them before working in one of their folders ([`Client::in_folder`]).
     shared_listed: Cell<bool>,
+    /// When the shared mailboxes were last listed, and how long after a mailbox not listed then
+    /// is asked for again ([`shared::SHARED_AGAIN`]).
+    shared_tried: Cell<Option<std::time::Instant>>,
+    shared_again: Cell<std::time::Duration>,
     /// The mailbox requests are aimed at (`/users/{mailbox}/…` instead of `/me/…`) while a
     /// shared mailbox's folder is worked in.
     anchor: RefCell<Option<String>>,
@@ -136,6 +140,8 @@ impl Client {
             shared_open: RefCell::new(Vec::new()),
             shared_roles: RefCell::new(HashMap::new()),
             shared_listed: Cell::new(false),
+            shared_tried: Cell::new(None),
+            shared_again: Cell::new(shared::SHARED_AGAIN),
             anchor: RefCell::new(None),
         };
         c.get("/me/mailFolders/inbox?$select=id")?;
@@ -297,7 +303,7 @@ impl Client {
         // A shared mailbox's folders, under a folder of its own; one the account can't open
         // (no Full Access on it, or nothing of it there) is left out.
         let mut open = Vec::new();
-        self.shared_listed.set(true);
+        self.shared_tried.set(Some(std::time::Instant::now()));
         for address in self.added_shared() {
             match self.another_mailbox(&address) {
                 Ok(mut theirs) if theirs.len() > 1 => {
@@ -309,6 +315,8 @@ impl Client {
                 Err(e) => log::warn!("shared mailbox {}: {e}", address),
             }
         }
+        // One not listed is asked for again a while later ([`Client::in_folder`]).
+        self.shared_listed.set(open.len() == self.added_shared().len());
         *self.shared_open.borrow_mut() = open;
         Ok(out)
     }

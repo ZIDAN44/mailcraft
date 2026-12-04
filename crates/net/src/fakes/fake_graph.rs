@@ -132,6 +132,8 @@ pub struct Data {
     pub unreadable: Vec<String>,
     /// A message's change (its read state, flag…) fails on the server.
     pub unchangeable: bool,
+    /// The shared mailboxes' requests fail on the server (a moment it's down).
+    pub shared_down: bool,
     /// People's free/busy times (issue #140): (address, a `scheduleItem` as Graph gives it, in
     /// UTC). Anyone asked about who has none here and isn't in [`Data::others`] or the
     /// directory isn't found.
@@ -350,6 +352,9 @@ impl Data {
     fn as_mailbox(&mut self, who: &str, parts: &[&str], f: impl FnOnce(&mut Data, &[&str]) -> Answer) -> Answer {
         let who = crate::oauth::unpct(who);
         let Some(i) = self.shared.iter().position(|s| s.address.eq_ignore_ascii_case(&who)) else { return not_found() };
+        if self.shared_down {
+            return error(503, "ServiceUnavailable", "the mailbox is down a moment");
+        }
         let own = (std::mem::take(&mut self.folders), std::mem::take(&mut self.messages), std::mem::take(&mut self.sent));
         std::mem::swap(&mut self.folders, &mut self.shared[i].folders);
         std::mem::swap(&mut self.messages, &mut self.shared[i].messages);
