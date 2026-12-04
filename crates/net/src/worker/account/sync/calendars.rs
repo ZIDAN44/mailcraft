@@ -29,6 +29,8 @@ impl Worker {
         }
         // On-premises Exchange: its calendar and contacts through EWS.
         if matches!(self.conn, Some(Conn::Ews(_))) {
+            // What the server said changed so far is read by this pass (issue #388).
+            self.pim_changed = false;
             let pim = self.pim_taken_in();
             let alone = self.sharing_times_alone(&pim);
             let mut pass = crate::ews_pim::Pass::new(now()).sharing_times_alone(alone.clone());

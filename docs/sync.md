@@ -120,7 +120,9 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
     mail is looked at between steps, and Send / Receive reads it then.
   - A pull subscription to the mailbox's folders (`ews/watch.rs`) says which changed. It's
     asked every 30 seconds, and the folders it names are read then, so mail an Inbox rule files
-    elsewhere doesn't wait for the full sync; the Inbox is read every 2 minutes besides. The
+    elsewhere doesn't wait for the full sync; the Inbox is read every 2 minutes besides. One
+    naming the Calendar, Contacts, Tasks or Notes folder has the calendars and contacts read
+    then too. The
     looks count from the last, whatever else is done meanwhile, and go on between the folders
     of a long full sync. A subscription that lapsed is made again.
   - A moved message shows as a new one.

@@ -71,6 +71,31 @@ fn mail_a_rule_filed_comes_with_the_next_look() {
     assert!(m.data.lock().unwrap().get_events_asked > 0);
 }
 
+/// Issue #388: an appointment made elsewhere (in OWA) comes with the next look, as mail does: the
+/// subscription said the calendar changed, and it was read only with the next full sync, ten
+/// minutes and more on.
+#[test]
+fn an_appointment_made_elsewhere_comes_with_the_next_look() {
+    let m = mailbox("watch-calendar", &[], |_| {});
+    until(&m.pool, "the calendars read", |e| matches!(e, Event::DavSynced { .. }));
+    eventually("subscribed", || !m.data.lock().unwrap().subscriptions.is_empty());
+    let full_syncs = listings(&m.data);
+    {
+        let mut d = m.data.lock().unwrap();
+        let cal = d.by_name("Calendar").unwrap().id.clone();
+        let item =
+            parse("<t:CalendarItem><t:Subject>Made in OWA</t:Subject><t:Start>2026-12-04T09:00:00Z</t:Start><t:UID>owa-1</t:UID></t:CalendarItem>");
+        d.pim.push(PimItem::new("OWA1", cal, item.kids[0].clone()));
+    }
+    let made = |e: &Event| matches!(e, Event::DavSynced { sync, .. } if sync.events.iter().any(|x| x.event.summary == "Made in OWA"));
+    until(&m.pool, "the appointment read", made);
+    assert_eq!(listings(&m.data), full_syncs, "by a look, not a full sync");
+    // Read once: a pass that changes nothing there isn't news for the next look.
+    std::thread::sleep(LOOK * 8);
+    let after: Vec<Event> = std::iter::from_fn(|| m.pool.wait(Duration::ZERO)).collect();
+    assert!(!after.iter().any(|e| matches!(e, Event::DavSynced { .. })), "{after:?}");
+}
+
 /// Mail marked read or unread in another program, in a folder a rule files into, changes here
 /// with the next look too (the reporter's: it waited for the full sync, as new mail did).
 #[test]

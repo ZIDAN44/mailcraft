@@ -7,7 +7,8 @@
 //!   cargo test -p mailcraft-net real_ews_changes -- --ignored --nocapture --test-threads 1
 //! ```
 //!
-//! Each makes what it needs in the mailbox's calendar and deletes it again.
+//! Each makes what it needs in the mailbox's calendar and deletes it again. One makes it as
+//! another program would, and waits for MailCraft to read it.
 
 use mailcraft_model::pim::{Pim, StoredEvent};
 
@@ -217,3 +218,56 @@ fn real_ews_a_zone_goes_only_with_its_times() {
     }
 }
 
+/// Issue #388: an appointment made elsewhere (in OWA) comes with the next look for mail, the
+/// subscription saying the calendar changed, not ten minutes on with the next full sync. Here the
+/// Inbox is looked at every minute, the subscription asked every 15 seconds.
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_an_appointment_made_elsewhere_comes_with_the_next_look() {
+    use std::time::{Duration, Instant};
+
+    use mailcraft_model::job::Secret;
+    use mailcraft_model::{AccountConfig, Event, Job, SyncStatus};
+
+    let Some((url, user, password)) = server() else {
+        eprintln!("MAILCRAFT_REAL_EWS not set: skipped");
+        return;
+    };
+    let c = Client::connect(&url, &user, &password, &user).unwrap();
+    crate::worker::POLL_FOR.lock().unwrap().push(("x388".into(), Duration::from_secs(60)));
+    let store = crate::fake::store("real-ews-watch-calendar");
+    let mut pool = crate::worker::Pool::new(store, std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
+    let account = AccountConfig { id: "x388".into(), email: user.clone(), username: user, ews: Some(url), ..Default::default() };
+    pool.submit(Job::Start { account, password: Some(Secret(password)) });
+    let (mut online, mut calendars) = (false, false);
+    let end = Instant::now() + Duration::from_secs(300);
+    while !(online && calendars) {
+        assert!(Instant::now() < end, "online {online}, calendars read {calendars}");
+        match pool.wait(Duration::from_millis(100)) {
+            Some(Event::Status { status: SyncStatus::Online { .. }, .. }) => online = true,
+            Some(Event::DavSynced { .. }) => calendars = true,
+            _ => {}
+        }
+    }
+    // Made in another program.
+    let made = c
+        .call(
+            "<m:CreateItem SendMeetingInvitations=\"SendToNone\"><m:SavedItemFolderId><t:DistinguishedFolderId Id=\"calendar\"/>\
+             </m:SavedItemFolderId><m:Items><t:CalendarItem><t:Subject>Made elsewhere 388</t:Subject>\
+             <t:Start>2026-12-10T10:00:00Z</t:Start><t:End>2026-12-10T10:30:00Z</t:End></t:CalendarItem></m:Items></m:CreateItem>",
+        )
+        .unwrap();
+    let id = id_of(&made).expect("made");
+    let came = Instant::now();
+    let mut read = false;
+    while !read && came.elapsed() < Duration::from_secs(90) {
+        if let Some(Event::DavSynced { sync, .. }) = pool.wait(Duration::from_millis(200)) {
+            read = sync.events.iter().any(|e| e.event.summary == "Made elsewhere 388");
+        }
+    }
+    let took = came.elapsed();
+    delete(&c, &id);
+    assert!(read, "read within a minute and a half");
+    eprintln!("came in {:.1} s", took.as_secs_f32());
+    assert!(took < Duration::from_secs(45), "with a look, not the full sync: {took:?}");
+}
