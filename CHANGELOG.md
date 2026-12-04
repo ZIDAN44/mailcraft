@@ -35,6 +35,7 @@ on GitHub.
 
 ### Fixed
 
+- Mail from an Exchange or Outlook.com account's data file has its sender and recipients where the file gives their address only as their name: the mail you sent came in with no **From**, and Outlook's own sync messages with no **To**.
 - A table copied from a message goes into Excel or another spreadsheet a row to a row and a cell to a cell (every cell came one under another), and a table sent from Google Sheets through Gmail has its columns as wide as it set them (they shrank to their words) (#393).
 - An event, task or contact made in MailCraft is stored on the server under its own name (`…@mailcraft.ics`), as Zimbra asks: Zimbra wouldn't take an event named otherwise, so none made in MailCraft reached its calendar (#401).
 - A date's month, in a task's **Start date** and **Due date** and the other forms' dates, opens on today's month when the box has no date (it opened on a January far from today), and stays open going from month to month: **Next month** and **Previous month** closed it (#394).
