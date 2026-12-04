@@ -5,10 +5,14 @@ pub(crate) mod btree;
 mod file;
 mod header;
 mod sizes;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests;
 
 pub(crate) use block::SubNodes;
 pub(crate) use btree::{BlockEntry, NodeEntry};
 pub use file::{PstFile, ReadSeek};
+#[cfg(test)]
+pub(crate) use header::CLIENT_OFFLINE;
 pub use header::Format;
 pub(crate) use header::{Bref, CLIENT, Header, MAGIC, Root};
 pub(crate) use sizes::*;

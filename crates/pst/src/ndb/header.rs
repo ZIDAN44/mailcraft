@@ -6,11 +6,15 @@ use crate::crc::{crc, matches};
 use crate::crypt::Crypt;
 use crate::util::{invalid, short, u8_at, u16_at, u32_at, u64_at};
 
-/// The file's two formats: Outlook 2003 and later, or Outlook 97–2002.
+/// The file's formats: Outlook 2003 and later, Outlook 97–2002, or the offline copies (`.ost`)
+/// Outlook 2013 and later keep.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
     Unicode,
     Ansi,
+    /// Unicode, in 4 KiB pages and blocks of up to 64 KiB, which may be compressed (`wVer` 36).
+    /// MS-PST doesn't describe it: what differs is read from Outlook's own files. Read only.
+    Unicode4k,
 }
 
 /// A block or page and where it is (`BREF`).
@@ -51,36 +55,69 @@ pub(crate) const HEADER_READ: usize = 564;
 /// An ANSI header's length.
 const HEADER_ANSI: usize = 512;
 
-/// `dwMagic` and `wMagicClient`.
+/// `dwMagic` and `wMagicClient`: a data file's, and Outlook's offline copy of a server account's.
 pub(crate) const MAGIC: &[u8; 4] = b"!BDN";
 pub(crate) const CLIENT: &[u8; 2] = b"SM";
+pub(crate) const CLIENT_OFFLINE: &[u8; 2] = b"SO";
+/// `bCryptMethod` of a file Windows Information Protection encrypted (MS-PST 2.2.2.6).
+const CRYPT_PROTECTED: u8 = 0x10;
 const CRC_START: usize = 8;
 const CRC_PARTIAL: usize = 471;
 const CRC_FULL: usize = 516;
 
 impl Format {
     /// The format of the file whose first bytes are `head`: ANSI when `wVer` says 14 or 15
-    /// (MS-PST 2.2.2.6), else Unicode.
+    /// (MS-PST 2.2.2.6), 4 KiB pages when it says 36, else Unicode.
     pub fn of_head(head: &[u8]) -> Format {
         match head.get(10..12) {
             Some(&[14 | 15, 0]) => Format::Ansi,
+            Some(&[36, 0]) => Format::Unicode4k,
             _ => Format::Unicode,
         }
     }
 
     /// Whether IDs and offsets are 64 bits wide.
     pub(crate) fn wide(self) -> bool {
-        self == Format::Unicode
+        self != Format::Ansi
     }
 
-    /// Bytes in a page before its trailer.
+    /// Whether pages are 4 KiB and blocks may be compressed.
+    pub(crate) fn big(self) -> bool {
+        self == Format::Unicode4k
+    }
+
+    /// A page's size (MS-PST 2.2.2.7).
+    pub(crate) fn page_size(self) -> usize {
+        if self.big() { 4096 } else { crate::ndb::PAGE }
+    }
+
+    /// Bytes in a page before its trailer: a 4 KiB page's trailer is 24 bytes, the Unicode one's
+    /// fields and eight more.
     pub(crate) fn page_data(self) -> usize {
-        if self.wide() { 496 } else { 500 }
+        match self {
+            Format::Unicode => 496,
+            Format::Ansi => 500,
+            Format::Unicode4k => 4072,
+        }
     }
 
     /// The room for a B-tree page's entries, before its counts (`rgentries`, MS-PST 2.2.2.7.7.1).
     pub(crate) fn bt_entries(self) -> usize {
-        if self.wide() { 488 } else { 496 }
+        match self {
+            Format::Unicode => 488,
+            Format::Ansi => 496,
+            Format::Unicode4k => 4056,
+        }
+    }
+
+    /// Where a block starts and ends: on 64 bytes, or 512 in a file of 4 KiB pages.
+    pub(crate) fn block_align(self) -> usize {
+        if self.big() { 512 } else { 64 }
+    }
+
+    /// The most a block and its trailer take.
+    pub(crate) fn max_block(self) -> usize {
+        if self.big() { 1 << 16 } else { crate::ndb::MAX_BLOCK }
     }
 
     /// Where a map page's bits start: an ANSI one has 4 bytes of padding first (MS-PST 2.2.2.7.2.1).
@@ -104,14 +141,19 @@ impl Format {
         if self.wide() { 8 } else { 4 }
     }
 
-    /// A block's trailer.
+    /// A block's trailer: a 4 KiB-page file's is the Unicode one's fields, then two bytes always
+    /// 2, the block's size inflated, and four bytes of nothing.
     pub(crate) fn block_trailer(self) -> usize {
-        if self.wide() { 16 } else { 12 }
+        match self {
+            Format::Unicode => 16,
+            Format::Ansi => 12,
+            Format::Unicode4k => 24,
+        }
     }
 
-    /// The most data a block holds.
+    /// The most data a block holds (inflated, when it's compressed).
     pub(crate) fn block_data(self) -> usize {
-        crate::ndb::MAX_BLOCK - self.block_trailer()
+        self.max_block() - self.block_trailer()
     }
 }
 
@@ -126,14 +168,22 @@ impl Header {
         u16_at(&self.raw, 10).unwrap_or(0)
     }
 
+    /// Whether it's Outlook's offline copy of a server account (`.ost`), not a data file.
+    pub(crate) fn offline(&self) -> bool {
+        self.raw.get(8..10) == Some(&CLIENT_OFFLINE[..])
+    }
+
     pub(crate) fn parse(b: &[u8]) -> io::Result<Header> {
-        if b.get(..4) != Some(&MAGIC[..]) || b.get(8..10) != Some(&CLIENT[..]) {
+        let client = b.get(8..10);
+        if b.get(..4) != Some(&MAGIC[..]) || (client != Some(&CLIENT[..]) && client != Some(&CLIENT_OFFLINE[..])) {
             return Err(invalid("not an Outlook data file"));
         }
         let format = match u16_at(b, 10)? {
             14 | 15 => Format::Ansi,
-            // 23 or more (MS-PST 2.2.2.6); from 36, files keep 4 KiB pages, which it doesn't lay out.
-            23..=35 => Format::Unicode,
+            // 23 or more (MS-PST 2.2.2.6): 36 is 4 KiB pages; 37 may be protected by Windows
+            // Information Protection, laid out as 23 is (protected, its encoding says so).
+            23..=35 | 37 => Format::Unicode,
+            36 => Format::Unicode4k,
             v => return Err(invalid(format!("data file version {v} isn't one this reads"))),
         };
         if !matches(b.get(CRC_START..CRC_START + CRC_PARTIAL).ok_or_else(short)?, u32_at(b, 4)?) {
@@ -143,7 +193,12 @@ impl Header {
             return Err(invalid("the file's header is damaged"));
         }
         let (nids_at, root_at, crypt_at) = Self::offsets(format);
-        let crypt = Crypt::from_byte(u8_at(b, crypt_at)?).ok_or_else(|| invalid("an unknown block encoding"))?;
+        let crypt = match u8_at(b, crypt_at)? {
+            CRYPT_PROTECTED => {
+                return Err(invalid("the file is encrypted by Windows Information Protection, which only the organization's own computers can read"));
+            }
+            byte => Crypt::from_byte(byte).ok_or_else(|| invalid("an unknown block encoding"))?,
+        };
         let mut nids = [0u32; 32];
         for (i, n) in nids.iter_mut().enumerate() {
             *n = u32_at(b, nids_at + i * 4)?;

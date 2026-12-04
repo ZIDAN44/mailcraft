@@ -38,5 +38,10 @@ pub(crate) fn size(n: u64) -> io::Result<usize> {
 
 /// `n` rounded up to the next multiple of 64 (where blocks start and end).
 pub(crate) fn align64(n: usize) -> usize {
-    n.saturating_add(63) & !63
+    align_to(n, 64)
+}
+
+/// `n` rounded up to the next multiple of `to`, a power of two.
+pub(crate) fn align_to(n: usize, to: usize) -> usize {
+    n.saturating_add(to - 1) & !(to - 1)
 }

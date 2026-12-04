@@ -56,7 +56,7 @@ impl Text {
     /// A message's: in an ANSI file, Windows-1252 when every string is in it, else UTF-8.
     pub(crate) fn for_message<'a>(format: Format, mut strings: impl Iterator<Item = &'a str>) -> Text {
         match format {
-            Format::Unicode => Text::Unicode,
+            Format::Unicode | Format::Unicode4k => Text::Unicode,
             Format::Ansi if strings.all(|s| s.chars().all(|c| windows_1252(c).is_some())) => Text::Ansi(CodePage::Windows1252),
             Format::Ansi => Text::Ansi(CodePage::Utf8),
         }
@@ -65,7 +65,7 @@ impl Text {
     /// A store's or folder's: no property gives a code page for them.
     pub(crate) fn plain(format: Format) -> Text {
         match format {
-            Format::Unicode => Text::Unicode,
+            Format::Unicode | Format::Unicode4k => Text::Unicode,
             Format::Ansi => Text::Ansi(CodePage::Windows1252),
         }
     }

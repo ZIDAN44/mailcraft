@@ -14,9 +14,9 @@ use crate::util::invalid;
 pub trait ReadSeek: Read + Seek {}
 impl<T: Read + Seek> ReadSeek for T {}
 
-/// B-tree pages kept, in each of the two generations (see [`Pages`]): the top levels of both
-/// trees and the leaves in use. About 2 MiB at the most.
-const PAGES_KEPT: usize = 2048;
+/// Bytes of B-tree pages kept, in each of the two generations (see [`Pages`]): the top levels of
+/// both trees and the leaves in use. About 2 MiB at the most.
+const PAGES_KEPT: usize = 1 << 20;
 
 /// The most a value (or a table's rows) may be when nothing sets a limit.
 const NO_LIMIT: u64 = u64::MAX;
@@ -24,10 +24,11 @@ const NO_LIMIT: u64 = u64::MAX;
 /// B-tree pages read, by where they are. When the young generation is full it becomes the old
 /// one, and what was old goes: pages in use stay (a hit in the old generation moves up), the
 /// memory held has a fixed bound, and nothing is scanned.
-#[derive(Default)]
 struct Pages {
     young: HashMap<u64, Rc<[u8]>>,
     old: HashMap<u64, Rc<[u8]>>,
+    /// Pages kept in a generation: fewer when they're bigger.
+    kept: usize,
 }
 
 impl Pages {
@@ -41,7 +42,7 @@ impl Pages {
     }
 
     fn put(&mut self, at: u64, page: Rc<[u8]>) {
-        if self.young.len() >= PAGES_KEPT {
+        if self.young.len() >= self.kept {
             self.old = std::mem::take(&mut self.young);
         }
         self.young.insert(at, page);
@@ -63,7 +64,8 @@ impl PstFile {
         let mut head = Vec::with_capacity(HEADER_READ);
         (&mut reader).take(HEADER_READ as u64).read_to_end(&mut head)?;
         let header = Header::parse(&head)?;
-        Ok(PstFile { io: RefCell::new(reader), header, max_value: Cell::new(NO_LIMIT), pages: RefCell::default() })
+        let pages = Pages { young: HashMap::new(), old: HashMap::new(), kept: PAGES_KEPT / header.format.page_size() };
+        Ok(PstFile { io: RefCell::new(reader), header, max_value: Cell::new(NO_LIMIT), pages: RefCell::new(pages) })
     }
 
     /// The data file at `path`, opened to read.
@@ -72,9 +74,14 @@ impl PstFile {
         PstFile::read_from(Box::new(std::fs::File::open(path)?))
     }
 
-    /// Which of the two formats it is in.
+    /// Which of the formats it is in.
     pub fn format(&self) -> Format {
         self.header.format
+    }
+
+    /// Whether it's Outlook's offline copy of a server account (`.ost`), not a data file.
+    pub fn is_offline(&self) -> bool {
+        self.header.offline()
     }
 
     /// The most bytes a single value, or a table's rows, may be read as: anything declared
@@ -107,7 +114,7 @@ impl PstFile {
             check_page(&p, self.header.format, ptype, bid, false)?;
             return Ok(p);
         }
-        let mut buf = vec![0u8; PAGE];
+        let mut buf = vec![0u8; self.header.format.page_size()];
         self.read_at(at, &mut buf)?;
         check_page(&buf, self.header.format, ptype, bid, true)?;
         let page: Rc<[u8]> = buf.into();

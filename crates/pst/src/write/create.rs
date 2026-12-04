@@ -410,6 +410,10 @@ impl Editor {
 
 /// Makes a new, empty file at `path`, with an Inbox.
 pub(crate) fn create_empty(path: &Path, format: Format) -> io::Result<()> {
+    // Only Outlook's offline copies are in 4 KiB pages, and those are read, never made.
+    if format.big() {
+        return Err(io::Error::new(io::ErrorKind::Unsupported, "a data file is made in the Unicode or the ANSI format"));
+    }
     // A file already there is refused here, and left alone: only what this made goes on failure.
     write_bare(path, format)?;
     let made = (|| {

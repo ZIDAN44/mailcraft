@@ -2349,6 +2349,7 @@ version = "0.45.0"
 dependencies = [
  "craft-atomic",
  "log",
+ "miniz_oxide 0.9.1",
 ]
 
 [[package]]

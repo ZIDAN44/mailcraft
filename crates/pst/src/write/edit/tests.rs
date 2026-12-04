@@ -270,7 +270,7 @@ fn with_version(path: &Path, version: u16) {
     std::fs::write(path, &file).unwrap();
 }
 
-/// Later Unicode versions read, but aren't added to; those with 4 KiB pages don't even read.
+/// Later Unicode versions read, but aren't added to; nor are those of 4 KiB pages, read as such.
 #[test]
 fn a_later_version_reads_and_is_not_added_to() {
     let path = one_message("later.pst", &[], &[]);
@@ -279,7 +279,9 @@ fn a_later_version_reads_and_is_not_added_to() {
     let e = append_message(&path, &["Inbox"], &message("More"), &[]).unwrap_err();
     assert!(e.to_string().contains("version 24"), "{e}");
     with_version(&path, 36);
-    assert!(PstFile::open(&path).is_err());
+    assert_eq!(PstFile::open(&path).unwrap().format(), Format::Unicode4k);
+    let e = append_message(&path, &["Inbox"], &message("More"), &[]).unwrap_err();
+    assert!(e.to_string().contains("version 36"), "{e}");
 }
 
 /// A subnode tree in two levels, the leaves of which are still another's: they stay.

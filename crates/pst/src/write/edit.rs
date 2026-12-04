@@ -68,6 +68,11 @@ impl Editor {
         if !matches!(pst.header.version(), 14 | 15 | 23) {
             return Err(invalid(format!("mail can't be added to a data file of version {}", pst.header.version())));
         }
+        // Outlook's offline copy of a server account is Outlook's own to keep in step with the
+        // server: never written.
+        if pst.header.offline() {
+            return Err(invalid("mail can't be added to Outlook's offline copy of a server account (.ost)"));
+        }
         pst.set_max_value_size(ADD_MAX_VALUE_SIZE);
         let pst = Rc::new(pst);
         let store = if bare { PstStore::bare(pst.clone()) } else { PstStore::read(pst.clone())? };
@@ -246,7 +251,7 @@ impl Editor {
             tail.get_mut(8..12).ok_or_else(short)?.copy_from_slice(&crc.to_le_bytes());
         }
         self.queue(ib, &out)?;
-        self.new_blocks.insert(id, BlockEntry { bid: id, ib, size: cb, refs: 2 });
+        self.new_blocks.insert(id, BlockEntry { bid: id, ib, size: cb, inflated: cb, refs: 2 });
         Ok(id)
     }
 

@@ -19,7 +19,7 @@ use crate::ndb::{
 };
 use crate::util::{invalid, short};
 
-pub(crate) const NID_ROOT_FOLDER: u32 = 0x122;
+pub(crate) use crate::messaging::NID_ROOT_FOLDER;
 const NID_HIERARCHY_TEMPLATE: u32 = 0x60D;
 const NID_CONTENTS_TEMPLATE: u32 = 0x60E;
 const NID_ASSOC_TEMPLATE: u32 = 0x60F;
