@@ -35,6 +35,7 @@ on GitHub.
 
 ### Fixed
 
+- A server whose certificate is made out to other names says which, in plain words, and to use the server name your mail service gives (a domain's own `imap.` name pointing at mailbox.org's server said only `DnsName("*.mailbox.org")`) (#402).
 - Mail from an Exchange or Outlook.com account's data file has its sender and recipients where the file gives their address only as their name: the mail you sent came in with no **From**, and Outlook's own sync messages with no **To**.
 - A table copied from a message goes into Excel or another spreadsheet a row to a row and a cell to a cell (every cell came one under another), and a table sent from Google Sheets through Gmail has its columns as wide as it set them (they shrank to their words) (#393).
 - An event, task or contact made in MailCraft is stored on the server under its own name (`…@mailcraft.ics`), as Zimbra asks: Zimbra wouldn't take an event named otherwise, so none made in MailCraft reached its calendar (#401).

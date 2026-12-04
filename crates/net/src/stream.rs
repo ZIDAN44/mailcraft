@@ -266,11 +266,13 @@ fn secure(sock: TcpStream, host: &str, config: Arc<ClientConfig>, local: Option<
 /// An Exchange 2013 server reset the connection, and all that was said was the system's "an
 /// existing connection was forcibly closed", in its language (#153).
 fn handshake_failed(host: &str, e: &io::Error) -> String {
-    use rustls::{AlertDescription as A, Error as E};
+    use rustls::{AlertDescription as A, CertificateError, Error as E};
     let hung_up = matches!(e.kind(), io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted | io::ErrorKind::UnexpectedEof);
-    let refused = e
-        .get_ref()
-        .and_then(|inner| inner.downcast_ref::<E>())
+    let inner = e.get_ref().and_then(|inner| inner.downcast_ref::<E>());
+    if let Some(E::InvalidCertificate(CertificateError::NotValidForNameContext { presented, .. })) = inner {
+        return not_for_this_name(host, presented);
+    }
+    let refused = inner
         .is_some_and(|r| matches!(r, E::AlertReceived(A::HandshakeFailure | A::ProtocolVersion | A::InsufficientSecurity) | E::PeerIncompatible(_)));
     if !(hung_up || refused) {
         return e.to_string();
@@ -279,6 +281,38 @@ fn handshake_failed(host: &str, e: &io::Error) -> String {
     format!(
         "{host} ended the connection as it was being secured ({e}): it may offer only older encryption than MailCraft \
          uses (TLS 1.0 or 1.1, or TLS 1.2 without an ECDHE cipher with AES-GCM or ChaCha20), which the server's administrator can turn on"
+    )
+}
+
+/// A certificate made out to other names than `host`, which names them as rustls gives them
+/// (`DnsName("*.mailbox.org")`): said in plain words, with what to do. A domain's own `imap.`
+/// name often points at its mail service's server, whose certificate has the service's names
+/// (#402). Never an exception: a certificate for another name is what an attacker would show.
+fn not_for_this_name(host: &str, presented: &[String]) -> String {
+    /// Names said at most, and how long each: a certificate's are the server's to choose.
+    const NAMES: usize = 6;
+    const LONGEST: usize = 100;
+    let plain = |n: &String| {
+        let n = n.strip_prefix("DnsName(\"").and_then(|n| n.strip_suffix("\")")).unwrap_or(n);
+        let n = n.strip_prefix("IpAddress(").and_then(|n| n.strip_suffix(')')).unwrap_or(n);
+        n.chars().filter(|c| !c.is_control()).take(LONGEST).collect::<String>()
+    };
+    let mut names: Vec<String> = presented.iter().take(NAMES).map(plain).collect();
+    if presented.len() > NAMES {
+        names.push(format!("{} more", presented.len() - NAMES));
+    }
+    let named = match names.split_last() {
+        None => {
+            return format!(
+                "The certificate {host} shows names no server, so it can't be checked: ask the server's administrator for one made out to {host}"
+            );
+        }
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
+    };
+    format!(
+        "The certificate {host} shows is for {named}, not for {host}. Put the server name your mail service gives in \
+         the account's server settings (it will be one of those), or ask {host}'s administrator for a certificate made out to it"
     )
 }
 
@@ -347,6 +381,28 @@ mod tests {
         let e = super::tls(sock, "mail.example.com").err().map(|e| e.to_string()).unwrap_or_default();
         hangs_up.join().unwrap();
         assert!(e.contains("mail.example.com ended the connection as it was being secured") && e.contains("TLS 1.0"), "{e}");
+    }
+
+    /// A certificate for other names (a domain's own `imap.` name pointing at its mail service's
+    /// server, #402) says which names it's for, in plain words, and what to do; not rustls's
+    /// `DnsName("*.mailbox.org")`.
+    #[test]
+    fn a_certificate_for_another_name_says_which_names_it_is_for() {
+        use rustls::{CertificateError, Error, pki_types::ServerName};
+        let wrong = |presented: Vec<String>| {
+            let e = Error::InvalidCertificate(CertificateError::NotValidForNameContext {
+                expected: ServerName::try_from("imap.example.org").unwrap().to_owned(),
+                presented,
+            });
+            super::handshake_failed("imap.example.org", &std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+        };
+        let e = wrong(vec![r#"DnsName("*.mail.example")"#.into(), r#"DnsName("mail.example")"#.into()]);
+        assert!(!e.contains("DnsName"), "{e}");
+        assert!(e.contains("imap.example.org") && e.contains("*.mail.example") && e.contains("mail.example or") && e.contains("server name"), "{e}");
+        assert!(wrong(Vec::new()).contains("imap.example.org"));
+        // A hostile certificate's names: only so many, only so long.
+        let e = wrong((0..100).map(|i| format!(r#"DnsName("{}{i}.example")"#, "a".repeat(500))).collect());
+        assert!(e.len() < 2000, "{}", e.len());
     }
 
     #[test]
