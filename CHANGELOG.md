@@ -33,6 +33,7 @@ on GitHub.
 - In the Schedule view, a meeting of your own whose first word is too long for its box shows as much of that word as fits, with "…", when that's three letters at least (*Синхр…*): since 0.44 it was a plain block, and a day of Russian titles was mostly blank. A colleague's time taken is still a plain block where no whole word fits (#382).
 - In the Schedule view, only events that overlap share their row's height: one overlap made every event of the row half as tall, too low for its title (#383).
 - A message laid out in columns shows its lines outside its body too, such as the details of a request (its link, author, due date, subject) a help desk puts before the description it was sent: they were left out (#389).
+- A table of values inside another table, such as a help desk's in the column of its notice, keeps its columns in a pane too narrow for its words, scrolled sideways: it went one cell to a line, each as wide as the table (#389).
 
 ## 0.44.0 - 2026-12-02
 

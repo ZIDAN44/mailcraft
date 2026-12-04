@@ -484,9 +484,9 @@ impl Body<'_> {
                         None => width,
                     }
                     .max(1.0);
-                    // Only one in no other table is scrolled sideways: a newsletter's columns,
-                    // inside its page's table, still go one under the other in a narrow pane.
-                    let too_wide = if depth == 0 && outer { table::sideways(table, measures.whole, width) } else { None };
+                    // One in another table is scrolled sideways only when it's a table of values
+                    // ([`table::sideways`]).
+                    let too_wide = table::sideways(table, measures.whole, width, !(depth == 0 && outer));
                     let tw = too_wide.unwrap_or(tw);
                     // In a centred or right-aligned cell (`<td align="center">`), a table is
                     // too, as browsers do.
