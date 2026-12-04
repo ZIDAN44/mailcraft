@@ -2409,3 +2409,17 @@ count	occurrences	повторений
 	Organizer	Организатор
 	{answer}: {n}	{answer}: {n}
 	Couldn't download the update: {error}	Не удалось скачать обновление: {error}
+	Calendar views	Представления календаря
+	People views	Представления людей
+	Customize toolbar	Настроить панель инструментов
+	Customize toolbar…	Настроить панель инструментов…
+	Its own buttons, in their own order	Исходные кнопки в исходном порядке
+	More buttons	Другие кнопки
+	No buttons on this toolbar. Add one from those below.	На этой панели инструментов нет кнопок. Добавьте одну из перечисленных ниже.
+	On the toolbar	На панели инструментов
+	Reset toolbar	Сбросить панель инструментов
+	The buttons each module's Home tab shows, and their order	Кнопки на вкладке «Главная» каждого модуля и их порядок
+	The buttons on the Home tab, in their order. Changes show at once.	Кнопки на вкладке «Главная» в их порядке. Изменения видны сразу.
+	The toolbar has its own buttons again.	На панели инструментов снова исходные кнопки.
+	Toolbar	Панель инструментов
+	“{name}” taken off the toolbar.	«{name}» убрано с панели инструментов.

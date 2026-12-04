@@ -2410,3 +2410,17 @@ count	occurrences	opakovaní
 	Organizer	Organizátor
 	{answer}: {n}	{answer}: {n}
 	Couldn't download the update: {error}	Aktualizáciu sa nepodarilo stiahnuť: {error}
+	Calendar views	Zobrazenia kalendára
+	People views	Zobrazenia ľudí
+	Customize toolbar	Prispôsobiť panel nástrojov
+	Customize toolbar…	Prispôsobiť panel nástrojov…
+	Its own buttons, in their own order	Pôvodné tlačidlá v pôvodnom poradí
+	More buttons	Ďalšie tlačidlá
+	No buttons on this toolbar. Add one from those below.	Na tomto paneli nástrojov nie sú žiadne tlačidlá. Pridajte niektoré z tých nižšie.
+	On the toolbar	Na paneli nástrojov
+	Reset toolbar	Obnoviť panel nástrojov
+	The buttons each module's Home tab shows, and their order	Tlačidlá na karte Domov každého modulu a ich poradie
+	The buttons on the Home tab, in their order. Changes show at once.	Tlačidlá na karte Domov v ich poradí. Zmeny sa prejavia hneď.
+	The toolbar has its own buttons again.	Panel nástrojov má opäť pôvodné tlačidlá.
+	Toolbar	Panel nástrojov
+	“{name}” taken off the toolbar.	„{name}“ odstránené z panela nástrojov.

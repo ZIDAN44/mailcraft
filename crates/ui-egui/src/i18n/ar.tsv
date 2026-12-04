@@ -2400,3 +2400,17 @@ count	occurrences	مرات
 	Organizer	المنظّم
 	{answer}: {n}	{answer}: {n}
 	Couldn't download the update: {error}	تعذّر تنزيل التحديث: {error}
+	Calendar views	طرق عرض التقويم
+	People views	طرق عرض الأشخاص
+	Customize toolbar	تخصيص شريط الأدوات
+	Customize toolbar…	تخصيص شريط الأدوات…
+	Its own buttons, in their own order	أزراره الأصلية، بترتيبها الأصلي
+	More buttons	مزيد من الأزرار
+	No buttons on this toolbar. Add one from those below.	لا توجد أزرار على شريط الأدوات هذا. أضف زرًا من الأزرار أدناه.
+	On the toolbar	على شريط الأدوات
+	Reset toolbar	إعادة تعيين شريط الأدوات
+	The buttons each module's Home tab shows, and their order	الأزرار التي تعرضها علامة التبويب الرئيسية في كل وحدة، وترتيبها
+	The buttons on the Home tab, in their order. Changes show at once.	الأزرار على علامة التبويب الرئيسية، بترتيبها. تظهر التغييرات فورًا.
+	The toolbar has its own buttons again.	عاد شريط الأدوات إلى أزراره الأصلية.
+	Toolbar	شريط الأدوات
+	“{name}” taken off the toolbar.	تمت إزالة «{name}» من شريط الأدوات.

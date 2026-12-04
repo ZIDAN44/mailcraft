@@ -248,6 +248,11 @@ impl Dialog {
         Dialog::Person(Box::new(PersonForm::new(s, email)))
     }
 
+    /// Customize toolbar, on `module`'s (issue #380).
+    pub fn customize_toolbar(module: mailcraft_engine::Module) -> Dialog {
+        Dialog::Toolbar(Box::new(ToolbarForm { module }))
+    }
+
     pub fn new_contact() -> Dialog {
         Dialog::Contact(Box::default())
     }

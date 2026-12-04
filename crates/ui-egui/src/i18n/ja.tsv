@@ -2392,3 +2392,17 @@ count	occurrences	回
 	Organizer	開催者
 	{answer}: {n}	{answer}: {n}
 	Couldn't download the update: {error}	更新プログラムをダウンロードできませんでした: {error}
+	Calendar views	予定表の表示
+	People views	連絡先の表示
+	Customize toolbar	ツール バーのカスタマイズ
+	Customize toolbar…	ツール バーのカスタマイズ…
+	Its own buttons, in their own order	既定のボタンを既定の順序で
+	More buttons	その他のボタン
+	No buttons on this toolbar. Add one from those below.	このツール バーにはボタンがありません。下の一覧から追加してください。
+	On the toolbar	ツール バー上
+	Reset toolbar	ツール バーをリセット
+	The buttons each module's Home tab shows, and their order	各モジュールの [ホーム] タブに表示するボタンとその順序
+	The buttons on the Home tab, in their order. Changes show at once.	[ホーム] タブのボタンとその順序です。変更はすぐに反映されます。
+	The toolbar has its own buttons again.	ツール バーを既定のボタンに戻しました。
+	Toolbar	ツール バー
+	“{name}” taken off the toolbar.	「{name}」をツール バーから削除しました。

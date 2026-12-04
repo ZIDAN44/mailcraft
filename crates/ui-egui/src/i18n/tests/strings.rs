@@ -159,6 +159,10 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
     for c in mailcraft_engine::ListColumn::ALL {
         out.insert(c.label().to_string());
     }
+    // What can be on each module's toolbar, as Customize toolbar lists them (issue #380).
+    for (m, _) in mailcraft_engine::toolbar::TOOLBAR_MODULES {
+        out.extend(mailcraft_engine::toolbar::toolbar_items(m).iter().map(|i| i.label.to_string()));
+    }
     out.extend(mailcraft_engine::ARRANGE_HEADINGS.map(str::to_string));
     out.insert(mailcraft_engine::PINNED_HEADING.to_string());
     // What a printed event, contact, task or list says (issue #329).

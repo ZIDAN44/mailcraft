@@ -258,6 +258,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
             true,
             Some(("Our bank: Studio Lantern, IBAN on request.".into(), mailcraft_engine::mime::rich::Styles::default())),
         )))),
+        Some(Dialog::customize_toolbar(mailcraft_engine::Module::Mail)),
     ]
 }
 

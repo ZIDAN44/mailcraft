@@ -2409,3 +2409,17 @@ count	occurrences	wystąpieniach
 	Organizer	Organizator
 	{answer}: {n}	{answer}: {n}
 	Couldn't download the update: {error}	Nie można pobrać aktualizacji: {error}
+	Calendar views	Widoki kalendarza
+	People views	Widoki osób
+	Customize toolbar	Dostosuj pasek narzędzi
+	Customize toolbar…	Dostosuj pasek narzędzi…
+	Its own buttons, in their own order	Domyślne przyciski w domyślnej kolejności
+	More buttons	Więcej przycisków
+	No buttons on this toolbar. Add one from those below.	Na tym pasku narzędzi nie ma przycisków. Dodaj jeden z poniższych.
+	On the toolbar	Na pasku narzędzi
+	Reset toolbar	Resetuj pasek narzędzi
+	The buttons each module's Home tab shows, and their order	Przyciski na karcie Narzędzia główne każdego modułu i ich kolejność
+	The buttons on the Home tab, in their order. Changes show at once.	Przyciski na karcie Narzędzia główne w ich kolejności. Zmiany są widoczne od razu.
+	The toolbar has its own buttons again.	Pasek narzędzi ma znowu domyślne przyciski.
+	Toolbar	Pasek narzędzi
+	“{name}” taken off the toolbar.	Usunięto „{name}” z paska narzędzi.

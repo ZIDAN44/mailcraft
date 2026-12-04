@@ -338,6 +338,8 @@ pub enum Dialog {
     /// a dialog's window is known by its kind's place in this list, and one put among them
     /// changed the others' (two tests that click in a task's form then clicked elsewhere).
     Templates(Box<TemplatesForm>),
+    /// A module's toolbar changed (issue #380): its buttons, their order, its own again.
+    Toolbar(Box<ToolbarForm>),
 }
 
 /// Whether deleting `f` deletes it for good (it's in Deleted Items, or its account has none),
@@ -379,7 +381,9 @@ fn body(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::reading::Pic
         | Dialog::FolderProperties { .. }
         | Dialog::ConfirmEmpty { .. } => folders::draw(ui, d, s, t, acts),
         Dialog::NewCategory { .. } | Dialog::Categories => categories::draw(ui, d, s, t, acts),
-        Dialog::Rules | Dialog::EditRule(..) | Dialog::SearchFolder(..) | Dialog::QuickStep(..) => organize::draw(ui, d, s, t, acts),
+        Dialog::Rules | Dialog::EditRule(..) | Dialog::SearchFolder(..) | Dialog::QuickStep(..) | Dialog::Toolbar(..) => {
+            organize::draw(ui, d, s, t, acts)
+        }
         Dialog::SelectNames(..)
         | Dialog::CheckNames(..)
         | Dialog::SaveChanges

@@ -4,6 +4,9 @@ use crate::*;
 
 mod mail_tabs;
 mod modules;
+mod toolbar;
+
+pub(crate) use toolbar::{customize_menu, icon as toolbar_icon};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum RibbonTab {

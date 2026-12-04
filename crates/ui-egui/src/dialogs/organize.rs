@@ -1,4 +1,4 @@
-//! Dialogs: rules, Search Folders and Quick Steps.
+//! Dialogs: rules, Search Folders, Quick Steps and the toolbar.
 
 use super::*;
 
@@ -6,9 +6,11 @@ mod quick_steps;
 mod rules_list;
 mod search_folders;
 mod server_rules;
+mod toolbar;
 pub use quick_steps::{QuickStepForm, StepMove};
 pub use search_folders::{PresetKind, SEARCH_PRESETS, SearchFolderForm};
 pub use server_rules::ServerTarget;
+pub use toolbar::ToolbarForm;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
@@ -276,6 +278,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
+        Dialog::Toolbar(f) => toolbar::customize(ui, f, s, t, acts),
         Dialog::QuickStep(f) => {
             ui.set_width(crate::sizes::DIALOG_M);
             title(ui, t, if f.original.is_some() { "Edit Quick Step" } else { "New Quick Step" });
