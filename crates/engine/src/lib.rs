@@ -17,6 +17,7 @@ pub mod cmd;
 pub mod policy;
 pub mod sample;
 mod session;
+pub mod toolbar;
 
 use std::collections::HashMap;
 

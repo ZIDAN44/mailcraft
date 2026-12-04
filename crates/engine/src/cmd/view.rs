@@ -37,6 +37,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             r#"{"column"?: "select" (the checkboxes, hidden at first)|"importance"|"attachment"|"from"|"subject"|"received"|"size"|"categories"|"flag", "shown"?: bool (with "column"; From and Subject can't both be hidden), "width"?: number (points, with "column") | null (its own width), "resetWidths"?: true (every column its own width), "order"?: [column, …] (these first, in this order, then the rest as they stand), "resetOrder"?: true (their own order)} (the single-line list's)"#,
         ),
         toggle!("view.classicRibbon", "Classic ribbon", "View › Layout", classic_ribbon),
+        CommandSpec::new("view.toolbar", "Customize toolbar", "Home › Toolbar", toolbar).params(
+            r#"{"module": "mail"|"calendar"|"people"|"tasks"|"notes", "items"?: [id, …] (its buttons, in this order; the answer's `available` lists the ids it can have), "reset"?: true (its own buttons again)} (with neither: the toolbar as it stands)"#,
+        ),
         toggle!("view.hideRibbon", "Hide the ribbon", "View › Layout", ribbon_hidden).key("Mod+F1"),
         CommandSpec::new("view.accent", "Accent colour", "File › Options › Personalize", |s, v| {
             let given = p::req_str(v, "color")?;
@@ -649,4 +652,42 @@ pub(super) fn reading_pane(s: &mut Session, v: &Value) -> CmdResult {
         other => return Err(CmdError::Params(format!("unknown reading pane position `{other}`"))),
     };
     Ok(json!({"value": p::req_str(v, "value")?}))
+}
+
+/// A module's toolbar (issue #380): its buttons put in an order of the user's own, some taken off
+/// or others added, or its own again; what it holds, and what it can.
+fn toolbar(s: &mut Session, v: &Value) -> CmdResult {
+    use crate::toolbar::{TOOLBAR_MAX, toolbar_items, toolbar_module, toolbar_shown};
+    let code = p::req_str(v, "module")?;
+    let module = toolbar_module(code)
+        .ok_or_else(|| CmdError::Params(format!("`module` is \"mail\", \"calendar\", \"people\", \"tasks\" or \"notes\", not `{code}`")))?;
+    let items = toolbar_items(module);
+    if p::bool(v, "reset") == Some(true) {
+        s.prefs.toolbars.remove(code);
+    } else if let Some(given) = v.get("items") {
+        let given = given.as_array().ok_or_else(|| CmdError::Params("`items` is a list of the toolbar's buttons' ids".into()))?;
+        if given.len() > TOOLBAR_MAX {
+            return Err(CmdError::Params(format!("a toolbar holds at most {TOOLBAR_MAX} buttons")));
+        }
+        let mut ids: Vec<String> = Vec::with_capacity(given.len());
+        for id in given {
+            let id = id
+                .as_str()
+                .filter(|id| items.iter().any(|i| i.id == *id))
+                .ok_or_else(|| CmdError::Params(format!("`{id}` can't be on {code}'s toolbar: see `available`")))?;
+            if !ids.iter().any(|i| i == id) {
+                ids.push(id.to_string());
+            }
+        }
+        // Its own buttons in their own order: nothing of the user's to keep.
+        let own: Vec<&str> = items.iter().filter(|i| i.default).map(|i| i.id).collect();
+        if ids.iter().map(String::as_str).eq(own) {
+            s.prefs.toolbars.remove(code);
+        } else {
+            s.prefs.toolbars.insert(code.to_string(), ids);
+        }
+    }
+    let shown: Vec<&str> = toolbar_shown(module, s.prefs.toolbars.get(code)).iter().map(|i| i.id).collect();
+    let available: Vec<Value> = items.iter().map(|i| json!({"id": i.id, "label": i.label, "default": i.default})).collect();
+    Ok(json!({"module": code, "items": shown, "own": !s.prefs.toolbars.contains_key(code), "available": available}))
 }
