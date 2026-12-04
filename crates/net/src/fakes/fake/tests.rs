@@ -502,11 +502,23 @@ mod sieve_rules;
 /// account beside it keeps its mail as before (and shows the search finds what's kept).
 #[test]
 fn an_online_only_account_syncs_and_reads_with_nothing_on_disk() {
+    // As it is, or as the store keeps a small file (fixed deflate codes, at any bit).
     fn on_disk(dir: &std::path::Path, needle: &[u8]) -> bool {
+        let bits = |bytes: &[u8]| bytes.iter().flat_map(|b| (0..8).map(move |i| b >> i & 1 == 1)).collect::<Vec<_>>();
+        let coded: Vec<bool> = needle
+            .iter()
+            .flat_map(|&b| {
+                let (code, len) = if b < 144 { (0x30 + u32::from(b), 8) } else { (0x190 + u32::from(b) - 144, 9) };
+                (0..len).rev().map(move |i| code >> i & 1 == 1)
+            })
+            .collect();
         let Ok(rd) = std::fs::read_dir(dir) else { return false };
         rd.flatten().any(|e| {
             let p = e.path();
-            if p.is_dir() { on_disk(&p, needle) } else { std::fs::read(&p).is_ok_and(|b| b.windows(needle.len()).any(|w| w == needle)) }
+            if p.is_dir() {
+                return on_disk(&p, needle);
+            }
+            std::fs::read(&p).is_ok_and(|b| b.windows(needle.len()).any(|w| w == needle) || bits(&b).windows(coded.len()).any(|w| w == coded))
         })
     }
     let mail = |subject: &str, body: &str| {

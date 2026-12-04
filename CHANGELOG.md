@@ -29,6 +29,7 @@ on GitHub.
 
 - **Shared mailboxes on a Microsoft 365 account**, as on an Exchange one: **Add shared mailbox…** adds one (in the account's right-click menu and **File › Info › Account settings › Shared mailboxes**), its folders follow the account's as a mailbox of its own, its mail is read there and a reply or new mail with its address goes out of it. Adding the first one signs in again, once, for the permissions of other people's mailboxes (`Mail.ReadWrite.Shared`, `Mail.Send.Shared`).
 - A shared mailbox added to an Exchange or Microsoft 365 account that can't be opened (no Full Access to it, or a sign-in to approve) is said under **File › Info › Account settings › Shared mailboxes**, with why in your language: it was only in the log, and the mailbox just never came.
+- A short message is kept encoded in the account's `.mailcraft` file, as a longer one is by being compressed: it was kept there as it came, so its text, and any script in it, could be read as-is by a virus scanner or another program going through the file. Files kept before stay as they are until written again.
 
 ### Fixed
 

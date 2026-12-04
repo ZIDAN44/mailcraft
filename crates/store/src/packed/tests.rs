@@ -252,7 +252,7 @@ x"
     let dir = s.body_path(&key(1)).parent().unwrap().to_path_buf();
     // Sizes are what the files take (compressed: this test's bytes repeat), not the notes'.
     let kept = s.files.size(&dir);
-    assert!(kept > 1_000 && kept <= (big.len() + edge.len() + small.len()) as u64, "{kept}");
+    assert!(kept > 1_000 && kept <= (big.len() + edge.len() + super::pack(&small).len()) as u64, "{kept}");
     // Overwritten smaller: no pieces left behind; and bigger again.
     s.write_body(&key(1), &small).unwrap();
     assert_eq!(s.read_body(&key(1)).unwrap(), small);
@@ -376,7 +376,8 @@ fn text_is_kept_compressed() {
     assert!(s.files.size(&dir) * 20 < text.len() as u64, "kept in {} bytes", s.files.size(&dir));
     let random = noise(5000, 3);
     assert_eq!(super::pack(&random).as_ref(), random.as_slice(), "not compressed when it doesn't help");
-    assert_eq!(super::pack(b"short").as_ref(), b"short");
+    assert!(super::pack(b"short").starts_with(super::DEFLATED), "a small file isn't kept as it came");
+    assert_eq!(super::unpack(super::pack(b"short").into_owned()).unwrap(), b"short");
     assert_eq!(super::unpack(b"plain old bytes".to_vec()).unwrap(), b"plain old bytes", "from before compression");
     // A crafted value: a deflate stream of more than the cap.
     let bomb = {
@@ -514,12 +515,24 @@ fn a_damaged_data_file_is_set_aside() {
     drop(s);
 }
 
-/// Whether any file under `dir` holds `needle`.
+/// Whether any file under `dir` holds `needle`: as it is, or as a small file keeps it (fixed
+/// codes, at any bit).
 fn on_disk(dir: &std::path::Path, needle: &[u8]) -> bool {
+    let bits = |bytes: &[u8]| bytes.iter().flat_map(|b| (0..8).map(move |i| b >> i & 1 == 1)).collect::<Vec<_>>();
+    let coded: Vec<bool> = needle
+        .iter()
+        .flat_map(|&b| {
+            let (code, len) = if b < 144 { (0x30 + u32::from(b), 8) } else { (0x190 + u32::from(b) - 144, 9) };
+            (0..len).rev().map(move |i| code >> i & 1 == 1)
+        })
+        .collect();
     let Ok(rd) = std::fs::read_dir(dir) else { return false };
     rd.flatten().any(|e| {
         let p = e.path();
-        if p.is_dir() { on_disk(&p, needle) } else { std::fs::read(&p).is_ok_and(|b| b.windows(needle.len()).any(|w| w == needle)) }
+        if p.is_dir() {
+            return on_disk(&p, needle);
+        }
+        std::fs::read(&p).is_ok_and(|b| b.windows(needle.len()).any(|w| w == needle) || bits(&b).windows(coded.len()).any(|w| w == coded))
     })
 }
 
