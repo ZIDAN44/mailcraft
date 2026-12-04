@@ -149,7 +149,7 @@ pub fn provider_for_account(account: &mailcraft_model::AccountConfig) -> Option<
         p.scope = GRAPH_SCOPE.into();
         // Shared mailboxes the account has added: Microsoft's delegate access takes the .Shared
         // permissions, and the sign-in carried so far doesn't cover them; asked for from the
-        // next sign-in on (the owner is sent there when the mailbox stays refused).
+        // next sign-in on (adding the first one signs in for them, `account.addSharedMailbox`).
         if !account.shared_mailboxes.is_empty() {
             p.scope = format!("{} {GRAPH_SHARED_SCOPE}", p.scope);
         }

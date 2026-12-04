@@ -575,6 +575,30 @@ fn shared_mailboxes_are_added_on_microsoft_365() {
     assert!(s.account(&id).unwrap().config.shared_mailboxes.is_empty());
 }
 
+/// The first shared mailbox added to a Microsoft 365 account asks for a sign-in: Microsoft's
+/// permissions for other people's mail are asked for from the next sign-in on (a token
+/// refreshed keeps those granted), so the mailbox was refused, said only in the log, until the
+/// user happened to sign in again. Not the second one (the sign-in asked for them already), nor
+/// on EWS, which signs in as before.
+#[test]
+fn the_first_shared_mailbox_on_microsoft_365_asks_for_a_sign_in() {
+    let mut s = sample_session("shared-mailboxes-graph-sign-in");
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "riley@contoso.example", "graph": true})).unwrap()["account"].as_str().unwrap().to_string();
+    assert!(s.account(&id).unwrap().config.oauth.is_some(), "signs in with Microsoft");
+    let add = |s: &mut Session, address: &str| s.run("account.addSharedMailbox", &json!({"account": id, "address": address})).unwrap();
+    assert_eq!(add(&mut s, "sales@contoso.example")["signIn"], true);
+    assert_eq!(add(&mut s, "help@contoso.example")["signIn"], false);
+    let ews = s
+        .run("account.add", &json!({"email": "sam@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}))
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let r = s.run("account.addSharedMailbox", &json!({"account": ews, "address": "sales@contoso.example"})).unwrap();
+    assert_eq!(r["signIn"], false);
+}
+
 /// Issue #3: an account whose outgoing server has its own user name and password. The user name
 /// is kept with the account, the password goes to the keychain on its own (never in the
 /// account's settings), a new one needs its password, and turning it off signs in as IMAP does.

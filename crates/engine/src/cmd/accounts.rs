@@ -714,6 +714,10 @@ pub(super) fn shared_mailbox(s: &mut Session, v: &Value, add: bool) -> CmdResult
         let at = known.ok_or_else(|| CmdError::Params(format!("{email} isn't open in this account")))?;
         c.shared_mailboxes.remove(at);
     }
+    // The first on Microsoft 365 with Microsoft's sign-in: its permissions for other people's
+    // mail are asked for from the next sign-in on (a refreshed token keeps those granted), so
+    // the UI signs in now, or the mailbox stays refused.
+    let sign_in = add && c.graph.is_some() && c.oauth.is_some() && c.shared_mailboxes.len() == 1;
     s.update_account(c, None)?;
-    Ok(json!({ "account": id, "address": email, "added": add }))
+    Ok(json!({ "account": id, "address": email, "added": add, "signIn": sign_in }))
 }

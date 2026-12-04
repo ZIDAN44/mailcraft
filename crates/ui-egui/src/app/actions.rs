@@ -518,6 +518,13 @@ impl MailApp {
                 {
                     self.run("rules.run", json!({"index": at, "inbox": true}));
                 }
+                // A shared mailbox that needs Microsoft's permissions for it: signed in for them now.
+                if id == "account.addSharedMailbox"
+                    && v.get("signIn").and_then(Value::as_bool) == Some(true)
+                    && let Some(account) = v.get("account").and_then(Value::as_str)
+                {
+                    self.run("account.signIn", json!({"account": account}));
+                }
             }
             // Said on the dialog's own error line, or as a notice when it has none (or
             // none is open): never dropped.
