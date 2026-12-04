@@ -399,7 +399,6 @@ impl MailApp {
             }
             Action::SendReceiveWindow => {
                 self.ui.send_receive.open = true;
-                self.ui.send_receive.by_itself = false;
             }
             Action::ActivityPanel => self.ui.activity.open = true,
             Action::ExportDataFile(account) => self.export_data_file(&account),

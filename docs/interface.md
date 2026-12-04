@@ -143,7 +143,9 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   never a notice every few seconds: the panel says it. Work going on by itself shows only once it
   has lasted (`activity::SHOW_AFTER`), on the button, in the panel and beside an account alike
   (`activity::Held`); once shown it stays a moment after it's done, and what comes and goes
-  fades: nothing blinks.
+  fades: nothing blinks. Send / Receive's own progress window goes the same way, a moment after
+  all is done well (not while the pointer is over it, nor when something failed); Esc puts it
+  away, and a click outside it once nothing is under way.
 
 ## Checking a change
 

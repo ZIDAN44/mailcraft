@@ -3,9 +3,10 @@
 //! "Sending: 4 of 6") and a ring beside the account's name, and a window of its own opened from
 //! the panel or the ribbon (Show progress), and by Send / Receive (F9) itself when asked to: how many tasks
 //! are done, a bar for them all, a line for each POP or IMAP account's sending and receiving with
-//! how far it has come (what's left on hover), why any failed, and stopping them all or one. Opened by Send /
-//! Receive, it closes once all is done well; a task that failed keeps it open on its problems.
-//! It can be moved, and doesn't hold the window: mail can be read meanwhile.
+//! how far it has come (what's left on hover), why any failed, and stopping them all or one. Once
+//! all is done well it goes by itself, a moment after ([`LINGER`]), however it was opened; a task
+//! that failed keeps it open on its problems. Esc puts it away, and a click outside it once
+//! nothing is under way. It can be moved, and doesn't hold the window: mail can be read meanwhile.
 
 use mailcraft_engine::TransferRow;
 use mailcraft_engine::model::job::{Transfer, TransferKind, TransferState};
@@ -18,9 +19,17 @@ use crate::*;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct SendReceiveUi {
     pub(crate) open: bool,
-    /// Opened by Send / Receive itself: it closes once all is done well.
-    pub(crate) by_itself: bool,
+    /// Since when all has been done well while it's open, the pointer not over it (the frame's
+    /// time): it goes [`LINGER`] after.
+    pub(crate) done_since: Option<f64>,
+    /// Drawn in a frame before this one: a press outside it is then a click elsewhere, not the
+    /// one that opened it.
+    pub(crate) drawn: bool,
 }
+
+/// How long the window stays once all is done well (seconds), as the Activity button does: long
+/// enough to read what it came to.
+const LINGER: f64 = 4.0;
 
 /// A task under way, in the Activity panel's words.
 pub(crate) fn going(s: &Session, r: &TransferRow) -> String {
@@ -133,20 +142,26 @@ fn overall(rows: &[TransferRow]) -> u16 {
 
 impl MailApp {
     /// The window, when it's open: from the Activity panel or the ribbon, or by Send / Receive itself
-    /// when the user asked for that (it then closes once all is done well).
+    /// when the user asked for that. It goes a moment after all is done well.
     pub(crate) fn send_receive_window(&mut self, ctx: &egui::Context) {
         let mut st = std::mem::take(&mut self.ui.send_receive);
-        // Opened by Send / Receive; one the user opened stays open, whatever it comes to.
-        if std::mem::take(&mut self.session.send_receive.show_asked) && !st.open {
-            (st.open, st.by_itself) = (true, true);
-        }
-        let rows = &self.session.send_receive.rows;
-        if st.open && st.by_itself && !rows.iter().any(|r| r.transfer.state.is_open()) {
-            // Done well, it closes; failed, it's kept open on why.
-            st.by_itself = false;
-            st.open = rows.iter().any(|r| r.transfer.state == TransferState::Failed);
+        if std::mem::take(&mut self.session.send_receive.show_asked) {
+            st.open = true;
         }
         if !st.open {
+            st = SendReceiveUi::default();
+            self.ui.send_receive = st;
+            return;
+        }
+        let rows = &self.session.send_receive.rows;
+        let going = rows.iter().any(|r| r.transfer.state.is_open());
+        let failed = rows.iter().any(|r| r.transfer.state == TransferState::Failed);
+        let now = ctx.input(|i| i.time);
+        // Done well: it goes a moment after (failed, it's kept open on why).
+        if going || failed {
+            st.done_since = None;
+        } else if now - *st.done_since.get_or_insert(now) >= LINGER {
+            st = SendReceiveUi::default();
             self.ui.send_receive = st;
             return;
         }
@@ -167,7 +182,7 @@ impl MailApp {
         } else {
             (egui::pos2(screen.right() - 24.0, screen.bottom() - 44.0), egui::Align2::RIGHT_BOTTOM)
         };
-        let closed = egui::Window::new(tl!("Send / Receive progress"))
+        let shown = egui::Window::new(tl!("Send / Receive progress"))
             .id(egui::Id::unique("send-receive-window"))
             .title_bar(false)
             .frame(frame)
@@ -176,10 +191,29 @@ impl MailApp {
             .movable(true)
             .pivot(pivot)
             .default_pos(corner)
-            .show(ctx, |ui: &mut Ui| draw(ui, &self.session, &t, &mut acts))
-            .and_then(|r| r.inner)
-            .unwrap_or(false);
-        st.open &= !closed;
+            .show(ctx, |ui: &mut Ui| draw(ui, &self.session, &t, &mut acts));
+        let area = shown.as_ref().map(|r| r.response.rect);
+        let closed = shown.and_then(|r| r.inner).unwrap_or(false);
+        // Not gone while the pointer is over it: the wait starts again once it's left. Woken
+        // when it's due, nothing else moving.
+        if let Some(since) = st.done_since {
+            let over = area.is_some_and(|r| ctx.input(|i| i.pointer.hover_pos().is_some_and(|p| r.contains(p))));
+            let since = if over { now } else { since };
+            st.done_since = Some(since);
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64((LINGER - (now - since)).max(0.0)));
+        }
+        // Esc puts it away when nothing else would take it (a dialog, the File page, a list
+        // open, a box being typed in), and a click outside it once nothing is under way: while
+        // mail is on its way, the window is kept as mail is read.
+        let free = self.ui.dialog.is_none() && self.ui.backstage.is_none() && !egui::Popup::is_any_open(ctx) && ctx.memory(|m| m.focused().is_none());
+        let esc = free && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        let outside = !going
+            && st.drawn
+            && ctx.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| area.is_some_and(|r| !r.contains(p))));
+        st.drawn = true;
+        if closed || esc || outside {
+            st = SendReceiveUi::default();
+        }
         self.ui.send_receive = st;
         for a in acts {
             self.act(a);

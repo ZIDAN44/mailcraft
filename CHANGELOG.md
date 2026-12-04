@@ -29,6 +29,7 @@ on GitHub.
 
 ### Fixed
 
+- Send / Receive's progress window goes by itself a few seconds after all is done well, opened from **Show progress** too (it stayed until closed), and not while the pointer is over it; one that failed stays on why. **Esc** puts it away, and a click outside it once nothing is under way.
 - A draft opened again from **Drafts** is in the fonts and sizes it was written in, the message's own and a word's own, and goes out in them: it came back in MailCraft's own font (#323).
 - An on-premises Exchange account signed in with NTLM behind a proxy such as Envoy no longer asks for its password again just after it starts: a sign-in begun while the account's other connection had a request out could have its answer passed to the wrong connection and refused (#372).
 - On a Linux desktop drawn through X11, such as Linux Mint's Cinnamon, text is no longer larger than the desktop's: its text scaling factor was applied twice since 0.44 (#287).
