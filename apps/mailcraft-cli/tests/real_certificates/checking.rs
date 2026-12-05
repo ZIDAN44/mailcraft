@@ -85,3 +85,27 @@ fn real_settings_are_checked_before_the_account_is_added() {
     );
     assert!(app.s.ask_certificate.is_empty());
 }
+
+/// Issue #402: `svc`'s certificate is made out to OVH's names, as a domain's own name for its
+/// mail service's server shows it. Checked, it's asked about as made out to other names, and
+/// the servers the ISP database gives OVH are looked for, for the window to offer before trusting
+/// it; nothing is added or changed.
+#[test]
+#[ignore = "needs servers elsewhere than loopback in MAILCRAFT_REAL_CERTIFICATES"]
+fn real_a_check_finds_the_mail_service_s_servers_for_a_certificate_for_other_names() {
+    let Some(s) = setup() else { return };
+    let mut app = App::open("certificates-check-svc", "pw");
+    let p = json!({
+        "email": "riley.check@ovh.net", "password": "pw",
+        "imapHost": s.host, "imapPort": 35993, "imapSecurity": "tls",
+        "smtpHost": s.host, "smtpPort": 31465, "smtpSecurity": "tls",
+    });
+    let (incoming, _) = check(&mut app, &p);
+    let Checked::Failed { at: CheckedAt::Certificate, certificate: Some(shown), .. } = &incoming else { panic!("{incoming:?}") };
+    assert!(shown.other_names && shown.names.contains(&"*.ovh.net".to_string()), "{shown:?}");
+    app.pump(60, "the mail service's servers", |_, e| matches!(e, Event::ProviderServers { .. }));
+    let found = app.s.checked_provider_servers(&s.host).cloned().unwrap_or_default();
+    let server = |s: Option<mailcraft_engine::model::ServerConfig>| s.map(|s| (s.host, s.port));
+    assert_eq!(server(found.imap), Some(("ssl0.ovh.net".to_string(), 993)), "the ISP database's IMAP server for OVH");
+    assert!(app.s.accounts.is_empty(), "a check adds nothing");
+}

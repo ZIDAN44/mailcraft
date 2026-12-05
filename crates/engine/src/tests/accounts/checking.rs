@@ -120,3 +120,48 @@ fn a_certificate_trusted_while_checking_is_saved_with_the_changes() {
     s.run("account.update", &changes).unwrap();
     assert_eq!(s.account(&id).unwrap().config.trusted_certificates, [before, print]);
 }
+
+/// A server elsewhere whose certificate is made out to other names (issue #402): the checked
+/// address's mail service's servers are looked for, once, as an account's are, for the window to
+/// offer before trusting it; one that only no authority vouches for, or on this computer, isn't.
+#[test]
+fn a_certificate_for_other_names_has_the_mail_service_s_servers_looked_for() {
+    use mailcraft_model::{Security, ServerConfig, UntrustedCertificate};
+    let mut s = session("check-other-names");
+    let params =
+        json!({"email": "Riley@Studio.example", "password": "pw", "imapHost": "imap.studio.example", "imapPort": 993, "imapSecurity": "tls"});
+    let shown = |other_names: bool, remote: bool| UntrustedCertificate {
+        host: "imap.studio.example".into(),
+        fingerprint: "ab".repeat(32),
+        names: vec!["*.mailhost.example".into()],
+        remote,
+        other_names,
+        ..UntrustedCertificate::default()
+    };
+    let refused = |c: UntrustedCertificate| Checked::Failed { error: c.refusal(), at: CheckedAt::Certificate, certificate: Some(Box::new(c)) };
+    let looked_for = |s: &mut Session| s.take_jobs().into_iter().filter(|j| matches!(j, Job::FindProviderServers { .. })).collect::<Vec<_>>();
+    for (other_names, remote) in [(false, true), (true, false)] {
+        let check = s.run("account.check", &params).unwrap()["check"].as_u64().unwrap();
+        s.apply(Event::AccountChecked { check, incoming: refused(shown(other_names, remote)), outgoing: Checked::Ok });
+        assert!(looked_for(&mut s).is_empty(), "{other_names} {remote}");
+    }
+    let check = s.run("account.check", &params).unwrap()["check"].as_u64().unwrap();
+    s.apply(Event::AccountChecked { check, incoming: refused(shown(true, true)), outgoing: Checked::Ok });
+    let jobs = looked_for(&mut s);
+    let Some(Job::FindProviderServers { account, email, host, names, .. }) = jobs.first() else { panic!("{jobs:?}") };
+    assert_eq!(
+        (email.as_str(), host.as_str(), names.as_slice()),
+        ("Riley@Studio.example", "imap.studio.example", &["*.mailhost.example".to_string()][..])
+    );
+    assert!(s.account(account).is_none(), "kept apart from the accounts: {account}");
+    assert!(s.looking_for_checked_provider_servers("IMAP.studio.example"));
+    // Checked again: not looked for again.
+    let check = s.run("account.check", &params).unwrap()["check"].as_u64().unwrap();
+    s.apply(Event::AccountChecked { check, incoming: refused(shown(true, true)), outgoing: Checked::Ok });
+    assert!(looked_for(&mut s).is_empty());
+    let imap = ServerConfig { host: "imap.mailhost.example".into(), port: 993, security: Security::Tls };
+    s.apply(Event::ProviderServers { account: account.clone(), host: "imap.studio.example".into(), imap: Some(imap.clone()), pop: None, smtp: None });
+    assert!(!s.looking_for_checked_provider_servers("imap.studio.example"));
+    assert_eq!(s.checked_provider_servers("imap.studio.example").and_then(|p| p.imap.clone()), Some(imap));
+    assert!(s.accounts.is_empty(), "nothing added");
+}

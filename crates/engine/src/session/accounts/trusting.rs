@@ -78,21 +78,22 @@ impl Session {
     /// Look for the servers the account's mail service gives, for its server `shown.host`, whose
     /// certificate is made out to `shown.names`; once each while MailCraft runs.
     fn find_provider_servers(&mut self, account: &str, shown: &mailcraft_model::UntrustedCertificate) {
-        let key = (account.to_string(), shown.host.to_ascii_lowercase());
-        if self.provider_servers.contains_key(&key) || self.provider_servers.len() >= 64 {
+        let Ok(config) = self.mail_servers_of(account) else { return };
+        self.look_for_provider_servers(account.to_string(), config.email, shown);
+    }
+
+    /// Look for the servers `email`'s mail service gives, for its server `shown.host`, kept under
+    /// `key` (an account's id, or a check's); once each while MailCraft runs.
+    pub(super) fn look_for_provider_servers(&mut self, key: String, email: String, shown: &mailcraft_model::UntrustedCertificate) {
+        let slot = (key, shown.host.trim().to_ascii_lowercase());
+        if self.provider_servers.contains_key(&slot) || self.provider_servers.len() >= 64 {
             return;
         }
-        let Ok(config) = self.mail_servers_of(account) else { return };
-        self.provider_servers.insert(key, None);
+        let account = slot.0.clone();
+        self.provider_servers.insert(slot, None);
         let rules = self.discover_rules();
         let names = shown.names.iter().take(64).cloned().collect();
-        self.push_job(mailcraft_model::Job::FindProviderServers {
-            account: account.to_string(),
-            email: config.email,
-            host: shown.host.clone(),
-            names,
-            rules,
-        });
+        self.push_job(mailcraft_model::Job::FindProviderServers { account, email, host: shown.host.clone(), names, rules });
     }
 
     /// The mail service's servers were looked for (issue #402).
