@@ -28,6 +28,10 @@ mod drafts;
 #[path = "real_mail_together/files.rs"]
 mod files;
 
+/// A received message's subject changed here, on every kind of account (issue #392).
+#[path = "real_mail_together/subject.rs"]
+mod subject;
+
 use std::time::{Duration, Instant};
 
 use mailcraft_engine::Session;
