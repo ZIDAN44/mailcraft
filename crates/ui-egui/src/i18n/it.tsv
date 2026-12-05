@@ -1746,7 +1746,6 @@ nth	fourth	quarto
 nth	last	ultimo
 count	occurrences	ripetizioni
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	Le sue immagini dal web non sono mostrate qui. Torna al codice HTML senza modificarla qui e restano.
-	In the dark theme, messages keep the light page and colours they were written in	Con il tema scuro, i messaggi mantengono la pagina chiara e i colori con cui sono stati scritti
 	Show messages on a light background	Mostra i messaggi su sfondo chiaro
 	Show messages on the dark background	Mostra i messaggi su sfondo scuro
 	Copy picture	Copia immagine
@@ -2428,3 +2427,4 @@ count	occurrences	ripetizioni
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft non accetta posta da inviare da questo account tramite SMTP: la sua organizzazione l'ha disattivato
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph invia la posta senza SMTP e porta anche il calendario e i contatti dell'account. L'account riparte tramite esso: la sua posta viene scaricata dal server e ciò che attende nella Posta in uscita viene inviato tramite esso.
 	Save as Search Folder…	Salva come cartella di ricerca…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	Nel tema scuro, i messaggi che leggi e scrivi restano su una pagina chiara, con i loro colori

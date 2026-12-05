@@ -1760,7 +1760,6 @@ nth	fourth	czwarty
 nth	last	ostatni
 count	occurrences	wystąpieniach
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	Obrazy z internetu nie są tu wyświetlane. Po powrocie do kodu HTML bez wprowadzania tu zmian zostaną zachowane.
-	In the dark theme, messages keep the light page and colours they were written in	W ciemnym motywie wiadomości zachowują jasną stronę i kolory, w jakich zostały napisane
 	Show messages on a light background	Pokaż wiadomości na jasnym tle
 	Show messages on the dark background	Pokaż wiadomości na ciemnym tle
 	Copy picture	Kopiuj obraz
@@ -2442,3 +2441,4 @@ count	occurrences	wystąpieniach
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft nie przyjmuje poczty do wysłania z tego konta przez SMTP: organizacja to wyłączyła
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph wysyła pocztę bez SMTP i przynosi też kalendarz i kontakty konta. Konto zaczyna od nowa przez niego: poczta jest pobierana z serwera, a to, co czeka w Skrzynce nadawczej, zostaje przez niego wysłane.
 	Save as Search Folder…	Zapisz jako folder wyszukiwania…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	W ciemnym motywie wiadomości, które czytasz i piszesz, pozostają na jasnej stronie, we własnych kolorach

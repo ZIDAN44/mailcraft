@@ -1761,7 +1761,6 @@ nth	fourth	štvrtý
 nth	last	posledný
 count	occurrences	opakovaní
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	Obrázky z webu sa tu nezobrazujú. Ak sa vrátite ku kódu HTML bez zmeny tu, zostanú zachované.
-	In the dark theme, messages keep the light page and colours they were written in	V tmavom motíve si správy zachovajú svetlú stránku a farby, v ktorých boli napísané
 	Show messages on a light background	Zobrazovať správy na svetlom pozadí
 	Show messages on the dark background	Zobrazovať správy na tmavom pozadí
 	Copy picture	Kopírovať obrázok
@@ -2443,3 +2442,4 @@ count	occurrences	opakovaní
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft neprijíma poštu na odoslanie z tohto konta cez SMTP: organizácia to vypla
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph odosiela poštu bez SMTP a prináša aj kalendár a kontakty konta. Konto cez neho začne odznova: pošta sa stiahne zo servera a to, čo čaká v priečinku Pošta na odoslanie, sa cez neho odošle.
 	Save as Search Folder…	Uložiť ako priečinok hľadania…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	V tmavom motíve zostávajú správy, ktoré čítate a píšete, na svetlej stránke vo vlastných farbách

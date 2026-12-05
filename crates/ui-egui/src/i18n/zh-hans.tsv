@@ -1752,7 +1752,6 @@ nth	fourth	第四个
 nth	last	最后一个
 count	occurrences	次
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	此处不显示来自网络的图片。不在此处修改并切换回 HTML 代码，图片即会保留。
-	In the dark theme, messages keep the light page and colours they were written in	在深色主题下，邮件保留其撰写时的浅色页面和颜色
 	Show messages on a light background	在浅色背景上显示邮件
 	Show messages on the dark background	在深色背景上显示邮件
 	Copy picture	复制图片
@@ -2434,3 +2433,4 @@ count	occurrences	次
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft 不接受通过 SMTP 从此帐户发送邮件：其组织已关闭此功能
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph 无需 SMTP 即可发送邮件，还会带来此帐户的日历和联系人。帐户将通过它重新开始：邮件从服务器下载，发件箱中等待的邮件通过它发送。
 	Save as Search Folder…	另存为搜索文件夹…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	在深色主题中，你阅读和撰写的邮件保持在浅色页面上，使用其自身的颜色

@@ -1743,7 +1743,6 @@ nth	fourth	第4
 nth	last	最終
 count	occurrences	回
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	Web 上の画像はここには表示されません。ここで変更せずに HTML コードに戻すと、画像は保持されます。
-	In the dark theme, messages keep the light page and colours they were written in	ダーク テーマでも、メッセージは書かれたときの明るいページと色のまま表示されます
 	Show messages on a light background	メッセージを明るい背景で表示する
 	Show messages on the dark background	メッセージを暗い背景で表示する
 	Copy picture	画像をコピー
@@ -2425,3 +2424,4 @@ count	occurrences	回
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft はこのアカウントから SMTP で送信するメールを受け付けません。組織がこれを無効にしています
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph は SMTP を使わずにメールを送信し、アカウントの予定表と連絡先も取り込みます。アカウントは Graph 経由で最初からやり直します。メールはサーバーからダウンロードされ、送信トレイで待っているメールは Graph 経由で送信されます。
 	Save as Search Folder…	検索フォルダーとして保存…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	ダーク テーマでも、読むメッセージと書くメッセージは明るいページのまま、元の色で表示されます

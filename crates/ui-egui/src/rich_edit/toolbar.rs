@@ -52,15 +52,16 @@ pub(super) enum Face<'a> {
     Letter(&'a str, TextFormat),
 }
 
-/// A colour button with its dropdown (font colour, highlight).
+/// A colour button with its dropdown (font colour, highlight); `auto` under its letter when none
+/// is picked, `none` the menu's choice of it, `tip` the button's name.
 pub(super) fn color_button(
     ui: &mut Ui,
     t: &Tokens,
     letter: &str,
+    auto: Color32,
     current: Option<[u8; 3]>,
     swatches: &[[u8; 3]],
-    none: &str,
-    tip: &str,
+    (none, tip): (&str, &str),
 ) -> Option<Option<[u8; 3]>> {
     let (rect, resp) = ui.allocate_exact_size(vec2(34.0, ROW_H), Sense::click());
     let rect = rect.shrink2(vec2(0.0, (ROW_H - 28.0) / 2.0));
@@ -70,8 +71,12 @@ pub(super) fn color_button(
     }
     ui.painter().text(rect.center() - vec2(4.0, 3.0), egui::Align2::CENTER_CENTER, letter, theme::regular(crate::sizes::BODY), t.text);
     let bar = Rect::from_min_size(egui::pos2(rect.min.x + 6.0, rect.max.y - 7.0), vec2(16.0, 3.5));
-    let shown = current.map_or(if letter == "A" { t.text } else { Color32::TRANSPARENT }, |c| Color32::from_rgb(c[0], c[1], c[2]));
+    let shown = current.map_or(auto, |c| Color32::from_rgb(c[0], c[1], c[2]));
     ui.painter().rect_filled(bar, 1.0, shown);
+    // A light page's dark ink, on the dark theme's ribbon: an edge so the bar is seen (#404).
+    if current.is_none() && auto != t.text && auto.a() > 0 {
+        ui.painter().rect_stroke(bar.expand(0.5), 1.0, Stroke::new(1.0, t.dim), egui::StrokeKind::Outside);
+    }
     icons::paint(ui.painter(), Rect::from_min_size(egui::pos2(rect.max.x - 11.0, rect.center().y - 4.0), vec2(8.0, 8.0)), Icon::ChevronDown, t.dim);
     let resp = resp.on_hover_text(tl!(tip));
     let mut picked = None;
@@ -119,7 +124,7 @@ pub(crate) fn ribbon(
     crate::widgets::fitted_toolbar(ui, fit, |ui| {
         fitted_row(ui, fit, |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            format_buttons(ui, t, c, &cur, para, &mut ops, compact);
+            format_buttons(ui, t, c, (&cur, para), ed.page_ink.unwrap_or(t.text), &mut ops, compact);
             sep(ui, t);
             if !compact
                 && crate::widgets::tool_button(ui, Icon::AddressBook, "Address book", t, !c.sending).on_hover_text(tl!("Ctrl+Shift+B")).clicked()
@@ -331,7 +336,8 @@ fn font_box(ui: &mut Ui, c: &Compose, cur: &Style, ops: &mut Vec<Op>) {
 
 /// The font, its size, bold / italic / underline / strikethrough, colours, lists, alignment,
 /// indent and clear formatting: the formatting the Message ribbon and the signature editor share.
-fn format_buttons(ui: &mut Ui, t: &Tokens, c: &Compose, cur: &Style, para: rich::Para, ops: &mut Vec<Op>, compact: bool) {
+/// `ink`: the colour text is written in when none is picked ([`Editor::page_ink`]).
+fn format_buttons(ui: &mut Ui, t: &Tokens, c: &Compose, (cur, para): (&Style, rich::Para), ink: Color32, ops: &mut Vec<Op>, compact: bool) {
     ui.add_enabled_ui(!c.plain, |ui| {
         // In the middle of the row's height, as the buttons' faces are.
         ui.allocate_ui_with_layout(vec2(0.0, ROW_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
@@ -383,10 +389,10 @@ fn format_buttons(ui: &mut Ui, t: &Tokens, c: &Compose, cur: &Style, para: rich:
                 ops.push(op);
             }
         }
-        if let Some(h) = color_button(ui, t, "ab", cur.highlight, &HIGHLIGHTS, "No color", "Text highlight color") {
+        if let Some(h) = color_button(ui, t, "ab", Color32::TRANSPARENT, cur.highlight, &HIGHLIGHTS, ("No color", "Text highlight color")) {
             ops.push(Op::Highlight(h));
         }
-        if let Some(col) = color_button(ui, t, "A", cur.color, &COLORS, "Automatic", "Font color") {
+        if let Some(col) = color_button(ui, t, "A", ink, cur.color, &COLORS, ("Automatic", "Font color")) {
             ops.push(Op::Color(col));
         }
         sep(ui, t);
@@ -452,7 +458,7 @@ fn format_bar(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, acts: &
     let compact = ui.available_width() < 700.0;
     wrapped_row(ui, |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
-        format_buttons(ui, t, c, &cur, para, &mut ops, compact);
+        format_buttons(ui, t, c, (&cur, para), ed.page_ink.unwrap_or(t.text), &mut ops, compact);
         sep(ui, t);
         // Narrow: a link and pictures as icons, named on hover (their words took the row's end).
         let link = if compact {

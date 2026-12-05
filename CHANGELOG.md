@@ -16,6 +16,10 @@ on GitHub.
 
 - **Save as Search Folder…** on the Search tab keeps the search on now as a Search Folder, to open again with a click from the folder pane; the dialog opens with the search in it, to name or change (#398).
 
+### Changed
+
+- **Keep messages light in the dark theme** (**File › Options › General**) keeps the message you write on a light page too, in dark text, as it will be read, in the main window and in a message's own window (#404).
+
 ### Fixed
 
 - Adding an account, or saving changed servers, where a server's certificate is made out to its mail service's names (a domain's own `imap.` name, #402): the window looks for the mail service's own servers first and offers **Use your mail service's server**, checked as usual with nothing to trust, as the main window does. Trusting that certificate is offered only where none is found.

@@ -1742,7 +1742,6 @@ nth	fourth	רביעי
 nth	last	אחרון
 count	occurrences	פעמים
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	התמונות שלו מהאינטרנט אינן מוצגות כאן. חזרה לקוד ה-HTML בלי לשנות כאן שומרת עליהן.
-	In the dark theme, messages keep the light page and colours they were written in	בערכת הנושא הכהה, ההודעות שומרות על הדף הבהיר והצבעים שבהם נכתבו
 	Show messages on a light background	הצגת הודעות על רקע בהיר
 	Show messages on the dark background	הצגת הודעות על הרקע הכהה
 	Copy picture	העתקת התמונה
@@ -2424,3 +2423,4 @@ count	occurrences	פעמים
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft לא מקבלת דואר לשליחה מחשבון זה דרך SMTP: הארגון שלו כיבה זאת
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph שולח דואר בלי SMTP, ומביא גם את לוח השנה ואנשי הקשר של החשבון. החשבון מתחיל מחדש דרכו: הדואר שלו יורד מהשרת, ומה שממתין בדואר היוצא נשלח דרכו.
 	Save as Search Folder…	שמירה כתיקיית חיפוש…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	בערכת הנושא הכהה, הודעות שאתה קורא וכותב נשארות על דף בהיר, בצבעים שלהן

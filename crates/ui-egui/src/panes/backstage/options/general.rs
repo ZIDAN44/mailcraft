@@ -23,7 +23,7 @@ pub(super) fn general(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Act
         let light = Switch {
             // Named for what it does (it needed its description to be understood).
             label: tl!("Keep messages light in the dark theme"),
-            about: Some(tl!("In the dark theme, messages keep the light page and colours they were written in")),
+            about: Some(tl!("In the dark theme, messages you read and write stay on a light page, in their own colours")),
             on: s.prefs.light_messages,
             cmd: "view.lightMessages",
         };

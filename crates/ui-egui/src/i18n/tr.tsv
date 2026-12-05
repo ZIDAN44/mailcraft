@@ -1747,7 +1747,6 @@ nth	fourth	dördüncü
 nth	last	son
 count	occurrences	kez
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	Web'deki resimleri burada gösterilmez. Burada değiştirmeden HTML koduna dönerseniz korunurlar.
-	In the dark theme, messages keep the light page and colours they were written in	Koyu temada iletiler, yazıldıkları açık sayfayı ve renkleri korur
 	Show messages on a light background	İletileri açık arka planda göster
 	Show messages on the dark background	İletileri koyu arka planda göster
 	Copy picture	Resmi kopyala
@@ -2429,3 +2428,4 @@ count	occurrences	kez
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft bu hesaptan SMTP üzerinden gönderilecek postayı kabul etmiyor: kuruluşu bunu kapattı
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph postayı SMTP olmadan gönderir ve hesabın takvimini ve kişilerini de getirir. Hesap onun üzerinden yeniden başlar: postası sunucudan indirilir ve Giden Kutusu'nda bekleyenler onun üzerinden gönderilir.
 	Save as Search Folder…	Arama Klasörü olarak kaydet…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	Koyu temada okuduğunuz ve yazdığınız iletiler kendi renkleriyle açık bir sayfada kalır

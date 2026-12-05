@@ -218,6 +218,11 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     };
     // The people suggested for an @mention being typed (issue #313).
     rich_edit::refresh_mentions(&mut ed, s);
+    // Messages kept light in the dark theme (#109): what's written is on the light page too, in
+    // its colours, as it will be read (#404).
+    let light_page = t.dark && s.prefs.light_messages;
+    let page_ink = light_page.then(|| theme::Tokens::light().text);
+    ed.page_ink = page_ink;
     let c = &mut taken;
     let mut quote_eds = std::mem::take(&mut st.quote_editors);
     // The block of the quoted original with the cursor, while there is one: the ribbon works on it.
@@ -241,6 +246,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                 ui.set_width(ui.available_width());
                 let on_quote = quote_cell.and_then(|n| {
                     super::quote::with_cell(c, &mut quote_eds, n, |c, ed| {
+                        ed.page_ink = page_ink;
                         rich_edit::ribbon(ui, &t, ed, c, (&f.signatures, &f.templates), &f.clock, acts)
                     })
                 });
@@ -272,25 +278,30 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                     chips::attachment_chips(ui, &t, s.prefs.keep_photo_location, c, acts);
                 }
                 ui.add_space(4.0);
-                let sep = ui.available_rect_before_wrap();
-                ui.painter().line_segment([sep.left_top(), sep.right_top()], egui::Stroke::new(1.0, t.border));
+                // On a light page, its edge is the line under the addresses: a rule over it made
+                // two edges.
+                if !light_page {
+                    let sep = ui.available_rect_before_wrap();
+                    ui.painter().line_segment([sep.left_top(), sep.right_top()], egui::Stroke::new(1.0, t.border));
+                }
                 ui.add_space(8.0);
                 paste_picture(ui, c, acts);
                 egui::ScrollArea::vertical().auto_shrink(false).id_salt("compose-body").show(ui, |ui| {
-                    // Replies start above the quoted text.
-                    // A signature written as HTML code is drawn laid out, where its text stands.
-                    super::signature_card::place(st, ui, c, &mut ed);
-                    // So are the tables pasted in (issue #268).
-                    tables::place(st, c, &mut ed);
-                    ed.tables = true;
-                    rich_edit::body(ui, &t, &mut ed, c, focus_body.then_some(0), acts);
-                    super::signature_card::show(s, st, ui, c, &mut ed, acts);
-                    tables::show(s, st, ui, c, &mut ed, acts);
-                    if ui.memory(|m| m.has_focus(rich_edit::body_id(c))) {
-                        st.quote_focus = None;
+                    if light_page {
+                        let light = theme::Tokens::light();
+                        st.tokens = light;
+                        egui::Frame::new().fill(light.surface).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::same(14)).show(
+                            ui,
+                            |ui| {
+                                ui.set_width(ui.available_width());
+                                *ui.visuals_mut() = theme::visuals(&light);
+                                compose_body(s, st, ui, c, &mut ed, &mut quote_eds, focus_body, acts);
+                            },
+                        );
+                        st.tokens = t;
+                    } else {
+                        compose_body(s, st, ui, c, &mut ed, &mut quote_eds, focus_body, acts);
                     }
-                    // The original, as it came, under the text: changed where it stands.
-                    super::quote::show(s, st, ui, c, &mut quote_eds, acts);
                 });
             });
         });
@@ -312,6 +323,36 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
         });
     }
     escaped
+}
+
+/// What's written, under the addresses: the text, its signature and tables, and the original of
+/// a reply under it, in the colours of `st.tokens`.
+#[allow(clippy::too_many_arguments)]
+fn compose_body(
+    s: &Session,
+    st: &mut UiState,
+    ui: &mut Ui,
+    c: &mut mailcraft_engine::Compose,
+    ed: &mut rich_edit::Editor,
+    quote_eds: &mut super::quote::QuoteEditors,
+    focus_body: bool,
+    acts: &mut Vec<Action>,
+) {
+    let t = st.tokens;
+    // Replies start above the quoted text.
+    // A signature written as HTML code is drawn laid out, where its text stands.
+    super::signature_card::place(st, ui, c, ed);
+    // So are the tables pasted in (issue #268).
+    tables::place(st, c, ed);
+    ed.tables = true;
+    rich_edit::body(ui, &t, ed, c, focus_body.then_some(0), acts);
+    super::signature_card::show(s, st, ui, c, ed, acts);
+    tables::show(s, st, ui, c, ed, acts);
+    if ui.memory(|m| m.has_focus(rich_edit::body_id(c))) {
+        st.quote_focus = None;
+    }
+    // The original, as it came, under the text: changed where it stands.
+    super::quote::show(s, st, ui, c, quote_eds, acts);
 }
 
 /// The other messages being written, each a click away.

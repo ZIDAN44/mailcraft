@@ -1746,7 +1746,6 @@ nth	fourth	넷째
 nth	last	마지막
 count	occurrences	회
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	웹의 그림은 여기에 표시되지 않습니다. 여기서 바꾸지 않고 HTML 코드로 돌아가면 그대로 유지됩니다.
-	In the dark theme, messages keep the light page and colours they were written in	어두운 테마에서도 메시지는 작성된 밝은 페이지와 색을 그대로 유지합니다
 	Show messages on a light background	메시지를 밝은 배경에 표시
 	Show messages on the dark background	메시지를 어두운 배경에 표시
 	Copy picture	그림 복사
@@ -2428,3 +2427,4 @@ count	occurrences	회
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft가 이 계정에서 SMTP로 보내는 메일을 받지 않습니다. 조직에서 이 기능을 껐습니다
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph는 SMTP 없이 메일을 보내며 계정의 일정과 연락처도 가져옵니다. 계정은 Graph를 통해 다시 시작됩니다. 메일은 서버에서 내려받고, 보낼 편지함에서 기다리는 메일은 Graph를 통해 보내집니다.
 	Save as Search Folder…	검색 폴더로 저장…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	어두운 테마에서도 읽고 쓰는 메시지는 밝은 페이지에 원래 색으로 표시됩니다

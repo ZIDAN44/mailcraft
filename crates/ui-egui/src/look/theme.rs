@@ -263,6 +263,35 @@ fn tokens_id() -> egui::Id {
 /// Apply the tokens to egui's style.
 pub fn apply(ctx: &egui::Context, t: &Tokens) {
     ctx.data_mut(|d| d.insert_temp(tokens_id(), *t));
+    ctx.set_visuals(visuals(t));
+    ctx.global_style_mut(|s| {
+        s.spacing.item_spacing = egui::vec2(8.0, 6.0);
+        s.spacing.button_padding = egui::vec2(8.0, 4.0);
+        // The panes' and menus' controls (a dialog's are taller: [`crate::sizes::CONTROL_H`]).
+        s.spacing.interact_size.y = crate::sizes::PANE_CONTROL_H;
+        s.spacing.menu_margin = egui::Margin::same(6);
+        // Scrolling stops at the first and last line, as in Outlook: no stretching past them. On a
+        // Mac a mouse that scrolls smoothly counts as a trackpad, and what it pulled past the top
+        // or end of a pane stayed there, a third of the pane blank, while the pointer rested (#150).
+        s.spacing.scroll.kinetic.rubber_band = false;
+        // A list or a pane with more to scroll to shows a thin bar at its edge while the pointer is
+        // elsewhere too (egui's showed nothing until the pointer came over it, so nothing said there
+        // was more); it widens under the pointer, as before. Its line has room of its own beside
+        // what scrolls, so it isn't drawn over what's at the edge (a folder's unread count).
+        // Quieter while the pointer is away (always at full strength, it was the darkest line on
+        // screen), still there to say there's more.
+        s.spacing.scroll.dormant_handle_opacity = s.spacing.scroll.active_handle_opacity * 0.4;
+        s.spacing.scroll.floating_allocated_width = BAR_ROOM;
+        s.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(14.0));
+        s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(13.5));
+        s.text_styles.insert(egui::TextStyle::Small, egui::FontId::proportional(12.0));
+        s.text_styles.insert(egui::TextStyle::Heading, egui::FontId::proportional(20.0));
+    });
+}
+
+/// The widgets' look in a theme's colours ([`apply`]'s): also a light page's in the dark theme
+/// (a message written with messages kept light, #404).
+pub(crate) fn visuals(t: &Tokens) -> Visuals {
     let mut v = if t.dark { Visuals::dark() } else { Visuals::light() };
     v.panel_fill = t.surface;
     v.window_fill = t.surface;
@@ -312,30 +341,7 @@ pub fn apply(ctx: &egui::Context, t: &Tokens) {
     if !t.dark {
         v.text_options.color_transfer_function = egui::epaint::FontColorTransferFunction::Gamma(TEXT_GAMMA);
     }
-    ctx.set_visuals(v);
-    ctx.global_style_mut(|s| {
-        s.spacing.item_spacing = egui::vec2(8.0, 6.0);
-        s.spacing.button_padding = egui::vec2(8.0, 4.0);
-        // The panes' and menus' controls (a dialog's are taller: [`crate::sizes::CONTROL_H`]).
-        s.spacing.interact_size.y = crate::sizes::PANE_CONTROL_H;
-        s.spacing.menu_margin = egui::Margin::same(6);
-        // Scrolling stops at the first and last line, as in Outlook: no stretching past them. On a
-        // Mac a mouse that scrolls smoothly counts as a trackpad, and what it pulled past the top
-        // or end of a pane stayed there, a third of the pane blank, while the pointer rested (#150).
-        s.spacing.scroll.kinetic.rubber_band = false;
-        // A list or a pane with more to scroll to shows a thin bar at its edge while the pointer is
-        // elsewhere too (egui's showed nothing until the pointer came over it, so nothing said there
-        // was more); it widens under the pointer, as before. Its line has room of its own beside
-        // what scrolls, so it isn't drawn over what's at the edge (a folder's unread count).
-        // Quieter while the pointer is away (always at full strength, it was the darkest line on
-        // screen), still there to say there's more.
-        s.spacing.scroll.dormant_handle_opacity = s.spacing.scroll.active_handle_opacity * 0.4;
-        s.spacing.scroll.floating_allocated_width = BAR_ROOM;
-        s.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(14.0));
-        s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(13.5));
-        s.text_styles.insert(egui::TextStyle::Small, egui::FontId::proportional(12.0));
-        s.text_styles.insert(egui::TextStyle::Heading, egui::FontId::proportional(20.0));
-    });
+    v
 }
 
 /// How full the light theme's letters are drawn ([`apply`]): coverage to this power.

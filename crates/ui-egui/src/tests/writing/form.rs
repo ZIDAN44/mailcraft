@@ -356,3 +356,55 @@ fn escape_closes_a_message_written_in_the_main_window() {
     frame(&ctx, &mut a, vec![]);
     assert!(a.session.compose.is_some() && a.ui.dialog.is_none(), "the keyboard elsewhere: the message stays");
 }
+
+/// Issue #404: in the dark theme with messages kept light, what's written is on a light page
+/// too, in dark text, as what's read is, and the font colour's Automatic shows that text's
+/// colour; without the setting, or in the light theme, as before.
+#[test]
+fn a_message_is_written_on_a_light_page_when_messages_are_kept_light() {
+    let (mut a, _) = app("compose-light");
+    let ctx = egui::Context::default();
+    a.session.prefs.new_mail_window = false;
+    frame(&ctx, &mut a, vec![]);
+    a.run("mail.new", json!({}));
+    let words = "Frames for the festival poster";
+    if let Some(c) = a.session.compose.as_mut() {
+        c.body = words.into();
+    }
+    a.ui.dark = Some(true);
+    let size = egui::vec2(1280.0, 800.0);
+    // How light the text written is drawn (0 black to 255 white), and whether a light page is
+    // drawn behind it.
+    let look = |a: &mut MailApp| {
+        frame(&ctx, a, vec![]);
+        let out = sized_frame(&ctx, a, size, vec![]);
+        let shapes: Vec<&egui::Shape> = out.shapes.iter().map(|s| &s.shape).collect();
+        let text = shapes.iter().find_map(|s| match s {
+            egui::Shape::Text(t) if t.galley.job.text.contains(words) => {
+                let own = t.galley.job.sections.first().map(|x| x.format.color).filter(|c| *c != egui::Color32::PLACEHOLDER);
+                Some((t.override_text_color.or(own).unwrap_or(t.fallback_color), t.pos))
+            }
+            _ => None,
+        });
+        let (color, at) = text.expect("the text written is drawn");
+        let [r, g, b, _] = color.to_array();
+        let page = crate::theme::Tokens::light().surface;
+        let on_page = shapes.iter().any(|s| matches!(s, egui::Shape::Rect(r) if r.fill == page && r.rect.contains(at)));
+        // Automatic's bar under the font colour's A (16 by 3.5; the highlight's beside it is
+        // clear).
+        let automatic = shapes.iter().find_map(|s| match s {
+            egui::Shape::Rect(r) if (r.rect.width() - 16.0).abs() < 0.1 && (r.rect.height() - 3.5).abs() < 0.1 && r.fill.a() > 0 => Some(r.fill),
+            _ => None,
+        });
+        ((u32::from(r) + u32::from(g) + u32::from(b)) / 3, on_page, automatic)
+    };
+    let (ink, page, automatic) = look(&mut a);
+    assert!(ink > 150 && !page, "light text on the dark page: {ink}");
+    assert_eq!(automatic, Some(crate::theme::Tokens::dark().text));
+    a.run("view.lightMessages", json!({}));
+    let (ink, page, automatic) = look(&mut a);
+    assert!(ink < 110 && page, "dark text on a light page: {ink}, {page}");
+    assert_eq!(automatic, Some(crate::theme::Tokens::light().text), "Automatic in the page's text colour");
+    a.ui.dark = Some(false);
+    assert!(look(&mut a).0 < 110, "the light theme as ever");
+}

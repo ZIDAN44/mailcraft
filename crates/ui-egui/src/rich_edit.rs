@@ -117,6 +117,9 @@ pub(crate) struct Editor {
     pub(crate) tables: bool,
     /// Where each card's room was in the text, this frame.
     pub(crate) card_rects: Vec<(CardFor, Rect)>,
+    /// The colour text is written in when none is picked, where it isn't the window's (a light
+    /// page in the dark theme, #404): what the font colour's Automatic shows.
+    pub(crate) page_ink: Option<Color32>,
     /// The text as laid out last.
     laid: Laid,
     /// The misspelled words, and the one right-clicked (issue #174).
@@ -145,6 +148,7 @@ impl Editor {
             cards: Vec::new(),
             tables: false,
             card_rects: Vec::new(),
+            page_ink: None,
             laid: Laid::default(),
             spelling: spelling::Marks::default(),
             mention: mention::Mentioning::default(),

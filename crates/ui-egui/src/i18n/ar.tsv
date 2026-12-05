@@ -1751,7 +1751,6 @@ nth	fourth	الرابع
 nth	last	الأخير
 count	occurrences	مرات
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	لا تظهر صوره من الويب هنا. عد إلى رمز HTML دون تغييره هنا، وستبقى محفوظة.
-	In the dark theme, messages keep the light page and colours they were written in	في السمة الداكنة، تحتفظ الرسائل بالصفحة الفاتحة والألوان التي كُتبت بها
 	Show messages on a light background	عرض الرسائل على خلفية فاتحة
 	Show messages on the dark background	عرض الرسائل على الخلفية الداكنة
 	Copy picture	نسخ الصورة
@@ -2433,3 +2432,4 @@ count	occurrences	مرات
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	لا تقبل Microsoft إرسال البريد من هذا الحساب عبر SMTP: أوقفت مؤسستك ذلك
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	يرسل Microsoft Graph البريد دون SMTP، ويجلب تقويم الحساب وجهات اتصاله أيضًا. يبدأ الحساب من جديد عبره: يُنزَّل بريده من الخادم، ويُرسَل عبره ما ينتظر في علبة الصادر.
 	Save as Search Folder…	حفظ كمجلد بحث…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	في السمة الداكنة، تبقى الرسائل التي تقرؤها وتكتبها على صفحة فاتحة، بألوانها الخاصة

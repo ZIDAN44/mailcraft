@@ -1745,7 +1745,6 @@ nth	fourth	a patra
 nth	last	ultima
 count	occurrences	apariții
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	Imaginile lui de pe web nu sunt afișate aici. Revino la codul HTML fără a-l modifica aici și vor fi păstrate.
-	In the dark theme, messages keep the light page and colours they were written in	În tema întunecată, mesajele păstrează pagina deschisă și culorile în care au fost scrise
 	Show messages on a light background	Afișează mesajele pe fundal deschis
 	Show messages on the dark background	Afișează mesajele pe fundal închis
 	Copy picture	Copiază imaginea
@@ -2428,3 +2427,4 @@ count	occurrences	apariții
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft nu acceptă e-mailuri de trimis din acest cont prin SMTP: organizația a dezactivat acest lucru
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph trimite e-mailuri fără SMTP și aduce și calendarul și contactele contului. Contul pornește din nou prin el: e-mailurile sunt descărcate de pe server, iar ce așteaptă în Outbox este trimis prin el.
 	Save as Search Folder…	Salvează ca folder de căutare…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	În tema întunecată, mesajele pe care le citiți și le scrieți rămân pe o pagină deschisă, în culorile lor
