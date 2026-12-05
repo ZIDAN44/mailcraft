@@ -2182,7 +2182,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-engine"
-version = "0.45.0"
+version = "0.46.0"
 dependencies = [
  "aes-gcm 0.11.1",
  "craft-plist",
@@ -2224,7 +2224,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-jmap"
-version = "0.45.0"
+version = "0.46.0"
 dependencies = [
  "log",
  "mailcraft-mime",
@@ -2237,7 +2237,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-keys"
-version = "0.45.0"
+version = "0.46.0"
 dependencies = [
  "core-foundation",
  "cryptoki",
@@ -2254,7 +2254,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-mime"
-version = "0.45.0"
+version = "0.46.0"
 dependencies = [
  "craft-odf",
  "craft-opc",
@@ -2273,7 +2273,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-model"
-version = "0.45.0"
+version = "0.46.0"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -2285,7 +2285,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-net"
-version = "0.45.0"
+version = "0.46.0"
 dependencies = [
  "blake2 0.11.0",
  "cfb",
@@ -2322,7 +2322,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-pgp"
-version = "0.45.0"
+version = "0.46.0"
 dependencies = [
  "mailcraft-model",
  "pgp",
@@ -2334,7 +2334,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-print"
-version = "0.45.0"
+version = "0.46.0"
 dependencies = [
  "harfrust",
  "image",
@@ -2345,7 +2345,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-pst"
-version = "0.45.0"
+version = "0.46.0"
 dependencies = [
  "craft-atomic",
  "log",
@@ -2354,7 +2354,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-smime"
-version = "0.45.0"
+version = "0.46.0"
 dependencies = [
  "aes 0.9.4",
  "aes-gcm 0.11.1",
@@ -2383,7 +2383,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-store"
-version = "0.45.0"
+version = "0.46.0"
 dependencies = [
  "craft-atomic",
  "dirs",
