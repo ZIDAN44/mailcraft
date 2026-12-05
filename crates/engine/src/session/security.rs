@@ -99,6 +99,9 @@ pub struct Security {
     /// mail server took it from and no signature that holds is by them: the outer one is shown
     /// instead, and this is said beside it (RFC 9788 §4.4.2 and §4.4.3).
     pub claimed_from: Option<String>,
+    /// The subject protected inside, when one changed here is shown in its place (issue #392):
+    /// shown again once it's put back.
+    pub protected_subject: Option<String>,
 }
 
 impl Security {

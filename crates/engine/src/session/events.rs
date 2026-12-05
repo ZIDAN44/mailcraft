@@ -13,6 +13,7 @@ impl Session {
         // The To-Do Bar's flagged mail of a folder that changed is read again.
         if let Event::FolderChanged { account, folder } = &e {
             self.todo_folder_changed(account, folder);
+            self.subject_copies_settled(account, folder);
             // A snoozed message not found in it yet may be there now.
             if self.snoozes.iter().any(|s| s.account == *account && s.folder == *folder) {
                 self.snoozes_looked.folder_changed = true;
@@ -181,6 +182,7 @@ impl Session {
             }
             Event::SendFailed { account, id, error } => self.send_failed(&account, id, error),
             Event::OpFailed { account, op, error } => self.op_failed(account, &op, &error),
+            Event::Replaced { from, to } => self.replaced(from, to),
             Event::OpenUrl { url } => {
                 if self.open_urls.len() < 8 {
                     self.open_urls.push(url);
@@ -414,6 +416,23 @@ impl Session {
             {
                 (folder.unread, folder.total) = (unread, total);
             }
+        }
+        // A subject the server wouldn't take: the one it has shown again (issue #392).
+        if let Op::SetSubject { key, subject, was } = op {
+            // No copy is coming: what came in by its Message-ID is new mail again.
+            self.moved_in.no_copy(key);
+            self.subject_sent.retain(|k| k != key);
+            // Changed again after: that one is shown until it's made or refused too.
+            if !self.subject_queued(key, Some(op)) {
+                self.note_edited(key, was, subject);
+                self.subject_shown(key, was);
+            }
+            // The list as the account's thread put it back: the browser reads no folder again
+            // after a refusal.
+            self.reload_folder(&account, &key.folder);
+            self.refresh_list();
+            self.notice(format!("The subject couldn't be changed: {error}"), true);
+            return;
         }
         self.notice(format!("The server refused a change: {error}"), true);
     }

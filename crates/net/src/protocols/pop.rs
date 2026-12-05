@@ -13,7 +13,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::time::{Duration, Instant};
 
 use mailcraft_mime as mime;
-use mailcraft_model::{AccountConfig, Flags, Folder, FolderRole, MessageKey, Security, ServerConfig, Summary, sort_newest_first};
+use mailcraft_model::{AccountConfig, Flags, Folder, FolderRole, MessageKey, Op, Security, ServerConfig, Summary, sort_newest_first};
 use mailcraft_store::{Filing, FolderState, Store};
 
 use crate::stream::{self, Stream};
@@ -650,6 +650,23 @@ pub fn file_locally(store: &Store, account: &str, folder: &str, raw: &[u8], flag
     filing.add(mime::summary_from_full(raw, key.clone(), flags, size, now), Some(raw.to_vec()))?;
     filing.finish()?;
     Ok(key)
+}
+
+/// Give a message kept on this computer (a POP account's are only here) a new subject (issue
+/// #392): in its folder's list, and in its source. Returns the folders changed.
+pub fn subject_locally(store: &Store, account: &str, op: &Op) -> Result<Vec<String>> {
+    let changed = store.apply_op(account, op)?;
+    if let Op::SetSubject { key, subject, was } = op
+        && let Err(e) = store.rewrite_body(key, mime::is_text_first, |raw| mime::with_subject(raw, subject))
+    {
+        // Its source not written: the list as it was too, so it's all or nothing.
+        let back = Op::SetSubject { key: key.clone(), subject: was.clone(), was: subject.clone() };
+        if let Err(again) = store.apply_op(account, &back) {
+            log::warn!("{account}: the list keeps a subject its message's source hasn't: {again}");
+        }
+        return Err(e.into());
+    }
+    Ok(changed)
 }
 
 /// Move messages between folders on this computer (a POP account's folders are only here): each

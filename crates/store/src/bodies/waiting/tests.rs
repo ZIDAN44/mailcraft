@@ -157,3 +157,20 @@ fn the_queue_is_read_while_another_thread_writes_it() {
     assert!(refused.is_empty(), "{} of {reads} reads refused ({writes} writes): {:?}", refused.len(), refused.first());
     let _ = fs::remove_dir_all(s.root());
 }
+
+/// A message the server replaced by a copy (its subject changed, issue #392): the change that did
+/// it comes off and the ones after it name the copy, in one write, a change queued meanwhile too.
+#[test]
+fn a_message_replaced_is_named_anew_after_it() {
+    for (s, _) in stores("rekeyed") {
+        let made = Op::SetSubject { key: key(1), subject: "Paid".into(), was: "Invoice".into() };
+        s.save_ops("a1", &[made.clone(), seen(1, true), seen(2, true)]).unwrap();
+        let mut waiting = s.waiting_ops("a1").unwrap();
+        // Queued by the window while the first was on its way.
+        s.add_op("a1", Op::Move { keys: vec![key(1)], to: "Archive".into() }).unwrap();
+        s.op_made_rekeyed("a1", &mut waiting, &key(1), &key(9)).unwrap();
+        let rest = vec![seen(9, true), seen(2, true), Op::Move { keys: vec![key(9)], to: "Archive".into() }];
+        assert_eq!(s.load_ops("a1").unwrap(), rest);
+        assert_eq!(waiting.iter().cloned().collect::<Vec<_>>(), rest);
+    }
+}

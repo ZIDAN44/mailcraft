@@ -245,6 +245,12 @@ impl Data {
                 if let Some(r) = u.find("IsRead") {
                     it.read = r.text == "true";
                 }
+                // Its subject, in place: what it's read as again (its MIME too) says it.
+                if u.find("FieldURI").and_then(|f| f.attr("FieldURI")) == Some("item:Subject")
+                    && let Some(s) = u.find("Subject")
+                {
+                    it.raw = mailcraft_mime::with_subject(&it.raw, &s.text);
+                }
                 let uri = u.find("ExtendedFieldURI");
                 if uri.and_then(|e| e.attr("PropertyTag")) == Some("0x1090") {
                     // 2 flagged, 1 complete; taken off, neither.

@@ -111,6 +111,43 @@ impl Store {
     }
 }
 
+impl Store {
+    /// [`Store::op_made`] for a change that gave message `from` the key `to` on the server (its
+    /// subject changed, issue #392): the changes after it that name `from` name `to` now.
+    pub fn op_made_rekeyed(&self, account: &str, waiting: &mut Waiting, from: &MessageKey, to: &MessageKey) -> Result<()> {
+        self.op_made_then(account, waiting, |op| op.rekey(from, to))
+    }
+
+    /// [`Store::op_made`], `then` done to each change after it: in one write.
+    pub fn op_made_then(&self, account: &str, waiting: &mut Waiting, then: impl FnMut(&mut Op)) -> Result<()> {
+        let _held = self.hold_changes();
+        if let Some(made) = waiting.ops.front().cloned() {
+            self.done_then_held(account, &made, then)?;
+        }
+        *waiting = self.waiting_held(account)?;
+        Ok(())
+    }
+
+    /// [`Store::remove_op`] for change `made`, the first of those alike, with `then` done to each
+    /// change left (the browser's queue, which has no [`Waiting`]).
+    pub fn remove_op_then(&self, account: &str, made: &Op, then: impl FnMut(&mut Op)) -> Result<()> {
+        let _held = self.hold_changes();
+        self.done_then_held(account, made, then)
+    }
+
+    /// `made` taken off the queue and `then` done to the changes left, in one write: stopped
+    /// between the two, the change would be made again, or those after it made on a message
+    /// that's gone (renamed on the server) or from a subject it never had (refused).
+    fn done_then_held(&self, account: &str, made: &Op, mut then: impl FnMut(&mut Op)) -> Result<()> {
+        let mut ops = self.load_ops(account)?;
+        if let Some(i) = ops.iter().position(|o| o == made) {
+            ops.remove(i);
+        }
+        ops.iter_mut().for_each(&mut then);
+        self.save_ops(account, &ops)
+    }
+}
+
 impl Waiting {
     /// These changes, each as written.
     fn with(mut self, ops: Vec<Op>) -> Waiting {

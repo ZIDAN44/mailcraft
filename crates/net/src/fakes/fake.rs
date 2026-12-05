@@ -90,6 +90,15 @@ pub struct State {
     pub stamp_appends: Option<&'static str>,
     /// An `APPEND` with this text in it is refused (a keyword, a date the server won't keep).
     pub refuse_appends: Option<&'static str>,
+    /// Any other command with this text in it is refused (`NO`): a delete in a folder the user
+    /// may read but not change, say.
+    pub refuse_on: Option<&'static str>,
+    /// Any other command with this text in it is answered `OK` and not done: a delete in a folder
+    /// the user may add to but not delete from, which a server may let go by (RFC 4314 §4).
+    pub ignore_on: Option<&'static str>,
+    /// An `APPEND` of a message whose Message-ID the mailbox has is answered with that message's
+    /// UID and nothing kept, as a server that keeps one message of a Message-ID does.
+    pub one_per_message_id: bool,
 }
 
 impl State {
@@ -121,6 +130,9 @@ impl State {
             hold_on: None,
             stamp_appends: None,
             refuse_appends: None,
+            refuse_on: None,
+            ignore_on: None,
+            one_per_message_id: false,
         }))
     }
 
@@ -422,6 +434,10 @@ impl Fake {
                 }
                 None => self.say(&format!("{tag} NO no such folder")),
             }
+        } else if !upper.starts_with("APPEND ") && st.refuse_on.is_some_and(|text| rest.contains(text)) {
+            self.say(&format!("{tag} NO not allowed"));
+        } else if !upper.starts_with("APPEND ") && st.ignore_on.is_some_and(|text| rest.contains(text)) {
+            self.ok(tag, "");
         } else if upper.starts_with("APPEND ") && st.refuse_appends.is_some_and(|text| rest.contains(text)) {
             self.say(&format!("{tag} NO won't keep it"));
         } else if upper.starts_with("APPEND ") {

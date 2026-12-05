@@ -1,7 +1,7 @@
 //! The session: accounts, the current view and its message list, the open message, the message
 //! being written, preferences, and the queue of jobs for the network layer.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 use mailcraft_mime::{self as mime, OutAttachment, Parsed, ReplyMode};
@@ -183,6 +183,8 @@ pub enum Undo {
     /// A folder deleted into Deleted Items: its account, where it went (`from`) and where it was
     /// (`to`).
     Folder { account: String, from: String, to: String },
+    /// A message's subject changed (issue #392): the message, and the subject it had.
+    Subject { key: MessageKey, subject: String },
 }
 
 /// A message's follow-up as MailCraft kept it, for Undo: by its follow-up id, its due and done
@@ -443,6 +445,9 @@ pub struct Session {
     pub(crate) seen_uid: HashMap<(String, String), (u32, u32)>,
     /// Mail the user put in a server account's Inbox or Junk, not mail arriving there.
     pub(crate) moved_in: changing::MovedIn,
+    /// The messages whose subject was changed here, until the server says where its copy went
+    /// or refuses it (issue #392): only one of them is followed to a copy listed first.
+    pub(crate) subject_sent: VecDeque<MessageKey>,
     /// Mail sent from here whose copy in Sent the rules for mail sent wait for (issue #202), by
     /// (account, "", Message-ID).
     pub(crate) sent_here: changing::MovedIn,
@@ -467,6 +472,9 @@ pub struct Session {
     pub(crate) auto_archiving: accounts::AutoArchiving,
     /// Mail that arrived and may hold an invitation, waiting for its body (issue #20).
     pub(crate) arrived_invites: Vec<MessageKey>,
+    /// Messages the server replaced by a copy (a subject changed, issue #392), each as it was
+    /// and as it is, until the window has followed them ([`Session::take_replaced`]).
+    pub(crate) replaced: Vec<(MessageKey, MessageKey)>,
     /// Answered invitations to put out of the way once the server has the answer (issue #101).
     pub(crate) tidy_waiting: Vec<invite::WaitingTidy>,
     /// New mail to announce (desktop notifications), oldest first.

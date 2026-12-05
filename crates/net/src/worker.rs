@@ -393,6 +393,8 @@ use account::{changes, connect, remote};
 use data_files::{compact, imports};
 use keys::{pgp, smime};
 
+#[cfg(test)]
+pub(crate) use changes::imap_set_subject;
 pub use credentials::{Credentials, MemoryCredentials};
 #[cfg(test)]
 pub(crate) use remote::apply_remote;
@@ -446,6 +448,9 @@ struct Worker {
     conn: Option<Conn>,
     /// JMAP and Graph accounts: message numbers and mailbox ids.
     jstate: jmap::State,
+    /// Messages the server replaced by a copy (a subject changed, issue #392), as they were and
+    /// are, the latest last: a change queued before the window heard names the message as it was.
+    replaced: Vec<(mailcraft_model::MessageKey, mailcraft_model::MessageKey)>,
     folders: Vec<Folder>,
     queue: VecDeque<Job>,
     /// Messages whose text went first (issue #24), the whole of each still to come: downloaded
@@ -639,6 +644,7 @@ impl Worker {
             opts,
             conn: None,
             jstate,
+            replaced: Vec::new(),
             folders,
             windows,
             queue: VecDeque::new(),

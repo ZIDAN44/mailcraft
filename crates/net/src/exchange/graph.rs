@@ -27,6 +27,12 @@ use crate::{NetError, Result};
 pub const DEFAULT_URL: &str = "https://graph.microsoft.com/v1.0";
 /// Largest JSON response accepted.
 const MAX_JSON: usize = 32 << 20;
+/// Why a received message's subject wasn't changed on Microsoft 365 (issue #392): from 31
+/// December 2026 Microsoft asks for a permission an administrator grants (Mail-Advanced.ReadWrite).
+pub const SUBJECT_REFUSED: &str = "Microsoft 365 needs an administrator to allow MailCraft to change a received message's subject";
+/// Why it wasn't changed when Microsoft 365 refuses the change itself (its reference has a
+/// received message's subject changed only on a draft).
+pub const SUBJECT_UNCHANGEABLE: &str = "Microsoft 365 didn't let this message's subject be changed";
 /// Largest message source downloaded.
 const MAX_MIME: usize = 64 << 20;
 /// Entries per `$batch`. Graph executes a batch's entries concurrently and Exchange Online's
@@ -732,9 +738,13 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
             Op::CreateFolder { path } => st.split_path(path).ok().and_then(|(parent, _)| parent),
             Op::RenameFolder { from, .. } => st.mailbox(from).ok().map(str::to_string),
             Op::DeleteFolder { path } | Op::EmptyFolder { path } | Op::MarkFolderRead { path } => st.mailbox(path).ok().map(str::to_string),
-            Op::SetFlag { .. } | Op::SetFollowUp { .. } | Op::SetReminder { .. } | Op::SetKeyword { .. } | Op::Move { .. } | Op::Expunge { .. } => {
-                None
-            }
+            Op::SetFlag { .. }
+            | Op::SetFollowUp { .. }
+            | Op::SetReminder { .. }
+            | Op::SetKeyword { .. }
+            | Op::SetSubject { .. }
+            | Op::Move { .. }
+            | Op::Expunge { .. } => None,
         };
         return apply_in(c, st, op, mailbox.as_deref());
     }
@@ -817,9 +827,12 @@ fn op_with_keys(op: &Op, keys: Vec<MessageKey>) -> Op {
         Op::SetKeyword { keyword, on, .. } => Op::SetKeyword { keys, keyword: keyword.clone(), on: *on },
         Op::Move { to, .. } => Op::Move { keys, to: to.clone() },
         Op::Expunge { .. } => Op::Expunge { keys },
-        Op::CreateFolder { .. } | Op::RenameFolder { .. } | Op::DeleteFolder { .. } | Op::EmptyFolder { .. } | Op::MarkFolderRead { .. } => {
-            op.clone()
-        }
+        Op::SetSubject { .. }
+        | Op::CreateFolder { .. }
+        | Op::RenameFolder { .. }
+        | Op::DeleteFolder { .. }
+        | Op::EmptyFolder { .. }
+        | Op::MarkFolderRead { .. } => op.clone(),
     }
 }
 
@@ -846,6 +859,16 @@ fn apply_one(c: &Client, st: &State, op: &Op) -> Result<()> {
                 .map(|(id, _)| ("POST", format!("/me/messages/{}/move", seg(&id)), Some(json!({"destinationId": dest}))))
                 .collect();
             c.batch_ok(&reqs)
+        }
+        // Changed where it is, as Exchange does (issue #392); refused (403) where Microsoft asks for
+        // the permission an administrator grants.
+        Op::SetSubject { key, subject, .. } => {
+            let said: String = mailcraft_mime::clean_subject(subject).chars().take(crate::ews::SUBJECT_MAX).collect();
+            patch_all(std::slice::from_ref(key), json!({ "subject": said })).map_err(|e| match e {
+                NetError::No(m) if m.starts_with("HTTP 403") => NetError::No(format!("{SUBJECT_REFUSED} ({m})")),
+                NetError::No(m) if m.starts_with("HTTP 400") => NetError::No(format!("{SUBJECT_UNCHANGEABLE} ({m})")),
+                e => e,
+            })
         }
         Op::Expunge { keys } => {
             let reqs: Vec<(&str, String, Option<Value>)> =

@@ -6,6 +6,7 @@ use super::*;
 
 mod folder_edits;
 mod follow_up;
+mod subject;
 pub(crate) use folder_edits::keys_by_account;
 pub use follow_up::SentFollowUp;
 pub(crate) use follow_up::{DRAFT_FOLLOW_UPS, DraftFollowUp, REPLY_WATCHES, ReplyWatch, sound_drafts, sound_watches};
@@ -13,6 +14,9 @@ pub(crate) use follow_up::{DRAFT_FOLLOW_UPS, DraftFollowUp, REPLY_WATCHES, Reply
 /// The most moves into an Inbox or Junk remembered ([`MovedIn`]) before the oldest are
 /// forgotten: the server's answer takes each out again, so only those it never confirms stay.
 pub(crate) const MOVED_IN_MAX: usize = 50_000;
+
+/// How many subjects changed here have their copy awaited by Message-ID at once.
+const SUBJECTS_MAX: usize = 256;
 
 /// Mail the user put in a server account's Inbox or Junk (a move, an undo, a snooze over), by
 /// (account, folder, Message-ID): the server gives it a new UID there, and it isn't mail
@@ -26,6 +30,9 @@ pub(crate) struct MovedIn {
     /// comes up.
     order: VecDeque<(u64, (String, String, String))>,
     count: u64,
+    /// The messages whose copy, with a subject changed here, is awaited by Message-ID (issue
+    /// #392), each with it: forgotten once no copy can come ([`MovedIn::no_copy`]).
+    subjects: VecDeque<(MessageKey, String)>,
 }
 
 impl MovedIn {
@@ -46,15 +53,66 @@ impl MovedIn {
         }
     }
 
+    /// Message `key`'s copy with a subject changed here is awaited in its folder, by its
+    /// Message-ID `id` (it may come in before the server says where it went).
+    pub(crate) fn insert_subject(&mut self, key: &MessageKey, id: &str) {
+        self.insert((key.account.clone(), key.folder.clone(), id.to_string()));
+        self.subjects.retain(|(k, _)| k != key);
+        // Bounded: the oldest dropped (its entry stays, as any other's, until put here or capped).
+        if self.subjects.len() >= SUBJECTS_MAX {
+            self.subjects.pop_front();
+        }
+        self.subjects.push_back((key.clone(), id.to_string()));
+    }
+
+    /// The server said where message `key`'s copy went ([`Event::Replaced`]): it's told by its
+    /// key from then ([`MovedIn::insert_copy`]), as it comes in.
+    pub(crate) fn subject_copied(&mut self, key: &MessageKey) {
+        self.subjects.retain(|(k, _)| k != key);
+    }
+
+    /// No copy of message `key` is coming (the change was refused, or made with none: in place,
+    /// or the message gone): what came in by its Message-ID is mail arriving again.
+    pub(crate) fn no_copy(&mut self, key: &MessageKey) {
+        let Some(i) = self.subjects.iter().position(|(k, _)| k == key) else { return };
+        if let Some((k, id)) = self.subjects.remove(i) {
+            self.remove(&(k.account, k.folder, id));
+        }
+    }
+
+    /// The messages in `folder` of `account` whose copy is awaited by Message-ID.
+    pub(crate) fn awaited_in(&self, account: &str, folder: &str) -> Vec<MessageKey> {
+        self.subjects.iter().filter(|(k, _)| k.account == account && k.folder == folder).map(|(k, _)| k.clone()).collect()
+    }
+
     /// Forget one; whether it was remembered.
     pub(crate) fn remove(&mut self, k: &(String, String, String)) -> bool {
         self.at.remove(k).is_some()
+    }
+
+    /// A copy of a message the server put under `key` for a change made here (its subject,
+    /// issue #392): remembered by its key, as one with no Message-ID has nothing else to tell it.
+    pub(crate) fn insert_copy(&mut self, key: &MessageKey) {
+        self.insert((key.account.clone(), key.folder.clone(), copy_tag(key)));
+    }
+
+    /// Whether message `m`, come into `folder` of `account`, was put there from here, by its
+    /// Message-ID or as a copy ([`MovedIn::insert_copy`]): forgotten then.
+    pub(crate) fn put_here(&mut self, account: &str, folder: &str, m: &Summary) -> bool {
+        let by_id = self.remove(&(account.to_string(), folder.to_string(), m.message_id.clone()));
+        let by_key = self.remove(&(account.to_string(), folder.to_string(), copy_tag(&m.key)));
+        by_id || by_key
     }
 
     /// Each one remembered.
     pub(crate) fn iter(&self) -> impl Iterator<Item = &(String, String, String)> {
         self.at.keys()
     }
+}
+
+/// How a copy is remembered: a NUL first, which no Message-ID has.
+fn copy_tag(key: &MessageKey) -> String {
+    format!("\0{}:{}", key.validity, key.uid)
 }
 
 impl Session {
@@ -116,6 +174,20 @@ impl Session {
     /// blocked sender's message sent it back to Junk. (Mail put in Sent wasn't sent: the rules
     /// for mail sent leave it alone, issue #202.)
     fn note_moved_in(&mut self, account: &str, op: &Op) {
+        // A subject changed on a server that keeps a message as it came: its copy comes in
+        // under a new UID (Exchange and Microsoft 365 change it in place, and a POP account's
+        // message is rewritten here, under its key).
+        if let Op::SetSubject { key, .. } = op {
+            let copied = self.account(account).is_some_and(|a| a.config.ews.is_none() && a.config.graph.is_none() && a.config.pop.is_none());
+            let role = self.folder(account, &key.folder).map(|f| f.role);
+            if copied && matches!(role, Some(FolderRole::Inbox | FolderRole::Junk | FolderRole::Sent)) {
+                let id = self.folder_state(account, &key.folder).messages.iter().find(|m| m.key == *key).map(|m| m.message_id.clone());
+                if let Some(id) = id.filter(|id| !id.is_empty()) {
+                    self.moved_in.insert_subject(key, &id);
+                }
+            }
+            return;
+        }
         let Op::Move { keys, to } = op else { return };
         if !matches!(self.folder(account, to).map(|f| f.role), Some(FolderRole::Inbox | FolderRole::Junk | FolderRole::Sent)) {
             return;
@@ -156,6 +228,11 @@ impl Session {
                 }
             }
             Op::EmptyFolder { path } => self.search_folder_changed(account, path),
+            // The subject is searched as text.
+            Op::SetSubject { key, subject, .. } => {
+                self.search_folder_changed(account, &key.folder);
+                self.subject_shown(key, subject);
+            }
             Op::MarkFolderRead { .. }
             | Op::SetFlag { .. }
             | Op::SetFollowUp { .. }
@@ -234,6 +311,11 @@ impl Session {
                 Op::SetReminder { at, .. } => {
                     for m in st.messages.iter_mut().filter(|m| mine.contains(&m.key.uid) && m.flags.reminder != *at) {
                         SharedSummary::make_mut(m).flags.reminder = *at;
+                    }
+                }
+                Op::SetSubject { subject, .. } => {
+                    for m in st.messages.iter_mut().filter(|m| mine.contains(&m.key.uid) && m.subject != *subject) {
+                        SharedSummary::make_mut(m).subject = subject.clone();
                     }
                 }
                 Op::Move { to, .. } if to == f => {}
@@ -320,7 +402,22 @@ impl Session {
         };
         // Not done (a move's sources not taken out after its copies were filed): the lists in
         // memory are read again, and the caller is told (`apply_op` says it in a notice).
-        let failed = match store.apply_op(account, op) {
+        // A subject changed here: its source too, as the list has it (issue #392).
+        let made = store.apply_op(account, op).and_then(|changed| match op {
+            Op::SetSubject { key, subject, was } => match store.rewrite_body(key, mime::is_text_first, |raw| mime::with_subject(raw, subject)) {
+                Ok(_) => Ok(changed),
+                // Its source not written: the list as it was too, so it's all or nothing.
+                Err(e) => {
+                    let back = Op::SetSubject { key: key.clone(), subject: was.clone(), was: subject.clone() };
+                    if let Err(again) = store.apply_op(account, &back) {
+                        log::warn!("{account}: the list keeps a subject its message's source hasn't: {again}");
+                    }
+                    Err(e)
+                }
+            },
+            _ => Ok(changed),
+        });
+        let failed = match made {
             Ok(changed) => {
                 for f in changed {
                     self.reload_folder(account, &f);
@@ -434,6 +531,7 @@ impl Session {
                 | Op::SetFollowUp { .. }
                 | Op::SetReminder { .. }
                 | Op::SetKeyword { .. }
+                | Op::SetSubject { .. }
                 | Op::Move { .. }
                 | Op::Expunge { .. }
                 | Op::EmptyFolder { .. }
@@ -497,6 +595,7 @@ impl Session {
             | Op::SetFollowUp { .. }
             | Op::SetReminder { .. }
             | Op::SetKeyword { .. }
+            | Op::SetSubject { .. }
             | Op::Move { .. }
             | Op::Expunge { .. }
             | Op::EmptyFolder { .. }

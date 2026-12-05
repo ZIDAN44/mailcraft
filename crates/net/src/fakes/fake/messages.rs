@@ -137,6 +137,21 @@ fn fetch(b: &Mailbox, words: &[&str], rest: &str, upper: &str, max: u32) -> Done
         if upper.contains("INTERNALDATE") {
             item.extend(b" INTERNALDATE \"14-Oct-2026 09:30:00 +0000\"");
         }
+        // The fields asked for (only `SUBJECT` is), each line as the message has it.
+        if upper.contains("BODY.PEEK[HEADER.FIELDS (SUBJECT)]") {
+            let end = m.raw.windows(4).position(|w| w == b"\r\n\r\n").map_or(m.raw.len(), |p| p + 2);
+            let mut fields = Vec::new();
+            let mut on = false;
+            for line in m.raw[..end].split_inclusive(|b| *b == b'\n') {
+                on = if line.starts_with(b" ") || line.starts_with(b"\t") { on } else { line.to_ascii_lowercase().starts_with(b"subject:") };
+                if on {
+                    fields.extend_from_slice(line);
+                }
+            }
+            fields.extend_from_slice(b"\r\n");
+            item.extend(format!(" BODY[HEADER.FIELDS (SUBJECT)] {{{}}}\r\n", fields.len()).as_bytes());
+            item.extend(&fields);
+        }
         if upper.contains("BODY.PEEK[HEADER]") {
             let end = m.raw.windows(4).position(|w| w == b"\r\n\r\n").map_or(m.raw.len(), |p| p + 4);
             item.extend(format!(" BODY[HEADER] {{{end}}}\r\n").as_bytes());

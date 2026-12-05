@@ -324,8 +324,7 @@ impl Session {
         };
         self.seen_uid.insert(k, (validity, max));
         // What the user put here didn't arrive: no rules, nothing announced.
-        let arrived: Vec<Summary> =
-            arrived.into_iter().filter(|m| !self.moved_in.remove(&(account.to_string(), folder.to_string(), m.message_id.clone()))).collect();
+        let arrived: Vec<Summary> = arrived.into_iter().filter(|m| !self.moved_in.put_here(account, folder, m)).collect();
         // Sent: only its rules, nothing announced.
         if role == Some(FolderRole::Sent) {
             return self.sent_arrived(account, folder, arrived);
@@ -674,6 +673,11 @@ impl Session {
     /// The list (and its nav) changed: the selection, focus and message read kept where they're
     /// still in it.
     pub(super) fn list_taken(&mut self) {
+        // The message open replaced by its copy with a subject changed here, listed before the
+        // server's word that it was: followed there (as by that word), not closed.
+        if let Some((from, to)) = self.copy_listed() {
+            return self.replaced(from, to);
+        }
         // What's chosen stays where it's still in the list (looked up: a set of every key in a
         // list of tens of thousands cost more than its index).
         let mut selection = std::mem::take(&mut self.selection);

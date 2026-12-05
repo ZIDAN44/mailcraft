@@ -540,6 +540,7 @@ impl Session {
                 }
             }
             Undo::Folder { account, from, to } => self.folder_back(&account, &from, &to),
+            Undo::Subject { key, subject } => self.subject_back(key, subject),
         }
     }
 

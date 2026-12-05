@@ -74,6 +74,12 @@ pub enum Event {
         account: String,
         refused: Vec<(String, String)>,
     },
+    /// A message the server can't change in place was replaced by a changed copy ([`Op::SetSubject`],
+    /// issue #392): it's `to` now, where it was `from`.
+    Replaced {
+        from: MessageKey,
+        to: MessageKey,
+    },
     /// A mailbox change could not be applied on the server (it was rolled back locally).
     OpFailed {
         account: String,

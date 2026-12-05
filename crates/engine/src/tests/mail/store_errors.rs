@@ -357,3 +357,20 @@ fn an_outbox_message_that_cant_be_taken_out_says_so() {
     store(&s).fail(None, None);
     assert!(store(&s).outbox(sample::SAMPLE_ACCOUNT).is_empty() && s.outbox.is_empty());
 }
+
+/// A subject changed here whose source can't be written (issue #392): the list keeps the subject
+/// it had too, so the change is all or nothing, and there's nothing to undo.
+#[test]
+fn a_subject_whose_source_cant_be_written_stays_as_it_was() {
+    let mut s = failing_session();
+    let k = key_of(&s, "Character turnarounds");
+    let undo = s.undo.len();
+    store(&s).fail(None, Some(".eml"));
+    let r = s.run("mail.editSubject", &json!({"key": k["key"], "subject": "[Done] Character turnarounds"}));
+    store(&s).fail(None, None);
+    assert!(matches!(r, Err(CmdError::Failed(_))), "{r:?}");
+    assert_eq!(s.undo.len(), undo, "nothing to undo");
+    assert!(subjects(&folder(&s, "INBOX")).contains(&"Character turnarounds".to_string()), "the list as it was");
+    s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
+    assert!(s.list.iter().any(|m| m.subject == "Character turnarounds"), "shown as it was");
+}

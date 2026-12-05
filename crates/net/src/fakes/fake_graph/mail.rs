@@ -174,10 +174,23 @@ impl Data {
             },
             ("GET", ["me", "messages", id]) => self.message(id).map_or_else(not_found, |m| ok(self.message_json(m))),
             ("PATCH", ["me", "messages", _]) if self.unchangeable => error(500, "ErrorInternalServerError", "can't change it"),
+            ("PATCH", ["me", "messages", _]) if input.get("subject").is_some() && self.subject_refused == Some(403) => {
+                error(403, "ErrorAccessDenied", "Access is denied. Check credentials and try again.")
+            }
+            ("PATCH", ["me", "messages", _]) if input.get("subject").is_some() && self.subject_refused.is_some() => {
+                error(400, "ErrorInvalidPropertyUpdateSentMessage", "Update operation is invalid for property of a sent message.")
+            }
             ("PATCH", ["me", "messages", id]) => match self.messages.iter_mut().find(|m| m.id == plain_id(id)) {
                 Some(m) => {
                     if let Some(r) = input["isRead"].as_bool() {
                         m.read = r;
+                    }
+                    // Its subject, as Exchange keeps it (255 characters at most).
+                    if let Some(subject) = input["subject"].as_str() {
+                        if subject.chars().count() > 255 {
+                            return error(400, "ErrorPropertyValidation", "the subject is too long");
+                        }
+                        m.raw = mailcraft_mime::with_subject(&m.raw, subject);
                     }
                     if let Some(f) = input["flag"]["flagStatus"].as_str() {
                         m.flagged = f == "flagged";

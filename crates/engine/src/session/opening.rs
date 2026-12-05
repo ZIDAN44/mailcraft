@@ -234,6 +234,17 @@ impl Session {
                 let from = w.parsed.as_ref().map(|p| (p.from.clone(), p.bulk));
                 w.warning = from.and_then(|(from, bulk)| self.message_warning(key, &from, bulk));
                 w.security = security;
+                // Its subject changed here, waiting for the server or over the one protected
+                // inside (issue #392).
+                let protected = w.security.as_ref().is_some_and(|s| s.headers);
+                if let Some(p) = w.parsed.as_mut()
+                    && let Some(subject) = self.subject_instead(key, &p.subject, protected)
+                {
+                    if let Some(sec) = w.security.as_mut().filter(|s| s.headers) {
+                        sec.protected_subject.get_or_insert_with(|| p.subject.clone());
+                    }
+                    Arc::make_mut(p).subject = subject;
+                }
             }
             None => self.jobs.push(Job::FetchBody { key: key.clone() }),
         }
@@ -337,6 +348,7 @@ impl Session {
             r.security = security;
             r.text_first = text_first;
         }
+        self.show_subject_waiting(key);
         let from = self.reading.as_ref().filter(|r| &r.key == key).and_then(|r| r.parsed.as_ref()).map(|p| (p.from.clone(), p.bulk));
         if let Some((from, bulk)) = from {
             let warning = self.message_warning(key, &from, bulk);

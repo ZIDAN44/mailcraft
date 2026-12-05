@@ -136,6 +136,12 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
     Ok(block_on(mailcraft_jmap::apply_remote(&c.0, st, op))?)
 }
 
+/// Give a message a new subject: a copy with it imported, the message destroyed (issue #392).
+/// Its key now; `None` when it's gone from the server.
+pub fn set_subject(c: &Client, st: &mut State, store: &Store, key: &MessageKey, subject: &str) -> Result<Option<MessageKey>> {
+    Ok(block_on(mailcraft_jmap::set_subject(&c.0, st, store, key, subject))?)
+}
+
 /// The addresses the account's mail is sent from, as the server keeps them.
 pub fn identities(c: &Client) -> Result<Vec<mailcraft_model::Identity>> {
     Ok(block_on(c.0.identities())?)

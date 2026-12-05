@@ -9,6 +9,7 @@ use mailcraft_smime as smime;
 mod addresses;
 mod pgp;
 mod sender;
+mod subject;
 
 /// After the test certificates were made, before they run out.
 const LATER: i64 = 1_792_900_000;

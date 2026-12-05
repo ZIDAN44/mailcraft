@@ -22,6 +22,7 @@ mod opening;
 mod pim;
 mod quota;
 mod rules;
+mod subject;
 mod tasks;
 mod threading;
 mod watching;

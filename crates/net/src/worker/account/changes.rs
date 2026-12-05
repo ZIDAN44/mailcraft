@@ -4,11 +4,17 @@ use super::*;
 
 mod drafts;
 mod filing;
+mod subject;
 
 pub(crate) use drafts::{DraftOrder, KeptDrafts, Order, Stopped, keep_draft};
 #[cfg(test)]
 pub(crate) use drafts::{KEPT_DRAFTS, PENDING_DRAFTS, PendingDraft, kept_raws, sweep_kept};
 pub(crate) use filing::{Filed, Filing, LOOK_ASIDE_EVERY, SetAside};
+pub(crate) use subject::imap_set_subject;
+
+/// The most messages replaced by a copy an account's worker keeps, to make a change named as one
+/// was on its copy.
+const REPLACED_KEPT: usize = 256;
 
 impl Worker {
     pub(crate) fn handle(&mut self, job: Job) {
@@ -82,6 +88,7 @@ impl Worker {
                     let noted = crate::pop::deleted_for_good(&self.store, &self.acc.id, &gone);
                     let applied = match &op {
                         Op::Move { keys, to } => crate::pop::move_locally(&self.store, &self.acc.id, keys, to),
+                        Op::SetSubject { .. } => crate::pop::subject_locally(&self.store, &self.acc.id, &op),
                         _ => self.store.apply_op(&self.acc.id, &op).map_err(NetError::from),
                     };
                     (noted, applied)
@@ -334,12 +341,46 @@ impl Worker {
         let mut waiting = self.store.waiting_ops(&self.acc.id).unwrap_or_default();
         // Cap the loop in case removal keeps failing.
         for _ in 0..100_000 {
-            let Some(op) = waiting.first().cloned() else { break };
-            let r = match self.conn.as_mut() {
-                Some(c) => c.apply_remote(&self.jstate, &op, trash.as_deref()),
-                None => Err(NetError::Closed("not connected".into())),
+            let Some(mut op) = waiting.first().cloned() else { break };
+            // Named as it was before the server replaced it: made on the copy.
+            for (from, to) in &self.replaced {
+                op.rekey(from, to);
+            }
+            // A message given a new key on the server by the change (its subject changed).
+            let mut replaced: Option<(MessageKey, MessageKey)> = None;
+            let r = match (self.conn.as_mut(), &op) {
+                (Some(c), Op::SetSubject { key, subject, .. }) => {
+                    c.set_subject(&mut self.jstate, &self.store, key, subject, trash.as_deref()).map(|to| {
+                        replaced = to.filter(|to| to != key).map(|to| (key.clone(), to));
+                    })
+                }
+                (Some(c), _) => c.apply_remote(&self.jstate, &op, trash.as_deref()),
+                (None, _) => Err(NetError::Closed("not connected".into())),
             };
             match r {
+                Ok(()) if replaced.is_some() => {
+                    retried = false;
+                    let Some((from, to)) = replaced else { continue };
+                    // The changes after it that name the message name it as it is now.
+                    if let Err(e) = self.store.op_made_rekeyed(&self.acc.id, &mut waiting, &from, &to) {
+                        self.notice(e.to_string());
+                        break;
+                    }
+                    if matches!(self.conn, Some(Conn::Jmap(_)))
+                        && let Some(Err(e)) = self.store.while_kept(&self.acc.id, self.removals, || self.jstate.save(&self.store, &self.acc.id))
+                    {
+                        log::warn!("{}: the messages' numbers couldn't be kept: {e}", self.acc.id);
+                    }
+                    // Kept for a change still to come that names it as it was (bounded: the latest).
+                    if self.replaced.len() >= REPLACED_KEPT {
+                        self.replaced.remove(0);
+                    }
+                    self.replaced.push((from.clone(), to.clone()));
+                    // Said before its folder is read again, so what pointed at it follows it.
+                    let folder = to.folder.clone();
+                    self.sink.emit(Event::Replaced { from, to });
+                    destinations.push(folder);
+                }
                 Ok(()) => {
                     retried = false;
                     match &op {
@@ -350,6 +391,8 @@ impl Worker {
                         }
                         Op::CreateFolder { .. } | Op::DeleteFolder { .. } => relist = true,
                         Op::EmptyFolder { path } | Op::MarkFolderRead { path } => destinations.push(path.clone()),
+                        // Changed in place (Exchange), or gone from the server meanwhile.
+                        Op::SetSubject { key, .. } => destinations.push(key.folder.clone()),
                         Op::SetFlag { .. } | Op::SetFollowUp { .. } | Op::SetReminder { .. } | Op::SetKeyword { .. } | Op::Expunge { .. } => {}
                     }
                     if let Err(e) = self.store.op_made(&self.acc.id, &mut waiting) {
@@ -378,8 +421,9 @@ impl Worker {
                 Err(e) => {
                     retried = false;
                     // The server refused: drop the change and resync so the cache matches the
-                    // server again (forcing a full flag check).
-                    if let Err(e) = self.store.op_made(&self.acc.id, &mut waiting) {
+                    // server again (forcing a full flag check). A subject changed again after it
+                    // is changed from the one the server has (issue #392).
+                    if let Err(e) = self.store.op_made_then(&self.acc.id, &mut waiting, |later| later.after_refused(&op)) {
                         self.notice(e.to_string());
                         break;
                     }
@@ -399,6 +443,16 @@ impl Worker {
                         }
                     }
                     relist |= op.is_folder_op();
+                    // The subject it had back in the list kept here (its source wasn't changed),
+                    // unless it's changed again after: that one is shown until it's made.
+                    if let Op::SetSubject { key, subject, was } = &op
+                        && !waiting.iter().any(|o| matches!(o, Op::SetSubject { key: k, .. } if k == key))
+                    {
+                        let back = Op::SetSubject { key: key.clone(), subject: was.clone(), was: subject.clone() };
+                        if let Some(Err(e)) = self.store.while_kept(&self.acc.id, self.removals, || self.store.apply_op(&self.acc.id, &back)) {
+                            log::warn!("{}: the subject it had isn't back in the list: {e}", self.acc.id);
+                        }
+                    }
                     self.sink.emit(Event::OpFailed { account: self.id(), op, error: e.to_string() });
                     destinations.extend(folders);
                 }

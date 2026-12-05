@@ -17,6 +17,7 @@ mod one_undo;
 mod search;
 mod search_big;
 mod store_errors;
+mod subject;
 
 #[test]
 fn sample_inbox_lists_newest_first_with_groups() {

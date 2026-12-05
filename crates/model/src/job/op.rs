@@ -33,6 +33,16 @@ pub enum Op {
         keyword: String,
         on: bool,
     },
+    /// Change a message's subject (issue #392), from `was` to `subject`. Exchange changes it in
+    /// place; IMAP and JMAP keep a message as it came, so a copy with the new subject is put
+    /// beside it, marked and dated as it is, and then it's deleted; a message kept on this
+    /// computer (POP, a data file) is rewritten here.
+    SetSubject {
+        key: MessageKey,
+        subject: String,
+        #[serde(default)]
+        was: String,
+    },
     /// Move to another folder of the same account.
     Move {
         keys: Vec<MessageKey>,
@@ -86,7 +96,43 @@ impl Op {
             | Op::SetKeyword { keys, .. }
             | Op::Move { keys, .. }
             | Op::Expunge { keys } => keys,
+            Op::SetSubject { key, .. } => std::slice::from_ref(key),
             Op::CreateFolder { .. } | Op::RenameFolder { .. } | Op::DeleteFolder { .. } | Op::EmptyFolder { .. } | Op::MarkFolderRead { .. } => &[],
+        }
+    }
+
+    /// Name message `to` wherever this change names `from`: the server gave it a new key (its
+    /// subject changed, issue #392).
+    pub fn rekey(&mut self, from: &MessageKey, to: &MessageKey) {
+        match self {
+            Op::SetFlag { keys, .. }
+            | Op::SetFollowUp { keys, .. }
+            | Op::SetReminder { keys, .. }
+            | Op::SetKeyword { keys, .. }
+            | Op::Move { keys, .. }
+            | Op::Expunge { keys } => {
+                for k in keys.iter_mut().filter(|k| *k == from) {
+                    *k = to.clone();
+                }
+            }
+            Op::SetSubject { key, .. } => {
+                if key == from {
+                    *key = to.clone();
+                }
+            }
+            Op::CreateFolder { .. } | Op::RenameFolder { .. } | Op::DeleteFolder { .. } | Op::EmptyFolder { .. } | Op::MarkFolderRead { .. } => {}
+        }
+    }
+
+    /// This change, queued after `refused`, which the server refused: a subject change made from
+    /// the subject `refused` gave (issue #392) is made from the one before it, the one the server
+    /// still has. Two refused in a row put back the first one's.
+    pub fn after_refused(&mut self, refused: &Op) {
+        if let (Op::SetSubject { key, was, .. }, Op::SetSubject { key: k, subject: given, was: had }) = (self, refused)
+            && key == k
+            && was == given
+        {
+            *was = had.clone();
         }
     }
 

@@ -109,7 +109,18 @@ impl Fake {
             Some(stamp) => [stamp.as_bytes(), b"\r\n", &literal.unwrap_or_default()].concat(),
             None => literal.unwrap_or_default(),
         };
+        let one_per_message_id = st.one_per_message_id;
+        let message_id = mailcraft_mime::written_message_id(&raw);
         match st.mailbox(&name) {
+            Some(b)
+                if one_per_message_id
+                    && !message_id.is_empty()
+                    && b.msgs.iter().any(|m| mailcraft_mime::written_message_id(&m.raw) == message_id) =>
+            {
+                let uid = b.msgs.iter().find(|m| mailcraft_mime::written_message_id(&m.raw) == message_id).map_or(0, |m| m.uid);
+                let v = b.validity;
+                self.ok(tag, &format!("[APPENDUID {v} {uid}] "));
+            }
             Some(b) => {
                 let uid = b.uid_next;
                 b.uid_next += 1;

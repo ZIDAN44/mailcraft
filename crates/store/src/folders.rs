@@ -579,6 +579,17 @@ impl Store {
                     let uids: HashSet<u32> = sources_gone.iter().map(|k| k.uid).collect();
                     st.messages.retain(|m| !uids.contains(&m.key.uid));
                 }
+                // The list's subject; its source here is rewritten by who has the message format
+                // ([`Store::rewrite_body`]).
+                Op::SetSubject { key, subject, .. } => {
+                    if in_folder(key)
+                        && let Some(m) = st.messages.iter_mut().find(|m| m.key.uid == key.uid && m.subject != *subject)
+                    {
+                        SharedSummary::make_mut(m).subject = subject.clone();
+                    } else {
+                        continue;
+                    }
+                }
                 Op::CreateFolder { .. } | Op::RenameFolder { .. } | Op::DeleteFolder { .. } | Op::EmptyFolder { .. } | Op::MarkFolderRead { .. } => {}
             }
             match &flags_of {
@@ -599,6 +610,7 @@ impl Store {
         let mut list = self.read_folders(account)?;
         let delimiter = list.iter().find_map(|f| f.delimiter);
         let changed = match op {
+            Op::SetSubject { .. } => return Ok(Vec::new()),
             Op::CreateFolder { path } => {
                 if !list.iter().any(|f| &f.path == path) {
                     // Made in another mailbox (a shared one), it's in that mailbox too.

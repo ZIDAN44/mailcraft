@@ -2,6 +2,16 @@
 
 use super::*;
 
+/// `mail.editSubject`: message `key` (else the one open) given `subject`.
+fn edit_subject(s: &mut Session, v: &Value) -> CmdResult {
+    let subject = p::req_str(v, "subject")?;
+    let key = match v.get("key") {
+        Some(_) => parse_key(v).ok_or_else(|| CmdError::Params("`key` is not a message (account:validity:uid:folder)".into()))?,
+        None => s.reading.as_ref().map(|r| r.key.clone()).ok_or_else(|| CmdError::Disabled("no message open".into()))?,
+    };
+    s.edit_subject(key, subject)
+}
+
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         // Home › New
@@ -89,6 +99,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"emoji": string (👍 ❤️ 🎉 😆 😮 😢, or other emoji), "key"?: string (the message shown)}"#)
             .when(has_reading)
             .asks(),
+        // A received message's subject changed, as Outlook's message window lets it be (issue #392).
+        CommandSpec::new("mail.editSubject", "Edit subject", "Message › Actions", edit_subject)
+            .params(r#"{"subject": string, "key"?: string (a message; else the one open)}"#),
         // Home › Move
         CommandSpec::new("mail.move", "Move to", "Home › Move", move_to)
             .key("Mod+Shift+V")

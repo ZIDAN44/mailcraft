@@ -9,6 +9,8 @@ use mailcraft_store::Store;
 use super::*;
 use crate::waiting::{eventually, until};
 
+mod subject;
+
 /// A JMAP folder kept no more than the server's `maxObjectsInGet` (100 here) whatever it was
 /// to keep, so Show more showed nothing more: the newest are asked a page at a time.
 #[test]

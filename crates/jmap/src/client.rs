@@ -269,6 +269,43 @@ impl<H: Http> Client<H> {
             .ok_or_else(|| Error::Protocol("JMAP: the import made no message".into()))
     }
 
+    /// Add a message from its source as another one is (issue #392): in its mailboxes, with its
+    /// keywords and when it came (`receivedAt`, RFC 8621 §4.8). Its id; with a server that keeps
+    /// one message of each (`alreadyExists`), the one it has.
+    pub(super) async fn import_as(&self, raw: &[u8], like: &Value) -> Result<String> {
+        let blob = self.upload(raw).await?;
+        let mut email = Map::new();
+        email.insert("blobId".into(), Value::String(blob));
+        for k in ["mailboxIds", "keywords", "receivedAt"] {
+            if let Some(v) = like.get(k).filter(|v| !v.is_null()) {
+                email.insert(k.into(), v.clone());
+            }
+        }
+        let r = self.mail(vec![("Email/import", json!({"accountId": self.account, "emails": {"m": email}}))]).await?;
+        let first = r.first();
+        if let Some(id) = first.and_then(|v| v.get("notCreated")).and_then(|n| n.get("m")).and_then(|e| e.get("existingId")).and_then(Value::as_str) {
+            return Ok(id.to_string());
+        }
+        set_error(first, "notCreated")?;
+        first
+            .and_then(|v| v.get("created"))
+            .and_then(|c| c.get("m"))
+            .and_then(|m| m.get("id"))
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| Error::Protocol("JMAP: the import made no message".into()))
+    }
+
+    /// These messages' `properties` (`Email/get`); those the server hasn't left out.
+    pub(super) async fn emails(&self, ids: &[String], properties: &[&str]) -> Result<Vec<Value>> {
+        let mut out = Vec::new();
+        for chunk in ids.chunks(self.get_chunk()) {
+            let r = self.mail(vec![("Email/get", json!({"accountId": self.account, "ids": chunk, "properties": properties}))]).await?;
+            out.extend(list(r.first(), "list").iter().cloned());
+        }
+        Ok(out)
+    }
+
     /// Update and destroy messages (`Email/set`).
     pub(super) async fn set_emails(&self, update: Map<String, Value>, destroy: Vec<String>) -> Result<()> {
         if update.is_empty() && destroy.is_empty() {
