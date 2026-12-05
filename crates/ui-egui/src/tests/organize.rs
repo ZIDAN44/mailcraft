@@ -113,6 +113,13 @@ fn search_folders_are_made_from_the_dialog_and_open() {
     assert!(a.ui.search_text.is_empty());
     frame(&ctx, &mut a, vec![]);
     assert!(a.ui.search_text.is_empty(), "the box isn't filled with its query");
+    // Its search done: the window goes through it a frame's time at a time, and a frame on a
+    // busy runner (CI's Mac) ended before it had found all of it.
+    for _ in 0..1000 {
+        if a.session.search_step(64).done {
+            break;
+        }
+    }
     assert!(!a.session.list.is_empty() && a.session.list.iter().all(|m| m.from.email.starts_with("zoe") || m.from.name.contains("Ana")));
     // The same name again: the dialog stays, with why.
     a.ui.dialog = Some(Dialog::SearchFolder(Box::new(f.clone())));
