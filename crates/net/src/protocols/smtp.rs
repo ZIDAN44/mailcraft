@@ -489,7 +489,10 @@ pub(crate) mod tests {
             assert!(log.starts_with("EHLO [IPv6:::1]\r\n"), "{log}");
         }
         // This computer's network address (the one it would reach a documentation address from;
-        // nothing is sent there), where it has one: a server reached through it hears that.
+        // nothing is sent there), where it has one: a server reached through it is greeted so.
+        // Asked of the greeting alone, with no server listening there: a test that listens on a
+        // network address has Windows ask the user to let it through the firewall, a dialog over
+        // the whole screen, every time the test binary is built anew.
         let own = UdpSocket::bind("0.0.0.0:0").and_then(|s| {
             s.connect("192.0.2.1:9")?;
             s.local_addr()
@@ -498,12 +501,8 @@ pub(crate) mod tests {
             eprintln!("no network address: the rest skipped");
             return;
         };
-        let (port, h) = serve_once_on(TcpListener::bind((own, 0)).unwrap());
-        let server = ServerConfig { host: own.to_string(), port, security: Security::None };
-        send(&server, "", "", "z@x.example", &to, raw).unwrap();
-        let log = h.join().unwrap();
-        assert!(log.starts_with(&format!("EHLO [{own}]\r\n")), "{log}");
-        assert!(!log.contains("127.0.0.1"), "{log}");
+        let hello = hello_for(SocketAddr::new(own, 25));
+        assert_eq!(hello, format!("[{own}]"));
     }
 
     #[test]
