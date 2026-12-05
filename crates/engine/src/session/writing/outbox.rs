@@ -15,6 +15,23 @@ impl Session {
         }
     }
 
+    /// What's waiting in `account`'s Outbox, each with its source: to go with the account where
+    /// it goes ([`Self::use_graph`]).
+    pub(crate) fn outbox_of(&self, account: &str) -> Vec<(OutboxItem, Vec<u8>)> {
+        let Some(store) = &self.store else { return Vec::new() };
+        store.outbox(account).into_iter().filter_map(|i| store.outbox_raw(account, i.id).map(|raw| (i, raw))).collect()
+    }
+
+    /// `waiting` put in `account`'s Outbox, to be sent from it; what can't be kept is said.
+    pub(crate) fn outbox_into(&mut self, account: &str, waiting: Vec<(OutboxItem, Vec<u8>)>) {
+        let Some(store) = self.store.clone() else { return };
+        let lost = waiting.iter().filter(|(item, raw)| store.outbox_add(account, item, raw).is_err()).count();
+        if lost > 0 {
+            self.notice(format!("{lost} message(s) waiting in the Outbox couldn't be kept"), true);
+        }
+        self.after_outbox_change();
+    }
+
     pub(crate) fn after_outbox_change(&mut self) {
         let before: Vec<(String, u64)> = self.outbox.iter().map(|(a, i)| (a.clone(), i.id)).collect();
         self.refresh_outbox();

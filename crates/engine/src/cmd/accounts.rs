@@ -96,7 +96,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let id = p::req_str(v, "account")?.to_string();
             s.use_graph(&id)
         })
-        .params(r#"{"account": string} (a Microsoft account over IMAP starts again through Microsoft Graph, for a mailbox Microsoft won't open over IMAP)"#)
+        .params(r#"{"account": string} (a Microsoft account over IMAP starts again through Microsoft Graph, for a mailbox Microsoft won't open over IMAP or send from over SMTP; its Outbox goes with it)"#)
         .asks(),
         CommandSpec::new("account.setPassword", "Sign in again", "File › Accounts", set_password)
             .params(r#"{"account": string, "password": string, "remember"?: bool (a portable copy's: true keeps it in this computer's keychain, so the next start here doesn't ask; false holds it in memory only and forgets what this computer kept; left out, as before)}"#)

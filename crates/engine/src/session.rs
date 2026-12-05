@@ -299,6 +299,11 @@ pub struct Session {
     /// each while MailCraft runs, and the window asks when nothing else is open.
     pub ask_certificate: Vec<(String, mailcraft_model::UntrustedCertificate)>,
     asked_certificate: HashSet<(String, String)>,
+    /// Accounts signed in with Microsoft whose organisation turned off sending over SMTP (issue
+    /// #403): Microsoft Graph, which sends without it, is offered once each while MailCraft runs,
+    /// when nothing else is open.
+    pub ask_graph: Vec<String>,
+    asked_graph: HashSet<String>,
     /// The servers an account's mail service gives, by the account and the server whose
     /// certificate is made out to other names (issue #402): looked for once each while MailCraft
     /// runs, `None` while that's under way.

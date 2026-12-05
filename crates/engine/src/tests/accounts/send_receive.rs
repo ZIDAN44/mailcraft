@@ -116,3 +116,44 @@ fn an_exchange_accounts_send_receive_is_shown() {
     let graph = mailcraft_model::AccountConfig { graph: Some("https://graph.microsoft.com/v1.0".into()), ..Default::default() };
     assert!(!graph.sends_and_receives());
 }
+
+/// Issue #403: mail refused because the organisation turned off sending over SMTP (kept in the
+/// Outbox, as a refused sign-in is, or not sent) has Microsoft Graph offered, once for the
+/// account, where it can move there; any other refusal, or an account that can't, doesn't.
+#[test]
+fn an_organisation_that_turned_smtp_off_has_graph_offered_once() {
+    let mut s = Session::open(Some(temp("smtp-closed")), mailcraft_model::dates::Clock::new(NOW, 0));
+    s.oauth_available = vec!["microsoft".into()];
+    let id = add(&mut s, json!({"email": "ann@studio.example", "oauth": "microsoft"}));
+    let other = add(&mut s, json!({"email": "bo@studio.example", "password": "pw"}));
+    // As the network side says it: a refused sign-in's words.
+    let closed =
+        format!("sign-in failed: {} (535 5.7.139 SmtpClientAuthentication is disabled for the Tenant.)", mailcraft_model::MICROSOFT_SMTP_CLOSED);
+    let queued = |s: &mut Session, account: &str, error: &str| {
+        s.apply(Event::Queued { account: account.into(), id: 1, error: error.into(), kind: Default::default() })
+    };
+    queued(&mut s, &id, "sign-in failed: 535 5.7.3 Authentication unsuccessful");
+    queued(&mut s, &other, &closed);
+    assert!(s.ask_graph.is_empty(), "not for another refusal, nor an account that can't move");
+    queued(&mut s, &id, &closed);
+    s.apply(Event::SendFailed { account: id.clone(), id: 2, error: closed.clone() });
+    assert_eq!(s.ask_graph, [id], "once");
+}
+
+/// Issue #403: an account moved to Microsoft Graph takes what's waiting in its Outbox along (mail
+/// SMTP refused), to be sent through Graph, rather than leaving it behind.
+#[test]
+fn moving_to_graph_takes_the_outbox_along() {
+    let mut s = Session::open(Some(temp("graph-outbox")), mailcraft_model::dates::Clock::new(NOW, 0));
+    s.oauth_available = vec!["microsoft".into()];
+    let id = add(&mut s, json!({"email": "ann@studio.example", "oauth": "microsoft"}));
+    let item =
+        mailcraft_store::OutboxItem { id: 7, from: "ann@studio.example".into(), recipients: vec!["bo@studio.example".into()], ..Default::default() };
+    let raw = b"From: ann@studio.example\r\nTo: bo@studio.example\r\nSubject: Frames\r\n\r\nHi\r\n";
+    s.store.as_ref().unwrap().outbox_add(&id, &item, raw).unwrap();
+    s.refresh_outbox();
+    let new = s.run("account.useGraph", &json!({"account": id})).unwrap()["account"].as_str().unwrap().to_string();
+    assert!(s.account(&new).is_some_and(|a| a.config.graph.is_some()));
+    assert_eq!(s.outbox.iter().map(|(a, i)| (a.as_str(), i.id)).collect::<Vec<_>>(), [(new.as_str(), 7)]);
+    assert_eq!(s.store.as_ref().unwrap().outbox_raw(&new, 7).as_deref(), Some(&raw[..]));
+}

@@ -466,10 +466,24 @@ impl Session {
         Ok(serde_json::json!({ "account": id, "signingIn": true }))
     }
 
+    /// Whether account `id` can move to Microsoft Graph ([`Self::use_graph`]): a Microsoft account
+    /// connected over IMAP, in a copy that signs in with Microsoft.
+    pub fn can_use_graph(&self, id: &str) -> bool {
+        let Some(c) = self.account(id).map(|a| &a.config) else { return false };
+        let microsoft = c.oauth.as_deref() == Some("microsoft") || mailcraft_model::microsoft_password_account(c);
+        microsoft
+            && c.graph.is_none()
+            && c.jmap.is_none()
+            && c.ews.is_none()
+            && c.pop.is_none()
+            && self.oauth_available.iter().any(|p| p == "microsoft")
+    }
+
     /// A Microsoft account that signs in with Microsoft moved from IMAP and SMTP to Microsoft
-    /// Graph (for a mailbox Microsoft won't open over IMAP). Graph names folders its own way, so
-    /// it starts again as a new account in the same place: its mail comes down from the server,
-    /// and what was only on this computer for it (unsent mail in the Outbox) goes.
+    /// Graph (for a mailbox Microsoft won't open over IMAP, or won't send from over SMTP). Graph
+    /// names folders its own way, so it starts again as a new account in the same place: its mail
+    /// comes down from the server. What's being written, and what's waiting in its Outbox (mail
+    /// SMTP refused, issue #403), go with it, to be sent through Graph.
     pub fn use_graph(&mut self, id: &str) -> CmdResult {
         let a = self.account(id).ok_or_else(|| CmdError::Params(format!("no account `{id}`")))?;
         let c = a.config.clone();
@@ -484,6 +498,7 @@ impl Session {
         // What's being written from it stays its: from the account as it is after, with the
         // address it was written from (left to itself, it went to another account that sends).
         let written: Vec<(u64, String)> = self.all_composes().filter(|w| w.account == id).map(|w| (w.id, w.from.clone())).collect();
+        let waiting = self.outbox_of(id);
         // Starting again from the server: its old file isn't kept beside the new one.
         self.drop_account(id, Leaves::Nothing)?;
         let config = AccountConfig {
@@ -501,6 +516,7 @@ impl Session {
             ..Default::default()
         };
         let new = self.add_account(config, None)?;
+        self.outbox_into(&new, waiting);
         for w in self.compose.iter_mut().chain(self.composes.iter_mut()) {
             if let Some((_, from)) = written.iter().find(|(wid, _)| *wid == w.id) {
                 (w.account, w.from) = (new.clone(), from.clone());

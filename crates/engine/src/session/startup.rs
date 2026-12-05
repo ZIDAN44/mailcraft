@@ -19,6 +19,8 @@ impl Session {
             ask_password: Vec::new(),
             ask_certificate: Vec::new(),
             asked_certificate: HashSet::new(),
+            ask_graph: Vec::new(),
+            asked_graph: HashSet::new(),
             provider_servers: HashMap::new(),
             account_check: None,
             checks: 0,

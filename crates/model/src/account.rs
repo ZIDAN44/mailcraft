@@ -397,6 +397,12 @@ pub const MICROSOFT_NO_PASSWORDS: &str = "Microsoft doesn't accept passwords fro
 /// helps (signing in again, or Microsoft Graph).
 pub const MICROSOFT_IMAP_CLOSED: &str = "Microsoft signed you in, but its mail server won't open this mailbox over IMAP";
 
+/// Why mail from an account signed in with Microsoft wasn't sent: its organisation has turned
+/// off signing in to send over SMTP (Microsoft's "SmtpClientAuthentication is disabled", issue
+/// #403). The error starts with this, Microsoft's own words after it, so the window can offer
+/// Microsoft Graph, which sends without SMTP.
+pub const MICROSOFT_SMTP_CLOSED: &str = "Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off";
+
 /// Where Google's mail servers' app passwords are made.
 pub const GOOGLE_APP_PASSWORDS: &str = "https://myaccount.google.com/apppasswords";
 

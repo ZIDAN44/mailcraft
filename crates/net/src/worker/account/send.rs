@@ -338,18 +338,7 @@ impl Worker {
         let sign_in = smtp::SignIn { user: &user, password: &secret, oauth: self.acc.oauth.is_some(), method: self.acc.smtp_sign_in };
         let sent = smtp::send_trusting(&self.acc.smtp, sign_in, from, recipients, raw, crate::stream::Trusted::of(&self.acc));
         sent.map_err(|e| match e {
-            // Say whether the sign-in covered sending: Microsoft lists what it granted.
-            NetError::Auth(m) if self.acc.oauth.as_deref() == Some("microsoft") => {
-                let granted = self.granted();
-                let why = if granted.is_empty() {
-                    String::new()
-                } else if granted.to_ascii_lowercase().contains("smtp.send") {
-                    " (the sign-in includes sending: Microsoft's server refused it)".to_string()
-                } else {
-                    format!(" (Microsoft's sign-in didn't include sending; it granted: {granted})")
-                };
-                NetError::Auth(format!("{m}{why}"))
-            }
+            NetError::Auth(m) if self.acc.oauth.as_deref() == Some("microsoft") => NetError::Auth(microsoft_refusal(&m, &self.granted())),
             e => e,
         })
     }
@@ -523,4 +512,39 @@ impl Worker {
             }
         }
     }
+}
+
+/// What Microsoft's refusal of a sign-in to send (`m`) says, for an account signed in with
+/// Microsoft that was `granted` what it lists. An organisation that turned off signing in to send
+/// over SMTP is said so first, in words the window knows ([`mailcraft_model::MICROSOFT_SMTP_CLOSED`],
+/// issue #403), Microsoft's own after them; otherwise whether the sign-in covered sending.
+fn microsoft_refusal(m: &str, granted: &str) -> String {
+    if m.to_ascii_lowercase().contains("smtpclientauthentication is disabled") {
+        return format!("{} ({m})", mailcraft_model::MICROSOFT_SMTP_CLOSED);
+    }
+    let why = if granted.is_empty() {
+        String::new()
+    } else if granted.to_ascii_lowercase().contains("smtp.send") {
+        " (the sign-in includes sending: Microsoft's server refused it)".to_string()
+    } else {
+        format!(" (Microsoft's sign-in didn't include sending; it granted: {granted})")
+    };
+    format!("{m}{why}")
+}
+
+#[cfg(test)]
+#[test]
+fn an_organisation_that_turned_smtp_off_is_said_so() {
+    let m = "sign-in failed: 535 5.7.139 Authentication unsuccessful, SmtpClientAuthentication is disabled for the Tenant. Visit https://aka.ms/smtp_auth_disabled for more information.";
+    let said = microsoft_refusal(m, "https://outlook.office.com/SMTP.Send");
+    assert!(said.starts_with(mailcraft_model::MICROSOFT_SMTP_CLOSED) && said.contains("5.7.139"), "{said}");
+    // For the mailbox alone, in Microsoft's other words: the same.
+    assert!(
+        microsoft_refusal("535 5.7.139 SmtpClientAuthentication is disabled for the Mailbox.", "")
+            .starts_with(mailcraft_model::MICROSOFT_SMTP_CLOSED)
+    );
+    // Any other refusal: whether the sign-in covered sending.
+    let other = microsoft_refusal("535 5.7.3 Authentication unsuccessful", "https://outlook.office.com/SMTP.Send");
+    assert_eq!(other, "535 5.7.3 Authentication unsuccessful (the sign-in includes sending: Microsoft's server refused it)");
+    assert!(microsoft_refusal("535 no", "IMAP.AccessAsUser.All").contains("didn't include sending"));
 }

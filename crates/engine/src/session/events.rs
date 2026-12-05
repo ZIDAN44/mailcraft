@@ -169,6 +169,7 @@ impl Session {
             }
             Event::Queued { account, id, error, kind } => {
                 self.note_untrusted_certificate(&account, &kind);
+                self.offer_graph(&account, &error);
                 if let Some(c) = self.compose_by_id(id) {
                     // It's safe in the Outbox: as far as the user is concerned, the message is done
                     // (a Replied/Forwarded flag stays owed until delivery).
@@ -178,7 +179,7 @@ impl Session {
                 }
                 self.after_outbox_change();
             }
-            Event::SendFailed { id, error, .. } => self.send_failed(id, error),
+            Event::SendFailed { account, id, error } => self.send_failed(&account, id, error),
             Event::OpFailed { account, op, error } => self.op_failed(account, &op, &error),
             Event::OpenUrl { url } => {
                 if self.open_urls.len() < 8 {
@@ -365,8 +366,9 @@ impl Session {
         }
     }
 
-    /// A message couldn't be sent ([`Event::SendFailed`]).
-    fn send_failed(&mut self, id: u64, error: String) {
+    /// A message of `account`'s couldn't be sent ([`Event::SendFailed`]).
+    fn send_failed(&mut self, account: &str, id: u64, error: String) {
+        self.offer_graph(account, &error);
         // Closed while it was being sent: open again, to be sent or kept.
         if let Some(at) = self.sent_away.iter().position(|c| c.id == id) {
             let mut c = self.sent_away.remove(at);
@@ -385,6 +387,18 @@ impl Session {
         }
         self.notice(format!("Not sent: {error}"), true);
         self.after_outbox_change();
+    }
+
+    /// Mail of `account`'s not sent for `error`: where its organisation turned off sending over
+    /// SMTP (issue #403), Microsoft Graph, which sends without it, offered once.
+    fn offer_graph(&mut self, account: &str, error: &str) {
+        if error.contains(mailcraft_model::MICROSOFT_SMTP_CLOSED)
+            && self.can_use_graph(account)
+            && self.asked_graph.len() < 64
+            && self.asked_graph.insert(account.to_string())
+        {
+            self.ask_graph.push(account.to_string());
+        }
     }
 
     /// The server refused a change made here ([`Event::OpFailed`]).
