@@ -6,6 +6,8 @@
 //! account is added once they pass, or anyway when what failed may not be them.
 
 use super::*;
+use mailcraft_engine::ProviderServers;
+use mailcraft_engine::model::ServerConfig;
 
 pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     ui.set_width(crate::sizes::DIALOG_M);
@@ -78,13 +80,36 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         ui.add_space(6.0);
         crate::dialogs::field_error(ui, t, e);
     }
-    // A server's own certificate, asked about here: trusted, the settings are checked again.
-    if let Some(shown) = &said.certificate
-        && checking::certificate(ui, s, t, shown)
-    {
-        f.check.trusted.push(shown.fingerprint.clone());
-        if let Some(p) = f.check.checked_params() {
-            f.check.ask(s, p, acts);
+    // A server's own certificate, asked about here: trusted, the settings are checked again. One
+    // made out to other names: the mail service's own servers it's for put in, and checked.
+    if let Some(shown) = &said.certificate {
+        let found = checking::found_for(s, shown);
+        let to = |k: fn(&ProviderServers) -> Option<&ServerConfig>| found.and_then(k);
+        let named = [
+            (f.imap_host.as_str(), to(|p| p.imap.as_ref())),
+            (f.pop_host.as_str(), to(|p| p.pop.as_ref())),
+            (f.smtp_host.as_str(), to(|p| p.smtp.as_ref())),
+        ];
+        let servers = if f.kind.imap_or_pop() { checking::instead(&named, &shown.host) } else { Vec::new() };
+        match checking::certificate(ui, s, t, shown, &servers) {
+            checking::Chosen::Trust => {
+                f.check.trusted.push(shown.fingerprint.clone());
+                if let Some(p) = f.check.checked_params() {
+                    f.check.ask(s, p, acts);
+                }
+            }
+            checking::Chosen::UseServers => {
+                checking::use_servers(
+                    vec![
+                        ((&mut f.imap_host, &mut f.imap_port, &mut f.imap_security), to(|p| p.imap.as_ref())),
+                        ((&mut f.pop_host, &mut f.pop_port, &mut f.pop_security), to(|p| p.pop.as_ref())),
+                        ((&mut f.smtp_host, &mut f.smtp_port, &mut f.smtp_security), to(|p| p.smtp.as_ref())),
+                    ],
+                    &shown.host,
+                );
+                f.check.ask(s, f.params(), acts);
+            }
+            checking::Chosen::Nothing => {}
         }
     }
     if !s.jmap_only {

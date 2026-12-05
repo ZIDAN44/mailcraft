@@ -24,7 +24,7 @@ pub fn count(a: &mut MailApp) -> usize {
 }
 
 /// How many [`checked`] has: the last on the list.
-const CHECKED: usize = 3;
+const CHECKED: usize = 4;
 
 /// Add account as its settings were checked, after the rest: the session keeps only its latest
 /// check, so each is made as it's asked for. A server that didn't answer (added anyway, if
@@ -64,9 +64,36 @@ fn checked(a: &mut MailApp, k: usize) -> Option<Dialog> {
             };
             failed(CheckedAt::Certificate, &shown.refusal(), Some(Box::new(shown)))
         }
+        // Made out to other names, and the mail service's own servers found (issue #402).
+        3 => {
+            let shown = mailcraft_engine::model::UntrustedCertificate {
+                host: "mail.studio.example".into(),
+                fingerprint: "0a1b2c3d".repeat(8),
+                remote: true,
+                subject: "*.mailhost.example".into(),
+                issuer: "Lantern Public CA".into(),
+                names: vec!["*.mailhost.example".into(), "mailhost.example".into()],
+                not_before: 1_700_000_000,
+                not_after: 1_900_000_000,
+                other_names: true,
+            };
+            failed(CheckedAt::Certificate, &shown.refusal(), Some(Box::new(shown)))
+        }
         _ => return Some(d),
     };
     a.session.apply(Event::AccountChecked { check, incoming, outgoing: Checked::Ok });
+    // The mail service's servers, as if found: never looked for on the network.
+    for job in a.session.take_jobs() {
+        match job {
+            Job::FindProviderServers { account, host, .. } => {
+                use mailcraft_engine::model::{Security, ServerConfig};
+                let server = |host: &str, port| Some(ServerConfig { host: host.into(), port, security: Security::Tls });
+                let (imap, smtp) = (server("imap.mailhost.example", 993), server("smtp.mailhost.example", 465));
+                a.session.apply(Event::ProviderServers { account, host, imap, pop: None, smtp });
+            }
+            job => a.session.push_job(job),
+        }
+    }
     Some(d)
 }
 

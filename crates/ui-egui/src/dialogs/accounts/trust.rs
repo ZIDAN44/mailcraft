@@ -48,7 +48,7 @@ fn what_it_says(ui: &mut Ui, s: &Session, t: &Tokens, shown: &UntrustedCertifica
 
 /// Why it's asked about, in a sentence: the server elsewhere's, the one on this computer's, or
 /// one made out to other names (issue #402).
-fn why(shown: &UntrustedCertificate) -> String {
+pub(super) fn why(shown: &UntrustedCertificate) -> String {
     if shown.other_names {
         let names = if shown.names.is_empty() { shown.subject.clone() } else { shown.names.join(", ") };
         return tf!(

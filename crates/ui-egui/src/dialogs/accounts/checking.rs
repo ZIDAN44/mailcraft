@@ -3,11 +3,12 @@
 //! is said under the field it's about, while the window is open: a mistyped server, port,
 //! security or password was found only after the account was made, and fixed in Options. A
 //! server's own certificate is asked about here; one that may only be down for now can be added
-//! (or saved) anyway.
+//! (or saved) anyway. One made out to other names offers the mail service's own servers first,
+//! where the certificate is for them, as the main window does (issue #402).
 
 use super::*;
-use mailcraft_engine::AccountCheck;
-use mailcraft_engine::model::{Checked, CheckedAt, UntrustedCertificate};
+use mailcraft_engine::model::{Checked, CheckedAt, Security, ServerConfig, UntrustedCertificate};
+use mailcraft_engine::{AccountCheck, ProviderServers};
 
 /// A form's check: what was checked, the answer acted on, certificates trusted on the way.
 #[derive(Clone, Debug, Default)]
@@ -171,25 +172,102 @@ pub(crate) fn under(ui: &mut Ui, t: &Tokens, said: &Said, field: Field) {
     shown_at(ui, r);
 }
 
-/// A certificate the check was refused for: what it says of itself, and Trust this certificate
-/// (whether it was clicked), where the organisation allows it.
-pub(crate) fn certificate(ui: &mut Ui, s: &Session, t: &Tokens, shown: &UntrustedCertificate) -> bool {
-    let mut trusted = false;
+/// What was chosen about a certificate the check was refused for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Chosen {
+    Nothing,
+    Trust,
+    /// The mail service's own servers, which the certificate is for, in place of the form's.
+    UseServers,
+}
+
+/// A form's server as its fields hold it: its name, port and security.
+pub(crate) type Fields<'a> = (&'a mut String, &'a mut String, &'a mut Security);
+
+/// The mail service's servers to use in place of the form's `servers` named `host` (each paired
+/// with the found one of its kind), each once: none when there's nothing to change to.
+pub(crate) fn instead(servers: &[(&str, Option<&ServerConfig>)], host: &str) -> Vec<String> {
+    let mut hosts: Vec<String> = Vec::new();
+    for (name, to) in servers {
+        if let Some(to) = to.filter(|to| name.trim().eq_ignore_ascii_case(host.trim()) && !to.host.eq_ignore_ascii_case(host.trim()))
+            && !hosts.contains(&to.host)
+        {
+            hosts.push(to.host.clone());
+        }
+    }
+    hosts
+}
+
+/// The form's servers named `host` changed to the mail service's own of their kind.
+pub(crate) fn use_servers(servers: Vec<(Fields<'_>, Option<&ServerConfig>)>, host: &str) {
+    for ((name, port, security), to) in servers {
+        if let Some(to) = to.filter(|_| name.trim().eq_ignore_ascii_case(host.trim())) {
+            *name = to.host.clone();
+            *port = to.port.to_string();
+            *security = to.security;
+        }
+    }
+}
+
+/// The servers the checked address's mail service gives for `shown`'s server, when its
+/// certificate is made out to other names.
+pub(crate) fn found_for<'a>(s: &'a Session, shown: &UntrustedCertificate) -> Option<&'a ProviderServers> {
+    shown.other_names.then(|| s.checked_provider_servers(&shown.host)).flatten()
+}
+
+/// A certificate the check was refused for: what it says of itself, and Trust this certificate,
+/// where the organisation allows it. One made out to other names offers `servers`, the mail
+/// service's own that it's for, instead (nothing to trust), and can't be trusted while they're
+/// looked for.
+pub(crate) fn certificate(ui: &mut Ui, s: &Session, t: &Tokens, shown: &UntrustedCertificate, servers: &[String]) -> Chosen {
+    let mut chosen = Chosen::Nothing;
+    // The mail service's servers come after the answer, and the block grows past the fold:
+    // scrolled to, once, as they're offered.
+    if !servers.is_empty() {
+        let offered = egui::Id::unique(("mail-service-servers-offered", shown.fingerprint.as_str()));
+        if !ui.data_mut(|d| d.get_temp::<bool>(offered).unwrap_or(false)) {
+            ui.data_mut(|d| d.insert_temp(offered, true));
+            scroll_to_said(ui);
+        }
+    }
     ui.add_space(8.0);
-    let shown = egui::Frame::new().fill(t.chrome).corner_radius(8).inner_margin(Margin::same(12)).show(ui, |ui| {
+    let drawn = egui::Frame::new().fill(t.chrome).corner_radius(8).inner_margin(Margin::same(12)).show(ui, |ui| {
         ui.set_width(ui.available_width());
+        if !servers.is_empty() {
+            ui.label(RichText::new(tl!("Use your mail service's server?")).strong());
+            ui.add_space(4.0);
+            ui.add(egui::Label::new(RichText::new(super::trust::why(shown)).color(t.dim)).wrap());
+            ui.add_space(8.0);
+            let use_them = tf!(
+                "Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.",
+                servers = servers.join(", ")
+            );
+            ui.add(egui::Label::new(RichText::new(use_them).color(t.text)).wrap());
+            ui.add_space(8.0);
+            if widgets::secondary_button(ui, "Use your mail service's server", t, true).clicked() {
+                chosen = Chosen::UseServers;
+            }
+            return;
+        }
+        let looking = shown.other_names && s.looking_for_checked_provider_servers(&shown.host);
+        if looking {
+            ui.add(egui::Label::new(RichText::new(tl!("Looking for your mail service's own servers…")).color(t.faint).small()).wrap());
+            ui.add_space(4.0);
+        }
         super::trust::about(ui, s, t, shown);
         let allowed = !s.org.no_certificate_exceptions;
         ui.add_space(8.0);
         if allowed {
-            trusted = widgets::secondary_button(ui, "Trust this certificate", t, true).clicked();
+            if widgets::secondary_button(ui, "Trust this certificate", t, !looking).clicked() {
+                chosen = Chosen::Trust;
+            }
         } else {
             let no = tl!("Your organisation doesn't allow trusting a certificate by hand.");
             ui.add(egui::Label::new(RichText::new(no).color(t.warn).small()).wrap());
         }
     });
-    shown_at(ui, shown.response.rect);
-    trusted
+    shown_at(ui, drawn.response.rect);
+    chosen
 }
 
 #[cfg(test)]

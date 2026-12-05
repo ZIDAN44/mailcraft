@@ -168,3 +168,101 @@ fn changed_servers_are_checked_before_they_are_saved() {
     assert_eq!(added(&a).unwrap().imap.host, "imap.studio.example");
     assert!(a.ui.dialog.is_none());
 }
+
+/// A certificate made out to other names (issue #402): not trusted while the mail service's own
+/// servers are looked for; where they're found, using them is offered instead, puts them in and
+/// checks again, and the account is added with them and nothing trusted.
+#[test]
+fn a_certificate_for_other_names_offers_the_mail_service_s_server_first() {
+    use mailcraft_engine::model::{Job, Security, ServerConfig};
+    let (mut a, _) = app("check-other-names");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let check = connected(&ctx, &mut a);
+    a.session.take_jobs();
+    let shown = UntrustedCertificate {
+        host: "mail.studio.example".into(),
+        fingerprint: "0a1b2c3d".repeat(8),
+        remote: true,
+        subject: "*.mailhost.example".into(),
+        issuer: "Public CA".into(),
+        names: vec!["*.mailhost.example".into(), "mailhost.example".into()],
+        not_before: 1_700_000_000,
+        not_after: 1_900_000_000,
+        other_names: true,
+    };
+    let refused = Checked::Failed { error: shown.refusal(), at: CheckedAt::Certificate, certificate: Some(Box::new(shown)) };
+    answer(&mut a, check, refused, Checked::Ok);
+    let looked_for = a.session.take_jobs().into_iter().find_map(|j| match j {
+        Job::FindProviderServers { account, host, .. } => Some((account, host)),
+        _ => None,
+    });
+    let Some((key, host)) = looked_for else { panic!("the mail service's servers aren't looked for") };
+    let (texts, buttons) = settled(&ctx, &mut a);
+    assert!(has(&texts, "Looking for your mail service's own servers"));
+    assert!(!buttons.iter().any(|b| b == "Trust this certificate"), "not while they're looked for: {buttons:?}");
+
+    let imap = ServerConfig { host: "imap.mailhost.example".into(), port: 993, security: Security::Tls };
+    let smtp = ServerConfig { host: "smtp.mailhost.example".into(), port: 465, security: Security::Tls };
+    a.session.apply(MailEvent::ProviderServers { account: key, host, imap: Some(imap.clone()), pop: None, smtp: Some(smtp.clone()) });
+    let (texts, buttons) = settled(&ctx, &mut a);
+    assert!(has(&texts, "imap.mailhost.example, smtp.mailhost.example"), "{:?}", texts.iter().map(|d| &d.text).collect::<Vec<_>>());
+    assert!(!buttons.iter().any(|b| b == "Trust this certificate"), "nothing to trust: {buttons:?}");
+    click_named(&ctx, &mut a, "Use your mail service's server");
+    let again = a.session.account_check().map(|c| c.check).unwrap();
+    assert!(again > check, "checked again");
+    answer(&mut a, again, Checked::Ok, Checked::Ok);
+    settled(&ctx, &mut a);
+    let c = added(&a).expect("added");
+    assert_eq!((c.imap, c.smtp), (imap, smtp));
+    assert!(c.trusted_certificates.is_empty(), "nothing trusted by hand");
+}
+
+/// Account settings likewise: a changed server whose certificate is made out to other names has
+/// the mail service's own put in when that's chosen, and saved once they pass.
+#[test]
+fn saving_offers_the_mail_service_s_server_for_a_certificate_for_other_names() {
+    use mailcraft_engine::model::{Job, Security, ServerConfig};
+    let (mut a, _) = app("check-save-other-names");
+    // The window scrolls to the offer at once.
+    a.session.prefs.animations = false;
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.act(crate::Action::Submit("account.add", json!({"email": "zoe@studio.example", "password": "pw"})));
+    let mut d = Dialog::edit_account(&added(&a).unwrap());
+    if let Dialog::EditAccount(f) = &mut d {
+        f.imap_host = "imap.studio.example".into();
+    }
+    a.ui.dialog = Some(d);
+    settled(&ctx, &mut a);
+    click_named(&ctx, &mut a, "Save");
+    let check = a.session.account_check().map(|c| c.check).unwrap();
+    a.session.take_jobs();
+    let shown = UntrustedCertificate {
+        host: "imap.studio.example".into(),
+        fingerprint: "0a1b2c3d".repeat(8),
+        remote: true,
+        names: vec!["*.mailhost.example".into()],
+        other_names: true,
+        ..UntrustedCertificate::default()
+    };
+    let refused = Checked::Failed { error: shown.refusal(), at: CheckedAt::Certificate, certificate: Some(Box::new(shown)) };
+    answer(&mut a, check, refused, Checked::Ok);
+    let Some((key, host)) = a.session.take_jobs().into_iter().find_map(|j| match j {
+        Job::FindProviderServers { account, host, .. } => Some((account, host)),
+        _ => None,
+    }) else {
+        panic!("the mail service's servers aren't looked for")
+    };
+    let imap = ServerConfig { host: "imap.mailhost.example".into(), port: 993, security: Security::Tls };
+    a.session.apply(MailEvent::ProviderServers { account: key, host, imap: Some(imap.clone()), pop: None, smtp: None });
+    settled(&ctx, &mut a);
+    click_named(&ctx, &mut a, "Use your mail service's server");
+    let again = a.session.account_check().map(|c| c.check).unwrap();
+    assert!(again > check, "checked again");
+    answer(&mut a, again, Checked::Ok, Checked::Ok);
+    settled(&ctx, &mut a);
+    let c = added(&a).unwrap();
+    assert_eq!(c.imap, imap);
+    assert!(c.trusted_certificates.is_empty() && a.ui.dialog.is_none());
+}

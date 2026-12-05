@@ -3,6 +3,8 @@
 //! sign-in are checked before they're saved, each failure said under its field.
 
 use super::*;
+use mailcraft_engine::ProviderServers;
+use mailcraft_engine::model::ServerConfig;
 
 pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     ui.set_width(crate::sizes::DIALOG_M);
@@ -104,13 +106,33 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
         ui.add_space(6.0);
         crate::dialogs::field_error(ui, t, e);
     }
-    // A server's own certificate, asked about here: trusted, the settings are checked again.
-    if let Some(shown) = &said.certificate
-        && checking::certificate(ui, s, t, shown)
-    {
-        f.check.trusted.push(shown.fingerprint.clone());
-        if let Some(p) = f.check.checked_params() {
-            f.check.ask(s, p, acts);
+    // A server's own certificate, asked about here: trusted, the settings are checked again. One
+    // made out to other names: the mail service's own servers it's for put in, and checked.
+    if let Some(shown) = &said.certificate {
+        let found = checking::found_for(s, shown);
+        let to = |k: fn(&ProviderServers) -> Option<&ServerConfig>| found.and_then(k);
+        let pop = f.pop.as_ref().map_or("", |(h, _, _)| h.as_str());
+        let named = [(f.imap_host.as_str(), to(|p| p.imap.as_ref())), (pop, to(|p| p.pop.as_ref())), (f.smtp_host.as_str(), to(|p| p.smtp.as_ref()))];
+        let servers = if f.jmap || f.ews.is_some() { Vec::new() } else { checking::instead(&named, &shown.host) };
+        match checking::certificate(ui, s, t, shown, &servers) {
+            checking::Chosen::Trust => {
+                f.check.trusted.push(shown.fingerprint.clone());
+                if let Some(p) = f.check.checked_params() {
+                    f.check.ask(s, p, acts);
+                }
+            }
+            checking::Chosen::UseServers => {
+                let mut servers = vec![
+                    ((&mut f.imap_host, &mut f.imap_port, &mut f.imap_security), to(|p| p.imap.as_ref())),
+                    ((&mut f.smtp_host, &mut f.smtp_port, &mut f.smtp_security), to(|p| p.smtp.as_ref())),
+                ];
+                if let Some((h, port, security)) = f.pop.as_mut() {
+                    servers.push(((h, port, security), to(|p| p.pop.as_ref())));
+                }
+                checking::use_servers(servers, &shown.host);
+                f.check.ask(s, f.params(), acts);
+            }
+            checking::Chosen::Nothing => {}
         }
     }
     let running = f.check.running(s);
