@@ -32,3 +32,30 @@ fn the_search_tab_stays_while_the_box_has_the_focus() {
     frame(&ctx, &mut a, vec![]);
     assert_eq!(a.ui.tab, crate::RibbonTab::Home);
 }
+
+/// Issue #398: a search kept as a Search Folder from the Search tab, as Evolution's Create Search
+/// Folder from Search: the dialog opens with the search in it, named for it, to change or keep;
+/// a preset's search as that kind.
+#[test]
+fn a_search_is_kept_as_a_search_folder_from_the_search_tab() {
+    let (mut a, _) = app("search-tab-keep");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    a.run("search.run", json!({"query": "from:zoe has:attachment"}));
+    a.ui.tab = crate::RibbonTab::Search;
+    frame(&ctx, &mut a, vec![]);
+    // The tab laid out with its buttons once (they move as it comes).
+    frame(&ctx, &mut a, vec![]);
+    click_named(&ctx, &mut a, "Save as Search Folder…");
+    frame(&ctx, &mut a, vec![]);
+    let Some(Dialog::SearchFolder(f)) = &a.ui.dialog else { panic!("the dialog: {:?}", a.ui.dialog.is_some()) };
+    assert_eq!(
+        (f.preset, f.name.as_str(), f.final_query()),
+        (crate::dialogs::PresetKind::Custom, "from:zoe has:attachment", "from:zoe has:attachment".into())
+    );
+    assert!(f.original.is_none(), "a new one");
+    // A preset's own search is that kind, by its name.
+    let f = crate::dialogs::SearchFolderForm::from_search(" is:unread ");
+    assert_eq!((f.preset, f.name.as_str(), f.final_query()), (crate::dialogs::PresetKind::Fixed("is:unread"), "Unread mail", "is:unread".into()));
+}

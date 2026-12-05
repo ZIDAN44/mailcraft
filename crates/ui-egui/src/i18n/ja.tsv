@@ -2424,3 +2424,4 @@ count	occurrences	回
 	Mail can't be sent	メールを送信できません
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft はこのアカウントから SMTP で送信するメールを受け付けません。組織がこれを無効にしています
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph は SMTP を使わずにメールを送信し、アカウントの予定表と連絡先も取り込みます。アカウントは Graph 経由で最初からやり直します。メールはサーバーからダウンロードされ、送信トレイで待っているメールは Graph 経由で送信されます。
+	Save as Search Folder…	検索フォルダーとして保存…

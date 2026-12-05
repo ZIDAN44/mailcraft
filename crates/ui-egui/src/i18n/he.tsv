@@ -2423,3 +2423,4 @@ count	occurrences	פעמים
 	Mail can't be sent	לא ניתן לשלוח דואר
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft לא מקבלת דואר לשליחה מחשבון זה דרך SMTP: הארגון שלו כיבה זאת
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph שולח דואר בלי SMTP, ומביא גם את לוח השנה ואנשי הקשר של החשבון. החשבון מתחיל מחדש דרכו: הדואר שלו יורד מהשרת, ומה שממתין בדואר היוצא נשלח דרכו.
+	Save as Search Folder…	שמירה כתיקיית חיפוש…

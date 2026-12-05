@@ -2427,3 +2427,4 @@ count	occurrences	회
 	Mail can't be sent	메일을 보낼 수 없습니다
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft가 이 계정에서 SMTP로 보내는 메일을 받지 않습니다. 조직에서 이 기능을 껐습니다
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph는 SMTP 없이 메일을 보내며 계정의 일정과 연락처도 가져옵니다. 계정은 Graph를 통해 다시 시작됩니다. 메일은 서버에서 내려받고, 보낼 편지함에서 기다리는 메일은 Graph를 통해 보내집니다.
+	Save as Search Folder…	검색 폴더로 저장…

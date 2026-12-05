@@ -2428,3 +2428,4 @@ count	occurrences	kez
 	Mail can't be sent	Posta gönderilemiyor
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft bu hesaptan SMTP üzerinden gönderilecek postayı kabul etmiyor: kuruluşu bunu kapattı
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph postayı SMTP olmadan gönderir ve hesabın takvimini ve kişilerini de getirir. Hesap onun üzerinden yeniden başlar: postası sunucudan indirilir ve Giden Kutusu'nda bekleyenler onun üzerinden gönderilir.
+	Save as Search Folder…	Arama Klasörü olarak kaydet…

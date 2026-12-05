@@ -2436,3 +2436,4 @@ count	occurrences	次
 	Mail can't be sent	無法傳送郵件
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft 不接受透過 SMTP 從此帳戶傳送郵件：其組織已關閉此功能
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph 無需 SMTP 即可傳送郵件，還會帶來此帳戶的行事曆和連絡人。帳戶將透過它重新開始：郵件從伺服器下載，寄件匣中等待的郵件透過它傳送。
+	Save as Search Folder…	另存為搜尋資料夾…

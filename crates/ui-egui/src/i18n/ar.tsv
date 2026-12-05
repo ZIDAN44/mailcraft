@@ -2432,3 +2432,4 @@ count	occurrences	مرات
 	Mail can't be sent	تعذّر إرسال البريد
 	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	لا تقبل Microsoft إرسال البريد من هذا الحساب عبر SMTP: أوقفت مؤسستك ذلك
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	يرسل Microsoft Graph البريد دون SMTP، ويجلب تقويم الحساب وجهات اتصاله أيضًا. يبدأ الحساب من جديد عبره: يُنزَّل بريده من الخادم، ويُرسَل عبره ما ينتظر في علبة الصادر.
+	Save as Search Folder…	حفظ كمجلد بحث…
