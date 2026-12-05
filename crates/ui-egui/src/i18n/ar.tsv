@@ -2425,3 +2425,7 @@ count	occurrences	مرات
 	Use your mail service's server	استخدام خادم خدمة البريد
 	Looking for your mail service's own servers…	جارٍ البحث عن خوادم خدمة البريد الخاصة بك…
 	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	لا تثق بها إلا إذا أكدت خدمة البريد أن خوادمها تحمل هذه الأسماء، أو إذا لم ينجح وضع الاسم الذي تعطيه في إعدادات الخادم.
+	Checking the settings…	جارٍ التحقق من الإعدادات…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	لم يُجب أحد الخوادم كما هو متوقع. تحقق من الإعدادات، أو تابع على أي حال: يواصل MailCraft محاولة الاتصال.
+	Add anyway	إضافة على أي حال
+	Save anyway	حفظ على أي حال

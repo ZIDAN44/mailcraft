@@ -2435,3 +2435,7 @@ count	occurrences	opakovaní
 	Use your mail service's server	Použiť server poštovej služby
 	Looking for your mail service's own servers…	Hľadajú sa vlastné servery vašej poštovej služby…
 	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Dôverujte mu, len ak vaša poštová služba potvrdí, že jej servery majú tieto názvy, alebo ak názov, ktorý uvádza, v nastaveniach servera nefunguje.
+	Checking the settings…	Kontrolujú sa nastavenia…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Server neodpovedal podľa očakávania. Skontrolujte nastavenia alebo aj tak pokračujte: MailCraft sa bude ďalej pokúšať pripojiť.
+	Add anyway	Aj tak pridať
+	Save anyway	Aj tak uložiť

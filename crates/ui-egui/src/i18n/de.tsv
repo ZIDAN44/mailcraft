@@ -2421,3 +2421,7 @@ count	occurrences	Terminen
 	Use your mail service's server	Server des Maildienstes verwenden
 	Looking for your mail service's own servers…	Die eigenen Server Ihres Maildienstes werden gesucht…
 	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Vertrauen Sie ihm nur, wenn Ihr Maildienst bestätigt, dass seine Server diese Namen tragen, oder wenn der Name, den er angibt, in den Servereinstellungen nicht funktioniert.
+	Checking the settings…	Einstellungen werden geprüft…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Ein Server hat nicht wie erwartet geantwortet. Prüfen Sie die Einstellungen oder fahren Sie trotzdem fort: MailCraft versucht weiter, eine Verbindung herzustellen.
+	Add anyway	Trotzdem hinzufügen
+	Save anyway	Trotzdem speichern

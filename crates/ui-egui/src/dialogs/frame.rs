@@ -145,6 +145,34 @@ pub(super) fn buttons_or(ui: &mut Ui, t: &Tokens, ok: &str, other: &str, ok_enab
     pair_named(ui, t, widgets::ButtonKind::Primary, ok, other, ok_enabled)
 }
 
+/// A dialog's main button `ok`, another beside it when there's `also` (an account's Add anyway),
+/// and Cancel: whether each was clicked. `busy`: what it's doing, with a spinner at the row's
+/// other end, in sight however far the form scrolls (an account's settings being checked).
+pub(super) fn buttons_also(ui: &mut Ui, t: &Tokens, ok: &str, ok_enabled: bool, also: Option<&str>, busy: Option<&str>) -> (bool, bool, bool) {
+    let mut res = (false, false, false);
+    if !in_footer(ui) {
+        ui.add_space(10.0);
+    }
+    let start = |ui: &mut Ui| {
+        if let Some(busy) = busy {
+            ui.spinner();
+            ui.label(RichText::new(tl!(busy)).color(t.dim).small());
+        }
+    };
+    // In the system's order (the row's own): Cancel at the far end, the other beside the main
+    // button.
+    button_row_from(ui, start, |ui| {
+        res.2 = widgets::secondary_button(ui, "Cancel", t, true).clicked();
+        res.1 = also.is_some_and(|also| widgets::secondary_button(ui, also, t, true).clicked());
+        res.0 = widgets::dialog_button(ui, widgets::ButtonKind::Primary, ok, t, ok_enabled).clicked();
+    });
+    let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+    if enter && ok_enabled && ui.memory(|m| m.focused().is_none()) {
+        res.0 = true;
+    }
+    res
+}
+
 fn pair(ui: &mut Ui, t: &Tokens, kind: widgets::ButtonKind, ok: &str, ok_enabled: bool) -> (bool, bool) {
     pair_named(ui, t, kind, ok, "Cancel", ok_enabled)
 }

@@ -2416,3 +2416,7 @@ count	occurrences	פעמים
 	Use your mail service's server	שימוש בשרת של שירות הדואר
 	Looking for your mail service's own servers…	מחפש את השרתים של שירות הדואר שלך…
 	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	תן בו אמון רק אם שירות הדואר מאשר שהשרתים שלו נקראים בשמות האלה, או אם הזנת השם שהוא מציין בהגדרות השרת לא עובדת.
+	Checking the settings…	בודק את ההגדרות…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	שרת לא ענה כמצופה. בדקו את ההגדרות, או המשיכו בכל זאת: MailCraft ימשיך לנסות להתחבר.
+	Add anyway	הוסף בכל זאת
+	Save anyway	שמור בכל זאת

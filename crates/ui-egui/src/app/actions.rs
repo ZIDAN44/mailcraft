@@ -518,7 +518,10 @@ impl MailApp {
                 if self.session.open_search_folder_name().is_some() {
                     self.ui.search_text.clear();
                 }
-                self.ui.dialog = None;
+                // A check of an account's settings leaves its window open for the answer.
+                if id != "account.check" {
+                    self.ui.dialog = None;
+                }
                 // A rule saved to be run now: run, now that it is.
                 if id == "rules.set"
                     && let Some(at) = p.get("runNow").and_then(Value::as_u64)

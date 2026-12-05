@@ -1,11 +1,22 @@
 //! An account's server settings, changed: its name and user name, then its kind's own rows,
-//! laid out as when it was added: each server, then how it's signed in to.
+//! laid out as when it was added: each server, then how it's signed in to. Changed servers or
+//! sign-in are checked before they're saved, each failure said under its field.
 
 use super::*;
 
 pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     ui.set_width(crate::sizes::DIALOG_M);
     title(ui, t, "Account settings");
+    // Save's check answered: saved as it was checked, once it passed; else scrolled to what
+    // it said.
+    if let Some((c, checked)) = f.check.fresh(s) {
+        if c.passed() {
+            acts.push(Action::Submit("account.update", checked));
+        } else {
+            checking::scroll_to_said(ui);
+        }
+    }
+    let said = f.check.said(s, f.smtp_sign_in.own);
     let w = ui.available_width();
     if f.address_editable() {
         // Outlook's Email Address: mistyped, every message was turned away by the server.
@@ -22,15 +33,19 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
     ui.add_space(6.0);
     field_label(ui, "User name");
     ui.add_sized([w, crate::sizes::CONTROL_H], crate::widgets::line_edit(&mut f.username).hint_text(tl!("Usually the email address")));
+    // The password kept for it refused: with the user name, all there is here to change.
+    checking::under(ui, t, &said, Field::Password);
     ui.add_space(10.0);
     if let Some(url) = f.ews.as_mut() {
         // An Exchange server's address is all EWS needs.
         field_label(ui, "Exchange server");
         ui.add_sized([w, crate::sizes::CONTROL_H], crate::widgets::line_edit(url).hint_text("mail.example.com"));
         user_agent_field(ui, t, w, &mut f.user_agent);
+        checking::under(ui, t, &said, Field::Incoming);
     } else {
         if let Some((host, port, security)) = f.pop.as_mut() {
             server_row(ui, w, Server::Pop, "edit-", host, port, security, !s.org.require_encryption);
+            checking::under(ui, t, &said, Field::Incoming);
             if !f.oauth {
                 f.sign_in.incoming_ui(ui);
             }
@@ -45,8 +60,10 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
                     [w, crate::sizes::CONTROL_H],
                     crate::widgets::line_edit(&mut f.jmap_url).hint_text("https://api.example.com/jmap/session"),
                 );
+                checking::under(ui, t, &said, Field::Incoming);
             } else {
                 server_row(ui, w, Server::Imap, "edit-", &mut f.imap_host, &mut f.imap_port, &mut f.imap_security, !s.org.require_encryption);
+                checking::under(ui, t, &said, Field::Incoming);
                 if !f.oauth {
                     f.sign_in.incoming_ui(ui);
                 }
@@ -57,12 +74,14 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
         if f.pop.is_some() || !f.jmap {
             ui.add_space(10.0);
             server_row(ui, w, Server::Smtp, "edit-", &mut f.smtp_host, &mut f.smtp_port, &mut f.smtp_security, !s.org.require_encryption);
+            checking::under(ui, t, &said, Field::Outgoing);
             // Signed in through the browser: no password to sign in with, nor a user name of its
             // own for the outgoing server.
             if !f.oauth {
                 f.sign_in.outgoing_ui(ui);
                 if f.sign_in.outgoing != mailcraft_engine::model::SignInMethod::None {
                     f.smtp_sign_in.ui(ui, w);
+                    checking::under(ui, t, &said, Field::SmtpPassword);
                 }
             }
             let incoming = f.pop.as_ref().map_or(f.imap_security, |(_, _, security)| *security);
@@ -85,10 +104,43 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
         ui.add_space(6.0);
         crate::dialogs::field_error(ui, t, e);
     }
-    let (ok, cancel) = buttons(ui, t, "Save", true);
+    // A server's own certificate, asked about here: trusted, the settings are checked again.
+    if let Some(shown) = &said.certificate
+        && checking::certificate(ui, s, t, shown)
+    {
+        f.check.trusted.push(shown.fingerprint.clone());
+        if let Some(p) = f.check.checked_params() {
+            f.check.ask(s, p, acts);
+        }
+    }
+    let running = f.check.running(s);
+    let anyway = (said.anyway && !running).then_some("Save anyway");
+    let (ok, save_anyway, cancel) = buttons_also(ui, t, "Save", !running, anyway, running.then_some(checking::RUNNING));
     if ok {
         f.error = None;
-        acts.push(Action::Submit("account.update", f.params()));
+        // What signs in unchanged (its name, a folder, how long POP keeps mail), or signing in
+        // through the browser: saved as it is. Otherwise checked first, and saved once it passes.
+        if f.oauth || sign_in_part(&f.server_params()) == sign_in_part(&f.original) {
+            acts.push(Action::Submit("account.update", f.params()));
+        } else {
+            f.check.ask(s, f.params(), acts);
+        }
+    }
+    if save_anyway && let Some(p) = f.check.checked_params() {
+        f.error = None;
+        acts.push(Action::Submit("account.update", p));
     }
     !cancel
+}
+
+/// What of an account's server settings decides how it signs in: its params less what doesn't
+/// (its name, its root folder, how long POP keeps mail).
+fn sign_in_part(params: &serde_json::Value) -> serde_json::Value {
+    let mut p = params.clone();
+    if let Some(o) = p.as_object_mut() {
+        for key in ["name", "rootFolder", "popDelete", "popKeepDays", "popDeleteWithTrash"] {
+            o.remove(key);
+        }
+    }
+    p
 }

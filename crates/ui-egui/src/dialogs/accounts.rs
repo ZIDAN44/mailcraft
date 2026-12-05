@@ -6,12 +6,14 @@ use super::*;
 
 mod adding;
 pub(super) mod addresses;
+mod checking;
 pub(super) mod dav;
 mod editing;
 mod forms;
 pub(super) mod trust;
 
 use adding::add_account;
+pub use checking::{Check, Field, Said};
 use editing::edit_account;
 pub use forms::*;
 

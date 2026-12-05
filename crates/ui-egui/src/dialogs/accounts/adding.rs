@@ -2,7 +2,8 @@
 //! (what looking the settings up found, under them); the server settings, opened when they're
 //! wanted (closed, a line naming the servers); keeping the mail online only; and a way to add
 //! calendars and contacts alone instead. The main button connects, or signs in through the
-//! browser where that's the only way.
+//! browser where that's the only way. Connecting checks the settings first (`checking`): the
+//! account is added once they pass, or anyway when what failed may not be them.
 
 use super::*;
 
@@ -27,7 +28,20 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         );
     }
     ui.add_space(10.0);
-    basics(ui, f, s, acts);
+    // Connect's check answered: the account added as it was checked, once it passed; Server
+    // settings opened when what failed is there.
+    if let Some((c, checked)) = f.check.fresh(s) {
+        if c.passed() {
+            acts.push(Action::Submit("account.add", checked));
+        } else {
+            if !s.jmap_only && f.check.said(s, f.smtp_sign_in.own).in_servers() {
+                f.advanced = true;
+            }
+            checking::scroll_to_said(ui);
+        }
+    }
+    let said = f.check.said(s, f.smtp_sign_in.own);
+    basics(ui, f, s, &said, acts);
     // What looking the servers up found: only IMAP and POP have servers to look up.
     if f.kind.imap_or_pop() {
         found_note(ui, f, s, t);
@@ -48,7 +62,12 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         disclosure(ui, t, &mut f.advanced, "Server settings", summary.as_deref());
     }
     if f.advanced {
-        egui::Frame::new().fill(t.chrome).corner_radius(8).inner_margin(Margin::same(12)).show(ui, |ui| server_settings(ui, f, s, t, acts));
+        egui::Frame::new().fill(t.chrome).corner_radius(8).inner_margin(Margin::same(12)).show(ui, |ui| server_settings(ui, f, s, t, &said, acts));
+    } else {
+        // Closed again: what failed there is still said.
+        for field in [Field::Incoming, Field::Outgoing, Field::SmtpPassword] {
+            checking::under(ui, t, &said, field);
+        }
     }
     if f.kind != AccountKind::Pop {
         let mut on = f.online_only.unwrap_or(s.portable);
@@ -58,6 +77,15 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
     if let Some(e) = &f.error {
         ui.add_space(6.0);
         crate::dialogs::field_error(ui, t, e);
+    }
+    // A server's own certificate, asked about here: trusted, the settings are checked again.
+    if let Some(shown) = &said.certificate
+        && checking::certificate(ui, s, t, shown)
+    {
+        f.check.trusted.push(shown.fingerprint.clone());
+        if let Some(p) = f.check.checked_params() {
+            f.check.ask(s, p, acts);
+        }
     }
     if !s.jmap_only {
         ui.add_space(8.0);
@@ -78,8 +106,14 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         }
         return !cancel;
     }
-    let ready = !consumer && !f.email.trim().is_empty() && !f.password.is_empty() && (f.kind != AccountKind::Jmap || !f.jmap_url.trim().is_empty());
-    let (ok, cancel) = buttons(ui, t, "Connect", ready);
+    let running = f.check.running(s);
+    let ready = !running
+        && !consumer
+        && !f.email.trim().is_empty()
+        && !f.password.is_empty()
+        && (f.kind != AccountKind::Jmap || !f.jmap_url.trim().is_empty());
+    let anyway = (said.anyway && !running).then_some("Add anyway");
+    let (ok, add_anyway, cancel) = buttons_also(ui, t, "Connect", ready, anyway, running.then_some(checking::RUNNING));
     if ok {
         if !matches!(f.kind, AccountKind::Jmap | AccountKind::Ews) && f.imap_host.is_empty() {
             f.guess();
@@ -88,7 +122,18 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
             f.guess_pop();
         }
         f.error = None;
-        acts.push(Action::Submit("account.add", f.params()));
+        if s.jmap_only {
+            // The browser has no way to check first: its page reaches only the JMAP server, as
+            // the account does once added.
+            acts.push(Action::Submit("account.add", f.params()));
+        } else {
+            // Checked first: added once it passes (above).
+            f.check.ask(s, f.params(), acts);
+        }
+    }
+    if add_anyway && let Some(p) = f.check.checked_params() {
+        f.error = None;
+        acts.push(Action::Submit("account.add", p));
     }
     !cancel
 }
@@ -96,7 +141,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
 /// The address (its settings looked up and filled in once it's typed), the name and the
 /// password: each label over its field, the fields the dialog's width (as when it's changed;
 /// they were beside their labels, 300 points wide).
-fn basics(ui: &mut Ui, f: &mut AccountForm, s: &Session, acts: &mut Vec<Action>) {
+fn basics(ui: &mut Ui, f: &mut AccountForm, s: &Session, said: &Said, acts: &mut Vec<Action>) {
     let w = ui.available_width();
     let h = crate::sizes::CONTROL_H;
     {
@@ -152,12 +197,13 @@ fn basics(ui: &mut Ui, f: &mut AccountForm, s: &Session, acts: &mut Vec<Action>)
             ui.add_space(6.0);
             field_label(ui, "Password");
             widgets::password_field(ui, &mut f.password, "");
+            checking::under(ui, &Tokens::of(ui), said, Field::Password);
         }
     }
 }
 
 /// The server settings, opened: the kind of server, what it is, then that kind's own rows.
-fn server_settings(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
+fn server_settings(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tokens, said: &Said, acts: &mut Vec<Action>) {
     let w = ui.available_width();
     if !s.jmap_only {
         let was = f.kind;
@@ -189,6 +235,7 @@ fn server_settings(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tokens, ac
                 crate::widgets::line_edit(&mut f.username).hint_text(tl!("DOMAIN\\user, or the email address")),
             );
             user_agent_field(ui, t, w, &mut f.user_agent);
+            checking::under(ui, t, said, Field::Incoming);
             return;
         }
         AccountKind::Jmap => {
@@ -197,6 +244,7 @@ fn server_settings(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tokens, ac
             ui.add_space(6.0);
             field_label(ui, "User name");
             ui.add_sized([w, crate::sizes::CONTROL_H], crate::widgets::line_edit(&mut f.username).hint_text(tl!("Usually the email address")));
+            checking::under(ui, t, said, Field::Incoming);
             return;
         }
     };
@@ -211,13 +259,16 @@ fn server_settings(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tokens, ac
     } else {
         server_row(ui, w, Server::Imap, "", &mut f.imap_host, &mut f.imap_port, &mut f.imap_security, !s.org.require_encryption)
     };
+    checking::under(ui, t, said, Field::Incoming);
     f.sign_in.incoming_ui(ui);
     ui.add_space(8.0);
     edited |= server_row(ui, w, Server::Smtp, "", &mut f.smtp_host, &mut f.smtp_port, &mut f.smtp_security, !s.org.require_encryption);
+    checking::under(ui, t, said, Field::Outgoing);
     f.sign_in.outgoing_ui(ui);
     // Its own user name only matters when it's signed in to.
     if f.sign_in.outgoing != mailcraft_engine::model::SignInMethod::None {
         f.smtp_sign_in.ui(ui, w);
+        checking::under(ui, t, said, Field::SmtpPassword);
     }
     f.servers_edited |= edited;
     clear_text_warning(ui, t, if pop { f.pop_security } else { f.imap_security }, f.smtp_security);

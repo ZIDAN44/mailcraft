@@ -2421,3 +2421,7 @@ count	occurrences	kez
 	Use your mail service's server	Posta hizmetinin sunucusunu kullan
 	Looking for your mail service's own servers…	Posta hizmetinizin kendi sunucuları aranıyor…
 	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Yalnızca posta hizmetiniz sunucularının bu adları taşıdığını onaylarsa ya da verdiği adı sunucu ayarlarına yazmak işe yaramazsa güvenin.
+	Checking the settings…	Ayarlar denetleniyor…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Bir sunucu beklendiği gibi yanıt vermedi. Ayarları denetleyin ya da yine de devam edin: MailCraft bağlanmayı denemeyi sürdürür.
+	Add anyway	Yine de ekle
+	Save anyway	Yine de kaydet

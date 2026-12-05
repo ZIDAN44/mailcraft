@@ -2417,3 +2417,7 @@ count	occurrences	回
 	Use your mail service's server	メールサービスのサーバーを使用
 	Looking for your mail service's own servers…	メールサービス自身のサーバーを探しています…
 	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	メールサービスが自社のサーバーがこれらの名前であることを確認した場合、またはサービスが指定する名前をサーバー設定に入力してもうまくいかない場合にのみ信頼してください。
+	Checking the settings…	設定を確認しています…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	サーバーが想定どおりに応答しませんでした。設定を確認するか、このまま続行してください。MailCraft は接続を試み続けます。
+	Add anyway	このまま追加
+	Save anyway	このまま保存

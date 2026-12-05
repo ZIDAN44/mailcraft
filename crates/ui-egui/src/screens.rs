@@ -11,12 +11,63 @@ use crate::*;
 /// a message open, the sample's Projects folder or its events). The first 54 keep the numbers
 /// the audit's shots had (`d00` to `d53`).
 pub fn dialog(a: &mut MailApp, i: usize) -> Option<Dialog> {
-    all(a).into_iter().nth(i).flatten()
+    let all = all(a);
+    match i.checked_sub(all.len()) {
+        Some(k) => checked(a, k),
+        None => all.into_iter().nth(i).flatten(),
+    }
 }
 
 /// How many there are.
 pub fn count(a: &mut MailApp) -> usize {
-    all(a).len()
+    all(a).len() + CHECKED
+}
+
+/// How many [`checked`] has: the last on the list.
+const CHECKED: usize = 3;
+
+/// Add account as its settings were checked, after the rest: the session keeps only its latest
+/// check, so each is made as it's asked for. A server that didn't answer (added anyway, if
+/// wanted), its certificate asked about, and the check still running.
+fn checked(a: &mut MailApp, k: usize) -> Option<Dialog> {
+    use mailcraft_engine::model::{Checked, CheckedAt, Event, Job};
+    if k >= CHECKED {
+        return None;
+    }
+    let mut d = Dialog::add_account_with("zoe@studio.example", true);
+    let Dialog::AddAccount(f) = &mut d else { return None };
+    f.name = "Zoe Park".into();
+    f.password = "pw".into();
+    let params = f.params();
+    f.check.ask(&a.session, params.clone(), &mut Vec::new());
+    let check = a.session.run("account.check", &params).ok()?["check"].as_u64()?;
+    // Its job dropped: the shot shows the answer below, never what the real servers said.
+    for job in a.session.take_jobs() {
+        if !matches!(job, Job::CheckAccount { .. }) {
+            a.session.push_job(job);
+        }
+    }
+    let failed = |at, error: &str, certificate| Checked::Failed { error: error.into(), at, certificate };
+    let incoming = match k {
+        0 => failed(CheckedAt::Port, "Nothing answered at mail.studio.example on port 993: check the port.", None),
+        1 => {
+            let shown = mailcraft_engine::model::UntrustedCertificate {
+                host: "mail.studio.example".into(),
+                fingerprint: "0a1b2c3d".repeat(8),
+                remote: true,
+                subject: "mail.studio.example".into(),
+                issuer: "Studio Lantern CA".into(),
+                names: vec!["mail.studio.example".into()],
+                not_before: 1_700_000_000,
+                not_after: 1_900_000_000,
+                other_names: false,
+            };
+            failed(CheckedAt::Certificate, &shown.refusal(), Some(Box::new(shown)))
+        }
+        _ => return Some(d),
+    };
+    a.session.apply(Event::AccountChecked { check, incoming, outgoing: Checked::Ok });
+    Some(d)
 }
 
 fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {

@@ -2420,3 +2420,7 @@ count	occurrences	apariții
 	Use your mail service's server	Folosește serverul serviciului de mail
 	Looking for your mail service's own servers…	Se caută serverele proprii ale serviciului tău de mail…
 	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Ai încredere în el doar dacă serviciul tău de mail confirmă că serverele lui poartă aceste nume sau dacă numele pe care îl indică nu funcționează în setările serverului.
+	Checking the settings…	Se verifică setările…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Un server nu a răspuns cum era de așteptat. Verificați setările sau continuați oricum: MailCraft încearcă în continuare să se conecteze.
+	Add anyway	Adăugați oricum
+	Save anyway	Salvați oricum

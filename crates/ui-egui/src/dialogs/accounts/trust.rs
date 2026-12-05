@@ -46,6 +46,59 @@ fn what_it_says(ui: &mut Ui, s: &Session, t: &Tokens, shown: &UntrustedCertifica
     });
 }
 
+/// Why it's asked about, in a sentence: the server elsewhere's, the one on this computer's, or
+/// one made out to other names (issue #402).
+fn why(shown: &UntrustedCertificate) -> String {
+    if shown.other_names {
+        let names = if shown.names.is_empty() { shown.subject.clone() } else { shown.names.join(", ") };
+        return tf!(
+            "The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.",
+            host = shown.host,
+            names = names
+        );
+    }
+    if shown.remote {
+        tf!(
+            "No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.",
+            host = shown.host
+        )
+    } else {
+        tf!(
+            "{host} is on this computer and shows a certificate it made itself, which no authority vouches for. A program that connects a mail service to mail apps does this. Trust it only if you set that program up.",
+            host = shown.host
+        )
+    }
+}
+
+/// The certificate a check of an account's settings was refused for, in its window: what it is
+/// asked about as, why, what it says of itself and its fingerprint.
+pub(super) fn about(ui: &mut Ui, s: &Session, t: &Tokens, shown: &UntrustedCertificate) {
+    let asked = if shown.other_names {
+        tl!("Trust a certificate made out to other names?")
+    } else if shown.remote {
+        tl!("Trust this mail server's certificate?")
+    } else {
+        tl!("Trust this computer's mail server?")
+    };
+    ui.label(RichText::new(asked).strong());
+    ui.add_space(4.0);
+    ui.add(egui::Label::new(RichText::new(why(shown)).color(t.dim)).wrap());
+    ui.add_space(8.0);
+    if shown.remote {
+        what_it_says(ui, s, t, shown);
+        ui.add_space(8.0);
+    }
+    ui.label(RichText::new(tl!("Certificate fingerprint (SHA-256)")).color(t.faint).small());
+    ui.add(egui::Label::new(RichText::new(in_fours(&shown.fingerprint)).monospace().color(t.text)).selectable(true));
+    if shown.other_names {
+        ui.add_space(8.0);
+        let only_if = tl!(
+            "Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work."
+        );
+        ui.add(egui::Label::new(RichText::new(only_if).color(t.faint).small()).wrap());
+    }
+}
+
 /// Whether the dialog stays open.
 pub(crate) fn draw(ui: &mut Ui, d: &Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     let Dialog::TrustCertificate { account, shown } = d else { return false };
@@ -62,18 +115,7 @@ pub(crate) fn draw(ui: &mut Ui, d: &Dialog, s: &Session, t: &Tokens, acts: &mut 
         ui.label(RichText::new(a.config.email.as_str()).strong());
         ui.add_space(4.0);
     }
-    let about = if shown.remote {
-        tf!(
-            "No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.",
-            host = shown.host
-        )
-    } else {
-        tf!(
-            "{host} is on this computer and shows a certificate it made itself, which no authority vouches for. A program that connects a mail service to mail apps does this. Trust it only if you set that program up.",
-            host = shown.host
-        )
-    };
-    ui.add(egui::Label::new(RichText::new(about).color(t.dim)).wrap());
+    ui.add(egui::Label::new(RichText::new(why(shown)).color(t.dim)).wrap());
     ui.add_space(10.0);
     if shown.remote {
         what_it_says(ui, s, t, shown);
@@ -116,13 +158,7 @@ fn other_names(ui: &mut Ui, s: &Session, t: &Tokens, account: &str, shown: &Untr
         ui.label(RichText::new(c.email.as_str()).strong());
         ui.add_space(4.0);
     }
-    let names = if shown.names.is_empty() { shown.subject.clone() } else { shown.names.join(", ") };
-    let about = tf!(
-        "The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.",
-        host = shown.host,
-        names = names
-    );
-    ui.add(egui::Label::new(RichText::new(about).color(t.dim)).wrap());
+    ui.add(egui::Label::new(RichText::new(why(shown)).color(t.dim)).wrap());
     ui.add_space(10.0);
     if let Some(changed) = instead {
         // The servers it would use, each once.

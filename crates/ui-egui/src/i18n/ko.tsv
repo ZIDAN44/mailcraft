@@ -2420,3 +2420,7 @@ count	occurrences	회
 	Use your mail service's server	메일 서비스의 서버 사용
 	Looking for your mail service's own servers…	메일 서비스의 자체 서버를 찾는 중…
 	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	메일 서비스가 자사 서버가 이 이름을 쓴다고 확인해 주거나, 서비스가 안내하는 이름을 서버 설정에 넣어도 되지 않을 때만 신뢰하세요.
+	Checking the settings…	설정을 확인하는 중…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	서버가 예상대로 응답하지 않았습니다. 설정을 확인하거나 그대로 계속하세요. MailCraft가 계속 연결을 시도합니다.
+	Add anyway	그래도 추가
+	Save anyway	그래도 저장

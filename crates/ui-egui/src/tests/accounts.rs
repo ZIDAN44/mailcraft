@@ -5,6 +5,7 @@ use super::*;
 mod archiving;
 mod automatic_replies;
 mod certificates;
+mod checking;
 pub(super) mod compacting;
 mod fields_look;
 mod forms;

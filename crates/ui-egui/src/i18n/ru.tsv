@@ -2434,3 +2434,7 @@ count	occurrences	повторений
 	Use your mail service's server	Использовать сервер почтовой службы
 	Looking for your mail service's own servers…	Поиск собственных серверов вашей почтовой службы…
 	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Доверяйте ему, только если почтовая служба подтвердит, что её серверы носят эти имена, или если указанное ею имя не работает в настройках сервера.
+	Checking the settings…	Проверка параметров…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Сервер ответил не так, как ожидалось. Проверьте параметры или продолжите всё равно: MailCraft будет и дальше пытаться подключиться.
+	Add anyway	Всё равно добавить
+	Save anyway	Всё равно сохранить

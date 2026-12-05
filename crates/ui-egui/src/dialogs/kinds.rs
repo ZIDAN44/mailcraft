@@ -267,7 +267,7 @@ impl Dialog {
     }
 
     pub fn edit_account(a: &AccountConfig) -> Dialog {
-        Dialog::EditAccount(Box::new(EditForm {
+        let mut f = EditForm {
             account: a.id.clone(),
             email: a.email.clone(),
             name: a.name.clone(),
@@ -290,7 +290,12 @@ impl Dialog {
             oauth: a.oauth.is_some(),
             online_only: a.online_only,
             error: None,
-        }))
+            check: Check::default(),
+            original: serde_json::Value::Null,
+        };
+        // What its servers are, to check only what's changed before it's saved.
+        f.original = f.server_params();
+        Dialog::EditAccount(Box::new(f))
     }
 
     /// Automatic replies; `exchange`: the server keeps a reply for outside the organisation too.
@@ -342,7 +347,11 @@ impl Dialog {
     /// (Select Names, a question): the caller says it some other way.
     pub fn set_error(&mut self, e: String) -> bool {
         match self {
-            Dialog::AddAccount(f) => f.error = Some(e),
+            // Refused before anything was checked: nothing is being checked.
+            Dialog::AddAccount(f) => {
+                f.error = Some(e);
+                f.check.refused();
+            }
             Dialog::FolderName { error, .. }
             | Dialog::MoveFolder { error, .. }
             | Dialog::DeleteFolder { error, .. }
@@ -351,7 +360,10 @@ impl Dialog {
             Dialog::EditRule(f) => f.error = Some(e),
             Dialog::SearchFolder(f) => f.error = Some(e),
             Dialog::QuickStep(f) => f.error = Some(e),
-            Dialog::EditAccount(f) => f.error = Some(e),
+            Dialog::EditAccount(f) => {
+                f.error = Some(e);
+                f.check.refused();
+            }
             Dialog::Event(f) => f.error = Some(e),
             Dialog::Task(f) => f.error = Some(e),
             Dialog::Contact(f) => f.error = Some(e),

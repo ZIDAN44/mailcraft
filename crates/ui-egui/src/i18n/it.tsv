@@ -2420,3 +2420,7 @@ count	occurrences	ripetizioni
 	Use your mail service's server	Usa il server del servizio di posta
 	Looking for your mail service's own servers…	Ricerca dei server del tuo servizio di posta…
 	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Consideralo attendibile solo se il tuo servizio di posta conferma che i suoi server usano questi nomi, o se il nome che indica non funziona nelle impostazioni del server.
+	Checking the settings…	Verifica delle impostazioni…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Un server non ha risposto come previsto. Controlla le impostazioni o continua comunque: MailCraft continua a provare a connettersi.
+	Add anyway	Aggiungi comunque
+	Save anyway	Salva comunque

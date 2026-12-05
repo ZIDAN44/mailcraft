@@ -461,7 +461,8 @@ fn every_kind_of_account_draws_its_rows_and_gives_its_params() {
     let outlook = get("outlook.com without Microsoft sign-in");
     assert!(outlook.texts.iter().any(|(t, _)| t.starts_with("Outlook.com, Hotmail and Live addresses only connect")), "{}", outlook.dump());
 
-    // What each asks for, and the params it gives.
+    // What each asks for, and the params it gives: one signed in to with a password is checked
+    // first (`account.check`, added with the same params once it passes), the rest added.
     let acts = |name: &str| get(name).acts.clone();
     let submitted = |name: &str| {
         let l = get(name);
@@ -476,7 +477,7 @@ fn every_kind_of_account_draws_its_rows_and_gives_its_params() {
     assert_eq!(
         submitted("imap"),
         (
-            "account.add".into(),
+            "account.check".into(),
             json!({"email": "zoe@example.org", "name": "Zoe Park", "password": "pw", "username": "zoe@example.org",
                 "imapHost": "mail.example.org", "imapPort": 993, "imapSecurity": "tls",
                 "smtpHost": "mail.example.org", "smtpPort": 465, "smtpSecurity": "tls",
@@ -492,11 +493,11 @@ fn every_kind_of_account_draws_its_rows_and_gives_its_params() {
     let guessed = json!({"email": "zoe@example.org", "name": "Zoe Park", "password": "pw", "username": "zoe@example.org",
         "imapHost": "mail.example.org", "imapPort": 993, "imapSecurity": "tls",
         "smtpHost": "mail.example.org", "smtpPort": 465, "smtpSecurity": "tls", "smtpUsername": null, "signIn": "automatic", "smtpSignIn": "automatic"});
-    assert_eq!(submitted("imap, settings closed"), ("account.add".into(), guessed.clone()));
-    assert_eq!(submitted("imap, no servers yet"), ("account.add".into(), guessed.clone()));
+    assert_eq!(submitted("imap, settings closed"), ("account.check".into(), guessed.clone()));
+    assert_eq!(submitted("imap, no servers yet"), ("account.check".into(), guessed.clone()));
     let mut on = guessed.clone();
     on["onlineOnly"] = json!(true);
-    assert_eq!(submitted("portable"), ("account.add".into(), on));
+    assert_eq!(submitted("portable"), ("account.check".into(), on));
     assert_eq!(
         get("imap, settings found").params,
         json!({"email": "zoe@example.org", "name": "Zoe Park", "password": "pw", "username": "zoe@example.org",
@@ -513,7 +514,7 @@ fn every_kind_of_account_draws_its_rows_and_gives_its_params() {
     assert_eq!(
         submitted("pop"),
         (
-            "account.add".into(),
+            "account.check".into(),
             json!({"email": "zoe@example.org", "name": "Zoe Park", "password": "pw", "username": "zoe@example.org", "pop": true,
                 "popHost": "pop.example.org", "popPort": 995, "popSecurity": "tls",
                 "smtpHost": "mail.example.org", "smtpPort": 465, "smtpSecurity": "none",
@@ -524,7 +525,7 @@ fn every_kind_of_account_draws_its_rows_and_gives_its_params() {
     assert_eq!(
         submitted("pop, no server yet"),
         (
-            "account.add".into(),
+            "account.check".into(),
             json!({"email": "zoe@example.org", "name": "Zoe Park", "password": "pw", "username": "zoe@example.org", "pop": true,
                 "popHost": "mail.example.org", "popPort": 995, "popSecurity": "tls",
                 "smtpHost": "mail.example.org", "smtpPort": 465, "smtpSecurity": "tls",
@@ -538,7 +539,7 @@ fn every_kind_of_account_draws_its_rows_and_gives_its_params() {
     assert_eq!(
         submitted("jmap"),
         (
-            "account.add".into(),
+            "account.check".into(),
             json!({"email": "zoe@fastmail.example", "name": "Zoe Park", "password": "pw", "username": "zoe@fastmail.example",
                 "jmap": "https://api.fastmail.example/jmap/session", "onlineOnly": true})
         )
@@ -551,7 +552,7 @@ fn every_kind_of_account_draws_its_rows_and_gives_its_params() {
     assert_eq!(
         submitted("ews"),
         (
-            "account.add".into(),
+            "account.check".into(),
             json!({"email": "ana@contoso.example", "name": "Zoe Park", "password": "pw", "username": "ana@contoso.example",
                 "ews": true, "userAgent": "bad\u{1}agent"})
         )

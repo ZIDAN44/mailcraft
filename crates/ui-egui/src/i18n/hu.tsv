@@ -2421,3 +2421,7 @@ count	occurrences	előfordulás
 	Use your mail service's server	A szolgáltató kiszolgálójának használata
 	Looking for your mail service's own servers…	A levelezőszolgáltatód saját kiszolgálóinak keresése…
 	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Csak akkor bízz meg benne, ha a levelezőszolgáltatód megerősíti, hogy a kiszolgálói ezeket a neveket használják, vagy ha az általa megadott név a kiszolgáló beállításaiban nem működik.
+	Checking the settings…	A beállítások ellenőrzése…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Egy kiszolgáló nem a várt módon válaszolt. Ellenőrizze a beállításokat, vagy folytassa mégis: a MailCraft tovább próbál kapcsolódni.
+	Add anyway	Hozzáadás mégis
+	Save anyway	Mentés mégis

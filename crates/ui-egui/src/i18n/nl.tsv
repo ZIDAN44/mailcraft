@@ -2416,3 +2416,7 @@ count	occurrences	keer
 	Use your mail service's server	Server van de maildienst gebruiken
 	Looking for your mail service's own servers…	De eigen servers van je maildienst worden gezocht…
 	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Vertrouw het alleen als je maildienst bevestigt dat zijn servers deze namen hebben, of als de naam die hij opgeeft in de serverinstellingen niet werkt.
+	Checking the settings…	Instellingen controleren…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Een server antwoordde niet zoals verwacht. Controleer de instellingen, of ga toch door: MailCraft blijft proberen verbinding te maken.
+	Add anyway	Toch toevoegen
+	Save anyway	Toch opslaan

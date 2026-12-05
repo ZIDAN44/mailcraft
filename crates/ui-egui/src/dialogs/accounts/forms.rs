@@ -56,6 +56,8 @@ pub struct AccountForm {
     /// an IMAP or POP account.
     pub found_caldav: String,
     pub found_carddav: String,
+    /// Its settings checked before it's added (Connect).
+    pub check: Check,
 }
 
 /// The kind of mail server an account added here works with.
@@ -387,6 +389,9 @@ pub struct EditForm {
     /// Keep none of its mail on this computer (issue #4; not for POP).
     pub online_only: bool,
     pub error: Option<String>,
+    /// Changed servers checked before they're saved (Save), and what they were when it opened.
+    pub check: Check,
+    pub original: serde_json::Value,
 }
 
 impl EditForm {
