@@ -20,6 +20,14 @@ pub(crate) fn focus_selecting_all(ui: &egui::Ui, r: &egui::Response, text: &str,
     state.store(ui.ctx(), r.id);
 }
 
+/// Whether field `id` held an input method's composition when last drawn (kept by
+/// [`focus_selecting_all`] as it's drawn), or one is going on in this pass: Enter is the input
+/// method's then (it ends the composition), not the field's.
+pub(crate) fn input_method_composing(ui: &egui::Ui, id: egui::Id) -> bool {
+    let kept = ui.data(|d| d.get_temp::<Option<egui::text::CCursorRange>>(id.with("ime composition"))).flatten().is_some();
+    kept || ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Ime(_))))
+}
+
 /// Whether field `r` holds an input method's composition after this pass's events. A pre-edit with
 /// text starts one; a commit or an empty pre-edit ends it, as does anything else that moves the
 /// cursor off where the input method's last event left it (typing, a click), and losing the

@@ -2424,3 +2424,4 @@ count	occurrences	פעמים
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph שולח דואר בלי SMTP, ומביא גם את לוח השנה ואנשי הקשר של החשבון. החשבון מתחיל מחדש דרכו: הדואר שלו יורד מהשרת, ומה שממתין בדואר היוצא נשלח דרכו.
 	Save as Search Folder…	שמירה כתיקיית חיפוש…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	בערכת הנושא הכהה, הודעות שאתה קורא וכותב נשארות על דף בהיר, בצבעים שלהן
+	Edit subject	עריכת הנושא

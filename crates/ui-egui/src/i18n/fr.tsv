@@ -2429,3 +2429,4 @@ count	occurrences	occurrences
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph envoie le courrier sans SMTP et apporte aussi le calendrier et les contacts du compte. Le compte redémarre par son intermédiaire : son courrier est téléchargé depuis le serveur, et ce qui attend dans la Boîte d’envoi est envoyé par lui.
 	Save as Search Folder…	Enregistrer comme dossier de recherche…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	Dans le thème sombre, les messages que vous lisez et écrivez restent sur une page claire, dans leurs propres couleurs
+	Edit subject	Modifier l’objet

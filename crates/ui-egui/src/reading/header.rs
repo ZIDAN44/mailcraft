@@ -59,13 +59,63 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, p
     });
 }
 
-/// The subject (flagged: with a flag), and under it the message's categories.
+/// Where the subject being changed is kept while it's typed: the message's, in the pane or its
+/// window.
+pub(crate) fn subject_edit_id(in_window: bool, key: &MessageKey) -> egui::Id {
+    egui::Id::unique(("subject-edit", in_window, key.to_id()))
+}
+
+/// Whether message `key`'s subject box (in the pane or its window) holds the keyboard: it had it
+/// when last drawn, or asks for it. Escape is the box's then, not the window's or the search's.
+/// (egui gives up a box's keyboard to Escape before the pass that sees the key, so the box's
+/// keeping its entry only while it has the keyboard is what tells: one drawn without it is put
+/// away, [`subject_box`].)
+pub(crate) fn subject_box_holds(ctx: &egui::Context, in_window: bool, key: &MessageKey) -> bool {
+    ctx.data(|d| d.get_temp::<(String, bool)>(subject_edit_id(in_window, key)).is_some())
+}
+
+/// Whether message `o`'s subject can be changed here (issue #392).
+fn subject_editable(s: &Session, o: &Open<'_>) -> bool {
+    o.summary.is_some_and(|m| s.subject_refused_for(&o.r.key, m).is_none())
+}
+
+/// The subject made a box to type a new one in, the one it has in it, all of it selected.
+fn start_subject_edit(ctx: &egui::Context, o: &Open<'_>) {
+    ctx.data_mut(|d| d.insert_temp(subject_edit_id(o.in_window, &o.r.key), (o.p.subject.clone(), true)));
+}
+
+/// The subject (flagged: with a flag), and under it the message's categories. In a window of its
+/// own, as Outlook's, a pencil beside it makes it a box to type a new one in (issue #392); the
+/// pane's More has Edit subject.
 fn subject_line(s: &Session, t: &Tokens, ui: &mut Ui, o: &Open<'_>, acts: &mut Vec<Action>) {
-    // Subject.
-    ui.horizontal_wrapped(|ui| {
-        let subject = if o.p.subject.is_empty() { tl!("(no subject)") } else { o.p.subject.as_str() };
-        subject_heading(ui, subject, t, &subject_marks(s, subject));
-    });
+    let editable = subject_editable(s, o);
+    let editing = ui.data(|d| d.get_temp::<(String, bool)>(subject_edit_id(o.in_window, &o.r.key))).filter(|_| editable);
+    if let Some((text, focus)) = editing {
+        subject_box(ui, t, o, text, focus, acts);
+    } else {
+        ui.with_layout(crate::bidi::row_from_start(egui::Align::Min), |ui| {
+            let pencil = o.in_window && editable;
+            let pencil_w = widgets::tiny_icon_button_width(ui);
+            let beside = if pencil { pencil_w + ui.spacing().item_spacing.x } else { 0.0 };
+            let room = (ui.available_width() - beside).max(0.0);
+            ui.allocate_ui_with_layout(vec2(room, 0.0), crate::bidi::column(), |ui| {
+                ui.set_max_width(room);
+                ui.horizontal_wrapped(|ui| {
+                    let subject = if o.p.subject.is_empty() { tl!("(no subject)") } else { o.p.subject.as_str() };
+                    subject_heading(ui, subject, t, &subject_marks(s, subject));
+                });
+            });
+            if pencil {
+                // In the middle of the subject's first line (at its top, it sat above the words).
+                let line = ui.fonts_mut(|f| f.row_height(&theme::semibold(crate::sizes::SUBTITLE)));
+                ui.allocate_ui_with_layout(vec2(pencil_w, line), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    if widgets::tiny_icon_button(ui, Icon::Edit, "Edit subject", t).clicked() {
+                        start_subject_edit(ui.ctx(), o);
+                    }
+                });
+            }
+        });
+    }
     if let Some(m) = o.summary {
         let cats = s.categories_of(m);
         if !cats.is_empty() {
@@ -96,6 +146,46 @@ fn subject_line(s: &Session, t: &Tokens, ui: &mut Ui, o: &Open<'_>, acts: &mut V
                 }
             });
         }
+    }
+}
+
+/// The subject being changed: Enter or a click elsewhere keeps it (Undo puts the old one back),
+/// Escape leaves it as it was.
+fn subject_box(ui: &mut Ui, t: &Tokens, o: &Open<'_>, mut text: String, mut focus: bool, acts: &mut Vec<Action>) {
+    let id = subject_edit_id(o.in_window, &o.r.key);
+    // Asked before the box sees the key: it gives up the focus to Escape too.
+    let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+    // Enter while an input method composes ends the composition: the box mustn't take it as
+    // keeping the subject (egui's box gives up the keyboard to it whatever it's for).
+    if crate::look::fields::input_method_composing(ui, id.with("box")) {
+        ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
+    }
+    let resp = ui.add(
+        widgets::line_edit(&mut text)
+            .id(id.with("box"))
+            .hint_text(tl!("Subject"))
+            .font(theme::semibold(crate::sizes::SUBTITLE))
+            .text_color(t.text)
+            .char_limit(mime::SUBJECT_MAX)
+            .desired_width(f32::INFINITY),
+    );
+    // What a screen reader says it's for (its hint isn't said).
+    ui.ctx().accesskit_node_builder(resp.id, |n| n.set_label(tl!("Subject")));
+    let pending = focus;
+    crate::look::fields::focus_selecting_all(ui, &resp, &text, &mut focus);
+    // Without the keyboard, none asked for, and not given up now (where a click elsewhere keeps
+    // it): left behind, as the window went on to another message and back. Put away, as
+    // Escape would, so it holds neither Escape nor the window's keys.
+    let left_behind = !pending && !resp.lost_focus() && !ui.memory(|m| m.has_focus(resp.id));
+    if left_behind || (escape && (resp.has_focus() || resp.lost_focus())) {
+        ui.data_mut(|d| d.remove::<(String, bool)>(id));
+    } else if resp.lost_focus() {
+        ui.data_mut(|d| d.remove::<(String, bool)>(id));
+        if text != o.p.subject {
+            acts.push(Action::Run("mail.editSubject", json!({"key": o.r.key.to_id(), "subject": text})));
+        }
+    } else {
+        ui.data_mut(|d| d.insert_temp(id, (text, focus)));
     }
 }
 
@@ -284,6 +374,11 @@ fn message_actions(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &
         }
         if ui.button(tl!("Forward as attachment")).clicked() {
             acts.push(Action::Run("mail.forwardAsAttachment", json!({})));
+            ui.close();
+        }
+        // The subject made a box to type a new one in (issue #392).
+        if subject_editable(s, o) && ui.button(tl!("Edit subject")).clicked() {
+            start_subject_edit(ui.ctx(), o);
             ui.close();
         }
         if ui.button(tl!("View message source")).clicked() {

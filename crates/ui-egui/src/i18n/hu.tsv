@@ -2429,3 +2429,4 @@ count	occurrences	előfordulás
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	A Microsoft Graph SMTP nélkül küldi a leveleket, és a fiók naptárát és névjegyeit is elhozza. A fiók rajta keresztül indul újra: a levelei letöltődnek a kiszolgálóról, és ami a Kimenő üzenetek mappában vár, rajta keresztül megy el.
 	Save as Search Folder…	Mentés keresési mappaként…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	A sötét témában az olvasott és írt üzenetek világos lapon maradnak, a saját színeikben
+	Edit subject	Tárgy szerkesztése

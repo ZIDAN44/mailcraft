@@ -189,7 +189,7 @@ impl MailApp {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.ui.title_shown = title;
         }
-        step_keys(ui, &self.session, key, acts);
+        window_keys(ui, &self.session, key, acts);
         egui::Panel::top("message-page-bar")
             .frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(8, 6)).stroke(egui::Stroke::new(1.0, t.border)))
             .show(ui, |ui| window_toolbar(ui, &self.session, &self.ui, key, acts));
@@ -209,6 +209,16 @@ impl MailApp {
                 if self.services.open_message_window(&key.to_id()) {
                     self.session.close_window(&key);
                 }
+            }
+        }
+        // A message the server replaced by a copy (its subject changed, issue #392): its window
+        // stays the same window, as a window gone on to another message does.
+        for (from, to) in self.session.take_replaced() {
+            if let Some(id) = self.ui.window_of.remove(&from.to_id()).or_else(|| {
+                let own = egui::ViewportId::from_hash_of(("message-window", from.to_id()));
+                self.ui.message_windows_shown.contains(&own).then_some(own)
+            }) {
+                self.ui.window_of.insert(to.to_id(), id);
             }
         }
         let shown: Vec<(MessageKey, String)> = self.session.windows.iter().map(|w| (w.key.clone(), message_title(w))).collect();
@@ -256,13 +266,15 @@ impl MailApp {
         let id = message_viewport(&self.ui.window_of, key);
         let t = self.ui.tokens;
         let (session, st) = (&mut self.session, &mut self.ui);
-        step_keys(ui, session, key, acts);
+        window_keys(ui, session, key, acts);
         // Reading here is the user being back, as much as in the main window.
         st.compact.note_input(ui);
         raise_once(ui.ctx(), id);
         track_place(&mut st.places, "message", ui);
         let mut mine: Vec<Action> = Vec::new();
-        let closing = ui.input(|i| i.viewport().close_requested() || i.key_pressed(Key::Escape));
+        // Escape in the subject being changed leaves the subject as it was, not the window.
+        let typing = crate::reading::subject_box_holds(ui.ctx(), true, key);
+        let closing = ui.input(|i| i.viewport().close_requested() || (i.key_pressed(Key::Escape) && !typing));
         egui::Panel::top(egui::Id::unique(("message-window-bar", key.to_id())))
             .frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(8, 6)).stroke(egui::Stroke::new(1.0, t.border)))
             .show(ui, |ui| window_toolbar(ui, session, st, key, &mut mine));
@@ -321,11 +333,21 @@ impl MailApp {
     }
 }
 
-/// Ctrl+. and Ctrl+, in a message's window: the next message in the list, or the one before
-/// (issue #391), as Outlook's message window has them. With none there (the list's end, an opened
-/// file's window), nothing happens, as its arrow is dimmed.
-fn step_keys(ui: &Ui, s: &Session, key: &MessageKey, acts: &mut Vec<Action>) {
+/// The keys of a message's window. Ctrl+. and Ctrl+,: the next message in the list, or the one
+/// before (issue #391), as Outlook's message window has them; with none there (the list's end, an
+/// opened file's window), nothing happens, as its arrow is dimmed. Ctrl+Z: Undo.
+fn window_keys(ui: &Ui, s: &Session, key: &MessageKey, acts: &mut Vec<Action>) {
     let command = egui::Modifiers::COMMAND;
+    // Ctrl+Z (Cmd+Z) undoes here as in the main window (a subject changed here, issue #392); in
+    // a text box it's the box's.
+    if !ui.ctx().text_edit_focused() && !s.undo.is_empty() && ui.input_mut(|i| i.consume_key(command, Key::Z)) {
+        acts.push(Action::Run("edit.undo", json!({})));
+    }
+    // In a text box (the subject being changed) they're the box's: the window stayed on the
+    // message, the box left behind.
+    if ui.ctx().text_edit_focused() {
+        return;
+    }
     let (next, previous) = ui.input_mut(|i| (i.consume_key(command, Key::Period), i.consume_key(command, Key::Comma)));
     let by = if next {
         1

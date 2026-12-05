@@ -18,6 +18,9 @@ pub(crate) mod body;
 mod compose;
 mod frame_lru;
 mod header;
+pub(crate) use header::subject_box_holds;
+#[cfg(test)]
+pub(crate) use header::subject_edit_id;
 mod invite;
 use invite::invite_card;
 #[cfg(test)]

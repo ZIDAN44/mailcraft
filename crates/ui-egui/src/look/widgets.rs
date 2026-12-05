@@ -517,11 +517,16 @@ pub fn bar_icon_button(ui: &mut Ui, icon: Icon, tip: &str, t: &Tokens) -> Respon
     resp.on_hover_text(tl!(tip))
 }
 
+/// How wide a [`tiny_icon_button`] is here (on the classic ribbon, narrower).
+pub fn tiny_icon_button_width(ui: &Ui) -> f32 {
+    if classic(ui) { 18.0 } else { 22.0 }
+}
+
 /// A small icon button inside panes.
 pub fn tiny_icon_button(ui: &mut Ui, icon: Icon, tip: &str, t: &Tokens) -> Response {
     // On the classic ribbon, a button's drop-down arrow is as tall as the button, beside it.
     if classic(ui) {
-        let (rect, resp) = ui.allocate_exact_size(vec2(18.0, CLASSIC_BUTTON_H), Sense::click());
+        let (rect, resp) = ui.allocate_exact_size(vec2(tiny_icon_button_width(ui), CLASSIC_BUTTON_H), Sense::click());
         named(ui, &resp, tl!(tip), true, None);
         reached(ui, rect);
         hover_fill(ui, &resp, rect, t, true);
@@ -529,7 +534,8 @@ pub fn tiny_icon_button(ui: &mut Ui, icon: Icon, tip: &str, t: &Tokens) -> Respo
         icons::paint(ui.painter(), ir, icon, if resp.hovered() { t.text } else { t.dim });
         return resp.on_hover_text(tl!(tip));
     }
-    let (rect, resp) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::click());
+    let side = tiny_icon_button_width(ui);
+    let (rect, resp) = ui.allocate_exact_size(vec2(side, side), Sense::click());
     named(ui, &resp, tl!(tip), true, None);
     if resp.hovered() {
         ui.painter().rect_filled(rect, 4.0, t.hover);
