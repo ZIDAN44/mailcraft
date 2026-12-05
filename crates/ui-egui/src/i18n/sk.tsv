@@ -2439,3 +2439,6 @@ count	occurrences	opakovaní
 	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Server neodpovedal podľa očakávania. Skontrolujte nastavenia alebo aj tak pokračujte: MailCraft sa bude ďalej pokúšať pripojiť.
 	Add anyway	Aj tak pridať
 	Save anyway	Aj tak uložiť
+	Mail can't be sent	Poštu nemožno odoslať
+	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft neprijíma poštu na odoslanie z tohto konta cez SMTP: organizácia to vypla
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph odosiela poštu bez SMTP a prináša aj kalendár a kontakty konta. Konto cez neho začne odznova: pošta sa stiahne zo servera a to, čo čaká v priečinku Pošta na odoslanie, sa cez neho odošle.

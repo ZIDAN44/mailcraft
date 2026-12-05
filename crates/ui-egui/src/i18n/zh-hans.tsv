@@ -2430,3 +2430,6 @@ count	occurrences	次
 	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	某个服务器没有按预期应答。请检查设置，或仍然继续：MailCraft 会继续尝试连接。
 	Add anyway	仍然添加
 	Save anyway	仍然保存
+	Mail can't be sent	无法发送邮件
+	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft 不接受通过 SMTP 从此帐户发送邮件：其组织已关闭此功能
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph 无需 SMTP 即可发送邮件，还会带来此帐户的日历和联系人。帐户将通过它重新开始：邮件从服务器下载，发件箱中等待的邮件通过它发送。

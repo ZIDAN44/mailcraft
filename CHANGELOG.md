@@ -15,6 +15,7 @@ on GitHub.
 ### Fixed
 
 - Adding an account, or saving changed servers, where a server's certificate is made out to its mail service's names (a domain's own `imap.` name, #402): the window looks for the mail service's own servers first and offers **Use your mail service's server**, checked as usual with nothing to trust, as the main window does. Trusting that certificate is offered only where none is found.
+- Mail from a Microsoft account whose organisation has turned off sending over SMTP ("SmtpClientAuthentication is disabled", #403) is said to be so, and MailCraft offers **Use Microsoft Graph**, which sends without SMTP, as it does where IMAP is closed. Moving an account to Microsoft Graph keeps the mail waiting in its Outbox, which went before, and sends it through Graph.
 
 ## 0.45.0 - 2026-12-05
 

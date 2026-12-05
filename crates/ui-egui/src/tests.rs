@@ -523,6 +523,13 @@ pub(crate) fn tour() {
                 account: "sample".into(),
                 email: "zoe@hotmail.com".into(),
                 error: format!("{}. Turn on IMAP on Outlook.com.", mailcraft_engine::model::MICROSOFT_IMAP_CLOSED),
+                sending: false,
+            },
+            Dialog::MailboxClosed {
+                account: "sample".into(),
+                email: "zoe@studio.example".into(),
+                error: mailcraft_engine::model::MICROSOFT_SMTP_CLOSED.into(),
+                sending: true,
             },
             Dialog::TrustCertificate {
                 account: "sample".into(),

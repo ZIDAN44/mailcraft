@@ -2424,3 +2424,6 @@ count	occurrences	회
 	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	서버가 예상대로 응답하지 않았습니다. 설정을 확인하거나 그대로 계속하세요. MailCraft가 계속 연결을 시도합니다.
 	Add anyway	그래도 추가
 	Save anyway	그래도 저장
+	Mail can't be sent	메일을 보낼 수 없습니다
+	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft가 이 계정에서 SMTP로 보내는 메일을 받지 않습니다. 조직에서 이 기능을 껐습니다
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph는 SMTP 없이 메일을 보내며 계정의 일정과 연락처도 가져옵니다. 계정은 Graph를 통해 다시 시작됩니다. 메일은 서버에서 내려받고, 보낼 편지함에서 기다리는 메일은 Graph를 통해 보내집니다.

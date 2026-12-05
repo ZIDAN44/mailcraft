@@ -12,15 +12,29 @@ use crate::*;
 /// the audit's shots had (`d00` to `d53`).
 pub fn dialog(a: &mut MailApp, i: usize) -> Option<Dialog> {
     let all = all(a);
-    match i.checked_sub(all.len()) {
-        Some(k) => checked(a, k),
-        None => all.into_iter().nth(i).flatten(),
+    let Some(k) = i.checked_sub(all.len()) else { return all.into_iter().nth(i).flatten() };
+    match k.checked_sub(CHECKED) {
+        Some(j) => later().into_iter().nth(j),
+        None => checked(a, k),
     }
 }
 
 /// How many there are.
 pub fn count(a: &mut MailApp) -> usize {
-    all(a).len() + CHECKED
+    all(a).len() + CHECKED + later().len()
+}
+
+/// Those added after the checked ones, so the numbers before them stay.
+fn later() -> Vec<Dialog> {
+    vec![
+        // Sending over SMTP turned off by the organisation (issue #403).
+        Dialog::MailboxClosed {
+            account: "sample".into(),
+            email: "riley@studio.example".into(),
+            error: mailcraft_engine::model::MICROSOFT_SMTP_CLOSED.into(),
+            sending: true,
+        },
+    ]
 }
 
 /// How many [`checked`] has: the last on the list.
@@ -205,6 +219,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
             account: "sample".into(),
             email: "zoe@hotmail.com".into(),
             error: format!("{}. Turn on IMAP on Outlook.com.", mailcraft_engine::model::MICROSOFT_IMAP_CLOSED),
+            sending: false,
         }),
         Some(Dialog::TrustCertificate {
             account: "sample".into(),

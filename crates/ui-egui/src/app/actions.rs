@@ -232,6 +232,15 @@ impl MailApp {
             let (account, shown) = self.session.ask_certificate.remove(0);
             self.ui.dialog = Some(Dialog::TrustCertificate { account, shown: Box::new(shown) });
         }
+        // Mail the organisation won't let go over SMTP: Microsoft Graph offered, the same way
+        // (issue #403).
+        if self.ui.dialog.is_none() && self.ui.backstage.is_none() && !self.session.ask_graph.is_empty() {
+            let id = self.session.ask_graph.remove(0);
+            if let Some(email) = self.session.account(&id).map(|a| a.config.email.clone()) {
+                let error = mailcraft_engine::model::MICROSOFT_SMTP_CLOSED.to_string();
+                self.ui.dialog = Some(Dialog::MailboxClosed { account: id, email, error, sending: true });
+            }
+        }
         // AutoArchive is due and asks first (issue #180), when nothing else is open.
         if self.ui.dialog.is_none() && self.ui.backstage.is_none() && self.session.take_auto_archive_ask() {
             self.ui.dialog = Some(Dialog::AutoArchiveDue);
@@ -618,7 +627,7 @@ impl MailApp {
             }
             // Microsoft took the sign-in but won't open the mailbox: say why, and what helps.
             SyncStatus::Error { error, kind: FailureKind::MicrosoftImapClosed } => {
-                self.ui.dialog = Some(Dialog::MailboxClosed { account: id.to_string(), email: config.email.clone(), error });
+                self.ui.dialog = Some(Dialog::MailboxClosed { account: id.to_string(), email: config.email.clone(), error, sending: false });
                 return;
             }
             _ => {}

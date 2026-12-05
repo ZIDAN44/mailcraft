@@ -2420,3 +2420,6 @@ count	occurrences	keer
 	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Een server antwoordde niet zoals verwacht. Controleer de instellingen, of ga toch door: MailCraft blijft proberen verbinding te maken.
 	Add anyway	Toch toevoegen
 	Save anyway	Toch opslaan
+	Mail can't be sent	E-mail kan niet worden verzonden
+	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft neemt geen e-mail aan om via SMTP vanaf dit account te verzenden: de organisatie heeft dat uitgeschakeld
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph verzendt e-mail zonder SMTP en brengt ook de agenda en contactpersonen van het account mee. Het account begint er opnieuw mee: de e-mail wordt van de server gedownload en wat in het Postvak UIT wacht, wordt erlangs verzonden.

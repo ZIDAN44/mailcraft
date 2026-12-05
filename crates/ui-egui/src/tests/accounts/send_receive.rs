@@ -179,3 +179,31 @@ fn the_window_goes_a_few_seconds_after_all_is_done() {
     frames(&mut a, 400);
     assert!(shown(&mut a), "kept on why it failed");
 }
+
+/// Issue #403: mail refused because the organisation turned off sending over SMTP has the window
+/// ask, once nothing else is open, whether to use Microsoft Graph, which sends without it; Use
+/// Microsoft Graph moves the account there.
+#[test]
+fn sending_turned_off_offers_microsoft_graph() {
+    let (mut a, _) = app("smtp-closed");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.session.oauth_available = vec!["microsoft".into()];
+    a.act(crate::Action::Submit("account.add", json!({"email": "ann@studio.example", "oauth": "microsoft"})));
+    let id = a.session.accounts.iter().find(|x| x.config.email == "ann@studio.example").map(|x| x.config.id.clone()).unwrap();
+    a.ui.dialog = None;
+    let error = format!("{} (535 5.7.139 SmtpClientAuthentication is disabled for the Tenant.)", mailcraft_engine::model::MICROSOFT_SMTP_CLOSED);
+    a.session.apply(MailEvent::SendFailed { account: id.clone(), id: 1, error });
+    a.announce(&ctx);
+    assert!(matches!(&a.ui.dialog, Some(Dialog::MailboxClosed { account, sending: true, .. }) if *account == id), "asked");
+    a.session.prefs.animations = false;
+    for _ in 0..4 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let texts = drawn_strings(&ctx, &mut a, SIZE);
+    assert!(texts.iter().any(|t| t == "Mail can't be sent"), "{texts:?}");
+    assert!(!texts.iter().any(|t| t.contains("Turned IMAP on")), "{texts:?}");
+    click_named(&ctx, &mut a, "Use Microsoft Graph");
+    let moved = a.session.accounts.iter().find(|x| x.config.email == "ann@studio.example").map(|x| x.config.graph.is_some());
+    assert_eq!(moved, Some(true), "it goes through Microsoft Graph");
+}

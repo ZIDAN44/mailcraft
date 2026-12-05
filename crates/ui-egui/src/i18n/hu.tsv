@@ -2425,3 +2425,6 @@ count	occurrences	előfordulás
 	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Egy kiszolgáló nem a várt módon válaszolt. Ellenőrizze a beállításokat, vagy folytassa mégis: a MailCraft tovább próbál kapcsolódni.
 	Add anyway	Hozzáadás mégis
 	Save anyway	Mentés mégis
+	Mail can't be sent	A levél nem küldhető el
+	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	A Microsoft nem fogad el küldendő levelet ebből a fiókból SMTP-n keresztül: a szervezete kikapcsolta ezt
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	A Microsoft Graph SMTP nélkül küldi a leveleket, és a fiók naptárát és névjegyeit is elhozza. A fiók rajta keresztül indul újra: a levelei letöltődnek a kiszolgálóról, és ami a Kimenő üzenetek mappában vár, rajta keresztül megy el.

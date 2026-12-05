@@ -2438,3 +2438,6 @@ count	occurrences	повторений
 	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Сервер ответил не так, как ожидалось. Проверьте параметры или продолжите всё равно: MailCraft будет и дальше пытаться подключиться.
 	Add anyway	Всё равно добавить
 	Save anyway	Всё равно сохранить
+	Mail can't be sent	Не удаётся отправить почту
+	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft не принимает почту для отправки с этой учётной записи по SMTP: организация это отключила
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph отправляет почту без SMTP и также подключает календарь и контакты учётной записи. Учётная запись начинается заново через него: почта загружается с сервера, а то, что ждёт в папке «Исходящие», отправляется через него.

@@ -95,25 +95,25 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
-        Dialog::MailboxClosed { account, email, error } => {
+        Dialog::MailboxClosed { account, email, error, sending } => {
             ui.set_width(crate::sizes::DIALOG_M);
-            title(ui, t, "The mailbox won't open");
+            title(ui, t, if *sending { "Mail can't be sent" } else { "The mailbox won't open" });
             ui.label(RichText::new(email.as_str()).strong());
             ui.add_space(4.0);
             ui.add(egui::Label::new(RichText::new(tl!(error.as_str())).color(t.dim)).wrap());
             ui.add_space(8.0);
-            ui.add(
-                egui::Label::new(
-                    RichText::new(tl!(
-                        "Microsoft Graph reaches the mailbox without IMAP, and brings its calendar and contacts too. The account starts again through it: its mail comes down from the server."
-                    ))
-                    .color(t.faint)
-                    .small(),
+            let graph = if *sending {
+                tl!(
+                    "Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it."
                 )
-                .wrap(),
-            );
+            } else {
+                tl!(
+                    "Microsoft Graph reaches the mailbox without IMAP, and brings its calendar and contacts too. The account starts again through it: its mail comes down from the server."
+                )
+            };
+            ui.add(egui::Label::new(RichText::new(graph).color(t.faint).small()).wrap());
             ui.add_space(4.0);
-            if ui.link(RichText::new(tl!("Turned IMAP on, or picked another account in the browser? Sign in again")).small()).clicked() {
+            if !*sending && ui.link(RichText::new(tl!("Turned IMAP on, or picked another account in the browser? Sign in again")).small()).clicked() {
                 acts.push(Action::Run("account.signIn", json!({"account": account})));
                 return false;
             }

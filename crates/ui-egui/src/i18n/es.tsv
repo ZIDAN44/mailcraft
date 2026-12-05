@@ -2425,3 +2425,6 @@ count	occurrences	repeticiones
 	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Un servidor no respondió como se esperaba. Revise la configuración o continúe de todos modos: MailCraft seguirá intentando conectarse.
 	Add anyway	Agregar de todos modos
 	Save anyway	Guardar de todos modos
+	Mail can't be sent	No se puede enviar el correo
+	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft no acepta correo para enviar desde esta cuenta por SMTP: su organización lo ha desactivado
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph envía correo sin SMTP y también trae el calendario y los contactos de la cuenta. La cuenta empieza de nuevo a través de él: su correo se descarga del servidor y lo que espera en la Bandeja de salida se envía a través de él.

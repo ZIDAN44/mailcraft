@@ -148,6 +148,9 @@ pub enum Dialog {
         account: String,
         email: String,
         error: String,
+        /// It's sending that's closed: the organisation turned off sending over SMTP (issue
+        /// #403), not IMAP.
+        sending: bool,
     },
     /// A mail server showed a certificate no authority vouches for (issues #77 and #105): whether
     /// to trust that one for the account.

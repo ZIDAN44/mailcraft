@@ -2424,3 +2424,6 @@ count	occurrences	apariții
 	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Un server nu a răspuns cum era de așteptat. Verificați setările sau continuați oricum: MailCraft încearcă în continuare să se conecteze.
 	Add anyway	Adăugați oricum
 	Save anyway	Salvați oricum
+	Mail can't be sent	E-mailul nu poate fi trimis
+	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft nu acceptă e-mailuri de trimis din acest cont prin SMTP: organizația a dezactivat acest lucru
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph trimite e-mailuri fără SMTP și aduce și calendarul și contactele contului. Contul pornește din nou prin el: e-mailurile sunt descărcate de pe server, iar ce așteaptă în Outbox este trimis prin el.
