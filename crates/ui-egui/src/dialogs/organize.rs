@@ -122,9 +122,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                             .account
                             .as_deref()
                             .and_then(|a| s.folder(a, &f.target))
-                            .map(|x| {
-                                format!("{} ({})", crate::i18n::folder(x), s.account(&x.account).map(|a| a.config.email.as_str()).unwrap_or_default())
-                            })
+                            .map(|x| format!("{} ({})", crate::i18n::folder(x), s.account(&x.account).map(|a| a.mailbox_name()).unwrap_or_default()))
                             .unwrap_or_else(|| tl!("Choose…").into());
                         // A rule on a server moves mail to that mailbox's folders alone.
                         let server = f.server.as_ref().map(|x| x.account.clone());
@@ -135,7 +133,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                                 .selected_text(shown)
                                 .show_ui(ui, |ui| {
                                     for a in &accounts {
-                                        ui.label(RichText::new(&a.config.email).small().color(t.faint));
+                                        ui.label(RichText::new(a.mailbox_name()).small().color(t.faint));
                                         for x in a.folders.iter().filter(|x| x.selectable) {
                                             let on = f.account.as_deref() == Some(a.config.id.as_str()) && f.target == x.path;
                                             if ui.selectable_label(on, format!("{}{}", "    ".repeat(x.depth()), crate::i18n::folder(x))).clicked() {

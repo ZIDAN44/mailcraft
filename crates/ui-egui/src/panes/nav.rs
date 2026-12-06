@@ -214,7 +214,8 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
             let chev = m.rect(egui::Rect::from_min_size(egui::pos2(rect.min.x + 6.0, rect.center().y - 6.0), vec2(12.0, 12.0)));
             icons::paint(ui.painter(), chev, if open { Icon::ChevronDown } else { m.closed() }, t.dim);
             ui.painter().circle_filled(m.pos(egui::pos2(rect.min.x + 26.0, rect.center().y)), 4.0, theme::account_color(a.config.color));
-            let label = if a.is_local() && !a.is_data_file() { tf!("{email} (sample)", email = a.config.email) } else { a.config.email.clone() };
+            let label =
+                if a.is_local() && !a.is_data_file() { tf!("{email} (sample)", email = a.config.email) } else { a.mailbox_name().to_string() };
             // Updating: a ring at the row's end, how far Send / Receive has come when it says (the
             // Activity panel has the rest), and its words for a screen reader too.
             // Shown once it has lasted, a moment after it's done, and faded in and out, as the

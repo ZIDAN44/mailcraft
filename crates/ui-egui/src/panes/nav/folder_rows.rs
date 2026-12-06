@@ -54,7 +54,7 @@ pub(super) fn folder_row(
     let name = match s.account(&f.account) {
         _ if favorite && let Some(top) = shared_top => format!("{} · {top}", crate::i18n::folder(f)),
         Some(a) if favorite && several_mailboxes(s) => {
-            format!("{} · {}", crate::i18n::folder(f), a.config.email.split('@').next().unwrap_or_default())
+            format!("{} · {}", crate::i18n::folder(f), a.mailbox_name().split('@').next().unwrap_or_default())
         }
         _ => crate::i18n::folder(f),
     };

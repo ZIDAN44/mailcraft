@@ -129,6 +129,14 @@ impl AccountState {
             && (!addr::is_valid_email(&self.config.email)
                 || mailcraft_model::job::DataFileKind::of(&self.config.email) != mailcraft_model::job::DataFileKind::Unknown)
     }
+
+    /// What the folder pane, Favorites and the folder pickers call this mailbox: an account's
+    /// address, a data file's name without its file's extension ("Local Folders" for `Local
+    /// Folders.mailcraft`), as Outlook names a data file (discussion #407).
+    pub fn mailbox_name(&self) -> &str {
+        let name = self.config.name.trim();
+        if self.is_data_file() && !name.is_empty() { name } else { &self.config.email }
+    }
 }
 
 /// What the message list shows.

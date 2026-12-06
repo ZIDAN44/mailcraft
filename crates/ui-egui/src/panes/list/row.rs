@@ -677,9 +677,9 @@ fn cut_middle(name: &str, most: usize) -> String {
 /// An account as a row of All Inboxes names it: its address up to the @, as Favorites names
 /// it, unless another account's starts the same, when it's the whole address.
 fn account_short(s: &Session, id: &str) -> Option<String> {
-    let email = &s.account(id)?.config.email;
+    let email = s.account(id)?.mailbox_name();
     let local = |e: &str| e.split('@').next().unwrap_or_default().to_lowercase();
     let mine = local(email);
-    let shared = s.accounts.iter().any(|a| a.config.id != id && !a.config.is_calendar_only() && local(&a.config.email) == mine);
-    Some(if shared || mine.is_empty() { email.clone() } else { email.split('@').next().unwrap_or_default().to_string() })
+    let shared = s.accounts.iter().any(|a| a.config.id != id && !a.config.is_calendar_only() && local(a.mailbox_name()) == mine);
+    Some(if shared || mine.is_empty() { email.to_string() } else { email.split('@').next().unwrap_or_default().to_string() })
 }

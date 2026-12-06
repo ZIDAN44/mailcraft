@@ -65,7 +65,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                         of = f.account.as_str();
                         // By its address, as the folder list names it: the name on its mail
                         // is the user's own, the same for each of their accounts.
-                        let name = s.account(of).map(|a| a.config.email.clone()).unwrap_or_default();
+                        let name = s.account(of).map(|a| a.mailbox_name().to_string()).unwrap_or_default();
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
                             ui.add_space(8.0);
@@ -102,7 +102,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             title(ui, t, if rename.is_some() { "Rename folder" } else { "New folder" });
             if rename.is_none() {
                 let place = parent.as_deref().and_then(|p| s.folder(account, p)).map(Folder::display_name);
-                let who = s.account(account).map(|a| a.config.email.clone()).unwrap_or_default();
+                let who = s.account(account).map(|a| a.mailbox_name().to_string()).unwrap_or_default();
                 let text = match place {
                     Some(p) => tf!("Inside {folder} ({account})", folder = p, account = who),
                     None => tf!("At the top of {account}", account = who),
@@ -151,7 +151,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 // The top level, by the account's address as the folder pane names it (it was
                 // "(Top level)" in italics).
                 if needle.is_empty() {
-                    let top = folder_row(ui, t, Icon::Folder, &acc.config.email, 0, *chosen == Some(None));
+                    let top = folder_row(ui, t, Icon::Folder, acc.mailbox_name(), 0, *chosen == Some(None));
                     if top.clicked() {
                         *chosen = Some(None);
                     }
