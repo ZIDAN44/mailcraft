@@ -346,6 +346,8 @@ impl Worker {
             for (from, to) in &self.replaced {
                 op.rekey(from, to);
             }
+            // A draft leaving Drafts: its earlier copies still there go once it's made.
+            let left = self.copies_left(&op);
             // A message given a new key on the server by the change (its subject changed).
             let mut replaced: Option<(MessageKey, MessageKey)> = None;
             let r = match (self.conn.as_mut(), &op) {
@@ -383,6 +385,7 @@ impl Worker {
                 }
                 Ok(()) => {
                     retried = false;
+                    self.remove_left(&left);
                     match &op {
                         Op::Move { to, .. } => destinations.push(to.clone()),
                         Op::RenameFolder { to, .. } => {
