@@ -1,10 +1,10 @@
 //! UI tests: an item opened (an event, a task, a contact, a person) in a window of its own
-//! (issue #370), moved and sized as a message's is, the main window waiting behind it.
+//! (issue #370), moved and sized as a message's is, the main window at work beside it.
 
 use super::own_passes::{desktop, main_pass};
 use super::*;
-use crate::SharedApp;
 use crate::app::item_viewport;
+use crate::{Action, SharedApp};
 
 /// A pass of the item window `id` by itself, `size` big, given `events` and what the system says
 /// of the window (`info`): what it put out.
@@ -145,7 +145,7 @@ fn nothing_of_an_items_form_is_cut_at_its_windows_least_width() {
 fn an_event_is_saved_from_its_window() {
     let (app, ctx, out) = opened("item-window-save", |a| Dialog::new_event(&a.session, None));
     let id = item_viewport("event");
-    if let Some(Dialog::Event(f)) = MailApp::lock(&app).ui.dialog.as_mut() {
+    if let Some(Dialog::Event(f)) = MailApp::lock(&app).ui.item.as_mut() {
         f.summary = "Planning".into();
     }
     let size = egui::vec2(640.0, 720.0);
@@ -156,7 +156,7 @@ fn an_event_is_saved_from_its_window() {
     }
     let a = MailApp::lock(&app);
     assert!(a.session.pim.values().flat_map(|p| p.events.iter()).any(|e| e.event.summary == "Planning"), "the event is saved");
-    assert!(a.ui.dialog.is_none(), "and its form put away");
+    assert!(a.ui.item.is_none() && a.ui.dialog.is_none(), "and its form put away");
     drop(a);
     assert!(!main_pass(&ctx, &app).viewport_output.contains_key(&id), "its window goes");
 }
@@ -171,14 +171,14 @@ fn an_items_window_closes_as_its_form_is_put_away() {
         let id = item_viewport("task");
         item_pass(&ctx, &out, id, egui::vec2(640.0, 720.0), vec![], egui::ViewportInfo::default());
         item_pass(&ctx, &out, id, egui::vec2(640.0, 720.0), events, info);
-        assert!(MailApp::lock(&app).ui.dialog.is_none(), "closed by its {how}: the form is put away");
+        assert!(MailApp::lock(&app).ui.item.is_none(), "closed by its {how}: the form is put away");
         let after = main_pass(&ctx, &app);
         assert!(!after.viewport_output.contains_key(&id), "and its window goes ({how})");
     }
 }
 
-/// Esc in the main window, which waits behind the form's window, doesn't put away what's being
-/// filled in there.
+/// Esc in the main window, at work beside the form's window, doesn't put away what's being filled
+/// in there.
 #[test]
 fn esc_in_the_main_window_leaves_an_items_window_open() {
     let (app, ctx, _) = opened("item-window-main-esc", |a| Dialog::new_event(&a.session, None));
@@ -195,15 +195,16 @@ fn esc_in_the_main_window_leaves_an_items_window_open() {
         });
         out.textures_delta.clear();
     }
-    assert!(matches!(MailApp::lock(&app).ui.dialog, Some(Dialog::Event(_))), "the event is still being filled in");
+    assert!(matches!(MailApp::lock(&app).ui.item, Some(Dialog::Event(_))), "the event is still being filled in");
 }
 
-/// The main window waits behind the form's window, as behind a dialog: a click there does
-/// nothing in it and brings the form's window forward.
+/// The comment on issue #370: the main window waited behind the form's window, as behind a dialog,
+/// and nothing read there (an address, a name) could be copied into the form. It's at work beside
+/// it: a click there selects a message, and the form stays open as it was; a dialog opened there
+/// doesn't put it away.
 #[test]
-fn a_click_in_the_main_window_brings_an_items_window_forward() {
+fn the_main_window_is_at_work_beside_an_items_window() {
     let click = |app: &SharedApp, ctx: &egui::Context, at: egui::Pos2| {
-        let mut last = None;
         for events in [
             vec![Event::PointerMoved(at)],
             vec![Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE }],
@@ -214,32 +215,169 @@ fn a_click_in_the_main_window_brings_an_items_window_forward() {
             let mut a = MailApp::lock(app);
             let mut out = ctx.run_ui(input, |ui| a.ui(ui));
             out.textures_delta.clear();
-            last = Some(out);
         }
-        last.expect("a pass")
     };
-    let (app, ctx, _) = opened("item-window-unwaited", |a| {
+    let (app, ctx, _) = opened("item-window-beside", |a| {
         a.session.selection.clear();
         Dialog::new_contact()
     });
-    MailApp::lock(&app).ui.dialog = None;
-    // The list's second row, where a click selects a message with nothing open.
+    if let Some(Dialog::Contact(f)) = MailApp::lock(&app).ui.item.as_mut() {
+        f.name = "Ana Silva".into();
+    }
+    // The list's second row, where a click selects a message.
     ctx.enable_accesskit();
     let rows: Vec<egui::Rect> =
         named_in(&main_pass(&ctx, &app)).into_iter().filter(|n| n.role == egui::accesskit::Role::ListItem).filter_map(|n| n.rect).collect();
     let at = rows.get(1).map(egui::Rect::center).expect("the list's rows");
     click(&app, &ctx, at);
-    assert!(!MailApp::lock(&app).session.selection.is_empty(), "with no form open, the click there selects a message");
-    let (app, ctx, _) = opened("item-window-wait", |a| {
-        a.session.selection.clear();
-        Dialog::new_contact()
+    {
+        let a = MailApp::lock(&app);
+        assert!(!a.session.selection.is_empty(), "the click selects a message in the main window");
+        assert!(matches!(&a.ui.item, Some(Dialog::Contact(f)) if f.name == "Ana Silva"), "and the contact is still being filled in");
+    }
+    // A dialog of the main window's own opens over it, and the contact stays.
+    MailApp::lock(&app).act(Action::Dialog(Dialog::move_to()));
+    let out = main_pass(&ctx, &app);
+    let a = MailApp::lock(&app);
+    assert!(matches!(a.ui.dialog, Some(Dialog::MoveTo { .. })), "Move to is open in the main window");
+    assert!(matches!(&a.ui.item, Some(Dialog::Contact(f)) if f.name == "Ana Silva"), "beside the contact");
+    assert!(out.viewport_output.contains_key(&item_viewport("contact")), "whose window stays");
+    drop(a);
+    // What the contact asks for in a dialog doesn't put Move to away: it's said to finish it first.
+    MailApp::lock(&app).act(Action::ForItem(Box::new(Action::Dialog(Dialog::copy_to()))));
+    {
+        let a = MailApp::lock(&app);
+        assert!(matches!(a.ui.dialog, Some(Dialog::MoveTo { copy: false, .. })), "Move to stays as it was");
+        assert!(matches!(&a.ui.item, Some(Dialog::Contact(f)) if f.name == "Ana Silva"), "and so does the contact");
+        assert!(a.session.notices.iter().any(|n| n.text.contains("dialog open in the main window")), "and it's said why");
+    }
+    // Move to open for a message being written shows in that message's window: said so.
+    MailApp::lock(&app).ui.dialog_for = Some(7);
+    MailApp::lock(&app).act(Action::ForItem(Box::new(Action::Dialog(Dialog::copy_to()))));
+    assert!(MailApp::lock(&app).session.notices.last().is_some_and(|n| n.text.contains("window of the message you're writing")));
+    MailApp::lock(&app).ui.dialog_for = None;
+    // A Save the contact's window asks for that's refused is said there, not on Move to.
+    MailApp::lock(&app).act(Action::ForItem(Box::new(Action::Submit("contact.create", json!({})))));
+    let a = MailApp::lock(&app);
+    assert!(matches!(&a.ui.item, Some(Dialog::Contact(f)) if f.error.is_some()), "said on the contact's form");
+    assert!(matches!(a.ui.dialog, Some(Dialog::MoveTo { .. })), "Move to is left alone");
+}
+
+/// An item changed or deleted in the main window while its form is open in its window: Save says
+/// so, rather than put back the time it was dragged from, or make the deleted one again; Save
+/// again keeps what the form has.
+#[test]
+fn saving_an_item_changed_meanwhile_says_so() {
+    let event = |a: &mut MailApp, summary: &str| {
+        let day = mailcraft_engine::model::dates::day_string(a.session.cal_days().0);
+        let made = a.session.run("event.create", &json!({"summary": summary, "start": format!("{day}T10:00"), "end": format!("{day}T10:30")}));
+        made.unwrap()["uid"].as_str().unwrap().to_string()
+    };
+    let start = |a: &MailApp, uid: &str| a.session.find_event(uid).map(|(_, e)| e.event.start);
+    let save = |app: &SharedApp| {
+        let p = match &MailApp::lock(app).ui.item {
+            Some(Dialog::Event(f)) => f.params(),
+            _ => panic!("the event isn't open in its window"),
+        };
+        MailApp::lock(app).act(Action::ForItem(Box::new(Action::Submit("event.update", p))));
+    };
+    let error = |app: &SharedApp| match &MailApp::lock(app).ui.item {
+        Some(Dialog::Event(f)) => f.error.clone().unwrap_or_default(),
+        _ => String::new(),
+    };
+    let (app, _ctx, _) = opened("item-window-changed", |a| {
+        let uid = event(a, "Review");
+        Dialog::open_event(&a.session, &uid, 0).unwrap()
     });
-    let out = click(&app, &ctx, at);
+    let uid = match &MailApp::lock(&app).ui.item {
+        Some(Dialog::Event(f)) => f.uid.clone().unwrap(),
+        _ => panic!("the event isn't open in its window"),
+    };
+    let was = start(&MailApp::lock(&app), &uid).unwrap();
+    // Dragged an hour later in the calendar, then Save in its window: said, and left where it went.
+    MailApp::lock(&app).session.run("event.move", &json!({"uid": uid, "by": 3600})).unwrap();
+    save(&app);
+    assert!(error(&app).contains("changed since you opened it"), "{}", error(&app));
+    assert_eq!(start(&MailApp::lock(&app), &uid), Some(was + 3600), "the time it was dragged to stays");
+    // Save again: what the form has is kept, as asked.
+    save(&app);
+    assert!(MailApp::lock(&app).ui.item.is_none(), "saved and closed");
+    assert_eq!(start(&MailApp::lock(&app), &uid), Some(was));
+
+    // Deleted in the main window: said, and not made again.
+    let (app, _ctx, _) = opened("item-window-deleted", |a| {
+        let uid = event(a, "Retro");
+        Dialog::open_event(&a.session, &uid, 0).unwrap()
+    });
+    let uid = match &MailApp::lock(&app).ui.item {
+        Some(Dialog::Event(f)) => f.uid.clone().unwrap(),
+        _ => panic!("the event isn't open in its window"),
+    };
+    MailApp::lock(&app).session.run("event.delete", &json!({"uid": uid})).unwrap();
+    save(&app);
+    assert!(error(&app).contains("deleted since you opened it"), "{}", error(&app));
+    assert!(start(&MailApp::lock(&app), &uid).is_none(), "not made again");
+
+    // A contact and a task, the same.
+    let (app, _ctx, _) = opened("item-window-contact-changed", |a| {
+        let uid = a.session.run("contact.create", &json!({"name": "Ana Silva", "emails": ["ana@vendor.example"]})).unwrap()["uid"].clone();
+        Dialog::edit_contact(a.session.find_person(uid.as_str().unwrap()).unwrap().card)
+    });
+    let (uid, p) = match &MailApp::lock(&app).ui.item {
+        Some(Dialog::Contact(f)) => (f.uid.clone().unwrap(), f.params()),
+        _ => panic!("the contact isn't open in its window"),
+    };
+    MailApp::lock(&app).session.run("contact.update", &json!({"uid": uid, "title": "Owner"})).unwrap();
+    MailApp::lock(&app).act(Action::ForItem(Box::new(Action::Submit("contact.update", p))));
+    assert!(matches!(&MailApp::lock(&app).ui.item, Some(Dialog::Contact(f)) if f.error.as_ref().is_some_and(|e| e.contains("changed"))));
+    let (app, _ctx, _) = opened("item-window-task-deleted", |a| {
+        let uid = a.session.run("task.create", &json!({"title": "Book the room"})).unwrap()["uid"].as_str().unwrap().to_string();
+        Dialog::open_task(&a.session, &uid).unwrap()
+    });
+    let (uid, p) = match &MailApp::lock(&app).ui.item {
+        Some(Dialog::Task(f)) => (f.uid.clone().unwrap(), f.params()),
+        _ => panic!("the task isn't open in its window"),
+    };
+    MailApp::lock(&app).session.run("task.delete", &json!({"uid": uid})).unwrap();
+    MailApp::lock(&app).act(Action::ForItem(Box::new(Action::Submit("task.update", p))));
+    assert!(matches!(&MailApp::lock(&app).ui.item, Some(Dialog::Task(f)) if f.error.as_ref().is_some_and(|e| e.contains("deleted"))));
+    assert!(MailApp::lock(&app).session.find_task(&uid).is_none(), "not made again");
+}
+
+/// One item is open at a time: another opened meanwhile brings the open one's window forward and
+/// says it's still open, rather than putting away what's typed there; a person's card, with nothing
+/// typed in it, gives way. A form the item's window opens (a contact from a person's card) takes
+/// that window's place.
+#[test]
+fn another_item_waits_for_the_open_one() {
+    let (app, ctx, _) = opened("item-window-another", |_| Dialog::new_contact());
+    if let Some(Dialog::Contact(f)) = MailApp::lock(&app).ui.item.as_mut() {
+        f.name = "Ana Silva".into();
+    }
+    let task = Dialog::new_task(&MailApp::lock(&app).session, None);
+    MailApp::lock(&app).act(Action::Dialog(task));
+    let out = main_pass(&ctx, &app);
     let commands = out.viewport_output.get(&item_viewport("contact")).map(|v| v.commands.clone()).unwrap_or_default();
     assert!(commands.contains(&egui::ViewportCommand::Focus), "the contact's window comes forward: {commands:?}");
+    {
+        let a = MailApp::lock(&app);
+        assert!(matches!(&a.ui.item, Some(Dialog::Contact(f)) if f.name == "Ana Silva"), "still being filled in");
+        assert!(a.ui.dialog.is_none(), "the task isn't opened over it");
+        assert!(a.session.notices.iter().any(|n| n.text.contains("“Ana Silva – Contact” is still open")), "and it's said why");
+    }
+    // A person's card gives way to what's opened next; what the card opens takes its window's place.
+    let (app, ctx, _) = opened("item-window-card", |a| {
+        let email = someone(a);
+        Dialog::person(&mut a.session, &email)
+    });
+    MailApp::lock(&app).act(Action::ForItem(Box::new(Action::Dialog(Dialog::new_contact()))));
+    main_pass(&ctx, &app);
+    assert!(matches!(MailApp::lock(&app).ui.item, Some(Dialog::Contact(_))), "the card's contact form opens in its place");
+    // Another new contact, titled as the open one is, isn't taken for it: it waits too, saying so.
+    MailApp::lock(&app).act(Action::Dialog(Dialog::new_contact()));
+    main_pass(&ctx, &app);
     let a = MailApp::lock(&app);
-    assert!(matches!(a.ui.dialog, Some(Dialog::Contact(_))), "and stays open");
-    assert!(a.session.selection.is_empty(), "nothing in the main window was clicked: {:?}", a.session.selection);
+    assert!(a.ui.dialog.is_none() && a.session.notices.iter().any(|n| n.text.contains("is still open")), "said to wait");
 }
 
 /// Where an item's window was moved, and its size, are kept: the next of its kind opens there.
@@ -274,7 +412,7 @@ fn an_items_window_is_titled_by_its_name() {
     let id = item_viewport("event");
     assert_eq!(out.viewport_output.get(&id).and_then(|v| v.builder.title.clone()).as_deref(), Some("New event"));
     item_pass(&ctx, &out, id, egui::vec2(640.0, 720.0), vec![], egui::ViewportInfo::default());
-    if let Some(Dialog::Event(f)) = MailApp::lock(&app).ui.dialog.as_mut() {
+    if let Some(Dialog::Event(f)) = MailApp::lock(&app).ui.item.as_mut() {
         f.summary = "Planning".into();
     }
     let later = item_pass(&ctx, &out, id, egui::vec2(640.0, 720.0), vec![], egui::ViewportInfo::default());

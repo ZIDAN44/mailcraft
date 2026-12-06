@@ -21,6 +21,11 @@ fn agents_wait_for_the_user_before_running_a_command() {
     assert!(found["found"].as_u64().unwrap() > 0, "{found}");
     let AgentAnswer::Now(Ok(view)) = a.agent_request("ui.inspect", &json!({})) else { panic!("inspected") };
     assert_eq!(view["view"]["folder"], "INBOX", "{view}");
+    // An item open in its window beside the main window is said, as a dialog is.
+    a.ui.item = Some(Dialog::new_contact());
+    let AgentAnswer::Now(Ok(view)) = a.agent_request("ui.inspect", &json!({})) else { panic!("inspected") };
+    assert_eq!((&view["item"], &view["dialog"]), (&json!("Contact"), &json!(null)), "{view}");
+    a.ui.item = None;
     assert!(a.agent_may_picture().is_ok());
     // Read only until the user lets agents ask to run commands: refused at once, nothing asked.
     let AgentAnswer::Now(Err(e)) = a.agent_request("engine.execute", &json!({"command": "view.calendar"})) else { panic!("refused") };

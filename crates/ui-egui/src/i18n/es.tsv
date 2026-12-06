@@ -2433,3 +2433,8 @@ count	occurrences	repeticiones
 	Remind me of attachments I mention	Recordarme los adjuntos que menciono
 	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un mensaje que dice llevar algo adjunto, como «te envío adjunto», pregunta antes de enviarse sin nada adjunto.
 	The message says “{word}”, but nothing is attached.	El mensaje dice «{word}», pero no hay nada adjunto.
+	“{name}” is still open: save or close it first.	«{name}» sigue abierto: guárdelo o ciérrelo primero.
+	Finish or close the dialog open in the main window first.	Termine o cierre primero el cuadro de diálogo abierto en la ventana principal.
+	Finish or close the dialog open in the window of the message you're writing first.	Termine o cierre primero el cuadro de diálogo abierto en la ventana del mensaje que está escribiendo.
+	It was deleted since you opened it. Copy what you need, then close it.	Se eliminó después de abrirlo. Copie lo que necesite y luego ciérrelo.
+	It was changed since you opened it. Save again to keep what's here instead.	Cambió después de abrirlo. Guarde de nuevo para conservar lo que hay aquí.

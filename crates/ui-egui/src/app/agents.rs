@@ -392,6 +392,7 @@ impl MailApp {
     /// from agents is left out.
     fn agent_inspect(&self) -> Value {
         let s = &self.session;
+        let kind = |d: &Dialog| format!("{d:?}").split(['(', ' ', '{']).next().unwrap_or_default().to_string();
         json!({
             "module": s.module,
             "view": match &s.view {
@@ -404,7 +405,9 @@ impl MailApp {
             "selected": s.selection.iter().filter(|k| s.agent_sees(&k.account)).take(100).map(|k| k.to_id()).collect::<Vec<_>>(),
             "reading": s.reading.as_ref().filter(|r| s.agent_sees(&r.key.account)).map(|r| json!({"key": r.key.to_id(), "subject": r.parsed.as_ref().map(|m| m.subject.clone())})),
             "writing": s.compose.as_ref().filter(|c| s.agent_sees(&c.account)).map(|c| json!({"to": c.to, "subject": c.subject})),
-            "dialog": self.ui.dialog.as_ref().map(|d| format!("{d:?}").split(['(', ' ', '{']).next().unwrap_or_default().to_string()),
+            "dialog": self.ui.dialog.as_ref().map(kind),
+            // An event, a task, a contact or a person's card open in its window (issue #370).
+            "item": self.ui.item.as_ref().map(kind),
             "accounts": s.accounts.iter().map(|a| a.config.id.clone()).filter(|a| s.agent_sees(a)).collect::<Vec<_>>(),
             "waitingForUser": self.ui.agents.asks.iter().map(|a| a.command.clone()).collect::<Vec<_>>(),
         })

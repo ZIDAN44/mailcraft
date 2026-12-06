@@ -91,7 +91,7 @@ impl MailApp {
     /// A picture for the contact being edited (issue #307), chosen from files (the browser's
     /// picker answers later).
     pub(crate) fn contact_picture(&mut self) {
-        if !matches!(self.ui.dialog, Some(Dialog::Contact(_))) || self.services.pick_later(&crate::Picked::ContactPicture) {
+        if !matches!(self.ui.form_mut(), Some(Dialog::Contact(_))) || self.services.pick_later(&crate::Picked::ContactPicture) {
             return;
         }
         let Some(p) = self.services.pick_pictures().into_iter().next() else { return };
@@ -104,7 +104,7 @@ impl MailApp {
     /// The picture file `name` as the contact's being edited, shrunk to what a card keeps.
     pub(crate) fn contact_picture_picked(&mut self, name: &str, data: &[u8]) {
         let picture = crate::pim_dialogs::picture_for_contact(data);
-        let Some(Dialog::Contact(f)) = self.ui.dialog.as_mut() else { return };
+        let Some(Dialog::Contact(f)) = self.ui.form_mut() else { return };
         match picture {
             Some(p) => {
                 f.photo = Some(p.into());

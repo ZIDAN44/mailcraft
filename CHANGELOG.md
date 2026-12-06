@@ -20,6 +20,7 @@ on GitHub.
 
 ### Changed
 
+- With an event, a task, a contact or a person's card open in its window, the main window stays at work beside it, as beside a message's window: an address or a name read there can be copied into the form, and a dialog opened there leaves the form as it was. One item is open at a time: opening another brings the open one forward and says to save or close it first. Changed or deleted meanwhile (an event dragged to another time in the calendar), its Save says so instead of putting back what was there; Save again keeps what its window has (#370).
 - **Keep messages light in the dark theme** (**File › Options › General**) keeps the message you write on a light page too, in dark text, as it will be read, in the main window and in a message's own window (#404).
 
 ### Fixed

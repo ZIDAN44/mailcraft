@@ -2446,3 +2446,8 @@ count	occurrences	повторений
 	Remind me of attachments I mention	Напоминать о вложениях, которые я упоминаю
 	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Сообщение, в котором упомянуто вложение, например «см. вложение», спрашивает перед отправкой, если ничего не вложено.
 	The message says “{word}”, but nothing is attached.	В сообщении написано «{word}», но ничего не вложено.
+	“{name}” is still open: save or close it first.	«{name}» ещё открыто: сначала сохраните или закройте его.
+	Finish or close the dialog open in the main window first.	Сначала завершите или закройте диалог, открытый в главном окне.
+	Finish or close the dialog open in the window of the message you're writing first.	Сначала завершите или закройте диалог, открытый в окне сообщения, которое вы пишете.
+	It was deleted since you opened it. Copy what you need, then close it.	Это удалено после того, как вы это открыли. Скопируйте нужное, затем закройте.
+	It was changed since you opened it. Save again to keep what's here instead.	Это изменено после того, как вы это открыли. Сохраните ещё раз, чтобы оставить то, что здесь.

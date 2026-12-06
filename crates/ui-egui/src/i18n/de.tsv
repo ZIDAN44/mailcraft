@@ -2433,3 +2433,8 @@ count	occurrences	Terminen
 	Remind me of attachments I mention	An erwähnte Anhänge erinnern
 	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Eine Nachricht, die etwas Angehängtes erwähnt, etwa „siehe Anhang“, fragt vor dem Senden nach, wenn nichts angehängt ist.
 	The message says “{word}”, but nothing is attached.	Die Nachricht sagt „{word}“, aber es ist nichts angehängt.
+	“{name}” is still open: save or close it first.	„{name}“ ist noch geöffnet: Speichern oder schließen Sie es zuerst.
+	Finish or close the dialog open in the main window first.	Schließen Sie zuerst den im Hauptfenster geöffneten Dialog ab oder schließen Sie ihn.
+	Finish or close the dialog open in the window of the message you're writing first.	Schließen Sie zuerst den im Fenster Ihrer Nachricht geöffneten Dialog ab oder schließen Sie ihn.
+	It was deleted since you opened it. Copy what you need, then close it.	Es wurde gelöscht, seit Sie es geöffnet haben. Kopieren Sie, was Sie brauchen, dann schließen Sie es.
+	It was changed since you opened it. Save again to keep what's here instead.	Es wurde geändert, seit Sie es geöffnet haben. Speichern Sie erneut, um den Stand hier zu behalten.

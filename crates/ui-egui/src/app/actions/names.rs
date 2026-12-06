@@ -60,7 +60,7 @@ impl MailApp {
     /// that's one person put in, several offered in the form to pick from, none said. `again`:
     /// the check a directory's answer brought on, which doesn't say again that it's still asked.
     pub(super) fn check_guest_names(&mut self, again: bool) {
-        let Some(Dialog::Event(f)) = self.ui.dialog.as_mut() else { return };
+        let Some(Dialog::Event(f)) = self.ui.form_mut() else { return };
         let r = match self.session.run("names.check", &json!({"text": f.guests})) {
             Ok(r) => r,
             Err(e) => return self.session.notice(e.to_string(), true),
@@ -94,7 +94,7 @@ impl MailApp {
     /// The address book for the meeting form's guests (issue #253): what's typed in their box is
     /// in its list of people, and the form comes back as it closes.
     pub(super) fn guests_from_book(&mut self) {
-        if let Some(Dialog::Event(f)) = self.ui.dialog.take() {
+        if let Some(Dialog::Event(f)) = self.ui.take_form(|d| matches!(d, Dialog::Event(_))) {
             let to = f.guests.trim().to_string();
             let form = crate::dialogs::NamesForm { purpose: crate::dialogs::NamesFor::Guests, to, stale: true, event: Some(f), ..Default::default() };
             self.ui.dialog = Some(Dialog::SelectNames(Box::new(form)));

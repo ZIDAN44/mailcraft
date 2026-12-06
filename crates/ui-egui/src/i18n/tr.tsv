@@ -2433,3 +2433,8 @@ count	occurrences	kez
 	Remind me of attachments I mention	Bahsettiğim ekleri hatırlat
 	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	“Ekte bulabilirsiniz” gibi bir ekten söz eden ileti, hiçbir şey eklenmemişse gönderilmeden önce sorar.
 	The message says “{word}”, but nothing is attached.	İletide “{word}” yazıyor, ancak hiçbir şey eklenmemiş.
+	“{name}” is still open: save or close it first.	“{name}” hâlâ açık: önce kaydedin ya da kapatın.
+	Finish or close the dialog open in the main window first.	Önce ana pencerede açık olan iletişim kutusunu tamamlayın veya kapatın.
+	Finish or close the dialog open in the window of the message you're writing first.	Önce yazmakta olduğunuz iletinin penceresinde açık olan iletişim kutusunu tamamlayın veya kapatın.
+	It was deleted since you opened it. Copy what you need, then close it.	Siz açtıktan sonra silindi. Gerekenleri kopyalayın, sonra kapatın.
+	It was changed since you opened it. Save again to keep what's here instead.	Siz açtıktan sonra değiştirildi. Buradakini korumak için yeniden kaydedin.

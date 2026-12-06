@@ -173,6 +173,12 @@ pub struct UiState {
     /// ([`widgets::RibbonFit`]).
     pub(crate) ribbon_icons_from: usize,
     pub dialog: Option<Dialog>,
+    /// An item being filled in in a window of its own (an event, a task, a contact, a person's
+    /// card, issue #370), apart from the main window's dialog: the main window stays at work.
+    pub item: Option<Dialog>,
+    /// What the item's form would save, as the item was stored when it was opened in its window:
+    /// changed or deleted meanwhile (in the main window, by a sync), Save says so first.
+    pub(crate) item_was: Option<String>,
     /// The pictures of the messages shown: attachment thumbnails, pictures in HTML, a picture or
     /// a PDF's pages at the pane's size ([`reading::Pictures`]).
     pub(crate) pictures: reading::Pictures,

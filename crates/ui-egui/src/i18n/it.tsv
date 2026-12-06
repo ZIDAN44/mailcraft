@@ -2432,3 +2432,8 @@ count	occurrences	ripetizioni
 	Remind me of attachments I mention	Ricordami gli allegati che cito
 	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un messaggio che dice di avere qualcosa in allegato, come «vedi allegato», chiede prima di essere inviato senza allegati.
 	The message says “{word}”, but nothing is attached.	Il messaggio dice «{word}», ma non c'è nulla in allegato.
+	“{name}” is still open: save or close it first.	«{name}» è ancora aperto: salvalo o chiudilo prima.
+	Finish or close the dialog open in the main window first.	Completa o chiudi prima la finestra di dialogo aperta nella finestra principale.
+	Finish or close the dialog open in the window of the message you're writing first.	Completa o chiudi prima la finestra di dialogo aperta nella finestra del messaggio che stai scrivendo.
+	It was deleted since you opened it. Copy what you need, then close it.	È stato eliminato da quando l'hai aperto. Copia ciò che ti serve, poi chiudilo.
+	It was changed since you opened it. Save again to keep what's here instead.	È stato modificato da quando l'hai aperto. Salva di nuovo per mantenere ciò che c'è qui.

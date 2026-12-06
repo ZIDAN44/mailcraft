@@ -2432,3 +2432,8 @@ count	occurrences	apariții
 	Remind me of attachments I mention	Amintește-mi de atașamentele pe care le menționez
 	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un mesaj care spune că are ceva atașat, cum ar fi „vezi atașat”, întreabă înainte de a fi trimis fără nimic atașat.
 	The message says “{word}”, but nothing is attached.	Mesajul spune „{word}”, dar nu este nimic atașat.
+	“{name}” is still open: save or close it first.	„{name}” este încă deschis: salvați-l sau închideți-l mai întâi.
+	Finish or close the dialog open in the main window first.	Finalizați sau închideți mai întâi dialogul deschis în fereastra principală.
+	Finish or close the dialog open in the window of the message you're writing first.	Finalizați sau închideți mai întâi dialogul deschis în fereastra mesajului pe care îl scrieți.
+	It was deleted since you opened it. Copy what you need, then close it.	A fost șters de când l-ați deschis. Copiați ce vă trebuie, apoi închideți-l.
+	It was changed since you opened it. Save again to keep what's here instead.	A fost modificat de când l-ați deschis. Salvați din nou pentru a păstra ce este aici.

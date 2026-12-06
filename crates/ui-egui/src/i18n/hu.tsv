@@ -2433,3 +2433,8 @@ count	occurrences	előfordulás
 	Remind me of attachments I mention	Emlékeztessen az említett mellékletekre
 	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Az az üzenet, amely mellékletet említ, például „lásd a mellékletben”, küldés előtt rákérdez, ha nincs semmi csatolva.
 	The message says “{word}”, but nothing is attached.	Az üzenetben ez áll: „{word}”, de nincs semmi csatolva.
+	“{name}” is still open: save or close it first.	A(z) „{name}” még nyitva van: előbb mentse vagy zárja be.
+	Finish or close the dialog open in the main window first.	Előbb fejezze be vagy zárja be a főablakban megnyitott párbeszédpanelt.
+	Finish or close the dialog open in the window of the message you're writing first.	Előbb fejezze be vagy zárja be az éppen írt üzenet ablakában megnyitott párbeszédpanelt.
+	It was deleted since you opened it. Copy what you need, then close it.	Törölték, mióta megnyitotta. Másolja ki, amire szüksége van, majd zárja be.
+	It was changed since you opened it. Save again to keep what's here instead.	Módosították, mióta megnyitotta. Mentse újra, hogy az itteni maradjon meg helyette.

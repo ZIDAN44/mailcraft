@@ -2432,3 +2432,8 @@ count	occurrences	회
 	Remind me of attachments I mention	언급한 첨부 파일 알림
 	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	“첨부 파일 참조”처럼 첨부를 언급한 메시지에 아무것도 첨부되지 않았으면 보내기 전에 확인합니다.
 	The message says “{word}”, but nothing is attached.	메시지에 “{word}”라고 쓰여 있지만 첨부된 것이 없습니다.
+	“{name}” is still open: save or close it first.	“{name}”이(가) 아직 열려 있습니다. 먼저 저장하거나 닫으세요.
+	Finish or close the dialog open in the main window first.	먼저 기본 창에 열려 있는 대화 상자를 완료하거나 닫으세요.
+	Finish or close the dialog open in the window of the message you're writing first.	먼저 작성 중인 메시지 창에 열려 있는 대화 상자를 완료하거나 닫으세요.
+	It was deleted since you opened it. Copy what you need, then close it.	연 후에 삭제되었습니다. 필요한 내용을 복사한 다음 닫으세요.
+	It was changed since you opened it. Save again to keep what's here instead.	연 후에 변경되었습니다. 여기에 있는 내용을 유지하려면 다시 저장하세요.

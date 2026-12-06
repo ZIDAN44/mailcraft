@@ -2441,3 +2441,8 @@ count	occurrences	次
 	Remind me of attachments I mention	提醒我提到的附件
 	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	郵件中提到附件（例如「請見附件」）但沒有加入任何附件時，傳送前會先詢問。
 	The message says “{word}”, but nothing is attached.	郵件中寫了「{word}」，但沒有加入任何附件。
+	“{name}” is still open: save or close it first.	「{name}」仍在開啟中：請先儲存或關閉它。
+	Finish or close the dialog open in the main window first.	請先完成或關閉主視窗中開啟的對話方塊。
+	Finish or close the dialog open in the window of the message you're writing first.	請先完成或關閉正在撰寫的郵件視窗中開啟的對話方塊。
+	It was deleted since you opened it. Copy what you need, then close it.	開啟後它已被刪除。請複製所需內容，然後關閉它。
+	It was changed since you opened it. Save again to keep what's here instead.	開啟後它已被變更。再次儲存以保留這裡的內容。

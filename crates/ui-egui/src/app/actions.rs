@@ -37,6 +37,9 @@ pub enum Action {
     /// An action from one message's window: done to that message (several can be written at
     /// once, each in a window of its own).
     ForCompose(u64, Box<Action>),
+    /// An action from the form in an item's window of its own (issue #370): done to that form,
+    /// which another it opens takes the place of, as in the single dialog it was.
+    ForItem(Box<Action>),
     /// Check Names again, a directory it waited on having answered (issue #211).
     RecheckNames,
     /// Check the names typed in the meeting form's guests (issue #253); `true`: again, a
@@ -321,6 +324,35 @@ impl MailApp {
                     }
                 }
             }
+            Action::ForItem(inner) => match *inner {
+                Action::Submit(id, p) => match self.item_changed_since(id) {
+                    Some(why) => {
+                        if let Some(f) = self.ui.item.as_mut() {
+                            f.set_error(why);
+                        }
+                    }
+                    None => self.submit(id, p, true),
+                },
+                // Another form, or a dialog for this one (a meeting forwarded, a contact from a
+                // person's card, the address book for its guests), takes its place: in the main
+                // window, not over a dialog open there, which would be put away with what's
+                // filled in it.
+                inner @ (Action::Dialog(_) | Action::Person(_) | Action::GuestsFromBook) if self.ui.dialog.is_some() => {
+                    drop(inner);
+                    // Where it's open: a message being written shows its own dialog in its window.
+                    let said = if self.ui.dialog_for.is_some() {
+                        tl!("Finish or close the dialog open in the window of the message you're writing first.")
+                    } else {
+                        tl!("Finish or close the dialog open in the main window first.")
+                    };
+                    self.session.notice(said, false);
+                }
+                inner @ (Action::Dialog(_) | Action::Person(_)) => {
+                    self.ui.item = None;
+                    self.act(inner);
+                }
+                inner => self.act(inner),
+            },
             Action::InWindow(key, inner) => {
                 // The window's message stands in as the open one while the action runs. The
                 // main window's copy only once it's read: the window's message is opened there as
@@ -346,7 +378,7 @@ impl MailApp {
             Action::RecheckNames => self.check_names(true),
             Action::CheckGuestNames(again) => self.check_guest_names(again),
             Action::GuestsFromBook => self.guests_from_book(),
-            Action::Submit(id, p) => self.submit(id, p),
+            Action::Submit(id, p) => self.submit(id, p, false),
             Action::Open(k) => self.run("list.open", json!({"key": k.to_id()})),
             Action::Dialog(mut d) => {
                 // A folder's own AutoArchive file, when none is named yet: the one suggested
@@ -373,7 +405,7 @@ impl MailApp {
                 self.ui.focus_main = true;
             }
             Action::PersonLookup(text) => {
-                if let Some(Dialog::Person(f)) = &mut self.ui.dialog {
+                if let Some(Dialog::Person(f)) = self.ui.form_mut() {
                     f.people_found =
                         if text.trim().is_empty() { Vec::new() } else { self.session.suggest_contacts(&text, crate::dialogs::PEOPLE_OFFERED) };
                 }
@@ -512,8 +544,9 @@ impl MailApp {
         }
     }
 
-    /// A command for the open dialog: it closes when it's done, else says why.
-    fn submit(&mut self, id: &'static str, p: Value) {
+    /// A command for the open dialog, or (`item`) the form in an item's window of its own: it
+    /// closes when it's done, else says why.
+    fn submit(&mut self, id: &'static str, p: Value, item: bool) {
         match self.session.run(id, &p) {
             Ok(v) => {
                 if id == "contact.create" {
@@ -528,7 +561,9 @@ impl MailApp {
                     self.ui.search_text.clear();
                 }
                 // A check of an account's settings leaves its window open for the answer.
-                if id != "account.check" {
+                if item {
+                    self.ui.item = None;
+                } else if id != "account.check" {
                     self.ui.dialog = None;
                 }
                 // A rule saved to be run now: run, now that it is.
@@ -549,7 +584,7 @@ impl MailApp {
             // none is open): never dropped.
             Err(e) => {
                 let said = e.to_string().trim_start_matches("bad parameters: ").to_string();
-                let shown = match self.ui.dialog.as_mut() {
+                let shown = match if item { self.ui.item.as_mut() } else { self.ui.dialog.as_mut() } {
                     Some(d) => d.set_error(said.clone()),
                     None => false,
                 };

@@ -106,6 +106,19 @@ impl Dialog {
         }
     }
 
+    /// Whether `other` is the same item as this one ([`Dialog::window_kind`]): the same event,
+    /// task or contact, as saved; a person by their address. A new one is never another's.
+    pub fn same_item(&self, other: &Dialog) -> bool {
+        let same = |a: &Option<String>, b: &Option<String>| a.is_some() && a == b;
+        match (self, other) {
+            (Dialog::Event(a), Dialog::Event(b)) => same(&a.uid, &b.uid),
+            (Dialog::Task(a), Dialog::Task(b)) => same(&a.uid, &b.uid),
+            (Dialog::Contact(a), Dialog::Contact(b)) => same(&a.uid, &b.uid),
+            (Dialog::Person(a), Dialog::Person(b)) => a.all.email.eq_ignore_ascii_case(&b.all.email),
+            _ => false,
+        }
+    }
+
     /// The title of an item's window of its own ([`Dialog::window_kind`]): its name and what it
     /// is, or the form's heading while it has none.
     pub fn window_title(&self) -> String {

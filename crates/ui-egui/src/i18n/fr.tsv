@@ -2433,3 +2433,8 @@ count	occurrences	occurrences
 	Remind me of attachments I mention	Me rappeler les pièces jointes que je mentionne
 	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un message qui annonce une pièce jointe, comme « voir ci-joint », demande avant de partir sans rien de joint.
 	The message says “{word}”, but nothing is attached.	Le message dit « {word} », mais rien n'est joint.
+	“{name}” is still open: save or close it first.	« {name} » est encore ouvert : enregistrez-le ou fermez-le d'abord.
+	Finish or close the dialog open in the main window first.	Terminez ou fermez d'abord la boîte de dialogue ouverte dans la fenêtre principale.
+	Finish or close the dialog open in the window of the message you're writing first.	Terminez ou fermez d'abord la boîte de dialogue ouverte dans la fenêtre du message que vous rédigez.
+	It was deleted since you opened it. Copy what you need, then close it.	Il a été supprimé depuis que vous l'avez ouvert. Copiez ce dont vous avez besoin, puis fermez-le.
+	It was changed since you opened it. Save again to keep what's here instead.	Il a été modifié depuis que vous l'avez ouvert. Enregistrez à nouveau pour garder ce qui est ici.
