@@ -3,6 +3,7 @@
 //! dialogs share.
 
 use super::*;
+use crate::menus::Choices as _;
 
 mod adding;
 pub(super) mod addresses;
@@ -310,7 +311,7 @@ pub(super) fn security_combo(ui: &mut Ui, id: &str, v: &mut Security, plain: boo
             Security::StartTls => "STARTTLS",
             Security::None => tl!("None (unsafe)"),
         })
-        .show_ui(ui, |ui| {
+        .show_choices(ui, |ui| {
             ui.selectable_value(v, Security::Tls, "SSL/TLS");
             ui.selectable_value(v, Security::StartTls, "STARTTLS");
             if plain {

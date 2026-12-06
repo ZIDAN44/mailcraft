@@ -258,7 +258,7 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
                 acts.push(Action::Run("view.collapse", json!({"key": key})));
             }
             let config = &a.config;
-            resp.context_menu(|ui| {
+            crate::menus::right_click(&resp, |ui| {
                 // This account's mail (issue #104: it was every account's).
                 if ui.button(tl!("Send / Receive")).clicked() {
                     acts.push(Action::Run("mail.sync", json!({"account": config.id})));
@@ -384,7 +384,7 @@ fn search_folders(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) 
     if resp.clicked() {
         acts.push(Action::Run("view.collapse", json!({"key": "searchFolders"})));
     }
-    resp.context_menu(|ui| new(ui, acts));
+    crate::menus::right_click(&resp, |ui| new(ui, acts));
     if !open {
         return;
     }
@@ -401,7 +401,7 @@ fn search_folders(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) 
         if r.clicked() {
             acts.push(Action::Run("searchFolder.open", json!({"name": f.name})));
         }
-        r.context_menu(|ui| {
+        crate::menus::right_click(&r, |ui| {
             if ui.button(tl!("Customize this Search Folder…")).clicked() {
                 acts.push(Action::Dialog(Dialog::SearchFolder(Box::new(crate::dialogs::SearchFolderForm::edit(f)))));
                 ui.close();

@@ -621,7 +621,7 @@ fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose, acts: &mut
     // What's selected, copied out only when it's cut or copied (not every frame).
     let chosen = |text: &str| -> String { chars_in(text, sel.clone()).collect() };
     let link = c.styles.style(sel.start).link.filter(|_| n > 0);
-    let shown = resp.context_menu(|ui| {
+    let shown = crate::menus::right_click(resp, |ui| {
         ui.set_min_width(190.0);
         let item = |ui: &mut Ui, label: &str, keys: &str, enabled: bool| -> bool {
             // The keys in the interface's language too (Strg+X in German), as PdfCraft writes them.

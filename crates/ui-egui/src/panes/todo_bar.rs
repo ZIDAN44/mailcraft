@@ -352,7 +352,7 @@ fn row(s: &Session, t: &Tokens, ui: &mut Ui, it: &TodoItem, acts: &mut Vec<Actio
     if resp.clicked() {
         open(s, it, acts);
     }
-    resp.context_menu(|ui| menu(s, t, ui, it, acts));
+    crate::menus::right_click(&resp, |ui| menu(s, t, ui, it, acts));
 }
 
 /// Open a row's task (its form) or message (a window of its own).
@@ -375,7 +375,7 @@ fn menu(s: &Session, t: &Tokens, ui: &mut Ui, it: &TodoItem, acts: &mut Vec<Acti
         open(s, it, acts);
         ui.close();
     }
-    ui.menu_button(tl!("Follow up"), |ui| {
+    crate::menus::submenu(ui, tl!("Follow up"), |ui| {
         for f in dates::FollowUp::ALL {
             let day = f.due(&s.clock);
             let when = crate::i18n::date(&dates::day_short(day, &s.clock));
@@ -435,7 +435,7 @@ fn menu(s: &Session, t: &Tokens, ui: &mut Ui, it: &TodoItem, acts: &mut Vec<Acti
         TodoWhat::Task { uid } => {
             let chosen = s.find_task(uid).map(|r| r.task.categories).unwrap_or_default();
             if !s.prefs.categories.is_empty() {
-                ui.menu_button(tl!("Categorize"), |ui| {
+                crate::menus::submenu(ui, tl!("Categorize"), |ui| {
                     for c in &s.prefs.categories {
                         let on = chosen.iter().any(|x| x.eq_ignore_ascii_case(&c.name));
                         let clicked = ui

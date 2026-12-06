@@ -88,7 +88,7 @@ pub(super) fn general(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Act
                 let r = egui::ComboBox::from_id_salt("date-order")
                     .width(160.0)
                     .selected_text(style.order.day(y, m, d))
-                    .show_ui(ui, |ui| {
+                    .show_choices(ui, |ui| {
                         for o in mailcraft_engine::model::dates::DateOrder::ALL {
                             if ui.selectable_label(style.order == o, o.day(y, m, d)).clicked() {
                                 acts.push(Action::Run("view.dateFormat", json!({"order": o.code()})));
@@ -177,7 +177,7 @@ pub(super) fn general(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Act
             let r = egui::ComboBox::from_id_salt("language")
                 .width(200.0)
                 .selected_text(current)
-                .show_ui(ui, |ui| {
+                .show_choices(ui, |ui| {
                     if ui.selectable_label(language == crate::i18n::AUTO, tl!("Same as the system")).clicked() {
                         acts.push(Action::SetLanguage(crate::i18n::AUTO.into()));
                     }
@@ -224,7 +224,7 @@ fn text_size(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
         let r = egui::ComboBox::from_id_salt("text-size")
             .width(90.0)
             .selected_text(shown(now))
-            .show_ui(ui, |ui| {
+            .show_choices(ui, |ui| {
                 for p in TEXT_SIZES {
                     if ui.selectable_label(now == p, shown(p)).clicked() {
                         acts.push(Action::Run("view.textSize", json!({"percent": p})));

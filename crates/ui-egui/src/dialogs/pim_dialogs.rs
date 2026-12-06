@@ -1,5 +1,6 @@
 //! The event, task and contact forms.
 
+use crate::menus::Choices as _;
 use egui::{Color32, Margin, RichText, Sense, Ui, vec2};
 use mailcraft_engine::Session;
 use mailcraft_engine::model::dates;
@@ -515,7 +516,7 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
                 let r = egui::ComboBox::from_id_salt("event-reminder")
                     .width(CHOICE_W - 6.0)
                     .selected_text(reminder_label(f.reminder))
-                    .show_ui(ui, |ui| {
+                    .show_choices(ui, |ui| {
                         for c in choices.iter().copied() {
                             ui.selectable_value(&mut f.reminder, c, reminder_label(c));
                         }

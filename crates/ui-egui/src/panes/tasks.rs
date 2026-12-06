@@ -367,7 +367,7 @@ fn row(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, r: &ListedTask<'_
     {
         acts.push(Action::Dialog(d));
     }
-    resp.context_menu(|ui| {
+    crate::menus::right_click(&resp, |ui| {
         if ui.button(tl!("Open")).clicked() {
             if let Some(d) = Dialog::open_task(s, &task.uid) {
                 acts.push(Action::Dialog(d));

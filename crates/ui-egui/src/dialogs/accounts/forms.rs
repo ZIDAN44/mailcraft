@@ -186,7 +186,7 @@ fn method_combo(ui: &mut Ui, id: &str, v: &mut SignInMethod, none: bool, label: 
     }
     let r = egui::ComboBox::from_id_salt(id)
         .selected_text(name(*v))
-        .show_ui(ui, |ui| {
+        .show_choices(ui, |ui| {
             for m in methods.iter().copied() {
                 ui.selectable_value(v, m, name(m));
             }

@@ -48,7 +48,7 @@ pub(crate) fn date_field(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String, o
     }
     let mut picked = None;
     // Open while months go by: a click in it (Next month) closed it, as it does a menu (#394).
-    let popup = egui::Popup::menu(&button).id(egui::Id::unique(("date-pick", id)));
+    let popup = crate::menus::drop_down(&button).id(egui::Id::unique(("date-pick", id)));
     popup.close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         let chosen = form_day(text);
         // The date's month, or today's with none (#394: a fixed January, far from today).

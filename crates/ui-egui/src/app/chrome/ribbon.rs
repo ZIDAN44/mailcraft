@@ -272,7 +272,7 @@ pub(crate) fn quick_steps_menu(ui: &mut egui::Ui, s: &Session, acts: &mut Vec<Ac
         ui.close();
     }
     if !s.prefs.quick_steps.is_empty() {
-        ui.menu_button(tl!("Edit a Quick Step"), |ui| {
+        crate::menus::submenu(ui, tl!("Edit a Quick Step"), |ui| {
             for q in &s.prefs.quick_steps {
                 if ui.button(q.name.as_str()).clicked() {
                     acts.push(Action::Dialog(Dialog::QuickStep(Box::new(crate::dialogs::QuickStepForm::edit(s, q)))));

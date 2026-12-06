@@ -138,7 +138,7 @@ pub(super) fn shared_header(
     let added = a.config.shared_mailboxes.iter().any(|m| m.eq_ignore_ascii_case(&address));
     let account = a.config.id.clone();
     let path = top.path.clone();
-    resp.context_menu(|ui| {
+    crate::menus::right_click(&resp, |ui| {
         if ui.button(tl!("Send / Receive")).clicked() {
             acts.push(Action::Run("mail.sync", json!({})));
             ui.close();

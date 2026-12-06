@@ -227,8 +227,8 @@ pub(super) fn phone_list(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut 
                 st.people_list.descending = false;
             }
         }
-        head.on_hover_text(tl!("Click a column to sort by it; right-click to choose the columns"))
-            .context_menu(|ui| column_menu(ui, &mut st.people_list));
+        let head = head.on_hover_text(tl!("Click a column to sort by it; right-click to choose the columns"));
+        crate::menus::right_click(&head, |ui| column_menu(ui, &mut st.people_list));
         let line = ui.available_rect_before_wrap();
         ui.painter().line_segment([line.left_top(), line.right_top()], egui::Stroke::new(1.0, t.border));
         ui.add_space(2.0);

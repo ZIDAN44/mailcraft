@@ -387,7 +387,7 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
             });
         }
         let resp = if icon.is_some() { resp.on_hover_text(label) } else { resp };
-        resp.context_menu(|ui| {
+        crate::menus::right_click(&resp, |ui| {
             // Moved without the mouse too, a place at a time (left and right as they're drawn).
             if !locked {
                 for (words, rightward) in [("Move left", false), ("Move right", true)] {
@@ -404,7 +404,7 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
             columns_menu(ui, s, acts)
         });
     }
-    back.context_menu(|ui| columns_menu(ui, s, acts));
+    crate::menus::right_click(&back, |ui| columns_menu(ui, s, acts));
     moving(s, st, ui, &cols, left, rect, acts);
     // A line between two names, where they're dragged.
     for a in cols.spans.iter().take(cols.spans.len().saturating_sub(1)) {

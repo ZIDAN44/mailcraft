@@ -147,7 +147,7 @@ impl MailApp {
         // Where to look, as Outlook's menu at the box's left: its words and the app's chevron, a
         // line after it (a framed button inside the box was a frame in a frame).
         let menu = widgets::dropdown_label(ui, scope_label(scope), &t).on_hover_text(tl!("Look in"));
-        egui::Popup::menu(&menu).show(|ui| {
+        crate::menus::drop_down(&menu).show(|ui| {
             for s in SearchScope::ALL {
                 if ui.selectable_label(s == scope, scope_label(s)).clicked() {
                     acts.push(Action::Run("search.run", json!({"query": self.ui.search_text, "scope": s.code()})));

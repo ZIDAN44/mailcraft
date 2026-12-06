@@ -121,7 +121,7 @@ pub(super) fn rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
                     let r = egui::ComboBox::from_id_salt("event-repeat-day")
                         .width(294.0)
                         .selected_text(label(p.nth))
-                        .show_ui(ui, |ui| {
+                        .show_choices(ui, |ui| {
                             for c in choices.iter().copied() {
                                 ui.selectable_value(&mut p.nth, c, label(c));
                             }
@@ -154,7 +154,7 @@ pub(super) fn rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
             let r = egui::ComboBox::from_id_salt("event-repeat-end")
                 .width(110.0)
                 .selected_text(label(&p.end))
-                .show_ui(ui, |ui| {
+                .show_choices(ui, |ui| {
                     for c in choices {
                         let on = std::mem::discriminant(&c) == std::mem::discriminant(&p.end);
                         if ui.selectable_label(on, label(&c)).clicked() {

@@ -89,7 +89,7 @@ fn answered_invites(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>
                     .map_or_else(|| tl!("Choose a folder").to_string(), crate::i18n::folder);
                 let r = egui::ComboBox::from_id_salt(("answered-folder", &a.config.id))
                     .selected_text(current)
-                    .show_ui(ui, |ui| {
+                    .show_choices(ui, |ui| {
                         for f in a.folders.iter().filter(fits) {
                             if ui.selectable_label(chosen == Some(&f.path), crate::i18n::folder(f)).clicked() {
                                 acts.push(Action::Run("options.answeredInvites", json!({"account": a.config.id, "folder": f.path})));

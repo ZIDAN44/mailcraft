@@ -299,11 +299,11 @@ pub(super) fn attachment_card(
         p.galley(egui::pos2(m.start(text_x, name.size().x), rect.center().y - name.size().y - 1.0), name, t.text);
         p.galley(egui::pos2(m.start(text_x, size.size().x), rect.center().y + 1.0), size, t.dim);
     }
-    egui::Popup::menu(&more).id(more.id.with("menu")).show(|ui| menu(ui, acts));
+    crate::menus::drop_down(&more).id(more.id.with("menu")).show(|ui| menu(ui, acts));
     if resp.double_clicked() && !on_more {
         acts.push(Action::OpenAttachment(a.index));
     }
-    resp.context_menu(|ui| menu(ui, acts));
+    crate::menus::right_click(&resp, |ui| menu(ui, acts));
     // Drag it onto the desktop or another app to copy the file there; one of several selected
     // takes them all, as Save Selected does (#120).
     if st.can_drag_out && resp.drag_started() && !on_more {

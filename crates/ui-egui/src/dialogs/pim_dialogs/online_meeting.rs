@@ -136,7 +136,7 @@ pub fn row(ui: &mut Ui, form: &mut EventForm, t: &Tokens, acts: &mut Vec<Action>
         if form.meeting.rooms.len() > 1 {
             let rooms = form.meeting.rooms.clone();
             let r = crate::widgets::tiny_icon_button(ui, crate::icons::Icon::ChevronDown, "Choose a room", t);
-            egui::Popup::menu(&r).show(|ui| {
+            crate::menus::drop_down(&r).show(|ui| {
                 for room in &rooms {
                     if ui.button(&room.name).on_hover_text(&room.url).clicked() {
                         add(form, room);

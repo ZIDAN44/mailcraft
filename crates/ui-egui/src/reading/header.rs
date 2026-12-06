@@ -251,10 +251,15 @@ fn sender_card(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut 
                 }
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
-                    ui.label(RichText::new(format!("{label} ")).color(t.dim).small());
+                    // Room after the words, not a space in them: in a right-to-left interface the
+                    // space was on their other side, and the name touched them.
+                    let room = 4.0;
+                    ui.label(RichText::new(label).color(t.dim).small());
+                    ui.add_space(room);
                     for (i, a) in list.iter().take(MAX_PEOPLE_SHOWN).enumerate() {
                         if i > 0 {
-                            ui.label(RichText::new("; ").color(t.dim).small());
+                            ui.label(RichText::new(";").color(t.dim).small());
+                            ui.add_space(room);
                         }
                         let r = person_link(ui, t, RichText::new(a.display()).color(t.dim).small());
                         person_menus(s, t, &r, a, acts);
@@ -335,11 +340,11 @@ fn message_actions(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &
     }
     // More, as Outlook's ⋯: Snooze, Print, Save and the rest.
     let more = widgets::icon_more(ui, "More actions", &t);
-    egui::Popup::menu(&more).show(|ui| {
+    crate::menus::drop_down(&more).show(|ui| {
         // Issue #274: Snooze beside the message, as the ribbon's (what's selected: the message
         // open).
         if !s.selection.is_empty() {
-            ui.menu_button(tl!("Snooze"), |ui| crate::organize::snooze_menu(ui, s, &t, acts));
+            crate::menus::submenu(ui, tl!("Snooze"), |ui| crate::organize::snooze_menu(ui, s, &t, acts));
         }
         if ui.button(tl!("Print")).on_hover_text(tl!("Print, or open as a PDF to print from the viewer")).clicked() {
             acts.push(Action::Print);

@@ -33,7 +33,7 @@ pub(super) fn customize(ui: &mut Ui, f: &mut ToolbarForm, s: &Session, t: &Token
     let r = egui::ComboBox::from_id_salt("toolbar-module")
         .width(ui.available_width())
         .selected_text(name(f.module))
-        .show_ui(ui, |ui| {
+        .show_choices(ui, |ui| {
             for m in &modules {
                 ui.selectable_value(&mut f.module, *m, name(*m));
             }

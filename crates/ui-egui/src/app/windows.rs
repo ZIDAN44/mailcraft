@@ -497,7 +497,7 @@ fn toolbar_row(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts: &
 fn more_and_close(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts: &mut Vec<Action>) {
     let t = &st.tokens;
     let more = widgets::more_pill(ui, "More actions", t);
-    egui::Popup::menu(&more).show(|ui| {
+    crate::menus::drop_down(&more).show(|ui| {
         // Issue #323: as the reading pane's ⋯ has it, the message as it prints (this window's,
         // an opened file's too: [`Action::InWindow`]).
         if ui.button(tl!("Print preview")).clicked() {
@@ -531,7 +531,7 @@ fn opened_file_toolbar(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey,
             acts.push(Action::Print);
         }
         let save = widgets::tool_button(ui, Icon::File, "Save", t, true);
-        egui::Popup::menu(&save).show(|ui| {
+        crate::menus::drop_down(&save).show(|ui| {
             if ui.button(tl!("Save as PDF…")).clicked() {
                 acts.push(Action::ExportPdf);
                 ui.close();

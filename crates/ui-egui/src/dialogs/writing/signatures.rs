@@ -285,7 +285,7 @@ fn default_picker(ui: &mut Ui, t: &Tokens, id: &str, label: &str, names: &[Strin
         let r = egui::ComboBox::from_id_salt(id)
             .width(240.0)
             .selected_text(value.clone().unwrap_or_else(|| none.clone()))
-            .show_ui(ui, |ui| {
+            .show_choices(ui, |ui| {
                 ui.selectable_value(value, None, none.as_str());
                 for n in names {
                     ui.selectable_value(value, Some(n.clone()), n.as_str());
@@ -311,7 +311,7 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut SignatureForm, s: &Session, t: &Tokens, 
         let r = egui::ComboBox::from_id_salt("signature-pick")
             .width(220.0)
             .selected_text(shown)
-            .show_ui(ui, |ui| {
+            .show_choices(ui, |ui| {
                 for n in &f.names {
                     let on = f.editing.as_deref().is_some_and(|e| e.eq_ignore_ascii_case(n));
                     if ui.selectable_label(on, n.as_str()).clicked() && !on {

@@ -178,7 +178,7 @@ fn months(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
             acts.push(Action::Run("calendar.months", json!({"count": count - 1})));
         }
     }
-    resp.context_menu(|ui| {
+    crate::menus::right_click(&resp, |ui| {
         for n in 1..=6u8 {
             let label = if n == 1 { tl!("1 month").to_string() } else { tf!("{n} months", n = n) };
             if ui.radio(count == n, label).clicked() {

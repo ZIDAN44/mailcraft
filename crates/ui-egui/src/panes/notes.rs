@@ -206,7 +206,7 @@ fn note(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, n: &mailcraft_en
             st.note_focus = true;
         }
     }
-    resp.context_menu(|ui| {
+    crate::menus::right_click(&resp, |ui| {
         for (i, name) in NAMES.iter().enumerate() {
             let c = u8::try_from(i).unwrap_or(3);
             let clicked = ui
@@ -252,7 +252,7 @@ fn files(ui: &mut Ui, n: &mailcraft_engine::NoteRef<'_>, inner: egui::Rect, id: 
     let at = m.pos(egui::pos2(icon.right() + 3.0, chip.center().y));
     ui.painter().text(at, m.align(egui::Align2::LEFT_CENTER), count, theme::regular(crate::sizes::CAPTION), ink);
     let uid = &n.note.uid;
-    egui::Popup::menu(&resp).show(|ui| {
+    crate::menus::drop_down(&resp).show(|ui| {
         for (index, f) in files.iter().enumerate() {
             ui.label(format!("{} ({})", f.file_name(), widgets::human_size(f.size())));
             ui.horizontal(|ui| {

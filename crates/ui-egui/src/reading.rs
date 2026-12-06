@@ -333,7 +333,7 @@ fn message_text(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, format
             if link.clicked() {
                 acts.push(Action::OpenUrl(u.clone()));
             }
-            link.context_menu(|ui| {
+            crate::menus::right_click(&link, |ui| {
                 if ui.button(tl!("Copy link")).clicked() {
                     ui.ctx().copy_text(u.clone());
                     ui.close();

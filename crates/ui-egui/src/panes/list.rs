@@ -143,7 +143,7 @@ fn list_head(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>
             }
             if !hidden.is_empty() {
                 let r = more_tabs(ui, t);
-                egui::Popup::menu(&r).show(|ui| {
+                crate::menus::drop_down(&r).show(|ui| {
                     for f in &hidden {
                         if ui.selectable_label(false, tl!(f.label())).clicked() {
                             acts.push(Action::Run("list.filter", json!({"value": f.code()})));
@@ -160,7 +160,7 @@ fn list_head(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>
                     acts.push(Action::Run("view.reverseSort", json!({})));
                 }
                 let r = widgets::dropdown_label(ui, &arrange, t);
-                egui::Popup::menu(&r).show(|ui| arrange_menu(ui, s, acts));
+                crate::menus::drop_down(&r).show(|ui| arrange_menu(ui, s, acts));
             });
         }
     });
@@ -200,11 +200,11 @@ fn list_head_line(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Ac
                 }
                 let arrange = tf!("By {field}", field = tl!(s.prefs.arrange.label()));
                 let r = widgets::dropdown_label(ui, &arrange, t);
-                egui::Popup::menu(&r).show(|ui| arrange_menu(ui, s, acts));
+                crate::menus::drop_down(&r).show(|ui| arrange_menu(ui, s, acts));
             }
             let r = widgets::dropdown_label(ui, tl!(s.filter.label()), t);
             crate::widgets::named(ui, &r, tl!("Filter"), true, None);
-            egui::Popup::menu(&r).show(|ui| {
+            crate::menus::drop_down(&r).show(|ui| {
                 for f in ListFilter::ALL.into_iter().chain((!ListFilter::ALL.contains(&s.filter)).then_some(s.filter)) {
                     if ui.selectable_label(s.filter == f, tl!(f.label())).clicked() {
                         acts.push(Action::Run("list.filter", json!({"value": f.code()})));
@@ -360,7 +360,7 @@ pub(crate) fn group_heading(t: &crate::theme::Tokens, ui: &mut Ui, r: Rect, h: H
         None => shown.to_string(),
     };
     crate::widgets::named(ui, &resp, &name, true, None);
-    resp.context_menu(|ui| {
+    crate::menus::right_click(&resp, |ui| {
         let (label, to) = if folded { ("Expand this group", false) } else { ("Collapse this group", true) };
         if ui.button(tl!(label)).clicked() {
             acts.push(fold(Fold::This(to)));
@@ -644,7 +644,7 @@ pub(crate) fn arrange_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
     // The single-line list's columns (issue #345), as its header's right-click has them: here
     // too, for the keyboard.
     if s.prefs.single_line {
-        ui.menu_button(tl!("Columns"), |ui| columns::columns_menu(ui, s, acts));
+        crate::menus::submenu(ui, tl!("Columns"), |ui| columns::columns_menu(ui, s, acts));
     }
     // Every heading folded away, or shown (issue #189): a folder's list in groups.
     let foldable = s.prefs.groups && s.search.is_none();

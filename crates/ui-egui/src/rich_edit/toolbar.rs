@@ -1,6 +1,7 @@
 //! The message editor's ribbon: formatting, colours, links, pictures, signature, date and time, word count.
 
 use super::*;
+use crate::menus::Choices as _;
 
 /// A ribbon button: an icon or a letter, lit when its format is on.
 pub(super) fn fmt_button(ui: &mut Ui, t: &Tokens, face: Face<'_>, on: bool, tip: &str) -> egui::Response {
@@ -80,7 +81,7 @@ pub(super) fn color_button(
     icons::paint(ui.painter(), Rect::from_min_size(egui::pos2(rect.max.x - 11.0, rect.center().y - 4.0), vec2(8.0, 8.0)), Icon::ChevronDown, t.dim);
     let resp = resp.on_hover_text(tl!(tip));
     let mut picked = None;
-    egui::Popup::menu(&resp).show(|ui| {
+    crate::menus::drop_down(&resp).show(|ui| {
         ui.horizontal_wrapped(|ui| {
             ui.set_max_width(6.0 * 26.0);
             for c in swatches {
@@ -144,21 +145,21 @@ pub(crate) fn ribbon(
             // and changing them, from the message (Outlook's Signature menu on the Message ribbon).
             if !compact {
                 let r = crate::widgets::tool_button(ui, Icon::Signature, "Signature", t, !c.sending);
-                egui::Popup::menu(&r).show(|ui| signature_menu(ui, c, signatures, acts));
+                crate::menus::drop_down(&r).show(|ui| signature_menu(ui, c, signatures, acts));
             }
             // My templates (issue #327): one put in at the cursor; a new one, from the selection.
             if !compact {
                 let r = crate::widgets::menu_tool_button(ui, Icon::Template, "My templates", t, !c.sending);
                 // Closed by a click outside it (or a template chosen): a click on its scroll bar
                 // closed it, as FigCraft found with its own long menus.
-                egui::Popup::menu(&r)
+                crate::menus::drop_down(&r)
                     .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
                     .show(|ui| template_menu(ui, c, templates, &sel, &mut ops, acts));
             }
             // The rest, used less: Check Names, the date and time, the word count; in a narrow
             // pane the formatting left out and the files too.
             let more = crate::widgets::icon_more(ui, "More actions", t);
-            egui::Popup::menu(&more).show(|ui| {
+            crate::menus::drop_down(&more).show(|ui| {
                 if compact {
                     less_used_formatting(ui, &mut ops);
                     ui.separator();
@@ -170,9 +171,9 @@ pub(crate) fn ribbon(
                         acts.push(Action::InsertPicture);
                         ui.close();
                     }
-                    ui.add_enabled_ui(!c.sending, |ui| ui.menu_button(tl!("Signature"), |ui| signature_menu(ui, c, signatures, acts)));
+                    ui.add_enabled_ui(!c.sending, |ui| crate::menus::submenu(ui, tl!("Signature"), |ui| signature_menu(ui, c, signatures, acts)));
                     ui.add_enabled_ui(!c.sending, |ui| {
-                        ui.menu_button(tl!("My templates"), |ui| template_menu(ui, c, templates, &sel, &mut ops, acts))
+                        crate::menus::submenu(ui, tl!("My templates"), |ui| template_menu(ui, c, templates, &sel, &mut ops, acts))
                     });
                 }
                 // The names typed in To, Cc and Bcc looked up (issue #211); Ctrl+K in those boxes.
@@ -183,7 +184,7 @@ pub(crate) fn ribbon(
                 // Today's date or the time at the cursor, in one of a few ways (Outlook's Date &
                 // Time).
                 ui.add_enabled_ui(!c.sending, |ui| {
-                    ui.menu_button(tl!("Date & time"), |ui| {
+                    crate::menus::submenu(ui, tl!("Date & time"), |ui| {
                         for text in date_choices(clock) {
                             if ui.button(text.as_str()).clicked() {
                                 ops.push(Op::Insert(text));
@@ -311,7 +312,7 @@ fn font_box(ui: &mut Ui, c: &Compose, cur: &Style, ops: &mut Vec<Op>) {
         .height(360.0)
         .selected_text(shown)
         .truncate()
-        .show_ui(ui, |ui| {
+        .show_choices(ui, |ui| {
             if ui.selectable_label(cur.font.is_none(), tl!("Default font")).clicked() {
                 ops.push(Op::Font(None));
             }
@@ -347,7 +348,7 @@ fn format_buttons(ui: &mut Ui, t: &Tokens, c: &Compose, (cur, para): (&Style, ri
             let r = egui::ComboBox::from_id_salt(("font-size", c.id))
                 .width(48.0)
                 .selected_text(shown.to_string())
-                .show_ui(ui, |ui| {
+                .show_choices(ui, |ui| {
                     for z in rich::SIZES {
                         if ui.selectable_label(shown == z, z.to_string()).clicked() {
                             ops.push(Op::Size(z));
@@ -479,7 +480,7 @@ fn format_bar(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, acts: &
         }
         if compact {
             let more = crate::widgets::icon_more(ui, "More formatting", t);
-            egui::Popup::menu(&more).show(|ui| less_used_formatting(ui, &mut ops));
+            crate::menus::drop_down(&more).show(|ui| less_used_formatting(ui, &mut ops));
         }
     });
     apply_ops(ui.ctx(), ed, c, ops);

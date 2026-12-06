@@ -321,7 +321,7 @@ pub(super) fn kind_choice(ui: &mut Ui, id: &str, kind: &mut AccountKind, kinds: 
     let r = egui::ComboBox::from_id_salt(id)
         .width(ui.available_width().min(280.0))
         .selected_text(kind_name(*kind))
-        .show_ui(ui, |ui| {
+        .show_choices(ui, |ui| {
             for k in kinds {
                 ui.selectable_value(kind, *k, kind_name(*k));
             }

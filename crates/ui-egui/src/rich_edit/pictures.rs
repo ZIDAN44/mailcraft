@@ -210,7 +210,7 @@ pub(super) fn picture(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose,
             ed.refocus = Some(at..at + 1);
         }
     }
-    r.context_menu(|ui| {
+    crate::menus::right_click(&r, |ui| {
         ui.set_min_width(160.0);
         let own_w = own.map_or(size.x, |s| s.x);
         let choices: [(String, Option<f32>); 4] =

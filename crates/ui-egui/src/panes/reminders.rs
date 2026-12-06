@@ -2,6 +2,7 @@
 //! own window lists them the same way), each to dismiss, snooze or open; and a desktop
 //! notification when one comes.
 
+use crate::menus::Choices as _;
 use egui::{RichText, Ui, vec2};
 use mailcraft_engine::model::dates;
 use mailcraft_engine::{DueReminder, Session};
@@ -285,7 +286,7 @@ fn body(ui: &mut Ui, st: &mut State, s: &Session, t: &Tokens, acts: &mut Vec<Act
         let r = egui::ComboBox::from_id_salt("reminder-snooze")
             .width(200.0)
             .selected_text(snooze_label(snooze))
-            .show_ui(ui, |ui| {
+            .show_choices(ui, |ui| {
                 for m in SNOOZES {
                     ui.selectable_value(&mut st.snooze, Some(m), snooze_label(m));
                 }

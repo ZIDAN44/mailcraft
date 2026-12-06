@@ -55,7 +55,7 @@ fn left_options(ui: &mut Ui, t: &Tokens, c: &mut mailcraft_engine::Compose, f: &
         || !c.reply_to.is_empty()
         || c.follow_up.is_some();
     let r = widgets::tool_toggle(ui, Icon::Gear, "Options", t, any);
-    egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+    crate::menus::drop_down(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         let mut plain = c.plain;
         if ui.checkbox(&mut plain, tl!("Plain text")).on_hover_text(tl!("Send without formatting")).changed() {
             c.plain = plain;
@@ -68,7 +68,7 @@ fn left_options(ui: &mut Ui, t: &Tokens, c: &mut mailcraft_engine::Compose, f: &
             c.importance = if low { -1 } else { 0 };
         }
         // Outlook's Follow Up for the sender, with the importance as its Tags have it.
-        ui.menu_button(tl!("Follow up"), |ui| follow_up_menu(ui, t, c, &f.clock, acts)).response.on_hover_text(follow_up_about());
+        crate::menus::submenu(ui, tl!("Follow up"), |ui| follow_up_menu(ui, t, c, &f.clock, acts)).response.on_hover_text(follow_up_about());
         let mut receipt = c.read_receipt;
         if ui
             .checkbox(&mut receipt, tl!("Read receipt"))
@@ -88,7 +88,7 @@ fn left_options(ui: &mut Ui, t: &Tokens, c: &mut mailcraft_engine::Compose, f: &
             c.show_reply_to = reply_to;
         }
         if f.can_delay {
-            ui.menu_button(tl!("Delay delivery"), |ui| delay_menu(ui, t, c, &f.clock))
+            crate::menus::submenu(ui, tl!("Delay delivery"), |ui| delay_menu(ui, t, c, &f.clock))
                 .response
                 .on_hover_text(tl!("Keep it in the Outbox and send it later (MailCraft has to be running then)"));
         }
@@ -97,7 +97,7 @@ fn left_options(ui: &mut Ui, t: &Tokens, c: &mut mailcraft_engine::Compose, f: &
     if let Some(at) = c.send_after.filter(|_| f.can_delay) {
         let label = tf!("Sends {when}", when = crate::i18n::date(&dates::when_text(at, &f.clock)));
         let r = widgets::tool_toggle(ui, Icon::Clock, &label, t, true);
-        egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| delay_menu(ui, t, c, &f.clock));
+        crate::menus::drop_down(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| delay_menu(ui, t, c, &f.clock));
     }
     // Flagged to follow up: when it's due, in sight, as the reading pane says it.
     if let Some(due) = c.follow_up.map(|x| x.due) {
@@ -107,7 +107,7 @@ fn left_options(ui: &mut Ui, t: &Tokens, c: &mut mailcraft_engine::Compose, f: &
             None => tl!("Follow up").to_string(),
         };
         let r = widgets::tool_toggle(ui, Icon::Flag, &label, t, true).on_hover_text(follow_up_about());
-        egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| follow_up_menu(ui, t, c, &f.clock, acts));
+        crate::menus::drop_down(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| follow_up_menu(ui, t, c, &f.clock, acts));
     }
 }
 

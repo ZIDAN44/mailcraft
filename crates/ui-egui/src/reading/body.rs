@@ -683,7 +683,7 @@ pub(crate) fn line_width(ui: &Ui, line: &[mime::Span]) -> f32 {
 /// Right-click on right-to-left text (selectable too): copy the line, or the whole message, as
 /// written.
 pub(super) fn rtl_copy_menu(r: &egui::Response, line: Option<&str>, whole: &str) {
-    r.interact(Sense::click()).context_menu(|ui| {
+    crate::menus::right_click(&r.interact(Sense::click()), |ui| {
         if let Some(line) = line
             && ui.button(tl!("Copy")).clicked()
         {

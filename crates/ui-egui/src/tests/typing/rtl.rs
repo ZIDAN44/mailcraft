@@ -429,3 +429,45 @@ fn dialogs_columns_follow_the_direction() {
     }
     assert!(found.is_empty(), "columns against the left in a dialog:\n{}", found.join("\n"));
 }
+
+/// A menu's items start at its right in Hebrew, those that open a submenu and those that don't,
+/// and at its left in English: in Hebrew only the first were at the right.
+#[test]
+fn a_menus_items_start_from_the_right_in_hebrew() {
+    for lang in ["en", "he"] {
+        let (mut a, _) = app(&format!("rtl-menu-{lang}"));
+        a.ui.language = lang.into();
+        let ctx = egui::Context::default();
+        let size = egui::vec2(1280.0, 800.0);
+        for _ in 0..3 {
+            drawn_text(&ctx, &mut a, size);
+        }
+        let at = drawn_text(&ctx, &mut a, size).iter().find(|d| d.text == "Sam Okafor").unwrap().ink.center();
+        let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed, modifiers: Default::default() };
+        for events in [vec![egui::Event::PointerMoved(at)], vec![button(true)], vec![button(false)]] {
+            drawn_with(&ctx, &mut a, size, events);
+        }
+        for _ in 0..4 {
+            drawn_text(&ctx, &mut a, size);
+        }
+        let drawn = drawn_text(&ctx, &mut a, size);
+        let items: Vec<egui::Rect> = ["Reply", "Follow up", "Move to…", "Junk", "Delete", "Find related"]
+            .iter()
+            .map(|label| {
+                let said = crate::i18n::tr(crate::i18n::current(), label);
+                // The menu isn't cut to a pane.
+                drawn
+                    .iter()
+                    .rfind(|d| d.text == said && d.clip.width() > 1200.0 && d.ink.center().y > 100.0)
+                    .map(|d| d.ink)
+                    .unwrap_or_else(|| panic!("{lang}: no {said}"))
+            })
+            .collect();
+        let edge = |r: &egui::Rect| if lang == "he" { r.right() } else { r.left() };
+        assert!(items.iter().all(|r| (edge(r) - edge(&items[0])).abs() < 2.0), "{lang}: {items:?}");
+        // No wider than its words need: a menu is as wide as its widest item.
+        let (left, right) = items.iter().fold((f32::MAX, f32::MIN), |(l, r), i| (l.min(i.left()), r.max(i.right())));
+        assert!(right - left < 200.0, "{lang}: {left}..{right}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
