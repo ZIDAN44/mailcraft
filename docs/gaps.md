@@ -172,16 +172,14 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 - **Impact:** A new time for one occurrence of a series can't be proposed from its invitation,
   nor taken when a guest proposes one. An account with calendars only (no mail) can't delegate a
-  meeting. The meeting form doesn't show the guests' free/busy times beside it, as Outlook's
-  Scheduling Assistant does. Invitations already in the Inbox aren't offered as an account is
-  added: Invitations in the Inbox… in the calendar finds them.
+  meeting. Invitations already in the Inbox aren't offered as an account is added: Invitations in
+  the Inbox… in the calendar finds them.
 - **Workaround:** Change the occurrence in the calendar: its guests are sent it. Delegate from an
-  account with mail, or in the server's web calendar. Open the guests' calendars in the Schedule
-  view (Open shared calendar…) to find a time, and make the meeting from there.
+  account with mail, or in the server's web calendar.
 - **Cause:** Taking a proposal moves the meeting as a whole; an occurrence's proposal needs that
   occurrence changed on its own. A delegate is told by the account's mail: without mail, the
   server would have to tell them, and Nextcloud and Stalwart don't (Nextcloud doesn't tell the
-  organizer whom either). The form is a dialog of its own, apart from the calendar's views.
+  organizer whom either).
 
 ### 14. Tasks on CalDAV servers: what isn't done yet
 
@@ -237,8 +235,9 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   administrator's rights or another mail program.
 - **Workaround:** Updates can be turned off for the organisation to deploy each version itself.
   What must hold everywhere (a disclaimer, encryption) is set on the mail server too.
-- **Cause:** The interface font waits for fonts to be chosen at all (#166); a mirror for updates
-  being signed (#233). Locks are a program's own, which its user's system can override.
+- **Cause:** MailCraft has a setting for the font mail is written in (#166), none for the
+  interface's. Updates are looked for at MailCraft's own address only. Locks are a program's own,
+  which its user's system can override.
 
 ### 18. Work and school accounts: Need admin approval
 
