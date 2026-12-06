@@ -2430,3 +2430,6 @@ count	occurrences	Terminen
 	Save as Search Folder…	Als Suchordner speichern…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	Im dunklen Design bleiben Nachrichten, die Sie lesen und schreiben, auf einer hellen Seite, in ihren eigenen Farben
 	Edit subject	Betreff bearbeiten
+	Remind me of attachments I mention	An erwähnte Anhänge erinnern
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Eine Nachricht, die etwas Angehängtes erwähnt, etwa „siehe Anhang“, fragt vor dem Senden nach, wenn nichts angehängt ist.
+	The message says “{word}”, but nothing is attached.	Die Nachricht sagt „{word}“, aber es ist nichts angehängt.

@@ -77,6 +77,43 @@ fn quote_line(c: &Compose) -> Option<usize> {
 }
 
 impl Compose {
+    /// Where the writer's own text ends (a byte offset): at the signature put in (changed since,
+    /// at its first line as it was put in), else at the line drawn over a reply's quote, else at
+    /// the end.
+    pub fn own_text_end(&self) -> usize {
+        let quote = quote_line(self).and_then(|i| self.body.char_indices().nth(i).map(|(b, _)| b)).unwrap_or(self.body.len());
+        self.signature_at().or_else(|| self.signature_first_line_at(quote)).unwrap_or(quote).min(quote)
+    }
+
+    /// Where a signature changed since it was put in starts: its first line as it was, the last
+    /// that is a line of its own above `end`, not the start of a longer one ("Riley Moreno will
+    /// send it"); a disclaimer under it, once a word of it was changed, was read as the writer's
+    /// (issue #406). A line too short to tell from the text isn't looked for.
+    fn signature_first_line_at(&self, end: usize) -> Option<usize> {
+        let first = self.signature.lines().map(str::trim).find(|l| !l.is_empty() && *l != "--")?;
+        if first.chars().count() < 4 {
+            return None;
+        }
+        let text = self.body.get(..end)?;
+        let starts_line = |at: usize| text.get(..at).is_some_and(|before| before.is_empty() || before.ends_with('\n'));
+        let ends_line = |at: usize| {
+            text.get(at + first.len()..).is_some_and(|after| {
+                let after = after.trim_start_matches([' ', '\t', '\r']);
+                after.is_empty() || after.starts_with('\n')
+            })
+        };
+        text.rmatch_indices(first).map(|(at, _)| at).find(|&at| starts_line(at) && ends_line(at))
+    }
+
+    /// Whether the writer's own text ([`Compose::own_text_end`]) shows a picture of its own,
+    /// which goes with it as a file does: not the signature's, nor the quote's.
+    pub fn own_pictures(&self) -> bool {
+        let mut styles = self.styles.clone();
+        styles.fit(&self.body);
+        let own = self.body.get(..self.own_text_end()).unwrap_or(&self.body);
+        mime::rich::pictures(own, &styles).iter().any(|cid| mime::signature_cid_tag(cid).is_none() && self.inline.iter().any(|p| &p.cid == cid))
+    }
+
     /// Where the signature put in stands (a byte offset), as it was put in: the last above the
     /// quote of a reply, never in it (a reply to one's own message quotes the same signature,
     /// and changing that one would change what was said), nor a copy of its text written above

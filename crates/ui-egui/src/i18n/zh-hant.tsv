@@ -2438,3 +2438,6 @@ count	occurrences	次
 	Save as Search Folder…	另存為搜尋資料夾…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	在深色主題中，您閱讀和撰寫的郵件保持在淺色頁面上，使用其本身的色彩
 	Edit subject	編輯主旨
+	Remind me of attachments I mention	提醒我提到的附件
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	郵件中提到附件（例如「請見附件」）但沒有加入任何附件時，傳送前會先詢問。
+	The message says “{word}”, but nothing is attached.	郵件中寫了「{word}」，但沒有加入任何附件。

@@ -96,6 +96,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     exposed = true;
                     tf!("{n} people who may not know each other will all see each other's addresses.", n = count)
                 }
+                // Issue #406: as written, for the writer to know what was found.
+                SendCheck::NoAttachment { word } => tf!("The message says “{word}”, but nothing is attached.", word = word),
             });
             for line in unread.into_iter().chain(lines) {
                 ui.horizontal(|ui| {

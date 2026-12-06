@@ -169,6 +169,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             signature_line,
             r#"{"on"?: bool (a signature put in starts with the `-- ` line; off, it goes in without one, as Outlook puts it)}"#
         ),
+        toggle!(
+            "options.attachmentReminder",
+            "Remind me of attachments I mention",
+            "File › Options › Mail",
+            attachment_reminder,
+            r#"{"on"?: bool (on, a message that says something is attached but has nothing attached is held by compose.send, {"check": [{"kind": "noAttachment", ...}]})}"#
+        ),
         CommandSpec::new("spelling.addWord", "Add to dictionary", "Message editor › Spelling", |s, v| {
             let word = p::req_str(v, "word")?;
             let w = crate::session::dictionary_word(word).ok_or_else(|| CmdError::Params(format!("`{word}` isn't a word")))?;

@@ -2430,3 +2430,6 @@ count	occurrences	kez
 	Save as Search Folder…	Arama Klasörü olarak kaydet…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	Koyu temada okuduğunuz ve yazdığınız iletiler kendi renkleriyle açık bir sayfada kalır
 	Edit subject	Konuyu düzenle
+	Remind me of attachments I mention	Bahsettiğim ekleri hatırlat
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	“Ekte bulabilirsiniz” gibi bir ekten söz eden ileti, hiçbir şey eklenmemişse gönderilmeden önce sorar.
+	The message says “{word}”, but nothing is attached.	İletide “{word}” yazıyor, ancak hiçbir şey eklenmemiş.

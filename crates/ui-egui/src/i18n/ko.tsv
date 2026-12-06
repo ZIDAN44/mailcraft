@@ -2429,3 +2429,6 @@ count	occurrences	회
 	Save as Search Folder…	검색 폴더로 저장…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	어두운 테마에서도 읽고 쓰는 메시지는 밝은 페이지에 원래 색으로 표시됩니다
 	Edit subject	제목 편집
+	Remind me of attachments I mention	언급한 첨부 파일 알림
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	“첨부 파일 참조”처럼 첨부를 언급한 메시지에 아무것도 첨부되지 않았으면 보내기 전에 확인합니다.
+	The message says “{word}”, but nothing is attached.	메시지에 “{word}”라고 쓰여 있지만 첨부된 것이 없습니다.

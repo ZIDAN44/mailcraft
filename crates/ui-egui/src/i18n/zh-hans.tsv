@@ -2435,3 +2435,6 @@ count	occurrences	次
 	Save as Search Folder…	另存为搜索文件夹…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	在深色主题中，你阅读和撰写的邮件保持在浅色页面上，使用其自身的颜色
 	Edit subject	编辑主题
+	Remind me of attachments I mention	提醒我提到的附件
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	邮件中提到附件（例如“请见附件”）但没有添加任何附件时，发送前会先询问。
+	The message says “{word}”, but nothing is attached.	邮件中写了“{word}”，但没有添加任何附件。

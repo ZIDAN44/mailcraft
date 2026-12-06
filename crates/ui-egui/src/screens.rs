@@ -133,6 +133,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
         Some(Dialog::SendCheck(vec![
             mailcraft_engine::SendCheck::Lookalike { address: "orders@printsh0p.example".into(), like: "printshop.example".into() },
             mailcraft_engine::SendCheck::Exposed { count: 12 },
+            mailcraft_engine::SendCheck::NoAttachment { word: "attached".into() },
         ])),
         Some(Dialog::CheckNames(Box::new(crate::dialogs::CheckNamesForm {
             asks: vec![crate::dialogs::NameChoice {

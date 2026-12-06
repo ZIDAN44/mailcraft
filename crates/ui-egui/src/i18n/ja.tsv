@@ -2426,3 +2426,6 @@ count	occurrences	回
 	Save as Search Folder…	検索フォルダーとして保存…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	ダーク テーマでも、読むメッセージと書くメッセージは明るいページのまま、元の色で表示されます
 	Edit subject	件名を編集
+	Remind me of attachments I mention	本文で触れた添付ファイルを確認する
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	「添付をご覧ください」のように添付に触れたメッセージに何も添付されていないときは、送信前に確認します。
+	The message says “{word}”, but nothing is attached.	メッセージに「{word}」とありますが、何も添付されていません。

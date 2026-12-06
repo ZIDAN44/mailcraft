@@ -3,7 +3,7 @@
 //! signature is easily read wrong).
 
 use super::ical::links_in;
-use crate::messages::quoted::{self, Field};
+use crate::messages::quoted::quote_starts;
 
 /// The most lines of a signature looked at.
 const SIGNATURE_LINES: usize = 12;
@@ -25,17 +25,6 @@ impl FoundDetails {
     pub fn is_empty(&self) -> bool {
         self.phones.is_empty() && self.websites.is_empty()
     }
-}
-
-/// Where a reply's quoted message begins: a quoted line, Outlook's "Original Message" or its
-/// From header (in any language: `Von:`, `De :`…), or a "… wrote:" line.
-fn quote_starts(line: &str) -> bool {
-    let l = line.trim();
-    let lower = l.to_ascii_lowercase();
-    l.starts_with('>')
-        || lower.starts_with("-----original message")
-        || (quoted::is(l, Field::From) && l.contains('@'))
-        || (lower.ends_with("wrote:") && lower.len() < 200)
 }
 
 /// The details in the signature of a message's text from `name` (`email`): the lines after its

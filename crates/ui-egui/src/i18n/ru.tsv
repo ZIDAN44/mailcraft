@@ -2443,3 +2443,6 @@ count	occurrences	повторений
 	Save as Search Folder…	Сохранить как папку поиска…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	В тёмной теме сообщения, которые вы читаете и пишете, остаются на светлой странице, в своих цветах
 	Edit subject	Изменить тему
+	Remind me of attachments I mention	Напоминать о вложениях, которые я упоминаю
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Сообщение, в котором упомянуто вложение, например «см. вложение», спрашивает перед отправкой, если ничего не вложено.
+	The message says “{word}”, but nothing is attached.	В сообщении написано «{word}», но ничего не вложено.

@@ -2430,3 +2430,6 @@ count	occurrences	occurrences
 	Save as Search Folder…	Enregistrer comme dossier de recherche…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	Dans le thème sombre, les messages que vous lisez et écrivez restent sur une page claire, dans leurs propres couleurs
 	Edit subject	Modifier l’objet
+	Remind me of attachments I mention	Me rappeler les pièces jointes que je mentionne
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un message qui annonce une pièce jointe, comme « voir ci-joint », demande avant de partir sans rien de joint.
+	The message says “{word}”, but nothing is attached.	Le message dit « {word} », mais rien n'est joint.

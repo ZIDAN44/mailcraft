@@ -2425,3 +2425,6 @@ count	occurrences	פעמים
 	Save as Search Folder…	שמירה כתיקיית חיפוש…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	בערכת הנושא הכהה, הודעות שאתה קורא וכותב נשארות על דף בהיר, בצבעים שלהן
 	Edit subject	עריכת הנושא
+	Remind me of attachments I mention	הזכר לי קבצים מצורפים שאני מזכיר
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	הודעה שאומרת שמשהו מצורף, כמו „ראה קובץ מצורף”, שואלת לפני שהיא נשלחת בלי שום דבר מצורף.
+	The message says “{word}”, but nothing is attached.	ההודעה אומרת „{word}”, אבל שום דבר לא מצורף.

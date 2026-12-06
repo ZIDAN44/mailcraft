@@ -2425,3 +2425,6 @@ count	occurrences	keer
 	Save as Search Folder…	Opslaan als zoekmap…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	In het donkere thema blijven berichten die u leest en schrijft op een lichte pagina, in hun eigen kleuren
 	Edit subject	Onderwerp bewerken
+	Remind me of attachments I mention	Herinner me aan bijlagen die ik noem
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Een bericht dat iets bijgevoegds noemt, zoals “zie bijlage”, vraagt het eerst als er niets is bijgevoegd.
+	The message says “{word}”, but nothing is attached.	Het bericht zegt “{word}”, maar er is niets bijgevoegd.

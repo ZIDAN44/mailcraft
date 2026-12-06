@@ -171,6 +171,25 @@ fn a_check_before_sending_that_cant_be_shown_still_says_so() {
     assert!(has(&texts, "Send anyway"), "{texts:?}");
 }
 
+/// Issue #406: a message that says something is attached, sent with nothing attached, is held:
+/// the check before sending says what it says, and Send anyway sends it.
+#[test]
+fn a_message_saying_its_attached_with_nothing_attached_asks_first() {
+    let (mut a, _) = app("send-check-attachment");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": "ann@example.org", "subject": "Plans", "body": "The plans are attached."}));
+    a.run("compose.send", json!({}));
+    assert!(matches!(a.ui.dialog, Some(Dialog::SendCheck(_))), "held to look at");
+    frame(&ctx, &mut a, vec![]);
+    let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 800.0));
+    assert!(has(&texts, "The message says “attached”, but nothing is attached."), "{texts:?}");
+    assert!(has(&texts, "Send anyway"), "{texts:?}");
+    assert!(a.session.compose.is_some(), "nothing went");
+}
+
 /// Issue #115: Ctrl+Enter sent at once, and a slip of the keys sent a message unfinished. It asks
 /// first: Don't send leaves the message as it was; Send sends it, and with Don't ask again ticked,
 /// Ctrl+Enter sends from then on (or, kept with Don't send, does nothing). Alt+S sends as ever, and

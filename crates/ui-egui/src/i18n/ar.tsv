@@ -2434,3 +2434,6 @@ count	occurrences	مرات
 	Save as Search Folder…	حفظ كمجلد بحث…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	في السمة الداكنة، تبقى الرسائل التي تقرؤها وتكتبها على صفحة فاتحة، بألوانها الخاصة
 	Edit subject	تحرير الموضوع
+	Remind me of attachments I mention	ذكّرني بالمرفقات التي أذكرها
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	الرسالة التي تقول إن شيئًا مرفق، مثل «انظر المرفق»، تسأل قبل إرسالها دون أي مرفق.
+	The message says “{word}”, but nothing is attached.	تقول الرسالة «{word}»، لكن لا شيء مرفق.

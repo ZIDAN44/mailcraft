@@ -250,6 +250,10 @@ pub struct Prefs {
     /// A signature put in starts with the `-- ` line (RFC 3676's delimiter, which mail programs
     /// find a signature by); off (#354), it goes in as Outlook puts one, without.
     pub signature_line: bool,
+    /// A message whose text says something is attached ("see attached") but that has nothing
+    /// attached is held before it's sent, to look at (issue #406), as Outlook's attachment
+    /// reminder. On at first.
+    pub attachment_reminder: bool,
     /// The interface's text size in percent (the comment on issue #267): everything in the
     /// window drawn larger or smaller, as a browser zooms; 100 is MailCraft's own.
     #[serde(default = "normal_text", skip_serializing_if = "is_normal_text", deserialize_with = "checked_text_size")]
@@ -555,6 +559,7 @@ impl Default for Prefs {
             compose_size: None,
             compose_html: false,
             signature_line: true,
+            attachment_reminder: true,
             text_size: NORMAL_TEXT,
             close_to_tray: false,
             start_in_tray: false,

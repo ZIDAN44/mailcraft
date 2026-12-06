@@ -2429,3 +2429,6 @@ count	occurrences	ripetizioni
 	Save as Search Folder…	Salva come cartella di ricerca…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	Nel tema scuro, i messaggi che leggi e scrivi restano su una pagina chiara, con i loro colori
 	Edit subject	Modifica oggetto
+	Remind me of attachments I mention	Ricordami gli allegati che cito
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un messaggio che dice di avere qualcosa in allegato, come «vedi allegato», chiede prima di essere inviato senza allegati.
+	The message says “{word}”, but nothing is attached.	Il messaggio dice «{word}», ma non c'è nulla in allegato.

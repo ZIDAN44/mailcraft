@@ -2443,3 +2443,6 @@ count	occurrences	wystąpieniach
 	Save as Search Folder…	Zapisz jako folder wyszukiwania…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	W ciemnym motywie wiadomości, które czytasz i piszesz, pozostają na jasnej stronie, we własnych kolorach
 	Edit subject	Edytuj temat
+	Remind me of attachments I mention	Przypominaj o wspomnianych załącznikach
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Wiadomość, w której mowa o załączniku, np. „w załączeniu”, pyta przed wysłaniem, jeśli nic nie załączono.
+	The message says “{word}”, but nothing is attached.	Wiadomość mówi „{word}”, ale nic nie załączono.

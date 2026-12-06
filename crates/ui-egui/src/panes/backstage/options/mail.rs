@@ -192,6 +192,20 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             },
             acts,
         );
+        // Issue #406: held before sending when the text says a file goes and none does.
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Remind me of attachments I mention"),
+                about: Some(tl!("A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.")),
+                on: s.prefs.attachment_reminder,
+                cmd: "options.attachmentReminder",
+            },
+            acts,
+        );
         // Issue #115: Ctrl+Enter sends at once only when that's chosen.
         setting_by(s, "options.ctrlEnter", ui, t, false, tl!("Ctrl+Enter in a message"), None, |ui| {
             use mailcraft_engine::CtrlEnter;

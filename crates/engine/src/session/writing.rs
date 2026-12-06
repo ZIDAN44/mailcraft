@@ -48,6 +48,9 @@ pub enum SendCheck {
     /// other (each organisation outside the sender's own counted once, each address at a big mail
     /// service on its own).
     Exposed { count: usize },
+    /// Its text says something is attached (`word`, as
+    /// `mailcraft_model::messages::attachment_words` finds it), but nothing is (issue #406).
+    NoAttachment { word: String },
 }
 
 /// What a reply or forward goes with ([`Session::reply_head`]).
@@ -633,6 +636,14 @@ impl Session {
         }
         if people.len() >= EXPOSED_FROM {
             found.push(SendCheck::Exposed { count: people.len() });
+        }
+        // Said in the writer's own text, above the signature and a reply's quote.
+        if self.prefs.attachment_reminder
+            && d.attachments.is_empty()
+            && !c.own_pictures()
+            && let Some(word) = mailcraft_model::messages::attachment_words::says_attached(c.body.get(..c.own_text_end()).unwrap_or(&c.body))
+        {
+            found.push(SendCheck::NoAttachment { word: word.to_string() });
         }
         found
     }

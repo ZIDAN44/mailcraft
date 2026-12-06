@@ -2430,3 +2430,6 @@ count	occurrences	előfordulás
 	Save as Search Folder…	Mentés keresési mappaként…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	A sötét témában az olvasott és írt üzenetek világos lapon maradnak, a saját színeikben
 	Edit subject	Tárgy szerkesztése
+	Remind me of attachments I mention	Emlékeztessen az említett mellékletekre
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Az az üzenet, amely mellékletet említ, például „lásd a mellékletben”, küldés előtt rákérdez, ha nincs semmi csatolva.
+	The message says “{word}”, but nothing is attached.	Az üzenetben ez áll: „{word}”, de nincs semmi csatolva.

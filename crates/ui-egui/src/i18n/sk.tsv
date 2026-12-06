@@ -2444,3 +2444,6 @@ count	occurrences	opakovaní
 	Save as Search Folder…	Uložiť ako priečinok hľadania…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	V tmavom motíve zostávajú správy, ktoré čítate a píšete, na svetlej stránke vo vlastných farbách
 	Edit subject	Upraviť predmet
+	Remind me of attachments I mention	Pripomínať prílohy, ktoré spomeniem
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Správa, ktorá spomína prílohu, napríklad „pozri prílohu“, sa pred odoslaním opýta, ak nie je nič priložené.
+	The message says “{word}”, but nothing is attached.	Správa hovorí „{word}“, ale nič nie je priložené.

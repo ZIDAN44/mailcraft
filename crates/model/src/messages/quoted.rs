@@ -174,6 +174,20 @@ pub fn is(line: &str, field: Field) -> bool {
     label(line).is_some_and(|(f, _)| f == field)
 }
 
+/// Where a reply's quoted message begins: a quoted line, Outlook's "Original Message" or its
+/// From header (in any language: `Von:`, `De :`…), or a "… wrote:" line.
+pub(crate) fn quote_starts(line: &str) -> bool {
+    let l = line.trim();
+    let lower = l.to_ascii_lowercase();
+    l.starts_with('>') || lower.starts_with("-----original message") || (is(l, Field::From) && l.contains('@')) || says_wrote(l)
+}
+
+/// A "… wrote:" line, which may head a quote, or be the writer's own ("Ana wrote: …").
+pub(crate) fn says_wrote(line: &str) -> bool {
+    let lower = line.trim().to_ascii_lowercase();
+    lower.ends_with("wrote:") && lower.len() < 200
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

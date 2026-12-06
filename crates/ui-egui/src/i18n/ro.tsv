@@ -2429,3 +2429,6 @@ count	occurrences	apariții
 	Save as Search Folder…	Salvează ca folder de căutare…
 	In the dark theme, messages you read and write stay on a light page, in their own colours	În tema întunecată, mesajele pe care le citiți și le scrieți rămân pe o pagină deschisă, în culorile lor
 	Edit subject	Editează subiectul
+	Remind me of attachments I mention	Amintește-mi de atașamentele pe care le menționez
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un mesaj care spune că are ceva atașat, cum ar fi „vezi atașat”, întreabă înainte de a fi trimis fără nimic atașat.
+	The message says “{word}”, but nothing is attached.	Mesajul spune „{word}”, dar nu este nimic atașat.
