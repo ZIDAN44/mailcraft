@@ -23,6 +23,7 @@ on GitHub.
 
 ### Fixed
 
+- An on-premises Exchange account behind a proxy that passes the two halves of a sign-in to different Exchange servers is no longer asked for its password, which was right: MailCraft signs in again on a new connection, twice at most, and where the proxy keeps doing it, says that the proxy has to keep each connection's requests on one server, and waits until you ask it to try again; a message sent meanwhile waits in the Outbox until then (#372).
 - Adding an account, or saving changed servers, where a server's certificate is made out to its mail service's names (a domain's own `imap.` name, #402): the window looks for the mail service's own servers first and offers **Use your mail service's server**, checked as usual with nothing to trust, as the main window does. Trusting that certificate is offered only where none is found.
 - Mail from a Microsoft account whose organisation has turned off sending over SMTP ("SmtpClientAuthentication is disabled", #403) is said to be so, and MailCraft offers **Use Microsoft Graph**, which sends without SMTP, as it does where IMAP is closed. Moving an account to Microsoft Graph keeps the mail waiting in its Outbox, which went before, and sends it through Graph.
 

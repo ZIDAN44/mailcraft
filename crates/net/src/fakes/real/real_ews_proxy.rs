@@ -164,3 +164,40 @@ fn real_ews_ntlm_behind_a_proxy_connections_side_by_side() {
     let failed: Vec<String> = workers.into_iter().flat_map(|w| w.join().unwrap()).collect();
     assert!(failed.is_empty(), "{} failed: {:?}", failed.len(), failed.iter().take(5).collect::<Vec<_>>());
 }
+
+/// Issue #372: behind an Envoy that passes each request to two NTLM servers in turn
+/// (`SERVERS=2 setup/ews-ntlm-envoy.sh`, no grommunio), every sign-in's answer goes to the
+/// other server than its challenge's. The account isn't asked for its password, which is right:
+/// it says the proxy splits the sign-in.
+///
+/// ```text
+/// SSL_CERT_FILE=<the test authority, PEM> \
+///   MAILCRAFT_REAL_EWS_SPLIT="https://127.0.0.1:38543/EWS/Exchange.asmx CORP\\riley pw" \
+///   cargo test -p mailcraft-net real_ews_ntlm_behind_a_proxy_that_splits -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "needs the EWS NTLM servers behind Envoy, split, in MAILCRAFT_REAL_EWS_SPLIT"]
+fn real_ews_ntlm_behind_a_proxy_that_splits_the_sign_in() {
+    let Some((url, user, password)) = std::env::var("MAILCRAFT_REAL_EWS_SPLIT").ok().and_then(|v| {
+        let mut p = v.split_whitespace().map(str::to_string);
+        Some((p.next()?, p.next()?, p.next()?))
+    }) else {
+        eprintln!("MAILCRAFT_REAL_EWS_SPLIT not set: skipped");
+        return;
+    };
+    let mut pool = Pool::new(crate::fake::store("real-ews-split"), std::sync::Arc::new(MemoryCredentials::default()));
+    let account = AccountConfig { id: "s1".into(), email: "riley@contoso.test".into(), username: user, ews: Some(url), ..Default::default() };
+    pool.submit(Job::Start { account, password: Some(Secret(password)) });
+    let (mut said, mut asked) = (None, Vec::new());
+    let end = Instant::now() + Duration::from_secs(30);
+    while Instant::now() < end && said.is_none() {
+        match pool.wait(Duration::from_millis(100)) {
+            Some(Event::Status { status: SyncStatus::NeedsPassword { error }, .. }) => asked.push(error),
+            Some(Event::Status { status: SyncStatus::Error { error, .. }, .. }) => said = Some(error),
+            _ => {}
+        }
+    }
+    eprintln!("said: {said:?}");
+    assert!(asked.is_empty(), "asked for the password: {asked:?}");
+    assert!(said.is_some_and(|e| e.contains("the proxy in front of Exchange") && e.contains("EX01") && e.contains("EX02")));
+}

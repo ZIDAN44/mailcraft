@@ -246,6 +246,13 @@ fn a_refused_ntlm_answer_says_which_servers_took_part() {
     assert!(proxy.contains("from envoy was refused by a server that doesn't say"), "{proxy}");
     let odd = refusal_note(&from(&[("X-FEServer", &format!("EX\n01{}", "x".repeat(200)))]), &from(&[]), false);
     assert!(!odd.contains('\n') && odd.len() < 220, "{odd}");
+    // Only two machines that name themselves, and differently, split a sign-in: a proxy's own
+    // name (`Server`) says nothing of which machine answered.
+    let split = split_sign_in(&from(&[("X-FEServer", "EX01")]), &from(&[("x-feserver", "EX02")]));
+    assert!(split.is_some_and(|m| m.contains("from EX01") && m.contains("to EX02")));
+    assert!(split_sign_in(&from(&[("X-FEServer", "EX01")]), &from(&[("X-FEServer", "ex01")])).is_none());
+    assert!(split_sign_in(&from(&[("Server", "envoy")]), &from(&[("X-FEServer", "EX02")])).is_none());
+    assert!(split_sign_in(&from(&[("X-FEServer", " ")]), &from(&[("X-FEServer", "EX02")])).is_none());
 }
 
 /// Issue #145: the mailbox server's cookie a load balancer sets is taken as it can go back in a

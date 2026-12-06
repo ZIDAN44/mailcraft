@@ -35,7 +35,7 @@ impl From<NetError> for mailcraft_jmap::Error {
             NetError::Tls(m) => E::Tls(m),
             NetError::Untrusted(shown) => E::Tls(shown.refusal()),
             NetError::Protocol(m) => E::Protocol(m),
-            NetError::No(m) | NetError::NoFolder(m) | NetError::Refused(m) | NetError::MailboxClosed(m) => E::No(m),
+            NetError::No(m) | NetError::NoFolder(m) | NetError::Refused(m) | NetError::Split(m) | NetError::MailboxClosed(m) => E::No(m),
             NetError::Bad(m) => E::Bad(m),
             NetError::Auth(m) => E::Auth(m),
             NetError::Closed(m) => E::Closed(m),

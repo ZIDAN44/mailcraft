@@ -315,6 +315,59 @@ fn ntlm_starts_again_when_the_connection_closed_with_the_challenge() {
     assert_eq!(c.mailboxes().unwrap().len(), 1);
 }
 
+/// Issue #372: a proxy that passed a sign-in's answer to another of Exchange's servers than the
+/// one that gave its challenge (each names itself in `X-FEServer`) had it refused, and that was
+/// taken for a wrong password: the account asked for its password, which was right. Signed in
+/// again on a new connection, it goes through once the proxy keeps the two halves together.
+#[test]
+fn ntlm_signs_in_again_when_a_proxy_split_the_sign_in() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let port = crate::http::Url::parse(&server.url).unwrap().port;
+    let proxy = crate::fakes::pooling::Pooling { split_answers: 2, ..Default::default() };
+    let url = format!("http://127.0.0.1:{}/EWS/Exchange.asmx", proxy.to(port));
+    let c = crate::ews::Client::connect(&url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    assert_eq!(c.mailboxes().unwrap().len(), 1);
+    let d = server.data.lock().unwrap();
+    assert_eq!((d.refused, d.handshakes), (2, 1), "two answers split, then signed in");
+}
+
+/// Issue #372: a proxy that always splits a sign-in between two of Exchange's servers is said to,
+/// after two tries more; it isn't taken for a wrong password. The account then waits until asked:
+/// tried again by itself, as a connection lost is, each round was three answers more, which a
+/// proxy sharing its connections to the server may count against the password.
+#[test]
+fn a_proxy_that_always_splits_the_sign_in_is_said_to() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let port = crate::http::Url::parse(&server.url).unwrap().port;
+    let proxy = crate::fakes::pooling::Pooling { split_answers: usize::MAX, ..Default::default() };
+    let url = format!("http://127.0.0.1:{}/EWS/Exchange.asmx", proxy.to(port));
+    let e = crate::ews::Client::connect(&url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").err().unwrap();
+    assert!(matches!(&e, crate::NetError::Split(m) if m.contains("from EX01") && m.contains("to EX02")), "{e}");
+    assert_eq!(server.data.lock().unwrap().refused, 3, "the first answer and two more");
+
+    let store = crate::fake::store("ews-split-waits");
+    let mut pool = crate::worker::Pool::new(store, Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::Start { account: account("a1", &url), password: Some(Secret(PASSWORD.into())) });
+    let seen = until(&pool, "the error", |e| matches!(e, Event::Status { status: SyncStatus::Error { .. } | SyncStatus::NeedsPassword { .. }, .. }));
+    assert!(seen.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::Error { error, .. }, .. } if error.contains("proxy"))), "{seen:?}");
+    eventually("the account's thread waiting", || pool.idle("a1"));
+    // Past the first wait of an account tried again by itself (five seconds).
+    std::thread::sleep(Duration::from_secs(7));
+    assert_eq!(server.data.lock().unwrap().refused, 6, "one more round, the account's, and no other");
+    // A message sent meanwhile stays in the Outbox for the next sign-in: it isn't refused for good.
+    let raw = b"From: riley@contoso.example\r\nTo: zoe@contoso.example\r\nSubject: Rota\r\nMessage-ID: <r1@x>\r\n\r\nx\r\n".to_vec();
+    let recipients = vec!["zoe@contoso.example".into()];
+    pool.submit(Job::Send { account: "a1".into(), id: 7, raw, from: "riley@contoso.example".into(), recipients, sent_folder: None });
+    let seen = events_until(&pool, "the message's fate", |seen| {
+        seen.iter().any(|e| matches!(e, Event::Queued { id: 7, .. } | Event::SendFailed { id: 7, .. }))
+    });
+    assert!(seen.iter().any(|e| matches!(e, Event::Queued { id: 7, error, .. } if error.contains("proxy"))), "{seen:?}");
+}
+
 /// A rejected NTLM Type 3 response must fail instead of retrying forever.
 #[test]
 fn ntlm_rejects_bad_credentials_without_reauthentication_loop() {

@@ -72,7 +72,18 @@ impl Client {
         }
         let gate = Gate::of(&self.url);
         let mut again = false;
-        for attempt in 0..4 {
+        let mut splits = 0;
+        for attempt in 0..4 + SPLIT_TRIES {
+            // An NTLM answer refused by another of the server's machines than the one that gave
+            // its challenge: what the proxy in front of them did, said so (issue #372).
+            let mut split = None;
+            // The tries a split sign-in took aren't counted against the other ways in, which
+            // have the four rounds they had before: the ways from Kerberos to NTLM and back
+            // don't count their tries, and a fifth round would send another NTLM answer.
+            let tries = attempt.saturating_sub(splits);
+            if tries >= 4 {
+                break;
+            }
             let scheme = *self.scheme.borrow();
             let was_signed_in = *self.signed_in.borrow();
             // A connection signs in with no other request to the server out or begun meanwhile,
@@ -115,7 +126,7 @@ impl Client {
                         // The connection closed with the challenge (a proxy that closes them after
                         // so many requests): the answer on a new one was refused, and taken for a
                         // wrong password. The sign-in starts again there.
-                        if attempt < 3 && !self.conn.borrow().as_ref().is_some_and(Conn::usable) {
+                        if tries < 3 && !self.conn.borrow().as_ref().is_some_and(Conn::usable) {
                             continue;
                         }
                         let challenge = unb64(token).ok_or_else(|| NetError::Protocol("bad NTLM challenge".into()))?;
@@ -128,6 +139,7 @@ impl Client {
                         } else {
                             let anchored = base.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("X-AnchorMailbox"));
                             log::warn!("{}", refusal_note(&first, &resp, anchored));
+                            split = split_sign_in(&first, &resp);
                         }
                         resp
                     }
@@ -139,6 +151,22 @@ impl Client {
             }
             if resp.status != 401 {
                 return Ok(resp);
+            }
+            // The proxy passed the answer to another machine than its challenge's, which can't
+            // check it: not the password's fault, and asking for it again wouldn't help. Signed in
+            // again on a new connection, which a proxy balancing each request may keep on one
+            // machine this time; then said to be the proxy's doing, and left until the user asks
+            // again (a refusal, not a connection lost: not tried again by itself). Twice at most:
+            // a proxy sharing its connections to the server between its users may pass an answer
+            // to a machine holding another challenge, where it counts against the password.
+            if let Some(split) = split {
+                if splits < SPLIT_TRIES {
+                    splits += 1;
+                    *self.conn.borrow_mut() = None;
+                    *self.signed_in.borrow_mut() = false;
+                    continue;
+                }
+                return Err(NetError::Split(split));
             }
             // Not signed in: learn how, once.
             let offered = Client::offered(&resp);
@@ -158,7 +186,7 @@ impl Client {
             // request, not per connection), or on the new connection opened in place of one
             // the server closed (NTLM signs in a connection, and this one never was): signed
             // in again, once. Taken for a refused password, that was asked for anew.
-            if scheme == next && was_signed_in && attempt < 3 {
+            if scheme == next && was_signed_in && tries < 3 {
                 *self.signed_in.borrow_mut() = false;
                 continue;
             }
@@ -167,12 +195,12 @@ impl Client {
             // that closed its connection to the server between them, or took it for another
             // program's request). Signed in again once, on a new connection; a password changed
             // on the server since is refused again, and said so.
-            if signing_in && scheme == next && !again && attempt < 3 && gate.took_before(&self.user, &self.password) {
+            if signing_in && scheme == next && !again && tries < 3 && gate.took_before(&self.user, &self.password) {
                 again = true;
                 *self.conn.borrow_mut() = None;
                 continue;
             }
-            if scheme == next || attempt >= 3 {
+            if scheme == next || tries >= 3 {
                 return Err(NetError::Auth("the server refused the user name or password".into()));
             }
             *self.scheme.borrow_mut() = next;
@@ -359,6 +387,26 @@ impl Gate {
     fn took_before(&self, user: &str, password: &str) -> bool {
         self.took.lock().unwrap_or_else(PoisonError::into_inner).contains(&Gate::fingerprint(user, password))
     }
+}
+
+/// How many times a sign-in the proxy split between two of the server's machines
+/// ([`split_sign_in`]) is done again before it's said to be the proxy's doing.
+const SPLIT_TRIES: usize = 2;
+
+/// Whether an NTLM answer was refused by another of Exchange's machines than the one that gave
+/// its challenge, as each names itself (`X-FEServer`): a proxy that passed the sign-in's two
+/// halves to different machines, which no answer gets through (issue #372). What to say of it.
+pub(super) fn split_sign_in(challenge: &Response, refusal: &Response) -> Option<String> {
+    let named = |r: &Response| {
+        let n = r.header("X-FEServer")?.trim();
+        (!n.is_empty()).then(|| n.chars().filter(|c| !c.is_control()).take(64).collect::<String>())
+    };
+    let (from, to) = (named(challenge)?, named(refusal)?);
+    (!from.eq_ignore_ascii_case(&to)).then(|| {
+        format!(
+            "the proxy in front of Exchange passed the sign-in's challenge from {from} and its answer to {to}, another server, which can't check it: the proxy must keep each connection's requests on one server"
+        )
+    })
 }
 
 /// What the log says of an NTLM answer refused after the server's challenge (issue #372): which

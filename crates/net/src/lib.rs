@@ -82,6 +82,11 @@ pub enum NetError {
     /// Can't go on, for a reason said in full (what to do included): not a server's words.
     #[error("{0}")]
     Refused(String),
+    /// A proxy passed the halves of a sign-in to two of the server's machines (issue #372): what
+    /// to change there, in full. Not the password's fault, and not tried again by itself; a
+    /// message being sent stays in the Outbox, to go once the account is asked to connect again.
+    #[error("{0}")]
+    Split(String),
     /// Microsoft signed the account in, but its server won't open the mailbox over IMAP: why,
     /// and what helps, in full (starting with [`mailcraft_model::MICROSOFT_IMAP_CLOSED`]).
     /// Otherwise a refusal.
@@ -102,9 +107,10 @@ impl NetError {
     }
 
     /// Whether sending may work later (keep the message in the Outbox rather than give up): a
-    /// refused sign-in is the account's problem, not the message's, and clears once signed in.
+    /// refused sign-in, or one a proxy split, is the account's problem, not the message's, and
+    /// clears once signed in.
     pub fn is_retryable(&self) -> bool {
-        self.is_fatal() || matches!(self, NetError::Later(_) | NetError::Auth(_))
+        self.is_fatal() || matches!(self, NetError::Later(_) | NetError::Auth(_) | NetError::Split(_))
     }
 
     /// The kind of failure it is, for what helps to be offered without reading its words.
