@@ -291,6 +291,8 @@ fn the_commands_that_leave_the_body_waiting_are_these() {
         "message.reveal",
         "list.select",
         "list.selectRange",
+        "list.foldFocused",
+        "list.showFocused",
         "list.selectAll",
         "list.selectNone",
         "list.next",

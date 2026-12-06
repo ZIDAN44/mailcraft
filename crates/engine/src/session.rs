@@ -77,8 +77,8 @@ pub use mailboxes::{ARRANGE_HEADINGS, Arrange, ListFilter, PINNED_HEADING, ROW_A
 pub use opening::SenderMarks;
 pub use organize::{junk, quick_steps, search_folders, server_rules};
 pub use prefs::{
-    ACCENTS, AGENTS_ALWAYS_MAX, COLUMN_WIDTH, CtrlEnter, DICTIONARY_MAX, FolderDensity, ListColumn, ListColumns, NORMAL_TEXT, NotesOrder, Prefs,
-    ReadInPane, ReadingPane, SenderAddresses, StartIn, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb, dictionary_word, text_size_step,
+    ACCENTS, AGENTS_ALWAYS_MAX, COLUMN_WIDTH, CtrlEnter, DICTIONARY_MAX, FolderDensity, ListColumn, ListColumns, NORMAL_TEXT, NotesOrder, OpenGroups,
+    Prefs, ReadInPane, ReadingPane, SenderAddresses, StartIn, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb, dictionary_word, text_size_step,
 };
 pub mod pim;
 pub use pim::invite;
@@ -333,6 +333,11 @@ pub struct Session {
     /// Where a range of selected messages starts (Shift+click, Shift+Down): it stays put while
     /// `focus`, the other end, moves (issue #26).
     pub anchor: Option<MessageKey>,
+    /// The heading of the list the arrows stopped on, while no message has the focus, and which of
+    /// those that say the same ([`Session::on_heading`]).
+    pub(crate) heading: Option<(Row, usize)>,
+    /// What's folded in the folder open now, when each opens all shown or all folded.
+    pub(crate) folder_folds: Option<mailboxes::FolderFolds>,
     pub reading: Option<Reading>,
     /// Messages opened in their own windows (double-click), oldest first.
     pub windows: Vec<Reading>,

@@ -32,6 +32,8 @@ impl Session {
             selection: Vec::new(),
             focus: None,
             anchor: None,
+            heading: None,
+            folder_folds: None,
             reading: None,
             windows: Vec::new(),
             sources: Vec::new(),

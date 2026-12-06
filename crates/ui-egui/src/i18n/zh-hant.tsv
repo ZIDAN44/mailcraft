@@ -2449,3 +2449,7 @@ count	occurrences	次
 	Forward to	轉寄給
 	Add to the subject	新增至主旨
 	Each message is forwarded to them, then the rest is done.	每封郵件先轉寄給他們，然後執行其餘動作。
+	Expand/collapse defaults	展開/摺疊預設值
+	As last left	保持上次的狀態
+	All expanded	全部展開
+	All collapsed	全部摺疊

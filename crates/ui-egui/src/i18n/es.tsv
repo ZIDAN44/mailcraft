@@ -2441,3 +2441,7 @@ count	occurrences	repeticiones
 	Forward to	Reenviar a
 	Add to the subject	Añadir al asunto
 	Each message is forwarded to them, then the rest is done.	Cada mensaje se les reenvía y después se hace el resto.
+	Expand/collapse defaults	Valores predeterminados de expandir/contraer
+	As last left	Como se dejaron la última vez
+	All expanded	Todos expandidos
+	All collapsed	Todos contraídos

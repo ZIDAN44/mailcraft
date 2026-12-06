@@ -2437,3 +2437,7 @@ count	occurrences	回
 	Forward to	転送先
 	Add to the subject	件名に追加
 	Each message is forwarded to them, then the rest is done.	各メッセージをその宛先に転送してから、残りを実行します。
+	Expand/collapse defaults	展開/折りたたみの既定値
+	As last left	前回の状態のまま
+	All expanded	すべて展開
+	All collapsed	すべて折りたたみ

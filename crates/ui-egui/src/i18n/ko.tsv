@@ -2440,3 +2440,7 @@ count	occurrences	회
 	Forward to	전달 대상
 	Add to the subject	제목에 추가
 	Each message is forwarded to them, then the rest is done.	각 메시지를 해당 사람에게 전달한 다음 나머지를 실행합니다.
+	Expand/collapse defaults	펼치기/접기 기본값
+	As last left	마지막 상태대로
+	All expanded	모두 펼침
+	All collapsed	모두 접음

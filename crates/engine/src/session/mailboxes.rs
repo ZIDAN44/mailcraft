@@ -14,6 +14,7 @@ mod rows;
 mod sent_aside;
 pub(crate) use across::Transfer;
 pub(crate) use echo::{Echo, Echoes};
+pub(crate) use folding::FolderFolds;
 pub(crate) use nav::{ListNav, NO_ROW, folder_hash, key_hash, key_hash_in};
 pub use row_buttons::{ROW_ACTIONS_MAX, RowAction};
 pub use rows::{ARRANGE_HEADINGS, Arrange, PINNED_HEADING, Row, arrange_list};
@@ -633,7 +634,7 @@ impl Session {
 
     /// Show `list`, as filtered and arranged: its conversations, its index and its rows built
     /// with it, and the selection kept where it's still in it.
-    pub(super) fn take_list(&mut self, list: Vec<SharedSummary>) {
+    pub(crate) fn take_list(&mut self, list: Vec<SharedSummary>) {
         self.take_list_with(list, Vec::new(), true);
     }
 

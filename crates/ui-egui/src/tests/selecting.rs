@@ -537,3 +537,57 @@ fn a_shifted_punctuation_key_of_ones_own_runs() {
     frame(&ctx, &mut a, vec![typed]);
     assert_eq!(a.session.focus.as_ref(), Some(&keys[0]), "Ctrl+Shift+/ went up");
 }
+
+/// Left folds the group of the message the list's focus is on, as Outlook's does, and its heading
+/// has the keyboard, for a screen reader to read; Right shows it again. The other way round in
+/// Hebrew, whose headings' arrows point left.
+#[test]
+fn left_and_right_fold_the_group_from_the_keyboard() {
+    for (lang, fold, show) in [("en", Key::ArrowLeft, Key::ArrowRight), ("he", Key::ArrowRight, Key::ArrowLeft)] {
+        let (mut a, _) = app(&format!("fold-keys-{lang}"));
+        a.ui.language = lang.into();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        frame(&ctx, &mut a, vec![key(Key::Home, Modifiers::NONE)]);
+        frame(&ctx, &mut a, vec![]);
+        frame(&ctx, &mut a, vec![key(fold, Modifiers::NONE)]);
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        assert!(a.session.heading_folded(0), "{lang}: folded");
+        assert_eq!((a.session.on_heading(), a.session.selection.len()), (Some(0), 0), "{lang}");
+        assert!(a.ui.row_keyboard.is_some() && ctx.memory(|m| m.focused()) == a.ui.row_keyboard, "{lang}: its heading has the keyboard");
+        frame(&ctx, &mut a, vec![key(show, Modifiers::NONE)]);
+        frame(&ctx, &mut a, vec![]);
+        assert!(!a.session.heading_folded(0), "{lang}: shown");
+        // On into the group, one message a press.
+        frame(&ctx, &mut a, vec![key(Key::ArrowDown, Modifiers::NONE)]);
+        frame(&ctx, &mut a, vec![]);
+        assert_eq!(a.session.focus.as_ref(), a.session.row_keys().first(), "{lang}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// Found in review: Left with text of the message selected, or one of its attachments, folded the
+/// message's group in the list and put the message away. It's the reading pane's there.
+#[test]
+fn left_in_the_reading_pane_leaves_the_list_alone() {
+    let (mut a, _) = app("fold-keys-reading");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![key(Key::Home, Modifiers::NONE)]);
+    for what in ["attachments", "text"] {
+        a.ui.attachments_active = what == "attachments";
+        a.ui.text_selection.keys = what == "text";
+        ctx.memory_mut(|m| {
+            if let Some(f) = m.focused() {
+                m.surrender_focus(f)
+            }
+        });
+        frame(&ctx, &mut a, vec![key(Key::ArrowLeft, Modifiers::NONE)]);
+        assert!(!a.session.heading_folded(0) && a.session.reading.is_some(), "{what}");
+    }
+}

@@ -47,6 +47,12 @@ impl MailApp {
                 continue;
             }
             let Some((id, given)) = self.bound(ctx, &reg, &combo, now) else { continue };
+            // Left folds and Right shows: the other way round where the text starts at the right.
+            let id = match (combo.as_str(), id) {
+                ("Left" | "Right", "list.foldFocused") if crate::i18n::current().rtl() => "list.showFocused",
+                ("Left" | "Right", "list.showFocused") if crate::i18n::current().rtl() => "list.foldFocused",
+                _ => id,
+            };
             let Some(spec) = reg.get(id) else { continue };
             if self.intercepted(ctx, id, &combo) {
                 continue;
@@ -71,7 +77,9 @@ impl MailApp {
                 let name = tl!(spec.label);
                 crate::a11y::announce(ctx, if on { tf!("{name}: on", name = name) } else { tf!("{name}: off", name = name) }, false);
             }
-            if moves_focus(id) {
+            // (Left or Right with nothing to fold moved nothing.)
+            let still = answer.as_ref().and_then(|v| v.get("heading")).is_some_and(Value::is_null);
+            if moves_focus(id) && !still {
                 self.ui.scroll_to_focus = true;
                 self.ui.focus_row_at = Some(ctx.input(|i| i.time));
             }
@@ -193,6 +201,11 @@ impl MailApp {
             return true;
         }
         if text_selected && matches!(combo, "Mod+A" | "Mod+C") {
+            return true;
+        }
+        // Text selected in a message, its text clicked into, or its attachments: Left and Right
+        // there aren't the list's, which would fold the message's group and put it away.
+        if matches!(combo, "Left" | "Right") && (text_selected || text_keys || self.ui.attachments_active) {
             return true;
         }
         // Clicked into a message's text: Ctrl+A, the copy and Shift with the arrows, Home
@@ -442,5 +455,6 @@ fn steps(id: &str) -> bool {
 
 /// Whether a command moves the list's focus (which is then scrolled into view).
 pub(crate) fn moves_focus(id: &str) -> bool {
-    matches!(id, "list.next" | "list.prev" | "list.first" | "list.last" | "list.pageUp" | "list.pageDown") || id.starts_with("list.extend")
+    matches!(id, "list.next" | "list.prev" | "list.first" | "list.last" | "list.pageUp" | "list.pageDown" | "list.foldFocused" | "list.showFocused")
+        || id.starts_with("list.extend")
 }

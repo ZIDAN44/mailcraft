@@ -164,6 +164,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"heading": string (as the list shows it: "Today", a sender's name…), "folded"?: bool (default: the other way)}"#),
         CommandSpec::new("list.collapseAll", "Collapse all groups", "Message list (a heading)", |s, _| s.fold_all(true)),
         CommandSpec::new("list.expandAll", "Expand all groups", "Message list (a heading)", |s, _| s.fold_all(false)),
+        // The heading the focus is on or under, as Outlook's Left and Right (the other way round
+        // in a right-to-left window, which swaps the keys).
+        CommandSpec::new("list.foldFocused", "Collapse this group", "Message list", |s, _| s.fold_focused(true)).leaves_body().key("Left"),
+        CommandSpec::new("list.showFocused", "Expand this group", "Message list", |s, _| s.fold_focused(false)).leaves_body().key("Right"),
         CommandSpec::new("list.selectRange", "Select to here", "Message list (Shift+click)", |s, v| {
             let k = key_param(s, v)?;
             s.select_range(&k, p::bool(v, "add").unwrap_or(false))

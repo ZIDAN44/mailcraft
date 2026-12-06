@@ -2441,3 +2441,7 @@ count	occurrences	Terminen
 	Forward to	Weiterleiten an
 	Add to the subject	An den Betreff anhängen
 	Each message is forwarded to them, then the rest is done.	Jede Nachricht wird an sie weitergeleitet, dann wird der Rest ausgeführt.
+	Expand/collapse defaults	Standard für Erweitern/Reduzieren
+	As last left	Wie zuletzt
+	All expanded	Alle erweitert
+	All collapsed	Alle reduziert

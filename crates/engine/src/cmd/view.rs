@@ -29,6 +29,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"on": s.prefs.groups}))
         }).setting("groups")
         .params(r#"{"on"?: bool}"#),
+        CommandSpec::new("view.groupDefaults", "Expand/collapse defaults", "View › Arrangement", |s, v| {
+            let code = p::req_str(v, "value")?;
+            let to = crate::OpenGroups::from_code(code).ok_or_else(|| CmdError::Params(format!("unknown value `{code}`")))?;
+            s.set_open_groups(to);
+            Ok(json!({"value": code}))
+        }).setting("open_groups")
+        .params(r#"{"value": "asLeft"|"expanded"|"collapsed"} (the list's headings each time a folder opens)"#),
         toggle!("view.singleLine", "Single-line list", "View › Layout", single_line),
         toggle!("view.categoryNames", "Show category names in the list", "View › Layout", category_names),
         toggle!("view.categoryTint", "Tint messages in their category's colour", "View › Layout", category_tint),

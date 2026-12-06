@@ -68,6 +68,7 @@ impl Session {
         self.selection.clear();
         self.focus = None;
         self.anchor = None;
+        self.heading = None;
         self.reading = None;
         self.leave_reading(None);
         self.refresh_list();
@@ -163,6 +164,7 @@ impl Session {
         self.selection = vec![key.clone()];
         self.focus = Some(key.clone());
         self.anchor = Some(key.clone());
+        self.heading = None;
         let thread = self.thread_of(key);
         let aside = self.sent_aside(key, &thread);
         self.reading = Some(Reading { key: key.clone(), parsed: None, error: None, thread, aside, warning: None, security: None, text_first: false });

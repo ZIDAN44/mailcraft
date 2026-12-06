@@ -14,6 +14,8 @@ pub(crate) struct ListFrom {
     arrange: Arrange,
     reverse: bool,
     conversations: bool,
+    /// Whether it has headings, and how they were when its folder opened.
+    groups: (bool, OpenGroups),
     /// Focused or Other, when the list is split.
     focus: Option<bool>,
     /// The address book (Focused is worked out from it).
@@ -48,6 +50,7 @@ impl Session {
             arrange: self.prefs.arrange,
             reverse: self.prefs.reverse_sort,
             conversations: self.prefs.conversations,
+            groups: (self.prefs.groups, self.prefs.open_groups),
             focus: self.focus_split().then_some(self.focus_other),
             contacts: self.contacts_built,
             changes: self.search_state.changes,
