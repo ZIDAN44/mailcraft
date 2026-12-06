@@ -24,7 +24,6 @@ These numbers are as of v0.34.
 
 The work left is listed in [known gaps](docs/gaps.md), most-hit first:
 
-- A data folder that moves keeps its claim on its `.pst` copies.
 - Dragging attachments out of MailCraft on a Wayland-only desktop.
 - Signed releases and signed updates.
 - Backups on a schedule (#266): MailCraft copying its folders itself, each data file as it was at

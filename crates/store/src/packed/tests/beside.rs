@@ -438,6 +438,46 @@ fn a_copy_is_its_data_folders_and_another_is_told() {
     drop(s3);
 }
 
+/// A data folder that moved keeps its copies: the next time it opens one, the copy's record says
+/// where the folder is now, and another data folder is told it's held there. It looked free, as
+/// nothing was at the place it named.
+#[test]
+fn a_moved_data_folder_keeps_its_copies() {
+    let t = temp("beside-moved");
+    let docs = t.join("Documents");
+    std::fs::create_dir_all(&docs).unwrap();
+    let pst = docs.join("Archive.pst");
+    std::fs::write(&pst, b"!BDN not really a pst").unwrap();
+    let (one, moved, copied) = (t.join("one"), t.join("moved"), t.join("copied"));
+    let s1 = Store::open_packed(&one, t.join("Files 1")).unwrap();
+    let id = s1.data_folder_id().unwrap();
+    s1.save_accounts(&[account("a1", "Archive.pst")]).unwrap();
+    s1.place_beside("a1", &pst).unwrap();
+    put(&s1, "a1", "INBOX", 1, "one@x", false);
+    note(&s1, "a1", &pst, "done");
+    drop(s1);
+    let seen = |name: &str| {
+        let s = Store::open_packed(t.join(name), t.join(format!("Files {name}"))).unwrap();
+        let f = s.copy_beside(&pst).unwrap().found.unwrap();
+        (f.owner, f.owner_path, f.held)
+    };
+    std::fs::rename(&one, &moved).unwrap();
+    let s1 = Store::open_packed(&moved, t.join("Files 1")).unwrap();
+    assert_eq!(s1.load_folders("a1").unwrap().len(), 1);
+    drop(s1);
+    let there = (id, moved.to_string_lossy().into_owned(), true);
+    assert_eq!(seen("two"), there, "held where the folder is now");
+    // A copy of the data folder opened beside it: the copy stays the first one's, which has it.
+    std::fs::create_dir_all(&copied).unwrap();
+    for e in std::fs::read_dir(&moved).unwrap().flatten().filter(|e| e.path().is_file()) {
+        std::fs::copy(e.path(), copied.join(e.file_name())).unwrap();
+    }
+    let s = Store::open_packed(&copied, t.join("Files 1")).unwrap();
+    assert_eq!(s.load_folders("a1").unwrap().len(), 1);
+    drop(s);
+    assert_eq!(seen("three"), there, "still where the first one is");
+}
+
 /// Taken over by another data folder, the copy is never opened by the one that had it, which
 /// still names it: its account there says why, from the start, and nothing of the copy is
 /// written. Removed there, the copy stays the other one's.
