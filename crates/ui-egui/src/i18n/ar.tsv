@@ -2442,3 +2442,6 @@ count	occurrences	مرات
 	Finish or close the dialog open in the window of the message you're writing first.	أكمل مربع الحوار المفتوح في نافذة الرسالة التي تكتبها أو أغلقه أولًا.
 	It was deleted since you opened it. Copy what you need, then close it.	حُذف منذ أن فتحته. انسخ ما تحتاج إليه، ثم أغلقه.
 	It was changed since you opened it. Save again to keep what's here instead.	تغيّر منذ أن فتحته. احفظ مرة أخرى للإبقاء على ما هنا بدلًا منه.
+	Forward to	إعادة التوجيه إلى
+	Add to the subject	إضافة إلى الموضوع
+	Each message is forwarded to them, then the rest is done.	تُعاد توجيه كل رسالة إليهم، ثم يُنفَّذ الباقي.

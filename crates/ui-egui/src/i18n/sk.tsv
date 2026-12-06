@@ -2452,3 +2452,6 @@ count	occurrences	opakovaní
 	Finish or close the dialog open in the window of the message you're writing first.	Najprv dokončite alebo zatvorte dialógové okno otvorené v okne správy, ktorú píšete.
 	It was deleted since you opened it. Copy what you need, then close it.	Odkedy ste to otvorili, bolo to odstránené. Skopírujte si, čo potrebujete, a potom to zatvorte.
 	It was changed since you opened it. Save again to keep what's here instead.	Odkedy ste to otvorili, bolo to zmenené. Uložte znova, aby ostalo to, čo je tu.
+	Forward to	Poslať ďalej komu
+	Add to the subject	Pridať k predmetu
+	Each message is forwarded to them, then the rest is done.	Každá správa sa im pošle ďalej a potom sa vykoná zvyšok.

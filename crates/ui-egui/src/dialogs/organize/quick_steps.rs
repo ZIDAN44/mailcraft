@@ -1,4 +1,5 @@
-//! The Quick Step form: what a step does to the mail chosen, and where it moves it.
+//! The Quick Step form: who a step forwards the mail chosen to, what it does to it, and where it
+//! moves it.
 
 use super::*;
 
@@ -16,6 +17,9 @@ pub struct QuickStepForm {
     /// The name it had (`None`: a new one).
     pub original: Option<String>,
     pub name: String,
+    /// Who each message is forwarded to (empty: it isn't), and words after its subject (#405).
+    pub forward_to: String,
+    pub add_to_subject: String,
     pub read: bool,
     pub flag: bool,
     pub pin: bool,
@@ -50,6 +54,10 @@ impl QuickStepForm {
     pub fn edit(s: &Session, q: &mailcraft_engine::QuickStep) -> QuickStepForm {
         use mailcraft_engine::model::organize::RuleAction;
         let mut f = QuickStepForm { original: Some(q.name.clone()), name: q.name.clone(), folders: Self::folders(s), ..Default::default() };
+        if let Some(fw) = &q.forward {
+            f.forward_to = fw.to.clone();
+            f.add_to_subject = fw.add_to_subject.clone();
+        }
         for a in &q.actions {
             match a {
                 RuleAction::MarkRead => f.read = true,
@@ -90,6 +98,26 @@ impl QuickStepForm {
         v
     }
 
+    /// Its forward as `quickStep.create` takes it: `null` when it forwards nothing.
+    pub fn forward(&self) -> serde_json::Value {
+        if self.forward_to.trim().is_empty() {
+            serde_json::Value::Null
+        } else {
+            json!({"to": self.forward_to.trim(), "addToSubject": self.add_to_subject.trim()})
+        }
+    }
+
+    /// The first of the people to forward to that isn't an email address, as written.
+    pub(crate) fn forward_bad(&self) -> Option<String> {
+        let to = self.forward_to.trim();
+        if to.is_empty() { None } else { mailcraft_engine::model::addr::parse_list(to).err() }
+    }
+
+    /// Something for it to do: forward, mark or move.
+    pub fn does_something(&self) -> bool {
+        !self.forward_to.trim().is_empty() || !self.actions().is_empty()
+    }
+
     pub(crate) fn move_label(m: &StepMove) -> String {
         match m {
             StepMove::Stay => tl!("Don't move").to_string(),
@@ -100,4 +128,24 @@ impl QuickStepForm {
             StepMove::Folder(p) => p.clone(),
         }
     }
+}
+
+/// The form's forward (issue #405): who each message goes to, and the words put after its
+/// subject.
+pub(crate) fn forward_fields(ui: &mut Ui, t: &Tokens, f: &mut QuickStepForm) {
+    ui.label(RichText::new(tl!("Forward to")).color(t.dim).small());
+    let r = ui.add(crate::widgets::line_edit(&mut f.forward_to).hint_text("name@example.com").desired_width(f32::INFINITY));
+    // Under the field, once it's left, as To says it (half an address is fine while typing).
+    if !r.has_focus()
+        && let Some(bad) = f.forward_bad()
+    {
+        ui.add(egui::Label::new(RichText::new(tf!("Not an email address: {address}", address = bad)).color(t.danger).small()).wrap());
+    }
+    if !f.forward_to.trim().is_empty() {
+        ui.add_space(6.0);
+        ui.label(RichText::new(tl!("Add to the subject")).color(t.dim).small());
+        ui.add(crate::widgets::line_edit(&mut f.add_to_subject).desired_width(f32::INFINITY));
+        ui.add(egui::Label::new(RichText::new(tl!("Each message is forwarded to them, then the rest is done.")).color(t.dim).small()).wrap());
+    }
+    ui.add_space(6.0);
 }

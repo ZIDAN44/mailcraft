@@ -2434,3 +2434,6 @@ count	occurrences	回
 	Finish or close the dialog open in the window of the message you're writing first.	先に作成中のメッセージのウィンドウで開いているダイアログを完了するか閉じてください。
 	It was deleted since you opened it. Copy what you need, then close it.	開いた後に削除されました。必要な内容をコピーしてから閉じてください。
 	It was changed since you opened it. Save again to keep what's here instead.	開いた後に変更されました。ここにある内容を残すには、もう一度保存してください。
+	Forward to	転送先
+	Add to the subject	件名に追加
+	Each message is forwarded to them, then the rest is done.	各メッセージをその宛先に転送してから、残りを実行します。

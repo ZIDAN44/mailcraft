@@ -7,6 +7,7 @@ mod focused;
 mod folder_order;
 mod junk;
 mod many;
+mod quick_forward;
 mod root_folder;
 mod row_buttons;
 mod sent_rules;

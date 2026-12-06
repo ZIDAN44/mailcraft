@@ -185,6 +185,49 @@ fn quick_steps_are_made_and_done_with_their_keys() {
     assert!(crate::dialogs::QuickStepForm { name: "x".into(), ..Default::default() }.actions().is_empty());
 }
 
+/// Issue #405: a Quick Step that forwards, made in its dialog: with someone to forward to, a
+/// step needs nothing else; done, the message goes to them, its words after the subject.
+#[test]
+fn a_quick_step_forwards_from_its_dialog() {
+    let (mut a, _) = app("quick-step-forward");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let mut f = crate::dialogs::QuickStepForm::new(&a.session);
+    f.name = "To Lee".into();
+    f.read = false;
+    f.move_to = crate::dialogs::StepMove::Stay;
+    a.ui.dialog = Some(Dialog::QuickStep(Box::new(f.clone())));
+    let size = egui::vec2(1280.0, 800.0);
+    let texts = drawn_strings(&ctx, &mut a, size);
+    assert!(has(&texts, "Forward to") && !has(&texts, "Add to the subject"), "the words only once there's someone: {texts:?}");
+    assert!(named(&ctx, &mut a, size).iter().any(|n| n.label.as_deref() == Some("Create") && n.disabled), "nothing to do yet");
+    // Not an address: said under the field, and nothing to create until it is.
+    f.forward_to = "lee.studio.example".into();
+    a.ui.dialog = Some(Dialog::QuickStep(Box::new(f.clone())));
+    assert!(has(&drawn_strings(&ctx, &mut a, size), "Not an email address: lee.studio.example"));
+    assert!(named(&ctx, &mut a, size).iter().any(|n| n.label.as_deref() == Some("Create") && n.disabled), "a bad address");
+    f.forward_to = "lee@studio.example".into();
+    f.add_to_subject = "(for you)".into();
+    a.ui.dialog = Some(Dialog::QuickStep(Box::new(f)));
+    frame(&ctx, &mut a, vec![]);
+    assert!(has(&drawn_strings(&ctx, &mut a, size), "Add to the subject"));
+    click_named(&ctx, &mut a, "Create");
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_none(), "{:?}", a.ui.dialog.as_ref().map(|_| ()));
+    let step = a.session.prefs.quick_steps[0].clone();
+    assert_eq!(step.forward.as_ref().map(|f| (f.to.as_str(), f.add_to_subject.as_str())), Some(("lee@studio.example", "(for you)")));
+    let edit = crate::dialogs::QuickStepForm::edit(&a.session, &step);
+    assert_eq!((edit.forward_to.as_str(), edit.add_to_subject.as_str()), ("lee@studio.example", "(for you)"), "opened again, it shows them");
+    frame(&ctx, &mut a, vec![key(Key::ArrowDown, Modifiers::NONE)]);
+    let subject = a.session.selected()[0].subject.clone();
+    a.run("quickStep.1", json!({}));
+    let sent = a.session.account("sample").and_then(|x| x.folder(mailcraft_engine::model::FolderRole::Sent)).map(|x| x.path.clone()).unwrap();
+    // Its "Re:" gives way to the forward's own.
+    let wanted = format!("{} (for you)", subject.trim_start_matches("Re: "));
+    assert!(a.session.folder_state("sample", &sent).messages.iter().any(|m| m.subject.ends_with(&wanted)), "{wanted} in Sent");
+}
+
 /// Issue #4: the search box's recent searches (those with what's typed so far; none, closed)
 /// and its advanced search (filled from the box, written back to it), drawn in a frame; Esc
 /// closes them; where it looks named in every language's terms.

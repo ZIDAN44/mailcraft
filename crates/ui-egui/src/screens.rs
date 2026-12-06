@@ -345,7 +345,12 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
         Some(Dialog::names_for(crate::dialogs::NamesFor::Calendars, "")),
         Some(Dialog::NewTaskList { name: "Errands".into(), error: None }),
         Some(Dialog::SearchFolder(Box::new(crate::dialogs::SearchFolderForm::new()))),
-        Some(Dialog::QuickStep(Box::new(crate::dialogs::QuickStepForm::new(&a.session)))),
+        Some(Dialog::QuickStep(Box::new(crate::dialogs::QuickStepForm {
+            name: "To the tracker".into(),
+            forward_to: "jobs@studio.example".into(),
+            add_to_subject: "[job]".into(),
+            ..crate::dialogs::QuickStepForm::new(&a.session)
+        }))),
         key.map(|key| Dialog::PicturePreview { key, index: 0, name: "colour-key.png".into() }),
         Some(Dialog::copy_to()),
         Some(Dialog::Templates(Box::new(crate::dialogs::TemplatesForm::new(

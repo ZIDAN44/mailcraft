@@ -2438,3 +2438,6 @@ count	occurrences	occurrences
 	Finish or close the dialog open in the window of the message you're writing first.	Terminez ou fermez d'abord la boîte de dialogue ouverte dans la fenêtre du message que vous rédigez.
 	It was deleted since you opened it. Copy what you need, then close it.	Il a été supprimé depuis que vous l'avez ouvert. Copiez ce dont vous avez besoin, puis fermez-le.
 	It was changed since you opened it. Save again to keep what's here instead.	Il a été modifié depuis que vous l'avez ouvert. Enregistrez à nouveau pour garder ce qui est ici.
+	Forward to	Transférer à
+	Add to the subject	Ajouter à l'objet
+	Each message is forwarded to them, then the rest is done.	Chaque message leur est transféré, puis le reste est effectué.

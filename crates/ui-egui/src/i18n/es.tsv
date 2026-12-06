@@ -2438,3 +2438,6 @@ count	occurrences	repeticiones
 	Finish or close the dialog open in the window of the message you're writing first.	Termine o cierre primero el cuadro de diálogo abierto en la ventana del mensaje que está escribiendo.
 	It was deleted since you opened it. Copy what you need, then close it.	Se eliminó después de abrirlo. Copie lo que necesite y luego ciérrelo.
 	It was changed since you opened it. Save again to keep what's here instead.	Cambió después de abrirlo. Guarde de nuevo para conservar lo que hay aquí.
+	Forward to	Reenviar a
+	Add to the subject	Añadir al asunto
+	Each message is forwarded to them, then the rest is done.	Cada mensaje se les reenvía y después se hace el resto.

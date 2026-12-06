@@ -2443,3 +2443,6 @@ count	occurrences	次
 	Finish or close the dialog open in the window of the message you're writing first.	请先完成或关闭正在撰写的邮件窗口中打开的对话框。
 	It was deleted since you opened it. Copy what you need, then close it.	打开后它已被删除。请复制所需内容，然后关闭它。
 	It was changed since you opened it. Save again to keep what's here instead.	打开后它已被更改。再次保存以保留这里的内容。
+	Forward to	转发给
+	Add to the subject	添加到主题
+	Each message is forwarded to them, then the rest is done.	每封邮件先转发给他们，然后执行其余操作。

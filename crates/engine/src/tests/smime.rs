@@ -8,6 +8,7 @@ use mailcraft_smime as smime;
 
 mod addresses;
 mod pgp;
+mod quick_forward;
 mod sender;
 mod subject;
 

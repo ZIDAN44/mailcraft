@@ -80,6 +80,8 @@ macro_rules! quick_step {
         CommandSpec::new(concat!("quickStep.", $n), concat!("Quick Step ", $n), "Home › Quick Steps", |s, _| s.run_quick_step(None, Some($n - 1)))
             .key(concat!("Mod+Shift+", $n))
             .when(has_selection)
+            // One that forwards sends mail: agents are asked each time.
+            .asks_when(|s, _| s.quick_step_forwards(None, Some($n - 1)))
     };
 }
 

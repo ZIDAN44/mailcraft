@@ -273,15 +273,24 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // Home › Quick Steps
         CommandSpec::new("quickStep.list", "Quick Steps", "Home › Quick Steps", |s, _| Ok(json!(s.prefs.quick_steps))),
         CommandSpec::new("quickStep.create", "New Quick Step", "Home › Quick Steps", |s, v| {
-            let actions = quick_actions(v)?.ok_or_else(|| CmdError::Params("`actions` is required".into()))?;
-            s.create_quick_step(p::req_str(v, "name")?, actions)
+            let forward = quick_forward(v)?.flatten();
+            let actions = match quick_actions(v)? {
+                Some(a) => a,
+                None if forward.is_some() => Vec::new(),
+                None => return Err(CmdError::Params("`actions` is required".into())),
+            };
+            s.create_quick_step(p::req_str(v, "name")?, actions, forward)
         })
-        .params(QUICK_STEP_PARAMS),
+        .params(QUICK_STEP_PARAMS)
+        // Mail forwarded to whoever it names: agents are asked each time.
+        .asks_when(forwards),
         CommandSpec::new("quickStep.edit", "Edit Quick Step", "Home › Quick Steps", |s, v| {
             let actions = quick_actions(v)?;
-            s.edit_quick_step(p::req_str(v, "name")?, p::str(v, "newName"), actions)
+            s.edit_quick_step(p::req_str(v, "name")?, p::str(v, "newName"), actions, quick_forward(v)?)
         })
-        .params(r#"{"name": string, "newName"?: string, "actions"?: […] (as quickStep.create)}"#),
+        .params(r#"{"name": string, "newName"?: string, "actions"?: […], "forward"?: {…} | null (as quickStep.create; null: none)}"#)
+        // Mail forwarded to whoever it names: agents are asked each time.
+        .asks_when(forwards),
         CommandSpec::new("quickStep.delete", "Delete Quick Step", "Home › Quick Steps", |s, v| s.delete_quick_step(p::req_str(v, "name")?))
             .params(r#"{"name": string}"#),
         CommandSpec::new("quickStep.run", "Do a Quick Step", "Home › Quick Steps", |s, v| {
@@ -289,7 +298,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.run_quick_step(p::str(v, "name"), index)
         })
         .params(r#"{"name"?: string, "index"?: number (from 0)}"#)
-        .on_selection(has_selection),
+        .on_selection(has_selection)
+        // One that forwards sends mail: agents are asked each time.
+        .asks_when(|s, v| s.quick_step_forwards(p::str(v, "name"), p::u64(v, "index").and_then(|i| usize::try_from(i).ok()))),
         quick_step!(1),
         quick_step!(2),
         quick_step!(3),
@@ -409,13 +420,27 @@ pub(super) fn unified(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"messages": s.list.len()}))
 }
 
-pub(super) const QUICK_STEP_PARAMS: &str = r#"{"name": string, "actions": [{"do": "markRead"|"flag"|"pin"} | {"do": "categorize", "value": name} | {"do": "moveTo", "value": folder} | {"do": "moveToRole", "value": "archive"|"trash"|…} | {"do": "delete"}] (a move comes last; one at most)}"#;
+pub(super) const QUICK_STEP_PARAMS: &str = r#"{"name": string, "actions": [{"do": "markRead"|"flag"|"pin"} | {"do": "categorize", "value": name} | {"do": "moveTo", "value": folder} | {"do": "moveToRole", "value": "archive"|"trash"|…} | {"do": "delete"}] (a move comes last; one at most), "forward"?: {"to": addresses, "addToSubject"?: string} (each message forwarded and sent first; actions may then be left out)}"#;
 
 /// A Quick Step's `actions`, when given.
 pub(super) fn quick_actions(v: &Value) -> Result<Option<Vec<mailcraft_model::organize::RuleAction>>, CmdError> {
     match v.get("actions") {
         None | Some(Value::Null) => Ok(None),
         Some(a) => serde_json::from_value(a.clone()).map(Some).map_err(|e| CmdError::Params(format!("actions: {e}"))),
+    }
+}
+
+/// Whether a Quick Step made or changed with `v` forwards mail (`forward` given, not `null`).
+fn forwards(_: &Session, v: &Value) -> bool {
+    v.get("forward").is_some_and(|f| !f.is_null())
+}
+
+/// A Quick Step's `forward`: not given (`None`), taken away (`null`), or what it is.
+pub(super) fn quick_forward(v: &Value) -> Result<Option<Option<crate::session::quick_steps::QuickForward>>, CmdError> {
+    match v.get("forward") {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(None)),
+        Some(f) => serde_json::from_value(f.clone()).map(|f| Some(Some(f))).map_err(|e| CmdError::Params(format!("forward: {e}"))),
     }
 }
 

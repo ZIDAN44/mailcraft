@@ -2438,3 +2438,6 @@ count	occurrences	Terminen
 	Finish or close the dialog open in the window of the message you're writing first.	Schließen Sie zuerst den im Fenster Ihrer Nachricht geöffneten Dialog ab oder schließen Sie ihn.
 	It was deleted since you opened it. Copy what you need, then close it.	Es wurde gelöscht, seit Sie es geöffnet haben. Kopieren Sie, was Sie brauchen, dann schließen Sie es.
 	It was changed since you opened it. Save again to keep what's here instead.	Es wurde geändert, seit Sie es geöffnet haben. Speichern Sie erneut, um den Stand hier zu behalten.
+	Forward to	Weiterleiten an
+	Add to the subject	An den Betreff anhängen
+	Each message is forwarded to them, then the rest is done.	Jede Nachricht wird an sie weitergeleitet, dann wird der Rest ausgeführt.

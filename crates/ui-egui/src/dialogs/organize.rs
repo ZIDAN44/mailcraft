@@ -293,6 +293,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             let r = ui.add(crate::widgets::line_edit(&mut f.name).hint_text(tl!("Done")).desired_width(f32::INFINITY));
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.add_space(6.0);
+            quick_steps::forward_fields(ui, t, f);
             ui.checkbox(&mut f.read, tl!("Mark as read"));
             ui.checkbox(&mut f.flag, tl!("Flag"));
             ui.checkbox(&mut f.pin, tl!("Pin"));
@@ -336,7 +337,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 ui.add_space(4.0);
                 field_error(ui, t, e);
             }
-            let ready = !f.name.trim().is_empty() && !f.actions().is_empty();
+            let ready = !f.name.trim().is_empty() && f.does_something() && f.forward_bad().is_none();
             if let Some(old) = f.original.clone() {
                 ui.add_space(6.0);
                 if ui.button(RichText::new(tl!("Delete this Quick Step")).color(t.danger)).clicked() {
@@ -346,8 +347,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             let (ok, cancel) = buttons(ui, t, if f.original.is_some() { "Save" } else { "Create" }, ready);
             if (ok || enter) && ready {
                 let p = match &f.original {
-                    Some(old) => json!({"name": old, "newName": f.name.trim(), "actions": f.actions()}),
-                    None => json!({"name": f.name.trim(), "actions": f.actions()}),
+                    Some(old) => json!({"name": old, "newName": f.name.trim(), "actions": f.actions(), "forward": f.forward()}),
+                    None => json!({"name": f.name.trim(), "actions": f.actions(), "forward": f.forward()}),
                 };
                 acts.push(Action::Submit(if f.original.is_some() { "quickStep.edit" } else { "quickStep.create" }, p));
             }

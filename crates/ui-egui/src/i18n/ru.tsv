@@ -2451,3 +2451,6 @@ count	occurrences	повторений
 	Finish or close the dialog open in the window of the message you're writing first.	Сначала завершите или закройте диалог, открытый в окне сообщения, которое вы пишете.
 	It was deleted since you opened it. Copy what you need, then close it.	Это удалено после того, как вы это открыли. Скопируйте нужное, затем закройте.
 	It was changed since you opened it. Save again to keep what's here instead.	Это изменено после того, как вы это открыли. Сохраните ещё раз, чтобы оставить то, что здесь.
+	Forward to	Переслать
+	Add to the subject	Добавить к теме
+	Each message is forwarded to them, then the rest is done.	Каждое сообщение пересылается им, затем выполняется остальное.

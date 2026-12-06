@@ -2437,3 +2437,6 @@ count	occurrences	회
 	Finish or close the dialog open in the window of the message you're writing first.	먼저 작성 중인 메시지 창에 열려 있는 대화 상자를 완료하거나 닫으세요.
 	It was deleted since you opened it. Copy what you need, then close it.	연 후에 삭제되었습니다. 필요한 내용을 복사한 다음 닫으세요.
 	It was changed since you opened it. Save again to keep what's here instead.	연 후에 변경되었습니다. 여기에 있는 내용을 유지하려면 다시 저장하세요.
+	Forward to	전달 대상
+	Add to the subject	제목에 추가
+	Each message is forwarded to them, then the rest is done.	각 메시지를 해당 사람에게 전달한 다음 나머지를 실행합니다.
