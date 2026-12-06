@@ -219,6 +219,27 @@ impl MessageRow<'_> {
         self.cols.and_then(|cols| cols.get(c)).map(|sp| (self.x + sp.x0, self.x + sp.x1))
     }
 
+    /// Where the message is, in a list of several folders' mail: in All Inboxes (or All Sent…)
+    /// the account it's in, as every row's folder is its Inbox (issue #106); in a search over
+    /// several folders, its folder. At most 24 letters: a folder's name cut at its end, an
+    /// account's in its middle, as two addresses alike differ at their ends.
+    fn whereabouts(&self) -> Option<String> {
+        if !self.several_folders {
+            return None;
+        }
+        let (s, k) = (self.s, &self.m.key);
+        let by_account =
+            matches!(s.view, mailcraft_engine::View::Unified { .. }) && s.search.as_ref().is_none_or(|(_, scope)| *scope == SearchScope::Current);
+        if by_account {
+            return account_short(s, &k.account).map(|name| cut_middle(&name, PLACE_MOST));
+        }
+        let name = crate::i18n::folder(s.folder(&k.account, &k.folder)?);
+        Some(match name.char_indices().nth(PLACE_MOST) {
+            Some((at, _)) => format!("{}…", name.get(..at).unwrap_or_default().trim_end()),
+            None => name,
+        })
+    }
+
     /// The avatar, then the first line: the sender (or recipients in Sent) and the time, with
     /// the folder of a search's result, the External tag, a warning and [Draft]. Where the
     /// subject's line ends: the row's end. (The single-line list's are in its columns.)
@@ -244,9 +265,8 @@ impl MessageRow<'_> {
         // (and the address beside it) no room to be read, the tag isn't drawn.
         let who_least = if marks.address { 150.0 } else { 90.0 };
         let fits = |tw: f32, w: f32| right - tw - 10.0 - w - 10.0 - x >= who_least;
-        // A search over several folders: each result says where it is, before its time.
-        if let Some(f) = s.folder(&m.key.account, &m.key.folder).filter(|_| self.several_folders) {
-            let name: String = crate::i18n::folder(f).chars().take(24).collect();
+        // A list of several folders' mail: each row says where it is, before its time.
+        if let Some(name) = self.whereabouts() {
             let fg = p.layout_no_wrap(name, theme::regular(crate::sizes::CAPTION), t.faint);
             let fw = fg.size().x;
             if fits(tw, fw) {
@@ -634,4 +654,32 @@ fn marked_line(
     let mut job = crate::reading::marked_job(text, marks, font, color);
     job.wrap = egui::text::TextWrapping { max_width: width.max(1.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
     ui.painter().layout_job(job)
+}
+
+/// The most letters a row's folder or account takes (issue #106).
+const PLACE_MOST: usize = 24;
+
+/// `name` in at most `most` letters: past them, its start and its end with "…" between, the
+/// end the longer (an address's domain, a file's name and kind).
+fn cut_middle(name: &str, most: usize) -> String {
+    let n = name.chars().count();
+    if n <= most {
+        return name.to_string();
+    }
+    let keep = most.saturating_sub(1);
+    let head = keep / 3;
+    let tail = keep - head;
+    let start: String = name.chars().take(head).collect();
+    let end: String = name.chars().skip(n - tail).collect();
+    format!("{start}…{end}")
+}
+
+/// An account as a row of All Inboxes names it: its address up to the @, as Favorites names
+/// it, unless another account's starts the same, when it's the whole address.
+fn account_short(s: &Session, id: &str) -> Option<String> {
+    let email = &s.account(id)?.config.email;
+    let local = |e: &str| e.split('@').next().unwrap_or_default().to_lowercase();
+    let mine = local(email);
+    let shared = s.accounts.iter().any(|a| a.config.id != id && !a.config.is_calendar_only() && local(&a.config.email) == mine);
+    Some(if shared || mine.is_empty() { email.clone() } else { email.split('@').next().unwrap_or_default().to_string() })
 }

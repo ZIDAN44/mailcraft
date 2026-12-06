@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod all_inboxes;
 mod categories;
 mod deleting;
 mod folder_pane;

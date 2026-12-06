@@ -70,9 +70,8 @@ impl MessageRow<'_> {
         // The subject's column (the sender's, with the subject hidden) ends with the tags.
         let (flex_x, mut end) = self.span(cols.flex).unwrap_or((self.x, self.right));
         let fits = |end: f32, w: f32| end - w - 10.0 - flex_x >= SUBJECT_LEAST;
-        // A search over several folders: each result says where it is.
-        if let Some(f) = s.folder(&m.key.account, &m.key.folder).filter(|_| self.several_folders) {
-            let name: String = crate::i18n::folder(f).chars().take(24).collect();
+        // A list of several folders' mail: each row says where it is.
+        if let Some(name) = self.whereabouts() {
             let fg = p.layout_no_wrap(name, caption.clone(), t.faint);
             let fw = fg.size().x;
             if fits(end, fw) {
