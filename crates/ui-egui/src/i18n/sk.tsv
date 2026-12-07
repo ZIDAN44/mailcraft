@@ -763,7 +763,7 @@
 	The sheet is empty.	Hárok je prázdny.
 	There's no preview for this file.	Pre tento súbor nie je k dispozícii ukážka.
 	{n} people	Ľudia: {n}
-	1 person	Ľudia: 1
+	1 person	1 osoba
 	Cards	Vizitky
 	Phone list	Telefónny zoznam
 	Full name	Celé meno
@@ -1345,7 +1345,7 @@ date	December	decembra
 	Type a name to search your organisation's directory.	Zadajte meno a prehľadajte adresár vašej organizácie.
 	User-Agent (optional)	User-Agent (nepovinné)
 	Root folder path (optional)	Cesta ku koreňovému priečinku (nepovinné)
-	Left empty: found by itself	Ak zostane prázdne: nájde sa sám
+	Left empty: found by itself	Ak zostane prázdne, zistí sa automaticky
 	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Len ak sa vaše priečinky zobrazujú v Doručenej pošte: priečinok, v ktorom ich server ukladá, napríklad INBOX.
 	Violet	Fialová
 	Allow searching the directory…	Povoliť prehľadávanie adresára…
@@ -1887,8 +1887,8 @@ count	occurrences	opakovaní
 	Apply these settings to all folders now	Použiť tieto nastavenia na všetky priečinky teraz
 	Folders with settings of their own follow these instead	Priečinky s vlastnými nastaveniami sa namiesto nich budú riadiť týmito
 	Archive now	Archivovať teraz
-	Off: old mail stays where it is until you clean it up.	Vypnuté: stará pošta zostane, kde je, kým ju neupracete.
-	Every {days} days, old mail is archived by each folder's settings.	Každých {days} dní sa stará pošta archivuje podľa nastavení každého priečinka.
+	Off: old mail stays where it is until you clean it up.	Vypnuté: stará pošta zostane, kde je, kým ju nevyčistíte.
+	Every {days} days, old mail is archived by each folder's settings.	Raz za {days} d. sa stará pošta archivuje podľa nastavení každého priečinka.
 	AutoArchive settings…	Nastavenia automatickej archivácie…
 	Don't archive this folder	Tento priečinok nearchivovať
 	Archive it by the default settings	Archivovať podľa predvolených nastavení
@@ -1897,8 +1897,8 @@ count	occurrences	opakovaní
 	months	(mesiace)
 	Folder density	Hustota priečinkov
 	How tightly the folder pane's folders sit	Ako tesne sú priečinky na table priečinkov
-	Spacious	Voľne
-	Medium	Stredne
+	Spacious	Priestranné
+	Medium	Stredné
 	Sort folders A to Z	Zoradiť priečinky od A po Z
 	Work days	Pracovné dni
 	The work week shows these days	Pracovný týždeň zobrazuje tieto dni
@@ -1907,7 +1907,7 @@ count	occurrences	opakovaní
 	Start time	Čas začiatku
 	End time	Čas konca
 	Meeting length	Dĺžka schôdze
-	How long a time free for everyone is looked for	Ako dlho má trvať čas, keď majú všetci voľno
+	How long a time free for everyone is looked for	Aký dlhý spoločný voľný čas sa hľadá
 	Previous free time	Predchádzajúci voľný čas
 	Next free time	Ďalší voľný čas
 	The time before when everyone shown is free, within work hours	Predchádzajúci čas, keď majú všetci zobrazení voľno, v pracovnom čase
@@ -1927,7 +1927,7 @@ count	occurrences	opakovaní
 	Show this group's mail	Zobraziť poštu tejto skupiny
 	Hide this group's mail	Skryť poštu tejto skupiny
 	{heading} ({count}), folded	{heading} ({count}), zbalená
-	Clashes with {event} on your calendar	Prekrýva sa s {event} vo vašom kalendári
+	Clashes with {event} on your calendar	Prekrýva sa s udalosťou {event} vo vašom kalendári
 	Clashes with {n} events on your calendar	Prekrýva sa s udalosťami vo vašom kalendári: {n}
 	In {n} min	O {n} min
 	Line between the appointments and the tasks	Čiara medzi stretnutiami a úlohami
@@ -1935,11 +1935,11 @@ count	occurrences	opakovaní
 	Mark all shown as read	Označiť všetko zobrazené ako prečítané
 	More ways to mark mail read	Ďalšie spôsoby, ako označiť poštu ako prečítanú
 	Nothing else on your calendar then	V tom čase nič iné vo vašom kalendári nie je
-	Right after {event} on your calendar	Hneď po {event} vo vašom kalendári
-	Right before {event} on your calendar	Hneď pred {event} vo vašom kalendári
+	Right after {event} on your calendar	Hneď po udalosti {event} vo vašom kalendári
+	Right before {event} on your calendar	Hneď pred udalosťou {event} vo vašom kalendári
 	{h} h	{h} h
 	Notify of mail in Other too	Upozorňovať aj na poštu v priečinku Ostatné
-	Off, only mail that goes to Focused is announced	Ak je vypnuté, upozorňuje sa len na poštu, ktorá ide do Prioritné
+	Off, only mail that goes to Focused is announced	Vypnuté: upozorňuje sa len na poštu v priečinku Prioritné
 	Copy link	Kopírovať odkaz
 	Add people…	Pridať ľudí…
 	Add people to the group	Pridať ľudí do skupiny
@@ -1977,7 +1977,7 @@ count	occurrences	opakovaní
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Schôdze, ktoré čakajú na vašu odpoveď a ešte nie sú v kalendári. Označené sa pridajú bez odpovede.
 	None: every invitation in the Inbox is in your calendar or answered.	Žiadne: každá pozvánka v Doručenej pošte je v kalendári alebo zodpovedaná.
 	Put in calendar	Pridať do kalendára
-	Still reading {n} messages…	Ešte sa číta správ: {n}…
+	Still reading {n} messages…	Ešte sa čítajú správy: {n}…
 	Sort by	Zoradiť podľa
 	First name	Krstné meno
 	Last name	Priezvisko
@@ -2023,14 +2023,14 @@ count	occurrences	opakovaní
 	Invite…	Pozvať…
 	Name <address>	Meno <adresa>
 	Pick guests from the address book	Vybrať hostí z adresára
-	Someone else goes in your place: they get the invitation to answer, and the organizer is told.	Namiesto vás pôjde niekto iný: dostane pozvánku, aby na ňu odpovedal, a organizátor dostane správu.
+	Someone else goes in your place: they get the invitation to answer, and the organizer is told.	Namiesto vás pôjde niekto iný: dostane pozvánku na odpoveď a organizátor dostane správu.
 	The whole series	Celú sériu
 	This occurrence	Tento výskyt
 	Who goes instead of you	Kto pôjde namiesto vás
 	Who is “{name}”?	Kto je „{name}“?
-	You asked {name} to go in your place.	Požiadali ste {name}, aby šiel namiesto vás.
-	{name} asked you to go in their place.	{name} vás žiada, aby ste šli namiesto neho.
-	{name} asked {delegate} to go in their place.	{name} žiada {delegate}, aby šiel namiesto neho.
+	You asked {name} to go in your place.	Požiadali ste {name} o zastúpenie.
+	{name} asked you to go in their place.	{name} vás žiada o zastúpenie.
+	{name} asked {delegate} to go in their place.	{name} žiada {delegate} o zastúpenie.
 	{name} (delegated to {delegate})	{name} (delegované na {delegate})
 	AI agents	Agenti AI
 	Add MailCraft's MCP server to it: the command mailcraft-cli with the argument mcp	Pridajte doň server MCP aplikácie MailCraft: príkaz mailcraft-cli s argumentom mcp
@@ -2049,7 +2049,7 @@ count	occurrences	opakovaní
 	Run without asking	Spúšťať bez pýtania
 	What AI agents did	Čo urobili agenti AI
 	{n} more waiting	Ďalšie čakajúce: {n}
-	Looked, changed nothing	Pozrel, nič nezmenil
+	Looked, changed nothing	Len čítanie, bez zmien
 	Ran	Spustené
 	You didn't allow it	Nepovolili ste to
 	Didn't run: {why}	Nespustené: {why}
@@ -2058,7 +2058,7 @@ count	occurrences	opakovaní
 	Always allow every command	Vždy povoliť každý príkaz
 	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Stále sa najprv opýta: odosielanie iným ľuďom, kontá a zabezpečenie, web, ukladanie súborov a trvalé odstránenie.
 	Accounts AI agents read	Kontá, ktoré čítajú agenti AI
-	One turned off is left out of all they read, and they can't take pictures of the window	Vypnuté konto je vynechané zo všetkého, čo čítajú, a nemôžu robiť obrázky okna
+	One turned off is left out of all they read, and they can't take pictures of the window	Vypnuté konto je vynechané zo všetkého, čo čítajú, a nemôžu robiť snímky okna
 	… and {n} more characters	… a ďalších {n} znakov
 	A copy installed from MailCraft's releases looks for a newer one and installs it as it closes	Kópia nainštalovaná z vydaní MailCraft hľadá novšiu a nainštaluje ju pri zatvorení
 	A notice under every message sent	Poznámka pod každou odoslanou správou
@@ -2071,15 +2071,15 @@ count	occurrences	opakovaní
 	Questions	Otázky
 	Read from	Načítané z
 	Releases only	Len vydania
-	Set by your organisation	Nastavuje vaša organizácia
+	Set by your organisation	Nastavila vaša organizácia
 	Set up for {organisation}	Nastavené pre {organisation}
-	Update MailCraft by itself	Aktualizovať MailCraft samočinne
-	Your details for its signature	Vaše údaje pre jej podpis
+	Update MailCraft by itself	Aktualizovať MailCraft automaticky
+	Your details for its signature	Vaše údaje pre podpis
 	Your organisation	Vaša organizácia
 	Your organisation doesn't allow trusting a certificate by hand.	Vaša organizácia nepovoľuje ručne dôverovať certifikátu.
 	Your organisation set up MailCraft on this computer. What it locked, you can't change.	Vaša organizácia nastavila MailCraft na tomto počítači. To, čo zamkla, nemôžete zmeniť.
 	Text size	Veľkosť textu
-	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Všetko v okne, väčšie alebo menšie. Mení ju aj Ctrl a + alebo −, Ctrl+0 ju vráti.
+	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Zväčší alebo zmenší všetko v okne. Dá sa to aj klávesmi Ctrl a + alebo −, Ctrl+0 vráti pôvodnú veľkosť.
 	Text size: {percent}%	Veľkosť textu: {percent} %
 	{percent}%	{percent} %
 	A table, as it will be sent. Backspace after it takes it out.	Tabuľka tak, ako bude odoslaná. Backspace hneď za ňou ju odstráni.
@@ -2100,7 +2100,7 @@ count	occurrences	opakovaní
 	Pick a time in the future.	Vyberte čas v budúcnosti.
 	In 1 minute	O 1 minútu
 	In 1 day	O 1 deň
-	Proposal accepted: the meeting is at {when} now.	Návrh prijatý: stretnutie je teraz {when}.
+	Proposal accepted: the meeting is at {when} now.	Návrh prijatý: schôdza je teraz {when}.
 	Invitation: {summary}	Pozvánka: {summary}
 	Updated: {summary}	Aktualizované: {summary}
 	Cancelled: {summary}	Zrušené: {summary}
@@ -2128,8 +2128,8 @@ count	occurrences	opakovaní
 	Cancel this occurrence	Zrušiť tento výskyt
 	Send cancellation	Odoslať zrušenie
 	Delete without sending	Odstrániť bez odoslania
-	Message to your guests	Správa účastníkom
-	Your guests are sent a cancellation. Add a message to them, if you like.	Účastníci dostanú zrušenie. Ak chcete, pridajte pre nich správu.
+	Message to your guests	Správa hosťom
+	Your guests are sent a cancellation. Add a message to them, if you like.	Hostia dostanú zrušenie. Ak chcete, pridajte pre nich správu.
 	MailCraft's automatic replies and rules on the server aren't running: another program made its own filters (“{name}”) the ones that run.	Automatické odpovede a pravidlá MailCraftu na serveri sa nespúšťajú: iný program nastavil, aby sa spúšťali jeho filtre („{name}“).
 	Off: another program's filters (“{name}”) run in place of MailCraft's	Vypnuté: namiesto filtrov MailCraftu sa spúšťajú filtre iného programu („{name}“)
 	On, sent by your other filters on the server (“{name}”)	Zapnuté, odosielajú ich vaše ďalšie filtre na serveri („{name}“)
@@ -2143,14 +2143,14 @@ count	occurrences	opakovaní
 	Task: “{name}”	Úloha: „{name}“
 	This occurrence: {when}	Tento výskyt: {when}
 	To: {who}	Komu: {who}
-	Asking their server…	Pýtam sa ich servera…
+	Asking their server…	Zisťuje sa na ich serveri…
 	Click a time to move the meeting there	Kliknutím na čas presuniete schôdzu tam
 	Hide Scheduling Assistant	Skryť Asistenta plánovania
 	Scheduling Assistant	Asistent plánovania
-	The next time you and your guests are all free	Najbližší čas, keď ste vy aj účastníci všetci voľní
+	The next time you and your guests are all free	Najbližší čas, keď máte vy aj hostia voľno
 	Their times can't be had: {why}	Ich časy nie sú k dispozícii: {why}
 	You	Vy
-	{free} of {all} free	Voľní: {free} z {all}
+	{free} of {all} free	Voľno: {free} z {all}
 	Pictures from the web weren't loaded.	Obrázky z webu sa nenačítali.
 	(The rest of the message didn't fit in this document.)	(Zvyšok správy sa do tohto dokumentu nezmestil.)
 	Attach files	Priložiť súbory
@@ -2158,7 +2158,7 @@ count	occurrences	opakovaní
 	Save attachments to	Uložiť prílohy do
 	Trust a certificate file	Dôverovať súboru certifikátu
 	Import categories	Importovať kategórie
-	Open mail file	Otvoriť súbor správy
+	Open mail file	Otvoriť súbor so správou
 	Insert pictures	Vložiť obrázky
 	All files	Všetky súbory
 	Certificate with its key	Certifikát s kľúčom
@@ -2180,8 +2180,8 @@ count	occurrences	opakovaní
 	New task list	Nový zoznam úloh
 	Task list name	Názov zoznamu úloh
 	New task list…	Nový zoznam úloh…
-	Reminders over other apps' windows	Pripomienky nad oknami iných aplikácií
-	The Reminders window comes up over the app you're working in, without taking the keyboard from it.	Okno pripomienok sa zobrazí nad aplikáciou, v ktorej pracujete, bez toho, aby jej vzalo klávesnicu.
+	Reminders over other apps' windows	Pripomenutia nad oknami iných aplikácií
+	The Reminders window comes up over the app you're working in, without taking the keyboard from it.	Okno pripomenutí sa zobrazí nad aplikáciou, v ktorej pracujete, a neberie jej klávesnicu.
 	Above a message: its tracking pictures, links that report clicks, and text it hides from you	Nad správou: jej sledovacie obrázky, prepojenia hlásiace kliknutia a text, ktorý pred vami skrýva
 	Ask	Pýtať sa
 	Notes about tracking and hidden text	Poznámky o sledovaní a skrytom texte
@@ -2189,8 +2189,8 @@ count	occurrences	opakovaní
 	This message is in Junk Email or its sender is blocked, so its pictures stay hidden.	Táto správa je v Nevyžiadanej pošte alebo je jej odosielateľ blokovaný, preto jej obrázky zostávajú skryté.
 	Unless suspicious	Ak nie je podozrivá
 	Unless suspicious: when your mail server confirmed who sent a message. Always: every message but those in Junk and from blocked senders. The server each picture is on can see your IP address and when you opened it; tracking pictures stay blocked	Ak nie je podozrivá: keď poštový server potvrdil, kto správu poslal. Vždy: každá správa okrem tých v Nevyžiadanej pošte a od blokovaných odosielateľov. Server, na ktorom je obrázok, vidí vašu IP adresu a kedy ste správu otvorili; sledovacie obrázky zostávajú blokované
-	For mail to	Pre poštu pre
-	Every account	Všetky účty
+	For mail to	Pre poštu do konta
+	Every account	Všetky kontá
 	Mark as read in the reading pane	Označovať ako prečítané na table na čítanie
 	Turned off for a folder it's in	Vypnuté pre priečinok, v ktorom je
 	Not in {folders}: a folder's right-click menu turns it off and on.	Okrem: {folders}. Vypína a zapína sa to v kontextovej ponuke priečinka.
@@ -2209,7 +2209,7 @@ count	occurrences	opakovaní
 	Found the server settings for {domain}.	Nastavenia servera pre {domain} sa našli.
 	Outgoing server's user name	Používateľské meno servera odchádzajúcej pošty
 	Outgoing server's password	Heslo servera odchádzajúcej pošty
-	Saved: type to replace it	Uložené: zadajte nové na nahradenie
+	Saved: type to replace it	Uložené: na zmenu ho prepíšte
 	Show the password	Zobraziť heslo
 	Hide the password	Skryť heslo
 	Purple	Fialová
@@ -2229,7 +2229,7 @@ count	occurrences	opakovaní
 	Add the one your organisation or certificate authority gave you to the Keychain, or import its file under Security in File › Options.	Pridajte do kľúčenky certifikát od vašej organizácie alebo certifikačnej autority, alebo importujte jeho súbor v časti Zabezpečenie v Súbor › Možnosti.
 	No certificate with its key was found on the card.	Na karte sa nenašiel žiadny certifikát s kľúčom.
 	Check the card is in its reader and the module is the one it came with.	Skontrolujte, či je karta v čítačke a či je modul ten, ktorý k nej patrí.
-	Choose the file old mail goes to, or to delete it.	Vyberte súbor pre starú poštu alebo vyberte jej odstránenie.
+	Choose the file old mail goes to, or to delete it.	Vyberte súbor pre starú poštu alebo jej odstránenie.
 	Find someone	Nájsť osobu
 	New messages	Nové správy
 	Replies and forwards	Odpovede a preposlania
@@ -2252,14 +2252,14 @@ count	occurrences	opakovaní
 	Messages kept from each folder	Uchované správy z každého priečinka
 	Messages downloaded in full to read offline	Správy stiahnuté celé na čítanie offline
 	Keep messages light in the dark theme	Ponechať správy svetlé v tmavom motíve
-	Top bar in the panes' colours	Horný panel vo farbách tably
+	Top bar in the panes' colours	Horný pruh vo farbách tabiel
 	Use a certificate on this computer	Použiť certifikát v tomto počítači
 	How MailCraft works	Ako funguje MailCraft
 	No rules yet: make one in Rules, on the Home tab.	Zatiaľ žiadne pravidlá: vytvorte ho v Pravidlách na karte Domov.
-	Open data file…	Otvoriť dátový súbor…
+	Open data file…	Otvoriť údajový súbor…
 	Open message file…	Otvoriť súbor správy…
 	Open on GitHub	Otvoriť na GitHube
-	Outlook or MailCraft data file	Dátový súbor Outlooku alebo MailCraftu
+	Outlook or MailCraft data file	Údajový súbor Outlooku alebo MailCraftu
 	Saved message (.eml or .msg)	Uložená správa (.eml alebo .msg)
 	Signing and encrypting mail: S/MIME certificates and OpenPGP keys	Podpisovanie a šifrovanie pošty: certifikáty S/MIME a kľúče OpenPGP
 	Updates	Aktualizácie
@@ -2296,14 +2296,14 @@ count	occurrences	opakovaní
 	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook si uchováva vlastnú kópiu týchto pravidiel. Ich zmenou tu sa táto kópia odstráni a s ňou aj pravidlá, ktoré má Outlook vypnuté alebo ktoré spúšťa len na svojom počítači. Túto akciu nie je možné vrátiť späť.
 	Change the rules	Zmeniť pravidlá
 	Expand group	Rozbaliť skupinu
-	Group of {n} people	Skupina: {n} ľudí
+	Group of {n} people	Skupina (ľudia: {n})
 	Don't answer	Neodpovedať
 	Colour	Farba
 	Next 7 days	Nasledujúcich 7 dní
 	No category	Bez kategórie
 	{done} of {total} subtasks done	Hotové podúlohy: {done} z {total}
 	Open the message	Otvoriť správu
-	Flag it in Sent Items to follow up: a reply to it marks it complete	Označiť v Odoslanej pošte na spracovanie neskôr: odpoveď naň ho označí ako dokončené
+	Flag it in Sent Items to follow up: a reply to it marks it complete	Označiť v Odoslanej pošte príznakom na spracovanie neskôr: keď príde odpoveď, označí sa ako dokončená
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Odoslanú poštu na spracovanie neskôr sa nepodarilo načítať: odpoveď na ňu ju neoznačí ako dokončenú
 	Rooms…	Miestnosti…
 	The meeting rooms and equipment your server lists	Zasadacie miestnosti a vybavenie, ktoré ponúka váš server
@@ -2315,7 +2315,7 @@ count	occurrences	opakovaní
 	Only between these times	Len medzi týmito časmi
 	the replies stop before they start	odpovede sa končia skôr, ako sa začnú
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Každý odosielateľ dostane jednu odpoveď, nie jednu na každú správu. Sú uložené na vašom poštovom serveri, takže fungujú, aj keď je tento počítač vypnutý.
-	Mailing lists, bulk mail and mail sent automatically get no reply.	Konferencie, hromadná pošta a automaticky odoslané správy nedostanú odpoveď.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	Mailing listy, hromadná pošta a automaticky odoslané správy odpoveď nedostanú.
 	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	Vaše ďalšie filtre na serveri („{name}“) tiež posielajú automatickú odpoveď. Server posiela len jednu naraz: keď sú zapnuté obe, nemusí poslať žiadnu ani spustiť žiadne z vašich pravidiel. Jednu z nich vypnite.
 	On, and your other filters on the server (“{name}”) send one too: turn one of them off	Zapnuté a vaše ďalšie filtre na serveri („{name}“) tiež posielajú odpoveď: jednu z nich vypnite
 	Automatic replies are on	Automatické odpovede sú zapnuté
@@ -2362,8 +2362,8 @@ count	occurrences	opakovaní
 	IM address	Adresa četu
 	Anniversary	Výročie
 	Middle name	Stredné meno
-	Prefix	Predpona
-	Suffix	Prípona
+	Prefix	Titul pred menom
+	Suffix	Titul za menom
 	Add name details	Pridať podrobnosti mena
 	Add web page	Pridať webovú stránku
 	Add IM address	Pridať adresu četu
@@ -2388,12 +2388,12 @@ count	occurrences	opakovaní
 	Checkboxes	Začiarkavacie políčka
 	Select this message	Vybrať túto správu
 	Select none	Zrušiť výber
-	New data file	Nový dátový súbor
-	New data file…	Nový dátový súbor…
-	MailCraft data file	Dátový súbor MailCraft
-	MailCraft data file (.mailcraft)	Dátový súbor MailCraft (.mailcraft)
-	Make a data file	Vytvoriť dátový súbor
-	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Prázdny dátový súbor v tomto počítači: samostatná poštová schránka bez servera. Pošta, ktorú doň presuniete alebo skopírujete, sa uchováva tu, mimo servera.
+	New data file	Nový údajový súbor
+	New data file…	Nový údajový súbor…
+	MailCraft data file	Údajový súbor MailCraftu
+	MailCraft data file (.mailcraft)	Údajový súbor MailCraftu (.mailcraft)
+	Make a data file	Vytvoriť údajový súbor
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Prázdny údajový súbor v tomto počítači: samostatná poštová schránka bez servera. Pošta, ktorú doň presuniete alebo skopírujete, sa uchováva tu, mimo servera.
 	Add picture…	Pridať obrázok…
 	Change picture…	Zmeniť obrázok…
 	Remove picture	Odstrániť obrázok
@@ -2446,15 +2446,15 @@ count	occurrences	opakovaní
 	Edit subject	Upraviť predmet
 	Remind me of attachments I mention	Pripomínať prílohy, ktoré spomeniem
 	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Správa, ktorá spomína prílohu, napríklad „pozri prílohu“, sa pred odoslaním opýta, ak nie je nič priložené.
-	The message says “{word}”, but nothing is attached.	Správa hovorí „{word}“, ale nič nie je priložené.
+	The message says “{word}”, but nothing is attached.	V správe je „{word}“, ale nič nie je priložené.
 	“{name}” is still open: save or close it first.	„{name}“ je stále otvorené: najprv ho uložte alebo zatvorte.
 	Finish or close the dialog open in the main window first.	Najprv dokončite alebo zatvorte dialógové okno otvorené v hlavnom okne.
 	Finish or close the dialog open in the window of the message you're writing first.	Najprv dokončite alebo zatvorte dialógové okno otvorené v okne správy, ktorú píšete.
 	It was deleted since you opened it. Copy what you need, then close it.	Odkedy ste to otvorili, bolo to odstránené. Skopírujte si, čo potrebujete, a potom to zatvorte.
 	It was changed since you opened it. Save again to keep what's here instead.	Odkedy ste to otvorili, bolo to zmenené. Uložte znova, aby ostalo to, čo je tu.
-	Forward to	Poslať ďalej komu
+	Forward to	Preposlať na
 	Add to the subject	Pridať k predmetu
-	Each message is forwarded to them, then the rest is done.	Každá správa sa im pošle ďalej a potom sa vykoná zvyšok.
+	Each message is forwarded to them, then the rest is done.	Každá správa sa im prepošle a potom sa vykoná zvyšok.
 	Expand/collapse defaults	Predvolené rozbalenie/zbalenie
 	As last left	Ako naposledy
 	All expanded	Všetky rozbalené
