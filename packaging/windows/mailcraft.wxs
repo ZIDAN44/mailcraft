@@ -6,8 +6,9 @@
 
   Per-machine install into Program Files, a Start Menu shortcut, and mailcraft.exe on the App
   Paths list (so Win+R `mailcraft` starts it), MailCraft offered as the mail app and for .eml,
-  .msg, .ics and .vcf files (MailcraftDefaultApp, below), and Send to > MailCraft for files
-  (MailcraftSendTo).
+  .msg, .ics and .vcf files (MailcraftDefaultApp, below), Send to > MailCraft for files
+  (MailcraftSendTo), and the DLL Word, Excel and other programs load to send files with MailCraft
+  (MailcraftMapi), once the user chooses it in MailCraft's options.
 
   UpgradeCode is fixed for MailCraft forever (playbook §6); never change it.
 -->
@@ -56,6 +57,23 @@
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
     <StandardDirectory Id="SendToFolder" />
+    <!-- Where %CommonProgramFiles% is for 32-bit programs, and for 64-bit ones. -->
+    <StandardDirectory Id="CommonFilesFolder">
+      <Directory Id="MapiFolder32" Name="MailCraft" />
+    </StandardDirectory>
+    <?if $(sys.BUILDARCH) != x86 ?>
+    <StandardDirectory Id="CommonFiles64Folder">
+      <Directory Id="MapiFolder64" Name="MailCraft" />
+    </StandardDirectory>
+    <?endif?>
+
+    <!-- Word or Excel keeps the DLL (MailcraftMapi) loaded until it's closed. An update then must
+         not close it, with whatever is being written in it, as Windows Installer does by itself
+         in a silent or passive one (Restart Manager; its `DisableShutdown` closed them too, tried
+         on Windows Server 2025): with it off, the loaded file is moved aside and goes at the next
+         restart, which is never asked for. -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+    <Property Id="REBOOT" Value="ReallySuppress" />
 
     <Feature Id="Main" Title="MailCraft" Level="1">
       <ComponentGroupRef Id="MailcraftFiles" />
@@ -219,6 +237,27 @@
             Target="[#MailcraftExe]" Arguments="--attach" WorkingDirectory="INSTALLFOLDER" Advertise="no" />
         <RegistryValue Root="HKCU" Key="Software\MailCraft" Name="SendTo" Type="integer" Value="1" KeyPath="yes" />
       </Component>
+
+      <!-- Sending a file from Word, Excel and other programs (issue #409, Simple MAPI): they load
+           the DLL named here (crates/mapi), which starts Program with the file. The key is one for
+           32- and 64-bit programs alike, so the path is through %CommonProgramFiles%, which each
+           kind reads as its own folder. MailCraft is only put on the list: the key's own value,
+           the mail app used, is left as it is, and MailCraft's options set the user's. -->
+      <Component Id="MailcraftMapi" Guid="0B6C7A43-5B0E-4C39-9E57-2E1D0F6A8C14">
+        <RegistryKey Root="HKLM" Key="Software\Clients\Mail\MailCraft">
+          <RegistryValue Type="string" Value="MailCraft" KeyPath="yes" />
+          <RegistryValue Name="DLLPath" Type="expandable" Value="%CommonProgramFiles%\MailCraft\mailcraft_mapi.dll" />
+          <RegistryValue Name="Program" Type="string" Value="[#MailcraftExe]" />
+        </RegistryKey>
+      </Component>
+      <Component Id="MailcraftMapi32" Directory="MapiFolder32" Guid="5D0B1F0E-93C6-4B7B-8F0A-6C2B7E94D135" Bitness="always32">
+        <File Id="MailcraftMapi32Dll" Source="$(var.BinDir)\mapi32\mailcraft_mapi.dll" KeyPath="yes" />
+      </Component>
+      <?if $(sys.BUILDARCH) != x86 ?>
+      <Component Id="MailcraftMapi64" Directory="MapiFolder64" Guid="E2A9C5D7-1F64-4E0B-A3B8-7D50C6F1928E" Bitness="always64">
+        <File Id="MailcraftMapi64Dll" Source="$(var.BinDir)\mapi64\mailcraft_mapi.dll" KeyPath="yes" />
+      </Component>
+      <?endif?>
 
       <Component Id="MailcraftCli">
         <File Id="MailcraftCliExe" Source="$(var.BinDir)\mailcraft-cli.exe" KeyPath="yes" />

@@ -2450,3 +2450,6 @@ count	occurrences	مرات
 	All expanded	الكل موسّع
 	All collapsed	الكل مطوي
 	Show fewer	عرض أقل
+	Send files from Word, Excel and other programs with MailCraft	إرسال الملفات من Word وExcel والبرامج الأخرى باستخدام MailCraft
+	Sending a file by email from them opens a new message here, with the file attached	إرسال ملف بالبريد الإلكتروني منها يفتح رسالة جديدة هنا مع إرفاق الملف
+	Sending from other programs couldn't be changed: {error}	تعذّر تغيير الإرسال من البرامج الأخرى: {error}

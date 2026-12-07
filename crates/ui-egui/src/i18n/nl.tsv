@@ -2441,3 +2441,6 @@ count	occurrences	keer
 	All expanded	Alle uitgevouwen
 	All collapsed	Alle samengevouwen
 	Show fewer	Minder weergeven
+	Send files from Word, Excel and other programs with MailCraft	Bestanden uit Word, Excel en andere programma's met MailCraft verzenden
+	Sending a file by email from them opens a new message here, with the file attached	Als u daar een bestand per e-mail verzendt, wordt hier een nieuw bericht met het bestand als bijlage geopend
+	Sending from other programs couldn't be changed: {error}	Het verzenden vanuit andere programma's kon niet worden gewijzigd: {error}

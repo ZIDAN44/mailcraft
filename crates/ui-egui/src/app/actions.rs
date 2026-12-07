@@ -79,6 +79,8 @@ pub enum Action {
     SetDark(Option<bool>),
     /// MailCraft made to start as the user signs in, or not (issue #87).
     StartAtSignIn(bool),
+    /// The computer's programs send files with MailCraft, or as they did before (issue #409).
+    MailApp(bool),
     /// Print the open message: through the system's print dialog where it has one, else as a
     /// PDF opened in the system's viewer.
     Print,
@@ -421,6 +423,12 @@ impl MailApp {
                 Ok(()) => self.ui.at_sign_in = self.services.starts_at_sign_in(),
                 Err(e) => self.session.notice(tf!("Starting MailCraft at sign-in couldn't be changed: {error}", error = e), true),
             },
+            Action::MailApp(on) => {
+                if let Err(e) = self.services.set_mail_app(on) {
+                    self.session.notice(tf!("Sending from other programs couldn't be changed: {error}", error = e), true);
+                }
+                self.ui.mail_app = self.services.is_mail_app();
+            }
             Action::ShowFormatted(key, on) => self.ui.shown_as.set(&key, on, self.session.prefs.show_html),
             Action::SetLanguage(l) => {
                 if !self.session.org.language.as_ref().is_some_and(|g| g.locked) {

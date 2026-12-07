@@ -2446,3 +2446,6 @@ count	occurrences	Terminen
 	All expanded	Alle erweitert
 	All collapsed	Alle reduziert
 	Show fewer	Weniger anzeigen
+	Send files from Word, Excel and other programs with MailCraft	Dateien aus Word, Excel und anderen Programmen mit MailCraft senden
+	Sending a file by email from them opens a new message here, with the file attached	Wird dort eine Datei per E-Mail gesendet, öffnet sich hier eine neue Nachricht mit der Datei als Anlage
+	Sending from other programs couldn't be changed: {error}	Das Senden aus anderen Programmen konnte nicht geändert werden: {error}

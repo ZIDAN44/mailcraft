@@ -312,6 +312,12 @@ impl Services for Desktop {
     fn set_start_at_sign_in(&mut self, on: bool) -> Result<(), String> {
         crate::platform::sign_in::set(on)
     }
+    fn is_mail_app(&self) -> Option<bool> {
+        crate::platform::mail_app::offered(self.portable).then(crate::platform::mail_app::on)
+    }
+    fn set_mail_app(&mut self, on: bool) -> Result<(), String> {
+        crate::platform::mail_app::set(on)
+    }
     fn can_drag_out(&self) -> bool {
         // Elsewhere, from a window on X11 only (a Wayland window isn't an X window). That's the
         // window's own: on a Wayland desktop it opens through XWayland, `WAYLAND_DISPLAY` still

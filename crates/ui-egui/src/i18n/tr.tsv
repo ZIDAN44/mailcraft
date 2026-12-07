@@ -2446,3 +2446,6 @@ count	occurrences	kez
 	All expanded	Tümü genişletilmiş
 	All collapsed	Tümü daraltılmış
 	Show fewer	Daha az göster
+	Send files from Word, Excel and other programs with MailCraft	Word, Excel ve diğer programlardaki dosyaları MailCraft ile gönder
+	Sending a file by email from them opens a new message here, with the file attached	Bu programlardan e-postayla dosya göndermek, burada dosyanın eklendiği yeni bir ileti açar
+	Sending from other programs couldn't be changed: {error}	Diğer programlardan gönderme değiştirilemedi: {error}

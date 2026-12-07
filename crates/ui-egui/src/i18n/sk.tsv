@@ -2460,3 +2460,6 @@ count	occurrences	opakovaní
 	All expanded	Všetky rozbalené
 	All collapsed	Všetky zbalené
 	Show fewer	Zobraziť menej
+	Send files from Word, Excel and other programs with MailCraft	Odosielať súbory z Wordu, Excelu a iných programov pomocou MailCraft
+	Sending a file by email from them opens a new message here, with the file attached	Odoslanie súboru e-mailom z týchto programov tu otvorí novú správu s priloženým súborom
+	Sending from other programs couldn't be changed: {error}	Odosielanie z iných programov sa nepodarilo zmeniť: {error}

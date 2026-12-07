@@ -2445,3 +2445,6 @@ count	occurrences	apariții
 	All expanded	Toate extinse
 	All collapsed	Toate restrânse
 	Show fewer	Afișează mai puține
+	Send files from Word, Excel and other programs with MailCraft	Trimite fișierele din Word, Excel și alte programe cu MailCraft
+	Sending a file by email from them opens a new message here, with the file attached	Trimiterea unui fișier prin e-mail din acestea deschide aici un mesaj nou, cu fișierul atașat
+	Sending from other programs couldn't be changed: {error}	Trimiterea din alte programe nu a putut fi modificată: {error}

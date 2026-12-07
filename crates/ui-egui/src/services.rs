@@ -384,6 +384,16 @@ pub trait Services: Sendable {
     fn set_start_at_sign_in(&mut self, _on: bool) -> Result<(), String> {
         Err("MailCraft can't start at sign-in from here".into())
     }
+    /// Whether Word, Excel and the computer's other programs send files with MailCraft (issue
+    /// #409), as the system has it; none: it can't be set from here (only Windows has it, for the
+    /// MailCraft installed there).
+    fn is_mail_app(&self) -> Option<bool> {
+        None
+    }
+    /// The computer's programs made to send with MailCraft, or as they did before.
+    fn set_mail_app(&mut self, _on: bool) -> Result<(), String> {
+        Err("MailCraft can't be chosen from here".into())
+    }
     /// Whether files can be dragged out of the window to other apps (see
     /// [`MailApp::take_drag_out`](crate::MailApp::take_drag_out)).
     fn can_drag_out(&self) -> bool {

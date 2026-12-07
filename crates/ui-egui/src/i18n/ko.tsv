@@ -2445,3 +2445,6 @@ count	occurrences	회
 	All expanded	모두 펼침
 	All collapsed	모두 접음
 	Show fewer	간단히 보기
+	Send files from Word, Excel and other programs with MailCraft	Word, Excel 및 다른 프로그램의 파일을 MailCraft로 보내기
+	Sending a file by email from them opens a new message here, with the file attached	해당 프로그램에서 파일을 이메일로 보내면 파일이 첨부된 새 메시지가 여기에서 열립니다
+	Sending from other programs couldn't be changed: {error}	다른 프로그램에서 보내기 설정을 변경할 수 없습니다: {error}

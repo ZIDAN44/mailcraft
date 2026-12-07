@@ -2451,3 +2451,6 @@ count	occurrences	次
 	All expanded	全部展开
 	All collapsed	全部折叠
 	Show fewer	收起
+	Send files from Word, Excel and other programs with MailCraft	使用 MailCraft 发送来自 Word、Excel 和其他程序的文件
+	Sending a file by email from them opens a new message here, with the file attached	从这些程序通过电子邮件发送文件时，会在此处打开一封附有该文件的新邮件
+	Sending from other programs couldn't be changed: {error}	无法更改从其他程序发送的设置：{error}

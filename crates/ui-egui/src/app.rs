@@ -58,6 +58,7 @@ impl MailApp {
         let has_files = !services.downloads();
         let keeps_running = services.keeps_running();
         let at_sign_in = services.starts_at_sign_in();
+        let mail_app = services.is_mail_app();
         let (data_folder, pending_move) = (services.data_folder(), services.pending_data_move());
         let old_flatpak = services.carried_over_from();
         let update_outcome = services.update_outcome();
@@ -91,6 +92,7 @@ impl MailApp {
             has_files,
             keeps_running,
             at_sign_in,
+            mail_app,
             data_folder,
             pending_move,
             old_flatpak,

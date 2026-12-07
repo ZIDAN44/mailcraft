@@ -6,6 +6,7 @@
 pub(super) mod appearance;
 #[cfg(target_os = "macos")]
 pub(super) mod apple_events;
+pub(super) mod mail_app;
 #[cfg(any(target_os = "macos", test))]
 pub(super) mod notifications;
 pub(super) mod paper;

@@ -2446,3 +2446,6 @@ count	occurrences	előfordulás
 	All expanded	Mind kibontva
 	All collapsed	Mind összecsukva
 	Show fewer	Kevesebb megjelenítése
+	Send files from Word, Excel and other programs with MailCraft	Fájlok küldése a Wordből, az Excelből és más programokból a MailCrafttal
+	Sending a file by email from them opens a new message here, with the file attached	Ha ezekből e-mailben küld egy fájlt, itt új üzenet nyílik meg a csatolt fájllal
+	Sending from other programs couldn't be changed: {error}	A más programokból való küldés nem módosítható: {error}

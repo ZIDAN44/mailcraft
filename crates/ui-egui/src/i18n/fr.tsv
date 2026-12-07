@@ -2446,3 +2446,6 @@ count	occurrences	occurrences
 	All expanded	Tous développés
 	All collapsed	Tous réduits
 	Show fewer	Afficher moins
+	Send files from Word, Excel and other programs with MailCraft	Envoyer les fichiers de Word, d’Excel et d’autres programmes avec MailCraft
+	Sending a file by email from them opens a new message here, with the file attached	Envoyer un fichier par e-mail depuis ces programmes ouvre ici un nouveau message avec le fichier joint
+	Sending from other programs couldn't be changed: {error}	Impossible de modifier l’envoi depuis les autres programmes : {error}

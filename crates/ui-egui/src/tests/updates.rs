@@ -397,6 +397,59 @@ fn mailcraft_can_start_as_you_sign_in() {
     assert!(said.contains("access is denied"), "{said:?}");
 }
 
+/// Services where the mail app other programs send with can be chosen: on or not, and why
+/// choosing fails.
+struct Chosen(crate::tests::Shared<(bool, Option<String>)>);
+
+impl crate::Services for Chosen {
+    stub_services!();
+    fn is_mail_app(&self) -> Option<bool> {
+        Some(self.0.borrow().0)
+    }
+    fn set_mail_app(&mut self, on: bool) -> Result<(), String> {
+        let mut s = self.0.borrow_mut();
+        match s.1.clone() {
+            Some(e) => Err(e),
+            None => {
+                s.0 = on;
+                Ok(())
+            }
+        }
+    }
+}
+
+/// Issue #409: File › Options › General has MailCraft send Word's and Excel's files where the
+/// system lets it be chosen (the MailCraft installed on Windows). The switch says what the
+/// system has; a change it refuses is said.
+#[test]
+fn other_programs_can_send_with_mailcraft() {
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let tall = egui::vec2(1280.0, 2400.0);
+    let _tall = super::windows::layout::Dressed::new(tall, "");
+    let label = "Send files from Word, Excel and other programs with MailCraft";
+    let switch = |a: &mut MailApp| {
+        let nodes = (0..3).map(|_| named(&ctx, a, tall)).last().unwrap_or_default();
+        nodes.iter().find(|n| n.label.as_deref() == Some(label) && n.role == egui::accesskit::Role::CheckBox).and_then(Named::centre)
+    };
+    let mut a = MailApp::new(Session::open(None, Clock::new(NOW, 0)), Box::new(NullBackend), Box::new(NullServices(NOW)));
+    a.act(Action::Backstage(crate::backstage::Page::Options));
+    assert_eq!(switch(&mut a), None, "not where it can't be chosen");
+
+    let system = crate::tests::Shared::new((false, None));
+    let mut a = MailApp::new(Session::open(None, Clock::new(NOW, 0)), Box::new(NullBackend), Box::new(Chosen(system.clone())));
+    a.act(Action::Backstage(crate::backstage::Page::Options));
+    let at = switch(&mut a).expect("the switch");
+    click(&ctx, &mut a, at);
+    assert!(system.borrow().0, "chosen");
+    assert_eq!(a.ui.mail_app, Some(true));
+    system.borrow_mut().1 = Some("access is denied".into());
+    a.act(Action::MailApp(false));
+    assert_eq!(a.ui.mail_app, Some(true), "as the system has it");
+    let said = a.session.notices.last().filter(|n| n.error).map(|n| n.text.clone()).unwrap_or_default();
+    assert!(said.contains("access is denied"), "{said:?}");
+}
+
 /// Issue #169: a window MailCraft minimized itself (closed to the Dock, or started put away) is
 /// told it isn't minimized once the user brings it back, that is once it has the focus again
 /// after losing it. egui notes a window minimized when told to minimize it, and on a Mac never

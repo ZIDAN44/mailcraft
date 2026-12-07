@@ -46,6 +46,11 @@ if (-not $Version) { throw 'could not read [workspace.package] version from Carg
 $MsiVersion = ($Version -split '-')[0]
 
 $Target = switch ($Arch) { 'x64' { 'x86_64-pc-windows-msvc' } 'x86' { 'i686-pc-windows-msvc' } 'arm64' { 'aarch64-pc-windows-msvc' } }
+# The DLL other programs load to send files with MailCraft (crates/mapi, the MSI's alone), for 32-
+# and 64-bit ones. On ARM64 too the 64-bit one is x64: Office there is ARM64EC, which loads x64
+# DLLs and no ARM64 ones.
+$Mapi = [ordered]@{ mapi32 = 'i686-pc-windows-msvc' }
+if ($Arch -ne 'x86') { $Mapi['mapi64'] = 'x86_64-pc-windows-msvc' }
 $Dist = if ($env:DIST) { $env:DIST } else { Join-Path $Root 'dist\release' }
 $TargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $Root 'target' }
 New-Item -ItemType Directory -Force -Path $Dist | Out-Null
@@ -59,11 +64,17 @@ Write-Output "MailCraft $Version for Windows $Arch ($Target)"
 if (-not $SkipBuild) {
   # Static CRT: no VC++ redistributable needed. Scoped to the target so host build scripts and
   # proc-macros are unaffected.
-  $flagVar = 'CARGO_TARGET_' + ($Target.ToUpper() -replace '-', '_') + '_RUSTFLAGS'
-  [Environment]::SetEnvironmentVariable($flagVar, '-C target-feature=+crt-static')
+  foreach ($t in @($Target) + @($Mapi.Values)) {
+    $flagVar = 'CARGO_TARGET_' + ($t.ToUpper() -replace '-', '_') + '_RUSTFLAGS'
+    [Environment]::SetEnvironmentVariable($flagVar, '-C target-feature=+crt-static')
+  }
   # Fail the build (rather than warn) if the icon/VERSIONINFO can't be embedded.
   $env:MAILCRAFT_REQUIRE_WINRES = '1'
   Invoke-Native "cargo build ($Target)" { cargo build --release --locked -p mailcraft -p mailcraft-cli --target $Target }
+  foreach ($t in $Mapi.Values) {
+    if (Get-Command rustup -ErrorAction SilentlyContinue) { Invoke-Native "rustup target add $t" { rustup target add $t } }
+    Invoke-Native "cargo build mailcraft-mapi ($t)" { cargo build --release --locked -p mailcraft-mapi --target $t }
+  }
 }
 
 $Bin = Join-Path $TargetDir "$Target\release"
@@ -98,7 +109,17 @@ Remove-Item -LiteralPath $Stage -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null
 Copy-Item (Join-Path $Bin 'mailcraft.exe'), (Join-Path $Bin 'mailcraft-cli.exe') $Stage
 
-& (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage 'mailcraft.exe') (Join-Path $Stage 'mailcraft-cli.exe')
+foreach ($kind in $Mapi.Keys) {
+  $dll = Join-Path $TargetDir "$($Mapi[$kind])\release\mailcraft_mapi.dll"
+  $h = Get-PeHeader $dll
+  $want = if ($kind -eq 'mapi32') { 0x14C } else { 0x8664 }
+  if ($h.Machine -ne $want) { throw "$dll is for machine 0x$('{0:X}' -f $h.Machine), expected 0x$('{0:X}' -f $want)" }
+  New-Item -ItemType Directory -Force -Path (Join-Path $Stage $kind) | Out-Null
+  Copy-Item $dll (Join-Path $Stage $kind)
+}
+$Dlls = @($Mapi.Keys | ForEach-Object { Join-Path $Stage "$_\mailcraft_mapi.dll" })
+
+& (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage 'mailcraft.exe') (Join-Path $Stage 'mailcraft-cli.exe') @Dlls
 
 # ---- MSI ---------------------------------------------------------------------------------------
 $Msi = Join-Path $Dist "mailcraft-$Version-windows-$Arch.msi"

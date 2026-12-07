@@ -94,6 +94,10 @@ pub struct UiState {
     /// Whether MailCraft starts as the user signs in, as the system has it (issue #87); none:
     /// it can't be set from here.
     pub(crate) at_sign_in: Option<bool>,
+    /// Whether the computer's programs send files with MailCraft ([`Services::is_mail_app`]).
+    ///
+    /// [`Services::is_mail_app`]: crate::Services::is_mail_app
+    pub(crate) mail_app: Option<bool>,
     /// The window was closed to the notification area and is hidden.
     pub(crate) in_tray: bool,
     /// A notification's `mailcraft:` link handed over (issue #273): shown, as a click on it is,
