@@ -2453,3 +2453,21 @@ count	occurrences	مرات
 	Send files from Word, Excel and other programs with MailCraft	إرسال الملفات من Word وExcel والبرامج الأخرى باستخدام MailCraft
 	Sending a file by email from them opens a new message here, with the file attached	إرسال ملف بالبريد الإلكتروني منها يفتح رسالة جديدة هنا مع إرفاق الملف
 	Sending from other programs couldn't be changed: {error}	تعذّر تغيير الإرسال من البرامج الأخرى: {error}
+	Keyboard shortcuts	اختصارات لوحة المفاتيح
+	Every key and what it does	كل مفتاح وما يفعله
+	Yours, from {file}	اختصاراتك، من {file}
+	MailCraft's	اختصارات MailCraft
+	Flag / Unflag	وضع علامة / إزالتها
+	First message	الرسالة الأولى
+	Last message	الرسالة الأخيرة
+	A page down	صفحة إلى الأسفل
+	A page up	صفحة إلى الأعلى
+	Select the next message too	تحديد الرسالة التالية أيضًا
+	Select the previous message too	تحديد الرسالة السابقة أيضًا
+	Select to the first message	التحديد حتى الرسالة الأولى
+	Select to the last message	التحديد حتى الرسالة الأخيرة
+	Select a page down	تحديد صفحة إلى الأسفل
+	Select a page up	تحديد صفحة إلى الأعلى
+	Larger text	نص أكبر
+	Smaller text	نص أصغر
+	Text at its own size	النص بحجمه الأصلي

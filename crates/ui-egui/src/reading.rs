@@ -185,6 +185,13 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
         ui.painter().line_segment([egui::pos2(line.left() + 24.0, edge), egui::pos2(line.right() - 24.0, edge)], egui::Stroke::new(1.0, t.border));
     }
     egui::ScrollArea::vertical().auto_shrink(false).id_salt(("reading", in_window, r.key.to_id(), viewing)).show(ui, |ui| {
+        // Scrolled by a key of the user's own (issue #414); a page keeps a line or two in sight. At
+        // once: a press while egui still animated the last one cut that one short.
+        if !in_window && let Some((_, steps, pages)) = s.reading_scroll.take().filter(|(k, ..)| *k == r.key) {
+            let page = (ui.clip_rect().height() - 40.0).max(60.0);
+            let by = steps as f32 * 60.0 + pages as f32 * page;
+            ui.scroll_with_delta_animation(vec2(0.0, -by), egui::style::ScrollAnimation::none());
+        }
         let top = if pinned.is_some() { 12 } else { READING_TOP };
         egui::Frame::new().inner_margin(Margin { left: 24, right: 24, top, bottom: 24 }).show(ui, |ui| {
             let Some(p) = &r.parsed else {

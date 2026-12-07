@@ -28,6 +28,7 @@ impl MailApp {
         if self.ui.backstage.is_none() {
             self.ui.backstage_typing = false;
         }
+        self.keymap_changed(ctx);
         if self.modal_keys(ctx) {
             return;
         }
@@ -79,9 +80,28 @@ impl MailApp {
             }
             // (Left or Right with nothing to fold moved nothing.)
             let still = answer.as_ref().and_then(|v| v.get("heading")).is_some_and(Value::is_null);
-            if moves_focus(id) && !still {
+            if id.starts_with("folderPane.") || answer.as_ref().is_some_and(|v| steps_unread(id) && v.get("opened").is_some()) {
+                crate::nav::stepped(ctx);
+            }
+            let unread = steps_unread(id) && answer.as_ref().and_then(|v| v.get("key")).is_some_and(|k| !k.is_null());
+            if (moves_focus(id) && !still) || unread {
                 self.ui.scroll_to_focus = true;
                 self.ui.focus_row_at = Some(ctx.input(|i| i.time));
+            }
+        }
+    }
+
+    /// The window comes forward: `keymap.json` is read again if it was changed meanwhile (issue
+    /// #414), so a key tried out needs no restart.
+    fn keymap_changed(&mut self, ctx: &egui::Context) {
+        if !ctx.input(|i| i.events.contains(&egui::Event::WindowFocused(true))) {
+            return;
+        }
+        if let Some((map, said)) = self.ui.keymap.read_again(&self.session.registry()) {
+            self.ui.keymap = map;
+            self.ui.second_key = None;
+            if let Some(said) = said {
+                self.session.notice(said, true);
             }
         }
     }
@@ -244,6 +264,10 @@ impl MailApp {
             }
         }
         if id == "search.run" {
+            return true;
+        }
+        if id == "help.keys" {
+            self.ui.dialog = Some(Dialog::keys(&self.session.registry(), &self.ui.keymap));
             return true;
         }
         // The message list's keys, and those acting on the mail selected, are Mail's: in
@@ -418,7 +442,11 @@ fn step_of(reg: &mailcraft_engine::Registry, keymap: &keymap::Keymap, combo: &st
 /// Whether a shortcut's command is the message list's or acts on the mail selected in it (new
 /// mail and Send/Receive aren't: they work from anywhere).
 fn list_key(id: &str) -> bool {
-    id.starts_with("list.") || id.starts_with("quickStep.") || (id.starts_with("mail.") && !matches!(id, "mail.new" | "mail.sync"))
+    id.starts_with("list.")
+        || id.starts_with("folderPane.")
+        || id.starts_with("reading.")
+        || id.starts_with("quickStep.")
+        || (id.starts_with("mail.") && !matches!(id, "mail.new" | "mail.sync"))
 }
 
 /// The keys a message's text takes while it has the keyboard.
@@ -451,6 +479,12 @@ fn combo_of(key: Key, m: egui::Modifiers) -> String {
 /// The commands that go a message at a time (`{"by": n}`: so many at once).
 fn steps(id: &str) -> bool {
     matches!(id, "list.next" | "list.prev" | "list.extendNext" | "list.extendPrev")
+}
+
+/// The commands that go to an unread message: the list's focus moves with them, as with those of
+/// [`moves_focus`], but they're no arrow another control would want.
+fn steps_unread(id: &str) -> bool {
+    matches!(id, "list.nextUnread" | "list.prevUnread")
 }
 
 /// Whether a command moves the list's focus (which is then scrolled into view).

@@ -3,11 +3,13 @@
 use super::*;
 use crate::menus::Choices as _;
 
+mod key_list;
 mod quick_steps;
 mod rules_list;
 mod search_folders;
 mod server_rules;
 mod toolbar;
+pub use key_list::KeyList;
 pub use quick_steps::{QuickStepForm, StepMove};
 pub use search_folders::{PresetKind, SEARCH_PRESETS, SearchFolderForm};
 pub use server_rules::ServerTarget;
@@ -277,6 +279,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
+        Dialog::Keys(f) => key_list::show(ui, f, t),
         Dialog::Toolbar(f) => toolbar::customize(ui, f, s, t, acts),
         Dialog::QuickStep(f) => {
             ui.set_width(crate::sizes::DIALOG_M);

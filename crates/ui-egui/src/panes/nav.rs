@@ -55,13 +55,6 @@ fn folder_key(account: &str, path: &str) -> String {
     format!("folder:{account}/{path}")
 }
 
-/// The folders a folder is inside (`A/B/C` → `A`, `A/B`), as the starts of its own path. Not the
-/// account's root folder (issue #353): `INBOX.Sent` is beside the Inbox, not in it.
-fn ancestors(f: &Folder) -> impl Iterator<Item = &str> {
-    let d = f.delimiter.unwrap_or('/');
-    f.path.char_indices().filter(move |&(i, c)| c == d && i >= f.root).filter_map(|(i, _)| f.path.get(..i))
-}
-
 /// An account's folder tree as the pane shows it this frame: which folders have folders in them
 /// and which of those are collapsed, read from slices of the folders' paths (no string is made
 /// for a folder or its ancestors).
@@ -81,12 +74,12 @@ impl<'a> Tree<'a> {
             .iter()
             .filter_map(|k| k.strip_prefix("folder:").and_then(|k| k.strip_prefix(id)).and_then(|k| k.strip_prefix('/')))
             .collect();
-        Tree { parents: a.folders.iter().flat_map(ancestors).collect(), collapsed }
+        Tree { parents: a.folders.iter().flat_map(Folder::ancestors).collect(), collapsed }
     }
 
     /// Whether a folder is inside a collapsed one.
     fn hidden(&self, f: &Folder) -> bool {
-        !self.collapsed.is_empty() && ancestors(f).any(|up| self.collapsed.contains(up))
+        !self.collapsed.is_empty() && f.ancestors().any(|up| self.collapsed.contains(up))
     }
 
     /// For a folder with folders in it, whether it's collapsed.
@@ -125,6 +118,17 @@ const CURRENT_ROW: &str = "folder pane's current row";
 pub(crate) fn current_row(ctx: &egui::Context) -> Option<egui::Id> {
     ctx.data(|d| d.get_temp(egui::Id::unique(CURRENT_ROW)))
 }
+
+/// The folder open was stepped to with a key (issue #414): its row is brought into view, in its
+/// mailbox, not in Favorites.
+pub(crate) fn stepped(ctx: &egui::Context) {
+    ctx.data_mut(|d| {
+        d.remove::<(String, String)>(folder_rows::favorite_pick_id());
+        d.insert_temp(egui::Id::unique(STEPPED), true);
+    });
+}
+
+const STEPPED: &str = "folder pane stepped";
 
 /// The folder pane; `minimize`, with Minimize at the end of its first row.
 pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec<Action>) {

@@ -50,7 +50,7 @@ impl Dialog {
     /// One only to look at, put away by a click beside it as well; any other keeps what's in it
     /// until Escape or one of its buttons.
     pub fn closes_on_a_click_beside(&self) -> bool {
-        matches!(self, Dialog::Preview { .. } | Dialog::Person(_))
+        matches!(self, Dialog::Preview { .. } | Dialog::Person(_) | Dialog::Keys(_))
     }
 
     /// A question asked as MailCraft closes.
@@ -264,6 +264,11 @@ impl Dialog {
     /// Customize toolbar, on `module`'s (issue #380).
     pub fn customize_toolbar(module: mailcraft_engine::Module) -> Dialog {
         Dialog::Toolbar(Box::new(ToolbarForm { module }))
+    }
+
+    /// Every key in force and what it does (issue #414).
+    pub(crate) fn keys(reg: &mailcraft_engine::Registry, map: &crate::app::keys::keymap::Keymap) -> Dialog {
+        Dialog::Keys(Box::new(KeyList::new(reg, map)))
     }
 
     pub fn new_contact() -> Dialog {

@@ -34,6 +34,7 @@ fn later() -> Vec<Dialog> {
             error: mailcraft_engine::model::MICROSOFT_SMTP_CLOSED.into(),
             sending: true,
         },
+        Dialog::keys(&mailcraft_engine::cmd::registry(), &Default::default()),
     ]
 }
 

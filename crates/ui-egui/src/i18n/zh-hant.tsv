@@ -2457,3 +2457,21 @@ count	occurrences	次
 	Send files from Word, Excel and other programs with MailCraft	使用 MailCraft 傳送來自 Word、Excel 和其他程式的檔案
 	Sending a file by email from them opens a new message here, with the file attached	從這些程式以電子郵件傳送檔案時，會在此處開啟附有該檔案的新郵件
 	Sending from other programs couldn't be changed: {error}	無法變更從其他程式傳送的設定：{error}
+	Keyboard shortcuts	鍵盤快速鍵
+	Every key and what it does	每個按鍵及其作用
+	Yours, from {file}	你的（來自 {file}）
+	MailCraft's	MailCraft 內建的
+	Flag / Unflag	加上/清除標幟
+	First message	第一封郵件
+	Last message	最後一封郵件
+	A page down	向下一頁
+	A page up	向上一頁
+	Select the next message too	同時選取下一封郵件
+	Select the previous message too	同時選取上一封郵件
+	Select to the first message	選取到第一封郵件
+	Select to the last message	選取到最後一封郵件
+	Select a page down	向下選取一頁
+	Select a page up	向上選取一頁
+	Larger text	放大文字
+	Smaller text	縮小文字
+	Text at its own size	文字恢復原大小

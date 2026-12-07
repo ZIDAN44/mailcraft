@@ -147,3 +147,41 @@ fn a_sender_named_inside_that_nothing_confirms_is_warned_of() {
     assert!(texts.iter().any(|t| t == "It says inside that it's from director@studio.example, but no signature confirms that."), "{texts:?}");
     assert!(texts.iter().any(|t| t.starts_with("It's shown as from the address its mail server took it from.")), "{texts:?}");
 }
+
+/// Issue #414: `reading.scrollDown` and `scrollUp`, for keys of the user's own, scroll the text
+/// a few lines or a page, pressed again before the last is done too, and stop at its top.
+#[test]
+fn the_text_scrolls_by_command() {
+    let size = egui::vec2(1280.0, 800.0);
+    let (mut a, _) = app("scroll-by-command");
+    let ctx = egui::Context::default();
+    long_message(&mut a);
+    for _ in 0..5 {
+        let _ = drawn_with(&ctx, &mut a, size, vec![]);
+    }
+    let top = |a: &mut MailApp| {
+        for _ in 0..60 {
+            let _ = drawn_with(&ctx, a, size, vec![]);
+        }
+        let texts = drawn_with(&ctx, a, size, vec![]);
+        texts.iter().rev().find(|d| d.text.starts_with("Line 1 of the plan")).map(|d| d.rect.top()).expect("the text")
+    };
+    let start = top(&mut a);
+    a.run("reading.scrollDown", json!({}));
+    let lines = start - top(&mut a);
+    assert!((lines - 60.0).abs() < 1.0, "{lines}");
+    a.run("reading.scrollDown", json!({"page": true}));
+    let page = start - top(&mut a) - lines;
+    assert!((300.0..800.0).contains(&page), "{page}");
+    a.run("reading.scrollUp", json!({"page": true}));
+    a.run("reading.scrollUp", json!({"page": true}));
+    let _ = drawn_with(&ctx, &mut a, size, vec![]);
+    a.run("reading.scrollUp", json!({"page": true}));
+    assert!((top(&mut a) - start).abs() < 1.0, "back at the top, no further");
+    for _ in 0..3 {
+        a.run("reading.scrollDown", json!({}));
+        let _ = drawn_with(&ctx, &mut a, size, vec![]);
+    }
+    let three = start - top(&mut a);
+    assert!((three - 3.0 * lines).abs() < 2.0, "three presses in a row: {three}");
+}

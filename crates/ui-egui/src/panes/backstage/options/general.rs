@@ -61,6 +61,12 @@ pub(super) fn general(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Act
                 acts.push(Action::Dialog(Dialog::customize_toolbar(s.module)));
             }
         });
+        // Issue #414: every key in one list (changed in keymap.json, docs/keyboard.md).
+        setting(ui, &t, false, tl!("Keyboard shortcuts"), Some(tl!("Every key and what it does")), |ui| {
+            if ui.button(tl!("Show")).clicked() {
+                acts.push(Action::Dialog(Dialog::keys(&s.registry(), &st.keymap)));
+            }
+        });
         // Windows, Linux and the BSDs: the top bar is the window's title bar (issue #22), or the
         // system's is kept.
         if cfg!(any(windows, all(unix, not(target_os = "macos")))) {

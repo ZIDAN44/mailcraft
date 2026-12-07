@@ -2445,3 +2445,21 @@ count	occurrences	回
 	Send files from Word, Excel and other programs with MailCraft	Word、Excel などのプログラムのファイルを MailCraft で送信する
 	Sending a file by email from them opens a new message here, with the file attached	これらのプログラムからファイルをメールで送ると、ファイルを添付した新しいメッセージがここで開きます
 	Sending from other programs couldn't be changed: {error}	ほかのプログラムからの送信を変更できませんでした: {error}
+	Keyboard shortcuts	キーボード ショートカット
+	Every key and what it does	すべてのキーとその動作
+	Yours, from {file}	自分のキー ({file})
+	MailCraft's	MailCraft のキー
+	Flag / Unflag	フラグを設定/解除
+	First message	最初のメッセージ
+	Last message	最後のメッセージ
+	A page down	1 ページ下へ
+	A page up	1 ページ上へ
+	Select the next message too	次のメッセージも選択
+	Select the previous message too	前のメッセージも選択
+	Select to the first message	最初のメッセージまで選択
+	Select to the last message	最後のメッセージまで選択
+	Select a page down	1 ページ下まで選択
+	Select a page up	1 ページ上まで選択
+	Larger text	文字を大きく
+	Smaller text	文字を小さく
+	Text at its own size	文字を元のサイズに

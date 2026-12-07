@@ -124,7 +124,13 @@ pub(super) fn row(ui: &mut Ui, t: &Tokens, icon: Icon, label: &str, count: Count
     };
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::TreeItem, ui.is_enabled(), selected, &spoken));
     if selected {
-        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique(CURRENT_ROW), resp.id));
+        let stepped = ui.ctx().data_mut(|d| {
+            d.insert_temp(egui::Id::unique(CURRENT_ROW), resp.id);
+            d.remove_temp::<bool>(egui::Id::unique(STEPPED))
+        });
+        if stepped.is_some() {
+            resp.scroll_to_me(None);
+        }
     }
     let hovering_drop = drop_ok && (resp.dnd_hover_payload::<DragKeys>().is_some() || resp.dnd_hover_payload::<DragFolder>().is_some());
     let ctx = ui.ctx().clone();

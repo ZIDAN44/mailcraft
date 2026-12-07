@@ -10,7 +10,7 @@ mod control_click;
 mod data_files;
 mod files;
 pub(crate) mod frame;
-mod keys;
+pub(crate) mod keys;
 pub(crate) mod source;
 mod state;
 mod updates;

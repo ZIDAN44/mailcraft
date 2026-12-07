@@ -2462,3 +2462,21 @@ count	occurrences	повторений
 	Send files from Word, Excel and other programs with MailCraft	Отправлять файлы из Word, Excel и других программ через MailCraft
 	Sending a file by email from them opens a new message here, with the file attached	При отправке файла по почте из этих программ здесь открывается новое письмо с вложенным файлом
 	Sending from other programs couldn't be changed: {error}	Не удалось изменить отправку из других программ: {error}
+	Keyboard shortcuts	Сочетания клавиш
+	Every key and what it does	Все клавиши и что они делают
+	Yours, from {file}	Ваши, из {file}
+	MailCraft's	Сочетания MailCraft
+	Flag / Unflag	Пометить / Снять пометку
+	First message	Первое сообщение
+	Last message	Последнее сообщение
+	A page down	На страницу вниз
+	A page up	На страницу вверх
+	Select the next message too	Выделить и следующее сообщение
+	Select the previous message too	Выделить и предыдущее сообщение
+	Select to the first message	Выделить до первого сообщения
+	Select to the last message	Выделить до последнего сообщения
+	Select a page down	Выделить страницу вниз
+	Select a page up	Выделить страницу вверх
+	Larger text	Текст крупнее
+	Smaller text	Текст мельче
+	Text at its own size	Текст обычного размера

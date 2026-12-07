@@ -25,7 +25,7 @@ pub(super) fn dropped_mail(ui: &Ui, account: &str, folder: &str) -> Action {
 }
 
 /// The folder last picked from Favorites (its account and path): its favourite's row is the one lit.
-fn favorite_pick_id() -> egui::Id {
+pub(super) fn favorite_pick_id() -> egui::Id {
     egui::Id::unique("nav-favorite-pick")
 }
 

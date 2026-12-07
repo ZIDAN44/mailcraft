@@ -2449,3 +2449,21 @@ count	occurrences	occurrences
 	Send files from Word, Excel and other programs with MailCraft	Envoyer les fichiers de Word, d’Excel et d’autres programmes avec MailCraft
 	Sending a file by email from them opens a new message here, with the file attached	Envoyer un fichier par e-mail depuis ces programmes ouvre ici un nouveau message avec le fichier joint
 	Sending from other programs couldn't be changed: {error}	Impossible de modifier l’envoi depuis les autres programmes : {error}
+	Keyboard shortcuts	Raccourcis clavier
+	Every key and what it does	Chaque touche et ce qu'elle fait
+	Yours, from {file}	Les vôtres, du fichier {file}
+	MailCraft's	Ceux de MailCraft
+	Flag / Unflag	Ajouter / effacer l'indicateur
+	First message	Premier message
+	Last message	Dernier message
+	A page down	Une page vers le bas
+	A page up	Une page vers le haut
+	Select the next message too	Sélectionner aussi le message suivant
+	Select the previous message too	Sélectionner aussi le message précédent
+	Select to the first message	Sélectionner jusqu'au premier message
+	Select to the last message	Sélectionner jusqu'au dernier message
+	Select a page down	Sélectionner une page vers le bas
+	Select a page up	Sélectionner une page vers le haut
+	Larger text	Texte plus grand
+	Smaller text	Texte plus petit
+	Text at its own size	Texte à sa taille normale

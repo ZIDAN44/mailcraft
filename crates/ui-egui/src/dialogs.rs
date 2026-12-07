@@ -343,6 +343,8 @@ pub enum Dialog {
     Templates(Box<TemplatesForm>),
     /// A module's toolbar changed (issue #380): its buttons, their order, its own again.
     Toolbar(Box<ToolbarForm>),
+    /// Every key and what it does (issue #414).
+    Keys(Box<KeyList>),
 }
 
 /// Whether deleting `f` deletes it for good (it's in Deleted Items, or its account has none),
@@ -395,7 +397,7 @@ fn body(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::reading::Pic
         | Dialog::FolderProperties { .. }
         | Dialog::ConfirmEmpty { .. } => folders::draw(ui, d, s, t, acts),
         Dialog::NewCategory { .. } | Dialog::Categories => categories::draw(ui, d, s, t, acts),
-        Dialog::Rules | Dialog::EditRule(..) | Dialog::SearchFolder(..) | Dialog::QuickStep(..) | Dialog::Toolbar(..) => {
+        Dialog::Rules | Dialog::EditRule(..) | Dialog::SearchFolder(..) | Dialog::QuickStep(..) | Dialog::Toolbar(..) | Dialog::Keys(..) => {
             organize::draw(ui, d, s, t, acts)
         }
         Dialog::SelectNames(..)

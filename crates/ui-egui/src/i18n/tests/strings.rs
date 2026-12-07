@@ -163,6 +163,14 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
     for (m, _) in mailcraft_engine::toolbar::TOOLBAR_MODULES {
         out.extend(mailcraft_engine::toolbar::toolbar_items(m).iter().map(|i| i.label.to_string()));
     }
+    // What each key does, as Keyboard shortcuts lists them (issue #414).
+    out.extend(
+        mailcraft_engine::cmd::registry()
+            .all()
+            .iter()
+            .filter(|c| !c.shortcut.is_empty() && !c.id.starts_with("quickStep."))
+            .map(|c| c.label.to_string()),
+    );
     out.extend(mailcraft_engine::ARRANGE_HEADINGS.map(str::to_string));
     out.insert(mailcraft_engine::PINNED_HEADING.to_string());
     // What a printed event, contact, task or list says (issue #329).

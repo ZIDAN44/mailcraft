@@ -2449,3 +2449,21 @@ count	occurrences	előfordulás
 	Send files from Word, Excel and other programs with MailCraft	Fájlok küldése a Wordből, az Excelből és más programokból a MailCrafttal
 	Sending a file by email from them opens a new message here, with the file attached	Ha ezekből e-mailben küld egy fájlt, itt új üzenet nyílik meg a csatolt fájllal
 	Sending from other programs couldn't be changed: {error}	A más programokból való küldés nem módosítható: {error}
+	Keyboard shortcuts	Billentyűparancsok
+	Every key and what it does	Minden billentyű és hogy mit csinál
+	Yours, from {file}	Sajátok, innen: {file}
+	MailCraft's	A MailCraft sajátjai
+	Flag / Unflag	Megjelölés / Jelölés törlése
+	First message	Első üzenet
+	Last message	Utolsó üzenet
+	A page down	Egy oldallal lejjebb
+	A page up	Egy oldallal feljebb
+	Select the next message too	A következő üzenet kijelölése is
+	Select the previous message too	Az előző üzenet kijelölése is
+	Select to the first message	Kijelölés az első üzenetig
+	Select to the last message	Kijelölés az utolsó üzenetig
+	Select a page down	Egy oldal kijelölése lefelé
+	Select a page up	Egy oldal kijelölése felfelé
+	Larger text	Nagyobb szöveg
+	Smaller text	Kisebb szöveg
+	Text at its own size	Szöveg eredeti méretben

@@ -1,5 +1,6 @@
 //! Keyboard shortcuts of the user's own (issue #348): `keymap.json` beside the account list,
-//! read as MailCraft starts. A key, or two keys one after the other (`G I`), runs a command by
+//! read as MailCraft starts, and again when its window comes forward after a change to it
+//! (issue #414). A key, or two keys one after the other (`G I`), runs a command by
 //! its id, with its params when given; `null` takes a key's own command away. Every key the file
 //! doesn't name keeps MailCraft's shortcut. A file that can't be read leaves them all as they
 //! are, and an entry that can't be used is left out, said once and in the log: never a start
@@ -7,7 +8,7 @@
 
 use std::collections::HashMap;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use egui::{Key, Modifiers};
 use mailcraft_engine::Registry;
@@ -40,12 +41,41 @@ pub(crate) struct Keymap {
     keys: HashMap<String, Bound>,
     /// Two keys one after the other: the first, then the second.
     pairs: HashMap<(String, String), Bound>,
+    /// The folder it was read from (none in the browser), and the file as it was then.
+    folder: Option<PathBuf>,
+    stamp: Stamp,
+}
+
+/// When the file was last written and how long it is; `None` when there's none.
+type Stamp = Option<(Option<std::time::SystemTime>, u64)>;
+
+fn stamp(folder: &Path) -> Stamp {
+    std::fs::metadata(folder.join(FILE)).ok().map(|m| (m.modified().ok(), m.len()))
 }
 
 impl Keymap {
+    /// The file again, when it has changed since it was read, as [`Keymap::read`] gives it.
+    pub(crate) fn read_again(&self, reg: &Registry) -> Option<(Keymap, Option<String>)> {
+        let folder = self.folder.as_deref()?;
+        (stamp(folder) != self.stamp).then(|| Keymap::read(folder, reg))
+    }
+
+    /// Every entry: its key, or two keys with a space between, and what it does.
+    pub(crate) fn entries(&self) -> impl Iterator<Item = (String, &Bound)> {
+        let pairs = self.pairs.iter().map(|((first, second), b)| (format!("{first} {second}"), b));
+        self.keys.iter().map(|(k, b)| (k.clone(), b)).chain(pairs)
+    }
+
     /// The file in `folder`, read: its keys, and what to tell of it (it couldn't be read, or
     /// entries were left out). No file: no keys of its own, nothing to tell.
     pub(crate) fn read(folder: &Path, reg: &Registry) -> (Keymap, Option<String>) {
+        // Looked at first: one changed while it's read is read again.
+        let stamp = stamp(folder);
+        let (map, said) = Keymap::read_file(folder, reg);
+        (Keymap { folder: Some(folder.to_path_buf()), stamp, ..map }, said)
+    }
+
+    fn read_file(folder: &Path, reg: &Registry) -> (Keymap, Option<String>) {
         let mut text = String::new();
         let read = std::fs::File::open(folder.join(FILE)).and_then(|f| f.take(LARGEST.saturating_add(1)).read_to_string(&mut text));
         let parsed = match read {
