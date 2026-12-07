@@ -763,7 +763,7 @@
 	The sheet is empty.	Hárok je prázdny.
 	There's no preview for this file.	Pre tento súbor nie je k dispozícii ukážka.
 	{n} people	Ľudia: {n}
-	1 person	Ľudia: 1
+	1 person	1 osoba
 	Cards	Vizitky
 	Phone list	Telefónny zoznam
 	Full name	Celé meno
@@ -1345,7 +1345,7 @@ date	December	decembra
 	Type a name to search your organisation's directory.	Zadajte meno a prehľadajte adresár vašej organizácie.
 	User-Agent (optional)	User-Agent (nepovinné)
 	Root folder path (optional)	Cesta ku koreňovému priečinku (nepovinné)
-	Left empty: found by itself	Ak zostane prázdne: nájde sa sám
+	Left empty: found by itself	Ak zostane prázdne, zistí sa automaticky
 	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Len ak sa vaše priečinky zobrazujú v Doručenej pošte: priečinok, v ktorom ich server ukladá, napríklad INBOX.
 	Violet	Fialová
 	Allow searching the directory…	Povoliť prehľadávanie adresára…
@@ -2362,8 +2362,8 @@ count	occurrences	opakovaní
 	IM address	Adresa četu
 	Anniversary	Výročie
 	Middle name	Stredné meno
-	Prefix	Predpona
-	Suffix	Prípona
+	Prefix	Titul pred menom
+	Suffix	Titul za menom
 	Add name details	Pridať podrobnosti mena
 	Add web page	Pridať webovú stránku
 	Add IM address	Pridať adresu četu
@@ -2388,12 +2388,12 @@ count	occurrences	opakovaní
 	Checkboxes	Začiarkavacie políčka
 	Select this message	Vybrať túto správu
 	Select none	Zrušiť výber
-	New data file	Nový dátový súbor
-	New data file…	Nový dátový súbor…
-	MailCraft data file	Dátový súbor MailCraft
-	MailCraft data file (.mailcraft)	Dátový súbor MailCraft (.mailcraft)
-	Make a data file	Vytvoriť dátový súbor
-	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Prázdny dátový súbor v tomto počítači: samostatná poštová schránka bez servera. Pošta, ktorú doň presuniete alebo skopírujete, sa uchováva tu, mimo servera.
+	New data file	Nový údajový súbor
+	New data file…	Nový údajový súbor…
+	MailCraft data file	Údajový súbor MailCraftu
+	MailCraft data file (.mailcraft)	Údajový súbor MailCraftu (.mailcraft)
+	Make a data file	Vytvoriť údajový súbor
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Prázdny údajový súbor v tomto počítači: samostatná poštová schránka bez servera. Pošta, ktorú doň presuniete alebo skopírujete, sa uchováva tu, mimo servera.
 	Add picture…	Pridať obrázok…
 	Change picture…	Zmeniť obrázok…
 	Remove picture	Odstrániť obrázok
@@ -2446,12 +2446,12 @@ count	occurrences	opakovaní
 	Edit subject	Upraviť predmet
 	Remind me of attachments I mention	Pripomínať prílohy, ktoré spomeniem
 	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Správa, ktorá spomína prílohu, napríklad „pozri prílohu“, sa pred odoslaním opýta, ak nie je nič priložené.
-	The message says “{word}”, but nothing is attached.	Správa hovorí „{word}“, ale nič nie je priložené.
+	The message says “{word}”, but nothing is attached.	V správe je „{word}“, ale nič nie je priložené.
 	“{name}” is still open: save or close it first.	„{name}“ je stále otvorené: najprv ho uložte alebo zatvorte.
 	Finish or close the dialog open in the main window first.	Najprv dokončite alebo zatvorte dialógové okno otvorené v hlavnom okne.
 	Finish or close the dialog open in the window of the message you're writing first.	Najprv dokončite alebo zatvorte dialógové okno otvorené v okne správy, ktorú píšete.
 	It was deleted since you opened it. Copy what you need, then close it.	Odkedy ste to otvorili, bolo to odstránené. Skopírujte si, čo potrebujete, a potom to zatvorte.
 	It was changed since you opened it. Save again to keep what's here instead.	Odkedy ste to otvorili, bolo to zmenené. Uložte znova, aby ostalo to, čo je tu.
-	Forward to	Poslať ďalej komu
+	Forward to	Preposlať na
 	Add to the subject	Pridať k predmetu
-	Each message is forwarded to them, then the rest is done.	Každá správa sa im pošle ďalej a potom sa vykoná zvyšok.
+	Each message is forwarded to them, then the rest is done.	Každá správa sa im prepošle a potom sa vykoná zvyšok.
