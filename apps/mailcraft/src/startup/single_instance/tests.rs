@@ -388,6 +388,16 @@ fn a_launch_hands_over_its_files_to_send() {
         "before 0.39"
     );
     assert_eq!(parse_request("{\"key\":\"k\",\"open\":[],\"attach\":[\"\",\" \"]}", "k"), Some(Handed::default()), "nothing to send");
+    // The message the files go with comes along, first or not at all (issue #409).
+    let group = |first: &str| Handed {
+        open: Vec::new(),
+        attach: vec![paths(&["/u/a.pdf"]).into_iter().fold(vec![first.to_string()], |mut g, p| {
+            g.push(p);
+            g
+        })],
+    };
+    assert_eq!(parse_request(&request("k", &group("mailto:a@x.example")), "k"), Some(group("mailto:a@x.example")));
+    assert_eq!(parse_request(&request("k", &group("https://x.example")), "k").unwrap().attach, [paths(&["/u/a.pdf"])]);
     for junk in [
         "{\"key\":\"k\",\"open\":[],\"attach\":\"/u/a.pdf\"}",
         "{\"key\":\"k\",\"open\":[],\"attach\":[1]}",

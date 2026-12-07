@@ -143,7 +143,7 @@ pub fn claim(data: &Path, handed: &Handed) -> Claim {
 /// of files to send at most (its `--attach`); a MailCraft from before 0.39 reads no `attach`.
 fn request(key: &str, handed: &Handed) -> String {
     let open: Vec<&String> = handed.open.iter().take(MAX_OPEN).collect();
-    let attach: Vec<&String> = handed.attach.iter().flatten().take(MAX_ATTACHED).collect();
+    let attach: Vec<&String> = handed.attach.iter().flatten().take(MAX_ATTACHED + 1).collect();
     let mut line = serde_json::json!({ "key": key, "open": open, "attach": attach }).to_string();
     line.push('\n');
     line
@@ -171,10 +171,14 @@ fn parse_request(line: &str, key: &str) -> Option<Handed> {
     // it reaches the running window through a launch.
     open.retain(|s| mailcraft_engine::model::mailto::is_mailto(s) || mailcraft_engine::model::app_link::is_app_link(s) || absolute(s));
     let mut attach = match value.get("attach") {
-        Some(list) => strings(list, MAX_ATTACHED)?,
+        Some(list) => strings(list, MAX_ATTACHED + 1)?,
         None => Vec::new(),
     };
+    // The message the files go with, when there is one, comes first (`args::attaching`).
+    let message = attach.first().filter(|s| mailcraft_engine::model::mailto::is_mailto(s)).cloned();
     attach.retain(absolute);
+    attach.truncate(MAX_ATTACHED);
+    attach.splice(0..0, message);
     Some(Handed::new(open, attach))
 }
 

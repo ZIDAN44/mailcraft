@@ -328,18 +328,25 @@ impl MailApp {
 
     /// Files handed to MailCraft to send (issue #96: Windows' Send to › MailCraft, the file
     /// managers' Send with MailCraft, files dropped on its Dock icon): a new message with them
-    /// attached, as files dropped on the window start one. A folder isn't attached; one that
-    /// can't be read is said over the message.
+    /// attached, as files dropped on the window start one. A `mailto:` link first says who it's
+    /// to, its subject and its text (issue #409: Word's and Excel's). A folder isn't attached; one
+    /// that can't be read is said over the message.
     pub fn attach_handed(&mut self, files: &[String]) {
         use mailcraft_engine::CmdError;
+        let message = files.first().filter(|f| mailcraft_engine::model::mailto::is_mailto(f));
+        let files = files.get(usize::from(message.is_some())..).unwrap_or_default();
         let (folders, files): (Vec<&String>, Vec<&String>) = files.iter().partition(|f| std::path::Path::new(f.as_str()).is_dir());
         for f in folders.iter().take(3) {
             self.session.notice(tf!("{folder} isn't attached: it's a folder", folder = mailcraft_engine::model::file_name(f)), true);
         }
-        if files.is_empty() {
+        if files.is_empty() && message.is_none() {
             return;
         }
-        match self.session.run("mail.new", &json!({})) {
+        let started = match message {
+            Some(link) => self.session.run("mail.mailto", &json!({"url": link})),
+            None => self.session.run("mail.new", &json!({})),
+        };
+        match started {
             Ok(_) => {
                 self.ui.backstage = None;
                 self.ui.compose_to_front = self.session.compose.as_ref().map(|c| c.id);

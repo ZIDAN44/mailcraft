@@ -182,6 +182,15 @@ fn files_handed_to_send_start_a_message() {
     a.attach_handed(&[path(&photo)]);
     assert_ne!(a.session.compose.as_ref().map(|c| c.id), first);
     assert_eq!(attached(&a), ["photo one.jpg"]);
+    // Who it's to, its subject and its text, from Word or Excel (issue #409); with no files too.
+    let link = "mailto:zoe@studio.example?subject=Budget&body=Here%20it%20is.".to_string();
+    a.attach_handed(&[link.clone(), path(&report)]);
+    let c = a.session.compose.as_ref().unwrap();
+    assert_eq!((c.to.as_str(), c.subject.as_str(), c.attachments.len()), ("zoe@studio.example", "Budget", 1));
+    assert!(c.body.starts_with("Here it is."), "{}", c.body);
+    let written = c.id;
+    a.attach_handed(&[link]);
+    assert!(a.session.compose.as_ref().is_some_and(|c| c.id != written && c.attachments.is_empty()), "a message of its own");
     // A folder alone: no message.
     let now = a.session.compose.as_ref().map(|c| c.id);
     a.attach_handed(&[path(&dir)]);
