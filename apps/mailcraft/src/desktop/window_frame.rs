@@ -212,10 +212,17 @@ mod platform {
         );
     }
 
-    /// How far a parked maximize reaches past a monitor/work-area edge: the resize
-    /// border (about 8 pt at 100 %, more with DPI). Past that, a maximized window's rect is not
-    /// parked but being dragged or snapped, and is left alone.
-    const FRAME: i32 = 32;
+    /// How far, at 100 % (96 DPI), a parked maximize reaches past a monitor/work-area edge at
+    /// most: the resize border is about 8 pixels there. Past that, a maximized window's rect is
+    /// not parked but being dragged or snapped, and is left alone.
+    const FRAME_AT_96_DPI: i32 = 32;
+
+    /// [`FRAME_AT_96_DPI`] for a window at `dpi`, which the resize border grows with (about 40
+    /// pixels at 500 %); never less, so a DPI that isn't known (0) counts as 100 %.
+    fn frame_limit(dpi: u32) -> i32 {
+        let scaled = i64::from(FRAME_AT_96_DPI) * i64::from(dpi) / 96;
+        i32::try_from(scaled).unwrap_or(i32::MAX).max(FRAME_AT_96_DPI)
+    }
 
     /// Keep a parked maximize inside all four work-area edges, including a top taskbar.
     fn keep_clear_of_the_taskbar(hwnd: &HWND) {
@@ -231,7 +238,7 @@ mod platform {
         // covers the whole monitor: a maximize trimmed short of an auto-hidden one no longer
         // does, but one on a monitor with no taskbar to keep clear of still does, and looks them
         // up each frame it draws.
-        let Some((left, top, right, bottom)) = clamped_rect(rect, monitor, work)
+        let Some((left, top, right, bottom)) = clamped_rect(rect, monitor, work, frame_limit(hwnd.GetDpiForWindow()))
             .or_else(|| covers(rect, monitor).then(|| short_of_autohide_taskbars(rect, monitor, work, &taskbar_edges(monitor))).flatten())
         else {
             return;
@@ -253,8 +260,9 @@ mod platform {
     /// Return the corrected outer rect in desktop coordinates, preserving the resize border.
     /// Each edge must be parked just outside either the monitor or work-area edge. Accepting
     /// both makes the guard idempotent and handles Windows already correcting some edges.
-    /// Dragged/snapped windows are left alone; no monitor-origin or DPI assumptions are needed.
-    fn clamped_rect(rect: (i32, i32, i32, i32), monitor: (i32, i32, i32, i32), work: (i32, i32, i32, i32)) -> Option<(i32, i32, i32, i32)> {
+    /// Dragged/snapped windows are left alone; `frame` is the widest border a parked maximize has
+    /// ([`frame_limit`]).
+    fn clamped_rect(rect: Rect, monitor: Rect, work: Rect, frame: i32) -> Option<Rect> {
         let (l, t, r, b) = rect;
         let (ml, mt, mr, mb) = monitor;
         let (wl, wt, wr, wb) = work;
@@ -271,7 +279,7 @@ mod platform {
         ]
         .into_iter()
         .flatten()
-        .filter(|n| (0..=FRAME).contains(n))
+        .filter(|n| (0..=frame).contains(n))
         .min()?;
         let parked = |monitor: Option<i32>, work: Option<i32>| monitor == Some(border) || work == Some(border);
         if !parked(ml.checked_sub(l), wl.checked_sub(l))
@@ -311,12 +319,20 @@ mod platform {
     }
 
     /// The edge of `monitor` a taskbar with rect `taskbar` sits on: the one nearest its centre,
-    /// or `None` when it is on another monitor. An auto-hidden taskbar is parked mostly past its
-    /// edge with a sliver left on screen, so its centre may lie outside the monitor.
+    /// or `None` when it is another monitor's. A shown taskbar lies wholly on its monitor. An
+    /// auto-hidden one is parked mostly past its edge with a sliver left on screen, so its centre
+    /// may lie outside the monitor, and the rest of it on the monitor next to it (one below), whose
+    /// taskbar it isn't: one partly on a monitor counts there only when most of it is off it.
     fn taskbar_edge(taskbar: Rect, monitor: Rect) -> Option<Edge> {
         let (tl, tt, tr, tb) = (i64::from(taskbar.0), i64::from(taskbar.1), i64::from(taskbar.2), i64::from(taskbar.3));
         let (ml, mt, mr, mb) = (i64::from(monitor.0), i64::from(monitor.1), i64::from(monitor.2), i64::from(monitor.3));
         if tl >= tr || tt >= tb || ml >= mr || mt >= mb || tr <= ml || tl >= mr || tb <= mt || tt >= mb {
+            return None;
+        }
+        let inside = tl >= ml && tt >= mt && tr <= mr && tb <= mb;
+        let area = |l: i64, t: i64, r: i64, b: i64| i128::from(r - l) * i128::from(b - t);
+        let on_monitor = area(tl.max(ml), tt.max(mt), tr.min(mr), tb.min(mb));
+        if !inside && on_monitor * 2 >= area(tl, tt, tr, tb) {
             return None;
         }
         // Doubled centre and distances, so nothing rounds.
@@ -369,11 +385,16 @@ mod platform {
     #[cfg(test)]
     mod tests {
         use super::{
-            Edge, ZOOM, borderless, build_is_windows_11, captioned, clamped_rect, needs_a_frame_change, short_of_autohide_taskbars, strip_due,
+            Edge, Rect, ZOOM, borderless, build_is_windows_11, captioned, frame_limit, needs_a_frame_change, short_of_autohide_taskbars, strip_due,
             taskbar_edge,
         };
         use std::time::Instant;
         use winsafe::co;
+
+        /// [`super::clamped_rect`] for a window at 100 %.
+        fn clamped_rect(rect: Rect, monitor: Rect, work: Rect) -> Option<Rect> {
+            super::clamped_rect(rect, monitor, work, frame_limit(96))
+        }
 
         #[test]
         fn the_borderless_style_drops_the_caption_and_border_only() {
@@ -445,6 +466,18 @@ mod platform {
             }
         }
 
+        /// At 500 % the resize border is about 40 pixels, past the limit at 100 %: a maximize over
+        /// the taskbar there was never moved clear of it.
+        #[test]
+        fn the_frame_limit_grows_with_the_scale() {
+            let (monitor, work) = ((0, 0, 3840, 2160), (0, 0, 3840, 2000));
+            let rect = (-40, -40, 3880, 2200);
+            assert_eq!(super::clamped_rect(rect, monitor, work, frame_limit(480)), Some((-40, -40, 3880, 2040)), "500 %");
+            assert_eq!(clamped_rect(rect, monitor, work), None, "too wide for a border at 100 %");
+            assert_eq!(frame_limit(0), frame_limit(96), "a DPI that isn't known");
+            assert!(frame_limit(u32::MAX) > frame_limit(480), "no overflow");
+        }
+
         #[test]
         fn a_maximize_without_a_reserved_taskbar_is_left_alone() {
             let monitor = (0, 0, 1920, 1080);
@@ -489,6 +522,12 @@ mod platform {
             assert_eq!(taskbar_edge((-60, 0, 2, 1080), monitor), Some(Edge::Left));
             assert_eq!(taskbar_edge((1918, 0, 1980, 1080), monitor), Some(Edge::Right));
             assert_eq!(taskbar_edge((1920, 1032, 3840, 1080), monitor), None, "other monitor");
+            // Of two monitors one above the other, the upper one's hidden taskbar lies mostly on the
+            // lower one.
+            let below = (0, 1080, 1920, 2160);
+            assert_eq!(taskbar_edge((0, 1078, 1920, 1126), below), None, "the upper monitor's, hidden");
+            assert_eq!(taskbar_edge((0, 2158, 1920, 2206), below), Some(Edge::Bottom), "its own, hidden");
+            assert_eq!(taskbar_edge((0, 1080, 1920, 1128), below), Some(Edge::Top), "its own at the top, shown");
             assert!(taskbar_edge((i32::MIN, i32::MIN, i32::MAX, i32::MAX), monitor).is_some(), "no overflow");
         }
     }
