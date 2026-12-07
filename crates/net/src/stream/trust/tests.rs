@@ -11,7 +11,7 @@ type Identity = (Vec<CertificateDer<'static>>, PrivateKeyDer<'static>);
 /// A TLS handshake, in memory, between `client` and `mail.corp.test` presenting `identity`.
 /// The client's verdict on the server's certificates, as the error it gives.
 fn handshake(client: Arc<ClientConfig>, identity: Identity) -> Result<(), String> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = super::ring_provider();
     let (chain, key) = identity;
     let config = ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
@@ -135,7 +135,7 @@ fn imap_over_tls(identity: (Vec<CertificateDer<'static>>, rustls::pki_types::Pri
     use std::io::Write as _;
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = super::ring_provider();
     let config = rustls::ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .unwrap()

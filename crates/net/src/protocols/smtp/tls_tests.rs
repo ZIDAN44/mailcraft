@@ -66,7 +66,7 @@ fn converse(s: &mut (impl Read + Write), log: &mut String) {
 fn serve(identity: Identity, starttls: bool) -> (u16, JoinHandle<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = crate::stream::trust::ring_provider();
     let (chain, key) = identity;
     let config = rustls::ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()

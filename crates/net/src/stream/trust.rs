@@ -91,10 +91,18 @@ pub(crate) fn system_verifier() -> Result<Arc<Distrusting>, String> {
     VERIFIER.get_or_init(|| verifier(root_store(system_roots(), distrusted()), Arc::clone(distrusted()))).clone()
 }
 
+/// The cryptography every TLS connection runs on. rustls deprecates ring's (0.23.48) for having no
+/// post-quantum key exchange, not for a fault: the one it has instead, aws-lc-rs, is a much
+/// bigger C library to build on every system MailCraft runs on (32-bit, RISC-V, the BSDs).
+#[allow(deprecated, reason = "ring stays until another provider builds everywhere MailCraft does")]
+pub(crate) fn ring_provider() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::ring::default_provider())
+}
+
 /// A check trusting `roots` that refuses a server whose chain holds a certificate in
 /// `distrusted`.
 pub(crate) fn verifier(roots: RootCertStore, distrusted: Arc<Distrusted>) -> Result<Arc<Distrusting>, String> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = ring_provider();
     let inner = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider).build().map_err(|e| e.to_string())?;
     Ok(Arc::new(Distrusting { inner, distrusted }))
 }
@@ -106,7 +114,7 @@ pub(crate) fn fingerprint(der: &[u8]) -> String {
 
 /// A client configuration whose server certificates `verifier` checks.
 pub(super) fn client_config<V: ServerCertVerifier + 'static>(verifier: Arc<V>) -> Result<Arc<ClientConfig>, String> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = ring_provider();
     let builder = ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions().map_err(|e| e.to_string())?;
     Ok(Arc::new(builder.dangerous().with_custom_certificate_verifier(verifier).with_no_client_auth()))
 }

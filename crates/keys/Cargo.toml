@@ -40,8 +40,8 @@ sha1 = "0.11"
 # PdfCraft signs with them, and windows-sys (the version rustls-cng uses) for what they don't
 # wrap. Pinned exactly: review the diff before bumping.
 [target.'cfg(windows)'.dependencies]
-rustls-cng = { version = "=0.7.1", default-features = false }
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography"] }
+rustls-cng = { version = "=0.8.0", default-features = false }
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography"] }
 sha2 = "0.11"
 
 [dev-dependencies]

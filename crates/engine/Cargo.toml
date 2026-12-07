@@ -31,7 +31,7 @@ sha2 = "0.11"
 # An organisation's profile (issue #245): Group Policy's registry key, and a macOS configuration
 # profile (a property list).
 [target.'cfg(windows)'.dependencies]
-windows-registry = "0.100"
+windows-registry = "0.101"
 [target.'cfg(target_os = "macos")'.dependencies]
 craft-plist = { workspace = true }
 # The property list reading is tested on Linux and the BSDs too.

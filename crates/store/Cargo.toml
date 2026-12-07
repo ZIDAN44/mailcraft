@@ -23,6 +23,10 @@ craft-atomic = { workspace = true }
 # Native only (the browser keeps its cache in memory).
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # Each account's mail in one data file (`packed.rs`): a crash-safe, pure-Rust embedded database.
+# Not 5.0.1: its compaction goes on for some 30 passes that each move a few 4 KB pages, and reads
+# the whole file at every one (a fix for redb to make: however mail is cut into pieces, it does).
+# A 12 GB file took 100 to 106 s, where 5.0.0 took 33 to 38, with the account waiting all the
+# while, and gave back 37 MiB more at best.
 redb = "=5.0.0"
 # What a data file keeps is compressed (deflate, pure Rust): mail and folder lists are text.
 # flate2 reads it back; miniz_oxide writes it, called directly, since in the app another crate
