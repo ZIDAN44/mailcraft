@@ -24,6 +24,7 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use redb::{Database, ReadableDatabase, ReadableTable, TableDefinition};
 
+use crate::files::read_settled;
 use crate::{CACHE, CommitTimes, OpenProgress, Prepared, Result, StoreError, io_err, lock, write_atomic};
 
 mod beside;
@@ -398,7 +399,7 @@ impl Packs {
         match self.place(p) {
             Place::In(a, k) => self.get(&a, &k)?.ok_or_else(|| io::Error::from(io::ErrorKind::NotFound)),
             Place::Account(_) => Err(io::Error::from(io::ErrorKind::IsADirectory)),
-            Place::Disk => fs::read(p),
+            Place::Disk => read_settled(p),
         }
     }
 
@@ -571,7 +572,7 @@ impl Packs {
     /// the folders lease is held alone meanwhile, or nothing is brought in and that's the error.
     fn bring_in_folders(&self) -> Result<()> {
         let Ok(rd) = fs::read_dir(&self.root) else { return Ok(()) };
-        let accounts: Vec<String> = fs::read(self.root.join("accounts.json"))
+        let accounts: Vec<String> = read_settled(&self.root.join("accounts.json"))
             .ok()
             .and_then(|b| serde_json::from_slice::<Vec<mailcraft_model::AccountConfig>>(&b).ok())
             .map(|l| l.into_iter().map(|a| crate::safe_segment(&a.id)).collect())
