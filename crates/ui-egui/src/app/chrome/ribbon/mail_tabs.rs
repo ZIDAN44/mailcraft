@@ -36,7 +36,7 @@ fn mail_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut V
             }
             // New items of other kinds, as Outlook's New Email drop-down.
             let r = widgets::split_arrow(ui, "New items", &t);
-            egui::Popup::menu(&r).show(|ui| {
+            crate::menus::drop_down(&r).show(|ui| {
                 if ui.button(tl!("Email message")).clicked() {
                     acts.push(Action::Run("mail.new", json!({})));
                     ui.close();
@@ -58,7 +58,7 @@ fn mail_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut V
             }
             // Ignore the conversation, as Outlook's Delete drop-down.
             let r = widgets::split_arrow(ui, "More delete options", &t);
-            egui::Popup::menu(&r).show(|ui| {
+            crate::menus::drop_down(&r).show(|ui| {
                 let ignoring = !s.selection.is_empty() && s.selected_iter().all(|m| s.is_ignored(m));
                 let label = if ignoring { "Stop ignoring the conversation" } else { "Ignore the conversation" };
                 if ui
@@ -96,7 +96,7 @@ fn mail_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut V
             }
             // The Junk drop-down: the sender's lists, as Outlook's.
             let r = widgets::split_arrow(ui, "Junk options", &t);
-            egui::Popup::menu(&r).show(|ui| junk_menu(ui, s, acts));
+            crate::menus::drop_down(&r).show(|ui| junk_menu(ui, s, acts));
         }
         "mail.move" => {
             if widgets::tool_button(ui, Icon::Move, "Move to", &t, enabled(s, "mail.move"))
@@ -109,12 +109,12 @@ fn mail_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut V
         "quickStep.list" => {
             // Quick Steps: each done to the selection in one click (Ctrl+Shift+1…9).
             let r = widgets::menu_tool_button(ui, Icon::Steps, "Quick steps", &t, true);
-            egui::Popup::menu(&r).show(|ui| quick_steps_menu(ui, s, acts));
+            crate::menus::drop_down(&r).show(|ui| quick_steps_menu(ui, s, acts));
         }
         "rules.list" => {
             // Rules (issue #243: Home had no way to them): one made from the message, or all of them.
             let r = widgets::menu_tool_button(ui, Icon::Rules, "Rules", &t, true);
-            egui::Popup::menu(&r).show(|ui| {
+            crate::menus::drop_down(&r).show(|ui| {
                 let sender = s.first_selected().map(|m| m.from.email.clone()).filter(|e| !e.is_empty());
                 if ui.add_enabled(sender.is_some(), egui::Button::new(tl!("Create rule…"))).clicked() {
                     let account = s.first_selected().map(|m| m.key.account.as_str());
@@ -146,7 +146,7 @@ fn mail_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut V
             }
             // Mark All as Read for the folder on view (issue #197), as Outlook's Folder tab has it.
             let r = widgets::split_arrow(ui, "More ways to mark mail read", &t);
-            egui::Popup::menu(&r).show(|ui| {
+            crate::menus::drop_down(&r).show(|ui| {
                 let all = match &s.view {
                     mailcraft_engine::View::Folder { account, folder } => {
                         let name = s.folder(account, folder).map_or_else(|| folder.clone(), crate::i18n::folder);
@@ -166,11 +166,11 @@ fn mail_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut V
             }
             // Follow Up: when it's due, as Outlook's flag drop-down.
             let r = widgets::split_arrow(ui, "Follow up", &t);
-            egui::Popup::menu(&r).show(|ui| organize::follow_up_menu(ui, s, &t, acts));
+            crate::menus::drop_down(&r).show(|ui| organize::follow_up_menu(ui, s, &t, acts));
         }
         "mail.categorize" => {
             let r = widgets::menu_tool_button(ui, Icon::Tag, "Categorize", &t, !s.selection.is_empty());
-            egui::Popup::menu(&r).show(|ui| organize::categorize_menu(ui, s, &t, acts));
+            crate::menus::drop_down(&r).show(|ui| organize::categorize_menu(ui, s, &t, acts));
         }
         "mail.pin" => {
             let pinned = s.first_selected().is_some_and(|m| m.flags.pinned());
@@ -180,12 +180,12 @@ fn mail_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut V
         }
         "mail.snooze" => {
             let r = widgets::menu_tool_button(ui, Icon::Clock, "Snooze", &t, !s.selection.is_empty());
-            egui::Popup::menu(&r).show(|ui| organize::snooze_menu(ui, s, &t, acts));
+            crate::menus::drop_down(&r).show(|ui| organize::snooze_menu(ui, s, &t, acts));
         }
         "list.filter" => {
             // Show only some mail, as Outlook's Filter Email.
             let r = widgets::menu_tool_button(ui, Icon::Funnel, "Filter", &t, true);
-            egui::Popup::menu(&r).show(|ui| {
+            crate::menus::drop_down(&r).show(|ui| {
                 for f in mailcraft_engine::ListFilter::EVERY {
                     if ui.selectable_label(s.filter == f, tl!(f.label())).clicked() {
                         acts.push(Action::Run("list.filter", json!({"value": f.code()})));
@@ -314,7 +314,7 @@ pub(super) fn ribbon_view(ui: &mut Ui, s: &Session, t: Tokens, dark: Option<bool
     // window (labels go from the end) instead of scrolling: the reading pane's
     // place and the theme in a menu each, the rest turned on or off.
     let r = widgets::menu_tool_button(ui, Icon::Layout, "Reading pane", &t, true);
-    egui::Popup::menu(&r).show(|ui| {
+    crate::menus::drop_down(&r).show(|ui| {
         for (v, label, code) in [(ReadingPane::Right, "Right", "right"), (ReadingPane::Bottom, "Bottom", "bottom"), (ReadingPane::Off, "Off", "off")]
         {
             if ui.selectable_label(s.prefs.reading_pane == v, tl!(label)).clicked() {
@@ -343,7 +343,7 @@ pub(super) fn ribbon_view(ui: &mut Ui, s: &Session, t: Tokens, dark: Option<bool
     let bar = s.prefs.todo_bar;
     let r = widgets::menu_tool_button(ui, Icon::Task, "To-Do Bar", &t, true)
         .on_hover_text(tl!("Show the calendar, what's coming up and your tasks beside the mail"));
-    egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+    crate::menus::drop_down(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         for (on, label, part) in
             [(bar.calendar, "Calendar", "calendar"), (bar.appointments, "Appointments", "appointments"), (bar.tasks, "Tasks", "tasks")]
         {
@@ -360,7 +360,7 @@ pub(super) fn ribbon_view(ui: &mut Ui, s: &Session, t: Tokens, dark: Option<bool
     });
     // The folder pane's text size, row height and indent (issue #184).
     let r = widgets::menu_tool_button(ui, Icon::Compact, "Folder density", &t, true).on_hover_text(tl!("How tightly the folder pane's folders sit"));
-    egui::Popup::menu(&r).show(|ui| {
+    crate::menus::drop_down(&r).show(|ui| {
         for (d, label) in [
             (mailcraft_engine::FolderDensity::Spacious, "Spacious"),
             (mailcraft_engine::FolderDensity::Medium, "Medium"),
@@ -375,7 +375,7 @@ pub(super) fn ribbon_view(ui: &mut Ui, s: &Session, t: Tokens, dark: Option<bool
     widgets::group(ui, &t, "Layout", false);
     let arrange = tf!("Arrange by: {field}", field = tl!(s.prefs.arrange.label()));
     let r = widgets::menu_tool_button(ui, Icon::Sort, widgets::Label::shown("Arrange by", &arrange), &t, true);
-    egui::Popup::menu(&r).show(|ui| list::arrange_menu(ui, s, acts));
+    crate::menus::drop_down(&r).show(|ui| list::arrange_menu(ui, s, acts));
     if widgets::tool_toggle(ui, Icon::Sort, "Reverse sort", &t, s.prefs.reverse_sort).clicked() {
         acts.push(Action::Run("view.reverseSort", json!({})));
     }
@@ -396,7 +396,7 @@ pub(super) fn ribbon_view(ui: &mut Ui, s: &Session, t: Tokens, dark: Option<bool
     widgets::group(ui, &t, "Message", false);
     let theme_icon = if dark == Some(true) { Icon::Moon } else { Icon::Sun };
     let r = widgets::menu_tool_button(ui, theme_icon, "Theme", &t, true);
-    egui::Popup::menu(&r).show(|ui| {
+    crate::menus::drop_down(&r).show(|ui| {
         for (v, label) in [(None, "System"), (Some(false), "Light"), (Some(true), "Dark")] {
             if ui.selectable_label(dark == v, tl!(label)).clicked() {
                 acts.push(Action::SetDark(v));

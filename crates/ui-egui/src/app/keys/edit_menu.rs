@@ -97,7 +97,7 @@ pub(crate) fn text_box_menu(ctx: &egui::Context) {
         ctx.data_mut(|d| d.remove::<(egui::Id, bool)>(open));
         return;
     };
-    let shown = response.context_menu(|ui| {
+    let shown = crate::menus::right_click(&response, |ui| {
         ui.set_min_width(190.0);
         let items = [
             ("Cut", "Ctrl+X", EditItem::Cut, copies),

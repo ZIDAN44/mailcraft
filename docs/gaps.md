@@ -4,33 +4,12 @@ This page lists what MailCraft still lacks against the everyday Outlook mail wor
 first. Each item says who it affects, what to do meanwhile and why it happens.
 
 See [what comes next](../ROADMAP.md) and [what each version added](../CHANGELOG.md); a gap that gets
-fixed moves to the changelog.
+fixed moves to the changelog. Some things are left out on purpose; they are listed under
+[Not planned](#not-planned).
 
 ## Open
 
-### 1. Right-to-left in dialogs, menus and the editor
-
-- **Impact:** In Arabic and Hebrew, the mail window and its panes mirror, but dialogs, Calendar,
-  People and Notes don't. Menu items stay on the left. In the editor, a line that mixes
-  right-to-left and left-to-right words shows them in the wrong order.
-- **Workaround:** None yet.
-- **Cause:** The menus need a one-line change, `top_down_justified(Align::Min)`, in
-  storytold/egui's `containers/menu.rs`. The editor shows mixed lines in the order egui lays them
-  out.
-
-### 2. `.pst` files: a moved data folder
-
-MailCraft imports and exports every item kind in `.pst` files (Outlook data files).
-
-- **Impact:** If you move a data folder to a new path, the `.mailcraft` copies it keeps beside
-  opened `.pst` files look free to any other data folder.
-- **Workaround:** None yet.
-- **Cause:** Each copy records the path of the data folder that owns it. After a move, nothing is
-  at that path any more.
-
-Some things are left out on purpose; they are listed under [Not planned](#not-planned).
-
-### 3. Dragging attachments out on a Wayland-only desktop
+### 1. Dragging attachments out on a Wayland-only desktop
 
 - **Impact:** You can't drag an attachment out of MailCraft on a Wayland-only desktop, or when
   `MAILCRAFT_WAYLAND=1` is set, nor a message from the list onto a message being written in a
@@ -41,7 +20,7 @@ Some things are left out on purpose; they are listed under [Not planned](#not-pl
   to it. Wayland doesn't tell an app where its windows are, so a message let go over another of
   its windows can't be told from one let go anywhere else.
 
-### 4. Signed updates and releases
+### 2. Signed updates and releases
 
 Test builds update themselves ([how test builds update](updates.md)). These parts are missing:
 
@@ -62,7 +41,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   certificate has none, so each build is a new app to it; a designated requirement by bundle id
   doesn't change that.
 
-### 5. OpenPGP: what isn't done yet
+### 3. OpenPGP: what isn't done yet
 
 - **Impact:** Your own OpenPGP key works in the desktop app only: in the browser, OpenPGP mail
   sent to you stays locked and can't be signed or encrypted with OpenPGP. Inline PGP is read only
@@ -75,20 +54,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** The browser keeps no secret keys yet (its S/MIME certificates' way, a file locked
   with its password, would need an unlock dialog of its own). The rest is left for later.
 
-### 6. Drafts: an older copy marked deleted on a server without UIDPLUS
-
-- **Impact:** On an IMAP server without UIDPLUS, the copy of a draft that a newer save replaces
-  is marked deleted rather than removed. MailCraft doesn't show it, but another program may show
-  it, crossed out, until the Drafts folder is expunged. A message being written is saved on its
-  own every 3 minutes while it changes, so writing one for half an hour can leave ten such copies.
-- **Workaround:** Purge or compact Drafts in a program that does, or leave it to the server. To
-  leave fewer, save less often, or not at all, in **File › Options › Mail › Save drafts as you
-  write**.
-- **Cause:** Without UIDPLUS's `UID EXPUNGE`, the only way to remove one message is a plain
-  `EXPUNGE`, which removes whatever else is marked deleted in the folder, other programs' mail
-  too; moving each copy to Deleted Items instead would fill it with every version saved.
-
-### 7. Newsletters nested past what's read
+### 4. Newsletters nested past what's read
 
 - **Impact:** A newsletter whose copy for Outlook has more than 200,000 elements, nests them more
   than 256 deep, or nests more than two dozen tables one in another (real newsletters nest about
@@ -99,7 +65,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   that hostile or huge mail stays quick: a copy cut there would run its paragraphs together, and
   past two dozen tables, each one nested deeper makes its text slower to read.
 
-### 8. EteSync
+### 5. EteSync
 
 - **Impact:** MailCraft can't sign in to an EteSync account itself. EteSync encrypts contacts,
   calendars, tasks and notes end to end, with its own protocol (Etebase).
@@ -112,7 +78,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** It needs an Etebase client of MailCraft's own: the Rust library EteSync publishes
   brings C libraries with it (OpenSSL and libsodium), which MailCraft doesn't build with.
 
-### 9. Spelling: what isn't checked yet
+### 6. Spelling: what isn't checked yet
 
 - **Impact:** Spelling is checked as you type in the interface's language only, and in the
   message's text only (not its subject). There's no Spelling window to go through a message's
@@ -126,7 +92,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   under GPL, LGPL or MPL, which MailCraft doesn't ship; it brings no dictionaries of its own for
   them.
 
-### 10. Screen readers: what isn't read yet
+### 7. Screen readers: what isn't read yet
 
 - **Impact:** A message's text is read as one text, by line, word and letter, but not what it's
   made of: a heading, a list's items, a table's cells and a link are read as lines of text, with
@@ -135,7 +101,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** A message's text is drawn in runs laid out from it, which don't keep its headings,
   lists and tables as such; a screen reader needs them told, as WordCraft tells its page's.
 
-### 11. Archiving: what isn't done yet
+### 8. Archiving: what isn't done yet
 
 - **Impact:** **Clean up old items** and AutoArchive take mail only: old calendar items and
   completed tasks stay where they are, where Outlook archives them too. A message can't be kept
@@ -148,7 +114,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   for MailCraft to read, nor does MailCraft keep settings of its own for single messages, and it
   keeps no expiry for mail.
 
-### 12. Work time: what isn't done yet
+### 9. Work time: what isn't done yet
 
 - **Impact:** A week always starts on Monday, in the calendar and its months: Outlook's **First
   day of week** isn't there. Your work time is kept on this computer alone: one set in Outlook
@@ -159,7 +125,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   draws them, not from a setting. MailCraft doesn't read or write a mailbox's own settings
   (Exchange's `GetUserConfiguration`, Microsoft Graph's `mailboxSettings`) yet.
 
-### 13. Finding a time: what isn't done yet
+### 10. Finding a time: what isn't done yet
 
 - **Impact:** Every guest counts as required, in a meeting's Scheduling Assistant and in the
   calendar's **Next free time**. The meeting's band in the assistant is moved with a click, not
@@ -181,16 +147,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   SOGo names its rooms as people (`INDIVIDUAL`) to the calendar apps, and refuses a booking
   that clashes as the meeting is stored, where other servers have the room decline it.
 
-### 14. Message list groups: what isn't done yet
-
-- **Impact:** A heading folded stays folded as it was left: Outlook's **Expand/collapse
-  defaults** (all expanded or all collapsed each time a folder opens) isn't there, and Left and
-  Right don't fold or show a heading from the keyboard as Outlook's do.
-- **Workaround:** **Expand all groups** in the list's **By Date ⏷** menu shows everything again.
-- **Cause:** What's folded is kept as the folder was last shown, the one way there is; the
-  arrow keys move between messages, never stopping on a heading.
-
-### 15. Moving an event: what isn't done yet
+### 11. Moving an event: what isn't done yet
 
 - **Impact:** An all-day event's days aren't changed by dragging its ends (along the all-day row
   or in the Month view), and a meeting someone else organized isn't dragged (its time is theirs
@@ -199,7 +156,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** Only a timed event's edges are dragged: its top and bottom in Day, Work week and
   Week, its left and right in the Schedule view.
 
-### 16. People's photos: what isn't shown yet
+### 12. People's photos: what isn't shown yet
 
 - **Impact:** On Exchange Online (Microsoft 365) and Gmail, colleagues show their initials, not
   the photos their organisation has. Your own photo isn't shown for your account, and a
@@ -211,22 +168,20 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   own photo request isn't made yet. Exchange contacts are sent field by field, and a picture
   isn't one of them (Graph's contact photo and EWS's contact-photo attachment aren't sent).
 
-### 17. Meetings: what isn't done yet
+### 13. Meetings: what isn't done yet
 
 - **Impact:** A new time for one occurrence of a series can't be proposed from its invitation,
   nor taken when a guest proposes one. An account with calendars only (no mail) can't delegate a
-  meeting. The meeting form doesn't show the guests' free/busy times beside it, as Outlook's
-  Scheduling Assistant does. Invitations already in the Inbox aren't offered as an account is
-  added: Invitations in the Inbox… in the calendar finds them.
+  meeting. Invitations already in the Inbox aren't offered as an account is added: Invitations in
+  the Inbox… in the calendar finds them.
 - **Workaround:** Change the occurrence in the calendar: its guests are sent it. Delegate from an
-  account with mail, or in the server's web calendar. Open the guests' calendars in the Schedule
-  view (Open shared calendar…) to find a time, and make the meeting from there.
+  account with mail, or in the server's web calendar.
 - **Cause:** Taking a proposal moves the meeting as a whole; an occurrence's proposal needs that
   occurrence changed on its own. A delegate is told by the account's mail: without mail, the
   server would have to tell them, and Nextcloud and Stalwart don't (Nextcloud doesn't tell the
-  organizer whom either). The form is a dialog of its own, apart from the calendar's views.
+  organizer whom either).
 
-### 18. Tasks on CalDAV servers: what isn't done yet
+### 14. Tasks on CalDAV servers: what isn't done yet
 
 - **Impact:** A task's due or start time of day (Nextcloud's Tasks can give one) shows beside
   its day, and stays when the day is changed here, but can't be set or changed here. MailCraft
@@ -243,7 +198,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   keeps a task's message as a file in it: Exchange's tasks are written field by field, files
   aside.
 
-### 19. Everything with one person: what isn't done yet
+### 15. Everything with one person: what isn't done yet
 
 - **Impact:** Its files and links come from the mail with them that's on this computer, the
   newest 300 messages; mail not downloaded yet (an account kept online only) isn't counted, and
@@ -255,7 +210,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   see them as one person.
 - **Cause:** It's made from what's on this computer, nothing asked of a server.
 
-### 20. AI agents: what isn't done yet
+### 16. AI agents: what isn't done yet
 
 - **Impact:** With MailCraft closed, agents read its data folder but run no command and see no
   window: MailCraft isn't started for them. What they read is what's on this computer: a message
@@ -271,7 +226,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** The accounts kept from agents are the person's own setting, by account; a profile
   names domains, and isn't read where that setting is checked yet.
 
-### 21. An organisation's profile: what isn't done yet
+### 17. An organisation's profile: what isn't done yet
 
 - **Impact:** A profile can't set the interface's font, nor point updates at a mirror of the
   organisation's own; the browser build reads none. A signature's details come from Exchange's
@@ -280,10 +235,11 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   administrator's rights or another mail program.
 - **Workaround:** Updates can be turned off for the organisation to deploy each version itself.
   What must hold everywhere (a disclaimer, encryption) is set on the mail server too.
-- **Cause:** The interface font waits for fonts to be chosen at all (#166); a mirror for updates
-  being signed (#233). Locks are a program's own, which its user's system can override.
+- **Cause:** MailCraft has a setting for the font mail is written in (#166), none for the
+  interface's. Updates are looked for at MailCraft's own address only. Locks are a program's own,
+  which its user's system can override.
 
-### 22. Work and school accounts: Need admin approval
+### 18. Work and school accounts: Need admin approval
 
 - **Impact:** Where an organisation lets people approve only apps from a verified publisher,
   **Sign in with Microsoft** stops at **Need admin approval**, and the account can't be added.
@@ -292,7 +248,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** MailCraft's Microsoft app has no verified publisher. That takes a publisher verified
   in Microsoft's partner programme.
 
-### 23. Starting at sign-in: a portable copy, Flatpak and Snap, a Mac's Login Items
+### 19. Starting at sign-in: a portable copy, Flatpak and Snap, a Mac's Login Items
 
 - **Impact:** **File › Options › General › Start MailCraft when you sign in** isn't offered in a
   portable copy, nor in the Flatpak or a Snap. On a Mac, MailCraft turned off under **System
@@ -306,7 +262,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   portal, which MailCraft doesn't ask yet. macOS keeps Login Items' switches where apps can't read
   them.
 
-### 24. Backups on a schedule
+### 20. Backups on a schedule
 
 - **Impact:** MailCraft on a computer doesn't back itself up (#266); in the browser, **File › Open
   & Export › Back up…** saves everything as one file, when asked.
@@ -318,7 +274,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   while it goes on writing to it; the browser's backup is made in memory, too small a place for a
   computer's mailboxes.
 
-### 25. Tables in a message being written: what isn't done yet
+### 21. Tables in a message being written: what isn't done yet
 
 - **Impact:** A table pasted into a message (#268) goes as it is: its cells can't be edited in
   MailCraft, nor rows or columns added. A cell merged down several rows keeps to its first row,
@@ -329,7 +285,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** The message editor holds text and its formatting; a table is kept beside the text
   as the HTML it goes out as, drawn where its text stands, which the editor doesn't edit.
 
-### 26. A portable copy's notifications in the notification centre
+### 22. A portable copy's notifications in the notification centre
 
 - **Impact:** On Windows, a portable copy's new-mail notification clicked once its banner has
   gone, in the notification centre, does nothing; one clicked while it shows brings MailCraft
@@ -341,7 +297,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   a portable copy writes nothing to the registry, and Windows doesn't start a link one program
   registers for its user alone from a notification.
 
-### 27. Moving an event to another calendar: what isn't done yet
+### 23. Moving an event to another calendar: what isn't done yet
 
 - **Impact:** An event moves to another calendar of its account from its form's **Calendar** box
   (#279), not by dragging it onto a calendar in the side pane or from a menu on it. Exchange's
@@ -355,7 +311,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   yet. A meeting is moved with a WebDAV MOVE, which tells no one; copied and deleted instead, a
   server that schedules sends the guests the meeting again (Stalwart did), or a cancellation.
 
-### 28. Rules on other headers
+### 24. Rules on other headers
 
 - **Impact:** A rule can look at a message's mailing list (its `List-Id`, #288), but not at any
   other header (`X-Mailer`, a header a service adds). A List-Id rule can't be an Exchange
@@ -364,7 +320,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** MailCraft's own rules run on the message list's entries, which keep a few headers,
   not all; Exchange's server rules have no test of one header, only of words anywhere in them.
 
-### 29. Groups in a message's To: what isn't done yet
+### 25. Groups in a message's To: what isn't done yet
 
 - **Impact:** An Exchange (EWS) account's distribution groups can be expanded in To, Cc and Bcc
   (#321), but not an Exchange Online account's, nor a contact group in the address book (one
@@ -374,7 +330,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   for. A contact group is kept as a card with its members but no address of its own, so it can't
   be put in To to be expanded: that needs picking a group from the suggestions or the address book.
 
-### 30. Exchange rules that do more than MailCraft's
+### 26. Exchange rules that do more than MailCraft's
 
 - **Impact:** An Exchange mailbox's rule made in Outlook that forwards, replies, has an exception,
   or looks at what MailCraft's rules don't (the body, importance, a size) is listed, turned on or
@@ -384,7 +340,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** MailCraft's rule editor has one condition of each kind and the actions MailCraft's own
   rules have; several texts are "any of them" only when they're the rule's one condition.
 
-### 31. Calendar colours: what isn't done yet
+### 27. Calendar colours: what isn't done yet
 
 - **Impact:** A colour chosen for a calendar in MailCraft (#337) is one of eight, and shows on this
   computer only: the server and other devices keep the calendar's own. A calendar subscribed to by
@@ -395,7 +351,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   with people who'd see it change (Radicale keeps one colour for everyone). EWS has no calendar
   colour; a calendar file's own (`X-APPLE-CALENDAR-COLOR`, RFC 7986's `COLOR`) isn't read yet.
 
-### 32. Two Exchange accounts behind a proxy that pools its connections
+### 28. Two Exchange accounts behind a proxy that pools its connections
 
 - **Impact:** Two accounts of different people on one on-premises Exchange server that signs in
   with NTLM, behind a proxy that passes requests on over a shared set of its own connections to
@@ -410,7 +366,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   carry no sign-in, and the proxy hands each to whichever of its connections is free, signed in
   by either account. Signing every request in again would take two more round trips each.
 
-### 33. Following up mail sent: what isn't done yet
+### 29. Following up mail sent: what isn't done yet
 
 - **Impact:** A message flagged after it was sent (#297) isn't marked complete by a reply, nor is
   one flagged in Outlook. A reply counts only by the message it answers (`In-Reply-To`,
@@ -422,7 +378,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   a draft's follow-up is kept in MailCraft's own data rather than in the draft, where it would go
   to the recipients with it.
 
-### 34. Automatic replies: what isn't done yet
+### 30. Automatic replies: what isn't done yet
 
 - **Impact:** A reply formatted on the server (in Outlook or Outlook on the web) is kept as it is
   while its words aren't changed, but edited here as plain text: changing its words saves it
@@ -434,7 +390,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   Services nor Microsoft Graph keeps the calendar choices with the replies: Outlook on the web
   makes the event and sends the declines itself, which MailCraft would have to do too.
 
-### 35. Printing: what isn't done yet
+### 31. Printing: what isn't done yet
 
 - **Impact:** On Windows, **Print** opens the PDF in the viewer rather than Windows' print
   dialog, and **Quick print** prints only where the PDF's app gives a print command (Edge, Windows'
@@ -445,7 +401,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** Windows' print dialog and its printing (GDI, XPS) and AppKit's print panel are
   reached from Rust only through `unsafe` calls, which MailCraft keeps to its smart-card keys.
 
-### 36. The message list's columns: what isn't done yet
+### 32. The message list's columns: what isn't done yet
 
 - **Impact:** The single-line list's columns can't be moved or widened from the keyboard, and the
   two-line list has none, as in Outlook (#345). Mail of a Microsoft 365 account through Graph
@@ -458,7 +414,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   moved and widened with the pointer, from its header. Graph's messages don't say their size
   unless asked for an extended property for each one, which hasn't been tried on a tenant.
 
-### 37. A contact's details: what isn't done yet
+### 33. A contact's details: what isn't done yet
 
 - **Impact:** On an Exchange account (EWS or Microsoft 365), a contact's middle name, prefix,
   suffix, nickname, department, profession, web pages, IM addresses and anniversary aren't read
@@ -475,7 +431,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   server that holds only 3.0 may refuse one asked for in 4.0 (RFC 6352), which hasn't been tried
   on each.
 
-### 38. Drawn by the processor: costly frames
+### 34. Drawn by the processor: costly frames
 
 - **Impact:** On a Windows PC where DirectX 12 offers no graphics card (no driver from the card's
   maker, a card too old for DirectX 12, Remote Desktop), Windows' software renderer draws the
@@ -495,7 +451,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   driver has a DirectX 12 one that MailCraft draws with, and on PCs without a graphics card,
   starting Vulkan (with OpenGL) kept the window from opening (`apps/mailcraft/src/window/graphics.rs`).
 
-### 39. A server that offers only older encryption
+### 35. A server that offers only older encryption
 
 - **Impact:** A mail server that offers only TLS 1.0 or 1.1, or TLS 1.2 with RSA or DHE key
   exchange or CBC ciphers alone, can't be used: MailCraft refuses it, naming the version and

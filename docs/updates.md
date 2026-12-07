@@ -134,4 +134,4 @@ A release can be checked by hand: `minisign -V -p mailcraft.pub -m SHA256SUMS.tx
 `sha256sum -c SHA256SUMS.txt --ignore-missing`.
 
 Code-signed builds, staged rollouts and delta downloads are still missing. See
-[known gaps](gaps.md#4-signed-updates-and-releases).
+[known gaps](gaps.md#2-signed-updates-and-releases).

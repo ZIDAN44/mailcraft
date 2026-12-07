@@ -18,7 +18,7 @@ pub(crate) fn attach(resp: &egui::Response, s: &Session, key: &MessageKey, src: 
             acts.push(Action::OpenUrl(link.to_string()));
         }
     }
-    resp.context_menu(|ui| {
+    crate::menus::right_click(resp, |ui| {
         if let (Some(link), Some(shown)) = (link, &shown) {
             if ui.button(tl!("Open link")).clicked() {
                 acts.push(Action::OpenUrl(link.to_string()));

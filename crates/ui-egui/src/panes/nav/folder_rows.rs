@@ -116,7 +116,7 @@ pub(super) fn folder_row(
     }
     // The menu borrows the folder: nothing is copied or looked up unless it's open.
     let (account, path) = (&f.account, &f.path);
-    resp.context_menu(|ui| {
+    crate::menus::right_click(&resp, |ui| {
         if ui.button(tl!("Open")).clicked() {
             acts.push(Action::Run("folder.open", json!({"account": account, "folder": path})));
             ui.close();

@@ -9,6 +9,7 @@ pub mod faces;
 pub(crate) mod fields;
 pub mod icons;
 pub mod mail_fonts;
+pub mod menus;
 pub mod motion;
 pub(crate) mod people_box;
 pub(crate) mod photos;

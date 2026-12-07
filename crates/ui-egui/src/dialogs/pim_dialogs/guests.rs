@@ -156,7 +156,7 @@ pub(super) fn location_row(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventFo
         }
         // Against the side the interface's text starts on (the right in Arabic and Hebrew);
         // closed by a click outside it or a room chosen, not one on its scroll bar.
-        egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        crate::menus::drop_down(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
             ui.set_width(ROOMS_LIST_W);
             crate::bidi::vertical(ui, |ui| room_list(ui, s, t, f, &account))
         });

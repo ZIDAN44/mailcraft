@@ -466,6 +466,8 @@ impl Packs {
             }
         } else if let Some(folder) = self.held_elsewhere_open(&name, &db) {
             return Err(taken_over(&path, &folder));
+        } else {
+            self.note_moved(account, &name, &path, &db);
         }
         let db = Arc::new(db);
         let mut open = lock(&self.open);

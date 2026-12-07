@@ -3,6 +3,7 @@
 //! time only" is the third choice SOGo and Thunderbird have (`CLASS:CONFIDENTIAL`). And the
 //! calendar it's in, picked for a new one, or moved to for one of a CalDAV account (issue #279).
 
+use crate::menus::Choices as _;
 use egui::{RichText, Ui, vec2};
 use mailcraft_engine::Session;
 use mailcraft_engine::model::ical::{Privacy, ShowAs};
@@ -19,7 +20,7 @@ pub(super) fn show_as_row(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
             let r = egui::ComboBox::from_id_salt("event-show-as")
                 .width(CHOICE_W - 6.0)
                 .selected_text(show_as_label(f.show_as))
-                .show_ui(ui, |ui| {
+                .show_choices(ui, |ui| {
                     for s in ShowAs::ALL {
                         let label = RichText::new(show_as_label(s));
                         ui.selectable_value(&mut f.show_as, s, if s == ShowAs::OutOfOffice { label.color(AWAY) } else { label });
@@ -89,7 +90,7 @@ pub(super) fn calendar_row(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventFo
                 let r = egui::ComboBox::from_id_salt("event-calendar")
                     .width(254.0)
                     .selected_text(name)
-                    .show_ui(ui, |ui| {
+                    .show_choices(ui, |ui| {
                         for i in &options {
                             if let Some(c) = f.calendars.get(*i) {
                                 ui.selectable_value(&mut f.calendar, *i, &c.2);

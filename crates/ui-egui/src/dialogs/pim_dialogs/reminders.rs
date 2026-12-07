@@ -29,7 +29,7 @@ pub(super) fn more_rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
                 let r = egui::ComboBox::from_id_salt(("event-reminder-more", i))
                     .width(CHOICE_W - 6.0)
                     .selected_text(reminder_label(chosen))
-                    .show_ui(ui, |ui| {
+                    .show_choices(ui, |ui| {
                         for c in choices.iter().copied() {
                             ui.selectable_value(&mut chosen, c, reminder_label(c));
                         }

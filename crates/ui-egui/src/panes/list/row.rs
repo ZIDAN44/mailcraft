@@ -570,7 +570,7 @@ impl MessageRow<'_> {
     fn menu(&self, resp: &egui::Response, acts: &mut Vec<Action>) {
         let (s, t, m, selected) = (self.s, self.t, self.m, self.selected);
         let (key, flags) = (&m.key, &m.flags);
-        resp.context_menu(|ui| {
+        crate::menus::right_click(resp, |ui| {
             if !s.selection.contains(key) {
                 acts.push(Action::Run("list.select", json!({"key": key.to_id()})));
             }
@@ -603,18 +603,18 @@ impl MessageRow<'_> {
                 tl!(if flags.seen { "Mark as unread" } else { "Mark as read" }),
                 Action::Run(if flags.seen { "mail.markUnread" } else { "mail.markRead" }, json!({})),
             );
-            ui.menu_button(tl!("Follow up"), |ui| crate::organize::follow_up_menu(ui, s, t, acts));
+            crate::menus::submenu(ui, tl!("Follow up"), |ui| crate::organize::follow_up_menu(ui, s, t, acts));
             ui.separator();
             item(ui, acts, tl!("Move to…"), Action::Dialog(Dialog::move_to()));
             item(ui, acts, tl!("Copy to…"), Action::Dialog(Dialog::copy_to()));
             item(ui, acts, tl!("Archive"), Action::Run("mail.archive", json!({})));
             item(ui, acts, tl!("Report junk"), Action::Run("mail.junk", json!({})));
-            ui.menu_button(tl!("Junk"), |ui| crate::junk_menu(ui, s, acts));
+            crate::menus::submenu(ui, tl!("Junk"), |ui| crate::junk_menu(ui, s, acts));
             item(ui, acts, tl!("Ignore"), Action::Run("mail.ignore", json!({})));
             item(ui, acts, tl!("Delete"), Action::Run("mail.delete", json!({})));
             ui.separator();
             // Find related, as Outlook's: the conversation, or everything from the sender.
-            ui.menu_button(tl!("Find related"), |ui| {
+            crate::menus::submenu(ui, tl!("Find related"), |ui| {
                 let topic = mailcraft_engine::model::thread::base_subject(&m.subject);
                 let searches = [
                     ("Messages in this conversation", format!("subject:\"{}\"", topic.replace('"', ""))),

@@ -104,6 +104,34 @@ impl FolderDensity {
     }
 }
 
+/// How a folder's headings are each time it opens (Outlook's Expand/collapse defaults).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OpenGroups {
+    /// Folded as they were left ([`Prefs::folded_groups`]).
+    #[default]
+    AsLeft,
+    Expanded,
+    Collapsed,
+}
+
+impl OpenGroups {
+    pub const ALL: [OpenGroups; 3] = [OpenGroups::AsLeft, OpenGroups::Expanded, OpenGroups::Collapsed];
+
+    /// As `view.groupDefaults` takes it.
+    pub fn code(self) -> &'static str {
+        match self {
+            OpenGroups::AsLeft => "asLeft",
+            OpenGroups::Expanded => "expanded",
+            OpenGroups::Collapsed => "collapsed",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<OpenGroups> {
+        OpenGroups::ALL.into_iter().find(|d| d.code() == code)
+    }
+}
+
 /// Settings the user changes from the View tab (saved by the app).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -173,6 +201,8 @@ pub struct Prefs {
     /// folder's, by arrangement and heading.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub folded_groups: BTreeMap<String, BTreeSet<String>>,
+    /// Each time a folder opens: its headings as they were left, all shown or all folded.
+    pub open_groups: OpenGroups,
     /// The list under headings, as it's arranged (Today, Yesterday…; a sender's name): off, its
     /// messages follow one another with nothing between.
     pub groups: bool,
@@ -527,6 +557,7 @@ impl Default for Prefs {
             folder_density: FolderDensity::Spacious,
             folder_order: BTreeMap::new(),
             folded_groups: BTreeMap::new(),
+            open_groups: OpenGroups::AsLeft,
             groups: true,
             single_line: false,
             category_names: false,

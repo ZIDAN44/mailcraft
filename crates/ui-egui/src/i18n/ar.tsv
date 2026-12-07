@@ -2445,3 +2445,7 @@ count	occurrences	مرات
 	Forward to	إعادة التوجيه إلى
 	Add to the subject	إضافة إلى الموضوع
 	Each message is forwarded to them, then the rest is done.	تُعاد توجيه كل رسالة إليهم، ثم يُنفَّذ الباقي.
+	Expand/collapse defaults	إعدادات التوسيع والطي الافتراضية
+	As last left	كما تُركت آخر مرة
+	All expanded	الكل موسّع
+	All collapsed	الكل مطوي

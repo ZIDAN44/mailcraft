@@ -43,7 +43,7 @@ pub(super) fn attachment_chips(ui: &mut Ui, t: &Tokens, keep_photo_location: boo
                 if resp.double_clicked() && !x.hovered() {
                     acts.push(Action::OpenComposeAttachment(i));
                 }
-                resp.on_hover_text(a.name.clone()).context_menu(|ui| {
+                crate::menus::right_click(&resp.on_hover_text(a.name.clone()), |ui| {
                     if ui.button(tl!("Open")).clicked() {
                         acts.push(Action::OpenComposeAttachment(i));
                         ui.close();

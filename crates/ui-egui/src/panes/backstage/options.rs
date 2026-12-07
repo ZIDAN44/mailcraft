@@ -202,7 +202,7 @@ fn accent_choice(ui: &mut Ui, t: &Tokens, current: &str, acts: &mut Vec<Action>)
                 ui.painter().line_segment([c - vec2(0.0, 4.0), c + vec2(0.0, 4.0)], ink);
             }
             let r = r.on_hover_text(tl!("Any colour"));
-            egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+            crate::menus::drop_down(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
                 let mut c = egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
                 if egui::widgets::color_picker::color_picker_color32(ui, &mut c, egui::widgets::color_picker::Alpha::Opaque) {
                     acts.push(Action::Run("view.accent", json!({"color": format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())})));

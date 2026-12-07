@@ -283,3 +283,115 @@ fn the_notes_run_from_the_right_in_hebrew() {
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// A drop-down list's choices start at its right in Hebrew, as a menu's items do, and at its left
+/// in English: the list opened from Text size in Options.
+#[test]
+fn a_lists_choices_start_from_the_right_in_hebrew() {
+    for lang in ["en", "he"] {
+        let (mut a, _) = app(&format!("rtl-list-{lang}"));
+        a.ui.language = lang.into();
+        a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+        let ctx = egui::Context::default();
+        let size = egui::vec2(1280.0, 1400.0);
+        for _ in 0..3 {
+            drawn_text(&ctx, &mut a, size);
+        }
+        let at = ink(&drawn_text(&ctx, &mut a, size), "100%").center();
+        let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        for events in [vec![egui::Event::PointerMoved(at)], vec![button(true)], vec![button(false)]] {
+            drawn_with(&ctx, &mut a, size, events);
+        }
+        for _ in 0..4 {
+            drawn_text(&ctx, &mut a, size);
+        }
+        let texts = drawn_text(&ctx, &mut a, size);
+        // One narrower than the other, so only one side of them lines up.
+        let (short, long) = (ink(&texts, "90%"), ink(&texts, "150%"));
+        assert!(long.width() > short.width() + 2.0, "{lang}: {short:?} {long:?}");
+        let edge = |r: egui::Rect| if lang == "he" { r.right() } else { r.left() };
+        assert!((edge(short) - edge(long)).abs() < 2.0, "{lang}: {short:?} {long:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// A line being written that mixes Hebrew and English words reads in the right order, plain or
+/// with one of its words bold (each style is laid out as a piece of its own).
+#[test]
+fn a_mixed_line_being_written_reads_in_order() {
+    // Each line's words as they're seen, left to right.
+    for (line, seen) in [
+        ("שלום Riley hello עולם", ["עולם", "Riley", "hello", "שלום"]),
+        ("שלום Riley **hello** עולם", ["עולם", "Riley", "hello", "שלום"]),
+        ("**שלום** Riley hello עולם", ["עולם", "Riley", "hello", "שלום"]),
+        ("Riley שלום עולם hello", ["Riley", "עולם", "שלום", "hello"]),
+        ("Riley שלום **עולם** hello", ["Riley", "עולם", "שלום", "hello"]),
+    ] {
+        let (mut a, _) = app("rtl-mixed");
+        a.run("mail.new", json!({}));
+        a.run("compose.update", json!({"body": line, "marks": true}));
+        let ctx = egui::Context::default();
+        let size = egui::vec2(1280.0, 800.0);
+        for _ in 0..3 {
+            sized_frame(&ctx, &mut a, size, vec![]);
+        }
+        let text = line.replace('*', "");
+        let out = sized_frame(&ctx, &mut a, size, vec![]);
+        let galley = out
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.job.text.starts_with(&text) => Some(t.galley.clone()),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("not drawn: {text}"));
+        // Where a word is: the middle of its letters' places.
+        let x = |word: &str| {
+            let from = text.find(word).map(|b| text[..b].chars().count()).unwrap();
+            let place = |i: usize| galley.pos_from_cursor(egui::text::CCursor::new(i)).center().x;
+            let n = word.chars().count();
+            (1..n).map(|i| place(from + i)).sum::<f32>() / (n - 1) as f32
+        };
+        let mut order = seen;
+        order.sort_by(|a, b| x(a).total_cmp(&x(b)));
+        assert_eq!(order, seen, "{line}");
+    }
+}
+
+/// The File pages start from the right in Hebrew: each one's title, and its first card's title at
+/// the end of the card's rows. They were at the left, the rows' names alone at the right.
+#[test]
+fn the_file_pages_start_from_the_right_in_hebrew() {
+    use crate::backstage::Page;
+    for lang in ["en", "he"] {
+        let (mut a, _) = app(&format!("rtl-file-{lang}"));
+        a.ui.language = lang.into();
+        let ctx = egui::Context::default();
+        let size = egui::vec2(1600.0, 900.0);
+        for (page, title, card) in [
+            (Page::Info, "Account information", "Account settings"),
+            (Page::Open, "Open & Export", "Open a data file"),
+            (Page::Options, "General", "General"),
+            (Page::About, "About MailCraft", "How MailCraft works"),
+        ] {
+            a.act(crate::Action::Backstage(page));
+            for _ in 0..4 {
+                drawn_text(&ctx, &mut a, size);
+            }
+            let texts = drawn_text(&ctx, &mut a, size);
+            let said = |label: &'static str| crate::i18n::tr(crate::i18n::current(), label).to_string();
+            // The page's title is the tallest of that name (the rail names pages too).
+            let tall = |label: &'static str| {
+                let found = texts.iter().filter(|d| d.text == said(label)).max_by(|x, y| x.ink.height().total_cmp(&y.ink.height()));
+                found.unwrap_or_else(|| panic!("{lang}: no {label}")).ink
+            };
+            let title = tall(title);
+            // The rail is on the side the text starts on, at most 360 wide.
+            let from_edge = |r: egui::Rect| if lang == "he" { size.x - r.right() } else { r.left() };
+            assert!((200.0..400.0).contains(&from_edge(title)), "{lang}: {page:?}: {title:?}");
+            let card = texts.iter().filter(|d| d.text == said(card)).map(|d| from_edge(d.ink) - from_edge(title)).find(|x| (15.0..30.0).contains(x));
+            assert!(card.is_some(), "{lang}: {page:?}: its card isn't under its title");
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}

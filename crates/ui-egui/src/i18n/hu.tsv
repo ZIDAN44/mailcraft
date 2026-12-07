@@ -2441,3 +2441,7 @@ count	occurrences	előfordulás
 	Forward to	Továbbítás neki
 	Add to the subject	Hozzáadás a tárgyhoz
 	Each message is forwarded to them, then the rest is done.	Minden üzenetet továbbít nekik, majd elvégzi a többit.
+	Expand/collapse defaults	Kibontás/összecsukás alapértelmezése
+	As last left	Ahogy legutóbb maradt
+	All expanded	Mind kibontva
+	All collapsed	Mind összecsukva

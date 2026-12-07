@@ -9,7 +9,7 @@
 //!
 //! Dovecot (any user, password `pw`, cleartext allowed; `servers.md` in the issues skill has the
 //! line). Today's mail folded away stays hidden and counted as more arrives on the server, read
-//! or unread; the older mail stays shown; the arrows step over it; shown again, it's all there.
+//! or unread; the older mail stays shown; the arrows stop on its heading; shown again, it's all there.
 //! A folder marked read is read on the server, mail not kept here too. With the Focused Inbox
 //! on, a newsletter arriving isn't announced and a person's message is.
 //!
@@ -110,12 +110,12 @@ fn real_todays_mail_folded_away_stays_so_as_more_comes() {
     }
     assert_eq!(folded(&app.s), Some((3, 1)), "read on the server");
 
-    // The arrows reach only what's shown.
+    // The arrows reach only what's shown, and the folded heading over it.
     let focused = |s: &mailcraft_engine::Session| s.focus.as_ref().and_then(|k| s.summary(k)).map(|m| m.subject.clone());
-    app.s.run("list.first", &json!({})).unwrap();
+    app.s.run("list.last", &json!({})).unwrap();
     assert_eq!(focused(&app.s).as_deref(), Some("Old note"));
     app.s.run("list.prev", &json!({})).unwrap();
-    assert_eq!(focused(&app.s).as_deref(), Some("Old note"), "nothing above it shown");
+    assert_eq!((focused(&app.s), app.s.on_heading()), (None, Some(0)), "today's heading above it");
 
     // Shown again: all of it.
     app.s.run("list.foldGroup", &json!({"heading": "Today"})).unwrap();

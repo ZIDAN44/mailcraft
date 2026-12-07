@@ -2454,3 +2454,7 @@ count	occurrences	повторений
 	Forward to	Переслать
 	Add to the subject	Добавить к теме
 	Each message is forwarded to them, then the rest is done.	Каждое сообщение пересылается им, затем выполняется остальное.
+	Expand/collapse defaults	Развёртывание и свёртывание по умолчанию
+	As last left	Как в прошлый раз
+	All expanded	Все развёрнуты
+	All collapsed	Все свёрнуты

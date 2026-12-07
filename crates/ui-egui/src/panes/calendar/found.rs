@@ -3,6 +3,7 @@
 //! and time, subject, place and calendar's colour; upcoming ones first, then past ones, or only
 //! either. Clicking one goes to its day and opens it.
 
+use crate::menus::Choices as _;
 use std::sync::Arc;
 
 use egui::{Align2, Margin, Rect, RichText, Sense, Ui, pos2, vec2};
@@ -89,7 +90,7 @@ pub(crate) fn found(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
             };
             let r = egui::ComboBox::from_id_salt("calendar-search-scope")
                 .selected_text(shown)
-                .show_ui(ui, |ui| {
+                .show_choices(ui, |ui| {
                     if ui.selectable_label(st.cal_search.scope.is_none(), tl!("All calendars")).clicked() {
                         st.cal_search.scope = None;
                     }

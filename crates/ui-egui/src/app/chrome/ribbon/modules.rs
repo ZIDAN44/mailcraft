@@ -124,7 +124,7 @@ impl MailApp {
                 // The note's colour, as Outlook's Categorize on a note.
                 "note.update" => {
                     let r = widgets::menu_tool_button(ui, Icon::Tag, "Color", &t, editing.is_some());
-                    egui::Popup::menu(&r).show(|ui| {
+                    crate::menus::drop_down(&r).show(|ui| {
                         for (i, name) in notes::NAMES.iter().enumerate() {
                             if ui.button(tl!(name)).clicked()
                                 && let Some(uid) = &editing
@@ -211,7 +211,7 @@ fn free_time(ui: &mut Ui, s: &Session, t: Tokens, acts: &mut Vec<Action>) {
     let length = label(s.prefs.free_time_minutes);
     let r = widgets::menu_tool_button(ui, Icon::Timer, widgets::Label::shown("Meeting length", &length), &t, true)
         .on_hover_text(tl!("How long a time free for everyone is looked for"));
-    egui::Popup::menu(&r).show(|ui| {
+    crate::menus::drop_down(&r).show(|ui| {
         for m in mailcraft_engine::FREE_LENGTHS {
             if ui.selectable_label(s.prefs.free_time_minutes == m, label(m)).clicked() {
                 acts.push(Action::Run("calendar.freeLength", json!({"minutes": m})));
@@ -247,7 +247,7 @@ fn calendar_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &m
         // The days on screen on paper (issue #329), as the view shows them or as a list.
         "calendar.exportPdf" => {
             let r = widgets::menu_tool_button(ui, Icon::Print, "Print", &t, true);
-            egui::Popup::menu(&r).show(|ui| {
+            crate::menus::drop_down(&r).show(|ui| {
                 for (label, shown) in [("As shown", true), ("As a list", false)] {
                     if ui.button(tl!(label)).clicked() {
                         acts.push(Action::PrintItem(PrintWhat::Calendar { shown }));
@@ -303,7 +303,7 @@ fn side_by_side(ui: &mut Ui, s: &Session, t: Tokens, acts: &mut Vec<Action>) {
 /// How tasks are listed, and whether the done ones are.
 fn tasks_arrangement(ui: &mut Ui, s: &Session, t: Tokens, acts: &mut Vec<Action>) {
     let r = widgets::menu_tool_button(ui, Icon::Sort, "Arrange by", &t, true);
-    egui::Popup::menu(&r).show(|ui| {
+    crate::menus::drop_down(&r).show(|ui| {
         use mailcraft_engine::TasksOrder as O;
         // Under headings, as Outlook's (issue #325), but A to Z and Last changed.
         for (order, label) in [
@@ -327,7 +327,7 @@ fn tasks_arrangement(ui: &mut Ui, s: &Session, t: Tokens, acts: &mut Vec<Action>
 /// How notes are listed: the last changed first, A to Z, or by colour.
 fn notes_arrangement(ui: &mut Ui, s: &Session, t: Tokens, acts: &mut Vec<Action>) {
     let r = widgets::menu_tool_button(ui, Icon::Sort, "Arrange by", &t, true);
-    egui::Popup::menu(&r).show(|ui| {
+    crate::menus::drop_down(&r).show(|ui| {
         use mailcraft_engine::NotesOrder as O;
         for (order, label, code) in [(O::Modified, "Last changed", "modified"), (O::Title, "Title (A to Z)", "title"), (O::Color, "Color", "color")] {
             if ui.radio(s.prefs.notes_order == order, tl!(label)).clicked() {
@@ -348,9 +348,11 @@ fn people_views(ui: &mut Ui, st: &mut UiState, t: Tokens) {
     }
     // Outlook's Sort by: first name or last name (issue #244).
     let r = widgets::menu_tool_button(ui, Icon::Sort, "Sort by", &t, true);
-    egui::Popup::menu(&r).show(|ui| people::sort_menu(ui, &mut st.people_list));
+    crate::menus::drop_down(&r).show(|ui| people::sort_menu(ui, &mut st.people_list));
     if st.people_view == people::PeopleView::Phone {
         let r = widgets::menu_tool_button(ui, Icon::Layout, "Columns", &t, true);
-        egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| people::column_menu(ui, &mut st.people_list));
+        crate::menus::drop_down(&r)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| people::column_menu(ui, &mut st.people_list));
     }
 }

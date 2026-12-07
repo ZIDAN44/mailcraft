@@ -143,7 +143,7 @@ fn list_head(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>
             }
             if !hidden.is_empty() {
                 let r = more_tabs(ui, t);
-                egui::Popup::menu(&r).show(|ui| {
+                crate::menus::drop_down(&r).show(|ui| {
                     for f in &hidden {
                         if ui.selectable_label(false, tl!(f.label())).clicked() {
                             acts.push(Action::Run("list.filter", json!({"value": f.code()})));
@@ -160,7 +160,7 @@ fn list_head(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>
                     acts.push(Action::Run("view.reverseSort", json!({})));
                 }
                 let r = widgets::dropdown_label(ui, &arrange, t);
-                egui::Popup::menu(&r).show(|ui| arrange_menu(ui, s, acts));
+                crate::menus::drop_down(&r).show(|ui| arrange_menu(ui, s, acts));
             });
         }
     });
@@ -200,11 +200,11 @@ fn list_head_line(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Ac
                 }
                 let arrange = tf!("By {field}", field = tl!(s.prefs.arrange.label()));
                 let r = widgets::dropdown_label(ui, &arrange, t);
-                egui::Popup::menu(&r).show(|ui| arrange_menu(ui, s, acts));
+                crate::menus::drop_down(&r).show(|ui| arrange_menu(ui, s, acts));
             }
             let r = widgets::dropdown_label(ui, tl!(s.filter.label()), t);
             crate::widgets::named(ui, &r, tl!("Filter"), true, None);
-            egui::Popup::menu(&r).show(|ui| {
+            crate::menus::drop_down(&r).show(|ui| {
                 for f in ListFilter::ALL.into_iter().chain((!ListFilter::ALL.contains(&s.filter)).then_some(s.filter)) {
                     if ui.selectable_label(s.filter == f, tl!(f.label())).clicked() {
                         acts.push(Action::Run("list.filter", json!({"value": f.code()})));
@@ -307,12 +307,14 @@ fn search_status(s: &Session, t: &theme::Tokens, ui: &mut Ui) {
 
 /// A heading of a list as drawn: its text shown, its text as the list names it (English for a
 /// fixed one), whether it's folded, how much it holds (and how much of that is unread) when
-/// that's said, and what a click on it does, said on hover (while shown, while folded).
+/// that's said, whether the list's focus is on it, and what a click on it does, said on hover
+/// (while shown, while folded).
 pub(crate) struct Heading<'a> {
     pub(crate) shown: &'a str,
     pub(crate) heading: &'a str,
     pub(crate) folded: bool,
     pub(crate) count: Option<(usize, usize)>,
+    pub(crate) current: bool,
     pub(crate) tips: (&'static str, &'static str),
 }
 
@@ -327,11 +329,18 @@ pub(crate) enum Fold {
 /// away, the arrow then pointing along the text and the heading saying how much it hides;
 /// clicked again, it shows. Its menu folds or shows every heading. `fold` is the command each
 /// asks for.
-pub(crate) fn group_heading(t: &crate::theme::Tokens, ui: &mut Ui, r: Rect, h: Heading<'_>, fold: impl Fn(Fold) -> Action, acts: &mut Vec<Action>) {
-    let Heading { shown, heading, folded, count, tips } = h;
+pub(crate) fn group_heading(
+    t: &crate::theme::Tokens,
+    ui: &mut Ui,
+    r: Rect,
+    h: Heading<'_>,
+    fold: impl Fn(Fold) -> Action,
+    acts: &mut Vec<Action>,
+) -> egui::Response {
+    let Heading { shown, heading, folded, count, current, tips } = h;
     let resp = ui.interact(r, ui.scope_id().with(("list-heading", heading)), Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(r, 0.0, t.hover_row);
+    if current || resp.hovered() {
+        ui.painter().rect_filled(r, 0.0, if current { t.accent_soft } else { t.hover_row });
     }
     let m = crate::bidi::Mirror::new(r);
     let arrow = Rect::from_center_size(m.pos(r.left_bottom() + vec2(19.0, -14.0)), vec2(10.0, 10.0));
@@ -360,7 +369,7 @@ pub(crate) fn group_heading(t: &crate::theme::Tokens, ui: &mut Ui, r: Rect, h: H
         None => shown.to_string(),
     };
     crate::widgets::named(ui, &resp, &name, true, None);
-    resp.context_menu(|ui| {
+    crate::menus::right_click(&resp, |ui| {
         let (label, to) = if folded { ("Expand this group", false) } else { ("Collapse this group", true) };
         if ui.button(tl!(label)).clicked() {
             acts.push(fold(Fold::This(to)));
@@ -377,9 +386,11 @@ pub(crate) fn group_heading(t: &crate::theme::Tokens, ui: &mut Ui, r: Rect, h: H
         }
     });
     let tip = if folded { tl!(tips.1) } else { tl!(tips.0) };
-    if resp.on_hover_text(tip).clicked() {
+    let resp = resp.on_hover_text(tip);
+    if resp.clicked() {
         acts.push(fold(Fold::This(!folded)));
     }
+    resp
 }
 
 /// The list's rows, under its head.
@@ -439,9 +450,11 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
         return;
     }
 
+    // A heading the arrows stopped on.
+    let on_heading = s.on_heading();
     let scroll_to = if st.scroll_to_focus {
         st.scroll_to_focus = false;
-        s.focus.as_ref().and_then(|k| s.row_index_of(k))
+        on_heading.or_else(|| s.focus.as_ref().and_then(|k| s.row_index_of(k)))
     } else {
         None
     };
@@ -504,6 +517,7 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
                         heading: &heading,
                         folded: folded.is_some(),
                         count: folded,
+                        current: on_heading == Some(i),
                         tips: ("Hide this group's mail", "Show this group's mail"),
                     };
                     let fold = |f: Fold| match f {
@@ -511,7 +525,12 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
                         Fold::All(true) => Action::Run("list.collapseAll", json!({})),
                         Fold::All(false) => Action::Run("list.expandAll", json!({})),
                     };
-                    group_heading(&t, ui, r, h, fold, acts);
+                    let resp = group_heading(&t, ui, r, h, fold, acts);
+                    if on_heading == Some(i) {
+                        st.list_stop = Some(resp.id);
+                        row_keyboard(st, ui, true, &resp);
+                        keyboard_drawn |= keyboard == Some(resp.id);
+                    }
                 }
                 Row::Message { index, count, unread } => {
                     let Some(m) = s.list.get(*index) else { continue };
@@ -534,7 +553,7 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
                     if tab_stop == Some(&m.key) {
                         st.list_stop = Some(resp.id);
                     }
-                    row_keyboard(s, st, ui, &m.key, &resp);
+                    row_keyboard(st, ui, s.focus.as_ref() == Some(&m.key), &resp);
                     keyboard_drawn |= keyboard == Some(resp.id);
                 }
             }
@@ -561,13 +580,14 @@ const FOOTER_H: f32 = 76.0;
 /// (it's drawn once it's scrolled into view).
 const FOCUS_ROW_SECS: f64 = 1.0;
 
-/// The keyboard on a message row (issue #175). The row the list's focus moved to by the keyboard
+/// The keyboard on a message row (issue #175), or a heading the arrows stopped on; `focus`: the
+/// list's focus is on it. The row the list's focus moved to by the keyboard
 /// takes it, as a clicked row does, so a screen reader reads the message reached: the keyboard
 /// stayed on the window, and nothing was read. The row keeps its arrows, which move the list's
 /// focus (egui's own would also take the keyboard to the row below: two rows a press).
-fn row_keyboard(s: &Session, st: &mut UiState, ui: &Ui, key: &mailcraft_engine::model::MessageKey, resp: &egui::Response) {
+fn row_keyboard(st: &mut UiState, ui: &Ui, focus: bool, resp: &egui::Response) {
     let now = ui.input(|i| i.time);
-    let moved = st.focus_row_at.is_some_and(|at| now - at < FOCUS_ROW_SECS) && s.focus.as_ref() == Some(key);
+    let moved = st.focus_row_at.is_some_and(|at| now - at < FOCUS_ROW_SECS) && focus;
     if moved || resp.clicked() {
         resp.request_focus();
         // Not egui's own move for the same press as well: at the frame's end it takes the
@@ -644,7 +664,7 @@ pub(crate) fn arrange_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
     // The single-line list's columns (issue #345), as its header's right-click has them: here
     // too, for the keyboard.
     if s.prefs.single_line {
-        ui.menu_button(tl!("Columns"), |ui| columns::columns_menu(ui, s, acts));
+        crate::menus::submenu(ui, tl!("Columns"), |ui| columns::columns_menu(ui, s, acts));
     }
     // Every heading folded away, or shown (issue #189): a folder's list in groups.
     let foldable = s.prefs.groups && s.search.is_none();
@@ -654,6 +674,16 @@ pub(crate) fn arrange_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
             ui.close();
         }
     }
+    // The headings each time a folder opens, as Outlook's.
+    crate::menus::submenu(ui, tl!("Expand/collapse defaults"), |ui| {
+        use mailcraft_engine::OpenGroups;
+        for (to, label) in [(OpenGroups::AsLeft, "As last left"), (OpenGroups::Expanded, "All expanded"), (OpenGroups::Collapsed, "All collapsed")] {
+            if ui.selectable_label(s.prefs.open_groups == to, tl!(label)).clicked() {
+                acts.push(Action::Run("view.groupDefaults", json!({"value": to.code()})));
+                ui.close();
+            }
+        }
+    });
 }
 
 #[cfg(test)]

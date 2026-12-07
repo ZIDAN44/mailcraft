@@ -299,7 +299,7 @@ fn web_rows(ui: &mut Ui, t: &Tokens, f: &mut ContactForm) {
             let r = egui::ComboBox::from_id_salt(("contact-page-kind", i))
                 .width(120.0)
                 .selected_text(name(shown))
-                .show_ui(ui, |ui| {
+                .show_choices(ui, |ui| {
                     for (j, (_, kind)) in PAGE_KINDS.iter().enumerate() {
                         if ui.selectable_label(shown == j, name(j)).clicked() {
                             page.kind = (*kind).to_string();
@@ -432,7 +432,7 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, t: &Tokens, act
             };
             let r = egui::ComboBox::from_id_salt("contact-address")
                 .selected_text(name(shown))
-                .show_ui(ui, |ui| {
+                .show_choices(ui, |ui| {
                     for i in 0..3 {
                         let filled = f.addresses.get(i).is_some_and(|a| !a.is_empty());
                         let label = if filled { format!("{} ✓", name(i)) } else { name(i).to_string() };

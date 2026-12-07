@@ -206,8 +206,8 @@ impl Session {
             }
         };
         // The headings folded away here (issue #189): their messages are counted, not shown.
-        let folded = self.folded_here();
-        let is_folded = |h: &Row| folded.is_some_and(|set| self.heading_key(h).is_some_and(|k| set.contains(&k)));
+        let folds = self.folds_here();
+        let is_folded = |h: &Row| folds.as_ref().is_some_and(|f| self.heading_key(h).is_some_and(|k| f.folded(&k)));
         let mut folded_at: Option<usize> = None;
         // A message's row under its heading; false when its heading is folded away.
         let mut push = |out: &mut Vec<Row>, index: usize, count: usize, unread: usize, date: i64| {

@@ -176,12 +176,13 @@ fn group(ui: &mut Ui, t: &Tokens, heading: &TaskHeading, key: &str, count: usize
         TaskHeading::Category(name) => crate::i18n::category(name).to_string(),
         TaskHeading::Name(name) => name.clone(),
     };
-    let h = crate::list::Heading { shown: &shown, heading: key, folded, count: Some((count, 0)), tips: ("Collapse this group", "Expand this group") };
+    let tips = ("Collapse this group", "Expand this group");
+    let h = crate::list::Heading { shown: &shown, heading: key, folded, count: Some((count, 0)), current: false, tips };
     let fold = |f: crate::list::Fold| match f {
         crate::list::Fold::This(to) => Action::Run("task.foldGroup", json!({"group": key, "folded": to})),
         crate::list::Fold::All(to) => Action::Run("task.foldAll", json!({"folded": to})),
     };
-    crate::list::group_heading(t, ui, r, h, fold, acts);
+    let _ = crate::list::group_heading(t, ui, r, h, fold, acts);
 }
 
 /// Where the columns start, from the row's left (as laid out left to right).
@@ -367,7 +368,7 @@ fn row(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, r: &ListedTask<'_
     {
         acts.push(Action::Dialog(d));
     }
-    resp.context_menu(|ui| {
+    crate::menus::right_click(&resp, |ui| {
         if ui.button(tl!("Open")).clicked() {
             if let Some(d) = Dialog::open_task(s, &task.uid) {
                 acts.push(Action::Dialog(d));

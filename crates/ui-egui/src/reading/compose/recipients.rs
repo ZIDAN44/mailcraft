@@ -445,7 +445,7 @@ fn chip(ui: &mut Ui, t: &Tokens, c: &Chip<'_>, sel: &mut Selected, done: &mut Ve
             ui.label(if n > 1 { tf!("{n} people", n = n) } else { label.clone() });
         });
     }
-    resp.context_menu(|ui| {
+    crate::menus::right_click(&resp, |ui| {
         // A group's people in its place (issue #321), as Outlook's Expand.
         if in_group.is_some() && ui.button(tl!("Expand group")).clicked() {
             done.push(ChipDone::Expand(email_of(entry)));

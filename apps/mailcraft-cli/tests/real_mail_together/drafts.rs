@@ -11,7 +11,10 @@
 //! saved on its own every few minutes while it's written (#327, the session's clock moved on) is
 //! one copy in Drafts, the newest, with nothing said of it; and so it is while working offline,
 //! once online again. A draft written in a font and opened again from the server's Drafts is in
-//! that font still, a word's own font and size too (#323: it came back in MailCraft's own).
+//! that font still, a word's own font and size too (#323: it came back in MailCraft's own). With
+//! another program's mail marked deleted in Drafts, a draft deleted takes every copy of it along
+//! and leaves that mail, marked as it was; run on a Dovecot that doesn't offer UIDPLUS too
+//! (`imap_capability = IMAP4rev1 LITERAL+ ENABLE IDLE NAMESPACE UNSELECT SPECIAL-USE MOVE`).
 
 use super::servers::{App, Imap};
 use mailcraft_engine::model::{Event, FolderRole};
@@ -98,7 +101,7 @@ fn real_drafts_saved_on_their_own_are_one_copy() {
     app.settle(3);
     let held = other.messages("Drafts");
     assert_eq!(drafts(&mut other), ["Plans on its own"], "one copy: {held:?}");
-    assert!(!held.iter().any(|m| m.flags.iter().any(|f| f == "\\Deleted")), "none left marked deleted (UIDPLUS): {held:?}");
+    assert!(!held.iter().any(|m| m.flags.iter().any(|f| f == "\\Deleted")), "none left marked deleted: {held:?}");
     let text = other.newest_text("Drafts");
     assert!(text.contains("One two three four"), "the newest: {text}");
     assert!(!app.s.notices.iter().any(|n| n.text.contains("Draft saved") || n.text.contains("draft")), "said nothing: {:?}", app.s.notices);
@@ -150,4 +153,39 @@ fn real_drafts_keep_their_fonts() {
     let at = |i: usize| c.styles.style(i);
     assert_eq!((at(0).font.as_deref(), at(0).size), (Some("Georgia"), Some(14)));
     assert_eq!((at(7).font.as_deref(), at(7).size), (Some("Courier New"), Some(18)));
+}
+
+#[test]
+#[ignore = "needs a real IMAP server in MAILCRAFT_REAL_DRAFTS"]
+fn real_drafts_leave_no_copies_beside_others_deleted_mail() {
+    let Some((imap, smtp)) = servers() else { return };
+    let (mut app, id, mut other) = opened("copies", &imap, &smtp);
+    let uidplus = other.cmd("CAPABILITY").contains("UIDPLUS");
+    other.append("Drafts", r"\Seen \Deleted", &super::message("dana@studio.example", "ann@studio.example", "Crossed out elsewhere", 60));
+    app.s.run("mail.new", &json!({"account": id})).unwrap();
+    app.s.run("compose.update", &json!({"to": "ann@studio.example", "subject": "Plans to drop", "body": "One"})).unwrap();
+    app.s.tick();
+    for body in ["One", "One two", "One two three"] {
+        saved_on_its_own(&mut app, body);
+    }
+    app.settle(3);
+    assert_eq!(drafts(&mut other), ["Plans to drop"], "one copy shown");
+    let copies = |other: &mut Imap| other.subjects("Drafts").iter().filter(|s| *s == "Plans to drop").count();
+    let n = copies(&mut other);
+    assert!(if uidplus { n == 1 } else { n > 1 }, "UIDPLUS {uidplus}: {n} copies while it's written");
+    // Deleted from Drafts: none of its copies left there, the other program's as it was.
+    app.s.run("compose.discard", &json!({})).unwrap();
+    app.s.run("folder.open", &json!({"account": id, "folder": "Drafts"})).unwrap();
+    app.settle(2);
+    let key = app.s.list.iter().find(|m| m.subject == "Plans to drop").map(|m| m.key.clone()).unwrap();
+    app.s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    app.s.run("mail.delete", &json!({})).unwrap();
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while copies(&mut other) > 0 {
+        assert!(std::time::Instant::now() < end, "its copies stay: {:?}", other.messages("Drafts"));
+        app.settle(1);
+    }
+    app.settle(2);
+    assert_eq!(other.subjects("Drafts"), ["Crossed out elsewhere"]);
+    assert!(other.flags("Drafts", "Crossed out elsewhere").iter().any(|f| f == r"\Deleted"), "marked as it was");
 }

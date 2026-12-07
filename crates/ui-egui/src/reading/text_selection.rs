@@ -699,7 +699,7 @@ fn menu(d: &mut Doc, ui: &mut Ui, id: egui::Id, rect: Rect, whole: Option<&str>)
     // Where the menu comes from: over the runs, but taking no click or drag from them.
     let anchor = ui.interact(rect, id.with("text-menu"), Sense::hover());
     let open = right.then_some(egui::SetOpenCommand::Bool(true));
-    egui::Popup::menu(&anchor).open_memory(open).at_pointer_fixed().show(|ui| {
+    crate::menus::drop_down(&anchor).open_memory(open).at_pointer_fixed().show(|ui| {
         if ui.add_enabled(d.selection().is_some(), egui::Button::new(tl!("Copy"))).clicked() {
             ui.ctx().copy_text(d.text(whole));
             ui.close();

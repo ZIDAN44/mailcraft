@@ -86,7 +86,7 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut AddressForm, s: &Session, t: &Tokens, ac
             let r = egui::ComboBox::from_id_salt("account-address-signature")
                 .width(ui.available_width())
                 .selected_text(f.signature.clone().unwrap_or_else(|| own.clone()))
-                .show_ui(ui, |ui| {
+                .show_choices(ui, |ui| {
                     ui.selectable_value(&mut f.signature, None, own.as_str());
                     for n in &names {
                         ui.selectable_value(&mut f.signature, Some(n.clone()), n.as_str());

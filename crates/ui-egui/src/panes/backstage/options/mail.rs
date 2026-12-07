@@ -91,7 +91,7 @@ pub(super) fn reading(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Actio
                 if shown && ![0, 5, 15].contains(&secs) {
                     choices.insert(3, (true, secs));
                 }
-                egui::ComboBox::from_id_salt("read-when").selected_text(said(shown, secs)).width(240.0).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("read-when").selected_text(said(shown, secs)).width(240.0).show_choices(ui, |ui| {
                     for (when, n) in choices {
                         let now = shown == when && (!when || secs == n);
                         if ui.selectable_label(now, said(when, n)).clicked() && !now {
@@ -337,7 +337,7 @@ pub(super) fn checking(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
                 let r = egui::ComboBox::from_id_salt(("check-every", c.id.as_str()))
                     .width(170.0)
                     .selected_text(shown)
-                    .show_ui(ui, |ui| {
+                    .show_choices(ui, |ui| {
                         for m in [0u32, 5, 10, 15, 30, 60] {
                             if ui.selectable_label(m == now && !c.check_by_hand, word(m)).clicked() && (m != now || c.check_by_hand) {
                                 acts.push(Action::Run("account.checkEvery", json!({"account": c.id, "minutes": m})));
@@ -393,7 +393,7 @@ fn start_in(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             .width(260.0)
             .height(400.0)
             .selected_text(shown)
-            .show_ui(ui, |ui| {
+            .show_choices(ui, |ui| {
                 for (open, label) in [("firstInbox", "The first account's Inbox"), ("allInboxes", "All Inboxes"), ("last", "The folder open last")] {
                     let on = matches!(
                         (&s.prefs.start_in, open),
@@ -446,7 +446,7 @@ fn compose_size(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
         let r = egui::ComboBox::from_id_salt("compose-size")
             .width(60.0)
             .selected_text(now.to_string())
-            .show_ui(ui, |ui| {
+            .show_choices(ui, |ui| {
                 for z in SIZES {
                     if ui.selectable_label(now == z, z.to_string()).clicked() {
                         acts.push(Action::Run("options.composeSize", json!({"size": z})));
@@ -479,7 +479,7 @@ fn compose_font(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             .height(360.0)
             .selected_text(now.clone().unwrap_or_else(|| tl!("Default font").to_string()))
             .truncate()
-            .show_ui(ui, |ui| {
+            .show_choices(ui, |ui| {
                 if ui.selectable_label(now.is_none(), tl!("Default font")).clicked() {
                     acts.push(Action::Run("options.composeFont", json!({"font": null})));
                 }

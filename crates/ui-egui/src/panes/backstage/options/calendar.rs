@@ -80,7 +80,7 @@ fn hhmm(minutes: u16) -> String {
 fn time_choice(s: &Session, ui: &mut Ui, id: &str, name: &str, now: u16, range: std::ops::RangeInclusive<u16>) -> Option<u16> {
     let shown = |m: u16| crate::i18n::time_box(u32::from(m / 60 % 24), u32::from(m % 60), s.clock.style);
     let mut picked = None;
-    let r = egui::ComboBox::from_id_salt(id).selected_text(shown(now)).width(96.0).show_ui(ui, |ui| {
+    let r = egui::ComboBox::from_id_salt(id).selected_text(shown(now)).width(96.0).show_choices(ui, |ui| {
         for m in range.step_by(30) {
             if ui.selectable_label(m == now, shown(m)).clicked() && m != now {
                 picked = Some(m);

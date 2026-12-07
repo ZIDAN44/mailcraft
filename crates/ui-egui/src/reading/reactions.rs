@@ -19,7 +19,7 @@ use crate::{Action, widgets};
 /// The React button, beside Forward: a menu of the six reactions.
 pub(crate) fn react_button(ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
     let b = widgets::icon_action(ui, Icon::Smile, "React", t);
-    egui::Popup::menu(&b).show(|ui| {
+    crate::menus::drop_down(&b).show(|ui| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             for emoji in mailcraft_engine::mime::REACTIONS {

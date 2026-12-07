@@ -143,7 +143,7 @@ fn calendar_group_heading(t: &Tokens, ui: &mut Ui, account: &str, name: &str, sh
         ui.add(egui::Label::new(RichText::new(name).font(theme::semibold(crate::sizes::CAPTION)).color(t.dim)).selectable(false).truncate());
     });
     let (account, name) = (account.to_string(), name.to_string());
-    row.response.interact(Sense::click()).context_menu(|ui| {
+    crate::menus::right_click(&row.response.interact(Sense::click()), |ui| {
         // More people put in it (issue #209), picked as a new group's are.
         if ui.button(tl!("Add people…")).clicked() {
             let mut d = Dialog::names_for(crate::dialogs::NamesFor::Group, "");
@@ -248,8 +248,8 @@ fn calendar_row(s: &Session, t: &Tokens, ui: &mut Ui, rows: &Rows<'_>, c: &Calen
         }
     });
     // Right-click: its colour, as Outlook's Color (issue #337); then what else can be done with it.
-    row.response.interact(Sense::click()).context_menu(|ui| {
-        ui.menu_button(tl!("Colour"), |ui| colour_menu(ui, t, rows, c, acts));
+    crate::menus::right_click(&row.response.interact(Sense::click()), |ui| {
+        crate::menus::submenu(ui, tl!("Colour"), |ui| colour_menu(ui, t, rows, c, acts));
         let (account, id) = (a.config.id.clone(), c.id.clone());
         // One of the account's that can be added to: made the one new events and invitations go
         // to (issue #30).

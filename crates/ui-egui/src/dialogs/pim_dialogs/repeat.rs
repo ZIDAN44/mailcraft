@@ -65,7 +65,7 @@ pub(super) fn repeat_row(ui: &mut Ui, t: &Tokens, id: &str, repeat: &mut Repeat)
             let r = egui::ComboBox::from_id_salt(id)
                 .width(CHOICE_W - 6.0)
                 .selected_text(repeat.label())
-                .show_ui(ui, |ui| {
+                .show_choices(ui, |ui| {
                     for r in Repeat::PLAIN {
                         if ui.selectable_label(*repeat == r, r.label()).clicked() {
                             *repeat = r;

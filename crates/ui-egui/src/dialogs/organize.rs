@@ -1,6 +1,7 @@
 //! Dialogs: rules, Search Folders, Quick Steps and the toolbar.
 
 use super::*;
+use crate::menus::Choices as _;
 
 mod quick_steps;
 mod rules_list;
@@ -31,7 +32,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                         let r = egui::ComboBox::from_id_salt("rule-sent")
                             .width(ui.available_width())
                             .selected_text(said(f.sent))
-                            .show_ui(ui, |ui| {
+                            .show_choices(ui, |ui| {
                                 for k in kinds {
                                     ui.selectable_value(&mut f.sent, k, said(k));
                                 }
@@ -58,7 +59,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                         let r = egui::ComboBox::from_id_salt("rule-scope")
                             .width(ui.available_width())
                             .selected_text(said(&f.scope))
-                            .show_ui(ui, |ui| {
+                            .show_choices(ui, |ui| {
                                 for x in &scopes {
                                     ui.selectable_value(&mut f.scope, x.clone(), said(x));
                                 }
@@ -78,7 +79,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     let r = egui::ComboBox::from_id_salt("rule-test")
                         .width(ui.available_width())
                         .selected_text(f.test.label())
-                        .show_ui(ui, |ui| {
+                        .show_choices(ui, |ui| {
                             for x in tests.iter().copied() {
                                 ui.selectable_value(&mut f.test, x, x.label());
                             }
@@ -99,7 +100,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     let r = egui::ComboBox::from_id_salt("rule-do")
                         .width(ui.available_width())
                         .selected_text(f.action.label())
-                        .show_ui(ui, |ui| {
+                        .show_choices(ui, |ui| {
                             for x in actions.iter().copied() {
                                 if ui.selectable_value(&mut f.action, x, x.label()).changed() {
                                     f.target.clear();
@@ -131,7 +132,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                             let r = egui::ComboBox::from_id_salt("rule-folder")
                                 .width(ui.available_width())
                                 .selected_text(shown)
-                                .show_ui(ui, |ui| {
+                                .show_choices(ui, |ui| {
                                     for a in &accounts {
                                         ui.label(RichText::new(a.mailbox_name()).small().color(t.faint));
                                         for x in a.folders.iter().filter(|x| x.selectable) {
@@ -162,7 +163,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                             let r = egui::ComboBox::from_id_salt("rule-cat")
                                 .width(ui.available_width())
                                 .selected_text(shown)
-                                .show_ui(ui, |ui| {
+                                .show_choices(ui, |ui| {
                                     for c in &s.prefs.categories {
                                         ui.selectable_value(&mut f.target, c.name.clone(), &c.name);
                                     }
@@ -234,7 +235,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             let r = egui::ComboBox::from_id_salt("search-folder-preset")
                 .width(ui.available_width())
                 .selected_text(tl!(f.preset.label()))
-                .show_ui(ui, |ui| {
+                .show_choices(ui, |ui| {
                     for (label, kind) in SEARCH_PRESETS {
                         ui.selectable_value(&mut f.preset, kind, tl!(label));
                     }
@@ -302,7 +303,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 let r = egui::ComboBox::from_id_salt("quick-step-category")
                     .width(220.0)
                     .selected_text(shown)
-                    .show_ui(ui, |ui| {
+                    .show_choices(ui, |ui| {
                         ui.selectable_value(&mut f.category, String::new(), tl!("None"));
                         for c in &s.prefs.categories {
                             ui.selectable_value(&mut f.category, c.name.clone(), c.name.as_str());
@@ -321,7 +322,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 let r = egui::ComboBox::from_id_salt("quick-step-move")
                     .width(220.0)
                     .selected_text(QuickStepForm::move_label(&f.move_to))
-                    .show_ui(ui, |ui| {
+                    .show_choices(ui, |ui| {
                         for c in &choices {
                             let label = QuickStepForm::move_label(c);
                             ui.selectable_value(&mut f.move_to, c.clone(), label);

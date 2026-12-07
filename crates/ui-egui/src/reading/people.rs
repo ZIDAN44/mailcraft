@@ -27,8 +27,8 @@ pub(super) fn person_menus(s: &Session, t: &Tokens, r: &egui::Response, a: &Emai
     if a.email.trim().is_empty() {
         return;
     }
-    egui::Popup::menu(r).id(r.id.with("card")).show(|ui| contact_card(ui, s, t, a, known_contact(s, &a.email), acts));
-    r.context_menu(|ui| {
+    crate::menus::drop_down(r).id(r.id.with("card")).show(|ui| contact_card(ui, s, t, a, known_contact(s, &a.email), acts));
+    crate::menus::right_click(r, |ui| {
         let known = known_contact(s, &a.email);
         if ui.button(tl!("Send email")).clicked() {
             acts.push(Action::Run("mail.new", json!({"to": a.to_string()})));

@@ -225,7 +225,7 @@ pub(super) fn category_chips(ui: &mut Ui, t: &Tokens, all: &[(String, u8)], chos
             }
         }
         let r = widgets::dropdown_label(ui, tl!("Categorize"), t);
-        egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        crate::menus::drop_down(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
             for (name, c) in all {
                 let mut on = chosen.iter().any(|x| x.eq_ignore_ascii_case(name));
                 if ui.checkbox(&mut on, dot_and(name, theme::category_color(*c, t.dark), "")).changed() {
@@ -246,7 +246,7 @@ fn choice<T: PartialEq + Copy>(ui: &mut Ui, id: &str, name: &str, width: f32, va
         let r = egui::ComboBox::from_id_salt(id)
             .width(width - 6.0)
             .selected_text(tl!(label(*value)))
-            .show_ui(ui, |ui| {
+            .show_choices(ui, |ui| {
                 for o in options {
                     ui.selectable_value(value, *o, tl!(label(*o)));
                 }
@@ -341,7 +341,7 @@ pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -
                 let r = egui::ComboBox::from_id_salt("task-list")
                     .width(254.0)
                     .selected_text(shown)
-                    .show_ui(ui, |ui| {
+                    .show_choices(ui, |ui| {
                         for (id, name, _) in &lists {
                             ui.selectable_value(&mut f.list, id.clone(), name);
                         }
@@ -369,7 +369,7 @@ pub fn task(ui: &mut Ui, f: &mut TaskForm, t: &Tokens, acts: &mut Vec<Action>) -
                 let r = egui::ComboBox::from_id_salt("task-account")
                     .width(254.0)
                     .selected_text(name)
-                    .show_ui(ui, |ui| {
+                    .show_choices(ui, |ui| {
                         for (i, a) in f.accounts.iter().enumerate() {
                             ui.selectable_value(&mut f.account, i, &a.1);
                         }

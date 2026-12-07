@@ -146,7 +146,7 @@ pub(super) fn draw(ui: &mut Ui, f: &mut TemplatesForm, s: &Session, t: &Tokens, 
             .height(360.0)
             .selected_text(shown)
             .truncate()
-            .show_ui(ui, |ui| {
+            .show_choices(ui, |ui| {
                 for n in &f.titles {
                     let on = f.editing.as_deref().is_some_and(|e| e.eq_ignore_ascii_case(n));
                     if ui.selectable_label(on, n.as_str()).clicked() && !on {

@@ -159,6 +159,16 @@ impl<S: Read + Write> Client<S> {
         Ok(uids)
     }
 
+    /// The messages of the folder marked `\Deleted` besides those of `set`. A server that answers
+    /// without saying what it found isn't taken to have found nothing: an `EXPUNGE` may go by this.
+    pub(crate) fn others_deleted(&mut self, set: &str) -> Result<Vec<u32>> {
+        let rs = self.cmd(&[Part::Text(&format!("UID SEARCH DELETED NOT UID {set}"))])?;
+        if !rs.iter().any(|r| matches!(r, Response::MailboxData(MailboxDatum::Search(_)))) {
+            return Err(NetError::No("the server didn't say which messages are marked deleted".into()));
+        }
+        Ok(searched(rs))
+    }
+
     /// Expunge exactly `set` (UIDPLUS), or everything marked `\Deleted` without it.
     pub fn expunge(&mut self, set: &str) -> Result<()> {
         if self.has("UIDPLUS") {

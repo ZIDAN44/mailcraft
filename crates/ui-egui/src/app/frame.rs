@@ -455,7 +455,7 @@ impl MailApp {
                             egui::Popup::open_id(&ctx, menu);
                         }
                         if let Some(at) = ctx.data(|d| d.get_temp::<egui::Pos2>(menu)) {
-                            egui::Popup::menu(&back)
+                            crate::menus::drop_down(&back)
                                 .id(menu)
                                 .open_memory(None)
                                 .at_position(at)

@@ -362,6 +362,7 @@ impl Session {
 
     /// Build the rows again from the list (`refresh_list`, a new day).
     pub(crate) fn rebuild_rows(&mut self) {
+        self.folder_opened();
         let rows = self.build_rows();
         self.take_rows(rows);
     }

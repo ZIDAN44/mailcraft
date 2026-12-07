@@ -79,6 +79,12 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   placeholder isn't a name (`access::every_text_box_says_what_it_is_for`). Its right-click menu
   is Cut, Copy, Paste and Select all (`keys::text_box_menu`), run as their keys; one with a fuller
   menu of its own (the message's text) says so with `keys::own_menu`.
+- Menus and drop-down lists are opened through `crate::menus` (`drop_down`, `right_click`,
+  `submenu`, a list's `show_choices`), which start their items from the side the text starts on;
+  egui's own calls leave them at the left in Arabic and Hebrew (`menus::tests::every_menu_is_mirrored`).
+- Up and Down in the message list stop on messages and on collapsed headings; on a heading no
+  message is selected, so nothing acts on one out of sight. Left and Right collapse and expand,
+  the other way round from right to left.
 - A checkbox whose words may wrap uses `checkbox_wrapped`: the box beside the first line. A
   password has an eye to show it (`password_field`); a date has its month to pick from
   (`date_field`).

@@ -127,7 +127,7 @@ fn from_row(ui: &mut Ui, t: &Tokens, c: &mailcraft_engine::Compose, accounts: &[
         let many = accounts.len() > 1;
         let b = label_button_menu(ui, t, "From", many, many);
         if many {
-            egui::Popup::menu(&b).show(|ui| {
+            crate::menus::drop_down(&b).show(|ui| {
                 // Through the engine: the signature follows the account
                 // (issue #11), and the address.
                 for (id, address, label) in accounts {

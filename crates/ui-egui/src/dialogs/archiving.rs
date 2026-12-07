@@ -3,6 +3,7 @@
 //! AutoArchive's (issue #180): its settings, a folder's own (in its Properties), and its
 //! question when it's due.
 
+use crate::menus::Choices as _;
 use mailcraft_engine::model::dates;
 use mailcraft_engine::{AgeUnit, ArchiveRule};
 
@@ -178,7 +179,7 @@ pub(super) fn rule_fields(ui: &mut Ui, r: &mut AgeForm, id: &str, acts: &mut Vec
         ui.add(egui::DragValue::new(&mut r.older_than).range(1..=999)).labelled_by(l.id);
         egui::ComboBox::from_id_salt(("archive-unit", id))
             .selected_text(unit(r.unit))
-            .show_ui(ui, |ui| {
+            .show_choices(ui, |ui| {
                 for u in AgeUnit::ALL {
                     ui.selectable_value(&mut r.unit, u, unit(u));
                 }
@@ -285,7 +286,7 @@ fn archive(ui: &mut Ui, f: &mut ArchiveForm, s: &Session, t: &Tokens, acts: &mut
     egui::ComboBox::from_id_salt("archive-folder")
         .width(ui.available_width())
         .selected_text(shown(f.folder.as_deref()))
-        .show_ui(ui, |ui| {
+        .show_choices(ui, |ui| {
             ui.selectable_value(&mut f.folder, None, tl!("All folders"));
             for x in &folders {
                 let indent = "   ".repeat(x.depth());

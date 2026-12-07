@@ -78,7 +78,7 @@ fn account_picker(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, b: &mu
             .width(width)
             .selected_text(current)
             .truncate()
-            .show_ui(ui, |ui| {
+            .show_choices(ui, |ui| {
                 for x in &s.accounts {
                     if ui.selectable_label(&x.config.id == id, account_label(x)).clicked() {
                         b.account = Some(x.config.id.clone());
@@ -195,7 +195,7 @@ fn other_addresses(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Act
             acts.push(Action::Dialog(Dialog::Address(crate::dialogs::AddressForm::new(id))));
         }
         if !others.is_empty() {
-            ui.menu_button(tl!("Edit"), |ui| {
+            crate::menus::submenu(ui, tl!("Edit"), |ui| {
                 for i in others {
                     if ui.button(i.email.as_str()).clicked() {
                         acts.push(Action::Dialog(Dialog::Address(crate::dialogs::AddressForm::of(id, i))));
@@ -203,7 +203,7 @@ fn other_addresses(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Act
                     }
                 }
             });
-            ui.menu_button(tl!("Remove"), |ui| {
+            crate::menus::submenu(ui, tl!("Remove"), |ui| {
                 for i in others {
                     if ui.button(i.email.as_str()).clicked() {
                         acts.push(Action::Run("account.removeAddress", json!({"account": id, "address": i.email})));
@@ -243,7 +243,7 @@ fn shared_mailboxes(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Ac
             acts.push(Action::Dialog(Dialog::AddSharedMailbox { account: id.clone(), address: String::new(), error: None }));
         }
         if !added.is_empty() {
-            ui.menu_button(tl!("Remove"), |ui| {
+            crate::menus::submenu(ui, tl!("Remove"), |ui| {
                 for m in added {
                     if ui.button(m).clicked() {
                         acts.push(Action::Run("account.removeSharedMailbox", json!({"account": id, "address": m})));
