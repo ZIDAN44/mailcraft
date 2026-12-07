@@ -565,6 +565,7 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
             // The computer's fonts, to write in (issue #166).
             mailcraft_ui_egui::mail_fonts::install(&cc.egui_ctx, std::sync::Arc::new(desktop::fonts::CatalogFonts::start()));
             let gpu = cc.wgpu_render_state.as_ref().map(|rs| rs.device.clone());
+            let lost = cc.wgpu_render_state.as_ref().map(graphics::LostWatch::new);
             if let Some(server) = &instance {
                 server.connect(&cc.egui_ctx);
             }
@@ -655,7 +656,7 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                 App {
                     app: app.shared(),
                     settings: state_path.map(desktop::state_writer::StateWriter::new),
-                    lost: gpu.as_ref().map(graphics::LostWatch::new),
+                    lost,
                     gpu,
                     frames: 0,
                     instance,

@@ -303,15 +303,18 @@ pub struct LostWatch {
 }
 
 impl LostWatch {
-    /// Watch `device`: wgpu says when it's lost.
-    pub fn new(device: &wgpu::Device) -> LostWatch {
+    /// Watch the device `state` draws with: wgpu says when it's lost. Through egui-wgpu, never
+    /// wgpu's own `set_device_lost_callback`: a device has one callback, and egui-wgpu's is how
+    /// it knows not to drop a closed window's surface then, which panics on Vulkan
+    /// (gfx-rs/wgpu#9277; a message's own window closes before MailCraft does).
+    pub fn new(state: &eframe::egui_wgpu::RenderState) -> LostWatch {
         let lost = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let told = std::sync::Arc::clone(&lost);
-        device.set_device_lost_callback(move |reason, message| {
+        state.set_device_lost_callback(move |reason, message| {
             log::error!("graphics: the GPU device was lost ({reason:?}): {message}");
             told.store(true, std::sync::atomic::Ordering::SeqCst);
         });
-        LostWatch { lost, device: device.clone() }
+        LostWatch { lost, device: state.device.clone() }
     }
 
     /// Whether the device is lost. It's asked first, without waiting, so a loss while MailCraft
@@ -409,28 +412,29 @@ mod tests {
         }
     }
 
-    /// A real device, destroyed as a driver reset takes it: the watch sees it lost, and asking
-    /// again is safe. Skipped on a machine with no adapter at all.
+    /// A real device, destroyed as a driver reset takes it: the watch sees it lost, asking again
+    /// is safe, and egui-wgpu is told too. Skipped on a machine with no adapter at all.
     #[test]
     fn a_lost_device_is_seen() {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let Ok(adapter) = wait(instance.request_adapter(&wgpu::RequestAdapterOptions::default())) else {
-            eprintln!("no graphics adapter here: skipped");
-            return;
+        let state = wait(eframe::egui_wgpu::RenderState::create(&Default::default(), &instance, None, Default::default()));
+        let state = match state {
+            Ok(state) => state,
+            Err(e) => {
+                eprintln!("no graphics device here: skipped ({e})");
+                return;
+            }
         };
-        let Ok((device, _queue)) = wait(adapter.request_device(&wgpu::DeviceDescriptor::default())) else {
-            eprintln!("the adapter gave no device: skipped");
-            return;
-        };
-        let watch = LostWatch::new(&device);
+        let watch = LostWatch::new(&state);
         assert!(!watch.lost(), "a working device isn't lost");
-        device.destroy();
+        state.device.destroy();
         let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
         while !watch.lost() {
             assert!(std::time::Instant::now() < end, "the loss was never seen");
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         assert!(watch.lost());
+        assert!(state.is_device_lost(), "egui-wgpu keeps a closed window's surface then");
     }
 
     fn found(list: &[(&str, DeviceType)]) -> Vec<Candidate> {
