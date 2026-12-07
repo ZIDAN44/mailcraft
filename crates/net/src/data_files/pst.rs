@@ -244,6 +244,10 @@ pub struct ImportOptions {
     /// How often a test's import writes its checkpoint (none: as the app's does).
     #[cfg(test)]
     pub(crate) checkpoint_every: Option<Duration>,
+    /// …and one each time it has read this many more items (0: none but those), wherever the
+    /// clock and the lanes are: where a cut lands from its last checkpoint is then always the same.
+    #[cfg(test)]
+    pub(crate) checkpoint_items: usize,
     /// The folder a test's import takes for the file's Sent Items, by its name.
     #[cfg(test)]
     pub(crate) sent_folder: Option<&'static str>,
