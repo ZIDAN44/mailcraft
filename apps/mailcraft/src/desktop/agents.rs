@@ -348,7 +348,15 @@ mod tests {
         // Crashed while listening: the connection file names a port no one listens on any more.
         c.start(&ctx);
         if let Some(l) = c.listening.take() {
+            let port = l.stop.port();
             l.stop.stop();
+            // On Linux a program another test starts holds a copy of the closed listener until it
+            // runs, and the port answers meanwhile.
+            let end = Instant::now() + Duration::from_secs(10);
+            while probe(port, PROBE_TIMEOUT) {
+                assert!(Instant::now() < end, "the port still answers");
+                std::thread::sleep(Duration::from_millis(5));
+            }
         }
         assert_eq!(left(&dir).len(), 3);
         let _ = Channel::new(Some(dir.clone()));
