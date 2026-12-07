@@ -204,6 +204,13 @@ impl Folder {
         }
     }
 
+    /// The folders it's inside (`A/B/C` → `A`, `A/B`), as the starts of its own path. Not the
+    /// account's root folder (issue #353): `INBOX.Sent` is beside the Inbox, not in it.
+    pub fn ancestors(&self) -> impl Iterator<Item = &str> {
+        let d = self.delimiter.unwrap_or('/');
+        self.path.char_indices().filter(move |&(i, c)| c == d && i >= self.root).filter_map(|(i, _)| self.path.get(..i))
+    }
+
     /// Its path below the account's root folder ([`Folder::root`]): `Projects.2026` of
     /// `INBOX.Projects.2026` when INBOX is the root; the whole path otherwise.
     pub fn tree_path(&self) -> &str {

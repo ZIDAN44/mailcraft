@@ -564,6 +564,9 @@ pub struct Session {
     importing: Imports,
     /// Send / Receive: each POP or IMAP account's sending and receiving, as it last went.
     pub send_receive: SendReceive,
+    /// The message in the reading pane to be scrolled (issue #414), for the window to do: which,
+    /// and how many steps of a few lines and how many pages down (up, when less than 0).
+    pub reading_scroll: Option<(MessageKey, i32, i32)>,
     /// The search indexes kept up in the background.
     indexing: searching::Indexing,
     /// Data files made smaller: how each is doing, and the compactions running.

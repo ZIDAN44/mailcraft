@@ -10,6 +10,7 @@ pub(crate) use files::OpenedFile;
 mod pictures;
 mod selecting;
 mod source;
+mod stepping;
 pub use selecting::Toward;
 #[cfg(test)]
 pub(crate) use source::source_lines;

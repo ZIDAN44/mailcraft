@@ -8,5 +8,6 @@ mod files;
 mod selecting;
 mod senders;
 mod source;
+mod stepping;
 mod text_first;
 mod windows;

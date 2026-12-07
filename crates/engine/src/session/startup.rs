@@ -138,6 +138,7 @@ impl Session {
             body: Default::default(),
             importing: Imports::default(),
             send_receive: SendReceive::default(),
+            reading_scroll: None,
             indexing: Default::default(),
             compaction: Compaction::default(),
             read_due: None,
