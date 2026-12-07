@@ -16,6 +16,7 @@ use crate::{Action, UiState, widgets};
 mod attachments;
 pub(crate) mod body;
 mod compose;
+mod folding;
 mod frame_lru;
 mod header;
 pub(crate) use header::subject_box_holds;
@@ -487,7 +488,8 @@ fn empty(ui: &mut Ui, t: &Tokens, msg: &str) {
 
 /// The messages of the open one's conversation, the oldest first: those in this list, and the
 /// user's own from Sent Items (`aside`, issue #148), dimmed with their folder's name and opened
-/// in a window of their own, as Outlook shows a conversation's messages from other folders.
+/// in a window of their own, as Outlook shows a conversation's messages from other folders. A long
+/// one folds its middle ([`folding`], issue #412).
 fn thread_list(
     s: &Session,
     t: &Tokens,
@@ -501,12 +503,39 @@ fn thread_list(
         if thread.is_empty() { s.summary(open).into_iter().collect() } else { thread.iter().filter_map(|k| s.summary(k)).collect() };
     let mut rows: Vec<(&Summary, bool)> = here.into_iter().map(|m| (m, false)).chain(aside.iter().map(|m| (&**m, true))).collect();
     rows.sort_by_key(|(m, _)| m.when());
+    let folded = folding::lines(ui, &rows, open);
     // A plain list under its caption, as the message's own parts are (it was a box of its own, a
     // fourth kind of container in the pane).
     egui::Frame::new().inner_margin(Margin::symmetric(0, 2)).show(ui, |ui| {
-        ui.label(RichText::new(tf!("{n} messages in this conversation", n = rows.len())).color(t.dim).small());
+        let caption = RichText::new(tf!("{n} messages in this conversation", n = rows.len())).color(t.dim).small();
+        if folded.unfolded {
+            // As high as the caption alone, so nothing moves as it unfolds.
+            ui.scope(|ui| {
+                ui.spacing_mut().interact_size.y = ui.text_style_height(&egui::TextStyle::Small);
+                crate::bidi::horizontal(ui, |ui| {
+                    ui.label(caption);
+                    if ui.link(RichText::new(tl!("Show fewer")).color(t.accent).small()).clicked() {
+                        folding::unfold(ui, false);
+                    }
+                });
+            });
+        } else {
+            ui.label(caption);
+        }
         ui.add_space(2.0);
-        for (m, sent) in rows {
+        for line in folded.lines {
+            let (m, sent) = match line {
+                folding::Line::More(n) => {
+                    if folding::more_row(ui, t, n).clicked() {
+                        folding::unfold(ui, true);
+                    }
+                    continue;
+                }
+                folding::Line::Message(i) => match rows.get(i) {
+                    Some(&row) => row,
+                    None => continue,
+                },
+            };
             let k = &m.key;
             let current = k == open;
             let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());

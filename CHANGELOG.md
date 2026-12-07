@@ -22,6 +22,7 @@ on GitHub.
 
 ### Changed
 
+- A long conversation's list, over the message in the reading pane, folds its middle: the first message and the last three show, with the one open and any unread, and **7 more** where the others are lists them all (**Show fewer** folds them again). Twenty replies filled the pane, with the message far below them (#412).
 - In the message list, **Left** collapses the group the message is in and **Right** expands it again (the other way round in Arabic and Hebrew), and **Up** and **Down** stop on a collapsed group's heading, as Outlook's do, where they went past it.
 - A data file is named in the folder pane, Favorites and the folder pickers without its file's extension, as Outlook names one: **Local Folders**, where it was *Local Folders.mailcraft* (an Outlook data file *Archive.pst*: **Archive**). **File › Info** still names its file.
 - In **All Inboxes**, each message says which account it came to, before its time (its address up to the @, or the whole address when two accounts' addresses start the same, a long one shortened in its middle), where each said "Inbox" (#106).
