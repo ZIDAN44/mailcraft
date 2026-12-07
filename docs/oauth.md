@@ -51,10 +51,11 @@ program from taking over the sign-in.
 
 Two kinds of account need more:
 
-- **Work and school accounts:** many organisations let people approve only apps from a
-  verified publisher. Their people see **Need admin approval** instead of the permissions. The
-  app registered above has no verified publisher until its owner verifies one through
-  Microsoft's partner programme. Until then, see
+- **Work and school accounts:** many organisations leave apps that read mail to an
+  administrator (Microsoft's default), or let people approve only apps from a verified
+  publisher. Their people see **Need admin approval** instead of the permissions. The app
+  registered above has no verified publisher until its owner verifies one through Microsoft's
+  partner programme, and that helps only with the second kind. See
   [Your organisation needs to approve MailCraft](#your-organisation-needs-to-approve-mailcraft).
 - **Personal accounts on another provider's address** (for example Gmail) have a hidden
   `outlook_…@outlook.com` mailbox, and SMTP refuses it with `535 5.7.3`. Make an Outlook.com
@@ -151,9 +152,10 @@ contacts.
 
 ## Your organisation needs to approve MailCraft
 
-A work or school account may show **Need admin approval** at Microsoft's sign-in: the
-organisation lets people approve only apps it trusts. MailCraft can't get past this. Ask your IT
-department for one of these:
+A work or school account may show **Need admin approval** at Microsoft's sign-in, even with the
+blue badge of a verified publisher beside MailCraft's name, as the released builds have. The
+organisation leaves apps that read mail to its administrator, which is Microsoft's default.
+MailCraft can't get past this. Ask your IT department for one of these:
 
 - **Approve MailCraft for everyone.** An administrator chooses **Have an admin account? Sign in
   with that account** on that page, and approves for the whole organisation. That approves what

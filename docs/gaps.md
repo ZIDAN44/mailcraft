@@ -241,12 +241,14 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 ### 18. Work and school accounts: Need admin approval
 
-- **Impact:** Where an organisation lets people approve only apps from a verified publisher,
-  **Sign in with Microsoft** stops at **Need admin approval**, and the account can't be added.
+- **Impact:** Where an organisation doesn't let its people approve apps that read mail, **Sign in
+  with Microsoft** stops at **Need admin approval**, and the account can't be added.
 - **Workaround:** An administrator approves MailCraft once for everyone, or the organisation
   gives its own app in its profile ([how](oauth.md#your-organisation-needs-to-approve-mailcraft)).
-- **Cause:** MailCraft's Microsoft app has no verified publisher. That takes a publisher verified
-  in Microsoft's partner programme.
+- **Cause:** The organisation's own setting. Microsoft's default leaves apps that read mail to an
+  administrator, but for a few mail apps it names, and MailCraft isn't one. MailCraft's Microsoft
+  app has a verified publisher, which is enough only where the organisation lets people approve
+  such apps for mail.
 
 ### 19. Starting at sign-in: a portable copy, Flatpak and Snap, a Mac's Login Items
 
