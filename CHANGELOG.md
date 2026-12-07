@@ -30,6 +30,7 @@ on GitHub.
 
 ### Fixed
 
+- On a Mac with macOS 26 or later, Chinese shows again, in names, subjects and messages, where it was blank space: Apple now keeps PingFang's letters in a format MailCraft can't draw, so another of the Mac's fonts is used (#411).
 - On an IMAP server without UIDPLUS, the earlier copies of a draft are removed from Drafts, where each save left one marked deleted, crossed out in other mail programs. Where another program keeps mail marked deleted in Drafts, they go when the draft is sent or deleted, so that mail is left alone while you write.
 - A MailCraft data folder that was moved keeps the `.mailcraft` copies beside the Outlook data files opened in it: the next time MailCraft starts there, each copy says where the folder is now. They looked free to any other data folder.
 - In Arabic and Hebrew, the items of every menu and drop-down list start from the right, where only those that open a submenu did, and so do the File pages: their titles, search box and cards were at the left.

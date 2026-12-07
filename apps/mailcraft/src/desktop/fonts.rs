@@ -84,7 +84,14 @@ pub(crate) fn first_readable(candidates: impl IntoIterator<Item = (std::path::Pa
 /// version, which the test below holds). A file it can't read stops egui, and MailCraft with it;
 /// one damaged on the disk is left out instead.
 fn readable(bytes: &[u8], index: u32) -> bool {
+    use skrifa::MetadataProvider;
     let Ok(font) = skrifa::FontRef::from_index(bytes, index) else { return false };
+    // With outlines egui draws: the PingFang of macOS 26 and later has its letters only in
+    // Apple's own `hvgl` table, so every Chinese character was found in it and drawn as blank
+    // space (issue #411).
+    if font.outline_glyphs().format().is_none() {
+        return false;
+    }
     // And every table it lists is in the file: skrifa reads them only as they're used, so a
     // file cut short was taken, and its letters drew as nothing.
     font.table_directory.table_records().iter().all(|r| font.table_data(r.tag()).is_some())
@@ -172,6 +179,35 @@ mod tests {
         let (bytes, index) = first_readable(candidates).expect("the good one");
         assert_eq!((bytes.as_slice(), index), (good.as_slice(), 0), "face 1 isn't in it either");
         assert!(first_readable([(dir.join("empty.ttf"), 0)]).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Issue #411: a font whose letters are only in Apple's `hvgl` table (the PingFang of macOS 26
+    /// and later) says it has every Chinese character, and egui draws each as blank space. It's
+    /// passed over for the next one. Made here by renaming the table of outlines.
+    #[test]
+    fn a_font_with_no_outlines_egui_draws_is_passed_over() {
+        use skrifa::MetadataProvider;
+        use skrifa::raw::types::Tag;
+        let (good, a) = with_a_bitmap();
+        let font = skrifa::FontRef::new(&good).unwrap();
+        let renamed = |t: Tag| if [b"glyf", b"CFF ", b"CFF2"].iter().any(|o| t == Tag::new(o)) { Tag::new(b"hvgl") } else { t };
+        let tables: Vec<(Tag, u32, &[u8])> = font
+            .table_directory
+            .table_records()
+            .iter()
+            .filter_map(|r| Some((renamed(r.tag()), r.checksum(), font.table_data(r.tag())?.as_bytes())))
+            .collect();
+        let blank = sfnt(font.table_directory.sfnt_version(), &tables).unwrap();
+        assert_eq!(skrifa::FontRef::new(&blank).unwrap().charmap().map('a'), Some(a), "it says it has the letter");
+        assert!(!readable(&blank, 0));
+        let dir = std::env::temp_dir().join(format!("mailcraft-blank-font-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (first, second) = (dir.join("PingFangUI.ttf"), dir.join("next.ttf"));
+        std::fs::write(&first, &blank).unwrap();
+        std::fs::write(&second, &good).unwrap();
+        let (bytes, _) = first_readable([(first, 0), (second, 0)]).expect("the next one");
+        assert!(bytes == good);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

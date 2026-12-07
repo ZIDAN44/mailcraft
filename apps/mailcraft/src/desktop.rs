@@ -469,26 +469,20 @@ fn windows_fonts_dir_in(windir: Option<std::ffi::OsString>) -> PathBuf {
     windir.map(PathBuf::from).filter(|d| d.is_absolute()).unwrap_or_else(|| PathBuf::from("C:\\Windows")).join("Fonts")
 }
 
-/// Where macOS 26 keeps PingFang, out of `/System/Library/Fonts`, where it was before: its first
-/// face is the Simplified Chinese one.
-const MACOS_PINGFANG_UI: &str = "/System/Library/PrivateFrameworks/FontServices.framework/Resources/Reserved/PingFangUI.ttc";
-
 /// The Mac's fonts for Chinese, Japanese or Korean (`lang`), first preferred: the language's own,
-/// then any that has the characters at all. PingFang moved in macOS 26 (PdfCraft found it): where
-/// `PingFang.ttc` is gone, Chinese came out in a Japanese or Korean font. For Traditional Chinese,
-/// STHeiti comes before the moved PingFang's first face, which is Simplified.
+/// then any that has the characters at all. macOS 26 has no `PingFang.ttc`, and the PingFang it
+/// keeps elsewhere (`PingFangUI.ttc`, 61 MB) isn't here: its letters are only in Apple's `hvgl`
+/// table, which egui draws as blank space (issue #411).
 fn macos_cjk_fonts(lang: &str) -> Vec<PathBuf> {
     let own: &[&str] = match lang {
-        "ja" => &["ヒラギノ角ゴシック W3.ttc", "Hiragino Sans GB.ttc"],
+        "ja" => &["ヒラギノ角ゴシック W3.ttc"],
         "ko" => &["AppleSDGothicNeo.ttc"],
-        "zh-hant" => &["PingFang.ttc", "STHeiti Light.ttc", "STHeiti Medium.ttc", MACOS_PINGFANG_UI],
-        _ => &["PingFang.ttc", MACOS_PINGFANG_UI, "Hiragino Sans GB.ttc"],
+        "zh-hant" => &["PingFang.ttc", "STHeiti Light.ttc", "STHeiti Medium.ttc"],
+        _ => &["PingFang.ttc"],
     };
-    let fonts = Path::new("/System/Library/Fonts");
     let mut list: Vec<PathBuf> = Vec::new();
-    for f in own.iter().chain(&["PingFang.ttc", MACOS_PINGFANG_UI, "AppleSDGothicNeo.ttc"]) {
-        // An absolute path is taken as it is.
-        let path = fonts.join(f);
+    for f in own.iter().chain(&["Hiragino Sans GB.ttc", "PingFang.ttc", "AppleSDGothicNeo.ttc"]) {
+        let path = Path::new("/System/Library/Fonts").join(f);
         if !list.contains(&path) {
             list.push(path);
         }
@@ -580,26 +574,22 @@ fn office_file(src: &str) -> Option<PathBuf> {
 mod tests {
     use super::*;
 
-    /// Chinese on macOS 26, where PingFang is in another folder, comes in PingFang still, never in
-    /// a Japanese or Korean font first; Traditional Chinese in STHeiti before the moved PingFang,
-    /// whose first face is Simplified. Each font is looked for once.
+    /// Chinese on macOS 26, which has no `PingFang.ttc`, comes in another Chinese font, never in a
+    /// Japanese or Korean one first, nor in the PingFang egui can't draw (issue #411). Each font
+    /// is looked for once.
     #[test]
-    fn the_macs_chinese_font_is_found_where_macos_26_keeps_it() {
-        let at = |list: &[PathBuf], name: &str| list.iter().position(|p| p.ends_with(name));
-        let moved = PathBuf::from(MACOS_PINGFANG_UI);
-        let simplified = macos_cjk_fonts("zh-hans");
-        assert_eq!(simplified[0], Path::new("/System/Library/Fonts/PingFang.ttc"));
-        assert_eq!(simplified[1], moved);
-        assert!(at(&simplified, "Hiragino Sans GB.ttc") > Some(1) && at(&simplified, "AppleSDGothicNeo.ttc") > Some(1));
-        let traditional = macos_cjk_fonts("zh-hant");
-        assert!(at(&traditional, "STHeiti Medium.ttc") < traditional.iter().position(|p| *p == moved));
-        assert!(traditional.iter().position(|p| *p == moved) < at(&traditional, "AppleSDGothicNeo.ttc"));
+    fn the_macs_chinese_font_is_one_that_draws() {
+        let names = |lang: &str| -> Vec<String> {
+            macos_cjk_fonts(lang).iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect()
+        };
+        assert_eq!(names("zh-hans"), ["PingFang.ttc", "Hiragino Sans GB.ttc", "AppleSDGothicNeo.ttc"]);
+        assert_eq!(names("zh-hant")[..3], ["PingFang.ttc", "STHeiti Light.ttc", "STHeiti Medium.ttc"]);
+        assert_eq!(names("ko")[0], "AppleSDGothicNeo.ttc");
         for lang in ["ja", "ko", "zh-hans", "zh-hant"] {
-            let list = macos_cjk_fonts(lang);
-            assert!(list.contains(&moved), "{lang}");
-            assert!(list.iter().enumerate().all(|(i, p)| !list[..i].contains(p)), "{lang}: {list:?}");
+            let list = names(lang);
+            assert!(!list.iter().any(|n| n == "PingFangUI.ttc"), "{lang}: {list:?}");
+            assert!(list.iter().enumerate().all(|(i, n)| !list[..i].contains(n)), "{lang}: {list:?}");
         }
-        assert_eq!(macos_cjk_fonts("ko")[0], Path::new("/System/Library/Fonts/AppleSDGothicNeo.ttc"));
     }
 
     /// A thread the system won't start (here a stack no system gives) is said, not a panic on
