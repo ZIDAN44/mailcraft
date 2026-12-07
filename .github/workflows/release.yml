@@ -37,7 +37,7 @@ env:
   CARGO_INCREMENTAL: 0
   RUST_BACKTRACE: 1
   # storytold/craft-fonts, pinned (keep the same commit in ci.yml, freebsd.yml and release-artcraft.yml).
-  CRAFT_FONTS_REF: b076417b5880bd4154bd22f00695b1d28c6bea83
+  CRAFT_FONTS_REF: 16bbfc3d451fad51971ca3f2a28c1e69e279b67c
   # Unsigned on purpose: the packaging scripts note it rather than warn.
   UNSIGNED_BUILD: "1"
   # These builds update themselves (apps/mailcraft/src/self_update.rs): a test build to the next

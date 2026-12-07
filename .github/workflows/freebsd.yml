@@ -36,7 +36,7 @@ jobs:
     with:
       # The same craft-fonts commit as release.yml, release-artcraft.yml and ci.yml, so this builds and
       # tests with the fonts that ship.
-      craft-fonts-ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+      craft-fonts-ref: 16bbfc3d451fad51971ca3f2a28c1e69e279b67c
       # A build that dropped those fonts fails here, as it would in release.yml.
       require-craft-fonts: true
       # packaging/freebsd/package.sh run and its archive read back, as release.yml packages it, so

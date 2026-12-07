@@ -41,6 +41,7 @@ on GitHub.
 - On a Mac, a mouse with smooth scrolling in its own software (Logitech Options+) scrolls without lagging behind, and a free-spinning wheel goes a page at most at a time. No Caps Lock sign shows over the window while you aren't typing in a box.
 - On Linux, when the graphics driver is reset while a message is open in its own window, MailCraft keeps what you were writing and closes as it should, where closing that window could crash it.
 - On Windows, with one monitor above another, the lower one's maximized window reaches the top of its screen again where the upper one's taskbar hides itself, and at very high scaling (about 400% and up) a maximized window on Windows 10 stays clear of the taskbar.
+- Mail in Bengali, Gujarati, Kannada, Lao, Malayalam, Odia, Punjabi (Gurmukhi), Tamil and Telugu shows its letters on a computer with no font for them, where it showed boxes (the desktop app, about 4.5 MB bigger for it).
 
 ## 0.45.0 - 2026-12-05
 
