@@ -57,12 +57,16 @@ A mail client that crashes loses drafts and trust. **This outranks feature work.
 - **No panics in non-test code:** no `unwrap()`, `expect()`, `panic!`, `unreachable!`, `todo!`,
   `unimplemented!`; no `unsafe` (`unsafe_code = "forbid"`). Crate roots carry the `#![deny(clippy::…)]`
   line; new crates start with it.
-- **The one `unsafe` exception** (signed off by the owner, as PhotoCraft's tablet crate):
+- **The one exception for `unsafe` code** (signed off by the owner, as PhotoCraft's tablet crate):
   `crates/keys`, where the Windows CNG and macOS Security calls that have no safe wrapper live.
   The crate sets `unsafe_code = "deny"`; only `src/windows/cng.rs` and `src/macos/sec.rs` allow it,
   every block has a `SAFETY:` comment, and both are tested against the real system (the Windows
   one in CI on Windows). Use a maintained safe wrapper first (`rustls-cng`, `security-framework`);
   don't add `unsafe` anywhere else.
+- **The DLL Word and Excel load** (`crates/mapi`, #409) has no `unsafe` block, only the two
+  `#[unsafe(no_mangle)]` names Windows finds its functions by (signed off by the owner; the crate
+  sets `unsafe_code = "deny"`). It runs inside someone else's program: that program's memory is
+  copied through `ReadProcessMemory`, never read through a pointer, and it starts no threads.
 - **Errors are `Result`** (`CmdError`, `NetError`, `StoreError`) through `?`.
 - **Everything from the network or disk is hostile:** IMAP responses (line and literal sizes are
   capped in `net/src/protocols/imap.rs`), SMTP replies (`net/src/protocols/smtp/wire.rs`), message sources, attachment pictures (decode limits in
@@ -136,6 +140,7 @@ A mail client that crashes loses drafts and trust. **This outranks feature work.
 | Layer | Crate | Job |
 |---|---|---|
 | L0 | `model` | data model, jobs/events, threading, search, dates (pure, wasm) |
+| L0 | `mapi` | the DLL other Windows programs load to send a file with MailCraft (Simple MAPI; native only, on its own) |
 | L1 | `mime`, `store`, `pst`, `print`, `smime`, `pgp` | MIME parse/build; the cache (on disk, or in memory for the browser); Outlook data files; PDF export; S/MIME; OpenPGP |
 | L2 | `jmap`, `keys` | the JMAP transport, async over any HTTP client (portable, wasm); keys on smart cards, in the macOS Keychain and the Windows certificate store (native only) |
 | L3 | `net` | IMAP client + sync, SMTP, JMAP push, Microsoft Graph, CalDAV/CardDAV, ManageSieve, `.pst` import, HTTP/DNS/OAuth, worker pool (native only) |

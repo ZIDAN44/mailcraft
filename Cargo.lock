@@ -4383,6 +4383,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mailcraft-mapi"
+version = "0.46.0"
+dependencies = [
+ "windows-registry 0.101.0",
+ "winresource",
+ "winsafe",
+]
+
+[[package]]
 name = "mailcraft-mime"
 version = "0.46.0"
 dependencies = [

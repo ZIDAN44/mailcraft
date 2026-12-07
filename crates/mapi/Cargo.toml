@@ -1,0 +1,34 @@
+[package]
+name = "mailcraft-mapi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The DLL Word, Excel and other Windows programs load to send a file with MailCraft (Simple MAPI)"
+
+[lib]
+crate-type = ["cdylib"]
+
+# The workspace's lints, but `unsafe` denied rather than forbidden: Rust counts a function's
+# exported name (`no_mangle`) as unsafe, and Windows finds the two functions here by name. Only
+# those two lines in `src/lib.rs` allow it; there is no `unsafe` block (signed off by the owner,
+# AGENTS.md).
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+dbg_macro = "warn"
+ignore_without_reason = "warn"
+todo = "warn"
+too_many_arguments = "allow"
+type_complexity = "allow"
+
+# Safe wrappers (MIT), as the app has them: winsafe to have Windows copy the caller's memory,
+# windows-registry to find MailCraft.
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.101"
+winsafe = { version = "0.0.29", default-features = false, features = ["kernel"] }
+
+[build-dependencies]
+winresource = "0.1"

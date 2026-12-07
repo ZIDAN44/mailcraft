@@ -27,6 +27,7 @@ In the browser (`apps/mailcraft-web`), the same `ui-egui` and engine run over JM
 | Layer | Crate | Depends on | Job |
 |---|---|---|---|
 | L0 | `mailcraft-model` | — | Pure data and algorithms. `Job` and `Event` live here, so `net` and `engine` agree without depending on each other |
+| L0 | `mailcraft-mapi` | — | The DLL Word, Excel and other Windows programs load to send a file with MailCraft (Simple MAPI): starts `mailcraft --attach` with the message; native only |
 | L1 | `mailcraft-mime` | model | Parse and build MIME (`mail-parser`, `mail-builder`); turn HTML into text (`html2text`, `html5ever`) |
 | L1 | `mailcraft-store` | model | The local cache: one redb data file per account, or plain files plus JSON; atomic writes; the search index |
 | L1 | `mailcraft-print` | — | Messages as PDF pages, laid out as they're read (tables, backgrounds, pictures, links), with an embedded TrueType font |
@@ -41,7 +42,7 @@ In the browser (`apps/mailcraft-web`), the same `ui-egui` and engine run over JM
 
 - `cargo xtask layers` enforces this table: `egui` appears only in L6, and network crates only in
   `net`.
-- `cargo xtask wasm` builds every crate except `net` and `keys`, plus the web app, for `wasm32`.
+- `cargo xtask wasm` builds every crate except `net`, `keys` and `mapi`, plus the web app, for `wasm32`.
 - `jmap`'s `Http` trait is served by `net`'s HTTP client on the desktop and by `fetch` in the
   browser.
 - `net` covers IMAP, POP3, SMTP, JMAP push, Microsoft Graph, EWS with NTLM (Windows sign-in over
@@ -52,8 +53,8 @@ In the browser (`apps/mailcraft-web`), the same `ui-egui` and engine run over JM
   certificate, in the handshake, for every protocol. SMTP used `lettre` until 0.43: its strict
   reading of replies (#309) couldn't be fixed from outside it, and it checked certificates only
   after its own handshake.
-- `keys` is the one crate with `unsafe`. The crate denies it, and only `windows/cng.rs` and
-  `macos/sec.rs` allow it.
+- `keys` is the one crate with `unsafe` code. The crate denies it, and only `windows/cng.rs` and
+  `macos/sec.rs` allow it. `mapi` has only its two exported names marked so, and no `unsafe` block.
 - `.pst` files (Outlook data files) go through MailCraft's own crate, `pst`, written from
   Microsoft's published [MS-PST](https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-pst/)
   specification. It reads both formats (Unicode and the older ANSI), adds to files and makes new

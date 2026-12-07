@@ -419,8 +419,9 @@ pub fn scratch_dir(_name: &str) -> Option<PathBuf> {
 }
 
 /// The [`scratch_dir`]s MailCraft puts mail in: attachments opened with other apps, the pictures
-/// and video frames made of them, and messages printed (the PDF the viewer prints from).
-pub const SCRATCH: [&str; 4] = ["open", "thumbs", "frames", "print"];
+/// and video frames made of them, and messages printed (the PDF the viewer prints from). `send`:
+/// the files Word, Excel and other Windows programs hand over to send (`crates/mapi`).
+pub const SCRATCH: [&str; 5] = ["open", "thumbs", "frames", "print", "send"];
 
 /// As MailCraft closes, a file handed to another app this long ago or less stays (issue #336):
 /// that app may not have opened it yet. MailCraft hands a file over and goes on (Windows' shell,
