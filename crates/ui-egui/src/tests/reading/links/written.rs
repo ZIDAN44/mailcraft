@@ -188,3 +188,30 @@ fn a_mail_address_written_out_starts_a_message() {
         assert!(pages(&opens).is_empty(), "no web page");
     }
 }
+
+/// A link in text the sender set in black, or in white on a dark box, is in the colour of links
+/// and can be read there (it looked like the words beside it).
+#[test]
+fn a_link_in_coloured_text_looks_like_a_link() {
+    let link = "<a href=\"https://studio.example/x\">the plan</a>";
+    let cases = [
+        (format!("<p style=\"color:#000\">See {link} today</p>"), [255, 255, 255]),
+        (format!("<table bgcolor=\"#203050\"><tr><td style=\"color:#fff\">See {link} today</td></tr></table>"), [0x20, 0x30, 0x50]),
+    ];
+    for (i, (body, page)) in cases.iter().enumerate() {
+        let (mut a, ctx, _) = opened(&format!("link-color-{i}"), "html", body);
+        a.ui.dark = Some(false);
+        frame(&ctx, &mut a, vec![]);
+        let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
+        let color = |what: &str| {
+            let found = out.shapes.iter().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text().trim() == what => t.galley.job.sections.first().map(|s| s.format.color),
+                _ => None,
+            });
+            found.unwrap_or_else(|| panic!("{what} isn't drawn"))
+        };
+        let c = color("the plan");
+        assert_ne!(c, color("today"), "{body}");
+        assert!(crate::theme::contrast([c.r(), c.g(), c.b()], *page) >= 3.0, "{c:?} in {body}");
+    }
+}

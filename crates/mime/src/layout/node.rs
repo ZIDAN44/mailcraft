@@ -486,9 +486,17 @@ impl Node {
         (crate::markup::safe_scheme(href) && !href.contains(['"', '<', '>'])).then(|| href.to_string())
     }
 
-    /// A link around boxes as a box: what it holds, its look kept, without the link.
+    /// A link around boxes as a box: what it holds, its look kept (its words in the colour of
+    /// links, with none of its own), without the link.
     pub(super) fn unlinked(&self) -> Node {
-        let attrs = self.attrs.iter().filter(|(k, _)| k != "href").cloned().collect();
+        use crate::html::link_color::{MARK_STYLE, sets_color};
+        let style = self.attr("style").unwrap_or("");
+        let mut attrs: Vec<(String, String)> = self.attrs.iter().filter(|(k, _)| k != "href").cloned().collect();
+        if !sets_color(style) {
+            let style = format!("{MARK_STYLE};{style}");
+            attrs.retain(|(k, _)| k != "style");
+            attrs.push(("style".into(), style));
+        }
         Node { tag: "div".into(), attrs, kids: self.kids.iter().map(copy).collect(), styles: Default::default() }
     }
 

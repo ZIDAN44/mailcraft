@@ -257,6 +257,13 @@ pub(crate) fn span_font(sp: &mime::Span) -> egui::FontId {
     }
 }
 
+/// A span's colour and highlight on `page`. A link with no colour of its own is in the accent,
+/// made to read where it's on a coloured box, as a message's colours are.
+fn span_colors(sp: &mime::Span, page: [u8; 3], t: &Tokens) -> (Color32, Option<Color32>) {
+    let link = sp.link.as_ref().map(|_| [t.accent.r(), t.accent.g(), t.accent.b()]);
+    theme::mail_colors_on(sp.color.or(link), sp.background, page, t, if link.is_some() { t.accent } else { t.text })
+}
+
 /// How much smaller raised and lowered text is drawn.
 const SCRIPT_SIZE: f32 = 0.72;
 
@@ -304,14 +311,14 @@ impl Body<'_> {
             // In a message file opened to be looked at, what's written beside a link that lies is
             // where it goes, for the reader to see (cut short, when it's long): never a link too.
             let says_where = opened_file && line.iter().any(|sp| sp.link.is_some());
-            let linked = if says_where { None } else { written::linked(line, t.accent) };
+            let linked = if says_where { None } else { written::linked(line) };
             let line = linked.as_deref().unwrap_or(line);
             // A line with right-to-left text is laid out whole, egui putting it in order.
             if line.iter().any(|sp| crate::bidi::has_rtl(&sp.text)) && line.iter().all(|sp| sp.image.is_none()) {
                 let mut job = egui::text::LayoutJob::default();
                 let mut links = Vec::new();
                 for sp in line {
-                    let (fg, bg) = theme::mail_colors_on(sp.color, sp.background, page, &t, if sp.link.is_some() { t.accent } else { t.text });
+                    let (fg, bg) = span_colors(sp, page, &t);
                     let format = egui::TextFormat {
                         font_id: span_font(sp),
                         color: fg,
@@ -417,7 +424,7 @@ impl Body<'_> {
         if sp.strike {
             rt = rt.strikethrough();
         }
-        let (fg, bg) = theme::mail_colors_on(sp.color, sp.background, page, &t, if sp.link.is_some() { t.accent } else { t.text });
+        let (fg, bg) = span_colors(sp, page, &t);
         if let Some(bg) = bg {
             rt = rt.background_color(bg);
         }

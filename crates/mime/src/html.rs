@@ -9,6 +9,7 @@ mod entities;
 pub(crate) mod fonts;
 mod footers;
 mod lines;
+pub(crate) mod link_color;
 pub(crate) mod marks;
 mod outlook;
 mod page;
@@ -342,8 +343,9 @@ pub(crate) fn html_to_rich_within(html: &str, max: usize, hidden: bool, faces: &
     // Wide enough that paragraphs stay one line each (the UI wraps them to the pane).
     let marked = close_css_rules(&mark_pictures(&mark_scripts(&mark_headings(&no_page_background(&footers_last(html))))));
     // The message's own CSS is read for colours and hidden parts (`display: none`), nothing else.
-    let result =
-        std::panic::catch_unwind(|| with_hidden(|| html2text::config::rich().use_doc_css(), hidden).lines_from_read(marked.as_bytes(), 2000));
+    // The rule is MailCraft's own and is read; were it not, links would have their text's colour.
+    let rich = || html2text::config::rich().add_agent_css(link_color::RULE).unwrap_or_else(|_| html2text::config::rich()).use_doc_css();
+    let result = std::panic::catch_unwind(|| with_hidden(rich, hidden).lines_from_read(marked.as_bytes(), 2000));
     let Ok(Ok(lines)) = result else { return Vec::new() };
     let mut out: RichText = Vec::new();
     let mut blank = 0;

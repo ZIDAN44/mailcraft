@@ -39,7 +39,7 @@ pub(super) fn line_spans(line: &html2text::render::TaggedLine<Vec<html2text::ren
                 A::Code | A::Preformat(_) => sp.code = true,
                 A::Link(l) => sp.link = Some(l.clone()),
                 A::Image(src) => sp.image = Some(src.clone()),
-                A::Colour(c) => sp.color = Some([c.r, c.g, c.b]),
+                A::Colour(c) => sp.color = Some([c.r, c.g, c.b]).filter(|c| *c != link_color::MARK),
                 A::BgColour(c) => sp.background = Some([c.r, c.g, c.b]),
                 _ => {}
             }

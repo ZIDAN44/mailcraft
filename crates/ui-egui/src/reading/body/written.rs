@@ -24,11 +24,10 @@ pub(in crate::reading) fn opens(r: egui::Response, link: &str, clean: bool, acts
     }
 }
 
-/// A formatted line with the addresses written out in it as links in `accent`
-/// (the message's own colour would hide them; on a coloured box it's made to read, as a message's
-/// colours are); `None` when it has none. The line is read whole, as an address may be in two runs (a word of
-/// it in bold, or marked by a search).
-pub(super) fn linked(line: &[mime::Span], accent: Color32) -> Option<Vec<mime::Span>> {
+/// A formatted line with the addresses written out in it as links, in the colour of
+/// links; `None` when it has none. The line is read whole, as an address may be in two runs (a
+/// word of it in bold, or marked by a search).
+pub(super) fn linked(line: &[mime::Span]) -> Option<Vec<mime::Span>> {
     let free = |sp: &mime::Span| sp.link.is_none() && sp.image.is_none();
     let text: std::borrow::Cow<'_, str> = match line {
         [one] if free(one) => one.text.as_str().into(),
@@ -51,7 +50,7 @@ pub(super) fn linked(line: &[mime::Span], accent: Color32) -> Option<Vec<mime::S
         at = end;
         let mut push = |from: usize, to: usize, url: Option<&str>| {
             let Some(piece) = sp.text.get(from - start..to - start).filter(|p| !p.is_empty()) else { return };
-            let color = if url.is_some() { Some([accent.r(), accent.g(), accent.b()]) } else { sp.color };
+            let color = sp.color.filter(|_| url.is_none());
             out.push(mime::Span { text: piece.to_string(), link: url.map(str::to_string), color, ..sp.clone() });
         };
         let mut done = start;

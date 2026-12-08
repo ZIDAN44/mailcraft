@@ -208,9 +208,10 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
         if pending.chars().any(|c| !c.is_whitespace()) || pending.contains("<img") {
             // With the sizes the text was marked with as it was written ([`super::ready`]).
             let rich = |html: &str| crate::html::html_to_rich_within(html, crate::HTML_MAX, false, &ctx.faces.borrow());
+            let marked = crate::html::link_color::mark_links(pending);
             let rich = match &ctx.color {
-                Some(c) => rich(&format!("{}<div style=\"color:{c}\">{}</div>", ctx.css, pending)),
-                None => rich(&format!("{}{}", ctx.css, pending)),
+                Some(c) => rich(&format!("{}<div style=\"color:{c}\">{marked}</div>", ctx.css)),
+                None => rich(&format!("{}{marked}", ctx.css)),
             };
             if !rich.is_empty() {
                 out.push(Block::Text(rich));

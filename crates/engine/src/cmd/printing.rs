@@ -28,6 +28,8 @@ const PICTURES_BYTES: usize = 64 << 20;
 /// Tables nested deeper than this are printed without their boxes.
 const MAX_DEPTH: usize = 24;
 const LINK: [u8; 3] = [0x0B, 0x57, 0xD0];
+/// A link's colour on a dark box.
+const LIGHT_LINK: [u8; 3] = [0xD3, 0xE3, 0xFD];
 /// Typefaces looked for, at most (the text in others prints in the usual font).
 const MAX_TYPEFACES: usize = 8;
 
@@ -68,9 +70,9 @@ impl Session {
         };
         // A formatted message: its layout, or (one with no columns) its lines.
         let blocks = if !m.layout.is_empty() {
-            printing.blocks(&m.layout, 0, false)
+            printing.blocks(&m.layout, 0, None)
         } else if !m.rich.is_empty() {
-            vec![print::Block::Text(printing.runs(&m.rich, false))]
+            vec![print::Block::Text(printing.runs(&m.rich, None))]
         } else {
             Vec::new()
         };
@@ -200,9 +202,9 @@ impl Printing<'_> {
 
     /// A formatted message's lines as the PDF prints them (issue #72: it printed the plain
     /// text, its formatting gone). A picture that can't be shown is its description.
-    /// `on_background`: they're in a box with a background of its own, which is printed, so a
-    /// light colour written on it is kept.
-    fn runs(&mut self, rich: &mailcraft_mime::RichText, on_background: bool) -> Vec<Vec<print::Run>> {
+    /// `behind`: the background of the box they're in, which is printed, so a light colour
+    /// written on it is kept.
+    fn runs(&mut self, rich: &mailcraft_mime::RichText, behind: Option<[u8; 3]>) -> Vec<Vec<print::Run>> {
         let mut out = Vec::with_capacity(rich.len());
         for line in rich {
             let mut runs = Vec::with_capacity(line.len());
@@ -223,9 +225,9 @@ impl Printing<'_> {
                     underline: s.link.is_some(),
                     strike: s.strike,
                     size: heading.or(s.size.map(|px| f32::from(px) * PT)),
-                    color: s.color.or(s.link.as_ref().map(|_| LINK)),
+                    color: s.color.or(s.link.as_ref().map(|_| link_on(s.background.or(behind)))),
                     background: s.background,
-                    on_background,
+                    on_background: behind.is_some(),
                     link: s.link.clone(),
                     picture: None,
                     font: s.font.clone().filter(|_| !s.code),
@@ -269,16 +271,16 @@ impl Printing<'_> {
         out
     }
 
-    fn blocks(&mut self, blocks: &[layout::Block], depth: usize, on_background: bool) -> Vec<print::Block> {
+    fn blocks(&mut self, blocks: &[layout::Block], depth: usize, behind: Option<[u8; 3]>) -> Vec<print::Block> {
         let mut out = Vec::with_capacity(blocks.len());
         for b in blocks {
             match b {
-                layout::Block::Text(lines) => out.push(print::Block::Text(self.runs(lines, on_background))),
-                layout::Block::Table(t) if depth < MAX_DEPTH => out.push(print::Block::Table(self.table(t, depth, on_background))),
+                layout::Block::Text(lines) => out.push(print::Block::Text(self.runs(lines, behind))),
+                layout::Block::Table(t) if depth < MAX_DEPTH => out.push(print::Block::Table(self.table(t, depth, behind))),
                 // Too deep to box: what it says, one cell after another, on the paper.
                 layout::Block::Table(t) => {
                     for cell in t.rows.iter().flatten() {
-                        out.extend(self.blocks(&cell.blocks, depth, false));
+                        out.extend(self.blocks(&cell.blocks, depth, None));
                     }
                 }
             }
@@ -286,9 +288,9 @@ impl Printing<'_> {
         out
     }
 
-    fn table(&mut self, t: &layout::Table, depth: usize, on_background: bool) -> print::Table {
+    fn table(&mut self, t: &layout::Table, depth: usize, behind: Option<[u8; 3]>) -> print::Table {
         let pt = |px: u16| f32::from(px) * PT;
-        let on = on_background || t.background.is_some();
+        let on = t.background.or(behind);
         print::Table {
             rows: t.rows.iter().map(|row| row.iter().map(|c| self.cell(c, depth, on)).collect()).collect(),
             width: t.width.map(width),
@@ -302,9 +304,9 @@ impl Printing<'_> {
         }
     }
 
-    fn cell(&mut self, c: &layout::Cell, depth: usize, on_background: bool) -> print::Cell {
+    fn cell(&mut self, c: &layout::Cell, depth: usize, behind: Option<[u8; 3]>) -> print::Cell {
         let pt = |px: u16| f32::from(px) * PT;
-        let on = on_background || c.background.is_some();
+        let on = c.background.or(behind);
         let mut blocks = self.blocks(&c.blocks, depth + 1, on);
         // What's placed over it goes under it: the page has one layer.
         for over in &c.overlays {
@@ -327,6 +329,17 @@ impl Printing<'_> {
             borders: c.borders.map(|b| b.map(line)),
         }
     }
+}
+
+/// The colour of a link with none of its own, on what's `behind` it: the one that reads.
+fn link_on(behind: Option<[u8; 3]>) -> [u8; 3] {
+    // How bright a colour looks, 0 to 1 (as WCAG weighs it, with its curve squared).
+    let light = |c: [u8; 3]| {
+        let [r, g, b] = c.map(|v| (f32::from(v) / 255.0).powi(2));
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    };
+    let contrast = |a: [u8; 3], b: [u8; 3]| (light(a).max(light(b)) + 0.05) / (light(a).min(light(b)) + 0.05);
+    if behind.is_some_and(|b| contrast(LIGHT_LINK, b) > contrast(LINK, b)) { LIGHT_LINK } else { LINK }
 }
 
 /// The room a picture that isn't shown takes, in points, when it says its width in pixels (and
@@ -360,4 +373,20 @@ fn align(a: layout::Align) -> print::Align {
 
 fn line(l: layout::Line) -> print::Line {
     print::Line { width: f32::from(l.width) * PT, color: l.color }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A link with no colour of its own reads on the paper and on a box, light or dark.
+    #[test]
+    fn a_link_prints_in_a_colour_that_reads() {
+        for light in [None, Some([255, 255, 255]), Some([255, 226, 92]), Some([0xEE, 0xEE, 0xEE])] {
+            assert_eq!(link_on(light), LINK, "{light:?}");
+        }
+        for dark in [[0, 0, 0], [0x20, 0x30, 0x50], [0x1A, 0x73, 0xE8], [0xB0, 0, 0x20]] {
+            assert_eq!(link_on(Some(dark)), LIGHT_LINK, "{dark:?}");
+        }
+    }
 }
