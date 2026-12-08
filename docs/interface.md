@@ -162,6 +162,9 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
 
 ## Checking a change
 
+Every view, dialog and typical message is compared with what was saved from the last change
+(`crates/ui-egui/src/tests/snapshots.rs`, which says how to save them again).
+
 A change to the interface is looked at in the real app, light and dark, and in German (the longest
 labels), as well as tested: `crates/ui-egui/src/tests.rs` draws every pane and dialog headless, and
 the tests read what's drawn (`drawn_text`) and what a screen reader is told. A build with the

@@ -865,6 +865,7 @@ mod organize;
 mod pictures;
 mod reading;
 mod selecting;
+mod snapshots;
 mod soak;
 mod typing;
 mod updates;

@@ -24,6 +24,11 @@ the owner's commits directly, and dates keep MailCraft's own `model::dates`.
   when a report names the place.
 - **Narrow and tested.** Fix what the report describes, where the bug is, with a test that fails
   without the fix. Nothing unrelated rides along.
+- **What wasn't meant to change, didn't.** `crates/ui-egui/src/tests/snapshots.rs` compares every
+  view, every dialog and typical messages (light and dark) with what was saved. After a change
+  meant to show, save them again (`MAILCRAFT_SNAPSHOTS=save cargo test -p mailcraft-ui-egui
+  snapshots`) and read their diff: a screen in it the change wasn't about is a bug it brought. A
+  message drawn wrong joins `snapshots/mail` (made up, nothing of the sender's).
 - **Read the diff before committing:** every name used exists, the test fails without the fix,
   the message says what's true, and the line endings are the file's own.
 - **Report only what ran:** say what was tested, and what couldn't be (no Mac, no Flatpak, no
