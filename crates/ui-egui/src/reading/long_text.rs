@@ -41,7 +41,7 @@ pub(crate) struct LongText {
     pub(crate) shown: Vec<(usize, Rect)>,
     /// When it was last shown (the input's time).
     shown_at: f64,
-    /// A plain text's chunks and whether it has right-to-left letters, found once.
+    /// A plain text's chunks, its addresses and whether it has right-to-left letters, found once.
     plain: Option<Plain>,
 }
 
@@ -50,6 +50,7 @@ struct Plain {
     stamp: u64,
     ranges: Vec<Range<usize>>,
     rtl: bool,
+    links: Vec<WrittenLink>,
 }
 
 /// What tells a text from every other, one as long too: all of it, hashed (four strands side by
@@ -165,17 +166,18 @@ fn put_back(st: &mut UiState, id: egui::Id, mut v: LongText, now: f64) {
     }
 }
 
-/// A long plain text (`LONG`), in chunks; right-to-left text keeps its own labels.
-pub(super) fn plain(st: &mut UiState, ui: &mut Ui, id: egui::Id, text: &str) {
-    let t = st.tokens;
+/// A long plain text (`LONG`), in chunks, its links opened `clean`.
+pub(super) fn plain(st: &mut UiState, ui: &mut Ui, id: egui::Id, text: &str, clean: bool, acts: &mut Vec<Action>) {
     let font = theme::regular(crate::sizes::BODY);
     let mut v = take(st, id);
     // Cut and looked through once, not on every frame (4 MB took 3.4 ms a frame).
     let stamp = stamp(text);
-    let (ranges, rtl) = match v.plain.take().filter(|p| p.stamp == stamp) {
-        Some(p) => (p.ranges, p.rtl),
-        None => (chunks(text, CHUNK), crate::bidi::has_rtl(text)),
+    // Its addresses are found in all of it: one may be cut between two chunks.
+    let (ranges, rtl, links) = match v.plain.take().filter(|p| p.stamp == stamp) {
+        Some(p) => (p.ranges, p.rtl, p.links),
+        None => (chunks(text, CHUNK), crate::bidi::has_rtl(text), written_links(text)),
     };
+    let shown = PlainText { text, links: &links, rtl, clean };
     v.fit(text.len(), ranges.len());
     let pins = text_selection::parts(st, ranges.len());
     let (row, letter) = metrics(ui, &font);
@@ -187,23 +189,17 @@ pub(super) fn plain(st: &mut UiState, ui: &mut Ui, id: egui::Id, text: &str) {
         // Chunks one under the other as the lines of one text (and copied so, a line break apart).
         ui.spacing_mut().item_spacing.y = 0.0;
         parts(ui, &mut v, pins, guess, |ui, i, lay| {
-            let Some(s) = ranges.get(i).and_then(|r| text.get(r.clone())).filter(|_| lay) else { return };
+            let Some(piece) = ranges.get(i).filter(|_| lay) else { return };
             text_selection::part(st, i);
             // A chunk after a line break (cut there, the break in neither) starts a line.
-            let start = ranges.get(i).map_or(0, |r| r.start);
+            let start = piece.start;
             if start > 0 && text.as_bytes().get(start - 1) == Some(&b'\n') {
                 text_selection::line(st);
             }
-            if rtl {
-                let job = egui::text::LayoutJob::simple(s.to_string(), font.clone(), t.text, ui.available_width());
-                let r = text_selection::rtl_run(st, ui, job);
-                rtl_copy_menu(&r, None, text);
-            } else {
-                text_selection::run(st, ui, RichText::new(s).font(font.clone()).color(t.text), None);
-            }
+            super::body::plain(st, ui, &shown, piece.clone(), acts);
         });
     });
-    v.plain = Some(Plain { stamp, ranges, rtl });
+    v.plain = Some(Plain { stamp, ranges, rtl, links });
     put_back(st, id, v, ui.input(|i| i.time));
 }
 

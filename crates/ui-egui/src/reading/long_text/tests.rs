@@ -108,7 +108,7 @@ fn a_text_as_long_as_the_one_before_is_cut_for_itself() {
     let mut kept = |text: &str| {
         let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 700.0))), ..Default::default() };
         let mut out = ctx.run_ui(input, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| plain(&mut st, ui, id(1), text));
+            egui::ScrollArea::vertical().show(ui, |ui| plain(&mut st, ui, id(1), text, false, &mut Vec::new()));
         });
         out.textures_delta.clear();
         st.long_text.get(&id(1)).and_then(|v| v.plain.as_ref()).map(|p| (p.ranges.clone(), p.rtl))
@@ -140,7 +140,7 @@ fn measure_a_frame_of_a_long_plain_text() {
         let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 700.0))), ..Default::default() };
         let start = std::time::Instant::now();
         let _ = ctx.run_ui(input, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| plain(&mut st, ui, id(1), &text));
+            egui::ScrollArea::vertical().show(ui, |ui| plain(&mut st, ui, id(1), &text, false, &mut Vec::new()));
         });
         start.elapsed()
     };

@@ -27,7 +27,9 @@ use egui::{Color32, Key, Modifiers, Pos2, Rect, Response, Sense, Stroke, Ui, pos
 
 use crate::UiState;
 
+mod links;
 mod reader;
+pub(crate) use links::links;
 
 /// Within this distance of the view's top or bottom (its last pixels), or past it, a selection
 /// drag scrolls; not on the text before it, which would run away under a still pointer.
@@ -129,6 +131,8 @@ pub(crate) struct Doc {
     tabs: u8,
     top: f32,
     runs: Vec<Run>,
+    /// The links inside its runs ([`links()`]), over them.
+    links: Vec<Response>,
     /// What's under the runs, between and beside them.
     under: Option<Response>,
     /// With a screen reader there, the document it reads the text as (its keyboard moves a caret).
@@ -447,6 +451,7 @@ pub(crate) fn begin(st: &mut UiState, ui: &mut Ui, id: egui::Id, window: bool) {
     }
     d.window = window;
     d.runs.clear();
+    d.links.clear();
     (d.part, d.n, d.breaks, d.tabs) = (0, 0, 0, 0);
     d.top = ui.cursor().top();
     // Under the text (its runs are on top): a press or drag between lines is the text's, not a
@@ -603,7 +608,7 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
     // A press in the text (on a run or between them): a selection starts there (or, with Shift,
     // goes on to there). On the scroll bar (in the margin beside the text, or over its edge) or a
     // picture in it, the selection stays as it is.
-    let ours = d.runs.iter().map(|r| &r.response).chain(&d.under).any(Response::is_pointer_button_down_on);
+    let ours = d.runs.iter().map(|r| &r.response).chain(&d.links).chain(&d.under).any(Response::is_pointer_button_down_on);
     let beside = |p: Pos2| clip.contains(p) && !rect.x_range().contains(p.x);
     // Where it was pressed, not where the pointer went on to in the same frame (a quick drag).
     if pressed && let Some(p) = origin.or(d.pointer) {
@@ -688,6 +693,7 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
         ts.docs.retain(|_, v| v.active);
     }
     d.runs.clear();
+    d.links.clear();
     ts.docs.insert(id, d);
 }
 
@@ -695,7 +701,7 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
 /// selected, and Select all. A right-click leaves the selection as it is. Not on a picture or a
 /// right-to-left line, which have menus of their own.
 fn menu(d: &mut Doc, ui: &mut Ui, id: egui::Id, rect: Rect, whole: Option<&str>) {
-    let right = d.runs.iter().filter(|r| !r.own_menu).map(|r| &r.response).chain(&d.under).any(Response::secondary_clicked);
+    let right = d.runs.iter().filter(|r| !r.own_menu).map(|r| &r.response).chain(&d.links).chain(&d.under).any(Response::secondary_clicked);
     // Where the menu comes from: over the runs, but taking no click or drag from them.
     let anchor = ui.interact(rect, id.with("text-menu"), Sense::hover());
     let open = right.then_some(egui::SetOpenCommand::Bool(true));

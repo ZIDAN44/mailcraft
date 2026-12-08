@@ -3,6 +3,8 @@
 
 use super::*;
 
+mod written;
+
 /// A formatted message with one tracked link, opened.
 fn open_with_link(a: &mut MailApp) -> MessageKey {
     let store = a.session.store.clone().unwrap();

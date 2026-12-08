@@ -13,7 +13,9 @@ pub(crate) use picture_source::on_the_web;
 pub(super) use picture_source::{Pic, cover, held_back_box, held_back_words, picture_texture};
 pub(crate) use picture_source::{WEB_PICTURES, shown_size};
 mod table;
+mod written;
 use table::{Room, Rows, column_widths, room_margin};
+pub(super) use written::{PlainText, opens, plain};
 
 /// How deep tables are drawn inside one another, and measured inside the one measured (the
 /// pictures of a long message's parts not laid out are looked for as deep).
@@ -291,6 +293,7 @@ impl Body<'_> {
     /// Formatted lines `width` wide, on a background of `page` (for the text's contrast).
     pub(super) fn lines(&mut self, st: &mut UiState, ui: &mut Ui, lines: &[Vec<mime::Span>], width: f32, page: [u8; 3], align: Align) {
         let t = st.tokens;
+        let opened_file = self.s.opened_file_name(self.key).is_some();
         for line in lines {
             if line.is_empty() {
                 text_selection::blank(st);
@@ -298,10 +301,15 @@ impl Body<'_> {
                 continue;
             }
             text_selection::line(st);
-            // A line with right-to-left text is laid out whole, egui putting it in order (its links
-            // show, but as text).
+            // In a message file opened to be looked at, what's written beside a link that lies is
+            // where it goes, for the reader to see (cut short, when it's long): never a link too.
+            let says_where = opened_file && line.iter().any(|sp| sp.link.is_some());
+            let linked = if says_where { None } else { written::linked(line, t.accent) };
+            let line = linked.as_deref().unwrap_or(line);
+            // A line with right-to-left text is laid out whole, egui putting it in order.
             if line.iter().any(|sp| crate::bidi::has_rtl(&sp.text)) && line.iter().all(|sp| sp.image.is_none()) {
                 let mut job = egui::text::LayoutJob::default();
+                let mut links = Vec::new();
                 for sp in line {
                     let (fg, bg) = theme::mail_colors_on(sp.color, sp.background, page, &t, if sp.link.is_some() { t.accent } else { t.text });
                     let format = egui::TextFormat {
@@ -314,7 +322,11 @@ impl Body<'_> {
                         valign: if sp.rise == mime::Rise::Sup { Align::TOP } else { Align::BOTTOM },
                         ..Default::default()
                     };
+                    let start = job.text.len();
                     job.append(&sp.text, 0.0, format);
+                    if let Some(link) = &sp.link {
+                        links.push((start..job.text.len(), link));
+                    }
                 }
                 let r = ui
                     .scope(|ui| {
@@ -324,6 +336,12 @@ impl Body<'_> {
                     .inner;
                 let written: String = line.iter().map(|sp| sp.text.as_str()).collect();
                 rtl_copy_menu(&r, Some(&written), &self.p.text);
+                let ranges: Vec<_> = links.iter().map(|(at, _)| at.clone()).collect();
+                for (r, (_, link)) in text_selection::links(st, ui, &r, &ranges, t.accent).into_iter().zip(links) {
+                    if let Some(r) = r {
+                        opens(r, link, self.s.prefs.clean_links, self.acts);
+                    }
+                }
                 continue;
             }
             // Centred or right-aligned: pictures in the middle (or at the end), and a line that
@@ -405,23 +423,8 @@ impl Body<'_> {
         }
         match &sp.link {
             Some(link) => {
-                // Hovered, a link says where it will open (cleaned, when links are): written only
-                // when it's shown, or a screen reader is told it (not for every link every frame).
-                let clean = self.s.prefs.clean_links;
-                let shown = || if clean { mime::clean_link(link) } else { link.clone() };
                 let r = text_selection::run(st, ui, rt.color(fg), Some(fg));
-                let r = if r.ctx.has_accesskit_node(r.id) {
-                    r.on_hover_text(shown())
-                } else {
-                    // As `on_hover_text` draws it.
-                    r.on_hover_ui(|ui| {
-                        ui.set_max_width(ui.spacing().tooltip_width);
-                        ui.add(egui::Label::new(shown()));
-                    })
-                };
-                if r.clicked() {
-                    self.acts.push(Action::OpenUrl(link.clone()));
-                }
+                opens(r, link, self.s.prefs.clean_links, self.acts);
             }
             None => {
                 text_selection::run(st, ui, rt.color(fg), None);

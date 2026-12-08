@@ -24,6 +24,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - On Windows, **Send files from Word, Excel and other programs with MailCraft** (**File › Options › General**, off at first): sending a document as an attachment from Word or Excel, or a file from another program that sends through the computer's mail app, opens a new message in MailCraft with the file attached, for you to send. With the installer, not the portable zip (#409).
 - More for keyboard shortcuts of your own (#414): commands that go to the next or previous unread message (on to the next folder too, if you like), open the next or previous folder, collapse or expand the one open, and scroll the message being read, each for a key in `keymap.json` ([how](docs/keyboard.md)).
 - **Keyboard shortcuts**, in **File › Options › General**, lists every key and what it does, your own from `keymap.json` first (#414).
+- A web address written out in a message (`https://…`, `www.…`), with no link around it, opens with a click, in plain and formatted mail, and a mail address (`zoe@example.org`) starts a message to it. So does a link in a line with Arabic or Hebrew in it, which showed as a link and did nothing.
 
 ### Changed
 

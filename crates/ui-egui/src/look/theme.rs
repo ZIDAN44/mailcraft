@@ -369,7 +369,7 @@ fn luminance(c: [u8; 3]) -> f32 {
     0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2])
 }
 
-fn contrast(a: [u8; 3], b: [u8; 3]) -> f32 {
+pub(crate) fn contrast(a: [u8; 3], b: [u8; 3]) -> f32 {
     let (x, y) = (luminance(a), luminance(b));
     (x.max(y) + 0.05) / (x.min(y) + 0.05)
 }

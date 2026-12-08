@@ -4,6 +4,7 @@
 use egui::{Align, Color32, Margin, Rect, RichText, Sense, Ui, vec2};
 use mailcraft_engine::mime::{self, AttachmentKind};
 use mailcraft_engine::model::contacts::Contact;
+use mailcraft_engine::model::written_links::{WrittenLink, written_links};
 use mailcraft_engine::model::{MessageKey, Summary, addr, dates};
 use mailcraft_engine::{InviteProblem, Session, model::EmailAddress};
 use serde_json::json;
@@ -383,7 +384,6 @@ fn message_text(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, format
 
 /// The message's text itself, in the reading pane's colours (`st.tokens`).
 fn message_body(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, formatted: bool, acts: &mut Vec<Action>) {
-    let t = st.tokens;
     let (r, p) = (o.r, o.p);
     // The text is selected as one, whatever it's drawn as (`text_selection`).
     text_selection::begin(st, ui, ui.scope_id().with(("message-text", r.key.to_id())), o.in_window);
@@ -397,15 +397,11 @@ fn message_body(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, format
         rich_body(s, st, ui, &r.key, p, acts);
     } else if p.text.len() > long_text::LONG {
         // Laid out by what's in view: whole, a long one took a frame of its own to lay out.
-        long_text::plain(st, ui, ui.scope_id().with(("long-text", r.key.to_id())), &p.text);
-    } else if crate::bidi::has_rtl(&p.text) {
-        // Right-to-left text, against the right edge where it starts; selected with the
-        // pointer as it reads, and right-click copies it as written too.
-        let job = egui::text::LayoutJob::simple(p.text.clone(), theme::regular(crate::sizes::BODY), t.text, ui.available_width());
-        let r = text_selection::rtl_run(st, ui, job);
-        rtl_copy_menu(&r, None, &p.text);
+        long_text::plain(st, ui, ui.scope_id().with(("long-text", r.key.to_id())), &p.text, s.prefs.clean_links, acts);
     } else {
-        text_selection::run(st, ui, RichText::new(&p.text).font(theme::regular(crate::sizes::BODY)).color(t.text), None);
+        let links = written_links(&p.text);
+        let text = PlainText { text: &p.text, links: &links, rtl: crate::bidi::has_rtl(&p.text), clean: s.prefs.clean_links };
+        plain(st, ui, &text, 0..p.text.len(), acts);
     }
     // Laid out by what's in view, a long text's copy of all of it is its text.
     let long = if formatted { long_text::many_lines(p) } else { p.text.len() > long_text::LONG };
