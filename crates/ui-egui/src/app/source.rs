@@ -36,6 +36,7 @@ impl MailApp {
             ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             return;
         };
+        super::close_on_cmd_w(ui.ctx());
         st.compact.note_input(ui);
         super::windows::track_place(&mut st.places, "source", ui);
         if st.raise_source.as_ref() == Some(key) {

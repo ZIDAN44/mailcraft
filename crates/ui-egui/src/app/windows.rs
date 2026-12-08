@@ -101,6 +101,7 @@ impl MailApp {
             return;
         }
         let Some(c) = self.session.compose.as_ref() else { return };
+        super::close_on_cmd_w(ui.ctx());
         // Drawn by itself, its title follows the subject as it's typed (the main window's pass,
         // which titles it as it opens, isn't run for a key typed here).
         let title = compose_title(c);
@@ -265,6 +266,7 @@ impl MailApp {
         };
         let id = message_viewport(&self.ui.window_of, key);
         let t = self.ui.tokens;
+        super::close_on_cmd_w(ui.ctx());
         let (session, st) = (&mut self.session, &mut self.ui);
         window_keys(ui, session, key, acts);
         // Reading here is the user being back, as much as in the main window.
