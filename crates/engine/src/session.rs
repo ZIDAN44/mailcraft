@@ -193,6 +193,16 @@ pub enum Undo {
     Folder { account: String, from: String, to: String },
     /// A message's subject changed (issue #392): the message, and the subject it had.
     Subject { key: MessageKey, subject: String },
+    /// Something taken off Favorites (issue #408).
+    Favorite(Favorite),
+}
+
+/// What's in Favorites: All Inboxes, All Sent, or a folder and its place there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Favorite {
+    AllInboxes,
+    AllSent,
+    Folder { folder: FolderRef, at: usize },
 }
 
 /// A message's follow-up as MailCraft kept it, for Undo: by its follow-up id, its due and done

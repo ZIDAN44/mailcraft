@@ -25,6 +25,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - More for keyboard shortcuts of your own (#414): commands that go to the next or previous unread message (on to the next folder too, if you like), open the next or previous folder, collapse or expand the one open, and scroll the message being read, each for a key in `keymap.json` ([how](docs/keyboard.md)).
 - **Keyboard shortcuts**, in **File › Options › General**, lists every key and what it does, your own from `keymap.json` first (#414).
 - A web address written out in a message (`https://…`, `www.…`), with no link around it, opens with a click, in plain and formatted mail, and a mail address (`zoe@example.org`) starts a message to it. So does a link in a line with Arabic or Hebrew in it, which showed as a link and did nothing.
+- **All Inboxes** and **All Sent** can each be taken off Favorites: right-click one and choose **Remove from Favorites**. A right-click on the **Favorites** heading brings it back (#408). What leaves Favorites, a folder too, is named in a notice with **Undo**.
 
 ### Changed
 

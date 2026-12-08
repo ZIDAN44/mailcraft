@@ -238,6 +238,16 @@ impl MailApp {
                 let name = self.session.folder(account, at).map(crate::i18n::folder).unwrap_or_default();
                 self.said_with_undo(tf!("“{folder}” moved to Deleted Items", folder = name));
             }
+            // Off Favorites: said by name, with Undo (issue #408).
+            Ok(v) if matches!(id, "view.allInboxes" | "view.allSent" | "folder.favorite") && v["removed"] == true => {
+                let at = |key: &str| params[key].as_str().unwrap_or_default();
+                let name = match id {
+                    "view.allInboxes" => tl!("All Inboxes").to_string(),
+                    "view.allSent" => tl!("All Sent").to_string(),
+                    _ => self.session.folder(at("account"), at("folder")).map_or_else(|| at("folder").to_string(), crate::i18n::folder),
+                };
+                self.said_with_undo(tf!("“{name}” removed from Favorites", name = name));
+            }
             Ok(_) => {}
             // Not from an account that can't send: said over the message, as why it didn't go.
             Err(CmdError::Disabled(_))

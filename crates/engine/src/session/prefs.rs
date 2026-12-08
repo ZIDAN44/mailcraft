@@ -339,6 +339,10 @@ pub struct Prefs {
     pub last_open: Option<StartIn>,
     /// The folder pane shows Favorites at its top (issue #11: it could only be collapsed).
     pub show_favorites: bool,
+    /// Favorites has All Inboxes, with several accounts (issue #408: it was always there).
+    pub all_inboxes: bool,
+    /// Favorites has All Sent, with several accounts (issue #408).
+    pub all_sent: bool,
     /// Meeting invitations go into the calendar as tentative when they arrive, before they're
     /// answered, as Outlook shows them (issue #20).
     pub tentative_invites: bool,
@@ -605,6 +609,8 @@ impl Default for Prefs {
             new_mail_window: true,
             reply_window: false,
             show_favorites: true,
+            all_inboxes: true,
+            all_sent: true,
             tentative_invites: true,
             record_answers: true,
             agents: false,

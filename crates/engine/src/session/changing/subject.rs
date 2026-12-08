@@ -326,7 +326,7 @@ impl Session {
                 Undo::Ops { ops } | Undo::FollowUp { ops, .. } => {
                     ops.iter_mut().flat_map(|(_, ops)| ops.iter_mut()).for_each(|op| op.rekey(&from, &to))
                 }
-                Undo::Move { .. } | Undo::Folder { .. } => {}
+                Undo::Move { .. } | Undo::Folder { .. } | Undo::Favorite(_) => {}
             }
         }
         // In the list kept in memory until its folder is read again.

@@ -84,6 +84,64 @@ fn all_inboxes_names_each_messages_account() {
     assert!(other.iter().any(|t| t == "riley@example.net"), "{other:?}");
 }
 
+/// Issue #408: All Inboxes and All Sent each come off Favorites from their right-click menu, and
+/// back from the Favorites heading's. They were always both there.
+#[test]
+fn all_inboxes_and_all_sent_come_off_favorites() {
+    let (mut a, _) = app("all-sent-off");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = egui::vec2(1280.0, 800.0);
+    // A row's name has its unread mail after it.
+    let find = |ctx: &egui::Context, a: &mut MailApp, label: &str| {
+        frame(ctx, a, vec![]);
+        named(ctx, a, size).iter().find(|n| n.label.as_deref().is_some_and(|l| l.starts_with(label))).and_then(|n| n.rect)
+    };
+    let click = |ctx: &egui::Context, a: &mut MailApp, label: &str, button| {
+        let pos = find(ctx, a, label).unwrap_or_else(|| panic!("{label} drawn")).center();
+        for e in [
+            Event::PointerMoved(pos),
+            Event::PointerButton { pos, button, pressed: true, modifiers: Modifiers::NONE },
+            Event::PointerButton { pos, button, pressed: false, modifiers: Modifiers::NONE },
+        ] {
+            frame(ctx, a, vec![e]);
+        }
+    };
+    use egui::PointerButton::{Primary, Secondary};
+    // One account: nothing to gather, so the heading has no menu.
+    click(&ctx, &mut a, "Favorites", Secondary);
+    assert!(find(&ctx, &mut a, "All Sent").is_none(), "one account");
+    another_account(&mut a, "zoe@example.org", "Gallery opening");
+    for (name, other) in [("All Sent", "All Inboxes"), ("All Inboxes", "All Sent")] {
+        click(&ctx, &mut a, name, Secondary);
+        click(&ctx, &mut a, "Remove from Favorites", Primary);
+        assert!(find(&ctx, &mut a, name).is_none(), "{name} off");
+        assert!(find(&ctx, &mut a, other).is_some(), "{other} stays");
+        let kept: mailcraft_engine::Prefs = serde_json::from_value(serde_json::to_value(&a.session.prefs).unwrap()).unwrap();
+        assert_eq!((kept.all_inboxes, kept.all_sent), (name != "All Inboxes", name != "All Sent"), "kept for the next start");
+        // Said by its name, with Undo, which puts it back.
+        assert_eq!(a.session.notices.last().map(|n| n.text.clone()), Some(format!("“{name}” removed from Favorites")));
+        for _ in 0..4 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let drawn = drawn_text(&ctx, &mut a, size);
+        assert!(drawn.iter().any(|d| d.text == "Undo"), "Undo in the notice");
+        a.run("edit.undo", json!({}));
+        assert!(find(&ctx, &mut a, name).is_some(), "{name} back by Undo");
+        a.run(if name == "All Sent" { "view.allSent" } else { "view.allInboxes" }, json!({"on": false}));
+        // Back from the heading's menu, where it's the only one of that name.
+        click(&ctx, &mut a, "Favorites", Secondary);
+        click(&ctx, &mut a, name, Primary);
+        assert!(a.session.prefs.all_inboxes && a.session.prefs.all_sent, "{name} back");
+        assert!(find(&ctx, &mut a, name).is_some());
+    }
+    // Off, it still opens by its command (Start in, a key of the user's own).
+    a.run("view.allInboxes", json!({"on": false}));
+    a.run("folder.unified", json!({"role": "inbox"}));
+    assert_eq!(a.session.view, mailcraft_engine::View::Unified { role: mailcraft_engine::model::FolderRole::Inbox });
+    frame(&ctx, &mut a, vec![]);
+}
+
 /// Two long addresses that start the same and differ only near their ends are cut in the middle,
 /// so the rows still tell them apart: cut at the end, both read the same.
 #[test]

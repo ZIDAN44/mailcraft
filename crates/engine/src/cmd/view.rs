@@ -376,6 +376,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"on"?: bool}"#)
         .setting("show_favorites"),
+        CommandSpec::new("view.allInboxes", "Show All Inboxes in Favorites", "Folder pane › Favorites", |s, v| {
+            s.set_all_favorite(crate::session::Favorite::AllInboxes, p::bool(v, "on"))
+        })
+        .params(r#"{"on"?: bool}"#)
+        .setting("all_inboxes"),
+        CommandSpec::new("view.allSent", "Show All Sent in Favorites", "Folder pane › Favorites", |s, v| {
+            s.set_all_favorite(crate::session::Favorite::AllSent, p::bool(v, "on"))
+        })
+        .params(r#"{"on"?: bool}"#)
+        .setting("all_sent"),
         toggle!("view.markReadOnOpen", "Mark as read when opened", "File › Options › Mail", mark_read_on_open),
         CommandSpec::new("calendar.show", "Show or hide a calendar", "Calendar › Calendars", |s, v| {
             let account = p::req_str(v, "account")?.to_string();

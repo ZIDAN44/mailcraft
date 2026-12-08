@@ -150,18 +150,13 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
         });
         // Hidden altogether (View › Favorites), or collapsed to its heading.
         let favorites_open = s.prefs.show_favorites && !s.prefs.collapsed.contains("favorites");
-        if s.prefs.show_favorites && section_header(ui, t, "Favorites", favorites_open).clicked() {
-            acts.push(Action::Run("view.collapse", json!({"key": "favorites"})));
-        }
-        if favorites_open && several_mailboxes(s) {
-            let unread: u32 = s.accounts.iter().filter_map(|a| a.folder(FolderRole::Inbox)).map(|f| f.unread).sum();
-            let sel = s.view == View::Unified { role: FolderRole::Inbox } && s.search.is_none();
-            if row(ui, t, Icon::Inbox, tl!("All Inboxes"), Count::Unread(unread), 0, RowIs::selected(sel)).clicked() {
-                acts.push(Action::Run("folder.unified", json!({"role": "inbox"})));
+        if s.prefs.show_favorites {
+            let heading = section_header(ui, t, "Favorites", favorites_open);
+            if heading.clicked() {
+                acts.push(Action::Run("view.collapse", json!({"key": "favorites"})));
             }
-            let sel = s.view == View::Unified { role: FolderRole::Sent } && s.search.is_none();
-            if row(ui, t, Icon::Sent, tl!("All Sent"), Count::Unread(0), 0, RowIs::selected(sel)).clicked() {
-                acts.push(Action::Run("folder.unified", json!({"role": "sent"})));
+            if several_mailboxes(s) {
+                all_accounts(s, t, ui, acts, &heading, favorites_open);
             }
         }
         for fav in s.favorites().into_iter().filter(|_| favorites_open) {
@@ -367,6 +362,41 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
         && let Some(now) = current_row(&ctx).filter(|now| Some(*now) != was)
     {
         ctx.memory_mut(|m| m.request_focus(now));
+    }
+}
+
+/// All Inboxes and All Sent, in Favorites with several accounts: each comes off with its
+/// right-click menu, and back with the heading's (issue #408).
+fn all_accounts(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, heading: &egui::Response, open: bool) {
+    let rows = [
+        (s.prefs.all_inboxes, "view.allInboxes", "All Inboxes", Icon::Inbox, FolderRole::Inbox, "inbox"),
+        (s.prefs.all_sent, "view.allSent", "All Sent", Icon::Sent, FolderRole::Sent, "sent"),
+    ];
+    // Held by the organisation: greyed.
+    let free = |id: &str| s.command_locked(id).is_none();
+    crate::menus::right_click(heading, |ui| {
+        for (shown, id, name, ..) in rows {
+            let mut on = shown;
+            if ui.add_enabled(free(id), egui::Checkbox::new(&mut on, tl!(name))).changed() {
+                acts.push(Action::Run(id, json!({"on": on})));
+                ui.close();
+            }
+        }
+    });
+    for (_, id, name, icon, role, param) in rows.into_iter().filter(|r| open && r.0) {
+        // Mail sent isn't counted as unread.
+        let unread = if role == FolderRole::Inbox { s.accounts.iter().filter_map(|a| a.folder(role)).map(|f| f.unread).sum() } else { 0 };
+        let selected = s.view == View::Unified { role } && s.search.is_none();
+        let r = row(ui, t, icon, tl!(name), Count::Unread(unread), 0, RowIs::selected(selected));
+        if r.clicked() {
+            acts.push(Action::Run("folder.unified", json!({"role": param})));
+        }
+        crate::menus::right_click(&r, |ui| {
+            if ui.add_enabled(free(id), egui::Button::new(tl!("Remove from Favorites"))).clicked() {
+                acts.push(Action::Run(id, json!({"on": false})));
+                ui.close();
+            }
+        });
     }
 }
 
