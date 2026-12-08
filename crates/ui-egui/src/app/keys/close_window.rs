@@ -10,7 +10,20 @@ pub(crate) fn close_on_cmd_w(ctx: &egui::Context) {
     if !cfg!(target_os = "macos") {
         return;
     }
-    if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::W)) {
+    let pressed = ctx.input_mut(|i| {
+        let mut pressed = false;
+        i.events.retain(|event| {
+            let close = matches!(
+                event,
+                Event::Key { key: Key::W, pressed: true, repeat: false, modifiers, .. }
+                    if modifiers.command && !modifiers.ctrl && !modifiers.alt && !modifiers.shift
+            );
+            pressed |= close;
+            !close
+        });
+        pressed
+    });
+    if pressed {
         ctx.send_viewport_cmd(ViewportCommand::Close);
     }
 }
