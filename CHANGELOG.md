@@ -38,6 +38,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - **Keep messages light in the dark theme** (**File › Options › General**) keeps the message you write on a light page too, in dark text, as it will be read, in the main window and in a message's own window (#404).
 - On Windows, MailCraft's installer no longer closes a program to update a file it has open: opened by hand while MailCraft is running, it lists what's open and goes on with **Continue**, and the new version starts once the old one is closed.
 - The Slovak translation reviewed by a native speaker (#410): the strings added since 0.41 use the same words as the rest (*konto*, *údajový súbor*, *hostia*), read right for any number, and no longer assume a gender.
+- In the folder pane, the row or heading you right-click stays highlighted while its menu is open, so it's plain what the menu is for.
 
 ### Fixed
 

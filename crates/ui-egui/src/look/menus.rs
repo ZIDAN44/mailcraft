@@ -20,6 +20,12 @@ pub fn right_click(on: &Response, add: impl FnOnce(&mut Ui)) -> Option<InnerResp
     Popup::context_menu(on).layout(items()).show(add)
 }
 
+/// Whether what `on` draws is lit: under the pointer, or what the right-click menu open is for
+/// (the pointer is over the menu then, and nothing said whose it was).
+pub fn lit(on: &Response) -> bool {
+    on.hovered() || Popup::is_id_open(&on.ctx, Popup::default_response_id(on))
+}
+
 /// A menu within a menu ([`Ui::menu_button`]).
 pub fn submenu<R>(ui: &mut Ui, label: impl Into<WidgetText>, add: impl FnOnce(&mut Ui) -> R) -> InnerResponse<Option<R>> {
     ui.menu_button(label.into(), |ui| ui.with_layout(items(), add).inner)

@@ -99,7 +99,7 @@ pub(super) fn shared_header(
     let inset = corner_inset(ui, rect);
     section_drag(ui, t, &resp, rect, sections, at, acts);
     let dropping = resp.dnd_hover_payload::<DragKeys>().is_some() || resp.dnd_hover_payload::<DragFolder>().is_some();
-    if resp.hovered() || dropping {
+    if crate::menus::lit(&resp) || dropping {
         ui.painter().rect_filled(rect, f32::from(crate::sizes::CONTROL_RADIUS), if dropping { t.accent.gamma_multiply(0.3) } else { t.hover_row });
     }
     let m = crate::bidi::Mirror::new(rect);

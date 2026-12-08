@@ -70,7 +70,7 @@ pub(super) fn section_header(ui: &mut Ui, t: &Tokens, label: &str, open: bool) -
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::click());
     corner_inset(ui, rect);
     crate::widgets::named(ui, &resp, tl!(label), true, Some(open));
-    if resp.hovered() {
+    if crate::menus::lit(&resp) {
         ui.painter().rect_filled(rect, 4.0, t.hover_row);
     }
     let m = crate::bidi::Mirror::new(rect);
@@ -135,7 +135,7 @@ pub(super) fn row(ui: &mut Ui, t: &Tokens, icon: Icon, label: &str, count: Count
     let hovering_drop = drop_ok && (resp.dnd_hover_payload::<DragKeys>().is_some() || resp.dnd_hover_payload::<DragFolder>().is_some());
     let ctx = ui.ctx().clone();
     let sel = crate::motion::toward(&ctx, resp.id.with("selected"), selected, crate::motion::NORMAL);
-    let hover = crate::motion::toward(&ctx, resp.id.with("hover"), resp.hovered(), crate::motion::FAST);
+    let hover = crate::motion::toward(&ctx, resp.id.with("hover"), crate::menus::lit(&resp), crate::motion::FAST);
     let fill = if hovering_drop { t.accent.gamma_multiply(0.3) } else { crate::motion::mix(t.hover_row.gamma_multiply(hover), t.accent_soft, sel) };
     ui.painter().rect_filled(rect, f32::from(crate::sizes::CONTROL_RADIUS), fill);
     // Right to left: the icon on the right, the count on the left.
