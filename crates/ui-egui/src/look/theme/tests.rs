@@ -165,20 +165,95 @@ fn a_pale_tint_is_a_box() {
 
 /// Issue #227: on the dark page a pale tint behind text stays (Jira's pink and green change
 /// marks were dropped with the grey boxes, the old and new values read as one), as a light
-/// blue badge did; grey and white boxes still go.
+/// blue badge did, each a dark shade of its own hue (#419: kept pale, they glared); grey and white
+/// ones behind words still go.
 #[test]
 fn a_pale_tint_stays_on_the_dark_page() {
     let t = Tokens::dark();
     let page = surface_rgb(&t);
-    for tint in [[0xff, 0xe6, 0xe6], [0xd6, 0xfb, 0xdc], [0xaa, 0xd5, 0xff], [0xff, 0xf8, 0xcc]] {
-        assert_eq!(box_color(Some(tint), page, &t), Some(tint), "{tint:x?}");
+    let tints = [[0xff, 0xe6, 0xe6], [0xd6, 0xfb, 0xdc], [0xaa, 0xd5, 0xff], [0xff, 0xf8, 0xcc], [0xea, 0xf2, 0xfa]];
+    let mut shades: Vec<[u8; 3]> = Vec::new();
+    for tint in tints {
+        let shade = box_color(Some(tint), page, &t).unwrap_or_else(|| panic!("{tint:x?} stays"));
+        assert_eq!(highlight_color(Some(tint), page, &t), Some(shade));
+        assert!(luminance(shade) < 0.1, "dark: {tint:x?} is {shade:x?}");
+        let order = |c: [u8; 3]| (c[0].cmp(&c[1]), c[1].cmp(&c[2]), c[0].cmp(&c[2]));
+        assert_eq!(order(shade), order(tint), "its own hue: {tint:x?} is {shade:x?}");
+        assert!(shades.iter().all(|s| s.iter().zip(shade).any(|(a, b)| a.abs_diff(b) >= 10)), "told from the others: {shades:x?} {shade:x?}");
+        assert!(contrast(rgb(t.text), shade) >= 6.0 && told_apart(shade, page), "{shade:x?}");
+        assert_eq!(box_color(Some(tint), shade, &t), None, "a cell in a table of its colour");
+        shades.push(shade);
+    }
+    // A colour meant to be seen stays as it is: a brand's band, a button, a yellow highlight.
+    for strong in [[0x2e, 0x75, 0xb6], [0xff, 0x99, 0x00], [0xff, 0xff, 0x00], [0xff, 0xe2, 0x5c], [0x1a, 0x1a, 0x40]] {
+        assert_eq!(box_color(Some(strong), page, &t), Some(strong), "{strong:x?}");
     }
     for grey in [[0xff, 0xff, 0xff], [0xf4, 0xf4, 0xf4], [0xf2, 0xf2, 0xf2], [0xe8, 0xe8, 0xe8], [0xf7, 0xf7, 0xf5], [0xfa, 0xfa, 0xff]] {
-        assert_eq!(box_color(Some(grey), page, &t), None, "{grey:x?}");
+        assert_eq!(highlight_color(Some(grey), page, &t), None, "{grey:x?}");
     }
-    // The text on a tint kept: dark, to read on it.
+    // The text on a tint kept: light, to read on it.
     let (text, bg) = mail_colors(None, Some([0xff, 0xe6, 0xe6]), &t, Color32::WHITE);
-    assert_eq!((text, bg), (Color32::BLACK, Some(Color32::from_rgb(0xff, 0xe6, 0xe6))));
+    assert_eq!((text, bg), (Color32::WHITE, Some(color(shades[0]))));
+}
+
+/// Issue #419: a message's grey and white boxes in the dark theme. White is the pane's colour (not
+/// drawn on it, drawn as a card on a tinted page), a grey a little lighter than the pane.
+#[test]
+fn grey_and_white_boxes_are_the_dark_pages() {
+    let t = Tokens::dark();
+    let page = surface_rgb(&t);
+    let white = [0xff, 0xff, 0xff];
+    assert_eq!(box_color(Some(white), page, &t), None);
+    let band = box_color(Some([0xea, 0xf2, 0xfa]), page, &t).unwrap();
+    assert_eq!(box_color(Some(white), band, &t), Some(page), "a card on a tinted page");
+    let mut last = luminance(page);
+    for grey in [[0xee, 0xee, 0xee], [0xdd, 0xdd, 0xdd], [0xbb, 0xbb, 0xbb]] {
+        let b = box_color(Some(grey), page, &t).unwrap_or_else(|| panic!("{grey:x?} shows"));
+        assert!(luminance(b) > last && contrast(rgb(t.text), b) >= 4.5, "{grey:x?} is {b:x?}");
+        last = luminance(b);
+    }
+}
+
+/// Issue #419: whatever box a message's text is in, and whatever colour either has, the text
+/// reads, light theme and dark: every pairing of two channels' worth of colours, nested one box in
+/// another. (A test of the pairs thought of had let white text on pale blue by.)
+#[test]
+fn a_messages_text_reads_in_every_box() {
+    let steps = [0u8, 0x33, 0x66, 0x99, 0xcc, 0xea, 0xff];
+    let mut all: Vec<[u8; 3]> = Vec::new();
+    for r in steps {
+        for g in steps {
+            all.extend(steps.map(|b| [r, g, b]));
+        }
+    }
+    for t in [Tokens::dark(), Tokens::light()] {
+        let pane = surface_rgb(&t);
+        for outer in [None, Some([0xea, 0xf2, 0xfa]), Some([0xf4, 0xf4, 0xf4]), Some([0x2e, 0x75, 0xb6]), Some([0xff, 0xff, 0xff])] {
+            let around = box_color(outer, pane, &t).unwrap_or(pane);
+            for cell in &all {
+                let on = box_color(Some(*cell), around, &t).unwrap_or(around);
+                for fg in
+                    [None, Some([0, 0, 0]), Some([0x33, 0x33, 0x33]), Some([0x80, 0x80, 0x80]), Some([0xff, 0xff, 0xff]), Some([0x00, 0x40, 0x85])]
+                {
+                    let (text, _) = mail_colors_on(fg, None, on, &t, t.text);
+                    assert!(contrast(rgb(text), on) >= 3.0, "dark {}: {fg:x?} in {cell:x?} in {outer:x?}: {text:?} on {on:x?}", t.dark);
+                }
+            }
+        }
+    }
+}
+
+/// Issue #419: text with no colour of its own reads on the coloured cell it's in: on a form's pale
+/// blue bands the dark theme's white text was all but unseen. On the page itself it's the theme's.
+#[test]
+fn text_with_no_colour_reads_on_a_coloured_cell() {
+    for t in [Tokens::dark(), Tokens::light()] {
+        for cell in [[0xea, 0xf2, 0xfa], [0xff, 0xf8, 0xcc], [0x2e, 0x75, 0xb6], [0x1a, 0x1a, 0x40], [0x80, 0x80, 0x40]] {
+            let (text, _) = mail_colors_on(None, None, cell, &t, t.text);
+            assert!(contrast(rgb(text), cell) >= 3.0, "dark {}: {text:?} on {cell:x?}", t.dark);
+        }
+        assert_eq!(mail_colors_on(None, None, surface_rgb(&t), &t, t.text).0, t.text);
+    }
 }
 
 /// Every theme a user can pick (issue #8): light and dark, MailCraft's teal, each named

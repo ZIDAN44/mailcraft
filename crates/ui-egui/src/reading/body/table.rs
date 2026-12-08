@@ -119,7 +119,7 @@ impl Body<'_> {
 
 /// A line's colour on `page`: its own where it can be told from the page, else one that can.
 pub(super) fn line_color(line: mime::layout::Line, page: [u8; 3], t: &theme::Tokens) -> Color32 {
-    theme::box_color(Some(line.color), page, t).map_or(t.faint, |c| Color32::from_rgb(c[0], c[1], c[2]))
+    theme::highlight_color(Some(line.color), page, t).map_or(t.faint, |c| Color32::from_rgb(c[0], c[1], c[2]))
 }
 
 /// The lines along the sides of `rect`: top, right, bottom, left, inside it.

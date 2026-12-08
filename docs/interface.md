@@ -36,6 +36,10 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   `theme::standing_out`, which keeps 3:1 against the pane in either theme, and what's drawn on it
   takes `theme::ink_on` (`theme::tests::a_servers_calendar_colour_stands_out_in_both_themes`).
 - A destructive button (delete for good, empty, remove, replace) is red, `ButtonKind::Danger`.
+- A message's own colours in the dark theme: a pale box is a dark shade of its hue, a light grey one
+  a little lighter than the pane, a white one the pane's colour; a strong colour (a brand's band, a
+  button) stays. Its text always reads on what it's on
+  (`theme::tests::a_messages_text_reads_in_every_box`).
 - A disabled button looks unavailable (the chrome colour with a border), never like a dark one,
   and what blocks it is said under the field that does.
 
