@@ -55,6 +55,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - On Windows, with one monitor above another, the lower one's maximized window reaches the top of its screen again where the upper one's taskbar hides itself, and at very high scaling (about 400% and up) a maximized window on Windows 10 stays clear of the taskbar.
 - Mail in Bengali, Gujarati, Kannada, Lao, Malayalam, Odia, Punjabi (Gurmukhi), Tamil and Telugu shows its letters on a computer with no font for them, where it showed boxes (the desktop app, about 4.5 MB bigger for it).
 - On Windows, the list of accounts, the rules and MailCraft's other small files are never taken for missing while MailCraft saves them, as could happen with a very busy disk.
+- **Favorites** on the **View** tab shows Favorites expanded: if it had been collapsed, only its heading came back, and the button seemed to do nothing (#408).
 
 ## 0.45.0 - 2026-12-05
 

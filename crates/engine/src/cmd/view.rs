@@ -365,7 +365,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.pop_out(&key)
         })
         .params(r#"{"key": string (a flagged message of the To-Do Bar's task list: opened in a window of its own)}"#),
-        toggle!("view.favorites", "Show Favorites", "View › Layout", show_favorites),
+        CommandSpec::new("view.favorites", "Show Favorites", "View › Layout", |s, v| {
+            s.prefs.show_favorites = p::bool(v, "on").unwrap_or(!s.prefs.show_favorites);
+            // Shown, it's open: collapsed, only its heading came back, and the button seemed to
+            // do nothing (issue #408).
+            if s.prefs.show_favorites {
+                s.prefs.collapsed.remove("favorites");
+            }
+            Ok(json!({"on": s.prefs.show_favorites}))
+        })
+        .params(r#"{"on"?: bool}"#)
+        .setting("show_favorites"),
         toggle!("view.markReadOnOpen", "Mark as read when opened", "File › Options › Mail", mark_read_on_open),
         CommandSpec::new("calendar.show", "Show or hide a calendar", "Calendar › Calendars", |s, v| {
             let account = p::req_str(v, "account")?.to_string();

@@ -400,6 +400,20 @@ fn collapsing_in_the_folder_pane_is_kept() {
     assert!(s.run("view.collapse", &json!({"key": ""})).is_err());
 }
 
+/// Issue #408: Favorites shown (View › Favorites) is open, with what's in it. Collapsed when it
+/// was hidden, only its heading came back, and the button seemed to do nothing.
+#[test]
+fn favorites_shown_again_is_open() {
+    let mut s = sample_session("favorites-open");
+    s.run("view.collapse", &json!({"key": "favorites"})).unwrap();
+    s.run("view.collapse", &json!({"key": "account:sample"})).unwrap();
+    s.run("view.favorites", &json!({})).unwrap();
+    assert!(!s.prefs.show_favorites && s.prefs.collapsed.contains("favorites"), "hidden");
+    s.run("view.favorites", &json!({})).unwrap();
+    assert!(s.prefs.show_favorites && !s.prefs.collapsed.contains("favorites"), "shown, open");
+    assert!(s.prefs.collapsed.contains("account:sample"), "the rest as it was");
+}
+
 /// Issue #2: a Hotmail account added with a password (which Microsoft refuses) switches to Sign
 /// in with Microsoft in place, and keeps its mail.
 #[test]
