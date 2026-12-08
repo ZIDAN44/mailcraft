@@ -325,3 +325,17 @@ fn a_task_list_is_asked_for_and_made_at_the_next_sync() {
     s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
     assert!(s.pim[&id].new_task_lists.is_empty());
 }
+
+/// Another calendar server given by hand: the old one's tasks go at once, one changed here and
+/// never sent is kept on this computer, and can be changed there.
+#[test]
+fn another_servers_tasks_leave_with_it() {
+    let (mut s, id) = account("caldav-tasks-left");
+    synced(&mut s, &id, vec![list(TASKS, "Tasks", true, false)], vec![server_task("t1", "Theirs", TASKS)], &[TASKS], &[]);
+    let mine = s.run("task.create", &json!({"title": "Mine", "account": id})).unwrap()["uid"].as_str().unwrap().to_string();
+    assert!(stored(&s, &id, &mine).dirty);
+    s.run("account.dav", &json!({"account": id, "caldav": "https://other.example/", "carddav": "https://other.example/"})).unwrap();
+    let tasks: Vec<_> = s.pim[&id].tasks.iter().map(|t| (t.task.title.as_str(), t.list.as_str(), t.dirty)).collect();
+    assert_eq!(tasks, [("Mine", "", false)]);
+    s.run("task.update", &json!({"uid": mine, "title": "Still mine"})).unwrap();
+}

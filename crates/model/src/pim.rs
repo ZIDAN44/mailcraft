@@ -558,7 +558,7 @@ impl Pim {
     }
 
     /// The calendar server changed (issue #7): what came from the old one goes, except what was
-    /// changed here and not yet sent, which is kept in the calendar and contacts on this computer
+    /// changed here and not yet sent, which is kept in the calendar, contacts and tasks on this computer
     /// (it would otherwise be sent to the old server with the new one's password, or lost).
     /// Where the homes are is looked for again.
     pub fn leave_server(&mut self) {
@@ -591,6 +591,18 @@ impl Pim {
             kept_any = true;
             true
         });
+        // Those of its task lists; one in none is kept here, or on an Exchange server.
+        self.tasks.retain_mut(|t| {
+            if t.list.is_empty() {
+                return true;
+            }
+            t.list.clear();
+            t.href.clear();
+            t.etag.clear();
+            std::mem::take(&mut t.dirty)
+        });
+        self.task_lists.clear();
+        self.new_task_lists.clear();
         self.deleted.clear();
         self.calendars.retain(|c| c.id == LOCAL || c.id.starts_with(SHARED));
         self.books.retain(|b| b.id == LOCAL);

@@ -61,6 +61,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - **Favorites** on the **View** tab shows Favorites expanded: if it had been collapsed, only its heading came back, and the button seemed to do nothing (#408).
 - What a form on a website mails you (its questions in coloured bands, each answer under its own, set in a little) is laid out as in a browser: it was shown as text, with rows of lines between a question and its answer (#419).
 - A coloured bar in a message (a notice in green or yellow) is drawn as a bar, as in a browser: its colour was behind its words alone.
+- Changing an account's calendar server, or who signs in to it, takes the old server's tasks away with its calendars and contacts, keeping those changed here and not yet sent on this computer: they stayed until the new server's task lists came, and for good where it has none.
 
 ## 0.45.0 - 2026-12-05
 

@@ -69,3 +69,52 @@ fn the_calendar_the_server_names_its_default_comes_first() {
     p.leave_server();
     assert_eq!(p.server_default, None, "the old server's default forgotten");
 }
+
+/// Leaving a server, what came from it goes; what was changed here and never sent stays, on this
+/// computer, with nothing of the old server's to send it back there. Its tasks didn't go with the
+/// rest: they stayed in lists no server had.
+#[test]
+fn leaving_a_server_keeps_what_was_never_sent() {
+    const CAL: &str = "https://d.example/cal/";
+    let event = |uid: &str, calendar: &str, dirty| StoredEvent {
+        calendar: calendar.into(),
+        href: if calendar == LOCAL { String::new() } else { format!("{calendar}{uid}.ics") },
+        etag: "1".into(),
+        event: CalEvent { uid: uid.into(), ..Default::default() },
+        dirty,
+    };
+    let card = |uid: &str, dirty| StoredCard {
+        book: "https://d.example/book/".into(),
+        href: format!("https://d.example/book/{uid}.vcf"),
+        etag: "1".into(),
+        card: Card { uid: uid.into(), ..Default::default() },
+        dirty,
+    };
+    let task = |uid: &str, list: &str, dirty| StoredTask {
+        task: Task { uid: uid.into(), ..Default::default() },
+        list: list.into(),
+        href: if list.is_empty() { String::new() } else { format!("{list}{uid}.ics") },
+        dirty,
+        ..Default::default()
+    };
+    let mut p = Pim {
+        calendars: vec![cal(CAL, false, false)],
+        events: vec![event("sent", CAL, false), event("unsent", CAL, true), event("here", LOCAL, false)],
+        cards: vec![card("sent", false), card("unsent", true)],
+        tasks: vec![task("sent", CAL, false), task("unsent", CAL, true), task("here", "", false)],
+        task_lists: vec![TaskList { id: CAL.into(), ..Default::default() }],
+        new_task_lists: vec!["Errands".into()],
+        ..Default::default()
+    };
+    p.leave_server();
+    let events: Vec<_> = p.events.iter().map(|e| (e.event.uid.as_str(), e.calendar.as_str(), e.href.as_str(), e.dirty)).collect();
+    assert_eq!(events, [("unsent", LOCAL, "", false), ("here", LOCAL, "", false)]);
+    let cards: Vec<_> = p.cards.iter().map(|c| (c.card.uid.as_str(), c.book.as_str(), c.href.as_str(), c.dirty)).collect();
+    assert_eq!(cards, [("unsent", LOCAL, "", false)]);
+    let tasks: Vec<_> = p.tasks.iter().map(|t| (t.task.uid.as_str(), t.list.as_str(), t.href.as_str(), t.dirty)).collect();
+    assert_eq!(tasks, [("unsent", "", "", false), ("here", "", "", false)]);
+    assert!(p.task_lists.is_empty() && p.new_task_lists.is_empty());
+    // What's kept has a calendar and an address book to be seen in.
+    assert_eq!(p.calendars.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), [LOCAL]);
+    assert_eq!(p.books.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), [LOCAL]);
+}
