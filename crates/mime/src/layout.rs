@@ -640,12 +640,27 @@ pub(crate) fn html_layout_within(html: &str, max: usize) -> Vec<Block> {
         } else {
             blocks(&body.kids, &mut ctx, 0)
         };
-        if ctx.cells > MAX_CELLS { Vec::new() } else { out }
+        if ctx.cells > MAX_CELLS { (Vec::new(), false) } else { (out, cells_side_by_side(&root, 0)) }
     });
     match built {
-        Ok(b) if has_columns(&b) => b,
+        Ok((b, _)) if has_columns(&b) => b,
+        Ok((b, true)) if !b.is_empty() && drawn_in_lines(html, max) => b,
         _ => Vec::new(),
     }
+}
+
+/// Whether some table under `n` has a row of several cells, empty or not.
+fn cells_side_by_side(n: &Node, depth: usize) -> bool {
+    let kids = || n.kids.iter().filter_map(|k| if let Kid::El(e) = k { Some(e) } else { None });
+    depth <= MAX_OPEN
+        && ((n.tag == "tr" && kids().filter(|k| matches!(k.tag.as_str(), "td" | "th")).count() > 1)
+            || kids().any(|k| cells_side_by_side(k, depth + 1)))
+}
+
+/// Whether the message's text, flowing, has a table drawn in lines: one with no columns of words,
+/// but a row of empty cells among its rows (#419).
+fn drawn_in_lines(html: &str, max: usize) -> bool {
+    crate::html::html_to_rich_within(html, max, false, &[]).iter().flatten().any(|s| s.text.contains(['┬', '┴', '┼', '│']))
 }
 
 /// A CSS or attribute width: `600`, `600px`, `450pt` (as Outlook writes them), `37.5em`, `80%`.

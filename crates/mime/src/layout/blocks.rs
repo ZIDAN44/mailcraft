@@ -695,10 +695,17 @@ fn picture_width(blocks: &[Block]) -> Option<Width> {
     (widest > 0).then(|| Width::Px(widest.saturating_add(16)))
 }
 
-/// Whether any table puts content side by side, or a picture behind it, or boxes over it, or is
-/// a set number of pixels wide (a centred 600-pixel column), or a box of colour has round corners
-/// (a button), or centres what it holds (a logo, a title): a layout worth keeping (otherwise the
-/// text flows, the width of the window, from its start).
+/// Whether a colour is seen as a box on a white page.
+fn seen_as_a_box(c: [u8; 3]) -> bool {
+    c.iter().any(|v| *v < 0xf8)
+}
+
+/// Whether any table puts content side by side (or beside an empty cell that sets it in, as a web
+/// form's answers under their questions: flowing, the text drew that table in lines, #419), or a
+/// picture behind it, or boxes over it, or is a set number of pixels wide (a centred 600-pixel
+/// column), or a box of colour has round corners (a button), or centres what it holds (a logo, a
+/// title): a layout worth keeping (otherwise the text flows, the width of the window, from its
+/// start).
 pub(super) fn has_columns(b: &[Block]) -> bool {
     b.iter().any(|b| match b {
         Block::Text(_) => false,
@@ -706,8 +713,10 @@ pub(super) fn has_columns(b: &[Block]) -> bool {
             matches!(t.width, Some(Width::Px(_)))
                 || t.rows.iter().flatten().any(|c| c.align == Align::Center && !c.blocks.is_empty())
                 || t.background_image.is_some()
-                || t.rows.iter().any(|r| r.iter().filter(|c| !c.blocks.is_empty()).count() > 1)
+                || t.rows.iter().any(|r| r.len() > 1 && r.iter().any(|c| !c.blocks.is_empty()))
                 || (t.radius.is_some() && t.background.is_some())
+                // A box of colour (a notice's bar): flowing, its colour was behind its words alone.
+                || t.rows.iter().flatten().any(|c| c.background.or(t.background).is_some_and(seen_as_a_box) && !c.blocks.is_empty())
                 || t.rows.iter().flatten().any(|c| {
                     c.background_image.is_some() || !c.overlays.is_empty() || (c.radius.is_some() && c.background.is_some()) || has_columns(&c.blocks)
                 })

@@ -58,6 +58,8 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - Mail in Bengali, Gujarati, Kannada, Lao, Malayalam, Odia, Punjabi (Gurmukhi), Tamil and Telugu shows its letters on a computer with no font for them, where it showed boxes (the desktop app, about 4.5 MB bigger for it).
 - On Windows, the list of accounts, the rules and MailCraft's other small files are never taken for missing while MailCraft saves them, as could happen with a very busy disk.
 - **Favorites** on the **View** tab shows Favorites expanded: if it had been collapsed, only its heading came back, and the button seemed to do nothing (#408).
+- What a form on a website mails you (its questions in coloured bands, each answer under its own, set in a little) is laid out as in a browser: it was shown as text, with rows of lines between a question and its answer (#419).
+- A coloured bar in a message (a notice in green or yellow) is drawn as a bar, as in a browser: its colour was behind its words alone.
 
 ## 0.45.0 - 2026-12-05
 
