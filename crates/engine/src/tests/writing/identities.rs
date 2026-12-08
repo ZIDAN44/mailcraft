@@ -165,9 +165,13 @@ fn replies_and_drafts_keep_the_address() {
     s.run("list.filter", &json!({"value": "all"})).unwrap();
 
     s.run("list.open", &json!({"key": first.to_id()})).unwrap();
+    s.run("mail.forwardAsAttachment", &json!({})).unwrap();
+    assert_eq!(s.compose.as_ref().unwrap().from, "shop@example.org", "forwarded whole from there too");
+    s.run("compose.discard", &json!({})).unwrap();
     s.run("mail.replyAll", &json!({})).unwrap();
     let c = s.compose.clone().unwrap();
     assert_eq!(c.from, "shop@example.org", "answered from where it was sent");
+    assert_eq!((c.in_reply_to.as_str(), c.references.join(" ").as_str()), ("1@x.example", "1@x.example"), "in its conversation");
     assert!(c.body.contains("-- \nThe shop's desk"), "{:?}", c.body);
     assert!(
         c.to.contains("ann@x.example") && c.cc.contains("ben@x.example") && !format!("{}{}", c.to, c.cc).contains("shop@example.org"),

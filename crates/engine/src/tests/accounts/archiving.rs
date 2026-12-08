@@ -137,6 +137,19 @@ fn old_mail_leaves_the_mailbox_once_the_archive_has_it() {
     assert!(s.archiving.is_none(), "another can start");
 }
 
+/// New mail that isn't here isn't downloaded for the archive: only the old is.
+#[test]
+fn only_old_mail_is_downloaded_to_archive() {
+    let (mut s, id, [_, older, ..]) = mailbox("archive-downloads");
+    let key = MessageKey { account: id.clone(), folder: "INBOX".into(), validity: 3, uid: 4 };
+    file_in(&mut s, Summary { key, subject: "Newer".into(), date: NOW - 60, ..Default::default() }, None);
+    s.take_jobs();
+    s.run("dataFile.archive", &json!({"path": "C:/Mail/archive.pst", "before": BEFORE, "account": id, "folder": "INBOX"})).unwrap();
+    searched(&mut s, &id, std::slice::from_ref(&older));
+    let jobs = s.take_jobs();
+    assert!(matches!(jobs.as_slice(), [Job::FetchBody { key }] if *key == older), "{jobs:?}");
+}
+
 /// A folder that found as many as a server finds at a time may have more: another round
 /// searches again once the first's mail is gone, until a round finds fewer. Downloads that
 /// stop coming aren't waited for for ever.

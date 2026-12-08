@@ -70,6 +70,8 @@ fn a_drafts_follow_up_comes_back_with_it() {
     let went = send(&mut s, &id);
     assert_eq!(s.reply_watches.iter().map(|w| (w.message_id.clone(), w.follow_up)).collect::<Vec<_>>(), [(went, tomorrow(&s))]);
     assert!(s.draft_follow_ups.is_empty(), "{:?}", s.draft_follow_ups);
+    let again = Session::open(s.store.clone(), mailcraft_model::dates::Clock::new(NOW, 0));
+    assert!(again.draft_follow_ups.is_empty(), "nor after a restart: {:?}", again.draft_follow_ups);
 
     // A draft saved again without one opens without one.
     s.run("mail.new", &json!({})).unwrap();

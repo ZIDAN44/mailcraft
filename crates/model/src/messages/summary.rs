@@ -444,6 +444,23 @@ mod tests {
         assert!(!f.follow_up_complete(), "flagged again");
     }
 
+    /// What marks a message signed or encrypted in the list.
+    #[test]
+    fn signed_and_encrypted_by_the_content_type() {
+        for (kind, subtype, protocol, smime_type, name, want) in [
+            ("multipart", "signed", Some("application/pgp-signature"), None, None, Smime::Signed),
+            ("multipart", "signed", Some("application/x-other"), None, None, Smime::None),
+            ("multipart", "encrypted", Some("application/pgp-encrypted"), None, None, Smime::Encrypted),
+            ("application", "pkcs7-mime", None, Some("signed-data"), None, Smime::Signed),
+            ("application", "x-pkcs7-mime", None, Some("enveloped-data"), None, Smime::Encrypted),
+            ("application", "octet-stream", None, None, Some("smime.p7m"), Smime::Encrypted),
+            ("application", "octet-stream", None, None, Some("plan.pdf"), Smime::None),
+            ("text", "plain", None, None, None, Smime::None),
+        ] {
+            assert_eq!(Smime::from_content_type(kind, subtype, protocol, smime_type, name), want, "{kind}/{subtype} {smime_type:?} {name:?}");
+        }
+    }
+
     #[test]
     fn keywords() {
         assert!(is_keyword("$label1") && is_keyword("to_do"));

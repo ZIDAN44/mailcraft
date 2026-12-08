@@ -162,6 +162,19 @@ fn the_address_book_opens_with_the_one_chosen() {
     assert_eq!(back.address_book, book, "kept with the settings");
 }
 
+/// A contact deleted here is deleted on its server, as it was when last read.
+#[test]
+fn a_contact_deleted_goes_from_its_server() {
+    let mut s = sample_session("contact-delete-server");
+    let card = mailcraft_model::vcard::Card { uid: "ben".into(), name: "Ben".into(), ..Default::default() };
+    let book = s.pim["sample"].books[0].id.clone();
+    let stored = mailcraft_model::pim::StoredCard { book, href: "https://d.example/book/ben.vcf".into(), etag: "7".into(), card, dirty: false };
+    s.pim.get_mut("sample").unwrap().cards.push(stored);
+    s.run("contact.delete", &json!({"uid": "ben"})).unwrap();
+    let gone: Vec<(&str, &str)> = s.pim["sample"].deleted.iter().map(|t| (t.href.as_str(), t.etag.as_str())).collect();
+    assert_eq!(gone, [("https://d.example/book/ben.vcf", "7")]);
+}
+
 /// Issue #1: an organisation's shared contacts (Exchange public folders) can be read, not
 /// changed or deleted.
 #[test]

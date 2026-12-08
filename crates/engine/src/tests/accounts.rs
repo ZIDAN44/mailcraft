@@ -506,6 +506,10 @@ fn a_microsoft_account_moves_to_graph() {
         .to_string();
     let last = s.run("account.add", &json!({"email": "bo@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     s.run("account.setSignature", &json!({"account": id, "signature": "Zoe x"})).unwrap();
+    s.run("account.setSignature", &json!({"account": id, "name": "Formal", "signature": "Zoe Park"})).unwrap();
+    s.run("account.signatureDefaults", &json!({"account": id, "new": "Formal"})).unwrap();
+    s.run("account.setAddress", &json!({"account": id, "address": "shop@hotmail.com"})).unwrap();
+    let before = s.account(&id).unwrap().config.clone();
     s.take_jobs();
     let closed = format!("{}. Turn on IMAP", mailcraft_model::MICROSOFT_IMAP_CLOSED);
     s.apply(Event::Status { account: id.clone(), status: SyncStatus::Error { error: closed, kind: FailureKind::MicrosoftImapClosed } });
@@ -516,7 +520,10 @@ fn a_microsoft_account_moves_to_graph() {
     assert_eq!(order, [first.as_str(), new.as_str(), last.as_str()]);
     let c = &s.account(&new).unwrap().config;
     assert_eq!((c.email.as_str(), c.name.as_str()), ("zoe@hotmail.com", "Zoe"));
-    assert_eq!(c.default_signature(true).map(|g| g.text.as_str()), Some("Zoe x"), "its signature goes with it");
+    let signature = |reply| c.default_signature(reply).map(|g| g.text.as_str());
+    assert_eq!((signature(false), signature(true)), (Some("Zoe Park"), Some("Zoe x")), "its signatures go with it");
+    assert_eq!((&c.signatures, &c.signature_new, &c.signature_reply), (&before.signatures, &before.signature_new, &before.signature_reply));
+    assert_eq!(c.identities.iter().map(|i| i.email.as_str()).collect::<Vec<_>>(), ["shop@hotmail.com"], "its other addresses too");
     assert_eq!((c.graph.as_deref(), c.oauth.as_deref()), (Some(mailcraft_model::GRAPH_URL), Some("microsoft")));
     let jobs = s.take_jobs();
     assert!(jobs.iter().any(|j| matches!(j, Job::Remove { account } if *account == id)));

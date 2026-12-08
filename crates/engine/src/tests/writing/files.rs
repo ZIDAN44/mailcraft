@@ -100,7 +100,15 @@ fn attachments_preview_and_save_all() {
     assert!(s.run("attachment.saveAll", &json!({"dir": "/no/such/folder"})).is_err());
     assert_eq!(mailcraft_mime::craft_app_for("application/pdf", "a.pdf"), Some(("pdfcraft", "PdfCraft")));
     assert_eq!(mailcraft_mime::craft_app_for("application/octet-stream", "q.XLSX").map(|a| a.0), Some("gridcraft"));
-    assert_eq!(mailcraft_mime::text_preview_kind("message/rfc822", "fwd.eml"), Some("message"));
+    for (mime, name, kind) in [
+        ("message/rfc822", "fwd.eml", Some("message")),
+        ("text/x-log", "today", Some("text")),
+        ("application/json", "data", Some("text")),
+        ("application/octet-stream", "notes.TXT", Some("text")),
+        ("application/pdf", "a.pdf", None),
+    ] {
+        assert_eq!(mailcraft_mime::text_preview_kind(mime, name), kind, "{mime} {name}");
+    }
 }
 
 /// Save all attachments numbers a name that's taken up to (999); with all of those taken too,

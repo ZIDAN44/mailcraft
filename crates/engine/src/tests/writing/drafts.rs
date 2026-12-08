@@ -655,6 +655,34 @@ fn every_change_to_a_reply_is_something_written() {
     assert!(s.compose_written(), "not saved after all");
 }
 
+/// A reply to everyone kept as a draft opens again with its Cc, where replies go, the receipt
+/// asked for and the conversation it's in.
+#[test]
+fn a_draft_keeps_its_cc_and_its_conversation() {
+    let mut s = sample_session("draft-cc");
+    s.run("mail.new", &json!({})).unwrap();
+    s.run(
+        "compose.update",
+        &json!({"to": "zoe@studio.example", "cc": "Ana <ana@x.example>", "subject": "Kept", "replyTo": "desk@studio.example", "readReceipt": true}),
+    )
+    .unwrap();
+    {
+        let c = s.compose.as_mut().unwrap();
+        c.in_reply_to = "two@x.example".into();
+        c.references = vec!["one@x.example".into(), "two@x.example".into()];
+    }
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.run("compose.discard", &json!({})).unwrap();
+    let key = draft_key(&mut s, "Kept");
+    s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();
+    let c = s.compose.clone().unwrap();
+    assert!(c.cc.contains("ana@x.example"), "{}", c.cc);
+    assert!(c.reply_to.contains("desk@studio.example") && c.show_reply_to, "{}", c.reply_to);
+    assert!(c.read_receipt);
+    let ids: Vec<String> = c.references.iter().map(|r| mailcraft_model::thread::norm_id(r)).collect();
+    assert_eq!((mailcraft_model::thread::norm_id(&c.in_reply_to).as_str(), ids.join(" ").as_str()), ("two@x.example", "one@x.example two@x.example"));
+}
+
 /// A name with a comma in it (`"Park, Zoe"`, as a reply writes it) stays one recipient in the
 /// draft: it was cut at the comma, leaving `Zoe`, and a name holding an address added one.
 #[test]

@@ -131,6 +131,11 @@ fn encrypted_mail_is_decrypted_and_kept_off_the_web() {
     let c = s.compose.clone().unwrap();
     assert!(c.encrypt && c.sign);
     s.run("compose.discard", &json!({})).unwrap();
+    // So is the message forwarded whole.
+    s.run("mail.forwardAsAttachment", &json!({})).unwrap();
+    let c = s.compose.clone().unwrap();
+    assert!(c.encrypt && c.sign);
+    s.run("compose.discard", &json!({})).unwrap();
 }
 
 /// Audit #265: with more messages decrypted than are held in memory (64), the oldest is let go

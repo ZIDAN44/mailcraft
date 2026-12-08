@@ -326,6 +326,19 @@ fn a_task_list_is_asked_for_and_made_at_the_next_sync() {
     assert!(s.pim[&id].new_task_lists.is_empty());
 }
 
+/// A repeating task marked done keeps its done copy in the list it's in, not the default one.
+#[test]
+fn a_done_copy_stays_in_the_tasks_list() {
+    let (mut s, id) = account("caldav-tasks-done-copy");
+    let lists = vec![list(TASKS, "Tasks", true, false), list(CAL, "Personal", false, false)];
+    synced(&mut s, &id, lists, Vec::new(), &[TASKS, CAL], &[]);
+    let made = s.run("task.create", &json!({"title": "Water", "account": id, "list": CAL, "due": "2026-11-02", "repeat": "weekly"})).unwrap();
+    let done = s.run("task.complete", &json!({"uid": made["uid"]})).unwrap();
+    let copy = stored(&s, &id, done["done"].as_str().unwrap());
+    assert!(copy.task.is_done());
+    assert_eq!(copy.list, CAL);
+}
+
 /// Another calendar server given by hand: the old one's tasks go at once, one changed here and
 /// never sent is kept on this computer, and can be changed there.
 #[test]

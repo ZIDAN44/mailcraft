@@ -59,6 +59,18 @@ fn a_word_document() {
     assert_eq!(b[2], Block::Table(vec![vec!["A1".into(), "B1\nmore".into()]]));
 }
 
+/// A table inside a cell: the cell keeps the words before it.
+#[test]
+fn a_table_in_a_cell_keeps_the_cells_words() {
+    let p = |t: &str| format!("<w:p><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let inner = format!("<w:tbl><w:tr><w:tc>{}</w:tc></w:tr></w:tbl>", p("Inner"));
+    let doc = format!("<w:document><w:body><w:tbl><w:tr><w:tc>{}{inner}{}</w:tc></w:tr></w:tbl></w:body></w:document>", p("Before"), p("After"));
+    let Some(Preview::Document(b)) = preview("plan.docx", "", &zip(&[("word/document.xml", &doc)])) else { panic!("not a document") };
+    let [Block::Table(rows)] = b.as_slice() else { panic!("{b:?}") };
+    let [row] = rows.as_slice() else { panic!("{rows:?}") };
+    assert!(row.len() == 1 && ["Before", "Inner", "After"].iter().all(|w| row[0].contains(w)), "{row:?}");
+}
+
 #[test]
 fn a_workbook_and_slides() {
     let wb = r#"<workbook><sheets><sheet name="Costs &amp; days" sheetId="1" r:id="rId1"/></sheets></workbook>"#;

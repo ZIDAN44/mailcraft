@@ -692,3 +692,18 @@ fn a_room_is_picked_from_those_the_server_lists() {
     );
     windows::layout::SIZE.with(|s| s.set(egui::vec2(1280.0, 800.0)));
 }
+
+/// The row of all together is darker where Ana's meeting is, and clear where everyone is free.
+#[test]
+fn all_together_shows_the_time_taken() {
+    let (mut a, ctx, _) = with_ana("schedule-taken");
+    let out = sized_frame(&ctx, &mut a, windows::layout::SIZE.with(std::cell::Cell::get), vec![]);
+    let drawn = texts_in(&out.shapes);
+    let y = at(&drawn, "All together").center().y;
+    let busy = a.ui.tokens.accent.gamma_multiply(0.75);
+    let taken = |hour: &str| {
+        let p = egui::pos2(at(&drawn, hour).min.x + 6.0, y);
+        out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == busy && r.rect.contains(p)))
+    };
+    assert!(taken("08:00") && !taken("20:00"));
+}

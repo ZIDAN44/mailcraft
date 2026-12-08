@@ -121,6 +121,12 @@ fn autoarchive_asks_then_goes_folder_by_folder() {
     s.tick();
     assert!(s.take_auto_archive_ask());
 
+    // Mail that came since is in Projects too: not old, so it stays.
+    let key = MessageKey { account: id.clone(), folder: "INBOX/Projects".into(), validity: 3, uid: 2 };
+    let came = Summary { key, subject: "New plans".into(), date: s.clock.now - DAY, ..Default::default() };
+    file_in(&mut s, came, Some(b"Subject: New plans\r\n\r\nText.\r\n"));
+    s.take_jobs();
+
     // Archive now: the Inbox's group first.
     assert_eq!(s.run("autoArchive.run", &json!({})).unwrap()["groups"], 2);
     assert!(s.auto_archive_running());

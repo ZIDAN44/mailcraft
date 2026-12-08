@@ -49,6 +49,23 @@ fn answering_in_the_message_moves_it_and_its_earlier_versions() {
     assert!(has(&mut s, "Sent", "Accepted: Grade review"));
 }
 
+/// Invited through a mailing list, the user isn't among the guests: the answer, and the copy in
+/// the calendar, still say who answered and what.
+#[test]
+fn an_invitation_to_a_list_is_answered_by_name() {
+    let mut s = sample_session("answered-list");
+    let uid = "list@studio.example";
+    let list = Attendee { email: "everyone@lists.example".into(), partstat: "NEEDS-ACTION".into(), rsvp: true, ..Default::default() };
+    deliver(&mut s, 1, ZOE, "REQUEST", &[CalEvent { attendees: vec![list], ..invitation(uid, "All hands", 0) }], NOW);
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    let mine = |e: &CalEvent| e.attendees.iter().find(|a| a.email == "riley@studio.example").map(|a| (a.partstat.clone(), a.rsvp));
+    assert_eq!(mine(&parts(&s, uid)[0].event), Some(("ACCEPTED".to_string(), false)));
+    let sent = s.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap();
+    let key = sent.messages.iter().find(|m| m.subject == "Accepted: All hands").map(|m| m.key.clone()).expect("the answer went");
+    let answer = s.message_calendar(&key).unwrap();
+    assert_eq!((answer.events[0].attendees.len(), mine(&answer.events[0])), (1, Some(("ACCEPTED".to_string(), false))));
+}
+
 /// Answered from the calendar (the event form): its invitations in the Inbox go too. With the
 /// option off, nothing moves.
 #[test]

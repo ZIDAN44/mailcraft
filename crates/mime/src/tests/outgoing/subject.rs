@@ -53,6 +53,7 @@ fn folded_duplicate_and_missing_subjects() {
     let text = String::from_utf8_lossy(&out);
     assert!(!text.split("\n\n").next().unwrap_or_default().contains('\r'), "{text}");
     assert_eq!(parse(&out).unwrap().subject, "Sch\u{f6}n");
+    assert_eq!(with_subject(b"To: b@studio.example\n\nbody", "Added"), b"To: b@studio.example\nSubject: Added\n\nbody".to_vec());
     // No blank line at all, no line end at the end, or nothing: still a header with a subject.
     assert_eq!(with_subject(b"To: b@studio.example", "x"), b"To: b@studio.example\r\nSubject: x\r\n".to_vec());
     assert_eq!(with_subject(b"", "x"), b"Subject: x\r\n".to_vec());

@@ -82,7 +82,14 @@ fn the_rules_on_the_server_are_asked_for_shown_and_changed() {
     s.apply(Event::ServerRules { account: id.clone(), rules: Some(rules), error: None });
     s.run("rules.serverSave", &json!({"account": id, "rule": rule("Bills", "bill")})).unwrap();
     let (made, _) = ops(&mut s);
-    assert!(matches!(&made[..], [ServerRuleOp::Create { now }] if now.priority == 3 && now.name == "Bills"));
+    assert!(
+        matches!(&made[..], [ServerRuleOp::Create { now }] if now.priority == 3 && now.name == "Bills" && now.enabled && now.rule.as_ref().is_some_and(|r| r.name == "Bills"))
+    );
+    // Turned off, the rule itself says so too.
+    s.apply(Event::ServerRules { account: id.clone(), rules: Some(ServerRules { outlook_list: false, ..on_server() }), error: None });
+    s.run("rules.serverSwitch", &json!({"account": id, "id": "R1", "on": false})).unwrap();
+    let (off, _) = ops(&mut s);
+    assert!(matches!(&off[..], [ServerRuleOp::Set { now, .. }] if !now.enabled && now.rule.as_ref().is_some_and(|r| !r.enabled && r.name == "News")));
     s.apply(Event::ServerRules { account: id.clone(), rules: Some(ServerRules { outlook_list: false, ..on_server() }), error: None });
     s.run("rules.serverMove", &json!({"account": id, "id": "R2", "up": true})).unwrap();
     let (moved, _) = ops(&mut s);
@@ -98,8 +105,10 @@ fn the_rules_on_the_server_are_asked_for_shown_and_changed() {
     // A rule made elsewhere is turned on or off, moved or deleted here, not changed.
     s.apply(Event::ServerRules { account: id.clone(), rules: Some(ServerRules { outlook_list: false, ..on_server() }), error: None });
     assert!(s.run("rules.serverSave", &json!({"account": id, "id": "R2", "rule": rule("Forward", "x")})).is_err());
-    s.run("rules.serverSave", &json!({"account": id, "id": "R1", "rule": rule("News", "newsletter")})).unwrap();
+    let renamed = Rule { enabled: false, ..rule("Letters", "newsletter") };
+    s.run("rules.serverSave", &json!({"account": id, "id": "R1", "rule": renamed})).unwrap();
     let (changed, _) = ops(&mut s);
+    assert!(matches!(&changed[..], [ServerRuleOp::Set { now, .. }] if now.name == "Letters" && !now.enabled));
     assert!(
         matches!(&changed[..], [ServerRuleOp::Set { now, .. }] if now.rule.as_ref().is_some_and(|r| r.conditions == [Condition::Subject("newsletter".into())]))
     );

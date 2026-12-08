@@ -28,6 +28,11 @@ fn one_occurrence_is_changed_on_its_own() {
     let mut s = sample_session("occurrence-change");
     let (uid, first) = my_series(&mut s);
     let second = first + WEEK;
+    // The series has a week taken out and a day added: its own, not the occurrence's.
+    for e in s.pim.get_mut("sample").unwrap().events.iter_mut().filter(|e| e.event.uid == uid) {
+        e.event.exdates = vec![first + 6 * WEEK];
+        e.event.rdates = vec![first + 6 * WEEK + 86_400];
+    }
     s.run(
         "event.update",
         &json!({"uid": uid, "occurrence": second, "summary": "Stand-up (Room 2)", "location": "Room 2", "start": "2026-10-28T10:00", "end": "2026-10-28T10:30"}),
@@ -42,7 +47,7 @@ fn one_occurrence_is_changed_on_its_own() {
     assert_eq!(weeks[1], (second + 3600, "Stand-up (Room 2)".to_string()));
     assert_eq!(weeks[2], (first + 2 * WEEK, "Stand-up".to_string()));
     let own = parts(&s, &uid).into_iter().find(|e| e.event.recurrence_id == Some(second)).expect("kept as a changed occurrence");
-    assert!(own.event.rrule.is_none() && own.event.exdates.is_empty());
+    assert!(own.event.rrule.is_none() && own.event.exdates.is_empty() && own.event.rdates.is_empty());
     assert_eq!(own.event.sequence, m.sequence + 1, "a new version of that occurrence");
     // Zoe is sent that occurrence alone: one event, naming it.
     let (method, raw) = sent_calendar(&s, "Sent", "Updated: Stand-up (Room 2)");
