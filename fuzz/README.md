@@ -89,7 +89,7 @@ The fuzzer keeps what it finds in `corpus/` and `artifacts/`. Git ignores both f
 | `pst_pim_text` | Contact and task text, exported and read back |
 | `sieve` | Another program's Sieve script, read for the automatic reply it sends |
 | `signature` | A signature as HTML code or a saved web page |
-| `signature_details` | A message's text read for the phone numbers and web addresses in its signature |
+| `signature_details` | A message's text read for the phone numbers and web addresses in its signature, and for the addresses the reading pane makes links of |
 | `tls_hello` | A server's answer to the hello asking what older encryption it takes: records, its hello, certificates, a DHE key |
 | `tnef` | `winmail.dat` (TNEF): files, body, attached messages, compressed RTF |
 | `uuencode` | Files written into a message's text with uuencode, alone and as a message's text |

@@ -15,6 +15,7 @@ pub mod mailto;
 pub mod messages;
 pub mod pim;
 pub mod search;
+pub mod written_links;
 
 mod account;
 mod folder;

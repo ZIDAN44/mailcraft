@@ -1,9 +1,11 @@
 //! The text of someone's message read for the details in their signature (issue #178): their
-//! phone numbers and web addresses, never more than a few, each found in the text.
+//! phone numbers and web addresses, never more than a few, each found in the text; and for the
+//! web and mail addresses written out in it, which the reading pane makes links of.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use mailcraft_model::pim::signature::signature_details;
+use mailcraft_model::written_links::written_links;
 
 fuzz_target!(|data: &[u8]| {
     let text = String::from_utf8_lossy(data);
@@ -14,5 +16,10 @@ fuzz_target!(|data: &[u8]| {
     for p in &found.phones {
         let digits = p.chars().filter(char::is_ascii_digit).count();
         assert!((7..=15).contains(&digits), "{p}");
+    }
+    let mut end = 0;
+    for w in written_links(&text) {
+        assert!(w.at.start >= end && text.get(w.at.clone()).is_some_and(|t| !t.is_empty()), "{w:?}");
+        end = w.at.end;
     }
 });
