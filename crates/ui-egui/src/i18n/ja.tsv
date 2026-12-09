@@ -2468,3 +2468,6 @@ count	occurrences	回
 	Show it here…	ここに表示…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	アプリ パスワードでは、Google はメールアプリにメールの読み取りだけを許可し、予定表は許可しません。非公開 URL を使うと、ここに読み取り専用で表示できます。ウェブの Google カレンダーの設定でカレンダーを選び、「カレンダーの統合」から iCal 形式の非公開 URL をコピーしてください。この URL を知っている人は誰でも予定表を読めます。
 	Open Google Calendar's settings	Google カレンダーの設定を開く
+	Meeting request	会議への招待
+	Meeting cancelled	会議のキャンセル
+	Meeting response	会議への返答

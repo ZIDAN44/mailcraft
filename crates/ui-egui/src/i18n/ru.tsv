@@ -2485,3 +2485,6 @@ count	occurrences	повторений
 	Show it here…	Показать здесь…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	С паролем приложения Google разрешает почтовым программам читать только почту, но не календарь. Закрытый адрес покажет его здесь, только для чтения: в настройках Google Календаря в браузере выберите свой календарь, затем «Интеграция календаря», и скопируйте закрытый адрес в формате iCal. Любой, у кого есть этот адрес, может читать календарь.
 	Open Google Calendar's settings	Открыть настройки Google Календаря
+	Meeting request	Приглашение на встречу
+	Meeting cancelled	Встреча отменена
+	Meeting response	Ответ на приглашение на встречу

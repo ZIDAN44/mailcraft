@@ -2,6 +2,7 @@
 //! the subject line with its markers, the buttons shown on hover, clicks and drags, and its
 //! right-click menu.
 
+use mailcraft_engine::model::Meeting;
 use mailcraft_engine::{ListColumn, RowAction};
 
 use super::*;
@@ -156,6 +157,9 @@ impl MessageRow<'_> {
             (m.flags.flagged, "Flagged"),
             (m.flags.follow_up_complete(), "Completed"),
             (m.has_attachments, "Has attachments"),
+            (m.meeting == Meeting::Request, "Meeting request"),
+            (m.meeting == Meeting::Cancel, "Meeting cancelled"),
+            (m.meeting == Meeting::Reply, "Meeting response"),
         ] {
             if on {
                 spoken.push(tl!(word).to_string());
@@ -378,6 +382,11 @@ impl MessageRow<'_> {
             }
             if m.has_attachments && own {
                 marker(Icon::Attach, t.dim, &mut icons_w);
+            }
+            // A meeting's mail (an invitation, a cancellation, an answer): the calendar, beside
+            // the paperclip, as Outlook marks it (issue #424); what kind is said to a reader.
+            if !m.meeting.is_none() && own {
+                marker(Icon::Calendar, t.dim, &mut icons_w);
             }
             // S/MIME, as the header says (checked once it's opened).
             match m.smime {

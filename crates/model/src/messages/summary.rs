@@ -297,6 +297,42 @@ pub struct Summary {
     /// reply was begun to; empty for other mail.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub forward_of: String,
+    /// A meeting's mail (iMIP, RFC 6047): an invitation, a cancellation or a guest's answer, for
+    /// the list to mark as Outlook does (issue #424); [`Meeting::None`] for other mail, and for
+    /// mail cached before.
+    #[serde(default, skip_serializing_if = "Meeting::is_none")]
+    pub meeting: Meeting,
+}
+
+/// What a meeting's mail is ([`Summary::meeting`]), by the method of the calendar it carries.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Meeting {
+    #[default]
+    None,
+    /// An invitation, or a change to a meeting (`REQUEST`).
+    Request,
+    /// A meeting called off (`CANCEL`).
+    Cancel,
+    /// A guest's answer, or a new time they propose (`REPLY`, `COUNTER`).
+    Reply,
+}
+
+impl Meeting {
+    pub fn is_none(&self) -> bool {
+        *self == Meeting::None
+    }
+
+    /// From a calendar's `METHOD` (any case); [`Meeting::None`] for a calendar sent to be
+    /// added (`PUBLISH`) and anything else.
+    pub fn of_method(method: &str) -> Meeting {
+        match method.trim().to_ascii_uppercase().as_str() {
+            "REQUEST" => Meeting::Request,
+            "CANCEL" => Meeting::Cancel,
+            "REPLY" | "COUNTER" => Meeting::Reply,
+            _ => Meeting::None,
+        }
+    }
 }
 
 /// [`Summary::reaction`] of a message whose header says it's a reaction, its emoji (in its

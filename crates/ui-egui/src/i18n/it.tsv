@@ -2471,3 +2471,6 @@ count	occurrences	ripetizioni
 	Show it here…	Mostralo qui…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Con una password per le app, Google lascia leggere alle app di posta solo la posta, non il calendario. Il suo indirizzo segreto lo mostra qui, in sola lettura: nelle impostazioni di Google Calendar sul web scegli il tuo calendario, poi «Integra calendario», e copia l'indirizzo segreto in formato iCal. Chiunque abbia quell'indirizzo può leggere il calendario.
 	Open Google Calendar's settings	Apri le impostazioni di Google Calendar
+	Meeting request	Invito a una riunione
+	Meeting cancelled	Riunione annullata
+	Meeting response	Risposta a una riunione

@@ -172,6 +172,10 @@ pub fn fill_from_source(m: &mut Summary, raw: &[u8]) {
         m.forward_of = full.forward_of;
     }
     m.importance = if m.importance != 0 { m.importance } else { full.importance };
+    // A meeting's mail, as its calendar says (its header alone often doesn't, issue #424).
+    if !full.meeting.is_none() {
+        m.meeting = full.meeting;
+    }
     if m.size == 0 {
         m.size = u32::try_from(raw.len()).unwrap_or(u32::MAX);
     }

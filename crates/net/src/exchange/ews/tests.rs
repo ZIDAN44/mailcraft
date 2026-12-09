@@ -271,3 +271,19 @@ fn the_backend_cookie_is_taken_safely() {
     assert_eq!(got(&[&format!("X-BackEndOverrideCookie={}", "x".repeat(5000))]), None);
     assert_eq!(watch::backend_cookie(&[("Set-Cookie2".into(), "X-BackEndOverrideCookie=A".into())]), None);
 }
+
+/// Issue #424: a meeting's mail is marked in the list by the kind of item Exchange keeps it as.
+#[test]
+fn a_meetings_item_says_what_it_is() {
+    use mailcraft_model::Meeting;
+    for (kind, meeting) in [
+        ("MeetingRequest", Meeting::Request),
+        ("MeetingCancellation", Meeting::Cancel),
+        ("MeetingResponse", Meeting::Reply),
+        ("Message", Meeting::None),
+    ] {
+        let doc = parse(&format!("<m:Items><t:{kind}><t:ItemId Id=\"A1\"/><t:Subject>Review</t:Subject></t:{kind}></m:Items>"));
+        let it = doc.find(kind).unwrap();
+        assert_eq!(item_summary(it, MessageKey::default()).meeting, meeting, "{kind}");
+    }
+}

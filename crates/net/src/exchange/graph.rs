@@ -651,6 +651,12 @@ fn message_summary(m: &Value, key: MessageKey) -> Summary {
     let mut s = mime::summary_from_header(&header_block(m), key, flags(m), 0, received);
     s.preview = m.get("bodyPreview").and_then(Value::as_str).map(mime::preview).unwrap_or_default();
     s.has_attachments = m.get("hasAttachments").and_then(Value::as_bool).unwrap_or(false);
+    // A meeting's mail is a message of its own kind (#424); a cancellation's, once its source comes.
+    s.meeting = match m.get("@odata.type").and_then(Value::as_str).unwrap_or_default() {
+        "#microsoft.graph.eventMessageRequest" => mailcraft_model::Meeting::Request,
+        "#microsoft.graph.eventMessageResponse" => mailcraft_model::Meeting::Reply,
+        _ => mailcraft_model::Meeting::None,
+    };
     s
 }
 

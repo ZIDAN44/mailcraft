@@ -100,5 +100,18 @@ pub(super) fn item_summary(it: &El, key: MessageKey) -> Summary {
     let size = it.text_of("Size").and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
     let mut s = mime::summary_from_header(&header_block(it), key, flags(it), size, received);
     s.has_attachments = it.text_of("HasAttachments").is_some_and(|v| v == "true");
+    s.meeting = meeting_of(it);
     s
+}
+
+/// What meeting's mail an item is, as Exchange keeps it (issue #424): an invitation, a
+/// cancellation or a guest's answer each has an element of its own.
+fn meeting_of(it: &El) -> mailcraft_model::Meeting {
+    use mailcraft_model::Meeting;
+    match it.name.as_str() {
+        "MeetingRequest" => Meeting::Request,
+        "MeetingCancellation" => Meeting::Cancel,
+        "MeetingResponse" => Meeting::Reply,
+        _ => Meeting::None,
+    }
 }
