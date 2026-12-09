@@ -180,6 +180,16 @@ fn month_views_show_iso_week_numbers() {
         let shown = texts.iter().filter(|text| text.as_str() == week.to_string()).count();
         assert_eq!(shown, 2, "week {week} in the navigator and Month view: {texts:?}");
     }
+    // In the Month view, on its week's line of day numbers, as the navigator's are: week 41 beside
+    // Monday the 5th (it was halfway down the row, below them).
+    let drawn = drawn_text(&ctx, &mut a, egui::vec2(1280.0, 800.0));
+    let week = drawn.iter().filter(|d| d.text == "41").max_by(|x, y| x.rect.left().total_cmp(&y.rect.left())).expect("week 41 in the Month view");
+    let monday = drawn
+        .iter()
+        .filter(|d| d.text == "5" && d.rect.left() > week.rect.right() && d.rect.left() < week.rect.right() + 60.0)
+        .min_by(|x, y| (x.rect.center().y - week.rect.center().y).abs().total_cmp(&(y.rect.center().y - week.rect.center().y).abs()))
+        .expect("Monday the 5th beside it");
+    assert!((monday.rect.center().y - week.rect.center().y).abs() < 1.0, "on the day numbers' line: week {:?}, day {:?}", week.rect, monday.rect);
 
     a.run("calendar.weekNumbers", json!({"on": false}));
     for _ in 0..2 {

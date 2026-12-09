@@ -512,6 +512,9 @@ fn chip(ui: &mut Ui, t: &Tokens, rect: Rect, item: &AgendaItem, text: &str, mova
 const MINI_ROW_H: f32 = 28.0;
 /// The week-number gutter in a small month and the full Month view.
 const WEEK_NUMBER_W: f32 = 22.0;
+/// How far down a Month view's cell its day's number sits (its middle), and its week's number
+/// beside it.
+const DAY_NUMBER_Y: f32 = 12.0;
 
 /// The month view's rows at their shortest: a day's number over its "n more" link.
 const MONTH_ROW_MIN: f32 = 42.0;
@@ -552,9 +555,11 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
     }
     for w in 0..6 {
         if s.prefs.calendar_week_numbers {
+            // On the line of its days' numbers, as the navigator's sit beside their days (halfway
+            // down the row, it was below them).
             let week_at = mr.rect(Rect::from_min_size(pos2(area.min.x, area.min.y + head + rh * w as f32), vec2(week_number_w, rh)));
             ui.painter().text(
-                week_at.center(),
+                pos2(week_at.center().x, week_at.top() + DAY_NUMBER_Y),
                 Align2::CENTER_CENTER,
                 crate::i18n::number(u64::from(dates::iso_week(d0 + w * 7))),
                 theme::regular(crate::sizes::CAPTION),
@@ -580,7 +585,7 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
                 ui.painter().hline(r.x_range(), r.top() + 0.5, line);
             }
             let (_, m, dd) = civil_from_days(d);
-            let num_pos = mr.pos(at.min + vec2(14.0, 12.0));
+            let num_pos = mr.pos(at.min + vec2(14.0, DAY_NUMBER_Y));
             if d == now {
                 ui.painter().circle_filled(num_pos, 10.0, t.accent);
             }
@@ -596,7 +601,7 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
             if dd == 1 && d != now && cw > 90.0 {
                 // In the language's order ("1 December", "12月1日").
                 let text = tf!("{day} {month}", day = dd, month = date_month_name(m));
-                let from = mr.pos(at.min + vec2(10.0, 12.0));
+                let from = mr.pos(at.min + vec2(10.0, DAY_NUMBER_Y));
                 ui.painter().text(from, mr.align(Align2::LEFT_CENTER), text, theme::semibold(crate::sizes::CAPTION), ink);
             } else {
                 ui.painter().text(num_pos, Align2::CENTER_CENTER, dd.to_string(), theme::regular(crate::sizes::CAPTION), ink);
