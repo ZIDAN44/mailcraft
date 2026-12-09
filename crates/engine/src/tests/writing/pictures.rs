@@ -209,3 +209,44 @@ Content-Type: multipart/mixed; boundary=\"M\"\r\n\r\n--M\r\nContent-Type: text/p
     s.run("mail.reply", &json!({})).unwrap();
     assert!(s.compose.as_ref().unwrap().attachments.is_empty(), "a reply leaves files out, as Outlook's");
 }
+
+/// Issue #440: two signatures alike but for their logo (`<img alt="logo" src=" data:…">`, a
+/// space before it as the reporter's code has it). Switched from one to the other, the text
+/// changed and the logo didn't: the second's went in under the first's `cid:` (each signature's
+/// first picture is `signature1`), and the window, which decodes a picture once by its `cid:`,
+/// kept drawing the first. A different picture goes in under a `cid:` of its own; the same one
+/// put in again keeps its own.
+#[test]
+fn switching_signatures_switches_their_pictures() {
+    use mailcraft_model::base64::encode;
+    let mut s = sample_session("signature-switch-pictures");
+    const DOT: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    let big = sample::sample_png();
+    let code = |b64: &str| format!(r#"<p><img alt="logo" src=" data:image/png;base64,{b64}"/></p><p>Riley Moreno</p>"#);
+    s.run("account.setSignature", &json!({"account": "sample", "name": "Studio", "signature": "Riley Moreno", "html": code(&encode(&big))})).unwrap();
+    s.run("account.setSignature", &json!({"account": "sample", "name": "Festival", "signature": "Riley Moreno", "html": code(DOT)})).unwrap();
+    s.run("account.signatureDefaults", &json!({"account": "sample", "new": "Studio", "reply": "Studio"})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    // The picture the message shows, and its data.
+    let shown = |s: &crate::Session| {
+        let c = s.compose.as_ref().unwrap();
+        let cids = mailcraft_mime::rich::pictures(&c.body, &c.styles);
+        let [cid] = cids.as_slice() else { panic!("one picture: {cids:?}") };
+        let data = c.inline.iter().find(|p| &p.cid == cid).map(|p| p.data.clone()).expect("its data");
+        (cid.clone(), data)
+    };
+    let (studio, data) = shown(&s);
+    assert_eq!(data, big, "the default's logo");
+    s.run("compose.insertSignature", &json!({"name": "Festival"})).unwrap();
+    let (festival, data) = shown(&s);
+    assert_eq!(mailcraft_model::base64::encode(&data), DOT, "the other's logo");
+    assert_ne!(festival, studio, "under a cid: of its own, so the window draws it");
+    s.run("compose.insertSignature", &json!({"name": "Studio"})).unwrap();
+    let (back, data) = shown(&s);
+    assert_eq!(data, big);
+    assert_ne!(back, festival);
+    assert_eq!(s.compose.as_ref().unwrap().inline.len(), 1, "the one switched from goes");
+    // The same one again: its picture keeps its cid:.
+    s.run("compose.insertSignature", &json!({"name": "Studio"})).unwrap();
+    assert_eq!(shown(&s).0, back);
+}

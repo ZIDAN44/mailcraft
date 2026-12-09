@@ -317,11 +317,26 @@ impl Session {
             }
         }
         c.signature = block;
+        let tag = c.signature_tag.clone();
+        // Another picture where the one taken out had one (each signature's first is
+        // `signature1`): the one put in takes a tag of its own, as the window draws a picture by
+        // its `cid:`, decoded once (#440: switched to a signature with another logo, the first's
+        // stayed). The same one put in again keeps its tag.
+        let other = |p: &mime::InlinePicture| {
+            let cid = mime::message_signature_cid(&p.cid, &tag);
+            c.inline.iter().any(|q| q.cid == cid && q.data != p.data)
+        };
+        let fresh = !tag.is_empty() && sig.is_some_and(|g| signature_parts(g).2.iter().any(other));
         // The pictures of the one taken out go (those of the one put in come back with it).
         let shown = mime::rich::pictures(&c.body, &c.styles);
-        let tag = c.signature_tag.clone();
         let quoted: Vec<String> = c.quote.as_ref().map(|q| q.picture_cids()).unwrap_or_default();
         c.inline.retain(|p| mime::signature_cid_tag(&p.cid) != Some(tag.as_str()) || shown.contains(&p.cid) || quoted.contains(&p.cid));
+        if fresh {
+            let new = format!("{:012x}", self.random() & 0xFFFF_FFFF_FFFF);
+            if let Some(c) = self.compose.as_mut() {
+                c.signature_tag = new;
+            }
+        }
         self.style_signature(sig);
         Ok(start..start + text.chars().count())
     }
