@@ -558,7 +558,8 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
     if f.reading_notes {
         ui.add_space(4.0);
         notes(ui, t, &f.description, acts);
-        if !f.read_only && ui.small_button(tl!("Edit notes")).clicked() {
+        // As tall as the buttons under it (a small one was half their height, #428).
+        if !f.read_only && ui.button(tl!("Edit notes")).clicked() {
             f.reading_notes = false;
         }
     }

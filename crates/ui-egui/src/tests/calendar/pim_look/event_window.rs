@@ -84,6 +84,17 @@ fn a_forms_buttons_never_overlap_however_long_their_words() {
     }
 }
 
+/// #428: Edit notes is a button as tall as Forward meeting… and Delegate… under it (it was a
+/// small one, half their height).
+#[test]
+fn edit_notes_is_as_tall_as_the_buttons_beside_it() {
+    let (mut a, ctx) = meeting("edit-notes", "en");
+    let named = named(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    let edit = button(&named, "Edit notes");
+    let forward = button(&named, "Forward meeting…");
+    assert!((edit.height() - forward.height()).abs() < 1.0, "{edit:?} {forward:?}");
+}
+
 /// #427: the notes' scroll bar is at their box's right edge (shrunk to the longest line, it was
 /// drawn a short way into the box, over where text could go).
 #[test]
