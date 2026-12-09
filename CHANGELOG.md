@@ -68,6 +68,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - A contact with a photo and no email address shows the photo in People, where only its form did (#421).
 - Changing an account's calendar server, or who signs in to it, takes the old server's tasks away with its calendars and contacts, keeping those changed here and not yet sent on this computer: they stayed until the new server's task lists came, and for good where it has none.
 - In an event's window, **Print** and **Delete the series** go on a line of their own over **Save** and the rest when the buttons don't all fit, where in Russian and other long-worded languages they were drawn over them (#426).
+- In an event's notes, the scroll bar is at the box's edge, where it sat in the middle of the box (#427).
 
 ## 0.45.0 - 2026-12-05
 

@@ -100,10 +100,13 @@ pub(super) fn notes(ui: &mut Ui, t: &Tokens, text: &str, acts: &mut Vec<Action>)
     egui::Frame::new()
         .stroke(egui::Stroke::new(1.0, t.border))
         .corner_radius(crate::sizes::SURFACE_RADIUS)
-        .inner_margin(Margin::symmetric(10, 8))
+        // Its scroll bar against the box's edge (the margin's on the text's side).
+        .inner_margin(Margin { left: 10, right: 2, top: 8, bottom: 8 })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            egui::ScrollArea::vertical().id_salt("event-notes-read").max_height(NOTES_MAX_H).show(ui, |ui| {
+            // As wide as the box, its scroll bar at its edge: shrunk to the notes' longest line,
+            // the bar was drawn in the middle of the box (#427).
+            egui::ScrollArea::vertical().id_salt("event-notes-read").auto_shrink([false, true]).max_height(NOTES_MAX_H).show(ui, |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
                 let mut blank = 0;
                 for line in mailcraft_engine::model::ical::note_lines(text) {

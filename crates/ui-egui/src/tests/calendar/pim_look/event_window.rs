@@ -83,3 +83,30 @@ fn a_forms_buttons_never_overlap_however_long_their_words() {
         }
     }
 }
+
+/// #427: the notes' scroll bar is at their box's right edge (shrunk to the longest line, it was
+/// drawn a short way into the box, over where text could go).
+#[test]
+fn the_notes_scroll_bar_is_at_their_boxs_edge() {
+    let (mut a, ctx) = meeting("scroll-bar", "en");
+    let out = sized_frame(&ctx, &mut a, egui::vec2(1280.0, 900.0), vec![]);
+    let texts = texts_in(&out.shapes);
+    let first = texts.iter().find(|d| d.text == "Point 1").map(|d| d.rect).expect("the notes drawn");
+    let rects: Vec<egui::epaint::RectShape> =
+        out.shapes.iter().filter_map(|c| if let egui::Shape::Rect(r) = &c.shape { Some(r.clone()) } else { None }).collect();
+    // The notes' box: the framed rectangle around their first line.
+    let boxed = rects
+        .iter()
+        .filter(|r| r.stroke.width > 0.0 && r.rect.contains(first.center()) && r.rect.height() < 400.0)
+        .map(|r| r.rect)
+        .min_by(|x, y| x.area().total_cmp(&y.area()))
+        .expect("the notes' box");
+    // Its scroll bar: a narrow, tall bar inside it.
+    let bar = rects
+        .iter()
+        .map(|r| r.rect)
+        .filter(|r| boxed.contains_rect(*r) && r.width() < 16.0 && r.height() > 30.0)
+        .max_by(|x, y| x.right().total_cmp(&y.right()))
+        .expect("a scroll bar in the box");
+    assert!(boxed.right() - bar.right() < 6.0, "the bar at the box's edge: {bar:?} in {boxed:?}");
+}
