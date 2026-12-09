@@ -265,14 +265,16 @@ fn mini_month(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>
             }
         });
     });
-    let w = ((ui.available_width() - 4.0) / 7.0).clamp(20.0, 34.0);
+    let week_number_w = if s.prefs.calendar_week_numbers { WEEK_NUMBER_W } else { 0.0 };
+    let w = ((ui.available_width() - week_number_w - 4.0) / 7.0).clamp(20.0, 34.0);
+    let width = week_number_w + w * 7.0;
     // The week from where the interface's text starts: Monday at the right in Arabic and Hebrew,
     // the days running leftward (each row as tall as a row of widgets, as it was).
-    let (heads, _) = ui.allocate_exact_size(vec2(w * 7.0, ui.spacing().interact_size.y.max(18.0)), Sense::hover());
+    let (heads, _) = ui.allocate_exact_size(vec2(width, ui.spacing().interact_size.y.max(18.0)), Sense::hover());
     let mr = crate::bidi::Mirror::new(heads);
     for (i, d) in dates::WEEKDAYS.iter().enumerate() {
         ui.painter().text(
-            pos2(mr.x(heads.min.x + w * (i as f32 + 0.5)), heads.center().y),
+            pos2(mr.x(heads.min.x + week_number_w + w * (i as f32 + 0.5)), heads.center().y),
             Align2::CENTER_CENTER,
             weekday_letter(d),
             theme::regular(crate::sizes::CAPTION),
@@ -285,23 +287,34 @@ fn mini_month(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>
     let (todo_day, mode) = (st.todo_day, s.cal_mode);
     let picked = move |d: i64| if bar { todo_day == Some(d) } else { d >= sel0 && d < sel1 && mode != CalMode::Month };
     for week in 0..6 {
-        let (row, _) = ui.allocate_exact_size(vec2(w * 7.0, MINI_ROW_H), Sense::hover());
+        let (row, _) = ui.allocate_exact_size(vec2(width, MINI_ROW_H), Sense::hover());
         let mr = crate::bidi::Mirror::new(row);
+        let week_start = start + week * 7;
+        if s.prefs.calendar_week_numbers {
+            let week_at = mr.rect(Rect::from_min_size(row.min, vec2(week_number_w, MINI_ROW_H)));
+            ui.painter().text(
+                week_at.center(),
+                Align2::CENTER_CENTER,
+                crate::i18n::number(u64::from(dates::iso_week(week_start))),
+                theme::regular(crate::sizes::CAPTION),
+                t.faint,
+            );
+        }
         // The days picked in this week as one band (seven pills with gaps, it was); not today
         // alone, its circle says it.
         let row0 = row.min;
-        let days: Vec<i64> = (0..7).map(|i| start + week * 7 + i).filter(|d| picked(*d)).collect();
+        let days: Vec<i64> = (0..7).map(|i| week_start + i).filter(|d| picked(*d)).collect();
         if let (Some(first), Some(last)) = (days.first(), days.last())
             && !(days.len() == 1 && *first == now)
         {
-            let x0 = row0.x + w * (first - (start + week * 7)) as f32;
-            let x1 = row0.x + w * (last - (start + week * 7) + 1) as f32;
+            let x0 = row0.x + week_number_w + w * (first - week_start) as f32;
+            let x1 = row0.x + week_number_w + w * (last - week_start + 1) as f32;
             let band = mr.rect(Rect::from_min_max(pos2(x0, row0.y + 1.0), pos2(x1, row0.y + MINI_ROW_H - 1.0)));
             ui.painter().rect_filled(band, f32::from(crate::sizes::CONTROL_RADIUS), t.accent_soft);
         }
         for i in 0..7 {
-            let d = start + week * 7 + i;
-            let r = mr.rect(Rect::from_min_size(row0 + vec2(w * i as f32, 0.0), vec2(w, MINI_ROW_H)));
+            let d = week_start + i;
+            let r = mr.rect(Rect::from_min_size(row0 + vec2(week_number_w + w * i as f32, 0.0), vec2(w, MINI_ROW_H)));
             let resp = ui.interact(r, ui.scope_id().with(("small-month-day", month, d)), Sense::click());
             let (_, dm, dd) = civil_from_days(d);
             if d == now {
@@ -497,6 +510,11 @@ fn chip(ui: &mut Ui, t: &Tokens, rect: Rect, item: &AgendaItem, text: &str, mova
 
 /// The small month's rows: a day a cell, about as tall as wide (they were 34 by 22).
 const MINI_ROW_H: f32 = 28.0;
+/// The week-number gutter in a small month and the full Month view.
+const WEEK_NUMBER_W: f32 = 22.0;
+/// How far down a Month view's cell its day's number sits (its middle), and its week's number
+/// beside it.
+const DAY_NUMBER_Y: f32 = 12.0;
 
 /// The month view's rows at their shortest: a day's number over its "n more" link.
 const MONTH_ROW_MIN: f32 = 42.0;
@@ -511,7 +529,9 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
     let now = today(s);
     let area = ui.available_rect_before_wrap().shrink2(vec2(10.0, 4.0));
     let head = 22.0;
-    let cw = area.width() / 7.0;
+    let week_number_w = if s.prefs.calendar_week_numbers { WEEK_NUMBER_W } else { 0.0 };
+    let days = Rect::from_min_size(area.min + vec2(week_number_w, 0.0), area.size() - vec2(week_number_w, 0.0));
+    let cw = days.width() / 7.0;
     // Six weeks in the pane's height: a short pane's days show fewer events each, the rest
     // behind "n more" (as tall as a day's number and that link). Only `area` is allocated: rows
     // kept 60 points tall ran the last weeks past the pane's edge, where nothing scrolls.
@@ -526,7 +546,7 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
     let mr = crate::bidi::Mirror::new(area);
     for (i, d) in dates::WEEKDAYS.iter().enumerate() {
         ui.painter().text(
-            pos2(mr.x(area.min.x + cw * (i as f32 + 0.5)), area.min.y + 10.0),
+            pos2(mr.x(days.min.x + cw * (i as f32 + 0.5)), area.min.y + 10.0),
             Align2::CENTER_CENTER,
             tl!(d),
             theme::regular(crate::sizes::CAPTION),
@@ -534,9 +554,21 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
         );
     }
     for w in 0..6 {
+        if s.prefs.calendar_week_numbers {
+            // On the line of its days' numbers, as the navigator's sit beside their days (halfway
+            // down the row, it was below them).
+            let week_at = mr.rect(Rect::from_min_size(pos2(area.min.x, area.min.y + head + rh * w as f32), vec2(week_number_w, rh)));
+            ui.painter().text(
+                pos2(week_at.center().x, week_at.top() + DAY_NUMBER_Y),
+                Align2::CENTER_CENTER,
+                crate::i18n::number(u64::from(dates::iso_week(d0 + w * 7))),
+                theme::regular(crate::sizes::CAPTION),
+                t.faint,
+            );
+        }
         for i in 0..7 {
             let d = d0 + w * 7 + i;
-            let at = Rect::from_min_size(pos2(area.min.x + cw * i as f32, area.min.y + head + rh * w as f32), vec2(cw, rh));
+            let at = Rect::from_min_size(pos2(days.min.x + cw * i as f32, area.min.y + head + rh * w as f32), vec2(cw, rh));
             let r = mr.rect(at);
             if ui.rect_contains_pointer(r) {
                 ui.painter().rect_filled(r, 0.0, t.hover_row);
@@ -553,7 +585,7 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
                 ui.painter().hline(r.x_range(), r.top() + 0.5, line);
             }
             let (_, m, dd) = civil_from_days(d);
-            let num_pos = mr.pos(at.min + vec2(14.0, 12.0));
+            let num_pos = mr.pos(at.min + vec2(14.0, DAY_NUMBER_Y));
             if d == now {
                 ui.painter().circle_filled(num_pos, 10.0, t.accent);
             }
@@ -569,7 +601,7 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
             if dd == 1 && d != now && cw > 90.0 {
                 // In the language's order ("1 December", "12月1日").
                 let text = tf!("{day} {month}", day = dd, month = date_month_name(m));
-                let from = mr.pos(at.min + vec2(10.0, 12.0));
+                let from = mr.pos(at.min + vec2(10.0, DAY_NUMBER_Y));
                 ui.painter().text(from, mr.align(Align2::LEFT_CENTER), text, theme::semibold(crate::sizes::CAPTION), ink);
             } else {
                 ui.painter().text(num_pos, Align2::CENTER_CENTER, dd.to_string(), theme::regular(crate::sizes::CAPTION), ink);
@@ -591,12 +623,12 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
                 // Dragged to another day (issue #192): the day under the pointer, its time of
                 // day kept.
                 if let Some(drag) = moving::dragged(ui, &resp, cr) {
-                    let col = ((mr.x(drag.pointer.x) - area.min.x) / cw).floor().clamp(0.0, 6.0) as i64;
+                    let col = ((mr.x(drag.pointer.x) - days.min.x) / cw).floor().clamp(0.0, 6.0) as i64;
                     let row = ((drag.pointer.y - area.min.y - head) / rh).floor().clamp(0.0, 5.0) as i64;
                     let to = d0 + row * 7 + col;
                     let first = day_of(it.start, s);
                     let by = if it.all_day { (to - d) * 86_400 } else { s.local_midnight(first + to - d) - s.local_midnight(first) };
-                    let cell = mr.rect(Rect::from_min_size(pos2(area.min.x + cw * col as f32, area.min.y + head + rh * row as f32), vec2(cw, rh)));
+                    let cell = mr.rect(Rect::from_min_size(pos2(days.min.x + cw * col as f32, area.min.y + head + rh * row as f32), vec2(cw, rh)));
                     let day = crate::i18n::date(&dates::day_short(first + to - d, &s.clock));
                     moving::ghost(ui, t, cell.shrink(2.0), &format!("{}\n{day}", title_of(it)));
                     if drag.done

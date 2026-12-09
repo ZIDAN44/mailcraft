@@ -2466,6 +2466,7 @@ count	occurrences	회
 	Smaller text	텍스트 작게
 	Text at its own size	텍스트를 원래 크기로
 	“{name}” removed from Favorites	'{name}'을(를) 즐겨찾기에서 제거했습니다
+	Show week numbers	주 번호 표시
 	The calendar of {email} isn't synced	{email}의 일정이 동기화되지 않습니다
 	Show it here…	여기에 표시…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	앱 비밀번호를 쓰면 Google은 메일 앱이 메일만 읽게 하고 캘린더는 읽지 못하게 합니다. 비공개 주소를 쓰면 여기에 읽기 전용으로 표시됩니다. 웹의 Google 캘린더 설정에서 캘린더를 고른 다음 '캘린더 통합'에서 iCal 형식의 비공개 주소를 복사하세요. 이 주소를 가진 사람은 누구나 캘린더를 읽을 수 있습니다.

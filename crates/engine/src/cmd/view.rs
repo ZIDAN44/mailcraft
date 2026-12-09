@@ -432,6 +432,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"count": s.prefs.calendar_months}))
         }).setting("calendar_months")
         .params(r#"{"count": number (1 to 6)}"#),
+        toggle!("calendar.weekNumbers", "Show week numbers", "File › Options › Calendar", calendar_week_numbers),
         CommandSpec::new("calendar.workTime", "Work time", "File › Options › Calendar", |s, v| {
             let days: Option<Vec<u32>> = match v.get("days") {
                 None | Some(serde_json::Value::Null) => None,
