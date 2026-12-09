@@ -563,10 +563,7 @@ fn file_close_in_the_menu_bar_gives_the_window_its_key() {
     let (mut a, _) = app("menu-close");
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
-    let mut input = RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))),
-        ..Default::default()
-    };
+    let mut input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
     crate::app::keys::window_close_input(&mut input);
     let mut out = ctx.run_ui(input, |ui| a.ui(ui));
     out.textures_delta.clear();
