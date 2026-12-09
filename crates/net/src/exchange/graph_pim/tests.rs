@@ -109,17 +109,19 @@ fn events_and_contacts_both_ways() {
         "location": {"displayName": "Lab"}, "categories": ["Clients", " ", "Mix"],
         "organizer": {"emailAddress": {"name": "Ana", "address": "ana@contoso.example"}},
         "attendees": [{"type": "required", "status": {"response": "tentativelyAccepted"}, "emailAddress": {"name": "Me", "address": "me@contoso.example"}},
+                      {"type": "optional", "status": {"response": "none"}, "emailAddress": {"name": "Bo", "address": "bo@contoso.example"}},
                       {"type": "resource", "status": {"response": "accepted"}, "emailAddress": {"name": "Harbour room", "address": "harbour@contoso.example"}}],
     });
     let e = event_of(&v).unwrap();
     // Issue #293: the room stays a resource both ways.
     assert_eq!(
-        e.attendees.iter().map(|a| (a.cutype.as_str(), a.partstat.as_str())).collect::<Vec<_>>(),
-        [("", "TENTATIVE"), ("RESOURCE", "ACCEPTED")]
+        e.attendees.iter().map(|a| (a.cutype.as_str(), a.partstat.as_str(), a.optional)).collect::<Vec<_>>(),
+        [("", "TENTATIVE", false), ("", "NEEDS-ACTION", true), ("RESOURCE", "ACCEPTED", false)]
     );
+    // Issue #429: an optional guest stays one.
     assert_eq!(
         event_json(&e)["attendees"].as_array().unwrap().iter().map(|a| a["type"].clone()).collect::<Vec<_>>(),
-        [json!("required"), json!("resource")]
+        [json!("required"), json!("optional"), json!("resource")]
     );
     assert_eq!((e.uid.as_str(), e.summary.as_str(), e.location.as_str()), ("uid-1", "Mix review", "Lab"));
     assert_eq!(e.end - e.start, 3600);

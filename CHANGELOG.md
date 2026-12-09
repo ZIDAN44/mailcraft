@@ -77,6 +77,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - In an event's window, **Print** and **Delete the series** go on a line of their own over **Save** and the rest when the buttons don't all fit, where in Russian and other long-worded languages they were drawn over them (#426).
 - In an event's notes, the scroll bar is at the box's edge, where it sat in the middle of the box (#427).
 - In an event's window, **Edit notes** is as tall as the buttons beside it, where it was half their height (#428).
+- A meeting's optional guests stay optional: saving your own meeting again, from its form or through Microsoft Graph, made each a required guest (#429).
 
 ## 0.45.0 - 2026-12-05
 

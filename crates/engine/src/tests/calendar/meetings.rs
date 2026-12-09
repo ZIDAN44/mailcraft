@@ -148,3 +148,26 @@ fn every_meeting_with_guests_gets_one_when_asked() {
     s.run("meetings.forAll", &json!({"on": false})).unwrap();
     assert_eq!(make(&mut s, guests).online_meeting(), None);
 }
+
+/// Issue #429: a guest invited as optional stays one when the meeting's guests are saved again
+/// from the form (it rebuilds them from the names typed); a guest added is required.
+#[test]
+fn an_optional_guest_stays_one_when_saved() {
+    let mut s = sample_session("optional-guest");
+    let made = s
+        .run(
+            "event.create",
+            &json!({"summary": "Mix", "start": "2026-10-20T10:00", "end": "2026-10-20T11:00", "attendees": "ana@x.example, bo@x.example"}),
+        )
+        .unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    for e in s.pim.get_mut("sample").unwrap().events.iter_mut().filter(|e| e.event.uid == uid) {
+        for a in e.event.attendees.iter_mut().filter(|a| a.email == "bo@x.example") {
+            a.optional = true;
+        }
+    }
+    s.run("event.update", &json!({"uid": uid, "attendees": "ana@x.example, bo@x.example, cy@x.example"})).unwrap();
+    let e = s.find_event(&uid).unwrap().1.event.clone();
+    let roles: Vec<(&str, bool)> = e.attendees.iter().map(|a| (a.email.as_str(), a.optional)).collect();
+    assert_eq!(roles, [("ana@x.example", false), ("bo@x.example", true), ("cy@x.example", false)]);
+}

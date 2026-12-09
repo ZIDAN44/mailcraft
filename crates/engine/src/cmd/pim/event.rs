@@ -68,6 +68,9 @@ pub(crate) fn event_from(s: &Session, v: &Value, mut e: mailcraft_model::ical::C
                     partstat: known.map_or_else(|| "NEEDS-ACTION".to_string(), |k| k.partstat.clone()),
                     rsvp: known.is_none_or(|k| k.rsvp),
                     cutype: cutype.unwrap_or_default(),
+                    // An optional guest stays one when the meeting is saved again (issue #429).
+                    optional: known.is_some_and(|k| k.optional),
+                    role: known.map(|k| k.role.clone()).unwrap_or_default(),
                     email: a.email,
                     name: a.name,
                     ..Default::default()
