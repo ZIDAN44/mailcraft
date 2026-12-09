@@ -65,6 +65,8 @@ struct MessageRow<'a> {
 /// How far apart a row's lines are: two sizes of text (14 for who and the subject, 12 for the rest),
 /// 20 points apart (19, with four sizes from 11 to 14).
 const LINE_PITCH: f32 = 20.0;
+/// A row's button, a pane's control (it was 22, small to aim at: issue #431).
+const BUTTON: f32 = crate::sizes::PANE_CONTROL_H;
 
 pub(super) fn message_row(s: &Session, t: &theme::Tokens, ui: &mut Ui, of: RowOf<'_>, acts: &mut Vec<Action>) -> egui::Response {
     let RowOf { m, r, count, unread_in_thread, sent_view, drafting, several_folders, tab_stop, cols, shaded } = of;
@@ -257,11 +259,14 @@ impl MessageRow<'_> {
             let c = mr.pos(egui::pos2(r.min.x + 14.0 + 17.0, r.min.y + 26.0));
             crate::photos::avatar(ui, s, c, 16.0, &who_addr.email, &who_addr.initials(), theme::avatar_color(&who_addr.email, t.dark));
         }
+        // Pointed at, the row's buttons have the first line's end, and its time and tags give way
+        // (the time goes to the subject's line, as Outlook for Mac has it: issue #431).
+        if self.buttons_up() {
+            self.who(ui, p, x, right - self.buttons_w() - 10.0);
+            return right;
+        }
         // Sender (or recipients in Sent) and time.
-        let time = crate::i18n::date(&dates::list_time(m.when(), &s.clock));
-        // Quiet, read or not (the bar and the sender say unread; the time in the app colour, and
-        // the subject, made it four marks).
-        let time_g = p.layout_no_wrap(time, theme::regular(crate::sizes::CAPTION), t.dim);
+        let time_g = self.time(p);
         let time_w = time_g.size().x;
         p.galley(egui::pos2(mr.start(right - time_w, time_w), line1 + 1.0), time_g, t.dim);
         let mut tw = time_w;
@@ -291,6 +296,19 @@ impl MessageRow<'_> {
         }
         self.who(ui, p, x, right - tw - 10.0);
         right
+    }
+
+    /// When it came, as the list writes it: quiet, read or not (the bar and the sender say
+    /// unread; the time in the app colour, and the subject, made it four marks).
+    fn time(&self, p: &egui::Painter) -> std::sync::Arc<egui::Galley> {
+        let time = crate::i18n::date(&dates::list_time(self.m.when(), &self.s.clock));
+        p.layout_no_wrap(time, theme::regular(crate::sizes::CAPTION), self.t.dim)
+    }
+
+    /// Whether the row's buttons are on its first line, the sender's (a row of two lines,
+    /// pointed at: issue #431); else they're at the subject's end.
+    fn buttons_up(&self) -> bool {
+        self.hovered && !self.single && self.cols.is_none()
     }
 
     /// Who it's from (or who it went to, in Sent), from `who_x` to `who_right`: a warning sign
@@ -445,7 +463,15 @@ impl MessageRow<'_> {
         let (t, m, x, right) = (self.t, self.m, self.x, self.right);
         let (line2, subject_x) = (self.line2(), self.subject_x());
         let unread = self.unread;
-        let subj_right = end - icons_w.max(if self.hovered { self.buttons_w() } else { 0.0 }) - 4.0;
+        // The time, moved here from the first line while the buttons are there (issue #431).
+        let mut end_w = icons_w.max(if self.hovered && !self.buttons_up() { self.buttons_w() } else { 0.0 });
+        if self.buttons_up() {
+            let time_g = self.time(p);
+            let time_w = time_g.size().x;
+            p.galley(egui::pos2(self.mr.start(end - time_w, time_w), line2 + 2.0), time_g, t.dim);
+            end_w = end_w.max(time_w + 6.0);
+        }
+        let subj_right = end - end_w - 4.0;
         // The single-line list with its subject hidden: the sender has its room (issue #345).
         if self.single && self.span(ListColumn::Subject).is_none() {
             if let Some((from, _)) = self.span(ListColumn::From) {
@@ -473,18 +499,20 @@ impl MessageRow<'_> {
         self.s.prefs.row_actions.iter().copied().take(mailcraft_engine::ROW_ACTIONS_MAX)
     }
 
-    /// How wide the buttons are, from the subject line's end.
+    /// How wide the buttons are, from the line's end.
     fn buttons_w(&self) -> f32 {
-        self.buttons().map(|_| 24.0).sum::<f32>() - 2.0
+        self.buttons().map(|_| BUTTON + 2.0).sum::<f32>() - 2.0
     }
 
-    /// The buttons chosen (Delete, Flag and Mark read at first), at the subject line's end
-    /// (`end`) while the row is pointed at. Whether one was clicked.
+    /// The buttons chosen (Delete, Flag and Mark read at first), at the end (`end`) of the
+    /// sender's line while the row is pointed at (issue #431), of the one line in a list of one
+    /// line a message. Whether one was clicked.
     fn hover_actions(&self, ui: &mut Ui, end: f32, acts: &mut Vec<Action>) -> bool {
         let (t, m, mr, id) = (self.t, self.m, self.mr, self.id);
-        let line2 = self.line2();
+        // Centred on the line's words (14 points high); on the first line, clear of the subject's.
+        let top = if self.buttons_up() { self.line1 - 1.0 } else { self.line2() } + 8.0 - BUTTON / 2.0;
         let mut clicked_action = false;
-        let mut bx = end - 22.0;
+        let mut bx = end - BUTTON;
         let pinned = m.flags.pinned();
         for action in self.buttons() {
             let (ic, tip, cmd, params) = match action {
@@ -499,7 +527,7 @@ impl MessageRow<'_> {
                 ),
                 RowAction::Pin => (Icon::Pin, tl!(if pinned { "Unpin" } else { "Pin" }), "mail.pin", json!({"on": !pinned})),
             };
-            let br = mr.rect(Rect::from_min_size(egui::pos2(bx, line2 - 3.0), vec2(22.0, 22.0)));
+            let br = mr.rect(Rect::from_min_size(egui::pos2(bx, top), vec2(BUTTON, BUTTON)));
             let bresp = ui.interact(br, id.with(cmd), Sense::click()).on_hover_text(tip);
             crate::widgets::named(ui, &bresp, tip, true, None);
             if bresp.hovered() {
@@ -510,7 +538,7 @@ impl MessageRow<'_> {
                 RowAction::Pin => pinned.then_some(t.accent),
                 _ => None,
             };
-            icons::paint(ui.painter(), icons::centered(br, 14.0), ic, lit.unwrap_or(t.dim));
+            icons::paint(ui.painter(), icons::centered(br, 16.0), ic, lit.unwrap_or(t.dim));
             if bresp.clicked() {
                 clicked_action = true;
                 // A row selected: what's selected, as the ribbon's. Another: that message alone,
@@ -521,7 +549,7 @@ impl MessageRow<'_> {
                     acts.push(Action::Run("list.rowAction", json!({"key": m.key.to_id(), "action": action.code()})));
                 }
             }
-            bx -= 24.0;
+            bx -= BUTTON + 2.0;
         }
         clicked_action
     }

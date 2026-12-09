@@ -42,6 +42,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - In the folder pane, the row or heading you right-click stays highlighted while its menu is open, so it's plain what the menu is for.
 - In the dark theme, a message's pale boxes and highlights (a form's bands, a green or yellow notice) are a dark shade of their own colour, and its light grey parts a dark grey, where pale ones glared and white text on them couldn't be read. Strong colours stay as sent, and black text is as clear as the rest (#419).
 - **Open** on a message attached to a message (an `.eml`) shows it in a MailCraft message window, as a message file opened is, where it went to the system's mail app (Apple Mail on a Mac) (#434).
+- Pointed at, a row in the message list shows its buttons (**Delete**, **Flag**, **Mark read**) on its first line, the sender's, larger and easier to aim at; its time moves to the subject's line meanwhile (#431).
 - The To-Do Bar's **Appointments** lists your own calendars whatever is ticked in Calendar, as Outlook's does: unticking your Calendar there to look at colleagues' emptied it (#433).
 
 ### Fixed
