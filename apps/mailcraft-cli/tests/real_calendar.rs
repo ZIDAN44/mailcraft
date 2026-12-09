@@ -47,7 +47,7 @@ mod cards;
 /// Calendars' colours as their server gives them (issue #337).
 #[path = "real_calendar/colours.rs"]
 mod colours;
-/// A meeting's optional guests (issue #429).
+/// A meeting's optional guests, and a guest's own changes keeping their copy's version (#429).
 #[path = "real_calendar/guests.rs"]
 mod guests;
 /// Subtasks, and a task's link to its message (issue #325).

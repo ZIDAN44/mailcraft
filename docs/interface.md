@@ -76,6 +76,10 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   the item's name and what it is. Its form is held apart from the main window's dialog
   (`UiState::item`), so the main window stays at work beside it; one item is open at a time.
   Inside a page (the browser) it's a dialog.
+- What isn't the user's to change is shown as words, never as fields: in a meeting someone else
+  organised, its title, time, repeat and place are read, and its form offers only the guest's own
+  (their answer, reminder, Show as, Private, categories, notes), which is all Save sends
+  (`EventForm::is_guest`, `save_params`).
 - A field's label is over it (`label_over`), never only a placeholder; fields fill the width they
   have, short ones (a port, a year) are as wide as what they hold. An error goes under its field
   (`field_error`), as a sentence that says what to do.

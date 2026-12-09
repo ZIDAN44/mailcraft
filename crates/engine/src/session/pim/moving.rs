@@ -54,7 +54,8 @@ impl Session {
         if ical::details_hidden(e) {
             return Some("only this event's time can be seen: it can't be changed");
         }
-        if !e.attendees.is_empty() && !self.organizes(e) {
+        // A guest's copy (issue #429): this account doesn't organize it, whichever else does.
+        if self.guest_in(account, e) {
             return Some("only its organizer moves a meeting");
         }
         None
@@ -66,11 +67,29 @@ impl Session {
         !it.task && !it.busy_only && self.why_not_movable_at(&it.uid, it.recurring.then_some(it.occurrence)).is_none()
     }
 
-    /// Whether the user organizes the meeting `e`: one of their accounts is its organizer.
+    /// Whether the user organizes the meeting `e`: one of their accounts is its organizer, by an
+    /// address of its (an alias too, issue #429) or its user name.
     pub fn organizes(&self, e: &CalEvent) -> bool {
-        e.organizer.as_ref().is_some_and(|o| {
-            self.accounts.iter().any(|a| a.config.email.eq_ignore_ascii_case(&o.email) || a.config.username.eq_ignore_ascii_case(&o.email))
-        })
+        e.organizer
+            .as_ref()
+            .is_some_and(|o| self.accounts.iter().any(|a| a.config.has_address(&o.email) || a.config.username.eq_ignore_ascii_case(o.email.trim())))
+    }
+
+    /// Whether the user is a guest of the meeting `e` in `account`'s calendar (issue #429): it has
+    /// guests, and that account doesn't organize it (by its addresses or its user name), so its
+    /// time, place and guests are its organizer's. Another of the user's accounts may organize
+    /// it: that one's copy is the organizer's, this one a guest's. A data file's account (its
+    /// address the file's name) goes by every account's, as [`Session::organizes`]. One with no
+    /// organizer (a file another program wrote) is no one else's: the user's to change.
+    pub fn guest_in(&self, account: &str, e: &CalEvent) -> bool {
+        if e.attendees.is_empty() {
+            return false;
+        }
+        let Some(o) = e.organizer.as_ref() else { return false };
+        match self.accounts.iter().find(|a| a.config.id == account).filter(|a| !a.is_data_file()) {
+            Some(a) => !(a.config.has_address(&o.email) || a.config.username.eq_ignore_ascii_case(o.email.trim())),
+            None => !self.organizes(e),
+        }
     }
 
     /// Move the event `uid` by `by` seconds, all of it: an all-day one by whole days. With

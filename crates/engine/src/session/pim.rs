@@ -206,7 +206,10 @@ impl Session {
 
     /// Change an event (all of its occurrences).
     pub fn update_event(&mut self, uid: &str, change: impl FnOnce(&mut CalEvent)) -> CmdResult {
-        let account = self.find_event(uid).map(|(a, _)| a.to_string()).ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
+        let (account, guest) = self
+            .find_event(uid)
+            .map(|(a, e)| (a.to_string(), self.guest_in(a, &e.event)))
+            .ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
         let p = self.pim_mut(&account);
         let Some(stored) = p.events.iter_mut().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none()) else {
             return Err(CmdError::Params(format!("no event `{uid}`")));
@@ -228,8 +231,10 @@ impl Session {
             return Ok(serde_json::json!({"uid": uid}));
         }
         // Only what's the user's own changed (its reminder, how it shows their time): the same
-        // version, so the guests aren't asked again.
-        if !ical::same_for_guests(&old, &e) {
+        // version, so the guests aren't asked again. A guest's copy keeps its organizer's version
+        // whatever its guest changed (issue #429): a higher one would have the organizer's next
+        // update refused as older.
+        if !ical::same_for_guests(&old, &e) && !guest {
             e.sequence = e.sequence.saturating_add(1);
         }
         let calendar = stored.calendar.clone();

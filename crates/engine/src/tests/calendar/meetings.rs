@@ -171,3 +171,59 @@ fn an_optional_guest_stays_one_when_saved() {
     let roles: Vec<(&str, bool)> = e.attendees.iter().map(|a| (a.email.as_str(), a.optional)).collect();
     assert_eq!(roles, [("ana@x.example", false), ("bo@x.example", true), ("cy@x.example", false)]);
 }
+
+/// Issue #429: what a guest changes of their copy of a meeting (Private, Show as, the reminder,
+/// one occurrence's too) keeps the organizer's version: a higher one had the organizer's next
+/// update refused as older. The user's own meeting still gets a new version for its guests.
+#[test]
+fn a_guests_own_changes_keep_the_organizers_version() {
+    let mut s = sample_session("guest-version");
+    let made = s
+        .run(
+            "event.create",
+            &json!({"summary": "Mix", "start": "2026-10-20T10:00", "end": "2026-10-20T11:00", "repeat": "weekly", "attendees": "ana@x.example"}),
+        )
+        .unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    let me = s.account("sample").unwrap().config.email.clone();
+    let mine = s.find_event(&uid).unwrap().1.event.clone();
+    assert!(!s.guest_in("sample", &mine), "the user's own");
+    // Ana's meeting, the user among its guests.
+    for e in s.pim.get_mut("sample").unwrap().events.iter_mut().filter(|e| e.event.uid == uid) {
+        e.event.organizer = Some(mailcraft_model::ical::Attendee { email: "ana@x.example".into(), ..Default::default() });
+        e.event.attendees.push(mailcraft_model::ical::Attendee { email: me.clone(), partstat: "ACCEPTED".into(), ..Default::default() });
+        e.event.sequence = 3;
+    }
+    let theirs = s.find_event(&uid).unwrap().1.event.clone();
+    assert!(s.guest_in("sample", &theirs));
+    s.run("event.update", &json!({"uid": uid, "privacy": "private", "showAs": "free", "reminders": [5]})).unwrap();
+    let e = s.find_event(&uid).unwrap().1.event.clone();
+    assert_eq!((mailcraft_model::ical::privacy(&e), e.sequence), (mailcraft_model::ical::Privacy::Private, 3));
+    let at = e.start + 7 * 86_400;
+    s.run("event.update", &json!({"uid": uid, "occurrence": at, "privacy": "public"})).unwrap();
+    assert_eq!(s.occurrence_event(&uid, at).unwrap().sequence, 3, "one occurrence of it too");
+    // Organised from an alias of this account: its own (it was a guest's to the drag, #429).
+    let mut aliased = theirs.clone();
+    aliased.organizer = Some(mailcraft_model::ical::Attendee { email: "Front@studio.example".into(), ..Default::default() });
+    for a in s.accounts.iter_mut().filter(|a| a.config.id == "sample") {
+        a.config.identities.push(mailcraft_model::Identity { email: "front@studio.example".into(), ..Default::default() });
+    }
+    assert!(s.organizes(&aliased) && !s.guest_in("sample", &aliased));
+    // Organised by another of the user's accounts: this account's copy is still a guest's.
+    let desk = s.run("account.add", &json!({"email": "desk@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let mut other = theirs.clone();
+    other.organizer = Some(mailcraft_model::ical::Attendee { email: "DESK@studio.example".into(), ..Default::default() });
+    assert!(s.guest_in("sample", &other) && s.organizes(&other));
+    assert!(!s.guest_in(&desk, &other), "the organizing account's own copy");
+    // That copy, a guest's, isn't dragged to another time as if it were the organizer's.
+    for e in s.pim.get_mut("sample").unwrap().events.iter_mut().filter(|e| e.event.uid == uid) {
+        e.event.organizer.clone_from(&other.organizer);
+    }
+    assert_eq!(s.why_not_movable_at(&uid, Some(at)), Some("only its organizer moves a meeting"));
+    // No organizer said (a file another program wrote): no one else's, the user's to change.
+    other.organizer = None;
+    assert!(!s.guest_in("sample", &other));
+    // An appointment, no guests, organizer or not: no one's guest.
+    other.attendees.clear();
+    assert!(!s.guest_in("sample", &other));
+}

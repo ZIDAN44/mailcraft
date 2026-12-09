@@ -121,3 +121,118 @@ fn the_notes_scroll_bar_is_at_their_boxs_edge() {
         .expect("a scroll bar in the box");
     assert!(boxed.right() - bar.right() < 6.0, "the bar at the box's edge: {bar:?} in {boxed:?}");
 }
+
+/// The sample's meeting Zoe Park organised, Riley (the user) among its guests, as its form opens.
+fn zoes_meeting(test: &str) -> (MailApp, crate::pim_dialogs::EventForm) {
+    let (mut a, _) = app(&format!("event-window-{test}"));
+    a.session.prefs.animations = false;
+    let uid = "review@sample.mailcraft";
+    let start = a.session.find_event(uid).map(|(_, e)| e.event.start).expect("the sample's meeting");
+    let Some(Dialog::Event(f)) = Dialog::open_event(&a.session, uid, start) else { panic!("its form") };
+    (a, *f)
+}
+
+/// #429: a meeting someone else organised offers in its form only what a guest can change (their
+/// answer, reminder, Show as, Private, categories and notes): its title, time, repeat and place
+/// are read, not fields (a change there was the guest's own copy, its organizer none the wiser),
+/// and saving it sends only the guest's part.
+#[test]
+fn a_guests_form_changes_only_what_is_theirs() {
+    let (mut a, f) = zoes_meeting("guest-form");
+    assert!(f.is_guest());
+    let p = f.save_params();
+    for gone in ["summary", "location", "start", "end", "allDay", "repeat", "attendees", "calendar", "onlineMeeting"] {
+        assert!(p.get(gone).is_none(), "{gone} sent: {p}");
+    }
+    for kept in ["uid", "reminders", "showAs", "privacy", "categories", "description"] {
+        assert!(p.get(kept).is_some(), "{kept} not sent: {p}");
+    }
+    let (summary, notes) = (f.summary.clone(), f.description.clone());
+    a.ui.dialog = Some(Dialog::Event(Box::new(f)));
+    let named = in_its_window(&mut a, egui::vec2(720.0, 900.0));
+    let boxes: Vec<&str> = named
+        .iter()
+        .filter(|n| matches!(n.role, egui::accesskit::Role::TextInput | egui::accesskit::Role::MultilineTextInput))
+        .filter_map(Named::name)
+        .collect();
+    assert!(boxes.iter().all(|b| [tl!("Notes"), notes.as_str()].contains(b)), "only the notes to type in: {boxes:?}");
+    assert!(named.iter().any(|n| n.name() == Some(&*summary) && n.role == egui::accesskit::Role::Label), "the title read");
+    for kept in ["Reminder", "Show as", "Private", "You accepted"] {
+        assert!(named.iter().any(|n| n.name() == Some(tl!(kept))), "{kept}: {:?}", named.iter().filter_map(Named::name).collect::<Vec<_>>());
+    }
+    assert!(named.iter().any(|n| n.name() == Some("Screening room")), "the place read");
+}
+
+/// #429: who's a guest is the engine's rule (`Session::guest_in`): a meeting with guests that
+/// this account doesn't organize, though another of the user's accounts may; someone else's
+/// appointment, with no guests, in a calendar shared to change, is all theirs to change. A
+/// guest's form saves with no title (an invitation may have none, and a guest can't type one),
+/// keeps its calendar to choose, and says the day of an all-day series it was opened at.
+#[test]
+fn a_guest_is_who_the_engine_says() {
+    let uid = "review@sample.mailcraft";
+    let (mut a, _) = app("event-window-guest-rule");
+    a.session.pim_mut("sample").calendars.push(mailcraft_engine::model::pim::CalendarInfo {
+        id: "work".into(),
+        name: "Work".into(),
+        ..Default::default()
+    });
+    // A server's calendars, which an event moves between.
+    a.session.pim_mut("sample").caldav_home = Some("/calendars/riley/".into());
+    let start = a.session.find_event(uid).map(|(_, e)| e.event.start).expect("the sample's meeting");
+    let form = |a: &MailApp| crate::pim_dialogs::EventForm::open(&a.session, uid, start).expect("its form");
+    // Its title gone: Save still there for the guest's own part; their calendar theirs to pick.
+    for e in a.session.pim_mut("sample").events.iter_mut().filter(|e| e.event.uid == uid) {
+        e.event.summary.clear();
+    }
+    let mut f = form(&a);
+    assert!(f.is_guest());
+    f.calendar = f.calendars.iter().position(|c| c.1 == "work").expect("Work");
+    assert_eq!(f.save_params()["calendar"], "work", "moved, as the user's own are (#279)");
+    a.ui.dialog = Some(Dialog::Event(Box::new(f)));
+    let named = in_its_window(&mut a, egui::vec2(720.0, 900.0));
+    let save = named.iter().find(|n| n.name() == Some("Save")).expect("Save");
+    assert!(!save.disabled, "an untitled invitation saved");
+    assert!(named.iter().any(|n| n.name().is_some_and(|x| x.starts_with("Calendar"))), "its calendar to choose");
+    // Organized by another of the user's accounts: this one's copy is still a guest's.
+    let desk = a.session.run("account.add", &json!({"email": "desk@studio.example", "password": "pw"})).expect("added");
+    assert!(desk["account"].is_string());
+    for e in a.session.pim_mut("sample").events.iter_mut().filter(|e| e.event.uid == uid) {
+        e.event.organizer = Some(mailcraft_engine::model::ical::Attendee { email: "desk@studio.example".into(), ..Default::default() });
+        // That account invited too, not answering: this account's answer is the one said.
+        e.event.attendees.push(mailcraft_engine::model::ical::Attendee {
+            email: "desk@studio.example".into(),
+            partstat: "NEEDS-ACTION".into(),
+            ..Default::default()
+        });
+    }
+    let f = form(&a);
+    assert!(f.is_guest() && !f.can_invite && f.my_answer == "ACCEPTED" && !f.needs_reply, "{:?}", (f.can_invite, &f.my_answer, f.needs_reply));
+    // No guests, someone else's (a colleague's, in their calendar shared to change): an
+    // appointment, all of it to change.
+    for e in a.session.pim_mut("sample").events.iter_mut().filter(|e| e.event.uid == uid) {
+        e.event.organizer = Some(mailcraft_engine::model::ical::Attendee { email: "zoe@studio.example".into(), ..Default::default() });
+        e.event.attendees.clear();
+    }
+    assert!(!form(&a).is_guest());
+    // An all-day series of Zoe's opened at its second day: that day said, not its first.
+    let made = a
+        .session
+        .run("event.create", &json!({"summary": "Retreat", "start": "2026-10-20", "end": "2026-10-20", "allDay": true, "repeat": "weekly", "attendees": "zoe@studio.example"}))
+        .expect("made");
+    let all_day = made["uid"].as_str().expect("its uid").to_string();
+    let me = a.session.account("sample").map(|x| x.config.email.clone()).expect("the sample");
+    for e in a.session.pim_mut("sample").events.iter_mut().filter(|e| e.event.uid == all_day) {
+        e.event.organizer = Some(mailcraft_engine::model::ical::Attendee { email: "zoe@studio.example".into(), ..Default::default() });
+        e.event.attendees.push(mailcraft_engine::model::ical::Attendee { email: me.clone(), partstat: "ACCEPTED".into(), ..Default::default() });
+    }
+    let first = a.session.find_event(&all_day).map(|(_, e)| e.event.start).expect("kept");
+    let second = first + 7 * 86_400;
+    let f = crate::pim_dialogs::EventForm::open(&a.session, &all_day, second).expect("its form");
+    assert!(f.is_guest());
+    a.ui.dialog = Some(Dialog::Event(Box::new(f)));
+    let named = in_its_window(&mut a, egui::vec2(720.0, 900.0));
+    let when = |d: i64| format!("{} · {}", mailcraft_engine::model::dates::day_short(d.div_euclid(86_400), &a.session.clock), tl!("All day"));
+    let said: Vec<&str> = named.iter().filter_map(Named::name).collect();
+    assert!(said.contains(&when(second).as_str()), "{} in {said:?}", when(second));
+}

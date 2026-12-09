@@ -47,6 +47,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - A message to many people shows **To** and **Cc** on one line each in the reading pane, as many names as fit and **+32 more**, which unfolds both; **Show fewer** folds them again (#430).
 - In the Schedule view, a row is as tall as its events' titles need, up to four lines a box, so a day can be read without pointing at each event; never lower than before (#432).
 - The To-Do Bar's **Appointments** lists your own calendars whatever is ticked in Calendar, as Outlook's does: unticking your Calendar there to look at colleagues' emptied it (#433).
+- The form of a meeting someone else organised offers only what's yours to change: your answer (which can be changed once given), the reminder, **Show as**, **Private**, the categories and your notes. Its title, time, repeat and place are shown as they are, no longer as fields whose changes stayed in your copy alone (#429).
 
 ### Fixed
 
