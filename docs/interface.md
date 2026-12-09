@@ -63,8 +63,9 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   File › Options) adds, takes off and orders its buttons. What it can have is that module's list
   in `engine/src/toolbar.rs`; a new Home button goes there and is drawn by its id
   (`ribbon/toolbar.rs`).
-- **The Mac's menu bar** has the application menu and Edit, in the window's language
-  (`i18n::app_menu_word`); Edit's items are MailCraft's own, given to the window as their keys.
+- **The Mac's menu bar** has the application menu, File and Edit, in the window's language
+  (`i18n::app_menu_word`); File's Close (⌘W) closes the window in front, and Edit's items are
+  MailCraft's own, given to the window as their keys.
 
 ## Dialogs and forms
 

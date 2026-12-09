@@ -203,6 +203,7 @@ pub fn show(
             builder = builder.with_position(at);
         }
         let close = ctx.show_viewport_immediate(id, builder, |ui, _| {
+            crate::app::close_on_cmd_w(ui.ctx());
             crate::app::track_place(places, PLACE, ui);
             let margin = f32::from(MARGIN);
             let frame = egui::Frame::new().fill(t.surface).inner_margin(MARGIN);

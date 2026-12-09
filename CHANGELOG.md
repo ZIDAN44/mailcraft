@@ -16,6 +16,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Added
 
+- On a Mac, **File › Close** (⌘W) closes the window in front: a message being written asks first, as its title bar's close does, and the main window closes as its close button does.
 - **Show week numbers**, in **File › Options › Calendar**, puts each week's number (ISO 8601) beside it in the calendar's Month view and its small months. Off at first.
 - **Expand/collapse defaults**, in the message list's **By Date ⏷** menu: each time a folder opens, its groups are as you last left them (as before), all expanded or all collapsed, as in Outlook.
 - **Save as Search Folder…** on the Search tab keeps the search on now as a Search Folder, to open again with a click from the folder pane; the dialog opens with the search in it, to name or change (#398).

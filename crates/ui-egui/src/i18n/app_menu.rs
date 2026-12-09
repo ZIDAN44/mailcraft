@@ -1,5 +1,5 @@
-//! The words of the Mac's menu bar MailCraft puts in place (its application menu, and the Edit
-//! menu a file dialog has), in the window's language: they were English whatever the window's
+//! The words of the Mac's menu bar MailCraft puts in place (its application menu, File, and the
+//! Edit menu a file dialog has), in the window's language: they were English whatever the window's
 //! (WordCraft found its own About stayed English, 9e68fdb7). The desktop app builds the menu and
 //! asks for them here.
 
@@ -13,6 +13,8 @@ pub fn app_menu_word(english: &str) -> String {
         "Hide others" => tl!("Hide others"),
         "Show all" => tl!("Show all"),
         "Quit MailCraft" => tl!("Quit MailCraft"),
+        "File" => tl!("File"),
+        "Close" => tl!("Close"),
         "Edit" => tl!("Edit"),
         "Undo" => tl!("Undo"),
         "Redo" => tl!("Redo"),
@@ -45,6 +47,8 @@ mod tests {
             "Hide others",
             "Show all",
             "Quit MailCraft",
+            "File",
+            "Close",
             "Edit",
             "Undo",
             "Redo",

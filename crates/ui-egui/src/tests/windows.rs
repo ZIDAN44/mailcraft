@@ -526,6 +526,51 @@ fn ctrl_q_marks_read_and_keeps_the_window() {
     }
 }
 
+#[test]
+fn cmd_w_closes_the_window_it_is_pressed_in_on_a_mac() {
+    let (mut a, _) = app("cmd-w");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let input = RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))),
+        events: vec![key(Key::W, Modifiers::COMMAND)],
+        ..Default::default()
+    };
+    let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+    out.textures_delta.clear();
+    let closes = out.viewport_output.get(&egui::ViewportId::ROOT).is_some_and(|v| v.commands.contains(&egui::ViewportCommand::Close));
+    assert_eq!(closes, cfg!(target_os = "macos"));
+}
+
+#[test]
+fn cmd_shift_w_is_left_to_a_key_of_its_own() {
+    let (mut a, _) = app("cmd-shift-w");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let input = RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))),
+        events: vec![key(Key::W, Modifiers::COMMAND | Modifiers::SHIFT)],
+        ..Default::default()
+    };
+    let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+    out.textures_delta.clear();
+    let closes = out.viewport_output.get(&egui::ViewportId::ROOT).is_some_and(|v| v.commands.contains(&egui::ViewportCommand::Close));
+    assert!(!closes);
+}
+
+#[test]
+fn file_close_in_the_menu_bar_gives_the_window_its_key() {
+    let (mut a, _) = app("menu-close");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let mut input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
+    crate::app::keys::window_close_input(&mut input);
+    let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+    out.textures_delta.clear();
+    let closes = out.viewport_output.get(&egui::ViewportId::ROOT).is_some_and(|v| v.commands.contains(&egui::ViewportCommand::Close));
+    assert_eq!(closes, cfg!(target_os = "macos"));
+}
+
 /// Every window of MailCraft's own carries its app id, as the main one does: a Wayland dock
 /// shows MailCraft's icon on it and window rules can match it (as PhotoCraft's). Each is built
 /// from `os_window`, which no window of the UI's own goes around.

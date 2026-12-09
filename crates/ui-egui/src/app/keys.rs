@@ -2,9 +2,12 @@
 
 use crate::*;
 
+mod close_window;
 mod edit_menu;
 pub(crate) mod keymap;
 mod panes;
+pub(crate) use close_window::close_on_cmd_w;
+pub use close_window::window_close_input;
 pub use edit_menu::{EditItem, edit_item_input};
 pub(crate) use edit_menu::{own_menu, picked_input, text_box_menu};
 use keymap::Bound;
@@ -23,6 +26,7 @@ struct Keyboard {
 
 impl MailApp {
     pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
+        close_on_cmd_w(ctx);
         // A message's text had the keyboard last frame (it says so again while it keeps it).
         let text_keys = std::mem::take(&mut self.ui.text_selection.keys);
         if self.ui.backstage.is_none() {

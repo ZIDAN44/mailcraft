@@ -14,7 +14,7 @@
 //!
 //! And quitting: an app menu whose Quit (⌘Q) asks first, and the quit itself through
 //! `terminate:` ([`install_menu`], [`quit`]); the menu in the window's language ([`relabel`]), with
-//! an Edit menu done by the text box being typed in ([`feed`]).
+//! File's Close (⌘W) and an Edit menu done by the window in front ([`feed`]).
 
 use fmv_macos_events::{Event, Inbox, Registration};
 
@@ -68,6 +68,8 @@ thread_local! {
     static EDIT: std::cell::RefCell<Option<muda::Submenu>> = const { std::cell::RefCell::new(None) };
     /// The Edit items picked, with when, waiting for the window being typed in ([`feed`]).
     static PICKED: std::cell::RefCell<Vec<(mailcraft_ui_egui::EditItem, std::time::Instant)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// File's Close picked, with when, waiting for the window in front ([`feed`]).
+    static CLOSE_PICKED: std::cell::RefCell<Option<std::time::Instant>> = const { std::cell::RefCell::new(None) };
     /// The app menu's items with their words in English, and the language they're in now.
     static LABELLED: std::cell::RefCell<(Vec<(muda::MenuItemKind, &'static str)>, &'static str)> =
         const { std::cell::RefCell::new((Vec::new(), "")) };
@@ -105,6 +107,9 @@ fn relabel() {
 /// muda's id for the menu's Quit.
 const QUIT_ITEM: &str = "mailcraft.quit";
 
+/// muda's id for File's Close.
+const CLOSE_ITEM: &str = "mailcraft.close";
+
 /// The Edit menu's items: muda's id, the words, the key, and what each does.
 const EDIT_ITEMS: [(&str, &str, bool, muda::accelerator::Code, mailcraft_ui_egui::EditItem); 6] = {
     use mailcraft_ui_egui::EditItem;
@@ -123,10 +128,10 @@ const EDIT_ITEMS: [(&str, &str, bool, muda::accelerator::Code, mailcraft_ui_egui
 /// longer the one it was picked for.
 const PICK_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// Gives `raw`, the input of a window about to be drawn, the Edit items picked since, when it's
-/// the window being typed in (the key window: the menu bar's items are for it). Call it from the
-/// window's input hook (`window/clipboard.rs`), which runs for each window's input, before Cut,
-/// Copy and Paste's keys are run.
+/// Gives `raw`, the input of a window about to be drawn, the Edit items and Close picked since,
+/// when it's the window in front (the key window: the menu bar's items are for it). Call it from
+/// the window's input hook (`window/clipboard.rs`), which runs for each window's input, before
+/// Cut, Copy and Paste's keys are run.
 pub fn feed(raw: &mut egui::RawInput) {
     let focused = raw.viewports.get(&raw.viewport_id).and_then(|v| v.focused) == Some(true);
     PICKED.with_borrow_mut(|picked| {
@@ -137,6 +142,15 @@ pub fn feed(raw: &mut egui::RawInput) {
             }
         }
     });
+    let close = CLOSE_PICKED.with_borrow_mut(|at| {
+        if at.as_ref().is_some_and(|when| when.elapsed() >= PICK_WAIT) {
+            *at = None;
+        }
+        focused && at.take().is_some()
+    });
+    if close {
+        mailcraft_ui_egui::window_close_input(raw);
+    }
 }
 
 /// Runs `show`, a file dialog, with an Edit menu of the system's own items in the menu bar: the
@@ -193,6 +207,7 @@ pub fn install_menu(ctx: &egui::Context, ask_exit: fn(&egui::Context) -> bool) -
     }
     // In English until the first frame puts them in the window's language ([`relabel`]).
     let quit = MenuItem::with_id(QUIT_ITEM, "Quit MailCraft", true, Some(Accelerator::new(Modifiers::META, Code::KeyQ)));
+    let close = MenuItem::with_id(CLOSE_ITEM, "Close", true, Some(Accelerator::new(Modifiers::META, Code::KeyW)));
     let about = PredefinedMenuItem::about(Some("About MailCraft"), None);
     let services = PredefinedMenuItem::services(Some("Services"));
     let hide = PredefinedMenuItem::hide(Some("Hide MailCraft"));
@@ -210,6 +225,9 @@ pub fn install_menu(ctx: &egui::Context, ask_exit: fn(&egui::Context) -> bool) -
         &PredefinedMenuItem::separator(),
         &quit,
     ])?;
+    // File: Close, given to the window in front as its key ([`feed`]).
+    let file = Submenu::new("File", true);
+    file.append(&close)?;
     // Edit: MailCraft's own items, done by the text box being typed in ([`feed`]); the system's
     // send their selectors to the window, which doesn't answer them.
     let edit = Submenu::new("Edit", true);
@@ -225,7 +243,7 @@ pub fn install_menu(ctx: &egui::Context, ask_exit: fn(&egui::Context) -> bool) -
         edit_items.push((muda::MenuItemKind::MenuItem(item), english));
     }
     let menu = Menu::new();
-    menu.append_items(&[&app_menu, &edit])?;
+    menu.append_items(&[&app_menu, &file, &edit])?;
     menu.init_for_nsapp();
     let ctx = ctx.clone();
     MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |event: MenuEvent| {
@@ -237,6 +255,9 @@ pub fn install_menu(ctx: &egui::Context, ask_exit: fn(&egui::Context) -> bool) -
                     picked.push((*item, std::time::Instant::now()));
                 }
             });
+            mailcraft_ui_egui::wake(&ctx);
+        } else if event.id.as_ref() == CLOSE_ITEM {
+            CLOSE_PICKED.with_borrow_mut(|at| *at = Some(std::time::Instant::now()));
             mailcraft_ui_egui::wake(&ctx);
         } else if event.id.as_ref() == QUIT_ITEM {
             // Quit ends MailCraft, where a close of its window may only put it away
@@ -257,6 +278,8 @@ pub fn install_menu(ctx: &egui::Context, ask_exit: fn(&egui::Context) -> bool) -
         (muda::MenuItemKind::Predefined(hide_others.clone()), "Hide others"),
         (muda::MenuItemKind::Predefined(show_all.clone()), "Show all"),
         (muda::MenuItemKind::MenuItem(quit.clone()), "Quit MailCraft"),
+        (muda::MenuItemKind::Submenu(file), "File"),
+        (muda::MenuItemKind::MenuItem(close.clone()), "Close"),
         (muda::MenuItemKind::Submenu(edit), "Edit"),
     ];
     labelled.extend(edit_items);

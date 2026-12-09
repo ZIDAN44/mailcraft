@@ -107,6 +107,7 @@ impl MailApp {
             ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             return;
         };
+        crate::app::close_on_cmd_w(ui.ctx());
         // Drawn by itself, its title follows the name as it's typed.
         let title = window_title(d.window_title());
         if ui.ctx().viewport_id() == id {
