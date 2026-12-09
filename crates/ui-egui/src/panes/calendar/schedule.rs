@@ -8,10 +8,13 @@ use mailcraft_engine::model::pim::shared_calendar_owner;
 
 use super::*;
 
-/// The width of an hour at least (wider when the hours shown fill less than the pane), and the
-/// height of a row and of the hours' heading.
+/// The width of an hour at least (wider when the hours shown fill less than the pane), the
+/// height of a row at least (taller as its events' titles need, issue #432) and of the hours'
+/// heading.
 const HOUR_W: f32 = 60.0;
 const ROW_H: f32 = 34.0;
+/// The most lines of its title an event's box is made tall for.
+const TITLE_LINES: usize = 4;
 const HEAD: f32 = 24.0;
 /// Events side by side in a row at most: the rest share the last lane.
 const LANES: usize = 3;
@@ -50,18 +53,19 @@ pub(super) fn schedule(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[Agen
     let hours = ((day1 - day0) as f32 / 3600.0).max(1.0);
     let items: Vec<&AgendaItem> = items.iter().filter(|it| !it.task && it.start < day1 && it.end.max(it.start + 1) > day0).collect();
     let label_w = (ui.available_width() * 0.28).clamp(90.0, 200.0);
-    let height = HEAD + ROW_H * rows.len() as f32;
     egui::ScrollArea::vertical().auto_shrink(false).id_salt("schedule-rows").show(ui, |ui| {
         // The names at the start, the hours going on from them: from the right in Arabic and
         // Hebrew, as the calendar's days do.
         ui.with_layout(crate::bidi::row_from_start(egui::Align::Min), |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
-            let (names, _) = ui.allocate_exact_size(vec2(label_w, height), Sense::hover());
-            row_names(s, &t, ui, names, &rows);
             // The hours shown across the pane's width when they're fewer than fill it (Only work
             // hours): wider boxes, so more titles fit (issue #206: nine hours took half of it,
             // and ten people's meetings were a letter or two each).
-            let hour_w = ((ui.available_width() - 2.0) / hours).floor().max(HOUR_W);
+            let hour_w = ((ui.available_width() - label_w - 2.0) / hours).floor().max(HOUR_W);
+            let heights = Rows::of(ui, &rows, &items, (day0, day1, hour_w));
+            let height = HEAD + heights.total();
+            let (names, _) = ui.allocate_exact_size(vec2(label_w, height), Sense::hover());
+            row_names(s, &t, ui, names, &rows, &heights);
             let mut scroll = egui::ScrollArea::horizontal().id_salt("schedule-hours").auto_shrink([false, true]);
             // Opened on the working day the first time it's shown (the whole day's). Right to
             // left, the day starts at the right: scrolled from the left to there.
@@ -80,10 +84,10 @@ pub(super) fn schedule(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[Agen
                     })
                     .inner;
                 let day = Day { day0, day1, grid, hour_w, m: crate::bidi::Mirror::new(grid) };
-                off_hours_rows(s, &t, ui, &day, &rows);
-                hour_lines(s, &t, ui, &day, rows.len());
+                off_hours_rows(s, &t, ui, &day, &rows, &heights);
+                hour_lines(s, &t, ui, &day, &heights);
                 for (k, row) in rows.iter().enumerate() {
-                    let r = Rect::from_min_size(pos2(grid.min.x, grid.min.y + HEAD + ROW_H * k as f32), vec2(grid.width(), ROW_H));
+                    let r = heights.rect(grid, k);
                     choose_time(s, &t, ui, &day, r, row, &cals, acts);
                     match row {
                         None => together(&t, ui, &day, r, &items),
@@ -159,9 +163,9 @@ impl Day {
 
 /// The rows' names: all together, then each calendar in its colour (whose, when two share a
 /// name).
-fn row_names(s: &Session, t: &Tokens, ui: &mut Ui, names: Rect, rows: &[Row]) {
+fn row_names(s: &Session, t: &Tokens, ui: &mut Ui, names: Rect, rows: &[Row], heights: &Rows) {
     for (k, row) in rows.iter().enumerate() {
-        let r = Rect::from_min_size(pos2(names.min.x, names.min.y + HEAD + ROW_H * k as f32), vec2(names.width(), ROW_H));
+        let r = heights.rect(names, k);
         ui.painter().line_segment([r.left_bottom(), r.right_bottom()], egui::Stroke::new(1.0, t.border));
         let (label, c) = match row {
             None => (tl!("All together").to_string(), t.dim),
@@ -175,7 +179,9 @@ fn row_names(s: &Session, t: &Tokens, ui: &mut Ui, names: Rect, rows: &[Row]) {
                 (label, color(*c, t))
             }
         };
-        // Its colour at the row's start, the name after it: from the right, right to left.
+        // Its colour at the row's start, the name after it: from the right, right to left. By a
+        // tall row's top, as its events' titles start (issue #432).
+        let r = r.with_max_y(r.min.y + ROW_H);
         let m = crate::bidi::Mirror::new(r);
         ui.painter().circle_filled(m.pos(pos2(r.min.x + 10.0, r.center().y)), 4.0, c);
         let text = r.with_min_x(r.min.x + 20.0).with_max_x(r.max.x - 6.0);
@@ -187,7 +193,7 @@ fn row_names(s: &Session, t: &Tokens, ui: &mut Ui, names: Rect, rows: &[Row]) {
 
 /// Each row's hours not worked, shaded: a calendar's owner's (a colleague's as their server gave
 /// them, else the user's own); all together's, where not everyone works.
-fn off_hours_rows(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, rows: &[Row]) {
+fn off_hours_rows(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, rows: &[Row], heights: &Rows) {
     let of = |(account, id, ..): &Cal| s.calendar_work_spans(account, id, day.day0, day.day1);
     let everyone = rows.iter().flatten().map(of).reduce(|a, b| overlap(&a, &b)).unwrap_or_default();
     for (k, row) in rows.iter().enumerate() {
@@ -195,15 +201,15 @@ fn off_hours_rows(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, rows: &[Row])
             Some(cal) => of(cal),
             None => everyone.clone(),
         };
-        let y = day.grid.min.y + HEAD + ROW_H * k as f32;
+        let y = heights.rect(day.grid, k).y_range();
         for (a, b) in outside(&work, day.day0, day.day1) {
-            ui.painter().rect_filled(day.span(a, b, y..=y + ROW_H, 0.0), 0.0, off_hours(t));
+            ui.painter().rect_filled(day.span(a, b, y, 0.0), 0.0, off_hours(t));
         }
     }
 }
 
 /// The hours' names on top, their lines down every row, the rows' lines across.
-fn hour_lines(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, rows: usize) {
+fn hour_lines(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, heights: &Rows) {
     let g = day.grid;
     let hours = ((day.day1 - day.day0) / 3600).max(1);
     for h in 0..=hours {
@@ -219,8 +225,7 @@ fn hour_lines(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, rows: usize) {
             ui.painter().text(name, day.m.align(Align2::LEFT_CENTER), at, theme::regular(crate::sizes::CAPTION), t.faint);
         }
     }
-    for k in 0..=rows {
-        let y = g.min.y + HEAD + ROW_H * k as f32;
+    for y in heights.lines(g) {
         ui.painter().line_segment([pos2(g.min.x, y), pos2(g.max.x, y)], egui::Stroke::new(1.0, t.border));
     }
 }
@@ -321,7 +326,7 @@ fn row_items(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, r: Rect, items: &[
     // Each taken as long as it's drawn: a minute, 6 points wide, at least.
     let least = ((6.0 / day.hour_w.max(1.0) * 3600.0) as i64).max(60);
     for (it, lane, lanes) in mailcraft_engine::side_by_side(&sorted, least) {
-        let (lane, h) = (lane.min(LANES - 1), (ROW_H - 4.0) / lanes.clamp(1, LANES) as f32);
+        let (lane, h) = (lane.min(LANES - 1), (r.height() - 4.0) / lanes.clamp(1, LANES) as f32);
         let (x0, x1) = (day.ltr_x(it.start), day.ltr_x(it.end.max(it.start + 60)));
         let cr = day.m.rect(Rect::from_min_size(pos2(x0 + 1.0, r.min.y + 2.0 + h * lane as f32), vec2((x1 - x0 - 2.0).max(6.0), h - 1.0)));
         // Dragged along its row to another time, and by its left and right edges to start or
@@ -370,17 +375,83 @@ const CUT_LETTERS: usize = 3;
 /// words, as Russian's, left most of a day's meetings blank); else, and a colleague's time taken,
 /// a plain block, its title and time on hover.
 fn shown_title(ui: &Ui, cr: Rect, it: &AgendaItem) -> String {
-    let title = title_of(it);
     let font = theme::regular(crate::sizes::CAPTION);
-    if cr.height() < ui.fonts_mut(|f| f.row_height(&font)) + 2.0 {
+    let line = ui.fonts_mut(|f| f.row_height(&font));
+    if cr.height() < line + 2.0 {
         return String::new();
     }
-    // As `chip` leaves room: its colour strip, and a private one's lock.
-    let room = cr.width() - if it.privacy != Privacy::Public && cr.width() > 30.0 { 25.0 } else { 11.0 };
+    // On as many lines as the box holds (a row as tall as its titles need, issue #432).
+    let lines = (((cr.height() - 4.0) / line.max(1.0)).floor() as usize).clamp(1, TITLE_LINES);
+    let whole = title_lines(ui, cr.width(), it, lines);
+    if !whole.is_empty() {
+        return whole.join("\n");
+    }
+    let fits = |s: &str| ui.painter().layout_no_wrap(s.to_string(), font.clone(), Color32::PLACEHOLDER).size().x <= title_room(cr.width(), it);
+    (!it.busy_only).then(|| cut_word(&title_of(it), &fits)).flatten().unwrap_or_default()
+}
+
+/// The room for an event's title in a box `w` wide, as `chip` leaves it: its colour strip, and
+/// a private one's lock.
+fn title_room(w: f32, it: &AgendaItem) -> f32 {
+    w - if it.privacy != Privacy::Public && w > 30.0 { 25.0 } else { 11.0 }
+}
+
+/// An event's title in whole words on at most `lines` lines of a box `w` wide, by the rule the
+/// printed day and week cut their events' titles by; none where not even its first word fits.
+fn title_lines(ui: &Ui, w: f32, it: &AgendaItem, lines: usize) -> Vec<String> {
+    let font = theme::regular(crate::sizes::CAPTION);
+    let room = title_room(w, it);
     let fits = |s: &str| ui.painter().layout_no_wrap(s.to_string(), font.clone(), Color32::PLACEHOLDER).size().x <= room;
-    // The rule the printed day and week cut their events' titles by.
-    let whole = mailcraft_engine::whole_words(&title, 1, false, fits).into_iter().next();
-    whole.or_else(|| (!it.busy_only).then(|| cut_word(&title, &fits)).flatten()).unwrap_or_default()
+    mailcraft_engine::whole_words(&title_of(it), lines, false, fits)
+}
+
+/// Each row's height (issue #432): as tall as its events' titles need, up to [`TITLE_LINES`]
+/// lines a box, events side by side sharing it as [`row_items`] draws them; [`ROW_H`] at least,
+/// as every row was. All together's is [`ROW_H`].
+struct Rows(Vec<f32>);
+
+impl Rows {
+    fn of(ui: &Ui, rows: &[Row], items: &[&AgendaItem], (day0, day1, hour_w): (i64, i64, f32)) -> Rows {
+        let line = ui.fonts_mut(|f| f.row_height(&theme::regular(crate::sizes::CAPTION)));
+        let least = ((6.0 / hour_w.max(1.0) * 3600.0) as i64).max(60);
+        let along = |t: i64| (t.clamp(day0, day1) - day0) as f32 / 3600.0 * hour_w;
+        let heights = rows.iter().map(|row| {
+            let Some((account, id, ..)) = row else { return ROW_H };
+            let mut mine: Vec<&AgendaItem> = items.iter().copied().filter(|it| it.account == *account && it.calendar == *id).collect();
+            mine.sort_by_key(|it| (it.start, -(it.end - it.start)));
+            let need = mailcraft_engine::side_by_side(&mine, least).into_iter().map(|(it, _, lanes)| {
+                let w = (along(it.end.max(it.start + 60)) - along(it.start) - 2.0).max(6.0);
+                let lines = title_lines(ui, w, it, TITLE_LINES).len().max(1);
+                // A box's lines, 4 points over them and some under, a point between boxes; the
+                // row's 4 points round them.
+                (lines as f32 * line + 7.0) * lanes.clamp(1, LANES) as f32 + 4.0
+            });
+            need.fold(ROW_H, f32::max).ceil()
+        });
+        Rows(heights.collect())
+    }
+
+    /// The rows' height together.
+    fn total(&self) -> f32 {
+        self.0.iter().sum()
+    }
+
+    /// Row `k`'s place across `area` (under the hours' heading).
+    fn rect(&self, area: Rect, k: usize) -> Rect {
+        let top: f32 = self.0.iter().take(k).sum();
+        let h = self.0.get(k).copied().unwrap_or(ROW_H);
+        Rect::from_min_size(pos2(area.min.x, area.min.y + HEAD + top), vec2(area.width(), h))
+    }
+
+    /// Where the lines between rows go, over `area`: the top of each, and the last one's bottom.
+    fn lines(&self, area: Rect) -> impl Iterator<Item = f32> + '_ {
+        std::iter::once(0.0)
+            .chain(self.0.iter().scan(0.0, |y, h| {
+                *y += h;
+                Some(*y)
+            }))
+            .map(move |y| area.min.y + HEAD + y)
+    }
 }
 
 /// As much of `title`'s first word as fits with "…" after it, when that's [`CUT_LETTERS`] at
