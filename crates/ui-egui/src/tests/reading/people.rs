@@ -155,3 +155,41 @@ fn a_contacts_photo_takes_the_place_of_their_initials() {
     }
     assert_eq!(named(&ctx), ["photo:zoe@studio.example"]);
 }
+
+/// Issue #421: a contact with a photo and no address shows it in People, in the list, as a card
+/// and opened (photos were looked up by address alone; only the contact form showed it).
+#[test]
+fn a_contact_with_no_address_shows_its_photo() {
+    let (mut a, _) = app("people-photo-no-address");
+    let ctx = egui::Context::default();
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([40, 40, 200, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let photo = format!("PHOTO;ENCODING=b;TYPE=PNG:{}", mailcraft_engine::model::base64::encode(&png));
+    let p = a.session.pim_mut("sample");
+    let book = p.books.first().map(|b| b.id.clone()).unwrap_or_default();
+    // No one else: the list has no address to look up at all.
+    p.cards = vec![StoredCard {
+        book,
+        card: Card { uid: "plumber".into(), name: "Plumber".into(), extra: vec![photo], ..Default::default() },
+        ..Default::default()
+    }];
+    a.session.pim_revision += 1;
+    a.run("view.people", json!({}));
+    let drawn = |a: &mut MailApp, view, person: Option<&str>| {
+        a.ui.people_view = view;
+        a.ui.person = person.map(str::to_string);
+        for _ in 0..3 {
+            frame(&ctx, a, vec![]);
+        }
+        let photo = ctx.tex_manager().read().allocated().find(|(_, m)| m.name == "photo:contact plumber").map(|(id, _)| *id);
+        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+        out.textures_delta.clear();
+        out.shapes.iter().filter(|s| s.shape.texture_id() == photo.unwrap_or_default() && photo.is_some()).count()
+    };
+    assert_eq!(drawn(&mut a, crate::people::PeopleView::People, None), 1, "in the list");
+    assert_eq!(drawn(&mut a, crate::people::PeopleView::People, Some("plumber")), 2, "and opened");
+    assert_eq!(drawn(&mut a, crate::people::PeopleView::Cards, None), 1, "and as a card, where the list is hidden");
+}

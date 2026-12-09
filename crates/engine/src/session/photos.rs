@@ -25,6 +25,8 @@ pub struct Photos {
     known: HashMap<String, Known>,
     /// The contacts' photos, by address, as read at `cards_at` ([`Session::pim_revision`]).
     cards: HashMap<String, Arc<[u8]>>,
+    /// The same photos by contact (its uid): one with no address has only this (issue #421).
+    people: HashMap<String, Arc<[u8]>>,
     cards_at: Option<u64>,
     /// Bumped whenever a photo comes or goes: what the window drew from may have changed.
     pub rev: u64,
@@ -42,8 +44,8 @@ fn key(email: &str) -> String {
     email.trim().to_lowercase()
 }
 
-/// A card's own photo, when its `PHOTO` is in it (vCard 3's `ENCODING=b`, vCard 4's `data:`
-/// URI); `None` for one at a web address, or none.
+/// A card's own photo, when its `PHOTO` is in it (vCard 3's `ENCODING=b`, 2.1's bare `BASE64`,
+/// vCard 4's `data:` URI); `None` for one at a web address, or none.
 pub fn card_photo(card: &mailcraft_model::vcard::Card) -> Option<Vec<u8>> {
     for line in &card.extra {
         let Some((head, value)) = line.split_once(':') else { continue };
@@ -55,8 +57,8 @@ pub fn card_photo(card: &mailcraft_model::vcard::Card) -> Option<Vec<u8>> {
             continue;
         }
         let base64 = parts.any(|p| {
-            let p = p.trim().to_ascii_lowercase();
-            p == "encoding=b" || p == "encoding=base64"
+            let p = p.trim().to_ascii_lowercase().replace('"', "");
+            matches!(p.as_str(), "encoding=b" | "encoding=base64" | "base64")
         });
         let data = if base64 {
             value.to_string()
@@ -90,6 +92,11 @@ impl Session {
             Some(Known::Have(p)) => Some(p.clone()),
             _ => None,
         }
+    }
+
+    /// The contact `uid`'s own photo, whether it has an address or not.
+    pub fn contact_photo(&self, uid: &str) -> Option<Arc<[u8]>> {
+        self.photos.people.get(uid).cloned()
     }
 
     /// The people shown now: their contacts' photos read (when the address books changed), and
@@ -153,17 +160,19 @@ impl Session {
         self.accounts.iter().find(|a| a.config.ews.is_some() && !a.is_local()).map(|a| a.config.id.clone())
     }
 
-    /// Every contact's photo, by each of its addresses (the first card with one wins).
+    /// Every contact's photo, by the contact and by each of its addresses (the first card with
+    /// one wins).
     fn read_card_photos(&mut self) {
         let mut cards: HashMap<String, Arc<[u8]>> = HashMap::new();
+        let mut people: HashMap<String, Arc<[u8]>> = HashMap::new();
         for p in self.pim.values() {
             for c in &p.cards {
                 let emails: Vec<String> = c.card.emails.iter().map(|e| key(&e.value)).filter(|e| !cards.contains_key(e)).collect();
-                if emails.is_empty() {
-                    continue;
-                }
                 let Some(photo) = card_photo(&c.card) else { continue };
                 let photo: Arc<[u8]> = photo.into();
+                if people.len() < MAX_KNOWN {
+                    people.entry(c.card.uid.clone()).or_insert_with(|| photo.clone());
+                }
                 for e in emails {
                     if cards.len() < MAX_KNOWN {
                         cards.insert(e, photo.clone());
@@ -173,6 +182,7 @@ impl Session {
         }
         self.photos.rev = self.photos.rev.wrapping_add(1);
         self.photos.cards = cards;
+        self.photos.people = people;
         self.photos.cards_at = Some(self.pim_revision);
     }
 }

@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use egui::{Color32, Pos2, Rect, Ui, pos2, vec2};
 use mailcraft_engine::Session;
+use mailcraft_engine::model::vcard::Card;
 
 use super::widgets;
 
@@ -17,12 +18,14 @@ const MAX_SHOWN: usize = 200;
 /// The size photos are decoded at (they're drawn at most 72 points across).
 const DECODED: u32 = 160;
 
-/// The photos drawn, as pictures, by address: the photo each was made from (to tell when it
+/// The photos drawn, as pictures, by address (a contact's own by its uid): the photo each was made from (to tell when it
 /// changes), and the picture (`None`: it couldn't be read).
 #[derive(Default)]
 struct Kept {
     textures: HashMap<String, (Arc<[u8]>, Option<egui::TextureHandle>)>,
     shown: Vec<String>,
+    /// Contacts were drawn, with an address or without: their photos are to be read.
+    contacts: bool,
 }
 
 type Shared = Arc<Mutex<Kept>>;
@@ -34,6 +37,26 @@ fn kept(ctx: &egui::Context) -> Shared {
 /// A person's avatar: their photo where there's one, else `initials` on `color`.
 pub fn avatar(ui: &Ui, s: &Session, center: Pos2, radius: f32, email: &str, initials: &str, color: Color32) {
     let photo = (!email.trim().is_empty()).then(|| s.photo(email)).flatten();
+    draw(ui, center, radius, email, photo, &email.trim().to_lowercase(), initials, color);
+}
+
+/// A contact's avatar: the photo on their card, though it has no address (issue #421), else as
+/// [`avatar`] by their first one.
+pub fn contact(ui: &Ui, s: &Session, center: Pos2, radius: f32, card: &Card, initials: &str, color: Color32) {
+    if let Ok(mut k) = kept(ui.ctx()).lock() {
+        k.contacts = true;
+    }
+    let email = card.emails.first().map(|e| e.value.as_str()).unwrap_or_default();
+    match s.contact_photo(&card.uid) {
+        Some(photo) => draw(ui, center, radius, email, Some(photo), &format!("contact {}", card.uid), initials, color),
+        None => avatar(ui, s, center, radius, email, initials, color),
+    }
+}
+
+/// The photo in a circle, its picture kept under `key`, else the initials; who it is (`email`,
+/// when known) noted.
+#[allow(clippy::too_many_arguments)]
+fn draw(ui: &Ui, center: Pos2, radius: f32, email: &str, photo: Option<Arc<[u8]>>, key: &str, initials: &str, color: Color32) {
     let shared = kept(ui.ctx());
     let texture = {
         let Ok(mut k) = shared.lock() else {
@@ -45,8 +68,7 @@ pub fn avatar(ui: &Ui, s: &Session, center: Pos2, radius: f32, email: &str, init
         match photo {
             None => None,
             Some(photo) => {
-                let key = email.trim().to_lowercase();
-                let fresh = k.textures.get(&key).is_some_and(|(made_of, _)| Arc::ptr_eq(made_of, &photo));
+                let fresh = k.textures.get(key).is_some_and(|(made_of, _)| Arc::ptr_eq(made_of, &photo));
                 if !fresh {
                     if k.textures.len() >= MAX_TEXTURES {
                         k.textures.clear();
@@ -59,9 +81,9 @@ pub fn avatar(ui: &Ui, s: &Session, center: Pos2, radius: f32, email: &str, init
                             egui::TextureOptions { magnification: egui::TextureFilter::Linear, ..filter },
                         )
                     });
-                    k.textures.insert(key.clone(), (photo, tex));
+                    k.textures.insert(key.to_string(), (photo, tex));
                 }
-                k.textures.get(&key).and_then(|(_, t)| t.clone())
+                k.textures.get(key).and_then(|(_, t)| t.clone())
             }
         }
     };
@@ -101,7 +123,10 @@ pub fn texture_of(ui: &Ui, name: &str, photo: &Arc<[u8]>) -> Option<egui::Textur
     k.as_ref().and_then(|(_, t)| t.clone())
 }
 
-/// Who was shown since this was last asked: the session asks after their photos.
-pub fn take_shown(ctx: &egui::Context) -> Vec<String> {
-    kept(ctx).lock().map(|mut k| std::mem::take(&mut k.shown)).unwrap_or_default()
+/// Who was shown since this was last asked, when anyone was: the session asks after their photos.
+pub fn take_shown(ctx: &egui::Context) -> Option<Vec<String>> {
+    let shared = kept(ctx);
+    let mut k = shared.lock().ok()?;
+    let contacts = std::mem::take(&mut k.contacts);
+    Some(std::mem::take(&mut k.shown)).filter(|shown| contacts || !shown.is_empty())
 }

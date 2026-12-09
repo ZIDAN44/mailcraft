@@ -776,8 +776,7 @@ impl MailApp {
     /// shown asked after, the pictures asked for, the actions run and the work they ask for sent.
     pub(crate) fn after_drawing(&mut self, ctx: &egui::Context, acts: Vec<Action>) {
         // The people shown: their photos asked after (issue #223).
-        let shown = crate::photos::take_shown(ctx);
-        if !shown.is_empty() {
+        if let Some(shown) = crate::photos::take_shown(ctx) {
             self.session.want_photos(&shown);
         }
         // Video thumbnails the cards asked for.
