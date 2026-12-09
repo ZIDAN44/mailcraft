@@ -215,3 +215,38 @@ fn a_group_opened_as_a_calendar_opens_its_peoples() {
     assert_eq!(s.pim[&id].shared.len(), 50, "as many as can be open");
     assert!(s.notices.last().is_some_and(|n| n.text.contains("Big") && n.text.contains("80")), "{:?}", s.notices.last());
 }
+
+/// Issue #435: a group folds to its heading in Calendar's side pane, as a folder does in the
+/// folder pane, kept with the folder pane's (from one start to the next), by its name in any
+/// case; its calendars stay shown or hidden as they were. Deleted, it's unfolded again.
+#[test]
+fn a_group_folds_and_its_calendars_stay_as_they_were() {
+    let (mut s, id) = exchange("cal-group-fold");
+    s.run("calendar.groupCreate", &json!({"name": "Design team", "members": "ana@contoso.example"})).unwrap();
+    assert!(!s.calendar_group_folded(&id, "Design team"), "unfolded at first");
+    let key = Session::calendar_group_fold_key(&id, "Design team");
+    s.run("view.collapse", &json!({"key": key})).unwrap();
+    assert!(s.calendar_group_folded(&id, "design TEAM"));
+    assert_eq!(s.calendar_groups(&id).first().map(|(_, shown)| *shown), Some(true), "still shown");
+    let saved = serde_json::to_value(&s.prefs).unwrap();
+    let back: crate::session::Prefs = serde_json::from_value(saved).unwrap();
+    assert!(back.collapsed.contains(&key), "kept");
+    s.run("view.collapse", &json!({"key": key})).unwrap();
+    assert!(!s.calendar_group_folded(&id, "Design team"), "unfolded");
+    s.run("view.collapse", &json!({"key": key, "collapsed": true})).unwrap();
+    s.run("calendar.groupDelete", &json!({"name": "Design team"})).unwrap();
+    s.run("calendar.groupCreate", &json!({"name": "Design team", "members": "ana@contoso.example"})).unwrap();
+    assert!(!s.calendar_group_folded(&id, "Design team"), "made again: unfolded");
+    // Gone as its last calendar closed: made again, unfolded too.
+    s.run("view.collapse", &json!({"key": key, "collapsed": true})).unwrap();
+    s.run("calendar.closeShared", &json!({"email": "ana@contoso.example"})).unwrap();
+    assert!(s.calendar_groups(&id).is_empty(), "the group went with its calendar");
+    s.run("calendar.groupCreate", &json!({"name": "Design team", "members": "ana@contoso.example"})).unwrap();
+    assert!(!s.calendar_group_folded(&id, "Design team"), "made again after its calendar closed: unfolded");
+    // Two groups told apart by a letter outside ASCII's case fold apart.
+    s.run("calendar.groupCreate", &json!({"name": "Équipe", "members": "ana@contoso.example"})).unwrap();
+    s.run("calendar.groupCreate", &json!({"name": "équipe", "members": "ana@contoso.example"})).unwrap();
+    s.run("view.collapse", &json!({"key": Session::calendar_group_fold_key(&id, "Équipe"), "collapsed": true})).unwrap();
+    assert!(s.calendar_group_folded(&id, "Équipe"));
+    assert!(!s.calendar_group_folded(&id, "équipe"), "another group, unfolded");
+}

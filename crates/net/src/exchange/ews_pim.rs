@@ -185,6 +185,7 @@ fn appointment(it: &El, original: Option<i64>) -> Option<CalEvent> {
                     if list == "Resources" {
                         p.cutype = "RESOURCE".into();
                     }
+                    p.optional = list == "OptionalAttendees";
                     // The organizer among the guests (Outlook lists them) attends their own
                     // meeting, whatever answer the server gives that place (issue #144).
                     let organizes = organizer.as_ref().is_some_and(|o| o.email.eq_ignore_ascii_case(&p.email));

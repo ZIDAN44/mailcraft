@@ -113,7 +113,7 @@ pub(super) fn scripts_split(spans: Vec<Span>, size: &mut u16, face: &mut Option<
         for c in sp.text.chars() {
             if let Some(i) = typeface_index(c) {
                 if !part.is_empty() {
-                    out.push(stamped(std::mem::take(&mut part), rise, *size, face));
+                    push_joined(&mut out, stamped(std::mem::take(&mut part), rise, *size, face));
                 }
                 *face = faces.get(i).cloned();
                 continue;
@@ -125,7 +125,7 @@ pub(super) fn scripts_split(spans: Vec<Span>, size: &mut u16, face: &mut Option<
                 SIZE_END => (rise, 0),
                 TYPEFACE_END => {
                     if !part.is_empty() {
-                        out.push(stamped(std::mem::take(&mut part), rise, *size, face));
+                        push_joined(&mut out, stamped(std::mem::take(&mut part), rise, *size, face));
                     }
                     *face = None;
                     continue;
@@ -139,16 +139,27 @@ pub(super) fn scripts_split(spans: Vec<Span>, size: &mut u16, face: &mut Option<
                 },
             };
             if !part.is_empty() {
-                out.push(stamped(std::mem::take(&mut part), rise, *size, face));
+                push_joined(&mut out, stamped(std::mem::take(&mut part), rise, *size, face));
             }
             rise = next_rise;
             *size = next_size;
         }
         if !part.is_empty() || sp.image.is_some() {
-            out.push(stamped(part, rise, *size, face));
+            push_joined(&mut out, stamped(part, rise, *size, face));
         }
     }
     out
+}
+
+/// `sp` after the spans of `out`, joined to the last where it's formatted alike (a picture
+/// never): what's cut where each element's size or typeface is marked comes together again.
+/// Word writes a run in a `<span>` of its size each, side by side with no space between (#389:
+/// an identifier in a table's cell went a piece to a line, each span wrapped on its own).
+fn push_joined(out: &mut Vec<Span>, sp: Span) {
+    match out.last_mut() {
+        Some(last) if last.image.is_none() && sp.image.is_none() && last.same_format(&sp) => last.text.push_str(&sp.text),
+        _ => out.push(sp),
+    }
 }
 
 /// `html` for plain text: a `<sup>` written as what's in it, unless that's digits, which the text

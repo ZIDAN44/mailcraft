@@ -233,6 +233,60 @@ pub struct Guest {
     /// Their answer (`ACCEPTED`, `NEEDS-ACTION`…), and whom they handed their place to (issue #254).
     pub answer: String,
     pub delegate: String,
+    /// Invited as optional (issue #429); a room (`ROOM`) or equipment (`RESOURCE`) rather than a
+    /// person (empty).
+    pub optional: bool,
+    pub cutype: String,
+}
+
+impl Guest {
+    /// What their place is, as the window says it: Required or Optional, or a room or equipment.
+    pub(super) fn role(&self) -> &'static str {
+        match self.cutype.as_str() {
+            "ROOM" => tl!("Room"),
+            "RESOURCE" => tl!("Equipment"),
+            _ if self.optional => tl!("Optional"),
+            _ => tl!("Required"),
+        }
+    }
+}
+
+/// A guest as a group of answers lists them: what's shown of them, who they are, and what their
+/// place is ([`Guest::role`]).
+pub(super) struct Listed {
+    pub shown: String,
+    pub who: EmailAddress,
+    pub role: &'static str,
+}
+
+/// A meeting's guests by their answers (issue #384): its organizer apart, then a group for each
+/// answer someone gave, in [`ANSWERS`]' order, headed by the answer and how many gave it.
+pub(super) fn grouped(f: &EventForm) -> (Option<EmailAddress>, Vec<(String, Vec<Listed>)>) {
+    let host = f.organizer.as_deref().and_then(|o| addr::parse_list(o).ok()).and_then(|l| l.into_iter().next());
+    // The organizer among their guests (Exchange lists them) is listed once, as the organizer.
+    let hosting = |g: &Guest| host.as_ref().is_some_and(|h| h.email.eq_ignore_ascii_case(&g.email));
+    let mut groups = Vec::new();
+    for answer in ANSWERS {
+        let these: Vec<Listed> = f
+            .attendees
+            .iter()
+            .filter(|g| partstat_label(&g.answer) == answer && !hosting(g))
+            .map(|g| {
+                let shown = if answer == "Delegated" && !g.delegate.is_empty() {
+                    tf!("{name} (delegated to {delegate})", name = g.name, delegate = g.delegate)
+                } else {
+                    g.name.clone()
+                };
+                // One with no name is shown by their address (`Guest::name`).
+                let name = if g.name == g.email { "" } else { g.name.as_str() };
+                Listed { shown, who: EmailAddress::new(name, &g.email), role: g.role() }
+            })
+            .collect();
+        if !these.is_empty() {
+            groups.push((tf!("{answer}: {n}", answer = tl!(answer), n = crate::i18n::number(these.len() as u64)), these));
+        }
+    }
+    (host, groups)
 }
 
 /// The answers' groups, in their order (`partstat_label`'s words): each guest is in one.
@@ -246,35 +300,16 @@ pub(super) fn answers(ui: &mut Ui, s: &Session, t: &Tokens, f: &EventForm) {
     if f.attendees.is_empty() {
         return;
     }
-    let host = f.organizer.as_deref().and_then(|o| addr::parse_list(o).ok()).and_then(|l| l.into_iter().next());
-    // The organizer among their guests (Exchange lists them) is listed once, as the organizer.
-    let hosting = |g: &Guest| host.as_ref().is_some_and(|h| h.email.eq_ignore_ascii_case(&g.email));
+    let (host, groups) = grouped(f);
     form_row(ui, t, true, Some(Icon::People), "Guests", |ui| {
         crate::bidi::vertical(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 4.0;
             if let Some(h) = &host {
                 people(ui, s, t, tl!("Organizer"), &[(h.display().to_string(), h.clone())]);
             }
-            for answer in ANSWERS {
-                let these: Vec<(String, EmailAddress)> = f
-                    .attendees
-                    .iter()
-                    .filter(|g| partstat_label(&g.answer) == answer && !hosting(g))
-                    .map(|g| {
-                        let shown = if answer == "Delegated" && !g.delegate.is_empty() {
-                            tf!("{name} (delegated to {delegate})", name = g.name, delegate = g.delegate)
-                        } else {
-                            g.name.clone()
-                        };
-                        // One with no name is shown by their address (`Guest::name`).
-                        let name = if g.name == g.email { "" } else { g.name.as_str() };
-                        (shown, EmailAddress::new(name, &g.email))
-                    })
-                    .collect();
-                if !these.is_empty() {
-                    let head = tf!("{answer}: {n}", answer = tl!(answer), n = crate::i18n::number(these.len() as u64));
-                    people(ui, s, t, &head, &these);
-                }
+            for (head, these) in groups {
+                let these: Vec<(String, EmailAddress)> = these.into_iter().map(|l| (l.shown, l.who)).collect();
+                people(ui, s, t, &head, &these);
             }
         });
     });

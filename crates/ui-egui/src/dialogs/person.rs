@@ -443,7 +443,7 @@ fn meetings(ui: &mut Ui, a: &PersonActivity, s: &Session, t: &Tokens, acts: &mut
         let summary = if m.summary.trim().is_empty() { tl!("(no subject)").to_string() } else { m.summary.clone() };
         let hint = if m.theirs { tl!("They organise it") } else { tl!("They're invited") };
         if ui.push_id(("meeting", i), |ui| row(ui, t, &summary, false, &crate::i18n::date(&when), hint)).inner.clicked()
-            && let Some(d) = Dialog::open_item(s, &m.uid, m.start)
+            && let Some(d) = Dialog::open_item(s, &m.account, &m.uid, m.start)
         {
             acts.push(Action::Dialog(d));
         }

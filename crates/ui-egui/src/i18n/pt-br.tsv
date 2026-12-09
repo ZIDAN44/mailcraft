@@ -1957,7 +1957,6 @@ count	occurrences	ocorrências
 	Your answer	Sua resposta
 	{name} proposes a new time: {when}	{name} propõe um novo horário: {when}
 	Forward meeting	Encaminhar reunião
-	Forward meeting…	Encaminhar reunião…
 	Invitations in the Inbox	Convites na Caixa de Entrada
 	Invitations in the Inbox…	Convites na Caixa de Entrada…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Reuniões que aguardam sua resposta e que seu calendário ainda não tem. As que você marcar entram sem resposta.
@@ -2468,7 +2467,25 @@ count	occurrences	ocorrências
 	Smaller text	Texto menor
 	Text at its own size	Texto no tamanho normal
 	“{name}” removed from Favorites	Item removido dos Favoritos: “{name}”
+	Show week numbers	Mostrar números das semanas
 	The calendar of {email} isn't synced	O calendário de {email} não está sincronizado
 	Show it here…	Mostrar aqui…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Com uma senha de app, o Google só deixa os apps de e-mail lerem os e-mails, não o calendário. O endereço secreto mostra o calendário aqui, somente leitura: nas configurações do Google Agenda na Web, escolha sua agenda, depois “Integrar agenda”, e copie o endereço secreto no formato iCal. Qualquer pessoa que tenha esse endereço pode ler o calendário.
 	Open Google Calendar's settings	Abrir as configurações do Google Agenda
+	Meeting request	Convite para reunião
+	Meeting cancelled	Reunião cancelada
+	Meeting response	Resposta a reunião
+	When	Quando
+	You accepted	Você aceitou
+	You accepted tentatively	Você aceitou provisoriamente
+	You declined	Você recusou
+	You delegated it	Você delegou
+	You haven't answered	Você ainda não respondeu
+	Change response	Alterar resposta
+	View series	Exibir série
+	Required	Obrigatório
+	Optional	Opcional
+	Room	Sala
+	Equipment	Equipamento
+	Read receipts	Confirmações de leitura
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Mensagens novas, respostas e encaminhamentos destas contas pedem confirmação de leitura. Você pode desativá-la em uma mensagem enquanto a escreve.

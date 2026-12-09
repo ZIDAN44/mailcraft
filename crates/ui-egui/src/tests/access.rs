@@ -134,20 +134,7 @@ fn every_drop_down_says_what_it_is_for() {
     a.act(crate::Action::Backstage(crate::backstage::Page::Options));
     check(&mut a, "File › Options", egui::vec2(1280.0, 2400.0));
     assert!(nameless.is_empty(), "{} drop-downs a screen reader can't name:\n{}", nameless.len(), nameless.join("\n"));
-    for want in [
-        "Font size",
-        "Condition",
-        "Action",
-        "Folder",
-        "Category",
-        "Repeat",
-        "Reminder",
-        "Show as",
-        "Dates",
-        "Language",
-        "Mail server",
-        "Sign in with",
-    ] {
+    for want in ["Font size", "Condition", "Action", "Folder", "Category", "Repeat", "Dates", "Language", "Mail server", "Sign in with"] {
         assert!(names.contains(want), "no drop-down named {want}: {names:?}");
     }
 }

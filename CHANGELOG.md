@@ -17,6 +17,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 ### Added
 
 - On a Mac, **File › Close** (⌘W) closes the window in front: a message being written asks first, as its title bar's close does, and the main window closes as its close button does.
+- **Show week numbers**, in **File › Options › Calendar**, puts each week's number (ISO 8601) beside it in the calendar's Month view and its small months. Off at first.
 - **Expand/collapse defaults**, in the message list's **By Date ⏷** menu: each time a folder opens, its groups are as you last left them (as before), all expanded or all collapsed, as in Outlook.
 - **Save as Search Folder…** on the Search tab keeps the search on now as a Search Folder, to open again with a click from the folder pane; the dialog opens with the search in it, to name or change (#398).
 - **Edit subject**, in a message's ⋯ menu or with the pencil beside the subject in its own window, gives a message you received a subject of your own, to keep your mail in order, as Outlook lets you; **Enter** keeps it, **Esc** leaves it, and **Undo** puts the old one back. The server has it too: Exchange changes it in place, and an IMAP or JMAP server gets a copy with it in the message's place, read, flagged and dated as the message was (tried on Dovecot, Stalwart and grommunio). Microsoft 365 is asked to change it in place, which from 31 December 2026 needs an administrator to allow it; where it isn't allowed, MailCraft says so (not yet tried on a Microsoft 365 account). An encrypted message's subject changes too, and one whose subject was hidden inside shows the one you gave it (#392).
@@ -27,6 +28,9 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - **Keyboard shortcuts**, in **File › Options › General**, lists every key and what it does, your own from `keymap.json` first (#414).
 - A web address written out in a message (`https://…`, `www.…`), with no link around it, opens with a click, in plain and formatted mail, and a mail address (`zoe@example.org`) starts a message to it. So does a link in a line with Arabic or Hebrew in it, which showed as a link and did nothing.
 - **All Inboxes** and **All Sent** can each be taken off Favorites: right-click one and choose **Remove from Favorites**. A right-click on the **Favorites** heading brings it back (#408). What leaves Favorites, a folder too, is named in a notice with **Undo**.
+- Meeting mail is marked in the message list with a calendar, as in Outlook: an invitation, a cancellation or a guest's answer, each said by name to a screen reader (#424).
+- In Calendar's side pane, a calendar group folds to its heading with the arrow beside it, its calendars shown or hidden as they were, and stays folded from one start to the next (#435).
+- **Read receipts**, in **File › Options › Mail**: an account can ask for a read receipt on all its mail, so its new messages, replies and forwards start with **Read receipt** on, each account as you choose (a work one and not a home one). Choosing another account in **From** takes that account's choice, and each message can still turn it off (#418).
 
 ### Changed
 
@@ -41,6 +45,16 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - The Slovak translation reviewed by a native speaker (#410): the strings added since 0.41 use the same words as the rest (*konto*, *údajový súbor*, *hostia*), read right for any number, and no longer assume a gender.
 - In the folder pane, the row or heading you right-click stays highlighted while its menu is open, so it's plain what the menu is for.
 - In the dark theme, a message's pale boxes and highlights (a form's bands, a green or yellow notice) are a dark shade of their own colour, and its light grey parts a dark grey, where pale ones glared and white text on them couldn't be read. Strong colours stay as sent, and black text is as clear as the rest (#419).
+- **Open** on a message attached to a message (an `.eml`, or Outlook's `.msg`) shows it in a MailCraft message window, as a message file opened is, where it went to the system's mail app (Apple Mail on a Mac) (#434).
+- Pointed at, a row in the message list shows its buttons (**Delete**, **Flag**, **Mark read**) on its first line, the sender's, larger and easier to aim at; its time moves to the subject's line meanwhile (#431).
+- A message to many people shows **To** and **Cc** on one line each in the reading pane, as many names as fit and **+32 more**, which unfolds both; **Show fewer** folds them again (#430).
+- In the Schedule view, a row is as tall as its events' titles need, up to four lines a box, so a day can be read without pointing at each event; never lower than before (#432).
+- The To-Do Bar's **Appointments** lists your own calendars whatever is ticked in Calendar, as Outlook's does: unticking your Calendar there to look at colleagues' emptied it (#433).
+- The form of a meeting someone else organised offers only what's yours to change: your answer (which can be changed once given), the reminder, **Show as**, **Private**, the categories and your notes. Its title, time, repeat and place are shown as they are, no longer as fields whose changes stayed in your copy alone (#429).
+- A meeting someone else organised opens to read, as in Outlook: its title, one line with when it is (**View series** for one occurrence), your answer with **Change response**, the place and the notes; its guests in a column at the right, the organizer first, then by their answers, each **Required** or **Optional** (under the details in a narrow window); and a toolbar for **Delete**, **Show as**, the reminder, **Private** (which change at once), **Reply**, **Forward** and ⋯ for the rest. **Edit**, or a double-click on the details, opens its form. An event's window first opens wider, for the guests beside the details (#429).
+- Your own meeting opens to read too, its toolbar's **Reply all** writing to its guests, and so does an event in a calendar you can't change; **Edit** opens the form. An appointment without guests opens to its form, as before (#429).
+- The event form is shorter: its date and both times are on one line (the end's day joins them once it ends on another day), and **Show as**, the reminder and **Private** are on a toolbar over the title, with **Add reminder** in the reminder's list (#429).
+- Emoji in subjects, the message list and messages (🧿, 🔴, 😀) are drawn in colour, from the computer's own emoji font (Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji), where they were outlines in the text's colour; the browser, and a computer with no colour emoji font, draw them as before (#423).
 
 ### Fixed
 
@@ -68,13 +82,23 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - A contact with a photo saves to Nextcloud where it was refused (HTTP 415): one first read by MailCraft 0.43 or older, or imported from an older vCard file, was sent with its photo written as vCard 4.0 doesn't allow (#421).
 - A contact with a photo and no email address shows the photo in People, where only its form did (#421).
 - Changing an account's calendar server, or who signs in to it, takes the old server's tasks away with its calendars and contacts, keeping those changed here and not yet sent on this computer: they stayed until the new server's task lists came, and for good where it has none.
+- In an event's window, **Print** and **Delete the series** go on a line of their own over **Save** and the rest when the buttons don't all fit, where in Russian and other long-worded languages they were drawn over them (#426).
+- In an event's notes, the scroll bar is at the box's edge, where it sat in the middle of the box (#427).
+- In an event's window, **Edit notes** is as tall as the buttons beside it, where it was half their height (#428).
+- A meeting's optional guests stay optional: saving your own meeting again, from its form or through Microsoft Graph, made each a required guest (#429).
+- A meeting in the calendars of two of your accounts (one organizing it, the other invited) opens as the copy you clicked, and what you change, answer, move or delete there is done to that copy alone: either account's could be opened or changed (#429).
+- A table pasted from Excel into a message (its headings at the bottom of their cells, a column or the whole table given less room than its words need) keeps its columns side by side in a wide reading pane, where each of its cells went on a line of its own (#389).
+- On Exchange (EWS), an appointment made in Outlook on the web or on a phone comes with the next look for changes (every 30 seconds), and only the calendar is read for it: a change noticed there read every calendar, colleagues' too, and every address book, a minute and more each time, one pass after another. **Send / Receive** while the calendars are being read reads the calendar again too (#388).
+- On Exchange (EWS), an invitation you answered leaves the Inbox as soon as Exchange has the answer, where it waited for every calendar to be read, a minute and more (#385).
+- A table written in Word keeps its columns, as Outlook shows it: a value Word writes in pieces (an identifier, a file's name) stays on one line where it went a piece to a line, and a table with centred headings in a help desk's notice scrolls sideways where it went one cell to a line (#389).
+- On Exchange (EWS), a task unticked in MailCraft is no longer shown done in Outlook for Windows: whether it's done goes with every change, as Outlook reads it (#161).
+- The Reminders window is laid out as MailCraft's dialogs are: its reminders, its buttons and the snooze time reach its right edge, where they ended short of it with a strip left empty, and its buttons are a dialog's size.
+- **Tab** from a message's subject puts the cursor at the top of its text, where what you type comes before the signature or the quoted message; it went to the end, under them (#436).
+- Choosing another signature in a message shows its own picture: a signature whose logo is in its code (`data:`) kept the first one's logo, though its words changed (#440).
 
 ## 0.45.0 - 2026-12-05
 
 *What testers meet with 0.44.*
-- A table pasted from Excel into a message (its headings at the bottom of their cells, a column or the whole table given less room than its words need) keeps its columns side by side in a wide reading pane, where each of its cells went on a line of its own (#389).
-- On Exchange (EWS), an appointment made in Outlook on the web or on a phone comes with the next look for changes (every 30 seconds), and only the calendar is read for it: a change noticed there read every calendar, colleagues' too, and every address book, a minute and more each time, one pass after another. **Send / Receive** while the calendars are being read reads the calendar again too (#388).
-- On Exchange (EWS), an invitation you answered leaves the Inbox as soon as Exchange has the answer, where it waited for every calendar to be read, a minute and more (#385).
 
 ### Added
 

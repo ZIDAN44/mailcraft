@@ -408,3 +408,54 @@ fn a_message_is_written_on_a_light_page_when_messages_are_kept_light() {
     a.ui.dark = Some(false);
     assert!(look(&mut a).0 < 110, "the light theme as ever");
 }
+
+/// Issue #436: Tab from Subject put the cursor at the end of the text, under the signature in a
+/// new message and under the quote in a reply, where egui's text box starts one it gains with
+/// the keyboard. It's at the text's start, where the window puts it opening in the text, so
+/// what's typed comes first.
+#[test]
+fn tab_from_the_subject_starts_at_the_texts_top() {
+    for reply in [false, true] {
+        let (mut a, _) = app(if reply { "tab-to-text-reply" } else { "tab-to-text-new" });
+        a.session.prefs.new_mail_window = false;
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        frame(&ctx, &mut a, vec![]);
+        if reply {
+            let k = a.session.list.first().map(|m| m.key.clone()).unwrap();
+            a.run("list.open", json!({"key": k.to_id()}));
+            a.run("mail.reply", json!({}));
+        } else {
+            a.run("mail.new", json!({}));
+        }
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let before = a.session.compose.as_ref().expect("written").body.clone();
+        assert!(!before.trim().is_empty(), "reply {reply}: a signature or a quote below: {before:?}");
+        // The subject's box: the text box on the row of the form's "Subject" (the list's
+        // column has the name too).
+        let size = windows::layout::SIZE.with(std::cell::Cell::get);
+        let all = named(&ctx, &mut a, size);
+        let boxes: Vec<egui::Rect> = all
+            .iter()
+            .filter(|n| matches!(n.role, egui::accesskit::Role::TextInput | egui::accesskit::Role::MultilineTextInput))
+            .filter_map(|n| n.rect)
+            .collect();
+        let at = all
+            .iter()
+            .filter(|n| n.value.as_deref() == Some("Subject") && n.role == egui::accesskit::Role::Label)
+            .filter_map(|n| n.rect)
+            .find_map(|l| boxes.iter().find(|b| b.y_range().contains(l.center().y) && b.left() > l.left()))
+            .map(|b| b.center())
+            .unwrap_or_else(|| panic!("reply {reply}: the subject's box"));
+        click(&ctx, &mut a, at);
+        frame(&ctx, &mut a, vec![key(Key::Tab, Modifiers::NONE)]);
+        frame(&ctx, &mut a, vec![]);
+        frame(&ctx, &mut a, vec![Event::Text("Hi Ana".into())]);
+        frame(&ctx, &mut a, vec![]);
+        let c = a.session.compose.as_ref().expect("written");
+        assert!(!c.subject.contains("Hi Ana"), "reply {reply}: typed in the text, not the subject: {:?}", c.subject);
+        assert!(c.body.starts_with("Hi Ana"), "reply {reply}: at the text's top: {:?}", c.body);
+    }
+}

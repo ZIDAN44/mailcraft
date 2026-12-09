@@ -47,7 +47,9 @@ pub use job::{
 };
 pub use path::file_name;
 pub use signature::Signature;
-pub use summary::{FOLLOW_UP_COMPLETE, Flag, Flags, MessageKey, PINNED, SharedSummary, Smime, Summary, is_keyword, keyword_for, sort_newest_first};
+pub use summary::{
+    FOLLOW_UP_COMPLETE, Flag, Flags, Meeting, MessageKey, PINNED, SharedSummary, Smime, Summary, is_keyword, keyword_for, sort_newest_first,
+};
 // Clean Up is a part of conversations, kept under its old path.
 pub use thread::cleanup;
 // The work passes over hostile text do, counted for the tests.

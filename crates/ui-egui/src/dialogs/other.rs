@@ -308,7 +308,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
         Dialog::Propose(f) => crate::pim_dialogs::propose(ui, f, t, acts),
         Dialog::WaitingInvites(f) => crate::pim_dialogs::waiting(ui, f, s, t, acts),
         // An occurrence of a repeating event (issue #241): it alone, or the series.
-        Dialog::OpenRecurring { uid, occurrence, summary } => {
+        Dialog::OpenRecurring { account, uid, occurrence, summary } => {
+            let account = Some(account.as_str()).filter(|a| !a.is_empty());
             // As wide as its buttons need in the language shown: in Russian "Открыть всю серию"
             // was cut off, Cancel drawn over it (issue #376).
             use widgets::ButtonKind::{Primary, Secondary};
@@ -328,13 +329,13 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
                     keep = false;
                 }
                 if widgets::secondary(ui, "Open the series").clicked() {
-                    if let Some(d) = Dialog::open_event(s, uid, *occurrence) {
+                    if let Some(d) = Dialog::open_event_in(s, account, uid, *occurrence) {
                         acts.push(Action::Dialog(d));
                     }
                     keep = false;
                 }
                 if widgets::primary_button(ui, "Open this occurrence", t, true).clicked() {
-                    if let Some(d) = Dialog::open_occurrence(s, uid, *occurrence) {
+                    if let Some(d) = Dialog::open_occurrence(s, account, uid, *occurrence) {
                         acts.push(Action::Dialog(d));
                     }
                     keep = false;

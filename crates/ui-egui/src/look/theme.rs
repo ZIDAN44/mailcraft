@@ -458,7 +458,7 @@ pub fn mail_colors_on(fg: Option<[u8; 3]>, bg: Option<[u8; 3]>, page: [u8; 3], t
 
 /// Use an installed system UI font when the app found one (never bundled: see AGENTS.md).
 pub fn install_fonts(ctx: &egui::Context, font: &UiFont) {
-    install_fonts_with(ctx, font, Vec::new(), None);
+    install_fonts_with(ctx, font, Vec::new(), None, None);
 }
 
 /// The interface's font, from the computer: its Regular, Semibold and Bold faces, or one variable
@@ -504,12 +504,30 @@ pub struct RtlFont {
 
 /// [`install_fonts`] with fallbacks, used after the others: for Chinese, Japanese and Korean
 /// (font files and their index in a collection, first preferred), and for Arabic and Hebrew
-/// when the main font hasn't them.
-pub fn install_fonts_with(ctx: &egui::Context, font: &UiFont, cjk: Vec<(Vec<u8>, u32)>, rtl: Option<RtlFont>) {
+/// when the main font hasn't them; and the computer's colour emoji, before egui's.
+pub fn install_fonts_with(ctx: &egui::Context, font: &UiFont, cjk: Vec<(Vec<u8>, u32)>, rtl: Option<RtlFont>, emoji: Option<FontData>) {
     crate::bidi::set_coverage(font.regular.as_deref());
-    let fonts = font_definitions(font, cjk, rtl);
+    let mut fonts = font_definitions(font, cjk, rtl);
+    if let Some(e) = emoji {
+        emoji_first(&mut fonts, e);
+    }
     crate::mail_fonts::follow(&fonts);
     ctx.set_fonts(fonts);
+}
+
+/// The name the computer's colour emoji font is installed under.
+const EMOJI: &str = "system-emoji";
+
+/// `emoji`, a colour emoji font, drawn ahead of egui's black-and-white emoji (issue #423: 🧿 and
+/// 🔴 came out as outlines in the text's colour) in every family that has them, the emphasis ones
+/// too: after the interface's own font, so the letters, digits and symbols it has stay its own.
+pub(crate) fn emoji_first(fonts: &mut FontDefinitions, emoji: FontData) {
+    fonts.font_data.insert(EMOJI.into(), Arc::new(emoji));
+    for list in fonts.families.values_mut() {
+        if let Some(at) = list.iter().position(|n| n == "NotoEmoji-Regular") {
+            list.insert(at, EMOJI.into());
+        }
+    }
 }
 
 /// The fonts [`install_fonts_with`] installs.

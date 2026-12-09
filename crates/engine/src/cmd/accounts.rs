@@ -359,6 +359,7 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
         online_only: p::bool(v, "onlineOnly").unwrap_or(false),
         check_every: None,
         check_by_hand: false,
+        read_receipt: false,
         // Its calendar and contacts servers, when the provider's settings named them (issue
         // #176); otherwise found from the address as the account connects.
         dav: {

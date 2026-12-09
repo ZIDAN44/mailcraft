@@ -692,6 +692,10 @@ fn an_events_form_moves_it_to_another_calendar() {
     // The choices drawn: the box opened.
     let offered = |a: &mut MailApp, uid: &str| {
         a.ui.dialog = Dialog::open_event(&a.session, uid, start(a, uid));
+        // Its form, past the view a meeting opens to (issue #429).
+        if let Some(Dialog::Event(f)) = a.ui.dialog.as_mut() {
+            f.reading = false;
+        }
         for _ in 0..5 {
             frame(&ctx, a, vec![]);
         }

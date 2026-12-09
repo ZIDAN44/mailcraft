@@ -29,7 +29,7 @@ pub(crate) use categories::colour_name;
 pub(crate) use frame::{MAIN_FIRST, button_row, button_row_from};
 use frame::{buttons, buttons_also, close_row, danger_buttons, title_id};
 pub(crate) use frame::{dialog_frame, form_width, from_start, in_a_window, show, show_in_window};
-pub(crate) use frame::{field_error, label_over, title};
+pub(crate) use frame::{field_error, label_over, title, title_as_is};
 #[cfg(test)]
 pub(crate) use writing::has_web_pictures;
 mod writing;
@@ -264,6 +264,8 @@ pub enum Dialog {
     /// An occurrence of a repeating event opened (issue #241): that occurrence on its own, or
     /// the series, as Outlook asks.
     OpenRecurring {
+        /// Whose copy (empty: the first account's with it).
+        account: String,
         uid: String,
         occurrence: i64,
         summary: String,

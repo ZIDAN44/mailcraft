@@ -172,3 +172,39 @@
    6 e8eaed on 2c3c4d  Passengers
   26 e8eaed on 25282c  8
 
+## word-table, light
+  65 333333 on eef2f3  The release has these requests:
+ 104 333333 on c0c0c0  Key
+ 284 333333 on c0c0c0  Summary
+ 488 333333 on c0c0c0  Assignee
+ 600 333333 on c0c0c0  Status
+  72 333333 on eef2f3  REQ-4815
+ 575 333333 on eef2f3  In review
+ 171 333333 on eef2f3  Move the nightly export to the new storage and keep a week of copies
+ 465 333333 on eef2f3  Zoe Park (4815162)
+  65 333333 on eef2f3  The payment's identifier, as the bank gave it:
+  72 ffffff on 336eb2  Item
+ 140 ffffff on 336eb2  Payment identifier
+  72 000000 on eef2f3  48151623
+ 140 000000 on eef2f3  {7F3E9A2C6-1B4D0E-9B8A-2F6C1D5E4A3B}
+  65 333333 on eef2f3  Thanks,
+  65 333333 on eef2f3  Ana
+
+## word-table, dark
+  65 e8eaed on 33363a  The release has these requests:
+ 104 e8eaed on 505357  Key
+ 284 e8eaed on 505357  Summary
+ 488 e8eaed on 505357  Assignee
+ 600 e8eaed on 505357  Status
+  72 e8eaed on 33363a  REQ-4815
+ 575 e8eaed on 33363a  In review
+ 171 e8eaed on 33363a  Move the nightly export to the new storage and keep a week of copies
+ 465 e8eaed on 33363a  Zoe Park (4815162)
+  65 e8eaed on 33363a  The payment's identifier, as the bank gave it:
+  72 ffffff on 336eb2  Item
+ 140 ffffff on 336eb2  Payment identifier
+  72 e8eaed on 33363a  48151623
+ 140 e8eaed on 33363a  {7F3E9A2C6-1B4D0E-9B8A-2F6C1D5E4A3B}
+  65 e8eaed on 33363a  Thanks,
+  65 e8eaed on 33363a  Ana
+

@@ -81,6 +81,15 @@ pub struct Attendee {
     /// the default).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub cutype: String,
+    /// Invited as optional (`ROLE=OPT-PARTICIPANT`, RFC 5545 §3.2.16, or `NON-PARTICIPANT`, there
+    /// for information; issue #429): a meeting's guests are said to be required or optional.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub optional: bool,
+    /// Its `ROLE` as read, other than the default (`REQ-PARTICIPANT`): written back as it was
+    /// (`NON-PARTICIPANT`, `CHAIR`), so that saving the meeting changes no one's role.
+    /// `optional` says which it is: one made optional here (or required) goes by it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub role: String,
 }
 
 impl Attendee {
@@ -101,6 +110,20 @@ pub fn cutype_kept(v: &str) -> String {
     let t: String = v.trim().trim_matches('"').chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(30).collect();
     let t = t.to_ascii_uppercase();
     if t == "INDIVIDUAL" { String::new() } else { t }
+}
+
+/// An attendee's role as kept: in capitals, letters, digits and `-` alone, at most 30 of them
+/// (it's written back into a line); the default (`REQ-PARTICIPANT`) as none.
+pub fn role_kept(v: &str) -> String {
+    let r: String = v.trim().trim_matches('"').chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(30).collect();
+    let r = r.to_ascii_uppercase();
+    if r == "REQ-PARTICIPANT" { String::new() } else { r }
+}
+
+/// Whether a role (as kept) is an optional guest's: `OPT-PARTICIPANT`, or `NON-PARTICIPANT`
+/// (there for information), RFC 5545 §3.2.16.
+fn is_optional_role(role: &str) -> bool {
+    matches!(role, "OPT-PARTICIPANT" | "NON-PARTICIPANT")
 }
 
 /// One event (or one changed instance of a recurring event, when `recurrence_id` is set).
@@ -433,6 +456,8 @@ fn person(l: &Line) -> Attendee {
         delegated_to: l.param("DELEGATED-TO").map(first_address).unwrap_or_default(),
         delegated_from: l.param("DELEGATED-FROM").map(first_address).unwrap_or_default(),
         cutype: l.param("CUTYPE").map(cutype_kept).unwrap_or_default(),
+        optional: l.param("ROLE").is_some_and(|r| is_optional_role(&role_kept(r))),
+        role: l.param("ROLE").map(role_kept).unwrap_or_default(),
     }
 }
 
@@ -619,6 +644,17 @@ fn mailbox(prop: &str, a: &Attendee, client: bool) -> String {
     let cutype = cutype_kept(&a.cutype);
     if !cutype.is_empty() {
         s.push_str(&format!(";CUTYPE={cutype}"));
+    }
+    // An optional guest stays one (a guest's role is required unless it says otherwise), its
+    // role as it was read (there for information, the chair).
+    let role = role_kept(&a.role);
+    let role = match (a.optional, is_optional_role(&role)) {
+        (true, true) | (false, false) => role,
+        (true, false) => "OPT-PARTICIPANT".to_string(),
+        (false, true) => String::new(),
+    };
+    if !role.is_empty() {
+        s.push_str(&format!(";ROLE={role}"));
     }
     // An address in quotes: what would end the quotes, the line or the value, out.
     let address = |v: &str| v.replace(['"', '\r', '\n', ',', ';', ':'], "");

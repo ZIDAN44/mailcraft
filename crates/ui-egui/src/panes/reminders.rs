@@ -128,13 +128,14 @@ pub(crate) fn own_window(title: &str, zoom: f32) -> egui::ViewportBuilder {
         .with_active(false)
 }
 
-/// The window of its own's width, in the monitor's points.
-const WIDTH: f32 = 460.0;
+/// The window's width, in the monitor's points: a form's, as a dialog is (it was 460, what it
+/// holds ending well short of its right, a strip there empty).
+const WIDTH: f32 = crate::sizes::DIALOG_M;
 /// The least it's made as tall as, in the monitor's points: under what one reminder takes, so
 /// the system never holds it taller than its reminders.
 const LEAST_HEIGHT: f32 = 100.0;
-/// Room round what it holds.
-const MARGIN: i8 = 12;
+/// Room round what it holds: a dialog's margin.
+const MARGIN: i8 = crate::sizes::GAP_L as i8;
 /// The kind its place is kept under (`UiState::places`).
 const PLACE: &str = "reminders";
 /// The list of reminders at its tallest: past it, it scrolls.
@@ -215,12 +216,15 @@ pub fn show(
         }
         open = !close;
     } else {
+        // As wide as the window of its own (egui counts its margin in), what it holds filling it.
         egui::Window::new(title)
             .id(egui::Id::unique("reminders-window"))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
-            .default_width(420.0)
+            .frame(egui::Frame::window(&ctx.global_style()).inner_margin(MARGIN))
+            .min_width(WIDTH)
+            .max_width(WIDTH)
             .anchor(egui::Align2::RIGHT_BOTTOM, vec2(-24.0, -48.0))
             .show(ctx, |ui: &mut Ui| body(ui, st, s, t, acts));
     }
@@ -233,24 +237,32 @@ pub fn show(
 /// that is with the list as tall as its reminders (to [`LIST_MOST`]), however tall the window
 /// is now.
 fn body(ui: &mut Ui, st: &mut State, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> f32 {
+    use crate::sizes::{GAP_M, GAP_S};
+    use crate::widgets::{ButtonKind, dialog_button, dialog_button_w};
+    // Its buttons and drop-down a dialog's (they were 26 tall, Snooze 64 wide), on the grid.
+    ui.spacing_mut().interact_size.y = crate::sizes::CONTROL_H;
+    ui.spacing_mut().button_padding = vec2(12.0, 4.0);
+    ui.spacing_mut().item_spacing = vec2(GAP_S, GAP_S);
     let snooze = *st.snooze.get_or_insert(FIRST_SNOOZE);
     let now = s.clock.now;
     let top = ui.cursor().top();
     // The list, its height as shown and as all of it.
     let list = ui.vertical(|ui| {
-        let out = egui::ScrollArea::vertical().max_height(LIST_MOST).show(ui, |ui| {
-            for r in &st.due {
-                let picked = st.selected.as_deref() == Some(r.key.as_str());
-                let text = format!("{}  ·  {}  ·  {}", r.summary, when(r, s), due_in(r, now));
-                let label = RichText::new(text).color(if r.start <= now { t.danger } else { t.text });
-                if ui.selectable_label(picked, label).on_hover_text(&r.location).clicked() {
-                    st.selected = Some(r.key.clone());
+        // Each reminder a row from the window's start to its end (it was as wide as its words).
+        let out = egui::ScrollArea::vertical().max_height(LIST_MOST).auto_shrink([false, true]).show(ui, |ui| {
+            ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), |ui| {
+                for r in &st.due {
+                    let picked = st.selected.as_deref() == Some(r.key.as_str());
+                    let text = format!("{}  ·  {}  ·  {}", r.summary, when(r, s), due_in(r, now));
+                    let label = RichText::new(text).color(if r.start <= now { t.danger } else { t.text });
+                    if ui.selectable_label(picked, label).on_hover_text(&r.location).clicked() {
+                        st.selected = Some(r.key.clone());
+                    }
                 }
-            }
+            });
         });
         out.content_size.y
     });
-    ui.add_space(6.0);
     let picked = st.selected.clone().and_then(|k| st.due.iter().find(|r| r.key == k).cloned());
     // An online meeting (Teams, Zoom, the user's own rooms…): joined from here (issue
     // #239), as the event's form does, not opened first; on a line of its own, above the
@@ -261,31 +273,58 @@ fn body(ui: &mut Ui, st: &mut State, s: &Session, t: &Tokens, acts: &mut Vec<Act
     {
         acts.push(Action::OpenUrl(url));
     }
-    // Wrapped: a language with longer words takes a second line rather than one button
-    // drawn over another.
-    ui.horizontal_wrapped(|ui| {
-        if ui.button(tl!("Dismiss all")).clicked() {
-            acts.push(Action::Run("reminders.dismiss", json!({})));
-        }
-        if let Some(r) = &picked {
-            if ui.button(tl!("Open item")).clicked() {
+    // Dismiss all at the row's start, the reminder's own buttons at its end, in the system's
+    // order (Dismiss, the main one, first on Windows); those on a line of their own where a
+    // language's longer words leave no room for all three (#239: they were drawn over each other).
+    let ends = |ui: &mut Ui, r: &DueReminder, acts: &mut Vec<Action>| {
+        let open = |ui: &mut Ui, acts: &mut Vec<Action>| {
+            if dialog_button(ui, ButtonKind::Secondary, "Open item", t, true).clicked() {
                 if let Some(key) = &r.message {
                     // A flagged message, in a window of its own.
                     acts.push(Action::Run("todo.open", json!({ "key": key.to_id() })));
-                } else if let Some(d) = if r.task { Dialog::open_task(s, &r.uid) } else { Dialog::open_item(s, &r.uid, r.occurrence) } {
+                } else if let Some(d) = if r.task { Dialog::open_task(s, &r.uid) } else { Dialog::open_item(s, &r.account, &r.uid, r.occurrence) } {
                     acts.push(Action::Dialog(d));
                 }
             }
-            if widgets::accent_button(ui, crate::icons::Icon::Close, "Dismiss", t, true).clicked() {
+        };
+        let dismiss = |ui: &mut Ui, acts: &mut Vec<Action>| {
+            if dialog_button(ui, ButtonKind::Primary, "Dismiss", t, true).clicked() {
                 acts.push(Action::Run("reminders.dismiss", json!({ "key": r.key })));
             }
+        };
+        // Laid out from the row's end: the first added is at the end.
+        if crate::dialogs::MAIN_FIRST {
+            open(ui, acts);
+            dismiss(ui, acts);
+        } else {
+            dismiss(ui, acts);
+            open(ui, acts);
+        }
+    };
+    let row_h = crate::sizes::CONTROL_H;
+    let gap = ui.spacing().item_spacing.x;
+    let all_w = dialog_button_w(ui, ButtonKind::Secondary, "Dismiss all");
+    let end_w = dialog_button_w(ui, ButtonKind::Secondary, "Open item") + gap + dialog_button_w(ui, ButtonKind::Primary, "Dismiss");
+    let one_line = picked.is_none() || all_w + gap + end_w <= ui.available_width();
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), row_h), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+        if dialog_button(ui, ButtonKind::Secondary, "Dismiss all", t, true).clicked() {
+            acts.push(Action::Run("reminders.dismiss", json!({})));
+        }
+        if one_line && let Some(r) = &picked {
+            ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| ends(ui, r, acts));
         }
     });
-    ui.add_space(4.0);
+    if !one_line && let Some(r) = &picked {
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), row_h), crate::bidi::row_from_end(egui::Align::Center), |ui| ends(ui, r, acts));
+    }
+    ui.add_space(GAP_M - GAP_S);
     let again = ui.label(RichText::new(tl!("Click Snooze to be reminded again in:")).color(t.dim).small());
+    // The time filling the room Snooze leaves, Snooze at the row's end.
+    let snooze_w = if picked.is_some() { dialog_button_w(ui, ButtonKind::Secondary, "Snooze") + gap } else { 0.0 };
+    let time_w = (ui.available_width() - snooze_w).max(crate::sizes::BUTTON_MIN_W);
     let last = ui.horizontal(|ui| {
         let r = egui::ComboBox::from_id_salt("reminder-snooze")
-            .width(200.0)
+            .width(time_w)
             .selected_text(snooze_label(snooze))
             .show_choices(ui, |ui| {
                 for m in SNOOZES {
@@ -296,7 +335,7 @@ fn body(ui: &mut Ui, st: &mut State, s: &Session, t: &Tokens, acts: &mut Vec<Act
             .labelled_by(again.id);
         crate::drop_down::keys(ui, &r, &mut st.snooze, &SNOOZES.map(Some));
         if let Some(r) = &picked
-            && ui.button(tl!("Snooze")).clicked()
+            && dialog_button(ui, ButtonKind::Secondary, "Snooze", t, true).clicked()
         {
             let p = match snooze {
                 Snooze::AtStart => json!({ "key": r.key, "beforeStart": 0 }),

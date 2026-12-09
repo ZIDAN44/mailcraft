@@ -220,24 +220,31 @@ impl Dialog {
 
     /// An event, opened at one of its occurrences: a series as a whole.
     pub fn open_event(s: &Session, uid: &str, occurrence: i64) -> Option<Dialog> {
-        crate::pim_dialogs::EventForm::open(s, uid, occurrence).map(|f| Dialog::Event(Box::new(f)))
+        Dialog::open_event_in(s, None, uid, occurrence)
+    }
+
+    /// `account`'s copy of an event (two of the user's accounts may each have one, issue #429).
+    pub fn open_event_in(s: &Session, account: Option<&str>, uid: &str, occurrence: i64) -> Option<Dialog> {
+        crate::pim_dialogs::EventForm::open(s, account, uid, occurrence).map(|f| Dialog::Event(Box::new(f)))
     }
 
     /// An event's occurrence clicked or opened in the calendar: one that repeats asks whether
     /// that occurrence alone is opened or the series (issue #241); another opens.
-    pub fn open_item(s: &Session, uid: &str, occurrence: i64) -> Option<Dialog> {
-        let (_, stored) = s.find_event(uid)?;
+    /// `account`'s copy, the one shown (empty: the first account's with it).
+    pub fn open_item(s: &Session, account: &str, uid: &str, occurrence: i64) -> Option<Dialog> {
+        let named = Some(account).filter(|a| !a.is_empty());
+        let (account, stored) = s.find_event_in(named, uid)?;
         let e = &stored.event;
         if e.rrule.is_some() || !e.rdates.is_empty() {
-            let summary = s.occurrence_event(uid, occurrence).map_or_else(|| e.summary.clone(), |o| o.summary);
-            return Some(Dialog::OpenRecurring { uid: uid.to_string(), occurrence, summary });
+            let summary = s.occurrence_event_in(Some(account), uid, occurrence).map_or_else(|| e.summary.clone(), |o| o.summary);
+            return Some(Dialog::OpenRecurring { account: account.to_string(), uid: uid.to_string(), occurrence, summary });
         }
-        Dialog::open_event(s, uid, occurrence)
+        Dialog::open_event_in(s, Some(account), uid, occurrence)
     }
 
-    /// One occurrence of a repeating event, opened on its own (issue #241).
-    pub fn open_occurrence(s: &Session, uid: &str, occurrence: i64) -> Option<Dialog> {
-        crate::pim_dialogs::EventForm::open_occurrence(s, uid, occurrence).map(|f| Dialog::Event(Box::new(f)))
+    /// One occurrence of a repeating event, opened on its own (issue #241), `account`'s copy.
+    pub fn open_occurrence(s: &Session, account: Option<&str>, uid: &str, occurrence: i64) -> Option<Dialog> {
+        crate::pim_dialogs::EventForm::open_occurrence(s, account, uid, occurrence).map(|f| Dialog::Event(Box::new(f)))
     }
 
     /// The signature editor for the first account (`--cmd ui.signature`).

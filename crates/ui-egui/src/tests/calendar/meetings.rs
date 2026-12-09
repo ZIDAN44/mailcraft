@@ -409,7 +409,7 @@ fn a_new_time_is_proposed_and_taken() {
 }
 
 /// Issue #234: Forward on an invitation asks to whom and sends the organizer's invitation there;
-/// the event form of the meeting, answered, offers Forward meeting… too.
+/// the meeting, answered, opened from the calendar, offers Forward too (its toolbar's, #429).
 #[test]
 fn a_meeting_is_forwarded_from_its_card_and_its_form() {
     let (mut a, _) = app("forward-meeting");
@@ -439,20 +439,20 @@ fn a_meeting_is_forwarded_from_its_card_and_its_form() {
     assert!(a.ui.dialog.is_none(), "sent: {:?}", a.ui.dialog);
     let sent = a.session.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap();
     assert!(sent.messages.iter().any(|m| m.subject == "Fwd: Sound mix playback" && m.to.iter().any(|t| t.email == "sam@studio.example")));
-    // The form of the meeting: Forward meeting… there too.
+    // The meeting as it opens: Forward there too.
     let e = a.session.find_event(&uid).unwrap().1.event.clone();
-    let f = crate::pim_dialogs::EventForm::open(&a.session, &uid, e.start).expect("its form");
+    let f = crate::pim_dialogs::EventForm::open(&a.session, None, &uid, e.start).expect("its form");
     assert!(f.can_forward);
     a.ui.dialog = Some(Dialog::Event(Box::new(f)));
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);
     }
-    click_named(&ctx, &mut a, "Forward meeting…");
+    click_in_dialog(&ctx, &mut a, "Forward");
     assert!(matches!(&a.ui.dialog, Some(Dialog::PassMeeting(f)) if f.uid == uid && f.passing == crate::pim_dialogs::Passing::Forward));
     // One's own meeting: not offered.
     let own = a.session.run("event.create", &json!({"summary": "Mine", "start": NOW + 86_400, "attendees": "sam@studio.example"})).unwrap();
     let own = own["uid"].as_str().unwrap().to_string();
-    let f = crate::pim_dialogs::EventForm::open(&a.session, &own, NOW + 86_400).unwrap();
+    let f = crate::pim_dialogs::EventForm::open(&a.session, None, &own, NOW + 86_400).unwrap();
     assert!(!f.can_forward);
 }
 
@@ -508,7 +508,7 @@ fn invitations_waiting_in_the_inbox_are_put_in_the_calendar() {
 }
 
 /// Issue #254: Delegate on an invitation asks who goes instead, and they're sent the invitation;
-/// the meeting's form then lists the user as having handed their place on, and offers Delegate…
+/// the meeting then lists the user as having handed their place on, and offers Delegate… (in ⋯)
 /// itself.
 #[test]
 fn a_meeting_is_delegated_from_its_card_and_its_form() {
@@ -536,9 +536,9 @@ fn a_meeting_is_delegated_from_its_card_and_its_form() {
     assert!(a.ui.dialog.is_none(), "sent: {:?}", a.ui.dialog);
     let sent = a.session.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap();
     assert!(sent.messages.iter().any(|m| m.subject == "Invitation: Sound mix playback" && m.to.iter().any(|t| t.email == "sam@studio.example")));
-    // The form: the user's place handed on, said so; Delegate… there too.
+    // The meeting as it opens: the user's place handed on, said so; Delegate… in its ⋯ (#429).
     let e = a.session.find_event(&uid).unwrap().1.event.clone();
-    let f = crate::pim_dialogs::EventForm::open(&a.session, &uid, e.start).expect("its form");
+    let f = crate::pim_dialogs::EventForm::open(&a.session, None, &uid, e.start).expect("its form");
     assert!(f.can_delegate);
     assert!(f.attendees.iter().any(|g| g.answer == "DELEGATED" && g.delegate == "Sam Okafor"), "{:?}", f.attendees);
     a.ui.dialog = Some(Dialog::Event(Box::new(f)));
@@ -547,11 +547,15 @@ fn a_meeting_is_delegated_from_its_card_and_its_form() {
     }
     let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
     assert!(texts.iter().any(|t| t.contains("(delegated to Sam Okafor)")), "{texts:?}");
+    click_in_dialog(&ctx, &mut a, "More actions");
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
     click_named(&ctx, &mut a, "Delegate…");
     assert!(matches!(&a.ui.dialog, Some(Dialog::PassMeeting(f)) if f.uid == uid && f.passing == crate::pim_dialogs::Passing::Delegate));
     // One's own meeting: not offered.
     let own = a.session.run("event.create", &json!({"summary": "Mine", "start": NOW + 86_400, "attendees": "sam@studio.example"})).unwrap();
-    let f = crate::pim_dialogs::EventForm::open(&a.session, own["uid"].as_str().unwrap(), NOW + 86_400).unwrap();
+    let f = crate::pim_dialogs::EventForm::open(&a.session, None, own["uid"].as_str().unwrap(), NOW + 86_400).unwrap();
     assert!(!f.can_delegate);
 }
 
@@ -640,12 +644,12 @@ fn one_occurrence_is_forwarded_from_its_form() {
         e.event.rrule = Some("FREQ=DAILY;COUNT=5".into());
     }
     let at = start + 2 * 86_400;
-    let f = crate::pim_dialogs::EventForm::open_occurrence(&a.session, &uid, at).expect("the occurrence's form");
+    let f = crate::pim_dialogs::EventForm::open_occurrence(&a.session, None, &uid, at).expect("the occurrence's form");
     a.ui.dialog = Some(Dialog::Event(Box::new(f)));
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);
     }
-    click_named(&ctx, &mut a, "Forward meeting…");
+    click_in_dialog(&ctx, &mut a, "Forward");
     let Some(Dialog::PassMeeting(f)) = a.ui.dialog.as_mut() else { panic!("asked to whom: {:?}", a.ui.dialog) };
     assert_eq!((f.passing, f.occurrence, f.only_this), (crate::pim_dialogs::Passing::Forward, Some(at), true));
     f.to = "Sam Okafor <sam@studio.example>".into();
@@ -749,4 +753,17 @@ fn the_online_meeting_is_a_switch_under_the_place() {
     click_named(&ctx, &mut a, "Online meeting");
     let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("the form") };
     assert!(f.meeting.current.is_some(), "on: the first room added");
+}
+
+/// A click on the button `label` of the event open, from the calendar, where no ribbon or reading
+/// pane behind it has one of that name (mail's Forward, the reading pane's More actions).
+fn click_in_dialog(ctx: &egui::Context, a: &mut MailApp, label: &str) {
+    a.run("view.module", json!({"name": "calendar"}));
+    frame(ctx, a, vec![]);
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    let all = named(ctx, a, size);
+    let mut them = all.iter().filter(|n| n.label.as_deref() == Some(label) && !n.disabled && n.rect.is_some());
+    let at = them.next().and_then(Named::centre).unwrap_or_else(|| panic!("no {label} to click"));
+    assert!(them.next().is_none(), "one {label}, the event's");
+    click(ctx, a, at);
 }

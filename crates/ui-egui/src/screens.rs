@@ -14,19 +14,19 @@ pub fn dialog(a: &mut MailApp, i: usize) -> Option<Dialog> {
     let all = all(a);
     let Some(k) = i.checked_sub(all.len()) else { return all.into_iter().nth(i).flatten() };
     match k.checked_sub(CHECKED) {
-        Some(j) => later().into_iter().nth(j),
+        Some(j) => later(a).into_iter().nth(j),
         None => checked(a, k),
     }
 }
 
 /// How many there are.
 pub fn count(a: &mut MailApp) -> usize {
-    all(a).len() + CHECKED + later().len()
+    all(a).len() + CHECKED + later(a).len()
 }
 
 /// Those added after the checked ones, so the numbers before them stay.
-fn later() -> Vec<Dialog> {
-    vec![
+fn later(a: &MailApp) -> Vec<Dialog> {
+    let mut out = vec![
         // Sending over SMTP turned off by the organisation (issue #403).
         Dialog::MailboxClosed {
             account: "sample".into(),
@@ -38,7 +38,11 @@ fn later() -> Vec<Dialog> {
         // A calendar that can't be read as its account is connected (issue #420).
         Dialog::GraphCalendar { account: "sample".into(), email: "zoe@hotmail.com".into() },
         Dialog::SubscribeCalendar { url: String::new(), name: "zoe@gmail.com".into(), google: Some("sample".into()), error: None },
-    ]
+    ];
+    // A meeting someone else organised, as it opens: to read (issue #429).
+    let review = "review@sample.mailcraft";
+    out.extend(a.session.find_event(review).and_then(|(_, e)| Dialog::open_event(&a.session, review, e.event.start)));
+    out
 }
 
 /// How many [`checked`] has: the last on the list.
@@ -346,11 +350,11 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
         crate::pim_dialogs::SnoozeForm::for_selection(&a.session).map(|f| Dialog::Snooze(Box::new(f))),
         event.as_ref().map(|e| Dialog::Propose(Box::new(crate::pim_dialogs::ProposeForm::new(&a.session, e)))),
         Some(Dialog::WaitingInvites(Box::default())),
-        event.as_ref().map(|e| Dialog::OpenRecurring { uid: e.uid.clone(), occurrence: e.start, summary: e.summary.clone() }),
+        event.as_ref().map(|e| Dialog::OpenRecurring { account: String::new(), uid: e.uid.clone(), occurrence: e.start, summary: e.summary.clone() }),
         event
             .as_ref()
             .map(|e| Dialog::PassMeeting(crate::pim_dialogs::PassForm::new(crate::pim_dialogs::Passing::Forward, &e.uid, &e.summary, None))),
-        event.as_ref().map(|e| Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new(&e.uid, &e.summary, None))),
+        event.as_ref().map(|e| Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new("", &e.uid, &e.summary, None))),
         Some(Dialog::names_for(crate::dialogs::NamesFor::Calendars, "")),
         Some(Dialog::NewTaskList { name: "Errands".into(), error: None }),
         Some(Dialog::SearchFolder(Box::new(crate::dialogs::SearchFolderForm::new()))),

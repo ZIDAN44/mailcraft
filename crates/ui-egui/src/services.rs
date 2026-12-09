@@ -295,6 +295,11 @@ pub trait Services: Sendable {
     fn rtl_font(&mut self) -> Option<crate::theme::RtlFont> {
         None
     }
+    /// The computer's colour emoji font (issue #423), drawn ahead of egui's black-and-white
+    /// emoji. None in the browser, which draws egui's.
+    fn emoji_font(&mut self) -> Option<egui::FontData> {
+        None
+    }
     /// A picture on the clipboard, as PNG bytes (`None` when there is none).
     fn clipboard_picture(&mut self) -> Option<Vec<u8>> {
         None

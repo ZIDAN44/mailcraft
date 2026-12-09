@@ -198,6 +198,7 @@ fn summary_from_message(m: &Message<'_>, key: MessageKey, flags: Flags, size: u3
             )
         }),
         importance: importance(m),
+        meeting: attachments::meeting_of(m),
         reaction: match reaction_of(m) {
             r if r.is_empty() && m.root_part().content_disposition().is_some_and(|d| d.ctype().eq_ignore_ascii_case("reaction")) => {
                 mailcraft_model::summary::REACTION_TO_READ.to_string()

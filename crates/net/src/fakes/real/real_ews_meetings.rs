@@ -179,3 +179,115 @@ fn real_ews_rooms_are_listed() {
     eprintln!("its times: {answers:?}");
     assert_eq!(answers.first().map(|a| a.error.clone()), Some(None), "{answers:?}");
 }
+
+/// The ids of the messages in `c`'s Inbox whose subject has `subject` in it, once there are
+/// `want` (or a minute has gone).
+fn inbox_ids(c: &Client, subject: &str, want: usize) -> Vec<String> {
+    let end = Instant::now() + Duration::from_secs(60);
+    loop {
+        let doc = c
+            .call(
+                "<m:FindItem Traversal=\"Shallow\"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>\
+                 <t:FieldURI FieldURI=\"item:Subject\"/></t:AdditionalProperties></m:ItemShape>\
+                 <m:ParentFolderIds><t:DistinguishedFolderId Id=\"inbox\"/></m:ParentFolderIds></m:FindItem>",
+            )
+            .unwrap();
+        let mut items = Vec::new();
+        doc.all("Items", &mut items);
+        let found: Vec<String> = items
+            .iter()
+            .flat_map(|i| i.kids.iter())
+            .filter(|m: &&El| m.text_of("Subject").is_some_and(|s| s.contains(subject)))
+            .filter_map(|m| m.child("ItemId").and_then(|i| i.attr("Id")).map(str::to_string))
+            .collect();
+        if found.len() >= want || Instant::now() > end {
+            return found;
+        }
+        std::thread::sleep(Duration::from_secs(2));
+    }
+}
+
+/// The Inbox of `user` as the app syncs it (the worker pool, into a store of its own): each
+/// message naming `subject`, and what meeting mail its list entry says it is.
+fn synced_inbox(url: &str, user: &str, password: &str, subject: &str, tag: &str) -> Vec<(String, mailcraft_model::Meeting)> {
+    use mailcraft_model::job::Secret;
+    use mailcraft_model::{AccountConfig, Event, Job, SyncStatus};
+    let store = crate::fake::store(&format!("real-ews-meeting-mail-{tag}"));
+    let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
+    let account = AccountConfig { id: "x1".into(), email: user.into(), username: user.into(), ews: Some(url.into()), ..Default::default() };
+    pool.submit(Job::Start { account, password: Some(Secret(password.into())) });
+    let end = Instant::now() + Duration::from_secs(600);
+    while Instant::now() < end {
+        match pool.wait(Duration::from_millis(100)) {
+            Some(Event::Status { status: SyncStatus::Online { .. }, .. }) => break,
+            Some(Event::Notice { message, .. }) => eprintln!("notice: {message}"),
+            _ => {}
+        }
+    }
+    let inbox = store.load_folders("x1").unwrap().into_iter().find(|f| f.role == mailcraft_model::FolderRole::Inbox).expect("the Inbox").path;
+    let fs = store.load_folder("x1", &inbox).unwrap();
+    fs.messages.iter().filter(|m| m.subject.contains(subject)).map(|m| (m.subject.clone(), m.meeting)).collect()
+}
+
+/// Issue #424: meeting mail is marked in the list as the app syncs it from Exchange: Bob's
+/// invitation in Ann's Inbox (looked at before she answers: the server then moves it out), Ann's
+/// answer in Bob's, and once he calls the meeting off, its cancellation in Ann's, each by the kind
+/// of item the server keeps it as.
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_meeting_mail_is_marked() {
+    use mailcraft_model::Meeting;
+    let Some((url, user, password, organizer)) = servers() else {
+        eprintln!("MAILCRAFT_REAL_EWS or MAILCRAFT_REAL_EWS_PEOPLE isn't set: skipped");
+        return;
+    };
+    let ann = Client::connect(&url, &user, &password, &user).unwrap();
+    let bob = Client::connect(&url, &organizer, &password, &organizer).unwrap();
+    let subject = format!("Grade review {}", std::process::id());
+    let made = bob
+        .call(&format!(
+            "<m:CreateItem SendMeetingInvitations=\"SendToAllAndSaveCopy\"><m:SavedItemFolderId><t:DistinguishedFolderId Id=\"calendar\"/>\
+             </m:SavedItemFolderId><m:Items><t:CalendarItem><t:Subject>{}</t:Subject>\
+             <t:Start>2026-12-22T10:00:00Z</t:Start><t:End>2026-12-22T10:30:00Z</t:End>\
+             <t:RequiredAttendees><t:Attendee><t:Mailbox><t:EmailAddress>{}</t:EmailAddress></t:Mailbox></t:Attendee></t:RequiredAttendees>\
+             </t:CalendarItem></m:Items></m:CreateItem>",
+            esc(&subject),
+            esc(&user)
+        ))
+        .unwrap();
+    let meeting_id = made.find("ItemId").and_then(|i| i.attr("Id")).map(str::to_string).expect("the meeting made");
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let invitation = inbox_ids(&ann, &subject, 1);
+        let [invitation] = &invitation[..] else { panic!("the invitation in Ann's Inbox: {invitation:?}") };
+        let asked = synced_inbox(&url, &user, &password, &subject, "ann-asked");
+        eprintln!("Ann's Inbox synced: {asked:?}");
+        assert_eq!(asked.iter().map(|(_, m)| *m).collect::<Vec<_>>(), [Meeting::Request], "the invitation: {asked:?}");
+        ann.call(&format!(
+            "<m:CreateItem MessageDisposition=\"SendAndSaveCopy\"><m:Items><t:AcceptItem><t:ReferenceItemId Id=\"{}\"/></t:AcceptItem></m:Items></m:CreateItem>",
+            esc(invitation)
+        ))
+        .unwrap();
+        assert!(!answers_in_inbox(&bob, &subject, 1).is_empty(), "Ann's answer in Bob's Inbox");
+        bob.call(&format!(
+            "<m:DeleteItem DeleteType=\"MoveToDeletedItems\" SendMeetingCancellations=\"SendToAllAndSaveCopy\"><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:DeleteItem>",
+            esc(&meeting_id)
+        ))
+        .unwrap();
+        let classes = answers_in_inbox(&ann, &subject, 2);
+        eprintln!("Ann's Inbox on the server: {classes:?}");
+        let anns = synced_inbox(&url, &user, &password, &subject, "ann-called-off");
+        eprintln!("Ann's Inbox synced: {anns:?}");
+        assert!(anns.iter().any(|(_, m)| *m == Meeting::Cancel), "the cancellation: {anns:?}");
+        let bobs = synced_inbox(&url, &organizer, &password, &subject, "bob");
+        eprintln!("Bob's Inbox synced: {bobs:?}");
+        assert!(bobs.iter().any(|(_, m)| *m == Meeting::Reply), "Ann's answer: {bobs:?}");
+        assert!(bobs.iter().chain(&anns).all(|(_, m)| !m.is_none()), "nothing else: {anns:?} {bobs:?}");
+    }));
+    let _ = bob.call(&format!(
+        "<m:DeleteItem DeleteType=\"HardDelete\" SendMeetingCancellations=\"SendToNone\"><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:DeleteItem>",
+        esc(&meeting_id)
+    ));
+    if let Err(e) = result {
+        std::panic::resume_unwind(e);
+    }
+}

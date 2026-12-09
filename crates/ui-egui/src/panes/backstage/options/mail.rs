@@ -372,6 +372,28 @@ pub(super) fn checking(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
     });
 }
 
+/// Which accounts' mail asks for a read receipt (issue #418: each account its own, as a work
+/// account's may and a home one's not), as each message's Options can.
+pub(super) fn receipts(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
+    let sending: Vec<&mailcraft_engine::model::AccountConfig> =
+        s.accounts.iter().map(|a| &a.config).filter(|c| s.send_block(&c.id).is_none()).collect();
+    if sending.is_empty() {
+        return;
+    }
+    let about =
+        tl!("New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.");
+    card(ui, t, tl!("Read receipts"), Some(about), |ui| {
+        for (i, c) in sending.iter().enumerate() {
+            setting_by(s, "account.readReceipt", ui, t, i == 0, &c.email, None, |ui| {
+                let mut on = c.read_receipt;
+                if widgets::switch(ui, t, &mut on, &c.email).changed() {
+                    acts.push(Action::Run("account.readReceipt", json!({"account": c.id, "on": on})));
+                }
+            });
+        }
+    });
+}
+
 /// What opens at the start (issue #172), as Outlook's "Start Outlook in this folder": the first
 /// account's Inbox, All Inboxes, the folder open last, or any account's folder.
 fn start_in(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {

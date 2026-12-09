@@ -6,6 +6,9 @@ use egui::accesskit::Role;
 
 use super::*;
 
+mod event_read;
+mod event_window;
+
 const SIZE: egui::Vec2 = egui::vec2(1280.0, 900.0);
 
 fn settled(name: &str, module: &str) -> (MailApp, egui::Context) {
@@ -128,7 +131,8 @@ fn forms_ask_for_what_they_need() {
     assert!(texts.iter().any(|t| t == "Categorize") && !texts.iter().any(|t| t == "● Important"), "{texts:?}");
 }
 
-/// C20: All day sits on the Starts row, Private is a checkbox.
+/// C20: All day sits on the When row (with the date and both times, #429), Private is a toggle
+/// on the form's toolbar.
 #[test]
 fn the_event_forms_details_are_where_they_belong() {
     let (mut a, ctx) = settled("event-details", "calendar");
@@ -139,15 +143,15 @@ fn the_event_forms_details_are_where_they_belong() {
     let texts = drawn_text(&ctx, &mut a, SIZE);
     let y = |w: &str| texts.iter().find(|d| d.text == w).map(|d| d.rect.center().y).unwrap_or_else(|| panic!("{w}"));
     // (The day view behind it has an "All day" of its own.)
-    let starts = y("Starts");
-    assert!(texts.iter().any(|d| d.text == "All day" && (d.rect.center().y - starts).abs() < 6.0), "on the Starts row");
+    let when = y("When");
+    assert!(texts.iter().any(|d| d.text == "All day" && (d.rect.center().y - when).abs() < 6.0), "on the When row");
     let private = named(&ctx, &mut a, SIZE).into_iter().find(|n| n.label.as_deref() == Some("Private"));
-    assert!(private.is_some_and(|n| n.role == Role::CheckBox), "a checkbox");
+    assert!(private.is_some_and(|n| n.role == Role::Button && !n.selected), "a toggle, off");
 }
 
-/// In Arabic and Hebrew the event form's rows run from the right, as the dialog does: Starts at
-/// the right, its date left of it, the time left of that and All day after them; Reminder's choice
-/// left of its label. They ran from the left, as in English.
+/// In Arabic and Hebrew the event form's rows run from the right, as the dialog does: When at
+/// the right, its date left of it, the times left of that and All day after them; the toolbar's
+/// Reminder left of Show as. They ran from the left, as in English.
 #[test]
 fn the_event_forms_rows_run_from_the_right_in_hebrew() {
     for (lang, rtl) in [("en", false), ("he", true), ("ar", true)] {
@@ -155,7 +159,7 @@ fn the_event_forms_rows_run_from_the_right_in_hebrew() {
         a.ui.language = lang.into();
         let d = Dialog::new_event(&a.session, None);
         let Dialog::Event(f) = &d else { panic!("an event's form") };
-        let (date, time) = (f.date.clone(), f.start.clone());
+        let (date, time, end) = (f.date.clone(), f.start.clone(), f.end.clone());
         a.ui.dialog = Some(d);
         for _ in 0..4 {
             frame(&ctx, &mut a, vec![]);
@@ -171,21 +175,27 @@ fn the_event_forms_rows_run_from_the_right_in_hebrew() {
                 .map(|d| d.ink)
                 .unwrap_or_else(|| panic!("{lang}: no {w:?} in {:?}", texts.iter().map(|d| d.text.as_str()).collect::<Vec<_>>()))
         };
-        let row = [at(tl!("Starts")), at(&date), at(&time), at(tl!("All day"))];
+        let row = [at(tl!("When")), at(&date), at(&time), at(&end)];
         for pair in row.windows(2) {
             let after = if rtl { pair[1].max.x < pair[0].min.x } else { pair[1].min.x > pair[0].max.x };
             assert!(after, "{lang}: {:?} after {:?}", pair[1], pair[0]);
         }
         // The label by the form's edge (its icon's room before it), as the title is; All day just
-        // after the time (it was at the row's far end).
+        // after the end's time (it was at the row's far end), or where the row goes on under it
+        // when its words don't fit beside them (Arabic's, in a dialog's width).
         let title = at(tl!("New event"));
-        let (label, time, all_day) = (row[0], row[2], row[3]);
-        let (inset, gap) =
-            if rtl { (title.max.x - label.max.x, time.min.x - all_day.max.x) } else { (label.min.x - title.min.x, all_day.min.x - time.max.x) };
+        let (label, date, time, all_day) = (row[0], row[1], row[3], at(tl!("All day")));
+        let inset = if rtl { title.max.x - label.max.x } else { label.min.x - title.min.x };
         assert!(inset < 40.0, "{lang}: the label {inset} from the edge: {label:?} {title:?}");
-        assert!(gap < 90.0, "{lang}: All day {gap} after the time: {all_day:?} {time:?}");
-        let (reminder, chosen) = (at(tl!("Reminder")), at(&crate::pim_dialogs::reminder_label(Some(15))));
-        assert_eq!(chosen.center().x < reminder.center().x, rtl, "{lang}: the reminder's choice after its label");
+        if (all_day.center().y - time.center().y).abs() < 6.0 {
+            let gap = if rtl { time.min.x - all_day.max.x } else { all_day.min.x - time.max.x };
+            assert!(gap > 0.0 && gap < 90.0, "{lang}: All day {gap} after the time: {all_day:?} {time:?}");
+        } else {
+            let from = if rtl { (date.max.x - all_day.max.x).abs() } else { (all_day.min.x - date.min.x).abs() };
+            assert!(all_day.top() > time.bottom() && from < 40.0, "{lang}: All day under the date: {all_day:?} {date:?}");
+        }
+        let (show_as, reminder) = (at(crate::calendar::show_as_label(Default::default())), at(&crate::pim_dialogs::reminder_label(Some(15))));
+        assert_eq!(reminder.center().x < show_as.center().x, rtl, "{lang}: the toolbar's Reminder after Show as");
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
@@ -221,6 +231,10 @@ fn a_meetings_guests_are_listed_by_their_answers() {
     }
     let start = a.session.find_event(&uid).map(|(_, e)| e.event.start).expect("kept");
     a.ui.dialog = Dialog::open_event(&a.session, &uid, start);
+    // Its form, past the view it opens to (issue #429).
+    if let Some(Dialog::Event(f)) = a.ui.dialog.as_mut() {
+        f.reading = false;
+    }
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);
     }

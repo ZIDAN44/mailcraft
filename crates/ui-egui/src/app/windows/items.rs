@@ -46,6 +46,18 @@ impl MailApp {
         self.ui.item_was = self.ui.item.as_ref().and_then(|d| as_stored(d, &self.session)).flatten();
     }
 
+    /// The item's form as it's stored now, noted: once it's changed from its window at once (a
+    /// meeting's Show as, reminder or answer as it's read, issue #429), Save there isn't told it
+    /// was changed elsewhere.
+    pub(crate) fn item_stored_now(&mut self) {
+        self.ui.item_was = self.ui.item.as_ref().and_then(|d| as_stored(d, &self.session)).flatten();
+    }
+
+    /// Whether the item is stored as its form was opened from (nothing changed it elsewhere).
+    pub(crate) fn item_as_opened(&self) -> bool {
+        self.ui.item.as_ref().and_then(|d| as_stored(d, &self.session)).flatten() == self.ui.item_was
+    }
+
     /// Why the item's form, in its window, isn't saved now (`id` its command): the item was
     /// deleted, or changed, since it was opened there, as the main window beside it can do (a
     /// time dragged in the calendar, a contact edited): saved, the form would put back what was
@@ -70,7 +82,7 @@ impl MailApp {
         let id = item_viewport(kind);
         let zoom = ctx.zoom_factor();
         let builder = crate::os_window().with_title(window_title(title)).with_min_inner_size(at_zoom(ITEM_MIN, zoom));
-        let builder = placed(ctx, id, builder, ITEM_SIZE, self.ui.places.get(kind).copied());
+        let builder = placed(ctx, id, builder, item_size(kind), self.ui.places.get(kind).copied());
         let draw: Draw = std::sync::Arc::new(move |app: &mut MailApp, ui: &mut Ui, acts: &mut Vec<Action>| app.item_pass(ui, kind, acts));
         self.own_window(ctx, id, builder, draw, acts);
     }
@@ -145,7 +157,8 @@ fn as_stored(d: &Dialog, s: &Session) -> Option<Option<String>> {
     let form = match d {
         Dialog::Event(f) => {
             let (uid, at) = (f.uid.as_deref()?, f.occurrence.unwrap_or(0));
-            let now = if f.this_occurrence { EventForm::open_occurrence(s, uid, at) } else { EventForm::open(s, uid, at) };
+            let copy = Some(f.account.as_str()).filter(|a| !a.is_empty());
+            let now = if f.this_occurrence { EventForm::open_occurrence(s, copy, uid, at) } else { EventForm::open(s, copy, uid, at) };
             now.map(|f| f.params())
         }
         Dialog::Task(f) => TaskForm::open(s, f.uid.as_deref()?).map(|f| f.params()),
@@ -158,6 +171,14 @@ fn as_stored(d: &Dialog, s: &Session) -> Option<Option<String>> {
 /// The size an item's window first opens at: a form's width (`sizes::DIALOG_L`) and its margins,
 /// and room for an event's rows.
 const ITEM_SIZE: [f32; 2] = [640.0, 720.0];
+/// An event's, wider: a meeting opens to read with its guests in a column beside its details
+/// (issue #429), which they are once the form is `SIDE_BY_SIDE` wide (`pim_dialogs/reading.rs`).
+const EVENT_SIZE: [f32; 2] = [880.0, 720.0];
+
+/// The size the window of an item of `kind` first opens at.
+fn item_size(kind: &str) -> [f32; 2] {
+    if kind == "event" { EVENT_SIZE } else { ITEM_SIZE }
+}
 /// The least an item's window can be: as wide as its form over the main window, whose rows (a
 /// date, a time and All day; a person's parts) don't wrap and were cut at the right in a narrower
 /// one; a few rows tall, the rest scrolling.

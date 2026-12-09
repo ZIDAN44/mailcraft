@@ -142,9 +142,11 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** The search goes over the times MailCraft has (the calendar's, and the guests'
   free/busy times), which works for every kind of account, where the servers' own suggestions
   (Exchange's `SuggestionsViewOptions`, Microsoft Graph's `findMeetingTimes`) come from those
-  servers alone; MailCraft's guests have no optional kind yet. Microsoft Graph lists rooms only
-  to an app allowed to read the organisation's places (`Place.Read.All`), which MailCraft isn't;
-  SOGo names its rooms as people (`INDIVIDUAL`) to the calendar apps, and refuses a booking
+  servers alone. A meeting's guests can be optional now, kept as the server has them, but the
+  search takes the guests as typed, which says nothing of who's optional, and there's no way yet
+  to make one optional in MailCraft. Microsoft Graph lists rooms only to an app allowed to read
+  the organisation's places (`Place.Read.All`), which MailCraft isn't; SOGo names its rooms as
+  people (`INDIVIDUAL`) to the calendar apps, and refuses a booking
   that clashes as the meeting is stored, where other servers have the room decline it.
 
 ### 11. Moving an event: what isn't done yet

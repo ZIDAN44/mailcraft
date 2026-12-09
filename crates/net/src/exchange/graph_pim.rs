@@ -251,6 +251,7 @@ pub fn event_of(v: &Value) -> Option<CalEvent> {
                     if s(x, "type").eq_ignore_ascii_case("resource") {
                         p.cutype = "RESOURCE".into();
                     }
+                    p.optional = s(x, "type").eq_ignore_ascii_case("optional");
                     Some(p)
                 })
                 .collect()
@@ -323,7 +324,7 @@ pub fn event_json(e: &CalEvent) -> Value {
         "attendees": e
             .attendees
             .iter()
-            .map(|a| json!({"type": if a.is_room() { "resource" } else { "required" }, "emailAddress": {"address": a.email, "name": a.name}}))
+            .map(|a| json!({"type": if a.is_room() { "resource" } else if a.optional { "optional" } else { "required" }, "emailAddress": {"address": a.email, "name": a.name}}))
             .collect::<Vec<_>>(),
         "categories": e.categories,
     });

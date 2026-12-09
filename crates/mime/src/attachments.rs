@@ -10,6 +10,7 @@ use mailcraft_model::{file_name, work};
 pub(crate) mod fields;
 pub(super) mod files;
 mod index_text;
+pub(crate) mod meeting;
 pub mod office;
 pub(super) mod photos;
 mod reactions;
@@ -21,6 +22,7 @@ use crate::uuencode;
 pub use index_text::index_doc;
 #[doc(hidden)]
 pub use index_text::{IndexStats, index_doc_stats};
+pub(crate) use meeting::meeting_of;
 pub(crate) use reactions::reaction_of;
 pub use reactions::{REACTIONS, is_reaction_text, reaction};
 pub use text_first::{PendingFile, TEXT_FIRST, is_text_first, part_name, text_first};

@@ -1955,7 +1955,6 @@ count	occurrences	apariții
 	Your answer	Răspunsul tău
 	{name} proposes a new time: {when}	{name} propune o oră nouă: {when}
 	Forward meeting	Redirecționează întâlnirea
-	Forward meeting…	Redirecționează întâlnirea…
 	Invitations in the Inbox	Invitații în Inbox
 	Invitations in the Inbox…	Invitații în Inbox…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Întâlniri care așteaptă răspunsul tău și pe care calendarul tău nu le are încă. Cele pe care le bifezi sunt adăugate fără răspuns.
@@ -2467,7 +2466,25 @@ count	occurrences	apariții
 	Smaller text	Text mai mic
 	Text at its own size	Text la dimensiunea normală
 	“{name}” removed from Favorites	Eliminat din Favorite: „{name}”
+	Show week numbers	Afișează numerele săptămânilor
 	The calendar of {email} isn't synced	Calendarul {email} nu este sincronizat
 	Show it here…	Afișează-l aici…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Cu o parolă de aplicație, Google lasă aplicațiile de e-mail să citească doar e-mailurile, nu și calendarul. Adresa lui secretă îl arată aici, doar pentru citire: în setările Google Calendar de pe web, alege calendarul tău, apoi „Integrează calendarul”, și copiază adresa secretă în format iCal. Oricine are acea adresă poate citi calendarul.
 	Open Google Calendar's settings	Deschide setările Google Calendar
+	Meeting request	Invitație la întâlnire
+	Meeting cancelled	Întâlnire anulată
+	Meeting response	Răspuns la întâlnire
+	When	Când
+	You accepted	Ați acceptat
+	You accepted tentatively	Ați acceptat provizoriu
+	You declined	Ați refuzat
+	You delegated it	Ați delegat-o
+	You haven't answered	Nu ați răspuns încă
+	Change response	Schimbați răspunsul
+	View series	Vizualizați seria
+	Required	Obligatoriu
+	Optional	Opțional
+	Room	Sală
+	Equipment	Echipament
+	Read receipts	Confirmări de citire
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Mesajele noi, răspunsurile și redirecționările din aceste conturi cer confirmare de citire. O poți dezactiva pentru un mesaj în timp ce îl scrii.

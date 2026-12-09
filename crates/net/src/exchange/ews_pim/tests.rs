@@ -116,6 +116,22 @@ fn a_meetings_answer_is_the_owners_own() {
     assert_eq!(item("Organizer"), ["ACCEPTED", "DECLINED"]);
 }
 
+/// Issue #429: Exchange's optional guests, kept apart from the required ones, are said to be
+/// optional.
+#[test]
+fn optional_guests_are_said_to_be() {
+    let xml = "<t:CalendarItem><t:ItemId Id=\"E1\"/><t:Subject>Planning</t:Subject>\
+         <t:Start>2026-10-16T10:00:00Z</t:Start><t:End>2026-10-16T11:00:00Z</t:End>\
+         <t:RequiredAttendees>\
+         <t:Attendee><t:Mailbox><t:EmailAddress>ana@contoso.example</t:EmailAddress></t:Mailbox></t:Attendee>\
+         </t:RequiredAttendees><t:OptionalAttendees>\
+         <t:Attendee><t:Mailbox><t:EmailAddress>bo@contoso.example</t:EmailAddress></t:Mailbox></t:Attendee>\
+         </t:OptionalAttendees></t:CalendarItem>";
+    let e = stored_events(vec![parse(xml).find("CalendarItem").unwrap().clone()], "cal", &["riley@contoso.example"]).next().unwrap().event;
+    let got: Vec<(&str, bool)> = e.attendees.iter().map(|a| (a.email.as_str(), a.optional)).collect();
+    assert_eq!(got, [("ana@contoso.example", false), ("bo@contoso.example", true)]);
+}
+
 /// Issue #293: a meeting's room, which Exchange keeps apart from its guests (`Resources`), is
 /// among them, as a room the server answers for, its answer with it.
 #[test]

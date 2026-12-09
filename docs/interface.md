@@ -50,7 +50,9 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   buttons for a dialog's others.
 - A dialog's buttons go through `button_row`, in the system's order: on Windows the main button
   first and **Cancel** last; on a Mac and Linux **Cancel** first. Enter presses the main button
-  unless it's destructive; Esc is Cancel.
+  unless it's destructive; Esc is Cancel. A form's buttons at the row's other end
+  (`button_row_from`: Print, Delete) go on a line of their own over the others when both ends
+  don't fit side by side; they're never drawn over each other.
 - Buttons say what they do ("Use this address", "Not now", "Delete folder"), never OK, Yes or No.
 - A command is on a surface once: the calendar's views over the calendar, New on the ribbon,
   Reply in the reading pane, the list's filters over the list.
@@ -75,6 +77,22 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   the item's name and what it is. Its form is held apart from the main window's dialog
   (`UiState::item`), so the main window stays at work beside it; one item is open at a time.
   Inside a page (the browser) it's a dialog.
+- What isn't the user's to change is shown as words, never as fields: in a meeting someone else
+  organised, its title, time, repeat and place are read, and its form offers only the guest's own
+  (their answer, reminder, Show as, Private, categories, notes), which is all Save sends
+  (`EventForm::is_guest`, `save_params`).
+- What's mostly read opens to read: a meeting someone else organised opens to its essentials
+  (title, when, the user's answer, place, notes), its guests in a column at the side (under the
+  details below `SIDE_BY_SIDE`, at the left from right to left), what's needed less
+  in a one-line toolbar (`fitted_toolbar`, ⋯ for the rest), Close and Edit at the foot; Edit or a
+  double-click on the details opens the form (`pim_dialogs/reading.rs`). What's the user's alone
+  there (Show as, the reminder, Private, their answer) changes at once, as a setting does.
+  The user's own meeting and what can't be changed open so too; an appointment without guests
+  opens to its form, which shows it all.
+- A form's choices that aren't what it's about (an event's Show as, reminder, Private) are on a
+  toolbar over it, saved with it, not rows of fields; a toolbar button showing its choice is named
+  by what it's the choice of ("Reminder: 15 minutes"). A span of time is one line: the date, both
+  times and All day, the end's day joining them only when it's another.
 - A field's label is over it (`label_over`), never only a placeholder; fields fill the width they
   have, short ones (a port, a year) are as wide as what they hold. An error goes under its field
   (`field_error`), as a sentence that says what to do.
@@ -136,6 +154,13 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   checkboxes, where there's one, shows the selection (a row's ticks its message in or out, as
   Ctrl+click; the header's selects all, half-ticked while some are), and a new column a user
   didn't ask for stays hidden until chosen, so no one's list changes unasked.
+- A row's buttons under the pointer are a pane's controls (26), on its first line at the end,
+  where its time and tags give way (the time goes to its second line); in the single-line list,
+  on its one line.
+- A long list of names folds to a line: as many as fit and "+N more", which unfolds it, and
+  "Show fewer" at its end, which folds it again (a conversation, a message's To and Cc, a
+  recipient box). A group of rows folds by an arrow at its heading's start, kept from one start
+  to the next where the user would miss it (the folder pane's, Calendar's groups).
 - Side panes are 12 points in from the window's edge.
 - In Arabic and Hebrew the window reads from the right: what starts a row at the left starts it
   at the right (`bidi::Mirror`, `bidi::row_from_start`), joined buttons and the calendar's days

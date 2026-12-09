@@ -20,6 +20,7 @@ mod meeting;
 mod online_meeting;
 pub(crate) use online_meeting::labels as meeting_labels;
 mod pattern;
+mod reading;
 mod reminders;
 pub(crate) use date_pick::{date_field, pattern as date_pattern, set_today};
 #[cfg(test)]
@@ -33,7 +34,9 @@ mod task;
 pub(crate) use contact::picture_for_contact;
 pub use contact::{ContactForm, contact};
 pub use follow_up::{FollowUpForm, follow_up};
-use form::{CHOICE_W, FIELD_H, NOTES_MAX_H, area, field, footer_rule, form_header, form_header_photo, form_row, link_label, notes, title_field};
+use form::{
+    CHOICE_W, FIELD_H, NOTES_MAX_H, area, field, footer_rule, form_header, form_header_photo, form_row, link_label, note_lines, notes, title_field,
+};
 pub use guests::{Guest, NameAsk};
 pub use meeting::{CancelForm, PassForm, Passing, ProposeForm, WaitingForm, cancel, pass, propose, waiting};
 pub use online_meeting::MeetingState;
@@ -150,6 +153,16 @@ pub struct EventForm {
     pub can_invite: bool,
     /// The user was invited and hasn't answered.
     pub needs_reply: bool,
+    /// The user's answer among its guests (`ACCEPTED`, `NEEDS-ACTION`…; empty: not a guest).
+    pub my_answer: String,
+    /// The user's own place among its guests (their address there; empty: not a guest).
+    pub my_place: String,
+    /// The account whose copy it is (empty: a new one), named to the commands: two of the
+    /// user's accounts may each have one, one organizing it, the other invited (issue #429).
+    pub account: String,
+    /// Someone else's meeting the user is a guest of, as the engine has it
+    /// (`Session::guest_in`): only what's theirs changes ([`EventForm::is_guest`]).
+    pub guest: bool,
     /// Someone else's meeting, which they let be forwarded (issue #234).
     pub can_forward: bool,
     /// Someone else's meeting the user is a guest of: their place can be handed on (issue #254).
@@ -158,6 +171,9 @@ pub struct EventForm {
     /// how they're told (issue #235). Exchange, through Graph, sends its own.
     pub asks_cancel: bool,
     pub read_only: bool,
+    /// Shown to read (issue #429): a meeting opens so, as Outlook opens one; Edit (or a
+    /// double-click) opens the form.
+    pub reading: bool,
     /// Its categories, and every category there is (name, colour) to pick from.
     pub categories: Vec<String>,
     pub all_categories: Vec<(String, u8)>,
@@ -260,27 +276,42 @@ impl EventForm {
         f
     }
 
-    /// An existing event, opened at one of its occurrences: a series as a whole.
-    pub fn open(s: &Session, uid: &str, occurrence: i64) -> Option<EventForm> {
-        let e = &s.find_event(uid)?.1.event;
-        EventForm::of(s, uid, occurrence, e, false)
+    /// An existing event, opened at one of its occurrences: a series as a whole. `account`'s
+    /// copy, when it has one (the first account's with it otherwise).
+    pub fn open(s: &Session, account: Option<&str>, uid: &str, occurrence: i64) -> Option<EventForm> {
+        let e = &s.find_event_in(account, uid)?.1.event;
+        EventForm::of(s, account, uid, occurrence, e, false)
     }
 
     /// One occurrence of a series, opened on its own (issue #241, as Outlook's "this
     /// occurrence"): its own time and details, and no repeat of its own.
-    pub fn open_occurrence(s: &Session, uid: &str, at: i64) -> Option<EventForm> {
-        let e = s.occurrence_event(uid, at)?;
-        EventForm::of(s, uid, at, &e, true)
+    pub fn open_occurrence(s: &Session, account: Option<&str>, uid: &str, at: i64) -> Option<EventForm> {
+        let e = s.occurrence_event_in(account, uid, at)?;
+        EventForm::of(s, account, uid, at, &e, true)
     }
 
     /// The form for `e`, the event `uid` (its series, or its occurrence `occurrence` alone).
-    fn of(s: &Session, uid: &str, occurrence: i64, e: &mailcraft_engine::model::ical::CalEvent, this_occurrence: bool) -> Option<EventForm> {
-        let (account, stored) = s.find_event(uid)?;
+    fn of(
+        s: &Session,
+        account: Option<&str>,
+        uid: &str,
+        occurrence: i64,
+        e: &mailcraft_engine::model::ical::CalEvent,
+        this_occurrence: bool,
+    ) -> Option<EventForm> {
+        let (account, stored) = s.find_event_in(account, uid)?;
         let calendars = writable_calendars(s);
         let read_only = s.pim.get(account).is_some_and(|p| p.calendars.iter().any(|c| c.id == stored.calendar && c.read_only));
         // A recurring event is edited as a series: its first occurrence's dates.
         let (start, end) = if e.all_day { (s.clock.utc(e.start), s.clock.utc(e.end - 86_400)) } else { (e.start, e.end) };
-        let mine: Vec<String> = s.accounts.iter().map(|a| a.config.email.to_ascii_lowercase()).collect();
+        let mine = my_addresses(s);
+        // A guest of it in this account (issue #429), whichever of the user's accounts organizes
+        // it; their answer is this account's.
+        let guest = s.guest_in(account, e);
+        let here: Vec<String> = s
+            .account(account)
+            .map(|a| a.config.addresses().chain([a.config.username.as_str()]).map(|x| x.trim().to_ascii_lowercase()).collect())
+            .unwrap_or_default();
         // As an address is written in a recipient box (a name with a comma quoted), so that the
         // guests read back as they were.
         let written = |a: &mailcraft_engine::model::ical::Attendee| mailcraft_engine::model::EmailAddress::new(&a.name, &a.email).to_string();
@@ -330,23 +361,32 @@ impl EventForm {
                         email: a.email.clone(),
                         answer: a.partstat.clone(),
                         delegate: to.map_or_else(|| a.delegated_to.clone(), shown),
+                        optional: a.optional,
+                        cutype: a.cutype.clone(),
                     }
                 })
                 .collect(),
-            needs_reply: e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION"),
+            // A guest's answer is this account's (another of the user's may be invited too).
+            needs_reply: e
+                .attendees
+                .iter()
+                .any(|a| (if guest { &here } else { &mine }).contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION"),
+            my_answer: reading::my_answer(if guest { &here } else { &mine }, e),
+            my_place: reading::my_place(if guest { &here } else { &mine }, e),
+            account: account.to_string(),
+            guest,
             // A separator after the last, as after the others: each is a chip, none still being
             // typed (issue #378).
             guests: mailcraft_engine::model::addr::format_field(
                 &e.attendees.iter().map(|a| mailcraft_engine::model::EmailAddress::new(&a.name, &a.email)).collect::<Vec<_>>(),
             ),
             rooms: e.attendees.iter().filter(|a| a.is_room()).map(|a| a.email.to_ascii_lowercase()).collect(),
-            can_invite: e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase())),
-            can_forward: e.organizer.as_ref().is_some_and(|o| !mine.contains(&o.email.to_ascii_lowercase()))
+            can_invite: !guest && e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase())),
+            can_forward: (guest || e.organizer.as_ref().is_some_and(|o| !mine.contains(&o.email.to_ascii_lowercase())))
                 && mailcraft_engine::forwarding_allowed(e),
-            can_delegate: e.organizer.as_ref().is_some_and(|o| !mine.contains(&o.email.to_ascii_lowercase()))
-                && e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()))
-                && s.delegates_from(account),
-            asks_cancel: e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase()))
+            can_delegate: guest && e.attendees.iter().any(|a| here.contains(&a.email.to_ascii_lowercase())) && s.delegates_from(account),
+            asks_cancel: !guest
+                && e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase()))
                 && !e.attendees.is_empty()
                 && s.meeting_route(account, &e.uid) != mailcraft_engine::Route::Server,
             reading_notes: read_only || !links.is_empty(),
@@ -354,6 +394,12 @@ impl EventForm {
             join: s.join_link(e),
             meeting: MeetingState::new(s, Some(e)),
             read_only,
+            // A meeting opens to read (issue #429): someone else's, or the user's own with guests;
+            // so does one that can't be changed. An appointment of the user's own opens to its
+            // form, as Outlook's does: it's mostly opened to be changed, and the form shows it all.
+            // (Someone else's appointment, with no guests, in a calendar shared to change, is an
+            // appointment: its form.)
+            reading: read_only || guest || e.attendees.iter().any(|a| !mine.contains(&a.email.to_ascii_lowercase())),
             categories: e.categories.clone(),
             all_categories: all_categories(s, &e.categories),
             error: None,
@@ -361,6 +407,39 @@ impl EventForm {
         })
     }
 
+    /// What Save sends: a guest's own part alone (issue #429), the rest left as its organizer
+    /// has it; else the whole form ([`EventForm::params`]).
+    pub(crate) fn save_params(&self) -> Value {
+        if self.is_guest() {
+            let mut p = json!({
+                "account": self.account,
+                "uid": self.uid,
+                "description": self.description,
+                "reminders": self.reminder.into_iter().chain(self.more_reminders.iter().copied()).collect::<Vec<i64>>(),
+                "categories": self.categories,
+                "privacy": self.privacy.code(),
+                "showAs": self.show_as.code(),
+            });
+            if self.this_occurrence {
+                p["occurrence"] = json!(self.occurrence);
+            }
+            // Kept in another of its account's calendars (issue #279): the guest's to choose.
+            if let Some(c) = self.calendar_moved() {
+                p["calendar"] = json!(c);
+            }
+            return p;
+        }
+        self.params()
+    }
+
+    /// Another of its account's calendars picked for it, to move it to.
+    fn calendar_moved(&self) -> Option<&str> {
+        let was = self.calendar_was.as_ref()?;
+        let (_, c, _) = self.calendars.get(self.calendar)?;
+        (c != was && self.calendars.iter().any(|x| &x.1 == was)).then_some(c.as_str())
+    }
+
+    /// The whole form as the commands take it (printed as it is, compared with what's stored).
     pub(crate) fn params(&self) -> Value {
         let (start, end) = if self.all_day {
             (self.date.trim().to_string(), self.end_date.trim().to_string())
@@ -396,11 +475,9 @@ impl EventForm {
         match &self.uid {
             Some(u) => {
                 p["uid"] = json!(u);
+                p["account"] = json!(self.account);
                 // Another of its account's calendars picked: moved there (issue #279).
-                if let (Some(was), Some((_, c, _))) = (&self.calendar_was, self.calendars.get(self.calendar))
-                    && c != was
-                    && self.calendars.iter().any(|x| &x.1 == was)
-                {
+                if let Some(c) = self.calendar_moved() {
                     p["calendar"] = json!(c);
                 }
             }
@@ -413,6 +490,17 @@ impl EventForm {
         }
         p
     }
+}
+
+/// The user's addresses, in lower case: each account's, its aliases too, and its user name when
+/// that's an address (as the engine's `Session::organizes` and `guest_in` take them, issue #429).
+pub(crate) fn my_addresses(s: &Session) -> Vec<String> {
+    s.accounts
+        .iter()
+        .flat_map(|a| a.config.addresses().chain([a.config.username.as_str()]))
+        .map(|x| x.trim().to_ascii_lowercase())
+        .filter(|x| x.contains('@'))
+        .collect()
 }
 
 /// The categories to pick from (name, colour): the ones made in MailCraft, and any an event
@@ -470,8 +558,13 @@ pub(crate) fn end_follows_start(f: &mut EventForm, before: Option<i64>) {
 }
 
 pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+    if f.reading {
+        return reading::view(ui, s, t, f, acts);
+    }
     ui.set_width(crate::dialogs::form_width(ui, crate::sizes::DIALOG_L));
     form_header(ui, t, Ok(Icon::Calendar), if f.uid.is_some() { "Event" } else { "New event" });
+    // What's needed less in a toolbar over it (issue #429): Show as, the reminder, Private.
+    ui.add_enabled_ui(!f.read_only, |ui| reading::form_bar(ui, t, f));
     // An online meeting (Teams, Zoom…): Join, as Outlook has it, read-only calendar or not.
     if let Some(url) = f.join.clone() {
         if ui.add(egui::Button::new(RichText::new(tl!("Join meeting")).color(t.on_accent).strong()).fill(t.accent)).on_hover_text(&url).clicked() {
@@ -479,59 +572,19 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
         }
         ui.add_space(8.0);
     }
+    // Someone else's meeting: its organizer's part read, the guest's own to change (issue #429).
+    let guest = f.is_guest();
     ui.add_enabled_ui(!f.read_only, |ui| {
-        title_field(ui, &mut f.summary);
-        let start_before = typed_moment(&f.date, &f.start, f.all_day);
-        // All day on the row it changes first (it sat at the end of Ends).
-        form_row(ui, t, true, Some(Icon::Clock), "Starts", |ui| {
-            date_pick::date_field(ui, t, "event-start", &mut f.date, f.dates, None);
-            if !f.all_day {
-                time_field(ui, &mut f.start, 9, f.hours12);
-            }
-            ui.add_space(6.0);
-            ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
-                ui.checkbox(&mut f.all_day, tl!("All day"));
-            });
-        });
-        end_follows_start(f, start_before);
-        form_row(ui, t, true, None, "Ends", |ui| {
-            date_pick::date_field(ui, t, "event-end", &mut f.end_date, f.dates, None);
-            if !f.all_day {
-                time_field(ui, &mut f.end, 10, f.hours12);
-            }
-        });
-        // One occurrence on its own has no repeat of its own (issue #241).
-        if !f.this_occurrence {
-            repeat_row(ui, t, "event-repeat", &mut f.repeat);
-            pattern::follow_choice(f);
-            pattern::rows(ui, t, f);
+        if guest {
+            reading::fixed_rows(ui, s, t, f);
+        } else {
+            when_rows(ui, t, f);
         }
-        form_row(ui, t, true, Some(Icon::Bell), "Reminder", |ui| {
-            ui.allocate_ui_with_layout(vec2(CHOICE_W, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
-                let mut choices: Vec<Option<i64>> = std::iter::once(None).chain(REMINDER_CHOICES.iter().map(|m| Some(*m))).collect();
-                // One set elsewhere (another app, a server) stays offered as it is.
-                if !choices.contains(&f.reminder) {
-                    choices.push(f.reminder);
-                }
-                let r = egui::ComboBox::from_id_salt("event-reminder")
-                    .width(CHOICE_W - 6.0)
-                    .selected_text(reminder_label(f.reminder))
-                    .show_choices(ui, |ui| {
-                        for c in choices.iter().copied() {
-                            ui.selectable_value(&mut f.reminder, c, reminder_label(c));
-                        }
-                    })
-                    .response
-                    .accessible_name(tl!("Reminder"));
-                crate::drop_down::keys(ui, &r, &mut f.reminder, &choices);
-            });
-            // Another, right after the box (a link on a row of its own broke the rows' rhythm).
-            reminders::add_button(ui, t, f);
-        });
         reminders::more_rows(ui, t, f);
-        showing::show_as_row(ui, t, f);
-        guests::location_row(ui, s, t, f, acts);
-        online_meeting::row(ui, f, t, acts);
+        if !guest {
+            guests::location_row(ui, s, t, f, acts);
+            online_meeting::row(ui, f, t, acts);
+        }
         // Categories colour it in the calendar (Outlook's Categorize on an appointment).
         if !f.all_categories.is_empty() {
             form_row(ui, t, true, Some(Icon::Tag), "Categories", |ui| {
@@ -542,8 +595,55 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
             guests::row(ui, t, f, acts);
             guests::scheduling(ui, s, t, f, acts);
         }
+        // A guest's too: which of their calendars keeps it is theirs (issue #279).
         showing::calendar_row(ui, s, t, f);
     });
+    event_rest(ui, s, t, f, acts)
+}
+
+/// The form's title, when it is on one line (issue #429: its date, both times and All day, the
+/// end's day too when it ends on another; an all-day one's first and last days), and how it
+/// repeats.
+fn when_rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
+    title_field(ui, &mut f.summary);
+    let start_before = typed_moment(&f.date, &f.start, f.all_day);
+    // Its end's day once it ends on another, or doesn't end after it starts (an end typed
+    // before the start: its day is what's wrong, or what's meant).
+    let end_day = match (start_before, typed_moment(&f.end_date, &f.end, f.all_day)) {
+        _ if f.all_day => true,
+        (Some(s), Some(e)) => f.end_date.trim() != f.date.trim() || e <= s,
+        _ => f.end_date.trim() != f.date.trim(),
+    };
+    form_row(ui, t, true, Some(Icon::Clock), "When", |ui| {
+        let layout = crate::bidi::row_from_start(egui::Align::Center).with_main_wrap(true);
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), layout, |ui| {
+            date_pick::date_field(ui, t, "event-start", &mut f.date, f.dates, None);
+            if !f.all_day {
+                time_field(ui, &mut f.start, 9, f.hours12);
+            }
+            ui.label(RichText::new("–").color(t.dim));
+            if !f.all_day {
+                time_field(ui, &mut f.end, 10, f.hours12);
+            }
+            if end_day {
+                date_pick::date_field(ui, t, "event-end", &mut f.end_date, f.dates, None);
+            }
+            ui.add_space(6.0);
+            ui.checkbox(&mut f.all_day, tl!("All day"));
+        });
+    });
+    end_follows_start(f, start_before);
+    // One occurrence on its own has no repeat of its own (issue #241).
+    if !f.this_occurrence {
+        repeat_row(ui, t, "event-repeat", &mut f.repeat);
+        pattern::follow_choice(f);
+        pattern::rows(ui, t, f);
+    }
+}
+
+/// The form under its fields: the guests by their answers, the notes, the answer, what else can
+/// be done with it, and its buttons. Whether it stays open.
+fn event_rest(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) -> bool {
     // Its guests by their answers, above the notes (issue #384): read, so not dimmed with the
     // fields of a calendar that can't be changed.
     guests::answers(ui, s, t, f);
@@ -558,7 +658,8 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
     if f.reading_notes {
         ui.add_space(4.0);
         notes(ui, t, &f.description, acts);
-        if !f.read_only && ui.small_button(tl!("Edit notes")).clicked() {
+        // As tall as the answer's buttons under it (a small one was half their height, #428).
+        if !f.read_only && ui.button(tl!("Edit notes")).clicked() {
             f.reading_notes = false;
         }
     }
@@ -587,15 +688,19 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
         ui.add_space(4.0);
         ui.label(RichText::new(tf!("Organizer: {name}", name = o)).color(t.dim).small());
     }
-    if f.needs_reply
+    // A guest's answer, as it stands, can be changed (issue #429): not only while there's none.
+    // Not in a calendar the user may only read: a colleague's copy isn't theirs to answer in.
+    if (f.needs_reply || (f.is_guest() && !f.my_answer.is_empty()))
+        && !f.read_only
         && let Some(uid) = &f.uid
     {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new(tl!("Your answer:")).color(t.text));
+            let said = if f.needs_reply { tl!("Your answer:") } else { reading::answer_text(&f.my_answer) };
+            ui.label(RichText::new(said).color(t.text));
             for (label, code) in [("Accept", "accepted"), ("Tentative", "tentative"), ("Decline", "declined")] {
                 if ui.button(tl!(label)).clicked() {
-                    let mut p = json!({"uid": uid, "answer": code});
+                    let mut p = json!({"account": f.account, "uid": uid, "answer": code});
                     if f.this_occurrence {
                         p["occurrence"] = json!(f.occurrence);
                     }
@@ -604,27 +709,9 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
             }
         });
     }
-    // Someone else's meeting, passed on to another (issue #234): this occurrence of a series, or
-    // all.
-    if f.can_forward
-        && let Some(uid) = &f.uid
-    {
-        ui.add_space(4.0);
-        if ui.button(tl!("Forward meeting…")).clicked() {
-            let occurrence = f.occurrence.filter(|_| f.recurring || f.this_occurrence);
-            acts.push(Action::Dialog(crate::Dialog::PassMeeting(PassForm::new(Passing::Forward, uid, &f.summary, occurrence))));
-        }
-    }
-    // Someone else goes in the user's place (issue #254): this occurrence of a series, or all.
-    if f.can_delegate
-        && let Some(uid) = &f.uid
-    {
-        ui.add_space(4.0);
-        if ui.button(tl!("Delegate…")).clicked() {
-            let occurrence = f.occurrence.filter(|_| f.recurring || f.this_occurrence);
-            acts.push(Action::Dialog(crate::Dialog::PassMeeting(PassForm::new(Passing::Delegate, uid, &f.summary, occurrence))));
-        }
-    }
+    // Forwarding someone else's meeting (issue #234) and delegating one's place (#254) are the
+    // meeting's as it's read (issue #429: its toolbar and ⋯), where it opens; they were buttons
+    // under each other here.
     if let Some(e) = &f.error {
         ui.add_space(6.0);
         crate::dialogs::field_error(ui, t, e);
@@ -632,7 +719,8 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
     footer_rule(ui, t);
     let mut keep = true;
     let (mut saved, mut cancel) = (false, false);
-    let ready = !f.summary.trim().is_empty();
+    // An invitation may come with no title, and a guest can't give it one: theirs saves without.
+    let ready = !f.summary.trim().is_empty() || f.is_guest();
     let read_only = f.read_only;
     crate::dialogs::button_row_from(
         ui,
@@ -646,9 +734,9 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
                 let asks = f.asks_cancel;
                 let mut delete = |occurrence: Option<i64>| {
                     acts.push(if asks {
-                        Action::Dialog(crate::Dialog::CancelMeeting(CancelForm::new(&uid, &f.summary, occurrence)))
+                        Action::Dialog(crate::Dialog::CancelMeeting(CancelForm::new(&f.account, &uid, &f.summary, occurrence)))
                     } else {
-                        Action::Submit("event.delete", json!({"uid": uid, "occurrence": occurrence}))
+                        Action::Submit("event.delete", json!({"account": f.account, "uid": uid, "occurrence": occurrence}))
                     });
                 };
                 if f.this_occurrence || f.recurring {
@@ -670,7 +758,7 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
     );
     if saved {
         f.error = None;
-        acts.push(Action::Submit(if f.uid.is_some() { "event.update" } else { "event.create" }, f.params()));
+        acts.push(Action::Submit(if f.uid.is_some() { "event.update" } else { "event.create" }, f.save_params()));
     }
     if cancel {
         keep = false;

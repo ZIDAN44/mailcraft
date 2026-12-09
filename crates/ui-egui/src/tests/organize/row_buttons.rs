@@ -120,3 +120,53 @@ fn a_message_is_snoozed_from_beside_it_to_a_time_chosen() {
     assert_eq!(a.session.snoozes.iter().map(|z| z.until).collect::<Vec<_>>(), [day * 86_400 + 17 * 3600 + 45 * 60]);
     assert!(a.session.summary(&open).is_none(), "out of the Inbox until then");
 }
+
+/// Issue #431: pointed at, a row's buttons are on its first line, the sender's, a pane's control
+/// high (they were 22, under the time on the subject's line); the time moves to the subject's
+/// line, clear of them and of the subject, and comes back once the pointer leaves.
+#[test]
+fn a_rows_buttons_are_on_the_senders_line_and_the_time_under_them() {
+    let (mut a, _) = app("row-buttons-line");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = egui::vec2(1280.0, 800.0);
+    frame(&ctx, &mut a, vec![]);
+    let (label, third) = rows(&ctx, &mut a)[2].clone();
+    let m = a.session.list.iter().find(|m| label.contains(&format!(", {}, ", m.subject))).expect("its message").clone();
+    let time = crate::i18n::date(&mailcraft_engine::model::dates::list_time(m.when(), &a.session.clock));
+    let drawn = |a: &mut MailApp, text: &str| {
+        drawn_text(&ctx, a, size).into_iter().filter(|d| d.text == text && third.contains(d.rect.center())).map(|d| d.rect).collect::<Vec<_>>()
+    };
+    let at_rest = drawn(&mut a, &time);
+    assert_eq!(at_rest.len(), 1, "{time}: {at_rest:?}");
+    let subject = drawn(&mut a, &m.subject);
+    let subject = *subject.first().expect("its subject");
+    assert!(at_rest[0].center().y < subject.min.y, "at rest, the time is on the first line");
+
+    let buttons: Vec<egui::Rect> = {
+        frame(&ctx, &mut a, vec![Event::PointerMoved(third.center())]);
+        named(&ctx, &mut a, size)
+            .into_iter()
+            .filter(|n| n.role == Role::Button)
+            .filter_map(|n| n.rect)
+            .filter(|r| third.contains(r.center()))
+            .collect()
+    };
+    assert_eq!(buttons.len(), 3, "{buttons:?}");
+    let pointed = drawn(&mut a, &time);
+    assert_eq!(pointed.len(), 1, "the time drawn once: {pointed:?}");
+    let time_at = pointed[0];
+    let subject_at = *drawn(&mut a, &m.subject).first().expect("its subject");
+    for b in &buttons {
+        assert!(b.height() >= crate::sizes::PANE_CONTROL_H - 0.5 && b.width() >= crate::sizes::PANE_CONTROL_H - 0.5, "{b:?}");
+        assert!(b.center().y < subject_at.min.y, "on the sender's line: {b:?} {subject_at:?}");
+        let over = |r: egui::Rect| b.intersect(r).is_positive();
+        assert!(!over(time_at) && !over(subject_at), "{b:?} {time_at:?} {subject_at:?}");
+    }
+    assert!((time_at.center().y - subject_at.center().y).abs() < 3.0, "the time on the subject's line: {time_at:?} {subject_at:?}");
+    assert!(time_at.min.x >= subject_at.max.x, "after the subject: {time_at:?} {subject_at:?}");
+    // The pointer gone, the time is back on the first line.
+    frame(&ctx, &mut a, vec![Event::PointerMoved(egui::pos2(5.0, 795.0))]);
+    let back = drawn(&mut a, &time);
+    assert!(back.len() == 1 && back[0].center().y < subject.min.y, "{back:?}");
+}

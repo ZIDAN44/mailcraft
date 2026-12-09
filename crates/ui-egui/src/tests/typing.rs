@@ -63,8 +63,9 @@ fn alt_codes_type_their_characters() {
     alt_frame(&ctx, &mut a, cut);
     alt_frame(&ctx, &mut a, vec![Event::ModifiersChanged(Modifiers::ALT), Event::ModifiersChanged(Modifiers::NONE)]);
     frame(&ctx, &mut a, vec![]);
-    // (the Tab is the editor's; with the rest of the code dropped, as Windows drops it)
-    assert!(body_text(&a).ends_with("ÉÈÇé\t") && !body_text(&a).contains('╔'), "nothing more: {:?}", body_text(&a));
+    // (the Tab is the editor's; with the rest of the code dropped, as Windows drops it; typed
+    // from the text's start, above the signature, #436)
+    assert!(body_text(&a).starts_with("ÉÈÇé\t") && !body_text(&a).contains('╔'), "nothing more: {:?}", body_text(&a));
     // A code spread over two frames (Alt held across them).
     let both = code("0199", Some("Ç"));
     let (first, second) = both.split_at(4);
@@ -72,7 +73,7 @@ fn alt_codes_type_their_characters() {
     alt_frame(&ctx, &mut a, first.to_vec());
     alt_frame(&ctx, &mut a, second.to_vec());
     frame(&ctx, &mut a, vec![]);
-    assert!(body_text(&a).ends_with("ÉÈÇé\tÇ"), "{:?}", body_text(&a));
+    assert!(body_text(&a).starts_with("ÉÈÇé\tÇ"), "{:?}", body_text(&a));
 }
 
 /// In the browser, the keys MailCraft takes from it: Ctrl or ⌘ with a key that runs a command

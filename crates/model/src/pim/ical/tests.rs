@@ -206,6 +206,30 @@ fn categories_both_ways() {
     assert_eq!(split_text_list(" a ,, b\\,c "), ["a", "b,c"]);
 }
 
+/// Issue #429: a guest invited as optional (or for information) is said to be, and stays one
+/// when the meeting is written again, its role as it was (one there for information was written
+/// back optional, another attendee's entry changed); a required one (the default) says nothing
+/// of it, and the meeting's chair stays its chair. One made optional here is written so.
+#[test]
+fn an_optional_guest_stays_one() {
+    let ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:o1\r\nDTSTART:20261016T140000Z\r\nDTEND:20261016T150000Z\r\n\
+ATTENDEE;ROLE=REQ-PARTICIPANT:mailto:ana@x.example\r\nATTENDEE;ROLE=OPT-PARTICIPANT:mailto:bo@x.example\r\n\
+ATTENDEE;ROLE=\"non-participant\":mailto:cy@x.example\r\nATTENDEE:mailto:di@x.example\r\nATTENDEE;ROLE=CHAIR:mailto:ed@x.example\r\n\
+END:VEVENT\r\nEND:VCALENDAR\r\n";
+    let e = &parse(ics, 0).events[0];
+    assert_eq!(e.attendees.iter().map(|a| a.optional).collect::<Vec<_>>(), [false, true, true, false, false]);
+    let out = write(std::slice::from_ref(e), None, 0);
+    assert_eq!(out.matches("ROLE=OPT-PARTICIPANT").count(), 1, "{out}");
+    assert_eq!(out.matches("ROLE=NON-PARTICIPANT").count(), 1, "{out}");
+    assert_eq!(out.matches("ROLE=CHAIR").count(), 1, "{out}");
+    assert!(!out.contains("REQ-PARTICIPANT"), "the default said by nothing: {out}");
+    assert_eq!(parse(&out, 0).events[0].attendees, e.attendees);
+    // Made optional by Exchange or Graph (no role read): written optional.
+    let mut made = e.clone();
+    made.attendees[0].optional = true;
+    assert_eq!(write(std::slice::from_ref(&made), None, 0).matches("ROLE=OPT-PARTICIPANT").count(), 2);
+}
+
 #[test]
 fn reads_an_invitation() {
     let cal = parse(INVITE, 0);

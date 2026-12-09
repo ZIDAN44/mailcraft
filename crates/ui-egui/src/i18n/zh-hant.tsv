@@ -1965,7 +1965,6 @@ count	occurrences	次
 	Your answer	你的回覆
 	{name} proposes a new time: {when}	{name} 提議了新時間：{when}
 	Forward meeting	轉寄會議
-	Forward meeting…	轉寄會議…
 	Invitations in the Inbox	收件匣中的邀請
 	Invitations in the Inbox…	收件匣中的邀請…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	等待你回覆、行事曆中還沒有的會議。勾選的會以未回覆狀態加入。
@@ -2476,7 +2475,25 @@ count	occurrences	次
 	Smaller text	縮小文字
 	Text at its own size	文字恢復原大小
 	“{name}” removed from Favorites	已將「{name}」從我的最愛移除
+	Show week numbers	顯示週數
 	The calendar of {email} isn't synced	{email} 的行事曆未同步
 	Show it here…	在此顯示…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	使用應用程式密碼時，Google 只允許郵件應用程式讀取郵件，不能讀取行事曆。可以用行事曆的私人網址在此以唯讀方式顯示：在網頁版 Google 日曆的設定中選擇您的日曆，再選擇「整合日曆」，然後複製 iCal 格式的私人網址。任何擁有該網址的人都能讀取此行事曆。
 	Open Google Calendar's settings	開啟 Google 日曆設定
+	Meeting request	會議邀請
+	Meeting cancelled	會議已取消
+	Meeting response	會議回覆
+	When	時間
+	You accepted	你已接受
+	You accepted tentatively	你已暫定接受
+	You declined	你已拒絕
+	You delegated it	你已委派他人
+	You haven't answered	你尚未回覆
+	Change response	變更回覆
+	View series	檢視系列
+	Required	必要
+	Optional	選用
+	Room	會議室
+	Equipment	設備
+	Read receipts	讀取回條
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	這些帳戶的新郵件、回覆和轉寄會要求讀取回條。撰寫時可針對單封郵件關閉。

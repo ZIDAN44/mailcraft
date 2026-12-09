@@ -245,18 +245,29 @@ fn sender_card(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut 
                     acts.push(Action::Dialog(crate::Dialog::contact_from(&p.from)));
                 }
             });
-            for (label, list) in [(tl!("To:"), &p.to), (tl!("Cc:"), &p.cc)] {
+            // Each list on one line at first, as many as fit and "+N more", which unfolds both
+            // (seven lines of names stood between the sender and the text: issue #430); "Show
+            // fewer" at their end folds them again.
+            let lists = [(tl!("To:"), &p.to), (tl!("Cc:"), &p.cc)];
+            let unfolded_id = egui::Id::unique("people-unfolded").with((o.in_window, o.r.key.to_id()));
+            let unfolded = ui.data(|d| d.get_temp::<bool>(unfolded_id)).unwrap_or(false);
+            let width = ui.available_width();
+            let folded: Vec<usize> = lists.iter().map(|(label, list)| people_fitting(ui, label, list, width)).collect();
+            let folds = lists.iter().zip(&folded).any(|((_, list), n)| *n < list.len());
+            let last = lists.iter().rposition(|(_, list)| !list.is_empty());
+            for (k, ((label, list), fits)) in lists.iter().zip(&folded).enumerate() {
                 if list.is_empty() {
                     continue;
                 }
+                let shown = if unfolded { list.len().min(MAX_PEOPLE_SHOWN) } else { *fits };
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
                     // Room after the words, not a space in them: in a right-to-left interface the
                     // space was on their other side, and the name touched them.
                     let room = 4.0;
-                    ui.label(RichText::new(label).color(t.dim).small());
+                    ui.label(RichText::new(*label).color(t.dim).small());
                     ui.add_space(room);
-                    for (i, a) in list.iter().take(MAX_PEOPLE_SHOWN).enumerate() {
+                    for (i, a) in list.iter().take(shown).enumerate() {
                         if i > 0 {
                             ui.label(RichText::new(";").color(t.dim).small());
                             ui.add_space(room);
@@ -264,9 +275,21 @@ fn sender_card(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut 
                         let r = person_link(ui, t, RichText::new(a.display()).color(t.dim).small());
                         person_menus(s, t, &r, a, acts);
                     }
-                    if list.len() > MAX_PEOPLE_SHOWN {
+                    if !unfolded && shown < list.len() {
+                        ui.add_space(room);
+                        let more = format!("+{}", tf!("{n} more", n = list.len() - shown));
+                        if fold_link(ui, t, more).on_hover_text(tl!("Show all")).clicked() {
+                            ui.data_mut(|d| d.insert_temp(unfolded_id, true));
+                        }
+                    } else if list.len() > MAX_PEOPLE_SHOWN {
                         let more = list.len() - MAX_PEOPLE_SHOWN;
                         ui.label(RichText::new(tf!(" and {n} more", n = more)).color(t.dim).small()).on_hover_text(addr::format_list(list));
+                    }
+                    if unfolded && folds && last == Some(k) {
+                        ui.add_space(room * 2.0);
+                        if fold_link(ui, t, tl!("Show fewer").to_string()).clicked() {
+                            ui.data_mut(|d| d.insert_temp(unfolded_id, false));
+                        }
                     }
                 });
             }
@@ -304,6 +327,38 @@ fn sender_card(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut 
         }
     });
     drawn
+}
+
+/// How many of `list` fit on one line `width` wide after `label`, with "+N more" after them
+/// when that's not all (at least one: a name too long for the line wraps); all of them when they
+/// fit (issue #430). Measured as [`sender_card`] draws them: small, a ";" and 4 points between.
+fn people_fitting(ui: &Ui, label: &str, list: &[EmailAddress], width: f32) -> usize {
+    let small = egui::TextStyle::Small.resolve(ui.style());
+    let w = |text: String| ui.painter().layout_no_wrap(text, small.clone(), Color32::WHITE).size().x;
+    let sep = w(";".into()) + 4.0;
+    let names: Vec<f32> = list.iter().take(MAX_PEOPLE_SHOWN).map(|a| w(a.display().to_string())).collect();
+    let start = w(label.to_string()) + 4.0;
+    let all = start + names.iter().sum::<f32>() + sep * names.len().saturating_sub(1) as f32;
+    if names.len() == list.len() && all <= width {
+        return list.len();
+    }
+    let more = |hidden: usize| 4.0 + w(format!("+{}", tf!("{n} more", n = hidden))) + 2.0 * ui.spacing().button_padding.x;
+    let mut used = start;
+    let mut k = 0;
+    for (i, nw) in names.iter().enumerate() {
+        let add = nw + if i > 0 { sep } else { 0.0 };
+        if used + add + more(list.len() - i - 1) > width {
+            break;
+        }
+        used += add;
+        k = i + 1;
+    }
+    k.max(1).min(list.len())
+}
+
+/// "+N more" or "Show fewer" by a message's To and Cc: a link's colour, small.
+fn fold_link(ui: &mut Ui, t: &Tokens, text: String) -> egui::Response {
+    ui.add(egui::Button::new(RichText::new(text).color(t.accent).small()).frame(false))
 }
 
 /// The width of a message's actions: five buttons, two points apart.

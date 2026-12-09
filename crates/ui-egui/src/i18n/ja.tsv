@@ -1953,7 +1953,6 @@ count	occurrences	回
 	Your answer	あなたの返答
 	{name} proposes a new time: {when}	{name} が新しい日時を提案しています: {when}
 	Forward meeting	会議を転送
-	Forward meeting…	会議を転送…
 	Invitations in the Inbox	受信トレイの招待
 	Invitations in the Inbox…	受信トレイの招待…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	返答待ちで、まだ予定表にない会議です。チェックしたものは未返答のまま追加されます。
@@ -2464,7 +2463,25 @@ count	occurrences	回
 	Smaller text	文字を小さく
 	Text at its own size	文字を元のサイズに
 	“{name}” removed from Favorites	「{name}」をお気に入りから削除しました
+	Show week numbers	週番号を表示
 	The calendar of {email} isn't synced	{email} の予定表は同期されていません
 	Show it here…	ここに表示…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	アプリ パスワードでは、Google はメールアプリにメールの読み取りだけを許可し、予定表は許可しません。非公開 URL を使うと、ここに読み取り専用で表示できます。ウェブの Google カレンダーの設定でカレンダーを選び、「カレンダーの統合」から iCal 形式の非公開 URL をコピーしてください。この URL を知っている人は誰でも予定表を読めます。
 	Open Google Calendar's settings	Google カレンダーの設定を開く
+	Meeting request	会議への招待
+	Meeting cancelled	会議のキャンセル
+	Meeting response	会議への返答
+	When	日時
+	You accepted	承諾済み
+	You accepted tentatively	仮承諾済み
+	You declined	辞退済み
+	You delegated it	代理を立てました
+	You haven't answered	未回答
+	Change response	返信を変更
+	View series	定期的なアイテムを表示
+	Required	必須
+	Optional	任意
+	Room	会議室
+	Equipment	備品
+	Read receipts	開封確認
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	これらのアカウントからの新しいメッセージ、返信、転送では開封確認を要求します。メッセージごとに、作成中にオフにできます。

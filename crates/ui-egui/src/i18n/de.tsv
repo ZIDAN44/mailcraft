@@ -1957,7 +1957,6 @@ count	occurrences	Terminen
 	Your answer	Ihre Antwort
 	{name} proposes a new time: {when}	{name} schlägt eine neue Zeit vor: {when}
 	Forward meeting	Besprechung weiterleiten
-	Forward meeting…	Besprechung weiterleiten…
 	Invitations in the Inbox	Einladungen im Posteingang
 	Invitations in the Inbox…	Einladungen im Posteingang…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Besprechungen, die auf Ihre Antwort warten und noch nicht in Ihrem Kalender sind. Die angehakten werden unbeantwortet eingetragen.
@@ -2468,7 +2467,25 @@ count	occurrences	Terminen
 	Smaller text	Text kleiner
 	Text at its own size	Text in normaler Größe
 	“{name}” removed from Favorites	„{name}“ aus Favoriten entfernt
+	Show week numbers	Wochennummern anzeigen
 	The calendar of {email} isn't synced	Der Kalender von {email} wird nicht synchronisiert
 	Show it here…	Hier anzeigen…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Mit einem App-Passwort lässt Google Mail-Apps nur E-Mails lesen, nicht den Kalender. Über seine Privatadresse wird er hier schreibgeschützt angezeigt: In den Einstellungen von Google Kalender im Web den Kalender wählen, dann „Kalender integrieren“, und die Privatadresse im iCal-Format kopieren. Wer diese Adresse hat, kann den Kalender lesen.
 	Open Google Calendar's settings	Einstellungen von Google Kalender öffnen
+	Meeting request	Besprechungseinladung
+	Meeting cancelled	Besprechung abgesagt
+	Meeting response	Antwort auf Besprechung
+	When	Wann
+	You accepted	Sie haben zugesagt
+	You accepted tentatively	Sie haben mit Vorbehalt zugesagt
+	You declined	Sie haben abgesagt
+	You delegated it	Sie haben es delegiert
+	You haven't answered	Sie haben noch nicht geantwortet
+	Change response	Antwort ändern
+	View series	Serie anzeigen
+	Required	Erforderlich
+	Optional	Optional
+	Room	Raum
+	Equipment	Ausstattung
+	Read receipts	Lesebestätigungen
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Neue Nachrichten, Antworten und Weiterleitungen dieser Konten fordern eine Lesebestätigung an. Für eine einzelne Nachricht können Sie sie beim Schreiben ausschalten.

@@ -285,6 +285,36 @@ fn the_bars_appointments_are_the_users_own() {
     assert_eq!(names(s.todo_appointments(NOW, NOW + 86_400)), ["Mine"], "the bar's");
 }
 
+/// Issue #433: the user's own calendar unticked in the Calendar (to look at colleagues' alone)
+/// emptied the To-Do Bar's appointments; Outlook's bar shows them whatever the Calendar shows.
+/// A calendar subscribed to by its link keeps to its tick: hidden for its noise, it stays out.
+#[test]
+fn the_bars_appointments_dont_follow_the_calendars_ticks() {
+    use mailcraft_model::ical::CalEvent;
+    use mailcraft_model::pim::{CalendarInfo, LOCAL, StoredEvent, web_calendar_id};
+    let mut s = sample_session("todo-unticked");
+    let account = s.accounts[0].config.id.clone();
+    let holidays = web_calendar_id("https://holidays.example/de.ics");
+    let p = s.pim_mut(&account);
+    p.calendars.push(CalendarInfo { id: holidays.clone(), name: "Holidays".into(), read_only: true, ..Default::default() });
+    for (calendar, summary) in [(LOCAL, "Mine"), (holidays.as_str(), "A holiday")] {
+        let event = CalEvent { uid: summary.into(), summary: summary.into(), start: NOW + 3600, end: NOW + 7200, ..Default::default() };
+        p.events.push(StoredEvent { calendar: calendar.into(), event, ..Default::default() });
+    }
+    let bar = |s: &Session| {
+        let mut n: Vec<String> =
+            s.todo_appointments(NOW, NOW + 86_400).into_iter().map(|i| i.summary).filter(|n| n == "Mine" || n == "A holiday").collect();
+        n.sort();
+        n
+    };
+    assert_eq!(bar(&s), ["A holiday", "Mine"]);
+    for calendar in [LOCAL, holidays.as_str()] {
+        s.run("calendar.show", &json!({"account": account, "calendar": calendar, "shown": false})).unwrap();
+    }
+    assert!(!s.agenda(NOW, NOW + 86_400).iter().any(|i| i.summary == "Mine"), "the Calendar hides it");
+    assert_eq!(bar(&s), ["Mine"], "the bar keeps the user's own");
+}
+
 /// A message marked complete from the bar while its mark is still being written (the store's
 /// thread for marks slow, as on a busy disk) stays off the list: its folder is read again once
 /// the mark is on disk, not before. It was read at once, the window's frame waiting up to ten

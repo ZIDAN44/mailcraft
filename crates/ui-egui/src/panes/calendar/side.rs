@@ -54,7 +54,12 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
                     choices: p.calendars.iter().filter(|c| !c.read_only && is_server_calendar(&c.id)).count(),
                 };
                 for (g, shown) in s.calendar_groups(&a.config.id) {
-                    calendar_group_heading(&t, ui, &a.config.id, &g.name, shown, acts);
+                    let folded = s.calendar_group_folded(&a.config.id, &g.name);
+                    calendar_group_heading(&t, ui, (&a.config.id, &g.name), (shown, folded), acts);
+                    // Folded to its heading (issue #435): its calendars shown or hidden as they were.
+                    if folded {
+                        continue;
+                    }
                     for e in &g.members {
                         let id = mailcraft_engine::model::pim::shared_calendar_id(e);
                         if let Some(c) = p.calendars.iter().find(|c| c.id == id) {
@@ -125,12 +130,21 @@ fn group_heading(ui: &mut Ui, t: &Tokens, a: &mailcraft_engine::AccountState, he
     });
 }
 
-/// A calendar group's heading: ticked when all its calendars are shown (a click shows or hides
-/// them together), its name; right-click to delete it.
-fn calendar_group_heading(t: &Tokens, ui: &mut Ui, account: &str, name: &str, shown: bool, acts: &mut Vec<Action>) {
+/// A calendar group's heading: an arrow that folds it to the heading and unfolds it (issue
+/// #435, kept as the folder pane's folders are), ticked when all its calendars are shown (a
+/// click shows or hides them together), its name; right-click to delete it.
+fn calendar_group_heading(t: &Tokens, ui: &mut Ui, (account, name): (&str, &str), (shown, folded): (bool, bool), acts: &mut Vec<Action>) {
     ui.add_space(4.0);
     let row = ui.horizontal(|ui| {
         ui.set_min_width(ui.available_width());
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let (fr, fold) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::click());
+        crate::widgets::named(ui, &fold, &format!("{name}: {}", tl!(if folded { "Expand" } else { "Collapse" })), true, None);
+        let arrow = if folded { crate::bidi::Mirror::new(fr).closed() } else { Icon::ChevronDown };
+        icons::paint(ui.painter(), fr.shrink(1.0), arrow, if fold.hovered() { t.text } else { t.dim });
+        if fold.clicked() {
+            acts.push(Action::Run("view.collapse", json!({"key": Session::calendar_group_fold_key(account, name), "collapsed": !folded})));
+        }
         let (r, resp) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::click());
         if shown {
             ui.painter().rect_filled(r, 3.0, t.accent);

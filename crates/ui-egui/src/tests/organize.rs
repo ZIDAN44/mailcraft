@@ -8,6 +8,7 @@ mod data_file_names;
 mod deleting;
 mod folder_pane;
 mod row_buttons;
+mod row_marks;
 mod rules_list;
 mod sent_rules;
 mod server_rules;

@@ -1970,7 +1970,6 @@ count	occurrences	повторений
 	Your answer	Ваш ответ
 	{name} proposes a new time: {when}	{name} предлагает новое время: {when}
 	Forward meeting	Переслать встречу
-	Forward meeting…	Переслать встречу…
 	Invitations in the Inbox	Приглашения во «Входящих»
 	Invitations in the Inbox…	Приглашения во «Входящих»…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Встречи, ждущие вашего ответа, которых ещё нет в календаре. Отмеченные добавляются без ответа.
@@ -2481,7 +2480,25 @@ count	occurrences	повторений
 	Smaller text	Текст мельче
 	Text at its own size	Текст обычного размера
 	“{name}” removed from Favorites	Убрано из избранного: «{name}»
+	Show week numbers	Показывать номера недель
 	The calendar of {email} isn't synced	Календарь {email} не синхронизируется
 	Show it here…	Показать здесь…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	С паролем приложения Google разрешает почтовым программам читать только почту, но не календарь. Закрытый адрес покажет его здесь, только для чтения: в настройках Google Календаря в браузере выберите свой календарь, затем «Интеграция календаря», и скопируйте закрытый адрес в формате iCal. Любой, у кого есть этот адрес, может читать календарь.
 	Open Google Calendar's settings	Открыть настройки Google Календаря
+	Meeting request	Приглашение на встречу
+	Meeting cancelled	Встреча отменена
+	Meeting response	Ответ на приглашение на встречу
+	When	Когда
+	You accepted	Вы приняли
+	You accepted tentatively	Вы под вопросом
+	You declined	Вы отклонили
+	You delegated it	Вы передали её другому
+	You haven't answered	Вы ещё не ответили
+	Change response	Изменить ответ
+	View series	Просмотреть ряд
+	Required	Обязательный
+	Optional	Необязательный
+	Room	Помещение
+	Equipment	Оборудование
+	Read receipts	Уведомления о прочтении
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Новые сообщения, ответы и пересылки с этих учётных записей запрашивают уведомление о прочтении. Для отдельного сообщения его можно отключить при написании.

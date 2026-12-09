@@ -51,20 +51,16 @@ pub(super) fn more_rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
     }
 }
 
-/// "+ Add reminder" beside the first reminder's box, once it has one, up to the most an event
-/// keeps (none on a calendar that keeps one).
-pub(super) fn add_button(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
+/// The reminder Add reminder gives (in the form's reminder list, issue #429), once the event has
+/// one, up to the most an event keeps: none on a calendar that keeps one. The longest of Outlook's
+/// list not taken yet, after the first's: 15 minutes, then 5…
+pub(super) fn another(f: &EventForm) -> Option<i64> {
     let account = f.calendars.get(f.calendar).map(|c| c.0.as_str());
     let keeps_one = account.is_some_and(|a| f.one_reminder.iter().any(|o| o == a));
     let count = usize::from(f.reminder.is_some()).saturating_add(f.more_reminders.len());
     if f.reminder.is_none() || keeps_one || count >= REMINDERS_MAX || f.read_only {
-        return;
+        return None;
     }
-    ui.add_space(6.0);
-    if ui.link(RichText::new(format!("+ {}", tl!("Add reminder"))).color(t.accent)).clicked() {
-        // The longest of Outlook's list not taken yet, after the first's: 15 minutes, then 5…
-        let taken = |m: &i64| f.reminder == Some(*m) || f.more_reminders.contains(m);
-        let next = [DEFAULT_REMINDER, 5, 30, 60, 1440].into_iter().chain(REMINDER_CHOICES).find(|m| !taken(m)).unwrap_or(0);
-        f.more_reminders.push(next);
-    }
+    let taken = |m: &i64| f.reminder == Some(*m) || f.more_reminders.contains(m);
+    Some([DEFAULT_REMINDER, 5, 30, 60, 1440].into_iter().chain(REMINDER_CHOICES).find(|m| !taken(m)).unwrap_or(0))
 }

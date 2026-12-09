@@ -318,7 +318,7 @@ fn an_events_reminders_each_have_a_list_in_its_form() {
     ctx.enable_accesskit();
     a.run("event.create", json!({"summary": "Standup", "start": "2026-11-23T10:00", "reminders": [60, 2]}));
     let e = a.session.pim_mut("sample").events.iter().find(|e| e.event.summary == "Standup").map(|e| e.event.clone()).expect("made");
-    let f = crate::pim_dialogs::EventForm::open(&a.session, &e.uid, e.start).expect("its form");
+    let f = crate::pim_dialogs::EventForm::open(&a.session, None, &e.uid, e.start).expect("its form");
     assert_eq!((f.reminder, f.more_reminders.clone()), (Some(60), vec![2]));
     a.ui.dialog = Some(Dialog::Event(Box::new(f)));
     let size = windows::layout::SIZE.with(std::cell::Cell::get);
@@ -326,7 +326,12 @@ fn an_events_reminders_each_have_a_list_in_its_form() {
         frame(&ctx, &mut a, vec![]);
     }
     let texts = drawn_strings(&ctx, &mut a, size);
-    assert!(has(&texts, "1 hour") && has(&texts, "2 minutes") && has(&texts, "Add reminder"), "{texts:?}");
+    assert!(has(&texts, "1 hour") && has(&texts, "2 minutes"), "{texts:?}");
+    // Add reminder, in the toolbar's reminder list (issue #429: it was a link beside the first).
+    click_named(&ctx, &mut a, "Reminder: 1 hour");
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
     let form = |a: &MailApp| match &a.ui.dialog {
         Some(Dialog::Event(f)) => (f.reminder, f.more_reminders.clone()),
         other => panic!("{other:?}"),
@@ -354,8 +359,12 @@ fn an_events_reminders_each_have_a_list_in_its_form() {
     // On a calendar that keeps one an event: none offered past it.
     let Some(Dialog::Event(f)) = &mut a.ui.dialog else { return };
     f.one_reminder = vec!["sample".into()];
+    click_named(&ctx, &mut a, "Reminder: 1 hour");
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
     let texts = drawn_strings(&ctx, &mut a, size);
-    assert!(!has(&texts, "Add reminder"), "{texts:?}");
+    assert!(has(&texts, "2 hours") && !has(&texts, "Add reminder"), "the list open, without it: {texts:?}");
 }
 
 /// Issue #299: the Reminders window is a window of its own over other apps' windows, as Outlook's
@@ -367,7 +376,7 @@ fn the_reminders_window_comes_up_over_other_apps() {
     assert_eq!(w.window_level, Some(egui::WindowLevel::AlwaysOnTop));
     assert_eq!(w.active, Some(false), "the keyboard stays where it was");
     assert_eq!(w.title.as_deref(), Some("1 reminder"));
-    assert_eq!(w.inner_size, Some(egui::vec2(230.0, 75.0)), "the same size on the screen at any text size");
+    assert_eq!(w.inner_size, Some(egui::vec2(crate::sizes::DIALOG_M / 2.0, 75.0)), "the same size on the screen at any text size");
     // Its height is its reminders' (issue #299): nothing to resize or maximize.
     assert_eq!((w.resizable, w.maximize_button), (Some(false), Some(false)));
 
@@ -514,8 +523,10 @@ fn the_reminders_window_is_mailcrafts_own() {
     {
         let w = own.borrow();
         assert!(dark_told(&w), "its title bar told MailCraft's dark: {:?}", w.said);
-        // As tall as what it holds: Snooze at its foot, the margin under it.
-        assert!(w.bottom <= tall(&w) && tall(&w) - w.bottom < 30.0, "one reminder: {} tall, drawn to {}", tall(&w), w.bottom);
+        // As tall as what it holds: Snooze at its foot (its words in a button's middle), the
+        // margin under it.
+        let foot = crate::sizes::GAP_L + crate::sizes::CONTROL_H / 2.0;
+        assert!(w.bottom <= tall(&w) && tall(&w) - w.bottom < foot, "one reminder: {} tall, drawn to {}", tall(&w), w.bottom);
     }
     let one = tall(&own.borrow());
     // Five due: taller, to a limit, the list scrolling past it.
@@ -541,4 +552,72 @@ fn the_reminders_window_is_mailcrafts_own() {
     let w = own.borrow();
     assert_eq!(w.opened_at, Some(egui::pos2(1400.0, 600.0)), "where it was left");
     assert!(dark_told(&w), "told again as it opens again: {:?}", w.said);
+}
+
+/// Seen on a Mac (the screenshots of a test for #375): the Reminders window was 460 wide (no dialog width), its rows ending where
+/// their words did (the reminder picked at 309, Dismiss at 291, Snooze at 284, the snooze time a
+/// box of 200), a strip at its right empty; Snooze 64 wide and its buttons 26 tall. It's
+/// [`sizes::DIALOG_M`] wide with a dialog's margin now, every row from its start to its end:
+/// the reminders, Dismiss all at the start and the reminder's buttons at the end, the snooze
+/// time filling the room Snooze leaves; its buttons a dialog's, in every language.
+#[test]
+fn the_reminders_windows_rows_fill_it() {
+    use crate::sizes::{BUTTON_MIN_W, CONTROL_H, DIALOG_M, GAP_L};
+    let (mut a, _) = app("reminder-rows");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let titles = big_calendar(&mut a, 0, 0);
+    let size = egui::vec2(1280.0, 800.0);
+    for lang in ["en", "de"].into_iter().filter_map(crate::i18n::Lang::from_code) {
+        crate::i18n::set_current(lang);
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            seen = named(&ctx, &mut a, size);
+        }
+        let code = lang.code();
+        let button = |what: &str| {
+            seen.iter()
+                .filter(|n| n.role == egui::accesskit::Role::Button && n.label.as_deref() == Some(crate::i18n::t(what)))
+                .filter_map(|n| n.rect)
+                .max_by(|x, y| x.bottom().total_cmp(&y.bottom()))
+                .unwrap_or_else(|| panic!("{code}: {what}"))
+        };
+        let (all, open, dismiss, snooze) = (button("Dismiss all"), button("Open item"), button("Dismiss"), button("Snooze"));
+        // The drop-down on Snooze's line (it's named by the words over it, a relation).
+        let time = seen
+            .iter()
+            .filter(|n| n.role == egui::accesskit::Role::ComboBox)
+            .filter_map(|n| n.rect)
+            .find(|r| r.y_range().contains(snooze.center().y))
+            .unwrap_or_else(|| panic!("{code}: the snooze time"));
+        let rows: Vec<egui::Rect> = titles
+            .iter()
+            .filter_map(|t| seen.iter().find(|n| n.label.as_deref().is_some_and(|l| l.starts_with(&format!("{t}  ·")))).and_then(|n| n.rect))
+            .collect();
+        assert_eq!(rows.len(), titles.len(), "{code}: each reminder a row");
+        let win = seen
+            .iter()
+            .find(|n| n.role == egui::accesskit::Role::Window && n.label.as_deref().is_some_and(|l| l.contains(&titles.len().to_string())))
+            .and_then(|n| n.rect)
+            .unwrap_or_else(|| panic!("{code}: the window"));
+        let (start, end) = (all.left(), snooze.right());
+        // A dialog's margin inside its edge (and egui's line round it, a point).
+        assert!((win.width() - DIALOG_M).abs() < 1.0, "{code}: {DIALOG_M} wide: {win:?}");
+        assert!((start - win.left() - GAP_L).abs() < 1.5 && (win.right() - end - GAP_L).abs() < 1.5, "{code}: {start} to {end} in {win:?}");
+        for (what, r) in rows.iter().map(|r| ("a reminder", *r)).chain([("the snooze time", time)]) {
+            assert!((r.left() - start).abs() < 1.0, "{code}: {what} starts at {start}: {r:?}");
+        }
+        for (what, r) in rows.iter().map(|r| ("a reminder", *r)).chain([("Dismiss", dismiss.union(open))]) {
+            assert!((r.right() - end).abs() < 1.0, "{code}: {what} ends at {end}: {r:?}");
+        }
+        assert!((snooze.left() - time.right() - crate::sizes::GAP_S).abs() < 1.0, "{code}: the time fills to Snooze: {time:?} {snooze:?}");
+        for (what, r) in [("Dismiss all", all), ("Open item", open), ("Dismiss", dismiss), ("Snooze", snooze), ("the snooze time", time)] {
+            assert!((r.height() - CONTROL_H).abs() < 1.0, "{code}: {what} {CONTROL_H} tall: {r:?}");
+            if what != "the snooze time" {
+                assert!(r.width() >= BUTTON_MIN_W - 0.5, "{code}: {what} at least {BUTTON_MIN_W} wide: {r:?}");
+            }
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
 }

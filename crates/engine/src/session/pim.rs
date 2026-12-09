@@ -171,9 +171,37 @@ impl Session {
         }
     }
 
-    /// The event (master, not an instance) with a uid, and its account.
+    /// The event (master, not an instance) with a uid, and its account: the copy of the account
+    /// the command running names (its `account`), when two of the user's accounts each have one.
     pub fn find_event(&self, uid: &str) -> Option<(&str, &StoredEvent)> {
-        self.pim.iter().find_map(|(a, p)| p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none()).map(|e| (a.as_str(), e)))
+        self.find_event_in(self.event_account.as_deref(), uid)
+    }
+
+    /// The event with a uid in `account` when it has it, else the first account's that has it,
+    /// in the accounts' order: a meeting one of the user's accounts organizes and another is
+    /// invited to is in both, each copy its own (issue #429).
+    pub fn find_event_in(&self, account: Option<&str>, uid: &str) -> Option<(&str, &StoredEvent)> {
+        self.pim_in_order(account)
+            .into_iter()
+            .find_map(|(a, p)| p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none()).map(|e| (a, e)))
+    }
+
+    /// Each account's calendars and address books, `first`'s first, then in the accounts' order
+    /// (the map's own order changes from run to run), then any left, by name.
+    pub(crate) fn pim_in_order(&self, first: Option<&str>) -> Vec<(&str, &Pim)> {
+        let mut out: Vec<(&str, &Pim)> = Vec::with_capacity(self.pim.len());
+        let ids = first.into_iter().chain(self.accounts.iter().map(|a| a.config.id.as_str()));
+        for id in ids {
+            if let Some((a, p)) = self.pim.get_key_value(id)
+                && !out.iter().any(|(x, _)| *x == a.as_str())
+            {
+                out.push((a.as_str(), p));
+            }
+        }
+        let mut rest: Vec<(&str, &Pim)> = self.pim.iter().map(|(a, p)| (a.as_str(), p)).filter(|(a, _)| !out.iter().any(|(x, _)| x == a)).collect();
+        rest.sort_by(|x, y| x.0.cmp(y.0));
+        out.extend(rest);
+        out
     }
 
     fn new_uid(&mut self) -> String {
@@ -206,7 +234,10 @@ impl Session {
 
     /// Change an event (all of its occurrences).
     pub fn update_event(&mut self, uid: &str, change: impl FnOnce(&mut CalEvent)) -> CmdResult {
-        let account = self.find_event(uid).map(|(a, _)| a.to_string()).ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
+        let (account, guest) = self
+            .find_event(uid)
+            .map(|(a, e)| (a.to_string(), self.guest_in(a, &e.event)))
+            .ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
         let p = self.pim_mut(&account);
         let Some(stored) = p.events.iter_mut().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none()) else {
             return Err(CmdError::Params(format!("no event `{uid}`")));
@@ -228,8 +259,10 @@ impl Session {
             return Ok(serde_json::json!({"uid": uid}));
         }
         // Only what's the user's own changed (its reminder, how it shows their time): the same
-        // version, so the guests aren't asked again.
-        if !ical::same_for_guests(&old, &e) {
+        // version, so the guests aren't asked again. A guest's copy keeps its organizer's version
+        // whatever its guest changed (issue #429): a higher one would have the organizer's next
+        // update refused as older.
+        if !ical::same_for_guests(&old, &e) && !guest {
             e.sequence = e.sequence.saturating_add(1);
         }
         let calendar = stored.calendar.clone();
@@ -469,6 +502,7 @@ impl Session {
         p.groups.retain(|g| !g.members.is_empty());
         p.calendars.retain(|c| c.id != id);
         p.events.retain(|e| e.calendar != id);
+        self.forget_gone_group_folds(&account);
         self.after_pim_change(&account, false);
         Ok(serde_json::json!({"closed": email}))
     }

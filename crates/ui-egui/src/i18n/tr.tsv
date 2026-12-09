@@ -1957,7 +1957,6 @@ count	occurrences	kez
 	Your answer	Yanıtınız
 	{name} proposes a new time: {when}	{name} yeni bir zaman öneriyor: {when}
 	Forward meeting	Toplantıyı ilet
-	Forward meeting…	Toplantıyı ilet…
 	Invitations in the Inbox	Gelen Kutusu'ndaki davetler
 	Invitations in the Inbox…	Gelen Kutusu'ndaki davetler…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Yanıtınızı bekleyen ve takviminizde henüz olmayan toplantılar. İşaretledikleriniz yanıtsız eklenir.
@@ -2468,7 +2467,25 @@ count	occurrences	kez
 	Smaller text	Daha küçük metin
 	Text at its own size	Metin kendi boyutunda
 	“{name}” removed from Favorites	"{name}" Sık Kullanılanlardan kaldırıldı
+	Show week numbers	Hafta numaralarını göster
 	The calendar of {email} isn't synced	{email} takvimi eşitlenmiyor
 	Show it here…	Burada göster…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Google, uygulama şifresiyle e-posta uygulamalarının yalnızca e-postaları okumasına izin verir, takvimi değil. Gizli adresi takvimi burada salt okunur olarak gösterir: web'de Google Takvim ayarlarında takviminizi, ardından “Takvimi entegre et” bölümünü seçin ve iCal biçimindeki gizli adresi kopyalayın. Bu adrese sahip olan herkes takvimi okuyabilir.
 	Open Google Calendar's settings	Google Takvim ayarlarını aç
+	Meeting request	Toplantı daveti
+	Meeting cancelled	Toplantı iptal edildi
+	Meeting response	Toplantı yanıtı
+	When	Ne zaman
+	You accepted	Kabul ettiniz
+	You accepted tentatively	Belki olarak kabul ettiniz
+	You declined	Reddettiniz
+	You delegated it	Başkasına devrettiniz
+	You haven't answered	Henüz yanıt vermediniz
+	Change response	Yanıtı değiştir
+	View series	Diziyi görüntüle
+	Required	Gerekli
+	Optional	İsteğe bağlı
+	Room	Oda
+	Equipment	Ekipman
+	Read receipts	Okundu bilgileri
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Bu hesaplardan gönderilen yeni iletiler, yanıtlar ve iletmeler okundu bilgisi ister. Bir iletide yazarken bunu kapatabilirsiniz.

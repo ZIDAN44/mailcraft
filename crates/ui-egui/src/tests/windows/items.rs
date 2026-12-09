@@ -344,6 +344,35 @@ fn saving_an_item_changed_meanwhile_says_so() {
     assert!(MailApp::lock(&app).session.find_task(&uid).is_none(), "not made again");
 }
 
+/// #429: a change made at once from a meeting as it's read (Private here) leaves Save's check
+/// alone when the meeting had changed elsewhere first (its organizer's new notes, synced): its
+/// form, saved, says so rather than put the old notes back. It took what was stored after the
+/// change for what the form was opened from.
+#[test]
+fn a_change_from_the_view_keeps_saves_check() {
+    let uid = "review@sample.mailcraft";
+    let (app, _ctx, _) = opened("item-window-view-change", |a| {
+        let start = a.session.find_event(uid).map(|(_, e)| e.event.start).unwrap();
+        Dialog::open_event(&a.session, uid, start).unwrap()
+    });
+    // The organizer's new notes come in.
+    for e in MailApp::lock(&app).session.pim.values_mut().flat_map(|p| p.events.iter_mut()).filter(|e| e.event.uid == uid) {
+        e.event.description = "New agenda".into();
+    }
+    MailApp::lock(&app).act(Action::ForItem(Box::new(Action::Run("event.update", json!({"uid": uid, "privacy": "private"})))));
+    let p = match &mut MailApp::lock(&app).ui.item {
+        Some(Dialog::Event(f)) => {
+            f.reading = false;
+            f.save_params()
+        }
+        _ => panic!("the meeting isn't open in its window"),
+    };
+    MailApp::lock(&app).act(Action::ForItem(Box::new(Action::Submit("event.update", p))));
+    let a = MailApp::lock(&app);
+    assert!(matches!(&a.ui.item, Some(Dialog::Event(f)) if f.error.as_ref().is_some_and(|e| e.contains("changed since"))), "said");
+    assert_eq!(a.session.find_event(uid).map(|(_, e)| e.event.description.clone()).as_deref(), Some("New agenda"), "the new notes kept");
+}
+
 /// One item is open at a time: another opened meanwhile brings the open one's window forward and
 /// says it's still open, rather than putting away what's typed there; a person's card, with nothing
 /// typed in it, gives way. A form the item's window opens (a contact from a person's card) takes

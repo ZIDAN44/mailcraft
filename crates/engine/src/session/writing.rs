@@ -380,9 +380,15 @@ impl Session {
         let id = self.fresh_id();
         let window = self.prefs.new_mail_window;
         let (font, size, html) = (self.prefs.compose_font.clone(), self.prefs.compose_size, self.prefs.compose_html);
-        self.open_compose(Compose { id, account, from, window, font, size, html, ..Default::default() });
+        let read_receipt = self.read_receipt_from(&account);
+        self.open_compose(Compose { id, account, from, window, font, size, html, read_receipt, ..Default::default() });
         self.put_signature(sig.as_ref(), None)?;
         self.compose.as_mut().ok_or_else(|| CmdError::Failed("compose".into()))
+    }
+
+    /// Whether mail from `account` starts asking for a read receipt (issue #418).
+    pub(crate) fn read_receipt_from(&self, account: &str) -> bool {
+        self.account(account).is_some_and(|a| a.config.read_receipt)
     }
 
     /// What an answer to message `key` (`parsed`, protected as `security` says) goes with:
@@ -451,6 +457,7 @@ impl Session {
             mime::reply_doc(&parsed, mode, &me, &self.clock, &self.mail_words.quote, sig)
         };
         let id = self.fresh_id();
+        let read_receipt = self.read_receipt_from(&account);
         let mut attachments = Vec::new();
         if mode == ReplyMode::Forward
             && let Some(raw) = &raw
@@ -490,6 +497,7 @@ impl Session {
             font: self.prefs.compose_font.clone(),
             size: self.prefs.compose_size,
             html: self.prefs.compose_html,
+            read_receipt,
             ..Default::default()
         });
         self.style_signature(signature.as_ref());
@@ -522,6 +530,7 @@ impl Session {
         let subject = parsed.subject.trim();
         let name = format!("{}.eml", if subject.is_empty() { "message" } else { subject });
         let id = self.fresh_id();
+        let read_receipt = self.read_receipt_from(&account);
         let mut c = Compose {
             id,
             account,
@@ -541,6 +550,7 @@ impl Session {
             font: self.prefs.compose_font.clone(),
             size: self.prefs.compose_size,
             html: self.prefs.compose_html,
+            read_receipt,
             ..Default::default()
         };
         c.set_text(String::new());

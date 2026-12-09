@@ -107,9 +107,9 @@ impl Session {
     /// left as they are. An event that doesn't repeat is changed whole. Saved unchanged, nothing
     /// is kept for it.
     pub fn update_occurrence(&mut self, uid: &str, at: i64, change: impl FnOnce(&mut CalEvent)) -> CmdResult {
-        let (account, calendar, repeats) = self
+        let (account, calendar, repeats, guest) = self
             .find_event(uid)
-            .map(|(a, e)| (a.to_string(), e.calendar.clone(), e.event.rrule.is_some() || !e.event.rdates.is_empty()))
+            .map(|(a, e)| (a.to_string(), e.calendar.clone(), e.event.rrule.is_some() || !e.event.rdates.is_empty(), self.guest_in(a, &e.event)))
             .ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
         if !repeats {
             return self.update_event(uid, change);
@@ -140,8 +140,9 @@ impl Session {
             return refused.map_or_else(|| Ok(serde_json::json!({"uid": uid, "occurrence": at})), Err);
         }
         // Only what's the user's own changed (its reminder, how it shows their time): the same
-        // version, so the guests aren't asked again (as `update_event`).
-        if !ical::same_for_guests(&old, &e) {
+        // version, so the guests aren't asked again; a guest's copy keeps its organizer's (as
+        // `update_event`).
+        if !ical::same_for_guests(&old, &e) && !guest {
             e.sequence = e.sequence.saturating_add(1);
         }
         let remote = calendar != LOCAL;
@@ -155,7 +156,12 @@ impl Session {
     /// series at that occurrence's time (the event itself, for one that doesn't repeat and
     /// starts then). `None`: no such occurrence.
     pub fn occurrence_event(&self, uid: &str, at: i64) -> Option<CalEvent> {
-        let (account, master) = self.find_event(uid)?;
+        self.occurrence_event_in(self.event_account.as_deref(), uid, at)
+    }
+
+    /// As `occurrence_event`, of `account`'s copy (`find_event_in`).
+    pub fn occurrence_event_in(&self, account: Option<&str>, uid: &str, at: i64) -> Option<CalEvent> {
+        let (account, master) = self.find_event_in(account, uid)?;
         let m = &master.event;
         if m.rrule.is_none() && m.rdates.is_empty() {
             return (m.start == at).then(|| m.clone());

@@ -21,10 +21,17 @@ pub(crate) fn field_error(ui: &mut Ui, t: &Tokens, e: &str) {
 
 /// A dialog's title: a subtitle of the type ramp, with room under it.
 pub(crate) fn title(ui: &mut Ui, t: &Tokens, s: &str) {
-    let r = ui.label(RichText::new(tl!(s)).font(theme::semibold(crate::sizes::SUBTITLE)).color(t.text));
+    title_as_is(ui, t, tl!(s));
+}
+
+/// [`title`] in words that aren't the interface's, shown as they are (an item's own name, which
+/// may be long: it wraps).
+pub(crate) fn title_as_is(ui: &mut Ui, t: &Tokens, s: &str) -> egui::Response {
+    let r = ui.add(egui::Label::new(RichText::new(s).font(theme::semibold(crate::sizes::SUBTITLE)).color(t.text)).wrap());
     // What the dialog is called, to a screen reader ([`show`] names the dialog after it).
     ui.ctx().data_mut(|d| d.insert_temp(title_id(), Some(r.id)));
     ui.add_space(6.0);
+    r
 }
 
 pub(super) fn title_id() -> egui::Id {
@@ -74,18 +81,30 @@ pub(crate) fn button_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 /// [`button_row`] with `start` at the row's other end (a form's Delete, apart from Save and
 /// Cancel).
 pub(crate) fn button_row_from<R>(ui: &mut Ui, start: impl FnOnce(&mut Ui), add: impl FnOnce(&mut Ui) -> R) -> R {
-    let rect = match take_footer(ui) {
+    let whole = match take_footer(ui) {
         Some(Some(rect)) => rect,
-        _ => ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::hover()).0,
+        _ => {
+            let tall =
+                if two_lines(ui.data(|d| d.get_temp(footer_need_id())).unwrap_or_default(), ui.available_width()) { TWO_ROWS_H } else { ROW_H };
+            ui.allocate_exact_size(vec2(ui.available_width(), tall), Sense::hover()).0
+        }
     };
-    let mut first = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(crate::bidi::row_from_start(egui::Align::Center)));
-    first.set_clip_rect(rect.expand(3.0));
+    // Too narrow for both ends side by side (long words, a narrow window): the start's buttons
+    // on a line of their own, over the others, where they were drawn over each other (#426).
+    let (top, rect) = if whole.height() > ROW_H * 1.5 {
+        (Rect::from_min_size(whole.min, vec2(whole.width(), ROW_H)), Rect::from_min_max(egui::pos2(whole.left(), whole.bottom() - ROW_H), whole.max))
+    } else {
+        (whole, whole)
+    };
+    let mut first = ui.new_child(egui::UiBuilder::new().max_rect(top).layout(crate::bidi::row_from_start(egui::Align::Center)));
+    first.set_clip_rect(top.expand(3.0));
     start(&mut first);
+    let first_wide = if first.min_rect().width() > 0.5 && first.min_rect().is_positive() { first.min_rect().width() } else { 0.0 };
     if MAIN_FIRST {
         let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(crate::bidi::row_from_end(egui::Align::Center)));
         row.set_clip_rect(rect.expand(3.0));
         let out = add(&mut row);
-        needs(ui, row.min_rect().width() + first.min_rect().width());
+        needs(ui, row.min_rect().width(), first_wide);
         return out;
     }
     let width_id = ui.scope_id().with("button-row-width");
@@ -100,14 +119,39 @@ pub(crate) fn button_row_from<R>(ui: &mut Ui, start: impl FnOnce(&mut Ui), add: 
         ui.data_mut(|d| d.insert_temp(width_id, wide));
         ui.ctx().request_discard("a dialog's buttons were measured");
     }
-    needs(ui, wide + first.min_rect().width());
+    needs(ui, wide, first_wide);
     out
 }
 
+/// How wide a dialog's row of buttons was: its main buttons, and those at its start (none: 0).
+#[derive(Clone, Copy, Debug, Default)]
+struct Need {
+    end: f32,
+    start: f32,
+}
+
+impl Need {
+    /// Both ends on one line, with room between.
+    fn both(self) -> f32 {
+        self.end + self.start + if self.start > 0.0 { ROW_GAP_X } else { 0.0 }
+    }
+}
+
+/// Room between a row's two ends.
+const ROW_GAP_X: f32 = 16.0;
+/// A row of buttons on two lines ([`two_lines`]).
+const TWO_ROWS_H: f32 = ROW_H * 2.0 + 8.0;
+
+/// Whether a row of buttons that `need`s so much goes on two lines in `wide`: its two ends don't
+/// fit side by side (one end alone too wide gains nothing).
+fn two_lines(need: Need, wide: f32) -> bool {
+    need.start > 0.0 && need.both() > wide + 0.5
+}
+
 /// How wide the dialog's row of buttons was, for its place under the part that scrolls (as wide
-/// as what's in it, or as the row, when that's wider).
-fn needs(ui: &Ui, wide: f32) {
-    ui.data_mut(|d| d.insert_temp(footer_need_id(), wide));
+/// as what's in it, or as the row, when that's wider), and whether it takes two lines.
+fn needs(ui: &Ui, end: f32, start: f32) {
+    ui.data_mut(|d| d.insert_temp(footer_need_id(), Need { end, start }));
 }
 
 fn footer_need_id() -> egui::Id {
@@ -301,7 +345,7 @@ fn laid_out(ui: &mut Ui, id: egui::Id, role: egui::accesskit::Role, max: f32, fi
             // scroll.
             // (egui puts its space between two things there before the gap is added).
             let between = ui.spacing().item_spacing.y;
-            let room = (max - foot_was.map_or(0.0, |_| ROW_H + FOOTER_GAP)).max(100.0);
+            let room = (max - foot_was.map_or(0.0, |r| r.height() + FOOTER_GAP)).max(100.0);
             // Its scroll bar beside what scrolls, not over it (floating, it covered the edge of a
             // field or a framed part, as Add account's server settings).
             crate::theme::solid_scroll_bars(ui);
@@ -320,10 +364,11 @@ fn laid_out(ui: &mut Ui, id: egui::Id, role: egui::accesskit::Role, max: f32, fi
                 ui.add_space((FOOTER_GAP - between).max(0.0));
                 // As wide as what's in it (the part that scrolls can be wider than its content, and the
                 // buttons ended past the fields' edge); in a window of its own, as the window.
-                let row: f32 = ui.data(|d| d.get_temp(footer_need_id())).unwrap_or(0.0);
+                let row: Need = ui.data(|d| d.get_temp(footer_need_id())).unwrap_or_default();
                 let inner = scrolled.inner_rect.width();
-                let wide = if fill { inner } else { scrolled.content_size.x.max(row + 8.0).min(inner) };
-                ui.allocate_exact_size(vec2(wide, ROW_H), Sense::hover()).0
+                let wide = if fill { inner } else { scrolled.content_size.x.max(row.both() + 8.0).min(inner) };
+                let tall = if two_lines(row, wide) { TWO_ROWS_H } else { ROW_H };
+                ui.allocate_exact_size(vec2(wide, tall), Sense::hover()).0
             });
             if foot != foot_was {
                 ui.data_mut(|data| {

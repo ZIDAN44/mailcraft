@@ -220,6 +220,10 @@ pub struct AccountConfig {
     /// does, and so does sending, or opening a message not downloaded yet.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub check_by_hand: bool,
+    /// Its new messages, replies and forwards start asking for a read receipt (issue #418),
+    /// which each can still turn off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub read_receipt: bool,
     /// Calendars and contacts given by hand (issue #7), for a server MailCraft can't find from the
     /// address on its own, or one that wants a password of its own (an app password).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -281,6 +285,7 @@ impl AccountConfig {
             identities: _,
             details: _,
             org_signature: _,
+            read_receipt: _,
             // Where its folders are shown, and new ones made: the folders listed are the same.
             root_folder: _,
             email,

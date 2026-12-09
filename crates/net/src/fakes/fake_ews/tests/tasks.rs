@@ -106,3 +106,32 @@ fn without_a_tasks_folder_tasks_stay_here() {
     let sync = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
     assert!(sync.tasks.is_none());
 }
+
+/// #161: Outlook for Windows strikes a task through by PidLidTaskComplete, which Exchange sets
+/// when a task is completed and keeps when its status is set back: a task unticked here stayed
+/// ticked there. It's written with every change, as the status is: true done, false not.
+#[test]
+fn done_and_not_done_say_so_as_outlook_reads_it() {
+    let outlook = "<t:Task><t:ItemClass>IPM.Task</t:ItemClass><t:Subject>Send the grading notes</t:Subject>\
+        <t:PercentComplete>0</t:PercentComplete><t:Status>NotStarted</t:Status></t:Task>";
+    let (server, _) = server_with(&[("T1", outlook)]);
+    let c = connect(&server);
+    let complete = || {
+        let data = server.data.lock().unwrap();
+        let task = data.pim.iter().find(|p| p.id == "T1").expect("the task");
+        task.el
+            .children("ExtendedProperty")
+            .filter(|p| p.find("ExtendedFieldURI").and_then(|f| f.attr("PropertyId")) == Some("33052"))
+            .filter_map(|p| p.text_of("Value").map(str::to_string))
+            .last()
+    };
+    let read = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap().tasks.unwrap();
+    let mut task = read.into_iter().find(|t| t.href == "task:T1").unwrap();
+    for (done, at, said) in [(true, 1_792_000_100, "true"), (false, 1_792_000_200, "false")] {
+        task.task.set_done(done, day(2026, 11, 19));
+        task.dirty = true;
+        let sync = crate::ews_pim::sync(&c, &Pim { tasks: vec![task.clone()], ..Default::default() }, at).unwrap();
+        assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+        assert_eq!(complete().as_deref(), Some(said), "done: {done}");
+    }
+}

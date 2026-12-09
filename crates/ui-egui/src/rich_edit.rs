@@ -509,6 +509,9 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         // Tab indents; Escape stays the text's while people are suggested for a mention, to
         // put them away (it took the keyboard from the text).
         .event_filter(egui::EventFilter { tab: true, horizontal_arrows: true, vertical_arrows: true, escape: mentioning })
+        // Come to with Tab, its cursor at the text's start, as the window opening in it puts it:
+        // egui's put it at the end, under the signature or the quote (#436).
+        .cursor_at_end(false)
         .desired_width(f32::INFINITY)
         .min_size(vec2(ui.available_width(), height))
         .desired_rows(if ed.min_height.is_some() { 1 } else { 4 })

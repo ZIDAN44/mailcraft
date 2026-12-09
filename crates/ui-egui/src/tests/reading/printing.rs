@@ -233,8 +233,10 @@ fn calendar_people_and_tasks_print() {
     a.run("view.module", json!({"name": "calendar"}));
     let review = "review@sample.mailcraft";
     let at = a.session.find_event(review).map(|(_, e)| e.event.start).unwrap();
-    a.ui.dialog = crate::pim_dialogs::EventForm::open(&a.session, review, at).map(|f| crate::Dialog::Event(Box::new(f)));
+    a.ui.dialog = crate::pim_dialogs::EventForm::open(&a.session, None, review, at).map(|f| crate::Dialog::Event(Box::new(f)));
     if let Some(crate::Dialog::Event(f)) = a.ui.dialog.as_mut() {
+        // Its form, past the view it opens to (issue #429).
+        f.reading = false;
         f.summary = "Storyboard review, moved".into();
     }
     assert_eq!(printed(&mut a, &ctx, &["Print"]).as_deref(), Some("Storyboard review, moved"));

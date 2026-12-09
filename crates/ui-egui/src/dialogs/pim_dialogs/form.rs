@@ -100,40 +100,50 @@ pub(super) fn notes(ui: &mut Ui, t: &Tokens, text: &str, acts: &mut Vec<Action>)
     egui::Frame::new()
         .stroke(egui::Stroke::new(1.0, t.border))
         .corner_radius(crate::sizes::SURFACE_RADIUS)
-        .inner_margin(Margin::symmetric(10, 8))
+        // Its scroll bar against the box's edge (the margin's on the text's side).
+        .inner_margin(Margin { left: 10, right: 2, top: 8, bottom: 8 })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            egui::ScrollArea::vertical().id_salt("event-notes-read").max_height(NOTES_MAX_H).show(ui, |ui| {
-                ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
-                let mut blank = 0;
-                for line in mailcraft_engine::model::ical::note_lines(text) {
-                    // Runs of blank lines as one gap.
-                    if line.iter().all(|p| matches!(p, mailcraft_engine::model::ical::NotePart::Text(s) if s.trim().is_empty())) {
-                        blank += 1;
-                        if blank == 1 {
-                            ui.add_space(6.0);
-                        }
-                        continue;
-                    }
-                    blank = 0;
-                    ui.horizontal_wrapped(|ui| {
-                        for part in line {
-                            match part {
-                                mailcraft_engine::model::ical::NotePart::Text(s) => {
-                                    ui.label(RichText::new(s).color(t.text));
-                                }
-                                mailcraft_engine::model::ical::NotePart::Link { label, url } => {
-                                    let shown = if label == url { link_label(&url, 56) } else { label };
-                                    if ui.link(shown).on_hover_text(&url).clicked() {
-                                        acts.push(Action::OpenUrl(url));
-                                    }
-                                }
-                            }
-                        }
-                    });
-                }
-            });
+            // As wide as the box, its scroll bar at its edge: shrunk to the notes' longest line,
+            // the bar was drawn in the middle of the box (#427).
+            egui::ScrollArea::vertical()
+                .id_salt("event-notes-read")
+                .auto_shrink([false, true])
+                .max_height(NOTES_MAX_H)
+                .show(ui, |ui| note_lines(ui, t, text, acts));
         });
+}
+
+/// An event's notes' lines, their links to open (`notes`' and the read view's, issue #429).
+pub(super) fn note_lines(ui: &mut Ui, t: &Tokens, text: &str, acts: &mut Vec<Action>) {
+    ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
+    let mut blank = 0;
+    for line in mailcraft_engine::model::ical::note_lines(text) {
+        // Runs of blank lines as one gap.
+        if line.iter().all(|p| matches!(p, mailcraft_engine::model::ical::NotePart::Text(s) if s.trim().is_empty())) {
+            blank += 1;
+            if blank == 1 {
+                ui.add_space(6.0);
+            }
+            continue;
+        }
+        blank = 0;
+        ui.horizontal_wrapped(|ui| {
+            for part in line {
+                match part {
+                    mailcraft_engine::model::ical::NotePart::Text(s) => {
+                        ui.label(RichText::new(s).color(t.text));
+                    }
+                    mailcraft_engine::model::ical::NotePart::Link { label, url } => {
+                        let shown = if label == url { link_label(&url, 56) } else { label };
+                        if ui.link(shown).on_hover_text(&url).clicked() {
+                            acts.push(Action::OpenUrl(url));
+                        }
+                    }
+                }
+            }
+        });
+    }
 }
 
 /// A web address as a link shows it: without its scheme (`meet.example.org/abc`), cut to `max`

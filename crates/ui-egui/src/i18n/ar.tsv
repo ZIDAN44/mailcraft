@@ -1961,7 +1961,6 @@ count	occurrences	مرات
 	Your answer	إجابتك
 	{name} proposes a new time: {when}	يقترح {name} وقتًا جديدًا: {when}
 	Forward meeting	إعادة توجيه الاجتماع
-	Forward meeting…	إعادة توجيه الاجتماع…
 	Invitations in the Inbox	الدعوات في البريد الوارد
 	Invitations in the Inbox…	الدعوات في البريد الوارد…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	اجتماعات تنتظر إجابتك وليست في تقويمك بعد. ما تحدّده يُضاف دون إجابة.
@@ -2472,7 +2471,25 @@ count	occurrences	مرات
 	Smaller text	نص أصغر
 	Text at its own size	النص بحجمه الأصلي
 	“{name}” removed from Favorites	تمت إزالة "{name}" من المفضلة
+	Show week numbers	عرض أرقام الأسابيع
 	The calendar of {email} isn't synced	تقويم {email} غير متزامن
 	Show it here…	إظهاره هنا…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	باستخدام كلمة مرور التطبيقات، تسمح Google لتطبيقات البريد بقراءة البريد فقط، لا التقويم. عنوانه السري يعرضه هنا للقراءة فقط: في إعدادات تقويم Google على الويب، اختر تقويمك، ثم «دمج التقويم»، وانسخ العنوان السري بتنسيق iCal. كل من لديه هذا العنوان يمكنه قراءة التقويم.
 	Open Google Calendar's settings	فتح إعدادات تقويم Google
+	Meeting request	دعوة إلى اجتماع
+	Meeting cancelled	أُلغي الاجتماع
+	Meeting response	رد على اجتماع
+	When	الموعد
+	You accepted	قبلت
+	You accepted tentatively	قبلت مبدئياً
+	You declined	رفضت
+	You delegated it	فوّضته لغيرك
+	You haven't answered	لم تردّ بعد
+	Change response	تغيير الرد
+	View series	عرض السلسلة
+	Required	مطلوب
+	Optional	اختياري
+	Room	قاعة
+	Equipment	معدات
+	Read receipts	إيصالات القراءة
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	تطلب الرسائل الجديدة والردود وإعادة التوجيه من هذه الحسابات إيصال قراءة. يمكنك إيقافه لرسالة واحدة أثناء كتابتها.

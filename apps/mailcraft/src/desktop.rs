@@ -300,6 +300,9 @@ impl Services for Desktop {
     fn rtl_font(&mut self) -> Option<mailcraft_ui_egui::theme::RtlFont> {
         ui_font::rtl_font()
     }
+    fn emoji_font(&mut self) -> Option<egui::FontData> {
+        fonts::colour_emoji()
+    }
     fn keeps_running(&self) -> Option<mailcraft_ui_egui::KeptOnClose> {
         tray::offered()
     }

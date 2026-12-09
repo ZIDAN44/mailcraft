@@ -42,6 +42,26 @@ fn mails_options_say_what_they_do() {
     assert!(german.iter().any(|t| t == "1.000") && !german.iter().any(|t| t == "1,000"), "{german:?}");
 }
 
+/// Issue #418: Mail's Read receipts card turns an account's read receipts on, its switch named
+/// by the account's address under the card's words, and a new message from it then asks for one.
+#[test]
+fn an_account_asks_for_read_receipts_from_options() {
+    let (mut a, ctx) = options("options-receipts", crate::backstage::Section::Mail);
+    let texts = drawn_strings(&ctx, &mut a, TALL);
+    assert!(has(&texts, "Read receipts"), "{texts:?}");
+    let email = a.session.accounts[0].config.email.clone();
+    let switches: Vec<Named> =
+        named(&ctx, &mut a, TALL).into_iter().filter(|n| n.role == Role::CheckBox && n.label.as_deref() == Some(email.as_str())).collect();
+    assert_eq!(switches.len(), 1, "one switch for the account");
+    assert!(!switches[0].selected, "off until asked");
+    windows::layout::SIZE.with(|s| s.set(TALL));
+    click_named(&ctx, &mut a, &email);
+    windows::layout::SIZE.with(|s| s.set(egui::vec2(1280.0, 800.0)));
+    assert!(a.session.accounts[0].config.read_receipt, "turned on");
+    a.act(crate::Action::Run("mail.new", serde_json::json!({})));
+    assert!(a.session.compose.as_ref().is_some_and(|c| c.read_receipt), "a new message asks for one");
+}
+
 /// F4: the work week's days are joined toggles, each on or off (bare words, they were).
 #[test]
 fn work_days_are_toggles() {

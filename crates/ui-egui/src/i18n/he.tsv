@@ -1952,7 +1952,6 @@ count	occurrences	פעמים
 	Your answer	התשובה שלכם
 	{name} proposes a new time: {when}	{name} מציע/ה מועד חדש: {when}
 	Forward meeting	העברת הפגישה
-	Forward meeting…	העברת הפגישה…
 	Invitations in the Inbox	הזמנות בתיבת הדואר הנכנס
 	Invitations in the Inbox…	הזמנות בתיבת הדואר הנכנס…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	פגישות שמחכות לתשובתכם ועדיין אינן ביומן. אלה שתסמנו ייכנסו בלי תשובה.
@@ -2463,7 +2462,25 @@ count	occurrences	פעמים
 	Smaller text	טקסט קטן יותר
 	Text at its own size	טקסט בגודל הרגיל
 	“{name}” removed from Favorites	"{name}" הוסר ממועדפים
+	Show week numbers	הצג מספרי שבועות
 	The calendar of {email} isn't synced	היומן של {email} אינו מסונכרן
 	Show it here…	הצגה כאן…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	עם סיסמת אפליקציה, Google מאפשרת לאפליקציות דואר לקרוא דואר בלבד, לא את היומן. הכתובת הסודית שלו מציגה אותו כאן, לקריאה בלבד: בהגדרות של יומן Google באינטרנט בוחרים את היומן, אחר כך „שילוב היומן”, ומעתיקים את הכתובת הסודית בפורמט iCal. כל מי שיש לו הכתובת הזו יכול לקרוא את היומן.
 	Open Google Calendar's settings	פתיחת ההגדרות של יומן Google
+	Meeting request	הזמנה לפגישה
+	Meeting cancelled	הפגישה בוטלה
+	Meeting response	תשובה לפגישה
+	When	מתי
+	You accepted	אישרת
+	You accepted tentatively	אישרת באופן זמני
+	You declined	דחית
+	You delegated it	האצלת אותה
+	You haven't answered	עדיין לא השבת
+	Change response	שינוי התשובה
+	View series	הצגת הסדרה
+	Required	נדרש
+	Optional	רשות
+	Room	חדר
+	Equipment	ציוד
+	Read receipts	אישורי קריאה
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	הודעות חדשות, תשובות והעברות מחשבונות אלה מבקשות אישור קריאה. אפשר לבטל זאת להודעה אחת בזמן כתיבתה.

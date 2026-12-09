@@ -40,6 +40,49 @@ impl Session {
         Ok(answer)
     }
 
+    /// Whether the open message's attachment `index` is a message (`message/rfc822`, its
+    /// international kind `message/global`, or an `.eml` file), which MailCraft shows itself
+    /// ([`Session::open_attached_message`]).
+    pub fn is_attached_message(&self, index: usize) -> bool {
+        self.attachment_kind(index, &["message/rfc822", "message/global"], "eml")
+    }
+
+    /// Whether the open message's attachment `index` is an Outlook message file (`.msg`), which
+    /// MailCraft shows itself as it does one opened with it (issue #434): the network layer reads
+    /// it from a file (`file.open`).
+    pub fn is_attached_outlook_message(&self, index: usize) -> bool {
+        self.attachment_kind(index, &["application/vnd.ms-outlook"], "msg")
+    }
+
+    /// Whether the open message's attachment `index` is of one of these types, or its name has
+    /// this extension.
+    fn attachment_kind(&self, index: usize, types: &[&str], extension: &str) -> bool {
+        let a = self.reading.as_ref().and_then(|r| r.parsed.as_ref()).and_then(|p| p.attachments.iter().find(|a| a.index == index));
+        a.is_some_and(|a| {
+            types.iter().any(|t| a.mime.trim().eq_ignore_ascii_case(t))
+                || std::path::Path::new(&a.name).extension().is_some_and(|e| e.eq_ignore_ascii_case(extension))
+        })
+    }
+
+    /// The open message's attached message `index`, in a message window of its own as a message
+    /// file opened is (issue #434): opened in the system's mail app, its Reply and Forward were
+    /// that app's, from an account not set up there. Outlook opens one itself.
+    pub fn open_attached_message(&mut self, index: usize) -> CmdResult {
+        if !self.is_attached_message(index) {
+            return Err(CmdError::Params(format!("attachment {index} isn't a message")));
+        }
+        let name = self
+            .reading
+            .as_ref()
+            .and_then(|r| r.parsed.as_ref())
+            .and_then(|p| p.attachments.iter().find(|a| a.index == index))
+            .map(|a| a.name.clone())
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or_else(|| "message.eml".into());
+        let raw = self.attachment_bytes(index)?;
+        self.open_message_file(&name, &raw)
+    }
+
     /// The name of the file message `key` was opened from, when it's an opened file.
     pub fn opened_file_name(&self, key: &MessageKey) -> Option<&str> {
         self.opened_files.iter().find(|f| &f.key == key).map(|f| f.name.as_str())

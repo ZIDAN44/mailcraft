@@ -246,14 +246,18 @@ fn time_too_short_for_its_title_is_a_plain_block() {
     texts(&ctx, &mut a, vec![]);
     let drawn = texts(&ctx, &mut a, vec![]);
     assert!(!drawn.iter().any(|d| d.text.contains("Занят")), "a plain block");
-    // The others in whole words, with "…" when more is left (`Обучение…`, never `Обуч…`).
+    // The others in whole words, with "…" when more is left (`Обучение…`, never `Обуч…`), on
+    // as many lines as they need (issue #432).
     let her = row(&drawn, ANA);
-    let on_her_row: Vec<&Drawn> =
-        drawn.iter().filter(|d| d.seen() && (d.rect.center().y - her.center().y).abs() < 12.0 && !d.text.is_empty() && d.text != ANA).collect();
+    let on_her_row: Vec<&Drawn> = drawn
+        .iter()
+        .filter(|d| d.seen() && d.rect.min.x > her.max.x && (d.rect.min.y - her.min.y).abs() < 12.0 && !d.text.is_empty() && d.text != ANA)
+        .collect();
     assert_eq!(on_her_row.len(), 2, "{on_her_row:?}");
     for shown in on_her_row {
-        let words = shown.text.strip_suffix('…').unwrap_or(&shown.text);
-        assert!(titles.iter().any(|t| *t == shown.text || (t.starts_with(words) && t[words.len()..].starts_with(' '))), "{shown:?}");
+        let text = shown.text.replace('\n', " ");
+        let words = text.strip_suffix('…').unwrap_or(&text);
+        assert!(titles.iter().any(|t| *t == text || (t.starts_with(words) && t[words.len()..].starts_with(' '))), "{shown:?}");
         // All of it drawn: none of its letters left out for a "…" of the box's own.
         let font = crate::theme::regular(crate::sizes::CAPTION);
         let whole = ctx.fonts_mut(|f| f.layout_no_wrap(shown.text.clone(), font, egui::Color32::WHITE).size().x);
@@ -295,8 +299,8 @@ fn ones_own_meeting_shows_its_first_word_cut_short() {
 }
 
 /// Issue #383: two events that overlap share their row's height; one that overlaps nothing keeps
-/// all of it, its title drawn (one overlap made every event of the row half as tall, too low for
-/// a title).
+/// all of it, its title drawn (one overlap made every event of the row half as tall). Issue
+/// #432: the row is as tall as both their titles need, one over the other.
 #[test]
 fn only_events_that_overlap_share_their_rows_height() {
     let (mut a, ctx, _) = with_ana("schedule-lanes");
@@ -310,10 +314,10 @@ fn only_events_that_overlap_share_their_rows_height() {
     let own = row(&drawn, "Calendar");
     let alone = at(&drawn, "Colour");
     assert!((alone.center().y - own.center().y).abs() < 8.0, "on its row: {alone:?} {own:?}");
-    // Those that overlap: half as tall, too low for a title.
-    for shared in ["Grade", "Mix"] {
-        assert!(!drawn.iter().any(|d| d.text.starts_with(shared)), "{shared}: half the row");
-    }
+    // Those that overlap: each with its title, one over the other, in a row taller than one.
+    let (grade, mix) = (at(&drawn, "Grade"), at(&drawn, "Mix"));
+    assert!(grade.max.y <= mix.min.y + 1.0, "{grade:?} {mix:?}");
+    assert!(mix.max.y - own.min.y > 34.0, "a taller row: {own:?} {mix:?}");
 }
 
 /// Frames at the window's own size after the form was drawn bigger (`drawn_strings`): centred
@@ -706,4 +710,36 @@ fn all_together_shows_the_time_taken() {
         out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == busy && r.rect.contains(p)))
     };
     assert!(taken("08:00") && !taken("20:00"));
+}
+
+/// Issue #432: an event's title shows on as many lines as it needs (four at most), in a box as
+/// tall as that takes; the rows above keep their height, never lower than it was (a row of
+/// short titles, all together's, is as it was).
+#[test]
+fn a_rows_height_is_what_its_titles_need() {
+    let (mut a, ctx, drawn) = with_ana("schedule-tall-rows");
+    let top = |drawn: &[Drawn], name: &str| row(drawn, name).min.y;
+    let before = (top(&drawn, "All together"), top(&drawn, "Calendar"), top(&drawn, ANA));
+    assert!(before.0 < before.1 && before.1 < before.2, "{before:?}");
+    // Ana's day, a long meeting's title with it.
+    let account = a.session.accounts[0].config.id.clone();
+    let day = a.session.local_midnight(a.session.cal_days().0);
+    let title = "Quarterly planning review with the whole design team";
+    let busy = vec![
+        Busy { start: day + 8 * 3600, end: day + 9 * 3600, show_as: ShowAs::Busy, subject: "Budget".into(), ..Default::default() },
+        Busy { start: day + 10 * 3600, end: day + 12 * 3600, show_as: ShowAs::Busy, subject: title.into(), ..Default::default() },
+    ];
+    let answers = vec![FreeBusyAnswer { email: ANA.into(), busy, error: None, work: None }];
+    a.session.apply(NetEvent::FreeBusy { account, from: day - 86_400, to: day + 2 * 86_400, answers });
+    texts(&ctx, &mut a, vec![]);
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let shown = drawn.iter().find(|d| d.seen() && d.text.starts_with("Quarterly")).expect("its title");
+    assert!(shown.text.lines().count() >= 2, "on several lines: {shown:?}");
+    assert!(title.starts_with(shown.text.replace('\n', " ").trim_end_matches('…')), "in whole words: {shown:?}");
+    // Its box (what the title is drawn within) holds all its lines.
+    assert!(shown.clip.max.y >= shown.ink.max.y && shown.clip.min.y <= shown.ink.min.y, "{shown:?}");
+    let budget = at(&drawn, "Budget");
+    assert!((shown.rect.min.y - budget.min.y).abs() < 2.0, "on Ana's row, as her Budget: {shown:?} {budget:?}");
+    let after = (top(&drawn, "All together"), top(&drawn, "Calendar"), top(&drawn, ANA));
+    assert_eq!(after, before, "the rows above as they were");
 }

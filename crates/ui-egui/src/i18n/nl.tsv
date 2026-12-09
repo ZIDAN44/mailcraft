@@ -1952,7 +1952,6 @@ count	occurrences	keer
 	Your answer	Uw antwoord
 	{name} proposes a new time: {when}	{name} stelt een nieuwe tijd voor: {when}
 	Forward meeting	Vergadering doorsturen
-	Forward meeting…	Vergadering doorsturen…
 	Invitations in the Inbox	Uitnodigingen in het Postvak IN
 	Invitations in the Inbox…	Uitnodigingen in het Postvak IN…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Vergaderingen die op uw antwoord wachten en nog niet in uw agenda staan. Wat u aanvinkt, wordt onbeantwoord toegevoegd.
@@ -2463,7 +2462,25 @@ count	occurrences	keer
 	Smaller text	Kleinere tekst
 	Text at its own size	Tekst op normale grootte
 	“{name}” removed from Favorites	‘{name}’ uit Favorieten verwijderd
+	Show week numbers	Weeknummers tonen
 	The calendar of {email} isn't synced	De agenda van {email} wordt niet gesynchroniseerd
 	Show it here…	Hier weergeven…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Met een app-wachtwoord laat Google mailapps alleen e-mail lezen, niet de agenda. Via het geheime adres is die hier te zien, alleen-lezen: kies in de instellingen van Google Agenda op het web je agenda, dan ‘Agenda integreren’, en kopieer het geheime adres in iCal-indeling. Iedereen die dat adres heeft, kan de agenda lezen.
 	Open Google Calendar's settings	Instellingen van Google Agenda openen
+	Meeting request	Uitnodiging voor vergadering
+	Meeting cancelled	Vergadering geannuleerd
+	Meeting response	Antwoord op vergadering
+	When	Wanneer
+	You accepted	U hebt geaccepteerd
+	You accepted tentatively	U hebt voorlopig geaccepteerd
+	You declined	U hebt geweigerd
+	You delegated it	U hebt het gedelegeerd
+	You haven't answered	U hebt nog niet geantwoord
+	Change response	Antwoord wijzigen
+	View series	Reeks weergeven
+	Required	Vereist
+	Optional	Optioneel
+	Room	Ruimte
+	Equipment	Apparatuur
+	Read receipts	Leesbevestigingen
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Nieuwe berichten, antwoorden en doorgestuurde berichten van deze accounts vragen om een leesbevestiging. Je kunt dit per bericht uitzetten terwijl je het schrijft.
