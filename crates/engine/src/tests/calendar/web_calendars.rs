@@ -178,3 +178,47 @@ fn a_subscribed_calendar_survives_the_accounts_sync() {
     read(&mut s, &account, &id, HOLIDAYS, "");
     assert!(summaries(&s, &account, &id).is_empty(), "a late answer brings nothing back");
 }
+
+/// Another calendar server: a calendar subscribed to by its link isn't the old one's, and stays,
+/// its events too (it went from the list, still read every few hours).
+#[test]
+fn a_subscribed_calendar_stays_when_the_server_changes() {
+    let mut s = Session::open(Some(temp("web-calendar-server")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let id = s.run("account.add", &json!({"email": "zoe@posteo.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let web = subscribed_with_an_event(&mut s, &id);
+    s.run("account.dav", &json!({"account": id, "caldav": "https://dav.other.example/"})).unwrap();
+    let p = &s.pim[&id];
+    assert!(p.calendars.iter().any(|c| c.id == web) && p.events.iter().any(|e| e.calendar == web), "{:?}", p.calendars);
+}
+
+/// A calendar subscribed to in `account`, with one event read from it.
+fn subscribed_with_an_event(s: &mut Session, account: &str) -> String {
+    let r = s.run("calendar.subscribe", &json!({"account": account, "url": "https://holidays.example/de.ics"})).unwrap();
+    let web = r["calendar"].as_str().unwrap().to_string();
+    let event = mailcraft_model::ical::CalEvent { uid: "holiday".into(), start: NOW, end: NOW + 3600, ..Default::default() };
+    s.pim_mut(account).events.push(mailcraft_model::pim::StoredEvent { calendar: web.clone(), event, ..Default::default() });
+    web
+}
+
+/// Moved to Microsoft Graph, an account brings what's kept on this computer alone: its events,
+/// contacts, tasks, notes and subscribed calendars were thrown away with the old account.
+#[test]
+fn moving_to_graph_keeps_whats_on_this_computer() {
+    let store = temp("graph-keeps-calendar");
+    let mut s = Session::open(Some(store.clone()), mailcraft_model::dates::Clock::new(NOW, 0));
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "zoe@hotmail.com", "oauth": "microsoft"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.run("event.create", &json!({"account": id, "summary": "Dentist", "start": "2026-12-10T12:00"})).unwrap();
+    s.run("contact.create", &json!({"account": id, "name": "Ana"})).unwrap();
+    s.run("task.create", &json!({"account": id, "title": "Water"})).unwrap();
+    s.run("note.create", &json!({"account": id, "text": "Remember"})).unwrap();
+    let web = subscribed_with_an_event(&mut s, &id);
+    let new = s.run("account.useGraph", &json!({"account": id})).unwrap()["account"].as_str().unwrap().to_string();
+    // Kept in its file too, as the account's thread reads it.
+    drop(s);
+    let s = Session::open(Some(store), mailcraft_model::dates::Clock::new(NOW, 0));
+    let p = &s.pim[&new];
+    assert!(p.events.iter().any(|e| e.event.summary == "Dentist" && e.calendar == mailcraft_model::pim::LOCAL));
+    assert!(p.events.iter().any(|e| e.calendar == web) && p.calendars.iter().any(|c| c.id == web) && p.subscribed.len() == 1);
+    assert_eq!((p.cards.len(), p.tasks.len(), p.notes.len()), (1, 1, 1));
+}

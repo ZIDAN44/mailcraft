@@ -499,6 +499,9 @@ impl Session {
         // address it was written from (left to itself, it went to another account that sends).
         let written: Vec<(u64, String)> = self.all_composes().filter(|w| w.account == id).map(|w| (w.id, w.from.clone())).collect();
         let waiting = self.outbox_of(id);
+        // What's kept on this computer alone (events, contacts, tasks, notes, subscribed calendars).
+        let mut here = self.pim.get(id).cloned().unwrap_or_default();
+        here.leave_server();
         // Starting again from the server: its old file isn't kept beside the new one.
         self.drop_account(id, Leaves::Nothing)?;
         let config = AccountConfig {
@@ -516,6 +519,8 @@ impl Session {
             ..Default::default()
         };
         let new = self.add_account(config, None)?;
+        *self.pim_mut(&new) = here;
+        self.after_pim_change(&new, false);
         self.outbox_into(&new, waiting);
         for w in self.compose.iter_mut().chain(self.composes.iter_mut()) {
             if let Some((_, from)) = written.iter().find(|(wid, _)| *wid == w.id) {

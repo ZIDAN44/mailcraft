@@ -560,11 +560,13 @@ impl Pim {
     /// The calendar server changed (issue #7): what came from the old one goes, except what was
     /// changed here and not yet sent, which is kept in the calendar, contacts and tasks on this computer
     /// (it would otherwise be sent to the old server with the new one's password, or lost).
-    /// Where the homes are is looked for again.
+    /// Calendars subscribed to by their links aren't the server's: they stay. Where the homes are
+    /// is looked for again.
     pub fn leave_server(&mut self) {
         let mut kept_any = false;
+        let stays = |calendar: &str| calendar == LOCAL || calendar.starts_with(SHARED) || is_web_calendar(calendar);
         self.events.retain_mut(|e| {
-            if e.calendar == LOCAL || e.calendar.starts_with(SHARED) {
+            if stays(&e.calendar) {
                 return true;
             }
             if !e.dirty {
@@ -604,7 +606,7 @@ impl Pim {
         self.task_lists.clear();
         self.new_task_lists.clear();
         self.deleted.clear();
-        self.calendars.retain(|c| c.id == LOCAL || c.id.starts_with(SHARED));
+        self.calendars.retain(|c| stays(&c.id));
         self.books.retain(|b| b.id == LOCAL);
         if kept_any || self.calendars.is_empty() {
             if !self.calendars.iter().any(|c| c.id == LOCAL) {
