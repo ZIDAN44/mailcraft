@@ -90,6 +90,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - On Exchange (EWS), an invitation you answered leaves the Inbox as soon as Exchange has the answer, where it waited for every calendar to be read, a minute and more (#385).
 - A table written in Word keeps its columns, as Outlook shows it: a value Word writes in pieces (an identifier, a file's name) stays on one line where it went a piece to a line, and a table with centred headings in a help desk's notice scrolls sideways where it went one cell to a line (#389).
 - On Exchange (EWS), a task unticked in MailCraft is no longer shown done in Outlook for Windows: whether it's done goes with every change, as Outlook reads it (#161).
+- The Reminders window is laid out as MailCraft's dialogs are: its reminders, its buttons and the snooze time reach its right edge, where they ended short of it with a strip left empty, and its buttons are a dialog's size.
 
 ## 0.45.0 - 2026-12-05
 
