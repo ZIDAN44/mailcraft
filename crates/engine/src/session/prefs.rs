@@ -400,7 +400,8 @@ pub struct Prefs {
     /// The folder pane minimized to a narrow strip (View › Folder pane, or its ‹ button).
     pub folder_pane_minimized: bool,
     /// What's collapsed in the folder pane, kept from one start to the next as Outlook keeps it:
-    /// `favorites`, `account:<id>`, `folder:<account>/<path>`.
+    /// `favorites`, `account:<id>`, `folder:<account>/<path>`; and Calendar's calendar groups
+    /// folded to their heading (issue #435), [`Session::calendar_group_fold_key`].
     #[serde(default)]
     pub collapsed: BTreeSet<String>,
     /// The folder pane's order of mailboxes, moved by the user ([`Session::pane_sections`]):

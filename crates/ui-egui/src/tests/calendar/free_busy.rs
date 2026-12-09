@@ -241,3 +241,34 @@ fn colleagues_open_from_a_calendar_server_that_schedules() {
     let drawn = drawn_with(&ctx, &mut a, tall, vec![]);
     assert!(drawn.iter().any(|d| d.text == ANA && d.seen()), "listed: {:?}", drawn.iter().map(|d| d.text.as_str()).collect::<Vec<_>>());
 }
+
+/// Issue #435: a group's arrow folds it to its heading, its people's calendars staying shown,
+/// and unfolds it again.
+#[test]
+fn a_calendar_group_folds_to_its_heading() {
+    let (mut a, _) = app("calendar-group-fold");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.run("account.add", json!({"email": "zoe@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}));
+    let id = a.session.accounts.iter().find(|x| x.config.ews.is_some()).map(|x| x.config.id.clone()).expect("the Exchange account");
+    a.run("calendar.groupCreate", json!({"account": id, "name": "Design team", "members": "ana@contoso.example; ben@contoso.example"}));
+    for who in ["ana@contoso.example", "ben@contoso.example"] {
+        a.session.pim_mut(&id).calendars.push(CalendarInfo { id: shared_calendar_id(who), name: who.into(), read_only: true, ..Default::default() });
+    }
+    a.run("view.calendar", json!({}));
+    let listed = |a: &mut MailApp| -> usize {
+        let drawn = texts(&ctx, a);
+        assert!(drawn.iter().any(|d| d.text == "Design team" && d.seen()), "its heading");
+        drawn.iter().filter(|d| d.text.ends_with("@contoso.example") && d.text != "zoe@contoso.example" && d.seen()).count()
+    };
+    for _ in 0..2 {
+        texts(&ctx, &mut a);
+    }
+    assert_eq!(listed(&mut a), 2);
+    click_named(&ctx, &mut a, "Design team: Collapse");
+    assert!(a.session.calendar_group_folded(&id, "Design team"));
+    assert_eq!(listed(&mut a), 0, "folded");
+    assert!(a.session.calendar_shown(&id, &shared_calendar_id("ana@contoso.example")), "still shown");
+    click_named(&ctx, &mut a, "Design team: Expand");
+    assert_eq!(listed(&mut a), 2, "unfolded");
+}

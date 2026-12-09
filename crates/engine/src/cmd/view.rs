@@ -99,7 +99,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("view.collapse", "Collapse or expand in the folder pane", "Folder pane", |s, v| {
             let key = p::req_str(v, "key")?.trim();
             if key.is_empty() || key.len() > 600 {
-                return Err(CmdError::Params("`key` names what to collapse: favorites, account:<id> or folder:<account>/<path>".into()));
+                return Err(CmdError::Params(
+                    "`key` names what to collapse: favorites, account:<id>, folder:<account>/<path> or calgroup:<account>/<group>".into(),
+                ));
             }
             let collapse = p::bool(v, "collapsed").unwrap_or(!s.prefs.collapsed.contains(key));
             if collapse {
@@ -114,7 +116,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(json!({"key": key, "collapsed": collapse}))
         })
-        .params(r#"{"key": string (favorites, account:<id> or folder:<account>/<path>), "collapsed"?: bool (default: the other way)}"#),
+        .params(
+            r#"{"key": string (favorites, account:<id>, folder:<account>/<path> or calgroup:<account>/<group, lower case>), "collapsed"?: bool (default: the other way)}"#,
+        ),
         CommandSpec::new("view.focused", "Focused Inbox", "View › Messages", |s, v| {
             s.prefs.focused_inbox = p::bool(v, "on").unwrap_or(!s.prefs.focused_inbox);
             s.focus_other = false;

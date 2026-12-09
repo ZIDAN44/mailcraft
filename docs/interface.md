@@ -142,7 +142,8 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   on its one line.
 - A long list of names folds to a line: as many as fit and "+N more", which unfolds it, and
   "Show fewer" at its end, which folds it again (a conversation, a message's To and Cc, a
-  recipient box).
+  recipient box). A group of rows folds by an arrow at its heading's start, kept from one start
+  to the next where the user would miss it (the folder pane's, Calendar's groups).
 - Side panes are 12 points in from the window's edge.
 - In Arabic and Hebrew the window reads from the right: what starts a row at the left starts it
   at the right (`bidi::Mirror`, `bidi::row_from_start`), joined buttons and the calendar's days

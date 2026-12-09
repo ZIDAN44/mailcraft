@@ -27,6 +27,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - A web address written out in a message (`https://…`, `www.…`), with no link around it, opens with a click, in plain and formatted mail, and a mail address (`zoe@example.org`) starts a message to it. So does a link in a line with Arabic or Hebrew in it, which showed as a link and did nothing.
 - **All Inboxes** and **All Sent** can each be taken off Favorites: right-click one and choose **Remove from Favorites**. A right-click on the **Favorites** heading brings it back (#408). What leaves Favorites, a folder too, is named in a notice with **Undo**.
 - Meeting mail is marked in the message list with a calendar, as in Outlook: an invitation, a cancellation or a guest's answer, each said by name to a screen reader (#424).
+- In Calendar's side pane, a calendar group folds to its heading with the arrow beside it, its calendars shown or hidden as they were, and stays folded from one start to the next (#435).
 
 ### Changed
 

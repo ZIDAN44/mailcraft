@@ -228,6 +228,7 @@ impl Session {
             return Err(CmdError::Params(format!("no calendar group `{}`", name.trim())));
         };
         let gone = p.groups.remove(i);
+        let folded = Session::calendar_group_fold_key(&account, &gone.name);
         let closing: Vec<String> = gone.members.into_iter().filter(|e| !p.groups.iter().any(|g| g.members.contains(e))).collect();
         for e in &closing {
             let id = shared_calendar_id(e);
@@ -235,6 +236,8 @@ impl Session {
             p.calendars.retain(|c| c.id != id);
             p.events.retain(|ev| ev.calendar != id);
         }
+        // A group made again by that name starts unfolded.
+        self.prefs.collapsed.remove(&folded);
         self.after_pim_change(&account, false);
         Ok(serde_json::json!({"deleted": gone.name, "closed": closing}))
     }
@@ -258,6 +261,17 @@ impl Session {
         }
         self.pim_revision = self.pim_revision.wrapping_add(1);
         Ok(serde_json::json!({"group": name.trim(), "shown": shown}))
+    }
+
+    /// What `view.collapse` folds a calendar group in Calendar's side pane by, as the folder
+    /// pane's folders are, kept from one start to the next (issue #435): its name in any case.
+    pub fn calendar_group_fold_key(account: &str, name: &str) -> String {
+        format!("calgroup:{account}/{}", name.trim().to_lowercase())
+    }
+
+    /// Whether a calendar group is folded to its heading in Calendar's side pane.
+    pub fn calendar_group_folded(&self, account: &str, name: &str) -> bool {
+        self.prefs.collapsed.contains(&Session::calendar_group_fold_key(account, name))
     }
 
     /// The calendar groups of an account, and whether each is shown (every calendar of it ticked).
