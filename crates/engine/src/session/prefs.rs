@@ -171,6 +171,9 @@ pub struct Prefs {
     pub schedule_work_hours: bool,
     /// Months shown one under another in the calendar's side pane (1 to 6).
     pub calendar_months: u8,
+    /// ISO week numbers beside the calendar's weeks.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub calendar_week_numbers: bool,
     /// The days and hours worked (issue #185): the work week shows those days, and the day and
     /// week views shade the hours outside.
     pub work_time: mailcraft_model::pim::work_hours::WorkPeriod,
@@ -551,6 +554,7 @@ impl Default for Prefs {
             calendars_side_by_side: false,
             schedule_work_hours: false,
             calendar_months: 1,
+            calendar_week_numbers: false,
             work_time: mailcraft_model::pim::work_hours::WorkPeriod::default(),
             free_time_minutes: 30,
             address_book: "all".into(),

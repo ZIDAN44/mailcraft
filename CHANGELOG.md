@@ -16,8 +16,8 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Added
 
-- The calendar's Month view and date navigator show ISO week numbers, in a gutter beside each
-  Monday-starting week.
+- **Show week numbers** in **File › Options › Calendar** adds ISO week numbers to the calendar's
+  Month view and date navigators, in a gutter beside each Monday-starting week. Off at first.
 - **Expand/collapse defaults**, in the message list's **By Date ⏷** menu: each time a folder opens, its groups are as you last left them (as before), all expanded or all collapsed, as in Outlook.
 - **Save as Search Folder…** on the Search tab keeps the search on now as a Search Folder, to open again with a click from the folder pane; the dialog opens with the search in it, to name or change (#398).
 - **Edit subject**, in a message's ⋯ menu or with the pencil beside the subject in its own window, gives a message you received a subject of your own, to keep your mail in order, as Outlook lets you; **Enter** keeps it, **Esc** leaves it, and **Undo** puts the old one back. The server has it too: Exchange changes it in place, and an IMAP or JMAP server gets a copy with it in the message's place, read, flagged and dated as the message was (tried on Dovecot, Stalwart and grommunio). Microsoft 365 is asked to change it in place, which from 31 December 2026 needs an administrator to allow it; where it isn't allowed, MailCraft says so (not yet tried on a Microsoft 365 account). An encrypted message's subject changes too, and one whose subject was hidden inside shows the one you gave it (#392).

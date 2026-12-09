@@ -162,6 +162,14 @@ fn month_views_show_iso_week_numbers() {
     frame(&ctx, &mut a, vec![]);
     a.run("view.module", json!({"name": "calendar"}));
     a.run("calendar.view", json!({"mode": "month"}));
+    // Off by default, as before: the week has no extra gutter until the user asks.
+    for _ in 0..2 {
+        let _ = drawn_with(&ctx, &mut a, egui::vec2(1280.0, 800.0), vec![]);
+    }
+    let off = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 800.0));
+    assert!(!off.iter().any(|text| text.as_str() == "40"), "week numbers start hidden: {off:?}");
+
+    a.run("calendar.weekNumbers", json!({"on": true}));
     for _ in 0..3 {
         let _ = drawn_with(&ctx, &mut a, egui::vec2(1280.0, 800.0), vec![]);
     }
@@ -172,6 +180,13 @@ fn month_views_show_iso_week_numbers() {
         let shown = texts.iter().filter(|text| text.as_str() == week.to_string()).count();
         assert_eq!(shown, 2, "week {week} in the navigator and Month view: {texts:?}");
     }
+
+    a.run("calendar.weekNumbers", json!({"on": false}));
+    for _ in 0..2 {
+        let _ = drawn_with(&ctx, &mut a, egui::vec2(1280.0, 800.0), vec![]);
+    }
+    let hidden = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 800.0));
+    assert!(!hidden.iter().any(|text| text.as_str() == "40"), "week numbers hide again");
 }
 
 /// Issue #215: a month after its day takes the form a language gives it there, Russian's and

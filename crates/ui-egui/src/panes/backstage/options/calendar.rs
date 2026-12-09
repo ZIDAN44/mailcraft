@@ -53,6 +53,8 @@ pub(super) fn calendar(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
                 }
             });
         });
+        let w = Switch { label: tl!("Show week numbers"), about: None, on: s.prefs.calendar_week_numbers, cmd: "calendar.weekNumbers" };
+        switch_row(s, ui, t, false, w, acts);
         // Issue #299.
         let w = Switch {
             label: tl!("Reminders over other apps' windows"),

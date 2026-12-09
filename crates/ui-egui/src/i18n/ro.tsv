@@ -2466,6 +2466,7 @@ count	occurrences	apariții
 	Smaller text	Text mai mic
 	Text at its own size	Text la dimensiunea normală
 	“{name}” removed from Favorites	Eliminat din Favorite: „{name}”
+	Show week numbers	Afișează numerele săptămânilor
 	The calendar of {email} isn't synced	Calendarul {email} nu este sincronizat
 	Show it here…	Afișează-l aici…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Cu o parolă de aplicație, Google lasă aplicațiile de e-mail să citească doar e-mailurile, nu și calendarul. Adresa lui secretă îl arată aici, doar pentru citire: în setările Google Calendar de pe web, alege calendarul tău, apoi „Integrează calendarul”, și copiază adresa secretă în format iCal. Oricine are acea adresă poate citi calendarul.
