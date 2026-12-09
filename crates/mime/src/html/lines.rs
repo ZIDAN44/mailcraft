@@ -6,7 +6,7 @@ use super::*;
 impl Span {
     /// Whether `other` is formatted as this is: everything but the text the same (each field
     /// named, so that one added is compared too).
-    fn same_format(&self, other: &Span) -> bool {
+    pub(super) fn same_format(&self, other: &Span) -> bool {
         let Span { text: _, bold, italic, strike, code, link, image, heading, color, background, image_size, size, font, rise } = self;
         *bold == other.bold
             && *italic == other.italic

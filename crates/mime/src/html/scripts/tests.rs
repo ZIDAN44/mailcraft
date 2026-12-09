@@ -123,3 +123,20 @@ fn a_mark_is_no_size_past_what_is_written() {
     assert_eq!((marked_size('\u{F00FF}'), marked_size('\u{F0001}')), (Some(96), Some(9)));
     assert_eq!((marked_size(SIZE_END), marked_size('a')), (None, None));
 }
+
+/// #389: Word writes a value in a `<span>` of its size for each run, side by side with no space
+/// between (an identifier `{0ABCDEF0-12A3-...}` in pieces of letters and digits). Each piece's size
+/// is marked, and each came out a span of its own, which the reading pane wrapped on its own: the
+/// identifier went a piece to a line in its cell. Formatted alike, they're one span, its size kept;
+/// a piece formatted otherwise (bold) stays a span of its own.
+#[test]
+fn runs_of_one_size_side_by_side_are_one_span() {
+    let piece = |t: &str| format!(r#"<span style="font-size:9pt; color:black">{t}</span>"#);
+    let id: String = ["{0", "ABCDEF", "0-12", "A", "3-4", "B", "56-7", "C", "89}"].iter().map(|t| piece(t)).collect();
+    let html = format!(r#"<table width="600"><tr><td><p class="MsoNormal">{id}<b>{}</b></p></td><td>x</td></tr></table>"#, piece("bold"));
+    let b = crate::layout::html_layout(&html);
+    let crate::layout::Block::Table(t) = &b[0] else { panic!("{b:?}") };
+    let crate::layout::Block::Text(lines) = &t.rows[0][0].blocks[0] else { panic!("{b:?}") };
+    let spans: Vec<(&str, Option<u16>, bool)> = lines[0].iter().map(|s| (s.text.as_str(), s.size, s.bold)).collect();
+    assert_eq!(spans, [("{0ABCDEF0-12A3-4B56-7C89}", Some(12), false), ("bold", Some(12), true)], "{b:?}");
+}

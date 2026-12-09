@@ -88,6 +88,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - A table pasted from Excel into a message (its headings at the bottom of their cells, a column or the whole table given less room than its words need) keeps its columns side by side in a wide reading pane, where each of its cells went on a line of its own (#389).
 - On Exchange (EWS), an appointment made in Outlook on the web or on a phone comes with the next look for changes (every 30 seconds), and only the calendar is read for it: a change noticed there read every calendar, colleagues' too, and every address book, a minute and more each time, one pass after another. **Send / Receive** while the calendars are being read reads the calendar again too (#388).
 - On Exchange (EWS), an invitation you answered leaves the Inbox as soon as Exchange has the answer, where it waited for every calendar to be read, a minute and more (#385).
+- A table written in Word keeps its columns, as Outlook shows it: a value Word writes in pieces (an identifier, a file's name) stays on one line where it went a piece to a line, and a table with centred headings in a help desk's notice scrolls sideways where it went one cell to a line (#389).
 
 ## 0.45.0 - 2026-12-05
 

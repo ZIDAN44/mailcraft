@@ -750,3 +750,45 @@ fn what_is_kept_is_measured_again_in_other_fonts() {
     assert_eq!(columns, look(&fresh).2, "the table measured again");
     assert_ne!(columns, first.2);
 }
+
+/// #389, the help desk's third notice: Word's table (897 pixels, its own width in points), its
+/// headings centred, in the notice's 600-pixel column. A centred paragraph is a cell of its own in
+/// the layout, so the table wasn't taken for one of values, and in the column it went one cell to
+/// a line. Its words centred are words: where the column is narrower than they need, it's drawn as
+/// wide as they need, scrolled sideways.
+#[test]
+fn a_word_table_with_centred_headings_in_a_notice_keeps_its_columns() {
+    let cell = |w: u32, text: &str| {
+        format!(
+            r#"<td width="{w}" nowrap valign="top" style="border:solid windowtext 1pt;background:silver"><p class="MsoNormal" align="center" style="text-align:center"><b><span style="font-size:10pt">{text}</span></b></p></td>"#
+        )
+    };
+    let value = |w: u32, text: &str| {
+        format!(r#"<td width="{w}" nowrap valign="top"><p class="MsoNormal"><span style="font-size:10pt">{text}</span></p></td>"#)
+    };
+    let notice = format!(
+        r#"<table width="600" align="center"><tr><td style="padding:25px 65px 10px">
+        <p>Requests on the release:</p>
+        <table class="MsoNormalTable" border="0" cellspacing="0" cellpadding="0" width="897" style="width:672.95pt;border-collapse:collapse">
+        <tr>{}{}{}{}</tr><tr>{}{}{}{}</tr></table>
+        </td></tr></table>"#,
+        cell(137, "Key"),
+        cell(411, "Summary"),
+        cell(153, "Assignee/Reporter"),
+        cell(137, "Status"),
+        value(137, "REQ-4815"),
+        value(411, "Move the nightly export to the new storage and keep a week of copies"),
+        value(153, "Zoe Park (4815162)"),
+        value(137, "In review")
+    );
+    let blocks = html_layout(&notice);
+    let t = all_tables(&blocks).into_iter().find(|t| t.rows.len() == 2 && t.rows[0].len() == 4).unwrap_or_else(|| panic!("Word's table: {blocks:?}"));
+    assert!(matches!(t.rows[0][0].blocks.first(), Some(Block::Table(_))), "a centred heading is a cell of its own: {:?}", t.rows[0][0]);
+    let m = with_ui(|ui| measured(ui, &key(), t));
+    let least = m.whole.map(|f| f.min).expect("measured");
+    // A column narrower than its words need (the notice's, in a narrower pane).
+    let room = least - 40.0;
+    let columns = column_widths(&t.rows);
+    assert!(t.rows.iter().any(|row| cell_widths(row, &columns, &m.columns, room, 0.0).1), "too narrow: its rows would stack");
+    assert_eq!(sideways(t, m.whole, room, true), Some(least), "drawn as wide as its words, scrolled");
+}
