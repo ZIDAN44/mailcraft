@@ -40,6 +40,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - The Slovak translation reviewed by a native speaker (#410): the strings added since 0.41 use the same words as the rest (*konto*, *údajový súbor*, *hostia*), read right for any number, and no longer assume a gender.
 - In the folder pane, the row or heading you right-click stays highlighted while its menu is open, so it's plain what the menu is for.
 - In the dark theme, a message's pale boxes and highlights (a form's bands, a green or yellow notice) are a dark shade of their own colour, and its light grey parts a dark grey, where pale ones glared and white text on them couldn't be read. Strong colours stay as sent, and black text is as clear as the rest (#419).
+- The To-Do Bar's **Appointments** lists your own calendars whatever is ticked in Calendar, as Outlook's does: unticking your Calendar there to look at colleagues' emptied it (#433).
 
 ### Fixed
 

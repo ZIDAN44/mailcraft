@@ -260,14 +260,20 @@ impl Session {
         out
     }
 
-    /// The To-Do Bar's appointments overlapping `[from, to)`, by start: the shown calendars' as
-    /// [`Session::agenda`] has them, of the user's own calendars only (issue #205). A colleague's
-    /// calendar opened here, or listed with the user's as someone else's, and their free/busy
-    /// time stay in the Calendar: a colleague's holiday was listed under Today as if it were the
-    /// user's own. Outlook's bar shows the user's calendar too.
+    /// The To-Do Bar's appointments overlapping `[from, to)`, by start, as [`Session::agenda`]
+    /// has them, of the user's own calendars only (issue #205). A colleague's calendar opened
+    /// here, or listed with the user's as someone else's, and their free/busy time stay in the
+    /// Calendar: a colleague's holiday was listed under Today as if it were the user's own.
+    ///
+    /// The accounts' own calendars whether they're ticked in the Calendar or not, as Outlook's
+    /// bar shows them (issue #433): one unticked there to look at colleagues' alone emptied the
+    /// bar. A calendar subscribed to by its link (holidays) as it's ticked: one hidden for its
+    /// noise stays hidden.
     pub fn todo_appointments(&self, from: i64, to: i64) -> Vec<AgendaItem> {
         let mut out = self.agenda_where(from, to, |account, cal| {
-            !cal.foreign && mailcraft_model::pim::shared_calendar_owner(&cal.id).is_none() && self.calendar_shown(account, &cal.id)
+            !cal.foreign
+                && mailcraft_model::pim::shared_calendar_owner(&cal.id).is_none()
+                && (!mailcraft_model::pim::is_web_calendar(&cal.id) || self.calendar_shown(account, &cal.id))
         });
         out.sort_by(|a, b| (b.all_day, a.start, &a.summary).cmp(&(a.all_day, b.start, &b.summary)));
         out
