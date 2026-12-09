@@ -6,6 +6,7 @@ use super::*;
 
 mod bar;
 mod column;
+pub(super) use bar::form_bar;
 
 /// Wide enough for the guests in a column at the details' side; narrower, they go under them.
 const SIDE_BY_SIDE: f32 = 640.0;

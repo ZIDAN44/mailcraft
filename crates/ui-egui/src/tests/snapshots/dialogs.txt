@@ -2197,38 +2197,38 @@ Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
 Inbox | 2
-New event
 All | Unread | Flagged | Has files | Sam Okafor | <sam@studio.example>
 SO | Wed Oct 14 11:48
 To: | Zoe Park | ; | Riley Moreno
-Today | Add a title
+New event
+Today
+Busy | 15 minutes | Private
 riley@studio.example (sample) | SO
-Starts | 2026-10-14 | Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam | 13:00 | All day
+Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
 Inbox | 2
-Ends | 2026-10-14 | 14:00
+Add a title
 Zoe Park
 ZP
 Storyboard review on Thursday
+When | – | 2026-10-14 | 13:00 | 14:00 | All day
 Repeat | Never
-+ Add reminder
-Reminder | 15 minutes
 PS
 Junk Email | 1
-Show as | Busy | Private
-Yesterday
 Location | Add a place
+Yesterday
+Categories | Categorize
 Ana Lima
 AL
 Sound mix, version 3
-Categories | Categorize
+Invite | Add guests | Invite…
 Search Folders
-Last week | Invite | Add guests | Invite…
-CG
+Last week
 Calendar | Calendar · riley@studio.example
+CG
 Notes
 JW
-Two weeks ago
 Print | Save | Cancel
+Two weeks ago
 SO
 
 ## 68 Task

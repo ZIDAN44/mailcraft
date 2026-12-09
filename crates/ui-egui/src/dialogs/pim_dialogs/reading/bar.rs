@@ -58,16 +58,42 @@ fn delete(ui: &mut Ui, t: &Tokens, f: &EventForm, uid: &str, acts: &mut Vec<Acti
     });
 }
 
-/// Show as, the reminder and Private: the user's own, changed at once (no new version for the
-/// guests: `same_for_guests`), here and in the form.
+/// Show as, the reminder and Private: the user's own, changed at once, with no new version for
+/// the guests (`same_for_guests`; a guest's copy keeps its organizer's). Private on the user's
+/// own meeting is its guests' to know: in its form alone, where Save tells them.
 fn own(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
+    for (key, value) in choices(ui, t, f, false) {
+        change(f, acts, key, value);
+    }
+}
+
+/// The form's toolbar (issue #429): Show as, the reminder and Private, saved with the rest; Show
+/// time only beside Private once it's on, and Add reminder in the reminder's list where the
+/// calendar keeps more than one.
+pub(in super::super) fn form_bar(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
+    crate::widgets::fitted_toolbar(ui, egui::Id::unique(("event-form-bar", ui.ctx().viewport_id())), |ui| {
+        crate::bidi::horizontal(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            choices(ui, t, f, true);
+        });
+    });
+    ui.add_space(crate::sizes::GAP_S);
+}
+
+/// Show as, the reminder and Private as toolbar buttons, `f` changed as they're chosen: what
+/// changed, as the commands' keys and values. `form`: the form's, with its more ([`form_bar`]).
+fn choices(ui: &mut Ui, t: &Tokens, f: &mut EventForm, form: bool) -> Vec<(&'static str, Value)> {
+    let mut changed = Vec::new();
     // Its words translated already: shown as they are.
     let shown = show_as_label(f.show_as).to_string();
-    let r = widgets::menu_tool_button(ui, Icon::Availability, &shown, t, true);
+    let r = widgets::menu_tool_button(ui, Icon::Availability, &shown, t, true).on_hover_text(tl!("Show as"));
+    said_as(ui, &r, "Show as", &shown);
     let mut show_as = f.show_as;
     crate::menus::drop_down(&r).show(|ui| {
         for s in ShowAs::ALL {
-            if ui.add(egui::Button::selectable(show_as == s, show_as_label(s))).clicked() {
+            let label = RichText::new(show_as_label(s));
+            let label = if s == ShowAs::OutOfOffice { label.color(crate::panes::calendar::AWAY) } else { label };
+            if ui.add(egui::Button::selectable(show_as == s, label)).clicked() {
                 show_as = s;
                 ui.close();
             }
@@ -75,21 +101,39 @@ fn own(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
     });
     if show_as != f.show_as {
         f.show_as = show_as;
-        change(f, acts, "showAs", json!(show_as.code()));
+        changed.push(("showAs", json!(show_as.code())));
     }
     let label = reminder_label(f.reminder);
-    let r = widgets::menu_tool_button(ui, Icon::Bell, &label, t, true);
+    let r = widgets::menu_tool_button(ui, Icon::Bell, &label, t, true).on_hover_text(tl!("Reminder"));
+    said_as(ui, &r, "Reminder", &label);
     let mut reminder = f.reminder;
+    // One set elsewhere (another app, a server) stays offered as it is.
+    let mut offered: Vec<Option<i64>> = std::iter::once(None).chain(REMINDER_CHOICES.iter().map(|m| Some(*m))).collect();
+    if !offered.contains(&f.reminder) {
+        offered.push(f.reminder);
+    }
+    let another = if form { reminders::another(f) } else { None };
+    let mut add = false;
     crate::menus::drop_down(&r).show(|ui| {
         egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-            for c in std::iter::once(None).chain(REMINDER_CHOICES.iter().map(|m| Some(*m))) {
+            for c in offered.iter().copied() {
                 if ui.add(egui::Button::selectable(reminder == c, reminder_label(c))).clicked() {
                     reminder = c;
                     ui.close();
                 }
             }
         });
+        if another.is_some() {
+            ui.separator();
+            if ui.button(tl!("Add reminder")).clicked() {
+                add = true;
+                ui.close();
+            }
+        }
     });
+    if let (true, Some(m)) = (add, another) {
+        f.more_reminders.push(m);
+    }
     if reminder != f.reminder {
         f.reminder = reminder;
         // None is none at all: the calendar's others went with it, as the button says.
@@ -97,13 +141,29 @@ fn own(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
             f.more_reminders.clear();
         }
         let all: Vec<i64> = f.reminder.into_iter().chain(f.more_reminders.iter().copied()).collect();
-        change(f, acts, "reminders", json!(all));
+        changed.push(("reminders", json!(all)));
     }
     let private = f.privacy != Privacy::Public;
-    if widgets::tool_toggle(ui, Icon::Lock, "Private", t, private).clicked() {
+    let tells = !form && !f.is_guest() && !f.attendees.is_empty();
+    if !tells && widgets::tool_toggle(ui, Icon::Lock, "Private", t, private).clicked() {
         f.privacy = if private { Privacy::Public } else { Privacy::Private };
-        change(f, acts, "privacy", json!(f.privacy.code()));
+        changed.push(("privacy", json!(f.privacy.code())));
     }
+    // "Show time only" (SOGo's and Thunderbird's third choice): the form's, once it's private.
+    if form && f.privacy != Privacy::Public {
+        let time_only = f.privacy == Privacy::Confidential;
+        if widgets::tool_toggle(ui, Icon::Clock, "Show time only", t, time_only).clicked() {
+            f.privacy = if time_only { Privacy::Private } else { Privacy::Confidential };
+        }
+    }
+    changed
+}
+
+/// A toolbar button showing its choice (`Busy`, `15 minutes`) named for a screen reader by what
+/// it's the choice of too: "Reminder: 15 minutes".
+fn said_as(ui: &Ui, r: &egui::Response, what: &str, shown: &str) {
+    let said = format!("{}: {shown}", tl!(what));
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &said));
 }
 
 /// What's changed at once, as `key`: saved as it's chosen, to this occurrence alone when it was

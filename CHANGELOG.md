@@ -49,6 +49,8 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - The To-Do Bar's **Appointments** lists your own calendars whatever is ticked in Calendar, as Outlook's does: unticking your Calendar there to look at colleagues' emptied it (#433).
 - The form of a meeting someone else organised offers only what's yours to change: your answer (which can be changed once given), the reminder, **Show as**, **Private**, the categories and your notes. Its title, time, repeat and place are shown as they are, no longer as fields whose changes stayed in your copy alone (#429).
 - A meeting someone else organised opens to read, as in Outlook: its title, one line with when it is (**View series** for one occurrence), your answer with **Change response**, the place and the notes; its guests in a column at the right, the organizer first, then by their answers, each **Required** or **Optional** (under the details in a narrow window); and a toolbar for **Delete**, **Show as**, the reminder, **Private** (which change at once), **Reply**, **Forward** and ⋯ for the rest. **Edit**, or a double-click on the details, opens its form. An event's window first opens wider, for the guests beside the details (#429).
+- Your own meeting opens to read too, its toolbar's **Reply all** writing to its guests, and so does an event in a calendar you can't change; **Edit** opens the form. An appointment without guests opens to its form, as before (#429).
+- The event form is shorter: its date and both times are on one line (the end's day joins them once it ends on another day), and **Show as**, the reminder and **Private** are on a toolbar over the title, with **Add reminder** in the reminder's list (#429).
 
 ### Fixed
 

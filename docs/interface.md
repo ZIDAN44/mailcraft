@@ -86,6 +86,12 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   in a one-line toolbar (`fitted_toolbar`, ⋯ for the rest), Close and Edit at the foot; Edit or a
   double-click on the details opens the form (`pim_dialogs/reading.rs`). What's the user's alone
   there (Show as, the reminder, Private, their answer) changes at once, as a setting does.
+  The user's own meeting and what can't be changed open so too; an appointment without guests
+  opens to its form, which shows it all.
+- A form's choices that aren't what it's about (an event's Show as, reminder, Private) are on a
+  toolbar over it, saved with it, not rows of fields; a toolbar button showing its choice is named
+  by what it's the choice of ("Reminder: 15 minutes"). A span of time is one line: the date, both
+  times and All day, the end's day joining them only when it's another.
 - A field's label is over it (`label_over`), never only a placeholder; fields fill the width they
   have, short ones (a port, a year) are as wide as what they hold. An error goes under its field
   (`field_error`), as a sentence that says what to do.

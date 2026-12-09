@@ -135,7 +135,7 @@ fn none_is_no_reminder_and_a_colleagues_copy_isnt_answered() {
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);
     }
-    click_named(&ctx, &mut a, "1 hour");
+    click_named(&ctx, &mut a, "Reminder: 1 hour");
     for _ in 0..2 {
         frame(&ctx, &mut a, vec![]);
     }
@@ -154,6 +154,115 @@ fn none_is_no_reminder_and_a_colleagues_copy_isnt_answered() {
     assert!(!said.iter().any(|n| matches!(n.name(), Some("Change response" | "Respond"))), "not to answer there");
 }
 
+/// A meeting of the user's own with `guests`, or an appointment without, opened.
+fn own_event(test: &str, guests: &str) -> (MailApp, egui::Context) {
+    let (mut a, _) = app(&format!("event-read-{test}"));
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.session.prefs.animations = false;
+    let made =
+        a.session.run("event.create", &json!({"summary": "Grading", "start": "2026-10-20T10:00", "end": "2026-10-20T11:00", "attendees": guests}));
+    let uid = made.ok().and_then(|r| r["uid"].as_str().map(str::to_string)).expect("made");
+    let start = a.session.find_event(&uid).map(|(_, e)| e.event.start).expect("kept");
+    a.ui.dialog = Dialog::open_event(&a.session, &uid, start);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    (a, ctx)
+}
+
+/// #429: the user's own meeting opens to read too, its toolbar's Reply all to its guests and no
+/// answer of the user's to change; Edit opens its whole form. An appointment without guests
+/// opens to its form, as it did (it's opened to be changed, and the form shows it all).
+#[test]
+fn ones_own_meeting_opens_to_read_an_appointment_to_its_form() {
+    let (mut a, ctx) = own_event("own-meeting", "Zoe Park <zoe@studio.example>");
+    assert!(matches!(&a.ui.dialog, Some(Dialog::Event(f)) if f.reading), "opened to read");
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    let said = named(&ctx, &mut a, size);
+    find(&said, "Reply all");
+    find(&said, "Zoe Park, Required");
+    assert!(!said.iter().any(|n| n.name() == Some("Change response")), "no answer of the user's own");
+    click_named(&ctx, &mut a, "Edit");
+    frame(&ctx, &mut a, vec![]);
+    assert!(matches!(&a.ui.dialog, Some(Dialog::Event(f)) if !f.reading && !f.is_guest()), "its whole form");
+    let (mut a, _) = own_event("appointment", "");
+    assert!(matches!(&a.ui.dialog, Some(Dialog::Event(f)) if !f.reading), "an appointment to its form");
+    // A colleague's, without guests, in their calendar shared to change: an appointment too.
+    let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("opened") };
+    let (uid, at) = (f.uid.clone().expect("its uid"), f.occurrence.expect("its time"));
+    for e in a.session.pim_mut("sample").events.iter_mut().filter(|e| e.event.uid == uid) {
+        e.event.organizer = Some(mailcraft_engine::model::ical::Attendee { email: "zoe@studio.example".into(), ..Default::default() });
+    }
+    a.ui.dialog = Dialog::open_event(&a.session, &uid, at);
+    assert!(matches!(&a.ui.dialog, Some(Dialog::Event(f)) if !f.reading && !f.is_guest()), "a colleague's appointment to its form");
+}
+
+/// #429: the form is shorter: its date and both times on one line (the end's day joining them
+/// once it ends on another), and Show as, the reminder and Private on a toolbar over its title,
+/// saved with it (they were three rows of fields).
+#[test]
+fn the_forms_times_are_one_line_and_its_choices_a_toolbar() {
+    let (mut a, _) = app("event-form-short");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.session.prefs.animations = false;
+    a.ui.dialog = Some(Dialog::new_event(&a.session, None));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("the form") };
+    let (date, start, end) = (f.date.clone(), f.start.clone(), f.end.clone());
+    let texts = drawn_text(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    let at = |w: &str| texts.iter().rev().find(|d| d.text == w).map(|d| d.rect).unwrap_or_else(|| panic!("no {w:?}"));
+    let line = at(&date).center().y;
+    for w in [start.as_str(), end.as_str(), "When", "All day"] {
+        assert!((at(w).center().y - line).abs() < 6.0, "{w} on the date's line");
+    }
+    assert_eq!(texts.iter().filter(|d| d.text == date).count(), 1, "the end's day not shown: it's the same");
+    assert!(!texts.iter().any(|d| d.text == "Ends" || d.text == "Starts"), "one row");
+    let said = named(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    let title = at("Add a title");
+    for w in ["Show as: Busy", "Reminder: 15 minutes", "Private"] {
+        let n = find(&said, w);
+        assert_eq!(n.role, Role::Button, "{w}");
+        assert!(n.rect.is_some_and(|r| r.bottom() <= title.top()), "{w} over the title");
+    }
+    // Ending the next day: the end's day joins the line.
+    if let Some(Dialog::Event(f)) = a.ui.dialog.as_mut() {
+        f.end_date = crate::pim_dialogs::pattern_day(&f.date).map(|d| mailcraft_engine::model::dates::day_string(d + 1)).expect("a day");
+    }
+    let texts = drawn_text(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("the form") };
+    let next = texts.iter().rev().find(|d| d.text == f.end_date).map(|d| d.rect).expect("the end's day");
+    // On the line, or where it goes on under it in a dialog's width.
+    assert!(next.center().y > line - 6.0 && next.center().y < line + 46.0, "on the line, or the next: {next:?} {line}");
+}
+
+/// #429: the user's own meeting changes at once only what its guests don't hear of (Show as,
+/// the reminder): Private, theirs to know, is in its form, where Save tells them (a click here
+/// mailed every guest an update).
+#[test]
+fn ones_own_meetings_view_mails_no_one() {
+    let (mut a, ctx) = own_event("own-quiet", "Zoe Park <zoe@studio.example>");
+    let uid = match &a.ui.dialog {
+        Some(Dialog::Event(f)) => f.uid.clone().expect("its uid"),
+        _ => panic!("opened"),
+    };
+    let version = a.session.find_event(&uid).map(|(_, e)| e.event.sequence).expect("kept");
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    let said = named(&ctx, &mut a, size);
+    assert!(!said.iter().any(|n| n.name() == Some("Private")), "Private in its form alone");
+    click_named(&ctx, &mut a, "Show as: Busy");
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    click_named(&ctx, &mut a, "Free");
+    let e = a.session.find_event(&uid).map(|(_, e)| e.event.clone()).expect("kept");
+    assert_eq!(mailcraft_engine::model::ical::show_as(&e), mailcraft_engine::model::ical::ShowAs::Free);
+    assert_eq!(e.sequence, version, "no new version: no update mailed");
+}
+
 /// #429: the view by keys alone: Tab goes through its toolbar, Change response and its buttons,
 /// each named (the double-click's place over the details took a stop of its own, with no name);
 /// Enter opens the form, as its main button, Edit; Esc closes it.
@@ -170,7 +279,7 @@ fn the_view_by_keys() {
         stops.push(name.unwrap_or_default());
     }
     assert!(stops.iter().all(|s| !s.is_empty()), "each stop named: {stops:?}");
-    for want in ["Delete", "Busy", "Private", "Reply", "Forward", "More actions", "Change response", "Close", "Edit"] {
+    for want in ["Delete", "Show as: Busy", "Private", "Reply", "Forward", "More actions", "Change response", "Close", "Edit"] {
         assert!(stops.iter().any(|s| s == want), "{want} in {stops:?}");
     }
     let (mut a, ctx) = zoes_meeting("enter");
@@ -181,6 +290,32 @@ fn the_view_by_keys() {
     frame(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)]);
     frame(&ctx, &mut a, vec![]);
     assert!(a.ui.dialog.is_none(), "Esc: closed");
+}
+
+/// #429: a meeting the user organizes from another of their addresses (an alias of the account)
+/// is theirs as one from its own: its guests to change, Delete asking how they're told, Reply
+/// all to the guests and not to that address, and it moves when dragged. The alias counted for
+/// the guest rule, not the others: the guests couldn't be changed and Delete told no one.
+#[test]
+fn a_meeting_organised_from_an_alias_is_the_users_own() {
+    let (mut a, ctx) = own_event("alias", "Zoe Park <zoe@studio.example>");
+    let alias = "desk@studio.example";
+    for acc in a.session.accounts.iter_mut() {
+        acc.config.identities.push(mailcraft_engine::model::Identity { email: alias.into(), ..Default::default() });
+    }
+    let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("opened") };
+    let (uid, at) = (f.uid.clone().expect("its uid"), f.occurrence.expect("its time"));
+    for e in a.session.pim.values_mut().flat_map(|p| p.events.iter_mut()).filter(|e| e.event.uid == uid) {
+        e.event.organizer = Some(mailcraft_engine::model::ical::Attendee { email: "Desk@Studio.example".into(), ..Default::default() });
+        e.event.attendees.push(mailcraft_engine::model::ical::Attendee { email: alias.into(), partstat: "ACCEPTED".into(), ..Default::default() });
+    }
+    assert!(a.session.why_not_movable(&uid).is_none(), "{:?}", a.session.why_not_movable(&uid));
+    a.ui.dialog = Dialog::open_event(&a.session, &uid, at);
+    let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("opened") };
+    assert!(f.reading && !f.is_guest() && f.can_invite && f.asks_cancel, "{:?}", (f.reading, f.is_guest(), f.can_invite, f.asks_cancel));
+    click_named(&ctx, &mut a, "Reply all");
+    let to = a.session.compose.as_ref().map(|c| c.to.clone()).unwrap_or_default();
+    assert!(to.contains("zoe@studio.example") && !to.contains(alias), "{to}");
 }
 
 /// #429: the user's answer is this account's: another account of theirs invited too, not

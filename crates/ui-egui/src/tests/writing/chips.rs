@@ -417,6 +417,10 @@ fn a_reopened_meetings_last_guest_is_a_chip() {
     assert!(made.is_ok(), "{made:?}");
     let e = a.session.agenda(NOW, NOW + 60 * 86_400).into_iter().find(|i| i.summary == "Stand-up").expect("made");
     a.ui.dialog = Dialog::open_event(&a.session, &e.uid, e.occurrence);
+    // Its form, past the view a meeting opens to (issue #429).
+    if let Some(Dialog::Event(f)) = a.ui.dialog.as_mut() {
+        f.reading = false;
+    }
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);
     }

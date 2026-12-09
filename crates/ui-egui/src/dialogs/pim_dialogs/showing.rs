@@ -1,57 +1,13 @@
-//! The event form's Show as and Private (issue #32): how the event shows its time to those
-//! planning around it, and whether others see what it is. Outlook's Private is the lock; "Show
-//! time only" is the third choice SOGo and Thunderbird have (`CLASS:CONFIDENTIAL`). And the
-//! calendar it's in, picked for a new one, or moved to for one of a CalDAV account (issue #279).
+//! The calendars an event can be in: picked for a new one, or moved to for one of a CalDAV
+//! account (issue #279). (Its Show as and Private are on the form's toolbar, `reading/bar.rs`.)
 
 use crate::menus::Choices as _;
-use egui::{RichText, Ui, vec2};
+use egui::{Ui, vec2};
 use mailcraft_engine::Session;
-use mailcraft_engine::model::ical::{Privacy, ShowAs};
 
-use super::{CHOICE_W, EventForm, FIELD_H, form_row};
+use super::{EventForm, FIELD_H, form_row};
 use crate::icons::Icon;
-use crate::panes::calendar::{AWAY, show_as_label};
 use crate::theme::Tokens;
-
-/// Show as, in Outlook's order, and the lock beside it.
-pub(super) fn show_as_row(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
-    form_row(ui, t, true, Some(Icon::Availability), "Show as", |ui| {
-        ui.allocate_ui_with_layout(vec2(CHOICE_W, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
-            let r = egui::ComboBox::from_id_salt("event-show-as")
-                .width(CHOICE_W - 6.0)
-                .selected_text(show_as_label(f.show_as))
-                .show_choices(ui, |ui| {
-                    for s in ShowAs::ALL {
-                        let label = RichText::new(show_as_label(s));
-                        ui.selectable_value(&mut f.show_as, s, if s == ShowAs::OutOfOffice { label.color(AWAY) } else { label });
-                    }
-                })
-                .response
-                .accessible_name(tl!("Show as"));
-            crate::drop_down::keys(ui, &r, &mut f.show_as, &ShowAs::ALL);
-        });
-        ui.add_space(6.0);
-        // Wrapped under it when a language's words don't fit beside it.
-        ui.allocate_ui_with_layout(
-            vec2(ui.available_width(), FIELD_H),
-            crate::bidi::row_from_start(egui::Align::Center).with_main_wrap(true),
-            |ui| {
-                // A checkbox, which says it's a choice (a lock and the word, it was, with
-                // nothing showing it could be clicked).
-                let mut private = f.privacy != Privacy::Public;
-                if ui.checkbox(&mut private, tl!("Private")).changed() {
-                    f.privacy = if private { Privacy::Private } else { Privacy::Public };
-                }
-                if f.privacy != Privacy::Public {
-                    let mut time_only = f.privacy == Privacy::Confidential;
-                    if ui.checkbox(&mut time_only, tl!("Show time only")).changed() {
-                        f.privacy = if time_only { Privacy::Confidential } else { Privacy::Private };
-                    }
-                }
-            },
-        );
-    });
-}
 
 pub(super) fn writable_calendars(s: &Session) -> Vec<(String, String, String)> {
     let mut out = Vec::new();

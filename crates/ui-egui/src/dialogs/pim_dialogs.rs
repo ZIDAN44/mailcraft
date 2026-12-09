@@ -382,9 +382,12 @@ impl EventForm {
             join: s.join_link(e),
             meeting: MeetingState::new(s, Some(e)),
             read_only,
-            // Someone else's meeting opens to read (issue #429); someone else's appointment, with
-            // no guests, in a calendar shared to change, to its form.
-            reading: guest,
+            // A meeting opens to read (issue #429): someone else's, or the user's own with guests;
+            // so does one that can't be changed. An appointment of the user's own opens to its
+            // form, as Outlook's does: it's mostly opened to be changed, and the form shows it all.
+            // (Someone else's appointment, with no guests, in a calendar shared to change, is an
+            // appointment: its form.)
+            reading: read_only || guest || e.attendees.iter().any(|a| !mine.contains(&a.email.to_ascii_lowercase())),
             categories: e.categories.clone(),
             all_categories: all_categories(s, &e.categories),
             error: None,
@@ -546,6 +549,8 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
     }
     ui.set_width(crate::dialogs::form_width(ui, crate::sizes::DIALOG_L));
     form_header(ui, t, Ok(Icon::Calendar), if f.uid.is_some() { "Event" } else { "New event" });
+    // What's needed less in a toolbar over it (issue #429): Show as, the reminder, Private.
+    ui.add_enabled_ui(!f.read_only, |ui| reading::form_bar(ui, t, f));
     // An online meeting (Teams, Zoom…): Join, as Outlook has it, read-only calendar or not.
     if let Some(url) = f.join.clone() {
         if ui.add(egui::Button::new(RichText::new(tl!("Join meeting")).color(t.on_accent).strong()).fill(t.accent)).on_hover_text(&url).clicked() {
@@ -561,9 +566,7 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
         } else {
             when_rows(ui, t, f);
         }
-        reminder_row(ui, t, f);
         reminders::more_rows(ui, t, f);
-        showing::show_as_row(ui, t, f);
         if !guest {
             guests::location_row(ui, s, t, f, acts);
             online_meeting::row(ui, f, t, acts);
@@ -584,60 +587,44 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
     event_rest(ui, s, t, f, acts)
 }
 
-/// The form's title, its start and end, and how it repeats.
+/// The form's title, when it is on one line (issue #429: its date, both times and All day, the
+/// end's day too when it ends on another; an all-day one's first and last days), and how it
+/// repeats.
 fn when_rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
     title_field(ui, &mut f.summary);
     let start_before = typed_moment(&f.date, &f.start, f.all_day);
-    // All day on the row it changes first (it sat at the end of Ends).
-    form_row(ui, t, true, Some(Icon::Clock), "Starts", |ui| {
-        date_pick::date_field(ui, t, "event-start", &mut f.date, f.dates, None);
-        if !f.all_day {
-            time_field(ui, &mut f.start, 9, f.hours12);
-        }
-        ui.add_space(6.0);
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+    // Its end's day once it ends on another, or doesn't end after it starts (an end typed
+    // before the start: its day is what's wrong, or what's meant).
+    let end_day = match (start_before, typed_moment(&f.end_date, &f.end, f.all_day)) {
+        _ if f.all_day => true,
+        (Some(s), Some(e)) => f.end_date.trim() != f.date.trim() || e <= s,
+        _ => f.end_date.trim() != f.date.trim(),
+    };
+    form_row(ui, t, true, Some(Icon::Clock), "When", |ui| {
+        let layout = crate::bidi::row_from_start(egui::Align::Center).with_main_wrap(true);
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), layout, |ui| {
+            date_pick::date_field(ui, t, "event-start", &mut f.date, f.dates, None);
+            if !f.all_day {
+                time_field(ui, &mut f.start, 9, f.hours12);
+            }
+            ui.label(RichText::new("–").color(t.dim));
+            if !f.all_day {
+                time_field(ui, &mut f.end, 10, f.hours12);
+            }
+            if end_day {
+                date_pick::date_field(ui, t, "event-end", &mut f.end_date, f.dates, None);
+            }
+            ui.add_space(6.0);
             ui.checkbox(&mut f.all_day, tl!("All day"));
         });
     });
     end_follows_start(f, start_before);
-    form_row(ui, t, true, None, "Ends", |ui| {
-        date_pick::date_field(ui, t, "event-end", &mut f.end_date, f.dates, None);
-        if !f.all_day {
-            time_field(ui, &mut f.end, 10, f.hours12);
-        }
-    });
     // One occurrence on its own has no repeat of its own (issue #241).
     if !f.this_occurrence {
         repeat_row(ui, t, "event-repeat", &mut f.repeat);
         pattern::follow_choice(f);
         pattern::rows(ui, t, f);
     }
-}
-
-/// The reminder's row: its list, and Add reminder after it.
-fn reminder_row(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
-    form_row(ui, t, true, Some(Icon::Bell), "Reminder", |ui| {
-        ui.allocate_ui_with_layout(vec2(CHOICE_W, FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
-            let mut choices: Vec<Option<i64>> = std::iter::once(None).chain(REMINDER_CHOICES.iter().map(|m| Some(*m))).collect();
-            // One set elsewhere (another app, a server) stays offered as it is.
-            if !choices.contains(&f.reminder) {
-                choices.push(f.reminder);
-            }
-            let r = egui::ComboBox::from_id_salt("event-reminder")
-                .width(CHOICE_W - 6.0)
-                .selected_text(reminder_label(f.reminder))
-                .show_choices(ui, |ui| {
-                    for c in choices.iter().copied() {
-                        ui.selectable_value(&mut f.reminder, c, reminder_label(c));
-                    }
-                })
-                .response
-                .accessible_name(tl!("Reminder"));
-            crate::drop_down::keys(ui, &r, &mut f.reminder, &choices);
-        });
-        // Another, right after the box (a link on a row of its own broke the rows' rhythm).
-        reminders::add_button(ui, t, f);
-    });
 }
 
 /// The form under its fields: the guests by their answers, the notes, the answer, what else can

@@ -163,7 +163,8 @@ fn a_guests_form_changes_only_what_is_theirs() {
     assert!(boxes.iter().all(|b| [tl!("Notes"), notes.as_str()].contains(b)), "only the notes to type in: {boxes:?}");
     assert!(named.iter().any(|n| n.name() == Some(&*summary) && n.role == egui::accesskit::Role::Label), "the title read");
     for kept in ["Reminder", "Show as", "Private", "You accepted"] {
-        assert!(named.iter().any(|n| n.name() == Some(tl!(kept))), "{kept}: {:?}", named.iter().filter_map(Named::name).collect::<Vec<_>>());
+        let there = named.iter().any(|n| n.name().is_some_and(|x| x.starts_with(tl!(kept))));
+        assert!(there, "{kept}: {:?}", named.iter().filter_map(Named::name).collect::<Vec<_>>());
     }
     assert!(named.iter().any(|n| n.name() == Some("Screening room")), "the place read");
 }
