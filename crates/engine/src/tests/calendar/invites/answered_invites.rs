@@ -370,3 +370,33 @@ fn an_answer_the_server_has_moves_its_invitation_though_a_field_was_refused() {
     synced(&mut s, "TENTATIVE");
     assert!(has(&mut s, "Trash", "REQUEST 1") && !has(&mut s, "INBOX", "REQUEST 1"));
 }
+
+/// Issue #385, still a minute late in 0.45: Exchange's answer is told as soon as it's sent, in a
+/// sync that read nothing yet (what was sent alone): the invitation goes then, as in Outlook. It
+/// waited for the whole pass of the calendars.
+#[test]
+fn an_answer_told_as_sent_moves_its_invitation_at_once() {
+    let mut s = sample_session("answered-told-as-sent");
+    let master = weekly_series(&mut s);
+    let uid = master.uid.clone();
+    let update = CalEvent { sequence: 2, attendees: vec![me("NEEDS-ACTION")], ..master.clone() };
+    deliver(&mut s, 1, ANA, "REQUEST", &[update], NOW);
+    s.run("invite.respond", &json!({"answer": "accept"})).unwrap();
+    assert!(has(&mut s, "INBOX", "REQUEST 1"), "not sent yet");
+    let pushed_events: Vec<StoredEvent> =
+        parts(&s, &uid).into_iter().map(|e| StoredEvent { dirty: false, etag: "\"2\"".into(), ..e.clone() }).collect();
+    let before: Vec<(Option<i64>, String)> = parts(&s, &uid).iter().map(|e| (e.event.recurrence_id, e.calendar.clone())).collect();
+    let sent = DavSync {
+        sent_only: true,
+        pushed_events,
+        caldav_home: Some("ews".into()),
+        carddav_home: Some("ews".into()),
+        checked: NOW,
+        ..Default::default()
+    };
+    s.apply(Event::DavSynced { account: "sample".into(), sync: Box::new(sent) });
+    assert!(has(&mut s, "Trash", "REQUEST 1") && !has(&mut s, "INBOX", "REQUEST 1"));
+    let after: Vec<(Option<i64>, String)> = parts(&s, &uid).iter().map(|e| (e.event.recurrence_id, e.calendar.clone())).collect();
+    assert_eq!(after, before, "the calendar as it was: nothing read in it");
+    assert!(parts(&s, &uid).iter().all(|e| !e.dirty), "stored");
+}

@@ -512,6 +512,10 @@ pub struct DavSync {
     /// taken in, everything else left as it is.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub people_only: bool,
+    /// Only what was sent to the server, told as soon as it's stored (issue #385): an answered
+    /// invitation leaves the Inbox then. Nothing was read in it; the pass that sent it follows.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sent_only: bool,
     /// Addresses opened as someone's calendar that are distribution groups' (issue #320), with
     /// their people: their calendars are opened instead.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

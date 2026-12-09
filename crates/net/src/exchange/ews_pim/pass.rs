@@ -34,13 +34,25 @@ pub struct Pass {
     read: Vec<PimFolder>,
     /// Those read already, to read again before the next step ([`Pass::again`]).
     again: Vec<PimFolder>,
+    /// Whether what was sent has been told ([`Pass::sent`]).
+    told: bool,
 }
 
 impl Pass {
     /// A pass at `now` (the time it says the calendars were checked).
     pub fn new(now: i64) -> Pass {
         let out = DavSync { caldav_home: Some("ews".into()), carddav_home: Some("ews".into()), checked: now, ..Default::default() };
-        Pass { out, calendars: Vec::new(), books: Vec::new(), step: Step::Push, alone: Vec::new(), only: None, read: Vec::new(), again: Vec::new() }
+        Pass {
+            out,
+            calendars: Vec::new(),
+            books: Vec::new(),
+            step: Step::Push,
+            alone: Vec::new(),
+            only: None,
+            read: Vec::new(),
+            again: Vec::new(),
+            told: false,
+        }
     }
 
     /// A pass that sends what changed here and reads only `folders` of the mailbox's own (issue
@@ -72,6 +84,33 @@ impl Pass {
             }
         }
         left
+    }
+
+    /// What this pass sent to the server, once it's sent, and once (issue #385): the engine takes
+    /// it then, not at the end of the pass, a minute and more on, so an answered invitation
+    /// leaves the Inbox as soon as Exchange has the answer, as in Outlook. A change the server
+    /// refused isn't in it: whether its answer was given is read back with the pass.
+    pub fn sent(&mut self) -> Option<DavSync> {
+        if self.told || matches!(self.step, Step::Push) {
+            return None;
+        }
+        self.told = true;
+        let out = &self.out;
+        let refused = |uid: &str| out.refused.iter().any(|r| r == uid);
+        let pushed_events: Vec<StoredEvent> = out.pushed_events.iter().filter(|e| !refused(&e.event.uid)).cloned().collect();
+        if pushed_events.is_empty() && out.pushed_cards.is_empty() && out.deleted.is_empty() {
+            return None;
+        }
+        Some(DavSync {
+            caldav_home: out.caldav_home.clone(),
+            carddav_home: out.carddav_home.clone(),
+            checked: out.checked,
+            pushed_events,
+            pushed_cards: out.pushed_cards.clone(),
+            deleted: out.deleted.clone(),
+            sent_only: true,
+            ..Default::default()
+        })
     }
 
     /// Read `f` again, in place of what this pass read of it before.

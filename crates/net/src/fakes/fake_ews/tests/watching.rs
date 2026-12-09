@@ -421,6 +421,27 @@ fn an_appointment_made_elsewhere_reads_the_calendar_alone() {
     assert!(sync.synced_books.is_empty(), "nor the contacts");
 }
 
+/// Issue #385: an answer (or any change made here) is told as soon as Exchange has it, before the
+/// pass goes on to read the calendars: an accepted invitation left the Inbox only once the whole
+/// pass was done, a minute and more after.
+#[test]
+fn a_change_made_here_is_told_before_the_calendars_are_read() {
+    use mailcraft_model::ical::CalEvent;
+    use mailcraft_model::pim::{LOCAL, StoredEvent};
+    let mut m = mailbox("watch-told-sent", &["ana@contoso.example"], |d| d.pim_slow = Some(Duration::from_millis(300)));
+    until(&m.pool, "the calendars read", |e| matches!(e, Event::DavSynced { .. }));
+    let mut pim: Pim = m.store.load_account_doc("watch-told-sent", PIM_DOC).unwrap();
+    let event = CalEvent { uid: "made-here".into(), summary: "Made here".into(), start: 1_795_000_000, end: 1_795_003_600, ..Default::default() };
+    pim.events.push(StoredEvent { calendar: LOCAL.into(), event, dirty: true, ..Default::default() });
+    m.store.save_account_doc("watch-told-sent", PIM_DOC, &pim).unwrap();
+    m.pool.submit(Job::SyncDav { account: "watch-told-sent".into() });
+    let seen = until(&m.pool, "the whole pass", |e| matches!(e, Event::DavSynced { sync, .. } if sync.calendars.is_some()));
+    let told: Vec<&mailcraft_model::pim::DavSync> =
+        seen.iter().filter_map(|e| if let Event::DavSynced { sync, .. } = e { Some(sync.as_ref()) } else { None }).collect();
+    assert_eq!(told.len(), 2, "what was sent, then the pass: {told:?}");
+    assert!(told[0].sent_only && told[0].calendars.is_none() && told[0].pushed_events.iter().any(|e| e.event.uid == "made-here"), "{:?}", told[0]);
+}
+
 /// Issue #388: Send / Receive while the calendars are being read reads the calendar again, in
 /// that pass, when it was read already: an appointment made elsewhere came only with the next
 /// pass, and Send / Receive didn't bring it sooner. Here the server never says it changed.

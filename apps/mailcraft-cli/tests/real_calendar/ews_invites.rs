@@ -95,6 +95,15 @@ fn real_ews_invitation_is_in_the_calendar_once() {
     guest.s.run("list.open", &json!({"key": key.to_id()})).unwrap();
     guest.pump(60, "the invitation read", |s, _| s.reading.as_ref().is_some_and(|r| r.parsed.is_some()));
     guest.s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    // Issue #385, 0.46: out of the Inbox as soon as the server has the answer, before the pass
+    // that gave it reads the calendars (it waited for all of it).
+    let mut read = false;
+    let inbox = |s: &mut mailcraft_engine::Session| s.folder_state(&gid, "INBOX").messages.iter().any(|m| m.subject.contains(&summary));
+    guest.pump(120, "the invitation out of the Inbox", |s, e| {
+        read |= matches!(e, mailcraft_engine::model::Event::DavSynced { sync, .. } if !sync.sent_only);
+        !inbox(s)
+    });
+    assert!(!read, "out of the Inbox before the calendars were read");
     guest.sync_dav(&gid);
     guest.settle(3);
     guest.sync_dav(&gid);

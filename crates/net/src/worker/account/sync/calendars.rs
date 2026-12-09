@@ -71,6 +71,10 @@ impl Worker {
             match step {
                 Ok(Some(done)) => break Ok(done),
                 Ok(None) => {
+                    // What it sent, told at once (issue #385).
+                    if let Some(sent) = pass.sent() {
+                        self.sink.emit(Event::DavSynced { account: self.id(), sync: Box::new(sent) });
+                    }
                     self.between_pim_steps(rx);
                     // Changes noticed meanwhile: read by this pass where it can (issue #388).
                     let changed = std::mem::take(&mut self.pim_changed);

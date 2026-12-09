@@ -559,3 +559,32 @@ fn a_change_noticed_during_a_pass_is_read_by_it() {
     while pass.step(&c, &pim).unwrap().is_none() {}
     assert_eq!(pass.again(&[PimFolder::Calendar]), [PimFolder::Calendar]);
 }
+
+/// Issue #385: what a pass sent (an answer to an invitation, an appointment made here) is told
+/// as soon as it's sent, before the calendars are read: an accepted invitation left the Inbox
+/// only once the whole pass was done, a minute and more after the answer. Once, and only what
+/// was sent.
+#[test]
+fn what_a_pass_sent_is_told_before_it_reads() {
+    use mailcraft_model::ical::CalEvent;
+    use mailcraft_model::pim::{LOCAL, StoredEvent};
+    let (d, _, _) = mailbox();
+    let server = serve(d);
+    let c = client(&server);
+    let mut pim = Pim::default();
+    let event = CalEvent { uid: "made-here".into(), summary: "Made here".into(), start: 1_792_000_000, end: 1_792_003_600, ..Default::default() };
+    pim.events.push(StoredEvent { calendar: LOCAL.into(), event, dirty: true, ..Default::default() });
+    let mut pass = crate::ews_pim::Pass::new(1_792_000_000);
+    assert!(pass.sent().is_none(), "nothing sent yet");
+    assert!(pass.step(&c, &pim).unwrap().is_none());
+    let sent = pass.sent().expect("told once sent");
+    assert_eq!(sent.pushed_events.iter().map(|e| e.event.uid.as_str()).collect::<Vec<_>>(), ["made-here"]);
+    assert!(sent.sent_only && sent.calendars.is_none() && sent.synced_calendars.is_empty() && sent.events.is_empty(), "nothing read in it");
+    assert!(pass.sent().is_none(), "once");
+    let done = run(&c, &pim, pass, |_| {});
+    assert_eq!(done.pushed_events.len(), 1, "the pass says it too");
+    // Nothing to send: nothing told.
+    let mut idle = crate::ews_pim::Pass::new(1_792_000_000);
+    assert!(idle.step(&c, &Pim::default()).unwrap().is_none());
+    assert!(idle.sent().is_none());
+}
