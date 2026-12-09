@@ -163,6 +163,23 @@ pub(super) fn table_place(own: mime::layout::Align, content: mime::layout::Align
     if own == mime::layout::Align::Left { content } else { own }
 }
 
+/// How wide a table is drawn in `width`: as it asks, or as wide as what it holds (`whole`,
+/// measured) when it sets no width and is as wide as that (a `<table>`, a button); the rest of
+/// `width` when it says nothing.
+pub(crate) fn table_width(table: &mime::layout::Table, whole: Option<Fit>, width: f32) -> f32 {
+    use mime::layout::Width;
+    match table.width {
+        // At least what its cells can't do without, as CSS takes a table's width: Excel's tables
+        // ask for the width they had, less than their headings need here, and their rows went
+        // one cell to a line (#389).
+        Some(Width::Px(px)) => (px as f32).max(whole.map_or(0.0, |f| f.min)).min(width),
+        Some(Width::Percent(pc)) => width * f32::from(pc) / 100.0,
+        None if table.fit => whole.map_or(width, |f| f.max.min(width)),
+        None => width,
+    }
+    .max(1.0)
+}
+
 /// How wide a table too wide for `width` is drawn, scrolled sideways: a grid (rows of two cells
 /// or more, one under another) whose columns, each as narrow as its widest word (`whole`,
 /// measured), don't fit. As a browser shows it, not one cell to a line, its columns lost (#152).
@@ -196,8 +213,8 @@ const PARAGRAPH: f32 = 2.0 * MIN_COLUMN;
 
 /// Each cell's width in a row `width` wide, `spacing` between the cells, `columns` the widths the
 /// table's columns ask for and `content` what they hold ([`measure`]); and whether the cells
-/// stack instead, one too narrow to read beside the others. What cells ask for (pixels, or a
-/// share of the row as a browser takes it); the rest shared out by those that ask for nothing as
+/// stack instead, one too narrow to read beside the others. What cells ask for (pixels, no fewer
+/// than their content can't do without, or a share of the row as a browser takes it); the rest shared out by those that ask for nothing as
 /// CSS 2.1's automatic table layout shares it (§17.5.2.2), when what they hold is measured: each
 /// as wide as its content unwrapped if they all fit, the room left over in proportion to that,
 /// else each as wide as its widest word or picture and what's left in proportion to how much
@@ -241,6 +258,11 @@ pub(crate) fn cell_widths(
                 parts.iter().try_fold(Fit { min: gaps, max: gaps }, |a, p| p.map(|p| Fit { min: a.min + p.min, max: a.max + p.max }))
             });
             col = col.saturating_add(span);
+            // A width asked (but a share of the row) is at least what the cell can't do without,
+            // as CSS takes it: Excel's cells ask for the width they had, a column of a heading
+            // over an amount less than its words, and a row of them went one cell to a line in
+            // any pane (#389).
+            let w = if share { w } else { w.map(|w| fit.map_or(w, |f| w.max(f.min))) };
             (w, fit)
         })
         .unzip();

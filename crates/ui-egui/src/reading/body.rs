@@ -450,7 +450,7 @@ impl Body<'_> {
         align: mime::layout::Align,
         depth: usize,
     ) {
-        use mime::layout::{Align as A, Block, Width};
+        use mime::layout::{Align as A, Block};
         let main_align = |a: A| match a {
             A::Left => Align::Min,
             A::Center => Align::Center,
@@ -487,13 +487,7 @@ impl Body<'_> {
                         }
                     });
                     self.held = Some(held);
-                    let tw = match table.width {
-                        Some(Width::Px(px)) => (px as f32).min(width),
-                        Some(Width::Percent(pc)) => width * f32::from(pc) / 100.0,
-                        None if table.fit => measures.whole.map_or(width, |f| f.max.min(width)),
-                        None => width,
-                    }
-                    .max(1.0);
+                    let tw = table::table_width(table, measures.whole, width);
                     // One in another table is scrolled sideways only when it's a table of values
                     // ([`table::sideways`]).
                     let too_wide = table::sideways(table, measures.whole, width, !(depth == 0 && outer));

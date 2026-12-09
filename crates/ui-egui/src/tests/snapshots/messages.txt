@@ -1,3 +1,29 @@
+## excel-table, light
+   0 1f2328 on ffffff  Hallo,
+   0 1f2328 on ffffff  die Zahlung unten fehlt noch in der Abrechnung.
+   7 ffffff on 2f75b5  Artikel
+ 106 ffffff on 2f75b5  Kennung
+ 397 ffffff on 2f75b5  Zahlungsbetrag
+ 516 ffffff on 2f75b5  Buchungsdatum
+   7 000000 on ffffff  4815162342
+ 106 000000 on ffffff  7f3e9a2c-51d0-4b8e-a6f1-0c2d9e4b7781
+ 397 000000 on ffffff  1 250,00
+ 516 000000 on ffffff  01.12.2026
+   0 1f2328 on ffffff  Danke, Ben
+
+## excel-table, dark
+   0 e8eaed on 25282c  Hallo,
+   0 e8eaed on 25282c  die Zahlung unten fehlt noch in der Abrechnung.
+   7 ffffff on 2f75b5  Artikel
+ 106 ffffff on 2f75b5  Kennung
+ 397 ffffff on 2f75b5  Zahlungsbetrag
+ 516 ffffff on 2f75b5  Buchungsdatum
+   7 e8eaed on 25282c  4815162342
+ 106 e8eaed on 25282c  7f3e9a2c-51d0-4b8e-a6f1-0c2d9e4b7781
+ 397 e8eaed on 25282c  1 250,00
+ 516 e8eaed on 25282c  01.12.2026
+   0 e8eaed on 25282c  Danke, Ben
+
 ## hebrew, light
  724 1f2328 on eaf2fa  שם
  724 1f2328 on ffffff  זואי פארק

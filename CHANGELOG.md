@@ -71,6 +71,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 ## 0.45.0 - 2026-12-05
 
 *What testers meet with 0.44.*
+- A table pasted from Excel into a message (its headings at the bottom of their cells, a column or the whole table given less room than its words need) keeps its columns side by side in a wide reading pane, where each of its cells went on a line of its own (#389).
 
 ### Added
 
