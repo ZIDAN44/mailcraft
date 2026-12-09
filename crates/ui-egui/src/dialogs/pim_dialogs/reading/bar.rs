@@ -34,9 +34,9 @@ pub(super) fn bar(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts:
 fn delete(ui: &mut Ui, t: &Tokens, f: &EventForm, uid: &str, acts: &mut Vec<Action>) {
     let gone = |occurrence: Option<i64>| {
         if f.asks_cancel {
-            Action::Dialog(crate::Dialog::CancelMeeting(CancelForm::new(uid, &f.summary, occurrence)))
+            Action::Dialog(crate::Dialog::CancelMeeting(CancelForm::new(&f.account, uid, &f.summary, occurrence)))
         } else {
-            Action::Submit("event.delete", json!({"uid": uid, "occurrence": occurrence}))
+            Action::Submit("event.delete", json!({"account": f.account, "uid": uid, "occurrence": occurrence}))
         }
     };
     if !(f.recurring || f.this_occurrence) {
@@ -170,7 +170,7 @@ fn said_as(ui: &Ui, r: &egui::Response, what: &str, shown: &str) {
 /// opened alone.
 fn change(f: &EventForm, acts: &mut Vec<Action>, key: &str, value: Value) {
     let Some(uid) = &f.uid else { return };
-    let mut p = json!({"uid": uid});
+    let mut p = json!({"account": f.account, "uid": uid});
     p[key] = value;
     if f.this_occurrence {
         p["occurrence"] = json!(f.occurrence);

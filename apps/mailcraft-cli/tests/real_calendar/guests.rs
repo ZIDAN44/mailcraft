@@ -23,7 +23,9 @@
 //! - `MAILCRAFT_REAL_GUEST_VERSION`, a server that schedules (the organizer's meeting reaches the
 //!   guest's calendar through it): Nextcloud `http://127.0.0.1:26080/remote.php/dav ann@nc.test=ann
 //!   bob@nc.test=bob <password>`, Stalwart `http://127.0.0.1:23080 ann@st.test bob@st.test
-//!   <password>`;
+//!   <password>`.
+//!   Both accounts in one MailCraft too (`real_guests_two_accounts_in_one_app`): each one's copy
+//!   of the meeting is the one changed by the commands naming it;
 //! - `MAILCRAFT_REAL_GUEST_MAIL`: Dovecot (any user, `pw`) and Radicale with a calendar `personal`
 //!   for `riley@studio.example`; the organizer's invitation and change come by mail;
 //! - EWS: grommunio, with a third mailbox (`carol`, optional) beside `ann` and `bob`; the first of
@@ -433,4 +435,107 @@ fn real_guests_on_exchange() {
         esc(&made_id)
     ));
     assert_eq!(now_at, Some(start + 3600), "the organizer's new time in the user's calendar");
+}
+
+/// Both people's accounts in one MailCraft (the organizer's added first, so the guest's isn't the
+/// one taken when none is named): each account's copy of the meeting, on a server that
+/// schedules, is the one each command naming that account changes, here and on the server. The
+/// guest's Private and answer go to the guest's copy alone, keeping its version; the organizer's
+/// new time to the organizer's (a new version), which the server then brings into the guest's;
+/// the guest's copy deleted leaves the organizer's.
+#[test]
+#[ignore = "needs a real CalDAV server that schedules in MAILCRAFT_REAL_GUEST_VERSION"]
+fn real_guests_two_accounts_in_one_app() {
+    let Ok(v) = std::env::var("MAILCRAFT_REAL_GUEST_VERSION") else {
+        eprintln!("MAILCRAFT_REAL_GUEST_VERSION isn't set: skipped");
+        return;
+    };
+    let p: Vec<&str> = v.split_whitespace().collect();
+    let [server, organizer, guest, password] = p.as_slice() else { panic!("MAILCRAFT_REAL_GUEST_VERSION: server organizer guest password") };
+    let ((organizer, organizer_login), (guest, guest_login)) = (person(organizer), person(guest));
+    let mut app = App::open("two-accounts", password);
+    let oid = app.add(json!({"email": organizer, "username": organizer_login, "password": password, "dav": server}));
+    let gid = app.add(json!({"email": guest, "username": guest_login, "password": password, "dav": server}));
+    app.sync_dav(&oid);
+    app.sync_dav(&gid);
+    let tag = std::process::id();
+    let start = (now() / 86_400 + 15) * 86_400 + 9 * 3600;
+    let made = json!({"account": oid, "summary": format!("Grade check {tag}"), "start": at(start), "end": at(start + 3600), "attendees": guest});
+    let uid = app.s.run("event.create", &made).unwrap()["uid"].as_str().unwrap().to_string();
+    app.sync_dav(&oid);
+    for _ in 0..10 {
+        if app.s.find_event_in(Some(&gid), &uid).is_some_and(|(a, _)| a == gid) {
+            break;
+        }
+        app.settle(2);
+        app.sync_dav(&gid);
+    }
+    let copy = |app: &App, id: &str| app.s.find_event_in(Some(id), &uid).filter(|(a, _)| *a == id).map(|(_, e)| e.clone());
+    let theirs = copy(&app, &gid).expect("the meeting in the guest's calendar");
+    let mine = copy(&app, &oid).expect("the organizer's own copy");
+    assert!(app.s.guest_in(&gid, &theirs.event) && !app.s.guest_in(&oid, &mine.event));
+    let on_server = |href: &str, login: &str| unfolded(&http("GET", href, &[("Authorization", &basic(&format!("{login}:{password}")))], b"").text());
+    // A field's value (no SEQUENCE is version 0).
+    let field = |ics: &str, name: &str| {
+        ics.lines()
+            .find_map(|l| l.strip_prefix(name).map(|s| s.trim().to_string()))
+            .unwrap_or_else(|| if name == "SEQUENCE:" { "0".into() } else { String::new() })
+    };
+    let (guest_href, organizer_href) = (theirs.href.clone(), mine.href.clone());
+    let (guest_was, organizer_was) = (on_server(&guest_href, &guest_login), on_server(&organizer_href, &organizer_login));
+
+    // The guest's copy: Private, and an answer, by its account.
+    app.s.run("event.update", &json!({"account": gid, "uid": uid, "privacy": "private"})).unwrap();
+    app.s.run("event.respond", &json!({"account": gid, "uid": uid, "answer": "tentative"})).unwrap();
+    let sync = app.sync_dav(&gid);
+    let (g_ics, o_ics) = (on_server(&guest_href, &guest_login), on_server(&organizer_href, &organizer_login));
+    eprintln!(
+        "after the guest's changes: guest's copy CLASS {:?} SEQUENCE {:?} (was {:?}), {:?}; organizer's CLASS {:?} SEQUENCE {:?} (was {:?}); errors {:?}",
+        field(&g_ics, "CLASS:"),
+        field(&g_ics, "SEQUENCE:"),
+        field(&guest_was, "SEQUENCE:"),
+        attendee_line(&g_ics, &guest),
+        field(&o_ics, "CLASS:"),
+        field(&o_ics, "SEQUENCE:"),
+        field(&organizer_was, "SEQUENCE:"),
+        sync.errors
+    );
+    assert_eq!(field(&g_ics, "CLASS:"), "PRIVATE", "the guest's copy is private");
+    assert!(attendee_line(&g_ics, &guest).is_some_and(|l| l.contains("PARTSTAT=TENTATIVE")), "and answered");
+    assert_eq!(field(&g_ics, "SEQUENCE:"), field(&guest_was, "SEQUENCE:"), "its version kept");
+    assert_ne!(field(&o_ics, "CLASS:"), "PRIVATE", "the organizer's copy isn't");
+    assert_eq!(field(&o_ics, "SEQUENCE:"), field(&organizer_was, "SEQUENCE:"), "nor a new version of it");
+    assert_eq!(copy(&app, &oid).map(|e| ical_private(&e.event)), Some(false), "nor here");
+
+    // The organizer's copy: a new time, by its account; the server brings it to the guest's.
+    app.s.run("event.update", &json!({"account": oid, "uid": uid, "start": at(start + 3600), "end": at(start + 7200)})).unwrap();
+    app.sync_dav(&oid);
+    let o_ics = on_server(&organizer_href, &organizer_login);
+    assert_ne!(field(&o_ics, "SEQUENCE:"), field(&organizer_was, "SEQUENCE:"), "a new version of the organizer's");
+    let mut moved = None;
+    for _ in 0..10 {
+        app.sync_dav(&gid);
+        moved = copy(&app, &gid).map(|e| e.event.start);
+        if moved == Some(start + 3600) {
+            break;
+        }
+        app.settle(2);
+    }
+    eprintln!("the guest's copy after the organizer's change: start {moved:?} (want {})", start + 3600);
+    assert_eq!(moved, Some(start + 3600), "the new time in the guest's copy");
+
+    // The guest's copy deleted, by its account: the organizer's stays.
+    app.s.run("event.delete", &json!({"account": gid, "uid": uid, "notify": false})).unwrap();
+    app.sync_dav(&gid);
+    app.sync_dav(&oid);
+    let left = (copy(&app, &gid).is_some(), copy(&app, &oid).is_some());
+    eprintln!("after the guest's copy is deleted: (guest's, organizer's) here {left:?}");
+    app.s.run("event.delete", &json!({"account": oid, "uid": uid, "notify": false})).unwrap();
+    app.sync_dav(&oid);
+    assert_eq!(left, (false, true), "the guest's copy gone, the organizer's kept");
+}
+
+/// Whether an event is private.
+fn ical_private(e: &mailcraft_engine::model::ical::CalEvent) -> bool {
+    mailcraft_engine::model::ical::privacy(e) == mailcraft_engine::model::ical::Privacy::Private
 }

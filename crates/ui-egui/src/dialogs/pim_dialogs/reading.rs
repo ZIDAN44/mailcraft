@@ -162,7 +162,7 @@ fn answer(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
         }
     });
     if let Some(code) = chosen {
-        let mut p = json!({"uid": uid, "answer": code});
+        let mut p = json!({"account": f.account, "uid": uid, "answer": code});
         if f.this_occurrence {
             p["occurrence"] = json!(f.occurrence);
         }

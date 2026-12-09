@@ -156,7 +156,8 @@ fn as_stored(d: &Dialog, s: &Session) -> Option<Option<String>> {
     let form = match d {
         Dialog::Event(f) => {
             let (uid, at) = (f.uid.as_deref()?, f.occurrence.unwrap_or(0));
-            let now = if f.this_occurrence { EventForm::open_occurrence(s, uid, at) } else { EventForm::open(s, uid, at) };
+            let copy = Some(f.account.as_str()).filter(|a| !a.is_empty());
+            let now = if f.this_occurrence { EventForm::open_occurrence(s, copy, uid, at) } else { EventForm::open(s, copy, uid, at) };
             now.map(|f| f.params())
         }
         Dialog::Task(f) => TaskForm::open(s, f.uid.as_deref()?).map(|f| f.params()),

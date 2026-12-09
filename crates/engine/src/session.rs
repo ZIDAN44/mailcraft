@@ -543,6 +543,9 @@ pub struct Session {
     pub(crate) last_handed: u64,
     /// Pages to show in the browser (OAuth sign-in), oldest first.
     pub open_urls: Vec<String>,
+    /// The account the command running names (its `account`): whose copy of an event it acts
+    /// on, when two of the user's accounts each have one (issue #429; `find_event`).
+    pub(crate) event_account: Option<String>,
     /// Each account's calendars and address books.
     pub pim: HashMap<String, mailcraft_model::pim::Pim>,
     /// The accounts whose calendars and contacts couldn't be read: never saved over.
@@ -614,7 +617,12 @@ impl Session {
     /// Run a command by id. Disabled commands fail with [`CmdError::Disabled`]. A panic inside a
     /// command is caught and reported as an error rather than taking the app down.
     pub fn run(&mut self, id: &str, params: &Value) -> CmdResult {
+        // An event's copy in that account, for what it does (a command it runs keeps it, unless
+        // it names its own).
+        let named = params.get("account").and_then(Value::as_str).map(str::to_string).or_else(|| self.event_account.clone());
+        let was = std::mem::replace(&mut self.event_account, named);
         let result = self.run_command(id, params);
+        self.event_account = was;
         // A file handed over for it that it didn't take (refused before it looked for it).
         self.drop_handed(params);
         // What the organisation locked stays as it locked it (issue #245), whatever ran.

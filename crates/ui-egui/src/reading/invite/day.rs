@@ -116,7 +116,7 @@ fn strip(s: &Session, t: &Tokens, ui: &mut Ui, e: &CalEvent, day: &InviteDay, ac
         );
         crate::widgets::named(ui, &resp, &named(s, it), true, None);
         if resp.on_hover_text(named(s, it)).clicked()
-            && let Some(d) = Dialog::open_item(s, &it.uid, it.occurrence)
+            && let Some(d) = Dialog::open_item(s, &it.account, &it.uid, it.occurrence)
         {
             acts.push(Action::Dialog(d));
         }

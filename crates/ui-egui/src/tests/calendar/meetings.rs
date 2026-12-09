@@ -441,7 +441,7 @@ fn a_meeting_is_forwarded_from_its_card_and_its_form() {
     assert!(sent.messages.iter().any(|m| m.subject == "Fwd: Sound mix playback" && m.to.iter().any(|t| t.email == "sam@studio.example")));
     // The meeting as it opens: Forward there too.
     let e = a.session.find_event(&uid).unwrap().1.event.clone();
-    let f = crate::pim_dialogs::EventForm::open(&a.session, &uid, e.start).expect("its form");
+    let f = crate::pim_dialogs::EventForm::open(&a.session, None, &uid, e.start).expect("its form");
     assert!(f.can_forward);
     a.ui.dialog = Some(Dialog::Event(Box::new(f)));
     for _ in 0..3 {
@@ -452,7 +452,7 @@ fn a_meeting_is_forwarded_from_its_card_and_its_form() {
     // One's own meeting: not offered.
     let own = a.session.run("event.create", &json!({"summary": "Mine", "start": NOW + 86_400, "attendees": "sam@studio.example"})).unwrap();
     let own = own["uid"].as_str().unwrap().to_string();
-    let f = crate::pim_dialogs::EventForm::open(&a.session, &own, NOW + 86_400).unwrap();
+    let f = crate::pim_dialogs::EventForm::open(&a.session, None, &own, NOW + 86_400).unwrap();
     assert!(!f.can_forward);
 }
 
@@ -538,7 +538,7 @@ fn a_meeting_is_delegated_from_its_card_and_its_form() {
     assert!(sent.messages.iter().any(|m| m.subject == "Invitation: Sound mix playback" && m.to.iter().any(|t| t.email == "sam@studio.example")));
     // The meeting as it opens: the user's place handed on, said so; Delegate… in its ⋯ (#429).
     let e = a.session.find_event(&uid).unwrap().1.event.clone();
-    let f = crate::pim_dialogs::EventForm::open(&a.session, &uid, e.start).expect("its form");
+    let f = crate::pim_dialogs::EventForm::open(&a.session, None, &uid, e.start).expect("its form");
     assert!(f.can_delegate);
     assert!(f.attendees.iter().any(|g| g.answer == "DELEGATED" && g.delegate == "Sam Okafor"), "{:?}", f.attendees);
     a.ui.dialog = Some(Dialog::Event(Box::new(f)));
@@ -555,7 +555,7 @@ fn a_meeting_is_delegated_from_its_card_and_its_form() {
     assert!(matches!(&a.ui.dialog, Some(Dialog::PassMeeting(f)) if f.uid == uid && f.passing == crate::pim_dialogs::Passing::Delegate));
     // One's own meeting: not offered.
     let own = a.session.run("event.create", &json!({"summary": "Mine", "start": NOW + 86_400, "attendees": "sam@studio.example"})).unwrap();
-    let f = crate::pim_dialogs::EventForm::open(&a.session, own["uid"].as_str().unwrap(), NOW + 86_400).unwrap();
+    let f = crate::pim_dialogs::EventForm::open(&a.session, None, own["uid"].as_str().unwrap(), NOW + 86_400).unwrap();
     assert!(!f.can_delegate);
 }
 
@@ -644,7 +644,7 @@ fn one_occurrence_is_forwarded_from_its_form() {
         e.event.rrule = Some("FREQ=DAILY;COUNT=5".into());
     }
     let at = start + 2 * 86_400;
-    let f = crate::pim_dialogs::EventForm::open_occurrence(&a.session, &uid, at).expect("the occurrence's form");
+    let f = crate::pim_dialogs::EventForm::open_occurrence(&a.session, None, &uid, at).expect("the occurrence's form");
     a.ui.dialog = Some(Dialog::Event(Box::new(f)));
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);

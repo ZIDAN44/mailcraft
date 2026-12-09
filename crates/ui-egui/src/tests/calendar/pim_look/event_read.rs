@@ -351,3 +351,53 @@ fn the_answer_is_this_accounts() {
     let me = f.attendees.iter().find(|g| g.email == "riley@studio.example").map(|g| g.answer.clone());
     assert_eq!(me.as_deref(), Some("DECLINED"), "the column's");
 }
+
+/// #429: two of the user's accounts each with a copy of the meeting (both invited): the copy
+/// opened from the calendar is that account's, and what's changed from its view or its form is
+/// changed in that one alone (whichever account's the map gave first was opened and changed).
+#[test]
+fn each_accounts_copy_opens_and_changes_alone() {
+    let (mut a, ctx) = zoes_meeting("two-copies");
+    let desk = a.session.run("account.add", &json!({"email": "desk@studio.example", "password": "pw"})).expect("added")["account"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    let mut copy = a.session.find_event_in(Some("sample"), UID).map(|(_, e)| e.clone()).expect("the sample's meeting");
+    copy.event.summary = "Storyboard review (desk)".into();
+    copy.event.attendees.push(mailcraft_engine::model::ical::Attendee {
+        email: "desk@studio.example".into(),
+        partstat: "ACCEPTED".into(),
+        ..Default::default()
+    });
+    copy.calendar = a.session.pim.get(&desk).and_then(|p| p.default_calendar()).map(|c| c.id.clone()).unwrap_or_default();
+    a.session.pim_mut(&desk).events.push(copy);
+    let start = a.session.find_event(UID).map(|(_, e)| e.event.start).expect("there");
+    let summary = |a: &MailApp, who: &str| a.session.find_event_in(Some(who), UID).map(|(_, e)| e.event.summary.clone()).unwrap_or_default();
+    let private = |a: &MailApp, who: &str| {
+        a.session.find_event_in(Some(who), UID).map(|(_, e)| mailcraft_engine::model::ical::privacy(&e.event))
+            == Some(mailcraft_engine::model::ical::Privacy::Private)
+    };
+    for who in [desk.as_str(), "sample"] {
+        a.ui.dialog = Dialog::open_item(&a.session, who, UID, start);
+        let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("{who}'s copy opens") };
+        assert_eq!((f.account.as_str(), f.summary.clone()), (who, summary(&a, who)), "{who}'s copy");
+    }
+    // Private from the desk copy's view: that copy alone.
+    a.ui.dialog = Dialog::open_item(&a.session, &desk, UID, start);
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    click_named(&ctx, &mut a, "Private");
+    frame(&ctx, &mut a, vec![]);
+    assert!(private(&a, &desk) && !private(&a, "sample"), "the desk copy's alone");
+    // Saved from the sample copy's form: that copy alone.
+    a.ui.dialog = Dialog::open_item(&a.session, "sample", UID, start);
+    let Some(Dialog::Event(f)) = &mut a.ui.dialog else { panic!("open") };
+    f.description = "Mine".into();
+    let p = f.save_params();
+    assert_eq!(p["account"], json!("sample"));
+    a.session.run("event.update", &p).expect("saved");
+    let notes = |a: &MailApp, who: &str| a.session.find_event_in(Some(who), UID).map(|(_, e)| e.event.description.clone()).unwrap_or_default();
+    assert_eq!(notes(&a, "sample"), "Mine");
+    assert_ne!(notes(&a, &desk), "Mine");
+}

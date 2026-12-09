@@ -157,6 +157,9 @@ pub struct EventForm {
     pub my_answer: String,
     /// The user's own place among its guests (their address there; empty: not a guest).
     pub my_place: String,
+    /// The account whose copy it is (empty: a new one), named to the commands: two of the
+    /// user's accounts may each have one, one organizing it, the other invited (issue #429).
+    pub account: String,
     /// Someone else's meeting the user is a guest of, as the engine has it
     /// (`Session::guest_in`): only what's theirs changes ([`EventForm::is_guest`]).
     pub guest: bool,
@@ -273,22 +276,30 @@ impl EventForm {
         f
     }
 
-    /// An existing event, opened at one of its occurrences: a series as a whole.
-    pub fn open(s: &Session, uid: &str, occurrence: i64) -> Option<EventForm> {
-        let e = &s.find_event(uid)?.1.event;
-        EventForm::of(s, uid, occurrence, e, false)
+    /// An existing event, opened at one of its occurrences: a series as a whole. `account`'s
+    /// copy, when it has one (the first account's with it otherwise).
+    pub fn open(s: &Session, account: Option<&str>, uid: &str, occurrence: i64) -> Option<EventForm> {
+        let e = &s.find_event_in(account, uid)?.1.event;
+        EventForm::of(s, account, uid, occurrence, e, false)
     }
 
     /// One occurrence of a series, opened on its own (issue #241, as Outlook's "this
     /// occurrence"): its own time and details, and no repeat of its own.
-    pub fn open_occurrence(s: &Session, uid: &str, at: i64) -> Option<EventForm> {
-        let e = s.occurrence_event(uid, at)?;
-        EventForm::of(s, uid, at, &e, true)
+    pub fn open_occurrence(s: &Session, account: Option<&str>, uid: &str, at: i64) -> Option<EventForm> {
+        let e = s.occurrence_event_in(account, uid, at)?;
+        EventForm::of(s, account, uid, at, &e, true)
     }
 
     /// The form for `e`, the event `uid` (its series, or its occurrence `occurrence` alone).
-    fn of(s: &Session, uid: &str, occurrence: i64, e: &mailcraft_engine::model::ical::CalEvent, this_occurrence: bool) -> Option<EventForm> {
-        let (account, stored) = s.find_event(uid)?;
+    fn of(
+        s: &Session,
+        account: Option<&str>,
+        uid: &str,
+        occurrence: i64,
+        e: &mailcraft_engine::model::ical::CalEvent,
+        this_occurrence: bool,
+    ) -> Option<EventForm> {
+        let (account, stored) = s.find_event_in(account, uid)?;
         let calendars = writable_calendars(s);
         let read_only = s.pim.get(account).is_some_and(|p| p.calendars.iter().any(|c| c.id == stored.calendar && c.read_only));
         // A recurring event is edited as a series: its first occurrence's dates.
@@ -362,6 +373,7 @@ impl EventForm {
                 .any(|a| (if guest { &here } else { &mine }).contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION"),
             my_answer: reading::my_answer(if guest { &here } else { &mine }, e),
             my_place: reading::my_place(if guest { &here } else { &mine }, e),
+            account: account.to_string(),
             guest,
             // A separator after the last, as after the others: each is a chip, none still being
             // typed (issue #378).
@@ -400,6 +412,7 @@ impl EventForm {
     pub(crate) fn save_params(&self) -> Value {
         if self.is_guest() {
             let mut p = json!({
+                "account": self.account,
                 "uid": self.uid,
                 "description": self.description,
                 "reminders": self.reminder.into_iter().chain(self.more_reminders.iter().copied()).collect::<Vec<i64>>(),
@@ -462,6 +475,7 @@ impl EventForm {
         match &self.uid {
             Some(u) => {
                 p["uid"] = json!(u);
+                p["account"] = json!(self.account);
                 // Another of its account's calendars picked: moved there (issue #279).
                 if let Some(c) = self.calendar_moved() {
                     p["calendar"] = json!(c);
@@ -686,7 +700,7 @@ fn event_rest(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mu
             ui.label(RichText::new(said).color(t.text));
             for (label, code) in [("Accept", "accepted"), ("Tentative", "tentative"), ("Decline", "declined")] {
                 if ui.button(tl!(label)).clicked() {
-                    let mut p = json!({"uid": uid, "answer": code});
+                    let mut p = json!({"account": f.account, "uid": uid, "answer": code});
                     if f.this_occurrence {
                         p["occurrence"] = json!(f.occurrence);
                     }
@@ -720,9 +734,9 @@ fn event_rest(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mu
                 let asks = f.asks_cancel;
                 let mut delete = |occurrence: Option<i64>| {
                     acts.push(if asks {
-                        Action::Dialog(crate::Dialog::CancelMeeting(CancelForm::new(&uid, &f.summary, occurrence)))
+                        Action::Dialog(crate::Dialog::CancelMeeting(CancelForm::new(&f.account, &uid, &f.summary, occurrence)))
                     } else {
-                        Action::Submit("event.delete", json!({"uid": uid, "occurrence": occurrence}))
+                        Action::Submit("event.delete", json!({"account": f.account, "uid": uid, "occurrence": occurrence}))
                     });
                 };
                 if f.this_occurrence || f.recurring {

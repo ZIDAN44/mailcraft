@@ -82,6 +82,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - In an event's notes, the scroll bar is at the box's edge, where it sat in the middle of the box (#427).
 - In an event's window, **Edit notes** is as tall as the buttons beside it, where it was half their height (#428).
 - A meeting's optional guests stay optional: saving your own meeting again, from its form or through Microsoft Graph, made each a required guest (#429).
+- A meeting in the calendars of two of your accounts (one organizing it, the other invited) opens as the copy you clicked, and what you change, answer, move or delete there is done to that copy alone: either account's could be opened or changed (#429).
 
 ## 0.45.0 - 2026-12-05
 

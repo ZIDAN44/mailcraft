@@ -318,7 +318,7 @@ fn an_events_reminders_each_have_a_list_in_its_form() {
     ctx.enable_accesskit();
     a.run("event.create", json!({"summary": "Standup", "start": "2026-11-23T10:00", "reminders": [60, 2]}));
     let e = a.session.pim_mut("sample").events.iter().find(|e| e.event.summary == "Standup").map(|e| e.event.clone()).expect("made");
-    let f = crate::pim_dialogs::EventForm::open(&a.session, &e.uid, e.start).expect("its form");
+    let f = crate::pim_dialogs::EventForm::open(&a.session, None, &e.uid, e.start).expect("its form");
     assert_eq!((f.reminder, f.more_reminders.clone()), (Some(60), vec![2]));
     a.ui.dialog = Some(Dialog::Event(Box::new(f)));
     let size = windows::layout::SIZE.with(std::cell::Cell::get);

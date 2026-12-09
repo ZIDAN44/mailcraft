@@ -350,11 +350,11 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
         crate::pim_dialogs::SnoozeForm::for_selection(&a.session).map(|f| Dialog::Snooze(Box::new(f))),
         event.as_ref().map(|e| Dialog::Propose(Box::new(crate::pim_dialogs::ProposeForm::new(&a.session, e)))),
         Some(Dialog::WaitingInvites(Box::default())),
-        event.as_ref().map(|e| Dialog::OpenRecurring { uid: e.uid.clone(), occurrence: e.start, summary: e.summary.clone() }),
+        event.as_ref().map(|e| Dialog::OpenRecurring { account: String::new(), uid: e.uid.clone(), occurrence: e.start, summary: e.summary.clone() }),
         event
             .as_ref()
             .map(|e| Dialog::PassMeeting(crate::pim_dialogs::PassForm::new(crate::pim_dialogs::Passing::Forward, &e.uid, &e.summary, None))),
-        event.as_ref().map(|e| Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new(&e.uid, &e.summary, None))),
+        event.as_ref().map(|e| Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new("", &e.uid, &e.summary, None))),
         Some(Dialog::names_for(crate::dialogs::NamesFor::Calendars, "")),
         Some(Dialog::NewTaskList { name: "Errands".into(), error: None }),
         Some(Dialog::SearchFolder(Box::new(crate::dialogs::SearchFolderForm::new()))),

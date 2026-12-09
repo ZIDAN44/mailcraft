@@ -227,3 +227,53 @@ fn a_guests_own_changes_keep_the_organizers_version() {
     other.attendees.clear();
     assert!(!s.guest_in("sample", &other));
 }
+
+/// A meeting two of the user's accounts each have a copy of (one organizes it, the other is
+/// invited): what's done to a copy is done to that one, named by its account, and the one meant
+/// when none is named is always the same (the first account's), not whichever a map gave first.
+#[test]
+fn each_accounts_copy_of_a_meeting_is_its_own() {
+    let mut s = sample_session("two-copies");
+    let desk = s.run("account.add", &json!({"email": "desk@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let made = s
+        .run(
+            "event.create",
+            &json!({"account": "sample", "summary": "Mix", "start": "2026-10-20T10:00", "end": "2026-10-20T11:00", "attendees": "ana@x.example"}),
+        )
+        .unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    let me = s.account("sample").unwrap().config.email.clone();
+    // Desk's meeting: its copy the organizer's, the sample account's a guest's.
+    for e in s.pim.get_mut("sample").unwrap().events.iter_mut().filter(|e| e.event.uid == uid) {
+        e.event.organizer = Some(mailcraft_model::ical::Attendee { email: "desk@studio.example".into(), ..Default::default() });
+        e.event.attendees.push(mailcraft_model::ical::Attendee { email: me.clone(), partstat: "ACCEPTED".into(), ..Default::default() });
+        e.event.sequence = 2;
+    }
+    let mut theirs = s.find_event(&uid).unwrap().1.clone();
+    theirs.calendar = s.pim.get(&desk).and_then(|p| p.default_calendar()).map(|c| c.id.clone()).unwrap_or_default();
+    s.pim_mut(&desk).events.push(theirs);
+    for _ in 0..20 {
+        assert_eq!(s.find_event(&uid).map(|(a, _)| a), Some("sample"), "the first account's");
+    }
+    assert_eq!(s.find_event_in(Some(&desk), &uid).map(|(a, _)| a), Some(desk.as_str()));
+    assert_eq!(s.find_event_in(Some("nowhere"), &uid).map(|(a, _)| a), Some("sample"), "one it isn't in: the first");
+    // The organizer's copy changed: a new version there, the guest's copy as it was.
+    s.run("event.update", &json!({"account": desk, "uid": uid, "summary": "Mix, longer"})).unwrap();
+    let copy = |s: &crate::Session, a: &str| s.find_event_in(Some(a), &uid).map(|(_, e)| (e.event.summary.clone(), e.event.sequence)).unwrap();
+    assert_eq!(copy(&s, &desk), ("Mix, longer".to_string(), 3));
+    assert_eq!(copy(&s, "sample"), ("Mix".to_string(), 2));
+    // The guest's copy: its own part, its version kept.
+    s.run("event.update", &json!({"account": "sample", "uid": uid, "privacy": "private"})).unwrap();
+    let private = |s: &crate::Session, a: &str| s.find_event_in(Some(a), &uid).map(|(_, e)| mailcraft_model::ical::privacy(&e.event)).unwrap();
+    assert_eq!(private(&s, "sample"), mailcraft_model::ical::Privacy::Private);
+    assert_eq!(private(&s, &desk), mailcraft_model::ical::Privacy::Public);
+    assert_eq!(copy(&s, "sample").1, 2);
+    // Moved by the organizer's copy; the guest's, named, isn't the organizer's to move.
+    assert_eq!(s.why_not_movable_at_in(Some(&desk), &uid, None), None);
+    assert!(s.run("event.move", &json!({"account": "sample", "uid": uid, "by": 3600})).is_err());
+    s.run("event.move", &json!({"account": desk, "uid": uid, "by": 3600})).unwrap();
+    // Deleted from the guest's account alone.
+    s.run("event.delete", &json!({"account": "sample", "uid": uid, "notify": false})).unwrap();
+    assert!(s.find_event_in(Some(&desk), &uid).is_some_and(|(a, _)| a == desk));
+    assert!(s.pim.get("sample").is_some_and(|p| !p.events.iter().any(|e| e.event.uid == uid)));
+}

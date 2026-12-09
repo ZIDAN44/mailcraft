@@ -270,7 +270,7 @@ fn an_occurrences_question_shows_its_buttons_whole_in_every_language() {
     for lang in crate::i18n::Lang::all() {
         let code = lang.code();
         a.ui.language = code.into();
-        a.ui.dialog = Dialog::open_item(&a.session, &second.uid, second.occurrence);
+        a.ui.dialog = Dialog::open_item(&a.session, "", &second.uid, second.occurrence);
         for _ in 0..3 {
             frame(&ctx, &mut a, vec![]);
         }
@@ -311,7 +311,7 @@ fn an_occurrence_opens_and_is_changed_on_its_own() {
         a.session.agenda(NOW - 86_400, NOW + 30 * 86_400).into_iter().filter(|i| i.summary.starts_with("Stand-up")).collect()
     };
     let second = ours(&a)[1].clone();
-    a.ui.dialog = Dialog::open_item(&a.session, &second.uid, second.occurrence);
+    a.ui.dialog = Dialog::open_item(&a.session, "", &second.uid, second.occurrence);
     assert!(matches!(&a.ui.dialog, Some(Dialog::OpenRecurring { .. })), "{:?}", a.ui.dialog);
     for _ in 0..2 {
         frame(&ctx, &mut a, vec![]);
@@ -338,7 +338,7 @@ fn an_occurrence_opens_and_is_changed_on_its_own() {
     let now: Vec<String> = ours(&a).into_iter().map(|i| i.summary).collect();
     assert_eq!(now.get(..3), Some(&["Stand-up".to_string(), "Stand-up (Room 2)".to_string(), "Stand-up".to_string()][..]), "{now:?}");
     // The series: as before, its form for all of it.
-    a.ui.dialog = Dialog::open_item(&a.session, &second.uid, second.occurrence);
+    a.ui.dialog = Dialog::open_item(&a.session, "", &second.uid, second.occurrence);
     for _ in 0..2 {
         frame(&ctx, &mut a, vec![]);
     }

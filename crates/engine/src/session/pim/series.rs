@@ -156,7 +156,12 @@ impl Session {
     /// series at that occurrence's time (the event itself, for one that doesn't repeat and
     /// starts then). `None`: no such occurrence.
     pub fn occurrence_event(&self, uid: &str, at: i64) -> Option<CalEvent> {
-        let (account, master) = self.find_event(uid)?;
+        self.occurrence_event_in(self.event_account.as_deref(), uid, at)
+    }
+
+    /// As `occurrence_event`, of `account`'s copy (`find_event_in`).
+    pub fn occurrence_event_in(&self, account: Option<&str>, uid: &str, at: i64) -> Option<CalEvent> {
+        let (account, master) = self.find_event_in(account, uid)?;
         let m = &master.event;
         if m.rrule.is_none() && m.rdates.is_empty() {
             return (m.start == at).then(|| m.clone());

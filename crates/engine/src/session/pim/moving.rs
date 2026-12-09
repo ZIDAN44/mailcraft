@@ -39,7 +39,13 @@ impl Session {
     /// [`Session::why_not_movable`] for the occurrence `occurrence` of it on its own, when given:
     /// a repeating event's occurrences move one at a time.
     pub fn why_not_movable_at(&self, uid: &str, occurrence: Option<i64>) -> Option<&'static str> {
-        let Some((account, stored)) = self.find_event(uid) else { return Some("no such event") };
+        self.why_not_movable_at_in(self.event_account.as_deref(), uid, occurrence)
+    }
+
+    /// Why `account`'s copy of the event can't be moved (as `why_not_movable_at`; the first
+    /// account's with it when that one hasn't it).
+    pub fn why_not_movable_at_in(&self, account: Option<&str>, uid: &str, occurrence: Option<i64>) -> Option<&'static str> {
+        let Some((account, stored)) = self.find_event_in(account, uid) else { return Some("no such event") };
         let e = &stored.event;
         if occurrence.is_none()
             && (e.rrule.is_some()
@@ -64,7 +70,7 @@ impl Session {
     /// Whether a calendar item can be dragged to another time: an event (not a task, nor a
     /// colleague's time taken) that [`Session::why_not_movable`] finds nothing against.
     pub fn movable(&self, it: &AgendaItem) -> bool {
-        !it.task && !it.busy_only && self.why_not_movable_at(&it.uid, it.recurring.then_some(it.occurrence)).is_none()
+        !it.task && !it.busy_only && self.why_not_movable_at_in(Some(&it.account), &it.uid, it.recurring.then_some(it.occurrence)).is_none()
     }
 
     /// Whether the user organizes the meeting `e`: one of their accounts is its organizer, by an

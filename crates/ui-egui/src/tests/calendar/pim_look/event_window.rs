@@ -186,7 +186,7 @@ fn a_guest_is_who_the_engine_says() {
     // A server's calendars, which an event moves between.
     a.session.pim_mut("sample").caldav_home = Some("/calendars/riley/".into());
     let start = a.session.find_event(uid).map(|(_, e)| e.event.start).expect("the sample's meeting");
-    let form = |a: &MailApp| crate::pim_dialogs::EventForm::open(&a.session, uid, start).expect("its form");
+    let form = |a: &MailApp| crate::pim_dialogs::EventForm::open(&a.session, None, uid, start).expect("its form");
     // Its title gone: Save still there for the guest's own part; their calendar theirs to pick.
     for e in a.session.pim_mut("sample").events.iter_mut().filter(|e| e.event.uid == uid) {
         e.event.summary.clear();
@@ -235,7 +235,7 @@ fn a_guest_is_who_the_engine_says() {
     }
     let first = a.session.find_event(&all_day).map(|(_, e)| e.event.start).expect("kept");
     let second = first + 7 * 86_400;
-    let mut f = crate::pim_dialogs::EventForm::open(&a.session, &all_day, second).expect("its form");
+    let mut f = crate::pim_dialogs::EventForm::open(&a.session, None, &all_day, second).expect("its form");
     assert!(f.is_guest());
     f.reading = false;
     a.ui.dialog = Some(Dialog::Event(Box::new(f)));

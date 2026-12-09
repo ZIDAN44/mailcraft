@@ -264,6 +264,8 @@ pub enum Dialog {
     /// An occurrence of a repeating event opened (issue #241): that occurrence on its own, or
     /// the series, as Outlook asks.
     OpenRecurring {
+        /// Whose copy (empty: the first account's with it).
+        account: String,
         uid: String,
         occurrence: i64,
         summary: String,

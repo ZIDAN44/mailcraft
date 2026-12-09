@@ -171,9 +171,37 @@ impl Session {
         }
     }
 
-    /// The event (master, not an instance) with a uid, and its account.
+    /// The event (master, not an instance) with a uid, and its account: the copy of the account
+    /// the command running names (its `account`), when two of the user's accounts each have one.
     pub fn find_event(&self, uid: &str) -> Option<(&str, &StoredEvent)> {
-        self.pim.iter().find_map(|(a, p)| p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none()).map(|e| (a.as_str(), e)))
+        self.find_event_in(self.event_account.as_deref(), uid)
+    }
+
+    /// The event with a uid in `account` when it has it, else the first account's that has it,
+    /// in the accounts' order: a meeting one of the user's accounts organizes and another is
+    /// invited to is in both, each copy its own (issue #429).
+    pub fn find_event_in(&self, account: Option<&str>, uid: &str) -> Option<(&str, &StoredEvent)> {
+        self.pim_in_order(account)
+            .into_iter()
+            .find_map(|(a, p)| p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none()).map(|e| (a, e)))
+    }
+
+    /// Each account's calendars and address books, `first`'s first, then in the accounts' order
+    /// (the map's own order changes from run to run), then any left, by name.
+    pub(crate) fn pim_in_order(&self, first: Option<&str>) -> Vec<(&str, &Pim)> {
+        let mut out: Vec<(&str, &Pim)> = Vec::with_capacity(self.pim.len());
+        let ids = first.into_iter().chain(self.accounts.iter().map(|a| a.config.id.as_str()));
+        for id in ids {
+            if let Some((a, p)) = self.pim.get_key_value(id)
+                && !out.iter().any(|(x, _)| *x == a.as_str())
+            {
+                out.push((a.as_str(), p));
+            }
+        }
+        let mut rest: Vec<(&str, &Pim)> = self.pim.iter().map(|(a, p)| (a.as_str(), p)).filter(|(a, _)| !out.iter().any(|(x, _)| x == a)).collect();
+        rest.sort_by(|x, y| x.0.cmp(y.0));
+        out.extend(rest);
+        out
     }
 
     fn new_uid(&mut self) -> String {

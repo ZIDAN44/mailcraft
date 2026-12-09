@@ -225,11 +225,11 @@ impl Session {
 
     /// The account holding an event (the series or any occurrence of it), and its parts there.
     fn stored_parts(&self, uid: &str) -> Option<(&str, Vec<&StoredEvent>)> {
-        self.pim.iter().find_map(|(a, p)| {
+        self.pim_in_order(self.event_account.as_deref()).into_iter().find_map(|(a, p)| {
             // Not a colleague's copy of the meeting (a calendar of theirs the user subscribed
             // to in SOGo, or one they may only read): the user's own is answered and updated.
             let parts: Vec<&StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid && !p.is_theirs(&e.calendar)).collect();
-            (!parts.is_empty()).then_some((a.as_str(), parts))
+            (!parts.is_empty()).then_some((a, parts))
         })
     }
 
