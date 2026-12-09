@@ -527,3 +527,50 @@ fn an_attached_message_opens_in_a_window_of_mailcrafts_own() {
     assert_eq!(a.session.windows.len(), windows + 1);
     assert!(own_scratch_dir("open").is_some_and(|d| d.join("notes.txt").exists()));
 }
+
+/// Issue #434 for Outlook's own kinds: an attached `.msg` is read by MailCraft as one opened with
+/// it is (from a file, by the network layer), and an attached `message/global` (RFC 6532) opens
+/// in a window of MailCraft's own as `message/rfc822` does.
+#[test]
+fn an_attached_outlook_message_opens_in_mailcraft_too() {
+    let (mut a, _) = app("attach-msg-opens");
+    let ctx = egui::Context::default();
+    // An Outlook message file begins as every compound file does (D0 CF 11 E0 A1 B1 1A E1).
+    let ole = "0M8R4KGxGuEAAAAA";
+    let raw = format!(
+        "From: Sam <sam@studio.example>\r\nSubject: Two attached\r\nMIME-Version: 1.0\r\n\
+        Content-Type: multipart/mixed; boundary=\"b1\"\r\n\r\n--b1\r\nContent-Type: text/plain\r\n\r\nSee below.\r\n\
+        --b1\r\nContent-Type: application/vnd.ms-outlook\r\nContent-Disposition: attachment; filename=\"older.msg\"\r\n\
+        Content-Transfer-Encoding: base64\r\n\r\n{ole}\r\n\
+        --b1\r\nContent-Type: message/global\r\nContent-Disposition: attachment; filename=\"intl\"\r\n\r\n\
+        From: Zoë <zoe@studio.example>\r\nSubject: Grüße\r\n\r\nHallo.\r\n--b1--\r\n"
+    );
+    let k = with_raw(&mut a, 9903, raw.as_bytes());
+    a.run("list.open", json!({"key": k.to_id()}));
+    frame(&ctx, &mut a, vec![]);
+    let attachments: Vec<(usize, String)> = a
+        .session
+        .reading
+        .as_ref()
+        .and_then(|r| r.parsed.as_ref())
+        .map(|p| p.attachments.iter().map(|x| (x.index, x.name.clone())).collect())
+        .unwrap();
+    let index =
+        |name: &str| attachments.iter().find(|(_, n)| n.starts_with(name)).map(|(i, _)| *i).unwrap_or_else(|| panic!("{name}: {attachments:?}"));
+    let (msg, global) = (index("older.msg"), index("intl"));
+    assert!(a.session.is_attached_outlook_message(msg) && !a.session.is_attached_message(msg));
+    assert!(a.session.is_attached_message(global));
+    let _ = a.session.take_jobs();
+    a.act(crate::Action::OpenAttachment(msg));
+    let jobs = a.session.take_jobs();
+    let read = jobs.iter().find_map(|j| match j {
+        mailcraft_engine::model::Job::ReadMessageFile { path } => Some(path.clone()),
+        _ => None,
+    });
+    assert!(read.as_deref().is_some_and(|p| p.ends_with("older.msg")), "read by MailCraft: {read:?}");
+    let windows = a.session.windows.len();
+    a.act(crate::Action::OpenAttachment(global));
+    frame(&ctx, &mut a, vec![]);
+    let opened = a.session.windows.get(windows).expect("a message window");
+    assert_eq!(opened.parsed.as_ref().map(|p| p.subject.as_str()), Some("Grüße"));
+}

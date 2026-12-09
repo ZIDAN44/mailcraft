@@ -168,6 +168,14 @@ impl MailApp {
             self.run("attachment.openMessage", json!({"index": i}));
             return;
         }
+        // An Outlook message file too, as one opened with MailCraft is (read from a file).
+        if self.session.is_attached_outlook_message(i)
+            && !self.services.downloads()
+            && let Some(path) = self.attachment_to_temp(i, false)
+        {
+            self.open_handed(&path.to_string_lossy());
+            return;
+        }
         if self.services.downloads() {
             self.download_attachment(i);
             return;
