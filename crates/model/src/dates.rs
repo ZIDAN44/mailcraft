@@ -229,6 +229,16 @@ pub fn weekday_long(day: i64) -> &'static str {
     WEEKDAYS_LONG.get(weekday_index(day) as usize).copied().unwrap_or("")
 }
 
+/// A date's ISO-8601 week number: weeks start on Monday and week 1 contains 4 January.
+pub fn iso_week(day: i64) -> u32 {
+    let thursday = day.saturating_sub(i64::from(weekday_index(day))).saturating_add(3);
+    let year = civil_from_days(thursday).0;
+    let jan4 = days_from_civil(year, 1, 4);
+    let first_monday = jan4.saturating_sub(i64::from(weekday_index(jan4)));
+    let week = thursday.saturating_sub(first_monday).div_euclid(7).saturating_add(1);
+    u32::try_from(week.clamp(1, 53)).unwrap_or(1)
+}
+
 /// A month's short English name (1 = `Jan`); nothing for a month no calendar has.
 pub fn month_short(month: u32) -> &'static str {
     month.checked_sub(1).and_then(|i| MONTHS.get(i as usize)).copied().unwrap_or("")
@@ -554,6 +564,20 @@ mod tests {
         assert_eq!(days_from_civil(9_000_000_000_000_000_000, 1, 1), i64::MAX);
         let c = civil(NOW, &Clock::new(NOW, 0));
         assert_eq!((c.year, c.month, c.day, c.hour, c.weekday), (2026, 10, 14, 12, 2));
+    }
+
+    #[test]
+    fn iso_week_numbers_follow_the_year_boundary() {
+        let week = |y, m, d| iso_week(days_from_civil(y, m, d));
+        assert_eq!(week(2015, 12, 31), 53);
+        assert_eq!(week(2016, 1, 1), 53);
+        assert_eq!(week(2016, 1, 4), 1);
+        assert_eq!(week(2020, 12, 31), 53);
+        assert_eq!(week(2021, 1, 1), 53);
+        assert_eq!(week(2021, 1, 4), 1);
+        assert_eq!(week(2021, 12, 31), 52);
+        assert_eq!(week(2022, 1, 3), 1);
+        assert_eq!(week(2024, 12, 30), 1);
     }
 
     #[test]
