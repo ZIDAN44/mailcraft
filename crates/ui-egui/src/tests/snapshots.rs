@@ -158,7 +158,16 @@ fn every_view_says_what_it_did() {
     for page in [Page::Info, Page::Open, Page::About] {
         let (mut a, dir) = app("snapshot-file");
         a.ui.backstage = Some(Backstage::new(page));
-        screen(&mut out, &format!("File, {page:?}"), &mut a, &dir, &[]);
+        let mut said = String::new();
+        screen(&mut said, &format!("File, {page:?}"), &mut a, &dir, &[]);
+        // About ends with the credits of the fonts and dictionaries built in, which are the
+        // build's: GitHub's has them, one without CRAFT_FONTS_DIR and CRAFT_I18N_DIR doesn't.
+        let credits = ["\nFonts\n", "\nSpelling dictionaries\n"].iter().filter_map(|c| said.find(c)).min();
+        if let Some(at) = credits.filter(|_| page == Page::About) {
+            said.truncate(at);
+            said.push_str("\n\n");
+        }
+        out.push_str(&said);
     }
     for section in Section::ALL {
         let (mut a, dir) = app("snapshot-options");
