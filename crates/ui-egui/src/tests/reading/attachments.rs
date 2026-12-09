@@ -74,7 +74,7 @@ impl Clocked {
     fn double_then_single(&mut self, ctx: &egui::Context, a: &mut MailApp, more: egui::Rect, what: &str) -> Option<(MessageKey, usize)> {
         let body = egui::pos2(more.left() - 60.0, more.center().y);
         let press = |pressed| Event::PointerButton { pos: body, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
-        let notices = a.session.notices.len();
+        let (notices, windows) = (a.session.notices.len(), a.session.windows.len());
         self.frame(ctx, a, vec![Event::PointerMoved(body)], 0.05);
         self.frame(ctx, a, vec![press(true)], 0.05);
         self.frame(ctx, a, vec![press(false)], 0.05);
@@ -85,7 +85,16 @@ impl Clocked {
             self.frame(ctx, a, vec![], 0.4);
         }
         assert!(a.ui.attachment_view.is_none(), "{what}: a double-click left a preview");
-        assert!(a.session.notices.len() > notices, "{what}: a double-click opens the file");
+        // In its app (here, a notice that it can't), or an attached message in a window of
+        // MailCraft's own (#434).
+        assert!(a.session.notices.len() > notices || a.session.windows.len() > windows, "{what}: a double-click opens the file");
+        // That window closed again (drawn here inside the test's one window, over the chip).
+        if a.session.windows.len() > windows {
+            a.session.windows.truncate(windows);
+            for _ in 0..2 {
+                self.frame(ctx, a, vec![], 0.05);
+            }
+        }
         self.frame(ctx, a, vec![press(true)], 0.05);
         self.frame(ctx, a, vec![press(false)], 0.05);
         assert!(a.ui.attachment_view.is_none(), "{what}: a click waits out the double-click time");
@@ -479,4 +488,42 @@ fn attachments_run_from_the_right_in_arabic() {
         assert_eq!(more.center().x < first.center().x, rtl, "{lang}: the ▾ at the chip's end: {more:?} {first:?}");
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// Issue #434: Open on a message attached to a message shows it in a message window of
+/// MailCraft's own, as a message file opened is, not in the system's mail app (whose Reply and
+/// Forward were from an account not set up there). Another file is still handed to its app.
+#[test]
+fn an_attached_message_opens_in_a_window_of_mailcrafts_own() {
+    let (mut a, _) = app("attach-message-opens");
+    let ctx = egui::Context::default();
+    let raw = b"From: Sam <sam@studio.example>\r\nSubject: Forwarded as a file\r\nMIME-Version: 1.0\r\n\
+        Content-Type: multipart/mixed; boundary=\"b1\"\r\n\r\n--b1\r\nContent-Type: text/plain\r\n\r\nSee below.\r\n\
+        --b1\r\nContent-Type: message/rfc822\r\nContent-Disposition: attachment; filename=\"earlier.eml\"\r\n\r\n\
+        From: Zoe <zoe@studio.example>\r\nSubject: Earlier\r\n\r\nThe first one.\r\n\
+        --b1\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=\"notes.txt\"\r\n\r\nxyz\r\n--b1--\r\n";
+    let k = with_raw(&mut a, 9902, raw);
+    a.run("list.open", json!({"key": k.to_id()}));
+    frame(&ctx, &mut a, vec![]);
+    let attachments: Vec<(usize, String)> = a
+        .session
+        .reading
+        .as_ref()
+        .and_then(|r| r.parsed.as_ref())
+        .map(|p| p.attachments.iter().map(|x| (x.index, x.name.clone())).collect())
+        .unwrap();
+    let index = |name: &str| attachments.iter().find(|(_, n)| n == name).map(|(i, _)| *i).unwrap_or_else(|| panic!("{name}: {attachments:?}"));
+    let (message, text) = (index("earlier.eml"), index("notes.txt"));
+    assert!(a.session.is_attached_message(message) && !a.session.is_attached_message(text));
+    let windows = a.session.windows.len();
+    a.act(crate::Action::OpenAttachment(message));
+    frame(&ctx, &mut a, vec![]);
+    let opened = a.session.windows.get(windows).expect("a message window");
+    assert_eq!(a.session.opened_file_name(&opened.key), Some("earlier.eml"));
+    assert_eq!(opened.parsed.as_ref().map(|p| p.subject.as_str()), Some("Earlier"));
+    assert!(own_scratch_dir("open").is_none_or(|d| !d.join("earlier.eml").exists()), "not handed to another app");
+    // The text file is handed to its app, as before.
+    a.act(crate::Action::OpenAttachment(text));
+    assert_eq!(a.session.windows.len(), windows + 1);
+    assert!(own_scratch_dir("open").is_some_and(|d| d.join("notes.txt").exists()));
 }

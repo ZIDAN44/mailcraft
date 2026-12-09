@@ -162,6 +162,12 @@ impl MailApp {
     }
 
     pub(super) fn open_attachment(&mut self, i: usize) {
+        // A message attached to a message: in a message window of MailCraft's own, as Outlook
+        // opens one (issue #434), not the system's mail app.
+        if self.session.is_attached_message(i) {
+            self.run("attachment.openMessage", json!({"index": i}));
+            return;
+        }
         if self.services.downloads() {
             self.download_attachment(i);
             return;

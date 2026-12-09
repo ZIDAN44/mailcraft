@@ -120,6 +120,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("attachment.saveAll", "Save all attachments", "Reading pane", save_all_attachments).params(r#"{"dir": string, "indices"?: [number] (only these attachments)}"#).when(has_reading)
             .asks(),
         CommandSpec::new("attachment.preview", "Preview attachment", "Reading pane", preview_attachment).params(r#"{"index": number}"#).when(has_reading),
+        CommandSpec::new("attachment.openMessage", "Open attached message", "Reading pane", |s, v| {
+            let index = p::u64(v, "index").and_then(|i| usize::try_from(i).ok()).ok_or_else(|| CmdError::Params("`index` is required".into()))?;
+            s.open_attached_message(index)
+        })
+        .params(r#"{"index": number (an attached message, .eml)}"#)
+        .when(has_reading),
         CommandSpec::new("picture.save", "Save picture", "Reading pane › Picture", save_picture)
             .params(r#"{"key": string (an open message), "src": string (the picture as the message names it), "path": string}"#)
             .asks(),
