@@ -226,6 +226,20 @@ impl Data {
                 }
                 let Some(PimItem { el, .. }) = self.pim.get_mut(n) else { continue };
                 for u in updates {
+                    // An extended property (as Outlook keeps a task's being done): its value
+                    // replaces the one of the same property, as Exchange keeps it.
+                    if let Some(id) = u.kids.first().filter(|k| k.name == "ExtendedFieldURI").and_then(|k| k.attr("PropertyId")) {
+                        let id = id.to_string();
+                        el.kids.retain(|k| {
+                            !(k.name == "ExtendedProperty" && k.find("ExtendedFieldURI").and_then(|f| f.attr("PropertyId")) == Some(&id))
+                        });
+                        if u.name == "SetItemField"
+                            && let Some(new) = u.kids.iter().find(|k| k.name != "ExtendedFieldURI").and_then(|w| w.kids.first())
+                        {
+                            el.kids.push(new.clone());
+                        }
+                        continue;
+                    }
                     let field = u.find("FieldURI").and_then(|f| f.attr("FieldURI")).and_then(|f| f.split(':').nth(1)).unwrap_or("").to_string();
                     el.kids.retain(|k| k.name != field);
                     if u.name == "SetItemField"
