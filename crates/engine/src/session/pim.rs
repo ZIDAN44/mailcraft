@@ -474,6 +474,7 @@ impl Session {
         p.groups.retain(|g| !g.members.is_empty());
         p.calendars.retain(|c| c.id != id);
         p.events.retain(|e| e.calendar != id);
+        self.forget_gone_group_folds(&account);
         self.after_pim_change(&account, false);
         Ok(serde_json::json!({"closed": email}))
     }
