@@ -870,6 +870,7 @@ Work hours
 The calendar shades the hours outside them
 Options
 General
+Show week numbers | Off
 Reminders over other apps' windows
 On
 The Reminders window comes up over the app you're working in, without taking the keyboard from it
