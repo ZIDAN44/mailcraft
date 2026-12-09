@@ -76,10 +76,11 @@ pub(super) fn serve_at(data: Data, at: &str) -> Server {
         for conn in l.incoming() {
             let Ok(s) = conn else { continue };
             let shared = shared.clone();
-            if let Ok(mut d) = shared.lock() {
+            let number = shared.lock().map_or(0, |mut d| {
                 d.traffic.connections += 1;
-            }
-            std::thread::spawn(move || serve_connection(s, &shared));
+                d.traffic.connections
+            });
+            std::thread::spawn(move || serve_connection(s, &shared, number));
         }
     });
     Server { url, data }
@@ -94,6 +95,9 @@ struct Request {
     /// `X-AnchorMailbox`.
     anchor: String,
     agent: String,
+    /// `X-PreferServerAffinity`, and the `Cookie` sent (issue #145).
+    affinity: String,
+    cookie: String,
     body: Vec<u8>,
 }
 
@@ -106,6 +110,8 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> Option<Request> {
         routed: header("x-publicfoldermailbox"),
         anchor: header("x-anchormailbox"),
         agent: header("user-agent"),
+        affinity: header("x-preferserveraffinity"),
+        cookie: header("cookie"),
         body: r.body,
     })
 }
@@ -113,6 +119,9 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> Option<Request> {
 /// One connection's sign-in: NTLM's handshake, once (or Basic on every request, when set to).
 #[derive(Default)]
 struct SignIn {
+    /// The connection's number, which its challenge is made of: each connection's its own, as
+    /// a real server's are (an answer to one is refused on another).
+    number: usize,
     signed_in: bool,
     challenge: Option<crate::ntlm::Challenge>,
     /// A request was answered on it, signed in.
@@ -136,6 +145,13 @@ impl SignIn {
             (d.basic, d.open, d.lower_case_schemes)
         };
         let named = |scheme: &str| if lower { scheme.to_ascii_lowercase() } else { scheme.to_string() };
+        // An NTLM sign-in on a connection signed in starts its sign-in again, as IIS does: an
+        // answer to another connection's challenge, handed to this one by a proxy (issue #372),
+        // isn't taken for this one's sign-in.
+        if !basic && !open && self.signed_in && auth.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("ntlm ")) {
+            self.signed_in = false;
+            self.challenge = None;
+        }
         if basic && !open {
             let expected = format!("Basic {}", mailcraft_model::base64::encode(format!("{DOMAIN}\\{USER}:{PASSWORD}").as_bytes()));
             if auth != expected {
@@ -145,7 +161,7 @@ impl SignIn {
         } else if !self.signed_in && !open {
             match auth.strip_prefix("NTLM ").and_then(unb64) {
                 Some(m) if m.get(8) == Some(&1) => {
-                    let c = crate::ntlm::make_challenge([9; 8], &[]);
+                    let c = crate::ntlm::make_challenge((0x0909_0909_0909_0909u64 ^ self.number as u64).to_le_bytes(), &[]);
                     self.challenge = crate::ntlm::challenge(&c).ok();
                     respond(s, 401, &[("WWW-Authenticate", format!("{} {}", named("NTLM"), mailcraft_model::base64::encode(&c)))], b"");
                     return false;
@@ -153,6 +169,7 @@ impl SignIn {
                 Some(m) if m.get(8) == Some(&3) => {
                     let ok = self.challenge.as_ref().is_some_and(|c| crate::ntlm::verify(c, &m, USER, DOMAIN, PASSWORD));
                     if !ok {
+                        shared.lock().unwrap().refused += 1;
                         respond(s, 401, &[("WWW-Authenticate", "NTLM".into()), ("WWW-Authenticate", "Negotiate".into())], b"");
                         return false;
                     }
@@ -175,9 +192,9 @@ impl SignIn {
 }
 
 /// Requests on one kept-open connection: NTLM signs it in once.
-fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>) {
+fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>, number: usize) {
     let mut reader = BufReader::new(s.try_clone().unwrap());
-    let mut sign_in = SignIn::default();
+    let mut sign_in = SignIn { number, ..SignIn::default() };
     // The request in hand, answered by the time the loop comes round again (every way through
     // it answers), and marked so before the next is waited for.
     let mut in_hand: Option<usize> = None;
@@ -200,12 +217,22 @@ fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>) {
             continue;
         }
         let doc = parse(&String::from_utf8_lossy(&r.body));
+        let name = doc.find("Body").and_then(|b| b.kids.first()).map(|k| k.name.clone()).unwrap_or_default();
+        let affine = r.affinity.eq_ignore_ascii_case("true");
+        if shared.lock().unwrap().lands_elsewhere(&name, affine, &r.cookie) {
+            let answer = envelope(&name, &[super::err("ErrorSubscriptionNotFound")]);
+            respond(&mut s, 200, &[], answer.as_bytes());
+            continue;
+        }
         let (status, answer) = if doc.find("Autodiscover").is_some_and(|a| a.find("EMailAddress").is_some()) {
             (200, autodiscover(shared, &doc))
         } else {
             operation(shared, &doc, r.routed, r.anchor)
         };
-        respond(&mut s, status, &[], answer.as_bytes());
+        let balanced = shared.lock().unwrap().balanced;
+        let cookie = [("Set-Cookie", format!("{}; path=/EWS", super::watching::BACKEND))];
+        let headers: &[(&str, String)] = if balanced && affine && name == "Subscribe" { &cookie } else { &[] };
+        respond(&mut s, status, headers, answer.as_bytes());
     }
 }
 
@@ -261,6 +288,12 @@ fn operation(shared: &Arc<Mutex<Data>>, doc: &El, routed: String, anchor: String
             "<soap:Envelope><soap:Body><soap:Fault><faultstring>no operation</faultstring></soap:Fault></soap:Body></soap:Envelope>".into(),
         );
     };
+    // As Exchange: a time zone whose two changes fall on the same day is refused whole (issue #140).
+    if op.name == "GetUserAvailabilityRequest" && super::availability::zone_refused(&op) {
+        let fault = "<soap:Envelope><soap:Body><soap:Fault><faultcode>a:ErrorTimeZone</faultcode>\
+                     <faultstring>The specified time zone isn't valid.</faultstring></soap:Fault></soap:Body></soap:Envelope>";
+        return (500, fault.into());
+    }
     // A slow server: listing a mail folder waits while the test holds it (without holding up
     // the others); a minute at most, so a test that never lets go fails rather than hangs.
     let hold = {
@@ -275,8 +308,33 @@ fn operation(shared: &Arc<Mutex<Data>>, doc: &El, routed: String, anchor: String
         }
         shared.lock().unwrap().held -= 1;
     }
+    // A big calendar: listing it takes a while (the server not held meanwhile).
+    // A big mailbox: listing a mail folder but its Inbox takes a while too.
+    let slow = {
+        let d = shared.lock().unwrap();
+        let folder = op.child("ParentFolderIds").and_then(|p| p.kids.first());
+        let pim = d.pim_folder(folder);
+        let inbox = folder.and_then(|f| d.folder_id(f)).is_some_and(|id| d.folders.iter().any(|x| x.id == id && x.known.as_deref() == Some("inbox")));
+        if op.name != "FindItem" {
+            None
+        } else if pim {
+            d.pim_slow
+        } else {
+            d.mail_slow.filter(|_| !inbox)
+        }
+    };
+    if let Some(wait) = slow {
+        std::thread::sleep(wait);
+    }
     let mut d = shared.lock().unwrap();
     d.calls.push(op.name.clone());
+    let mut boxes = Vec::new();
+    op.all("Mailbox", &mut boxes);
+    for address in boxes.iter().filter_map(|b| b.find("EmailAddress")) {
+        if d.others_asked.len() < 10_000 {
+            d.others_asked.push(format!("{} {}", op.name, address.text.trim().to_ascii_lowercase()));
+        }
+    }
     let version = doc.find("RequestServerVersion").and_then(|v| v.attr("Version")).unwrap_or_default().to_string();
     if d.refuses_version(&op.name, &version) {
         drop(d);
@@ -284,19 +342,68 @@ fn operation(shared: &Arc<Mutex<Data>>, doc: &El, routed: String, anchor: String
                      <faultstring>The specified server version is invalid.</faultstring></soap:Fault></soap:Body></soap:Envelope>";
         return (500, fault.into());
     }
+    // As Exchange: a field its schema doesn't know refuses the request whole (issue #191).
+    if let Some(field) = super::schema::unknown_field(&op, &d.refused_fields) {
+        if d.field_refusals.len() < 1000 {
+            d.field_refusals.push(field);
+        }
+        drop(d);
+        let fault = "<soap:Envelope><soap:Body><soap:Fault><faultcode>a:ErrorInvalidRequest</faultcode>\
+                     <faultstring>The request is invalid.</faultstring></soap:Fault></soap:Body></soap:Envelope>";
+        return (500, fault.into());
+    }
+    if let Some(id) = newer_id(&op).filter(|_| d.exchange_2010) {
+        d.schema_refusals += 1;
+        drop(d);
+        let fault = format!(
+            "<soap:Envelope><soap:Body><soap:Fault><faultcode>a:ErrorSchemaValidation</faultcode>\
+             <faultstring>The request failed schema validation: The 'Id' attribute is invalid - The value '{id}' is invalid \
+             according to its datatype 'http://schemas.microsoft.com/exchange/services/2006/types:DistinguishedFolderIdNameType' \
+             - The Enumeration constraint failed.</faultstring></soap:Fault></soap:Body></soap:Envelope>"
+        );
+        return (500, fault);
+    }
     d.routed = routed;
     if !anchor.is_empty() && d.anchors.len() < 1000 {
         d.anchors.push(anchor);
+    }
+    // A person's photo (issue #223): as Exchange, the answer is the response itself, and one
+    // with none is HTTP 404 (its picture empty, as Gromox's).
+    if op.name == "GetUserPhoto" {
+        let who = op.text_of("Email").unwrap_or("").trim().to_lowercase();
+        let photo = d.photos.iter().find(|(e, _)| e.eq_ignore_ascii_case(&who)).map(|(_, p)| mailcraft_model::base64::encode(p));
+        drop(d);
+        let (status, data) = match photo {
+            Some(p) => (200, p),
+            None => (404, String::new()),
+        };
+        return (
+            status,
+            format!(
+                "<soap:Envelope><soap:Body><m:GetUserPhotoResponse ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode>\
+                 <m:HasChanged>true</m:HasChanged><m:PictureData>{data}</m:PictureData></m:GetUserPhotoResponse></soap:Body></soap:Envelope>"
+            ),
+        );
     }
     let (name, parts) = d.route(&op);
     drop(d);
     (200, envelope(&name, &parts))
 }
 
+/// The first distinguished folder an operation names that Exchange 2010 doesn't know.
+fn newer_id(op: &El) -> Option<String> {
+    let mut ids = Vec::new();
+    op.all("DistinguishedFolderId", &mut ids);
+    ids.iter().filter_map(|f| f.attr("Id")).find(|id| ["archive", "conversationhistory", "syncissues"].contains(id)).map(str::to_string)
+}
+
 /// An operation's response element in its envelope: its response messages (each named for the
 /// operation), or, for automatic replies and reminders, its parts as they are.
 fn envelope(name: &str, parts: &[String]) -> String {
-    let reminders = name.starts_with("GetReminders") || name.starts_with("PerformReminderAction");
+    // Answers whose result and response code are on the answer itself, not in response messages.
+    let reminders = ["GetReminders", "PerformReminderAction", "GetInboxRules", "UpdateInboxRules", "GetRoomLists", "GetRooms"]
+        .iter()
+        .any(|n| name.starts_with(n));
     let class = if !reminders {
         String::new()
     } else if parts.concat().contains(">NoError<") {
@@ -304,7 +411,7 @@ fn envelope(name: &str, parts: &[String]) -> String {
     } else {
         " ResponseClass=\"Error\"".to_string()
     };
-    let inner = if name.starts_with("GetUserOof") || name.starts_with("SetUserOof") || reminders {
+    let inner = if name.starts_with("GetUserOof") || name.starts_with("SetUserOof") || name.starts_with("GetUserAvailability") || reminders {
         parts.concat()
     } else {
         let tag = name.trim_end_matches("Response").to_string() + "ResponseMessage";

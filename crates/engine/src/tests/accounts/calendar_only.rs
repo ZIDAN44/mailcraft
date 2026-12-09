@@ -83,7 +83,11 @@ fn what_it_needs_is_asked_for() {
     assert!(
         add(&mut s, json!({"email": "zo@example.org", "username": "z\no","password": "pw", "dav": SERVER})).is_some_and(|e| e.contains("user name"))
     );
-    assert!(add(&mut s, json!({"email": "zoe@example.org", "password": "pw", "dav": SERVER})).is_some_and(|e| e.contains("already")));
+    // The same one again (another server's would be another account, issue #366).
+    assert!(
+        add(&mut s, json!({"email": "zoe@example.org", "password": "pw", "dav": "http://localhost:8080/dav/"}))
+            .is_some_and(|e| e.contains("already"))
+    );
 }
 
 #[test]
@@ -215,4 +219,53 @@ fn an_account_looking_only_when_asked_is_left_out_of_send_receive_for_all() {
     s.run("account.checkEvery", &json!({"account": daily, "minutes": 30})).unwrap();
     let c = s.account(&daily).unwrap().config.clone();
     assert!(!c.check_by_hand && c.check_every == Some(30));
+}
+
+/// Issue #176: a mail account added with the calendar and contacts servers its provider's settings
+/// named starts with them; one not on https is refused, and with none it looks for them.
+#[test]
+fn a_mail_account_starts_with_the_servers_its_settings_name() {
+    let mut s = sample_session("dav-from-autoconfig");
+    let with = s
+        .run("account.add", &json!({"email": "kim@cloud.example", "password": "pw", "caldav": format!("{SERVER}/calendars/kim/"), "carddav": SERVER}))
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let dav = s.account(&with).unwrap().config.dav.clone().unwrap();
+    assert_eq!((dav.caldav.as_str(), dav.carddav.as_str(), dav.username), ("https://cloud.example.org/remote.php/dav/calendars/kim/", SERVER, None));
+    let bad = s.run("account.add", &json!({"email": "lee@cloud.example", "password": "pw", "caldav": "http://cloud.example.org/dav"}));
+    assert!(bad.is_err(), "{bad:?}");
+    assert!(s.accounts.iter().all(|a| a.config.email != "lee@cloud.example"), "not added");
+    let without = s.run("account.add", &json!({"email": "ann@cloud.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    assert_eq!(s.account(&without).unwrap().config.dav, None, "found as it connects");
+}
+
+/// Issue #366: an Apple ID that is the address of a mail account already here; its calendars and
+/// contacts are added beside that mail account. The same one twice is still turned away.
+#[test]
+fn its_address_may_be_a_mail_accounts_too() {
+    let mut s = Session::open(Some(temp("calendar-only-same-address")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let mail = json!({"email": "zoe@example.org", "password": "pw", "imapHost": "127.0.0.1", "imapPort": 1});
+    let add = |s: &mut Session, v: &serde_json::Value| s.run("account.add", v).map(|r| r["account"].as_str().unwrap().to_string());
+    let mail_id = add(&mut s, &mail).unwrap();
+    let cal = json!({"email": "Zoe@example.org", "username": "zoe", "password": "app-pw", "dav": SERVER});
+    let cal_id = add(&mut s, &cal).expect("calendars and contacts beside the mail");
+    assert_ne!(mail_id, cal_id);
+    assert!(s.account(&cal_id).unwrap().config.is_calendar_only());
+    // Over their calendars and address books, not named the same.
+    assert_eq!(s.account_heading(&mail_id), "zoe@example.org");
+    assert_eq!(s.account_heading(&cal_id), "Zoe@example.org · cloud.example.org");
+    // Each is turned away a second time; another server's calendars are another account.
+    assert!(add(&mut s, &cal).is_err_and(|e| e.to_string().contains("already added")));
+    assert!(add(&mut s, &mail).is_err_and(|e| e.to_string().contains("already added")));
+    let elsewhere = json!({"email": "zoe@example.org", "password": "pw", "dav": "https://dav.example.net/"});
+    let third = add(&mut s, &elsewhere).unwrap();
+    assert_eq!(s.account_heading(&third), "zoe@example.org · dav.example.net");
+    assert_eq!(s.account_heading("nobody"), "");
+    // A mail account may take that address too, while no other mail account has it.
+    let other = add(&mut s, &json!({"email": "riley@example.org", "password": "pw", "imapHost": "127.0.0.1", "imapPort": 1})).unwrap();
+    assert!(s.run("account.update", &json!({"account": other, "email": "zoe@example.net"})).is_ok());
+    let taken = s.run("account.update", &json!({"account": other, "email": "ZOE@example.org"}));
+    assert!(taken.is_err_and(|e| e.to_string().contains("already added")));
 }

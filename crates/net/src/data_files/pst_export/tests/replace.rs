@@ -25,8 +25,10 @@ fn account() -> Pim {
         note: Note { uid: uid.into(), text: text.into(), color: 3, modified: 1_790_000_000, files: Vec::new() },
         ..Default::default()
     };
-    let task =
-        |uid: &str, title: &str| StoredTask { task: Task { uid: uid.into(), title: title.into(), modified: 1_790_000_000, ..Default::default() } };
+    let task = |uid: &str, title: &str| StoredTask {
+        task: Task { uid: uid.into(), title: title.into(), modified: 1_790_000_000, ..Default::default() },
+        ..Default::default()
+    };
     Pim {
         events: vec![event("e1@example.com", "Standup", 1_792_000_800), event("e2@example.com", "Review", 1_792_100_800)],
         cards: vec![card("c1", "Ana Lima"), card("c2", "Ben Ruiz")],
@@ -145,6 +147,7 @@ fn two_accounts_in_one_file_keep_their_own_copies() {
         name: name.into(),
         partstat: partstat.into(),
         rsvp: partstat == "NEEDS-ACTION",
+        ..Default::default()
     };
     let meeting = |partstat: &str| StoredEvent {
         calendar: "local".into(),

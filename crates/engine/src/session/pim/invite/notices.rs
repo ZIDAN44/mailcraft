@@ -10,11 +10,15 @@
 //! itself (a colleague's on the same server) is the server's to take on, as it does whatever it's
 //! told; one to a meeting MailCraft put there from the invitation's mail is mailed.
 //!
+//! Exchange (EWS, and Microsoft 365 through Graph) gives the user's answer to a meeting in their
+//! own calendar there itself, and mails it to the organizer: MailCraft gives it with the copy,
+//! and mails only what it can't.
+//!
 //! Microsoft Graph sends the invitations of a meeting stored there itself: MailCraft doesn't. Nor
 //! does an account with calendars and contacts only (issue #61), which has no mail to send them
 //! with: on a server that schedules, the server sends them and the answers.
 
-use mailcraft_model::pim::{MAX_NOTICES, Notice, is_server_calendar};
+use mailcraft_model::pim::{EWS_CALENDAR, MAX_NOTICES, Notice, is_server_calendar};
 
 use super::*;
 
@@ -63,9 +67,9 @@ impl Session {
             // guests, never invited, hear nothing.
             Route::Wait if method == "CANCEL" && href.is_empty() && event.recurrence_id.is_none() => {
                 let p = self.pim_mut(account);
-                let before = p.notices.len();
-                p.notices.retain(|n| !(n.uid == event.uid && n.method == "REQUEST"));
-                let never_sent = p.notices.len() != before;
+                let never_sent = p.notices.iter().any(|n| n.uid == event.uid && n.method == "REQUEST");
+                // Its updates waiting too: the guests never had it.
+                p.notices.retain(|n| !(n.uid == event.uid && matches!(n.method.as_str(), "REQUEST" | "UPDATE")) || !never_sent);
                 self.save_pim(account);
                 if never_sent { Ok(0) } else { self.send_invitations(event, account, method) }
             }
@@ -95,6 +99,19 @@ impl Session {
         let href = if deleted { copy.iter().find(|e| !e.href.is_empty()).map(|e| e.href.clone()).unwrap_or_default() } else { String::new() };
         // Never stored there: nothing to wait for, and nobody but MailCraft tells the organizer.
         let nothing_stored = deleted && href.is_empty();
+        // Exchange (EWS, Graph) gives an answer to a meeting in the account's own calendar itself,
+        // as Outlook gives it there (on its copy, sent with the copy), and mails the organizer:
+        // MailCraft doesn't, beside it. One with no copy there (never stored, or deleted) is
+        // mailed now; one its copy can't take (the user's own there) once the sync says so
+        // (`DavSync::mail_answers`).
+        if matches!(stat, "ACCEPTED" | "TENTATIVE" | "DECLINED") && self.answers_on_server(account, calendar) {
+            if deleted || !copy.iter().any(|e| !e.href.is_empty()) {
+                return self.send_reply(account, event, stat);
+            }
+            let n = Notice { uid: event.uid.clone(), method: "REPLY".into(), answer: stat.into(), event: event.clone(), ..Default::default() };
+            self.add_notice(account, n);
+            return Ok(());
+        }
         match self.calendar_route(account, calendar) {
             // The server answers for an account with no mail (it has the answer in the copy).
             Route::Server => return Ok(()),
@@ -107,6 +124,18 @@ impl Session {
         let n = Notice { uid: event.uid.clone(), method: "REPLY".into(), answer: stat.into(), event: event.clone(), href, by_mail };
         self.add_notice(account, n);
         Ok(())
+    }
+
+    /// Whether the server answers meetings in `account`'s `calendar` itself ([`Self::answer_organizer`]):
+    /// an Exchange (EWS) account's own calendar, or one of a Microsoft 365 (Graph) account's own
+    /// (not a colleague's opened there).
+    pub(super) fn answers_on_server(&self, account: &str, calendar: &str) -> bool {
+        let Some(a) = self.account(account) else { return false };
+        match (&a.config.graph, &a.config.ews) {
+            (Some(_), _) => is_server_calendar(calendar),
+            (None, Some(_)) => calendar == EWS_CALENDAR,
+            (None, None) => false,
+        }
     }
 
     /// Keep a message to send once the server has the change: the newest of each kind only.
@@ -150,7 +179,14 @@ impl Session {
                 waiting.push(n);
             } else {
                 let master = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first()).map(|e| e.event.clone());
-                ready.push((n, master));
+                // An update of one occurrence: that occurrence as stored, not the series (issue
+                // #235: its mail named the series' start, and sent the guests the whole series).
+                let own = n
+                    .event
+                    .recurrence_id
+                    .filter(|_| matches!(n.method.as_str(), "REQUEST" | "UPDATE"))
+                    .and_then(|at| parts.iter().find(|e| e.event.recurrence_id == Some(at)).map(|e| e.event.clone()));
+                ready.push((n, own.or(master)));
             }
         }
         p.notices = waiting;
@@ -168,8 +204,8 @@ impl Session {
             // The version the server stored, unless the server mailed the guests itself after all
             // (it says it delivered them: one that doesn't do as `SCHEDULE-AGENT` asks). Gone
             // meanwhile, it isn't sent.
-            "REQUEST" => match stored {
-                Some(s) if !s.server_delivered => self.send_invitations(&s, account, "REQUEST"),
+            "REQUEST" | "UPDATE" => match stored {
+                Some(s) if !s.server_delivered => self.send_invitations(&s, account, &n.method),
                 _ => Ok(0),
             },
             "CANCEL" => {

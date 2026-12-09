@@ -214,6 +214,27 @@ fn an_unusual_address_still_comes_in() {
     assert!(lines.iter().any(|l| l.contains("\"a b\"@x.example")) && lines.iter().any(|l| l.contains("first.last+tag@x.example.")), "{lines:#?}");
 }
 
+/// An Exchange account's sender and recipients may have only a directory path for an address,
+/// no SMTP one, and their address for a name (Outlook.com's): they come in by that address.
+#[test]
+fn an_exchange_address_kept_only_as_a_name_comes_in() {
+    let path = || Val::Text("/o=First Organization/ou=Exchange Administrative Group/cn=Recipients/cn=zoe".into());
+    let props: HashMap<u16, Val<'static>> = HashMap::from([
+        (0x001A, Val::Text("IPM.Note".into())),
+        (0x0C1A, Val::Text("zoe@x.example".into())),
+        (0x0C1E, Val::Text("EX".into())),
+        (0x0C1F, path()),
+        (0x0042, Val::Text("zoe@x.example".into())),
+        (0x0064, Val::Text("EX".into())),
+        (0x0065, path()),
+    ]);
+    let cy = HashMap::from([(0x3001, Val::Text("cy@x.example".into())), (0x3002, Val::Text("EX".into())), (0x0C15, Val::Int(1))]);
+    let it = item_of(&|id| get(&props, id), &[|id| get(&cy, id)], Vec::new(), &Named::default());
+    assert_eq!((it.from.name.as_str(), it.from.email.as_str()), ("", "zoe@x.example"));
+    assert_eq!(it.to.iter().map(|a| (a.name.as_str(), a.email.as_str())).collect::<Vec<_>>(), [("", "cy@x.example")]);
+    assert_eq!(it.recipients_without_address, 0);
+}
+
 /// A header-less item's recipient with no address anywhere is counted among what the import
 /// couldn't bring in; a header item's own To and Cc still have it.
 #[test]

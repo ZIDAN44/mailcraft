@@ -13,6 +13,19 @@ A version's release comes after its test builds: a test build of 0.33.0 updates 
 `MAILCRAFT_NO_AUTO_UPDATE=1`. The workflow's `kind` input publishes a release (the default) or a
 test build.
 
+## Choosing whether it updates
+
+**File › Options › General › Update MailCraft by itself** chooses:
+
+| Choice | What MailCraft does |
+|---|---|
+| **Yes** (the default) | Updates as above, as the copy was installed. |
+| **Releases only** | Updates to the next release only, never to a test build, even on a copy installed as a test build. |
+| **No** | Never looks for an update nor installs one, not even one downloaded before. **Check for updates** in File › About still asks when you click it, and offers the download (on Windows the `.msi`, or the portable `.zip` for a portable copy); nothing installs by itself. |
+
+An organisation's profile can set this choice, and lock it ([`updates`](organisations.md)). Locked
+to **No**, File › About doesn't check either.
+
 ## How an update installs
 
 1. **Check.** MailCraft asks GitHub for its releases a minute after it starts, then every hour.
@@ -20,11 +33,14 @@ test build.
    A failed check tries again after 5, then 10, 20 and 40 minutes.
 2. **Download.** The installer for this platform goes into `<data>/updates` as
    `<file>.<size>.part`. If the download stops, it carries on from where it was.
-3. **Verify.** The file's size and SHA-256 checksum must match the release's own record: GitHub's
-   `digest` for the file, or else the release's `SHA256SUMS.txt`. A file that doesn't match is
-   deleted.
+3. **Verify.** The file's size and SHA-256 checksum must match its line in the release's
+   `SHA256SUMS.txt`, and that file's signature `SHA256SUMS.txt.minisig` must check out against
+   the project's public key and name this release ([signed updates](#signed-updates)); GitHub's
+   `digest` for the file, when there is one, must say the same. A release without a signature
+   isn't installed, and a file that doesn't match is deleted. (Versions before 0.42.0 hold the file
+   to GitHub's `digest`, or else the release's `SHA256SUMS.txt`, alone.)
 4. **Announce.** A bar offers **Restart now** or **Later**. The system shows one notification per
-   version, and the status bar shows the download's progress.
+   version, and the **Activity** button's ring and panel show the download's progress.
 5. **Close.** Closing MailCraft offers **Update and close** or **Close without updating**. If the
    download isn't finished, it carries on the next time MailCraft runs.
 6. **Install.** A small helper waits for MailCraft to exit and installs the update. After
@@ -44,7 +60,9 @@ test build.
 
 ## Per platform
 
-- **Windows:** The MSI installs for all users, so approve each update as an administrator.
+- **Windows:** The MSI installs for all users, so approve each update as an administrator. A
+  portable copy (`portable.txt` beside it) updates from the portable `.zip` instead, with no
+  administrator needed, and File › About's **Check for updates** offers that `.zip` too.
 - **macOS:** Move MailCraft to **Applications** before it can update itself. On a standard
   account, use `~/Applications` instead. A copy run from the disk image or Downloads doesn't update.
   After each update, macOS asks once whether MailCraft may read its passwords from the keychain
@@ -78,8 +96,42 @@ ones. At each start MailCraft tidies whatever else the old id left:
   checking, scheduling, how this copy was installed, and the helper; `self_update/renamed.rs`:
   tidying what the old id left.
 - `crates/engine/src/session.rs` (`newer_release`): which release is newer, by channel.
-- `crates/net/src/updates.rs` and `updates/download.rs`: reading the release list and downloading.
+- `crates/net/src/updates.rs` and `updates/download.rs`: reading the release list and downloading;
+  `updates/signed.rs`: the public keys and checking the checksums' signature.
 - `crates/ui-egui/src/app/updates.rs` and `dialogs/closing.rs`: the bar and the close dialog.
 
-Signed updates, staged rollouts and delta downloads are still missing. See
-[known gaps](gaps.md#4-signed-updates-and-releases).
+## Signed updates
+
+A release's `SHA256SUMS.txt` can be signed with [minisign](https://jedisct1.github.io/minisign/)
+(or rsign2, its Rust port, which writes the same files). The signature covers every file by its
+checksum, for every system at once, and its trusted comment, `MailCraft <tag>`, names the release,
+so an older release's checksums can't stand in for a newer one's. MailCraft is built with the
+project's public key from 0.42.0 on (`KEYS` in `crates/net/src/updates/signed.rs`), so every
+release from then must be signed. MailCraft reads minisign's files itself and checks them with
+what it already uses (`ring`'s Ed25519, RustCrypto's BLAKE2b).
+
+How it was switched on (the owner, once), in this order; for a new key, the same:
+
+1. Make a key pair without a password, kept off any repository, with a copy somewhere safe (a
+   password manager): `minisign -G -W -p mailcraft.pub -s mailcraft.key` (or
+   `rsign generate -W -p … -s …`). Lost, no build that knows its public key takes an update
+   again until it's installed by hand.
+2. Add the private key's file, as it is, as the repository secret `MAILCRAFT_UPDATE_KEY`.
+   `release.yml` signs `SHA256SUMS.txt` with it from the next release on.
+3. Then put the second line of `mailcraft.pub` (`RW…`) in `KEYS` in
+   `crates/net/src/updates/signed.rs`. From the version built with it, every later release must
+   be signed. Earlier versions keep checking the SHA-256 alone, so they still update to it.
+
+Once a key is in `KEYS`, `release.yml` won't publish a release it can't sign, or whose signature
+doesn't check out against one of those keys for that release (the secret isn't the key's): the
+builds with the key wouldn't install it.
+
+To change keys, list the new public key beside the old one for a version or two, then sign with
+the new key and drop the old one. If the private key leaks, builds that know it still trust what
+it signs: build a version with a new key alone and ask testers to install it by hand.
+
+A release can be checked by hand: `minisign -V -p mailcraft.pub -m SHA256SUMS.txt`, then
+`sha256sum -c SHA256SUMS.txt --ignore-missing`.
+
+Code-signed builds, staged rollouts and delta downloads are still missing. See
+[known gaps](gaps.md#2-signed-updates-and-releases).

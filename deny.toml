@@ -23,6 +23,8 @@ unknown-git = "deny"
 unknown-registry = "deny"
 allow-git = [
     "https://github.com/storytold/craft-libs",
+    # The Craft apps' AI-agents settings, which craft-control's `agents` feature reads (#255).
+    "https://github.com/storytold/craft-ai-integrations",
     "https://github.com/storytold/egui",
     "https://github.com/storytold/winit",
 ]
@@ -42,19 +44,32 @@ ignore = [
     # no build of MailCraft compiles glib (`cargo tree -i glib --target <any>` prints nothing).
     { id = "RUSTSEC-2024-0429", reason = "glib only in the lockfile, through drag's Linux deps; never built" },
     # Timing side channels in RSA (Marvin) and in the big-integer code under P-256/P-384, in the
-    # crypto S/MIME and OpenPGP use (cms, pgp, p256/p384, cx448) and Kerberos uses (sspi, picky).
-    # Both need an attacker who can time the private key at work, many times over; MailCraft uses
-    # it only on this computer, when the user signs or opens their own mail or signs in, never as a
-    # service and never answering automatically, and every decryption failure is one error.
-    # Fixed upstream only in the next RustCrypto family: rsa 0.10 (RustCrypto/RSA#626, closed
-    # 2026-11-01, in its release candidates) and crypto-bigint 0.7.6 (p256 0.14). pgp 0.21, cms 0.2
-    # and x509-ocsp 0.2 still need the stable family, so this waits for rsa 0.10.0 and cms 0.3.0;
-    # rPGP ignores the crypto-bigint notice for the same reason.
+    # crypto OpenPGP uses (pgp 0.21: rsa 0.9, p256/p384 0.13, cx448) and the RSA release candidate
+    # S/MIME and Kerberos share (sspi, picky). Both need an attacker who can time the private key
+    # at work, many times over; MailCraft uses it only on this computer, when the user signs or
+    # opens their own mail or signs in, never as a service and never answering automatically, and
+    # every decryption failure is one error. Fixed upstream in rsa 0.10.0 (RustCrypto/RSA#626) and
+    # crypto-bigint 0.7.6 (p256 0.14, which S/MIME is on). S/MIME is on rsa 0.10.0-rc.18, the
+    # candidate sspi 0.23 and picky 7.0.0-rc.27 pin exactly (Devolutions/picky-rs#601 moves picky
+    # to 0.10.0), and pgp 0.21 is on the family before (rpgp/rpgp#916 moves it): this waits for
+    # both. rPGP ignores the crypto-bigint notice for the same reason.
     { id = "RUSTSEC-2023-0071", reason = "rsa: local signing, decrypting and Kerberos sign-in only, no oracle" },
-    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 under p256/p384, pgp and cx448: local use only" },
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 under pgp's p256/p384 and cx448: local use only" },
+    # curve25519-dalek's AVX-512 backend multiplies wrongly. 4.x picks that backend only when built
+    # with a nightly compiler (and run on a processor with AVX-512); MailCraft is built with stable,
+    # so 4.1.3 (under pgp 0.21, the newest, through ed25519-dalek 2 and x25519-dalek 2) always
+    # uses the plain backends, which are fine. The fix is in 5.1.0 alone, which sspi's 5 is on;
+    # this goes when pgp moves to curve25519-dalek 5.
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4 under pgp: AVX-512 only on nightly builds; stable here" },
+    # chrono and chrono-tz are unmaintained (no vulnerability; every version, no release to move
+    # to). The Craft apps' Rust house rules have time go through chrono, as PdfCraft does: a
+    # successor is chosen in craft-contrib's standards/house-rules-rust.md first (storytold/pdfcraft#7647).
+    # MailCraft uses them for the IANA zones (`model::dates::zone`) and the clock's local offset.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; required by the Craft apps' Rust house rules" },
+    { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained; goes with chrono until the house rules name a successor" },
 ]
 
-# Licences (see CLAUDE.md, clean room): only the permissive ones below pass. Copyleft licences
+# Licences (see AGENTS.md, clean room): only the permissive ones below pass. Copyleft licences
 # (GPL, LGPL, AGPL) are refused simply by being absent; a crate that offers one of them as an
 # alternative to a listed licence, such as `r-efi` or `self_cell`, still passes.
 [licenses]

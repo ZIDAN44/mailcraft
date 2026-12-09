@@ -243,11 +243,15 @@ fn the_version_line_names_the_program_and_its_build() {
 }
 
 mod accounts;
+mod agents;
 mod calendar;
 mod directory;
 mod mail;
 mod opening;
+mod organisation;
 mod organize;
+mod photos;
 mod safety;
 mod smime;
+mod view;
 mod writing;

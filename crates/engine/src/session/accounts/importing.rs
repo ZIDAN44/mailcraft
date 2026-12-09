@@ -12,6 +12,7 @@ use super::*;
 mod beside;
 mod follow_up;
 mod in_place;
+mod new_file;
 mod note;
 mod stopping;
 
@@ -200,7 +201,7 @@ impl Session {
 
     /// The account already holding the data file at `path` (by its record key, when known), but
     /// not `except`.
-    fn duplicate_of(&self, path: &str, record_key: &str, except: Option<&str>) -> Option<String> {
+    pub(super) fn duplicate_of(&self, path: &str, record_key: &str, except: Option<&str>) -> Option<String> {
         self.importing
             .sources
             .iter()
@@ -410,6 +411,8 @@ impl Session {
             status: SyncStatus::Syncing { folder: String::new() },
             quota: None,
             vacation: VacationState::Unknown,
+            server_rules: Default::default(),
+            shared_refused: Vec::new(),
         });
         self.save_accounts();
     }

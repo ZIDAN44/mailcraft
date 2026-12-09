@@ -32,13 +32,17 @@ pub(crate) struct FrameGuard {
     /// The panic is being let go to end MailCraft (what's written is kept once, not again as
     /// it passes the main window's guard on its way out).
     letting_go: bool,
+    /// The passes in a row that panicked, of each window of its own drawn by itself (issue
+    /// #287): one that panics pass after pass is let go as the main window would be.
+    #[cfg(not(target_arch = "wasm32"))]
+    windows: std::collections::HashMap<egui::ViewportId, u32>,
 }
 
-/// Run `draw`, a window of its own's drawing (`show_viewport_immediate`, which draws it in a pass
-/// of its own inside the main window's): a panic in it is kept in `caught`, for
-/// [`MailApp::frame_part_ended`] once that pass is over, and `T::default()` stands for what it
-/// would have given. Let out of the window's pass, the panic would leave egui unable to draw it
-/// again.
+/// Run `draw`, a window of its own's drawing, in its own pass or inside the main window's: a
+/// panic in it is kept in `caught`, for the guard once that pass is over
+/// ([`MailApp::window_drawn`], [`MailApp::window_pass_ended`]), and `T::default()` stands for what
+/// it would have given. Let out of the window's pass, the panic would leave egui unable to draw
+/// it again.
 pub(crate) fn guarded_window<T: Default>(caught: &mut Option<Box<dyn Any + Send>>, draw: impl FnOnce() -> T) -> T {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(draw)) {
         Ok(v) => v,
@@ -95,6 +99,41 @@ impl MailApp {
         }
     }
 
+    /// After a window of its own's pass, drawn by itself rather than inside the main window's: its
+    /// panic, if any, said, and counted for that window. A pass that ran cleanly ends its run; the
+    /// [`PANICKING_FRAMES`]th in a row lets the panic go, as the main window's would.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn window_pass_ended(&mut self, ctx: &egui::Context, caught: Option<Box<dyn Any + Send>>) {
+        let id = ctx.viewport_id();
+        let Some(payload) = caught else {
+            self.ui.frame_guard.windows.remove(&id);
+            return;
+        };
+        let g = &mut self.ui.frame_guard;
+        if g.letting_go {
+            std::panic::resume_unwind(payload);
+        }
+        let n = g.windows.entry(id).or_insert(0);
+        *n = n.saturating_add(1);
+        let panicking = *n;
+        if let Some(payload) = self.panic_said(FramePart::Ui, panicking, payload) {
+            std::panic::resume_unwind(payload);
+        }
+        // Said in the main window.
+        ctx.request_repaint();
+        ctx.request_repaint_of(egui::ViewportId::ROOT);
+    }
+
+    /// The runs of panicking passes of windows closed since are over: a message's window opened
+    /// again starts afresh (it has the same id).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn forget_closed_windows(&mut self, ctx: &egui::Context) {
+        let windows = &mut self.ui.frame_guard.windows;
+        if !windows.is_empty() {
+            ctx.input(|i| windows.retain(|id, _| i.raw.viewports.contains_key(id)));
+        }
+    }
+
     /// [`MailApp::frame_part_ended`] after a panic: the panic back when it's to end MailCraft.
     fn frame_panicked(&mut self, part: FramePart, payload: Box<dyn Any + Send>) -> Option<Box<dyn Any + Send>> {
         let g = &mut self.ui.frame_guard;
@@ -106,6 +145,14 @@ impl MailApp {
             g.panicking = g.panicking.saturating_add(1);
         }
         let panicking = g.panicking;
+        self.panic_said(part, panicking, payload)
+    }
+
+    /// A panic, the `panicking`th in a row: said, the dialog on top put away; or, at the
+    /// [`PANICKING_FRAMES`]th, what's being written kept as drafts and the panic given back to
+    /// end MailCraft.
+    fn panic_said(&mut self, part: FramePart, panicking: u32, payload: Box<dyn Any + Send>) -> Option<Box<dyn Any + Send>> {
+        let g = &mut self.ui.frame_guard;
         if panicking >= PANICKING_FRAMES {
             g.letting_go = true;
             log::error!("the window's {part:?} panicked in {panicking} frames in a row: keeping what's being written as drafts, and closing");

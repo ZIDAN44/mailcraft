@@ -99,14 +99,15 @@ impl Session {
             || p.deleted.iter().any(|t| w.hrefs.contains(&t.href))
     }
 
-    /// After a sync of an account's calendars: the mail of answers the server now has goes out of
-    /// the way; that of answers it refused (`refused`: their meetings' uids) stays.
-    pub(crate) fn tidy_after_sync(&mut self, account: &str, refused: &[String]) {
+    /// After a sync of an account's calendars (`sync`): the mail of answers the server now has
+    /// goes out of the way; that of answers it refused (`sync.refused`: their meetings' uids)
+    /// stays, unless its copy read again has the answer all the same.
+    pub(crate) fn tidy_after_sync(&mut self, account: &str, sync: &mailcraft_model::pim::DavSync) {
         let (mine, rest): (Vec<WaitingTidy>, Vec<WaitingTidy>) =
             std::mem::take(&mut self.tidy_waiting).into_iter().partition(|w| w.account == account);
         self.tidy_waiting = rest;
         for w in mine {
-            if refused.contains(&w.uid) {
+            if sync.refused.contains(&w.uid) && !self.answer_read_back(&w, &sync.events) {
                 continue;
             }
             if self.answer_pending(&w) {
@@ -115,6 +116,26 @@ impl Session {
                 self.tidy_meeting_mail(&w.account, &w.uid, &["REQUEST"], w.only.as_deref(), &w.upto, w.also.as_ref());
             }
         }
+    }
+
+    /// Whether the server's copy of `w`'s meeting, as `read` in the sync that refused a change to
+    /// it, has the user's answer that `w` waits for, in every part answered (issue #385). Exchange
+    /// gives the answer first, as its own, then sets the fields that differ; a field it refused
+    /// there left the invitation in the Inbox, though the answer was given.
+    fn answer_read_back(&self, w: &WaitingTidy, read: &[StoredEvent]) -> bool {
+        let mine = self.my_addresses();
+        let theirs = self.pim.get(&w.account).map(Pim::theirs).unwrap_or_default();
+        let answer = |e: &CalEvent| e.attendees.iter().find(|a| is_mine(&a.email, &mine)).map(|a| a.partstat.clone());
+        !w.upto.is_empty()
+            && w.upto.iter().all(|u| {
+                let Some(given) = answer(u) else { return false };
+                read.iter().any(|x| {
+                    x.event.uid == w.uid
+                        && x.event.recurrence_id == u.recurrence_id
+                        && !theirs.contains(&x.calendar)
+                        && answer(&x.event).is_some_and(|a| a.eq_ignore_ascii_case(&given))
+                })
+            })
     }
 
     /// Where an account's answered meeting mail goes, if anywhere: Deleted Items, or the folder

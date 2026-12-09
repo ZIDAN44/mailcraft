@@ -13,8 +13,19 @@ use crate::waiting::{events_until, eventually, until};
 mod calendars;
 mod directory;
 mod elsewhere;
+mod follow_up;
+mod free_busy;
+mod groups;
 mod large_folder;
+mod older;
+mod opening;
 mod pim;
+mod quota;
+mod rules;
+mod subject;
+mod tasks;
+mod threading;
+mod watching;
 
 /// Gap #7: searching Exchange through EWS (`QueryString`, and a `Restriction` for the read
 /// state) for mail past the window.
@@ -69,6 +80,8 @@ fn an_on_premises_exchange_account_works_through_ews() {
         text: "Back on Monday".into(),
         from: Some("2026-10-15".into()),
         until: Some("2026-10-20".into()),
+        starts: Some("2026-10-15T00:00:00Z".into()),
+        ends: Some("2026-10-20T23:59:59Z".into()),
         ..Default::default()
     };
     // Another reply for people outside the organisation, to the user's contacts only; then one
@@ -158,6 +171,48 @@ fn automatic_replies_come_back_as_typed_however_often_they_are_saved() {
     assert_eq!(c.vacation().unwrap().text, "Back & forth\nR&D");
 }
 
+/// Issue #330: replies set in Outlook from Friday 14:00 to Monday 08:30, formatted, are saved
+/// back as they were when only their state changes: they became all of Friday to the end of
+/// Monday, in plain text. A reply whose words change is written as its text.
+#[test]
+fn automatic_replies_keep_their_times_and_formatting_when_saved() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let html = "<html><body><p><b>Away</b> until <a href=\"https://example.org\">Monday</a></p><p>Riley</p></body></html>";
+    let outside = "<p><i>Out of office</i></p>";
+    d.oof = Oof {
+        state: "Scheduled".into(),
+        start: "2026-12-04T14:00:00.000000Z".into(),
+        end: "2026-12-07T08:30:00.000000Z".into(),
+        inside: html.into(),
+        outside: outside.into(),
+        audience: "All".into(),
+    };
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let read = c.vacation().unwrap();
+    assert_eq!((read.starts.as_deref(), read.ends.as_deref()), (Some("2026-12-04T14:00:00Z"), Some("2026-12-07T08:30:00Z")));
+    assert_eq!((read.from.as_deref(), read.until.as_deref()), (Some("2026-12-04"), Some("2026-12-07")));
+    assert!(read.formatted && read.text.contains("Away") && read.text.contains("Monday"), "{read:?}");
+    c.set_vacation(&Vacation { enabled: false, ..read.clone() }).unwrap();
+    c.set_vacation(&read).unwrap();
+    {
+        let d = server.data.lock().unwrap();
+        assert_eq!((d.oof.state.as_str(), d.oof.start.as_str(), d.oof.end.as_str()), ("Scheduled", "2026-12-04T14:00:00Z", "2026-12-07T08:30:00Z"));
+        assert_eq!((d.oof.inside.as_str(), d.oof.outside.as_str()), (html, outside), "the formatting kept");
+    }
+    // No one outside answered (as the dialog saves it, with no reply for outside): theirs is
+    // left as it was; it became the reply inside.
+    c.set_vacation(&Vacation { outside: "none".into(), external: None, ..read.clone() }).unwrap();
+    {
+        let d = server.data.lock().unwrap();
+        assert_eq!((d.oof.outside.as_str(), d.oof.audience.as_str()), (outside, "None"));
+    }
+    c.set_vacation(&Vacation { text: "Back on Tuesday".into(), ..read }).unwrap();
+    let d = server.data.lock().unwrap();
+    assert_eq!((d.oof.inside.as_str(), d.oof.outside.as_str()), ("Back on Tuesday", outside), "the changed one as its text");
+}
+
 /// A server (or a proxy before it) naming its sign-in schemes in lower case: its `ntlm` challenge
 /// is answered as `NTLM`'s.
 #[test]
@@ -184,6 +239,133 @@ fn ntlm_reauthenticates_after_a_401_on_an_existing_connection() {
     assert_eq!(server.data.lock().unwrap().ntlm_reauthentications, 1, "one successful reauthentication on the existing connection");
     assert_eq!(c.mailboxes().unwrap().len(), 1);
     assert_eq!(server.data.lock().unwrap().ntlm_reauthentications, 1, "no repeated authentication expiry");
+}
+
+/// Behind a proxy that passes each request on over whichever of its connections to the server is
+/// free (Envoy's way, issue #342), an account's connections signing in at once had one's NTLM
+/// answer land on the connection another's challenge was given on: refused, and taken for a
+/// wrong password. Signed in one at a time, every request goes through.
+///
+/// Issue #372: a request begun before a sign-in and answered between its challenge and its answer
+/// freed its server connection last, and the answer went there: on a connection signed in, an
+/// NTLM answer starts its sign-in again (as IIS does), and with no challenge of its own it was
+/// refused, now and then twice, and the account asked for its password. No answer is refused.
+#[test]
+fn ntlm_through_a_pooling_proxy_is_never_taken_for_a_wrong_password() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let port = crate::http::Url::parse(&server.url).unwrap().port;
+    let proxy = crate::fakes::pooling::Pooling { slow: Duration::from_millis(20), ..Default::default() };
+    let url = format!("http://127.0.0.1:{}/EWS/Exchange.asmx", proxy.to(port));
+    let workers: Vec<_> = (0..6)
+        .map(|_| {
+            let url = url.clone();
+            std::thread::spawn(move || {
+                let mut failed = Vec::new();
+                // A connection made again each round, as one after the server closed the last.
+                for _ in 0..5 {
+                    match crate::ews::Client::connect(&url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example") {
+                        Ok(c) => failed.extend((0..2).filter_map(|_| c.mailboxes().err()).map(|e| e.to_string())),
+                        Err(e) => failed.push(e.to_string()),
+                    }
+                }
+                failed
+            })
+        })
+        .collect();
+    let failed: Vec<String> = workers.into_iter().flat_map(|w| w.join().unwrap()).collect();
+    assert!(failed.is_empty(), "{} failed: {:?}", failed.len(), failed.first());
+    assert_eq!(server.data.lock().unwrap().refused, 0, "no answer went to another connection than its challenge's");
+}
+
+/// Behind a proxy that closed its connection to the server between a challenge and its answer
+/// (issue #342: one that closes them after so many requests), the answer went to the server on
+/// another and was refused: with the password the server took minutes before, that was taken
+/// for a wrong one. Signed in again, once, it goes through; a wrong password is still refused
+/// once (the test after).
+#[test]
+fn ntlm_signs_in_again_once_when_a_proxy_lost_the_challenge() {
+    let mut d = Data { expire_ntlm_once: true, ..Default::default() };
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let port = crate::http::Url::parse(&server.url).unwrap().port;
+    // The second sign-in's challenge: the one the server asks for again after its first.
+    let proxy = crate::fakes::pooling::Pooling { close_after_challenge: Some(2), ..Default::default() };
+    let url = format!("http://127.0.0.1:{}/EWS/Exchange.asmx", proxy.to(port));
+    let c = crate::ews::Client::connect(&url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    assert_eq!(c.mailboxes().unwrap().len(), 1, "signed in again after the lost challenge");
+    assert_eq!(server.data.lock().unwrap().handshakes, 2, "the first sign-in and the one done again");
+}
+
+/// A proxy that closed the client's connection with the challenge (one that closes them after so
+/// many requests, each client connection with its own to the server): the answer went on a new
+/// connection, to a server connection that gave no challenge, and was refused as a wrong
+/// password at the first sign-in. The sign-in starts again on the new connection.
+#[test]
+fn ntlm_starts_again_when_the_connection_closed_with_the_challenge() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let port = crate::http::Url::parse(&server.url).unwrap().port;
+    let proxy = crate::fakes::pooling::Pooling { close_client_after_challenge: Some(1), per_client: true, ..Default::default() };
+    let url = format!("http://127.0.0.1:{}/EWS/Exchange.asmx", proxy.to(port));
+    let c = crate::ews::Client::connect(&url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    assert_eq!(server.data.lock().unwrap().handshakes, 1, "signed in on the new connection");
+    assert_eq!(c.mailboxes().unwrap().len(), 1);
+}
+
+/// Issue #372: a proxy that passed a sign-in's answer to another of Exchange's servers than the
+/// one that gave its challenge (each names itself in `X-FEServer`) had it refused, and that was
+/// taken for a wrong password: the account asked for its password, which was right. Signed in
+/// again on a new connection, it goes through once the proxy keeps the two halves together.
+#[test]
+fn ntlm_signs_in_again_when_a_proxy_split_the_sign_in() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let port = crate::http::Url::parse(&server.url).unwrap().port;
+    let proxy = crate::fakes::pooling::Pooling { split_answers: 2, ..Default::default() };
+    let url = format!("http://127.0.0.1:{}/EWS/Exchange.asmx", proxy.to(port));
+    let c = crate::ews::Client::connect(&url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    assert_eq!(c.mailboxes().unwrap().len(), 1);
+    let d = server.data.lock().unwrap();
+    assert_eq!((d.refused, d.handshakes), (2, 1), "two answers split, then signed in");
+}
+
+/// Issue #372: a proxy that always splits a sign-in between two of Exchange's servers is said to,
+/// after two tries more; it isn't taken for a wrong password. The account then waits until asked:
+/// tried again by itself, as a connection lost is, each round was three answers more, which a
+/// proxy sharing its connections to the server may count against the password.
+#[test]
+fn a_proxy_that_always_splits_the_sign_in_is_said_to() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let port = crate::http::Url::parse(&server.url).unwrap().port;
+    let proxy = crate::fakes::pooling::Pooling { split_answers: usize::MAX, ..Default::default() };
+    let url = format!("http://127.0.0.1:{}/EWS/Exchange.asmx", proxy.to(port));
+    let e = crate::ews::Client::connect(&url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").err().unwrap();
+    assert!(matches!(&e, crate::NetError::Split(m) if m.contains("from EX01") && m.contains("to EX02")), "{e}");
+    assert_eq!(server.data.lock().unwrap().refused, 3, "the first answer and two more");
+
+    let store = crate::fake::store("ews-split-waits");
+    let mut pool = crate::worker::Pool::new(store, Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::Start { account: account("a1", &url), password: Some(Secret(PASSWORD.into())) });
+    let seen = until(&pool, "the error", |e| matches!(e, Event::Status { status: SyncStatus::Error { .. } | SyncStatus::NeedsPassword { .. }, .. }));
+    assert!(seen.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::Error { error, .. }, .. } if error.contains("proxy"))), "{seen:?}");
+    eventually("the account's thread waiting", || pool.idle("a1"));
+    // Past the first wait of an account tried again by itself (five seconds).
+    std::thread::sleep(Duration::from_secs(7));
+    assert_eq!(server.data.lock().unwrap().refused, 6, "one more round, the account's, and no other");
+    // A message sent meanwhile stays in the Outbox for the next sign-in: it isn't refused for good.
+    let raw = b"From: riley@contoso.example\r\nTo: zoe@contoso.example\r\nSubject: Rota\r\nMessage-ID: <r1@x>\r\n\r\nx\r\n".to_vec();
+    let recipients = vec!["zoe@contoso.example".into()];
+    pool.submit(Job::Send { account: "a1".into(), id: 7, raw, from: "riley@contoso.example".into(), recipients, sent_folder: None });
+    let seen = events_until(&pool, "the message's fate", |seen| {
+        seen.iter().any(|e| matches!(e, Event::Queued { id: 7, .. } | Event::SendFailed { id: 7, .. }))
+    });
+    assert!(seen.iter().any(|e| matches!(e, Event::Queued { id: 7, error, .. } if error.contains("proxy"))), "{seen:?}");
 }
 
 /// A rejected NTLM Type 3 response must fail instead of retrying forever.
@@ -559,6 +741,15 @@ fn serve_ews_for_the_app() {
     {
         d.directory.push((n.into(), a.into()));
     }
+    // Issue #140: Bob shares his calendar for its free/busy time alone (Open shared calendar
+    // bob@contoso.example): this week, a meeting he shares the subject of on Tuesday morning, a
+    // tentative hour on Wednesday, Thursday away.
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    let monday = now.div_euclid(86_400) - i64::from(mailcraft_model::dates::weekday_index(now.div_euclid(86_400)));
+    let when = |day: i64, hour: i64| mailcraft_model::dates::utc_date_time((monday + day) * 86_400 + hour * 3600);
+    d.busy("bob@contoso.example", &when(1, 9), &when(1, 11), "Busy", Some("Budget review"));
+    d.busy("bob@contoso.example", &when(2, 14), &when(2, 15), "Tentative", None);
+    d.busy("bob@contoso.example", &when(3, 0), &when(4, 0), "OOF", None);
     let server = serve_at(d, "127.0.0.1:8085");
     std::thread::sleep(std::time::Duration::from_secs(45));
     server.data.lock().unwrap().directory.push(("Dana Whitfield".into(), "dana@contoso.example".into()));

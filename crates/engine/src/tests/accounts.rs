@@ -2,8 +2,12 @@
 
 use super::*;
 
+mod archiving;
+mod auto_archive;
+mod automatic_replies;
 mod beside;
 mod calendar_only;
+mod checking;
 mod compacting;
 mod data_files;
 mod half_done;
@@ -61,12 +65,34 @@ fn oauth_accounts_sign_in_through_the_browser() {
     assert!(saved.contains("\"oauth\":\"google\""));
 }
 
+/// A Google account signed in before MailCraft asked for its calendar (issue #262) has none
+/// saved: signing in again looks for it at once, not a day on. One whose calendar is known
+/// isn't looked for again.
+#[test]
+fn signing_in_again_looks_for_a_calendar_refused_before() {
+    let mut s = Session::blank();
+    s.oauth_available = vec!["google".into()];
+    let id = s.run("account.add", &json!({"email": "zoe@gmail.com", "oauth": "google"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    let p = s.pim_mut(&id);
+    (p.caldav_home, p.carddav_home, p.dav_checked) = (Some(String::new()), Some("https://dav.example/card/".into()), Some(NOW));
+    s.apply(Event::SignedIn { account: id.clone(), user: None });
+    assert!(matches!(s.take_jobs().as_slice(), [Job::Start { .. }, Job::SyncDav { account }] if *account == id));
+    assert_eq!(s.pim[&id].dav_checked, Some(0), "looked for again at the next sync");
+
+    let p = s.pim_mut(&id);
+    (p.caldav_home, p.dav_checked) = (Some("https://dav.example/cal/".into()), Some(NOW));
+    s.apply(Event::SignedIn { account: id.clone(), user: None });
+    assert!(matches!(s.take_jobs().as_slice(), [Job::Start { .. }]));
+    assert_eq!(s.pim[&id].dav_checked, Some(NOW));
+}
+
 #[test]
 fn server_settings_are_looked_up_once() {
     let mut s = Session::blank();
     assert!(s.run("account.discover", &json!({"email": "nope"})).is_err());
     assert_eq!(s.run("account.discover", &json!({"email": "Zoe@Example.org"})).unwrap()["pending"], true);
-    assert!(matches!(s.take_jobs().as_slice(), [Job::Discover { email }] if email == "zoe@example.org"));
+    assert!(matches!(s.take_jobs().as_slice(), [Job::Discover { email, .. }] if email == "zoe@example.org"));
     assert_eq!(s.run("account.discover", &json!({"email": "zoe@example.org"})).unwrap()["pending"], true);
     assert!(s.take_jobs().is_empty(), "asked once");
     let mut c = mailcraft_model::AccountConfig::guess("zoe@example.org");
@@ -212,6 +238,10 @@ fn remote_accounts_go_through_jobs_and_events() {
     // Status and password prompts.
     s.apply(Event::Status { account: id.clone(), status: SyncStatus::NeedsPassword { error: "bad".into() } });
     assert!(s.notices.last().unwrap().text.contains("needs its password"));
+    // Google asking for an app password (issue #164): its fixed words alone, to be translated.
+    let google = mailcraft_model::GOOGLE_APP_PASSWORD_NEEDED;
+    s.apply(Event::Status { account: id.clone(), status: SyncStatus::NeedsPassword { error: google.into() } });
+    assert_eq!(s.notices.last().unwrap().text, google);
     s.run("account.setPassword", &json!({"account": id, "password": "new"})).unwrap();
     assert!(matches!(s.take_jobs().as_slice(), [Job::Start { password: Some(_), .. }]));
     assert_eq!(s.run("mail.sync", &json!({})).unwrap()["accounts"], 1);
@@ -370,6 +400,49 @@ fn collapsing_in_the_folder_pane_is_kept() {
     assert!(s.run("view.collapse", &json!({"key": ""})).is_err());
 }
 
+/// Issue #408: what's taken off Favorites comes back with Undo, a folder in its place; put back
+/// by hand, there's nothing left to undo.
+#[test]
+fn undo_puts_back_what_left_favorites() {
+    let mut s = sample_session("favorites-undo");
+    let before = s.favorites();
+    let second = json!({"account": before[1].account, "folder": before[1].folder, "on": false});
+    assert_eq!(s.run("folder.favorite", &second).unwrap()["removed"], json!(true));
+    assert_eq!(s.run("folder.favorite", &second).unwrap()["removed"], json!(false), "off already");
+    assert_eq!(s.undo.len(), 1);
+    s.run("view.allSent", &json!({"on": false})).unwrap();
+    s.run("view.allInboxes", &json!({})).unwrap();
+    assert!(!s.prefs.all_sent && !s.prefs.all_inboxes);
+    s.run("edit.undo", &json!({})).unwrap();
+    assert!(!s.prefs.all_sent && s.prefs.all_inboxes, "the last first");
+    s.run("view.allSent", &json!({"on": true})).unwrap();
+    assert_eq!(s.undo.len(), 1, "All Sent is back already");
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.favorites(), before, "in its place");
+    assert!(s.undo.is_empty());
+    // A folder gone since isn't put back.
+    s.run("folder.create", &json!({"name": "Clients"})).unwrap();
+    s.run("folder.favorite", &json!({"folder": "Clients", "on": true})).unwrap();
+    s.run("folder.favorite", &json!({"folder": "Clients", "on": false})).unwrap();
+    s.run("folder.rename", &json!({"folder": "Clients", "name": "Customers"})).unwrap();
+    assert!(s.run("edit.undo", &json!({})).is_err());
+    assert_eq!(s.favorites(), before);
+}
+
+/// Issue #408: Favorites shown (View › Favorites) is open, with what's in it. Collapsed when it
+/// was hidden, only its heading came back, and the button seemed to do nothing.
+#[test]
+fn favorites_shown_again_is_open() {
+    let mut s = sample_session("favorites-open");
+    s.run("view.collapse", &json!({"key": "favorites"})).unwrap();
+    s.run("view.collapse", &json!({"key": "account:sample"})).unwrap();
+    s.run("view.favorites", &json!({})).unwrap();
+    assert!(!s.prefs.show_favorites && s.prefs.collapsed.contains("favorites"), "hidden");
+    s.run("view.favorites", &json!({})).unwrap();
+    assert!(s.prefs.show_favorites && !s.prefs.collapsed.contains("favorites"), "shown, open");
+    assert!(s.prefs.collapsed.contains("account:sample"), "the rest as it was");
+}
+
 /// Issue #2: a Hotmail account added with a password (which Microsoft refuses) switches to Sign
 /// in with Microsoft in place, and keeps its mail.
 #[test]
@@ -433,6 +506,10 @@ fn a_microsoft_account_moves_to_graph() {
         .to_string();
     let last = s.run("account.add", &json!({"email": "bo@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     s.run("account.setSignature", &json!({"account": id, "signature": "Zoe x"})).unwrap();
+    s.run("account.setSignature", &json!({"account": id, "name": "Formal", "signature": "Zoe Park"})).unwrap();
+    s.run("account.signatureDefaults", &json!({"account": id, "new": "Formal"})).unwrap();
+    s.run("account.setAddress", &json!({"account": id, "address": "shop@hotmail.com"})).unwrap();
+    let before = s.account(&id).unwrap().config.clone();
     s.take_jobs();
     let closed = format!("{}. Turn on IMAP", mailcraft_model::MICROSOFT_IMAP_CLOSED);
     s.apply(Event::Status { account: id.clone(), status: SyncStatus::Error { error: closed, kind: FailureKind::MicrosoftImapClosed } });
@@ -443,7 +520,10 @@ fn a_microsoft_account_moves_to_graph() {
     assert_eq!(order, [first.as_str(), new.as_str(), last.as_str()]);
     let c = &s.account(&new).unwrap().config;
     assert_eq!((c.email.as_str(), c.name.as_str()), ("zoe@hotmail.com", "Zoe"));
-    assert_eq!(c.default_signature(true).map(|g| g.text.as_str()), Some("Zoe x"), "its signature goes with it");
+    let signature = |reply| c.default_signature(reply).map(|g| g.text.as_str());
+    assert_eq!((signature(false), signature(true)), (Some("Zoe Park"), Some("Zoe x")), "its signatures go with it");
+    assert_eq!((&c.signatures, &c.signature_new, &c.signature_reply), (&before.signatures, &before.signature_new, &before.signature_reply));
+    assert_eq!(c.identities.iter().map(|i| i.email.as_str()).collect::<Vec<_>>(), ["shop@hotmail.com"], "its other addresses too");
     assert_eq!((c.graph.as_deref(), c.oauth.as_deref()), (Some(mailcraft_model::GRAPH_URL), Some("microsoft")));
     let jobs = s.take_jobs();
     assert!(jobs.iter().any(|j| matches!(j, Job::Remove { account } if *account == id)));
@@ -525,6 +605,80 @@ fn shared_mailboxes_are_added_and_removed() {
     s.run("account.removeSharedMailbox", &json!({"account": id, "address": "sales@CONTOSO.example"})).unwrap();
     assert!(s.account(&id).unwrap().config.shared_mailboxes.is_empty());
     assert!(s.run("account.removeSharedMailbox", &json!({"account": id, "address": "sales@contoso.example"})).is_err());
+}
+
+/// The same on Microsoft 365 (Graph): added by address and removed again, with the junk refused
+/// as on EWS. (Their folders come with the account's mail, and mail in them is read and sent
+/// from them: `shared_mailboxes_*` in mailcraft-net's Graph tests it against the fake server.)
+#[test]
+fn shared_mailboxes_are_added_on_microsoft_365() {
+    let mut s = sample_session("shared-mailboxes-graph");
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "riley@contoso.example", "graph": true})).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    s.run("account.addSharedMailbox", &json!({"account": id, "address": "Sales <sales@contoso.example>"})).unwrap();
+    assert_eq!(s.account(&id).unwrap().config.shared_mailboxes, ["sales@contoso.example"]);
+    for bad in ["SALES@contoso.example", "riley@contoso.example", "not an address"] {
+        assert!(s.run("account.addSharedMailbox", &json!({"account": id, "address": bad})).is_err(), "{bad}");
+    }
+    assert!(s.run("account.addSharedMailbox", &json!({"account": "sample", "address": "x@y.example"})).is_err(), "not Exchange");
+    s.run("account.removeSharedMailbox", &json!({"account": id, "address": "sales@CONTOSO.example"})).unwrap();
+    assert!(s.account(&id).unwrap().config.shared_mailboxes.is_empty());
+}
+
+/// The shared mailboxes the account's listing couldn't open are kept with it, each with why,
+/// for Account settings to say; the next listing's word replaces them.
+#[test]
+fn the_shared_mailboxes_refused_are_kept_with_the_account() {
+    let mut s = sample_session("shared-mailboxes-refused");
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "riley@contoso.example", "graph": true})).unwrap()["account"].as_str().unwrap().to_string();
+    let refused = vec![("sales@contoso.example".to_string(), "no access".to_string())];
+    s.apply(Event::SharedRefused { account: id.clone(), refused: refused.clone() });
+    assert_eq!(s.account(&id).unwrap().shared_refused, refused);
+    s.apply(Event::SharedRefused { account: id.clone(), refused: Vec::new() });
+    assert!(s.account(&id).unwrap().shared_refused.is_empty(), "opened now");
+}
+
+/// An address is the account's other address or its shared mailbox, never both: From would
+/// list it twice, and the mail sent from the shared mailbox's row went as the other address.
+/// Either is refused while it's the other.
+#[test]
+fn an_address_is_never_both_another_address_and_a_shared_mailbox() {
+    let mut s = sample_session("shared-mailbox-or-address");
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "riley@contoso.example", "graph": true})).unwrap()["account"].as_str().unwrap().to_string();
+    s.run("account.setAddress", &json!({"account": id, "address": "shop@contoso.example"})).unwrap();
+    s.run("account.addSharedMailbox", &json!({"account": id, "address": "sales@contoso.example"})).unwrap();
+    assert!(s.run("account.addSharedMailbox", &json!({"account": id, "address": "Shop@contoso.example"})).is_err(), "already another address");
+    assert!(s.run("account.setAddress", &json!({"account": id, "address": "SALES@contoso.example"})).is_err(), "already a shared mailbox");
+    let c = &s.account(&id).unwrap().config;
+    assert_eq!(c.shared_mailboxes, ["sales@contoso.example"]);
+    assert_eq!(c.identities.iter().map(|i| i.email.as_str()).collect::<Vec<_>>(), ["shop@contoso.example"]);
+}
+
+/// The first shared mailbox added to a Microsoft 365 account asks for a sign-in: Microsoft's
+/// permissions for other people's mail are asked for from the next sign-in on (a token
+/// refreshed keeps those granted), so the mailbox was refused, said only in the log, until the
+/// user happened to sign in again. Not the second one (the sign-in asked for them already), nor
+/// on EWS, which signs in as before.
+#[test]
+fn the_first_shared_mailbox_on_microsoft_365_asks_for_a_sign_in() {
+    let mut s = sample_session("shared-mailboxes-graph-sign-in");
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "riley@contoso.example", "graph": true})).unwrap()["account"].as_str().unwrap().to_string();
+    assert!(s.account(&id).unwrap().config.oauth.is_some(), "signs in with Microsoft");
+    let add = |s: &mut Session, address: &str| s.run("account.addSharedMailbox", &json!({"account": id, "address": address})).unwrap();
+    assert_eq!(add(&mut s, "sales@contoso.example")["signIn"], true);
+    assert_eq!(add(&mut s, "help@contoso.example")["signIn"], false);
+    let ews = s
+        .run("account.add", &json!({"email": "sam@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}))
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let r = s.run("account.addSharedMailbox", &json!({"account": ews, "address": "sales@contoso.example"})).unwrap();
+    assert_eq!(r["signIn"], false);
 }
 
 /// Issue #3: an account whose outgoing server has its own user name and password. The user name
@@ -633,8 +787,8 @@ fn each_accounts_calendar_has_the_accounts_colour() {
     let colour = |s: &Session, account: &str, cal: &str| s.shown_calendars().into_iter().find(|c| c.0 == account && c.1 == cal).map(|c| c.3);
     let (sample, zoe) = (colour(&s, "sample", mailcraft_model::pim::LOCAL).unwrap(), colour(&s, &a, mailcraft_model::pim::LOCAL).unwrap());
     assert_ne!(sample, zoe, "two accounts' calendars, two colours");
-    assert_eq!(zoe, crate::ACCOUNT_COLOR + s.account(&a).unwrap().config.color);
-    assert_eq!(colour(&s, "sample", crate::sample::STUDIO_CALENDAR), Some(3), "another calendar keeps its own");
+    assert_eq!(zoe, crate::CalColor::Account(s.account(&a).unwrap().config.color));
+    assert_eq!(colour(&s, "sample", crate::sample::STUDIO_CALENDAR), Some(crate::CalColor::Palette(2)), "another calendar keeps its own");
     let (from, to) = (s.clock.now - 7 * 86_400, s.clock.now + 7 * 86_400);
     assert!(s.agenda(from, to).iter().filter(|i| i.calendar == mailcraft_model::pim::LOCAL).all(|i| i.color == sample));
 }

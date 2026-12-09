@@ -2,6 +2,7 @@
 //! now and then.
 
 use super::*;
+use crate::CalendarWay;
 
 const HOLIDAYS: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Holidays//EN\r\nX-WR-CALNAME:Public holidays\r\n\
 X-PUBLISHED-TTL:PT12H\r\nBEGIN:VEVENT\r\nUID:new-year@holidays.example\r\nDTSTART;VALUE=DATE:20270101\r\n\
@@ -177,4 +178,77 @@ fn a_subscribed_calendar_survives_the_accounts_sync() {
     s.run("calendar.unsubscribe", &json!({"calendar": "https://holidays.example/de.ics"})).unwrap();
     read(&mut s, &account, &id, HOLIDAYS, "");
     assert!(summaries(&s, &account, &id).is_empty(), "a late answer brings nothing back");
+}
+
+/// Another calendar server: a calendar subscribed to by its link isn't the old one's, and stays,
+/// its events too (it went from the list, still read every few hours).
+#[test]
+fn a_subscribed_calendar_stays_when_the_server_changes() {
+    let mut s = Session::open(Some(temp("web-calendar-server")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let id = s.run("account.add", &json!({"email": "zoe@posteo.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let web = subscribed_with_an_event(&mut s, &id);
+    s.run("account.dav", &json!({"account": id, "caldav": "https://dav.other.example/"})).unwrap();
+    let p = &s.pim[&id];
+    assert!(p.calendars.iter().any(|c| c.id == web) && p.events.iter().any(|e| e.calendar == web), "{:?}", p.calendars);
+}
+
+/// A calendar subscribed to in `account`, with one event read from it.
+fn subscribed_with_an_event(s: &mut Session, account: &str) -> String {
+    let r = s.run("calendar.subscribe", &json!({"account": account, "url": "https://holidays.example/de.ics"})).unwrap();
+    let web = r["calendar"].as_str().unwrap().to_string();
+    let event = mailcraft_model::ical::CalEvent { uid: "holiday".into(), start: NOW, end: NOW + 3600, ..Default::default() };
+    s.pim_mut(account).events.push(mailcraft_model::pim::StoredEvent { calendar: web.clone(), event, ..Default::default() });
+    web
+}
+
+/// Moved to Microsoft Graph, an account brings what's kept on this computer alone: its events,
+/// contacts, tasks, notes and subscribed calendars were thrown away with the old account.
+#[test]
+fn moving_to_graph_keeps_whats_on_this_computer() {
+    let store = temp("graph-keeps-calendar");
+    let mut s = Session::open(Some(store.clone()), mailcraft_model::dates::Clock::new(NOW, 0));
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "zoe@hotmail.com", "oauth": "microsoft"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.run("event.create", &json!({"account": id, "summary": "Dentist", "start": "2026-12-10T12:00"})).unwrap();
+    s.run("contact.create", &json!({"account": id, "name": "Ana"})).unwrap();
+    s.run("task.create", &json!({"account": id, "title": "Water"})).unwrap();
+    s.run("note.create", &json!({"account": id, "text": "Remember"})).unwrap();
+    let web = subscribed_with_an_event(&mut s, &id);
+    let new = s.run("account.useGraph", &json!({"account": id})).unwrap()["account"].as_str().unwrap().to_string();
+    // Kept in its file too, as the account's thread reads it.
+    drop(s);
+    let s = Session::open(Some(store), mailcraft_model::dates::Clock::new(NOW, 0));
+    let p = &s.pim[&new];
+    assert!(p.events.iter().any(|e| e.event.summary == "Dentist" && e.calendar == mailcraft_model::pim::LOCAL));
+    assert!(p.events.iter().any(|e| e.calendar == web) && p.calendars.iter().any(|c| c.id == web) && p.subscribed.len() == 1);
+    assert_eq!((p.cards.len(), p.tasks.len(), p.notes.len()), (1, 1, 1));
+}
+
+/// Issue #420: an account whose calendar can't be read the way it's connected says so, with the
+/// way to show it: Outlook.com over IMAP, Microsoft Graph; Gmail with an app password, the
+/// calendar's private address. Not once it's shown, nor once hidden, nor for anyone else.
+#[test]
+fn a_calendar_that_cant_be_read_is_said() {
+    let mut s = Session::open(Some(temp("calendar-missing")), mailcraft_model::dates::Clock::new(NOW, 0));
+    s.oauth_available = vec!["microsoft".into(), "google".into()];
+    let add = |s: &mut Session, v: Value| s.run("account.add", &v).unwrap()["account"].as_str().unwrap().to_string();
+    let gmail = add(&mut s, json!({"email": "zoe.park@gmail.com", "password": "pw"}));
+    let outlook = add(&mut s, json!({"email": "zoe@hotmail.com", "oauth": "microsoft"}));
+    let signed_in = add(&mut s, json!({"email": "ann@gmail.com", "oauth": "google"}));
+    let other = add(&mut s, json!({"email": "zoe@posteo.example", "password": "pw"}));
+    let ways = |s: &Session| [&gmail, &outlook, &signed_in, &other].map(|a| s.calendar_way(a));
+    assert_eq!(ways(&s), [Some(CalendarWay::PrivateAddress), Some(CalendarWay::Graph), None, None]);
+    // Gmail's, subscribed to by its private address; another's calendar isn't it.
+    s.run("calendar.subscribe", &json!({"url": "https://calendar.google.com/calendar/ical/bob%40gmail.com/private-1/basic.ics"})).unwrap();
+    assert_eq!(s.calendar_way(&gmail), Some(CalendarWay::PrivateAddress));
+    s.run("calendar.subscribe", &json!({"url": "https://calendar.google.com/calendar/ical/Zoe.Park%40gmail.com/private-1/basic.ics"})).unwrap();
+    assert_eq!(s.calendar_way(&gmail), None);
+    // Hidden: not said again.
+    s.run("calendar.keepLocal", &json!({"account": outlook})).unwrap();
+    assert_eq!(ways(&s), [None; 4]);
+    // A calendar server given by hand: that's the one looked in.
+    let dav = add(&mut s, json!({"email": "cal@gmail.com", "password": "pw"}));
+    assert!(s.calendar_way(&dav).is_some());
+    s.run("account.dav", &json!({"account": dav, "caldav": "https://dav.example.org/"})).unwrap();
+    assert_eq!(s.calendar_way(&dav), None);
 }

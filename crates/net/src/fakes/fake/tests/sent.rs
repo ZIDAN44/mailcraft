@@ -164,6 +164,35 @@ fn a_sent_or_drafts_folder_renamed_on_the_server_is_found_again() {
     pool.submit(Job::Remove { account: "a1".into() });
 }
 
+/// A server with neither Sent nor Drafts (Dovecot's new user, found running the follow-up test
+/// there): a message sent makes Sent on the account's second connection, and a draft saved after
+/// makes Drafts on the main one. That one's folders, as it listed them before Sent was made, were
+/// said with Drafts put in: the account had no Sent folder until they were listed again.
+#[test]
+fn drafts_made_after_sent_keeps_sent() {
+    let st = State::new();
+    st.lock().unwrap().boxes.retain(|b| b.name != "Sent" && b.name != "Drafts");
+    let (mut pool, store, _log) = online(&st, "sent-kept");
+    send(&mut pool);
+    copy_in(&st, "Sent");
+    let has = |folders: &[mailcraft_model::Folder], path: &str, role| folders.iter().any(|f| f.path == path && f.role == role);
+    eventually("the account to know Sent", || has(&store.load_folders("a1").unwrap_or_default(), "Sent", FolderRole::Sent));
+    let draft = b"From: me@studio.example\r\nSubject: Plans\r\nMessage-ID: <both@studio.example>\r\n\r\nto finish\r\n".to_vec();
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: draft, folder: "Drafts".into(), replaces: None });
+    let mut seen =
+        until(&pool, "draft saved", |e| matches!(e, Event::DraftSaved { message_id, error: None, .. } if message_id == "both@studio.example"));
+    seen.extend(crate::waiting::until_idle(&pool, "a1"));
+    let lists: Vec<&Vec<mailcraft_model::Folder>> =
+        seen.iter().filter_map(|e| if let Event::Folders { folders, .. } = e { Some(folders) } else { None }).collect();
+    assert!(lists.iter().any(|l| has(l, "Drafts", FolderRole::Drafts)), "Drafts said: {lists:?}");
+    for l in &lists {
+        assert!(has(l, "Sent", FolderRole::Sent), "said without Sent: {:?}", l.iter().map(|f| (&f.path, f.role)).collect::<Vec<_>>());
+    }
+    let kept = store.load_folders("a1").unwrap_or_default();
+    assert!(has(&kept, "Sent", FolderRole::Sent) && has(&kept, "Drafts", FolderRole::Drafts), "written: {kept:?}");
+    pool.submit(Job::Remove { account: "a1".into() });
+}
+
 /// A draft kept on this computer as MailCraft closed, while its save was on its way and got there
 /// too: sent up again at the next connection, it replaces the copy there (the same Message-ID),
 /// so Drafts has it once (found in review: twice).
@@ -280,13 +309,14 @@ fn shown_in(st: &Arc<Mutex<State>>, folder: &str) -> Vec<Vec<u8>> {
 /// Another program's message in Drafts, marked deleted and not yet expunged.
 const DELETED_ELSEWHERE: &[u8] = b"From: zoe@studio.example\r\nSubject: Old\r\nMessage-ID: <gone@studio.example>\r\n\r\nx\r\n";
 
-/// Gap 7: without UIDPLUS, a plain `EXPUNGE` removes whatever else is marked deleted in the
-/// folder, so MailCraft's own copy was left, and the draft was in Drafts twice. It's marked
-/// deleted, which MailCraft doesn't show, for the folder's next expunge; another program's
-/// message marked deleted stays until then, and nothing goes to Trash (found in review: moved
-/// there, every save's older version went).
+/// Without UIDPLUS, a plain `EXPUNGE` removes whatever else is marked deleted in the folder. With
+/// another program's message marked deleted there, a save only marks MailCraft's own earlier copy,
+/// which MailCraft doesn't show, and nothing goes to Trash (found in review: moved there, every
+/// save's older version went). The draft sent, deleted or moved, its earlier copies go with it
+/// (they stayed, crossed out in other programs); the other program's message stays, marked as it
+/// was, and so does a phone's copy of the draft.
 #[test]
-fn without_uidplus_the_own_copy_is_marked_deleted() {
+fn without_uidplus_the_own_copies_go_with_the_draft() {
     // Each pass in a folder of its own: the last one's threads, still ending, can't write into it.
     for (pass, caps) in ["IMAP4rev1 MOVE CONDSTORE ENABLE QUOTA", "IMAP4rev1 CONDSTORE ENABLE QUOTA"].into_iter().enumerate() {
         let st = State::new();
@@ -309,8 +339,61 @@ fn without_uidplus_the_own_copy_is_marked_deleted() {
         assert!(in_folder(&st, "Trash").is_empty(), "{caps}: nothing in Trash");
         let log = st.lock().unwrap().log.clone();
         assert!(!log.iter().any(|c| ["EXPUNGE", "UID EXPUNGE", "UID MOVE", "UID COPY"].iter().any(|v| c.starts_with(v))), "{caps}: {log:?}");
+        assert_eq!(in_folder(&st, "Drafts").iter().filter(|r| **r == own).count(), 2, "{caps}: the earlier copy, marked");
+        let uid = st.lock().unwrap().mailbox("Drafts").and_then(|b| b.msgs.last().map(|m| m.uid)).unwrap();
+        let keys = vec![MessageKey { account: "a1".into(), folder: "Drafts".into(), validity: 600, uid }];
+        let moved = pass == 1;
+        let op = if moved { Op::Move { keys, to: "Trash".into() } } else { Op::Expunge { keys } };
+        pool.submit(Job::Apply { account: "a1".into(), op });
+        // Done once its earlier copies are out of Drafts.
+        let since = std::time::Instant::now();
+        while in_folder(&st, "Drafts").contains(&own) && since.elapsed().as_secs() < 10 {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(!in_folder(&st, "Drafts").contains(&own), "{caps}: none of its copies left");
+        assert_eq!(in_folder(&st, "Trash").len(), usize::from(moved), "{caps}: only the draft moved");
+        // The last thing the removal does: the other's message marked deleted again.
+        while shown_in(&st, "Drafts").iter().any(|r| r == DELETED_ELSEWHERE) && since.elapsed().as_secs() < 10 {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(shown_in(&st, "Drafts"), [PHONE.to_vec()], "{caps}: the phone's copy alone shown");
+        assert!(in_folder(&st, "Drafts").iter().any(|r| r == DELETED_ELSEWHERE), "{caps}: another's deleted message stays");
         pool.submit(Job::Remove { account: "a1".into() });
     }
+}
+
+/// Found in review: a copy left marked deleted in Drafts, by an older MailCraft or a connection
+/// lost as its draft went, was taken for another program's mail, so without UIDPLUS every later
+/// draft's copies were left there too. It goes with the next draft's. A draft crossed out in
+/// another program, which may be put back there, stays.
+#[test]
+fn a_copy_left_behind_goes_with_the_next_drafts() {
+    let st = State::new();
+    st.lock().unwrap().caps = "IMAP4rev1 MOVE CONDSTORE ENABLE QUOTA";
+    with_drafts(&st);
+    let (mut pool, _store, _log) = online(&st, "draft-left-behind");
+    let draft = |id: &str, text: &str| {
+        format!("From: me@studio.example\r\nSubject: Plans\r\nMessage-ID: <{id}@studio.example>\r\n\r\n{text}\r\n").into_bytes()
+    };
+    let cross_out = |st: &Arc<Mutex<State>>| st.lock().unwrap().mailbox("Drafts").unwrap().msgs.last_mut().unwrap().flags.push(r"\Deleted".into());
+    // Saved twice beside another program's deleted message: the first copy stays, marked.
+    put_in_drafts(&st, DELETED_ELSEWHERE.to_vec());
+    cross_out(&st);
+    save_draft(&mut pool, &draft("a", "one"), "a@studio.example");
+    save_draft(&mut pool, &draft("a", "two"), "a@studio.example");
+    // The draft gone without it, and the other program's message.
+    st.lock().unwrap().mailbox("Drafts").unwrap().msgs.retain(|m| as_written(&m.raw) == draft("a", "one"));
+    assert_eq!(in_folder(&st, "Drafts").len(), 1);
+    save_draft(&mut pool, &draft("b", "one"), "b@studio.example");
+    save_draft(&mut pool, &draft("b", "two"), "b@studio.example");
+    assert_eq!(in_folder(&st, "Drafts"), [draft("b", "two")], "nothing left behind");
+    // Crossed out in another program: not MailCraft's to remove.
+    cross_out(&st);
+    save_draft(&mut pool, &draft("c", "one"), "c@studio.example");
+    save_draft(&mut pool, &draft("c", "two"), "c@studio.example");
+    assert!(in_folder(&st, "Drafts").contains(&draft("b", "two")), "it stays");
+    assert_eq!(shown_in(&st, "Drafts"), [draft("c", "two")]);
+    pool.submit(Job::Remove { account: "a1".into() });
 }
 
 /// Found in review: every copy carries MailCraft's mark, so at each save the copy it replaces was
@@ -335,13 +418,13 @@ fn each_save_replaces_its_copy_alone() {
             let uid = st.lock().unwrap().mailbox("Drafts").and_then(|b| b.msgs.last().map(|m| m.uid));
             replaces = uid.map(|uid| MessageKey { account: "a1".into(), folder: "Drafts".into(), validity: 600, uid });
         }
-        assert_eq!(shown_in(&st, "Drafts"), [last], "{caps}: the last version, once");
+        assert_eq!(in_folder(&st, "Drafts"), [last], "{caps}: the last version alone, the others removed");
         assert!(in_folder(&st, "Trash").is_empty(), "{caps}: nothing in Trash");
         let log = st.lock().unwrap().log.clone();
         let searches = log.iter().filter(|c| c.starts_with("UID SEARCH") && c.contains("Message-ID")).count();
         assert_eq!(searches, 0, "{caps}: none looked for (the first save has none filed before it): {log:?}");
-        let expunges = log.iter().filter(|c| c.starts_with("UID EXPUNGE")).count();
-        assert_eq!(expunges, if caps.contains("UIDPLUS") { 2 } else { 0 }, "{caps}: each replaced copy once: {log:?}");
+        let expunges = log.iter().filter(|c| c.starts_with(if caps.contains("UIDPLUS") { "UID EXPUNGE" } else { "EXPUNGE" })).count();
+        assert_eq!(expunges, 2, "{caps}: each replaced copy once: {log:?}");
         pool.submit(Job::Remove { account: "a1".into() });
     }
 }

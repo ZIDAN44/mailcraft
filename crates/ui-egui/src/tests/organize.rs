@@ -1,9 +1,18 @@
-//! UI tests: rules, junk lists, Search Folders and Quick Steps.
+//! UI tests: rules, junk lists, Search Folders, Quick Steps and the toolbar.
 
 use super::*;
 
+mod all_inboxes;
 mod categories;
+mod data_file_names;
+mod deleting;
 mod folder_pane;
+mod row_buttons;
+mod row_marks;
+mod rules_list;
+mod sent_rules;
+mod server_rules;
+mod toolbar;
 
 #[test]
 fn organising_renders_and_rules_save() {
@@ -21,7 +30,7 @@ fn organising_renders_and_rules_save() {
     a.run("list.focusTab", json!({"value": "other"}));
     frame(&ctx, &mut a, vec![]);
     // The rule editor saves the rule its form says; the Rules dialog lists it.
-    a.ui.dialog = Some(Dialog::rule_from("zoe@studio.example"));
+    a.ui.dialog = Some(Dialog::rule_from("zoe@studio.example", None));
     frame(&ctx, &mut a, vec![]);
     if let Some(Dialog::EditRule(f)) = a.ui.dialog.as_mut() {
         f.action = crate::dialogs::RuleDo::Categorize;
@@ -107,6 +116,13 @@ fn search_folders_are_made_from_the_dialog_and_open() {
     assert!(a.ui.search_text.is_empty());
     frame(&ctx, &mut a, vec![]);
     assert!(a.ui.search_text.is_empty(), "the box isn't filled with its query");
+    // Its search done: the window goes through it a frame's time at a time, and a frame on a
+    // busy runner (CI's Mac) ended before it had found all of it.
+    for _ in 0..1000 {
+        if a.session.search_step(64).done {
+            break;
+        }
+    }
     assert!(!a.session.list.is_empty() && a.session.list.iter().all(|m| m.from.email.starts_with("zoe") || m.from.name.contains("Ana")));
     // The same name again: the dialog stays, with why.
     a.ui.dialog = Some(Dialog::SearchFolder(Box::new(f.clone())));
@@ -172,6 +188,49 @@ fn quick_steps_are_made_and_done_with_their_keys() {
     assert!(crate::dialogs::QuickStepForm { name: "x".into(), ..Default::default() }.actions().is_empty());
 }
 
+/// Issue #405: a Quick Step that forwards, made in its dialog: with someone to forward to, a
+/// step needs nothing else; done, the message goes to them, its words after the subject.
+#[test]
+fn a_quick_step_forwards_from_its_dialog() {
+    let (mut a, _) = app("quick-step-forward");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let mut f = crate::dialogs::QuickStepForm::new(&a.session);
+    f.name = "To Lee".into();
+    f.read = false;
+    f.move_to = crate::dialogs::StepMove::Stay;
+    a.ui.dialog = Some(Dialog::QuickStep(Box::new(f.clone())));
+    let size = egui::vec2(1280.0, 800.0);
+    let texts = drawn_strings(&ctx, &mut a, size);
+    assert!(has(&texts, "Forward to") && !has(&texts, "Add to the subject"), "the words only once there's someone: {texts:?}");
+    assert!(named(&ctx, &mut a, size).iter().any(|n| n.label.as_deref() == Some("Create") && n.disabled), "nothing to do yet");
+    // Not an address: said under the field, and nothing to create until it is.
+    f.forward_to = "lee.studio.example".into();
+    a.ui.dialog = Some(Dialog::QuickStep(Box::new(f.clone())));
+    assert!(has(&drawn_strings(&ctx, &mut a, size), "Not an email address: lee.studio.example"));
+    assert!(named(&ctx, &mut a, size).iter().any(|n| n.label.as_deref() == Some("Create") && n.disabled), "a bad address");
+    f.forward_to = "lee@studio.example".into();
+    f.add_to_subject = "(for you)".into();
+    a.ui.dialog = Some(Dialog::QuickStep(Box::new(f)));
+    frame(&ctx, &mut a, vec![]);
+    assert!(has(&drawn_strings(&ctx, &mut a, size), "Add to the subject"));
+    click_named(&ctx, &mut a, "Create");
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_none(), "{:?}", a.ui.dialog.as_ref().map(|_| ()));
+    let step = a.session.prefs.quick_steps[0].clone();
+    assert_eq!(step.forward.as_ref().map(|f| (f.to.as_str(), f.add_to_subject.as_str())), Some(("lee@studio.example", "(for you)")));
+    let edit = crate::dialogs::QuickStepForm::edit(&a.session, &step);
+    assert_eq!((edit.forward_to.as_str(), edit.add_to_subject.as_str()), ("lee@studio.example", "(for you)"), "opened again, it shows them");
+    frame(&ctx, &mut a, vec![key(Key::ArrowDown, Modifiers::NONE)]);
+    let subject = a.session.selected()[0].subject.clone();
+    a.run("quickStep.1", json!({}));
+    let sent = a.session.account("sample").and_then(|x| x.folder(mailcraft_engine::model::FolderRole::Sent)).map(|x| x.path.clone()).unwrap();
+    // Its "Re:" gives way to the forward's own.
+    let wanted = format!("{} (for you)", subject.trim_start_matches("Re: "));
+    assert!(a.session.folder_state("sample", &sent).messages.iter().any(|m| m.subject.ends_with(&wanted)), "{wanted} in Sent");
+}
+
 /// Issue #4: the search box's recent searches (those with what's typed so far; none, closed)
 /// and its advanced search (filled from the box, written back to it), drawn in a frame; Esc
 /// closes them; where it looks named in every language's terms.
@@ -181,6 +240,9 @@ fn the_search_box_drops_down_recent_and_advanced_search() {
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
     a.session.prefs.recent_searches = vec!["budget".into(), "storyboard".into()];
+    // In the box, as typing is: words outside it with no search behind them go (issue #187).
+    a.ui.focus_search = true;
+    frame(&ctx, &mut a, vec![]);
     a.ui.search_drop = crate::SearchDrop::Recent;
     frame(&ctx, &mut a, vec![]);
     assert_eq!(a.ui.search_drop, crate::SearchDrop::Recent);
@@ -202,6 +264,32 @@ fn the_search_box_drops_down_recent_and_advanced_search() {
     for scope in mailcraft_engine::SearchScope::ALL {
         assert!(!crate::scope_label(scope).is_empty());
     }
+}
+
+/// Issue #187: a search ended by opening a folder, or by going to another module, takes its
+/// words out of the box; they're among the recent searches. They stayed, as if it were still on.
+#[test]
+fn a_search_left_empties_the_box() {
+    let (mut a, _) = app("search-left");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.run("search.run", json!({"query": "storyboard", "remember": true}));
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(a.ui.search_text, "storyboard", "the search's words in the box");
+    a.run("folder.open", json!({"account": "sample", "folder": "Projects"}));
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.session.search.is_none() && a.ui.search_text.is_empty(), "{:?}", a.ui.search_text);
+    assert!(a.session.recent_searches().iter().any(|r| r == "storyboard"), "kept among the recent searches");
+    // Searched again, then to the Calendar: the search ends with the box.
+    a.run("search.run", json!({"query": "budget"}));
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(a.ui.search_text, "budget");
+    a.run("view.calendar", json!({}));
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.session.search.is_none() && a.ui.search_text.is_empty(), "{:?}", a.ui.search_text);
+    a.run("view.mail", json!({}));
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.search_text.is_empty(), "nothing back in the box on the way back");
 }
 
 /// Issue #11: Favorites can be hidden from the top of the folder pane (View › Favorites), not
@@ -288,7 +376,8 @@ fn a_completed_follow_up_shows_as_done() {
     let spoken = format!("{}, {}, ", m.from.display(), m.subject);
     let row = shown.iter().find(|l| l.starts_with(&spoken)).cloned().unwrap_or_default();
     assert!(row.contains("Completed") && !row.contains("Flagged"), "{row}");
-    let today = mailcraft_engine::model::dates::day_label(mailcraft_engine::model::dates::today(&a.session.clock));
+    let today =
+        crate::i18n::date(&mailcraft_engine::model::dates::day_short(mailcraft_engine::model::dates::today(&a.session.clock), &a.session.clock));
     assert!(shown.iter().any(|l| l.starts_with("Completed on ") && l.contains(&today)), "{shown:?}");
     // Arranged by the flag, under its own heading.
     a.run("view.arrange", json!({"by": "flag"}));
@@ -319,6 +408,7 @@ fn a_rule_shown_in_part_keeps_the_rest() {
         match_all: false,
         actions: vec![RuleAction::Flag, RuleAction::MoveToRole(FolderRole::Junk)],
         stop: true,
+        sent: false,
     };
     let mut f = RuleForm::from_rule(0, &rule);
     f.name = "Studio mail".into();
@@ -338,12 +428,32 @@ fn a_rule_shown_in_part_keeps_the_rest() {
     assert_eq!(f.to_rule().unwrap(), Rule { name: "Bare".into(), ..bare });
 }
 
-/// A rule that moved mail to a folder of one account, changed to do something else, is for every
-/// account, as a new rule of that kind is: it kept the move's account, which the editor shows for
-/// no other action. One that still moves mail to a folder (an action the editor doesn't show)
-/// keeps it, and so does one whose move goes to another folder.
+/// Issue #288: a rule for one mailing list, by its List-Id, shown in the editor and saved again
+/// as it was.
 #[test]
-fn a_rule_that_no_longer_moves_is_for_every_account() {
+fn a_rule_for_one_mailing_list() {
+    use crate::dialogs::{RuleForm, RuleTest};
+    use mailcraft_engine::model::organize::{Condition, Rule, RuleAction};
+    let rule = Rule {
+        name: "Debian".into(),
+        enabled: true,
+        conditions: vec![Condition::ListId("debian-devel.lists.debian.org".into())],
+        match_all: true,
+        account: None,
+        actions: vec![RuleAction::MarkRead],
+        stop: false,
+        sent: false,
+    };
+    let f = RuleForm::from_rule(0, &rule);
+    assert_eq!((f.test, f.text.as_str()), (RuleTest::ListId, "debian-devel.lists.debian.org"));
+    assert_eq!(f.to_rule().unwrap(), rule);
+}
+
+/// A rule's account is whose mail it's for, as its form's For mail to says: changed from moving
+/// mail to doing something else, it stays (it was cleared then, when nothing in the form showed
+/// it), and the form clears it. One whose move goes to another folder keeps it too.
+#[test]
+fn a_rules_account_is_what_its_form_says() {
     use crate::dialogs::{RuleDo, RuleForm};
     use mailcraft_engine::model::organize::{Condition, Rule, RuleAction};
     let rule = Rule {
@@ -354,11 +464,15 @@ fn a_rule_that_no_longer_moves_is_for_every_account() {
         match_all: true,
         actions: vec![RuleAction::MoveTo("Projects".into()), RuleAction::MarkRead],
         stop: false,
+        sent: false,
     };
     let mut f = RuleForm::from_rule(0, &rule);
     (f.action, f.target) = (RuleDo::Flag, String::new());
     let saved = f.to_rule().unwrap();
-    assert_eq!((saved.actions.as_slice(), saved.account), ([RuleAction::Flag, RuleAction::MarkRead].as_slice(), None));
+    assert_eq!((saved.actions.as_slice(), saved.account.as_deref()), ([RuleAction::Flag, RuleAction::MarkRead].as_slice(), Some("sample")));
+    // For every account's mail, as the form can say.
+    f.scope = None;
+    assert_eq!(f.to_rule().unwrap().account, None);
     // As the same rule made new.
     let new = RuleForm { index: None, original: None, ..f }.to_rule().unwrap();
     assert_eq!(new.account, None);
@@ -397,15 +511,51 @@ fn folder_search_finds_the_name_shown() {
     };
     a.ui.language = "de".into();
     for typed in ["posteingang", "inbox"] {
-        assert_eq!(rows(&mut a, Dialog::MoveTo { filter: typed.into(), copy: false }, typed), ["Posteingang"], "Move to, {typed:?}");
+        assert_eq!(rows(&mut a, Dialog::MoveTo { filter: typed.into(), copy: false, chosen: None }, typed), ["Posteingang"], "Move to, {typed:?}");
     }
-    assert_eq!(rows(&mut a, Dialog::MoveTo { filter: "entw".into(), copy: false }, "entw"), ["Entwürfe"]);
-    let moving = |filter: &str| Dialog::MoveFolder { account: "sample".into(), folder: "Projects".into(), filter: filter.into(), error: None };
+    assert_eq!(rows(&mut a, Dialog::MoveTo { filter: "entw".into(), copy: false, chosen: None }, "entw"), ["Entwürfe"]);
+    let moving =
+        |filter: &str| Dialog::MoveFolder { account: "sample".into(), folder: "Projects".into(), filter: filter.into(), chosen: None, error: None };
     for typed in ["posteingang", "inbox"] {
         assert_eq!(rows(&mut a, moving(typed), typed), ["Posteingang"], "Move folder, {typed:?}");
     }
     assert_eq!(rows(&mut a, moving("gel"), "gel"), ["Gelöschte Elemente"]);
     crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// Issue #182: in Move folder a click picks where the folder goes, Move turns on and moves it
+/// there. A click moved it at once, and Move never turned on. Audit D26: the top level is named
+/// after the account, as the folder pane names it (it was "(Top level)" in italics).
+#[test]
+fn move_folder_picks_then_moves() {
+    let (mut a, _) = app("move-folder-pick");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let projects = a.session.folder("sample", "Projects/Short film").cloned().unwrap();
+    a.ui.dialog = Some(Dialog::move_folder(&projects));
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![]);
+    let move_button = |ctx: &egui::Context, a: &mut MailApp| {
+        named(ctx, a, egui::vec2(1280.0, 800.0)).into_iter().find(|n| n.label.as_deref() == Some("Move")).map(|n| n.disabled)
+    };
+    assert_eq!(move_button(&ctx, &mut a), Some(true), "nothing picked yet");
+    // Each row across the list, a short name's as a long one's.
+    let width = |ctx: &egui::Context, a: &mut MailApp, name: &str| {
+        let all = named(ctx, a, egui::vec2(1280.0, 800.0));
+        all.into_iter().find(|n| n.label.as_deref() == Some(name)).and_then(|n| n.rect).map(|r| r.width()).unwrap()
+    };
+    let (inbox, top) = (width(&ctx, &mut a, "Inbox"), width(&ctx, &mut a, "riley@studio.example"));
+    assert!(!drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 800.0)).iter().any(|t| t == "(Top level)"));
+    assert!(inbox > 200.0 && (inbox - top).abs() < 1.0, "rows as wide as the list: {inbox} {top}");
+    click_named(&ctx, &mut a, "Inbox");
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.session.folder("sample", "Projects/Short film").is_some(), "a click only picks");
+    assert!(matches!(&a.ui.dialog, Some(Dialog::MoveFolder { chosen: Some(Some(p)), .. }) if p == "INBOX"), "{:?}", a.ui.dialog);
+    assert_eq!(move_button(&ctx, &mut a), Some(false), "Move turns on");
+    click_named(&ctx, &mut a, "Move");
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.session.folder("sample", "INBOX/Short film").is_some(), "moved there");
+    assert!(a.ui.dialog.is_none());
 }
 
 /// `n` rules, the fourth moving mail to "Projects/Short film", the others flagging it.
@@ -423,6 +573,7 @@ fn many_rules(n: usize) -> Vec<mailcraft_engine::model::organize::Rule> {
                 RuleAction::Flag,
             ],
             stop: false,
+            sent: false,
         })
         .collect()
 }
@@ -532,4 +683,185 @@ fn measure_rules_dialog() {
             h.finish()
         );
     }
+}
+
+/// Issue #199: File › Options says new mail in Other isn't announced while the Focused Inbox is
+/// on, with a switch to have it announced: shown with the Focused Inbox and notifications both
+/// on, gone with either off.
+#[test]
+fn options_offer_notifications_for_other_with_the_focused_inbox() {
+    let _tall = crate::tests::windows::layout::Dressed::new(egui::vec2(1280.0, 2400.0), "");
+    let (mut a, _) = app("notify-other");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let shown = |ctx: &egui::Context, a: &mut MailApp| {
+        frame(ctx, a, vec![]);
+        drawn_text(ctx, a, egui::vec2(1280.0, 2400.0)).iter().any(|d| d.text == "Notify of mail in Other too")
+    };
+    a.ui.backstage = Some(crate::backstage::Backstage::new(crate::backstage::Page::Options));
+    options_part(&mut a, crate::backstage::Section::Mail);
+    assert!(!shown(&ctx, &mut a), "the Focused Inbox off: nothing to say");
+    a.run("view.focused", json!({"on": true}));
+    assert!(shown(&ctx, &mut a), "with the Focused Inbox on");
+    click_named(&ctx, &mut a, "Notify of mail in Other too");
+    assert!(a.session.prefs.notify_other, "turned on");
+    a.run("view.notifications", json!({"on": false}));
+    assert!(!shown(&ctx, &mut a), "no notifications: nothing to say");
+}
+
+/// A rule for one account's mail moves it into another account's folder, as Outlook's can: the
+/// folder picked was in another account, and the rule became that account's, so the mail it was
+/// meant for never matched. A rule left that way says whose it is, and can be put right.
+#[test]
+fn a_rule_moves_one_accounts_mail_into_anothers_folder() {
+    use crate::dialogs::{RuleDo, RuleForm};
+    use mailcraft_engine::model::organize::{Condition, Rule, RuleAction};
+    let Dialog::EditRule(mut f) = Dialog::rule_from("hello@dev.example", Some("a")) else { panic!("a rule's form") };
+    f.action = RuleDo::MoveTo;
+    (f.account, f.target) = (Some("b".into()), "Projects".into());
+    let r = f.to_rule().unwrap();
+    assert_eq!(r.account.as_deref(), Some("a"), "for a's mail, as made from it");
+    assert_eq!(r.actions, [RuleAction::MoveToAccount { account: "b".into(), folder: "Projects".into() }]);
+    // Into its own account's folder: named as ever.
+    (f.account, f.target) = (Some("a".into()), "Projects".into());
+    assert_eq!(f.to_rule().unwrap().actions, [RuleAction::MoveTo("Projects".into())]);
+    // A rule made b's that way: its form says so; made a's, it moves a's mail into b's folder.
+    let old = Rule {
+        name: "Dev".into(),
+        enabled: true,
+        account: Some("b".into()),
+        conditions: vec![Condition::From("hello@dev.example".into())],
+        match_all: true,
+        actions: vec![RuleAction::MoveTo("Projects".into())],
+        stop: false,
+        sent: false,
+    };
+    let mut f = RuleForm::from_rule(0, &old);
+    assert_eq!((f.scope.as_deref(), f.account.as_deref()), (Some("b"), Some("b")));
+    f.scope = Some("a".into());
+    let r = f.to_rule().unwrap();
+    assert_eq!(r.account.as_deref(), Some("a"));
+    assert_eq!(r.actions, [RuleAction::MoveToAccount { account: "b".into(), folder: "Projects".into() }]);
+    let f = RuleForm::from_rule(0, &r);
+    assert_eq!((f.scope.as_deref(), f.account.as_deref(), f.target.as_str()), (Some("a"), Some("b"), "Projects"), "back as saved");
+}
+
+/// Move to folder works as Move folder does: a click picks the folder (the mail stays where it
+/// is) and turns Move on, which moves it there; a double click moves it at once. A click moved
+/// it at once, and Move was never on.
+#[test]
+fn move_to_folder_picks_then_moves() {
+    let (mut a, _) = app("move-to-picks");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let k = a.session.list[1].key.clone();
+    a.run("list.select", json!({"key": k.to_id()}));
+    a.ui.dialog = Some(Dialog::move_to());
+    frame(&ctx, &mut a, vec![]);
+    let size = egui::vec2(1280.0, 800.0);
+    let move_is_on = |ctx: &egui::Context, a: &mut MailApp| named(ctx, a, size).iter().any(|n| n.name() == Some("Move") && !n.disabled);
+    assert!(!move_is_on(&ctx, &mut a), "nothing picked yet");
+    let archive = drawn_text(&ctx, &mut a, size).into_iter().rev().find(|d| d.text.trim() == "Archive" && d.seen()).expect("Archive listed").rect;
+    click(&ctx, &mut a, archive.center());
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_some(), "a click picks, it doesn't move");
+    assert_eq!(a.session.list.iter().filter(|m| m.key == k).count(), 1, "still in the Inbox");
+    assert!(move_is_on(&ctx, &mut a), "Move is on once a folder is picked");
+    click_named(&ctx, &mut a, "Move");
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_none(), "Move moves and closes it");
+    assert!(a.session.list.iter().all(|m| m.key != k), "moved out of the Inbox");
+}
+
+/// Rules: one deleted goes at once and Undo, over the list, puts it back where it was; one moved
+/// down changes places with the next (rules run in the list's order; a local rule couldn't be
+/// moved). Categories: one deleted comes back by Undo where it was in the list.
+#[test]
+fn rules_and_categories_deleted_come_back_by_undo_and_rules_move() {
+    let (mut a, _) = app("rules-undo");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let rule = |name: &str| json!({"name": name, "conditions": [{"if": "from", "value": name}], "actions": [{"do": "markRead"}]});
+    for name in ["First", "Second", "Third"] {
+        a.run("rules.add", json!({"rule": rule(name)}));
+    }
+    let names = |a: &MailApp| a.session.rules.iter().map(|r| r.name.clone()).collect::<Vec<_>>();
+    a.ui.dialog = Some(Dialog::Rules);
+    frame(&ctx, &mut a, vec![]);
+    let size = egui::vec2(1280.0, 800.0);
+    // The Delete of the second rule: the second of the list's Delete buttons, top to bottom.
+    let nth = |ctx: &egui::Context, a: &mut MailApp, label: &str, n: usize| {
+        let mut at: Vec<egui::Pos2> =
+            named(ctx, a, size).iter().filter(|x| x.name() == Some(label) && !x.disabled).filter_map(Named::centre).collect();
+        at.sort_by(|p, q| p.y.total_cmp(&q.y));
+        at[n]
+    };
+    let at = nth(&ctx, &mut a, "Delete", 1);
+    click(&ctx, &mut a, at);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(names(&a), ["First", "Third"], "deleted at once");
+    assert!(has(&drawn_strings(&ctx, &mut a, size), "“Second” deleted."), "named over the list");
+    click_named(&ctx, &mut a, "Undo");
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(names(&a), ["First", "Second", "Third"], "back where it was");
+    assert!(!has(&drawn_strings(&ctx, &mut a, size), "“Second” deleted."), "and no longer offered");
+    let at = nth(&ctx, &mut a, "Move down", 0);
+    click(&ctx, &mut a, at);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(names(&a), ["Second", "First", "Third"], "the first moved down one");
+
+    a.ui.dialog = Some(Dialog::Categories);
+    for _ in 0..4 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let before: Vec<_> = a.session.prefs.categories.clone();
+    let at = nth(&ctx, &mut a, "Delete", 1);
+    click(&ctx, &mut a, at);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(a.session.prefs.categories.len(), before.len() - 1, "deleted at once");
+    click_named(&ctx, &mut a, "Undo");
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(a.session.prefs.categories, before, "back where it was, its colour and keyword too");
+}
+
+/// A click beside a dialog with things to fill in leaves it open, what was typed kept (a click
+/// there closed it, a rule or an automatic reply half written lost); Escape and its buttons close
+/// it. A dialog only to look at (an attachment's preview) still closes on a click beside it.
+#[test]
+fn a_click_beside_a_form_leaves_it_open() {
+    let (mut a, _) = app("click-beside");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let beside = egui::pos2(8.0, 790.0);
+    a.ui.dialog = Some(Dialog::rule_from("zoe@studio.example", None));
+    frame(&ctx, &mut a, vec![]);
+    click(&ctx, &mut a, beside);
+    frame(&ctx, &mut a, vec![]);
+    assert!(matches!(a.ui.dialog, Some(Dialog::EditRule(_))), "still open: {:?}", a.ui.dialog.as_ref().map(std::mem::discriminant));
+    frame(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_none(), "Escape closes it");
+    a.ui.dialog = Some(Dialog::Preview { title: "notes.txt".into(), header: vec![], text: "Hello".into(), warning: None, open: None });
+    frame(&ctx, &mut a, vec![]);
+    click(&ctx, &mut a, beside);
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_none(), "a preview closes on a click beside it");
+}
+
+/// A dialog says what went wrong as a sentence: "no access", as the mail engine said it, read
+/// "No access" (and a known one in the language shown).
+#[test]
+fn a_dialogs_error_is_a_sentence() {
+    let (mut a, _) = app("error-sentence");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.ui.dialog = Some(Dialog::OpenSharedCalendar { email: "ana@contoso.example".into(), error: Some("no access".into()) });
+    let size = egui::vec2(1280.0, 800.0);
+    for _ in 0..2 {
+        let _ = drawn_text(&ctx, &mut a, size);
+    }
+    let texts = drawn_strings(&ctx, &mut a, size);
+    assert!(texts.iter().any(|t| t == "No access") && !texts.iter().any(|t| t == "no access"), "{texts:?}");
 }

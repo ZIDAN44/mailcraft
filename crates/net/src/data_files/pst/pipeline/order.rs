@@ -132,6 +132,10 @@ fn apply(out: &mut Out<'_>, ctx: &Ctx<'_>, paths: &mut Vec<Option<String>>, done
     {
         panic!("a test's writer fault");
     }
+    #[cfg(test)]
+    if out.read > 0 && out.note_ready() && out.read.checked_rem(ctx.opts.checkpoint_items) == Some(0) {
+        out.checkpoint();
+    }
     let path_of = |paths: &Vec<Option<String>>, i: usize| paths.get(i).cloned().flatten();
     match done.step {
         Step::Totals { items, bytes, folders, record_key, fingerprint, outline } => {

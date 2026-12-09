@@ -72,7 +72,30 @@ impl Node {
     /// The rest follow, for a value a reader can't read (`width:600px;width:calc(…)`): a
     /// browser takes the last it can.
     pub(super) fn styles_as_written(&self, prop: &str) -> Vec<String> {
-        let decls = self.styles.get_or_init(|| {
+        let (mut marked, mut plain) = (Vec::new(), Vec::new());
+        for d in self.decls().iter().rev().filter(|d| d.prop.eq_ignore_ascii_case(prop)) {
+            if d.important {
+                marked.push(d.value.clone());
+            } else {
+                plain.push(d.value.clone());
+            }
+        }
+        marked.extend(plain);
+        marked
+    }
+
+    /// The typefaces its text is in, as written: its `font-family` (the one that counts, as
+    /// [`Node::styles_as_written`] takes it), a `<font>`'s `face`; `None` where it sets none
+    /// (issue #323).
+    pub(super) fn typefaces(&self) -> Option<&str> {
+        let decls = self.decls();
+        let family = |important: bool| decls.iter().rev().find(|d| d.important == important && d.prop == "font-family").map(|d| d.value.as_str());
+        family(true).or_else(|| family(false)).or_else(|| (self.tag == "font").then(|| self.attr("face")).flatten())
+    }
+
+    /// Its `style`'s declarations, read the first time one is asked for.
+    fn decls(&self) -> &[StyleDecl] {
+        self.styles.get_or_init(|| {
             let Some(style) = self.attr("style") else { return Vec::new() };
             style
                 .split(';')
@@ -86,17 +109,7 @@ impl Node {
                     Some(StyleDecl { prop: k.trim().to_ascii_lowercase(), value, important })
                 })
                 .collect()
-        });
-        let (mut marked, mut plain) = (Vec::new(), Vec::new());
-        for d in decls.iter().rev().filter(|d| d.prop.eq_ignore_ascii_case(prop)) {
-            if d.important {
-                marked.push(d.value.clone());
-            } else {
-                plain.push(d.value.clone());
-            }
-        }
-        marked.extend(plain);
-        marked
+        })
     }
 
     /// The picture behind it: the `background` attribute, or `url(…)` in `background-image` or
@@ -462,9 +475,40 @@ impl Node {
         Node { tag: "a".into(), attrs, kids: self.kids.iter().map(copy).collect(), styles: Default::default() }
     }
 
+    /// The address of a link around boxes (a table, a card: issue #225, an Apple Mail rich link
+    /// card), when it's one to follow; `None` for any other element, a link around words alone
+    /// (read with them), or one drawn as a button.
+    pub(super) fn box_link(&self) -> Option<String> {
+        if self.tag != "a" || !self.has_block_inside(0) || self.only_button(0).is_some() {
+            return None;
+        }
+        let href = self.attr("href")?.trim();
+        (crate::markup::safe_scheme(href) && !href.contains(['"', '<', '>'])).then(|| href.to_string())
+    }
+
+    /// A link around boxes as a box: what it holds, its look kept (its words in the colour of
+    /// links, with none of its own), without the link.
+    pub(super) fn unlinked(&self) -> Node {
+        use crate::html::link_color::{MARK_STYLE, sets_color};
+        let style = self.attr("style").unwrap_or("");
+        let mut attrs: Vec<(String, String)> = self.attrs.iter().filter(|(k, _)| k != "href").cloned().collect();
+        if !sets_color(style) {
+            let style = format!("{MARK_STYLE};{style}");
+            attrs.retain(|(k, _)| k != "style");
+            attrs.push(("style".into(), style));
+        }
+        Node { tag: "div".into(), attrs, kids: self.kids.iter().map(copy).collect(), styles: Default::default() }
+    }
+
+    /// Whether a table's borders collapse (`border-collapse: collapse`): its cells side by side
+    /// with no room between, sharing the lines between them.
+    pub(super) fn collapses(&self) -> bool {
+        self.style("border-collapse").is_some_and(|c| c == "collapse")
+    }
+
     /// A table's room between and around its cells (`cellspacing`; HTML's 2 when not said).
     pub(super) fn cell_spacing(&self) -> u16 {
-        if self.style("border-collapse").is_some_and(|c| c == "collapse") {
+        if self.collapses() {
             return 0;
         }
         let spacing = self.style("border-spacing").and_then(|v| v.split_whitespace().next().and_then(length_px));
@@ -570,6 +614,38 @@ impl Node {
         }
         out
     }
+
+    /// The widths a table's columns are given by its `<col>`s (`<col width="100">`, or in their
+    /// style; a `<colgroup>`'s own for its columns when it holds none), one for each column they
+    /// span, `None` where none is said: Google Sheets sizes a table so, as Gmail sends it (#393).
+    pub(super) fn column_widths(&self) -> Vec<Option<Width>> {
+        /// Columns read at most (a hostile `span`, or thousands of `<col>`s).
+        const MOST: usize = 1000;
+        let span = |n: &Node| n.attr("span").and_then(|s| s.trim().parse::<usize>().ok()).unwrap_or(1).clamp(1, MOST);
+        let mut out = Vec::new();
+        let mut add = |n: &Node, width: Option<Width>| {
+            let room = MOST.saturating_sub(out.len());
+            out.extend(std::iter::repeat_n(width, span(n).min(room)));
+        };
+        for k in &self.kids {
+            let Kid::El(n) = k else { continue };
+            match n.tag.as_str() {
+                "col" => add(n, n.width()),
+                "colgroup" => {
+                    let cols: Vec<&Node> =
+                        n.kids.iter().filter_map(|k| if let Kid::El(c) = k { Some(c) } else { None }).filter(|c| c.tag == "col").collect();
+                    if cols.is_empty() {
+                        add(n, n.width());
+                    }
+                    for c in cols {
+                        add(c, c.width().or_else(|| n.width()));
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
+    }
 }
 
 impl Node {
@@ -636,6 +712,16 @@ impl Node {
             Some("normal" | "lighter") => false,
             Some(v) => v.parse::<f32>().map_or(around, |w| w >= 600.0),
             None => around,
+        }
+    }
+
+    /// Whether the text in it is in italics, given whether what's around it is: as its style's
+    /// `font-style` says, when it says (`<i>` and `<em>` the text converter reads itself).
+    pub(super) fn italic(&self, around: bool) -> bool {
+        match self.style("font-style").as_deref().map(str::trim) {
+            Some(v) if v.starts_with("italic") || v.starts_with("oblique") => true,
+            Some("normal") => false,
+            _ => around,
         }
     }
 

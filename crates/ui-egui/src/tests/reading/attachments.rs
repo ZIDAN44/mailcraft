@@ -74,7 +74,7 @@ impl Clocked {
     fn double_then_single(&mut self, ctx: &egui::Context, a: &mut MailApp, more: egui::Rect, what: &str) -> Option<(MessageKey, usize)> {
         let body = egui::pos2(more.left() - 60.0, more.center().y);
         let press = |pressed| Event::PointerButton { pos: body, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
-        let notices = a.session.notices.len();
+        let (notices, windows) = (a.session.notices.len(), a.session.windows.len());
         self.frame(ctx, a, vec![Event::PointerMoved(body)], 0.05);
         self.frame(ctx, a, vec![press(true)], 0.05);
         self.frame(ctx, a, vec![press(false)], 0.05);
@@ -85,7 +85,16 @@ impl Clocked {
             self.frame(ctx, a, vec![], 0.4);
         }
         assert!(a.ui.attachment_view.is_none(), "{what}: a double-click left a preview");
-        assert!(a.session.notices.len() > notices, "{what}: a double-click opens the file");
+        // In its app (here, a notice that it can't), or an attached message in a window of
+        // MailCraft's own (#434).
+        assert!(a.session.notices.len() > notices || a.session.windows.len() > windows, "{what}: a double-click opens the file");
+        // That window closed again (drawn here inside the test's one window, over the chip).
+        if a.session.windows.len() > windows {
+            a.session.windows.truncate(windows);
+            for _ in 0..2 {
+                self.frame(ctx, a, vec![], 0.05);
+            }
+        }
         self.frame(ctx, a, vec![press(true)], 0.05);
         self.frame(ctx, a, vec![press(false)], 0.05);
         assert!(a.ui.attachment_view.is_none(), "{what}: a click waits out the double-click time");
@@ -248,6 +257,30 @@ fn previews_of_many_attachments_are_not_all_kept() {
     assert_eq!(a.session.store.as_ref().map_or(0, |s| s.reads()), reads, "read again while shown");
 }
 
+/// Issue #120: an attachment dragged out of a message's own window was dropped as a file called
+/// "attachment": the window's message, opened in the main window as the drag began, was still
+/// being read there, on another thread, and the name was looked for in that. It keeps its name.
+#[test]
+fn an_attachment_dragged_out_of_a_message_window_keeps_its_name() {
+    let (mut a, _) = app("attach-drag-window");
+    a.services = Box::new(Recorder(Default::default()));
+    a.ui.can_drag_out = true;
+    let with = a.session.list.iter().find(|m| m.subject.starts_with("Your proof")).map(|m| m.key.clone()).unwrap();
+    a.run("message.popOut", json!({"key": with.to_id()}));
+    let w = a.session.windows.iter().find(|w| w.key == with).cloned().expect("the window");
+    let pdf = w.parsed.as_ref().and_then(|p| p.attachments.get(1)).cloned().expect("its second attachment");
+    // As the window's drag goes: its message opened in the main window, read on another thread,
+    // then the drag.
+    a.session.defer_bodies(true);
+    a.act(crate::Action::Open(with.clone()));
+    assert!(a.session.reading.as_ref().is_some_and(|r| r.key == with && r.parsed.is_none()), "still being read");
+    a.act(crate::Action::InWindow(with.clone(), Box::new(crate::Action::DragOut(vec![pdf.index]))));
+    let files = a.take_drag_out();
+    let names: Vec<String> = files.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().to_string()).collect();
+    assert_eq!(names, std::slice::from_ref(&pdf.name));
+    assert!(files.iter().all(|p| p.is_file()), "{files:?}");
+}
+
 /// Issue #120: attachments selected together drag out together, as Save Selected saves them (only
 /// the one under the pointer went); a drag on one not selected takes it alone. Two of the same
 /// name both go, under that name, neither written over the other.
@@ -303,4 +336,194 @@ fn selected_attachments_drag_out_together() {
     let twice = a.take_drag_out();
     assert_eq!(twice.len(), 2);
     assert!(twice[0] != twice[1] && twice.iter().all(|p| p.is_file() && name(p) == attachments[0].name), "{twice:?}");
+}
+
+/// Services that remember the files handed to their app.
+#[cfg(windows)]
+pub(super) struct Opens(pub(super) crate::tests::Shared<Vec<std::path::PathBuf>>);
+
+#[cfg(windows)]
+impl crate::Services for Opens {
+    stub_services!(clock, pick_files, save_path);
+    fn open_path(&mut self, path: &std::path::Path) -> Result<(), String> {
+        self.0.borrow_mut().push(path.to_path_buf());
+        Ok(())
+    }
+}
+
+/// Issue #260: an attachment opened again while its app still had it open failed with "The
+/// process cannot access the file because it is being used by another process": Word keeps the
+/// file it shows, and Windows won't let it be written. The file there is that attachment, so it's
+/// opened as it is (Word comes to it). One of the same name that isn't the attachment goes in a
+/// folder of its own, the other left alone. Windows alone: elsewhere a file open in an app can be
+/// written.
+#[cfg(windows)]
+#[test]
+fn an_attachment_its_app_still_has_open_opens_again() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let (mut a, _) = app("attach-open-held");
+    let opened = crate::tests::Shared::new(Vec::new());
+    a.services = Box::new(Opens(opened.clone()));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let k = a.session.list.iter().find(|m| m.subject.starts_with("Your proof")).map(|m| m.key.clone()).unwrap();
+    a.run("list.open", json!({"key": k.to_id()}));
+    frame(&ctx, &mut a, vec![]);
+    let doc = a.session.reading.as_ref().and_then(|r| r.parsed.as_ref()).and_then(|p| p.attachments.get(2)).cloned().expect("the document");
+    let bytes = a.session.attachment_bytes(doc.index).unwrap();
+    let errors = |a: &MailApp| a.session.notices.iter().filter(|n| n.error).map(|n| n.text.clone()).collect::<Vec<_>>();
+    // Held as Word holds a document it shows: no one else may write it.
+    let hold = |p: &std::path::Path| std::fs::OpenOptions::new().read(true).share_mode(0).open(p).unwrap();
+
+    a.act(crate::Action::OpenAttachment(doc.index));
+    let first = opened.borrow().last().cloned().expect("opened");
+    let held = hold(&first);
+    a.act(crate::Action::OpenAttachment(doc.index));
+    assert_eq!(errors(&a), Vec::<String>::new());
+    assert_eq!(*opened.borrow(), [first.clone(), first.clone()], "the same file, opened again");
+    drop(held);
+
+    // The file there now isn't this attachment (another of its name, or an earlier MailCraft's).
+    std::fs::write(&first, b"another file of the same name").unwrap();
+    a.ui.opened_files.clear();
+    let held = hold(&first);
+    a.act(crate::Action::OpenAttachment(doc.index));
+    assert_eq!(errors(&a), Vec::<String>::new());
+    let beside = opened.borrow().last().cloned().unwrap();
+    assert!(beside != first && beside.file_name() == first.file_name(), "{beside:?}");
+    assert_eq!(std::fs::read(&beside).unwrap(), bytes);
+    drop(held);
+    assert_eq!(std::fs::read(&first).unwrap(), b"another file of the same name", "left alone");
+}
+
+/// A note's file opened again while its app still has it open: the same as an attachment's (issue
+/// #260), as they're handed over from the same folder.
+#[cfg(windows)]
+#[test]
+fn a_note_s_file_its_app_still_has_open_opens_again() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let (mut a, _) = app("note-file-open-held");
+    let opened = crate::tests::Shared::new(Vec::new());
+    a.services = Box::new(Opens(opened.clone()));
+    a.run("view.module", json!({"name": "notes"}));
+    let uid = a.session.notes("")[0].note.uid.clone();
+    let line = "ATTACH;FMTTYPE=application/pdf;ENCODING=BASE64;VALUE=BINARY;X-FILENAME=\"swatch.pdf\":JVBERi0xLjc=".to_string();
+    for p in a.session.pim.values_mut() {
+        for n in p.notes.iter_mut().filter(|n| n.note.uid == uid) {
+            n.note.files = vec![line.clone()];
+        }
+    }
+    a.act(crate::Action::NoteFile { uid: uid.clone(), index: 0, open: true });
+    let first = opened.borrow().last().cloned().expect("opened");
+    let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&first).unwrap();
+    a.act(crate::Action::NoteFile { uid, index: 0, open: true });
+    assert!(a.session.notices.iter().all(|n| !n.error), "{:?}", a.session.notices);
+    assert_eq!(*opened.borrow(), [first.clone(), first], "the same file, opened again");
+    drop(held);
+}
+
+/// Audit D24: an attachment's text preview has Open beside Close, as a picture's has; an attached
+/// message's text reads in the body's font (it was monospace, a file's stays so).
+#[test]
+fn a_text_preview_opens_its_file_and_reads_a_message_in_the_bodys_font() {
+    let (mut a, _) = app("attachment-preview-open");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let k = a.session.list.iter().find(|m| m.subject.starts_with("Your proof")).map(|m| m.key.clone()).unwrap();
+    a.run("list.open", json!({"key": k.to_id()}));
+    frame(&ctx, &mut a, vec![]);
+    a.act(crate::Action::Run("attachment.preview", json!({"index": 0})));
+    assert!(matches!(&a.ui.dialog, Some(Dialog::Preview { open: Some((key, 0)), .. }) if *key == k), "{:?}", a.ui.dialog.is_some());
+    let size = egui::vec2(1280.0, 800.0);
+    for _ in 0..3 {
+        let _ = drawn_text(&ctx, &mut a, size);
+    }
+    assert!(named(&ctx, &mut a, size).iter().any(|n| n.label.as_deref() == Some("Open")), "Open beside Close");
+    // A message's text, proportional; a file's, monospace.
+    let family = |ctx: &egui::Context, a: &mut MailApp, header: Vec<(String, String)>| {
+        a.ui.dialog = Some(Dialog::Preview { title: "x".into(), header, text: "Are you at your desk?".into(), warning: None, open: None });
+        let _ = sized_frame(ctx, a, size, vec![]);
+        let out = sized_frame(ctx, a, size, vec![]);
+        out.shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Text(t) if t.galley.job.text == "Are you at your desk?" => {
+                t.galley.job.sections.first().map(|s| s.format.font_id.family.clone())
+            }
+            _ => None,
+        })
+    };
+    assert_eq!(family(&ctx, &mut a, vec![("From".into(), "Zoe".into())]), Some(egui::FontFamily::Proportional), "a message");
+    assert_eq!(family(&ctx, &mut a, vec![]), Some(egui::FontFamily::Monospace), "a file");
+}
+
+/// In Arabic and Hebrew a message's attachments run from the right, as the reading pane does:
+/// the first file at the right, each chip's name at its right and its ▾ at its left. They ran
+/// from the pane's left, as in English.
+#[test]
+fn attachments_run_from_the_right_in_arabic() {
+    for (lang, rtl) in [("en", false), ("ar", true)] {
+        let (mut a, _) = app(&format!("attach-rtl-{lang}"));
+        a.ui.language = lang.into();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        frame(&ctx, &mut a, vec![]);
+        let k = a.session.list.iter().find(|m| m.subject.contains("festival poster")).map(|m| m.key.clone()).unwrap();
+        a.run("list.open", json!({"key": k.to_id()}));
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let size = egui::vec2(1280.0, 800.0);
+        let texts = drawn_text(&ctx, &mut a, size);
+        let name = |n: &str| texts.iter().find(|d| d.text == n).map(|d| d.ink).unwrap_or_else(|| panic!("{lang}: {n} drawn"));
+        let (first, second) = (name("proof-notes.txt"), name("festival-poster-proof.pdf"));
+        assert_eq!(first.center().x > second.center().x, rtl, "{lang}: the first file at the start: {first:?} {second:?}");
+        // Its ▾: the one on its line nearest it.
+        let mores: Vec<egui::Rect> =
+            named(&ctx, &mut a, size).into_iter().filter(|n| n.label.as_deref() == Some(tl!("More options"))).filter_map(|n| n.rect).collect();
+        let more = mores
+            .iter()
+            .filter(|m| (m.center().y - first.center().y).abs() < 20.0)
+            .min_by(|p, q| (p.center().x - first.center().x).abs().total_cmp(&(q.center().x - first.center().x).abs()))
+            .unwrap_or_else(|| panic!("{lang}: its ▾ in {mores:?}"));
+        assert_eq!(more.center().x < first.center().x, rtl, "{lang}: the ▾ at the chip's end: {more:?} {first:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// Issue #434: Open on a message attached to a message shows it in a message window of
+/// MailCraft's own, as a message file opened is, not in the system's mail app (whose Reply and
+/// Forward were from an account not set up there). Another file is still handed to its app.
+#[test]
+fn an_attached_message_opens_in_a_window_of_mailcrafts_own() {
+    let (mut a, _) = app("attach-message-opens");
+    let ctx = egui::Context::default();
+    let raw = b"From: Sam <sam@studio.example>\r\nSubject: Forwarded as a file\r\nMIME-Version: 1.0\r\n\
+        Content-Type: multipart/mixed; boundary=\"b1\"\r\n\r\n--b1\r\nContent-Type: text/plain\r\n\r\nSee below.\r\n\
+        --b1\r\nContent-Type: message/rfc822\r\nContent-Disposition: attachment; filename=\"earlier.eml\"\r\n\r\n\
+        From: Zoe <zoe@studio.example>\r\nSubject: Earlier\r\n\r\nThe first one.\r\n\
+        --b1\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=\"notes.txt\"\r\n\r\nxyz\r\n--b1--\r\n";
+    let k = with_raw(&mut a, 9902, raw);
+    a.run("list.open", json!({"key": k.to_id()}));
+    frame(&ctx, &mut a, vec![]);
+    let attachments: Vec<(usize, String)> = a
+        .session
+        .reading
+        .as_ref()
+        .and_then(|r| r.parsed.as_ref())
+        .map(|p| p.attachments.iter().map(|x| (x.index, x.name.clone())).collect())
+        .unwrap();
+    let index = |name: &str| attachments.iter().find(|(_, n)| n == name).map(|(i, _)| *i).unwrap_or_else(|| panic!("{name}: {attachments:?}"));
+    let (message, text) = (index("earlier.eml"), index("notes.txt"));
+    assert!(a.session.is_attached_message(message) && !a.session.is_attached_message(text));
+    let windows = a.session.windows.len();
+    a.act(crate::Action::OpenAttachment(message));
+    frame(&ctx, &mut a, vec![]);
+    let opened = a.session.windows.get(windows).expect("a message window");
+    assert_eq!(a.session.opened_file_name(&opened.key), Some("earlier.eml"));
+    assert_eq!(opened.parsed.as_ref().map(|p| p.subject.as_str()), Some("Earlier"));
+    assert!(own_scratch_dir("open").is_none_or(|d| !d.join("earlier.eml").exists()), "not handed to another app");
+    // The text file is handed to its app, as before.
+    a.act(crate::Action::OpenAttachment(text));
+    assert_eq!(a.session.windows.len(), windows + 1);
+    assert!(own_scratch_dir("open").is_some_and(|d| d.join("notes.txt").exists()));
 }

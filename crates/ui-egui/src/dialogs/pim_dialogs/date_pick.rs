@@ -1,5 +1,5 @@
-//! A date field with a month to pick a day from beside it (issue #103): typed as before
-//! (`YYYY-MM-DD`), or picked.
+//! A date field with a month to pick a day from beside it (issue #103): typed, in the order
+//! File › Options writes dates in or as `YYYY-MM-DD` (issue #162), or picked.
 
 use super::pattern::form_day;
 use super::*;
@@ -11,10 +11,32 @@ fn grid_start(month: i64) -> i64 {
     first - i64::from(dates::weekday_index(first))
 }
 
+/// Where today is kept for the date boxes' months ([`set_today`]).
+const TODAY: &str = "date-pick-today";
+
+/// Today (a local day), for a month opened on a box with no date in it to show its own: the
+/// window says it each frame, as the forms holding the boxes don't all know it.
+pub(crate) fn set_today(ctx: &egui::Context, day: i64) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(TODAY), day));
+}
+
 /// A date box and its month: true when the date changed (typed or picked). `id` tells this
-/// form's boxes apart.
-pub(super) fn date_field(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String) -> bool {
-    let typed = field(ui, text, "YYYY-MM-DD", 120.0).changed();
+/// form's boxes apart. `text` is the form's (`YYYY-MM-DD` when it's a day, else what was typed,
+/// which the form refuses as it did); the box shows and reads it in `order` (issue #162: always
+/// `YYYY-MM-DD`, whatever Dates was set to). `hint`: what an empty box says, its pattern when
+/// `None`.
+pub(crate) fn date_field(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String, order: dates::DateOrder, hint: Option<&str>) -> bool {
+    // What the box shows, kept with the form's text it was made from: made again when that
+    // changes otherwise (picked, or filled in by the form), as it's typed meanwhile.
+    let box_id = egui::Id::unique(("date-pick-box", id));
+    let (from, mut shown): (String, String) = ui.ctx().data(|d| d.get_temp(box_id)).unwrap_or_default();
+    if from != *text || (shown.is_empty() && !text.is_empty()) {
+        shown = form_day(text).map_or_else(|| text.clone(), |d| dates::typed_day(d, order));
+    }
+    let typed = field(ui, &mut shown, hint.unwrap_or(pattern(order)), 120.0).changed();
+    if typed {
+        *text = dates::read_day(&shown, order).map_or_else(|| shown.clone(), dates::day_string);
+    }
     let button = widgets::tiny_icon_button(ui, Icon::Calendar, "Pick a date", t);
     let shown_id = egui::Id::unique(("date-pick-month", id));
     if button.clicked() {
@@ -25,74 +47,94 @@ pub(super) fn date_field(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String) -
         }
     }
     let mut picked = None;
-    egui::Popup::menu(&button).id(egui::Id::unique(("date-pick", id))).show(|ui| {
+    // Open while months go by: a click in it (Next month) closed it, as it does a menu (#394).
+    let popup = crate::menus::drop_down(&button).id(egui::Id::unique(("date-pick", id)));
+    popup.close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         let chosen = form_day(text);
-        let fallback = chosen.map_or(2026 * 12, |d| {
+        // The date's month, or today's with none (#394: a fixed January, far from today).
+        let today: Option<i64> = ui.ctx().data(|d| d.get_temp(egui::Id::unique(TODAY)));
+        let fallback = chosen.or(today).map_or(2026 * 12, |d| {
             let (y, m, _) = dates::civil_from_days(d);
             y * 12 + i64::from(m) - 1
         });
         let mut month: i64 = ui.ctx().data(|d| d.get_temp(shown_id)).unwrap_or(fallback);
-        ui.horizontal(|ui| {
-            if widgets::tiny_icon_button(ui, Icon::ChevronLeft, "Previous month", t).clicked() {
+        let w = 30.0;
+        // From where the interface's text starts, as the calendar's months: Previous and Monday
+        // at the right in Arabic and Hebrew, the days running leftward. Each row as tall as a row
+        // of widgets, as it was.
+        let row_h = ui.spacing().interact_size.y;
+        ui.allocate_ui_with_layout(vec2(w * 7.0, row_h), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+            if widgets::tiny_icon_button(ui, crate::bidi::earlier(), "Previous month", t).clicked() {
                 month -= 1;
             }
             let m = u32::try_from(month.rem_euclid(12) + 1).unwrap_or(1);
             ui.label(
-                RichText::new(tf!("{month} {year}", month = crate::calendar::month_name(m), year = month.div_euclid(12))).font(theme::bold(13.0)),
+                RichText::new(tf!("{month} {year}", month = crate::calendar::month_name(m), year = month.div_euclid(12)))
+                    .font(theme::semibold(crate::sizes::BODY)),
             );
-            if widgets::tiny_icon_button(ui, Icon::ChevronRight, "Next month", t).clicked() {
+            if widgets::tiny_icon_button(ui, crate::bidi::later(), "Next month", t).clicked() {
                 month += 1;
             }
         });
         ui.ctx().data_mut(|d| d.insert_temp(shown_id, month));
-        let w = 30.0;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            for d in dates::WEEKDAYS {
-                let (r, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
-                ui.painter().text(
-                    r.center(),
-                    egui::Align2::CENTER_CENTER,
-                    tl!(d).chars().next().map(String::from).unwrap_or_default(),
-                    theme::regular(11.0),
-                    t.faint,
-                );
-            }
-        });
+        let (heads, _) = ui.allocate_exact_size(vec2(w * 7.0, row_h.max(18.0)), Sense::hover());
+        let mr = crate::bidi::Mirror::new(heads);
+        for (i, d) in dates::WEEKDAYS.iter().enumerate() {
+            ui.painter().text(
+                egui::pos2(mr.x(heads.min.x + w * (i as f32 + 0.5)), heads.center().y),
+                egui::Align2::CENTER_CENTER,
+                crate::calendar::weekday_letter(d),
+                theme::regular(crate::sizes::CAPTION),
+                t.faint,
+            );
+        }
         let start = grid_start(month);
         let this_month = u32::try_from(month.rem_euclid(12) + 1).unwrap_or(1);
         for week in 0..6 {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                for i in 0..7 {
-                    let d = start + week * 7 + i;
-                    let (r, resp) = ui.allocate_exact_size(vec2(w, 24.0), Sense::click());
-                    let (_, dm, dd) = dates::civil_from_days(d);
-                    if Some(d) == chosen {
-                        ui.painter().circle_filled(r.center(), 11.0, t.accent);
-                    } else if resp.hovered() {
-                        ui.painter().circle_filled(r.center(), 11.0, t.hover);
-                    }
-                    let c = if Some(d) == chosen {
-                        t.on_accent
-                    } else if dm == this_month {
-                        t.text
-                    } else {
-                        t.faint
-                    };
-                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, dd.to_string(), theme::regular(12.0), c);
-                    let resp = resp.on_hover_text(dates::day_string(d));
-                    if resp.clicked() {
-                        picked = Some(d);
-                        ui.close();
-                    }
+            let (row, _) = ui.allocate_exact_size(vec2(w * 7.0, row_h.max(24.0)), Sense::hover());
+            let mr = crate::bidi::Mirror::new(row);
+            for i in 0..7 {
+                let d = start + week * 7 + i;
+                let r = mr.rect(egui::Rect::from_min_size(egui::pos2(row.min.x + w * i as f32, row.center().y - 12.0), vec2(w, 24.0)));
+                let resp = ui.interact(r, ui.scope_id().with(("date-pick-day", d)), Sense::click());
+                let (_, dm, dd) = dates::civil_from_days(d);
+                if Some(d) == chosen {
+                    ui.painter().circle_filled(r.center(), 11.0, t.accent);
+                } else if resp.hovered() {
+                    ui.painter().circle_filled(r.center(), 11.0, t.hover);
                 }
-            });
+                let c = if Some(d) == chosen {
+                    t.on_accent
+                } else if dm == this_month {
+                    t.text
+                } else {
+                    t.faint
+                };
+                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, dd.to_string(), theme::regular(crate::sizes::CAPTION), c);
+                let resp = resp.on_hover_text(dates::typed_day(d, order));
+                if resp.clicked() {
+                    picked = Some(d);
+                    ui.close();
+                }
+            }
         }
     });
     if let Some(d) = picked {
         *text = dates::day_string(d);
-        return true;
+        shown = dates::typed_day(d, order);
     }
-    typed
+    ui.ctx().data_mut(|d| d.insert_temp(box_id, (text.clone(), shown)));
+    typed || picked.is_some()
+}
+
+/// How a day is written in `order`, for an empty box: in the window's language (`JJJJ-MM-TT` in
+/// German), as the contact form's birthday says it; it was in English in every language.
+pub(crate) fn pattern(order: dates::DateOrder) -> &'static str {
+    match order {
+        dates::DateOrder::Iso => tl!("YYYY-MM-DD"),
+        dates::DateOrder::DayMonthYear => tl!("DD/MM/YYYY"),
+        dates::DateOrder::MonthDayYear => tl!("MM/DD/YYYY"),
+        dates::DateOrder::DayMonthYearDots => tl!("DD.MM.YYYY"),
+        dates::DateOrder::YearMonthDayDots => tl!("YYYY.MM.DD"),
+    }
 }

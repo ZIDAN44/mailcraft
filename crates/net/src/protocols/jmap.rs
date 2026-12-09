@@ -35,7 +35,7 @@ impl From<NetError> for mailcraft_jmap::Error {
             NetError::Tls(m) => E::Tls(m),
             NetError::Untrusted(shown) => E::Tls(shown.refusal()),
             NetError::Protocol(m) => E::Protocol(m),
-            NetError::No(m) | NetError::NoFolder(m) | NetError::Refused(m) | NetError::MailboxClosed(m) => E::No(m),
+            NetError::No(m) | NetError::NoFolder(m) | NetError::Refused(m) | NetError::Split(m) | NetError::MailboxClosed(m) => E::No(m),
             NetError::Bad(m) => E::Bad(m),
             NetError::Auth(m) => E::Auth(m),
             NetError::Closed(m) => E::Closed(m),
@@ -134,6 +134,12 @@ pub fn fetch_body(c: &Client, st: &State, store: &Store, key: &MessageKey, seen:
 /// Apply one change on the server.
 pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
     Ok(block_on(mailcraft_jmap::apply_remote(&c.0, st, op))?)
+}
+
+/// Give a message a new subject: a copy with it imported, the message destroyed (issue #392).
+/// Its key now; `None` when it's gone from the server.
+pub fn set_subject(c: &Client, st: &mut State, store: &Store, key: &MessageKey, subject: &str) -> Result<Option<MessageKey>> {
+    Ok(block_on(mailcraft_jmap::set_subject(&c.0, st, store, key, subject))?)
 }
 
 /// The addresses the account's mail is sent from, as the server keeps them.

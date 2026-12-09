@@ -25,10 +25,22 @@ pub(crate) const FONT_INDEX: u32 = 0xE100;
 /// plane of private characters of its own ([`super::size_mark`]).
 pub(crate) const SIZES: u32 = 0xF_0000;
 pub(crate) const SIZE_END: char = '\u{F_0100}';
+/// Where text in a typeface starts (the first plus the typeface's place among those the message
+/// names, at most [`TYPEFACES_MAX`]) and ends, in a plane of private characters of its own
+/// ([`super::typeface_mark`], issue #323).
+pub(crate) const TYPEFACES: u32 = 0x10_0000;
+pub(crate) const TYPEFACES_MAX: usize = 64;
+pub(crate) const TYPEFACE_END: char = '\u{10_FFFD}';
 
-/// Whether `c` is a size's mark or its end.
+/// Whether `c` is a mark of a size or a typeface, or one's end: what only MailCraft writes, as it
+/// reads a message ([`crate::layout::sized_html`]).
 pub(crate) fn is_size(c: char) -> bool {
-    (SIZES..=u32::from(SIZE_END)).contains(&u32::from(c))
+    (SIZES..=u32::from(SIZE_END)).contains(&u32::from(c)) || u32::from(c) >= TYPEFACES
+}
+
+/// The place of the typeface a mark stands for, among those the message names.
+pub(crate) fn typeface_index(c: char) -> Option<usize> {
+    u32::from(c).checked_sub(TYPEFACES).filter(|_| c != TYPEFACE_END).and_then(|i| usize::try_from(i).ok())
 }
 
 /// `s` without the marks `is` says are marks; `s` itself when it has none.
@@ -52,7 +64,10 @@ mod tests {
             assert!(index > u32::try_from(super::super::fonts::MAX_MARKS).unwrap_or(0), "{a:?} is a typeface's index");
         }
         assert!(is_size(SIZE_END) && is_size(char::from_u32(SIZES).unwrap()));
-        assert_eq!(without("a\u{E000}b\u{F000A}c", is_size), "a\u{E000}bc");
+        assert!(is_size(TYPEFACE_END) && is_size(char::from_u32(TYPEFACES + 7).unwrap()));
+        assert_eq!(typeface_index(char::from_u32(TYPEFACES + 7).unwrap()), Some(7));
+        assert_eq!((typeface_index(TYPEFACE_END), typeface_index('G'), typeface_index(SIZE_END)), (None, None, None));
+        assert_eq!(without("a\u{E000}b\u{F000A}c\u{10_0047}d\u{10_FFFD}", is_size), "a\u{E000}bcd");
         assert!(matches!(without("abc", is_size), Cow::Borrowed(_)));
     }
 }

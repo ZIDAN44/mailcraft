@@ -22,6 +22,10 @@ pub(crate) const NID_NAME_TO_ID_MAP: u32 = 0x61;
 
 /// `PidTagIpmSubtreeEntryId`.
 const IPM_SUBTREE: u16 = 0x35E0;
+/// `PidTagDisplayName`.
+const DISPLAY_NAME: u16 = 0x3001;
+/// The root folder's node (MS-PST 2.4.1).
+pub(crate) const NID_ROOT_FOLDER: u32 = 0x122;
 
 /// The set of properties of a node, read from its data and subnode trees.
 pub(crate) fn node_properties(pst: &PstFile, data: u64, sub: u64) -> io::Result<(Properties, SubNodes)> {
@@ -63,8 +67,31 @@ impl PstStore {
     pub fn ipm_subtree(&self) -> io::Result<u32> {
         match self.props.get(IPM_SUBTREE) {
             Some(PropertyValue::Binary(b)) => node_of_entry_id(b.buffer()),
+            _ if self.pst.is_offline() => self.offline_subtree(),
             _ => Err(invalid("the store doesn't say where its folders are")),
         }
+    }
+
+    /// An offline copy's IPM subtree: its store names folders by the server's IDs, not by node,
+    /// and keeps the server mailbox's own folders under the root, by their names there (never
+    /// translated): "Root - Mailbox", then "IPM_SUBTREE". Each folder is looked at once, its name
+    /// alone, and only so many: Outlook's root holds about a dozen.
+    fn offline_subtree(&self) -> io::Result<u32> {
+        const LOOKED_AT: usize = 1024;
+        let mut at = NID_ROOT_FOLDER;
+        for name in ["Root - Mailbox", "IPM_SUBTREE"] {
+            let folder = self.open_folder(at)?;
+            let rows = folder.read_hierarchy_table()?;
+            let mut seen = std::collections::HashSet::new();
+            let named = |nid: u32| {
+                matches!(nid & NID_TYPE_MASK, NID_TYPE_NORMAL_FOLDER | NID_TYPE_SEARCH_FOLDER)
+                    && self.message_properties(nid, &[DISPLAY_NAME]).is_ok_and(|p| p.display_name().is_ok_and(|n| n == name))
+            };
+            let child =
+                rows.iter().flat_map(|t| t.rows_matrix()).map(|r| r.id()).filter(|nid| seen.insert(*nid)).take(LOOKED_AT).find(|&nid| named(nid));
+            at = child.ok_or_else(|| invalid("the offline copy doesn't say where its folders are"))?;
+        }
+        Ok(at)
     }
 
     /// The folder at node `nid`.

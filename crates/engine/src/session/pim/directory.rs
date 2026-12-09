@@ -6,6 +6,9 @@
 
 use super::*;
 
+mod rooms;
+pub use rooms::{RoomsKnown, RoomsState};
+
 /// How long a list of people found stays fresh, in seconds.
 pub const FOUND_FOR: i64 = 300;
 /// How long "no one found" (or a failed search) stays fresh, in seconds.
@@ -14,6 +17,8 @@ pub const NONE_FOR: i64 = 30;
 pub const MIN_QUERY: usize = 3;
 /// Searches remembered at most.
 const MAX_KEPT: usize = 200;
+/// People's job titles and departments kept at most (issue #213).
+const DETAILS_KEPT: usize = 5_000;
 
 /// What one account's directory answered for one search.
 #[derive(Clone, Debug, Default)]
@@ -33,6 +38,11 @@ pub struct Directory {
     pub rev: u64,
     /// Exchange Online accounts whose directory needs the user's permission first (issue #9).
     pub consent: BTreeSet<String>,
+    /// The job title and department the directory gave each address (lower case) it found
+    /// (issue #213), for the Address Book's columns.
+    pub details: HashMap<String, (String, String)>,
+    /// The rooms and equipment each account's server listed (issue #293), by account.
+    pub rooms: HashMap<String, RoomsKnown>,
 }
 
 /// A search as it's kept and sent: trimmed, lower case.
@@ -57,8 +67,26 @@ impl Session {
     /// Ask the directories for `query` where their last answer isn't fresh; `force` asks again
     /// whatever they answered, and asks for a search under [`MIN_QUERY`] letters too.
     pub fn look_up_directory(&mut self, query: &str, force: bool) {
+        self.ask_directory(query, force, force);
+    }
+
+    /// Ask `account`'s own directory about `email` (issue #245: the person themselves, for the
+    /// details their organisation's signature names), unless it's being asked or answered:
+    /// asked again only after a failure.
+    pub(crate) fn ask_directory_once(&mut self, account: &str, email: &str) {
+        let k = (account.to_string(), key(email));
+        if k.1.is_empty() || self.directory.answers.get(&k).is_some_and(|a| a.error.is_none()) {
+            return;
+        }
+        self.directory.answers.insert(k.clone(), Answer::default());
+        self.jobs.push(Job::SearchDirectory { account: k.0, query: k.1 });
+    }
+
+    /// Ask the directories for `query`: `short`, under [`MIN_QUERY`] letters too (a name Check
+    /// Names is given, issue #211); `again`, whatever they answered last.
+    pub(crate) fn ask_directory(&mut self, query: &str, short: bool, again: bool) {
         let q = key(query);
-        if q.is_empty() || (!force && q.chars().count() < MIN_QUERY) {
+        if q.is_empty() || (!short && q.chars().count() < MIN_QUERY) {
             return;
         }
         let now = self.clock.now;
@@ -66,7 +94,7 @@ impl Session {
             let k = (account.clone(), q.clone());
             let fresh = self.directory.answers.get(&k).is_some_and(|a| match a.at {
                 None => true,
-                Some(_) if force => false,
+                Some(_) if again => false,
                 // A failure keeps who was found before, but isn't their answer.
                 Some(at) => now - at < if a.error.is_some() || a.people.is_empty() { NONE_FOR } else { FOUND_FOR },
             });
@@ -144,25 +172,43 @@ impl Session {
     }
 
     /// What a directory answered ([`Event::Directory`]).
-    pub(crate) fn apply_directory(&mut self, account: &str, query: &str, people: &[(String, String)], error: Option<String>, consent: bool) {
+    pub(crate) fn apply_directory(
+        &mut self,
+        account: &str,
+        query: &str,
+        people: &[mailcraft_model::DirectoryPerson],
+        error: Option<String>,
+        consent: bool,
+    ) {
         if consent {
             self.directory.consent.insert(account.to_string());
         } else if error.is_none() {
             self.directory.consent.remove(account);
         }
+        // The person themselves, for their organisation's signature (issue #245).
+        self.details_from_directory(account, people);
         let k = (account.to_string(), key(query));
         // Forgotten since (a refresh): a stale answer isn't kept.
         let Some(a) = self.directory.answers.get_mut(&k) else { return };
         if error.is_none() {
-            a.people = people
-                .iter()
-                .filter(|(_, e)| mailcraft_model::addr::parse_list(e).is_ok_and(|l| l.len() == 1))
-                .map(|(n, e)| EmailAddress::new(n.clone(), e.clone()))
-                .collect();
+            let fine = |p: &&mailcraft_model::DirectoryPerson| mailcraft_model::addr::parse_list(&p.email).is_ok_and(|l| l.len() == 1);
+            a.people = people.iter().filter(fine).map(|p| EmailAddress::new(p.name.clone(), p.email.clone())).collect();
+            let details = &mut self.directory.details;
+            for p in people.iter().filter(fine).filter(|p| !p.title.is_empty() || !p.department.is_empty()) {
+                if details.len() >= DETAILS_KEPT {
+                    break;
+                }
+                details.insert(p.email.to_lowercase(), (p.title.clone(), p.department.clone()));
+            }
         }
         a.error = error;
         a.at = Some(self.clock.now);
         self.directory.rev = self.directory.rev.wrapping_add(1);
+    }
+
+    /// The job title and department the directory gave `email`, when it gave either (issue #213).
+    pub fn directory_details(&self, email: &str) -> Option<(&str, &str)> {
+        self.directory.details.get(&email.trim().to_lowercase()).map(|(t, d)| (t.as_str(), d.as_str()))
     }
 
     /// Ask the user to let Exchange Online accounts search their directory (issue #9): `account`,
@@ -206,6 +252,7 @@ impl Session {
     /// account's address books again.
     pub fn refresh_directory(&mut self) -> CmdResult {
         self.directory.answers.clear();
+        self.directory.rooms.clear();
         self.directory.rev = self.directory.rev.wrapping_add(1);
         let exchange: Vec<String> =
             self.accounts.iter().filter(|a| a.config.ews.is_some() || a.config.graph.is_some()).map(|a| a.config.id.clone()).collect();

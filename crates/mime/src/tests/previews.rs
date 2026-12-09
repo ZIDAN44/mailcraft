@@ -68,3 +68,37 @@ fn measure_previews() {
         println!("MEASURE a preview of {what}: {} ms each ({n})", t.elapsed().as_millis() / 5);
     }
 }
+
+/// Issue #424: a meeting's mail says what it is in its summary, for the list to mark it, by the
+/// method its calendar's type gives or else the calendar's own `METHOD` line, in a part of its
+/// own or a `.ics` file; a calendar sent to be added (`PUBLISH`) and other mail aren't meetings'.
+#[test]
+fn a_meetings_mail_says_what_it_is() {
+    use mailcraft_model::Meeting;
+    let mail = |calendar: &str| {
+        format!(
+            "From: Ana <ana@studio.test>\r\nSubject: Review\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n\
+             --b\r\nContent-Type: text/plain\r\n\r\nPlease come.\r\n--b\r\n{calendar}\r\n--b--\r\n"
+        )
+    };
+    let ics = |method: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:{method}\r\nBEGIN:VEVENT\r\nUID:r1\r\nEND:VEVENT\r\nEND:VCALENDAR");
+    let of = |raw: &str| summary_from_full(raw.as_bytes(), key(), Flags::default(), 0, 0).meeting;
+    assert_eq!(of(&mail(&format!("Content-Type: text/calendar; charset=utf-8; method=REQUEST\r\n\r\n{}", ics("REQUEST")))), Meeting::Request);
+    // Its type says nothing: the calendar does.
+    assert_eq!(of(&mail(&format!("Content-Type: text/calendar; charset=utf-8\r\n\r\n{}", ics("CANCEL")))), Meeting::Cancel);
+    assert_eq!(of(&mail(&format!("Content-Type: text/calendar; method=\"reply\"\r\n\r\n{}", ics("REPLY")))), Meeting::Reply);
+    assert_eq!(of(&mail(&format!("Content-Type: text/calendar; method=COUNTER\r\n\r\n{}", ics("COUNTER")))), Meeting::Reply);
+    // A .ics file of an invitation, base64.
+    let b64 = encodify::base64::STANDARD.encode(ics("REQUEST").as_bytes());
+    let file = format!(
+        "Content-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"invite.ics\"\r\nContent-Transfer-Encoding: base64\r\n\r\n{b64}"
+    );
+    assert_eq!(of(&mail(&file)), Meeting::Request);
+    // Not a meeting's: an event to add, a calendar file of no method, and other mail.
+    assert_eq!(of(&mail(&format!("Content-Type: text/calendar; method=PUBLISH\r\n\r\n{}", ics("PUBLISH")))), Meeting::None);
+    assert_eq!(of(&mail("Content-Type: text/calendar\r\n\r\nBEGIN:VCALENDAR\r\nEND:VCALENDAR")), Meeting::None);
+    assert_eq!(of(&mail("Content-Type: text/plain\r\n\r\nMETHOD:REQUEST")), Meeting::None);
+    // Its header alone, the whole message a calendar (as some servers send one).
+    let head = "From: Ana <ana@studio.test>\r\nSubject: Review\r\nContent-Type: text/calendar; method=REQUEST\r\n\r\n";
+    assert_eq!(summary_from_header(head.as_bytes(), key(), Flags::default(), 0, 0).meeting, Meeting::Request);
+}

@@ -82,3 +82,99 @@ fn an_occurrence_a_full_series_cant_drop_is_refused() {
     s.run("event.delete", &json!({"uid": "weekly", "occurrence": gone[0]})).unwrap();
     assert_eq!(left(&s).iter().find(|e| e.event.recurrence_id.is_none()).unwrap().event.exdates.len(), 1000);
 }
+
+const CAL: &str = "https://dav.example.org/cal/work/";
+
+/// A sync of the calendar `CAL` that stored `pushed` and then read `events` (an Exchange pass
+/// stores what changed here, then reads the calendars, for a minute or more).
+fn pass(pushed: Vec<StoredEvent>, events: Vec<StoredEvent>) -> mailcraft_model::pim::DavSync {
+    mailcraft_model::pim::DavSync {
+        caldav_home: Some("https://dav.example.org/cal/".into()),
+        calendars: Some(vec![CalendarInfo { id: CAL.into(), name: "Work".into(), ctag: "1".into(), ..Default::default() }]),
+        pushed_events: pushed,
+        events,
+        synced_calendars: vec![CAL.into()],
+        checked: NOW,
+        ..Default::default()
+    }
+}
+
+/// A session with a calendar account whose calendar `CAL` holds `events`; its account's id.
+fn with_calendar(name: &str, events: Vec<StoredEvent>) -> (Session, String) {
+    let mut s = Session::open(Some(temp(name)), mailcraft_model::dates::Clock::new(NOW, 0));
+    let id = s.run("account.add", &json!({"email": "ana@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(pass(Vec::new(), events)) });
+    (s, id)
+}
+
+/// Issue #317: an event made here and deleted while the sync storing it still runs. It had no
+/// item on the server yet, so nothing was to be deleted there; once stored, it was let go, and
+/// the calendar read in the same sync brought it back. The item stored is deleted next time.
+#[test]
+fn an_event_deleted_while_being_stored_stays_deleted() {
+    let (mut s, id) = with_calendar("deleted-while-stored", Vec::new());
+    let made = s.run("event.create", &json!({"summary": "Quick chat", "start": "2026-10-20T10:00", "account": id})).unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    let mut stored = s.pim[&id].events.iter().find(|e| e.event.uid == uid).unwrap().clone();
+    assert!(stored.href.is_empty() && stored.dirty);
+    s.run("event.delete", &json!({"uid": uid})).unwrap();
+    assert!(s.pim[&id].deleted.is_empty(), "nothing on the server to delete yet");
+    // The sync stored it, then read it back.
+    stored.href = format!("{CAL}new.ics");
+    stored.etag = "1".into();
+    stored.dirty = false;
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(pass(vec![stored.clone()], vec![stored])) });
+    assert!(s.pim[&id].events.iter().all(|e| e.event.uid != uid), "back");
+    let gone: Vec<(&str, &str)> = s.pim[&id].deleted.iter().map(|t| (t.href.as_str(), t.etag.as_str())).collect();
+    assert_eq!(gone, [(format!("{CAL}new.ics").as_str(), "1")]);
+}
+
+/// Issue #317: an event moved here, then deleted while the sync storing the move still runs: the
+/// server's copy read in that sync came back until a later one deleted it. It stays deleted, and
+/// the deletion goes with the version just stored.
+#[test]
+fn an_event_moved_then_deleted_while_being_stored_stays_deleted() {
+    let event = CalEvent { uid: "plan".into(), summary: "Planning".into(), start: NOW + 3600, end: NOW + 7200, ..Default::default() };
+    let theirs = StoredEvent { calendar: CAL.into(), href: format!("{CAL}plan.ics"), etag: "1".into(), event, dirty: false };
+    let (mut s, id) = with_calendar("moved-then-deleted", vec![theirs.clone()]);
+    s.run("event.move", &json!({"uid": "plan", "by": 1800})).unwrap();
+    let mut moved = s.pim[&id].events.iter().find(|e| e.event.uid == "plan").unwrap().clone();
+    s.run("event.delete", &json!({"uid": "plan"})).unwrap();
+    moved.etag = "2".into();
+    moved.dirty = false;
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(pass(vec![moved.clone()], vec![moved])) });
+    assert!(s.pim[&id].events.iter().all(|e| e.event.uid != "plan"), "back");
+    let gone: Vec<(&str, &str)> = s.pim[&id].deleted.iter().map(|t| (t.href.as_str(), t.etag.as_str())).collect();
+    assert_eq!(gone, [(theirs.href.as_str(), "2")]);
+    // Deleted there by the next sync: gone for good.
+    let mut done = pass(Vec::new(), Vec::new());
+    done.deleted = vec![theirs.href.clone()];
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(done) });
+    assert!(s.pim[&id].deleted.is_empty() && s.pim[&id].events.iter().all(|e| e.event.uid != "plan"));
+}
+
+/// One occurrence of a series kept in one item deleted while the series is being stored: the
+/// item holds the rest of the series, so it isn't deleted.
+#[test]
+fn an_occurrence_deleted_while_its_series_is_stored_keeps_the_series() {
+    let series = CalEvent {
+        uid: "weekly".into(),
+        summary: "Stand-up".into(),
+        start: NOW + 3600,
+        end: NOW + 4500,
+        rrule: Some("FREQ=WEEKLY".into()),
+        ..Default::default()
+    };
+    let at = NOW + 3600 + 7 * 86_400;
+    let moved = CalEvent { recurrence_id: Some(at), start: at + 600, end: at + 1500, rrule: None, ..series.clone() };
+    let item = |event: CalEvent| StoredEvent { calendar: CAL.into(), href: format!("{CAL}weekly.ics"), etag: "1".into(), event, dirty: false };
+    let (mut s, id) = with_calendar("occurrence-while-stored", vec![item(series.clone()), item(moved.clone())]);
+    s.run("event.delete", &json!({"uid": "weekly", "occurrence": at})).unwrap();
+    let mut stored = vec![item(series), item(moved)];
+    for x in &mut stored {
+        x.etag = "2".into();
+    }
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(pass(stored.clone(), Vec::new())) });
+    assert!(s.pim[&id].deleted.is_empty(), "{:?}", s.pim[&id].deleted);
+    assert!(s.pim[&id].events.iter().any(|e| e.event.uid == "weekly" && e.event.recurrence_id.is_none()));
+}

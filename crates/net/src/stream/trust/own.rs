@@ -106,9 +106,11 @@ pub(crate) fn names_host(names: &[String], host: &str) -> bool {
 ///   own), or one an authority imported from a file issued, or not trusted yet (issues #77 and
 ///   #105). The refusal names that certificate, for the user to be asked about it.
 /// - On a server elsewhere than this computer, a certificate nobody vouches for is only ever
-///   taken in date and for the server's name, and never on a major mail service's server
-///   ([`PUBLIC_SERVICES`]), where it can only be someone in between. One on this computer (a
-///   bridge to a mail service, issue #77) makes its own for whatever name.
+///   taken in date, and never on a major mail service's server ([`PUBLIC_SERVICES`]), where it
+///   can only be someone in between. One made out to other names than the server's (a domain's
+///   own name for its mail service's server, issue #402) is asked about as such, and taken only
+///   trusted when asked, by its fingerprint. One on this computer (a bridge to a mail service,
+///   issue #77) makes its own for whatever name.
 /// - One the system distrusts stays refused.
 #[derive(Debug)]
 pub(crate) struct Own {
@@ -161,8 +163,9 @@ impl Own {
         self.refused.lock().ok().and_then(|r| r.clone())
     }
 
-    /// `chain` (the server's certificate, then the CAs it sent along) as a connection made
-    /// elsewhere was given it, judged as this judges its own. For lettre (SMTP).
+    /// `chain` (the server's certificate, then the CAs it sent along), judged as a handshake
+    /// judges it: the tests' way in.
+    #[cfg(test)]
     pub(crate) fn check(&self, chain: &[Vec<u8>]) -> Result<(), rustls::Error> {
         check_chain(self, chain, &self.host)
     }
@@ -196,9 +199,10 @@ impl Own {
         }
         let info = mailcraft_smime::cert::info(end_entity).ok();
         let names = mailcraft_smime::cert::server_names(end_entity);
+        let mut other_names = false;
         if !self.here {
-            // What anyone can check of a certificate nobody vouches for: that it's in date, and
-            // for this server. Wrong there, it's for whoever runs the server to put right.
+            // What anyone can check of a certificate nobody vouches for: that it's in date. Wrong
+            // there, it's for whoever runs the server to put right.
             let at = i64::try_from(now.as_secs()).unwrap_or(i64::MAX);
             match &info {
                 Some(i) if at > i.not_after => return Err(rustls::Error::InvalidCertificate(CertificateError::Expired)),
@@ -206,15 +210,23 @@ impl Own {
                 Some(_) => {}
                 None => return Err(refusal),
             }
-            if !names_host(&names, &self.host) {
+            // One that names no server at all is for none.
+            if names.is_empty() {
                 return Err(rustls::Error::InvalidCertificate(CertificateError::NotValidForName));
             }
+            // Made out to other names (a domain's own name for its mail service's server, issue
+            // #402): only the user's say, asked about as such, takes it; never a file, which says
+            // nothing of the name.
+            other_names = !names_host(&names, &self.host);
         }
         let found = fingerprint(end_entity);
-        if self.trusts(&found) || self.imported.iter().any(|der| der[..] == end_entity[..]) {
+        if self.trusts(&found) {
             return Ok(());
         }
-        if let Some(anchored) = &self.anchored {
+        if !other_names && self.imported.iter().any(|der| der[..] == end_entity[..]) {
+            return Ok(());
+        }
+        if let Some(anchored) = self.anchored.as_ref().filter(|_| !other_names) {
             match anchored.verify_server_cert(end_entity, intermediates, server_name, &[], now) {
                 Ok(_) => return Ok(()),
                 // The chain holds; its name was looked at above (a server elsewhere), with the
@@ -235,6 +247,7 @@ impl Own {
             names,
             not_before: info.as_ref().map_or(0, |i| i.not_before),
             not_after: info.as_ref().map_or(0, |i| i.not_after),
+            other_names,
         };
         if let Ok(mut refused) = self.refused.lock() {
             *refused = Some(shown);

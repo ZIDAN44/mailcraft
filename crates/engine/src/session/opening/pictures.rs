@@ -37,19 +37,31 @@ impl Session {
             return self.pictures_for.contains(&r.key);
         }
         let sender = r.parsed.as_ref().map(|p| p.from.email.trim().to_ascii_lowercase()).unwrap_or_default();
+        // Locked off by the organisation (issue #245): only when asked for this one message.
+        if self.pictures_locked_off() {
+            return self.pictures_for.contains(&r.key);
+        }
         self.pictures_for.contains(&r.key)
             || (!sender.is_empty() && (self.prefs.trusted_senders.contains(&sender) || self.sender_safe(&sender)))
             || (self.prefs.auto_pictures && self.pictures_load_alone())
     }
 
-    /// Whether the open message doesn't look suspicious, for the setting that loads its pictures
-    /// by themselves: the mail server confirmed who sent it, it isn't in Junk, and its sender
-    /// isn't blocked. A message that can't be told is suspicious here, and still asks.
+    /// Whether the organisation locked pictures off (issue #245): no sender's, safe or trusted,
+    /// load by themselves; only a message's own, when asked for it.
+    pub fn pictures_locked_off(&self) -> bool {
+        !self.prefs.auto_pictures && self.setting_locked("autoPictures")
+    }
+
+    /// Whether the open message's pictures load by themselves, for the setting that loads them:
+    /// it isn't in Junk, its sender isn't blocked, and the mail server confirmed who sent it
+    /// (unless every message's load, issue #276). A message that can't be told is suspicious
+    /// here, and still asks.
     pub fn pictures_load_alone(&self) -> bool {
         let Some(r) = &self.reading else { return false };
         let Some(p) = r.parsed.as_ref() else { return false };
         let junk = self.folder(&r.key.account, &r.key.folder).is_none_or(|f| f.role == FolderRole::Junk);
-        p.sender_check == mime::SenderCheck::Confirmed && !junk && !self.sender_blocked(&p.from.email.trim().to_ascii_lowercase())
+        let confirmed = self.prefs.all_pictures || p.sender_check == mime::SenderCheck::Confirmed;
+        confirmed && !junk && !self.sender_blocked(&p.from.email.trim().to_ascii_lowercase())
     }
 
     /// Ask the network layer for the open message's pictures, when allowed.
@@ -108,7 +120,7 @@ impl Session {
         self.pictures_for.insert(r.key.clone());
         let sender = r.parsed.as_ref().map(|p| p.from.email.trim().to_ascii_lowercase()).unwrap_or_default();
         // A message file's sender is never trusted on the file's word.
-        let always = always && r.key.account != OPENED_FILE;
+        let always = always && r.key.account != OPENED_FILE && !self.pictures_locked_off();
         if always && !sender.is_empty() && self.prefs.trusted_senders.len() < 10_000 {
             self.prefs.trusted_senders.insert(sender.clone());
         }

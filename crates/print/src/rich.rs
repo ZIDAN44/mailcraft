@@ -2,7 +2,7 @@
 //! highlight, underlined and struck-through text) wrapped to the page's width, each run in its
 //! own font and size on a shared baseline.
 
-use super::{Face, Placed, cut_word};
+use super::{Faces, Placed, bidi, cut_word};
 
 /// A run of text in one format.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -25,6 +25,8 @@ pub struct Run {
     /// A picture in the text's place: which of the document's, and how wide and tall it's
     /// shown, in points.
     pub picture: Option<(usize, f32, f32)>,
+    /// The typeface it's printed in, when it's one of [`crate::Fonts::typefaces`] (issue #323).
+    pub font: Option<String>,
 }
 
 /// The size of text that sets none, and the room a line of it takes.
@@ -46,13 +48,13 @@ fn size_of(run: &Run) -> f32 {
     run.size.map_or(SIZE, |s| s.clamp(6.0, 36.0))
 }
 
-fn piece(run: &Run, text: String, x: f32, width: f32) -> Placed {
+fn piece(run: &Run, font: usize, text: String, x: f32, width: f32) -> Placed {
     let size = size_of(run);
     // A highlight keeps the colour written on it, as a background of the message's does;
     // without one, the paper is white.
     let color = run.color.filter(|c| run.background.is_some() || run.on_background || !too_light(*c));
     Placed {
-        font: usize::from(run.bold),
+        font,
         size,
         x,
         y: 0.0,
@@ -69,13 +71,13 @@ fn piece(run: &Run, text: String, x: f32, width: f32) -> Placed {
 }
 
 /// A run's size, and how wide `text` is in it.
-fn measured(faces: &[Face<'_>], run: &Run, text: &str) -> f32 {
-    faces.get(usize::from(run.bold)).map_or(0.0, |f| f.text_width(text, size_of(run)))
+fn measured(faces: &Faces<'_>, run: &Run, text: &str) -> f32 {
+    faces.get(faces.index(run)).text_width(text, size_of(run))
 }
 
 /// What a line needs across: at least its longest word (a picture shrinks to fit), and how
 /// wide it is on one line.
-pub(super) fn fit(faces: &[Face<'_>], line: &[Run]) -> (f32, f32) {
+pub(super) fn fit(faces: &Faces<'_>, line: &[Run]) -> (f32, f32) {
     let (mut min, mut max) = (0.0f32, 0.0f32);
     for run in line {
         if let Some((_, w, _)) = run.picture {
@@ -93,12 +95,20 @@ pub(super) fn fit(faces: &[Face<'_>], line: &[Run]) -> (f32, f32) {
 }
 
 /// Lay `lines` out `width` wide: `put` is given each line of the page in turn, its pieces placed
-/// from the left edge at 0 and the room it takes down the page; it says whether there was room.
-pub(super) fn lay(faces: &[Face<'_>], lines: &[Vec<Run>], width: f32, mut put: impl FnMut(f32, Vec<Placed>) -> bool) -> bool {
+/// from the left edge at 0 in the order they're read on paper, the room it takes down the page,
+/// and whether its paragraph reads from the right (Hebrew, Arabic: it starts at the right); it
+/// says whether there was room.
+pub(super) fn lay(faces: &Faces<'_>, lines: &[Vec<Run>], width: f32, mut put: impl FnMut(f32, Vec<Placed>, bool) -> bool) -> bool {
     let measure = |run: &Run, text: &str| measured(faces, run, text);
     // A line is as tall as its biggest text, or its tallest picture.
     let lead_of = |row: &[Placed]| row.iter().map(|p| p.picture.map_or(p.size * LEAD / SIZE, |(_, h)| h + OVER_PICTURE)).fold(LEAD, f32::max);
     for line in lines {
+        let rtl = bidi::rtl(&line.iter().map(|r| r.text.as_str()).collect::<String>());
+        // A line of the page, its pieces in the order they're read.
+        let mut put = |lead: f32, mut row: Vec<Placed>| {
+            bidi::row(faces, &mut row, rtl);
+            put(lead, row, rtl)
+        };
         let mut row: Vec<Placed> = Vec::new();
         let mut x = 0.0f32;
         // A space is owed before the next word (one ended the last word, or began this run).
@@ -123,6 +133,7 @@ pub(super) fn lay(faces: &[Face<'_>], lines: &[Vec<Run>], width: f32, mut put: i
                 space = false;
                 continue;
             }
+            let font = faces.index(run);
             let text = run.text.replace(['\n', '\r'], " ").replace('\t', "    ");
             for (i, word) in text.split(' ').enumerate() {
                 if i > 0 {
@@ -142,24 +153,24 @@ pub(super) fn lay(faces: &[Face<'_>], lines: &[Vec<Run>], width: f32, mut put: i
                 }
                 if w > width {
                     // A word wider than the page is cut by characters.
-                    let face = faces.get(usize::from(run.bold));
-                    let advance = |c: char| face.map_or(0.0, |f| f.width(c));
+                    let face = faces.get(font);
+                    let advance = |c: char| face.width(c);
                     let cut = cut_word(word, size_of(run), width, advance, |done, dw| {
-                        put(lead_of(&row).max(size_of(run) * LEAD / SIZE), vec![piece(run, done, 0.0, dw)])
+                        put(lead_of(&row).max(size_of(run) * LEAD / SIZE), vec![piece(run, font, done, 0.0, dw)])
                     });
                     let Some((part, pw)) = cut else { return false };
-                    row.push(piece(run, part, 0.0, pw));
+                    row.push(piece(run, font, part, 0.0, pw));
                     x = pw;
                 } else if space && x > 0.0 && i == 0 {
                     // The space before a run's first word isn't the run's: a link's underline
                     // starts under its first letter.
-                    row.push(piece(run, word.to_string(), x + gap, w));
+                    row.push(piece(run, font, word.to_string(), x + gap, w));
                     x += gap + w;
                 } else if space && x > 0.0 {
-                    row.push(piece(run, format!(" {word}"), x, gap + w));
+                    row.push(piece(run, font, format!(" {word}"), x, gap + w));
                     x += gap + w;
                 } else {
-                    row.push(piece(run, word.to_string(), x, w));
+                    row.push(piece(run, font, word.to_string(), x, w));
                     x += w;
                 }
                 space = false;
@@ -178,9 +189,9 @@ mod tests {
     use super::*;
 
     fn rows(lines: &[Vec<Run>], width: f32) -> Vec<Vec<Placed>> {
-        let faces = [Face::Helvetica { bold: false }, Face::Helvetica { bold: true }];
+        let faces = Faces::helvetica();
         let mut out = Vec::new();
-        assert!(lay(&faces, lines, width, |_, row| {
+        assert!(lay(&faces, lines, width, |_, row, _| {
             out.push(row);
             true
         }));
@@ -226,10 +237,10 @@ mod tests {
     /// takes the room of the size it's printed at (they went down the page 395 points apart).
     #[test]
     fn a_word_cut_in_a_huge_size_takes_the_room_of_its_printed_size() {
-        let faces = [Face::Helvetica { bold: false }, Face::Helvetica { bold: true }];
+        let faces = Faces::helvetica();
         let huge = Run { size: Some(300.0), ..run(&"x".repeat(400)) };
         let mut leads = Vec::new();
-        assert!(lay(&faces, &[vec![huge]], 100.0, |lead, _| {
+        assert!(lay(&faces, &[vec![huge]], 100.0, |lead, _, _| {
             leads.push(lead);
             true
         }));

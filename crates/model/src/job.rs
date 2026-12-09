@@ -7,10 +7,12 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AccountConfig, Flags, Folder, Identity, MessageKey, Summary};
+use crate::{AccountConfig, Flags, Folder, Identity, MessageKey, ServerConfig, Summary};
 
+mod check;
 mod compact;
 pub mod eta;
+mod event;
 mod import;
 mod keys;
 mod op;
@@ -19,15 +21,17 @@ mod status;
 mod transfer;
 mod vacation;
 pub mod work;
+pub use check::{Checked, CheckedAt};
 pub use compact::*;
 pub use eta::Eta;
+pub use event::Event;
 pub use import::*;
 pub use keys::{HeldKey, Revocation};
-pub use op::Op;
+pub use op::{FollowUpDay, Op};
 pub use progress::Work;
-pub use status::{FailureKind, LOCAL_CERTIFICATE, REMOTE_CERTIFICATE, SyncStatus, UntrustedCertificate};
+pub use status::{FailureKind, LOCAL_CERTIFICATE, OTHER_NAMES_CERTIFICATE, REMOTE_CERTIFICATE, SyncStatus, UntrustedCertificate};
 pub use transfer::{Transfer, TransferKind, TransferState};
-pub use vacation::{Vacation, is_day};
+pub use vacation::{Vacation, is_day, moment};
 
 /// A password in transit. Its `Debug` form is redacted so it never reaches a log.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,6 +82,9 @@ pub struct Release {
     /// The release's `SHA256SUMS.txt`, for checking a download GitHub gives no digest for.
     #[serde(default)]
     pub sums: String,
+    /// That file's minisign signature (`SHA256SUMS.txt.minisig`), when the release has one.
+    #[serde(default)]
+    pub sums_sig: String,
 }
 
 /// Work for the network layer.
@@ -93,6 +100,11 @@ pub enum Job {
     /// Keep the password of an account's calendar and contacts server (its [`crate::DavSettings`]'s
     /// own user name) in the keychain.
     DavPassword { account: AccountConfig, password: Secret },
+    /// A portable copy's choice for an account's sign-in (issue #260): kept in this computer's
+    /// keychain too (`on`), so the next start here doesn't ask for it, or held in memory only,
+    /// what this computer kept of it forgotten. Sent before the [`Job::Start`] with the password
+    /// it's for. An installed copy keeps every sign-in in the keychain and takes no notice.
+    Remember { account: AccountConfig, on: bool },
     /// Stop the worker and forget the stored password.
     Remove { account: String },
     /// Refresh the folder list and every folder.
@@ -138,8 +150,19 @@ pub enum Job {
     /// Read a calendar subscribed to by its link (issue #7), unless it's unchanged since the
     /// version named by `etag` / `modified`; answered by [`Event::CalendarFetched`].
     FetchCalendar { account: String, calendar: String, url: String, etag: String, modified: String },
-    /// Look up the server settings for an address (autoconfiguration).
-    Discover { email: String },
+    /// Look up the server settings for an address (autoconfiguration), the ways `rules` allow.
+    Discover { email: String, rules: crate::DiscoverRules },
+    /// Look for the servers the mail service of an account's address gives, when one of its
+    /// servers, `host`, showed a certificate made out to `names` (issue #402): in the ISP
+    /// database alone, which a network can't forge, for the address's domain and then its mail
+    /// exchanger's, the ways `rules` allow. Answered by [`Event::ProviderServers`].
+    FindProviderServers { account: String, email: String, host: String, names: Vec<String>, rules: crate::DiscoverRules },
+    /// Check an account's settings before it's added or its servers change: its incoming server
+    /// and its outgoing one each signed in to once, nothing read or written, then left. `password`
+    /// is what was typed; `None` takes the one kept for `account.id` (its servers changed, the
+    /// password not), and `smtp_password` the outgoing server's own likewise. Answered by
+    /// [`Event::AccountChecked`] with the same `check`.
+    CheckAccount { check: u64, account: AccountConfig, password: Option<Secret>, smtp_password: Option<Secret> },
     /// Sign an OAuth account in through the browser; it starts once signed in.
     SignIn { account: AccountConfig },
     /// Work offline (every account's connection closed, changes and mail kept to send later), or
@@ -152,12 +175,33 @@ pub enum Job {
     GetVacation { account: String },
     /// Change them.
     SetVacation { account: String, vacation: Vacation },
+    /// Read the mailbox's rules on its server (Exchange's, issue #139; Sieve's, issue #243); answered by
+    /// [`Event::ServerRules`].
+    GetServerRules { account: String },
+    /// Change them, then read them again; `drop_outlook_list`: remove Outlook's own copy of the
+    /// rules, which the server won't change them beside.
+    /// `keywords`: each category's keyword by its name, for rules written as Sieve (issue #243).
+    SetServerRules { account: String, ops: Vec<crate::organize::ServerRuleOp>, drop_outlook_list: bool, keywords: Vec<(String, String)> },
     /// Sync the account's calendars and address books with its CalDAV / CardDAV server (changes
     /// made here first).
     SyncDav { account: String },
+    /// Read the calendars of these people just opened (Open shared calendar, a calendar group;
+    /// addresses, lower-case) on their own, not with the whole calendar pass (issue #208: they
+    /// came minutes later, after it); answered by [`Event::DavSynced`] with only theirs.
+    ReadShared { account: String, people: Vec<String> },
     /// Look people up in the account's organisation directory (Exchange's Global Address List,
     /// issue #9), asked of the server each time; answered by [`Event::Directory`].
     SearchDirectory { account: String, query: String },
+    /// Ask the account's server for the photo the organisation has for someone (issue #223,
+    /// Exchange's `GetUserPhoto`); answered by [`Event::Photo`].
+    FetchPhoto { account: String, email: String },
+    /// Ask the server when these people's calendars are taken, between `from` and `to` (issue
+    /// #140, Exchange's availability service); answered by [`Event::FreeBusy`].
+    FreeBusy { account: String, people: Vec<String>, from: i64, to: i64 },
+    /// Ask the account's server for the meeting rooms and equipment it lists (issue #293: a
+    /// CalDAV server's principals of those kinds, Exchange's room lists); answered by
+    /// [`Event::Rooms`].
+    FindRooms { account: String },
     /// Ask the user, in the browser, to let an Exchange Online account search its organisation's
     /// directory (issue #9: a sign-in of its own, for the directory's permissions alone); answered
     /// by [`Event::DirectoryAllowed`].
@@ -168,6 +212,9 @@ pub enum Job {
     /// Ask the account's server which addresses its mail is sent from (issue #81: a JMAP
     /// server keeps them, as identities). Answered by [`Event::IdentitiesFound`].
     FindIdentities { account: String },
+    /// Ask the account's server who's in each of these groups (issue #321: a distribution group
+    /// in a message's To, Exchange's `ExpandDL`); answered by [`Event::GroupsExpanded`].
+    ExpandGroups { account: String, addresses: Vec<String> },
     /// Put message files into a folder of the account, as mail received and read: `.eml` as they
     /// are, Outlook's `.msg` made standard messages (issue #38). Answered by
     /// [`Event::MessagesFiled`].
@@ -209,6 +256,20 @@ pub enum Job {
         account: String,
         path: String,
         name: String,
+        #[serde(default)]
+        follow_up: crate::organize::FollowUpDays,
+    },
+    /// Write the account's mail received before `before` (Unix seconds), in `folders` and the
+    /// folders under them (all of them when empty; `only`, those alone, issue #180), to the data
+    /// file at `path`, in folders of the same names. Answered by [`Event::Archived`], naming the
+    /// messages the file has now.
+    ArchivePst {
+        account: String,
+        path: String,
+        folders: Vec<String>,
+        #[serde(default)]
+        only: bool,
+        before: i64,
         #[serde(default)]
         follow_up: crate::organize::FollowUpDays,
     },
@@ -322,7 +383,9 @@ pub enum PgpSignature {
 impl Job {
     pub fn account(&self) -> &str {
         match self {
-            Job::Start { account, .. } | Job::SmtpPassword { account, .. } | Job::DavPassword { account, .. } => &account.id,
+            Job::Start { account, .. } | Job::SmtpPassword { account, .. } | Job::DavPassword { account, .. } | Job::Remember { account, .. } => {
+                &account.id
+            }
             Job::FetchBody { key } => &key.account,
             Job::Remove { account }
             | Job::SyncAll { account }
@@ -337,8 +400,15 @@ impl Job {
             | Job::CancelTransfers { account }
             | Job::GetVacation { account }
             | Job::SetVacation { account, .. }
+            | Job::GetServerRules { account }
+            | Job::SetServerRules { account, .. }
             | Job::SyncDav { account }
+            | Job::ReadShared { account, .. }
             | Job::SearchDirectory { account, .. }
+            | Job::FetchPhoto { account, .. }
+            | Job::ExpandGroups { account, .. }
+            | Job::FreeBusy { account, .. }
+            | Job::FindRooms { account }
             | Job::FetchCalendar { account, .. }
             | Job::ImportPst { account, .. }
             | Job::FileMessages { account, .. }
@@ -350,6 +420,7 @@ impl Job {
             | Job::Index { account, .. }
             | Job::StopIndex { account }
             | Job::ExportPst { account, .. }
+            | Job::ArchivePst { account, .. }
             | Job::DataFileHealth { account }
             | Job::CompactDataFile { account, .. }
             | Job::CancelCompact { account } => account,
@@ -357,6 +428,10 @@ impl Job {
             | Job::ReadMessageFile { .. }
             | Job::InspectDataFile { .. }
             | Job::Discover { .. }
+            // Looked for on a thread of its own: the account's may be busy failing to connect.
+            | Job::FindProviderServers { .. }
+            // Not an account's yet (or not as it is): checked on a thread of its own.
+            | Job::CheckAccount { .. }
             | Job::WorkOffline { .. }
             | Job::SetSync { .. }
             | Job::CheckUpdates
@@ -379,350 +454,18 @@ impl Job {
     }
 }
 
-/// What the network layer reports back.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "event", rename_all = "camelCase")]
-pub enum Event {
-    Status {
-        account: String,
-        status: SyncStatus,
-    },
-    /// The folder list (with counts) changed.
-    Folders {
-        account: String,
-        folders: Vec<Folder>,
-    },
-    /// A folder's cached contents changed on disk: reload it.
-    FolderChanged {
-        account: String,
-        folder: String,
-    },
-    /// A message's source arrived (it is cached on disk too).
-    Body {
-        key: MessageKey,
-        raw: Vec<u8>,
-    },
-    /// A message downloaded: its summary as the cached folder has it now, filled in from its
-    /// source (its preview, files, conversation). The folder in memory takes it, rather than
-    /// reading all of the folder again.
-    Filled {
-        summary: Box<Summary>,
-    },
-    BodyFailed {
-        key: MessageKey,
-        error: String,
-    },
-    Sent {
-        account: String,
-        id: u64,
-    },
-    /// A message went out, but no copy of it could be kept in Sent Items: why (said as a
-    /// notice). An event of its own, so what waits for the copy knows it won't come.
-    SentCopyNotKept {
-        account: String,
-        error: String,
-    },
-    /// A [`Job::SaveDraft`] done: the draft (its `Message-ID`, as written) is in Drafts on the
-    /// server, or kept on this computer for it (`error: None`), or neither could keep it.
-    DraftSaved {
-        account: String,
-        message_id: String,
-        error: Option<String>,
-    },
-    SendFailed {
-        account: String,
-        id: u64,
-        error: String,
-    },
-    /// The message couldn't be sent yet (offline, or the server asked to try later): it waits in
-    /// the Outbox and goes out when the account is back online. `kind`: what kind of failure held
-    /// it (a certificate to be asked about).
-    Queued {
-        account: String,
-        id: u64,
-        error: String,
-        #[serde(default, skip_serializing_if = "FailureKind::is_other")]
-        kind: FailureKind,
-    },
-    /// A mailbox change could not be applied on the server (it was rolled back locally).
-    OpFailed {
-        account: String,
-        op: Op,
-        error: String,
-    },
-    /// MailCraft's recent releases (newest first), or why they couldn't be had.
-    Releases {
-        releases: Vec<Release>,
-        error: Option<String>,
-    },
-    /// A downloaded picture (`data`), or why it couldn't be fetched.
-    Fetched {
-        url: String,
-        data: Option<Vec<u8>>,
-        error: Option<String>,
-    },
-    /// What [`Job::FetchCalendar`] read: the calendar (`ics`) with the version the server named,
-    /// unchanged since the one asked about, or why it couldn't be read.
-    CalendarFetched {
-        account: String,
-        calendar: String,
-        ics: Option<String>,
-        etag: String,
-        modified: String,
-        unchanged: bool,
-        error: Option<String>,
-    },
-    /// Server settings found for an address (`None`: nothing published; guess instead).
-    Discovered {
-        email: String,
-        config: Option<Box<AccountConfig>>,
-        source: String,
-    },
-    /// Show this page in the browser (an OAuth sign-in page).
-    OpenUrl {
-        url: String,
-    },
-    /// An OAuth account is signed in (its token is in the keychain): start it. `user` is who
-    /// the provider says signed in, when it said.
-    SignedIn {
-        account: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        user: Option<String>,
-    },
-    /// How much of the account's space on the server is used and its limit, in bytes (`limit`
-    /// 0: no limit published).
-    Quota {
-        account: String,
-        used: u64,
-        limit: u64,
-    },
-    /// The account's automatic replies as the server has them; `None` with an error when it
-    /// offers none (or they couldn't be read or changed).
-    Vacation {
-        account: String,
-        vacation: Option<Vacation>,
-        error: Option<String>,
-    },
-    /// A CalDAV / CardDAV sync's result, to merge.
-    DavSynced {
-        account: String,
-        sync: Box<crate::pim::DavSync>,
-    },
-    /// How a data file import is going (the newest replaces the ones before).
-    ImportProgress {
-        account: String,
-        progress: ImportProgress,
-    },
-    /// The folders a data file import will bring in, as its plan found them before any item is
-    /// read (sent once a run knows them): the window shows those not in yet as an outline.
-    ImportPlanned {
-        account: String,
-        folders: Vec<PlannedFolder>,
-    },
-    /// What a stopped import brought in is kept as it is ([`Job::KeepImport`]), or couldn't all
-    /// be (`error`: it still waits to go on or be kept).
-    ImportKept {
-        account: String,
-        error: Option<String>,
-    },
-    /// A data file import ended (`done`: finished, stopped, or failed with `error`; an earlier
-    /// version also said how it was going with `done` false). The folders come as
-    /// [`Event::Folders`] first. `report`: what it came to, every loss by its reason.
-    Imported {
-        account: String,
-        messages: usize,
-        skipped: usize,
-        done: bool,
-        error: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        report: Option<Box<ImportReport>>,
-    },
-    /// How a [`Job::Index`] pass is going (the newest replaces the ones before): the messages
-    /// read of those it found to add, the index's generation now (a search reads again past
-    /// it), and `finished` at its end, stopped or not. `failed`: messages that couldn't be read
-    /// for search (kept as having no words).
-    Indexed {
-        account: String,
-        work: Work,
-        generation: u64,
-        #[serde(default)]
-        failed: u64,
-        finished: bool,
-    },
-    /// The index found which of a folder's messages carry files (`with`) and which only
-    /// pictures their text shows (`without`), by uid, where their summaries said otherwise.
-    AttachmentsKnown {
-        account: String,
-        folder: String,
-        with: Vec<u32>,
-        without: Vec<u32>,
-    },
-    /// What [`Job::FileMessages`] did: how many went into the folder, and the files that
-    /// couldn't (their names, and why).
-    MessagesFiled {
-        account: String,
-        folder: String,
-        added: usize,
-        failed: Vec<(String, String)>,
-    },
-    /// The addresses the account's server says its mail is sent from ([`Job::FindIdentities`]),
-    /// the account's own among them maybe; or why they couldn't be asked for.
-    IdentitiesFound {
-        account: String,
-        found: Vec<Identity>,
-        error: Option<String>,
-    },
-    /// What [`Job::FileCopies`] did: the messages whose copies are in the folder now (`done`),
-    /// and those whose aren't, and why. `moved`: those done are to be deleted where they were.
-    CopiesFiled {
-        account: String,
-        folder: String,
-        done: Vec<MessageKey>,
-        failed: Vec<(MessageKey, String)>,
-        moved: bool,
-    },
-    /// A message file read ([`Job::ReadMessageFile`]): the message, or why it can't be read.
-    MessageFileRead {
-        path: String,
-        raw: Result<Vec<u8>, String>,
-    },
-    /// What [`Job::InspectDataFile`] found (its `error` says why it couldn't look).
-    DataFileInspected {
-        path: String,
-        facts: Box<DataFileFacts>,
-    },
-    /// How the account's data file is doing ([`Job::DataFileHealth`]): `None` when it has none
-    /// (an account kept in memory, or online only), or with `error` when it couldn't be measured.
-    DataFileHealth {
-        account: String,
-        health: Option<Box<DataFileHealth>>,
-        error: Option<String>,
-    },
-    /// How compacting the account's data file is going (the newest replaces the ones before):
-    /// where it is, how far that has come, and about how long the part that has the file to
-    /// itself takes ([`CompactPhase::Exclusive`]: nothing else of the account is read or written
-    /// meanwhile).
-    Compacting {
-        account: String,
-        phase: CompactPhase,
-        work: Work,
-        exclusive_s: Option<u64>,
-    },
-    /// Compacting the account's data file ended: what it came to.
-    Compacted {
-        account: String,
-        report: Box<CompactReport>,
-    },
-    /// How an export to a data file is going (`done`: finished, or failed with `error`).
-    Exported {
-        account: String,
-        messages: usize,
-        skipped: usize,
-        /// Messages a data file already had, not written again (issue #18).
-        #[serde(default)]
-        already: usize,
-        /// Occurrences of series whose rule Outlook can't keep, each written as an appointment
-        /// of its own.
-        #[serde(default)]
-        occurrences: usize,
-        /// Calendar items, contacts, notes and tasks changed since a data file added to had
-        /// them, written in place of their earlier copies.
-        #[serde(default)]
-        replaced: usize,
-        /// Folders whose list couldn't be read: their mail isn't in the file.
-        #[serde(default)]
-        folders_skipped: usize,
-        done: bool,
-        error: Option<String>,
-    },
-    /// How an account's sending or receiving is going, as Send / Receive shows it (the newest of
-    /// its kind replaces the ones before).
-    Transfer {
-        account: String,
-        transfer: Transfer,
-    },
-    /// Something the user should see in the status bar.
-    Notice {
-        account: String,
-        message: String,
-    },
-    /// What the server found for a [`Job::SearchServer`]: the messages, now in their folders'
-    /// lists, or why it couldn't search. Sent as they're found (more to come until `done`).
-    ServerSearched {
-        account: String,
-        query: String,
-        keys: Vec<MessageKey>,
-        error: Option<String>,
-        done: bool,
-    },
-    /// Who the directory found for a [`Job::SearchDirectory`]: (name, address) each, or why it
-    /// couldn't look. `consent`: the account needs the user's permission first
-    /// ([`Job::AllowDirectory`]).
-    Directory {
-        account: String,
-        query: String,
-        people: Vec<(String, String)>,
-        error: Option<String>,
-        consent: bool,
-    },
-    /// What [`Job::AllowDirectory`] came to: allowed, or why not.
-    DirectoryAllowed {
-        account: String,
-        error: Option<String>,
-    },
-    /// What [`Job::ImportIdentity`] kept: the certificate that signs and encrypts and its issuers
-    /// (DER), and the older ones kept only to read mail encrypted to them (each one's certificate);
-    /// or why not. A certificate older than the one in use is kept for reading only.
-    Identity {
-        account: String,
-        chain: Vec<Vec<u8>>,
-        older: Vec<Vec<u8>>,
-        /// The certificate just kept went among the older ones (it's older than the one in use).
-        for_reading: bool,
-        error: Option<String>,
-    },
-    /// A message [`Job::Protect`] signed and/or encrypted, ready to send, or why it couldn't be.
-    Protected {
-        account: String,
-        id: u64,
-        raw: Option<Private>,
-        error: Option<String>,
-    },
-    /// What [`Job::Decrypt`] found inside (a MIME entity); `authenticated`: it was encrypted with
-    /// AES-GCM, so it can't have been changed on the way.
-    Decrypted {
-        key: MessageKey,
-        content: Option<Private>,
-        authenticated: bool,
-        error: Option<String>,
-    },
-    /// What [`Job::FindHeldKeys`] found, or why it couldn't look.
-    HeldKeys {
-        keys: Vec<HeldKey>,
-        error: Option<String>,
-    },
-    /// What [`Job::CheckRevocation`] heard about `cert` (DER, the chain's first).
-    Revocation {
-        cert: Vec<u8>,
-        status: Revocation,
-    },
-    /// The account's own OpenPGP keys after [`PgpWork::Import`], `Use` or `Forget`: their public
-    /// parts (binary), the one that signs and decrypts first; `imported`: the fingerprint of the
-    /// key just kept; or why it couldn't be done.
-    PgpKeys {
-        account: String,
-        keys: Vec<Vec<u8>>,
-        imported: Option<String>,
-        error: Option<String>,
-    },
-    /// What [`PgpWork::Decrypt`] found inside (a MIME entity), and what a signature in it says.
-    PgpDecrypted {
-        key: MessageKey,
-        content: Option<Private>,
-        signature: Option<PgpSignature>,
-        error: Option<String>,
-    },
-}
-
 #[cfg(test)]
 mod tests;
+
+/// Someone the organisation's directory found (Outlook's Global Address List, issue #9): their
+/// name and address, and their job title and department where it says (issue #213: namesakes
+/// couldn't be told apart).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DirectoryPerson {
+    pub name: String,
+    pub email: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub department: String,
+}

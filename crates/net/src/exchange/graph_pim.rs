@@ -4,13 +4,16 @@
 //! Events and contacts are Graph's JSON resources mapped to and from MailCraft's model: times in
 //! UTC (`Prefer: outlook.timezone="UTC"`), recurrence patterns as RRULEs (RFC 5545), attendees
 //! with their responses. Changes made here go first (new, changed, deleted), then every calendar
-//! and the contacts are read again.
+//! and the contacts are read again. A series' occurrences taken out or changed go both ways
+//! ([`occurrences`]).
 
 use mailcraft_model::ical::{Attendee, CalEvent, Privacy, ShowAs, personal, privacy, set_personal, set_privacy, set_show_as, show_as};
 use mailcraft_model::pim::{BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCard, StoredEvent};
 use mailcraft_model::vcard::{Card, PostalAddress, Typed};
+use mailcraft_model::zone::Zone;
 use serde_json::{Value, json};
 
+use self::answering::Answer;
 use crate::graph::{Client, seg};
 use crate::{NetError, Result};
 
@@ -18,7 +21,7 @@ use crate::{NetError, Result};
 const MAX_ITEMS: usize = 5000;
 /// The address book Graph's contacts go into.
 pub const CONTACTS: &str = "graph:contacts";
-const EVENT_FIELDS: &str = "id,iCalUId,subject,body,start,end,isAllDay,location,attendees,organizer,recurrence,changeKey,isCancelled,type,categories,onlineMeeting,isReminderOn,reminderMinutesBeforeStart,sensitivity,showAs";
+const EVENT_FIELDS: &str = "id,iCalUId,subject,body,start,end,isAllDay,location,attendees,organizer,recurrence,changeKey,isCancelled,type,categories,onlineMeeting,isReminderOn,reminderMinutesBeforeStart,sensitivity,showAs,responseStatus,originalStartTimeZone";
 const CONTACT_FIELDS: &str = "id,changeKey,displayName,givenName,surname,emailAddresses,businessPhones,homePhones,mobilePhone,companyName,jobTitle,personalNotes,businessAddress,homeAddress,otherAddress,birthday";
 
 fn s(v: &Value, k: &str) -> String {
@@ -32,6 +35,44 @@ fn when(v: Option<&Value>) -> Option<i64> {
 
 fn date_time(t: i64) -> Value {
     json!({"dateTime": mailcraft_model::dates::utc_date_time(t), "timeZone": "UTC"})
+}
+
+/// An event's start or end, `t`: in its zone, by the Windows name Exchange knows it by (issue
+/// #365), so that a series keeps its time of day there when summer time starts or ends; else
+/// in UTC.
+fn event_time(e: &CalEvent, t: i64) -> Value {
+    match windows_zone(e) {
+        Some((zone, name)) => json!({"dateTime": mailcraft_model::dates::utc_date_time(zone.local(t)), "timeZone": name}),
+        None => date_time(t),
+    }
+}
+
+/// The zone Exchange names (a Windows name, an IANA one, or Graph's `tzone://Microsoft/Utc`) as
+/// an event keeps it: its IANA name, or `UTC`. Empty when it isn't a zone (Graph's
+/// `tzone://Microsoft/Custom`): the engine takes the computer's.
+pub fn zone_of_name(name: &str) -> String {
+    let name = name.trim();
+    match Zone::named(name.strip_prefix("tzone://Microsoft/").unwrap_or(name)) {
+        Some(Zone::UTC) => "UTC".into(),
+        Some(z) => z.name().map_or_else(|| z.id(), str::to_string),
+        None => String::new(),
+    }
+}
+
+/// The zone an event's times are in and the Windows name Exchange knows it by: none for an
+/// all-day event, or one in no zone (its times are UTC).
+pub fn windows_zone(e: &CalEvent) -> Option<(Zone, &'static str)> {
+    if e.all_day || e.tzid.is_empty() {
+        return None;
+    }
+    let zone = Zone::named(&e.tzid)?;
+    Some((zone, zone.windows_like(e.start)?))
+}
+
+/// Where an event's rule is counted from: its start as the clock shows it in its zone (its day
+/// there, not UTC's).
+pub fn rule_start(e: &CalEvent) -> i64 {
+    windows_zone(e).map_or(e.start, |(zone, _)| zone.local(e.start))
 }
 
 fn ymd(t: i64) -> String {
@@ -184,7 +225,7 @@ fn partstat(response: &str) -> &'static str {
 fn person(v: &Value) -> Option<Attendee> {
     let e = v.get("emailAddress")?;
     let email = s(e, "address");
-    (!email.is_empty()).then(|| Attendee { email, name: s(e, "name"), partstat: String::new(), rsvp: false })
+    (!email.is_empty()).then(|| Attendee { email, name: s(e, "name"), partstat: String::new(), rsvp: false, ..Default::default() })
 }
 
 /// A Graph event as an event.
@@ -206,6 +247,10 @@ pub fn event_of(v: &Value) -> Option<CalEvent> {
                     let mut p = person(x)?;
                     p.partstat = partstat(&x.get("status").map(|st| s(st, "response")).unwrap_or_default()).to_string();
                     p.rsvp = true;
+                    // A room or equipment (issue #293): Graph names it a resource, room or not.
+                    if s(x, "type").eq_ignore_ascii_case("resource") {
+                        p.cutype = "RESOURCE".into();
+                    }
                     Some(p)
                 })
                 .collect()
@@ -230,6 +275,8 @@ pub fn event_of(v: &Value) -> Option<CalEvent> {
         start,
         end,
         all_day,
+        // The zone it was made in (issue #365): its series repeats at that time of day there.
+        tzid: if all_day { String::new() } else { zone_of_name(&s(v, "originalStartTimeZone")) },
         rrule: v.get("recurrence").filter(|r| !r.is_null()).and_then(rrule_of),
         organizer: v.get("organizer").and_then(person),
         attendees,
@@ -269,9 +316,15 @@ pub fn event_json(e: &CalEvent) -> Value {
         "body": {"contentType": "text", "content": e.description},
         "location": {"displayName": e.location},
         "isAllDay": e.all_day,
-        "start": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.start)), "timeZone": "UTC"}) } else { date_time(e.start) },
-        "end": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.end.max(e.start + 86_400))), "timeZone": "UTC"}) } else { date_time(e.end) },
-        "attendees": e.attendees.iter().map(|a| json!({"type": "required", "emailAddress": {"address": a.email, "name": a.name}})).collect::<Vec<_>>(),
+        "start": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.start)), "timeZone": "UTC"}) } else { event_time(e, e.start) },
+        "end": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.end.max(e.start + 86_400))), "timeZone": "UTC"}) } else { event_time(e, e.end) },
+        // A room or equipment as a resource (issue #293): Exchange books it, and it stays one
+        // when the meeting is changed here.
+        "attendees": e
+            .attendees
+            .iter()
+            .map(|a| json!({"type": if a.is_room() { "resource" } else { "required" }, "emailAddress": {"address": a.email, "name": a.name}}))
+            .collect::<Vec<_>>(),
         "categories": e.categories,
     });
     let reminder = mailcraft_model::ical::reminder_minutes(e);
@@ -279,7 +332,7 @@ pub fn event_json(e: &CalEvent) -> Value {
     if let Some(m) = reminder {
         v["reminderMinutesBeforeStart"] = json!(m);
     }
-    v["recurrence"] = e.rrule.as_deref().and_then(|r| recurrence_of(r, e.start)).unwrap_or(Value::Null);
+    v["recurrence"] = e.rrule.as_deref().and_then(|r| recurrence_of(r, rule_start(e))).unwrap_or(Value::Null);
     v["sensitivity"] = json!(match privacy(e) {
         _ if personal(e) => "personal",
         Privacy::Public => "normal",
@@ -412,6 +465,24 @@ fn push_deletions(c: &Client, pim: &Pim, out: &mut DavSync) {
     }
 }
 
+/// An event stored there, changed here (`body`, its fields): in the user's own calendar (`me`,
+/// their addresses) their answer goes first, as the server's own ([`answering`]); declined, it's
+/// gone from the calendar there, and nothing more is sent. Then its fields, and the occurrences
+/// taken out of it. The event as Graph gave it back, and what was done with the user's answer.
+fn change(c: &Client, e: &StoredEvent, body: &Value, me: Option<&[&str]>) -> Result<(Value, Answer)> {
+    let answer = match me {
+        Some(me) => answering::answer(c, &e.calendar, &e.href, &e.event, me)?,
+        None => Answer::Nothing,
+    };
+    if answer == Answer::Declined {
+        return Ok((json!({"id": e.href, "changeKey": e.etag}), answer));
+    }
+    let b = serde_json::to_vec(body).map_err(|x| NetError::Protocol(x.to_string()))?;
+    let v = c.send_raw("PATCH", &format!("{}/events/{}", owner_path(&e.calendar), seg(&e.href)), "application/json", b)?;
+    occurrences::take_out(c, &e.calendar, &e.href, &e.event)?;
+    Ok((v, answer))
+}
+
 /// Sync an account's calendars and contacts with Exchange Online.
 pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     let mut out = DavSync { caldav_home: Some("graph".into()), carddav_home: Some("graph".into()), checked: now, ..Default::default() };
@@ -426,39 +497,71 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
                 id,
                 name: s(v, "name"),
                 color: u8::try_from(i % 8).unwrap_or(0),
+                // The colour the user gave it in Outlook (issue #337); none until they did.
+                server_color: mailcraft_model::pim::server_color(&s(v, "hexColor")),
                 read_only: !v.get("canEdit").and_then(Value::as_bool).unwrap_or(true),
                 ctag: String::new(),
                 foreign: false,
+                free_busy: false,
             })
         })
         .collect();
     let default_cal = calendars.iter().find(|x| !x.read_only).map(|x| x.id.clone());
     // What changed here goes first.
     push_deletions(c, pim, &mut out);
+    let me = c.own_addresses();
     for e in pim.events.iter().filter(|e| e.dirty) {
-        let body = event_json(&e.event);
         let shared = mailcraft_model::pim::shared_calendar_owner(&e.calendar).is_some();
+        // The user's answers are given there in their own calendars ([`answering`]).
+        let mine = (!shared).then_some(me.as_slice());
+        // One occurrence of a series: changed on its own there.
+        if e.event.recurrence_id.is_some() {
+            match occurrences::push(c, pim, e, mine) {
+                Ok(occurrences::Pushed::Stored(x, answer)) => {
+                    if answer == Answer::Unanswerable {
+                        out.mail_answers.push((x.event.uid.clone(), x.event.recurrence_id));
+                    }
+                    out.pushed_events.push(*x);
+                }
+                Ok(occurrences::Pushed::Gone) => out.refused.push(e.event.uid.clone()),
+                Ok(occurrences::Pushed::Waiting) => {}
+                Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
+            }
+            continue;
+        }
+        let body = event_json(&e.event);
         let r = if e.href.is_empty() && shared {
             // Into someone else's calendar (they let this account edit it).
-            c.post(&format!("{}/calendar/events", owner_path(&e.calendar)), &body).map(|v| (v, e.calendar.clone()))
+            c.post(&format!("{}/calendar/events", owner_path(&e.calendar)), &body).map(|v| (v, e.calendar.clone(), Answer::Nothing))
         } else if e.href.is_empty() {
             let cal =
                 if e.calendar == LOCAL || !calendars.iter().any(|x| x.id == e.calendar) { default_cal.clone() } else { Some(e.calendar.clone()) };
             let Some(cal) = cal else { continue };
-            c.post(&format!("/me/calendars/{}/events", seg(&cal)), &body).map(|v| (v, cal))
+            c.post(&format!("/me/calendars/{}/events", seg(&cal)), &body).map(|v| (v, cal, Answer::Nothing))
         } else {
-            let b = serde_json::to_vec(&body).map_err(|x| NetError::Protocol(x.to_string()))?;
-            c.send_raw("PATCH", &format!("{}/events/{}", owner_path(&e.calendar), seg(&e.href)), "application/json", b)
-                .map(|v| (v, e.calendar.clone()))
+            match change(c, e, &body, mine) {
+                // A meeting declined here, gone with it there already: done, not refused at every
+                // sync.
+                Err(x) if crate::ews::gone(&x) && mine.is_some_and(|me| answering::declined(&e.event, me)) => {
+                    Ok((json!({"id": e.href, "changeKey": e.etag}), Answer::Declined))
+                }
+                r => r,
+            }
+            .map(|(v, answer)| (v, e.calendar.clone(), answer))
         };
         match r {
-            Ok((v, cal)) => out.pushed_events.push(StoredEvent {
-                calendar: cal,
-                href: s(&v, "id"),
-                etag: s(&v, "changeKey"),
-                event: e.event.clone(),
-                dirty: false,
-            }),
+            Ok((v, cal, answer)) => {
+                if answer == Answer::Unanswerable {
+                    out.mail_answers.push((e.event.uid.clone(), None));
+                }
+                out.pushed_events.push(StoredEvent {
+                    calendar: cal,
+                    href: s(&v, "id"),
+                    etag: s(&v, "changeKey"),
+                    event: e.event.clone(),
+                    dirty: false,
+                });
+            }
             Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
         }
     }
@@ -488,7 +591,8 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     for cal in &calendars {
         let list = c.all(&format!("/me/calendars/{}/events?$top=100&$select={EVENT_FIELDS}", seg(&cal.id)), MAX_ITEMS)?;
         for v in &list {
-            if let Some(event) = event_of(v) {
+            if let Some(mut event) = event_of(v) {
+                answering::own_answer(&mut event, v, &me);
                 out.events.push(StoredEvent { calendar: cal.id.clone(), href: s(v, "id"), etag: s(v, "changeKey"), event, dirty: false });
             }
         }
@@ -501,6 +605,7 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
         let id = mailcraft_model::pim::shared_calendar_id(email);
         let n = calendars.len();
         let can_edit = c.get(&format!("/users/{}/calendar?$select=canEdit", seg(email))).ok().and_then(|v| v.get("canEdit").and_then(Value::as_bool));
+        let mut free_busy = false;
         match c.all(&format!("/users/{}/calendar/events?$top=100&$select={EVENT_FIELDS}", seg(email)), MAX_ITEMS) {
             Ok(list) => {
                 for v in &list {
@@ -510,18 +615,30 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
                 }
                 out.synced_calendars.push(id.clone());
             }
+            // Not found, or refused: shared for its free/busy time alone, as a company's calendars
+            // usually are. Shown by those times, asked for apart, which say why if there are
+            // none (issue #140).
+            Err(NetError::No(e)) if e.starts_with(crate::ews::GONE) || e.starts_with("HTTP 403") => {
+                log::info!("{email}'s calendar: free/busy time alone ({e})");
+                free_busy = true;
+                out.synced_calendars.push(id.clone());
+            }
             Err(e) => out.errors.push(format!("{email}'s calendar: {e}")),
         }
         calendars.push(CalendarInfo {
             id,
             name: email.clone(),
             color: u8::try_from(n % 8).unwrap_or(0),
-            read_only: can_edit != Some(true),
+            server_color: None,
+            read_only: can_edit != Some(true) || free_busy,
             ctag: String::new(),
             foreign: false,
+            free_busy,
         });
     }
     out.calendars = Some(calendars);
+    // The occurrences each series has lost there, taken out here too, and those changed there.
+    occurrences::read_series(c, &mut out.events, &me)?;
     let contacts = c.all(&format!("/me/contacts?$top=100&$select={CONTACT_FIELDS}"), MAX_ITEMS)?;
     for v in &contacts {
         if let Some(card) = card_of(v) {
@@ -534,186 +651,9 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     Ok(out)
 }
 
+mod answering;
+mod occurrences;
 mod reminders;
 
 #[cfg(test)]
-mod tests {
-    /// A Teams meeting through Graph: its join address from `onlineMeeting`, not only its body.
-    #[test]
-    fn a_teams_meetings_join_address_is_kept() {
-        let v = serde_json::json!({
-            "iCalUId": "t1", "subject": "Sync", "isAllDay": false,
-            "start": {"dateTime": "2026-10-20T13:00:00.0000000", "timeZone": "UTC"},
-            "end": {"dateTime": "2026-10-20T13:30:00.0000000", "timeZone": "UTC"},
-            "body": {"contentType": "text", "content": "See you"},
-            "onlineMeeting": {"joinUrl": "https://teams.microsoft.com/l/meetup-join/19%3ameeting_g%40thread.v2/0"}
-        });
-        let e = event_of(&v).unwrap();
-        assert_eq!(e.join_link().as_deref(), Some("https://teams.microsoft.com/l/meetup-join/19%3ameeting_g%40thread.v2/0"));
-        let odd = serde_json::json!({"iCalUId": "t2", "start": {"dateTime": "2026-10-20T13:00:00", "timeZone": "UTC"}, "onlineMeeting": {"joinUrl": "javascript:alert(1)"}});
-        assert_eq!(event_of(&odd).unwrap().join_url, "");
-    }
-
-    use super::*;
-
-    #[test]
-    fn recurrences_both_ways() {
-        let weekly = json!({"pattern": {"type": "weekly", "interval": 2, "daysOfWeek": ["monday", "wednesday"]}, "range": {"type": "endDate", "startDate": "2026-10-01", "endDate": "2026-12-31"}});
-        assert_eq!(rrule_of(&weekly).as_deref(), Some("FREQ=WEEKLY;BYDAY=MO,WE;INTERVAL=2;UNTIL=20261231T235959Z"));
-        let monthly = json!({"pattern": {"type": "relativeMonthly", "interval": 1, "daysOfWeek": ["friday"], "index": "last"}, "range": {"type": "numbered", "numberOfOccurrences": 6}});
-        assert_eq!(rrule_of(&monthly).as_deref(), Some("FREQ=MONTHLY;BYDAY=-1FR;COUNT=6"));
-        let yearly = json!({"pattern": {"type": "absoluteYearly", "month": 3, "dayOfMonth": 14}, "range": {"type": "noEnd"}});
-        assert_eq!(rrule_of(&yearly).as_deref(), Some("FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=14"));
-        assert_eq!(rrule_of(&json!({"pattern": {"type": "hourly"}})), None);
-        // And back.
-        let start = mailcraft_jmap::utc_date("2026-10-05T09:00:00Z").unwrap();
-        let r = recurrence_of("FREQ=WEEKLY;BYDAY=MO,WE;INTERVAL=2;UNTIL=20261231T235959Z", start).unwrap();
-        assert_eq!(r["pattern"]["daysOfWeek"], json!(["monday", "wednesday"]));
-        assert_eq!((r["pattern"]["interval"].as_u64(), r["range"]["endDate"].as_str()), (Some(2), Some("2026-12-31")));
-        let r = recurrence_of("FREQ=MONTHLY;BYDAY=-1FR;COUNT=6", start).unwrap();
-        assert_eq!(
-            (r["pattern"]["type"].as_str(), r["pattern"]["index"].as_str(), r["range"]["numberOfOccurrences"].as_u64()),
-            (Some("relativeMonthly"), Some("last"), Some(6))
-        );
-        let r = recurrence_of("FREQ=WEEKLY", start).unwrap();
-        assert_eq!(r["pattern"]["daysOfWeek"], json!(["monday"]), "the start's own day");
-        assert!(recurrence_of("FREQ=SECONDLY", start).is_none() && recurrence_of("junk", start).is_none());
-        // Found in a second review: the nth of several weekdays, and the 31st or the month's
-        // last, as a data file's reader writes them, are said to Exchange as they are (the
-        // last weekday went as the first, the 31st as the day the series began), and read
-        // from it the same way.
-        let r = recurrence_of("FREQ=MONTHLY;INTERVAL=1;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1", start).unwrap();
-        assert_eq!((r["pattern"]["type"].as_str(), r["pattern"]["index"].as_str()), (Some("relativeMonthly"), Some("last")));
-        assert_eq!(r["pattern"]["daysOfWeek"].as_array().map(Vec::len), Some(5));
-        assert_eq!(rrule_of(&r).unwrap(), "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1");
-        let r = recurrence_of("FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1", start).unwrap();
-        assert_eq!((r["pattern"]["type"].as_str(), r["pattern"]["dayOfMonth"].as_u64()), (Some("absoluteMonthly"), Some(31)));
-        assert_eq!(rrule_of(&r).unwrap(), "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1");
-        // The day weeks start on goes both ways; Monday needn't be said.
-        let r = recurrence_of("FREQ=WEEKLY;INTERVAL=2;BYDAY=SA,SU;WKST=SU", start).unwrap();
-        assert_eq!(r["pattern"]["firstDayOfWeek"], "sunday");
-        assert_eq!(rrule_of(&r).unwrap(), "FREQ=WEEKLY;BYDAY=SA,SU;WKST=SU;INTERVAL=2");
-        let r = recurrence_of("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", start).unwrap();
-        assert_eq!(r["pattern"]["firstDayOfWeek"], "monday");
-        assert_eq!(rrule_of(&r).unwrap(), "FREQ=WEEKLY;BYDAY=MO;INTERVAL=2");
-        // An end that isn't a date is no end, and never a panic (found in review).
-        for odd in ["202\u{e9}1231", "\u{e9}\u{e9}\u{e9}\u{e9}", "2026123", "2026-12-31", "\u{1F600}\u{1F600}", ""] {
-            let r = recurrence_of(&format!("FREQ=DAILY;UNTIL={odd}"), start).unwrap();
-            assert_eq!(r["range"]["type"], "noEnd", "{odd}");
-        }
-    }
-
-    /// Issue #25: an online meeting added in MailCraft goes to Graph in the place and the
-    /// notes (Graph has no `CONFERENCE`); Exchange gives the notes back as HTML, and the block
-    /// read from it is still found, joined and taken out.
-    #[test]
-    fn an_online_meeting_goes_through_graph_in_its_place_and_notes() {
-        use mailcraft_model::ical::{MeetingLabels, MeetingRoom};
-        let room = MeetingRoom::new("Jitsi", "https://meet.example.edu/rooms/abc-def-ghi", "42", "").unwrap();
-        let mut e = CalEvent {
-            uid: "g1".into(),
-            summary: "Seminar".into(),
-            description: "Bring the slides".into(),
-            start: 1_800_000_000,
-            end: 1_800_003_600,
-            ..Default::default()
-        };
-        e.add_online_meeting(&room, &MeetingLabels::default());
-        let sent = event_json(&e);
-        assert_eq!(sent["location"]["displayName"], room.url);
-        let text = sent["body"]["content"].as_str().unwrap();
-        // As Exchange keeps a text body: HTML, a line a paragraph or a break, links made links.
-        let html = format!(
-            "<html><body><div>{}</div></body></html>",
-            text.lines()
-                .map(|l| if l.contains("https://") { l.replace(&room.url, &format!("<a href=\"{0}\">{0}</a>", room.url)) } else { l.to_string() })
-                .collect::<Vec<_>>()
-                .join("<br>")
-        );
-        let v = json!({"iCalUId": "g1", "subject": "Seminar", "body": {"contentType": "html", "content": html},
-            "start": {"dateTime": "2030-01-15T08:00:00", "timeZone": "UTC"}, "location": {"displayName": room.url}});
-        let mut back = event_of(&v).unwrap();
-        assert_eq!(back.join_link().as_deref(), Some(room.url.as_str()));
-        assert!(back.description.contains("---- Online meeting ----"), "{}", back.description);
-        assert!(back.remove_online_meeting());
-        assert_eq!((back.description.trim(), back.location.as_str()), ("Bring the slides", ""), "{:?}", back.description);
-    }
-
-    #[test]
-    fn events_and_contacts_both_ways() {
-        let v = json!({
-            "id": "E1", "iCalUId": "uid-1", "subject": "Mix review", "changeKey": "ck1",
-            "body": {"contentType": "html", "content": "<p>Bring the <b>stems</b></p>"},
-            "start": {"dateTime": "2026-10-16T14:00:00.0000000", "timeZone": "UTC"},
-            "end": {"dateTime": "2026-10-16T15:00:00.0000000", "timeZone": "UTC"},
-            "location": {"displayName": "Lab"}, "categories": ["Clients", " ", "Mix"],
-            "organizer": {"emailAddress": {"name": "Ana", "address": "ana@contoso.example"}},
-            "attendees": [{"type": "required", "status": {"response": "tentativelyAccepted"}, "emailAddress": {"name": "Me", "address": "me@contoso.example"}}],
-        });
-        let e = event_of(&v).unwrap();
-        assert_eq!((e.uid.as_str(), e.summary.as_str(), e.location.as_str()), ("uid-1", "Mix review", "Lab"));
-        assert_eq!(e.end - e.start, 3600);
-        assert!(e.description.contains("stems"));
-        assert_eq!(e.attendees[0].partstat, "TENTATIVE");
-        assert_eq!(e.organizer.as_ref().unwrap().email, "ana@contoso.example");
-        assert_eq!(e.categories, ["Clients", "Mix"]);
-        let back = event_json(&e);
-        assert_eq!(back["start"]["dateTime"], "2026-10-16T14:00:00");
-        assert_eq!(back["categories"], json!(["Clients", "Mix"]));
-        assert_eq!(back["subject"], "Mix review");
-        let all_day = CalEvent { all_day: true, start: e.start - 14 * 3600, end: e.start - 14 * 3600 + 86_400, ..e.clone() };
-        assert_eq!(event_json(&all_day)["end"]["dateTime"], "2026-10-17T00:00:00");
-        assert!(event_of(&json!({"id": "x"})).is_none(), "no start, no event");
-
-        let c = json!({"id": "C1", "displayName": "Ana Lima", "givenName": "Ana", "surname": "Lima",
-            "emailAddresses": [{"name": "Ana", "address": "ana@contoso.example"}], "businessPhones": ["+1 555 0100"],
-            "mobilePhone": "+1 555 0101", "companyName": "Sound Lab", "jobTitle": "Mixer"});
-        let card = card_of(&c).unwrap();
-        assert_eq!(
-            (card.display(), card.emails[0].value.as_str(), card.phones.len(), card.org.as_str()),
-            ("Ana Lima".to_string(), "ana@contoso.example", 2, "Sound Lab")
-        );
-        let back = card_json(&card);
-        assert_eq!((back["mobilePhone"].as_str(), back["businessPhones"][0].as_str()), (Some("+1 555 0101"), Some("+1 555 0100")));
-    }
-
-    /// Issue #32: Graph's sensitivity and showAs come in as the event's CLASS and Show as, and
-    /// go back as Graph names them; "unknown" and nonsense leave it busy.
-    #[test]
-    fn private_and_show_as_both_ways() {
-        let base = json!({"id": "E1", "subject": "Doctor", "start": {"dateTime": "2026-10-16T14:00:00", "timeZone": "UTC"},
-            "end": {"dateTime": "2026-10-16T15:00:00", "timeZone": "UTC"}});
-        for (sens, show, p, st) in [
-            ("normal", "busy", Privacy::Public, ShowAs::Busy),
-            ("private", "free", Privacy::Private, ShowAs::Free),
-            ("private", "oof", Privacy::Private, ShowAs::OutOfOffice),
-            ("confidential", "workingElsewhere", Privacy::Confidential, ShowAs::WorkingElsewhere),
-            ("normal", "tentative", Privacy::Public, ShowAs::Tentative),
-            ("junk", "unknown", Privacy::Public, ShowAs::Busy),
-        ] {
-            let mut v = base.clone();
-            v["sensitivity"] = json!(sens);
-            v["showAs"] = json!(show);
-            let e = event_of(&v).unwrap();
-            assert_eq!((privacy(&e), show_as(&e)), (p, st), "{sens} {show}");
-            let back = event_json(&e);
-            assert_eq!(back["showAs"], json!(st.code()));
-            let want = match p {
-                Privacy::Public => "normal",
-                Privacy::Private => "private",
-                Privacy::Confidential => "confidential",
-            };
-            assert_eq!(back["sensitivity"], json!(want));
-        }
-        assert!(EVENT_FIELDS.contains("sensitivity") && EVENT_FIELDS.contains("showAs"), "asked for");
-        // Personal: private here, personal again on the way back.
-        let mut v = base.clone();
-        v["sensitivity"] = json!("personal");
-        let mut e = event_of(&v).unwrap();
-        assert_eq!(privacy(&e), Privacy::Private);
-        set_privacy(&mut e, Privacy::Private);
-        assert_eq!(event_json(&e)["sensitivity"], json!("personal"));
-        set_privacy(&mut e, Privacy::Public);
-        assert_eq!(event_json(&e)["sensitivity"], json!("normal"));
-    }
-}
+mod tests;

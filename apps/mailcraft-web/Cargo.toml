@@ -15,6 +15,11 @@ workspace = true
 name = "mailcraft-web"
 path = "src/main.rs"
 
+# The browser's queue of changes (`queue.rs`) is tested on this computer too.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+mailcraft-engine = { workspace = true }
+log = { workspace = true }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 mailcraft-engine = { workspace = true }
 mailcraft-jmap = { workspace = true }
@@ -27,7 +32,8 @@ serde_json = { workspace = true }
 # settings in the page's localStorage.
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "persistence"] }
 # Random numbers for S/MIME, from the browser's `crypto.getRandomValues`.
-rand_core = { version = "0.6", features = ["getrandom"] }
+rand_core = "0.10"
+getrandom = { version = "0.4", features = ["sys_rng", "wasm_js"] }
 # The browser's file picker (attach, insert pictures, certificates).
 rfd = "0.18"
 wasm-bindgen = "0.2"
@@ -39,7 +45,7 @@ web-sys = { version = "0.3", features = [
     "Headers", "Request", "RequestInit", "RequestMode", "RequestCredentials", "RequestCache", "Response",
     "ReadableStream", "ReadableStreamDefaultReader", "AbortController", "AbortSignal",
     "IdbFactory", "IdbOpenDbRequest", "IdbRequest", "IdbDatabase", "IdbTransaction", "IdbTransactionMode", "IdbObjectStore",
-    "DomStringList", "Event",
+    "DomStringList", "Event", "EventTarget", "KeyboardEvent",
     # Sealing what's kept between visits (vault.rs): WebCrypto's AES-GCM with a key that stays in.
     "Crypto", "SubtleCrypto", "CryptoKey", "AesGcmParams", "AesKeyGenParams",
 ] }

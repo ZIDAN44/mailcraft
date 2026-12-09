@@ -1,16 +1,20 @@
 use super::*;
 use std::borrow::Cow;
 
-/// A zip of these parts, stored (no compression), as a test archive.
+/// A zip of these parts, stored (no compression), as a test archive: each with its CRC-32, as
+/// `craft-odf`'s reader checks it.
 pub(crate) fn zip(parts: &[(&str, &str)]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut dir = Vec::new();
     for (name, body) in parts {
         let local = u32::try_from(out.len()).unwrap();
         let len = u32::try_from(body.len()).unwrap();
+        let mut crc = flate2::Crc::new();
+        crc.update(body.as_bytes());
+        let crc = crc.sum().to_le_bytes();
         out.extend_from_slice(b"PK\x03\x04");
         out.extend_from_slice(&[20, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-        out.extend_from_slice(&[0, 0, 0, 0]);
+        out.extend_from_slice(&crc);
         out.extend_from_slice(&len.to_le_bytes());
         out.extend_from_slice(&len.to_le_bytes());
         out.extend_from_slice(&u16::try_from(name.len()).unwrap().to_le_bytes());
@@ -19,7 +23,7 @@ pub(crate) fn zip(parts: &[(&str, &str)]) -> Vec<u8> {
         out.extend_from_slice(body.as_bytes());
         dir.extend_from_slice(b"PK\x01\x02");
         dir.extend_from_slice(&[20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-        dir.extend_from_slice(&[0, 0, 0, 0]);
+        dir.extend_from_slice(&crc);
         dir.extend_from_slice(&len.to_le_bytes());
         dir.extend_from_slice(&len.to_le_bytes());
         dir.extend_from_slice(&u16::try_from(name.len()).unwrap().to_le_bytes());
@@ -53,6 +57,18 @@ fn a_word_document() {
     let Block::Paragraph { runs, .. } = &b[1] else { panic!() };
     assert_eq!((runs[0].bold, runs[1].bold, runs[1].italic, runs[0].text.as_str()), (true, false, true, "Bold "));
     assert_eq!(b[2], Block::Table(vec![vec!["A1".into(), "B1\nmore".into()]]));
+}
+
+/// A table inside a cell: the cell keeps the words before it.
+#[test]
+fn a_table_in_a_cell_keeps_the_cells_words() {
+    let p = |t: &str| format!("<w:p><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let inner = format!("<w:tbl><w:tr><w:tc>{}</w:tc></w:tr></w:tbl>", p("Inner"));
+    let doc = format!("<w:document><w:body><w:tbl><w:tr><w:tc>{}{inner}{}</w:tc></w:tr></w:tbl></w:body></w:document>", p("Before"), p("After"));
+    let Some(Preview::Document(b)) = preview("plan.docx", "", &zip(&[("word/document.xml", &doc)])) else { panic!("not a document") };
+    let [Block::Table(rows)] = b.as_slice() else { panic!("{b:?}") };
+    let [row] = rows.as_slice() else { panic!("{rows:?}") };
+    assert!(row.len() == 1 && ["Before", "Inner", "After"].iter().all(|w| row[0].contains(w)), "{row:?}");
 }
 
 #[test]
@@ -187,8 +203,7 @@ fn junk_is_no_preview() {
         let _ = preview("a.docx", "", &good[..n]);
     }
     assert_eq!(unescape("a &lt;b&gt; &#65;&#x42; &bogus; &"), "a <b> AB &bogus; &");
-    assert_eq!(cell_ref("AB12"), Some((11, 27)));
-    assert_eq!(cell_ref("1"), None); // Rows and cells numbered at the end of what a number holds, then ones numbered after
+    // Rows and cells numbered at the end of what a number holds, then ones numbered after
     // them: nothing overflows (a row after `r="18446744073709551615"` did, building it in
     // the background each time).
     let top = format!("{}", usize::MAX);
@@ -257,7 +272,11 @@ fn a_long_sheet_shows_its_first_rows() {
         s1.push_str(&format!("<row r=\"{r}\"><c r=\"A{r}\"><v>{r}</v></c></row>"));
     }
     s1.push_str("</sheetData></worksheet>");
-    let grid = sheet(&s1, &[]);
+    let wb = r#"<workbook><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>"#;
+    let Some(Preview::Workbook(sheets)) = preview("x.xlsx", "", &zip(&[("xl/workbook.xml", wb), ("xl/worksheets/sheet1.xml", &s1)])) else {
+        panic!("no preview")
+    };
+    let grid = &sheets[0].1;
     assert_eq!(grid.len(), MAX_ROWS);
     assert_eq!(grid.last().map(|r| r[0].as_str()), Some("500"));
 }

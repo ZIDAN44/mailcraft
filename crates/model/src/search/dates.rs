@@ -256,15 +256,32 @@ impl Query {
     /// Place the query's dates (`received:2024`, `after:yesterday`) in the clock's zone, from
     /// its day: needed before they match anything.
     pub fn resolve(&mut self, clock: &Clock) {
-        fn term(t: &mut Term, clock: &Clock) {
-            match t {
-                Term::Date(spec) => spec.resolve(clock),
-                Term::AnyOf(any) => any.iter_mut().for_each(|t| term(t, clock)),
-                _ => {}
+        self.each_term_mut(|t| {
+            if let Term::Date(spec) = t {
+                spec.resolve(clock);
+            }
+        });
+    }
+
+    /// The period a server is asked for (issue #179): from (on) and to (before) in Unix seconds,
+    /// either open, where every date the query names (not left out with `-`) holds; `None` when
+    /// it names none. A day wider each side than the clock's zone gives: a server reads days in
+    /// its own zone, and what it finds is checked here as any search is.
+    pub fn server_period(&self, clock: &Clock) -> Option<(Option<i64>, Option<i64>)> {
+        let mut found = None;
+        for c in self.clauses.iter().filter(|c| !c.negated) {
+            let Term::Date(spec) = &c.term else { continue };
+            let mut spec = spec.clone();
+            spec.resolve(clock);
+            let Some((from, to)) = spec.range else { continue };
+            let (f, t): &mut (Option<i64>, Option<i64>) = found.get_or_insert((None, None));
+            if from != i64::MIN {
+                *f = Some(f.map_or(from, |x| x.max(from)));
+            }
+            if to != i64::MAX {
+                *t = Some(t.map_or(to, |x| x.min(to)));
             }
         }
-        for c in &mut self.clauses {
-            term(&mut c.term, clock);
-        }
+        found.map(|(f, t)| (f.map(|f| f.saturating_sub(DAY)), t.map(|t| t.saturating_add(DAY))))
     }
 }

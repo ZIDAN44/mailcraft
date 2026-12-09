@@ -5,6 +5,15 @@
 //! name and icon under `HKCU\Software\Classes\AppUserModelId\<id>`; the Start menu shortcut the
 //! installer makes carries the same id. Writing that per-user key needs no rights; it's done
 //! when the first notification is shown (the icon file lives in MailCraft's data folder).
+//!
+//! A toast is MailCraft's own (`shown.rs`), carrying a `mailcraft:` link a click starts
+//! (`link.rs`), so one clicked in the notification centre comes back to MailCraft too (#273).
+
+mod link;
+mod shown;
+mod sound;
+pub use shown::{POWERSHELL, show};
+pub use sound::for_toast;
 
 /// MailCraft's id: also the Linux app id and the macOS bundle id.
 pub const APP_ID: &str = mailcraft_ui_egui::APP_ID;
@@ -18,6 +27,26 @@ pub fn installed() -> bool {
         base.is_some_and(|b| std::path::Path::new(&b).join(r"Microsoft\Windows\Start Menu\Programs\MailCraft.lnk").is_file())
     };
     start(std::env::var_os("ProgramData")) || start(std::env::var_os("APPDATA"))
+}
+
+/// Run as [`APP_ID`] when MailCraft's toasts go out under it (`portable`: only when an installed
+/// MailCraft has made Windows know it, as [`installed`] says): Windows hands a toast's click to
+/// the program running under its id, and one started otherwise than from the Start menu's
+/// shortcut (a portable copy, a link opened) ran under none, so a click on its notification did
+/// nothing (issue #273). Before the window opens, so it's grouped under that id too.
+pub fn claim(portable: bool) {
+    if portable && !installed() {
+        return;
+    }
+    if let Err(e) = winsafe::SetCurrentProcessExplicitAppUserModelID(APP_ID) {
+        log::warn!("notifications: MailCraft didn't take its app id ({e}): a click on one may do nothing");
+    }
+}
+
+/// Whether a toast's `mailcraft:` link reaches the MailCraft on the data folder `root`, and
+/// Windows starts it from a toast (`link.rs`).
+pub fn link_ready(root: &std::path::Path) -> bool {
+    link::link_reaches(root) && link::launcher_takes_links()
 }
 
 /// The icon shown on MailCraft's notifications.

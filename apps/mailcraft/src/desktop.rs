@@ -4,12 +4,17 @@
 
 use super::*;
 
+pub(crate) mod agents;
 pub(crate) mod boot;
+pub(crate) mod fonts;
 mod lanes;
 pub(crate) mod launch;
+pub(crate) mod notified;
+pub(crate) mod organisation;
 pub(crate) mod start;
 pub(crate) mod state_writer;
 pub(crate) mod tray;
+pub(crate) mod ui_font;
 pub(super) mod video;
 pub(crate) mod video_frames;
 pub(crate) mod window_frame;
@@ -38,13 +43,15 @@ pub(crate) struct Desktop {
     pub(crate) base: Option<PathBuf>,
     /// How a move carried out at this start went (told once).
     pub(crate) moved: Option<Result<PathBuf, String>>,
-    /// Portable mode (`portable.rs`): MailCraft's name isn't written to Windows' registry.
-    #[cfg(windows)]
+    /// Portable mode (`portable.rs`): MailCraft's name isn't written to Windows' registry, nor
+    /// is an entry that starts it at sign-in made.
     pub(crate) portable: bool,
     /// Test builds' updater (`self_update.rs`), when this one has it.
     pub(crate) updater: Option<self_update::Updater>,
     /// The desktop's light or dark preference where winit doesn't report one (`appearance.rs`).
     pub(crate) dark: appearance::SystemDark,
+    /// The text size and interface font the system asks for (`text_size.rs`, issue #306).
+    pub(crate) text: text_size::SystemText,
     /// The folder of the last file picked or saved: the next file dialog opens there (attaching
     /// several files from one folder, saving attachments beside each other), as figcraft's do.
     pub(crate) last_dir: Option<PathBuf>,
@@ -56,6 +63,11 @@ pub(crate) struct Desktop {
     /// The window opened on X11 (Linux and the BSDs, `window/display.rs`): through XWayland on a
     /// Wayland desktop too, where attachments drag out as on X11 itself.
     pub(crate) x11: bool,
+    /// A notification clicked, for the window's next frame (issue #273).
+    pub(crate) clicks: notified::Clicks,
+    /// The data folder this MailCraft runs on, which a launch hands what it opens to: a
+    /// notification's link reaches this one when it starts on it (issue #273).
+    pub(crate) root: Option<PathBuf>,
 }
 
 impl Desktop {
@@ -68,6 +80,18 @@ impl Desktop {
         }
     }
 
+    /// Shows a file dialog (`show`), on a Mac with the Edit menu its fields take their keys from.
+    #[cfg(target_os = "macos")]
+    fn modal<T>(show: impl FnOnce() -> T) -> T {
+        crate::platform::apple_events::with_edit_menu(show)
+    }
+
+    /// Shows a file dialog (`show`).
+    #[cfg(not(target_os = "macos"))]
+    fn modal<T>(show: impl FnOnce() -> T) -> T {
+        show()
+    }
+
     /// Notes where a dialog's answer was (a file's folder, or the folder picked); passes it on.
     fn used<T: AsRef<Path>>(&mut self, picked: Option<T>, is_folder: bool) -> Option<T> {
         if let Some(p) = &picked {
@@ -76,6 +100,11 @@ impl Desktop {
         }
         picked
     }
+}
+
+/// A file dialog's title or kind of file, in the window's language (issue #292).
+fn words(english: &str) -> String {
+    mailcraft_ui_egui::i18n::file_dialog_word(english)
 }
 
 impl Services for Desktop {
@@ -111,36 +140,42 @@ impl Services for Desktop {
     fn system_dark(&self) -> Option<bool> {
         self.dark.get()
     }
+    fn text_scale(&self) -> f32 {
+        #[cfg(windows)]
+        self.text.read_windows();
+        self.text.scale()
+    }
+    fn take_ui_font(&mut self) -> Option<mailcraft_ui_egui::theme::UiFont> {
+        self.text.take_font()
+    }
     fn pick_files(&mut self) -> Vec<PathBuf> {
-        let files = self.dialog("Attach files").pick_files().unwrap_or_default();
+        let files = Self::modal(|| self.dialog(&words("Attach files")).pick_files()).unwrap_or_default();
         self.used(files.first(), false);
         files
     }
     fn save_path(&mut self, suggested: &str) -> Option<PathBuf> {
-        let mut d = self.dialog("Save as").set_file_name(suggested);
+        let mut d = self.dialog(&words("Save as")).set_file_name(suggested);
         // Save as type: the suggested name's kind first, so the system keeps its extension.
         if let Some((_, ext)) = suggested.rsplit_once('.').filter(|(_, e)| !e.is_empty() && e.len() <= 8) {
-            let kind = match ext.to_ascii_lowercase().as_str() {
-                "pst" => "Outlook data file".to_string(),
-                "eml" => "Email message".to_string(),
-                "pdf" => "PDF document".to_string(),
-                "ics" => "Calendar".to_string(),
-                "vcf" => "Contact card".to_string(),
-                "txt" => "Text".to_string(),
-                "json" => "MailCraft rules".to_string(),
-                "html" | "htm" => "Web page".to_string(),
-                e => format!("{} file", e.to_ascii_uppercase()),
-            };
-            d = d.add_filter(kind, &[ext]).add_filter("All files", &["*"]);
+            d = d.add_filter(mailcraft_ui_egui::i18n::file_kind(ext), &[ext]).add_filter(words("All files"), &["*"]);
         }
-        let saved = d.save_file();
+        let saved = Self::modal(|| d.save_file());
         self.used(saved, false)
     }
     fn open_path(&mut self, path: &Path) -> Result<(), String> {
         shell_open(path.as_os_str())
     }
+    fn paper(&mut self) -> Option<mailcraft_engine::Paper> {
+        Some(crate::platform::paper::paper())
+    }
+    fn print_pdf(&mut self, path: &Path, title: &str, quick: bool) -> Result<mailcraft_ui_egui::Printed, String> {
+        crate::platform::printing::print_pdf(path, title, quick, shell_open)
+    }
     fn update_state(&mut self) -> mailcraft_ui_egui::UpdateState {
         self.updater.as_ref().map(self_update::Updater::state).unwrap_or_default()
+    }
+    fn update_outcome(&mut self) -> Option<mailcraft_ui_egui::UpdateOutcome> {
+        self.updater.as_ref().and_then(self_update::Updater::take_outcome)
     }
     fn restart_to_update(&mut self) -> bool {
         self.updater.as_ref().is_some_and(self_update::Updater::restart_after_close)
@@ -149,6 +184,12 @@ impl Services for Desktop {
         if let Some(u) = &self.updater {
             u.keep_for_later();
         }
+    }
+    fn update_now(&mut self) -> bool {
+        self.updater.as_ref().inspect(|u| u.update_now()).is_some()
+    }
+    fn update_failed(&mut self) -> Option<String> {
+        self.updater.as_ref().and_then(self_update::Updater::take_failed)
     }
     fn data_folder(&self) -> Option<(PathBuf, bool)> {
         self.data.clone().map(|d| (d, self.base.is_some()))
@@ -254,35 +295,28 @@ impl Services for Desktop {
             }
             candidates.push((PathBuf::from("/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"), 0));
         }
-        candidates.iter().find_map(|(p, i)| std::fs::read(p).ok().map(|b| (b, *i)))
+        fonts::first_readable(candidates)
     }
-    fn rtl_font(&mut self) -> Option<Vec<u8>> {
-        // Fonts with both Arabic and Hebrew first.
-        let candidates: Vec<PathBuf> = if cfg!(target_os = "windows") {
-            let fonts = windows_fonts_dir();
-            vec![fonts.join("tahoma.ttf"), fonts.join("arial.ttf")]
-        } else if cfg!(target_os = "macos") {
-            ["/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf", "/System/Library/Fonts/Supplemental/Tahoma.ttf"]
-                .map(PathBuf::from)
-                .into()
-        } else {
-            [
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-                "/usr/share/fonts/TTF/DejaVuSans.ttf",
-                "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
-                "/usr/share/fonts/noto/NotoSansArabic-Regular.ttf",
-            ]
-            .map(PathBuf::from)
-            .into()
-        };
-        candidates.iter().find_map(|p| std::fs::read(p).ok())
+    fn rtl_font(&mut self) -> Option<mailcraft_ui_egui::theme::RtlFont> {
+        ui_font::rtl_font()
     }
     fn keeps_running(&self) -> Option<mailcraft_ui_egui::KeptOnClose> {
         tray::offered()
     }
     fn kept_on_close(&self) -> Option<mailcraft_ui_egui::KeptOnClose> {
         tray::kept_on_close()
+    }
+    fn starts_at_sign_in(&self) -> Option<bool> {
+        crate::platform::sign_in::offered(self.portable).then(crate::platform::sign_in::on)
+    }
+    fn set_start_at_sign_in(&mut self, on: bool) -> Result<(), String> {
+        crate::platform::sign_in::set(on)
+    }
+    fn is_mail_app(&self) -> Option<bool> {
+        crate::platform::mail_app::offered(self.portable).then(crate::platform::mail_app::on)
+    }
+    fn set_mail_app(&mut self, on: bool) -> Result<(), String> {
+        crate::platform::mail_app::set(on)
     }
     fn can_drag_out(&self) -> bool {
         // Elsewhere, from a window on X11 only (a Wayland window isn't an X window). That's the
@@ -303,33 +337,49 @@ impl Services for Desktop {
         self.lanes.tend();
     }
     fn pick_folder(&mut self) -> Option<PathBuf> {
-        let folder = self.dialog("Save attachments to").pick_folder();
+        let folder = Self::modal(|| self.dialog(&words("Save attachments to")).pick_folder());
         self.used(folder, true)
     }
     fn pick_certificate(&mut self) -> Option<PathBuf> {
-        let file =
-            self.dialog("Import certificate").add_filter("Certificate with its key", &["p12", "pfx"]).add_filter("All files", &["*"]).pick_file();
+        let file = Self::modal(|| {
+            self.dialog(&words("Import certificate"))
+                .add_filter(words("Certificate with its key"), &["p12", "pfx"])
+                .add_filter(words("All files"), &["*"])
+                .pick_file()
+        });
         self.used(file, false)
     }
     fn pick_server_certificate(&mut self) -> Option<PathBuf> {
-        let file = self
-            .dialog("Trust a certificate file")
-            .add_filter("Certificate", &["pem", "crt", "cer", "der"])
-            .add_filter("All files", &["*"])
-            .pick_file();
+        let file = Self::modal(|| {
+            self.dialog(&words("Trust a certificate file"))
+                .add_filter(words("Certificate"), &["pem", "crt", "cer", "der"])
+                .add_filter(words("All files"), &["*"])
+                .pick_file()
+        });
         self.used(file, false)
     }
     fn pick_pgp_key(&mut self) -> Option<PathBuf> {
-        let file =
-            self.dialog("Import OpenPGP key").add_filter("OpenPGP key", &["asc", "gpg", "key", "pgp"]).add_filter("All files", &["*"]).pick_file();
+        let file = Self::modal(|| {
+            self.dialog(&words("Import OpenPGP key"))
+                .add_filter(words("OpenPGP key"), &["asc", "gpg", "key", "pgp"])
+                .add_filter(words("All files"), &["*"])
+                .pick_file()
+        });
         self.used(file, false)
     }
     fn pick_rules_file(&mut self) -> Option<PathBuf> {
-        let file = self.dialog("Import rules").add_filter("MailCraft rules", &["json"]).add_filter("All files", &["*"]).pick_file();
+        let file = Self::modal(|| {
+            self.dialog(&words("Import rules")).add_filter(words("MailCraft rules"), &["json"]).add_filter(words("All files"), &["*"]).pick_file()
+        });
         self.used(file, false)
     }
     fn pick_categories_file(&mut self) -> Option<PathBuf> {
-        let file = self.dialog("Import categories").add_filter("MailCraft categories", &["json"]).add_filter("All files", &["*"]).pick_file();
+        let file = Self::modal(|| {
+            self.dialog(&words("Import categories"))
+                .add_filter(words("MailCraft categories"), &["json"])
+                .add_filter(words("All files"), &["*"])
+                .pick_file()
+        });
         self.used(file, false)
     }
     fn pick_data_file(&mut self) -> Option<PathBuf> {
@@ -338,20 +388,26 @@ impl Services for Desktop {
         if let Some(dir) = self.data.as_ref().filter(|d| d.is_dir()) {
             d = d.set_directory(dir);
         }
-        d.set_title("Open data file")
-            .add_filter("Data files", &["pst", "mailcraft"])
-            .add_filter("Outlook data files", &["pst"])
-            .add_filter("MailCraft data files", &["mailcraft"])
-            .pick_file()
+        Self::modal(|| {
+            d.set_title(words("Open data file"))
+                .add_filter(words("Data files"), &["pst", "ost", "mailcraft"])
+                .add_filter(words("Outlook data files"), &["pst", "ost"])
+                .add_filter(words("MailCraft data files"), &["mailcraft"])
+                .pick_file()
+        })
     }
     fn pick_mail_file(&mut self) -> Option<PathBuf> {
-        let file = self.dialog("Open mail file").add_filter("Mail files", &["eml", "msg"]).add_filter("All files", &["*"]).pick_file();
+        let file = Self::modal(|| {
+            self.dialog(&words("Open mail file")).add_filter(words("Mail files"), &["eml", "msg"]).add_filter(words("All files"), &["*"]).pick_file()
+        });
         self.used(file.as_ref(), false);
         file
     }
     fn pick_pictures(&mut self) -> Vec<PathBuf> {
-        let files =
-            self.dialog("Insert pictures").add_filter("Pictures", &["png", "jpg", "jpeg", "gif", "webp", "bmp"]).pick_files().unwrap_or_default();
+        let files = Self::modal(|| {
+            self.dialog(&words("Insert pictures")).add_filter(words("Pictures"), &["png", "jpg", "jpeg", "gif", "webp", "bmp"]).pick_files()
+        })
+        .unwrap_or_default();
         self.used(files.first(), false);
         files
     }
@@ -371,7 +427,7 @@ impl Services for Desktop {
         // and quietly showed nothing, so sign-in pages never reached the browser.
         #[cfg(windows)]
         if url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:") {
-            return std::process::Command::new("rundll32.exe")
+            return std::process::Command::new(crate::windows_programs::path("rundll32.exe"))
                 .arg("url.dll,FileProtocolHandler")
                 .arg(url)
                 .spawn()
@@ -381,23 +437,30 @@ impl Services for Desktop {
         shell_open(std::ffi::OsStr::new(url))
     }
     fn notify(&mut self, title: &str, body: &str) {
+        self.notify_about(title, body, None, false);
+    }
+    fn notify_about(&mut self, title: &str, body: &str, opens: Option<mailcraft_engine::model::MessageKey>, sound: bool) {
         let (title, body) = (title.to_string(), body.to_string());
-        #[cfg(windows)]
-        let portable = self.portable;
-        // Off the UI thread: the notification service can be slow, or missing.
+        let clicks = self.clicks.clone();
+        let sending = notified::Sending { portable: self.portable, root: self.root.clone() };
+        // Off the UI thread: the notification service can be slow, or missing. Clicked,
+        // MailCraft comes forward at the message (issue #273).
         off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
-            let mut n = notify_rust::Notification::new();
-            n.summary(&title).body(&body).appname("MailCraft");
-            // Windows names a toast after its app id (PowerShell's when none is given). A
-            // portable copy writes nothing to the registry: it uses an installed MailCraft's.
-            #[cfg(windows)]
-            if (!portable && toast::registered()) || (portable && toast::installed()) {
-                n.app_id(toast::APP_ID);
-            }
-            if let Err(e) = n.show() {
-                log::warn!("notification: {e}");
-            }
+            let chime = if sound { notified::Chime::NewMail } else { notified::Chime::Silent };
+            notified::send(&title, &body, opens, &clicks, &sending, chime);
         });
+    }
+    fn notify_reminder(&mut self, title: &str, body: &str) {
+        let (title, body) = (title.to_string(), body.to_string());
+        let clicks = self.clicks.clone();
+        let sending = notified::Sending { portable: self.portable, root: self.root.clone() };
+        // With a sound, each one (issue #239); clicked, MailCraft comes forward.
+        off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
+            notified::send(&title, &body, None, &clicks, &sending, notified::Chime::Reminder);
+        });
+    }
+    fn notification_clicked(&mut self) -> Option<Option<mailcraft_engine::model::MessageKey>> {
+        self.clicks.take()
     }
 }
 
@@ -412,26 +475,20 @@ fn windows_fonts_dir_in(windir: Option<std::ffi::OsString>) -> PathBuf {
     windir.map(PathBuf::from).filter(|d| d.is_absolute()).unwrap_or_else(|| PathBuf::from("C:\\Windows")).join("Fonts")
 }
 
-/// Where macOS 26 keeps PingFang, out of `/System/Library/Fonts`, where it was before: its first
-/// face is the Simplified Chinese one.
-const MACOS_PINGFANG_UI: &str = "/System/Library/PrivateFrameworks/FontServices.framework/Resources/Reserved/PingFangUI.ttc";
-
 /// The Mac's fonts for Chinese, Japanese or Korean (`lang`), first preferred: the language's own,
-/// then any that has the characters at all. PingFang moved in macOS 26 (PdfCraft found it): where
-/// `PingFang.ttc` is gone, Chinese came out in a Japanese or Korean font. For Traditional Chinese,
-/// STHeiti comes before the moved PingFang's first face, which is Simplified.
+/// then any that has the characters at all. macOS 26 has no `PingFang.ttc`, and the PingFang it
+/// keeps elsewhere (`PingFangUI.ttc`, 61 MB) isn't here: its letters are only in Apple's `hvgl`
+/// table, which egui draws as blank space (issue #411).
 fn macos_cjk_fonts(lang: &str) -> Vec<PathBuf> {
     let own: &[&str] = match lang {
-        "ja" => &["ヒラギノ角ゴシック W3.ttc", "Hiragino Sans GB.ttc"],
+        "ja" => &["ヒラギノ角ゴシック W3.ttc"],
         "ko" => &["AppleSDGothicNeo.ttc"],
-        "zh-hant" => &["PingFang.ttc", "STHeiti Light.ttc", "STHeiti Medium.ttc", MACOS_PINGFANG_UI],
-        _ => &["PingFang.ttc", MACOS_PINGFANG_UI, "Hiragino Sans GB.ttc"],
+        "zh-hant" => &["PingFang.ttc", "STHeiti Light.ttc", "STHeiti Medium.ttc"],
+        _ => &["PingFang.ttc"],
     };
-    let fonts = Path::new("/System/Library/Fonts");
     let mut list: Vec<PathBuf> = Vec::new();
-    for f in own.iter().chain(&["PingFang.ttc", MACOS_PINGFANG_UI, "AppleSDGothicNeo.ttc"]) {
-        // An absolute path is taken as it is.
-        let path = fonts.join(f);
+    for f in own.iter().chain(&["Hiragino Sans GB.ttc", "PingFang.ttc", "AppleSDGothicNeo.ttc"]) {
+        let path = Path::new("/System/Library/Fonts").join(f);
         if !list.contains(&path) {
             list.push(path);
         }
@@ -464,9 +521,18 @@ pub(crate) fn shell_open(target: &std::ffi::OsStr) -> Result<(), String> {
         // A folder opens in Explorer: ShellExec_RunDLL quietly does nothing with one (Options ›
         // Data files › Open folder never opened).
         if std::path::Path::new(target).is_dir() {
-            return std::process::Command::new("explorer.exe").arg(target).spawn().map(drop).map_err(|e| e.to_string());
+            return std::process::Command::new(crate::windows_programs::path("explorer.exe"))
+                .arg(target)
+                .spawn()
+                .map(drop)
+                .map_err(|e| e.to_string());
         }
-        std::process::Command::new("rundll32.exe").arg("shell32.dll,ShellExec_RunDLL").arg(target).spawn().map(drop).map_err(|e| e.to_string())
+        std::process::Command::new(crate::windows_programs::path("rundll32.exe"))
+            .arg("shell32.dll,ShellExec_RunDLL")
+            .arg(target)
+            .spawn()
+            .map(drop)
+            .map_err(|e| e.to_string())
     }
     #[cfg(not(windows))]
     {
@@ -514,26 +580,22 @@ fn office_file(src: &str) -> Option<PathBuf> {
 mod tests {
     use super::*;
 
-    /// Chinese on macOS 26, where PingFang is in another folder, comes in PingFang still, never in
-    /// a Japanese or Korean font first; Traditional Chinese in STHeiti before the moved PingFang,
-    /// whose first face is Simplified. Each font is looked for once.
+    /// Chinese on macOS 26, which has no `PingFang.ttc`, comes in another Chinese font, never in a
+    /// Japanese or Korean one first, nor in the PingFang egui can't draw (issue #411). Each font
+    /// is looked for once.
     #[test]
-    fn the_macs_chinese_font_is_found_where_macos_26_keeps_it() {
-        let at = |list: &[PathBuf], name: &str| list.iter().position(|p| p.ends_with(name));
-        let moved = PathBuf::from(MACOS_PINGFANG_UI);
-        let simplified = macos_cjk_fonts("zh-hans");
-        assert_eq!(simplified[0], Path::new("/System/Library/Fonts/PingFang.ttc"));
-        assert_eq!(simplified[1], moved);
-        assert!(at(&simplified, "Hiragino Sans GB.ttc") > Some(1) && at(&simplified, "AppleSDGothicNeo.ttc") > Some(1));
-        let traditional = macos_cjk_fonts("zh-hant");
-        assert!(at(&traditional, "STHeiti Medium.ttc") < traditional.iter().position(|p| *p == moved));
-        assert!(traditional.iter().position(|p| *p == moved) < at(&traditional, "AppleSDGothicNeo.ttc"));
+    fn the_macs_chinese_font_is_one_that_draws() {
+        let names = |lang: &str| -> Vec<String> {
+            macos_cjk_fonts(lang).iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect()
+        };
+        assert_eq!(names("zh-hans"), ["PingFang.ttc", "Hiragino Sans GB.ttc", "AppleSDGothicNeo.ttc"]);
+        assert_eq!(names("zh-hant")[..3], ["PingFang.ttc", "STHeiti Light.ttc", "STHeiti Medium.ttc"]);
+        assert_eq!(names("ko")[0], "AppleSDGothicNeo.ttc");
         for lang in ["ja", "ko", "zh-hans", "zh-hant"] {
-            let list = macos_cjk_fonts(lang);
-            assert!(list.contains(&moved), "{lang}");
-            assert!(list.iter().enumerate().all(|(i, p)| !list[..i].contains(p)), "{lang}: {list:?}");
+            let list = names(lang);
+            assert!(!list.iter().any(|n| n == "PingFangUI.ttc"), "{lang}: {list:?}");
+            assert!(list.iter().enumerate().all(|(i, n)| !list[..i].contains(n)), "{lang}: {list:?}");
         }
-        assert_eq!(macos_cjk_fonts("ko")[0], Path::new("/System/Library/Fonts/AppleSDGothicNeo.ttc"));
     }
 
     /// A thread the system won't start (here a stack no system gives) is said, not a panic on

@@ -53,6 +53,7 @@ pub(super) fn search_matches(m: &Msg, seq: u32, keys: &[String], max: u32, exist
             "UNSEEN" => (!m.flags.iter().any(|f| f == "\\Seen"), 1),
             "SEEN" => (m.flags.iter().any(|f| f == "\\Seen"), 1),
             "FLAGGED" => (m.flags.iter().any(|f| f == "\\Flagged"), 1),
+            "DELETED" => (m.flags.iter().any(|f| f == "\\Deleted"), 1),
             "UNFLAGGED" => (!m.flags.iter().any(|f| f == "\\Flagged"), 1),
             "UID" => (in_set(m.uid, &arg, max), 2),
             "TEXT" => (raw.contains(&arg), 2),
@@ -62,6 +63,8 @@ pub(super) fn search_matches(m: &Msg, seq: u32, keys: &[String], max: u32, exist
             "TO" => (header("to").contains(&arg), 2),
             "HEADER" => (header(&arg).contains(&keys.get(i + 2).map(|v| v.to_lowercase()).unwrap_or_default()), 3),
             "KEYWORD" => (m.flags.iter().any(|f| f.eq_ignore_ascii_case(&arg)), 2),
+            "LARGER" => (arg.parse::<usize>().is_ok_and(|n| m.raw.len() > n), 2),
+            "SMALLER" => (arg.parse::<usize>().is_ok_and(|n| m.raw.len() < n), 2),
             set if set.starts_with(|c: char| c.is_ascii_digit() || c == '*') => (in_set(seq, set, exists), 1),
             _ => (false, 1),
         };

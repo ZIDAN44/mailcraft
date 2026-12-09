@@ -6,9 +6,13 @@
 //! longest word and wants to be as wide as its longest line; widths a message sets are kept,
 //! and what's left is shared by how much each column wants.
 
-use super::Face;
+use super::Faces;
 use super::rich::{self, Run};
 use super::sheet::Op;
+
+mod hours;
+
+pub use hours::{HourEvent, Hours, HoursDay};
 
 /// Tables nested deeper than this are left out (a message's own are cut at fewer).
 const MAX_DEPTH: usize = 24;
@@ -27,6 +31,8 @@ pub enum Block {
     /// Formatted lines.
     Text(Vec<Vec<Run>>),
     Table(Table),
+    /// Days with their hours, as a calendar's day and week views show them.
+    Hours(Hours),
 }
 
 /// How wide something wants to be: in points, or as a share of the room it's in.
@@ -105,7 +111,7 @@ struct Fit {
 
 /// The layout of one message.
 pub(super) struct Lay<'a, 'f> {
-    pub(super) faces: &'a [Face<'f>],
+    pub(super) faces: &'a Faces<'f>,
 }
 
 impl Lay<'_, '_> {
@@ -125,18 +131,21 @@ impl Lay<'_, '_> {
             match b {
                 Block::Text(lines) => self.text(lines, x, width, align, y, ops),
                 Block::Table(t) if depth < MAX_DEPTH => match tables.next() {
-                    Some(m) => self.table(t, m, x, width, y, ops, depth),
-                    None => self.table(t, &self.measure(t, depth), x, width, y, ops, depth),
+                    Some(m) => self.table(t, m, x, width, align, y, ops, depth),
+                    None => self.table(t, &self.measure(t, depth), x, width, align, y, ops, depth),
                 },
                 Block::Table(_) => {}
+                Block::Hours(h) => self.hours(h, x, width, y, ops),
             }
         }
     }
 
     fn text(&self, lines: &[Vec<Run>], x: f32, width: f32, align: Align, y: &mut f32, ops: &mut Vec<Op>) {
-        rich::lay(self.faces, lines, width.max(NARROWEST), |lead, row| {
+        rich::lay(self.faces, lines, width.max(NARROWEST), |lead, row, rtl| {
             let used = row.iter().map(|p| p.x + p.width).fold(0.0f32, f32::max);
             let shift = match align {
+                // A paragraph that reads from the right starts at the right.
+                Align::Left if rtl => width - used,
                 Align::Left => 0.0,
                 Align::Center => (width - used) / 2.0,
                 Align::Right => width - used,
@@ -204,6 +213,8 @@ impl Lay<'_, '_> {
                     f
                 }
                 Block::Table(_) => Fit::default(),
+                // As wide as it's given.
+                Block::Hours(_) => Fit { min: 100.0, max: 100_000.0 },
             };
             fit.min = fit.min.max(f.min);
             fit.max = fit.max.max(f.max);
@@ -341,7 +352,10 @@ impl Lay<'_, '_> {
     }
 
     /// Lay out `t`, measured in `m`.
-    fn table(&self, t: &Table, m: &Measure, x: f32, room: f32, y: &mut f32, ops: &mut Vec<Op>, depth: usize) {
+    /// `content`: where its room's content goes (its cell's `align`), where a table that says
+    /// nothing of its own place goes too, as browsers and the reading pane put it (issue #291: a
+    /// button in a cell centred with `text-align`, centred on screen, printed at the left).
+    fn table(&self, t: &Table, m: &Measure, x: f32, room: f32, content: Align, y: &mut f32, ops: &mut Vec<Op>, depth: usize) {
         let n = columns_in(t);
         let between = t.spacing * (n as f32 + 1.0);
         let wanted = match t.width {
@@ -355,7 +369,8 @@ impl Lay<'_, '_> {
         // Each cell's tables, measured, in the order they're laid out.
         let mut measured = m.cells.iter();
         let outer = (widths.iter().sum::<f32>() + between).min(room.max(NARROWEST));
-        let left = x + match t.align {
+        let place = if t.align == Align::Left { content } else { t.align };
+        let left = x + match place {
             Align::Left => 0.0,
             Align::Center => (room - outer) / 2.0,
             Align::Right => room - outer,

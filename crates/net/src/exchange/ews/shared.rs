@@ -10,11 +10,90 @@ fn with_mailbox<T>(slot: &RefCell<Option<String>>, mailbox: &str, f: impl FnOnce
     r
 }
 
+/// A folder found walking the public folders.
+pub(super) struct TreeFolder {
+    mailbox: Mailbox,
+    class: String,
+    children: bool,
+    replica: Option<String>,
+}
+
+/// `PR_REPLICA_LIST`'s property tag, asked for with public folders.
+pub(super) const REPLICA_TAG: u32 = 0x6698;
+
+/// `PR_REPLICA_LIST` as a property asked for (its tag in decimal, as it has always been sent).
+pub(super) fn replica_list() -> String {
+    format!("<t:ExtendedFieldURI PropertyTag=\"{REPLICA_TAG}\" PropertyType=\"Binary\"/>")
+}
+
+/// Whether a property tag as an answer writes it (`0x6698`, or `26264` in decimal) is
+/// `PR_REPLICA_LIST`'s.
+pub(super) fn is_replica_tag(tag: &str) -> bool {
+    tag_number(tag) == Some(REPLICA_TAG)
+}
+
+/// The mailbox GUID in a `PR_REPLICA_LIST` value (base64 of the GUID as ASCII, NUL-ended).
+pub(super) fn replica_guid(value: &str) -> Option<String> {
+    let bytes = unb64(value.trim())?;
+    let guid = String::from_utf8(bytes.get(..36)?.to_vec()).ok()?;
+    let ok = guid.char_indices().all(|(i, c)| if matches!(i, 8 | 13 | 18 | 23) { c == '-' } else { c.is_ascii_hexdigit() });
+    ok.then(|| guid.to_ascii_lowercase())
+}
+
+/// The address in an Autodiscover answer about a mailbox.
+pub(super) fn autodiscover_smtp(xml: &str) -> Option<String> {
+    let doc = parse(xml);
+    doc.find("AutoDiscoverSMTPAddress").map(|a| a.text.trim().to_string()).filter(|a| a.contains('@') && a.len() < 320)
+}
+
+/// The public folder hierarchy mailbox in an Autodiscover answer about the account (Exchange
+/// 2013 and later: `PublicFolderInformation`'s `SmtpAddress`).
+pub(super) fn autodiscover_public(xml: &str) -> Option<String> {
+    let doc = parse(xml);
+    doc.find("PublicFolderInformation")
+        .and_then(|p| p.find("SmtpAddress"))
+        .map(|a| a.text.trim().to_string())
+        .filter(|a| a.contains('@') && a.len() < 320)
+}
+
+/// A mailbox Autodiscover maps to the account (Outlook opens these by itself).
+pub(super) struct Alternative {
+    name: String,
+    smtp: Option<String>,
+    legacy_dn: Option<String>,
+}
+
+/// The mailboxes an Autodiscover answer maps to the account: `AlternativeMailbox` entries for
+/// mailboxes it may open (`Delegate`, `TeamMailbox`), not its archive.
+pub(super) fn alternative_mailboxes(xml: &str) -> Vec<Alternative> {
+    let doc = parse(xml);
+    let mut alts = Vec::new();
+    doc.all("AlternativeMailbox", &mut alts);
+    alts.iter()
+        .filter(|a| a.text_of("Type").is_some_and(|t| matches!(t.trim(), "Delegate" | "TeamMailbox")))
+        .map(|a| {
+            let text = |k: &str| a.text_of(k).map(|v| v.trim().to_string()).filter(|v| !v.is_empty() && v.len() < 500);
+            Alternative {
+                name: text("DisplayName").unwrap_or_default(),
+                smtp: text("SmtpAddress").filter(|v| v.contains('@')),
+                legacy_dn: text("LegacyDN"),
+            }
+        })
+        .take(MAX_SHARED)
+        .collect()
+}
+
 impl Client {
     /// The shared mailboxes added to the account by hand.
     pub fn set_shared(&self, addresses: &[String]) {
         *self.shared_added.borrow_mut() = addresses.iter().map(|a| a.trim().to_string()).filter(|a| a.contains('@')).take(MAX_SHARED).collect();
         self.shared_listed.borrow_mut().take();
+    }
+
+    /// The shared mailboxes added by hand that the last folder listing couldn't open: each one's
+    /// address, and why.
+    pub fn refused_shared(&self) -> Vec<(String, String)> {
+        self.shared_refused.borrow().clone()
     }
 
     /// [`Client::shared_mailboxes`]: those the folder listing just found, else asked now.
@@ -127,7 +206,7 @@ impl Client {
             let Some(root_id) = root.find("FolderId").and_then(|f| f.attr("Id")).map(str::to_string) else { return Ok(Vec::new()) };
             // Its special folders, and its Outbox and the like, which stay out as the account's
             // own do; one it hasn't is an error in its place.
-            let hidden = ["outbox", "conversationhistory", "syncissues"];
+            let hidden = ["outbox"];
             let ids: String = SPECIAL
                 .iter()
                 .map(|(n, _)| *n)
@@ -138,7 +217,7 @@ impl Client {
                 "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds>{ids}</m:FolderIds></m:GetFolder>"
             ))?;
             let found = folder_ids(&doc);
-            let skip: Vec<String> = found.iter().skip(SPECIAL.len()).flatten().cloned().collect();
+            let mut skip: Vec<String> = found.iter().skip(SPECIAL.len()).flatten().cloned().collect();
             {
                 let mut roles = self.shared_roles.borrow_mut();
                 roles.insert(root_id.clone(), (sm.address.clone(), FolderRole::Other));
@@ -146,6 +225,13 @@ impl Client {
                     if let Some(id) = id {
                         roles.insert(id.clone(), (sm.address.clone(), *role));
                     }
+                }
+            }
+            for (name, id) in self.newer_ids(&mb) {
+                if name == "archive" {
+                    self.shared_roles.borrow_mut().entry(id).or_insert_with(|| (sm.address.clone(), FolderRole::Archive));
+                } else {
+                    skip.push(id);
                 }
             }
             // Its folders, after the one named for it: as many in all as the account's own.

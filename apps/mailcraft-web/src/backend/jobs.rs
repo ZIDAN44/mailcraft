@@ -75,13 +75,41 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         Job::GetVacation { .. } => vacation(sh, id, None).await,
         Job::SetVacation { vacation: v, .. } => vacation(sh, id, Some(v)).await,
         // Nothing to do in the browser: no Outbox (sending needs the server), no CalDAV, and no
-        // Send / Receive to stop (its JMAP accounts sync on their own).
-        Job::FlushOutbox { .. } | Job::SyncDav { .. } | Job::CancelTransfers { .. } => {}
+        // Send / Receive to stop (its JMAP accounts sync on their own), nor other people's
+        // calendars (an Exchange account's).
+        Job::FlushOutbox { .. } | Job::SyncDav { .. } | Job::ReadShared { .. } | Job::CancelTransfers { .. } => {}
         // The browser's accounts are JMAP ones, with no organisation directory (issue #9).
         Job::SearchDirectory { query, .. } => {
             emit(sh, Event::Directory { account: id.to_string(), query, people: Vec::new(), error: Some(NO_DIRECTORY.into()), consent: false })
         }
         Job::AllowDirectory { account } => emit(sh, Event::DirectoryAllowed { account: account.id, error: Some(NO_DIRECTORY.into()) }),
+        // People's photos are asked of on-premises Exchange (issue #223): the browser's accounts are JMAP.
+        Job::FetchPhoto { email, .. } => emit(sh, Event::Photo { account: id.to_string(), email, photo: None, error: None }),
+        // Who's in a group is asked of on-premises Exchange (issue #321): the browser's accounts are
+        // JMAP, whose addresses are no group's here.
+        Job::ExpandGroups { addresses, .. } => {
+            emit(sh, Event::GroupsExpanded { account: id.to_string(), groups: addresses.into_iter().map(|a| (a, None)).collect(), error: None })
+        }
+        // Rules on a server are an Exchange mailbox's (issue #139): the browser's accounts are JMAP.
+        Job::GetServerRules { .. } | Job::SetServerRules { .. } => emit(
+            sh,
+            Event::ServerRules { account: id.to_string(), rules: None, error: Some("only an Exchange account keeps rules on its server".into()) },
+        ),
+        // Colleagues' free/busy times are Exchange's (issue #140), as their calendars shared for
+        // those alone: answered, each person's why.
+        Job::FreeBusy { people, from, to, .. } => {
+            let why = "only an Exchange account can show its colleagues' free/busy time";
+            let answers = people
+                .into_iter()
+                .map(|email| mailcraft_engine::model::pim::free_busy::FreeBusyAnswer { email, error: Some(why.into()), ..Default::default() })
+                .collect();
+            emit(sh, Event::FreeBusy { account: id.to_string(), from, to, answers })
+        }
+        // Meeting rooms (issue #293) are a calendar server's or Exchange's to list: the browser's
+        // JMAP accounts have none (the engine doesn't ask them).
+        Job::FindRooms { .. } => {
+            emit(sh, Event::Rooms { account: id.to_string(), rooms: Vec::new(), error: Some("this account's server lists no rooms".into()) })
+        }
         // Mail past what's kept (issue #4).
         Job::SearchServer { folders, query, search, .. } => search_server(sh, id, &folders, query, search).await,
         Job::MoreMail { folder, more, .. } => {
@@ -123,12 +151,15 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         Job::Start { .. }
         | Job::SmtpPassword { .. }
         | Job::DavPassword { .. }
+        | Job::Remember { .. }
         | Job::CheckUpdates
         | Job::StopSearch
         | Job::Remove { .. }
         | Job::FetchUrl { .. }
         | Job::FetchCalendar { .. }
         | Job::Discover { .. }
+        | Job::FindProviderServers { .. }
+        | Job::CheckAccount { .. }
         | Job::SignIn { .. }
         | Job::ImportPst { .. }
         | Job::RereadDataFile { .. }
@@ -138,6 +169,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::StopImport { .. }
         | Job::KeepImport { .. }
         | Job::ExportPst { .. }
+        | Job::ArchivePst { .. }
         | Job::DataFileHealth { .. }
         | Job::CompactDataFile { .. }
         | Job::CancelCompact { .. }

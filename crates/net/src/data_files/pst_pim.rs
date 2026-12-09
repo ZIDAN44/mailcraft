@@ -157,6 +157,12 @@ impl Named {
         [self.id(PSETID_TASK, 0x8105), self.id(PSETID_TASK, 0x8104)]
     }
 
+    /// The properties holding a flag's reminder (gap 9): set (PidLidReminderSet), and when it
+    /// reminds (PidLidReminderSignalTime, a snooze moves it), else its time (PidLidReminderTime).
+    pub(crate) fn flag_reminder(&self) -> (Option<u16>, [Option<u16>; 2]) {
+        (self.id(PSETID_COMMON, 0x8503), [self.id(PSETID_COMMON, 0x8560), self.id(PSETID_COMMON, 0x8502)])
+    }
+
     /// The property holding the day a follow-up was marked complete (PidLidTaskDateCompleted).
     pub(crate) fn flag_done(&self) -> Option<u16> {
         self.id(PSETID_TASK, 0x810F)
@@ -196,6 +202,17 @@ pub(crate) struct Extra {
     pub family: String,
     pub company: String,
     pub title: String,
+    /// A contact's department, the parts of its name past the given and family names, its
+    /// nickname and profession (PidTagDepartmentName, PidTagMiddleName, PidTagDisplayNamePrefix,
+    /// PidTagGeneration, PidTagNickname, PidTagProfession), and its anniversary
+    /// (PidTagWeddingAnniversary).
+    pub department: String,
+    pub middle: String,
+    pub prefix: String,
+    pub suffix: String,
+    pub nickname: String,
+    pub profession: String,
+    pub anniversary: Option<i64>,
     /// A contact's web page (PidLidHtml, else its business or personal home page).
     pub web: String,
     pub emails: Vec<String>,
@@ -333,6 +350,8 @@ pub(crate) fn extract<'a>(p: &dyn Fn(u16) -> Option<Val<'a>>, named: &Named) -> 
     }
     x.web = [ns(PSETID_ADDRESS, 0x802B), s(0x3A51), s(0x3A50)].into_iter().map(|w| w.trim().to_string()).find(|w| !w.is_empty()).unwrap_or_default();
     x.birthday = p(0x3A42).and_then(|v| v.time());
+    x.anniversary = p(0x3A41).and_then(|v| v.time());
+    (x.department, x.middle, x.prefix, x.suffix, x.nickname, x.profession) = (s(0x3A18), s(0x3A44), s(0x3A45), s(0x3A05), s(0x3A4F), s(0x3A46));
     x.start = time(PSETID_APPOINTMENT, 0x820D, 0x0060);
     x.end = time(PSETID_APPOINTMENT, 0x820E, 0x0061);
     x.location = ns(PSETID_APPOINTMENT, 0x8208);
@@ -482,6 +501,11 @@ pub(crate) fn journal_text(x: &Extra, subject: &str, body: &str) -> String {
 pub(crate) fn card_of(x: &Extra, body: &str, uid: String) -> Card {
     let name = if x.display.trim().is_empty() { format!("{} {}", x.given, x.family).trim().to_string() } else { x.display.trim().to_string() };
     let (note, rest) = split_rest(&body.replace("\r\n", "\n"), "VCARD");
+    // A day kept as the start of the day where it was set, in UTC.
+    let day = |t: i64| {
+        let (y, m, d) = civil_from_days((t + 12 * 3600 - 1).div_euclid(86_400));
+        format!("{y:04}-{m:02}-{d:02}")
+    };
     let mut card = Card {
         uid,
         name,
@@ -490,21 +514,22 @@ pub(crate) fn card_of(x: &Extra, body: &str, uid: String) -> Card {
         emails: x.emails.iter().map(|e| Typed { value: e.clone(), kind: String::new() }).collect(),
         phones: x.phones.iter().map(|(v, k)| Typed { value: v.clone(), kind: (*k).to_string() }).collect(),
         org: x.company.clone(),
+        department: x.department.clone(),
         title: x.title.clone(),
         note,
         addresses: x.addresses.clone(),
-        // Kept as the start of the day where it was set, in UTC.
-        birthday: x
-            .birthday
-            .map(|t| {
-                let (y, m, d) = civil_from_days((t + 12 * 3600 - 1).div_euclid(86_400));
-                format!("{y:04}-{m:02}-{d:02}")
-            })
-            .unwrap_or_default(),
+        birthday: x.birthday.map(day).unwrap_or_default(),
         ..Default::default()
     };
     if !x.web.is_empty() {
         card.extra.push(format!("URL:{}", x.web.replace(['\r', '\n'], "")));
+    }
+    // The details of Outlook's contact form (issue #324).
+    card.set_name_parts(&x.middle, &x.prefix, &x.suffix);
+    card.set_nickname(&x.nickname);
+    card.set_role(&x.profession);
+    if let Some(t) = x.anniversary {
+        card.set_anniversary(&day(t));
     }
     let more =
         if rest.is_empty() { None } else { mailcraft_model::vcard::parse(&format!("BEGIN:VCARD\r\n{}\r\nEND:VCARD\r\n", rest.join("\r\n"))).pop() };

@@ -49,6 +49,23 @@ fn answering_in_the_message_moves_it_and_its_earlier_versions() {
     assert!(has(&mut s, "Sent", "Accepted: Grade review"));
 }
 
+/// Invited through a mailing list, the user isn't among the guests: the answer, and the copy in
+/// the calendar, still say who answered and what.
+#[test]
+fn an_invitation_to_a_list_is_answered_by_name() {
+    let mut s = sample_session("answered-list");
+    let uid = "list@studio.example";
+    let list = Attendee { email: "everyone@lists.example".into(), partstat: "NEEDS-ACTION".into(), rsvp: true, ..Default::default() };
+    deliver(&mut s, 1, ZOE, "REQUEST", &[CalEvent { attendees: vec![list], ..invitation(uid, "All hands", 0) }], NOW);
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    let mine = |e: &CalEvent| e.attendees.iter().find(|a| a.email == "riley@studio.example").map(|a| (a.partstat.clone(), a.rsvp));
+    assert_eq!(mine(&parts(&s, uid)[0].event), Some(("ACCEPTED".to_string(), false)));
+    let sent = s.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap();
+    let key = sent.messages.iter().find(|m| m.subject == "Accepted: All hands").map(|m| m.key.clone()).expect("the answer went");
+    let answer = s.message_calendar(&key).unwrap();
+    assert_eq!((answer.events[0].attendees.len(), mine(&answer.events[0])), (1, Some(("ACCEPTED".to_string(), false))));
+}
+
 /// Answered from the calendar (the event form): its invitations in the Inbox go too. With the
 /// option off, nothing moves.
 #[test]
@@ -137,7 +154,7 @@ fn guests_answers_when_asked_for() {
     let own = s.find_event(r["uid"].as_str().unwrap()).unwrap().1.event.clone();
     let reply = |stat: &str| CalEvent {
         organizer: Some(Attendee { email: "riley@studio.example".into(), ..Default::default() }),
-        attendees: vec![Attendee { email: ZOE.1.into(), name: ZOE.0.into(), partstat: stat.into(), rsvp: false }],
+        attendees: vec![Attendee { email: ZOE.1.into(), name: ZOE.0.into(), partstat: stat.into(), rsvp: false, ..Default::default() }],
         ..own.clone()
     };
     deliver(&mut s, 1, ZOE, "REPLY", &[reply("ACCEPTED")], NOW);
@@ -317,4 +334,69 @@ fn an_invitation_moves_once_the_server_has_the_answer() {
     let stored = DavSync { pushed_events: pushed, checked: NOW, ..Default::default() };
     s.apply(Event::DavSynced { account: "sample".into(), sync: Box::new(stored) });
     assert!(has(&mut s, "Trash", "REQUEST 1") && !has(&mut s, "INBOX", "REQUEST 1"));
+}
+
+/// Issue #385: Exchange gives an answer first, as its own, then sets the fields that differ, and
+/// may refuse one of those. The answer is on its copy all the same: the invitation goes, as the
+/// setting says. It stayed in the Inbox. A copy read back without the answer keeps it there.
+#[test]
+fn an_answer_the_server_has_moves_its_invitation_though_a_field_was_refused() {
+    let mut s = sample_session("answered-field-refused");
+    let master = weekly_series(&mut s);
+    let uid = master.uid.clone();
+    let update = CalEvent { sequence: 2, attendees: vec![me("NEEDS-ACTION")], ..master.clone() };
+    deliver(&mut s, 1, ANA, "REQUEST", &[update], NOW);
+    s.run("invite.respond", &json!({"answer": "tentative"})).unwrap();
+    let synced = |s: &mut Session, answer: &str| {
+        let read: Vec<StoredEvent> = parts(s, &uid)
+            .into_iter()
+            .map(|e| {
+                let mut e = e.clone();
+                e.dirty = false;
+                e.event.attendees = vec![me(answer)];
+                e
+            })
+            .collect();
+        let calendars = Some(s.pim["sample"].calendars.clone());
+        let synced_calendars = read.iter().map(|e| e.calendar.clone()).take(1).collect();
+        let sync = DavSync { refused: vec![uid.clone()], events: read, calendars, synced_calendars, checked: NOW, ..Default::default() };
+        s.apply(Event::DavSynced { account: "sample".into(), sync: Box::new(sync) });
+    };
+    // Read back without it (the answer not given): it stays, to be answered again.
+    synced(&mut s, "ACCEPTED");
+    assert!(has(&mut s, "INBOX", "REQUEST 1"));
+    // Answered again; read back with it: it goes.
+    s.run("invite.respond", &json!({"answer": "tentative"})).unwrap();
+    synced(&mut s, "TENTATIVE");
+    assert!(has(&mut s, "Trash", "REQUEST 1") && !has(&mut s, "INBOX", "REQUEST 1"));
+}
+
+/// Issue #385, still a minute late in 0.45: Exchange's answer is told as soon as it's sent, in a
+/// sync that read nothing yet (what was sent alone): the invitation goes then, as in Outlook. It
+/// waited for the whole pass of the calendars.
+#[test]
+fn an_answer_told_as_sent_moves_its_invitation_at_once() {
+    let mut s = sample_session("answered-told-as-sent");
+    let master = weekly_series(&mut s);
+    let uid = master.uid.clone();
+    let update = CalEvent { sequence: 2, attendees: vec![me("NEEDS-ACTION")], ..master.clone() };
+    deliver(&mut s, 1, ANA, "REQUEST", &[update], NOW);
+    s.run("invite.respond", &json!({"answer": "accept"})).unwrap();
+    assert!(has(&mut s, "INBOX", "REQUEST 1"), "not sent yet");
+    let pushed_events: Vec<StoredEvent> =
+        parts(&s, &uid).into_iter().map(|e| StoredEvent { dirty: false, etag: "\"2\"".into(), ..e.clone() }).collect();
+    let before: Vec<(Option<i64>, String)> = parts(&s, &uid).iter().map(|e| (e.event.recurrence_id, e.calendar.clone())).collect();
+    let sent = DavSync {
+        sent_only: true,
+        pushed_events,
+        caldav_home: Some("ews".into()),
+        carddav_home: Some("ews".into()),
+        checked: NOW,
+        ..Default::default()
+    };
+    s.apply(Event::DavSynced { account: "sample".into(), sync: Box::new(sent) });
+    assert!(has(&mut s, "Trash", "REQUEST 1") && !has(&mut s, "INBOX", "REQUEST 1"));
+    let after: Vec<(Option<i64>, String)> = parts(&s, &uid).iter().map(|e| (e.event.recurrence_id, e.calendar.clone())).collect();
+    assert_eq!(after, before, "the calendar as it was: nothing read in it");
+    assert!(parts(&s, &uid).iter().all(|e| !e.dirty), "stored");
 }

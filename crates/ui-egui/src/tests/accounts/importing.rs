@@ -188,7 +188,7 @@ pub(crate) fn tour(a: &mut MailApp, ctx: &egui::Context) {
 }
 
 /// The import from its first progress: a percentage at once (not "Opening…"), the time left once
-/// there's a rate to go by, in the status bar and the account's status; its details on a click;
+/// there's a rate to go by, in the Activity panel and the account's status; its details on a click;
 /// a line under the account in the folder pane instead of "Loading folders…".
 #[test]
 fn an_import_is_shown_from_its_first_second() {
@@ -196,6 +196,10 @@ fn an_import_is_shown_from_its_first_second() {
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
     let id = import(&mut a);
+    a.ui.activity.open = true;
+    for _ in 0..3 {
+        drawn(&ctx, &mut a);
+    }
     let texts = drawn(&ctx, &mut a);
     assert!(has(&texts, "Importing Archive.pst…") && has(&texts, "Counting items…"), "{texts:?}");
     assert!(!has(&texts, "Loading folders") && !has(&texts, "Opening"), "{texts:?}");
@@ -220,8 +224,12 @@ fn an_import_is_shown_from_its_first_second() {
     assert!(!has(&texts, "Importing … 30%"), "{texts:?}");
     going(&mut a, &id, progress(ImportPhase::Importing, 30, 100, 50_000));
 
-    // A click on the line under the account: its details, beside the status bar.
+    // A click on the line under the account: its details, in the Activity panel (laid out as
+    // they come, a frame or two).
     a.act(Action::ImportDetails(id.clone()));
+    for _ in 0..2 {
+        drawn(&ctx, &mut a);
+    }
     let texts = drawn(&ctx, &mut a);
     for line in ["Messages: 30 of 100", "Data: 29 KB of 98 KB", "Folder: INBOX (2 of 4)", "Not brought in so far: 2", "Stop importing…"] {
         assert!(has(&texts, line), "{line}: {texts:?}");
@@ -580,4 +588,41 @@ fn measure_import_outline() {
     }
     let each = started.elapsed().as_secs_f64() * 1000.0 / 50.0;
     println!("MEASURE import outline, 3000 planned, 2990 in: {each:.3} ms a frame; drawn {} texts, {:016x}", drawn.len(), h.finish());
+}
+
+/// Services whose Save as dialog hands over one path.
+struct SavesAs(std::path::PathBuf);
+
+impl crate::Services for SavesAs {
+    stub_services!(clock, pick_files, open_path);
+    fn save_path(&mut self, _: &str) -> Option<std::path::PathBuf> {
+        Some(self.0.clone())
+    }
+}
+
+/// Issue #360: File › Open & Export's New data file makes an empty data file where it's saved, a
+/// name given without its ending taking `.mailcraft`: a mailbox of its own on this computer, in
+/// the folder pane at once, the File page closed.
+#[test]
+fn a_new_data_file_is_made_where_its_saved() {
+    let dir = scratch("new-data-file-window");
+    let store = scratch_store(Store::open_packed(dir.join("app"), dir.join("MailCraft Files")).unwrap());
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let s = Session::open(Some(store), Clock::new(NOW, 0));
+    let mut a = MailApp::new(s, Box::new(NullBackend), Box::new(SavesAs(dir.join("Kept mail"))));
+    let ctx = egui::Context::default();
+    a.act(Action::Backstage(crate::backstage::Page::Open));
+    let texts = drawn(&ctx, &mut a);
+    assert!(has(&texts, "Make a data file") && has(&texts, "New data file…"), "{texts:?}");
+    a.act(Action::NewDataFile);
+    assert!(dir.join("Kept mail.mailcraft").is_file(), "made where it was saved, its ending added: {:?}", a.session.notices);
+    assert!(a.ui.backstage.is_none(), "the File page closes");
+    assert!(a.session.accounts.iter().any(|x| x.config.name == "Kept mail" && x.is_data_file()));
+    assert!(has(&drawn(&ctx, &mut a), "Kept mail"), "in the folder pane");
+
+    // Where mail isn't kept in data files (the sample mailbox's cache), it isn't offered.
+    let (mut a, _) = app("new-data-file-no-files");
+    a.act(Action::Backstage(crate::backstage::Page::Open));
+    let texts = drawn(&ctx, &mut a);
+    assert!(has(&texts, "Open data file…") && !has(&texts, "New data file…"), "{texts:?}");
 }

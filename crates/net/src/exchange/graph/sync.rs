@@ -14,7 +14,11 @@ pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, fol
 /// [`sync_folder`] for a worker that started when its account had been removed `seen` times: a
 /// removal since, while the sync talks to the server, has it write nothing of the account again.
 pub fn sync_folder_as(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions, seen: u64) -> Result<SyncReport> {
-    window::sync_folder_as(c, st, store, account, folder, opts, seen)
+    // A shared mailbox's folder: read in that mailbox.
+    match st.mailbox(folder).map(str::to_string) {
+        Ok(id) => c.in_folder(&id, || window::sync_folder_as(c, st, store, account, folder, opts, seen)),
+        Err(_) => window::sync_folder_as(c, st, store, account, folder, opts, seen),
+    }
 }
 
 impl Window for Client {
@@ -30,10 +34,17 @@ impl Window for Client {
         self.still_in(id, ids)
     }
 
-    /// Graph says whether it's read, flagged (and done) or a draft; it has no answered flag or
-    /// categories here, which stay as they are.
+    /// Graph says whether it's read, flagged (and done) or a draft, and a flag's day and reminder;
+    /// it has no answered flag or categories here, which stay as they are.
     fn merged(&self, kept: &Flags, server: &Flags) -> Flags {
-        let mut next = Flags { seen: server.seen, flagged: server.flagged, draft: server.draft, ..kept.clone() };
+        let mut next = Flags {
+            seen: server.seen,
+            flagged: server.flagged,
+            draft: server.draft,
+            follow_up_due: server.follow_up_due,
+            reminder: server.reminder,
+            ..kept.clone()
+        };
         next.set_keyword(mailcraft_model::FOLLOW_UP_COMPLETE, server.follow_up_complete());
         next
     }

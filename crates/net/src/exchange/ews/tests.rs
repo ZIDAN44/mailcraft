@@ -226,3 +226,64 @@ fn sign_in_schemes_by_their_whole_name_in_any_case() {
         assert_eq!(scheme_token(value, scheme), None, "{value:?}");
     }
 }
+
+/// Issue #372: a refused NTLM answer is logged with the machine that sent the challenge and the
+/// one that refused it (Exchange's `X-FEServer`), so a proxy splitting the two shows; what a
+/// server sends there is kept short and on one line.
+#[test]
+fn a_refused_ntlm_answer_says_which_servers_took_part() {
+    let from = |headers: &[(&str, &str)]| http::Response {
+        status: 401,
+        headers: headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+        body: Vec::new(),
+    };
+    let split = refusal_note(&from(&[("x-feserver", "EX01"), ("Server", "envoy")]), &from(&[("X-FEServer", "EX02")]), true);
+    assert!(split.contains("from EX01 was refused by EX02 (another)"), "{split}");
+    assert!(split.contains("the mailbox named"), "{split}");
+    let same = refusal_note(&from(&[("X-FEServer", "EX01")]), &from(&[("X-FEServer", "EX01")]), false);
+    assert!(same.contains("by EX01 (the same)") && same.contains("not named"), "{same}");
+    let proxy = refusal_note(&from(&[("Server", "envoy")]), &from(&[]), false);
+    assert!(proxy.contains("from envoy was refused by a server that doesn't say"), "{proxy}");
+    let odd = refusal_note(&from(&[("X-FEServer", &format!("EX\n01{}", "x".repeat(200)))]), &from(&[]), false);
+    assert!(!odd.contains('\n') && odd.len() < 220, "{odd}");
+    // Only two machines that name themselves, and differently, split a sign-in: a proxy's own
+    // name (`Server`) says nothing of which machine answered.
+    let split = split_sign_in(&from(&[("X-FEServer", "EX01")]), &from(&[("x-feserver", "EX02")]));
+    assert!(split.is_some_and(|m| m.contains("from EX01") && m.contains("to EX02")));
+    assert!(split_sign_in(&from(&[("X-FEServer", "EX01")]), &from(&[("X-FEServer", "ex01")])).is_none());
+    assert!(split_sign_in(&from(&[("Server", "envoy")]), &from(&[("X-FEServer", "EX02")])).is_none());
+    assert!(split_sign_in(&from(&[("X-FEServer", " ")]), &from(&[("X-FEServer", "EX02")])).is_none());
+}
+
+/// Issue #145: the mailbox server's cookie a load balancer sets is taken as it can go back in a
+/// header: among other cookies, in any case; not one with a line break, a separator or no value,
+/// nor a huge one.
+#[test]
+fn the_backend_cookie_is_taken_safely() {
+    let set = |values: &[&str]| -> Vec<(String, String)> { values.iter().map(|v| ("Set-Cookie".to_string(), v.to_string())).collect() };
+    let got = |values: &[&str]| watch::backend_cookie(&set(values));
+    assert_eq!(got(&["ClientId=AB12; path=/", "X-BackEndOverrideCookie=MBX7~1942398215; path=/EWS; secure"]).as_deref(), Some("MBX7~1942398215"));
+    assert_eq!(got(&["x-backendoverridecookie=mbx2~9"]).as_deref(), Some("mbx2~9"));
+    assert_eq!(watch::backend_cookie(&[("set-cookie".into(), "X-BackEndOverrideCookie=A".into())]).as_deref(), Some("A"));
+    for bad in ["X-BackEndOverrideCookie=", "X-BackEndOverrideCookie=a b", "X-BackEndOverrideCookie=a\r\nX-Evil: 1", "X-BackEndOverrideCookie=a\"b"] {
+        assert_eq!(got(&[bad]), None, "{bad:?}");
+    }
+    assert_eq!(got(&[&format!("X-BackEndOverrideCookie={}", "x".repeat(5000))]), None);
+    assert_eq!(watch::backend_cookie(&[("Set-Cookie2".into(), "X-BackEndOverrideCookie=A".into())]), None);
+}
+
+/// Issue #424: a meeting's mail is marked in the list by the kind of item Exchange keeps it as.
+#[test]
+fn a_meetings_item_says_what_it_is() {
+    use mailcraft_model::Meeting;
+    for (kind, meeting) in [
+        ("MeetingRequest", Meeting::Request),
+        ("MeetingCancellation", Meeting::Cancel),
+        ("MeetingResponse", Meeting::Reply),
+        ("Message", Meeting::None),
+    ] {
+        let doc = parse(&format!("<m:Items><t:{kind}><t:ItemId Id=\"A1\"/><t:Subject>Review</t:Subject></t:{kind}></m:Items>"));
+        let it = doc.find(kind).unwrap();
+        assert_eq!(item_summary(it, MessageKey::default()).meeting, meeting, "{kind}");
+    }
+}

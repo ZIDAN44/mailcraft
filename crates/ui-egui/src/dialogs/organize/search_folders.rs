@@ -66,6 +66,16 @@ impl SearchFolderForm {
         SearchFolderForm { original: Some(f.name.clone()), preset, name: f.name.clone(), query: f.query.clone(), ..Default::default() }
     }
 
+    /// A new one for the search on now (the Search tab's Save as Search Folder, as Evolution's
+    /// Create Search Folder from Search, #398): named for what it searches for, or a preset's
+    /// kind when it's that one's search.
+    pub fn from_search(query: &str) -> SearchFolderForm {
+        let query = query.trim();
+        let preset = SEARCH_PRESETS.iter().map(|p| p.1).find(|k| matches!(k, PresetKind::Fixed(q) if *q == query)).unwrap_or(PresetKind::Custom);
+        let name = if preset == PresetKind::Custom { query.to_string() } else { tl!(preset.label()).to_string() };
+        SearchFolderForm { preset, name, query: query.to_string(), ..Default::default() }
+    }
+
     /// Another kind picked: its name follows, unless one was typed.
     pub fn apply_preset(&mut self, before: PresetKind) {
         if self.name.trim().is_empty() || self.name == tl!(before.label()) {

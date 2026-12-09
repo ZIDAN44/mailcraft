@@ -78,7 +78,7 @@ fn a_renewed_certificate_keeps_the_old_one_for_reading() {
         let old_again = take(&creds, &a, &old, NOW).unwrap();
         assert!(old_again.for_reading && old_again.chain.first() == Some(&new_cert));
 
-        let mut rng = rand_core::OsRng;
+        let mut rng = rand_core::UnwrapErr(getrandom::SysRng);
         let body = b"Content-Type: text/plain\r\n\r\nSent before the renewal.\r\n";
         let to_old = smime::encrypt(body, std::slice::from_ref(&old_cert), smime::Cipher::Aes256Gcm, &mut rng).unwrap();
         let to_new = smime::encrypt(body, std::slice::from_ref(&new_cert), smime::Cipher::Aes256Cbc, &mut rng).unwrap();
@@ -265,7 +265,7 @@ MIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\nThe plan.\r\n";
 
     // Decrypting: mail to the older one forgets its PIN, mail to the one in use that one's.
     keep_older(&creds, &account, &card, None).unwrap();
-    let mut rng = rand_core::OsRng;
+    let mut rng = rand_core::UnwrapErr(getrandom::SysRng);
     let body = b"Content-Type: text/plain\r\n\r\nFor the card.\r\n";
     let to_riley = smime::encrypt(body, std::slice::from_ref(&riley.chain[0]), smime::Cipher::Aes256Gcm, &mut rng).unwrap();
     assert_eq!(decrypt(&creds, &account, &to_riley), Err(KeyError::WrongKeptPin));

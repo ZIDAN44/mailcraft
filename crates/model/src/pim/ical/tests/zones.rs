@@ -139,6 +139,9 @@ fn zones_round_trip() {
     assert!(out.contains("EXDATE;TZID=America/New_York:20260706T090000\r\n"), "{out}");
     assert_eq!(out.matches("BEGIN:VTIMEZONE").count(), 1, "{out}");
     assert!(out.contains("TZID:America/New_York\r\n") && out.contains("BEGIN:DAYLIGHT") && out.contains("TZOFFSETTO:-0400"), "{out}");
+    // Each change of the clocks from its first day in 1970: the second Sunday of March, the first
+    // of November.
+    assert!(out.contains("DTSTART:19700308T020000\r\n") && out.contains("DTSTART:19701101T020000\r\n"), "{out}");
     let back = parse(&out, 0).events;
     assert_eq!((back[0].start, back[0].end, back[0].tzid.as_str()), (e[0].start, e[0].end, "America/New_York"));
     let window = (at(2026, 6, 1, 0, 0), at(2026, 8, 1, 0, 0));

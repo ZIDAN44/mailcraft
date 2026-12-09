@@ -28,6 +28,40 @@ pub enum Icon {
     Moon,
     Close,
     ChevronDown,
+    ChevronUp,
+    /// The calendar's views: a day, five days, a week, a month, the schedule (each told apart; one
+    /// glyph stood for all five).
+    ViewDay,
+    ViewWorkWeek,
+    ViewWeek,
+    ViewMonth,
+    ViewSchedule,
+    /// A list (People's list view; it had a phone).
+    ViewList,
+    /// A password shown (an eye), and hidden (the eye struck through): its field's toggle.
+    Eye,
+    EyeOff,
+    /// High importance (an exclamation mark) and low (an arrow down): a task's or a message's
+    /// priority (a star and a "!" glyph stood for it).
+    Priority,
+    LowPriority,
+    /// Each for one thing (a clock, a person, a pencil and a star each stood for several): a
+    /// reminder's bell; a meeting's length (an hourglass); Show as (a time block, part taken);
+    /// changing something (a pencil on a line; the Drafts folder keeps the pencil alone); saving
+    /// (a disk); a signature (a pen's line on a rule); a person added; a download (an arrow down
+    /// onto a line: an update fetched, which had the Send / Receive arrows).
+    Bell,
+    Timer,
+    Availability,
+    Edit,
+    Save,
+    Signature,
+    /// My templates (issue #327): a page, and a piece of it to put in again.
+    Template,
+    PersonAdd,
+    Download,
+    /// Work going on in the background (the Activity button): a pulse, as a heart monitor's line.
+    Activity,
     ChevronRight,
     ChevronLeft,
     Star,
@@ -70,6 +104,8 @@ pub enum Icon {
     Task,
     /// Two chevrons running ahead (Quick Steps: several things in one go).
     Steps,
+    /// Three lines, and an arrow leading off from them (Rules: mail sorted as it comes).
+    Rules,
     /// A padlock (encrypted mail).
     Lock,
     /// A rosette with a tick (signed mail).
@@ -90,16 +126,21 @@ pub enum Icon {
     Source,
     /// Two rows of squares (the classic ribbon's big buttons).
     Ribbon,
+    /// A plus in a small square, as a tree's (a group opened into its people, issue #321).
+    Expand,
 }
 
 struct Pen<'a> {
     p: &'a Painter,
     r: Rect,
     s: Stroke,
+    /// Drawn mirrored, its right at the left.
+    flip: bool,
 }
 
 impl Pen<'_> {
     fn pt(&self, x: f32, y: f32) -> Pos2 {
+        let x = if self.flip { 16.0 - x } else { x };
         pos2(self.r.min.x + x / 16.0 * self.r.width(), self.r.min.y + y / 16.0 * self.r.height())
     }
     fn line(&self, pts: &[(f32, f32)]) {
@@ -135,10 +176,19 @@ impl Pen<'_> {
     }
 }
 
+/// Whether `icon` is an arrow along the way the text goes (back, as Undo's is; a reply; forward):
+/// drawn mirrored in a right-to-left interface (Arabic, Hebrew), where back is to the right, as
+/// those systems' own are. A chevron for Previous or Next is picked by its caller
+/// (`bidi::earlier`, `bidi::later`): the same glyphs show what opens and closes.
+fn along_the_text(icon: Icon) -> bool {
+    matches!(icon, Icon::Back | Icon::Reply | Icon::ReplyAll | Icon::Forward)
+}
+
 /// Paint `icon` into `rect` (square works best) in `color`.
 pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
     let w = (rect.width() / 16.0 * 1.35).clamp(1.0, 2.6);
-    let pen = Pen { p, r: rect, s: Stroke::new(w, color) };
+    let flip = along_the_text(icon) && crate::i18n::current().rtl();
+    let pen = Pen { p, r: rect, s: Stroke::new(w, color), flip };
     use std::f32::consts::PI;
     match icon {
         Icon::NewMail => {
@@ -255,6 +305,7 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.line(&[(12.5, 3.5), (3.5, 12.5)]);
         }
         Icon::ChevronDown => pen.line(&[(4.0, 6.0), (8.0, 10.0), (12.0, 6.0)]),
+        Icon::ChevronUp => pen.line(&[(4.0, 10.0), (8.0, 6.0), (12.0, 10.0)]),
         Icon::ChevronRight => pen.line(&[(6.0, 4.0), (10.0, 8.0), (6.0, 12.0)]),
         Icon::ChevronLeft => pen.line(&[(10.0, 4.0), (6.0, 8.0), (10.0, 12.0)]),
         Icon::Star => {
@@ -279,6 +330,113 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::Plus => {
             pen.line(&[(8.0, 2.5), (8.0, 13.5)]);
             pen.line(&[(2.5, 8.0), (13.5, 8.0)]);
+        }
+        Icon::Expand => {
+            pen.rect(2.0, 2.0, 14.0, 14.0);
+            pen.line(&[(8.0, 5.0), (8.0, 11.0)]);
+            pen.line(&[(5.0, 8.0), (11.0, 8.0)]);
+        }
+        Icon::ViewDay => {
+            pen.rect(1.5, 2.5, 14.5, 13.5);
+            pen.line(&[(1.5, 5.5), (14.5, 5.5)]);
+            pen.rect(4.5, 7.5, 11.5, 11.0);
+        }
+        Icon::ViewWorkWeek | Icon::ViewWeek => {
+            pen.rect(1.5, 2.5, 14.5, 13.5);
+            pen.line(&[(1.5, 5.5), (14.5, 5.5)]);
+            let n = if icon == Icon::ViewWeek { 7 } else { 5 };
+            for i in 1..n {
+                let x = 1.5 + 13.0 * i as f32 / n as f32;
+                pen.line(&[(x, 5.5), (x, 13.5)]);
+            }
+        }
+        Icon::ViewMonth => {
+            pen.rect(1.5, 2.5, 14.5, 13.5);
+            for y in [5.5, 8.2, 10.9] {
+                pen.line(&[(1.5, y), (14.5, y)]);
+            }
+            for x in [4.75, 8.0, 11.25] {
+                pen.line(&[(x, 5.5), (x, 13.5)]);
+            }
+        }
+        Icon::ViewSchedule => {
+            pen.rect(1.5, 2.5, 14.5, 13.5);
+            pen.line(&[(4.0, 6.0), (10.0, 6.0)]);
+            pen.line(&[(6.0, 9.0), (13.0, 9.0)]);
+            pen.line(&[(3.5, 12.0), (8.0, 12.0)]);
+        }
+        Icon::Bell => {
+            pen.arc(8.0, 7.0, 4.5, PI, 2.0 * PI);
+            pen.line(&[(3.5, 7.0), (3.5, 10.5), (2.5, 11.5), (13.5, 11.5), (12.5, 10.5), (12.5, 7.0)]);
+            pen.dot(8.0, 13.6, 1.3);
+        }
+        Icon::Timer => {
+            pen.line(&[(4.0, 2.5), (12.0, 2.5)]);
+            pen.line(&[(4.0, 13.5), (12.0, 13.5)]);
+            pen.closed(&[(5.0, 2.5), (11.0, 2.5), (8.6, 8.0), (11.0, 13.5), (5.0, 13.5), (7.4, 8.0)]);
+        }
+        Icon::Availability => {
+            pen.rect(2.5, 3.5, 13.5, 12.5);
+            pen.filled(&[(2.5, 3.5), (6.5, 3.5), (6.5, 12.5), (2.5, 12.5)], pen.s.color);
+        }
+        Icon::Edit => {
+            pen.closed(&[(10.5, 1.5), (13.0, 4.0), (6.5, 10.5), (3.5, 11.0), (4.0, 8.0)]);
+            pen.line(&[(2.0, 14.0), (14.0, 14.0)]);
+        }
+        Icon::Save => {
+            pen.closed(&[(2.5, 2.5), (11.0, 2.5), (13.5, 5.0), (13.5, 13.5), (2.5, 13.5)]);
+            pen.line(&[(5.0, 2.5), (5.0, 6.0), (10.0, 6.0), (10.0, 2.5)]);
+            pen.rect(4.5, 9.0, 11.5, 13.5);
+        }
+        Icon::Signature => {
+            pen.line(&[(2.0, 11.0), (4.0, 5.5), (6.0, 10.5), (8.0, 6.5), (10.0, 10.5), (14.0, 8.5)]);
+            pen.line(&[(2.0, 13.5), (14.0, 13.5)]);
+        }
+        Icon::Template => {
+            pen.line(&[(10.5, 7.0), (10.5, 1.5), (2.5, 1.5), (2.5, 12.0), (5.5, 12.0)]);
+            pen.line(&[(4.5, 4.5), (8.5, 4.5)]);
+            pen.rect(5.5, 7.0, 14.0, 14.5);
+            pen.line(&[(7.5, 9.5), (12.0, 9.5)]);
+            pen.line(&[(7.5, 12.0), (10.5, 12.0)]);
+        }
+        Icon::PersonAdd => {
+            pen.circle(6.5, 5.0, 2.8);
+            pen.arc(6.5, 15.0, 5.5, PI, 2.0 * PI);
+            pen.line(&[(12.5, 6.0), (12.5, 11.0)]);
+            pen.line(&[(10.0, 8.5), (15.0, 8.5)]);
+        }
+        Icon::Activity => {
+            pen.line(&[(1.5, 8.5), (4.5, 8.5), (6.5, 3.5), (9.5, 13.0), (11.5, 8.5), (14.5, 8.5)]);
+        }
+        Icon::Download => {
+            pen.line(&[(8.0, 1.5), (8.0, 10.5)]);
+            pen.line(&[(4.5, 7.0), (8.0, 10.5), (11.5, 7.0)]);
+            pen.line(&[(2.5, 14.0), (13.5, 14.0)]);
+        }
+        Icon::Priority => {
+            pen.line(&[(8.0, 2.5), (8.0, 10.0)]);
+            pen.dot(8.0, 13.2, 1.3);
+        }
+        Icon::LowPriority => {
+            pen.line(&[(8.0, 2.5), (8.0, 13.0)]);
+            pen.line(&[(4.5, 9.5), (8.0, 13.0), (11.5, 9.5)]);
+        }
+        Icon::Eye | Icon::EyeOff => {
+            // Two lids meeting at the corners (1.5, 8) and (14.5, 8), 4.5 above and below the
+            // middle, round a pupil.
+            let (r, a) = (6.94, 0.359);
+            pen.arc(8.0, 10.44, r, PI + a, 2.0 * PI - a);
+            pen.arc(8.0, 5.56, r, a, PI - a);
+            pen.circle(8.0, 8.0, 2.2);
+            if icon == Icon::EyeOff {
+                pen.line(&[(2.5, 13.5), (13.5, 2.5)]);
+            }
+        }
+        Icon::ViewList => {
+            for y in [4.0, 8.0, 12.0] {
+                pen.dot(2.5, y, 1.0);
+                pen.line(&[(5.5, y), (14.5, y)]);
+            }
         }
         Icon::Layout => {
             pen.rect(1.5, 2.5, 14.5, 13.5);
@@ -436,6 +594,13 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.line(&[(3.0, 4.0), (7.0, 8.0), (3.0, 12.0)]);
             pen.line(&[(8.5, 4.0), (12.5, 8.0), (8.5, 12.0)]);
         }
+        Icon::Rules => {
+            for y in [3.5, 8.0, 12.5] {
+                pen.line(&[(1.5, y), (6.5, y)]);
+            }
+            pen.line(&[(8.5, 8.0), (14.5, 8.0)]);
+            pen.line(&[(11.5, 5.0), (14.5, 8.0), (11.5, 11.0)]);
+        }
         Icon::PopIn => {
             pen.line(&[(7.0, 2.5), (2.5, 2.5), (2.5, 13.5), (13.5, 13.5), (13.5, 9.0)]);
             pen.line(&[(7.5, 8.5), (13.5, 2.5)]);
@@ -515,4 +680,89 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
 /// An icon-sized rect centred in `rect`.
 pub fn centered(rect: Rect, size: f32) -> Rect {
     Rect::from_center_size(rect.center(), Vec2::splat(size))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Icon, paint};
+
+    /// Back (Undo's too), Reply, Reply all and Forward point the other way in a right-to-left
+    /// interface (Arabic, Hebrew), where back is to the right; they pointed the English way there.
+    /// Other glyphs, chevrons too, are drawn as they are.
+    #[test]
+    fn arrows_along_the_text_point_its_way() {
+        fn drawn(icon: Icon, lang: &str) -> Vec<egui::Pos2> {
+            crate::i18n::set_current(crate::i18n::Lang::from_code(lang).unwrap_or(crate::i18n::Lang::EN));
+            let ctx = egui::Context::default();
+            let square = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(16.0, 16.0));
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| paint(ui.painter(), square, icon, egui::Color32::WHITE));
+            out.textures_delta.clear();
+            let mut points = Vec::new();
+            for s in &out.shapes {
+                match &s.shape {
+                    egui::Shape::Path(p) => points.extend(p.points.iter().copied()),
+                    egui::Shape::Circle(c) => points.push(c.center),
+                    _ => {}
+                }
+            }
+            points
+        }
+        for icon in [Icon::Back, Icon::Reply, Icon::ReplyAll, Icon::Forward, Icon::Search, Icon::Send, Icon::ChevronLeft] {
+            let (ltr, rtl) = (drawn(icon, "en"), drawn(icon, "he"));
+            let mirrored = matches!(icon, Icon::Back | Icon::Reply | Icon::ReplyAll | Icon::Forward);
+            assert!(!ltr.is_empty() && ltr.len() == rtl.len(), "{icon:?}");
+            for (a, b) in ltr.iter().zip(&rtl) {
+                let x = if mirrored { 16.0 - a.x } else { a.x };
+                assert!((b.x - x).abs() < 0.01 && (b.y - a.y).abs() < 0.01, "{icon:?}: {a:?} drawn at {b:?} right to left");
+            }
+        }
+        crate::i18n::set_current(crate::i18n::Lang::EN);
+    }
+
+    /// Audit S8: each glyph stands for one thing. These are the meanings the audit found sharing
+    /// a glyph with others (a clock for a reminder, a meeting's length and Show as; a pencil for
+    /// Save draft, Signature and Edit; a person for Bcc and Add to contacts; a star for About and
+    /// Priority; one grid for every calendar view; a bulleted list for Sort by beside List): none of them may go back to that glyph.
+    #[test]
+    fn a_glyph_stands_for_one_thing() {
+        const NOT: [(&str, &[&str]); 8] = [
+            ("Clock", &["Reminder", "Show as", "Meeting length"]),
+            ("Drafts", &["Save draft", "Signature", "Edit", "Open"]),
+            ("Person", &["Bcc", "Add to contacts", "New contact"]),
+            ("Star", &["About", "Priority"]),
+            ("Layout", &["Day", "Work week", "Week", "Month", "Schedule", "Cards"]),
+            ("Phone", &["List"]),
+            ("Sync", &["Download"]),
+            ("ListBullet", &["Sort by", "Arrange by"]),
+        ];
+        fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let p = e.path();
+                let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+                if p.is_dir() && name != "tests" {
+                    walk(&p, out);
+                } else if name.ends_with(".rs") && name != "tests.rs" && name != "icons.rs" {
+                    out.push(p);
+                }
+            }
+        }
+        let mut files = Vec::new();
+        walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+        assert!(files.len() > 100, "the window's code found: {}", files.len());
+        // `Icon::Clock` itself, not `Icon::ClockSomething`.
+        let uses =
+            |line: &str, icon: &str| line.split(&format!("Icon::{icon}")).skip(1).any(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric()));
+        let mut shared = Vec::new();
+        for f in files {
+            let text = std::fs::read_to_string(&f).unwrap_or_default();
+            for (i, line) in text.lines().enumerate() {
+                for (icon, meanings) in NOT {
+                    if uses(line, icon) && meanings.iter().any(|m| line.contains(&format!("\"{m}\""))) {
+                        shared.push(format!("{}:{}: {}", f.display(), i + 1, line.trim()));
+                    }
+                }
+            }
+        }
+        assert!(shared.is_empty(), "a glyph standing for something it doesn't show:\n{}", shared.join("\n"));
+    }
 }

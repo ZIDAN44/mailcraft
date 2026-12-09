@@ -163,7 +163,11 @@ pub(crate) fn keep_draft(
     }
     // Its source written first, then the list; the sources of those it replaces go after that.
     let list = stored::load(store, account)?;
-    let kept = stored::add(store, account, &list, folder, replaces.clone(), &raw, source)?;
+    // A newer version of a draft kept here that replaces no copy (saved again before Drafts was
+    // listed, the same draft by its Message-ID) replaces the copy that one was to (found with
+    // #327: saved twice offline, the copy on the server before stayed beside the new one).
+    let inherited = replaces.clone().or_else(|| list.iter().filter(|k| draft.same(&k.draft())).find_map(|k| k.replaces.clone()));
+    let kept = stored::add(store, account, &list, folder, inherited.clone(), &raw, source)?;
     let (gone, mut list): (Vec<Kept>, Vec<Kept>) = list.into_iter().partition(|k| draft.same(&k.draft()));
     let new = kept.id;
     list.push(kept);
@@ -173,7 +177,7 @@ pub(crate) fn keep_draft(
     }
     stored::remove_sources(store, account, &gone);
     if newest && let Ok(mut o) = order.lock() {
-        o.kept_newest(account, id, replaces);
+        o.kept_newest(account, id, inherited);
     }
     Ok(())
 }
@@ -267,7 +271,7 @@ impl Pool {
         }
         // Said where it went, after the saves' ends ("Saved in Drafts" alone would be wrong).
         if kept_here {
-            self.sink.emit(Event::Notice { account: account.to_string(), message: KEPT_HERE.into() });
+            self.sink.emit(Event::DraftNotice { account: account.to_string(), message: KEPT_HERE.into() });
         }
     }
 
@@ -363,7 +367,7 @@ impl Worker {
             self.sink.emit(Event::DraftSaved { account: self.id(), message_id, error });
             if kept {
                 self.kept.waiting.insert(hash);
-                self.notice(KEPT_HERE);
+                self.draft_notice(KEPT_HERE);
             }
             return;
         }
@@ -420,7 +424,7 @@ impl Worker {
                 self.sink.emit(Event::DraftSaved { account: self.id(), message_id, error });
                 // Said after the save's end, so it's the last word on it.
                 if kept {
-                    self.notice(format!(
+                    self.draft_notice(format!(
                         "the draft couldn't be saved to the server ({e}); it's kept on this computer and saved there when the account connects"
                     ));
                 }
@@ -444,6 +448,12 @@ impl Worker {
         }
     }
 
+    /// Where a draft whose save it just said done went, kept on this computer: said after the
+    /// save's end, as its own event (the session says it, unless it saved that draft on its own).
+    fn draft_notice(&self, message: impl Into<String>) {
+        self.sink.emit(Event::DraftNotice { account: self.id(), message: message.into() });
+    }
+
     /// A save the pool said done as it stopped this worker, keeping it on this computer: its own.
     fn left_to_pool(&self) {
         log::info!("{}: a draft the pool kept as it stopped this connection is left to it", self.acc.id);
@@ -462,7 +472,7 @@ impl Worker {
         self.sink.emit(Event::DraftSaved { account: self.id(), message_id: message_id.clone(), error });
         if kept {
             self.kept.aside.push(&self.acc.id, hash, &message_id);
-            self.notice(KEPT_MEANWHILE);
+            self.draft_notice(KEPT_MEANWHILE);
         }
     }
 
@@ -603,7 +613,7 @@ impl Worker {
             self.sink.emit(Event::DraftSaved { account: self.id(), message_id, error });
         }
         if kept_here {
-            self.notice(KEPT_HERE);
+            self.draft_notice(KEPT_HERE);
         }
     }
 

@@ -114,7 +114,7 @@
 	Junk Email	דואר זבל
 	Language	שפה
 	Dates	תאריכים
-	In the message list, the reading pane and the header of a reply	ברשימת ההודעות, בחלונית הקריאה ובכותרת של תשובה
+	In the message list, the reading pane, the header of a reply, and the event and task forms	ברשימת ההודעות, בחלונית הקריאה, בכותרת של תשובה ובטפסי האירוע והמשימה
 	Time	שעה
 	24-hour	24 שעות
 	12-hour	12 שעות
@@ -133,7 +133,6 @@
 	Mail from {sender}	דואר מ-{sender}
 	MailCraft	MailCraft
 	MailCraft {version} · an ArtCraft app · MIT OR Apache-2.0	MailCraft {version} · אפליקציה של ArtCraft · MIT OR Apache-2.0
-	Mailing list: unsubscribe at {address}	רשימת תפוצה: לביטול המינוי {address}
 	Mar	מרץ
 	Mark all as read	סמן הכול כנקרא
 	Mark as read	סמן כנקרא
@@ -165,7 +164,6 @@
 	Copy {n} messages	העתק {n} הודעות
 	Move “{folder}” to	העבר את „{folder}” אל
 	Name	שם
-	Names <addresses>, separated by ; or ,	שמות <כתובות>, מופרדים ב-; או ,
 	New category	קטגוריה חדשה
 	New category…	קטגוריה חדשה…
 	New folder	תיקייה חדשה
@@ -191,7 +189,7 @@
 	Older	ישנים יותר
 	On / off	הפעלה / כיבוי
 	Open	פתח
-	Open as a PDF to print	פתח כ-PDF להדפסה
+	Print, or open as a PDF to print from the viewer	הדפס, או פתח כ-PDF להדפסה מהמציג
 	Open in {app}	פתח ב-{app}
 	Open it in the Craft app for this kind of file	פתח באפליקציית Craft לסוג הקובץ הזה
 	Open with the system's app	פתח באפליקציה של המערכת
@@ -209,6 +207,7 @@
 	Pictures from the web are hidden to protect your privacy.	תמונות מהאינטרנט מוסתרות כדי להגן על הפרטיות שלך.
 	Picture…	תמונה…
 	Pin	הצמד
+	Pinned	מוצמדים
 	Plain text	טקסט רגיל
 	Preview	תצוגה מקדימה
 	Print	הדפס
@@ -231,7 +230,7 @@
 	Results for “{query}”	תוצאות עבור „{query}”
 	Right	ימין
 	Rules	כללים
-	Rules run on new mail as it arrives in an Inbox, in this order.	הכללים פועלים על דואר חדש כשהוא מגיע לתיבת הדואר הנכנס, לפי הסדר הזה.
+	Rules run in this order, on new mail as it arrives in an Inbox, and on mail you send as its copy reaches Sent.	הכללים פועלים בסדר הזה על דואר חדש כשהוא מגיע לתיבת דואר נכנס, ועל דואר שאתם שולחים כשהעותק שלו מגיע לפריטים שנשלחו.
 	Rules…	כללים…
 	Run now	הפעל עכשיו
 	Run on the folder on screen	הפעל על התיקייה המוצגת
@@ -280,11 +279,13 @@
 	Sep	ספט׳
 	Server settings	הגדרות שרת
 	Servers: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})	שרתים: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})
-	Settings found: {source}	נמצאו הגדרות: {source}
 	Show a desktop notification when new mail arrives	הצג התראה בשולחן העבודה כשמגיע דואר חדש
 	Keep MailCraft running when its window is closed	להשאיר את MailCraft פועל כשהחלון שלו נסגר
 	Start MailCraft in the notification area	הפעלת MailCraft באזור ההודעות
 	Start MailCraft minimized	הפעלת MailCraft ממוזער
+	Start MailCraft when you sign in	הפעלת MailCraft בעת הכניסה למחשב
+	It starts as you sign in to this computer and checks for mail. Its window comes up too, unless it's kept running when closed and started put away (below).	הוא מופעל כשנכנסים למחשב הזה ובודק דואר. גם החלון שלו נפתח, אלא אם הוא נשאר פועל אחרי הסגירה ומופעל כשהוא מוסתר (למטה).
+	Starting MailCraft at sign-in couldn't be changed: {error}	לא ניתן היה לשנות את הפעלת MailCraft בעת הכניסה: {error}
 	It checks for mail and announces it with its window put away, as when it's closed. Started to open a link or a file, it opens the window.	הוא בודק דואר ומודיע עליו כשהחלון שלו מוסתר, כמו כשהוא סגור. כשהוא מופעל כדי לפתוח קישור או קובץ, הוא פותח את החלון.
 	Show the unread mail on its icon	הצגת הדואר שלא נקרא על הסמל שלו
 	How many unread messages the Inboxes have, in the corner of MailCraft's icon in the notification area	כמה הודעות שלא נקראו יש בתיבות הדואר הנכנס, בפינת הסמל של MailCraft באזור ההודעות
@@ -310,18 +311,14 @@
 	Subject contains	הנושא מכיל
 	Sun	א׳
 	Sunday	יום ראשון
-	Switch to dark mode	עבור למצב כהה
-	Switch to light mode	עבור למצב בהיר
 	System	מערכת
 	Text	טקסט
 	Text or address	טקסט או כתובת
 	The PDF couldn't be opened: {error}	לא ניתן היה לפתוח את ה-PDF: {error}
-	The folder and everything in it will be moved to Deleted Items.	התיקייה וכל מה שבה יועברו לפריטים שנמחקו.
 	The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.	התיקייה, תיקיות המשנה שלה וכל הדואר שבהן יימחקו לצמיתות. אי אפשר לבטל את זה.
 	The link couldn't be opened: {error}	לא ניתן היה לפתוח את הקישור: {error}
 	The sign-in page couldn't be opened: {error}	לא ניתן היה לפתוח את דף הכניסה: {error}
 	Theme	ערכת נושא
-	Then	אז
 	These {n} messages will be deleted for good. This can't be undone.	{n} ההודעות האלה יימחקו לצמיתות. אי אפשר לבטל את זה.
 	This folder	התיקייה הזו
 	This message couldn't be downloaded: {error}	לא ניתן היה להוריד את ההודעה: {error}
@@ -357,7 +354,6 @@
 	Wed	ד׳
 	Wednesday	יום רביעי
 	Welcome to MailCraft	ברוך הבא ל-MailCraft
-	When mail	כאשר דואר
 	Without encryption your password travels in the clear. Use only for local test servers.	בלי הצפנה הסיסמה עוברת גלויה. השתמש בזה רק בשרתי בדיקה מקומיים.
 	Work	עבודה
 	Write your message…	כתוב את ההודעה שלך…
@@ -402,9 +398,12 @@
 	Checking with the server…	בודק מול השרת…
 	Compact list	רשימה צפופה
 	Single-line list	רשימה בשורה אחת
+	Show category names in the list	הצגת שמות הקטגוריות ברשימה
+	Tint messages in their category's colour	צביעת הודעות בצבע הקטגוריה שלהן
+	The first category's, when a message has several	צבע הקטגוריה הראשונה, כשלהודעה יש כמה
+	Shade every other message	הצללת כל הודעה שנייה
 	One line a message: the sender, the subject and the time	שורה אחת לכל הודעה: השולח, הנושא והשעה
 	Don't send automatic replies	אל תשלח תשובות אוטומטיות
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	כל שולח מקבל תשובה אחת ביום כל עוד הן פעילות. הן נשמרות בשרת הדואר שלך, כך שהן פועלות גם כשהמחשב כבוי.
 	Empty	רוקן
 	Empty Deleted Items…	רוקן פריטים שנמחקו…
 	Empty Junk Email…	רוקן דואר זבל…
@@ -430,7 +429,6 @@
 	On from {from}	פועל מ-{from}
 	On from {from} until {until}	פועל מ-{from} עד {until}
 	On until {until}	פועל עד {until}
-	Only between these days	רק בין הימים האלה
 	Pictures from the web load only when you ask. These senders' pictures always load:	תמונות מהאינטרנט נטענות רק כשאתה מבקש. התמונות של השולחים האלה נטענות תמיד:
 	Privacy	פרטיות
 	Reading	קריאה
@@ -443,7 +441,7 @@
 	Formatting, colours and pictures are left out. Show formatted, above a message, shows that one as it was sent.	העיצוב, הצבעים והתמונות מושמטים. „הצג מעוצב”, מעל הודעה, מציג אותה כפי שנשלחה.
 	Show mail without its formatting	הצג דואר ללא העיצוב שלו
 	Show a line of each message in the list	הצג שורה מכל הודעה ברשימה
-	Sort new mail as it arrives: move it, flag it, categorize it.	מיין דואר חדש כשהוא מגיע: העבר אותו, סמן אותו, סווג אותו.
+	Sort mail as it arrives, or as you send it: move it, flag it, categorize it.	מיון דואר כשהוא מגיע או כשאתם שולחים אותו: העברה, סימון בדגל, סיווג.
 	Source code and issues	קוד מקור ובעיות
 	Subject (optional)	נושא (לא חובה)
 	Tell people you're away: each sender gets one reply while they're on, even when this computer is off.	ספר לאנשים שאתה לא זמין: כל שולח מקבל תשובה אחת כל עוד הן פעילות, גם כשהמחשב כבוי.
@@ -570,20 +568,17 @@
 	Center (Ctrl+E)	מרכז (Ctrl+E)
 	Align right (Ctrl+R)	יישור לימין (Ctrl+R)
 	Clear all formatting (Ctrl+Space)	נקה את כל העיצוב (Ctrl+Space)
-	Address Book	פנקס כתובות
 	Ctrl+Shift+B	Ctrl+Shift+B
-	Attach File	צרף קובץ
 	Ctrl+K	Ctrl+K
 	Pictures	תמונות
 	Address	כתובת
 	Insert	הוסף
 	Remove link	הסר קישור
-	Select Names	בחירת שמות
+	Select names	בחירת שמות
 	Search	חיפוש
 	Name or address	שם או כתובת
 	All addresses	כל הכתובות
 	Contacts	אנשי קשר
-	Email Address	כתובת דואר אלקטרוני
 	No one found.	לא נמצא אף אחד.
 	To ->	אל ->
 	Cc ->	עותק ->
@@ -614,6 +609,7 @@ month	May	מאי
 	POP and SMTP	POP ו-SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	שרתים: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})
 	Fonts	גופנים
+	Spelling dictionaries	מילוני איות
 	Data files	קובצי נתונים
 	Open folder	פתח תיקייה
 	Move…	העבר…
@@ -635,7 +631,7 @@ month	May	מאי
 	Kept until deleted from Deleted Items	נשמר עד שנמחק מ'פריטים שנמחקו'
 	Kept for good	נשמר לצמיתות
 	Arrange by: {field}	סדר לפי: {field}
-	By {field} ⏷	לפי {field} ⏷
+	By {field}	לפי {field}
 	Reverse sort	הפוך מיון
 	Show in groups	הצגה בקבוצות
 	Size	גודל
@@ -672,8 +668,7 @@ month	May	מאי
 	Folder pane	חלונית תיקיות
 	Minimize the folder pane	מזער את חלונית התיקיות
 	Show the folder pane	הצג את חלונית התיקיות
-	Save As	שמירה בשם
-	Save Attachments	שמור קבצים מצורפים
+	Save attachments	שמור קבצים מצורפים
 	Exit	יציאה
 	High importance	חשיבות גבוהה
 	Low importance	חשיבות נמוכה
@@ -686,17 +681,14 @@ month	May	מאי
 	Run it now on the mail already in the Inbox	הפעל אותו עכשיו על הדואר שכבר בתיבת הדואר הנכנס
 	Run on the mail already in the Inbox	הפעל על הדואר שכבר בתיבת הדואר הנכנס
 	More options	אפשרויות נוספות
-	Save As…	שמירה בשם…
-	Save All Attachments…	שמור את כל הקבצים המצורפים…
+	Save all attachments…	שמור את כל הקבצים המצורפים…
 	This picture can't be shown.	לא ניתן להציג את התמונה.
-	Close Search	סגור חיפוש
+	Close search	סגור חיפוש
 	Look in	חפש ב
 	Account	חשבון
 	Account settings…	הגדרות חשבון…
 	Delete all…	מחק הכול…
 	Delete all	מחק הכול
-	Delete everything in “{folder}”?	למחוק את כל מה שב„{folder}”?
-	Every message in it will be moved to Deleted Items.	כל ההודעות שבה יועברו לפריטים שנמחקו.
 	Find related	חפש הודעות קשורות
 	Messages in this conversation	הודעות בשיחה זו
 	Messages from sender	הודעות מהשולח
@@ -707,9 +699,10 @@ month	May	מאי
 	Messages	הודעות
 	Open file location	פתח מיקום קובץ
 	Properties…	מאפיינים…
-	{folder} Properties	מאפייני {folder}
+	{folder} properties	מאפייני {folder}
 	Size on this computer	גודל במחשב זה
 	Quick print	הדפסה מהירה
+	Print preview	תצוגה לפני הדפסה
 	Always move to Focused	העבר תמיד למיקוד
 	Always move to Other	העבר תמיד לאחר
 	Follow up	מעקב
@@ -717,12 +710,6 @@ month	May	מאי
 	Mark complete	סמן כהושלם
 	Clear flag	נקה דגל
 	This week	השבוע
-	Follow up.	מעקב.
-	Follow up. Due today.	מעקב. היעד היום.
-	Follow up. Due {date}.	מעקב. היעד: {date}.
-	Follow up. Overdue: it was due {date}.	מעקב. באיחור: היעד היה {date}.
-	Completed.	הושלם.
-	Completed on {date}.	הושלם ב-{date}.
 	This message was sent with high importance.	הודעה זו נשלחה בחשיבות גבוהה.
 	This message was sent with low importance.	הודעה זו נשלחה בחשיבות נמוכה.
 	Delay delivery	השהה מסירה
@@ -777,6 +764,7 @@ month	May	מאי
 	The sheet is empty.	הגיליון ריק.
 	There's no preview for this file.	אין תצוגה מקדימה לקובץ זה.
 	{n} people	{n} אנשים
+	1 person	אדם אחד
 	Cards	כרטיסים
 	Phone list	רשימת טלפונים
 	Full name	שם מלא
@@ -803,7 +791,7 @@ month	May	מאי
 	Existing data file (optional)	קובץ נתונים קיים (אופציונלי)
 	Mail from an old .pst or .mailcraft file comes in first	הדואר מקובץ ‎.pst או ‎.mailcraft ישן נכנס קודם
 	Open a data file	פתח קובץ נתונים
-	Bring in an Outlook data file (.pst) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	ייבא קובץ נתונים של Outlook ‏(.pst) או של MailCraft ‏(.mailcraft). הוא נפתח כתיבת דואר נפרדת עם התיקיות שלה, ונשמר במחשב זה.
+	Bring in an Outlook data file (.pst, .ost) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	ייבא קובץ נתונים של Outlook ‏(.pst, .ost) או של MailCraft ‏(.mailcraft). הוא נפתח כתיבת דואר נפרדת עם התיקיות שלה, ונשמר במחשב זה.
 	Move up	העבר למעלה
 	Move down	העבר למטה
 	Updating…	מעדכן…
@@ -827,7 +815,6 @@ month	May	מאי
 	A message opened in its own window (double-click) is always marked as read.	הודעה שנפתחת בחלון משלה (לחיצה כפולה) תמיד מסומנת כנקראה.
 	Mark messages as read in the reading pane	סימון הודעות כנקראו בחלונית הקריאה
 	When I choose another message	כשאני בוחר הודעה אחרת
-	When it's shown, after	כשהיא מוצגת, אחרי
 	seconds	שניות
 	Arrange by	סדר לפי
 	Last changed	שינוי אחרון
@@ -844,8 +831,6 @@ month	May	מאי
 	Shown: click to hide it	מוצג: לחץ כדי להסתיר
 	Side by side	זה לצד זה
 	Mail kept on this computer	דואר שנשמר במחשב זה
-	Of each folder, keep	מכל תיקייה, לשמור
-	Download in full for reading offline	הורדה מלאה לקריאה ללא חיבור
 	New mail always comes in. Older mail past these stays on the server; the rest of each message is downloaded when it's opened.	דואר חדש תמיד מגיע. דואר ישן יותר נשאר בשרת; שאר כל הודעה יורד כשהיא נפתחת.
 	the newest 1,000	1,000 האחרונים
 	the newest 40	40 האחרונים
@@ -940,7 +925,6 @@ month	May	מאי
 	Rules saved in {file}: {n}	כללים נשמרו ב-{file}: {n}
 	Save {n} Selected…	שמירת {n} שנבחרו…
 	Run all	הפעלת הכול
-	Run every rule that's on, on the mail already in the Inbox	מפעיל את כל הכללים הפעילים על הדואר שכבר נמצא בתיבת הדואר הנכנס
 	Find a rule	חיפוש כלל
 	No rule matches.	אין כלל תואם.
 	 and {n} more	 ועוד {n}
@@ -980,9 +964,6 @@ month	May	מאי
 	Sign in with	כניסה באמצעות
 	NTLM (Secure Password Authentication)	NTLM (אימות סיסמה מאובטח)
 	No sign-in	ללא כניסה
-	Its user name	שם המשתמש שלו
-	Its password	הסיסמה שלו
-	Password (unchanged when empty)	סיסמה (ללא שינוי אם ריקה)
 	There's no folder to put the attachment in for another app	אין תיקייה שבה אפשר לשים את הקובץ המצורף עבור יישום אחר
 	Check for updates	חיפוש עדכונים
 	Checking…	בודק…
@@ -1028,12 +1009,12 @@ month	May	מאי
 	1 week	שבוע אחד
 	{n} weeks	{n} שבועות
 	0 minutes before start	0 דקות לפני ההתחלה
-	1 Reminder	תזכורת אחת
-	{n} Reminders	{n} תזכורות
+	1 reminder	תזכורת אחת
+	{n} reminders	{n} תזכורות
 	Click Snooze to be reminded again in:	לחץ על 'נודניק' כדי לקבל תזכורת שוב בעוד:
 	Dismiss	בטל
-	Dismiss All	בטל הכל
-	Open Item	פתח פריט
+	Dismiss all	בטל הכל
+	Open item	פתח פריט
 	Overdue	באיחור
 	Now	עכשיו
 	In {n} minutes	בעוד {n} דקות
@@ -1104,10 +1085,10 @@ month	May	מאי
 	Also being written:	בכתיבה גם:
 	Play animations	הפעל הנפשות
 	Hovers, selections and panes ease into place; off, everything changes at once	ריחוף, בחירות וחלוניות נכנסים למקומם בהדרגה; כשכבוי, הכול משתנה מיד
-	Current Folder	התיקייה הנוכחית
+	Current folder	התיקייה הנוכחית
 	Subfolders	תיקיות משנה
-	Current Mailbox	תיבת הדואר הנוכחית
-	All Mailboxes	כל תיבות הדואר
+	Current mailbox	תיבת הדואר הנוכחית
+	All mailboxes	כל תיבות הדואר
 	Recent searches	חיפושים אחרונים
 	Clear recent searches	ניקוי החיפושים האחרונים
 	Advanced search	חיפוש מתקדם
@@ -1224,9 +1205,7 @@ month	May	מאי
 	Import the .p12 or .pfx file your certificate came in, or use one on a smart card.	ייבא את קובץ ה־‎.p12 או ה־‎.pfx שבו הגיעה התעודה שלך, או השתמש בתעודה שעל כרטיס חכם.
 	Look in the Keychain	חיפוש במחזיק המפתחות
 	Looking…	מחפשים…
-	The card's PIN	קוד ה־PIN של הכרטיס
 	The key stays on the card; its PIN is kept in the system's keychain.	המפתח נשאר על הכרטיס; קוד ה־PIN נשמר במחזיק המפתחות של המערכת.
-	The module your card came with (OpenSC's reads most cards):	המודול שהגיע עם הכרטיס (המודול של OpenSC קורא את רוב הכרטיסים):
 	Use	שימוש
 	no certificate with its key was found	לא נמצאה תעודה עם המפתח שלה
 	the PIN is wrong, or the card is locked	קוד ה־PIN שגוי, או שהכרטיס נעול
@@ -1250,7 +1229,6 @@ month	May	מאי
 	Use one from Windows…	שימוש בתעודה מ־Windows…
 	Use one from the Keychain…	שימוש בתעודה ממחזיק המפתחות…
 	the certificate is in another computer's certificate store	התעודה נמצאת במאגר התעודות של מחשב אחר
-	Or use one this computer has	או שימוש בתעודה שיש במחשב הזה
 	On a smart card, or kept by the system: the key stays where it is.	על כרטיס חכם, או שמור במערכת: המפתח נשאר במקומו.
 	Windows can't agree a key with this EC key (its provider may keep it for signing only)	Windows אינו יכול להסכים על מפתח עם מפתח ה־EC הזה (ייתכן שהספק שלו שומר אותו לחתימה בלבד)
 	the card has few PIN tries left, so MailCraft won't try it: give its PIN again (File › Info › Security › Use a smart card…)	נותרו לכרטיס מעט ניסיונות PIN, ולכן MailCraft לא ינסה: הזן שוב את ה־PIN (קובץ › מידע › אבטחה › שימוש בכרטיס חכם…)
@@ -1274,6 +1252,8 @@ month	May	מאי
 	MailCraft {version} is ready	MailCraft {version} מוכן
 	MailCraft {version} is ready. Restart now to install it, or it installs when you close MailCraft.	MailCraft {version} מוכן. הפעל מחדש עכשיו כדי להתקין אותו, או שהוא יותקן כשתסגור את MailCraft.
 	Restart MailCraft to install it now, or it installs when you close MailCraft.	הפעל מחדש את MailCraft כדי להתקין אותו עכשיו, או שהוא יותקן כשתסגור את MailCraft.
+	MailCraft is updated to {version}.	MailCraft עודכן לגרסה {version}.
+	MailCraft {version} didn't install. It's offered again.	MailCraft {version} לא הותקן. הוא יוצע שוב.
 	Restart now	להפעיל מחדש עכשיו
 	The update is downloaded and checked. It installs now, as MailCraft closes, which takes a moment; open MailCraft again when it's done.	העדכון הורד ונבדק. הוא מותקן עכשיו, בזמן ש-MailCraft נסגר, וזה לוקח רגע; פתח את MailCraft שוב כשזה יסתיים.
 	Update and close	לעדכן ולסגור
@@ -1297,7 +1277,6 @@ month	May	מאי
 	Looked for when the account syncs	יחופש כשהחשבון מסתנכרן
 	MailCraft looks for your calendars and contacts on your mail provider's server. If it can't find them, give the addresses from your provider's help pages; leave one empty to keep looking for it.	MailCraft מחפש את לוחות השנה ואנשי הקשר שלך בשרת של ספק הדואר. אם הם לא נמצאים, יש להזין את הכתובות מדפי העזרה של הספק; שדה שיישאר ריק ימשיך להיות מחופש.
 	No calendars were found at the address given: check it, and its sign-in	לא נמצאו לוחות שנה בכתובת שהוזנה: יש לבדוק אותה ואת פרטי הכניסה
-	Password (kept: type to change it)	סיסמה (שמורה: יש להקליד כדי לשנות)
 	Some providers want an app password for calendars: make one in your account's settings there.	יש ספקים שדורשים סיסמת אפליקציה ללוחות שנה: אפשר ליצור אחת בהגדרות החשבון אצלם.
 	The calendar server has its own user name and password	לשרת לוח השנה יש שם משתמש וסיסמה משלו
 	Your provider's calendar server wasn't found: give its address	שרת לוח השנה של הספק לא נמצא: יש להזין את כתובתו
@@ -1318,8 +1297,7 @@ month	May	מאי
 	Appearance	מראה
 	Expand	הרחבה
 	Collapse	כיווץ
-	Sent To	נשלח אל
-	Has Attachments	עם קבצים מצורפים
+	Sent to	נשלח אל
 	To:	אל:
 	Cc:	עותק:
 	Accent colour	צבע הדגשה
@@ -1332,7 +1310,6 @@ month	May	מאי
 	Only if your organisation's server refuses MailCraft: the name of a mail program it lets in.	רק אם השרת של הארגון שלך דוחה את MailCraft: שם של תוכנת דואר שהוא מקבל.
 	Only letters, digits, spaces and punctuation, up to 256 characters.	רק אותיות, ספרות, רווחים וסימני פיסוק, עד 256 תווים.
 	Orange	כתום
-	Plain top bar	סרגל עליון פשוט
 	Minimize	מזעור
 	Maximize	הגדלה
 	Restore	שחזור
@@ -1348,6 +1325,9 @@ month	May	מאי
 	The top bar in the panes' colours instead of the accent colour	הסרגל העליון בצבעי החלוניות במקום בצבע ההדגשה
 	Type a name to search your organisation's directory.	הקלד שם כדי לחפש בספרייה של הארגון שלך.
 	User-Agent (optional)	User-Agent (אופציונלי)
+	Root folder path (optional)	נתיב תיקיית השורש (אופציונלי)
+	Left empty: found by itself	ריק: נמצא אוטומטית
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	רק אם התיקיות שלך מופיעות בתוך הדואר הנכנס: התיקייה שבה השרת שומר אותן, למשל INBOX.
 	Violet	סגול
 	Allow searching the directory…	לאפשר חיפוש בספרייה…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft תשאל בדפדפן; הכניסה לדואר שלך נשארת כמו שהיא
@@ -1404,8 +1384,6 @@ month	May	מאי
 	Default signatures for {email}	חתימות ברירת מחדל עבור {email}
 	New signature	חתימה חדשה
 	No signatures yet	אין עדיין חתימות
-	New messages:	הודעות חדשות:
-	Replies/forwards:	תשובות והעברות:
 	Another signature has that name.	לחתימה אחרת יש כבר את השם הזה.
 	Add to the list	הוספה לרשימה
 	All categories…	כל הקטגוריות…
@@ -1454,7 +1432,6 @@ month	May	מאי
 	Online meetings	פגישות מקוונות
 	Join:	הצטרפות:
 	Access code:	קוד גישה:
-	Access code	קוד גישה
 	Remove online meeting	הסרת הפגישה המקוונת
 	Add online meeting	הוסף פגישה מקוונת
 	Adds {room}: its link as the place, and how to join in the notes	מוסיף את {room}: הקישור שלו כמיקום, ובהערות איך מצטרפים
@@ -1708,14 +1685,12 @@ month	May	מאי
 	They come with their mail, or from a key file they gave you.	הם מגיעים עם הדואר שלהם, או מקובץ מפתח שהם נתנו לכם.
 	Import someone's key…	ייבוא מפתח של מישהו…
 	Import OpenPGP key	ייבוא מפתח OpenPGP
-	The passphrase {file} is locked with (none, if it has none):	משפט הסיסמה ש־{file} נעול בו (ריק, אם אין לו):
 	Its secret part is kept in the system's keychain, not in MailCraft's files; the passphrase isn't kept.	החלק הסודי שלו נשמר במחזיק המפתחות של המערכת, לא בקבצים של MailCraft; משפט הסיסמה לא נשמר.
 	this account has no OpenPGP key to decrypt it with (File › Info › Security)	לחשבון הזה אין מפתח OpenPGP לפענוח (קובץ › מידע › אבטחה)
 	it can't be decrypted with your OpenPGP key	אי אפשר לפענח אותה במפתח OpenPGP שלך
 	your OpenPGP keys are used by the MailCraft desktop app, not in the browser	מפתחות OpenPGP שלך משמשים באפליקציה של MailCraft לשולחן העבודה, לא בדפדפן
 	Not sent yet: this is a draft.	עדיין לא נשלח: זוהי טיוטה.
 	Show web pictures unless a message looks suspicious	הצג תמונות מהאינטרנט אלא אם ההודעה נראית חשודה
-	Pictures load as a message opens, when your mail server confirmed who sent it and it isn't in Junk. The server each picture is on can see your IP address and when you opened it. Tracking pictures stay blocked	תמונות נטענות כשההודעה נפתחת, אם שרת הדואר אישר מי שלח אותה והיא לא בדואר הזבל. השרת של כל תמונה יכול לראות את כתובת ה-IP שלך ומתי פתחת אותה. תמונות מעקב נשארות חסומות
 	This message looks suspicious or its sender couldn't be confirmed, so its pictures stay hidden.	ההודעה נראית חשודה או שלא ניתן היה לאשר את השולח, ולכן התמונות נשארות מוסתרות.
 	These senders' pictures always load, even when a message looks suspicious:	תמונות משולחים אלה נטענות תמיד, גם כשההודעה נראית חשודה:
 	Open a mail file	פתח קובץ דואר
@@ -1767,8 +1742,6 @@ nth	fourth	רביעי
 nth	last	אחרון
 count	occurrences	פעמים
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	התמונות שלו מהאינטרנט אינן מוצגות כאן. חזרה לקוד ה-HTML בלי לשנות כאן שומרת עליהן.
-	Messages on a light background	הודעות על רקע בהיר
-	In the dark theme, messages keep the light page and colours they were written in	בערכת הנושא הכהה, ההודעות שומרות על הדף הבהיר והצבעים שבהם נכתבו
 	Show messages on a light background	הצגת הודעות על רקע בהיר
 	Show messages on the dark background	הצגת הודעות על הרקע הכהה
 	Copy picture	העתקת התמונה
@@ -1818,3 +1791,682 @@ count	occurrences	פעמים
 	Stop sending and receiving	עצור שליחה וקבלה
 	Sending	שליחה
 	Receiving	קבלה
+	On the server: {account}	בשרת: {account}
+	The server runs these on new mail, even while MailCraft is closed.	השרת מפעיל אותם על דואר חדש, גם כש-MailCraft סגור.
+	Reading the rules on the server…	קורא את הכללים מהשרת…
+	New rule on the server…	כלל חדש בשרת…
+	Made in another program: it can be turned on or off, moved or deleted here	נוצר בתוכנה אחרת: כאן אפשר להפעיל או לכבות, להזיז או למחוק אותו
+	The server can't run this rule as it is	השרת לא יכול להפעיל את הכלל הזה כפי שהוא
+	Undo send	ביטול שליחה
+	A message you send waits this long in the Outbox, with Undo, before it goes.	הודעה שנשלחה ממתינה זמן זה בתיבת הדואר היוצא, עם אפשרות ביטול, לפני שהיא יוצאת.
+	Sending · {n} s	שולח · {n} ש׳
+	Sending {count} messages · {n} s	שולח {count} הודעות · {n} ש׳
+	Undo	ביטול
+	free/busy	פנוי/עסוק
+	Asking for its free/busy time…	מבקש את זמני הפנוי/עסוק…
+	Shared for its free/busy time alone	משותף לזמני פנוי/עסוק בלבד
+	Its free/busy time couldn't be had: {error}	לא ניתן היה לקבל את זמני הפנוי/עסוק: {error}
+	Schedule	לוח זמנים
+	All together	כולם יחד
+	Tick a calendar to show it here	סמנו לוח שנה כדי להציג אותו כאן
+	Nothing on this day	אין דבר ביום הזה
+	Group name	שם הקבוצה
+	Design team	צוות העיצוב
+	New calendar group	קבוצת לוחות שנה חדשה
+	Add ->	הוסף ->
+	Shown: click to hide them	מוצגים: לחצו כדי להסתיר אותם
+	Hidden: click to show them	מוסתרים: לחצו כדי להציג אותם
+	Delete calendar group	מחיקת קבוצת לוחות השנה
+	New calendar group…	קבוצת לוחות שנה חדשה…
+	Pick from the address book…	בחירה מפנקס הכתובות…
+	Google doesn't let mail apps sign in with your Google password while 2-Step Verification is on. Make an app password at https://myaccount.google.com/apppasswords and enter it here instead.	Google לא מאפשרת לאפליקציות דואר להתחבר עם סיסמת Google שלך כשאימות דו-שלבי מופעל. צרו סיסמה לאפליקציה בכתובת https://myaccount.google.com/apppasswords והזינו אותה כאן במקום.
+	With 2-Step Verification on, Google takes an app password here, not your Google password.	כשאימות דו-שלבי מופעל, Google מקבלת כאן סיסמה לאפליקציה, לא את סיסמת Google שלך.
+	Make an app password	יצירת סיסמה לאפליקציה
+	Custom…	מותאם אישית…
+	Start in	התחל ב
+	What opens when MailCraft starts	מה שנפתח כש-MailCraft מתחיל
+	The first account's Inbox	תיבת הדואר הנכנס של החשבון הראשון
+	The folder open last	התיקייה שנפתחה לאחרונה
+	Add reminder…	הוספת תזכורת…
+	No suggestions	אין הצעות
+	Ignore all	התעלם מהכול
+	Add to dictionary	הוסף למילון
+	Check spelling as you type	בדוק איות בזמן ההקלדה
+	Misspelled words are underlined in red. Right-click one for suggestions.	מילים עם שגיאות כתיב מסומנות בקו תחתון אדום. לחץ לחיצה ימנית על אחת מהן לקבלת הצעות.
+	There's no spelling dictionary for {language} on this computer.	אין במחשב זה מילון איות עבור {language}.
+	Bold on	מודגש פעיל
+	Bold off	מודגש כבוי
+	Italic on	נטוי פעיל
+	Italic off	נטוי כבוי
+	Underline on	קו תחתון פעיל
+	Underline off	קו תחתון כבוי
+	{name}: on	{name}: פעיל
+	{name}: off	{name}: כבוי
+	Font	גופן
+	Default font	גופן ברירת מחדל
+	Font for new messages	גופן להודעות חדשות
+	New messages, replies and forwards are written in it. Text you set a font on keeps its own.	הודעות חדשות, תשובות והעברות נכתבות בו. טקסט שקבעת לו גופן שומר על הגופן שלו.
+	Font size for new messages	גודל גופן להודעות חדשות
+	New messages, replies and forwards are written in it. Text you set a size on keeps its own.	הודעות חדשות, תשובות והעברות נכתבות בגודל זה. טקסט שקבעת לו גודל שומר על הגודל שלו.
+	Clean up old items	ניקוי פריטים ישנים
+	Clean up old items…	ניקוי פריטים ישנים…
+	Move old mail to an archive file on this computer, out of the mailbox.	העברת דואר ישן מתיבת הדואר לקובץ ארכיון במחשב הזה.
+	Old mail goes into an Outlook data file on this computer, into folders of the same names, and is then deleted from the mailbox, which gets its space back. The file shows in the folder list, where its mail can be read, searched and moved back.	דואר ישן עובר לקובץ נתונים של Outlook במחשב הזה, לתיקיות באותם שמות, ואז נמחק מתיבת הדואר, שמקבלת בחזרה את המקום. הקובץ מופיע ברשימת התיקיות, ושם אפשר לקרוא את הדואר שבו, לחפש בו ולהחזיר אותו.
+	Archive this folder and the folders in it	העברה לארכיון של התיקייה הזו והתיקיות שבתוכה
+	Archive mail received before	העברה לארכיון של דואר שהתקבל לפני
+	Archive file	קובץ ארכיון
+	That's not a date.	זה לא תאריך.
+	Archive mail older than	העברה לארכיון של דואר ישן מ
+	Move old mail to this file	העברת דואר ישן לקובץ הזה
+	Delete old mail for good	מחיקת דואר ישן לצמיתות
+	AutoArchive	העברה אוטומטית לארכיון
+	Every so many days, each folder's old mail is archived to a data file on this computer, or deleted, by the folder's own settings (in its Properties) or these.	כל כמה ימים, הדואר הישן של כל תיקייה עובר לקובץ נתונים במחשב הזה, או נמחק, לפי ההגדרות של התיקייה עצמה (במאפיינים שלה) או לפי ההגדרות האלה.
+	Run AutoArchive every	הפעלת העברה אוטומטית לארכיון כל
+	Ask before AutoArchive runs	לשאול לפני העברה אוטומטית לארכיון
+	Show the archive file in the folder list	הצגת קובץ הארכיון ברשימת התיקיות
+	For folders without settings of their own	לתיקיות בלי הגדרות משלהן
+	Apply these settings to all folders now	החלת ההגדרות האלה על כל התיקיות עכשיו
+	Folders with settings of their own follow these instead	תיקיות עם הגדרות משלהן יפעלו לפי ההגדרות האלה במקומן
+	Archive now	העברה לארכיון עכשיו
+	Off: old mail stays where it is until you clean it up.	כבוי: הדואר הישן נשאר במקומו עד שתנקו אותו.
+	Every {days} days, old mail is archived by each folder's settings.	כל {days} ימים, דואר ישן עובר לארכיון לפי ההגדרות של כל תיקייה.
+	AutoArchive settings…	הגדרות העברה אוטומטית לארכיון…
+	Don't archive this folder	לא להעביר את התיקייה הזו לארכיון
+	Archive it by the default settings	להעביר לארכיון לפי הגדרות ברירת המחדל
+	Archive it by these settings	להעביר לארכיון לפי ההגדרות האלה
+	weeks	שבועות
+	months	חודשים
+	Folder density	צפיפות תיקיות
+	How tightly the folder pane's folders sit	עד כמה התיקיות צפופות בחלונית התיקיות
+	Spacious	מרווח
+	Medium	בינוני
+	Sort folders A to Z	מיון התיקיות מא' עד ת'
+	Work days	ימי עבודה
+	The work week shows these days	שבוע העבודה מציג את הימים האלה
+	Work hours	שעות עבודה
+	The calendar shades the hours outside them	לוח השנה מצליל את השעות שמחוץ להן
+	Start time	שעת התחלה
+	End time	שעת סיום
+	Meeting length	משך הפגישה
+	How long a time free for everyone is looked for	כמה זמן פנוי לכולם מחפשים
+	Previous free time	הזמן הפנוי הקודם
+	Next free time	הזמן הפנוי הבא
+	The time before when everyone shown is free, within work hours	הזמן הקודם שבו כל המוצגים פנויים, בשעות העבודה
+	The next time when everyone shown is free, within work hours	הזמן הבא שבו כל המוצגים פנויים, בשעות העבודה
+	Free for everyone	כולם פנויים
+	Free for everyone: click to make a meeting with them	כולם פנויים: לחצו כדי לקבוע איתם פגישה
+	No time when everyone is free in the next six weeks	אין זמן שבו כולם פנויים בשישה השבועות הבאים
+	No time when everyone is free as far as their free/busy times reach: Next looks further once they come	אין זמן שבו כולם פנויים עד היכן שזמני הזמינות שלהם מגיעים: 'הבא' יחפש הלאה כשיגיעו
+	No earlier time when everyone is free	אין זמן מוקדם יותר שבו כולם פנויים
+	No earlier time when everyone is free as far as their free/busy times reach: Previous looks further once they come	אין זמן מוקדם יותר שבו כולם פנויים עד היכן שזמני הזמינות שלהם מגיעים: 'הקודם' יחפש הלאה כשיגיעו
+	Their free/busy times haven't come yet: try again in a moment	זמני הזמינות שלהם עוד לא הגיעו: נסו שוב בעוד רגע
+	Some people's free/busy times can't be had: they count as free	לא ניתן לקבל את זמני הזמינות של חלק מהאנשים: הם נחשבים פנויים
+	Collapse this group	כיווץ הקבוצה הזו
+	Expand this group	הרחבת הקבוצה הזו
+	Collapse all groups	כיווץ כל הקבוצות
+	Expand all groups	הרחבת כל הקבוצות
+	Show this group's mail	הצגת הדואר של הקבוצה הזו
+	Hide this group's mail	הסתרת הדואר של הקבוצה הזו
+	{heading} ({count}), folded	{heading} ({count}), מכווצת
+	Clashes with {event} on your calendar	מתנגש עם {event} ביומן שלך
+	Clashes with {n} events on your calendar	מתנגש עם {n} אירועים ביומן שלך
+	In {n} min	בעוד {n} דק׳
+	Line between the appointments and the tasks	הקו בין הפגישות למשימות
+	Mark all in {folder} as read	סימון כל מה שב{folder} כנקרא
+	Mark all shown as read	סימון כל המוצג כנקרא
+	More ways to mark mail read	דרכים נוספות לסמן דואר כנקרא
+	Nothing else on your calendar then	אין שום דבר אחר ביומן שלך באותה שעה
+	Right after {event} on your calendar	מיד אחרי {event} ביומן שלך
+	Right before {event} on your calendar	מיד לפני {event} ביומן שלך
+	{h} h	{h} שע׳
+	Notify of mail in Other too	להודיע גם על דואר ב'אחר'
+	Off, only mail that goes to Focused is announced	כשכבוי, מודיעים רק על דואר שעובר ל'ממוקד'
+	Copy link	העתקת הקישור
+	Add people…	הוספת אנשים…
+	Add people to the group	הוספת אנשים לקבוצה
+	Department	מחלקה
+	Only work hours	שעות עבודה בלבד
+	Add reminder	הוסף תזכורת
+	Remove reminder	הסר תזכורת
+	Recorded in your calendar.	נרשם בלוח השנה שלך.
+	Record guests' answers to your meetings as they arrive	רישום תשובות המוזמנים לפגישות שלך כשהן מגיעות
+	One from someone not on the guest list, or to an earlier version, waits for Record the answer	תשובה ממי שאינו ברשימת המוזמנים, או לגרסה קודמת, ממתינה ל„רשום את התשובה”
+	Check names	בדיקת שמות
+	Ctrl+K in To, Cc or Bcc	Ctrl+K בשדה אל, עותק או עותק מוסתר
+	No one found for {names}	לא נמצא אף אחד עבור {names}
+	Still looking up {names} in the directory	עדיין מחפשים את {names} בספרייה
+	More than one person could be “{typed}”. Pick the one you meant:	״{typed}״ יכול להיות יותר מאדם אחד. בחרו את מי שהתכוונתם אליו:
+	Applies to	חל על
+	Mail that arrives	דואר שמגיע
+	Mail you send	דואר שאתם שולחים
+	Run it now on the mail already in Sent	להפעיל אותו עכשיו על הדואר שכבר נמצא בפריטים שנשלחו
+	If mail you send {condition}: {action}	אם דואר שאתם שולחים {condition}: {action}
+	Run every rule that's on, on the mail already in the Inbox (and in Sent, for mail you send)	מפעיל כל כלל פעיל על הדואר שכבר נמצא בתיבת הדואר הנכנס (ובפריטים שנשלחו, עבור דואר שאתם שולחים)
+	Accept proposal	קבלת ההצעה
+	Decline proposal	דחיית ההצעה
+	Propose new time	הצעת מועד חדש
+	Send proposal	שליחת ההצעה
+	Start	התחלה
+	End	סיום
+	The organizer declined your proposed time: the meeting stays as it was.	המארגן דחה את המועד שהצעתם: הפגישה נשארת כפי שהייתה.
+	Your answer	התשובה שלכם
+	{name} proposes a new time: {when}	{name} מציע/ה מועד חדש: {when}
+	Forward meeting	העברת הפגישה
+	Forward meeting…	העברת הפגישה…
+	Invitations in the Inbox	הזמנות בתיבת הדואר הנכנס
+	Invitations in the Inbox…	הזמנות בתיבת הדואר הנכנס…
+	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	פגישות שמחכות לתשובתכם ועדיין אינן ביומן. אלה שתסמנו ייכנסו בלי תשובה.
+	None: every invitation in the Inbox is in your calendar or answered.	אין: כל הזמנה בתיבת הדואר הנכנס נמצאת ביומן או שנענתה.
+	Put in calendar	הוספה ליומן
+	Still reading {n} messages…	עדיין קוראים {n} הודעות…
+	Sort by	מיון לפי
+	First name	שם פרטי
+	Last name	שם משפחה
+	Open a repeating event	פתיחת אירוע חוזר
+	Open this occurrence	פתח את המופע הזה
+	Open the series	פתח את הסדרה
+	Changes apply to this occurrence alone.	השינויים חלים על המופע הזה בלבד.
+	Your other filters on the server (“{name}”) run first, and are left as they are.	המסננים האחרים שלך בשרת („{name}”) פועלים קודם, ונשארים כמו שהם.
+	Found: {url}	נמצא: {url}
+	Task list	רשימת משימות
+	Task lists	רשימות משימות
+	All task lists	כל רשימות המשימות
+	This task is in a task list that can't be changed here.	משימה זו נמצאת ברשימת משימות שאי אפשר לשנות כאן.
+	Occurrences of this task were changed on their own elsewhere: change it there.	מופעים של משימה זו שונו כל אחד בנפרד במקום אחר: יש לשנות אותה שם.
+	Everything with them…	הכול עם האדם הזה…
+	Everything with sender…	הכול עם השולח…
+	Everything with them	הכול עם האדם הזה
+	Search within everything with them	חיפוש בכל מה שקשור לאדם הזה
+	Mail ({n})	דואר ({n})
+	Files ({n})	קבצים מצורפים ({n})
+	Meetings ({n})	פגישות ({n})
+	Links ({n})	קישורים ({n})
+	People ({n})	אנשים ({n})
+	Nothing here.	אין כאן כלום.
+	Nothing here matches the search.	שום דבר כאן לא תואם לחיפוש.
+	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	הקבצים המצורפים והקישורים לקוחים מהדואר שבמחשב הזה: {n} מההודעות האלה לא הורדו.
+	Only the newest of the mail with them is shown.	מוצג רק הדואר החדש ביותר עם האדם הזה.
+	In their signature	בחתימה שלו
+	Add to their contact…	הוספה לאיש הקשר שלו…
+	Open the newest	פתיחת החדשה ביותר
+	Open (they sent it)	פתיחה (האדם הזה שלח)
+	They organise it	האדם הזה מארגן
+	They're invited	האדם הזה מוזמן
+	{n} messages	{n} הודעות
+	One message	הודעה אחת
+	Overview	סקירה
+	Show all	הצגת הכול
+	Find someone by name or address	חיפוש אדם לפי שם או כתובת
+	Delegate	האצלה
+	Delegate meeting	האצלת הפגישה
+	Delegate…	האצלה…
+	Delegated	הואצל
+	Invite…	הזמנה…
+	Name <address>	שם <כתובת>
+	Pick guests from the address book	בחירת אורחים מפנקס הכתובות
+	Someone else goes in your place: they get the invitation to answer, and the organizer is told.	מישהו אחר ילך במקומך: הוא יקבל את ההזמנה כדי להשיב עליה, והמארגן יעודכן.
+	The whole series	כל הסדרה
+	This occurrence	המופע הזה
+	Who goes instead of you	מי ילך במקומך
+	Who is “{name}”?	מי זה „{name}”?
+	You asked {name} to go in your place.	ביקשת מ-{name} ללכת במקומך.
+	{name} asked you to go in their place.	{name} ביקש/ה ממך ללכת במקומו/ה.
+	{name} asked {delegate} to go in their place.	{name} ביקש/ה מ-{delegate} ללכת במקומו/ה.
+	{name} (delegated to {delegate})	{name} (הואצל ל-{delegate})
+	AI agents	סוכני בינה מלאכותית
+	Add MailCraft's MCP server to it: the command mailcraft-cli with the argument mcp	הוסיפו לו את שרת ה-MCP של MailCraft: הפקודה mailcraft-cli עם הארגומנט mcp
+	Agents run this command from now on without asking	סוכנים מריצים את הפקודה הזו מעכשיו בלי לשאול
+	Allow	אפשר
+	Always allow	אפשר תמיד
+	An AI agent asks	סוכן בינה מלאכותית מבקש
+	An AI agent wants to: {command}	סוכן בינה מלאכותית רוצה: {command}
+	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through MailCraft's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	עוזר בינה מלאכותית במחשב הזה (Claude Desktop, ‏Claude Code…) קורא את הדואר, היומן, המשימות ואנשי הקשר שלך דרך שרת ה-MCP של MailCraft, ושואל כאן לפני כל פקודה שהוא רוצה להריץ. כשזה כבוי, הוא לא מגיע לשום דבר.
+	Commands agents run without asking first	פקודות שסוכנים מריצים בלי לשאול קודם
+	Connect an assistant	חיבור עוזר
+	Deny	דחה
+	Forget	שכח
+	Let AI agents use MailCraft	לאפשר לסוכני בינה מלאכותית להשתמש ב-MailCraft
+	Nothing yet	עדיין כלום
+	Run without asking	הרצה בלי לשאול
+	What AI agents did	מה סוכני הבינה המלאכותית עשו
+	{n} more waiting	עוד {n} ממתינות
+	Looked, changed nothing	צפה, לא שינה דבר
+	Ran	בוצע
+	You didn't allow it	לא אישרת זאת
+	Didn't run: {why}	לא בוצע: {why}
+	Let AI agents ask to run commands	לאפשר לסוכני בינה מלאכותית לבקש להריץ פקודות
+	Sending, moving, answering an invitation… each asked about here first, unless you always allow it. Off, agents only read.	שליחה, העברה, מענה להזמנה… כל אחת נשאלת כאן קודם, אלא אם תמיד תאפשר אותה. כשכבוי, הסוכנים רק קוראים.
+	Always allow every command	לאפשר תמיד כל פקודה
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	עדיין נשאל קודם: שליחה לאנשים אחרים, חשבונות ואבטחה, הרשת, שמירת קבצים ומחיקה לצמיתות.
+	Accounts AI agents read	חשבונות שסוכני בינה מלאכותית קוראים
+	One turned off is left out of all they read, and they can't take pictures of the window	חשבון כבוי מושמט מכל מה שהם קוראים, והם לא יכולים לצלם את החלון
+	… and {n} more characters	… ועוד {n} תווים
+	A copy installed from MailCraft's releases looks for a newer one and installs it as it closes	עותק שהותקן מהגרסאות של MailCraft מחפש גרסה חדשה יותר ומתקין אותה כשהוא נסגר
+	A notice under every message sent	הודעה מתחת לכל הודעה שנשלחת
+	Accounts of {domains} only	רק חשבונות של {domains}
+	Encrypted connections only	רק חיבורים מוצפנים
+	Locked	נעול
+	No certificate trusted by hand	אין אישור שסומך עליו ידנית
+	Not taken	לא נלקח
+	Office	משרד
+	Questions	שאלות
+	Read from	נקרא מתוך
+	Releases only	רק גרסאות רשמיות
+	Set by your organisation	נקבע על ידי הארגון שלך
+	Set up for {organisation}	הוגדר עבור {organisation}
+	Update MailCraft by itself	לעדכן את MailCraft מעצמו
+	Your details for its signature	הפרטים שלך עבור החתימה שלו
+	Your organisation	הארגון שלך
+	Your organisation doesn't allow trusting a certificate by hand.	הארגון שלך אינו מאפשר לסמוך על אישור ידנית.
+	Your organisation set up MailCraft on this computer. What it locked, you can't change.	הארגון שלך הגדיר את MailCraft במחשב זה. את מה שנעל אין באפשרותך לשנות.
+	Text size	גודל הטקסט
+	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	כל מה שבחלון, גדול או קטן יותר. גם Ctrl עם + או − משנים אותו, ו-Ctrl+0 מחזיר אותו.
+	Text size: {percent}%	גודל הטקסט: {percent}%
+	{percent}%	{percent}%
+	A table, as it will be sent. Backspace after it takes it out.	טבלה, כפי שתישלח. Backspace אחריה מוחק אותה.
+	Attach messages	צירוף הודעות
+	Attach 1 message	צרף הודעה אחת
+	Attach {n} messages	צרף {n} הודעות
+	Move to To	העבר אל "אל"
+	Move to Cc	העבר אל "עותק"
+	Move to Bcc	העבר אל "עותק מוסתר"
+	Copy addresses	העתק כתובות
+	Mailing list:	רשימת תפוצה:
+	Unsubscribe	ביטול הרשמה
+	Show the message in its folder	הצג את ההודעה בתיקייה שלה
+	Buttons on a message in the list	לחצנים על הודעה ברשימה
+	Shown when the pointer is over a message, up to {n}.	מוצגים כשהמצביע מעל הודעה, עד {n}.
+	Mark read or unread	סימון כנקראה או כלא נקראה
+	Choose a date…	בחירת תאריך…
+	Pick a time in the future.	בחר מועד עתידי.
+	In 1 minute	בעוד דקה
+	In 1 day	בעוד יום
+	Proposal accepted: the meeting is at {when} now.	ההצעה התקבלה: הפגישה נקבעה כעת ל-{when}.
+	Invitation: {summary}	הזמנה: {summary}
+	Updated: {summary}	עודכן: {summary}
+	Cancelled: {summary}	בוטל: {summary}
+	Cancelled: {summary} ({when})	בוטל: {summary} ({when})
+	{summary} has been cancelled.	הפגישה {summary} בוטלה.
+	{summary} on {when} has been cancelled.	הפגישה {summary} ב-{when} בוטלה.
+	When: {when}	מתי: {when}
+	Where: {place}	איפה: {place}
+	Fwd: {summary}	הועבר: {summary}
+	{who} forwarded you this meeting, organized by {organizer}.	הפגישה הזו הועברה אליך מאת {who}. מארגן: {organizer}.
+	{who} asked you to go to this meeting in their place. It's organized by {organizer}.	התבקשת להשתתף בפגישה הזו במקום {who}. מארגן: {organizer}.
+	Accepted: {summary}	התקבל: {summary}
+	Tentative: {summary}	אולי: {summary}
+	Declined: {summary}	נדחה: {summary}
+	Delegated: {summary}	הואצל: {summary}
+	{who} accepted the invitation to {summary}.	{who}: ההזמנה ל-{summary} התקבלה.
+	{who} tentatively accepted the invitation to {summary}.	{who}: ההזמנה ל-{summary} התקבלה באופן מותנה.
+	{who} declined the invitation to {summary}.	{who}: ההזמנה ל-{summary} נדחתה.
+	{who} asked {delegate} to go to {summary} in their place.	{who}: ההשתתפות ב-{summary} הואצלה אל {delegate}.
+	New time proposed: {summary}	הוצע מועד חדש: {summary}
+	{who} proposes a new time for {summary}: {when}.	{who}: הצעה למועד חדש ל-{summary}: {when}.
+	New time declined: {summary}	המועד החדש נדחה: {summary}
+	The proposed new time for {summary} was declined. The meeting stays as it was.	המועד החדש שהוצע ל-{summary} נדחה. הפגישה נשארת כפי שהייתה.
+	Cancel meeting	ביטול הפגישה
+	Cancel this occurrence	ביטול המופע הזה
+	Send cancellation	שליחת הודעת ביטול
+	Delete without sending	מחיקה בלי לשלוח
+	Message to your guests	הודעה למשתתפים
+	Your guests are sent a cancellation. Add a message to them, if you like.	המשתתפים יקבלו הודעת ביטול. אפשר להוסיף להם הודעה.
+	MailCraft's automatic replies and rules on the server aren't running: another program made its own filters (“{name}”) the ones that run.	התשובות האוטומטיות והכללים של MailCraft בשרת לא פועלים: תוכנה אחרת הפכה את המסננים שלה („{name}”) לאלה שפועלים.
+	Off: another program's filters (“{name}”) run in place of MailCraft's	כבוי: במקום המסננים של MailCraft פועלים המסננים של תוכנה אחרת („{name}”)
+	On, sent by your other filters on the server (“{name}”)	פועל, נשלח על ידי המסננים האחרים שלך בשרת („{name}”)
+	Run my rules again	הפעלת הכללים שלי מחדש
+	These are the replies your other filters on the server (“{name}”) send: change them in the program that made them. MailCraft's can be on only while those are off: the server sends one reply.	אלה התשובות שהמסננים האחרים שלך בשרת („{name}”) שולחים: אפשר לשנות אותן בתוכנה שיצרה אותם. התשובות של MailCraft יכולות לפעול רק כשאלה כבויות: השרת שולח תשובה אחת.
+	These rules aren't running: another program made its own filters the ones that run. Run them again here, with that program's.	הכללים האלה לא פועלים: תוכנה אחרת הפכה את המסננים שלה לאלה שפועלים. אפשר להפעיל אותם כאן מחדש, יחד עם אלה של התוכנה ההיא.
+	Account: {email}	חשבון: {email}
+	Details	פרטים
+	Event: “{name}”, {when}	אירוע: „{name}”, {when}
+	Message: “{subject}”, from {from}	הודעה: „{subject}”, מאת {from}
+	Task: “{name}”	משימה: „{name}”
+	This occurrence: {when}	המופע הזה: {when}
+	To: {who}	אל: {who}
+	Asking their server…	שואלים את השרת שלהם…
+	Click a time to move the meeting there	לחיצה על שעה מעבירה אליה את הפגישה
+	Hide Scheduling Assistant	הסתרת עוזר התזמון
+	Scheduling Assistant	עוזר התזמון
+	The next time you and your guests are all free	הזמן הבא שבו את/ה וכל המשתתפים פנויים
+	Their times can't be had: {why}	אי אפשר לקבל את הזמנים שלהם: {why}
+	You	את/ה
+	{free} of {all} free	{free} מתוך {all} פנויים
+	Pictures from the web weren't loaded.	תמונות מהאינטרנט לא נטענו.
+	(The rest of the message didn't fit in this document.)	(שאר ההודעה לא נכנס למסמך הזה.)
+	Attach files	צירוף קבצים
+	Save as	שמירה בשם
+	Save attachments to	שמירת הקבצים המצורפים בתיקייה
+	Trust a certificate file	מתן אמון בקובץ תעודה
+	Import categories	ייבוא קטגוריות
+	Open mail file	פתיחת קובץ דואר
+	Insert pictures	הוספת תמונות
+	All files	כל הקבצים
+	Certificate with its key	תעודה עם המפתח שלה
+	Certificate	תעודה
+	Mail files	קובצי דואר
+	MailCraft categories	קטגוריות של MailCraft
+	MailCraft data files	קובצי נתונים של MailCraft
+	MailCraft rules	כללים של MailCraft
+	OpenPGP key	מפתח OpenPGP
+	Outlook data files	קובצי נתונים של Outlook
+	PDF document	מסמך PDF
+	Contact card	כרטיס איש קשר
+	Web page	דף אינטרנט
+	{ext} file	קובץ {ext}
+	Mailing list (List-Id) contains	רשימת התפוצה (List-Id) מכילה
+	is from the list “{text}”	מרשימת התפוצה „{text}”
+	Create event	יצירת אירוע
+	Create task	יצירת משימה
+	New task list	רשימת משימות חדשה
+	Task list name	שם רשימת המשימות
+	New task list…	רשימת משימות חדשה…
+	Reminders over other apps' windows	תזכורות מעל חלונות של אפליקציות אחרות
+	The Reminders window comes up over the app you're working in, without taking the keyboard from it.	חלון התזכורות מופיע מעל האפליקציה שבה אתם עובדים, בלי לקחת ממנה את המקלדת.
+	Above a message: its tracking pictures, links that report clicks, and text it hides from you	מעל ההודעה: תמונות המעקב שבה, קישורים שמדווחים על לחיצות, וטקסט שהיא מסתירה ממך
+	Ask	לשאול
+	Notes about tracking and hidden text	הערות על מעקב וטקסט מוסתר
+	Show web pictures	הצגת תמונות מהאינטרנט
+	This message is in Junk Email or its sender is blocked, so its pictures stay hidden.	ההודעה הזו בדואר זבל או שהשולח שלה חסום, ולכן התמונות שלה נשארות מוסתרות.
+	Unless suspicious	אלא אם היא חשודה
+	Unless suspicious: when your mail server confirmed who sent a message. Always: every message but those in Junk and from blocked senders. The server each picture is on can see your IP address and when you opened it; tracking pictures stay blocked	אלא אם היא חשודה: כששרת הדואר שלך אישר מי שלח את ההודעה. תמיד: כל הודעה מלבד אלה שבדואר זבל ואלה משולחים חסומים. השרת שעליו נמצאת כל תמונה יכול לראות את כתובת ה-IP שלך ומתי פתחת את ההודעה; תמונות מעקב נשארות חסומות
+	For mail to	לדואר אל
+	Every account	כל החשבונות
+	Mark as read in the reading pane	סימון כנקרא בחלונית הקריאה
+	Turned off for a folder it's in	כבוי עבור תיקייה שהיא נמצאת בה
+	Not in {folders}: a folder's right-click menu turns it off and on.	לא בתיקיות {folders}: תפריט הלחיצה הימנית של תיקייה מכבה ומפעיל זאת.
+	“{name}” deleted.	„{name}” נמחק.
+	Writing	כתיבה
+	Privacy and safety	פרטיות ובטיחות
+	Find a setting	חיפוש הגדרה
+	No setting matches that.	אין הגדרה שתואמת.
+	Search mail	חפש בדואר
+	Old mail is being archived already: wait until that's done.	דואר ישן כבר מועבר לארכיון: יש להמתין עד שזה יסתיים.
+	no access	אין גישה
+	already open	כבר פתוח
+	1 message moved to Deleted Items	הודעה אחת הועברה אל פריטים שנמחקו
+	{n} messages moved to Deleted Items	{n} הודעות הועברו אל פריטים שנמחקו
+	“{folder}” moved to Deleted Items	"{folder}" הועבר אל פריטים שנמחקו
+	Found the server settings for {domain}.	נמצאו הגדרות השרת עבור {domain}.
+	Outgoing server's user name	שם המשתמש של השרת היוצא
+	Outgoing server's password	הסיסמה של השרת היוצא
+	Saved: type to replace it	נשמרה: יש להקליד כדי להחליף
+	Show the password	הצגת הסיסמה
+	Hide the password	הסתרת הסיסמה
+	Purple	סגול
+	Keyword on the server: {keyword}	מילת מפתח בשרת: {keyword}
+	A rule files, flags or answers mail as it arrives. New rule… makes one.	כלל מתייק, מסמן או עונה לדואר כשהוא מגיע. "כלל חדש…" יוצר כלל.
+	Use this address	שימוש בכתובת זו
+	Not now	לא עכשיו
+	AutoArchive is due: archive old mail now, as it's set to?	הגיע זמן הארכוב האוטומטי: להעביר עכשיו דואר ישן לארכיון, כפי שהוגדר?
+	Passphrase	ביטוי סיסמה
+	Leave it empty if {file} has none.	יש להשאיר ריק אם ל-{file} אין.
+	Card module	מודול הכרטיס
+	Card PIN	קוד PIN של הכרטיס
+	The one your card came with. OpenSC's works with most cards.	המודול שהגיע עם הכרטיס. המודול של OpenSC עובד עם רוב הכרטיסים.
+	No email certificates were found in Windows' Personal store.	לא נמצאו אישורי דואר אלקטרוני במאגר האישי של Windows.
+	No email certificates were found in the Keychain.	לא נמצאו אישורי דואר אלקטרוני במחזיק המפתחות.
+	Install the one your organisation or certificate authority gave you in Windows, or import its file under Security in File › Options.	יש להתקין ב-Windows את האישור שקיבלת מהארגון או מרשות האישורים, או לייבא את הקובץ שלו באבטחה בקובץ › אפשרויות.
+	Add the one your organisation or certificate authority gave you to the Keychain, or import its file under Security in File › Options.	יש להוסיף למחזיק המפתחות את האישור שקיבלת מהארגון או מרשות האישורים, או לייבא את הקובץ שלו באבטחה בקובץ › אפשרויות.
+	No certificate with its key was found on the card.	לא נמצא בכרטיס אישור עם המפתח שלו.
+	Check the card is in its reader and the module is the one it came with.	יש לוודא שהכרטיס נמצא בקורא ושהמודול הוא זה שהגיע איתו.
+	Choose the file old mail goes to, or to delete it.	יש לבחור את הקובץ שאליו יעבור הדואר הישן, או לבחור למחוק אותו.
+	Find someone	חיפוש אדם
+	New messages	הודעות חדשות
+	Replies and forwards	תשובות והעברות
+	More formatting	עוד עיצוב
+	Follow up · Due today	מעקב · היעד היום
+	Follow up · Due {date}	מעקב · היעד: {date}
+	Follow up · Overdue: it was due {date}	מעקב · באיחור: היעד היה {date}
+	Completed on {date}	הושלם ב-{date}
+	Add recipients	הוספת נמענים
+	Add guests	הוספת אורחים
+	Close the To-Do Bar	סגירת סרגל המטלות
+	Take it off	הסרה
+	Name and work	שם ועבודה
+	More	עוד
+	Add email	הוספת דואר אלקטרוני
+	Add phone	הוספת טלפון
+	Marked as read	סימון כנקרא
+	As soon as it's shown	ברגע שהיא מוצגת
+	{n} seconds after it's shown	{n} שניות אחרי שהיא מוצגת
+	Messages kept from each folder	הודעות שנשמרות מכל תיקייה
+	Messages downloaded in full to read offline	הודעות שמורדות במלואן לקריאה ללא חיבור
+	Keep messages light in the dark theme	השארת הודעות בהירות בערכת הנושא הכהה
+	Top bar in the panes' colours	הסרגל העליון בצבעי החלוניות
+	Use a certificate on this computer	שימוש באישור במחשב זה
+	How MailCraft works	איך MailCraft עובד
+	No rules yet: make one in Rules, on the Home tab.	אין כללים עדיין: אפשר ליצור כלל בכללים, בכרטיסייה בית.
+	Open data file…	פתיחת קובץ נתונים…
+	Open message file…	פתיחת קובץ הודעה…
+	Open on GitHub	פתיחה ב-GitHub
+	Outlook or MailCraft data file	קובץ נתונים של Outlook או MailCraft
+	Saved message (.eml or .msg)	הודעה שמורה (‎.eml או ‎.msg)
+	Signing and encrypting mail: S/MIME certificates and OpenPGP keys	חתימה והצפנה של דואר: אישורי S/MIME ומפתחות OpenPGP
+	Updates	עדכונים
+	Access code (optional)	קוד גישה (אופציונלי)
+	Add a meeting room	הוספת חדר ישיבות
+	Add a room	הוספת חדר
+	Add room…	הוספת חדר…
+	That isn't a meeting link: paste the room's https:// address.	זה לא קישור לישיבה: יש להדביק את כתובת ה-https:// של החדר.
+	That isn't a server's name, such as jitsi.example.org.	זה לא שם של שרת, כמו jitsi.example.org.
+	Type an address (name@example.com) or a domain (@example.com).	יש להקליד כתובת (name@example.com) או דומיין (‎@example.com).
+	Activity	פעילות
+	Mail isn't sent or received until you go online	דואר לא נשלח ולא מתקבל עד שתתחבר
+	Go online	התחבר
+	Couldn't connect	לא ניתן היה להתחבר
+	It installs when you close MailCraft, or now as it restarts	העדכון יותקן כשתסגור את MailCraft, או עכשיו בהפעלה מחדש
+	Exporting {account} to {file}	מייצא את {account} אל {file}
+	Deleting old mail	מוחק דואר ישן
+	Archiving old mail to {file}	מעביר דואר ישן לארכיון ב-{file}
+	Making your mail searchable	מכין את הדואר שלך לחיפוש
+	{n} messages so far	{n} הודעות עד כה
+	Needs you	דורש את תשומת לבך
+	Recent	אחרונים
+	Nothing's going on in the background	לא מתבצע דבר ברקע
+	Compose messages in HTML	כתיבת הודעות ב-HTML
+	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	ההודעות נשלחות כ-HTML גם ללא עיצוב, כך שחתימה ששרת הדואר מוסיף שומרת על העיצוב שלה.
+	Put a line above signatures	הוסף קו מעל החתימות
+	Signatures start with the “-- ” line that tells mail programs where one begins.	חתימות מתחילות בשורה “-- ”, שלפיה תוכנות דואר יודעות היכן מתחילה חתימה.
+	Play a sound	השמע צליל
+	The system's new mail sound, which its sound settings can change	צליל הדואר החדש של המערכת, שאפשר לשנות בהגדרות הצליל
+	It says inside that it's from {claimed}, but no signature confirms that.	בתוכה כתוב שהיא מאת {claimed}, אבל שום חתימה לא מאשרת זאת.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	היא מוצגת כאילו נשלחה מהכתובת שממנה שרת הדואר קיבל אותה. היזהרו במה שהיא מבקשת.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	כללים שכובו ב-Outlook, או שפועלים רק במחשב שלו, נמצאים בעותק הכללים של Outlook עצמו, ואינם מוצגים כאן.
+	Change the rules on the server?	לשנות את הכללים בשרת?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook שומר עותק משלו של הכללים האלה. שינוי שלהם כאן מסיר אותו, ואיתו את הכללים ש-Outlook שומר כבויים או מריץ רק במחשב שלו. לא ניתן לבטל פעולה זו.
+	Change the rules	שינוי הכללים
+	Expand group	הרחבת הקבוצה
+	Group of {n} people	קבוצה של {n} אנשים
+	Don't answer	ללא תשובה
+	Colour	צבע
+	Next 7 days	7 הימים הבאים
+	No category	ללא קטגוריה
+	{done} of {total} subtasks done	{done} מתוך {total} תתי־משימות הושלמו
+	Open the message	פתח את ההודעה
+	Flag it in Sent Items to follow up: a reply to it marks it complete	סמן אותו בפריטים שנשלחו למעקב: תשובה אליו מסמנת אותו כהושלם
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	לא ניתן היה לקרוא את הדואר שנשלח למעקב: תשובה אליו לא תסמן אותו כהושלם
+	Rooms…	חדרים…
+	The meeting rooms and equipment your server lists	חדרי הישיבות והציוד שהשרת שלך מציע
+	Finding rooms…	מחפשים חדרים…
+	Rooms can't be listed: {why}	אי אפשר להציג את החדרים: {why}
+	Your server lists no rooms	השרת שלך לא מציע חדרים
+	{name} (equipment)	{name} (ציוד)
+	It's formatted on your server: changing its words here saves it as plain text.	היא מעוצבת בשרת שלך: שינוי המילים שלה כאן ישמור אותה כטקסט רגיל.
+	Only between these times	רק בין המועדים האלה
+	the replies stop before they start	התשובות נעצרות לפני שהן מתחילות
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	כל שולח מקבל תשובה אחת, לא תשובה לכל הודעה. הן נשמרות בשרת הדואר שלך, כך שהן פועלות גם כשהמחשב כבוי.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	רשימות תפוצה, דואר המוני ודואר שנשלח אוטומטית אינם מקבלים תשובה.
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	גם המסננים האחרים שלך בשרת („{name}“) שולחים תשובה אוטומטית. השרת שולח תשובה אחת בכל פעם: כששתיהן פעילות הוא עלול לא לשלוח אף אחת ולא להפעיל אף אחד מהכללים שלך. כבה אחת מהן.
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	פעילות, וגם המסננים האחרים שלך בשרת („{name}“) שולחים תשובה: כבה אחת מהן
+	Automatic replies are on	התשובות האוטומטיות פעילות
+	Turn off	כיבוי
+	{account}: until {when}	{account}: עד {when}
+	Ended {when}	הסתיימו ב-{when}
+	DD/MM/YYYY	DD/MM/YYYY
+	MM/DD/YYYY	MM/DD/YYYY
+	DD.MM.YYYY	DD.MM.YYYY
+	YYYY.MM.DD	YYYY.MM.DD
+	From:	מאת:
+	Sent:	נשלח:
+	Subject:	נושא:
+	{n}% complete	{n}% הושלם
+	Sent to the printer	נשלח למדפסת
+	It couldn't be printed: {error}	לא ניתן היה להדפיס: {error}
+	As shown	כפי שמוצג
+	As a list	כרשימה
+	Importance	חשיבות
+	Received	התקבל
+	Reset column widths	איפוס רוחב העמודות
+	{column}, sorted ascending	{column}, ממוין בסדר עולה
+	{column}, sorted descending	{column}, ממוין בסדר יורד
+	Saved {time}	נשמר {time}
+	Save drafts as you write	שמירת טיוטות בזמן הכתיבה
+	A message being written is saved in Drafts this often while it changes	הודעה שנכתבת נשמרת בטיוטות בתדירות זו כל עוד היא משתנה
+	My templates	התבניות שלי
+	No templates yet	אין עדיין תבניות
+	New template…	תבנית חדשה…
+	New template from the selection…	תבנית חדשה מהבחירה…
+	Edit templates…	עריכת תבניות…
+	New template	תבנית חדשה
+	Template	תבנית
+	Title	כותרת
+	Another template has that title.	לתבנית אחרת יש כותרת זו.
+	Write the template's text, or paste it…	כתבו את טקסט התבנית או הדביקו אותו…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	מעוצב כמו בהודעה: הדגשה, צבעים, רשימות וקישורים נשמרים, תמונות לא
+	Condition	תנאי
+	Action	פעולה
+	Remember on this computer	לזכור במחשב הזה
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	נשמרת במחזיק המפתחות של המערכת במחשב הזה, לא בתיקייה של MailCraft: במחשב אחר היא תתבקש שוב.
+	Nickname	כינוי
+	Profession	מקצוע
+	IM address	כתובת צ'אט
+	Anniversary	יום נישואין
+	Middle name	שם אמצעי
+	Prefix	קידומת
+	Suffix	סיומת
+	Add name details	הוספת פרטי שם
+	Add web page	הוספת דף אינטרנט
+	Add IM address	הוספת כתובת צ'אט
+	Web and IM	אינטרנט וצ'אט
+	{key}, waiting for the next key	{key}, ממתין למקש הבא
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	לא ניתן היה לקרוא את קיצורי המקלדת שלך ב-{file}, ולכן נעשה שימוש בקיצורים של MailCraft: {error}
+	Some keys in {file} were left out: {keys}	חלק מהמקשים ב-{file} הושמטו: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space
+	Services	שירותים
+	Hide MailCraft	הסתר את MailCraft
+	Hide others	הסתר אחרים
+	Quit MailCraft	צא מ-MailCraft
+	Redo	בצע שוב
+	Move left	הזז שמאלה
+	Move right	הזז ימינה
+	Reset column order	איפוס סדר העמודות
+	Checkboxes	תיבות סימון
+	Select this message	בחר הודעה זו
+	Select none	בטל את כל הבחירות
+	New data file	קובץ נתונים חדש
+	New data file…	קובץ נתונים חדש…
+	MailCraft data file	קובץ נתונים של MailCraft
+	MailCraft data file (.mailcraft)	קובץ נתונים של MailCraft (.mailcraft)
+	Make a data file	יצירת קובץ נתונים
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	קובץ נתונים ריק במחשב זה: תיבת דואר נפרדת, ללא שרת. דואר שתעביר או תעתיק אליו נשמר כאן, מחוץ לשרת.
+	Add picture…	הוספת תמונה…
+	Change picture…	שינוי תמונה…
+	Remove picture	הסרת תמונה
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} לא יכול לשמש כתמונה של איש קשר: זו לא תמונה ש-MailCraft יכול לקרוא
+	{name} – Event	{name} – אירוע
+	{name} – Task	{name} – משימה
+	{name} – Contact	{name} – איש קשר
+	{email} needs its password	{email} צריך את הסיסמה
+	{email} needs you to sign in again	{email}: צריך להיכנס שוב
+	Previous message	ההודעה הקודמת
+	Next message	ההודעה הבאה
+	Guests	אורחים
+	Organizer	מארגן
+	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	לא ניתן היה להוריד את העדכון: {error}
+	Calendar views	תצוגות לוח שנה
+	People views	תצוגות אנשים
+	Customize toolbar	התאמה אישית של סרגל הכלים
+	Customize toolbar…	התאמה אישית של סרגל הכלים…
+	Its own buttons, in their own order	הכפתורים המקוריים שלו, בסדר המקורי
+	More buttons	כפתורים נוספים
+	No buttons on this toolbar. Add one from those below.	אין כפתורים בסרגל כלים זה. הוסף אחד מאלה שלמטה.
+	On the toolbar	בסרגל הכלים
+	Reset toolbar	איפוס סרגל הכלים
+	The buttons each module's Home tab shows, and their order	הכפתורים שמציגה הכרטיסייה בית בכל מודול, והסדר שלהם
+	The buttons on the Home tab, in their order. Changes show at once.	הכפתורים בכרטיסייה בית, לפי הסדר שלהם. השינויים מוצגים מיד.
+	The toolbar has its own buttons again.	סרגל הכלים חזר לכפתורים המקוריים שלו.
+	Toolbar	סרגל כלים
+	“{name}” taken off the toolbar.	„{name}” הוסר מסרגל הכלים.
+	{address} couldn't be opened: {error}	לא ניתן היה לפתוח את {address}: {error}
+	none of its folders could be opened: ask for Full Access to it	לא ניתן היה לפתוח אף אחת מהתיקיות שלה: בקש גישה מלאה אליה
+	you don't have access to it: ask for Full Access to it	אין לך גישה אליה: בקש גישה מלאה אליה
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft מסרבת לתיבה הזו: היכנס שוב כדי לאשר קריאה של התיבות שיש לך גישה אליהן, או בקש גישה מלאה אליה
+	Use your mail service's server?	להשתמש בשרת של שירות הדואר שלך?
+	Trust a certificate made out to other names?	לתת אמון באישור שהונפק לשמות אחרים?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	האישור ש-{host} מציג הונפק ל-{names}, ולא ל-{host}. שירות דואר עשוי להפעיל את הדואר של הדומיין שלך על שרתים בשמות משלו, אבל גם מישהו שנמצא בינך לבין השרת יכול להציג אישור כזה.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	שירות הדואר שלך מציין {servers} לשם כך, והאישור הונפק לשם הזה. MailCraft יכולה להשתמש בו במקום, עם הבדיקה הרגילה: אין צורך לתת אמון בשום דבר.
+	Use your mail service's server	שימוש בשרת של שירות הדואר
+	Looking for your mail service's own servers…	מחפש את השרתים של שירות הדואר שלך…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	תן בו אמון רק אם שירות הדואר מאשר שהשרתים שלו נקראים בשמות האלה, או אם הזנת השם שהוא מציין בהגדרות השרת לא עובדת.
+	Checking the settings…	בודק את ההגדרות…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	שרת לא ענה כמצופה. בדקו את ההגדרות, או המשיכו בכל זאת: MailCraft ימשיך לנסות להתחבר.
+	Add anyway	הוסף בכל זאת
+	Save anyway	שמור בכל זאת
+	Mail can't be sent	לא ניתן לשלוח דואר
+	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft לא מקבלת דואר לשליחה מחשבון זה דרך SMTP: הארגון שלו כיבה זאת
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph שולח דואר בלי SMTP, ומביא גם את לוח השנה ואנשי הקשר של החשבון. החשבון מתחיל מחדש דרכו: הדואר שלו יורד מהשרת, ומה שממתין בדואר היוצא נשלח דרכו.
+	Save as Search Folder…	שמירה כתיקיית חיפוש…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	בערכת הנושא הכהה, הודעות שאתה קורא וכותב נשארות על דף בהיר, בצבעים שלהן
+	Edit subject	עריכת הנושא
+	Remind me of attachments I mention	הזכר לי קבצים מצורפים שאני מזכיר
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	הודעה שאומרת שמשהו מצורף, כמו „ראה קובץ מצורף”, שואלת לפני שהיא נשלחת בלי שום דבר מצורף.
+	The message says “{word}”, but nothing is attached.	ההודעה אומרת „{word}”, אבל שום דבר לא מצורף.
+	“{name}” is still open: save or close it first.	„{name}” עדיין פתוח: שמור או סגור אותו קודם.
+	Finish or close the dialog open in the main window first.	סיים או סגור קודם את תיבת הדו-שיח הפתוחה בחלון הראשי.
+	Finish or close the dialog open in the window of the message you're writing first.	סיים או סגור קודם את תיבת הדו-שיח הפתוחה בחלון ההודעה שאתה כותב.
+	It was deleted since you opened it. Copy what you need, then close it.	הפריט נמחק מאז שפתחת אותו. העתק את מה שאתה צריך, ואז סגור אותו.
+	It was changed since you opened it. Save again to keep what's here instead.	הפריט השתנה מאז שפתחת אותו. שמור שוב כדי לשמור את מה שכאן במקום זאת.
+	Forward to	העבר אל
+	Add to the subject	הוסף לנושא
+	Each message is forwarded to them, then the rest is done.	כל הודעה מועברת אליהם, ואז מתבצע השאר.
+	Expand/collapse defaults	ברירות מחדל להרחבה ולכיווץ
+	As last left	כפי שהושארו לאחרונה
+	All expanded	הכול מורחב
+	All collapsed	הכול מכווץ
+	Show fewer	הצגת פחות
+	Send files from Word, Excel and other programs with MailCraft	שליחת קבצים מ-Word, מ-Excel ומתוכניות אחרות באמצעות MailCraft
+	Sending a file by email from them opens a new message here, with the file attached	שליחת קובץ בדוא״ל מהן פותחת כאן הודעה חדשה עם הקובץ מצורף
+	Sending from other programs couldn't be changed: {error}	לא ניתן היה לשנות את השליחה מתוכניות אחרות: {error}
+	Keyboard shortcuts	קיצורי מקלדת
+	Every key and what it does	כל מקש ומה הוא עושה
+	Yours, from {file}	שלך, מתוך {file}
+	MailCraft's	של MailCraft
+	Flag / Unflag	סימון / ביטול סימון
+	First message	ההודעה הראשונה
+	Last message	ההודעה האחרונה
+	A page down	עמוד למטה
+	A page up	עמוד למעלה
+	Select the next message too	בחירת ההודעה הבאה גם כן
+	Select the previous message too	בחירת ההודעה הקודמת גם כן
+	Select to the first message	בחירה עד ההודעה הראשונה
+	Select to the last message	בחירה עד ההודעה האחרונה
+	Select a page down	בחירת עמוד למטה
+	Select a page up	בחירת עמוד למעלה
+	Larger text	טקסט גדול יותר
+	Smaller text	טקסט קטן יותר
+	Text at its own size	טקסט בגודל הרגיל
+	“{name}” removed from Favorites	"{name}" הוסר ממועדפים
+	The calendar of {email} isn't synced	היומן של {email} אינו מסונכרן
+	Show it here…	הצגה כאן…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	עם סיסמת אפליקציה, Google מאפשרת לאפליקציות דואר לקרוא דואר בלבד, לא את היומן. הכתובת הסודית שלו מציגה אותו כאן, לקריאה בלבד: בהגדרות של יומן Google באינטרנט בוחרים את היומן, אחר כך „שילוב היומן”, ומעתיקים את הכתובת הסודית בפורמט iCal. כל מי שיש לו הכתובת הזו יכול לקרוא את היומן.
+	Open Google Calendar's settings	פתיחת ההגדרות של יומן Google
+	Meeting request	הזמנה לפגישה
+	Meeting cancelled	הפגישה בוטלה
+	Meeting response	תשובה לפגישה

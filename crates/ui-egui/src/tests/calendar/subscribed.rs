@@ -1,4 +1,5 @@
-//! Calendars subscribed to by their link, in the Calendar's side pane.
+//! Calendars subscribed to by their link, in the Calendar's side pane, and the menu each
+//! calendar there has (its colour, issue #337).
 
 use super::*;
 
@@ -86,4 +87,89 @@ fn a_control_click_on_a_mac_opens_a_calendars_menu() {
     let menu = mac(&mut a, vec![]);
     at(&menu, "Remove this calendar");
     assert_eq!(subscribed(&a), 1, "the menu is open, nothing done yet");
+}
+
+/// Issue #337: a calendar's colour couldn't be chosen. Its right-click menu has Colour, as
+/// Outlook's: Automatic (its own) and the palette's colours by name, the one it has ticked; one
+/// picked is its box's colour, and Automatic gives it its own again.
+#[test]
+fn a_calendars_colour_is_chosen_from_its_menu() {
+    let (mut a, ctx, name, _) = with_holidays("calendar-colour-menu");
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    // The fill of its box, at the start of its row.
+    let fill = |a: &mut MailApp| {
+        let out = sized_frame(&ctx, a, size, vec![]);
+        out.shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Rect(r) if (r.rect.width() - 14.0).abs() < 0.5 && (r.rect.center().y - name.y).abs() < 8.0 && r.rect.max.x < name.x => {
+                Some(r.fill)
+            }
+            _ => None,
+        })
+    };
+    let chosen = |a: &MailApp| a.session.pim.values().find_map(|p| p.chosen_colors.values().next().copied());
+    let own = fill(&mut a);
+    let teal = crate::theme::category_color(6, a.ui.tokens.dark);
+    assert_ne!(own, Some(teal));
+    let pick = |a: &mut MailApp, colour: &str| {
+        click_at(&ctx, a, name, egui::PointerButton::Secondary, Modifiers::NONE);
+        let colour_item = at(&texts(&ctx, a, vec![]), "Colour");
+        click(&ctx, a, colour_item);
+        let menu = texts(&ctx, a, vec![]);
+        for n in ["Automatic", "Red", "Orange", "Green", "Blue", "Purple", "Yellow", "Teal", "Pink"] {
+            at(&menu, n);
+        }
+        click(&ctx, a, at(&menu, colour));
+        frame(&ctx, a, vec![]);
+    };
+    pick(&mut a, "Teal");
+    assert_eq!(chosen(&a), Some(6));
+    assert_eq!(fill(&mut a), Some(teal), "its box in the colour chosen");
+    pick(&mut a, "Automatic");
+    assert_eq!(chosen(&a), None);
+    assert_eq!(fill(&mut a), own, "its own again");
+}
+
+/// Issue #420: the calendar of a Gmail account with an app password was empty, and nothing said
+/// why. The side pane says it isn't synced; Show it here opens the subscription with how to find
+/// its private address, which goes to that account; Hide puts the note away.
+#[test]
+fn a_calendar_not_synced_is_said_with_the_way_to_show_it() {
+    let (mut a, _) = app("calendar-not-synced");
+    let ctx = egui::Context::default();
+    a.session.oauth_available = vec!["microsoft".into()];
+    for (email, more) in [("zoe@gmail.com", json!({"password": "pw"})), ("zoe@hotmail.com", json!({"oauth": "microsoft"}))] {
+        let mut v = more;
+        v["email"] = json!(email);
+        a.run("account.add", v);
+    }
+    a.run("view.calendar", json!({}));
+    let note = |email: &str| format!("The calendar of {email} isn't synced");
+    let drawn = |a: &mut MailApp| {
+        for _ in 0..3 {
+            texts(&ctx, a, vec![]);
+        }
+        texts(&ctx, a, vec![])
+    };
+    let all = drawn(&mut a);
+    let gmail = at(&all, &note("zoe@gmail.com"));
+    // Each note's own link: the first one under it, where its letters are (a wrapped row's text
+    // begins at the row's start).
+    let under = |all: &[Drawn], what: &str, y: f32| {
+        all.iter().filter(|d| d.text == what && d.seen() && d.rect.center().y > y).map(|d| d.ink.center()).min_by(|a, b| a.y.total_cmp(&b.y)).unwrap()
+    };
+    click(&ctx, &mut a, under(&all, "Show it here…", gmail.y));
+    let id = a.session.accounts.iter().find(|x| x.config.email == "zoe@gmail.com").map(|x| x.config.id.clone()).unwrap();
+    assert!(matches!(&a.ui.dialog, Some(Dialog::SubscribeCalendar { google: Some(g), .. }) if *g == id), "{:?}", a.ui.dialog);
+    at(&drawn(&mut a), "Open Google Calendar's settings");
+    a.ui.dialog = None;
+    let all = drawn(&mut a);
+    let outlook = at(&all, &note("zoe@hotmail.com"));
+    click(&ctx, &mut a, under(&all, "Show it here…", outlook.y));
+    assert!(matches!(&a.ui.dialog, Some(Dialog::GraphCalendar { email, .. }) if email == "zoe@hotmail.com"), "{:?}", a.ui.dialog);
+    a.ui.dialog = None;
+    let all = drawn(&mut a);
+    click(&ctx, &mut a, under(&all, "Hide", at(&all, &note("zoe@hotmail.com")).y));
+    let all = drawn(&mut a);
+    assert!(!all.iter().any(|d| d.text == note("zoe@hotmail.com")));
+    at(&all, &note("zoe@gmail.com"));
 }

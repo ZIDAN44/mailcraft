@@ -23,21 +23,31 @@ use crate::{Action, Dialog};
 mod carets;
 mod layout;
 mod links;
+mod mention;
+mod ops;
 mod pictures;
+pub(crate) mod spelling;
+mod spoken;
 mod toolbar;
 mod tracked;
 mod undo;
-pub(crate) use layout::Card;
+mod word_select;
+
 use layout::*;
+pub(crate) use layout::{Card, CardFor};
 pub(crate) use links::link_dialog;
 use links::*;
+pub(crate) use mention::refresh as refresh_mentions;
+#[cfg(test)]
+pub(crate) use mention::{put as mention, query as mention_at};
+pub(crate) use ops::{Op, apply};
 #[cfg(test)]
 pub(crate) use pictures::FIT_WIDTH;
 pub(crate) use pictures::{fitted_width, own_line, own_size, web_loaded};
 pub use toolbar::Counts;
 #[cfg(test)]
 pub(crate) use toolbar::{count_words, date_choices};
-pub(crate) use toolbar::{ribbon, signature_bar};
+pub(crate) use toolbar::{ribbon, signature_bar, template_bar};
 use tracked::Tracked;
 use undo::{History, Snap};
 
@@ -101,10 +111,21 @@ pub(crate) struct Editor {
     pub(crate) min_height: Option<f32>,
     /// A part of the text drawn as something else, set for each frame by who draws it (a
     /// signature's HTML code, laid out), and where its room was in the last frame.
-    pub(crate) card: Option<Card>,
-    pub(crate) card_rect: Option<Rect>,
+    pub(crate) cards: Vec<Card>,
+    /// Tables pasted stay tables (issue #268): in a message's own text, not a signature's nor a
+    /// block of a reply's original, which keep their text.
+    pub(crate) tables: bool,
+    /// Where each card's room was in the text, this frame.
+    pub(crate) card_rects: Vec<(CardFor, Rect)>,
+    /// The colour text is written in when none is picked, where it isn't the window's (a light
+    /// page in the dark theme, #404): what the font colour's Automatic shows.
+    pub(crate) page_ink: Option<Color32>,
     /// The text as laid out last.
     laid: Laid,
+    /// The misspelled words, and the one right-clicked (issue #174).
+    spelling: spelling::Marks,
+    /// The @mention being typed, and the people suggested for it (issue #313).
+    mention: mention::Mentioning,
 }
 
 impl Editor {
@@ -124,9 +145,13 @@ impl Editor {
             placed: Vec::new(),
             refocus: None,
             min_height: None,
-            card: None,
-            card_rect: None,
+            cards: Vec::new(),
+            tables: false,
+            card_rects: Vec::new(),
+            page_ink: None,
             laid: Laid::default(),
+            spelling: spelling::Marks::default(),
+            mention: mention::Mentioning::default(),
         }
     }
 
@@ -144,6 +169,20 @@ impl Editor {
 
 /// The id of the signature being edited (the signature editor is a message editor of its own).
 pub(crate) const SIGNATURE_ID: u64 = u64::MAX;
+/// The id of the template being edited (issue #327), as the signature's.
+pub(crate) const TEMPLATE_ID: u64 = u64::MAX - 1;
+
+/// Whether `c` is a message, not a signature or a template edited in a dialog: only a message has
+/// people to look up and files to attach.
+fn a_message(c: &Compose) -> bool {
+    c.id < TEMPLATE_ID
+}
+
+/// A look as the editor draws it (tests).
+#[cfg(test)]
+pub(crate) fn text_format(s: &Style, base: Option<&str>, size: u8, t: &Tokens) -> TextFormat {
+    layout::format(s, base, size, t)
+}
 
 /// The message text box's id.
 pub(crate) fn body_id(c: &Compose) -> egui::Id {
@@ -227,111 +266,6 @@ fn line_at(text: &str, at: usize) -> (usize, usize, bool) {
     (line, start, start == i && chars.next().is_none_or(|ch| ch == '\n'))
 }
 
-/// A change the ribbon or a shortcut asks for.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum Op {
-    Bold,
-    Italic,
-    Underline,
-    Strike,
-    Size(u8),
-    Grow,
-    Shrink,
-    Color(Option<[u8; 3]>),
-    Highlight(Option<[u8; 3]>),
-    Bullets,
-    Numbers,
-    Align(Align),
-    Indent,
-    Outdent,
-    Clear,
-    Link(String),
-    Unlink,
-    /// Text put in at the cursor (in place of the selection), as typing would.
-    Insert(String),
-}
-
-/// Apply `op` to the selection (or to what's typed next, when nothing is selected).
-pub(crate) fn apply(ed: &mut Editor, c: &mut Compose, op: Op) {
-    c.styles.fit(&c.body);
-    let n = c.body.chars().count();
-    let sel = ed.sel.start.min(n)..ed.sel.end.min(n);
-    // Typed in, it takes the style typing would; a plain text message stays plain.
-    if let Op::Insert(text) = &op {
-        let style = ed.typing.clone().unwrap_or_else(|| typing_style(&c.body, &c.styles, sel.start));
-        replace(ed, c, sel, text, style);
-        return;
-    }
-    let collapsed = sel.is_empty();
-    // With nothing selected, a character's look is only how what's typed next looks: the text
-    // is as it was, so it's no undo step (one made the next Undo seem to do nothing, and took
-    // Redo away). A paragraph's look changes the text's.
-    let paragraph = matches!(op, Op::Bullets | Op::Numbers | Op::Align(_) | Op::Indent | Op::Outdent | Op::Clear);
-    if !collapsed || paragraph {
-        ed.remember(c, sel.end);
-    }
-    let base = ed.typing.clone().unwrap_or_else(|| typing_style(&c.body, &c.styles, sel.start));
-    let toggled = |get: fn(&Style) -> bool| -> bool { if collapsed { !get(&base) } else { !rich::all(&c.body, &c.styles, sel.clone(), get) } };
-    type F = Box<dyn Fn(&Style) -> Style>;
-    let char_op: Option<F> = match op.clone() {
-        Op::Bold => {
-            let on = toggled(|s| s.bold);
-            Some(Box::new(move |s| Style { bold: on, ..s.clone() }))
-        }
-        Op::Italic => {
-            let on = toggled(|s| s.italic);
-            Some(Box::new(move |s| Style { italic: on, ..s.clone() }))
-        }
-        Op::Underline => {
-            let on = toggled(|s| s.underline);
-            Some(Box::new(move |s| Style { underline: on, ..s.clone() }))
-        }
-        Op::Strike => {
-            let on = toggled(|s| s.strike);
-            Some(Box::new(move |s| Style { strike: on, ..s.clone() }))
-        }
-        Op::Size(z) => Some(Box::new(move |s| Style { size: (z != rich::DEFAULT_SIZE).then_some(z), ..s.clone() })),
-        Op::Grow | Op::Shrink => {
-            let up = op == Op::Grow;
-            Some(Box::new(move |s| {
-                let z = rich::step_size(s.size(), up);
-                Style { size: (z != rich::DEFAULT_SIZE).then_some(z), ..s.clone() }
-            }))
-        }
-        Op::Color(col) => Some(Box::new(move |s| Style { color: col, ..s.clone() })),
-        Op::Highlight(col) => Some(Box::new(move |s| Style { highlight: col, ..s.clone() })),
-        Op::Clear => Some(Box::new(|s| Style { picture: s.picture.clone(), picture_width: s.picture_width, ..Style::default() })),
-        Op::Link(url) => {
-            let url = url.trim().to_string();
-            Some(Box::new(move |s| Style { link: Some(url.clone()), ..s.clone() }))
-        }
-        Op::Unlink => Some(Box::new(|s| Style { link: None, ..s.clone() })),
-        _ => None,
-    };
-    if let Some(f) = char_op {
-        if collapsed {
-            ed.typing = Some(f(&base));
-        } else {
-            c.styles.restyle(&c.body, sel.clone(), f);
-        }
-    }
-    let (first, last) = rich::lines_of(&c.body, sel.clone());
-    let all_list = |kind: List| (first..=last).all(|l| c.styles.para(l).list == kind);
-    match op {
-        Op::Bullets | Op::Numbers => {
-            let kind = if op == Op::Bullets { List::Bullet } else { List::Number };
-            let to = if all_list(kind) { List::None } else { kind };
-            c.styles.relayout(&c.body, sel, |p| p.list = to);
-        }
-        Op::Align(a) => c.styles.relayout(&c.body, sel, |p| p.align = a),
-        Op::Indent => c.styles.relayout(&c.body, sel, |p| p.indent = p.indent.saturating_add(1)),
-        Op::Outdent => c.styles.relayout(&c.body, sel, |p| p.indent = p.indent.saturating_sub(1)),
-        Op::Clear => c.styles.relayout(&c.body, sel, |p| *p = rich::Para { rule: p.rule, ..Default::default() }),
-        _ => {}
-    }
-    c.plain = false;
-}
-
 /// Put `text` in place of the characters in `range`, with style `style`.
 fn replace(ed: &mut Editor, c: &mut Compose, range: Range<usize>, text: &str, style: Style) {
     ed.remember(c, range.end);
@@ -381,7 +315,7 @@ fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
     let listed = para.list != List::None;
     // A card is one thing: Backspace after it, or Delete before it, takes all of it (its
     // unseen letters one at a time would leave the rest of them as text).
-    if let Some(card) = ed.card.clone().filter(|card| !c.sending && ed.sel.is_empty() && card.whole.end <= n) {
+    for card in ed.cards.clone().into_iter().filter(|card| !c.sending && ed.sel.is_empty() && card.whole.end <= n) {
         let first = card.before(&c.body);
         let key = if ed.sel.start == card.whole.end {
             Some(Key::Backspace)
@@ -397,7 +331,7 @@ fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
             let style = typing_style(&c.body, &c.styles, first);
             replace(ed, c, first..card.whole.end, "", style);
             set_selection(&ctx, id, ed.sel.clone());
-            ed.card = None;
+            ed.cards.retain(|k| k.what != card.what);
             return;
         }
     }
@@ -441,16 +375,14 @@ fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
             ops.push(Op::Indent);
         }
     });
-    for op in ops {
-        apply(ed, c, op);
-    }
+    spoken::apply_keyed(ui.ctx(), ed, c, ops);
     if undo_k || redo_k {
         undo(ed, c, &ctx, redo_k);
     }
     if link_k {
         ed.link = Some(LinkForm::open(c, ed.sel.clone()));
     }
-    if book_k && c.id != SIGNATURE_ID {
+    if book_k && a_message(c) {
         acts.push(Action::Dialog(Dialog::select_names(c, crate::dialogs::Recipients::To)));
     }
 }
@@ -461,6 +393,19 @@ fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
 /// none, or it holds no text (a picture alone is pasted as a picture).
 fn paste_formatted(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, id: egui::Id) -> bool {
     let Some(html) = crate::clipboard_html() else { return false };
+    // Tables (cells copied in Excel, a table on a web page) stay tables (issue #268).
+    if let Some(parts) = mailcraft_engine::mime::pasted_tables(&html).filter(|_| ed.tables) {
+        ui.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Paste(_))));
+        c.styles.fit(&c.body);
+        ed.remember(c, ed.sel.start);
+        let n = c.body.chars().count();
+        let end = c.paste_parts(ed.sel.start.min(n)..ed.sel.end.min(n), parts);
+        set_selection(ui.ctx(), id, end..end);
+        ed.sel = end..end;
+        ed.typing = None;
+        ui.ctx().request_repaint();
+        return true;
+    }
     let (add, mut add_styles, found) = mailcraft_engine::mime::signature_html(&html);
     if add.trim().is_empty() || add.chars().all(|ch| ch == PICTURE || ch.is_whitespace()) {
         return false;
@@ -502,6 +447,7 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         }
     }
     if ui.memory(|m| m.has_focus(id)) {
+        mention::keys(ui, ed, c);
         keys(ui, ed, c, acts);
         if !c.plain && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(_)))) {
             paste_formatted(ui, ed, c, id);
@@ -510,32 +456,34 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
     let plain = c.plain;
     let tokens = *t;
     let own = if plain { HashMap::new() } else { pictures::own_sizes(ui.ctx(), ed, c) };
-    let card = ed.card.clone().filter(|_| !plain);
+    let cards: Vec<Card> = if plain { Vec::new() } else { ed.cards.clone() };
+    let mentioning = mention::open(ed);
     // The text box changes the text in this frame, and lays it out at once: its look (and the
     // card's place) moved along with the change, as they are once the frame is over. Laid out
     // with the frame's first ones, all that followed the change was a letter off for a frame: a
     // picture after it was laid out as a letter, and the text under it jumped (issue #114).
     let was = c.body.clone();
+    let (font, size) = (c.font.clone(), c.base_size());
     let (typing, at) = (ed.typing.clone(), ed.sel.start);
-    let mut moved: Option<(String, Styles, Option<Card>)> = None;
+    let mut moved: Option<(String, Styles, Vec<Card>)> = None;
     let mut text = Tracked::new(&mut c.body);
     let styles = &c.styles;
     let laid = &mut ed.laid;
     let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap: f32| {
         let now = buf.as_str();
         if now == was {
-            return layout_kept(laid, ui, now, Lay { st: styles, plain, t: &tokens, wrap, own: &own, card: card.as_ref() });
+            return layout_kept(laid, ui, now, Lay { st: styles, plain, t: &tokens, wrap, own: &own, cards: &cards, font: font.as_deref(), size });
         }
         if moved.as_ref().is_none_or(|(laid_for, ..)| laid_for != now) {
             let mut st = styles.clone();
             let typing = typing.clone().unwrap_or_else(|| typing_style(&was, styles, at));
             st.edit_at(&was, now, &typing, None);
-            moved = Some((now.to_string(), st, card.as_ref().and_then(|card| card.moved(&was, now))));
+            moved = Some((now.to_string(), st, cards.iter().filter_map(|card| card.moved(&was, now)).collect()));
         }
-        let Some((_, st, card)) = moved.as_ref() else {
-            return layout_kept(laid, ui, now, Lay { st: styles, plain, t: &tokens, wrap, own: &own, card: None });
+        let Some((_, st, moved_cards)) = moved.as_ref() else {
+            return layout_kept(laid, ui, now, Lay { st: styles, plain, t: &tokens, wrap, own: &own, cards: &[], font: font.as_deref(), size });
         };
-        layout_kept(laid, ui, now, Lay { st, plain, t: &tokens, wrap, own: &own, card: card.as_ref() })
+        layout_kept(laid, ui, now, Lay { st, plain, t: &tokens, wrap, own: &own, cards: moved_cards, font: font.as_deref(), size })
     };
     // As tall as the pane, or, above the original of a reply shown as it came, as its text.
     let height = ed.min_height.unwrap_or_else(|| if c.quote.is_some() { 96.0 } else { ui.available_height().max(220.0) });
@@ -548,26 +496,34 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
     let behind = ui.painter().add(egui::Shape::Noop);
     // No hint over a first line that's a list item or indented (its bullet is drawn there).
     let p0 = c.styles.para(0);
-    let hint = match (p0.list == List::None && p0.indent == 0 && ed.min_height.is_none(), c.id == SIGNATURE_ID) {
+    let hint = match (p0.list == List::None && p0.indent == 0 && ed.min_height.is_none(), c.id) {
         (false, _) => "",
-        (true, true) => tl!("Write your signature, or paste it…"),
-        (true, false) => tl!("Write your message…"),
+        (true, SIGNATURE_ID) => tl!("Write your signature, or paste it…"),
+        (true, TEMPLATE_ID) => tl!("Write the template's text, or paste it…"),
+        (true, _) => tl!("Write your message…"),
     };
     let out = egui::TextEdit::multiline(&mut text)
         .id(id)
         .frame(egui::Frame::NONE)
         .hint_text(hint)
-        .lock_focus(true)
+        // Tab indents; Escape stays the text's while people are suggested for a mention, to
+        // put them away (it took the keyboard from the text).
+        .event_filter(egui::EventFilter { tab: true, horizontal_arrows: true, vertical_arrows: true, escape: mentioning })
         .desired_width(f32::INFINITY)
         .min_size(vec2(ui.available_width(), height))
         .desired_rows(if ed.min_height.is_some() { 1 } else { 4 })
         .layouter(&mut layouter)
         .show(ui);
+    // A double-click selects the word under the pointer alone (egui's took the word before a
+    // one-letter one too).
+    let word = word_select::narrow_double_click(ui, id, egui::TextBuffer::as_str(&text), &out);
     // What the text was, when the text box changed it.
     let before = text.before();
-    let mut cursor = out.cursor_range.map(|r| {
-        let r = r.as_sorted_char_range();
-        r.start.0..r.end.0
+    let mut cursor = word.or_else(|| {
+        out.cursor_range.map(|r| {
+            let r = r.as_sorted_char_range();
+            r.start.0..r.end.0
+        })
     });
     if right_press
         && !kept.is_empty()
@@ -582,9 +538,8 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
     // A card is passed as one thing: the cursor doesn't stop among its unseen letters (on the
     // way down it comes out after it, on the way up before it), and a selection that reaches
     // into it takes all of it.
-    if let (Some(card), Some(r)) = (&card, cursor.as_mut())
-        && before.is_none()
-    {
+    for card in &cards {
+        let Some(r) = cursor.as_mut().filter(|_| before.is_none()) else { break };
         let (first, last) = (card.before(&c.body), card.whole.end);
         let inside = |p: usize| p > first && p < last;
         let moved = if r.start == r.end && inside(r.start) {
@@ -601,12 +556,17 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
             ui.ctx().request_repaint();
         }
     }
-    // Where its room is: its last line's row, the width of the text.
-    ed.card_rect = card.as_ref().filter(|card| card.range.end <= c.body.chars().count()).map(|card| {
-        let row = out.galley.pos_from_cursor(CCursor::new(card.last_line(&c.body)));
-        let top = out.galley_pos.y + row.min.y + 2.0;
-        Rect::from_min_size(egui::pos2(out.galley_pos.x, top), vec2(out.response.rect.width(), card.size.y))
-    });
+    // Where each one's room is: its last line's row, the width of the text.
+    let n = c.body.chars().count();
+    ed.card_rects = cards
+        .iter()
+        .filter(|card| card.range.end <= n)
+        .map(|card| {
+            let row = out.galley.pos_from_cursor(CCursor::new(card.last_line(&c.body)));
+            let top = out.galley_pos.y + row.min.y + 2.0;
+            (card.what, Rect::from_min_size(egui::pos2(out.galley_pos.x, top), vec2(out.response.rect.width(), card.size.y)))
+        })
+        .collect();
     if let Some(before) = before {
         // The look of what was typed: the ribbon's choice, else the text's at the cursor.
         let typing = ed.typing.take().unwrap_or_else(|| typing_style(&before, &c.styles, ed.sel.start));
@@ -632,9 +592,11 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         set_selection(ui.ctx(), id, at..at);
         ed.sel = at..at;
     }
+    mention::follow(ui, t, ed, c, &out);
     if !c.plain {
         decorate(ui, t, ed, c, &out.galley, out.galley_pos);
     }
+    spelling::marked(ui, t, ed, c, &out, right_press);
     if !out.response.has_focus() && !ed.sel.is_empty() {
         let color = ui.visuals().selection.bg_fill.gamma_multiply(0.45);
         let shapes: Vec<egui::Shape> = carets::selection_rects(&out.galley, ed.sel.clone())
@@ -643,21 +605,27 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
             .collect();
         ui.painter().set(behind, egui::Shape::Vec(shapes));
     }
+    // Its menu is its own, with more in it than any text box's.
+    crate::app::own_menu(&out.response.ctx, out.response.id);
+    // Named for a screen reader, which read it as "edit", nothing more.
+    out.response.ctx.accesskit_node_builder(out.response.id, |n| n.set_label(tl!("Message")));
     text_menu(&out.response, ed, c, acts);
 }
 
-/// The right-click menu on the text, as Outlook's: Cut, Copy, Paste and Select all; the link
-/// (insert, edit, open, remove); and clearing the formatting.
+/// The right-click menu on the text, as Outlook's: a misspelled word's suggestions, Ignore all
+/// and Add to dictionary; Cut, Copy, Paste and Select all; the link (insert, edit, open,
+/// remove); and clearing the formatting.
 fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
     let n = c.body.chars().count();
     let sel = ed.sel.start.min(n)..ed.sel.end.min(n);
     // What's selected, copied out only when it's cut or copied (not every frame).
     let chosen = |text: &str| -> String { chars_in(text, sel.clone()).collect() };
     let link = c.styles.style(sel.start).link.filter(|_| n > 0);
-    let shown = resp.context_menu(|ui| {
+    let shown = crate::menus::right_click(resp, |ui| {
         ui.set_min_width(190.0);
         let item = |ui: &mut Ui, label: &str, keys: &str, enabled: bool| -> bool {
-            let b = egui::Button::new(tl!(label)).shortcut_text(keys);
+            // The keys in the interface's language too (Strg+X in German), as PdfCraft writes them.
+            let b = egui::Button::new(tl!(label)).shortcut_text(tl!(keys));
             let clicked = ui.add_enabled(enabled, b).clicked();
             if clicked {
                 ui.close();
@@ -665,6 +633,9 @@ fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose, acts: &mut
             clicked
         };
         let some = !sel.is_empty();
+        if let Some(offer) = ed.spelling.offer.clone() {
+            spelling::menu_items(ui, ed, c, &offer, acts);
+        }
         if item(ui, "Cut", "Ctrl+X", some && !c.sending) {
             ui.ctx().copy_text(chosen(&c.body));
             let style = typing_style(&c.body, &c.styles, sel.start);
@@ -680,7 +651,7 @@ fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose, acts: &mut
             ed.refocus = Some(sel.clone());
             // Files copied in a file manager are attached instead (Explorer's: egui sends no
             // paste for them on Ctrl+V).
-            if c.id != SIGNATURE_ID {
+            if a_message(c) {
                 acts.push(Action::PasteFiles);
             }
         }
@@ -733,8 +704,8 @@ fn decorate(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, g: &Galle
     let mut pictures = Vec::new();
     ed.placed.clear();
     // (Nothing is drawn over a card's unseen letters: what stands for them is drawn there.)
-    let card = ed.card.clone();
-    let in_card = |i: usize| card.as_ref().is_some_and(|c| c.range.contains(&i));
+    let cards = ed.cards.clone();
+    let in_card = |i: usize| cards.iter().any(|c| c.range.contains(&i));
     for (n, line) in c.body.split('\n').enumerate() {
         let p = if in_card(i) { Default::default() } else { c.styles.para(n) };
         let r = at(i);

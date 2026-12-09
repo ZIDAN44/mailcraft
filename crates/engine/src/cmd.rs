@@ -70,6 +70,7 @@ macro_rules! toggle {
             Ok(json!({"on": s.prefs.$field}))
         })
         .params($params)
+        .setting(stringify!($field))
     };
 }
 
@@ -79,11 +80,18 @@ macro_rules! quick_step {
         CommandSpec::new(concat!("quickStep.", $n), concat!("Quick Step ", $n), "Home › Quick Steps", |s, _| s.run_quick_step(None, Some($n - 1)))
             .key(concat!("Mod+Shift+", $n))
             .when(has_selection)
+            // One that forwards sends mail: agents are asked each time.
+            .asks_when(|s, _| s.quick_step_forwards(None, Some($n - 1)))
     };
 }
 
 /// Show one of Mail, Calendar, People, Tasks and Notes.
 fn set_module(s: &mut Session, module: crate::Module) -> CmdResult {
+    // Leaving Mail ends a search of mail, as Outlook's does (issue #187): it went on behind the
+    // calendar, its words still in the box on the way back. A Search Folder's isn't one typed.
+    if module != crate::Module::Mail && s.search.is_some() && s.open_search_folder_name().is_none() {
+        s.run_search("", crate::SearchScope::All);
+    }
     s.module = module;
     Ok(json!({"module": s.module}))
 }
@@ -103,7 +111,9 @@ mod pim;
 mod printing;
 mod security;
 mod signatures;
+pub(crate) use signatures::signature_param;
 mod tasks;
+mod templates;
 mod view;
 
 /// Every command, in the order the CLI lists them: the Home tab's first, accounts' last.
@@ -117,11 +127,13 @@ pub fn registry() -> Registry {
     all.extend(tasks::commands());
     all.extend(meetings::commands());
     all.extend(files::commands());
+    all.extend(printing::commands());
     all.extend(security::commands());
     all.extend(pgp::commands());
     all.extend(accounts::commands());
     all.extend(data_files::commands());
     all.extend(signatures::commands());
+    all.extend(templates::commands());
     Registry::new(all)
 }
 

@@ -3,6 +3,7 @@
 //! automatic replies, the space it uses and its rules), Open & Export (Outlook data files),
 //! Options and About.
 
+use crate::menus::Choices as _;
 use std::collections::{HashMap, HashSet};
 
 use egui::{Margin, RichText, Sense, Ui, vec2};
@@ -20,6 +21,7 @@ mod info;
 pub(crate) use data_file::report_line;
 mod meetings;
 mod options;
+mod organisation;
 mod pgp;
 mod security;
 #[cfg(test)]
@@ -35,6 +37,8 @@ pub enum Page {
     About,
 }
 
+pub use options::Section;
+
 #[derive(Clone, Debug)]
 pub struct Backstage {
     pub page: Page,
@@ -48,11 +52,26 @@ pub struct Backstage {
     measured: HashSet<String>,
     /// The account Export writes (the one being looked at until another is picked).
     export: Option<String>,
+    /// The part of Options shown, and a search over all of it.
+    pub section: options::Section,
+    find: String,
+    /// Info's Security part opened (S/MIME and OpenPGP, closed until it's wanted).
+    security_open: bool,
 }
 
 impl Backstage {
     pub fn new(page: Page) -> Backstage {
-        Backstage { page, account: None, asked: HashSet::new(), cached: HashMap::new(), measured: HashSet::new(), export: None }
+        Backstage {
+            page,
+            account: None,
+            asked: HashSet::new(),
+            cached: HashMap::new(),
+            measured: HashSet::new(),
+            export: None,
+            section: options::Section::default(),
+            security_open: false,
+            find: String::new(),
+        }
     }
 }
 
@@ -96,38 +115,40 @@ fn kind(a: &AccountState) -> &'static str {
     }
 }
 
+/// What the File page's rail lists, top to bottom.
+pub(crate) const RAIL_LABELS: [&str; 9] = ["Back", "Info", "Open & Export", "Save as", "Save attachments", "Print", "Options", "About", "Exit"];
+
 pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
     let Some(mut b) = st.backstage.take() else { return };
     let mut close = false;
-    // As wide as its longest name in the language shown (bold, as the page open is), within
-    // reason: "Enregistrer les pièces jointes" was cut at the rail's edge.
-    let longest = ["Back", "Info", "Open & Export", "Save As", "Save Attachments", "Print", "Options", "About", "Exit"]
-        .iter()
-        .map(|l| ui.painter().layout_no_wrap(tl!(*l).to_string(), theme::bold(14.0), t.text).size().x)
-        .fold(0.0, f32::max);
-    let rail = (longest + 46.0 + 14.0).clamp(200.0, 280.0);
-    egui::Panel::left("backstage-rail").exact_size(rail).frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(0, 10))).show(
-        ui,
-        |ui| {
+    let rail = rail_width(ui, &t);
+    // Where the interface's lines start, as the folder pane is: the right in Arabic and Hebrew
+    // (it stayed at the left there, its names against its left edge).
+    let side = if crate::i18n::current().rtl() { egui::Panel::right("backstage-rail") } else { egui::Panel::left("backstage-rail") };
+    side.exact_size(rail).frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(0, 10))).show(ui, |ui| {
+        // It scrolls in a short window: Options' parts under it took the rest past the
+        // window's bottom, out of reach (About, Exit and the last parts, at the smallest).
+        egui::ScrollArea::vertical().id_salt("backstage-rail").auto_shrink(false).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             let r = rail_item(ui, &t, Icon::Back, "Back", false);
             if r.clicked() {
                 close = true;
             }
-            ui.add_space(8.0);
+            // Its groups apart by a line (by space alone, they ran together).
+            rail_divider(ui, &t);
             for (page, icon, label) in [(Page::Info, Icon::Info, "Info"), (Page::Open, Icon::Folder, "Open & Export")] {
                 if rail_item(ui, &t, icon, label, b.page == page).clicked() {
                     b.page = page;
                 }
             }
             // The open message, as Outlook's File › Save As, Save Attachments and Print.
-            ui.add_space(8.0);
+            rail_divider(ui, &t);
             let open = s.reading.as_ref().and_then(|r| r.parsed.as_ref());
             let attachments = open.is_some_and(|p| !p.attachments.is_empty());
             for (icon, label, on, action) in [
-                (Icon::File, "Save As", open.is_some(), Action::SaveMessage),
-                (Icon::Attach, "Save Attachments", attachments, Action::SaveAll),
+                (Icon::File, "Save as", open.is_some(), Action::SaveMessage),
+                (Icon::Attach, "Save attachments", attachments, Action::SaveAll),
                 (Icon::Print, "Print", open.is_some(), Action::Print),
             ] {
                 let r = ui.add_enabled_ui(on, |ui| rail_item(ui, &t, icon, label, false)).inner;
@@ -136,32 +157,58 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                     close = true;
                 }
             }
-            ui.add_space(8.0);
-            for (page, icon, label) in [(Page::Options, Icon::Gear, "Options"), (Page::About, Icon::Star, "About")] {
+            rail_divider(ui, &t);
+            for (page, icon, label) in [(Page::Options, Icon::Gear, "Options"), (Page::About, Icon::Unread, "About")] {
                 if rail_item(ui, &t, icon, label, b.page == page).clicked() {
                     b.page = page;
                 }
+                // Options' parts under it, while it's open.
+                if page == Page::Options && b.page == Page::Options {
+                    for section in options::Section::ALL {
+                        let on = b.section == section && b.find.trim().is_empty();
+                        if rail_sub_item(ui, &t, section.label(), on).clicked() {
+                            b.section = section;
+                            b.find.clear();
+                        }
+                    }
+                }
             }
-            // Close MailCraft (the desktop app; a browser tab is closed by the browser).
+            // Close MailCraft (the desktop app; a browser tab is closed by the browser): apart from
+            // the pages (it sat with Options and About).
+            if st.has_files {
+                rail_divider(ui, &t);
+            }
             if st.has_files && rail_item(ui, &t, Icon::Close, "Exit", false).clicked() {
                 // Exit ends MailCraft, where closing the window only hides it (issue #67).
                 st.quit_wanted = true;
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
-        },
-    );
+        });
+    });
     egui::CentralPanel::default().frame(egui::Frame::new().fill(t.bg)).show(ui, |ui| {
         egui::ScrollArea::vertical().auto_shrink(false).id_salt("backstage").show(ui, |ui| {
             egui::Frame::new().inner_margin(Margin { left: 36, right: 36, top: 24, bottom: 32 }).show(ui, |ui| {
-                // At most this wide, and never wider than the window (`set_max_width` alone widens
-                // the page past a narrow window's edge, where it was cut off rather than wrapped).
-                ui.set_max_width(ui.available_width().min(820.0));
-                match b.page {
-                    Page::Info => info(s, &t, st.has_files, ui, &mut b, acts),
-                    Page::Open => open(s, &t, ui, &mut b, acts),
-                    Page::Options => options(s, st, ui, acts),
-                    Page::About => about(s, &t, &st.update, ui, acts),
-                }
+                // Against the side the text starts on, as every row on the page: in Arabic and
+                // Hebrew its headings and cards were at the left.
+                crate::bidi::vertical(ui, |ui| {
+                    // At most this wide, and never wider than the window (`set_max_width` alone widens
+                    // the page past a narrow window's edge, where it was cut off rather than wrapped).
+                    ui.set_max_width(ui.available_width().min(820.0));
+                    match b.page {
+                        Page::Info => info(s, &t, (st.has_files, &st.agents), ui, &mut b, acts),
+                        Page::Open => open(s, &t, ui, &mut b, acts),
+                        Page::Options => options(s, st, ui, b.section, &mut b.find, acts),
+                        Page::About => {
+                            // The organisation's logo (issue #245), made a texture once.
+                            if st.org_logo_tex.is_none()
+                                && let Some(img) = &st.org_logo
+                            {
+                                st.org_logo_tex = Some(ui.ctx().load_texture("organisation-logo", img.clone(), egui::TextureOptions::LINEAR));
+                            }
+                            about(s, &t, (&st.update, st.update_failed.as_deref(), st.org_logo_tex.as_ref()), ui, acts)
+                        }
+                    }
+                });
             });
         });
     });
@@ -170,16 +217,60 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     }
 }
 
+/// The rail is at least this wide.
+const RAIL_LEAST: f32 = 200.0;
+/// And at most this, however long its names.
+const RAIL_MOST: f32 = 360.0;
+/// What the rail leaves the page beside it, at least, in a narrow window.
+const PAGE_LEAST: f32 = 440.0;
+/// Where a name starts in the rail, from its edge (after the icon), and the room after it.
+const NAME_AT: f32 = 46.0;
+const NAME_AFTER: f32 = 14.0;
+
+/// The rail's width: as wide as its longest name in the language shown (bold, as the page open
+/// is), as far as the window leaves room. "Enregistrer les pièces jointes" was cut at its edge,
+/// then Options' parts ("Datenschutz und Sicherheit"); in Russian "Конфиденциальность и
+/// безопасность" still was at the 280 points it went to (issue #340).
+fn rail_width(ui: &Ui, t: &Tokens) -> f32 {
+    let longest = RAIL_LABELS
+        .iter()
+        .copied()
+        .chain(options::Section::ALL.iter().map(|s| s.label()))
+        .map(|l| ui.painter().layout_no_wrap(tl!(l).to_string(), theme::semibold(crate::sizes::BODY), t.text).size().x)
+        .fold(0.0, f32::max);
+    let most = (ui.available_width() - PAGE_LEAST).clamp(RAIL_LEAST, RAIL_MOST);
+    // A point over: a name as wide as its room, to the last fraction, was cut short to "…".
+    (longest.ceil() + 1.0 + NAME_AT + NAME_AFTER).clamp(RAIL_LEAST, most)
+}
+
+/// A rail row's name, from after its icon: on one line, ending in "…" where the rail is too
+/// narrow for it, the whole of it then on hover (a screen reader is told it whole by the row).
+/// It ran past the rail's edge, cut mid-letter (issue #340). Right to left, from the row's right.
+fn rail_name(ui: &Ui, row: egui::Rect, resp: egui::Response, label: &str, font: egui::FontId, color: egui::Color32) -> egui::Response {
+    let at = row.left() + NAME_AT;
+    let galley = crate::widgets::one_line(ui, label, font, color, row.right() - NAME_AFTER - at);
+    let elided = galley.elided;
+    let x = crate::bidi::Mirror::new(row).start(at, galley.size().x);
+    ui.painter().galley(egui::pos2(x, row.center().y - galley.size().y / 2.0), galley, color);
+    if elided { resp.on_hover_text(label) } else { resp }
+}
+
 fn rail_item(ui: &mut Ui, t: &Tokens, icon: Icon, label: &str, on: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
     crate::widgets::named(ui, &resp, tl!(label), true, Some(on));
+    // Inset and rounded, a short bar at its start for the page open (a square block across the
+    // rail, it was, its bar the block's whole height).
+    let inner = r.shrink2(vec2(8.0, 1.0));
     if on || resp.hovered() {
-        ui.painter().rect_filled(r, 0.0, if on { t.accent_soft } else { t.hover_row });
+        ui.painter().rect_filled(inner, f32::from(crate::sizes::CONTROL_RADIUS), if on { t.accent_soft } else { t.hover_row });
     }
+    // Right to left, the bar and the icon at the row's right.
+    let m = crate::bidi::Mirror::new(r);
     if on {
-        ui.painter().rect_filled(egui::Rect::from_min_size(r.min, vec2(3.0, r.height())), 0.0, t.accent);
+        let bar = egui::Rect::from_center_size(egui::pos2(inner.left() + 2.0, inner.center().y), vec2(3.0, 16.0));
+        ui.painter().rect_filled(m.rect(bar), 1.5, t.accent);
     }
-    let ir = egui::Rect::from_center_size(r.left_center() + vec2(26.0, 0.0), vec2(18.0, 18.0));
+    let ir = m.rect(egui::Rect::from_center_size(r.left_center() + vec2(26.0, 0.0), vec2(18.0, 18.0)));
     let enabled = ui.is_enabled();
     icons::paint(
         ui.painter(),
@@ -193,18 +284,32 @@ fn rail_item(ui: &mut Ui, t: &Tokens, icon: Icon, label: &str, on: bool) -> egui
             t.faint
         },
     );
-    ui.painter().text(
-        r.left_center() + vec2(46.0, 0.0),
-        egui::Align2::LEFT_CENTER,
-        tl!(label),
-        if on { theme::bold(14.0) } else { theme::regular(14.0) },
-        if enabled { t.text } else { t.faint },
-    );
-    resp
+    let font = if on { theme::semibold(crate::sizes::BODY) } else { theme::regular(crate::sizes::BODY) };
+    rail_name(ui, r, resp, tl!(label), font, if enabled { t.text } else { t.faint })
+}
+
+/// A thin line between the rail's groups, set in from its edges.
+fn rail_divider(ui: &mut Ui, t: &Tokens) {
+    ui.add_space(5.0);
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().hline(r.x_range().shrink(16.0), r.center().y, egui::Stroke::new(1.0, t.border));
+    ui.add_space(5.0);
+}
+
+/// One of Options' parts in the rail, under it: indented, a line tall.
+fn rail_sub_item(ui: &mut Ui, t: &Tokens, label: &str, on: bool) -> egui::Response {
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
+    crate::widgets::named(ui, &resp, tl!(label), true, Some(on));
+    let inner = r.shrink2(vec2(8.0, 1.0));
+    if on || resp.hovered() {
+        ui.painter().rect_filled(inner, f32::from(crate::sizes::CONTROL_RADIUS), if on { t.accent_soft } else { t.hover_row });
+    }
+    let font = if on { theme::semibold(crate::sizes::BODY) } else { theme::regular(crate::sizes::BODY) };
+    rail_name(ui, r, resp, tl!(label), font, if on { t.text } else { t.dim })
 }
 
 fn heading(ui: &mut Ui, t: &Tokens, text: &str) {
-    ui.label(RichText::new(tl!(text)).font(theme::bold(22.0)).color(t.text));
+    ui.label(RichText::new(tl!(text)).font(theme::semibold(crate::sizes::TITLE)).color(t.text));
     ui.add_space(14.0);
 }
 
@@ -213,14 +318,17 @@ fn card(ui: &mut Ui, t: &Tokens, title: &str, about: Option<&str>, body: impl Fn
     egui::Frame::new()
         .fill(t.surface)
         .stroke(egui::Stroke::new(1.0, t.border))
-        .corner_radius(10)
+        // A surface's corners, as every dialog's and menu's (10, it was); its title the type
+        // ramp's subtitle, which stands over its rows' names (15 points against their 14).
+        .corner_radius(crate::sizes::SURFACE_RADIUS)
         .inner_margin(Margin { left: 20, right: 20, top: 16, bottom: 10 })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new(title).font(theme::bold(15.0)).color(t.text));
+            ui.label(RichText::new(title).font(theme::semibold(crate::sizes::SUBTITLE)).color(t.text));
             if let Some(about) = about {
                 ui.add_space(2.0);
-                ui.label(RichText::new(about).color(t.dim).size(12.5));
+                // As a row's line: one sentence without its stop.
+                ui.label(note(t, about).color(t.dim));
             }
             ui.add_space(6.0);
             body(ui);
@@ -233,30 +341,33 @@ fn card(ui: &mut Ui, t: &Tokens, title: &str, about: Option<&str>, body: impl Fn
 /// the controls leave; when that's too little (a narrow window, wide controls), the controls go
 /// under the text instead, so the two never overlap.
 fn setting_row(ui: &mut Ui, t: &Tokens, first: bool, label: RichText, about: Option<RichText>, control: impl FnOnce(&mut Ui)) {
-    let _ = setting_row_at(ui, t, first, label, about, control);
+    let _ = setting_row_at(ui, t, first, label, about.map(Into::into), control);
 }
 
-/// [`setting_row`], saying where the text and the controls went.
+/// [`setting_row`], saying where the text and the controls went; its line under the name may be
+/// in more than one colour (a note, then what went wrong).
 fn setting_row_at(
     ui: &mut Ui,
     t: &Tokens,
     first: bool,
     label: RichText,
-    about: Option<RichText>,
+    about: Option<egui::WidgetText>,
     control: impl FnOnce(&mut Ui),
 ) -> (egui::Rect, egui::Rect) {
     if !first {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
         ui.painter().rect_filled(r, 0.0, t.border.gamma_multiply(0.6));
     }
-    ui.add_space(7.0);
+    // 12 points above and below, rows at least 56 points tall, 64 with a line under the name
+    // (they were 7 points apart, 42 and 52 tall).
+    ui.add_space(ROW_PAD);
     // How wide the controls and how tall the text were last time (they're laid out after the
     // decision to stack, which they decide).
     let id = ui.scope_id().with(("setting-row", label.text().to_string()));
     let (controls_w, text_h): (f32, f32) = ui.data(|d| d.get_temp(id)).unwrap_or((300.0, 0.0));
     let full = ui.available_width();
     let gap = 24.0;
-    let text = |ui: &mut Ui, label: RichText, about: Option<RichText>| {
+    let text = |ui: &mut Ui, label: RichText, about: Option<egui::WidgetText>| {
         ui.spacing_mut().item_spacing.y = 2.0;
         match about {
             Some(about) => {
@@ -276,10 +387,10 @@ fn setting_row_at(
         let row = ui.scope_builder(egui::UiBuilder::new().layout(crate::bidi::row_from_end(egui::Align::Min).with_main_wrap(true)), control);
         let w = row.response.rect.width();
         remember(ui, id, (controls_w, text_h), (if w + gap + SETTING_TEXT_MIN < full { w } else { controls_w.max(w) }, left.height()));
-        ui.add_space(7.0);
+        ui.add_space(ROW_PAD);
         (left, row.response.rect)
     } else {
-        let height = text_h.max(if about.is_some() { 38.0 } else { 28.0 });
+        let height = text_h.max(if about.is_some() { 40.0 } else { 32.0 });
         let top = ui.cursor().min;
         let rect = egui::Rect::from_min_size(top, vec2(full, height));
         let rtl = crate::i18n::current().rtl();
@@ -299,7 +410,7 @@ fn setting_row_at(
         let text = left.min_rect();
         ui.advance_cursor_after_rect(rect.union(text).union(controls));
         remember(ui, id, (controls_w, text_h), (w, h));
-        ui.add_space(7.0);
+        ui.add_space(ROW_PAD);
         (text, controls)
     }
 }
@@ -321,9 +432,16 @@ fn name(t: &Tokens, s: &str) -> RichText {
     RichText::new(s).color(t.text)
 }
 
+/// A setting's line under its name: one sentence without its full stop, as Windows writes them
+/// (about half ended in one); more than one sentence, as written.
 fn note(t: &Tokens, s: &str) -> RichText {
-    RichText::new(s).color(t.faint).size(12.0)
+    let one = !s.trim_end_matches(['.', '。']).contains(". ") && !s.trim_end_matches(['.', '。']).contains('。');
+    let s = if one && !s.ends_with("...") { s.trim_end_matches(['.', '。']) } else { s };
+    RichText::new(s).color(t.faint).size(crate::sizes::CAPTION)
 }
+
+/// Room above and below a setting's row.
+const ROW_PAD: f32 = 12.0;
 
 /// Open & Export: Outlook data files, and the rules as a file.
 fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<Action>) {
@@ -337,19 +455,39 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
             t,
             tl!("Open a data file"),
             Some(tl!(
-                "Bring in an Outlook data file (.pst) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer."
+                "Bring in an Outlook data file (.pst, .ost) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer."
             )),
             |ui| {
                 let files: Vec<&str> = s.accounts.iter().filter(|a| a.is_data_file()).map(|a| a.config.email.as_str()).collect();
                 let open_now = (!files.is_empty()).then(|| tf!("Open now: {files}", files = files.join(", ")));
-                let label = open_now.as_deref().map_or_else(|| note(t, tl!("No data file is open.")), |s| note(t, s));
-                setting_row(ui, t, true, label, None, |ui| {
-                    if ui.button(tl!("Open…")).clicked() {
+                // A row named for what it opens, what's open now under it (the faint status was its
+                // only label, beside a second "Open…").
+                let now = open_now.as_deref().unwrap_or(tl!("No data file is open."));
+                setting_row(ui, t, true, name(t, tl!("Outlook or MailCraft data file")), Some(note(t, now)), |ui| {
+                    if ui.button(tl!("Open data file…")).clicked() {
                         acts.push(Action::OpenDataFile);
                     }
                 });
             },
         );
+        // Only where MailCraft keeps its mail in data files (not the sample mailbox's cache).
+        if s.store.as_ref().is_some_and(|st| st.data_files_dir().is_some()) {
+            card(
+                ui,
+                t,
+                tl!("Make a data file"),
+                Some(tl!(
+                    "An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server."
+                )),
+                |ui| {
+                    setting_row(ui, t, true, name(t, tl!("MailCraft data file (.mailcraft)")), None, |ui| {
+                        if ui.button(tl!("New data file…")).clicked() {
+                            acts.push(Action::NewDataFile);
+                        }
+                    });
+                },
+            );
+        }
         card(
             ui,
             t,
@@ -358,8 +496,9 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
                 "See a saved message (.eml or Outlook's .msg) in a window of its own, without adding it to a folder. Its pictures from the web are loaded only if you ask, and nothing in it runs."
             )),
             |ui| {
-                setting_row(ui, t, true, note(t, tl!("Nothing is kept: closing it leaves no trace in your mail.")), None, |ui| {
-                    if ui.button(tl!("Open…")).clicked() {
+                let about = note(t, tl!("Nothing is kept: closing it leaves no trace in your mail."));
+                setting_row(ui, t, true, name(t, tl!("Saved message (.eml or .msg)")), Some(about), |ui| {
+                    if ui.button(tl!("Open message file…")).clicked() {
                         acts.push(Action::OpenMailFile);
                     }
                 });
@@ -391,10 +530,10 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
                         if ui.button(tl!("Export…")).clicked() {
                             acts.push(Action::ExportDataFile(id.clone()));
                         }
-                        egui::ComboBox::from_id_salt("export-account")
+                        let r = egui::ComboBox::from_id_salt("export-account")
                             .width(300.0)
                             .selected_text(label)
-                            .show_ui(ui, |ui| {
+                            .show_choices(ui, |ui| {
                                 for a in &s.accounts {
                                     if ui.selectable_label(&a.config.id == id, account_label(a)).clicked() {
                                         b.export = Some(a.config.id.clone());
@@ -403,6 +542,12 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
                             })
                             .response
                             .accessible_name(tl!("Account"));
+                        let ids: Vec<&String> = s.accounts.iter().map(|a| &a.config.id).collect();
+                        let mut at = id;
+                        crate::drop_down::keys(ui, &r, &mut at, &ids);
+                        if at != id {
+                            b.export = Some(at.clone());
+                        }
                     },
                 );
             },
@@ -415,7 +560,15 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
             t,
             true,
             name(t, tl!("Export rules")),
-            Some(note(t, tl!("Save your rules in a file, to keep them or to use them on another computer."))),
+            // Why it's off, when it is (greyed with no reason, it was).
+            Some(note(
+                t,
+                if s.rules.is_empty() {
+                    tl!("No rules yet: make one in Rules, on the Home tab.")
+                } else {
+                    tl!("Save your rules in a file, to keep them or to use them on another computer.")
+                },
+            )),
             |ui| {
                 if ui.add_enabled(!s.rules.is_empty(), egui::Button::new(tl!("Export…"))).clicked() {
                     acts.push(Action::ExportRules);
@@ -437,9 +590,10 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
     });
 }
 
-/// Check for updates, and what it found: a newer release to download (its installer for this
-/// system, else its page) and what's new in it. Nothing installs by itself.
-fn updates(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
+/// Check for updates, and what it found: a newer release to download (in place where this copy
+/// updates itself, issue #386; else its installer for this system, or its page) and what's new
+/// in it. `update`: the download, once it's under way (its progress is said under the card).
+fn updates(s: &Session, t: &Tokens, (update, failed): (&UpdateState, Option<&str>), ui: &mut Ui, acts: &mut Vec<Action>) {
     use mailcraft_engine::UpdateCheck;
     if s.jmap_only {
         return;
@@ -462,8 +616,9 @@ fn updates(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                 let name = r.tag.trim_start_matches('v').to_string();
                 ui.label(RichText::new(tf!("MailCraft {version} is available.", version = name)).color(t.text).strong());
                 let target = if r.download.is_empty() { r.page.clone() } else { r.download.clone() };
-                if widgets::accent_button(ui, Icon::Sync, "Download", t, true).on_hover_text(&target).clicked() {
-                    acts.push(Action::OpenUrl(target));
+                // On its way, or ready: said under the card, with Restart to update.
+                if *update == UpdateState::None && widgets::accent_button(ui, Icon::Download, "Download", t, true).clicked() {
+                    acts.push(Action::UpdateNow(target));
                 }
                 if ui.link(tl!("What's new")).on_hover_text(&r.page).clicked() {
                     acts.push(Action::OpenUrl(r.page.clone()));
@@ -474,22 +629,52 @@ fn updates(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             }
         }
     });
+    if let Some(e) = failed {
+        ui.label(RichText::new(tf!("Couldn't download the update: {error}", error = e)).color(t.danger));
+    }
 }
 
-fn about(s: &Session, t: &Tokens, update: &UpdateState, ui: &mut Ui, acts: &mut Vec<Action>) {
+fn about(
+    s: &Session,
+    t: &Tokens,
+    (update, failed, logo): (&UpdateState, Option<&str>, Option<&egui::TextureHandle>),
+    ui: &mut Ui,
+    acts: &mut Vec<Action>,
+) {
     heading(ui, t, "About MailCraft");
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(56.0, 56.0), Sense::hover());
         ui.painter().rect_filled(r, 12.0, t.accent);
         icons::paint(ui.painter(), icons::centered(r, 34.0), Icon::Unread, egui::Color32::WHITE);
         ui.add_space(10.0);
-        ui.vertical(|ui| {
-            ui.label(RichText::new(tf!("MailCraft {version}", version = env!("CARGO_PKG_VERSION"))).font(theme::bold(18.0)).color(t.text));
+        crate::bidi::vertical(ui, |ui| {
+            ui.label(
+                RichText::new(tf!("MailCraft {version}", version = env!("CARGO_PKG_VERSION")))
+                    .font(theme::semibold(crate::sizes::SUBTITLE))
+                    .color(t.text),
+            );
             ui.label(RichText::new(tl!("Free and open source · MIT OR Apache-2.0")).color(t.dim));
         });
     });
-    ui.add_space(10.0);
-    updates(s, t, ui, acts);
+    // The organisation that set MailCraft up here (issue #245), beside MailCraft's own name.
+    if let Some(name) = &s.org.organisation {
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            if let Some(tex) = logo {
+                ui.add(egui::Image::new(tex).max_height(48.0).max_width(160.0).alt_text(name.as_str()));
+                ui.add_space(10.0);
+            }
+            crate::bidi::vertical(ui, |ui| {
+                ui.label(RichText::new(tf!("Set up for {organisation}", organisation = name)).color(t.text));
+                if let Some(c) = &s.org.contact {
+                    ui.label(RichText::new(c.as_str()).color(t.dim));
+                }
+            });
+        });
+    }
+    ui.add_space(14.0);
+    // In cards with rows, as the other File pages are (a layout of its own, it had).
+    card(ui, t, tl!("Updates"), None, |ui| updates(s, t, (update, failed), ui, acts));
     // A test build that updates itself: its next version on the way, or downloaded.
     match update {
         UpdateState::Ready { version, .. } => {
@@ -511,22 +696,34 @@ fn about(s: &Session, t: &Tokens, update: &UpdateState, ui: &mut Ui, acts: &mut 
         UpdateState::None => {}
     }
     ui.add_space(14.0);
-    for line in [
-        "Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.",
-        "MailCraft talks only to your own mail servers, over encrypted connections. Pictures from the web load only when you ask.",
-        "Built in the open from the email standards: no code, icons or assets from other mail apps.",
-    ] {
-        ui.label(RichText::new(tl!(line)).color(t.dim));
-        ui.add_space(4.0);
-    }
-    ui.add_space(8.0);
-    if ui.link(tl!("Source code and issues")).clicked() {
-        acts.push(Action::OpenUrl("https://github.com/ZIDAN44/mailcraft".into()));
-    }
+    card(ui, t, tl!("How MailCraft works"), None, |ui| {
+        for (i, line) in [
+            "Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.",
+            "MailCraft talks only to your own mail servers, over encrypted connections. Pictures from the web load only when you ask.",
+            "Built in the open from the email standards: no code, icons or assets from other mail apps.",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            // Whole, wrapped, a line between them as between rows.
+            if i > 0 {
+                let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+                ui.painter().rect_filled(r, 0.0, t.border.gamma_multiply(0.6));
+            }
+            ui.add_space(ROW_PAD);
+            ui.add(egui::Label::new(RichText::new(tl!(line)).color(t.text)).wrap());
+            ui.add_space(ROW_PAD);
+        }
+        setting_row(ui, t, false, name(t, tl!("Source code and issues")), None, |ui| {
+            if ui.button(tl!("Open on GitHub")).clicked() {
+                acts.push(Action::OpenUrl("https://github.com/ZIDAN44/mailcraft".into()));
+            }
+        });
+    });
     // Fonts built in from craft-fonts travel with their licences.
     if !crate::craft_fonts::CRAFT_FONTS.is_empty() {
         ui.add_space(12.0);
-        ui.label(RichText::new(tl!("Fonts")).font(theme::bold(14.0)).color(t.text));
+        ui.label(RichText::new(tl!("Fonts")).font(theme::semibold(crate::sizes::BODY)).color(t.text));
         for f in crate::craft_fonts::CRAFT_FONTS {
             egui::CollapsingHeader::new(RichText::new(format!("{} {} · {}", f.family, f.style, f.licence)).color(t.dim))
                 .id_salt(("craft-font", f.family, f.style))
@@ -536,6 +733,18 @@ fn about(s: &Session, t: &Tokens, update: &UpdateState, ui: &mut Ui, acts: &mut 
                     });
                 });
         }
+    }
+    // So do the English spelling dictionaries built in from craft-i18n (SCOWL): the upstream
+    // README, with SCOWL's notice, the Ispell BSD licence of the affix files and Benjamin
+    // Titze's notice for the Australian words.
+    if let Some(notice) = craft_proof::scowl::notice() {
+        ui.add_space(12.0);
+        ui.label(RichText::new(tl!("Spelling dictionaries")).font(theme::semibold(crate::sizes::BODY)).color(t.text));
+        egui::CollapsingHeader::new(RichText::new("SCOWL · LicenseRef-SCOWL AND BSD-3-Clause").color(t.dim)).id_salt("scowl").show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(220.0).id_salt("scowl-notice").show(ui, |ui| {
+                ui.label(RichText::new(notice).small().color(t.dim));
+            });
+        });
     }
 }
 

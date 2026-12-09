@@ -125,3 +125,63 @@ fn rich_cost() {
     );
     assert!(toggled && html.len() > n && plain.len() >= n);
 }
+
+/// A message's own typeface (issue #166) is first in its font list, before MailCraft's; a name
+/// can't end the quotes or the attribute, and one with nothing left of it leaves MailCraft's.
+#[test]
+fn a_message_in_a_typeface_of_its_own() {
+    let s = Styles::plain("Hi");
+    assert!(to_html_in("Hi", &s, Some("Georgia"), None).starts_with("<div style=\"font-family: 'Georgia', Aptos, Calibri"));
+    assert_eq!(to_html_in("Hi", &s, None, None), to_html("Hi", &s));
+    let evil = to_html_in("Hi", &s, Some("x'; color: red\"><script>alert(1)</script>"), None);
+    assert!(!evil.contains("<script>") && !evil.contains("color: red\""), "{evil}");
+    assert!(evil.starts_with("<div style=\"font-family: 'x color red"), "{evil}");
+    assert_eq!(to_html_in("Hi", &s, Some("'\";<>"), None), to_html("Hi", &s));
+    let long = "A".repeat(500);
+    assert_eq!(font_name(&long).map(|f| f.chars().count()), Some(FONT_NAME_MAX));
+    assert_eq!(font_name("  Segoe UI  ").as_deref(), Some("Segoe UI"));
+}
+
+/// The size for new messages (issue #267) is the message's own: the text with none set on it
+/// is in it, a size set on text is written where it differs from it, and only a size the size
+/// box offers is taken.
+#[test]
+fn a_message_is_written_in_its_own_size() {
+    let text = "Big small same";
+    let mut s = Styles::plain(text);
+    s.restyle(text, 4..9, |st| Style { size: Some(11), ..st.clone() });
+    s.restyle(text, 10..14, |st| Style { size: Some(14), ..st.clone() });
+    let html = to_html_in(text, &s, None, Some(14));
+    assert!(html.starts_with("<div style=\"font-family: Aptos, Calibri, 'Segoe UI', Arial, sans-serif; font-size: 14pt\">"), "{html}");
+    assert!(html.contains("<span style=\"font-size:11pt\">small</span>"), "{html}");
+    assert!(!html.contains("font-size:14pt"), "the message's own size isn't written again: {html}");
+    // MailCraft's own, as before.
+    let own = to_html_in(text, &s, None, None);
+    assert!(own.contains("font-size: 11pt\">") && own.contains("font-size:14pt") && !own.contains("font-size:11pt"), "{own}");
+    // A size the box doesn't offer is MailCraft's own.
+    assert_eq!(to_html_in(text, &s, None, Some(13)), own);
+    assert_eq!(to_html_in(text, &s, None, Some(0)), own);
+    assert_eq!((font_size(Some(36)), font_size(Some(37)), font_size(None)), (Some(36), None, None));
+}
+
+/// A draft opened again keeps the fonts and sizes it was written in (issue #323: its text came
+/// back in MailCraft's own font): the message's own, and one set on a word.
+#[test]
+fn a_draft_opened_again_keeps_its_fonts() {
+    let text = "Dear Anna, see you soon";
+    let mut s = Styles::plain(text);
+    s.restyle(text, 11..14, |st| Style { font: Some("Courier New".into()), size: Some(16), ..st.clone() });
+    s.restyle(text, 19..23, |st| Style { size: Some(11), ..st.clone() });
+    let html = to_html_in(text, &s, Some("Georgia"), Some(14));
+    let (back, st) = from_written(&crate::written_rich(&html));
+    assert_eq!(back, text);
+    let at = |i: usize| st.style(i);
+    assert_eq!((at(0).font.as_deref(), at(0).size), (Some("Georgia"), Some(14)), "the message's own: {html}");
+    assert_eq!((at(12).font.as_deref(), at(12).size), (Some("Courier New"), Some(16)), "a word's own: {html}");
+    assert_eq!((at(20).font.as_deref(), at(20).size), (Some("Georgia"), Some(11)), "smaller than the message's: {html}");
+    // Sent again, it's the same message.
+    assert_eq!(to_html_in(&back, &st, Some("Georgia"), Some(14)), html);
+    // MailCraft's own font stays MailCraft's own, not a typeface set on every word.
+    let (_, own) = from_written(&crate::written_rich(&to_html(text, &Styles::plain(text))));
+    assert_eq!(own.style(0).font, None);
+}

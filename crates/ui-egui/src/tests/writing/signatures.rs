@@ -133,6 +133,8 @@ fn the_signature_menu_lists_the_accounts_signatures() {
     a.run("account.setSignature", json!({"account": "sample", "name": "Short", "signature": "R."}));
     a.run("mail.new", json!({}));
     frame(&ctx, &mut a, vec![]);
+    // In the reading pane's narrow ribbon, in its More actions.
+    click_named(&ctx, &mut a, "More actions");
     click_named(&ctx, &mut a, "Signature");
     click_named(&ctx, &mut a, "Short");
     let c = a.session.compose.as_ref().unwrap();
@@ -397,4 +399,63 @@ fn typing_above_a_signatures_picture_moves_nothing_under_it() {
         assert_eq!((typed, after), (Some(settled), Some(settled)), "after {letter:?}: the text under the signature stays put");
     }
     assert!(a.session.compose.as_ref().unwrap().body.starts_with("Hi!"));
+}
+
+/// Cancel leaves the account's signatures as they were when the editor opened: one renamed (saved
+/// on switching to another), one made and one deleted in it came back, or stayed, after Cancel,
+/// beside a button that said nothing would change.
+#[test]
+fn cancel_puts_the_signatures_back_as_they_were() {
+    let (mut a, _) = app("signatures-cancel");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    a.run("account.setSignature", json!({"account": "sample", "name": "Short", "signature": "R.", "html": "<b>R.</b>"}));
+    a.run("account.signatureDefaults", json!({"account": "sample", "new": "Signature", "reply": "Short"}));
+    let before = a.session.account("sample").unwrap().config.clone();
+    a.ui.dialog = Dialog::signature(&a.session);
+    frame(&ctx, &mut a, vec![]);
+    // "Signature" renamed, saved as "New" is clicked; the new one filled in and saved as "Short"
+    // is picked; "Short" deleted.
+    form_mut(&mut a).name = "Full".into();
+    click_named(&ctx, &mut a, "New");
+    form_mut(&mut a).compose.set_text("Riley, quickly".into());
+    let Some(Dialog::Signature(f)) = a.ui.dialog.as_mut() else { panic!() };
+    f.load(&a.session, Some("Short"));
+    click_named(&ctx, &mut a, "Delete");
+    assert_ne!(a.session.account("sample").unwrap().config.signatures, before.signatures, "changed while it's open");
+    click_named(&ctx, &mut a, "Cancel");
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_none(), "closed");
+    let after = a.session.account("sample").unwrap().config.clone();
+    assert_eq!(after.signatures, before.signatures, "as they were");
+    assert_eq!((after.signature_new, after.signature_reply), (before.signature_new, before.signature_reply));
+}
+
+/// Audit D19: the signature editor's bar is one row at the dialog's width, what's used less in
+/// More (it wrapped onto three rows, Decrease and Increase indent on different ones); the default
+/// pickers have their labels over them, without colons; Formatted and HTML code are the shared
+/// segmented control.
+#[test]
+fn the_signature_editor_is_one_row_with_labels_over_its_pickers() {
+    let (mut a, _) = app("signature-tidy");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.ui.dialog = Some(Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", false))));
+    let size = egui::vec2(1280.0, 900.0);
+    for _ in 0..4 {
+        let _ = drawn_text(&ctx, &mut a, size);
+    }
+    let all = named(&ctx, &mut a, size);
+    let at = |name: &str| all.iter().find(|n| n.label.as_deref() == Some(name)).and_then(|n| n.rect).unwrap_or_else(|| panic!("no {name}"));
+    let (bold, pictures, more) = (at("Bold (Ctrl+B)"), at("Pictures"), at("More formatting"));
+    for r in [pictures, more] {
+        assert!((r.center().y - bold.center().y).abs() < 2.0, "one row: {r:?} beside Bold {bold:?}");
+    }
+    let texts = drawn_text(&ctx, &mut a, size);
+    let label = texts.iter().find(|d| d.text == "New messages").map(|d| d.rect).expect("New messages, without a colon");
+    let picker = at("New messages");
+    assert!(label.bottom() <= picker.top() + 1.0, "over its picker");
+    assert!(!texts.iter().any(|d| d.text.ends_with(':')), "no label ends in a colon");
+    assert!(all.iter().any(|n| n.label.as_deref() == Some("Formatted") && n.selected), "a segment chosen");
 }

@@ -110,7 +110,7 @@ fn a_draft_kept_encrypted_is_still_sent_encrypted() {
         b"Content-Type: text/plain; charset=utf-8\r\n\r\nThe figures, as agreed.\r\n",
         std::slice::from_ref(&riley().chain[0]),
         smime::Cipher::Aes256Gcm,
-        &mut rand_core::OsRng,
+        &mut rand_core::UnwrapErr(getrandom::SysRng),
     )
     .unwrap();
     let outer = b"From: Riley <riley@studio.example>\r\nTo: ana@posteo.example\r\nSubject: Figures\r\nDate: Sat, 24 Oct 2026 09:00:00 +0000\r\nMessage-ID: <d1@studio.example>\r\n";
@@ -145,9 +145,11 @@ fn a_protected_message_in_the_outbox_opens_as_it_was_written() {
     let written = b"From: Riley <riley@studio.example>\r\nTo: ana@posteo.example\r\nSubject: Figures\r\nDate: Sat, 24 Oct 2026 09:00:00 +0000\r\n\
 Message-ID: <o1@studio.example>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nThe figures, as agreed.\r\n";
     let (outer, entity) = mailcraft_mime::smime::entity_of(written);
-    let signature = smime::sign(&entity, &riley(), LATER, &mut rand_core::OsRng).unwrap();
+    let signature = smime::sign(&entity, &riley(), LATER, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let signed = mailcraft_mime::smime::signed_message(&outer, &entity, &signature, "=_o1");
-    let sealed = smime::encrypt(&entity, std::slice::from_ref(&riley().chain[0]), smime::Cipher::Aes256Gcm, &mut rand_core::OsRng).unwrap();
+    let sealed =
+        smime::encrypt(&entity, std::slice::from_ref(&riley().chain[0]), smime::Cipher::Aes256Gcm, &mut rand_core::UnwrapErr(getrandom::SysRng))
+            .unwrap();
     let encrypted = mailcraft_mime::smime::encrypted_message(&outer, &sealed, true);
     let later = s.clock.now + 3600;
     let item = |id: u64, not_before: i64| mailcraft_store::OutboxItem {
@@ -214,7 +216,7 @@ fn a_lesser_certificate_doesnt_replace_the_one_kept() {
 Message-ID: <k{n}@studio.example>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nNote.\r\n"
         );
         let (outer, entity) = mailcraft_mime::smime::entity_of(raw.as_bytes());
-        let signature = smime::sign(&entity, who, LATER, &mut rand_core::OsRng).unwrap();
+        let signature = smime::sign(&entity, who, LATER, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
         mailcraft_mime::smime::signed_message(&outer, &entity, &signature, "=_k")
     };
     let kept = |s: &Session| s.smime_settings("sample").known.get("riley@studio.example").cloned().unwrap();

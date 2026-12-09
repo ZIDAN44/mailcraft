@@ -13,7 +13,7 @@ fn microsoft_not_connected(said: &str) -> bool {
 
 /// The connections made again at once with a renewed OAuth token, lately. A refusal after the
 /// server took a token gets a fresh one each time ([`Worker::failed`]); a server that takes every
-/// token for its folder list and refuses it for what comes next would have a new token asked
+/// token to sign in and refuses it for what comes next would have a new token asked
 /// for, and a connection made, without a pause and without end. So only so many go at once.
 #[derive(Default)]
 pub(crate) struct Renewals(VecDeque<Instant>);
@@ -173,7 +173,7 @@ impl Worker {
             // An OAuth token refused (expired early, revoked by a password change elsewhere, or
             // taken before the computer slept): a fresh one from the refresh token, then the
             // connection again, once. Only a refused refresh, or a fresh token refused too
-            // before the server took it for mail (its folders listed), means signing in again;
+            // before the server took it for mail (signed in with it), means signing in again;
             // a renewal the sign-in service fails is tried again later.
             NetError::Auth(m) if self.acc.oauth.is_some() && !self.token_retried => {
                 log::info!("{}: token refused ({m}); refreshing it", self.acc.id);
@@ -193,6 +193,14 @@ impl Worker {
                     }
                     Err(e) => self.failed(e),
                 }
+            }
+            // Google wants an app password (2-Step Verification on): said plainly, so it can be
+            // translated, where Google's English text with a help page was passed on (issue
+            // #164). Google's own words are in the log above.
+            NetError::Auth(m) if mailcraft_model::google_wants_app_password(&m) => {
+                self.conn = None;
+                self.auth_failed = true;
+                self.status(SyncStatus::NeedsPassword { error: mailcraft_model::GOOGLE_APP_PASSWORD_NEEDED.into() });
             }
             NetError::Auth(m) => {
                 self.conn = None;
@@ -230,7 +238,11 @@ impl Worker {
         let secret = self.secret()?;
         let user = self.acc.login_name().to_string();
         if let Some(url) = &self.acc.graph {
-            self.conn = Some(Conn::Graph(crate::graph::Client::connect(url, &secret)?));
+            // Its addresses and the one it signs in as: a meeting may name the user by any.
+            let me = self.acc.addresses().chain([self.acc.username.as_str()]).chain(self.acc.oauth_user.as_deref());
+            let c = crate::graph::Client::connect(url, &secret)?.with_addresses(me);
+            c.set_shared(&self.acc.shared_mailboxes);
+            self.conn = Some(Conn::Graph(c));
             self.signed_in();
             return Ok(());
         }
@@ -267,7 +279,9 @@ impl Worker {
             } else {
                 url.clone()
             };
-            let c = crate::ews::Client::connect_as(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?;
+            // Its other addresses and its sign-in name: a meeting may name the user by any (#144).
+            let also = self.acc.addresses().skip(1).chain([self.acc.username.as_str()]);
+            let c = crate::ews::Client::connect_as(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?.with_addresses(also);
             c.set_shared(&self.acc.shared_mailboxes);
             self.conn = Some(Conn::Ews(Box::new(c)));
             self.signed_in();
@@ -295,6 +309,13 @@ impl Worker {
     /// that comes back every time (one folder the server ends the connection on) signed in
     /// again every five seconds for good, the folders after that one never read.
     fn signed_in(&mut self) {
+        // The server took the token for mail (one renewed, say; each kind of server is asked for
+        // mail, or the mail's session, as it signs in): a refusal from here on is a new one, and
+        // gets a fresh token again. It was cleared once the folders were listed, which isn't the
+        // first thing done on a connection made again: a folder sync asked for meanwhile goes
+        // first, as does a message opened (found by tests under load: a renewed token refused
+        // partway through that sync asked to sign in again, the refresh token never tried).
+        self.token_retried = false;
         if self.main.is_some() {
             self.backoff = FIRST_BACKOFF;
         }

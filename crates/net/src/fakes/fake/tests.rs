@@ -79,6 +79,8 @@ fn full_sync_cycle() {
     let r = sync_folder(&mut c, &store, "a1", "INBOX", &opts).unwrap();
     assert!(!r.touched());
     assert!(!st.lock().unwrap().log.iter().any(|l| l.contains("FLAGS")), "{:?}", st.lock().unwrap().log);
+    // Nor a search for new mail, UIDNEXT the same (issue #357: a round trip per folder per sync).
+    assert!(!st.lock().unwrap().log.iter().any(|l| l.contains(":*")), "{:?}", st.lock().unwrap().log);
 
     // New mail, a flag change and a deletion on the server.
     {
@@ -415,7 +417,9 @@ fn mailbox_settings_over_imap_and_managesieve() {
     crate::fakes::fake_dav::looked_for_today(&store, "a1");
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
     pool.sieve_port = sieve_port;
-    let account = imap_account(imap_port, 1);
+    // An alias of its own (issue #330: its mail is answered too).
+    let alias = mailcraft_model::Identity { email: "hello@studio.example".into(), ..Default::default() };
+    let account = AccountConfig { identities: vec![alias], ..imap_account(imap_port, 1) };
     pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
     let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!(seen.iter().any(|e| matches!(e, Event::Quota { limit: 1_048_576, used, .. } if *used >= 1024)), "GETQUOTAROOT, in bytes");
@@ -426,7 +430,13 @@ fn mailbox_settings_over_imap_and_managesieve() {
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: away.clone() });
     until(&pool, "replies on", |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if *v == away));
     assert_eq!(sieve.lock().unwrap().active.as_deref(), Some(crate::sieve::SCRIPT));
+    let ours = sieve.lock().unwrap().scripts.iter().find(|(n, _)| n == crate::sieve::SCRIPT).map(|(_, s)| s.clone()).unwrap_or_default();
+    assert!(ours.contains(r#":addresses ["me@studio.example", "hello@studio.example"]"#), "{ours}");
 
+    // Marking a folder read marks what isn't downloaded too (issue #197).
+    st.lock().unwrap().add("Archive", "Unread old", &[]);
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::MarkFolderRead { path: "Archive".into() } });
+    eventually("the Archive read", || st.lock().unwrap().mailbox("Archive").unwrap().msgs.iter().all(|m| m.flags.iter().any(|f| f == "\\Seen")));
     // Emptying a folder removes what isn't downloaded too.
     pool.submit(Job::Apply { account: "a1".into(), op: Op::EmptyFolder { path: "Archive".into() } });
     eventually("the Archive emptied", || st.lock().unwrap().mailbox("Archive").unwrap().msgs.is_empty());
@@ -454,7 +464,7 @@ fn working_offline_keeps_drafts_and_mail_until_back() {
     pool.submit(Job::SaveDraft { account: "a1".into(), raw: draft, folder: "INBOX".into(), replaces: None });
     // Kept on this computer is kept: the message held for it can go (#53); then it's said where.
     until(&pool, "draft saved", |e| matches!(e, Event::DraftSaved { account, error: None, .. } if account == "a1"));
-    until(&pool, "draft kept", |e| matches!(e, Event::Notice { message, .. } if message.contains("kept on this computer")));
+    until(&pool, "draft kept", |e| matches!(e, Event::DraftNotice { message, .. } if message.contains("kept on this computer")));
     pool.submit(Job::Send {
         account: "a1".into(),
         id: 7,
@@ -478,11 +488,14 @@ fn working_offline_keeps_drafts_and_mail_until_back() {
 mod big_folder;
 mod counts;
 mod folder_ops;
+mod hanging_up;
 mod hostile;
 mod idle;
 mod replaying;
 mod searching;
 mod sent;
+mod sieve_rules;
+mod subject;
 
 /// Issue #4: an account kept online only syncs its folders and opens its mail as any other,
 /// but none of it reaches the disk: no data file, nothing downloaded ahead of reading, and
@@ -490,11 +503,23 @@ mod sent;
 /// account beside it keeps its mail as before (and shows the search finds what's kept).
 #[test]
 fn an_online_only_account_syncs_and_reads_with_nothing_on_disk() {
+    // As it is, or as the store keeps a small file (fixed deflate codes, at any bit).
     fn on_disk(dir: &std::path::Path, needle: &[u8]) -> bool {
+        let bits = |bytes: &[u8]| bytes.iter().flat_map(|b| (0..8).map(move |i| b >> i & 1 == 1)).collect::<Vec<_>>();
+        let coded: Vec<bool> = needle
+            .iter()
+            .flat_map(|&b| {
+                let (code, len) = if b < 144 { (0x30 + u32::from(b), 8) } else { (0x190 + u32::from(b) - 144, 9) };
+                (0..len).rev().map(move |i| code >> i & 1 == 1)
+            })
+            .collect();
         let Ok(rd) = std::fs::read_dir(dir) else { return false };
         rd.flatten().any(|e| {
             let p = e.path();
-            if p.is_dir() { on_disk(&p, needle) } else { std::fs::read(&p).is_ok_and(|b| b.windows(needle.len()).any(|w| w == needle)) }
+            if p.is_dir() {
+                return on_disk(&p, needle);
+            }
+            std::fs::read(&p).is_ok_and(|b| b.windows(needle.len()).any(|w| w == needle) || bits(&b).windows(coded.len()).any(|w| w == coded))
         })
     }
     let mail = |subject: &str, body: &str| {

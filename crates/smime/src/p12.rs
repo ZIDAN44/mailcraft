@@ -7,7 +7,7 @@
 //! the contents cut into pieces. Those are rewritten as DER first ([`crate::ber`]).
 
 use der::{Decode, Encode};
-use p12_keystore::{KeyStore, error::Error as StoreError};
+use p12_keystore::{KeyStore, Pkcs12ImportPolicy, error::Error as StoreError};
 use x509_cert::Certificate;
 
 use crate::{Error, Identity, ber, cert, oids};
@@ -26,9 +26,10 @@ pub fn read_p12(bytes: &[u8], password: &str) -> Result<Identity, Error> {
     let mut found: Vec<Identity> = Vec::new();
     for (_, entry) in store.entries() {
         let p12_keystore::KeyStoreEntry::PrivateKeyChain(c) = entry else { continue };
-        let certs: Vec<Vec<u8>> = c.chain().iter().map(|x| x.as_der().to_vec()).collect();
-        let Some(leaf) = leaf_of(c.key(), &certs) else { continue };
-        found.push(Identity { key: c.key().to_vec(), chain: ordered(leaf, &certs) });
+        let certs: Vec<Vec<u8>> = c.certs().iter().map(|x| x.as_der().to_vec()).collect();
+        let key = c.key().as_der();
+        let Some(leaf) = leaf_of(key, &certs) else { continue };
+        found.push(Identity { key: key.to_vec(), chain: ordered(leaf, &certs) });
     }
     // The one for email first, when there are several.
     found.sort_by_key(|id| !cert::parse(id.certificate()).is_ok_and(|c| !cert::emails(&c).is_empty()));
@@ -38,7 +39,7 @@ pub fn read_p12(bytes: &[u8], password: &str) -> Result<Identity, Error> {
 /// The file opened with `password`: as it is when it's DER (OpenSSL, Windows), and rewritten as
 /// DER when it's BER (Firefox, Thunderbird and what else is built on NSS).
 fn open(bytes: &[u8], password: &str) -> Result<KeyStore, Error> {
-    match KeyStore::from_pkcs12(bytes, password) {
+    match read(bytes, password) {
         Ok(store) => return Ok(store),
         // Not DER: BER, perhaps.
         Err(StoreError::DerError(_)) => {}
@@ -48,7 +49,7 @@ fn open(bytes: &[u8], password: &str) -> Result<KeyStore, Error> {
     // whose bytes stay as they were written.
     let outer = ber::to_der(bytes).map_err(|_| Error::NotCertificateFile)?;
     pkcs12::pfx::Pfx::from_der(&outer).map_err(|_| Error::NotCertificateFile)?;
-    match KeyStore::from_pkcs12(&outer, password) {
+    match read(&outer, password) {
         Ok(store) => return Ok(store),
         // The outside is read (just above, as the library reads it), so this is the inside,
         // which is read only after the password has been checked against the file: it's BER too.
@@ -59,7 +60,13 @@ fn open(bytes: &[u8], password: &str) -> Result<KeyStore, Error> {
     let whole = ber::p12_to_der(bytes).map_err(|_| Error::NotCertificateFile)?;
     let mut pfx = pkcs12::pfx::Pfx::from_der(&whole).map_err(|_| Error::NotCertificateFile)?;
     pfx.mac_data = None;
-    KeyStore::from_pkcs12(&pfx.to_der().map_err(|_| Error::NotCertificateFile)?, password).map_err(|e| refused(&e))
+    read(&pfx.to_der().map_err(|_| Error::NotCertificateFile)?, password).map_err(|e| refused(&e))
+}
+
+/// The keys in a file (DER), each with the certificates its file names with it (a key with none
+/// is left out).
+fn read(der: &[u8], password: &str) -> Result<KeyStore, StoreError> {
+    KeyStore::from_pkcs12(der, password, Pkcs12ImportPolicy::Strict)
 }
 
 /// Why a file wasn't opened, as far as it can be told: the password, a way of locking the file
@@ -81,13 +88,13 @@ fn refused(e: &StoreError) -> Error {
 /// The key's public half is worked out once (an RSA key is checked as it's read), not for each.
 pub(crate) fn leaf_of<'c>(key: &[u8], certs: &'c [Vec<u8>]) -> Option<&'c Vec<u8>> {
     let ours = public_of(key).ok()?;
-    certs.iter().find(|d| Certificate::from_der(d).is_ok_and(|c| c.tbs_certificate.subject_public_key_info.to_der().is_ok_and(|s| s == ours)))
+    certs.iter().find(|d| Certificate::from_der(d).is_ok_and(|c| c.tbs_certificate().subject_public_key_info().to_der().is_ok_and(|s| s == ours)))
 }
 
 /// The public key (SubjectPublicKeyInfo DER) of a PKCS #8 private key.
 pub(crate) fn public_of(key: &[u8]) -> Result<Vec<u8>, Error> {
     use pkcs8::EncodePublicKey as _;
-    let info = pkcs8::PrivateKeyInfo::from_der(key).map_err(|_| Error::Malformed("the private key can't be read"))?;
+    let info = pkcs8::PrivateKeyInfoRef::from_der(key).map_err(|_| Error::Malformed("the private key can't be read"))?;
     let alg = info.algorithm.oid;
     let doc = if alg == oids::RSA_ENCRYPTION {
         use pkcs8::DecodePrivateKey as _;
@@ -113,10 +120,10 @@ fn ordered(leaf: &[u8], all: &[Vec<u8>]) -> Vec<Vec<u8>> {
     let parsed: Vec<(&Vec<u8>, Certificate)> = all.iter().filter_map(|d| Certificate::from_der(d).ok().map(|c| (d, c))).collect();
     for _ in 0..all.len() {
         let Some(last) = chain.last().and_then(|d| Certificate::from_der(d).ok()) else { break };
-        if last.tbs_certificate.subject == last.tbs_certificate.issuer {
+        if last.tbs_certificate().subject() == last.tbs_certificate().issuer() {
             break;
         }
-        let up = parsed.iter().find(|(d, c)| c.tbs_certificate.subject == last.tbs_certificate.issuer && !chain.contains(d));
+        let up = parsed.iter().find(|(d, c)| c.tbs_certificate().subject() == last.tbs_certificate().issuer() && !chain.contains(d));
         let Some((d, _)) = up else { break };
         chain.push((*d).clone());
     }

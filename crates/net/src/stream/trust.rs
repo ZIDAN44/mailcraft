@@ -63,7 +63,7 @@ fn load_distrusted() -> Distrusted {
 }
 
 /// The certificates rustls can take as roots, less those the system distrusts. A store can hold
-/// one it can't read; given to lettre, that one would fail every message sent, to every server.
+/// one it can't read, which is left out rather than stopping every connection.
 pub(crate) fn usable_roots(certs: Vec<CertificateDer<'static>>, distrusted: &Distrusted) -> Vec<CertificateDer<'static>> {
     certs.into_iter().filter(|c| !distrusted.contains(&c[..]) && RootCertStore::empty().add(c.clone()).is_ok()).collect()
 }
@@ -91,10 +91,18 @@ pub(crate) fn system_verifier() -> Result<Arc<Distrusting>, String> {
     VERIFIER.get_or_init(|| verifier(root_store(system_roots(), distrusted()), Arc::clone(distrusted()))).clone()
 }
 
+/// The cryptography every TLS connection runs on. rustls deprecates ring's (0.23.48) for having no
+/// post-quantum key exchange, not for a fault: the one it has instead, aws-lc-rs, is a much
+/// bigger C library to build on every system MailCraft runs on (32-bit, RISC-V, the BSDs).
+#[allow(deprecated, reason = "ring stays until another provider builds everywhere MailCraft does")]
+pub(crate) fn ring_provider() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::ring::default_provider())
+}
+
 /// A check trusting `roots` that refuses a server whose chain holds a certificate in
 /// `distrusted`.
 pub(crate) fn verifier(roots: RootCertStore, distrusted: Arc<Distrusted>) -> Result<Arc<Distrusting>, String> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = ring_provider();
     let inner = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider).build().map_err(|e| e.to_string())?;
     Ok(Arc::new(Distrusting { inner, distrusted }))
 }
@@ -106,14 +114,14 @@ pub(crate) fn fingerprint(der: &[u8]) -> String {
 
 /// A client configuration whose server certificates `verifier` checks.
 pub(super) fn client_config<V: ServerCertVerifier + 'static>(verifier: Arc<V>) -> Result<Arc<ClientConfig>, String> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = ring_provider();
     let builder = ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions().map_err(|e| e.to_string())?;
     Ok(Arc::new(builder.dangerous().with_custom_certificate_verifier(verifier).with_no_client_auth()))
 }
 
-/// Checks the chain a TLS connection made elsewhere was given as `verifier` checks its own
-/// connections': the server's certificate first, then the CAs it sent along. For lettre (SMTP),
-/// which takes no verifier of ours: called after the handshake, before signing in.
+/// Checks a chain as `verifier` checks a connection's: the server's certificate first, then the
+/// CAs it sent along. The tests' way to put a chain before a check without a handshake.
+#[cfg(test)]
 pub(crate) fn check_chain<V: ServerCertVerifier>(verifier: &V, chain: &[Vec<u8>], host: &str) -> Result<(), rustls::Error> {
     let Some((leaf, rest)) = chain.split_first() else {
         return Err(rustls::Error::NoCertificatesPresented);
@@ -174,7 +182,7 @@ impl ServerCertVerifier for Distrusting {
 
 mod own;
 pub use own::Trusted;
-pub(crate) use own::{Own, public_service};
+pub(crate) use own::{Own, names_host};
 
 #[cfg(test)]
 pub(crate) mod test_certs;

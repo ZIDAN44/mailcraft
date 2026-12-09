@@ -146,7 +146,11 @@ impl Walk {
                     scope.html.push('\n');
                     scope.html.push_str(&text);
                 } else {
-                    self.push_text(&text);
+                    // Files written into it (uuencode): files, by their names, not its text.
+                    for (_, f) in crate::uuencode::blocks(&text) {
+                        self.file(Some(f.name.chars().take(MAX_NAME).collect()));
+                    }
+                    self.push_text(&crate::uuencode::without(&text));
                 }
             } else if html && part.is_some() {
                 scope.html_raw.push(whole);
@@ -439,6 +443,14 @@ mod tests {
             from = next;
         }
         (raw, &[])
+    }
+
+    /// Spaces a server left after a boundary are passed over (RFC 2046's transport padding): the
+    /// message's words are still found.
+    #[test]
+    fn a_boundary_with_spaces_after_it_is_one() {
+        let body = b"--b \t\r\none\r\n--b-2\r\n--b  \ntwo\n--b--  \n";
+        assert_eq!(split_parts(body, b"b", 9), Some((vec![&b"one\r\n--b-2"[..], b"two"], false)));
     }
 
     proptest! {

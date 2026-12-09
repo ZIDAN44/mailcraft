@@ -165,12 +165,12 @@ fn the_list_says_how_a_search_is_going() {
     let texts = drawn(&ctx, &mut a);
     assert!(texts.iter().any(|t| t == "Some results may be missing: still indexing"), "{texts:?}");
     assert!(!texts.iter().any(|t| t.starts_with("Indexing")), "no pass under way: {texts:?}");
-    // A pass under way: how far, in the banner and the status bar.
+    // A pass under way: how far, in the banner (the status bar comes up for problems, not for
+    // the index being made).
     let work = mailcraft_engine::model::job::Work { done: 3, total: 10, ..Default::default() };
     a.session.apply(MailEvent::Indexed { account: account.clone(), work, generation: 1, failed: 0, finished: false });
     let texts = drawn(&ctx, &mut a);
     assert!(texts.iter().any(|t| t == "Some results may be missing: still indexing (30%)"), "{texts:?}");
-    assert!(texts.iter().any(|t| t == "Indexing 30%"), "{texts:?}");
     // Still running: "Searching…" over an empty list, not "No results".
     a.run("search.run", json!({"query": "zzzz", "scope": "all"}));
     a.session.start_search("zzzz", mailcraft_engine::SearchScope::All, false);
@@ -206,4 +206,23 @@ fn the_list_says_how_a_search_is_going() {
     frame(&ctx, &mut a, vec![]);
     let texts = drawn(&ctx, &mut a);
     assert!(["Received after", "Received before", "2024-03-01"].iter().all(|w| texts.iter().any(|t| t == w)), "{texts:?}");
+}
+
+/// The search box stays where it is as a search starts and the Search tab comes before it (it
+/// moved 56 points under the pointer).
+#[test]
+fn the_search_box_holds_still_as_the_search_tab_comes() {
+    let (mut a, _) = app("search-box-still");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    let rect = |ctx: &egui::Context, a: &mut MailApp| {
+        for _ in 0..3 {
+            let _ = sized_frame(ctx, a, size, vec![]);
+        }
+        ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::unique("mailcraft-top-search-input-rect"))).expect("the box")
+    };
+    let before = rect(&ctx, &mut a);
+    a.run("search.run", json!({"query": "storyboard"}));
+    let during = rect(&ctx, &mut a);
+    assert!((during.left() - before.left()).abs() < 1.0, "it moved: {before:?} to {during:?}");
 }

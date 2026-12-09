@@ -5,7 +5,7 @@
 use super::*;
 
 /// A TrueType font the system has, when it has one of these (as the print crate's tests find one).
-fn system_font() -> Option<Vec<u8>> {
+pub(super) fn system_font() -> Option<Vec<u8>> {
     // Windows' fonts are in its folder (`%WINDIR%`), which needn't be `C:\Windows`.
     let windows = std::env::var_os("WINDIR").map_or_else(|| std::path::PathBuf::from("C:\\Windows"), std::path::PathBuf::from).join("Fonts");
     let candidates = [
@@ -100,7 +100,15 @@ fn attachments_preview_and_save_all() {
     assert!(s.run("attachment.saveAll", &json!({"dir": "/no/such/folder"})).is_err());
     assert_eq!(mailcraft_mime::craft_app_for("application/pdf", "a.pdf"), Some(("pdfcraft", "PdfCraft")));
     assert_eq!(mailcraft_mime::craft_app_for("application/octet-stream", "q.XLSX").map(|a| a.0), Some("gridcraft"));
-    assert_eq!(mailcraft_mime::text_preview_kind("message/rfc822", "fwd.eml"), Some("message"));
+    for (mime, name, kind) in [
+        ("message/rfc822", "fwd.eml", Some("message")),
+        ("text/x-log", "today", Some("text")),
+        ("application/json", "data", Some("text")),
+        ("application/octet-stream", "notes.TXT", Some("text")),
+        ("application/pdf", "a.pdf", None),
+    ] {
+        assert_eq!(mailcraft_mime::text_preview_kind(mime, name), kind, "{mime} {name}");
+    }
 }
 
 /// Save all attachments numbers a name that's taken up to (999); with all of those taken too,
@@ -240,4 +248,132 @@ Content-Type: multipart/mixed; boundary=\"M\"\r\n\r\n--M\r\nContent-Type: text/p
     let d = mailcraft_mime::Draft { subject: c.subject.clone(), body: c.body.clone(), attachments: c.attachments.clone(), ..Default::default() };
     let sent = mailcraft_mime::build(&d, &mailcraft_model::EmailAddress::new("Riley", "riley@studio.example"), NOW, "<fwd@x>").unwrap();
     assert!(mailcraft_mime::attachment_text(&sent, 0).is_some_and(|t| t.starts_with("Caf\u{e9} au lait")));
+}
+
+/// Messages dragged from the list onto a message being written (issue #270) are attached whole,
+/// each an `.eml` named by its subject, as Forward as attachment attaches one: the selected ones,
+/// or those it names. A message not on this computer yet attaches none of them.
+#[test]
+fn messages_are_attached_whole() {
+    let mut s = sample_session("attach-messages");
+    s.prefs.new_mail_window = true;
+    let keys: Vec<_> = s.list.iter().map(|m| m.key.clone()).take(3).collect();
+    let subjects: Vec<String> = keys.iter().map(|k| s.summary(k).unwrap().subject.clone()).collect();
+    s.run("mail.new", &json!({})).unwrap();
+    // Two selected (in the list, while it's written in a window of its own).
+    s.run("list.select", &json!({"key": keys[0].to_id()})).unwrap();
+    s.run("list.selectRange", &json!({"key": keys[1].to_id()})).unwrap();
+    assert!(s.compose.is_some() && s.selection.len() == 2);
+    let answer = s.run("compose.attachMessages", &json!({})).unwrap();
+    assert_eq!(answer["count"], 2);
+    let c = s.compose.clone().unwrap();
+    for (a, (key, subject)) in c.attachments.iter().zip(keys.iter().zip(&subjects)) {
+        // Its name one any system can save (`Re: …` is `Re_ …`).
+        assert_eq!((a.name.clone(), a.mime.as_str()), (mailcraft_mime::sanitize_filename(&format!("{subject}.eml")), "message/rfc822"));
+        assert_eq!(Some(a.data.clone()), s.store.as_ref().unwrap().read_body(key), "the message whole, as it came");
+    }
+    // Named by their keys.
+    s.run("compose.attachMessages", &json!({"keys": [keys[2].to_id()]})).unwrap();
+    assert_eq!(s.compose.as_ref().unwrap().attachments.len(), 3);
+    // One not downloaded yet: none goes, and it's said which.
+    let missing = mailcraft_model::MessageKey { uid: 99_999, ..keys[0].clone() };
+    let err = s.run("compose.attachMessages", &json!({"keys": [keys[0].to_id(), missing.to_id()]})).unwrap_err();
+    assert!(err.to_string().contains("still downloading"), "{err}");
+    assert_eq!(s.compose.as_ref().unwrap().attachments.len(), 3);
+    for bad in [json!({"keys": "x"}), json!({"keys": [1]}), json!({"keys": ["not a key"]})] {
+        assert!(s.run("compose.attachMessages", &bad).is_err(), "{bad}");
+    }
+}
+
+/// A PDF's text as written: each stream inflated (with no fonts given it's in Helvetica, whose
+/// text reads as it is).
+fn pdf_text(pdf: &[u8]) -> String {
+    use std::io::Read as _;
+    let mut out = String::new();
+    let mut rest = pdf;
+    while let Some(at) = rest.windows(7).position(|w| w == b"stream\n") {
+        let head = String::from_utf8_lossy(rest.get(at.saturating_sub(80)..at).unwrap_or_default()).into_owned();
+        let len: usize = head.rsplit("/Length ").next().and_then(|l| l.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()).unwrap_or(0);
+        let body = rest.get(at + 7..at + 7 + len).unwrap_or_default();
+        let mut text = String::new();
+        if flate2::read::ZlibDecoder::new(body).read_to_string(&mut text).is_ok() {
+            out.push_str(&text);
+        }
+        rest = rest.get(at + 7 + len..).unwrap_or_default();
+    }
+    out
+}
+
+/// A date as a translation writes it, for the test below.
+fn in_german(date: &str) -> String {
+    format!("de:{date}")
+}
+
+/// Issue #291: a printed message's header is in the window's language (its words and its date,
+/// as MailCraft writes it there), and says under it when pictures from the web were left out.
+/// A tracking picture isn't counted: it's never loaded.
+#[test]
+fn a_printed_message_says_its_header_in_the_windows_language() {
+    let mut s = sample_session("print-words");
+    let store = s.store.clone().unwrap();
+    let mut inbox = store.load_folder("sample", "INBOX").unwrap();
+    let key = mailcraft_model::MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: inbox.validity, uid: 9981 };
+    let raw = b"From: Ann <ann@news.example>\r\nTo: Riley <riley@studio.example>\r\nSubject: Summit\r\nDate: Wed, 25 Nov 2026 20:54:00 +0000\r\nContent-Type: text/html\r\n\r\n<p>Hello</p><img src=\"https://pictures.example/banner.png\" width=\"600\" height=\"200\" alt=\"Banner\">\r\n";
+    inbox.messages.insert(0, mailcraft_mime::summary_from_full(raw, key.clone(), Default::default(), 0, NOW).into());
+    store.save_folder("sample", "INBOX", &inbox).unwrap();
+    store.write_body(&key, raw).unwrap();
+    s.apply(Event::FolderChanged { account: "sample".into(), folder: "INBOX".into() });
+    s.mail_words.print = crate::PrintWords {
+        from: "Von".into(),
+        to: "An".into(),
+        date: "Datum".into(),
+        not_loaded: "Bilder aus dem Web wurden nicht geladen.".into(),
+        ..Default::default()
+    };
+    s.mail_words.date = in_german;
+    let dir = store.root().join("printed");
+    std::fs::create_dir_all(&dir).unwrap();
+    let printed = |s: &mut Session, key: &mailcraft_model::MessageKey| {
+        s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        let pdf = dir.join("m.pdf");
+        s.run("message.exportPdf", &json!({"path": pdf.to_string_lossy()})).unwrap();
+        pdf_text(&std::fs::read(&pdf).unwrap())
+    };
+    let text = printed(&mut s, &key);
+    for said in ["(Von:)", "(An:)", "(Datum:)", "(de:Wed 2026-11-25 ", "(Bilder aus dem Web wurden nicht geladen.)"] {
+        assert!(text.contains(said), "{said} in {text}");
+    }
+    assert!(!text.contains("(From:)") && !text.contains("(Date:)"), "{text}");
+    // A tracking picture alone, and pictures of its own: nothing left out to say.
+    let newsletter = s.list.iter().find(|m| m.subject.contains("winter group show")).map(|m| m.key.clone()).unwrap();
+    let text = printed(&mut s, &newsletter);
+    assert!(text.contains("(Von:)") && !text.contains("nicht geladen"), "{text}");
+}
+
+/// A file of the message being written is saved, to be opened in another app as one in a
+/// message read is: one the original carried into a forward, and one attached to new mail.
+/// Never one that could run a program, opened from here. (A file there couldn't be opened.)
+#[test]
+fn a_file_of_the_message_written_is_saved_to_open() {
+    let mut s = sample_session("compose-file-open");
+    let dir = s.store.as_ref().unwrap().root().join("open");
+    std::fs::create_dir_all(&dir).unwrap();
+    s.run("list.open", &key_of(&s, "Character turnarounds")).unwrap();
+    s.run("mail.forward", &json!({})).unwrap();
+    let carried = s.compose.as_ref().unwrap().attachments[0].clone();
+    let path = dir.join(mailcraft_mime::sanitize_filename(&carried.name));
+    s.run("compose.saveAttachment", &json!({"index": 0, "path": path.to_string_lossy(), "open": true})).unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), carried.data, "the forward's file");
+    s.run("compose.close", &json!({"save": false})).unwrap();
+
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.attach", &json!({"name": "plan.txt", "data": b"The plan".to_vec()})).unwrap();
+    s.run("compose.attach", &json!({"name": "tool.exe", "data": b"MZ".to_vec()})).unwrap();
+    let path = dir.join("plan.txt");
+    s.run("compose.saveAttachment", &json!({"index": 0, "path": path.to_string_lossy(), "open": true})).unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), b"The plan", "new mail's file");
+    let r = s.run("compose.saveAttachment", &json!({"index": 1, "path": dir.join("tool.exe").to_string_lossy(), "open": true}));
+    assert!(matches!(&r, Err(CmdError::Disabled(m)) if m.contains("could run a program")), "{r:?}");
+    assert!(!dir.join("tool.exe").exists());
+    assert!(s.run("compose.saveAttachment", &json!({"index": 2, "path": dir.join("x").to_string_lossy()})).is_err(), "no third file");
 }

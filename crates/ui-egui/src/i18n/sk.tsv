@@ -114,7 +114,7 @@
 	Junk Email	Nevyžiadaná pošta
 	Language	Jazyk
 	Dates	Dátumy
-	In the message list, the reading pane and the header of a reply	V zozname správ, na table na čítanie a v hlavičke odpovede
+	In the message list, the reading pane, the header of a reply, and the event and task forms	V zozname správ, na table na čítanie, v hlavičke odpovede a vo formulároch udalostí a úloh
 	Time	Čas
 	24-hour	24-hodinový
 	12-hour	12-hodinový
@@ -165,7 +165,6 @@
 	Copy {n} messages	Kopírovať správy ({n})
 	Move “{folder}” to	Presunúť priečinok „{folder}“ do
 	Name	Meno
-	Names <addresses>, separated by ; or ,	Mená <adresy>, oddelené ; alebo ,
 	New category	Nová kategória
 	New category…	Nová kategória…
 	New folder	Nový priečinok
@@ -191,7 +190,7 @@
 	Older	Staršie
 	On / off	Zapnúť / vypnúť
 	Open	Otvoriť
-	Open as a PDF to print	Otvoriť ako PDF na tlač
+	Print, or open as a PDF to print from the viewer	Vytlačiť alebo otvoriť ako PDF na tlač z prehliadača
 	Open in {app}	Otvoriť v aplikácii {app}
 	Open it in the Craft app for this kind of file	Otvoriť v aplikácii Craft pre tento typ súboru
 	Open with the system's app	Otvoriť systémovou aplikáciou
@@ -209,6 +208,7 @@
 	Pictures from the web are hidden to protect your privacy.	Obrázky z webu sú skryté kvôli ochrane vášho súkromia.
 	Picture…	Obrázok…
 	Pin	Pripnúť
+	Pinned	Pripnuté
 	Plain text	Obyčajný text
 	Preview	Ukážka
 	Print	Tlačiť
@@ -231,7 +231,7 @@
 	Results for “{query}”	Výsledky pre „{query}“
 	Right	Vpravo
 	Rules	Pravidlá
-	Rules run on new mail as it arrives in an Inbox, in this order.	Pravidlá sa v tomto poradí spúšťajú na novú poštu, keď príde do priečinka Doručená pošta.
+	Rules run in this order, on new mail as it arrives in an Inbox, and on mail you send as its copy reaches Sent.	Pravidlá sa spúšťajú v tomto poradí na novú poštu, keď príde do Doručenej pošty, a na poštu, ktorú odosielate, keď jej kópia príde do Odoslanej pošty.
 	Rules…	Pravidlá…
 	Run now	Spustiť teraz
 	Run on the folder on screen	Spustiť na zobrazenom priečinku
@@ -280,11 +280,13 @@
 	Sep	sep
 	Server settings	Nastavenia servera
 	Servers: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})	Servery: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})
-	Settings found: {source}	Nájdené nastavenia: {source}
 	Show a desktop notification when new mail arrives	Pri príchode novej pošty zobraziť upozornenie na pracovnej ploche
 	Keep MailCraft running when its window is closed	Nechať MailCraft spustený aj po zatvorení okna
 	Start MailCraft in the notification area	Spúšťať MailCraft v oblasti oznámení
 	Start MailCraft minimized	Spúšťať MailCraft minimalizovaný
+	Start MailCraft when you sign in	Spúšťať MailCraft pri prihlásení
+	It starts as you sign in to this computer and checks for mail. Its window comes up too, unless it's kept running when closed and started put away (below).	Spustí sa, keď sa prihlásite do tohto počítača, a skontroluje poštu. Zobrazí sa aj jeho okno, pokiaľ po zatvorení nezostáva spustený a nespúšťa sa skrytý (nižšie).
+	Starting MailCraft at sign-in couldn't be changed: {error}	Spúšťanie MailCraft pri prihlásení sa nepodarilo zmeniť: {error}
 	It checks for mail and announces it with its window put away, as when it's closed. Started to open a link or a file, it opens the window.	Kontroluje poštu a oznamuje ju so skrytým oknom, ako keď je zatvorený. Ak sa spustí na otvorenie odkazu alebo súboru, otvorí okno.
 	Show the unread mail on its icon	Zobrazovať neprečítanú poštu na ikone
 	How many unread messages the Inboxes have, in the corner of MailCraft's icon in the notification area	Počet neprečítaných správ v priečinkoch Doručená pošta, v rohu ikony MailCraftu v oblasti oznámení
@@ -310,18 +312,14 @@
 	Subject contains	Predmet obsahuje
 	Sun	ne
 	Sunday	nedeľa
-	Switch to dark mode	Prepnúť na tmavý režim
-	Switch to light mode	Prepnúť na svetlý režim
 	System	Systém
 	Text	Text
 	Text or address	Text alebo adresa
 	The PDF couldn't be opened: {error}	PDF sa nepodarilo otvoriť: {error}
-	The folder and everything in it will be moved to Deleted Items.	Priečinok a všetko v ňom sa presunie do priečinka Odstránené položky.
 	The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.	Priečinok, jeho podpriečinky a všetka pošta v nich sa natrvalo odstránia. Túto akciu nemožno vrátiť späť.
 	The link couldn't be opened: {error}	Odkaz sa nepodarilo otvoriť: {error}
 	The sign-in page couldn't be opened: {error}	Prihlasovaciu stránku sa nepodarilo otvoriť: {error}
 	Theme	Motív
-	Then	Potom
 	These {n} messages will be deleted for good. This can't be undone.	Tieto správy ({n}) sa natrvalo odstránia. Túto akciu nemožno vrátiť späť.
 	This folder	Tento priečinok
 	This message couldn't be downloaded: {error}	Túto správu sa nepodarilo stiahnuť: {error}
@@ -357,7 +355,6 @@
 	Wed	st
 	Wednesday	streda
 	Welcome to MailCraft	Vitajte v MailCrafte
-	When mail	Keď pošta
 	Without encryption your password travels in the clear. Use only for local test servers.	Bez šifrovania sa heslo prenáša nechránené. Používajte len pre lokálne testovacie servery.
 	Work	Práca
 	Write your message…	Napíšte správu…
@@ -403,9 +400,12 @@
 	Checking with the server…	Overuje sa na serveri…
 	Compact list	Kompaktný zoznam
 	Single-line list	Jednoriadkový zoznam
+	Show category names in the list	Zobrazovať názvy kategórií v zozname
+	Tint messages in their category's colour	Podfarbiť správy farbou ich kategórie
+	The first category's, when a message has several	Farbou prvej kategórie, ak má správa viac kategórií
+	Shade every other message	Tieňovať každú druhú správu
 	One line a message: the sender, the subject and the time	Jeden riadok na správu: odosielateľ, predmet a čas
 	Don't send automatic replies	Neodosielať automatické odpovede
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	Každý odosielateľ dostane jednu odpoveď denne, kým sú zapnuté. Sú uložené na vašom poštovom serveri, takže fungujú, aj keď je tento počítač vypnutý.
 	Empty	Vyprázdniť
 	Empty Deleted Items…	Vyprázdniť Odstránené položky…
 	Empty Junk Email…	Vyprázdniť Nevyžiadanú poštu…
@@ -431,7 +431,6 @@
 	On from {from}	Zapnuté od {from}
 	On from {from} until {until}	Zapnuté od {from} do {until}
 	On until {until}	Zapnuté do {until}
-	Only between these days	Len medzi týmito dňami
 	Pictures from the web load only when you ask. These senders' pictures always load:	Obrázky z webu sa načítajú, len keď o to požiadate. Obrázky od týchto odosielateľov sa načítajú vždy:
 	Privacy	Ochrana súkromia
 	Reading	Čítanie
@@ -444,7 +443,7 @@
 	Formatting, colours and pictures are left out. Show formatted, above a message, shows that one as it was sent.	Formátovanie, farby a obrázky sa vynechajú. Príkaz Zobraziť formátované nad správou zobrazí danú správu tak, ako bola odoslaná.
 	Show mail without its formatting	Zobrazovať poštu bez formátovania
 	Show a line of each message in the list	V zozname zobrazovať riadok z každej správy
-	Sort new mail as it arrives: move it, flag it, categorize it.	Triedenie novej pošty pri príchode: presunúť, označiť príznakom, zaradiť do kategórie.
+	Sort mail as it arrives, or as you send it: move it, flag it, categorize it.	Triediť poštu pri doručení alebo odoslaní: presunúť, označiť príznakom, zaradiť do kategórie.
 	Source code and issues	Zdrojový kód a hlásenia chýb
 	Subject (optional)	Predmet (nepovinné)
 	Tell people you're away: each sender gets one reply while they're on, even when this computer is off.	Dajte ľuďom vedieť, že ste preč: každý odosielateľ dostane jednu odpoveď, kým sú zapnuté, aj keď je tento počítač vypnutý.
@@ -571,20 +570,17 @@
 	Center (Ctrl+E)	Na stred (Ctrl+E)
 	Align right (Ctrl+R)	Zarovnať doprava (Ctrl+R)
 	Clear all formatting (Ctrl+Space)	Vymazať celé formátovanie (Ctrl+medzerník)
-	Address Book	Adresár
 	Ctrl+Shift+B	Ctrl+Shift+B
-	Attach File	Priložiť súbor
 	Ctrl+K	Ctrl+K
 	Pictures	Obrázky
 	Address	Adresa
 	Insert	Vložiť
 	Remove link	Odstrániť odkaz
-	Select Names	Vybrať mená
+	Select names	Vybrať mená
 	Search	Hľadať
 	Name or address	Meno alebo adresa
 	All addresses	Všetky adresy
 	Contacts	Kontakty
-	Email Address	E-mailová adresa
 	No one found.	Nikto sa nenašiel.
 	To ->	Komu ->
 	Cc ->	Kópia ->
@@ -613,6 +609,7 @@
 	POP and SMTP	POP a SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	Servery: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})
 	Fonts	Písma
+	Spelling dictionaries	Pravopisné slovníky
 	Data files	Údajové súbory
 	Open folder	Otvoriť priečinok
 	Move…	Presunúť…
@@ -634,7 +631,7 @@
 	Kept until deleted from Deleted Items	Ponecháva sa do odstránenia z priečinka Odstránené položky
 	Kept for good	Ponecháva sa natrvalo
 	Arrange by: {field}	Usporiadať podľa: {field}
-	By {field} ⏷	Podľa: {field} ⏷
+	By {field}	Podľa: {field}
 	Reverse sort	Obrátiť zoradenie
 	Show in groups	Zobraziť v skupinách
 	Size	Veľkosť
@@ -671,8 +668,7 @@
 	Folder pane	Tabla priečinkov
 	Minimize the folder pane	Minimalizovať tablu priečinkov
 	Show the folder pane	Zobraziť tablu priečinkov
-	Save As	Uložiť ako
-	Save Attachments	Uložiť prílohy
+	Save attachments	Uložiť prílohy
 	Exit	Skončiť
 	High importance	Vysoká dôležitosť
 	Low importance	Nízka dôležitosť
@@ -685,17 +681,14 @@
 	Run it now on the mail already in the Inbox	Spustiť ho teraz na poštu, ktorá už je v priečinku Doručená pošta
 	Run on the mail already in the Inbox	Spustiť na poštu, ktorá už je v priečinku Doručená pošta
 	More options	Ďalšie možnosti
-	Save As…	Uložiť ako…
-	Save All Attachments…	Uložiť všetky prílohy…
+	Save all attachments…	Uložiť všetky prílohy…
 	This picture can't be shown.	Tento obrázok sa nedá zobraziť.
-	Close Search	Zavrieť hľadanie
+	Close search	Zavrieť hľadanie
 	Look in	Hľadať v
 	Account	Konto
 	Account settings…	Nastavenia konta…
 	Delete all…	Odstrániť všetko…
 	Delete all	Odstrániť všetko
-	Delete everything in “{folder}”?	Odstrániť všetko v priečinku „{folder}“?
-	Every message in it will be moved to Deleted Items.	Všetky správy v ňom sa presunú do priečinka Odstránené položky.
 	Find related	Nájsť súvisiace
 	Messages in this conversation	Správy v tejto konverzácii
 	Messages from sender	Správy od odosielateľa
@@ -706,9 +699,10 @@
 	Messages	Správy
 	Open file location	Otvoriť umiestnenie súboru
 	Properties…	Vlastnosti…
-	{folder} Properties	Vlastnosti priečinka {folder}
+	{folder} properties	Vlastnosti priečinka {folder}
 	Size on this computer	Veľkosť na tomto počítači
 	Quick print	Rýchla tlač
+	Print preview	Ukážka pred tlačou
 	Always move to Focused	Vždy presúvať do Prioritné
 	Always move to Other	Vždy presúvať do Ostatné
 	Follow up	Spracovať neskôr
@@ -716,12 +710,6 @@
 	Mark complete	Označiť ako dokončené
 	Clear flag	Zrušiť príznak
 	This week	Tento týždeň
-	Follow up.	Spracovať neskôr.
-	Follow up. Due today.	Spracovať neskôr. Termín dnes.
-	Follow up. Due {date}.	Spracovať neskôr. Termín {date}.
-	Follow up. Overdue: it was due {date}.	Spracovať neskôr. Po termíne: termín bol {date}.
-	Completed.	Dokončené.
-	Completed on {date}.	Dokončené {date}.
 	This message was sent with high importance.	Táto správa bola odoslaná s vysokou dôležitosťou.
 	This message was sent with low importance.	Táto správa bola odoslaná s nízkou dôležitosťou.
 	Delay delivery	Oneskoriť doručenie
@@ -776,6 +764,7 @@
 	The sheet is empty.	Hárok je prázdny.
 	There's no preview for this file.	Pre tento súbor nie je k dispozícii ukážka.
 	{n} people	Ľudia: {n}
+	1 person	1 osoba
 	Cards	Vizitky
 	Phone list	Telefónny zoznam
 	Full name	Celé meno
@@ -802,7 +791,7 @@
 	Existing data file (optional)	Existujúci údajový súbor (nepovinné)
 	Mail from an old .pst or .mailcraft file comes in first	Najprv sa načíta pošta zo starého súboru .pst alebo z .mailcraft
 	Open a data file	Otvoriť údajový súbor
-	Bring in an Outlook data file (.pst) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Načítanie údajového súboru Outlooku (.pst) alebo MailCraftu (.mailcraft). Otvorí sa ako samostatná schránka so svojimi priečinkami, uložená na tomto počítači.
+	Bring in an Outlook data file (.pst, .ost) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Načítanie údajového súboru Outlooku (.pst, .ost) alebo MailCraftu (.mailcraft). Otvorí sa ako samostatná schránka so svojimi priečinkami, uložená na tomto počítači.
 	Move up	Posunúť nahor
 	Move down	Posunúť nadol
 	Updating…	Aktualizuje sa…
@@ -826,7 +815,6 @@
 	A message opened in its own window (double-click) is always marked as read.	Správa otvorená v samostatnom okne (dvojklikom) sa vždy označí ako prečítaná.
 	Mark messages as read in the reading pane	Označovať správy ako prečítané na table na čítanie
 	When I choose another message	Keď vyberiem inú správu
-	When it's shown, after	Keď sa zobrazí, po
 	seconds	sekundách
 	Arrange by	Usporiadať podľa
 	Last changed	Posledná zmena
@@ -939,7 +927,6 @@
 	Rules saved in {file}: {n}	Pravidlá uložené do {file}: {n}
 	Save {n} Selected…	Uložiť vybrané ({n})…
 	Run all	Spustiť všetky
-	Run every rule that's on, on the mail already in the Inbox	Spustiť každé zapnuté pravidlo na poštu, ktorá už je v priečinku Doručená pošta
 	Find a rule	Nájsť pravidlo
 	No rule matches.	Žiadne pravidlo nezodpovedá.
 	 and {n} more	 a ďalšie ({n})
@@ -977,6 +964,20 @@ folder	Archive	Archív
 
 # A month's full name, where it differs from its short form.
 month	May	máj
+
+# A month's name in a date, after its day (17 December 2026), where that differs.
+date	January	januára
+date	February	februára
+date	March	marca
+date	April	apríla
+date	May	mája
+date	June	júna
+date	July	júla
+date	August	augusta
+date	September	septembra
+date	October	októbra
+date	November	novembra
+date	December	decembra
 	Add shared mailbox…	Pridať zdieľanú schránku…
 	Remove shared mailbox	Odstrániť zdieľanú schránku
 	Opened by the server for your access to it	Otvorené serverom na základe vášho prístupu
@@ -985,9 +986,6 @@ month	May	máj
 	Sign in with	Spôsob prihlásenia
 	NTLM (Secure Password Authentication)	NTLM (zabezpečené overenie heslom)
 	No sign-in	Bez prihlásenia
-	Its user name	Jeho používateľské meno
-	Its password	Jeho heslo
-	Password (unchanged when empty)	Heslo (ak je prázdne, nezmení sa)
 	There's no folder to put the attachment in for another app	Nie je k dispozícii priečinok, do ktorého by sa príloha uložila pre inú aplikáciu
 	Check for updates	Vyhľadať aktualizácie
 	Checking…	Overuje sa…
@@ -1033,12 +1031,12 @@ month	May	máj
 	1 week	1 týždeň
 	{n} weeks	{n} týž.
 	0 minutes before start	0 minút pred začiatkom
-	1 Reminder	1 pripomenutie
-	{n} Reminders	Pripomenutia: {n}
+	1 reminder	1 pripomenutie
+	{n} reminders	Pripomenutia: {n}
 	Click Snooze to be reminded again in:	Kliknite na Odložiť a pripomenutie sa zobrazí znova o:
 	Dismiss	Zavrieť
-	Dismiss All	Zavrieť všetko
-	Open Item	Otvoriť položku
+	Dismiss all	Zavrieť všetko
+	Open item	Otvoriť položku
 	Overdue	Po termíne
 	Now	Teraz
 	In {n} minutes	O {n} min
@@ -1109,10 +1107,10 @@ month	May	máj
 	Also being written:	Rozpísané sú aj:
 	Play animations	Prehrávať animácie
 	Hovers, selections and panes ease into place; off, everything changes at once	Ukázanie myšou, výbery a tably sa presúvajú plynulo; ak je vypnuté, všetko sa zmení naraz
-	Current Folder	Aktuálny priečinok
+	Current folder	Aktuálny priečinok
 	Subfolders	Podpriečinky
-	Current Mailbox	Aktuálna schránka
-	All Mailboxes	Všetky schránky
+	Current mailbox	Aktuálna schránka
+	All mailboxes	Všetky schránky
 	Recent searches	Nedávne hľadania
 	Clear recent searches	Vymazať nedávne hľadania
 	Advanced search	Rozšírené hľadanie
@@ -1229,9 +1227,7 @@ month	May	máj
 	Import the .p12 or .pfx file your certificate came in, or use one on a smart card.	Importujte súbor .p12 alebo .pfx, v ktorom ste dostali certifikát, alebo použite certifikát na čipovej karte.
 	Look in the Keychain	Hľadať v Kľúčenke
 	Looking…	Hľadá sa…
-	The card's PIN	PIN karty
 	The key stays on the card; its PIN is kept in the system's keychain.	Kľúč zostáva na karte; jej PIN sa uchováva v systémovej kľúčenke.
-	The module your card came with (OpenSC's reads most cards):	Modul dodaný s vašou kartou (modul OpenSC prečíta väčšinu kariet):
 	Use	Použiť
 	no certificate with its key was found	nenašiel sa žiadny certifikát s kľúčom
 	the PIN is wrong, or the card is locked	PIN je nesprávny alebo je karta zamknutá
@@ -1255,7 +1251,6 @@ month	May	máj
 	Use one from Windows…	Použiť certifikát z Windows…
 	Use one from the Keychain…	Použiť certifikát z Kľúčenky…
 	the certificate is in another computer's certificate store	certifikát je v úložisku certifikátov iného počítača
-	Or use one this computer has	Alebo použite certifikát, ktorý má tento počítač
 	On a smart card, or kept by the system: the key stays where it is.	Na čipovej karte alebo uložený v systéme: kľúč zostáva tam, kde je.
 	Windows can't agree a key with this EC key (its provider may keep it for signing only)	Windows sa s týmto kľúčom EC nedokáže dohodnúť na kľúči (jeho poskytovateľ ho môže uchovávať len na podpisovanie)
 	the card has few PIN tries left, so MailCraft won't try it: give its PIN again (File › Info › Security › Use a smart card…)	karte zostáva málo pokusov na PIN, preto ho MailCraft neskúsi: zadajte PIN znova (Súbor › Informácie › Zabezpečenie › Použiť čipovú kartu…)
@@ -1279,6 +1274,8 @@ month	May	máj
 	MailCraft {version} is ready	MailCraft {version} je pripravený
 	MailCraft {version} is ready. Restart now to install it, or it installs when you close MailCraft.	MailCraft {version} je pripravený. Reštartujte ho teraz a nainštalujte, alebo sa nainštaluje, keď MailCraft zavriete.
 	Restart MailCraft to install it now, or it installs when you close MailCraft.	Reštartujte MailCraft a nainštalujte ho teraz, alebo sa nainštaluje, keď MailCraft zavriete.
+	MailCraft is updated to {version}.	MailCraft bol aktualizovaný na verziu {version}.
+	MailCraft {version} didn't install. It's offered again.	MailCraft {version} sa nenainštaloval. Ponúkne sa znova.
 	Restart now	Reštartovať teraz
 	The update is downloaded and checked. It installs now, as MailCraft closes, which takes a moment; open MailCraft again when it's done.	Aktualizácia je stiahnutá a overená. Nainštaluje sa teraz pri zatváraní MailCraftu, čo chvíľu potrvá; po dokončení MailCraft znova otvorte.
 	Update and close	Aktualizovať a zavrieť
@@ -1302,7 +1299,6 @@ month	May	máj
 	Looked for when the account syncs	Hľadá sa pri synchronizácii konta
 	MailCraft looks for your calendars and contacts on your mail provider's server. If it can't find them, give the addresses from your provider's help pages; leave one empty to keep looking for it.	MailCraft hľadá vaše kalendáre a kontakty na serveri vášho poskytovateľa pošty. Ak ich nenájde, zadajte adresy zo stránok pomoci poskytovateľa; ak niektorú necháte prázdnu, bude ju naďalej hľadať.
 	No calendars were found at the address given: check it, and its sign-in	Na zadanej adrese sa nenašli žiadne kalendáre: skontrolujte ju aj prihlasovacie údaje
-	Password (kept: type to change it)	Heslo (uložené: na zmenu ho prepíšte)
 	Some providers want an app password for calendars: make one in your account's settings there.	Niektorí poskytovatelia vyžadujú pre kalendáre heslo aplikácie: vytvorte si ho v nastaveniach svojho konta u nich.
 	The calendar server has its own user name and password	Server kalendára má vlastné používateľské meno a heslo
 	Your provider's calendar server wasn't found: give its address	Server kalendára vášho poskytovateľa sa nenašiel: zadajte jeho adresu
@@ -1323,8 +1319,7 @@ month	May	máj
 	Appearance	Vzhľad
 	Expand	Rozbaliť
 	Collapse	Zbaliť
-	Sent To	Odoslané komu
-	Has Attachments	Má prílohy
+	Sent to	Odoslané komu
 	To:	Komu:
 	Cc:	Kópia:
 	Accent colour	Farba zvýraznenia
@@ -1337,7 +1332,6 @@ month	May	máj
 	Only if your organisation's server refuses MailCraft: the name of a mail program it lets in.	Len ak server vašej organizácie odmieta MailCraft: názov poštového programu, ktorý povoľuje.
 	Only letters, digits, spaces and punctuation, up to 256 characters.	Len písmená, číslice, medzery a interpunkcia, najviac 256 znakov.
 	Orange	Oranžová
-	Plain top bar	Jednoduchý horný pruh
 	Minimize	Minimalizovať
 	Maximize	Maximalizovať
 	Restore	Obnoviť
@@ -1353,6 +1347,9 @@ month	May	máj
 	The top bar in the panes' colours instead of the accent colour	Horný pruh vo farbách tabiel namiesto farby zvýraznenia
 	Type a name to search your organisation's directory.	Zadajte meno a prehľadajte adresár vašej organizácie.
 	User-Agent (optional)	User-Agent (nepovinné)
+	Root folder path (optional)	Cesta ku koreňovému priečinku (nepovinné)
+	Left empty: found by itself	Ak zostane prázdne, zistí sa automaticky
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Len ak sa vaše priečinky zobrazujú v Doručenej pošte: priečinok, v ktorom ich server ukladá, napríklad INBOX.
 	Violet	Fialová
 	Allow searching the directory…	Povoliť prehľadávanie adresára…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft sa opýta v prehliadači; prihlásenie k pošte zostane, ako je
@@ -1409,8 +1406,6 @@ month	May	máj
 	Default signatures for {email}	Predvolené podpisy pre {email}
 	New signature	Nový podpis
 	No signatures yet	Zatiaľ žiadne podpisy
-	New messages:	Nové správy:
-	Replies/forwards:	Odpovede/preposlania:
 	Another signature has that name.	Iný podpis už má tento názov.
 	Add to the list	Pridať do zoznamu
 	All categories…	Všetky kategórie…
@@ -1459,7 +1454,6 @@ month	May	máj
 	Online meetings	Online schôdze
 	Join:	Pripojiť sa:
 	Access code:	Prístupový kód:
-	Access code	Prístupový kód
 	Remove online meeting	Odstrániť online schôdzu
 	Add online meeting	Pridať online schôdzu
 	Adds {room}: its link as the place, and how to join in the notes	Pridá {room}: jej odkaz ako miesto a pokyny na pripojenie do poznámok
@@ -1713,14 +1707,12 @@ month	May	máj
 	They come with their mail, or from a key file they gave you.	Prichádzajú s ich poštou alebo zo súboru s kľúčom, ktorý vám dali.
 	Import someone's key…	Importovať kľúč inej osoby…
 	Import OpenPGP key	Importovať kľúč OpenPGP
-	The passphrase {file} is locked with (none, if it has none):	Prístupová fráza, ktorou je {file} zamknutý (žiadna, ak ju nemá):
 	Its secret part is kept in the system's keychain, not in MailCraft's files; the passphrase isn't kept.	Jeho tajná časť sa uchováva v systémovej kľúčenke, nie v súboroch MailCraftu; prístupová fráza sa neuchováva.
 	this account has no OpenPGP key to decrypt it with (File › Info › Security)	toto konto nemá kľúč OpenPGP, ktorým by sa dala dešifrovať (Súbor › Informácie › Zabezpečenie)
 	it can't be decrypted with your OpenPGP key	vaším kľúčom OpenPGP sa nedá dešifrovať
 	your OpenPGP keys are used by the MailCraft desktop app, not in the browser	vaše kľúče OpenPGP používa desktopová aplikácia MailCraft, nie prehliadač
 	Not sent yet: this is a draft.	Ešte neodoslané: toto je koncept.
 	Show web pictures unless a message looks suspicious	Zobrazovať obrázky z webu, ak správa nevyzerá podozrivo
-	Pictures load as a message opens, when your mail server confirmed who sent it and it isn't in Junk. The server each picture is on can see your IP address and when you opened it. Tracking pictures stay blocked	Obrázky sa načítajú pri otvorení správy, ak váš poštový server overil odosielateľa a správa nie je v nevyžiadanej pošte. Server, na ktorom je každý obrázok, vidí vašu IP adresu a čas otvorenia. Sledovacie obrázky zostávajú blokované
 	This message looks suspicious or its sender couldn't be confirmed, so its pictures stay hidden.	Táto správa vyzerá podozrivo alebo sa nepodarilo overiť jej odosielateľa, preto jej obrázky zostávajú skryté.
 	These senders' pictures always load, even when a message looks suspicious:	Obrázky od týchto odosielateľov sa načítajú vždy, aj keď správa vyzerá podozrivo:
 	Open a mail file	Otvoriť poštový súbor
@@ -1772,8 +1764,6 @@ nth	fourth	štvrtý
 nth	last	posledný
 count	occurrences	opakovaní
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	Obrázky z webu sa tu nezobrazujú. Ak sa vrátite ku kódu HTML bez zmeny tu, zostanú zachované.
-	Messages on a light background	Správy na svetlom pozadí
-	In the dark theme, messages keep the light page and colours they were written in	V tmavom motíve si správy zachovajú svetlú stránku a farby, v ktorých boli napísané
 	Show messages on a light background	Zobrazovať správy na svetlom pozadí
 	Show messages on the dark background	Zobrazovať správy na tmavom pozadí
 	Copy picture	Kopírovať obrázok
@@ -1823,3 +1813,682 @@ count	occurrences	opakovaní
 	Stop sending and receiving	Zastaviť odosielanie a prijímanie
 	Sending	Odosielanie
 	Receiving	Prijímanie
+	On the server: {account}	Na serveri: {account}
+	The server runs these on new mail, even while MailCraft is closed.	Server ich používa na novú poštu, aj keď je MailCraft zatvorený.
+	Reading the rules on the server…	Čítajú sa pravidlá na serveri…
+	New rule on the server…	Nové pravidlo na serveri…
+	Made in another program: it can be turned on or off, moved or deleted here	Vytvorené v inom programe: tu ho možno zapnúť alebo vypnúť, presunúť alebo odstrániť
+	The server can't run this rule as it is	Server nemôže toto pravidlo spustiť v tejto podobe
+	Undo send	Zrušiť odoslanie
+	A message you send waits this long in the Outbox, with Undo, before it goes.	Odoslaná správa čaká takto dlho v priečinku Pošta na odoslanie, s možnosťou Zrušiť, kým odíde.
+	Sending · {n} s	Odosiela sa · {n} s
+	Sending {count} messages · {n} s	Odosielajú sa správy ({count}) · {n} s
+	Undo	Zrušiť
+	free/busy	voľno/obsadené
+	Asking for its free/busy time…	Zisťuje sa voľno/obsadené…
+	Shared for its free/busy time alone	Zdieľaný iba pre voľno/obsadené
+	Its free/busy time couldn't be had: {error}	Údaje voľno/obsadené sa nepodarilo získať: {error}
+	Schedule	Plán
+	All together	Všetci spolu
+	Tick a calendar to show it here	Začiarknite kalendár, aby sa tu zobrazil
+	Nothing on this day	V tento deň nič
+	Group name	Názov skupiny
+	Design team	Tím dizajnu
+	New calendar group	Nová skupina kalendárov
+	Add ->	Pridať ->
+	Shown: click to hide them	Zobrazené: kliknutím ich skryjete
+	Hidden: click to show them	Skryté: kliknutím ich zobrazíte
+	Delete calendar group	Odstrániť skupinu kalendárov
+	New calendar group…	Nová skupina kalendárov…
+	Pick from the address book…	Vybrať z adresára…
+	Google doesn't let mail apps sign in with your Google password while 2-Step Verification is on. Make an app password at https://myaccount.google.com/apppasswords and enter it here instead.	Google nedovolí poštovým aplikáciám prihlásiť sa vaším heslom Google, kým je zapnuté dvojstupňové overenie. Vytvorte si heslo aplikácie na https://myaccount.google.com/apppasswords a zadajte ho sem namiesto neho.
+	With 2-Step Verification on, Google takes an app password here, not your Google password.	So zapnutým dvojstupňovým overením tu Google prijíma heslo aplikácie, nie vaše heslo Google.
+	Make an app password	Vytvoriť heslo aplikácie
+	Custom…	Vlastné…
+	Start in	Spustiť v
+	What opens when MailCraft starts	Čo sa otvorí pri spustení MailCraftu
+	The first account's Inbox	Doručená pošta prvého konta
+	The folder open last	Naposledy otvorený priečinok
+	Add reminder…	Pridať pripomenutie…
+	No suggestions	Žiadne návrhy
+	Ignore all	Ignorovať všetko
+	Add to dictionary	Pridať do slovníka
+	Check spelling as you type	Kontrolovať pravopis počas písania
+	Misspelled words are underlined in red. Right-click one for suggestions.	Nesprávne napísané slová sú podčiarknuté červenou. Kliknutím pravým tlačidlom na slovo zobrazíte návrhy.
+	There's no spelling dictionary for {language} on this computer.	V tomto počítači nie je pravopisný slovník pre jazyk {language}.
+	Bold on	Tučné zapnuté
+	Bold off	Tučné vypnuté
+	Italic on	Kurzíva zapnutá
+	Italic off	Kurzíva vypnutá
+	Underline on	Podčiarknutie zapnuté
+	Underline off	Podčiarknutie vypnuté
+	{name}: on	{name}: zapnuté
+	{name}: off	{name}: vypnuté
+	Font	Písmo
+	Default font	Predvolené písmo
+	Font for new messages	Písmo nových správ
+	New messages, replies and forwards are written in it. Text you set a font on keeps its own.	Nové správy, odpovede a preposlané správy sa píšu týmto písmom. Text, ktorému nastavíte písmo, si ponechá svoje.
+	Font size for new messages	Veľkosť písma nových správ
+	New messages, replies and forwards are written in it. Text you set a size on keeps its own.	Nové správy, odpovede a preposlané správy sa píšu touto veľkosťou. Text, ktorému nastavíte veľkosť, si ponechá svoju.
+	Clean up old items	Vyčistiť staré položky
+	Clean up old items…	Vyčistiť staré položky…
+	Move old mail to an archive file on this computer, out of the mailbox.	Presunúť starú poštu z poštovej schránky do archívneho súboru na tomto počítači.
+	Old mail goes into an Outlook data file on this computer, into folders of the same names, and is then deleted from the mailbox, which gets its space back. The file shows in the folder list, where its mail can be read, searched and moved back.	Stará pošta sa presunie do údajového súboru Outlooku na tomto počítači, do priečinkov s rovnakými názvami, a potom sa odstráni z poštovej schránky, ktorá tak získa späť miesto. Súbor sa zobrazí v zozname priečinkov, kde sa jeho pošta dá čítať, prehľadávať a presúvať späť.
+	Archive this folder and the folders in it	Archivovať tento priečinok a priečinky v ňom
+	Archive mail received before	Archivovať poštu prijatú pred
+	Archive file	Archívny súbor
+	That's not a date.	To nie je dátum.
+	Archive mail older than	Archivovať poštu staršiu ako
+	Move old mail to this file	Presunúť starú poštu do tohto súboru
+	Delete old mail for good	Natrvalo odstrániť starú poštu
+	AutoArchive	Automatická archivácia
+	Every so many days, each folder's old mail is archived to a data file on this computer, or deleted, by the folder's own settings (in its Properties) or these.	Každých niekoľko dní sa stará pošta každého priečinka archivuje do údajového súboru na tomto počítači alebo sa odstráni, podľa vlastných nastavení priečinka (v jeho vlastnostiach) alebo podľa týchto.
+	Run AutoArchive every	Spúšťať automatickú archiváciu každých
+	Ask before AutoArchive runs	Pred automatickou archiváciou sa opýtať
+	Show the archive file in the folder list	Zobraziť archívny súbor v zozname priečinkov
+	For folders without settings of their own	Pre priečinky bez vlastných nastavení
+	Apply these settings to all folders now	Použiť tieto nastavenia na všetky priečinky teraz
+	Folders with settings of their own follow these instead	Priečinky s vlastnými nastaveniami sa namiesto nich budú riadiť týmito
+	Archive now	Archivovať teraz
+	Off: old mail stays where it is until you clean it up.	Vypnuté: stará pošta zostane, kde je, kým ju nevyčistíte.
+	Every {days} days, old mail is archived by each folder's settings.	Raz za {days} d. sa stará pošta archivuje podľa nastavení každého priečinka.
+	AutoArchive settings…	Nastavenia automatickej archivácie…
+	Don't archive this folder	Tento priečinok nearchivovať
+	Archive it by the default settings	Archivovať podľa predvolených nastavení
+	Archive it by these settings	Archivovať podľa týchto nastavení
+	weeks	(týždne)
+	months	(mesiace)
+	Folder density	Hustota priečinkov
+	How tightly the folder pane's folders sit	Ako tesne sú priečinky na table priečinkov
+	Spacious	Priestranné
+	Medium	Stredné
+	Sort folders A to Z	Zoradiť priečinky od A po Z
+	Work days	Pracovné dni
+	The work week shows these days	Pracovný týždeň zobrazuje tieto dni
+	Work hours	Pracovný čas
+	The calendar shades the hours outside them	Kalendár vytieňuje hodiny mimo neho
+	Start time	Čas začiatku
+	End time	Čas konca
+	Meeting length	Dĺžka schôdze
+	How long a time free for everyone is looked for	Aký dlhý spoločný voľný čas sa hľadá
+	Previous free time	Predchádzajúci voľný čas
+	Next free time	Ďalší voľný čas
+	The time before when everyone shown is free, within work hours	Predchádzajúci čas, keď majú všetci zobrazení voľno, v pracovnom čase
+	The next time when everyone shown is free, within work hours	Ďalší čas, keď majú všetci zobrazení voľno, v pracovnom čase
+	Free for everyone	Všetci majú voľno
+	Free for everyone: click to make a meeting with them	Všetci majú voľno: kliknutím vytvoríte schôdzu s nimi
+	No time when everyone is free in the next six weeks	V nasledujúcich šiestich týždňoch nie je čas, keď majú všetci voľno
+	No time when everyone is free as far as their free/busy times reach: Next looks further once they come	Kam siahajú ich údaje o dostupnosti, nie je čas, keď majú všetci voľno: Ďalší bude hľadať ďalej, keď prídu
+	No earlier time when everyone is free	Nie je skorší čas, keď majú všetci voľno
+	No earlier time when everyone is free as far as their free/busy times reach: Previous looks further once they come	Kam siahajú ich údaje o dostupnosti, nie je skorší čas, keď majú všetci voľno: Predchádzajúci bude hľadať ďalej, keď prídu
+	Their free/busy times haven't come yet: try again in a moment	Ich údaje o dostupnosti ešte neprišli: skúste to o chvíľu znova
+	Some people's free/busy times can't be had: they count as free	Údaje o dostupnosti niektorých ľudí nie je možné získať: počítajú sa ako voľní
+	Collapse this group	Zbaliť túto skupinu
+	Expand this group	Rozbaliť túto skupinu
+	Collapse all groups	Zbaliť všetky skupiny
+	Expand all groups	Rozbaliť všetky skupiny
+	Show this group's mail	Zobraziť poštu tejto skupiny
+	Hide this group's mail	Skryť poštu tejto skupiny
+	{heading} ({count}), folded	{heading} ({count}), zbalená
+	Clashes with {event} on your calendar	Prekrýva sa s udalosťou {event} vo vašom kalendári
+	Clashes with {n} events on your calendar	Prekrýva sa s udalosťami vo vašom kalendári: {n}
+	In {n} min	O {n} min
+	Line between the appointments and the tasks	Čiara medzi stretnutiami a úlohami
+	Mark all in {folder} as read	Označiť všetko v priečinku {folder} ako prečítané
+	Mark all shown as read	Označiť všetko zobrazené ako prečítané
+	More ways to mark mail read	Ďalšie spôsoby, ako označiť poštu ako prečítanú
+	Nothing else on your calendar then	V tom čase nič iné vo vašom kalendári nie je
+	Right after {event} on your calendar	Hneď po udalosti {event} vo vašom kalendári
+	Right before {event} on your calendar	Hneď pred udalosťou {event} vo vašom kalendári
+	{h} h	{h} h
+	Notify of mail in Other too	Upozorňovať aj na poštu v priečinku Ostatné
+	Off, only mail that goes to Focused is announced	Vypnuté: upozorňuje sa len na poštu v priečinku Prioritné
+	Copy link	Kopírovať odkaz
+	Add people…	Pridať ľudí…
+	Add people to the group	Pridať ľudí do skupiny
+	Department	Oddelenie
+	Only work hours	Iba pracovný čas
+	Add reminder	Pridať pripomenutie
+	Remove reminder	Odstrániť pripomenutie
+	Recorded in your calendar.	Zaznamenané v kalendári.
+	Record guests' answers to your meetings as they arrive	Zaznamenávať odpovede hostí na vaše schôdze pri príchode
+	One from someone not on the guest list, or to an earlier version, waits for Record the answer	Odpoveď od niekoho, kto nie je v zozname hostí, alebo na staršiu verziu čaká na „Zaznamenať odpoveď“
+	Check names	Skontrolovať mená
+	Ctrl+K in To, Cc or Bcc	Ctrl+K v poli Komu, Kópia alebo Skrytá kópia
+	No one found for {names}	Pre {names} sa nikto nenašiel
+	Still looking up {names} in the directory	{names} sa ešte hľadá v adresári
+	More than one person could be “{typed}”. Pick the one you meant:	„{typed}“ môže byť viac ako jedna osoba. Vyberte tú, ktorú ste mysleli:
+	Applies to	Platí pre
+	Mail that arrives	Prichádzajúcu poštu
+	Mail you send	Poštu, ktorú odosielate
+	Run it now on the mail already in Sent	Spustiť teraz na poštu, ktorá už je v Odoslanej pošte
+	If mail you send {condition}: {action}	Ak pošta, ktorú odosielate, {condition}: {action}
+	Run every rule that's on, on the mail already in the Inbox (and in Sent, for mail you send)	Spustí každé zapnuté pravidlo na poštu, ktorá už je v Doručenej pošte (a v Odoslanej pošte pre poštu, ktorú odosielate)
+	Accept proposal	Prijať návrh
+	Decline proposal	Odmietnuť návrh
+	Propose new time	Navrhnúť nový čas
+	Send proposal	Odoslať návrh
+	Start	Začiatok
+	End	Koniec
+	The organizer declined your proposed time: the meeting stays as it was.	Organizátor odmietol vami navrhnutý čas: schôdza zostáva tak, ako bola.
+	Your answer	Vaša odpoveď
+	{name} proposes a new time: {when}	{name} navrhuje nový čas: {when}
+	Forward meeting	Preposlať schôdzu
+	Forward meeting…	Preposlať schôdzu…
+	Invitations in the Inbox	Pozvánky v Doručenej pošte
+	Invitations in the Inbox…	Pozvánky v Doručenej pošte…
+	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Schôdze, ktoré čakajú na vašu odpoveď a ešte nie sú v kalendári. Označené sa pridajú bez odpovede.
+	None: every invitation in the Inbox is in your calendar or answered.	Žiadne: každá pozvánka v Doručenej pošte je v kalendári alebo zodpovedaná.
+	Put in calendar	Pridať do kalendára
+	Still reading {n} messages…	Ešte sa čítajú správy: {n}…
+	Sort by	Zoradiť podľa
+	First name	Krstné meno
+	Last name	Priezvisko
+	Open a repeating event	Otvoriť opakovanú udalosť
+	Open this occurrence	Otvoriť tento výskyt
+	Open the series	Otvoriť celú sériu
+	Changes apply to this occurrence alone.	Zmeny platia len pre tento výskyt.
+	Your other filters on the server (“{name}”) run first, and are left as they are.	Vaše ďalšie filtre na serveri („{name}“) sa spúšťajú ako prvé a zostávajú tak, ako sú.
+	Found: {url}	Nájdené: {url}
+	Task list	Zoznam úloh
+	Task lists	Zoznamy úloh
+	All task lists	Všetky zoznamy úloh
+	This task is in a task list that can't be changed here.	Táto úloha je v zozname úloh, ktorý sa tu nedá zmeniť.
+	Occurrences of this task were changed on their own elsewhere: change it there.	Jednotlivé výskyty tejto úlohy sa zmenili inde: zmeňte ju tam.
+	Everything with them…	Všetko s touto osobou…
+	Everything with sender…	Všetko s odosielateľom…
+	Everything with them	Všetko s touto osobou
+	Search within everything with them	Hľadať vo všetkom s touto osobou
+	Mail ({n})	Pošta ({n})
+	Files ({n})	Prílohy ({n})
+	Meetings ({n})	Schôdze ({n})
+	Links ({n})	Odkazy ({n})
+	People ({n})	Ľudia ({n})
+	Nothing here.	Nič tu nie je.
+	Nothing here matches the search.	Nič tu nezodpovedá hľadaniu.
+	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Prílohy a odkazy pochádzajú z pošty v tomto počítači: nestiahnuté správy: {n}.
+	Only the newest of the mail with them is shown.	Zobrazuje sa len najnovšia pošta s touto osobou.
+	In their signature	V podpise
+	Add to their contact…	Pridať do kontaktu…
+	Open the newest	Otvoriť najnovšiu
+	Open (they sent it)	Otvoriť (poslala to táto osoba)
+	They organise it	Organizuje ju táto osoba
+	They're invited	Táto osoba je pozvaná
+	{n} messages	Správy: {n}
+	One message	Jedna správa
+	Overview	Prehľad
+	Show all	Zobraziť všetko
+	Find someone by name or address	Nájsť osobu podľa mena alebo adresy
+	Delegate	Delegovať
+	Delegate meeting	Delegovať schôdzu
+	Delegate…	Delegovať…
+	Delegated	Delegované
+	Invite…	Pozvať…
+	Name <address>	Meno <adresa>
+	Pick guests from the address book	Vybrať hostí z adresára
+	Someone else goes in your place: they get the invitation to answer, and the organizer is told.	Namiesto vás pôjde niekto iný: dostane pozvánku na odpoveď a organizátor dostane správu.
+	The whole series	Celú sériu
+	This occurrence	Tento výskyt
+	Who goes instead of you	Kto pôjde namiesto vás
+	Who is “{name}”?	Kto je „{name}“?
+	You asked {name} to go in your place.	Požiadali ste {name} o zastúpenie.
+	{name} asked you to go in their place.	{name} vás žiada o zastúpenie.
+	{name} asked {delegate} to go in their place.	{name} žiada {delegate} o zastúpenie.
+	{name} (delegated to {delegate})	{name} (delegované na {delegate})
+	AI agents	Agenti AI
+	Add MailCraft's MCP server to it: the command mailcraft-cli with the argument mcp	Pridajte doň server MCP aplikácie MailCraft: príkaz mailcraft-cli s argumentom mcp
+	Agents run this command from now on without asking	Agenti odteraz spúšťajú tento príkaz bez pýtania
+	Allow	Povoliť
+	Always allow	Povoliť vždy
+	An AI agent asks	Agent AI sa pýta
+	An AI agent wants to: {command}	Agent AI chce: {command}
+	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through MailCraft's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	Asistent AI na tomto počítači (Claude Desktop, Claude Code…) číta vašu poštu, kalendár, úlohy a kontakty cez server MCP aplikácie MailCraft a pred každým príkazom, ktorý chce spustiť, sa pýta tu. Vypnutý sa nedostane k ničomu.
+	Commands agents run without asking first	Príkazy, ktoré agenti spúšťajú bez pýtania
+	Connect an assistant	Pripojiť asistenta
+	Deny	Zamietnuť
+	Forget	Zabudnúť
+	Let AI agents use MailCraft	Povoliť agentom AI používať MailCraft
+	Nothing yet	Zatiaľ nič
+	Run without asking	Spúšťať bez pýtania
+	What AI agents did	Čo urobili agenti AI
+	{n} more waiting	Ďalšie čakajúce: {n}
+	Looked, changed nothing	Len čítanie, bez zmien
+	Ran	Spustené
+	You didn't allow it	Nepovolili ste to
+	Didn't run: {why}	Nespustené: {why}
+	Let AI agents ask to run commands	Povoliť agentom AI žiadať o spustenie príkazov
+	Sending, moving, answering an invitation… each asked about here first, unless you always allow it. Off, agents only read.	Odoslanie, presun, odpoveď na pozvánku… na každý sa najprv opýta tu, ak ho nepovolíte vždy. Vypnuté: agenti len čítajú.
+	Always allow every command	Vždy povoliť každý príkaz
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Stále sa najprv opýta: odosielanie iným ľuďom, kontá a zabezpečenie, web, ukladanie súborov a trvalé odstránenie.
+	Accounts AI agents read	Kontá, ktoré čítajú agenti AI
+	One turned off is left out of all they read, and they can't take pictures of the window	Vypnuté konto je vynechané zo všetkého, čo čítajú, a nemôžu robiť snímky okna
+	… and {n} more characters	… a ďalších {n} znakov
+	A copy installed from MailCraft's releases looks for a newer one and installs it as it closes	Kópia nainštalovaná z vydaní MailCraft hľadá novšiu a nainštaluje ju pri zatvorení
+	A notice under every message sent	Poznámka pod každou odoslanou správou
+	Accounts of {domains} only	Len kontá z {domains}
+	Encrypted connections only	Len šifrované pripojenia
+	Locked	Zamknuté
+	No certificate trusted by hand	Žiadny certifikát dôveryhodný ručne
+	Not taken	Neprevzaté
+	Office	Kancelária
+	Questions	Otázky
+	Read from	Načítané z
+	Releases only	Len vydania
+	Set by your organisation	Nastavila vaša organizácia
+	Set up for {organisation}	Nastavené pre {organisation}
+	Update MailCraft by itself	Aktualizovať MailCraft automaticky
+	Your details for its signature	Vaše údaje pre podpis
+	Your organisation	Vaša organizácia
+	Your organisation doesn't allow trusting a certificate by hand.	Vaša organizácia nepovoľuje ručne dôverovať certifikátu.
+	Your organisation set up MailCraft on this computer. What it locked, you can't change.	Vaša organizácia nastavila MailCraft na tomto počítači. To, čo zamkla, nemôžete zmeniť.
+	Text size	Veľkosť textu
+	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Zväčší alebo zmenší všetko v okne. Dá sa to aj klávesmi Ctrl a + alebo −, Ctrl+0 vráti pôvodnú veľkosť.
+	Text size: {percent}%	Veľkosť textu: {percent} %
+	{percent}%	{percent} %
+	A table, as it will be sent. Backspace after it takes it out.	Tabuľka tak, ako bude odoslaná. Backspace hneď za ňou ju odstráni.
+	Attach messages	Priložiť správy
+	Attach 1 message	Priložiť 1 správu
+	Attach {n} messages	Priložiť správy ({n})
+	Move to To	Presunúť do poľa Komu
+	Move to Cc	Presunúť do poľa Kópia
+	Move to Bcc	Presunúť do poľa Skrytá kópia
+	Copy addresses	Kopírovať adresy
+	Mailing list:	Mailing list:
+	Unsubscribe	Odhlásiť odber
+	Show the message in its folder	Zobraziť správu v jej priečinku
+	Buttons on a message in the list	Tlačidlá na správe v zozname
+	Shown when the pointer is over a message, up to {n}.	Zobrazia sa, keď je ukazovateľ nad správou, najviac {n}.
+	Mark read or unread	Označiť ako prečítanú alebo neprečítanú
+	Choose a date…	Vybrať dátum…
+	Pick a time in the future.	Vyberte čas v budúcnosti.
+	In 1 minute	O 1 minútu
+	In 1 day	O 1 deň
+	Proposal accepted: the meeting is at {when} now.	Návrh prijatý: schôdza je teraz {when}.
+	Invitation: {summary}	Pozvánka: {summary}
+	Updated: {summary}	Aktualizované: {summary}
+	Cancelled: {summary}	Zrušené: {summary}
+	Cancelled: {summary} ({when})	Zrušené: {summary} ({when})
+	{summary} has been cancelled.	Schôdza {summary} bola zrušená.
+	{summary} on {when} has been cancelled.	Schôdza {summary} ({when}) bola zrušená.
+	When: {when}	Kedy: {when}
+	Where: {place}	Kde: {place}
+	Fwd: {summary}	Preposlané: {summary}
+	{who} forwarded you this meeting, organized by {organizer}.	{who} vám preposiela túto schôdzu. Organizátor: {organizer}.
+	{who} asked you to go to this meeting in their place. It's organized by {organizer}.	{who} vás žiada o účasť na tejto schôdzi v zastúpení. Organizátor: {organizer}.
+	Accepted: {summary}	Prijaté: {summary}
+	Tentative: {summary}	Predbežne: {summary}
+	Declined: {summary}	Odmietnuté: {summary}
+	Delegated: {summary}	Delegované: {summary}
+	{who} accepted the invitation to {summary}.	{who} prijíma pozvánku na {summary}.
+	{who} tentatively accepted the invitation to {summary}.	{who} predbežne prijíma pozvánku na {summary}.
+	{who} declined the invitation to {summary}.	{who} odmieta pozvánku na {summary}.
+	{who} asked {delegate} to go to {summary} in their place.	{who} žiada osobu {delegate} o účasť na {summary} v zastúpení.
+	New time proposed: {summary}	Navrhnutý nový čas: {summary}
+	{who} proposes a new time for {summary}: {when}.	{who} navrhuje nový čas pre {summary}: {when}.
+	New time declined: {summary}	Nový čas odmietnutý: {summary}
+	The proposed new time for {summary} was declined. The meeting stays as it was.	Navrhnutý nový čas pre {summary} bol odmietnutý. Schôdza zostáva, ako bola.
+	Cancel meeting	Zrušiť schôdzu
+	Cancel this occurrence	Zrušiť tento výskyt
+	Send cancellation	Odoslať zrušenie
+	Delete without sending	Odstrániť bez odoslania
+	Message to your guests	Správa hosťom
+	Your guests are sent a cancellation. Add a message to them, if you like.	Hostia dostanú zrušenie. Ak chcete, pridajte pre nich správu.
+	MailCraft's automatic replies and rules on the server aren't running: another program made its own filters (“{name}”) the ones that run.	Automatické odpovede a pravidlá MailCraftu na serveri sa nespúšťajú: iný program nastavil, aby sa spúšťali jeho filtre („{name}“).
+	Off: another program's filters (“{name}”) run in place of MailCraft's	Vypnuté: namiesto filtrov MailCraftu sa spúšťajú filtre iného programu („{name}“)
+	On, sent by your other filters on the server (“{name}”)	Zapnuté, odosielajú ich vaše ďalšie filtre na serveri („{name}“)
+	Run my rules again	Znova spustiť moje pravidlá
+	These are the replies your other filters on the server (“{name}”) send: change them in the program that made them. MailCraft's can be on only while those are off: the server sends one reply.	Tieto odpovede odosielajú vaše ďalšie filtre na serveri („{name}“): zmeňte ich v programe, ktorý ich vytvoril. Odpovede MailCraftu môžu byť zapnuté, len kým sú tieto vypnuté: server odosiela jednu odpoveď.
+	These rules aren't running: another program made its own filters the ones that run. Run them again here, with that program's.	Tieto pravidlá sa nespúšťajú: iný program nastavil, aby sa spúšťali jeho filtre. Spustite ich tu znova, spolu s filtrami toho programu.
+	Account: {email}	Konto: {email}
+	Details	Podrobnosti
+	Event: “{name}”, {when}	Udalosť: „{name}“, {when}
+	Message: “{subject}”, from {from}	Správa: „{subject}“, od: {from}
+	Task: “{name}”	Úloha: „{name}“
+	This occurrence: {when}	Tento výskyt: {when}
+	To: {who}	Komu: {who}
+	Asking their server…	Zisťuje sa na ich serveri…
+	Click a time to move the meeting there	Kliknutím na čas presuniete schôdzu tam
+	Hide Scheduling Assistant	Skryť Asistenta plánovania
+	Scheduling Assistant	Asistent plánovania
+	The next time you and your guests are all free	Najbližší čas, keď máte vy aj hostia voľno
+	Their times can't be had: {why}	Ich časy nie sú k dispozícii: {why}
+	You	Vy
+	{free} of {all} free	Voľno: {free} z {all}
+	Pictures from the web weren't loaded.	Obrázky z webu sa nenačítali.
+	(The rest of the message didn't fit in this document.)	(Zvyšok správy sa do tohto dokumentu nezmestil.)
+	Attach files	Priložiť súbory
+	Save as	Uložiť ako
+	Save attachments to	Uložiť prílohy do
+	Trust a certificate file	Dôverovať súboru certifikátu
+	Import categories	Importovať kategórie
+	Open mail file	Otvoriť súbor so správou
+	Insert pictures	Vložiť obrázky
+	All files	Všetky súbory
+	Certificate with its key	Certifikát s kľúčom
+	Certificate	Certifikát
+	Mail files	Súbory správ
+	MailCraft categories	Kategórie MailCraftu
+	MailCraft data files	Údajové súbory MailCraftu
+	MailCraft rules	Pravidlá MailCraftu
+	OpenPGP key	Kľúč OpenPGP
+	Outlook data files	Údajové súbory Outlooku
+	PDF document	Dokument PDF
+	Contact card	Vizitka kontaktu
+	Web page	Webová stránka
+	{ext} file	Súbor {ext}
+	Mailing list (List-Id) contains	Mailing list (List-Id) obsahuje
+	is from the list “{text}”	je z mailing listu „{text}“
+	Create event	Vytvoriť udalosť
+	Create task	Vytvoriť úlohu
+	New task list	Nový zoznam úloh
+	Task list name	Názov zoznamu úloh
+	New task list…	Nový zoznam úloh…
+	Reminders over other apps' windows	Pripomenutia nad oknami iných aplikácií
+	The Reminders window comes up over the app you're working in, without taking the keyboard from it.	Okno pripomenutí sa zobrazí nad aplikáciou, v ktorej pracujete, a neberie jej klávesnicu.
+	Above a message: its tracking pictures, links that report clicks, and text it hides from you	Nad správou: jej sledovacie obrázky, prepojenia hlásiace kliknutia a text, ktorý pred vami skrýva
+	Ask	Pýtať sa
+	Notes about tracking and hidden text	Poznámky o sledovaní a skrytom texte
+	Show web pictures	Zobrazovať obrázky z webu
+	This message is in Junk Email or its sender is blocked, so its pictures stay hidden.	Táto správa je v Nevyžiadanej pošte alebo je jej odosielateľ blokovaný, preto jej obrázky zostávajú skryté.
+	Unless suspicious	Ak nie je podozrivá
+	Unless suspicious: when your mail server confirmed who sent a message. Always: every message but those in Junk and from blocked senders. The server each picture is on can see your IP address and when you opened it; tracking pictures stay blocked	Ak nie je podozrivá: keď poštový server potvrdil, kto správu poslal. Vždy: každá správa okrem tých v Nevyžiadanej pošte a od blokovaných odosielateľov. Server, na ktorom je obrázok, vidí vašu IP adresu a kedy ste správu otvorili; sledovacie obrázky zostávajú blokované
+	For mail to	Pre poštu do konta
+	Every account	Všetky kontá
+	Mark as read in the reading pane	Označovať ako prečítané na table na čítanie
+	Turned off for a folder it's in	Vypnuté pre priečinok, v ktorom je
+	Not in {folders}: a folder's right-click menu turns it off and on.	Okrem: {folders}. Vypína a zapína sa to v kontextovej ponuke priečinka.
+	“{name}” deleted.	„{name}“ odstránené.
+	Writing	Písanie
+	Privacy and safety	Súkromie a bezpečnosť
+	Find a setting	Nájsť nastavenie
+	No setting matches that.	Žiadne nastavenie sa nezhoduje.
+	Search mail	Hľadať v pošte
+	Old mail is being archived already: wait until that's done.	Stará pošta sa už archivuje: počkajte, kým sa to skončí.
+	no access	žiadny prístup
+	already open	už je otvorené
+	1 message moved to Deleted Items	1 správa presunutá do priečinka Odstránené položky
+	{n} messages moved to Deleted Items	Do priečinka Odstránené položky presunuté správy: {n}
+	“{folder}” moved to Deleted Items	„{folder}“ presunutý do priečinka Odstránené položky
+	Found the server settings for {domain}.	Nastavenia servera pre {domain} sa našli.
+	Outgoing server's user name	Používateľské meno servera odchádzajúcej pošty
+	Outgoing server's password	Heslo servera odchádzajúcej pošty
+	Saved: type to replace it	Uložené: na zmenu ho prepíšte
+	Show the password	Zobraziť heslo
+	Hide the password	Skryť heslo
+	Purple	Fialová
+	Keyword on the server: {keyword}	Kľúčové slovo na serveri: {keyword}
+	A rule files, flags or answers mail as it arrives. New rule… makes one.	Pravidlo zakladá, označuje alebo odpovedá na poštu, keď príde. „Nové pravidlo…“ ho vytvorí.
+	Use this address	Použiť túto adresu
+	Not now	Teraz nie
+	AutoArchive is due: archive old mail now, as it's set to?	Je čas na automatickú archiváciu: archivovať starú poštu teraz, ako je nastavené?
+	Passphrase	Prístupová fráza
+	Leave it empty if {file} has none.	Nechajte prázdne, ak ju {file} nemá.
+	Card module	Modul karty
+	Card PIN	PIN karty
+	The one your card came with. OpenSC's works with most cards.	Ten, ktorý patrí ku karte. Modul OpenSC funguje s väčšinou kariet.
+	No email certificates were found in Windows' Personal store.	V osobnom úložisku Windows sa nenašli žiadne e-mailové certifikáty.
+	No email certificates were found in the Keychain.	V kľúčenke sa nenašli žiadne e-mailové certifikáty.
+	Install the one your organisation or certificate authority gave you in Windows, or import its file under Security in File › Options.	Nainštalujte vo Windows certifikát od vašej organizácie alebo certifikačnej autority, alebo importujte jeho súbor v časti Zabezpečenie v Súbor › Možnosti.
+	Add the one your organisation or certificate authority gave you to the Keychain, or import its file under Security in File › Options.	Pridajte do kľúčenky certifikát od vašej organizácie alebo certifikačnej autority, alebo importujte jeho súbor v časti Zabezpečenie v Súbor › Možnosti.
+	No certificate with its key was found on the card.	Na karte sa nenašiel žiadny certifikát s kľúčom.
+	Check the card is in its reader and the module is the one it came with.	Skontrolujte, či je karta v čítačke a či je modul ten, ktorý k nej patrí.
+	Choose the file old mail goes to, or to delete it.	Vyberte súbor pre starú poštu alebo jej odstránenie.
+	Find someone	Nájsť osobu
+	New messages	Nové správy
+	Replies and forwards	Odpovede a preposlania
+	More formatting	Ďalšie formátovanie
+	Follow up · Due today	Spracovať neskôr · Termín dnes
+	Follow up · Due {date}	Spracovať neskôr · Termín {date}
+	Follow up · Overdue: it was due {date}	Spracovať neskôr · Po termíne: termín bol {date}
+	Completed on {date}	Dokončené {date}
+	Add recipients	Pridať príjemcov
+	Add guests	Pridať hostí
+	Close the To-Do Bar	Zavrieť panel úloh
+	Take it off	Odobrať
+	Name and work	Meno a práca
+	More	Ďalšie
+	Add email	Pridať e-mail
+	Add phone	Pridať telefón
+	Marked as read	Označenie ako prečítané
+	As soon as it's shown	Hneď po zobrazení
+	{n} seconds after it's shown	{n} s po zobrazení
+	Messages kept from each folder	Uchované správy z každého priečinka
+	Messages downloaded in full to read offline	Správy stiahnuté celé na čítanie offline
+	Keep messages light in the dark theme	Ponechať správy svetlé v tmavom motíve
+	Top bar in the panes' colours	Horný pruh vo farbách tabiel
+	Use a certificate on this computer	Použiť certifikát v tomto počítači
+	How MailCraft works	Ako funguje MailCraft
+	No rules yet: make one in Rules, on the Home tab.	Zatiaľ žiadne pravidlá: vytvorte ho v Pravidlách na karte Domov.
+	Open data file…	Otvoriť údajový súbor…
+	Open message file…	Otvoriť súbor správy…
+	Open on GitHub	Otvoriť na GitHube
+	Outlook or MailCraft data file	Údajový súbor Outlooku alebo MailCraftu
+	Saved message (.eml or .msg)	Uložená správa (.eml alebo .msg)
+	Signing and encrypting mail: S/MIME certificates and OpenPGP keys	Podpisovanie a šifrovanie pošty: certifikáty S/MIME a kľúče OpenPGP
+	Updates	Aktualizácie
+	Access code (optional)	Prístupový kód (voliteľné)
+	Add a meeting room	Pridať miestnosť na schôdze
+	Add a room	Pridať miestnosť
+	Add room…	Pridať miestnosť…
+	That isn't a meeting link: paste the room's https:// address.	To nie je odkaz na schôdzu: prilepte adresu https:// miestnosti.
+	That isn't a server's name, such as jitsi.example.org.	To nie je názov servera, napríklad jitsi.example.org.
+	Type an address (name@example.com) or a domain (@example.com).	Zadajte adresu (meno@example.com) alebo doménu (@example.com).
+	Activity	Aktivita
+	Mail isn't sent or received until you go online	Pošta sa neodosiela ani neprijíma, kým neprejdete do režimu online
+	Go online	Prejsť online
+	Couldn't connect	Nepodarilo sa pripojiť
+	It installs when you close MailCraft, or now as it restarts	Nainštaluje sa pri zatvorení MailCraftu alebo teraz pri reštarte
+	Exporting {account} to {file}	Exportuje sa {account} do {file}
+	Deleting old mail	Odstraňuje sa stará pošta
+	Archiving old mail to {file}	Archivuje sa stará pošta do {file}
+	Making your mail searchable	Pošta sa pripravuje na vyhľadávanie
+	{n} messages so far	Zatiaľ správ: {n}
+	Needs you	Vyžaduje pozornosť
+	Recent	Nedávne
+	Nothing's going on in the background	Na pozadí nič neprebieha
+	Compose messages in HTML	Písať správy vo formáte HTML
+	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	Správy sa odosielajú ako HTML aj bez formátovania, takže podpis, ktorý pridá poštový server, si zachová formátovanie.
+	Put a line above signatures	Pridať čiaru nad podpisy
+	Signatures start with the “-- ” line that tells mail programs where one begins.	Podpisy začínajú riadkom „-- “, podľa ktorého poštové programy spoznajú, kde podpis začína.
+	Play a sound	Prehrať zvuk
+	The system's new mail sound, which its sound settings can change	Zvuk novej pošty zo systému, ktorý sa dá zmeniť v nastaveniach zvuku
+	It says inside that it's from {claimed}, but no signature confirms that.	Vnútri uvádza, že je od {claimed}, ale žiadny podpis to nepotvrdzuje.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	Zobrazuje sa ako od adresy, z ktorej ju prijal poštový server. Buďte opatrní s tým, o čo žiada.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Pravidlá vypnuté v Outlooku alebo spúšťané len na jeho počítači sú vo vlastnej kópii pravidiel Outlooku a nie sú tu uvedené.
+	Change the rules on the server?	Zmeniť pravidlá na serveri?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook si uchováva vlastnú kópiu týchto pravidiel. Ich zmenou tu sa táto kópia odstráni a s ňou aj pravidlá, ktoré má Outlook vypnuté alebo ktoré spúšťa len na svojom počítači. Túto akciu nie je možné vrátiť späť.
+	Change the rules	Zmeniť pravidlá
+	Expand group	Rozbaliť skupinu
+	Group of {n} people	Skupina (ľudia: {n})
+	Don't answer	Neodpovedať
+	Colour	Farba
+	Next 7 days	Nasledujúcich 7 dní
+	No category	Bez kategórie
+	{done} of {total} subtasks done	Hotové podúlohy: {done} z {total}
+	Open the message	Otvoriť správu
+	Flag it in Sent Items to follow up: a reply to it marks it complete	Označiť v Odoslanej pošte príznakom na spracovanie neskôr: keď príde odpoveď, označí sa ako dokončená
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Odoslanú poštu na spracovanie neskôr sa nepodarilo načítať: odpoveď na ňu ju neoznačí ako dokončenú
+	Rooms…	Miestnosti…
+	The meeting rooms and equipment your server lists	Zasadacie miestnosti a vybavenie, ktoré ponúka váš server
+	Finding rooms…	Hľadajú sa miestnosti…
+	Rooms can't be listed: {why}	Miestnosti sa nedajú zobraziť: {why}
+	Your server lists no rooms	Váš server neponúka žiadne miestnosti
+	{name} (equipment)	{name} (vybavenie)
+	It's formatted on your server: changing its words here saves it as plain text.	Na serveri je formátovaná: zmena jej textu tu ju uloží ako obyčajný text.
+	Only between these times	Len medzi týmito časmi
+	the replies stop before they start	odpovede sa končia skôr, ako sa začnú
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Každý odosielateľ dostane jednu odpoveď, nie jednu na každú správu. Sú uložené na vašom poštovom serveri, takže fungujú, aj keď je tento počítač vypnutý.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	Mailing listy, hromadná pošta a automaticky odoslané správy odpoveď nedostanú.
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	Vaše ďalšie filtre na serveri („{name}“) tiež posielajú automatickú odpoveď. Server posiela len jednu naraz: keď sú zapnuté obe, nemusí poslať žiadnu ani spustiť žiadne z vašich pravidiel. Jednu z nich vypnite.
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	Zapnuté a vaše ďalšie filtre na serveri („{name}“) tiež posielajú odpoveď: jednu z nich vypnite
+	Automatic replies are on	Automatické odpovede sú zapnuté
+	Turn off	Vypnúť
+	{account}: until {when}	{account}: do {when}
+	Ended {when}	Skončili {when}
+	DD/MM/YYYY	DD/MM/RRRR
+	MM/DD/YYYY	MM/DD/RRRR
+	DD.MM.YYYY	DD.MM.RRRR
+	YYYY.MM.DD	RRRR.MM.DD
+	From:	Od:
+	Sent:	Odoslané:
+	Subject:	Predmet:
+	{n}% complete	Dokončené na {n} %
+	Sent to the printer	Odoslané do tlačiarne
+	It couldn't be printed: {error}	Nepodarilo sa vytlačiť: {error}
+	As shown	Ako sa zobrazuje
+	As a list	Ako zoznam
+	Importance	Dôležitosť
+	Received	Prijaté
+	Reset column widths	Obnoviť šírku stĺpcov
+	{column}, sorted ascending	{column}, zoradené vzostupne
+	{column}, sorted descending	{column}, zoradené zostupne
+	Saved {time}	Uložené {time}
+	Save drafts as you write	Ukladať koncepty počas písania
+	A message being written is saved in Drafts this often while it changes	Písaná správa sa ukladá do Konceptov takto často, kým sa mení
+	My templates	Moje šablóny
+	No templates yet	Zatiaľ žiadne šablóny
+	New template…	Nová šablóna…
+	New template from the selection…	Nová šablóna z výberu…
+	Edit templates…	Upraviť šablóny…
+	New template	Nová šablóna
+	Template	Šablóna
+	Title	Názov
+	Another template has that title.	Iná šablóna má tento názov.
+	Write the template's text, or paste it…	Napíšte text šablóny alebo ho vložte…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Formátuje sa ako v správe: tučné písmo, farby, zoznamy a odkazy zostanú, obrázky nie
+	Condition	Podmienka
+	Action	Akcia
+	Remember on this computer	Zapamätať v tomto počítači
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	Uchováva sa v systémovej kľúčenke tohto počítača, nie v priečinku MailCraft: na inom počítači sa vyžiada znova.
+	Nickname	Prezývka
+	Profession	Povolanie
+	IM address	Adresa četu
+	Anniversary	Výročie
+	Middle name	Stredné meno
+	Prefix	Titul pred menom
+	Suffix	Titul za menom
+	Add name details	Pridať podrobnosti mena
+	Add web page	Pridať webovú stránku
+	Add IM address	Pridať adresu četu
+	Web and IM	Web a čet
+	{key}, waiting for the next key	{key}, čaká sa na ďalší kláves
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Vaše klávesové skratky v {file} sa nepodarilo prečítať, preto platia skratky MailCraftu: {error}
+	Some keys in {file} were left out: {keys}	Niektoré klávesy v {file} boli vynechané: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+medzerník
+	Services	Služby
+	Hide MailCraft	Skryť MailCraft
+	Hide others	Skryť ostatné
+	Quit MailCraft	Ukončiť MailCraft
+	Redo	Znova
+	Move left	Presunúť doľava
+	Move right	Presunúť doprava
+	Reset column order	Obnoviť poradie stĺpcov
+	Checkboxes	Začiarkavacie políčka
+	Select this message	Vybrať túto správu
+	Select none	Zrušiť výber
+	New data file	Nový údajový súbor
+	New data file…	Nový údajový súbor…
+	MailCraft data file	Údajový súbor MailCraftu
+	MailCraft data file (.mailcraft)	Údajový súbor MailCraftu (.mailcraft)
+	Make a data file	Vytvoriť údajový súbor
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Prázdny údajový súbor v tomto počítači: samostatná poštová schránka bez servera. Pošta, ktorú doň presuniete alebo skopírujete, sa uchováva tu, mimo servera.
+	Add picture…	Pridať obrázok…
+	Change picture…	Zmeniť obrázok…
+	Remove picture	Odstrániť obrázok
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} nemôže byť obrázkom kontaktu: nie je to obrázok, ktorý MailCraft dokáže prečítať
+	{name} – Event	{name} – Udalosť
+	{name} – Task	{name} – Úloha
+	{name} – Contact	{name} – Kontakt
+	{email} needs its password	{email} potrebuje heslo
+	{email} needs you to sign in again	{email}: prihláste sa znova
+	Previous message	Predchádzajúca správa
+	Next message	Nasledujúca správa
+	Guests	Hostia
+	Organizer	Organizátor
+	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Aktualizáciu sa nepodarilo stiahnuť: {error}
+	Calendar views	Zobrazenia kalendára
+	People views	Zobrazenia ľudí
+	Customize toolbar	Prispôsobiť panel nástrojov
+	Customize toolbar…	Prispôsobiť panel nástrojov…
+	Its own buttons, in their own order	Pôvodné tlačidlá v pôvodnom poradí
+	More buttons	Ďalšie tlačidlá
+	No buttons on this toolbar. Add one from those below.	Na tomto paneli nástrojov nie sú žiadne tlačidlá. Pridajte niektoré z tých nižšie.
+	On the toolbar	Na paneli nástrojov
+	Reset toolbar	Obnoviť panel nástrojov
+	The buttons each module's Home tab shows, and their order	Tlačidlá na karte Domov každého modulu a ich poradie
+	The buttons on the Home tab, in their order. Changes show at once.	Tlačidlá na karte Domov v ich poradí. Zmeny sa prejavia hneď.
+	The toolbar has its own buttons again.	Panel nástrojov má opäť pôvodné tlačidlá.
+	Toolbar	Panel nástrojov
+	“{name}” taken off the toolbar.	„{name}“ odstránené z panela nástrojov.
+	{address} couldn't be opened: {error}	{address} sa nepodarilo otvoriť: {error}
+	none of its folders could be opened: ask for Full Access to it	nepodarilo sa otvoriť žiadny z jej priečinkov: požiadajte o úplný prístup k nej
+	you don't have access to it: ask for Full Access to it	nemáte k nej prístup: požiadajte o úplný prístup k nej
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft odmieta túto schránku: prihláste sa znova a schváľte čítanie schránok, ku ktorým máte prístup, alebo požiadajte o úplný prístup k nej
+	Use your mail service's server?	Použiť server vašej poštovej služby?
+	Trust a certificate made out to other names?	Dôverovať certifikátu vystavenému na iné názvy?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	Certifikát, ktorý ukazuje {host}, je vystavený na {names}, nie na {host}. Poštová služba môže prevádzkovať poštu vašej domény na serveroch s vlastnými názvami, ale taký certifikát by mohol ukázať aj niekto medzi vami a serverom.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	Vaša poštová služba na to uvádza {servers} a certifikát je vystavený na tento názov. MailCraft ho môže použiť namiesto toho, s bežnou kontrolou: nemusíte ničomu dôverovať.
+	Use your mail service's server	Použiť server poštovej služby
+	Looking for your mail service's own servers…	Hľadajú sa vlastné servery vašej poštovej služby…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Dôverujte mu, len ak vaša poštová služba potvrdí, že jej servery majú tieto názvy, alebo ak názov, ktorý uvádza, v nastaveniach servera nefunguje.
+	Checking the settings…	Kontrolujú sa nastavenia…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Server neodpovedal podľa očakávania. Skontrolujte nastavenia alebo aj tak pokračujte: MailCraft sa bude ďalej pokúšať pripojiť.
+	Add anyway	Aj tak pridať
+	Save anyway	Aj tak uložiť
+	Mail can't be sent	Poštu nemožno odoslať
+	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft neprijíma poštu na odoslanie z tohto konta cez SMTP: organizácia to vypla
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph odosiela poštu bez SMTP a prináša aj kalendár a kontakty konta. Konto cez neho začne odznova: pošta sa stiahne zo servera a to, čo čaká v priečinku Pošta na odoslanie, sa cez neho odošle.
+	Save as Search Folder…	Uložiť ako priečinok hľadania…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	V tmavom motíve zostávajú správy, ktoré čítate a píšete, na svetlej stránke vo vlastných farbách
+	Edit subject	Upraviť predmet
+	Remind me of attachments I mention	Pripomínať prílohy, ktoré spomeniem
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Správa, ktorá spomína prílohu, napríklad „pozri prílohu“, sa pred odoslaním opýta, ak nie je nič priložené.
+	The message says “{word}”, but nothing is attached.	V správe je „{word}“, ale nič nie je priložené.
+	“{name}” is still open: save or close it first.	„{name}“ je stále otvorené: najprv ho uložte alebo zatvorte.
+	Finish or close the dialog open in the main window first.	Najprv dokončite alebo zatvorte dialógové okno otvorené v hlavnom okne.
+	Finish or close the dialog open in the window of the message you're writing first.	Najprv dokončite alebo zatvorte dialógové okno otvorené v okne správy, ktorú píšete.
+	It was deleted since you opened it. Copy what you need, then close it.	Odkedy ste to otvorili, bolo to odstránené. Skopírujte si, čo potrebujete, a potom to zatvorte.
+	It was changed since you opened it. Save again to keep what's here instead.	Odkedy ste to otvorili, bolo to zmenené. Uložte znova, aby ostalo to, čo je tu.
+	Forward to	Preposlať na
+	Add to the subject	Pridať k predmetu
+	Each message is forwarded to them, then the rest is done.	Každá správa sa im prepošle a potom sa vykoná zvyšok.
+	Expand/collapse defaults	Predvolené rozbalenie/zbalenie
+	As last left	Ako naposledy
+	All expanded	Všetky rozbalené
+	All collapsed	Všetky zbalené
+	Show fewer	Zobraziť menej
+	Send files from Word, Excel and other programs with MailCraft	Odosielať súbory z Wordu, Excelu a iných programov pomocou MailCraft
+	Sending a file by email from them opens a new message here, with the file attached	Odoslanie súboru e-mailom z týchto programov tu otvorí novú správu s priloženým súborom
+	Sending from other programs couldn't be changed: {error}	Odosielanie z iných programov sa nepodarilo zmeniť: {error}
+	Keyboard shortcuts	Klávesové skratky
+	Every key and what it does	Všetky klávesy a čo robia
+	Yours, from {file}	Vaše, zo súboru {file}
+	MailCraft's	Skratky MailCraftu
+	Flag / Unflag	Označiť príznakom / Zrušiť príznak
+	First message	Prvá správa
+	Last message	Posledná správa
+	A page down	O stranu nižšie
+	A page up	O stranu vyššie
+	Select the next message too	Vybrať aj nasledujúcu správu
+	Select the previous message too	Vybrať aj predchádzajúcu správu
+	Select to the first message	Vybrať po prvú správu
+	Select to the last message	Vybrať po poslednú správu
+	Select a page down	Vybrať stranu nadol
+	Select a page up	Vybrať stranu nahor
+	Larger text	Väčší text
+	Smaller text	Menší text
+	Text at its own size	Text v pôvodnej veľkosti
+	“{name}” removed from Favorites	Odstránené z obľúbených: „{name}“
+	The calendar of {email} isn't synced	Kalendár konta {email} sa nesynchronizuje
+	Show it here…	Zobraziť ho tu…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	S heslom aplikácie dovoľuje Google poštovým aplikáciám čítať iba poštu, nie kalendár. Jeho tajná adresa ho zobrazí tu, iba na čítanie: v nastaveniach Kalendára Google na webe vyberte svoj kalendár, potom „Integrovať kalendár“, a skopírujte tajnú adresu vo formáte iCal. Každý, kto má túto adresu, môže kalendár čítať.
+	Open Google Calendar's settings	Otvoriť nastavenia Kalendára Google
+	Meeting request	Pozvánka na schôdzu
+	Meeting cancelled	Schôdza zrušená
+	Meeting response	Odpoveď na schôdzu

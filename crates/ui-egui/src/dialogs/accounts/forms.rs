@@ -52,6 +52,12 @@ pub struct AccountForm {
     /// chosen before.
     pub calendar_only: bool,
     pub dav_url: String,
+    /// The calendar and contacts servers the provider's settings named (issue #176), sent with
+    /// an IMAP or POP account.
+    pub found_caldav: String,
+    pub found_carddav: String,
+    /// Its settings checked before it's added (Connect).
+    pub check: Check,
 }
 
 /// The kind of mail server an account added here works with.
@@ -111,14 +117,16 @@ impl SmtpSignIn {
     }
 
     pub(crate) fn ui(&mut self, ui: &mut Ui, w: f32) {
-        ui.checkbox(&mut self.own, tl!("The outgoing server has its own user name and password"));
+        widgets::checkbox_wrapped(ui, &mut self.own, tl!("The outgoing server has its own user name and password"));
         if self.own {
-            ui.horizontal(|ui| {
-                let half = ((w - 30.0) / 2.0).max(100.0);
-                ui.add_space(22.0);
-                ui.add_sized([half, 26.0], egui::TextEdit::singleline(&mut self.username).hint_text(tl!("Its user name")));
-                let hint = if self.kept { tl!("Password (unchanged when empty)") } else { tl!("Its password") };
-                ui.add_sized([half, 26.0], egui::TextEdit::singleline(&mut self.password).password(true).hint_text(hint));
+            super::indented(ui, |ui| {
+                let w = (w - 22.0).max(120.0);
+                super::field_label(ui, "Outgoing server's user name");
+                ui.add_sized([w, crate::sizes::CONTROL_H], crate::widgets::line_edit(&mut self.username));
+                ui.add_space(6.0);
+                super::field_label(ui, "Outgoing server's password");
+                let hint = if self.kept { tl!("Saved: type to replace it") } else { "" };
+                ui.allocate_ui(vec2(w, crate::sizes::CONTROL_H), |ui| widgets::password_field(ui, &mut self.password, hint));
             });
         }
     }
@@ -159,12 +167,13 @@ impl SignInMethods {
 /// server's alone).
 fn method_row(ui: &mut Ui, id: &str, v: &mut SignInMethod, none: bool) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tl!("Sign in with")).small());
-        method_combo(ui, id, v, none);
+        let l = ui.label(RichText::new(tl!("Sign in with")).small());
+        method_combo(ui, id, v, none, l.id);
     });
 }
 
-fn method_combo(ui: &mut Ui, id: &str, v: &mut SignInMethod, none: bool) {
+/// The sign-in methods, named by the label beside them (`label`).
+fn method_combo(ui: &mut Ui, id: &str, v: &mut SignInMethod, none: bool, label: egui::Id) {
     let name = |m: SignInMethod| match m {
         SignInMethod::Automatic => tl!("Automatic"),
         SignInMethod::Password => tl!("Password"),
@@ -175,11 +184,16 @@ fn method_combo(ui: &mut Ui, id: &str, v: &mut SignInMethod, none: bool) {
     if none {
         methods.push(SignInMethod::None);
     }
-    egui::ComboBox::from_id_salt(id).selected_text(name(*v)).show_ui(ui, |ui| {
-        for m in methods {
-            ui.selectable_value(v, m, name(m));
-        }
-    });
+    let r = egui::ComboBox::from_id_salt(id)
+        .selected_text(name(*v))
+        .show_choices(ui, |ui| {
+            for m in methods.iter().copied() {
+                ui.selectable_value(v, m, name(m));
+            }
+        })
+        .response
+        .labelled_by(label);
+    crate::drop_down::keys(ui, &r, v, &methods);
 }
 
 /// When a POP server's copy of downloaded mail goes: kept (for so many days, or until it's deleted
@@ -252,7 +266,7 @@ impl PopKeep {
             ui.horizontal(|ui| {
                 ui.add_space(22.0);
                 ui.checkbox(&mut self.for_days, tl!("Remove it from the server after"));
-                ui.add_enabled(self.for_days, egui::TextEdit::singleline(&mut self.days).desired_width(36.0).align(egui::Align2::CENTER_TOP));
+                ui.add_enabled(self.for_days, crate::widgets::line_edit(&mut self.days).desired_width(36.0).align(egui::Align2::CENTER_CENTER));
                 ui.label(tl!("days"));
             });
             ui.horizontal(|ui| {
@@ -331,6 +345,10 @@ impl AccountForm {
             p["smtpSecurity"] = json!(self.smtp_security.code());
             self.smtp_sign_in.params(&mut p);
             self.sign_in.params(&mut p);
+            if !self.found_caldav.is_empty() || !self.found_carddav.is_empty() {
+                p["caldav"] = json!(self.found_caldav);
+                p["carddav"] = json!(self.found_carddav);
+            }
         }
         p
     }
@@ -356,6 +374,9 @@ pub struct EditForm {
     pub imap_host: String,
     pub imap_port: String,
     pub imap_security: Security,
+    /// The folder the IMAP server keeps the others in (issue #353, Outlook's Root folder path);
+    /// empty: INBOX when every folder is under it.
+    pub root_folder: String,
     pub smtp_host: String,
     pub smtp_port: String,
     pub smtp_security: Security,
@@ -368,6 +389,9 @@ pub struct EditForm {
     /// Keep none of its mail on this computer (issue #4; not for POP).
     pub online_only: bool,
     pub error: Option<String>,
+    /// Changed servers checked before they're saved (Save), and what they were when it opened.
+    pub check: Check,
+    pub original: serde_json::Value,
 }
 
 impl EditForm {
@@ -429,6 +453,7 @@ impl EditForm {
             "imapHost": self.imap_host.trim(),
             "imapPort": port(&self.imap_port),
             "imapSecurity": self.imap_security.code(),
+            "rootFolder": self.root_folder.trim(),
             "smtpHost": self.smtp_host.trim(),
             "smtpPort": port(&self.smtp_port),
             "smtpSecurity": self.smtp_security.code(),

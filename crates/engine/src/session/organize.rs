@@ -9,6 +9,8 @@ pub mod categories;
 pub mod junk;
 pub mod quick_steps;
 pub mod search_folders;
+mod sent_rules;
+pub mod server_rules;
 
 /// The folder snoozed mail waits in.
 const SNOOZED: &str = "Snoozed";
@@ -157,11 +159,18 @@ impl Session {
         self.make_texts_ahead();
         self.marks_kept();
         self.flush_due_outbox();
+        self.undo_holds_due();
         self.read_when_due();
         self.web_calendars_due();
+        self.free_busy_due();
+        self.recipient_groups_due();
+        self.archive_waits_due();
+        self.auto_archive_due();
         // The sender check follows contacts saved, accounts and the directory (cheap when not).
         self.keep_senders_when(false);
         self.held_invitations_due();
+        // Messages being written saved in Drafts every few minutes while they change (#327).
+        self.save_drafts_due();
         // A new day moves the list's date headings (before the snoozes' early return).
         self.follow_the_day();
         let now = self.clock.now;
@@ -246,6 +255,15 @@ impl Session {
                     *a = new;
                     changed = true;
                 }
+            }
+        }
+        for a in rules.iter_mut().flat_map(|r| r.actions.iter_mut()) {
+            if let RuleAction::MoveToAccount { account: in_account, folder } = a
+                && in_account == account
+                && let Some(new) = mailcraft_model::rebase_path(folder, from, to, delimiter)
+            {
+                *folder = new;
+                changed = true;
             }
         }
         if changed {
@@ -390,7 +408,8 @@ impl Session {
                 serde_json::from_value(v).map_err(|e| CmdError::Failed(format!("not a MailCraft rules file: rule {}: {e}", i + 1)))?;
             rule.account = None;
             if let Some(email) = email.filter(|e| !e.is_empty()) {
-                match self.accounts.iter().find(|a| a.config.email.eq_ignore_ascii_case(&email)) {
+                // Its mail account's, not calendars and contacts at that address (issue #366).
+                match self.accounts.iter().find(|a| !a.config.is_calendar_only() && a.config.email.eq_ignore_ascii_case(&email)) {
                     Some(a) => rule.account = Some(a.config.id.clone()),
                     // Kept for that account only: off until it's chosen again.
                     None => {
@@ -520,7 +539,8 @@ impl Session {
     }
 
     /// Run the rules on messages: their actions become ordinary changes. Returns the keys the
-    /// rules marked read or sent to Deleted Items or Junk (no need to announce those).
+    /// rules marked read or sent to Deleted Items or Junk (no need to announce those). A message
+    /// in Sent has the rules for mail sent, any other the rest (issue #202).
     pub(super) fn run_rules(&mut self, msgs: &[Summary]) -> Vec<MessageKey> {
         if self.rules.is_empty() {
             return Vec::new();
@@ -534,16 +554,21 @@ impl Session {
     fn apply_rules<S: std::borrow::Borrow<Summary>>(&mut self, rules: &[Rule], msgs: &[S]) -> (Vec<MessageKey>, usize) {
         let (mut quiet, mut matched) = (Vec::new(), 0usize);
         let mut changes = Batch::default();
+        let mut across: Vec<(String, String, MessageKey)> = Vec::new();
+        let (sending, arriving): (Vec<Rule>, Vec<Rule>) = rules.iter().cloned().partition(|r| r.sent);
         for m in msgs {
             let m: &Summary = m.borrow();
-            let actions = actions_for(rules, m);
+            let sent = self.folder(&m.key.account, &m.key.folder).is_some_and(|f| f.role == FolderRole::Sent);
+            let actions = actions_for(if sent { &sending } else { &arriving }, m);
             if actions.is_empty() {
                 continue;
             }
             matched += 1;
             let a = m.key.account.clone();
             let keys = vec![m.key.clone()];
-            let mut dest: Option<String> = None;
+            // Where it goes: a folder of its own account, or of another, as Outlook's rules can.
+            let mut dest: Option<(String, String)> = None;
+            let own = |path: Option<String>| path.map(|p| (a.clone(), p));
             for act in actions {
                 match act {
                     RuleAction::MarkRead => {
@@ -557,28 +582,53 @@ impl Session {
                             changes.add(&a, Op::SetKeyword { keys: keys.clone(), keyword: kw, on: true });
                         }
                     }
-                    RuleAction::MoveTo(f) => dest = self.folder(&a, &f).map(|f| f.path.clone()).or(dest),
-                    RuleAction::MoveToRole(r) => dest = self.account(&a).and_then(|x| x.folder(r)).map(|f| f.path.clone()).or(dest),
-                    RuleAction::Delete => dest = self.account(&a).and_then(|x| x.folder(FolderRole::Trash)).map(|f| f.path.clone()).or(dest),
+                    RuleAction::MoveTo(f) => dest = own(self.folder(&a, &f).map(|f| f.path.clone())).or(dest),
+                    RuleAction::MoveToRole(r) => dest = own(self.account(&a).and_then(|x| x.folder(r)).map(|f| f.path.clone())).or(dest),
+                    RuleAction::Delete => dest = own(self.account(&a).and_then(|x| x.folder(FolderRole::Trash)).map(|f| f.path.clone())).or(dest),
+                    RuleAction::MoveToAccount { account, folder } => {
+                        dest = self.folder(&account, &folder).map(|f| (f.account.clone(), f.path.clone())).or(dest);
+                    }
                 }
             }
             // Moves last (`apply_changes`), so flags and categories are set on the message before
             // it leaves. Mail filed in a folder is still new mail (announced, as Outlook does);
             // mail a rule sends to Deleted Items or Junk isn't.
-            if let Some(to) = dest.filter(|to| *to != m.key.folder) {
-                let role = self.folder(&a, &to).map(|f| f.role);
-                if matches!(role, Some(FolderRole::Trash | FolderRole::Junk)) {
-                    quiet.push(m.key.clone());
-                }
+            let Some((to_account, to)) = dest.filter(|(acc, to)| *acc != a || *to != m.key.folder) else { continue };
+            let role = self.folder(&to_account, &to).map(|f| f.role);
+            if matches!(role, Some(FolderRole::Trash | FolderRole::Junk)) {
+                quiet.push(m.key.clone());
+            }
+            if to_account == a {
                 changes.add(&a, Op::Move { keys, to });
+            } else {
+                across.push((to_account, to, m.key.clone()));
             }
         }
         self.apply_changes(changes);
+        // Into another account's folder: a copy filed there with the flags the rules set, then
+        // deleted here once it's there (a message not downloaded yet goes when it is).
+        let mut by_folder: Vec<((String, String), Vec<SharedSummary>)> = Vec::new();
+        for (account, folder, key) in across {
+            let now = self.folder_state(&key.account, &key.folder).messages.iter().find(|x| x.key == key).cloned();
+            let Some(m) = now.or_else(|| msgs.iter().map(|m| m.borrow()).find(|m| m.key == key).map(|m| SharedSummary::new(m.clone()))) else {
+                continue;
+            };
+            match by_folder.iter_mut().find(|(at, _)| *at == (account.clone(), folder.clone())) {
+                Some((_, list)) => list.push(m),
+                None => by_folder.push(((account, folder), vec![m])),
+            }
+        }
+        for ((account, folder), mail) in by_folder {
+            if let Err(e) = self.transfer(mail, &account, &folder, true) {
+                self.notice(format!("A rule couldn't move mail into {}: {e}", mailcraft_model::utf7::decode(&folder)), true);
+            }
+        }
         (quiet, matched)
     }
 
     /// Run the rules (or one) now, on the list on screen or (`inbox`) on the mail already in the
-    /// Inbox of the accounts they apply to, as Outlook's "run this rule now".
+    /// Inbox of the accounts they apply to (and in Sent, for the rules for mail sent), as
+    /// Outlook's "run this rule now".
     pub fn run_rules_now(&mut self, only: Option<usize>, inbox: bool) -> CmdResult {
         // The one asked for runs even when it's turned off; the rules kept stay as they are.
         let rules = match only {
@@ -587,11 +637,16 @@ impl Session {
         };
         let msgs: Vec<SharedSummary> = if inbox {
             let only_account = only.and(rules.first()).and_then(|r| r.account.clone());
+            let roles: Vec<FolderRole> = [(FolderRole::Inbox, false), (FolderRole::Sent, true)]
+                .into_iter()
+                .filter(|(_, sent)| rules.iter().any(|r| r.sent == *sent))
+                .map(|(role, _)| role)
+                .collect();
             let inboxes: Vec<(String, String)> = self
                 .accounts
                 .iter()
                 .filter(|a| only_account.as_ref().is_none_or(|o| *o == a.config.id))
-                .filter_map(|a| a.folder(FolderRole::Inbox).map(|f| (a.config.id.clone(), f.path.clone())))
+                .flat_map(|a| roles.iter().filter_map(|r| a.folder(*r).map(|f| (a.config.id.clone(), f.path.clone()))))
                 .collect();
             self.folders_ready(&inboxes)?;
             inboxes

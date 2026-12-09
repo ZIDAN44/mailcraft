@@ -3,10 +3,20 @@
 use super::*;
 
 mod attachments;
+mod conversation_sent;
+mod edit_subject;
 mod links;
+mod mail_view;
+mod notes;
+mod notified;
 mod people;
+mod person;
+mod pinned_header;
 mod plain_text;
+mod printing;
 mod reactions;
+mod read_wait;
+mod search_marks;
 
 #[test]
 fn renders_every_state_without_panicking() {
@@ -64,6 +74,29 @@ fn dialogs_fit_what_they_show() {
     let remove = Dialog::RemoveAccount { account: "sample".into(), email: "x".into() };
     let small = height(&ctx, &shown(&mut a, remove));
     assert!(small > 0.0 && small < 220.0, "Remove account: {small}");
+}
+
+/// A dialog taller than the window keeps its buttons in sight, under the part that scrolls, and
+/// stays clear of the window's edges: the whole of it scrolled, Add account's Connect and Cancel
+/// out of sight below, the dialog touching the window's top and bottom.
+#[test]
+fn a_tall_dialogs_buttons_stay_in_sight() {
+    let (mut a, _) = app("dialog-tall");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = egui::vec2(1280.0, 560.0);
+    a.ui.dialog = Some(Dialog::add_account_with("zoe@hotmail.com", true));
+    for _ in 0..4 {
+        let _ = sized_frame(&ctx, &mut a, size, vec![]);
+    }
+    let nodes = named(&ctx, &mut a, size);
+    for label in ["Connect", "Cancel"] {
+        let r = nodes.iter().filter(|n| n.name() == Some(label)).find_map(|n| n.rect).unwrap_or_else(|| panic!("no {label}"));
+        assert!(r.top() >= 0.0 && r.bottom() <= size.y - 24.0, "{label} at {r:?}, in a window {} tall", size.y);
+    }
+    let id = egui::Id::unique(("dialog", std::mem::discriminant(a.ui.dialog.as_ref().unwrap())));
+    let whole = ctx.memory(|m| m.area_rect(id)).expect("the dialog");
+    assert!(whole.top() >= 24.0 && whole.bottom() <= size.y - 24.0, "clear of the window's edges: {whole:?}");
 }
 
 #[test]
@@ -434,7 +467,10 @@ fn a_narrow_row_keeps_the_senders_name_readable() {
         widths = drawn.into_iter().filter(|d| d.text == name).map(|d| d.rect.width()).collect();
     }
     let full = ctx.fonts_mut(|f| f.layout_no_wrap(name.into(), crate::theme::regular(14.0), egui::Color32::WHITE).size().x);
-    assert!(widths.iter().any(|w| *w >= full * 0.6), "the name drawn {widths:?} wide of {full}");
+    // The row keeps the name nine twentieths of its room (here "Alexandra…"); egui keeps a cut
+    // name inside the width it's given, so its last letter can give way to the ellipsis (a letter
+    // that fitted only by running a third of a point past it did before the egui fork's f5025284).
+    assert!(widths.iter().any(|w| *w >= full * 0.55), "the name drawn {widths:?} wide of {full}");
 }
 
 /// The External tag stays one line in a pane too narrow for it (wrapped, its word stood in a
@@ -707,7 +743,7 @@ fn a_picture_is_copied_or_saved_from_its_menu() {
             egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0))), events, ..Default::default() };
         let mut out = ctx.run_ui(input, |ui| {
             let (_, resp) = ui.allocate_exact_size(egui::vec2(120.0, 120.0), egui::Sense::click());
-            crate::reading::picture_menu_for_tests(&resp, &a.session, &k, src, acts);
+            crate::reading::picture_menu_for_tests(&resp, &a.session, &k, src, None, acts);
         });
         out.textures_delta.clear();
         out
@@ -756,4 +792,34 @@ fn print_opens_the_message_as_it_will_print() {
     assert_eq!(made.len(), 1, "{made:?}");
     let pdf = std::fs::read(&made[0]).unwrap();
     assert!(pdf.starts_with(b"%PDF"), "a PDF");
+    // Issue #336: in a folder cleared as MailCraft closes, as opened attachments' are; every
+    // message printed stayed there.
+    let cleared = mailcraft_engine::store::SCRATCH.iter().any(|name| crate::scratch_dir(name).as_deref() == made[0].parent());
+    assert!(cleared, "{:?} isn't cleared", made[0]);
+}
+
+/// Issue #217: the subject above the message is selected by dragging over it, and copied, as the
+/// text under it is; dragging over it selected nothing.
+#[test]
+fn the_subject_can_be_selected_and_copied() {
+    let (mut a, _) = app("subject-copied");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![key(Key::Home, Modifiers::NONE)]);
+    let subject = a.session.reading.as_ref().and_then(|r| a.session.summary(&r.key)).map(|m| m.subject.clone()).unwrap();
+    assert!(subject.len() > 4);
+    let mut drawn = Vec::new();
+    for _ in 0..3 {
+        drawn = drawn_text(&ctx, &mut a, egui::vec2(1280.0, 800.0));
+    }
+    let at =
+        drawn.iter().filter(|d| d.text == subject).map(|d| d.rect).max_by(|x, y| x.height().total_cmp(&y.height())).expect("the subject heading");
+    let (from, to) = (egui::pos2(at.left() + 1.0, at.center().y), egui::pos2(at.right() - 1.0, at.center().y));
+    let press = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    frame(&ctx, &mut a, vec![Event::PointerMoved(from)]);
+    frame(&ctx, &mut a, vec![press(from, true)]);
+    frame(&ctx, &mut a, vec![Event::PointerMoved(to)]);
+    frame(&ctx, &mut a, vec![press(to, false)]);
+    let got = copied(&ctx, &mut a, vec![Event::Copy]).expect("copied");
+    assert!(got.len() >= subject.len() - 2 && subject.contains(got.trim()), "{got:?} of {subject:?}");
 }

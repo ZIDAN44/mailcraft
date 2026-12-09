@@ -69,6 +69,11 @@ pub fn field_span(head: &[u8], name: &str) -> Option<Range<usize>> {
     fields(head).find(|(n, _)| n.eq_ignore_ascii_case(name.as_bytes())).map(|(_, at)| at)
 }
 
+/// Where every field named `name` (any case) is in a header block, in order ([`field_span`]).
+pub(crate) fn field_spans(head: &[u8], name: &str) -> Vec<Range<usize>> {
+    fields(head).filter(|(n, _)| n.eq_ignore_ascii_case(name.as_bytes())).map(|(_, at)| at).collect()
+}
+
 /// The values of every field named `name` (any case) in a header block, in order: each unfolded,
 /// its lines' text trimmed and joined by a space, and read as UTF-8 (a byte that isn't, as
 /// U+FFFD). `head` is the header alone ([`header_end`]); either line end, folded lines and

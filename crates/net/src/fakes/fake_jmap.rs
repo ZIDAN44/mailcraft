@@ -60,6 +60,8 @@ pub struct Data {
     /// What the client did that the fake checks it never does, each answered 400: the test
     /// fails on any left here when the server is dropped (see [`Server`]'s `Drop`).
     pub violations: Vec<String>,
+    /// Emails `Email/set` won't destroy (`forbidden`), as in a mailbox the user may only read.
+    pub keep: Vec<String>,
     next: u32,
 }
 
@@ -118,7 +120,11 @@ impl Data {
         let word = |k: &str| f.get(k).and_then(Value::as_str);
         let listed = word("inMailbox").is_none_or(|m| e.mailboxes.contains(m))
             && word("hasKeyword").is_none_or(|k| e.keywords.contains(k))
-            && word("notKeyword").is_none_or(|k| !e.keywords.contains(k));
+            && word("notKeyword").is_none_or(|k| !e.keywords.contains(k))
+            // When it came (issue #179): UTCDates compare as text.
+            && word("after").is_none_or(|t| e.received.as_str() >= t)
+            && word("before").is_none_or(|t| e.received.as_str() < t)
+            && self.headed(e, f);
         // The message's words read only when a condition asks for some.
         if !listed || ["text", "from", "to", "subject", "body"].iter().all(|k| word(k).is_none()) {
             return listed;
@@ -134,6 +140,16 @@ impl Data {
             }
         };
         has(&raw, "text") && in_header("from") && in_header("to") && in_header("subject") && has(body, "body")
+    }
+
+    /// Whether an email meets a filter's `header` (a name and a text in its value, any case).
+    fn headed(&self, e: &Em, f: &Value) -> bool {
+        let raw = self.blobs.get(&e.blob).map(Vec::as_slice).unwrap_or_default();
+        f.get("header").and_then(Value::as_array).is_none_or(|h| {
+            let (name, want) = (h.first().and_then(Value::as_str).unwrap_or_default(), h.get(1).and_then(Value::as_str).unwrap_or_default());
+            let head = mailcraft_mime::header_end(raw).map_or(raw, |b| &raw[..b.start]);
+            mailcraft_mime::header_fields(head, name).any(|v| v.to_lowercase().contains(&want.to_lowercase()))
+        })
     }
 
     fn email_json(&self, e: &Em) -> Value {
@@ -158,6 +174,7 @@ impl Data {
             "keywords": e.keywords.iter().map(|k| (k.clone(), Value::Bool(true))).collect::<Map<_, _>>(),
             "size": raw.len(),
             "receivedAt": e.received,
+            "subject": mailcraft_mime::summary_from_header(raw, Default::default(), Default::default(), 0, 0).subject,
             "preview": body.chars().take(60).collect::<String>(),
             "hasAttachment": text.contains("Content-Disposition: attachment"),
             "headers": headers.iter().map(|(n, v)| json!({"name": n, "value": v})).collect::<Vec<_>>(),

@@ -3,7 +3,7 @@
 
 use super::*;
 
-mod threads;
+pub(super) mod threads;
 #[cfg(test)]
 pub(super) use threads::NO_THREADS;
 pub(super) use threads::spawn;
@@ -26,6 +26,11 @@ impl Pool {
         let Some(job) = self.held_for_compaction(job) else { return };
         if let Job::SearchServer { search, .. } = &job {
             self.search.store(*search, Ordering::Relaxed);
+            // After the changes made before it, as the server has them: those reach the account's
+            // thread through the pool's thread for changes, and a search sent straight there went
+            // first (issue #179: an archive's next round found again the mail just archived,
+            // not yet deleted on the server).
+            self.edits.flush();
         }
         match job {
             Job::FetchUrl { url } => self.fetch_url(url),
@@ -36,7 +41,9 @@ impl Pool {
             Job::CheckUpdates => self.check_updates(),
             Job::SignIn { account } => self.sign_in(account),
             Job::AllowDirectory { account } => self.allow_directory(account),
-            Job::Discover { email } => self.discover(email),
+            Job::Discover { email, rules } => self.discover(email, rules),
+            Job::CheckAccount { check, account, password, smtp_password } => self.check_account(check, account, password, smtp_password),
+            Job::FindProviderServers { account, email, host, names, rules } => self.find_provider_servers(account, email, host, names, rules),
             Job::ImportPst { account, path, resume } => self.import_pst(account, path, resume),
             Job::RereadDataFile { account, path } => self.reread_data_file(account, path),
             Job::InspectDataFile { path } => self.inspect_data_file(path),
@@ -64,6 +71,9 @@ impl Pool {
                 self.submit(if keep { Job::KeepDraft { account, raw, folder, replaces } } else { Job::SaveDraft { account, raw, folder, replaces } });
             }
             Job::ExportPst { account, path, name, follow_up } => self.export_pst(account, path, name, follow_up),
+            Job::ArchivePst { account, path, folders, only, before, follow_up } => {
+                self.archive_pst(account, path, crate::pst_export::Pick { folders, only, before }, follow_up)
+            }
             Job::SetSync { messages, offline } => self.set_sync(messages, offline),
             Job::WorkOffline { on } => self.work_offline(on),
             Job::CancelTransfers { account } => self.cancel_transfers(&account),
@@ -87,6 +97,8 @@ impl Pool {
                     self.sink.not_kept(&account.id, "the outgoing server's password", &e);
                 }
             }
+            // On this thread, before the start with the password it's for (issue #260).
+            Job::Remember { account, on } => self.creds.remember(&account, on),
             Job::Remove { account } => self.remove_account(&account),
             // Closing with a message written: on disk before the app goes (the worker may be busy
             // or about to stop); filed on the server at the next connection, as offline drafts.
@@ -169,12 +181,18 @@ impl Pool {
                 self.queue_offline_send(account, id, raw, from, recipients, sent_folder);
             }
             // Offline: changes wait in the cache for the next sync.
-            Job::SyncDav { .. } if !running => {}
+            Job::SyncDav { .. } | Job::ReadShared { .. } if !running => {}
             Job::SearchServer { account, query, .. } if mail_offline => {
                 self.sink.emit(Event::ServerSearched { account, query, keys: Vec::new(), error: Some(OFFLINE.into()), done: true });
             }
             Job::SearchDirectory { account, query } if mail_offline => {
                 self.sink.emit(Event::Directory { account, query, people: Vec::new(), error: Some(OFFLINE.into()), consent: false });
+            }
+            Job::FetchPhoto { account, email } if mail_offline => {
+                self.sink.emit(Event::Photo { account, email, photo: None, error: Some(OFFLINE.into()) });
+            }
+            Job::ExpandGroups { account, .. } if mail_offline => {
+                self.sink.emit(Event::GroupsExpanded { account, groups: Vec::new(), error: Some(OFFLINE.into()) });
             }
             // Working offline: nothing connects, by choice.
             Job::SyncAll { .. } | Job::SyncFolder { .. } | Job::FlushOutbox { .. } if self.offline && !running => {}
@@ -184,6 +202,19 @@ impl Pool {
             }
             Job::GetVacation { account } | Job::SetVacation { account, .. } if mail_offline => {
                 self.sink.emit(Event::Vacation { account, vacation: None, error: Some(OFFLINE.into()) });
+            }
+            Job::GetServerRules { account } | Job::SetServerRules { account, .. } if mail_offline => {
+                self.sink.emit(Event::ServerRules { account, rules: None, error: Some(OFFLINE.into()) });
+            }
+            Job::FreeBusy { account, people, from, to } if !running => {
+                let answers = people
+                    .into_iter()
+                    .map(|email| mailcraft_model::pim::free_busy::FreeBusyAnswer { email, error: Some(OFFLINE.into()), ..Default::default() })
+                    .collect();
+                self.sink.emit(Event::FreeBusy { account, from, to, answers });
+            }
+            Job::FindRooms { account } if !running => {
+                self.sink.emit(Event::Rooms { account, rooms: Vec::new(), error: Some(OFFLINE.into()) });
             }
             job => return Some(job),
         }
@@ -222,8 +253,10 @@ impl Pool {
         self.sink.emit(Event::DraftSaved { account: account.clone(), message_id, error });
         // Said after the save's end, so it's the last word on it.
         if kept {
-            self.sink
-                .emit(Event::Notice { account, message: "the draft is kept on this computer; it goes to Drafts when you're back online".into() });
+            self.sink.emit(Event::DraftNotice {
+                account,
+                message: "the draft is kept on this computer; it goes to Drafts when you're back online".into(),
+            });
         }
     }
 
@@ -311,7 +344,11 @@ impl Pool {
         let Some(config) = self.configs.get(id).filter(|c| c.check_by_hand).cloned() else { return };
         let needs_server = match job {
             Job::SyncAll { .. } | Job::SyncFolder { .. } | Job::Send { .. } | Job::FlushOutbox { .. } | Job::MoreMail { .. } => true,
-            Job::SearchServer { .. } | Job::SearchDirectory { .. } | Job::GetVacation { .. } | Job::SetVacation { .. } => true,
+            Job::SearchServer { .. } | Job::SearchDirectory { .. } | Job::FetchPhoto { .. } | Job::GetVacation { .. } | Job::SetVacation { .. } => {
+                true
+            }
+            Job::ExpandGroups { .. } => true,
+            Job::GetServerRules { .. } | Job::SetServerRules { .. } | Job::FreeBusy { .. } => true,
             Job::FindIdentities { .. } => true,
             Job::FetchBody { key } => self.store.read_body(key).is_none(),
             _ => false,

@@ -47,6 +47,7 @@ fn block(data: &mut &[u8], depth: usize) -> print::Block {
                     on_background: flags & 128 != 0,
                     link: (flags % 5 == 0).then(|| format!("https://x.example/{flags}")),
                     picture: (flags % 7 == 0).then(|| (usize::from(flags % 3), length(data), length(data))),
+                    font: (flags % 11 == 0).then(|| "Fuzzed Serif".into()),
                 }
             })
             .collect();

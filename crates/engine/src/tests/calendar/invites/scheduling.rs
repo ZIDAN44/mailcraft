@@ -117,6 +117,48 @@ fn the_users_meeting_is_mailed_once_the_server_has_it() {
     assert!(mail.len() == 1 && mail[0].0 == "CANCEL" && mail[0].1.contains("SEQUENCE:4"), "{mail:?}");
 }
 
+/// Issue #293: a room on the server that schedules is the server's to book. MailCraft mails the
+/// people once the server has the meeting, never the room, and the room's booking (the server's
+/// `SCHEDULE-STATUS` on its line, as Nextcloud and Stalwart write it) isn't taken for the people
+/// having been invited.
+#[test]
+fn a_room_is_booked_by_the_server_and_never_mailed() {
+    const ROOM: &str = "harbour@studio.example";
+    let (mut s, id) = imap_session("sched-room");
+    synced(&mut s, &id, true, Vec::new(), Vec::new(), Vec::new());
+    let room = mailcraft_model::pim::rooms::Room { email: ROOM.into(), name: "Harbour room".into(), cutype: "ROOM".into() };
+    s.apply(Event::Rooms { account: id.clone(), rooms: vec![room], error: None });
+    s.take_jobs();
+    let guests = format!("Ann <{ANN}>, Harbour room <{ROOM}>");
+    let made = s.run("event.create", &json!({"account": id, "summary": "Planning", "start": "2026-11-10T10:00", "attendees": guests})).unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    // Stored as the sync stores the user's meeting (`SCHEDULE-AGENT=CLIENT`), then booked.
+    let booked = |e: &mut CalEvent| {
+        e.client_scheduled = true;
+        if let Some(a) = e.attendees.iter_mut().find(|a| a.email == ROOM) {
+            a.partstat = "ACCEPTED".into();
+        }
+    };
+    let server = as_stored(&s, &id, &uid, booked);
+    let written = ical::write_for_server(std::slice::from_ref(&server.event), NOW).replace("\r\n ", "");
+    // The server's copy as it keeps it: the room booked by it.
+    let kept = written.replace("ATTENDEE;CUTYPE=ROOM;", "ATTENDEE;CUTYPE=ROOM;SCHEDULE-STATUS=2.0;");
+    let read = ical::parse(&kept, 0).events.remove(0);
+    assert!(read.client_scheduled && !read.server_delivered, "{kept}");
+    let mine = account_parts(&s, &id, &uid)[0].clone();
+    let pushed = StoredEvent { href: server.href.clone(), etag: server.etag.clone(), dirty: false, ..mine };
+    synced(&mut s, &id, true, vec![pushed], vec![StoredEvent { event: read, ..server }], Vec::new());
+    let to: Vec<Vec<String>> = s
+        .take_jobs()
+        .into_iter()
+        .filter_map(|j| match j {
+            Job::Send { recipients, .. } => Some(recipients),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(to, [vec![ANN.to_string()]], "Ann alone, by mail");
+}
+
 /// Called off before the server had it: the guests, never invited, hear nothing. And a server
 /// that delivered the invitations itself after all (it says so: `SCHEDULE-STATUS`), though
 /// asked not to: MailCraft doesn't send them again.
@@ -257,8 +299,7 @@ fn a_guests_own_copy_declined_is_mailed_once_deleted() {
 
 /// Microsoft Graph mails the invitations, changes and cancellations of a meeting stored there
 /// itself ("When you create an event that includes attendees, the server sends invitations"):
-/// MailCraft's own made two of each. A guest's answer still goes by mail (Graph's copy can't
-/// be answered by changing it).
+/// MailCraft's own made two of each.
 #[test]
 fn graph_sends_the_users_meeting_itself() {
     let mut s = Session::open(Some(temp("sched-graph")), mailcraft_model::dates::Clock::new(NOW, 0));
@@ -282,8 +323,8 @@ fn graph_sends_the_users_meeting_itself() {
     s.run("event.delete", &json!({"uid": uid})).unwrap();
     assert!(sent(&mut s).is_empty());
     assert!(s.pim[&id].notices.is_empty());
-    // One occurrence of a series off: Graph's copy keeps it (it's stored without exceptions), so
-    // Graph cancels nothing, and MailCraft mails that occurrence's cancellation as it did.
+    // One occurrence of a series off: Graph deletes that occurrence (its instance) and cancels it
+    // itself, as the whole meeting; MailCraft's own made two of it.
     let uid = s
         .run("event.create", &json!({"account": id, "summary": "Weekly", "start": "2026-11-10T10:00", "repeat": "weekly", "attendees": ANN}))
         .unwrap()["uid"]
@@ -293,6 +334,54 @@ fn graph_sends_the_users_meeting_itself() {
     assert!(sent(&mut s).is_empty());
     let week = account_parts(&s, &id, &uid)[0].event.start + 7 * 86_400;
     s.run("event.delete", &json!({"uid": uid, "occurrence": week})).unwrap();
-    let mail = sent(&mut s);
-    assert!(mail.len() == 1 && mail[0].0 == "CANCEL" && mail[0].1.contains("RECURRENCE-ID"), "{mail:?}");
+    assert!(sent(&mut s).is_empty());
+    assert!(s.pim[&id].notices.is_empty());
+    let master = account_parts(&s, &id, &uid).into_iter().find(|e| e.event.recurrence_id.is_none()).cloned().unwrap();
+    assert!(master.dirty && master.event.exdates == [week], "taken out, for the sync to delete there: {master:?}");
+}
+
+/// Issue #235: one occurrence of the user's series changed, on a server that schedules: once the
+/// server has it, the guests get that occurrence, its own day in the mail. The series went
+/// instead, its mail naming the series' start.
+#[test]
+fn an_occurrences_update_names_that_occurrence() {
+    let (mut s, id) = imap_session("sched-occurrence");
+    synced(&mut s, &id, true, Vec::new(), Vec::new(), Vec::new());
+    s.take_jobs();
+    let p = json!({"account": id, "summary": "Stand-up", "start": "2026-11-10T10:00", "repeat": "FREQ=DAILY;COUNT=5", "attendees": format!("Ann <{ANN}>")});
+    let uid = s.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
+    stored(&mut s, &id, &uid, |e| e.sequence = 1);
+    sent(&mut s);
+    let first = account_parts(&s, &id, &uid)[0].event.start;
+    let third = first + 2 * 86_400;
+    s.run("event.update", &json!({"uid": uid, "occurrence": third, "start": third + 3600, "end": third + 5400})).unwrap();
+    assert!(sent(&mut s).is_empty(), "not before the server has it");
+    // The server stores both parts, and reads them back.
+    let parts: Vec<StoredEvent> = account_parts(&s, &id, &uid)
+        .into_iter()
+        .map(|p| StoredEvent { href: format!("{OWN}{uid}.ics"), etag: "\"9\"".into(), dirty: false, ..p.clone() })
+        .collect();
+    synced(&mut s, &id, true, parts.clone(), parts, Vec::new());
+    let mail: Vec<(String, String, String)> = s
+        .take_jobs()
+        .into_iter()
+        .filter_map(|j| match j {
+            Job::Send { raw, .. } => {
+                let p = mailcraft_mime::parse(&raw)?;
+                let ics = p
+                    .attachments
+                    .iter()
+                    .find(|a| a.mime.starts_with("text/calendar"))
+                    .and_then(|a| mailcraft_mime::attachment_data(&raw, a.index))?;
+                Some((p.subject.clone(), p.text.clone(), String::from_utf8_lossy(&ics).to_string()))
+            }
+            _ => None,
+        })
+        .collect();
+    let [(subject, body, ics)] = mail.as_slice() else { panic!("one update: {mail:?}") };
+    let events = ical::parse(ics, 0).events;
+    assert_eq!(events.iter().map(|e| (e.recurrence_id, e.start)).collect::<Vec<_>>(), [(Some(third), third + 3600)], "that occurrence alone");
+    let day = mailcraft_model::dates::full_time(third + 3600, &s.clock);
+    assert!(body.contains(&format!("When: {day}")), "its own day: {body}");
+    assert!(subject.starts_with("Updated: "), "an update says so: {subject}");
 }

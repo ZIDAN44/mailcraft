@@ -13,10 +13,12 @@ impl Session {
         // The To-Do Bar's flagged mail of a folder that changed is read again.
         if let Event::FolderChanged { account, folder } = &e {
             self.todo_folder_changed(account, folder);
+            self.subject_copies_settled(account, folder);
             // A snoozed message not found in it yet may be there now.
             if self.snoozes.iter().any(|s| s.account == *account && s.folder == *folder) {
                 self.snoozes_looked.folder_changed = true;
             }
+            self.drafts_listed(account, folder);
         }
         match e {
             e @ (Event::Identity { .. }
@@ -53,7 +55,10 @@ impl Session {
                 self.apply_web_calendar(&account, &calendar, read);
             }
             Event::DirectoryAllowed { account, error } => self.directory_allowed(&account, error),
+            Event::Photo { email, photo, error, .. } => self.photo_came(&email, photo, error),
+            Event::GroupsExpanded { account, groups, error } => self.groups_expanded(&account, groups, error.as_deref()),
             Event::ServerSearched { account, query, keys, error, done } => {
+                self.archive_searched(&account, &query, &keys, error.as_deref(), done);
                 if let Some(ss) = self.server_search.as_mut().filter(|ss| ss.sent == query) {
                     // What's found so far shows at once; the account is done at its last answer.
                     if done {
@@ -101,17 +106,30 @@ impl Session {
                 let left = accounts::ExportLeft { skipped, already, occurrences, replaced, folders: folders_skipped };
                 self.exported(&account, messages, left, done, error)
             }
+            Event::Archived { account, path, messages, archived, skipped, folders_skipped, done, error } => {
+                let report = accounts::ArchiveReport { messages, archived, skipped, folders: folders_skipped };
+                self.archived(&account, &path, report, done, error)
+            }
             Event::Quota { account, used, limit } => {
                 if let Some(a) = self.account_mut(&account) {
                     a.quota = Some((used, limit));
                 }
             }
+            Event::SharedRefused { account, refused } => {
+                if let Some(a) = self.account_mut(&account) {
+                    a.shared_refused = refused;
+                }
+            }
             Event::Vacation { account, vacation, error } => self.vacation_read(&account, vacation, error),
+            Event::ServerRules { account, rules, error } => self.server_rules_read(&account, rules, error),
+            Event::FreeBusy { account, from, to, answers } => self.free_busy_answered(&account, from, to, answers),
+            Event::Rooms { account, rooms, error } => self.rooms_answered(&account, rooms, error),
             // Its text first (issue #24): shown, and nothing else until the whole message comes.
             Event::Body { key, raw } if mime::is_text_first(&raw) => self.show_body(&key, &raw),
             Event::Body { key, raw } => {
                 self.source_arrived(&key, &raw);
                 self.transfer_arrived(&key, &raw);
+                self.archive_source(&key, false);
                 // The open message's: parsed on another thread, where the window has one.
                 if !self.defer_arrived(&key, &raw) {
                     self.show_body(&key, &raw);
@@ -127,6 +145,7 @@ impl Session {
             Event::BodyFailed { key, error } => {
                 self.source_failed(&key, &error);
                 self.transfer_failed(&key, &error);
+                self.archive_source(&key, true);
                 for w in self.windows.iter_mut().filter(|w| w.key == key && w.parsed.is_none()) {
                     w.error = Some(error.clone());
                 }
@@ -151,6 +170,7 @@ impl Session {
             }
             Event::Queued { account, id, error, kind } => {
                 self.note_untrusted_certificate(&account, &kind);
+                self.offer_graph(&account, &error);
                 if let Some(c) = self.compose_by_id(id) {
                     // It's safe in the Outbox: as far as the user is concerned, the message is done
                     // (a Replied/Forwarded flag stays owed until delivery).
@@ -160,21 +180,34 @@ impl Session {
                 }
                 self.after_outbox_change();
             }
-            Event::SendFailed { id, error, .. } => self.send_failed(id, error),
+            Event::SendFailed { account, id, error } => self.send_failed(&account, id, error),
             Event::OpFailed { account, op, error } => self.op_failed(account, &op, &error),
+            Event::Replaced { from, to } => self.replaced(from, to),
             Event::OpenUrl { url } => {
                 if self.open_urls.len() < 8 {
                     self.open_urls.push(url);
                 }
             }
             Event::SignedIn { account, user } => self.signed_in(&account, user),
+            Event::Remembered { account } => {
+                if self.account(&account).is_some() {
+                    self.remembered.insert(account);
+                }
+            }
+            Event::ProviderServers { account, host, imap, pop, smtp } => self.found_provider_servers(account, host, imap, pop, smtp),
+            Event::AccountChecked { check, incoming, outgoing } => self.account_checked(check, incoming, outgoing),
             Event::Discovered { email, config, source } => {
                 self.discovered.insert(email.trim().to_ascii_lowercase(), Some((config.map(|c| *c), source)));
             }
             Event::Releases { releases, error } => {
                 self.update = match error {
                     Some(e) => UpdateCheck::Failed(e),
-                    None => match newer_release(env!("CARGO_PKG_VERSION"), self.build_sha.as_deref(), &releases, self.updates_stable_only) {
+                    None => match newer_release(
+                        env!("CARGO_PKG_VERSION"),
+                        self.build_sha.as_deref(),
+                        &releases,
+                        self.updates_stable_only || self.prefs.updates == crate::policy::Updates::Stable,
+                    ) {
                         Some(r) => UpdateCheck::Available(r.clone()),
                         None => UpdateCheck::UpToDate(releases.first().map(|r| r.tag.clone()).unwrap_or_default()),
                     },
@@ -193,6 +226,16 @@ impl Session {
                 self.forget_echoes(&account);
                 let who = self.account(&account).map(|a| a.config.email.clone()).unwrap_or(account);
                 self.notice(format!("{who}: {message}"), true);
+            }
+            Event::DraftNotice { account, message } => {
+                self.forget_echoes(&account);
+                // After a draft saved on its own (#327): the message says it was saved.
+                if self.quiet_saves.contains(&account) {
+                    log::info!("{account}: {message}");
+                } else {
+                    let who = self.account(&account).map(|a| a.config.email.clone()).unwrap_or(account);
+                    self.notice(format!("{who}: {message}"), true);
+                }
             }
             Event::SentCopyNotKept { account, error } => {
                 let who = self.account(&account).map(|a| a.config.email.clone()).unwrap_or(account);
@@ -223,7 +266,13 @@ impl Session {
             let why = if error.is_empty() { String::new() } else { format!(": {error}") };
             // An account that signs in in the browser has no password to ask for.
             let what = if browser { "needs you to sign in again" } else { "needs its password" };
-            self.notice(format!("{who} {what}{why}"), true);
+            // Google asking for an app password: its fixed words alone, which are translated
+            // (issue #164); the password asked for next names the account.
+            if error == mailcraft_model::GOOGLE_APP_PASSWORD_NEEDED {
+                self.notice(error.clone(), true);
+            } else {
+                self.notice(format!("{who} {what}{why}"), true);
+            }
             if !browser && self.asked_password.insert(account.clone()) {
                 self.ask_password.push(account.clone());
             }
@@ -235,8 +284,20 @@ impl Session {
         }
         // What it had under way for Send / Receive stops with it.
         self.transfers_stopped(&account, &status);
+        let online = matches!(status, SyncStatus::Online { .. });
         if let Some(a) = self.account_mut(&account) {
             a.status = status;
+        }
+        // Its own details, from its organisation's directory (issue #245), once it can be asked.
+        if online {
+            self.ask_own_details();
+            // Its automatic replies, once it's connected (issue #330): while they're on, the
+            // window says so, as Outlook does for Exchange. Exchange and JMAP: asked through the
+            // account's own connection. Not IMAP's ManageSieve at every start: a server that
+            // doesn't answer on its port would hold sending up behind it (they share a thread).
+            if self.account(&account).is_some_and(|a| a.vacation == VacationState::Unknown && !a.is_local() && a.config.is_api()) {
+                let _ = self.load_vacation(&account);
+            }
         }
     }
 
@@ -248,7 +309,8 @@ impl Session {
                 f.account.clone_from(&account);
             }
         }
-        sort_folders(&mut folders);
+        let (root, imap) = self.account(&account).map(|a| (a.config.root_folder.clone(), a.config.is_imap())).unwrap_or_default();
+        mailcraft_model::arrange_folders(&mut folders, root.as_deref(), imap);
         // The pool counts a folder as it syncs it, and lists them all again now and then
         // (Drafts made, a draft's folder synced) with the others' counts from their last
         // sync, from before mail read here since reached the server: a count it reports
@@ -292,11 +354,11 @@ impl Session {
         let mut failed = None;
         if let Some(a) = self.account_mut(account) {
             a.vacation = match (vacation, error) {
-                (Some(v), None) => VacationState::Loaded(v),
+                (Some(v), None) => VacationState::Loaded(Box::new(v)),
                 (Some(v), Some(e)) => {
                     // Read back after a change that failed: show what the server has.
                     failed = Some(e);
-                    VacationState::Loaded(v)
+                    VacationState::Loaded(Box::new(v))
                 }
                 (None, e) => VacationState::Failed(e.unwrap_or_else(|| "this server doesn't offer automatic replies".into())),
             };
@@ -306,8 +368,9 @@ impl Session {
         }
     }
 
-    /// A message couldn't be sent ([`Event::SendFailed`]).
-    fn send_failed(&mut self, id: u64, error: String) {
+    /// A message of `account`'s couldn't be sent ([`Event::SendFailed`]).
+    fn send_failed(&mut self, account: &str, id: u64, error: String) {
+        self.offer_graph(account, &error);
         // Closed while it was being sent: open again, to be sent or kept.
         if let Some(at) = self.sent_away.iter().position(|c| c.id == id) {
             let mut c = self.sent_away.remove(at);
@@ -328,6 +391,18 @@ impl Session {
         self.after_outbox_change();
     }
 
+    /// Mail of `account`'s not sent for `error`: where its organisation turned off sending over
+    /// SMTP (issue #403), Microsoft Graph, which sends without it, offered once.
+    fn offer_graph(&mut self, account: &str, error: &str) {
+        if error.contains(mailcraft_model::MICROSOFT_SMTP_CLOSED)
+            && self.can_use_graph(account)
+            && self.asked_graph.len() < 64
+            && self.asked_graph.insert(account.to_string())
+        {
+            self.ask_graph.push(account.to_string());
+        }
+    }
+
     /// The server refused a change made here ([`Event::OpFailed`]).
     fn op_failed(&mut self, account: String, op: &Op, error: &str) {
         // What it counted here (a message read) didn't happen: the folders it names count
@@ -341,6 +416,23 @@ impl Session {
             {
                 (folder.unread, folder.total) = (unread, total);
             }
+        }
+        // A subject the server wouldn't take: the one it has shown again (issue #392).
+        if let Op::SetSubject { key, subject, was } = op {
+            // No copy is coming: what came in by its Message-ID is new mail again.
+            self.moved_in.no_copy(key);
+            self.subject_sent.retain(|k| k != key);
+            // Changed again after: that one is shown until it's made or refused too.
+            if !self.subject_queued(key, Some(op)) {
+                self.note_edited(key, was, subject);
+                self.subject_shown(key, was);
+            }
+            // The list as the account's thread put it back: the browser reads no folder again
+            // after a refusal.
+            self.reload_folder(&account, &key.folder);
+            self.refresh_list();
+            self.notice(format!("The subject couldn't be changed: {error}"), true);
+            return;
         }
         self.notice(format!("The server refused a change: {error}"), true);
     }
@@ -360,6 +452,17 @@ impl Session {
                 self.save_accounts();
             }
             self.jobs.push(Job::Start { account: config, password: None });
+            // A calendar or address book the last sign-in was refused (a Google account's, signed
+            // in before MailCraft asked for them) is looked for again with this one, not a day on.
+            let refused = self
+                .pim
+                .get(account)
+                .is_some_and(|p| p.dav_checked.is_some() && [&p.caldav_home, &p.carddav_home].into_iter().any(|h| h.as_deref() == Some("")));
+            if refused {
+                self.pim_mut(account).dav_checked = Some(0);
+                self.save_pim(account);
+                self.jobs.push(Job::SyncDav { account: account.to_string() });
+            }
             match other {
                 Some(o) => self.notice(format!("{who} is signed in (as {o})"), false),
                 None => self.notice(format!("{who} is signed in"), false),

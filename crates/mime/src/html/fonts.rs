@@ -22,7 +22,7 @@ use crate::html::{tag_attr as attr, void};
 
 /// A typeface's name from a CSS `font-family` list: the first, unquoted, or `None` for a
 /// generic one or MailCraft's own (Aptos).
-fn family(v: &str) -> Option<String> {
+pub(crate) fn family(v: &str) -> Option<String> {
     let first = v.split(',').next()?.trim().trim_matches(['"', '\'']).trim();
     let clean: String = first.chars().filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_')).take(64).collect();
     let generic = matches!(
@@ -33,7 +33,7 @@ fn family(v: &str) -> Option<String> {
 }
 
 /// Points from pixels, as a whole size (7.5 is taken as 8).
-fn points(px: f32) -> Option<u8> {
+pub(crate) fn points(px: f32) -> Option<u8> {
     let pt = (px * 0.75).round();
     (pt.is_finite() && pt >= 1.0).then(|| u8::try_from(pt.min(96.0) as u32).unwrap_or(DEFAULT_SIZE))
 }
@@ -239,6 +239,82 @@ mod tests {
         // Case and spacing as before.
         let (_, f) = mark("<FONT SIZE = 5 FACE='Tahoma'>x</FONT>");
         assert_eq!(f, vec![Font { size: Some(18), family: Some("Tahoma".into()) }]);
+    }
+
+    /// Issue #323: a message written in a font (the one chosen for new messages, and one picked
+    /// for some of its words) is read in it, as it went (in Sent, in Drafts, at whoever it went
+    /// to): the reader showed and printed it in MailCraft's own. Words in no font of their own,
+    /// a generic one or MailCraft's own (Aptos), have none; a box's font is its text's, in a
+    /// table's cells too, and one set inside it is the text's there.
+    #[test]
+    fn a_message_is_read_in_the_typefaces_it_was_written_in() {
+        use crate::rich::{Style, Styles};
+        let text = "Hello there\nIn Courier";
+        let mut styles = Styles::plain(text);
+        let courier = Style { font: Some("Courier New".into()), ..Style::default() };
+        styles.restyle(text, 12..22, |_| courier.clone());
+        let fonts_of = |p: &crate::Parsed| -> Vec<(String, Option<String>)> {
+            p.rich.iter().flatten().filter(|s| !s.text.trim().is_empty()).map(|s| (s.text.trim().to_string(), s.font.clone())).collect()
+        };
+        let sent = crate::rich::to_html_in(text, &styles, Some("Comic Sans MS"), Some(14));
+        let p = crate::tests::util::message(&sent);
+        assert_eq!(
+            fonts_of(&p),
+            [("Hello there".to_string(), Some("Comic Sans MS".to_string())), ("In Courier".to_string(), Some("Courier New".to_string()))],
+            "{sent}"
+        );
+        assert!(p.rich.iter().flatten().all(|s| s.size == Some(19)), "and its size, as before");
+        // MailCraft's own font: none of its own.
+        let p = crate::tests::util::message(&crate::rich::to_html_in("Hello", &Styles::plain("Hello"), None, None));
+        assert_eq!(fonts_of(&p), [("Hello".to_string(), None)]);
+        // As others write it: quoted names, `<font face>`, a generic family inside one.
+        let p = crate::tests::util::message(
+            "<div style=\"font-family: &quot;Georgia&quot;, serif\">a <span style='font-family:sans-serif'>b</span> <font face=\"Verdana\">c</font></div><p>d</p>",
+        );
+        assert_eq!(
+            fonts_of(&p),
+            [
+                ("a".to_string(), Some("Georgia".to_string())),
+                ("b".to_string(), None),
+                ("c".to_string(), Some("Verdana".to_string())),
+                ("d".to_string(), None)
+            ]
+        );
+        // In a table's cells: its own, or the one around it.
+        let p = crate::tests::util::message(
+            "<div style=\"font-family:Georgia\"><table role=presentation><tr><td>left</td><td style=\"font-family:Tahoma\">right</td></tr></table></div>",
+        );
+        let cells: Vec<(String, Option<String>)> = crate::tests::util::tables(&p.layout)
+            .iter()
+            .flat_map(|t| t.rows.iter().flatten())
+            .flat_map(|c| c.blocks.iter())
+            .filter_map(|b| if let crate::layout::Block::Text(lines) = b { Some(lines) } else { None })
+            .flatten()
+            .flatten()
+            .map(|s| (s.text.trim().to_string(), s.font.clone()))
+            .collect();
+        assert_eq!(cells, [("left".to_string(), Some("Georgia".to_string())), ("right".to_string(), Some("Tahoma".to_string()))], "{:?}", p.layout);
+        // A sender's own marks are no typeface.
+        let p = crate::tests::util::message("<p style=\"font-size:12px\">a\u{10_0047}b\u{10_FFFD}c</p>");
+        assert_eq!(fonts_of(&p), [("abc".to_string(), None)]);
+    }
+
+    /// A long paragraph of many pieces in a typeface (Word's, a span to a run) stays one line:
+    /// each piece's mark is one character, not the typeface's name, which made the paragraph
+    /// longer than a line is read as, and cut it in two. A message naming more typefaces than
+    /// are kept has the rest in the reader's own.
+    #[test]
+    fn many_pieces_in_typefaces_stay_one_paragraph() {
+        let runs: String =
+            (0..90).map(|i| format!("<span style=\"font-family:'Bahnschrift SemiLight Condensed'\">word{i:02} and more </span>")).collect();
+        let p = crate::tests::util::message(&format!("<p style=\"font-size:11pt\">{runs}</p>"));
+        assert_eq!(p.rich.len(), 1, "one line: {:?}", p.rich.iter().map(|l| l.len()).collect::<Vec<_>>());
+        assert!(p.rich.iter().flatten().filter(|s| !s.text.trim().is_empty()).all(|s| s.font.as_deref() == Some("Bahnschrift SemiLight Condensed")));
+        let many: String = (0..super::super::marks::TYPEFACES_MAX + 3).map(|i| format!("<span style=\"font-family:Face{i}\">w{i} </span>")).collect();
+        let p = crate::tests::util::message(&format!("<div style=\"font-size:11pt\">{many}</div>"));
+        let fonts: Vec<Option<String>> = p.rich.iter().flatten().filter(|s| !s.text.trim().is_empty()).map(|s| s.font.clone()).collect();
+        assert_eq!(fonts.first().cloned().flatten().as_deref(), Some("Face0"));
+        assert_eq!(fonts.last().cloned().flatten(), None, "past those kept");
     }
 
     /// The marks MailCraft writes, written by the sender or in pasted text, are no marks: a

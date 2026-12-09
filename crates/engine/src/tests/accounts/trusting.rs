@@ -179,3 +179,56 @@ fn an_account_on_web_addresses_trusts_nothing_by_hand() {
     assert!(matches!(s.run("account.trustCertificate", &json!({"account": id, "fingerprint": "ab".repeat(32)})), Err(CmdError::Params(_))));
     assert!(matches!(s.run("account.trustCertificateFile", &json!({"account": id, "data": AUTHORITY.as_bytes()})), Err(CmdError::Params(_))));
 }
+
+/// A certificate made out to other names than the server's (a domain's own name for its mail
+/// service's server, issue #402): the mail service's servers are looked for once, and when its
+/// certificate is for them, the account's servers of that name change to them, checked in full.
+#[test]
+fn a_certificate_for_other_names_finds_the_mail_service_s_servers() {
+    use mailcraft_model::{Security, ServerConfig};
+    let mut s = Session::open(Some(temp("trust-other-names")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let id = s.run("account.add", &json!({"email": "riley@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let mut config = s.account(&id).unwrap().config.clone();
+    config.imap = ServerConfig { host: "imap.studio.example".into(), port: 143, security: Security::StartTls };
+    config.smtp = ServerConfig { host: "smtp.studio.example".into(), port: 587, security: Security::StartTls };
+    s.update_account(config, None).unwrap();
+    s.take_jobs();
+    let print = "ab".repeat(32);
+    let other =
+        UntrustedCertificate { remote: true, other_names: true, names: vec!["*.mailhost.example".into()], ..shown("imap.studio.example", &print) };
+    let kind = FailureKind::UntrustedCertificate(Box::new(other.clone()));
+    let refused = SyncStatus::Error { error: other.refusal(), kind };
+    s.apply(Event::Status { account: id.clone(), status: refused.clone() });
+    let jobs = s.take_jobs();
+    let asked: Vec<_> = jobs.iter().filter(|j| matches!(j, Job::FindProviderServers { .. })).collect();
+    assert!(
+        matches!(asked.as_slice(), [Job::FindProviderServers { account, email, host, names, .. }]
+            if *account == id && email == "riley@studio.example" && host == "imap.studio.example" && names == &["*.mailhost.example"]),
+        "{jobs:?}"
+    );
+    assert!(s.looking_for_provider_servers(&id, "imap.studio.example"));
+    // Refused again: not looked for again.
+    s.apply(Event::Status { account: id.clone(), status: refused });
+    assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::FindProviderServers { .. })));
+    // Nothing to change to yet: refused.
+    assert!(matches!(s.run("account.useProviderServers", &json!({"account": id, "host": "imap.studio.example"})), Err(CmdError::Params(_))));
+
+    // An answer not asked for is let be; the one asked for is kept.
+    let imap = ServerConfig { host: "imap.mailhost.example".into(), port: 993, security: Security::Tls };
+    s.apply(Event::ProviderServers { account: id.clone(), host: "smtp.studio.example".into(), imap: Some(imap.clone()), pop: None, smtp: None });
+    assert_eq!(s.provider_servers(&id, "smtp.studio.example"), None);
+    s.apply(Event::ProviderServers { account: id.clone(), host: "imap.studio.example".into(), imap: Some(imap.clone()), pop: None, smtp: None });
+    assert!(!s.looking_for_provider_servers(&id, "imap.studio.example"));
+    s.run("account.useProviderServers", &json!({"account": id, "host": "IMAP.studio.example"})).unwrap();
+    let a = s.account(&id).unwrap();
+    assert_eq!(a.config.imap, imap);
+    assert_eq!(a.config.smtp.host, "smtp.studio.example", "a server of another name stays");
+    assert!(a.config.trusted_certificates.is_empty(), "nothing trusted by hand");
+    assert!(
+        s.take_jobs().iter().any(|j| matches!(j, Job::Start { account, .. } if account.id == id && account.imap.host == "imap.mailhost.example"))
+    );
+    // Junk: refused.
+    for bad in [json!({"account": id}), json!({"account": "nobody", "host": "x"}), json!({"account": id, "host": "smtp.studio.example"})] {
+        assert!(matches!(s.run("account.useProviderServers", &bad), Err(CmdError::Params(_))), "{bad}");
+    }
+}

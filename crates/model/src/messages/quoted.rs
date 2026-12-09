@@ -1,0 +1,237 @@
+//! The lines over the original in a reply or forward (`From:`, `Sent:`, `To:`, `Cc:`,
+//! `Subject:`), read back in any language: MailCraft writes them in the window's language, as
+//! Outlook does, and mail from others has them in the language it was written in. What finds a
+//! quote by them (the line drawn over it in a draft opened again, the labels set in bold, where
+//! someone's signature ends) finds it whichever language wrote it.
+//!
+//! A label is a field's name, a space or none, then a colon: `From:`, `De :` (French),
+//! `件名：` (a full-width colon). The names are each language's plain words for the fields.
+
+/// Which line of the original's header a label starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Field {
+    From,
+    Sent,
+    /// When it was sent, as other mail programs name it (`Date:`).
+    Date,
+    To,
+    Cc,
+    Subject,
+}
+
+/// Each field's names: English first, then each language MailCraft writes in, and the other
+/// words mail programs use for the same field there.
+const NAMES: &[(Field, &[&str])] = &[
+    (
+        Field::From,
+        &[
+            "From",
+            "Von",
+            "De",
+            "De la",
+            "Da",
+            "Van",
+            "Od",
+            "От",
+            "Feladó",
+            "Kimden",
+            "Gönderen",
+            "Expéditeur",
+            "Remitente",
+            "差出人",
+            "送信者",
+            "보낸 사람",
+            "发件人",
+            "寄件者",
+            "寄件人",
+            "من",
+            "المرسل",
+            "מאת",
+        ],
+    ),
+    (
+        Field::Sent,
+        &[
+            "Sent",
+            "Gesendet",
+            "Envoyé",
+            "Enviado",
+            "Enviado el",
+            "Enviado em",
+            "Enviada em",
+            "Inviato",
+            "Verzonden",
+            "Wysłano",
+            "Wysłane",
+            "Отправлено",
+            "Elküldve",
+            "Gönderildi",
+            "Odoslané",
+            "Trimis",
+            "送信日時",
+            "보낸 날짜",
+            "发送时间",
+            "寄件日期",
+            "تاريخ الإرسال",
+            "تم الإرسال",
+            "נשלח",
+        ],
+    ),
+    (Field::Date, &["Date", "Datum", "Fecha", "Data", "Tarih", "Дата", "Dátum", "日付", "날짜", "日期", "التاريخ", "תאריך"]),
+    (
+        Field::To,
+        &[
+            "To",
+            "An",
+            "À",
+            "A",
+            "Para",
+            "Aan",
+            "Do",
+            "Кому",
+            "Címzett",
+            "Kime",
+            "Komu",
+            "Către",
+            "宛先",
+            "받는 사람",
+            "收件人",
+            "收件者",
+            "إلى",
+            "אל",
+        ],
+    ),
+    (
+        Field::Cc,
+        &[
+            "Cc",
+            "Kopie",
+            "Copie",
+            "Copia",
+            "Kopia",
+            "DW",
+            "Копия",
+            "Másolat",
+            "Másolatot kap",
+            "Bilgi",
+            "Kópia",
+            "참조",
+            "抄送",
+            "副本",
+            "نسخة",
+            "עותק",
+        ],
+    ),
+    (
+        Field::Subject,
+        &[
+            "Subject",
+            "Betreff",
+            "Objet",
+            "Asunto",
+            "Oggetto",
+            "Onderwerp",
+            "Temat",
+            "Тема",
+            "Tárgy",
+            "Konu",
+            "Predmet",
+            "Subiect",
+            "Assunto",
+            "件名",
+            "제목",
+            "主题",
+            "主旨",
+            "الموضوع",
+            "נושא",
+        ],
+    ),
+];
+
+/// The marks of direction a right-to-left line may start with before its label.
+const DIRECTION_MARKS: [char; 3] = ['\u{200e}', '\u{200f}', '\u{61c}'];
+
+/// The field whose label `line` starts with, and where the label ends (in bytes, its colon
+/// included). Letters are compared without ASCII case (`CC:`, `Cc:`).
+pub fn label(line: &str) -> Option<(Field, usize)> {
+    let text = line.trim_start_matches(DIRECTION_MARKS);
+    for (field, names) in NAMES {
+        for name in *names {
+            let Some(rest) = text.get(..name.len()).filter(|head| head.eq_ignore_ascii_case(name)).and_then(|_| text.get(name.len()..)) else {
+                continue;
+            };
+            let spaced = rest.strip_prefix([' ', '\u{a0}', '\u{202f}']).unwrap_or(rest);
+            if let Some(after) = spaced.strip_prefix([':', '：']) {
+                return Some((*field, line.len() - after.len()));
+            }
+        }
+    }
+    None
+}
+
+/// Whether `line` starts with `field`'s label in any language.
+pub fn is(line: &str, field: Field) -> bool {
+    label(line).is_some_and(|(f, _)| f == field)
+}
+
+/// Where a reply's quoted message begins: a quoted line, Outlook's "Original Message" or its
+/// From header (in any language: `Von:`, `De :`…), or a "… wrote:" line.
+pub(crate) fn quote_starts(line: &str) -> bool {
+    let l = line.trim();
+    let lower = l.to_ascii_lowercase();
+    l.starts_with('>') || lower.starts_with("-----original message") || (is(l, Field::From) && l.contains('@')) || says_wrote(l)
+}
+
+/// A "… wrote:" line, which may head a quote, or be the writer's own ("Ana wrote: …").
+pub(crate) fn says_wrote(line: &str) -> bool {
+    let lower = line.trim().to_ascii_lowercase();
+    lower.ends_with("wrote:") && lower.len() < 200
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn labels_in_every_language_and_spacing() {
+        assert_eq!(label("From: Zoe <zoe@x.example>"), Some((Field::From, 5)));
+        assert_eq!(label("Von: Zoe"), Some((Field::From, 4)));
+        assert_eq!(label("Gesendet: Mi 14.10.2026 12:00"), Some((Field::Sent, 9)));
+        assert_eq!(label("De : Zoe"), Some((Field::From, 4)), "French, a space before the colon");
+        assert_eq!(label("Envoyé\u{a0}: mercredi"), Some((Field::Sent, "Envoyé\u{a0}:".len())));
+        assert_eq!(label("De la: Zoe"), Some((Field::From, 6)), "Romanian, not French's De");
+        assert_eq!(label("件名：Mix"), Some((Field::Subject, "件名：".len())), "a full-width colon");
+        assert_eq!(label("CC: a@x"), Some((Field::Cc, 3)));
+        assert_eq!(label("\u{200f}מאת: זואי"), Some((Field::From, "\u{200f}מאת:".len())), "after a direction mark");
+        assert_eq!(label("Data: x"), Some((Field::Date, 5)), "Italian's Da is a word of its own");
+        assert_eq!(label("An: x").map(|(f, _)| f), Some(Field::To));
+        assert_eq!(label("Asunto: x").map(|(f, _)| f), Some(Field::Subject), "not Italian's A");
+    }
+
+    #[test]
+    fn what_isnt_a_label() {
+        for line in ["", "From", "Fromage: x", "Dear Zoe:", "A note", "Sent", ":", "To", "von Zoe:", "\u{200f}", "日"] {
+            assert_eq!(label(line), None, "{line:?}");
+        }
+        assert!(is("Betreff: x", Field::Subject) && !is("Betreff: x", Field::From));
+    }
+
+    /// Mail is anyone's: every piece of every label, cut anywhere (in a letter too), is read
+    /// without a fault, and a label found ends where a line can be cut.
+    #[test]
+    fn any_piece_of_a_label_is_harmless() {
+        for (_, names) in NAMES {
+            for name in *names {
+                let line = format!("\u{200f}{name} : x");
+                for cut in 0..=line.len() {
+                    for piece in [line.get(..cut), line.get(cut..)].into_iter().flatten() {
+                        if let Some((_, end)) = label(piece) {
+                            assert!(piece.is_char_boundary(end) && end <= piece.len(), "{piece:?}");
+                        }
+                    }
+                }
+                assert!(label(&line).is_some(), "{line:?}");
+            }
+        }
+    }
+}

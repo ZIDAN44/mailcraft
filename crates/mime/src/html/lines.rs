@@ -7,7 +7,7 @@ impl Span {
     /// Whether `other` is formatted as this is: everything but the text the same (each field
     /// named, so that one added is compared too).
     fn same_format(&self, other: &Span) -> bool {
-        let Span { text: _, bold, italic, strike, code, link, image, heading, color, background, image_size, size, rise } = self;
+        let Span { text: _, bold, italic, strike, code, link, image, heading, color, background, image_size, size, font, rise } = self;
         *bold == other.bold
             && *italic == other.italic
             && *strike == other.strike
@@ -19,6 +19,7 @@ impl Span {
             && *background == other.background
             && *image_size == other.image_size
             && *size == other.size
+            && *font == other.font
             && *rise == other.rise
     }
 }
@@ -38,7 +39,7 @@ pub(super) fn line_spans(line: &html2text::render::TaggedLine<Vec<html2text::ren
                 A::Code | A::Preformat(_) => sp.code = true,
                 A::Link(l) => sp.link = Some(l.clone()),
                 A::Image(src) => sp.image = Some(src.clone()),
-                A::Colour(c) => sp.color = Some([c.r, c.g, c.b]),
+                A::Colour(c) => sp.color = Some([c.r, c.g, c.b]).filter(|c| *c != link_color::MARK),
                 A::BgColour(c) => sp.background = Some([c.r, c.g, c.b]),
                 _ => {}
             }
@@ -89,6 +90,26 @@ pub(super) fn heading_of(spans: &mut [Span]) {
             sp.heading = level;
         }
     }
+}
+
+/// Whether a line is a heading's empty line (`<br><br>` in an `<h3>`): nothing but the marks of
+/// a heading of `level`, the level of the line before it, as the converter writes them on each
+/// line of a heading, text or not. Its marks go, and it's an empty line; elsewhere `###` is what
+/// the message says. They showed where its empty lines were (#271).
+pub(super) fn heading_gap(spans: &mut [Span], level: u8) -> bool {
+    if level == 0 || spans.iter().any(|s| s.image.is_some()) {
+        return false;
+    }
+    let whole: String = spans.iter().map(|s| s.text.as_str()).collect();
+    // In a quote, after its `> `.
+    let marks = whole.trim().trim_start_matches(['>', ' ']);
+    if marks.len() != usize::from(level) || !marks.chars().all(|c| c == '#') {
+        return false;
+    }
+    for sp in spans.iter_mut() {
+        sp.text.retain(|c| c != '#');
+    }
+    true
 }
 
 /// A list's bullet (`* item`, indented when nested) as a real one.

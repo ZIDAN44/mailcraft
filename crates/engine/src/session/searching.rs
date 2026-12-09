@@ -9,6 +9,7 @@ use mailcraft_store::search::Reader;
 
 use super::*;
 
+mod agents;
 mod finish;
 mod folded;
 mod folder_text;
@@ -17,10 +18,12 @@ mod kept;
 mod look_up;
 mod matching;
 mod merge;
+mod person;
 mod publish;
 mod run;
 mod work;
 
+pub use person::{PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread};
 pub use run::{SearchProgress, SearchStats};
 pub use work::SearchWork;
 
@@ -381,16 +384,17 @@ impl Session {
         let mut query = Query::parse(q);
         // `category:Work` means the Work category's keyword (`$label2`).
         // `is:categorized` means one of the categories.
-        for c in &mut query.clauses {
-            if let mailcraft_model::search::Term::Keyword(k) = &mut c.term
+        // Inside groups and `OR`s too.
+        query.each_term_mut(|t| {
+            if let mailcraft_model::search::Term::Keyword(k) = t
                 && let Some(cat) = self.category(k)
             {
                 *k = cat.keyword.clone();
             }
-            if let mailcraft_model::search::Term::Categorized(ks) = &mut c.term {
+            if let mailcraft_model::search::Term::Categorized(ks) = t {
                 *ks = self.prefs.categories.iter().map(|c| c.keyword.clone()).collect();
             }
-        }
+        });
         // `received:2024` is the year where the user is.
         query.resolve(&self.clock);
         query
@@ -417,6 +421,7 @@ impl Session {
             && ss.pending > 0
         {
             self.jobs.push(Job::StopSearch);
+            self.archive_search_cut();
         }
     }
 
@@ -469,11 +474,17 @@ impl Session {
         if keys.is_empty() {
             return Vec::new();
         }
-        let mut query = self.query_of(q);
-        query.clauses.retain(|c| c.negated || !asks_field_words(&c.term));
+        // As each kind of server was asked it: an Exchange account's lists are checked here.
+        let full = self.query_of(q);
+        let trusting = |lists: bool| {
+            let mut query = full.clone();
+            query.clauses.retain(|c| c.negated || !asks_field_words(&c.term, lists));
+            query
+        };
+        let (asked_lists, not_asked) = (trusting(true), trusting(false));
         let awaiting = match awaited {
             Some(a) => a.clone(),
-            None if query.clauses.iter().any(|c| asks_awaiting(&c.term)) => self.awaiting_replies(),
+            None if not_asked.clauses.iter().any(|c| asks_awaiting(&c.term)) => self.awaiting_replies(),
             None => HashSet::new(),
         };
         // Each folder's list looked through once for all its hits.
@@ -483,8 +494,10 @@ impl Session {
         }
         let mut out = Vec::new();
         for ((a, f), uids) in by_folder {
+            let exchange = self.account(&a).is_some_and(|x| x.config.ews.is_some() || x.config.graph.is_some());
+            let query = if exchange { &not_asked } else { &asked_lists };
             for m in self.folder_state(&a, &f).messages.iter().filter(|m| uids.contains(&m.key.uid)) {
-                let st = SummaryText::for_query(m, &query);
+                let st = SummaryText::for_query(m, query);
                 let doc = Doc { summary: m, summary_text: &st, awaiting: awaiting.contains(&m.key), files: None, text: &matching::Unindexed };
                 if query.eval(&doc) != Tri::No {
                     out.push(Summary::clone(m));
@@ -673,13 +686,26 @@ impl Session {
     }
 }
 
-/// Whether a search term looks for words in the senders, recipients or subject (alone or among
-/// others): what a server matches its own way (IMAP's FROM finds `ana` in "Joana").
-fn asks_field_words(t: &mailcraft_model::search::Term) -> bool {
+/// Whether a search term looks for words in the senders, recipients or subject, and a server
+/// was surely asked it: what a server matches its own way (IMAP's FROM finds `ana` in "Joana").
+/// `lists`: the server is asked a list or an `OR` of them when each is one word or a phrase
+/// (IMAP's OR, JMAP's), not Exchange, which never is; a group is never asked.
+fn asks_field_words(t: &mailcraft_model::search::Term, lists: bool) -> bool {
     use mailcraft_model::search::{Field, Term};
+    let field = |f: &Field| matches!(f, Field::From | Field::To | Field::Subject);
     match t {
-        Term::Words(f, _) | Term::Phrase(f, _) => matches!(f, Field::From | Field::To | Field::Subject),
-        Term::AnyOf(any) => !any.is_empty() && any.iter().all(asks_field_words),
+        Term::Words(f, _) | Term::Phrase(f, _) => field(f),
+        // As `net::sync::imap_criteria` asks one: each a word or a phrase, sixteen at most.
+        Term::AnyOf(any) => {
+            lists
+                && !any.is_empty()
+                && any.len() <= 16
+                && any.iter().all(|t| match t {
+                    Term::Words(f, w) => w.len() == 1 && field(f),
+                    Term::Phrase(f, p) => !p.is_empty() && field(f),
+                    _ => false,
+                })
+        }
         _ => false,
     }
 }
@@ -690,6 +716,7 @@ fn asks_awaiting(t: &mailcraft_model::search::Term) -> bool {
     match t {
         Term::Awaiting => true,
         Term::AnyOf(any) => any.iter().any(asks_awaiting),
+        Term::All(all) => all.iter().any(|c| asks_awaiting(&c.term)),
         _ => false,
     }
 }

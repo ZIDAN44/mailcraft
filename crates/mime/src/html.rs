@@ -6,9 +6,10 @@ use std::collections::{HashMap, VecDeque};
 mod body;
 mod deep;
 mod entities;
-mod fonts;
+pub(crate) mod fonts;
 mod footers;
 mod lines;
+pub(crate) mod link_color;
 pub(crate) mod marks;
 mod outlook;
 mod page;
@@ -21,7 +22,7 @@ pub(crate) use body::{html_bodies, shown_text};
 pub(crate) use entities::{Refs, decode_refs, escaped};
 pub use entities::{decode_xml_refs, xml_ref_char};
 pub(crate) use footers::footers_last;
-use lines::{bullet, heading_of, line_spans, table_rules};
+use lines::{bullet, heading_gap, heading_of, line_spans, table_rules};
 use mailcraft_model::work;
 #[doc(hidden)]
 pub use outlook::as_outlook_reads;
@@ -30,7 +31,7 @@ use page::no_page_background;
 pub(crate) use plain::{html_whole, plain_body, readable_headers};
 pub use quote::*;
 use scripts::scripts_split;
-pub(crate) use scripts::{SIZE_END, mark_scripts, plain_scripts, size_mark};
+pub(crate) use scripts::{SIZE_END, TYPEFACE_END, mark_scripts, plain_scripts, size_mark, typeface_mark};
 pub use signature::*;
 pub(crate) use tags::{Attribute, attribute, attributes, tag_end, void};
 
@@ -320,31 +321,48 @@ pub fn local_pictures(html: &str, mut read: impl FnMut(&str) -> Option<(String, 
 /// out is plain data. Never panics; empty when conversion fails.
 pub fn html_to_rich(html: &str) -> RichText {
     // A size is marked before ([`crate::layout::sized_html`]): none the HTML writes itself.
-    html_to_rich_within(&marks::without(html, marks::is_size), HTML_MAX, false)
+    html_to_rich_within(&marks::without(html, marks::is_size), HTML_MAX, false, &[])
+}
+
+/// A message MailCraft wrote (a draft opened again) as rich text, each run in the size and
+/// typeface it was written in (issue #323: [`html_to_rich`] reads neither, and the draft came
+/// back in MailCraft's own font).
+pub fn written_rich(html: &str) -> RichText {
+    match crate::layout::sized_html(html) {
+        Some((sized, faces)) => html_to_rich_within(&sized, HTML_MAX, false, &faces),
+        None => html_to_rich(html),
+    }
 }
 
 /// [`html_to_rich`], up to `max` characters of `html` (more for what MailCraft wrote from a
 /// message cut at the cap, [`crate::WRITTEN_MAX`]), what's marked hidden from Outlook left out
-/// when `hidden` ([`marked_hidden`]).
-pub(crate) fn html_to_rich_within(html: &str, max: usize, hidden: bool) -> RichText {
+/// when `hidden` ([`marked_hidden`]); `faces`, the typefaces its marks are of ([`typeface_mark`]).
+pub(crate) fn html_to_rich_within(html: &str, max: usize, hidden: bool, faces: &[String]) -> RichText {
     let html = flat_if_too_deep(crate::capped(html, max));
     let html = html.as_ref();
     // Wide enough that paragraphs stay one line each (the UI wraps them to the pane).
     let marked = close_css_rules(&mark_pictures(&mark_scripts(&mark_headings(&no_page_background(&footers_last(html))))));
     // The message's own CSS is read for colours and hidden parts (`display: none`), nothing else.
-    let result =
-        std::panic::catch_unwind(|| with_hidden(|| html2text::config::rich().use_doc_css(), hidden).lines_from_read(marked.as_bytes(), 2000));
+    // The rule is MailCraft's own and is read; were it not, links would have their text's colour.
+    let rich = || html2text::config::rich().add_agent_css(link_color::RULE).unwrap_or_else(|_| html2text::config::rich()).use_doc_css();
+    let result = std::panic::catch_unwind(|| with_hidden(rich, hidden).lines_from_read(marked.as_bytes(), 2000));
     let Ok(Ok(lines)) = result else { return Vec::new() };
     let mut out: RichText = Vec::new();
     let mut blank = 0;
     let mut size = 0u16;
+    let mut face: Option<String> = None;
+    // The heading the line before is a line of (0: none).
+    let mut heading = 0u8;
     for line in lines.into_iter().take(RICH_MAX_LINES) {
         let mut spans = line_spans(&line);
-        heading_of(&mut spans);
+        if !heading_gap(&mut spans, heading) {
+            heading_of(&mut spans);
+            heading = spans.iter().map(|s| s.heading).max().unwrap_or(0);
+        }
         for sp in &mut spans {
             sp.text = sp.text.replace([HEADING_MARK, PICTURE_MARK], "");
         }
-        let mut spans = scripts_split(spans, &mut size);
+        let mut spans = scripts_split(spans, &mut size, &mut face, faces);
         bullet(&mut spans);
         table_rules(&mut spans);
         spans.retain(|s| !s.text.is_empty() || s.image.is_some());

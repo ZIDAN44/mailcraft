@@ -26,6 +26,16 @@ pub trait Credentials: Send + Sync {
         Err("there's no keychain to keep it in".into())
     }
     fn delete_secret(&self, _account: &AccountConfig, _what: &str) {}
+    /// Whether the account's sign-in (its password, or a browser sign-in's token) is kept past
+    /// this run (`on`) or held in memory only, any copy kept forgotten: a portable copy's choice
+    /// (issue #260), made before the password it's for is given. A store with no choice to make
+    /// (the keychain keeps every one, memory none) takes no notice.
+    fn remember(&self, _account: &AccountConfig, _on: bool) {}
+    /// Whether the account's sign-in is kept past this run, for a store where that's chosen;
+    /// `None` for one without the choice.
+    fn remembered(&self, _account: &AccountConfig) -> Option<bool> {
+        None
+    }
 }
 
 /// Passwords held in memory only (tests, the CLI, and when no keychain is available).
@@ -83,6 +93,8 @@ impl super::Sink {
     /// saved in the keychain, and why.
     pub(super) fn not_kept(&self, account: &str, what: &str, error: &str) {
         let message = format!("{what} could not be saved in the keychain: {error}");
+        // In the log too: a notice alone was gone by the time the next start asked again (#260).
+        log::warn!("{account}: {message}");
         self.emit(mailcraft_model::job::Event::Notice { account: account.to_string(), message });
     }
 }
@@ -104,7 +116,14 @@ impl super::Worker {
                 p
             }
             None => match creds.get(&self.acc) {
-                Some(p) => p,
+                Some(p) => {
+                    // Found where a portable copy keeps it when asked: said, so that asked again
+                    // (the server turning it down) the box to keep it starts ticked.
+                    if creds.remembered(&self.acc) == Some(true) {
+                        self.sink.emit(mailcraft_model::job::Event::Remembered { account: self.acc.id.clone() });
+                    }
+                    p
+                }
                 None => {
                     self.no_password.store(true, std::sync::atomic::Ordering::Relaxed);
                     self.status(mailcraft_model::job::SyncStatus::NeedsPassword { error: String::new() });

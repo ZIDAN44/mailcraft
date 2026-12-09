@@ -405,6 +405,10 @@ mod tests {
     fn punycode_reads_as_its_letters() {
         assert_eq!(punycode_decode("bcher-kva").as_deref(), Some("bücher"));
         assert_eq!(punycode_decode("pple-43d").as_deref(), Some("аpple"));
+        // Every letter another alphabet's: each one's place hangs on those before it.
+        assert_eq!(punycode_decode("80ak6aa92e").as_deref(), Some("аррӏе"));
+        // RFC 3492's own sample (7.1, B): letters far from each other.
+        assert_eq!(punycode_decode("ihqwcrb4cv8a8dqg056pqjye").as_deref(), Some("他们为什么不说中文"));
         assert_eq!(skeleton("xn--bcher-kva.example"), "bucher.example");
         for junk in ["", "-", "99999999999", "a-b-c-!", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"] {
             let _ = punycode_decode(junk);

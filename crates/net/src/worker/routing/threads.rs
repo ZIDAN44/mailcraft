@@ -215,6 +215,61 @@ impl Pool {
         }
     }
 
+    /// Archive old mail to a data file on a thread of its own.
+    pub(super) fn archive_pst(
+        &mut self,
+        account: String,
+        path: String,
+        pick: crate::pst_export::Pick,
+        follow_up: mailcraft_model::organize::FollowUpDays,
+    ) {
+        // With the changes made just before it.
+        self.edits.flush();
+        let (sink, store) = (self.sink.clone(), self.store.clone());
+        let failed = |account: String, path: String, error: String| Event::Archived {
+            account,
+            path,
+            messages: 0,
+            archived: Vec::new(),
+            skipped: 0,
+            folders_skipped: 0,
+            done: true,
+            error: Some(error),
+        };
+        let (id, file) = (account.clone(), path.clone());
+        let spawned = spawn("mail-archive", move || {
+            let mut progress = |messages| {
+                sink.emit(Event::Archived {
+                    account: account.clone(),
+                    path: path.clone(),
+                    messages,
+                    archived: Vec::new(),
+                    skipped: 0,
+                    folders_skipped: 0,
+                    done: false,
+                    error: None,
+                })
+            };
+            let event = match crate::pst_export::archive(&store, &account, "Archive", std::path::Path::new(&path), &pick, &follow_up, &mut progress) {
+                Ok(done) => Event::Archived {
+                    account,
+                    path,
+                    messages: done.messages,
+                    archived: done.archived,
+                    skipped: done.skipped,
+                    folders_skipped: done.folders_skipped,
+                    done: true,
+                    error: None,
+                },
+                Err(e) => failed(account, path, e),
+            };
+            sink.emit(event);
+        });
+        if let Err(e) = spawned {
+            self.sink.emit(failed(id, file, format!("archive: {e}")));
+        }
+    }
+
     /// The releases MailCraft could update to, read on a thread of its own.
     pub(super) fn check_updates(&self) {
         let sink = self.sink.clone();
@@ -232,10 +287,10 @@ impl Pool {
 
     /// The servers for an address being set up (autoconfiguration), looked for on a thread of
     /// its own.
-    pub(super) fn discover(&self, email: String) {
+    pub(super) fn discover(&self, email: String, rules: mailcraft_model::DiscoverRules) {
         let (sink, asked) = (self.sink.clone(), email.clone());
         let spawned = spawn("mail-discover", move || {
-            let found = crate::autoconfig::discover(&email);
+            let found = crate::autoconfig::discover_by(&email, &rules);
             let (config, source) = match found {
                 Some(f) => (Some(Box::new(f.config)), f.source),
                 None => (None, String::new()),
@@ -246,6 +301,28 @@ impl Pool {
             // Nothing found: the user fills the servers in.
             log::warn!("autoconfiguration: {e}");
             self.sink.emit(Event::Discovered { email: asked, config: None, source: String::new() });
+        }
+    }
+
+    /// The servers an account's mail service gives where its certificate is for them (issue
+    /// #402), looked for on a thread of its own: the account's may be busy failing to connect.
+    pub(super) fn find_provider_servers(
+        &self,
+        account: String,
+        email: String,
+        host: String,
+        names: Vec<String>,
+        rules: mailcraft_model::DiscoverRules,
+    ) {
+        let (sink, asked) = (self.sink.clone(), (account.clone(), host.clone()));
+        let spawned = spawn("mail-provider", move || {
+            let found = crate::autoconfig::provider_servers(&email, &names, &rules);
+            sink.emit(Event::ProviderServers { account, host, imap: found.imap, pop: found.pop, smtp: found.smtp });
+        });
+        if let Err(e) = spawned {
+            log::warn!("the mail service's servers: {e}");
+            let (account, host) = asked;
+            self.sink.emit(Event::ProviderServers { account, host, imap: None, pop: None, smtp: None });
         }
     }
 }

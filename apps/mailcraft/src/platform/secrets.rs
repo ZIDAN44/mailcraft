@@ -133,19 +133,40 @@ pub fn store(service: &str, user: &str, secret: &str) -> Result<(), String> {
     }
 }
 
-/// The secret kept under `user`.
+/// The secret kept under `user`. One the keychain wouldn't give (not one that isn't there) is
+/// logged: a portable copy that remembered a password and asked for it again said nothing of why
+/// (issue #260).
 pub fn load(service: &str, user: &str) -> Option<String> {
     let _turn = one_at_a_time();
     #[cfg(windows)]
     {
-        let first = keyring::Entry::new(service, user).ok()?.get_secret().ok()?;
+        let first = read(service, user)?;
         let Some((n, _)) = header(&first) else { return legacy(&first) };
-        let rest: Option<Vec<Vec<u8>>> = (2..=n).map(|i| keyring::Entry::new(service, &part_name(user, i)).ok()?.get_secret().ok()).collect();
+        let rest: Option<Vec<Vec<u8>>> = (2..=n).map(|i| read(service, &part_name(user, i))).collect();
         join(&first, &rest?)
     }
     #[cfg(not(windows))]
     {
-        keyring::Entry::new(service, user).ok()?.get_password().ok()
+        logged(service, keyring::Entry::new(service, user).and_then(|e| e.get_password()))
+    }
+}
+
+/// One entry's bytes.
+#[cfg(windows)]
+fn read(service: &str, user: &str) -> Option<Vec<u8>> {
+    logged(service, keyring::Entry::new(service, user).and_then(|e| e.get_secret()))
+}
+
+/// What the keychain gave, its refusal logged (by the service alone: the entry names the
+/// account's address).
+fn logged<T>(service: &str, got: keyring::Result<T>) -> Option<T> {
+    match got {
+        Ok(v) => Some(v),
+        Err(keyring::Error::NoEntry) => None,
+        Err(e) => {
+            log::warn!("keychain ({service}): a password couldn't be read: {e}");
+            None
+        }
     }
 }
 
@@ -173,10 +194,29 @@ fn parts_kept(service: &str, user: &str) -> usize {
 use mailcraft_engine::model::AccountConfig;
 use mailcraft_net::worker::Credentials;
 
-/// Passwords in the system keychain (Windows Credential Manager, macOS Keychain, Secret Service).
-pub struct Keychain;
+mod remembered;
+pub use remembered::Remembering;
+
+/// Passwords in the system keychain (Windows Credential Manager, macOS Keychain, Secret Service),
+/// under a service of their own.
+pub struct Keychain {
+    service: &'static str,
+}
+
+impl Keychain {
+    /// An installed copy's.
+    pub const INSTALLED: Keychain = Keychain { service: SERVICE };
+    /// What a portable copy keeps on the computer it runs on when asked (issue #260): apart from
+    /// an installed copy's, whose accounts are numbered the same way (`a1`, `a2`...), so neither
+    /// overwrites nor removes the other's.
+    pub const PORTABLE: Keychain = Keychain { service: PORTABLE_SERVICE };
+}
 
 pub const SERVICE: &str = "MailCraft";
+
+/// The service a portable copy's entries are kept under (Windows names an entry
+/// `<account>|<user>|<server>.MailCraft (portable)`).
+pub const PORTABLE_SERVICE: &str = "MailCraft (portable)";
 
 /// The keychain entry an account's password or sign-in is kept under.
 fn entry(a: &AccountConfig) -> String {
@@ -192,31 +232,31 @@ fn smtp_entry(a: &AccountConfig) -> String {
 // Credential Manager entry holds (issue #5).
 impl Credentials for Keychain {
     fn get(&self, account: &AccountConfig) -> Option<String> {
-        load(SERVICE, &entry(account))
+        load(self.service, &entry(account))
     }
     fn set(&self, account: &AccountConfig, password: &str) -> Result<(), String> {
-        store(SERVICE, &entry(account), password)
+        store(self.service, &entry(account), password)
     }
     fn delete(&self, account: &AccountConfig) {
-        remove(SERVICE, &entry(account));
+        remove(self.service, &entry(account));
     }
     fn get_smtp(&self, account: &AccountConfig) -> Option<String> {
-        load(SERVICE, &smtp_entry(account))
+        load(self.service, &smtp_entry(account))
     }
     fn set_smtp(&self, account: &AccountConfig, password: &str) -> Result<(), String> {
-        store(SERVICE, &smtp_entry(account), password)
+        store(self.service, &smtp_entry(account), password)
     }
     fn delete_smtp(&self, account: &AccountConfig) {
-        remove(SERVICE, &smtp_entry(account));
+        remove(self.service, &smtp_entry(account));
     }
     fn get_secret(&self, account: &AccountConfig, what: &str) -> Option<String> {
-        load(SERVICE, &format!("{}|{what}", account.id))
+        load(self.service, &format!("{}|{what}", account.id))
     }
     fn set_secret(&self, account: &AccountConfig, what: &str, secret: &str) -> Result<(), String> {
-        store(SERVICE, &format!("{}|{what}", account.id), secret)
+        store(self.service, &format!("{}|{what}", account.id), secret)
     }
     fn delete_secret(&self, account: &AccountConfig, what: &str) {
-        remove(SERVICE, &format!("{}|{what}", account.id));
+        remove(self.service, &format!("{}|{what}", account.id));
     }
 }
 
@@ -275,10 +315,10 @@ mod tests {
     /// and a process id no longer running). 226 of them once filled Credential Manager until
     /// Windows refused any more (error 8), and every run after failed.
     #[cfg(windows)]
-    fn remove_stopped_runs_entries() {
+    pub(in crate::platform::secrets) fn remove_stopped_runs_entries() {
         use std::process::Command;
         let Ok(list) = Command::new("cmdkey").arg("/list").output() else { return };
-        let suffix = format!(".{SERVICE}");
+        let ours = |target: &str| [SERVICE, PORTABLE_SERVICE].iter().any(|s| target.ends_with(&format!(".{s}")));
         for line in String::from_utf8_lossy(&list.stdout).lines() {
             let Some((_, target)) = line.split_once("target=") else { continue };
             let target = target.trim();
@@ -289,7 +329,7 @@ mod tests {
                 .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
                 .output()
                 .is_ok_and(|o| o.status.success() && !String::from_utf8_lossy(&o.stdout).contains(&format!("\"{pid}\"")));
-            if target.ends_with(&suffix) && stopped {
+            if ours(target) && stopped {
                 let _ = Command::new("cmdkey").arg(format!("/delete:{target}")).output();
             }
         }
@@ -305,7 +345,7 @@ mod tests {
         let token: String = (0..2000).map(|i| char::from(b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_."[i * 7 % 65])).collect();
         let mut a = AccountConfig::guess("keychain-test@contoso.example");
         a.id = format!("test-{}", std::process::id());
-        let k = Keychain;
+        let k = Keychain::INSTALLED;
         let _cleanup = Cleanup(|| k.delete(&a));
         let kept = k.set(&a, &token);
         let back = k.get(&a);

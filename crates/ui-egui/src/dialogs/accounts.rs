@@ -3,15 +3,18 @@
 //! dialogs share.
 
 use super::*;
+use crate::menus::Choices as _;
 
 mod adding;
 pub(super) mod addresses;
+mod checking;
 pub(super) mod dav;
 mod editing;
 mod forms;
 pub(super) mod trust;
 
 use adding::add_account;
+pub use checking::{Check, Field, Said};
 use editing::edit_account;
 pub use forms::*;
 
@@ -19,8 +22,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
     match d {
         Dialog::AddAccount(f) if f.calendar_only => super::dav::add_calendar_only(ui, f, t, acts),
         Dialog::AddAccount(f) => add_account(ui, f, s, t, acts),
-        Dialog::Password { account, email, user, password } => {
-            ui.set_width(380.0);
+        Dialog::Password { account, email, user, password, remember } => {
+            ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, "Sign in again");
             // An account that signs in with a user name of its own says so: asked for "the
             // password for" its address, it read as signing in with the address (issue #88).
@@ -30,23 +33,42 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 tf!("Enter the password for {email}, which signs in as {user}.", email = email, user = user)
             };
             ui.add(egui::Label::new(RichText::new(about).color(t.dim)).wrap());
+            if let Some(a) = s.account(account).filter(|a| mailcraft_engine::model::google_mail(&a.config.email, &a.config.imap.host)) {
+                let refused = matches!(&a.status, mailcraft_engine::model::SyncStatus::NeedsPassword { error } if error == mailcraft_engine::model::GOOGLE_APP_PASSWORD_NEEDED);
+                google_app_password(ui, t, acts, refused);
+            }
             ui.add_space(8.0);
-            let r = ui.add(egui::TextEdit::singleline(password).password(true).desired_width(f32::INFINITY));
+            label_over(ui, t, "Password");
+            let r = widgets::password_field(ui, password, "");
             // Before the focus request below, which would hide the Enter that ended input.
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             // The one thing to type: ready for it.
             if ui.memory(|m| m.focused().is_none()) {
                 r.request_focus();
             }
+            // A portable copy holds it in memory unless asked to keep it here (issue #260).
+            if s.portable {
+                ui.add_space(6.0);
+                widgets::checkbox_wrapped(ui, remember, tl!("Remember on this computer"));
+                if *remember {
+                    let about =
+                        tl!("Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.");
+                    ui.add(egui::Label::new(RichText::new(about).color(t.faint).small()).wrap());
+                }
+            }
             let (ok, cancel) = buttons(ui, t, "Sign in", !password.is_empty());
             if (ok || enter) && !password.is_empty() {
-                acts.push(Action::Run("account.setPassword", json!({"account": account, "password": password})));
+                let mut v = json!({"account": account, "password": password});
+                if s.portable {
+                    v["remember"] = json!(*remember);
+                }
+                acts.push(Action::Run("account.setPassword", v));
                 return false;
             }
             !cancel
         }
         Dialog::RemoveAccount { account, email } => {
-            ui.set_width(380.0);
+            ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, "Remove account?");
             // As Outlook removes one: its data file stays, to open again from Open & Export.
             let file = s.store.as_ref().and_then(|st| st.data_file(account)).filter(|f| f.exists());
@@ -67,32 +89,32 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 None => tf!("{email} will be removed from MailCraft. Nothing is deleted on the server.", email = email),
             };
             ui.add(egui::Label::new(RichText::new(text).color(t.dim)).wrap());
-            let (ok, cancel) = buttons(ui, t, "Remove", true);
+            let (ok, cancel) = danger_buttons(ui, t, "Remove", true);
             if ok {
                 acts.push(Action::Run("account.remove", json!({"account": account})));
                 return false;
             }
             !cancel
         }
-        Dialog::MailboxClosed { account, email, error } => {
-            ui.set_width(440.0);
-            title(ui, t, "The mailbox won't open");
+        Dialog::MailboxClosed { account, email, error, sending } => {
+            ui.set_width(crate::sizes::DIALOG_M);
+            title(ui, t, if *sending { "Mail can't be sent" } else { "The mailbox won't open" });
             ui.label(RichText::new(email.as_str()).strong());
             ui.add_space(4.0);
             ui.add(egui::Label::new(RichText::new(tl!(error.as_str())).color(t.dim)).wrap());
             ui.add_space(8.0);
-            ui.add(
-                egui::Label::new(
-                    RichText::new(tl!(
-                        "Microsoft Graph reaches the mailbox without IMAP, and brings its calendar and contacts too. The account starts again through it: its mail comes down from the server."
-                    ))
-                    .color(t.faint)
-                    .small(),
+            let graph = if *sending {
+                tl!(
+                    "Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it."
                 )
-                .wrap(),
-            );
+            } else {
+                tl!(
+                    "Microsoft Graph reaches the mailbox without IMAP, and brings its calendar and contacts too. The account starts again through it: its mail comes down from the server."
+                )
+            };
+            ui.add(egui::Label::new(RichText::new(graph).color(t.faint).small()).wrap());
             ui.add_space(4.0);
-            if ui.link(RichText::new(tl!("Turned IMAP on, or picked another account in the browser? Sign in again")).small()).clicked() {
+            if !*sending && ui.link(RichText::new(tl!("Turned IMAP on, or picked another account in the browser? Sign in again")).small()).clicked() {
                 acts.push(Action::Run("account.signIn", json!({"account": account})));
                 return false;
             }
@@ -103,9 +125,25 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
+        Dialog::GraphCalendar { account, email } => {
+            ui.set_width(crate::sizes::DIALOG_M);
+            title(ui, t, "Calendars and contacts");
+            ui.label(RichText::new(email.as_str()).strong());
+            ui.add_space(4.0);
+            let graph = tl!(
+                "Microsoft Graph reaches the mailbox without IMAP, and brings its calendar and contacts too. The account starts again through it: its mail comes down from the server."
+            );
+            ui.add(egui::Label::new(RichText::new(graph).color(t.dim)).wrap());
+            let (ok, cancel) = buttons(ui, t, "Use Microsoft Graph", true);
+            if ok {
+                acts.push(Action::Run("account.useGraph", json!({"account": account})));
+                return false;
+            }
+            !cancel
+        }
         Dialog::EditAccount(f) => edit_account(ui, f, s, t, acts),
         Dialog::AddSharedMailbox { account, address, error } => {
-            ui.set_width(420.0);
+            ui.set_width(crate::sizes::DIALOG_M);
             title(ui, t, "Add a shared mailbox");
             ui.add(
                 egui::Label::new(
@@ -115,7 +153,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 .wrap(),
             );
             ui.add_space(8.0);
-            let r = ui.add(egui::TextEdit::singleline(address).hint_text("sales@example.com").desired_width(f32::INFINITY));
+            let r = ui.add(crate::widgets::line_edit(address).hint_text("sales@example.com").desired_width(f32::INFINITY));
             // Before the focus request below, which would hide the Enter that ended input.
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if ui.memory(|m| m.focused().is_none()) {
@@ -123,7 +161,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             if let Some(e) = error {
                 ui.add_space(4.0);
-                ui.label(RichText::new(e.as_str()).color(t.danger).small());
+                field_error(ui, t, e);
             }
             let ready = address.contains('@');
             let (ok, cancel) = buttons(ui, t, "Add", ready);
@@ -139,7 +177,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
 
 /// A field's name, small and strong above it.
 fn field_label(ui: &mut Ui, s: &str) {
-    ui.label(RichText::new(tl!(s)).strong().small());
+    let t = Tokens::of(ui);
+    label_over(ui, &t, s);
 }
 
 /// A part of a dialog that opens and closes (`open`), its name after a chevron; closed, `note`
@@ -158,7 +197,7 @@ fn disclosure(ui: &mut Ui, t: &Tokens, open: &mut bool, label: &str, note: Optio
     let m = crate::bidi::Mirror::new(rect);
     let icon = m.rect(egui::Rect::from_center_size(egui::pos2(rect.left() + 10.0, rect.center().y), vec2(14.0, 14.0)));
     crate::icons::paint(ui.painter(), icon, if *open { Icon::ChevronDown } else { m.closed() }, t.dim);
-    let name = widgets::one_line(ui, label, theme::bold(13.0), t.text, rect.width() - 28.0);
+    let name = widgets::one_line(ui, label, theme::semibold(crate::sizes::BODY), t.text, rect.width() - 28.0);
     let at = m.rect(egui::Rect::from_min_size(egui::pos2(rect.left() + 22.0, rect.center().y - name.size().y / 2.0), name.size()));
     ui.painter().galley(at.min, name, t.text);
     // Lined up with the name, the chevron's room left before it.
@@ -207,19 +246,29 @@ impl Server {
 
 /// A server's name, then its host, port and security on one row, in a dialog `w` wide (`id`
 /// sets its security box apart from the other dialog's). True when the host or port is edited.
-fn server_row(ui: &mut Ui, w: f32, server: Server, id: &str, host: &mut String, port: &mut String, security: &mut Security) -> bool {
+/// `plain`: no encryption may be chosen (not when the organisation requires it, issue #245).
+#[allow(clippy::too_many_arguments)]
+fn server_row(ui: &mut Ui, w: f32, server: Server, id: &str, host: &mut String, port: &mut String, security: &mut Security, plain: bool) -> bool {
     let (name, host_hint, port_hint, security_id) = server.says();
-    // Fixed sizes: text boxes inside a Grid can't grow past last frame's column width.
-    let host_w = (w - 196.0).max(140.0);
+    // The host takes what the port and the security leave: the row ends where the fields above
+    // it do (it ended 22 to 64 points short).
+    let gap = ui.spacing().item_spacing.x;
+    let host_w = (w - PORT_W - SECURITY_W - 2.0 * gap).max(140.0);
     field_label(ui, name);
     let mut edited = false;
     ui.horizontal(|ui| {
-        edited |= ui.add_sized([host_w, 26.0], egui::TextEdit::singleline(host).hint_text(host_hint)).changed();
-        edited |= ui.add_sized([56.0, 26.0], egui::TextEdit::singleline(port).hint_text(port_hint).align(egui::Align2::CENTER_TOP)).changed();
-        security_combo(ui, &format!("{id}{security_id}"), security);
+        edited |= ui.add_sized([host_w, crate::sizes::CONTROL_H], crate::widgets::line_edit(host).hint_text(host_hint)).changed();
+        edited |= ui
+            .add_sized([PORT_W, crate::sizes::CONTROL_H], crate::widgets::line_edit(port).hint_text(port_hint).align(egui::Align2::CENTER_CENTER))
+            .changed();
+        security_combo(ui, &format!("{id}{security_id}"), security, plain);
     });
     edited
 }
+
+/// A server row's port, and its security's drop-down.
+const PORT_W: f32 = 64.0;
+const SECURITY_W: f32 = 128.0;
 
 /// Said under servers that don't encrypt: the password would cross the network readable.
 fn clear_text_warning(ui: &mut Ui, t: &Tokens, incoming: Security, outgoing: Security) {
@@ -232,8 +281,8 @@ fn clear_text_warning(ui: &mut Ui, t: &Tokens, incoming: Security, outgoing: Sec
 /// the clients it knows. Said in place when it can't be used.
 pub(super) fn user_agent_field(ui: &mut Ui, t: &Tokens, w: f32, agent: &mut String) {
     ui.add_space(4.0);
-    ui.label(RichText::new(tl!("User-Agent (optional)")).strong().small());
-    ui.add_sized([w, 26.0], egui::TextEdit::singleline(agent).hint_text(tl!("Left empty: MailCraft's own")).char_limit(300));
+    field_label(ui, "User-Agent (optional)");
+    ui.add_sized([w, crate::sizes::CONTROL_H], crate::widgets::line_edit(agent).hint_text(tl!("Left empty: MailCraft's own")).char_limit(300));
     let note = if !agent.trim().is_empty() && mailcraft_engine::model::user_agent(agent).is_none() {
         RichText::new(tl!("Only letters, digits, spaces and punctuation, up to 256 characters.")).color(t.danger)
     } else {
@@ -242,10 +291,20 @@ pub(super) fn user_agent_field(ui: &mut Ui, t: &Tokens, w: f32, agent: &mut Stri
     ui.add(egui::Label::new(note.small()).wrap());
 }
 
+/// The folder an IMAP server keeps the others in (issue #353, Outlook's Root folder path): for a
+/// server whose folders show inside the Inbox when not every one is in it.
+pub(super) fn root_folder_field(ui: &mut Ui, t: &Tokens, w: f32, root: &mut String) {
+    ui.add_space(4.0);
+    field_label(ui, "Root folder path (optional)");
+    ui.add_sized([w, crate::sizes::CONTROL_H], crate::widgets::line_edit(root).hint_text(tl!("Left empty: found by itself")).char_limit(200));
+    let note = tl!("Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.");
+    ui.add(egui::Label::new(RichText::new(note).color(t.faint).small()).wrap());
+}
+
 /// Online only (issue #4), as an account is added or changed: none of its mail on this computer.
 pub(super) fn online_only(ui: &mut Ui, t: &Tokens, on: &mut bool) {
     ui.add_space(6.0);
-    ui.checkbox(on, tl!("Online only: keep none of this account's mail on this computer"));
+    widgets::checkbox_wrapped(ui, on, tl!("Online only: keep none of this account's mail on this computer"));
     if *on {
         ui.add(egui::Label::new(RichText::new(online_only_about()).color(t.faint).small()).wrap());
     }
@@ -258,19 +317,42 @@ pub(crate) fn online_only_about() -> &'static str {
     )
 }
 
-pub(super) fn security_combo(ui: &mut Ui, id: &str, v: &mut Security) {
-    egui::ComboBox::from_id_salt(id)
+pub(super) fn security_combo(ui: &mut Ui, id: &str, v: &mut Security, plain: bool) {
+    // Its own width (the whole of it, arrow and all): the room it takes in a server's row is
+    // counted (`SECURITY_W`).
+    let r = egui::ComboBox::from_id_salt(id)
+        .width(SECURITY_W)
         .selected_text(match v {
             Security::Tls => "SSL/TLS",
             Security::StartTls => "STARTTLS",
             Security::None => tl!("None (unsafe)"),
         })
-        .show_ui(ui, |ui| {
+        .show_choices(ui, |ui| {
             ui.selectable_value(v, Security::Tls, "SSL/TLS");
             ui.selectable_value(v, Security::StartTls, "STARTTLS");
-            ui.selectable_value(v, Security::None, tl!("None (unsafe)"));
+            if plain {
+                ui.selectable_value(v, Security::None, tl!("None (unsafe)"));
+            }
         })
         .response
         // Nothing beside it says what it is: the server row's name sits above the host.
         .accessible_name(tl!("Security"));
+    let choices: &[Security] = if plain { &[Security::Tls, Security::StartTls, Security::None] } else { &[Security::Tls, Security::StartTls] };
+    crate::drop_down::keys(ui, &r, v, choices);
+}
+
+/// Google takes an app password from mail apps while 2-Step Verification is on (issue #164):
+/// said where a Google account's password is typed, as Google's refusal (`refused`) or before it,
+/// with the page that makes one a click away.
+pub(super) fn google_app_password(ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>, refused: bool) {
+    ui.add_space(6.0);
+    let (text, colour) = if refused {
+        (tl!(mailcraft_engine::model::GOOGLE_APP_PASSWORD_NEEDED), t.danger)
+    } else {
+        (tl!("With 2-Step Verification on, Google takes an app password here, not your Google password."), t.faint)
+    };
+    ui.add(egui::Label::new(RichText::new(text).color(colour).small()).wrap());
+    if ui.link(RichText::new(tl!("Make an app password")).color(t.accent).small()).clicked() {
+        acts.push(Action::OpenUrl(mailcraft_engine::model::GOOGLE_APP_PASSWORDS.into()));
+    }
 }

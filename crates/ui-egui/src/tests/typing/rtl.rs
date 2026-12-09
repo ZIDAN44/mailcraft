@@ -64,7 +64,7 @@ fn folder_names_stay_on_one_line() {
         let t = crate::theme::Tokens::light();
         let mut acts = Vec::new();
         let mut out = ctx.run_ui(RawInput::default(), |ui| {
-            ui.allocate_ui(egui::vec2(158.0, 800.0), |ui| crate::nav::show(&a.session, &t, ui, &mut acts));
+            ui.allocate_ui(egui::vec2(158.0, 800.0), |ui| crate::nav::show(&a.session, &t, ui, false, &mut acts));
         });
         out.textures_delta.clear();
         for s in &out.shapes {
@@ -124,7 +124,9 @@ fn top_search_query_follows_interface_direction() {
                 a.run("view.module", json!({"name": "people"}));
                 a.ui.people_query = QUERY.into();
             } else {
-                a.ui.search_text = QUERY.into();
+                // Searched for, as typing it does: words in the box with no search behind them
+                // go (issue #187).
+                a.run("search.run", json!({"query": QUERY}));
             }
             let ctx = egui::Context::default();
             let size = egui::vec2(1280.0, 800.0);
@@ -231,7 +233,8 @@ fn calendar_results_and_the_source_bar_are_mirrored() {
         let rtl = lang == "ar";
         assert_eq!(at(all).center().x > at(past).center().x, rtl, "{lang}: the switches");
         let title = at("Team stand-up");
-        let date = texts.iter().filter(|d| d.text.contains("2026") && (d.ink.center().y - title.center().y).abs() < 6.0).map(|d| d.ink).next();
+        // The date: the other text on the title's line.
+        let date = texts.iter().filter(|d| d.text != "Team stand-up" && (d.ink.center().y - title.center().y).abs() < 6.0).map(|d| d.ink).next();
         let date = date.unwrap_or_else(|| panic!("{lang}: no date by the result in {texts:?}"));
         assert_eq!(date.center().x > title.center().x, rtl, "{lang}: the date's side");
         // A message's source: its bar from the interface's start.
@@ -322,6 +325,149 @@ fn long_latin_contact_details_stay_inside_rtl_navigation() {
                 "{lang}: long Latin contact text extends beyond nav clip: {ink:?} in {clip:?}"
             );
         }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// In Arabic and Hebrew a dialog reads from the right, as the window does: its title and a
+/// field's label against its right edge, its buttons at its left, the main one first from the
+/// right on Windows (last elsewhere). They were laid out as in English.
+#[test]
+fn a_dialog_reads_from_the_right_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true), ("ar", true)] {
+        let (mut a, _) = app(&format!("rtl-dialog-{lang}"));
+        a.ui.language = lang.into();
+        a.ui.dialog = Some(Dialog::new_folder("sample", None));
+        let ctx = egui::Context::default();
+        let size = egui::vec2(1280.0, 800.0);
+        for _ in 0..4 {
+            drawn_text(&ctx, &mut a, size);
+        }
+        let texts = drawn_text(&ctx, &mut a, size);
+        let at = |label: &str| {
+            // Where its letters are (a right-to-left galley's rect starts at its right).
+            texts
+                .iter()
+                .rev()
+                .find(|d| d.text == label)
+                .map(|d| d.ink)
+                .unwrap_or_else(|| panic!("{lang}: no {label:?} in {:?}", texts.iter().map(|d| d.text.as_str()).collect::<Vec<_>>()))
+        };
+        let (title, label) = (at(tl!("New folder")), at(tl!("Folder name")));
+        let (create, cancel) = (at(tl!("Create")), at(tl!("Cancel")));
+        let (start, other) = if rtl { (title.max.x, label.max.x) } else { (title.min.x, label.min.x) };
+        assert!((start - other).abs() < 1.0, "{lang}: the title and the label from the same side: {title:?} {label:?}");
+        // At the dialog's edge, its row of buttons as wide as it (a column against the right
+        // made the dialog the window's width, its words past its buttons).
+        let row = texts.iter().rev().find(|d| d.text == tl!("Cancel")).map_or(egui::Rect::NOTHING, |d| d.clip);
+        let edge = if rtl { row.max.x - title.max.x } else { title.min.x - row.min.x };
+        assert!((0.0..10.0).contains(&edge), "{lang}: the title at the dialog's edge: {title:?} {row:?}");
+        for button in [create, cancel] {
+            assert_eq!(button.center().x < title.center().x, rtl, "{lang}: the buttons at the end: {button:?} {title:?}");
+        }
+        let main_right = create.center().x > cancel.center().x;
+        assert_eq!(main_right, rtl == crate::dialogs::MAIN_FIRST, "{lang}: the system's order: {create:?} {cancel:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// In Hebrew the Signatures dialog's parts all start at its right edge, as its title does: its
+/// two pickers side by side (the second was a letter wide), its formatting bar (it ran past the
+/// edge) and the line over it.
+#[test]
+fn the_signatures_dialog_lines_up_from_the_right() {
+    let (mut a, _) = app("rtl-signatures");
+    a.ui.language = "he".into();
+    a.ui.dialog = Some(Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", false))));
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    for _ in 0..4 {
+        drawn_text(&ctx, &mut a, size);
+    }
+    let texts = drawn_text(&ctx, &mut a, size);
+    let at = |w: &str| texts.iter().rev().find(|d| d.text == w).map(|d| d.ink).unwrap_or_else(|| panic!("{w} drawn"));
+    let edge = at(tl!("Signatures")).max.x;
+    let hint = at(tl!("Paste one from Outlook or Word and it keeps its look; Ctrl+B, Ctrl+I and Ctrl+U format it."));
+    let (new, replies) = (at(tl!("New messages")), at(tl!("Replies and forwards")));
+    for (what, r) in [("the line over the bar", hint), ("New messages", new)] {
+        assert!((r.max.x - edge).abs() < 2.0, "{what} at the edge {edge}: {r:?}");
+    }
+    assert!(replies.max.x < new.min.x && replies.height() < 20.0, "the second picker beside the first, one line: {replies:?} {new:?}");
+    // The bar's first box (its size, with no fonts here), not past the edge.
+    let first = at("11");
+    assert!(first.max.x <= edge && first.max.x > edge - 60.0, "the bar from the edge {edge}: {first:?}");
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// A dialog's rows run from the right in Arabic and Hebrew, and egui's `ui.vertical` in one is
+/// against the left, taking the row from there: the Signatures dialog's second picker was a
+/// letter wide, its label one letter a line. Its columns are `bidi::vertical`.
+#[test]
+fn dialogs_columns_follow_the_direction() {
+    fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, out);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                out.push(p);
+            }
+        }
+    }
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = vec![src.join("dialogs.rs")];
+    walk(&src.join("dialogs"), &mut files);
+    assert!(files.len() > 30, "the dialogs' code found: {}", files.len());
+    let mut found = Vec::new();
+    for f in files {
+        let text = std::fs::read_to_string(&f).unwrap_or_default();
+        for (i, line) in text.lines().enumerate() {
+            if line.contains("ui.vertical(") {
+                found.push(format!("{}:{}: {}", f.display(), i + 1, line.trim()));
+            }
+        }
+    }
+    assert!(found.is_empty(), "columns against the left in a dialog:\n{}", found.join("\n"));
+}
+
+/// A menu's items start at its right in Hebrew, those that open a submenu and those that don't,
+/// and at its left in English: in Hebrew only the first were at the right.
+#[test]
+fn a_menus_items_start_from_the_right_in_hebrew() {
+    for lang in ["en", "he"] {
+        let (mut a, _) = app(&format!("rtl-menu-{lang}"));
+        a.ui.language = lang.into();
+        let ctx = egui::Context::default();
+        let size = egui::vec2(1280.0, 800.0);
+        for _ in 0..3 {
+            drawn_text(&ctx, &mut a, size);
+        }
+        let at = drawn_text(&ctx, &mut a, size).iter().find(|d| d.text == "Sam Okafor").unwrap().ink.center();
+        let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed, modifiers: Default::default() };
+        for events in [vec![egui::Event::PointerMoved(at)], vec![button(true)], vec![button(false)]] {
+            drawn_with(&ctx, &mut a, size, events);
+        }
+        for _ in 0..4 {
+            drawn_text(&ctx, &mut a, size);
+        }
+        let drawn = drawn_text(&ctx, &mut a, size);
+        let items: Vec<egui::Rect> = ["Reply", "Follow up", "Move to…", "Junk", "Delete", "Find related"]
+            .iter()
+            .map(|label| {
+                let said = crate::i18n::tr(crate::i18n::current(), label);
+                // The menu isn't cut to a pane.
+                drawn
+                    .iter()
+                    .rfind(|d| d.text == said && d.clip.width() > 1200.0 && d.ink.center().y > 100.0)
+                    .map(|d| d.ink)
+                    .unwrap_or_else(|| panic!("{lang}: no {said}"))
+            })
+            .collect();
+        let edge = |r: &egui::Rect| if lang == "he" { r.right() } else { r.left() };
+        assert!(items.iter().all(|r| (edge(r) - edge(&items[0])).abs() < 2.0), "{lang}: {items:?}");
+        // No wider than its words need: a menu is as wide as its widest item.
+        let (left, right) = items.iter().fold((f32::MAX, f32::MIN), |(l, r), i| (l.min(i.left()), r.max(i.right())));
+        assert!(right - left < 200.0, "{lang}: {left}..{right}");
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }

@@ -96,6 +96,29 @@ pub fn sync_folder_as<S: Read + Write>(
     opts: &SyncOptions,
     seen: u64,
 ) -> Result<SyncReport> {
+    let listed = list_folder_as(c, store, account, folder, opts, seen)?;
+    finish_folder_as(c, store, account, folder, listed, opts, seen)
+}
+
+/// A folder's list read from the server and saved: what [`finish_folder_as`] goes on from.
+pub struct Listed {
+    /// What changed in the list.
+    pub report: SyncReport,
+    st: FolderState,
+    exists: u32,
+}
+
+/// [`sync_folder_as`]'s first part: the folder's list brought up to date and saved, which the
+/// window can show from here on (issue #357: a new message showed only once the folder's newest
+/// messages were downloaded, as many as 40 of up to 2 MB each, and its unread mail counted).
+pub fn list_folder_as<S: Read + Write>(
+    c: &mut Client<S>,
+    store: &Store,
+    account: &str,
+    folder: &str,
+    opts: &SyncOptions,
+    seen: u64,
+) -> Result<Listed> {
     let mut st = store.load_folder(account, folder)?;
     // The cached UIDs' range: what's asked of the server about the cache.
     let (mut known_min, mut known_max) = uid_range(&st);
@@ -126,7 +149,7 @@ pub fn sync_folder_as<S: Read + Write>(
         // 3 + 4 from what the server just said.
         apply_flag_changes(&mut st, changed, &mut report);
         drop_gone(store, (account, seen), &mut st, |uid| !vanished.iter().any(|r| r.contains(&uid)), &mut report)?;
-        new_mail(c, &mut st, account, folder, known_max, &mut report)?;
+        new_mail(c, &mut st, account, folder, known_max, info.uid_next, &mut report)?;
         keep_more(c, &mut st, account, folder, opts.window, &mut report)?;
     } else {
         // 3 + 4: changes to what we have (before adding new mail, so only cached UIDs are asked).
@@ -155,7 +178,7 @@ pub fn sync_folder_as<S: Read + Write>(
             fetch_headers(c, &mut st, account, folder, &first, &mut report)?;
             st.window = opts.window;
         } else {
-            new_mail(c, &mut st, account, folder, known_max, &mut report)?;
+            new_mail(c, &mut st, account, folder, known_max, info.uid_next, &mut report)?;
             keep_more(c, &mut st, account, folder, opts.window, &mut report)?;
         }
     }
@@ -165,12 +188,26 @@ pub fn sync_folder_as<S: Read + Write>(
     st.uid_next = if info.uid_next > 0 { info.uid_next } else { max_uid.saturating_add(1) };
     st.highest_modseq = info.highest_modseq;
     if_kept(store, account, seen, || store.save_folder(account, folder, &st))?;
+    Ok(Listed { report, st, exists: info.exists })
+}
 
+/// [`sync_folder_as`]'s second part, after [`list_folder_as`]: the newest sources downloaded
+/// ahead, and the folder's mail counted.
+pub fn finish_folder_as<S: Read + Write>(
+    c: &mut Client<S>,
+    store: &Store,
+    account: &str,
+    folder: &str,
+    listed: Listed,
+    opts: &SyncOptions,
+    seen: u64,
+) -> Result<SyncReport> {
+    let Listed { mut report, mut st, exists } = listed;
     // 5: prefetch the newest sources (in small batches, saving as we go).
     report.fetched = prefetch(c, store, account, folder, &mut st, opts, seen)?;
 
-    report.total = info.exists;
-    report.unread = if info.exists == 0 { 0 } else { u32::try_from(c.uid_search("UNSEEN")?.len()).unwrap_or(u32::MAX) };
+    report.total = exists;
+    report.unread = if exists == 0 { 0 } else { u32::try_from(c.uid_search("UNSEEN")?.len()).unwrap_or(u32::MAX) };
     Ok(report)
 }
 
@@ -219,12 +256,26 @@ pub enum SearchArg {
 
 /// The search box's query as IMAP `SEARCH` keys (RFC 3501 §6.4.4), for mail past what's kept
 /// (issue #4): words anywhere are `TEXT`, `from:` `FROM` and so on, `is:unread` `UNSEEN`, a
-/// leading `-` `NOT`. What IMAP can't ask (attachments, importance) is left to the list; `None`
-/// when nothing is left to ask.
-pub fn imap_criteria(query: &str) -> Option<Vec<SearchArg>> {
+/// leading `-` `NOT`; and the days of `period` ([`Query::server_period`]) as `SENTSINCE` and
+/// `SENTBEFORE`, by the Date: the list dates IMAP mail by (issue #179). What IMAP can't ask
+/// (attachments, importance) is left to the list; `None` when nothing is left to ask.
+///
+/// [`Query::server_period`]: mailcraft_model::search::Query::server_period
+pub fn imap_criteria(query: &str, period: Option<(Option<i64>, Option<i64>)>) -> Option<Vec<SearchArg>> {
     use mailcraft_model::search::{Field, Query, Term};
     let q = Query::parse(query);
     let mut out = Vec::new();
+    // A day as a SEARCH date (`2-Nov-2026`); none outside the years a server takes.
+    let day = |t: i64| crate::imap::internal_date(t).and_then(|d| d.split(' ').next().map(|d| d.trim_start_matches('0').to_string()));
+    if let Some((from, to)) = period {
+        if let Some(d) = from.and_then(day) {
+            out.extend([SearchArg::Atom("SENTSINCE".into()), SearchArg::Atom(d)]);
+        }
+        // Before the day after the last one asked: SENTBEFORE leaves its own day out.
+        if let Some(d) = to.and_then(|t| day(t.saturating_add(86_399))) {
+            out.extend([SearchArg::Atom("SENTBEFORE".into()), SearchArg::Atom(d)]);
+        }
+    }
     let atom = |s: &str| SearchArg::Atom(s.to_string());
     // `-attachment:x` as NOT TEXT x would also leave out mail that only mentions x.
     for c in q.clauses.iter().filter(|c| !(c.negated && c.term.asks_names())).take(16) {
@@ -306,6 +357,10 @@ pub struct WordQuery {
     pub unread: Option<bool>,
     pub flagged: Option<bool>,
     pub attachment: Option<bool>,
+    /// Received from (on) and before these times, Unix seconds (issue #179): asked as a filter
+    /// with the conditions above.
+    pub after: Option<i64>,
+    pub before: Option<i64>,
 }
 
 impl WordQuery {
@@ -317,11 +372,15 @@ impl WordQuery {
     }
 }
 
-/// [`WordQuery`] for a search box query; `None` when nothing is left to ask.
-pub fn word_query(query: &str) -> Option<WordQuery> {
+/// [`WordQuery`] for a search box query, with `period` ([`imap_criteria`]'s); `None` when
+/// nothing is left to ask.
+pub fn word_query(query: &str, period: Option<(Option<i64>, Option<i64>)>) -> Option<WordQuery> {
     use mailcraft_model::search::{Field, Query, Term};
     let q = Query::parse(query);
     let mut out = WordQuery::default();
+    if let Some((after, before)) = period {
+        (out.after, out.before) = (after, before);
+    }
     let mut parts: Vec<String> = Vec::new();
     let prefix = |f: &Field| match f {
         Field::Any => "",
@@ -360,7 +419,8 @@ pub fn word_query(query: &str) -> Option<WordQuery> {
     // Words that were nothing but quotes.
     parts.retain(|p| !p.ends_with("\"\"") && !p.ends_with(':') && !p.trim_start_matches("NOT ").is_empty());
     out.text = parts.join(" ");
-    (!out.text.is_empty() || out.unread.is_some() || out.flagged.is_some() || out.attachment.is_some()).then_some(out)
+    let asks = out.unread.is_some() || out.flagged.is_some() || out.attachment.is_some() || out.after.is_some() || out.before.is_some();
+    (!out.text.is_empty() || asks).then_some(out)
 }
 
 /// How many messages one `SEARCH` of a folder covers at first; it grows while the server answers
@@ -457,8 +517,15 @@ fn new_mail<S: Read + Write>(
     account: &str,
     folder: &str,
     known_max: u32,
+    server_next: u32,
     report: &mut SyncReport,
 ) -> Result<()> {
+    // Nothing new since the last sync: a folder's UIDNEXT grows with every message that comes
+    // (RFC 3501 §2.3.1.1), so the search for new mail, a round trip per folder at each sync, is
+    // left out (issue #357). A server that gives none is asked.
+    if server_next > 0 && st.uid_next == server_next {
+        return Ok(());
+    }
     let from = st.uid_next.max(known_max.saturating_add(1)).max(1);
     // `n:*` always returns at least the last message (RFC 3501 §6.4.8): filter.
     let uids: Vec<u32> = c.uid_search(&format!("UID {from}:*"))?.into_iter().filter(|u| *u >= from).collect();

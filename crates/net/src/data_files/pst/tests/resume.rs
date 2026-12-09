@@ -39,10 +39,12 @@ fn go_on(pst: &Path, store: &Store, fault: Option<Fault>) -> (Imported, usize) {
     (done, first.unwrap_or(0))
 }
 
-/// Options for an import whose checkpoints come every few milliseconds, with batches of a few
-/// messages between them: a cut lands part-way through a folder, past its last checkpoint.
+/// Options for an import with a checkpoint every 70 items, and none by the clock (every 15 ms,
+/// they came where the computer's speed put them: at a folder's start on a busy FreeBSD runner),
+/// with batches of a few messages between them: a cut lands part-way through a folder, past its
+/// last checkpoint.
 fn often(fault: Option<Fault>) -> ImportOptions {
-    ImportOptions { batch_bytes: 3000, checkpoint_every: Some(Duration::from_millis(15)), ..opts(2, fault) }
+    ImportOptions { batch_bytes: 3000, checkpoint_every: Some(Duration::from_secs(3600)), checkpoint_items: 70, ..opts(2, fault) }
 }
 
 /// Every folder the search index has marked as brought up to the mail has every message it lists

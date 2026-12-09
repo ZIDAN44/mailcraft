@@ -1,7 +1,7 @@
 # Fuzzing
 
 Every parser that reads network or disk input has a fuzz target here, because MailCraft must never
-crash on hostile input (see "Never crash" in [CLAUDE.md](../CLAUDE.md)). The targets live in a
+crash on hostile input (see "Never crash" in [AGENTS.md](../AGENTS.md)). The targets live in a
 workspace of their own, so the main build never needs a nightly toolchain.
 `.github/workflows/fuzz.yml` runs every target once a week.
 
@@ -50,6 +50,9 @@ The fuzzer keeps what it finds in `corpus/` and `artifacts/`. Git ignores both f
   `MC_PST_ANSI_SEED` set. The tests are `pst/tests/pim_written.rs` and `pst_export/tests/ansi.rs`,
   both under `crates/net/src/data_files/`. `level-255` in both (a B-tree page at an impossible
   level) is written by `crates/pst/src/write/btree/tests.rs` with `MC_PST_LEVEL_SEED` set.
+  `offline-4k` in `pst` (an offline copy in 4 KiB pages, its blocks compressed, as Outlook 2013
+  and later keep them) is written by `crates/pst/src/ndb/tests/relay.rs` with `MC_PST_4K_SEED`
+  set to the seeds' folder.
 - The `msg` seed holds the sample of `crates/net/src/data_files/msg/tests.rs`, which a test
   checks; that test writes it again with `MAILCRAFT_WRITE_SEED=1` set.
 
@@ -66,7 +69,9 @@ The fuzzer keeps what it finds in `corpus/` and `artifacts/`. Git ignores both f
 | `backup` | A backup file of what the browser keeps: read, written and read back |
 | `http` | HTTP answers, whole and streamed; `Content-Range`; release data and `SHA256SUMS.txt` |
 | `imap` | A whole IMAP session, including a folder sync |
+| `smtp` | A whole SMTP submission: replies of one line or several, in any character set, each sign-in, the message sent |
 | `jmap` | JMAP sign-in, sync, push events and URLs |
+| `ews` | Exchange Web Services answers: an Exchange mailbox's Inbox rules, read, written and read back; colleagues' free/busy times; which folders changed |
 | `search` | The query language, dates, the **Advanced** form, JMAP filters, modified UTF-7 |
 | `data_file` | A damaged account data file |
 | `data_folder` | A damaged data folder's own files |
@@ -82,5 +87,10 @@ The fuzzer keeps what it finds in `corpus/` and `artifacts/`. Git ignores both f
 | `pst_props` | HTML bodies and 8-bit strings in their code pages |
 | `pst_recurrence` | A recurrence pattern, read and written |
 | `pst_pim_text` | Contact and task text, exported and read back |
+| `sieve` | Another program's Sieve script, read for the automatic reply it sends |
 | `signature` | A signature as HTML code or a saved web page |
+| `signature_details` | A message's text read for the phone numbers and web addresses in its signature, and for the addresses the reading pane makes links of |
+| `tls_hello` | A server's answer to the hello asking what older encryption it takes: records, its hello, certificates, a DHE key |
 | `tnef` | `winmail.dat` (TNEF): files, body, attached messages, compressed RTF |
+| `uuencode` | Files written into a message's text with uuencode, alone and as a message's text |
+| `office` | A Word, Excel, PowerPoint or OpenDocument attachment read for its preview: as the whole file, and its XML parts in a zip |

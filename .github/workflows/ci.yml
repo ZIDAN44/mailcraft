@@ -26,7 +26,7 @@ jobs:
       # differs per OS (release.yml builds the installers).
       os: '["ubuntu-latest","windows-latest","macos-latest"]'
       # The same craft-fonts commit as release.yml and freebsd.yml, so the gate tests the fonts that ship.
-      craft-fonts-ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+      craft-fonts-ref: 16bbfc3d451fad51971ca3f2a28c1e69e279b67c
       packages: >-
         libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev xvfb
       # Headroom over the shared 60 minutes for the Windows and macOS legs (the job this replaces

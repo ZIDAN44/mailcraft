@@ -12,7 +12,17 @@ default-run = "mailcraft"
 [lints]
 workspace = true
 
+[features]
+# `--cmd 'screens.dialog={"i":N}'` opens dialog N of every dialog, for screenshots
+# (`cargo build -p mailcraft --features screens`). Releases build with no features, so without it.
+screens = ["mailcraft-ui-egui/screens"]
+
 [dependencies]
+# The update's file flushed as the cache's are (a plain flush where a Mac refuses the full one).
+craft-atomic = { workspace = true }
+# A close of the window quits a Mac through `terminate:` (craft-libs' craft-quit); it does nothing
+# on the other systems.
+craft-quit = { workspace = true }
 mailcraft-engine = { workspace = true }
 mailcraft-net = { workspace = true }
 mailcraft-ui-egui = { workspace = true }
@@ -20,8 +30,19 @@ mailcraft-ui-egui = { workspace = true }
 # a feature of its own; leaving it out leaves the app without a clipboard).
 eframe = { workspace = true, features = ["clipboard", "default_fonts", "system_fonts", "wgpu", "accesskit", "wayland", "x11"] }
 egui = { workspace = true }
+# The computer's fonts, to write in (issue #166): the Craft apps' font catalog, without the
+# platform font services (it reads the font folders, and Windows' registry, itself).
+craft-font-catalog = { workspace = true }
+# A face is handed to egui only once it reads, as egui reads it (one that doesn't stops egui):
+# with egui's own skrifa, the version epaint takes (the egui fork holds it at 0.44 for glifo).
+# A newer one reads files egui's doesn't, so this one moves only with the fork's; a test in
+# `desktop/fonts.rs` fails when the two differ.
+skrifa = { version = "0.44", default-features = false, features = ["std"] }
 serde_json = { workspace = true }
 log = { workspace = true }
+# AI agents in the open window (issue #255): the control channel on loopback, its token and the
+# connection file `mailcraft-cli mcp` finds it by.
+craft-control = { workspace = true, features = ["agents"] }
 # The local UTC offset for message times.
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 iana-time-zone = "0.1"
@@ -29,8 +50,6 @@ iana-time-zone = "0.1"
 rfd = "0.18"
 # Pictures pasted into a message.
 arboard = { version = "3", default-features = false, features = ["image-data"] }
-# Desktop notifications for new mail (toasts, Notification Center, freedesktop notifications).
-notify-rust = { version = "4", default-features = false, features = ["z"] }
 # Decodes the window icon (assets/app-icon).
 image = { version = "0.25", default-features = false, features = ["png"] }
 # Passwords live in the system keychain, never in MailCraft's files.
@@ -47,20 +66,31 @@ winresource = "0.1"
 # `desktop::shell_open`.)
 [target.'cfg(not(windows))'.dependencies]
 open = "5"
+# Desktop notifications for new mail (Notification Center, freedesktop notifications); Windows'
+# toasts are MailCraft's own (`platform/toast.rs`).
+notify-rust = { version = "4", default-features = false, features = ["z"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # Notifications under MailCraft's name: its app id's name and icon, per user (`platform/toast.rs`).
 # The version ipconfig (the network crate's DNS settings) uses, so it's built once.
-windows-registry = "0.100"
+windows-registry = "0.101"
+# Windows' toasts, made here (`platform/toast.rs`): one carries a `mailcraft:` link, so a click in
+# the notification centre comes back to MailCraft (issue #273), which notify-rust's can't. The
+# version and the features notify-rust's toasts used, so nothing more is built.
+windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "System", "UI_Notifications"] }
 # One MailCraft per data folder (`startup/single_instance.rs`): Unix sockets on Windows, which std lacks.
 # The version zbus brings, so it's built once.
 uds_windows = "1.2"
 # The Windows session the single-instance socket is named by (the process token's session id):
-# safe wrappers over Win32, only the `advapi` feature (as PdfCraft has it).
+# safe wrappers over Win32, only the `advapi` feature (as PdfCraft has it). `shell`: the app id it
+# runs under, so a click on its notification comes back to it (`platform/toast.rs`, issue #273).
 winit = { version = "0.30", default-features = false }
-winsafe = { version = "0.0.29", default-features = false, features = ["advapi", "dwm", "user"] }
+winsafe = { version = "0.0.29", default-features = false, features = ["advapi", "dwm", "shell", "user"] }
 # MailCraft's icon in the notification area, for running with its window closed (`desktop/tray.rs`).
-tray-icon = { version = "0.26", default-features = false }
+tray-icon = { version = "0.28", default-features = false }
+# The clipboard's HTML as the program that copied wrote it (`window/clipboard.rs`): arboard reads
+# its fragment alone. The version arboard uses, so it's built once.
+clipboard-win = "5.4"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Finder hands documents to an app through an `odoc` Apple event; winit 0.30 never sees it
@@ -68,15 +98,17 @@ tray-icon = { version = "0.26", default-features = false }
 # this small crate hides that behind a safe queue. WordCraft, PdfCraft, GridCraft and DeckCraft
 # depend on it too. The `=` pin is deliberate: read what changed upstream before moving it.
 fmv-macos-events = "=0.1.0"
-# Quitting the Mac way (`platform/apple_events.rs`): `terminate:` from the main queue, and an app menu
-# whose Quit (⌘Q) asks first, as craft-libs' quit crate does. objc2, objc2-app-kit and dispatch2
-# come in through eframe already; muda builds the menu.
-dispatch2 = { version = "0.3.1", default-features = false, features = ["std"] }
+# An app menu whose Quit (⌘Q) asks first (`platform/apple_events.rs`). objc2 and objc2-app-kit come
+# in through eframe already; muda builds the menu.
 objc2 = { version = "0.6.4", default-features = false, features = ["std"] }
-# The Dock's count of unread mail (issue #93), as the window's title has it.
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSDockTile"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
-muda = { version = "0.21.2", default-features = false }
+# The Dock's count of unread mail (issue #93), as the window's title has it; the part of each screen
+# windows may use (`window/work_areas.rs`).
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSDockTile", "NSScreen", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSArray", "NSEnumerator", "NSGeometry"] }
+muda = { version = "0.22", default-features = false }
+# OpenGL, for a Mac whose graphics have no Metal (issue #373; `window/graphics.rs`): eframe's glow
+# renderer draws the window there. wgpu stays the renderer everywhere else.
+eframe = { workspace = true, features = ["glow"] }
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 # Dragging attachments out under X11 (XDND), in safe Rust; and the window's id for it. The
@@ -90,11 +122,22 @@ winit = { version = "0.30", default-features = false, features = ["x11"] }
 x11-dl = "2.21"
 xkbcommon-dl = { version = "0.4.2", features = ["x11"] }
 # The desktop's dark or light preference (the freedesktop portal, `platform/appearance.rs`): winit reports
-# no theme here. zbus comes in through AccessKit already; this only makes it direct.
-zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+# no theme here; and the print portal (`platform/printing.rs`). zbus 6 comes in through
+# notify-rust already, with its own runtime (`default-rt`); this only makes it direct. zbus 6 has
+# no blocking API: each runs its calls in `zbus::block_on` on a thread of its own, and takes the
+# signals off their stream with futures-lite's `next` (the version notify-rust uses).
+zbus = { version = "6", default-features = false, features = ["default-rt"] }
+futures-lite = "2.6"
 # MailCraft's icon in the notification area (a StatusNotifierItem over D-Bus), for running with
-# its window closed (`desktop/tray.rs`). On zbus with async-io, as above.
+# its window closed (`desktop/tray.rs`). On zbus 5 with async-io, as AccessKit's is: ksni 0.3 and
+# the keyring's Secret Service store are still on zbus 5.
 ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
+
+[dev-dependencies]
+# Signing a made-up release as the release workflow does, for the updater's end-to-end test of
+# signed updates: Ed25519 and BLAKE2b, as MailCraft checks them (both in MailCraft already).
+ring = "0.17"
+blake2 = "0.11"
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dev-dependencies]
 # The drag test plays the user on a virtual X server (Xvfb).

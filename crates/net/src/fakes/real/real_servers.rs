@@ -62,7 +62,7 @@ pub(super) fn delivered(c: &mut crate::imap::Client<crate::stream::Stream>, subj
 
 /// `MAILCRAFT_REAL_CALDAV` (`url user password`): the calendar's address, the user, and a
 /// client signed in as them; `None` (the test is skipped) when it isn't set.
-fn caldav_env() -> Option<(String, String, crate::dav::Dav)> {
+pub(super) fn caldav_env() -> Option<(String, String, crate::dav::Dav)> {
     let Ok(v) = std::env::var("MAILCRAFT_REAL_CALDAV") else {
         eprintln!("MAILCRAFT_REAL_CALDAV isn't set: skipped");
         return None;
@@ -73,7 +73,7 @@ fn caldav_env() -> Option<(String, String, crate::dav::Dav)> {
 }
 
 /// Where a CalDAV sync looks: the calendar at `url`, as `user`.
-fn caldav_where<'a>(url: &'a str, user: &'a str) -> crate::dav::Where<'a> {
+pub(super) fn caldav_where<'a>(url: &'a str, user: &'a str) -> crate::dav::Where<'a> {
     crate::dav::Where { email: user, username: "", others: &[], imap_host: "127.0.0.1", caldav: Some(url), carddav: None, mails: true }
 }
 
@@ -524,7 +524,13 @@ fn real_calendar_by_hand_and_a_renewed_certificate() {
     }
     let old = mailcraft_smime::read_p12(&data("riley-2025.p12"), "secret").unwrap();
     let body = b"Content-Type: text/plain\r\n\r\nSent before the renewal.\r\n";
-    let cms = mailcraft_smime::encrypt(body, std::slice::from_ref(&old.chain[0]), mailcraft_smime::Cipher::Aes256Gcm, &mut rand_core::OsRng).unwrap();
+    let cms = mailcraft_smime::encrypt(
+        body,
+        std::slice::from_ref(&old.chain[0]),
+        mailcraft_smime::Cipher::Aes256Gcm,
+        &mut rand_core::UnwrapErr(getrandom::SysRng),
+    )
+    .unwrap();
     let key = mailcraft_model::MessageKey { account: "d1".into(), folder: "INBOX".into(), validity: 1, uid: 9 };
     pool.submit(Job::Decrypt { account: a, key, cms });
     let seen = until(&pool, 30, "decrypted", |e| matches!(e, Event::Decrypted { .. }));

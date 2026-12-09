@@ -31,13 +31,42 @@ impl Session {
         if self.windows.len() >= MAX_WINDOWS {
             self.windows.remove(0);
         }
-        self.windows.push(Reading { key: key.clone(), parsed, error, thread: Vec::new(), warning, security, text_first: false });
+        self.windows.push(Reading { key: key.clone(), parsed, error, thread: Vec::new(), aside: Vec::new(), warning, security, text_first: false });
         self.opened_files.push(OpenedFile { key: key.clone(), name: name.to_string(), raw: Arc::from(raw) });
         self.forget_closed_files();
         if let Some(a) = answer.as_object_mut() {
             a.insert("key".into(), json!(key.to_id()));
         }
         Ok(answer)
+    }
+
+    /// Whether the open message's attachment `index` is a message (`message/rfc822`, or an
+    /// `.eml` file), which MailCraft shows itself ([`Session::open_attached_message`]).
+    pub fn is_attached_message(&self, index: usize) -> bool {
+        let a = self.reading.as_ref().and_then(|r| r.parsed.as_ref()).and_then(|p| p.attachments.iter().find(|a| a.index == index));
+        a.is_some_and(|a| {
+            a.mime.trim().eq_ignore_ascii_case("message/rfc822")
+                || std::path::Path::new(&a.name).extension().is_some_and(|e| e.eq_ignore_ascii_case("eml"))
+        })
+    }
+
+    /// The open message's attached message `index`, in a message window of its own as a message
+    /// file opened is (issue #434): opened in the system's mail app, its Reply and Forward were
+    /// that app's, from an account not set up there. Outlook opens one itself.
+    pub fn open_attached_message(&mut self, index: usize) -> CmdResult {
+        if !self.is_attached_message(index) {
+            return Err(CmdError::Params(format!("attachment {index} isn't a message")));
+        }
+        let name = self
+            .reading
+            .as_ref()
+            .and_then(|r| r.parsed.as_ref())
+            .and_then(|p| p.attachments.iter().find(|a| a.index == index))
+            .map(|a| a.name.clone())
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or_else(|| "message.eml".into());
+        let raw = self.attachment_bytes(index)?;
+        self.open_message_file(&name, &raw)
     }
 
     /// The name of the file message `key` was opened from, when it's an opened file.

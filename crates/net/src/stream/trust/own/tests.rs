@@ -50,18 +50,12 @@ fn a_server_elsewhere_is_asked_about_then_trusted() {
 }
 
 /// What can be checked of a certificate nobody vouches for is checked on a server elsewhere,
-/// trusted or not: it's for this server's name, and in date. Wrong there, nothing is asked: it's
-/// for whoever runs the server to put right.
+/// trusted or not: it's in date. Wrong there, nothing is asked: it's for whoever runs the server
+/// to put right.
 #[test]
-fn a_server_elsewhere_must_be_named_and_in_date() {
+fn a_server_elsewhere_must_be_in_date() {
     let leaf = server();
     let print = fingerprint(&leaf);
-    for host in ["other.corp.test", "corp.test", "mail.corp.test.evil.example", "10.0.0.1"] {
-        let check = own(host, false, std::slice::from_ref(&print), std::slice::from_ref(&leaf), &[]);
-        let why = check.check(&chain(std::slice::from_ref(&leaf))).unwrap_err();
-        assert_eq!(why, rustls::Error::InvalidCertificate(CertificateError::NotValidForName), "{host}");
-        assert_eq!(check.refused(), None, "{host}");
-    }
     // By the address it names, it's for that server.
     assert_eq!(own("127.0.0.1", false, std::slice::from_ref(&print), &[], &[]).check(&chain(std::slice::from_ref(&leaf))), Ok(()));
     // Out of date, trusted or imported: refused as such.
@@ -71,6 +65,37 @@ fn a_server_elsewhere_must_be_named_and_in_date() {
     assert_eq!(check.refused(), None);
     // On this computer (a bridge to a mail service, issue #77) it's the user's say alone.
     assert_eq!(own("localhost", true, &[fingerprint(&old)], &[], &[]).check(&chain(&[old])), Ok(()));
+}
+
+/// A certificate made out to other names than the server's (a domain's own name for its mail
+/// service's server, issue #402) is asked about as made out to other names, and taken only
+/// once trusted by its fingerprint when asked: not because it came from a file, or an authority
+/// from a file issued it, which say nothing of the name.
+#[test]
+fn a_certificate_for_other_names_is_asked_about_as_such() {
+    let leaf = server();
+    let print = fingerprint(&leaf);
+    for host in ["other.corp.test", "corp.test", "mail.corp.test.evil.example", "10.0.0.1"] {
+        for (pinned, imported) in [(vec![], vec![]), (vec![], vec![leaf.clone()]), (vec![], vec![internal_ca()])] {
+            let asked = own(host, false, &pinned, &imported, &[]);
+            assert!(asked.check(&chain(std::slice::from_ref(&leaf))).is_err(), "{host}");
+            let shown = asked.refused().unwrap_or_default();
+            assert_eq!((shown.fingerprint.as_str(), shown.other_names, shown.remote), (print.as_str(), true, true), "{host}");
+            assert_eq!(shown.names, ["mail.corp.test", "127.0.0.1"]);
+            assert!(shown.refusal().starts_with(mailcraft_model::OTHER_NAMES_CERTIFICATE), "{}", shown.refusal());
+        }
+        let trusted = own(host, false, std::slice::from_ref(&print), &[], &[]);
+        assert_eq!(trusted.check(&chain(std::slice::from_ref(&leaf))), Ok(()), "{host}");
+    }
+    // For its own name, it isn't one for other names.
+    let named = own("mail.corp.test", false, &[], &[], &[]);
+    assert!(named.check(&chain(std::slice::from_ref(&leaf))).is_err());
+    assert!(!named.refused().unwrap_or_default().other_names);
+    // Never on a major service's server, nor for a certificate that names no server at all.
+    let made = hand_made();
+    let major = own("imap.gmail.com", false, &[fingerprint(&made)], &[], &[]);
+    assert!(major.check(&chain(std::slice::from_ref(&made))).is_err());
+    assert_eq!(major.refused(), None);
 }
 
 /// A certificate made by hand names its server in its common name alone, and says it's an
@@ -84,8 +109,11 @@ fn a_hand_made_certificate_is_trusted_by_its_common_name() {
     assert_eq!(asked.refused().map(|s| s.names), Some(vec!["home.lan".to_string()]));
     assert_eq!(own("Home.Lan", false, &[fingerprint(&made)], &[], &[]).check(&chain(std::slice::from_ref(&made))), Ok(()));
     assert_eq!(own("home.lan", false, &[], std::slice::from_ref(&made), &[]).check(&chain(std::slice::from_ref(&made))), Ok(()));
-    let elsewhere = own("mail.home.lan", false, &[fingerprint(&made)], std::slice::from_ref(&made), &[]);
-    assert!(elsewhere.check(&chain(&[made])).is_err());
+    // By another name: asked about as made out to other names, then trusted when asked.
+    let elsewhere = own("mail.home.lan", false, &[], std::slice::from_ref(&made), &[]);
+    assert!(elsewhere.check(&chain(std::slice::from_ref(&made))).is_err());
+    assert!(elsewhere.refused().is_some_and(|s| s.other_names));
+    assert_eq!(own("mail.home.lan", false, &[fingerprint(&made)], &[], &[]).check(&chain(&[made])), Ok(()));
 }
 
 /// A major mail service's server always shows a certificate an authority vouches for: one that

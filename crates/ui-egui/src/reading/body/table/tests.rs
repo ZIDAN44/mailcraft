@@ -195,8 +195,10 @@ fn a_huge_table_is_left_unmeasured() {
     assert!(m.whole.is_none() && m.columns.first().is_some_and(Option::is_none), "{m:?}");
 }
 
-/// A table of values whose columns set their widths reads exactly as before: what's measured
-/// changes nothing where the cells ask.
+/// A table of values whose columns set their widths has them, shared in proportion when there's
+/// a little less room: what's measured changes nothing where the cells ask, but that a column a
+/// little narrower than it asks stays beside the others while it holds its widest word (#152:
+/// this one, 600 wide, went one cell to a line in 596).
 #[test]
 fn a_table_of_values_with_widths_is_unchanged() {
     for html in [
@@ -208,7 +210,9 @@ fn a_table_of_values_with_widths_is_unchanged() {
         let m = with_ui(|ui| measured(ui, &key(), t));
         let columns = column_widths(&t.rows);
         for row in &t.rows {
-            assert_eq!(cell_widths(row, &columns, &m.columns, 596.0, 2.0), cell_widths(row, &columns, &[], 596.0, 2.0), "{html}");
+            let (measured, stack) = cell_widths(row, &columns, &m.columns, 596.0, 2.0);
+            assert_eq!(measured, cell_widths(row, &columns, &[], 596.0, 2.0).0, "{html}");
+            assert!(!stack, "{html}");
         }
     }
 }
@@ -331,7 +335,168 @@ fn a_signature_in_columns_stays_in_columns_in_a_pane_of_the_usual_width() {
         let (w, stack) = widths(room);
         assert!(!stack && close(&w, &[180.0, 220.0, room - 400.0]), "{room}: {w:?} {stack}");
     }
-    assert!(widths(400.0 + address.min - 20.0).1, "no room for its widest word: one under the other");
+    // Too narrow for the address's widest word beside the others as wide as they ask: the name's
+    // column, 220 wide, gives up what its name doesn't need, as in a browser.
+    let (w, stack) = widths(400.0 + address.min - 20.0);
+    assert!(!stack && w.iter().zip(&m.columns).all(|(w, f)| f.is_some_and(|f| *w + 0.5 >= f.min)), "{w:?}");
+    let least: f32 = m.columns.iter().flatten().map(|f| f.min).sum();
+    assert!(widths(least - 20.0).1, "no room for their widest words: one under the other");
+}
+
+/// A help desk's notice (#389) with a table pasted from Excel: each cell says how wide it is, and
+/// one of them (an amount's heading, three words, over a figure that doesn't wrap) less than its
+/// words take. A browser and Outlook widen that column to its words, from the room the table
+/// has; MailCraft kept the width asked, found the column too narrow for its words and put every
+/// cell on a line of its own, in any pane, however wide. The column is as wide as its words, the
+/// others as asked, and the cells stay side by side.
+#[test]
+fn a_column_asking_less_than_its_words_is_widened_not_stacked() {
+    let heads = ["Артикул", "Идентификатор OMNI", "Сумма в платеже ВБ", "Дата операции"];
+    let values = ["4815162342", "7f3e9a2c-61b4-4d0e-9b8a-2f6c1d5e4a3b-0042-7781", "1 250,00", "01.12.2026"];
+    let asked = [113, 450, 89, 110];
+    let cell = |i: usize, text: &str, head: bool| {
+        let (w, pt) = (asked[i], asked[i] * 3 / 4);
+        if head {
+            format!(
+                "<td width={w} valign=bottom style='width:{pt}pt;border:solid windowtext 1.0pt;background:#2F75B5;padding:0cm 5.4pt 0cm 5.4pt'><b><span style='font-size:11.0pt;color:white'>{text}</span></b></td>"
+            )
+        } else {
+            format!(
+                "<td width={w} nowrap valign=bottom style='width:{pt}pt;border:solid windowtext 1.0pt;border-top:none;padding:0cm 5.4pt 0cm 5.4pt'><p class=MsoNormal>{text}<o:p></o:p></p></td>"
+            )
+        }
+    };
+    let row = |texts: &[&str], head: bool| format!("<tr>{}</tr>", texts.iter().enumerate().map(|(i, t)| cell(i, t, head)).collect::<String>());
+    let table = |width: u32| {
+        format!(
+            "<p>Описание:</p><table class=MsoNormalTable border=0 cellspacing=0 cellpadding=0 width={width} style='width:{}pt;border-collapse:collapse'>{}{}</table>",
+            width * 3 / 4,
+            row(&heads, true),
+            row(&values, false)
+        )
+    };
+    let blocks = html_layout(&table(762));
+    let t = all_tables(&blocks).into_iter().find(|t| t.rows.len() == 2).unwrap_or_else(|| panic!("the table: {blocks:?}"));
+    let m = with_ui(|ui| measured(ui, &key(), t));
+    let columns = column_widths(&t.rows);
+    let amount = m.columns.get(2).copied().flatten().expect("measured");
+    assert!(amount.min > 89.5, "the amount's column takes more than it asks: {amount:?}");
+    for room in [762.0, 900.0, 1400.0] {
+        for r in &t.rows {
+            let (w, stack) = cell_widths(r, &columns, &m.columns, room, 0.0);
+            assert!(!stack, "{room}: side by side, not one cell to a line: {w:?}");
+            assert!(w.iter().zip(&m.columns).all(|(w, f)| f.is_some_and(|f| *w + 0.5 >= f.min)), "{room}: each holds its words: {w:?}");
+            assert!((w.iter().sum::<f32>() - room).abs() < 0.5, "{room}: all the room: {w:?}");
+        }
+    }
+    // The table itself asking less than its cells need (Excel's, its columns made narrower
+    // there): as wide as they need, as CSS takes a table's width, where the pane has the room.
+    let blocks = html_layout(&table(560));
+    let t = all_tables(&blocks).into_iter().find(|t| t.rows.len() == 2).expect("the table");
+    let m = with_ui(|ui| measured(ui, &key(), t));
+    let least = m.whole.map(|f| f.min).expect("measured");
+    assert!(least > 560.5, "more than it asks: {least}");
+    for pane in [least + 1.0, 900.0, 1400.0] {
+        let room = table_width(t, m.whole, pane);
+        assert!(room + 0.5 >= least && room <= 900.0, "{pane}: {room}");
+        assert!(t.rows.iter().all(|r| !cell_widths(r, &columns, &m.columns, room, 0.0).1), "{pane}: side by side in {room}");
+    }
+}
+
+/// Tables as Outlook writes them (Word's HTML: `MsoTableGrid`, widths in points beside their
+/// pixels, `<o:p>`) and as Excel pastes them, in a reading pane narrower than they ask: their
+/// columns stay side by side, each narrower but no narrower than its widest word. They went one
+/// cell to a line in any pane narrower than they are (#152). Too narrow even for those words,
+/// they're drawn that wide, scrolled sideways, not one cell to a line.
+#[test]
+fn tables_from_outlook_and_excel_keep_their_columns_in_a_narrow_pane() {
+    let cell = |w: u32, pt: &str, text: &str| {
+        format!(
+            "<td width={w} valign=top style='width:{pt}pt;border:solid windowtext 1.0pt;mso-border-alt:solid windowtext .5pt;padding:0in 5.4pt 0in 5.4pt'><p class=MsoNormal>{text}<o:p></o:p></p></td>"
+        )
+    };
+    let row =
+        |w: u32, pt: &str, texts: &[&str]| format!("<tr style='mso-yfti-irow:0'>{}</tr>", texts.iter().map(|t| cell(w, pt, t)).collect::<String>());
+    let word = format!(
+        "<div class=WordSection1><table class=MsoTableGrid border=1 cellspacing=0 cellpadding=0 style='border-collapse:collapse;border:none;mso-yfti-tbllook:1184'>{}{}</table><p class=MsoNormal><o:p>&nbsp;</o:p></p></div>",
+        row(124, "93.5", &["Name", "Department", "Start date", "Hours", "Status"]),
+        row(124, "93.5", &["Riley Moreno", "Accounts", "2026-03-01", "37.5", "Open"])
+    );
+    let excel = format!(
+        "<table class=MsoNormalTable border=0 cellspacing=0 cellpadding=0 width=448 style='width:336.0pt;border-collapse:collapse'>{}{}</table>",
+        row(64, "48.0", &["Region", "Q1", "Q2", "Q3", "Q4", "Total", "Change"]),
+        row(64, "48.0", &["North", "1,204", "1,310", "998", "1,450", "4,962", "+4.1%"])
+    );
+    for (html, rooms) in [(word, [600.0, 500.0, 420.0]), (excel, [440.0, 420.0, 400.0])] {
+        let blocks = html_layout(&html);
+        let t = all_tables(&blocks).first().copied().expect("a table");
+        let m = with_ui(|ui| measured(ui, &key(), t));
+        let columns = column_widths(&t.rows);
+        for room in rooms {
+            for row in &t.rows {
+                let (w, stack) = cell_widths(row, &columns, &m.columns, room, 0.0);
+                assert!(!stack, "{room}: {w:?} {html}");
+                assert!((w.iter().sum::<f32>() - room).abs() < 0.5, "all the room: {room} {w:?}");
+                assert!(w.iter().zip(&m.columns).all(|(w, f)| f.is_some_and(|f| *w + 0.5 >= f.min)), "{room}: {w:?} {:?}", m.columns);
+            }
+            assert_eq!(sideways(t, m.whole, room, false), None, "it fits in {room}");
+        }
+        // Narrower than its widest words: as wide as those, scrolled, and side by side there.
+        let least = m.whole.map(|f| f.min).expect("measured");
+        assert_eq!(sideways(t, m.whole, least - 30.0, false), Some(least));
+        assert!(t.rows.iter().all(|row| !cell_widths(row, &columns, &m.columns, least, 0.0).1));
+    }
+    // A page's columns, a row of one cell over them, aren't a grid: they go one under the other.
+    let page =
+        html_layout(r#"<table width="600"><tr><td colspan="2">Header</td></tr><tr><td width="300">Left</td><td width="300">Right</td></tr></table>"#);
+    let t = all_tables(&page).first().copied().expect("a table");
+    let m = with_ui(|ui| measured(ui, &key(), t));
+    assert_eq!(sideways(t, m.whole, 10.0, false), None);
+}
+
+/// A help desk's notice (#389): a table of four columns, a heading row and a row of values, one
+/// of them a long identifier, in the 600-pixel column of the notice. In a pane too narrow for
+/// its words it went one cell to a line, each as wide as the table, the identifier past the
+/// cell's edge. It's drawn as wide as its words, scrolled sideways, its columns side by side, as
+/// one in no other table is. A grid of pictures there (a newsletter's products) still goes one
+/// under the other.
+#[test]
+fn a_table_of_values_in_a_notices_column_keeps_its_columns() {
+    let head = |w: u32, text: &str| format!("<th width={w} style=\"background-color:#2e75b6;color:#ffffff\">{text}</th>");
+    let notice = format!(
+        r#"<table width="600" align="center" cellpadding="0" cellspacing="0"><tr><td style="padding:16px">
+        <p>Hello,</p>
+        <table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse"><tr>{}{}{}{}</tr>
+        <tr><td align="center">4815162342</td><td align="center">7f3e9a2c-61b4-4d0e-9b8a-2f6c1d5e4a3b-0042-7781</td><td align="center">1 250,00</td><td align="center">01.12.2026</td></tr></table>
+        </td></tr></table>"#,
+        head(110, "Article"),
+        head(450, "OMNI identifier"),
+        head(100, "Amount in the payment"),
+        head(120, "Date of the operation")
+    );
+    let blocks = html_layout(&notice);
+    let all = all_tables(&blocks);
+    let t = all.iter().copied().find(|t| t.rows.len() == 2).unwrap_or_else(|| panic!("the table of values: {blocks:?}"));
+    let m = with_ui(|ui| measured(ui, &key(), t));
+    let least = m.whole.map(|f| f.min).expect("measured");
+    let room = least - 60.0;
+    let columns = column_widths(&t.rows);
+    assert!(t.rows.iter().any(|row| cell_widths(row, &columns, &m.columns, room, 0.0).1), "too narrow: its rows would stack");
+    assert_eq!(sideways(t, m.whole, room, true), Some(least), "drawn as wide as its words, scrolled");
+    assert!(t.rows.iter().all(|row| !cell_widths(row, &columns, &m.columns, least, 0.0).1), "side by side there");
+    assert_eq!(sideways(t, m.whole, least + 10.0, true), None, "it fits");
+    // A newsletter's grid of products in its page: one under the other, as before.
+    let product = |n: u32| format!("<td width=\"280\"><img src=\"cid:p{n}@x\" width=\"260\" height=\"260\"><p>Product {n}</p></td>");
+    let products = html_layout(&format!(
+        "<table width=\"600\" align=\"center\"><tr><td><table width=\"600\"><tr>{}{}</tr><tr>{}{}</tr></table></td></tr></table>",
+        product(1),
+        product(2),
+        product(3),
+        product(4)
+    ));
+    let grid = all_tables(&products).into_iter().find(|t| t.rows.len() == 2).unwrap_or_else(|| panic!("the products: {products:?}"));
+    let m = with_ui(|ui| measured(ui, &key(), grid));
+    assert_eq!(sideways(grid, m.whole, 100.0, true), None);
 }
 
 /// Every table in `blocks`, those inside others too (in their cells and the boxes over them).

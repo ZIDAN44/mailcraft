@@ -15,10 +15,12 @@ use serde::{Deserialize, Serialize};
 use crate::RichText;
 
 mod blocks;
+mod collapse;
 mod flat;
 mod node;
 mod parse;
 mod ready;
+mod row_spans;
 mod write;
 pub(crate) use blocks::background_pictures;
 use blocks::*;
@@ -213,7 +215,8 @@ enum Kid {
     Text(String),
 }
 
-/// `#rgb`, `#rrggbb`, `rgb(r, g, b)` or a few colour names.
+/// `#rgb`, `#rrggbb`, `rgb(r, g, b)`, or a colour's name: HTML's sixteen (Excel writes a fill of
+/// one of them by its name) and a few more.
 fn color(v: &str) -> Option<[u8; 3]> {
     let v = v.trim().trim_end_matches(';');
     if let Some(hex) = v.strip_prefix('#') {
@@ -234,7 +237,7 @@ fn color(v: &str) -> Option<[u8; 3]> {
         let on_white = |c: f32| (c.clamp(0.0, 255.0) + (255.0 - c.clamp(0.0, 255.0)) * through).round() as u8;
         return Some([on_white(*parts.first()?), on_white(*parts.get(1)?), on_white(*parts.get(2)?)]);
     }
-    match v {
+    match v.to_ascii_lowercase().as_str() {
         "white" => Some([255, 255, 255]),
         "black" => Some([0, 0, 0]),
         "red" => Some([255, 0, 0]),
@@ -243,6 +246,16 @@ fn color(v: &str) -> Option<[u8; 3]> {
         "gray" | "grey" => Some([128, 128, 128]),
         "silver" => Some([192, 192, 192]),
         "lightgray" | "lightgrey" => Some([211, 211, 211]),
+        "yellow" => Some([255, 255, 0]),
+        "lime" => Some([0, 255, 0]),
+        "aqua" | "cyan" => Some([0, 255, 255]),
+        "fuchsia" | "magenta" => Some([255, 0, 255]),
+        "maroon" => Some([128, 0, 0]),
+        "navy" => Some([0, 0, 128]),
+        "olive" => Some([128, 128, 0]),
+        "purple" => Some([128, 0, 128]),
+        "teal" => Some([0, 128, 128]),
+        "orange" => Some([255, 165, 0]),
         _ => None,
     }
 }
@@ -394,9 +407,10 @@ pub fn inline_css(html: &str) -> String {
     done.unwrap_or_else(|_| html.to_string())
 }
 
-/// Whether HTML (lower-cased) sets the size of its text (`font-size`, `<font>`).
+/// Whether HTML (lower-cased) sets the size or the typeface of its text (`font-size`,
+/// `font-family`, `<font>`).
 fn sets_sizes(lower: &str) -> bool {
-    lower.contains("font-size") || lower.contains("<font")
+    lower.contains("font-size") || lower.contains("font-family") || lower.contains("<font")
 }
 
 /// Whether HTML (lower-cased) has a style sheet or sets sizes: what writing styles in changes.
@@ -524,13 +538,13 @@ fn write(k: &Kid, out: &mut String) {
 }
 
 /// [`write`], as it's shown ([`How::shown`]).
-fn write_shown(k: &Kid, out: &mut String, size: u16, bold: bool) {
-    write_as(k, out, How::shown(size, bold));
+fn write_shown(k: &Kid, out: &mut String, size: u16, bold: bool, italic: bool, face: Option<&str>, faces: &std::cell::RefCell<Vec<String>>) {
+    write_as(k, out, How::shown(size, bold, italic, face, faces));
 }
 
 /// [`write_shown`], every table in it written as blocks.
-fn write_flat(k: &Kid, out: &mut String, size: u16, bold: bool) {
-    write_as(k, out, How::flat(size, bold));
+fn write_flat(k: &Kid, out: &mut String, size: u16, bold: bool, italic: bool, face: Option<&str>, faces: &std::cell::RefCell<Vec<String>>) {
+    write_as(k, out, How::flat(size, bold, italic, face, faces));
 }
 
 /// A copy of a part of the tree, all of what's under it too (a deep copy).
@@ -604,22 +618,49 @@ pub(crate) fn html_layout_within(html: &str, max: usize) -> Vec<Block> {
         let root = parse(html);
         let mut css = String::new();
         collect_css(&root, &mut css, 0);
-        let mut ctx = Ctx { css, cells: 0, buttons: 0, color: None, around: Around::default(), unwrapped: 0, size: 0, bold: false };
+        let mut ctx = Ctx {
+            css,
+            cells: 0,
+            buttons: 0,
+            color: None,
+            around: Around::default(),
+            unwrapped: 0,
+            size: 0,
+            bold: false,
+            italic: false,
+            face: None,
+            faces: Default::default(),
+        };
         let body = find(&root, "body", 0).unwrap_or(&root);
-        // A body of a set width is a column of that width, as a box would be.
-        let out = if body.tag == "body" && matches!(body.width(), Some(Width::Px(_))) {
-            let column =
-                Node { tag: "div".into(), attrs: body.attrs.clone(), kids: body.kids.iter().map(copy).collect(), styles: Default::default() };
-            blocks(&[Kid::El(column)], &mut ctx, 0)
+        let out = if body.tag == "body" && strays(&root, body, 0) {
+            // Words outside the body as well (#389): everything, in the order it comes.
+            blocks(&opened(&root.kids, 0), &mut ctx, 0)
+        } else if body.tag == "body" && matches!(body.width(), Some(Width::Px(_))) {
+            blocks(&[Kid::El(column(body))], &mut ctx, 0)
         } else {
             blocks(&body.kids, &mut ctx, 0)
         };
-        if ctx.cells > MAX_CELLS { Vec::new() } else { out }
+        if ctx.cells > MAX_CELLS { (Vec::new(), false) } else { (out, cells_side_by_side(&root, 0)) }
     });
     match built {
-        Ok(b) if has_columns(&b) => b,
+        Ok((b, _)) if has_columns(&b) => b,
+        Ok((b, true)) if !b.is_empty() && drawn_in_lines(html, max) => b,
         _ => Vec::new(),
     }
+}
+
+/// Whether some table under `n` has a row of several cells, empty or not.
+fn cells_side_by_side(n: &Node, depth: usize) -> bool {
+    let kids = || n.kids.iter().filter_map(|k| if let Kid::El(e) = k { Some(e) } else { None });
+    depth <= MAX_OPEN
+        && ((n.tag == "tr" && kids().filter(|k| matches!(k.tag.as_str(), "td" | "th")).count() > 1)
+            || kids().any(|k| cells_side_by_side(k, depth + 1)))
+}
+
+/// Whether the message's text, flowing, has a table drawn in lines: one with no columns of words,
+/// but a row of empty cells among its rows (#419).
+fn drawn_in_lines(html: &str, max: usize) -> bool {
+    crate::html::html_to_rich_within(html, max, false, &[]).iter().flatten().any(|s| s.text.contains(['┬', '┴', '┼', '│']))
 }
 
 /// A CSS or attribute width: `600`, `600px`, `450pt` (as Outlook writes them), `37.5em`, `80%`.
@@ -652,6 +693,40 @@ fn find<'a>(n: &'a Node, tag: &str, depth: usize) -> Option<&'a Node> {
         return None;
     }
     n.kids.iter().find_map(|k| if let Kid::El(e) = k { find(e, tag, depth + 1) } else { None })
+}
+
+/// Whether `n` (the tree's root, or its `<html>`) shows something outside `body`, the body that
+/// was found: a help desk's lines before the `<html>` of the description it was sent (#389),
+/// between its `<head>` and `<body>`, after its `</html>`, or a second body.
+fn strays(n: &Node, body: &Node, depth: usize) -> bool {
+    depth <= 8
+        && n.kids.iter().any(|k| match k {
+            Kid::Text(t) => !t.trim().is_empty(),
+            Kid::El(e) if std::ptr::eq(e, body) || e.hidden() => false,
+            Kid::El(e) if e.tag == "html" => strays(e, body, depth + 1),
+            Kid::El(e) => e.has_text(0) || e.has_picture(0),
+        })
+}
+
+/// `kids` with the `<html>` and `<body>` elements among them opened: what they hold in their
+/// place, everything in the order it comes, as a browser reads it into one body. A body of a set
+/// width stays a column of that width.
+fn opened(kids: &[Kid], depth: usize) -> Vec<Kid> {
+    let mut out = Vec::new();
+    for k in kids {
+        match k {
+            Kid::El(e) if e.tag == "html" && depth < 8 => out.extend(opened(&e.kids, depth + 1)),
+            Kid::El(e) if e.tag == "body" && matches!(e.width(), Some(Width::Px(_))) => out.push(Kid::El(column(e))),
+            Kid::El(e) if e.tag == "body" => out.extend(e.kids.iter().map(copy)),
+            k => out.push(copy(k)),
+        }
+    }
+    out
+}
+
+/// A body of a set width as a column of that width, as a box would be.
+fn column(body: &Node) -> Node {
+    Node { tag: "div".into(), attrs: body.attrs.clone(), kids: body.kids.iter().map(copy).collect(), styles: Default::default() }
 }
 
 /// Every `<style>` element, written again (without a `</` that could end it early).

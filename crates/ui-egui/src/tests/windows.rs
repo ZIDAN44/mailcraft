@@ -2,13 +2,22 @@
 
 use super::*;
 
+mod columns;
+mod edit_subject;
+mod items;
 pub(super) mod layout;
+mod own_passes;
+mod sizes;
 mod source;
+mod stepping;
+mod titles;
+mod work_area;
+mod zoom;
 
 #[test]
 fn in_the_browser_a_popped_out_message_opens_in_a_window_of_its_own() {
     let (a, _) = app("tabs");
-    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let opened = crate::tests::Shared::new(Vec::new());
     let mut a = MailApp::new(a.session, Box::new(NullBackend), Box::new(PageServices(opened.clone())));
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
@@ -34,7 +43,7 @@ fn in_the_browser_a_popped_out_message_opens_in_a_window_of_its_own() {
 #[test]
 fn a_message_page_s_reply_has_the_address_book() {
     let (a, _) = app("page-names");
-    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let opened = crate::tests::Shared::new(Vec::new());
     let mut tab = MailApp::new(a.session, Box::new(NullBackend), Box::new(PageServices(opened)));
     let ctx = egui::Context::default();
     let k = tab.session.list[0].key.clone();
@@ -74,6 +83,58 @@ fn double_clicked_mail_opens_in_its_own_window() {
     frame(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)]);
     frame(&ctx, &mut a, vec![]);
     assert!(a.session.windows.is_empty(), "Escape closes the window");
+}
+
+/// A relaxed double-click on a message opens it in its own window: 0.4 s between the clicks,
+/// which Windows and macOS count as a double-click. egui's own 0.3 s took it for two single
+/// clicks, and nothing opened (as AniCraft found).
+#[test]
+fn a_relaxed_double_click_opens_the_message() {
+    use egui::{PointerButton, Pos2, RawInput, Rect};
+    let (mut a, _) = app("relaxed-double-click");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = windows::layout::SIZE.with(std::cell::Cell::get);
+    let mut time = 0.0;
+    let mut at = |a: &mut MailApp, after: f64, events: Vec<Event>| {
+        time += after;
+        windows::layout::dress(a);
+        let input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)), time: Some(time), events, ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+        windows::layout::look(a, &out.shapes);
+        out.textures_delta.clear();
+        out
+    };
+    let mut out = at(&mut a, 0.1, vec![]);
+    for _ in 0..3 {
+        out = at(&mut a, 0.1, vec![]);
+    }
+    let rows: Vec<Rect> = named_in(&out).into_iter().filter(|n| n.role == egui::accesskit::Role::ListItem).filter_map(|n| n.rect).collect();
+    let row = rows.iter().min_by(|x, y| x.min.y.total_cmp(&y.min.y)).expect("a message in the list").center();
+    let button = |pressed| Event::PointerButton { pos: row, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    at(&mut a, 0.1, vec![Event::PointerMoved(row), button(true)]);
+    at(&mut a, 0.05, vec![button(false)]);
+    at(&mut a, 0.4, vec![button(true)]);
+    at(&mut a, 0.05, vec![button(false)]);
+    for _ in 0..2 {
+        at(&mut a, 0.05, vec![]);
+    }
+    assert_eq!(a.session.windows.len(), 1, "the message opened in its own window");
+}
+
+/// One notch of a mouse wheel scrolls a pane three rows, as the desktop's lists do (issue #392):
+/// egui's own 40 points, a row and a half, made a long folder list slow to get through.
+#[test]
+fn a_wheel_notch_scrolls_three_rows() {
+    let (mut a, _) = app("wheel-notch");
+    let ctx = egui::Context::default();
+    // The first frame installs the fonts and draws nothing.
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    // A Mac keeps egui's own: its wheel's lines are a few points each.
+    let want = if cfg!(target_os = "macos") { egui::InputOptions::default().line_scroll_speed } else { 3.0 * crate::sizes::PANE_CONTROL_H };
+    assert_eq!(ctx.options(|o| o.input_options.line_scroll_speed), want);
 }
 
 /// A message's own window: its attachment buttons work on its message, not the one in the
@@ -274,7 +335,7 @@ fn craft_fonts_are_the_last_fallbacks() {
 #[test]
 fn window_places_open_only_where_they_make_sense() {
     use crate::WindowPlace;
-    let p = |x: f32, y: f32, w: f32, h: f32| WindowPlace { x, y, w, h, maximized: false, monitor: None };
+    let p = |x: f32, y: f32, w: f32, h: f32| WindowPlace { x, y, w, h, maximized: false, full_screen: false, monitor: None };
     assert!(p(213.0, 157.0, 1011.0, 707.0).usable().is_some());
     assert!(p(-1920.0, 40.0, 900.0, 700.0).usable().is_some(), "a screen to the left");
     assert!(p(100.0, 100.0, 50.0, 40.0).usable().is_none(), "too small to use");
@@ -284,18 +345,66 @@ fn window_places_open_only_where_they_make_sense() {
     assert!(!v.maximized, "saved before maximized was kept");
 }
 
+/// Issue #310 (KDE Plasma): on Wayland no window knows where it is, and neither its size nor
+/// its being maximized was noted, so every start opened a small window. Its size is noted with no
+/// place, maximized too (the first thing known of it, or after), and opening again uses both. Under
+/// XWayland a window maximized as it opened, which the window manager passed over as it wasn't
+/// shown yet, is asked again on its first frame.
+#[test]
+fn a_window_with_no_known_place_keeps_its_size_and_maximized() {
+    use crate::WindowPlace;
+    let raw = |info: egui::ViewportInfo, size: egui::Vec2| egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+        viewports: std::iter::once((egui::ViewportId::ROOT, info)).collect(),
+        ..Default::default()
+    };
+    let noted = |info: egui::ViewportInfo, size: egui::Vec2, place: &mut Option<WindowPlace>| {
+        let ctx = egui::Context::default();
+        ctx.run_ui(raw(info, size), |ui| WindowPlace::note(place, ui)).textures_delta.clear();
+    };
+    // As Wayland says it: no outer or inner rect, only whether it's maximized and its monitor.
+    let wayland = |maximized: bool| egui::ViewportInfo {
+        maximized: Some(maximized),
+        monitor_size: Some(egui::vec2(2560.0, 1440.0)),
+        native_pixels_per_point: Some(1.0),
+        ..Default::default()
+    };
+    let mut place = None;
+    noted(wayland(false), egui::vec2(1500.0, 900.0), &mut place);
+    let p = place.expect("its size noted, with no place known");
+    assert_eq!((p.w, p.h, p.maximized), (1500.0, 900.0, false));
+    noted(wayland(true), egui::vec2(2560.0, 1400.0), &mut place);
+    let p = place.expect("still noted");
+    assert!(p.maximized && p.w == 1500.0, "maximized, its own size kept: {p:?}");
+    let opened = p.apply(crate::os_window(), 1.0);
+    assert_eq!((opened.inner_size, opened.maximized), (Some(egui::vec2(1500.0, 900.0)), Some(true)));
+    // Maximized from its very first frame: noted so, with a size to come back to.
+    let mut first = None;
+    noted(wayland(true), egui::vec2(2560.0, 1400.0), &mut first);
+    assert!(first.is_some_and(|p| p.maximized && p.usable().is_some()), "{first:?}");
+    // Opened maximized, and not (the window manager passed over it): asked again, once its
+    // monitor is known; already maximized, nothing asked.
+    for (now, asked) in [(false, true), (true, false)] {
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(raw(wayland(now), egui::vec2(1500.0, 900.0)), |ui| crate::after_open(ui, Some(p)));
+        out.textures_delta.clear();
+        let sent = out.viewport_output.values().flat_map(|v| v.commands.clone()).any(|c| matches!(c, egui::ViewportCommand::Maximized(true)));
+        assert_eq!(sent, asked, "maximized now: {now}");
+    }
+}
+
 /// A window restored onto a monitor that went away is brought back, centred on the primary one;
 /// one on the monitor it was saved on stays put; a maximized one fills whichever monitor it gets.
 #[test]
 fn a_window_whose_monitor_went_comes_back_on_screen() {
     use crate::WindowPlace;
-    let saved = WindowPlace { x: 2100.0, y: 50.0, w: 1200.0, h: 800.0, maximized: false, monitor: Some([1920.0, 1080.0]) };
+    let saved = WindowPlace { x: 2100.0, y: 50.0, w: 1200.0, h: 800.0, maximized: false, full_screen: false, monitor: Some([1920.0, 1080.0]) };
     let info = |monitor: egui::Vec2| egui::ViewportInfo { monitor_size: Some(monitor), ..Default::default() };
-    assert_eq!(saved.rescue(&info(egui::vec2(1600.0, 900.0)), None), Some(egui::pos2(200.0, 50.0)));
-    assert_eq!(saved.rescue(&info(egui::vec2(1920.0, 1080.0)), None), None, "the same monitor");
-    assert_eq!(saved.rescue(&egui::ViewportInfo::default(), None), None, "not known yet");
-    assert_eq!(WindowPlace { maximized: true, ..saved }.rescue(&info(egui::vec2(1600.0, 900.0)), None), None);
-    assert_eq!(WindowPlace { monitor: None, ..saved }.rescue(&info(egui::vec2(1600.0, 900.0)), None), None, "saved before monitors were kept");
+    assert_eq!(saved.rescue(&info(egui::vec2(1600.0, 900.0)), None, 1.0), Some(egui::pos2(200.0, 50.0)));
+    assert_eq!(saved.rescue(&info(egui::vec2(1920.0, 1080.0)), None, 1.0), None, "the same monitor");
+    assert_eq!(saved.rescue(&egui::ViewportInfo::default(), None, 1.0), None, "not known yet");
+    assert_eq!(WindowPlace { maximized: true, ..saved }.rescue(&info(egui::vec2(1600.0, 900.0)), None, 1.0), None);
+    assert_eq!(WindowPlace { monitor: None, ..saved }.rescue(&info(egui::vec2(1600.0, 900.0)), None, 1.0), None, "saved before monitors were kept");
 }
 
 /// A window restored where no monitor is any more, though one of the same size took the place of
@@ -307,23 +416,23 @@ fn a_window_on_no_monitor_comes_back_though_the_sizes_match() {
     use crate::{Monitors, WindowPlace};
     let left = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1920.0, 1080.0));
     let right = egui::Rect::from_min_size(egui::pos2(1920.0, 0.0), egui::vec2(1920.0, 1080.0));
-    let saved = WindowPlace { x: 2100.0, y: 50.0, w: 1200.0, h: 800.0, maximized: false, monitor: Some([1920.0, 1080.0]) };
+    let saved = WindowPlace { x: 2100.0, y: 50.0, w: 1200.0, h: 800.0, maximized: false, full_screen: false, monitor: Some([1920.0, 1080.0]) };
     let at = |x: f32, y: f32| egui::ViewportInfo {
         monitor_size: Some(egui::vec2(1920.0, 1080.0)),
         outer_rect: Some(egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(1200.0, 830.0))),
         native_pixels_per_point: Some(1.0),
         ..Default::default()
     };
-    let one = Monitors { all: vec![left], primary: Some(left) };
-    let both = Monitors { all: vec![left, right], primary: Some(left) };
-    assert_eq!(saved.rescue(&at(2100.0, 50.0), Some(&one)), Some(egui::pos2(360.0, 140.0)), "its monitor went");
-    assert_eq!(saved.rescue(&at(2100.0, 50.0), Some(&both)), None, "still there");
-    assert_eq!(saved.rescue(&at(2100.0, 50.0), None), None, "the system lists none: sizes only");
-    assert_eq!(saved.rescue(&at(1920.0 - 96.0, 50.0), Some(&one)), None, "enough of its top edge to drag by");
-    assert_eq!(saved.rescue(&at(1920.0 - 95.0, 50.0), Some(&one)), Some(egui::pos2(360.0, 140.0)));
-    assert_eq!(saved.rescue(&at(100.0, -900.0), Some(&one)), Some(egui::pos2(360.0, 140.0)), "its top edge above every monitor");
-    assert_eq!(WindowPlace { monitor: None, ..saved }.rescue(&at(2100.0, 50.0), Some(&one)), Some(egui::pos2(360.0, 140.0)));
-    assert_eq!(WindowPlace { maximized: true, ..saved }.rescue(&at(2100.0, 50.0), Some(&one)), None);
+    let one = Monitors { all: vec![left], primary: Some(left), ..Default::default() };
+    let both = Monitors { all: vec![left, right], primary: Some(left), ..Default::default() };
+    assert_eq!(saved.rescue(&at(2100.0, 50.0), Some(&one), 1.0), Some(egui::pos2(360.0, 140.0)), "its monitor went");
+    assert_eq!(saved.rescue(&at(2100.0, 50.0), Some(&both), 1.0), None, "still there");
+    assert_eq!(saved.rescue(&at(2100.0, 50.0), None, 1.0), None, "the system lists none: sizes only");
+    assert_eq!(saved.rescue(&at(1920.0 - 96.0, 50.0), Some(&one), 1.0), None, "enough of its top edge to drag by");
+    assert_eq!(saved.rescue(&at(1920.0 - 95.0, 50.0), Some(&one), 1.0), Some(egui::pos2(360.0, 140.0)));
+    assert_eq!(saved.rescue(&at(100.0, -900.0), Some(&one), 1.0), Some(egui::pos2(360.0, 140.0)), "its top edge above every monitor");
+    assert_eq!(WindowPlace { monitor: None, ..saved }.rescue(&at(2100.0, 50.0), Some(&one), 1.0), Some(egui::pos2(360.0, 140.0)));
+    assert_eq!(WindowPlace { maximized: true, ..saved }.rescue(&at(2100.0, 50.0), Some(&one), 1.0), None);
     // The primary monitor left of the origin, and at twice the pixels: in points, centred on it.
     let primary = egui::Rect::from_min_size(egui::pos2(-2560.0, 240.0), egui::vec2(2560.0, 1440.0));
     let hidpi = egui::ViewportInfo {
@@ -331,8 +440,8 @@ fn a_window_on_no_monitor_comes_back_though_the_sizes_match() {
         outer_rect: Some(egui::Rect::from_min_size(egui::pos2(5000.0, 50.0), egui::vec2(1200.0, 830.0))),
         ..at(0.0, 0.0)
     };
-    let far = Monitors { all: vec![primary], primary: Some(primary) };
-    assert_eq!(saved.rescue(&hidpi, Some(&far)), Some(egui::pos2(-1280.0 + 40.0, 120.0)));
+    let far = Monitors { all: vec![primary], primary: Some(primary), ..Default::default() };
+    assert_eq!(saved.rescue(&hidpi, Some(&far), 1.0), Some(egui::pos2(-1280.0 + 40.0, 120.0)));
 }
 
 /// A window too big for its screen, frame included, shrinks to fit and is centred; one that fits
@@ -442,11 +551,11 @@ fn windows_of_their_own_carry_the_app_id() {
 }
 
 /// Services saying the window has no system title bar (Windows, issue #22).
-struct OwnTitleBar(std::rc::Rc<std::cell::Cell<u32>>);
+struct OwnTitleBar(crate::tests::Shared<u32>);
 
 impl OwnTitleBar {
     fn new() -> OwnTitleBar {
-        OwnTitleBar(std::rc::Rc::default())
+        OwnTitleBar(crate::tests::Shared::default())
     }
 }
 
@@ -459,7 +568,7 @@ impl crate::Services for OwnTitleBar {
         true
     }
     fn before_zoom(&mut self) {
-        self.0.set(self.0.get() + 1);
+        *self.0.borrow_mut() += 1;
     }
 }
 
@@ -470,7 +579,7 @@ impl crate::Services for OwnTitleBar {
 fn the_window_is_told_before_its_own_title_bar_zooms_it() {
     let (a, _) = app("told-before-maximize");
     let told = OwnTitleBar::new();
-    let count = std::rc::Rc::clone(&told.0);
+    let count = told.0.clone();
     let mut a = MailApp::new(a.session, Box::new(NullBackend), Box::new(told));
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
@@ -502,20 +611,20 @@ fn the_window_is_told_before_its_own_title_bar_zooms_it() {
     let free = egui::pos2(at("Send / Receive all folders (F9)").x - 20.0, 20.0);
     run(&mut a, click(min), false);
     run(&mut a, vec![], false);
-    assert_eq!(count.get(), 0, "Minimize says nothing");
+    assert_eq!(*count.borrow(), 0, "Minimize says nothing");
     run(&mut a, click(max), false);
-    assert_eq!(count.get(), 1, "the button says so, in the same frame as the command");
+    assert_eq!(*count.borrow(), 1, "the button says so, in the same frame as the command");
     run(&mut a, vec![], false);
-    assert_eq!(count.get(), 1, "once");
+    assert_eq!(*count.borrow(), 1, "once");
     time.set(time.get() + 1.0);
     run(&mut a, click(free), false);
     run(&mut a, click(free), false);
-    assert_eq!(count.get(), 2, "so does a double-click on the bar");
+    assert_eq!(*count.borrow(), 2, "so does a double-click on the bar");
     run(&mut a, vec![], true);
     time.set(time.get() + 1.0);
     run(&mut a, click(max), true);
     run(&mut a, vec![], true);
-    assert_eq!(count.get(), 3, "so does Restore");
+    assert_eq!(*count.borrow(), 3, "so does Restore");
 }
 
 /// Issue #22: on Windows the top bar is the window's title bar, in MailCraft's colour as
@@ -560,6 +669,9 @@ fn the_top_bar_is_the_window_title_bar_when_it_has_none_of_the_systems() {
     assert!(min.right() <= max.left() + 0.5 && max.right() <= close.left() + 0.5);
     let settings = at("Accounts and settings");
     assert!(settings.right() <= min.left(), "the bar's controls keep clear of the window's buttons: {settings:?} {min:?}");
+    // Audit S14: the theme is under View and in Options; the bar had a button for it beside
+    // settings, a gap between it and the search box.
+    assert!(!seen.iter().any(|(l, _)| l.starts_with("Switch to")), "no theme button on the bar: {seen:?}");
     // Each button does what the system's does.
     for (r, what) in [(close, "close"), (max, "maximize"), (min, "minimize")] {
         let out = run(&mut a, click(r.center()));

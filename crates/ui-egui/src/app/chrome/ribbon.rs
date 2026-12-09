@@ -4,6 +4,9 @@ use crate::*;
 
 mod mail_tabs;
 mod modules;
+mod toolbar;
+
+pub(crate) use toolbar::{customize_menu, icon as toolbar_icon};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum RibbonTab {
@@ -69,6 +72,11 @@ impl MailApp {
                 acts.push(Action::Run("view.hideRibbon", json!({})));
             }
         }
+        // The Search tab's room kept while it isn't shown (in Mail, where it comes and goes): the
+        // search box after the tabs moved under the pointer as it came.
+        if !searching && s.module == Module::Mail {
+            ui.scope_builder(egui::UiBuilder::new().invisible(), |ui| tab_button(ui, &t, tl!("Search"), Some(false)));
+        }
     }
 
     /// Whether the ribbon's buttons are drawn: always, unless it's hidden and no tab was clicked.
@@ -90,8 +98,10 @@ impl MailApp {
         }
     }
 
-    /// The ribbon's buttons: those of the module shown (`ribbon/modules.rs`), or in Mail the tab
-    /// chosen's (`ribbon/mail_tabs.rs`).
+    /// The ribbon's buttons: the tab chosen's, Mail's (`ribbon/mail_tabs.rs`) or the module's
+    /// shown (`ribbon/modules.rs`). Send / Receive is the same in every module; Home and View
+    /// are each module's own, as Outlook's (issue #142: in Calendar, People, Tasks and Notes the
+    /// tabs changed nothing, Home's buttons always shown).
     pub(crate) fn ribbon(&mut self, ui: &mut Ui, acts: &mut Vec<Action>) {
         let t = self.ui.tokens;
         // The buttons sit on a card with an edge, as Outlook's (issue #8): its place is kept here
@@ -100,13 +110,14 @@ impl MailApp {
         let top = ui.cursor().top();
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique(RIBBON_CARD), Some((slot, top))));
         ui.add_space(3.0);
-        if self.session.module != Module::Mail {
+        if self.session.module != Module::Mail && self.ui.tab != RibbonTab::SendReceive {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
-                match self.session.module {
-                    Module::Calendar => self.ribbon_calendar(ui, acts),
-                    Module::Tasks => self.ribbon_tasks(ui, acts),
-                    Module::Notes => self.ribbon_notes(ui, acts),
+                match (self.session.module, self.ui.tab == RibbonTab::View) {
+                    (_, true) => self.ribbon_module_view(ui, acts),
+                    (Module::Calendar, _) => self.ribbon_calendar(ui, acts),
+                    (Module::Tasks, _) => self.ribbon_tasks(ui, acts),
+                    (Module::Notes, _) => self.ribbon_notes(ui, acts),
                     _ => self.ribbon_people(ui, acts),
                 }
             });
@@ -119,6 +130,9 @@ impl MailApp {
         // gridcraft's ribbon found).
         // Right to left it starts scrolled to the right, where the row starts.
         let rtl = i18n::current().rtl();
+        // Its bar's line over the buttons' lower edge, as before: room for it made the ribbon taller
+        // in a narrow window than in a wide one.
+        ui.spacing_mut().scroll.floating_allocated_width = 0.0;
         egui::ScrollArea::horizontal().id_salt(("ribbon", ust.tab)).stick_to_right(rtl).show(ui, |ui| {
             widgets::scrolled_row(ui, |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
@@ -147,16 +161,21 @@ fn tab_button(ui: &mut Ui, t: &Tokens, label: &str, on: Option<bool>) -> egui::R
     let shown = on == Some(true);
     let (on_color, off_color) = tab_colors(t);
     let color = if shown { on_color } else { off_color };
-    let font = if shown { theme::bold(13.5) } else { theme::regular(13.5) };
+    let font = if shown { theme::semibold(crate::sizes::BODY) } else { theme::regular(crate::sizes::BODY) };
     let galley = ui.painter().layout_no_wrap(label.to_string(), font, color);
     let height = ui.available_height().clamp(22.0, 30.0);
     let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 18.0, height), Sense::click());
     widgets::named(ui, &resp, label, true, on);
     if resp.hovered() {
-        ui.painter().rect_filled(rect.shrink2(vec2(1.0, 1.0)), 5.0, widgets::bar_wash(t));
+        ui.painter().rect_filled(rect.shrink2(vec2(1.0, 1.0)), f32::from(crate::sizes::CONTROL_RADIUS), widgets::bar_wash(t));
     }
     if resp.has_focus() {
-        ui.painter().rect_stroke(rect.shrink(1.0), 5.0, egui::Stroke::new(1.5, on_color), egui::StrokeKind::Inside);
+        ui.painter().rect_stroke(
+            rect.shrink(1.0),
+            f32::from(crate::sizes::CONTROL_RADIUS),
+            egui::Stroke::new(1.5, on_color),
+            egui::StrokeKind::Inside,
+        );
     }
     ui.painter().galley(rect.center() - galley.size() / 2.0, galley, color);
     resp
@@ -176,7 +195,10 @@ pub(crate) fn card_under_ribbon(ui: &Ui, t: &Tokens, room: egui::Rect) {
     }
     let rect = egui::Rect::from_min_max(egui::pos2(room.left() - 5.0, top), egui::pos2(room.right() + 5.0, bottom));
     let fill = if t.dark { t.surface } else { egui::Color32::WHITE };
-    ui.painter().set(slot, egui::epaint::RectShape::new(rect, 8.0, fill, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside));
+    // Its fill alone, no outline: the line under the ribbon is its one edge (the card's outline
+    // and the panel's made four edges within 47 points).
+    ui.painter()
+        .set(slot, egui::epaint::RectShape::new(rect, f32::from(crate::sizes::SURFACE_RADIUS), fill, egui::Stroke::NONE, egui::StrokeKind::Inside));
 }
 
 /// The ribbon's height (its row of buttons), the same whichever tab is shown.
@@ -220,7 +242,7 @@ fn module_button(ui: &mut Ui, t: &Tokens, module: Module, (m, icon, label, code)
     let on = m == module;
     widgets::named(ui, &resp, tl!(label), true, Some(on));
     if on || resp.hovered() {
-        ui.painter().rect_filled(r, 6.0, if on { t.accent_soft } else { t.hover });
+        ui.painter().rect_filled(r, f32::from(crate::sizes::CONTROL_RADIUS), if on { t.accent_soft } else { t.hover });
     }
     icons::paint(ui.painter(), icons::centered(r, 19.0), icon, if on { t.accent } else { t.dim });
     if resp.on_hover_text(tl!(label)).clicked() {
@@ -237,7 +259,7 @@ pub(crate) fn quick_steps_menu(ui: &mut egui::Ui, s: &Session, acts: &mut Vec<Ac
     for (i, q) in s.prefs.quick_steps.iter().enumerate() {
         let mut b = egui::Button::new(q.name.as_str());
         if i < 9 {
-            b = b.shortcut_text(format!("Ctrl+Shift+{}", i + 1));
+            b = b.shortcut_text(tf!("Ctrl+Shift+{n}", n = i + 1));
         }
         if ui.add_enabled(has, b).clicked() {
             acts.push(Action::Run("quickStep.run", json!({"index": i})));
@@ -250,7 +272,7 @@ pub(crate) fn quick_steps_menu(ui: &mut egui::Ui, s: &Session, acts: &mut Vec<Ac
         ui.close();
     }
     if !s.prefs.quick_steps.is_empty() {
-        ui.menu_button(tl!("Edit a Quick Step"), |ui| {
+        crate::menus::submenu(ui, tl!("Edit a Quick Step"), |ui| {
             for q in &s.prefs.quick_steps {
                 if ui.button(q.name.as_str()).clicked() {
                     acts.push(Action::Dialog(Dialog::QuickStep(Box::new(crate::dialogs::QuickStepForm::edit(s, q)))));

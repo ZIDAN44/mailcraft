@@ -16,7 +16,7 @@ const PIECED: &[u8] = b"\0MailCraft:pieces\0";
 pub(super) const WHOLE_MAX: usize = PAGE - PAGE_SLACK;
 /// A file kept compressed starts with this, then its deflate stream.
 pub(super) const DEFLATED: &[u8] = b"\0MailCraft:deflate\0";
-/// Files smaller than this aren't worth compressing.
+/// Files smaller than this aren't worth compressing: they're kept as fixed codes ([`fixed`]).
 pub(super) const DEFLATE_MIN: usize = 1024;
 /// What [`pack`]'s buffer starts at, as a fraction of the file (eight tenths): base64
 /// attachments, most of an imported message, come to about 0.76.
@@ -27,7 +27,8 @@ pub(super) const INFLATE_MAX: u64 = 1 << 30;
 /// long it is, and a crafted one can say 1 GiB with no pieces at all.
 const RESERVE_MAX: usize = 64 << 20;
 
-/// A file as kept: compressed (fast deflate) when that saves a tenth or more.
+/// A file as kept: compressed (fast deflate) when that saves a tenth or more; a small one as
+/// fixed codes ([`fixed`]), never as its own bytes.
 ///
 /// miniz_oxide is called directly rather than through flate2: in the app, another crate turns
 /// flate2's zlib-rs backend on for everyone, and its fastest level (static Huffman tables) kept
@@ -45,11 +46,11 @@ const RESERVE_MAX: usize = 64 << 20;
 /// one, or as the note of one in pieces. Compressed, it reads back as it came, in every build.
 pub(super) fn pack(bytes: &[u8]) -> std::borrow::Cow<'_, [u8]> {
     use miniz_oxide::deflate::core::{CompressorOxide, TDEFLFlush, TDEFLStatus, compress, create_comp_flags_from_zip_params};
+    if bytes.len() < DEFLATE_MIN {
+        return fixed(bytes).into();
+    }
     if bytes.starts_with(DEFLATED) || bytes.starts_with(PIECED) {
         return [DEFLATED, &miniz_oxide::deflate::compress_to_vec(bytes, 1)].concat().into();
-    }
-    if bytes.len() < DEFLATE_MIN {
-        return bytes.into();
     }
     // Kept compressed only when it comes to less than this.
     let limit = bytes.len() - bytes.len() / 10;
@@ -81,6 +82,42 @@ pub(super) fn pack(bytes: &[u8]) -> std::borrow::Cow<'_, [u8]> {
     }
     out.truncate(at);
     out.into()
+}
+
+/// A small file as kept: [`DEFLATED`], then one deflate block of fixed codes (RFC 1951, 3.2.6),
+/// each byte its literal's code. Mail kept on disk isn't there to be read as it came by another
+/// program reading the data file, a scanner taking one message's script for the whole file:
+/// compressed, a small message would come out as a stored block, its own bytes again (no deflate
+/// setting rules those out), so it's written here. Every build reads it as a compressed file.
+/// It comes to at most an eighth more, and a few bytes.
+fn fixed(bytes: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(DEFLATED.len() + bytes.len() + bytes.len() / 8 + 3);
+    out.extend_from_slice(DEFLATED);
+    // Bits go from each byte's lowest; under 8 wait in `held`, never more than 16 with a code.
+    let (mut held, mut count) = (0u32, 0u32);
+    let mut put = |out: &mut Vec<u8>, bits: u32, len: u32| {
+        held |= bits << count;
+        count += len;
+        while count >= 8 {
+            out.push(held.to_le_bytes()[0]);
+            held >>= 8;
+            count -= 8;
+        }
+    };
+    // The last block (1), of fixed codes (01).
+    put(&mut out, 0b011, 3);
+    for &b in bytes {
+        // Literals 0 to 143 have 8-bit codes from 0x30, the rest 9-bit codes from 0x190; a
+        // Huffman code goes from its highest bit.
+        let (code, len) = if b < 144 { (0x30 + u32::from(b), 8) } else { (0x190 + u32::from(b) - 144, 9) };
+        put(&mut out, code.reverse_bits() >> (32 - len), len);
+    }
+    // The block's end: code 256, seven zero bits.
+    put(&mut out, 0, 7);
+    if count > 0 {
+        out.push(held.to_le_bytes()[0]);
+    }
+    out
 }
 
 /// [`pack`] for a file the caller lets go of: what doesn't compress is kept as it is, not copied.
@@ -261,7 +298,7 @@ impl Tables<'_> {
         let Some(v) = self.files.remove(key).map_err(disk)?.map(|g| g.value().to_vec()) else { return Ok(None) };
         let Some(len) = pieced_len(&v) else { return Ok(Some(v)) };
         let mut out = Vec::with_capacity(usize::try_from(len).unwrap_or(0).min(RESERVE_MAX));
-        for (_, piece) in self.pieces.extract_from_if((key, 0)..=(key, u32::MAX), |_, _| true).map_err(disk)?.flatten() {
+        for (_, piece) in self.pieces.extract_if((key, 0)..=(key, u32::MAX), |_, _| true).map_err(disk)?.flatten() {
             out.extend_from_slice(piece.value());
         }
         Ok(Some(out))

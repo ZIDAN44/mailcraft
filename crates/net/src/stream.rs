@@ -11,9 +11,11 @@ use rustls::{ClientConfig, ClientConnection, StreamOwned};
 
 use crate::{NetError, Result};
 
+pub(crate) mod binding;
+pub mod legacy;
 pub(crate) mod trust;
 pub use trust::Trusted;
-pub(crate) use trust::{system_roots, system_verifier};
+pub(crate) use trust::system_verifier;
 
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 pub const IO_TIMEOUT: Duration = Duration::from_secs(60);
@@ -74,7 +76,7 @@ impl Timeouts for TcpStream {
 }
 
 /// What every TLS connection trusts: the bundled Mozilla roots and the system's, less what the
-/// system distrusts ([`trust`]). SMTP's lettre checks the same way ([`trust::check_chain`]).
+/// system distrusts ([`trust`]).
 fn tls_config() -> Result<Arc<ClientConfig>> {
     static CONFIG: OnceLock<std::result::Result<Arc<ClientConfig>, String>> = OnceLock::new();
     CONFIG.get_or_init(|| trust::system_verifier().and_then(trust::client_config)).clone().map_err(NetError::Tls)
@@ -227,16 +229,25 @@ pub fn starttls(plain: Stream, unread: usize, host: &str, trusted: Trusted<'_>) 
 /// The handshake of [`tls`] (`trusted` is `None`: a web address, checked as ever, wherever it
 /// is) and of [`tls_trusting`].
 fn handshake(sock: TcpStream, host: &str, trusted: Option<Trusted<'_>>) -> Result<Stream> {
-    let name = ServerName::try_from(host.to_string()).map_err(|e| NetError::Tls(format!("{host}: {e}")))?;
+    match trusted {
+        Some(trusted) => tls_checked(sock, host, trust::system_verifier().map_err(NetError::Tls)?, trusted),
+        None => secure(sock, host, tls_config()?, None),
+    }
+}
+
+/// [`tls_trusting`], the usual check being `usual` (the system's, or a test's stand-in for it).
+pub(crate) fn tls_checked(sock: TcpStream, host: &str, usual: Arc<trust::Distrusting>, trusted: Trusted<'_>) -> Result<Stream> {
     let here = sock.peer_addr().is_ok_and(|a| on_this_computer(a.ip()));
-    let local = trusted.map(|trusted| trust::system_verifier().map(|usual| trust::Own::new(usual, trusted, host, here)));
-    let (config, local) = match local {
-        Some(check) => {
-            let check = check.map_err(NetError::Tls)?;
-            (trust::client_config(Arc::clone(&check)).map_err(NetError::Tls)?, Some(check))
-        }
-        None => (tls_config()?, None),
-    };
+    let check = trust::Own::new(usual, trusted, host, here);
+    let config = trust::client_config(Arc::clone(&check)).map_err(NetError::Tls)?;
+    secure(sock, host, config, Some(check))
+}
+
+/// The handshake itself, `config` checking the server's certificates; `local`, the account's
+/// own check, says which certificate it refused, for the user to be asked.
+fn secure(sock: TcpStream, host: &str, config: Arc<ClientConfig>, local: Option<Arc<trust::Own>>) -> Result<Stream> {
+    let name = ServerName::try_from(host.to_string()).map_err(|e| NetError::Tls(format!("{host}: {e}")))?;
+    let peer = sock.peer_addr().ok();
     let conn = ClientConnection::new(config, name).map_err(|e| NetError::Tls(e.to_string()))?;
     let mut s = StreamOwned::new(conn, sock);
     // Finish the handshake now so certificate problems surface as TLS errors, not later I/O.
@@ -244,11 +255,78 @@ fn handshake(sock: TcpStream, host: &str, trusted: Option<Trusted<'_>>) -> Resul
         if let Err(e) = s.conn.complete_io(&mut s.sock) {
             return Err(match local.as_ref().and_then(|l| l.refused()) {
                 Some(shown) => NetError::Untrusted(Box::new(shown)),
-                None => NetError::Tls(e.to_string()),
+                None => NetError::Tls(handshake_failed(host, &e, peer)),
             });
         }
     }
     Ok(Stream::Tls(Box::new(s)))
+}
+
+/// What a handshake that failed says. A server that hangs up on MailCraft's hello, or answers
+/// that they have no encryption in common, most likely offers only what's older than MailCraft
+/// uses (TLS 1.0 or 1.1, or TLS 1.2 with CBC ciphers alone): said so, with the server's name.
+/// An Exchange 2013 server reset the connection, and all that was said was the system's "an
+/// existing connection was forcibly closed", in its language (#153). The server at `peer` is
+/// asked once more, offering the older kinds too ([`legacy`]), so the words say what it takes,
+/// for its administrator: a POP server that takes only RSA key exchange or a short DHE key said
+/// no more than "may offer only older encryption" while Outlook connected. (After STARTTLS the
+/// second hello meets the server's plain greeting, which is nothing: the words stay as they were.)
+fn handshake_failed(host: &str, e: &io::Error, peer: Option<SocketAddr>) -> String {
+    use rustls::{AlertDescription as A, CertificateError, Error as E};
+    let hung_up = matches!(e.kind(), io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted | io::ErrorKind::UnexpectedEof);
+    let inner = e.get_ref().and_then(|inner| inner.downcast_ref::<E>());
+    if let Some(E::InvalidCertificate(CertificateError::NotValidForNameContext { presented, .. })) = inner {
+        return not_for_this_name(host, presented);
+    }
+    let refused = inner
+        .is_some_and(|r| matches!(r, E::AlertReceived(A::HandshakeFailure | A::ProtocolVersion | A::InsufficientSecurity) | E::PeerIncompatible(_)));
+    if !(hung_up || refused) {
+        return e.to_string();
+    }
+    log::warn!("{host}: the secure connection failed as it began: {e}");
+    if let Some(what) = peer.and_then(|at| legacy::ask(at, host)).and_then(|c| legacy::said(&c)) {
+        log::warn!("{host} takes {what}");
+        return format!(
+            "{host} offers only older encryption than MailCraft uses: asked again with older kinds offered too, it chose {what}. \
+             MailCraft needs TLS 1.3, or TLS 1.2 with an ECDHE cipher and AES-GCM or ChaCha20, which the server's administrator can turn on"
+        );
+    }
+    format!(
+        "{host} ended the connection as it was being secured ({e}): it may offer only older encryption than MailCraft \
+         uses (TLS 1.0 or 1.1, or TLS 1.2 without an ECDHE cipher with AES-GCM or ChaCha20), which the server's administrator can turn on"
+    )
+}
+
+/// A certificate made out to other names than `host`, which names them as rustls gives them
+/// (`DnsName("*.mailbox.org")`): said in plain words, with what to do. A domain's own `imap.`
+/// name often points at its mail service's server, whose certificate has the service's names
+/// (#402). Never an exception: a certificate for another name is what an attacker would show.
+fn not_for_this_name(host: &str, presented: &[String]) -> String {
+    /// Names said at most, and how long each: a certificate's are the server's to choose.
+    const NAMES: usize = 6;
+    const LONGEST: usize = 100;
+    let plain = |n: &String| {
+        let n = n.strip_prefix("DnsName(\"").and_then(|n| n.strip_suffix("\")")).unwrap_or(n);
+        let n = n.strip_prefix("IpAddress(").and_then(|n| n.strip_suffix(')')).unwrap_or(n);
+        n.chars().filter(|c| !c.is_control()).take(LONGEST).collect::<String>()
+    };
+    let mut names: Vec<String> = presented.iter().take(NAMES).map(plain).collect();
+    if presented.len() > NAMES {
+        names.push(format!("{} more", presented.len() - NAMES));
+    }
+    let named = match names.split_last() {
+        None => {
+            return format!(
+                "The certificate {host} shows names no server, so it can't be checked: ask the server's administrator for one made out to {host}"
+            );
+        }
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
+    };
+    format!(
+        "The certificate {host} shows is for {named}, not for {host}. Put the server name your mail service gives in \
+         the account's server settings (it will be one of those), or ask {host}'s administrator for a certificate made out to it"
+    )
 }
 
 #[cfg(test)]
@@ -297,6 +375,90 @@ mod tests {
         let by_name = why("localhost");
         assert!(by_name.contains("only addresses on the internet"), "a name resolving to it too: {by_name}");
         assert!(super::tcp("127.0.0.1", port).is_ok(), "the account's own servers may be anywhere");
+    }
+
+    /// A server that hangs up on the hello (as Exchange 2013 on an older Windows Server did,
+    /// #153) is said by name, with what's likely wrong; not only as the system's words for a
+    /// connection closed.
+    #[test]
+    fn a_server_that_hangs_up_on_the_hello_says_why_it_may_have() {
+        let server = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = server.local_addr().unwrap().port();
+        let hangs_up = std::thread::spawn(move || {
+            // MailCraft's hello, then the one asking what else it takes: both hung up on.
+            for _ in 0..2 {
+                let (mut c, _) = server.accept().unwrap();
+                // Some of the hello read, the rest left unread: closing then resets the connection.
+                let mut first = [0u8; 5];
+                let _ = std::io::Read::read_exact(&mut c, &mut first);
+            }
+        });
+        let sock = super::tcp("127.0.0.1", port).unwrap();
+        let e = super::tls(sock, "mail.example.com").err().map(|e| e.to_string()).unwrap_or_default();
+        hangs_up.join().unwrap();
+        assert!(e.contains("mail.example.com ended the connection as it was being secured") && e.contains("TLS 1.0"), "{e}");
+    }
+
+    /// A server that refuses MailCraft's hello but takes RSA key exchange when it's offered (as a
+    /// host's POP server did while Outlook connected) says so, by the cipher's name; the hello
+    /// asking for it is the second connection, and offers the older kinds.
+    #[test]
+    fn a_server_that_takes_only_older_encryption_says_which() {
+        use std::io::{Read, Write};
+        let server = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = server.local_addr().unwrap().port();
+        let old = std::thread::spawn(move || {
+            let hello = |c: &mut std::net::TcpStream| {
+                let mut head = [0u8; 5];
+                c.read_exact(&mut head).unwrap();
+                let mut body = vec![0u8; usize::from(u16::from_be_bytes([head[3], head[4]]))];
+                c.read_exact(&mut body).unwrap();
+                body
+            };
+            // MailCraft's own hello: no cipher in common.
+            let (mut first, _) = server.accept().unwrap();
+            hello(&mut first);
+            first.write_all(&[0x15, 3, 3, 0, 2, 2, 40]).unwrap();
+            // The second: it offers TLS_RSA_WITH_AES_256_CBC_SHA, which is chosen.
+            let (mut second, _) = server.accept().unwrap();
+            let offered = hello(&mut second);
+            assert!(offered.windows(2).any(|w| w == [0x00, 0x35]));
+            let mut body = vec![3, 3];
+            body.extend([7u8; 32]);
+            body.extend([0, 0x00, 0x35, 0]);
+            let mut message = vec![2, 0, 0, u8::try_from(body.len()).unwrap()];
+            message.extend(body);
+            let mut record = vec![0x16, 3, 3, 0, u8::try_from(message.len()).unwrap()];
+            record.extend(message);
+            second.write_all(&record).unwrap();
+        });
+        let sock = super::tcp("127.0.0.1", port).unwrap();
+        let e = super::tls(sock, "pop.example.com").err().map(|e| e.to_string()).unwrap_or_default();
+        old.join().unwrap();
+        assert!(e.contains("pop.example.com offers only older encryption"), "{e}");
+        assert!(e.contains("TLS 1.2 with RSA key exchange") && e.contains("TLS_RSA_WITH_AES_256_CBC_SHA"), "{e}");
+    }
+
+    /// A certificate for other names (a domain's own `imap.` name pointing at its mail service's
+    /// server, #402) says which names it's for, in plain words, and what to do; not rustls's
+    /// `DnsName("*.mailbox.org")`.
+    #[test]
+    fn a_certificate_for_another_name_says_which_names_it_is_for() {
+        use rustls::{CertificateError, Error, pki_types::ServerName};
+        let wrong = |presented: Vec<String>| {
+            let e = Error::InvalidCertificate(CertificateError::NotValidForNameContext {
+                expected: ServerName::try_from("imap.example.org").unwrap().to_owned(),
+                presented,
+            });
+            super::handshake_failed("imap.example.org", &std::io::Error::new(std::io::ErrorKind::InvalidData, e), None)
+        };
+        let e = wrong(vec![r#"DnsName("*.mail.example")"#.into(), r#"DnsName("mail.example")"#.into()]);
+        assert!(!e.contains("DnsName"), "{e}");
+        assert!(e.contains("imap.example.org") && e.contains("*.mail.example") && e.contains("mail.example or") && e.contains("server name"), "{e}");
+        assert!(wrong(Vec::new()).contains("imap.example.org"));
+        // A hostile certificate's names: only so many, only so long.
+        let e = wrong((0..100).map(|i| format!(r#"DnsName("{}{i}.example")"#, "a".repeat(500))).collect());
+        assert!(e.len() < 2000, "{}", e.len());
     }
 
     #[test]

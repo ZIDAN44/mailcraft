@@ -8,8 +8,20 @@ use mailcraft_engine::model::{Event, Job};
 
 use crate::VideoFrame;
 
+/// What the window's state needs to be shared with the windows of its own, which the desktop
+/// draws each in a pass of its own (`MailApp::shared`): `Send`. Not in the browser, whose
+/// windows are drawn inside the page's pass and whose services hold the page's objects.
+#[cfg(not(target_arch = "wasm32"))]
+pub trait Sendable: Send {}
+#[cfg(not(target_arch = "wasm32"))]
+impl<T: Send + ?Sized> Sendable for T {}
+#[cfg(target_arch = "wasm32")]
+pub trait Sendable {}
+#[cfg(target_arch = "wasm32")]
+impl<T: ?Sized> Sendable for T {}
+
 /// The network side: the desktop app plugs in `mailcraft-net`'s worker pool.
-pub trait Backend {
+pub trait Backend: Sendable {
     fn submit(&mut self, job: Job);
     fn poll(&mut self) -> Vec<Event>;
     /// MailCraft is closing: work that writes to the data files (an import) is paused, and
@@ -27,6 +39,17 @@ impl Backend for NullBackend {
     }
 }
 
+/// What became of a PDF handed to the system to print (issue #329).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Printed {
+    /// On its way to the printer.
+    Sent,
+    /// The system's print dialog has it: printed from there, or not.
+    Asked,
+    /// The system has no way to print it from here: it's opened in the PDF viewer instead.
+    NotHere,
+}
+
 /// Where a build that updates itself is with the next version (`apps/mailcraft/src/self_update.rs`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum UpdateState {
@@ -37,6 +60,16 @@ pub enum UpdateState {
     /// Downloaded and checked: installed as MailCraft closes; `asks` says what the system asks
     /// on the way.
     Ready { version: String, asks: InstallAsks },
+}
+
+/// How the install the updater started as MailCraft last closed ended, said at the next start
+/// (`apps/mailcraft/src/self_update.rs`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UpdateOutcome {
+    /// This is the version (`0.43.0`) it installed.
+    Updated { version: String },
+    /// That version didn't install: this one is still running, and it's offered again.
+    NotInstalled { version: String },
 }
 
 /// What the system asks as an update installs, for the window to say so first.
@@ -112,6 +145,8 @@ pub enum Picked {
     Categories,
     /// An account's certificate with its key (`.p12` / `.pfx`), by the account's id.
     Certificate(String),
+    /// The picture of the contact being edited (issue #307).
+    ContactPicture,
 }
 
 /// What becomes of the window when it's closed and MailCraft is kept running.
@@ -125,7 +160,7 @@ pub enum KeptOnClose {
 }
 
 /// Platform services the UI needs.
-pub trait Services {
+pub trait Services: Sendable {
     /// Unix seconds and the local UTC offset in seconds.
     fn clock(&self) -> (i64, i32);
     /// Whether the window has no title bar of the system's and MailCraft's top bar is its title
@@ -153,9 +188,25 @@ pub trait Services {
     fn save_path(&mut self, suggested: &str) -> Option<PathBuf>;
     /// Open a file with the system's default app.
     fn open_path(&mut self, path: &std::path::Path) -> Result<(), String>;
+    /// Print a PDF, `title` its name to the printer: at once on the default printer (`quick`,
+    /// Quick print), else through the system's print dialog. The default: [`Printed::NotHere`].
+    /// The paper PDFs are laid out on: the system's default, else its region's (Letter in the US,
+    /// A4 in Germany). The default: none known (A4).
+    fn paper(&mut self) -> Option<mailcraft_engine::Paper> {
+        None
+    }
+    fn print_pdf(&mut self, path: &std::path::Path, title: &str, quick: bool) -> Result<Printed, String> {
+        let _ = (path, title, quick);
+        Ok(Printed::NotHere)
+    }
     /// Where a build that updates itself is with the next version. The default: nowhere.
     fn update_state(&mut self) -> UpdateState {
         UpdateState::None
+    }
+    /// How the update installed as MailCraft last closed ended, the first time it's asked after
+    /// (once). The default: nothing to say.
+    fn update_outcome(&mut self) -> Option<UpdateOutcome> {
+        None
     }
     /// Install the waiting version as MailCraft closes, then open it. False when there's none.
     fn restart_to_update(&mut self) -> bool {
@@ -163,8 +214,35 @@ pub trait Services {
     }
     /// Leave the waiting version for later: not installed as MailCraft closes this time.
     fn keep_update_for_later(&mut self) {}
+    /// File › About's Download (issue #386): the newest version downloaded now, checked and
+    /// offered with Restart now, as an automatic update is, whatever the setting says. False
+    /// where this copy can't update itself (the default): the release's page opens instead.
+    fn update_now(&mut self) -> bool {
+        false
+    }
+    /// Why the version asked for with [`Services::update_now`] couldn't be had, once.
+    fn update_failed(&mut self) -> Option<String> {
+        None
+    }
     /// Show a desktop notification (new mail). The default does nothing.
     fn notify(&mut self, _title: &str, _body: &str) {}
+    /// [`Services::notify`] for new mail: clicked, MailCraft comes forward and shows `opens`
+    /// (issue #273), as [`Services::notification_clicked`] says; `sound`: with the system's new
+    /// mail sound (issue #308). The default: a notification alone.
+    fn notify_about(&mut self, title: &str, body: &str, opens: Option<mailcraft_engine::model::MessageKey>, sound: bool) {
+        let _ = (opens, sound);
+        self.notify(title, body);
+    }
+    /// A calendar reminder on the desktop: a notification that sounds each time, as Outlook's
+    /// reminders do (issue #239: the second of two came silent). The default: as [`Services::notify`].
+    fn notify_reminder(&mut self, title: &str, body: &str) {
+        self.notify(title, body);
+    }
+    /// A notification clicked since last asked: the message it was about (`Some(None)`: nothing
+    /// in particular). The default: none ever is.
+    fn notification_clicked(&mut self) -> Option<Option<mailcraft_engine::model::MessageKey>> {
+        None
+    }
     /// Where an installed Craft app is (`pdfcraft`, `wordcraft`…), if it is.
     fn craft_app(&mut self, _command: &str) -> Option<PathBuf> {
         None
@@ -212,8 +290,9 @@ pub trait Services {
     fn font_pending(&self) -> bool {
         false
     }
-    /// An installed font with Arabic and Hebrew, for when the main font hasn't them.
-    fn rtl_font(&mut self) -> Option<Vec<u8>> {
+    /// An installed font with Arabic and Hebrew, for when the main font hasn't them: its Regular
+    /// and its Bold.
+    fn rtl_font(&mut self) -> Option<crate::theme::RtlFont> {
         None
     }
     /// A picture on the clipboard, as PNG bytes (`None` when there is none).
@@ -296,6 +375,25 @@ pub trait Services {
     fn kept_on_close(&self) -> Option<KeptOnClose> {
         None
     }
+    /// Whether MailCraft starts as the user signs in to the computer (issue #87), as the system
+    /// has it; none: it can't be set from here (the browser, a portable copy, a sandbox).
+    fn starts_at_sign_in(&self) -> Option<bool> {
+        None
+    }
+    /// MailCraft made to start as the user signs in, or not.
+    fn set_start_at_sign_in(&mut self, _on: bool) -> Result<(), String> {
+        Err("MailCraft can't start at sign-in from here".into())
+    }
+    /// Whether Word, Excel and the computer's other programs send files with MailCraft (issue
+    /// #409), as the system has it; none: it can't be set from here (only Windows has it, for the
+    /// MailCraft installed there).
+    fn is_mail_app(&self) -> Option<bool> {
+        None
+    }
+    /// The computer's programs made to send with MailCraft, or as they did before.
+    fn set_mail_app(&mut self, _on: bool) -> Result<(), String> {
+        Err("MailCraft can't be chosen from here".into())
+    }
     /// Whether files can be dragged out of the window to other apps (see
     /// [`MailApp::take_drag_out`](crate::MailApp::take_drag_out)).
     fn can_drag_out(&self) -> bool {
@@ -331,6 +429,17 @@ pub trait Services {
     /// Whether the desktop prefers dark, where the window system doesn't say (Linux and the BSDs
     /// read it from the desktop portal); `None` when not known.
     fn system_dark(&self) -> Option<bool> {
+        None
+    }
+    /// How much larger the system asks text to be (issue #306): Windows' Accessibility › Text
+    /// size, the desktop's interface font size on Linux; 1 for none. MailCraft's own Text size
+    /// scales it again.
+    fn text_scale(&self) -> f32 {
+        1.0
+    }
+    /// The interface font the desktop asks for, once it's known and found (Linux and the BSDs: the
+    /// one chosen in the desktop's settings), for the window to draw in from then on.
+    fn take_ui_font(&mut self) -> Option<crate::theme::UiFont> {
         None
     }
 }

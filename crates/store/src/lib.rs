@@ -418,18 +418,72 @@ pub fn scratch_dir(_name: &str) -> Option<PathBuf> {
     None
 }
 
-/// The [`scratch_dir`]s MailCraft puts mail in: attachments opened with other apps, and the
-/// pictures and video frames made of them.
-pub const SCRATCH: [&str; 3] = ["open", "thumbs", "frames"];
+/// The [`scratch_dir`]s MailCraft puts mail in: attachments opened with other apps, the pictures
+/// and video frames made of them, and messages printed (the PDF the viewer prints from). `send`:
+/// the files Word, Excel and other Windows programs hand over to send (`crates/mapi`).
+pub const SCRATCH: [&str; 5] = ["open", "thumbs", "frames", "print", "send"];
 
-/// Remove what's in the [`SCRATCH`] folders (issue #4: nothing of an online-only account, or a
-/// portable copy, stays behind). A file another app still has open stays.
-pub fn clear_scratch() {
+/// As MailCraft closes, a file handed to another app this long ago or less stays (issue #336):
+/// that app may not have opened it yet. MailCraft hands a file over and goes on (Windows' shell,
+/// `open` on a Mac, `xdg-open`, each started without waiting), and the app reads it once it has
+/// started, seconds later for a viewer, longer for Word or LibreOffice: removed meanwhile, it
+/// isn't found. It goes at the next close.
+pub const JUST_HANDED: std::time::Duration = std::time::Duration::from_secs(2 * 60);
+
+/// As MailCraft starts, what's left in the [`SCRATCH`] folders goes once it's this old (from a
+/// crash, or held by an app at the last close). Not sooner: these folders are the user's, shared
+/// by every MailCraft window they run, and another one may be running on another data folder
+/// (`--data`, the sample mailbox, a portable copy), whose apps may have what it handed them open
+/// still. Being the one MailCraft on this data folder (the single instance, the data folder's
+/// lock) says nothing of those.
+pub const LEFT_OVER: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+/// Remove the files in the [`SCRATCH`] folders written `older_than` ago or longer, and the folders
+/// that leaves empty (issue #336, as Outlook empties its folder of attachments opened when it
+/// closes; issue #4: a portable copy, or one keeping an account online only, leaves nothing,
+/// with [`Duration::ZERO`](std::time::Duration::ZERO)). A file the system won't let go while an
+/// app has it open (Windows) stays, for a later close or start.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn clear_scratch(older_than: std::time::Duration) {
+    let now = std::time::SystemTime::now();
     for name in SCRATCH {
         if let Some(dir) = scratch_dir(name) {
-            let _ = fs::remove_dir_all(&dir);
+            clear_older(&dir, older_than, now);
         }
     }
+}
+
+/// The files under `dir` written `older_than` before `now` or longer (or dated that much after
+/// it: a clock put back since), and then each folder left empty, `dir` too. Folders are followed
+/// four deep at most (a name held by an app has its next file in a numbered folder, `open/2`).
+#[cfg(not(target_arch = "wasm32"))]
+fn clear_older(dir: &Path, older_than: std::time::Duration, now: std::time::SystemTime) {
+    fn clear(dir: &Path, older_than: std::time::Duration, now: std::time::SystemTime, depth: usize) {
+        let Ok(entries) = fs::read_dir(dir) else { return };
+        for e in entries.flatten() {
+            match e.file_type() {
+                Ok(t) if t.is_dir() => {
+                    if depth < 4 {
+                        clear(&e.path(), older_than, now, depth.saturating_add(1));
+                    }
+                }
+                // A link is the link's own file, removed by its own date (never what it names).
+                Ok(_) => {
+                    let old = e.metadata().and_then(|m| m.modified()).is_ok_and(|at| match now.duration_since(at) {
+                        Ok(age) => age >= older_than,
+                        Err(ahead) => ahead.duration() > older_than,
+                    });
+                    if old {
+                        let _ = fs::remove_file(e.path());
+                    }
+                }
+                Err(_) => {}
+            }
+        }
+        // Refused while something is still in it.
+        let _ = fs::remove_dir(dir);
+    }
+    clear(dir, older_than, now, 0);
 }
 
 pub use accounts::Recompressed;

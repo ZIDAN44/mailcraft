@@ -387,6 +387,16 @@ fn a_winmail_dat_body_falls_back() {
     assert_eq!(read_tnef(&stream(&a)).map(|t| t.body), Some(TnefBody::Text("text".into())));
 }
 
+/// A property named by a number (most of Outlook's own are) is passed over: what comes after it
+/// is read.
+#[test]
+fn a_property_named_by_a_number_is_passed_over() {
+    let named = [vec![7; 16], 0u32.to_le_bytes().to_vec(), 0x8503u32.to_le_bytes().to_vec(), boolean(true)].concat();
+    let mut a = Vec::new();
+    attr(&mut a, 1, ATT_MSG_PROPS, &props(&[(0x000B, 0x8003, named), (0x001E, PR_BODY, str8("The text."))]));
+    assert_eq!(read_tnef(&stream(&a)).map(|t| t.body), Some(TnefBody::Text("The text.".into())));
+}
+
 /// Damaged streams: never a panic, and what came before the damage is kept.
 #[test]
 fn a_damaged_winmail_dat_never_crashes() {

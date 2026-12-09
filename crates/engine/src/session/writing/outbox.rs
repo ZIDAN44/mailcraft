@@ -15,6 +15,23 @@ impl Session {
         }
     }
 
+    /// What's waiting in `account`'s Outbox, each with its source: to go with the account where
+    /// it goes ([`Self::use_graph`]).
+    pub(crate) fn outbox_of(&self, account: &str) -> Vec<(OutboxItem, Vec<u8>)> {
+        let Some(store) = &self.store else { return Vec::new() };
+        store.outbox(account).into_iter().filter_map(|i| store.outbox_raw(account, i.id).map(|raw| (i, raw))).collect()
+    }
+
+    /// `waiting` put in `account`'s Outbox, to be sent from it; what can't be kept is said.
+    pub(crate) fn outbox_into(&mut self, account: &str, waiting: Vec<(OutboxItem, Vec<u8>)>) {
+        let Some(store) = self.store.clone() else { return };
+        let lost = waiting.iter().filter(|(item, raw)| store.outbox_add(account, item, raw).is_err()).count();
+        if lost > 0 {
+            self.notice(format!("{lost} message(s) waiting in the Outbox couldn't be kept"), true);
+        }
+        self.after_outbox_change();
+    }
+
     pub(crate) fn after_outbox_change(&mut self) {
         let before: Vec<(String, u64)> = self.outbox.iter().map(|(a, i)| (a.clone(), i.id)).collect();
         self.refresh_outbox();
@@ -182,6 +199,8 @@ impl Session {
         // written, so its signature comes off; one encrypted opens once it's been decrypted
         // (it's asked for as the message is shown). Opened as it stood, the text was the
         // encryption's file, and the message that waited was gone.
+        // Watched under the Message-ID it waits with (issue #297), whatever it's sealed in.
+        let waits_as = mime::written_message_id(&stored);
         let (raw, signed, encrypted) = self.as_written(key, stored);
         if crate::session::security::is_sealed(&raw) {
             return Err(CmdError::Disabled("the message is encrypted: it opens to be changed once it has been decrypted".into()));
@@ -189,6 +208,10 @@ impl Session {
         let p = mime::parse(&raw).ok_or_else(|| CmdError::Failed("the message can't be read".into()))?;
         // As it went in: formatted, its pictures in place, a reply's original as it was.
         let mut c = self.compose_from_saved(&account, key, &raw)?;
+        // The organisation's disclaimer went under it as it went in: off, as it goes again.
+        if let Some(email) = self.account(&account).map(|a| a.config.email.clone()) {
+            self.strip_disclaimer(&email, &mut c);
+        }
         // Bcc isn't written into a message: it's the envelope recipients not in To or Cc.
         let shown: Vec<String> = p.to.iter().chain(&p.cc).map(|a| a.email.to_ascii_lowercase()).collect();
         let bcc: Vec<String> = item.recipients.iter().filter(|r| !shown.contains(&r.to_ascii_lowercase())).cloned().collect();
@@ -196,6 +219,9 @@ impl Session {
         c.show_bcc = !bcc.is_empty();
         // What it answers comes with what the Outbox owed it, below.
         (c.source, c.mode) = (None, None);
+        // Its follow-up comes with it; it's watched again under the Message-ID it goes with
+        // (issue #297).
+        c.follow_up = self.take_watch(&waits_as);
         // Not a copy in Drafts to replace.
         c.draft_id.clear();
         // Signed and encrypted again as it goes; held back until the time it was to go.

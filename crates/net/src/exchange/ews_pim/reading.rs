@@ -2,6 +2,8 @@
 //! folder, the notes; and each of the folders a sync reads again: the account's calendar,
 //! the shared calendars, its contacts, the public folders' and its notes.
 
+use mailcraft_model::pim::FoundGroup;
+
 use super::*;
 
 /// The account's calendar, read again: its events, and how it's named.
@@ -9,7 +11,7 @@ pub(super) fn read_calendar(c: &Client, out: &mut DavSync) -> Result<CalendarInf
     match items(c, "calendar") {
         Ok(read) => {
             read.say(out, "Calendar");
-            out.events.extend(stored_events(read.items, CALENDAR));
+            out.events.extend(stored_events(read.items, CALENDAR, &c.own_addresses()));
             out.synced_calendars.push(CALENDAR.into());
         }
         // A mailbox without the folder has no calendar. One the server won't give is said, not
@@ -23,53 +25,120 @@ pub(super) fn read_calendar(c: &Client, out: &mut DavSync) -> Result<CalendarInf
     Ok(CalendarInfo { id: CALENDAR.into(), name: own, color: 0, read_only: false, ctag: String::new(), ..Default::default() })
 }
 
+/// A calendar of someone else's to read: their address, its name, and whether it was opened by
+/// hand (Open shared calendar) rather than with their shared mailbox.
+pub(super) type SharedCalendar = (String, String, bool);
+
 /// Other people's calendars opened here (Open shared calendar), then the calendars of the
 /// shared mailboxes the account opens (Outlook lists a shared mailbox's calendar with its
-/// mail): each their mailbox's calendar folder, the delegate permissions they gave deciding
-/// whether it can be read, and whether changed. The shared mailboxes are those the folder
-/// listing before found (it's asked again when there was none).
-pub(super) fn read_shared_calendars(c: &Client, pim: &Pim, out: &mut DavSync, calendars: &mut Vec<CalendarInfo>) {
-    let opened: Vec<(String, String, bool)> = pim.shared.iter().map(|e| (e.clone(), e.clone(), true)).collect();
-    let mailboxes: Vec<(String, String, bool)> = c
+/// mail). The shared mailboxes are those the folder listing before found (it's asked again
+/// when there was none).
+pub(super) fn shared_calendars(c: &Client, pim: &Pim) -> Vec<SharedCalendar> {
+    let opened: Vec<SharedCalendar> = pim.shared.iter().map(|e| (e.clone(), e.clone(), true)).collect();
+    let mailboxes: Vec<SharedCalendar> = c
         .listed_shared_mailboxes()
         .into_iter()
         .filter(|m| !pim.shared.iter().any(|e| e.eq_ignore_ascii_case(&m.address)))
         .map(|m| (m.address, m.name, false))
         .collect();
-    for (n, (email, name, asked)) in opened.into_iter().chain(mailboxes).enumerate() {
-        let id = mailcraft_model::pim::shared_calendar_id(&email);
-        let parent = calendar_folder(Some(&email));
-        // Editable when the folder's rights say so, or (some servers say nothing useful about
-        // another mailbox's folder) when its events do, as Outlook finds by trying.
-        let folder_rights = c.in_mailbox(&email, || may_edit(c, &parent));
-        let mut can_edit = *folder_rights.as_ref().unwrap_or(&false);
-        match c.in_mailbox(&email, || items_in(c, &parent, RECURRENCE)) {
-            Ok(read) => {
-                read.say(out, &name);
-                can_edit |= read.items.iter().any(item_may_change);
-                if !can_edit && let Err(e) = &folder_rights {
-                    log::info!("{email}'s calendar rights: {e}");
-                }
-                out.events.extend(stored_events(read.items, &id));
-                out.synced_calendars.push(id.clone());
-            }
-            // One asked for by hand says why it's missing; a shared mailbox whose calendar
-            // isn't shared with the account just has none here.
-            Err(e) if asked => out.errors.push(format!("{email}'s calendar: {e}")),
-            Err(e) => {
-                log::info!("shared mailbox {email}: no calendar ({e})");
-                continue;
-            }
-        }
-        calendars.push(CalendarInfo {
-            id,
-            name,
-            color: u8::try_from((n + 1) % 8).unwrap_or(0),
-            read_only: !can_edit,
-            ctag: String::new(),
-            ..Default::default()
-        });
+    opened.into_iter().chain(mailboxes).collect()
+}
+
+/// One of [`shared_calendars`] (the `n`th: its colour), read: their mailbox's calendar folder,
+/// the delegate permissions they gave deciding whether it can be read, and whether changed.
+/// `alone`: it was found shared for its free/busy time alone lately, and isn't asked for again.
+pub(super) fn read_shared_calendar(
+    c: &Client,
+    (email, name, asked): SharedCalendar,
+    n: usize,
+    alone: bool,
+    out: &mut DavSync,
+    calendars: &mut Vec<CalendarInfo>,
+) {
+    let id = mailcraft_model::pim::shared_calendar_id(&email);
+    let parent = calendar_folder(Some(&email));
+    let mut can_edit = false;
+    let mut free_busy = false;
+    // Each ask about a colleague's calendar that isn't shared took a second on a big Exchange,
+    // at every pass and for each person of a calendar group made (issue #208): one found shared
+    // for its times alone lately is taken as that, as it was.
+    let read = if asked && alone { None } else { Some(c.in_mailbox(&email, || items_in(c, &parent, RECURRENCE))) };
+    // A distribution group's address, opened as someone's calendar (issue #320): a group has no
+    // calendar ("No mailbox with such guid" on Exchange, refused on grommunio), so its people's
+    // are opened instead (the engine does, from `groups`); not a calendar of its own, nor an
+    // error. Not asked of one Exchange says isn't found: that's a colleague's calendar shared for
+    // their free/busy time alone (#138), one ask each as #208 keeps them, not a group's.
+    if asked
+        && let Some(Err(e)) = &read
+        && !crate::ews::gone(e)
+        && let Some(group) = found_group(c, &email, e)
+    {
+        out.groups.push(group);
+        return;
     }
+    match read {
+        None => {
+            free_busy = true;
+            out.synced_calendars.push(id.clone());
+        }
+        Some(Ok(read)) => {
+            // Editable when the folder's rights say so, or (some servers say nothing useful
+            // about another mailbox's folder) when its events do, as Outlook finds by trying.
+            // Asked once it's read: one that can't be read can't be changed either.
+            let folder_rights = c.in_mailbox(&email, || may_edit(c, &parent));
+            can_edit = *folder_rights.as_ref().unwrap_or(&false) || read.items.iter().any(item_may_change);
+            if !can_edit && let Err(e) = &folder_rights {
+                log::info!("{email}'s calendar rights: {e}");
+            }
+            read.say(out, &name);
+            out.events.extend(stored_events(read.items, &id, &[email.as_str()]));
+            out.synced_calendars.push(id.clone());
+        }
+        // One asked for by hand says why it's missing; a shared mailbox whose calendar
+        // isn't shared with the account just has none here. Exchange says it isn't found when
+        // it's shared for free/busy time alone, as a company's usually are (issue #138), and
+        // refuses it when it's shared for subject and place too (#140): it's shown by those
+        // times, asked for apart, and says why if there are none.
+        Some(Err(e)) if asked && (crate::ews::gone(&e) || crate::ews::denied(&e)) => {
+            log::info!("{email}'s calendar: free/busy time alone ({e})");
+            free_busy = true;
+            out.synced_calendars.push(id.clone());
+        }
+        Some(Err(e)) if asked => out.errors.push(format!("{email}'s calendar: {e}")),
+        Some(Err(e)) => {
+            log::info!("shared mailbox {email}: no calendar ({e})");
+            return;
+        }
+    }
+    // One opened by hand by their address: their name, as the directory gives it (issue #222).
+    let name = if asked && name.eq_ignore_ascii_case(&email) { c.directory_name_of(&email).unwrap_or(name) } else { name };
+    calendars.push(CalendarInfo {
+        id,
+        name,
+        color: u8::try_from((n + 1) % 8).unwrap_or(0),
+        read_only: !can_edit || free_busy,
+        ctag: String::new(),
+        free_busy,
+        ..Default::default()
+    });
+}
+
+/// The group `email` is, when its calendar couldn't be read for `why` (a refusal, not a server
+/// out of reach) and the server lists people in it: everyone in it, and its name as the
+/// directory gives it. A server that can't say is taken as saying it isn't one.
+fn found_group(c: &Client, email: &str, why: &NetError) -> Option<FoundGroup> {
+    if !matches!(why, NetError::No(_)) {
+        return None;
+    }
+    let members = match c.group_people(email) {
+        Ok(found) => found?,
+        Err(e) => {
+            log::info!("{email}: whether it's a group: {e}");
+            return None;
+        }
+    };
+    log::info!("{email} is a group of {} people: their calendars instead", members.len());
+    Some(FoundGroup { address: email.to_string(), name: c.directory_name_of(email).unwrap_or_default(), members })
 }
 
 /// The account's contacts, read again: its people, and how the folder's named.
@@ -135,14 +204,16 @@ pub(super) fn read_public(c: &Client, out: &mut DavSync, calendars: &mut Vec<Cal
             books.push(BookInfo { id: key.clone(), name, read_only: true, ctag: String::new() });
             out.synced_books.push(key);
         } else {
-            out.events.extend(stored_events(found, &key).map(|e| StoredEvent { etag: String::new(), ..e }));
+            out.events.extend(stored_events(found, &key, &[]).map(|e| StoredEvent { etag: String::new(), ..e }));
             calendars.push(CalendarInfo {
                 id: key.clone(),
                 name,
                 color: u8::try_from((n + 3) % 8).unwrap_or(0),
+                server_color: None,
                 read_only: true,
                 ctag: String::new(),
                 foreign: false,
+                free_busy: false,
             });
             out.synced_calendars.push(key);
         }
@@ -186,6 +257,7 @@ pub(super) fn items(c: &Client, folder: &str) -> Result<Read> {
     let extra = match folder {
         "calendar" => RECURRENCE,
         "notes" => NOTE_COLOR,
+        "tasks" => TASK_FIELDS,
         _ => "",
     };
     items_in(c, &format!("<t:DistinguishedFolderId Id=\"{folder}\"/>"), extra)
@@ -223,9 +295,13 @@ pub(super) fn items_in(c: &Client, parent: &str, extra: &str) -> Result<Read> {
         ))?;
         for m in crate::ews::into_messages(doc) {
             if m.attr("ResponseClass") == Some("Error") {
-                // One deleted since the folder was listed is simply gone.
+                // One deleted since the folder was listed is simply gone; a series whose every
+                // occurrence was deleted, which Exchange won't give, has nothing to show (issue
+                // #229: it was said at every start).
                 let code = m.text_of("ResponseCode").unwrap_or("");
-                if code != "ErrorItemNotFound" {
+                if code == "ErrorRecurrenceHasNoOccurrence" {
+                    log::info!("a series with no occurrences left, not shown");
+                } else if code != "ErrorItemNotFound" {
                     if read.refused == 0 {
                         read.why = m.text_of("MessageText").unwrap_or(code).trim().chars().take(200).collect();
                     }
@@ -238,7 +314,70 @@ pub(super) fn items_in(c: &Client, parent: &str, extra: &str) -> Result<Read> {
             }
         }
     }
+    // A calendar's: its series' changed occurrences too (issue #204).
+    if extra.contains(RECURRENCE) {
+        with_changed_occurrences(c, &mut read.items, extra)?;
+    }
     Ok(read)
+}
+
+/// The changed occurrences of the series among `items` (moved, cancelled, given a subject or an
+/// answer of their own), read and put with them, each with the start its series gave it
+/// (`OriginalStart`, from the series' `ModifiedOccurrences`), which names it. A listing gives a
+/// series alone, and the changes made to one occurrence were lost: it stayed at the series'
+/// usual time, a cancelled one too (issue #204). One the server won't give is left to its
+/// series, as it was.
+pub(super) fn with_changed_occurrences(c: &Client, items: &mut Vec<El>, extra: &str) -> Result<()> {
+    // One a server listed with its series is read once.
+    let listed: std::collections::HashSet<&str> = items.iter().filter_map(|it| it.child("ItemId")?.attr("Id")).collect();
+    let mut original: Vec<(String, String)> = Vec::new();
+    for it in items.iter().filter(|it| it.text_of("CalendarItemType") == Some("RecurringMaster")) {
+        let Some(changed) = it.child("ModifiedOccurrences") else { continue };
+        for o in changed.children("Occurrence").take(MAX_EXDATES) {
+            if let (Some(id), Some(start)) = (o.child("ItemId").and_then(|i| i.attr("Id")), o.text_of("OriginalStart"))
+                && !listed.contains(id)
+            {
+                original.push((id.to_string(), start.trim().to_string()));
+            }
+        }
+        if original.len() >= MAX_ITEMS {
+            break;
+        }
+    }
+    original.truncate(MAX_ITEMS);
+    for chunk in original.chunks(BATCH) {
+        let ids: Vec<String> = chunk.iter().map(|(id, _)| id.clone()).collect();
+        let asked = c.call(&format!(
+            "<m:GetItem><m:ItemShape><t:BaseShape>AllProperties</t:BaseShape><t:BodyType>Text</t:BodyType>\
+             <t:AdditionalProperties><t:FieldURI FieldURI=\"item:EffectiveRights\"/>{extra}</t:AdditionalProperties></m:ItemShape>\
+             <m:ItemIds>{}</m:ItemIds></m:GetItem>",
+            crate::ews::item_ids(&ids)
+        ));
+        // Refused as a whole: the series keep their usual times, as before; the calendar is
+        // read all the same. A connection lost is the calendar's failure.
+        let doc = match asked {
+            Ok(doc) => doc,
+            Err(e @ (NetError::Protocol(_) | NetError::No(_) | NetError::Bad(_))) => {
+                log::info!("changed occurrences not read: {e}");
+                return Ok(());
+            }
+            Err(e) => return Err(e),
+        };
+        for (m, (_, start)) in crate::ews::into_messages(doc).into_iter().zip(chunk) {
+            if m.attr("ResponseClass") == Some("Error") {
+                log::info!("a changed occurrence not read: {}", m.text_of("MessageText").unwrap_or("").trim());
+                continue;
+            }
+            let Some(list) = m.kids.into_iter().find(|k| k.name == "Items") else { continue };
+            for mut it in list.kids.into_iter().filter(|it| it.text_of("CalendarItemType") == Some("Exception")) {
+                if it.child("OriginalStart").is_none() {
+                    it.kids.push(El { name: "OriginalStart".into(), text: start.clone(), ..Default::default() });
+                }
+                items.push(it);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A public folder's items. On Exchange 2013 and later its content is kept in a public folder

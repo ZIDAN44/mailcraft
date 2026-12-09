@@ -107,7 +107,7 @@ impl Server {
         }
         self.asks.show.store(true, Ordering::Release);
         if let Some(ctx) = self.asks.wake.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
-            ctx.request_repaint();
+            mailcraft_ui_egui::wake(ctx);
         }
     }
 
@@ -143,7 +143,7 @@ pub fn claim(data: &Path, handed: &Handed) -> Claim {
 /// of files to send at most (its `--attach`); a MailCraft from before 0.39 reads no `attach`.
 fn request(key: &str, handed: &Handed) -> String {
     let open: Vec<&String> = handed.open.iter().take(MAX_OPEN).collect();
-    let attach: Vec<&String> = handed.attach.iter().flatten().take(MAX_ATTACHED).collect();
+    let attach: Vec<&String> = handed.attach.iter().flatten().take(MAX_ATTACHED + 1).collect();
     let mut line = serde_json::json!({ "key": key, "open": open, "attach": attach }).to_string();
     line.push('\n');
     line
@@ -151,7 +151,10 @@ fn request(key: &str, handed: &Handed) -> String {
 
 /// What a request hands over, or `None` when it isn't one with `key`: anything but one JSON
 /// object with that key, a list of strings to open and, if there is one, a list of strings to
-/// send (empty ones, and those past [`MAX_OPEN`] or [`MAX_ATTACHED`], left out).
+/// send (empty ones, and those past [`MAX_OPEN`] or [`MAX_ATTACHED`], left out). A launch hands
+/// on links as they are and paths made absolute (`args::handed`): a path that isn't one would be
+/// opened, or sent, from this MailCraft's own folder instead, so it's left out too (as CADCraft
+/// found).
 fn parse_request(line: &str, key: &str) -> Option<Handed> {
     let value: serde_json::Value = serde_json::from_str(line.trim_end()).ok()?;
     let sent = value.get("key")?.as_str()?;
@@ -162,11 +165,20 @@ fn parse_request(line: &str, key: &str) -> Option<Handed> {
         let list = list.as_array()?.iter().map(|v| v.as_str().map(str::to_string)).collect::<Option<Vec<String>>>()?;
         Some(list.into_iter().filter(|s| !s.trim().is_empty()).take(most).collect())
     };
-    let open = strings(value.get("open")?, MAX_OPEN)?;
-    let attach = match value.get("attach") {
-        Some(list) => strings(list, MAX_ATTACHED)?,
+    let absolute = |s: &String| Path::new(s).is_absolute();
+    let mut open = strings(value.get("open")?, MAX_OPEN)?;
+    // A notification's `mailcraft:` link too (issue #273): clicked in the notification centre,
+    // it reaches the running window through a launch.
+    open.retain(|s| mailcraft_engine::model::mailto::is_mailto(s) || mailcraft_engine::model::app_link::is_app_link(s) || absolute(s));
+    let mut attach = match value.get("attach") {
+        Some(list) => strings(list, MAX_ATTACHED + 1)?,
         None => Vec::new(),
     };
+    // The message the files go with, when there is one, comes first (`args::attaching`).
+    let message = attach.first().filter(|s| mailcraft_engine::model::mailto::is_mailto(s)).cloned();
+    attach.retain(absolute);
+    attach.truncate(MAX_ATTACHED);
+    attach.splice(0..0, message);
     Some(Handed::new(open, attach))
 }
 
@@ -345,6 +357,12 @@ fn claim_at(path: &Path, handed: &Handed) -> Claim {
     for _ in 0..3 {
         match UnixStream::connect(path) {
             Ok(stream) => {
+                // The running window may come to the front: Windows lets a program do so only
+                // when the one in front (this launch, from a click) says it may. Without it, a
+                // notification clicked in the notification centre only flashed on the taskbar
+                // (issue #273), and so did a link opened in a browser.
+                #[cfg(windows)]
+                let _ = winsafe::AllowSetForegroundWindow(None);
                 return match hand_over(stream, path, handed, || std::thread::sleep(KEY_WAIT)) {
                     Ok(()) => Claim::Shown,
                     Err(e) => {
@@ -352,6 +370,13 @@ fn claim_at(path: &Path, handed: &Handed) -> Claim {
                         Claim::Alone
                     }
                 };
+            }
+            // Only a refused or missing socket is one nobody listens on: another failure (no right
+            // to it, too many waiting) may come from a MailCraft that's running, whose socket
+            // isn't taken from it (as CADCraft found).
+            Err(e) if !matches!(e.kind(), std::io::ErrorKind::ConnectionRefused | std::io::ErrorKind::NotFound) => {
+                log::info!("single instance off: can't reach {} ({e})", path.display());
+                return Claim::Alone;
             }
             // Nobody listens: no socket yet, or one left by a MailCraft that didn't exit cleanly.
             // Removed without asking `exists()` first: on Windows that follows the socket's

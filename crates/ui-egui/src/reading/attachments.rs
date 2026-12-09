@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use super::*;
 
+mod heif;
+
 pub(super) fn kind_icon(k: AttachmentKind) -> Icon {
     match k {
         AttachmentKind::Image => Icon::Image,
@@ -113,9 +115,21 @@ pub(crate) fn decode_pixels(data: &[u8], max: u32, limit: u32) -> Option<(egui::
     limits.max_image_width = Some(12_000);
     limits.max_image_height = Some(12_000);
     limits.max_alloc = Some(256 << 20);
-    let mut reader = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format().ok()?;
-    reader.limits(limits);
-    let decoded = reader.decode().ok()?;
+    let decoded = if heif::is_heif(data) {
+        // An iPhone's or a Mac's photo, which `image` doesn't read.
+        heif::pixels(data, max)?
+    } else {
+        let mut reader = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format().ok()?;
+        reader.limits(limits);
+        // The way up its camera says (a phone's photo, EXIF's orientation), as DesignCraft draws
+        // them: decoded as stored, a photo taken upright showed on its side.
+        use image::ImageDecoder as _;
+        let mut decoder = reader.into_decoder().ok()?;
+        let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
+        let mut decoded = image::DynamicImage::from_decoder(decoder).ok()?;
+        decoded.apply_orientation(orientation);
+        decoded
+    };
     // Never bigger than the graphics card takes (a software or browser one may take 2048 only).
     let max = max.min(limit).max(1);
     // Shrink large pictures; never enlarge small ones (the painter scales them crisply).
@@ -181,7 +195,7 @@ pub(super) fn attachment_card(
             ui.close();
         }
         ui.separator();
-        if ui.button(tl!("Save As…")).clicked() {
+        if ui.button(tl!("Save as…")).clicked() {
             acts.push(Action::SaveAttachment(a.index));
             ui.close();
         }
@@ -191,15 +205,18 @@ pub(super) fn attachment_card(
             acts.push(Action::SaveAttachments(v.clone()));
             ui.close();
         }
-        if ui.button(tl!("Save All Attachments…")).clicked() {
+        if ui.button(tl!("Save all attachments…")).clicked() {
             acts.push(Action::SaveAll);
             ui.close();
         }
     };
-    // The chip: the body (double-click opens, drag copies out) and the ▾ at its right, each lit
-    // when the pointer is over it, as Outlook's are. A click selects the chip.
+    // The chip: the body (double-click opens, drag copies out) and the ▾ at its end, each lit
+    // when the pointer is over it, as Outlook's are. A click selects the chip. Placed as for left
+    // to right, mirrored in a right-to-left interface (Arabic, Hebrew): its picture at the right.
     let (rect, resp) = ui.allocate_exact_size(vec2(w, CHIP_H), Sense::click_and_drag());
-    let more_rect = Rect::from_min_max(egui::pos2(rect.right() - 30.0, rect.top()), rect.max).shrink(2.0);
+    let m = crate::bidi::Mirror::new(rect);
+    let more_ltr = Rect::from_min_max(egui::pos2(rect.right() - 30.0, rect.top()), rect.max).shrink(2.0);
+    let more_rect = m.rect(more_ltr);
     let more = ui.interact(more_rect, resp.id.with("more"), Sense::click()).on_hover_text(tl!("More options"));
     crate::widgets::named(ui, &more, tl!("More options"), true, None);
     // egui counts the chip as hovered under the ▾ too (it senses drags); the ▾ wins there.
@@ -237,6 +254,11 @@ pub(super) fn attachment_card(
     }
     let previewed = st.attachment_view.as_ref().is_some_and(|(k, i)| k == key && *i == a.index);
     let selected = previewed || picked.contains(&a.index);
+    // To a screen reader, a file to open: its name and size, and whether it's selected (it had
+    // no role, read as "custom", issue #175).
+    resp.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, format!("{}, {}", a.name, widgets::human_size(a.size)))
+    });
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
         p.rect(
@@ -246,7 +268,7 @@ pub(super) fn attachment_card(
             egui::Stroke::new(1.0, if selected { t.accent } else { t.faint.gamma_multiply(0.55) }),
             egui::StrokeKind::Inside,
         );
-        let body = Rect::from_min_max(rect.min, egui::pos2(more_rect.left() - 2.0, rect.bottom())).shrink(2.0);
+        let body = m.rect(Rect::from_min_max(rect.min, egui::pos2(more_ltr.left() - 2.0, rect.bottom())).shrink(2.0));
         if selected || body_hovered {
             p.rect_filled(body, 3.0, if selected { t.accent_soft } else { t.hover_row });
         }
@@ -255,7 +277,8 @@ pub(super) fn attachment_card(
             p.rect_filled(more_rect, 3.0, t.hover_row);
         }
         icons::paint(p, icons::centered(more_rect, 13.0), Icon::ChevronDown, if on_more { t.text } else { t.dim });
-        let r = Rect::from_min_size(egui::pos2(rect.left() + 6.0, rect.center().y - 15.0), vec2(30.0, 30.0));
+        let r_ltr = Rect::from_min_size(egui::pos2(rect.left() + 6.0, rect.center().y - 15.0), vec2(30.0, 30.0));
+        let r = m.rect(r_ltr);
         match &thumb {
             Some(tex) => {
                 let sz = tex.size_vec2();
@@ -269,18 +292,18 @@ pub(super) fn attachment_card(
                 icons::paint(p, icons::centered(r, 17.0), kind_icon(kind), t.accent);
             }
         }
-        let text_x = r.right() + 8.0;
-        let text_w = more_rect.left() - 4.0 - text_x;
-        let name = widgets::one_line(ui, &a.name, theme::regular(12.5), t.text, text_w);
-        let size = widgets::one_line(ui, &widgets::human_size(a.size), theme::regular(11.5), t.dim, text_w);
-        p.galley(egui::pos2(text_x, rect.center().y - name.size().y - 1.0), name, t.text);
-        p.galley(egui::pos2(text_x, rect.center().y + 1.0), size, t.dim);
+        let text_x = r_ltr.right() + 8.0;
+        let text_w = more_ltr.left() - 4.0 - text_x;
+        let name = widgets::one_line(ui, &a.name, theme::regular(crate::sizes::CAPTION), t.text, text_w);
+        let size = widgets::one_line(ui, &widgets::human_size(a.size), theme::regular(crate::sizes::CAPTION), t.dim, text_w);
+        p.galley(egui::pos2(m.start(text_x, name.size().x), rect.center().y - name.size().y - 1.0), name, t.text);
+        p.galley(egui::pos2(m.start(text_x, size.size().x), rect.center().y + 1.0), size, t.dim);
     }
-    egui::Popup::menu(&more).id(more.id.with("menu")).show(|ui| menu(ui, acts));
+    crate::menus::drop_down(&more).id(more.id.with("menu")).show(|ui| menu(ui, acts));
     if resp.double_clicked() && !on_more {
         acts.push(Action::OpenAttachment(a.index));
     }
-    resp.context_menu(|ui| menu(ui, acts));
+    crate::menus::right_click(&resp, |ui| menu(ui, acts));
     // Drag it onto the desktop or another app to copy the file there; one of several selected
     // takes them all, as Save Selected does (#120).
     if st.can_drag_out && resp.drag_started() && !on_more {
@@ -331,12 +354,12 @@ pub(super) fn preview_header(t: &Tokens, ui: &mut Ui, a: &mime::AttachmentInfo, 
         let (r, _) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::hover());
         icons::paint(ui.painter(), icons::centered(r, 22.0), kind_icon(a.kind()), t.accent);
         ui.vertical(|ui| {
-            ui.add(egui::Label::new(RichText::new(&a.name).font(theme::bold(16.0)).color(t.text)).truncate());
+            ui.add(egui::Label::new(RichText::new(&a.name).font(theme::semibold(crate::sizes::SUBTITLE)).color(t.text)).truncate());
             ui.label(RichText::new(widgets::human_size(a.size)).color(t.dim).small());
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            if widgets::pill_button(ui, Icon::File, "Save As…", t).clicked() {
+            if widgets::pill_button(ui, Icon::File, "Save as…", t).clicked() {
                 acts.push(Action::SaveAttachment(a.index));
             }
             if widgets::pill_button(ui, Icon::PopOut, "Open", t).clicked() {
@@ -413,11 +436,11 @@ pub(super) fn attachment_preview(
         Shown::Pdf => pdf_pages(st, ui, key, a, width, acts),
         Shown::Text { header, text } => {
             if !header.is_empty() {
-                egui::Grid::new(("att-header", a.index)).num_columns(2).spacing(vec2(10.0, 4.0)).show(ui, |ui| {
+                crate::widgets::Grid::new(("att-header", a.index)).num_columns(2).spacing(vec2(10.0, 4.0)).show(ui, |g| {
                     for (k, v) in header {
-                        ui.label(RichText::new(k).color(t.dim));
-                        ui.label(RichText::new(v).color(t.text));
-                        ui.end_row();
+                        g.cell(|ui| ui.label(RichText::new(k).color(t.dim)));
+                        g.cell(|ui| ui.label(RichText::new(v).color(t.text)));
+                        g.end_row();
                     }
                 });
                 ui.add_space(10.0);
@@ -427,7 +450,7 @@ pub(super) fn attachment_preview(
                 egui::TextEdit::multiline(&mut text)
                     .frame(egui::Frame::NONE)
                     .desired_width(f32::INFINITY)
-                    .font(theme::regular(14.0))
+                    .font(theme::regular(crate::sizes::BODY))
                     .text_color(t.text),
             );
         }
@@ -502,7 +525,7 @@ pub(super) fn no_preview(t: &Tokens, ui: &mut Ui, a: &mime::AttachmentInfo, acts
             if widgets::pill_button(ui, Icon::PopOut, "Open", t).clicked() {
                 acts.push(Action::OpenAttachment(a.index));
             }
-            if widgets::pill_button(ui, Icon::File, "Save As…", t).clicked() {
+            if widgets::pill_button(ui, Icon::File, "Save as…", t).clicked() {
                 acts.push(Action::SaveAttachment(a.index));
             }
         });
@@ -540,7 +563,7 @@ pub(super) fn pdf_pages(st: &mut UiState, ui: &mut Ui, key: &MessageKey, a: &mim
             Got::Pending | Got::Failed => {
                 let (r, _) = ui.allocate_exact_size(vec2(width, width * shape), Sense::hover());
                 if ui.is_rect_visible(r) {
-                    let label = widgets::one_line(ui, &tf!("Page {n}", n = n + 1), theme::regular(11.5), t.dim, width);
+                    let label = widgets::one_line(ui, &tf!("Page {n}", n = n + 1), theme::regular(crate::sizes::CAPTION), t.dim, width);
                     ui.painter().galley(r.center() + vec2(-label.size().x / 2.0, 14.0), label, t.dim);
                     if matches!(got, Got::Pending) {
                         egui::Spinner::new().paint_at(ui, Rect::from_center_size(r.center(), vec2(18.0, 18.0)));
@@ -577,7 +600,7 @@ pub(super) fn office_preview(t: &Tokens, ui: &mut Ui, p: &mime::office::Preview,
                             job.append("•  ", 0.0, egui::TextFormat { font_id: theme::regular(size), color: t.text, ..Default::default() });
                         }
                         for r in runs {
-                            let font = if r.bold || *heading { theme::bold(size) } else { theme::regular(size) };
+                            let font = if r.bold || *heading { theme::semibold(size) } else { theme::regular(size) };
                             job.append(&r.text, 0.0, egui::TextFormat { font_id: font, color: t.text, italics: r.italic, ..Default::default() });
                         }
                         if runs.is_empty() {
@@ -623,18 +646,20 @@ pub(super) fn office_preview(t: &Tokens, ui: &mut Ui, p: &mime::office::Preview,
             let w = ui.available_width().min(760.0);
             for (k, paras) in slides.iter().enumerate() {
                 ui.label(RichText::new(tf!("Slide {n}", n = k + 1)).color(t.faint).small());
-                egui::Frame::new().fill(t.surface).stroke(egui::Stroke::new(1.0, t.border)).corner_radius(6).inner_margin(Margin::same(18)).show(
-                    ui,
-                    |ui| {
+                egui::Frame::new()
+                    .fill(t.surface)
+                    .stroke(egui::Stroke::new(1.0, t.border))
+                    .corner_radius(crate::sizes::SURFACE_RADIUS)
+                    .inner_margin(Margin::same(18))
+                    .show(ui, |ui| {
                         ui.set_width(w - 38.0);
                         ui.set_min_height((w - 38.0) * 9.0 / 16.0 * 0.6);
                         for (i, para) in paras.iter().enumerate() {
-                            let font = if i == 0 { theme::bold(18.0) } else { theme::regular(14.5) };
+                            let font = if i == 0 { theme::semibold(crate::sizes::SUBTITLE) } else { theme::regular(crate::sizes::BODY) };
                             ui.label(RichText::new(para).font(font).color(t.text));
                             ui.add_space(if i == 0 { 8.0 } else { 3.0 });
                         }
-                    },
-                );
+                    });
                 ui.add_space(12.0);
             }
         }
@@ -645,23 +670,23 @@ pub(super) fn office_preview(t: &Tokens, ui: &mut Ui, p: &mime::office::Preview,
 pub(super) fn table(t: &Tokens, ui: &mut Ui, id: egui::Id, rows: &[Vec<String>], sheet: bool) {
     let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
     egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).show(ui, |ui| {
-        egui::Grid::new(id).striped(true).spacing(vec2(14.0, 6.0)).show(ui, |ui| {
+        crate::widgets::Grid::new(id).striped(true).spacing(vec2(14.0, 6.0)).show(ui, |g| {
             if sheet {
-                ui.label("");
+                g.cell(|ui| ui.label(""));
                 for c in 0..cols {
-                    ui.label(RichText::new(column_name(c)).color(t.faint).small());
+                    g.cell(|ui| ui.label(RichText::new(column_name(c)).color(t.faint).small()));
                 }
-                ui.end_row();
+                g.end_row();
             }
             for (r, row) in rows.iter().enumerate() {
                 if sheet {
-                    ui.label(RichText::new((r + 1).to_string()).color(t.faint).small());
+                    g.cell(|ui| ui.label(RichText::new((r + 1).to_string()).color(t.faint).small()));
                 }
                 for c in 0..cols {
                     let cell = row.get(c).map_or("", String::as_str);
-                    ui.label(RichText::new(widgets::shorten(cell, 120)).color(t.text));
+                    g.cell(|ui| ui.label(RichText::new(widgets::shorten(cell, 120)).color(t.text)));
                 }
-                ui.end_row();
+                g.end_row();
             }
         });
     });

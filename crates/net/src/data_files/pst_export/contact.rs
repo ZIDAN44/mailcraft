@@ -114,12 +114,23 @@ fn files(card: &Card, photo: bool) -> (Vec<File>, Vec<String>) {
     (files, rest)
 }
 
-/// What the card shares with a group: its names, company and title.
+/// What the card shares with a group: its names (the middle one, the title before them and the
+/// suffix too), company, department and title.
 fn names(card: &Card, name: &str) -> Vec<(super::pim::Key, Value)> {
     let mut props = vec![tag(0x3001, Value::Text(name.to_string()))];
-    for (id, v) in [(0x3A06, &card.given), (0x3A11, &card.family), (0x3A16, &card.org), (0x3A17, &card.title)] {
+    let fields = [
+        (0x3A06, card.given.clone()),
+        (0x3A44, card.middle()),
+        (0x3A11, card.family.clone()),
+        (0x3A45, card.prefix()),
+        (0x3A05, card.suffix()),
+        (0x3A16, card.org.clone()),
+        (0x3A18, card.department.clone()),
+        (0x3A17, card.title.clone()),
+    ];
+    for (id, v) in fields {
         if !v.trim().is_empty() {
-            props.push(tag(id, Value::Text(v.clone())));
+            props.push(tag(id, Value::Text(v)));
         }
     }
     props

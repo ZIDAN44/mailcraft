@@ -1,6 +1,7 @@
 //! An account's calendar on this computer and its calendars on the server (issue #30): which
-//! one new events and invitations go to (the Default calendar), and moving what was kept on
-//! this computer before the server's were found.
+//! one new events and invitations go to (the Default calendar), moving what was kept on this
+//! computer before the server's were found, and moving an event to another of the account's
+//! calendars (issue #279).
 
 use mailcraft_model::pim::{CalendarInfo, LOCAL, is_server_calendar};
 
@@ -15,7 +16,39 @@ pub struct LocalEvents {
     pub calendar: CalendarInfo,
 }
 
+/// How to show a calendar that can't be read the way its account is connected (issue #420).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CalendarWay {
+    /// Outlook.com or Microsoft 365 over IMAP, whose sign-in is for mail alone: Microsoft Graph.
+    Graph,
+    /// Gmail with an app password, which Google takes for mail alone: the calendar's private
+    /// address, subscribed to.
+    PrivateAddress,
+}
+
 impl Session {
+    /// The way to show `account`'s calendar, when it can't be read as the account is connected:
+    /// the calendar was empty, and nothing said why. `None` once it's shown, or the user hid this
+    /// ([`Session::keep_local_events`]).
+    pub fn calendar_way(&self, account: &str) -> Option<CalendarWay> {
+        let a = self.account(account).filter(|a| !a.is_local() && !a.config.is_calendar_only())?;
+        let c = &a.config;
+        if c.dav.is_some() || self.pim.get(account).is_some_and(|p| p.keep_here || p.calendars.iter().any(|x| is_server_calendar(&x.id))) {
+            return None;
+        }
+        if self.can_use_graph(account) {
+            return Some(CalendarWay::Graph);
+        }
+        // In its private address, Google names the calendar by the account's own.
+        let name = format!("/{}/", c.email.trim().to_lowercase().replace('@', "%40"));
+        let shown = |url: &str| {
+            let url = url.to_lowercase().replace('@', "%40");
+            url.starts_with("https://calendar.google.com/") && url.contains(&name)
+        };
+        let google = c.oauth.is_none() && c.ews.is_none() && c.jmap.is_none() && mailcraft_model::google_mail(&c.email, &c.imap.host);
+        (google && !self.pim.values().flat_map(|p| &p.subscribed).any(|w| shown(&w.url))).then_some(CalendarWay::PrivateAddress)
+    }
+
     /// The events on an account's calendar on this computer that could move to its calendar on
     /// the server, offered as "Move N events to …" until they're moved or the user keeps them
     /// here.
@@ -44,7 +77,7 @@ impl Session {
         }
         let p = self.pim_mut(&account);
         let target = match calendar.map(str::trim).filter(|c| !c.is_empty()) {
-            Some(id) => p.calendars.iter().find(|c| c.id == id).ok_or_else(|| CmdError::Params(format!("no calendar `{id}`")))?,
+            Some(c) => super::calendar_named(p, c)?.ok_or_else(|| CmdError::Params(format!("no calendar `{c}`")))?,
             None => p.server_calendar().ok_or_else(|| CmdError::Disabled("this account has no calendar on its server yet".into()))?,
         };
         if !is_server_calendar(&target.id) || target.read_only {
@@ -77,6 +110,57 @@ impl Session {
         Ok(serde_json::json!({"account": account, "calendar": target.id, "moved": moved, "kept": kept}))
     }
 
+    /// Move an event, a series with its changed occurrences, to another calendar of its account
+    /// (`calendar`: its id or name; issue #279). On the server it's moved there at the next sync
+    /// (a WebDAV MOVE, which tells no guest or organizer anything), or stored there if it's on
+    /// this computer; one taken off the server to this computer is deleted there, and so a
+    /// meeting isn't, as its guests or organizer would hear of it. Exchange's calendars aren't
+    /// moved between yet.
+    pub fn move_event_to(&mut self, uid: &str, calendar: &str) -> CmdResult {
+        let (account, from) =
+            self.find_event(uid).map(|(a, e)| (a.to_string(), e.calendar.clone())).ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
+        let p = self.pim_mut(&account);
+        let to = super::calendar_named(p, calendar)?.ok_or_else(|| CmdError::Params(format!("no calendar `{calendar}`")))?.clone();
+        if to.id == from {
+            return Ok(serde_json::json!({"uid": uid, "account": account, "calendar": to.id, "moved": false}));
+        }
+        // Each a calendar of the account's own (on this computer, or its server's), that can be
+        // changed: not one subscribed to by its link, nor a colleague's opened by their address.
+        let usable = |id: &str| id == LOCAL || is_server_calendar(id);
+        let read_only = |id: &str| p.calendars.iter().any(|c| c.id == id && c.read_only);
+        if !usable(&to.id) || to.read_only {
+            return Err(CmdError::Params(format!("`{}` can't be added to", to.name)));
+        }
+        if !usable(&from) || read_only(&from) {
+            return Err(CmdError::Params("this event's calendar can't be changed".into()));
+        }
+        let caldav = p.caldav_home.as_deref().is_some_and(|h| !h.is_empty());
+        if !caldav && (is_server_calendar(&to.id) || is_server_calendar(&from)) {
+            return Err(CmdError::Disabled("moving an event to another calendar isn't done on this account's server yet".into()));
+        }
+        let parts: Vec<StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid && e.calendar == from).cloned().collect();
+        if parts.iter().any(|e| mailcraft_model::ical::details_hidden(&e.event)) {
+            return Err(CmdError::Params("only this event's time can be seen: it can't be moved".into()));
+        }
+        if to.id == LOCAL && parts.iter().any(|e| !e.href.is_empty() && !e.event.attendees.is_empty()) {
+            return Err(CmdError::Params("a meeting stays on the server: deleted there, its guests or organizer would be told".into()));
+        }
+        // Off the server: deleted there.
+        let remote = if to.id == LOCAL { super::invite::delete_items(p, &parts) } else { true };
+        for e in p.events.iter_mut().filter(|e| e.event.uid == uid && e.calendar == from) {
+            e.calendar = to.id.clone();
+            if to.id == LOCAL || from == LOCAL {
+                e.href.clear();
+                e.etag.clear();
+            }
+            // Kept where it's stored on the server, to be moved from there.
+            e.dirty = to.id != LOCAL;
+        }
+        p.placed.retain(|u| u != uid || to.id == LOCAL);
+        self.after_pim_change(&account, remote);
+        Ok(serde_json::json!({"uid": uid, "account": account, "calendar": to.id, "moved": true}))
+    }
+
     /// Keep an account's calendar on this computer as it is: moving its events isn't offered
     /// again.
     pub fn keep_local_events(&mut self, account: Option<&str>) -> CmdResult {
@@ -95,7 +179,7 @@ impl Session {
         if calendar.is_empty() {
             p.chosen_calendar = None;
         } else {
-            let c = p.calendars.iter().find(|c| c.id == calendar).ok_or_else(|| CmdError::Params(format!("no calendar `{calendar}`")))?;
+            let c = super::calendar_named(p, calendar)?.ok_or_else(|| CmdError::Params(format!("no calendar `{calendar}`")))?;
             if c.read_only || mailcraft_model::pim::is_web_calendar(&c.id) {
                 return Err(CmdError::Params(format!("`{}` can't be added to", c.name)));
             }

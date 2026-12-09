@@ -12,34 +12,59 @@ use mailcraft_model::pim::{LOCAL, Pim, StoredEvent, Tombstone};
 
 use super::*;
 
+mod answers;
 mod arrival;
+mod backlog;
+mod counter;
+mod delegate;
+mod fit;
+mod forward;
 mod notices;
+mod occurrence;
+mod parts;
+mod sending;
 mod tidy;
+mod words;
 
 #[cfg(test)]
 pub(crate) use arrival::HOLD_SECS;
 pub(crate) use arrival::drop_empty_local;
+pub use backlog::WaitingInvite;
+pub use counter::proposals_allowed;
+pub use fit::{Fit, InviteDay};
+pub use forward::forwarding_allowed;
 pub use notices::Route;
+use parts::put_occurrence;
+pub(crate) use parts::{cancel_parts, delete_items, drop_occurrence, exceptions_full, occurrences_only};
+use sending::Itip;
 pub use tidy::AnsweredInvites;
 pub(crate) use tidy::WaitingTidy;
-
-/// The most occurrences one message can take out of a series.
-const MAX_EXDATES: usize = 1000;
+pub use words::{MailWords, PRINT_WORDS, PrintWords};
 
 /// An invitation (or an answer to one, or a cancellation) in the open message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Invite {
-    /// `REQUEST`, `REPLY` or `CANCEL`.
+    /// `REQUEST`, `REPLY`, `CANCEL`, or a guest's proposal of a new time (`COUNTER`) and the
+    /// organizer's no to one (`DECLINECOUNTER`, issue #238).
     pub method: String,
     pub event: CalEvent,
     /// The user's answer so far (`NEEDS-ACTION`, `ACCEPTED`…), from their calendar when it's there.
     pub answer: String,
     /// The event is in one of the user's calendars.
     pub in_calendar: bool,
-    /// For a reply: who answered, and how.
+    /// For a reply or a proposal: who answered, and how.
     pub replier: Option<Attendee>,
+    /// The calendar has it already: a reply's answer (recorded as it arrived, issue #236), or a
+    /// proposal's time (accepted, issue #238: it read as an invitation out of date).
+    pub recorded: bool,
     /// Why it can't be taken into the calendar, when it can't.
     pub problem: Option<InviteProblem>,
+    /// Someone else's meeting the user is a guest of: their place can be handed on (issue #254).
+    pub delegable: bool,
+    /// Who the user handed their place to (their answer `DELEGATED`), and who handed theirs to
+    /// the user (invited as their delegate).
+    pub handed_to: Option<Attendee>,
+    pub handed_by: Option<String>,
 }
 
 /// Why an invitation can't be taken into the calendar.
@@ -144,6 +169,8 @@ impl Session {
     pub(crate) fn my_addresses(&self) -> Vec<String> {
         self.accounts
             .iter()
+            // A data file's account has the file's name for an address.
+            .filter(|a| !a.is_data_file())
             .flat_map(|a| a.config.addresses().chain([a.config.username.as_str()]))
             .map(|e| e.trim().to_ascii_lowercase())
             .filter(|e| e.contains('@'))
@@ -212,6 +239,24 @@ impl Session {
         let msg: Vec<&CalEvent> = cal.events.iter().filter(|e| e.uid == uid).collect();
         match cal.method.as_deref() {
             Some("REPLY") => (!msg.iter().any(|e| e.attendees.iter().any(|a| same_address(&a.email, sender)))).then_some(InviteProblem::NotFromGuest),
+            // A proposal of a new time (issue #238): for the user's own meeting, from one of its
+            // guests (one not on the list proposes nothing), for the meeting as it is now.
+            Some("COUNTER") => {
+                let (_, parts) = self.stored_parts(uid)?;
+                let master = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first())?;
+                let guest = master.event.attendees.iter().any(|a| same_address(&a.email, sender))
+                    && msg.iter().any(|e| e.attendees.iter().any(|a| same_address(&a.email, sender)));
+                if !guest {
+                    return Some(InviteProblem::NotFromGuest);
+                }
+                msg.iter().any(|m| m.sequence < master.event.sequence).then_some(InviteProblem::OutOfDate)
+            }
+            // The organizer turning down the user's proposal: from them only.
+            Some("DECLINECOUNTER") => {
+                let (_, parts) = self.stored_parts(uid)?;
+                let master = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first())?;
+                (!master.event.organizer.as_ref().is_some_and(|o| same_address(&o.email, sender))).then_some(InviteProblem::NotFromOrganizer)
+            }
             Some("REQUEST" | "CANCEL") => {
                 // A new invitation can come from anyone; what's in the calendar changes only
                 // from its organizer, and only for something newer.
@@ -272,7 +317,7 @@ impl Session {
         let r = self.reading.as_ref().filter(|r| !r.text_first)?;
         let (cal, sender) = self.message_invitation(&r.key)?;
         let method = cal.method.clone().unwrap_or_else(|| "PUBLISH".into());
-        if !matches!(method.as_str(), "REQUEST" | "REPLY" | "CANCEL") {
+        if !matches!(method.as_str(), "REQUEST" | "REPLY" | "CANCEL" | "COUNTER" | "DECLINECOUNTER") {
             return None;
         }
         let event = cal.events.iter().find(|e| e.recurrence_id.is_none()).or_else(|| cal.events.first())?.clone();
@@ -294,9 +339,20 @@ impl Session {
         // The guest the answer is from: the one its sender is, in the event that's taken in.
         // (The first guest named stood in when the sender wasn't one of them: an answer that
         // named the sender only in another part of the meeting set someone else's.)
-        let replier = (method == "REPLY").then(|| event.attendees.iter().find(|a| same_address(&a.email, &sender)).cloned()).flatten();
-        let problem = self.invite_problem(&cal, &sender).or_else(|| (method == "REPLY" && replier.is_none()).then_some(InviteProblem::NotFromGuest));
-        Some(Invite { method, event, answer, in_calendar: !parts.is_empty(), replier, problem })
+        let answers = matches!(method.as_str(), "REPLY" | "COUNTER");
+        let replier = answers.then(|| event.attendees.iter().find(|a| same_address(&a.email, &sender)).cloned()).flatten();
+        let problem = self.answer_problem(&cal, &sender).or_else(|| (answers && replier.is_none()).then_some(InviteProblem::NotFromGuest));
+        let recorded = if method == "COUNTER" {
+            stored.as_ref().is_some_and(|s| s.start == event.start && s.end == event.end)
+        } else {
+            replier.as_ref().is_some_and(|who| {
+                stored.as_ref().is_some_and(|s| s.attendees.iter().any(|a| same_address(&a.email, &who.email) && a.partstat == who.partstat))
+            })
+        };
+        // A proposal taken is newer in the calendar for having been taken, not out of date.
+        let problem = problem.filter(|p| !(recorded && method == "COUNTER" && *p == InviteProblem::OutOfDate));
+        let (delegable, handed_to, handed_by) = self.handed(&method, &event, stored.as_ref().unwrap_or(&event), &r.key.account);
+        Some(Invite { method, event, answer, in_calendar: !parts.is_empty(), replier, recorded, problem, delegable, handed_to, handed_by })
     }
 
     /// Answer the invitation in the open message: the event goes into the calendar (or out of
@@ -309,7 +365,7 @@ impl Session {
         if cal.method.as_deref() != Some("REQUEST") {
             return Err(CmdError::Disabled("this message isn't an invitation".into()));
         }
-        if let Some(p) = self.invite_problem(&cal, &sender) {
+        if let Some(p) = self.answer_problem(&cal, &sender) {
             return Err(CmdError::Disabled(p.reason().into()));
         }
         let account = key.account.clone();
@@ -318,15 +374,33 @@ impl Session {
         let uid = cal.events.first().map(|e| e.uid.clone()).unwrap_or_default();
         // The user's own copy (not a colleague's of the same meeting, in a calendar of theirs).
         let existing: Vec<StoredEvent> = self.stored_parts(&uid).map(|(_, parts)| parts.into_iter().cloned().collect()).unwrap_or_default();
+        // On Exchange the answer is given on the server's copy of the meeting (issue #364): one
+        // made here before that copy is read would be the meeting twice. It's read again first.
+        if existing.is_empty() && self.exchange_places_invites(&account) {
+            let job = Job::SyncDav { account: account.clone() };
+            if !self.jobs.contains(&job) {
+                self.jobs.push(job);
+            }
+            return Err(CmdError::Disabled("the meeting is still being read from the server's calendar: answer it in a moment".into()));
+        }
         let mut events: Vec<CalEvent> = cal.events.into_iter().filter(|e| e.uid == uid).collect();
+        // Sent by someone other than the organizer (a guest passing it on, a service for the
+        // organizer): what the calendar has of it stays, only the user's answer changes.
+        let passed_on = existing
+            .iter()
+            .find(|x| x.event.recurrence_id.is_none())
+            .and_then(|x| x.event.organizer.as_ref())
+            .is_some_and(|o| !same_address(&o.email, &sender));
         for e in &mut events {
             // The same version the calendar has, stamped earlier: what the calendar has stays.
-            if let Some(kept) = existing.iter().find(|x| x.event.recurrence_id == e.recurrence_id && older(e, &x.event)) {
+            if let Some(kept) = existing.iter().find(|x| x.event.recurrence_id == e.recurrence_id && (older(e, &x.event) || passed_on)) {
                 *e = kept.event.clone();
             }
             set_answer(e, &mine, &me, stat);
         }
         let whole = events.iter().any(|e| e.recurrence_id.is_none());
+        // Declined where the server answers (Exchange), its copy stays for it to decline there.
+        let delete = stat == "DECLINED" && !existing.iter().any(|e| !e.href.is_empty() && self.answers_on_server(&account, &e.calendar));
         let p = self.pim_mut(&account);
         let calendar =
             existing.first().map(|e| e.calendar.clone()).or_else(|| p.default_calendar().map(|c| c.id.clone())).unwrap_or_else(|| LOCAL.into());
@@ -336,7 +410,7 @@ impl Session {
             // The series: into the calendar, replacing an earlier copy (an updated
             // invitation); out if declined.
             p.events.retain(|e| e.event.uid != uid);
-            if stat == "DECLINED" {
+            if delete {
                 remote |= delete_items(p, &existing);
             } else {
                 for e in &events {
@@ -375,7 +449,7 @@ impl Session {
         // of the meeting's for an answer to the series, else those naming only these occurrences.
         // Once the server has the answer (issue #101): one it refuses leaves the invitation here.
         let only = (!whole).then_some(answered.as_slice());
-        let gone = if whole && stat == "DECLINED" { existing.as_slice() } else { &[] };
+        let gone = if whole && delete { existing.as_slice() } else { &[] };
         let moved = self.tidy_when_stored(&account, &uid, only, &events, Some(&key), gone);
         Ok(serde_json::json!({"answer": stat, "uid": uid, "moved": moved}))
     }
@@ -462,17 +536,7 @@ impl Session {
             }
             "REPLY" => {
                 let who = inv.replier.ok_or_else(|| CmdError::Disabled("the answer names no one".into()))?;
-                let p = self.pim_mut(&account);
-                let mut remote = false;
-                for e in p.events.iter_mut().filter(|e| e.event.uid == uid && e.event.recurrence_id == inv.event.recurrence_id) {
-                    match e.event.attendees.iter_mut().find(|a| a.email.eq_ignore_ascii_case(&who.email)) {
-                        Some(a) => a.partstat = who.partstat.clone(),
-                        None => e.event.attendees.push(Attendee { rsvp: false, ..who.clone() }),
-                    }
-                    remote |= e.calendar != LOCAL;
-                    e.dirty |= e.calendar != LOCAL;
-                }
-                self.after_pim_change(&account, remote);
+                self.record_answer(&account, &uid, inv.event.recurrence_id, &who, &inv.event.attendees);
                 self.tidy_reply_mail(&key);
                 Ok(serde_json::json!({"recorded": who.partstat}))
             }
@@ -486,138 +550,6 @@ impl Session {
         let parts: Vec<Option<i64>> = cal.events.iter().filter(|e| e.uid == uid).map(|e| e.recurrence_id).collect();
         occurrences_only(&parts)
     }
-
-    /// Send the organizer the user's answer.
-    fn send_reply(&mut self, account: &str, event: &CalEvent, stat: &str) -> Result<(), CmdError> {
-        let Some(organizer) = event.organizer.clone().filter(|o| addr::is_valid_email(&o.email)) else { return Ok(()) };
-        let config = self.account(account).map(|a| a.config.clone()).unwrap_or_default();
-        // Answered from the address that was invited, when it's one of the account's others
-        // and its own wasn't (issue #81): from the account's own, the organizer's program saw
-        // an answer for one guest sent by someone else, and took none of it.
-        let own_invited = event.attendees.iter().any(|a| a.email.eq_ignore_ascii_case(&config.email));
-        let invited =
-            event.attendees.iter().filter(|_| !own_invited).find_map(|a| config.identity(&a.email)).map(|i| i.email.clone()).unwrap_or_default();
-        let sender = config.sender(&invited);
-        // One's own meeting (organised from the address this would come from): no one to answer.
-        if organizer.email.eq_ignore_ascii_case(&sender.email) || organizer.email.eq_ignore_ascii_case(&config.email) {
-            return Ok(());
-        }
-        let me = (sender.name.clone(), sender.email.clone());
-        let mine = self.my_addresses();
-        let mut reply = event.clone();
-        reply.attendees.retain(|a| is_mine(&a.email, &mine));
-        if reply.attendees.is_empty() {
-            reply.attendees.push(Attendee { email: me.1.clone(), name: me.0.clone(), partstat: stat.into(), rsvp: false });
-        }
-        reply.description.clear();
-        // The user's alarms are their own: each goes whole (its lines left after a lone `BEGIN`
-        // taken out would end a component never begun).
-        ical::set_reminder(&mut reply, None);
-        let word = match stat {
-            "ACCEPTED" => "Accepted",
-            "TENTATIVE" => "Tentative",
-            _ => "Declined",
-        };
-        let who = if me.0.is_empty() { me.1.clone() } else { me.0.clone() };
-        let body = format!("{who} {} the invitation to {}.", word.to_ascii_lowercase(), event.summary);
-        let to = vec![EmailAddress::new(organizer.name.clone(), organizer.email.clone())];
-        let subject = format!("{word}: {}", event.summary);
-        self.send_itip(account, Itip { from: &invited, to, method: "REPLY", events: &[reply], subject: &subject, body: &body })
-    }
-
-    /// Invite the guests of one of the user's events (or tell them of a change: `REQUEST`, or
-    /// that it's off: `CANCEL`).
-    pub fn send_invitations(&mut self, event: &CalEvent, account: &str, method: &str) -> Result<usize, CmdError> {
-        let config = self.account(account).map(|a| a.config.clone()).unwrap_or_default();
-        // From the address that organises it, when that's one of the account's others. The
-        // organizer isn't invited to their own meeting; another of the account's addresses
-        // that's a guest (a list the user also sends as) is.
-        let from = event.organizer.as_ref().and_then(|o| config.identity(&o.email)).map(|i| i.email.clone()).unwrap_or_default();
-        let me = config.sender(&from).email;
-        let to: Vec<EmailAddress> = event
-            .attendees
-            .iter()
-            .filter(|a| !a.email.eq_ignore_ascii_case(&me) && !a.email.eq_ignore_ascii_case(&config.email) && addr::is_valid_email(&a.email))
-            .map(|a| EmailAddress::new(a.name.clone(), a.email.clone()))
-            .collect();
-        if to.is_empty() {
-            return Ok(0);
-        }
-        let mut e = event.clone();
-        let (subject, body) = if method == "CANCEL" {
-            e.status = "CANCELLED".into();
-            (format!("Cancelled: {}", event.summary), format!("{} has been cancelled.", event.summary))
-        } else {
-            let when = mailcraft_model::dates::full_time(event.start, &self.clock);
-            let place = if event.location.is_empty() { String::new() } else { format!("\nWhere: {}", event.location) };
-            (format!("Invitation: {}", event.summary), format!("{}\nWhen: {when}{place}\n\n{}", event.summary, event.description))
-        };
-        let n = to.len();
-        // A series sent as a whole goes with its changed occurrences (RFC 5546 §3.2.2): a guest's
-        // calendar takes the whole series as the message has it, and dropped those it left out.
-        let mut events = vec![e];
-        if method == "REQUEST"
-            && event.recurrence_id.is_none()
-            && (event.rrule.is_some() || !event.rdates.is_empty())
-            && let Some(p) = self.pim.get(account)
-        {
-            let changed = p.events.iter().filter(|x| {
-                x.event.uid == event.uid && x.event.recurrence_id.is_some() && x.event.status != "CANCELLED" && !p.is_theirs(&x.calendar)
-            });
-            events.extend(changed.map(|x| x.event.clone()));
-        }
-        self.send_itip(account, Itip { from: &from, to, method, events: &events, subject: &subject, body: &body })?;
-        Ok(n)
-    }
-
-    /// Send a message carrying a calendar (`text/calendar; method=…`, RFC 6047) from `account`.
-    fn send_itip(&mut self, account: &str, m: Itip) -> Result<(), CmdError> {
-        let Itip { from, to, method, events, subject, body } = m;
-        // From an account that can't send, the answer stays unsent, and the user is told (it was
-        // filed in a data file's Sent Items as if it had gone).
-        if let Some(b) = self.send_block(account) {
-            self.notice(format!("{subject}: not sent ({})", b.reason()), true);
-            return Ok(());
-        }
-        let acc = self.account(account).ok_or_else(|| CmdError::Failed("the account is gone".into()))?;
-        let from = acc.config.sender(from);
-        let local = acc.is_local();
-        let sent_folder = acc.folder(FolderRole::Sent).map(|f| f.path.clone());
-        let ics = ical::write(events, Some(method), self.clock.now);
-        let d = mime::Draft {
-            to,
-            subject: subject.to_string(),
-            body: body.to_string(),
-            // Inline beside the text, as iMIP says (RFC 6047 §2.4): Exchange shows a calendar
-            // attached as a file only as a file, with no meeting and no buttons to answer.
-            calendar: Some(mime::OutCalendar { method: method.to_string(), data: ics }),
-            ..Default::default()
-        };
-        let now = self.clock.now;
-        let mid = mime::new_message_id(&from.email, now, self.random());
-        let raw = mime::build(&d, &from, now, &mid).map_err(CmdError::Failed)?;
-        if local {
-            if let Some(folder) = &sent_folder {
-                self.file_locally(account, folder, &raw, true)?;
-            }
-            return Ok(());
-        }
-        let id = self.fresh_id();
-        self.jobs.push(Job::Send { account: account.to_string(), id, raw, from: from.email.clone(), recipients: d.recipients(), sent_folder });
-        Ok(())
-    }
-}
-
-/// A message carrying a calendar, to send.
-struct Itip<'a> {
-    /// The account's address it's from: one of its others; empty, its own.
-    from: &'a str,
-    to: Vec<EmailAddress>,
-    /// What it asks or answers (`REQUEST`, `CANCEL`, `REPLY`).
-    method: &'a str,
-    events: &'a [CalEvent],
-    subject: &'a str,
-    body: &'a str,
 }
 
 /// Set the user's answer on an event (adding them as a guest when the invitation came through a
@@ -627,107 +559,14 @@ fn set_answer(e: &mut CalEvent, mine: &[String], me: &str, stat: &str) {
     for a in e.attendees.iter_mut().filter(|a| is_mine(&a.email, mine)) {
         a.partstat = stat.to_string();
         a.rsvp = false;
+        // Answered after handing the place on: the user's own again.
+        a.delegated_to.clear();
         found = true;
     }
     if !found && !me.is_empty() {
-        e.attendees.push(Attendee { email: me.to_string(), name: String::new(), partstat: stat.to_string(), rsvp: false });
+        e.attendees.push(Attendee { email: me.to_string(), name: String::new(), partstat: stat.to_string(), rsvp: false, ..Default::default() });
     }
     // Issue #32: Outlook sends the guest's copy as tentative; accepted, it shows as busy (or as
     // the organizer meant it to), not tentative for good.
     ical::show_as_answered(e, stat);
-}
-
-/// The occurrences `parts` (each a part's `RECURRENCE-ID`) name, when they name occurrences
-/// only (`None`: one is the series, so all of it).
-pub(crate) fn occurrences_only(parts: &[Option<i64>]) -> Option<Vec<i64>> {
-    (!parts.iter().any(Option::is_none)).then(|| parts.iter().flatten().copied().collect())
-}
-
-/// Take a cancelled meeting out of the calendar: the whole of it, or the occurrences `parts`
-/// name ([`occurrences_only`]). True when the server has something to learn.
-pub(crate) fn cancel_parts(p: &mut Pim, uid: &str, parts: &[Option<i64>]) -> bool {
-    match occurrences_only(parts) {
-        None => {
-            let gone: Vec<StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid).cloned().collect();
-            p.events.retain(|e| e.event.uid != uid);
-            delete_items(p, &gone)
-        }
-        Some(at) => at.into_iter().fold(false, |remote, at| drop_occurrence(p, uid, at) | remote),
-    }
-}
-
-/// Delete these parts of an event on the server: each item once. True when the server has
-/// something to learn.
-pub(crate) fn delete_items(p: &mut Pim, gone: &[StoredEvent]) -> bool {
-    let mut remote = false;
-    for g in gone.iter().filter(|g| !g.href.is_empty()) {
-        if !p.deleted.iter().any(|t| t.href == g.href) {
-            p.deleted.push(Tombstone { href: g.href.clone(), etag: g.etag.clone(), calendar: g.calendar.clone() });
-        }
-        remote = true;
-    }
-    remote
-}
-
-/// Take one occurrence out of a series (declined, or cancelled by the organizer): an exception
-/// on the series, and a changed copy of it goes. On the server only that copy's own item is
-/// deleted; one it shares with the rest of the series (CalDAV keeps a series in one item) is
-/// written again without it. True when the server has something to learn.
-pub(crate) fn drop_occurrence(p: &mut Pim, uid: &str, at: i64) -> bool {
-    let gone: Vec<StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid && e.event.recurrence_id == Some(at)).cloned().collect();
-    p.events.retain(|e| !(e.event.uid == uid && e.event.recurrence_id == Some(at)));
-    let mut remote = false;
-    for g in gone.iter().filter(|g| !g.href.is_empty()) {
-        match p.events.iter_mut().find(|e| e.event.uid == uid && e.href == g.href) {
-            Some(rest) => rest.dirty = true,
-            None => {
-                delete_items(p, std::slice::from_ref(g));
-            }
-        }
-        remote = true;
-    }
-    if let Some(m) = p.events.iter_mut().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none()) {
-        if !m.event.exdates.contains(&at) && m.event.exdates.len() < MAX_EXDATES {
-            m.event.exdates.push(at);
-        }
-        let r = m.calendar != LOCAL;
-        m.dirty |= r;
-        remote |= r;
-    }
-    remote
-}
-
-/// Whether a series keeps as many occurrences taken out as it can ([`MAX_EXDATES`]), `at` not
-/// among them: taking that one out ([`drop_occurrence`]) would leave it in.
-pub(crate) fn exceptions_full(p: &Pim, uid: &str, at: i64) -> bool {
-    p.events
-        .iter()
-        .find(|e| e.event.uid == uid && e.event.recurrence_id.is_none())
-        .is_some_and(|m| m.event.exdates.len() >= MAX_EXDATES && !m.event.exdates.contains(&at))
-}
-
-/// Put one changed occurrence of a series in the calendar, replacing an earlier copy of it (and
-/// bringing it back if it had been taken out). True when the server has something to learn.
-fn put_occurrence(p: &mut Pim, calendar: &str, e: CalEvent) -> bool {
-    let at = e.recurrence_id;
-    // Not a colleague's copy of the meeting (one they may only read): that one only goes.
-    let old = p.events.iter().find(|x| x.event.uid == e.uid && x.event.recurrence_id == at && !p.is_theirs(&x.calendar)).cloned();
-    p.events.retain(|x| !(x.event.uid == e.uid && x.event.recurrence_id == at));
-    if let Some(at) = at
-        && let Some(m) = p.events.iter_mut().find(|x| x.event.uid == e.uid && x.event.recurrence_id.is_none())
-        && m.event.exdates.contains(&at)
-    {
-        m.event.exdates.retain(|x| *x != at);
-        m.dirty |= m.calendar != LOCAL;
-    }
-    let calendar = old.as_ref().map_or_else(|| calendar.to_string(), |o| o.calendar.clone());
-    let remote = calendar != LOCAL;
-    p.events.push(StoredEvent {
-        href: old.as_ref().map(|o| o.href.clone()).unwrap_or_default(),
-        etag: old.map(|o| o.etag).unwrap_or_default(),
-        calendar,
-        event: e,
-        dirty: remote,
-    });
-    remote
 }

@@ -1,5 +1,6 @@
 //! Issue #105: a mail server elsewhere than this computer whose certificate no authority vouches
-//! for, on real servers (never a real account). Run by hand:
+//! for, and issue #402: one made out to other names than the server's, on real servers (never a
+//! real account). Run by hand:
 //!
 //! ```text
 //! MAILCRAFT_REAL_CERTIFICATES="172.28.128.1 <folder> 127.0.0.1:13143" \
@@ -15,13 +16,24 @@
 //!   yes }`, submissions on 31465) and `b` (IMAPS on 32993): each a certificate the authority
 //!   issued for that address, with keys of their own;
 //! - `hand` (IMAPS on 33993): one made by hand for `mail.home.test` alone, not that address;
-//! - `old` (IMAPS on 34993): one for that address that ran out in 2021.
+//! - `old` (IMAPS on 34993): one for that address that ran out in 2021;
+//! - `svc` (IMAPS on 35993): one made by hand for `*.ovh.net` and `ovh.net`, as a hosting
+//!   service's server shows under a domain's own name (the ISP database is asked which servers
+//!   OVH gives; nothing connects to them).
 //!
 //! `a`'s submission relays to a GreenMail (`submission_relay_host`) whose plain IMAP is the third
 //! word, to see what was sent arrive.
 
 #[path = "support/servers.rs"]
 mod servers;
+
+/// An account's settings checked before it's added, on these servers.
+#[path = "real_certificates/checking.rs"]
+mod checking;
+
+/// A server that offers only older encryption (its own servers and run line there).
+#[path = "real_certificates/old_encryption.rs"]
+mod old_encryption;
 
 use std::time::{Duration, Instant};
 
@@ -169,23 +181,69 @@ fn real_certificate_files_are_trusted() {
     eprintln!("certificate files: the authority's trusts both servers, a server's its own");
 }
 
-/// What anyone can check is checked, trusted or not, and nothing is asked: a certificate for
-/// another name than the server's, or out of date, is refused saying so.
+/// What anyone can check is checked, trusted or not, and nothing is asked: a certificate out of
+/// date is refused saying so.
 #[test]
 #[ignore = "needs servers elsewhere than loopback in MAILCRAFT_REAL_CERTIFICATES"]
-fn real_a_wrong_name_or_old_certificate_is_never_asked_about() {
+fn real_an_old_certificate_is_never_asked_about() {
     let Some(s) = setup() else { return };
-    for (tag, port, why, file) in [("hand", 33993, "NotValidForName", "hand"), ("old", 34993, "Expired", "old")] {
-        let (mut app, id) = account(&s, tag, port, "tls");
-        let Err((error, None)) = outcome(&mut app, &id) else { panic!("{tag}: asked about, or taken") };
-        assert!(error.contains(why), "{tag}: {error}");
-        assert!(app.s.ask_certificate.is_empty(), "{tag}");
-        // Trusted anyway, by its fingerprint and its file: still refused.
-        let path = s.folder.join(file).join("tls.crt");
-        app.s.run("account.trustCertificate", &json!({"account": id, "fingerprint": fingerprint(&path)})).unwrap();
-        app.s.run("account.trustCertificateFile", &json!({"account": id, "path": path.to_string_lossy()})).unwrap();
-        let Err((error, None)) = outcome(&mut app, &id) else { panic!("{tag}: taken once trusted") };
-        assert!(error.contains(why), "{tag}: {error}");
-        eprintln!("{tag}: {error}");
-    }
+    let (mut app, id) = account(&s, "old", 34993, "tls");
+    let Err((error, None)) = outcome(&mut app, &id) else { panic!("asked about, or taken") };
+    assert!(error.contains("Expired"), "{error}");
+    assert!(app.s.ask_certificate.is_empty());
+    // Trusted anyway, by its fingerprint and its file: still refused.
+    let path = s.folder.join("old").join("tls.crt");
+    app.s.run("account.trustCertificate", &json!({"account": id, "fingerprint": fingerprint(&path)})).unwrap();
+    app.s.run("account.trustCertificateFile", &json!({"account": id, "path": path.to_string_lossy()})).unwrap();
+    let Err((error, None)) = outcome(&mut app, &id) else { panic!("taken once trusted") };
+    assert!(error.contains("Expired"), "{error}");
+    eprintln!("old: {error}");
+}
+
+/// A certificate made out to another name than the server's (issue #402): asked about as such,
+/// not taken from its file, and online once trusted by its fingerprint when asked.
+#[test]
+#[ignore = "needs servers elsewhere than loopback in MAILCRAFT_REAL_CERTIFICATES"]
+fn real_a_certificate_for_another_name_is_asked_about_then_trusted() {
+    let Some(s) = setup() else { return };
+    let path = s.folder.join("hand").join("tls.crt");
+    let print = fingerprint(&path);
+    let (mut app, id) = account(&s, "hand", 33993, "tls");
+    let Err((error, Some(shown))) = outcome(&mut app, &id) else { panic!("not asked about") };
+    eprintln!("refused: {error}");
+    assert!(error.contains(mailcraft_engine::model::OTHER_NAMES_CERTIFICATE), "{error}");
+    assert_eq!((shown.fingerprint.as_str(), shown.other_names, shown.names.clone()), (print.as_str(), true, vec!["mail.home.test".to_string()]));
+    assert_eq!(app.s.ask_certificate.len(), 1, "asked about once");
+    // Its file says nothing of the name: still asked.
+    app.s.run("account.trustCertificateFile", &json!({"account": id, "path": path.to_string_lossy()})).unwrap();
+    assert!(matches!(outcome(&mut app, &id), Err((_, Some(c))) if c.other_names), "taken from its file");
+    app.s.run("account.trustCertificate", &json!({"account": id, "fingerprint": print})).unwrap();
+    assert_eq!(outcome(&mut app, &id), Ok(()), "online once trusted");
+    eprintln!("hand: asked about as made out to other names, then trusted");
+}
+
+/// A domain's own name for its mail service's server shows the service's certificate (issue
+/// #402): the ISP database's servers for the service, which that certificate is for, are found
+/// to use instead. The account is on OVH's domain for that lookup alone: its servers are the
+/// test's, and nothing connects to OVH's.
+#[test]
+#[ignore = "needs servers elsewhere than loopback in MAILCRAFT_REAL_CERTIFICATES, and the ISP database"]
+fn real_the_mail_service_s_servers_are_found_for_its_certificate() {
+    let Some(s) = setup() else { return };
+    let mut app = App::open("certificates-svc", "pw");
+    let id = app.add(json!({
+        "email": "riley.test@ovh.net", "password": "pw",
+        "imapHost": s.host, "imapPort": 35993, "imapSecurity": "tls",
+        "smtpHost": s.host, "smtpPort": 31465, "smtpSecurity": "tls",
+    }));
+    let Err((_, Some(shown))) = outcome(&mut app, &id) else { panic!("not asked about") };
+    assert!(shown.other_names && shown.names.contains(&"*.ovh.net".to_string()), "{shown:?}");
+    app.pump(60, "the mail service's servers", |_, e| matches!(e, Event::ProviderServers { account, .. } if *account == id));
+    let found = app.s.provider_servers(&id, &s.host).cloned().unwrap_or_default();
+    eprintln!("found: {found:?}");
+    let tls = mailcraft_engine::model::Security::Tls;
+    let server = |s: Option<mailcraft_engine::model::ServerConfig>| s.map(|s| (s.host, s.port, s.security));
+    assert_eq!(server(found.imap), Some(("ssl0.ovh.net".to_string(), 993, tls)), "the ISP database's IMAP server for OVH");
+    assert_eq!(server(found.smtp), Some(("ssl0.ovh.net".to_string(), 465, tls)));
+    assert!(app.s.account(&id).is_some_and(|a| a.config.imap.host == s.host), "nothing changed till asked");
 }

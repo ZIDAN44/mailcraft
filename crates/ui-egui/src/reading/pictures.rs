@@ -25,10 +25,12 @@ use crate::lock;
 use crate::services::{Lane, Services, Work};
 use crate::thumbs::{self, Fit, Fonts};
 
+mod seen;
 #[cfg(test)]
 mod tests;
 mod work;
 
+pub(crate) use seen::Seen;
 use work::{Batch, Shared};
 
 /// Most bytes of picture textures kept (RGBA).
@@ -177,6 +179,12 @@ pub(crate) struct Pictures {
     shared: Arc<Shared>,
     /// The messages whose pictures were asked for this frame.
     touched: HashSet<MessageKey>,
+    /// Those each window asked for in its last pass.
+    seen: Seen<MessageKey>,
+    /// The pictures asked for this frame, and those each window asked for in its last pass: a
+    /// picture another window shows is shown, though it wasn't asked for in this window's frame.
+    asked: HashSet<PicId>,
+    shown: Seen<PicId>,
     /// A PDF's page count, by (message, attachment).
     pages: HashMap<(MessageKey, usize), usize>,
     /// The open message's source, read already to show it ([`Pictures::give_source`]): its
@@ -203,6 +211,9 @@ impl Default for Pictures {
             batches: Vec::new(),
             shared: Arc::default(),
             touched: HashSet::new(),
+            seen: Seen::default(),
+            asked: HashSet::new(),
+            shown: Seen::default(),
             pages: HashMap::new(),
             given: None,
             kept: Vec::new(),
@@ -220,6 +231,9 @@ impl Pictures {
             self.touched.insert(key.clone());
         }
         let id = (key.clone(), index, want);
+        if !self.asked.contains(&id) {
+            self.asked.insert(id.clone());
+        }
         if let Some(slot) = self.slots.get_mut(&id) {
             if slot.used != self.frame {
                 slot.used = self.frame;
@@ -264,17 +278,20 @@ impl Pictures {
         }
     }
 
-    /// A PDF's page asked at a new width: the page at other widths, not shown this frame, is
-    /// let go and not decoded, so a window being resized doesn't keep (or make) a page for
-    /// each width it goes through.
+    /// A PDF's page asked at a new width: the page at other widths, not shown this frame (nor by
+    /// another window, the reading pane and the message's own window at their widths), is let go
+    /// and not decoded, so a window being resized doesn't keep (or make) a page for each width it
+    /// goes through.
     fn drop_other_widths(&mut self, key: &MessageKey, index: usize, n: usize, px: u32) {
         let frame = self.frame;
         let mut gone: Vec<Want> = Vec::new();
         let mut freed = 0usize;
+        let shown = &self.shown;
         // (A page is no chip: the message's chips stay as they are.)
-        self.slots.retain(|(k, i, w), s| {
+        self.slots.retain(|id, s| {
+            let (k, i, w) = id;
             let other = matches!(w, Want::PdfPage { n: m, px: q } if *m == n && *q != px);
-            if other && s.used < frame && k == key && *i == index {
+            if other && s.used < frame && !shown.contains(id) && k == key && *i == index {
                 gone.push(*w);
                 freed = freed.saturating_add(s.bytes);
                 return false;
@@ -327,12 +344,16 @@ impl Pictures {
         services: &mut dyn Services,
     ) {
         let open_key = open.map(|(k, _)| k);
-        let shown = |k: &MessageKey, touched: &HashSet<MessageKey>| open_key == Some(k) || touched.contains(k);
+        // Shown in the reading pane, or by a window in its last pass (this one's being this pass).
+        self.seen.pass_ended(ctx, std::mem::take(&mut self.touched));
+        self.shown.pass_ended(ctx, std::mem::take(&mut self.asked));
+        let seen = std::mem::take(&mut self.seen);
+        let shown = |k: &MessageKey| open_key == Some(k) || seen.contains(k);
         // Work for a message no longer shown stops, and its pictures waiting (or failed, whether
         // or not its work had ended) are forgotten: opened again, it tries them again.
         let mut stopped = false;
         self.batches.retain(|b| {
-            let keep = shown(&b.key, &self.touched) && !b.cancelled.load(Ordering::Relaxed);
+            let keep = shown(&b.key) && !b.cancelled.load(Ordering::Relaxed);
             if !keep {
                 b.cancelled.store(true, Ordering::Relaxed);
                 stopped = true;
@@ -344,16 +365,17 @@ impl Pictures {
             self.shared.room.notify_all();
         }
         self.slots.retain(|id, s| {
-            let keep = !(matches!(s.state, State::Pending | State::Failed) && !shown(&id.0, &self.touched));
+            let keep = !(matches!(s.state, State::Pending | State::Failed) && !shown(&id.0));
             if !keep {
                 forget_chip(&mut self.chips, id);
             }
             keep
         });
-        lock(&self.shared.sources).remove_if(|k| !shown(k, &self.touched));
+        lock(&self.shared.sources).remove_if(|k| !shown(k));
         if self.pages.len() > MAX_SLOTS {
-            self.pages.retain(|(k, _), _| shown(k, &self.touched));
+            self.pages.retain(|(k, _), _| shown(k));
         }
+        self.seen = seen;
         for b in self.start(ctx, store, open, fonts) {
             let work = Work {
                 run: Box::new({
@@ -375,9 +397,9 @@ impl Pictures {
         self.batches.retain(|b| !b.ended.load(Ordering::Relaxed));
         self.upload(ctx);
         // Pictures too big for the room left are tried again when next asked.
-        let frame = self.frame;
+        let (frame, shown) = (self.frame, &self.shown);
         self.slots.retain(|id, s| {
-            let keep = !(matches!(s.state, State::Over) && s.used < frame);
+            let keep = !(matches!(s.state, State::Over) && s.used < frame && !shown.contains(id));
             if !keep {
                 forget_chip(&mut self.chips, id);
             }
@@ -396,7 +418,6 @@ impl Pictures {
         }
         self.frame = self.frame.wrapping_add(1);
         self.frame_bytes = 0;
-        self.touched.clear();
         self.given = None;
         self.kept.clear();
     }
@@ -530,14 +551,16 @@ impl Pictures {
         }
     }
 
-    /// Let go of the textures least recently shown (never one shown this frame) until at most
-    /// `target` bytes are kept, and of the oldest pictures remembered past [`MAX_SLOTS`].
-    /// Those as recently shown go in the order the slots are listed. The candidates are found and
-    /// put in order once, not looked for again for each one let go.
+    /// Let go of the textures least recently shown (never one shown this frame, nor one another
+    /// window showed in its last pass) until at most `target` bytes are kept, and of the oldest
+    /// pictures remembered past [`MAX_SLOTS`]. Those as recently shown go in the order the slots
+    /// are listed. The candidates are found and put in order once, not looked for again for each
+    /// one let go.
     fn evict_to(&mut self, target: usize) {
         let frame = self.frame;
         if self.bytes > target {
-            let mut old: Vec<(&PicId, &Slot)> = self.slots.iter().filter(|(_, s)| matches!(s.state, State::Ready(_)) && s.used < frame).collect();
+            let mut old: Vec<(&PicId, &Slot)> =
+                self.slots.iter().filter(|(id, s)| matches!(s.state, State::Ready(_)) && s.used < frame && !self.shown.contains(id)).collect();
             old.sort_by_key(|(_, s)| s.used);
             let mut left = self.bytes;
             let mut gone = Vec::new();
@@ -551,7 +574,7 @@ impl Pictures {
             self.forget(gone);
         }
         if self.slots.len() > MAX_SLOTS {
-            let mut old: Vec<(&PicId, &Slot)> = self.slots.iter().filter(|(_, s)| s.used < frame).collect();
+            let mut old: Vec<(&PicId, &Slot)> = self.slots.iter().filter(|(id, s)| s.used < frame && !self.shown.contains(id)).collect();
             old.sort_by_key(|(_, s)| s.used);
             let over = self.slots.len().saturating_sub(MAX_SLOTS);
             let gone = old.into_iter().take(over).map(|(id, _)| id.clone()).collect();

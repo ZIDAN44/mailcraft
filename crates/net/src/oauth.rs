@@ -40,27 +40,87 @@ fn setting(name: &str, built_in: Option<&'static str>) -> Option<String> {
     std::env::var(name).ok().or_else(|| built_in.map(str::to_string)).map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
 
+/// An organisation's own Microsoft 365 app registration (issue #245): its client id, its
+/// directory (tenant; `None`: any work or school account's), and the mail domains whose
+/// accounts sign in through it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OrganisationApp {
+    pub domains: Vec<String>,
+    pub client_id: String,
+    pub tenant: Option<String>,
+}
+
+/// The organisation's registrations. Set once, as MailCraft starts.
+static ORGANISATION_APPS: std::sync::OnceLock<Vec<OrganisationApp>> = std::sync::OnceLock::new();
+
+/// Sign in with Microsoft through the organisation's own app registrations, each for the
+/// accounts of its domains (those of others, a personal one among them, sign in through
+/// MailCraft's own). Kept to an id's and a domain's characters; taken once.
+pub fn set_organisation_apps(apps: Vec<OrganisationApp>) {
+    let name_ok = |t: &str| t.bytes().all(|b| b.is_ascii_alphanumeric() || b"-.".contains(&b));
+    let apps: Vec<OrganisationApp> = apps
+        .into_iter()
+        .map(|a| OrganisationApp { tenant: a.tenant.map(|t| t.trim().to_string()).filter(|t| !t.is_empty()), ..a })
+        .filter(|a| !a.client_id.is_empty() && a.client_id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'))
+        .filter(|a| a.tenant.as_deref().is_none_or(name_ok) && !a.domains.is_empty())
+        .collect();
+    if !apps.is_empty() {
+        let _ = ORGANISATION_APPS.set(apps);
+    }
+}
+
+/// The registration account `email` signs in with Microsoft through: its domain's
+/// organisation's, else MailCraft's own. With no address (sign-in offered, no account yet),
+/// MailCraft's own, else the first organisation's.
+fn microsoft_for(apps: &[OrganisationApp], email: &str) -> Option<Provider> {
+    let domain = email.rsplit_once('@').map(|(_, d)| d.trim().trim_end_matches('.').to_ascii_lowercase()).unwrap_or_default();
+    match apps.iter().find(|a| !domain.is_empty() && a.domains.contains(&domain)) {
+        Some(app) => microsoft(Some(app)),
+        None if email.is_empty() => microsoft(None).or_else(|| microsoft(apps.first())),
+        None => microsoft(None),
+    }
+}
+
+/// Microsoft's provider: through an organisation's registration (`org`, with its directory,
+/// else any work or school account's), else MailCraft's own.
+fn microsoft(org: Option<&OrganisationApp>) -> Option<Provider> {
+    let (client_id, tenant) = match org {
+        Some(app) => (app.client_id.clone(), app.tenant.clone().unwrap_or_else(|| "organizations".into())),
+        None => (setting("MAILCRAFT_MICROSOFT_CLIENT_ID", option_env!("MAILCRAFT_MICROSOFT_CLIENT_ID"))?, "common".into()),
+    };
+    Some(Provider {
+        id: "microsoft".into(),
+        name: "Microsoft".into(),
+        auth_url: format!("https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize"),
+        token_url: format!("https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"),
+        scope: "https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send offline_access".into(),
+        client_id,
+        client_secret: None,
+    })
+}
+
 /// A provider by id, when MailCraft has a registration for it.
 pub fn provider(id: &str) -> Option<Provider> {
+    provider_of(id, "")
+}
+
+/// What a Google sign-in asks for: the mail (IMAP and SMTP), the calendars (CalDAV, issue #262)
+/// and the contacts (CardDAV, issue #263).
+const GOOGLE_SCOPE: &str = "https://mail.google.com/ https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/carddav";
+
+/// A provider by id, for the account of address `email` (empty: no account yet).
+fn provider_of(id: &str, email: &str) -> Option<Provider> {
     match id {
         "google" => Some(Provider {
             id: "google".into(),
             name: "Google".into(),
             auth_url: "https://accounts.google.com/o/oauth2/v2/auth".into(),
             token_url: "https://oauth2.googleapis.com/token".into(),
-            scope: "https://mail.google.com/".into(),
+            scope: GOOGLE_SCOPE.into(),
             client_id: setting("MAILCRAFT_GOOGLE_CLIENT_ID", option_env!("MAILCRAFT_GOOGLE_CLIENT_ID"))?,
             client_secret: setting("MAILCRAFT_GOOGLE_CLIENT_SECRET", option_env!("MAILCRAFT_GOOGLE_CLIENT_SECRET")),
         }),
-        "microsoft" => Some(Provider {
-            id: "microsoft".into(),
-            name: "Microsoft".into(),
-            auth_url: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize".into(),
-            token_url: "https://login.microsoftonline.com/common/oauth2/v2.0/token".into(),
-            scope: "https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send offline_access".into(),
-            client_id: setting("MAILCRAFT_MICROSOFT_CLIENT_ID", option_env!("MAILCRAFT_MICROSOFT_CLIENT_ID"))?,
-            client_secret: None,
-        }),
+        "microsoft" => microsoft_for(ORGANISATION_APPS.get().map_or(&[], Vec::as_slice), email),
         other => test_provider(other),
     }
 }
@@ -84,31 +144,44 @@ pub use mailcraft_model::oauth_provider_for as provider_for_host;
 /// The provider an account signs in with: Graph accounts ask Microsoft for Graph's mail
 /// permissions instead of IMAP's and SMTP's (a token is for one service).
 pub fn provider_for_account(account: &mailcraft_model::AccountConfig) -> Option<Provider> {
-    let mut p = provider(account.oauth.as_deref()?)?;
+    let mut p = provider_of(account.oauth.as_deref()?, &account.email)?;
     if account.graph.is_some() && p.id == "microsoft" {
         p.scope = GRAPH_SCOPE.into();
+        // Shared mailboxes the account has added: Microsoft's delegate access takes the .Shared
+        // permissions, and the sign-in carried so far doesn't cover them; asked for from the
+        // next sign-in on (adding the first one signs in for them, `account.addSharedMailbox`).
+        if !account.shared_mailboxes.is_empty() {
+            p.scope = format!("{} {GRAPH_SHARED_SCOPE}", p.scope);
+        }
     }
     Some(p)
 }
 
 /// What searching the organisation's directory asks for (issue #9): the directory's people as a
 /// people picker sees them (name, address, photo) and the people relevant to the user, both
-/// granted by users themselves, no administrator needed. Asked for in a sign-in of its own,
-/// when the user first wants it, never with the mail permissions: a tenant that lets users
-/// consent only to some permissions would otherwise block the mail sign-in itself, and an
-/// account signed in before couldn't refresh a token naming permissions it never granted.
+/// granted by users themselves where their organisation lets them (Microsoft's default leaves
+/// `People.Read` to an administrator). Asked for in a sign-in of its own, when the user first
+/// wants it, never with the mail permissions: a tenant that lets users consent only to some
+/// permissions would otherwise block the mail sign-in itself, and an account signed in before
+/// couldn't refresh a token naming permissions it never granted.
 pub const DIRECTORY_SCOPE: &str = "https://graph.microsoft.com/User.ReadBasic.All https://graph.microsoft.com/People.Read offline_access";
 
 /// The provider an Exchange Online account asks for the directory's permissions with (its own
 /// sign-in, [`DIRECTORY_SCOPE`]).
 pub fn directory_provider(account: &mailcraft_model::AccountConfig) -> Option<Provider> {
     account.graph.as_ref()?;
-    let mut p = provider(account.oauth.as_deref()?)?;
+    let mut p = provider_of(account.oauth.as_deref()?, &account.email)?;
     p.scope = DIRECTORY_SCOPE.into();
     Some(p)
 }
 
 const GRAPH_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared https://graph.microsoft.com/Contacts.ReadWrite offline_access";
+
+/// What reading and sending from the shared mailboxes the account was given Full Access to takes,
+/// on top of [`GRAPH_SCOPE`]: asked for only when the account has shared mailboxes, never with
+/// a plain sign-in. Work and school accounts only: Microsoft refuses the permissions for a
+/// personal one, which has no shared mailboxes.
+const GRAPH_SHARED_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite.Shared https://graph.microsoft.com/Mail.Send.Shared";
 
 /// The providers with a registration, so sign-in can be offered.
 pub fn available() -> Vec<String> {
@@ -420,6 +493,60 @@ use std::io::Read as _;
 pub(crate) mod tests {
     use super::*;
 
+    /// The organisation's own registration (issue #245): its client id, and sign-in at its
+    /// directory, else at any work or school account's; only for the accounts of its domains.
+    #[test]
+    fn microsoft_through_the_organisations_registration() {
+        let app = |domains: &[&str], id: &str, tenant: Option<&str>| OrganisationApp {
+            domains: domains.iter().map(|d| d.to_string()).collect(),
+            client_id: id.into(),
+            tenant: tenant.map(str::to_string),
+        };
+        let apps =
+            [app(&["contoso.example"], "0f1e2d3c-aaaa-bbbb-cccc-111122223333", Some("contoso.example")), app(&["fabrikam.example"], "0f1e", None)];
+        let p = microsoft_for(&apps, "Riley@Contoso.example").unwrap();
+        assert_eq!(p.client_id, "0f1e2d3c-aaaa-bbbb-cccc-111122223333");
+        assert_eq!(p.auth_url, "https://login.microsoftonline.com/contoso.example/oauth2/v2.0/authorize");
+        assert!(p.token_url.starts_with("https://login.microsoftonline.com/contoso.example/"));
+        let any = microsoft_for(&apps, "zoe@fabrikam.example").unwrap();
+        assert!(any.client_id == "0f1e" && any.auth_url.contains("/organizations/"));
+        // Another domain's account, a personal one among them: MailCraft's own registration,
+        // where this build has one (none in a test build), never the organisation's.
+        assert!(microsoft_for(&apps, "me@outlook.example").is_none_or(|p| p.auth_url.contains("/common/") && !p.client_id.starts_with("0f1e")));
+        // No account yet: MailCraft's own, else the organisation's, so sign-in is offered.
+        assert!(microsoft_for(&apps, "").is_some());
+    }
+
+    /// A Graph account's scope takes the .Shared permissions when (and only when) it has shared
+    /// mailboxes: Microsoft's delegate access refuses the mailbox without them.
+    #[test]
+    fn graph_scope_takes_the_shared_permissions_with_shared_mailboxes() {
+        // A registration through the organisation's app (issue #245), as no build of the tests
+        // carries MailCraft's own.
+        set_organisation_apps(vec![OrganisationApp {
+            domains: vec!["contoso.example".into()],
+            client_id: "0f1e2d3c-aaaa-bbbb-cccc-111122223333".into(),
+            tenant: Some("contoso.example".into()),
+        }]);
+        let mut a = mailcraft_model::AccountConfig {
+            email: "riley@contoso.example".into(),
+            oauth: Some("microsoft".into()),
+            graph: Some(mailcraft_model::GRAPH_URL.into()),
+            ..Default::default()
+        };
+        let plain = provider_for_account(&a).unwrap();
+        assert!(
+            plain.scope.contains("Mail.ReadWrite ") && !plain.scope.contains("Mail.ReadWrite.Shared") && !plain.scope.contains("Mail.Send.Shared"),
+            "no shared mailboxes, no .Shared mail permissions: {}",
+            plain.scope
+        );
+        a.shared_mailboxes = vec!["help@contoso.example".into()];
+        let shared = provider_for_account(&a).unwrap();
+        assert!(shared.scope.contains("Mail.ReadWrite.Shared"), "{}", shared.scope);
+        assert!(shared.scope.contains("Mail.Send.Shared"), "{}", shared.scope);
+        assert!(shared.scope.contains("offline_access"), "{}", shared.scope);
+    }
+
     /// A provider whose endpoints are local test servers.
     pub(crate) fn local(token_url: &str) -> Provider {
         Provider {
@@ -449,6 +576,9 @@ pub(crate) mod tests {
         assert_eq!(provider_for_host("outlook.office365.com"), Some("microsoft"));
         assert_eq!(provider_for_host("mail.example.org"), None);
         assert!(provider("nope").is_none());
+        // A Google sign-in asks for the mail, the calendars and the contacts.
+        let asked: Vec<&str> = GOOGLE_SCOPE.split(' ').collect();
+        assert_eq!(asked, ["https://mail.google.com/", "https://www.googleapis.com/auth/calendar", "https://www.googleapis.com/auth/carddav"]);
         // Who signed in, from an ID token's claims.
         let token = |claims: &str| format!("e30.{}.sig", b64url(claims.as_bytes()));
         assert_eq!(

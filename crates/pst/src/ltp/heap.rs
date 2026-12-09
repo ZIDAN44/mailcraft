@@ -12,6 +12,12 @@ const MAX_BLOCKS: usize = 1 << 16;
 /// An allocation in a heap (`HID`): five type bits (zero), its index from 1, then its block.
 pub(crate) type HeapId = u32;
 
+/// Bits of a heap ID that give an allocation's index: 11, but 14 in a file of 4 KiB pages, whose
+/// blocks of up to 64 KiB hold more allocations (Outlook's own: a block's 2048th is there), and
+/// whose heaps then have up to 2^13 blocks.
+const INDEX_BITS: u32 = 11;
+const INDEX_BITS_BIG: u32 = 14;
+
 /// A node's data, read as a heap.
 pub(crate) struct Heap {
     blocks: Vec<Vec<u8>>,
@@ -19,6 +25,8 @@ pub(crate) struct Heap {
     pub(crate) client: u8,
     /// The heap's root allocation.
     pub(crate) root: HeapId,
+    /// How many of a heap ID's bits are an allocation's index.
+    index_bits: u32,
 }
 
 /// Where a block's map of allocations is (`ibHnpm`): always a block's first two bytes.
@@ -30,12 +38,17 @@ impl Heap {
     /// The heap in the data tree at `bid`.
     pub(crate) fn read(pst: &PstFile, bid: u64) -> io::Result<Heap> {
         let blocks = pst.read_blocks(bid)?;
-        Heap::of(blocks)
+        Heap::with_index_bits(blocks, if pst.format().big() { INDEX_BITS_BIG } else { INDEX_BITS })
     }
 
     /// The heap held in these blocks.
+    #[cfg(test)]
     pub(crate) fn of(blocks: Vec<Vec<u8>>) -> io::Result<Heap> {
-        if blocks.len() > MAX_BLOCKS {
+        Heap::with_index_bits(blocks, INDEX_BITS)
+    }
+
+    fn with_index_bits(blocks: Vec<Vec<u8>>, index_bits: u32) -> io::Result<Heap> {
+        if blocks.len() > MAX_BLOCKS >> (index_bits - INDEX_BITS) {
             return Err(invalid("a heap of more blocks than one can have"));
         }
         let first = blocks.first().ok_or_else(|| invalid("a heap with no block"))?;
@@ -43,7 +56,7 @@ impl Heap {
             return Err(invalid("a heap's header is damaged"));
         }
         let (client, root) = (u8_at(first, 3)?, u32_at(first, 4)?);
-        Ok(Heap { blocks, client, root })
+        Ok(Heap { blocks, client, root, index_bits })
     }
 
     /// The allocation `hid`.
@@ -51,8 +64,8 @@ impl Heap {
         if hid & 0x1F != 0 {
             return Err(invalid("not a heap ID"));
         }
-        let block_index = usize::try_from(hid >> 16).map_err(|_| short())?;
-        let index = usize::try_from((hid >> 5) & 0x7FF).map_err(|_| short())?;
+        let block_index = usize::try_from(hid >> (5 + self.index_bits)).map_err(|_| short())?;
+        let index = usize::try_from((hid >> 5) & ((1 << self.index_bits) - 1)).map_err(|_| short())?;
         let block = self.blocks.get(block_index).ok_or_else(|| invalid("a heap ID past its heap's blocks"))?;
         let map = page_map_at(block)?;
         let count = usize::from(u16_at(block, map)?);
@@ -104,6 +117,21 @@ pub(crate) mod tests {
         assert_eq!(h.alloc(hid(0, 1)).unwrap(), b"one");
         assert_eq!(h.alloc(hid(0, 2)).unwrap(), b"");
         assert_eq!(h.alloc(hid(0, 3)).unwrap(), b"three");
+    }
+
+    /// A file of 4 KiB pages gives an allocation's index 14 bits: Outlook's own offline copies
+    /// have blocks of more than 2047 allocations (a message to 1500 people's recipients).
+    #[test]
+    fn a_big_pages_heap_ids_have_wider_indexes() {
+        let allocations: Vec<Vec<u8>> = (0..2100u32).map(|i| i.to_le_bytes().to_vec()).collect();
+        let refs: Vec<&[u8]> = allocations.iter().map(Vec::as_slice).collect();
+        let two = || vec![heap_block(0xBC, 0, &refs), heap_block(0xBC, 0, &[b"second"])];
+        let big = Heap::with_index_bits(two(), INDEX_BITS_BIG).unwrap();
+        assert_eq!(big.alloc(2049 << 5).unwrap(), 2048u32.to_le_bytes());
+        assert_eq!(big.alloc((1 << 19) | (1 << 5)).unwrap(), b"second");
+        // Read as a file of 512-byte pages reads them, the 2049th is the second block's first.
+        let small = Heap::of(two()).unwrap();
+        assert_eq!(small.alloc(2049 << 5).unwrap(), b"second");
     }
 
     #[test]

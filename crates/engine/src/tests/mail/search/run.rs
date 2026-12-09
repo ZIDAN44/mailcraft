@@ -765,3 +765,14 @@ fn a_tick_leaves_a_shown_search_its_index_to_follow() {
     settle(&mut s, 8);
     assert_eq!(s.list.len(), 100 / 7, "what the index finds shown");
 }
+
+/// A search cleared is let go of: its folders can leave the cache, and it runs no more.
+#[test]
+fn a_search_cleared_holds_nothing() {
+    let mut s = generated(3, 20, 0, true);
+    s.run("search.run", &json!({"query": "zanzibar", "scope": "all"})).unwrap();
+    assert!(s.search_progress().is_some());
+    s.run("search.run", &json!({"query": ""})).unwrap();
+    assert!(s.search_progress().is_none());
+    assert_eq!(s.search_pinned(), 0);
+}

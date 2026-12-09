@@ -182,6 +182,15 @@ fn files_handed_to_send_start_a_message() {
     a.attach_handed(&[path(&photo)]);
     assert_ne!(a.session.compose.as_ref().map(|c| c.id), first);
     assert_eq!(attached(&a), ["photo one.jpg"]);
+    // Who it's to, its subject and its text, from Word or Excel (issue #409); with no files too.
+    let link = "mailto:zoe@studio.example?subject=Budget&body=Here%20it%20is.".to_string();
+    a.attach_handed(&[link.clone(), path(&report)]);
+    let c = a.session.compose.as_ref().unwrap();
+    assert_eq!((c.to.as_str(), c.subject.as_str(), c.attachments.len()), ("zoe@studio.example", "Budget", 1));
+    assert!(c.body.starts_with("Here it is."), "{}", c.body);
+    let written = c.id;
+    a.attach_handed(&[link]);
+    assert!(a.session.compose.as_ref().is_some_and(|c| c.id != written && c.attachments.is_empty()), "a message of its own");
     // A folder alone: no message.
     let now = a.session.compose.as_ref().map(|c| c.id);
     a.attach_handed(&[path(&dir)]);
@@ -493,4 +502,105 @@ fn a_mail_files_window_comes_to_the_front() {
     assert_eq!(focused(&mut a, 3), 0);
     a.open_handed(&eml.to_string_lossy());
     assert_eq!(focused(&mut a, 6), 1, "opened again: in front again");
+}
+
+/// A message dragged from the list onto the message being written (issue #270) is attached to
+/// it, whole, an `.eml`: here a reply written in the reading pane, its own message dragged onto
+/// it; the drag says it attaches. Let go anywhere else in the message's room, nothing is.
+#[test]
+fn a_message_dragged_onto_the_message_is_attached() {
+    let (mut a, _) = app("drag-attach");
+    a.session.prefs.reply_window = false;
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let m = a.session.list.first().cloned().expect("a message");
+    a.run("list.open", json!({"key": m.key.to_id()}));
+    a.run("mail.reply", json!({}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let size = crate::tests::windows::layout::SIZE.with(std::cell::Cell::get);
+    let row = drawn_text(&ctx, &mut a, size).into_iter().filter(|d| d.text == m.subject).min_by(|x, y| x.rect.left().total_cmp(&y.rect.left()));
+    let from = row.expect("its row in the list").rect.center();
+    let (_, area) = a.ui.compose_area.expect("the reply in the reading pane");
+    let to = area.center();
+    let press = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    frame(&ctx, &mut a, vec![Event::PointerMoved(from)]);
+    frame(&ctx, &mut a, vec![press(from, true)]);
+    for k in 1..=4 {
+        frame(&ctx, &mut a, vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
+    }
+    assert!(crate::reading::dragged::over_message(&ctx), "the drag says it attaches");
+    frame(&ctx, &mut a, vec![press(to, false)]);
+    frame(&ctx, &mut a, vec![]);
+    let c = a.session.compose.clone().expect("the reply");
+    assert_eq!(c.attachments.len(), 1, "{:?}", c.attachments.iter().map(|x| &x.name).collect::<Vec<_>>());
+    assert_eq!(c.attachments[0].mime, "message/rfc822");
+    assert!(!egui::DragAndDrop::has_any_payload(&ctx), "the drag is over");
+}
+
+/// Services that remember the files handed to their app.
+struct Opened(crate::tests::Shared<Vec<PathBuf>>);
+
+impl crate::Services for Opened {
+    stub_services!(clock, pick_files, save_path);
+    fn open_path(&mut self, path: &Path) -> Result<(), String> {
+        self.0.borrow_mut().push(path.to_path_buf());
+        Ok(())
+    }
+}
+
+/// A file of the message being written opens as one in a message read does: a double-click on
+/// it, or Open in its right-click menu. Both the file a forward carries over and one attached.
+/// (A click on one did nothing: only its × took a click.)
+#[test]
+fn a_file_of_the_message_written_opens() {
+    let (mut a, _) = app("compose-file-opens");
+    let opened = crate::tests::Shared::new(Vec::new());
+    a.services = Box::new(Opened(opened.clone()));
+    a.session.prefs.reply_window = false;
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let k = a.session.list.iter().find(|m| m.subject == "Character turnarounds").map(|m| m.key.clone()).expect("the sample's");
+    a.run("list.open", json!({"key": k.to_id()}));
+    a.run("mail.forward", json!({}));
+    a.run("compose.attach", json!({"name": "plan.txt", "data": b"The plan".to_vec()}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let files = a.session.compose.as_ref().expect("the forward").attachments.clone();
+    assert_eq!(files.len(), 2, "the forward's file and the one attached");
+    let size = crate::tests::windows::layout::SIZE.with(std::cell::Cell::get);
+    let chip = |ctx: &egui::Context, a: &mut MailApp, name: &str| {
+        drawn_text(ctx, a, size).into_iter().find(|d| d.text.starts_with(&format!("{name} ("))).map(|d| d.rect.center()).expect("its chip")
+    };
+    let press = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    for f in &files {
+        // Past the double-click time of the clicks before.
+        for _ in 0..30 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let at = chip(&ctx, &mut a, &f.name);
+        let before = opened.borrow().len();
+        frame(&ctx, &mut a, vec![Event::PointerMoved(at)]);
+        for _ in 0..2 {
+            frame(&ctx, &mut a, vec![press(at, true)]);
+            frame(&ctx, &mut a, vec![press(at, false)]);
+        }
+        frame(&ctx, &mut a, vec![]);
+        let now = opened.borrow().clone();
+        assert_eq!(now.len(), before + 1, "{}: opened once on a double-click", f.name);
+        let path = now.last().unwrap();
+        assert_eq!(std::fs::read(path).unwrap(), f.data, "{}: as it's attached", f.name);
+    }
+    // Open in its right-click menu.
+    let at = chip(&ctx, &mut a, "plan.txt");
+    click_at(&ctx, &mut a, at, egui::PointerButton::Secondary, Modifiers::NONE);
+    frame(&ctx, &mut a, vec![]);
+    let before = opened.borrow().len();
+    click_named(&ctx, &mut a, "Open");
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(opened.borrow().len(), before + 1, "opened from its menu");
+    assert_eq!(a.session.compose.as_ref().unwrap().attachments.len(), 2, "and still attached");
 }

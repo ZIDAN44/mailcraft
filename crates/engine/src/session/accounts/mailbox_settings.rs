@@ -1,6 +1,7 @@
 //! The session: mailbox settings on the server (automatic replies), and the account's data file
 //! on this computer: how it's doing, and made smaller (`mailcraft_model::job::plan`).
 
+use mailcraft_model::dates;
 use mailcraft_model::job::{CompactMode, CompactPhase, CompactPlan, CompactReport, DataFileHealth, Work, plan};
 
 use super::*;
@@ -19,10 +20,19 @@ impl Session {
                 .map(|t| t.path.clone())
                 .ok_or_else(|| CmdError::Params("the account has no Deleted Items folder".into()))?;
             self.folders_ready(&[(account.to_string(), folder.to_string())])?;
-            let keys: Vec<MessageKey> = self.folder_state(account, folder).messages.iter().map(|m| m.key.clone()).collect();
+            let state = self.folder_state(account, folder);
+            let keys: Vec<MessageKey> = state.messages.iter().map(|m| m.key.clone()).collect();
+            // Undone as a delete is, found again by Message-ID, so it needn't be asked about
+            // first.
+            let back: Vec<(String, String)> =
+                state.messages.iter().filter(|m| !m.message_id.is_empty()).map(|m| (m.message_id.clone(), folder.to_string())).collect();
             let n = keys.len();
             if n > 0 {
-                self.apply_op(account, Op::Move { keys, to: trash });
+                self.apply_op(account, Op::Move { keys, to: trash.clone() });
+            }
+            if !back.is_empty() {
+                self.moved_at = self.clock.now;
+                self.remember(Undo::Move { moves: vec![(account.to_string(), trash, back)] });
             }
             return Ok(serde_json::json!({ "moved": n, "to": "trash" }));
         }
@@ -42,11 +52,18 @@ impl Session {
         Ok(self.vacation_json(account))
     }
 
-    /// Change an account's automatic replies on the server.
-    pub fn set_vacation(&mut self, account: &str, v: Vacation) -> CmdResult {
+    /// Change an account's automatic replies on the server. `times`: the time of day on their
+    /// first and last day ([`ReplyTime`], issue #330), turned with the days into the moments the
+    /// server is given.
+    pub fn set_vacation(&mut self, account: &str, mut v: Vacation, times: [ReplyTime; 2]) -> CmdResult {
         for d in [&v.from, &v.until].into_iter().flatten() {
             if !mailcraft_model::job::is_day(d) {
                 return Err(CmdError::Params(format!("`{d}` is not a date (YYYY-MM-DD)")));
+            }
+        }
+        for m in [&v.starts, &v.ends].into_iter().flatten() {
+            if mailcraft_model::job::moment(m).is_none() {
+                return Err(CmdError::Params(format!("`{m}` is not a moment (YYYY-MM-DDTHH:MM:SSZ)")));
             }
         }
         if let (Some(a), Some(b)) = (&v.from, &v.until)
@@ -57,9 +74,43 @@ impl Session {
         if v.enabled && v.text.trim().is_empty() {
             return Err(CmdError::Params("write the reply first".into()));
         }
+        let clock = self.clock;
         let a = self.account_mut(account).ok_or_else(|| CmdError::Params(format!("no account `{account}`")))?;
         if a.is_local() {
             return Err(CmdError::Params("this account has no mail server".into()));
+        }
+        // The days and their times as moments, in this computer's zone (issue #330: Outlook's
+        // "Friday 14:00" became all of Friday when saved here). What the server has stands for
+        // what's left as it was.
+        let was = match &a.vacation {
+            VacationState::Loaded(w) => Some((**w).clone()),
+            _ => None,
+        };
+        let [first, last] = times;
+        // A day given back as it was read (the server's day, in UTC) with no time said keeps the
+        // server's moment, wherever this computer is.
+        let as_read = |day: &Option<String>, read: Option<&Option<String>>, moment: Option<&Option<String>>, time: ReplyTime| {
+            if time == ReplyTime::Kept && day.is_some() && read == Some(day) { moment.cloned().flatten() } else { None }
+        };
+        let (starts, ends) = (
+            as_read(&v.from, was.as_ref().map(|w| &w.from), was.as_ref().map(|w| &w.starts), first),
+            as_read(&v.until, was.as_ref().map(|w| &w.until), was.as_ref().map(|w| &w.ends), last),
+        );
+        if v.starts.is_none()
+            && let Some(d) = v.from.as_deref()
+        {
+            v.starts = starts.or_else(|| reply_moment(d, first, false, was.as_ref().and_then(|w| w.starts.as_deref()), &clock).map(dates::utc_stamp));
+        }
+        if v.ends.is_none()
+            && let Some(d) = v.until.as_deref()
+        {
+            v.ends = ends.or_else(|| reply_moment(d, last, true, was.as_ref().and_then(|w| w.ends.as_deref()), &clock).map(dates::utc_stamp));
+        }
+        let moment = |m: &Option<String>| m.as_deref().and_then(mailcraft_model::job::moment);
+        if let (Some(s), Some(e)) = (moment(&v.starts), moment(&v.ends))
+            && e <= s
+        {
+            return Err(CmdError::Params("the replies stop before they start".into()));
         }
         a.vacation = VacationState::Loading;
         self.jobs.push(Job::SetVacation { account: account.to_string(), vacation: v });
@@ -138,6 +189,7 @@ fn event_account(e: &Event) -> Option<&str> {
         | Event::SentCopyNotKept { account, .. }
         | Event::SendFailed { account, .. }
         | Event::DraftSaved { account, .. }
+        | Event::DraftNotice { account, .. }
         | Event::Queued { account, .. }
         | Event::OpFailed { account, .. }
         | Event::DavSynced { account, .. }
@@ -148,6 +200,7 @@ fn event_account(e: &Event) -> Option<&str> {
         | Event::Indexed { account, .. }
         | Event::AttachmentsKnown { account, .. }
         | Event::Exported { account, .. }
+        | Event::Archived { account, .. }
         | Event::ServerSearched { account, .. }
         | Event::CalendarFetched { account, .. } => Some(account),
         _ => None,
@@ -348,4 +401,34 @@ impl Session {
             self.apply(e);
         }
     }
+}
+
+/// The time of day on one end of the automatic replies (issue #330).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ReplyTime {
+    /// Not said: the time the server has on that day stays, else the whole day.
+    #[default]
+    Kept,
+    /// The whole day: from its start, or to its end.
+    WholeDay,
+    /// Hour and minute, in this computer's zone.
+    At(u32, u32),
+}
+
+/// The moment one end of the automatic replies names: `day` (`YYYY-MM-DD`) at `time` in
+/// `clock`'s zone, the whole day reaching to the next one's start for the `end`; the server's own
+/// moment `was` where it's the same minute, or on that day with no time said.
+fn reply_moment(day: &str, time: ReplyTime, end: bool, was: Option<&str>, clock: &Clock) -> Option<i64> {
+    let num = |a: usize, z: usize| day.get(a..z).and_then(|x| x.parse::<u32>().ok());
+    let n = dates::days_from_civil(i64::from(num(0, 4)?), num(5, 7)?, num(8, 10)?);
+    let at = match time {
+        ReplyTime::At(h, m) => clock.utc(n.saturating_mul(86_400).saturating_add(i64::from(h) * 3600 + i64::from(m) * 60)),
+        ReplyTime::Kept | ReplyTime::WholeDay => clock.midnight(n.saturating_add(i64::from(end))),
+    };
+    let kept = was.and_then(mailcraft_model::job::moment).filter(|&t| match time {
+        ReplyTime::At(..) => t.div_euclid(60) == at.div_euclid(60),
+        ReplyTime::WholeDay => false,
+        ReplyTime::Kept => clock.local_day(if end { t.saturating_sub(1) } else { t }) == n,
+    });
+    Some(kept.unwrap_or(at))
 }

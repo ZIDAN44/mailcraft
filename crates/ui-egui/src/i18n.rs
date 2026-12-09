@@ -37,16 +37,19 @@ pub struct LangInfo {
     catalog: OnceLock<Catalog>,
 }
 
-pub static LANGUAGES: [LangInfo; 16] = [
+pub static LANGUAGES: [LangInfo; 19] = [
     LangInfo { code: "en", name: "English", source: "", cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "es", name: "Español", source: include_str!("i18n/es.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "fr", name: "Français", source: include_str!("i18n/fr.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "de", name: "Deutsch", source: include_str!("i18n/de.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
+    LangInfo { code: "hu", name: "Magyar", source: include_str!("i18n/hu.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "nl", name: "Nederlands", source: include_str!("i18n/nl.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "pt-br", name: "Português (Brasil)", source: include_str!("i18n/pt-br.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "it", name: "Italiano", source: include_str!("i18n/it.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "tr", name: "Türkçe", source: include_str!("i18n/tr.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "sk", name: "Slovenčina", source: include_str!("i18n/sk.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
+    LangInfo { code: "pl", name: "Polski", source: include_str!("i18n/pl.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
+    LangInfo { code: "ro", name: "Română", source: include_str!("i18n/ro.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "ru", name: "Русский", source: include_str!("i18n/ru.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "ja", name: "日本語", source: include_str!("i18n/ja.tsv"), cjk: true, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "ko", name: "한국어", source: include_str!("i18n/ko.tsv"), cjk: true, rtl: false, catalog: OnceLock::new() },
@@ -73,6 +76,37 @@ fn unescape(text: &str) -> Result<String, String> {
         }
     }
     Ok(out)
+}
+
+/// A right-to-left language's translation with each of its paragraphs reading from the right, as
+/// it's written: one whose first word is in Latin letters ("MailCraft ישאל שוב…", "Ctrl+Enter
+/// שולח…") was laid out left to right, the sentence read back to front, its full stop at its
+/// start. A right-to-left mark (U+200F) before such a paragraph sets its direction (UAX #9, P2).
+/// A value filled in (`{n}`) doesn't count: it's isolated ([`fmt`]). One with no Hebrew or Arabic
+/// letters (a name, a key) is left as it is.
+fn from_the_right(text: String) -> String {
+    let needs = |p: &str| crate::bidi::has_rtl(p) && !crate::bidi::paragraph_rtl(&without_values(p));
+    if !text.split('\n').any(needs) {
+        return text;
+    }
+    let marked: Vec<String> = text.split('\n').map(|p| if needs(p) { format!("\u{200F}{p}") } else { p.to_string() }).collect();
+    marked.join("\n")
+}
+
+/// A template without its `{name}` placeholders.
+fn without_values(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once('{') {
+        out.push_str(before);
+        let Some((_, tail)) = after.split_once('}') else {
+            out.push_str(after);
+            return out;
+        };
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
 }
 
 /// `{name}` placeholders of a template, sorted.
@@ -175,6 +209,7 @@ impl LangInfo {
             }
             let mut catalog = Catalog::default();
             for (key, translation) in entries {
+                let translation = if self.rtl { from_the_right(translation) } else { translation };
                 if let Some((ctx, s)) = key.split_once(CTX) {
                     catalog.contexted.entry(ctx.to_string()).or_default().insert(s.to_string(), translation.clone());
                 }
@@ -287,6 +322,39 @@ pub fn set_current(lang: Lang) {
     CURRENT.set(lang);
 }
 
+/// A category's name as shown: one of the five MailCraft starts with, while it's still called
+/// that, in the language shown (they stayed English in every language); any other as it's named.
+pub fn category(name: &str) -> &str {
+    const BUILT_IN: [&str; 5] = ["Important", "Work", "Personal", "To do", "Later"];
+    if BUILT_IN.contains(&name) { t(name) } else { name }
+}
+
+/// A calendar's name as shown: one called "Calendar" (this computer's, or a server's first, as
+/// most servers name it) in the language shown.
+pub fn calendar(name: &str) -> &str {
+    if name == "Calendar" { t(name) } else { name }
+}
+
+/// A whole number as the language writes it, its thousands grouped ("1,000", "1.000",
+/// "1 000"): the Options' counts were in English in every language.
+pub fn number(n: u64) -> String {
+    let sep = match current().code() {
+        "de" | "es" | "it" | "nl" | "pt-br" | "ro" | "tr" => ".",
+        "fr" => "\u{202f}",
+        "hu" | "pl" | "ru" | "sk" => "\u{a0}",
+        _ => ",",
+    };
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push_str(sep);
+        }
+        out.push(c);
+    }
+    out
+}
+
 pub fn current() -> Lang {
     CURRENT.get()
 }
@@ -302,6 +370,59 @@ pub fn tfmt(template: &str, args: &[(&str, &str)]) -> String {
     fmt(tr(current(), template), args)
 }
 
+/// MailCraft's own words for a refusal, found in an error (Google asking for an app password,
+/// issue #164: after "sign-in failed: " where the server's refusal of a message passes it
+/// on; why a shared mailbox didn't open), translated; `None` for a server's own words, which
+/// aren't.
+pub fn fixed_reason(error: &str) -> Option<String> {
+    use mailcraft_engine::model::{GOOGLE_APP_PASSWORD_NEEDED, SHARED_MAILBOX_DENIED, SHARED_MAILBOX_EMPTY, SHARED_MAILBOX_REFUSED};
+    [GOOGLE_APP_PASSWORD_NEEDED, SHARED_MAILBOX_DENIED, SHARED_MAILBOX_EMPTY, SHARED_MAILBOX_REFUSED]
+        .into_iter()
+        .find(|r| error.contains(r))
+        .map(|r| t(r).to_string())
+}
+
+/// An error as shown: [`fixed_reason`] alone where it holds one, else as it is.
+pub fn error(e: &str) -> String {
+    fixed_reason(e).unwrap_or_else(|| t(e).to_string())
+}
+
+/// A notice as shown: translated where its text is fixed, or "Not sent: " and a
+/// [`fixed_reason`].
+pub fn notice(text: &str) -> String {
+    if let Some(shown) = account_notice(text) {
+        return shown;
+    }
+    match (fixed_reason(text), text.starts_with("Not sent: ")) {
+        (Some(r), true) => tfmt("Not sent: {error}", &[("error", &r)]),
+        (Some(r), false) => r,
+        (None, _) => t(text).to_string(),
+    }
+}
+
+/// A notice the engine writes as an account's address and what it needs ("{email} needs its
+/// password", then ": " and the server's reason when there is one), translated: it came out in
+/// English in a Russian window (issue #260), its address keeping the whole from the catalogs.
+fn account_notice(text: &str) -> Option<String> {
+    const PASSWORD: &str = " needs its password";
+    const SIGN_IN: &str = " needs you to sign in again";
+    let (at, len, password) = [(PASSWORD, true), (SIGN_IN, false)].into_iter().find_map(|(what, p)| text.find(what).map(|at| (at, what.len(), p)))?;
+    let who = text.get(..at)?;
+    let why = match text.get(at + len..)? {
+        "" => None,
+        rest => Some(error(rest.strip_prefix(": ")?)),
+    };
+    // An address has no spaces: words before it aren't this notice.
+    if who.is_empty() || who.contains(char::is_whitespace) {
+        return None;
+    }
+    let shown = if password { tf!("{email} needs its password", email = who) } else { tf!("{email} needs you to sign in again", email = who) };
+    Some(match why {
+        Some(why) => format!("{shown}: {why}"),
+        None => shown,
+    })
+}
+
 /// Separates a context from the English in catalog keys.
 const CTX: char = '\u{4}';
 
@@ -313,6 +434,27 @@ pub fn tc<'a>(ctx: &str, s: &'a str) -> &'a str {
         return pseudo::mark(s);
     }
     current().0.contexted(ctx, s).unwrap_or_else(|| t(s))
+}
+
+/// `s`'s translation where its context is `ctx`, when the catalog has one of its own there (no
+/// plain one in its place).
+pub fn tc_own(ctx: &str, s: &str) -> Option<&'static str> {
+    #[cfg(test)]
+    if pseudo::on() {
+        return None;
+    }
+    current().0.contexted(ctx, s)
+}
+
+/// `s` as a heading starts it: its first letter a capital (issue #215: Russian weekdays, small
+/// inside a sentence, began the message list's date headings small, under Сегодня and Вчера).
+/// Turkish and Azerbaijani's dotted i is İ.
+pub fn heading(s: &str) -> String {
+    let mut letters = s.chars();
+    let Some(first) = letters.next().filter(|c| c.is_lowercase()) else { return s.to_string() };
+    let dotted = first == 'i' && matches!(current().code(), "tr" | "az");
+    let capital: String = if dotted { "İ".to_string() } else { first.to_uppercase().collect() };
+    capital + letters.as_str()
 }
 
 /// A folder's name as shown: the name its server gives a special folder as it is (Exchange
@@ -457,6 +599,13 @@ fn build_day_halves() -> dates::DayHalves {
     }
     halves
 }
+
+mod app_menu;
+mod files;
+mod mail;
+pub use app_menu::app_menu_word;
+pub use files::{file_dialog_word, file_kind};
+pub use mail::mail_words;
 
 #[cfg(test)]
 pub(crate) mod pseudo {

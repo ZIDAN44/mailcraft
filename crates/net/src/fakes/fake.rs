@@ -43,6 +43,8 @@ pub struct State {
     pub boxes: Vec<Mailbox>,
     pub modseq: u64,
     pub caps: &'static str,
+    /// `NOTIFY SET` is refused (BAD) though `caps` says the server has it.
+    pub refuse_notify: bool,
     /// Every command received (tags stripped).
     pub log: Vec<String>,
     /// Every command received, with how long its connection had been quiet when it came: since
@@ -59,9 +61,10 @@ pub struct State {
     pub search_delay: std::time::Duration,
     /// A hostile server: after the next `NOOP`, this is sent over and over, forever.
     pub flood: Option<Vec<u8>>,
-    /// The connection the next command comes on is dropped without an answer, as a server drops
-    /// one that's been quiet.
-    pub hang_up: bool,
+    /// The connections open now, by number, for [`State::hang_up`] to drop.
+    open: Vec<(u64, std::net::TcpStream)>,
+    /// How many connections were made.
+    connections: u64,
     /// How long each read of the connection waits (a server trickling its answer).
     pub trickle: std::time::Duration,
     /// Mail delivered to the Inbox (this subject) when a command containing this text first
@@ -87,6 +90,15 @@ pub struct State {
     pub stamp_appends: Option<&'static str>,
     /// An `APPEND` with this text in it is refused (a keyword, a date the server won't keep).
     pub refuse_appends: Option<&'static str>,
+    /// Any other command with this text in it is refused (`NO`): a delete in a folder the user
+    /// may read but not change, say.
+    pub refuse_on: Option<&'static str>,
+    /// Any other command with this text in it is answered `OK` and not done: a delete in a folder
+    /// the user may add to but not delete from, which a server may let go by (RFC 4314 §4).
+    pub ignore_on: Option<&'static str>,
+    /// An `APPEND` of a message whose Message-ID the mailbox has is answered with that message's
+    /// UID and nothing kept, as a server that keeps one message of a Message-ID does.
+    pub one_per_message_id: bool,
 }
 
 impl State {
@@ -100,13 +112,15 @@ impl State {
             ],
             modseq: 10,
             caps: "IMAP4rev1 UIDPLUS MOVE CONDSTORE ENABLE QUOTA",
+            refuse_notify: false,
             log: Vec::new(),
             quiet: Vec::new(),
             not_connected: Vec::new(),
             refuse_passwords: None,
             search_delay: std::time::Duration::ZERO,
             flood: None,
-            hang_up: false,
+            open: Vec::new(),
+            connections: 0,
             trickle: std::time::Duration::ZERO,
             deliver_on: None,
             create_under: None,
@@ -116,6 +130,9 @@ impl State {
             hold_on: None,
             stamp_appends: None,
             refuse_appends: None,
+            refuse_on: None,
+            ignore_on: None,
+            one_per_message_id: false,
         }))
     }
 
@@ -141,6 +158,29 @@ impl State {
             m.flags = flags.iter().map(|s| s.to_string()).collect();
             m.modseq = ms;
         }
+    }
+
+    /// Drop every connection open now, as a server lets go of quiet ones; one made after is kept.
+    /// (Dropping the connection the next command came on instead could drop a new one, made
+    /// after the quiet one was let go: a worker test failed so, once in a busy run.)
+    pub fn hang_up(&mut self) {
+        for (_, s) in self.open.drain(..) {
+            let _ = s.shutdown(std::net::Shutdown::Both);
+        }
+    }
+
+    /// A connection made: kept to be dropped by [`State::hang_up`] until it ends. Its number.
+    pub(crate) fn opened(&mut self, sock: &std::net::TcpStream) -> u64 {
+        self.connections += 1;
+        if let Ok(s) = sock.try_clone() {
+            self.open.push((self.connections, s));
+        }
+        self.connections
+    }
+
+    /// A connection ended (its copy here kept it open otherwise).
+    pub(crate) fn closed(&mut self, n: u64) {
+        self.open.retain(|(i, _)| *i != n);
     }
 
     /// Put a whole message (as sent) in a mailbox.
@@ -193,6 +233,8 @@ pub struct Fake {
     flood: Option<Vec<u8>>,
     /// In IDLE (this tag) until `DONE`.
     idling: Option<String>,
+    /// NOTIFY is on (`notifying.rs`): each folder's next UID when last told of.
+    notifying: Option<std::collections::HashMap<String, u32>>,
     /// The next command on this connection is dropped unanswered (see [`LetGo`]).
     hang_up_next: bool,
     /// When the last command was answered, or the connection made (see `State::quiet`).
@@ -214,6 +256,7 @@ impl Fake {
             refused: false,
             flood: None,
             idling: None,
+            notifying: None,
             hang_up_next: false,
             answered: std::time::Instant::now(),
         };
@@ -331,6 +374,10 @@ impl Fake {
             st.deliver_on = None;
             st.add("INBOX", &subject, &[]);
         }
+        if upper.starts_with("NOTIFY SET") {
+            self.notify_set(&st, tag);
+            return;
+        }
         if upper == "IDLE" {
             // RFC 2177, without pushing anything: what came before IDLE isn't said again.
             self.idling = Some(tag.to_string());
@@ -374,6 +421,22 @@ impl Fake {
             if upper == "UNSELECT" {
                 self.selected = None;
             }
+            self.ok(tag, "");
+        } else if upper.starts_with("STATUS ") {
+            let name = quoted_arg(rest);
+            let line = st
+                .mailbox(&name)
+                .map(|b| format!("* STATUS \"{}\" (MESSAGES {} UIDNEXT {} UIDVALIDITY {})", b.name, b.msgs.len(), b.uid_next, b.validity));
+            match line {
+                Some(l) => {
+                    self.say(&l);
+                    self.ok(tag, "");
+                }
+                None => self.say(&format!("{tag} NO no such folder")),
+            }
+        } else if !upper.starts_with("APPEND ") && st.refuse_on.is_some_and(|text| rest.contains(text)) {
+            self.say(&format!("{tag} NO not allowed"));
+        } else if !upper.starts_with("APPEND ") && st.ignore_on.is_some_and(|text| rest.contains(text)) {
             self.ok(tag, "");
         } else if upper.starts_with("APPEND ") && st.refuse_appends.is_some_and(|text| rest.contains(text)) {
             self.say(&format!("{tag} NO won't keep it"));
@@ -422,6 +485,9 @@ impl Read for Fake {
         if !trickle.is_zero() {
             std::thread::sleep(trickle);
         }
+        if self.out.is_empty() {
+            self.tell_notified();
+        }
         if self.out.is_empty()
             && let Some(f) = &self.flood
         {
@@ -449,6 +515,7 @@ impl Write for Fake {
 mod holding;
 mod mailboxes;
 mod messages;
+mod notifying;
 mod search;
 mod serving;
 mod structure;

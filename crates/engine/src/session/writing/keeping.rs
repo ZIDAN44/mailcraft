@@ -53,8 +53,10 @@ impl Session {
     /// own to go on with, saying why (#53). With another save of it still on the way, it waits
     /// for that one's end: the message is still that draft (its Message-ID), and the last save
     /// says how it went (found in review: the first said done, the next save, or the draft kept
-    /// on close, was made a new draft, and Drafts had two).
+    /// on close, was made a new draft, and Drafts had two). A message saved on its own (#327)
+    /// says it was saved beside Save draft, not in a notice; that it couldn't be, once.
     pub(crate) fn draft_saved(&mut self, account: &str, message_id: &str, error: Option<String>) {
+        let now = self.clock.now;
         let id = mailcraft_model::thread::norm_id(message_id);
         let same = |c: &Compose| c.account == account && mailcraft_model::thread::norm_id(&c.draft_id) == id;
         // No Message-ID read from it: the account's oldest, as its drafts are saved in turn.
@@ -67,12 +69,18 @@ impl Session {
         let held = at.filter(|_| held_last).map(|i| self.saving.remove(i));
         // The message still open whose save this was: on its way no more, once it was the last.
         let mut was_on_its_way = false;
+        // Its saves on the way were all made on its own; and their failure was said before.
+        let (mut quiet, mut said) = (false, false);
         for c in self.compose.iter_mut().chain(self.composes.iter_mut()).filter(|c| same(c)) {
             was_on_its_way |= c.saves > 0 || c.on_its_way.is_some();
             c.saves = c.saves.saturating_sub(1);
             let last = c.saves == 0;
             if last {
                 c.on_its_way = None;
+                quiet = std::mem::take(&mut c.autosave.quiet);
+                if quiet && error.is_some() {
+                    said = std::mem::replace(&mut c.autosave.failed, true);
+                }
             }
             match &error {
                 // Saved as it was then: edited back to that, it's what Drafts has (asked nothing).
@@ -80,14 +88,23 @@ impl Session {
                     if let Some(saved) = c.saved_as.take() {
                         c.made = Some(saved);
                     }
+                    (c.saved_at, c.autosave.failed) = (Some(now), false);
+                    c.unlisted = true;
                 }
-                // An earlier version saved: Drafts has that one until the last gets there.
-                None => {}
+                // An earlier version saved: Drafts has that one until the last gets there, as
+                // the list doesn't show yet.
+                None => c.unlisted = true,
                 // Not saved after all: the message open is something written again, asked about
                 // (as the last save would have it, if that one gets there).
-                Some(_) if last => (c.made, c.saved_as) = (None, None),
+                Some(_) if last => (c.made, c.saved_as, c.unlisted) = (None, None, false),
                 Some(_) => c.made = None,
             }
+        }
+        // Where the draft went, said next by the network layer, follows how it was saved.
+        if quiet && held.is_none() {
+            self.quiet_saves.insert(account.to_string());
+        } else {
+            self.quiet_saves.remove(account);
         }
         if at.is_some() && held.is_none() {
             return;
@@ -97,7 +114,7 @@ impl Session {
             // Save and still open.
             if held.is_some() {
                 self.notice("Saved in Drafts", false);
-            } else if was_on_its_way {
+            } else if was_on_its_way && !quiet {
                 self.notice("Draft saved", false);
             }
             return;
@@ -109,12 +126,31 @@ impl Session {
                 self.composes.push(c);
                 self.notice(format!("The draft couldn't be kept: {e}. The message is open again, so nothing is lost."), true);
             }
+            // Saved on its own every few minutes: said once, until a save keeps it.
+            None if said => log::info!("{account}: a draft saved on its own wasn't kept: {e}"),
             None => self.notice(format!("The draft couldn't be kept: {e}"), true),
+        }
+    }
+
+    /// `account`'s `folder` read again ([`Event::FolderChanged`]): in its Drafts, the copies of
+    /// the messages being written whose saves are done are found in its list again.
+    pub(crate) fn drafts_listed(&mut self, account: &str, folder: &str) {
+        if !self.account(account).and_then(|a| a.folder(FolderRole::Drafts)).is_some_and(|f| f.path == folder) {
+            return;
+        }
+        for c in self.compose.iter_mut().chain(self.composes.iter_mut()).filter(|c| c.account == account && c.saves == 0) {
+            c.unlisted = false;
         }
     }
 
     /// Save the message being written to Drafts.
     pub fn save_draft(&mut self) -> CmdResult {
+        self.save_draft_as(false)
+    }
+
+    /// [`Session::save_draft`], `quiet` when it's saved on its own (#327): said beside Save draft
+    /// alone, not in a notice.
+    pub(crate) fn save_draft_as(&mut self, quiet: bool) -> CmdResult {
         let c = self.compose.clone().ok_or_else(|| CmdError::Disabled("nothing to save".into()))?;
         let (raw, folder, mid) = self.draft_bytes(&c)?;
         if self.account(&c.account).is_none_or(AccountState::is_local) {
@@ -136,6 +172,10 @@ impl Session {
                 cm.draft = None;
                 cm.draft_id = mid;
                 cm.on_its_way = Some((raw, folder, replaces));
+                // Its copy found by its Message-ID until Drafts is listed after it.
+                cm.unlisted = true;
+                // Quiet while every save of it on the way is.
+                cm.autosave.quiet = quiet && (cm.saves == 0 || cm.autosave.quiet);
                 cm.saves = cm.saves.saturating_add(1);
                 // As saved, once the server has it: edited back to that, it's what Drafts has.
                 cm.saved_as = Some(cm.as_now());
@@ -144,10 +184,14 @@ impl Session {
             return Ok(serde_json::json!({ "saved": c.id }));
         }
         // As saved: edited back to that, it's what Drafts has (asked nothing).
+        let now = self.clock.now;
         if let Some(cm) = self.compose.as_mut() {
             cm.mark_made();
+            (cm.saved_at, cm.autosave.failed) = (Some(now), false);
         }
-        self.notice("Draft saved", false);
+        if !quiet {
+            self.notice("Draft saved", false);
+        }
         Ok(serde_json::json!({ "saved": c.id }))
     }
 
@@ -265,11 +309,18 @@ impl Session {
             None => return Err(CmdError::Failed("this account has no Drafts folder".into())),
         };
         // While its save is on its way, kept as the same draft (its Message-ID), so the server ends
-        // up with one copy of it, the newer (#53).
-        let (raw, _, mid) = match c.on_its_way.as_ref().map(|_| c.draft_id.clone()).filter(|id| !id.is_empty()) {
+        // up with one copy of it, the newer (#53). So too once saved with no copy of it known on
+        // the server: kept on this computer (offline, or the server out of reach), or not listed
+        // yet, it's found and replaced by its Message-ID (found with #327: each save offline
+        // was another draft, and the next connection filed them all in Drafts).
+        let server = account.is_some_and(|a| !a.is_local());
+        let same = c.on_its_way.is_some() || (server && self.saved_copy(c).is_none());
+        let (raw, _, mid) = match Some(c.draft_id.clone()).filter(|id| same && !id.is_empty()) {
             Some(id) => self.compose_bytes_as(c, &d, id)?,
             None => self.compose_bytes_with_id(c, &d)?,
         };
+        // Its follow-up kept with the draft, in MailCraft's own data (issue #297).
+        self.keep_draft_follow_up(c, &mid);
         Ok((raw, folder, mid))
     }
 

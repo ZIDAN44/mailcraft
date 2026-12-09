@@ -16,15 +16,6 @@ pub fn import_into(path: &Path, store: &Store, account: &str, opts: &ImportOptio
     } else {
         None
     };
-    // `!BDN` then the client magic: `SM` a data file, `SO` Outlook's offline copy of a server
-    // account (MS-PST 2.2.2.6).
-    let mut head = [0u8; 10];
-    if std::fs::File::open(path).and_then(|mut f| io::Read::read_exact(&mut f, &mut head)).is_ok()
-        && head.starts_with(b"!BDN")
-        && head.get(8..10) == Some(b"SO")
-    {
-        return Err("this is Outlook's offline copy of a server account (.ost), not a data file: add the account itself to see its mail".into());
-    }
     // Too little room left to go on: it waits for more, with nothing read.
     if let Some(free) = out.short_of_room() {
         return Ok(blocked(mailcraft_model::job::Blocked::DiskFull { free }));

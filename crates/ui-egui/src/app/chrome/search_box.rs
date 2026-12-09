@@ -76,10 +76,10 @@ impl SearchTimes {
 /// The search box's menu's name for where it looks.
 pub(crate) fn scope_label(scope: SearchScope) -> &'static str {
     match scope {
-        SearchScope::Current => tl!("Current Folder"),
+        SearchScope::Current => tl!("Current folder"),
         SearchScope::Subfolders => tl!("Subfolders"),
-        SearchScope::Mailbox => tl!("Current Mailbox"),
-        SearchScope::All => tl!("All Mailboxes"),
+        SearchScope::Mailbox => tl!("Current mailbox"),
+        SearchScope::All => tl!("All mailboxes"),
     }
 }
 
@@ -144,8 +144,10 @@ impl MailApp {
     pub(crate) fn search_box(&mut self, ui: &mut Ui, width: f32, acts: &mut Vec<Action>) {
         let t = self.ui.tokens;
         let scope = self.session.search.as_ref().map_or(self.session.prefs.search_scope, |(_, s)| *s);
-        // Where to look, as Outlook's menu at the box's left.
-        let menu = ui.menu_button(RichText::new(format!("{} ▾", scope_label(scope))).small().color(t.dim), |ui| {
+        // Where to look, as Outlook's menu at the box's left: its words and the app's chevron, a
+        // line after it (a framed button inside the box was a frame in a frame).
+        let menu = widgets::dropdown_label(ui, scope_label(scope), &t).on_hover_text(tl!("Look in"));
+        crate::menus::drop_down(&menu).show(|ui| {
             for s in SearchScope::ALL {
                 if ui.selectable_label(s == scope, scope_label(s)).clicked() {
                     acts.push(Action::Run("search.run", json!({"query": self.ui.search_text, "scope": s.code()})));
@@ -153,17 +155,22 @@ impl MailApp {
                 }
             }
         });
-        menu.response.on_hover_text(tl!("Look in"));
+        let (line, _) = ui.allocate_exact_size(egui::vec2(1.0, 16.0), egui::Sense::hover());
+        ui.painter().rect_filled(line, 0.0, t.border);
         // The words get what's left: the box keeps one width whatever the menu says, and room for
         // its two buttons (Clear's kept when it isn't shown).
         let button = 22.0 + ui.spacing().item_spacing.x;
-        let te = egui::TextEdit::singleline(&mut self.ui.search_text)
-            .hint_text(tl!("Search mail (from:, subject:, has:attachment…)"))
+        // An id of its own: one counted from its place on the bar changed as the Search tab came
+        // before it, and the box lost the focus it had just been given, the tab going as the
+        // pointer left (issue #158).
+        let te = crate::widgets::line_edit(&mut self.ui.search_text)
+            .id(egui::Id::unique("mailcraft-mail-search"))
+            .hint_text(tl!("Search mail"))
             .frame(egui::Frame::NONE)
-            .align(if i18n::current().rtl() { egui::Align2::RIGHT_CENTER } else { egui::Align2::LEFT_CENTER })
             .desired_width((width - ui.min_rect().width() - 2.0 * button - ui.spacing().item_spacing.x).max(80.0))
             .text_color(t.text);
-        let resp = ui.add(te);
+        // What it understands, on hover (it was the box's hint, over what was typed).
+        let resp = ui.add(te).on_hover_text(tl!("Search mail (from:, subject:, has:attachment…)"));
         #[cfg(test)]
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("mailcraft-top-search-input-rect"), resp.rect));
         if let Some(letters) = crate::keytips::table::letters(crate::keytips::table::Top::Search).filter(|_| self.ui.keytips.prefix() == Some("")) {
@@ -177,18 +184,20 @@ impl MailApp {
             self.ui.search_drop = SearchDrop::Recent;
         }
         self.ui.search_focused = resp.has_focus();
-        if self.ui.search_cursor_end {
-            self.ui.search_cursor_end = false;
+        let at_end = std::mem::take(&mut self.ui.search_cursor_end);
+        if at_end {
             if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), resp.id) {
                 let end = egui::text::CCursor::new(self.ui.search_text.chars().count());
                 state.cursor.set_char_range(Some(egui::text::CCursorRange::one(end)));
                 state.store(ui.ctx(), resp.id);
             }
+            if std::mem::take(&mut self.ui.focus_search) {
+                resp.request_focus();
+            }
         }
-        if self.ui.focus_search {
-            resp.request_focus();
-            self.ui.focus_search = false;
-        }
+        // Asked for again (Ctrl+E, its key tip): the query selected, so what's typed replaces it.
+        // After a term put in the box (From, Subject), the caret at its end, for the name.
+        crate::look::fields::focus_selecting_all(ui, &resp, &self.ui.search_text, &mut self.ui.focus_search);
         // Searched a moment after the last key (Enter: at once), not on every key.
         let now = ui.input(|i| i.time);
         if resp.changed() {
@@ -289,7 +298,7 @@ impl MailApp {
                 ui.label(RichText::new(tl!("Advanced search")).strong().color(t.text));
                 ui.add_space(4.0);
                 let mut enter = false;
-                egui::Grid::new("search-advanced-fields").num_columns(2).spacing(vec2(10.0, 6.0)).show(ui, |ui| {
+                crate::widgets::Grid::new("search-advanced-fields").num_columns(2).spacing(vec2(10.0, 6.0)).show(ui, |g| {
                     for (label, value) in [
                         (tl!("Words"), &mut form.words),
                         (tl!("From"), &mut form.from),
@@ -298,17 +307,17 @@ impl MailApp {
                         (tl!("Message text"), &mut form.body),
                         (tl!("Other terms"), &mut form.rest),
                     ] {
-                        ui.label(RichText::new(label).color(t.dim));
-                        let r = ui.add(egui::TextEdit::singleline(value).desired_width(f32::INFINITY));
-                        enter |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        ui.end_row();
+                        g.cell(|ui| ui.label(RichText::new(label).color(t.dim)));
+                        let r = g.cell(|ui| ui.add(crate::widgets::line_edit(value).desired_width(f32::INFINITY)));
+                        enter |= r.lost_focus() && r.ctx.input(|i| i.key_pressed(egui::Key::Enter));
+                        g.end_row();
                     }
                     // Days as `2024-03-15`: written to the query as `after:` and `before:`.
                     for (label, value) in [(tl!("Received after"), &mut form.received_after), (tl!("Received before"), &mut form.received_before)] {
-                        ui.label(RichText::new(label).color(t.dim));
-                        let r = ui.add(egui::TextEdit::singleline(value).hint_text(DAY_HINT).desired_width(120.0));
-                        enter |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        ui.end_row();
+                        g.cell(|ui| ui.label(RichText::new(label).color(t.dim)));
+                        let r = g.cell(|ui| ui.add(crate::widgets::line_edit(value).hint_text(DAY_HINT).desired_width(120.0)));
+                        enter |= r.lost_focus() && r.ctx.input(|i| i.key_pressed(egui::Key::Enter));
+                        g.end_row();
                     }
                 });
                 ui.add_space(4.0);

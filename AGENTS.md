@@ -24,6 +24,11 @@ the owner's commits directly, and dates keep MailCraft's own `model::dates`.
   when a report names the place.
 - **Narrow and tested.** Fix what the report describes, where the bug is, with a test that fails
   without the fix. Nothing unrelated rides along.
+- **What wasn't meant to change, didn't.** `crates/ui-egui/src/tests/snapshots.rs` compares every
+  view, every dialog and typical messages (light and dark) with what was saved. After a change
+  meant to show, save them again (`MAILCRAFT_SNAPSHOTS=save cargo test -p mailcraft-ui-egui
+  snapshots`) and read their diff: a screen in it the change wasn't about is a bug it brought. A
+  message drawn wrong joins `snapshots/mail` (made up, nothing of the sender's).
 - **Read the diff before committing:** every name used exists, the test fails without the fix,
   the message says what's true, and the line endings are the file's own.
 - **Report only what ran:** say what was tested, and what couldn't be (no Mac, no Flatpak, no
@@ -42,10 +47,12 @@ the owner's commits directly, and dates keep MailCraft's own `model::dates`.
 Dependencies and assets use SPDX identifiers. An expression is allowed when every identifier is in
 this list: `ISC`, `MIT`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `OFL-1.1`,
 `Ubuntu-font-1.0`, `Bitstream-Vera`, `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0`,
-`LicenseRef-Public-Domain`. A crate offering a choice is taken under one of these (`self_cell`'s
-Apache-2.0, never its GPL). What `deny.toml` checks is that list and the permissive ones the
-common Rust crates under every Craft app bring, as the Craft apps' own `deny.toml` allow them:
-`Unicode-3.0` (`unicode-ident`, ICU), `Zlib`, `BSL-1.0`, `0BSD`, `MIT-0`, `Unlicense`,
+`LicenseRef-Public-Domain`, `LicenseRef-SCOWL` (SCOWL's own licence: use, copy, modify,
+distribute and sell, keeping the notice; craft-i18n's ADR 0004 classes it Embeddable). A crate
+offering a choice is taken under one of these (`self_cell`'s Apache-2.0, never its GPL). What
+`deny.toml` checks is that list (but `LicenseRef-SCOWL`, which no crate uses) and the permissive
+ones the common Rust crates under every Craft app bring, as the Craft apps' own `deny.toml` allow
+them: `Unicode-3.0` (`unicode-ident`, ICU), `Zlib`, `BSL-1.0`, `0BSD`, `MIT-0`, `Unlicense`,
 `Apache-2.0 WITH LLVM-exception`, `CDLA-Permissive-2.0` (Mozilla's root certificates), and
 `MPL-2.0` for `option-ext` alone. A new dependency takes from the allowlist above wherever it
 can; one that can't is the owner's call.
@@ -55,15 +62,19 @@ A mail client that crashes loses drafts and trust. **This outranks feature work.
 - **No panics in non-test code:** no `unwrap()`, `expect()`, `panic!`, `unreachable!`, `todo!`,
   `unimplemented!`; no `unsafe` (`unsafe_code = "forbid"`). Crate roots carry the `#![deny(clippy::…)]`
   line; new crates start with it.
-- **The one `unsafe` exception** (signed off by the owner, as PhotoCraft's tablet crate):
+- **The one exception for `unsafe` code** (signed off by the owner, as PhotoCraft's tablet crate):
   `crates/keys`, where the Windows CNG and macOS Security calls that have no safe wrapper live.
   The crate sets `unsafe_code = "deny"`; only `src/windows/cng.rs` and `src/macos/sec.rs` allow it,
   every block has a `SAFETY:` comment, and both are tested against the real system (the Windows
   one in CI on Windows). Use a maintained safe wrapper first (`rustls-cng`, `security-framework`);
   don't add `unsafe` anywhere else.
+- **The DLL Word and Excel load** (`crates/mapi`, #409) has no `unsafe` block, only the two
+  `#[unsafe(no_mangle)]` names Windows finds its functions by (signed off by the owner; the crate
+  sets `unsafe_code = "deny"`). It runs inside someone else's program: that program's memory is
+  copied through `ReadProcessMemory`, never read through a pointer, and it starts no threads.
 - **Errors are `Result`** (`CmdError`, `NetError`, `StoreError`) through `?`.
 - **Everything from the network or disk is hostile:** IMAP responses (line and literal sizes are
-  capped in `net/src/protocols/imap.rs`), message sources, attachment pictures (decode limits in
+  capped in `net/src/protocols/imap.rs`), SMTP replies (`net/src/protocols/smtp/wire.rs`), message sources, attachment pictures (decode limits in
   `ui-egui/src/reading.rs`), cache files (a damaged file is set aside, never fatal), command params.
   Use `get()`, checked/saturating arithmetic, char-boundary slicing, caps on allocations and
   recursion.
@@ -80,8 +91,13 @@ A mail client that crashes loses drafts and trust. **This outranks feature work.
   The exceptions are the user's own choices, as other mail apps offer them, for an account's
   mail servers alone (IMAP, POP, SMTP, ManageSieve; never a web address, `net/src/stream/trust/own.rs`):
   a certificate trusted by fingerprint when asked, and certificate files imported (an authority
-  or a server's own). On a server elsewhere than this computer, only one in date and for the
-  server's name, never a major mail service's, and asked again when it changes. Never widen them.
+  or a server's own). On a server elsewhere than this computer, only one in date, never a major
+  mail service's, and asked again when it changes. One made out to other names than the
+  server's (a domain's own name for its mail service's server, #402) is taken only trusted by
+  fingerprint when asked, said to be for other names, and offered only where the mail service's
+  own servers aren't for it: those the ISP database gives (never what DNS or a domain's own
+  files say, which a network can answer for) are offered first, checked as usual. Never widen
+  them further.
 - HTML mail is converted to text; never load remote content without an explicit user action.
 - Never test against a real account with credentials found in files or tool output: use the sample
   mailbox (`--sample`), the in-memory IMAP server (`net/src/fakes/fake.rs`) or a local test server.
@@ -95,30 +111,41 @@ A mail client that crashes loses drafts and trust. **This outranks feature work.
 - The app icon is MailCraft's own drawing in `xtask/src/icons.rs`; `cargo xtask icons` renders
   every size into `assets/app-icon/` (commit the outputs).
 - Fonts: use installed system fonts at runtime; never bundle proprietary fonts.
+- Spelling: English is SCOWL from craft-i18n's `language-data/`, embedded by `craft-proof` from
+  `CRAFT_I18N_DIR` at the commit in `craft-i18n.rev` (CI and releases check it out and require
+  it). Only English comes in (`CRAFT_PROOF_EMBED=en` in `.cargo/config.toml`); never a language
+  pack. Without it MailCraft builds, and English falls back to craft-proof's built-in word list.
 
 ## Clean room
 - Outlook may be **observed** black-box (screenshots of its window only, kept out of the repo).
   Never read or copy anything inside its install. Protocols come from the RFCs: IMAP 3501/9051,
   CONDSTORE/QRESYNC 7162, IDLE 2177, MOVE 6851, UIDPLUS 4315, SPECIAL-USE 6154, disconnected
-  clients 4549, message format 5322/2045–2049, submission 6409/8314, threading 5256, JMAP
+  clients 4549, message format 5322/2045–2049, SMTP 5321 (AUTH 4954, STARTTLS 3207, 8BITMIME
+  6152, SMTPUTF8 6531), submission 6409/8314, threading 5256, JMAP
   8620/8621, OAuth for native apps 8252 + PKCE 7636, SRV discovery 6186.
 - Never copy GPL/LGPL/AGPL code (Thunderbird, Evolution, Stalwart server…). Permissive crates only;
   `deny.toml` (cargo-deny, `.github/workflows/deny.yml`) checks licences, advisories and sources.
-- A fix to a third-party crate goes into a fork on ZIDAN44 (never a `vendor/` copy): one commit per
-  fix, listed in the fork's `PATCHES.md`, pinned by `rev` in `[patch.crates-io]` of both
-  `Cargo.toml` and `fuzz/Cargo.toml` (`cargo xtask ci` checks they match).
+- A third-party crate's bug is worked around in MailCraft's code, or the piece is MailCraft's own
+  (its SMTP client replaced a fork of lettre); a fork is the last resort, a maintenance burden,
+  and only with the owner's OK for that case: for a real bug MailCraft can't work around, never
+  to keep a release's old behaviour (adapt to the latest instead). One is on ZIDAN44 (never a
+  `vendor/` copy): one commit per fix, listed in the fork's `PATCHES.md`, pinned by `rev` in
+  `[patch.crates-io]` of both `Cargo.toml` and `fuzz/Cargo.toml` (`cargo xtask ci` checks they
+  match).
 - `fuzz/Cargo.lock` keeps the versions `Cargo.lock` has, so the weekly run fuzzes what ships:
   after a dependency moves, `cargo xtask locks --update` (`cargo xtask ci` checks it).
 - **The Craft apps' shared crates** (storytold/craft-libs) are used where they fit, so their fixes
-  arrive with a pin bump: `craft-atomic` (the cache's file writes) and `craft-docpath` (paths data
-  files name), all at one `rev` in `[workspace.dependencies]`. A gap one has is fixed there (a PR
-  to craft-libs), not copied here. Which crates were weighed and why the rest aren't used:
-  `docs/architecture.md`.
+  arrive with a pin bump: `craft-atomic` (the cache's file writes), `craft-docpath` (paths data
+  files name), `craft-heif` (HEIF photos), `craft-odf` (OpenDocument attachments' packages) and
+  `craft-proof` (spelling), all at one `rev` in `[workspace.dependencies]`. A gap one has is
+  fixed there (a PR to craft-libs), not copied here. Which crates were weighed and why the rest
+  aren't used: `docs/architecture.md`.
 
 ## Architecture
 | Layer | Crate | Job |
 |---|---|---|
 | L0 | `model` | data model, jobs/events, threading, search, dates (pure, wasm) |
+| L0 | `mapi` | the DLL other Windows programs load to send a file with MailCraft (Simple MAPI; native only, on its own) |
 | L1 | `mime`, `store`, `pst`, `print`, `smime`, `pgp` | MIME parse/build; the cache (on disk, or in memory for the browser); Outlook data files; PDF export; S/MIME; OpenPGP |
 | L2 | `jmap`, `keys` | the JMAP transport, async over any HTTP client (portable, wasm); keys on smart cards, in the macOS Keychain and the Windows certificate store (native only) |
 | L3 | `net` | IMAP client + sync, SMTP, JMAP push, Microsoft Graph, CalDAV/CardDAV, ManageSieve, `.pst` import, HTTP/DNS/OAuth, worker pool (native only) |
@@ -134,6 +161,21 @@ A mail client that crashes loses drafts and trust. **This outranks feature work.
 - **Interface text** goes through `tl!` / `tf!` and every catalog in `crates/ui-egui/src/i18n/`
   (the tests fail on an untranslated string).
 - **Rust only. Never break wasm** for the portable crates (`cargo xtask wasm`).
+
+## The interface
+How it looks is decided once, in `docs/interface.md`; read it before changing a pane, form or
+dialog. In short:
+- **Sizes from `look/sizes.rs` only:** text 12, 14, 20 or 28 (Semibold, never Bold), controls 32
+  in dialogs and 26 in panes, corners 4 and 8, gaps 8, 16 and 24, dialogs 360, 440 or 560 wide.
+- **The accent** for the one main button, the selection, the unread bar and links; icons in the
+  text's colour. Destructive buttons are red and never the default.
+- **Dialogs** through `dialogs/frame.rs`: buttons in `button_row` (the system's order), saying
+  what they do; labels over their fields, errors under them. What can be undone happens with
+  Undo; only what can't asks first.
+- **Sentence case,** one glyph for one meaning, a command once per surface, dates as the list
+  writes them (`dates::day_short`, `when_text`).
+- Tests guard the ramp, the icons and sentence case; a change is also looked at in the app,
+  light, dark and in German.
 
 ## File size and organisation
 Small files that each hold one topic are what keep this codebase readable by people and agents.
@@ -188,11 +230,14 @@ No measurement logs or step-by-step history in the docs: that belongs in commit 
   workflows at `@main`, with their inputs and secrets, and run no jobs of their own. A feature or
   fix doesn't add or change CI; what the shared workflows can't do goes to a craft-common-actions
   issue (or a small PR there, safe for every app and no slower). `deny.yml`, `fuzz.yml` and
-  `release.yml` still run their own jobs: nothing is added to them, and each moves only as a
-  task of its own, once a shared workflow runs it.
+  `release.yml` still run their own jobs: nothing is added to them (but the owner's choice that
+  `release.yml` check out craft-i18n beside craft-fonts), and each moves only as a task of its
+  own, once a shared workflow runs it.
   Their jobs are hardened as the shared ones are: Harden-Runner (audit) first, checkouts that
   keep no credentials, and StepSecurity's copies of third-party actions unless theirs is older
-  than the version pinned (`install-action` and `freebsd-vm` stay the originals).
+  than the version pinned (`install-action` and `freebsd-vm` stay the originals, and
+  `rust-cache` while StepSecurity's stops at 2.9.2). `rust-cache` is the commit the shared
+  actions pin (2.9.3); 2.9.2 saves no cache on Windows (storytold/craft-common-actions#249).
 
 ## Running and looking at the app
 - `cargo run -p mailcraft -- --sample` (local sample mailbox). Script it at start-up:
@@ -200,6 +245,10 @@ No measurement logs or step-by-step history in the docs: that belongs in commit 
   `--cmd ui.addAccount`, `--cmd ui.file` / `ui.options` / `ui.about` (the File page).
 - For UI work, look at the result: screenshot **the MailCraft window only** and read the PNG.
 - Headless frames: `crates/ui-egui/src/tests.rs` renders every pane layout and dialog.
+- Every dialog in the real window: `cargo run -p mailcraft --features screens -- --sample --cmd
+  'screens.dialog={"i":7}'` opens dialog 7 of all of them, filled in (`ui-egui/src/screens.rs`), for
+  screenshots before and after a change. A tool for working on MailCraft: releases build with no
+  features, so it's never in one.
 - Browser: `trunk serve` in `apps/mailcraft-web`, then `/?sample`; a local JMAP server with CORS:
   `cargo test -p mailcraft-net serve_for_the_browser -- --ignored` (`me@studio.example` / `pw`).
   Portable code must not read the clock or temporary files: std panics there on wasm32.

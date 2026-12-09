@@ -32,6 +32,8 @@ pub const AUTODISCOVER: &str = mailcraft_model::EWS_AUTODISCOVER;
 const MAX_ANSWER: usize = 96 << 20;
 /// Items asked about in one request.
 const BATCH: usize = 50;
+/// The longest subject Exchange keeps.
+pub(crate) const SUBJECT_MAX: usize = 255;
 const MAX_FOLDERS: usize = 5000;
 /// Public folders: how deep the tree is walked, and how many are listed.
 const PUBLIC_DEPTH: usize = 6;
@@ -131,6 +133,9 @@ pub struct Client {
     signed_in: RefCell<bool>,
     /// The account's own address (automatic replies are asked for by it).
     email: String,
+    /// Its other addresses, and the name it signs in by when that's one: a meeting may name its
+    /// owner by any of them (issue #144).
+    also: Vec<String>,
     /// The public folder mailbox requests are routed to (`X-AnchorMailbox` and
     /// `X-PublicFolderMailbox`), while reading a public folder's content.
     route: RefCell<Option<String>>,
@@ -149,6 +154,9 @@ pub struct Client {
     /// The shared mailboxes whose folders were listed: requests about their calendars are
     /// routed to them.
     shared_open: RefCell<Vec<String>>,
+    /// The shared mailboxes added by hand the last listing couldn't open, and why
+    /// ([`Client::refused_shared`]).
+    shared_refused: RefCell<Vec<(String, String)>>,
     /// The account's Autodiscover answer, once asked (`None` inside when there was none).
     discovered: RefCell<Option<Option<String>>>,
     /// The folders of the shared mailboxes listed: the mailbox each is in (its address) and the
@@ -161,6 +169,18 @@ pub struct Client {
     /// The User-Agent every request names, instead of MailCraft's (issue #9: a server that lets
     /// in only the clients it knows).
     user_agent: Option<String>,
+    /// Those of [`NEWER`] the server refused (an older Exchange's schema): not asked again.
+    unknown_ids: RefCell<Vec<&'static str>>,
+    /// The server refused a message's text first (issue #191): not asked again here, each
+    /// message coming whole.
+    text_first_refused: RefCell<bool>,
+    /// The names the directory gives addresses asked of it ([`Client::directory_name_of`]),
+    /// `None` for one it has none for: asked once on a connection.
+    names: RefCell<HashMap<String, Option<String>>>,
+    /// Who's in each group asked about ([`Client::group_people`], issue #320), `None` for an
+    /// address that isn't a group's: a calendar that can't be read is asked about once on a
+    /// connection, not at every sync.
+    groups: RefCell<HashMap<String, Option<Vec<mailcraft_model::pim::GroupMember>>>>,
 }
 
 /// Another mailbox the account opens (Outlook's shared mailboxes): its address and name.
@@ -172,16 +192,25 @@ pub struct SharedMailbox {
 
 /// Most shared mailboxes an account opens.
 const MAX_SHARED: usize = 20;
+/// Most other addresses of the account's a session knows (as many as an account has, and the
+/// name it signs in by).
+const MAX_ADDRESSES: usize = mailcraft_model::addr::identity::MAX_IDENTITIES + 1;
 
-/// A mailbox's special folders: their distinguished ids and roles.
-const SPECIAL: [(&str, FolderRole); 6] = [
+/// A mailbox's special folders: their distinguished ids and roles. Its Archive folder is asked
+/// for apart, as one of [`NEWER`].
+const SPECIAL: [(&str, FolderRole); 5] = [
     ("inbox", FolderRole::Inbox),
     ("drafts", FolderRole::Drafts),
     ("sentitems", FolderRole::Sent),
     ("deleteditems", FolderRole::Trash),
     ("junkemail", FolderRole::Junk),
-    ("archive", FolderRole::Archive),
 ];
+
+/// Distinguished folders that Exchange 2013 and later brought: the Archive folder, and two kept
+/// out of the folder list as Outlook keeps them. Exchange 2010's schema doesn't know them, and
+/// refused a request naming any of them as a whole, the first sync with it (#149); so they're
+/// asked for apart ([`Client::newer_ids`]).
+const NEWER: [&str; 3] = ["archive", "conversationhistory", "syncissues"];
 
 /// A public folder in the tree.
 pub(crate) struct PublicFolder {
@@ -218,135 +247,13 @@ impl<T> Listed<T> {
     }
 }
 
-/// A folder found walking the public folders.
-struct TreeFolder {
-    mailbox: Mailbox,
-    class: String,
-    children: bool,
-    replica: Option<String>,
-}
-
-/// `PR_REPLICA_LIST`'s property tag, asked for with public folders.
-const REPLICA_TAG: u32 = 0x6698;
-
-/// `PR_REPLICA_LIST` as a property asked for (its tag in decimal, as it has always been sent).
-fn replica_list() -> String {
-    format!("<t:ExtendedFieldURI PropertyTag=\"{REPLICA_TAG}\" PropertyType=\"Binary\"/>")
-}
-
-/// Whether a property tag as an answer writes it (`0x6698`, or `26264` in decimal) is
-/// `PR_REPLICA_LIST`'s.
-fn is_replica_tag(tag: &str) -> bool {
+/// A property tag as an answer writes it: `0x6698`, or `26264` in decimal.
+fn tag_number(tag: &str) -> Option<u32> {
     let tag = tag.trim();
-    let n = match tag.get(..2).filter(|p| p.eq_ignore_ascii_case("0x")) {
+    match tag.get(..2).filter(|p| p.eq_ignore_ascii_case("0x")) {
         Some(_) => tag.get(2..).and_then(|h| u32::from_str_radix(h, 16).ok()),
         None => tag.parse::<u32>().ok(),
-    };
-    n == Some(REPLICA_TAG)
-}
-
-/// The mailbox GUID in a `PR_REPLICA_LIST` value (base64 of the GUID as ASCII, NUL-ended).
-fn replica_guid(value: &str) -> Option<String> {
-    let bytes = unb64(value.trim())?;
-    let guid = String::from_utf8(bytes.get(..36)?.to_vec()).ok()?;
-    let ok = guid.char_indices().all(|(i, c)| if matches!(i, 8 | 13 | 18 | 23) { c == '-' } else { c.is_ascii_hexdigit() });
-    ok.then(|| guid.to_ascii_lowercase())
-}
-
-/// The address in an Autodiscover answer about a mailbox.
-fn autodiscover_smtp(xml: &str) -> Option<String> {
-    let doc = parse(xml);
-    doc.find("AutoDiscoverSMTPAddress").map(|a| a.text.trim().to_string()).filter(|a| a.contains('@') && a.len() < 320)
-}
-
-/// The public folder hierarchy mailbox in an Autodiscover answer about the account (Exchange
-/// 2013 and later: `PublicFolderInformation`'s `SmtpAddress`).
-fn autodiscover_public(xml: &str) -> Option<String> {
-    let doc = parse(xml);
-    doc.find("PublicFolderInformation")
-        .and_then(|p| p.find("SmtpAddress"))
-        .map(|a| a.text.trim().to_string())
-        .filter(|a| a.contains('@') && a.len() < 320)
-}
-
-/// A mailbox Autodiscover maps to the account (Outlook opens these by itself).
-struct Alternative {
-    name: String,
-    smtp: Option<String>,
-    legacy_dn: Option<String>,
-}
-
-/// The mailboxes an Autodiscover answer maps to the account: `AlternativeMailbox` entries for
-/// mailboxes it may open (`Delegate`, `TeamMailbox`), not its archive.
-fn alternative_mailboxes(xml: &str) -> Vec<Alternative> {
-    let doc = parse(xml);
-    let mut alts = Vec::new();
-    doc.all("AlternativeMailbox", &mut alts);
-    alts.iter()
-        .filter(|a| a.text_of("Type").is_some_and(|t| matches!(t.trim(), "Delegate" | "TeamMailbox")))
-        .map(|a| {
-            let text = |k: &str| a.text_of(k).map(|v| v.trim().to_string()).filter(|v| !v.is_empty() && v.len() < 500);
-            Alternative {
-                name: text("DisplayName").unwrap_or_default(),
-                smtp: text("SmtpAddress").filter(|v| v.contains('@')),
-                legacy_dn: text("LegacyDN"),
-            }
-        })
-        .take(MAX_SHARED)
-        .collect()
-}
-
-/// How a refusal for something that isn't on the server begins (EWS's and Graph's).
-pub(crate) const GONE: &str = "not on the server any more";
-
-/// Whether a refusal says the thing isn't on the server any more ([`GONE`]): a delete or an
-/// answer then has nothing left to do. Any other (access denied, the server busy) didn't happen.
-pub(crate) fn gone(e: &NetError) -> bool {
-    matches!(e, NetError::No(m) if m.starts_with(GONE))
-}
-
-/// How a refusal begins for an id the server can't read as one (EWS's and Graph's): malformed,
-/// or the other transport's. It names nothing there, and never will.
-pub(crate) const NO_SUCH_ID: &str = "not an id of this server's";
-/// How both servers' codes for such an id begin (`ErrorInvalidIdMalformed`, `ErrorInvalidIdEmpty`
-/// and the like).
-pub(crate) const INVALID_ID: &str = "ErrorInvalidId";
-
-/// Whether a refusal says the id can't be one of the server's ([`NO_SUCH_ID`]): asking again
-/// would be refused the same, where any other refusal but [`gone`] (rights, the server busy)
-/// may be taken later.
-pub(crate) fn no_such_id(e: &NetError) -> bool {
-    matches!(e, NetError::No(m) if m.starts_with(NO_SUCH_ID))
-}
-
-/// What a `…ResponseMessage` said.
-pub(crate) fn check_message(m: &El) -> Result<()> {
-    match m.attr("ResponseClass") {
-        Some("Error") => {
-            let code = m.text_of("ResponseCode").unwrap_or("");
-            let text = m.text_of("MessageText").unwrap_or(code);
-            Err(match code {
-                "ErrorItemNotFound" | "ErrorFolderNotFound" => NetError::No(format!("{GONE} ({text})")),
-                _ if code.starts_with(INVALID_ID) => NetError::No(format!("{NO_SUCH_ID} ({text})")),
-                // Any other (access denied, the server busy) is refused as it says.
-                _ => NetError::No(text.to_string()),
-            })
-        }
-        _ => Ok(()),
     }
-}
-
-/// The `…ResponseMessage` elements of an answer.
-pub(crate) fn messages(doc: &El) -> Vec<&El> {
-    let mut out = Vec::new();
-    if let Some(body) = doc.find("Body") {
-        let mut all = Vec::new();
-        body.all("ResponseMessages", &mut all);
-        for rm in all {
-            out.extend(rm.kids.iter());
-        }
-    }
-    out
 }
 
 /// The folder id each answer of a `GetFolder` gives, in the order they were asked for: `None`
@@ -373,6 +280,7 @@ impl Client {
             scheme: RefCell::new(Scheme::Unknown),
             signed_in: RefCell::new(false),
             email: email.to_string(),
+            also: Vec::new(),
             route: RefCell::new(None),
             pf_mailboxes: RefCell::new(HashMap::new()),
             pf_hierarchy: RefCell::new(None),
@@ -380,12 +288,34 @@ impl Client {
             anchor: RefCell::new(None),
             shared_added: RefCell::new(Vec::new()),
             shared_open: RefCell::new(Vec::new()),
+            shared_refused: RefCell::new(Vec::new()),
             discovered: RefCell::new(None),
             shared_roles: RefCell::new(HashMap::new()),
             pf_listed: RefCell::new(None),
             shared_listed: RefCell::new(None),
             user_agent: None,
+            unknown_ids: RefCell::new(Vec::new()),
+            text_first_refused: RefCell::new(false),
+            names: RefCell::new(HashMap::new()),
+            groups: RefCell::new(HashMap::new()),
         })
+    }
+
+    /// The account's own address.
+    pub(crate) fn email(&self) -> &str {
+        &self.email
+    }
+
+    /// Every address of the account's: its own, then those [`Client::with_addresses`] gave.
+    pub(crate) fn own_addresses(&self) -> Vec<&str> {
+        std::iter::once(self.email.as_str()).chain(self.also.iter().map(String::as_str)).collect()
+    }
+
+    /// The same session knowing the account's other `addresses` (what isn't one is left out).
+    #[must_use]
+    pub fn with_addresses<'a>(mut self, addresses: impl IntoIterator<Item = &'a str>) -> Client {
+        self.also = addresses.into_iter().map(str::trim).filter(|a| a.contains('@')).take(MAX_ADDRESSES).map(str::to_string).collect();
+        self
     }
 
     /// The same session naming itself `agent` to the server (`None`, or nothing usable: as
@@ -429,78 +359,6 @@ fn count_of(f: &El, name: &str) -> u32 {
     f.text_of(name).and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(0)
 }
 
-/// The read, flag and draft state, asked for with every item.
-const FLAG_FIELDS: &str = "<t:FieldURI FieldURI=\"message:IsRead\"/>\
-<t:ExtendedFieldURI PropertyTag=\"0x1090\" PropertyType=\"Integer\"/>\
-<t:ExtendedFieldURI PropertyTag=\"0x0E07\" PropertyType=\"Integer\"/>";
-const HEADER_FIELDS: &str = "<t:FieldURI FieldURI=\"item:Subject\"/><t:FieldURI FieldURI=\"message:From\"/>\
-<t:FieldURI FieldURI=\"message:ToRecipients\"/><t:FieldURI FieldURI=\"message:CcRecipients\"/>\
-<t:FieldURI FieldURI=\"message:ReplyTo\"/><t:FieldURI FieldURI=\"item:DateTimeReceived\"/>\
-<t:FieldURI FieldURI=\"item:DateTimeSent\"/><t:FieldURI FieldURI=\"message:InternetMessageId\"/>\
-<t:FieldURI FieldURI=\"item:HasAttachments\"/><t:FieldURI FieldURI=\"item:Size\"/>";
-
-/// An extended property's value.
-fn extended(it: &El, tag: &str) -> Option<i64> {
-    it.children("ExtendedProperty")
-        .find(|p| p.child("ExtendedFieldURI").and_then(|u| u.attr("PropertyTag")).is_some_and(|t| t.eq_ignore_ascii_case(tag)))
-        .and_then(|p| p.text_of("Value"))
-        .and_then(|v| v.trim().parse().ok())
-}
-
-fn flags(it: &El) -> Flags {
-    Flags {
-        seen: it.text_of("IsRead").is_some_and(|v| v == "true"),
-        flagged: extended(it, "0x1090") == Some(2),
-        draft: extended(it, "0x0E07").is_some_and(|f| f & 8 != 0),
-        ..Default::default()
-    }
-}
-
-/// A mailbox element as an address (an Exchange-internal address keeps the name only).
-fn address(m: &El) -> Option<String> {
-    let name = m.text_of("Name").unwrap_or("").replace('"', "");
-    let email = m.text_of("EmailAddress").filter(|_| m.text_of("RoutingType").is_none_or(|r| r.eq_ignore_ascii_case("SMTP"))).unwrap_or("");
-    if email.contains('@') {
-        Some(if name.is_empty() { email.to_string() } else { format!("\"{name}\" <{email}>") })
-    } else if name.is_empty() {
-        None
-    } else {
-        Some(format!("\"{name}\" <>"))
-    }
-}
-
-fn addresses(it: &El, name: &str) -> String {
-    it.child(name).map(|l| l.children("Mailbox").filter_map(address).collect::<Vec<_>>().join(", ")).unwrap_or_default()
-}
-
-/// A header block for the list, from an item's details (its date is the received one).
-fn header_block(it: &El) -> Vec<u8> {
-    let mut h = String::new();
-    let clean = |s: &str| s.replace(['\r', '\n'], " ");
-    if let Some(f) = it.child("From").and_then(|f| f.child("Mailbox")).and_then(address) {
-        h.push_str(&format!("From: {}\r\n", clean(&f)));
-    }
-    for (field, name) in [("ToRecipients", "To"), ("CcRecipients", "Cc"), ("ReplyTo", "Reply-To")] {
-        let list = addresses(it, field);
-        if !list.is_empty() {
-            h.push_str(&format!("{name}: {}\r\n", clean(&list)));
-        }
-    }
-    if let Some(s) = it.text_of("Subject") {
-        h.push_str(&format!("Subject: {}\r\n", mime_word(&clean(s))));
-    }
-    if let Some(id) = it.text_of("InternetMessageId") {
-        h.push_str(&format!("Message-ID: {}\r\n", clean(id)));
-    }
-    h.push_str("\r\n");
-    h.into_bytes()
-}
-
-/// A subject as an RFC 2047 word when it isn't ASCII.
-fn mime_word(s: &str) -> String {
-    if s.is_ascii() { s.to_string() } else { format!("=?UTF-8?B?{}?=", base64::encode(s.as_bytes())) }
-}
-
 /// Refresh the folder list (and the folder ids behind it).
 pub fn list_folders(c: &Client, st: &mut State, account: &str) -> Result<Vec<Folder>> {
     let boxes = c.mailboxes()?;
@@ -516,15 +374,6 @@ pub fn list_folders(c: &Client, st: &mut State, account: &str) -> Result<Vec<Fol
         }
     }
     Ok(found.into_iter().map(|(f, _)| f).collect())
-}
-
-/// An item's list entry from its details.
-fn item_summary(it: &El, key: MessageKey) -> Summary {
-    let received = it.text_of("DateTimeReceived").and_then(jmap::utc_date).unwrap_or(0);
-    let size = it.text_of("Size").and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
-    let mut s = mime::summary_from_header(&header_block(it), key, flags(it), size, received);
-    s.has_attachments = it.text_of("HasAttachments").is_some_and(|v| v == "true");
-    s
 }
 
 /// The messages of `folder` the server finds for a search (issue #4), the newest `cap` of them:
@@ -561,7 +410,8 @@ pub fn find_on_server(
     crate::exchange::window::found(st, store, (account, seen), folder, fs, &numbers, new)
 }
 
-/// A `Restriction` for a search's read, flag and attachment conditions.
+/// A `Restriction` for a search's read, flag and attachment conditions, and when the mail came
+/// (issue #179).
 fn restriction(q: &WordQuery) -> String {
     let equal = |field: &str, value: &str| {
         format!("<t:IsEqualTo>{field}<t:FieldURIOrConstant><t:Constant Value=\"{value}\"/></t:FieldURIOrConstant></t:IsEqualTo>")
@@ -577,6 +427,14 @@ fn restriction(q: &WordQuery) -> String {
     if let Some(a) = q.attachment {
         parts.push(equal("<t:FieldURI FieldURI=\"item:HasAttachments\"/>", if a { "true" } else { "false" }));
     }
+    let received = |op: &str, t: i64| {
+        let at = mailcraft_model::dates::utc_stamp(t);
+        format!(
+            "<t:{op}><t:FieldURI FieldURI=\"item:DateTimeReceived\"/><t:FieldURIOrConstant><t:Constant Value=\"{at}\"/></t:FieldURIOrConstant></t:{op}>"
+        )
+    };
+    parts.extend(q.after.map(|t| received("IsGreaterThanOrEqualTo", t)));
+    parts.extend(q.before.map(|t| received("IsLessThan", t)));
     match parts.len() {
         0 => String::new(),
         1 => format!("<m:Restriction>{}</m:Restriction>", parts.concat()),
@@ -660,8 +518,12 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         Op::SetFlag { keys, flag: Flag::Flagged, on: false } => {
             update(keys, "<t:DeleteItemField><t:ExtendedFieldURI PropertyTag=\"0x1090\" PropertyType=\"Integer\"/></t:DeleteItemField>")
         }
+        // A follow-up's days and reminder, or marked complete (gap 9: they stayed on this computer).
+        Op::SetFollowUp { keys, .. } | Op::SetReminder { keys, .. } | Op::SetKeyword { keys, .. } if follow_up::updates(op).is_some() => {
+            update(keys, &follow_up::updates(op).unwrap_or_default())
+        }
         // Answered and forwarded are Exchange's to set; categories stay on this computer.
-        Op::SetFlag { .. } | Op::SetKeyword { .. } => Ok(()),
+        Op::SetFlag { .. } | Op::SetFollowUp { .. } | Op::SetReminder { .. } | Op::SetKeyword { .. } => Ok(()),
         Op::Move { keys, to } => {
             let dest = st.mailbox(to)?.to_string();
             each_folder(keys, Some(to), &|chunk| {
@@ -675,6 +537,18 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         Op::Expunge { keys } => each_folder(keys, None, &|chunk| {
             c.call_all(&format!("<m:DeleteItem DeleteType=\"HardDelete\"><m:ItemIds>{}</m:ItemIds></m:DeleteItem>", item_ids(chunk)))
         }),
+        // In place, as Outlook changes it (issue #392): Exchange keeps a subject of 255
+        // characters at most, and the conversation its first one named.
+        Op::SetSubject { key, subject, .. } => {
+            let subject: String = mailcraft_mime::clean_subject(subject).chars().take(SUBJECT_MAX).collect();
+            update(
+                std::slice::from_ref(key),
+                &format!(
+                    "<t:SetItemField><t:FieldURI FieldURI=\"item:Subject\"/><t:Message><t:Subject>{}</t:Subject></t:Message></t:SetItemField>",
+                    esc(&subject)
+                ),
+            )
+        }
         Op::CreateFolder { path } => {
             let (parent, name) = st.split_path(path)?;
             let create = || {
@@ -734,6 +608,10 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
             })
             .map(drop)
         }
+        Op::MarkFolderRead { path } => {
+            let id = st.mailbox(path)?.to_string();
+            c.in_folder(&id, || c.mark_read(&id))
+        }
     }
 }
 
@@ -751,24 +629,44 @@ pub fn send(c: &Client, raw: &[u8], recipients: &[String]) -> Result<()> {
     }
 }
 
+mod availability;
+pub use availability::{WINDOW_MAX as AVAILABILITY_WINDOW_MAX, answers_in as availability_answers};
 mod directory;
 mod discover;
+mod follow_up;
+mod groups;
 pub use directory::DIRECTORY_MAX;
 #[cfg(test)]
 pub(crate) use directory::directory_name;
+pub use groups::{GROUP_MAX, members_in as group_members_answer};
+mod items;
+#[cfg(test)]
+use items::header_block;
+use items::{FLAG_FIELDS, HEADER_FIELDS, flags, item_summary};
 mod mailbox;
+mod photo;
+pub use photo::MAX_PHOTO;
+mod quota;
 mod requests;
+mod rules;
 #[cfg(test)]
 use discover::autodiscover_answer;
 pub use discover::{autodiscover, autodiscover_as};
 use discover::{autodiscover_request, autodiscover_urls};
 pub(crate) use requests::into_messages;
+pub(crate) use requests::{GONE, INVALID_ID, NO_SUCH_ID, check_message, denied, gone, messages, no_such_id, property_refused};
 #[cfg(test)]
-use requests::scheme_token;
+use requests::{refusal_note, scheme_token, split_sign_in};
+pub use rules::{CHANGED_ELSEWHERE, RuleFolder, read_rules_answer, rule_written, rule_written_over};
 mod shared;
+use shared::TreeFolder;
+#[cfg(test)]
+use shared::{autodiscover_smtp, is_replica_tag, replica_guid, replica_list};
 mod sync;
 pub use sync::{sync_folder, sync_folder_as};
 mod text_first;
+mod watch;
+pub use watch::{CHANGED_MAX as WATCH_CHANGED_MAX, Events as WatchEvents, PimFolder, Watch, events_in as watch_events};
 
 #[cfg(test)]
 mod tests;

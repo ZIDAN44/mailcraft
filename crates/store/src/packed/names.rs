@@ -9,7 +9,7 @@ use super::*;
 /// The accounts the data folder lists, by their folder's name ([`crate::safe_segment`]), with
 /// their addresses; none when it lists none or can't be read.
 fn accounts(root: &Path) -> Vec<(String, String)> {
-    fs::read(root.join("accounts.json"))
+    read_settled(&root.join("accounts.json"))
         .ok()
         .and_then(|b| serde_json::from_slice::<Vec<mailcraft_model::AccountConfig>>(&b).ok())
         .unwrap_or_default()
@@ -41,7 +41,7 @@ fn stem_of(email: Option<&str>, account: &str) -> String {
 /// one is set aside (`.bad`) and made again from the data files there ([`found_again`]).
 pub(super) fn read(root: &Path, dir: &Path) -> Result<BTreeMap<String, String>> {
     let path = root.join(NAMES);
-    let bytes = match fs::read(&path) {
+    let bytes = match read_settled(&path) {
         Ok(b) => b,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
         Err(e) => return Err(io_err(&path)(e)),

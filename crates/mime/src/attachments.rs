@@ -10,6 +10,7 @@ use mailcraft_model::{file_name, work};
 pub(crate) mod fields;
 pub(super) mod files;
 mod index_text;
+mod meeting;
 pub mod office;
 pub(super) mod photos;
 mod reactions;
@@ -17,9 +18,11 @@ mod text_first;
 pub(super) mod tnef;
 use crate::parts::sent_bytes;
 pub(crate) use crate::parts::{contents, files_of, header_raw, header_top};
+use crate::uuencode;
 pub use index_text::index_doc;
 #[doc(hidden)]
 pub use index_text::{IndexStats, index_doc_stats};
+pub(crate) use meeting::meeting_of;
 pub(crate) use reactions::reaction_of;
 pub use reactions::{REACTIONS, is_reaction_text, reaction};
 pub use text_first::{PendingFile, TEXT_FIRST, is_text_first, part_name, text_first};
@@ -84,7 +87,23 @@ pub(super) fn attached<'a>(m: &'a Message<'_>) -> (Vec<Attached<'a>>, TnefBody) 
         };
         out.push(Attached { info, data, part: Some(p) });
     }
+    // Files written into the text itself (uuencode), after the MIME parts' own.
+    for text in plain_parts(m) {
+        for f in uuencode::files(&text) {
+            let index = out.len();
+            let mime = files::mime_from_name(&f.name).to_string();
+            let name = attachment_name(Some(&f.name), &mime, &f.data, index);
+            let info = AttachmentInfo { index, name, mime, size: f.data.len(), inline: false, content_id: None, content_location: None };
+            out.push(Attached { info, data: Cow::Owned(f.data), part: None });
+        }
+    }
     (out, body)
+}
+
+/// The text of a message's plain text bodies, as sent (before soft-wrapped lines are joined):
+/// where files written into the text with uuencode are looked for.
+fn plain_parts<'m>(m: &'m Message<'_>) -> impl Iterator<Item = Cow<'m, str>> {
+    m.text_body().filter(|p| p.is_text() && !matches!(p.kind(), PartKind::Html)).filter_map(|p| p.text())
 }
 
 /// The body the first `winmail.dat` with one carries, as [`attached`] gives it, without the
@@ -113,7 +132,7 @@ pub(super) fn has_real_attachments(m: &Message<'_>) -> bool {
     files_of(m.root()).any(|p| {
         let shown = || may_be_shown(p).is_some_and(|(cid, location)| refs.shows(cid, location));
         carries_file(&mime_of(p).unwrap_or_default(), p.attachment_name(), &contents(p), &shown)
-    })
+    }) || plain_parts(m).any(|t| uuencode::has_file(&t))
 }
 
 /// For each file in a `winmail.dat`, whether it's a picture in its body: one Outlook hid, or
@@ -324,7 +343,7 @@ pub fn kind_of(mime: &str, name: &str) -> AttachmentKind {
     let mime = mime.to_ascii_lowercase();
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     // Sent as `application/octet-stream`, a picture this can show is still one (by its name).
-    if mime.starts_with("image/") || ["png", "jpg", "jpeg", "gif", "webp", "bmp"].contains(&ext.as_str()) {
+    if mime.starts_with("image/") || ["png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "heif"].contains(&ext.as_str()) {
         AttachmentKind::Image
     } else if mime.starts_with("video/") {
         AttachmentKind::Video
@@ -473,6 +492,16 @@ pub(crate) fn data_url(src: &str, max: usize) -> Option<(String, Vec<u8>)> {
     let clean: Vec<u8> = b64.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
     let data = encodify::base64::LENIENT.decode(&clean).ok().filter(|d| !d.is_empty() && d.len() <= max)?;
     Some((if mime == "image/jpg" { "image/jpeg" } else { mime }.to_string(), data))
+}
+
+/// The most a picture written into a message's HTML may hold, decoded.
+const DATA_PICTURE_MAX: usize = 16 << 20;
+
+/// A picture written into a message's HTML as `data:image/…;base64,…`, read to show it (issue
+/// #225: an Apple Mail rich link card's picture is one): its bytes, when it's one of the kinds
+/// [`data_url`] reads and not too big.
+pub fn data_picture(src: &str) -> Option<Vec<u8>> {
+    data_url(src, DATA_PICTURE_MAX).map(|(_, data)| data)
 }
 
 /// The bytes of attachment `index`.

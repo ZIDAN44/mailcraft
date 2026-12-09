@@ -5,14 +5,14 @@ use super::*;
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::reading::Pictures, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
         Dialog::ConfirmDeleteContact { uid, name } => {
-            ui.set_width(380.0);
+            ui.set_width(crate::sizes::DIALOG_S);
             if name.trim().is_empty() {
                 title(ui, t, "Delete this contact?");
             } else {
                 title(ui, t, &tf!("Delete “{name}”?", name = name));
             }
             ui.label(RichText::new(tl!("This contact will be deleted, along with everything kept about them. This can't be undone.")).color(t.dim));
-            let (ok, cancel) = buttons(ui, t, "Delete", true);
+            let (ok, cancel) = danger_buttons(ui, t, "Delete", true);
             if ok {
                 acts.push(Action::Run("contact.delete", json!({"uid": uid})));
                 return false;
@@ -46,8 +46,9 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             })
             .inner
         }
-        Dialog::Preview { title: name, header, text, warning } => {
-            let w = (ui.ctx().content_rect().width() * 0.7).clamp(360.0, 900.0);
+        Dialog::Preview { title: name, header, text, warning, open } => {
+            // A viewer, as wide as it reads well (900 was wider than any dialog).
+            let w = (ui.ctx().content_rect().width() * 0.7).clamp(360.0, crate::sizes::VIEWER_MAX);
             ui.set_width(w);
             title(ui, t, name);
             if let Some(warning) = warning {
@@ -65,17 +66,29 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             });
             ui.add_space(6.0);
             let h = (tall * 0.55).max(200.0);
+            // An attached message reads in the body's font; a file (code, a table) keeps its
+            // columns in monospace.
+            let font = if header.is_empty() { egui::FontId::monospace(13.0) } else { theme::regular(crate::sizes::BODY) };
             egui::ScrollArea::both().max_height(h).auto_shrink([false, true]).show(ui, |ui| {
                 let mut shown = text.as_str();
-                ui.add(
-                    egui::TextEdit::multiline(&mut shown).font(egui::FontId::monospace(13.0)).desired_width(f32::INFINITY).frame(egui::Frame::NONE),
-                );
+                ui.add(egui::TextEdit::multiline(&mut shown).font(font).desired_width(f32::INFINITY).frame(egui::Frame::NONE));
             });
             ui.add_space(6.0);
-            close_row(ui)
+            match open {
+                Some((key, index)) => {
+                    ui.horizontal(|ui| {
+                        if ui.button(tl!("Open")).clicked() {
+                            acts.push(Action::InWindow(key.clone(), Box::new(Action::OpenAttachment(*index))));
+                        }
+                        close_row(ui)
+                    })
+                    .inner
+                }
+                None => close_row(ui),
+            }
         }
         Dialog::Certificate { account, path, data, password } => {
-            ui.set_width(420.0);
+            ui.set_width(crate::sizes::DIALOG_M);
             let unlock = path.is_empty() && data.is_none();
             title(ui, t, if unlock { "Unlock certificate" } else { "Import certificate" });
             let file = mailcraft_engine::model::file_name(path);
@@ -90,7 +103,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             };
             ui.add(egui::Label::new(RichText::new(ask).color(t.dim)).wrap());
             ui.add_space(8.0);
-            let r = ui.add(egui::TextEdit::singleline(password).password(true).desired_width(f32::INFINITY));
+            let r = widgets::password_field(ui, password, "");
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if ui.memory(|m| m.focused().is_none()) {
                 r.request_focus();
@@ -125,13 +138,13 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             !cancel
         }
         Dialog::PgpKey { account, path, passphrase } => {
-            ui.set_width(420.0);
+            ui.set_width(crate::sizes::DIALOG_M);
             title(ui, t, "Import OpenPGP key");
             let file = mailcraft_engine::model::file_name(path);
-            let ask = tf!("The passphrase {file} is locked with (none, if it has none):", file = file);
-            ui.add(egui::Label::new(RichText::new(ask).color(t.dim)).wrap());
-            ui.add_space(8.0);
-            let r = ui.add(egui::TextEdit::singleline(passphrase).password(true).desired_width(f32::INFINITY));
+            label_over(ui, t, "Passphrase");
+            let r = widgets::password_field(ui, passphrase, "");
+            let help = tf!("Leave it empty if {file} has none.", file = file);
+            ui.add(egui::Label::new(RichText::new(help).color(t.faint).small()).wrap());
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if ui.memory(|m| m.focused().is_none()) {
                 r.request_focus();
@@ -154,7 +167,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
         }
         Dialog::SmartCard { account, module, pin, system } => smart_card(ui, s, t, acts, account, module, pin, *system),
         Dialog::OpenSharedCalendar { email, error } => {
-            ui.set_width(420.0);
+            ui.set_width(crate::sizes::DIALOG_M);
             title(ui, t, "Open a shared calendar");
             ui.add(
                 egui::Label::new(
@@ -163,7 +176,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
                 .wrap(),
             );
             ui.add_space(8.0);
-            let r = ui.add(egui::TextEdit::singleline(email).hint_text("name@example.com").desired_width(f32::INFINITY));
+            let r = ui.add(crate::widgets::line_edit(email).hint_text("name@example.com").desired_width(f32::INFINITY));
             // Before the focus request below, which would hide the Enter that ended input.
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if ui.memory(|m| m.focused().is_none()) {
@@ -171,7 +184,12 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             }
             if let Some(e) = error {
                 ui.add_space(4.0);
-                ui.label(RichText::new(e.as_str()).color(t.danger).small());
+                field_error(ui, t, e);
+            }
+            // Outlook's From Address Book: picked from the address book, the organisation's
+            // directory among them (issue #140).
+            if ui.link(RichText::new(tl!("Pick from the address book…")).small()).clicked() {
+                acts.push(Action::Dialog(Dialog::names_for(NamesFor::Calendars, email)));
             }
             let ready = email.contains('@');
             let (ok, cancel) = buttons(ui, t, "Open", ready);
@@ -180,9 +198,20 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             }
             !cancel
         }
-        Dialog::SubscribeCalendar { url, name, error } => {
-            ui.set_width(440.0);
+        Dialog::SubscribeCalendar { url, name, google, error } => {
+            ui.set_width(crate::sizes::DIALOG_M);
             title(ui, t, "Subscribe to a calendar");
+            if google.is_some() {
+                let how = tl!(
+                    "With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar."
+                );
+                ui.add(egui::Label::new(RichText::new(how).color(t.text)).wrap());
+                ui.add_space(4.0);
+                if ui.link(tl!("Open Google Calendar's settings")).clicked() {
+                    acts.push(Action::OpenUrl("https://calendar.google.com/calendar/r/settings".into()));
+                }
+                ui.add_space(8.0);
+            }
             ui.add(
                 egui::Label::new(
                     RichText::new(tl!(
@@ -193,7 +222,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
                 .wrap(),
             );
             ui.add_space(8.0);
-            let r = ui.add(egui::TextEdit::singleline(url).hint_text("webcal://example.com/calendar.ics").desired_width(f32::INFINITY));
+            let r = ui.add(crate::widgets::line_edit(url).hint_text("webcal://example.com/calendar.ics").desired_width(f32::INFINITY));
             // Before the focus request below, which would hide the Enter that ended input.
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if ui.memory(|m| m.focused().is_none()) {
@@ -201,21 +230,126 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             }
             ui.add_space(6.0);
             ui.label(RichText::new(tl!("Name (optional)")).color(t.dim).small());
-            ui.add(egui::TextEdit::singleline(name).desired_width(f32::INFINITY));
+            ui.add(crate::widgets::line_edit(name).desired_width(f32::INFINITY));
             if let Some(e) = error {
                 ui.add_space(4.0);
-                ui.add(egui::Label::new(RichText::new(e.as_str()).color(t.danger).small()).wrap());
+                field_error(ui, t, e);
             }
             let ready = mailcraft_engine::model::pim::calendar_link(url).is_some();
             let (ok, cancel) = buttons(ui, t, "Subscribe", ready);
             if (ok || enter) && ready {
-                acts.push(Action::Submit("calendar.subscribe", json!({"url": url.trim(), "name": name.trim()})));
+                let mut v = json!({"url": url.trim(), "name": name.trim()});
+                if let (Some(account), Some(v)) = (google, v.as_object_mut()) {
+                    v.insert("account".into(), json!(account));
+                }
+                acts.push(Action::Submit("calendar.subscribe", v));
             }
             !cancel
         }
-        Dialog::Event(f) => crate::pim_dialogs::event(ui, f, t, acts),
+        Dialog::AddRoom { name, url, code, details, error } => {
+            ui.set_width(crate::sizes::DIALOG_M);
+            title(ui, t, "Add a meeting room");
+            label_over(ui, t, "Link");
+            let r = ui.add(crate::widgets::line_edit(url).hint_text("https://meet.example.org/rooms/abc-def-ghi").desired_width(f32::INFINITY));
+            if ui.memory(|m| m.focused().is_none()) {
+                r.request_focus();
+            }
+            ui.add_space(6.0);
+            label_over(ui, t, "Name");
+            ui.add(crate::widgets::line_edit(name).desired_width(f32::INFINITY));
+            ui.add_space(6.0);
+            label_over(ui, t, "Access code (optional)");
+            ui.add(crate::widgets::line_edit(code).desired_width(200.0));
+            ui.add_space(6.0);
+            label_over(ui, t, "Dial-in numbers and other lines for the invitation (optional)");
+            ui.add(crate::widgets::text_area(details).desired_rows(3).desired_width(f32::INFINITY));
+            // What's wrong with the link, under it as it's typed (it was a notice in the corner).
+            let link = mailcraft_engine::model::ical::meeting_url(url);
+            if !url.trim().is_empty() && link.is_none() {
+                field_error(ui, t, tl!("That isn't a meeting link: paste the room's https:// address."));
+            }
+            if let Some(e) = error {
+                field_error(ui, t, e);
+            }
+            let (ok, cancel) = buttons(ui, t, "Add room", link.is_some());
+            if ok {
+                acts.push(Action::Submit(
+                    "meetings.addRoom",
+                    json!({"name": name.trim(), "url": url.trim(), "code": code.trim(), "details": details.trim()}),
+                ));
+            }
+            !cancel
+        }
+        Dialog::Event(f) => crate::pim_dialogs::event(ui, f, s, t, acts),
         Dialog::Task(f) => crate::pim_dialogs::task(ui, f, t, acts),
-        Dialog::Contact(f) => crate::pim_dialogs::contact(ui, f, t, acts),
+        Dialog::NewTaskList { name, error } => {
+            ui.set_width(crate::sizes::DIALOG_S);
+            title(ui, t, "New task list");
+            label_over(ui, t, "Task list name");
+            let r = ui.add(crate::widgets::line_edit(name).desired_width(f32::INFINITY));
+            if ui.memory(|m| m.focused().is_none()) {
+                r.request_focus();
+            }
+            // One field: Enter means OK wherever the focus is.
+            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if let Some(e) = error {
+                field_error(ui, t, e);
+            }
+            let ready = !name.trim().is_empty();
+            let (ok, cancel) = buttons(ui, t, "Create", ready);
+            if (ok || enter) && ready {
+                *error = None;
+                acts.push(Action::Submit("task.newList", json!({"name": name.trim()})));
+            }
+            !cancel
+        }
+        Dialog::FollowUp(f) => crate::pim_dialogs::follow_up(ui, f, t, acts),
+        Dialog::Snooze(f) => crate::pim_dialogs::snooze(ui, f, s, t, acts),
+        Dialog::Propose(f) => crate::pim_dialogs::propose(ui, f, t, acts),
+        Dialog::WaitingInvites(f) => crate::pim_dialogs::waiting(ui, f, s, t, acts),
+        // An occurrence of a repeating event (issue #241): it alone, or the series.
+        Dialog::OpenRecurring { uid, occurrence, summary } => {
+            // As wide as its buttons need in the language shown: in Russian "Открыть всю серию"
+            // was cut off, Cancel drawn over it (issue #376).
+            use widgets::ButtonKind::{Primary, Secondary};
+            let buttons = [(Primary, "Open this occurrence"), (Secondary, "Open the series"), (Secondary, "Cancel")];
+            let need = buttons.iter().map(|(k, l)| widgets::dialog_button_w(ui, *k, l)).sum::<f32>() + 2.0 * ui.spacing().item_spacing.x;
+            let width = [crate::sizes::DIALOG_M, crate::sizes::DIALOG_L].into_iter().find(|w| need <= *w).unwrap_or(need.ceil());
+            ui.set_width(width);
+            title(ui, t, "Open a repeating event");
+            ui.add(egui::Label::new(RichText::new(summary.as_str()).color(t.dim)).truncate());
+            ui.add_space(4.0);
+            ui.label(RichText::new(crate::i18n::date(&mailcraft_engine::model::dates::when_text(*occurrence, &s.clock))).color(t.dim));
+            ui.add_space(12.0);
+            let mut keep = true;
+            // In the system's order, as every dialog's (Cancel was drawn over what was beside it).
+            button_row(ui, |ui| {
+                if widgets::secondary(ui, "Cancel").clicked() {
+                    keep = false;
+                }
+                if widgets::secondary(ui, "Open the series").clicked() {
+                    if let Some(d) = Dialog::open_event(s, uid, *occurrence) {
+                        acts.push(Action::Dialog(d));
+                    }
+                    keep = false;
+                }
+                if widgets::primary_button(ui, "Open this occurrence", t, true).clicked() {
+                    if let Some(d) = Dialog::open_occurrence(s, uid, *occurrence) {
+                        acts.push(Action::Dialog(d));
+                    }
+                    keep = false;
+                }
+            });
+            keep
+        }
+        // Forward or delegate a meeting (issues #234, #254): to whom.
+        Dialog::PassMeeting(f) => crate::pim_dialogs::pass(ui, f, t, acts),
+        Dialog::CancelMeeting(f) => crate::pim_dialogs::cancel(ui, f, t, acts),
+        // A picture only where the card keeps one (issue #307).
+        Dialog::Contact(f) => {
+            let pictures = s.keeps_contact_picture(None, f.uid.as_deref());
+            crate::pim_dialogs::contact(ui, f, pictures, t, acts)
+        }
         // Every other kind is shown by its own group (`body`).
         _ => true,
     }
@@ -232,7 +366,7 @@ fn smart_card(
     pin: &mut String,
     system: bool,
 ) -> bool {
-    ui.set_width(460.0);
+    ui.set_width(crate::sizes::DIALOG_M);
     if system {
         title(ui, t, if cfg!(windows) { "Use a certificate from Windows" } else { "Use a certificate from the Keychain" });
         ui.add(
@@ -246,41 +380,75 @@ fn smart_card(
             )
             .wrap(),
         );
-        return held_keys(ui, s, t, acts, account);
+        let chosen = held_keys(ui, s, t, acts, account, true);
+        return !chosen && close_row(ui);
     }
+    // Each label over its box, one style (a sentence ending in a colon, then a grey line), the
+    // help under them; Find certificates the dialog's main button (it had none).
     title(ui, t, "Use a smart card");
-    ui.add(egui::Label::new(RichText::new(tl!("The module your card came with (OpenSC's reads most cards):")).color(t.dim)).wrap());
-    ui.add_space(4.0);
-    ui.add(egui::TextEdit::singleline(module).hint_text("opensc-pkcs11").desired_width(f32::INFINITY));
+    label_over(ui, t, "Card module");
+    ui.add(crate::widgets::line_edit(module).hint_text("opensc-pkcs11").desired_width(f32::INFINITY));
+    ui.add(egui::Label::new(RichText::new(tl!("The one your card came with. OpenSC's works with most cards.")).color(t.faint).small()).wrap());
     ui.add_space(8.0);
-    ui.label(RichText::new(tl!("The card's PIN")).color(t.dim));
-    let r = ui.add(egui::TextEdit::singleline(pin).password(true).desired_width(f32::INFINITY));
+    label_over(ui, t, "Card PIN");
+    let r = widgets::password_field(ui, pin, "");
     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-    ui.add_space(8.0);
     let search = s.card_search();
-    ui.horizontal(|ui| {
-        let ready = !module.trim().is_empty() && !search.searching;
-        if ui.add_enabled(ready, egui::Button::new(tl!("Find certificates"))).clicked() || (enter && ready) {
-            acts.push(Action::Run("security.findKeys", json!({"module": module.trim(), "pin": pin})));
-        }
-        if cfg!(target_os = "macos") && ui.add_enabled(!search.searching, egui::Button::new(tl!("Look in the Keychain"))).clicked() {
+    // The system's own store: another place to look.
+    let elsewhere = if cfg!(target_os = "macos") {
+        Some(tl!("Look in the Keychain"))
+    } else if cfg!(windows) {
+        Some(tl!("Look in Windows"))
+    } else {
+        None
+    };
+    if let Some(label) = elsewhere {
+        ui.add_space(6.0);
+        if ui.add_enabled(!search.searching, egui::Button::new(label)).clicked() {
             acts.push(Action::Run("security.findKeys", json!({"keychain": true})));
         }
-        if cfg!(windows) && ui.add_enabled(!search.searching, egui::Button::new(tl!("Look in Windows"))).clicked() {
-            acts.push(Action::Run("security.findKeys", json!({"keychain": true})));
-        }
-    });
-    held_keys(ui, s, t, acts, account)
+    }
+    let chosen = held_keys(ui, s, t, acts, account, false);
+    let ready = !module.trim().is_empty() && !search.searching;
+    let (find, cancel) = buttons(ui, t, "Find certificates", ready);
+    if find || (enter && ready) {
+        acts.push(Action::Run("security.findKeys", json!({"module": module.trim(), "pin": pin})));
+    }
+    !chosen && !cancel
 }
 
-/// What the last look found, each with Use; and where the key stays.
-fn held_keys(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>, account: &str) -> bool {
+/// What the last look found, each with Use (whether one was chosen); and where the key stays.
+/// Nothing found is said as such, with what to do instead (the system's store: `system`), not as
+/// an error.
+fn held_keys(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>, account: &str, system: bool) -> bool {
     let search = s.card_search();
     if search.searching {
         ui.add_space(6.0);
         ui.label(RichText::new(tl!("Looking…")).color(t.faint).small());
     }
-    if let Some(e) = &search.error {
+    if search.error.as_deref() == Some(mailcraft_engine::NO_HELD_KEYS) {
+        ui.add_space(10.0);
+        let (none, next) = match (system, cfg!(windows)) {
+            (true, true) => (
+                tl!("No email certificates were found in Windows' Personal store."),
+                tl!(
+                    "Install the one your organisation or certificate authority gave you in Windows, or import its file under Security in File › Options."
+                ),
+            ),
+            (true, false) => (
+                tl!("No email certificates were found in the Keychain."),
+                tl!(
+                    "Add the one your organisation or certificate authority gave you to the Keychain, or import its file under Security in File › Options."
+                ),
+            ),
+            (false, _) => (
+                tl!("No certificate with its key was found on the card."),
+                tl!("Check the card is in its reader and the module is the one it came with."),
+            ),
+        };
+        ui.label(RichText::new(none).color(t.text));
+        ui.add(egui::Label::new(RichText::new(next).color(t.dim).small()).wrap());
+    } else if let Some(e) = &search.error {
         ui.add_space(6.0);
         ui.add(egui::Label::new(RichText::new(tl!(e)).color(t.danger).small()).wrap());
     }
@@ -288,14 +456,14 @@ fn held_keys(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>, accou
     for (i, k) in search.keys.iter().enumerate() {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            ui.vertical(|ui| {
+            crate::bidi::vertical(ui, |ui| {
                 ui.label(RichText::new(&k.label).color(t.text));
                 if let Some(info) = search.info(i) {
                     let who = info.emails.first().unwrap_or(&info.name);
                     ui.label(RichText::new(format!("{who} · {} · {}", info.issuer, info.key)).color(t.faint).small());
                 }
             });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
                 if ui.button(tl!("Use")).clicked() {
                     acts.push(Action::Run("security.useKey", json!({"account": account, "index": i})));
                     chosen = true;
@@ -310,5 +478,5 @@ fn held_keys(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>, accou
                 .wrap(),
         );
     }
-    !chosen && close_row(ui)
+    chosen
 }

@@ -114,7 +114,7 @@
 	Junk Email	Gereksiz E-posta
 	Language	Dil
 	Dates	Tarihler
-	In the message list, the reading pane and the header of a reply	İleti listesinde, okuma bölmesinde ve yanıt başlığında
+	In the message list, the reading pane, the header of a reply, and the event and task forms	İleti listesinde, okuma bölmesinde, yanıt başlığında ve etkinlik ile görev formlarında
 	Time	Saat
 	24-hour	24 saat
 	12-hour	12 saat
@@ -133,7 +133,6 @@
 	Mail from {sender}	Gönderen {sender} olan posta
 	MailCraft	MailCraft
 	MailCraft {version} · an ArtCraft app · MIT OR Apache-2.0	MailCraft {version} · bir ArtCraft uygulaması · MIT OR Apache-2.0
-	Mailing list: unsubscribe at {address}	Posta listesi: aboneliği bırakmak için {address}
 	Mar	Mar
 	Mark all as read	Tümünü okundu olarak işaretle
 	Mark as read	Okundu olarak işaretle
@@ -165,7 +164,6 @@
 	Copy {n} messages	{n} iletiyi kopyala
 	Move “{folder}” to	“{folder}” klasörünü şuraya taşı
 	Name	Ad
-	Names <addresses>, separated by ; or ,	Adlar <adresler>, ; veya , ile ayrılmış
 	New category	Yeni kategori
 	New category…	Yeni kategori…
 	New folder	Yeni klasör
@@ -191,7 +189,7 @@
 	Older	Daha eski
 	On / off	Açık / kapalı
 	Open	Aç
-	Open as a PDF to print	Yazdırmak için PDF olarak aç
+	Print, or open as a PDF to print from the viewer	Yazdır veya görüntüleyiciden yazdırmak için PDF olarak aç
 	Open in {app}	{app} ile aç
 	Open it in the Craft app for this kind of file	Bu tür dosyalar için olan Craft uygulamasında aç
 	Open with the system's app	Sistemin uygulamasıyla aç
@@ -209,6 +207,7 @@
 	Pictures from the web are hidden to protect your privacy.	Gizliliğinizi korumak için web'den gelen resimler gizlendi.
 	Picture…	Resim…
 	Pin	Sabitle
+	Pinned	Sabitlenenler
 	Plain text	Düz metin
 	Preview	Önizleme
 	Print	Yazdır
@@ -231,7 +230,7 @@
 	Results for “{query}”	“{query}” için sonuçlar
 	Right	Sağ
 	Rules	Kurallar
-	Rules run on new mail as it arrives in an Inbox, in this order.	Kurallar, bir Gelen Kutusuna gelen yeni postalarda bu sırayla çalışır.
+	Rules run in this order, on new mail as it arrives in an Inbox, and on mail you send as its copy reaches Sent.	Kurallar bu sırayla, bir Gelen Kutusu'na gelen yeni postalara ve gönderdiğiniz postaların kopyası Gönderilmiş Öğeler'e ulaştığında onlara uygulanır.
 	Rules…	Kurallar…
 	Run now	Şimdi çalıştır
 	Run on the folder on screen	Ekrandaki klasörde çalıştır
@@ -280,11 +279,13 @@
 	Sep	Eyl
 	Server settings	Sunucu ayarları
 	Servers: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})	Sunucular: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})
-	Settings found: {source}	Ayarlar bulundu: {source}
 	Show a desktop notification when new mail arrives	Yeni posta geldiğinde masaüstü bildirimi göster
 	Keep MailCraft running when its window is closed	Penceresi kapatıldığında MailCraft çalışmaya devam etsin
 	Start MailCraft in the notification area	MailCraft'ı bildirim alanında başlat
 	Start MailCraft minimized	MailCraft'ı simge durumunda başlat
+	Start MailCraft when you sign in	Oturum açıldığında MailCraft'ı başlat
+	It starts as you sign in to this computer and checks for mail. Its window comes up too, unless it's kept running when closed and started put away (below).	Bu bilgisayarda oturum açtığınızda başlar ve postaları denetler. Kapatıldıktan sonra çalışmaya devam edip gizli başlamadıkça (aşağıda) penceresi de açılır.
+	Starting MailCraft at sign-in couldn't be changed: {error}	MailCraft'ın oturum açılışında başlaması değiştirilemedi: {error}
 	It checks for mail and announces it with its window put away, as when it's closed. Started to open a link or a file, it opens the window.	Penceresi kapatıldığındaki gibi kaldırılmışken postayı denetler ve duyurur. Bir bağlantıyı veya dosyayı açmak için başlatıldığında pencereyi açar.
 	Show the unread mail on its icon	Okunmamış postayı simgesinde göster
 	How many unread messages the Inboxes have, in the corner of MailCraft's icon in the notification area	Gelen Kutularındaki okunmamış ileti sayısı, bildirim alanındaki MailCraft simgesinin köşesinde
@@ -310,18 +311,14 @@
 	Subject contains	Konu şunu içerir
 	Sun	Paz
 	Sunday	Pazar
-	Switch to dark mode	Koyu moda geç
-	Switch to light mode	Açık moda geç
 	System	Sistem
 	Text	Metin
 	Text or address	Metin veya adres
 	The PDF couldn't be opened: {error}	PDF açılamadı: {error}
-	The folder and everything in it will be moved to Deleted Items.	Klasör ve içindeki her şey Silinmiş Öğeler'e taşınacak.
 	The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.	Klasör, alt klasörleri ve içlerindeki tüm postalar kalıcı olarak silinecek. Bu işlem geri alınamaz.
 	The link couldn't be opened: {error}	Bağlantı açılamadı: {error}
 	The sign-in page couldn't be opened: {error}	Oturum açma sayfası açılamadı: {error}
 	Theme	Tema
-	Then	Sonra
 	These {n} messages will be deleted for good. This can't be undone.	Bu {n} ileti kalıcı olarak silinecek. Bu işlem geri alınamaz.
 	This folder	Bu klasör
 	This message couldn't be downloaded: {error}	Bu ileti indirilemedi: {error}
@@ -357,7 +354,6 @@
 	Wed	Çar
 	Wednesday	Çarşamba
 	Welcome to MailCraft	MailCraft'a hoş geldiniz
-	When mail	Posta şöyleyse
 	Without encryption your password travels in the clear. Use only for local test servers.	Şifreleme olmadan parolanız açık olarak iletilir. Yalnızca yerel test sunucuları için kullanın.
 	Work	İş
 	Write your message…	İletinizi yazın…
@@ -403,9 +399,12 @@
 	Checking with the server…	Sunucuyla denetleniyor…
 	Compact list	Sıkı liste
 	Single-line list	Tek satırlı liste
+	Show category names in the list	Listede kategori adlarını göster
+	Tint messages in their category's colour	İletileri kategorilerinin rengiyle renklendir
+	The first category's, when a message has several	Bir iletinin birden çok kategorisi varsa ilkinin rengi
+	Shade every other message	İletileri birer atlayarak gölgelendir
 	One line a message: the sender, the subject and the time	İleti başına tek satır: gönderen, konu ve saat
 	Don't send automatic replies	Otomatik yanıt gönderme
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	Açık oldukları sürece her gönderici günde bir yanıt alır. Posta sunucunuzda tutulurlar, bu yüzden bu bilgisayar kapalıyken de çalışırlar.
 	Empty	Boşalt
 	Empty Deleted Items…	Silinmiş Öğeler'i boşalt…
 	Empty Junk Email…	Gereksiz E-posta'yı boşalt…
@@ -431,7 +430,6 @@
 	On from {from}	{from} tarihinden itibaren açık
 	On from {from} until {until}	{from} – {until} arasında açık
 	On until {until}	{until} tarihine kadar açık
-	Only between these days	Yalnızca bu günler arasında
 	Pictures from the web load only when you ask. These senders' pictures always load:	Web'den gelen resimler yalnızca siz istediğinizde yüklenir. Bu göndericilerin resimleri her zaman yüklenir:
 	Privacy	Gizlilik
 	Reading	Okuma
@@ -444,7 +442,7 @@
 	Formatting, colours and pictures are left out. Show formatted, above a message, shows that one as it was sent.	Biçimlendirme, renkler ve resimler dışarıda bırakılır. Bir iletinin üstündeki Biçimli göster, o iletiyi gönderildiği gibi gösterir.
 	Show mail without its formatting	Postayı biçimlendirmesi olmadan göster
 	Show a line of each message in the list	Listede her iletiden bir satır göster
-	Sort new mail as it arrives: move it, flag it, categorize it.	Yeni postaları geldikçe düzenleyin: taşıyın, bayraklayın, kategori atayın.
+	Sort mail as it arrives, or as you send it: move it, flag it, categorize it.	Postaları gelince veya gönderince sıralayın: taşıyın, bayrak koyun, kategorilere ayırın.
 	Source code and issues	Kaynak kodu ve sorunlar
 	Subject (optional)	Konu (isteğe bağlı)
 	Tell people you're away: each sender gets one reply while they're on, even when this computer is off.	İnsanlara uzakta olduğunuzu bildirin: açık oldukları sürece her gönderici bir yanıt alır, bu bilgisayar kapalıyken bile.
@@ -571,20 +569,17 @@
 	Center (Ctrl+E)	Ortala (Ctrl+E)
 	Align right (Ctrl+R)	Sağa hizala (Ctrl+R)
 	Clear all formatting (Ctrl+Space)	Tüm biçimlendirmeyi temizle (Ctrl+Space)
-	Address Book	Adres Defteri
 	Ctrl+Shift+B	Ctrl+Shift+B
-	Attach File	Dosya Ekle
 	Ctrl+K	Ctrl+K
 	Pictures	Resimler
 	Address	Adres
 	Insert	Ekle
 	Remove link	Bağlantıyı kaldır
-	Select Names	Ad Seç
+	Select names	Ad Seç
 	Search	Ara
 	Name or address	Ad veya adres
 	All addresses	Tüm adresler
 	Contacts	Kişiler
-	Email Address	E-posta Adresi
 	No one found.	Kimse bulunamadı.
 	To ->	Kime ->
 	Cc ->	Cc ->
@@ -613,6 +608,7 @@
 	POP and SMTP	POP ve SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	Sunucular: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})
 	Fonts	Yazı tipleri
+	Spelling dictionaries	Yazım denetimi sözlükleri
 	Data files	Veri dosyaları
 	Open folder	Klasörü aç
 	Move…	Taşı…
@@ -634,7 +630,7 @@
 	Kept until deleted from Deleted Items	Silinmiş Öğeler'den silinene kadar tutulur
 	Kept for good	Hep tutulur
 	Arrange by: {field}	Sıralama: {field}
-	By {field} ⏷	Sıralama: {field} ⏷
+	By {field}	Sıralama: {field}
 	Reverse sort	Sıralamayı ters çevir
 	Show in groups	Gruplar hâlinde göster
 	Size	Boyut
@@ -671,8 +667,7 @@
 	Folder pane	Klasör bölmesi
 	Minimize the folder pane	Klasör bölmesini daralt
 	Show the folder pane	Klasör bölmesini göster
-	Save As	Farklı Kaydet
-	Save Attachments	Ekleri Kaydet
+	Save attachments	Ekleri Kaydet
 	Exit	Çıkış
 	High importance	Yüksek önem
 	Low importance	Düşük önem
@@ -685,17 +680,14 @@
 	Run it now on the mail already in the Inbox	Gelen Kutusundaki mevcut postalarda şimdi çalıştır
 	Run on the mail already in the Inbox	Gelen Kutusundaki mevcut postalarda çalıştır
 	More options	Diğer seçenekler
-	Save As…	Farklı Kaydet…
-	Save All Attachments…	Tüm Ekleri Kaydet…
+	Save all attachments…	Tüm Ekleri Kaydet…
 	This picture can't be shown.	Bu resim gösterilemiyor.
-	Close Search	Aramayı Kapat
+	Close search	Aramayı Kapat
 	Look in	Arama yeri
 	Account	Hesap
 	Account settings…	Hesap ayarları…
 	Delete all…	Tümünü sil…
 	Delete all	Tümünü sil
-	Delete everything in “{folder}”?	“{folder}” içindeki her şey silinsin mi?
-	Every message in it will be moved to Deleted Items.	İçindeki her ileti Silinmiş Öğeler'e taşınacak.
 	Find related	İlgilileri bul
 	Messages in this conversation	Bu konuşmadaki iletiler
 	Messages from sender	Göndericiden gelen iletiler
@@ -706,9 +698,10 @@
 	Messages	İletiler
 	Open file location	Dosya konumunu aç
 	Properties…	Özellikler…
-	{folder} Properties	{folder} Özellikleri
+	{folder} properties	{folder} Özellikleri
 	Size on this computer	Bu bilgisayardaki boyut
 	Quick print	Hızlı yazdır
+	Print preview	Baskı önizleme
 	Always move to Focused	Her zaman Odaklanmış'a taşı
 	Always move to Other	Her zaman Diğer'e taşı
 	Follow up	Takip et
@@ -716,12 +709,6 @@
 	Mark complete	Tamamlandı olarak işaretle
 	Clear flag	Bayrağı temizle
 	This week	Bu hafta
-	Follow up.	Takip edin.
-	Follow up. Due today.	Takip edin. Bugün bitiyor.
-	Follow up. Due {date}.	Takip edin. Son tarih: {date}.
-	Follow up. Overdue: it was due {date}.	Takip edin. Gecikti: son tarih {date} idi.
-	Completed.	Tamamlandı.
-	Completed on {date}.	Tamamlanma: {date}.
 	This message was sent with high importance.	Bu ileti yüksek önemle gönderildi.
 	This message was sent with low importance.	Bu ileti düşük önemle gönderildi.
 	Delay delivery	Teslimi geciktir
@@ -776,6 +763,7 @@
 	The sheet is empty.	Çalışma sayfası boş.
 	There's no preview for this file.	Bu dosya için önizleme yok.
 	{n} people	{n} kişi
+	1 person	1 kişi
 	Cards	Kartlar
 	Phone list	Telefon listesi
 	Full name	Tam ad
@@ -802,7 +790,7 @@
 	Existing data file (optional)	Mevcut veri dosyası (isteğe bağlı)
 	Mail from an old .pst or .mailcraft file comes in first	Önce eski bir .pst veya .mailcraft dosyasındaki postalar alınır
 	Open a data file	Bir veri dosyası aç
-	Bring in an Outlook data file (.pst) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Bir Outlook veri dosyası (.pst) veya MailCraft veri dosyası (.mailcraft) getirin. Klasörleriyle birlikte kendi posta kutusu olarak açılır ve bu bilgisayarda tutulur.
+	Bring in an Outlook data file (.pst, .ost) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Bir Outlook veri dosyası (.pst, .ost) veya MailCraft veri dosyası (.mailcraft) getirin. Klasörleriyle birlikte kendi posta kutusu olarak açılır ve bu bilgisayarda tutulur.
 	Move up	Yukarı taşı
 	Move down	Aşağı taşı
 	Updating…	Güncelleniyor…
@@ -826,7 +814,6 @@
 	A message opened in its own window (double-click) is always marked as read.	Kendi penceresinde açılan bir ileti (çift tıklama) her zaman okundu olarak işaretlenir.
 	Mark messages as read in the reading pane	Okuma bölmesindeki iletileri okundu olarak işaretle
 	When I choose another message	Başka bir ileti seçtiğimde
-	When it's shown, after	Gösterildiğinde, şu süre sonra
 	seconds	saniye
 	Arrange by	Sıralama
 	Last changed	Son değişiklik
@@ -843,8 +830,6 @@
 	Shown: click to hide it	Görünür: gizlemek için tıklayın
 	Side by side	Yan yana
 	Mail kept on this computer	Bu bilgisayarda tutulan posta
-	Of each folder, keep	Her klasörden şunu tut
-	Download in full for reading offline	Çevrimdışı okumak için tamamını indir
 	New mail always comes in. Older mail past these stays on the server; the rest of each message is downloaded when it's opened.	Yeni postalar her zaman gelir. Bunların ötesindeki eski postalar sunucuda kalır; her iletinin geri kalanı açıldığında indirilir.
 	the newest 1,000	en yeni 1.000 ileti
 	the newest 40	en yeni 40 ileti
@@ -939,7 +924,6 @@
 	Rules saved in {file}: {n}	{file} dosyasına kaydedilen kural: {n}
 	Save {n} Selected…	Seçili {n} Öğeyi Kaydet…
 	Run all	Tümünü çalıştır
-	Run every rule that's on, on the mail already in the Inbox	Açık olan her kuralı Gelen Kutusundaki mevcut postalarda çalıştır
 	Find a rule	Kural bul
 	No rule matches.	Eşleşen kural yok.
 	 and {n} more	 ve {n} tane daha
@@ -985,9 +969,6 @@ month	May	Mayıs
 	Sign in with	Oturum açma yöntemi
 	NTLM (Secure Password Authentication)	NTLM (Güvenli Parola Kimlik Doğrulaması)
 	No sign-in	Oturum açmadan
-	Its user name	Kullanıcı adı
-	Its password	Parolası
-	Password (unchanged when empty)	Parola (boşsa değişmez)
 	There's no folder to put the attachment in for another app	Eki başka bir uygulama için koyacak klasör yok
 	Check for updates	Güncellemeleri denetle
 	Checking…	Denetleniyor…
@@ -1033,12 +1014,12 @@ month	May	Mayıs
 	1 week	1 hafta
 	{n} weeks	{n} hafta
 	0 minutes before start	Başlangıçtan 0 dakika önce
-	1 Reminder	1 Anımsatıcı
-	{n} Reminders	{n} Anımsatıcı
+	1 reminder	1 Anımsatıcı
+	{n} reminders	{n} Anımsatıcı
 	Click Snooze to be reminded again in:	Şu süre sonra yeniden anımsatılmak için Ertele'ye tıklayın:
 	Dismiss	Kapat
-	Dismiss All	Tümünü Kapat
-	Open Item	Öğeyi Aç
+	Dismiss all	Tümünü Kapat
+	Open item	Öğeyi Aç
 	Overdue	Gecikmiş
 	Now	Şimdi
 	In {n} minutes	{n} dakika içinde
@@ -1109,10 +1090,10 @@ month	May	Mayıs
 	Also being written:	Ayrıca yazılmakta olanlar:
 	Play animations	Animasyonları oynat
 	Hovers, selections and panes ease into place; off, everything changes at once	Üzerine gelmeler, seçimler ve bölmeler yumuşakça yerine oturur; kapalıyken her şey bir anda değişir
-	Current Folder	Geçerli Klasör
+	Current folder	Geçerli Klasör
 	Subfolders	Alt klasörler
-	Current Mailbox	Geçerli Posta Kutusu
-	All Mailboxes	Tüm Posta Kutuları
+	Current mailbox	Geçerli Posta Kutusu
+	All mailboxes	Tüm Posta Kutuları
 	Recent searches	Son aramalar
 	Clear recent searches	Son aramaları temizle
 	Advanced search	Gelişmiş arama
@@ -1229,9 +1210,7 @@ month	May	Mayıs
 	Import the .p12 or .pfx file your certificate came in, or use one on a smart card.	Sertifikanızın geldiği .p12 veya .pfx dosyasını içe aktarın ya da bir akıllı karttakini kullanın.
 	Look in the Keychain	Anahtar Zinciri'ne bak
 	Looking…	Aranıyor…
-	The card's PIN	Kartın PIN'i
 	The key stays on the card; its PIN is kept in the system's keychain.	Anahtar kartta kalır; PIN'i sistemin anahtarlığında tutulur.
-	The module your card came with (OpenSC's reads most cards):	Kartınızla gelen modül (OpenSC'ninki çoğu kartı okur):
 	Use	Kullan
 	no certificate with its key was found	anahtarıyla birlikte sertifika bulunamadı
 	the PIN is wrong, or the card is locked	PIN yanlış veya kart kilitli
@@ -1255,7 +1234,6 @@ month	May	Mayıs
 	Use one from Windows…	Windows'tan birini kullan…
 	Use one from the Keychain…	Anahtar Zinciri'nden birini kullan…
 	the certificate is in another computer's certificate store	sertifika başka bir bilgisayarın sertifika deposunda
-	Or use one this computer has	Ya da bu bilgisayardakini kullanın
 	On a smart card, or kept by the system: the key stays where it is.	Akıllı kartta veya sistemde tutulan: anahtar olduğu yerde kalır.
 	Windows can't agree a key with this EC key (its provider may keep it for signing only)	Windows bu EC anahtarıyla anahtar uzlaşması yapamıyor (sağlayıcısı onu yalnızca imzalama için tutuyor olabilir)
 	the card has few PIN tries left, so MailCraft won't try it: give its PIN again (File › Info › Security › Use a smart card…)	kartın az PIN deneme hakkı kaldı, bu yüzden MailCraft denemeyecek: PIN'i yeniden girin (Dosya › Bilgi › Güvenlik › Akıllı kart kullan…)
@@ -1279,6 +1257,8 @@ month	May	Mayıs
 	MailCraft {version} is ready	MailCraft {version} hazır
 	MailCraft {version} is ready. Restart now to install it, or it installs when you close MailCraft.	MailCraft {version} hazır. Yüklemek için şimdi yeniden başlatın; yoksa MailCraft'ı kapattığınızda yüklenir.
 	Restart MailCraft to install it now, or it installs when you close MailCraft.	Şimdi yüklemek için MailCraft'ı yeniden başlatın; yoksa MailCraft'ı kapattığınızda yüklenir.
+	MailCraft is updated to {version}.	MailCraft {version} sürümüne güncellendi.
+	MailCraft {version} didn't install. It's offered again.	MailCraft {version} yüklenmedi. Yeniden önerilecek.
 	Restart now	Şimdi yeniden başlat
 	The update is downloaded and checked. It installs now, as MailCraft closes, which takes a moment; open MailCraft again when it's done.	Güncelleme indirildi ve denetlendi. MailCraft kapanırken şimdi yüklenir, bu biraz sürer; bittiğinde MailCraft'ı yeniden açın.
 	Update and close	Güncelle ve kapat
@@ -1302,7 +1282,6 @@ month	May	Mayıs
 	Looked for when the account syncs	Hesap eşitlenirken aranır
 	MailCraft looks for your calendars and contacts on your mail provider's server. If it can't find them, give the addresses from your provider's help pages; leave one empty to keep looking for it.	MailCraft, takvimlerinizi ve kişilerinizi posta sağlayıcınızın sunucusunda arar. Bulamazsa, sağlayıcınızın yardım sayfalarındaki adresleri girin; aramaya devam etmesi için birini boş bırakın.
 	No calendars were found at the address given: check it, and its sign-in	Verilen adreste takvim bulunamadı: adresi ve oturum açma bilgilerini denetleyin
-	Password (kept: type to change it)	Parola (kayıtlı: değiştirmek için yazın)
 	Some providers want an app password for calendars: make one in your account's settings there.	Bazı sağlayıcılar takvimler için bir uygulama parolası ister: oradaki hesap ayarlarınızdan bir tane oluşturun.
 	The calendar server has its own user name and password	Takvim sunucusunun kendi kullanıcı adı ve parolası var
 	Your provider's calendar server wasn't found: give its address	Sağlayıcınızın takvim sunucusu bulunamadı: adresini girin
@@ -1323,8 +1302,7 @@ month	May	Mayıs
 	Appearance	Görünüm
 	Expand	Genişlet
 	Collapse	Daralt
-	Sent To	Gönderilen Kişi
-	Has Attachments	Eki Var
+	Sent to	Gönderilen Kişi
 	To:	Kime:
 	Cc:	Cc:
 	Accent colour	Vurgu rengi
@@ -1337,7 +1315,6 @@ month	May	Mayıs
 	Only if your organisation's server refuses MailCraft: the name of a mail program it lets in.	Yalnızca kuruluşunuzun sunucusu MailCraft'ı reddederse: izin verdiği bir posta programının adı.
 	Only letters, digits, spaces and punctuation, up to 256 characters.	Yalnızca harfler, rakamlar, boşluklar ve noktalama işaretleri; en fazla 256 karakter.
 	Orange	Turuncu
-	Plain top bar	Düz üst çubuk
 	Minimize	Simge durumuna küçült
 	Maximize	Ekranı kapla
 	Restore	Önceki boyuta getir
@@ -1353,6 +1330,9 @@ month	May	Mayıs
 	The top bar in the panes' colours instead of the accent colour	Üst çubuk, vurgu rengi yerine bölmelerin renklerinde
 	Type a name to search your organisation's directory.	Kuruluşunuzun dizininde aramak için bir ad yazın.
 	User-Agent (optional)	User-Agent (isteğe bağlı)
+	Root folder path (optional)	Kök klasör yolu (isteğe bağlı)
+	Left empty: found by itself	Boş bırakılırsa: kendiliğinden bulunur
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Yalnızca klasörleriniz Gelen Kutusu'nun içinde görünüyorsa: sunucunuzun onları tuttuğu klasör, örneğin INBOX.
 	Violet	Mor
 	Allow searching the directory…	Dizinde aramaya izin ver…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft tarayıcınızda sorar; postanızın oturum açma ayarı olduğu gibi kalır
@@ -1409,8 +1389,6 @@ month	May	Mayıs
 	Default signatures for {email}	{email} için varsayılan imzalar
 	New signature	Yeni imza
 	No signatures yet	Henüz imza yok
-	New messages:	Yeni iletiler:
-	Replies/forwards:	Yanıtlar/iletmeler:
 	Another signature has that name.	Başka bir imza bu ada sahip.
 	Add to the list	Listeye ekle
 	All categories…	Tüm kategoriler…
@@ -1459,7 +1437,6 @@ month	May	Mayıs
 	Online meetings	Çevrimiçi toplantılar
 	Join:	Katıl:
 	Access code:	Erişim kodu:
-	Access code	Erişim kodu
 	Remove online meeting	Çevrimiçi toplantıyı kaldır
 	Add online meeting	Çevrimiçi toplantı ekle
 	Adds {room}: its link as the place, and how to join in the notes	{room} ekler: bağlantısını yer olarak, nasıl katılınacağını notlara
@@ -1713,14 +1690,12 @@ month	May	Mayıs
 	They come with their mail, or from a key file they gave you.	Postalarıyla birlikte gelirler ya da size verdikleri bir anahtar dosyasından alınırlar.
 	Import someone's key…	Birinin anahtarını içe aktar…
 	Import OpenPGP key	OpenPGP anahtarını içe aktar
-	The passphrase {file} is locked with (none, if it has none):	{file} dosyasını koruyan parola (yoksa boş bırakın):
 	Its secret part is kept in the system's keychain, not in MailCraft's files; the passphrase isn't kept.	Gizli bölümü MailCraft'ın dosyalarında değil, sistemin anahtarlığında tutulur; parola saklanmaz.
 	this account has no OpenPGP key to decrypt it with (File › Info › Security)	bu hesabın şifreyi çözecek OpenPGP anahtarı yok (Dosya › Bilgi › Güvenlik)
 	it can't be decrypted with your OpenPGP key	OpenPGP anahtarınızla şifresi çözülemiyor
 	your OpenPGP keys are used by the MailCraft desktop app, not in the browser	OpenPGP anahtarlarınızı tarayıcı değil, MailCraft masaüstü uygulaması kullanır
 	Not sent yet: this is a draft.	Henüz gönderilmedi: bu bir taslak.
 	Show web pictures unless a message looks suspicious	İleti şüpheli görünmedikçe web resimlerini göster
-	Pictures load as a message opens, when your mail server confirmed who sent it and it isn't in Junk. The server each picture is on can see your IP address and when you opened it. Tracking pictures stay blocked	Posta sunucunuz göndereni doğruladıysa ve ileti Gereksiz klasöründe değilse resimler ileti açılırken yüklenir. Her resmin sunucusu IP adresinizi ve iletiyi ne zaman açtığınızı görebilir. İzleme resimleri engelli kalır
 	This message looks suspicious or its sender couldn't be confirmed, so its pictures stay hidden.	Bu ileti şüpheli görünüyor veya göndereni doğrulanamadı, bu yüzden resimleri gizli kalıyor.
 	These senders' pictures always load, even when a message looks suspicious:	Bu gönderenlerin resimleri, ileti şüpheli görünse bile her zaman yüklenir:
 	Open a mail file	Bir posta dosyası aç
@@ -1772,8 +1747,6 @@ nth	fourth	dördüncü
 nth	last	son
 count	occurrences	kez
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	Web'deki resimleri burada gösterilmez. Burada değiştirmeden HTML koduna dönerseniz korunurlar.
-	Messages on a light background	İletiler açık arka planda
-	In the dark theme, messages keep the light page and colours they were written in	Koyu temada iletiler, yazıldıkları açık sayfayı ve renkleri korur
 	Show messages on a light background	İletileri açık arka planda göster
 	Show messages on the dark background	İletileri koyu arka planda göster
 	Copy picture	Resmi kopyala
@@ -1823,3 +1796,682 @@ count	occurrences	kez
 	Stop sending and receiving	Göndermeyi ve almayı durdur
 	Sending	Gönderme
 	Receiving	Alma
+	On the server: {account}	Sunucuda: {account}
+	The server runs these on new mail, even while MailCraft is closed.	Sunucu bunları, MailCraft kapalıyken bile yeni postalara uygular.
+	Reading the rules on the server…	Sunucudaki kurallar okunuyor…
+	New rule on the server…	Sunucuda yeni kural…
+	Made in another program: it can be turned on or off, moved or deleted here	Başka bir programda oluşturuldu: burada açılıp kapatılabilir, taşınabilir ya da silinebilir
+	The server can't run this rule as it is	Sunucu bu kuralı bu hâliyle çalıştıramıyor
+	Undo send	Göndermeyi geri al
+	A message you send waits this long in the Outbox, with Undo, before it goes.	Gönderdiğiniz ileti, gitmeden önce bu süre boyunca Giden Kutusu'nda Geri al ile bekler.
+	Sending · {n} s	Gönderiliyor · {n} sn
+	Sending {count} messages · {n} s	{count} ileti gönderiliyor · {n} sn
+	Undo	Geri al
+	free/busy	boş/meşgul
+	Asking for its free/busy time…	Boş/meşgul zamanları isteniyor…
+	Shared for its free/busy time alone	Yalnızca boş/meşgul zamanları paylaşılıyor
+	Its free/busy time couldn't be had: {error}	Boş/meşgul zamanları alınamadı: {error}
+	Schedule	Zamanlama
+	All together	Hepsi birlikte
+	Tick a calendar to show it here	Burada görmek için bir takvimi işaretleyin
+	Nothing on this day	Bu günde bir şey yok
+	Group name	Grup adı
+	Design team	Tasarım ekibi
+	New calendar group	Yeni takvim grubu
+	Add ->	Ekle ->
+	Shown: click to hide them	Gösteriliyor: gizlemek için tıklayın
+	Hidden: click to show them	Gizli: göstermek için tıklayın
+	Delete calendar group	Takvim grubunu sil
+	New calendar group…	Yeni takvim grubu…
+	Pick from the address book…	Adres defterinden seç…
+	Google doesn't let mail apps sign in with your Google password while 2-Step Verification is on. Make an app password at https://myaccount.google.com/apppasswords and enter it here instead.	2 Adımlı Doğrulama açıkken Google, e-posta uygulamalarının Google şifrenizle oturum açmasına izin vermez. https://myaccount.google.com/apppasswords adresinde bir uygulama şifresi oluşturun ve onun yerine buraya girin.
+	With 2-Step Verification on, Google takes an app password here, not your Google password.	2 Adımlı Doğrulama açıkken Google burada Google şifrenizi değil, bir uygulama şifresini kabul eder.
+	Make an app password	Uygulama şifresi oluştur
+	Custom…	Özel…
+	Start in	Şurada başlat
+	What opens when MailCraft starts	MailCraft başladığında açılan yer
+	The first account's Inbox	İlk hesabın Gelen Kutusu
+	The folder open last	En son açılan klasör
+	Add reminder…	Anımsatıcı ekle…
+	No suggestions	Öneri yok
+	Ignore all	Tümünü yoksay
+	Add to dictionary	Sözlüğe ekle
+	Check spelling as you type	Yazarken yazımı denetle
+	Misspelled words are underlined in red. Right-click one for suggestions.	Yanlış yazılan sözcüklerin altı kırmızıyla çizilir. Öneriler için birine sağ tıklayın.
+	There's no spelling dictionary for {language} on this computer.	Bu bilgisayarda {language} için yazım sözlüğü yok.
+	Bold on	Kalın açık
+	Bold off	Kalın kapalı
+	Italic on	İtalik açık
+	Italic off	İtalik kapalı
+	Underline on	Altı çizili açık
+	Underline off	Altı çizili kapalı
+	{name}: on	{name}: açık
+	{name}: off	{name}: kapalı
+	Font	Yazı tipi
+	Default font	Varsayılan yazı tipi
+	Font for new messages	Yeni iletilerin yazı tipi
+	New messages, replies and forwards are written in it. Text you set a font on keeps its own.	Yeni iletiler, yanıtlar ve iletmeler bu yazı tipiyle yazılır. Yazı tipi belirlediğiniz metin kendi yazı tipini korur.
+	Font size for new messages	Yeni iletilerin yazı tipi boyutu
+	New messages, replies and forwards are written in it. Text you set a size on keeps its own.	Yeni iletiler, yanıtlar ve iletmeler bu boyutta yazılır. Boyut belirlediğiniz metin kendi boyutunu korur.
+	Clean up old items	Eski öğeleri temizle
+	Clean up old items…	Eski öğeleri temizle…
+	Move old mail to an archive file on this computer, out of the mailbox.	Eski postaları posta kutusundan bu bilgisayardaki bir arşiv dosyasına taşı.
+	Old mail goes into an Outlook data file on this computer, into folders of the same names, and is then deleted from the mailbox, which gets its space back. The file shows in the folder list, where its mail can be read, searched and moved back.	Eski postalar bu bilgisayardaki bir Outlook veri dosyasına, aynı adlı klasörlere taşınır ve ardından posta kutusundan silinir; böylece posta kutusunda yer açılır. Dosya klasör listesinde görünür; postaları orada okunabilir, aranabilir ve geri taşınabilir.
+	Archive this folder and the folders in it	Bu klasörü ve içindeki klasörleri arşivle
+	Archive mail received before	Şu tarihten önce alınan postaları arşivle
+	Archive file	Arşiv dosyası
+	That's not a date.	Bu bir tarih değil.
+	Archive mail older than	Şundan eski postaları arşivle:
+	Move old mail to this file	Eski postaları bu dosyaya taşı
+	Delete old mail for good	Eski postaları kalıcı olarak sil
+	AutoArchive	Otomatik Arşivleme
+	Every so many days, each folder's old mail is archived to a data file on this computer, or deleted, by the folder's own settings (in its Properties) or these.	Birkaç günde bir, her klasörün eski postaları klasörün kendi ayarlarına (Özellikler'de) ya da bu ayarlara göre bu bilgisayardaki bir veri dosyasına arşivlenir veya silinir.
+	Run AutoArchive every	Otomatik Arşivlemeyi şu aralıkla çalıştır:
+	Ask before AutoArchive runs	Otomatik Arşivleme çalışmadan önce sor
+	Show the archive file in the folder list	Arşiv dosyasını klasör listesinde göster
+	For folders without settings of their own	Kendi ayarları olmayan klasörler için
+	Apply these settings to all folders now	Bu ayarları şimdi tüm klasörlere uygula
+	Folders with settings of their own follow these instead	Kendi ayarları olan klasörler de bunun yerine bu ayarları izler
+	Archive now	Şimdi arşivle
+	Off: old mail stays where it is until you clean it up.	Kapalı: eski postalar siz temizleyene kadar yerinde kalır.
+	Every {days} days, old mail is archived by each folder's settings.	Her {days} günde bir, eski postalar her klasörün ayarlarına göre arşivlenir.
+	AutoArchive settings…	Otomatik Arşivleme ayarları…
+	Don't archive this folder	Bu klasörü arşivleme
+	Archive it by the default settings	Varsayılan ayarlarla arşivle
+	Archive it by these settings	Bu ayarlarla arşivle
+	weeks	hafta
+	months	ay
+	Folder density	Klasör yoğunluğu
+	How tightly the folder pane's folders sit	Klasör bölmesinde klasörlerin ne kadar sık durduğu
+	Spacious	Geniş
+	Medium	Orta
+	Sort folders A to Z	Klasörleri A'dan Z'ye sırala
+	Work days	Çalışma günleri
+	The work week shows these days	Çalışma haftası bu günleri gösterir
+	Work hours	Çalışma saatleri
+	The calendar shades the hours outside them	Takvim bunların dışındaki saatleri gölgeler
+	Start time	Başlangıç saati
+	End time	Bitiş saati
+	Meeting length	Toplantı süresi
+	How long a time free for everyone is looked for	Herkesin boş olduğu ne kadar uzun bir zaman aranacağı
+	Previous free time	Önceki boş zaman
+	Next free time	Sonraki boş zaman
+	The time before when everyone shown is free, within work hours	Gösterilen herkesin çalışma saatleri içinde boş olduğu önceki zaman
+	The next time when everyone shown is free, within work hours	Gösterilen herkesin çalışma saatleri içinde boş olduğu sonraki zaman
+	Free for everyone	Herkes boş
+	Free for everyone: click to make a meeting with them	Herkes boş: onlarla toplantı oluşturmak için tıklayın
+	No time when everyone is free in the next six weeks	Önümüzdeki altı haftada herkesin boş olduğu bir zaman yok
+	No time when everyone is free as far as their free/busy times reach: Next looks further once they come	Uygunluk bilgilerinin ulaştığı yere kadar herkesin boş olduğu bir zaman yok: bilgiler gelince Sonraki daha ileriye bakar
+	No earlier time when everyone is free	Herkesin boş olduğu daha erken bir zaman yok
+	No earlier time when everyone is free as far as their free/busy times reach: Previous looks further once they come	Uygunluk bilgilerinin ulaştığı yere kadar herkesin boş olduğu daha erken bir zaman yok: bilgiler gelince Önceki daha geriye bakar
+	Their free/busy times haven't come yet: try again in a moment	Uygunluk bilgileri henüz gelmedi: biraz sonra yeniden deneyin
+	Some people's free/busy times can't be had: they count as free	Bazı kişilerin uygunluk bilgileri alınamıyor: boş sayılırlar
+	Collapse this group	Bu grubu daralt
+	Expand this group	Bu grubu genişlet
+	Collapse all groups	Tüm grupları daralt
+	Expand all groups	Tüm grupları genişlet
+	Show this group's mail	Bu grubun postalarını göster
+	Hide this group's mail	Bu grubun postalarını gizle
+	{heading} ({count}), folded	{heading} ({count}), daraltılmış
+	Clashes with {event} on your calendar	Takviminizdeki {event} ile çakışıyor
+	Clashes with {n} events on your calendar	Takviminizdeki {n} etkinlikle çakışıyor
+	In {n} min	{n} dk içinde
+	Line between the appointments and the tasks	Randevular ile görevler arasındaki çizgi
+	Mark all in {folder} as read	{folder} içindeki her şeyi okundu olarak işaretle
+	Mark all shown as read	Gösterilen her şeyi okundu olarak işaretle
+	More ways to mark mail read	Postayı okundu olarak işaretlemenin diğer yolları
+	Nothing else on your calendar then	O saatte takviminizde başka bir şey yok
+	Right after {event} on your calendar	Takviminizdeki {event} etkinliğinin hemen ardından
+	Right before {event} on your calendar	Takviminizdeki {event} etkinliğinden hemen önce
+	{h} h	{h} sa
+	Notify of mail in Other too	Diğer'deki postalar için de bildir
+	Off, only mail that goes to Focused is announced	Kapalıyken yalnızca Odaklanmış'a giden postalar bildirilir
+	Copy link	Bağlantıyı kopyala
+	Add people…	Kişi ekle…
+	Add people to the group	Gruba kişi ekle
+	Department	Departman
+	Only work hours	Yalnızca çalışma saatleri
+	Add reminder	Anımsatıcı ekle
+	Remove reminder	Anımsatıcıyı kaldır
+	Recorded in your calendar.	Takviminize kaydedildi.
+	Record guests' answers to your meetings as they arrive	Toplantılarınıza konukların yanıtlarını geldiklerinde kaydet
+	One from someone not on the guest list, or to an earlier version, waits for Record the answer	Konuk listesinde olmayan birinden ya da önceki bir sürüme gelen yanıt «Yanıtı kaydet»i bekler
+	Check names	Adları Denetle
+	Ctrl+K in To, Cc or Bcc	Kime, Bilgi veya Gizli alanında Ctrl+K
+	No one found for {names}	{names} için kimse bulunamadı
+	Still looking up {names} in the directory	{names} dizinde hâlâ aranıyor
+	More than one person could be “{typed}”. Pick the one you meant:	“{typed}” birden fazla kişi olabilir. Kastettiğiniz kişiyi seçin:
+	Applies to	Uygulandığı
+	Mail that arrives	Gelen postalar
+	Mail you send	Gönderdiğiniz postalar
+	Run it now on the mail already in Sent	Şimdi Gönderilmiş Öğeler'deki postalara uygula
+	If mail you send {condition}: {action}	Gönderdiğiniz posta {condition}: {action}
+	Run every rule that's on, on the mail already in the Inbox (and in Sent, for mail you send)	Açık olan her kuralı Gelen Kutusu'ndaki postalara (gönderdiğiniz postalar için Gönderilmiş Öğeler'dekilere) uygular
+	Accept proposal	Öneriyi kabul et
+	Decline proposal	Öneriyi reddet
+	Propose new time	Yeni zaman öner
+	Send proposal	Öneriyi gönder
+	Start	Başlangıç
+	End	Bitiş
+	The organizer declined your proposed time: the meeting stays as it was.	Düzenleyici önerdiğiniz zamanı reddetti: toplantı olduğu gibi kalıyor.
+	Your answer	Yanıtınız
+	{name} proposes a new time: {when}	{name} yeni bir zaman öneriyor: {when}
+	Forward meeting	Toplantıyı ilet
+	Forward meeting…	Toplantıyı ilet…
+	Invitations in the Inbox	Gelen Kutusu'ndaki davetler
+	Invitations in the Inbox…	Gelen Kutusu'ndaki davetler…
+	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Yanıtınızı bekleyen ve takviminizde henüz olmayan toplantılar. İşaretledikleriniz yanıtsız eklenir.
+	None: every invitation in the Inbox is in your calendar or answered.	Yok: Gelen Kutusu'ndaki her davet takviminizde ya da yanıtlanmış.
+	Put in calendar	Takvime ekle
+	Still reading {n} messages…	Hâlâ {n} ileti okunuyor…
+	Sort by	Sıralama ölçütü
+	First name	Ad
+	Last name	Soyadı
+	Open a repeating event	Yinelenen etkinliği aç
+	Open this occurrence	Bu yinelemeyi aç
+	Open the series	Seriyi aç
+	Changes apply to this occurrence alone.	Değişiklikler yalnızca bu yinelemeye uygulanır.
+	Your other filters on the server (“{name}”) run first, and are left as they are.	Sunucudaki diğer filtreleriniz (“{name}”) önce çalışır ve olduğu gibi kalır.
+	Found: {url}	Bulundu: {url}
+	Task list	Görev listesi
+	Task lists	Görev listeleri
+	All task lists	Tüm görev listeleri
+	This task is in a task list that can't be changed here.	Bu görev, burada değiştirilemeyen bir görev listesinde.
+	Occurrences of this task were changed on their own elsewhere: change it there.	Bu görevin bazı yinelemeleri başka bir yerde ayrı ayrı değiştirildi: orada değiştirin.
+	Everything with them…	Bu kişiyle ilgili her şey…
+	Everything with sender…	Gönderenle ilgili her şey…
+	Everything with them	Bu kişiyle ilgili her şey
+	Search within everything with them	Bu kişiyle ilgili her şeyde ara
+	Mail ({n})	Posta ({n})
+	Files ({n})	Ekler ({n})
+	Meetings ({n})	Toplantılar ({n})
+	Links ({n})	Bağlantılar ({n})
+	People ({n})	Kişiler ({n})
+	Nothing here.	Burada bir şey yok.
+	Nothing here matches the search.	Burada aramayla eşleşen bir şey yok.
+	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Ekler ve bağlantılar bu bilgisayardaki postadan gelir: bu iletilerin {n} tanesi indirilmedi.
+	Only the newest of the mail with them is shown.	Bu kişiyle yalnızca en yeni posta gösteriliyor.
+	In their signature	İmzasında
+	Add to their contact…	Kişi kaydına ekle…
+	Open the newest	En yenisini aç
+	Open (they sent it)	Aç (bu kişi gönderdi)
+	They organise it	Bu kişi düzenliyor
+	They're invited	Bu kişi davetli
+	{n} messages	{n} ileti
+	One message	Bir ileti
+	Overview	Genel bakış
+	Show all	Tümünü göster
+	Find someone by name or address	Ad veya adrese göre birini bul
+	Delegate	Yetki devret
+	Delegate meeting	Toplantıyı devret
+	Delegate…	Yetki devret…
+	Delegated	Devredildi
+	Invite…	Davet et…
+	Name <address>	Ad <adres>
+	Pick guests from the address book	Konukları adres defterinden seç
+	Someone else goes in your place: they get the invitation to answer, and the organizer is told.	Sizin yerinize başka biri gider: yanıtlaması için daveti alır ve düzenleyiciye bildirilir.
+	The whole series	Tüm seri
+	This occurrence	Bu yineleme
+	Who goes instead of you	Sizin yerinize kim gidecek
+	Who is “{name}”?	“{name}” kim?
+	You asked {name} to go in your place.	{name} kişisinden yerinize gitmesini istediniz.
+	{name} asked you to go in their place.	{name} sizden kendi yerine gitmenizi istedi.
+	{name} asked {delegate} to go in their place.	{name}, {delegate} kişisinden kendi yerine gitmesini istedi.
+	{name} (delegated to {delegate})	{name} ({delegate} kişisine devretti)
+	AI agents	Yapay zekâ aracıları
+	Add MailCraft's MCP server to it: the command mailcraft-cli with the argument mcp	MailCraft'ın MCP sunucusunu ekleyin: mailcraft-cli komutu ve mcp bağımsız değişkeni
+	Agents run this command from now on without asking	Aracılar bu komutu artık sormadan çalıştırır
+	Allow	İzin ver
+	Always allow	Her zaman izin ver
+	An AI agent asks	Bir yapay zekâ aracısı soruyor
+	An AI agent wants to: {command}	Bir yapay zekâ aracısı şunu istiyor: {command}
+	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through MailCraft's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	Bu bilgisayardaki bir yapay zekâ yardımcısı (Claude Desktop, Claude Code…) MailCraft'ın MCP sunucusu üzerinden postanızı, takviminizi, görevlerinizi ve kişilerinizi okur ve çalıştırmak istediği her komuttan önce burada sorar. Kapalıyken hiçbir şeye ulaşamaz.
+	Commands agents run without asking first	Aracıların önce sormadan çalıştırdığı komutlar
+	Connect an assistant	Bir yardımcı bağla
+	Deny	Reddet
+	Forget	Unut
+	Let AI agents use MailCraft	Yapay zekâ aracılarının MailCraft'ı kullanmasına izin ver
+	Nothing yet	Henüz bir şey yok
+	Run without asking	Sormadan çalıştır
+	What AI agents did	Yapay zekâ aracılarının yaptıkları
+	{n} more waiting	{n} tane daha bekliyor
+	Looked, changed nothing	Baktı, hiçbir şey değiştirmedi
+	Ran	Çalıştırıldı
+	You didn't allow it	İzin vermediniz
+	Didn't run: {why}	Çalıştırılmadı: {why}
+	Let AI agents ask to run commands	Yapay zekâ ajanlarının komut çalıştırmayı istemesine izin ver
+	Sending, moving, answering an invitation… each asked about here first, unless you always allow it. Off, agents only read.	Gönderme, taşıma, bir daveti yanıtlama… her biri önce burada sorulur, her zaman izin vermediyseniz. Kapalıyken ajanlar yalnızca okur.
+	Always allow every command	Her komuta her zaman izin ver
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Yine de önce sorulur: başkalarına gönderme, hesaplar ve güvenlik, web, dosya kaydetme ve kalıcı silme.
+	Accounts AI agents read	Yapay zekâ ajanlarının okuduğu hesaplar
+	One turned off is left out of all they read, and they can't take pictures of the window	Kapatılan hesap okudukları her şeyin dışında kalır ve pencerenin resmini alamazlar
+	… and {n} more characters	… ve {n} karakter daha
+	A copy installed from MailCraft's releases looks for a newer one and installs it as it closes	MailCraft sürümlerinden kurulan kopya daha yenisini arar ve kapanırken kurar
+	A notice under every message sent	Gönderilen her iletinin altında bir not
+	Accounts of {domains} only	Yalnızca {domains} hesapları
+	Encrypted connections only	Yalnızca şifreli bağlantılar
+	Locked	Kilitli
+	No certificate trusted by hand	Elle güvenilen sertifika yok
+	Not taken	Alınmadı
+	Office	Ofis
+	Questions	Sorular için
+	Read from	Okunduğu yer
+	Releases only	Yalnızca sürümler
+	Set by your organisation	Kuruluşunuz tarafından ayarlandı
+	Set up for {organisation}	{organisation} için ayarlandı
+	Update MailCraft by itself	MailCraft kendini güncellesin
+	Your details for its signature	İmzası için bilgileriniz
+	Your organisation	Kuruluşunuz
+	Your organisation doesn't allow trusting a certificate by hand.	Kuruluşunuz bir sertifikaya elle güvenmeye izin vermiyor.
+	Your organisation set up MailCraft on this computer. What it locked, you can't change.	Bu bilgisayardaki MailCraft'ı kuruluşunuz ayarladı. Kilitlediklerini değiştiremezsiniz.
+	Text size	Metin boyutu
+	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Penceredeki her şey, daha büyük ya da daha küçük. Ctrl ile + veya − de değiştirir, Ctrl+0 geri alır.
+	Text size: {percent}%	Metin boyutu: %{percent}
+	{percent}%	%{percent}
+	A table, as it will be sent. Backspace after it takes it out.	Gönderileceği haliyle bir tablo. Hemen ardından Geri tuşu onu kaldırır.
+	Attach messages	İletileri ekle
+	Attach 1 message	1 iletiyi ekle
+	Attach {n} messages	{n} iletiyi ekle
+	Move to To	Kime alanına taşı
+	Move to Cc	Cc alanına taşı
+	Move to Bcc	Bcc alanına taşı
+	Copy addresses	Adresleri kopyala
+	Mailing list:	Posta listesi:
+	Unsubscribe	Abonelikten çık
+	Show the message in its folder	İletiyi klasöründe göster
+	Buttons on a message in the list	Listedeki iletinin düğmeleri
+	Shown when the pointer is over a message, up to {n}.	İşaretçi bir iletinin üzerindeyken görünür, en fazla {n}.
+	Mark read or unread	Okundu veya okunmadı olarak işaretle
+	Choose a date…	Tarih seç…
+	Pick a time in the future.	Gelecekte bir zaman seçin.
+	In 1 minute	1 dakika içinde
+	In 1 day	1 gün içinde
+	Proposal accepted: the meeting is at {when} now.	Öneri kabul edildi: toplantı artık {when}.
+	Invitation: {summary}	Davet: {summary}
+	Updated: {summary}	Güncellendi: {summary}
+	Cancelled: {summary}	İptal edildi: {summary}
+	Cancelled: {summary} ({when})	İptal edildi: {summary} ({when})
+	{summary} has been cancelled.	{summary} iptal edildi.
+	{summary} on {when} has been cancelled.	{summary} ({when}) iptal edildi.
+	When: {when}	Ne zaman: {when}
+	Where: {place}	Nerede: {place}
+	Fwd: {summary}	İlt: {summary}
+	{who} forwarded you this meeting, organized by {organizer}.	{who} bu toplantıyı size iletti. Düzenleyen: {organizer}.
+	{who} asked you to go to this meeting in their place. It's organized by {organizer}.	{who} bu toplantıya kendi yerine sizin gitmenizi istiyor. Düzenleyen: {organizer}.
+	Accepted: {summary}	Kabul edildi: {summary}
+	Tentative: {summary}	Belki: {summary}
+	Declined: {summary}	Reddedildi: {summary}
+	Delegated: {summary}	Devredildi: {summary}
+	{who} accepted the invitation to {summary}.	{who}, {summary} davetini kabul etti.
+	{who} tentatively accepted the invitation to {summary}.	{who}, {summary} davetini belki olarak yanıtladı.
+	{who} declined the invitation to {summary}.	{who}, {summary} davetini reddetti.
+	{who} asked {delegate} to go to {summary} in their place.	{who}, {summary} toplantısına kendi yerine {delegate} kişisinin gitmesini istedi.
+	New time proposed: {summary}	Yeni saat önerildi: {summary}
+	{who} proposes a new time for {summary}: {when}.	{who}, {summary} için yeni bir saat öneriyor: {when}.
+	New time declined: {summary}	Yeni saat reddedildi: {summary}
+	The proposed new time for {summary} was declined. The meeting stays as it was.	{summary} için önerilen yeni saat reddedildi. Toplantı olduğu gibi kalıyor.
+	Cancel meeting	Toplantıyı iptal et
+	Cancel this occurrence	Bu yinelemeyi iptal et
+	Send cancellation	İptal bildirimi gönder
+	Delete without sending	Göndermeden sil
+	Message to your guests	Katılımcılara mesaj
+	Your guests are sent a cancellation. Add a message to them, if you like.	Katılımcılara bir iptal bildirimi gönderilir. İsterseniz onlara bir mesaj ekleyin.
+	MailCraft's automatic replies and rules on the server aren't running: another program made its own filters (“{name}”) the ones that run.	MailCraft'ın sunucudaki otomatik yanıtları ve kuralları çalışmıyor: başka bir program kendi filtrelerini (“{name}”) çalışan filtreler yaptı.
+	Off: another program's filters (“{name}”) run in place of MailCraft's	Kapalı: MailCraft'ınkilerin yerine başka bir programın filtreleri (“{name}”) çalışıyor
+	On, sent by your other filters on the server (“{name}”)	Açık, sunucudaki diğer filtreleriniz (“{name}”) tarafından gönderiliyor
+	Run my rules again	Kurallarımı yeniden çalıştır
+	These are the replies your other filters on the server (“{name}”) send: change them in the program that made them. MailCraft's can be on only while those are off: the server sends one reply.	Bunlar sunucudaki diğer filtrelerinizin (“{name}”) gönderdiği yanıtlar: onları oluşturan programda değiştirin. MailCraft'ınkiler yalnızca bunlar kapalıyken açık olabilir: sunucu tek bir yanıt gönderir.
+	These rules aren't running: another program made its own filters the ones that run. Run them again here, with that program's.	Bu kurallar çalışmıyor: başka bir program kendi filtrelerini çalışan filtreler yaptı. Onları burada, o programınkilerle birlikte yeniden çalıştırın.
+	Account: {email}	Hesap: {email}
+	Details	Ayrıntılar
+	Event: “{name}”, {when}	Etkinlik: “{name}”, {when}
+	Message: “{subject}”, from {from}	İleti: “{subject}”, gönderen: {from}
+	Task: “{name}”	Görev: “{name}”
+	This occurrence: {when}	Bu yineleme: {when}
+	To: {who}	Kime: {who}
+	Asking their server…	Sunucularına soruluyor…
+	Click a time to move the meeting there	Toplantıyı oraya taşımak için bir saate tıklayın
+	Hide Scheduling Assistant	Zamanlama Yardımcısını gizle
+	Scheduling Assistant	Zamanlama Yardımcısı
+	The next time you and your guests are all free	Sizin ve katılımcılarınızın hepsinin boş olduğu bir sonraki zaman
+	Their times can't be had: {why}	Zamanlarına ulaşılamıyor: {why}
+	You	Siz
+	{free} of {all} free	{all} kişiden {free} kişi boş
+	Pictures from the web weren't loaded.	Web'den gelen resimler yüklenmedi.
+	(The rest of the message didn't fit in this document.)	(İletinin geri kalanı bu belgeye sığmadı.)
+	Attach files	Dosya ekle
+	Save as	Farklı kaydet
+	Save attachments to	Ekleri şuraya kaydet
+	Trust a certificate file	Bir sertifika dosyasına güven
+	Import categories	Kategorileri içe aktar
+	Open mail file	Posta dosyası aç
+	Insert pictures	Resim ekle
+	All files	Tüm dosyalar
+	Certificate with its key	Anahtarıyla sertifika
+	Certificate	Sertifika
+	Mail files	Posta dosyaları
+	MailCraft categories	MailCraft kategorileri
+	MailCraft data files	MailCraft veri dosyaları
+	MailCraft rules	MailCraft kuralları
+	OpenPGP key	OpenPGP anahtarı
+	Outlook data files	Outlook veri dosyaları
+	PDF document	PDF belgesi
+	Contact card	Kişi kartı
+	Web page	Web sayfası
+	{ext} file	{ext} dosyası
+	Mailing list (List-Id) contains	Posta listesi (List-Id) şunu içerir
+	is from the list “{text}”	“{text}” listesinden
+	Create event	Etkinlik oluştur
+	Create task	Görev oluştur
+	New task list	Yeni görev listesi
+	Task list name	Görev listesinin adı
+	New task list…	Yeni görev listesi…
+	Reminders over other apps' windows	Anımsatıcılar diğer uygulamaların pencerelerinin üstünde
+	The Reminders window comes up over the app you're working in, without taking the keyboard from it.	Anımsatıcılar penceresi, klavyeyi ondan almadan, çalıştığınız uygulamanın üstünde açılır.
+	Above a message: its tracking pictures, links that report clicks, and text it hides from you	İletinin üstünde: izleme resimleri, tıklamaları bildiren bağlantılar ve sizden gizlediği metin
+	Ask	Sor
+	Notes about tracking and hidden text	İzleme ve gizli metin notları
+	Show web pictures	Web resimlerini göster
+	This message is in Junk Email or its sender is blocked, so its pictures stay hidden.	Bu ileti Gereksiz E-posta klasöründe ya da göndericisi engellenmiş, bu yüzden resimleri gizli kalır.
+	Unless suspicious	Şüpheli değilse
+	Unless suspicious: when your mail server confirmed who sent a message. Always: every message but those in Junk and from blocked senders. The server each picture is on can see your IP address and when you opened it; tracking pictures stay blocked	Şüpheli değilse: posta sunucunuz iletiyi kimin gönderdiğini doğruladığında. Her zaman: Gereksiz E-posta'dakiler ve engellenen göndericilerden gelenler dışında her ileti. Her resmin bulunduğu sunucu IP adresinizi ve iletiyi ne zaman açtığınızı görebilir; izleme resimleri engelli kalır
+	For mail to	Şu hesabın postası
+	Every account	Tüm hesaplar
+	Mark as read in the reading pane	Okuma bölmesinde okundu olarak işaretle
+	Turned off for a folder it's in	İçinde bulunduğu bir klasör için kapalı
+	Not in {folders}: a folder's right-click menu turns it off and on.	Şunlarda değil: {folders}. Bir klasörün sağ tık menüsü bunu kapatıp açar.
+	“{name}” deleted.	“{name}” silindi.
+	Writing	Yazma
+	Privacy and safety	Gizlilik ve güvenlik
+	Find a setting	Ayar bul
+	No setting matches that.	Eşleşen ayar yok.
+	Search mail	Postada ara
+	Old mail is being archived already: wait until that's done.	Eski postalar zaten arşivleniyor: bitmesini bekleyin.
+	no access	erişim yok
+	already open	zaten açık
+	1 message moved to Deleted Items	1 ileti Silinmiş Öğeler klasörüne taşındı
+	{n} messages moved to Deleted Items	{n} ileti Silinmiş Öğeler klasörüne taşındı
+	“{folder}” moved to Deleted Items	"{folder}" Silinmiş Öğeler klasörüne taşındı
+	Found the server settings for {domain}.	{domain} için sunucu ayarları bulundu.
+	Outgoing server's user name	Giden sunucunun kullanıcı adı
+	Outgoing server's password	Giden sunucunun parolası
+	Saved: type to replace it	Kaydedildi: değiştirmek için yazın
+	Show the password	Parolayı göster
+	Hide the password	Parolayı gizle
+	Purple	Mor
+	Keyword on the server: {keyword}	Sunucudaki anahtar sözcük: {keyword}
+	A rule files, flags or answers mail as it arrives. New rule… makes one.	Bir kural postayı geldiğinde dosyalar, bayraklar veya yanıtlar. "Yeni kural…" bir kural oluşturur.
+	Use this address	Bu adresi kullan
+	Not now	Şimdi değil
+	AutoArchive is due: archive old mail now, as it's set to?	Otomatik arşivleme zamanı geldi: eski postalar ayarlandığı gibi şimdi arşivlensin mi?
+	Passphrase	Parola ifadesi
+	Leave it empty if {file} has none.	{file} dosyasında yoksa boş bırakın.
+	Card module	Kart modülü
+	Card PIN	Kart PIN'i
+	The one your card came with. OpenSC's works with most cards.	Kartınızla birlikte gelen modül. OpenSC'ninki çoğu kartla çalışır.
+	No email certificates were found in Windows' Personal store.	Windows'un Kişisel deposunda e-posta sertifikası bulunamadı.
+	No email certificates were found in the Keychain.	Anahtar Zinciri'nde e-posta sertifikası bulunamadı.
+	Install the one your organisation or certificate authority gave you in Windows, or import its file under Security in File › Options.	Kuruluşunuzun veya sertifika yetkilinizin verdiğini Windows'a yükleyin ya da dosyasını Dosya › Seçenekler'deki Güvenlik bölümünden içe aktarın.
+	Add the one your organisation or certificate authority gave you to the Keychain, or import its file under Security in File › Options.	Kuruluşunuzun veya sertifika yetkilinizin verdiğini Anahtar Zinciri'ne ekleyin ya da dosyasını Dosya › Seçenekler'deki Güvenlik bölümünden içe aktarın.
+	No certificate with its key was found on the card.	Kartta anahtarıyla birlikte bir sertifika bulunamadı.
+	Check the card is in its reader and the module is the one it came with.	Kartın okuyucuda olduğunu ve modülün kartla gelen modül olduğunu denetleyin.
+	Choose the file old mail goes to, or to delete it.	Eski postaların gideceği dosyayı seçin ya da silinmelerini seçin.
+	Find someone	Birini bul
+	New messages	Yeni iletiler
+	Replies and forwards	Yanıtlar ve iletmeler
+	More formatting	Diğer biçimlendirme
+	Follow up · Due today	Takip edin · Bugün bitiyor
+	Follow up · Due {date}	Takip edin · Son tarih: {date}
+	Follow up · Overdue: it was due {date}	Takip edin · Gecikti: son tarih {date} idi
+	Completed on {date}	Tamamlanma: {date}
+	Add recipients	Alıcı ekleyin
+	Add guests	Konuk ekleyin
+	Close the To-Do Bar	Yapılacaklar Çubuğu'nu kapat
+	Take it off	Kaldır
+	Name and work	Ad ve iş
+	More	Diğer
+	Add email	E-posta ekle
+	Add phone	Telefon ekle
+	Marked as read	Okundu olarak işaretleme
+	As soon as it's shown	Gösterilir gösterilmez
+	{n} seconds after it's shown	Gösterildikten {n} saniye sonra
+	Messages kept from each folder	Her klasörden saklanan iletiler
+	Messages downloaded in full to read offline	Çevrimdışı okumak için tamamen indirilen iletiler
+	Keep messages light in the dark theme	Koyu temada iletileri açık tut
+	Top bar in the panes' colours	Bölmelerin renklerinde üst çubuk
+	Use a certificate on this computer	Bu bilgisayardaki bir sertifikayı kullan
+	How MailCraft works	MailCraft nasıl çalışır
+	No rules yet: make one in Rules, on the Home tab.	Henüz kural yok: Giriş sekmesindeki Kurallar'dan bir kural oluşturun.
+	Open data file…	Veri dosyası aç…
+	Open message file…	İleti dosyası aç…
+	Open on GitHub	GitHub'da aç
+	Outlook or MailCraft data file	Outlook veya MailCraft veri dosyası
+	Saved message (.eml or .msg)	Kaydedilmiş ileti (.eml veya .msg)
+	Signing and encrypting mail: S/MIME certificates and OpenPGP keys	Postaları imzalama ve şifreleme: S/MIME sertifikaları ve OpenPGP anahtarları
+	Updates	Güncellemeler
+	Access code (optional)	Erişim kodu (isteğe bağlı)
+	Add a meeting room	Toplantı odası ekle
+	Add a room	Oda ekle
+	Add room…	Oda ekle…
+	That isn't a meeting link: paste the room's https:// address.	Bu bir toplantı bağlantısı değil: odanın https:// adresini yapıştırın.
+	That isn't a server's name, such as jitsi.example.org.	Bu bir sunucu adı değil (ör. jitsi.example.org).
+	Type an address (name@example.com) or a domain (@example.com).	Bir adres (ad@example.com) veya etki alanı (@example.com) yazın.
+	Activity	Etkinlik
+	Mail isn't sent or received until you go online	Çevrimiçi olana kadar posta gönderilmez ve alınmaz
+	Go online	Çevrimiçi ol
+	Couldn't connect	Bağlanılamadı
+	It installs when you close MailCraft, or now as it restarts	MailCraft'ı kapattığınızda ya da şimdi yeniden başlatırken yüklenir
+	Exporting {account} to {file}	{account}, {file} dosyasına dışa aktarılıyor
+	Deleting old mail	Eski postalar siliniyor
+	Archiving old mail to {file}	Eski postalar {file} dosyasına arşivleniyor
+	Making your mail searchable	Postalarınız aranabilir hale getiriliyor
+	{n} messages so far	Şu ana kadar {n} ileti
+	Needs you	İlginiz gerekiyor
+	Recent	Son
+	Nothing's going on in the background	Arka planda devam eden bir işlem yok
+	Compose messages in HTML	İletileri HTML olarak oluştur
+	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	İletiler biçimlendirme olmasa da HTML olarak gönderilir; böylece posta sunucunuzun eklediği imza biçimini korur.
+	Put a line above signatures	İmzaların üstüne çizgi koy
+	Signatures start with the “-- ” line that tells mail programs where one begins.	İmzalar, e-posta programlarına imzanın nerede başladığını gösteren “-- ” satırıyla başlar.
+	Play a sound	Ses çal
+	The system's new mail sound, which its sound settings can change	Sistemin yeni posta sesi; ses ayarlarından değiştirilebilir
+	It says inside that it's from {claimed}, but no signature confirms that.	İçinde {claimed} tarafından gönderildiği yazıyor, ancak bunu doğrulayan bir imza yok.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	Posta sunucusunun onu aldığı adresten gelmiş gibi gösterilir. İstediklerine karşı dikkatli olun.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Outlook'ta kapatılan ya da yalnızca onun bilgisayarında çalışan kurallar, Outlook'un kendi kural kopyasındadır ve burada listelenmez.
+	Change the rules on the server?	Sunucudaki kurallar değiştirilsin mi?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook bu kuralların kendi kopyasını tutar. Onları burada değiştirmek bu kopyayı ve onunla birlikte Outlook'un kapalı tuttuğu ya da yalnızca kendi bilgisayarında çalıştırdığı kuralları kaldırır. Bu geri alınamaz.
+	Change the rules	Kuralları değiştir
+	Expand group	Grubu genişlet
+	Group of {n} people	{n} kişilik grup
+	Don't answer	Yanıt verme
+	Colour	Renk
+	Next 7 days	Sonraki 7 gün
+	No category	Kategori yok
+	{done} of {total} subtasks done	{total} alt görevden {done} tanesi tamamlandı
+	Open the message	İletiyi aç
+	Flag it in Sent Items to follow up: a reply to it marks it complete	Takip için Gönderilmiş Öğeler'de bayrakla: buna gelen bir yanıt onu tamamlandı olarak işaretler
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Takip için gönderilen postalar okunamadı: bunlara gelen bir yanıt onları tamamlandı olarak işaretlemeyecek
+	Rooms…	Odalar…
+	The meeting rooms and equipment your server lists	Sunucunuzun sunduğu toplantı odaları ve ekipmanlar
+	Finding rooms…	Odalar aranıyor…
+	Rooms can't be listed: {why}	Odalar listelenemiyor: {why}
+	Your server lists no rooms	Sunucunuz hiç oda sunmuyor
+	{name} (equipment)	{name} (ekipman)
+	It's formatted on your server: changing its words here saves it as plain text.	Sunucunuzda biçimlendirilmiş: metnini burada değiştirirseniz düz metin olarak kaydedilir.
+	Only between these times	Yalnızca bu zamanlar arasında
+	the replies stop before they start	yanıtlar başlamadan bitiyor
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Her gönderici her ileti için değil, bir kez yanıt alır. Posta sunucunuzda tutulurlar, bu yüzden bu bilgisayar kapalıyken de çalışırlar.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	E-posta listeleri, toplu postalar ve otomatik gönderilen postalar yanıt almaz.
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	Sunucudaki diğer filtreleriniz (“{name}”) de otomatik yanıt gönderiyor. Sunucu tek seferde bir yanıt gönderir: ikisi de açıkken hiçbirini göndermeyebilir ve kurallarınızın hiçbirini çalıştırmayabilir. Birini kapatın.
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	Açık ve sunucudaki diğer filtreleriniz (“{name}”) de gönderiyor: birini kapatın
+	Automatic replies are on	Otomatik yanıtlar açık
+	Turn off	Kapat
+	{account}: until {when}	{account}: {when} tarihine kadar
+	Ended {when}	{when} tarihinde bitti
+	DD/MM/YYYY	GG/AA/YYYY
+	MM/DD/YYYY	AA/GG/YYYY
+	DD.MM.YYYY	GG.AA.YYYY
+	YYYY.MM.DD	YYYY.AA.GG
+	From:	Kimden:
+	Sent:	Gönderildi:
+	Subject:	Konu:
+	{n}% complete	%{n} tamamlandı
+	Sent to the printer	Yazıcıya gönderildi
+	It couldn't be printed: {error}	Yazdırılamadı: {error}
+	As shown	Göründüğü gibi
+	As a list	Liste olarak
+	Importance	Önem
+	Received	Alındı
+	Reset column widths	Sütun genişliklerini sıfırla
+	{column}, sorted ascending	{column}, artan sırada
+	{column}, sorted descending	{column}, azalan sırada
+	Saved {time}	Kaydedildi {time}
+	Save drafts as you write	Yazarken taslakları kaydet
+	A message being written is saved in Drafts this often while it changes	Yazılmakta olan ileti, değiştiği sürece bu sıklıkta Taslaklar'a kaydedilir
+	My templates	Şablonlarım
+	No templates yet	Henüz şablon yok
+	New template…	Yeni şablon…
+	New template from the selection…	Seçimden yeni şablon…
+	Edit templates…	Şablonları düzenle…
+	New template	Yeni şablon
+	Template	Şablon
+	Title	Başlık
+	Another template has that title.	Başka bir şablonun başlığı bu.
+	Write the template's text, or paste it…	Şablonun metnini yazın veya yapıştırın…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Bir iletideki gibi biçimlendirilir: kalın yazı, renkler, listeler ve bağlantılar korunur, resimler korunmaz
+	Condition	Koşul
+	Action	Eylem
+	Remember on this computer	Bu bilgisayarda hatırla
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	Bu bilgisayarın sistem anahtarlığında tutulur, MailCraft klasöründe değil: başka bir bilgisayarda yeniden sorulur.
+	Nickname	Takma ad
+	Profession	Meslek
+	IM address	Sohbet adresi
+	Anniversary	Yıl dönümü
+	Middle name	İkinci ad
+	Prefix	Ön ek
+	Suffix	Son ek
+	Add name details	Ad ayrıntıları ekle
+	Add web page	Web sayfası ekle
+	Add IM address	Sohbet adresi ekle
+	Web and IM	Web ve sohbet
+	{key}, waiting for the next key	{key}, sonraki tuş bekleniyor
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	{file} içindeki klavye kısayollarınız okunamadı, bu yüzden MailCraft'ın kendi kısayolları kullanılıyor: {error}
+	Some keys in {file} were left out: {keys}	{file} içindeki bazı tuşlar atlandı: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space
+	Services	Servisler
+	Hide MailCraft	MailCraft’ı gizle
+	Hide others	Diğerlerini gizle
+	Quit MailCraft	MailCraft’tan çık
+	Redo	Yinele
+	Move left	Sola taşı
+	Move right	Sağa taşı
+	Reset column order	Sütun sırasını sıfırla
+	Checkboxes	Onay kutuları
+	Select this message	Bu iletiyi seç
+	Select none	Hiçbirini seçme
+	New data file	Yeni veri dosyası
+	New data file…	Yeni veri dosyası…
+	MailCraft data file	MailCraft veri dosyası
+	MailCraft data file (.mailcraft)	MailCraft veri dosyası (.mailcraft)
+	Make a data file	Veri dosyası oluştur
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Bu bilgisayarda boş bir veri dosyası: sunucusu olmayan ayrı bir posta kutusu. İçine taşıdığınız veya kopyaladığınız postalar sunucuda değil, burada saklanır.
+	Add picture…	Resim ekle…
+	Change picture…	Resmi değiştir…
+	Remove picture	Resmi kaldır
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} bir kişinin resmi olamaz: MailCraft'ın okuyabildiği bir resim değil
+	{name} – Event	{name} – Etkinlik
+	{name} – Task	{name} – Görev
+	{name} – Contact	{name} – Kişi
+	{email} needs its password	{email} için parola gerekiyor
+	{email} needs you to sign in again	{email}: yeniden oturum açın
+	Previous message	Önceki ileti
+	Next message	Sonraki ileti
+	Guests	Konuklar
+	Organizer	Düzenleyen
+	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Güncelleme indirilemedi: {error}
+	Calendar views	Takvim görünümleri
+	People views	Kişi görünümleri
+	Customize toolbar	Araç çubuğunu özelleştir
+	Customize toolbar…	Araç çubuğunu özelleştir…
+	Its own buttons, in their own order	Kendi düğmeleri, kendi sıralarında
+	More buttons	Diğer düğmeler
+	No buttons on this toolbar. Add one from those below.	Bu araç çubuğunda düğme yok. Aşağıdakilerden birini ekleyin.
+	On the toolbar	Araç çubuğunda
+	Reset toolbar	Araç çubuğunu sıfırla
+	The buttons each module's Home tab shows, and their order	Her modülün Giriş sekmesinde gösterilen düğmeler ve sıraları
+	The buttons on the Home tab, in their order. Changes show at once.	Giriş sekmesindeki düğmeler, sıralarıyla. Değişiklikler hemen görünür.
+	The toolbar has its own buttons again.	Araç çubuğu yeniden kendi düğmelerine döndü.
+	Toolbar	Araç çubuğu
+	“{name}” taken off the toolbar.	“{name}” araç çubuğundan kaldırıldı.
+	{address} couldn't be opened: {error}	{address} açılamadı: {error}
+	none of its folders could be opened: ask for Full Access to it	klasörlerinden hiçbiri açılamadı: tam erişim isteyin
+	you don't have access to it: ask for Full Access to it	erişiminiz yok: tam erişim isteyin
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft bu posta kutusunu reddediyor: erişiminiz olan posta kutularının okunmasını onaylamak için yeniden oturum açın veya tam erişim isteyin
+	Use your mail service's server?	Posta hizmetinizin sunucusu kullanılsın mı?
+	Trust a certificate made out to other names?	Başka adlar için verilmiş bir sertifikaya güvenilsin mi?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	{host} sunucusunun gösterdiği sertifika {host} için değil, {names} için verilmiş. Bir posta hizmeti alan adınızın postasını kendi adlarını taşıyan sunucularda çalıştırabilir, ancak sizinle sunucu arasındaki biri de böyle bir sertifika gösterebilir.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	Posta hizmetiniz bunun için {servers} adresini veriyor ve sertifika bu ad için verilmiş. MailCraft bunun yerine onu her zamanki gibi denetleyerek kullanabilir: hiçbir şeye güvenmeniz gerekmez.
+	Use your mail service's server	Posta hizmetinin sunucusunu kullan
+	Looking for your mail service's own servers…	Posta hizmetinizin kendi sunucuları aranıyor…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Yalnızca posta hizmetiniz sunucularının bu adları taşıdığını onaylarsa ya da verdiği adı sunucu ayarlarına yazmak işe yaramazsa güvenin.
+	Checking the settings…	Ayarlar denetleniyor…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	Bir sunucu beklendiği gibi yanıt vermedi. Ayarları denetleyin ya da yine de devam edin: MailCraft bağlanmayı denemeyi sürdürür.
+	Add anyway	Yine de ekle
+	Save anyway	Yine de kaydet
+	Mail can't be sent	Posta gönderilemiyor
+	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft bu hesaptan SMTP üzerinden gönderilecek postayı kabul etmiyor: kuruluşu bunu kapattı
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph postayı SMTP olmadan gönderir ve hesabın takvimini ve kişilerini de getirir. Hesap onun üzerinden yeniden başlar: postası sunucudan indirilir ve Giden Kutusu'nda bekleyenler onun üzerinden gönderilir.
+	Save as Search Folder…	Arama Klasörü olarak kaydet…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	Koyu temada okuduğunuz ve yazdığınız iletiler kendi renkleriyle açık bir sayfada kalır
+	Edit subject	Konuyu düzenle
+	Remind me of attachments I mention	Bahsettiğim ekleri hatırlat
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	“Ekte bulabilirsiniz” gibi bir ekten söz eden ileti, hiçbir şey eklenmemişse gönderilmeden önce sorar.
+	The message says “{word}”, but nothing is attached.	İletide “{word}” yazıyor, ancak hiçbir şey eklenmemiş.
+	“{name}” is still open: save or close it first.	“{name}” hâlâ açık: önce kaydedin ya da kapatın.
+	Finish or close the dialog open in the main window first.	Önce ana pencerede açık olan iletişim kutusunu tamamlayın veya kapatın.
+	Finish or close the dialog open in the window of the message you're writing first.	Önce yazmakta olduğunuz iletinin penceresinde açık olan iletişim kutusunu tamamlayın veya kapatın.
+	It was deleted since you opened it. Copy what you need, then close it.	Siz açtıktan sonra silindi. Gerekenleri kopyalayın, sonra kapatın.
+	It was changed since you opened it. Save again to keep what's here instead.	Siz açtıktan sonra değiştirildi. Buradakini korumak için yeniden kaydedin.
+	Forward to	İlet
+	Add to the subject	Konuya ekle
+	Each message is forwarded to them, then the rest is done.	Her ileti onlara iletilir, ardından geri kalanı yapılır.
+	Expand/collapse defaults	Genişletme/daraltma varsayılanları
+	As last left	Son bırakıldığı gibi
+	All expanded	Tümü genişletilmiş
+	All collapsed	Tümü daraltılmış
+	Show fewer	Daha az göster
+	Send files from Word, Excel and other programs with MailCraft	Word, Excel ve diğer programlardaki dosyaları MailCraft ile gönder
+	Sending a file by email from them opens a new message here, with the file attached	Bu programlardan e-postayla dosya göndermek, burada dosyanın eklendiği yeni bir ileti açar
+	Sending from other programs couldn't be changed: {error}	Diğer programlardan gönderme değiştirilemedi: {error}
+	Keyboard shortcuts	Klavye kısayolları
+	Every key and what it does	Her tuş ve ne yaptığı
+	Yours, from {file}	Sizinkiler ({file})
+	MailCraft's	MailCraft'ın kısayolları
+	Flag / Unflag	Bayrakla / Bayrağı kaldır
+	First message	İlk ileti
+	Last message	Son ileti
+	A page down	Bir sayfa aşağı
+	A page up	Bir sayfa yukarı
+	Select the next message too	Sonraki iletiyi de seç
+	Select the previous message too	Önceki iletiyi de seç
+	Select to the first message	İlk iletiye kadar seç
+	Select to the last message	Son iletiye kadar seç
+	Select a page down	Bir sayfa aşağıya kadar seç
+	Select a page up	Bir sayfa yukarıya kadar seç
+	Larger text	Daha büyük metin
+	Smaller text	Daha küçük metin
+	Text at its own size	Metin kendi boyutunda
+	“{name}” removed from Favorites	"{name}" Sık Kullanılanlardan kaldırıldı
+	The calendar of {email} isn't synced	{email} takvimi eşitlenmiyor
+	Show it here…	Burada göster…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Google, uygulama şifresiyle e-posta uygulamalarının yalnızca e-postaları okumasına izin verir, takvimi değil. Gizli adresi takvimi burada salt okunur olarak gösterir: web'de Google Takvim ayarlarında takviminizi, ardından “Takvimi entegre et” bölümünü seçin ve iCal biçimindeki gizli adresi kopyalayın. Bu adrese sahip olan herkes takvimi okuyabilir.
+	Open Google Calendar's settings	Google Takvim ayarlarını aç
+	Meeting request	Toplantı daveti
+	Meeting cancelled	Toplantı iptal edildi
+	Meeting response	Toplantı yanıtı

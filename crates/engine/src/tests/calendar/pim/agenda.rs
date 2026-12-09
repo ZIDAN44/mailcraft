@@ -13,7 +13,7 @@ fn measure_agenda_frame() {
     use mailcraft_model::ical::{Attendee, CalEvent};
     use mailcraft_model::pim::{LOCAL, StoredEvent};
     let mut s = sample_session("measure-agenda");
-    let guest = |email: &str| Attendee { email: email.into(), name: "Guest".into(), partstat: "ACCEPTED".into(), rsvp: true };
+    let guest = |email: &str| Attendee { email: email.into(), name: "Guest".into(), partstat: "ACCEPTED".into(), rsvp: true, ..Default::default() };
     let p = s.pim_mut("sample");
     for i in 0..20000_i64 {
         let start = NOW - 5 * 365 * 86_400 + i * 3 * 3600 * 2;
@@ -118,4 +118,76 @@ fn measure_outlook_events_frame() {
         assert_eq!(s.agenda(from, from + 42 * day).len(), n);
     }
     println!("MEASURE outlook events per frame ({n} items): {:.3} ms", t.elapsed().as_secs_f64() * 1000.0 / 50.0);
+}
+
+/// Issue #337: calendars were drawn in colours given in turn, whatever their server said, and
+/// none could be chosen. A calendar is drawn in its server's colour, its events too; one chosen
+/// here (`calendar.color`, its menu's Colour) is drawn over it, through the server's next sync
+/// and a restart, until Automatic gives it its own again.
+#[test]
+fn a_calendar_has_its_servers_colour_or_the_one_chosen_here() {
+    use crate::CalColor;
+    use mailcraft_model::ical::CalEvent;
+    use mailcraft_model::pim::{CalendarInfo, DavSync, StoredEvent};
+    let store = temp("calendar-colour");
+    let mut s = Session::open(Some(store.clone()), mailcraft_model::dates::Clock::new(NOW, 0));
+    let id = s.run("account.add", &json!({"email": "zoe@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let cal = "https://dav.example.org/cal/work/".to_string();
+    let synced = |server_color: Option<[u8; 3]>| DavSync {
+        caldav_home: Some("https://dav.example.org/cal/".into()),
+        calendars: Some(vec![CalendarInfo { id: cal.clone(), name: "Work".into(), color: 2, server_color, ..Default::default() }]),
+        events: vec![StoredEvent {
+            calendar: cal.clone(),
+            href: format!("{cal}a.ics"),
+            event: CalEvent { uid: "a".into(), summary: "Review".into(), start: NOW + 3600, end: NOW + 7200, ..Default::default() },
+            ..Default::default()
+        }],
+        synced_calendars: vec![cal.clone()],
+        checked: NOW,
+        ..Default::default()
+    };
+    let colour = |s: &Session| {
+        let shown = s.shown_calendars().into_iter().find(|c| c.1 == cal).map(|c| c.3);
+        let events: Vec<CalColor> = s.agenda(NOW, NOW + 86_400).into_iter().filter(|i| i.calendar == cal).map(|i| i.color).collect();
+        assert!(events.iter().all(|e| Some(*e) == shown), "its events in its colour: {events:?} {shown:?}");
+        shown
+    };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(synced(Some([0xFF, 0x29, 0x68]))) });
+    assert_eq!(colour(&s), Some(CalColor::Rgb([0xFF, 0x29, 0x68])), "the server's own");
+
+    let r = s.run("calendar.color", &json!({"account": id, "calendar": "Work", "color": 3})).unwrap();
+    assert_eq!((r["calendar"].as_str(), r["color"].as_u64()), (Some(cal.as_str()), Some(3)));
+    assert_eq!(colour(&s), Some(CalColor::Palette(3)), "the one chosen, over the server's");
+    // Changed on the server meanwhile: still the one chosen here.
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(synced(Some([0, 0x82, 0xC9]))) });
+    assert_eq!(colour(&s), Some(CalColor::Palette(3)));
+    let s2 = Session::open(Some(store.clone()), mailcraft_model::dates::Clock::new(NOW, 0));
+    assert_eq!(colour(&s2), Some(CalColor::Palette(3)), "kept through a restart");
+
+    s.run("calendar.color", &json!({"account": id, "calendar": cal, "color": null})).unwrap();
+    assert_eq!(colour(&s), Some(CalColor::Rgb([0, 0x82, 0xC9])), "Automatic: the server's again");
+    // None from the server: the one given in turn.
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(synced(None)) });
+    assert_eq!(colour(&s), Some(CalColor::Palette(1)));
+
+    for bad in [
+        json!({"account": id, "calendar": cal, "color": 8}),
+        json!({"account": id, "calendar": cal, "color": -1}),
+        json!({"account": id, "calendar": cal, "color": "red"}),
+        json!({"account": id, "calendar": cal, "color": 300}),
+        json!({"account": id, "calendar": "Nowhere", "color": 1}),
+        json!({"account": "nobody", "calendar": cal, "color": 1}),
+    ] {
+        assert!(s.run("calendar.color", &bad).is_err(), "{bad}");
+    }
+    assert!(s.pim[&id].chosen_colors.is_empty(), "nothing refused was kept");
+    assert!(!s.pim.contains_key("nobody"), "no calendars made for an account that isn't one");
+
+    // Gone from the server: its colour goes with it, and one made again there later has its own.
+    s.run("calendar.color", &json!({"account": id, "calendar": cal, "color": 5})).unwrap();
+    let gone = DavSync { calendars: Some(Vec::new()), checked: NOW, ..synced(None) };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(DavSync { events: Vec::new(), synced_calendars: Vec::new(), ..gone }) });
+    assert!(s.pim[&id].chosen_colors.is_empty());
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(synced(None)) });
+    assert_eq!(colour(&s), Some(CalColor::Palette(1)));
 }

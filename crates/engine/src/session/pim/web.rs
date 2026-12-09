@@ -24,6 +24,9 @@ impl Session {
         let account = self.account_or_shown(account)?;
         let link = calendar_link(url)
             .ok_or_else(|| CmdError::Params(format!("not a calendar link: {}", url.trim().chars().take(80).collect::<String>())))?;
+        if self.org.require_encryption && link.to_ascii_lowercase().starts_with("http://") {
+            return Err(CmdError::Params(crate::session::organisation::ENCRYPTION_REQUIRED.into()));
+        }
         let id = web_calendar_id(&link);
         let name: String = name.unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect();
         let name = name.trim().to_string();
@@ -40,9 +43,11 @@ impl Session {
             id: id.clone(),
             name: if name.is_empty() { host } else { name.clone() },
             color,
+            server_color: None,
             read_only: true,
             ctag: String::new(),
             foreign: false,
+            free_busy: false,
         });
         p.subscribed.push(WebCalendar { id: id.clone(), url: link, named: !name.is_empty(), ..Default::default() });
         self.fetch_web_calendar(&account, &id);
@@ -59,6 +64,7 @@ impl Session {
         let p = self.pim_mut(&account);
         p.subscribed.retain(|w| w.id != id);
         p.calendars.retain(|c| c.id != id);
+        p.chosen_colors.remove(&id);
         p.events.retain(|e| e.calendar != id);
         self.after_pim_change(&account, false);
         Ok(serde_json::json!({"unsubscribed": id}))

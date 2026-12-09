@@ -12,3 +12,9 @@ workspace = true
 
 [dependencies]
 log = { workspace = true }
+# A 4 KiB-page file's blocks are zlib streams; the version the cache and the PDF export use.
+miniz_oxide = "0.9"
+
+# Writing a data file is native only (`write`).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+craft-atomic = { workspace = true }

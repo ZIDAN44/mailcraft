@@ -30,13 +30,16 @@ mod look;
 mod panes;
 mod reading;
 mod rich_edit;
+/// Every dialog, for screenshots: in the tests, and in the app with `--features screens` alone.
+#[cfg(any(test, feature = "screens"))]
+pub mod screens;
 mod services;
 
 // Each part by its own name, wherever its file sits (`crate::list`, `mailcraft_ui_egui::theme`).
 use dialogs::pim_dialogs;
 pub use look::thumbs::VideoFrame;
-pub use look::{bidi, craft_fonts, faces, icons, motion, theme};
-use look::{progress, thumbs, widgets};
+pub use look::{bidi, craft_fonts, faces, icons, mail_fonts, menus, motion, sizes, theme};
+use look::{drop_down, photos, progress, thumbs, widgets};
 pub use panes::backstage;
 use panes::{calendar, list, nav, notes, organize, people, reminders, shown, tasks, todo_bar};
 
@@ -48,12 +51,15 @@ use mailcraft_engine::model::{MessageKey, SyncStatus};
 use mailcraft_engine::{CalMode, Module, ReadingPane, SearchScope, Session};
 use serde_json::{Value, json};
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use app::SharedApp;
 pub use app::caption::{MIN_WINDOW_SIZE, take_zooming};
 pub use app::{
-    Action, BootCard, ClipboardRead, FramePart, MailApp, Monitors, RibbonTab, UiState, WindowPlace, after_open, alt_code_pages, alt_codes,
-    clipboard_keys, control_click, set_monitors,
+    AGENTS_OFF, Action, AgentAnswer, AgentLogLine, AgentOutcome, BootCard, ClipboardRead, EditItem, FramePart, MailApp, Monitors, PaneSizes,
+    PrintWhat, RibbonTab, UiState, WindowPlace, after_open, alt_codes, browser_claims_key, clipboard_keys, control_click, edit_item_input,
+    set_monitors,
 };
-pub(crate) use app::{SearchDrop, junk_menu, scope_label, use_editor};
+pub(crate) use app::{Pane, SearchDrop, junk_menu, scope_label, use_editor};
 pub use dialogs::{AccountKind, Dialog};
 
 /// MailCraft's id: the Linux app id (its `.desktop` file and icon are named so), the macOS bundle
@@ -67,13 +73,21 @@ pub(crate) fn os_window() -> egui::ViewportBuilder {
     egui::ViewportBuilder::default().with_app_id(APP_ID)
 }
 
+/// Wake MailCraft from another thread (work done, mail come): the main window's pass, which has
+/// its windows of their own drawn after it. egui's `request_repaint` asks for the window whose
+/// pass is running, which, from another thread, may be a window of its own's (issue #287): the
+/// main window would then miss what woke it.
+pub fn wake(ctx: &egui::Context) {
+    ctx.request_repaint_of(egui::ViewportId::ROOT);
+}
+
 /// A lock that outlives a panic elsewhere (what the window's work shares with its threads is
 /// whole between steps).
 pub(crate) fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 use icons::Icon;
-pub use services::{Backend, InstallAsks, KeptOnClose, Lane, NullBackend, NullServices, Picked, Services, UpdateState, Work};
+pub use services::{Backend, InstallAsks, KeptOnClose, Lane, NullBackend, NullServices, Picked, Printed, Services, UpdateOutcome, UpdateState, Work};
 use theme::Tokens;
 
 /// How the app reads HTML from the clipboard, set once at start (the clipboard is the

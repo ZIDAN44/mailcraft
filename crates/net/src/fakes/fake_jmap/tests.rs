@@ -9,6 +9,8 @@ use mailcraft_store::Store;
 use super::*;
 use crate::waiting::{eventually, until};
 
+mod subject;
+
 /// A JMAP folder kept no more than the server's `maxObjectsInGet` (100 here) whatever it was
 /// to keep, so Show more showed nothing more: the newest are asked a page at a time.
 #[test]
@@ -36,6 +38,38 @@ fn a_jmap_folder_keeps_more_than_one_get() {
     crate::jmap::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts(150)).unwrap();
     assert_eq!(store.load_folder("a1", "INBOX").unwrap().messages.len(), 150, "a window of 150 keeps 150");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Issue #330: replies another program set from Friday 14:00 to Monday 08:30, formatted, keep
+/// their times and formatting when saved with only their state changed; a changed text goes as
+/// text alone, not beside a formatted copy of the old words.
+#[test]
+fn automatic_replies_keep_their_times_and_formatting_when_saved() {
+    let mut d = Data::default();
+    d.mailbox("Inbox", None, Some("inbox"));
+    let html = "<p><b>Away</b> until Monday</p>";
+    d.vacation = serde_json::json!({
+        "isEnabled": true, "subject": "Away", "textBody": "Away until Monday", "htmlBody": html,
+        "fromDate": "2026-12-04T14:00:00Z", "toDate": "2026-12-07T08:30:00Z",
+    });
+    let server = serve(d);
+    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false).unwrap();
+    let read = c.vacation().unwrap();
+    assert_eq!((read.starts.as_deref(), read.ends.as_deref()), (Some("2026-12-04T14:00:00Z"), Some("2026-12-07T08:30:00Z")));
+    assert!(read.formatted && read.text == "Away until Monday", "{read:?}");
+    c.set_vacation(&mailcraft_model::job::Vacation { enabled: false, ..read.clone() }).unwrap();
+    {
+        let v = server.data.lock().unwrap().vacation.clone();
+        assert_eq!((v["isEnabled"].as_bool(), v["htmlBody"].as_str()), (Some(false), Some(html)), "{v}");
+        assert_eq!((v["fromDate"].as_str(), v["toDate"].as_str()), (Some("2026-12-04T14:00:00Z"), Some("2026-12-07T08:30:00Z")));
+    }
+    c.set_vacation(&mailcraft_model::job::Vacation { text: "Back on Tuesday".into(), ..read }).unwrap();
+    let v = server.data.lock().unwrap().vacation.clone();
+    assert_eq!((v["textBody"].as_str(), v["htmlBody"].is_null()), (Some("Back on Tuesday"), true), "{v}");
+    // An empty text beside the HTML: the HTML's words are the reply (it showed blank).
+    server.data.lock().unwrap().vacation = serde_json::json!({"isEnabled": true, "textBody": "", "htmlBody": "<p>Gone <b>fishing</b></p>"});
+    let v = c.vacation().unwrap();
+    assert!(v.text.contains("Gone") && v.text.contains("fishing") && v.formatted, "{v:?}");
 }
 
 /// Gap #7: searching a JMAP server (`Email/query` with a filter) for mail past the window.
@@ -214,6 +248,8 @@ fn a_jmap_account_syncs_changes_and_sends() {
         text: "Back on Monday".into(),
         from: Some("2026-10-15".into()),
         until: Some("2026-10-20".into()),
+        starts: Some("2026-10-15T00:00:00Z".into()),
+        ends: Some("2026-10-20T23:59:59Z".into()),
         ..Default::default()
     };
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: away.clone() });
@@ -225,6 +261,12 @@ fn a_jmap_account_syncs_changes_and_sends() {
     for i in 0..3 {
         data.lock().unwrap().deliver(&trash, &mail(&format!("Old {i}"), &format!("t{i}")), &[], "2024-01-01T00:00:00Z");
     }
+    // Marked read first, all of it (issue #197).
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::MarkFolderRead { path: "Trash".into() } });
+    eventually("Trash read", || {
+        let d = data.lock().unwrap();
+        d.emails.iter().filter(|e| e.mailboxes.contains(&trash)).all(|e| e.keywords.contains("$seen"))
+    });
     pool.submit(Job::Apply { account: "a1".into(), op: Op::EmptyFolder { path: "Trash".into() } });
     eventually("Trash emptied", || !data.lock().unwrap().emails.iter().any(|e| e.mailboxes.contains(&trash)));
 

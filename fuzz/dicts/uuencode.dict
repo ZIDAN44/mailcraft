@@ -1,0 +1,8 @@
+# uuencode: the lines that start and end a file, and its characters.
+"begin 644 "
+"begin 0755 "
+"\x0aend\x0a"
+"\x0a`\x0a"
+"\x0d\x0a"
+"M"
+"#0V%T"

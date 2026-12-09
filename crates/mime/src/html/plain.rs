@@ -11,6 +11,8 @@ pub(crate) fn plain_body(m: &Message<'_>) -> Option<String> {
     let mut out: Option<String> = None;
     for p in m.text_body().filter(|p| p.is_text() && !matches!(p.kind(), PartKind::Html)) {
         let Some(t) = p.text() else { continue };
+        // Files written into it (uuencode) are attachments, not its text.
+        let t = crate::uuencode::without(&t);
         let t = if is_flowed(&p) { unflow(&t, has(&p, "delsp", "yes")) } else { t.into_owned() };
         match &mut out {
             None => out = Some(t),
@@ -37,7 +39,11 @@ pub(crate) fn html_whole<'m>(m: &'m Message<'m>) -> Option<Cow<'m, str>> {
         let Some(t) = p.text() else { continue };
         if matches!(p.kind(), PartKind::Html) {
             out.push_str(&t);
-        } else if !t.trim().is_empty() {
+            continue;
+        }
+        // Files written into it (uuencode) are attachments, not its text.
+        let t = crate::uuencode::without(&t);
+        if !t.trim().is_empty() {
             let t = if is_flowed(&p) { unflow(&t, has(&p, "delsp", "yes")) } else { t.into_owned() };
             out.push_str("<p>");
             for c in t.trim_end().chars() {

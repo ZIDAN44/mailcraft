@@ -137,13 +137,19 @@ fn signed_and_encrypted_mail_goes_in_as_outlook_keeps_it() {
     let dir = scratch("pst-export-kinds-smime");
     let id = riley();
     let cert = id.certificate().to_vec();
-    let mut sign = |entity: &[u8]| mailcraft_smime::sign(entity, &id, NOW, &mut rand_core::OsRng).map_err(|e| format!("{e:?}"));
+    let mut sign =
+        |entity: &[u8]| mailcraft_smime::sign(entity, &id, NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).map_err(|e| format!("{e:?}"));
     let plain = build(&draft("Signed", "Approved, with a file.", vec![file("terms.txt", "text/plain", b"the terms")]), "s1@studio.example");
     let signed = smime::protect(&plain, Some(&mut sign), None, false, false, "=_sig").unwrap();
     let Protection::Signed { content, .. } = smime::protection(&signed) else { panic!("not signed") };
     let mut encrypt = |entity: &[u8]| {
-        mailcraft_smime::encrypt(entity, std::slice::from_ref(&cert), mailcraft_smime::Cipher::Aes256Cbc, &mut rand_core::OsRng)
-            .map_err(|e| format!("{e:?}"))
+        mailcraft_smime::encrypt(
+            entity,
+            std::slice::from_ref(&cert),
+            mailcraft_smime::Cipher::Aes256Cbc,
+            &mut rand_core::UnwrapErr(getrandom::SysRng),
+        )
+        .map_err(|e| format!("{e:?}"))
     };
     let secret =
         smime::protect(&build(&draft("Sealed", "Secret plans.", Vec::new()), "s2@studio.example"), None, Some(&mut encrypt), false, false, "=_e")
@@ -176,7 +182,7 @@ fn signed_and_encrypted_mail_goes_in_as_outlook_keeps_it() {
     assert!(mailcraft_smime::verify(&signature, Some(&back_content)).is_ok(), "the signature verifies");
     let raw = imported(&back, "Sealed");
     let Protection::Encrypted(cms_back) = smime::protection(&raw) else { panic!("not encrypted after the round trip") };
-    let (entity, _) = mailcraft_smime::decrypt(&cms_back, &id, &mut rand_core::OsRng).unwrap();
+    let (entity, _) = mailcraft_smime::decrypt(&cms_back, &id, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     assert!(String::from_utf8_lossy(&entity).contains("Secret plans."));
     assert_eq!(smime::protection(&imported(&back, "Opaque")), Protection::Opaque(cms));
 }

@@ -55,13 +55,29 @@ impl AccountConfig {
 
     /// Who mail written from `email` is from: that address with its name, or the account's
     /// name when it has none. An address that isn't the account's (or none) is the account's
-    /// own.
+    /// own; another mailbox the account opens is from, with no name of its own known here,
+    /// so the address alone.
     pub fn sender(&self, email: &str) -> EmailAddress {
         match self.identity(email) {
             Some(i) if i.name.trim().is_empty() => EmailAddress::new(self.name.clone(), i.email.clone()),
             Some(i) => EmailAddress::new(i.name.clone(), i.email.clone()),
-            None => EmailAddress::new(self.name.clone(), self.email.clone()),
+            None => match self.shared(email) {
+                Some(mailbox) => EmailAddress::new(String::new(), mailbox),
+                _ => EmailAddress::new(self.name.clone(), self.email.clone()),
+            },
         }
+    }
+
+    /// Whether `email` is one of the other mailboxes this account opens.
+    pub fn has_shared(&self, email: &str) -> bool {
+        self.shared(email).is_some()
+    }
+
+    /// The one of the other mailboxes this account opens that `email` names, kept as the
+    /// account has its address, or none when `email` isn't one.
+    pub fn shared(&self, email: &str) -> Option<&str> {
+        let email = email.trim();
+        self.shared_mailboxes.iter().map(String::as_str).find(|a| a.eq_ignore_ascii_case(email)).filter(|_| !email.is_empty())
     }
 
     /// The address its new mail is written from (issue #88): the one of its other addresses
@@ -170,6 +186,19 @@ mod tests {
         assert_eq!(a.identity("shop@studio.example").unwrap(), &Identity { email: "shop@studio.example".into(), ..Default::default() });
         assert!(a.remove_identity("PLAIN@studio.example") && !a.remove_identity("plain@studio.example"));
         assert_eq!(a.identities.len(), 1);
+    }
+
+    #[test]
+    fn a_shared_mailbox_is_written_from_by_its_address() {
+        let mut a = account();
+        a.shared_mailboxes = vec!["sales@studio.example".into()];
+        assert_eq!(a.shared("SALES@studio.example"), Some("sales@studio.example"));
+        assert_eq!(a.shared(" "), None);
+        assert!(a.has_shared("SALES@studio.example") && !a.has_shared("else@where.example"));
+        // Who mail is from: the shared mailbox's address alone (its name isn't known here);
+        // an address that's neither its own nor a shared one stays the account's own.
+        assert_eq!(a.sender("SALES@studio.example"), EmailAddress::new("", "sales@studio.example"));
+        assert_eq!(a.sender("else@where.example"), EmailAddress::new("Riley Moreno", "riley@studio.example"));
     }
 
     #[test]

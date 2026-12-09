@@ -66,7 +66,7 @@ impl Handed {
 pub const USAGE: &str = "MailCraft: mail, calendar, contacts and notes.
 
 Usage: mailcraft [options] [mailto:LINK | FILE]…
-       mailcraft [options] --attach FILE…
+       mailcraft [options] --attach [mailto:LINK] FILE…
 
   --sample          open the sample mailbox (its own data, nothing of yours)
   --data DIR        keep everything in DIR instead of the usual folders
@@ -75,8 +75,9 @@ Usage: mailcraft [options] [mailto:LINK | FILE]…
                     --cmd 'list.open={\"key\":\"sample:1:1:INBOX\"}' --cmd mail.reply
   --open LINK|FILE  open that and take nothing after it for an option (how the
                     system starts MailCraft for a link or a file)
-  --attach FILE…    a new message with these files attached; everything after
-                    it is a file (how Send to › MailCraft starts it)
+  --attach FILE…    a new message (the mailto: link's, if one comes first) with
+                    these files attached; everything after it is a file (how
+                    Send to › MailCraft starts it)
   --log             also write the log to the terminal
   --version, -V     print the version
   --help, -h        print this
@@ -116,16 +117,22 @@ pub fn opened(args: Vec<String>) -> (Vec<String>, Option<Vec<String>>) {
 /// Files to send: the options before `--attach`, and the files after it, each a path made absolute
 /// (or a `file:` link's), in order. Nothing after it is an option: a file there named like one
 /// (`--data`) is a file. Links of any other kind (`mailto:`, `https:`) and empty ones are left
-/// out; whether each is a file is for the window to find ([`MailApp::attach_handed`]).
+/// out, but for a `mailto:` link right after `--attach`: the message the files go with (issue #409:
+/// Word and Excel send so, `crates/mapi`), kept first. Whether each is a file is for the window
+/// to find ([`MailApp::attach_handed`]).
 ///
 /// [`MailApp::attach_handed`]: mailcraft_ui_egui::MailApp::attach_handed
 pub fn attaching(mut args: Vec<String>) -> (Vec<String>, Vec<String>) {
     let Some(at) = args.iter().position(|a| a == "--attach") else {
         return (args, Vec::new());
     };
-    let files: Vec<String> = args.split_off(at).into_iter().skip(1).take(MAX_ATTACHED * 8).collect();
+    let mut files: Vec<String> = args.split_off(at).into_iter().skip(1).take(MAX_ATTACHED * 8).collect();
+    let message = files.first().filter(|f| mailcraft_engine::model::mailto::is_mailto(f)).and_then(|f| one(f));
+    if message.is_some() {
+        files.remove(0);
+    }
     let files = rejoin_split_paths(files, |p| Path::new(p).is_file());
-    (args, files.iter().filter_map(|f| local_path(f)).take(MAX_ATTACHED).collect())
+    (args, message.into_iter().chain(files.iter().filter_map(|f| local_path(f)).take(MAX_ATTACHED)).collect())
 }
 
 /// Options followed by a value of their own.
@@ -192,13 +199,17 @@ fn rejoin_split_paths(args: Vec<String>, exists: impl Fn(&str) -> bool) -> Vec<S
     out
 }
 
-/// One argument as handed on: a `mailto:` link as it is; a `file:` link or a path as an absolute
-/// path; nothing for an empty one or a link MailCraft doesn't open (another scheme, a `file:` link
-/// to another computer).
+/// One argument as handed on: a `mailto:` or `mailcraft:` link as it is; a `file:` link or a path
+/// as an absolute path; nothing for an empty one or a link MailCraft doesn't open (another
+/// scheme, a `file:` link to another computer).
 fn one(arg: &str) -> Option<String> {
     let arg = arg.trim();
     if arg.is_empty() || arg == "/?" {
         return None;
+    }
+    // A notification's link (issue #273): as it is, for the window to read.
+    if mailcraft_engine::model::app_link::is_app_link(arg) {
+        return (arg.len() <= mailcraft_engine::model::app_link::MAX_LINK).then(|| arg.to_string());
     }
     if mailcraft_engine::model::mailto::is_mailto(arg) {
         let mut end = arg.len().min(mailcraft_engine::model::mailto::MAX_LINK);
@@ -299,6 +310,12 @@ mod tests {
         // Just the link, or the file.
         assert_eq!(opened(args(&["--open", "mailto:a@x.example?subject=Hi"])).1.unwrap(), ["mailto:a@x.example?subject=Hi"]);
         assert_eq!(opened(args(&["--open"])), (Vec::new(), Some(Vec::new())));
+        // A notification's link, clicked in the notification centre (issue #273); one too long
+        // to be a notification's, nothing.
+        let link = "mailcraft:show?key=sample%3A1%3A1%3AINBOX";
+        assert_eq!(opened(args(&["--open", link])).1.unwrap(), [link]);
+        let long = format!("mailcraft:show?key={}", "a".repeat(mailcraft_engine::model::app_link::MAX_LINK));
+        assert!(opened(args(&["--open", &long])).1.unwrap().is_empty());
         // Not first: an option like any other, and the rest are read as ever.
         let given = args(&["--sample", "--open", "mailto:a@x.example", "--cmd", "ui.about"]);
         assert_eq!(opened(given.clone()), (given.clone(), None));
@@ -327,6 +344,10 @@ mod tests {
         assert_eq!(attaching(args(&["--attach"])), (Vec::new(), Vec::new()));
         let many: Vec<String> = std::iter::once("--attach".to_string()).chain((0..500).map(|i| format!("{i}.txt"))).collect();
         assert_eq!(attaching(many).1.len(), MAX_ATTACHED);
+        // The message they go with, first or not at all (issue #409).
+        let (_, sent) = attaching(args(&["--attach", "mailto:a@x.example?subject=Hi", "b.txt", "mailto:c@x.example"]));
+        assert_eq!((sent.len(), sent[0].as_str()), (2, "mailto:a@x.example?subject=Hi"), "{sent:?}");
+        assert_eq!(attaching(args(&["--attach", "mailto:"])).1, ["mailto:"], "a message with no files");
         // Started by the system for a link or a file: `--attach` after it is part of what's opened.
         let (options, opened) = opened(args(&["--open", "mailto:a@x.example", "--attach", "C:/secret.txt"]));
         assert_eq!(attaching(options), (Vec::new(), Vec::new()), "a link never attaches a file");

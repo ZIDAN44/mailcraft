@@ -54,7 +54,11 @@ English stays left.
     for plain in [false, true] {
         let mut rows = Vec::new();
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            let g = layout::layout(ui, text, Lay { st: &Styles::plain(text), plain, t: &t, wrap, own: &HashMap::new(), card: None });
+            let g = layout::layout(
+                ui,
+                text,
+                Lay { st: &Styles::plain(text), plain, t: &t, wrap, own: &HashMap::new(), cards: &[], font: None, size: rich::DEFAULT_SIZE },
+            );
             rows = g
                 .rows
                 .iter()
@@ -104,7 +108,7 @@ fn a_picture_sits_where_it_is_in_the_text() {
             }
         }
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            let g = layout::layout(ui, body, Lay { st: &st, plain: false, t: &t, wrap, own: &own, card: None });
+            let g = layout::layout(ui, body, Lay { st: &st, plain: false, t: &t, wrap, own: &own, cards: &[], font: None, size: rich::DEFAULT_SIZE });
             let (a, b) = (g.pos_from_cursor(CCursor::new(at)), g.pos_from_cursor(CCursor::new(at + 1)));
             let last = body.chars().nth(at + 1).is_none_or(|c| c == '\n');
             let place = pictures::Place::of(&g, egui::Pos2::ZERO, at, last);
@@ -379,7 +383,8 @@ fn a_selection_is_drawn_where_it_was() {
         let n = text.chars().count();
         for wrap in [250.0, 700.0] {
             let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
-                let g = layout::layout(ui, text, Lay { st: &st, plain: false, t: &t, wrap, own: &own, card: None });
+                let g =
+                    layout::layout(ui, text, Lay { st: &st, plain: false, t: &t, wrap, own: &own, cards: &[], font: None, size: rich::DEFAULT_SIZE });
                 let mut carets = carets::Carets::new(&g);
                 for i in 0..n + 3 {
                     assert_eq!(carets.at(i), g.pos_from_cursor(CCursor::new(i)), "{wrap}: cursor {i} of {n}");
@@ -403,7 +408,7 @@ fn editor_frame(ctx: &egui::Context, ed: &mut Editor, c: &mut Compose) -> Vec<eg
     let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1000.0, 800.0))), ..Default::default() };
     let mut acts = Vec::new();
     let mut out = ctx.run_ui(raw, |ui| {
-        ribbon(ui, &t, ed, c, &[], &clock, &mut acts);
+        ribbon(ui, &t, ed, c, (&[], &[]), &clock, &mut acts);
         egui::ScrollArea::vertical().auto_shrink(false).id_salt("compose-body").show(ui, |ui| body(ui, &t, ed, c, None, &mut acts));
     });
     out.textures_delta.clear();
@@ -505,7 +510,11 @@ fn measure_editor_frame_pieces() {
                 black_box(c.body.chars().take(n).collect::<String>());
             });
             let fresh = median(|| {
-                black_box(layout::layout(ui, &c.body, Lay { st: &c.styles, plain: false, t: &t, wrap: 900.0, own: &own, card: None }));
+                black_box(layout::layout(
+                    ui,
+                    &c.body,
+                    Lay { st: &c.styles, plain: false, t: &t, wrap: 900.0, own: &own, cards: &[], font: None, size: rich::DEFAULT_SIZE },
+                ));
             });
             let mut laid = layout::Laid::default();
             let kept = median(|| {
@@ -513,10 +522,14 @@ fn measure_editor_frame_pieces() {
                     &mut laid,
                     ui,
                     &c.body,
-                    Lay { st: &c.styles, plain: false, t: &t, wrap: 900.0, own: &own, card: None },
+                    Lay { st: &c.styles, plain: false, t: &t, wrap: 900.0, own: &own, cards: &[], font: None, size: rich::DEFAULT_SIZE },
                 ));
             });
-            let g = layout::layout(ui, &c.body, Lay { st: &c.styles, plain: false, t: &t, wrap: 900.0, own: &own, card: None });
+            let g = layout::layout(
+                ui,
+                &c.body,
+                Lay { st: &c.styles, plain: false, t: &t, wrap: 900.0, own: &own, cards: &[], font: None, size: rich::DEFAULT_SIZE },
+            );
             let lines_was = median(|| {
                 for &i in &starts {
                     black_box(g.pos_from_cursor(CCursor::new(i)));
@@ -654,10 +667,12 @@ fn the_text_laid_out_is_kept_only_while_the_same() {
     let mut laid = layout::Laid::default();
     let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
         let own = HashMap::new();
-        let fresh =
-            |st: &Styles, plain: bool, wrap: f32| format!("{:?}", layout::layout(ui, &c.body, Lay { st, plain, t: &t, wrap, own: &own, card: None }));
-        let mut kept =
-            |st: &Styles, plain: bool, wrap: f32| layout::layout_kept(&mut laid, ui, &c.body, Lay { st, plain, t: &t, wrap, own: &own, card: None });
+        let fresh = |st: &Styles, plain: bool, wrap: f32| {
+            format!("{:?}", layout::layout(ui, &c.body, Lay { st, plain, t: &t, wrap, own: &own, cards: &[], font: None, size: rich::DEFAULT_SIZE }))
+        };
+        let mut kept = |st: &Styles, plain: bool, wrap: f32| {
+            layout::layout_kept(&mut laid, ui, &c.body, Lay { st, plain, t: &t, wrap, own: &own, cards: &[], font: None, size: rich::DEFAULT_SIZE })
+        };
         let a = kept(&c.styles, false, 900.4);
         let b = kept(&c.styles, false, 900.4);
         assert!(Arc::ptr_eq(&a, &b), "given again");
@@ -707,7 +722,7 @@ fn the_web_pictures_given_follow_the_readers() {
 /// it is by one after it, and none when the change is in it (its text is the writer's then).
 #[test]
 fn a_card_moves_with_what_changes_before_it() {
-    let card = Card { range: 3..7, whole: 3..7, size: vec2(10.0, 10.0) };
+    let card = Card { what: CardFor::Signature, range: 3..7, whole: 3..7, size: vec2(10.0, 10.0) };
     let old = "ab\nSIGN";
     let at = |new: &str| card.moved(old, new).map(|c| (c.range, c.whole));
     assert_eq!(at("Xab\nSIGN"), Some((4..8, 4..8)), "typed before it");
@@ -715,4 +730,37 @@ fn a_card_moves_with_what_changes_before_it() {
     assert_eq!(at("ab\nSIGN!"), Some((3..7, 3..7)), "typed after it");
     assert_eq!(at("ab\nSXGN"), None, "changed in it");
     assert_eq!(at(old), Some((3..7, 3..7)));
+}
+
+/// Insert link reads from the right in Arabic and Hebrew, as a dialog does: its title and labels
+/// from its right edge, the boxes left of the labels, OK and Cancel at its left in the system's
+/// order. It was laid out as in English.
+#[test]
+fn the_link_dialog_reads_from_the_right_in_hebrew() {
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        crate::i18n::set_current(crate::i18n::Lang::from_code(lang).unwrap_or(crate::i18n::Lang::EN));
+        let ctx = egui::Context::default();
+        let t = Tokens::light();
+        let mut ed = Editor::new(1);
+        let mut c = Compose { body: "write".into(), ..Default::default() };
+        c.styles = Styles::plain(&c.body);
+        ed.link = Some(LinkForm::open(&c, 0..5));
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 700.0));
+        let mut texts = Vec::new();
+        for _ in 0..4 {
+            let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| link_dialog(ui, &t, &mut ed, &mut c));
+            texts = crate::tests::texts_in(&out.shapes);
+            out.textures_delta.clear();
+        }
+        let at = |w: &str| texts.iter().find(|d| d.text == w).map(|d| d.ink).unwrap_or_else(|| panic!("{lang}: no {w:?}"));
+        let (title, label) = (at(tl!("Insert link")), at(tl!("Text to display")));
+        let (ok, cancel) = (at(tl!("OK")), at(tl!("Cancel")));
+        let (start, other) = if rtl { (title.max.x, label.max.x) } else { (title.min.x, label.min.x) };
+        assert!((start - other).abs() < 2.0, "{lang}: the title and the label from the same side: {title:?} {label:?}");
+        for b in [ok, cancel] {
+            assert_eq!(b.center().x < title.center().x, rtl, "{lang}: the buttons at the end: {b:?} {title:?}");
+        }
+        assert_eq!(ok.center().x > cancel.center().x, rtl == crate::dialogs::MAIN_FIRST, "{lang}: the system's order: {ok:?} {cancel:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
 }

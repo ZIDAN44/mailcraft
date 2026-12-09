@@ -25,6 +25,8 @@ pub(crate) struct BlockEntry {
     pub(crate) bid: u64,
     pub(crate) ib: u64,
     pub(crate) size: u16,
+    /// Its data's size inflated: `size` but in a 4 KiB-page file, where a block may be compressed.
+    pub(crate) inflated: u16,
     pub(crate) refs: u16,
 }
 
@@ -41,9 +43,12 @@ impl BtPage {
     /// entries.
     pub(crate) fn parse(page: Rc<[u8]>, format: Format, leaf: usize) -> io::Result<BtPage> {
         let top = format.bt_entries();
-        let count = usize::from(u8_at(&page, top)?);
-        let entry = usize::from(u8_at(&page, top + 2)?);
-        let level = u8_at(&page, top + 3)?;
+        // A 4 KiB page counts its entries in two bytes (and their room in two more).
+        let (count, entry, level) = if format.big() {
+            (usize::from(u16_at(&page, top)?), usize::from(u8_at(&page, top + 4)?), u8_at(&page, top + 5)?)
+        } else {
+            (usize::from(u8_at(&page, top)?), usize::from(u8_at(&page, top + 2)?), u8_at(&page, top + 3)?)
+        };
         let wanted = if level == 0 { leaf } else { Self::index_entry(format) };
         // `cbEnt` may be more than the entries need (MS-PST 2.2.2.7.7.4): each is read by it.
         if entry < wanted || count.saturating_mul(entry) > top {
@@ -109,12 +114,11 @@ pub(crate) fn node_entry(p: &BtPage, i: usize, format: Format) -> io::Result<Nod
 pub(crate) fn block_entry(p: &BtPage, i: usize, format: Format) -> io::Result<BlockEntry> {
     let at = i.checked_mul(p.entry).ok_or_else(crate::util::short)?;
     let w = format.id_size();
-    Ok(BlockEntry {
-        bid: id_at(&p.page, at, format)?,
-        ib: id_at(&p.page, at + w, format)?,
-        size: u16_at(&p.page, at + 2 * w)?,
-        refs: u16_at(&p.page, at + 2 * w + 2)?,
-    })
+    let size = u16_at(&p.page, at + 2 * w)?;
+    // A 4 KiB-page file's entry has the size inflated after the size kept, then the count.
+    let (inflated, refs) =
+        if format.big() { (u16_at(&p.page, at + 2 * w + 2)?, u16_at(&p.page, at + 2 * w + 4)?) } else { (size, u16_at(&p.page, at + 2 * w + 2)?) };
+    Ok(BlockEntry { bid: id_at(&p.page, at, format)?, ib: id_at(&p.page, at + w, format)?, size, inflated, refs })
 }
 
 impl PstFile {

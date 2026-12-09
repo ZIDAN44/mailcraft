@@ -14,14 +14,16 @@ use mailcraft_model::vcard::{Card, PostalAddress, Typed};
 use serde_json::{Value, json};
 
 use crate::ews::{Client, El, esc};
-use crate::graph_pim::{recurrence_of, rrule_of};
+use crate::graph_pim::{recurrence_of, rrule_of, rule_start, windows_zone, zone_of_name};
 use crate::{NetError, Result};
 
 /// The calendar and address book Exchange's folders go into.
-pub const CALENDAR: &str = "ews:calendar";
+pub const CALENDAR: &str = mailcraft_model::pim::EWS_CALENDAR;
 pub const CONTACTS: &str = "ews:contacts";
 /// Items read from a folder at most, and per `GetItem`.
 const MAX_ITEMS: usize = 5000;
+/// A series' occurrences taken out, and its changed ones, kept at most.
+const MAX_EXDATES: usize = 1000;
 const BATCH: usize = 50;
 const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -115,14 +117,47 @@ pub fn recurrence_xml(rule: &str, start: i64) -> Option<String> {
 fn person(m: &El) -> Option<Attendee> {
     let mb = if m.name == "Mailbox" { m } else { m.find("Mailbox")? };
     let email = text(mb, "EmailAddress");
-    email.contains('@').then(|| Attendee { email, name: text(mb, "Name"), partstat: String::new(), rsvp: false })
+    email.contains('@').then(|| Attendee { email, name: text(mb, "Name"), partstat: String::new(), rsvp: false, ..Default::default() })
+}
+
+/// The answer the mailbox's owner (`me`: their addresses) gave a meeting, from the appointment's
+/// own `MyResponseType`, put on their place among its guests, as Outlook shows it. That place
+/// keeps the answer the invitation came with ("Unknown", or tentative) and isn't changed when the
+/// owner answers: some accepted series showed as tentative or not answered (#144). The place is
+/// under whichever of their addresses the meeting was sent to, not only the account's own: under
+/// another, an accepted series still waited for an answer. A meeting of their own (`Organizer`)
+/// is accepted there: Outlook lists the organizer among the guests, and the server may give that
+/// place no answer (grommunio gives none), so a series they organized showed as waiting for their
+/// answer, tentative.
+fn own_answer(event: &mut CalEvent, it: &El, me: &[&str]) {
+    let partstat = match it.text_of("MyResponseType") {
+        Some("Accept" | "Organizer") => "ACCEPTED",
+        Some("Tentative") => "TENTATIVE",
+        Some("Decline") => "DECLINED",
+        _ => return,
+    };
+    for a in event.attendees.iter_mut().filter(|a| me.iter().any(|m| !m.is_empty() && a.email.eq_ignore_ascii_case(m))) {
+        a.partstat = partstat.to_string();
+    }
 }
 
 /// An appointment as an event (occurrences and changed instances are left to their series).
 pub fn event_of(it: &El) -> Option<CalEvent> {
-    if matches!(it.text_of("CalendarItemType"), Some("Occurrence" | "Exception")) {
-        return None;
-    }
+    // A plain occurrence is its series'. A changed one (an exception: moved, cancelled, its own
+    // subject or answer) is the occurrence it stands for, by the start its series gave it
+    // (`OriginalStart`, which [`reading::with_changed_occurrences`] puts on it from the series'
+    // list): it was dropped, and the series kept its usual time there (issue #204).
+    let original = match it.text_of("CalendarItemType") {
+        Some("Occurrence") => return None,
+        Some("Exception") => Some(mailcraft_jmap::utc_date(&text(it, "OriginalStart"))?),
+        _ => None,
+    };
+    appointment(it, original)
+}
+
+/// An appointment as an event, whatever its kind: `original`, the start its series gave it when
+/// it's a changed occurrence of one.
+fn appointment(it: &El, original: Option<i64>) -> Option<CalEvent> {
     let all_day = it.text_of("IsAllDayEvent").is_some_and(|v| v == "true");
     let start = mailcraft_jmap::utc_date(&text(it, "Start"))?;
     let end = mailcraft_jmap::utc_date(&text(it, "End")).unwrap_or(start + 3600).max(start);
@@ -139,12 +174,22 @@ pub fn event_of(it: &El) -> Option<CalEvent> {
         String::new()
     };
     let description = if html { mailcraft_mime::html_to_text(&content) } else { content };
+    let organizer = it.child("Organizer").and_then(person);
     let mut attendees = Vec::new();
-    for list in ["RequiredAttendees", "OptionalAttendees"] {
+    // Its rooms and equipment too (issue #293), which Exchange keeps apart, as guests the server
+    // answers for.
+    for list in ["RequiredAttendees", "OptionalAttendees", "Resources"] {
         if let Some(l) = it.child(list) {
             for a in l.children("Attendee").take(500) {
                 if let Some(mut p) = person(a) {
+                    if list == "Resources" {
+                        p.cutype = "RESOURCE".into();
+                    }
+                    // The organizer among the guests (Outlook lists them) attends their own
+                    // meeting, whatever answer the server gives that place (issue #144).
+                    let organizes = organizer.as_ref().is_some_and(|o| o.email.eq_ignore_ascii_case(&p.email));
                     p.partstat = match a.text_of("ResponseType").unwrap_or("") {
+                        _ if organizes => "ACCEPTED",
                         "Accept" | "Organizer" => "ACCEPTED",
                         "Decline" => "DECLINED",
                         "Tentative" => "TENTATIVE",
@@ -168,8 +213,27 @@ pub fn event_of(it: &El) -> Option<CalEvent> {
         start,
         end,
         all_day,
-        rrule: it.child("Recurrence").and_then(recurrence_json).as_ref().and_then(rrule_of),
-        organizer: it.child("Organizer").and_then(person),
+        // The zone it was made in (issue #365): its series repeats at that time of day there.
+        // `StartTimeZoneId` is Exchange 2013's; 2010 names it on `StartTimeZone`.
+        tzid: if all_day {
+            String::new()
+        } else {
+            it.text_of("StartTimeZoneId").or_else(|| it.child("StartTimeZone").and_then(|z| z.attr("Id"))).map(zone_of_name).unwrap_or_default()
+        },
+        rrule: if original.is_some() { None } else { it.child("Recurrence").and_then(recurrence_json).as_ref().and_then(rrule_of) },
+        recurrence_id: original.map(|t| if all_day { day(t) } else { t }),
+        // The occurrences taken out of a series (issue #204): each by its start.
+        exdates: it
+            .child("DeletedOccurrences")
+            .map(|d| {
+                d.children("DeletedOccurrence")
+                    .filter_map(|o| mailcraft_jmap::utc_date(&text(o, "Start")))
+                    .map(|t| if all_day { day(t) } else { t })
+                    .take(MAX_EXDATES)
+                    .collect()
+            })
+            .unwrap_or_default(),
+        organizer,
         attendees,
         status: if it.text_of("IsCancelled") == Some("true") { "CANCELLED".into() } else { String::new() },
         categories: it
@@ -247,8 +311,18 @@ fn event_fields(e: &CalEvent) -> Vec<(&'static str, String)> {
         ("LegacyFreeBusyStatus", format!("<t:LegacyFreeBusyStatus>{}</t:LegacyFreeBusyStatus>", free_busy(e))),
         ("Location", format!("<t:Location>{}</t:Location>", esc(&e.location))),
     ]);
-    if let Some(r) = e.rrule.as_deref().and_then(|r| recurrence_xml(r, e.start)) {
+    // A changed occurrence of a series has no rule of its own, whatever it came with: the server
+    // refuses one set on it (grommunio: "Recurrence cannot be set on a single occurrence",
+    // `ErrorInvalidPropertySet`), and the change was sent again at every sync (issue #312).
+    if let Some(r) = e.rrule.as_deref().filter(|_| e.recurrence_id.is_none()).and_then(|r| recurrence_xml(r, rule_start(e))) {
         f.push(("Recurrence", r));
+    }
+    // Its zone, by the Windows name Exchange knows it by (issue #365): without one, the server
+    // repeats a series at the same UTC time, an hour off once summer time starts or ends. A
+    // changed occurrence is its series' zone's, and isn't sent one (as it isn't a rule).
+    if let Some((_, zone)) = windows_zone(e).filter(|_| e.recurrence_id.is_none()) {
+        f.push(("StartTimeZone", format!("<t:StartTimeZone Id=\"{}\"/>", esc(zone))));
+        f.push(("EndTimeZone", format!("<t:EndTimeZone Id=\"{}\"/>", esc(zone))));
     }
     f
 }
@@ -476,10 +550,12 @@ fn id_and_key(id: Option<&El>) -> (String, String) {
     (attr("Id"), attr("ChangeKey"))
 }
 
-/// The events among a calendar's items, as kept in `calendar`.
-fn stored_events(items: Vec<El>, calendar: &str) -> impl Iterator<Item = StoredEvent> + '_ {
+/// The events among a calendar's items, as kept in `calendar`; `me`, the addresses of the mailbox
+/// it's in (none for a public folder's), whose answers to meetings the items say.
+fn stored_events<'a>(items: Vec<El>, calendar: &'a str, me: &'a [&'a str]) -> impl Iterator<Item = StoredEvent> + 'a {
     items.into_iter().filter_map(move |it| {
-        let event = event_of(&it)?;
+        let mut event = event_of(&it)?;
+        own_answer(&mut event, &it, me);
         let (href, etag) = id_and_key(it.child("ItemId"));
         Some(StoredEvent { calendar: calendar.to_string(), href, etag, event, dirty: false })
     })
@@ -536,36 +612,18 @@ fn item_may_change(it: &El) -> bool {
     it.child("EffectiveRights").and_then(|r| r.child("Modify")).is_some_and(|m| m.text.trim().eq_ignore_ascii_case("true"))
 }
 
-/// Send what changed here, then read the calendar and contacts again.
-pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
-    let mut out = DavSync { caldav_home: Some("ews".into()), carddav_home: Some("ews".into()), checked: now, ..Default::default() };
-    push_deletions(c, pim, &mut out);
-    push_events(c, pim, &mut out);
-    // Reminders dismissed or snoozed here (issue #40).
-    reminders::answer_all(c, pim, &mut out);
-    push_cards(c, pim, &mut out);
-    // Then the folders, read again. One the server refuses keeps what was read of it before,
-    // and doesn't hold up the others (issue #9: the address books stayed as they were whenever
-    // the calendar failed). A server that can't be reached stops the pass, so nothing read
-    // before is dropped for want of an answer.
-    let mut calendars = vec![read_calendar(c, &mut out)?];
-    read_shared_calendars(c, pim, &mut out, &mut calendars);
-    let mut books = vec![read_contacts(c, &mut out)?];
-    read_public(c, &mut out, &mut calendars, &mut books);
-    out.calendars = Some(calendars);
-    out.books = Some(books);
-    // Notes (Outlook's sticky notes): what changed here goes up, then the folder is read again.
-    push_notes(c, pim, &mut out);
-    read_notes(c, &mut out);
-    mailcraft_model::pim::separate_shared_uids(&mut out.events);
-    Ok(out)
-}
-
+mod answering;
+mod pass;
+#[cfg(test)]
+pub use pass::sync;
+pub use pass::{Pass, read_people};
 mod pushing;
 mod reading;
 mod reminders;
+mod tasks;
 use pushing::{push_cards, push_deletions, push_events, push_notes};
-use reading::{read_calendar, read_contacts, read_notes, read_public, read_shared_calendars};
+use reading::{read_calendar, read_contacts, read_notes, read_public, read_shared_calendar};
+use tasks::{TASK_FIELDS, push_tasks, read_tasks};
 
 #[cfg(test)]
 mod tests;

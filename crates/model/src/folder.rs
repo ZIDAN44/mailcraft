@@ -146,10 +146,19 @@ pub struct Folder {
     /// `role` stays `Other`, so that it isn't taken for the account's own Inbox or Sent Items.
     #[serde(default, skip_serializing_if = "FolderRole::is_other")]
     pub mailbox_role: FolderRole,
+    /// The bytes its path starts with that are the account's root folder and its delimiter
+    /// (issue #353): `INBOX.` of `INBOX.Sent` on a server that keeps every folder under INBOX, as
+    /// cPanel's and Courier's do. It's shown as a top folder, beside the Inbox ([`mark_root`]).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub root: usize,
 }
 
 fn yes() -> bool {
     true
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 impl Folder {
@@ -187,13 +196,64 @@ impl Folder {
         if self.mailbox.is_some() { self.mailbox_role } else { self.role }
     }
 
-    /// Nesting depth (0 for top-level folders).
+    /// Nesting depth (0 for top-level folders, those under the account's root folder too).
     pub fn depth(&self) -> usize {
         match self.delimiter {
-            Some(d) if !self.path.eq_ignore_ascii_case("INBOX") => self.path.matches(d).count(),
+            Some(d) if !self.path.eq_ignore_ascii_case("INBOX") => self.tree_path().matches(d).count(),
             _ => 0,
         }
     }
+
+    /// The folders it's inside (`A/B/C` → `A`, `A/B`), as the starts of its own path. Not the
+    /// account's root folder (issue #353): `INBOX.Sent` is beside the Inbox, not in it.
+    pub fn ancestors(&self) -> impl Iterator<Item = &str> {
+        let d = self.delimiter.unwrap_or('/');
+        self.path.char_indices().filter(move |&(i, c)| c == d && i >= self.root).filter_map(|(i, _)| self.path.get(..i))
+    }
+
+    /// Its path below the account's root folder ([`Folder::root`]): `Projects.2026` of
+    /// `INBOX.Projects.2026` when INBOX is the root; the whole path otherwise.
+    pub fn tree_path(&self) -> &str {
+        self.path.get(self.root..).filter(|p| !p.is_empty()).unwrap_or(&self.path)
+    }
+}
+
+/// The root folder of a server that keeps every folder under INBOX (`INBOX.Sent`,
+/// `INBOX.Projects`), as cPanel's and Courier's do: `INBOX`. `None` when one is elsewhere.
+pub fn inbox_root(folders: &[Folder]) -> Option<String> {
+    let d = folders.iter().find_map(|f| f.delimiter)?;
+    let inbox = folders.iter().find(|f| f.path.eq_ignore_ascii_case("INBOX"))?;
+    let mut others = folders.iter().filter(|f| !f.path.eq_ignore_ascii_case("INBOX")).peekable();
+    others.peek()?;
+    others.all(|f| f.path.strip_prefix(inbox.path.as_str()).is_some_and(|rest| rest.starts_with(d))).then(|| inbox.path.clone())
+}
+
+/// Mark the folders under `root` (the account's root folder as its name reads, given with or
+/// without its delimiter, case aside), each one's [`Folder::root`]; none, with no root.
+pub fn mark_root(folders: &mut [Folder], root: Option<&str>) {
+    for f in folders {
+        f.root = match (root.map(str::trim).filter(|r| !r.is_empty()), f.delimiter) {
+            (Some(r), Some(d)) if f.mailbox.is_none() => {
+                // As the server names it: modified UTF-7 (`Entrée` is `Entr&AOk-e`).
+                let encoded = utf7::encode(r);
+                let r = encoded.strip_suffix(d).unwrap_or(&encoded);
+                let under = f.path.get(..r.len()).is_some_and(|p| p.eq_ignore_ascii_case(r))
+                    && f.path.get(r.len()..).is_some_and(|rest| rest.starts_with(d) && rest.len() > d.len_utf8());
+                if under { r.len() + d.len_utf8() } else { 0 }
+            }
+            _ => 0,
+        };
+    }
+}
+
+/// Mark the folders under the account's root folder (`root`, the one its settings give; else,
+/// with `guess` (an IMAP account's), INBOX when every folder is under it, [`inbox_root`]) and
+/// sort them for the folder pane. A data file's or a web API's folders are never guessed at.
+pub fn arrange_folders(folders: &mut [Folder], root: Option<&str>, guess: bool) {
+    let given = root.map(str::trim).filter(|r| !r.is_empty()).map(str::to_string);
+    let found = given.or_else(|| if guess { inbox_root(folders) } else { None });
+    mark_root(folders, found.as_deref());
+    sort_folders(folders);
 }
 
 /// Whether `path` is `parent` itself or a folder inside it.
@@ -243,16 +303,22 @@ pub fn child_path(parent: Option<&str>, delimiter: Option<char>, name: &str) -> 
 /// path so children follow their parents. A folder of the user's goes with the nearest special
 /// folder above it, else the folder at the top of its path, so one made in the Inbox shows under
 /// the Inbox, as Outlook shows it, and one in a special folder under that (issue #94: the
-/// subfolders of `INBOX/archive`, the account's Archive, were shown among the Inbox's).
+/// subfolders of `INBOX/archive`, the account's Archive, were shown among the Inbox's). A folder
+/// under the account's root folder is placed by its path below it ([`Folder::tree_path`]).
 pub fn sort_folders(folders: &mut [Folder]) {
     let roles: std::collections::HashMap<String, FolderRole> = folders.iter().map(|f| (f.path.clone(), f.look())).collect();
     folders.sort_by_cached_key(|f| {
+        let tree = f.tree_path();
         let mut parts: Vec<String> = match f.delimiter {
-            Some(d) => f.path.split(d).map(|p| utf7::decode(p).to_lowercase()).collect(),
+            Some(d) => tree.split(d).map(|p| utf7::decode(p).to_lowercase()).collect(),
             None => vec![utf7::decode(&f.path).to_lowercase()],
         };
         let top_role = |n: usize| {
-            let top = f.delimiter.map(|d| f.path.split(d).take(n).collect::<Vec<_>>().join(&d.to_string())).unwrap_or_else(|| f.path.clone());
+            let base = f.path.get(..f.path.len().saturating_sub(tree.len())).unwrap_or_default();
+            let top = f
+                .delimiter
+                .map(|d| format!("{base}{}", tree.split(d).take(n).collect::<Vec<_>>().join(&d.to_string())))
+                .unwrap_or_else(|| f.path.clone());
             roles.get(&top).copied().unwrap_or(FolderRole::Other)
         };
         // Another mailbox's folders come after the account's own, each mailbox together, and
@@ -270,9 +336,131 @@ pub fn sort_folders(folders: &mut [Folder]) {
     });
 }
 
+/// Whether a folder can be put in an order of the user's own among its siblings (issue #183): one
+/// of theirs, in their own mailbox. Special folders keep their places, as a shared mailbox's do.
+pub fn is_orderable(f: &Folder) -> bool {
+    f.role == FolderRole::Other && f.mailbox.is_none() && !f.path.starts_with('\0')
+}
+
+/// The folders' places in the folder pane with `order` (paths, the user's own order; issue #183):
+/// indices into `folders`, which are as [`sort_folders`] leaves them. Each folder's folders follow
+/// it; among siblings, those [not orderable](is_orderable) keep their places first, then the
+/// others in `order`'s, those it doesn't name after them as they were (A to Z).
+pub fn pane_order(folders: &[Folder], order: &[String]) -> Vec<usize> {
+    let at: std::collections::HashMap<&str, usize> = order.iter().enumerate().map(|(i, p)| (p.as_str(), i)).collect();
+    let index: std::collections::HashMap<&str, usize> = folders.iter().enumerate().map(|(i, f)| (f.path.as_str(), i)).collect();
+    // Each folder's parent among them: its path less its last name. One at the top under the
+    // account's root folder has none: it's beside the root, not in it.
+    let parent = |f: &Folder| -> Option<usize> {
+        let tree = f.tree_path();
+        let base = f.path.len().saturating_sub(tree.len());
+        f.delimiter.and_then(|d| tree.rsplit_once(d)).and_then(|(up, _)| f.path.get(..base + up.len())).and_then(|up| index.get(up).copied())
+    };
+    let mut children: Vec<Vec<usize>> = vec![Vec::new(); folders.len()];
+    let mut roots = Vec::new();
+    for (i, f) in folders.iter().enumerate() {
+        match parent(f) {
+            Some(p) if p != i => children.get_mut(p).into_iter().for_each(|c| c.push(i)),
+            _ => roots.push(i),
+        }
+    }
+    let key = |&i: &usize| match folders.get(i) {
+        Some(f) if is_orderable(f) => (1, at.get(f.path.as_str()).copied().unwrap_or(usize::MAX), i),
+        _ => (0, 0, i),
+    };
+    roots.sort_by_key(key);
+    for c in &mut children {
+        c.sort_by_key(key);
+    }
+    // Depth first, a stack rather than recursion (a folder list is the server's).
+    let mut out = Vec::with_capacity(folders.len());
+    let mut seen = vec![false; folders.len()];
+    let mut stack: Vec<usize> = roots.into_iter().rev().collect();
+    while let Some(i) = stack.pop() {
+        if std::mem::replace(seen.get_mut(i).unwrap_or(&mut true), true) {
+            continue;
+        }
+        out.push(i);
+        stack.extend(children.get(i).into_iter().flatten().rev().copied());
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #353: under the root folder INBOX, `INBOX.Projects` is a top folder (its own folders
+    /// in it), in the user's order among the others; a folder elsewhere, a shared mailbox's and a
+    /// name that only starts like the root's are left as they are.
+    #[test]
+    fn folders_under_the_root_are_top_folders() {
+        let f = |path: &str, role| Folder { path: path.into(), delimiter: Some('.'), role, selectable: true, ..Default::default() };
+        let mut folders = vec![
+            f("INBOX.Projects.2026", FolderRole::Other),
+            f("INBOX.Alpha", FolderRole::Other),
+            f("INBOX.Projects", FolderRole::Other),
+            f("INBOX", FolderRole::Inbox),
+            f("INBOX.Sent", FolderRole::Sent),
+            f("INBOXES", FolderRole::Other),
+            Folder { mailbox: Some("desk@x".into()), ..f("INBOX.Desk", FolderRole::Other) },
+        ];
+        assert_eq!(inbox_root(&folders), None, "INBOXES isn't under it");
+        assert_eq!(inbox_root(&folders[..5]).as_deref(), Some("INBOX"));
+        let mut kept = folders[..5].to_vec();
+        arrange_folders(&mut kept, None, false);
+        assert!(kept.iter().all(|x| x.root == 0), "not guessed but for IMAP");
+        arrange_folders(&mut kept, None, true);
+        assert_eq!(kept.iter().find(|x| x.path == "INBOX.Sent").map(|x| x.root), Some(6), "guessed");
+        arrange_folders(&mut folders, Some("inbox."), false);
+        let root = |p: &str| folders.iter().find(|x| x.path == p).map(|x| (x.root, x.depth(), x.tree_path().to_string()));
+        assert_eq!(root("INBOX.Projects.2026"), Some((6, 1, "Projects.2026".into())));
+        assert_eq!(root("INBOX"), Some((0, 0, "INBOX".into())), "the root itself");
+        assert_eq!(root("INBOXES"), Some((0, 0, "INBOXES".into())));
+        assert_eq!(root("INBOX.Desk").map(|r| r.0), Some(0), "another mailbox's");
+        let mut named = vec![f("Entr&AOk-e", FolderRole::Other), f("Entr&AOk-e.Plans", FolderRole::Other)];
+        mark_root(&mut named, Some("Entrée"));
+        assert_eq!(named.iter().map(Folder::depth).collect::<Vec<_>>(), [0, 0], "its name as it reads");
+        let paths: Vec<&str> = pane_order(&folders, &["INBOX.Projects".into(), "INBOX.Alpha".into()])
+            .into_iter()
+            .filter_map(|i| folders.get(i))
+            .filter(|x| x.mailbox.is_none())
+            .map(|x| x.path.as_str())
+            .collect();
+        assert_eq!(paths, ["INBOX", "INBOX.Sent", "INBOX.Projects", "INBOX.Projects.2026", "INBOX.Alpha", "INBOXES"]);
+        mark_root(&mut folders, None);
+        assert!(folders.iter().all(|x| x.root == 0));
+    }
+
+    /// Issue #183: the user's order among siblings, folders inside following theirs, special
+    /// folders in their places; A to Z for what the order doesn't name.
+    #[test]
+    fn folders_go_in_the_users_order() {
+        let f = |path: &str, role| Folder { path: path.into(), delimiter: Some('/'), role, selectable: true, ..Default::default() };
+        let mut folders = vec![
+            f("INBOX", FolderRole::Inbox),
+            f("INBOX/Alpha", FolderRole::Other),
+            f("INBOX/Beta", FolderRole::Other),
+            f("Sent", FolderRole::Sent),
+            f("Clients", FolderRole::Other),
+            f("Clients/Acme", FolderRole::Other),
+            f("Projects", FolderRole::Other),
+            f("Zeta", FolderRole::Other),
+        ];
+        sort_folders(&mut folders);
+        let paths = |order: &[&str]| -> Vec<String> {
+            let order: Vec<String> = order.iter().map(|s| s.to_string()).collect();
+            pane_order(&folders, &order).into_iter().map(|i| folders[i].path.clone()).collect()
+        };
+        let az = paths(&[]);
+        assert_eq!(az, ["INBOX", "INBOX/Alpha", "INBOX/Beta", "Sent", "Clients", "Clients/Acme", "Projects", "Zeta"], "no order: A to Z");
+        assert_eq!(
+            paths(&["Zeta", "Clients", "INBOX/Beta"]),
+            ["INBOX", "INBOX/Beta", "INBOX/Alpha", "Sent", "Zeta", "Clients", "Clients/Acme", "Projects"],
+            "named first, Acme with Clients, the rest A to Z after; Inbox and Sent where they were"
+        );
+        assert_eq!(paths(&["Sent", "Gone"]), az, "a special folder, and one that's gone, change nothing");
+    }
 
     #[test]
     fn a_folder_made_in_another_follows_it() {

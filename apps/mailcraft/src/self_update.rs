@@ -58,7 +58,7 @@ use std::time::Duration;
 use mailcraft_engine::model::job::Release;
 use mailcraft_engine::newer_release;
 use mailcraft_net::updates::{self, Listing, Progress};
-use mailcraft_ui_egui::{InstallAsks, UpdateState};
+use mailcraft_ui_egui::{InstallAsks, UpdateOutcome, UpdateState};
 
 mod detect;
 #[cfg(test)]
@@ -82,6 +82,11 @@ const RETRY: Duration = Duration::from_secs(5 * 60);
 const JUST_INSTALLED_FOR: u64 = 24 * 3600;
 /// The marker recording it, in the data folder.
 const MARKER: &str = "update-installed.txt";
+/// The marker's last line once [`outcome`] has said how the install ended.
+const TOLD: &str = "told";
+/// How long after an install started a start of the same build counts it as failed: one sooner
+/// may come while it's still installing (MailCraft opened again at once).
+const INSTALL_TIME: u64 = 5 * 60;
 /// Where downloads wait, in the data folder.
 const DOWNLOADS: &str = "updates";
 
@@ -267,7 +272,25 @@ struct Shared {
     /// Wakes the window when where the updater is changes: an idle window draws no frames, and a
     /// minimized one only looks (`eframe::App::logic`) when woken.
     waker: Mutex<Option<Waker>>,
+    /// What the settings say of updating (issue #207, an organisation's #245): [`CHOICE_ON`] and
+    /// the rest. Read at each check, and as MailCraft closes.
+    choice: std::sync::atomic::AtomicU8,
+    /// File › About's Download was clicked (issue #386): the update is looked for and downloaded
+    /// at once, and installed as an automatic one is, whatever the settings say.
+    asked: AtomicBool,
+    /// Looked for at once: the thread's next check is now, not at its time.
+    now: AtomicBool,
+    /// Why the update asked for couldn't be had, until the window takes it.
+    failed: Mutex<Option<String>>,
 }
+
+/// Updating as the copy was installed, releases only, never; and not known yet (the settings
+/// still being read: nothing is asked or installed until they are, so an organisation's "never"
+/// holds from the start).
+const CHOICE_ON: u8 = 0;
+const CHOICE_STABLE: u8 = 1;
+const CHOICE_OFF: u8 = 2;
+const CHOICE_UNKNOWN: u8 = 3;
 
 /// What wakes the window.
 pub type Waker = Arc<dyn Fn() + Send + Sync>;
@@ -285,6 +308,11 @@ pub struct Updater {
     /// The commit this build was made from, when known.
     build_sha: Option<String>,
     shared: Arc<Shared>,
+    /// How the install started as MailCraft last closed ended ([`outcome`]), until the window takes it.
+    outcome: Arc<Mutex<Option<UpdateOutcome>>>,
+    /// The public keys a release's checksums must be signed with ([`updates::signed::KEYS`];
+    /// a test's own).
+    keys: &'static [&'static str],
 }
 
 impl Updater {
@@ -299,13 +327,23 @@ impl Updater {
             return None;
         };
         let first = std::env::var("MAILCRAFT_UPDATE_FIRST_CHECK").ok().and_then(|v| v.trim().parse::<u64>().ok()).map(Duration::from_secs);
-        Updater::new(kind, data, updates::Feed::current(), current_version(), stable()).launch(build_sha, first)
+        let mut updater = Updater::new(kind, data, updates::Feed::current(), current_version(), stable());
+        updater.build_sha.clone_from(&build_sha);
+        let said = outcome(&updater.data, &updater.version, &updater.build(), now());
+        *updater.outcome.lock().unwrap_or_else(PoisonError::into_inner) = said;
+        updater.launch(build_sha, first)
+    }
+
+    /// How the install started as MailCraft last closed ended, the first time it's asked.
+    pub fn take_outcome(&self) -> Option<UpdateOutcome> {
+        self.outcome.lock().unwrap_or_else(PoisonError::into_inner).take()
     }
 
     /// An updater for a copy installed as `kind`, counting as `version` (following releases only
     /// when `stable`), its downloads in `data`, its releases from `feed`; not started.
     fn new(kind: Kind, data: PathBuf, feed: updates::Feed, version: String, stable: bool) -> Updater {
-        Updater { kind, data, feed, version, stable, build_sha: None, shared: Arc::default() }
+        let shared = Shared { choice: CHOICE_UNKNOWN.into(), ..Shared::default() };
+        Updater { kind, data, feed, version, stable, build_sha: None, shared: Arc::new(shared), outcome: Arc::default(), keys: updates::signed::KEYS }
     }
 
     /// Start its thread: the first check after `first` (by default a minute, or ten seconds when
@@ -373,13 +411,57 @@ impl Updater {
         self.shared.later.store(true, Ordering::SeqCst);
     }
 
-    /// MailCraft is closing: install what's waiting (unless kept for later), and stop a download
-    /// (what came of it is carried on from next time).
+    /// What the settings say of updating (issue #207), for the next check: as installed,
+    /// releases only, or never.
+    pub fn follow_choice(&self, u: mailcraft_engine::policy::Updates) {
+        use mailcraft_engine::policy::Updates;
+        let n = match u {
+            Updates::On => CHOICE_ON,
+            Updates::Stable => CHOICE_STABLE,
+            Updates::Off => CHOICE_OFF,
+        };
+        self.shared.choice.store(n, Ordering::Release);
+    }
+
+    /// Whether updates are asked for and installed: the settings read, and not "never".
+    fn updating(&self) -> bool {
+        matches!(self.shared.choice.load(Ordering::Acquire), CHOICE_ON | CHOICE_STABLE)
+    }
+
+    /// File › About's Download (issue #386): the newest release looked for and downloaded now,
+    /// checked, and offered with Restart now, as an automatic update is, whatever the settings
+    /// say (they decide only whether MailCraft does it by itself). The window shows its progress
+    /// ([`Updater::state`]), or why it couldn't be had ([`Updater::take_failed`]).
+    pub fn update_now(&self) {
+        *self.shared.failed.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        self.shared.asked.store(true, Ordering::SeqCst);
+        self.shared.now.store(true, Ordering::SeqCst);
+        let _held = self.shared.asleep.lock().unwrap_or_else(PoisonError::into_inner);
+        self.shared.wake.notify_all();
+    }
+
+    /// Why the update asked for with [`Updater::update_now`] couldn't be had, once.
+    pub fn take_failed(&self) -> Option<String> {
+        self.shared.failed.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+
+    /// Whether what's waiting is installed as MailCraft closes: updating is on, or the update was
+    /// asked for by hand (issue #386); and it wasn't kept for later.
+    fn installs_on_close(&self) -> bool {
+        (self.updating() || self.shared.asked.load(Ordering::SeqCst)) && !self.shared.later.load(Ordering::SeqCst)
+    }
+
+    /// MailCraft is closing: install what's waiting (unless kept for later, or updating is off),
+    /// and stop a download (what came of it is carried on from next time).
     pub fn closing(&self) {
         self.shared.stop.store(true, Ordering::SeqCst);
         self.shared.wake.notify_all();
-        if self.shared.later.load(Ordering::SeqCst) {
-            log::info!("updates: the update waits for the next time MailCraft closes");
+        // Downloaded before updating was turned off (here, or by an organisation), and not asked
+        // for by hand: it stays put.
+        if !self.installs_on_close() {
+            if self.shared.later.load(Ordering::SeqCst) {
+                log::info!("updates: the update waits for the next time MailCraft closes");
+            }
             return;
         }
         if let Err(e) = self.install(self.shared.restart.load(Ordering::SeqCst)) {
@@ -396,10 +478,23 @@ impl Updater {
         let mut etag: Option<String> = None;
         let mut failed = 0u32;
         loop {
-            match self.check(build_sha, &mut etag) {
-                Ok(()) => failed = 0,
+            // Asked for by hand: looked for whatever the settings say, the list asked for whole.
+            let asked = self.shared.now.swap(false, Ordering::SeqCst);
+            if asked {
+                etag = None;
+            }
+            match self.check_asked(build_sha, &mut etag, asked) {
+                Ok(()) => {
+                    failed = 0;
+                    if asked && self.status() == Status::Waiting {
+                        self.say_failed("there's no newer version to update to".into());
+                    }
+                }
                 Err(e) => {
                     log::info!("updates: {e}");
+                    if asked {
+                        self.say_failed(e);
+                    }
                     failed = failed.saturating_add(1);
                     // The list is asked for whole again: its ETag would say "unchanged" and the
                     // download that failed would never be tried again in this run.
@@ -413,7 +508,13 @@ impl Updater {
         }
     }
 
-    /// Wait `d`: false when MailCraft is closing.
+    /// Why the update asked for couldn't be had, for the window.
+    fn say_failed(&self, why: String) {
+        *self.shared.failed.lock().unwrap_or_else(PoisonError::into_inner) = Some(why);
+        self.wake_window();
+    }
+
+    /// Wait `d`, or until an update is asked for: false when MailCraft is closing.
     fn sleep(&self, d: Duration) -> bool {
         let deadline = std::time::Instant::now() + d;
         let mut asleep = self.shared.asleep.lock().unwrap_or_else(PoisonError::into_inner);
@@ -422,7 +523,7 @@ impl Updater {
                 return false;
             }
             let now = std::time::Instant::now();
-            if now >= deadline {
+            if now >= deadline || self.shared.now.load(Ordering::SeqCst) {
                 return true;
             }
             asleep = match self.shared.wake.wait_timeout(asleep, deadline - now) {
@@ -432,8 +533,20 @@ impl Updater {
         }
     }
 
-    /// One look at the releases, and the download of a newer one.
+    /// One look at the releases, and the download of a newer one, as the thread takes it.
+    #[cfg(test)]
     fn check(&self, build_sha: Option<&str>, etag: &mut Option<String>) -> Result<(), String> {
+        self.check_asked(build_sha, etag, false)
+    }
+
+    /// [`Updater::check`]; `asked`: by hand, whatever the settings say (issue #386).
+    fn check_asked(&self, build_sha: Option<&str>, etag: &mut Option<String>, asked: bool) -> Result<(), String> {
+        // Turned off in the settings (or by the organisation), or the settings not read yet:
+        // nothing asked, unless asked for by hand.
+        if !self.updating() && !asked {
+            return Ok(());
+        }
+        let choice = self.shared.choice.load(Ordering::Acquire);
         let releases = match updates::releases_since(&self.feed, Some(&self.kind.suffix()), etag.as_deref()).map_err(|e| e.to_string())? {
             Listing::Unchanged => return Ok(()),
             Listing::Changed(list, tag) => {
@@ -441,7 +554,7 @@ impl Updater {
                 list
             }
         };
-        let Some(release) = newer_release(&self.version, build_sha, &releases, self.stable) else { return Ok(()) };
+        let Some(release) = newer_release(&self.version, build_sha, &releases, self.stable || choice == CHOICE_STABLE) else { return Ok(()) };
         if release.download.is_empty() {
             return Err(format!("{} has no {} to update with", release.tag, self.kind.suffix().trim_start_matches('-')));
         }
@@ -460,7 +573,7 @@ impl Updater {
     /// earlier try left there.
     fn download(&self, release: &Release) -> Result<(), String> {
         let dir = self.data.join(DOWNLOADS);
-        let expected = updates::expected_sum(release).map_err(|e| e.to_string())?;
+        let expected = updates::expected_sum_with(self.keys, release).map_err(|e| e.to_string())?;
         // An older version ready to install stays so while a newer one downloads.
         let ready = self.status();
         if !matches!(ready, Status::Ready { .. }) {
@@ -558,6 +671,36 @@ fn just_installed(data: &Path, tag: &str, now: u64, me: &str) -> bool {
     let (Some(done), Some(at)) = (lines.next(), lines.next().and_then(|a| a.trim().parse::<u64>().ok())) else { return false };
     let by = lines.next().map(str::trim).filter(|b| !b.is_empty());
     done.trim() == tag && by != Some(me) && now.checked_sub(at).is_some_and(|age| age < JUST_INSTALLED_FOR)
+}
+
+/// How the install the marker in `data` names ended, as build `me` (version `version`) sees it,
+/// once: a marker under a day old written by another build that named this version means this
+/// is what it installed; one this very build wrote (at least [`INSTALL_TIME`] ago) means the
+/// install didn't take, and the version is offered again ([`just_installed`]). The marker then
+/// notes it was said, so it's said the once (as EffectCraft's updater says at its first start
+/// after an update how it ended).
+fn outcome(data: &Path, version: &str, me: &str, now: u64) -> Option<UpdateOutcome> {
+    let path = data.join(MARKER);
+    let text = std::fs::read_to_string(&path).ok()?;
+    let mut lines = text.lines().map(str::trim);
+    let (tag, at) = (lines.next()?, lines.next()?.parse::<u64>().ok()?);
+    let by = lines.next().unwrap_or_default();
+    if lines.next() == Some(TOLD) {
+        return None;
+    }
+    let age = now.checked_sub(at).filter(|age| *age < JUST_INSTALLED_FOR)?;
+    let named = tag.trim_start_matches('v');
+    let said = if named == version && by != me {
+        UpdateOutcome::Updated { version: named.to_string() }
+    } else if by == me && named != version && age >= INSTALL_TIME {
+        UpdateOutcome::NotInstalled { version: named.to_string() }
+    } else {
+        return None;
+    };
+    if let Err(e) = mailcraft_engine::store::write_atomic(&path, format!("{tag}\n{at}\n{by}\n{TOLD}\n").as_bytes()) {
+        log::warn!("updates: couldn't note the update was told: {e}");
+    }
+    Some(said)
 }
 
 fn now() -> u64 {

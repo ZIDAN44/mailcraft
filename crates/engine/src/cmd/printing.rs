@@ -3,12 +3,18 @@
 //! to click.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use mailcraft_mime::layout;
 use mailcraft_model::MessageKey;
 use mailcraft_print as print;
 
 use super::*;
+
+mod hours;
+mod pim;
+
+pub(super) use pim::commands;
 
 /// CSS pixels to points.
 const PT: f32 = 0.75;
@@ -22,6 +28,10 @@ const PICTURES_BYTES: usize = 64 << 20;
 /// Tables nested deeper than this are printed without their boxes.
 const MAX_DEPTH: usize = 24;
 const LINK: [u8; 3] = [0x0B, 0x57, 0xD0];
+/// A link's colour on a dark box.
+const LIGHT_LINK: [u8; 3] = [0xD3, 0xE3, 0xFD];
+/// Typefaces looked for, at most (the text in others prints in the usual font).
+const MAX_TYPEFACES: usize = 8;
 
 impl Session {
     /// The open message as a PDF: subject, header and the names of its attachments, then the
@@ -30,31 +40,74 @@ impl Session {
     pub fn message_pdf(&self) -> Result<Vec<u8>, CmdError> {
         let r = self.reading.as_ref().ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
         let m = r.parsed.as_ref().ok_or_else(|| CmdError::Disabled("the message is still downloading".into()))?;
-        let mut header = vec![("From".to_string(), m.from.to_string())];
+        // In the window's language, the date as MailCraft writes it there (issue #291).
+        let w = &self.mail_words.print;
+        let mut header = vec![(w.from.clone(), m.from.to_string())];
         if !m.to.is_empty() {
-            header.push(("To".into(), mailcraft_model::addr::format_list(&m.to)));
+            header.push((w.to.clone(), mailcraft_model::addr::format_list(&m.to)));
         }
         if !m.cc.is_empty() {
-            header.push(("Cc".into(), mailcraft_model::addr::format_list(&m.cc)));
+            header.push((w.cc.clone(), mailcraft_model::addr::format_list(&m.cc)));
         }
         if m.date > 0 {
-            header.push(("Date".into(), mailcraft_model::dates::full_time(m.date, &self.clock)));
+            header.push((w.date.clone(), self.mail_words.time(m.date, &self.clock)));
         }
         let files: Vec<String> = m.attachments.iter().filter(|a| !a.inline).map(|a| a.name.clone()).collect();
         if !files.is_empty() {
-            header.push(("Attachments".into(), files.join(", ")));
+            header.push((w.attachments.clone(), files.join(", ")));
         }
-        let mut printing = Printing { s: self, key: &r.key, p: m, raw: None, own: None, pictures: Vec::new(), by_src: HashMap::new(), pixels: 0 };
+        let mut printing = Printing {
+            s: self,
+            key: &r.key,
+            p: m,
+            raw: None,
+            own: None,
+            pictures: Vec::new(),
+            by_src: HashMap::new(),
+            pixels: 0,
+            not_loaded: false,
+            typefaces: Vec::new(),
+        };
         // A formatted message: its layout, or (one with no columns) its lines.
         let blocks = if !m.layout.is_empty() {
-            printing.blocks(&m.layout, 0, false)
+            printing.blocks(&m.layout, 0, None)
         } else if !m.rich.is_empty() {
-            vec![print::Block::Text(printing.runs(&m.rich, false))]
+            vec![print::Block::Text(printing.runs(&m.rich, None))]
         } else {
             Vec::new()
         };
-        let doc = print::Doc { title: m.subject.clone(), header, body: m.text.clone(), rich: Vec::new(), blocks, pictures: printing.pictures };
-        let fonts = self.print_fonts.as_ref().map(|(r, b)| print::Fonts { regular: r, bold: b.as_deref() });
+        let note = if printing.not_loaded { w.not_loaded.clone() } else { String::new() };
+        let doc = print::Doc {
+            title: m.subject.clone(),
+            header,
+            note,
+            cut: w.cut.clone(),
+            body: m.text.clone(),
+            rich: Vec::new(),
+            blocks,
+            pictures: printing.pictures,
+            rtl: w.rtl,
+            paper: self.print_paper,
+        };
+        let fallbacks: Vec<&[u8]> = self.print_fallbacks.iter().map(|f| (**f).as_ref()).collect();
+        // The typefaces its text is in, as the computer has them (issue #323).
+        let files: Vec<(&str, Arc<[u8]>, Option<Arc<[u8]>>)> = match &self.print_typeface {
+            Some(face) => printing
+                .typefaces
+                .iter()
+                .filter_map(|name| {
+                    let regular = face(name, false)?;
+                    // A typeface with no bold gives its regular face for it: its bold prints in that.
+                    let bold = face(name, true).filter(|b| b[..] != regular[..]);
+                    Some((name.as_str(), regular, bold))
+                })
+                .collect(),
+            None => Vec::new(),
+        };
+        let typefaces: Vec<print::Typeface<'_>> =
+            files.iter().map(|(name, regular, bold)| print::Typeface { name, regular, bold: bold.as_deref() }).collect();
+        let fonts =
+            self.print_fonts.as_ref().map(|(r, b)| print::Fonts { regular: r, bold: b.as_deref(), fallbacks: &fallbacks, typefaces: &typefaces });
         Ok(print::pdf(&doc, fonts))
     }
 }
@@ -74,6 +127,10 @@ struct Printing<'a> {
     /// Each picture address looked up: its place in `pictures`, or that there's none.
     by_src: HashMap<String, Option<usize>>,
     pixels: u64,
+    /// A picture from the web is left out: not loaded (a tracking one aside, never loaded).
+    not_loaded: bool,
+    /// The typefaces its text is in, each once, at most [`MAX_TYPEFACES`].
+    typefaces: Vec<String>,
 }
 
 impl Printing<'_> {
@@ -94,12 +151,15 @@ impl Printing<'_> {
         }
         let lower = src.trim().to_ascii_lowercase();
         let bytes: Vec<u8> = if lower.starts_with("https://") || lower.starts_with("http://") {
-            if !self.s.pictures_allowed() || self.p.trackers.pictures.iter().any(|t| t == src) {
+            if self.p.trackers.pictures.iter().any(|t| t == src) {
                 return None;
             }
-            match self.s.pictures.get(src) {
+            match self.s.pictures.get(src).filter(|_| self.s.pictures_allowed()) {
                 Some(crate::Picture::Ready(b)) => b.to_vec(),
-                _ => return None,
+                _ => {
+                    self.not_loaded = true;
+                    return None;
+                }
             }
         } else {
             let index = mailcraft_mime::picture_attachment(self.p, src)?;
@@ -142,9 +202,9 @@ impl Printing<'_> {
 
     /// A formatted message's lines as the PDF prints them (issue #72: it printed the plain
     /// text, its formatting gone). A picture that can't be shown is its description.
-    /// `on_background`: they're in a box with a background of its own, which is printed, so a
-    /// light colour written on it is kept.
-    fn runs(&mut self, rich: &mailcraft_mime::RichText, on_background: bool) -> Vec<Vec<print::Run>> {
+    /// `behind`: the background of the box they're in, which is printed, so a light colour
+    /// written on it is kept.
+    fn runs(&mut self, rich: &mailcraft_mime::RichText, behind: Option<[u8; 3]>) -> Vec<Vec<print::Run>> {
         let mut out = Vec::with_capacity(rich.len());
         for line in rich {
             let mut runs = Vec::with_capacity(line.len());
@@ -165,12 +225,19 @@ impl Printing<'_> {
                     underline: s.link.is_some(),
                     strike: s.strike,
                     size: heading.or(s.size.map(|px| f32::from(px) * PT)),
-                    color: s.color.or(s.link.as_ref().map(|_| LINK)),
+                    color: s.color.or(s.link.as_ref().map(|_| link_on(s.background.or(behind)))),
                     background: s.background,
-                    on_background,
+                    on_background: behind.is_some(),
                     link: s.link.clone(),
                     picture: None,
+                    font: s.font.clone().filter(|_| !s.code),
                 };
+                if let Some(name) = &run.font
+                    && self.typefaces.len() < MAX_TYPEFACES
+                    && !self.typefaces.iter().any(|t| t.eq_ignore_ascii_case(name))
+                {
+                    self.typefaces.push(name.clone());
+                }
                 if let Some(src) = &s.image {
                     match self.picture(src) {
                         Some(index) => {
@@ -204,16 +271,16 @@ impl Printing<'_> {
         out
     }
 
-    fn blocks(&mut self, blocks: &[layout::Block], depth: usize, on_background: bool) -> Vec<print::Block> {
+    fn blocks(&mut self, blocks: &[layout::Block], depth: usize, behind: Option<[u8; 3]>) -> Vec<print::Block> {
         let mut out = Vec::with_capacity(blocks.len());
         for b in blocks {
             match b {
-                layout::Block::Text(lines) => out.push(print::Block::Text(self.runs(lines, on_background))),
-                layout::Block::Table(t) if depth < MAX_DEPTH => out.push(print::Block::Table(self.table(t, depth, on_background))),
+                layout::Block::Text(lines) => out.push(print::Block::Text(self.runs(lines, behind))),
+                layout::Block::Table(t) if depth < MAX_DEPTH => out.push(print::Block::Table(self.table(t, depth, behind))),
                 // Too deep to box: what it says, one cell after another, on the paper.
                 layout::Block::Table(t) => {
                     for cell in t.rows.iter().flatten() {
-                        out.extend(self.blocks(&cell.blocks, depth, false));
+                        out.extend(self.blocks(&cell.blocks, depth, None));
                     }
                 }
             }
@@ -221,9 +288,9 @@ impl Printing<'_> {
         out
     }
 
-    fn table(&mut self, t: &layout::Table, depth: usize, on_background: bool) -> print::Table {
+    fn table(&mut self, t: &layout::Table, depth: usize, behind: Option<[u8; 3]>) -> print::Table {
         let pt = |px: u16| f32::from(px) * PT;
-        let on = on_background || t.background.is_some();
+        let on = t.background.or(behind);
         print::Table {
             rows: t.rows.iter().map(|row| row.iter().map(|c| self.cell(c, depth, on)).collect()).collect(),
             width: t.width.map(width),
@@ -237,9 +304,9 @@ impl Printing<'_> {
         }
     }
 
-    fn cell(&mut self, c: &layout::Cell, depth: usize, on_background: bool) -> print::Cell {
+    fn cell(&mut self, c: &layout::Cell, depth: usize, behind: Option<[u8; 3]>) -> print::Cell {
         let pt = |px: u16| f32::from(px) * PT;
-        let on = on_background || c.background.is_some();
+        let on = c.background.or(behind);
         let mut blocks = self.blocks(&c.blocks, depth + 1, on);
         // What's placed over it goes under it: the page has one layer.
         for over in &c.overlays {
@@ -262,6 +329,17 @@ impl Printing<'_> {
             borders: c.borders.map(|b| b.map(line)),
         }
     }
+}
+
+/// The colour of a link with none of its own, on what's `behind` it: the one that reads.
+fn link_on(behind: Option<[u8; 3]>) -> [u8; 3] {
+    // How bright a colour looks, 0 to 1 (as WCAG weighs it, with its curve squared).
+    let light = |c: [u8; 3]| {
+        let [r, g, b] = c.map(|v| (f32::from(v) / 255.0).powi(2));
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    };
+    let contrast = |a: [u8; 3], b: [u8; 3]| (light(a).max(light(b)) + 0.05) / (light(a).min(light(b)) + 0.05);
+    if behind.is_some_and(|b| contrast(LIGHT_LINK, b) > contrast(LINK, b)) { LIGHT_LINK } else { LINK }
 }
 
 /// The room a picture that isn't shown takes, in points, when it says its width in pixels (and
@@ -295,4 +373,20 @@ fn align(a: layout::Align) -> print::Align {
 
 fn line(l: layout::Line) -> print::Line {
     print::Line { width: f32::from(l.width) * PT, color: l.color }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A link with no colour of its own reads on the paper and on a box, light or dark.
+    #[test]
+    fn a_link_prints_in_a_colour_that_reads() {
+        for light in [None, Some([255, 255, 255]), Some([255, 226, 92]), Some([0xEE, 0xEE, 0xEE])] {
+            assert_eq!(link_on(light), LINK, "{light:?}");
+        }
+        for dark in [[0, 0, 0], [0x20, 0x30, 0x50], [0x1A, 0x73, 0xE8], [0xB0, 0, 0x20]] {
+            assert_eq!(link_on(Some(dark)), LIGHT_LINK, "{dark:?}");
+        }
+    }
 }

@@ -158,9 +158,9 @@ fn marked(styled: String, came: &str, text: Option<String>, copy: bool, hide: bo
     }
 }
 
-/// `html` for the rich text with the size of its text marked, when it sets any and all of it
-/// can be read; `None` to read it as it is.
-pub(crate) fn sized_html(html: &str) -> Option<String> {
+/// `html` for the rich text with the size and typeface of its text marked, when it sets any and
+/// all of it can be read, and the typefaces its marks are of; `None` to read it as it is.
+pub(crate) fn sized_html(html: &str) -> Option<(String, Vec<String>)> {
     let lower = html.to_ascii_lowercase();
     if !sets_sizes(&lower) || html.len() > crate::WRITTEN_MAX {
         return None;
@@ -168,8 +168,9 @@ pub(crate) fn sized_html(html: &str) -> Option<String> {
     std::panic::catch_unwind(|| {
         let tree = parse_as(html, false)?;
         let mut out = String::with_capacity(html.len() + html.len() / 8);
-        write_as(&Kid::El(tree.root), &mut out, How { sizing: true, ..How::as_written() });
-        Some(out)
+        let faces = std::cell::RefCell::new(Vec::new());
+        write_as(&Kid::El(tree.root), &mut out, How { sizing: true, faces: Some(&faces), ..How::as_written() });
+        Some((out, faces.into_inner()))
     })
     .ok()
     .flatten()
@@ -177,7 +178,7 @@ pub(crate) fn sized_html(html: &str) -> Option<String> {
 
 /// How the tree is written: nothing of it (the default) writes it as it is, without its styles.
 #[derive(Clone, Copy, Default)]
-pub(super) struct How {
+pub(super) struct How<'a> {
     /// What's hidden from Outlook left out.
     pub(super) leave_hidden: bool,
     /// Layout tables written as blocks.
@@ -197,30 +198,39 @@ pub(super) struct How {
     /// The text here is bold (`font-weight` on a box around it: the text converter reads bold
     /// from `<b>` alone, and a step's name or a total set bold by its cell came out plain).
     pub(super) bold: bool,
+    /// The text here is in italics (`font-style` on a box around it, as `bold`: a total Excel
+    /// sets in italics by its cell's class came out upright).
+    pub(super) italic: bool,
+    /// The typefaces of the text here, as the box around it writes them (issue #323: the first
+    /// marked around it, [`crate::html::typeface_mark`]).
+    pub(super) face: Option<&'a str>,
+    /// The typefaces marked so far, by their places (none: typefaces aren't marked).
+    pub(super) faces: Option<&'a std::cell::RefCell<Vec<String>>>,
     /// Inside a layout table written as blocks: its table parts are written as blocks too.
     pub(super) layout: bool,
 }
 
-impl How {
+impl<'a> How<'a> {
     /// As it was written, styles and all (to hand to the text converter).
-    pub(super) fn as_written() -> How {
+    pub(super) fn as_written() -> How<'a> {
         How { styles: true, ..How::default() }
     }
 
     /// Without what's hidden from Outlook (a layout's text, as it's shown), the size of its text
-    /// marked (`size`: what's around it), and bold where the boxes around it are (`bold`).
-    pub(super) fn shown(size: u16, bold: bool) -> How {
-        How { leave_hidden: true, styles: true, sizing: true, size, bold, ..How::default() }
+    /// marked (`size`: what's around it), and bold or in italics, or in a typeface (`face`, its
+    /// place in `faces`), where the boxes around it are.
+    pub(super) fn shown(size: u16, bold: bool, italic: bool, face: Option<&'a str>, faces: &'a std::cell::RefCell<Vec<String>>) -> How<'a> {
+        How { leave_hidden: true, styles: true, sizing: true, size, bold, italic, face, faces: Some(faces), ..How::default() }
     }
 
     /// [`How::shown`], every table in it written as blocks.
-    pub(super) fn flat(size: u16, bold: bool) -> How {
-        How { blocks: true, flat: true, ..How::shown(size, bold) }
+    pub(super) fn flat(size: u16, bold: bool, italic: bool, face: Option<&'a str>, faces: &'a std::cell::RefCell<Vec<String>>) -> How<'a> {
+        How { blocks: true, flat: true, ..How::shown(size, bold, italic, face, faces) }
     }
 
     /// What a message's text is read from: without what's hidden from Outlook nor the styles,
     /// layout tables written as blocks when `blocks`.
-    pub(super) fn text(blocks: bool) -> How {
+    pub(super) fn text(blocks: bool) -> How<'a> {
         How { leave_hidden: true, blocks, ..How::default() }
     }
 }
@@ -232,7 +242,7 @@ fn table_part(tag: &str) -> bool {
 
 /// Markup for a part of the tree, as `how` says. It goes no deeper than the tree, whose depth is
 /// capped ([`MAX_OPEN`]).
-pub(super) fn write_as(k: &Kid, out: &mut String, how: How) {
+pub(super) fn write_as<'a>(k: &'a Kid, out: &mut String, how: How<'a>) {
     // Counted with the passes over hostile input ([`mailcraft_model::work`]): what's in a box is
     // written again for each box around it that's read on its own.
     mailcraft_model::work::steps(match k {
@@ -241,19 +251,36 @@ pub(super) fn write_as(k: &Kid, out: &mut String, how: How) {
     });
     match k {
         // Its size around the words: a space outside it stays a space between words.
-        Kid::Text(t) if how.sizing && (how.size > 0 || how.bold) && !t.trim().is_empty() => {
+        Kid::Text(t) if how.sizing && (how.size > 0 || how.bold || how.italic || how.face.is_some()) && !t.trim().is_empty() => {
+            let face = how
+                .face
+                .and_then(crate::html::fonts::family)
+                .zip(how.faces)
+                .and_then(|(f, faces)| crate::html::typeface_mark(&f, &mut faces.borrow_mut()));
             let words = t.trim();
             let before = t.len() - t.trim_start().len();
             escaped(t.get(..before).unwrap_or(""), out, false);
             if how.bold {
                 out.push_str("<b>");
             }
+            if how.italic {
+                out.push_str("<i>");
+            }
             if how.size > 0 {
                 out.push(crate::html::size_mark(how.size));
             }
+            if let Some(mark) = face {
+                out.push(mark);
+            }
             escaped(words, out, false);
+            if face.is_some() {
+                out.push(crate::html::TYPEFACE_END);
+            }
             if how.size > 0 {
                 out.push(crate::html::SIZE_END);
+            }
+            if how.italic {
+                out.push_str("</i>");
             }
             if how.bold {
                 out.push_str("</b>");
@@ -271,7 +298,11 @@ pub(super) fn write_as(k: &Kid, out: &mut String, how: How) {
             if how.leave_hidden && n.attr("style").is_some_and(crate::html::mso_hidden) {
                 return;
             }
-            let how = if how.sizing { How { size: n.text_size(how.size), bold: n.bold(how.bold), ..how } } else { how };
+            let how = if how.sizing {
+                How { size: n.text_size(how.size), bold: n.bold(how.bold), italic: n.italic(how.italic), face: n.typefaces().or(how.face), ..how }
+            } else {
+                how
+            };
             let (tag, how) = match n.tag.as_str() {
                 // Its text as it's written, in a box that ends (`<plaintext>` doesn't, and the
                 // tags written after it showed as text; found in review).

@@ -86,13 +86,16 @@ impl Data {
                 }
             }
         }
-        let destroy: Vec<String> = args
+        let (refused, destroy): (Vec<String>, Vec<String>) = args
             .get("destroy")
             .and_then(Value::as_array)
-            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
-            .unwrap_or_default();
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect::<Vec<String>>())
+            .unwrap_or_default()
+            .into_iter()
+            .partition(|id| self.keep.contains(id));
         self.emails.retain(|e| !destroy.contains(&e.id));
-        (name.into(), json!({"accountId": ACCOUNT, "notUpdated": not_updated, "destroyed": destroy}))
+        let not_destroyed: Map<String, Value> = refused.into_iter().map(|id| (id, json!({"type": "forbidden"}))).collect();
+        (name.into(), json!({"accountId": ACCOUNT, "notUpdated": not_updated, "destroyed": destroy, "notDestroyed": not_destroyed}))
     }
 
     /// `Email/import`: emails made from blobs uploaded.
@@ -107,7 +110,7 @@ impl Data {
                 blob: blob.clone(),
                 mailboxes: keys("mailboxIds"),
                 keywords: keys("keywords"),
-                received: "2030-01-01T00:00:00Z".into(),
+                received: v["receivedAt"].as_str().unwrap_or("2030-01-01T00:00:00Z").into(),
             });
             created.insert(k, json!({"id": id, "blobId": blob}));
         }

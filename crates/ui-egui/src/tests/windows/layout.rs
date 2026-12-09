@@ -169,10 +169,14 @@ fn a_small_window_keeps_room_to_read_and_write() {
     let over: Vec<_> = found.iter().filter(|f| f.starts_with("over")).collect();
     assert!(over.is_empty(), "{over:?}");
     let top = |name: &str| drawn.iter().find(|p| p.text == crate::i18n::t(name)).map(|p| p.ink.min.y);
-    let (book, link) = (top("Address Book"), top("Link"));
-    assert!(book.is_some() && link.is_some(), "the ribbon's buttons are drawn");
-    let apart = link.unwrap_or(0.0) - book.unwrap_or(0.0);
-    assert!((0.0..=40.0).contains(&apart), "rows {apart} apart");
+    // The ribbon's buttons on one row (their words given up as it needs), or the next at the
+    // start of the next row: the font size's box and the words still drawn no further apart
+    // than that.
+    let bold = top("11").expect("the ribbon is drawn");
+    for name in ["Attach file", "Link"] {
+        let apart = top(name).map_or(0.0, |y| y - bold);
+        assert!((0.0..=40.0).contains(&apart), "{name}: rows {apart} apart");
+    }
 }
 
 /// The calendar, tasks, people and the File page in the smallest window, in languages with long
@@ -372,7 +376,16 @@ fn the_ribbon_hides_and_a_tab_shows_it_for_now() {
         frame(&ctx, &mut a, vec![]);
     }
     let ribbon = a.ui.ribbon_rect.expect("the ribbon is drawn");
-    let rows_before = a.ui.list_page;
+    // Where the list's first row is: higher once the ribbon's room is the list's.
+    let first_row = |ctx: &egui::Context, a: &mut MailApp| {
+        named(ctx, a, SIZE.with(Cell::get))
+            .iter()
+            .filter(|n| n.role == egui::accesskit::Role::ListItem)
+            .filter_map(|n| n.rect)
+            .map(|r| r.top())
+            .fold(f32::INFINITY, f32::min)
+    };
+    let row_before = first_row(&ctx, &mut a);
     a.run("view.hideRibbon", json!({}));
     assert!(a.session.prefs.ribbon_hidden);
     for _ in 0..3 {
@@ -380,7 +393,8 @@ fn the_ribbon_hides_and_a_tab_shows_it_for_now() {
     }
     assert!(a.ui.ribbon_rect.is_none(), "the ribbon's buttons are gone");
     assert!(a.ui.top_bar_rect.is_some(), "the top bar, with the tabs, stays");
-    assert!(a.ui.list_page > rows_before, "{} rows, {rows_before} before", a.ui.list_page);
+    let row_after = first_row(&ctx, &mut a);
+    assert!(row_after < row_before - 20.0, "the list's first row at {row_after}, {row_before} before");
     // A tab shows its buttons, over where they were.
     click_named(&ctx, &mut a, "View");
     frame(&ctx, &mut a, vec![]);
@@ -405,12 +419,14 @@ fn the_ribbon_hides_and_a_tab_shows_it_for_now() {
     assert!(a.ui.ribbon_rect.is_none(), "its tab clicked again puts it away");
     // Ctrl+F1 brings it back for good.
     frame(&ctx, &mut a, vec![key(egui::Key::F1, egui::Modifiers::COMMAND)]);
-    for _ in 0..2 {
+    for _ in 0..6 {
         frame(&ctx, &mut a, vec![]);
     }
     assert!(!a.session.prefs.ribbon_hidden);
     assert!(a.ui.ribbon_rect.is_some());
-    assert_eq!(a.ui.list_page, rows_before);
+    // The list under it again (the View tab, picked above, is the one shown: its own height).
+    let back = a.ui.ribbon_rect.map_or(0.0, |r| r.bottom());
+    assert!(first_row(&ctx, &mut a) > back, "the list under the ribbon");
 }
 
 /// The single-line list's head is one line: the folder's name, and on the same line the filter,
@@ -433,7 +449,7 @@ fn the_single_line_list_has_its_head_on_one_line() {
         (name, menu)
     };
     a.run("view.singleLine", json!({}));
-    let (name, filter) = places(&ctx, &mut a, "All ⏷");
+    let (name, filter) = places(&ctx, &mut a, "All");
     let name = name.expect("the folder's name is on the filter's line");
     assert!(filter.left() > name.right(), "the filter after the name: {name:?} {filter:?}");
     // Its menu has the filters.
@@ -442,7 +458,7 @@ fn the_single_line_list_has_its_head_on_one_line() {
     click_named(&ctx, &mut a, "Unread");
     frame(&ctx, &mut a, vec![]);
     assert_eq!(a.session.filter, mailcraft_engine::ListFilter::Unread);
-    places(&ctx, &mut a, "Unread ⏷");
+    places(&ctx, &mut a, "Unread");
 }
 
 /// The single-line list's head keeps the Inbox's Focused and Other: one of them clicked shows
@@ -598,4 +614,146 @@ fn the_single_line_list_has_a_message_on_one_line() {
     a.run("view.singleLine", json!({"on": false}));
     let (who, what) = places(&ctx, &mut a);
     assert!(what.top() > who.bottom() - 4.0, "the subject under the sender again: {who:?} {what:?}");
+}
+
+/// Issue #171: the message list's width, as dragged, is there at the next start (it went back to
+/// its first width every time), as is the folder pane's; a damaged size isn't taken.
+#[test]
+fn the_panes_keep_their_sizes_between_starts() {
+    let (mut a, _) = app("pane-sizes");
+    let ctx = egui::Context::default();
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let first = a.ui.pane_sizes;
+    let (folders, list) = (first.folders.expect("the folder pane's width"), first.list.expect("the list's width"));
+    // The edge between the list and the reading pane, dragged 100 points to the right.
+    let edge = egui::pos2(folders + list + 1.0, 400.0);
+    let press = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    frame(&ctx, &mut a, vec![Event::PointerMoved(edge)]);
+    frame(&ctx, &mut a, vec![press(edge, true)]);
+    for dx in [25.0, 50.0, 75.0, 100.0] {
+        frame(&ctx, &mut a, vec![Event::PointerMoved(edge + egui::vec2(dx, 0.0))]);
+    }
+    frame(&ctx, &mut a, vec![press(edge + egui::vec2(100.0, 0.0), false)]);
+    frame(&ctx, &mut a, vec![]);
+    let wider = a.ui.pane_sizes.list.unwrap();
+    assert!((wider - list - 100.0).abs() <= 2.0, "dragged from {list} to {wider}");
+
+    // Started again with the settings kept: as dragged.
+    let saved = a.saved_state();
+    let (mut b, _) = app("pane-sizes-again");
+    b.restore_state(&saved);
+    let ctx = egui::Context::default();
+    for _ in 0..3 {
+        frame(&ctx, &mut b, vec![]);
+    }
+    assert_eq!(b.ui.pane_sizes.list, Some(wider));
+    assert_eq!(b.ui.pane_sizes.folders, Some(folders));
+
+    // A size no pane has (a damaged settings file): not taken.
+    let (mut c, _) = app("pane-sizes-damaged");
+    c.restore_state(&json!({"panes": {"list": -5.0, "folders": 1e30}}));
+    assert_eq!((c.ui.pane_sizes.list, c.ui.pane_sizes.folders), (None, None));
+}
+
+/// Issue #172: MailCraft starts in what File › Options › Start in says: All Inboxes, or the
+/// folder open when it last closed; the first Inbox when nothing is said, as before.
+#[test]
+fn it_starts_in_the_folder_chosen() {
+    use mailcraft_engine::View;
+    let (mut a, _) = app("start-in");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    options_part(&mut a, crate::backstage::Section::Mail);
+    let tall = egui::vec2(1280.0, 2400.0);
+    drawn_text(&ctx, &mut a, tall);
+    let shown = drawn_strings(&ctx, &mut a, tall);
+    assert!(shown.iter().any(|s| s == "Start in") && shown.iter().any(|s| s == "The first account's Inbox"), "{shown:?}");
+    a.ui.backstage = None;
+    a.run("options.startIn", json!({"open": "allInboxes"}));
+    let (mut b, _) = app("start-in-again");
+    b.restore_state(&a.saved_state());
+    assert_eq!(b.session.view, View::Unified { role: mailcraft_engine::model::FolderRole::Inbox });
+    // The folder open last.
+    a.run("options.startIn", json!({"open": "last"}));
+    a.run("folder.open", json!({"account": "sample", "folder": "Projects"}));
+    let (mut b, _) = app("start-in-last");
+    b.restore_state(&a.saved_state());
+    assert_eq!(b.session.view, View::Folder { account: "sample".into(), folder: "Projects".into() });
+    assert!(b.session.list.iter().all(|m| m.key.folder == "Projects"), "its mail listed");
+    // Nothing said (settings from before): the first Inbox.
+    let (mut c, _) = app("start-in-before");
+    c.restore_state(&json!({"prefs": {"compact": true}}));
+    assert_eq!(c.session.view, View::Folder { account: "sample".into(), folder: "INBOX".into() });
+}
+
+/// Issue #200: a search's heading, holding a long query, is cut short inside the list (the whole
+/// of it on hover), and the list keeps its width: it grew as wide as it goes, and the heading
+/// still ran past its edge.
+#[test]
+fn a_long_searchs_heading_stays_in_the_list() {
+    let (mut a, _) = app("long-search-heading");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    for _ in 0..3 {
+        drawn_text(&ctx, &mut a, size);
+    }
+    let (folders, list) = (a.ui.pane_sizes.folders.unwrap(), a.ui.pane_sizes.list.unwrap());
+    let query = format!("subject:\"{}\"", "Re: the grading notes for reels two and three, warmer, and the sound mix ".repeat(3));
+    a.run("search.run", json!({"query": query}));
+    let mut heading = None;
+    for _ in 0..4 {
+        heading = drawn_text(&ctx, &mut a, size).into_iter().find(|d| d.text.starts_with("Results for"));
+    }
+    let heading = heading.expect("the search's heading");
+    assert_eq!(a.ui.pane_sizes.list, Some(list), "the list keeps its width");
+    assert!(heading.rect.right() <= folders + list, "{:?} runs past the list's edge at {}", heading.rect, folders + list);
+}
+
+/// The ribbon fitted to a window too narrow for all its words keeps its buttons where they are,
+/// frame after frame: a menu button's arrow went with its words, the fit put them back for room
+/// it hadn't, and the ribbon changed every frame (a click went to the wrong button).
+#[test]
+fn a_fitted_ribbon_holds_still() {
+    let (mut a, _) = app("ribbon-still");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let k = first_message(&a);
+    a.run("list.open", json!({"key": k}));
+    // Every width from 900 to 1400: one where the fit is on the edge flips with each frame.
+    for w in (900..=1400).step_by(10).map(|w| w as f32) {
+        let size = egui::vec2(w, 800.0);
+        for _ in 0..4 {
+            sized_frame(&ctx, &mut a, size, vec![]);
+        }
+        let flag = |ctx: &egui::Context, a: &mut MailApp| named(ctx, a, size).into_iter().find(|n| n.name() == Some("Flag")).and_then(|n| n.rect);
+        let first = flag(&ctx, &mut a);
+        for _ in 0..3 {
+            assert_eq!(flag(&ctx, &mut a), first, "{w}: Flag moved");
+        }
+    }
+}
+
+/// Shade every other message: on, the list's rows alternate with a light shade; off, as it
+/// starts, no row has it.
+#[test]
+fn every_other_message_is_shaded_when_asked() {
+    let (mut a, _) = app("striped-list");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    let shaded = |ctx: &egui::Context, a: &mut MailApp| {
+        let t = a.ui.tokens;
+        let shade = crate::motion::mix(t.surface, t.border, 0.3);
+        frame(ctx, a, vec![]);
+        let out = sized_frame(ctx, a, size, vec![]);
+        out.shapes.iter().filter(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == shade && r.rect.width() > 200.0)).count()
+    };
+    assert_eq!(shaded(&ctx, &mut a), 0, "off as it starts");
+    a.run("view.stripedList", json!({"on": true}));
+    assert!(a.session.prefs.striped_list);
+    assert!(shaded(&ctx, &mut a) >= 2, "every other row shaded");
+    a.run("view.stripedList", json!({"on": false}));
+    assert_eq!(shaded(&ctx, &mut a), 0, "off again");
 }

@@ -28,6 +28,16 @@ impl Session {
     fn row_toward(&self, toward: Toward) -> Option<usize> {
         let last = self.row_count().checked_sub(1)?;
         let cur = self.focus.as_ref().and_then(|k| self.msg_row_of(k));
+        // The focus on a heading, or on a message whose heading was folded away (issue #189): a
+        // step from there goes to the rows around the heading.
+        if let (Toward::Steps(n) | Toward::By(n), None) = (toward, cur)
+            && let Some(spot) = self.heading_spot()
+        {
+            let spot = i64::try_from(spot).unwrap_or(i64::MAX);
+            let to = if n > 0 { spot.saturating_add(n - 1) } else { spot.saturating_add(n) };
+            let to = usize::try_from(to.max(0)).unwrap_or(0);
+            return (to <= last).then_some(to);
+        }
         Some(match (toward, cur) {
             (Toward::First, _) | (Toward::By(_), None) => 0,
             (Toward::Last, _) => last,
@@ -39,10 +49,45 @@ impl Session {
         })
     }
 
-    /// Down, Up, Home, End, Page Down, Page Up: the message there is selected alone and read.
-    /// A lookup in the rows kept with the list: one key is copied, whatever the list's length.
+    /// The row of [`Session::rows`] the focus goes to going `toward`, in a list with headings to
+    /// stop on: a message's, or a folded heading's, as Outlook's arrows do (the mail under one
+    /// couldn't be reached from the keyboard, nor anything with every heading folded). Past the
+    /// end, the last there is; none when there's nowhere to go.
+    fn stop_toward(&self, toward: Toward) -> Option<usize> {
+        let rows = self.rows();
+        let stops = |r: &usize| matches!(rows.get(*r), Some(Row::Message { .. })) || self.heading_folded(*r);
+        // On a heading, or under a folded one: from there.
+        let at = self.on_heading().or_else(|| {
+            let k = self.focus.as_ref()?;
+            self.row_index_of(k).or_else(|| self.heading_over(k))
+        });
+        let (n, at) = match (toward, at) {
+            (Toward::First, _) | (Toward::By(_), None) => (1, None),
+            (Toward::Last, _) => (-1, None),
+            (Toward::Steps(n), None) => (n.max(1), None),
+            (Toward::By(n) | Toward::Steps(n), at) => (n, at),
+        };
+        let nth = usize::try_from(n.unsigned_abs()).unwrap_or(usize::MAX).max(1);
+        if n > 0 {
+            (at.map_or(0, |r| r.saturating_add(1))..rows.len()).filter(stops).take(nth).last()
+        } else {
+            (0..at.unwrap_or(rows.len())).rev().filter(stops).take(nth).last()
+        }
+    }
+
+    /// Down, Up, Home, End, Page Down, Page Up: the message there is selected alone and read, or
+    /// the folded heading there has the focus. One key is copied, whatever the list's length.
     pub fn move_focus(&mut self, toward: Toward) -> CmdResult {
-        let Some(key) = self.row_toward(toward).and_then(|p| self.row_key(p)).cloned() else {
+        // Only a list with something folded, or the focus on a heading, has headings to stop on.
+        let to = if self.heading.is_some() || self.folds_here().is_some() {
+            match self.stop_toward(toward) {
+                Some(r) if self.heading_folded(r) => return self.go_to_heading(r),
+                to => to.and_then(|r| self.nav.msg_rows.binary_search(&u32::try_from(r).ok()?).ok()),
+            }
+        } else {
+            self.row_toward(toward)
+        };
+        let Some(key) = to.and_then(|p| self.row_key(p)).cloned() else {
             return Ok(serde_json::json!({"key": null}));
         };
         self.open_message(&key);
@@ -55,7 +100,7 @@ impl Session {
         // Nothing chosen yet: n steps start where the first of n single steps lands, the top (a
         // page selects the top row alone, as it did before).
         let placed = |k: &Option<MessageKey>| k.as_ref().and_then(|k| self.msg_row_of(k)).is_some();
-        if matches!(toward, Toward::Steps(_)) && !placed(&self.anchor) && !placed(&self.focus) {
+        if matches!(toward, Toward::Steps(_)) && !placed(&self.anchor) && !placed(&self.focus) && self.on_heading().is_none() {
             self.anchor = self.row_key(0).cloned();
         }
         match self.row_toward(toward) {
@@ -94,6 +139,13 @@ impl Session {
         }
     }
 
+    /// Nothing selected (issue #358, the checkboxes' header): the reading pane empty, as with
+    /// several selected; the focus stays where it was, for the keys.
+    pub fn select_no_message(&mut self) {
+        self.selection.clear();
+        self.after_selecting();
+    }
+
     /// From the anchor to message row `to`: as many keys copied as rows in the range.
     fn select_to(&mut self, to: usize, add: bool) -> CmdResult {
         // No anchor (nothing was chosen yet, or it left the list): where the focus is, else here.
@@ -116,6 +168,10 @@ impl Session {
     /// One message selected is read in the reading pane; several (or none) aren't, the pane says
     /// how many there are instead, as Outlook's does. Reply and the like wait for one.
     fn after_selecting(&mut self) {
+        // With something selected, the focus is off a heading.
+        if !self.selection.is_empty() {
+            self.heading = None;
+        }
         match self.selection.as_slice() {
             [one] => {
                 if self.reading.as_ref().is_none_or(|r| &r.key != one) {

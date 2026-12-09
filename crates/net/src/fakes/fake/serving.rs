@@ -21,16 +21,22 @@ pub(crate) fn serve_tcp_on(listener: std::net::TcpListener, st: &Arc<Mutex<State
             std::thread::spawn(move || {
                 let mut fake = Fake::connect(&st);
                 let mut sock = sock;
+                let _open = Open(st.clone(), st.lock().unwrap().opened(&sock));
+                // Woken now and then while the client says nothing, for what the server tells
+                // unasked (NOTIFY during IDLE).
+                let _ = sock.set_read_timeout(Some(std::time::Duration::from_millis(100)));
                 let mut buf = [0u8; 8192];
                 loop {
+                    fake.tell_notified();
                     let out: Vec<u8> = fake.out.drain(..).collect();
                     if !out.is_empty() && sock.write_all(&out).is_err() {
                         return;
                     }
                     match sock.read(&mut buf) {
+                        Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
                         Ok(0) | Err(_) => return,
                         Ok(n) => {
-                            if fake.hang_up_next || std::mem::take(&mut st.lock().unwrap().hang_up) {
+                            if fake.hang_up_next {
                                 return;
                             }
                             let _ = fake.write(&buf[..n]);
@@ -40,6 +46,17 @@ pub(crate) fn serve_tcp_on(listener: std::net::TcpListener, st: &Arc<Mutex<State
             });
         }
     });
+}
+
+/// A connection served, by its number: no longer one [`State::hang_up`] drops once it ends.
+struct Open(Arc<Mutex<State>>, u64);
+
+impl Drop for Open {
+    fn drop(&mut self) {
+        if let Ok(mut st) = self.0.lock() {
+            st.closed(self.1);
+        }
+    }
 }
 
 /// A store in a temporary folder of its own (emptied first, removed when the test's thread ends:
@@ -94,6 +111,9 @@ pub(crate) fn search_the_server_past_the_window(name: &str, account: mailcraft_m
     // A field and a word.
     assert_eq!(search(&mut pool, "subject:message tag7"), 1);
     assert!(has("Message 7"));
+    // A date alone (issue #179): before the 4th, a day wider, is the first four days' mail.
+    assert_eq!(search(&mut pool, "before:2024-05-04"), 4);
+    assert!(has("Message 1") && has("Message 4"), "{:?}", subjects());
 
     // Show more: five more than kept (ten and the one found).
     pool.submit(Job::MoreMail { account: "a1".into(), folder: "INBOX".into(), more: 5 });

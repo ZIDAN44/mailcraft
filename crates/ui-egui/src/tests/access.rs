@@ -4,6 +4,9 @@ use egui::accesskit::{Action, Node, Role};
 
 use super::*;
 
+mod keyboard;
+mod said;
+
 /// The controls a screen reader would read as nameless or as "unknown", in a frame drawn with
 /// AccessKit on: `role: name` for each, nameless ones as `role: ?`.
 fn unnamed(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
@@ -110,7 +113,7 @@ fn every_drop_down_says_what_it_is_for() {
     a.run("mail.new", json!({}));
     check(&mut a, "new message", wide);
     a.run("compose.discard", json!({}));
-    a.ui.dialog = Some(Dialog::rule_from("zoe@studio.example"));
+    a.ui.dialog = Some(Dialog::rule_from("zoe@studio.example", None));
     for action in [crate::dialogs::RuleDo::MoveTo, crate::dialogs::RuleDo::Categorize] {
         if let Some(Dialog::EditRule(f)) = a.ui.dialog.as_mut() {
             f.action = action;
@@ -120,11 +123,31 @@ fn every_drop_down_says_what_it_is_for() {
     }
     a.ui.dialog = Some(Dialog::new_event(&a.session, None));
     check(&mut a, "event", wide);
+    // The account form, its server settings open (issue #175: the kind of server and the
+    // sign-in methods were read by their value alone).
+    a.ui.dialog = Some(Dialog::add_account_with("ana@example.org", true));
+    check(&mut a, "account form", wide);
+    // Archive: its age's unit and its folder (as TextureCraft found its own read by value alone).
+    a.ui.dialog = Some(Dialog::Archive(Box::new(crate::dialogs::ArchiveForm::new(&a.session, "sample"))));
+    check(&mut a, "archive", wide);
     a.ui.dialog = None;
     a.act(crate::Action::Backstage(crate::backstage::Page::Options));
     check(&mut a, "File › Options", egui::vec2(1280.0, 2400.0));
     assert!(nameless.is_empty(), "{} drop-downs a screen reader can't name:\n{}", nameless.len(), nameless.join("\n"));
-    for want in ["Font size", "When mail", "Then", "Folder", "Category", "Repeat", "Reminder", "Show as", "Dates", "Language"] {
+    for want in [
+        "Font size",
+        "Condition",
+        "Action",
+        "Folder",
+        "Category",
+        "Repeat",
+        "Reminder",
+        "Show as",
+        "Dates",
+        "Language",
+        "Mail server",
+        "Sign in with",
+    ] {
         assert!(names.contains(want), "no drop-down named {want}: {names:?}");
     }
 }
@@ -137,10 +160,10 @@ fn a_question_is_read_as_an_alert_by_its_title() {
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     for (d, role, title) in [
-        (Dialog::ConfirmDelete { count: 2 }, Role::AlertDialog, "Delete permanently?"),
+        (Dialog::ConfirmDelete { count: 2, one: None }, Role::AlertDialog, "Delete permanently?"),
         (Dialog::SaveOnClose(1), Role::AlertDialog, "Save the message you're writing?"),
-        (Dialog::MoveTo { filter: String::new(), copy: false }, Role::Dialog, "Move to folder"),
-        (Dialog::MoveTo { filter: String::new(), copy: true }, Role::Dialog, "Copy to folder"),
+        (Dialog::MoveTo { filter: String::new(), copy: false, chosen: None }, Role::Dialog, "Move to folder"),
+        (Dialog::MoveTo { filter: String::new(), copy: true, chosen: None }, Role::Dialog, "Copy to folder"),
     ] {
         a.ui.dialog = Some(d);
         for _ in 0..3 {
@@ -231,7 +254,7 @@ fn esc_leaves_a_file_page_field_before_the_page() {
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     a.act(crate::Action::Backstage(crate::backstage::Page::Options));
-    let tall = egui::vec2(1280.0, 2800.0);
+    let tall = egui::vec2(1280.0, 3200.0);
     let _tall = windows::layout::Dressed::new(tall, "");
     let mut field = None;
     for _ in 0..4 {
@@ -316,4 +339,48 @@ fn the_empty_reading_pane_is_translated_once() {
     pseudo::set(false);
     let shown: Vec<&String> = texts.iter().filter(|t| t.contains("Select a message to read it")).collect();
     assert_eq!(shown, ["⟦Select a message to read it⟧"], "{texts:?}");
+}
+
+/// The text boxes a frame tells a screen reader of with nothing to say what they're for: no name
+/// of their own (a hint counts: egui gives it as the name), no label they're named by.
+fn unnamed_text_boxes(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
+    let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
+    let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+    out.textures_delta.clear();
+    let tree = out.platform_output.accesskit_update.expect("AccessKit is on");
+    tree.nodes
+        .iter()
+        .filter(|(_, n)| matches!(n.role(), Role::TextInput | Role::MultilineTextInput | Role::SearchInput | Role::PasswordInput))
+        .filter(|(_, n)| n.label().is_none_or(|l| l.trim().is_empty()) && n.labelled_by().is_empty())
+        .map(|(_, n)| format!("{:?} holding {:?} at {:?}", n.role(), n.value().unwrap_or_default(), n.bounds()))
+        .collect()
+}
+
+/// A message being written (its To, Cc, Subject and its text), the main window and the File
+/// page: every text box says what it's for, as Windows' Narrator and Orca read it (the message's
+/// own window read its four boxes as "edit", nothing more).
+#[test]
+fn every_text_box_says_what_it_is_for() {
+    let (mut a, _) = app("access-text-boxes");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let mut seen = Vec::new();
+    let mut check = |a: &mut MailApp, what: &str| {
+        for _ in 0..3 {
+            frame(&ctx, a, vec![]);
+        }
+        for u in unnamed_text_boxes(&ctx, a) {
+            seen.push(format!("{what}: {u}"));
+        }
+    };
+    check(&mut a, "main window");
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"subject": "Plans", "body": "Hello"}));
+    check(&mut a, "new message");
+    a.run("compose.discard", json!({}));
+    a.run("ui.file", json!({}));
+    check(&mut a, "File page");
+    seen.sort();
+    seen.dedup();
+    assert!(seen.is_empty(), "{} text boxes a screen reader can't say the purpose of:\n{}", seen.len(), seen.join("\n"));
 }

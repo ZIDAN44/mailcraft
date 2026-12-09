@@ -11,7 +11,9 @@ impl Data {
             // Not an id of Graph's at all: one starting `MALFORMED`.
             ("DELETE", ["me", "events" | "contacts", id]) if id.starts_with("MALFORMED") => error(400, "ErrorInvalidIdMalformed", "Id is malformed."),
             ("GET", ["me", "calendars"]) => {
-                let list: Vec<Value> = self.calendars.iter().map(|(id, name)| json!({"id": id, "name": name, "canEdit": true})).collect();
+                let hex = |id: &str| self.colors.iter().find(|(c, _)| c == id).map_or("", |(_, h)| h.as_str());
+                let list: Vec<Value> =
+                    self.calendars.iter().map(|(id, name)| json!({"id": id, "name": name, "canEdit": true, "hexColor": hex(id)})).collect();
                 ok(json!({ "value": list }))
             }
             ("GET", ["me", "calendars", cal, "events"]) => {
@@ -19,6 +21,17 @@ impl Data {
                 ok(json!({ "value": list }))
             }
             ("POST", ["me", "calendars", cal, "events"]) => self.new_event(input, cal),
+            // A series' occurrence: changed on its own, it's one of the series' changed ones.
+            ("PATCH", ["me", "events", id]) if self.instances.iter().any(|(_, l)| l.iter().any(|o| o["id"] == *id)) => {
+                let Some(o) = self.instances.iter_mut().flat_map(|(_, l)| l.iter_mut()).find(|o| o["id"] == *id) else { return not_found() };
+                if input.get("recurrence").is_some() {
+                    return error(400, "ErrorInvalidPropertyRequest", "an occurrence has no recurrence of its own");
+                }
+                merge(o, input);
+                o["type"] = json!("exception");
+                o["changeKey"] = json!("ck-occurrence");
+                ok(o.clone())
+            }
             // `/me/events` reaches only this mailbox's own events, as Graph's does.
             ("PATCH", ["me", "events", id]) => {
                 match self.events.iter_mut().find(|e| e["id"] == *id && !e["calendar"].as_str().unwrap_or("").starts_with("user:")) {
@@ -30,9 +43,28 @@ impl Data {
                     None => not_found(),
                 }
             }
+            // A series' occurrence: taken out of it, and named among those it has lost.
+            ("DELETE", ["me", "events", id]) if self.delete_instance(id) => (204, Vec::new(), "text/plain"),
             ("DELETE", ["me", "events", id]) => {
                 self.events.retain(|e| e["id"] != *id || e["calendar"].as_str().unwrap_or("").starts_with("user:"));
                 (204, Vec::new(), "text/plain")
+            }
+            // One event by its id: a series' master names the occurrences it has lost, and those
+            // changed on their own, then alone.
+            ("GET", ["me", "events", id]) => {
+                let Some(mut e) = self.events.iter().find(|e| e["id"] == *id && !e["calendar"].as_str().unwrap_or("").starts_with("user:")).cloned()
+                else {
+                    // One occurrence of a series, by its own id.
+                    let one = self.instances.iter().flat_map(|(_, l)| l).find(|o| o["id"] == *id).cloned();
+                    return one.map_or_else(not_found, ok);
+                };
+                if e.get("recurrence").is_some_and(|r| !r.is_null()) {
+                    let lost: Vec<&String> = self.cancelled.iter().filter(|(s, _)| s == id).map(|(_, o)| o).collect();
+                    e["cancelledOccurrences"] = json!(lost);
+                    let changed = self.instances.iter().filter(|(s, _)| s == id).flat_map(|(_, l)| l).filter(|o| o["type"] == "exception");
+                    e["exceptionOccurrences"] = json!(changed.cloned().collect::<Vec<_>>());
+                }
+                ok(e)
             }
             ("GET", ["me", "contacts"]) => ok(json!({ "value": self.contacts })),
             ("POST", ["me", "contacts"]) => {
@@ -51,9 +83,16 @@ impl Data {
                 (204, Vec::new(), "text/plain")
             }
             ("GET", ["me", "events", id, "instances"]) if param(query, "startDateTime").is_some() && param(query, "endDateTime").is_some() => {
-                let list = self.instances.iter().find(|(series, _)| series == id).map(|(_, l)| l.clone());
+                // Those starting in the window asked for, as Graph lists them.
+                let at = |k: &str| param(query, k).and_then(|v| mailcraft_jmap::utc_date(&crate::oauth::unpct(&v)));
+                let (from, to) = (at("startDateTime"), at("endDateTime"));
+                let start = |o: &Value| o["start"]["dateTime"].as_str().and_then(mailcraft_jmap::utc_date);
+                let within = |o: &Value| from.is_none_or(|f| start(o) >= Some(f)) && to.is_none_or(|t| start(o) < Some(t));
+                let list =
+                    self.instances.iter().find(|(series, _)| series == id).map(|(_, l)| l.iter().filter(|o| within(o)).cloned().collect::<Vec<_>>());
                 list.map_or_else(not_found, |l| ok(json!({ "value": l })))
             }
+            ("POST", ["me", "events", id, action @ ("accept" | "tentativelyAccept" | "decline")]) => self.answer_meeting(action, id, input),
             ("POST", ["me", "events", id, action @ ("dismissReminder" | "snoozeReminder")]) => {
                 let known = self.events.iter().any(|e| e["id"] == *id) || self.instances.iter().flat_map(|(_, l)| l).any(|o| o["id"] == *id);
                 if !known {
@@ -94,6 +133,85 @@ impl Data {
             }
             _ => not_found(),
         }
+    }
+
+    /// `getSchedule` (issue #140): each person's times taken over the window asked, in UTC, or
+    /// why there are none. Refused whole past 62 days or with no one asked, as Graph does.
+    pub(super) fn schedule(&mut self, input: &Value) -> Answer {
+        self.schedule_asks.push(input.clone());
+        let at = |k: &str| input.get(k).and_then(|t| t.get("dateTime")).and_then(Value::as_str).unwrap_or("").to_string();
+        let (start, end) = (at("startTime"), at("endTime"));
+        let utc = ["startTime", "endTime"].iter().all(|k| input[*k]["timeZone"] == "UTC");
+        let people: Vec<String> =
+            input["schedules"].as_array().map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
+        let span = mailcraft_jmap::utc_date(&end).zip(mailcraft_jmap::utc_date(&start)).map(|(e, s)| e - s);
+        if !utc || people.is_empty() || span.is_none_or(|s| s <= 0 || s > 62 * 86_400) {
+            return error(400, "ErrorInvalidParameter", "the fake refuses the window or the schedules");
+        }
+        let list: Vec<Value> = people
+            .iter()
+            .map(|who| {
+                let is = |a: &str| a.eq_ignore_ascii_case(who);
+                let known = self.schedules.iter().any(|(a, _)| is(a)) || self.others.iter().any(|(a, _)| is(a)) || self.directory.iter().any(|(_, a)| is(a));
+                if !known {
+                    return json!({"scheduleId": who, "error": {"message": "The recipient wasn't found.", "responseCode": "ErrorMailRecipientNotFound"}});
+                }
+                let items: Vec<Value> = self
+                    .schedules
+                    .iter()
+                    .filter(|(a, it)| is(a) && it["start"]["dateTime"].as_str().unwrap_or("") < end.as_str() && it["end"]["dateTime"].as_str().unwrap_or("") > start.as_str())
+                    .map(|(_, it)| it.clone())
+                    .collect();
+                let mut v = json!({"scheduleId": who, "availabilityView": "", "scheduleItems": items});
+                // When they work, as Graph writes it (issue #185).
+                if let Some((_, hours)) = self.working_hours.iter().find(|(a, _)| is(a)) {
+                    v["workingHours"] = hours.clone();
+                }
+                v
+            })
+            .collect();
+        ok(json!({ "value": list }))
+    }
+
+    /// The user's answer to the meeting `id` (a series, one event, or one occurrence), as Graph
+    /// takes it: kept as its `responseStatus`, and one declined goes from the calendar. A meeting
+    /// that's the user's own (organized by them) takes none: Graph refuses it, and the client
+    /// never asks.
+    fn answer_meeting(&mut self, action: &str, id: &str, input: &Value) -> Answer {
+        let response = match action {
+            "accept" => "accepted",
+            "tentativelyAccept" => "tentativelyAccepted",
+            _ => "declined",
+        };
+        let own = |e: &Value| e["calendar"].as_str().is_none_or(|c| !c.starts_with("user:"));
+        let events = self.events.iter_mut().filter(|e| own(e));
+        let Some(e) = events.chain(self.instances.iter_mut().flat_map(|(_, l)| l.iter_mut())).find(|e| e["id"] == id) else {
+            return not_found();
+        };
+        if e["isOrganizer"] == true || e["responseStatus"]["response"] == "organizer" {
+            return self.refuse(format!("{action} of the user's own meeting {id}"));
+        }
+        e["responseStatus"] = json!({"response": response});
+        self.answered.push((action.to_string(), id.to_string(), input.clone()));
+        if action == "decline" && !self.delete_instance(id) {
+            self.events.retain(|e| e["id"] != id);
+        }
+        (202, Vec::new(), "text/plain")
+    }
+
+    /// Delete the occurrence `id` from its series, if it's one: it's named among those the series
+    /// has lost, by its day as the series started it.
+    fn delete_instance(&mut self, id: &str) -> bool {
+        for (series, list) in &mut self.instances {
+            if let Some(n) = list.iter().position(|o| o["id"] == id) {
+                let o = list.remove(n);
+                let started = o["originalStart"].as_str().or_else(|| o["start"]["dateTime"].as_str()).unwrap_or_default();
+                let lost = format!("OID.{series}.{}", started.get(..10).unwrap_or_default());
+                self.cancelled.push((series.clone(), lost));
+                return true;
+            }
+        }
+        false
     }
 
     /// An event made in calendar `cal` from what was posted, given its id, iCalendar uid and

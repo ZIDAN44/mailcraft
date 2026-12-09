@@ -4,6 +4,8 @@
 
 use std::sync::atomic::AtomicBool;
 
+use redb::ReadableTable;
+
 use super::compact::{Kept, old_store, read_back};
 use super::*;
 
@@ -83,6 +85,46 @@ proptest::proptest! {
         proptest::prop_assert!(super::super::pieced_len(&kept).is_none());
         proptest::prop_assert_eq!(super::super::unpack(kept).unwrap(), file);
     }
+}
+
+/// A message too short to be worth compressing isn't kept as its own bytes either: mail kept on
+/// disk isn't there to be read as it came by any program that reads the file, a scanner taking
+/// a script in one message for the whole data file's. It's kept as a deflate stream of fixed
+/// codes, which every build reads back as it reads a compressed file.
+#[test]
+fn a_small_message_is_not_kept_as_its_own_bytes() {
+    use std::io::Read;
+    let html = b"Subject: hi\r\nContent-Type: text/html\r\n\r\n<html><script>document.write('hi')</script></html>\r\n".to_vec();
+    let seen = |kept: &[u8], what: &[u8]| kept.windows(what.len()).any(|w| w == what);
+    let all: Vec<u8> = (0..=255u8).collect();
+    for file in [html.clone(), all, Vec::new(), b"a".to_vec(), vec![b'x'; super::super::DEFLATE_MIN - 1]] {
+        let kept = super::super::pack(&file).into_owned();
+        assert!(kept.starts_with(DEFLATED), "{} bytes kept as they came", file.len());
+        // As any build reads a compressed file: a raw deflate stream after the marker.
+        let mut back = Vec::new();
+        flate2::read::DeflateDecoder::new(kept.get(DEFLATED.len()..).unwrap()).read_to_end(&mut back).unwrap();
+        assert_eq!(back, file);
+        assert_eq!(super::super::unpack(kept).unwrap(), file);
+    }
+    let kept = super::super::pack(&html).into_owned();
+    for what in [&b"<script"[..], b"document.write", b"Subject: hi"] {
+        assert!(!seen(&kept, what), "{}", String::from_utf8_lossy(what));
+    }
+    // Written through the store too: nothing in the data file holds it as it came.
+    let t = temp("kept-small");
+    let s = packed_store(&t);
+    s.write_body(&inbox(1), &html).unwrap();
+    assert_eq!(s.load_body(&inbox(1)).unwrap(), Some(html.clone()));
+    {
+        let db = packs(&s).db("a1", false).unwrap().unwrap();
+        let tx = redb::ReadableDatabase::begin_read(&*db).unwrap();
+        let files = tx.open_table(super::super::FILES).unwrap();
+        for entry in files.iter().unwrap() {
+            let (k, v) = entry.unwrap();
+            assert!(!seen(v.value(), b"<script"), "{} holds it as it came", k.value());
+        }
+    }
+    drop(s);
 }
 
 /// What an earlier build kept reads as it did: raw or compressed, whole or in pieces, the notes

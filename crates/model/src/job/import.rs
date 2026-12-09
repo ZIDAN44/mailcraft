@@ -337,9 +337,10 @@ pub struct DataFileFacts {
 }
 
 impl DataFileFacts {
-    /// An Outlook `.pst` (Unicode or ANSI), its copy beside it; not MailCraft's own data file.
-    pub fn is_pst(&self) -> bool {
-        self.kind == DataFileKind::Pst
+    /// An Outlook data file, `.pst` (Unicode or ANSI) or its offline copy of a server account
+    /// (`.ost`), its copy beside it; not MailCraft's own data file.
+    pub fn is_outlook(&self) -> bool {
+        matches!(self.kind, DataFileKind::Pst | DataFileKind::Ost)
     }
 }
 
@@ -374,7 +375,7 @@ mod tests {
             assert_eq!(kind(p), DataFileKind::Unknown, "{p}");
         }
         let facts = |p: &str| DataFileFacts { kind: DataFileKind::of(p), ..Default::default() };
-        assert!(facts("a.pst").is_pst() && !facts("a.ost").is_pst() && !facts("a.mailcraft").is_pst());
+        assert!(facts("a.pst").is_outlook() && facts("a.ost").is_outlook() && !facts("a.mailcraft").is_outlook());
         assert_eq!(serde_json::to_string(&DataFileKind::MailCraft).unwrap(), "\"mailcraft\"");
     }
 

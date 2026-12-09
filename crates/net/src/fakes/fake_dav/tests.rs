@@ -95,7 +95,7 @@ fn finds_reads_writes_and_deletes() {
     assert_eq!(second.pushed_events.len(), 2);
     let new = second.pushed_events.iter().find(|e| e.event.uid == "b@x").unwrap();
     let name = new.href.rsplit('/').next().unwrap_or_default().to_string();
-    assert!(name.starts_with("b-x~") && name.ends_with(".ics") && !new.etag.is_empty(), "{new:?}");
+    assert!(name == "b@x.ics" && !new.etag.is_empty(), "named for its uid: {new:?}");
     {
         let d = data.lock().unwrap();
         assert!(d.items.get(&format!("{CAL}a.ics")).is_some_and(|(_, ics)| ics.contains("Review (moved)")));
@@ -276,7 +276,8 @@ fn the_password_goes_only_to_the_accounts_own_server_while_looking() {
 
 /// Issue #7: an address given by hand, as a user copies it from the provider's help: the
 /// server's own address, the home, or one calendar in it (whose parent is the home); one with
-/// no calendars, or not https across the network, is said; a wrong password is refused.
+/// no calendars, or not https across the network, is said, with what the server answered there;
+/// a wrong password is refused.
 #[test]
 fn an_address_given_by_hand_finds_the_home() {
     let server = serve();
@@ -290,7 +291,12 @@ fn an_address_given_by_hand_finds_the_home() {
     }
     assert_eq!(dav.home_given(Kind::Contacts, &format!("{}{BOOK}", server.base)).unwrap(), book_home);
     let none = dav.home_given(Kind::Calendars, &format!("{}/nothing/here", server.base)).unwrap_err();
-    assert!(none.to_string().contains("no calendars were found"), "{none}");
+    assert!(none.to_string().contains("no calendars were found") && none.to_string().contains("HTTP 404"), "{none}");
+    // Not to be read with these credentials (another user's, #147): what the server answered
+    // is said, not "no calendars" alone.
+    server.data.lock().unwrap().unreadable.push("/dav/someone/".into());
+    let refused = dav.home_given(Kind::Calendars, &format!("{}/dav/someone/", server.base)).unwrap_err().to_string();
+    assert!(refused.contains("no calendars were found") && refused.contains("HTTP 403"), "{refused}");
     assert!(matches!(Dav::new(USER, "nope").home_given(Kind::Calendars, &cal_home), Err(crate::NetError::Auth(_))));
     assert!(dav.home_given(Kind::Calendars, "http://calendar.example/dav/").unwrap_err().to_string().contains("https"));
     assert!(dav.home_given(Kind::Calendars, "").is_err());
@@ -553,4 +559,69 @@ fn a_change_crossing_a_guests_answer_keeps_both() {
     let out = sync(&dav, &AT, &solo, 400, Zone::UTC).unwrap();
     assert_eq!((out.errors.len(), out.refused.as_slice()), (1, ["solo".to_string()].as_slice()), "{:?}", out.errors);
     assert!(server.data.lock().unwrap().items[&format!("{CAL}solo.ics")].1.contains("Dentist (moved)"));
+}
+
+/// Google OAuth account: CalDAV sync with a Bearer token.
+#[test]
+fn google_oauth_bearer_auth() {
+    let server = serve();
+    let token = "test-access-token-12345";
+    server.data.lock().unwrap().bearer = Some(token.into());
+    server.data.lock().unwrap().put(&format!("{CAL}g.ics"), &ical::write(&[event("g", "Meeting", 1_800_000_000)], None, 0));
+
+    let dav = Dav::bearer(token, &["127.0.0.1"]);
+    // Discover the home with Bearer auth.
+    let home = dav.home_from(Kind::Calendars, &format!("{}/.well-known/caldav", server.base)).unwrap().unwrap();
+
+    // The contacts at the fake's address too: nothing is looked for out on the network.
+    let contacts = format!("{}/dav/", server.base);
+    let at_google = Where {
+        email: "user@gmail.com",
+        username: "",
+        others: &[],
+        imap_host: "imap.gmail.com",
+        caldav: None,
+        carddav: Some(&contacts),
+        mails: true,
+    };
+
+    // First sync: discover and read.
+    let mut pim = Pim { caldav_home: Some(home), ..Default::default() };
+    pim.ensure_defaults();
+    let first = sync(&dav, &at_google, &pim, 100, Zone::UTC).unwrap();
+    assert!(first.errors.is_empty(), "{:?}", first.errors);
+
+    // Events synced with Bearer auth.
+    let cal_id = format!("{}{CAL}", server.base);
+    assert_eq!(first.calendars.as_ref().map(|c| (c.len(), c[0].name.as_str(), c[0].id.as_str())), Some((1, "Work", cal_id.as_str())));
+    assert_eq!(first.events.iter().map(|e| e.event.summary.as_str()).collect::<Vec<_>>(), ["Meeting"]);
+
+    // Wrong token refused.
+    let dav_wrong = Dav::bearer("wrong-token", &["127.0.0.1"]);
+    assert!(matches!(dav_wrong.home_from(Kind::Calendars, &format!("{}/.well-known/caldav", server.base)), Err(crate::NetError::Auth(_))));
+}
+
+/// Issue #337: calendars were drawn in colours given in turn, whatever the server said: the
+/// `calendar-color` asked for was never read. Each calendar now has the server's own (Apple's
+/// `#RRGGBBAA` as `#RRGGBB`'s), read again at each sync; one the server gives none has none.
+#[test]
+fn each_calendar_has_the_colour_the_server_gives_it() {
+    let server = serve();
+    let dav = Dav::new(USER, PASSWORD);
+    {
+        let mut d = server.data.lock().unwrap();
+        d.home = true;
+        d.colors.insert(CAL.into(), "#FF2968FF".into());
+    }
+    let colours = |pim: &Pim| pim.calendars.iter().filter(|c| c.id != LOCAL).map(|c| (c.name.clone(), c.server_color)).collect::<Vec<_>>();
+    let mut pim = read(&server, &dav);
+    assert_eq!(colours(&pim), [("Work".to_string(), Some([0xFF, 0x29, 0x68])), ("Home".to_string(), None)]);
+    // Changed there (another program, its web page): changed here at the next sync.
+    {
+        let mut d = server.data.lock().unwrap();
+        d.colors.insert(CAL.into(), "not a colour".into());
+        d.colors.insert(HOME.into(), "#0082c9".into());
+    }
+    pim.calendars = sync(&dav, &AT, &pim, 200, Zone::UTC).unwrap().calendars.unwrap();
+    assert_eq!(colours(&pim), [("Work".to_string(), None), ("Home".to_string(), Some([0x00, 0x82, 0xC9]))]);
 }

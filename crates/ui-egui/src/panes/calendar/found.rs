@@ -3,13 +3,15 @@
 //! and time, subject, place and calendar's colour; upcoming ones first, then past ones, or only
 //! either. Clicking one goes to its day and opens it.
 
+use crate::menus::Choices as _;
 use std::sync::Arc;
 
 use egui::{Align2, Margin, Rect, RichText, Sense, Ui, pos2, vec2};
+use mailcraft_engine::model::dates;
 use mailcraft_engine::model::ical::Privacy;
 use mailcraft_engine::{EventHit, EventWhen, Session};
 
-use super::{calendar_name, color, event_title, hm, long_date, time_strip};
+use super::{calendar_name, color, event_title, hm, time_strip};
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
 use crate::{Action, Dialog, UiState};
@@ -46,7 +48,7 @@ impl CalSearch {
                 Some((a, c)) => (Some(a.as_str()), Some(c.as_str())),
                 None => (None, None),
             };
-            let hits = s.find_events(&self.query, self.when, account, calendar, SHOWN);
+            let hits = s.find_events(&self.query, self.when, account, calendar, SHOWN).unwrap_or_default();
             self.found = Some((key, hits.into()));
         }
         self.found.as_ref().map_or_else(|| Arc::from([]), |(_, h)| Arc::clone(h))
@@ -60,7 +62,7 @@ fn calendars(s: &Session) -> Vec<(String, String, String)> {
         if let Some(p) = s.pim.get(&a.config.id) {
             for c in &p.calendars {
                 let name = calendar_name(&c.id, &c.name);
-                out.push((a.config.id.clone(), c.id.clone(), format!("{name} · {}", a.config.email)));
+                out.push((a.config.id.clone(), c.id.clone(), format!("{name} · {}", s.account_heading(&a.config.id))));
             }
         }
     }
@@ -86,9 +88,9 @@ pub(crate) fn found(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
                 Some((a, c)) => all.iter().find(|(x, y, _)| x == a && y == c).map_or_else(|| tl!("All calendars").to_string(), |x| x.2.clone()),
                 None => tl!("All calendars").to_string(),
             };
-            egui::ComboBox::from_id_salt("calendar-search-scope")
+            let r = egui::ComboBox::from_id_salt("calendar-search-scope")
                 .selected_text(shown)
-                .show_ui(ui, |ui| {
+                .show_choices(ui, |ui| {
                     if ui.selectable_label(st.cal_search.scope.is_none(), tl!("All calendars")).clicked() {
                         st.cal_search.scope = None;
                     }
@@ -101,6 +103,9 @@ pub(crate) fn found(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
                 })
                 .response
                 .accessible_name(tl!("Look in"));
+            let scopes: Vec<Option<(String, String)>> =
+                std::iter::once(None).chain(all.iter().map(|(a, c, _)| Some((a.clone(), c.clone())))).collect();
+            crate::drop_down::keys(ui, &r, &mut st.cal_search.scope, &scopes);
         });
     });
     let hits = st.cal_search.results(s);
@@ -123,7 +128,11 @@ pub(crate) fn found(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
                     heading = Some(h.upcoming);
                     ui.add_space(6.0);
                     ui.with_layout(crate::bidi::column(), |ui| {
-                        ui.label(RichText::new(if h.upcoming { tl!("Upcoming") } else { tl!("Past") }).font(theme::bold(13.0)).color(t.dim));
+                        ui.label(
+                            RichText::new(if h.upcoming { tl!("Upcoming") } else { tl!("Past") })
+                                .font(theme::semibold(crate::sizes::BODY))
+                                .color(t.dim),
+                        );
                     });
                     ui.add_space(2.0);
                 }
@@ -140,7 +149,7 @@ pub(crate) fn found(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
 /// event open at that occurrence.
 pub(crate) fn open_hit(s: &Session, st: &mut UiState, h: &EventHit, acts: &mut Vec<Action>) {
     acts.push(super::goto(s.clock.local_day(h.start)));
-    if let Some(dialog) = Dialog::open_event(s, &h.uid, h.occurrence) {
+    if let Some(dialog) = Dialog::open_item(s, &h.uid, h.occurrence) {
         acts.push(Action::Dialog(dialog));
     }
     st.cal_search.query.clear();
@@ -167,10 +176,12 @@ fn row(s: &Session, t: &Tokens, ui: &mut Ui, h: &EventHit) -> Option<egui::Respo
     time_strip(ui, mr.rect(Rect::from_min_size(rect.min + vec2(2.0, 6.0), vec2(4.0, ROW - 12.0))), c, h.show_as);
     let p = ui.painter().with_clip_rect(rect);
     let date_x = rect.min.x + 16.0;
-    let date = long_date(s.clock.local_day(h.start));
-    p.text(mr.pos(pos2(date_x, rect.min.y + 14.0)), start, date.clone(), theme::regular(12.5), t.text);
+    // As the lists write a day, as every other day in the window is: it was written out, as the
+    // Day view's heading is ("четверг, 17 декабря 2026" in Russian).
+    let date = crate::i18n::date(&dates::day_short(s.clock.local_day(h.start), &s.clock));
+    p.text(mr.pos(pos2(date_x, rect.min.y + 14.0)), start, date.clone(), theme::regular(crate::sizes::CAPTION), t.text);
     let time = if h.all_day { tl!("All day").to_string() } else { format!("{} – {}", hm(h.start, s), hm(h.end, s)) };
-    p.text(mr.pos(pos2(date_x, rect.min.y + 32.0)), start, time, theme::regular(12.0), t.dim);
+    p.text(mr.pos(pos2(date_x, rect.min.y + 32.0)), start, time, theme::regular(crate::sizes::CAPTION), t.dim);
     // The subject and what's under it, after the date's column (narrower on a narrow pane).
     let x = date_x + (rect.width() * 0.3).clamp(150.0, 240.0);
     let mut sx = x;
@@ -187,7 +198,7 @@ fn row(s: &Session, t: &Tokens, ui: &mut Ui, h: &EventHit) -> Option<egui::Respo
         mr.pos(pos2(sx, rect.min.y + 14.0)),
         start,
         title.clone(),
-        theme::bold(13.0),
+        theme::semibold(crate::sizes::BODY),
         t.text,
     );
     let calendar = s
@@ -201,7 +212,7 @@ fn row(s: &Session, t: &Tokens, ui: &mut Ui, h: &EventHit) -> Option<egui::Respo
         mr.pos(pos2(x, rect.min.y + 32.0)),
         start,
         under.join(" · "),
-        theme::regular(12.0),
+        theme::regular(crate::sizes::CAPTION),
         t.dim,
     );
     ui.painter().line_segment([rect.left_bottom(), rect.right_bottom()], egui::Stroke::new(1.0, t.border));

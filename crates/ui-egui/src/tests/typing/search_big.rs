@@ -69,30 +69,38 @@ fn a_search_typed_over_fifty_thousand_never_holds_a_frame() {
 
 /// Down through the 12,000 messages of the Inbox, a press a frame, each message read as it's
 /// landed on: the list's rows are never built again (each Down built them all, and the list
-/// with them), and a release build's frames keep to 30 ms (p99).
+/// with them), and a release build's frames keep to 30 ms (p99); in the single-line list too,
+/// its columns laid out every frame (issue #345).
 #[test]
 fn down_through_twelve_thousand_builds_no_rows() {
     let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let ctx = egui::Context::default();
     let (mut a, _) = big_app();
-    frame(&ctx, &mut a, vec![]);
-    assert_eq!(a.session.list.len(), 12_000);
-    frame(&ctx, &mut a, vec![key(Key::Home, Modifiers::NONE)]);
-    frame(&ctx, &mut a, vec![]);
-    let (built, read) = (a.session.nav_structure(), a.session.messages_shown());
-    let mut times = Vec::new();
-    for _ in 0..60 {
-        let started = std::time::Instant::now();
-        frame(&ctx, &mut a, vec![key(Key::ArrowDown, Modifiers::NONE)]);
-        times.push(started.elapsed());
-    }
-    let p99 = percentile(&times, 99);
-    eprintln!("60 Downs: p50 {:?}, p99 {p99:?}, worst {:?}", percentile(&times, 50), times.iter().max().copied().unwrap_or_default());
-    assert_eq!(a.session.messages_shown(), read + 60, "each one read");
-    assert_eq!(a.session.nav_structure(), built, "no rows built");
-    assert_eq!(a.session.row_keys().iter().position(|k| a.session.focus.as_ref() == Some(k)), Some(60));
-    if !cfg!(debug_assertions) {
-        assert!(p99 <= std::time::Duration::from_millis(30), "a Down's frame took {p99:?}");
+    for single in [false, true] {
+        a.session.prefs.single_line = single;
+        frame(&ctx, &mut a, vec![]);
+        assert_eq!(a.session.list.len(), 12_000);
+        frame(&ctx, &mut a, vec![key(Key::Home, Modifiers::NONE)]);
+        frame(&ctx, &mut a, vec![]);
+        let (built, read) = (a.session.nav_structure(), a.session.messages_shown());
+        let mut times = Vec::new();
+        for _ in 0..60 {
+            let started = std::time::Instant::now();
+            frame(&ctx, &mut a, vec![key(Key::ArrowDown, Modifiers::NONE)]);
+            times.push(started.elapsed());
+        }
+        let p99 = percentile(&times, 99);
+        eprintln!(
+            "60 Downs (single line {single}): p50 {:?}, p99 {p99:?}, worst {:?}",
+            percentile(&times, 50),
+            times.iter().max().copied().unwrap_or_default()
+        );
+        assert_eq!(a.session.messages_shown(), read + 60, "each one read");
+        assert_eq!(a.session.nav_structure(), built, "no rows built");
+        assert_eq!(a.session.row_keys().iter().position(|k| a.session.focus.as_ref() == Some(k)), Some(60));
+        if !cfg!(debug_assertions) {
+            assert!(p99 <= std::time::Duration::from_millis(30), "a Down's frame took {p99:?} (single line {single})");
+        }
     }
 }
 

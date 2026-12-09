@@ -8,11 +8,12 @@
 //! at or past the view's top or bottom, it scrolls, faster the farther out), Shift+click,
 //! Shift with the arrows, Home and End (Ctrl too) move it across runs, keeping it in view, and
 //! Ctrl+A takes the whole text. A copy joins what's selected in reading order, a line break
-//! between lines. The keys are the text's while it has the keyboard: from a press in it until a
-//! press elsewhere (the message list keeps Ctrl+A and the arrows) or a box taking the keys; a
-//! message's own window gives them to its text from the start. Another message shown in its
-//! place lets go of a text's selection and keys. On a touch screen a finger dragged over the
-//! text scrolls it, as over egui's labels: a press there only places the selection's start.
+//! between lines (a tab between a table's cells). The keys are the text's while it has the
+//! keyboard: from a press in it until a press elsewhere (the message list keeps Ctrl+A and the
+//! arrows) or a box taking the keys; a message's own window gives them to its text from the start.
+//! Another message shown in its place lets go of a text's selection and keys. On a touch screen a
+//! finger dragged over the text scrolls it, as over egui's labels: a press there only places the
+//! selection's start.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -25,6 +26,10 @@ use egui::text_selection::text_cursor_state::{is_word_char, slice_char_range};
 use egui::{Color32, Key, Modifiers, Pos2, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
 
 use crate::UiState;
+
+mod links;
+mod reader;
+pub(crate) use links::links;
 
 /// Within this distance of the view's top or bottom (its last pixels), or past it, a selection
 /// drag scrolls; not on the text before it, which would run away under a still pointer.
@@ -69,6 +74,8 @@ struct Run {
     n: u32,
     /// Line breaks before it: 0 on the line of the run before, 1 on the next, 2 after a gap.
     breaks: u8,
+    /// Copied after this many tabs instead: the first of a table's next cell in its row (#393).
+    tabs: u8,
     galley: Arc<Galley>,
     pos: Pos2,
     color: Color32,
@@ -77,6 +84,8 @@ struct Run {
     slot: egui::layers::ShapeIdx,
     response: Response,
     link: bool,
+    /// A right-to-left line's run, which has a menu of its own (`body::rtl_copy_menu`).
+    own_menu: bool,
 }
 
 impl Run {
@@ -119,10 +128,15 @@ pub(crate) struct Doc {
     part: u32,
     n: u32,
     breaks: u8,
+    tabs: u8,
     top: f32,
     runs: Vec<Run>,
+    /// The links inside its runs ([`links()`]), over them.
+    links: Vec<Response>,
     /// What's under the runs, between and beside them.
     under: Option<Response>,
+    /// With a screen reader there, the document it reads the text as (its keyboard moves a caret).
+    document: Option<Response>,
 }
 
 /// The selections of the texts shown, and the one being drawn.
@@ -195,7 +209,8 @@ impl Doc {
         for (i, r) in self.runs.iter().enumerate() {
             let Some(range) = self.range_of(i) else { continue };
             if !first {
-                (0..r.breaks).for_each(|_| out.push('\n'));
+                let (sep, n) = if r.tabs > 0 { ('\t', r.tabs) } else { ('\n', r.breaks) };
+                (0..n).for_each(|_| out.push(sep));
             }
             first = false;
             out.push_str(slice_char_range(r.galley.text(), CharIndex(range.start)..CharIndex(range.end)));
@@ -436,13 +451,17 @@ pub(crate) fn begin(st: &mut UiState, ui: &mut Ui, id: egui::Id, window: bool) {
     }
     d.window = window;
     d.runs.clear();
-    (d.part, d.n, d.breaks) = (0, 0, 0);
+    d.links.clear();
+    (d.part, d.n, d.breaks, d.tabs) = (0, 0, 0, 0);
     d.top = ui.cursor().top();
     // Under the text (its runs are on top): a press or drag between lines is the text's, not a
     // drag of the scroll area. Not on a touch screen, where a finger's drag scrolls (as over
-    // egui's labels there).
+    // egui's labels there). The pointer's alone: it was a stop for Tab with nothing to say, read
+    // by a screen reader as a nameless "custom" before the text (issue #175).
     let touch = ui.input(|i| i.has_touch_screen());
-    d.under = d.rect.filter(|_| !touch).map(|r| ui.interact(r, id.with("text-under"), Sense::drag()));
+    // A click too, for its right-click menu; never a stop for Tab (no `FOCUSABLE`).
+    d.under = d.rect.filter(|_| !touch).map(|r| ui.interact(r, id.with("text-under"), Sense::DRAG | Sense::CLICK));
+    d.document = d.rect.filter(|_| crate::a11y::screen_reader(ui.ctx())).map(|r| reader::document(ui, id, r));
     ts.cur = Some((id, d));
 }
 
@@ -465,6 +484,22 @@ pub(crate) fn line(st: &mut UiState) {
 pub(crate) fn blank(st: &mut UiState) {
     if let Some((_, d)) = &mut st.text_selection.cur {
         d.breaks = d.breaks.max(1).saturating_add(1).min(MAX_BREAKS);
+    }
+}
+
+/// A table's row starts: its first cell on a line of its own, copied so (a cell to a tab, a row
+/// to a line, as a browser copies a table and a spreadsheet reads it, #393).
+pub(crate) fn row(st: &mut UiState) {
+    if let Some((_, d)) = &mut st.text_selection.cur {
+        (d.breaks, d.tabs) = (d.breaks.max(1), 0);
+    }
+}
+
+/// The next cell of a table's row starts: what it holds is copied after a tab (one for each cell
+/// before it with nothing in it, which keep their columns).
+pub(crate) fn cell(st: &mut UiState) {
+    if let Some((_, d)) = &mut st.text_selection.cur {
+        d.tabs = d.tabs.saturating_add(1);
     }
 }
 
@@ -503,8 +538,22 @@ pub(crate) fn run(st: &mut UiState, ui: &mut Ui, text: impl Into<egui::WidgetTex
     };
     let painter = ui.painter().clone();
     let slot = painter.add(egui::Shape::Noop);
-    let breaks = std::mem::take(&mut d.breaks);
-    d.runs.push(Run { part: d.part, n: d.n, breaks, galley, pos, color, underline, painter, slot, response: response.clone(), link: link.is_some() });
+    let (breaks, tabs) = (std::mem::take(&mut d.breaks), std::mem::take(&mut d.tabs));
+    d.runs.push(Run {
+        part: d.part,
+        n: d.n,
+        breaks,
+        tabs,
+        galley,
+        pos,
+        color,
+        underline,
+        painter,
+        slot,
+        response: response.clone(),
+        link: link.is_some(),
+        own_menu: false,
+    });
     d.n = d.n.saturating_add(1);
     response
 }
@@ -513,11 +562,15 @@ pub(crate) fn run(st: &mut UiState, ui: &mut Ui, text: impl Into<egui::WidgetTex
 /// against the right edge, where it starts (as [`crate::bidi::add_label`]).
 pub(crate) fn rtl_run(st: &mut UiState, ui: &mut Ui, mut job: LayoutJob) -> Response {
     job.wrap.max_width = ui.available_width();
-    if crate::bidi::has_rtl(&job.text) && crate::bidi::paragraph_rtl(&job.text) {
+    let r = if crate::bidi::has_rtl(&job.text) && crate::bidi::paragraph_rtl(&job.text) {
         ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| run(st, ui, job, None)).inner
     } else {
         run(st, ui, job, None)
+    };
+    if let Some(last) = st.text_selection.cur.as_mut().and_then(|(_, d)| d.runs.last_mut()).filter(|l| l.response.id == r.id) {
+        last.own_menu = true;
     }
+    r
 }
 
 /// The text started with [`begin`] ends here: the pointer and keys, the copy, and the runs drawn
@@ -555,7 +608,7 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
     // A press in the text (on a run or between them): a selection starts there (or, with Shift,
     // goes on to there). On the scroll bar (in the margin beside the text, or over its edge) or a
     // picture in it, the selection stays as it is.
-    let ours = d.runs.iter().map(|r| &r.response).chain(&d.under).any(Response::is_pointer_button_down_on);
+    let ours = d.runs.iter().map(|r| &r.response).chain(&d.links).chain(&d.under).any(Response::is_pointer_button_down_on);
     let beside = |p: Pos2| clip.contains(p) && !rect.x_range().contains(p.x);
     // Where it was pressed, not where the pointer went on to in the same frame (a quick drag).
     if pressed && let Some(p) = origin.or(d.pointer) {
@@ -608,11 +661,17 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
     if d.window && ctx.viewport_id() != egui::ViewportId::ROOT {
         d.active = true;
     }
+    // The document a screen reader reads it as, with the keyboard: the text has the keys, and
+    // the arrows move a caret.
+    let caret = d.document.as_ref().is_some_and(Response::has_focus);
+    if caret {
+        d.active = true;
+    }
     if ctx.text_edit_focused() {
         d.active = false;
     }
     if d.active {
-        keys(&mut d, ui, rect, whole);
+        keys(&mut d, ui, rect, whole, caret);
         if ctx.viewport_id() == egui::ViewportId::ROOT {
             st.text_selection.keys = true;
         }
@@ -620,17 +679,48 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
     if d.dragging || d.runs.iter().any(|r| !r.link && r.response.hovered()) {
         ctx.set_cursor_icon(egui::CursorIcon::Text);
     }
+    menu(&mut d, ui, id, rect, whole);
     paint(&d, ui);
+    if let Some(doc) = d.document.clone() {
+        reader::tell(&d, ui, &doc);
+        // F6 in the reading pane puts the keyboard here (the main window's).
+        if !d.window {
+            st.reading_stop = Some(doc.id);
+        }
+    }
     let ts = &mut st.text_selection;
     if ts.docs.len() >= KEPT {
         ts.docs.retain(|_, v| v.active);
     }
     d.runs.clear();
+    d.links.clear();
     ts.docs.insert(id, d);
 }
 
-/// The text's keys: Ctrl+A, Shift with the arrows, Home and End, Escape, and a copy.
-fn keys(d: &mut Doc, ui: &mut Ui, rect: Rect, whole: Option<&str>) {
+/// A right-click in the text: its menu, as Outlook's reading pane has (issue #302): Copy what's
+/// selected, and Select all. A right-click leaves the selection as it is. Not on a picture or a
+/// right-to-left line, which have menus of their own.
+fn menu(d: &mut Doc, ui: &mut Ui, id: egui::Id, rect: Rect, whole: Option<&str>) {
+    let right = d.runs.iter().filter(|r| !r.own_menu).map(|r| &r.response).chain(&d.links).chain(&d.under).any(Response::secondary_clicked);
+    // Where the menu comes from: over the runs, but taking no click or drag from them.
+    let anchor = ui.interact(rect, id.with("text-menu"), Sense::hover());
+    let open = right.then_some(egui::SetOpenCommand::Bool(true));
+    crate::menus::drop_down(&anchor).open_memory(open).at_pointer_fixed().show(|ui| {
+        if ui.add_enabled(d.selection().is_some(), egui::Button::new(tl!("Copy"))).clicked() {
+            ui.ctx().copy_text(d.text(whole));
+            ui.close();
+        }
+        if ui.button(tl!("Select all")).clicked() {
+            (d.anchor, d.head, d.active) = (Some(Mark::START), Some(Mark::END), true);
+            ui.close();
+        }
+    });
+}
+
+/// The text's keys: Ctrl+A, Shift with the arrows, Home and End, Escape, and a copy. With a
+/// `caret` (a screen reader's document has the keyboard), the arrows, Home and End without Shift
+/// move it, the selection's two ends together.
+fn keys(d: &mut Doc, ui: &mut Ui, rect: Rect, whole: Option<&str>, caret: bool) {
     let os = ui.ctx().os();
     let events = ui.input(|i| i.events.clone());
     let mut used = false;
@@ -643,9 +733,13 @@ fn keys(d: &mut Doc, ui: &mut Ui, rect: Rect, whole: Option<&str>) {
                 used = true;
             }
             egui::Event::Key { key, pressed: true, modifiers, .. }
-                if modifiers.shift && matches!(key, Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp | Key::ArrowDown | Key::Home | Key::End) =>
+                if (modifiers.shift || caret)
+                    && matches!(key, Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp | Key::ArrowDown | Key::Home | Key::End) =>
             {
                 show = d.step(os, *key, *modifiers, rect).or(show);
+                if !modifiers.shift {
+                    d.anchor = d.head;
+                }
                 used = true;
             }
             egui::Event::Key { key: Key::Escape, pressed: true, .. } => {
@@ -664,7 +758,8 @@ fn keys(d: &mut Doc, ui: &mut Ui, rect: Rect, whole: Option<&str>) {
             i.events.retain(|e| match e {
                 egui::Event::Key { key: Key::A, modifiers, .. } => !modifiers.command,
                 egui::Event::Key { key, modifiers, .. } => {
-                    !(modifiers.shift && matches!(key, Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp | Key::ArrowDown | Key::Home | Key::End))
+                    !((modifiers.shift || caret)
+                        && matches!(key, Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp | Key::ArrowDown | Key::Home | Key::End))
                 }
                 egui::Event::Copy | egui::Event::Cut => false,
                 _ => true,

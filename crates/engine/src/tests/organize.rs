@@ -4,8 +4,14 @@ use super::*;
 
 mod categories;
 mod focused;
+mod folder_order;
 mod junk;
 mod many;
+mod quick_forward;
+mod root_folder;
+mod row_buttons;
+mod sent_rules;
+mod server_rules;
 
 #[test]
 fn every_command_survives_junk_params() {
@@ -20,6 +26,7 @@ fn every_command_survives_junk_params() {
         json!({"query": "\"unterminated from: -", "scope": 3}),
         json!({"email": "@", "password": "", "imapPort": 99_999_999}),
         json!({"index": 1e300, "limit": -5, "on": "yes"}),
+        json!({"keys": ["x", 5, null, {"a": []}], "uid": "x"}),
     ];
     for id in &ids {
         for p in &junk {
@@ -367,6 +374,11 @@ fn rules_export_and_import() {
     // Another computer: the same address, no Clients category yet.
     let mut other = sample_session("rules-io-2");
     assert!(other.category("Clients").is_none());
+    // Calendars and contacts at that address too, listed first (issue #366): not theirs.
+    let dav = json!({"email": "riley@studio.example", "password": "pw", "dav": "https://dav.example.net/"});
+    let cal = other.run("account.add", &dav).unwrap()["account"].as_str().unwrap().to_string();
+    other.run("folderPane.move", &json!({"key": cal, "by": -5})).unwrap();
+    assert_eq!(other.accounts[0].config.id, cal);
     let r = other.run("rules.import", &json!({"path": file.to_string_lossy()})).unwrap();
     assert_eq!((r["added"].as_u64(), r["turnedOff"].as_u64()), (Some(2), Some(0)));
     assert!(other.category("Clients").is_some(), "the category is made");

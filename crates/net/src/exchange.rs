@@ -1,6 +1,7 @@
 //! Exchange: on-premises through EWS (signed in with NTLM, Kerberos or Basic), Exchange Online through
 //! Microsoft Graph; mail, and calendars and contacts.
 
+pub(crate) mod answers;
 pub mod ews;
 pub(crate) mod ews_pim;
 pub mod graph;
@@ -22,6 +23,27 @@ pub(crate) fn reply_html(text: &str) -> String {
 /// read as HTML.
 pub(crate) fn reply_text(html: &str) -> String {
     plain_reply(html).unwrap_or_else(|| mailcraft_mime::html_to_text(html)).trim().to_string()
+}
+
+/// Whether a reply the server keeps is formatted beyond what [`reply_text`] shows (issue #330).
+pub(crate) fn reply_formatted(html: &str) -> bool {
+    !html.trim().is_empty() && plain_reply(html).is_none()
+}
+
+/// The HTML to write for a reply typed as `text`, where the server has `kept` now: the server's
+/// own, formatting and all, while its words are the same (issue #330: saving the replies on or
+/// off, or their days, lost their bold, links and signature); else the text's.
+pub(crate) fn reply_kept(kept: &str, text: &str) -> String {
+    if !kept.trim().is_empty() && reply_text(kept) == text.trim() { kept.to_string() } else { reply_html(text) }
+}
+
+/// The moment to write for one end of the replies: `exact` when it's a moment, else `day` at
+/// `at` (`00:00:00` or `23:59:59`) in UTC, as whole days were always written.
+pub(crate) fn reply_bound(exact: Option<&str>, day: Option<&str>, at: &str) -> Option<i64> {
+    match exact.and_then(mailcraft_model::job::moment) {
+        Some(t) => Some(t),
+        None => day.filter(|d| mailcraft_model::job::is_day(d)).and_then(|d| mailcraft_model::job::moment(&format!("{d}T{at}Z"))),
+    }
 }
 
 /// The text [`reply_html`] made `html` from; `None` when it has a tag other than `<br>`.

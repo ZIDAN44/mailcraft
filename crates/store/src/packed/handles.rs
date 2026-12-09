@@ -34,7 +34,7 @@ use crate::OpenProgress;
 /// read from the window finds one free while they all read.
 #[cfg(windows)]
 const READ_HANDLES: usize = 10;
-/// Where the database's lock bytes start (redb's `LOCK_BASE`, `=4.5.0`): no data is there.
+/// Where the database's lock bytes start (redb's `LOCK_BASE`, `=5.0.0`): no data is there.
 const LOCKS_FROM: u64 = 1 << 62;
 
 /// The threads that have read so far, counted: each one's first handle.
@@ -51,6 +51,9 @@ thread_local! {
 #[derive(Debug)]
 pub(super) struct DataFile {
     file: FileBackend,
+    /// Another handle on the file, for a plain flush where a Mac refuses the full one
+    /// ([`StorageBackend::sync_data`]).
+    flushes: File,
     /// Each used by one read at a time (none: reads go through `file`).
     reads: Vec<Mutex<File>>,
     /// Told of the bytes read: how far a check of the file has come.
@@ -62,7 +65,8 @@ impl DataFile {
     /// can't be opened leaves it fewer (none: its reads go through the database's handle).
     pub(super) fn open(path: &Path) -> Result<DataFile, DatabaseError> {
         let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path)?;
-        let file = FileBackend::new(file)?;
+        let flushes = file.try_clone()?;
+        let file = FileBackend::new(file);
         #[cfg(windows)]
         let reads = (0..READ_HANDLES)
             .map_while(|_| File::open(path).inspect_err(|e| log::warn!("{}: read on one handle: {e}", path.display())).ok())
@@ -70,7 +74,7 @@ impl DataFile {
             .collect();
         #[cfg(not(windows))]
         let reads = Vec::new();
-        Ok(DataFile { file, reads, counted: None })
+        Ok(DataFile { file, flushes, reads, counted: None })
     }
 
     /// Its reads told to `progress` ([`OpenProgress::read`]).
@@ -108,7 +112,7 @@ impl DataFile {
 /// are held. Asked through a handle of its own, as another copy opening it would, since with
 /// reads through handles of their own nothing else stops the file being read while it's written.
 pub(super) fn in_use(path: &Path) -> io::Result<bool> {
-    let probe = FileBackend::new(File::open(path)?).map_err(io::Error::other)?;
+    let probe = FileBackend::new(File::open(path)?);
     match probe.query_lock_range(Bound::Included(LOCKS_FROM), Bound::Included(LOCKS_FROM.saturating_add(1))) {
         Ok(held) => Ok(held),
         // No byte-range locks on this system (FreeBSD): the database locks the whole file instead.
@@ -151,13 +155,13 @@ fn read_at(file: &File, mut offset: u64, out: &mut [u8]) -> io::Result<()> {
 }
 
 impl StorageBackend for DataFile {
-    fn len(&self) -> io::Result<u64> {
+    fn len(&self) -> Result<u64, BackendError> {
         self.file.len()
     }
 
     /// Through the thread's own handle, or another no other read is using when it's busy (its
     /// own, waited for, when all are).
-    fn read(&self, offset: u64, out: &mut [u8]) -> io::Result<()> {
+    fn read(&self, offset: u64, out: &mut [u8]) -> Result<(), BackendError> {
         if let Some(p) = &self.counted {
             p.read(out.len());
         }
@@ -168,28 +172,31 @@ impl StorageBackend for DataFile {
         let first = FIRST.with(|f| *f);
         for i in 0..n {
             if let Some(Ok(f)) = self.reads.get(first.wrapping_add(i) % n).map(Mutex::try_lock) {
-                return read_at(&f, offset, out);
+                return Ok(read_at(&f, offset, out)?);
             }
         }
         match self.reads.get(first % n) {
-            Some(m) => read_at(&m.lock().unwrap_or_else(std::sync::PoisonError::into_inner), offset, out),
+            Some(m) => Ok(read_at(&m.lock().unwrap_or_else(std::sync::PoisonError::into_inner), offset, out)?),
             None => self.file.read(offset, out),
         }
     }
 
-    fn set_len(&self, len: u64) -> io::Result<()> {
+    fn set_len(&self, len: u64) -> Result<(), BackendError> {
         self.file.set_len(len)
     }
 
-    fn sync_data(&self) -> io::Result<()> {
-        self.file.sync_data()
+    /// On a Mac, the full flush Rust asks for there (`F_FULLFSYNC`) is refused on a network share
+    /// (SMB) and some other file systems, and every change to a data file kept there failed: a
+    /// plain one then, as the cache's own writes do (craft-atomic; GridCraft found).
+    fn sync_data(&self) -> Result<(), BackendError> {
+        Ok(craft_atomic::or_plain_fsync(self.file.sync_data().map_err(io::Error::from), || craft_atomic::sync_file(&self.flushes))?)
     }
 
-    fn write(&self, offset: u64, data: &[u8]) -> io::Result<()> {
+    fn write(&self, offset: u64, data: &[u8]) -> Result<(), BackendError> {
         self.file.write(offset, data)
     }
 
-    fn close(&self) -> io::Result<()> {
+    fn close(&self) -> Result<(), BackendError> {
         self.file.close()
     }
 

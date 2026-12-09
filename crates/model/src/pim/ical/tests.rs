@@ -1,5 +1,6 @@
 use super::*;
 
+mod delegation;
 mod find;
 mod kept;
 mod meeting;
@@ -7,6 +8,8 @@ mod moving;
 mod notes;
 mod occurring;
 mod pattern;
+mod reminders;
+mod rooms;
 mod showing;
 mod tasks;
 mod zones;

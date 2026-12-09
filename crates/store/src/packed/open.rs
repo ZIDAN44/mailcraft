@@ -428,8 +428,14 @@ impl Packs {
             Err(redb::DatabaseError::DatabaseAlreadyOpen) => {
                 return Err(crate::open_elsewhere(format!("{} is open in another copy of MailCraft", path.display())));
             }
+            // Open in a MailCraft built with another generation of redb's lock (an older or newer
+            // one): it was set aside as damaged, and that copy's mail with it.
+            Err(redb::DatabaseError::LockProtocolMismatch) => {
+                return Err(crate::open_elsewhere(format!("{} is open in another copy of MailCraft, an older or newer one", path.display())));
+            }
             // The disk failing isn't damage (a file that isn't a data file is: InvalidData).
             Err(redb::DatabaseError::Storage(redb::StorageError::Io(e))) if e.kind() != io::ErrorKind::InvalidData => return Err(e),
+            Err(e) if !damaged(&e) => return Err(other(format!("{}: {e}", path.display()))),
             Err(e) => {
                 // Damaged: set aside, and start again (the server has the mail of most accounts).
                 let aside = path.with_extension(format!("{EXTENSION}.damaged"));
@@ -460,6 +466,8 @@ impl Packs {
             }
         } else if let Some(folder) = self.held_elsewhere_open(&name, &db) {
             return Err(taken_over(&path, &folder));
+        } else {
+            self.note_moved(account, &name, &path, &db);
         }
         let db = Arc::new(db);
         let mut open = lock(&self.open);
@@ -528,6 +536,21 @@ impl Packs {
             log::info!("{} data file(s) checked as they opened (MailCraft wasn't closed properly)", self.progress.checked());
         }
         Ok(())
+    }
+}
+
+/// Whether a data file that wouldn't open is damaged, so it's set aside and a new one started.
+/// Not when another copy of MailCraft has it open, whichever redb that copy was built with, nor
+/// when a repair was stopped (a file it may not write), nor when the disk failed: setting it aside
+/// then put an account's mail out of reach for nothing.
+pub(super) fn damaged(e: &redb::DatabaseError) -> bool {
+    match e {
+        redb::DatabaseError::DatabaseAlreadyOpen
+        | redb::DatabaseError::LockProtocolMismatch
+        | redb::DatabaseError::RepairAborted
+        | redb::DatabaseError::TransactionInProgress => false,
+        redb::DatabaseError::Storage(redb::StorageError::Io(e)) => e.kind() == io::ErrorKind::InvalidData,
+        _ => true,
     }
 }
 

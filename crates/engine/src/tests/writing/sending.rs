@@ -130,6 +130,8 @@ fn forward_as_attachment_from_a_data_file_has_the_senders_signature() {
     assert_eq!(c.account, zoe);
     assert!(c.body.contains("Zoe x"), "{:?}", c.body);
     assert_eq!(c.attachments.len(), 1);
+    // The message it forwards, marked so once it's sent.
+    assert_eq!((c.source, c.mode), (Some(s.list[0].key.clone()), Some(mailcraft_mime::ReplyMode::Forward)));
 }
 
 /// The bar's Add an account: the messages being written from the data file (the open one and

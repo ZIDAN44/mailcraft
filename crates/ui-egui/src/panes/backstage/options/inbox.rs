@@ -17,9 +17,25 @@ pub(super) fn inbox(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>
                 s.prefs.tentative_invites,
                 "calendar.tentativeInvites",
             ),
+            (
+                tl!("Record guests' answers to your meetings as they arrive"),
+                Some(tl!("One from someone not on the guest list, or to an earlier version, waits for Record the answer")),
+                s.prefs.record_answers,
+                "calendar.recordAnswers",
+            ),
         ];
         for (i, (label, about, on, cmd)) in switches.into_iter().enumerate() {
-            switch_row(ui, t, i == 0, Switch { label, about, on, cmd }, acts);
+            switch_row(s, ui, t, i == 0, Switch { label, about, on, cmd }, acts);
+            // Issue #308: the system's new mail sound with each, as Outlook's Play a sound.
+            if cmd == "view.notifications" && s.prefs.notify {
+                let (label, about) = (tl!("Play a sound"), Some(tl!("The system's new mail sound, which its sound settings can change")));
+                switch_row(s, ui, t, false, Switch { label, about, on: s.prefs.notify_sound, cmd: "view.notifySound" }, acts);
+            }
+            // With both on, Other's mail is announced only when asked (issue #199).
+            if cmd == "view.focused" && s.prefs.focused_inbox && s.prefs.notify {
+                let (label, about) = (tl!("Notify of mail in Other too"), Some(tl!("Off, only mail that goes to Focused is announced")));
+                switch_row(s, ui, t, false, Switch { label, about, on: s.prefs.notify_other, cmd: "view.notifyOther" }, acts);
+            }
         }
         answered_invites(s, t, ui, acts);
         let switches = [
@@ -32,7 +48,7 @@ pub(super) fn inbox(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>
             ),
         ];
         for (label, about, on, cmd) in switches {
-            switch_row(ui, t, false, Switch { label, about, on, cmd }, acts);
+            switch_row(s, ui, t, false, Switch { label, about, on, cmd }, acts);
         }
     });
 }
@@ -40,7 +56,9 @@ pub(super) fn inbox(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>
 /// Issue #31: Outlook's "Delete meeting requests and notifications from Inbox after
 /// responding", with a folder of the user's as a third way; and guests' answers too.
 fn answered_invites(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
-    setting(
+    setting_by(
+        s,
+        "options.answeredInvites",
         ui,
         t,
         false,
@@ -61,7 +79,7 @@ fn answered_invites(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>
     if s.prefs.answered_invites == AnsweredInvites::Move {
         for a in &s.accounts {
             let label = tf!("Folder for {email}", email = a.config.email);
-            setting(ui, t, false, &label, None, |ui| {
+            setting_by(s, "options.answeredInvites", ui, t, false, &label, None, |ui| {
                 let chosen = s.prefs.answered_folders.get(&a.config.id);
                 let fits = |f: &&mailcraft_engine::model::Folder| {
                     f.selectable && !matches!(f.role, FolderRole::Inbox | FolderRole::Sent | FolderRole::Drafts)
@@ -69,9 +87,9 @@ fn answered_invites(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>
                 let current = chosen
                     .and_then(|c| a.folders.iter().find(|f| &f.path == c))
                     .map_or_else(|| tl!("Choose a folder").to_string(), crate::i18n::folder);
-                egui::ComboBox::from_id_salt(("answered-folder", &a.config.id))
+                let r = egui::ComboBox::from_id_salt(("answered-folder", &a.config.id))
                     .selected_text(current)
-                    .show_ui(ui, |ui| {
+                    .show_choices(ui, |ui| {
                         for f in a.folders.iter().filter(fits) {
                             if ui.selectable_label(chosen == Some(&f.path), crate::i18n::folder(f)).clicked() {
                                 acts.push(Action::Run("options.answeredInvites", json!({"account": a.config.id, "folder": f.path})));
@@ -80,11 +98,19 @@ fn answered_invites(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>
                     })
                     .response
                     .accessible_name(label.as_str());
+                let paths: Vec<Option<&String>> = a.folders.iter().filter(fits).map(|f| Some(&f.path)).collect();
+                let mut at = chosen;
+                crate::drop_down::keys(ui, &r, &mut at, &paths);
+                if at != chosen
+                    && let Some(folder) = at
+                {
+                    acts.push(Action::Run("options.answeredInvites", json!({"account": a.config.id, "folder": folder})));
+                }
             });
         }
     }
     if s.prefs.answered_invites != AnsweredInvites::Keep {
-        setting(ui, t, false, tl!("Guests' answers to my meetings go the same way, once recorded"), None, |ui| {
+        setting_by(s, "options.answeredInvites", ui, t, false, tl!("Guests' answers to my meetings go the same way, once recorded"), None, |ui| {
             let mut on = s.prefs.answered_replies;
             if widgets::switch(ui, t, &mut on, tl!("Guests' answers to my meetings go the same way, once recorded")).changed() {
                 acts.push(Action::Run("options.answeredInvites", json!({"replies": on})));

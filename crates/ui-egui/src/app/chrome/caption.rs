@@ -1,9 +1,9 @@
-//! The window's own title bar on Windows (issue #22): MailCraft's top bar is the title bar, in
+//! The window's own title bar on Windows, Linux and the BSDs (issue #22): MailCraft's top bar is the title bar, in
 //! its colour, as Outlook's is, instead of a bar under the system's. Ported from PhotoCraft's own
 //! title bar (`panels/titlebar.rs`), Windows' buttons only: the caption buttons at the bar's end,
 //! the bar's free space that drags the window (a double-click maximizes it), and thin zones along
-//! the window's edges that resize it. The system keeps the window borderless meanwhile
-//! (`window_frame.rs` in the app, [`crate::Services::keep_frame`]). While a dialog holds the
+//! the window's edges that resize it. Windows keeps the window borderless meanwhile
+//! (`window_frame.rs` in the app, [`crate::Services::keep_frame`]); elsewhere it opens so. While a dialog holds the
 //! window, the bar's drag and buttons are laid again above it ([`over_a_modal`], PhotoCraft's
 //! `modal_drag_overlay`). A pen or a finger moves and resizes the window itself ([`pen`]).
 
@@ -87,7 +87,7 @@ pub(crate) fn mark(ui: &mut Ui, t: &Tokens) {
     let (r, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
     let tile = egui::Rect::from_center_size(r.center(), vec2(20.0, 20.0));
     let (fill, ink) = if t.on_bar == Color32::WHITE { (Color32::WHITE, t.bar) } else { (t.accent, t.on_accent) };
-    ui.painter().rect_filled(tile, 5.0, fill);
+    ui.painter().rect_filled(tile, f32::from(crate::sizes::CONTROL_RADIUS), fill);
     icons::paint(ui.painter(), icons::centered(tile, 14.0), Icon::Unread, ink);
 }
 

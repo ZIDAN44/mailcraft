@@ -114,7 +114,7 @@
 	Junk Email	垃圾郵件
 	Language	語言
 	Dates	日期
-	In the message list, the reading pane and the header of a reply	在郵件清單、讀取窗格和回覆的標頭中
+	In the message list, the reading pane, the header of a reply, and the event and task forms	在郵件清單、讀取窗格、回覆的標頭以及事件和工作表單中
 	Time	時間
 	24-hour	24 小時制
 	12-hour	12 小時制
@@ -133,7 +133,6 @@
 	Mail from {sender}	來自 {sender} 的郵件
 	MailCraft	MailCraft
 	MailCraft {version} · an ArtCraft app · MIT OR Apache-2.0	MailCraft {version} · ArtCraft 應用程式 · MIT OR Apache-2.0
-	Mailing list: unsubscribe at {address}	郵寄清單: 在 {address} 取消訂閱
 	Mar	3月
 	Mark all as read	全部標示為已讀
 	Mark as read	標示為已讀
@@ -165,7 +164,6 @@
 	Copy {n} messages	複製 {n} 封郵件
 	Move “{folder}” to	將「{folder}」移到
 	Name	名稱
-	Names <addresses>, separated by ; or ,	姓名 <地址>，以 ; 或 , 分隔
 	New category	新類別
 	New category…	新類別…
 	New folder	新資料夾
@@ -191,7 +189,7 @@
 	Older	更早
 	On / off	開啟 / 關閉
 	Open	開啟
-	Open as a PDF to print	以 PDF 開啟以便列印
+	Print, or open as a PDF to print from the viewer	列印，或以 PDF 開啟以便從檢視器列印
 	Open in {app}	在 {app} 中開啟
 	Open it in the Craft app for this kind of file	在適用於此類檔案的 Craft 應用程式中開啟
 	Open with the system's app	用系統應用程式開啟
@@ -209,6 +207,7 @@
 	Pictures from the web are hidden to protect your privacy.	為保護您的隱私，已隱藏來自網路的圖片。
 	Picture…	圖片…
 	Pin	釘選
+	Pinned	已釘選
 	Plain text	純文字
 	Preview	預覽
 	Print	列印
@@ -231,7 +230,7 @@
 	Results for “{query}”	「{query}」的結果
 	Right	右側
 	Rules	規則
-	Rules run on new mail as it arrives in an Inbox, in this order.	新郵件抵達收件匣時，依此順序套用規則。
+	Rules run in this order, on new mail as it arrives in an Inbox, and on mail you send as its copy reaches Sent.	規則依此順序執行：新郵件送達收件匣時，以及你寄出的郵件副本送達「寄件備份」時。
 	Rules…	規則…
 	Run now	立即執行
 	Run on the folder on screen	在目前顯示的資料夾上執行
@@ -280,11 +279,13 @@
 	Sep	9月
 	Server settings	伺服器設定
 	Servers: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})	伺服器: {imap} (IMAP {imap_port})，{smtp} (SMTP {smtp_port})
-	Settings found: {source}	已找到設定: {source}
 	Show a desktop notification when new mail arrives	收到新郵件時顯示桌面通知
 	Keep MailCraft running when its window is closed	關閉視窗後讓 MailCraft 繼續執行
 	Start MailCraft in the notification area	在通知區域啟動 MailCraft
 	Start MailCraft minimized	以最小化方式啟動 MailCraft
+	Start MailCraft when you sign in	登入時啟動 MailCraft
+	It starts as you sign in to this computer and checks for mail. Its window comes up too, unless it's kept running when closed and started put away (below).	登入這台電腦時啟動並檢查郵件。除非設為關閉後繼續執行並以收起方式啟動（見下方），否則視窗也會開啟。
+	Starting MailCraft at sign-in couldn't be changed: {error}	無法變更登入時啟動 MailCraft：{error}
 	It checks for mail and announces it with its window put away, as when it's closed. Started to open a link or a file, it opens the window.	它會像關閉視窗時一樣，在視窗收起的情況下檢查並提示新郵件。為開啟連結或檔案而啟動時，它會開啟視窗。
 	Show the unread mail on its icon	在圖示上顯示未讀郵件
 	How many unread messages the Inboxes have, in the corner of MailCraft's icon in the notification area	收件匣中未讀郵件的數量，顯示在通知區域中 MailCraft 圖示的角落
@@ -310,18 +311,23 @@
 	Subject contains	主旨包含
 	Sun	週日
 	Sunday	星期日
-	Switch to dark mode	切換到深色模式
-	Switch to light mode	切換到淺色模式
+
+# A weekday's letter over a small month's days, where it isn't the first of its short name.
+letter	Mon	一
+letter	Tue	二
+letter	Wed	三
+letter	Thu	四
+letter	Fri	五
+letter	Sat	六
+letter	Sun	日
 	System	系統
 	Text	文字
 	Text or address	文字或地址
 	The PDF couldn't be opened: {error}	無法開啟 PDF: {error}
-	The folder and everything in it will be moved to Deleted Items.	資料夾和其中所有內容將移到「刪除的郵件」。
 	The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.	資料夾、其子資料夾和其中所有郵件將永久刪除。此動作無法復原。
 	The link couldn't be opened: {error}	無法開啟連結: {error}
 	The sign-in page couldn't be opened: {error}	無法開啟登入頁面: {error}
 	Theme	佈景主題
-	Then	則
 	These {n} messages will be deleted for good. This can't be undone.	這 {n} 封郵件將永久刪除。此動作無法復原。
 	This folder	此資料夾
 	This message couldn't be downloaded: {error}	無法下載這封郵件: {error}
@@ -357,7 +363,6 @@
 	Wed	週三
 	Wednesday	星期三
 	Welcome to MailCraft	歡迎使用 MailCraft
-	When mail	當郵件
 	Without encryption your password travels in the clear. Use only for local test servers.	不加密時，您的密碼會以明文傳輸。只能用於本機測試伺服器。
 	Work	工作
 	Write your message…	撰寫郵件…
@@ -402,9 +407,12 @@
 	Checking with the server…	正在向伺服器確認…
 	Compact list	精簡清單
 	Single-line list	單行清單
+	Show category names in the list	在清單中顯示類別名稱
+	Tint messages in their category's colour	以類別色彩為郵件著色
+	The first category's, when a message has several	郵件有多個類別時，使用第一個類別的色彩
+	Shade every other message	隔行為郵件加上底色
 	One line a message: the sender, the subject and the time	每封郵件一行：寄件者、主旨和時間
 	Don't send automatic replies	不要傳送自動回覆
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	開啟期間，每位寄件者每天收到一次回覆。回覆保存在郵件伺服器上，即使這台電腦關機也能運作。
 	Empty	清空
 	Empty Deleted Items…	清空刪除的郵件…
 	Empty Junk Email…	清空垃圾郵件…
@@ -430,7 +438,6 @@
 	On from {from}	從 {from} 起開啟
 	On from {from} until {until}	從 {from} 到 {until} 開啟
 	On until {until}	開啟到 {until}
-	Only between these days	只在這些日期之間
 	Pictures from the web load only when you ask. These senders' pictures always load:	來自網路的圖片只在您要求時載入。以下寄件者的圖片一律載入:
 	Privacy	隱私權
 	Reading	閱讀
@@ -443,7 +450,7 @@
 	Formatting, colours and pictures are left out. Show formatted, above a message, shows that one as it was sent.	將略去格式、色彩和圖片。郵件上方的「以格式顯示」可按原樣顯示該郵件。
 	Show mail without its formatting	顯示郵件但不帶格式
 	Show a line of each message in the list	在清單中顯示每封郵件的一行內容
-	Sort new mail as it arrives: move it, flag it, categorize it.	在新郵件抵達時整理: 移動、加上標幟、分類。
+	Sort mail as it arrives, or as you send it: move it, flag it, categorize it.	在郵件送達或寄出時整理：移動、標幟、分類。
 	Source code and issues	原始程式碼和問題回報
 	Subject (optional)	主旨 (選填)
 	Tell people you're away: each sender gets one reply while they're on, even when this computer is off.	讓別人知道您不在: 開啟期間每位寄件者收到一次回覆，即使這台電腦關機也有效。
@@ -570,20 +577,17 @@
 	Center (Ctrl+E)	置中 (Ctrl+E)
 	Align right (Ctrl+R)	靠右對齊 (Ctrl+R)
 	Clear all formatting (Ctrl+Space)	清除所有格式設定 (Ctrl+空白鍵)
-	Address Book	通訊錄
 	Ctrl+Shift+B	Ctrl+Shift+B
-	Attach File	附加檔案
 	Ctrl+K	Ctrl+K
 	Pictures	圖片
 	Address	網址
 	Insert	插入
 	Remove link	移除連結
-	Select Names	選取名稱
+	Select names	選取名稱
 	Search	搜尋
 	Name or address	名稱或地址
 	All addresses	所有地址
 	Contacts	連絡人
-	Email Address	電子郵件地址
 	No one found.	找不到任何人。
 	To ->	收件者 ->
 	Cc ->	副本 ->
@@ -612,6 +616,7 @@
 	POP and SMTP	POP 和 SMTP
 	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	伺服器：{pop} (POP {pop_port})，{smtp} (SMTP {smtp_port})
 	Fonts	字型
+	Spelling dictionaries	拼字字典
 	Data files	資料檔
 	Open folder	開啟資料夾
 	Move…	移動…
@@ -633,7 +638,7 @@
 	Kept until deleted from Deleted Items	保留到從「刪除的郵件」中刪除為止
 	Kept for good	一直保留
 	Arrange by: {field}	排列方式：{field}
-	By {field} ⏷	依{field} ⏷
+	By {field}	依{field}
 	Reverse sort	反向排序
 	Show in groups	以群組顯示
 	Size	大小
@@ -670,8 +675,7 @@
 	Folder pane	資料夾窗格
 	Minimize the folder pane	最小化資料夾窗格
 	Show the folder pane	顯示資料夾窗格
-	Save As	另存新檔
-	Save Attachments	儲存附件
+	Save attachments	儲存附件
 	Exit	結束
 	High importance	重要性 - 高
 	Low importance	重要性 - 低
@@ -684,17 +688,14 @@
 	Run it now on the mail already in the Inbox	立即對收件匣中已有的郵件執行
 	Run on the mail already in the Inbox	對收件匣中已有的郵件執行
 	More options	更多選項
-	Save As…	另存新檔…
-	Save All Attachments…	儲存所有附件…
+	Save all attachments…	儲存所有附件…
 	This picture can't be shown.	無法顯示此圖片。
-	Close Search	關閉搜尋
+	Close search	關閉搜尋
 	Look in	搜尋範圍
 	Account	帳戶
 	Account settings…	帳戶設定…
 	Delete all…	全部刪除…
 	Delete all	全部刪除
-	Delete everything in “{folder}”?	刪除「{folder}」中的所有內容?
-	Every message in it will be moved to Deleted Items.	其中的所有郵件都會移到「刪除的郵件」。
 	Find related	尋找相關項目
 	Messages in this conversation	此交談中的郵件
 	Messages from sender	來自寄件者的郵件
@@ -705,9 +706,10 @@
 	Messages	郵件
 	Open file location	開啟檔案位置
 	Properties…	內容…
-	{folder} Properties	{folder} 內容
+	{folder} properties	{folder} 內容
 	Size on this computer	在此電腦上的大小
 	Quick print	快速列印
+	Print preview	預覽列印
 	Always move to Focused	一律移至「焦點」
 	Always move to Other	一律移至「其他」
 	Follow up	待處理
@@ -715,12 +717,6 @@
 	Mark complete	標示為完成
 	Clear flag	清除旗標
 	This week	本週
-	Follow up.	待處理。
-	Follow up. Due today.	待處理。今天到期。
-	Follow up. Due {date}.	待處理。{date} 到期。
-	Follow up. Overdue: it was due {date}.	待處理。已逾期:原定 {date} 到期。
-	Completed.	已完成。
-	Completed on {date}.	已於 {date} 完成。
 	This message was sent with high importance.	此郵件以高重要性傳送。
 	This message was sent with low importance.	此郵件以低重要性傳送。
 	Delay delivery	延遲傳遞
@@ -775,6 +771,7 @@
 	The sheet is empty.	工作表是空的。
 	There's no preview for this file.	此檔案沒有預覽。
 	{n} people	{n} 人
+	1 person	1 人
 	Cards	名片
 	Phone list	電話清單
 	Full name	全名
@@ -801,7 +798,7 @@
 	Existing data file (optional)	現有資料檔(選用)
 	Mail from an old .pst or .mailcraft file comes in first	先匯入舊 .pst 或 .mailcraft 檔案中的郵件
 	Open a data file	開啟資料檔
-	Bring in an Outlook data file (.pst) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	匯入 Outlook 資料檔 (.pst) 或 MailCraft 檔案 (.mailcraft)。它會連同資料夾以獨立信箱的形式開啟,儲存在此電腦上。
+	Bring in an Outlook data file (.pst, .ost) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	匯入 Outlook 資料檔 (.pst, .ost) 或 MailCraft 檔案 (.mailcraft)。它會連同資料夾以獨立信箱的形式開啟,儲存在此電腦上。
 	Move up	上移
 	Move down	下移
 	Updating…	正在更新…
@@ -825,7 +822,6 @@
 	A message opened in its own window (double-click) is always marked as read.	在獨立視窗中開啟的郵件（按兩下）一律標為已讀。
 	Mark messages as read in the reading pane	在讀取窗格中將郵件標為已讀
 	When I choose another message	當我選擇其他郵件時
-	When it's shown, after	顯示後，經過
 	seconds	秒
 	Arrange by	排列方式
 	Last changed	最近變更
@@ -842,8 +838,6 @@
 	Shown: click to hide it	已顯示：按一下以隱藏
 	Side by side	並排
 	Mail kept on this computer	保留在此電腦上的郵件
-	Of each folder, keep	每個資料夾保留
-	Download in full for reading offline	完整下載以便離線閱讀
 	New mail always comes in. Older mail past these stays on the server; the rest of each message is downloaded when it's opened.	新郵件一律會收到。更早的郵件留在伺服器上；每封郵件的其餘部分會在開啟時下載。
 	the newest 1,000	最新 1,000 封
 	the newest 40	最新 40 封
@@ -938,7 +932,6 @@
 	Rules saved in {file}: {n}	已將 {n} 條規則儲存到 {file}
 	Save {n} Selected…	儲存所選的 {n} 個…
 	Run all	全部執行
-	Run every rule that's on, on the mail already in the Inbox	對收件匣中已有的郵件執行所有已開啟的規則
 	Find a rule	尋找規則
 	No rule matches.	沒有符合的規則。
 	 and {n} more	 等另外 {n} 人
@@ -984,9 +977,6 @@ month	May	5月
 	Sign in with	登入方式
 	NTLM (Secure Password Authentication)	NTLM（安全密碼驗證）
 	No sign-in	不登入
-	Its user name	其使用者名稱
-	Its password	其密碼
-	Password (unchanged when empty)	密碼（留空則不變）
 	There's no folder to put the attachment in for another app	沒有資料夾可存放要交給其他應用程式的附件
 	Check for updates	檢查更新
 	Checking…	正在檢查…
@@ -1032,12 +1022,12 @@ month	May	5月
 	1 week	1 週
 	{n} weeks	{n} 週
 	0 minutes before start	開始前 0 分鐘
-	1 Reminder	1 個提醒
-	{n} Reminders	{n} 個提醒
-	Click Snooze to be reminded again in:	按一下「延後」，在以下時間後再次提醒：
+	1 reminder	1 個提醒
+	{n} reminders	{n} 個提醒
+	Click Snooze to be reminded again in:	按一下「延後提醒」，在以下時間後再次提醒：
 	Dismiss	關閉
-	Dismiss All	全部關閉
-	Open Item	開啟項目
+	Dismiss all	全部關閉
+	Open item	開啟項目
 	Overdue	已逾期
 	Now	現在
 	In {n} minutes	{n} 分鐘後
@@ -1108,10 +1098,10 @@ month	May	5月
 	Also being written:	其他正在撰寫的郵件:
 	Play animations	播放動畫
 	Hovers, selections and panes ease into place; off, everything changes at once	暫留、選取和窗格會平順轉換；關閉後一切立即變更
-	Current Folder	目前資料夾
+	Current folder	目前資料夾
 	Subfolders	子資料夾
-	Current Mailbox	目前信箱
-	All Mailboxes	所有信箱
+	Current mailbox	目前信箱
+	All mailboxes	所有信箱
 	Recent searches	最近的搜尋
 	Clear recent searches	清除最近的搜尋
 	Advanced search	進階搜尋
@@ -1228,9 +1218,7 @@ month	May	5月
 	Import the .p12 or .pfx file your certificate came in, or use one on a smart card.	匯入憑證附帶的 .p12 或 .pfx 檔案，或使用智慧卡上的憑證。
 	Look in the Keychain	在鑰匙圈中尋找
 	Looking…	正在尋找…
-	The card's PIN	卡片的 PIN 碼
 	The key stays on the card; its PIN is kept in the system's keychain.	金鑰留在卡上；PIN 碼保存在系統鑰匙圈中。
-	The module your card came with (OpenSC's reads most cards):	卡片附帶的模組（OpenSC 的模組能讀取大多數卡片）：
 	Use	使用
 	no certificate with its key was found	找不到帶有金鑰的憑證
 	the PIN is wrong, or the card is locked	PIN 碼錯誤，或卡片已被鎖定
@@ -1254,7 +1242,6 @@ month	May	5月
 	Use one from Windows…	使用 Windows 中的…
 	Use one from the Keychain…	使用鑰匙圈中的…
 	the certificate is in another computer's certificate store	該憑證在另一台電腦的憑證存放區中
-	Or use one this computer has	或使用這台電腦上已有的憑證
 	On a smart card, or kept by the system: the key stays where it is.	在智慧卡上，或由系統保管：金鑰保留在原處。
 	Windows can't agree a key with this EC key (its provider may keep it for signing only)	Windows 無法用此 EC 金鑰協商金鑰（其提供者可能僅將其用於簽署）
 	the card has few PIN tries left, so MailCraft won't try it: give its PIN again (File › Info › Security › Use a smart card…)	這張卡剩餘的 PIN 嘗試次數不多，所以 MailCraft 不會嘗試：請再次輸入 PIN（檔案 › 資訊 › 安全性 › 使用智慧卡…）
@@ -1278,6 +1265,8 @@ month	May	5月
 	MailCraft {version} is ready	MailCraft {version} 已準備就緒
 	MailCraft {version} is ready. Restart now to install it, or it installs when you close MailCraft.	MailCraft {version} 已準備就緒。立即重新啟動以安裝，或在關閉 MailCraft 時安裝。
 	Restart MailCraft to install it now, or it installs when you close MailCraft.	重新啟動 MailCraft 即可立即安裝，否則將在關閉 MailCraft 時安裝。
+	MailCraft is updated to {version}.	MailCraft 已更新至 {version}。
+	MailCraft {version} didn't install. It's offered again.	MailCraft {version} 未能安裝。它會再次提供。
 	Restart now	立即重新啟動
 	The update is downloaded and checked. It installs now, as MailCraft closes, which takes a moment; open MailCraft again when it's done.	更新已下載並通過驗證。它現在會在 MailCraft 關閉時安裝，需要片刻；完成後請再次開啟 MailCraft。
 	Update and close	更新並關閉
@@ -1301,7 +1290,6 @@ month	May	5月
 	Looked for when the account syncs	帳戶同步時尋找
 	MailCraft looks for your calendars and contacts on your mail provider's server. If it can't find them, give the addresses from your provider's help pages; leave one empty to keep looking for it.	MailCraft 會在郵件服務商的伺服器上尋找你的行事曆與連絡人。如果找不到，請填寫服務商說明頁面中的位址；留白的項目會繼續自動尋找。
 	No calendars were found at the address given: check it, and its sign-in	在填寫的位址上找不到行事曆：請檢查位址與登入資訊
-	Password (kept: type to change it)	密碼（已儲存：輸入以變更）
 	Some providers want an app password for calendars: make one in your account's settings there.	部分服務商要求行事曆使用應用程式密碼：請在其帳戶設定中建立。
 	The calendar server has its own user name and password	行事曆伺服器有自己的使用者名稱與密碼
 	Your provider's calendar server wasn't found: give its address	找不到服務商的行事曆伺服器：請填寫其位址
@@ -1322,8 +1310,7 @@ month	May	5月
 	Appearance	外觀
 	Expand	展開
 	Collapse	摺疊
-	Sent To	傳送給
-	Has Attachments	有附件
+	Sent to	傳送給
 	To:	收件者:
 	Cc:	副本:
 	Accent colour	強調色
@@ -1336,7 +1323,6 @@ month	May	5月
 	Only if your organisation's server refuses MailCraft: the name of a mail program it lets in.	僅當組織的伺服器拒絕 MailCraft 時填寫：它允許的郵件程式名稱。
 	Only letters, digits, spaces and punctuation, up to 256 characters.	只能包含字母、數字、空格和標點，最多 256 個字元。
 	Orange	橘色
-	Plain top bar	簡潔頂端列
 	Minimize	最小化
 	Maximize	最大化
 	Restore	還原
@@ -1352,6 +1338,9 @@ month	May	5月
 	The top bar in the panes' colours instead of the accent colour	頂端列使用窗格的顏色而非強調色
 	Type a name to search your organisation's directory.	輸入姓名以搜尋組織目錄。
 	User-Agent (optional)	User-Agent（選用）
+	Root folder path (optional)	根資料夾路徑（選用）
+	Left empty: found by itself	留空：自動尋找
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	僅當你的資料夾顯示在收件匣裡面時填寫：伺服器存放它們的資料夾，例如 INBOX。
 	Violet	紫羅蘭
 	Allow searching the directory…	允許搜尋目錄…
 	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft 會在瀏覽器中詢問；郵件的登入保持不變
@@ -1408,8 +1397,6 @@ month	May	5月
 	Default signatures for {email}	{email} 的預設簽名
 	New signature	新增簽名
 	No signatures yet	尚無簽名
-	New messages:	新郵件:
-	Replies/forwards:	回覆和轉寄:
 	Another signature has that name.	已有同名的簽名。
 	Add to the list	新增到清單
 	All categories…	所有類別…
@@ -1458,7 +1445,6 @@ month	May	5月
 	Online meetings	線上會議
 	Join:	加入：
 	Access code:	存取碼：
-	Access code	存取碼
 	Remove online meeting	移除線上會議
 	Add online meeting	新增線上會議
 	Adds {room}: its link as the place, and how to join in the notes	新增 {room}:連結作為地點，備註中寫明如何加入
@@ -1712,14 +1698,12 @@ month	May	5月
 	They come with their mail, or from a key file they gave you.	它們隨對方的郵件一起送達，或來自對方給你的金鑰檔案。
 	Import someone's key…	匯入別人的金鑰…
 	Import OpenPGP key	匯入 OpenPGP 金鑰
-	The passphrase {file} is locked with (none, if it has none):	保護 {file} 的密碼短語（沒有就留空）：
 	Its secret part is kept in the system's keychain, not in MailCraft's files; the passphrase isn't kept.	其私密部分保存在系統鑰匙圈中，而不在 MailCraft 的檔案裡；密碼短語不會保存。
 	this account has no OpenPGP key to decrypt it with (File › Info › Security)	此帳戶沒有可用於解密的 OpenPGP 金鑰（檔案 › 資訊 › 安全性）
 	it can't be decrypted with your OpenPGP key	無法用你的 OpenPGP 金鑰解密
 	your OpenPGP keys are used by the MailCraft desktop app, not in the browser	你的 OpenPGP 金鑰由 MailCraft 桌面應用程式使用，而不在瀏覽器中使用
 	Not sent yet: this is a draft.	尚未傳送：這是草稿。
 	Show web pictures unless a message looks suspicious	除非郵件看起來可疑，否則顯示網路圖片
-	Pictures load as a message opens, when your mail server confirmed who sent it and it isn't in Junk. The server each picture is on can see your IP address and when you opened it. Tracking pictures stay blocked	如果郵件伺服器已確認寄件者且郵件不在垃圾郵件中，開啟郵件時會載入圖片。每張圖片所在的伺服器都能看到你的 IP 位址和開啟時間。追蹤圖片仍被封鎖
 	This message looks suspicious or its sender couldn't be confirmed, so its pictures stay hidden.	此郵件看起來可疑或無法確認寄件者，因此其圖片保持隱藏。
 	These senders' pictures always load, even when a message looks suspicious:	這些寄件者的圖片一律載入，即使郵件看起來可疑：
 	Open a mail file	開啟郵件檔案
@@ -1771,8 +1755,6 @@ nth	fourth	第四個
 nth	last	最後一個
 count	occurrences	次
 	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	此處不顯示來自網路的圖片。不在此處修改並切換回 HTML 程式碼，圖片就會保留。
-	Messages on a light background	在淺色背景上顯示郵件
-	In the dark theme, messages keep the light page and colours they were written in	在深色主題下，郵件保留其撰寫時的淺色頁面和顏色
 	Show messages on a light background	在淺色背景上顯示郵件
 	Show messages on the dark background	在深色背景上顯示郵件
 	Copy picture	複製圖片
@@ -1822,3 +1804,682 @@ count	occurrences	次
 	Stop sending and receiving	停止傳送和接收
 	Sending	傳送
 	Receiving	接收
+	On the server: {account}	伺服器上：{account}
+	The server runs these on new mail, even while MailCraft is closed.	即使 MailCraft 已關閉，伺服器仍會對新郵件執行這些規則。
+	Reading the rules on the server…	正在讀取伺服器上的規則…
+	New rule on the server…	在伺服器上新增規則…
+	Made in another program: it can be turned on or off, moved or deleted here	在其他程式中建立：此處可以將其開啟或關閉、移動或刪除
+	The server can't run this rule as it is	伺服器無法依原樣執行此規則
+	Undo send	復原傳送
+	A message you send waits this long in the Outbox, with Undo, before it goes.	傳送的郵件會先在寄件匣中等待這段時間，期間可以復原，然後再寄出。
+	Sending · {n} s	正在傳送 · {n} 秒
+	Sending {count} messages · {n} s	正在傳送 {count} 封郵件 · {n} 秒
+	Undo	復原
+	free/busy	空閒/忙碌
+	Asking for its free/busy time…	正在取得空閒/忙碌資訊…
+	Shared for its free/busy time alone	僅共用空閒/忙碌資訊
+	Its free/busy time couldn't be had: {error}	無法取得空閒/忙碌資訊：{error}
+	Schedule	排程
+	All together	全部合併
+	Tick a calendar to show it here	勾選一個行事曆以在此顯示
+	Nothing on this day	這一天沒有安排
+	Group name	群組名稱
+	Design team	設計團隊
+	New calendar group	新增行事曆群組
+	Add ->	新增 ->
+	Shown: click to hide them	已顯示：按一下以隱藏
+	Hidden: click to show them	已隱藏：按一下以顯示
+	Delete calendar group	刪除行事曆群組
+	New calendar group…	新增行事曆群組…
+	Pick from the address book…	從通訊錄中選擇…
+	Google doesn't let mail apps sign in with your Google password while 2-Step Verification is on. Make an app password at https://myaccount.google.com/apppasswords and enter it here instead.	開啟兩步驟驗證後，Google 不允許郵件應用程式使用你的 Google 密碼登入。請在 https://myaccount.google.com/apppasswords 建立應用程式密碼，並在這裡改為輸入該密碼。
+	With 2-Step Verification on, Google takes an app password here, not your Google password.	開啟兩步驟驗證後，這裡需要輸入應用程式密碼，而不是你的 Google 密碼。
+	Make an app password	建立應用程式密碼
+	Custom…	自訂…
+	Start in	啟動時開啟
+	What opens when MailCraft starts	MailCraft 啟動時開啟的位置
+	The first account's Inbox	第一個帳戶的收件匣
+	The folder open last	上次開啟的資料夾
+	Add reminder…	新增提醒…
+	No suggestions	沒有建議
+	Ignore all	全部略過
+	Add to dictionary	新增至字典
+	Check spelling as you type	輸入時檢查拼字
+	Misspelled words are underlined in red. Right-click one for suggestions.	拼字錯誤的字會以紅色底線標示。以滑鼠右鍵按一下字詞即可查看建議。
+	There's no spelling dictionary for {language} on this computer.	此電腦上沒有 {language} 的拼字字典。
+	Bold on	粗體 開
+	Bold off	粗體 關
+	Italic on	斜體 開
+	Italic off	斜體 關
+	Underline on	底線 開
+	Underline off	底線 關
+	{name}: on	{name}：開
+	{name}: off	{name}：關
+	Font	字型
+	Default font	預設字型
+	Font for new messages	新郵件的字型
+	New messages, replies and forwards are written in it. Text you set a font on keeps its own.	新郵件、回覆和轉寄都使用此字型書寫。你設定了字型的文字保留其自己的字型。
+	Font size for new messages	新郵件的字型大小
+	New messages, replies and forwards are written in it. Text you set a size on keeps its own.	新郵件、回覆和轉寄都使用此字型大小書寫。你設定了字型大小的文字保留其自己的大小。
+	Clean up old items	清理舊項目
+	Clean up old items…	清理舊項目…
+	Move old mail to an archive file on this computer, out of the mailbox.	將舊郵件從信箱移到這台電腦上的封存檔案中。
+	Old mail goes into an Outlook data file on this computer, into folders of the same names, and is then deleted from the mailbox, which gets its space back. The file shows in the folder list, where its mail can be read, searched and moved back.	舊郵件會移到這台電腦上 Outlook 資料檔中同名的資料夾裡，然後從信箱中刪除，信箱因此空出空間。該檔案會顯示在資料夾清單中，可在其中閱讀、搜尋郵件，或將郵件移回。
+	Archive this folder and the folders in it	封存此資料夾及其中的資料夾
+	Archive mail received before	封存在此日期之前收到的郵件
+	Archive file	封存檔案
+	That's not a date.	這不是日期。
+	Archive mail older than	封存早於以下時間的郵件
+	Move old mail to this file	將舊郵件移到此檔案
+	Delete old mail for good	永久刪除舊郵件
+	AutoArchive	自動封存
+	Every so many days, each folder's old mail is archived to a data file on this computer, or deleted, by the folder's own settings (in its Properties) or these.	每隔幾天，各資料夾的舊郵件會依資料夾本身的設定（在其內容中）或這些設定，封存到這台電腦上的資料檔中，或被刪除。
+	Run AutoArchive every	自動封存的執行間隔
+	Ask before AutoArchive runs	自動封存執行前詢問
+	Show the archive file in the folder list	在資料夾清單中顯示封存檔案
+	For folders without settings of their own	用於沒有自己設定的資料夾
+	Apply these settings to all folders now	立即將這些設定套用到所有資料夾
+	Folders with settings of their own follow these instead	有自己設定的資料夾也將改用這些設定
+	Archive now	立即封存
+	Off: old mail stays where it is until you clean it up.	關閉：舊郵件會留在原處，直到你自己清理。
+	Every {days} days, old mail is archived by each folder's settings.	每 {days} 天，依各資料夾的設定封存舊郵件。
+	AutoArchive settings…	自動封存設定…
+	Don't archive this folder	不封存此資料夾
+	Archive it by the default settings	依預設設定封存
+	Archive it by these settings	依這些設定封存
+	weeks	週
+	months	個月
+	Folder density	資料夾密度
+	How tightly the folder pane's folders sit	資料夾窗格中資料夾排列的疏密
+	Spacious	寬鬆
+	Medium	中等
+	Sort folders A to Z	依名稱排列資料夾
+	Work days	工作日
+	The work week shows these days	工作週顯示這些天
+	Work hours	工作時間
+	The calendar shades the hours outside them	行事曆以陰影顯示工作時間以外的時段
+	Start time	開始時間
+	End time	結束時間
+	Meeting length	會議時間長度
+	How long a time free for everyone is looked for	要尋找的所有人都有空的時間長度
+	Previous free time	上一個空閒時間
+	Next free time	下一個空閒時間
+	The time before when everyone shown is free, within work hours	顯示的所有人在工作時間內都有空的上一個時間
+	The next time when everyone shown is free, within work hours	顯示的所有人在工作時間內都有空的下一個時間
+	Free for everyone	所有人都有空
+	Free for everyone: click to make a meeting with them	所有人都有空：按一下以與他們建立會議
+	No time when everyone is free in the next six weeks	接下來六週內沒有所有人都有空的時間
+	No time when everyone is free as far as their free/busy times reach: Next looks further once they come	在他們的空閒/忙碌資訊所及範圍內沒有所有人都有空的時間：資訊到達後，「下一個」會繼續往後找
+	No earlier time when everyone is free	沒有更早的所有人都有空的時間
+	No earlier time when everyone is free as far as their free/busy times reach: Previous looks further once they come	在他們的空閒/忙碌資訊所及範圍內沒有更早的所有人都有空的時間：資訊到達後，「上一個」會繼續往前找
+	Their free/busy times haven't come yet: try again in a moment	他們的空閒/忙碌資訊尚未到達：請稍後再試
+	Some people's free/busy times can't be had: they count as free	無法取得部分人員的空閒/忙碌資訊：將其視為有空
+	Collapse this group	摺疊此群組
+	Expand this group	展開此群組
+	Collapse all groups	摺疊所有群組
+	Expand all groups	展開所有群組
+	Show this group's mail	顯示此群組的郵件
+	Hide this group's mail	隱藏此群組的郵件
+	{heading} ({count}), folded	{heading}（{count}），已摺疊
+	Clashes with {event} on your calendar	與行事曆中的 {event} 衝突
+	Clashes with {n} events on your calendar	與行事曆中的 {n} 個活動衝突
+	In {n} min	{n} 分鐘後
+	Line between the appointments and the tasks	約會與工作之間的分隔線
+	Mark all in {folder} as read	將 {folder} 中的全部標示為已讀
+	Mark all shown as read	將顯示的全部標示為已讀
+	More ways to mark mail read	將郵件標示為已讀的更多方式
+	Nothing else on your calendar then	那時行事曆中沒有其他安排
+	Right after {event} on your calendar	緊接在行事曆中的 {event} 之後
+	Right before {event} on your calendar	緊接在行事曆中的 {event} 之前
+	{h} h	{h} 小時
+	Notify of mail in Other too	「其他」中的郵件也通知
+	Off, only mail that goes to Focused is announced	關閉時，只通知進入「焦點」的郵件
+	Copy link	複製連結
+	Add people…	新增人員…
+	Add people to the group	將人員新增至群組
+	Department	部門
+	Only work hours	僅工作時間
+	Add reminder	新增提醒
+	Remove reminder	移除提醒
+	Recorded in your calendar.	已記錄到行事曆。
+	Record guests' answers to your meetings as they arrive	收到時記錄來賓對你的會議的回覆
+	One from someone not on the guest list, or to an earlier version, waits for Record the answer	來自來賓名單以外的人或針對先前版本的回覆，等待「記錄回覆」
+	Check names	檢查姓名
+	Ctrl+K in To, Cc or Bcc	在收件者、副本或密件副本中按 Ctrl+K
+	No one found for {names}	找不到 {names}
+	Still looking up {names} in the directory	仍在目錄中尋找 {names}
+	More than one person could be “{typed}”. Pick the one you meant:	「{typed}」可能是多個人。請選擇你要的那位：
+	Applies to	套用到
+	Mail that arrives	收到的郵件
+	Mail you send	你寄出的郵件
+	Run it now on the mail already in Sent	立即對「寄件備份」中的郵件執行
+	If mail you send {condition}: {action}	如果你寄出的郵件{condition}: {action}
+	Run every rule that's on, on the mail already in the Inbox (and in Sent, for mail you send)	對收件匣中已有的郵件執行每條已開啟的規則（對你寄出的郵件，則在「寄件備份」中）
+	Accept proposal	接受提議
+	Decline proposal	拒絕提議
+	Propose new time	提議新時間
+	Send proposal	傳送提議
+	Start	開始
+	End	結束
+	The organizer declined your proposed time: the meeting stays as it was.	召集人拒絕了你提議的時間：會議維持不變。
+	Your answer	你的回覆
+	{name} proposes a new time: {when}	{name} 提議了新時間：{when}
+	Forward meeting	轉寄會議
+	Forward meeting…	轉寄會議…
+	Invitations in the Inbox	收件匣中的邀請
+	Invitations in the Inbox…	收件匣中的邀請…
+	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	等待你回覆、行事曆中還沒有的會議。勾選的會以未回覆狀態加入。
+	None: every invitation in the Inbox is in your calendar or answered.	沒有：收件匣中的每個邀請都已在行事曆中或已回覆。
+	Put in calendar	放入行事曆
+	Still reading {n} messages…	仍在讀取 {n} 封郵件…
+	Sort by	排序方式
+	First name	名字
+	Last name	姓氏
+	Open a repeating event	開啟定期事件
+	Open this occurrence	開啟這一次
+	Open the series	開啟整個系列
+	Changes apply to this occurrence alone.	變更只會套用到這一次。
+	Your other filters on the server (“{name}”) run first, and are left as they are.	你在伺服器上的其他篩選器（「{name}」）會先執行，並保持原樣。
+	Found: {url}	已找到：{url}
+	Task list	任務清單
+	Task lists	任務清單
+	All task lists	所有任務清單
+	This task is in a task list that can't be changed here.	此任務所在的任務清單無法在此處變更。
+	Occurrences of this task were changed on their own elsewhere: change it there.	此任務的某些重複已在別處個別變更：請在那裡變更。
+	Everything with them…	與此人的所有內容…
+	Everything with sender…	與寄件者的所有內容…
+	Everything with them	與此人的所有內容
+	Search within everything with them	在與此人的所有內容中搜尋
+	Mail ({n})	郵件 ({n})
+	Files ({n})	附件 ({n})
+	Meetings ({n})	會議 ({n})
+	Links ({n})	連結 ({n})
+	People ({n})	連絡人 ({n})
+	Nothing here.	這裡沒有內容。
+	Nothing here matches the search.	這裡沒有符合搜尋的內容。
+	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	附件和連結來自這台電腦上的郵件：其中 {n} 封郵件尚未下載。
+	Only the newest of the mail with them is shown.	僅顯示與此人的最新郵件。
+	In their signature	簽名中的資訊
+	Add to their contact…	新增至其連絡人…
+	Open the newest	開啟最新的
+	Open (they sent it)	開啟 (此人寄出)
+	They organise it	由此人召集
+	They're invited	此人已受邀
+	{n} messages	{n} 封郵件
+	One message	1 封郵件
+	Overview	概覽
+	Show all	全部顯示
+	Find someone by name or address	依姓名或地址尋找連絡人
+	Delegate	委託他人
+	Delegate meeting	委託他人參加會議
+	Delegate…	委託他人…
+	Delegated	已委託
+	Invite…	邀請…
+	Name <address>	姓名 <地址>
+	Pick guests from the address book	從通訊錄選取來賓
+	Someone else goes in your place: they get the invitation to answer, and the organizer is told.	由其他人代你參加：對方會收到邀請並可回覆，召集人也會收到通知。
+	The whole series	整個系列
+	This occurrence	這一次
+	Who goes instead of you	由誰代你參加
+	Who is “{name}”?	「{name}」是誰？
+	You asked {name} to go in your place.	你已請 {name} 代你參加。
+	{name} asked you to go in their place.	{name} 請你代其參加。
+	{name} asked {delegate} to go in their place.	{name} 請 {delegate} 代其參加。
+	{name} (delegated to {delegate})	{name}（已委託 {delegate}）
+	AI agents	AI 代理
+	Add MailCraft's MCP server to it: the command mailcraft-cli with the argument mcp	為它加入 MailCraft 的 MCP 伺服器：指令 mailcraft-cli，引數 mcp
+	Agents run this command from now on without asking	代理從現在起不經詢問即執行此指令
+	Allow	允許
+	Always allow	一律允許
+	An AI agent asks	AI 代理請求
+	An AI agent wants to: {command}	AI 代理想要：{command}
+	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through MailCraft's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	這台電腦上的 AI 助理（Claude Desktop、Claude Code…）透過 MailCraft 的 MCP 伺服器讀取你的郵件、行事曆、工作和聯絡人，並在執行每個指令前先在這裡詢問。關閉後它無法存取任何內容。
+	Commands agents run without asking first	代理不經詢問即執行的指令
+	Connect an assistant	連接助理
+	Deny	拒絕
+	Forget	忘記
+	Let AI agents use MailCraft	允許 AI 代理使用 MailCraft
+	Nothing yet	尚無
+	Run without asking	不經詢問即執行
+	What AI agents did	AI 代理做過的事
+	{n} more waiting	還有 {n} 個在等待
+	Looked, changed nothing	已檢視，未做變更
+	Ran	已執行
+	You didn't allow it	你未允許
+	Didn't run: {why}	未執行：{why}
+	Let AI agents ask to run commands	允許 AI 代理程式要求執行命令
+	Sending, moving, answering an invitation… each asked about here first, unless you always allow it. Off, agents only read.	傳送、移動、回覆邀請……每個命令都會先在這裡詢問，除非你一律允許它。關閉時，代理程式只能讀取。
+	Always allow every command	一律允許所有命令
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	仍會先詢問：向他人傳送、帳戶與安全性、網路、儲存檔案以及永久刪除。
+	Accounts AI agents read	AI 代理程式讀取的帳戶
+	One turned off is left out of all they read, and they can't take pictures of the window	關閉的帳戶不在它們讀取的任何內容中，它們也無法擷取視窗的圖片
+	… and {n} more characters	……還有 {n} 個字元
+	A copy installed from MailCraft's releases looks for a newer one and installs it as it closes	從 MailCraft 版本安裝的副本會尋找較新的版本，並在關閉時安裝
+	A notice under every message sent	每封寄出郵件下方的聲明
+	Accounts of {domains} only	僅限 {domains} 的帳戶
+	Encrypted connections only	僅限加密連線
+	Locked	已鎖定
+	No certificate trusted by hand	沒有手動信任的憑證
+	Not taken	未採用
+	Office	辦公室
+	Questions	洽詢
+	Read from	讀取自
+	Releases only	僅正式版本
+	Set by your organisation	由你的組織設定
+	Set up for {organisation}	為 {organisation} 設定
+	Update MailCraft by itself	自動更新 MailCraft
+	Your details for its signature	用於其簽名的你的資料
+	Your organisation	你的組織
+	Your organisation doesn't allow trusting a certificate by hand.	你的組織不允許手動信任憑證。
+	Your organisation set up MailCraft on this computer. What it locked, you can't change.	你的組織在這台電腦上設定了 MailCraft。它鎖定的內容你無法變更。
+	Text size	文字大小
+	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	視窗中的一切變大或變小。Ctrl 加 + 或 − 也可以變更，Ctrl+0 恢復原樣。
+	Text size: {percent}%	文字大小：{percent}%
+	{percent}%	{percent}%
+	A table, as it will be sent. Backspace after it takes it out.	表格，依傳送時的樣子顯示。在它後面按 Backspace 可將其刪除。
+	Attach messages	附加郵件
+	Attach 1 message	附加 1 封郵件
+	Attach {n} messages	附加 {n} 封郵件
+	Move to To	移到收件者
+	Move to Cc	移到副本
+	Move to Bcc	移到密件副本
+	Copy addresses	複製地址
+	Mailing list:	郵寄清單：
+	Unsubscribe	取消訂閱
+	Show the message in its folder	在所在資料夾中顯示郵件
+	Buttons on a message in the list	清單中郵件上的按鈕
+	Shown when the pointer is over a message, up to {n}.	指標停在郵件上時顯示，最多 {n} 個。
+	Mark read or unread	標示為已讀或未讀
+	Choose a date…	選擇日期…
+	Pick a time in the future.	請選擇未來的時間。
+	In 1 minute	1 分鐘後
+	In 1 day	1 天後
+	Proposal accepted: the meeting is at {when} now.	已接受提議：會議現在改為 {when}。
+	Invitation: {summary}	邀請: {summary}
+	Updated: {summary}	已更新: {summary}
+	Cancelled: {summary}	已取消: {summary}
+	Cancelled: {summary} ({when})	已取消: {summary} ({when})
+	{summary} has been cancelled.	{summary} 已取消。
+	{summary} on {when} has been cancelled.	{when} 的 {summary} 已取消。
+	When: {when}	時間: {when}
+	Where: {place}	地點: {place}
+	Fwd: {summary}	轉寄: {summary}
+	{who} forwarded you this meeting, organized by {organizer}.	{who} 已將此會議轉寄給你，召集人為 {organizer}。
+	{who} asked you to go to this meeting in their place. It's organized by {organizer}.	{who} 請你代其參加此會議，召集人為 {organizer}。
+	Accepted: {summary}	已接受: {summary}
+	Tentative: {summary}	暫定: {summary}
+	Declined: {summary}	已拒絕: {summary}
+	Delegated: {summary}	已委託: {summary}
+	{who} accepted the invitation to {summary}.	{who} 已接受 {summary} 的邀請。
+	{who} tentatively accepted the invitation to {summary}.	{who} 已暫定接受 {summary} 的邀請。
+	{who} declined the invitation to {summary}.	{who} 已拒絕 {summary} 的邀請。
+	{who} asked {delegate} to go to {summary} in their place.	{who} 已請 {delegate} 代其參加 {summary}。
+	New time proposed: {summary}	提議新時間: {summary}
+	{who} proposes a new time for {summary}: {when}.	{who} 為 {summary} 提議了新時間: {when}。
+	New time declined: {summary}	新時間遭拒絕: {summary}
+	The proposed new time for {summary} was declined. The meeting stays as it was.	為 {summary} 提議的新時間已遭拒絕。會議維持不變。
+	Cancel meeting	取消會議
+	Cancel this occurrence	取消這一次
+	Send cancellation	傳送取消通知
+	Delete without sending	刪除但不傳送
+	Message to your guests	給與會者的訊息
+	Your guests are sent a cancellation. Add a message to them, if you like.	與會者會收到取消通知。如有需要，可以附上一則訊息給他們。
+	MailCraft's automatic replies and rules on the server aren't running: another program made its own filters (“{name}”) the ones that run.	MailCraft 在伺服器上的自動回覆和規則沒有執行：另一個程式讓它自己的篩選器（「{name}」）成為執行的那組。
+	Off: another program's filters (“{name}”) run in place of MailCraft's	關閉：執行的是另一個程式的篩選器（「{name}」），而不是 MailCraft 的
+	On, sent by your other filters on the server (“{name}”)	開啟，由你在伺服器上的其他篩選器（「{name}」）傳送
+	Run my rules again	重新執行我的規則
+	These are the replies your other filters on the server (“{name}”) send: change them in the program that made them. MailCraft's can be on only while those are off: the server sends one reply.	這些是你在伺服器上的其他篩選器（「{name}」）傳送的回覆：請在建立它們的程式中變更。只有這些關閉時，MailCraft 的回覆才能開啟：伺服器只會傳送一份回覆。
+	These rules aren't running: another program made its own filters the ones that run. Run them again here, with that program's.	這些規則沒有執行：另一個程式讓它自己的篩選器成為執行的那組。在這裡重新執行它們，並與那個程式的篩選器一起執行。
+	Account: {email}	帳戶: {email}
+	Details	詳細資料
+	Event: “{name}”, {when}	事件: 「{name}」，{when}
+	Message: “{subject}”, from {from}	郵件: 「{subject}」，寄件者 {from}
+	Task: “{name}”	工作: 「{name}」
+	This occurrence: {when}	這一次: {when}
+	To: {who}	收件者: {who}
+	Asking their server…	正在詢問他們的伺服器…
+	Click a time to move the meeting there	按一下某個時間，把會議移到那裡
+	Hide Scheduling Assistant	隱藏排程小幫手
+	Scheduling Assistant	排程小幫手
+	The next time you and your guests are all free	你和所有與會者都有空的下一個時間
+	Their times can't be had: {why}	無法取得他們的時間: {why}
+	You	你
+	{free} of {all} free	{all} 人中 {free} 人有空
+	Pictures from the web weren't loaded.	未載入來自網路的圖片。
+	(The rest of the message didn't fit in this document.)	（郵件的其餘部分未能放入此文件。）
+	Attach files	附加檔案
+	Save as	另存新檔
+	Save attachments to	將附件儲存到
+	Trust a certificate file	信任憑證檔案
+	Import categories	匯入類別
+	Open mail file	開啟郵件檔案
+	Insert pictures	插入圖片
+	All files	所有檔案
+	Certificate with its key	含金鑰的憑證
+	Certificate	憑證
+	Mail files	郵件檔案
+	MailCraft categories	MailCraft 類別
+	MailCraft data files	MailCraft 資料檔案
+	MailCraft rules	MailCraft 規則
+	OpenPGP key	OpenPGP 金鑰
+	Outlook data files	Outlook 資料檔案
+	PDF document	PDF 文件
+	Contact card	連絡人名片
+	Web page	網頁
+	{ext} file	{ext} 檔案
+	Mailing list (List-Id) contains	郵寄清單 (List-Id) 包含
+	is from the list “{text}”	來自郵寄清單「{text}」
+	Create event	建立活動
+	Create task	建立任務
+	New task list	新增任務清單
+	Task list name	任務清單名稱
+	New task list…	新增任務清單…
+	Reminders over other apps' windows	提醒顯示在其他應用程式的視窗之上
+	The Reminders window comes up over the app you're working in, without taking the keyboard from it.	提醒視窗會顯示在你正在使用的應用程式之上，但不會搶走它的鍵盤輸入。
+	Above a message: its tracking pictures, links that report clicks, and text it hides from you	郵件上方：其中的追蹤圖片、回報點擊的連結，以及對你隱藏的文字
+	Ask	詢問
+	Notes about tracking and hidden text	關於追蹤與隱藏文字的提示
+	Show web pictures	顯示網路圖片
+	This message is in Junk Email or its sender is blocked, so its pictures stay hidden.	此郵件位於垃圾郵件中或其寄件者已被封鎖，因此其圖片保持隱藏。
+	Unless suspicious	除非可疑
+	Unless suspicious: when your mail server confirmed who sent a message. Always: every message but those in Junk and from blocked senders. The server each picture is on can see your IP address and when you opened it; tracking pictures stay blocked	除非可疑：當你的郵件伺服器確認了郵件的寄件者時。一律：除垃圾郵件中的郵件與被封鎖寄件者的郵件外的所有郵件。每張圖片所在的伺服器可以看到你的 IP 位址以及你開啟郵件的時間；追蹤圖片仍會被封鎖
+	For mail to	適用於寄到
+	Every account	所有帳戶
+	Mark as read in the reading pane	在讀取窗格中標為已讀
+	Turned off for a folder it's in	已在包含它的資料夾上關閉
+	Not in {folders}: a folder's right-click menu turns it off and on.	不包括 {folders}：可在資料夾的右鍵選單中關閉和開啟。
+	“{name}” deleted.	已刪除「{name}」。
+	Writing	撰寫
+	Privacy and safety	隱私權與安全
+	Find a setting	尋找設定
+	No setting matches that.	沒有相符的設定。
+	Search mail	搜尋郵件
+	Old mail is being archived already: wait until that's done.	已在封存舊郵件：請等候完成。
+	no access	無存取權
+	already open	已經開啟
+	1 message moved to Deleted Items	已將 1 封郵件移到刪除的郵件
+	{n} messages moved to Deleted Items	已將 {n} 封郵件移到刪除的郵件
+	“{folder}” moved to Deleted Items	已將「{folder}」移到刪除的郵件
+	Found the server settings for {domain}.	已找到 {domain} 的伺服器設定。
+	Outgoing server's user name	外寄伺服器的使用者名稱
+	Outgoing server's password	外寄伺服器的密碼
+	Saved: type to replace it	已儲存：輸入以取代
+	Show the password	顯示密碼
+	Hide the password	隱藏密碼
+	Purple	紫色
+	Keyword on the server: {keyword}	伺服器上的關鍵字：{keyword}
+	A rule files, flags or answers mail as it arrives. New rule… makes one.	規則會在郵件送達時將其歸檔、標幟或回覆。「新規則…」可建立規則。
+	Use this address	使用此地址
+	Not now	稍後再說
+	AutoArchive is due: archive old mail now, as it's set to?	已到自動封存的時間：要依設定立即封存舊郵件嗎？
+	Passphrase	複雜密碼
+	Leave it empty if {file} has none.	如果 {file} 沒有，請留空。
+	Card module	卡片模組
+	Card PIN	卡片 PIN
+	The one your card came with. OpenSC's works with most cards.	卡片隨附的模組。OpenSC 的模組適用於大多數卡片。
+	No email certificates were found in Windows' Personal store.	在 Windows 的「個人」存放區中找不到電子郵件憑證。
+	No email certificates were found in the Keychain.	在鑰匙圈中找不到電子郵件憑證。
+	Install the one your organisation or certificate authority gave you in Windows, or import its file under Security in File › Options.	在 Windows 中安裝貴組織或憑證授權單位提供的憑證，或在「檔案 › 選項」的「安全性」中匯入其檔案。
+	Add the one your organisation or certificate authority gave you to the Keychain, or import its file under Security in File › Options.	將貴組織或憑證授權單位提供的憑證加入鑰匙圈，或在「檔案 › 選項」的「安全性」中匯入其檔案。
+	No certificate with its key was found on the card.	卡片上找不到含金鑰的憑證。
+	Check the card is in its reader and the module is the one it came with.	請檢查卡片是否在讀卡機中，以及模組是否為卡片隨附的模組。
+	Choose the file old mail goes to, or to delete it.	請選擇舊郵件要存入的檔案，或選擇刪除舊郵件。
+	Find someone	尋找某人
+	New messages	新郵件
+	Replies and forwards	回覆和轉寄
+	More formatting	更多格式
+	Follow up · Due today	待處理 · 今天到期
+	Follow up · Due {date}	待處理 · {date} 到期
+	Follow up · Overdue: it was due {date}	待處理 · 已逾期:原定 {date} 到期
+	Completed on {date}	已於 {date} 完成
+	Add recipients	新增收件者
+	Add guests	新增來賓
+	Close the To-Do Bar	關閉待辦事項列
+	Take it off	移除
+	Name and work	姓名和工作
+	More	更多
+	Add email	新增電子郵件
+	Add phone	新增電話
+	Marked as read	標示為已讀
+	As soon as it's shown	顯示後立即
+	{n} seconds after it's shown	顯示 {n} 秒後
+	Messages kept from each folder	每個資料夾保留的郵件
+	Messages downloaded in full to read offline	完整下載以供離線閱讀的郵件
+	Keep messages light in the dark theme	在深色主題中保持郵件為淺色
+	Top bar in the panes' colours	頂端列使用窗格的色彩
+	Use a certificate on this computer	使用此電腦上的憑證
+	How MailCraft works	MailCraft 的運作方式
+	No rules yet: make one in Rules, on the Home tab.	還沒有規則：可在「常用」索引標籤的「規則」中建立。
+	Open data file…	開啟資料檔…
+	Open message file…	開啟郵件檔…
+	Open on GitHub	在 GitHub 上開啟
+	Outlook or MailCraft data file	Outlook 或 MailCraft 資料檔
+	Saved message (.eml or .msg)	儲存的郵件 (.eml 或 .msg)
+	Signing and encrypting mail: S/MIME certificates and OpenPGP keys	簽署及加密郵件：S/MIME 憑證和 OpenPGP 金鑰
+	Updates	更新
+	Access code (optional)	存取碼 (選用)
+	Add a meeting room	新增會議室
+	Add a room	新增會議室
+	Add room…	新增會議室…
+	That isn't a meeting link: paste the room's https:// address.	這不是會議連結：請貼上會議室的 https:// 位址。
+	That isn't a server's name, such as jitsi.example.org.	這不是伺服器名稱，例如 jitsi.example.org。
+	Type an address (name@example.com) or a domain (@example.com).	請輸入位址 (name@example.com) 或網域 (@example.com)。
+	Activity	活動
+	Mail isn't sent or received until you go online	連線之前不會收發郵件
+	Go online	連線
+	Couldn't connect	無法連線
+	It installs when you close MailCraft, or now as it restarts	關閉 MailCraft 時安裝，或立即重新啟動安裝
+	Exporting {account} to {file}	正在將 {account} 匯出到 {file}
+	Deleting old mail	正在刪除舊郵件
+	Archiving old mail to {file}	正在將舊郵件封存到 {file}
+	Making your mail searchable	正在為郵件建立搜尋索引
+	{n} messages so far	目前已處理 {n} 封
+	Needs you	需要處理
+	Recent	最近
+	Nothing's going on in the background	背景沒有正在進行的工作
+	Compose messages in HTML	以 HTML 格式撰寫郵件
+	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	即使沒有設定格式，郵件也以 HTML 傳送，讓郵件伺服器加入的簽名保留其格式。
+	Put a line above signatures	在簽名上方加一行分隔線
+	Signatures start with the “-- ” line that tells mail programs where one begins.	簽名以「-- 」一行開頭，郵件程式據此辨識簽名從哪裡開始。
+	Play a sound	播放音效
+	The system's new mail sound, which its sound settings can change	系統的新郵件音效，可在音效設定中變更
+	It says inside that it's from {claimed}, but no signature confirms that.	郵件內部聲稱來自 {claimed}，但沒有簽章能證實這一點。
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	顯示的是郵件伺服器接收它時的寄件地址。請謹慎對待其中的要求。
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	在 Outlook 中關閉的規則，或只在其電腦上執行的規則，保存在 Outlook 自己的規則副本中，不會在此列出。
+	Change the rules on the server?	要變更伺服器上的規則嗎?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook 保存著這些規則自己的副本。在此變更它們會移除該副本，以及 Outlook 保持關閉或只在其電腦上執行的規則。此動作無法復原。
+	Change the rules	變更規則
+	Expand group	展開群組
+	Group of {n} people	{n} 人的群組
+	Don't answer	不回覆
+	Colour	顏色
+	Next 7 days	未來 7 天
+	No category	無類別
+	{done} of {total} subtasks done	已完成 {done}/{total} 個子任務
+	Open the message	開啟郵件
+	Flag it in Sent Items to follow up: a reply to it marks it complete	在寄件備份中標示為待處理：收到回覆即標示為完成
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	無法讀取標示為待處理的已傳送郵件：收到回覆也不會標示為完成
+	Rooms…	會議室…
+	The meeting rooms and equipment your server lists	您的伺服器列出的會議室和設備
+	Finding rooms…	正在尋找會議室…
+	Rooms can't be listed: {why}	無法列出會議室：{why}
+	Your server lists no rooms	您的伺服器未列出會議室
+	{name} (equipment)	{name}（設備）
+	It's formatted on your server: changing its words here saves it as plain text.	它在你的伺服器上帶有格式：在此變更文字會將其儲存為純文字。
+	Only between these times	僅在此時間範圍內
+	the replies stop before they start	回覆的結束時間早於開始時間
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	每位寄件者只收到一次回覆，而不是每封郵件都回覆。回覆保存在郵件伺服器上，即使這台電腦關機也能運作。
+	Mailing lists, bulk mail and mail sent automatically get no reply.	郵寄清單、大量郵件和自動寄出的郵件不會收到回覆。
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	伺服器上的其他篩選器（「{name}」）也會傳送自動回覆。伺服器一次只傳送一個：兩者都開啟時，可能一個都不傳送，也不執行你的任何規則。請關閉其中一個。
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	已開啟，伺服器上的其他篩選器（「{name}」）也在傳送：請關閉其中一個
+	Automatic replies are on	自動回覆已開啟
+	Turn off	關閉
+	{account}: until {when}	{account}：至 {when}
+	Ended {when}	已於 {when} 結束
+	DD/MM/YYYY	DD/MM/YYYY
+	MM/DD/YYYY	MM/DD/YYYY
+	DD.MM.YYYY	DD.MM.YYYY
+	YYYY.MM.DD	YYYY.MM.DD
+	From:	寄件者:
+	Sent:	寄件日期:
+	Subject:	主旨:
+	{n}% complete	已完成 {n}%
+	Sent to the printer	已傳送到印表機
+	It couldn't be printed: {error}	無法列印：{error}
+	As shown	按顯示樣式
+	As a list	按清單
+	Importance	重要性
+	Received	接收時間
+	Reset column widths	重設欄寬
+	{column}, sorted ascending	{column}，遞增排序
+	{column}, sorted descending	{column}，遞減排序
+	Saved {time}	已於 {time} 儲存
+	Save drafts as you write	撰寫時儲存草稿
+	A message being written is saved in Drafts this often while it changes	正在撰寫的郵件在有變更時依此頻率儲存到草稿
+	My templates	我的範本
+	No templates yet	尚無範本
+	New template…	新增範本…
+	New template from the selection…	從所選內容新增範本…
+	Edit templates…	編輯範本…
+	New template	新增範本
+	Template	範本
+	Title	標題
+	Another template has that title.	另一個範本已使用此標題。
+	Write the template's text, or paste it…	輸入或貼上範本內文…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	格式與郵件中相同：保留粗體、色彩、清單和連結，不保留圖片
+	Condition	條件
+	Action	動作
+	Remember on this computer	在這台電腦上記住
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	保存在這台電腦的系統鑰匙圈中，而不是 MailCraft 資料夾中: 在另一台電腦上會再次詢問。
+	Nickname	暱稱
+	Profession	職業
+	IM address	即時通訊地址
+	Anniversary	紀念日
+	Middle name	中間名
+	Prefix	前綴
+	Suffix	後綴
+	Add name details	新增姓名詳細資料
+	Add web page	新增網頁
+	Add IM address	新增即時通訊地址
+	Web and IM	網頁和即時通訊
+	{key}, waiting for the next key	{key}，正在等待下一個按鍵
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	無法讀取 {file} 中你的鍵盤快速鍵，因此使用 MailCraft 內建的快速鍵：{error}
+	Some keys in {file} were left out: {keys}	{file} 中的部分按鍵已略過：{keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+空白鍵
+	Services	服務
+	Hide MailCraft	隱藏 MailCraft
+	Hide others	隱藏其他
+	Quit MailCraft	結束 MailCraft
+	Redo	重做
+	Move left	左移
+	Move right	右移
+	Reset column order	重設欄順序
+	Checkboxes	核取方塊
+	Select this message	選取此郵件
+	Select none	全部不選
+	New data file	新增資料檔
+	New data file…	新增資料檔…
+	MailCraft data file	MailCraft 資料檔
+	MailCraft data file (.mailcraft)	MailCraft 資料檔 (.mailcraft)
+	Make a data file	建立資料檔
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	此電腦上的空白資料檔：一個獨立的信箱，沒有伺服器。移動或複製到其中的郵件會保存在這裡，而不在伺服器上。
+	Add picture…	新增圖片…
+	Change picture…	變更圖片…
+	Remove picture	移除圖片
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} 無法作為連絡人的圖片：它不是 MailCraft 能讀取的圖片
+	{name} – Event	{name} – 活動
+	{name} – Task	{name} – 任務
+	{name} – Contact	{name} – 連絡人
+	{email} needs its password	{email} 需要密碼
+	{email} needs you to sign in again	{email} 需要重新登入
+	Previous message	上一封郵件
+	Next message	下一封郵件
+	Guests	來賓
+	Organizer	召集人
+	{answer}: {n}	{answer}：{n}
+	Couldn't download the update: {error}	無法下載更新：{error}
+	Calendar views	行事曆檢視
+	People views	連絡人檢視
+	Customize toolbar	自訂工具列
+	Customize toolbar…	自訂工具列…
+	Its own buttons, in their own order	原有按鈕，依原有順序
+	More buttons	更多按鈕
+	No buttons on this toolbar. Add one from those below.	此工具列上沒有按鈕。請從下方新增一個。
+	On the toolbar	工具列上
+	Reset toolbar	重設工具列
+	The buttons each module's Home tab shows, and their order	每個模組的「常用」索引標籤顯示的按鈕及其順序
+	The buttons on the Home tab, in their order. Changes show at once.	「常用」索引標籤上的按鈕及其順序。變更會立即顯示。
+	The toolbar has its own buttons again.	工具列已恢復原有按鈕。
+	Toolbar	工具列
+	“{name}” taken off the toolbar.	已從工具列移除「{name}」。
+	{address} couldn't be opened: {error}	無法開啟 {address}: {error}
+	none of its folders could be opened: ask for Full Access to it	無法開啟其任何資料夾：請申請對它的完整存取權
+	you don't have access to it: ask for Full Access to it	你沒有存取權：請申請對它的完整存取權
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft 拒絕了此信箱：請重新登入以核准讀取你有存取權的信箱，或申請對它的完整存取權
+	Use your mail service's server?	要使用你的郵件服務的伺服器嗎？
+	Trust a certificate made out to other names?	要信任為其他名稱簽發的憑證嗎？
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	{host} 出示的憑證是為 {names} 簽發的，而不是為 {host}。郵件服務可能在使用自己名稱的伺服器上處理你的網域的郵件，但你和伺服器之間的人也可能出示這樣的憑證。
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	你的郵件服務為此提供的是 {servers}，憑證正是為這個名稱簽發的。MailCraft 可以改用它，照常檢查，無需信任任何內容。
+	Use your mail service's server	使用郵件服務的伺服器
+	Looking for your mail service's own servers…	正在尋找你的郵件服務自己的伺服器…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	只有在你的郵件服務確認其伺服器使用這些名稱，或者把它提供的名稱填入伺服器設定沒有作用時，才信任它。
+	Checking the settings…	正在檢查設定…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	某個伺服器沒有按預期回應。請檢查設定，或仍然繼續：MailCraft 會繼續嘗試連線。
+	Add anyway	仍然新增
+	Save anyway	仍然儲存
+	Mail can't be sent	無法傳送郵件
+	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft 不接受透過 SMTP 從此帳戶傳送郵件：其組織已關閉此功能
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph 無需 SMTP 即可傳送郵件，還會帶來此帳戶的行事曆和連絡人。帳戶將透過它重新開始：郵件從伺服器下載，寄件匣中等待的郵件透過它傳送。
+	Save as Search Folder…	另存為搜尋資料夾…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	在深色主題中，您閱讀和撰寫的郵件保持在淺色頁面上，使用其本身的色彩
+	Edit subject	編輯主旨
+	Remind me of attachments I mention	提醒我提到的附件
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	郵件中提到附件（例如「請見附件」）但沒有加入任何附件時，傳送前會先詢問。
+	The message says “{word}”, but nothing is attached.	郵件中寫了「{word}」，但沒有加入任何附件。
+	“{name}” is still open: save or close it first.	「{name}」仍在開啟中：請先儲存或關閉它。
+	Finish or close the dialog open in the main window first.	請先完成或關閉主視窗中開啟的對話方塊。
+	Finish or close the dialog open in the window of the message you're writing first.	請先完成或關閉正在撰寫的郵件視窗中開啟的對話方塊。
+	It was deleted since you opened it. Copy what you need, then close it.	開啟後它已被刪除。請複製所需內容，然後關閉它。
+	It was changed since you opened it. Save again to keep what's here instead.	開啟後它已被變更。再次儲存以保留這裡的內容。
+	Forward to	轉寄給
+	Add to the subject	新增至主旨
+	Each message is forwarded to them, then the rest is done.	每封郵件先轉寄給他們，然後執行其餘動作。
+	Expand/collapse defaults	展開/摺疊預設值
+	As last left	保持上次的狀態
+	All expanded	全部展開
+	All collapsed	全部摺疊
+	Show fewer	顯示較少
+	Send files from Word, Excel and other programs with MailCraft	使用 MailCraft 傳送來自 Word、Excel 和其他程式的檔案
+	Sending a file by email from them opens a new message here, with the file attached	從這些程式以電子郵件傳送檔案時，會在此處開啟附有該檔案的新郵件
+	Sending from other programs couldn't be changed: {error}	無法變更從其他程式傳送的設定：{error}
+	Keyboard shortcuts	鍵盤快速鍵
+	Every key and what it does	每個按鍵及其作用
+	Yours, from {file}	你的（來自 {file}）
+	MailCraft's	MailCraft 內建的
+	Flag / Unflag	加上/清除標幟
+	First message	第一封郵件
+	Last message	最後一封郵件
+	A page down	向下一頁
+	A page up	向上一頁
+	Select the next message too	同時選取下一封郵件
+	Select the previous message too	同時選取上一封郵件
+	Select to the first message	選取到第一封郵件
+	Select to the last message	選取到最後一封郵件
+	Select a page down	向下選取一頁
+	Select a page up	向上選取一頁
+	Larger text	放大文字
+	Smaller text	縮小文字
+	Text at its own size	文字恢復原大小
+	“{name}” removed from Favorites	已將「{name}」從我的最愛移除
+	The calendar of {email} isn't synced	{email} 的行事曆未同步
+	Show it here…	在此顯示…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	使用應用程式密碼時，Google 只允許郵件應用程式讀取郵件，不能讀取行事曆。可以用行事曆的私人網址在此以唯讀方式顯示：在網頁版 Google 日曆的設定中選擇您的日曆，再選擇「整合日曆」，然後複製 iCal 格式的私人網址。任何擁有該網址的人都能讀取此行事曆。
+	Open Google Calendar's settings	開啟 Google 日曆設定
+	Meeting request	會議邀請
+	Meeting cancelled	會議已取消
+	Meeting response	會議回覆

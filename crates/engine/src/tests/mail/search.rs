@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod person;
 mod run;
 
 /// Bring `account`'s search index up to its mail at once, as the indexer does in the
@@ -556,6 +557,9 @@ fn server_finds_are_checked_against_the_dates() {
         ("needle -received:today", vec![7, 8], vec!["Old figures"]),
         // Found by the server inside a word: listed, as before the dates came in.
         ("from:oana", vec![7], vec!["Old figures"]),
+        // A list of them too, which IMAP is asked as its OR (PR #300).
+        ("from:oana,quill", vec![7], vec!["Old figures"]),
+        ("from:oana OR subject:quill", vec![7], vec!["Old figures"]),
         ("subject:ures -received:today", vec![7], vec!["Old figures"]),
         ("from:oana received:today", vec![7], vec![]),
         // What the server wasn't asked is still checked here.
@@ -569,6 +573,36 @@ fn server_finds_are_checked_against_the_dates() {
         s.apply(Event::ServerSearched { account: a.clone(), query: sent, keys: keys.into_iter().map(key).collect(), error: None, done: true });
         assert_eq!(shown(&s), want, "{q}");
     }
+
+    // Exchange is never asked a list (its search text leaves them out): what it found for one
+    // is checked here, as a word wanted anywhere is.
+    let p = json!({"email": "riley@contoso.example", "password": "pw", "username": "CONTOSO\\riley", "ews": "mail.contoso.example"});
+    let x = s.run("account.add", &p).unwrap()["account"].as_str().unwrap().to_string();
+    s.apply(Event::Folders {
+        account: x.clone(),
+        folders: vec![Folder { account: x.clone(), path: "INBOX".into(), role: FolderRole::Inbox, selectable: true, ..Default::default() }],
+    });
+    let xkey = |uid| MessageKey { account: x.clone(), folder: "INBOX".into(), validity: 1, uid };
+    let mut st = store.load_folder(&x, "INBOX").unwrap();
+    st.validity = 1;
+    st.messages = vec![
+        Summary {
+            key: xkey(7),
+            subject: "Old figures".into(),
+            from: EmailAddress::new("Joana Smith", "j.smith@corp.example"),
+            date: 86_400,
+            ..Default::default()
+        }
+        .into(),
+    ];
+    store.save_folder(&x, "INBOX", &st).unwrap();
+    s.apply(Event::FolderChanged { account: x.clone(), folder: "INBOX".into() });
+    s.run("search.run", &json!({"query": "from:oana,quill figures", "scope": "all"})).unwrap();
+    s.run("search.server", &json!({})).unwrap();
+    s.take_jobs();
+    let sent = s.server_search.as_ref().map(|x| x.sent.clone()).unwrap_or_default();
+    s.apply(Event::ServerSearched { account: x.clone(), query: sent, keys: vec![xkey(7)], error: None, done: true });
+    assert!(shown(&s).is_empty(), "Exchange's find for a list it wasn't asked: {:?}", shown(&s));
 }
 
 /// The search index kept up in the background: asked for as mail changes, once while jobs wait

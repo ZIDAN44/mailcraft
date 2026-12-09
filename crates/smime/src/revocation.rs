@@ -78,14 +78,14 @@ pub fn crl_status(crl: &[u8], cert_der: &[u8], issuer_der: &[u8], now: i64) -> S
     }
     let Ok(list) = CertificateList::from_der(crl) else { return Status::Unknown("the list of withdrawn certificates can't be read".into()) };
     let tbs = &list.tbs_cert_list;
-    if tbs.issuer != issuer.tbs_certificate.subject || tbs.issuer != c.tbs_certificate.issuer {
+    if tbs.issuer != *issuer.tbs_certificate().subject() || tbs.issuer != *c.tbs_certificate().issuer() {
         return Status::Unknown("the list isn't from the certificate's authority".into());
     }
     let signed = cert::signed_part(crl);
     let holds = signed.is_some_and(|s| {
         list.signature
             .as_bytes()
-            .is_some_and(|sig| cert::signature_holds(&issuer.tbs_certificate.subject_public_key_info, &list.signature_algorithm, None, s, sig))
+            .is_some_and(|sig| cert::signature_holds(issuer.tbs_certificate().subject_public_key_info(), &list.signature_algorithm, None, s, sig))
     });
     if !holds {
         return Status::Unknown("the list's signature doesn't hold".into());
@@ -100,7 +100,7 @@ pub fn crl_status(crl: &[u8], cert_der: &[u8], issuer_der: &[u8], now: i64) -> S
     if let Err(why) = whole_list(tbs, cert_der) {
         return Status::Unknown(why.into());
     }
-    let revoked = tbs.revoked_certificates.iter().flatten().find(|r| r.serial_number == c.tbs_certificate.serial_number);
+    let revoked = tbs.revoked_certificates.iter().flatten().find(|r| r.serial_number == *c.tbs_certificate().serial_number());
     // An entry with a critical extension (an indirect list's other issuer) can't be read for sure.
     if revoked.is_some_and(|r| r.crl_entry_extensions.iter().flatten().any(|e| e.critical)) {
         return Status::Unknown("the list's entry for the certificate can't be read".into());
@@ -195,9 +195,9 @@ pub fn ocsp_status(answer: &[u8], cert_der: &[u8], issuer_der: &[u8], now: i64) 
         let Ok(r_der) = r.to_der() else { return false };
         let for_ocsp = cert::extension(r, oids::EXT_KEY_USAGE).is_some_and(|ExtendedKeyUsage(u)| u.contains(&OCSP_SIGNING));
         // A delegated responder: for OCSP signing, issued by the same authority, and in date.
-        for_ocsp && cert::in_date(r, now).is_ok() && cert::issued_by(&r_der, issuer_der) && by(&r.tbs_certificate.subject_public_key_info)
+        for_ocsp && cert::in_date(r, now).is_ok() && cert::issued_by(&r_der, issuer_der) && by(r.tbs_certificate().subject_public_key_info())
     });
-    if !by(&issuer.tbs_certificate.subject_public_key_info) && !delegated {
+    if !by(issuer.tbs_certificate().subject_public_key_info()) && !delegated {
         return Status::Unknown("the OCSP answer isn't signed by the certificate's authority".into());
     }
     let Some(single) = basic.tbs_response_data.responses.iter().find(|r| same_cert(&r.cert_id, &c, &issuer)) else {

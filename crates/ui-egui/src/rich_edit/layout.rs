@@ -2,10 +2,19 @@
 
 use super::*;
 
-/// A look as text formatting (the person's colours adjusted to stay readable on the page).
-pub(super) fn format(s: &Style, t: &Tokens) -> TextFormat {
-    let px = f32::from(s.size()) * PX;
-    let font = if s.mono {
+/// The font of an empty run that holds a line's height (`line_height` sets it), not text.
+const SPACER_SIZE: f32 = 1.0;
+
+/// A look as text formatting (the person's colours adjusted to stay readable on the page). A
+/// typeface of the computer's is drawn in it where the computer's fonts are offered (issue
+/// #166: it was sent with the message, and shown in the editor's own font): the look's own, else
+/// the message's (`base`, the font chosen for new messages); so is its size (`size`, issue #267).
+pub(super) fn format(s: &Style, base: Option<&str>, size: u8, t: &Tokens) -> TextFormat {
+    let px = f32::from(s.size.unwrap_or(size)) * PX;
+    let typeface = s.font.as_deref().or(base).filter(|_| !s.mono).and_then(|f| crate::mail_fonts::family(f, s.bold));
+    let font = if let Some(family) = typeface {
+        FontId::new(px, family)
+    } else if s.mono {
         FontId::monospace(px * 0.92)
     } else if s.bold {
         theme::bold(px)
@@ -34,7 +43,7 @@ pub(super) fn format(s: &Style, t: &Tokens) -> TextFormat {
 /// after the last one wasn't the row's: a picture that didn't fit stayed on the row, squeezed).
 /// (As letter spacing it went before the character, and not at all at the start of a line.)
 pub(super) fn picture_format(height: f32) -> TextFormat {
-    TextFormat { font_id: theme::regular(14.5), line_height: Some(height + 4.0), color: Color32::TRANSPARENT, ..Default::default() }
+    TextFormat { font_id: theme::regular(crate::sizes::BODY), line_height: Some(height + 4.0), color: Color32::TRANSPARENT, ..Default::default() }
 }
 
 /// A part of the text with something drawn in its place (a signature's HTML code, laid out as
@@ -44,6 +53,8 @@ pub(super) fn picture_format(height: f32) -> TextFormat {
 /// that tall, at its right, as after a picture).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Card {
+    /// What it's drawn for: the signature's code, or a table pasted in (issue #268).
+    pub what: CardFor,
     /// The characters it stands for.
     pub range: std::ops::Range<usize>,
     /// What's one thing with it (a signature's `-- ` line and its text): the cursor doesn't
@@ -74,7 +85,7 @@ impl Card {
             let shift = |at: usize| (at + new_len).checked_sub(old_len);
             let range = shift(self.range.start)?..shift(self.range.end)?;
             let whole = shift(self.whole.start)?..shift(self.whole.end)?;
-            return Some(Card { range, whole, size: self.size });
+            return Some(Card { what: self.what, range, whole, size: self.size });
         }
         Some(self.clone())
     }
@@ -86,9 +97,18 @@ impl Card {
     }
 }
 
+/// What a [`Card`] is drawn for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum CardFor {
+    /// The signature's HTML code (issue #90).
+    Signature,
+    /// The table pasted in at this place in [`mailcraft_engine::Compose::tables`] (issue #268).
+    Table(usize),
+}
+
 /// Letters that take (next to) no room and aren't seen: a [`Card`]'s text. `height`: its line's.
 fn hidden_format(height: f32) -> TextFormat {
-    TextFormat { font_id: theme::regular(1.0), line_height: Some(height), color: Color32::TRANSPARENT, ..Default::default() }
+    TextFormat { font_id: theme::regular(SPACER_SIZE), line_height: Some(height), color: Color32::TRANSPARENT, ..Default::default() }
 }
 
 /// What the message's text is laid out with: its styles, whether it's plain text, the colours,
@@ -100,34 +120,39 @@ pub(super) struct Lay<'a> {
     pub(super) t: &'a Tokens,
     pub(super) wrap: f32,
     pub(super) own: &'a HashMap<String, egui::Vec2>,
-    pub(super) card: Option<&'a Card>,
+    /// What's drawn over some of the text, in its place ([`Card`]).
+    pub(super) cards: &'a [Card],
+    /// The message's own typeface, for text with none set on it.
+    pub(super) font: Option<&'a str>,
+    /// The message's own size in points, for text with none set on it (issue #267).
+    pub(super) size: u8,
 }
 
 /// The text laid out as `lay` says; `shift` moves a paragraph right (alignment).
 pub(super) fn job(text: &str, lay: Lay<'_>, shift: &[f32]) -> LayoutJob {
-    let Lay { st, plain, t, wrap, own, card } = lay;
-    let card = card.filter(|_| !plain).map(|c| (c, c.last_line(text)));
+    let Lay { st, plain, t, wrap, own, cards, font, size: text_size } = lay;
+    let cards: Vec<(&Card, usize)> = if plain { Vec::new() } else { cards.iter().map(|c| (c, c.last_line(text))).collect() };
     // A card's letter at `at`: how tall its line is, and the room before it (its last line's start).
     let hidden = |at: usize| {
-        card.filter(|(c, _)| c.range.contains(&at)).map(|(c, last)| {
+        cards.iter().find(|(c, _)| c.range.contains(&at)).map(|(c, last)| {
             let room = if wrap.is_finite() { c.size.x.min((wrap - 40.0).max(0.0)) } else { c.size.x };
-            (if at >= last { c.size.y + 4.0 } else { 0.5 }, if at == last { room } else { 0.0 })
+            (if at >= *last { c.size.y + 4.0 } else { 0.5 }, if at == *last { room } else { 0.0 })
         })
     };
-    let edge = |at: usize| card.is_some_and(|(c, _)| at == c.range.start || at == c.range.end);
+    let edge = |at: usize| cards.iter().any(|(c, _)| at == c.range.start || at == c.range.end);
     let mut job = LayoutJob::default();
     job.wrap.max_width = wrap;
     // Where a paragraph goes is decided here (`layout_aligned`), against the editor's width;
     // egui would put a right-to-left one against the widest line instead.
     job.halign_min_is_start = false;
-    let plain_fmt = TextFormat { font_id: theme::regular(14.5), color: t.text, ..Default::default() };
+    let plain_fmt = TextFormat { font_id: theme::regular(crate::sizes::BODY), color: t.text, ..Default::default() };
     let mut i = 0usize;
     for (n, line) in text.split('\n').enumerate() {
         if n > 0 {
             let f = match hidden(i) {
                 Some((height, _)) => hidden_format(height),
                 None if plain => plain_fmt.clone(),
-                None => format(&st.style(i.saturating_sub(1)), t),
+                None => format(&st.style(i.saturating_sub(1)), font, text_size, t),
             };
             job.append("\n", 0.0, f);
             i += 1;
@@ -159,7 +184,7 @@ pub(super) fn job(text: &str, lay: Lay<'_>, shift: &[f32]) -> LayoutJob {
                 let f = match size {
                     _ if plain => plain_fmt.clone(),
                     Some(size) => picture_format(size.y),
-                    None => format(&style, t),
+                    None => format(&style, font, text_size, t),
                 };
                 // Last in its line, a picture's room goes before it.
                 let last = to == line.len();
@@ -177,7 +202,7 @@ pub(super) fn job(text: &str, lay: Lay<'_>, shift: &[f32]) -> LayoutJob {
             }
         }
         if chars.is_empty() && lead > 0.0 {
-            let f = if plain { plain_fmt.clone() } else { format(&st.style(i), t) };
+            let f = if plain { plain_fmt.clone() } else { format(&st.style(i), font, text_size, t) };
             job.append("", lead, f);
         }
         i += chars.len();

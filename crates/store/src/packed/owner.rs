@@ -299,6 +299,29 @@ impl Packs {
         })
     }
 
+    /// This folder's own data file (`account`'s, at `path`, `name`d so in its list), just opened:
+    /// when its record says the folder is somewhere it no longer is, the folder moved, and the
+    /// record says where it is now. Left as it was, the copy beside an Outlook file looked free to
+    /// any other data folder. Only where nothing at the old place still has the file: in a copy of
+    /// the data folder, run beside the one it was copied from (the same id in both), the record
+    /// stays the first one's.
+    pub(super) fn note_moved(&self, account: &str, name: &str, path: &Path, db: &Database) {
+        let Ok(tx) = db.begin_read() else { return };
+        let (id, at) = owner_of(&tx);
+        drop(tx);
+        if id.is_empty() || self.folder_id().as_deref() != Some(id.as_str()) || beside::same_key(Path::new(&at)) == beside::same_key(&self.root) {
+            return;
+        }
+        let there = if Path::new(name).is_absolute() { still_has(&at, &id, path) } else { still_has_own(&at, &id, path) };
+        if there {
+            return;
+        }
+        let Some(record) = self.owner_record(account) else { return };
+        if let Err(e) = seal_with(db, &self.seals, account, |tx| write_meta(tx, &[(OWNER, record.as_slice())])) {
+            log::warn!("{}: couldn't note where its data folder is now: {e}", path.display());
+        }
+    }
+
     /// The data folder that has the copy beside an Outlook file at `path` (`name`d by its whole
     /// path in this folder's list) as an account's data file, when that's another than this one:
     /// it took the copy over. Read before the copy is opened to write (opened read only, as a copy

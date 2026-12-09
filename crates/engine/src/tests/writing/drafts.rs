@@ -1,5 +1,8 @@
 use super::*;
 
+mod autosave;
+mod offline;
+
 /// The draft in Drafts with `subject`.
 fn draft_key(s: &mut Session, subject: &str) -> mailcraft_model::MessageKey {
     s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
@@ -85,6 +88,41 @@ fn a_draft_opens_again_as_it_was_saved() {
     assert!(s.run("draft.edit", &json!({"key": "nonsense"})).is_err());
 }
 
+/// A reply's draft opens again with the line over its original whichever language wrote its
+/// header: one written in a German window, opened in German and in English, and one written
+/// in English (before the header was written in the window's language), opened in German.
+#[test]
+fn a_draft_finds_its_quote_in_any_language() {
+    let mut s = sample_session("draft-reopen-german");
+    for (written, opened, from) in [(true, true, "Von: "), (true, false, "Von: "), (false, true, "From: ")] {
+        s.mail_words = crate::MailWords::default();
+        if written {
+            super::signatures::german_window(&mut s);
+        }
+        let mill = super::quote::open_mill(&mut s);
+        s.run("mail.reply", &json!({})).unwrap();
+        s.run("compose.saveDraft", &json!({})).unwrap();
+        s.run("compose.discard", &json!({})).unwrap();
+        s.mail_words = crate::MailWords::default();
+        if opened {
+            super::signatures::german_window(&mut s);
+        }
+        let key = draft_key(&mut s, "Re: Invoice");
+        s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();
+        let c = s.compose.clone().expect("being written again");
+        let rule = c.body.split('\n').position(|l| l.starts_with(from)).and_then(|l| l.checked_sub(1)).map(|l| c.styles.para(l).rule);
+        assert_eq!(rule, Some(true), "{from}written, opened in German {opened}: {:?}", c.body);
+        // Out of the way of the next round.
+        s.run("compose.discard", &json!({})).unwrap();
+        s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        s.run("mail.delete", &json!({})).unwrap();
+        s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
+        s.run("list.open", &json!({"key": mill.to_id()})).unwrap();
+        s.run("mail.delete", &json!({})).unwrap();
+    }
+}
+
 /// A signature written as HTML code (a card in two columns) comes back as it went in: the same
 /// code, sent as written, its photo in it once; its text in the message where it was.
 #[test]
@@ -140,6 +178,8 @@ fn a_draft_saved_twice_to_a_server_replaces_its_copy() {
         .messages
         .push(mailcraft_mime::summary_from_full(&raw, key.clone(), mailcraft_model::Flags { draft: true, ..Default::default() }, 0, NOW).into());
     store.save_folder(&id, "Drafts", &drafts).unwrap();
+    s.apply(Event::DraftSaved { account: id.clone(), message_id: mailcraft_mime::written_message_id(&raw), error: None });
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "Drafts".into() });
     s.run("compose.update", &json!({"body": "Second"})).unwrap();
     s.run("compose.saveDraft", &json!({})).unwrap();
     let saved = s.take_jobs().into_iter().find_map(|j| match j {
@@ -613,6 +653,34 @@ fn every_change_to_a_reply_is_something_written() {
     let mid = s.compose.as_ref().unwrap().draft_id.clone();
     s.apply(Event::DraftSaved { account: id, message_id: mid, error: Some("disk full".into()) });
     assert!(s.compose_written(), "not saved after all");
+}
+
+/// A reply to everyone kept as a draft opens again with its Cc, where replies go, the receipt
+/// asked for and the conversation it's in.
+#[test]
+fn a_draft_keeps_its_cc_and_its_conversation() {
+    let mut s = sample_session("draft-cc");
+    s.run("mail.new", &json!({})).unwrap();
+    s.run(
+        "compose.update",
+        &json!({"to": "zoe@studio.example", "cc": "Ana <ana@x.example>", "subject": "Kept", "replyTo": "desk@studio.example", "readReceipt": true}),
+    )
+    .unwrap();
+    {
+        let c = s.compose.as_mut().unwrap();
+        c.in_reply_to = "two@x.example".into();
+        c.references = vec!["one@x.example".into(), "two@x.example".into()];
+    }
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.run("compose.discard", &json!({})).unwrap();
+    let key = draft_key(&mut s, "Kept");
+    s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();
+    let c = s.compose.clone().unwrap();
+    assert!(c.cc.contains("ana@x.example"), "{}", c.cc);
+    assert!(c.reply_to.contains("desk@studio.example") && c.show_reply_to, "{}", c.reply_to);
+    assert!(c.read_receipt);
+    let ids: Vec<String> = c.references.iter().map(|r| mailcraft_model::thread::norm_id(r)).collect();
+    assert_eq!((mailcraft_model::thread::norm_id(&c.in_reply_to).as_str(), ids.join(" ").as_str()), ("two@x.example", "one@x.example two@x.example"));
 }
 
 /// A name with a comma in it (`"Park, Zoe"`, as a reply writes it) stays one recipient in the

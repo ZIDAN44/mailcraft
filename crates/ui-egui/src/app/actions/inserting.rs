@@ -88,6 +88,32 @@ impl MailApp {
         Some((n, self.ui.quote_editors.get(&(id, n)).map_or(0, |e| e.sel.start)))
     }
 
+    /// A picture for the contact being edited (issue #307), chosen from files (the browser's
+    /// picker answers later).
+    pub(crate) fn contact_picture(&mut self) {
+        if !matches!(self.ui.form_mut(), Some(Dialog::Contact(_))) || self.services.pick_later(&crate::Picked::ContactPicture) {
+            return;
+        }
+        let Some(p) = self.services.pick_pictures().into_iter().next() else { return };
+        let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        // Larger than a picture is read, or not read at all: refused as it's decoded.
+        let data = read_capped(&p, (30 << 20) + 1).unwrap_or_default();
+        self.contact_picture_picked(&name, &data);
+    }
+
+    /// The picture file `name` as the contact's being edited, shrunk to what a card keeps.
+    pub(crate) fn contact_picture_picked(&mut self, name: &str, data: &[u8]) {
+        let picture = crate::pim_dialogs::picture_for_contact(data);
+        let Some(Dialog::Contact(f)) = self.ui.form_mut() else { return };
+        match picture {
+            Some(p) => {
+                f.photo = Some(p.into());
+                f.photo_changed = true;
+            }
+            None => self.session.notice(tf!("{name} can't be a contact's picture: it isn't a picture MailCraft can read", name = name), true),
+        }
+    }
+
     /// A picture into the signature being edited, at its cursor: pasted, or chosen from files.
     pub(crate) fn signature_picture(&mut self, paste: bool) {
         use mailcraft_engine::mime::{InlinePicture, SIGNATURE_PICTURE_MAX, SIGNATURE_PICTURE_TYPES, SIGNATURE_PICTURES, mime_from_name};

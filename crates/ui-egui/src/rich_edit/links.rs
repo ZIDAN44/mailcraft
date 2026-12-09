@@ -70,58 +70,71 @@ pub(crate) fn link_dialog(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Comp
     let Some(mut f) = ed.link.take() else { return };
     let mut close = false;
     let mut done: Option<Option<String>> = None;
-    let modal = egui::Modal::new(egui::Id::unique(("link-dialog", c.id))).frame(crate::dialogs::dialog_frame(t)).show(ui.ctx(), |ui| {
-        ui.set_width(440.0);
-        ui.label(RichText::new(tl!(if f.editing { "Edit link" } else { "Insert link" })).font(theme::bold(18.0)).color(t.text));
-        ui.add_space(10.0);
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(tl!("Link to")).color(t.dim));
-            ui.selectable_value(&mut f.email, false, tl!("Web page or file"));
-            ui.selectable_value(&mut f.email, true, tl!("Email address"));
-        });
-        ui.add_space(8.0);
-        let first = egui::Grid::new(("link-grid", c.id)).num_columns(2).spacing(vec2(12.0, 8.0)).show(ui, |ui| {
-            let w = 300.0;
-            ui.label(RichText::new(tl!("Text to display")).color(t.dim));
-            if f.multi {
-                ui.label(RichText::new(tl!("The selected text")).color(t.faint).italics());
-            } else {
-                ui.add(egui::TextEdit::singleline(&mut f.text).hint_text(tl!("The address itself")).desired_width(w));
-            }
-            ui.end_row();
-            if f.email {
-                ui.label(RichText::new(tl!("Email address")).color(t.dim));
-                let r = ui.add(egui::TextEdit::singleline(&mut f.to).hint_text("name@example.com").desired_width(w));
-                ui.end_row();
-                ui.label(RichText::new(tl!("Subject")).color(t.dim));
-                ui.add(egui::TextEdit::singleline(&mut f.subject).desired_width(w));
-                ui.end_row();
-                r
-            } else {
-                ui.label(RichText::new(tl!("Address")).color(t.dim));
-                let r = ui.add(egui::TextEdit::singleline(&mut f.address).hint_text("https://").desired_width(w));
-                ui.end_row();
-                r
-            }
-        });
-        if ui.memory(|m| m.focused().is_none()) {
-            first.inner.request_focus();
-        }
-        ui.add_space(12.0);
-        let url = f.url();
-        let enter = ui.input(|i| i.key_pressed(Key::Enter));
-        ui.horizontal(|ui| {
-            if f.editing && ui.button(tl!("Remove link")).clicked() {
-                done = Some(None);
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add_enabled(url.is_some(), egui::Button::new(tl!("OK"))).clicked() || (enter && url.is_some()) {
-                    done = Some(url.clone());
-                }
-                if ui.button(tl!("Cancel")).clicked() {
-                    close = true;
+    let modal_id = egui::Id::unique(("link-dialog", c.id));
+    let modal = egui::Modal::new(modal_id).frame(crate::dialogs::dialog_frame(t)).show(ui.ctx(), |ui| {
+        ui.set_width(crate::sizes::DIALOG_M);
+        // From the right in Arabic and Hebrew, as a dialog is.
+        crate::dialogs::from_start(ui, modal_id, |ui| {
+            ui.label(
+                RichText::new(tl!(if f.editing { "Edit link" } else { "Insert link" })).font(theme::semibold(crate::sizes::SUBTITLE)).color(t.text),
+            );
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(tl!("Link to")).color(t.dim));
+                ui.selectable_value(&mut f.email, false, tl!("Web page or file"));
+                ui.selectable_value(&mut f.email, true, tl!("Email address"));
+            });
+            ui.add_space(8.0);
+            let first = crate::widgets::Grid::new(("link-grid", c.id)).num_columns(2).spacing(vec2(12.0, 8.0)).show(ui, |g| {
+                let w = 300.0;
+                g.cell(|ui| ui.label(RichText::new(tl!("Text to display")).color(t.dim)));
+                g.cell(|ui| {
+                    if f.multi {
+                        ui.label(RichText::new(tl!("The selected text")).color(t.faint).italics());
+                    } else {
+                        ui.add(crate::widgets::line_edit(&mut f.text).hint_text(tl!("The address itself")).desired_width(w));
+                    }
+                });
+                g.end_row();
+                if f.email {
+                    g.cell(|ui| ui.label(RichText::new(tl!("Email address")).color(t.dim)));
+                    let r = g.cell(|ui| ui.add(crate::widgets::line_edit(&mut f.to).hint_text("name@example.com").desired_width(w)));
+                    g.end_row();
+                    g.cell(|ui| ui.label(RichText::new(tl!("Subject")).color(t.dim)));
+                    g.cell(|ui| ui.add(crate::widgets::line_edit(&mut f.subject).desired_width(w)));
+                    g.end_row();
+                    r
+                } else {
+                    g.cell(|ui| ui.label(RichText::new(tl!("Address")).color(t.dim)));
+                    let r = g.cell(|ui| ui.add(crate::widgets::line_edit(&mut f.address).hint_text("https://").desired_width(w)));
+                    g.end_row();
+                    r
                 }
             });
+            if ui.memory(|m| m.focused().is_none()) {
+                first.inner.request_focus();
+            }
+            ui.add_space(12.0);
+            let url = f.url();
+            let enter = ui.input(|i| i.key_pressed(Key::Enter));
+            // Remove link at the row's start, OK and Cancel at its end in the system's order, as a
+            // dialog's (mirrored in Arabic and Hebrew).
+            let remove = |ui: &mut Ui| {
+                if f.editing && ui.button(tl!("Remove link")).clicked() {
+                    done = Some(None);
+                }
+            };
+            let (ok, cancel) = crate::dialogs::button_row_from(ui, remove, |ui| {
+                let t = crate::theme::Tokens::of(ui);
+                let cancel = crate::widgets::secondary(ui, "Cancel").clicked();
+                (crate::widgets::primary_button(ui, "OK", &t, url.is_some()).clicked(), cancel)
+            });
+            if ok || (enter && url.is_some()) {
+                done = Some(url.clone());
+            }
+            if cancel {
+                close = true;
+            }
         });
     });
     if modal.should_close() {

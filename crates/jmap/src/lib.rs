@@ -34,11 +34,13 @@ pub use url::{Url, pct};
 
 mod client;
 mod mailboxes;
+mod replace;
 mod search;
 mod state;
 mod sync;
 pub use client::Client;
 pub use mailboxes::{Mailbox, folders, list_folders, name_special};
+pub use replace::set_subject;
 pub use search::*;
 pub use state::*;
 pub use sync::{sync_folder, sync_folder_as};
@@ -295,7 +297,8 @@ pub async fn apply_remote<H: Http>(c: &Client<H>, st: &State, op: &Op) -> Result
         Op::SetKeyword { keys, keyword, on } if mailcraft_model::is_keyword(keyword) => {
             c.set_emails(patch_all(keys, &format!("keywords/{}", keyword.to_ascii_lowercase()), *on), Vec::new()).await
         }
-        Op::SetKeyword { .. } => Ok(()),
+        // JMAP keeps no follow-up days (MailCraft keeps them).
+        Op::SetKeyword { .. } | Op::SetFollowUp { .. } | Op::SetReminder { .. } => Ok(()),
         Op::Move { keys, to } => {
             let to_box = st.mailbox(to)?.to_string();
             let mut update = Map::new();
@@ -313,6 +316,8 @@ pub async fn apply_remote<H: Http>(c: &Client<H>, st: &State, op: &Op) -> Result
             c.set_emails(update, Vec::new()).await
         }
         Op::Expunge { keys } => c.set_emails(Map::new(), ids(keys).into_iter().map(|(id, _)| id).collect()).await,
+        // Made with its source and the numbering kept: [`set_subject`].
+        Op::SetSubject { .. } => Err(Error::Bad("a subject is changed with its source (set_subject)".into())),
         Op::CreateFolder { path } => {
             let (parent, name) = st.split_path(path)?;
             c.set_mailboxes(json!({"create": {"f": {"name": name, "parentId": parent}}})).await.map(|_| ())
@@ -327,6 +332,7 @@ pub async fn apply_remote<H: Http>(c: &Client<H>, st: &State, op: &Op) -> Result
             c.set_mailboxes(json!({"destroy": [id], "onDestroyRemoveEmails": true})).await.map(|_| ())
         }
         Op::EmptyFolder { path } => c.empty(st.mailbox(path)?).await,
+        Op::MarkFolderRead { path } => c.mark_read(st.mailbox(path)?).await,
     }
 }
 

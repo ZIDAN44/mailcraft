@@ -5,11 +5,18 @@ use std::collections::VecDeque;
 use super::*;
 
 mod folder_edits;
+mod follow_up;
+mod subject;
 pub(crate) use folder_edits::keys_by_account;
+pub use follow_up::SentFollowUp;
+pub(crate) use follow_up::{DRAFT_FOLLOW_UPS, DraftFollowUp, REPLY_WATCHES, ReplyWatch, sound_drafts, sound_watches};
 
 /// The most moves into an Inbox or Junk remembered ([`MovedIn`]) before the oldest are
 /// forgotten: the server's answer takes each out again, so only those it never confirms stay.
 pub(crate) const MOVED_IN_MAX: usize = 50_000;
+
+/// How many subjects changed here have their copy awaited by Message-ID at once.
+const SUBJECTS_MAX: usize = 256;
 
 /// Mail the user put in a server account's Inbox or Junk (a move, an undo, a snooze over), by
 /// (account, folder, Message-ID): the server gives it a new UID there, and it isn't mail
@@ -23,6 +30,9 @@ pub(crate) struct MovedIn {
     /// comes up.
     order: VecDeque<(u64, (String, String, String))>,
     count: u64,
+    /// The messages whose copy, with a subject changed here, is awaited by Message-ID (issue
+    /// #392), each with it: forgotten once no copy can come ([`MovedIn::no_copy`]).
+    subjects: VecDeque<(MessageKey, String)>,
 }
 
 impl MovedIn {
@@ -43,15 +53,66 @@ impl MovedIn {
         }
     }
 
+    /// Message `key`'s copy with a subject changed here is awaited in its folder, by its
+    /// Message-ID `id` (it may come in before the server says where it went).
+    pub(crate) fn insert_subject(&mut self, key: &MessageKey, id: &str) {
+        self.insert((key.account.clone(), key.folder.clone(), id.to_string()));
+        self.subjects.retain(|(k, _)| k != key);
+        // Bounded: the oldest dropped (its entry stays, as any other's, until put here or capped).
+        if self.subjects.len() >= SUBJECTS_MAX {
+            self.subjects.pop_front();
+        }
+        self.subjects.push_back((key.clone(), id.to_string()));
+    }
+
+    /// The server said where message `key`'s copy went ([`Event::Replaced`]): it's told by its
+    /// key from then ([`MovedIn::insert_copy`]), as it comes in.
+    pub(crate) fn subject_copied(&mut self, key: &MessageKey) {
+        self.subjects.retain(|(k, _)| k != key);
+    }
+
+    /// No copy of message `key` is coming (the change was refused, or made with none: in place,
+    /// or the message gone): what came in by its Message-ID is mail arriving again.
+    pub(crate) fn no_copy(&mut self, key: &MessageKey) {
+        let Some(i) = self.subjects.iter().position(|(k, _)| k == key) else { return };
+        if let Some((k, id)) = self.subjects.remove(i) {
+            self.remove(&(k.account, k.folder, id));
+        }
+    }
+
+    /// The messages in `folder` of `account` whose copy is awaited by Message-ID.
+    pub(crate) fn awaited_in(&self, account: &str, folder: &str) -> Vec<MessageKey> {
+        self.subjects.iter().filter(|(k, _)| k.account == account && k.folder == folder).map(|(k, _)| k.clone()).collect()
+    }
+
     /// Forget one; whether it was remembered.
     pub(crate) fn remove(&mut self, k: &(String, String, String)) -> bool {
         self.at.remove(k).is_some()
     }
 
-    #[cfg(test)]
+    /// A copy of a message the server put under `key` for a change made here (its subject,
+    /// issue #392): remembered by its key, as one with no Message-ID has nothing else to tell it.
+    pub(crate) fn insert_copy(&mut self, key: &MessageKey) {
+        self.insert((key.account.clone(), key.folder.clone(), copy_tag(key)));
+    }
+
+    /// Whether message `m`, come into `folder` of `account`, was put there from here, by its
+    /// Message-ID or as a copy ([`MovedIn::insert_copy`]): forgotten then.
+    pub(crate) fn put_here(&mut self, account: &str, folder: &str, m: &Summary) -> bool {
+        let by_id = self.remove(&(account.to_string(), folder.to_string(), m.message_id.clone()));
+        let by_key = self.remove(&(account.to_string(), folder.to_string(), copy_tag(&m.key)));
+        by_id || by_key
+    }
+
+    /// Each one remembered.
     pub(crate) fn iter(&self) -> impl Iterator<Item = &(String, String, String)> {
         self.at.keys()
     }
+}
+
+/// How a copy is remembered: a NUL first, which no Message-ID has.
+fn copy_tag(key: &MessageKey) -> String {
+    format!("\0{}:{}", key.validity, key.uid)
 }
 
 impl Session {
@@ -80,11 +141,13 @@ impl Session {
         let op = match op {
             Op::SetFlag { keys, flag, on } => Op::SetFlag { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), flag, on },
             Op::SetKeyword { keys, keyword, on } => Op::SetKeyword { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), keyword, on },
+            Op::SetFollowUp { keys, due } => Op::SetFollowUp { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), due },
+            Op::SetReminder { keys, at } => Op::SetReminder { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), at },
             Op::Move { keys, to } => Op::Move { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), to },
             Op::Expunge { keys } => Op::Expunge { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect() },
             other => other,
         };
-        if !op.is_folder_op() && !matches!(op, Op::EmptyFolder { .. }) && op.keys().is_empty() {
+        if !op.is_folder_op() && op.whole_folder().is_none() && op.keys().is_empty() {
             return Ok(());
         }
         let local = self.account(account).is_none_or(AccountState::is_local);
@@ -105,13 +168,28 @@ impl Session {
         done
     }
 
-    /// Mail moved into an Inbox or Junk on a server is remembered ([`Session::moved_in`]): seen
-    /// there under a new UID, it was taken for mail arriving, so a rule filed it straight back
-    /// where it was dragged from, an undone delete was announced as new, and "Not junk" on a
-    /// blocked sender's message sent it back to Junk.
+    /// Mail moved into an Inbox, Junk or Sent on a server is remembered ([`Session::moved_in`]):
+    /// seen there under a new UID, it was taken for mail arriving, so a rule filed it straight
+    /// back where it was dragged from, an undone delete was announced as new, and "Not junk" on a
+    /// blocked sender's message sent it back to Junk. (Mail put in Sent wasn't sent: the rules
+    /// for mail sent leave it alone, issue #202.)
     fn note_moved_in(&mut self, account: &str, op: &Op) {
+        // A subject changed on a server that keeps a message as it came: its copy comes in
+        // under a new UID (Exchange and Microsoft 365 change it in place, and a POP account's
+        // message is rewritten here, under its key).
+        if let Op::SetSubject { key, .. } = op {
+            let copied = self.account(account).is_some_and(|a| a.config.ews.is_none() && a.config.graph.is_none() && a.config.pop.is_none());
+            let role = self.folder(account, &key.folder).map(|f| f.role);
+            if copied && matches!(role, Some(FolderRole::Inbox | FolderRole::Junk | FolderRole::Sent)) {
+                let id = self.folder_state(account, &key.folder).messages.iter().find(|m| m.key == *key).map(|m| m.message_id.clone());
+                if let Some(id) = id.filter(|id| !id.is_empty()) {
+                    self.moved_in.insert_subject(key, &id);
+                }
+            }
+            return;
+        }
         let Op::Move { keys, to } = op else { return };
-        if !matches!(self.folder(account, to).map(|f| f.role), Some(FolderRole::Inbox | FolderRole::Junk)) {
+        if !matches!(self.folder(account, to).map(|f| f.role), Some(FolderRole::Inbox | FolderRole::Junk | FolderRole::Sent)) {
             return;
         }
         // Each source folder looked through once (per message, 5,000 out of 50,000 took 80 ms).
@@ -150,7 +228,19 @@ impl Session {
                 }
             }
             Op::EmptyFolder { path } => self.search_folder_changed(account, path),
-            Op::SetFlag { .. } | Op::SetKeyword { .. } | Op::CreateFolder { .. } | Op::RenameFolder { .. } | Op::DeleteFolder { .. } => {}
+            // The subject is searched as text.
+            Op::SetSubject { key, subject, .. } => {
+                self.search_folder_changed(account, &key.folder);
+                self.subject_shown(key, subject);
+            }
+            Op::MarkFolderRead { .. }
+            | Op::SetFlag { .. }
+            | Op::SetFollowUp { .. }
+            | Op::SetReminder { .. }
+            | Op::SetKeyword { .. }
+            | Op::CreateFolder { .. }
+            | Op::RenameFolder { .. }
+            | Op::DeleteFolder { .. } => {}
         }
         if op.is_folder_op() {
             self.apply_folder_op_memory(account, op);
@@ -167,6 +257,20 @@ impl Session {
             self.selection.retain(|k| !(k.account == account && &k.folder == path));
             if self.reading.as_ref().is_some_and(|r| r.key.account == account && &r.key.folder == path) {
                 self.reading = None;
+            }
+            return;
+        }
+        // The folder's mail kept here is marked with `SetFlag`; this is the rest, on the server
+        // (issue #197): its count goes, and anything kept still unread is read.
+        if let Op::MarkFolderRead { path } = op {
+            self.mail_changed();
+            if let Some(st) = self.cache.get_mut(&(account.to_string(), path.clone())) {
+                for m in st.messages.iter_mut().filter(|m| !m.flags.seen) {
+                    SharedSummary::make_mut(m).flags.seen = true;
+                }
+            }
+            if let Some(f) = self.account_mut(account).and_then(|a| a.folders.iter_mut().find(|f| &f.path == path)) {
+                f.unread = 0;
             }
             return;
         }
@@ -198,6 +302,22 @@ impl Session {
                         SharedSummary::make_mut(m).flags.set_keyword(keyword, *on);
                     }
                 }
+                Op::SetFollowUp { due, .. } => {
+                    let day = due.map(|d| d.day);
+                    for m in st.messages.iter_mut().filter(|m| mine.contains(&m.key.uid) && m.flags.follow_up_due != day) {
+                        SharedSummary::make_mut(m).flags.follow_up_due = day;
+                    }
+                }
+                Op::SetReminder { at, .. } => {
+                    for m in st.messages.iter_mut().filter(|m| mine.contains(&m.key.uid) && m.flags.reminder != *at) {
+                        SharedSummary::make_mut(m).flags.reminder = *at;
+                    }
+                }
+                Op::SetSubject { subject, .. } => {
+                    for m in st.messages.iter_mut().filter(|m| mine.contains(&m.key.uid) && m.subject != *subject) {
+                        SharedSummary::make_mut(m).subject = subject.clone();
+                    }
+                }
                 Op::Move { to, .. } if to == f => {}
                 Op::Move { .. } | Op::Expunge { .. } => {
                     let unread = st.messages.iter().filter(|m| mine.contains(&m.key.uid) && !m.flags.seen).count();
@@ -206,7 +326,7 @@ impl Session {
                     st.messages.retain(|m| !mine.contains(&m.key.uid));
                     *gone.entry(f.clone()).or_default() += u32::try_from(before - st.messages.len()).unwrap_or(u32::MAX);
                 }
-                Op::CreateFolder { .. } | Op::RenameFolder { .. } | Op::DeleteFolder { .. } | Op::EmptyFolder { .. } => {}
+                Op::CreateFolder { .. } | Op::RenameFolder { .. } | Op::DeleteFolder { .. } | Op::EmptyFolder { .. } | Op::MarkFolderRead { .. } => {}
             }
         }
         if let Some(a) = self.account_mut(account) {
@@ -231,7 +351,7 @@ impl Session {
         let mut touched: Vec<String> = op.keys().iter().map(|k| k.folder.clone()).collect();
         match op {
             Op::Move { to, .. } => touched.push(to.clone()),
-            Op::EmptyFolder { path } => touched.push(path.clone()),
+            Op::EmptyFolder { path } | Op::MarkFolderRead { path } => touched.push(path.clone()),
             _ => {}
         }
         touched.sort();
@@ -240,7 +360,7 @@ impl Session {
         // flags they have now are handed to the store's thread for marks with the folders'
         // counts, written there in one commit (`store/src/marking.rs`): not in the window's frame.
         // One not in memory is changed on disk.
-        if matches!(op, Op::SetFlag { .. } | Op::SetKeyword { .. })
+        if matches!(op, Op::SetFlag { .. } | Op::SetFollowUp { .. } | Op::SetReminder { .. } | Op::SetKeyword { .. })
             && touched.iter().all(|f| self.cache.contains_key(&(account.to_string(), f.clone())))
         {
             let counts = self.count_local(account, Some(&touched));
@@ -282,7 +402,22 @@ impl Session {
         };
         // Not done (a move's sources not taken out after its copies were filed): the lists in
         // memory are read again, and the caller is told (`apply_op` says it in a notice).
-        let failed = match store.apply_op(account, op) {
+        // A subject changed here: its source too, as the list has it (issue #392).
+        let made = store.apply_op(account, op).and_then(|changed| match op {
+            Op::SetSubject { key, subject, was } => match store.rewrite_body(key, mime::is_text_first, |raw| mime::with_subject(raw, subject)) {
+                Ok(_) => Ok(changed),
+                // Its source not written: the list as it was too, so it's all or nothing.
+                Err(e) => {
+                    let back = Op::SetSubject { key: key.clone(), subject: was.clone(), was: subject.clone() };
+                    if let Err(again) = store.apply_op(account, &back) {
+                        log::warn!("{account}: the list keeps a subject its message's source hasn't: {again}");
+                    }
+                    Err(e)
+                }
+            },
+            _ => Ok(changed),
+        });
+        let failed = match made {
             Ok(changed) => {
                 for f in changed {
                     self.reload_folder(account, &f);
@@ -305,7 +440,8 @@ impl Session {
         if op.is_folder_op()
             && let Ok(mut folders) = store.load_folders(account)
         {
-            sort_folders(&mut folders);
+            let (root, imap) = self.account(account).map(|a| (a.config.root_folder.clone(), a.config.is_imap())).unwrap_or_default();
+            mailcraft_model::arrange_folders(&mut folders, root.as_deref(), imap);
             if let Some(a) = self.account_mut(account) {
                 a.folders = folders;
             }
@@ -315,7 +451,7 @@ impl Session {
         // flag or category changes nothing it keeps.
         if op.is_folder_op() {
             self.want_index(account, None);
-        } else if !matches!(op, Op::SetFlag { .. } | Op::SetKeyword { .. }) {
+        } else if !matches!(op, Op::SetFlag { .. } | Op::SetFollowUp { .. } | Op::SetReminder { .. } | Op::SetKeyword { .. }) {
             for f in &touched {
                 self.want_index(account, Some(f));
             }
@@ -391,9 +527,18 @@ impl Session {
                     }
                 }
                 Op::DeleteFolder { path } => a.folders.retain(|f| !mailcraft_model::is_within(&f.path, path, f.delimiter.or(delimiter))),
-                Op::SetFlag { .. } | Op::SetKeyword { .. } | Op::Move { .. } | Op::Expunge { .. } | Op::EmptyFolder { .. } => {}
+                Op::SetFlag { .. }
+                | Op::SetFollowUp { .. }
+                | Op::SetReminder { .. }
+                | Op::SetKeyword { .. }
+                | Op::SetSubject { .. }
+                | Op::Move { .. }
+                | Op::Expunge { .. }
+                | Op::EmptyFolder { .. }
+                | Op::MarkFolderRead { .. } => {}
             }
-            sort_folders(&mut a.folders);
+            let (root, imap) = (a.config.root_folder.clone(), a.config.is_imap());
+            mailcraft_model::arrange_folders(&mut a.folders, root.as_deref(), imap);
         }
         match op {
             Op::CreateFolder { .. } => {}
@@ -413,12 +558,31 @@ impl Session {
                     }
                 }
                 self.organizing_follows_folder(account, from, to, delimiter);
+                // Its place in the user's order too (issue #183).
+                self.order_follows_folder(account, from, Some(to), delimiter);
+                self.folds_follow_folder(account, from, Some(to), delimiter);
+                // A folder's own AutoArchive setting goes with it (issue #180), and its mail kept
+                // unread in the reading pane (issue #203).
+                for f in self.prefs.auto_archive.folders.iter_mut().filter(|f| f.account == account) {
+                    if let Some(new) = mailcraft_model::rebase_path(&f.folder, from, to, delimiter) {
+                        f.folder = new;
+                    }
+                }
+                for f in self.prefs.unread_folders.iter_mut().filter(|f| f.account == account) {
+                    if let Some(new) = mailcraft_model::rebase_path(&f.folder, from, to, delimiter) {
+                        f.folder = new;
+                    }
+                }
             }
             Op::DeleteFolder { path } => {
                 self.cache.retain(|(acc, f), _| acc != account || !mailcraft_model::is_within(f, path, delimiter));
                 if let Some(favs) = self.prefs.favorites.as_mut() {
                     favs.retain(|f| f.account != account || !mailcraft_model::is_within(&f.folder, path, delimiter));
                 }
+                self.prefs.auto_archive.folders.retain(|f| f.account != account || !mailcraft_model::is_within(&f.folder, path, delimiter));
+                self.prefs.unread_folders.retain(|f| f.account != account || !mailcraft_model::is_within(&f.folder, path, delimiter));
+                self.order_follows_folder(account, path, None, delimiter);
+                self.folds_follow_folder(account, path, None, delimiter);
                 if matches!(&self.view, View::Folder { account: va, folder } if va == account && mailcraft_model::is_within(folder, path, delimiter))
                 {
                     self.view = self.default_view();
@@ -427,7 +591,15 @@ impl Session {
                     self.focus = None;
                 }
             }
-            Op::SetFlag { .. } | Op::SetKeyword { .. } | Op::Move { .. } | Op::Expunge { .. } | Op::EmptyFolder { .. } => {}
+            Op::SetFlag { .. }
+            | Op::SetFollowUp { .. }
+            | Op::SetReminder { .. }
+            | Op::SetKeyword { .. }
+            | Op::SetSubject { .. }
+            | Op::Move { .. }
+            | Op::Expunge { .. }
+            | Op::EmptyFolder { .. }
+            | Op::MarkFolderRead { .. } => {}
         }
         self.search_folders_changed(account);
     }

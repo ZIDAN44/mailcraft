@@ -168,6 +168,39 @@ fn people_lay_out_as_a_list_cards_or_a_phone_list() {
     assert_eq!(a.ui.people_list.sort, Some(crate::people::Column::Book));
 }
 
+/// #363: how many contacts are shown is written in every layout, People's too (it was left out
+/// there), for the book chosen and the search typed, and one is "1 person".
+#[test]
+fn every_people_layout_says_how_many_are_shown() {
+    use mailcraft_engine::model::pim::{BookInfo, StoredCard};
+    let (mut a, _) = app("people-count");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let pim = a.session.pim.get_mut("sample").unwrap();
+    pim.books.push(BookInfo { id: "club".into(), name: "Club".into(), ..Default::default() });
+    let card = mailcraft_engine::model::vcard::Card { uid: "quill".into(), name: "Quill Ostrander".into(), ..Default::default() };
+    pim.cards.push(StoredCard { book: "club".into(), card, ..Default::default() });
+    a.session.pim_revision += 1;
+    a.run("view.module", json!({"name": "people"}));
+    let everyone = a.session.people("").len();
+    assert!(everyone > 1);
+    let says = |a: &mut MailApp, text: &str| drawn_text(&ctx, a, egui::vec2(1280.0, 800.0)).iter().any(|d| d.text == text);
+    for v in crate::people::PeopleView::ALL {
+        a.ui.people_view = v;
+        a.ui.people_book = None;
+        a.ui.people_query.clear();
+        frame(&ctx, &mut a, vec![]);
+        assert!(says(&mut a, &format!("{everyone} people")), "{v:?}: everyone");
+        a.ui.people_book = Some(("sample".into(), "club".into()));
+        frame(&ctx, &mut a, vec![]);
+        assert!(says(&mut a, "1 person"), "{v:?}: one book");
+        a.ui.people_book = None;
+        a.ui.people_query = "ostrander".into();
+        frame(&ctx, &mut a, vec![]);
+        assert!(says(&mut a, "1 person"), "{v:?}: a search");
+    }
+}
+
 /// Audit #471: the List view's Address book column names a server's address book as the side
 /// pane does: one with no name (or the server's own "Contacts") is "Contacts" in the language
 /// shown (the column left it blank).
@@ -541,4 +574,217 @@ fn email_on_a_card_named_last_first_writes_to_that_person() {
     let people = parse_list(&to).unwrap();
     assert_eq!(people.len(), 1, "{to}");
     assert_eq!((people[0].name.as_str(), people[0].email.as_str()), ("Park, Ann", "ann@studio.example"));
+}
+
+/// Every label of the event, task and contact forms fits their label column, in every language
+/// (#198: Hungarian's "Ismétlődés gyakorisága", Repeats every, ran into its field, and labels in
+/// German, Spanish, Polish, Russian and Slovak too); and the lists the column is measured from
+/// hold every label the forms give a row.
+#[test]
+fn form_labels_fit_their_column() {
+    use crate::pim_dialogs::{CONTACT_FORM_LABELS, ICON_FORM_LABELS, ICON_W, LABEL_W_MAX, label_column};
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/dialogs");
+    let mut files = vec![dir.join("pim_dialogs.rs")];
+    // Its files, and those of its folders (`meeting/`).
+    let mut folders = vec![dir.join("pim_dialogs")];
+    while let Some(folder) = folders.pop() {
+        for path in std::fs::read_dir(folder).unwrap().map(|e| e.unwrap().path()) {
+            if path.is_dir() { folders.push(path) } else { files.push(path) }
+        }
+    }
+    let mut seen = 0;
+    for file in files {
+        let src = std::fs::read_to_string(&file).unwrap();
+        for call in src.split("form_row(ui, t, ").skip(1) {
+            // The label, where it's written in the call (the contact's emails and phones are
+            // named in a list of their own).
+            let Some((args, _)) = call.split_once(", |ui|") else { continue };
+            let Some(label) = args.split('"').nth(1).filter(|l| !l.is_empty()) else { continue };
+            let list: &[&str] = if call.starts_with("true") { &ICON_FORM_LABELS } else { &CONTACT_FORM_LABELS };
+            assert!(list.contains(&label), "{label:?} ({}) isn't in its form's labels", file.display());
+            seen += 1;
+        }
+    }
+    assert!(seen > 30, "{seen}");
+
+    let (mut a, _) = app("form-labels");
+    let ctx = egui::Context::default();
+    for lang in crate::i18n::Lang::for_picker() {
+        a.ui.language = lang.code().to_string();
+        crate::i18n::set_current(lang);
+        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| {
+            a.ui(ui);
+            for (icons, labels, indent) in [(true, &ICON_FORM_LABELS[..], ICON_W), (false, &CONTACT_FORM_LABELS[..], 0.0)] {
+                let column = label_column(ui, icons);
+                assert!(column < LABEL_W_MAX, "{}: the column is at its widest", lang.code());
+                for l in labels {
+                    let w =
+                        ui.painter().layout_no_wrap(crate::i18n::t(l).to_string(), crate::theme::regular(13.0), egui::Color32::PLACEHOLDER).size().x;
+                    assert!(indent + w < column, "{}: {l:?} is {w} wide, in a column {column} wide", lang.code());
+                }
+            }
+        });
+        out.textures_delta.clear();
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// People sorted by last name (issue #244): each still shown by their name as it reads, filed
+/// under their last name's letter, and back by first name when chosen again.
+#[test]
+fn people_sort_by_last_name() {
+    let (mut a, _) = app("people-last-name");
+    for name in ["Tamsin Rook", "Ivo Marsh", "Quinn Ashby", "Lena van Ford"] {
+        a.run("contact.create", json!({ "name": name }));
+    }
+    // Ours in the order shown, each with the letter it's under.
+    let order = |a: &mut MailApp| -> Vec<(String, char)> {
+        let list = crate::panes::people::shown(&a.session, &mut a.ui);
+        let mut letter = '?';
+        let mut out = Vec::new();
+        for line in &list.lines {
+            match line {
+                crate::panes::people::Line::Letter(c) => letter = *c,
+                crate::panes::people::Line::Person(i) => {
+                    let at = &list.at[*i];
+                    if let Some(p) = crate::shown::person(&a.session, at) {
+                        let name = p.card.display();
+                        if ["Tamsin Rook", "Ivo Marsh", "Quinn Ashby", "Lena van Ford"].contains(&name.as_str()) {
+                            out.push((name, letter));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    };
+    let pairs = |v: &[(&str, char)]| v.iter().map(|(n, c)| (n.to_string(), *c)).collect::<Vec<_>>();
+    assert_eq!(order(&mut a), pairs(&[("Ivo Marsh", 'I'), ("Lena van Ford", 'L'), ("Quinn Ashby", 'Q'), ("Tamsin Rook", 'T')]));
+    a.ui.people_list.by_last_name = true;
+    assert_eq!(order(&mut a), pairs(&[("Quinn Ashby", 'A'), ("Lena van Ford", 'F'), ("Ivo Marsh", 'M'), ("Tamsin Rook", 'R')]));
+    a.ui.people_list.by_last_name = false;
+    assert_eq!(order(&mut a)[0], ("Ivo Marsh".to_string(), 'I'));
+}
+
+/// Issue #279: an event's form offers the other calendars of its account (a CalDAV account's),
+/// and saved with another picked, the event moves there; a meeting on the server isn't offered
+/// this computer's calendar, and an Exchange account's form offers none.
+#[test]
+fn an_events_form_moves_it_to_another_calendar() {
+    let (mut a, _) = app("event-move");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    // Tall enough for a meeting's form, its box on screen.
+    crate::tests::windows::layout::SIZE.with(|s| s.set(egui::vec2(1280.0, 1400.0)));
+    const WORK: &str = "https://dav.example/cal/work/";
+    const HOME: &str = "https://dav.example/cal/home/";
+    let cal = |id: &str, name: &str| mailcraft_engine::model::pim::CalendarInfo { id: id.into(), name: name.into(), ..Default::default() };
+    {
+        let p = a.session.pim.get_mut("sample").unwrap();
+        p.caldav_home = Some("https://dav.example/cal/".into());
+        p.calendars.extend([cal(WORK, "Work"), cal(HOME, "Home")]);
+    }
+    let made = |a: &mut MailApp, p: serde_json::Value| a.session.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
+    let gym = made(&mut a, json!({"summary": "Gym", "start": "2026-12-01T09:00", "calendar": WORK}));
+    let plan = made(&mut a, json!({"summary": "Plan", "start": "2026-12-01T11:00", "calendar": WORK, "attendees": "Zoe Park <zoe@studio.example>"}));
+    let start = |a: &MailApp, uid: &str| a.session.find_event(uid).unwrap().1.event.start;
+    // The choices drawn: the box opened.
+    let offered = |a: &mut MailApp, uid: &str| {
+        a.ui.dialog = Dialog::open_event(&a.session, uid, start(a, uid));
+        for _ in 0..5 {
+            frame(&ctx, a, vec![]);
+        }
+        // The form's box, not the Calendar module's button of the same name.
+        let size = crate::tests::windows::layout::SIZE.with(std::cell::Cell::get);
+        let boxed = named(&ctx, a, size).into_iter().find(|n| n.label.as_deref() == Some("Calendar") && n.role == egui::accesskit::Role::ComboBox);
+        let Some(at) = boxed.and_then(|n| n.centre()) else {
+            a.ui.dialog = None;
+            return Vec::new();
+        };
+        click(&ctx, a, at);
+        for _ in 0..2 {
+            frame(&ctx, a, vec![]);
+        }
+        let texts = drawn_strings(&ctx, a, egui::vec2(1280.0, 1400.0));
+        // Closed again, as the next form's box shares its id.
+        click(&ctx, a, at);
+        frame(&ctx, a, vec![]);
+        a.ui.dialog = None;
+        ["Work", "Home", "Calendar"].into_iter().filter(|n| texts.iter().any(|t| t.starts_with(&format!("{n} · ")))).collect::<Vec<_>>()
+    };
+    assert_eq!(offered(&mut a, &gym), ["Work", "Home", "Calendar"]);
+    assert_eq!(offered(&mut a, &plan), ["Work", "Home"], "a meeting on the server stays there");
+
+    // Saved unchanged: not moved; with Home picked: moved there.
+    let Some(Dialog::Event(mut f)) = Dialog::open_event(&a.session, &gym, start(&a, &gym)) else { panic!("no form") };
+    assert!(f.params().get("calendar").is_none(), "{}", f.params());
+    f.calendar = f.calendars.iter().position(|c| c.1 == HOME).unwrap();
+    let params = f.params();
+    assert_eq!(params["calendar"], HOME);
+    a.act(crate::Action::Submit("event.update", params));
+    assert_eq!(a.session.find_event(&gym).unwrap().1.calendar, HOME);
+
+    // Exchange's calendars (no CalDAV home): no box.
+    a.session.pim.get_mut("sample").unwrap().caldav_home = Some(String::new());
+    assert!(offered(&mut a, &gym).is_empty());
+}
+
+/// Issue #324: a card from another client, opened in the contact form and saved with nothing
+/// changed, goes back line for line; its name's parts, nickname, department, profession, web
+/// pages, IM address and anniversary are in the form, and the full name follows the parts typed
+/// while it's what they made.
+#[test]
+fn a_full_card_goes_through_the_contact_form_unchanged() {
+    use mailcraft_engine::model::pim::StoredCard;
+    use mailcraft_engine::model::vcard;
+    let (mut a, _) = app("contact-full");
+    let text = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zoe-full\r\nN:Park-Lee;Zoë;Marie;Dr.;PhD\r\nFN:Dr. Zoë Marie Park-Lee PhD\r\n\
+NICKNAME:Zo\r\nORG:Studio Lantern;Story\r\nTITLE:Director\r\nROLE:Producer\r\nEMAIL;type=INTERNET;type=WORK;type=pref:zoe@studio.example\r\n\
+TEL;type=CELL;type=VOICE;type=pref:+49 151 234\r\nitem1.TEL:+1 555 0199\r\nitem1.X-ABLabel:Studio fax\r\n\
+item2.ADR;type=WORK;type=pref:;;1 Main St;Springfield;IL;62701;USA\r\nADR;type=HOME:PO Box 12;Flat 2;Rue Haute 9;Gent;;9000;Belgium\r\n\
+item3.URL;type=pref:https://studio.example\r\nURL;type=HOME:https://zoe.example\r\nIMPP;X-SERVICE-TYPE=Jabber;type=HOME:xmpp:zoe@chat.example\r\n\
+BDAY;value=date:1985-04-12\r\nX-ANNIVERSARY:2010-06-05\r\nCATEGORIES:Clients,Film\r\nNOTE:Prefers mornings.\r\nX-CUSTOM:kept\r\nEND:VCARD\r\n";
+    let card = vcard::parse(text).remove(0);
+    a.session.pim.get_mut("sample").unwrap().cards.push(StoredCard { book: "local".into(), card: card.clone(), ..Default::default() });
+    let f = crate::pim_dialogs::ContactForm::edit(&card);
+    assert_eq!([&f.prefix, &f.given, &f.middle, &f.family, &f.suffix, &f.nickname], ["Dr.", "Zoë", "Marie", "Park-Lee", "PhD", "Zo"]);
+    assert_eq!([&f.department, &f.profession, &f.anniversary, &f.ims[0]], ["Story", "Producer", "2010-06-05", "xmpp:zoe@chat.example"]);
+    assert_eq!(
+        f.pages.iter().map(|p| (p.value.as_str(), p.kind.as_str())).collect::<Vec<_>>(),
+        [("https://studio.example", ""), ("https://zoe.example", "home")]
+    );
+    a.act(crate::Action::Submit("contact.update", f.params()));
+    let saved = a.session.find_person("zoe-full").unwrap().card.clone();
+    let lines = |t: &str| {
+        let mut l: Vec<String> = t.split("\r\n").filter(|l| !l.is_empty() && !l.starts_with("PRODID")).map(str::to_string).collect();
+        l.sort();
+        l
+    };
+    assert_eq!(lines(&vcard::write(&saved)), lines(text));
+    // A new contact's full name is made of the parts typed, until it's typed itself.
+    let ctx = egui::Context::default();
+    a.ui.dialog = Some(Dialog::new_contact());
+    frame(&ctx, &mut a, vec![]);
+    if let Some(Dialog::Contact(f)) = a.ui.dialog.as_mut() {
+        (f.given, f.family) = ("Ann".into(), "Lee".into());
+    }
+    frame(&ctx, &mut a, vec![]);
+    assert!(matches!(a.ui.dialog.as_ref(), Some(Dialog::Contact(f)) if f.name == "Ann Lee"));
+    // And the other way, as Outlook fills the parts from Full Name: while they're what the name
+    // made, a name typed gives them; once they're more, it doesn't.
+    let mut f = crate::pim_dialogs::ContactForm { name: "Lee, Ann".into(), ..Default::default() };
+    f.name_typed("");
+    assert_eq!((f.given.as_str(), f.family.as_str()), ("Ann", "Lee"));
+    f.name = "Ann May Lee".into();
+    f.name_typed("Lee, Ann");
+    assert_eq!((f.given.as_str(), f.family.as_str()), ("Ann May", "Lee"));
+    let mut f = crate::pim_dialogs::ContactForm { name: "Ann Lee".into(), given: "Ann".into(), family: "Lee".into(), ..Default::default() };
+    f.name = "Anna Lee-Park".into();
+    f.name_typed("Ann Lee");
+    assert_eq!((f.given.as_str(), f.family.as_str()), ("Anna", "Lee-Park"));
+    f.suffix = "PhD".into();
+    f.name = "Anna Park".into();
+    f.name_typed("Anna Lee-Park");
+    assert_eq!(f.family, "Lee-Park", "a suffix given: the parts are the person's own");
 }

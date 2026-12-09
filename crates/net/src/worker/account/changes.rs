@@ -4,11 +4,17 @@ use super::*;
 
 mod drafts;
 mod filing;
+mod subject;
 
 pub(crate) use drafts::{DraftOrder, KeptDrafts, Order, Stopped, keep_draft};
 #[cfg(test)]
 pub(crate) use drafts::{KEPT_DRAFTS, PENDING_DRAFTS, PendingDraft, kept_raws, sweep_kept};
 pub(crate) use filing::{Filed, Filing, LOOK_ASIDE_EVERY, SetAside};
+pub(crate) use subject::imap_set_subject;
+
+/// The most messages replaced by a copy an account's worker keeps, to make a change named as one
+/// was on its copy.
+const REPLACED_KEPT: usize = 256;
 
 impl Worker {
     pub(crate) fn handle(&mut self, job: Job) {
@@ -82,6 +88,7 @@ impl Worker {
                     let noted = crate::pop::deleted_for_good(&self.store, &self.acc.id, &gone);
                     let applied = match &op {
                         Op::Move { keys, to } => crate::pop::move_locally(&self.store, &self.acc.id, keys, to),
+                        Op::SetSubject { .. } => crate::pop::subject_locally(&self.store, &self.acc.id, &op),
                         _ => self.store.apply_op(&self.acc.id, &op).map_err(NetError::from),
                     };
                     (noted, applied)
@@ -124,8 +131,15 @@ impl Worker {
             Job::FlushOutbox { .. } => self.flush_outbox(),
             // The pool raises the account's flag itself, whatever its thread is doing.
             Job::CancelTransfers { .. } => {}
-            Job::SyncDav { .. } => self.sync_dav(),
+            Job::SyncDav { .. } => self.sync_dav(None),
+            Job::ReadShared { people, .. } => self.read_shared(people),
             Job::SearchDirectory { query, .. } => self.search_directory(query),
+            Job::FetchPhoto { email, .. } => self.fetch_photo(email),
+            Job::ExpandGroups { addresses, .. } => self.expand_groups(addresses),
+            Job::GetServerRules { .. } => self.server_rules(None, &[]),
+            Job::SetServerRules { ops, drop_outlook_list, keywords, .. } => self.server_rules(Some((ops, drop_outlook_list)), &keywords),
+            Job::FreeBusy { people, from, to, .. } => self.free_busy(people, from, to),
+            Job::FindRooms { .. } => self.find_rooms(),
             // Only a JMAP server keeps the addresses its mail is sent from where a mail
             // program can ask for them.
             Job::FindIdentities { .. } => {
@@ -161,6 +175,8 @@ impl Worker {
             Job::FetchUrl { .. }
             | Job::FetchCalendar { .. }
             | Job::Discover { .. }
+            | Job::FindProviderServers { .. }
+            | Job::CheckAccount { .. }
             | Job::SignIn { .. }
             | Job::AllowDirectory { .. }
             | Job::ImportPst { .. }
@@ -172,6 +188,7 @@ impl Worker {
             | Job::Index { .. }
             | Job::StopIndex { .. }
             | Job::ExportPst { .. }
+            | Job::ArchivePst { .. }
             | Job::DataFileHealth { .. }
             | Job::CompactDataFile { .. }
             | Job::CancelCompact { .. }
@@ -192,6 +209,7 @@ impl Worker {
             Job::Start { .. }
             | Job::SmtpPassword { .. }
             | Job::DavPassword { .. }
+            | Job::Remember { .. }
             | Job::Remove { .. }
             | Job::WorkOffline { .. }
             | Job::SetSync { .. } => {}
@@ -243,25 +261,35 @@ impl Worker {
         if let Some(r) = self.conn.as_ref().and_then(|c| c.vacation(set)) {
             return r;
         }
-        // IMAP: a Sieve script, through ManageSieve on the IMAP host.
-        let secret = self.secret()?;
-        let user = self.acc.login_name().to_string();
-        let mut s =
-            crate::sieve::Client::connect_trusting(&self.acc.imap, self.sieve_port, crate::stream::Trusted::of(&self.acc)).map_err(|e| match e {
-                NetError::Io(_) => NetError::No("this server doesn't offer automatic replies (no ManageSieve)".into()),
-                e => e,
-            })?;
-        if self.acc.oauth.is_some() {
-            s.login_xoauth2(&user, &secret)?;
-        } else {
-            s.login(&user, &secret)?;
-        }
+        // IMAP: a Sieve script, through ManageSieve on the IMAP host; the rules' changes wait.
+        let lock = self.sieve_lock.clone();
+        let _turn = lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut s = self.sieve().map_err(|e| match e {
+            NetError::Io(_) => NetError::No("this server doesn't offer automatic replies (no ManageSieve)".into()),
+            e => e,
+        })?;
         if let Some(v) = set {
             s.set_vacation(v)?;
         }
         let v = s.vacation();
         s.logout();
         v
+    }
+
+    /// Signed in to the account's ManageSieve server, on the IMAP host: its automatic replies'
+    /// and rules' script (issue #243). A server that offers none fails to connect (`Io`).
+    pub(crate) fn sieve(&mut self) -> Result<crate::sieve::Client<crate::stream::Stream>> {
+        let secret = self.secret()?;
+        let user = self.acc.login_name().to_string();
+        let mut s = crate::sieve::Client::connect_trusting(&self.acc.imap, self.sieve_port, crate::stream::Trusted::of(&self.acc))?;
+        if self.acc.oauth.is_some() {
+            s.login_xoauth2(&user, &secret)?;
+        } else {
+            s.login(&user, &secret)?;
+        }
+        // Its automatic replies answer mail to any of its addresses (issue #330).
+        s.addresses = std::iter::once(&self.acc.email).chain(self.acc.identities.iter().map(|i| &i.email)).cloned().collect();
+        Ok(s)
     }
 
     pub(crate) fn report_vacation(&self, r: Result<mailcraft_model::job::Vacation>, failed: Option<String>) {
@@ -285,7 +313,7 @@ impl Worker {
         });
         for op in waiting {
             let touches = match &op {
-                Op::EmptyFolder { path: p } => p == path,
+                o if o.whole_folder().is_some() => o.whole_folder() == Some(path),
                 o if o.is_folder_op() => false,
                 o => o.keys().iter().any(|k| k.folder == path),
             };
@@ -313,14 +341,51 @@ impl Worker {
         let mut waiting = self.store.waiting_ops(&self.acc.id).unwrap_or_default();
         // Cap the loop in case removal keeps failing.
         for _ in 0..100_000 {
-            let Some(op) = waiting.first().cloned() else { break };
-            let r = match self.conn.as_mut() {
-                Some(c) => c.apply_remote(&self.jstate, &op, trash.as_deref()),
-                None => Err(NetError::Closed("not connected".into())),
+            let Some(mut op) = waiting.first().cloned() else { break };
+            // Named as it was before the server replaced it: made on the copy.
+            for (from, to) in &self.replaced {
+                op.rekey(from, to);
+            }
+            // A draft leaving Drafts: its earlier copies still there go once it's made.
+            let left = self.copies_left(&op);
+            // A message given a new key on the server by the change (its subject changed).
+            let mut replaced: Option<(MessageKey, MessageKey)> = None;
+            let r = match (self.conn.as_mut(), &op) {
+                (Some(c), Op::SetSubject { key, subject, .. }) => {
+                    c.set_subject(&mut self.jstate, &self.store, key, subject, trash.as_deref()).map(|to| {
+                        replaced = to.filter(|to| to != key).map(|to| (key.clone(), to));
+                    })
+                }
+                (Some(c), _) => c.apply_remote(&self.jstate, &op, trash.as_deref()),
+                (None, _) => Err(NetError::Closed("not connected".into())),
             };
             match r {
+                Ok(()) if replaced.is_some() => {
+                    retried = false;
+                    let Some((from, to)) = replaced else { continue };
+                    // The changes after it that name the message name it as it is now.
+                    if let Err(e) = self.store.op_made_rekeyed(&self.acc.id, &mut waiting, &from, &to) {
+                        self.notice(e.to_string());
+                        break;
+                    }
+                    if matches!(self.conn, Some(Conn::Jmap(_)))
+                        && let Some(Err(e)) = self.store.while_kept(&self.acc.id, self.removals, || self.jstate.save(&self.store, &self.acc.id))
+                    {
+                        log::warn!("{}: the messages' numbers couldn't be kept: {e}", self.acc.id);
+                    }
+                    // Kept for a change still to come that names it as it was (bounded: the latest).
+                    if self.replaced.len() >= REPLACED_KEPT {
+                        self.replaced.remove(0);
+                    }
+                    self.replaced.push((from.clone(), to.clone()));
+                    // Said before its folder is read again, so what pointed at it follows it.
+                    let folder = to.folder.clone();
+                    self.sink.emit(Event::Replaced { from, to });
+                    destinations.push(folder);
+                }
                 Ok(()) => {
                     retried = false;
+                    self.remove_left(&left);
                     match &op {
                         Op::Move { to, .. } => destinations.push(to.clone()),
                         Op::RenameFolder { to, .. } => {
@@ -328,8 +393,10 @@ impl Worker {
                             destinations.push(to.clone());
                         }
                         Op::CreateFolder { .. } | Op::DeleteFolder { .. } => relist = true,
-                        Op::EmptyFolder { path } => destinations.push(path.clone()),
-                        Op::SetFlag { .. } | Op::SetKeyword { .. } | Op::Expunge { .. } => {}
+                        Op::EmptyFolder { path } | Op::MarkFolderRead { path } => destinations.push(path.clone()),
+                        // Changed in place (Exchange), or gone from the server meanwhile.
+                        Op::SetSubject { key, .. } => destinations.push(key.folder.clone()),
+                        Op::SetFlag { .. } | Op::SetFollowUp { .. } | Op::SetReminder { .. } | Op::SetKeyword { .. } | Op::Expunge { .. } => {}
                     }
                     if let Err(e) = self.store.op_made(&self.acc.id, &mut waiting) {
                         self.notice(e.to_string());
@@ -357,8 +424,9 @@ impl Worker {
                 Err(e) => {
                     retried = false;
                     // The server refused: drop the change and resync so the cache matches the
-                    // server again (forcing a full flag check).
-                    if let Err(e) = self.store.op_made(&self.acc.id, &mut waiting) {
+                    // server again (forcing a full flag check). A subject changed again after it
+                    // is changed from the one the server has (issue #392).
+                    if let Err(e) = self.store.op_made_then(&self.acc.id, &mut waiting, |later| later.after_refused(&op)) {
                         self.notice(e.to_string());
                         break;
                     }
@@ -378,6 +446,16 @@ impl Worker {
                         }
                     }
                     relist |= op.is_folder_op();
+                    // The subject it had back in the list kept here (its source wasn't changed),
+                    // unless it's changed again after: that one is shown until it's made.
+                    if let Op::SetSubject { key, subject, was } = &op
+                        && !waiting.iter().any(|o| matches!(o, Op::SetSubject { key: k, .. } if k == key))
+                    {
+                        let back = Op::SetSubject { key: key.clone(), subject: was.clone(), was: subject.clone() };
+                        if let Some(Err(e)) = self.store.while_kept(&self.acc.id, self.removals, || self.store.apply_op(&self.acc.id, &back)) {
+                            log::warn!("{}: the subject it had isn't back in the list: {e}", self.acc.id);
+                        }
+                    }
                     self.sink.emit(Event::OpFailed { account: self.id(), op, error: e.to_string() });
                     destinations.extend(folders);
                 }
@@ -400,5 +478,5 @@ impl Worker {
 
 /// Whether a change names a folder by its path (one a listing may not know yet).
 fn op_names_folder(op: &Op) -> bool {
-    op.is_folder_op() || matches!(op, Op::Move { .. } | Op::EmptyFolder { .. })
+    op.is_folder_op() || matches!(op, Op::Move { .. } | Op::EmptyFolder { .. } | Op::MarkFolderRead { .. })
 }

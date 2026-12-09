@@ -22,6 +22,8 @@ mod idb;
 mod index_queue;
 mod lists_kept;
 mod query;
+#[cfg(any(target_arch = "wasm32", test))]
+mod queue;
 mod sealing;
 #[cfg(target_arch = "wasm32")]
 mod vault;

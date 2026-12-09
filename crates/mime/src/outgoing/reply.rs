@@ -1,11 +1,12 @@
 //! A reply or forward of a received message: its subject, recipients and threading, and the
-//! original quoted under the text the way Outlook lays it out.
+//! original quoted under the text the way Outlook lays it out, its labels and date in the language
+//! the reply is written in.
 
 use mailcraft_model::EmailAddress;
 use mailcraft_model::dates::{Clock, full_time};
 use serde::{Deserialize, Serialize};
 
-use crate::{Draft, Parsed, layout, markup, rich};
+use crate::{Draft, Parsed, layout, rich};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -21,17 +22,58 @@ fn prefixed(prefix: &str, subject: &str) -> String {
     if already { subject.trim().to_string() } else { format!("{prefix} {base}") }
 }
 
+/// The words over the original in a reply or forward, in the language it's written in (Outlook
+/// writes them in the user's: `Von:`, `Gesendet:`… in German). The window gives them; English
+/// here, for the CLI and tests. What reads a quote back knows every language's
+/// ([`mailcraft_model::messages::quoted`]).
+#[derive(Clone, Debug)]
+pub struct QuoteWords {
+    pub from: String,
+    pub sent: String,
+    pub to: String,
+    pub cc: String,
+    pub subject: String,
+    /// The Sent line's date as the language writes it, from MailCraft's own ([`full_time`]:
+    /// `Wed 2026-10-14 12:00`).
+    pub date: fn(&str) -> String,
+}
+
+fn same(s: &str) -> String {
+    s.to_string()
+}
+
+impl Default for QuoteWords {
+    fn default() -> Self {
+        let s = |x: &str| x.to_string();
+        QuoteWords { from: s("From:"), sent: s("Sent:"), to: s("To:"), cc: s("Cc:"), subject: s("Subject:"), date: same }
+    }
+}
+
+/// A label as written: on one line (a translation with a line break in it would split the
+/// header), English's where nothing is left of it.
+fn label<'a>(given: &'a str, english: &'a str) -> &'a str {
+    let one = given.lines().next().unwrap_or("").trim();
+    if one.is_empty() { english } else { one }
+}
+
+/// A letter of a script written from the right (Hebrew, Arabic and their neighbours).
+fn right_to_left(c: char) -> bool {
+    matches!(u32::from(c), 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
+}
+
 /// The original under a reply or forward, the way Outlook lays it out: a rule, then who sent it
-/// to whom and when (labels in bold), then (`body`) the original with its own formatting.
-fn quoted_original(p: &Parsed, clock: &Clock, body: bool) -> (String, rich::Styles) {
-    let mut lines: Vec<(&str, String)> = vec![(markup::FROM_LABEL, p.from.to_string()), (markup::SENT_LABEL, full_time(p.date, clock))];
+/// to whom and when (labels in bold, in `words`' language), then (`body`) the original with its
+/// own formatting.
+fn quoted_original(p: &Parsed, clock: &Clock, words: &QuoteWords, body: bool) -> (String, rich::Styles) {
+    let sent = (words.date)(&full_time(p.date, clock));
+    let mut lines: Vec<(&str, String)> = vec![(label(&words.from, "From:"), p.from.to_string()), (label(&words.sent, "Sent:"), sent)];
     if !p.to.is_empty() {
-        lines.push(("To:", mailcraft_model::addr::format_list(&p.to)));
+        lines.push((label(&words.to, "To:"), mailcraft_model::addr::format_list(&p.to)));
     }
     if !p.cc.is_empty() {
-        lines.push(("Cc:", mailcraft_model::addr::format_list(&p.cc)));
+        lines.push((label(&words.cc, "Cc:"), mailcraft_model::addr::format_list(&p.cc)));
     }
-    lines.push(("Subject:", p.subject.clone()));
+    lines.push((label(&words.subject, "Subject:"), p.subject.clone()));
     // The rule: an empty paragraph drawn as a line.
     let mut text = String::new();
     let mut styles = rich::Styles::plain("");
@@ -40,7 +82,11 @@ fn quoted_original(p: &Parsed, clock: &Clock, body: bool) -> (String, rich::Styl
     }
     let bold = rich::Style { bold: true, ..Default::default() };
     for (label, value) in lines {
-        let line = format!("\n{label} {value}");
+        // A line with its label in Hebrew or Arabic reads from the right: a left-to-right mark
+        // after its value keeps an address's closing `>` (a subject's `)`) at the value's end,
+        // where it was turned round and put at the line's far left (`<Zoe <zoe@x.example`).
+        let end = if label.chars().any(right_to_left) && !value.is_empty() { "\u{200e}" } else { "" };
+        let line = format!("\n{label} {value}{end}");
         let mut st = rich::Styles::plain(&line);
         st.restyle(&line, 1..1 + label.chars().count(), |_| bold.clone());
         rich::append(&mut text, &mut styles, &line, &st);
@@ -67,33 +113,41 @@ pub fn quoted_body(p: &Parsed) -> (String, rich::Styles) {
 }
 
 /// A reply or forward of `p`, as plain text. `me` are the user's own addresses, left out of
-/// Reply All.
-pub fn reply(p: &Parsed, mode: ReplyMode, me: &[String], clock: &Clock, signature: &str) -> Draft {
-    let (mut d, styles) = reply_doc(p, mode, me, clock, signature);
+/// Reply All; `words` are the labels over the original.
+pub fn reply(p: &Parsed, mode: ReplyMode, me: &[String], clock: &Clock, words: &QuoteWords, signature: &str) -> Draft {
+    let (mut d, styles) = reply_doc(p, mode, me, clock, words, signature);
     d.body = rich::to_text(&d.body, &styles);
     d
 }
 
 /// A reply or forward of `p` to edit: the draft (its body the editable text) and the text's
-/// styles.
-pub fn reply_doc(p: &Parsed, mode: ReplyMode, me: &[String], clock: &Clock, signature: &str) -> (Draft, rich::Styles) {
-    reply_doc_with(p, mode, me, clock, signature, true)
+/// styles. `signature` goes above the original as it's given, its `-- ` line and all.
+pub fn reply_doc(p: &Parsed, mode: ReplyMode, me: &[String], clock: &Clock, words: &QuoteWords, signature: &str) -> (Draft, rich::Styles) {
+    reply_doc_with(p, mode, me, clock, words, signature, true)
 }
 
 /// [`reply_doc`] without the original's body: who sent it to whom and when end the text, the
 /// original going after it as it came (its own HTML, shown as the reading pane shows it).
-pub fn reply_head_doc(p: &Parsed, mode: ReplyMode, me: &[String], clock: &Clock, signature: &str) -> (Draft, rich::Styles) {
-    reply_doc_with(p, mode, me, clock, signature, false)
+pub fn reply_head_doc(p: &Parsed, mode: ReplyMode, me: &[String], clock: &Clock, words: &QuoteWords, signature: &str) -> (Draft, rich::Styles) {
+    reply_doc_with(p, mode, me, clock, words, signature, false)
 }
 
-fn reply_doc_with(p: &Parsed, mode: ReplyMode, me: &[String], clock: &Clock, signature: &str, with_body: bool) -> (Draft, rich::Styles) {
+fn reply_doc_with(
+    p: &Parsed,
+    mode: ReplyMode,
+    me: &[String],
+    clock: &Clock,
+    words: &QuoteWords,
+    signature: &str,
+    with_body: bool,
+) -> (Draft, rich::Styles) {
     let mine = |a: &EmailAddress| me.iter().any(|m| m.eq_ignore_ascii_case(a.email.trim()));
-    let sig = if signature.trim().is_empty() { String::new() } else { format!("\n\n-- \n{}", signature.trim_end()) };
+    let sig = if signature.trim().is_empty() { String::new() } else { format!("\n\n{}", signature.trim_end()) };
     // The cursor's line, the signature, a blank line, then the original under its rule.
     let mut body = sig;
     let mut styles = rich::Styles::plain(&body);
     rich::append(&mut body, &mut styles, "\n\n", &rich::Styles::plain("\n\n"));
-    let (orig, ost) = quoted_original(p, clock, with_body);
+    let (orig, ost) = quoted_original(p, clock, words, with_body);
     rich::append(&mut body, &mut styles, &orig, &ost);
     let mut d = Draft::default();
     match mode {

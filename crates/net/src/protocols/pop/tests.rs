@@ -11,6 +11,26 @@ fn mail(subject: &str, extra: &str) -> Vec<u8> {
         .into_bytes()
 }
 
+/// A subject changed here whose source can't be written (issue #392): the list keeps the one it
+/// had too, so the change is all or nothing.
+#[test]
+fn a_subject_whose_source_cant_be_written_stays_as_it_was() {
+    let store = Store::failing();
+    let key = MessageKey { account: "p1".into(), folder: "INBOX".into(), validity: 1, uid: 1 };
+    let raw = mail("Invoice", "");
+    let m = mime::summary_from_full(&raw, key.clone(), mailcraft_model::Flags::default(), 0, 0);
+    store
+        .save_folder("p1", "INBOX", &mailcraft_store::FolderState { validity: 1, uid_next: 2, messages: vec![m.into()], ..Default::default() })
+        .unwrap();
+    store.write_body(&key, &raw).unwrap();
+    store.fail(None, Some(".eml"));
+    let op = Op::SetSubject { key: key.clone(), subject: "Paid".into(), was: "Invoice".into() };
+    assert!(subject_locally(&store, "p1", &op).is_err());
+    store.fail(None, None);
+    assert_eq!(store.load_folder("p1", "INBOX").unwrap().find(1).map(|m| m.subject.clone()).as_deref(), Some("Invoice"));
+    assert_eq!(store.read_body(&key), Some(raw));
+}
+
 /// Found in review: a mailbox another session holds, or a server that asks to wait, was
 /// taken for a refused password, which was then asked for and the account checked no more.
 #[test]
@@ -203,6 +223,17 @@ fn a_pop_account_works_through_the_pool() {
     };
     assert_eq!(here("Deleted Items", 1).messages.len(), 1);
     assert_eq!(server.drop.lock().unwrap().len(), 2, "the server keeps its copies");
+    // A subject changed (issue #392): here, in the list and the source, under the same key.
+    // The one left once the move has taken the other out.
+    eventually("one left in the Inbox", || store.load_folder("p1", "INBOX").is_ok_and(|f| f.messages.len() == 1));
+    let other = store.load_folder("p1", "INBOX").unwrap().messages[0].clone();
+    let op = Op::SetSubject { key: other.key.clone(), subject: "[Done] it".into(), was: other.subject.clone() };
+    pool.submit(Job::Apply { account: "p1".into(), op });
+    eventually("the subject changed here", || {
+        store.read_body(&other.key).is_some_and(|raw| mailcraft_mime::parse(&raw).is_some_and(|p| p.subject == "[Done] it"))
+    });
+    assert_eq!(store.load_folder("p1", "INBOX").unwrap().find(other.key.uid).map(|m| m.subject.clone()).as_deref(), Some("[Done] it"));
+    eventually("nothing waits for the server", || store.load_ops("p1").is_ok_and(|ops| ops.is_empty()));
     // A draft and a sent copy are filed here.
     pool.submit(Job::SaveDraft { account: "p1".into(), raw: mail("Draft", ""), folder: "Drafts".into(), replaces: None });
     assert!(here("Drafts", 1).messages.iter().any(|m| m.flags.draft));

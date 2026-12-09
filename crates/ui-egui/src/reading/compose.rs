@@ -10,7 +10,10 @@ use super::*;
 mod addresses;
 mod alert;
 mod chips;
+pub(crate) mod dragged;
 mod options;
+pub(crate) mod recipients;
+mod tables;
 #[cfg(test)]
 mod tests;
 
@@ -18,18 +21,58 @@ pub(crate) use addresses::Suggested;
 pub use alert::ComposeAlert;
 #[cfg(test)]
 pub(crate) use options::parse_local;
+pub(crate) use tables::TableCards;
 
 /// Height of an attachment chip.
 pub(super) const CHIP_H: f32 = 42.0;
 
-/// Width of the labels and label buttons left of the message's fields.
+/// Width of the labels and label buttons left of the message's fields, at least ([`label_w`]).
 const LABEL_W: f32 = 76.0;
 
-/// Width of the Send button beside the address rows, and the gap after it.
-const SEND_W: f32 = 66.0;
+/// The labels left of the message's fields.
+const LABELS: [&str; 6] = ["From", "To", "Cc", "Bcc", "Replies to", "Subject"];
+
+/// Room for From's chevron after its label.
+const CHEVRON_W: f32 = 14.0;
+
+/// Width of the Send button beside the address rows, at least ([`send_w`]), and the gap after it.
+const SEND_W: f32 = 84.0;
 const SEND_GAP: f32 = 10.0;
-/// How far in the rows under Send start (Replies to, Subject, the attachments): past it.
-const PAST_SEND: f32 = SEND_W + SEND_GAP;
+
+/// Room in Send for its icon and the gap after it, and on each side of what it holds.
+const SEND_ICON: f32 = 22.0;
+const SEND_PAD: f32 = 12.0;
+
+/// How wide `text` is in `font`.
+fn text_w(ui: &Ui, text: &str, font: egui::FontId) -> f32 {
+    ui.painter().layout_no_wrap(text.to_string(), font, egui::Color32::PLACEHOLDER).size().x
+}
+
+/// The labels' column: as wide as its longest label in the language shown, as each field starts
+/// after it (in Russian "Скрытая копия" ran into its field, its column as wide as "Копия", issue
+/// #376).
+fn label_w(ui: &Ui) -> f32 {
+    let widest = LABELS
+        .iter()
+        .map(|l| text_w(ui, tl!(l), theme::regular(crate::sizes::BODY)) + if *l == "From" { CHEVRON_W } else { 0.0 })
+        .fold(0.0, f32::max);
+    // Its button's own gap after it, and a few points before the field.
+    (widest.ceil() + 8.0 + 4.0).max(LABEL_W)
+}
+
+/// Send's width: as its word and icon need in the language shown, saying Send or Sending… (its
+/// icon stood out of it in Russian, "Отправить" past its edge, issue #376).
+fn send_w(ui: &Ui) -> f32 {
+    let widest = [tl!("Send"), tl!("Sending…")].into_iter().map(|l| text_w(ui, l, theme::semibold(crate::sizes::BODY))).fold(0.0, f32::max);
+    (widest.ceil() + SEND_ICON + 2.0 * SEND_PAD).max(SEND_W)
+}
+
+/// How far in the rows under Send start (Replies to, Subject, the attachments): past it, as the
+/// rows beside it are (after Send and its gap, each followed by a row's spacing, 8, less the one
+/// a row under it puts after this).
+fn past_send(ui: &Ui) -> f32 {
+    send_w(ui) + SEND_GAP + 8.0
+}
 
 const ROW_H: f32 = 30.0;
 
@@ -47,17 +90,20 @@ pub(crate) fn send_block_text(b: SendBlock) -> String {
 /// Why the message can't be sent, over the form, with a way to add an account when one would
 /// send it.
 fn send_block_bar(ui: &mut Ui, t: &Tokens, b: SendBlock, acts: &mut Vec<Action>) {
-    egui::Frame::new().fill(t.warn.gamma_multiply(0.14)).corner_radius(6).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.horizontal(|ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
-            icons::paint(ui.painter(), r, Icon::Warning, t.warn);
-            ui.add(egui::Label::new(RichText::new(send_block_text(b)).color(t.text)).wrap());
-            if b != SendBlock::NoOutgoingServer && ui.button(tl!("Add an account")).clicked() {
-                acts.push(Action::Dialog(crate::Dialog::add_account()));
-            }
-        });
-    });
+    egui::Frame::new().fill(t.warn.gamma_multiply(0.14)).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::symmetric(10, 6)).show(
+        ui,
+        |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+                icons::paint(ui.painter(), r, Icon::Warning, t.warn);
+                ui.add(egui::Label::new(RichText::new(send_block_text(b)).color(t.text)).wrap());
+                if b != SendBlock::NoOutgoingServer && ui.button(tl!("Add an account")).clicked() {
+                    acts.push(Action::Dialog(crate::Dialog::add_account()));
+                }
+            });
+        },
+    );
 }
 
 /// What the form needs from the session, read before the message is taken out of it.
@@ -81,6 +127,11 @@ struct Form {
     reach: Option<mailcraft_engine::Reach>,
     /// The names of its account's signatures.
     signatures: Vec<String>,
+    /// The person's templates (issue #327).
+    templates: std::sync::Arc<Vec<mailcraft_engine::Template>>,
+    /// The groups among its recipients, as its account's server said, and how many people are in
+    /// each (issue #321): their addresses in lower case.
+    groups: std::collections::HashMap<String, usize>,
 }
 
 /// What the form needs from the session (computed before the form borrows the message).
@@ -105,20 +156,47 @@ fn form(s: &mut Session, st: &mut UiState, in_window: bool) -> Form {
         .and_then(|c| s.account(&c.account))
         .map(|a| a.config.signatures.iter().map(|g| g.name.clone()).collect())
         .unwrap_or_default();
-    Form { in_window, accounts, suggestions, clock, can_delay, has_cert, has_pgp, blocked, blocked_text, reach, signatures }
+    let groups = s.recipient_group_sizes();
+    let templates = s.templates();
+    Form { in_window, accounts, suggestions, clock, can_delay, has_cert, has_pgp, blocked, blocked_text, reach, signatures, templates, groups }
 }
 
-/// The message being written, in a window of its own.
-pub fn compose_window(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
-    compose(s, st, ui, acts, true);
+/// The message being written, in a window of its own. Whether Esc was pressed to close it
+/// ([`escape`]): the window's to do, as its title bar's close.
+pub fn compose_window(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) -> bool {
+    compose(s, st, ui, acts, true)
 }
 
-pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>, in_window: bool) {
+/// Esc closes the message being written, as Outlook's does (issue #377): pressed in its window,
+/// or in the main window while the keyboard is in it. Not while it has something else to do
+/// there, as of the frame before (egui lets go of the keyboard as Esc comes, before anything is
+/// drawn): putting away the people suggested, letting go of chips selected, closing a list or a
+/// menu or a dialog over it. Nor once something has taken it (the people suggested for a
+/// mention). `area`: where the message is drawn; `held`: what's in it takes Esc. Whether it was
+/// pressed to close it.
+fn escape(ui: &Ui, st: &UiState, id: u64, in_window: bool, area: Rect, held: bool) -> bool {
+    let ctx = ui.ctx();
+    let ready_id = egui::Id::unique(("compose-escape", id));
+    let ready = ctx.data(|d| d.get_temp::<bool>(ready_id)).unwrap_or(false);
+    let pressed = ready && st.dialog.is_none() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    // Whether the keyboard is in it (a text box's visible part, which a long text scrolls past).
+    let keys_here =
+        in_window || ctx.memory(|m| m.focused()).and_then(|f| ctx.read_response(f)).is_some_and(|r| area.contains(r.interact_rect.center()));
+    let ready = keys_here && !held && st.dialog.is_none() && !egui::Popup::is_any_open(ctx);
+    ctx.data_mut(|d| d.insert_temp(ready_id, ready));
+    pressed
+}
+
+/// Whether Esc was pressed to close it, in a window of its own ([`escape`]); in the main window
+/// it's closed here, as there's no window to close.
+pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>, in_window: bool) -> bool {
     let t = st.tokens;
+    let area = ui.max_rect();
     if !in_window {
-        st.compose_area = Some((ui.ctx().cumulative_pass_nr(), ui.max_rect()));
+        st.compose_area = Some((ui.ctx().cumulative_pass_nr(), area));
     }
     attach_dropped(ui, &t, acts);
+    dragged::onto_message(ui, &t, acts);
     // Where there are no windows of their own (the browser), the other messages being written
     // are a click away above this one.
     if !in_window && !s.composes.is_empty() && ui.ctx().embed_viewports() {
@@ -127,7 +205,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     let f = form(s, st, in_window);
     // Out of the session while its form is drawn, so the original under a reply can be drawn
     // from the session as the reading pane draws a message; put back after.
-    let Some(mut taken) = s.compose.take() else { return };
+    let Some(mut taken) = s.compose.take() else { return false };
     // The pictures from the web the reader was shown, for the ones this message quotes.
     rich_edit::web_loaded(ui.ctx(), &s.pictures);
     // The editor's state belongs to one message.
@@ -136,8 +214,15 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     }
     let Some(mut ed) = st.editor.take() else {
         s.compose = Some(taken);
-        return;
+        return false;
     };
+    // The people suggested for an @mention being typed (issue #313).
+    rich_edit::refresh_mentions(&mut ed, s);
+    // Messages kept light in the dark theme (#109): what's written is on the light page too, in
+    // its colours, as it will be read (#404).
+    let light_page = t.dark && s.prefs.light_messages;
+    let page_ink = light_page.then(|| theme::Tokens::light().text);
+    ed.page_ink = page_ink;
     let c = &mut taken;
     let mut quote_eds = std::mem::take(&mut st.quote_editors);
     // The block of the quoted original with the cursor, while there is one: the ribbon works on it.
@@ -150,18 +235,23 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     let focus_body = fresh && !focus_to;
     shortcuts(ui, c, &f, s.prefs.ctrl_enter, acts);
     super::quote::select_all(st, ui, c, &mut ed, &mut quote_eds);
+    // Whether the boxes of people take Esc (suggestions shown, chips selected).
+    let mut held = false;
     egui::Frame::new().inner_margin(Margin { left: 16, right: 16, top: 8, bottom: 12 }).show(ui, |ui| {
         // From the right in a right-to-left interface, its rows too (the message's own text goes
         // the way it's written).
         ui.with_layout(crate::bidi::column(), |ui| {
             // The Message ribbon.
-            egui::Frame::new().fill(t.chrome).corner_radius(6).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
+            egui::Frame::new().fill(t.chrome).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let on_quote = quote_cell.and_then(|n| {
-                    super::quote::with_cell(c, &mut quote_eds, n, |c, ed| rich_edit::ribbon(ui, &t, ed, c, &f.signatures, &f.clock, acts))
+                    super::quote::with_cell(c, &mut quote_eds, n, |c, ed| {
+                        ed.page_ink = page_ink;
+                        rich_edit::ribbon(ui, &t, ed, c, (&f.signatures, &f.templates), &f.clock, acts)
+                    })
                 });
                 if on_quote.is_none() {
-                    rich_edit::ribbon(ui, &t, &mut ed, c, &f.signatures, &f.clock, acts);
+                    rich_edit::ribbon(ui, &t, &mut ed, c, (&f.signatures, &f.templates), &f.clock, acts);
                 }
             });
             ui.add_space(4.0);
@@ -172,33 +262,46 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
             }
             if let Some(e) = &c.error {
                 ui.add_space(4.0);
-                egui::Frame::new().fill(t.danger.gamma_multiply(0.12)).corner_radius(6).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
-                    ui.label(RichText::new(tf!("Not sent: {error}", error = e)).color(t.danger));
-                });
+                egui::Frame::new()
+                    .fill(t.danger.gamma_multiply(0.12))
+                    .corner_radius(crate::sizes::SURFACE_RADIUS)
+                    .inner_margin(Margin::symmetric(10, 6))
+                    .show(ui, |ui| {
+                        ui.label(RichText::new(tf!("Not sent: {error}", error = crate::i18n::error(e))).color(t.danger));
+                    });
             }
             ui.add_space(6.0);
             ui.add_enabled_ui(!c.sending, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
-                addresses::address_rows(ui, st, c, &f, focus_to, acts);
+                held = addresses::address_rows(ui, st, c, &f, focus_to, acts);
                 if !c.attachments.is_empty() {
                     chips::attachment_chips(ui, &t, s.prefs.keep_photo_location, c, acts);
                 }
                 ui.add_space(4.0);
-                let sep = ui.available_rect_before_wrap();
-                ui.painter().line_segment([sep.left_top(), sep.right_top()], egui::Stroke::new(1.0, t.border));
+                // On a light page, its edge is the line under the addresses: a rule over it made
+                // two edges.
+                if !light_page {
+                    let sep = ui.available_rect_before_wrap();
+                    ui.painter().line_segment([sep.left_top(), sep.right_top()], egui::Stroke::new(1.0, t.border));
+                }
                 ui.add_space(8.0);
                 paste_picture(ui, c, acts);
                 egui::ScrollArea::vertical().auto_shrink(false).id_salt("compose-body").show(ui, |ui| {
-                    // Replies start above the quoted text.
-                    // A signature written as HTML code is drawn laid out, where its text stands.
-                    super::signature_card::place(st, ui, c, &mut ed);
-                    rich_edit::body(ui, &t, &mut ed, c, focus_body.then_some(0), acts);
-                    super::signature_card::show(s, st, ui, c, &mut ed, acts);
-                    if ui.memory(|m| m.has_focus(rich_edit::body_id(c))) {
-                        st.quote_focus = None;
+                    if light_page {
+                        let light = theme::Tokens::light();
+                        st.tokens = light;
+                        egui::Frame::new().fill(light.surface).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::same(14)).show(
+                            ui,
+                            |ui| {
+                                ui.set_width(ui.available_width());
+                                *ui.visuals_mut() = theme::visuals(&light);
+                                compose_body(s, st, ui, c, &mut ed, &mut quote_eds, focus_body, acts);
+                            },
+                        );
+                        st.tokens = t;
+                    } else {
+                        compose_body(s, st, ui, c, &mut ed, &mut quote_eds, focus_body, acts);
                     }
-                    // The original, as it came, under the text: changed where it stands.
-                    super::quote::show(s, st, ui, c, &mut quote_eds, acts);
                 });
             });
         });
@@ -208,7 +311,48 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     quote_eds.retain(|(id, _), _| *id == taken.id || s.composes.iter().any(|c| c.id == *id));
     st.quote_editors = quote_eds;
     st.signature_cards.retain(|id, _| *id == taken.id || s.composes.iter().any(|c| c.id == *id));
+    st.table_cards.retain(|id, _| *id == taken.id || s.composes.iter().any(|c| c.id == *id));
+    let escaped = escape(ui, st, taken.id, in_window, area, held);
     s.compose = Some(taken);
+    // In the main window, closed as its window would be: asked about first once written in.
+    if escaped && !in_window {
+        acts.push(if s.compose_written() {
+            Action::Dialog(crate::Dialog::SaveChanges)
+        } else {
+            Action::Run("compose.close", json!({"save": false}))
+        });
+    }
+    escaped
+}
+
+/// What's written, under the addresses: the text, its signature and tables, and the original of
+/// a reply under it, in the colours of `st.tokens`.
+#[allow(clippy::too_many_arguments)]
+fn compose_body(
+    s: &Session,
+    st: &mut UiState,
+    ui: &mut Ui,
+    c: &mut mailcraft_engine::Compose,
+    ed: &mut rich_edit::Editor,
+    quote_eds: &mut super::quote::QuoteEditors,
+    focus_body: bool,
+    acts: &mut Vec<Action>,
+) {
+    let t = st.tokens;
+    // Replies start above the quoted text.
+    // A signature written as HTML code is drawn laid out, where its text stands.
+    super::signature_card::place(st, ui, c, ed);
+    // So are the tables pasted in (issue #268).
+    tables::place(st, c, ed);
+    ed.tables = true;
+    rich_edit::body(ui, &t, ed, c, focus_body.then_some(0), acts);
+    super::signature_card::show(s, st, ui, c, ed, acts);
+    tables::show(s, st, ui, c, ed, acts);
+    if ui.memory(|m| m.has_focus(rich_edit::body_id(c))) {
+        st.quote_focus = None;
+    }
+    // The original, as it came, under the text: changed where it stands.
+    super::quote::show(s, st, ui, c, quote_eds, acts);
 }
 
 /// The other messages being written, each a click away.
@@ -242,9 +386,9 @@ fn shortcuts(ui: &mut Ui, c: &mailcraft_engine::Compose, f: &Form, ctrl_enter: m
     }
     let (alt_s, send_key, save_key) = ui.input_mut(|i| {
         (
-            i.consume_key(egui::Modifiers::ALT, egui::Key::S),
-            f.in_window && i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter),
-            f.in_window && i.consume_key(egui::Modifiers::COMMAND, egui::Key::S),
+            consume_exact(i, egui::Modifiers::ALT, egui::Key::S),
+            f.in_window && consume_exact(i, egui::Modifiers::COMMAND, egui::Key::Enter),
+            f.in_window && consume_exact(i, egui::Modifiers::COMMAND, egui::Key::S),
         )
     });
     // Ctrl+Enter asks first, or does nothing, as set (issue #115); Alt+S sends as ever.
@@ -256,6 +400,20 @@ fn shortcuts(ui: &mut Ui, c: &mailcraft_engine::Compose, f: &Form, ctrl_enter: m
     if save_key {
         acts.push(Action::Run("compose.saveDraft", json!({})));
     }
+}
+
+/// Whether `key` was pressed with `modifiers` and no others, taken from the input if so. egui's
+/// `consume_key` takes it with Shift or Alt held besides: Ctrl+Shift+Enter and Ctrl+Alt+Enter sent
+/// the message in a window of its own, and Alt+Shift+S anywhere, where the main window's keys
+/// are exact (as StencilCraft found, a7f3883).
+fn consume_exact(i: &mut egui::InputState, modifiers: egui::Modifiers, key: egui::Key) -> bool {
+    let mut found = false;
+    i.events.retain(|e| {
+        let hit = !found && matches!(e, egui::Event::Key { key: k, pressed: true, modifiers: m, .. } if *k == key && m.matches_exact(modifiers));
+        found |= hit;
+        !hit
+    });
+    found
 }
 
 /// A picture on the clipboard is pasted as a picture. On the desktop egui takes Ctrl+V as a
@@ -282,7 +440,12 @@ fn attach_dropped(ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
     let held_over = ui.ctx().input(|state| !state.raw.hovered_files.is_empty());
     let dropped = ui.ctx().input(|state| state.raw.dropped_files.clone());
     if held_over {
-        ui.painter().rect_stroke(ui.max_rect().shrink(2.0), 6.0, egui::Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
+        ui.painter().rect_stroke(
+            ui.max_rect().shrink(2.0),
+            f32::from(crate::sizes::CONTROL_RADIUS),
+            egui::Stroke::new(2.0, t.accent),
+            egui::StrokeKind::Inside,
+        );
     }
     for f in dropped.iter().take(100).filter(|f| f.path().is_absolute()) {
         acts.push(Action::Run("compose.attach", json!({"path": f.path().to_string_lossy()})));

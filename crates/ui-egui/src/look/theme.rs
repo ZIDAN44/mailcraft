@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke, Visuals};
 
+mod dark_mail;
+
 /// MailCraft's app colour: a deep teal, distinct from the other Craft apps.
 pub const APP_COLOR: Color32 = Color32::from_rgb(0x0E, 0x7C, 0x86);
 
@@ -48,6 +50,13 @@ impl Default for Tokens {
 }
 
 impl Tokens {
+    /// The tokens the window was last drawn with ([`apply`]), for what's drawn without them in
+    /// hand; the light or dark theme's own before that.
+    pub fn of(ui: &egui::Ui) -> Tokens {
+        let kept: Option<Tokens> = ui.data(|d| d.get_temp(tokens_id()));
+        kept.unwrap_or_else(|| if ui.visuals().dark_mode { Tokens::dark() } else { Tokens::light() })
+    }
+
     pub fn light() -> Tokens {
         Tokens {
             dark: false,
@@ -227,8 +236,64 @@ pub fn category_color(i: u8, dark: bool) -> Color32 {
     if dark { c.gamma_multiply(1.15) } else { c }
 }
 
+/// A colour from elsewhere (a calendar's, as its server gives it: issue #337) made to stand out
+/// from the pane it's drawn on: darkened on a light pane, lightened on a dark one, as the accent
+/// is, until it has the 3:1 against the pane that what isn't text needs.
+pub fn standing_out(c: Color32, pane: Color32) -> Color32 {
+    let p = rgb(pane);
+    let towards = if luminance(p) > 0.5 { [0, 0, 0] } else { [255, 255, 255] };
+    let mut a = rgb(c);
+    for _ in 0..40 {
+        if contrast(a, p) >= 3.0 {
+            break;
+        }
+        a = mix(a, towards, 0.06);
+    }
+    color(a)
+}
+
+/// What reads drawn on a colour (the tick in a calendar's box): white, or black on one too light
+/// for white's 3:1.
+pub fn ink_on(c: Color32) -> Color32 {
+    if contrast([255, 255, 255], rgb(c)) >= 3.0 { Color32::WHITE } else { Color32::BLACK }
+}
+
+fn tokens_id() -> egui::Id {
+    egui::Id::unique("theme-tokens")
+}
+
 /// Apply the tokens to egui's style.
 pub fn apply(ctx: &egui::Context, t: &Tokens) {
+    ctx.data_mut(|d| d.insert_temp(tokens_id(), *t));
+    ctx.set_visuals(visuals(t));
+    ctx.global_style_mut(|s| {
+        s.spacing.item_spacing = egui::vec2(8.0, 6.0);
+        s.spacing.button_padding = egui::vec2(8.0, 4.0);
+        // The panes' and menus' controls (a dialog's are taller: [`crate::sizes::CONTROL_H`]).
+        s.spacing.interact_size.y = crate::sizes::PANE_CONTROL_H;
+        s.spacing.menu_margin = egui::Margin::same(6);
+        // Scrolling stops at the first and last line, as in Outlook: no stretching past them. On a
+        // Mac a mouse that scrolls smoothly counts as a trackpad, and what it pulled past the top
+        // or end of a pane stayed there, a third of the pane blank, while the pointer rested (#150).
+        s.spacing.scroll.kinetic.rubber_band = false;
+        // A list or a pane with more to scroll to shows a thin bar at its edge while the pointer is
+        // elsewhere too (egui's showed nothing until the pointer came over it, so nothing said there
+        // was more); it widens under the pointer, as before. Its line has room of its own beside
+        // what scrolls, so it isn't drawn over what's at the edge (a folder's unread count).
+        // Quieter while the pointer is away (always at full strength, it was the darkest line on
+        // screen), still there to say there's more.
+        s.spacing.scroll.dormant_handle_opacity = s.spacing.scroll.active_handle_opacity * 0.4;
+        s.spacing.scroll.floating_allocated_width = BAR_ROOM;
+        s.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(14.0));
+        s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(13.5));
+        s.text_styles.insert(egui::TextStyle::Small, egui::FontId::proportional(12.0));
+        s.text_styles.insert(egui::TextStyle::Heading, egui::FontId::proportional(20.0));
+    });
+}
+
+/// The widgets' look in a theme's colours ([`apply`]'s): also a light page's in the dark theme
+/// (a message written with messages kept light, #404).
+pub(crate) fn visuals(t: &Tokens) -> Visuals {
     let mut v = if t.dark { Visuals::dark() } else { Visuals::light() };
     v.panel_fill = t.surface;
     v.window_fill = t.surface;
@@ -243,10 +308,13 @@ pub fn apply(ctx: &egui::Context, t: &Tokens) {
     v.selection.bg_fill = t.accent.gamma_multiply(if t.dark { 0.55 } else { 0.35 });
     v.selection.stroke = Stroke::new(1.0, t.accent);
     v.hyperlink_color = t.accent;
-    v.override_text_color = Some(t.text);
-    let r = CornerRadius::same(6);
-    v.window_corner_radius = CornerRadius::same(10);
-    v.menu_corner_radius = CornerRadius::same(8);
+    // Text in the theme's colour through each widget state, not forced on all of it: forced, it
+    // took links' colour too, and a link read as plain text ("Subscribe to a calendar…").
+    v.override_text_color = None;
+    // Two corners: a control's, and a surface's (a window, a menu).
+    let r = CornerRadius::same(crate::sizes::CONTROL_RADIUS);
+    v.window_corner_radius = CornerRadius::same(crate::sizes::SURFACE_RADIUS);
+    v.menu_corner_radius = CornerRadius::same(crate::sizes::SURFACE_RADIUS);
     for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
         w.corner_radius = r;
     }
@@ -265,18 +333,25 @@ pub fn apply(ctx: &egui::Context, t: &Tokens) {
     v.widgets.active.bg_fill = t.accent_soft;
     v.widgets.active.fg_stroke = Stroke::new(1.0, t.text);
     v.widgets.open.weak_bg_fill = t.accent_soft;
-    ctx.set_visuals(v);
-    ctx.global_style_mut(|s| {
-        s.spacing.item_spacing = egui::vec2(8.0, 6.0);
-        s.spacing.button_padding = egui::vec2(8.0, 4.0);
-        s.spacing.interact_size.y = 26.0;
-        s.spacing.menu_margin = egui::Margin::same(6);
-        s.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(14.0));
-        s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(13.5));
-        s.text_styles.insert(egui::TextStyle::Small, egui::FontId::proportional(12.0));
-        s.text_styles.insert(egui::TextStyle::Heading, egui::FontId::proportional(20.0));
-    });
+    v.widgets.open.fg_stroke = Stroke::new(1.0, t.text);
+    // Text: each letter drawn at a whole pixel, not at a quarter of one (egui's subpixel binning,
+    // "somewhat blurrier" in its own words): with it, a variable font's Semibold came out as its
+    // Regular, so an unread sender looked like a read one (Segoe UI Variable, compared on screen).
+    // On the light theme the letters a shade fuller (gamma 0.85), as native text is next to
+    // egui's own (Windows' ClearType contrast); the dark theme's own curve already is.
+    v.text_options.subpixel_binning = false;
+    if !t.dark {
+        v.text_options.color_transfer_function = egui::epaint::FontColorTransferFunction::Gamma(TEXT_GAMMA);
+    }
+    v
 }
+
+/// How full the light theme's letters are drawn ([`apply`]): coverage to this power.
+pub(crate) const TEXT_GAMMA: f32 = 0.85;
+
+/// The room a scroll area keeps beside what it scrolls for its bar's thin line, when it has more
+/// to scroll to.
+pub(crate) const BAR_ROOM: f32 = 6.0;
 
 /// Quiet text on the ribbon that's still read as text (WCAG's 4.5:1 on the panes and the ribbon):
 /// the label of a command that can't be used now (no message selected), told apart from one that
@@ -296,7 +371,7 @@ fn luminance(c: [u8; 3]) -> f32 {
     0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2])
 }
 
-fn contrast(a: [u8; 3], b: [u8; 3]) -> f32 {
+pub(crate) fn contrast(a: [u8; 3], b: [u8; 3]) -> f32 {
     let (x, y) = (luminance(a), luminance(b));
     (x.max(y) + 0.05) / (x.min(y) + 0.05)
 }
@@ -305,10 +380,12 @@ fn rgb(c: Color32) -> [u8; 3] {
     [c.r(), c.g(), c.b()]
 }
 
-/// How saturated a colour is (0 grey … 1 pure).
-fn saturation(c: [u8; 3]) -> f32 {
+/// Whether a colour is a grey (white and black among them): its channels close together. A pale
+/// tint's are apart however light it is (issue #227: measured against its lightest channel, pale
+/// pink and green scored as grey as #f4f4f4).
+fn greyish(c: [u8; 3]) -> bool {
     let (hi, lo) = (c.iter().max().copied().unwrap_or(0), c.iter().min().copied().unwrap_or(0));
-    if hi == 0 { 0.0 } else { f32::from(hi - lo) / f32::from(hi) }
+    hi - lo < 12
 }
 
 /// The colours to draw a message's text with: the sender's text colour and highlight when they
@@ -323,63 +400,126 @@ pub fn surface_rgb(t: &Tokens) -> [u8; 3] {
     rgb(t.surface)
 }
 
-/// A box's colour (a highlight, a table cell's background) on `page`, when it's kept: one too
-/// close to the page to see goes (a report's light grey stripes, #f0f0f0 on white, stay), and grey
-/// or white ones go in dark mode (the page is dark).
+/// Whether a box can be told from the page it's on: a pale tint (a newsletter's light yellow
+/// blocks on its light grey, issue #41) reads as a box though its contrast with the page is slight.
+fn told_apart(b: [u8; 3], page: [u8; 3]) -> bool {
+    contrast(b, page) > 1.06 || b.iter().zip(page).any(|(x, y)| x.abs_diff(y) >= 12)
+}
+
+/// The colour of a table's or a cell's background on `page`, when it's drawn: one too close to the
+/// page to see goes (a report's light grey stripes, #f0f0f0 on white, stay). In the dark theme a
+/// pale one is a dark shade of its hue, and a grey or white one a dark grey ([`dark_mail`]).
 pub fn box_color(bg: Option<[u8; 3]>, page: [u8; 3], t: &Tokens) -> Option<[u8; 3]> {
-    // Kept when it can be told from the page: a pale tint (a newsletter's light yellow blocks on
-    // its light grey, issue #41) reads as a box though its contrast with the page is slight.
-    let apart = |b: [u8; 3]| b.iter().zip(page).map(|(x, y)| x.abs_diff(y)).max().unwrap_or(0) >= 12;
-    bg.filter(|b| (contrast(*b, page) > 1.06 || apart(*b)) && !(t.dark && luminance(*b) > 0.35 && saturation(*b) < 0.25))
+    bg.map(|b| if t.dark { dark_mail::shade(b).or_else(|| dark_mail::grey_box(b, t)).unwrap_or(b) } else { b }).filter(|b| told_apart(*b, page))
+}
+
+/// The colour of a highlight behind words, or of a line, on `page`, when it's kept: as
+/// [`box_color`], but grey and white ones go in the dark theme (patches behind each run of words).
+pub fn highlight_color(bg: Option<[u8; 3]>, page: [u8; 3], t: &Tokens) -> Option<[u8; 3]> {
+    box_color(bg.filter(|b| !(t.dark && luminance(*b) > 0.35 && greyish(*b))), page, t)
 }
 
 /// [`mail_colors`] for text on `page` (a coloured table cell's background).
 pub fn mail_colors_on(fg: Option<[u8; 3]>, bg: Option<[u8; 3]>, page: [u8; 3], t: &Tokens, default: Color32) -> (Color32, Option<Color32>) {
-    let bg = box_color(bg, page, t);
+    let bg = highlight_color(bg, page, t);
     let under = bg.unwrap_or(page);
     let fg = match fg {
         Some(c) if contrast(c, under) >= 3.0 => Some(c),
+        // Black, or nearly, on the dark page: the theme's own text, where a lighter grey was dim.
+        Some(c) if t.dark && greyish(c) && luminance(c) < 0.04 && contrast(rgb(t.text), under) >= 4.5 => Some(rgb(t.text)),
         // Too close to what's under it: a lighter or darker version of the same hue, if that reads.
         Some(c) => {
             let towards = if luminance(under) < 0.3 { 255.0 } else { 0.0 };
-            let mix = |v: u8| (f32::from(v) * 0.45 + towards * 0.55) as u8;
-            let m = [mix(c[0]), mix(c[1]), mix(c[2])];
-            (contrast(m, under) >= 3.0).then_some(m)
+            // As much of its hue as reads well (a notice's green words on its green).
+            let mixed = |own: f32| c.map(|v| (f32::from(v) * own + towards * (1.0 - own)) as u8);
+            [(0.45, 4.5), (0.3, 4.5), (0.3, 3.0)]
+                .into_iter()
+                .map(|(own, least)| (mixed(own), least))
+                .find(|(m, least)| contrast(*m, under) >= *least)
+                .map(|(m, _)| m)
         }
         None => None,
     };
     let text = match (fg, bg) {
         (Some(c), _) => Color32::from_rgb(c[0], c[1], c[2]),
-        // A highlight without its own text colour: black or white, whichever reads.
-        (None, Some(b)) => {
-            if contrast([0, 0, 0], b) >= contrast([255, 255, 255], b) {
+        (None, None) if contrast(rgb(default), page) >= 3.0 => default,
+        // A highlight without its own text colour, or a coloured cell the theme's text doesn't
+        // read on (a form's pale bands in the dark theme, #419): black or white, whichever reads.
+        (None, _) => {
+            if contrast([0, 0, 0], under) >= contrast([255, 255, 255], under) {
                 Color32::BLACK
             } else {
                 Color32::WHITE
             }
         }
-        (None, None) => default,
     };
     (text, bg.map(|b| Color32::from_rgb(b[0], b[1], b[2])))
 }
 
 /// Use an installed system UI font when the app found one (never bundled: see AGENTS.md).
-pub fn install_fonts(ctx: &egui::Context, regular: Option<Vec<u8>>, bold: Option<Vec<u8>>) {
-    install_fonts_with(ctx, regular, bold, Vec::new(), None);
+pub fn install_fonts(ctx: &egui::Context, font: &UiFont) {
+    install_fonts_with(ctx, font, Vec::new(), None);
+}
+
+/// The interface's font, from the computer: its Regular, Semibold and Bold faces, or one variable
+/// font drawn at each of those weights. Semibold is the interface's emphasis (an unread sender, a
+/// heading, a selected tab), as Windows' and Apple's guidelines have it; Bold is for what a message
+/// or its writer makes bold. Without a Semibold face, emphasis is drawn in Bold.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UiFont {
+    pub regular: Option<Vec<u8>>,
+    pub semibold: Option<Vec<u8>>,
+    pub bold: Option<Vec<u8>>,
+    /// `regular` is a variable font, drawn for each face at these weights (its `wght` axis):
+    /// Regular, Semibold and Bold. `semibold` is then unused, and `bold` is a static Bold face for
+    /// what draws with the font without its weights (pictures of PDF pages).
+    pub weights: Option<[f32; 3]>,
+    /// The optical size its letters are drawn for (`opsz`), where the font has the axis and its
+    /// default is meant for larger text than the interface's.
+    pub opsz: Option<f32>,
+}
+
+impl UiFont {
+    /// A Regular and a Bold face, as files are (a Semibold drawn as Bold).
+    pub fn faces(regular: Option<Vec<u8>>, bold: Option<Vec<u8>>) -> UiFont {
+        UiFont { regular, bold, ..UiFont::default() }
+    }
+
+    /// The Regular and Bold faces' bytes (pictures drawn with text use them; they don't vary a
+    /// font's weight).
+    pub fn pair(&self) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
+        (self.regular.clone(), self.bold.clone())
+    }
+}
+
+/// A font from the computer for Arabic and Hebrew, for when the interface's font hasn't them
+/// (Windows 11's Segoe UI Variable, the Mac's SF, Noto Sans): its Regular, and its Bold for the
+/// interface's Semibold and Bold. Without the Bold, Arabic and Hebrew in a heading, an unread
+/// row or a reply's labels were drawn Regular among bold Latin letters.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RtlFont {
+    pub regular: Vec<u8>,
+    pub bold: Option<Vec<u8>>,
 }
 
 /// [`install_fonts`] with fallbacks, used after the others: for Chinese, Japanese and Korean
 /// (font files and their index in a collection, first preferred), and for Arabic and Hebrew
 /// when the main font hasn't them.
-pub fn install_fonts_with(ctx: &egui::Context, regular: Option<Vec<u8>>, bold: Option<Vec<u8>>, cjk: Vec<(Vec<u8>, u32)>, rtl: Option<Vec<u8>>) {
-    crate::bidi::set_coverage(regular.as_deref());
-    ctx.set_fonts(font_definitions(regular, bold, cjk, rtl));
+pub fn install_fonts_with(ctx: &egui::Context, font: &UiFont, cjk: Vec<(Vec<u8>, u32)>, rtl: Option<RtlFont>) {
+    crate::bidi::set_coverage(font.regular.as_deref());
+    let fonts = font_definitions(font, cjk, rtl);
+    crate::mail_fonts::follow(&fonts);
+    ctx.set_fonts(fonts);
 }
 
 /// The fonts [`install_fonts_with`] installs.
-fn font_definitions(regular: Option<Vec<u8>>, bold: Option<Vec<u8>>, cjk: Vec<(Vec<u8>, u32)>, rtl: Option<Vec<u8>>) -> FontDefinitions {
+fn font_definitions(font: &UiFont, cjk: Vec<(Vec<u8>, u32)>, rtl: Option<RtlFont>) -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
-    if let Some(bytes) = rtl {
+    let rtl_bold = rtl.as_ref().is_some_and(|r| r.bold.is_some());
+    if let Some(RtlFont { regular: bytes, bold }) = rtl {
+        if let Some(b) = bold {
+            fonts.font_data.insert("rtl-bold".into(), Arc::new(FontData::from_owned(b)));
+        }
         fonts.font_data.insert("rtl".into(), Arc::new(FontData::from_owned(bytes)));
         for family in [FontFamily::Proportional, FontFamily::Monospace] {
             if let Some(f) = fonts.families.get_mut(&family) {
@@ -400,20 +540,48 @@ fn font_definitions(regular: Option<Vec<u8>>, bold: Option<Vec<u8>>, cjk: Vec<(V
         }
     }
     add_craft_fallbacks(&mut fonts);
-    if let Some(bytes) = regular {
-        fonts.font_data.insert("system".into(), Arc::new(FontData::from_owned(bytes)));
+    // A variable font's three faces share its bytes, each at its weight.
+    let regular = font.regular.clone().map(FontData::from_owned);
+    let at = |data: &FontData, weight: f32| {
+        let mut d = data.clone();
+        d.tweak.coords = egui::epaint::text::VariationCoords::new([(b"wght", weight)]);
+        if let Some(size) = font.opsz {
+            d.tweak.coords.push(b"opsz", size);
+        }
+        d
+    };
+    let (regular, semibold, bold) = match (regular, font.weights) {
+        (Some(r), Some([w_regular, w_semibold, w_bold])) => (Some(at(&r, w_regular)), Some(at(&r, w_semibold)), Some(at(&r, w_bold))),
+        (r, _) => (r, font.semibold.clone().map(FontData::from_owned), font.bold.clone().map(FontData::from_owned)),
+    };
+    if let Some(data) = regular {
+        fonts.font_data.insert("system".into(), Arc::new(data));
         if let Some(f) = fonts.families.get_mut(&FontFamily::Proportional) {
             f.insert(0, "system".into());
         }
     }
-    let bold_family = FontFamily::Name("bold".into());
-    let mut bold_list = Vec::new();
-    if let Some(bytes) = bold {
-        fonts.font_data.insert("system-bold".into(), Arc::new(FontData::from_owned(bytes)));
-        bold_list.push("system-bold".to_string());
+    let proportional = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    let has_bold = bold.is_some();
+    if let Some(data) = bold {
+        fonts.font_data.insert("system-bold".into(), Arc::new(data));
     }
-    bold_list.extend(fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default());
-    fonts.families.insert(bold_family, bold_list);
+    if let Some(data) = semibold {
+        fonts.font_data.insert("system-semibold".into(), Arc::new(data));
+    }
+    // Arabic and Hebrew in the emphasis faces from the right-to-left font's Bold, right before
+    // its Regular (Latin letters stay the interface font's).
+    let family = |first: &[&str]| {
+        let mut list: Vec<String> = first.iter().map(|s| s.to_string()).chain(proportional.iter().cloned()).collect();
+        if rtl_bold && let Some(at) = list.iter().position(|n| n == "rtl") {
+            list.insert(at, "rtl-bold".into());
+        }
+        list
+    };
+    let bold_first: &[&str] = if has_bold { &["system-bold"] } else { &[] };
+    let semibold_first: &[&str] = if fonts.font_data.contains_key("system-semibold") { &["system-semibold"] } else { bold_first };
+    let (bold_list, semibold_list) = (family(bold_first), family(semibold_first));
+    fonts.families.insert(FontFamily::Name("bold".into()), bold_list);
+    fonts.families.insert(FontFamily::Name("semibold".into()), semibold_list);
     fonts
 }
 
@@ -438,138 +606,45 @@ pub(crate) fn add_craft_fallbacks(fonts: &mut FontDefinitions) {
     }
 }
 
+/// The fonts the window falls back to for what the system's doesn't have (egui's emoji and
+/// symbols, then the Craft apps' scripts), for a PDF to draw them too (issue #291): what's built
+/// in, in the window's order.
+pub fn print_fallbacks() -> Vec<Arc<dyn AsRef<[u8]> + Send + Sync>> {
+    let defaults = FontDefinitions::default();
+    let mut list: Vec<Arc<dyn AsRef<[u8]> + Send + Sync>> = defaults
+        .families
+        .get(&FontFamily::Proportional)
+        .into_iter()
+        .flatten()
+        .filter_map(|name| defaults.font_data.get(name))
+        .map(|d| d.font.clone())
+        .collect();
+    list.extend(crate::craft_fonts::fallbacks().map(|f| Arc::new(f.bytes) as Arc<dyn AsRef<[u8]> + Send + Sync>));
+    list
+}
+
+/// Bold: what a message or its writer makes bold.
 pub fn bold(size: f32) -> egui::FontId {
     egui::FontId::new(size, FontFamily::Name("bold".into()))
+}
+
+/// The interface's emphasis: an unread message, a heading, a name ([`UiFont`]).
+pub fn semibold(size: f32) -> egui::FontId {
+    egui::FontId::new(size, FontFamily::Name("semibold".into()))
 }
 
 pub fn regular(size: f32) -> egui::FontId {
     egui::FontId::proportional(size)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Chinese, Japanese and Korean fallbacks sit on the main font's line; the others (Arabic and
-    /// Hebrew, symbols) stay centred on it.
-    #[test]
-    fn chinese_japanese_and_korean_sit_on_the_line() {
-        use egui::epaint::text::FallbackAlign::{Baseline, Center};
-        let fonts = font_definitions(None, None, vec![(vec![0], 0), (vec![0], 2)], Some(vec![0]));
-        let align = |name: &str| fonts.font_data.get(name).map(|d| d.tweak.fallback_align);
-        assert_eq!((align("cjk-0"), align("cjk-1")), (Some(Baseline), Some(Baseline)));
-        assert_eq!(align("rtl"), Some(Center));
-        for (i, f) in crate::craft_fonts::fallbacks().enumerate() {
-            let cjk = f.scripts.iter().any(|s| ["Jpan", "Hans", "Hang", "Kore"].contains(s));
-            assert_eq!(align(&format!("craft-{i}")), Some(if cjk { Baseline } else { Center }), "{}", f.family);
-        }
-    }
-
-    /// Issue #41: a pale tint on a pale page is still a box (a newsletter's light yellow blocks
-    /// on light grey, as Outlook shows them); the page's own colour, or one a shade off it, isn't.
-    #[test]
-    fn a_pale_tint_is_a_box() {
-        let t = Tokens::light();
-        let grey = [0xf2, 0xf2, 0xf2];
-        assert_eq!(box_color(Some([0xff, 0xf8, 0xcc]), grey, &t), Some([0xff, 0xf8, 0xcc]));
-        assert_eq!(box_color(Some([0xcc, 0xe8, 0xff]), grey, &t), Some([0xcc, 0xe8, 0xff]));
-        assert_eq!(box_color(Some(grey), grey, &t), None);
-        assert_eq!(box_color(Some([0xf4, 0xf4, 0xf4]), grey, &t), None);
-        assert_eq!(box_color(Some([0xff, 0xff, 0xff]), [0xff, 0xff, 0xff], &t), None);
-    }
-
-    /// Every theme a user can pick (issue #8): light and dark, MailCraft's teal, each named
-    /// accent and colours chosen freely (the hardest: white, black, yellow, pure green, grey),
-    /// with the top bar coloured and plain.
-    fn every_theme() -> Vec<(String, Tokens)> {
-        let mut accents: Vec<(String, Option<[u8; 3]>)> = vec![("teal".into(), None)];
-        accents.extend(mailcraft_engine::ACCENTS.iter().map(|(n, _)| (n.to_string(), mailcraft_engine::accent_rgb(n))));
-        for hex in ["#ffffff", "#000000", "#ffff00", "#00ff00", "#808080", "#ff00ff", "#0000ff", "#7fffd4"] {
-            accents.push((hex.into(), mailcraft_engine::accent_rgb(hex)));
-        }
-        let mut out = Vec::new();
-        for dark in [false, true] {
-            for (name, a) in &accents {
-                for plain in [false, true] {
-                    let which = format!("{} {name}{}", if dark { "dark" } else { "light" }, if plain { " plain bar" } else { "" });
-                    out.push((which, Tokens::themed(dark, *a, plain)));
-                }
-            }
-        }
-        out
-    }
-
-    /// MailCraft's own teal is the theme it always had, and its dark top bar is now deep enough
-    /// for white on it.
-    #[test]
-    fn the_default_accent_is_the_theme_as_it_was() {
-        for dark in [false, true] {
-            let (t, was) = (Tokens::themed(dark, None, false), Tokens::for_dark(dark));
-            assert_eq!(t, was);
-            assert!(contrast(rgb(t.on_bar), rgb(t.bar)) >= 4.5, "{dark}: {}", contrast(rgb(t.on_bar), rgb(t.bar)));
-        }
-    }
-
-    /// Issue #8: the panes, the chrome around them and the lines between them told apart, in both
-    /// themes, and text that reads on every pane (WCAG: 4.5 for text, 3 for the faintest notes).
-    #[test]
-    fn panes_borders_and_text_stand_apart() {
-        for (which, t) in every_theme() {
-            let c = |a: Color32, b: Color32| contrast(rgb(a), rgb(b));
-            assert!(c(t.border, t.surface) >= 1.4, "{which}: border on a pane {}", c(t.border, t.surface));
-            assert!(c(t.border, t.chrome) >= 1.3, "{which}: border on the chrome {}", c(t.border, t.chrome));
-            if t.dark {
-                assert!(c(t.surface, t.chrome) >= 1.15, "dark: a pane against the folder pane {}", c(t.surface, t.chrome));
-            }
-            for under in [t.surface, t.chrome, t.bg] {
-                assert!(c(t.text, under) >= 7.0, "{which}: text {}", c(t.text, under));
-                assert!(c(t.dim, under) >= 4.5, "{which}: dim text {}", c(t.dim, under));
-                assert!(c(t.faint, under) >= 3.0, "{which}: faint text {}", c(t.faint, under));
-            }
-            // Issue #45: the label the ribbon's buttons give a command that can't be used now
-            // reads on the ribbon and the panes, and is still told apart from one that can; the
-            // classic ribbon's group captions read too.
-            let (on, off) = (crate::widgets::command_label(&t, true), crate::widgets::command_label(&t, false));
-            for under in [t.surface, t.chrome] {
-                assert!(c(off, under) >= 4.5, "{which}: a disabled label {}", c(off, under));
-                assert!(c(on, under) >= 2.0 * c(off, under), "{which}: as strong as an enabled one");
-                let caption = crate::widgets::group_caption(&t);
-                assert!(c(caption, under) >= 4.5, "{which}: a group's caption {}", c(caption, under));
-            }
-        }
-    }
-
-    /// The app colour and the status colours where they're drawn (gridcraft's contrast test
-    /// taught this: its dark danger red and a selected heading fell short). Text on the New
-    /// mail button and in links, unread times and selected rows reads (4.5); icons, flags and
-    /// marks stand out (3).
-    #[test]
-    fn accent_and_status_colours_stand_out() {
-        for (which, t) in every_theme() {
-            let c = |a: Color32, b: Color32| contrast(rgb(a), rgb(b));
-            let mut short = Vec::new();
-            let mut need = |what: &str, a: Color32, b: Color32, min: f32| {
-                if c(a, b) < min {
-                    short.push(format!("{what} {:.2} < {min}", c(a, b)));
-                }
-            };
-            need("on_accent on accent", t.on_accent, t.accent, 4.5);
-            need("on_bar on bar", t.on_bar, t.bar, 4.5);
-            for (name, under) in [("surface", t.surface), ("chrome", t.chrome), ("bg", t.bg)] {
-                // Text in the app colour is drawn on the panes, not on the window behind them.
-                if name != "bg" {
-                    need(&format!("accent text on {name}"), t.accent, under, 4.5);
-                }
-                for (s, col) in [("danger", t.danger), ("flag", t.flag), ("ok", t.ok), ("warn", t.warn)] {
-                    need(&format!("{s} on {name}"), col, under, 3.0);
-                }
-            }
-            for (name, under) in [("accent_soft", t.accent_soft), ("hover", t.hover), ("hover_row", t.hover_row)] {
-                need(&format!("text on {name}"), t.text, under, 7.0);
-                need(&format!("dim on {name}"), t.dim, under, 4.5);
-                need(&format!("accent on {name}"), t.accent, under, 3.0);
-            }
-            assert!(short.is_empty(), "{which}: {}", short.join("; "));
-        }
-    }
+/// Solid scroll bars in `ui`, taking room of their own beside what scrolls, which still stops at
+/// its first and last line. egui's own solid style stretches past them again, and on a Mac what it
+/// pulled past the end of a dialog's list stayed there, blank, while the pointer rested (#338, as
+/// the panes did before #150).
+pub fn solid_scroll_bars(ui: &mut egui::Ui) {
+    let kinetic = ui.spacing().scroll.kinetic;
+    ui.spacing_mut().scroll = egui::style::ScrollStyle { kinetic, ..egui::style::ScrollStyle::solid() };
 }
+
+#[cfg(test)]
+mod tests;

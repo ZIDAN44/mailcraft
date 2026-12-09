@@ -269,6 +269,43 @@ impl<H: Http> Client<H> {
             .ok_or_else(|| Error::Protocol("JMAP: the import made no message".into()))
     }
 
+    /// Add a message from its source as another one is (issue #392): in its mailboxes, with its
+    /// keywords and when it came (`receivedAt`, RFC 8621 §4.8). Its id; with a server that keeps
+    /// one message of each (`alreadyExists`), the one it has.
+    pub(super) async fn import_as(&self, raw: &[u8], like: &Value) -> Result<String> {
+        let blob = self.upload(raw).await?;
+        let mut email = Map::new();
+        email.insert("blobId".into(), Value::String(blob));
+        for k in ["mailboxIds", "keywords", "receivedAt"] {
+            if let Some(v) = like.get(k).filter(|v| !v.is_null()) {
+                email.insert(k.into(), v.clone());
+            }
+        }
+        let r = self.mail(vec![("Email/import", json!({"accountId": self.account, "emails": {"m": email}}))]).await?;
+        let first = r.first();
+        if let Some(id) = first.and_then(|v| v.get("notCreated")).and_then(|n| n.get("m")).and_then(|e| e.get("existingId")).and_then(Value::as_str) {
+            return Ok(id.to_string());
+        }
+        set_error(first, "notCreated")?;
+        first
+            .and_then(|v| v.get("created"))
+            .and_then(|c| c.get("m"))
+            .and_then(|m| m.get("id"))
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| Error::Protocol("JMAP: the import made no message".into()))
+    }
+
+    /// These messages' `properties` (`Email/get`); those the server hasn't left out.
+    pub(super) async fn emails(&self, ids: &[String], properties: &[&str]) -> Result<Vec<Value>> {
+        let mut out = Vec::new();
+        for chunk in ids.chunks(self.get_chunk()) {
+            let r = self.mail(vec![("Email/get", json!({"accountId": self.account, "ids": chunk, "properties": properties}))]).await?;
+            out.extend(list(r.first(), "list").iter().cloned());
+        }
+        Ok(out)
+    }
+
     /// Update and destroy messages (`Email/set`).
     pub(super) async fn set_emails(&self, update: Map<String, Value>, destroy: Vec<String>) -> Result<()> {
         if update.is_empty() && destroy.is_empty() {
@@ -374,34 +411,38 @@ impl<H: Http> Client<H> {
         if !self.vacation {
             return Err(Error::No("this server doesn't offer automatic replies".into()));
         }
+        Ok(vacation_of(&self.vacation_response().await?))
+    }
+
+    /// The server's `VacationResponse` singleton, as it has it.
+    async fn vacation_response(&self) -> Result<Value> {
         let r = self.call(&[CORE, VACATION], vec![("VacationResponse/get", json!({"accountId": self.account, "ids": ["singleton"]}))]).await?;
-        let v = list(r.first(), "list").first().cloned().unwrap_or(Value::Null);
-        let day =
-            |k: &str| v.get(k).and_then(Value::as_str).and_then(|d| d.get(..10)).filter(|d| mailcraft_model::job::is_day(d)).map(str::to_string);
-        Ok(mailcraft_model::job::Vacation {
-            enabled: v.get("isEnabled").and_then(Value::as_bool).unwrap_or(false),
-            subject: v.get("subject").and_then(Value::as_str).unwrap_or_default().to_string(),
-            text: v.get("textBody").and_then(Value::as_str).unwrap_or_default().to_string(),
-            from: day("fromDate"),
-            until: day("toDate"),
-            ..Default::default()
-        })
+        Ok(list(r.first(), "list").first().cloned().unwrap_or(Value::Null))
     }
 
     pub async fn set_vacation(&self, v: &mailcraft_model::job::Vacation) -> Result<()> {
         if !self.vacation {
             return Err(Error::No("this server doesn't offer automatic replies".into()));
         }
-        // Dates are whole days: from the start of the first to the end of the last.
-        let from = v.from.as_ref().map(|d| format!("{d}T00:00:00Z"));
-        let to = v.until.as_ref().map(|d| format!("{d}T23:59:59Z"));
-        let patch = json!({
+        // To the second when the moments are known (issue #330), else whole days: from the start
+        // of the first to the end of the last.
+        let bound = |exact: &Option<String>, day: &Option<String>, at: &str| match exact.as_deref().and_then(mailcraft_model::job::moment) {
+            Some(t) => Some(mailcraft_model::dates::utc_stamp(t)),
+            None => day.as_deref().filter(|d| mailcraft_model::job::is_day(d)).map(|d| format!("{d}T{at}Z")),
+        };
+        let mut patch = json!({
             "isEnabled": v.enabled,
             "subject": if v.subject.trim().is_empty() { Value::Null } else { Value::String(v.subject.clone()) },
-            "textBody": v.text,
-            "fromDate": from,
-            "toDate": to,
+            "fromDate": bound(&v.starts, &v.from, "00:00:00"),
+            "toDate": bound(&v.ends, &v.until, "23:59:59"),
         });
+        // Its words changed: the text alone, so a formatted copy of the old words isn't sent
+        // instead. Unchanged, the server's are left as they are, formatting and all (issue #330).
+        let now = vacation_of(&self.vacation_response().await?);
+        if now.text.trim() != v.text.trim() {
+            patch["textBody"] = json!(v.text);
+            patch["htmlBody"] = Value::Null;
+        }
         let r =
             self.call(&[CORE, VACATION], vec![("VacationResponse/set", json!({"accountId": self.account, "update": {"singleton": patch}}))]).await?;
         set_error(r.first(), "notUpdated")
@@ -420,6 +461,21 @@ impl<H: Http> Client<H> {
             self.set_emails(Map::new(), ids).await?;
         }
         Err(Error::No("the folder didn't empty".into()))
+    }
+
+    /// Mark every message in a mailbox read, a page at a time (issue #197).
+    pub(super) async fn mark_read(&self, mailbox: &str) -> Result<()> {
+        let filter = json!({"operator": "AND", "conditions": [{"inMailbox": mailbox}, {"notKeyword": "$seen"}]});
+        for _ in 0..1000 {
+            let r = self.mail(vec![("Email/query", json!({"accountId": self.account, "filter": filter, "limit": self.max_get.min(500)}))]).await?;
+            let ids: Vec<String> = list(r.first(), "ids").iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
+            if ids.is_empty() {
+                return Ok(());
+            }
+            let update: Map<String, Value> = ids.into_iter().map(|id| (id, json!({"keywords/$seen": true}))).collect();
+            self.set_emails(update, Vec::new()).await?;
+        }
+        Err(Error::No("the folder's mail didn't all get marked read".into()))
     }
 }
 
@@ -462,5 +518,30 @@ impl<H: Http> Client<H> {
             );
         }
         Ok(out)
+    }
+}
+
+/// The automatic replies a `VacationResponse` holds: its moments to the second (issue #330), its
+/// text (the words of its HTML when it has no text), and whether it's formatted.
+fn vacation_of(v: &Value) -> mailcraft_model::job::Vacation {
+    let at = |k: &str| v.get(k).and_then(Value::as_str).and_then(crate::utc_date);
+    let (start, end) = (at("fromDate"), at("toDate"));
+    let day = |t: i64| mailcraft_model::dates::day_string(t.div_euclid(86_400));
+    let html = v.get("htmlBody").and_then(Value::as_str).filter(|h| !h.trim().is_empty());
+    // An empty text beside the HTML is none (the reply showed blank).
+    let text = match v.get("textBody").and_then(Value::as_str).filter(|t| !t.trim().is_empty() || html.is_none()) {
+        Some(t) => t.to_string(),
+        None => html.map(|h| mailcraft_mime::html_to_text(h).trim().to_string()).unwrap_or_default(),
+    };
+    mailcraft_model::job::Vacation {
+        enabled: v.get("isEnabled").and_then(Value::as_bool).unwrap_or(false),
+        subject: v.get("subject").and_then(Value::as_str).unwrap_or_default().to_string(),
+        text,
+        from: start.map(day),
+        until: end.map(day),
+        starts: start.map(mailcraft_model::dates::utc_stamp),
+        ends: end.map(mailcraft_model::dates::utc_stamp),
+        formatted: html.is_some(),
+        ..Default::default()
     }
 }

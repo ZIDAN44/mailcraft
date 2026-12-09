@@ -36,6 +36,8 @@ pub(super) struct Item {
     pub(super) due: Option<i64>,
     /// The day its follow-up was marked complete, when it was and the file says when.
     pub(super) done: Option<i64>,
+    /// When its flag reminds (Unix seconds), when it's flagged with a reminder set.
+    pub(super) reminder: Option<i64>,
     pub(super) files: Vec<File>,
     /// A contact's picture: its type and bytes.
     pub(super) photo: Option<(String, Vec<u8>)>,
@@ -177,7 +179,16 @@ pub(super) fn item_of<'a>(
     // no line breaks.
     let email = |ids: &[u16]| ids.iter().map(|id| s(*id).trim().to_string()).find(|e| is_address(e)).unwrap_or_default();
     let name = |ids: &[u16]| ids.iter().map(|id| clean_name(&s(*id))).find(|n| !n.is_empty()).unwrap_or_default();
-    it.from = EmailAddress::new(name(&[0x0C1A, 0x0042]), email(&[0x5D01, 0x0C1F, 0x5D02, 0x0065]));
+    // An Exchange sender may have only a directory path for an address and its address for a
+    // name (Outlook.com's offline copies): the name is the address then.
+    let names = [0x0C1A, 0x0042];
+    it.from = match email(&[0x5D01, 0x0C1F, 0x5D02, 0x0065]) {
+        e if e.is_empty() => {
+            let (n, e) = (name(&names), email(&names));
+            EmailAddress::new(if n == e { String::new() } else { n }, e)
+        }
+        e => EmailAddress::new(name(&names), e),
+    };
     it.date = [0x0E06, 0x0039, 0x3007].iter().find_map(|id| p(*id).and_then(|v| v.time())).unwrap_or(0);
     it.received = p(0x0E06).and_then(|v| v.time()).unwrap_or(0);
     bodies_into(&mut it, p, class, named);
@@ -281,6 +292,16 @@ fn flags_into<'a>(it: &mut Item, p: &dyn Fn(u16) -> Option<Val<'a>>, named: &cra
     if complete {
         it.done = named.flag_done().and_then(p).and_then(|v| due_day(&v)).or_else(|| p(0x1091).and_then(|v| moment_day(&v)));
     }
+    // When it reminds, when it's flagged with a reminder set (gap 9), on a day a follow-up may
+    // have.
+    let (set, times) = named.flag_reminder();
+    if follow_up && matches!(set.and_then(p), Some(Val::Bool(true))) {
+        it.reminder = times
+            .into_iter()
+            .flatten()
+            .find_map(|id| p(id).and_then(|v| v.time()))
+            .filter(|at| mailcraft_model::organize::FOLLOW_UP_DAYS.contains(&at.div_euclid(86_400)));
+    }
     // Pinned in MailCraft before it went into the file (`pst_pim::PINNED`): Outlook keeps no pin.
     if matches!(named.pinned().and_then(p), Some(Val::Bool(true))) {
         it.flags.set_keyword(mailcraft_model::PINNED, true);
@@ -293,22 +314,27 @@ fn recipients_into<'a>(it: &mut Item, recipients: &[impl Fn(u16) -> Option<Val<'
     let headers = super::rebuild::usable_headers(&it.headers);
     for row in recipients {
         let get = |id: u16| row(id).and_then(Val::into_text).unwrap_or_default();
-        // The SMTP address, the address, or the one in the recipient's one-off entry id.
+        // The SMTP address, the address, the one in the recipient's one-off entry id, or its
+        // name when that's an address (an Exchange recipient's, with a directory path for an
+        // address and no SMTP one).
         let one_off = || match row(0x0FFF) {
             Some(Val::Bin(b)) => one_off_address(b),
             _ => None,
         };
         let found =
             [get(0x39FE), get(0x3003)].into_iter().map(|e| e.trim().to_string()).find(|e| is_address(e)).map(|e| (String::new(), e)).or_else(one_off);
+        let by_name = || Some(get(0x3001).trim().to_string()).filter(|e| is_address(e)).map(|e| (String::new(), e));
+        let named = found.is_none();
         // Left out without an address: counted for a header-less item only, as a header item's
         // own To and Cc still carry the address.
-        let Some((one_off_name, address)) = found else {
+        let Some((one_off_name, address)) = found.or_else(by_name) else {
             if !headers {
                 it.recipients_without_address = it.recipients_without_address.saturating_add(1);
             }
             continue;
         };
-        let name = clean_name(&get(0x3001));
+        // A name that was the address is no name beside it.
+        let name = if named { String::new() } else { clean_name(&get(0x3001)) };
         let a = EmailAddress::new(if name.is_empty() { one_off_name } else { name }, address);
         // A meeting's organizer (PidTagRecipientFlags' recipOrganizer) is its organizer, not one
         // of its guests; each guest's answer is its PidTagRecipientTrackStatus (MS-OXOCAL 2.2.4.10).

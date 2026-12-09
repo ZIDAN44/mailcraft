@@ -1,6 +1,7 @@
 //! The reading pane: how a message was protected (S/MIME), said above it in MailCraft's own
 //! colours, outside anything the message itself draws, so a message can't pass for signed.
 
+use crate::menus::Choices as _;
 use mailcraft_engine::{Lock, Reach, RevocationCheck, Scheme, Seal, Security, smime};
 
 use super::*;
@@ -44,22 +45,25 @@ fn problem(s: &Session, p: &smime::Problem, pgp: bool) -> String {
 }
 
 fn line(ui: &mut Ui, t: &Tokens, icon: Icon, color: Color32, text: String, note: Option<String>, hover: Option<String>) {
-    egui::Frame::new().fill(color.gamma_multiply(0.12)).corner_radius(6).inner_margin(Margin::symmetric(10, 7)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        let r = ui.horizontal(|ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
-            icons::paint(ui.painter(), r, icon, color);
-            ui.vertical(|ui| {
-                ui.add(egui::Label::new(RichText::new(text).color(t.text)).wrap());
-                if let Some(n) = note {
-                    ui.add(egui::Label::new(RichText::new(n).color(t.dim).small()).wrap());
-                }
+    egui::Frame::new().fill(color.gamma_multiply(0.12)).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::symmetric(10, 7)).show(
+        ui,
+        |ui| {
+            ui.set_width(ui.available_width());
+            let r = ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+                icons::paint(ui.painter(), r, icon, color);
+                ui.vertical(|ui| {
+                    ui.add(egui::Label::new(RichText::new(text).color(t.text)).wrap());
+                    if let Some(n) = note {
+                        ui.add(egui::Label::new(RichText::new(n).color(t.dim).small()).wrap());
+                    }
+                });
             });
-        });
-        if let Some(h) = hover {
-            r.response.on_hover_text(h);
-        }
-    });
+            if let Some(h) = hover {
+                r.response.on_hover_text(h);
+            }
+        },
+    );
     ui.add_space(6.0);
 }
 
@@ -95,10 +99,10 @@ pub(super) fn scheme_menu(ui: &mut Ui, c: &mut mailcraft_engine::Compose) {
         Some(Scheme::Smime) => tl!("S/MIME"),
         Some(Scheme::Pgp) => tl!("OpenPGP"),
     };
-    egui::ComboBox::from_id_salt(("compose-scheme", c.id))
+    let r = egui::ComboBox::from_id_salt(("compose-scheme", c.id))
         .selected_text(RichText::new(name(c.scheme)).small())
         .width(96.0)
-        .show_ui(ui, |ui| {
+        .show_choices(ui, |ui| {
             for s in [None, Some(Scheme::Smime), Some(Scheme::Pgp)] {
                 ui.selectable_value(&mut c.scheme, s, name(s));
             }
@@ -106,6 +110,7 @@ pub(super) fn scheme_menu(ui: &mut Ui, c: &mut mailcraft_engine::Compose) {
         .response
         .accessible_name(tl!("Signing and encryption"))
         .on_hover_text(tl!("Sign and encrypt with S/MIME or OpenPGP; Automatic takes the one every recipient can receive"));
+    crate::drop_down::keys(ui, &r, &mut c.scheme, &[None, Some(Scheme::Smime), Some(Scheme::Pgp)]);
 }
 
 /// The bars for an encrypted and/or signed message.
@@ -134,6 +139,19 @@ pub(super) fn security_bar(s: &Session, t: &Tokens, ui: &mut Ui, sec: &Security)
     if sec.headers {
         ui.label(RichText::new(tl!("Its subject and addresses were protected inside it too.")).color(t.faint).small());
         ui.add_space(4.0);
+    }
+    // A sender named inside that no signature confirms (RFC 9788 §4.4.2): said as a warning, with
+    // the address it named; the one shown is the address its mail server took it from.
+    if let Some(claimed) = &sec.claimed_from {
+        line(
+            ui,
+            t,
+            Icon::Warning,
+            t.danger,
+            tf!("It says inside that it's from {claimed}, but no signature confirms that.", claimed = claimed),
+            Some(tl!("It's shown as from the address its mail server took it from. Be careful with what it asks.").to_string()),
+            None,
+        );
     }
     let Some(signed) = &sec.signed else { return };
     let named = |name: &str, emails: &[String]| match emails.first() {

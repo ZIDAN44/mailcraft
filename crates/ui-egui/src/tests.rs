@@ -70,6 +70,29 @@ impl crate::Backend for Jobs {
     }
 }
 
+/// What a test's services and the test both see: `Send`, as the window's services are (its
+/// windows of their own are drawn in passes of their own, `MailApp::shared`).
+#[derive(Default)]
+pub(crate) struct Shared<T>(std::sync::Arc<std::sync::Mutex<T>>);
+
+impl<T> Clone for Shared<T> {
+    fn clone(&self) -> Self {
+        Shared(self.0.clone())
+    }
+}
+
+impl<T> Shared<T> {
+    pub(crate) fn new(v: T) -> Shared<T> {
+        Shared(std::sync::Arc::new(std::sync::Mutex::new(v)))
+    }
+    pub(crate) fn borrow(&self) -> std::sync::MutexGuard<'_, T> {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+    pub(crate) fn borrow_mut(&self) -> std::sync::MutexGuard<'_, T> {
+        self.borrow()
+    }
+}
+
 /// What a test made in the temporary folder, removed when the test's thread ends, passed or not.
 #[derive(Default)]
 struct Scratch {
@@ -248,6 +271,8 @@ pub(crate) struct Named {
     /// Where it is, if it's on screen.
     pub(crate) rect: Option<egui::Rect>,
     pub(crate) disabled: bool,
+    /// Said to be selected (a list's row; egui tells it as toggled on).
+    pub(crate) selected: bool,
 }
 
 impl Named {
@@ -273,6 +298,7 @@ pub(crate) fn named_in(out: &egui::FullOutput) -> Vec<Named> {
             value: n.value().map(str::to_string),
             rect: n.bounds().map(|b| egui::Rect::from_min_max(egui::pos2(b.x0 as f32, b.y0 as f32), egui::pos2(b.x1 as f32, b.y1 as f32))),
             disabled: n.is_disabled(),
+            selected: n.toggled() == Some(egui::accesskit::Toggled::True),
         })
         .collect()
 }
@@ -308,6 +334,13 @@ pub(crate) fn click_named(ctx: &egui::Context, a: &mut MailApp, label: &str) {
     let at = all.iter().filter(|n| n.label.as_deref() == Some(label) && !n.disabled).find_map(Named::centre);
     let at = at.unwrap_or_else(|| panic!("no {label} to click: {:?}", all.iter().filter_map(Named::name).collect::<Vec<_>>()));
     click(ctx, a, at);
+}
+
+/// File › Options open at `section`.
+pub(crate) fn options_part(a: &mut MailApp, section: crate::backstage::Section) {
+    if let Some(b) = a.ui.backstage.as_mut() {
+        b.section = section;
+    }
 }
 
 /// A message of this source filed first in the sample's Inbox at `uid`, as mail coming in.
@@ -403,13 +436,22 @@ pub(crate) fn tour() {
         for d in [
             Dialog::add_account(),
             Dialog::move_to(),
-            Dialog::ConfirmDelete { count: 2 },
+            Dialog::ConfirmDelete { count: 2, one: None },
             Dialog::ConfirmDeleteContact { uid: "zoe".into(), name: "Zoe Park".into() },
             Dialog::EmptySubject,
             Dialog::SendCheck(vec![
                 mailcraft_engine::SendCheck::Lookalike { address: "orders@printsh0p.example".into(), like: "printshop.example".into() },
                 mailcraft_engine::SendCheck::Exposed { count: 12 },
+                mailcraft_engine::SendCheck::NoAttachment { word: "attached".into() },
             ]),
+            Dialog::CheckNames(Box::new(crate::dialogs::CheckNamesForm {
+                asks: vec![crate::dialogs::NameChoice {
+                    field: "to".into(),
+                    typed: "ana".into(),
+                    people: vec![("Ana Lima".into(), "ana@soundlab.example".into()), (String::new(), "ana.r@studio.example".into())],
+                }],
+                picked: Some(1),
+            })),
             Dialog::edit_account(&a.session.accounts[0].config),
             Dialog::vacation(
                 "sample",
@@ -422,6 +464,7 @@ pub(crate) fn tour() {
                     ..Default::default()
                 },
                 false,
+                &a.session.clock,
             ),
             Dialog::vacation(
                 "sample",
@@ -433,9 +476,9 @@ pub(crate) fn tour() {
                     ..Default::default()
                 },
                 true,
+                &a.session.clock,
             ),
-            Dialog::ConfirmEmpty { account: "sample".into(), folder: "Trash".into(), name: "Deleted Items".into(), for_good: true },
-            Dialog::ConfirmEmpty { account: "sample".into(), folder: "INBOX".into(), name: "Inbox".into(), for_good: false },
+            Dialog::ConfirmEmpty { account: "sample".into(), folder: "Trash".into(), name: "Deleted Items".into() },
             Dialog::FolderProperties {
                 name: "Inbox".into(),
                 account: "riley@studio.example".into(),
@@ -443,9 +486,26 @@ pub(crate) fn tour() {
                 total: 7,
                 unread: 3,
                 size: 20_480,
+                archive: None,
+            },
+            // A folder's own AutoArchive setting (issue #180), deleting its old mail.
+            Dialog::FolderProperties {
+                name: "Projects".into(),
+                account: "riley@studio.example".into(),
+                location: "Projects".into(),
+                total: 2,
+                unread: 0,
+                size: 4_096,
+                archive: crate::dialogs::FolderArchiveForm::new(&a.session, "sample", "Projects", "")
+                    .map(|f| Box::new(crate::dialogs::FolderArchiveForm { mode: crate::dialogs::FolderMode::Own, ..f })),
             },
             Dialog::OpenSharedCalendar { email: "ana@contoso.example".into(), error: Some("no access".into()) },
-            Dialog::SubscribeCalendar { url: "webcal://holidays.example/de.ics".into(), name: String::new(), error: Some("HTTP 404".into()) },
+            Dialog::SubscribeCalendar {
+                url: "webcal://holidays.example/de.ics".into(),
+                name: String::new(),
+                google: None,
+                error: Some("HTTP 404".into()),
+            },
             Dialog::AddSharedMailbox { account: "sample".into(), address: "sales@contoso.example".into(), error: Some("already open".into()) },
             Dialog::Address(crate::dialogs::AddressForm {
                 account: "sample".into(),
@@ -469,6 +529,13 @@ pub(crate) fn tour() {
                 account: "sample".into(),
                 email: "zoe@hotmail.com".into(),
                 error: format!("{}. Turn on IMAP on Outlook.com.", mailcraft_engine::model::MICROSOFT_IMAP_CLOSED),
+                sending: false,
+            },
+            Dialog::MailboxClosed {
+                account: "sample".into(),
+                email: "zoe@studio.example".into(),
+                error: mailcraft_engine::model::MICROSOFT_SMTP_CLOSED.into(),
+                sending: true,
             },
             Dialog::TrustCertificate {
                 account: "sample".into(),
@@ -489,15 +556,25 @@ pub(crate) fn tour() {
                     names: vec!["mail.corp.test".into(), "imap.corp.test".into()],
                     not_before: 1_700_000_000,
                     not_after: 1_900_000_000,
+                    other_names: false,
                 }),
             },
             Dialog::add_account_with("zoe@hotmail.com", true),
             Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", false))),
             Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", true))),
-            Dialog::Password { account: "sample".into(), email: "x".into(), user: "riley".into(), password: String::new() },
+            Dialog::Password { account: "sample".into(), email: "x".into(), user: "riley".into(), password: String::new(), remember: false },
             Dialog::Certificate { account: "sample".into(), path: "riley.p12".into(), data: None, password: String::new() },
             Dialog::Certificate { account: "sample".into(), path: String::new(), data: None, password: String::new() },
             Dialog::Backup(Default::default()),
+            Dialog::Archive(Box::new(crate::dialogs::ArchiveForm::new(&a.session, "sample"))),
+            Dialog::Archive(Box::new(crate::dialogs::ArchiveForm {
+                folder: Some("Projects".into()),
+                path: r"C:\Users\riley\Documents\archive.pst".into(),
+                error: Some("Old mail is being archived already: wait until that's done.".into()),
+                ..crate::dialogs::ArchiveForm::new(&a.session, "sample")
+            })),
+            Dialog::AutoArchive(Box::new(crate::dialogs::AutoArchiveForm::new(&a.session, r"C:\Users\riley\Documents\MailCraft Files\archive.pst"))),
+            Dialog::AutoArchiveDue,
             Dialog::Restore(crate::dialogs::RestoreForm { name: "MailCraft backup 2026-11-13.mailcraft-backup".into(), ..Default::default() }),
             Dialog::PgpKey { account: "sample".into(), path: "ana-secret.asc".into(), passphrase: String::new() },
             Dialog::SmartCard { account: "sample".into(), module: "/usr/lib/opensc-pkcs11.so".into(), pin: "1234".into(), system: false },
@@ -506,18 +583,20 @@ pub(crate) fn tour() {
             Dialog::new_folder("sample", None),
             Dialog::rename_folder(&projects),
             Dialog::move_folder(&projects),
-            Dialog::delete_folder(&a.session, &projects),
+            Dialog::delete_folder(&projects),
             Dialog::NewCategory { name: "Clients".into(), color: 3, keyword: String::new(), editing: None, error: Some("taken".into()) },
             Dialog::NewCategory { name: "Work".into(), color: 1, keyword: "bad word".into(), editing: Some("Work".into()), error: None },
             Dialog::name_keyword("r=c3=bcckfrage"),
             Dialog::Categories,
             Dialog::Rules,
-            Dialog::rule_from("zoe@studio.example"),
+            Dialog::rule_from("zoe@studio.example", None),
             Dialog::add_account_with("zoe@gmail.com", true),
             accounts::jmap_form(),
             accounts::graph_form(),
             accounts::pop_form(),
             accounts::calendar_form(),
+            Dialog::person(&mut a.session, "zoe@studio.example"),
+            Dialog::person(&mut a.session, "nobody@nowhere.example"),
             Dialog::Preview {
                 title: "notes.txt".into(),
                 header: vec![("From".into(), "Zoe".into())],
@@ -528,6 +607,7 @@ line two"
                     domain: "printsh0p.example".into(),
                     like: "printshop.example".into(),
                 }),
+                open: None,
             },
             Dialog::Preview {
                 title: "favour.eml".into(),
@@ -538,6 +618,7 @@ line two"
                     known: "zoe@studio.example".into(),
                     real: "zoe.park.director@gmail.com".into(),
                 }),
+                open: None,
             },
         ] {
             a.ui.dialog = Some(d);
@@ -593,7 +674,7 @@ line two"
 }
 
 /// The browser's services: a popped-out message goes to a browser window of its own.
-struct PageServices(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
+struct PageServices(crate::tests::Shared<Vec<String>>);
 
 impl crate::Services for PageServices {
     stub_services!(clock, pick_files, save_path);
@@ -637,9 +718,20 @@ pub(crate) fn pim_tour(a: &mut MailApp, ctx: &egui::Context) {
     for _ in 0..30 {
         frame(ctx, a, vec![]);
     }
+    // Follow Up › Custom… on its flagged mail (issue #160).
+    let flagged = a.session.todo_items().into_iter().find_map(|i| match i.what {
+        mailcraft_engine::TodoWhat::Mail { key } => Some(key),
+        mailcraft_engine::TodoWhat::Task { .. } => None,
+    });
+    if let Some(key) = flagged {
+        a.ui.dialog = crate::pim_dialogs::FollowUpForm::new(&a.session, &key).map(|f| Dialog::FollowUp(Box::new(f)));
+        frame(ctx, a, vec![]);
+        frame(ctx, a, vec![]);
+        a.ui.dialog = None;
+    }
     a.run("view.todoBar", json!({"off": true}));
     a.run("view.module", json!({"name": "calendar"}));
-    for mode in ["day", "week", "month"] {
+    for mode in ["schedule", "day", "week", "month"] {
         a.run("calendar.view", json!({"mode": mode}));
         frame(ctx, a, vec![]);
     }
@@ -720,11 +812,11 @@ impl crate::Services for Recorder {
 /// The browser's services: no files, so downloads and a picker that answers later.
 #[derive(Default)]
 struct WebLike {
-    downloads: std::rc::Rc<std::cell::RefCell<Vec<(String, usize)>>>,
+    downloads: crate::tests::Shared<Vec<(String, usize)>>,
     picked: Vec<(crate::Picked, String, Vec<u8>)>,
-    asked: std::rc::Rc<std::cell::RefCell<Vec<crate::Picked>>>,
+    asked: crate::tests::Shared<Vec<crate::Picked>>,
     /// The file the picker gives next (else a note).
-    hands: std::rc::Rc<std::cell::RefCell<Option<Vec<u8>>>>,
+    hands: crate::tests::Shared<Option<Vec<u8>>>,
 }
 
 impl crate::Services for WebLike {
@@ -770,11 +862,15 @@ impl crate::Services for Ticking {
 
 mod access;
 mod accounts;
+mod activity;
+mod agents;
 mod calendar;
+mod organisation;
 mod organize;
 mod pictures;
 mod reading;
 mod selecting;
+mod snapshots;
 mod soak;
 mod typing;
 mod updates;

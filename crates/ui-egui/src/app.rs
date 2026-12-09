@@ -1,6 +1,7 @@
 //! The window (`MailApp`), in parts: each continues `impl MailApp` with what it draws or does.
 
 mod actions;
+mod agents;
 mod alt_code;
 mod bodies;
 pub(crate) mod boot;
@@ -9,7 +10,7 @@ mod control_click;
 mod data_files;
 mod files;
 pub(crate) mod frame;
-mod keys;
+pub(crate) mod keys;
 pub(crate) mod source;
 mod state;
 mod updates;
@@ -17,24 +18,32 @@ mod windows;
 
 use crate::*;
 
-pub(crate) use chrome::caption;
+pub(crate) use chrome::{activity, caption, send_receive};
 use chrome::{bars, ribbon, search_box};
 pub(crate) use data_files::{compacting, importing};
 use files::dropped;
 
-pub use actions::Action;
-pub use alt_code::{alt_code_pages, alt_codes};
+pub use actions::{Action, PrintWhat};
+pub use agents::{AGENTS_OFF, AgentAnswer, AgentLogLine, AgentOutcome, Agents};
+pub use alt_code::alt_codes;
 pub(crate) use bodies::Bodies;
 pub use boot::BootCard;
 pub use control_click::control_click;
 pub use dropped::{ClipboardRead, clipboard_keys};
 pub use frame::FramePart;
+pub use keys::{EditItem, browser_claims_key, edit_item_input};
+pub(crate) use keys::{Pane, own_menu, text_box_menu};
 pub use ribbon::RibbonTab;
-pub(crate) use ribbon::junk_menu;
+pub(crate) use ribbon::{customize_menu, junk_menu, toolbar_icon};
 pub(crate) use search_box::{SearchDrop, SearchTimes, scope_label};
-pub use state::UiState;
 pub(crate) use state::use_editor;
+pub use state::{PaneSizes, UiState};
+#[cfg(not(target_arch = "wasm32"))]
+pub use windows::SharedApp;
+#[cfg(test)]
+pub(crate) use windows::{Draw, item_viewport, work_area};
 pub use windows::{Monitors, WindowPlace, after_open, set_monitors};
+pub(crate) use windows::{at_zoom, forget_open, opening, track_place, window_title};
 
 pub struct MailApp {
     pub session: Session,
@@ -48,8 +57,11 @@ impl MailApp {
         let seen = session.notices.len();
         let has_files = !services.downloads();
         let keeps_running = services.keeps_running();
+        let at_sign_in = services.starts_at_sign_in();
+        let mail_app = services.is_mail_app();
         let (data_folder, pending_move) = (services.data_folder(), services.pending_data_move());
         let old_flatpak = services.carried_over_from();
+        let update_outcome = services.update_outcome();
         let mut session = session;
         session.set_zone(services.zone().as_deref());
         // The window's network side keeps each account's search index up, and the window steps
@@ -58,10 +70,19 @@ impl MailApp {
         session.set_indexing(true);
         session.set_background_search(true);
         session.set_search_first_units(0);
+        // A PDF draws what its font lacks with the fonts the window does (issue #291).
+        session.print_fallbacks = crate::theme::print_fallbacks();
         match services.take_data_moved() {
             Some(Ok(to)) => session.notice(tf!("Your mail is now kept in {folder}", folder = to.display().to_string()), false),
             Some(Err(e)) => session.notice(tf!("Your mail couldn't be moved, so it stays where it was: {error}", error = e), true),
             None => {}
+        }
+        // The user's own keyboard shortcuts, beside the account list and settings (not in the data
+        // files' folder). A cache kept in memory, the browser's, has no folder ("memory").
+        let folder = session.store.as_ref().map(|s| s.root().to_path_buf()).filter(|r| r.is_absolute());
+        let (keymap, said) = folder.map(|f| keys::keymap::Keymap::read(&f, &session.registry())).unwrap_or_default();
+        if let Some(said) = said {
+            session.notice(said, true);
         }
         let craft_apps: Vec<(&'static str, PathBuf)> = ["pdfcraft", "wordcraft", "gridcraft", "deckcraft", "photocraft", "filmcraft", "soundcraft"]
             .into_iter()
@@ -70,15 +91,19 @@ impl MailApp {
         let ui = UiState {
             has_files,
             keeps_running,
+            at_sign_in,
+            mail_app,
             data_folder,
             pending_move,
             old_flatpak,
+            update_outcome,
             seen_notices: seen,
             craft_apps,
             can_drag_out: services.can_drag_out(),
             // Until the ribbon and the list are first drawn: every button labelled, a page of ten.
             ribbon_icons_from: usize::MAX,
             list_page: 10,
+            keymap,
             language: i18n::AUTO.into(),
             title_base: "MailCraft".into(),
             ..UiState::default()
@@ -93,29 +118,49 @@ impl MailApp {
     }
 
     /// Register the UI fonts, preferring an installed system font (call before the first frame).
-    pub fn install_fonts(&mut self, ctx: &egui::Context, regular: Option<Vec<u8>>, bold: Option<Vec<u8>>) {
-        self.ui.fonts = (regular.clone().map(std::sync::Arc::new), bold.clone().map(std::sync::Arc::new));
-        bidi::set_coverage(regular.as_deref());
+    pub fn install_fonts(&mut self, ctx: &egui::Context, font: theme::UiFont) {
+        let (regular, bold) = font.pair();
+        self.ui.fonts = (regular.map(std::sync::Arc::new), bold.map(std::sync::Arc::new));
+        bidi::set_coverage(font.regular.as_deref());
         if !bidi::covers_rtl() {
             self.ui.rtl_font = self.services.rtl_font();
         }
-        theme::install_fonts_with(ctx, regular, bold, Vec::new(), self.ui.rtl_font.clone());
+        theme::install_fonts_with(ctx, &font, Vec::new(), self.ui.rtl_font.clone());
+        self.ui.ui_font = font;
         self.ui.fonts_ready = true;
         // Every path into the window comes here first, with its context: from now on a screen
         // reader's update always carries its focus (`a11y`; added once, however often called).
         ctx.add_plugin(a11y::FocusGuard);
     }
 
+    /// The chosen language (or the system's) in use, the interface's words and the mail
+    /// MailCraft writes (meeting mail, a reply's header over the original), and the default
+    /// categories, untouched, named in it (issue #235). Each frame does it first; what runs
+    /// before the first frame calls it too: start-up commands (`--cmd mail.reply`) wrote their
+    /// mail in English.
+    pub fn settle_language(&mut self) -> i18n::Lang {
+        let lang = i18n::Lang::from_pref(&self.ui.language);
+        i18n::set_current(lang);
+        if self.ui.words_lang != Some(lang.code()) {
+            self.ui.words_lang = Some(lang.code());
+            self.session.mail_words = i18n::mail_words();
+            self.session.name_default_categories();
+        }
+        lang
+    }
+
     /// Draw in the chosen language. Chinese, Japanese and Korean fonts are always there as
     /// fallbacks (the language menu names them in their own script, and mail may be in them),
     /// the chosen language's own first: they draw shared characters differently.
     pub(super) fn apply_language(&mut self, ctx: &egui::Context) {
-        let lang = i18n::Lang::from_pref(&self.ui.language);
-        i18n::set_current(lang);
+        let lang = self.settle_language();
         // egui's own parts mirrored for Arabic and Hebrew (the Craft apps' egui): submenus open
         // to the left, scroll bars on the left, closed arrows pointing left.
         if ctx.global_style().right_to_left != lang.rtl() {
             ctx.all_styles_mut(|s| s.right_to_left = lang.rtl());
+            // The Schedule's hours scrolled to the working day again, from the side the day
+            // now starts at (where it's scrolled to is counted from the left).
+            self.ui.cal_scrolled[2] = false;
         }
         let first = if lang.cjk() { lang.code() } else { "zh-hans" };
         // Shown text with Chinese characters no font has (the browser has only the fonts it
@@ -140,8 +185,7 @@ impl MailApp {
                 }
             }
             if !cjk.is_empty() {
-                let (r, b) = (self.ui.fonts.0.as_ref().map(|f| f.to_vec()), self.ui.fonts.1.as_ref().map(|f| f.to_vec()));
-                theme::install_fonts_with(ctx, r, b, cjk, self.ui.rtl_font.clone());
+                theme::install_fonts_with(ctx, &self.ui.ui_font, cjk, self.ui.rtl_font.clone());
                 ctx.request_repaint();
             } else if self.services.font_pending() {
                 // Asked again once it has come.
@@ -155,8 +199,15 @@ impl MailApp {
 
     /// Run a command, reporting failures in a toast.
     pub fn run(&mut self, id: &str, params: Value) {
+        self.answer(id, params);
+    }
+
+    /// Run a command as [`MailApp::run`] does: its answer, when it worked.
+    pub(crate) fn answer(&mut self, id: &str, params: Value) -> Option<Value> {
         use mailcraft_engine::CmdError;
-        match self.session.run(id, &params) {
+        let ran = self.session.run(id, &params);
+        let answer = ran.as_ref().ok().cloned();
+        match ran {
             // Held to be looked at first: said in the message's window when it has one.
             Ok(v) if id == "compose.send" && v.get("check").is_some() => {
                 // One that can't be read (none ever should) still holds the message, the dialog
@@ -171,6 +222,32 @@ impl MailApp {
             // A message opened by a command (a script's, a conversation's row in the reading
             // pane) is brought into view in the list: it could be opened out of sight.
             Ok(_) if id == "list.open" => self.ui.scroll_to_focus = true,
+            // Done at once (Delete All, a folder deleted, into Deleted Items), with Undo where
+            // it's said: nothing asked first, as a message deleted.
+            Ok(v) if id == "folder.empty" && v.get("to").is_some() => {
+                let n = v["moved"].as_u64().unwrap_or(0);
+                if n > 0 {
+                    let text =
+                        if n == 1 { tl!("1 message moved to Deleted Items").to_string() } else { tf!("{n} messages moved to Deleted Items", n = n) };
+                    self.said_with_undo(text);
+                }
+            }
+            Ok(v) if id == "folder.delete" && v.get("moved").is_some() => {
+                let account = params["account"].as_str().unwrap_or_default();
+                let at = v["moved"].as_str().unwrap_or_default();
+                let name = self.session.folder(account, at).map(crate::i18n::folder).unwrap_or_default();
+                self.said_with_undo(tf!("“{folder}” moved to Deleted Items", folder = name));
+            }
+            // Off Favorites: said by name, with Undo (issue #408).
+            Ok(v) if matches!(id, "view.allInboxes" | "view.allSent" | "folder.favorite") && v["removed"] == true => {
+                let at = |key: &str| params[key].as_str().unwrap_or_default();
+                let name = match id {
+                    "view.allInboxes" => tl!("All Inboxes").to_string(),
+                    "view.allSent" => tl!("All Sent").to_string(),
+                    _ => self.session.folder(at("account"), at("folder")).map_or_else(|| at("folder").to_string(), crate::i18n::folder),
+                };
+                self.said_with_undo(tf!("“{name}” removed from Favorites", name = name));
+            }
             Ok(_) => {}
             // Not from an account that can't send: said over the message, as why it didn't go.
             Err(CmdError::Disabled(_))
@@ -192,13 +269,31 @@ impl MailApp {
             Err(CmdError::Params(m) | CmdError::Failed(m)) => self.session.notice(m, true),
             Err(e) => self.session.notice(e.to_string(), true),
         }
+        answer
+    }
+
+    /// `text` said in the corner with Undo, which undoes what was just done.
+    fn said_with_undo(&mut self, text: String) {
+        self.session.notice(text, false);
+        self.ui.toast_undo = Some((self.session.notices.len(), self.session.undo_given, self.session.undo.len()));
     }
 
     /// A `mailto:` link or a mail file the system handed MailCraft (as its mail app, or through
     /// Open with): a new message to write, the message shown, or the events or people added and
-    /// shown. Nothing is sent and nothing is attached.
+    /// shown; or a notification's `mailcraft:` link, the message it names shown. Nothing is sent
+    /// and nothing is attached.
     pub fn open_handed(&mut self, what: &str) {
         use mailcraft_engine::CmdError;
+        use mailcraft_engine::model::app_link;
+        // A notification's own link (issue #273): MailCraft shown, at its message. Another
+        // `mailcraft:` link asks for nothing MailCraft does.
+        if app_link::is_app_link(what) {
+            if let Some(shows) = app_link::parse(what) {
+                self.ui.backstage = None;
+                self.ui.link_shows = Some(shows);
+            }
+            return;
+        }
         let mailto = mailcraft_engine::model::mailto::is_mailto(what);
         let r = if mailto { self.session.run("mail.mailto", &json!({"url": what})) } else { self.session.run("file.open", &json!({"path": what})) };
         let name = mailcraft_engine::model::file_name(what);
@@ -245,18 +340,25 @@ impl MailApp {
 
     /// Files handed to MailCraft to send (issue #96: Windows' Send to › MailCraft, the file
     /// managers' Send with MailCraft, files dropped on its Dock icon): a new message with them
-    /// attached, as files dropped on the window start one. A folder isn't attached; one that
-    /// can't be read is said over the message.
+    /// attached, as files dropped on the window start one. A `mailto:` link first says who it's
+    /// to, its subject and its text (issue #409: Word's and Excel's). A folder isn't attached; one
+    /// that can't be read is said over the message.
     pub fn attach_handed(&mut self, files: &[String]) {
         use mailcraft_engine::CmdError;
+        let message = files.first().filter(|f| mailcraft_engine::model::mailto::is_mailto(f));
+        let files = files.get(usize::from(message.is_some())..).unwrap_or_default();
         let (folders, files): (Vec<&String>, Vec<&String>) = files.iter().partition(|f| std::path::Path::new(f.as_str()).is_dir());
         for f in folders.iter().take(3) {
             self.session.notice(tf!("{folder} isn't attached: it's a folder", folder = mailcraft_engine::model::file_name(f)), true);
         }
-        if files.is_empty() {
+        if files.is_empty() && message.is_none() {
             return;
         }
-        match self.session.run("mail.new", &json!({})) {
+        let started = match message {
+            Some(link) => self.session.run("mail.mailto", &json!({"url": link})),
+            None => self.session.run("mail.new", &json!({})),
+        };
+        match started {
             Ok(_) => {
                 self.ui.backstage = None;
                 self.ui.compose_to_front = self.session.compose.as_ref().map(|c| c.id);
@@ -307,6 +409,7 @@ impl MailApp {
                     let r = self.session.run("compose.insertPicture", &params);
                     self.place_picture(r);
                 }
+                Picked::ContactPicture => self.contact_picture_picked(&name, &data),
                 Picked::Attach => {
                     let handed = self.session.hand(data);
                     self.run("compose.attach", json!({"name": name, "handed": handed}));
@@ -315,6 +418,20 @@ impl MailApp {
         }
         // Snoozed mail that is due comes back.
         self.session.tick();
+        // Spelling as you type, and the words added to the dictionary (issue #174), with the
+        // user's own names and their contacts' (their name was underlined in their signature):
+        // made again when one of those changes.
+        let key = (
+            self.session.pim_revision,
+            self.session.accounts.iter().map(|a| a.config.name.len() + 1).sum::<usize>(),
+            self.session.prefs.dictionary.len(),
+        );
+        if self.ui.spelling_words.0 != Some(key) {
+            let mut words = self.session.name_words();
+            words.extend(self.session.prefs.dictionary.iter().cloned());
+            self.ui.spelling_words = (Some(key), words);
+        }
+        rich_edit::spelling::follow(self.session.prefs.spelling, &self.ui.spelling_words.1);
     }
 
     pub(super) fn flush_jobs(&mut self) {

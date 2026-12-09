@@ -373,14 +373,15 @@ impl App {
     }
 
     /// Sync the account's calendars and wait for that sync: one already under way when asked
-    /// (begun before `t0`) may have read the server before the change looked for.
+    /// (begun before `t0`) may have read the server before the change looked for, and what it
+    /// sent, told before it reads (`sent_only`), isn't the end of it.
     pub fn sync_dav(&mut self, id: &str) -> mailcraft_engine::model::pim::DavSync {
         self.submit_jobs();
         let t0 = now();
         self.pool.submit(Job::SyncDav { account: id.to_string() });
         let mut got = None;
         self.pump(180, "a calendar sync", |_, e| match e {
-            Event::DavSynced { sync, .. } if sync.checked >= t0 => {
+            Event::DavSynced { sync, .. } if sync.checked >= t0 && !sync.sent_only => {
                 got = Some((**sync).clone());
                 true
             }

@@ -31,8 +31,16 @@ pub(crate) struct ServerQuery {
 }
 
 impl ServerQuery {
+    /// `query` asked now: its dates (`before:`, `received:today`) as days around this moment,
+    /// in UTC, which the period a day wider each side takes in whatever the zone.
     pub(crate) fn new(query: &str) -> ServerQuery {
-        ServerQuery { imap: crate::sync::imap_criteria(query), filter: mailcraft_jmap::search_filter(query), words: crate::sync::word_query(query) }
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
+        let period = mailcraft_model::search::Query::parse(query).server_period(&mailcraft_model::dates::Clock::new(now, 0));
+        ServerQuery {
+            imap: crate::sync::imap_criteria(query, period),
+            filter: mailcraft_jmap::search_filter(query, period),
+            words: crate::sync::word_query(query, period),
+        }
     }
 }
 
@@ -71,6 +79,36 @@ impl Conn {
             Conn::Graph(c) => crate::graph::apply_remote(c, jstate, op),
             Conn::Ews(c) => crate::ews::apply_remote(c, jstate, op),
             Conn::Pop => Ok(()),
+        }
+    }
+
+    /// Give message `key` the subject `subject` on the server ([`Op::SetSubject`], issue #392):
+    /// IMAP and JMAP keep a message as it came, so it's replaced by a copy with it; Exchange and
+    /// Microsoft 365 change it in place. Its key now; `None` when it's gone from the server,
+    /// nothing done. A POP account's is on this computer, changed there already.
+    pub(crate) fn set_subject(
+        &mut self,
+        jstate: &mut jmap::State,
+        store: &Store,
+        key: &MessageKey,
+        subject: &str,
+        trash: Option<&str>,
+    ) -> Result<Option<MessageKey>> {
+        match self {
+            Conn::Imap(c) => super::changes::imap_set_subject(c, store, key, subject, trash),
+            Conn::Jmap(c) => jmap::set_subject(c, jstate, store, key, subject),
+            Conn::Ews(_) | Conn::Graph(_) => {
+                let op = Op::SetSubject { key: key.clone(), subject: subject.to_string(), was: String::new() };
+                self.apply_remote(jstate, &op, None)?;
+                // The source kept here says it too, as the server keeps it: a sync reads again
+                // only the sources it hasn't, and one opened, replied to or forwarded is read here.
+                let said: String = mailcraft_mime::clean_subject(subject).chars().take(crate::ews::SUBJECT_MAX).collect();
+                if let Err(e) = store.rewrite_body(key, mailcraft_mime::is_text_first, |raw| mailcraft_mime::with_subject(raw, &said)) {
+                    log::warn!("{}: the message's source here keeps its old subject: {e}", key.account);
+                }
+                Ok(Some(key.clone()))
+            }
+            Conn::Pop => Ok(Some(key.clone())),
         }
     }
 
@@ -299,12 +337,16 @@ pub fn apply_remote_with<S: std::io::Read + std::io::Write>(c: &mut Client<S>, o
             }
             c.uid_store(set, *on, keyword)
         }),
-        Op::SetKeyword { .. } => Ok(()),
+        // IMAP keeps no follow-up days (MailCraft keeps them).
+        Op::SetKeyword { .. } | Op::SetFollowUp { .. } | Op::SetReminder { .. } => Ok(()),
         Op::Move { keys, to } => by_folder(c, keys, |c, folder, set| if folder == to { Ok(()) } else { c.uid_move(set, to) }),
         Op::Expunge { keys } => expunge_keys(c, keys, trash),
+        // Made with the message's source and its new key learnt: [`Conn::set_subject`].
+        Op::SetSubject { .. } => Err(NetError::Bad("a subject is changed with its source (set_subject)".into())),
         Op::CreateFolder { path } => c.create(path),
         Op::RenameFolder { from, to } => c.rename(from, to),
         Op::DeleteFolder { path } => c.delete(path),
         Op::EmptyFolder { path } => c.empty(path),
+        Op::MarkFolderRead { path } => c.mark_read(path),
     }
 }

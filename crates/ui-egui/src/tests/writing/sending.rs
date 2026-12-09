@@ -171,6 +171,25 @@ fn a_check_before_sending_that_cant_be_shown_still_says_so() {
     assert!(has(&texts, "Send anyway"), "{texts:?}");
 }
 
+/// Issue #406: a message that says something is attached, sent with nothing attached, is held:
+/// the check before sending says what it says, and Send anyway sends it.
+#[test]
+fn a_message_saying_its_attached_with_nothing_attached_asks_first() {
+    let (mut a, _) = app("send-check-attachment");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": "ann@example.org", "subject": "Plans", "body": "The plans are attached."}));
+    a.run("compose.send", json!({}));
+    assert!(matches!(a.ui.dialog, Some(Dialog::SendCheck(_))), "held to look at");
+    frame(&ctx, &mut a, vec![]);
+    let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 800.0));
+    assert!(has(&texts, "The message says “attached”, but nothing is attached."), "{texts:?}");
+    assert!(has(&texts, "Send anyway"), "{texts:?}");
+    assert!(a.session.compose.is_some(), "nothing went");
+}
+
 /// Issue #115: Ctrl+Enter sent at once, and a slip of the keys sent a message unfinished. It asks
 /// first: Don't send leaves the message as it was; Send sends it, and with Don't ask again ticked,
 /// Ctrl+Enter sends from then on (or, kept with Don't send, does nothing). Alt+S sends as ever, and
@@ -241,4 +260,26 @@ fn ctrl_enter_asks_before_sending() {
     press(&mut a, Key::Enter, Modifiers::COMMAND);
     assert!(matches!(a.ui.dialog, Some(Dialog::CtrlEnter { .. })), "asked in its window");
     assert_eq!(a.session.compose, written, "not sent");
+}
+
+/// The message's own keys are exact: Alt+Shift+S isn't Alt+S, and sends nothing (egui's
+/// `consume_key` took it with Shift besides, as StencilCraft found); Alt+S still sends.
+#[test]
+fn a_send_key_with_another_modifier_sends_nothing() {
+    let (mut a, _) = app("exact-send-keys");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": "ann@example.org", "subject": "Plans", "body": "See you"}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let press = |a: &mut MailApp, m: Modifiers| {
+        frame(&ctx, a, vec![Event::ModifiersChanged(m), key(Key::S, m)]);
+        frame(&ctx, a, vec![Event::ModifiersChanged(Modifiers::NONE)]);
+    };
+    press(&mut a, Modifiers::ALT | Modifiers::SHIFT);
+    assert!(a.session.compose.is_some(), "Alt+Shift+S sent it");
+    press(&mut a, Modifiers::ALT);
+    assert!(a.session.compose.is_none(), "Alt+S sends");
 }

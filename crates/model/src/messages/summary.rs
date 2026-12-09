@@ -78,6 +78,16 @@ pub struct Flags {
     /// Other keywords (RFC 3501 §2.3.2): categories (`$label1`, `work`…), `$Pinned`, `$Junk`…
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keywords: Vec<String>,
+    /// The day its follow-up is due (days since the epoch), as a server that keeps it says:
+    /// Exchange and Microsoft 365 keep it on the message, as Outlook sets it. An IMAP server
+    /// keeps none (MailCraft keeps those days itself).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow_up_due: Option<i64>,
+    /// When its flag reminds (Unix seconds), as a server that keeps it says (gap 9): Exchange and
+    /// Microsoft 365 keep a flag's reminder on the message (`PidLidReminderSet`, its signal
+    /// time), as Outlook sets it. An IMAP server keeps none (MailCraft keeps those itself).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reminder: Option<i64>,
 }
 
 /// The keyword that pins a message to the top of its folder.
@@ -257,6 +267,11 @@ pub struct Summary {
     /// `List-Unsubscribe`, `Precedence: bulk`, `Auto-Submitted`). Such mail goes to Other.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub bulk: bool,
+    /// The mailing list it came through, as its `List-Id` says (RFC 2919: a name and the list's
+    /// id, `Team news <news.example.org>`), for rules to tell lists apart (issue #288); empty
+    /// for other mail, and for mail cached before.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub list_id: String,
     /// How important the sender marked it: 1 high, -1 low, 0 normal (`Importance`, `X-Priority`).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub importance: i8,
@@ -282,6 +297,42 @@ pub struct Summary {
     /// reply was begun to; empty for other mail.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub forward_of: String,
+    /// A meeting's mail (iMIP, RFC 6047): an invitation, a cancellation or a guest's answer, for
+    /// the list to mark as Outlook does (issue #424); [`Meeting::None`] for other mail, and for
+    /// mail cached before.
+    #[serde(default, skip_serializing_if = "Meeting::is_none")]
+    pub meeting: Meeting,
+}
+
+/// What a meeting's mail is ([`Summary::meeting`]), by the method of the calendar it carries.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Meeting {
+    #[default]
+    None,
+    /// An invitation, or a change to a meeting (`REQUEST`).
+    Request,
+    /// A meeting called off (`CANCEL`).
+    Cancel,
+    /// A guest's answer, or a new time they propose (`REPLY`, `COUNTER`).
+    Reply,
+}
+
+impl Meeting {
+    pub fn is_none(&self) -> bool {
+        *self == Meeting::None
+    }
+
+    /// From a calendar's `METHOD` (any case); [`Meeting::None`] for a calendar sent to be
+    /// added (`PUBLISH`) and anything else.
+    pub fn of_method(method: &str) -> Meeting {
+        match method.trim().to_ascii_uppercase().as_str() {
+            "REQUEST" => Meeting::Request,
+            "CANCEL" => Meeting::Cancel,
+            "REPLY" | "COUNTER" => Meeting::Reply,
+            _ => Meeting::None,
+        }
+    }
 }
 
 /// [`Summary::reaction`] of a message whose header says it's a reaction, its emoji (in its
@@ -427,6 +478,23 @@ mod tests {
         assert!(f.follow_up_complete());
         f.flagged = true;
         assert!(!f.follow_up_complete(), "flagged again");
+    }
+
+    /// What marks a message signed or encrypted in the list.
+    #[test]
+    fn signed_and_encrypted_by_the_content_type() {
+        for (kind, subtype, protocol, smime_type, name, want) in [
+            ("multipart", "signed", Some("application/pgp-signature"), None, None, Smime::Signed),
+            ("multipart", "signed", Some("application/x-other"), None, None, Smime::None),
+            ("multipart", "encrypted", Some("application/pgp-encrypted"), None, None, Smime::Encrypted),
+            ("application", "pkcs7-mime", None, Some("signed-data"), None, Smime::Signed),
+            ("application", "x-pkcs7-mime", None, Some("enveloped-data"), None, Smime::Encrypted),
+            ("application", "octet-stream", None, None, Some("smime.p7m"), Smime::Encrypted),
+            ("application", "octet-stream", None, None, Some("plan.pdf"), Smime::None),
+            ("text", "plain", None, None, None, Smime::None),
+        ] {
+            assert_eq!(Smime::from_content_type(kind, subtype, protocol, smime_type, name), want, "{kind}/{subtype} {smime_type:?} {name:?}");
+        }
     }
 
     #[test]

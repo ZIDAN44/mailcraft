@@ -152,6 +152,25 @@ proptest::proptest! {
         let (tasks, tasks_back, events, events_back) = round_trip(&text);
         proptest::prop_assert_eq!((tasks, events), (tasks_back, events_back), "{:?}", text);
     }
+
+    /// Issue #325: any message id a task is linked to reads back the same from what's written
+    /// (or, with a character no id has, links nothing), and its other lines stay.
+    #[test]
+    fn a_message_link_survives_writing(id in "\\PC{0,60}") {
+        let mut t = Task { uid: "t".into(), title: "x".into(), extra: vec!["X-KEPT:1".into()], ..Default::default() };
+        t.set_message(&id);
+        let back = parse(&write_calendar(&[], &[t.clone()], 1_800_000_000), 0).tasks.remove(0);
+        let want = id.trim_matches(|c: char| c.is_whitespace() || c == '<' || c == '>').to_string();
+        proptest::prop_assert_eq!(back.message_id(), t.message_id(), "{:?}", id);
+        if let Some(read) = t.message_id() {
+            proptest::prop_assert_eq!(back.message_id(), Some(want));
+            // Linked again to the id it reads back, it writes the same link.
+            let mut again = t.clone();
+            again.set_message(&read);
+            proptest::prop_assert_eq!(&again.extra, &t.extra, "{:?}", id);
+        }
+        proptest::prop_assert!(back.extra.iter().any(|l| l == "X-KEPT:1"));
+    }
 }
 
 /// What the proptest builds calendars of.
@@ -182,3 +201,108 @@ const PIECES: &[&str] = &[
     "\u{0}\r\n",
     "BEGIN:VTARY:x;RELATED=END:-PT1H\r\n",
 ];
+
+/// Found in review (issue #201): a server's to-do changed here went back with what MailCraft
+/// keeps of it alone: its due time of day as a day, its second alarm gone, `CANCELLED` as
+/// needing action, `CREATED` dropped. What a task keeps less of now goes back as it was while
+/// it's unchanged here; what's changed here is written as MailCraft writes it.
+#[test]
+fn a_servers_todo_keeps_what_a_task_keeps_less_of() {
+    let todo = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Nextcloud Tasks//EN\r\n\
+BEGIN:VTIMEZONE\r\nTZID:Europe/Berlin\r\nBEGIN:STANDARD\r\nDTSTART:19701025T030000\r\nTZOFFSETFROM:+0200\r\nTZOFFSETTO:+0100\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\nEND:STANDARD\r\n\
+BEGIN:DAYLIGHT\r\nDTSTART:19700329T020000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0200\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU\r\nEND:DAYLIGHT\r\nEND:VTIMEZONE\r\n\
+BEGIN:VTODO\r\nUID:nc-1\r\nCREATED:20261101T090000Z\r\nSEQUENCE:3\r\nSUMMARY:Submit the report\r\nSTATUS:CANCELLED\r\n\
+DTSTART;TZID=Europe/Berlin:20261123T090000\r\nDUE;TZID=Europe/Berlin:20261125T170000\r\n\
+BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER;RELATED=END:-PT1H\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER;RELATED=END:-P1D\r\nEND:VALARM\r\n\
+END:VTODO\r\nEND:VCALENDAR\r\n";
+    let task = parse(todo, 0).tasks.remove(0);
+    assert_eq!((task.status, task.due.map(|d| d % 86_400)), (TaskStatus::Deferred, Some(0)), "a day, and Deferred, here");
+    // 17:00 in Berlin, 16:00 UTC; and its start, 09:00 there.
+    assert_eq!((task.due_at().map(|t| t % 86_400), task.start_at().map(|t| t % 86_400)), (Some(16 * 3600), Some(8 * 3600)));
+    // Unchanged here but its title: everything else as it was.
+    let mut changed = task.clone();
+    changed.title = "Submit the final report".into();
+    let back = write_calendar(&[], &[changed], 1_800_000_000);
+    for kept in [
+        "DUE:20261125T160000Z",
+        "DTSTART:20261123T080000Z",
+        "STATUS:CANCELLED",
+        "CREATED:20261101T090000Z",
+        "SEQUENCE:3",
+        "TRIGGER;RELATED=END:-PT1H",
+        "TRIGGER;RELATED=END:-P1D",
+        "ACTION:AUDIO",
+        "SUMMARY:Submit the final report",
+    ] {
+        assert!(back.contains(kept), "{kept}: {back}");
+    }
+    assert_eq!(back.matches("BEGIN:VALARM").count(), 2, "{back}");
+    assert!(!back.contains("NEEDS-ACTION") && !back.contains("VALUE=DATE:"), "{back}");
+    // Read back: the same task.
+    let again = parse(&back, 0).tasks.remove(0);
+    assert_eq!((again.due, again.start, again.status, again.reminder), (task.due, task.start, task.status, task.reminder));
+
+    // Changed here: its status and reminder written as MailCraft writes them; its due day moved,
+    // at the time it had (issue #294: it went back as a day alone, the time set elsewhere lost).
+    let mut moved = task.clone();
+    moved.due = moved.due.map(|d| d + 86_400);
+    moved.set_done(true, 1_800_000_000);
+    moved.reminder = Some(1_800_000_000);
+    assert_eq!(moved.due_at(), Some(task.due_at().unwrap() + 86_400), "the time it had, a day on");
+    let back = write_calendar(&[], &[moved], 1_800_000_000);
+    assert!(back.contains("DUE:20261126T160000Z") && back.contains("STATUS:COMPLETED"), "{back}");
+    assert!(back.contains("DTSTART:20261123T080000Z"), "its start unchanged: {back}");
+    assert_eq!(back.matches("BEGIN:VALARM").count(), 1, "the new reminder alone: {back}");
+    assert!(!back.contains("CANCELLED") && !back.contains("ACTION:AUDIO"), "{back}");
+}
+
+/// Issue #325: a subtask, as Nextcloud's Tasks and Thunderbird write one, keeps its parent when
+/// it's changed here; a `RELATED-TO` that names a child or a sibling, or one inside an alarm,
+/// isn't its parent, nor is the task itself.
+#[test]
+fn a_subtask_keeps_its_parent() {
+    let todos = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Nextcloud Tasks v0.16.1\r\n\
+BEGIN:VTODO\r\nUID:parent-1\r\nSUMMARY:Plan the trip\r\nEND:VTODO\r\n\
+BEGIN:VTODO\r\nUID:child-1\r\nSUMMARY:Book flights\r\nRELATED-TO;RELTYPE=PARENT:parent-1\r\nX-APPLE-SORT-ORDER:2\r\nEND:VTODO\r\n\
+BEGIN:VTODO\r\nUID:child-2\r\nSUMMARY:Pack\r\nRELATED-TO:parent-1\r\nEND:VTODO\r\n\
+BEGIN:VTODO\r\nUID:other\r\nSUMMARY:Sibling\r\nRELATED-TO;RELTYPE=SIBLING:parent-1\r\nRELATED-TO;RELTYPE=CHILD:child-1\r\n\
+BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT1H\r\nRELATED-TO:parent-1\r\nEND:VALARM\r\nEND:VTODO\r\n\
+BEGIN:VTODO\r\nUID:self\r\nSUMMARY:Itself\r\nRELATED-TO;RELTYPE=\"PARENT\":self\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+    let cal = parse(todos, 0);
+    let parents: Vec<Option<String>> = cal.tasks.iter().map(Task::parent).collect();
+    assert_eq!(parents, [None, Some("parent-1".into()), Some("parent-1".into()), None, None]);
+    // Changed here, done: its parent and what else it said go back as they were.
+    let mut child = cal.tasks[1].clone();
+    child.title = "Book the flights".into();
+    child.set_done(true, 1_800_000_000);
+    let back = write_calendar(&[], &[child], 1_800_000_000);
+    assert!(back.contains("RELATED-TO;RELTYPE=PARENT:parent-1") && back.contains("X-APPLE-SORT-ORDER:2"), "{back}");
+    assert_eq!(parse(&back, 0).tasks[0].parent().as_deref(), Some("parent-1"));
+}
+
+/// Issue #325: a task made from a message links to it by its `Message-ID`, as a `mid:` address
+/// in its `URL` (RFC 2392), which reads back as the id; another task's `URL` (a web page) isn't
+/// a message, and a link set again replaces the one it had.
+#[test]
+fn a_task_links_to_its_message() {
+    let mut t = Task { uid: "t".into(), title: "Answer Sam".into(), ..Default::default() };
+    assert_eq!(t.message_id(), None);
+    t.set_message("<CAF=x7 r@mail.example>");
+    assert_eq!(t.extra, ["URL:mid:CAF=x7%20r@mail.example"]);
+    let back = write_calendar(&[], &[t.clone()], 1_800_000_000);
+    assert!(back.contains("URL:mid:CAF=x7%20r@mail.example"), "{back}");
+    let read = parse(&back, 0).tasks.remove(0);
+    assert_eq!(read.message_id().as_deref(), Some("CAF=x7 r@mail.example"));
+    t.set_message("second@mail.example");
+    assert_eq!((t.extra.len(), t.message_id().as_deref()), (1, Some("second@mail.example")));
+    // Nothing to link: as it was.
+    for bad in ["", "<>", &"x".repeat(2000), "a\r\nURL:https://evil.example"] {
+        let mut u = t.clone();
+        u.set_message(bad);
+        assert_eq!(u.extra, t.extra, "{bad:?}");
+    }
+    let web = parse("BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:w\r\nURL:https://tracker.example/1\r\nEND:VTODO\r\nEND:VCALENDAR\r\n", 0);
+    assert_eq!(web.tasks[0].message_id(), None);
+    let part = parse("BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:w\r\nURL:MID:abc%40mail.example/part2\r\nEND:VTODO\r\nEND:VCALENDAR\r\n", 0);
+    assert_eq!(part.tasks[0].message_id().as_deref(), Some("abc@mail.example"));
+}

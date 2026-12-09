@@ -1,14 +1,21 @@
 //! Sending what changed here: deletions, appointments made or changed, contacts and notes
 //! (those two made again whole). What the server refuses is said with the sync's errors.
 
+use super::answering::{self, Answer};
 use super::*;
 
+/// Delete an item (to Deleted Items). Which of a task's occurrences go is said for every item:
+/// Exchange deletes no task without it ("AffectedTaskOccurrences attribute is required for Task
+/// items", issue #230), and the others take it.
 fn delete(c: &Client, id: &str) -> Result<()> {
-    c.call_one(&format!(
-        "<m:DeleteItem DeleteType=\"MoveToDeletedItems\" SendMeetingCancellations=\"SendToNone\"><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:DeleteItem>",
-        esc(id)
-    ))
-    .map(drop)
+    c.call_one(&deletion(&format!("<t:ItemId Id=\"{}\"/>", esc(id)))).map(drop)
+}
+
+/// A `DeleteItem` of `target` (an `ItemId`, or an `OccurrenceItemId`), as [`delete`] asks it.
+fn deletion(target: &str) -> String {
+    format!(
+        "<m:DeleteItem DeleteType=\"MoveToDeletedItems\" SendMeetingCancellations=\"SendToNone\" AffectedTaskOccurrences=\"AllOccurrences\"><m:ItemIds>{target}</m:ItemIds></m:DeleteItem>"
+    )
 }
 
 /// What was deleted here, deleted there (in someone else's calendar when it was in theirs): one
@@ -18,13 +25,15 @@ fn delete(c: &Client, id: &str) -> Result<()> {
 /// again, as it may be taken later.
 pub(super) fn push_deletions(c: &Client, pim: &Pim, out: &mut DavSync) {
     for t in &pim.deleted {
-        match in_calendar(c, &t.calendar, || delete(c, t.href.trim_start_matches("contact:").trim_start_matches("note:"))) {
+        match in_calendar(c, &t.calendar, || delete(c, t.href.trim_start_matches("contact:").trim_start_matches("note:").trim_start_matches("task:")))
+        {
             Ok(()) => out.deleted.push(t.href.clone()),
             Err(e) if crate::ews::gone(&e) => out.deleted.push(t.href.clone()),
             Err(e) => {
                 if crate::ews::no_such_id(&e) {
                     out.deleted.push(t.href.clone());
                 }
+                log::warn!("a deletion not sent: {e}");
                 out.errors.push(e.to_string());
             }
         }
@@ -32,59 +41,213 @@ pub(super) fn push_deletions(c: &Client, pim: &Pim, out: &mut DavSync) {
 }
 
 /// The events made or changed here: made in their calendar, or changed field by field (no
-/// meeting mail sent).
+/// meeting mail sent). The user's answer to a meeting in their own calendar is given there, as
+/// the server's own ([`answering`]); one it can't give is said, for MailCraft to mail.
 pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
+    let me = c.own_addresses();
     for e in pim.events.iter().filter(|e| e.dirty) {
+        let mine = (e.calendar == CALENDAR).then_some(me.as_slice());
         let fields = event_fields(&e.event);
         let owner = mailcraft_model::pim::shared_calendar_owner(&e.calendar);
+        // A changed occurrence made here (issue #241): made from the series' own occurrence on
+        // the server (by the series' item and its number), not a new appointment beside it. Its
+        // series not on the server yet: it goes once the series is there.
+        let occurrence = match e.event.recurrence_id.filter(|_| e.href.is_empty()) {
+            Some(at) => match occurrence_of_series(pim, e, at) {
+                Some(id) => Some(id),
+                None => continue,
+            },
+            None => None,
+        };
         let r = in_calendar(c, &e.calendar, || {
-            if e.href.is_empty() {
+            if let Some(occurrence) = &occurrence {
+                update(c, occurrence, &e.event, &fields, mine).map(|r| (r.id, r.key, r.answer))
+            } else if e.href.is_empty() {
                 let body: String = fields.iter().map(|(_, x)| x.as_str()).collect();
                 c.call_one(&format!(
                     "<m:CreateItem SendMeetingInvitations=\"SendToNone\"><m:SavedItemFolderId>{}</m:SavedItemFolderId>\
                      <m:Items><t:CalendarItem>{body}</t:CalendarItem></m:Items></m:CreateItem>",
                     calendar_folder(owner)
                 ))
-                .map(|m| id_and_key(m.find("ItemId")))
-            } else {
-                let mut updates: String = fields
-                    .iter()
-                    .map(|(name, x)| {
-                        let uri =
-                            if matches!(*name, "Subject" | "Sensitivity" | "Body" | "Categories" | "ReminderIsSet" | "ReminderMinutesBeforeStart") {
-                                format!("item:{name}")
-                            } else {
-                                format!("calendar:{name}")
-                            };
-                        format!("<t:SetItemField><t:FieldURI FieldURI=\"{uri}\"/><t:CalendarItem>{x}</t:CalendarItem></t:SetItemField>")
-                    })
-                    .collect();
-                if e.event.rrule.is_none() {
-                    updates.push_str("<t:DeleteItemField><t:FieldURI FieldURI=\"calendar:Recurrence\"/></t:DeleteItemField>");
-                }
-                c.call_one(&format!(
-                    "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\" SendMeetingInvitationsOrCancellations=\"SendToNone\"><m:ItemChanges>\
-                     <t:ItemChange><t:ItemId Id=\"{}\"/><t:Updates>{updates}</t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>",
-                    esc(&e.href)
-                ))
                 .map(|m| {
                     let (id, key) = id_and_key(m.find("ItemId"));
-                    (if id.is_empty() { e.href.clone() } else { id }, key)
+                    (id, key, Answer::Nothing)
                 })
+            } else {
+                update(c, &format!("<t:ItemId Id=\"{}\"/>", esc(&e.href)), &e.event, &fields, mine)
+                    .and_then(|r| {
+                        // Declined, it's gone from the calendar there: nothing left to take out.
+                        if r.answer != Answer::Declined {
+                            take_out_occurrences(c, &e.href, &e.event, r.taken_out.as_deref())?;
+                        }
+                        Ok((r.id, r.key, r.answer))
+                    })
+                    .map(|(id, key, answer)| (if id.is_empty() { e.href.clone() } else { id }, key, answer))
             }
         });
+        // A part of a meeting declined whole here, gone with it on the server: done, not refused
+        // at every sync.
+        let r = match r {
+            Err(x) if crate::ews::gone(&x) && mine.is_some_and(|me| answering::declined(&e.event, me)) => {
+                Ok((e.href.clone(), e.etag.clone(), Answer::Declined))
+            }
+            r => r,
+        };
         match r {
             // Someone else's event stays in their calendar.
-            Ok((href, etag)) => out.pushed_events.push(StoredEvent {
-                calendar: if owner.is_some() { e.calendar.clone() } else { CALENDAR.into() },
-                href,
-                etag,
-                event: e.event.clone(),
-                dirty: false,
-            }),
+            Ok((href, etag, answer)) => {
+                if answer == Answer::Unanswerable {
+                    out.mail_answers.push((e.event.uid.clone(), e.event.recurrence_id));
+                }
+                out.pushed_events.push(StoredEvent {
+                    calendar: if owner.is_some() { e.calendar.clone() } else { CALENDAR.into() },
+                    href,
+                    etag,
+                    event: e.event.clone(),
+                    dirty: false,
+                });
+            }
+            // A field the server won't let be set on this item: sent again, it's refused again,
+            // at every sync (issue #312). The server's copy, read again in this sync, is kept,
+            // and that's said once.
+            Err(x) if crate::ews::property_refused(&x) => {
+                out.refused.push(e.event.uid.clone());
+                out.errors.push(format!("{}: {x}; the server's copy is kept", e.event.summary));
+            }
             Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
         }
     }
+}
+
+/// Change the appointment `target` (its `ItemId`, or an `OccurrenceItemId`) to `e`: only the
+/// fields its copy on the server doesn't have as they are here, as Outlook writes only what was
+/// changed. Every field went, those not changed too: an answer or a reminder set here rewrote the
+/// series' rule and times, which Exchange won't let be set on some items (issue #312), and a rule
+/// set again makes the series anew, without its changed occurrences (grommunio). The
+/// server's copy can't be read: every field, as before. Nothing to change: nothing sent. In the
+/// user's own calendar (`me`, their addresses), their answer goes first ([`answering`]).
+fn update(c: &Client, target: &str, e: &CalEvent, fields: &[(&'static str, String)], me: Option<&[&str]>) -> Result<Updated> {
+    let theirs = server_copy(c, target);
+    let answer = match (me, theirs.as_ref()) {
+        (Some(me), Some(t)) => answering::answer(c, e, t, me)?,
+        _ => Answer::Nothing,
+    };
+    // Declined there, it's out of the calendar: nothing left to change.
+    if answer == Answer::Declined {
+        let (id, key) = id_and_key(theirs.as_ref().and_then(|t| t.child("ItemId")));
+        return Ok(Updated { id, key, taken_out: None, answer });
+    }
+    let before = theirs.as_ref().and_then(|t| appointment(t, None));
+    let (updates, names) = event_updates(e, fields, before.as_ref());
+    // A rule set again makes the series anew, none of its occurrences taken out.
+    let taken_out = before.map(|b| b.exdates).filter(|_| !names.contains(&"Recurrence"));
+    if names.is_empty() {
+        let (id, key) = id_and_key(theirs.as_ref().and_then(|t| t.child("ItemId")));
+        return Ok(Updated { id, key, taken_out, answer });
+    }
+    c.call_one(&format!(
+        "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\" SendMeetingInvitationsOrCancellations=\"SendToNone\"><m:ItemChanges>\
+         <t:ItemChange>{target}<t:Updates>{updates}</t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>"
+    ))
+    .map(|m| {
+        let (id, key) = id_and_key(m.find("ItemId"));
+        Updated { id, key, taken_out, answer }
+    })
+    .inspect_err(|x| {
+        // What kind of item, and what was sent: the notice says the appointment's title alone.
+        let kind = theirs.as_ref().and_then(|t| t.text_of("CalendarItemType")).map_or("unknown", str::trim);
+        log::warn!("an appointment's change not sent (a {kind} item; sent {}): {x}", names.join(", "));
+    })
+}
+
+/// An appointment changed ([`update`]): its id and change key, the occurrences its server copy
+/// has taken out after the change (`None`: not known), and what was done with the user's answer.
+struct Updated {
+    id: String,
+    key: String,
+    taken_out: Option<Vec<i64>>,
+    answer: Answer,
+}
+
+/// The occurrences taken out of the series `e` here (its `EXDATE`s, a deleted or declined one)
+/// that the server's copy still has (`theirs`: those it has taken out; `None`, not known), deleted
+/// there as Outlook deletes one occurrence: by the series' item `master` and the occurrence's
+/// number (`OccurrenceItemId`). Kept here alone, the next sync brought them back. One the server
+/// has taken out already, or that its series doesn't have, has nothing left to do.
+fn take_out_occurrences(c: &Client, master: &str, e: &CalEvent, theirs: Option<&[i64]>) -> Result<()> {
+    if e.recurrence_id.is_some() || e.rrule.is_none() {
+        return Ok(());
+    }
+    for &at in e.exdates.iter().filter(|at| !theirs.is_some_and(|t| t.contains(at))) {
+        let Some(n) = mailcraft_model::ical::occurrence_number(e, at) else { continue };
+        let target = format!("<t:OccurrenceItemId RecurringMasterId=\"{}\" InstanceIndex=\"{n}\"/>", esc(master));
+        let Some(m) = crate::ews::into_messages(c.call(&deletion(&target))?).into_iter().next() else { continue };
+        let done = ["ErrorCalendarOccurrenceIsDeletedFromRecurrence", "ErrorCalendarOccurrenceIndexIsOutOfRecurrenceRange"];
+        if m.text_of("ResponseCode").is_some_and(|code| done.contains(&code.trim())) {
+            continue;
+        }
+        crate::ews::check_message(&m)?;
+    }
+    Ok(())
+}
+
+/// The appointment `target` as the server has it now (its fields as a sync reads them); `None`
+/// when it won't give it.
+fn server_copy(c: &Client, target: &str) -> Option<El> {
+    let m = c
+        .call_one(&format!(
+            "<m:GetItem><m:ItemShape><t:BaseShape>AllProperties</t:BaseShape><t:BodyType>Text</t:BodyType>\
+             <t:AdditionalProperties>{}</t:AdditionalProperties></m:ItemShape><m:ItemIds>{target}</m:ItemIds></m:GetItem>",
+            reading::RECURRENCE
+        ))
+        .inspect_err(|x| log::info!("an appointment's copy on the server not read before changing it: {x}"))
+        .ok()?;
+    m.kids.into_iter().find(|k| k.name == "Items")?.kids.into_iter().find(|k| k.name == "CalendarItem")
+}
+
+/// The occurrence `at` of the series `e` belongs to, as Exchange names it: the series' item and
+/// the occurrence's number in it (`OccurrenceItemId`). `None` while the series has no item there.
+fn occurrence_of_series(pim: &Pim, e: &StoredEvent, at: i64) -> Option<String> {
+    let master = pim.events.iter().find(|m| m.event.uid == e.event.uid && m.calendar == e.calendar && m.event.recurrence_id.is_none())?;
+    if master.href.is_empty() {
+        return None;
+    }
+    let n = mailcraft_model::ical::occurrence_number(&master.event, at)?;
+    Some(format!("<t:OccurrenceItemId RecurringMasterId=\"{}\" InstanceIndex=\"{n}\"/>", esc(&master.href)))
+}
+
+/// An appointment's changes, field by field, and the fields' names: those `theirs` (the server's
+/// copy, when it was read) hasn't as `fields` has them, else all. One that stopped repeating has
+/// its rule deleted; a changed occurrence of a series (issue #204) has none of its own to
+/// delete, and isn't asked to: the server could refuse the change for it.
+pub(super) fn event_updates(e: &CalEvent, fields: &[(&'static str, String)], theirs: Option<&CalEvent>) -> (String, Vec<&'static str>) {
+    let now = theirs.map(event_fields);
+    let changed = |name: &str, x: &String| !now.as_ref().is_some_and(|now| now.iter().any(|(n, y)| *n == name && y == x));
+    // The zone goes with the times or the rule it's of, never alone (issue #312): it says how
+    // they're counted, and with neither changed it changes nothing. Exchange refused it
+    // alone on a meeting someone else organised ("Set action is invalid for property",
+    // `calendar:StartTimeZone`), when its name there wasn't the one MailCraft gives that zone, or
+    // the server's copy named none, and the change made here was lost.
+    let timed = fields.iter().any(|(n, x)| matches!(*n, "Start" | "End" | "Recurrence") && changed(n, x));
+    let mut names = Vec::new();
+    let mut updates = String::new();
+    for (name, x) in fields {
+        if !changed(name, x) || (!timed && matches!(*name, "StartTimeZone" | "EndTimeZone")) {
+            continue;
+        }
+        let uri = if matches!(*name, "Subject" | "Sensitivity" | "Body" | "Categories" | "ReminderIsSet" | "ReminderMinutesBeforeStart") {
+            format!("item:{name}")
+        } else {
+            format!("calendar:{name}")
+        };
+        updates.push_str(&format!("<t:SetItemField><t:FieldURI FieldURI=\"{uri}\"/><t:CalendarItem>{x}</t:CalendarItem></t:SetItemField>"));
+        names.push(*name);
+    }
+    if e.rrule.is_none() && e.recurrence_id.is_none() && theirs.is_none_or(|t| t.rrule.is_some()) {
+        updates.push_str("<t:DeleteItemField><t:FieldURI FieldURI=\"calendar:Recurrence\"/></t:DeleteItemField>");
+        names.push("Recurrence");
+    }
+    (updates, names)
 }
 
 /// The contacts made or changed here, made again: a contact's addresses and numbers are

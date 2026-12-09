@@ -24,7 +24,7 @@ param(
   [switch] $SkipBuild
 )
 $ErrorActionPreference = 'Stop'
-$Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 
 function Invoke-Native([string] $What, [scriptblock] $Block) {
   Write-Output "==> $What"
@@ -36,7 +36,7 @@ function Invoke-Native([string] $What, [scriptblock] $Block) {
 $Version = $env:MAILCRAFT_VERSION
 if (-not $Version) {
   $inPkg = $false
-  foreach ($line in Get-Content (Join-Path $Root 'Cargo.toml')) {
+  foreach ($line in Get-Content -LiteralPath (Join-Path $Root 'Cargo.toml')) {
     if ($line -match '^\s*\[') { $inPkg = ($line.Trim() -eq '[workspace.package]'); continue }
     if ($inPkg -and $line -match '^\s*version\s*=\s*"([^"]+)"') { $Version = $Matches[1]; break }
   }
@@ -46,6 +46,11 @@ if (-not $Version) { throw 'could not read [workspace.package] version from Carg
 $MsiVersion = ($Version -split '-')[0]
 
 $Target = switch ($Arch) { 'x64' { 'x86_64-pc-windows-msvc' } 'x86' { 'i686-pc-windows-msvc' } 'arm64' { 'aarch64-pc-windows-msvc' } }
+# The DLL other programs load to send files with MailCraft (crates/mapi, the MSI's alone), for 32-
+# and 64-bit ones. On ARM64 too the 64-bit one is x64: Office there is ARM64EC, which loads x64
+# DLLs and no ARM64 ones.
+$Mapi = [ordered]@{ mapi32 = 'i686-pc-windows-msvc' }
+if ($Arch -ne 'x86') { $Mapi['mapi64'] = 'x86_64-pc-windows-msvc' }
 $Dist = if ($env:DIST) { $env:DIST } else { Join-Path $Root 'dist\release' }
 $TargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $Root 'target' }
 New-Item -ItemType Directory -Force -Path $Dist | Out-Null
@@ -59,11 +64,17 @@ Write-Output "MailCraft $Version for Windows $Arch ($Target)"
 if (-not $SkipBuild) {
   # Static CRT: no VC++ redistributable needed. Scoped to the target so host build scripts and
   # proc-macros are unaffected.
-  $flagVar = 'CARGO_TARGET_' + ($Target.ToUpper() -replace '-', '_') + '_RUSTFLAGS'
-  [Environment]::SetEnvironmentVariable($flagVar, '-C target-feature=+crt-static')
+  foreach ($t in @($Target) + @($Mapi.Values)) {
+    $flagVar = 'CARGO_TARGET_' + ($t.ToUpper() -replace '-', '_') + '_RUSTFLAGS'
+    [Environment]::SetEnvironmentVariable($flagVar, '-C target-feature=+crt-static')
+  }
   # Fail the build (rather than warn) if the icon/VERSIONINFO can't be embedded.
   $env:MAILCRAFT_REQUIRE_WINRES = '1'
   Invoke-Native "cargo build ($Target)" { cargo build --release --locked -p mailcraft -p mailcraft-cli --target $Target }
+  foreach ($t in $Mapi.Values) {
+    if (Get-Command rustup -ErrorAction SilentlyContinue) { Invoke-Native "rustup target add $t" { rustup target add $t } }
+    Invoke-Native "cargo build mailcraft-mapi ($t)" { cargo build --release --locked -p mailcraft-mapi --target $t }
+  }
 }
 
 $Bin = Join-Path $TargetDir "$Target\release"
@@ -94,26 +105,36 @@ $Icons = [MailCraft.Shell]::ExtractIconEx((Join-Path $Bin 'mailcraft.exe'), -1, 
 if ($Icons -eq 0) { throw 'mailcraft.exe has no embedded icon: rebuild it with MAILCRAFT_REQUIRE_WINRES=1 (omit -SkipBuild)' }
 Write-Output "ok mailcraft.exe: $Icons embedded icon group(s)"
 $Stage = Join-Path $TargetDir "windows-package\$Arch"
-Remove-Item -Recurse -Force $Stage -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $Stage -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null
 Copy-Item (Join-Path $Bin 'mailcraft.exe'), (Join-Path $Bin 'mailcraft-cli.exe') $Stage
 
-& (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage 'mailcraft.exe') (Join-Path $Stage 'mailcraft-cli.exe')
+foreach ($kind in $Mapi.Keys) {
+  $dll = Join-Path $TargetDir "$($Mapi[$kind])\release\mailcraft_mapi.dll"
+  $h = Get-PeHeader $dll
+  $want = if ($kind -eq 'mapi32') { 0x14C } else { 0x8664 }
+  if ($h.Machine -ne $want) { throw "$dll is for machine 0x$('{0:X}' -f $h.Machine), expected 0x$('{0:X}' -f $want)" }
+  New-Item -ItemType Directory -Force -Path (Join-Path $Stage $kind) | Out-Null
+  Copy-Item $dll (Join-Path $Stage $kind)
+}
+$Dlls = @($Mapi.Keys | ForEach-Object { Join-Path $Stage "$_\mailcraft_mapi.dll" })
+
+& (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage 'mailcraft.exe') (Join-Path $Stage 'mailcraft-cli.exe') @Dlls
 
 # ---- MSI ---------------------------------------------------------------------------------------
 $Msi = Join-Path $Dist "mailcraft-$Version-windows-$Arch.msi"
 Invoke-Native 'wix build' {
-  wix build (Join-Path $PSScriptRoot 'mailcraft.wxs') -arch $Arch `
-    -d "Version=$MsiVersion" -d "BinDir=$Stage" -d "IconPath=$(Join-Path $Root 'assets\app-icon\mailcraft.ico')" `
+  wix build (Join-Path $PSScriptRoot 'mailcraft.wxs') (Join-Path $PSScriptRoot 'setup-ui.wxs') -arch $Arch `
+    -d "Version=$MsiVersion" -d "DisplayVersion=$Version" -d "BinDir=$Stage" -d "IconPath=$(Join-Path $Root 'assets\app-icon\mailcraft.ico')" `
     -o $Msi
 }
 # wix writes its debug symbols (.wixpdb) next to the MSI; keep them out of the release assets.
-Remove-Item -Force -ErrorAction SilentlyContinue ([IO.Path]::ChangeExtension($Msi, '.wixpdb'))
+Remove-Item -LiteralPath ([IO.Path]::ChangeExtension($Msi, '.wixpdb')) -Force -ErrorAction SilentlyContinue
 & (Join-Path $PSScriptRoot 'sign.ps1') $Msi
 
 # ---- portable zip ------------------------------------------------------------------------------
 $Portable = Join-Path $TargetDir "windows-package\mailcraft-$Version-windows-$Arch-portable"
-Remove-Item -Recurse -Force $Portable -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $Portable -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Portable | Out-Null
 Copy-Item (Join-Path $Stage '*.exe') $Portable
 foreach ($f in 'README.md', 'LICENSE', 'LICENSE-MIT', 'LICENSE-APACHE', 'ATTRIBUTION.md') {
@@ -124,7 +145,7 @@ foreach ($f in 'README.md', 'LICENSE', 'LICENSE-MIT', 'LICENSE-APACHE', 'ATTRIBU
 # to the exe, passwords stay in memory (issue #4; see apps/mailcraft/src/startup/portable.rs).
 Copy-Item (Join-Path $PSScriptRoot 'portable.txt') $Portable
 $Zip = Join-Path $Dist "mailcraft-$Version-windows-$Arch-portable.zip"
-Remove-Item -Force $Zip -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $Zip -Force -ErrorAction SilentlyContinue
 Compress-Archive -Path $Portable -DestinationPath $Zip
 
 # Smoke-test the CLI when this machine can run it. An ARM64 build made on an x64 runner can't run

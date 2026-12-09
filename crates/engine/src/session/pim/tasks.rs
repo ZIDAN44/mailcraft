@@ -1,14 +1,18 @@
-//! Tasks (Outlook's Tasks): each account's, kept with its calendar and contacts (`pim.json`) on
-//! this computer only (owner's decision: no CalDAV or Microsoft To Do sync). A task with a due
-//! day shows in the calendar that day, drawn from the task ([`Session::task_items`]): it isn't
-//! copied into the events. Marking a repeating task done keeps a done copy and moves the task to
-//! its next due day, as Outlook does.
+//! Tasks (Outlook's Tasks): each account's, kept with its calendar and contacts (`pim.json`),
+//! and on its server where that keeps them: an on-premises Exchange account's Tasks folder
+//! (issue #161), a CalDAV server's task lists (issue #201). No Microsoft To Do sync. A task with
+//! a due day shows in the calendar that day, drawn from the task ([`Session::task_items`]): it
+//! isn't copied into the events. Marking a repeating task done keeps a done copy and moves the
+//! task to its next due day, as Outlook does.
 
 use mailcraft_model::pim::{StoredTask, TASK_NOTES_KEPT, Task, task_day};
 use mailcraft_model::search::{fold_all, folded_has_phrase};
 
 use super::reminders::{REMINDER_KEPT_AFTER_END, ReminderKey};
 use super::*;
+
+mod grouping;
+pub use grouping::{SUBTASK_DEPTH_MAX, TaskHeading, TaskLine};
 
 /// Most tasks an account keeps, and most characters in a title and in the notes.
 const MAX_TASKS: usize = 10_000;
@@ -19,10 +23,11 @@ const NEXT_WITHIN: i64 = 10 * 366 * 86_400;
 /// The calendar a task is drawn in (it's no calendar's).
 pub const TASKS_CALENDAR: &str = "tasks";
 
-/// A task with the account it's in.
+/// A task with the account it's in, and its CalDAV task list (empty: none).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TaskRef {
     pub account: String,
+    pub list: String,
     pub task: Task,
 }
 
@@ -30,16 +35,21 @@ pub struct TaskRef {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ListedTask<'a> {
     pub account: &'a str,
+    /// Its CalDAV task list (empty: none).
+    pub list: &'a str,
     pub task: &'a Task,
     /// Its place among its account's tasks (`Pim::tasks`), to find it again without a search.
     pub at: usize,
 }
 
 /// How tasks are listed (Outlook's Arrange by for tasks). Done ones go last whichever it is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Those but A to Z and Last changed put them under headings, as Outlook's do (issue #325):
+/// [`Session::task_lines`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum TasksOrder {
-    /// The soonest due first; those with no due day after them.
+    /// The soonest due first; those with no due day after them. Under when they're due (Overdue,
+    /// Today… No date), as the To-Do Bar has them.
     #[default]
     Due,
     /// The most important first, then by due day.
@@ -48,10 +58,24 @@ pub enum TasksOrder {
     Title,
     /// The last changed first.
     Modified,
+    /// Under each category, A to Z (a task in two under both), then those in none; by due day.
+    Categories,
+    /// Under each status, in Status's order; by due day.
+    Status,
+    /// Under each task list (Outlook's Folder), as the side pane lists them; by due day.
+    List,
 }
 
 impl TasksOrder {
-    pub const ALL: [TasksOrder; 4] = [TasksOrder::Due, TasksOrder::Priority, TasksOrder::Title, TasksOrder::Modified];
+    pub const ALL: [TasksOrder; 7] = [
+        TasksOrder::Due,
+        TasksOrder::Priority,
+        TasksOrder::Title,
+        TasksOrder::Modified,
+        TasksOrder::Categories,
+        TasksOrder::Status,
+        TasksOrder::List,
+    ];
 
     pub fn code(self) -> &'static str {
         match self {
@@ -59,11 +83,43 @@ impl TasksOrder {
             TasksOrder::Priority => "priority",
             TasksOrder::Title => "title",
             TasksOrder::Modified => "modified",
+            TasksOrder::Categories => "categories",
+            TasksOrder::Status => "status",
+            TasksOrder::List => "list",
         }
     }
 
     pub fn from_code(s: &str) -> Option<TasksOrder> {
         TasksOrder::ALL.into_iter().find(|o| o.code().eq_ignore_ascii_case(s.trim()))
+    }
+}
+
+/// Which tasks the list shows, as Outlook's views of Tasks pick them (issue #325): every one
+/// (or, with `Prefs::tasks_hide_done`, those not done: Active tasks), those due in the next
+/// seven days, those overdue, or those done.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TasksView {
+    #[default]
+    All,
+    /// Not done, due today or in the six days after.
+    Next7Days,
+    Overdue,
+    Completed,
+}
+
+impl TasksView {
+    /// The views, as `task.view` names them: Active tasks is All with the done ones hidden.
+    pub const CODES: [&'static str; 5] = ["all", "active", "next7Days", "overdue", "completed"];
+
+    /// Whether a task not done or done (`t`) is shown, `today` a local day.
+    fn shows(self, t: &Task, today: i64) -> bool {
+        match self {
+            TasksView::All => true,
+            TasksView::Next7Days => !t.is_done() && t.due_day().is_some_and(|d| (today..today.saturating_add(7)).contains(&d)),
+            TasksView::Overdue => t.overdue(today),
+            TasksView::Completed => t.is_done(),
+        }
     }
 }
 
@@ -136,7 +192,10 @@ impl Session {
         let rank = |r: &ListedTask<'_>| std::cmp::Reverse(r.task.priority);
         // The uid borrowed (it was copied for every task, every frame).
         match self.prefs.tasks_order {
-            TasksOrder::Due => out.sort_by_cached_key(|r| (r.task.is_done(), due(r), rank(r), title(r), r.task.uid.as_str())),
+            // Under their headings, by due day ([`Session::task_lines`]).
+            TasksOrder::Due | TasksOrder::Categories | TasksOrder::Status | TasksOrder::List => {
+                out.sort_by_cached_key(|r| (r.task.is_done(), due(r), rank(r), title(r), r.task.uid.as_str()))
+            }
             TasksOrder::Priority => out.sort_by_cached_key(|r| (r.task.is_done(), rank(r), due(r), title(r), r.task.uid.as_str())),
             TasksOrder::Title => out.sort_by_cached_key(|r| (r.task.is_done(), title(r), r.task.uid.as_str())),
             TasksOrder::Modified => out.sort_by_key(|r| (r.task.is_done(), std::cmp::Reverse(r.task.modified), r.task.uid.as_str())),
@@ -151,25 +210,229 @@ impl Session {
         (list.len(), list.iter().filter(|r| r.task.overdue(today)).count())
     }
 
-    /// The tasks a search finds, done ones left out when the list hides them, in no order.
+    /// The task list shown alone (issue #201): the one chosen, while an account has it.
+    pub fn shown_task_list(&self) -> Option<&str> {
+        let l = self.prefs.tasks_list.as_deref()?;
+        self.pim.values().any(|p| p.task_lists.iter().any(|x| x.id == l)).then_some(l)
+    }
+
+    /// The view of the tasks shown (issue #325), as `task.view` names it: Active tasks is every
+    /// task with the done ones hidden.
+    pub fn tasks_view_code(&self) -> &'static str {
+        match self.prefs.tasks_view {
+            TasksView::All if self.prefs.tasks_hide_done => "active",
+            TasksView::All => "all",
+            TasksView::Next7Days => "next7Days",
+            TasksView::Overdue => "overdue",
+            TasksView::Completed => "completed",
+        }
+    }
+
+    /// Show the tasks of a view ([`TasksView::CODES`]).
+    pub fn set_tasks_view(&mut self, code: &str) -> CmdResult {
+        let (view, hide_done) = match code.trim() {
+            c if c.eq_ignore_ascii_case("all") => (TasksView::All, false),
+            c if c.eq_ignore_ascii_case("active") => (TasksView::All, true),
+            c if c.eq_ignore_ascii_case("next7Days") => (TasksView::Next7Days, false),
+            c if c.eq_ignore_ascii_case("overdue") => (TasksView::Overdue, false),
+            c if c.eq_ignore_ascii_case("completed") => (TasksView::Completed, false),
+            c => return Err(CmdError::Params(format!("`view` is {}, not `{c}`", TasksView::CODES.join(", ")))),
+        };
+        self.prefs.tasks_view = view;
+        self.prefs.tasks_hide_done = hide_done;
+        Ok(serde_json::json!({"view": self.tasks_view_code()}))
+    }
+
+    /// The tasks a search finds, of the view shown (done ones left out when the list hides
+    /// them), in no order; of the task list shown alone, when one is.
     fn tasks_matching(&self, query: &str) -> Vec<ListedTask<'_>> {
         let words: Vec<String> = fold_all(query).split(' ').filter(|w| !w.is_empty()).map(str::to_string).collect();
-        let hide_done = self.prefs.tasks_hide_done;
+        let view = self.prefs.tasks_view;
+        let hide_done = self.prefs.tasks_hide_done && view == TasksView::All;
+        let today = mailcraft_model::dates::today(&self.clock);
+        let only = self.shown_task_list();
         self.pim
             .iter()
             .flat_map(|(a, p)| {
                 p.tasks
                     .iter()
                     .enumerate()
-                    .filter(|(_, t)| !(hide_done && t.task.is_done()) && task_matches(&t.task, &words))
-                    .map(|(at, t)| ListedTask { account: a, task: &t.task, at })
+                    .filter(|(_, t)| only.is_none_or(|l| t.list == l))
+                    .filter(move |(_, t)| !(hide_done && t.task.is_done()) && view.shows(&t.task, today))
+                    .filter(|(_, t)| task_matches(&t.task, &words))
+                    .map(|(at, t)| ListedTask { account: a, list: &t.list, task: &t.task, at })
             })
             .collect()
     }
 
     /// The task with a uid, and its account.
     pub fn find_task(&self, uid: &str) -> Option<TaskRef> {
-        self.pim.iter().find_map(|(a, p)| p.tasks.iter().find(|t| t.task.uid == uid).map(|t| TaskRef { account: a.clone(), task: t.task.clone() }))
+        self.pim.iter().find_map(|(a, p)| {
+            p.tasks.iter().find(|t| t.task.uid == uid).map(|t| TaskRef { account: a.clone(), list: t.list.clone(), task: t.task.clone() })
+        })
+    }
+
+    /// Tasks go to the server only where it keeps them: an on-premises Exchange account's Tasks
+    /// folder (issue #161), as its notes go to its Notes folder.
+    fn tasks_sync(&self, account: &str) -> bool {
+        self.notes_sync(account)
+    }
+
+    /// Whether a task made in `account` (or the one a new task goes to) keeps its link to the
+    /// message it was made from (issue #325): on a CalDAV server, as its `URL`, and on this
+    /// computer; not in an Exchange account's Tasks folder, read back from Exchange as it keeps
+    /// it (Outlook keeps the message itself in the task, as a file, which MailCraft doesn't
+    /// write).
+    pub(crate) fn task_keeps_link(&self, account: Option<&str>) -> bool {
+        self.account_or_shown(account).is_ok_and(|a| !self.tasks_sync(&a))
+    }
+
+    /// The message with this `Message-ID` that's on this computer (issue #325: the one a task
+    /// was made from), wherever it was filed since: the list shown first, then `account`'s
+    /// folders, then every other account's. Folders not read yet are read from the cache, not
+    /// kept read.
+    pub fn message_by_id(&self, id: &str, account: Option<&str>) -> Option<MessageKey> {
+        let id = mailcraft_model::thread::norm_id(id);
+        if id.is_empty() {
+            return None;
+        }
+        let same = |m: &Summary| mailcraft_model::thread::norm_id(&m.message_id) == id;
+        if let Some(m) = self.list.iter().find(|m| same(m)) {
+            return Some(m.key.clone());
+        }
+        let mut accounts: Vec<_> = self.accounts.iter().collect();
+        accounts.sort_by_key(|a| Some(a.config.id.as_str()) != account);
+        for a in accounts {
+            for f in a.folders.iter().filter(|f| f.selectable) {
+                let found = match self.cache.get(&(a.config.id.clone(), f.path.clone())) {
+                    Some(st) => st.messages.iter().find(|m| same(m)).map(|m| m.key.clone()),
+                    // One that can't be read is looked past.
+                    None => self
+                        .store
+                        .as_ref()
+                        .and_then(|s| s.load_folder(&a.config.id, &f.path).ok())
+                        .and_then(|st| st.messages.iter().find(|m| same(m)).map(|m| m.key.clone())),
+                };
+                if found.is_some() {
+                    return found;
+                }
+            }
+        }
+        None
+    }
+
+    /// The accounts a task list can be made on (issue #294): those whose calendars are on a
+    /// CalDAV server, found.
+    pub fn task_list_accounts(&self) -> Vec<&str> {
+        self.accounts
+            .iter()
+            .filter(|a| a.config.has_server() && a.config.graph.is_none() && a.config.ews.is_none())
+            .filter(|a| self.pim.get(&a.config.id).is_some_and(|p| p.caldav_home.as_deref().is_some_and(|h| !h.is_empty())))
+            .map(|a| a.config.id.as_str())
+            .collect()
+    }
+
+    /// Ask for a task list called `name` on `account`'s CalDAV server (or the one on screen's,
+    /// else the first that has one): made at its next sync (issue #294: a server with none kept
+    /// MailCraft's tasks on this computer).
+    pub fn new_task_list(&mut self, account: Option<&str>, name: &str) -> CmdResult {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
+            return Err(CmdError::Params("a task list's name: up to 100 characters, on one line".into()));
+        }
+        let able = self.task_list_accounts();
+        let current = self.current_account().map(|a| a.config.id.clone());
+        let account = match account {
+            Some(a) if able.contains(&a) => a.to_string(),
+            Some(a) => return Err(CmdError::Disabled(format!("`{a}` has no calendar server to make a task list on"))),
+            None => match current.filter(|c| able.contains(&c.as_str())).or_else(|| able.first().map(|a| a.to_string())) {
+                Some(a) => a,
+                None => return Err(CmdError::Disabled("no account has a calendar server to make a task list on".into())),
+            },
+        };
+        let p = self.pim_mut(&account);
+        let taken = p
+            .task_lists
+            .iter()
+            .map(|l| l.name.as_str())
+            .chain(p.new_task_lists.iter().map(String::as_str))
+            .any(|n| n.trim().eq_ignore_ascii_case(name));
+        if taken {
+            return Err(CmdError::Params(format!("there's a task list called “{name}” already")));
+        }
+        p.new_task_lists.push(name.to_string());
+        self.after_pim_change(&account, true);
+        Ok(serde_json::json!({"account": account, "name": name}))
+    }
+
+    /// Each account's CalDAV task lists (issue #201), in the order the server gave them.
+    pub fn task_lists(&self) -> Vec<(&str, &mailcraft_model::pim::TaskList)> {
+        self.accounts
+            .iter()
+            .filter_map(|a| self.pim.get(&a.config.id).map(|p| (a.config.id.as_str(), p)))
+            .flat_map(|(a, p)| p.task_lists.iter().map(move |l| (a, l)))
+            .collect()
+    }
+
+    /// The task list of `account` a task goes to: the one named (one of its own it may write
+    /// to), else the account's default; empty where its server keeps no task lists.
+    fn list_for(&self, account: &str, list: Option<&str>) -> Result<String, CmdError> {
+        let Some(p) = self.pim.get(account) else { return Ok(String::new()) };
+        match list.map(str::trim).filter(|l| !l.is_empty()) {
+            Some(l) => match p.task_lists.iter().find(|x| x.id == l) {
+                Some(x) if x.read_only => Err(CmdError::Disabled(format!("the task list `{}` can't be changed here", x.name))),
+                Some(x) => Ok(x.id.clone()),
+                None => Err(CmdError::Params(format!("no task list `{l}` in this account"))),
+            },
+            None => Ok(p.default_task_list().map(|l| l.id.clone()).unwrap_or_default()),
+        }
+    }
+
+    /// A task in a list the user may only read can't be changed here, nor one whose item on the
+    /// server holds occurrences changed on their own (they'd be lost).
+    fn task_writable(&self, account: &str, list: &str) -> Result<(), CmdError> {
+        if self.pim.get(account).is_some_and(|p| !p.task_list_writable(list)) {
+            return Err(CmdError::Disabled("this task is in a task list that can't be changed here".into()));
+        }
+        Ok(())
+    }
+
+    /// Whether a task's item on the server holds more than it ([`StoredTask::partial`]).
+    pub fn task_partial(&self, uid: &str) -> bool {
+        self.pim.values().flat_map(|p| &p.tasks).any(|t| t.task.uid == uid && t.partial)
+    }
+
+    fn task_whole(&self, uid: &str) -> Result<(), CmdError> {
+        if self.task_partial(uid) {
+            return Err(CmdError::Disabled("this task has occurrences changed on their own elsewhere: change it there".into()));
+        }
+        Ok(())
+    }
+
+    /// Move a task to another of its account's task lists (issue #201): stored in that one,
+    /// deleted from the one it was in.
+    pub fn move_task(&mut self, uid: &str, list: &str) -> CmdResult {
+        let Some(r) = self.find_task(uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
+        self.task_writable(&r.account, &r.list)?;
+        self.task_whole(uid)?;
+        let to = self.list_for(&r.account, Some(list))?;
+        if to == r.list {
+            return Ok(serde_json::json!({"uid": uid, "changed": false}));
+        }
+        let p = self.pim_mut(&r.account);
+        let Some(stored) = p.tasks.iter_mut().find(|t| t.task.uid == uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
+        let gone = (!stored.href.is_empty()).then(|| mailcraft_model::pim::Tombstone {
+            href: stored.href.clone(),
+            etag: stored.etag.clone(),
+            ..Default::default()
+        });
+        stored.list = to.clone();
+        stored.href.clear();
+        stored.etag.clear();
+        stored.dirty = true;
+        p.deleted.extend(gone);
+        self.after_pim_change(&r.account, true);
+        Ok(serde_json::json!({"uid": uid, "list": to}))
     }
 
     fn task_account(&self, uid: &str) -> Result<String, CmdError> {
@@ -178,8 +441,13 @@ impl Session {
 
     /// Add a task; returns its uid (a new one when it has none, or its own is taken).
     pub fn create_task(&mut self, account: Option<&str>, t: Task) -> CmdResult {
+        self.create_task_in(account, None, t)
+    }
+
+    /// Add a task to a task list of its account's server (`None`: the account's default).
+    pub fn create_task_in(&mut self, account: Option<&str>, list: Option<&str>, t: Task) -> CmdResult {
         check_task(&t, None)?;
-        self.add_task(account, t, false)
+        self.add_task(account, list, t, false)
     }
 
     /// Add a to-do from a calendar file: one with the uid of a task already in the account
@@ -192,12 +460,13 @@ impl Session {
         {
             t.start = Some(d);
         }
-        self.add_task(account, t, true)
+        self.add_task(account, None, t, true)
     }
 
-    /// Add a task as it is. `from_file`: it replaces the account's task with its uid and keeps
-    /// its own changed time (else a taken uid gets a new one, and the task is changed now).
-    fn add_task(&mut self, account: Option<&str>, mut t: Task, from_file: bool) -> CmdResult {
+    /// Add a task as it is, in `list` (`None`: the account's default, or the list of the task
+    /// it replaces). `from_file`: it replaces the account's task with its uid and keeps its own
+    /// changed time (else a taken uid gets a new one, and the task is changed now).
+    fn add_task(&mut self, account: Option<&str>, list: Option<&str>, mut t: Task, from_file: bool) -> CmdResult {
         let account = self.account_or_shown(account)?;
         let taken = self.find_task(&t.uid).map(|r| r.account);
         let replaces = from_file && !t.uid.trim().is_empty() && taken.as_deref() == Some(account.as_str());
@@ -210,22 +479,39 @@ impl Session {
             t.modified = now;
         }
         let uid = t.uid.clone();
+        let replaced = replaces.then(|| self.find_task(&uid)).flatten();
+        if let Some(r) = &replaced {
+            self.task_writable(&account, &r.list)?;
+            self.task_whole(&uid)?;
+        }
+        let list = match (list, &replaced) {
+            (None, Some(r)) => r.list.clone(),
+            _ => self.list_for(&account, list)?,
+        };
+        let remote = self.tasks_sync(&account) || !list.is_empty();
         let p = self.pim_mut(&account);
-        if replaces {
+        // One it takes the place of keeps its item on the server: changed there, not made twice.
+        let mut kept = StoredTask::default();
+        if replaces && let Some(at) = p.tasks.iter().position(|x| x.task.uid == uid) {
+            kept = p.tasks.remove(at);
             p.tasks.retain(|x| x.task.uid != uid);
         }
         if p.tasks.len() >= MAX_TASKS {
             return Err(CmdError::Params(format!("an account keeps at most {MAX_TASKS} tasks")));
         }
-        p.tasks.push(StoredTask { task: t });
-        self.after_pim_change(&account, false);
+        p.tasks.push(StoredTask { task: t, list, href: kept.href, etag: kept.etag, dirty: remote, partial: false });
+        self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"uid": uid, "account": account}))
     }
 
     /// Change a task.
     pub fn update_task(&mut self, uid: &str, change: impl FnOnce(&mut Task)) -> CmdResult {
         let account = self.task_account(uid)?;
+        let list = self.find_task(uid).map(|r| r.list).unwrap_or_default();
+        self.task_writable(&account, &list)?;
+        self.task_whole(uid)?;
         let now = self.clock.now;
+        let remote = self.tasks_sync(&account) || !list.is_empty();
         let p = self.pim_mut(&account);
         let Some(stored) = p.tasks.iter_mut().find(|t| t.task.uid == uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
         let before = stored.task.clone();
@@ -239,7 +525,8 @@ impl Session {
         }
         t.modified = now;
         stored.task = t;
-        self.after_pim_change(&account, false);
+        stored.dirty |= remote;
+        self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"uid": uid}))
     }
 
@@ -260,7 +547,9 @@ impl Session {
         copy.rrule = None;
         copy.reminder = None;
         copy.set_done(true, now);
-        let copied = self.add_task(Some(&r.account), copy, false)?;
+        self.task_writable(&r.account, &r.list)?;
+        self.task_whole(uid)?;
+        let copied = self.add_task(Some(&r.account), Some(&r.list).filter(|l| !l.is_empty()).map(String::as_str), copy, false)?;
         // The task, from its next time on.
         let shift = next.saturating_sub(r.task.due.or(r.task.start).unwrap_or(next));
         self.update_task(uid, |t| {
@@ -277,8 +566,20 @@ impl Session {
 
     pub fn delete_task(&mut self, uid: &str) -> CmdResult {
         let account = self.task_account(uid)?;
-        self.pim_mut(&account).tasks.retain(|t| t.task.uid != uid);
-        self.after_pim_change(&account, false);
+        let list = self.find_task(uid).map(|r| r.list).unwrap_or_default();
+        self.task_writable(&account, &list)?;
+        self.task_whole(uid)?;
+        let p = self.pim_mut(&account);
+        // This one (the first with the uid, as `find_task` finds): a copy of it in another task
+        // list, a colleague's say, is another item, left as it is. One on the server is deleted
+        // there too.
+        let Some(at) = p.tasks.iter().position(|t| t.task.uid == uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
+        let gone = p.tasks.remove(at);
+        let remote = !gone.href.is_empty();
+        if remote {
+            p.deleted.push(mailcraft_model::pim::Tombstone { href: gone.href, etag: gone.etag, ..Default::default() });
+        }
+        self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"deleted": uid}))
     }
 
@@ -295,7 +596,8 @@ impl Session {
                 let Some(at) = t.reminder else { continue };
                 let key = ReminderKey { account, uid: &t.uid, at }.to_string();
                 let due = match self.prefs.reminders.get(&key) {
-                    Some(0) => continue,
+                    // Dismissed (an event's are kept negative, with when: a task's is for good).
+                    Some(v) if *v <= 0 => continue,
                     Some(until) => *until,
                     None => at,
                 };
@@ -318,6 +620,7 @@ impl Session {
                     all_day: t.due.is_some(),
                     due,
                     task: true,
+                    message: None,
                 });
             }
         }
@@ -348,13 +651,14 @@ impl Session {
                     start,
                     end: start.saturating_add(86_400),
                     all_day: true,
-                    color: ACCOUNT_COLOR.saturating_add(acc.config.color),
+                    color: CalColor::Account(acc.config.color),
                     category: t.categories.first().map(|c| self.category_color_of(c)),
                     status: if t.is_done() { "COMPLETED".into() } else { String::new() },
                     needs_reply: false,
                     privacy: ical::Privacy::Public,
                     show_as: ical::ShowAs::Busy,
                     task: true,
+                    busy_only: false,
                 });
             }
         }

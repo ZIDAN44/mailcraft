@@ -57,8 +57,10 @@ fn file_card(ui: &mut Ui, t: &Tokens, path: &str, holds: &str) {
                 ui.add_space(4.0);
                 crate::bidi::vertical(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.add(egui::Label::new(RichText::new(file_name(path)).font(crate::theme::bold(15.0)).color(t.text)).truncate())
-                        .on_hover_text(path);
+                    ui.add(
+                        egui::Label::new(RichText::new(file_name(path)).font(crate::theme::semibold(crate::sizes::BODY)).color(t.text)).truncate(),
+                    )
+                    .on_hover_text(path);
                     if !holds.is_empty() {
                         ui.add(egui::Label::new(RichText::new(holds).color(t.dim)).truncate());
                     }
@@ -85,16 +87,16 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
     match d {
         Dialog::OpenDataFile { path } => open_data_file(ui, path, s, t, acts),
         Dialog::StopImport { account, file } => {
-            ui.set_width(400.0);
+            ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, &tf!("Stop importing {file}?", file = file));
             say(ui, tl!("What's imported so far is kept. You can continue later.").to_string(), t.dim);
             ui.add_space(10.0);
             let mut keep = true;
             button_row(ui, |ui| {
-                if ui.button(tl!("Keep importing")).clicked() {
+                if widgets::secondary(ui, "Keep importing").clicked() {
                     keep = false;
                 }
-                if widgets::accent_button(ui, Icon::Close, "Stop", t, true).clicked() {
+                if widgets::primary_button(ui, "Stop", t, true).clicked() {
                     acts.push(Action::Run("account.stopImport", json!({"account": account})));
                     keep = false;
                 }
@@ -103,7 +105,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
         }
         // Removing an account whose data file is being imported: the part imported goes.
         Dialog::RemoveAccount { account, email } => {
-            ui.set_width(400.0);
+            ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, &tf!("Stop importing and remove {file}?", file = email));
             say(ui, tl!("The part imported so far is deleted. The data file itself isn't changed.").to_string(), t.dim);
             let (ok, cancel) = buttons(ui, t, "Remove", true);
@@ -140,7 +142,7 @@ impl Offer {
             // time then. What's new can be read in when the copy notes what came in from the
             // file before, so it's told from what was deleted here.
             let changed =
-                facts.zip(s.data_source(&account)).is_some_and(|(f, r)| f.is_pst() && r.size > 0 && (f.size, f.modified) != (r.size, r.modified));
+                facts.zip(s.data_source(&account)).is_some_and(|(f, r)| f.is_outlook() && r.size > 0 && (f.size, f.modified) != (r.size, r.modified));
             let rereadable = changed && s.can_read_changes(&account);
             return Offer::OpenAs { account, changed, rereadable };
         }
@@ -166,7 +168,7 @@ fn changed_notes(ui: &mut Ui, t: &Tokens, rereadable: bool) {
 /// (an Outlook file's beside it, never into the file itself) and whether there's room for it, the
 /// copy made there before, and the account it's open as already, if any.
 fn open_data_file(ui: &mut Ui, path: &str, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(480.0);
+    ui.set_width(crate::sizes::DIALOG_M);
     title(ui, t, "Open Outlook data file");
     // The file, and what it holds, on a card of its own: what the rest of the dialog is about.
     let facts = s.data_file_facts(path);
@@ -211,7 +213,7 @@ fn open_data_file(ui: &mut Ui, path: &str, s: &Session, t: &Tokens, acts: &mut V
 /// What was found of a file looked at: the copy made beside it before (another data folder's,
 /// changed since), or where its copy goes; and the room for it. Whether there's room to import.
 fn facts_notes(ui: &mut Ui, t: &Tokens, f: &DataFileFacts) -> bool {
-    let outlook = f.is_pst();
+    let outlook = f.is_outlook();
     if !f.copy.is_empty() {
         say(ui, tf!("MailCraft's copy of this file is beside it, with what was changed in MailCraft: {file}", file = f.copy), t.dim);
         if !f.copy_held_by.is_empty() {
@@ -280,7 +282,7 @@ fn offer_buttons(ui: &mut Ui, t: &Tokens, s: &Session, path: &str, offer: &Offer
     let mut picked: Option<Option<Action>> = None;
     ui.add_space(6.0);
     button_row(ui, |ui| {
-        if ui.button(tl!("Cancel")).clicked() {
+        if widgets::secondary(ui, "Cancel").clicked() {
             picked = Some(None);
         }
         match offer {
@@ -295,7 +297,7 @@ fn offer_buttons(ui: &mut Ui, t: &Tokens, s: &Session, path: &str, offer: &Offer
                 if state.is_some_and(|st| !st.live && !st.removing) && offered(ui, tl!("Continue importing"), true) {
                     picked = Some(Some(Action::Run("account.resumeImport", json!({"account": account}))));
                 }
-                if widgets::accent_button(ui, Icon::Inbox, "Go to it", t, true).clicked() {
+                if widgets::primary_button(ui, "Go to it", t, true).clicked() {
                     picked = Some(inbox_of(s, account).map(|inbox| Action::Run("folder.open", json!({"account": account, "folder": inbox}))));
                 }
             }
@@ -333,7 +335,7 @@ fn offer_buttons(ui: &mut Ui, t: &Tokens, s: &Session, path: &str, offer: &Offer
 /// What an import came to: messages and folders, the contacts, calendar, notes and tasks, the
 /// time it took, and what it couldn't bring in, a line for each reason.
 fn import_done(ui: &mut Ui, account: &str, report: &ImportReport, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(440.0);
+    ui.set_width(crate::sizes::DIALOG_M);
     let file = if report.file.is_empty() {
         s.account(account).map(|a| a.config.email.clone()).unwrap_or_default()
     } else {
@@ -372,11 +374,11 @@ fn import_done(ui: &mut Ui, account: &str, report: &ImportReport, s: &Session, t
     ui.add_space(10.0);
     let mut keep = true;
     button_row(ui, |ui| {
-        if ui.button(tl!("Close")).clicked() {
+        if widgets::secondary(ui, "Close").clicked() {
             keep = false;
         }
         if let Some(inbox) = inbox_of(s, account)
-            && widgets::accent_button(ui, Icon::Inbox, "Go to Inbox", t, true).clicked()
+            && widgets::primary_button(ui, "Go to Inbox", t, true).clicked()
         {
             acts.push(Action::Run("folder.open", json!({"account": account, "folder": inbox})));
             keep = false;

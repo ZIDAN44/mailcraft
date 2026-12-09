@@ -7,6 +7,9 @@ use crate::dates::Clock;
 use crate::{FolderRole, Summary, keyword_for};
 
 pub mod keywords;
+pub mod server_rules;
+
+pub use server_rules::{NO_SERVER_RULES, ServerRule, ServerRuleOp, ServerRules};
 
 /// A category: a name and colour shown on messages, stored on the server as a keyword so other
 /// clients (and other computers) see it too.
@@ -48,6 +51,8 @@ pub enum Condition {
     HasAttachment,
     /// Newsletters, lists, automatic mail.
     Bulk,
+    /// The mailing list it came through (`List-Id`: its id, or its name, issue #288).
+    ListId(String),
 }
 
 impl Condition {
@@ -61,6 +66,7 @@ impl Condition {
             Condition::AnyText(t) => has(&m.subject, t) || has(&addr(&m.from), t) || m.to.iter().chain(&m.cc).any(|a| has(&addr(a), t)),
             Condition::HasAttachment => m.has_attachments,
             Condition::Bulk => m.bulk,
+            Condition::ListId(t) => has(&m.list_id, t),
         }
     }
 }
@@ -71,6 +77,12 @@ impl Condition {
 pub enum RuleAction {
     /// Move to a folder (its path) of the same account.
     MoveTo(String),
+    /// Move to a folder (its path) of another account, as Outlook's rules can: a copy filed
+    /// there, then deleted where it came.
+    MoveToAccount {
+        account: String,
+        folder: String,
+    },
     /// Move to the folder with this role (Archive, Junk…).
     MoveToRole(FolderRole),
     MarkRead,
@@ -82,8 +94,8 @@ pub enum RuleAction {
     Delete,
 }
 
-/// An inbox rule, run on mail as it arrives in an Inbox (the client applies it, like Outlook's
-/// client-side rules).
+/// A rule, run on mail as it arrives in an Inbox, or (`sent`) on mail the user sends as its copy
+/// reaches Sent (the client applies it, like Outlook's client-side rules, issue #202).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Rule {
@@ -101,6 +113,9 @@ pub struct Rule {
     /// Don't run later rules on a message this one matched.
     #[serde(default)]
     pub stop: bool,
+    /// On mail the user sends (its copy in Sent), not mail arriving, as Outlook's rules can be.
+    #[serde(default)]
+    pub sent: bool,
 }
 
 fn yes() -> bool {
@@ -211,6 +226,9 @@ pub const FOLLOW_UP_DOC: &str = "follow-up.json";
 /// Beside it, the days its messages marked complete were completed on (`PidTagFlagCompleteTime`),
 /// taken into the preferences' own (`Prefs::follow_up_done`) the same way.
 pub const FOLLOW_UP_DONE_DOC: &str = "follow-up-done.json";
+/// Beside them, when its flagged messages remind (Unix seconds: `PidLidReminderSignalTime`, as
+/// Outlook set them), taken into the preferences' own (`Prefs::mail_reminders`) the same way.
+pub const FOLLOW_UP_REMINDER_DOC: &str = "follow-up-reminders.json";
 /// The most due days kept, in the preferences and in an import's [`FOLLOW_UP_DOC`]; and the most
 /// days completed, in each of theirs.
 pub const MAX_FOLLOW_UP: usize = 10_000;
@@ -219,6 +237,26 @@ pub const MAX_FOLLOW_UP_ID: usize = 998;
 /// The days a follow-up can be due on: 1900-01-01 to 4500-12-31 (Outlook's 4501-01-01 is its
 /// "no date").
 pub const FOLLOW_UP_DAYS: std::ops::RangeInclusive<i64> = -25_567..=924_428;
+
+/// `from`'s flag reminders put in `into` where it has none for that message (one set here stays),
+/// up to [`MAX_FOLLOW_UP`] in all; keys too long, or times not on a day a follow-up may have
+/// ([`FOLLOW_UP_DAYS`]), are left out. How many were added.
+pub fn merge_reminders(into: &mut std::collections::BTreeMap<String, i64>, from: std::collections::BTreeMap<String, i64>) -> usize {
+    let days: std::collections::BTreeMap<String, i64> = from.iter().map(|(id, at)| (id.clone(), at.div_euclid(86_400))).collect();
+    let mut kept = std::collections::BTreeMap::new();
+    merge_follow_up(&mut kept, days);
+    let mut added = 0;
+    for (id, at) in from.into_iter().filter(|(id, _)| kept.contains_key(id)) {
+        if into.len() >= MAX_FOLLOW_UP {
+            break;
+        }
+        if let std::collections::btree_map::Entry::Vacant(e) = into.entry(id) {
+            e.insert(at);
+            added += 1;
+        }
+    }
+    added
+}
 
 /// `from`'s due days put in `into` where it has none for that message (a day set here stays),
 /// up to [`MAX_FOLLOW_UP`] in all; keys too long or days out of [`FOLLOW_UP_DAYS`] are left
@@ -240,13 +278,15 @@ pub fn merge_follow_up(into: &mut std::collections::BTreeMap<String, i64>, from:
 
 /// The days of an account's follow-ups, as an export writes them (local days, by
 /// [`Summary::follow_up_id`]): when flagged messages are due, and when the ones marked complete
-/// were completed.
+/// were completed; and when flagged ones remind (Unix seconds).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FollowUpDays {
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub due: std::collections::BTreeMap<String, i64>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub done: std::collections::BTreeMap<String, i64>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub reminder: std::collections::BTreeMap<String, i64>,
 }
 
 #[cfg(test)]
@@ -276,6 +316,7 @@ mod tests {
             match_all: true,
             actions: vec![RuleAction::MoveTo("News".into()), RuleAction::MarkRead],
             stop: true,
+            sent: false,
         };
         let flag = Rule {
             name: "Boss".into(),
@@ -293,6 +334,13 @@ mod tests {
         assert!(!Rule { enabled: false, ..news.clone() }.matches(&m("letters@x", "", true)));
         assert!(!Rule { account: Some("a2".into()), ..news }.matches(&m("letters@x", "", true)));
         assert!(Condition::To("me@".into()).matches(&m("a@b", "", false)));
+        // A list by its id or its name (issue #288); mail from no list isn't.
+        let listed = Summary { list_id: "Debian developers <debian-devel.lists.debian.org>".into(), ..m("x@y", "", true) };
+        assert!(Condition::ListId("debian-devel.lists".into()).matches(&listed));
+        assert!(Condition::ListId("DEBIAN DEVELOPERS".into()).matches(&listed));
+        assert!(!Condition::ListId("debian-user".into()).matches(&listed));
+        assert!(!Condition::ListId("debian".into()).matches(&m("x@y", "", true)));
+        assert!(!Condition::ListId(" ".into()).matches(&listed), "nothing to look for");
         assert!(!Condition::Subject("  ".into()).matches(&m("a@b", "anything", false)), "an empty test matches nothing");
         // Rules round-trip through JSON (rules.json, the CLI).
         let json = serde_json::to_string(&rules).unwrap();
