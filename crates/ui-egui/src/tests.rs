@@ -500,7 +500,12 @@ pub(crate) fn tour() {
                     .map(|f| Box::new(crate::dialogs::FolderArchiveForm { mode: crate::dialogs::FolderMode::Own, ..f })),
             },
             Dialog::OpenSharedCalendar { email: "ana@contoso.example".into(), error: Some("no access".into()) },
-            Dialog::SubscribeCalendar { url: "webcal://holidays.example/de.ics".into(), name: String::new(), error: Some("HTTP 404".into()) },
+            Dialog::SubscribeCalendar {
+                url: "webcal://holidays.example/de.ics".into(),
+                name: String::new(),
+                google: None,
+                error: Some("HTTP 404".into()),
+            },
             Dialog::AddSharedMailbox { account: "sample".into(), address: "sales@contoso.example".into(), error: Some("already open".into()) },
             Dialog::Address(crate::dialogs::AddressForm {
                 account: "sample".into(),

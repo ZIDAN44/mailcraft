@@ -2464,3 +2464,7 @@ count	occurrences	回
 	Smaller text	文字を小さく
 	Text at its own size	文字を元のサイズに
 	“{name}” removed from Favorites	「{name}」をお気に入りから削除しました
+	The calendar of {email} isn't synced	{email} の予定表は同期されていません
+	Show it here…	ここに表示…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	アプリ パスワードでは、Google はメールアプリにメールの読み取りだけを許可し、予定表は許可しません。非公開 URL を使うと、ここに読み取り専用で表示できます。ウェブの Google カレンダーの設定でカレンダーを選び、「カレンダーの統合」から iCal 形式の非公開 URL をコピーしてください。この URL を知っている人は誰でも予定表を読めます。
+	Open Google Calendar's settings	Google カレンダーの設定を開く

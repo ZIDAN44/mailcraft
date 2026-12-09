@@ -125,6 +125,22 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
+        Dialog::GraphCalendar { account, email } => {
+            ui.set_width(crate::sizes::DIALOG_M);
+            title(ui, t, "Calendars and contacts");
+            ui.label(RichText::new(email.as_str()).strong());
+            ui.add_space(4.0);
+            let graph = tl!(
+                "Microsoft Graph reaches the mailbox without IMAP, and brings its calendar and contacts too. The account starts again through it: its mail comes down from the server."
+            );
+            ui.add(egui::Label::new(RichText::new(graph).color(t.dim)).wrap());
+            let (ok, cancel) = buttons(ui, t, "Use Microsoft Graph", true);
+            if ok {
+                acts.push(Action::Run("account.useGraph", json!({"account": account})));
+                return false;
+            }
+            !cancel
+        }
         Dialog::EditAccount(f) => edit_account(ui, f, s, t, acts),
         Dialog::AddSharedMailbox { account, address, error } => {
             ui.set_width(crate::sizes::DIALOG_M);

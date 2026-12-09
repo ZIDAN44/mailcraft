@@ -26,7 +26,7 @@ mod groups;
 pub use free_busy::{FreeBusyKept, FreeBusyState, GuestTimes};
 pub mod invite;
 mod local;
-pub use local::LocalEvents;
+pub use local::{CalendarWay, LocalEvents};
 mod moving;
 pub use moving::Edge;
 mod reminders;

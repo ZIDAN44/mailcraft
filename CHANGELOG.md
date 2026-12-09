@@ -61,6 +61,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - **Favorites** on the **View** tab shows Favorites expanded: if it had been collapsed, only its heading came back, and the button seemed to do nothing (#408).
 - What a form on a website mails you (its questions in coloured bands, each answer under its own, set in a little) is laid out as in a browser: it was shown as text, with rows of lines between a question and its answer (#419).
 - A coloured bar in a message (a notice in green or yellow) is drawn as a bar, as in a browser: its colour was behind its words alone.
+- A calendar that can't be read the way its account is connected says so in the calendar's side pane, with the way to show it: **Microsoft Graph** for an Outlook.com account read over IMAP, the calendar's secret address (read-only) for Gmail with an app password. It was empty, and nothing said why (#420).
 - **Use Microsoft Graph** keeps the account's events, contacts, tasks, notes and subscribed calendars that are on this computer only: they were thrown away.
 - A subscribed calendar stays when its account's calendar server is changed: it went from the list.
 - A contact with a photo saves to Nextcloud where it was refused (HTTP 415): one first read by MailCraft 0.43 or older, or imported from an older vCard file, was sent with its photo written as vCard 4.0 doesn't allow (#421).

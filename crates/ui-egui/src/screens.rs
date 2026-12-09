@@ -35,6 +35,9 @@ fn later() -> Vec<Dialog> {
             sending: true,
         },
         Dialog::keys(&mailcraft_engine::cmd::registry(), &Default::default()),
+        // A calendar that can't be read as its account is connected (issue #420).
+        Dialog::GraphCalendar { account: "sample".into(), email: "zoe@hotmail.com".into() },
+        Dialog::SubscribeCalendar { url: String::new(), name: "zoe@gmail.com".into(), google: Some("sample".into()), error: None },
     ]
 }
 
@@ -197,7 +200,12 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
                 .map(|f| Box::new(crate::dialogs::FolderArchiveForm { mode: crate::dialogs::FolderMode::Own, ..f })),
         }),
         Some(Dialog::OpenSharedCalendar { email: "ana@contoso.example".into(), error: Some("no access".into()) }),
-        Some(Dialog::SubscribeCalendar { url: "webcal://holidays.example/de.ics".into(), name: String::new(), error: Some("HTTP 404".into()) }),
+        Some(Dialog::SubscribeCalendar {
+            url: "webcal://holidays.example/de.ics".into(),
+            name: String::new(),
+            google: None,
+            error: Some("HTTP 404".into()),
+        }),
         Some(Dialog::AddSharedMailbox { account: "sample".into(), address: "sales@contoso.example".into(), error: Some("already open".into()) }),
         Some(Dialog::Address(crate::dialogs::AddressForm {
             account: "sample".into(),

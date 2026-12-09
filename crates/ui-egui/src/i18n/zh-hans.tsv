@@ -2473,3 +2473,7 @@ count	occurrences	次
 	Smaller text	缩小文字
 	Text at its own size	文字恢复原大小
 	“{name}” removed from Favorites	已将“{name}”从收藏夹中移除
+	The calendar of {email} isn't synced	{email} 的日历未同步
+	Show it here…	在此显示…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	使用应用专用密码时，Google 只允许邮件应用读取邮件，不能读取日历。可以用日历的私密地址在此以只读方式显示：在网页版 Google 日历的设置中选择您的日历，再选择“集成日历”，然后复制 iCal 格式的私密地址。任何拥有该地址的人都能读取此日历。
+	Open Google Calendar's settings	打开 Google 日历设置

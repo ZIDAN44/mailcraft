@@ -2472,3 +2472,7 @@ count	occurrences	مرات
 	Smaller text	نص أصغر
 	Text at its own size	النص بحجمه الأصلي
 	“{name}” removed from Favorites	تمت إزالة "{name}" من المفضلة
+	The calendar of {email} isn't synced	تقويم {email} غير متزامن
+	Show it here…	إظهاره هنا…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	باستخدام كلمة مرور التطبيقات، تسمح Google لتطبيقات البريد بقراءة البريد فقط، لا التقويم. عنوانه السري يعرضه هنا للقراءة فقط: في إعدادات تقويم Google على الويب، اختر تقويمك، ثم «دمج التقويم»، وانسخ العنوان السري بتنسيق iCal. كل من لديه هذا العنوان يمكنه قراءة التقويم.
+	Open Google Calendar's settings	فتح إعدادات تقويم Google

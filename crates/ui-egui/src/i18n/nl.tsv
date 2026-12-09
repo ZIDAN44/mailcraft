@@ -2463,3 +2463,7 @@ count	occurrences	keer
 	Smaller text	Kleinere tekst
 	Text at its own size	Tekst op normale grootte
 	“{name}” removed from Favorites	‘{name}’ uit Favorieten verwijderd
+	The calendar of {email} isn't synced	De agenda van {email} wordt niet gesynchroniseerd
+	Show it here…	Hier weergeven…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Met een app-wachtwoord laat Google mailapps alleen e-mail lezen, niet de agenda. Via het geheime adres is die hier te zien, alleen-lezen: kies in de instellingen van Google Agenda op het web je agenda, dan ‘Agenda integreren’, en kopieer het geheime adres in iCal-indeling. Iedereen die dat adres heeft, kan de agenda lezen.
+	Open Google Calendar's settings	Instellingen van Google Agenda openen

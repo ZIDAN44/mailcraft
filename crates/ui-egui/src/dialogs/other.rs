@@ -198,9 +198,20 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             }
             !cancel
         }
-        Dialog::SubscribeCalendar { url, name, error } => {
+        Dialog::SubscribeCalendar { url, name, google, error } => {
             ui.set_width(crate::sizes::DIALOG_M);
             title(ui, t, "Subscribe to a calendar");
+            if google.is_some() {
+                let how = tl!(
+                    "With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar."
+                );
+                ui.add(egui::Label::new(RichText::new(how).color(t.text)).wrap());
+                ui.add_space(4.0);
+                if ui.link(tl!("Open Google Calendar's settings")).clicked() {
+                    acts.push(Action::OpenUrl("https://calendar.google.com/calendar/r/settings".into()));
+                }
+                ui.add_space(8.0);
+            }
             ui.add(
                 egui::Label::new(
                     RichText::new(tl!(
@@ -227,7 +238,11 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             let ready = mailcraft_engine::model::pim::calendar_link(url).is_some();
             let (ok, cancel) = buttons(ui, t, "Subscribe", ready);
             if (ok || enter) && ready {
-                acts.push(Action::Submit("calendar.subscribe", json!({"url": url.trim(), "name": name.trim()})));
+                let mut v = json!({"url": url.trim(), "name": name.trim()});
+                if let (Some(account), Some(v)) = (google, v.as_object_mut()) {
+                    v.insert("account".into(), json!(account));
+                }
+                acts.push(Action::Submit("calendar.subscribe", v));
             }
             !cancel
         }

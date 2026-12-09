@@ -96,6 +96,10 @@ If Google shows no App passwords page, 2-Step Verification is off, the account i
 Protection, or (Google Workspace) your administrator hasn't allowed app passwords. A Workspace
 administrator can also have IMAP turned off for the organisation.
 
+An app password is for mail alone: Google gives no calendar with it. To see the calendar, read-only,
+choose **Show it here…** in the side pane of MailCraft's calendar, and paste the calendar's secret
+address in iCal format, from **Integrate calendar** in Google Calendar's settings.
+
 ### Why the released builds have no Google sign-in
 
 MailCraft asks Google for full access to Gmail (`https://mail.google.com/`), which IMAP and SMTP

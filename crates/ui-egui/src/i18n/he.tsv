@@ -2463,3 +2463,7 @@ count	occurrences	פעמים
 	Smaller text	טקסט קטן יותר
 	Text at its own size	טקסט בגודל הרגיל
 	“{name}” removed from Favorites	"{name}" הוסר ממועדפים
+	The calendar of {email} isn't synced	היומן של {email} אינו מסונכרן
+	Show it here…	הצגה כאן…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	עם סיסמת אפליקציה, Google מאפשרת לאפליקציות דואר לקרוא דואר בלבד, לא את היומן. הכתובת הסודית שלו מציגה אותו כאן, לקריאה בלבד: בהגדרות של יומן Google באינטרנט בוחרים את היומן, אחר כך „שילוב היומן”, ומעתיקים את הכתובת הסודית בפורמט iCal. כל מי שיש לו הכתובת הזו יכול לקרוא את היומן.
+	Open Google Calendar's settings	פתיחת ההגדרות של יומן Google

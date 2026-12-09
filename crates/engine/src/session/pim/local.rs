@@ -16,7 +16,39 @@ pub struct LocalEvents {
     pub calendar: CalendarInfo,
 }
 
+/// How to show a calendar that can't be read the way its account is connected (issue #420).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CalendarWay {
+    /// Outlook.com or Microsoft 365 over IMAP, whose sign-in is for mail alone: Microsoft Graph.
+    Graph,
+    /// Gmail with an app password, which Google takes for mail alone: the calendar's private
+    /// address, subscribed to.
+    PrivateAddress,
+}
+
 impl Session {
+    /// The way to show `account`'s calendar, when it can't be read as the account is connected:
+    /// the calendar was empty, and nothing said why. `None` once it's shown, or the user hid this
+    /// ([`Session::keep_local_events`]).
+    pub fn calendar_way(&self, account: &str) -> Option<CalendarWay> {
+        let a = self.account(account).filter(|a| !a.is_local() && !a.config.is_calendar_only())?;
+        let c = &a.config;
+        if c.dav.is_some() || self.pim.get(account).is_some_and(|p| p.keep_here || p.calendars.iter().any(|x| is_server_calendar(&x.id))) {
+            return None;
+        }
+        if self.can_use_graph(account) {
+            return Some(CalendarWay::Graph);
+        }
+        // In its private address, Google names the calendar by the account's own.
+        let name = format!("/{}/", c.email.trim().to_lowercase().replace('@', "%40"));
+        let shown = |url: &str| {
+            let url = url.to_lowercase().replace('@', "%40");
+            url.starts_with("https://calendar.google.com/") && url.contains(&name)
+        };
+        let google = c.oauth.is_none() && c.ews.is_none() && c.jmap.is_none() && mailcraft_model::google_mail(&c.email, &c.imap.host);
+        (google && !self.pim.values().flat_map(|p| &p.subscribed).any(|w| shown(&w.url))).then_some(CalendarWay::PrivateAddress)
+    }
+
     /// The events on an account's calendar on this computer that could move to its calendar on
     /// the server, offered as "Move N events to …" until they're moved or the user keeps them
     /// here.

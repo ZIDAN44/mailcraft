@@ -2482,3 +2482,7 @@ count	occurrences	opakovaní
 	Smaller text	Menší text
 	Text at its own size	Text v pôvodnej veľkosti
 	“{name}” removed from Favorites	Odstránené z obľúbených: „{name}“
+	The calendar of {email} isn't synced	Kalendár konta {email} sa nesynchronizuje
+	Show it here…	Zobraziť ho tu…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	S heslom aplikácie dovoľuje Google poštovým aplikáciám čítať iba poštu, nie kalendár. Jeho tajná adresa ho zobrazí tu, iba na čítanie: v nastaveniach Kalendára Google na webe vyberte svoj kalendár, potom „Integrovať kalendár“, a skopírujte tajnú adresu vo formáte iCal. Každý, kto má túto adresu, môže kalendár čítať.
+	Open Google Calendar's settings	Otvoriť nastavenia Kalendára Google

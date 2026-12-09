@@ -2481,3 +2481,7 @@ count	occurrences	wystąpieniach
 	Smaller text	Mniejszy tekst
 	Text at its own size	Tekst w zwykłym rozmiarze
 	“{name}” removed from Favorites	Usunięto „{name}” z Ulubionych
+	The calendar of {email} isn't synced	Kalendarz {email} nie jest synchronizowany
+	Show it here…	Pokaż go tutaj…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Z hasłem do aplikacji Google pozwala programom pocztowym czytać tylko pocztę, nie kalendarz. Jego tajny adres pokazuje go tutaj, tylko do odczytu: w ustawieniach Kalendarza Google w przeglądarce wybierz swój kalendarz, potem „Integrowanie kalendarza”, i skopiuj tajny adres w formacie iCal. Każdy, kto ma ten adres, może czytać kalendarz.
+	Open Google Calendar's settings	Otwórz ustawienia Kalendarza Google

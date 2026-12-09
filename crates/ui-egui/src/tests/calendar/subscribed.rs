@@ -128,3 +128,48 @@ fn a_calendars_colour_is_chosen_from_its_menu() {
     assert_eq!(chosen(&a), None);
     assert_eq!(fill(&mut a), own, "its own again");
 }
+
+/// Issue #420: the calendar of a Gmail account with an app password was empty, and nothing said
+/// why. The side pane says it isn't synced; Show it here opens the subscription with how to find
+/// its private address, which goes to that account; Hide puts the note away.
+#[test]
+fn a_calendar_not_synced_is_said_with_the_way_to_show_it() {
+    let (mut a, _) = app("calendar-not-synced");
+    let ctx = egui::Context::default();
+    a.session.oauth_available = vec!["microsoft".into()];
+    for (email, more) in [("zoe@gmail.com", json!({"password": "pw"})), ("zoe@hotmail.com", json!({"oauth": "microsoft"}))] {
+        let mut v = more;
+        v["email"] = json!(email);
+        a.run("account.add", v);
+    }
+    a.run("view.calendar", json!({}));
+    let note = |email: &str| format!("The calendar of {email} isn't synced");
+    let drawn = |a: &mut MailApp| {
+        for _ in 0..3 {
+            texts(&ctx, a, vec![]);
+        }
+        texts(&ctx, a, vec![])
+    };
+    let all = drawn(&mut a);
+    let gmail = at(&all, &note("zoe@gmail.com"));
+    // Each note's own link: the first one under it, where its letters are (a wrapped row's text
+    // begins at the row's start).
+    let under = |all: &[Drawn], what: &str, y: f32| {
+        all.iter().filter(|d| d.text == what && d.seen() && d.rect.center().y > y).map(|d| d.ink.center()).min_by(|a, b| a.y.total_cmp(&b.y)).unwrap()
+    };
+    click(&ctx, &mut a, under(&all, "Show it here…", gmail.y));
+    let id = a.session.accounts.iter().find(|x| x.config.email == "zoe@gmail.com").map(|x| x.config.id.clone()).unwrap();
+    assert!(matches!(&a.ui.dialog, Some(Dialog::SubscribeCalendar { google: Some(g), .. }) if *g == id), "{:?}", a.ui.dialog);
+    at(&drawn(&mut a), "Open Google Calendar's settings");
+    a.ui.dialog = None;
+    let all = drawn(&mut a);
+    let outlook = at(&all, &note("zoe@hotmail.com"));
+    click(&ctx, &mut a, under(&all, "Show it here…", outlook.y));
+    assert!(matches!(&a.ui.dialog, Some(Dialog::GraphCalendar { email, .. }) if email == "zoe@hotmail.com"), "{:?}", a.ui.dialog);
+    a.ui.dialog = None;
+    let all = drawn(&mut a);
+    click(&ctx, &mut a, under(&all, "Hide", at(&all, &note("zoe@hotmail.com")).y));
+    let all = drawn(&mut a);
+    assert!(!all.iter().any(|d| d.text == note("zoe@hotmail.com")));
+    at(&all, &note("zoe@gmail.com"));
+}

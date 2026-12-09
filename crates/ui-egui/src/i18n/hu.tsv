@@ -2468,3 +2468,7 @@ count	occurrences	előfordulás
 	Smaller text	Kisebb szöveg
 	Text at its own size	Szöveg eredeti méretben
 	“{name}” removed from Favorites	„{name}” eltávolítva a Kedvencekből
+	The calendar of {email} isn't synced	A(z) {email} naptára nincs szinkronizálva
+	Show it here…	Megjelenítés itt…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Alkalmazásjelszóval a Google csak a levelek olvasását engedi a levelezőprogramoknak, a naptárét nem. A titkos címével itt is látható, csak olvashatóan: a Google Naptár webes beállításaiban válassza ki a naptárát, majd a „Naptár integrálása” részt, és másolja ki az iCal formátumú titkos címet. Akinek megvan ez a cím, olvashatja a naptárt.
+	Open Google Calendar's settings	A Google Naptár beállításainak megnyitása

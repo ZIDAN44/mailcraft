@@ -189,7 +189,16 @@ pub enum Dialog {
     SubscribeCalendar {
         url: String,
         name: String,
+        /// The Gmail account (its id) whose calendar is wanted: how to find its private address
+        /// (issue #420).
+        google: Option<String>,
         error: Option<String>,
+    },
+    /// Microsoft Graph offered for the calendar of an Outlook.com account read over IMAP (issue
+    /// #420).
+    GraphCalendar {
+        account: String,
+        email: String,
     },
     /// Open another mailbox in an Exchange account by its address (Outlook's "Open these
     /// additional mailboxes").
@@ -381,6 +390,7 @@ fn body(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::reading::Pic
         | Dialog::Password { .. }
         | Dialog::RemoveAccount { .. }
         | Dialog::MailboxClosed { .. }
+        | Dialog::GraphCalendar { .. }
         | Dialog::EditAccount(..)
         | Dialog::AddSharedMailbox { .. } => accounts::draw(ui, d, s, t, acts),
         Dialog::TrustCertificate { .. } => trust::draw(ui, d, s, t, acts),

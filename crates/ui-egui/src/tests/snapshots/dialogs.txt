@@ -3102,3 +3102,69 @@ SO
 Home | First message
 Close
 
+## 92 GraphCalendar
+Home | Send / Receive | View
+New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
+Favorites | Inbox | Re: Storyboard review on Thursday
+Inbox | 2
+All | Unread | Flagged | Has files | Sam Okafor | <sam@studio.example>
+SO | Wed Oct 14 11:48
+To: | Zoe Park | ; | Riley Moreno
+Today
+riley@studio.example (sample) | SO
+Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
+Inbox | 2
+Zoe Park
+ZP
+Storyboard review on Thursday
+PS | Calendars and contacts
+Junk Email | 1
+zoe@hotmail.com
+Yesterday
+Microsoft Graph reaches the mailbox without IMAP, and brings its calendar and contacts too. The account starts again through it: its mail comes down from the server.
+Ana Lima
+AL
+Sound mix, version 3
+Use Microsoft Graph | Cancel
+Search Folders
+Last week
+CG
+JW
+Two weeks ago
+SO
+
+## 93 SubscribeCalendar
+Home | Send / Receive | View
+New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
+Favorites | Inbox | Re: Storyboard review on Thursday
+Inbox | 2
+All | Unread | Flagged | Has files | Sam Okafor | <sam@studio.example>
+SO | Wed Oct 14 11:48
+To: | Zoe Park | ; | Riley Moreno
+Today
+riley@studio.example (sample) | SO
+Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
+Inbox | 2
+Subscribe to a calendar
+Zoe Park
+ZP
+Storyboard review on Thursday
+With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.
+PS
+Junk Email | 1
+Open Google Calendar's settings
+Yesterday
+Paste the calendar's link (iCal or webcal://). It shows beside yours, read-only, and is read again every few hours.
+Ana Lima
+AL
+Sound mix, version 3 | webcal://example.com/calendar.ics
+Search Folders
+Name (optional)
+Last week
+zoe@gmail.com
+CG
+Subscribe | Cancel
+JW
+Two weeks ago
+SO
+

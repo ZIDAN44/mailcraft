@@ -438,7 +438,7 @@ fn the_file_rail_names_each_place_apart() {
 /// can name a folder or a feature in passing.
 #[test]
 fn labels_are_in_sentence_case() {
-    const NAMES: [&str; 17] = [
+    const NAMES: [&str; 18] = [
         "Search Folder",
         "Search Folders",
         "Quick Step",
@@ -453,6 +453,7 @@ fn labels_are_in_sentence_case() {
         "All Inboxes",
         "All Sent",
         "Microsoft Graph",
+        "Google Calendar",
         "Outlook data file",
         "Sample mailbox",
         "Open & Export",

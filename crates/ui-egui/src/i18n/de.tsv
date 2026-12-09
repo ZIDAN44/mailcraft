@@ -2468,3 +2468,7 @@ count	occurrences	Terminen
 	Smaller text	Text kleiner
 	Text at its own size	Text in normaler Größe
 	“{name}” removed from Favorites	„{name}“ aus Favoriten entfernt
+	The calendar of {email} isn't synced	Der Kalender von {email} wird nicht synchronisiert
+	Show it here…	Hier anzeigen…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Mit einem App-Passwort lässt Google Mail-Apps nur E-Mails lesen, nicht den Kalender. Über seine Privatadresse wird er hier schreibgeschützt angezeigt: In den Einstellungen von Google Kalender im Web den Kalender wählen, dann „Kalender integrieren“, und die Privatadresse im iCal-Format kopieren. Wer diese Adresse hat, kann den Kalender lesen.
+	Open Google Calendar's settings	Einstellungen von Google Kalender öffnen
