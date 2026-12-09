@@ -543,6 +543,25 @@ fn real_ews_tasks() {
     eprintln!("after: {:?}", after.task);
     assert!(after.task.is_done() && after.task.percent == 100);
     assert_eq!((after.task.start, after.task.reminder, after.task.due), (None, None, Some(day(20))));
+    // Done as Outlook for Windows reads it (PidLidTaskComplete), and not done again when unticked.
+    let complete = |href: &str| {
+        let id = crate::ews::esc(href.trim_start_matches("task:"));
+        let r = c
+            .call_one(&format!(
+                "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>\
+                 <t:ExtendedFieldURI PropertySetId=\"00062003-0000-0000-C000-000000000046\" PropertyId=\"33052\" PropertyType=\"Boolean\"/>\
+                 </t:AdditionalProperties></m:ItemShape><m:ItemIds><t:ItemId Id=\"{id}\"/></m:ItemIds></m:GetItem>"
+            ))
+            .unwrap();
+        r.find("ExtendedProperty").and_then(|p| p.text_of("Value")).map(str::to_string)
+    };
+    assert_eq!(complete(&after.href).as_deref(), Some("true"), "done for Outlook");
+    let mut undone = after.clone();
+    undone.task.set_done(false, day(19));
+    undone.dirty = true;
+    let sync = crate::ews_pim::sync(&c, &Pim { tasks: vec![undone], ..Default::default() }, 1_792_000_150).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(complete(&after.href).as_deref(), Some("false"), "not done for Outlook (#161)");
 
     // Deleted: gone.
     let pim = Pim { deleted: vec![Tombstone { href: mine.href.clone(), ..Default::default() }], ..Default::default() };

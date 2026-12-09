@@ -85,6 +85,12 @@ const REMINDER_TIME: &str =
 const REMINDER_SIGNAL: &str =
     r#"<t:ExtendedFieldURI PropertySetId="00062008-0000-0000-C000-000000000046" PropertyId="34144" PropertyType="SystemTime"/>"#;
 
+/// Whether a task is done as Outlook for Windows keeps it (MS-OXOTASK: PidLidTaskComplete), which
+/// its task list strikes through by. Exchange sets it when a task is completed through EWS and
+/// keeps it when its status is set back (#161: a task unticked here stayed ticked in Outlook for
+/// Windows, though its own form said it wasn't started), so it's written each time, as the status.
+const TASK_COMPLETE: &str = r#"<t:ExtendedFieldURI PropertySetId="00062003-0000-0000-C000-000000000046" PropertyId="33052" PropertyType="Boolean"/>"#;
+
 /// What a task is read with besides its properties: those some servers leave out of all of
 /// them (Gromox: its categories and reminder), and how it repeats.
 pub(super) const TASK_FIELDS: &str = concat!(
@@ -119,6 +125,7 @@ fn task_fields(t: &Task) -> Vec<(String, String)> {
             f.push((uri.to_string(), format!("<t:ExtendedProperty>{uri}<t:Value>{}</t:Value></t:ExtendedProperty>", utc_stamp(at))));
         }
     }
+    f.push((TASK_COMPLETE.to_string(), format!("<t:ExtendedProperty>{TASK_COMPLETE}<t:Value>{}</t:Value></t:ExtendedProperty>", t.is_done())));
     if let Some(d) = t.due {
         f.push((field("task:DueDate"), format!("<t:DueDate>{}</t:DueDate>", utc_stamp(d))));
     }

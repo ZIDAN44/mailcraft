@@ -197,12 +197,18 @@ pub(crate) fn sideways(table: &mime::layout::Table, whole: Option<Fit>, width: f
 }
 
 /// Whether every cell of `table` holds words alone (or nothing): no picture, no box of its own.
+/// Words centred are words too, though the layout holds them in a cell of their own (#389: Word's
+/// table of a help desk's notice, its headings centred, went one cell to a line in the notice's
+/// column).
 fn of_values(table: &mime::layout::Table) -> bool {
     use mime::layout::Block;
     table.rows.iter().flatten().all(|c| {
         c.background_image.is_none()
             && c.overlays.is_empty()
-            && c.blocks.iter().all(|b| matches!(b, Block::Text(lines) if lines.iter().flatten().all(|s| s.image.is_none())))
+            && c.blocks.iter().all(|b| match b {
+                Block::Text(lines) => lines.iter().flatten().all(|s| s.image.is_none()),
+                Block::Table(t) => t.rows.len() == 1 && t.rows.iter().all(|r| r.len() == 1) && of_values(t),
+            })
     })
 }
 
