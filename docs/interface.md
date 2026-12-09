@@ -50,7 +50,9 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   buttons for a dialog's others.
 - A dialog's buttons go through `button_row`, in the system's order: on Windows the main button
   first and **Cancel** last; on a Mac and Linux **Cancel** first. Enter presses the main button
-  unless it's destructive; Esc is Cancel.
+  unless it's destructive; Esc is Cancel. A form's buttons at the row's other end
+  (`button_row_from`: Print, Delete) go on a line of their own over the others when both ends
+  don't fit side by side; they're never drawn over each other.
 - Buttons say what they do ("Use this address", "Not now", "Delete folder"), never OK, Yes or No.
 - A command is on a surface once: the calendar's views over the calendar, New on the ribbon,
   Reply in the reading pane, the list's filters over the list.

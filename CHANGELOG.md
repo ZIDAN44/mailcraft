@@ -67,6 +67,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - A contact with a photo saves to Nextcloud where it was refused (HTTP 415): one first read by MailCraft 0.43 or older, or imported from an older vCard file, was sent with its photo written as vCard 4.0 doesn't allow (#421).
 - A contact with a photo and no email address shows the photo in People, where only its form did (#421).
 - Changing an account's calendar server, or who signs in to it, takes the old server's tasks away with its calendars and contacts, keeping those changed here and not yet sent on this computer: they stayed until the new server's task lists came, and for good where it has none.
+- In an event's window, **Print** and **Delete the series** go on a line of their own over **Save** and the rest when the buttons don't all fit, where in Russian and other long-worded languages they were drawn over them (#426).
 
 ## 0.45.0 - 2026-12-05
 
