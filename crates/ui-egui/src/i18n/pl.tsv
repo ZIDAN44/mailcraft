@@ -1970,7 +1970,6 @@ count	occurrences	wystąpieniach
 	Your answer	Twoja odpowiedź
 	{name} proposes a new time: {when}	{name} proponuje nowy czas: {when}
 	Forward meeting	Przekaż dalej spotkanie
-	Forward meeting…	Przekaż dalej spotkanie…
 	Invitations in the Inbox	Zaproszenia w Skrzynce odbiorczej
 	Invitations in the Inbox…	Zaproszenia w Skrzynce odbiorczej…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Spotkania czekające na odpowiedź, których nie ma jeszcze w kalendarzu. Zaznaczone zostaną dodane bez odpowiedzi.
@@ -2494,3 +2493,9 @@ count	occurrences	wystąpieniach
 	You declined	Odrzucono
 	You delegated it	Przekazano innej osobie
 	You haven't answered	Nie odpowiedziano
+	Change response	Zmień odpowiedź
+	View series	Wyświetl serię
+	Required	Wymagany
+	Optional	Opcjonalny
+	Room	Sala
+	Equipment	Sprzęt

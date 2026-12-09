@@ -1957,7 +1957,6 @@ count	occurrences	repeticiones
 	Your answer	Su respuesta
 	{name} proposes a new time: {when}	{name} propone una nueva hora: {when}
 	Forward meeting	Reenviar reunión
-	Forward meeting…	Reenviar reunión…
 	Invitations in the Inbox	Invitaciones en la Bandeja de entrada
 	Invitations in the Inbox…	Invitaciones en la Bandeja de entrada…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Reuniones que esperan su respuesta y que su calendario aún no tiene. Las que marque se añaden sin responder.
@@ -2481,3 +2480,9 @@ count	occurrences	repeticiones
 	You declined	Ha rechazado
 	You delegated it	Lo ha delegado
 	You haven't answered	Aún no ha respondido
+	Change response	Cambiar respuesta
+	View series	Ver serie
+	Required	Obligatorio
+	Optional	Opcional
+	Room	Sala
+	Equipment	Equipo

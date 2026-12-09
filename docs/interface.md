@@ -80,6 +80,12 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   organised, its title, time, repeat and place are read, and its form offers only the guest's own
   (their answer, reminder, Show as, Private, categories, notes), which is all Save sends
   (`EventForm::is_guest`, `save_params`).
+- What's mostly read opens to read: a meeting someone else organised opens to its essentials
+  (title, when, the user's answer, place, notes), its guests in a column at the side (under the
+  details below `SIDE_BY_SIDE`, at the left from right to left), what's needed less
+  in a one-line toolbar (`fitted_toolbar`, ⋯ for the rest), Close and Edit at the foot; Edit or a
+  double-click on the details opens the form (`pim_dialogs/reading.rs`). What's the user's alone
+  there (Show as, the reminder, Private, their answer) changes at once, as a setting does.
 - A field's label is over it (`label_over`), never only a placeholder; fields fill the width they
   have, short ones (a port, a year) are as wide as what they hold. An error goes under its field
   (`field_error`), as a sentence that says what to do.

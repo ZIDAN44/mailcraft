@@ -1952,7 +1952,6 @@ count	occurrences	keer
 	Your answer	Uw antwoord
 	{name} proposes a new time: {when}	{name} stelt een nieuwe tijd voor: {when}
 	Forward meeting	Vergadering doorsturen
-	Forward meeting…	Vergadering doorsturen…
 	Invitations in the Inbox	Uitnodigingen in het Postvak IN
 	Invitations in the Inbox…	Uitnodigingen in het Postvak IN…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Vergaderingen die op uw antwoord wachten en nog niet in uw agenda staan. Wat u aanvinkt, wordt onbeantwoord toegevoegd.
@@ -2476,3 +2475,9 @@ count	occurrences	keer
 	You declined	U hebt geweigerd
 	You delegated it	U hebt het gedelegeerd
 	You haven't answered	U hebt nog niet geantwoord
+	Change response	Antwoord wijzigen
+	View series	Reeks weergeven
+	Required	Vereist
+	Optional	Optioneel
+	Room	Ruimte
+	Equipment	Apparatuur

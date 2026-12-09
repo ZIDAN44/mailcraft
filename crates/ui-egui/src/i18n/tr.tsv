@@ -1957,7 +1957,6 @@ count	occurrences	kez
 	Your answer	Yanıtınız
 	{name} proposes a new time: {when}	{name} yeni bir zaman öneriyor: {when}
 	Forward meeting	Toplantıyı ilet
-	Forward meeting…	Toplantıyı ilet…
 	Invitations in the Inbox	Gelen Kutusu'ndaki davetler
 	Invitations in the Inbox…	Gelen Kutusu'ndaki davetler…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Yanıtınızı bekleyen ve takviminizde henüz olmayan toplantılar. İşaretledikleriniz yanıtsız eklenir.
@@ -2481,3 +2480,9 @@ count	occurrences	kez
 	You declined	Reddettiniz
 	You delegated it	Başkasına devrettiniz
 	You haven't answered	Henüz yanıt vermediniz
+	Change response	Yanıtı değiştir
+	View series	Diziyi görüntüle
+	Required	Gerekli
+	Optional	İsteğe bağlı
+	Room	Oda
+	Equipment	Ekipman

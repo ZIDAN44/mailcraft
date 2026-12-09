@@ -1955,7 +1955,6 @@ count	occurrences	apariții
 	Your answer	Răspunsul tău
 	{name} proposes a new time: {when}	{name} propune o oră nouă: {when}
 	Forward meeting	Redirecționează întâlnirea
-	Forward meeting…	Redirecționează întâlnirea…
 	Invitations in the Inbox	Invitații în Inbox
 	Invitations in the Inbox…	Invitații în Inbox…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Întâlniri care așteaptă răspunsul tău și pe care calendarul tău nu le are încă. Cele pe care le bifezi sunt adăugate fără răspuns.
@@ -2480,3 +2479,9 @@ count	occurrences	apariții
 	You declined	Ați refuzat
 	You delegated it	Ați delegat-o
 	You haven't answered	Nu ați răspuns încă
+	Change response	Schimbați răspunsul
+	View series	Vizualizați seria
+	Required	Obligatoriu
+	Optional	Opțional
+	Room	Sală
+	Equipment	Echipament

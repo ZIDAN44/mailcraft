@@ -1970,7 +1970,6 @@ count	occurrences	повторений
 	Your answer	Ваш ответ
 	{name} proposes a new time: {when}	{name} предлагает новое время: {when}
 	Forward meeting	Переслать встречу
-	Forward meeting…	Переслать встречу…
 	Invitations in the Inbox	Приглашения во «Входящих»
 	Invitations in the Inbox…	Приглашения во «Входящих»…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Встречи, ждущие вашего ответа, которых ещё нет в календаре. Отмеченные добавляются без ответа.
@@ -2494,3 +2493,9 @@ count	occurrences	повторений
 	You declined	Вы отклонили
 	You delegated it	Вы передали её другому
 	You haven't answered	Вы ещё не ответили
+	Change response	Изменить ответ
+	View series	Просмотреть ряд
+	Required	Обязательный
+	Optional	Необязательный
+	Room	Помещение
+	Equipment	Оборудование

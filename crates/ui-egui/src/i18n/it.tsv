@@ -1956,7 +1956,6 @@ count	occurrences	ripetizioni
 	Your answer	La tua risposta
 	{name} proposes a new time: {when}	{name} propone un nuovo orario: {when}
 	Forward meeting	Inoltra riunione
-	Forward meeting…	Inoltra riunione…
 	Invitations in the Inbox	Inviti nella Posta in arrivo
 	Invitations in the Inbox…	Inviti nella Posta in arrivo…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Riunioni che aspettano la tua risposta e che il calendario non ha ancora. Quelle che spunti vengono aggiunte senza risposta.
@@ -2480,3 +2479,9 @@ count	occurrences	ripetizioni
 	You declined	Hai rifiutato
 	You delegated it	L'hai delegato
 	You haven't answered	Non hai ancora risposto
+	Change response	Cambia risposta
+	View series	Visualizza serie
+	Required	Obbligatorio
+	Optional	Facoltativo
+	Room	Sala
+	Equipment	Attrezzatura

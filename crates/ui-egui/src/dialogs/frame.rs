@@ -21,10 +21,17 @@ pub(crate) fn field_error(ui: &mut Ui, t: &Tokens, e: &str) {
 
 /// A dialog's title: a subtitle of the type ramp, with room under it.
 pub(crate) fn title(ui: &mut Ui, t: &Tokens, s: &str) {
-    let r = ui.label(RichText::new(tl!(s)).font(theme::semibold(crate::sizes::SUBTITLE)).color(t.text));
+    title_as_is(ui, t, tl!(s));
+}
+
+/// [`title`] in words that aren't the interface's, shown as they are (an item's own name, which
+/// may be long: it wraps).
+pub(crate) fn title_as_is(ui: &mut Ui, t: &Tokens, s: &str) -> egui::Response {
+    let r = ui.add(egui::Label::new(RichText::new(s).font(theme::semibold(crate::sizes::SUBTITLE)).color(t.text)).wrap());
     // What the dialog is called, to a screen reader ([`show`] names the dialog after it).
     ui.ctx().data_mut(|d| d.insert_temp(title_id(), Some(r.id)));
     ui.add_space(6.0);
+    r
 }
 
 pub(super) fn title_id() -> egui::Id {

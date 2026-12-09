@@ -1957,7 +1957,6 @@ count	occurrences	Terminen
 	Your answer	Ihre Antwort
 	{name} proposes a new time: {when}	{name} schlägt eine neue Zeit vor: {when}
 	Forward meeting	Besprechung weiterleiten
-	Forward meeting…	Besprechung weiterleiten…
 	Invitations in the Inbox	Einladungen im Posteingang
 	Invitations in the Inbox…	Einladungen im Posteingang…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Besprechungen, die auf Ihre Antwort warten und noch nicht in Ihrem Kalender sind. Die angehakten werden unbeantwortet eingetragen.
@@ -2481,3 +2480,9 @@ count	occurrences	Terminen
 	You declined	Sie haben abgesagt
 	You delegated it	Sie haben es delegiert
 	You haven't answered	Sie haben noch nicht geantwortet
+	Change response	Antwort ändern
+	View series	Serie anzeigen
+	Required	Erforderlich
+	Optional	Optional
+	Room	Raum
+	Equipment	Ausstattung

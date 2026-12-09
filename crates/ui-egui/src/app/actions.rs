@@ -353,6 +353,16 @@ impl MailApp {
                     self.ui.item = None;
                     self.act(inner);
                 }
+                // Changed at once from a meeting as it's read (issue #429): what Save compares
+                // with is what's stored now, unless it had changed elsewhere before (Save still
+                // says so then).
+                inner @ Action::Run(id, _) if id.starts_with("event.") => {
+                    let as_opened = self.item_as_opened();
+                    self.act(inner);
+                    if as_opened {
+                        self.item_stored_now();
+                    }
+                }
                 inner => self.act(inner),
             },
             Action::InWindow(key, inner) => {

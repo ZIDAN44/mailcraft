@@ -43,7 +43,7 @@ fn button(named: &[Named], label: &str) -> egui::Rect {
 
 /// What a window of its own `size` with the form in it tells a screen reader, as it settles
 /// (`items.rs` draws it so).
-fn in_its_window(a: &mut MailApp, size: egui::Vec2) -> Vec<Named> {
+pub(super) fn in_its_window(a: &mut MailApp, size: egui::Vec2) -> Vec<Named> {
     let Some(mut d) = a.ui.dialog.take() else { panic!("no form") };
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
@@ -84,15 +84,18 @@ fn a_forms_buttons_never_overlap_however_long_their_words() {
     }
 }
 
-/// #428: Edit notes is a button as tall as Forward meeting… and Delegate… under it (it was a
-/// small one, half their height).
+/// #428: Edit notes is a button as tall as the answer's under it (it was a small one, half their
+/// height).
 #[test]
 fn edit_notes_is_as_tall_as_the_buttons_beside_it() {
     let (mut a, ctx) = meeting("edit-notes", "en");
+    if let Some(Dialog::Event(f)) = &mut a.ui.dialog {
+        f.needs_reply = true;
+    }
     let named = named(&ctx, &mut a, egui::vec2(1280.0, 900.0));
     let edit = button(&named, "Edit notes");
-    let forward = button(&named, "Forward meeting…");
-    assert!((edit.height() - forward.height()).abs() < 1.0, "{edit:?} {forward:?}");
+    let accept = button(&named, "Accept");
+    assert!((edit.height() - accept.height()).abs() < 1.0, "{edit:?} {accept:?}");
 }
 
 /// #427: the notes' scroll bar is at their box's right edge (shrunk to the longest line, it was
@@ -128,7 +131,9 @@ fn zoes_meeting(test: &str) -> (MailApp, crate::pim_dialogs::EventForm) {
     a.session.prefs.animations = false;
     let uid = "review@sample.mailcraft";
     let start = a.session.find_event(uid).map(|(_, e)| e.event.start).expect("the sample's meeting");
-    let Some(Dialog::Event(f)) = Dialog::open_event(&a.session, uid, start) else { panic!("its form") };
+    let Some(Dialog::Event(mut f)) = Dialog::open_event(&a.session, uid, start) else { panic!("its form") };
+    // Its form, past the view it opens to.
+    f.reading = false;
     (a, *f)
 }
 
@@ -189,6 +194,7 @@ fn a_guest_is_who_the_engine_says() {
     assert!(f.is_guest());
     f.calendar = f.calendars.iter().position(|c| c.1 == "work").expect("Work");
     assert_eq!(f.save_params()["calendar"], "work", "moved, as the user's own are (#279)");
+    f.reading = false;
     a.ui.dialog = Some(Dialog::Event(Box::new(f)));
     let named = in_its_window(&mut a, egui::vec2(720.0, 900.0));
     let save = named.iter().find(|n| n.name() == Some("Save")).expect("Save");
@@ -228,8 +234,9 @@ fn a_guest_is_who_the_engine_says() {
     }
     let first = a.session.find_event(&all_day).map(|(_, e)| e.event.start).expect("kept");
     let second = first + 7 * 86_400;
-    let f = crate::pim_dialogs::EventForm::open(&a.session, &all_day, second).expect("its form");
+    let mut f = crate::pim_dialogs::EventForm::open(&a.session, &all_day, second).expect("its form");
     assert!(f.is_guest());
+    f.reading = false;
     a.ui.dialog = Some(Dialog::Event(Box::new(f)));
     let named = in_its_window(&mut a, egui::vec2(720.0, 900.0));
     let when = |d: i64| format!("{} · {}", mailcraft_engine::model::dates::day_short(d.div_euclid(86_400), &a.session.clock), tl!("All day"));

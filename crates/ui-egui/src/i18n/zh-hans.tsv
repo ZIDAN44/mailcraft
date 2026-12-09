@@ -1962,7 +1962,6 @@ count	occurrences	次
 	Your answer	你的答复
 	{name} proposes a new time: {when}	{name} 提议了新时间：{when}
 	Forward meeting	转发会议
-	Forward meeting…	转发会议…
 	Invitations in the Inbox	收件箱中的邀请
 	Invitations in the Inbox…	收件箱中的邀请…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	等待你答复、日历中还没有的会议。勾选的会以未答复状态加入。
@@ -2486,3 +2485,9 @@ count	occurrences	次
 	You declined	你已拒绝
 	You delegated it	你已委派他人
 	You haven't answered	你尚未答复
+	Change response	更改答复
+	View series	查看系列
+	Required	必需
+	Optional	可选
+	Room	会议室
+	Equipment	设备

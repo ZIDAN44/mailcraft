@@ -1971,7 +1971,6 @@ count	occurrences	opakovaní
 	Your answer	Vaša odpoveď
 	{name} proposes a new time: {when}	{name} navrhuje nový čas: {when}
 	Forward meeting	Preposlať schôdzu
-	Forward meeting…	Preposlať schôdzu…
 	Invitations in the Inbox	Pozvánky v Doručenej pošte
 	Invitations in the Inbox…	Pozvánky v Doručenej pošte…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Schôdze, ktoré čakajú na vašu odpoveď a ešte nie sú v kalendári. Označené sa pridajú bez odpovede.
@@ -2495,3 +2494,9 @@ count	occurrences	opakovaní
 	You declined	Odmietli ste
 	You delegated it	Delegovali ste ju
 	You haven't answered	Ešte ste neodpovedali
+	Change response	Zmeniť odpoveď
+	View series	Zobraziť sériu
+	Required	Povinný
+	Optional	Voliteľný
+	Room	Miestnosť
+	Equipment	Vybavenie

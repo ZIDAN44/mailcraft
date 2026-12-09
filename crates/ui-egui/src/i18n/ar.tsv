@@ -1961,7 +1961,6 @@ count	occurrences	مرات
 	Your answer	إجابتك
 	{name} proposes a new time: {when}	يقترح {name} وقتًا جديدًا: {when}
 	Forward meeting	إعادة توجيه الاجتماع
-	Forward meeting…	إعادة توجيه الاجتماع…
 	Invitations in the Inbox	الدعوات في البريد الوارد
 	Invitations in the Inbox…	الدعوات في البريد الوارد…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	اجتماعات تنتظر إجابتك وليست في تقويمك بعد. ما تحدّده يُضاف دون إجابة.
@@ -2485,3 +2484,9 @@ count	occurrences	مرات
 	You declined	رفضت
 	You delegated it	فوّضته لغيرك
 	You haven't answered	لم تردّ بعد
+	Change response	تغيير الرد
+	View series	عرض السلسلة
+	Required	مطلوب
+	Optional	اختياري
+	Room	قاعة
+	Equipment	معدات

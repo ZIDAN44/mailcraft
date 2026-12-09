@@ -1956,7 +1956,6 @@ count	occurrences	회
 	Your answer	내 응답
 	{name} proposes a new time: {when}	{name}님이 새 시간을 제안합니다: {when}
 	Forward meeting	모임 전달
-	Forward meeting…	모임 전달…
 	Invitations in the Inbox	받은 편지함의 초대
 	Invitations in the Inbox…	받은 편지함의 초대…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	응답을 기다리며 아직 일정에 없는 모임입니다. 선택한 항목은 응답 없이 추가됩니다.
@@ -2480,3 +2479,9 @@ count	occurrences	회
 	You declined	거절함
 	You delegated it	위임함
 	You haven't answered	아직 응답하지 않음
+	Change response	응답 변경
+	View series	시리즈 보기
+	Required	필수
+	Optional	선택
+	Room	회의실
+	Equipment	장비

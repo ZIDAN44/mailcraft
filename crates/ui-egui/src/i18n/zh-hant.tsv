@@ -1965,7 +1965,6 @@ count	occurrences	次
 	Your answer	你的回覆
 	{name} proposes a new time: {when}	{name} 提議了新時間：{when}
 	Forward meeting	轉寄會議
-	Forward meeting…	轉寄會議…
 	Invitations in the Inbox	收件匣中的邀請
 	Invitations in the Inbox…	收件匣中的邀請…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	等待你回覆、行事曆中還沒有的會議。勾選的會以未回覆狀態加入。
@@ -2489,3 +2488,9 @@ count	occurrences	次
 	You declined	你已拒絕
 	You delegated it	你已委派他人
 	You haven't answered	你尚未回覆
+	Change response	變更回覆
+	View series	檢視系列
+	Required	必要
+	Optional	選用
+	Room	會議室
+	Equipment	設備

@@ -1952,7 +1952,6 @@ count	occurrences	פעמים
 	Your answer	התשובה שלכם
 	{name} proposes a new time: {when}	{name} מציע/ה מועד חדש: {when}
 	Forward meeting	העברת הפגישה
-	Forward meeting…	העברת הפגישה…
 	Invitations in the Inbox	הזמנות בתיבת הדואר הנכנס
 	Invitations in the Inbox…	הזמנות בתיבת הדואר הנכנס…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	פגישות שמחכות לתשובתכם ועדיין אינן ביומן. אלה שתסמנו ייכנסו בלי תשובה.
@@ -2476,3 +2475,9 @@ count	occurrences	פעמים
 	You declined	דחית
 	You delegated it	האצלת אותה
 	You haven't answered	עדיין לא השבת
+	Change response	שינוי התשובה
+	View series	הצגת הסדרה
+	Required	נדרש
+	Optional	רשות
+	Room	חדר
+	Equipment	ציוד

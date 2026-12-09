@@ -1957,7 +1957,6 @@ count	occurrences	előfordulás
 	Your answer	Válaszod
 	{name} proposes a new time: {when}	{name} új időpontot javasol: {when}
 	Forward meeting	Értekezlet továbbítása
-	Forward meeting…	Értekezlet továbbítása…
 	Invitations in the Inbox	Meghívók a Beérkezett üzenetek mappában
 	Invitations in the Inbox…	Meghívók a Beérkezett üzenetek mappában…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Válaszodra váró értekezletek, amelyek még nincsenek a naptáradban. A bejelöltek megválaszolatlanul kerülnek be.
@@ -2481,3 +2480,9 @@ count	occurrences	előfordulás
 	You declined	Elutasította
 	You delegated it	Átruházta
 	You haven't answered	Még nem válaszolt
+	Change response	Válasz módosítása
+	View series	Sorozat megtekintése
+	Required	Kötelező
+	Optional	Nem kötelező
+	Room	Terem
+	Equipment	Eszköz

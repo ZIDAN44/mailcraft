@@ -34,7 +34,9 @@ mod task;
 pub(crate) use contact::picture_for_contact;
 pub use contact::{ContactForm, contact};
 pub use follow_up::{FollowUpForm, follow_up};
-use form::{CHOICE_W, FIELD_H, NOTES_MAX_H, area, field, footer_rule, form_header, form_header_photo, form_row, link_label, notes, title_field};
+use form::{
+    CHOICE_W, FIELD_H, NOTES_MAX_H, area, field, footer_rule, form_header, form_header_photo, form_row, link_label, note_lines, notes, title_field,
+};
 pub use guests::{Guest, NameAsk};
 pub use meeting::{CancelForm, PassForm, Passing, ProposeForm, WaitingForm, cancel, pass, propose, waiting};
 pub use online_meeting::MeetingState;
@@ -153,6 +155,8 @@ pub struct EventForm {
     pub needs_reply: bool,
     /// The user's answer among its guests (`ACCEPTED`, `NEEDS-ACTION`…; empty: not a guest).
     pub my_answer: String,
+    /// The user's own place among its guests (their address there; empty: not a guest).
+    pub my_place: String,
     /// Someone else's meeting the user is a guest of, as the engine has it
     /// (`Session::guest_in`): only what's theirs changes ([`EventForm::is_guest`]).
     pub guest: bool,
@@ -164,6 +168,9 @@ pub struct EventForm {
     /// how they're told (issue #235). Exchange, through Graph, sends its own.
     pub asks_cancel: bool,
     pub read_only: bool,
+    /// Shown to read (issue #429): a meeting opens so, as Outlook opens one; Edit (or a
+    /// double-click) opens the form.
+    pub reading: bool,
     /// Its categories, and every category there is (name, colour) to pick from.
     pub categories: Vec<String>,
     pub all_categories: Vec<(String, u8)>,
@@ -343,6 +350,8 @@ impl EventForm {
                         email: a.email.clone(),
                         answer: a.partstat.clone(),
                         delegate: to.map_or_else(|| a.delegated_to.clone(), shown),
+                        optional: a.optional,
+                        cutype: a.cutype.clone(),
                     }
                 })
                 .collect(),
@@ -352,6 +361,7 @@ impl EventForm {
                 .iter()
                 .any(|a| (if guest { &here } else { &mine }).contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION"),
             my_answer: reading::my_answer(if guest { &here } else { &mine }, e),
+            my_place: reading::my_place(if guest { &here } else { &mine }, e),
             guest,
             // A separator after the last, as after the others: each is a chip, none still being
             // typed (issue #378).
@@ -372,6 +382,9 @@ impl EventForm {
             join: s.join_link(e),
             meeting: MeetingState::new(s, Some(e)),
             read_only,
+            // Someone else's meeting opens to read (issue #429); someone else's appointment, with
+            // no guests, in a calendar shared to change, to its form.
+            reading: guest,
             categories: e.categories.clone(),
             all_categories: all_categories(s, &e.categories),
             error: None,
@@ -528,6 +541,9 @@ pub(crate) fn end_follows_start(f: &mut EventForm, before: Option<i64>) {
 }
 
 pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+    if f.reading {
+        return reading::view(ui, s, t, f, acts);
+    }
     ui.set_width(crate::dialogs::form_width(ui, crate::sizes::DIALOG_L));
     form_header(ui, t, Ok(Icon::Calendar), if f.uid.is_some() { "Event" } else { "New event" });
     // An online meeting (Teams, Zoom…): Join, as Outlook has it, read-only calendar or not.
@@ -641,7 +657,7 @@ fn event_rest(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mu
     if f.reading_notes {
         ui.add_space(4.0);
         notes(ui, t, &f.description, acts);
-        // As tall as the buttons under it (a small one was half their height, #428).
+        // As tall as the answer's buttons under it (a small one was half their height, #428).
         if !f.read_only && ui.button(tl!("Edit notes")).clicked() {
             f.reading_notes = false;
         }
@@ -692,27 +708,9 @@ fn event_rest(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mu
             }
         });
     }
-    // Someone else's meeting, passed on to another (issue #234): this occurrence of a series, or
-    // all.
-    if f.can_forward
-        && let Some(uid) = &f.uid
-    {
-        ui.add_space(4.0);
-        if ui.button(tl!("Forward meeting…")).clicked() {
-            let occurrence = f.occurrence.filter(|_| f.recurring || f.this_occurrence);
-            acts.push(Action::Dialog(crate::Dialog::PassMeeting(PassForm::new(Passing::Forward, uid, &f.summary, occurrence))));
-        }
-    }
-    // Someone else goes in the user's place (issue #254): this occurrence of a series, or all.
-    if f.can_delegate
-        && let Some(uid) = &f.uid
-    {
-        ui.add_space(4.0);
-        if ui.button(tl!("Delegate…")).clicked() {
-            let occurrence = f.occurrence.filter(|_| f.recurring || f.this_occurrence);
-            acts.push(Action::Dialog(crate::Dialog::PassMeeting(PassForm::new(Passing::Delegate, uid, &f.summary, occurrence))));
-        }
-    }
+    // Forwarding someone else's meeting (issue #234) and delegating one's place (#254) are the
+    // meeting's as it's read (issue #429: its toolbar and ⋯), where it opens; they were buttons
+    // under each other here.
     if let Some(e) = &f.error {
         ui.add_space(6.0);
         crate::dialogs::field_error(ui, t, e);

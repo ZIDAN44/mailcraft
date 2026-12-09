@@ -1957,7 +1957,6 @@ count	occurrences	ocorrências
 	Your answer	Sua resposta
 	{name} proposes a new time: {when}	{name} propõe um novo horário: {when}
 	Forward meeting	Encaminhar reunião
-	Forward meeting…	Encaminhar reunião…
 	Invitations in the Inbox	Convites na Caixa de Entrada
 	Invitations in the Inbox…	Convites na Caixa de Entrada…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Reuniões que aguardam sua resposta e que seu calendário ainda não tem. As que você marcar entram sem resposta.
@@ -2481,3 +2480,9 @@ count	occurrences	ocorrências
 	You declined	Você recusou
 	You delegated it	Você delegou
 	You haven't answered	Você ainda não respondeu
+	Change response	Alterar resposta
+	View series	Exibir série
+	Required	Obrigatório
+	Optional	Opcional
+	Room	Sala
+	Equipment	Equipamento

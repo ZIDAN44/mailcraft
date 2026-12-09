@@ -1957,7 +1957,6 @@ count	occurrences	occurrences
 	Your answer	Votre réponse
 	{name} proposes a new time: {when}	{name} propose un nouvel horaire : {when}
 	Forward meeting	Transférer la réunion
-	Forward meeting…	Transférer la réunion…
 	Invitations in the Inbox	Invitations dans la boîte de réception
 	Invitations in the Inbox…	Invitations dans la boîte de réception…
 	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Réunions qui attendent votre réponse et que votre calendrier n’a pas encore. Celles que vous cochez y sont ajoutées sans réponse.
@@ -2481,3 +2480,9 @@ count	occurrences	occurrences
 	You declined	Vous avez refusé
 	You delegated it	Vous l'avez délégué
 	You haven't answered	Vous n'avez pas encore répondu
+	Change response	Modifier la réponse
+	View series	Afficher la série
+	Required	Obligatoire
+	Optional	Facultatif
+	Room	Salle
+	Equipment	Équipement
