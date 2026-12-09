@@ -26,14 +26,35 @@ pub struct Watch {
     /// The mailbox server that keeps it, as the load balancer names it ([`BACKEND_COOKIE`]);
     /// empty when the server gave none (one server, or an older Exchange).
     pub cookie: String,
-    /// The ids of the mailbox's Calendar, Contacts, Tasks and Notes folders, which the calendars
-    /// and contacts' pass reads (issue #388): a change there is read then, not at the next full
-    /// sync. Empty when the server wouldn't say.
-    pub pim: Vec<String>,
+    /// The mailbox's Calendar, Contacts, Tasks and Notes folders and their ids, which the
+    /// calendars and contacts' pass reads (issue #388): a change there is read then, not at the
+    /// next full sync, and only that folder. Empty when the server wouldn't say.
+    pub pim: Vec<(PimFolder, String)>,
 }
 
-/// The folders [`Watch::pim`] names, as Exchange knows them.
-const PIM_FOLDERS: [&str; 4] = ["calendar", "contacts", "tasks", "notes"];
+/// One of the mailbox's own folders the calendars and contacts' pass reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PimFolder {
+    Calendar,
+    Contacts,
+    Tasks,
+    Notes,
+}
+
+impl PimFolder {
+    /// All four, in the order a pass reads them.
+    pub const ALL: [PimFolder; 4] = [PimFolder::Calendar, PimFolder::Contacts, PimFolder::Tasks, PimFolder::Notes];
+
+    /// The folder's name as Exchange knows it (`DistinguishedFolderId`).
+    fn distinguished(self) -> &'static str {
+        match self {
+            PimFolder::Calendar => "calendar",
+            PimFolder::Contacts => "contacts",
+            PimFolder::Tasks => "tasks",
+            PimFolder::Notes => "notes",
+        }
+    }
+}
 
 impl Client {
     /// A subscription to every folder of the mailbox, lasting `minutes` between looks (1 to
@@ -47,7 +68,7 @@ impl Client {
              <t:Timeout>{timeout}</t:Timeout></m:PullSubscriptionRequest></m:Subscribe>"
         );
         // The calendar's and contacts' folders, for the pass that reads them (issue #388).
-        let pim = self.pim_folder_ids().unwrap_or_else(|e| {
+        let pim = self.pim_folders().unwrap_or_else(|e| {
             log::info!("the calendar's folder not found ({e}): a change there is read with the next full sync");
             Vec::new()
         });
@@ -56,7 +77,12 @@ impl Client {
             Err(e) if folders.is_empty() => Err(e),
             Err(e) => {
                 log::info!("subscribing to every folder at once: {e}; to each instead");
-                let ids: String = folders.iter().chain(&pim).take(CHANGED_MAX).map(|id| format!("<t:FolderId Id=\"{}\"/>", esc(id))).collect();
+                let ids: String = folders
+                    .iter()
+                    .chain(pim.iter().map(|(_, id)| id))
+                    .take(CHANGED_MAX)
+                    .map(|id| format!("<t:FolderId Id=\"{}\"/>", esc(id)))
+                    .collect();
                 let each = format!(
                     "<m:Subscribe><m:PullSubscriptionRequest><t:FolderIds>{ids}</t:FolderIds><t:EventTypes>{events}</t:EventTypes>\
                      <t:Timeout>{timeout}</t:Timeout></m:PullSubscriptionRequest></m:Subscribe>"
@@ -80,14 +106,15 @@ impl Client {
         Ok(w)
     }
 
-    /// The ids of the mailbox's own Calendar, Contacts, Tasks and Notes folders ([`Watch::pim`]),
-    /// those it has.
-    fn pim_folder_ids(&self) -> Result<Vec<String>> {
-        let ids: String = PIM_FOLDERS.iter().map(|n| format!("<t:DistinguishedFolderId Id=\"{n}\"/>")).collect();
+    /// The mailbox's own Calendar, Contacts, Tasks and Notes folders and their ids
+    /// ([`Watch::pim`]), those it has (the server answers for each in the order asked).
+    fn pim_folders(&self) -> Result<Vec<(PimFolder, String)>> {
+        let ids: String = PimFolder::ALL.iter().map(|f| format!("<t:DistinguishedFolderId Id=\"{}\"/>", f.distinguished())).collect();
         let doc = self.call(&format!(
             "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds>{ids}</m:FolderIds></m:GetFolder>"
         ))?;
-        Ok(folder_ids(&doc).into_iter().flatten().filter(|id| !id.is_empty() && id.len() <= 1024).collect())
+        let found = PimFolder::ALL.into_iter().zip(folder_ids(&doc));
+        Ok(found.filter_map(|(f, id)| id.filter(|id| !id.is_empty() && id.len() <= 1024).map(|id| (f, id))).collect())
     }
 
     /// Run an operation on the mailbox server a subscription is kept by: affinity asked for, with

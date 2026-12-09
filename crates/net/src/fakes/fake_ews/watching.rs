@@ -111,6 +111,15 @@ impl Data {
     pub fn drop_subscriptions(&mut self) {
         self.subscriptions.clear();
     }
+
+    /// What changed so far is no news to the subscriptions: a change they never tell, so that
+    /// only a read of the folder finds it.
+    pub fn unnoticed(&mut self) {
+        let now = self.mail_now();
+        for s in &mut self.subscriptions {
+            s.seen.clone_from(&now);
+        }
+    }
 }
 
 /// Whether a subscription to `folders` (none: every one) watches folder `f`.

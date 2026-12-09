@@ -474,3 +474,88 @@ fn an_answer_exchange_cant_give_is_said_to_be_mailed() {
     assert_eq!(sync.mail_answers, [("weekly-1".to_string(), None)]);
     assert!(server.data.lock().unwrap().responses.is_empty());
 }
+
+/// A client signed in to `server`.
+fn client(server: &Server) -> crate::ews::Client {
+    crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap()
+}
+
+/// A pass taken step by step, `between` run between two steps with what it has read so far.
+fn run(
+    c: &crate::ews::Client,
+    pim: &Pim,
+    mut pass: crate::ews_pim::Pass,
+    mut between: impl FnMut(&mut crate::ews_pim::Pass),
+) -> mailcraft_model::pim::DavSync {
+    for _ in 0..100 {
+        if let Some(done) = pass.step(c, pim).unwrap() {
+            return done;
+        }
+        between(&mut pass);
+    }
+    panic!("the pass never ended");
+}
+
+/// Issue #388: the server said the calendar changed: a pass of the calendar alone reads it, not
+/// the contacts, the colleagues' calendars or the public folders (a whole pass took a minute and
+/// more on the reporter's mailbox). What it doesn't read is kept as it is: the calendars and
+/// address books it didn't read are listed as they were, none of them read in full.
+#[test]
+fn a_pass_of_the_calendar_alone_reads_nothing_else() {
+    use crate::ews::PimFolder;
+    let (d, _, _) = mailbox();
+    let server = serve(d);
+    let c = client(&server);
+    let mut pim = Pim { shared: vec!["ana@contoso.example".into()], ..Default::default() };
+    let whole = run(&c, &pim, crate::ews_pim::Pass::new(1_792_000_000), |_| {});
+    assert!(whole.synced_books.contains(&crate::ews_pim::CONTACTS.to_string()), "a whole pass reads the contacts");
+    pim.calendars = whole.calendars.clone().unwrap_or_default();
+    pim.books = whole.books.clone().unwrap_or_default();
+    let calls = server.data.lock().unwrap().calls.len();
+    let sync = run(&c, &pim, crate::ews_pim::Pass::of(1_792_000_000, &[PimFolder::Calendar]), |_| {});
+    assert_eq!(sync.synced_calendars, [crate::ews_pim::CALENDAR]);
+    assert!(sync.synced_books.is_empty() && sync.cards.is_empty() && sync.notes.is_none() && sync.tasks.is_none(), "{sync:?}");
+    assert_eq!(sync.events.iter().map(|e| e.event.summary.as_str()).collect::<Vec<_>>(), ["Review"]);
+    let ids = |l: &Option<Vec<mailcraft_model::pim::CalendarInfo>>| l.iter().flatten().map(|x| x.id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids(&sync.calendars), ids(&whole.calendars), "the others listed as they were");
+    assert_eq!(sync.books.as_ref().map(Vec::len), whole.books.as_ref().map(Vec::len));
+    let asked = server.data.lock().unwrap().calls[calls..].to_vec();
+    assert!(asked.len() < 6, "the calendar alone: {asked:?}");
+}
+
+/// Issue #388: a change to the calendar noticed while a pass is under way, after it read the
+/// calendar (or Send / Receive asked then), is read by that pass, once: another whole pass
+/// followed it, a minute and more on. One of a folder the pass doesn't read, or has read with its
+/// last step, is given back for a pass of its own.
+#[test]
+fn a_change_noticed_during_a_pass_is_read_by_it() {
+    use crate::ews::PimFolder;
+    let (d, cal, _) = mailbox();
+    let server = serve(d);
+    let c = client(&server);
+    let pim = Pim::default();
+    let mut added = false;
+    let data = server.data.clone();
+    let sync = run(&c, &pim, crate::ews_pim::Pass::new(1_792_000_000), |pass| {
+        // Once the calendar is read (its step is the second).
+        if !added && data.lock().unwrap().calls.iter().filter(|c| *c == "FindItem").count() >= 1 {
+            added = true;
+            let item = parse(
+                "<t:CalendarItem><t:Subject>Made in OWA</t:Subject><t:Start>2026-12-04T09:00:00Z</t:Start><t:UID>owa-1</t:UID></t:CalendarItem>",
+            );
+            data.lock().unwrap().pim.push(PimItem::new("OWA1", cal.clone(), item.kids[0].clone()));
+            assert_eq!(pass.again(&[PimFolder::Calendar, PimFolder::Tasks]), [], "the calendar read again, the tasks still to come");
+        }
+    });
+    assert!(added);
+    let mut summaries: Vec<&str> = sync.events.iter().map(|e| e.event.summary.as_str()).collect();
+    summaries.sort_unstable();
+    assert_eq!(summaries, ["Made in OWA", "Review"], "each once");
+    assert_eq!(sync.synced_calendars.iter().filter(|id| *id == crate::ews_pim::CALENDAR).count(), 1);
+    assert_eq!(sync.calendars.iter().flatten().filter(|x| x.id == crate::ews_pim::CALENDAR).count(), 1);
+    // A pass of the calendar alone gives the contacts back; one done gives everything back.
+    let mut pass = crate::ews_pim::Pass::of(1_792_000_000, &[PimFolder::Calendar]);
+    assert_eq!(pass.again(&[PimFolder::Contacts, PimFolder::Calendar]), [PimFolder::Contacts]);
+    while pass.step(&c, &pim).unwrap().is_none() {}
+    assert_eq!(pass.again(&[PimFolder::Calendar]), [PimFolder::Calendar]);
+}

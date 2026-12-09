@@ -29,31 +29,7 @@ impl Worker {
         }
         // On-premises Exchange: its calendar and contacts through EWS.
         if matches!(self.conn, Some(Conn::Ews(_))) {
-            // What the server said changed so far is read by this pass (issue #388).
-            self.pim_changed = false;
-            let pim = self.pim_taken_in();
-            let alone = self.sharing_times_alone(&pim);
-            let mut pass = crate::ews_pim::Pass::new(now()).sharing_times_alone(alone.clone());
-            self.in_pim = true;
-            let read = loop {
-                let step = match &self.conn {
-                    Some(Conn::Ews(c)) => pass.step(c, &pim),
-                    _ => Err(NetError::Closed("the connection was lost".into())),
-                };
-                match step {
-                    Ok(Some(done)) => break Ok(done),
-                    Ok(None) => self.between_pim_steps(rx),
-                    Err(e) => break Err(e),
-                }
-                if self.closed {
-                    break Err(NetError::Closed("the account was closed".into()));
-                }
-            };
-            self.in_pim = false;
-            if let Ok(sync) = &read {
-                self.note_times_alone(sync, &alone);
-            }
-            self.exchange_read(read, &pim);
+            self.ews_pass(rx, None);
             return;
         }
         // Google's calendars take its access token (issue #262); another OAuth account's token is
@@ -69,6 +45,53 @@ impl Worker {
                 self.notice(format!("calendars and contacts: {e}"));
             }
         }
+    }
+
+    /// An Exchange (EWS) account's calendars and contacts, a step at a time: all of them, or
+    /// (`only`) those of the mailbox's own folders the server said changed (issue #388).
+    pub(in crate::worker) fn ews_pass(&mut self, rx: Option<&Receiver<Job>>, only: Option<&[crate::ews::PimFolder]>) {
+        let began = Instant::now();
+        // What the server said changed so far is read by this pass (issue #388).
+        match only {
+            None => self.pim_changed.clear(),
+            Some(o) => self.pim_changed.retain(|f| !o.contains(f)),
+        }
+        let pim = self.pim_taken_in();
+        let alone = self.sharing_times_alone(&pim);
+        let mut pass = match only {
+            None => crate::ews_pim::Pass::new(now()).sharing_times_alone(alone.clone()),
+            Some(o) => crate::ews_pim::Pass::of(now(), o),
+        };
+        self.in_pim = true;
+        let read = loop {
+            let step = match &self.conn {
+                Some(Conn::Ews(c)) => pass.step(c, &pim),
+                _ => Err(NetError::Closed("the connection was lost".into())),
+            };
+            match step {
+                Ok(Some(done)) => break Ok(done),
+                Ok(None) => {
+                    self.between_pim_steps(rx);
+                    // Changes noticed meanwhile: read by this pass where it can (issue #388).
+                    let changed = std::mem::take(&mut self.pim_changed);
+                    self.pim_changed = pass.again(&changed);
+                }
+                Err(e) => break Err(e),
+            }
+            if self.closed {
+                break Err(NetError::Closed("the account was closed".into()));
+            }
+        };
+        self.in_pim = false;
+        // Colleagues' calendars are read by a whole pass alone: one of the user's own folders
+        // lists them as they were.
+        if let (Ok(sync), None) = (&read, only) {
+            self.note_times_alone(sync, &alone);
+        }
+        if let Some(o) = only {
+            log::info!("{}: {o:?} read in {:?}", self.acc.id, began.elapsed());
+        }
+        self.exchange_read(read, &pim);
     }
 
     /// The calendars of people just opened (issue #208), read on their own: an Exchange (EWS)

@@ -259,15 +259,21 @@ fn real_ews_an_appointment_made_elsewhere_comes_with_the_next_look() {
         .unwrap();
     let id = id_of(&made).expect("made");
     let came = Instant::now();
-    let mut read = false;
-    while !read && came.elapsed() < Duration::from_secs(90) {
-        if let Some(Event::DavSynced { sync, .. }) = pool.wait(Duration::from_millis(200)) {
-            read = sync.events.iter().any(|e| e.event.summary == "Made elsewhere 388");
+    let mut read = None;
+    while read.is_none() && came.elapsed() < Duration::from_secs(90) {
+        if let Some(Event::DavSynced { sync, .. }) = pool.wait(Duration::from_millis(200))
+            && sync.events.iter().any(|e| e.event.summary == "Made elsewhere 388")
+        {
+            read = Some(sync);
         }
     }
     let took = came.elapsed();
     delete(&c, &id);
-    assert!(read, "read within a minute and a half");
+    let Some(read) = read else { panic!("not read within a minute and a half") };
     eprintln!("came in {:.1} s", took.as_secs_f32());
+    // The calendar alone read (issue #388, 0.46): not the contacts, others' calendars or the
+    // public folders.
+    assert_eq!(read.synced_calendars, [crate::ews_pim::CALENDAR], "the calendar alone");
+    assert!(read.synced_books.is_empty() && read.notes.is_none() && read.tasks.is_none(), "{:?} {:?}", read.synced_books, read.notes);
     assert!(took < Duration::from_secs(45), "with a look, not the full sync: {took:?}");
 }

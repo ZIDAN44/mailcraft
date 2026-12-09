@@ -72,6 +72,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 *What testers meet with 0.44.*
 - A table pasted from Excel into a message (its headings at the bottom of their cells, a column or the whole table given less room than its words need) keeps its columns side by side in a wide reading pane, where each of its cells went on a line of its own (#389).
+- On Exchange (EWS), an appointment made in Outlook on the web or on a phone comes with the next look for changes (every 30 seconds), and only the calendar is read for it: a change noticed there read every calendar, colleagues' too, and every address book, a minute and more each time, one pass after another. **Send / Receive** while the calendars are being read reads the calendar again too (#388).
 
 ### Added
 

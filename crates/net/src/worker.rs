@@ -531,9 +531,9 @@ struct Worker {
     watch_refused: Option<Instant>,
     /// When that subscription was last asked what changed (or made).
     asked: Option<Instant>,
-    /// It said the calendars or contacts changed since their last pass began (issue #388): one
-    /// is due.
-    pim_changed: bool,
+    /// The mailbox's own folders it said changed since their last pass began (issue #388): a pass
+    /// of those is due, or the one under way reads them again.
+    pim_changed: Vec<crate::ews::PimFolder>,
     /// Exchange: colleagues whose calendars were found shared for their free/busy time alone, by
     /// address, and when (issue #208: asked again at every pass, a second each).
     times_alone: HashMap<String, Instant>,
@@ -682,7 +682,7 @@ impl Worker {
             ews_watch: None,
             watch_refused: None,
             asked: None,
-            pim_changed: false,
+            pim_changed: Vec::new(),
             times_alone: HashMap::new(),
             in_pim: false,
             search,
@@ -795,9 +795,11 @@ impl Worker {
                 self.sync_all(&rx);
                 continue;
             }
-            // Exchange said its calendar changed (issue #388): read now, not at the full sync.
-            if std::mem::take(&mut self.pim_changed) {
-                self.sync_dav(Some(&rx));
+            // Exchange said its calendar changed (issue #388): that folder read now, not at the
+            // full sync.
+            if !self.pim_changed.is_empty() && matches!(self.conn, Some(Conn::Ews(_))) {
+                let changed = std::mem::take(&mut self.pim_changed);
+                self.ews_pass(Some(&rx), Some(&changed));
                 continue;
             }
             self.wait_for_mail(&rx);

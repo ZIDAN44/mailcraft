@@ -4,6 +4,8 @@
 
 use super::reading::SharedCalendar;
 use super::*;
+use crate::ews::PimFolder;
+use mailcraft_model::pim::{LOCAL, is_web_calendar};
 
 /// Where a pass is.
 enum Step {
@@ -26,13 +28,71 @@ pub struct Pass {
     step: Step,
     /// Colleagues found sharing their free/busy time alone lately ([`Pass::sharing_times_alone`]).
     alone: Vec<String>,
+    /// The mailbox's own folders alone that this pass reads ([`Pass::of`]); `None`: everything.
+    only: Option<Vec<PimFolder>>,
+    /// Those of them read so far.
+    read: Vec<PimFolder>,
+    /// Those read already, to read again before the next step ([`Pass::again`]).
+    again: Vec<PimFolder>,
 }
 
 impl Pass {
     /// A pass at `now` (the time it says the calendars were checked).
     pub fn new(now: i64) -> Pass {
         let out = DavSync { caldav_home: Some("ews".into()), carddav_home: Some("ews".into()), checked: now, ..Default::default() };
-        Pass { out, calendars: Vec::new(), books: Vec::new(), step: Step::Push, alone: Vec::new() }
+        Pass { out, calendars: Vec::new(), books: Vec::new(), step: Step::Push, alone: Vec::new(), only: None, read: Vec::new(), again: Vec::new() }
+    }
+
+    /// A pass that sends what changed here and reads only `folders` of the mailbox's own (issue
+    /// #388): the server said those changed. Every calendar of others, the public folders and the
+    /// mailbox's other folders are left as they are: a change made in OWA waited a whole pass, a
+    /// minute and more on a mailbox with shared calendars, and the next change noticed meanwhile
+    /// started another.
+    pub fn of(now: i64, folders: &[PimFolder]) -> Pass {
+        Pass { only: Some(folders.to_vec()), ..Pass::new(now) }
+    }
+
+    /// Whether this pass reads `f`.
+    fn reads(&self, f: PimFolder) -> bool {
+        self.only.as_ref().is_none_or(|o| o.contains(&f))
+    }
+
+    /// The server said `folders` changed while this pass was under way (or Send / Receive was
+    /// asked, issue #388): those it read already are read again before its next step, so the
+    /// change comes with it, not with another pass after. Those it can't take (not its to read,
+    /// or read with its last step) are given back for a pass of their own.
+    pub fn again(&mut self, folders: &[PimFolder]) -> Vec<PimFolder> {
+        let mut left = Vec::new();
+        for &f in folders {
+            let early = matches!(f, PimFolder::Calendar | PimFolder::Contacts);
+            if !self.reads(f) || (self.read.contains(&f) && !early) || matches!(self.step, Step::Done) {
+                left.push(f);
+            } else if self.read.contains(&f) && !self.again.contains(&f) {
+                self.again.push(f);
+            }
+        }
+        left
+    }
+
+    /// Read `f` again, in place of what this pass read of it before.
+    fn read_again(&mut self, c: &Client, f: PimFolder) -> Result<()> {
+        let out = &mut self.out;
+        match f {
+            PimFolder::Calendar => {
+                out.events.retain(|e| e.calendar != CALENDAR);
+                out.synced_calendars.retain(|id| id != CALENDAR);
+                self.calendars.retain(|x| x.id != CALENDAR);
+                self.calendars.insert(0, read_calendar(c, out)?);
+            }
+            PimFolder::Contacts => {
+                out.cards.retain(|k| k.book != CONTACTS);
+                out.synced_books.retain(|id| id != CONTACTS);
+                self.books.retain(|b| b.id != CONTACTS);
+                self.books.insert(0, read_contacts(c, out)?);
+            }
+            PimFolder::Tasks | PimFolder::Notes => {}
+        }
+        Ok(())
     }
 
     /// The pass with `people` (addresses, in lower case) found sharing their free/busy time alone
@@ -47,6 +107,15 @@ impl Pass {
     /// folder it refuses keeps what was read of it before and doesn't hold up the others (issue
     /// #9: the address books stayed as they were whenever the calendar failed).
     pub fn step(&mut self, c: &Client, pim: &Pim) -> Result<Option<DavSync>> {
+        // What changed meanwhile in a folder read already (issue #388).
+        if !self.again.is_empty() {
+            let f = self.again.remove(0);
+            self.read_again(c, f)?;
+            return Ok(None);
+        }
+        let only = self.only.is_some();
+        let (calendar, contacts, notes, tasks) =
+            (self.reads(PimFolder::Calendar), self.reads(PimFolder::Contacts), self.reads(PimFolder::Notes), self.reads(PimFolder::Tasks));
         let out = &mut self.out;
         self.step = match std::mem::replace(&mut self.step, Step::Done) {
             Step::Push => {
@@ -58,8 +127,13 @@ impl Pass {
                 Step::Calendar
             }
             Step::Calendar => {
-                self.calendars.push(read_calendar(c, out)?);
-                Step::Shared(reading::shared_calendars(c, pim), 0)
+                if calendar {
+                    self.calendars.push(read_calendar(c, out)?);
+                    self.read.push(PimFolder::Calendar);
+                }
+                // Others' calendars change in their mailboxes, which a pass of the user's own
+                // folders doesn't read.
+                Step::Shared(if only { Vec::new() } else { reading::shared_calendars(c, pim) }, 0)
             }
             Step::Shared(mut left, n) if !left.is_empty() => {
                 let next = left.remove(0);
@@ -69,21 +143,32 @@ impl Pass {
             }
             Step::Shared(..) => {
                 // None left: on to the contacts, now.
-                self.books.push(read_contacts(c, out)?);
+                if contacts {
+                    self.books.push(read_contacts(c, out)?);
+                    self.read.push(PimFolder::Contacts);
+                }
                 Step::Contacts
             }
             Step::Contacts => {
-                read_public(c, out, &mut self.calendars, &mut self.books);
+                if !only {
+                    read_public(c, out, &mut self.calendars, &mut self.books);
+                }
                 Step::Public
             }
             Step::Public => {
                 // Notes (Outlook's sticky notes): what changed here goes up, then the folder is
                 // read again.
-                push_notes(c, pim, out);
-                read_notes(c, out);
+                if notes {
+                    push_notes(c, pim, out);
+                    read_notes(c, out);
+                    self.read.push(PimFolder::Notes);
+                }
                 // Tasks (issue #161), the same way.
-                push_tasks(c, pim, out);
-                read_tasks(c, out);
+                if tasks {
+                    push_tasks(c, pim, out);
+                    read_tasks(c, out);
+                    self.read.push(PimFolder::Tasks);
+                }
                 Step::Done
             }
             Step::Done => Step::Done,
@@ -92,6 +177,15 @@ impl Pass {
             return Ok(None);
         }
         let mut out = std::mem::take(&mut self.out);
+        if only {
+            // The calendars and address books not read stay as they are, with what they hold:
+            // only those read are merged (`synced_calendars`, `synced_books`).
+            let read: Vec<String> = self.calendars.iter().map(|x| x.id.clone()).collect();
+            let kept = pim.calendars.iter().filter(|x| x.id != LOCAL && !is_web_calendar(&x.id) && !read.contains(&x.id));
+            self.calendars.extend(kept.cloned());
+            let read: Vec<String> = self.books.iter().map(|b| b.id.clone()).collect();
+            self.books.extend(pim.books.iter().filter(|b| b.id != LOCAL && !read.contains(&b.id)).cloned());
+        }
         out.calendars = Some(std::mem::take(&mut self.calendars));
         out.books = Some(std::mem::take(&mut self.books));
         mailcraft_model::pim::separate_shared_uids(&mut out.events);
