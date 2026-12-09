@@ -51,6 +51,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - A meeting someone else organised opens to read, as in Outlook: its title, one line with when it is (**View series** for one occurrence), your answer with **Change response**, the place and the notes; its guests in a column at the right, the organizer first, then by their answers, each **Required** or **Optional** (under the details in a narrow window); and a toolbar for **Delete**, **Show as**, the reminder, **Private** (which change at once), **Reply**, **Forward** and ⋯ for the rest. **Edit**, or a double-click on the details, opens its form. An event's window first opens wider, for the guests beside the details (#429).
 - Your own meeting opens to read too, its toolbar's **Reply all** writing to its guests, and so does an event in a calendar you can't change; **Edit** opens the form. An appointment without guests opens to its form, as before (#429).
 - The event form is shorter: its date and both times are on one line (the end's day joins them once it ends on another day), and **Show as**, the reminder and **Private** are on a toolbar over the title, with **Add reminder** in the reminder's list (#429).
+- Emoji in subjects, the message list and messages (🧿, 🔴, 😀) are drawn in colour, from the computer's own emoji font (Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji), where they were outlines in the text's colour; the browser, and a computer with no colour emoji font, draw them as before (#423).
 
 ### Fixed
 

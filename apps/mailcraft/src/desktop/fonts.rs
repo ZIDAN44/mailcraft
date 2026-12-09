@@ -58,6 +58,44 @@ fn single_face(bytes: Arc<[u8]>, index: u32) -> Option<Arc<[u8]>> {
     readable(&out, 0).then(|| Arc::from(out))
 }
 
+/// The computer's colour emoji font (issue #423): the face the system names for emoji (Segoe
+/// UI Emoji, Apple Color Emoji, Noto Color Emoji), mapped from its file rather than read, and
+/// only one egui draws in colour. `None` where there's none: egui's own emoji draw, in the text's
+/// colour, as before.
+pub(crate) fn colour_emoji() -> Option<egui::FontData> {
+    use fontique::{Collection, CollectionOptions, GenericFamily, QueryFamily, QueryStatus, SourceCache};
+    let started = std::time::Instant::now();
+    let mut collection = Collection::new(CollectionOptions { shared: false, system_fonts: true });
+    let mut cache = SourceCache::default();
+    let mut query = collection.query(&mut cache);
+    query.set_families([QueryFamily::Generic(GenericFamily::Emoji)]);
+    let mut found = None;
+    query.matches_with(|font| {
+        if draws_in_colour(font.blob.as_ref(), font.index) {
+            found = Some((font.blob.clone(), font.index));
+            QueryStatus::Stop
+        } else {
+            QueryStatus::Continue
+        }
+    });
+    log::info!("fonts: colour emoji {} ({} ms)", if found.is_some() { "found" } else { "not found" }, started.elapsed().as_millis());
+    let (blob, index) = found?;
+    Some(egui::FontData::from_blob(Arc::new(blob), index))
+}
+
+/// Whether egui reads face `index` of `bytes` (with its own skrifa) and draws an emoji from it in
+/// colour: a colour glyph (`COLR`) or a picture (`sbix`, `CBDT`) for 😀. A face egui can't read
+/// would stop MailCraft; one of black-and-white emoji is no better than egui's own.
+fn draws_in_colour(bytes: &[u8], index: u32) -> bool {
+    use skrifa::MetadataProvider;
+    let Ok(font) = skrifa::FontRef::from_index(bytes, index) else { return false };
+    if !font.table_directory.table_records().iter().all(|r| font.table_data(r.tag()).is_some()) {
+        return false;
+    }
+    let Some(glyph) = font.charmap().map('\u{1F600}') else { return false };
+    font.color_glyphs().get(glyph).is_some() || font.bitmap_strikes().glyph_for_size(skrifa::instance::Size::unscaled(), glyph).is_some()
+}
+
 /// The largest system font file read: a CJK collection is about 20 MB, Windows' largest about 40.
 const SYSTEM_FONT_MAX: u64 = 96 << 20;
 
@@ -153,6 +191,55 @@ fn sfnt(version: u32, tables: &[(skrifa::raw::types::Tag, u32, &[u8])]) -> Optio
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether some pixel of the glyph atlas `ctx` filled this frame, drawing `text` large, is
+    /// neither grey nor white: black-and-white glyphs go into it as white coverage, colour ones
+    /// in their colours.
+    fn atlas_has_colour(ctx: &egui::Context, text: &str) -> bool {
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ui.label(egui::RichText::new(text).size(28.0));
+        });
+        let colour = out.textures_delta.set.values().flatten().any(|delta| match &delta.image {
+            egui::ImageData::Color(img) => img.pixels.iter().any(|p| p.r() != p.g() || p.g() != p.b()),
+        });
+        out.textures_delta.clear();
+        colour
+    }
+
+    /// Issue #423: emoji in a subject or a message (🧿🔴) came out as outlines in the text's
+    /// colour, from egui's black-and-white emoji. With the computer's colour emoji font found
+    /// and installed, they're drawn in colour. A computer with none (a Linux build machine with
+    /// few fonts) has nothing to show.
+    #[test]
+    fn emoji_are_drawn_in_colour() {
+        let Some(emoji) = colour_emoji() else {
+            #[cfg(any(target_os = "windows", target_os = "macos"))]
+            panic!("Windows and macOS have a colour emoji font");
+            #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+            {
+                eprintln!("no colour emoji font on this computer");
+                return;
+            }
+        };
+        let font = mailcraft_ui_egui::theme::UiFont::default();
+        let ctx = egui::Context::default();
+        mailcraft_ui_egui::theme::install_fonts_with(&ctx, &font, Vec::new(), None, None);
+        assert!(!atlas_has_colour(&ctx, "🧿🔴"), "egui's own emoji: in one colour");
+        let ctx = egui::Context::default();
+        mailcraft_ui_egui::theme::install_fonts_with(&ctx, &font, Vec::new(), None, Some(emoji));
+        assert!(atlas_has_colour(&ctx, "🧿🔴"), "the computer's: in colour");
+    }
+
+    /// A face that isn't one, or has no colour glyph for an emoji, isn't taken for them.
+    #[test]
+    fn only_a_colour_emoji_face_is_taken() {
+        assert!(!draws_in_colour(b"not a font", 0));
+        assert!(!draws_in_colour(&[], 0));
+        // Built in: egui's black-and-white emoji have the outline, not the colours.
+        let defaults = egui::FontDefinitions::default();
+        let mono = defaults.font_data.get("NotoEmoji-Regular").expect("egui's emoji are built in");
+        assert!(!draws_in_colour(mono.bytes(), mono.index));
+    }
 
     /// The computer's fonts for the interface (its own, Chinese, Japanese and Korean, Arabic and
     /// Hebrew): a file that's empty, cut short or not a font, one too large, or a collection

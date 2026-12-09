@@ -150,6 +150,30 @@ fn chinese_japanese_and_korean_sit_on_the_line() {
     }
 }
 
+/// Issue #423: the computer's colour emoji font is drawn ahead of egui's black-and-white emoji,
+/// in every family that has those (the emphasis ones too), and after the interface's own font, so
+/// what that has stays its own.
+#[test]
+fn colour_emoji_come_before_egui_s_own() {
+    let regular = Some(vec![0]);
+    let mut fonts = font_definitions(&UiFont { regular, ..UiFont::default() }, Vec::new(), None);
+    emoji_first(&mut fonts, FontData::from_owned(vec![1]));
+    assert!(fonts.font_data.contains_key(EMOJI));
+    let mut with = 0;
+    for (family, list) in &fonts.families {
+        let at = |name: &str| list.iter().position(|n| n == name);
+        let Some(mono) = at("NotoEmoji-Regular") else { continue };
+        with += 1;
+        let colour = at(EMOJI).unwrap_or_else(|| panic!("{family:?}: {list:?}"));
+        assert_eq!(colour + 1, mono, "{family:?}: right before egui's: {list:?}");
+        if let Some(main) = at("system") {
+            assert!(main < colour, "{family:?}: after the interface's font: {list:?}");
+        }
+        assert_eq!(list.iter().filter(|n| *n == EMOJI).count(), 1, "{family:?}");
+    }
+    assert!(with >= 4, "proportional, monospace, semibold and bold: {with}");
+}
+
 /// Issue #41: a pale tint on a pale page is still a box (a newsletter's light yellow blocks
 /// on light grey, as Outlook shows them); the page's own colour, or one a shade off it, isn't.
 #[test]

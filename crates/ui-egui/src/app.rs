@@ -125,7 +125,8 @@ impl MailApp {
         if !bidi::covers_rtl() {
             self.ui.rtl_font = self.services.rtl_font();
         }
-        theme::install_fonts_with(ctx, &font, Vec::new(), self.ui.rtl_font.clone());
+        self.ui.emoji_font = self.services.emoji_font();
+        theme::install_fonts_with(ctx, &font, Vec::new(), self.ui.rtl_font.clone(), self.ui.emoji_font.clone());
         self.ui.ui_font = font;
         self.ui.fonts_ready = true;
         // Every path into the window comes here first, with its context: from now on a screen
@@ -185,7 +186,7 @@ impl MailApp {
                 }
             }
             if !cjk.is_empty() {
-                theme::install_fonts_with(ctx, &self.ui.ui_font, cjk, self.ui.rtl_font.clone());
+                theme::install_fonts_with(ctx, &self.ui.ui_font, cjk, self.ui.rtl_font.clone(), self.ui.emoji_font.clone());
                 ctx.request_repaint();
             } else if self.services.font_pending() {
                 // Asked again once it has come.

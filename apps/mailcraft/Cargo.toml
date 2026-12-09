@@ -38,6 +38,10 @@ craft-font-catalog = { workspace = true }
 # A newer one reads files egui's doesn't, so this one moves only with the fork's; a test in
 # `desktop/fonts.rs` fails when the two differ.
 skrifa = { version = "0.44", default-features = false, features = ["std"] }
+# The computer's colour emoji font (issue #423): the one the system names for emoji, mapped rather
+# than read (Apple Color Emoji is about 180 MB). The version and features eframe's system fonts
+# take, so nothing is built twice.
+fontique = { version = "0.11", default-features = false, features = ["system", "fontconfig-dlopen"] }
 serde_json = { workspace = true }
 log = { workspace = true }
 # AI agents in the open window (issue #255): the control channel on loopback, its token and the

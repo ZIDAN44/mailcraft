@@ -274,6 +274,8 @@ pub struct UiState {
     pub(crate) ui_font: crate::theme::UiFont,
     /// A fallback font for Arabic and Hebrew, Regular and Bold (when the main font hasn't them).
     pub(crate) rtl_font: Option<crate::theme::RtlFont>,
+    /// The computer's colour emoji font (issue #423), ahead of egui's black-and-white emoji.
+    pub(crate) emoji_font: Option<egui::FontData>,
     /// The language whose CJK font is loaded.
     pub(crate) cjk_loaded: Option<&'static str>,
     /// The language the meeting mail is written in (`i18n::mail_words`, issue #235).

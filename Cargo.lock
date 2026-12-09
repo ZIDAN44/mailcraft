@@ -4277,6 +4277,7 @@ dependencies = [
  "eframe",
  "egui",
  "fmv-macos-events",
+ "fontique",
  "futures-lite",
  "iana-time-zone",
  "image",
