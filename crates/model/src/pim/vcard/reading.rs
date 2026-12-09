@@ -173,7 +173,7 @@ pub(super) fn kind(params: &[(String, String)]) -> String {
 
 /// Whether a property's head (`NOTE;ENCODING=QUOTED-PRINTABLE`, 2.1's bare
 /// `NOTE;QUOTED-PRINTABLE`) says its value is quoted-printable.
-fn quoted_printable_line(line: &str) -> bool {
+pub(super) fn quoted_printable_line(line: &str) -> bool {
     let head = line.split(':').next().unwrap_or("");
     head.split(';').skip(1).any(|p| {
         let v = p.split_once('=').map_or(p, |(k, v)| if k.trim().eq_ignore_ascii_case("ENCODING") { v } else { "" });
@@ -200,7 +200,7 @@ fn reread_head(line: &str, qp: bool, open: bool) -> (bool, bool) {
 }
 
 /// Upper-cased value of `CHARSET=` in a property head; empty means UTF-8.
-fn charset_of(head: &str) -> String {
+pub(super) fn charset_of(head: &str) -> String {
     head.split(';')
         .skip(1)
         .find_map(|p| p.split_once('=').filter(|(k, _)| k.trim().eq_ignore_ascii_case("CHARSET")))

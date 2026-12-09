@@ -221,3 +221,51 @@ fn real_carddav_cards_take_a_picture() {
         app.sync_dav(&id);
     }
 }
+
+/// Issue #421: a 3.0 card with a photo, kept on this computer since before MailCraft noted a
+/// card's version (0.43 and older), is taken by the server when it's changed here, its photo with
+/// it: Nextcloud answered HTTP 415, "ENCODING parameter is not valid in vCard 4." Run by hand with
+/// `MAILCRAFT_REAL_CARDS`, as [`real_carddav_cards_keep_what_they_had`].
+#[test]
+#[ignore = "needs a real CardDAV server in MAILCRAFT_REAL_CARDS"]
+fn real_carddav_takes_a_card_kept_without_its_version() {
+    let Ok(v) = std::env::var("MAILCRAFT_REAL_CARDS") else {
+        eprintln!("MAILCRAFT_REAL_CARDS isn't set: skipped");
+        return;
+    };
+    let p: Vec<&str> = v.split_whitespace().collect();
+    let [server, user, password] = p.as_slice() else { panic!("MAILCRAFT_REAL_CARDS: server user password") };
+    let (email, login) = user.split_once('=').unwrap_or((user, user));
+    let auth = format!("{login}:{password}");
+    let mut app = App::open("card-no-version", password);
+    let id = app.add(json!({"email": email, "username": login, "password": password, "dav": server}));
+    app.sync_dav(&id);
+    let book = app.s.pim[&id].default_book().map(|b| b.id.clone()).expect("an address book on the server");
+    let origin = server.splitn(4, '/').take(3).collect::<Vec<_>>().join("/");
+    let book = if book.starts_with("http") { book } else { format!("{origin}{book}") };
+    let uid = format!("mc421-{}", std::process::id());
+    let href = format!("{}/{uid}.vcf", book.trim_end_matches('/'));
+    let text = CARD_3.replace("UID-HERE", &uid);
+    let put = http("PUT", &href, &[("Authorization", &basic(&auth)), ("Content-Type", "text/vcard; charset=utf-8")], text.as_bytes());
+    assert!((200..300).contains(&put.status), "PUT {}: {}", put.status, put.text());
+    let synced = |app: &mut App, done: &dyn Fn(&App) -> bool| {
+        for _ in 0..5 {
+            app.sync_dav(&id);
+            if done(app) {
+                break;
+            }
+        }
+    };
+    synced(&mut app, &|a| a.s.find_person(&uid).is_some());
+    let card = app.s.pim_mut(&id).cards.iter_mut().find(|c| c.card.uid == uid).expect("the card read");
+    let photo = mailcraft_engine::card_photo(&card.card).expect("its photo");
+    card.card.version.clear();
+    app.s.run("contact.update", &json!({"uid": uid, "title": "Head of story"})).unwrap();
+    synced(&mut app, &|a| a.s.pim[&id].cards.iter().any(|k| k.card.uid == uid && !k.dirty));
+    let text = http("GET", &href, &[("Authorization", &basic(&auth))], b"").text();
+    let now = mailcraft_engine::model::vcard::parse(&text).remove(0);
+    assert_eq!(now.title, "Head of story", "taken by the server:\n{text}");
+    assert_eq!(mailcraft_engine::card_photo(&now), Some(photo), "{text}");
+    app.s.run("contact.delete", &json!({"uid": uid})).unwrap();
+    app.sync_dav(&id);
+}

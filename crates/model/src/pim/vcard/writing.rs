@@ -37,7 +37,7 @@ fn one_line(c: &Card, prop: &str, value: &str, same: impl Fn(&str) -> bool) -> S
     format!("{}:{value}", head.split(';').filter(|p| !sorted(p)).collect::<Vec<_>>().join(";")).replace(['\r', '\n'], "")
 }
 
-/// A card as vCard text: 3.0 for one read so, else 4.0.
+/// A card as vCard text: 3.0 for one read so, else 4.0, its values in that version's encoding.
 pub fn write(c: &Card) -> String {
     let version = if c.version == "3.0" { "VERSION:3.0" } else { "VERSION:4.0" };
     let mut lines: Vec<String> = vec!["BEGIN:VCARD".into(), version.into(), "PRODID:-//MailCraft//MailCraft//EN".into()];
@@ -49,7 +49,7 @@ pub fn write(c: &Card) -> String {
     let pad = ";".repeat(2usize.saturating_sub(separators(&rest).len()));
     let n = format!("{};{};{rest}{pad}", esc(&c.family), esc(&c.given));
     lines.push(one_line(c, "N", &n, |v| name_of(v) == (c.family.clone(), c.given.clone(), c.name_rest.clone())));
-    lines.extend(property_lines(c));
+    lines.extend(property_lines(c).into_iter().map(|l| super::encoding::fitting(l, c.version == "3.0")));
     lines.push("END:VCARD".into());
     let mut out = String::new();
     for l in lines {
