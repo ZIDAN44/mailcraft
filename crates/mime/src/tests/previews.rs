@@ -94,6 +94,26 @@ fn a_meetings_mail_says_what_it_is() {
         "Content-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"invite.ics\"\r\nContent-Transfer-Encoding: base64\r\n\r\n{b64}"
     );
     assert_eq!(of(&mail(&file)), Meeting::Request);
+    // A calendar of megabytes: read from its top alone, its method found all the same.
+    let big = format!("{}X-PAD:{}\r\nEND:VCALENDAR", ics("CANCEL").trim_end_matches("END:VCALENDAR"), "x".repeat(8 << 20));
+    let b64 = encodify::base64::STANDARD.encode(big.as_bytes());
+    let lines: Vec<&str> = b64.as_bytes().chunks(76).map(|c| std::str::from_utf8(c).unwrap_or_default()).collect();
+    let raw = mail(&format!(
+        "Content-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"big.ics\"\r\nContent-Transfer-Encoding: base64\r\n\r\n{}",
+        lines.join("\r\n")
+    ));
+    let parsed = mail_parser::MessageParser::default().parse(raw.as_bytes()).unwrap();
+    let part = parsed.root().parts().find(|p| p.attachment_name() == Some("big.ics")).unwrap();
+    let head = crate::attachments::meeting::head(part);
+    assert!(head.len() <= 16 * 1024 && head.starts_with("BEGIN:VCALENDAR"), "{} bytes read", head.len());
+    assert_eq!(of(&raw), Meeting::Cancel);
+    // In UTF-16, as a calendar may be written: its method is ASCII all the same.
+    let utf16: Vec<u8> = ics("REPLY").encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let file = format!(
+        "Content-Type: text/calendar; charset=utf-16le\r\nContent-Transfer-Encoding: base64\r\n\r\n{}",
+        encodify::base64::STANDARD.encode(&utf16)
+    );
+    assert_eq!(of(&mail(&file)), Meeting::Reply);
     // Not a meeting's: an event to add, a calendar file of no method, and other mail.
     assert_eq!(of(&mail(&format!("Content-Type: text/calendar; method=PUBLISH\r\n\r\n{}", ics("PUBLISH")))), Meeting::None);
     assert_eq!(of(&mail("Content-Type: text/calendar\r\n\r\nBEGIN:VCALENDAR\r\nEND:VCALENDAR")), Meeting::None);

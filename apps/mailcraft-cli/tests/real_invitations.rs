@@ -430,3 +430,56 @@ fn real_jmap_private_meeting_and_outlook_invitation() {
     assert_eq!(hits.as_array().map(Vec::len), Some(2), "{hits}");
     eprintln!("made and stored with all three; the invitation accepted, private, moved, found");
 }
+
+/// Issue #424 on a real IMAP server: meeting mail is marked in the list once its source comes, as
+/// sync builds the list from the header alone. An invitation, its cancellation and a guest's
+/// answer are marked by their calendars' methods; a calendar sent to be added and a plain message
+/// aren't. Run with `MAILCRAFT_REAL_INVITES` (its IMAP server alone is used).
+#[test]
+#[ignore = "needs a real IMAP server in MAILCRAFT_REAL_INVITES"]
+fn real_meeting_mail_is_marked_in_the_list() {
+    use mailcraft_engine::model::Meeting;
+    let Ok(v) = std::env::var("MAILCRAFT_REAL_INVITES") else {
+        eprintln!("MAILCRAFT_REAL_INVITES isn't set: skipped");
+        return;
+    };
+    let imap = v.split_whitespace().next().unwrap().to_string();
+    let user = format!("marks{}@studio.example", std::process::id());
+    let mail = |subject: &str, method: Option<&str>| {
+        let calendar = method.map_or_else(String::new, |m| {
+            format!(
+                "--b\r\nContent-Type: text/calendar; charset=utf-8; method={m}\r\n\r\nBEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:{m}\r\n\
+                 BEGIN:VEVENT\r\nUID:{subject}@organizer.example\r\nDTSTAMP:20261031T090000Z\r\nDTSTART:20261222T100000Z\r\nDURATION:PT1H\r\n\
+                 SUMMARY:{subject}\r\nORGANIZER:mailto:zoe@organizer.example\r\nATTENDEE;PARTSTAT=ACCEPTED:mailto:{user}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+            )
+        });
+        format!(
+            "From: Zoe Park <zoe@organizer.example>\r\nTo: <{user}>\r\nSubject: {subject}\r\nMessage-ID: <{subject}.{}@organizer.example>\r\n\
+             Date: Sat, 31 Oct 2026 09:00:00 +0000\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n\
+             --b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{subject}\r\n{calendar}--b--\r\n",
+            std::process::id()
+        )
+        .into_bytes()
+    };
+    let want = [
+        ("Asked", Some("REQUEST"), Meeting::Request),
+        ("Called off", Some("CANCEL"), Meeting::Cancel),
+        ("Answered", Some("REPLY"), Meeting::Reply),
+        ("Published", Some("PUBLISH"), Meeting::None),
+        ("Plain", None, Meeting::None),
+    ];
+    let mut other = servers::Imap::connect(&imap, &user, "pw");
+    for (subject, method, _) in &want {
+        other.append("INBOX", "", &mail(subject, *method));
+    }
+    let mut app = App::open("meeting-marks", "pw");
+    let id = app.add_plain(&imap, "127.0.0.1:1", json!({"email": user, "password": "pw"}));
+    let marks = |s: &mut mailcraft_engine::Session| -> Vec<(String, Meeting)> {
+        s.folder_state(&id, "INBOX").messages.iter().map(|m| (m.subject.clone(), m.meeting)).collect()
+    };
+    app.pump(120, "every message's source", |s, _| {
+        let m = marks(s);
+        m.len() == want.len() && want.iter().all(|(subject, _, kind)| m.iter().any(|(s, k)| s == subject && k == kind))
+    });
+    eprintln!("marked: {:?}", marks(&mut app.s));
+}

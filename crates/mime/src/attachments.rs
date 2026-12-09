@@ -10,7 +10,7 @@ use mailcraft_model::{file_name, work};
 pub(crate) mod fields;
 pub(super) mod files;
 mod index_text;
-mod meeting;
+pub(crate) mod meeting;
 pub mod office;
 pub(super) mod photos;
 mod reactions;

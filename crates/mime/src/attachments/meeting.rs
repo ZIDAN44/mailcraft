@@ -1,7 +1,7 @@
 //! Whether a message is a meeting's mail (iMIP, RFC 6047 §2.4): the method of the calendar it
 //! carries, for the list to mark an invitation as Outlook does (issue #424).
 
-use mail_parser::{MessagePart, PartKind};
+use mail_parser::{Encoding, MessagePart};
 use mailcraft_model::Meeting;
 
 /// The most parts looked at (a message of thousands of parts is hostile, not a meeting's).
@@ -25,15 +25,26 @@ fn method_of(p: MessagePart<'_>) -> Option<String> {
     if let Some(method) = ct.and_then(|c| c.attribute("method")).filter(|m| !m.trim().is_empty()) {
         return Some(method.to_string());
     }
-    let text = match p.kind() {
-        PartKind::Text => p.text().map(|t| t.to_string()).unwrap_or_default(),
-        _ => String::from_utf8_lossy(&crate::parts::contents(p)).into_owned(),
-    };
-    let end = text.char_indices().map(|(i, _)| i).take_while(|i| *i <= READ_MAX).last().unwrap_or(0);
-    let head = if text.len() <= READ_MAX { text.as_str() } else { text.get(..end).unwrap_or_default() };
-    let method = head.lines().find_map(|l| {
+    let method = head(p).lines().find_map(|l| {
         let (name, value) = l.split_once(':')?;
         name.trim().eq_ignore_ascii_case("METHOD").then(|| value.trim().to_string())
     });
     Some(method.unwrap_or_default())
+}
+
+/// The start of a calendar part, at most [`READ_MAX`] bytes of it, its transfer encoding undone
+/// for that much alone: a calendar of megabytes isn't decoded whole for a line near its top. Its
+/// `METHOD` line is ASCII in any charset that writes it so; a UTF-16 one's NULs are dropped.
+pub(crate) fn head(p: MessagePart<'_>) -> String {
+    let raw = p.raw_body();
+    let bytes: Vec<u8> = match p.encoding() {
+        Encoding::Base64 => {
+            // Whole groups of four, past the line breaks: three bytes each.
+            let mut chars: Vec<u8> = raw.iter().copied().filter(|b| !b.is_ascii_whitespace()).take(READ_MAX / 3 * 4).collect();
+            chars.truncate(chars.len() / 4 * 4);
+            encodify::base64::LENIENT.decode(&chars).unwrap_or_default()
+        }
+        _ => raw.get(..READ_MAX).unwrap_or(raw).to_vec(),
+    };
+    String::from_utf8_lossy(&bytes).replace('\0', "")
 }
