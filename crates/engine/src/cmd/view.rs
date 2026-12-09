@@ -477,6 +477,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"account": id, "on": on}))
         })
         .params(r#"{"account": string, "on"?: bool (default: the other way; keep none of its mail on this computer, only in memory while MailCraft runs)}"#),
+        // Issue #418: each account's own, as a work account's mail may want them and a home one's not.
+        CommandSpec::new("account.readReceipt", "Ask for read receipts", "File › Options › Mail", |s, v| {
+            let id = p::req_str(v, "account")?;
+            let mut c = s.config_of(id)?;
+            c.read_receipt = p::bool(v, "on").unwrap_or(!c.read_receipt);
+            let on = c.read_receipt;
+            s.update_account(c, None)?;
+            Ok(json!({"account": id, "on": on}))
+        })
+        .params(r#"{"account": string, "on"?: bool (default: the other way; its new messages, replies and forwards start asking for a read receipt)}"#),
         CommandSpec::new("account.checkEvery", "Check for new mail every", "File › Options › Mail", |s, v| {
             let id = p::req_str(v, "account")?;
             // Only when asked (issue #104).

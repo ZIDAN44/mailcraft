@@ -12,6 +12,7 @@ mod compacting;
 mod data_files;
 mod half_done;
 mod importing;
+mod read_receipts;
 mod reconnecting;
 mod send_receive;
 mod sign_in;

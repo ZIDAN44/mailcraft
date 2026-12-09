@@ -2485,3 +2485,5 @@ count	occurrences	회
 	Optional	선택
 	Room	회의실
 	Equipment	장비
+	Read receipts	읽음 확인
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	이 계정에서 보내는 새 메시지, 회신, 전달은 읽음 확인을 요청합니다. 메시지를 쓰는 동안 그 메시지만 끌 수 있습니다.

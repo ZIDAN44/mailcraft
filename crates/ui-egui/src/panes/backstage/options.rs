@@ -52,6 +52,7 @@ fn cards(section: Section) -> &'static [Card] {
             |s, st, ui, acts| mail::reading(s, &st.tokens, ui, acts),
             |s, st, ui, acts| inbox::inbox(s, &st.tokens, ui, acts),
             |s, st, ui, acts| mail::checking(s, &st.tokens, ui, acts),
+            |s, st, ui, acts| mail::receipts(s, &st.tokens, ui, acts),
             |s, st, ui, acts| mail::kept(s, &st.tokens, ui, acts),
         ],
         Section::Calendar => {

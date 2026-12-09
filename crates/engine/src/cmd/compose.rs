@@ -174,6 +174,9 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
         }
         Some(_) => return Err(CmdError::Params(r#"`followUp` is {"due": …, "reminder"?: …} or false"#.into())),
     };
+    // A read receipt follows the account it's from (issue #418), unless it was changed by hand.
+    let receipt_was = s.compose.as_ref().map(|c| s.read_receipt_from(&c.account));
+    let receipt_now = account.as_deref().map(|a| s.read_receipt_from(a));
     let c = s.composing_mut()?;
     if c.sending {
         return Err(CmdError::Disabled("the message is being sent".into()));
@@ -228,6 +231,12 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
             // mail from (an answer goes from its own), unless one is picked.
             if a != c.account {
                 c.from = if c.mode.is_none() { new_mail_from } else { String::new() };
+                if p::bool(v, "readReceipt").is_none()
+                    && receipt_was == Some(c.read_receipt)
+                    && let Some(r) = receipt_now
+                {
+                    c.read_receipt = r;
+                }
             }
             c.account = a;
         }

@@ -2491,3 +2491,5 @@ count	occurrences	次
 	Optional	可选
 	Room	会议室
 	Equipment	设备
+	Read receipts	已读回执
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	这些帐户的新邮件、回复和转发会请求已读回执。撰写时可为单封邮件关闭。

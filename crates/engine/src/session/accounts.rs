@@ -512,6 +512,7 @@ impl Session {
             signatures: c.signatures,
             signature_new: c.signature_new,
             signature_reply: c.signature_reply,
+            read_receipt: c.read_receipt,
             // And its other addresses.
             identities: c.identities,
             oauth: Some("microsoft".into()),

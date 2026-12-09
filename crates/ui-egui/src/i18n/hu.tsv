@@ -2486,3 +2486,5 @@ count	occurrences	előfordulás
 	Optional	Nem kötelező
 	Room	Terem
 	Equipment	Eszköz
+	Read receipts	Olvasási visszaigazolások
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Ezekből a fiókokból az új üzenetek, válaszok és továbbítások olvasási visszaigazolást kérnek. Egy-egy üzenetnél írás közben kikapcsolhatod.

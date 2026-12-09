@@ -28,6 +28,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - **All Inboxes** and **All Sent** can each be taken off Favorites: right-click one and choose **Remove from Favorites**. A right-click on the **Favorites** heading brings it back (#408). What leaves Favorites, a folder too, is named in a notice with **Undo**.
 - Meeting mail is marked in the message list with a calendar, as in Outlook: an invitation, a cancellation or a guest's answer, each said by name to a screen reader (#424).
 - In Calendar's side pane, a calendar group folds to its heading with the arrow beside it, its calendars shown or hidden as they were, and stays folded from one start to the next (#435).
+- **Read receipts**, in **File › Options › Mail**: an account can ask for a read receipt on all its mail, so its new messages, replies and forwards start with **Read receipt** on, each account as you choose (a work one and not a home one). Choosing another account in **From** takes that account's choice, and each message can still turn it off (#418).
 
 ### Changed
 

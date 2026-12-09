@@ -2482,3 +2482,5 @@ count	occurrences	回
 	Optional	任意
 	Room	会議室
 	Equipment	備品
+	Read receipts	開封確認
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	これらのアカウントからの新しいメッセージ、返信、転送では開封確認を要求します。メッセージごとに、作成中にオフにできます。
