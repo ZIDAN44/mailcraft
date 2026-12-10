@@ -127,11 +127,20 @@ pub struct SyncOptions {
     /// The most sources one folder sync downloads ahead ([`PREFETCH_PER_SYNC`]; the tests take
     /// fewer, so they wait on tens of messages, not thousands).
     pub ahead_per_sync: usize,
+    /// One folder sync stops downloading ahead once it has this many bytes
+    /// ([`AHEAD_BYTES_PER_SYNC`]), the rest left to the next sync.
+    pub ahead_bytes_per_sync: u64,
 }
 
 impl Default for SyncOptions {
     fn default() -> Self {
-        SyncOptions { window: 1000, prefetch: 40, prefetch_max_bytes: mailcraft_model::OFFLINE_MB << 20, ahead_per_sync: PREFETCH_PER_SYNC }
+        SyncOptions {
+            window: 1000,
+            prefetch: 40,
+            prefetch_max_bytes: mailcraft_model::OFFLINE_MB << 20,
+            ahead_per_sync: PREFETCH_PER_SYNC,
+            ahead_bytes_per_sync: AHEAD_BYTES_PER_SYNC,
+        }
     }
 }
 
@@ -139,6 +148,11 @@ impl Default for SyncOptions {
 /// doesn't hold new mail back for hours the first time: when that many came, the folder is synced
 /// again at once for the next ones ([`SyncReport::more_ahead`]) till all are here.
 pub const PREFETCH_PER_SYNC: usize = 1000;
+
+/// The most bytes one folder sync downloads ahead: a thousand messages of 20 MB were 20 GB in one
+/// sync, which a message opened or Work offline waited behind. Past it, the folder is synced
+/// again for the rest ([`SyncReport::more_ahead`]), after the jobs waiting by then.
+pub const AHEAD_BYTES_PER_SYNC: u64 = 200 << 20;
 
 impl SyncOptions {
     /// File › Options › Mail's offline settings as these options: the newest `offline` messages
@@ -178,8 +192,9 @@ pub struct SyncReport {
     pub reset: bool,
     /// Message sources downloaded ahead (their summaries filled in, their words searchable).
     pub fetched: usize,
-    /// More are to be downloaded ahead than one sync takes ([`PREFETCH_PER_SYNC`]), and some came
-    /// this time: the folder is synced again at once for the next ones.
+    /// More are to be downloaded ahead than one sync takes ([`PREFETCH_PER_SYNC`], or
+    /// [`AHEAD_BYTES_PER_SYNC`]), and some came this time: the folder is synced again at once for
+    /// the next ones.
     pub more_ahead: bool,
 }
 

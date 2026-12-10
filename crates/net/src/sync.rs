@@ -607,12 +607,19 @@ fn prefetch<S: Read + Write>(
     // Only those asked for, each once: a server answering with others (or the same twice) had
     // them counted as come, and the folder synced again for more, forever.
     let mut asked: HashSet<u32> = wanted.iter().map(|(uid, _)| *uid).collect();
+    // The bytes downloaded, and whether the batch stopped at the sync's cap with more to come.
+    let (mut bytes, mut cut) = (0u64, false);
     for chunk in body_chunks(&wanted) {
+        if bytes >= opts.ahead_bytes_per_sync {
+            cut = true;
+            break;
+        }
         for f in c.uid_fetch(&uid_set(&chunk), "UID BODY.PEEK[]", "")? {
             let Some(raw) = &f.body else { continue };
             if !asked.remove(&f.uid) {
                 continue;
             }
+            bytes = bytes.saturating_add(u64::try_from(raw.len()).unwrap_or(u64::MAX));
             let Some(m) = st.find_mut(f.uid) else { continue };
             if_kept(store, account, seen, || store.write_body(&m.key, raw))?;
             fill_from_source(m, raw);
@@ -625,7 +632,7 @@ fn prefetch<S: Read + Write>(
             shown();
         }
     }
-    Ok((fetched, full && fetched > 0))
+    Ok((fetched, (full || cut) && fetched > 0))
 }
 
 /// Prefetch chunks: ten messages at most, and no more than one literal's worth of sources

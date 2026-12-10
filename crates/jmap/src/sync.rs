@@ -123,9 +123,16 @@ async fn prefetch<H: Http>(
     // Each message's place by its number (the first under it, as a search of the list found).
     let at: HashMap<u32, usize> = fs.messages.iter().enumerate().rev().map(|(i, m)| (m.key.uid, i)).collect();
     let mut fetched = 0;
+    // The bytes downloaded, and whether the batch stopped at the sync's cap with more to come.
+    let (mut bytes, mut cut) = (0u64, false);
     for (n, id) in &wanted {
+        if bytes >= opts.ahead_bytes_per_sync {
+            cut = true;
+            break;
+        }
         let Some(blob) = blobs.get(id) else { continue };
         let raw = c.download(blob).await?;
+        bytes = bytes.saturating_add(u64::try_from(raw.len()).unwrap_or(u64::MAX));
         let Some(m) = at.get(n).and_then(|&i| fs.messages.get_mut(i)).map(SharedSummary::make_mut) else { continue };
         if_kept(store, account, seen, || store.write_body(&m.key, &raw))?;
         fill_from_source(m, &raw);
@@ -136,5 +143,5 @@ async fn prefetch<H: Http>(
         }
     }
     if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
-    Ok((fetched, full && fetched > 0))
+    Ok((fetched, (full || cut) && fetched > 0))
 }

@@ -43,6 +43,16 @@ pub(crate) enum Ahead {
     TooBig(u32),
 }
 
+impl Ahead {
+    /// The bytes downloaded.
+    fn size(&self) -> u64 {
+        match self {
+            Ahead::Came(raw) => u64::try_from(raw.len()).unwrap_or(u64::MAX),
+            Ahead::TooBig(size) => u64::from(*size),
+        }
+    }
+}
+
 /// Bring the folder's cache up to date, unless `account` was removed since it had been removed
 /// `seen` times ([`if_kept`]): a removal while the sync talks to the server has it write nothing
 /// of the account again.
@@ -146,10 +156,17 @@ fn prefetch<W: Window>(
     // Too big when they came: put off till they're opened, a batch's progress all the same.
     let mut put_off = 0;
     let mut failures = AheadFailures::new();
+    // The bytes downloaded, and whether the batch stopped at the sync's cap with more to come.
+    let (mut bytes, mut cut) = (0u64, false);
     for (n, id) in &wanted {
+        if bytes >= opts.ahead_bytes_per_sync {
+            cut = true;
+            break;
+        }
         let raw = match c.source(id, opts) {
             Ok(raw) => {
                 failures.ok();
+                bytes = bytes.saturating_add(raw.size());
                 raw
             }
             Err(e) => {
@@ -177,7 +194,7 @@ fn prefetch<W: Window>(
         }
     }
     if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
-    Ok((fetched, full && fetched + put_off > 0))
+    Ok((fetched, (full || cut) && fetched + put_off > 0))
 }
 
 /// The numbers a folder's list holds.

@@ -92,3 +92,27 @@ fn mail_too_big_is_downloaded_once_and_the_rest_still_come() {
     let big: Vec<u32> = f.messages.iter().filter(|m| m.has_attachments).map(|m| m.size).collect();
     assert!(big.len() == 2 && big.iter().all(|s| *s > 2 << 20), "their sizes kept: {big:?}");
 }
+
+/// Exchange Online too: one sync stops downloading ahead at its bytes' cap, and the next goes on.
+#[test]
+fn a_sync_stops_at_its_bytes_and_the_next_goes_on() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    for n in 1..=3u32 {
+        let raw = format!("From: Sam <sam@contoso.example>\r\nSubject: Note {n}\r\nMessage-ID: <b{n}@x>\r\n\r\nHello {n}\r\n");
+        d.deliver(&inbox, raw.as_bytes(), false, &format!("2024-05-0{n}T10:00:00Z"));
+    }
+    let server = serve(d);
+    let store = crate::fake::store("graph-bytes");
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = mailcraft_jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    // Past it after any one message.
+    let opts =
+        crate::sync::SyncOptions { window: usize::MAX, ahead_bytes_per_sync: 1, ..Default::default() }.with_offline(mailcraft_model::OFFLINE_ALL, 20);
+    let mut sync = || {
+        let r = crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, 0, &mut || {}).unwrap();
+        (r.fetched, r.more_ahead)
+    };
+    assert_eq!([sync(), sync(), sync(), sync()], [(1, true), (1, true), (1, false), (0, false)]);
+}
