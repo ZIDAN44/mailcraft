@@ -201,6 +201,25 @@ fn a_pattern_is_saved_and_opens_again() {
     assert_eq!(params(&a)["repeat"], rule, "unchanged, it's sent as it was");
 }
 
+/// Issue #444: with weeks from Sunday, a new pattern's weeks start on Sunday too, and its rule
+/// says so (`WKST=SU`): every other week on Sunday and Monday keeps them in one week, as the form
+/// lays them out.
+#[test]
+fn a_new_patterns_weeks_start_on_the_first_day() {
+    let (mut a, _) = app("repeat-first-day");
+    a.run("calendar.firstDay", serde_json::json!({"day": 6}));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.ui.dialog = Some(Dialog::new_event(&a.session, Some(NOW + 3 * 86_400)));
+    event_form(&mut a).summary = "Sound check".into();
+    drawn(&ctx, &mut a, vec![]);
+    pick(&ctx, &mut a, &PLAIN, "Every week");
+    let p = event_form(&mut a).pattern.as_mut().expect("a pattern for Every week");
+    assert_eq!(p.week_start, 6);
+    (p.interval, p.days) = (2, vec![0, 6]);
+    assert_eq!(params(&a)["repeat"], "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,SU;WKST=SU");
+}
+
 /// A series ending on a day ends at the end of that day where it is, in UTC (RFC 5545 for a
 /// timed event).
 #[test]

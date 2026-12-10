@@ -77,9 +77,9 @@ pub use mailboxes::{ARRANGE_HEADINGS, Arrange, ListFilter, PINNED_HEADING, ROW_A
 pub use opening::SenderMarks;
 pub use organize::{junk, quick_steps, search_folders, server_rules};
 pub use prefs::{
-    ACCENTS, AGENTS_ALWAYS_MAX, COLUMN_WIDTH, CtrlEnter, DICTIONARY_MAX, FolderDensity, ListColumn, ListColumns, NORMAL_TEXT, NotesOrder, OpenGroups,
-    Prefs, ReadInPane, ReadingPane, SenderAddresses, StartIn, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb, dictionary_word, offline_count,
-    offline_mb, text_size_step,
+    ACCENTS, AGENTS_ALWAYS_MAX, AgreedWork, COLUMN_WIDTH, CtrlEnter, DICTIONARY_MAX, DayHours, FolderDensity, ListColumn, ListColumns, NORMAL_TEXT,
+    NotesOrder, OpenGroups, Prefs, ReadInPane, ReadingPane, SenderAddresses, StartIn, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb,
+    dictionary_word, offline_count, offline_mb, text_size_step,
 };
 pub mod pim;
 pub use pim::invite;
@@ -486,6 +486,14 @@ pub struct Session {
     pub(crate) templates_shown: Arc<Vec<Template>>,
     /// When mail was last moved (Unix seconds): its Undo waits for a server to have moved it.
     pub(crate) moved_at: i64,
+    /// When each account's mailbox was last asked for its work time (Unix seconds).
+    pub(crate) work_read: HashMap<String, i64>,
+    /// Each account's latest ask of its mailbox's work time: its request, and for a write, the
+    /// work time (hours and zone) it was asked with. An answer to another (older, or the
+    /// account's before it was removed) is let go.
+    pub(crate) work_asked: HashMap<String, (u64, Option<crate::session::AgreedWork>)>,
+    /// The last work time request made.
+    pub(crate) work_requests: u64,
     /// Mail moved or copied into a folder on this computer, waiting for its source (issue #82).
     pub(crate) transfers: Vec<mailboxes::Transfer>,
     /// Old mail being archived to a data file (issue #179), one at a time.
@@ -686,7 +694,7 @@ impl Session {
     }
 
     pub fn set_clock(&mut self, now: i64, offset: i32) {
-        self.clock = Clock::new(now, offset).in_zone(self.clock.zone).styled(self.prefs.date_style);
+        self.clock = Clock::new(now, offset).in_zone(self.clock.zone).styled(self.prefs.date_style).weeks_from(u32::from(self.prefs.first_day));
     }
 
     /// The local time zone, by the name the system gives (`Europe/Berlin`): times then show

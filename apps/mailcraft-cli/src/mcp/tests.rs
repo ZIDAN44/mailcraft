@@ -157,3 +157,39 @@ fn an_organisation_turning_agents_off_is_followed_here() {
     assert_eq!(std::fs::read(root.join("accounts.json")).unwrap(), accounts, "the accounts' settings as they were");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Issue #444: with MailCraft closed, an agent's search counts weeks from the first day chosen
+/// in the app: the sample's mail on a day this week has from that day, not from Monday (or the
+/// other way round, on a Sunday), is found as the app finds it.
+#[test]
+fn an_agents_search_counts_weeks_from_the_apps_first_day() {
+    use chrono::{Datelike, Local, TimeZone};
+    let today = Local::now().date_naive();
+    let sunday = today.weekday().num_days_from_monday() == 6;
+    let (first, day) = if sunday {
+        (6, today.pred_opt().unwrap())
+    } else {
+        (today.succ_opt().unwrap().weekday().num_days_from_monday(), today - chrono::Days::new(6))
+    };
+    // The sample's newest mail is 12 minutes before it's made: at noon that day.
+    let at = Local.from_local_datetime(&day.and_hms_opt(12, 0, 0).unwrap()).earliest().unwrap().timestamp() + 12 * 60;
+    let root = std::env::temp_dir().join(format!("mailcraft-mcp-first-day-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let files = root.join(mailcraft_engine::store::location::FILES_FOLDER);
+    {
+        let store = crate::open_store(&root, &files).unwrap();
+        let offset = Local.timestamp_opt(at, 0).unwrap().offset().local_minus_utc();
+        mailcraft_engine::sample::seed_if_empty_at(&store, at, i64::from(offset)).unwrap();
+    }
+    let mut tools = MailTools::new(root.clone(), files);
+    let mut found = |prefs: Value| {
+        settings(&root, prefs);
+        tools.run("search_mail", &json!({"query": "received:thisweek"})).unwrap()["found"].as_u64().unwrap_or(0)
+    };
+    let monday = found(json!({"agents": true}));
+    let chosen = found(json!({"agents": true, "firstDay": first}));
+    let _ = std::fs::remove_dir_all(&root);
+    let (with, without) = if sunday { (monday, chosen) } else { (chosen, monday) };
+    assert_eq!(without, 0, "first day {first}");
+    assert!(with > 0, "first day {first}");
+}

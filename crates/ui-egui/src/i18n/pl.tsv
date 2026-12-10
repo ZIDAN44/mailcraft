@@ -2505,3 +2505,12 @@ count	occurrences	wystąpieniach
 	Equipment	Sprzęt
 	Read receipts	Potwierdzenia przeczytania
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Nowe wiadomości, odpowiedzi i przekazania z tych kont proszą o potwierdzenie przeczytania. Można to wyłączyć dla jednej wiadomości podczas jej pisania.
+	First day of week	Pierwszy dzień tygodnia
+	Weeks start on it in the calendar and the lists	Od tego dnia zaczynają się tygodnie w kalendarzu i na listach
+	Work time taken from your mailbox	Godziny pracy pobrane z Twojej skrzynki pocztowej
+	Work time taken from your calendar server	Godziny pracy pobrane z Twojego serwera kalendarza
+	Time zone	Strefa czasowa
+	Your server's: the hours run past midnight in this computer's	Strefa serwera: w strefie tego komputera godziny przechodzą przez północ
+	Use this computer's time zone	Użyj strefy czasowej tego komputera
+	Different hours each day	Inne godziny każdego dnia
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange dostaje najwcześniejszy początek i najpóźniejszy koniec, serwer kalendarza godziny każdego dnia

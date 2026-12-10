@@ -384,6 +384,9 @@ impl Exchange for Server {
     fn replies_are(&self, _: &Vacation) {
         assert_eq!(self.data.lock().unwrap().replies["scheduledEndDateTime"]["dateTime"], "2026-10-20T23:59:59");
     }
+    fn work_time(&self) -> Option<mailcraft_model::pim::work_hours::WorkHours> {
+        crate::exchange::work_time::from_graph(&self.data.lock().unwrap().own_hours)
+    }
     fn at_the_end(&self) {
         assert!(self.data.lock().unwrap().calls.iter().any(|c| c.starts_with("POST /$batch")), "small requests go in batches");
     }

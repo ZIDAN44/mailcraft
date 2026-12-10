@@ -2497,3 +2497,12 @@ count	occurrences	次
 	Equipment	设备
 	Read receipts	已读回执
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	这些帐户的新邮件、回复和转发会请求已读回执。撰写时可为单封邮件关闭。
+	First day of week	每周的第一天
+	Weeks start on it in the calendar and the lists	日历和列表中的每周从这一天开始
+	Work time taken from your mailbox	已从你的邮箱获取工作时间
+	Work time taken from your calendar server	已从你的日历服务器获取工作时间
+	Time zone	时区
+	Your server's: the hours run past midnight in this computer's	你的服务器的时区：在这台电脑的时区中，这些时间会跨过午夜
+	Use this computer's time zone	使用这台电脑的时区
+	Different hours each day	每天不同的时间
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange 得到最早的开始和最晚的结束；日历服务器得到每天各自的时间

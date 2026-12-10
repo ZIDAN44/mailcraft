@@ -2,7 +2,8 @@
 //! its homes, one calendar and one address book, PROPFIND, multiget REPORTs, conditional PUT
 //! and DELETE, Basic authentication. As SOGo: one uid per collection (a second is refused,
 //! 409), items the user may not change (403), and a calendar-query by uid; and, when asked, a new
-//! item stored over one of the same name (SOGo doesn't heed `If-None-Match`).
+//! item stored over one of the same name (SOGo doesn't heed `If-None-Match`). When it schedules,
+//! its inbox keeps a work time (`calendar-availability`), as Nextcloud's and Stalwart's do.
 
 use std::collections::BTreeMap;
 use std::net::TcpListener;
@@ -76,6 +77,13 @@ pub struct Data {
     pub no_moves: bool,
     /// Calendars' colours, as the server says them (`calendar-color`, issue #337), by href.
     pub colors: BTreeMap<String, String>,
+    /// The work time its scheduling inbox keeps (`calendar-availability`, RFC 7953), as set.
+    pub availability: Option<String>,
+    /// Refuse to keep one, with this status (403 to setting it, as SOGo does; a 500 that
+    /// passes).
+    pub refuses_availability: Option<&'static str>,
+    /// Name this (an absolute href, another server's) as the user's inbox.
+    pub inbox_elsewhere: Option<String>,
 }
 
 /// Whether an `Authorization` value answers the fake's Digest challenge for this request.

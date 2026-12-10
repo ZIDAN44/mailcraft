@@ -279,6 +279,8 @@ impl Worker {
                 Ok(Job::FreeBusy { people, from, to, .. }) => self.free_busy(people, from, to),
                 // Its rooms (issue #293).
                 Ok(Job::FindRooms { .. }) => self.find_rooms(),
+                // The work time its calendar server keeps.
+                Ok(Job::WorkTime { request, set, seen, .. }) => self.work_time(request, set.as_ref(), seen.as_ref()),
                 // Its mail is on this computer only: the pool keeps that itself.
                 Ok(other) => log::debug!("{}: {other:?} isn't for an account with no mail server", self.acc.id),
                 Err(RecvTimeoutError::Timeout) => due = self.calendars_pass(),

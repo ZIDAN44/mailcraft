@@ -199,7 +199,7 @@ impl Session {
             match by_day {
                 Some((d, label)) if d == day => label,
                 _ => {
-                    let label = DateGroup::of_day(day, today).label();
+                    let label = DateGroup::of_day(day, today, self.clock.first_day).label();
                     by_day = Some((day, label));
                     label
                 }

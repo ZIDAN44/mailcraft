@@ -547,6 +547,8 @@ struct Worker {
     search: Arc<AtomicU64>,
     /// The calendar server's Digest challenge, answered from the next sync's first request.
     dav_digest: Option<crate::dav::digest::Challenge>,
+    /// The calendar server refused to keep a work time (SOGo): not set again while this runs.
+    work_time_refused: bool,
     /// Why the calendars and contacts couldn't be read, as last said: said once, not at every
     /// sync.
     dav_said: Option<String>,
@@ -687,6 +689,7 @@ impl Worker {
             in_pim: false,
             search,
             dav_digest: None,
+            work_time_refused: false,
             dav_said: None,
             dav_sent: (0, None),
             keychain: None,

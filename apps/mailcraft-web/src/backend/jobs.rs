@@ -95,6 +95,18 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
             sh,
             Event::ServerRules { account: id.to_string(), rules: None, error: Some("only an Exchange account keeps rules on its server".into()) },
         ),
+        // A mailbox's own work time is an Exchange or Microsoft 365 one's: the browser's accounts
+        // are JMAP (the engine doesn't ask them).
+        Job::WorkTime { request, .. } => emit(
+            sh,
+            Event::WorkTime {
+                account: id.to_string(),
+                request,
+                work: None,
+                error: Some("this account's server keeps no work time".into()),
+                written: false,
+            },
+        ),
         // Colleagues' free/busy times are Exchange's (issue #140), as their calendars shared for
         // those alone: answered, each person's why.
         Job::FreeBusy { people, from, to, .. } => {

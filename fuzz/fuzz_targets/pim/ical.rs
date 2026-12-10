@@ -1,7 +1,7 @@
 //! A calendar file (an invitation, a CalDAV event, an exported calendar's to-dos) read, written
 //! back and read again, its online meeting found, taken out and added; and the WebDAV answers
 //! CalDAV and CardDAV servers send, a colleague's free/busy times among them (issue #242), and a
-//! calendar's colour as they say it (issue #337).
+//! calendar's colour as they say it (issue #337), and a work time as they keep it (RFC 7953).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -46,4 +46,11 @@ fuzz_target!(|data: &[u8]| {
     assert!(times.len() <= 5_000 && times.iter().all(|(start, end, _)| end > start));
     let answers = dav::schedule_answers(&text, &["ana@studio.example".to_string(), "ben@studio.example".into()]);
     assert_eq!(answers.len(), 2);
+    // A work time as a CalDAV server keeps it (RFC 7953): each day's hours within the day, and
+    // written back, read as the same week.
+    if let Ok(Some(work)) = ical::read_availability(&text, 1_796_860_800) {
+        assert!(work.periods.iter().all(|p| p.start < p.end && p.end <= 24 * 60 && p.days & 0x7f != 0));
+        let again = ical::read_availability(&ical::write_availability(&work, "u", 1_796_860_800), 1_796_860_800);
+        assert_eq!(again.ok().flatten().map(|w| w.periods), Some(work.periods));
+    }
 });

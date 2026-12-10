@@ -115,6 +115,102 @@ fn the_work_days_read_from_the_weeks_first_day() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
 
+/// Issue #444: Options › Calendar has First day of week, named to a screen reader; with Sunday
+/// chosen, the work days start with it (from the right in Hebrew), and a click still turns the
+/// day clicked on or off.
+#[test]
+fn the_work_days_start_on_the_first_day_chosen() {
+    use crate::tests::*;
+    use mailcraft_engine::model::dates;
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        let (mut a, _) = app(&format!("first-day-{lang}"));
+        a.ui.language = lang.into();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        a.run("calendar.firstDay", serde_json::json!({"day": 6}));
+        a.act(crate::Action::Backstage(Page::Options));
+        options_part(&mut a, options::Section::Calendar);
+        let size = egui::vec2(1280.0, 800.0);
+        for _ in 0..3 {
+            let _ = drawn_text(&ctx, &mut a, size);
+        }
+        let all = named(&ctx, &mut a, size);
+        let choice = all.iter().find(|n| n.role == egui::accesskit::Role::ComboBox && n.label.as_deref() == Some(tl!("First day of week")));
+        assert!(choice.is_some(), "{lang}: First day of week named");
+        // Sunday (1970-01-04) to Saturday.
+        let days: Vec<egui::Rect> = (0..7)
+            .map(|d| {
+                let name = tl!(dates::weekday_long(3 + d));
+                let day = all.iter().find(|n| n.role == egui::accesskit::Role::CheckBox && n.label.as_deref() == Some(name));
+                day.and_then(|n| n.rect).unwrap_or_else(|| panic!("{lang}: no {name}"))
+            })
+            .collect();
+        let xs: Vec<f32> = days.iter().map(|r| r.center().x).collect();
+        assert!(xs.windows(2).all(|w| if rtl { w[0] > w[1] } else { w[0] < w[1] }), "{lang}: Sunday to Saturday at {xs:?}");
+        // Saturday, the last, comes on; Sunday, the first, stays off.
+        click(&ctx, &mut a, days[6].center());
+        let _ = drawn_text(&ctx, &mut a, size);
+        assert!(a.session.work_time().works_on(5), "{lang}: Saturday worked after its click");
+        assert!(!a.session.work_time().works_on(6), "{lang}: Sunday left off");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// Gap 9: work hours kept in a far mailbox's time zone say so, by its offset, where they're set,
+/// and a click puts them in this computer's. Without one, no such row.
+#[test]
+fn work_hours_in_a_mailboxs_time_zone_say_so() {
+    use crate::tests::*;
+    let (mut a, _) = app("work-zone");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.act(crate::Action::Backstage(Page::Options));
+    options_part(&mut a, options::Section::Calendar);
+    let size = egui::vec2(1280.0, 800.0);
+    let _ = drawn_text(&ctx, &mut a, size);
+    assert!(!drawn_strings(&ctx, &mut a, size).iter().any(|t| t == tl!("Time zone")), "none kept: no row");
+    a.session.prefs.work_zone = Some(mailcraft_engine::model::pim::work_hours::WorkZone { bias: 600, ..Default::default() });
+    let shown = drawn_text(&ctx, &mut a, size);
+    let x = |what: &str| shown.iter().find(|d| d.text == what).map(|d| d.rect.center().x);
+    assert!(x(tl!("Time zone")).is_some(), "the row");
+    // The offset, then the button, as they read.
+    let (Some(offset), Some(button)) = (x("UTC−10:00"), x(tl!("Use this computer's time zone"))) else { panic!("both drawn") };
+    assert!(offset < button, "{offset} before {button}");
+    click_named(&ctx, &mut a, tl!("Use this computer's time zone"));
+    let _ = drawn_text(&ctx, &mut a, size);
+    assert_eq!(a.session.prefs.work_zone, None);
+}
+
+/// Gap 9: with Different hours each day on, each day worked has a row of its own, named by its
+/// day, in place of the one Work hours row, and its times change that day alone.
+#[test]
+fn each_day_worked_has_its_own_hours_when_asked() {
+    use crate::tests::*;
+    let (mut a, _) = app("each-day");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.act(crate::Action::Backstage(Page::Options));
+    options_part(&mut a, options::Section::Calendar);
+    let size = egui::vec2(1280.0, 800.0);
+    let _ = drawn_text(&ctx, &mut a, size);
+    let shown = drawn_strings(&ctx, &mut a, size);
+    assert!(shown.iter().any(|t| t == tl!("Work hours")) && !shown.iter().any(|t| t == tl!("Friday")), "one row for all");
+    click_named(&ctx, &mut a, tl!("Different hours each day"));
+    let _ = drawn_text(&ctx, &mut a, size);
+    assert!(a.session.hours_each_day());
+    let shown = drawn_strings(&ctx, &mut a, size);
+    assert!(!shown.iter().any(|t| t == tl!("Work hours")), "{shown:?}");
+    let all = named(&ctx, &mut a, size);
+    for day in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] {
+        let end = format!("{}, {}", tl!(day), tl!("End time"));
+        assert!(all.iter().any(|n| n.label.as_deref() == Some(end.as_str())), "{end}");
+    }
+    assert!(!shown.iter().any(|t| t == tl!("Saturday")), "a day off has none");
+    a.run("calendar.workTime", serde_json::json!({"day": 4, "end": "13:00"}));
+    let _ = drawn_text(&ctx, &mut a, size);
+    assert_eq!((a.session.day_hours(4), a.session.day_hours(3)), ((480, 780), (480, 1020)));
+}
+
 /// Joined buttons go from where the interface's text starts, as its rows do: Theme's System,
 /// Light and Dark from the left, or from the right in Hebrew and Arabic (they went left to right
 /// whatever the language), each answering a click where it's drawn.

@@ -152,7 +152,7 @@ fn months(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     });
     let count = s.prefs.calendar_months.clamp(1, 6);
     // The days with events, looked up once for all the months shown.
-    let busy = busy_days(s, grid_start(shown), grid_start(shown + i64::from(count) - 1) + 42);
+    let busy = busy_days(s, grid_start(s, shown), grid_start(s, shown + i64::from(count) - 1) + 42);
     for k in 0..i64::from(count) {
         if k > 0 {
             ui.add_space(8.0);
@@ -197,15 +197,20 @@ pub(crate) fn bar_month(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut V
         let (y, m, _) = civil_from_days(today(s));
         y * 12 + i64::from(m) - 1
     });
-    let busy = bar_busy_days(s, grid_start(shown), grid_start(shown) + 42);
+    let busy = bar_busy_days(s, grid_start(s, shown), grid_start(s, shown) + 42);
     mini_month(s, st, ui, acts, MiniMonth { first: shown, month: shown, arrows: true, bar: true, busy: &busy });
 }
 
-/// The first day a small month's grid shows (`month`: months since year 0): the Monday on or
-/// before its first.
-fn grid_start(month: i64) -> i64 {
+/// The first day a small month's grid shows (`month`: months since year 0): the week's first
+/// day (Monday unless another is chosen, issue #444) on or before its first.
+fn grid_start(s: &Session, month: i64) -> i64 {
     let first = days_from_civil(month.div_euclid(12), u32::try_from(month.rem_euclid(12) + 1).unwrap_or(1), 1);
-    first - i64::from(dates::weekday_index(first))
+    s.clock.week_of(first)
+}
+
+/// The weekdays' short English names in the order the calendar's weeks go (issue #444).
+pub(crate) fn week_names(s: &Session) -> impl Iterator<Item = &'static str> {
+    dates::week_days(s.clock.first_day).into_iter().map(|w| dates::WEEKDAYS.get(w as usize).copied().unwrap_or(""))
 }
 
 /// The days from `from` up to `to` that have an event on them (Outlook's bold days).
@@ -268,11 +273,11 @@ fn mini_month(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>
     let week_number_w = if s.prefs.calendar_week_numbers { WEEK_NUMBER_W } else { 0.0 };
     let w = ((ui.available_width() - week_number_w - 4.0) / 7.0).clamp(20.0, 34.0);
     let width = week_number_w + w * 7.0;
-    // The week from where the interface's text starts: Monday at the right in Arabic and Hebrew,
-    // the days running leftward (each row as tall as a row of widgets, as it was).
+    // The week from where the interface's text starts: its first day at the right in Arabic and
+    // Hebrew, the days running leftward (each row as tall as a row of widgets, as it was).
     let (heads, _) = ui.allocate_exact_size(vec2(width, ui.spacing().interact_size.y.max(18.0)), Sense::hover());
     let mr = crate::bidi::Mirror::new(heads);
-    for (i, d) in dates::WEEKDAYS.iter().enumerate() {
+    for (i, d) in week_names(s).enumerate() {
         ui.painter().text(
             pos2(mr.x(heads.min.x + week_number_w + w * (i as f32 + 0.5)), heads.center().y),
             Align2::CENTER_CENTER,
@@ -281,7 +286,7 @@ fn mini_month(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>
             t.faint,
         );
     }
-    let start = grid_start(month);
+    let start = grid_start(s, month);
     let (sel0, sel1) = s.cal_days();
     let now = today(s);
     let (todo_day, mode) = (st.todo_day, s.cal_mode);
@@ -295,7 +300,7 @@ fn mini_month(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>
             ui.painter().text(
                 week_at.center(),
                 Align2::CENTER_CENTER,
-                crate::i18n::number(u64::from(dates::iso_week(week_start))),
+                crate::i18n::number(u64::from(dates::row_week(week_start))),
                 theme::regular(crate::sizes::CAPTION),
                 t.faint,
             );
@@ -541,10 +546,10 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
     let row = ui.fonts_mut(|f| f.row_height(&theme::regular(crate::sizes::CAPTION)));
     let chip_h = (row + 6.0).max(20.0).round();
     let pitch = chip_h + 2.0;
-    // Monday at the right in Arabic and Hebrew, the days running leftward; each day's number at
-    // its start.
+    // The week's first day at the right in Arabic and Hebrew, the days running leftward; each
+    // day's number at its start.
     let mr = crate::bidi::Mirror::new(area);
-    for (i, d) in dates::WEEKDAYS.iter().enumerate() {
+    for (i, d) in week_names(s).enumerate() {
         ui.painter().text(
             pos2(mr.x(days.min.x + cw * (i as f32 + 0.5)), area.min.y + 10.0),
             Align2::CENTER_CENTER,
@@ -561,7 +566,7 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
             ui.painter().text(
                 pos2(week_at.center().x, week_at.top() + DAY_NUMBER_Y),
                 Align2::CENTER_CENTER,
-                crate::i18n::number(u64::from(dates::iso_week(d0 + w * 7))),
+                crate::i18n::number(u64::from(dates::row_week(d0 + w * 7))),
                 theme::regular(crate::sizes::CAPTION),
                 t.faint,
             );

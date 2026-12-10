@@ -166,6 +166,21 @@ impl Args {
     }
 }
 
+/// The session the commands run in, on `store` in the data folder `root`: now, and weeks from
+/// the first day chosen in the app (issue #444: `received:thisweek` as it reads there).
+fn session(store: &Store, root: &std::path::Path) -> Session {
+    let mut s = Session::open(Some(store.clone()), clock());
+    s.set_first_day(saved_first_day(root));
+    s
+}
+
+/// The day weeks start on, as the app keeps it in the data folder's settings (0 Monday … 6
+/// Sunday); Monday when it keeps none.
+fn saved_first_day(root: &std::path::Path) -> u8 {
+    let saved = mcp::saved_settings(root);
+    saved["prefs"]["firstDay"].as_u64().and_then(|d| u8::try_from(d).ok()).filter(|d| *d < 7).unwrap_or(0)
+}
+
 fn clock() -> Clock {
     let now = chrono::Local::now();
     let zone = iana_time_zone::get_timezone().ok().and_then(|z| mailcraft_engine::model::zone::Zone::named(&z));
@@ -336,7 +351,7 @@ fn run() -> Result<(), String> {
         outln!("{}", if made { format!("sample mailbox created in {}", root.display()) } else { "the data folder already has accounts".into() });
         return Ok(());
     }
-    let mut s = Session::open(Some(store.clone()), clock());
+    let mut s = session(&store, &root);
     // The organisation's profile (issue #245): its rules for accounts hold here too.
     s.set_organisation(organisation());
     // An account's data file the app has open can't be read here: say so, where its folders came
@@ -466,6 +481,25 @@ mod real_sent_rules;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #444: the CLI's weeks start on the day the app keeps (`received:thisweek` reads as
+    /// there), Monday without one.
+    #[test]
+    fn weeks_start_on_the_apps_first_day() {
+        let root = std::env::temp_dir().join(format!("mailcraft-cli-first-day-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&root);
+        assert_eq!(saved_first_day(&root), 0, "none kept");
+        std::fs::write(root.join("ui.json"), r#"{"prefs": {"firstDay": 6}}"#).unwrap();
+        assert_eq!(saved_first_day(&root), 6);
+        // The session the commands run in has them so.
+        let store = open_store(&root, &root.join("files")).unwrap();
+        let s = session(&store, &root);
+        assert_eq!((s.clock.first_day, s.prefs.first_day), (6, 6));
+        drop((s, store));
+        std::fs::write(root.join("ui.json"), r#"{"prefs": {"firstDay": 9}}"#).unwrap();
+        assert_eq!(saved_first_day(&root), 0, "not a weekday");
+        let _ = std::fs::remove_dir_all(&root);
+    }
     use mailcraft_engine::model::job::Op;
     use mailcraft_engine::model::{Flag, MessageKey};
 

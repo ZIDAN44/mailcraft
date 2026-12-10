@@ -184,6 +184,13 @@ pub enum Job {
     GetVacation { account: String },
     /// Change them.
     SetVacation { account: String, vacation: Vacation },
+    /// Read the work time an Exchange or Microsoft 365 mailbox keeps (the one Outlook set, which
+    /// colleagues see), first changed to `set` when given: its days and hours in the mailbox's
+    /// own zone, or for a mailbox that has none, in the zone it gives. Written only while the
+    /// mailbox's is still `seen` (as the engine last read it; `None`: it had none), so a change
+    /// made in Outlook meanwhile isn't written over. Answered by [`Event::WorkTime`] with the
+    /// same `request`, which tells the engine's latest ask from an older one still on its way.
+    WorkTime { account: String, request: u64, set: Option<crate::pim::work_hours::WorkHours>, seen: Option<crate::pim::work_hours::WorkHours> },
     /// Read the mailbox's rules on its server (Exchange's, issue #139; Sieve's, issue #243); answered by
     /// [`Event::ServerRules`].
     GetServerRules { account: String },
@@ -409,6 +416,7 @@ impl Job {
             | Job::CancelTransfers { account }
             | Job::GetVacation { account }
             | Job::SetVacation { account, .. }
+            | Job::WorkTime { account, .. }
             | Job::GetServerRules { account }
             | Job::SetServerRules { account, .. }
             | Job::SyncDav { account }

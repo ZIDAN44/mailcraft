@@ -407,6 +407,10 @@ impl Session {
         }
         self.held.remove(id);
         self.remembered.remove(id);
+        // What its mailbox's work time agreed with: one added later under the same id is met anew.
+        self.prefs.mailbox_work.remove(id);
+        self.work_read.remove(id);
+        self.work_asked.remove(id);
         self.pim.remove(id);
         self.pim_revision = self.pim_revision.wrapping_add(1);
         // An account added later under the same id has its own calendar and contacts to save.

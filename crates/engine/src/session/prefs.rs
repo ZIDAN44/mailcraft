@@ -135,6 +135,30 @@ impl OpenGroups {
     }
 }
 
+/// One day's work hours, minutes past midnight.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayHours {
+    pub start: u16,
+    pub end: u16,
+}
+
+/// A work time a mailbox (or a calendar server) and MailCraft agreed on: each side as it was
+/// then, so a change on either is told as its own, whatever their time zones.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AgreedWork {
+    /// MailCraft's days and hours, in `zone` (`None`: this computer's): one set for all, the
+    /// earliest start to the latest end.
+    pub local: mailcraft_model::pim::work_hours::WorkPeriod,
+    /// MailCraft's as the server keeps them: each day's own hours (a CalDAV server's), or one set
+    /// for all (`local`, Exchange's). Empty in an agreement from before days had their own.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub each_day: Vec<mailcraft_model::pim::work_hours::WorkPeriod>,
+    pub zone: Option<mailcraft_model::pim::work_hours::WorkZone>,
+    /// The mailbox's, as it gave it.
+    pub mailbox: mailcraft_model::pim::work_hours::WorkHours,
+}
+
 /// Settings the user changes from the View tab (saved by the app).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -177,9 +201,31 @@ pub struct Prefs {
     /// ISO week numbers beside the calendar's weeks.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub calendar_week_numbers: bool,
+    /// The weekday the calendar's weeks start on (issue #444, Outlook's First day of week): 0
+    /// Monday … 6 Sunday. The months, the week views, the date pickers and "this week" (the
+    /// message list's, the To-Do Bar's and a search's) go from it.
+    #[serde(skip_serializing_if = "is_zero", deserialize_with = "checked_weekday")]
+    pub first_day: u8,
     /// The days and hours worked (issue #185): the work week shows those days, and the day and
     /// week views shade the hours outside.
     pub work_time: mailcraft_model::pim::work_hours::WorkPeriod,
+    /// Hours of each weekday's own (0 Monday … 6 Sunday), when they differ from day to day (as
+    /// new Outlook's work hours may); none, the work time's hours every day worked.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub day_hours: BTreeMap<u8, DayHours>,
+    /// The time zone the work hours are in, as Outlook keeps one with them: `None` for this
+    /// computer's; a mailbox's when its hours, taken from it, would run past midnight here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub work_zone: Option<mailcraft_model::pim::work_hours::WorkZone>,
+    /// The work time each Exchange or Microsoft 365 mailbox and MailCraft last agreed on, by
+    /// account: what tells which of them changed since.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub mailbox_work: BTreeMap<String, AgreedWork>,
+    /// Whether the work time was ever set here (in Options, or put back in this computer's
+    /// zone): a mailbox met then is given MailCraft's; till then, it keeps its own. One taken
+    /// from a mailbox isn't set here. Always saved: settings without it are from before it was
+    /// kept ([`Prefs::from_saved`]).
+    pub work_time_set: bool,
     /// How long a time free for everyone is looked for (issue #186), in minutes.
     pub free_time_minutes: u16,
     /// The address book Select Names opens with (Outlook's "Show this address list first"):
@@ -565,7 +611,12 @@ impl Default for Prefs {
             schedule_work_hours: false,
             calendar_months: 1,
             calendar_week_numbers: false,
+            first_day: 0,
             work_time: mailcraft_model::pim::work_hours::WorkPeriod::default(),
+            day_hours: BTreeMap::new(),
+            work_zone: None,
+            mailbox_work: BTreeMap::new(),
+            work_time_set: false,
             free_time_minutes: 30,
             address_book: "all".into(),
             keep_messages: 1000,
@@ -681,6 +732,16 @@ impl Prefs {
     /// a setting otherwise: a setting that can't be read starts as it does for everyone (its name
     /// is in the answer), the others are kept. `None` when `saved` isn't preferences at all.
     pub fn from_saved(saved: &serde_json::Value) -> Option<(Prefs, Vec<String>)> {
+        let (mut p, unread) = Prefs::read_saved(saved)?;
+        // Saved before MailCraft kept whether the work time was set here: one not as it starts
+        // was (no mailbox's could be taken then).
+        if saved.get("workTimeSet").is_none() {
+            p.work_time_set = p.work_time != mailcraft_model::pim::work_hours::WorkPeriod::default() || p.day_hours.keys().any(|d| *d < 7);
+        }
+        Some((p, unread))
+    }
+
+    fn read_saved(saved: &serde_json::Value) -> Option<(Prefs, Vec<String>)> {
         if let Ok(p) = serde_json::from_value::<Prefs>(saved.clone()) {
             return Some((p, Vec::new()));
         }
@@ -716,6 +777,15 @@ fn checked_reminders<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<
     let mut kept = BTreeMap::new();
     mailcraft_model::organize::merge_reminders(&mut kept, read);
     Ok(kept)
+}
+
+fn is_zero(n: &u8) -> bool {
+    *n == 0
+}
+
+/// A weekday, 0 (Monday) to 6 (Sunday): another from a hand-edited file is Monday.
+fn checked_weekday<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    Ok(serde_json::Value::deserialize(d).ok().and_then(|v| v.as_u64()).and_then(|n| u8::try_from(n).ok()).filter(|n| *n < 7).unwrap_or(0))
 }
 
 fn is_default_columns(c: &ListColumns) -> bool {

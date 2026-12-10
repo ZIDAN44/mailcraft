@@ -172,6 +172,7 @@ impl Worker {
                     }
                 }
             }
+            Job::WorkTime { request, set, seen, .. } => self.work_time(request, set.as_ref(), seen.as_ref()),
             Job::FetchUrl { .. }
             | Job::FetchCalendar { .. }
             | Job::Discover { .. }
