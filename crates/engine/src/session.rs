@@ -77,8 +77,9 @@ pub use mailboxes::{ARRANGE_HEADINGS, Arrange, ListFilter, PINNED_HEADING, ROW_A
 pub use opening::SenderMarks;
 pub use organize::{junk, quick_steps, search_folders, server_rules};
 pub use prefs::{
-    ACCENTS, AGENTS_ALWAYS_MAX, COLUMN_WIDTH, CtrlEnter, DICTIONARY_MAX, FolderDensity, ListColumn, ListColumns, NORMAL_TEXT, NotesOrder, OpenGroups,
-    Prefs, ReadInPane, ReadingPane, SenderAddresses, StartIn, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb, dictionary_word, text_size_step,
+    ACCENTS, AGENTS_ALWAYS_MAX, AgreedWork, COLUMN_WIDTH, CtrlEnter, DICTIONARY_MAX, FolderDensity, ListColumn, ListColumns, NORMAL_TEXT, NotesOrder,
+    OpenGroups, Prefs, ReadInPane, ReadingPane, SenderAddresses, StartIn, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb, dictionary_word,
+    text_size_step,
 };
 pub mod pim;
 pub use pim::invite;
@@ -487,9 +488,10 @@ pub struct Session {
     pub(crate) moved_at: i64,
     /// When each account's mailbox was last asked for its work time (Unix seconds).
     pub(crate) work_read: HashMap<String, i64>,
-    /// Each account's latest ask of its mailbox's work time: its request, and whether it was to
-    /// write. An answer to another (older, or the account's before it was removed) is let go.
-    pub(crate) work_asked: HashMap<String, (u64, bool)>,
+    /// Each account's latest ask of its mailbox's work time: its request, and for a write, the
+    /// work time (hours and zone) it was asked with. An answer to another (older, or the
+    /// account's before it was removed) is let go.
+    pub(crate) work_asked: HashMap<String, (u64, Option<crate::session::AgreedWork>)>,
     /// The last work time request made.
     pub(crate) work_requests: u64,
     /// Mail moved or copied into a folder on this computer, waiting for its source (issue #82).

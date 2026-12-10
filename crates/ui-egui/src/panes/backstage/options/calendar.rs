@@ -57,6 +57,29 @@ pub(super) fn calendar(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
                 }
             });
         });
+        // Gap 9: hours taken from a mailbox far off keep its time zone (they'd run past midnight
+        // in this computer's); a click puts them in this one, as they read.
+        if let Some(zone) = &s.prefs.work_zone {
+            let about = tl!("Your mailbox's: the hours run past midnight in this computer's");
+            setting_by(s, "calendar.workTimeHere", ui, t, false, tl!("Time zone"), Some(about), |ui| {
+                ui.horizontal(|ui| {
+                    // The offset, then the button, in reading order (the row may be laid out
+                    // from its end).
+                    let mut here = false;
+                    let mut button = |ui: &mut Ui| here = ui.button(tl!("Use this computer's time zone")).clicked();
+                    if from_end(ui) {
+                        button(ui);
+                        ui.label(utc_text(zone.offset_at(s.clock.now)));
+                    } else {
+                        ui.label(utc_text(zone.offset_at(s.clock.now)));
+                        button(ui);
+                    }
+                    if here {
+                        acts.push(Action::Run("calendar.workTimeHere", json!({})));
+                    }
+                });
+            });
+        }
         // Issue #444: Outlook's First day of week, Sunday as the USA's calendars start.
         setting_by(
             s,
@@ -106,6 +129,16 @@ pub(super) fn calendar(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
 /// order.
 fn from_end(ui: &Ui) -> bool {
     ui.layout().prefer_right_to_left() != crate::i18n::current().rtl()
+}
+
+/// A zone's offset from UTC (seconds east), as `UTC−10:00`, `UTC+05:30` or `UTC`.
+fn utc_text(east: i64) -> String {
+    let m = east.div_euclid(60);
+    if m == 0 {
+        return "UTC".into();
+    }
+    let sign = if m < 0 { '−' } else { '+' };
+    format!("UTC{sign}{:02}:{:02}", m.abs() / 60, m.abs() % 60)
 }
 
 /// `08:30`, as the command takes a time.

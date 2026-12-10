@@ -51,9 +51,10 @@ impl Session {
         (d0..d1).collect()
     }
 
-    /// When the user works between `from` and `to` (Unix seconds), in this computer's time.
+    /// When the user works between `from` and `to` (Unix seconds): their hours in the zone
+    /// they're kept in (this computer's, unless a mailbox's was taken with them).
     pub fn work_spans(&self, from: i64, to: i64) -> Vec<(i64, i64)> {
-        work_spans(&[self.work_time()], from, to, |t| self.clock.offset_at(t))
+        work_spans(&[self.work_time()], from, to, |t| self.work_offset_at(t))
     }
 
     /// When a calendar's owner works between `from` and `to`: a colleague's hours when their

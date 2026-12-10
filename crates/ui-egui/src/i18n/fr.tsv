@@ -2492,3 +2492,6 @@ count	occurrences	occurrences
 	First day of week	Premier jour de la semaine
 	Weeks start on it in the calendar and the lists	Les semaines commencent par ce jour dans le calendrier et les listes
 	Work time taken from your mailbox	Horaires de travail repris de votre boîte aux lettres
+	Time zone	Fuseau horaire
+	Your mailbox's: the hours run past midnight in this computer's	Celui de votre boîte aux lettres : dans celui de cet ordinateur, les heures dépassent minuit
+	Use this computer's time zone	Utiliser le fuseau horaire de cet ordinateur

@@ -224,6 +224,26 @@ pub(crate) fn graph_zone(z: &Value) -> WorkZone {
     WorkZone { bias: west, standard, daylight, name: name.map(str::to_string) }
 }
 
+/// Graph's `timeZone` for a work time's zone: by its name when it's one Windows knows, else as
+/// one of the user's own making, its offset and changes of clocks as [`graph_zone`] reads them.
+pub(crate) fn graph_zone_value(z: &WorkZone) -> Value {
+    if let Some(name) = z.name.as_deref().filter(|n| mailcraft_model::dates::zone::Zone::named(n).is_some()) {
+        return json!({ "name": name });
+    }
+    let change = |c: &ClockChange| {
+        json!({ "time": clock(u16::try_from(c.minute.min(24 * 60 - 1)).unwrap_or(0)), "dayOccurrence": c.order, "month": c.month, "year": 0,
+                "dayOfWeek": DAYS.get(c.weekday as usize).map_or("sunday".to_string(), |d| d.to_ascii_lowercase()) })
+    };
+    let mut v = json!({ "@odata.type": "#microsoft.graph.customTimeZone", "bias": z.bias, "name": "Customized Time Zone" });
+    if let (Some(std), Some(dst)) = (&z.standard, &z.daylight) {
+        v["standardOffset"] = change(std);
+        let mut d = change(dst);
+        d["daylightBias"] = json!(dst.bias);
+        v["daylightOffset"] = d;
+    }
+    v
+}
+
 /// Graph's `workingHours` for `p`, in `zone` (the mailbox's own, as it gave it).
 pub fn graph_hours(p: WorkPeriod, zone: Value) -> Value {
     let days: Vec<String> = day_names(p.days).iter().map(|d| d.to_ascii_lowercase()).collect();
@@ -259,9 +279,9 @@ impl crate::ews::Client {
         Ok(Some(text.trim_start_matches('\u{feff}').to_string()))
     }
 
-    /// The mailbox's work time, first changed to `set` (its hours and days in the mailbox's own
-    /// zone; its zone for a mailbox that has none) when given and the mailbox's is still as seen
-    /// (`None`: it had none); `None` when it has none, and whether it was written.
+    /// The mailbox's work time, first changed to `set` (its hours and days, in its zone: the
+    /// mailbox's own, or another the document is then written in) when given; `None` when it
+    /// has none.
     pub fn work_time(&self, set: Option<(&WorkHours, Option<&WorkHours>)>) -> Result<(Option<WorkHours>, bool)> {
         let now = self.work_document()?;
         let read = match &now {
@@ -271,9 +291,11 @@ impl crate::ews::Client {
         // Not asked to write, or changed since it was seen (in Outlook, meanwhile): as it is.
         let Some((set, _)) = set.filter(|(_, seen)| *seen == read.as_ref()) else { return Ok((read, false)) };
         let p = set.periods.first().copied().and_then(sound).ok_or_else(|| NetError::Bad("no work time to keep".into()))?;
-        let (op, doc) = match now.as_deref().and_then(|d| with_work(d, p)) {
+        // Changed in place when it keeps its zone.
+        let same_zone = now.as_deref().is_some_and(|d| zone_of(d) == set.zone);
+        let (op, doc) = match now.as_deref().filter(|_| same_zone).and_then(|d| with_work(d, p)) {
             Some(doc) => ("UpdateUserConfiguration", doc),
-            // None, or one with no time slot: made again, in this zone.
+            // None, one with no time slot, or another zone: made again, in `set`'s.
             None => (if now.is_some() { "UpdateUserConfiguration" } else { "CreateUserConfiguration" }, new_xml(p, &set.zone)),
         };
         self.call_one(&format!(
@@ -286,16 +308,18 @@ impl crate::ews::Client {
 }
 
 impl crate::graph::Client {
-    /// The mailbox's work time, first changed to `set` (its hours and days in the mailbox's own
-    /// zone, which stays) when given and the mailbox's is still as seen; whether it was written.
-    /// Graph always has one.
+    /// The mailbox's work time, first changed to `set` (its hours and days, in its zone: the
+    /// mailbox's own, kept as Graph gave it, or another) when given. Graph always has one.
     pub fn work_time(&self, set: Option<(&WorkHours, Option<&WorkHours>)>) -> Result<(Option<WorkHours>, bool)> {
         let now = self.get("/me/mailboxSettings/workingHours")?;
         let read = from_graph(&now).ok_or_else(|| NetError::Protocol("the mailbox's work time couldn't be read".into()))?;
         // Not asked to write, or changed since it was seen (in Outlook, meanwhile): as it is.
         if let Some((set, _)) = set.filter(|(_, seen)| *seen == Some(&read)) {
             let p = set.periods.first().copied().and_then(sound).ok_or_else(|| NetError::Bad("no work time to keep".into()))?;
-            let zone = now.get("timeZone").cloned().unwrap_or(Value::Null);
+            let zone = match now.get("timeZone") {
+                Some(z) if graph_zone(z) == set.zone => z.clone(),
+                _ => graph_zone_value(&set.zone),
+            };
             let body = serde_json::to_vec(&json!({ "workingHours": graph_hours(p, zone) })).map_err(|e| NetError::Protocol(e.to_string()))?;
             self.send_raw("PATCH", "/me/mailboxSettings", "application/json", body)?;
             return Ok((self.work_time(None)?.0, true));

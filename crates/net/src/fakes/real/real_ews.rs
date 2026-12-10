@@ -803,7 +803,7 @@ fn real_ews_changed_occurrences() {
 }
 
 /// The work time Outlook keeps for the mailbox: written (anew when it has none), changed in place,
-/// and read back as written, by a real server's `GetUserConfiguration`.
+/// written in another zone, and read back as written, by a real server's `GetUserConfiguration`.
 #[test]
 #[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
 fn real_ews_work_time() {
@@ -825,8 +825,15 @@ fn real_ews_work_time() {
         assert_eq!(c.work_time(None).unwrap().0.map(|h| h.periods), Some(vec![p]));
         seen = got;
     }
-    // Over one changed since it was seen (it had none, say): not written.
-    let p = WorkPeriod { days: 0b001_1111, start: 6 * 60, end: 14 * 60 };
-    let stale = c.work_time(Some((&WorkHours { periods: vec![p], zone }, None))).unwrap();
-    assert_eq!(stale, (seen, false));
+    // In another zone (gap 9: hours that wouldn't fit in the mailbox's day): the document is
+    // made again in it, its changes of clocks with it.
+    let pacific = WorkZone::of_zone(&mailcraft_model::dates::zone::Zone::named("America/Los_Angeles").unwrap(), 2026);
+    let p = WorkPeriod { days: 0b001_1111, start: 8 * 60, end: 17 * 60 };
+    let (got, _) = c.work_time(Some((&WorkHours { periods: vec![p], zone: pacific.clone() }, seen.as_ref()))).unwrap();
+    eprintln!("in another zone: {got:?}");
+    let got = got.expect("written, it is there");
+    assert_eq!((got.periods.clone(), got.zone.clone()), (vec![p], pacific));
+    // Over one changed since it was seen: not written.
+    let stale = c.work_time(Some((&WorkHours { periods: vec![WorkPeriod { start: 6 * 60, ..p }], zone: got.zone.clone() }, seen.as_ref()))).unwrap();
+    assert_eq!(stale, (Some(got), false));
 }

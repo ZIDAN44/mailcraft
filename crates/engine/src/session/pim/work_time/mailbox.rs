@@ -2,18 +2,33 @@
 //! see), kept in step with MailCraft's.
 //!
 //! What wins when they differ: the first time a mailbox's is read, MailCraft's once the work time
-//! was set here (it's written to the mailbox, as it is to one that has none: Outlook never set
-//! one); till then the mailbox's (Outlook set it, and colleagues see it), taken when no other
-//! mailbox was agreed with, else left as it is. After that each is compared with what the two
-//! last agreed on: changed in Outlook alone, the mailbox's is taken; changed here (or in both
-//! places), MailCraft's is written, only over what was read (`seen`): a mailbox changed in
-//! Outlook meanwhile isn't written, and its change, the newer, is taken. An answer to an ask
-//! that's no longer the account's latest is let go. The mailbox's hours are in its own time
-//! zone: they're moved to this computer's, and back.
+//! was set here (it's written to the mailbox); till then the mailbox's (Outlook set it, and
+//! colleagues see it), taken when it's the first mailbox met, else each left as it is. After that
+//! each side is compared with what it was when the two last agreed: changed in Outlook alone, the
+//! mailbox's is taken; changed here (or in both places), MailCraft's is written. A mailbox with
+//! none (Outlook never set one) is given MailCraft's once it was set here.
+//!
+//! There's one work time for all of them: a change made here goes to every mailbox, but one
+//! taken from a mailbox doesn't go to the others (their Outlook hours were never set here, and
+//! may be another job's).
+//!
+//! What's written is written only over what was read (`seen`): a mailbox changed in Outlook
+//! meanwhile isn't written, and its change, the newer, is taken; the other mailboxes, which may
+//! have been given the change made here meanwhile, are read again and given the one taken. What the
+//! server keeps after a write is agreed on as it is, so a server that stores hours its own way
+//! isn't written again and again. An answer to an ask that's no longer the account's latest is let
+//! go.
+//!
+//! Each keeps its hours in a time zone of its own (Outlook's are the mailbox's). The mailbox's are
+//! moved into the work time's (this computer's, unless one was kept), and MailCraft's into the
+//! mailbox's to be written; where that takes them past midnight, they're kept in their own zone
+//! instead: a mailbox's taken with its zone, which the work time then keeps (until the user puts
+//! it back in this computer's), and MailCraft's written with the work time's.
 
 use mailcraft_model::pim::work_hours::{WorkHours, WorkPeriod, WorkZone};
 
 use super::*;
+use crate::session::AgreedWork;
 
 /// How often a mailbox's work time is read again (with its calendar), to see what Outlook changed.
 const READ_EVERY: i64 = 3600;
@@ -32,17 +47,25 @@ impl Session {
         WorkZone::of_zone(&zone, year)
     }
 
-    /// The minutes to add to a time of day in `zone` for this computer's, now.
-    fn zone_shift(&self, zone: &WorkZone) -> i64 {
-        let now = self.clock.now;
-        (self.clock.offset_at(now) - zone.offset_at(now)).div_euclid(60)
+    /// The zone the work hours are in, as a mailbox's work time keeps one.
+    pub(crate) fn work_zone_now(&self) -> WorkZone {
+        self.prefs.work_zone.clone().unwrap_or_else(|| self.local_work_zone())
     }
 
-    /// A mailbox's work time in this computer's time: its days, its hours moved from its zone;
-    /// `None` when that takes them past midnight (a zone far from this one).
-    fn work_here(&self, h: &WorkHours) -> Option<WorkPeriod> {
-        let p = h.periods.first().copied()?;
-        shifted(p, self.zone_shift(&h.zone))
+    /// Seconds east of UTC, at `t`, where the work hours are kept.
+    pub(crate) fn work_offset_at(&self, t: i64) -> i64 {
+        match &self.prefs.work_zone {
+            Some(z) => z.offset_at(t),
+            None => self.clock.offset_at(t),
+        }
+    }
+
+    /// `p`'s hours in `from`'s zone moved into `to`'s (`None`: where the work hours are kept),
+    /// now; `None` when that takes them past midnight.
+    fn moved(&self, p: WorkPeriod, from: &WorkZone, to: Option<&WorkZone>) -> Option<WorkPeriod> {
+        let now = self.clock.now;
+        let there = to.map_or_else(|| self.work_offset_at(now), |z| z.offset_at(now));
+        shifted(p, (there - from.offset_at(now)).div_euclid(60))
     }
 
     /// Read an account's work time from its mailbox, when it keeps one and it wasn't read in
@@ -64,7 +87,10 @@ impl Session {
     fn ask_work(&mut self, account: &str, set: Option<WorkHours>, seen: Option<WorkHours>) {
         self.work_requests = self.work_requests.wrapping_add(1);
         let request = self.work_requests;
-        self.work_asked.insert(account.to_string(), (request, set.is_some()));
+        // A write's: the work time it gives the mailbox, agreed on once written.
+        let wrote =
+            set.as_ref().map(|_| AgreedWork { local: self.work_time(), zone: self.prefs.work_zone.clone(), mailbox: WorkHours::default() });
+        self.work_asked.insert(account.to_string(), (request, wrote));
         self.jobs.push(Job::WorkTime { account: account.to_string(), request, set, seen });
     }
 
@@ -83,63 +109,107 @@ impl Session {
     pub(crate) fn mailbox_work_read(&mut self, account: &str, request: u64, work: Option<WorkHours>, error: Option<String>, written: bool) {
         // An answer to an ask since superseded, or for an account since removed (or removed and
         // added again under its id): nothing of it is kept, nothing written.
-        let Some((_, wrote)) = self.work_asked.get(account).copied().filter(|(r, _)| *r == request) else { return };
+        let Some((_, wrote)) = self.work_asked.get(account).filter(|(r, _)| *r == request).cloned() else { return };
         self.work_asked.remove(account);
         if !self.keeps_work_time(account) {
             return;
         }
         // Asked to write, not written: the mailbox changed since it was read (in Outlook). What
         // it says now is the newer: taken, never written over straight away.
-        let refused = wrote && !written && error.is_none();
+        let refused = wrote.is_some() && !written && error.is_none();
         if let Some(e) = error {
             log::info!("{account}: the mailbox's work time: {e}");
             return;
         }
         let local = self.work_time();
+        let zone = self.prefs.work_zone.clone();
+        let set_here = self.prefs.work_time_set;
         let Some(h) = work else {
-            // None set in Outlook: MailCraft's, in this computer's zone, once it was set here.
-            if self.prefs.work_time_set && !written && !refused {
-                let set = WorkHours { periods: vec![local], zone: self.local_work_zone() };
+            // None set in Outlook: MailCraft's, in its zone, once it was set here.
+            if set_here && !written && !refused {
+                let set = WorkHours { periods: vec![local], zone: self.work_zone_now() };
                 self.ask_work(account, Some(set), None);
             }
             return;
         };
-        // MailCraft's, as the server keeps it: agreed.
-        if written {
-            self.prefs.mailbox_work.insert(account.to_string(), local);
-            return;
-        }
-        let Some(theirs) = self.work_here(&h) else {
-            log::info!("{account}: the mailbox's work hours are in a time zone too far from this computer's to keep");
-            return;
+        let Some(theirs) = h.periods.first().copied() else { return };
+        let agree = |s: &mut Self, local: WorkPeriod, zone: Option<WorkZone>, h: WorkHours| {
+            s.prefs.mailbox_work.insert(account.to_string(), AgreedWork { local, zone, mailbox: h });
         };
-        if theirs == local {
-            self.prefs.mailbox_work.insert(account.to_string(), local);
+        // MailCraft's, as the server keeps it: agreed, however it reads, as the work time it was
+        // given; one changed since (taken from another mailbox, say) is given it in turn.
+        if written {
+            let given = wrote.map_or((local, zone.clone()), |w| (w.local, w.zone));
+            agree(self, given.0, given.1.clone(), h);
+            if given != (local, zone) {
+                self.read_mailbox_work(account, true);
+            }
             return;
         }
-        let agreed = self.prefs.mailbox_work.get(account).copied();
-        let taken = refused
-            || match agreed {
-                // Met for the first time: MailCraft's once it was set here; till then the mailbox's,
-                // or each its own when another mailbox's was agreed with.
-                None if !self.prefs.work_time_set && self.prefs.mailbox_work.keys().any(|a| a != account && self.keeps_work_time(a)) => return,
-                None => !self.prefs.work_time_set,
-                // Changed in Outlook alone.
-                Some(a) => a == local,
+        // The mailbox's in the work time's zone; `None` past midnight there.
+        let here = self.moved(theirs, &h.zone, None);
+        if here == Some(local) {
+            agree(self, local, zone, h);
+            return;
+        }
+        let was = self.prefs.mailbox_work.get(account);
+        let mailbox_changed = was.is_none_or(|w| w.mailbox != h);
+        let local_changed = match was {
+            // Met for the first time: MailCraft's goes once it was set here.
+            None => set_here,
+            Some(w) => w.local != local || w.zone != zone,
+        };
+        if !local_changed || refused {
+            if !mailbox_changed && !refused {
+                // Each as it was, though they now differ (a change of clocks in one zone alone).
+                return;
+            }
+            // Met for the first time when another mailbox's was: each keeps its own.
+            let others = self.prefs.mailbox_work.keys().any(|a| a != account && self.keeps_work_time(a));
+            if was.is_none() && others && !refused {
+                agree(self, local, zone, h);
+                return;
+            }
+            // Changed in Outlook alone (or since a write was asked): taken, in its own zone when
+            // it can't be moved here.
+            let (taken, zone) = match here {
+                Some(p) => (p, zone),
+                None => (theirs, Some(h.zone.clone())),
             };
-        if taken {
-            self.prefs.work_time = theirs;
-            self.prefs.mailbox_work.insert(account.to_string(), theirs);
+            self.prefs.work_time = taken;
+            self.prefs.work_zone = zone.clone();
+            if refused {
+                // A change made here gave way to one made in Outlook: the other mailboxes, which
+                // may have been given it, are read again and given the one taken.
+                agree(self, taken, zone, h);
+                let others: Vec<String> = self.accounts.iter().map(|a| a.config.id.clone()).filter(|a| a != account).collect();
+                for other in others {
+                    self.read_mailbox_work(&other, true);
+                }
+            } else {
+                // The other mailboxes keep theirs: as agreed with the work time taken.
+                for (_, w) in self.prefs.mailbox_work.iter_mut().filter(|(a, _)| a.as_str() != account) {
+                    (w.local, w.zone) = (taken, zone.clone());
+                }
+                agree(self, taken, zone, h);
+            }
             self.notice("Work time taken from your mailbox", false);
             return;
         }
-        // Changed here: MailCraft's, in the mailbox's zone, over the mailbox's as read.
-        match shifted(local, -self.zone_shift(&h.zone)) {
-            Some(p) => {
-                let set = WorkHours { periods: vec![p], zone: h.zone.clone() };
-                self.ask_work(account, Some(set), Some(h));
-            }
-            None => log::info!("{account}: the work hours can't be kept in the mailbox's time zone, too far from this computer's"),
+        // Changed here: MailCraft's, in the mailbox's zone, or in its own when it can't be moved;
+        // written over the mailbox's as read.
+        let set = match self.moved(local, &self.work_zone_now(), Some(&h.zone)) {
+            Some(p) => WorkHours { periods: vec![p], zone: h.zone.clone() },
+            None => WorkHours { periods: vec![local], zone: self.work_zone_now() },
+        };
+        self.ask_work(account, Some(set), Some(h));
+    }
+
+    /// The work hours put back in this computer's time zone, as they read (Outlook's Time zone
+    /// in its Calendar options): the mailboxes that keep one are written over.
+    pub fn work_time_here(&mut self) {
+        if self.prefs.work_zone.take().is_some() {
+            self.work_time_changed();
         }
     }
 }

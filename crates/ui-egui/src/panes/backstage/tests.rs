@@ -156,6 +156,31 @@ fn the_work_days_start_on_the_first_day_chosen() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
 
+/// Gap 9: work hours kept in a far mailbox's time zone say so, by its offset, where they're set,
+/// and a click puts them in this computer's. Without one, no such row.
+#[test]
+fn work_hours_in_a_mailboxs_time_zone_say_so() {
+    use crate::tests::*;
+    let (mut a, _) = app("work-zone");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.act(crate::Action::Backstage(Page::Options));
+    options_part(&mut a, options::Section::Calendar);
+    let size = egui::vec2(1280.0, 800.0);
+    let _ = drawn_text(&ctx, &mut a, size);
+    assert!(!drawn_strings(&ctx, &mut a, size).iter().any(|t| t == tl!("Time zone")), "none kept: no row");
+    a.session.prefs.work_zone = Some(mailcraft_engine::model::pim::work_hours::WorkZone { bias: 600, ..Default::default() });
+    let shown = drawn_text(&ctx, &mut a, size);
+    let x = |what: &str| shown.iter().find(|d| d.text == what).map(|d| d.rect.center().x);
+    assert!(x(tl!("Time zone")).is_some(), "the row");
+    // The offset, then the button, as they read.
+    let (Some(offset), Some(button)) = (x("UTC−10:00"), x(tl!("Use this computer's time zone"))) else { panic!("both drawn") };
+    assert!(offset < button, "{offset} before {button}");
+    click_named(&ctx, &mut a, tl!("Use this computer's time zone"));
+    let _ = drawn_text(&ctx, &mut a, size);
+    assert_eq!(a.session.prefs.work_zone, None);
+}
+
 /// Joined buttons go from where the interface's text starts, as its rows do: Theme's System,
 /// Light and Dark from the left, or from the right in Hebrew and Arabic (they went left to right
 /// whatever the language), each answering a click where it's drawn.

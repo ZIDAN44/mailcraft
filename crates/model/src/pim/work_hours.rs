@@ -144,12 +144,13 @@ impl ClockChange {
         }
         let first = days_from_civil(year, self.month, 1);
         let to_weekday = (i64::from(self.weekday) - i64::from(weekday_index(first))).rem_euclid(7);
-        let mut day = first + to_weekday + 7 * i64::from(self.order.clamp(1, 5) - 1);
-        let past = first + month_len(year, self.month);
-        while day >= past {
+        // Saturating: a year at the far ends of time is a day past what i64 seconds can hold.
+        let mut day = first.saturating_add(to_weekday).saturating_add(7 * i64::from(self.order.clamp(1, 5) - 1));
+        let past = first.saturating_add(month_len(year, self.month));
+        while day >= past && day > i64::MIN + 7 {
             day -= 7;
         }
-        Some(day * DAY + i64::from(self.minute.min(24 * 60)) * 60)
+        Some(day.saturating_mul(DAY).saturating_add(i64::from(self.minute.min(24 * 60)) * 60))
     }
 }
 
@@ -203,7 +204,7 @@ impl WorkZone {
         if std.month == 0 || dst.month == 0 {
             return standard;
         }
-        let local = t + standard;
+        let local = t.saturating_add(standard);
         let (year, _, _) = civil_from_days(local.div_euclid(DAY));
         let (Some(on), Some(off)) = (dst.at(year), std.at(year)) else { return standard };
         // Northern (on before off in the year) or southern (on after off, across the new year).
@@ -230,6 +231,22 @@ impl WorkHours {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A zone of a server's own with its clocks' changes, asked of the far ends of time (a
+    /// span's end that's open): its offset, never an overflow.
+    #[test]
+    fn a_zones_offset_at_the_ends_of_time() {
+        let change = |month, bias| Some(ClockChange { bias, month, order: 2, weekday: 6, minute: 120 });
+        let z = WorkZone { bias: -i32::MAX / 60, standard: change(11, 0), daylight: change(3, -60), name: None };
+        for t in [i64::MIN, i64::MAX] {
+            assert!(z.offset_at(t) != 0, "{t}");
+        }
+        // A change of clocks in a year whose seconds are past i64's: the end, not an overflow.
+        let c = ClockChange { bias: -60, month: 3, order: 2, weekday: 6, minute: 120 };
+        for year in [300_000_000_000, -300_000_000_000, i64::MAX, i64::MIN] {
+            assert!(c.at(year).is_some(), "{year}");
+        }
+    }
 
     /// 2026-11-16 was a Monday; 00:00 UTC.
     const MONDAY: i64 = 1_794_787_200;

@@ -140,6 +140,20 @@ fn a_custom_zone_keeps_its_summer_time() {
     }
 }
 
+/// Gap 9: a work time's zone is written as Graph reads it back: by its name when Windows knows
+/// it, else as one of the user's own making with its changes of clocks.
+#[test]
+fn a_zone_is_written_as_graph_reads_it() {
+    let named = WorkZone { bias: -60, name: Some("W. Europe Standard Time".into()), ..WorkZone::default() };
+    assert_eq!(graph_zone_value(&named), json!({"name": "W. Europe Standard Time"}));
+    let custom = graph_zone(&custom_pacific());
+    let v = graph_zone_value(&custom);
+    assert_eq!((v["bias"].as_i64(), v["daylightOffset"]["daylightBias"].as_i64()), (Some(480), Some(-60)));
+    assert_eq!(graph_zone(&v), custom);
+    let plain = WorkZone { bias: -330, ..WorkZone::default() };
+    assert_eq!(graph_zone(&graph_zone_value(&plain)), WorkZone { name: Some("Customized Time Zone".into()), ..plain });
+}
+
 /// A day's end at midnight is written as its last second, which both read back as the day's
 /// end: Graph refuses `24:00:00` (and so did every hour's write of one).
 #[test]

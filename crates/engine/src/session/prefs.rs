@@ -132,6 +132,18 @@ impl OpenGroups {
     }
 }
 
+/// A work time a mailbox and MailCraft agreed on: each side as it was then, so a change on
+/// either is told as its own, whatever their time zones.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AgreedWork {
+    /// MailCraft's days and hours, in `zone` (`None`: this computer's).
+    pub local: mailcraft_model::pim::work_hours::WorkPeriod,
+    pub zone: Option<mailcraft_model::pim::work_hours::WorkZone>,
+    /// The mailbox's, as it gave it.
+    pub mailbox: mailcraft_model::pim::work_hours::WorkHours,
+}
+
 /// Settings the user changes from the View tab (saved by the app).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -182,13 +194,18 @@ pub struct Prefs {
     /// The days and hours worked (issue #185): the work week shows those days, and the day and
     /// week views shade the hours outside.
     pub work_time: mailcraft_model::pim::work_hours::WorkPeriod,
-    /// The work time each Exchange or Microsoft 365 mailbox and MailCraft last agreed on (in
-    /// this computer's time), by account: what tells which of them changed since.
+    /// The time zone the work hours are in, as Outlook keeps one with them: `None` for this
+    /// computer's; a mailbox's when its hours, taken from it, would run past midnight here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub work_zone: Option<mailcraft_model::pim::work_hours::WorkZone>,
+    /// The work time each Exchange or Microsoft 365 mailbox and MailCraft last agreed on, by
+    /// account: what tells which of them changed since.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub mailbox_work: BTreeMap<String, mailcraft_model::pim::work_hours::WorkPeriod>,
-    /// Whether the work time was ever set here (in Options): a mailbox met then is given
-    /// MailCraft's; till then, it keeps its own. One taken from a mailbox isn't set here. Always
-    /// saved: settings without it are from before it was kept ([`Prefs::from_saved`]).
+    pub mailbox_work: BTreeMap<String, AgreedWork>,
+    /// Whether the work time was ever set here (in Options, or put back in this computer's
+    /// zone): a mailbox met then is given MailCraft's; till then, it keeps its own. One taken
+    /// from a mailbox isn't set here. Always saved: settings without it are from before it was
+    /// kept ([`Prefs::from_saved`]).
     pub work_time_set: bool,
     /// How long a time free for everyone is looked for (issue #186), in minutes.
     pub free_time_minutes: u16,
@@ -570,6 +587,7 @@ impl Default for Prefs {
             calendar_week_numbers: false,
             first_day: 0,
             work_time: mailcraft_model::pim::work_hours::WorkPeriod::default(),
+            work_zone: None,
             mailbox_work: BTreeMap::new(),
             work_time_set: false,
             free_time_minutes: 30,

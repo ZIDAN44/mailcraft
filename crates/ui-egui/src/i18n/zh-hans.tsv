@@ -2497,3 +2497,6 @@ count	occurrences	次
 	First day of week	每周的第一天
 	Weeks start on it in the calendar and the lists	日历和列表中的每周从这一天开始
 	Work time taken from your mailbox	已从你的邮箱获取工作时间
+	Time zone	时区
+	Your mailbox's: the hours run past midnight in this computer's	你的邮箱的时区：在这台电脑的时区中，这些时间会跨过午夜
+	Use this computer's time zone	使用这台电脑的时区

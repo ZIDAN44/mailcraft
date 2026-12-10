@@ -467,6 +467,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.set_work_time(days.as_deref(), start, end)
         }).setting("work_time")
         .params(r#"{"days"?: [number] (0 Monday … 6 Sunday), "start"?: "HH:MM", "end"?: "HH:MM"}"#),
+        // Gap 9: the work hours taken in a far mailbox's time zone, put back in this computer's.
+        CommandSpec::new("calendar.workTimeHere", "Use this computer's time zone", "File › Options › Calendar", |s, _| {
+            s.work_time_here();
+            Ok(json!({}))
+        }),
         CommandSpec::new("account.keepMail", "Mail kept on this computer", "File › Options › Mail", |s, v| {
             if let Some(n) = p::u64(v, "messages") {
                 s.prefs.keep_messages = u32::try_from(n.min(1_000_000)).unwrap_or(0);
