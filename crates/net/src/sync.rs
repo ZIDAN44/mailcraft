@@ -581,22 +581,23 @@ fn prefetch<S: Read + Write>(
         .take(opts.ahead_per_sync)
         .map(|m| (m.key.uid, m.size))
         .collect();
-    let full = wanted.len() >= opts.ahead_per_sync;
-    // Reactions (issue #39): their emoji is in their small body, wanted whatever else is.
-    for m in st
+    // Reactions (issue #39): their emoji is in their small body, wanted whatever else is. Inside
+    // the one sync's cap: a full batch took up to 200 more past it, a sync longer than it says.
+    let room = opts.ahead_per_sync.saturating_sub(wanted.len()).min(200);
+    let reactions: Vec<(u32, u32)> = st
         .messages
         .iter()
         .filter(|m| {
             m.reaction == mailcraft_model::summary::REACTION_TO_READ
                 && m.size <= mailcraft_model::summary::REACTION_MAX_BYTES
                 && !store.has_body(&m.key)
+                && !wanted.iter().any(|(u, _)| *u == m.key.uid)
         })
-        .take(200)
-    {
-        if !wanted.iter().any(|(u, _)| *u == m.key.uid) {
-            wanted.push((m.key.uid, m.size));
-        }
-    }
+        .take(room)
+        .map(|m| (m.key.uid, m.size))
+        .collect();
+    wanted.extend(reactions);
+    let full = wanted.len() >= opts.ahead_per_sync;
     if wanted.is_empty() {
         return Ok((0, false));
     }
