@@ -462,13 +462,19 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             if let Some(n) = p::u64(v, "messages") {
                 s.prefs.keep_messages = u32::try_from(n.min(1_000_000)).unwrap_or(0);
             }
-            if let Some(n) = p::u64(v, "offline") {
+            if p::str(v, "offline") == Some("all") {
+                s.prefs.keep_offline = mailcraft_model::OFFLINE_ALL;
+            } else if let Some(n) = p::u64(v, "offline") {
                 s.prefs.keep_offline = u32::try_from(n.min(100_000)).unwrap_or(0);
             }
+            if let Some(n) = p::u64(v, "offlineMb") {
+                s.prefs.keep_offline_mb = u32::try_from(n.min(64)).unwrap_or(0);
+            }
             s.apply_sync_prefs();
-            Ok(json!({"messages": s.prefs.keep_messages, "offline": s.prefs.keep_offline}))
-        }).setting("keep_messages,keep_offline")
-        .params(r#"{"messages"?: number (the newest of each folder kept; 0: all), "offline"?: number (of those, the newest downloaded in full)}"#),
+            let offline = if s.prefs.keep_offline == mailcraft_model::OFFLINE_ALL { json!("all") } else { json!(s.prefs.keep_offline) };
+            Ok(json!({"messages": s.prefs.keep_messages, "offline": offline, "offlineMb": s.prefs.keep_offline_mb}))
+        }).setting("keep_messages,keep_offline,keep_offline_mb")
+        .params(r#"{"messages"?: number (the newest of each folder kept; 0: all), "offline"?: number | "all" (of those, the newest downloaded in full), "offlineMb"?: number (the largest downloaded ahead, in MB, up to 64; 0: any size)}"#),
         CommandSpec::new("account.onlineOnly", "Online only", "File › Options › Mail", |s, v| {
             let id = p::req_str(v, "account")?;
             let mut c = s.config_of(id)?;

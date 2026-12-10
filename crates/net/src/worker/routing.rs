@@ -74,7 +74,7 @@ impl Pool {
             Job::ArchivePst { account, path, folders, only, before, follow_up } => {
                 self.archive_pst(account, path, crate::pst_export::Pick { folders, only, before }, follow_up)
             }
-            Job::SetSync { messages, offline } => self.set_sync(messages, offline),
+            Job::SetSync { messages, offline, offline_mb } => self.set_sync(messages, offline, offline_mb),
             Job::WorkOffline { on } => self.work_offline(on),
             Job::CancelTransfers { account } => self.cancel_transfers(&account),
             Job::Start { account, password } if self.offline => self.start_when_online(account, password),
@@ -294,9 +294,9 @@ impl Pool {
     }
 
     /// New sync settings, from Options: connected accounts start again with them (a rare change).
-    fn set_sync(&mut self, messages: u32, offline: u32) {
-        let opts = SyncOptions { window: if messages == 0 { usize::MAX } else { messages as usize }, prefetch: offline as usize, ..self.opts };
-        if opts.window != self.opts.window || opts.prefetch != self.opts.prefetch {
+    fn set_sync(&mut self, messages: u32, offline: u32, offline_mb: u32) {
+        let opts = SyncOptions { window: if messages == 0 { usize::MAX } else { messages as usize }, ..self.opts }.with_offline(offline, offline_mb);
+        if opts.window != self.opts.window || opts.prefetch != self.opts.prefetch || opts.prefetch_max_bytes != self.opts.prefetch_max_bytes {
             self.opts = opts;
             let running: Vec<AccountConfig> = self.workers.keys().filter_map(|id| self.configs.get(id).cloned()).collect();
             for c in running {

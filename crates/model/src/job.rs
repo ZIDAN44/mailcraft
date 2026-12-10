@@ -87,6 +87,13 @@ pub struct Release {
     pub sums_sig: String,
 }
 
+/// [`Job::SetSync`]'s `offline` for every kept message downloaded in full (File › Options › Mail's
+/// All). Not 0, which downloads none ahead (an account kept online only, tests).
+pub const OFFLINE_ALL: u32 = u32::MAX;
+
+/// [`Job::SetSync`]'s `offline_mb` to start with: the largest message downloaded ahead, in MB.
+pub const OFFLINE_MB: u32 = 20;
+
 /// Work for the network layer.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "job", rename_all = "camelCase")]
@@ -169,8 +176,10 @@ pub enum Job {
     /// connect again.
     WorkOffline { on: bool },
     /// How much mail is kept on this computer: the newest `messages` of each folder (0: all of
-    /// them), and the newest `offline` of them downloaded in full ahead of reading.
-    SetSync { messages: u32, offline: u32 },
+    /// them), and the newest `offline` of them downloaded in full ahead of reading
+    /// ([`OFFLINE_ALL`]: every one), each of up to `offline_mb` megabytes (0: any size; larger
+    /// ones come when opened).
+    SetSync { messages: u32, offline: u32, offline_mb: u32 },
     /// Read the account's automatic replies from the server.
     GetVacation { account: String },
     /// Change them.

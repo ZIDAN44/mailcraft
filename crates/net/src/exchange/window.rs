@@ -39,6 +39,7 @@ pub(crate) trait Window {
 /// Bring the folder's cache up to date, unless `account` was removed since it had been removed
 /// `seen` times ([`if_kept`]): a removal while the sync talks to the server has it write nothing
 /// of the account again.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn sync_folder_as<W: Window>(
     c: &W,
     st: &mut State,
@@ -47,6 +48,7 @@ pub(crate) fn sync_folder_as<W: Window>(
     folder: &str,
     opts: &SyncOptions,
     seen: u64,
+    shown: &mut dyn FnMut(),
 ) -> Result<SyncReport> {
     let id = st.mailbox(folder)?.to_string();
     let (newest, (total, unread), listed) = c.newest_in(&id, opts.window)?;
@@ -98,7 +100,10 @@ pub(crate) fn sync_folder_as<W: Window>(
     sort_newest_first(&mut fs.messages);
     fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
     if_kept(store, account, seen, || store.save_folder(account, folder, &fs))?;
-    report.fetched = prefetch(c, st, store, (account, seen), folder, &mut fs, opts)?;
+    if report.new + report.changed + report.removed > 0 || report.reset {
+        shown();
+    }
+    (report.fetched, report.more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, shown)?;
     report.total = total;
     report.unread = unread;
     Ok(report)
@@ -106,6 +111,7 @@ pub(crate) fn sync_folder_as<W: Window>(
 
 /// The newest messages' sources brought into the cache, unless `account` was removed since it
 /// had been removed `seen` times ([`if_kept`]).
+#[allow(clippy::too_many_arguments)]
 fn prefetch<W: Window>(
     c: &W,
     st: &State,
@@ -114,16 +120,19 @@ fn prefetch<W: Window>(
     folder: &str,
     fs: &mut FolderState,
     opts: &SyncOptions,
-) -> Result<usize> {
+    shown: &mut dyn FnMut(),
+) -> Result<(usize, bool)> {
     let wanted: Vec<(u32, String)> = fs
         .messages
         .iter()
         .take(opts.prefetch)
         .filter(|m| c.ahead(m, opts) && !store.has_body(&m.key))
+        .take(mailcraft_jmap::PREFETCH_PER_SYNC)
         .filter_map(|m| Some((m.key.uid, st.id(m.key.uid)?.to_string())))
         .collect();
+    let full = wanted.len() >= mailcraft_jmap::PREFETCH_PER_SYNC;
     if wanted.is_empty() {
-        return Ok(0);
+        return Ok((0, false));
     }
     let at = places(fs);
     let mut fetched = 0;
@@ -144,9 +153,13 @@ fn prefetch<W: Window>(
         if_kept(store, account, seen, || store.write_body(&m.key, &raw))?;
         fill_from_source(m, &raw);
         fetched += 1;
+        if fetched % mailcraft_jmap::SHOWN_EVERY == 0 {
+            if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
+            shown();
+        }
     }
     if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
-    Ok(fetched)
+    Ok((fetched, full && fetched > 0))
 }
 
 /// The numbers a folder's list holds.

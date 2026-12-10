@@ -21,7 +21,7 @@ pub const BY_ORGANISATION: &str = "Set by your organisation";
 
 /// The settings an organisation may set: every one MailCraft has but the person's own state
 /// (what's open, folded, ordered or searched lately, and what names their accounts' folders).
-pub const ORG_SETTINGS: [&str; 103] = [
+pub const ORG_SETTINGS: [&str; 104] = [
     "updates",
     "readingPane",
     "conversations",
@@ -40,6 +40,7 @@ pub const ORG_SETTINGS: [&str; 103] = [
     "addressBook",
     "keepMessages",
     "keepOffline",
+    "keepOfflineMb",
     "readAfterSecs",
     "showPreview",
     "compact",
@@ -299,7 +300,8 @@ impl Session {
             }
         }
         let Ok(p) = serde_json::from_value::<Prefs>(v) else { return };
-        let keep = (p.keep_messages, p.keep_offline) != (self.prefs.keep_messages, self.prefs.keep_offline);
+        let keep =
+            (p.keep_messages, p.keep_offline, p.keep_offline_mb) != (self.prefs.keep_messages, self.prefs.keep_offline, self.prefs.keep_offline_mb);
         let offline = (p.work_offline != self.prefs.work_offline).then_some(p.work_offline);
         self.prefs = p;
         if keep {

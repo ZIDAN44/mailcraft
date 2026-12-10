@@ -2236,6 +2236,9 @@ count	occurrences	repeticiones
 	{n} seconds after it's shown	{n} segundos después de mostrarse
 	Messages kept from each folder	Mensajes que se guardan de cada carpeta
 	Messages downloaded in full to read offline	Mensajes que se descargan completos para leer sin conexión
+	Size limit for messages downloaded ahead	Límite de tamaño de los mensajes descargados por adelantado
+	Larger messages are downloaded when opened.	Los mensajes más grandes se descargan al abrirlos.
+	No limit	Sin límite
 	Keep messages light in the dark theme	Mantener los mensajes claros en el tema oscuro
 	Top bar in the panes' colours	Barra superior con los colores de los paneles
 	Use a certificate on this computer	Usar un certificado de este equipo

@@ -34,7 +34,13 @@ The local cache lives on disk and is managed by the `store` crate (`crates/store
 5. **Fetch new mail.** `UID SEARCH UID <UIDNEXT>:*` finds new messages, and their headers arrive
    in chunks. A first sync takes the newest 1,000 by default.
 6. **Save** the folder atomically: MailCraft writes a temporary file, then renames it.
-7. **Download the newest 40 messages** of up to 2 MB each. Other messages download when opened.
+7. **Download the newest messages ahead:** 40 to start, or as many as **File › Options › Mail**
+   sets (All for every message kept), each up to 20 MB (2, 5, 10, 20 MB or no limit). Other
+   messages download when opened. One sync downloads at most 1,000; when there are more, the
+   folder is synced again at once, after any waiting job, until all are here. The folder's list is
+   shown before its messages download, and again every 100 messages. With All, Exchange
+   Online's mail with files is downloaded ahead too (Graph lists no sizes; a source past the cap
+   is left when it comes).
 8. **Count unread mail** with `UID SEARCH UNSEEN`.
 
 Every fetch uses `PEEK`, so syncing never marks mail as read.

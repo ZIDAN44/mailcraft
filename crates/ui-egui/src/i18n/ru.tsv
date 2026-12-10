@@ -2249,6 +2249,9 @@ count	occurrences	повторений
 	{n} seconds after it's shown	Через {n} с после показа
 	Messages kept from each folder	Сообщений хранить из каждой папки
 	Messages downloaded in full to read offline	Сообщений загружать полностью для чтения офлайн
+	Size limit for messages downloaded ahead	Ограничение размера для заранее загружаемых сообщений
+	Larger messages are downloaded when opened.	Более крупные сообщения загружаются при открытии.
+	No limit	Без ограничения
 	Keep messages light in the dark theme	Оставлять сообщения светлыми в тёмной теме
 	Top bar in the panes' colours	Верхняя панель в цветах областей
 	Use a certificate on this computer	Использовать сертификат на этом компьютере

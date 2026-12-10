@@ -97,7 +97,7 @@ pub fn sync_folder_as<S: Read + Write>(
     seen: u64,
 ) -> Result<SyncReport> {
     let listed = list_folder_as(c, store, account, folder, opts, seen)?;
-    finish_folder_as(c, store, account, folder, listed, opts, seen)
+    finish_folder_as(c, store, account, folder, listed, opts, seen, &mut || {})
 }
 
 /// A folder's list read from the server and saved: what [`finish_folder_as`] goes on from.
@@ -193,6 +193,7 @@ pub fn list_folder_as<S: Read + Write>(
 
 /// [`sync_folder_as`]'s second part, after [`list_folder_as`]: the newest sources downloaded
 /// ahead, and the folder's mail counted.
+#[allow(clippy::too_many_arguments)]
 pub fn finish_folder_as<S: Read + Write>(
     c: &mut Client<S>,
     store: &Store,
@@ -201,10 +202,11 @@ pub fn finish_folder_as<S: Read + Write>(
     listed: Listed,
     opts: &SyncOptions,
     seen: u64,
+    shown: &mut dyn FnMut(),
 ) -> Result<SyncReport> {
     let Listed { mut report, mut st, exists } = listed;
     // 5: prefetch the newest sources (in small batches, saving as we go).
-    report.fetched = prefetch(c, store, account, folder, &mut st, opts, seen)?;
+    (report.fetched, report.more_ahead) = prefetch(c, store, account, folder, &mut st, opts, seen, shown)?;
 
     report.total = exists;
     report.unread = if exists == 0 { 0 } else { u32::try_from(c.uid_search("UNSEEN")?.len()).unwrap_or(u32::MAX) };
@@ -560,6 +562,7 @@ pub(crate) fn fetch_headers<S: Read + Write>(
 
 /// How many sources came in. Nothing written once the account was removed (`seen`, as
 /// [`sync_folder_as`]).
+#[allow(clippy::too_many_arguments)]
 fn prefetch<S: Read + Write>(
     c: &mut Client<S>,
     store: &Store,
@@ -568,14 +571,17 @@ fn prefetch<S: Read + Write>(
     st: &mut FolderState,
     opts: &SyncOptions,
     seen: u64,
-) -> Result<usize> {
+    shown: &mut dyn FnMut(),
+) -> Result<(usize, bool)> {
     let mut wanted: Vec<(u32, u32)> = st
         .messages
         .iter()
         .take(opts.prefetch)
         .filter(|m| m.size <= opts.prefetch_max_bytes && !store.has_body(&m.key))
+        .take(mailcraft_jmap::PREFETCH_PER_SYNC)
         .map(|m| (m.key.uid, m.size))
         .collect();
+    let full = wanted.len() >= mailcraft_jmap::PREFETCH_PER_SYNC;
     // Reactions (issue #39): their emoji is in their small body, wanted whatever else is.
     for m in st
         .messages
@@ -592,9 +598,10 @@ fn prefetch<S: Read + Write>(
         }
     }
     if wanted.is_empty() {
-        return Ok(0);
+        return Ok((0, false));
     }
     let mut fetched = 0;
+    let mut said = 0;
     for chunk in body_chunks(&wanted) {
         for f in c.uid_fetch(&uid_set(&chunk), "UID BODY.PEEK[]", "")? {
             let Some(raw) = &f.body else { continue };
@@ -604,8 +611,13 @@ fn prefetch<S: Read + Write>(
             fetched += 1;
         }
         if_kept(store, account, seen, || store.save_folder(account, folder, st))?;
+        // Saved after each chunk already: shown every hundred or so (a chunk holds up to ten).
+        if fetched >= said + mailcraft_jmap::SHOWN_EVERY {
+            said = fetched;
+            shown();
+        }
     }
-    Ok(fetched)
+    Ok((fetched, full && fetched > 0))
 }
 
 /// Prefetch chunks: ten messages at most, and no more than one literal's worth of sources

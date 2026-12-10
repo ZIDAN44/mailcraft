@@ -2234,6 +2234,9 @@ count	occurrences	apariții
 	{n} seconds after it's shown	{n} s după ce este afișat
 	Messages kept from each folder	Mesaje păstrate din fiecare folder
 	Messages downloaded in full to read offline	Mesaje descărcate integral pentru citire offline
+	Size limit for messages downloaded ahead	Limită de dimensiune pentru mesajele descărcate în avans
+	Larger messages are downloaded when opened.	Mesajele mai mari se descarcă la deschidere.
+	No limit	Fără limită
 	Keep messages light in the dark theme	Menține mesajele deschise la culoare în tema întunecată
 	Top bar in the panes' colours	Bara de sus în culorile panourilor
 	Use a certificate on this computer	Folosește un certificat de pe acest computer

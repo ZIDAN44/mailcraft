@@ -2236,6 +2236,9 @@ count	occurrences	ocorrências
 	{n} seconds after it's shown	{n} segundos depois de exibida
 	Messages kept from each folder	Mensagens mantidas de cada pasta
 	Messages downloaded in full to read offline	Mensagens baixadas por inteiro para ler offline
+	Size limit for messages downloaded ahead	Limite de tamanho das mensagens baixadas com antecedência
+	Larger messages are downloaded when opened.	Mensagens maiores são baixadas quando abertas.
+	No limit	Sem limite
 	Keep messages light in the dark theme	Manter as mensagens claras no tema escuro
 	Top bar in the panes' colours	Barra superior nas cores dos painéis
 	Use a certificate on this computer	Usar um certificado deste computador

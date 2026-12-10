@@ -128,7 +128,35 @@ pub struct SyncOptions {
 
 impl Default for SyncOptions {
     fn default() -> Self {
-        SyncOptions { window: 1000, prefetch: 40, prefetch_max_bytes: 2 << 20 }
+        SyncOptions { window: 1000, prefetch: 40, prefetch_max_bytes: mailcraft_model::OFFLINE_MB << 20 }
+    }
+}
+
+/// The most sources one folder sync downloads ahead, so a folder of every message kept offline
+/// doesn't hold new mail back for hours the first time: when that many came, the folder is synced
+/// again at once for the next ones ([`SyncReport::more_ahead`]) till all are here.
+pub const PREFETCH_PER_SYNC: usize = 1000;
+
+/// Downloading ahead, the folder is saved and shown again after this many sources: what came is
+/// read and searched while the rest of the thousand come (a first sync of every message showed
+/// an empty folder till they all had).
+pub const SHOWN_EVERY: usize = 100;
+
+impl SyncOptions {
+    /// File › Options › Mail's offline settings as these options: the newest `offline` messages
+    /// downloaded ahead ([`OFFLINE_ALL`](mailcraft_model::OFFLINE_ALL): every one, mail with files
+    /// too), each of up to `offline_mb` megabytes (0: any size). Never past what a source may be
+    /// ([`MAX_BLOB`](crate::MAX_BLOB)).
+    pub fn with_offline(self, offline: u32, offline_mb: u32) -> SyncOptions {
+        let prefetch = if offline == mailcraft_model::OFFLINE_ALL { usize::MAX } else { usize::try_from(offline).unwrap_or(usize::MAX) };
+        let most = u32::try_from(crate::MAX_BLOB).unwrap_or(u32::MAX);
+        let bytes = if offline_mb == 0 { most } else { offline_mb.saturating_mul(1 << 20).min(most) };
+        SyncOptions { prefetch, prefetch_max_bytes: bytes, ..self }
+    }
+
+    /// Whether every kept message is downloaded ahead ([`SyncOptions::with_offline`]).
+    pub fn keeps_every_message(&self) -> bool {
+        self.prefetch == usize::MAX
     }
 }
 
@@ -144,6 +172,9 @@ pub struct SyncReport {
     pub reset: bool,
     /// Message sources downloaded ahead (their summaries filled in, their words searchable).
     pub fetched: usize,
+    /// More are to be downloaded ahead than one sync takes ([`PREFETCH_PER_SYNC`]), and some came
+    /// this time: the folder is synced again at once for the next ones.
+    pub more_ahead: bool,
 }
 
 impl SyncReport {

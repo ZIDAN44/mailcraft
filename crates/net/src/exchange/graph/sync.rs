@@ -8,16 +8,25 @@ use crate::exchange::window::{self, Window};
 
 /// Bring one folder's cache up to date.
 pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions) -> Result<SyncReport> {
-    sync_folder_as(c, st, store, account, folder, opts, store.removals(account))
+    sync_folder_as(c, st, store, account, folder, opts, store.removals(account), &mut || {})
 }
 
 /// [`sync_folder`] for a worker that started when its account had been removed `seen` times: a
 /// removal since, while the sync talks to the server, has it write nothing of the account again.
-pub fn sync_folder_as(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions, seen: u64) -> Result<SyncReport> {
+pub fn sync_folder_as(
+    c: &Client,
+    st: &mut State,
+    store: &Store,
+    account: &str,
+    folder: &str,
+    opts: &SyncOptions,
+    seen: u64,
+    shown: &mut dyn FnMut(),
+) -> Result<SyncReport> {
     // A shared mailbox's folder: read in that mailbox.
     match st.mailbox(folder).map(str::to_string) {
-        Ok(id) => c.in_folder(&id, || window::sync_folder_as(c, st, store, account, folder, opts, seen)),
-        Err(_) => window::sync_folder_as(c, st, store, account, folder, opts, seen),
+        Ok(id) => c.in_folder(&id, || window::sync_folder_as(c, st, store, account, folder, opts, seen, shown)),
+        Err(_) => window::sync_folder_as(c, st, store, account, folder, opts, seen, shown),
     }
 }
 
@@ -66,9 +75,10 @@ impl Window for Client {
         message_summary(item, key)
     }
 
-    /// Graph lists no sizes: mail with attachments waits until it's opened.
-    fn ahead(&self, m: &Summary, _opts: &SyncOptions) -> bool {
-        !m.has_attachments
+    /// Graph lists no sizes: mail with attachments waits until it's opened, unless every message
+    /// is kept offline (then one too big is left when it comes, [`Window::source`]).
+    fn ahead(&self, m: &Summary, opts: &SyncOptions) -> bool {
+        !m.has_attachments || opts.keeps_every_message()
     }
 
     fn source(&self, id: &str, opts: &SyncOptions) -> Result<Option<Vec<u8>>> {

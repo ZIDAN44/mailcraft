@@ -759,7 +759,8 @@ impl Session {
     /// start with it).
     pub fn apply_sync_prefs(&mut self) {
         self.jobs.retain(|j| !matches!(j, Job::SetSync { .. }));
-        self.jobs.insert(0, Job::SetSync { messages: self.prefs.keep_messages, offline: self.prefs.keep_offline });
+        let p = &self.prefs;
+        self.jobs.insert(0, Job::SetSync { messages: p.keep_messages, offline: p.keep_offline, offline_mb: p.keep_offline_mb });
     }
 
     /// Work offline, or connect again: every account's connection closes (changes, sent mail and

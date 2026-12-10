@@ -447,20 +447,25 @@ impl Worker {
         let (store, opts, id, seen) = (self.store.clone(), SyncOptions { window, ..self.opts }, self.id(), self.removals);
         // Nothing of it written once its account is removed, the sync on its way (found in review:
         // its folder came back with the Inbox in it, over IMAP, JMAP, Graph, Exchange and POP).
+        // What's saved shown as the sync goes: the folder's new list, then every hundred messages
+        // downloaded ahead (a first sync of every message kept showed nothing till the end).
+        let sink = self.sink.clone();
+        let changed = Event::FolderChanged { account: id.clone(), folder: path.to_string() };
+        let mut shown = || sink.emit(changed.clone());
         let result = match self.conn.as_mut() {
             Some(Conn::Imap(_)) => self.sync_imap_folder(path, &store, &opts, seen),
             Some(Conn::Jmap(c)) => {
-                let r = jmap::sync_folder_as(c, &mut self.jstate, &store, &id, path, &opts, seen);
+                let r = jmap::sync_folder_as(c, &mut self.jstate, &store, &id, path, &opts, seen, &mut shown);
                 self.save_jstate();
                 r
             }
             Some(Conn::Graph(c)) => {
-                let r = crate::graph::sync_folder_as(c, &mut self.jstate, &store, &id, path, &opts, seen);
+                let r = crate::graph::sync_folder_as(c, &mut self.jstate, &store, &id, path, &opts, seen, &mut shown);
                 self.save_jstate();
                 r
             }
             Some(Conn::Ews(c)) => {
-                let r = crate::ews::sync_folder_as(c, &mut self.jstate, &store, &id, path, &opts, seen);
+                let r = crate::ews::sync_folder_as(c, &mut self.jstate, &store, &id, path, &opts, seen, &mut shown);
                 self.save_jstate();
                 r
             }
@@ -488,6 +493,11 @@ impl Worker {
                 // the same as before or not (the window counted mail read here that another
                 // device has marked unread again since).
                 let touched = r.touched() || first;
+                // More to download ahead than one sync takes: the folder again, after what's
+                // waiting (a message opened meanwhile isn't held up by the next thousand).
+                if r.more_ahead {
+                    push_job(&mut self.queue, Job::SyncFolder { account: id.clone(), folder: path.to_string() });
+                }
                 if touched {
                     self.sink.emit(Event::FolderChanged { account: id, folder: path.to_string() });
                 }
@@ -523,7 +533,11 @@ impl Worker {
             self.sink.emit(Event::FolderChanged { account: id.clone(), folder: path.to_string() });
         }
         match self.conn.as_mut() {
-            Some(Conn::Imap(c)) => crate::sync::finish_folder_as(c, store, &id, path, listed, opts, seen),
+            Some(Conn::Imap(c)) => {
+                let sink = self.sink.clone();
+                let changed = Event::FolderChanged { account: id.clone(), folder: path.to_string() };
+                crate::sync::finish_folder_as(c, store, &id, path, listed, opts, seen, &mut || sink.emit(changed.clone()))
+            }
             _ => Err(NetError::Closed("not connected".into())),
         }
     }

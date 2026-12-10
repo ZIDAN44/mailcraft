@@ -186,8 +186,12 @@ pub struct Prefs {
     /// The newest messages of each folder kept on this computer (0: all of them), as Outlook's
     /// "Mail to keep offline".
     pub keep_messages: u32,
-    /// Of those, the newest downloaded in full ahead of reading (the rest when opened).
+    /// Of those, the newest downloaded in full ahead of reading (the rest when opened);
+    /// [`OFFLINE_ALL`](mailcraft_model::OFFLINE_ALL): every one, mail with files too, a thousand
+    /// at a time till all are here.
     pub keep_offline: u32,
+    /// The largest message downloaded ahead, in MB (0: any size); larger ones come when opened.
+    pub keep_offline_mb: u32,
     /// With `ReadInPane::Shown`: after it's been shown this many seconds (0: at once).
     pub read_after_secs: u32,
     /// Show the first line of text under each message.
@@ -560,6 +564,7 @@ impl Default for Prefs {
             address_book: "all".into(),
             keep_messages: 1000,
             keep_offline: 40,
+            keep_offline_mb: mailcraft_model::OFFLINE_MB,
             read_after_secs: 0,
             show_preview: true,
             compact: false,

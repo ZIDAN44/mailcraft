@@ -291,16 +291,39 @@ pub(super) fn kept(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>)
                 }
             });
             setting_by(s, "account.keepMail", ui, t, false, tl!("Messages downloaded in full to read offline"), None, |ui| {
-                let values = [40u32, 200, 1000];
+                let all = mailcraft_engine::model::OFFLINE_ALL;
+                let values = [40u32, 200, 1000, all];
                 let now = values.iter().position(|v| *v == s.prefs.keep_offline).unwrap_or(0);
-                let shown: Vec<String> = values.iter().map(|v| crate::i18n::number(u64::from(*v))).collect();
-                let labels: Vec<&str> = shown.iter().map(String::as_str).collect();
+                let shown: Vec<String> = values[..3].iter().map(|v| crate::i18n::number(u64::from(*v))).collect();
+                let labels = [shown[0].as_str(), shown[1].as_str(), shown[2].as_str(), tl!("All")];
                 if let Some(i) = widgets::segmented(ui, t, "offline", &labels, now)
-                    && let Some(n) = values.get(i)
+                    && let Some(&n) = values.get(i)
                 {
+                    let n = if n == all { json!("all") } else { json!(n) };
                     acts.push(Action::Run("account.keepMail", json!({"offline": n})));
                 }
             });
+            // Megabytes as the size of a file is written everywhere else (`human_size`).
+            setting_by(
+                s,
+                "account.keepMail",
+                ui,
+                t,
+                false,
+                tl!("Size limit for messages downloaded ahead"),
+                Some(tl!("Larger messages are downloaded when opened.")),
+                |ui| {
+                    let values = [2u32, 5, 10, 20, 0];
+                    let now = values.iter().position(|v| *v == s.prefs.keep_offline_mb).unwrap_or(3);
+                    let shown: Vec<String> = values[..4].iter().map(|v| widgets::human_size(*v as usize * 1024 * 1024)).collect();
+                    let labels = [shown[0].as_str(), shown[1].as_str(), shown[2].as_str(), shown[3].as_str(), tl!("No limit")];
+                    if let Some(i) = widgets::segmented(ui, t, "offline-mb", &labels, now)
+                        && let Some(n) = values.get(i)
+                    {
+                        acts.push(Action::Run("account.keepMail", json!({"offlineMb": n})));
+                    }
+                },
+            );
             // Issue #4: an account kept online only has none of its mail here.
             let servers: Vec<&mailcraft_engine::model::AccountConfig> =
                 s.accounts.iter().map(|a| &a.config).filter(|c| c.can_be_online_only()).collect();

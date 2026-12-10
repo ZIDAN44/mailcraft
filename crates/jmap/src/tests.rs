@@ -169,3 +169,19 @@ fn only_the_network_and_the_sign_in_keep_a_change_waiting() {
         assert!(!given_up.stops_the_queue(), "{given_up}");
     }
 }
+
+/// File › Options › Mail's offline settings as sync options: a count or every message, and the
+/// largest downloaded ahead (0 any size), never past what a source may be.
+#[test]
+fn offline_settings_become_sync_options() {
+    let d = SyncOptions::default();
+    assert_eq!((d.prefetch, d.prefetch_max_bytes), (40, 20 << 20), "20 MB to start");
+    let some = d.with_offline(200, 5);
+    assert_eq!((some.prefetch, some.prefetch_max_bytes, some.keeps_every_message()), (200, 5 << 20, false));
+    let all = d.with_offline(mailcraft_model::OFFLINE_ALL, 2);
+    assert_eq!((all.prefetch, all.prefetch_max_bytes, all.keeps_every_message()), (usize::MAX, 2 << 20, true));
+    assert_eq!(d.with_offline(0, 20).prefetch, 0, "none ahead");
+    assert_eq!(d.with_offline(40, 0).prefetch_max_bytes as usize, MAX_BLOB, "any size: a source's own cap");
+    assert_eq!(d.with_offline(40, 1000).prefetch_max_bytes as usize, MAX_BLOB);
+    assert_eq!(d.with_offline(40, u32::MAX).prefetch_max_bytes as usize, MAX_BLOB, "no overflow");
+}
