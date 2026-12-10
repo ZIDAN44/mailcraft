@@ -487,20 +487,29 @@ impl Body<'_> {
                         }
                     });
                     self.held = Some(held);
-                    let tw = table::table_width(table, measures.whole, width);
+                    // The room it keeps beside it, outside its line (a box's side margins, #445),
+                    // comes out of the room it's drawn in; a share of the room it asks for is a
+                    // share of the whole, as in a browser.
+                    let [right, left] = table.beside.map(f32::from);
+                    let inside = (width - right - left).max(1.0);
+                    let tw = match table.width {
+                        Some(mime::layout::Width::Percent(_)) => table::table_width(table, measures.whole, width).min(inside),
+                        _ => table::table_width(table, measures.whole, inside),
+                    };
                     // One in another table is scrolled sideways only when it's a table of values
                     // ([`table::sideways`]).
-                    let too_wide = table::sideways(table, measures.whole, width, !(depth == 0 && outer));
+                    let too_wide = table::sideways(table, measures.whole, inside, !(depth == 0 && outer));
                     let tw = too_wide.unwrap_or(tw);
                     // In a centred or right-aligned cell (`<td align="center">`), a table is
                     // too, as browsers do.
                     let at = table::table_place(table.align, align);
-                    let indent = match at {
-                        A::Center => (width - tw) / 2.0,
-                        A::Right => width - tw,
-                        A::Left => 0.0,
-                    }
-                    .max(0.0);
+                    let indent = left
+                        + match at {
+                            A::Center => (inside - tw) / 2.0,
+                            A::Right => inside - tw,
+                            A::Left => 0.0,
+                        }
+                        .max(0.0);
                     let tbg = theme::box_color(table.background, page, &st.tokens);
                     let page = tbg.unwrap_or(page);
                     let behind = table.background_image.as_deref().and_then(|src| self.background(st, ui.ctx(), src));

@@ -354,15 +354,20 @@ impl Measure<'_> {
         for b in blocks {
             let f = match b {
                 Block::Text(lines) => self.text(lines)?,
-                Block::Table(t) => match t.width {
-                    Some(Width::Px(px)) => Fit { min: px as f32, max: px as f32 },
-                    Some(Width::Percent(_)) => return None,
-                    None if depth < MAX_NESTED => self.inside(t, depth + 1).whole?,
-                    None => {
-                        self.cut = true;
-                        return None;
-                    }
-                },
+                Block::Table(t) => {
+                    let own = match t.width {
+                        Some(Width::Px(px)) => Fit { min: px as f32, max: px as f32 },
+                        Some(Width::Percent(_)) => return None,
+                        None if depth < MAX_NESTED => self.inside(t, depth + 1).whole?,
+                        None => {
+                            self.cut = true;
+                            return None;
+                        }
+                    };
+                    // With the room it keeps beside it (#445).
+                    let beside = f32::from(t.beside[0]) + f32::from(t.beside[1]);
+                    Fit { min: own.min + beside, max: own.max + beside }
+                }
             };
             fit.min = fit.min.max(f.min);
             fit.max = fit.max.max(f.max);

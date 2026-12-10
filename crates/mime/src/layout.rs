@@ -131,6 +131,16 @@ pub struct Table {
     /// The line around it (`border`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub border: Option<Line>,
+    /// Room kept beside it, outside its line, `[right, left]` in pixels (a box's `margin-right`
+    /// and `margin-left`): what's next to it stands that far off, as in a browser (#445). Kept on
+    /// the table rather than in another table around it, which made a box two tables deep, and
+    /// a box set a share of its room wide took that share of what the room left.
+    #[serde(default, skip_serializing_if = "no_room_beside")]
+    pub beside: [u16; 2],
+}
+
+fn no_room_beside(beside: &[u16; 2]) -> bool {
+    *beside == [0, 0]
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

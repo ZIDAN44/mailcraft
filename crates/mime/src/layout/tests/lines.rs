@@ -71,8 +71,11 @@ fn a_boxs_side_margins_stay_outside_its_line() {
         .find(|t| t.rows.iter().flatten().any(|c| c.borders.iter().any(Option::is_some)))
         .unwrap_or_else(|| panic!("the box with its line: {b:?}"));
     assert_eq!(boxed.rows[0][0].padding, Some([0, 20, 0, 0]), "its own room, inside the line");
-    let around = beside(&b).unwrap_or_else(|| panic!("a cell around the box: {b:?}"));
-    assert_eq!(around, [20, 0], "the room beside it, outside the line");
+    assert_eq!(beside(&b), Some([20, 0]), "the room beside it, outside the line");
+    // Kept on the box itself, straight in the outer table's cell: no table around it, which
+    // put a box two tables deep and its text past the depth the reading pane draws.
+    let Some(Block::Table(outer)) = b.first() else { panic!("{b:?}") };
+    assert!(matches!(outer.rows[0][0].blocks.first(), Some(Block::Table(t)) if t.beside == [20, 0]), "{b:?}");
 
     // `margin`'s lengths, those of a side over them; `auto` and a negative length keep none.
     for (style, want) in [
@@ -87,11 +90,7 @@ fn a_boxs_side_margins_stay_outside_its_line() {
     }
 }
 
-/// The room a cell keeps around a box with lines, `[right, left]`.
+/// The room a box with lines keeps beside it, `[right, left]`.
 fn beside(b: &[Block]) -> Option<[u16; 2]> {
-    let lined = |t: &Table| t.rows.iter().flatten().any(|c| c.borders.iter().any(Option::is_some));
-    tables(b).into_iter().find_map(|t| match t.rows.first()?.first()? {
-        c if matches!(c.blocks.first(), Some(Block::Table(x)) if lined(x)) => c.padding.map(|p| [p[1], p[3]]),
-        _ => None,
-    })
+    tables(b).into_iter().find(|t| t.rows.iter().flatten().any(|c| c.borders.iter().any(Option::is_some))).map(|t| t.beside)
 }

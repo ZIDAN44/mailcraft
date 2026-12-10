@@ -4,6 +4,7 @@
 
 use super::*;
 
+mod box_margins;
 mod conversation_folded;
 
 /// The sample's Inbox, a frame drawn, `cmds` run first.

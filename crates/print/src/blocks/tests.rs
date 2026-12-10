@@ -85,6 +85,26 @@ fn columns_share_the_room_by_what_they_hold() {
     assert!((w.iter().sum::<f32>() - 400.0).abs() < 1.0 && w[0] > w[1], "{w:?}");
 }
 
+/// A box's side margins (#445): the room it keeps beside it, outside its line, moves it and
+/// comes out of its room; a share it asks for is of the whole room, as in a browser.
+#[test]
+fn a_box_keeps_its_room_beside_it() {
+    let boxed = |width: Option<Width>, beside: [f32; 2]| {
+        let t = Table { rows: vec![vec![cell("Note")]], width, background: Some([7, 7, 7]), beside, ..Default::default() };
+        let (ops, _) = laid(&[Block::Table(t)], 400.0);
+        let f = fills(&ops);
+        let first = f.iter().find(|x| x.4 == [7, 7, 7]).copied().unwrap_or_else(|| panic!("{ops:?}"));
+        (first.0, first.2)
+    };
+    // 30 to its left, 50 to its right: drawn from 30, 320 wide.
+    assert_eq!(boxed(None, [50.0, 30.0]), (30.0, 320.0));
+    // Half the room: 200, past its 30 to the left; at most what the room less the margins leaves.
+    assert_eq!(boxed(Some(Width::Percent(50.0)), [50.0, 30.0]), (30.0, 200.0));
+    assert_eq!(boxed(Some(Width::Percent(100.0)), [50.0, 30.0]), (30.0, 320.0));
+    // None: as before.
+    assert_eq!(boxed(None, [0.0, 0.0]), (0.0, 400.0));
+}
+
 #[test]
 fn cells_sit_side_by_side_with_their_backgrounds() {
     let mut left = cell("Left");

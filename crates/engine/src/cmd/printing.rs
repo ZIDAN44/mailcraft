@@ -301,6 +301,7 @@ impl Printing<'_> {
             padding: t.padding.map_or(0.0, pt),
             radius: t.radius.map_or(0.0, pt),
             border: t.border.map(line),
+            beside: t.beside.map(pt),
         }
     }
 

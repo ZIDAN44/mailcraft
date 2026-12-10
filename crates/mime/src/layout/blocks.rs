@@ -348,6 +348,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     fit: n.width().is_none(),
                     radius: n.radius(),
                     border: n.table_line(),
+                    beside: [0, 0],
                 }));
             }
             // A box with others placed over it: its content, and theirs on top.
@@ -599,7 +600,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     ..Default::default()
                 };
                 let fit = n.width().is_none() && n.style("display").is_some_and(|d| d == "inline-block");
-                out.push(with_margins(Table { rows: vec![vec![cell]], width: n.width(), align: n.table_align(), fit, ..Default::default() }, beside));
+                out.push(Block::Table(Table { rows: vec![vec![cell]], width: n.width(), align: n.table_align(), fit, beside, ..Default::default() }));
             }
             // A wrapper around tables (`<div>`, `<center>`): its parts in turn.
             Kid::El(n) if depth < MAX_DEPTH && n.has_table(0) => {
@@ -634,22 +635,6 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
     }
     flush(&mut pending, &mut out, ctx);
     out
-}
-
-/// A box with room beside it (`[right, left]`, [`Node::side_margins`]): in a cell that keeps that
-/// room, outside its line. A signature's column with `border-right; margin-right: 20px` had the
-/// logo beside it against its line.
-fn with_margins(table: Table, [right, left]: [u16; 2]) -> Block {
-    if right == 0 && left == 0 {
-        return Block::Table(table);
-    }
-    let width = match table.width {
-        Some(Width::Px(w)) => Some(Width::Px(w.saturating_add(u32::from(right)).saturating_add(u32::from(left)))),
-        _ => None,
-    };
-    let (align, fit) = (table.align, table.fit);
-    let cell = Cell { blocks: vec![Block::Table(table)], span: 1, padding: Some([0, right, 0, left]), ..Default::default() };
-    Block::Table(Table { rows: vec![vec![cell]], width, align, fit, ..Default::default() })
 }
 
 /// A divider: a line along the top of a box that holds nothing.
