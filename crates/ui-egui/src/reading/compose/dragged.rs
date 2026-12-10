@@ -83,14 +83,78 @@ pub(crate) fn last_place(ctx: &egui::Context, now: Option<Pos2>) -> Option<Pos2>
     }
 }
 
+/// Where the words a drag over a message in a window of its own says are kept ([`note_label`]).
+fn label_id() -> egui::Id {
+    egui::Id::unique("messages-dragged-label")
+}
+
+/// What the drag from the list says over a message being written ("Attach 2 messages"), kept for
+/// the window of its own it may go over ([`label_in_window`]).
+pub(crate) fn note_label(ctx: &egui::Context, words: String) {
+    ctx.data_mut(|d| d.insert_temp(label_id(), words));
+}
+
+/// Whether the drag's label is drawn by the main window: the pointer is in it. Out of it, egui
+/// keeps the label at the window's edge (issue #438: on two screens it stopped at the edge of the
+/// first while the pointer went on to a message on the other); there the window under the
+/// pointer, a message being written, draws it ([`label_in_window`]).
+pub(crate) fn label_in_main(ctx: &egui::Context) -> bool {
+    let window = ctx.content_rect();
+    ctx.input(|i| i.pointer.latest_pos()).is_none_or(|p| window.contains(p))
+}
+
+/// A window's place on the screen in pixels (`inner`: its inside, else the whole of it): egui
+/// gives each in points of that window's own scale, which differ between screens scaled
+/// differently (issue #438: the label stood away from the pointer in a window on the other one).
+fn in_pixels(ctx: &egui::Context, v: ViewportId, inner: bool) -> Option<egui::Rect> {
+    ctx.input_for(v, |i| {
+        let r = if inner { i.viewport().inner_rect } else { i.viewport().outer_rect.or(i.viewport().inner_rect) }?;
+        let ppp = i.pixels_per_point;
+        Some(egui::Rect::from_min_max((r.min.to_vec2() * ppp).to_pos2(), (r.max.to_vec2() * ppp).to_pos2()))
+    })
+}
+
+/// A place on the screen ([`pointer_on_screen`], in the main window's points) in pixels.
+fn pixels_of(ctx: &egui::Context, at: Pos2) -> Pos2 {
+    (at.to_vec2() * ctx.input_for(ViewportId::ROOT, |i| i.pixels_per_point)).to_pos2()
+}
+
+/// Where in a message's window of its own the drag's label goes, in its points (`ppp` pixels
+/// each), for the drag at `at` on the screen: the pointer's place in it (`mine`, its inside),
+/// unless it's out of it or the main window (`main`) is over it there ([`window_under`]). All
+/// three on the screen, in pixels.
+pub(crate) fn label_place(at: Pos2, main: Option<egui::Rect>, mine: egui::Rect, ppp: f32) -> Option<Pos2> {
+    (ppp > 0.0 && mine.contains(at) && !main.is_some_and(|r| r.contains(at))).then(|| ((at - mine.min) / ppp).to_pos2())
+}
+
+/// The drag's label by the pointer in this window, a message's of its own, while the drag from
+/// the list is over it (issue #438).
+pub(crate) fn label_in_window(ctx: &egui::Context) {
+    let here = ctx.viewport_id();
+    if !dragging(ctx) || here == ViewportId::ROOT {
+        return;
+    }
+    let Some(at) = last_place(ctx, None) else { return };
+    let at = pixels_of(ctx, at);
+    let main = in_pixels(ctx, ViewportId::ROOT, false);
+    let Some(mine) = in_pixels(ctx, here, true) else { return };
+    let Some(place) = label_place(at, main, mine, ctx.pixels_per_point()) else { return };
+    let Some(words) = ctx.data(|d| d.get_temp::<String>(label_id())) else { return };
+    let id = egui::Id::unique("messages-dragged-label-here");
+    egui::Tooltip::always_open(ctx.clone(), egui::LayerId::background(), id, egui::PopupAnchor::Position(place)).show(|ui| {
+        ui.label(words);
+    });
+}
+
 /// Of the messages being written in windows of their own (each its id and its window's), the
 /// one whose window is under `at` on the screen. Where the main window is, it's the main
 /// window's: a drag from its list brought it to the front, over any message window it overlaps
-/// (one let go over a folder there went into a message behind it).
+/// (one let go over a folder there went into a message behind it). Compared in pixels, as the
+/// windows may be on screens scaled differently.
 pub(crate) fn window_under(ctx: &egui::Context, windows: &[(u64, ViewportId)], at: Pos2) -> Option<(u64, ViewportId)> {
-    let rect_of = |v: ViewportId| ctx.input_for(v, |i| i.viewport().outer_rect.or(i.viewport().inner_rect));
-    if rect_of(ViewportId::ROOT).is_some_and(|r| r.contains(at)) {
+    let at = pixels_of(ctx, at);
+    if in_pixels(ctx, ViewportId::ROOT, false).is_some_and(|r| r.contains(at)) {
         return None;
     }
-    windows.iter().copied().find(|(_, v)| rect_of(*v).is_some_and(|r| r.contains(at)))
+    windows.iter().copied().find(|(_, v)| in_pixels(ctx, *v, false).is_some_and(|r| r.contains(at)))
 }

@@ -130,6 +130,7 @@ impl MailApp {
             .frame(egui::Frame::new().fill(t.surface))
             .show(ui, |ui| reading::compose_window(session, st, ui, &mut mine_acts))
             .inner;
+        reading::dragged::label_in_window(ui.ctx());
         let mut closing = requested || escaped;
         // Something written: ask first, as Outlook does.
         if closing && session.compose_written() {
