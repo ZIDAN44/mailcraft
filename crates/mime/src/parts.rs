@@ -140,3 +140,22 @@ pub(crate) fn header_raw<'m>(m: MessageRef<'m>, name: &str) -> Option<&'m str> {
 pub(crate) fn header_top<'m>(m: MessageRef<'m>, name: &str) -> Option<&'m str> {
     m.headers().all(name).next().and_then(|h| std::str::from_utf8(h.raw_value()).ok())
 }
+
+/// The value of the first `name` header field above the topmost `Received`, when it is UTF-8:
+/// one the receiving server wrote after taking the message. Everything under that `Received`
+/// came with the message, so a sender could have written it; nothing above it. A message with no
+/// `Received` at all gives `None`: no server took it (a file opened, one put in a folder), so
+/// nothing says a server wrote the field.
+pub(crate) fn header_above_received<'m>(m: MessageRef<'m>, name: &str) -> Option<&'m str> {
+    let mut found = None;
+    for h in m.headers().iter() {
+        let n = h.raw_name().trim();
+        if n.eq_ignore_ascii_case("Received") {
+            return found.and_then(|v| std::str::from_utf8(v).ok());
+        }
+        if found.is_none() && n.eq_ignore_ascii_case(name) {
+            found = Some(h.raw_value());
+        }
+    }
+    None
+}

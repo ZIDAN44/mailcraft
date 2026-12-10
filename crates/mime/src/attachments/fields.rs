@@ -58,9 +58,18 @@ fn named_zone(value: &str) -> Option<i64> {
     Some(hours)
 }
 
-/// What the top `Authentication-Results` says of the one address in the From line.
+/// What the receiving server's `Authentication-Results` says of the one address in the From
+/// line. Above the topmost `Received` only the receiving server writes, so its results there
+/// come first, then its `ARC-Authentication-Results` there (a server that writes only those,
+/// as Zoho Mail does); only then the top `Authentication-Results` wherever it is (Gmail writes
+/// its own under a `Received` of its own). One under the `Received` can be the sender's: read
+/// before the server's ARC results, a forged `dmarc=pass` confirmed mail Zoho had found failing.
 pub(crate) fn checked_sender(m: &Message<'_>) -> crate::SenderCheck {
-    let Some(header) = crate::attachments::header_top(m.root(), "Authentication-Results") else { return crate::SenderCheck::Unknown };
+    use crate::attachments::{header_above_received, header_top};
+    let header = header_above_received(m.root(), "Authentication-Results")
+        .or_else(|| header_above_received(m.root(), "ARC-Authentication-Results"))
+        .or_else(|| header_top(m.root(), "Authentication-Results"));
+    let Some(header) = header else { return crate::SenderCheck::Unknown };
     let Some(from) = from(m).filter(|f| f.iter().count() == 1 && !f.has_groups() && !several_from(m)) else {
         return crate::SenderCheck::Unknown;
     };
