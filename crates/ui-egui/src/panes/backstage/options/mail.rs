@@ -269,6 +269,25 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     });
 }
 
+/// The size limits offered for messages downloaded ahead, in MB, No limit (0) last; with `now`
+/// among them when it's another (set from the CLI or by an organisation), so the drop-down says
+/// it (the nearest choice was shown as chosen).
+fn size_limits(now: u32) -> Vec<u32> {
+    let mut v = vec![2, 5, 10, 20];
+    if now != 0 && !v.contains(&now) {
+        v.push(now);
+        v.sort_unstable();
+    }
+    v.push(0);
+    v
+}
+
+/// A size limit as it's written: whole megabytes ("20 MB", as the changelog and docs say; "20.0
+/// MB", as `human_size` writes a file's size, it was), or No limit.
+fn size_limit(mb: u32) -> String {
+    if mb == 0 { tl!("No limit").to_string() } else { format!("{} MB", crate::i18n::number(u64::from(mb))) }
+}
+
 /// How much mail is kept on this computer, as Outlook's "Mail to keep offline".
 pub(super) fn kept(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     card(
@@ -303,27 +322,30 @@ pub(super) fn kept(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>)
                     acts.push(Action::Run("account.keepMail", json!({"offline": n})));
                 }
             });
-            // Megabytes as the size of a file is written everywhere else (`human_size`).
-            setting_by(
-                s,
-                "account.keepMail",
-                ui,
-                t,
-                false,
-                tl!("Size limit for messages downloaded ahead"),
-                Some(tl!("Larger messages are downloaded when opened.")),
-                |ui| {
-                    let values = [2u32, 5, 10, 20, 0];
-                    let now = values.iter().position(|v| *v == s.prefs.keep_offline_mb).unwrap_or(3);
-                    let shown: Vec<String> = values[..4].iter().map(|v| widgets::human_size(*v as usize * 1024 * 1024)).collect();
-                    let labels = [shown[0].as_str(), shown[1].as_str(), shown[2].as_str(), shown[3].as_str(), tl!("No limit")];
-                    if let Some(i) = widgets::segmented(ui, t, "offline-mb", &labels, now)
-                        && let Some(n) = values.get(i)
-                    {
-                        acts.push(Action::Run("account.keepMail", json!({"offlineMb": n})));
-                    }
-                },
-            );
+            // Five choices and more: a drop-down (segments are for two to four).
+            let about = tl!("Larger messages are downloaded when opened.");
+            setting_by(s, "account.keepMail", ui, t, false, tl!("Size limit for messages downloaded ahead"), Some(about), |ui| {
+                let now = s.prefs.keep_offline_mb;
+                let choices = size_limits(now);
+                let r = egui::ComboBox::from_id_salt("offline-mb")
+                    .width(120.0)
+                    .selected_text(size_limit(now))
+                    .show_choices(ui, |ui| {
+                        for &mb in &choices {
+                            if ui.selectable_label(now == mb, size_limit(mb)).clicked() && now != mb {
+                                acts.push(Action::Run("account.keepMail", json!({"offlineMb": mb})));
+                            }
+                        }
+                    })
+                    .response
+                    // The setting's name is beside it in the row, which doesn't hand it on.
+                    .accessible_name(tl!("Size limit for messages downloaded ahead"));
+                let mut at = now;
+                crate::drop_down::keys(ui, &r, &mut at, &choices);
+                if at != now {
+                    acts.push(Action::Run("account.keepMail", json!({"offlineMb": at})));
+                }
+            });
             // Issue #4: an account kept online only has none of its mail here.
             let servers: Vec<&mailcraft_engine::model::AccountConfig> =
                 s.accounts.iter().map(|a| &a.config).filter(|c| c.can_be_online_only()).collect();

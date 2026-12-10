@@ -169,3 +169,19 @@ fn a_switch_is_mirrored_right_to_left() {
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// Issue #448: the size limit for messages downloaded ahead is one drop-down (five segments, past
+/// the four segments are for), in whole megabytes as the changelog says them ("20.0 MB", it
+/// was), and a limit set elsewhere (64 MB from the CLI or an organisation) is said as it is,
+/// where 20 MB was shown chosen.
+#[test]
+fn the_size_limit_says_whole_megabytes_and_its_own_value() {
+    let (mut a, ctx) = options("options-offline-mb", crate::backstage::Section::Mail);
+    let texts = drawn_strings(&ctx, &mut a, TALL);
+    assert!(texts.iter().any(|t| t == "20 MB") && !texts.iter().any(|t| t.contains("20.0")), "{texts:?}");
+    assert!(!named(&ctx, &mut a, TALL).iter().any(|n| n.role == Role::RadioButton && n.label.as_deref() == Some("No limit")), "not segments");
+    a.session.prefs.keep_offline_mb = 64;
+    let _ = drawn_text(&ctx, &mut a, TALL);
+    let texts = drawn_strings(&ctx, &mut a, TALL);
+    assert!(texts.iter().any(|t| t == "64 MB") && !texts.iter().any(|t| t == "20 MB"), "{texts:?}");
+}
