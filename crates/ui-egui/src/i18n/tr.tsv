@@ -1775,6 +1775,11 @@ count	occurrences	kez
 	Downloading: {n} of {total} ({done} of {all})	İndiriliyor: {n} / {total} ({done} / {all})
 	Downloading: {n} of {total}	İndiriliyor: {n} / {total}
 	Updating {folder} ({n} of {total})	{folder} güncelleniyor ({n} / {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	{folder} güncelleniyor: {listed} / {total} listelendi, {done} / {all} indirildi
+	Updating {folder}: {listed} of {total} listed	{folder} güncelleniyor: {listed} / {total} listelendi
+	Updating {folder}: {done} of {all} downloaded	{folder} güncelleniyor: {done} / {all} indirildi
+	Waiting: {folders}	Bekleyenler: {folders}
+	Waiting: {folders} and {n} more	Bekleyenler: {folders} ve {n} klasör daha
 	Checking for new mail…	Yeni posta denetleniyor…
 	{account}: sending	{account}: gönderme
 	{account}: receiving	{account}: alma
@@ -2236,6 +2241,9 @@ count	occurrences	kez
 	{n} seconds after it's shown	Gösterildikten {n} saniye sonra
 	Messages kept from each folder	Her klasörden saklanan iletiler
 	Messages downloaded in full to read offline	Çevrimdışı okumak için tamamen indirilen iletiler
+	Size limit for messages downloaded ahead	Önceden indirilen iletiler için boyut sınırı
+	Larger messages are downloaded when opened.	Daha büyük iletiler açıldığında indirilir.
+	No limit	Sınır yok
 	Keep messages light in the dark theme	Koyu temada iletileri açık tut
 	Top bar in the panes' colours	Bölmelerin renklerinde üst çubuk
 	Use a certificate on this computer	Bu bilgisayardaki bir sertifikayı kullan

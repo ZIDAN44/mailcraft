@@ -1788,6 +1788,11 @@ count	occurrences	повторений
 	Downloading: {n} of {total} ({done} of {all})	Загрузка: {n} из {total} ({done} из {all})
 	Downloading: {n} of {total}	Загрузка: {n} из {total}
 	Updating {folder} ({n} of {total})	Обновление «{folder}» ({n} из {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	Обновление «{folder}»: в списке {listed} из {total}, загружено {done} из {all}
+	Updating {folder}: {listed} of {total} listed	Обновление «{folder}»: в списке {listed} из {total}
+	Updating {folder}: {done} of {all} downloaded	Обновление «{folder}»: загружено {done} из {all}
+	Waiting: {folders}	В очереди: {folders}
+	Waiting: {folders} and {n} more	В очереди: {folders} и ещё {n}
 	Checking for new mail…	Проверка новой почты…
 	{account}: sending	{account}: отправка
 	{account}: receiving	{account}: получение
@@ -2249,6 +2254,9 @@ count	occurrences	повторений
 	{n} seconds after it's shown	Через {n} с после показа
 	Messages kept from each folder	Сообщений хранить из каждой папки
 	Messages downloaded in full to read offline	Сообщений загружать полностью для чтения офлайн
+	Size limit for messages downloaded ahead	Ограничение размера для заранее загружаемых сообщений
+	Larger messages are downloaded when opened.	Более крупные сообщения загружаются при открытии.
+	No limit	Без ограничения
 	Keep messages light in the dark theme	Оставлять сообщения светлыми в тёмной теме
 	Top bar in the panes' colours	Верхняя панель в цветах областей
 	Use a certificate on this computer	Использовать сертификат на этом компьютере

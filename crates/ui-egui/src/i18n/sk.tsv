@@ -1789,6 +1789,11 @@ count	occurrences	opakovaní
 	Downloading: {n} of {total} ({done} of {all})	Sťahuje sa: {n} z {total} ({done} z {all})
 	Downloading: {n} of {total}	Sťahuje sa: {n} z {total}
 	Updating {folder} ({n} of {total})	Aktualizuje sa {folder} ({n} z {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	Aktualizuje sa {folder}: v zozname {listed} z {total}, stiahnuté {done} z {all}
+	Updating {folder}: {listed} of {total} listed	Aktualizuje sa {folder}: v zozname {listed} z {total}
+	Updating {folder}: {done} of {all} downloaded	Aktualizuje sa {folder}: stiahnuté {done} z {all}
+	Waiting: {folders}	Čaká: {folders}
+	Waiting: {folders} and {n} more	Čaká: {folders} a ďalšie ({n})
 	Checking for new mail…	Kontroluje sa nová pošta…
 	{account}: sending	{account}: odosielanie
 	{account}: receiving	{account}: prijímanie
@@ -2250,6 +2255,9 @@ count	occurrences	opakovaní
 	{n} seconds after it's shown	{n} s po zobrazení
 	Messages kept from each folder	Uchované správy z každého priečinka
 	Messages downloaded in full to read offline	Správy stiahnuté celé na čítanie offline
+	Size limit for messages downloaded ahead	Limit veľkosti správ sťahovaných vopred
+	Larger messages are downloaded when opened.	Väčšie správy sa stiahnu pri otvorení.
+	No limit	Bez limitu
 	Keep messages light in the dark theme	Ponechať správy svetlé v tmavom motíve
 	Top bar in the panes' colours	Horný pruh vo farbách tabiel
 	Use a certificate on this computer	Použiť certifikát v tomto počítači

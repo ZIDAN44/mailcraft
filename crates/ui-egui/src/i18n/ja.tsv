@@ -1771,6 +1771,11 @@ count	occurrences	回
 	Downloading: {n} of {total} ({done} of {all})	ダウンロード中: {n}/{total} ({done}/{all})
 	Downloading: {n} of {total}	ダウンロード中: {n}/{total}
 	Updating {folder} ({n} of {total})	{folder} を更新しています ({n}/{total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	{folder} を更新しています: 一覧 {listed}/{total}、ダウンロード {done}/{all}
+	Updating {folder}: {listed} of {total} listed	{folder} を更新しています: 一覧 {listed}/{total}
+	Updating {folder}: {done} of {all} downloaded	{folder} を更新しています: ダウンロード {done}/{all}
+	Waiting: {folders}	待機中: {folders}
+	Waiting: {folders} and {n} more	待機中: {folders} ほか {n} 個
 	Checking for new mail…	新着メールを確認しています…
 	{account}: sending	{account}: 送信
 	{account}: receiving	{account}: 受信
@@ -2232,6 +2237,9 @@ count	occurrences	回
 	{n} seconds after it's shown	表示から {n} 秒後
 	Messages kept from each folder	フォルダーごとに保持するメッセージ
 	Messages downloaded in full to read offline	オフラインで読むために全体をダウンロードするメッセージ
+	Size limit for messages downloaded ahead	事前にダウンロードするメッセージのサイズ上限
+	Larger messages are downloaded when opened.	これより大きいメッセージは開いたときにダウンロードされます。
+	No limit	上限なし
 	Keep messages light in the dark theme	ダーク テーマでもメッセージを明るく表示
 	Top bar in the panes' colours	上部バーをウィンドウの各部と同じ色に
 	Use a certificate on this computer	このコンピューターの証明書を使う

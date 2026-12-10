@@ -1776,6 +1776,11 @@ count	occurrences	előfordulás
 	Downloading: {n} of {total} ({done} of {all})	Letöltés: {n} / {total} ({done} / {all})
 	Downloading: {n} of {total}	Letöltés: {n} / {total}
 	Updating {folder} ({n} of {total})	A(z) {folder} mappa frissítése ({n} / {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	A(z) {folder} mappa frissítése: {listed} / {total} listázva, {done} / {all} letöltve
+	Updating {folder}: {listed} of {total} listed	A(z) {folder} mappa frissítése: {listed} / {total} listázva
+	Updating {folder}: {done} of {all} downloaded	A(z) {folder} mappa frissítése: {done} / {all} letöltve
+	Waiting: {folders}	Várakozik: {folders}
+	Waiting: {folders} and {n} more	Várakozik: {folders} és még {n}
 	Checking for new mail…	Új levelek keresése…
 	{account}: sending	{account}: küldés
 	{account}: receiving	{account}: fogadás
@@ -2236,6 +2241,9 @@ count	occurrences	előfordulás
 	{n} seconds after it's shown	{n} másodperccel a megjelenése után
 	Messages kept from each folder	Mappánként megőrzött üzenetek
 	Messages downloaded in full to read offline	Offline olvasáshoz teljesen letöltött üzenetek
+	Size limit for messages downloaded ahead	Előre letöltött üzenetek méretkorlátja
+	Larger messages are downloaded when opened.	A nagyobb üzenetek megnyitáskor töltődnek le.
+	No limit	Nincs korlát
 	Keep messages light in the dark theme	Az üzenetek világosak maradnak a sötét témában
 	Top bar in the panes' colours	Felső sáv a panelek színeivel
 	Use a certificate on this computer	A számítógépen lévő tanúsítvány használata

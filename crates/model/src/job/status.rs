@@ -12,6 +12,12 @@ pub enum SyncStatus {
     Connecting,
     Syncing {
         folder: String,
+        /// How far a long sync of the folder has come, once it's known.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        progress: Option<SyncProgress>,
+        /// The folders to be synced after it, in turn.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        waiting: Vec<String>,
     },
     /// Connected and up to date as of `at` (Unix seconds).
     Online {
@@ -37,6 +43,33 @@ impl SyncStatus {
     /// A failure of no kind that needs you: said in its words, and tried again.
     pub fn error(error: impl Into<String>) -> SyncStatus {
         SyncStatus::Error { error: error.into(), kind: FailureKind::Other }
+    }
+}
+
+/// How far a folder's sync has come: its list here against the server's, and the messages
+/// downloaded to read offline against those meant to be.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncProgress {
+    /// Messages in the folder's list here.
+    pub listed: u32,
+    /// Messages in the folder on the server.
+    pub total: u32,
+    /// Of those listed, the ones downloaded in full.
+    pub downloaded: u32,
+    /// How many are meant to be downloaded: as many as the offline setting keeps, of those listed.
+    pub ahead: u32,
+}
+
+impl SyncProgress {
+    /// The list isn't all here yet.
+    pub fn listing(&self) -> bool {
+        self.listed < self.total
+    }
+
+    /// Messages still to be downloaded ahead.
+    pub fn downloading(&self) -> bool {
+        self.downloaded < self.ahead
     }
 }
 

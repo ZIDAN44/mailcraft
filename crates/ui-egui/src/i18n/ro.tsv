@@ -1773,6 +1773,11 @@ count	occurrences	apariții
 	Downloading: {n} of {total} ({done} of {all})	Se descarcă: {n} din {total} ({done} din {all})
 	Downloading: {n} of {total}	Se descarcă: {n} din {total}
 	Updating {folder} ({n} of {total})	Se actualizează {folder} ({n} din {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	Se actualizează {folder}: {listed} din {total} listate, {done} din {all} descărcate
+	Updating {folder}: {listed} of {total} listed	Se actualizează {folder}: {listed} din {total} listate
+	Updating {folder}: {done} of {all} downloaded	Se actualizează {folder}: {done} din {all} descărcate
+	Waiting: {folders}	În așteptare: {folders}
+	Waiting: {folders} and {n} more	În așteptare: {folders} și încă {n}
 	Checking for new mail…	Se verifică mailurile noi…
 	{account}: sending	{account}: se trimite
 	{account}: receiving	{account}: se primește
@@ -2234,6 +2239,9 @@ count	occurrences	apariții
 	{n} seconds after it's shown	{n} s după ce este afișat
 	Messages kept from each folder	Mesaje păstrate din fiecare folder
 	Messages downloaded in full to read offline	Mesaje descărcate integral pentru citire offline
+	Size limit for messages downloaded ahead	Limită de dimensiune pentru mesajele descărcate în avans
+	Larger messages are downloaded when opened.	Mesajele mai mari se descarcă la deschidere.
+	No limit	Fără limită
 	Keep messages light in the dark theme	Menține mesajele deschise la culoare în tema întunecată
 	Top bar in the panes' colours	Bara de sus în culorile panourilor
 	Use a certificate on this computer	Folosește un certificat de pe acest computer

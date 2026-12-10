@@ -277,7 +277,7 @@ fn a_server_search_stops_when_its_no_longer_wanted() {
     let store = store("search-stop");
     crate::fakes::fake_dav::looked_for_today(&store, "a1");
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::SetSync { messages: 10, offline: 0 });
+    pool.submit(Job::SetSync { messages: 10, offline: 0, offline_mb: mailcraft_model::OFFLINE_MB });
     let account = imap_account(port, 1);
     pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
@@ -318,7 +318,7 @@ fn a_search_comes_after_the_changes_before_it() {
     let store = store("search-after-change");
     crate::fakes::fake_dav::looked_for_today(&store, "a1");
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::SetSync { messages: 50, offline: 0 });
+    pool.submit(Job::SetSync { messages: 50, offline: 0, offline_mb: mailcraft_model::OFFLINE_MB });
     pool.submit(Job::Start { account: imap_account(port, 1), password: Some(Secret("pw".into())) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let keys: Vec<MessageKey> = store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).collect();
@@ -362,7 +362,7 @@ fn show_more_and_search(caps: &'static str) {
     let store = store(if caps.contains("QRESYNC") { "worker-more-qresync" } else { "worker-more" });
     crate::fakes::fake_dav::looked_for_today(&store, "a1");
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::SetSync { messages: 10, offline: 0 });
+    pool.submit(Job::SetSync { messages: 10, offline: 0, offline_mb: mailcraft_model::OFFLINE_MB });
     let account = imap_account(port, 1);
     pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));

@@ -1770,6 +1770,11 @@ count	occurrences	keer
 	Downloading: {n} of {total} ({done} of {all})	Downloaden: {n} van {total} ({done} van {all})
 	Downloading: {n} of {total}	Downloaden: {n} van {total}
 	Updating {folder} ({n} of {total})	{folder} bijwerken ({n} van {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	{folder} bijwerken: {listed} van {total} opgehaald in de lijst, {done} van {all} gedownload
+	Updating {folder}: {listed} of {total} listed	{folder} bijwerken: {listed} van {total} opgehaald in de lijst
+	Updating {folder}: {done} of {all} downloaded	{folder} bijwerken: {done} van {all} gedownload
+	Waiting: {folders}	Wacht: {folders}
+	Waiting: {folders} and {n} more	Wacht: {folders} en nog {n}
 	Checking for new mail…	Nieuwe e-mail ophalen…
 	{account}: sending	{account}: verzenden
 	{account}: receiving	{account}: ontvangen
@@ -2231,6 +2236,9 @@ count	occurrences	keer
 	{n} seconds after it's shown	{n} seconden nadat het wordt getoond
 	Messages kept from each folder	Berichten die per map worden bewaard
 	Messages downloaded in full to read offline	Berichten die volledig worden gedownload om offline te lezen
+	Size limit for messages downloaded ahead	Maximale grootte van vooraf gedownloade berichten
+	Larger messages are downloaded when opened.	Grotere berichten worden gedownload als je ze opent.
+	No limit	Geen limiet
 	Keep messages light in the dark theme	Berichten licht houden in het donkere thema
 	Top bar in the panes' colours	Bovenbalk in de kleuren van de deelvensters
 	Use a certificate on this computer	Een certificaat op deze computer gebruiken

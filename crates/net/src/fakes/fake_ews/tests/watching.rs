@@ -207,7 +207,7 @@ fn whats_changed_is_asked_between_looks_at_the_inbox() {
     until(&m.pool, "the calendars read", |e| matches!(e, Event::DavSynced { .. }));
     m.data.lock().unwrap().deliver(&m.projects, &mail("Asked"), false, "2026-11-28T15:20:00Z");
     let seen = until(&m.pool, "Projects read", |e| matches!(e, Event::FolderChanged { folder, .. } if folder == "Projects"));
-    let inbox_read = seen.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::Syncing { folder }, .. } if folder == "INBOX"));
+    let inbox_read = seen.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::Syncing { folder, .. }, .. } if folder == "INBOX"));
     assert!(!inbox_read, "read when asked, not with the Inbox's look: {seen:?}");
 }
 
@@ -225,7 +225,7 @@ fn a_long_full_sync_doesnt_hold_the_look_up() {
     m.data.lock().unwrap().mail_slow = Some(LOOK * 2);
     m.pool.submit(Job::SyncAll { account: "watch-long".into() });
     // The Inbox read, the rest of the folders to go: mail comes.
-    until(&m.pool, "a folder past the Inbox", |e| matches!(e, Event::Status { status: SyncStatus::Syncing { folder }, .. } if folder != "INBOX"));
+    until(&m.pool, "a folder past the Inbox", |e| matches!(e, Event::Status { status: SyncStatus::Syncing { folder, .. }, .. } if folder != "INBOX"));
     let inbox = m.data.lock().unwrap().by_name("Inbox").unwrap().id.clone();
     m.data.lock().unwrap().deliver(&inbox, &mail("During the full sync"), false, "2026-11-28T15:10:00Z");
     let done = |e: &Event| matches!(e, Event::Transfer { transfer, .. } if transfer.kind == mailcraft_model::job::TransferKind::Receiving && !transfer.state.is_open());

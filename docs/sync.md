@@ -34,7 +34,15 @@ The local cache lives on disk and is managed by the `store` crate (`crates/store
 5. **Fetch new mail.** `UID SEARCH UID <UIDNEXT>:*` finds new messages, and their headers arrive
    in chunks. A first sync takes the newest 1,000 by default.
 6. **Save** the folder atomically: MailCraft writes a temporary file, then renames it.
-7. **Download the newest 40 messages** of up to 2 MB each. Other messages download when opened.
+7. **Download the newest messages ahead:** 40 to start, or as many as **File › Options › Mail**
+   sets (All for every message kept), each up to 20 MB (2, 5, 10, 20 MB or no limit). Other
+   messages download when opened. One sync downloads at most 1,000, and stops after 200 MB;
+   when there are more, the folder is synced again at once, after any waiting job, until all
+   are here (or until a sync brings none of those it asked for). The folder's list is shown
+   before its messages download, and again every 100 messages, with the changes waiting for the
+   server put back on it each time. With All, Exchange Online's mail with files is downloaded
+   ahead too (Graph lists no sizes): one past the limit is left when it comes, and its size kept,
+   so it isn't downloaded again until the limit is raised.
 8. **Count unread mail** with `UID SEARCH UNSEEN`.
 
 Every fetch uses `PEEK`, so syncing never marks mail as read.
@@ -113,6 +121,9 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
   - It fetches headers in `$batch` requests and waits as told by `Retry-After` when the server
     answers 429 (too many requests).
   - It sends the message's MIME source with `sendMail`.
+  - With every message kept, a folder's first sync lists its newest 1000 and each next one four
+    times as many (`listed_now` in `exchange/window.rs`), one after another, so a folder of
+    tens of thousands shows in seconds. EWS does the same.
 - **EWS** (`crates/net/src/exchange/ews.rs`), Exchange Web Services, serves on-premises Exchange
   2010 SP2 and later.
   - It signs in with NTLMv2 (Windows sign-in) or Basic, and finds the server with Autodiscover.

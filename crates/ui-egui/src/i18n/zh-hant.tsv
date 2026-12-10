@@ -1783,6 +1783,11 @@ count	occurrences	次
 	Downloading: {n} of {total} ({done} of {all})	正在下載：{n}/{total}（{done}/{all}）
 	Downloading: {n} of {total}	正在下載：{n}/{total}
 	Updating {folder} ({n} of {total})	正在更新 {folder}（{n}/{total}）
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	正在更新 {folder}：已列出 {listed}/{total}，已下載 {done}/{all}
+	Updating {folder}: {listed} of {total} listed	正在更新 {folder}：已列出 {listed}/{total}
+	Updating {folder}: {done} of {all} downloaded	正在更新 {folder}：已下載 {done}/{all}
+	Waiting: {folders}	等待中：{folders}
+	Waiting: {folders} and {n} more	等待中：{folders} 等另外 {n} 個
 	Checking for new mail…	正在檢查新郵件…
 	{account}: sending	{account}：傳送
 	{account}: receiving	{account}：接收
@@ -2244,6 +2249,9 @@ count	occurrences	次
 	{n} seconds after it's shown	顯示 {n} 秒後
 	Messages kept from each folder	每個資料夾保留的郵件
 	Messages downloaded in full to read offline	完整下載以供離線閱讀的郵件
+	Size limit for messages downloaded ahead	預先下載郵件的大小上限
+	Larger messages are downloaded when opened.	更大的郵件會在開啟時下載。
+	No limit	無限制
 	Keep messages light in the dark theme	在深色主題中保持郵件為淺色
 	Top bar in the panes' colours	頂端列使用窗格的色彩
 	Use a certificate on this computer	使用此電腦上的憑證

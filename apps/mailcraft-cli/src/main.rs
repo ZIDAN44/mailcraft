@@ -228,7 +228,7 @@ fn drive(s: &mut Session, pool: &mut Pool, timeout: Duration, mut done: impl FnM
         match &e {
             Event::Status { status, .. } => match status {
                 SyncStatus::Connecting => errln!("connecting…"),
-                SyncStatus::Syncing { folder } => errln!("updating {}…", mailcraft_engine::model::utf7::decode(folder)),
+                SyncStatus::Syncing { folder, .. } => errln!("updating {}…", mailcraft_engine::model::utf7::decode(folder)),
                 SyncStatus::Online { .. } => errln!("up to date"),
                 SyncStatus::NeedsPassword { error } => errln!("sign-in failed: {error}"),
                 SyncStatus::Error { error, .. } => errln!("error: {error}"),

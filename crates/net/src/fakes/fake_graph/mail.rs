@@ -133,7 +133,11 @@ impl Data {
         let top: usize = param(query, "$top").and_then(|t| t.parse().ok()).unwrap_or(10);
         let skip: usize = param(query, "$skip").and_then(|s| s.parse().ok()).unwrap_or(0);
         let more = list.len() > skip.saturating_add(top);
-        let list: Vec<Value> = list.into_iter().skip(skip).take(top).map(|m| self.message_json(m)).collect();
+        let short = if skip == 0 { self.short_first_page } else { 0 };
+        let mut list: Vec<Value> = list.into_iter().skip(skip).take(top).map(|m| self.message_json(m)).collect();
+        for m in list.iter_mut().rev().take(short) {
+            m["id"] = Value::Null;
+        }
         let mut v = json!({ "value": list });
         if more {
             let rest: String = query.split('&').filter(|kv| !kv.starts_with("$skip=")).collect::<Vec<_>>().join("&");

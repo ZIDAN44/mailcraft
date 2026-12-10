@@ -2,6 +2,7 @@
 //! the changes made offline, syncing, opening and sending mail, the directory, and the server's
 //! connection those go over.
 
+use mailcraft_model::SyncProgress;
 use mailcraft_model::job::{Transfer, TransferKind};
 
 use super::*;

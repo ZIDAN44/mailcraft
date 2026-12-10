@@ -1774,6 +1774,11 @@ count	occurrences	회
 	Downloading: {n} of {total} ({done} of {all})	다운로드 중: {n}/{total} ({done}/{all})
 	Downloading: {n} of {total}	다운로드 중: {n}/{total}
 	Updating {folder} ({n} of {total})	{folder} 업데이트 중 ({n}/{total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	{folder} 업데이트 중: 목록 {listed}/{total}, 다운로드 {done}/{all}
+	Updating {folder}: {listed} of {total} listed	{folder} 업데이트 중: 목록 {listed}/{total}
+	Updating {folder}: {done} of {all} downloaded	{folder} 업데이트 중: 다운로드 {done}/{all}
+	Waiting: {folders}	대기 중: {folders}
+	Waiting: {folders} and {n} more	대기 중: {folders} 외 {n}개
 	Checking for new mail…	새 메일 확인 중…
 	{account}: sending	{account}: 보내기
 	{account}: receiving	{account}: 받기
@@ -2235,6 +2240,9 @@ count	occurrences	회
 	{n} seconds after it's shown	표시되고 {n}초 후
 	Messages kept from each folder	폴더마다 보관할 메시지
 	Messages downloaded in full to read offline	오프라인으로 읽도록 전체를 받을 메시지
+	Size limit for messages downloaded ahead	미리 다운로드할 메시지의 크기 제한
+	Larger messages are downloaded when opened.	더 큰 메시지는 열 때 다운로드됩니다.
+	No limit	제한 없음
 	Keep messages light in the dark theme	어두운 테마에서도 메시지를 밝게 유지
 	Top bar in the panes' colours	위쪽 막대를 창 영역 색으로
 	Use a certificate on this computer	이 컴퓨터의 인증서 사용

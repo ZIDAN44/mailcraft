@@ -1788,6 +1788,11 @@ count	occurrences	wystąpieniach
 	Downloading: {n} of {total} ({done} of {all})	Pobieranie: {n} z {total} ({done} z {all})
 	Downloading: {n} of {total}	Pobieranie: {n} z {total}
 	Updating {folder} ({n} of {total})	Aktualizowanie folderu {folder} ({n} z {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	Aktualizowanie folderu {folder}: wyświetlono {listed} z {total}, pobrano {done} z {all}
+	Updating {folder}: {listed} of {total} listed	Aktualizowanie folderu {folder}: wyświetlono {listed} z {total}
+	Updating {folder}: {done} of {all} downloaded	Aktualizowanie folderu {folder}: pobrano {done} z {all}
+	Waiting: {folders}	Oczekujące: {folders}
+	Waiting: {folders} and {n} more	Oczekujące: {folders} i jeszcze {n}
 	Checking for new mail…	Sprawdzanie nowej poczty…
 	{account}: sending	{account}: wysyłanie
 	{account}: receiving	{account}: odbieranie
@@ -2249,6 +2254,9 @@ count	occurrences	wystąpieniach
 	{n} seconds after it's shown	{n} s po wyświetleniu
 	Messages kept from each folder	Wiadomości przechowywane z każdego folderu
 	Messages downloaded in full to read offline	Wiadomości pobierane w całości do czytania offline
+	Size limit for messages downloaded ahead	Limit rozmiaru wiadomości pobieranych z wyprzedzeniem
+	Larger messages are downloaded when opened.	Większe wiadomości są pobierane po otwarciu.
+	No limit	Bez limitu
 	Keep messages light in the dark theme	Zostaw wiadomości jasne w ciemnym motywie
 	Top bar in the panes' colours	Górny pasek w kolorach okienek
 	Use a certificate on this computer	Użyj certyfikatu z tego komputera

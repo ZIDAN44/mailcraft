@@ -1779,6 +1779,11 @@ count	occurrences	مرات
 	Downloading: {n} of {total} ({done} of {all})	جارٍ التنزيل: {n} من {total} ({done} من {all})
 	Downloading: {n} of {total}	جارٍ التنزيل: {n} من {total}
 	Updating {folder} ({n} of {total})	جارٍ تحديث {folder} ({n} من {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	جارٍ تحديث {folder}: أُدرج {listed} من {total}، وتم تنزيل {done} من {all}
+	Updating {folder}: {listed} of {total} listed	جارٍ تحديث {folder}: أُدرج {listed} من {total}
+	Updating {folder}: {done} of {all} downloaded	جارٍ تحديث {folder}: تم تنزيل {done} من {all}
+	Waiting: {folders}	في الانتظار: {folders}
+	Waiting: {folders} and {n} more	في الانتظار: {folders} و{n} أخرى
 	Checking for new mail…	جارٍ البحث عن بريد جديد…
 	{account}: sending	{account}: الإرسال
 	{account}: receiving	{account}: التلقي
@@ -2240,6 +2245,9 @@ count	occurrences	مرات
 	{n} seconds after it's shown	بعد {n} ثانية من عرضها
 	Messages kept from each folder	الرسائل المحفوظة من كل مجلد
 	Messages downloaded in full to read offline	الرسائل التي تُنزّل كاملة للقراءة دون اتصال
+	Size limit for messages downloaded ahead	حد الحجم للرسائل المُنزَّلة مسبقًا
+	Larger messages are downloaded when opened.	تُنزَّل الرسائل الأكبر عند فتحها.
+	No limit	بلا حد
 	Keep messages light in the dark theme	إبقاء الرسائل فاتحة في المظهر الداكن
 	Top bar in the panes' colours	الشريط العلوي بألوان الأجزاء
 	Use a certificate on this computer	استخدام شهادة على هذا الكمبيوتر

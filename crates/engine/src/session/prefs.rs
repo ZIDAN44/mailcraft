@@ -6,11 +6,14 @@ use super::*;
 mod columns;
 mod ignored;
 mod look;
+mod offline;
 
 pub use columns::{COLUMN_WIDTH, ListColumn, ListColumns};
 pub use ignored::IgnoredIds;
 pub use look::{ACCENTS, NORMAL_TEXT, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb, text_size_step};
 use look::{checked_text_size, is_normal_text, normal_text};
+use offline::{checked_offline, checked_offline_mb};
+pub use offline::{offline_count, offline_mb};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -232,8 +235,15 @@ pub struct Prefs {
     /// The newest messages of each folder kept on this computer (0: all of them), as Outlook's
     /// "Mail to keep offline".
     pub keep_messages: u32,
-    /// Of those, the newest downloaded in full ahead of reading (the rest when opened).
+    /// Of those, the newest downloaded in full ahead of reading (the rest when opened);
+    /// [`OFFLINE_ALL`](mailcraft_model::OFFLINE_ALL): every one, mail with files too, a thousand
+    /// at a time till all are here. Given as `"all"` too.
+    #[serde(deserialize_with = "checked_offline")]
     pub keep_offline: u32,
+    /// The largest message downloaded ahead, in MB (0: any size), up to 64; larger ones come
+    /// when opened.
+    #[serde(deserialize_with = "checked_offline_mb")]
+    pub keep_offline_mb: u32,
     /// With `ReadInPane::Shown`: after it's been shown this many seconds (0: at once).
     pub read_after_secs: u32,
     /// Show the first line of text under each message.
@@ -611,6 +621,7 @@ impl Default for Prefs {
             address_book: "all".into(),
             keep_messages: 1000,
             keep_offline: 40,
+            keep_offline_mb: mailcraft_model::OFFLINE_MB,
             read_after_secs: 0,
             show_preview: true,
             compact: false,

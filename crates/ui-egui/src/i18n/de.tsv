@@ -1775,6 +1775,11 @@ count	occurrences	Terminen
 	Downloading: {n} of {total} ({done} of {all})	Herunterladen: {n} von {total} ({done} von {all})
 	Downloading: {n} of {total}	Herunterladen: {n} von {total}
 	Updating {folder} ({n} of {total})	{folder} wird aktualisiert ({n} von {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	{folder} wird aktualisiert: {listed} von {total} aufgelistet, {done} von {all} heruntergeladen
+	Updating {folder}: {listed} of {total} listed	{folder} wird aktualisiert: {listed} von {total} aufgelistet
+	Updating {folder}: {done} of {all} downloaded	{folder} wird aktualisiert: {done} von {all} heruntergeladen
+	Waiting: {folders}	Wartend: {folders}
+	Waiting: {folders} and {n} more	Wartend: {folders} und {n} weitere
 	Checking for new mail…	Neue E-Mails werden abgerufen…
 	{account}: sending	{account}: Senden
 	{account}: receiving	{account}: Empfangen
@@ -2236,6 +2241,9 @@ count	occurrences	Terminen
 	{n} seconds after it's shown	{n} Sekunden nach der Anzeige
 	Messages kept from each folder	Aufbewahrte Nachrichten je Ordner
 	Messages downloaded in full to read offline	Vollständig geladene Nachrichten zum Offline-Lesen
+	Size limit for messages downloaded ahead	Größenlimit für vorab geladene Nachrichten
+	Larger messages are downloaded when opened.	Größere Nachrichten werden beim Öffnen geladen.
+	No limit	Kein Limit
 	Keep messages light in the dark theme	Nachrichten im dunklen Design hell lassen
 	Top bar in the panes' colours	Obere Leiste in den Farben der Bereiche
 	Use a certificate on this computer	Zertifikat auf diesem Computer verwenden
