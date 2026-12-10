@@ -51,7 +51,7 @@ fn app() -> craft_control::auth::App {
 }
 
 /// MailCraft's settings in `root` (`ui.json`), as JSON; nothing when there are none to read.
-fn saved_settings(root: &Path) -> Value {
+pub(crate) fn saved_settings(root: &Path) -> Value {
     let path = root.join("ui.json");
     let read = std::fs::metadata(&path).ok().filter(|m| m.len() < SETTINGS_MAX).and_then(|_| std::fs::read(&path).ok());
     read.and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null)
@@ -129,7 +129,10 @@ impl MailTools {
     fn here(&self, tool: &str, args: &Value) -> Result<Value, String> {
         let prefs = agents_prefs(&self.root)?;
         let (store, mut s) = self.open_here()?;
+        // Weeks from the first day chosen in the app (issue #444): `received:thisweek` as there.
+        let first = prefs.first_day;
         s.prefs = prefs;
+        s.set_first_day(first);
         // AI agents turned off by the organisation stay off, whatever the person's setting. Only
         // that is looked at: its profile put into the session would put in its signatures, and
         // write the accounts' settings, in a call that only reads.

@@ -128,7 +128,7 @@ impl Headings {
         match self.last {
             Some((d, label)) if d == day => label,
             _ => {
-                let label = DateGroup::of_day(day, self.today).label();
+                let label = DateGroup::of_day(day, self.today, self.clock.first_day).label();
                 self.last = Some((day, label));
                 label
             }

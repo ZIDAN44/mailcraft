@@ -2489,3 +2489,12 @@ count	occurrences	előfordulás
 	Equipment	Eszköz
 	Read receipts	Olvasási visszaigazolások
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Ezekből a fiókokból az új üzenetek, válaszok és továbbítások olvasási visszaigazolást kérnek. Egy-egy üzenetnél írás közben kikapcsolhatod.
+	First day of week	A hét első napja
+	Weeks start on it in the calendar and the lists	Ezzel a nappal kezdődnek a hetek a naptárban és a listákban
+	Work time taken from your mailbox	A munkaidő a postafiókjából átvéve
+	Work time taken from your calendar server	A munkaidő a naptárkiszolgálójáról átvéve
+	Time zone	Időzóna
+	Your server's: the hours run past midnight in this computer's	A kiszolgálódé: e számítógépén az órák átnyúlnak éjfélen
+	Use this computer's time zone	E számítógép időzónájának használata
+	Different hours each day	Minden nap más időpontok
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Az Exchange a legkorábbi kezdést és a legkésőbbi véget kapja, a naptárkiszolgáló minden nap saját óráit

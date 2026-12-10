@@ -2488,3 +2488,12 @@ count	occurrences	회
 	Equipment	장비
 	Read receipts	읽음 확인
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	이 계정에서 보내는 새 메시지, 회신, 전달은 읽음 확인을 요청합니다. 메시지를 쓰는 동안 그 메시지만 끌 수 있습니다.
+	First day of week	한 주의 첫 요일
+	Weeks start on it in the calendar and the lists	달력과 목록에서 한 주가 이 요일부터 시작됩니다
+	Work time taken from your mailbox	근무 시간을 사서함에서 가져왔습니다
+	Work time taken from your calendar server	근무 시간을 일정 서버에서 가져왔습니다
+	Time zone	표준 시간대
+	Your server's: the hours run past midnight in this computer's	서버의 시간대: 이 컴퓨터의 시간대에서는 시간이 자정을 넘깁니다
+	Use this computer's time zone	이 컴퓨터의 표준 시간대 사용
+	Different hours each day	요일마다 다른 시간
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange에는 가장 이른 시작과 가장 늦은 끝이, 일정 서버에는 요일별 시간이 전달됩니다

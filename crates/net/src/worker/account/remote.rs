@@ -126,6 +126,21 @@ impl Conn {
         Some(r)
     }
 
+    /// The work time an Exchange or Microsoft 365 mailbox keeps, first changed to `set` when
+    /// given and the mailbox's is still as seen (`work_time`); `None` when it has none, and
+    /// whether it was written. Other mail servers keep none (a CalDAV server's is the worker's
+    /// to ask).
+    pub(crate) fn work_time(
+        &self,
+        set: Option<(&mailcraft_model::pim::work_hours::WorkHours, Option<&mailcraft_model::pim::work_hours::WorkHours>)>,
+    ) -> Result<(Option<mailcraft_model::pim::work_hours::WorkHours>, bool)> {
+        match self {
+            Conn::Graph(c) => c.work_time(set),
+            Conn::Ews(c) => c.work_time(set),
+            Conn::Imap(_) | Conn::Jmap(_) | Conn::Pop => Err(NetError::No("this account's server keeps no work time".into())),
+        }
+    }
+
     /// File a draft in `folder` on a server reached through its API (JMAP, Graph, Exchange),
     /// then delete the copy it replaces. `None` for IMAP and POP, whose drafts the worker files
     /// itself (a Drafts folder made, MailCraft's own copies looked for; the cache).

@@ -2503,3 +2503,12 @@ count	occurrences	opakovaní
 	Equipment	Vybavenie
 	Read receipts	Potvrdenia o prečítaní
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Nové správy, odpovede a preposlania z týchto účtov žiadajú potvrdenie o prečítaní. Pre jednu správu ho môžete vypnúť počas písania.
+	First day of week	Prvý deň týždňa
+	Weeks start on it in the calendar and the lists	Týždne sa ním začínajú v kalendári a v zoznamoch
+	Work time taken from your mailbox	Pracovný čas prevzatý z vašej poštovej schránky
+	Work time taken from your calendar server	Pracovný čas prevzatý z vášho servera kalendára
+	Time zone	Časové pásmo
+	Your server's: the hours run past midnight in this computer's	Pásmo vášho servera: v pásme tohto počítača by hodiny prešli cez polnoc
+	Use this computer's time zone	Použiť časové pásmo tohto počítača
+	Different hours each day	Iné hodiny každý deň
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange dostane najskorší začiatok a najneskorší koniec, server kalendára hodiny každého dňa

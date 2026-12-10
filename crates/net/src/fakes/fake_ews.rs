@@ -95,6 +95,8 @@ pub struct Data {
     pub sent: Vec<Vec<u8>>,
     /// The automatic replies.
     pub oof: Oof,
+    /// The calendar's work hours document, as given (base64); `None` until one is made.
+    pub work_hours: Option<String>,
     /// Sign in with Basic instead of NTLM.
     pub basic: bool,
     /// Operations asked for, in order.
@@ -246,6 +248,7 @@ impl Default for Data {
             pim: Vec::new(),
             sent: Vec::new(),
             oof: Oof::default(),
+            work_hours: None,
             basic: false,
             calls: Vec::new(),
             handshakes: 0,
@@ -585,6 +588,9 @@ impl Data {
             "DeleteFolder" => self.delete_folder(op),
             "EmptyFolder" => self.empty_folder(op),
             "MarkAllItemsAsRead" => self.mark_all_read(op),
+            "GetUserConfiguration" => vec![self.get_user_configuration(op)],
+            "UpdateUserConfiguration" => vec![self.put_user_configuration(op, false)],
+            "CreateUserConfiguration" => vec![self.put_user_configuration(op, true)],
             "GetUserOofSettingsRequest" => return ("GetUserOofSettingsResponse".into(), vec![self.oof_answer()]),
             "SetUserOofSettingsRequest" => return ("SetUserOofSettingsResponse".into(), vec![self.set_oof(op)]),
             "GetUserAvailabilityRequest" => return ("GetUserAvailabilityResponse".into(), vec![self.availability(op)]),
@@ -646,6 +652,7 @@ mod serving;
 #[cfg(test)]
 mod tests;
 mod watching;
+mod work_hours;
 
 /// A message's flag status, the day its follow-up is due and its reminder, as Exchange gives
 /// them (naming the property sets it knows).

@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::dates::{civil_from_days, days_from_civil};
 
 mod alarms;
+mod availability;
 mod find;
 mod free_busy;
 mod meeting;
@@ -34,6 +35,7 @@ mod showing;
 mod tasks;
 mod zones;
 pub use alarms::*;
+pub use availability::{availability_uid, read_availability, write_availability};
 pub use find::*;
 pub use free_busy::{free_busy_request, free_busy_times};
 pub use meeting::*;
@@ -46,7 +48,7 @@ pub use showing::*;
 pub use tasks::TASK_STATUS;
 use tasks::*;
 use zones::*;
-pub use zones::{ZoneChange, ZoneRule, wall_clock, zone_rule};
+pub use zones::{ZoneChange, ZoneRule, wall_clock, year_rule, zone_rule};
 
 /// The most occurrences produced for one event in one expansion (and written, one by one, for a
 /// series a format can't keep as its rule).

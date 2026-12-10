@@ -46,6 +46,25 @@ fn rules_from_elsewhere_read_when_the_form_can_show_them() {
     assert_eq!(until.end, PatternEnd::Until(days_from_civil(2026, 12, 31)));
 }
 
+/// Issue #444: a pattern's weeks start where its rule says (`WKST`), kept as read, and written
+/// when it isn't Monday: every other week on Sunday and Monday, weeks from Sunday, has both in
+/// one week, as the form showed them.
+#[test]
+fn a_patterns_weeks_start_as_its_rule_says() {
+    let sunday = days_from_civil(2026, 11, 1);
+    let p = Pattern::read("FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;WKST=SU", sunday).unwrap();
+    assert_eq!(p.week_start, 6);
+    assert_eq!(p.rule(sunday), "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,SU;WKST=SU");
+    assert_eq!(Pattern::read("FREQ=WEEKLY;WKST=MO", sunday).map(|p| p.rule(sunday)), Some("FREQ=WEEKLY".to_string()));
+    assert_eq!(Pattern::read("FREQ=WEEKLY;WKST=XX", sunday), None, "kept as it is");
+    // Sunday 1 and Monday 2 November, then 15 and 16: one week's, weeks from Sunday.
+    let mut e = CalEvent { start: sunday * 86_400 + 9 * 3600, end: sunday * 86_400 + 10 * 3600, ..CalEvent::default() };
+    e.rrule = Some(p.rule(sunday));
+    let days: Vec<i64> =
+        occurrences(std::slice::from_ref(&e), e.start, e.start + 20 * 86_400).iter().map(|o| o.start.div_euclid(86_400) - sunday).collect();
+    assert_eq!(days, [0, 1, 14, 15]);
+}
+
 /// A rule saying more than the form shows, or something of another day, is kept as it is.
 #[test]
 fn rules_the_form_cant_show_are_kept() {

@@ -394,8 +394,20 @@ pub struct ZoneRule {
 /// other than twice that year is its offset at the event's start, all year.
 pub fn zone_rule(e: &CalEvent, year: i64) -> Option<ZoneRule> {
     let zone = zone_of(e)?;
-    let offset = |t: i64| zone.local(t).saturating_sub(t);
-    let changes = changes_in_year(offset, year.clamp(1971, 9998));
+    Some(rule_of(|t| zone.local(t).saturating_sub(t), year, e.start))
+}
+
+/// The rule of a zone of the database as its clocks change in `year` (one whose clocks change
+/// other than twice is its offset at the year's start), as [`zone_rule`] gives an event's.
+pub fn year_rule(zone: &Zone, year: i64) -> ZoneRule {
+    let year = year.clamp(1971, 9998);
+    rule_of(|t| zone.offset_at(t), year, days_from_civil(year, 1, 1) * 86_400)
+}
+
+/// The rule of a zone (`offset`: seconds east of UTC at an instant) in `year`; its offset at
+/// `at` all year when its clocks don't change twice.
+fn rule_of(offset: impl Fn(i64) -> i64, year: i64, at: i64) -> ZoneRule {
+    let changes = changes_in_year(&offset, year.clamp(1971, 9998));
     let change = |(at, from, _): (i64, i64, i64)| {
         let local = at.saturating_add(from);
         let (month, nth, monday_first) = change_day(local);
@@ -407,11 +419,11 @@ pub fn zone_rule(e: &CalEvent, year: i64) -> Option<ZoneRule> {
         [a, b] => {
             // Summer time is the change that puts the clocks forward.
             let (summer, winter) = if a.2 > a.1 { (a, b) } else { (b, a) };
-            Some(ZoneRule { standard: winter.2, daylight: summer.2, to_standard: Some(change(winter)), to_daylight: Some(change(summer)) })
+            ZoneRule { standard: winter.2, daylight: summer.2, to_standard: Some(change(winter)), to_daylight: Some(change(summer)) }
         }
         _ => {
-            let o = offset(e.start);
-            Some(ZoneRule { standard: o, daylight: o, to_standard: None, to_daylight: None })
+            let o = offset(at);
+            ZoneRule { standard: o, daylight: o, to_standard: None, to_daylight: None }
         }
     }
 }

@@ -144,12 +144,13 @@ impl ClockChange {
         }
         let first = days_from_civil(year, self.month, 1);
         let to_weekday = (i64::from(self.weekday) - i64::from(weekday_index(first))).rem_euclid(7);
-        let mut day = first + to_weekday + 7 * i64::from(self.order.clamp(1, 5) - 1);
-        let past = first + month_len(year, self.month);
-        while day >= past {
+        // Saturating: a year at the far ends of time is a day past what i64 seconds can hold.
+        let mut day = first.saturating_add(to_weekday).saturating_add(7 * i64::from(self.order.clamp(1, 5) - 1));
+        let past = first.saturating_add(month_len(year, self.month));
+        while day >= past && day > i64::MIN + 7 {
             day -= 7;
         }
-        Some(day * DAY + i64::from(self.minute.min(24 * 60)) * 60)
+        Some(day.saturating_mul(DAY).saturating_add(i64::from(self.minute.min(24 * 60)) * 60))
     }
 }
 
@@ -169,6 +170,30 @@ pub struct WorkZone {
 }
 
 impl WorkZone {
+    /// A zone of the database as Exchange writes one with someone's work hours: its offset and
+    /// its two changes of clocks in `year` (none when it has no summer time), and its Windows
+    /// name when it has one.
+    pub fn of_zone(zone: &crate::dates::zone::Zone, year: i64) -> WorkZone {
+        let r = crate::pim::ical::year_rule(zone, year);
+        let minutes = |s: i64| i32::try_from(s.div_euclid(60).clamp(-1440, 1440)).unwrap_or(0);
+        // Outlook's weekdays run from Sunday (0); a work time's, from Monday.
+        let change = |c: Option<crate::pim::ical::ZoneChange>, bias: i32| {
+            c.map(|c| ClockChange {
+                bias,
+                month: c.month,
+                order: c.nth,
+                weekday: (c.weekday + 6) % 7,
+                minute: u32::try_from(c.time.div_euclid(60)).unwrap_or(0),
+            })
+        };
+        WorkZone {
+            bias: -minutes(r.standard),
+            standard: change(r.to_standard, 0),
+            daylight: change(r.to_daylight, -minutes(r.daylight - r.standard)),
+            name: zone.windows_name().map(str::to_string),
+        }
+    }
+
     /// Seconds east of UTC at the instant `t`.
     pub fn offset_at(&self, t: i64) -> i64 {
         if let Some(zone) = self.name.as_deref().and_then(crate::dates::zone::Zone::named) {
@@ -179,7 +204,7 @@ impl WorkZone {
         if std.month == 0 || dst.month == 0 {
             return standard;
         }
-        let local = t + standard;
+        let local = t.saturating_add(standard);
         let (year, _, _) = civil_from_days(local.div_euclid(DAY));
         let (Some(on), Some(off)) = (dst.at(year), std.at(year)) else { return standard };
         // Northern (on before off in the year) or southern (on after off, across the new year).
@@ -201,11 +226,34 @@ impl WorkHours {
     pub fn spans(&self, from: i64, to: i64) -> Vec<(i64, i64)> {
         work_spans(&self.periods, from, to, |t| self.zone.offset_at(t))
     }
+
+    /// The same days and hours in the same zone. A zone known by its name is the same zone,
+    /// whatever year its changes of clocks were worked out for: a CalDAV server's work time
+    /// read on 31 December and again on 1 January is the same.
+    pub fn same(&self, other: &WorkHours) -> bool {
+        self.periods == other.periods && (self.zone.name.is_some() && self.zone.name == other.zone.name || self.zone == other.zone)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A zone of a server's own with its clocks' changes, asked of the far ends of time (a
+    /// span's end that's open): its offset, never an overflow.
+    #[test]
+    fn a_zones_offset_at_the_ends_of_time() {
+        let change = |month, bias| Some(ClockChange { bias, month, order: 2, weekday: 6, minute: 120 });
+        let z = WorkZone { bias: -i32::MAX / 60, standard: change(11, 0), daylight: change(3, -60), name: None };
+        for t in [i64::MIN, i64::MAX] {
+            assert!(z.offset_at(t) != 0, "{t}");
+        }
+        // A change of clocks in a year whose seconds are past i64's: the end, not an overflow.
+        let c = ClockChange { bias: -60, month: 3, order: 2, weekday: 6, minute: 120 };
+        for year in [300_000_000_000, -300_000_000_000, i64::MAX, i64::MIN] {
+            assert!(c.at(year).is_some(), "{year}");
+        }
+    }
 
     /// 2026-11-16 was a Monday; 00:00 UTC.
     const MONDAY: i64 = 1_794_787_200;
@@ -261,5 +309,22 @@ mod tests {
         };
         assert_eq!(south.offset_at(MONDAY), 11 * 3600, "November there: summer");
         assert_eq!(WorkZone { bias: 300, ..Default::default() }.offset_at(MONDAY), -5 * 3600, "no changes");
+    }
+
+    /// A mailbox's work time is written in this computer's zone, as Exchange writes one: Berlin's
+    /// is Central Europe's above, with its Windows name; Tokyo's has no changes.
+    #[test]
+    fn a_zone_is_written_as_exchange_writes_one() {
+        let berlin = crate::dates::zone::Zone::named("Europe/Berlin").unwrap();
+        let z = WorkZone::of_zone(&berlin, 2026);
+        assert_eq!(z.bias, -60);
+        assert_eq!(z.standard, Some(ClockChange { bias: 0, month: 10, order: 5, weekday: 6, minute: 180 }));
+        assert_eq!(z.daylight, Some(ClockChange { bias: -60, month: 3, order: 5, weekday: 6, minute: 120 }));
+        assert_eq!(z.name.as_deref(), Some("W. Europe Standard Time"));
+        let unnamed = WorkZone { name: None, ..z };
+        assert_eq!((unnamed.offset_at(MONDAY), unnamed.offset_at(MONDAY - 140 * DAY)), (3600, 7200));
+        let tokyo = WorkZone::of_zone(&crate::dates::zone::Zone::named("Asia/Tokyo").unwrap(), 2026);
+        assert_eq!((tokyo.bias, tokyo.standard, tokyo.daylight), (-540, None, None));
+        assert_eq!(WorkZone::of_zone(&crate::dates::zone::Zone::Fixed(-18_000), 2026).bias, 300);
     }
 }

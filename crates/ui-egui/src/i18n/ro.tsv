@@ -2488,3 +2488,12 @@ count	occurrences	apariții
 	Equipment	Echipament
 	Read receipts	Confirmări de citire
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Mesajele noi, răspunsurile și redirecționările din aceste conturi cer confirmare de citire. O poți dezactiva pentru un mesaj în timp ce îl scrii.
+	First day of week	Prima zi a săptămânii
+	Weeks start on it in the calendar and the lists	Săptămânile încep cu această zi în calendar și în liste
+	Work time taken from your mailbox	Programul de lucru a fost preluat din căsuța dvs. poștală
+	Work time taken from your calendar server	Programul de lucru a fost preluat de pe serverul dvs. de calendar
+	Time zone	Fus orar
+	Your server's: the hours run past midnight in this computer's	Cel al serverului: în cel al acestui computer orele trec de miezul nopții
+	Use this computer's time zone	Folosește fusul orar al acestui computer
+	Different hours each day	Ore diferite în fiecare zi
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange primește cel mai devreme început și cel mai târziu sfârșit; un server de calendar, orele fiecărei zile

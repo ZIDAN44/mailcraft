@@ -4,20 +4,31 @@
 use super::pattern::form_day;
 use super::*;
 
-/// The first day a month's grid shows (`month`: months since year 0): the Monday on or before
-/// its first.
-fn grid_start(month: i64) -> i64 {
+/// The first day a month's grid shows (`month`: months since year 0): the week's first day
+/// (`first_day`, 0 Monday … 6 Sunday, issue #444) on or before its first.
+fn grid_start(month: i64, first_day: u32) -> i64 {
     let first = dates::days_from_civil(month.div_euclid(12), u32::try_from(month.rem_euclid(12) + 1).unwrap_or(1), 1);
-    first - i64::from(dates::weekday_index(first))
+    dates::week_start(first, first_day)
 }
 
 /// Where today is kept for the date boxes' months ([`set_today`]).
 const TODAY: &str = "date-pick-today";
+/// Where the weekday weeks start on is kept for them ([`set_today`]).
+const FIRST_DAY: &str = "date-pick-first-day";
 
-/// Today (a local day), for a month opened on a box with no date in it to show its own: the
-/// window says it each frame, as the forms holding the boxes don't all know it.
-pub(crate) fn set_today(ctx: &egui::Context, day: i64) {
-    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(TODAY), day));
+/// The weekday weeks start on (0 Monday … 6 Sunday), as the window last said ([`set_today`]).
+pub(super) fn first_day(ctx: &egui::Context) -> u32 {
+    ctx.data(|d| d.get_temp(egui::Id::unique(FIRST_DAY))).unwrap_or(0)
+}
+
+/// Today (a local day), for a month opened on a box with no date in it to show its own, and the
+/// weekday weeks start on (issue #444): the window says them each frame, as the forms holding
+/// the boxes don't all know them.
+pub(crate) fn set_today(ctx: &egui::Context, day: i64, first_day: u32) {
+    ctx.data_mut(|d| {
+        d.insert_temp(egui::Id::unique(TODAY), day);
+        d.insert_temp(egui::Id::unique(FIRST_DAY), first_day);
+    });
 }
 
 /// A date box and its month: true when the date changed (typed or picked). `id` tells this
@@ -79,7 +90,9 @@ pub(crate) fn date_field(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String, o
         ui.ctx().data_mut(|d| d.insert_temp(shown_id, month));
         let (heads, _) = ui.allocate_exact_size(vec2(w * 7.0, row_h.max(18.0)), Sense::hover());
         let mr = crate::bidi::Mirror::new(heads);
-        for (i, d) in dates::WEEKDAYS.iter().enumerate() {
+        let first_day = first_day(ui.ctx());
+        let names = dates::week_days(first_day).map(|w| dates::WEEKDAYS.get(w as usize).copied().unwrap_or(""));
+        for (i, d) in names.iter().enumerate() {
             ui.painter().text(
                 egui::pos2(mr.x(heads.min.x + w * (i as f32 + 0.5)), heads.center().y),
                 egui::Align2::CENTER_CENTER,
@@ -88,7 +101,7 @@ pub(crate) fn date_field(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String, o
                 t.faint,
             );
         }
-        let start = grid_start(month);
+        let start = grid_start(month, first_day);
         let this_month = u32::try_from(month.rem_euclid(12) + 1).unwrap_or(1);
         for week in 0..6 {
             let (row, _) = ui.allocate_exact_size(vec2(w * 7.0, row_h.max(24.0)), Sense::hover());

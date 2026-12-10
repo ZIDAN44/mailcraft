@@ -251,10 +251,44 @@ impl Data {
         (202, Vec::new(), "text/plain")
     }
 
-    /// `/me/mailboxSettings…`: the automatic replies, read and set.
+    /// The mailbox's own `workingHours`, as Graph gives them.
+    fn own_working_hours(&self) -> Value {
+        if self.own_hours.is_null() {
+            return json!({
+                "daysOfWeek": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+                "startTime": "08:00:00.0000000",
+                "endTime": "17:00:00.0000000",
+                "timeZone": {"name": "UTC"}
+            });
+        }
+        self.own_hours.clone()
+    }
+
+    /// `/me/mailboxSettings…`: the automatic replies and the work time, read and set.
     pub(super) fn on_mailbox_settings(&mut self, method: &str, parts: &[&str], input: &Value) -> Answer {
         match (method, parts) {
             ("GET", ["me", "mailboxSettings", "automaticRepliesSetting"]) => ok(self.replies.clone()),
+            ("GET", ["me", "mailboxSettings", "workingHours"]) => ok(self.own_working_hours()),
+            ("PATCH", ["me", "mailboxSettings"]) if input.get("workingHours").is_some() => {
+                // What's given replaces what was, as Graph does; an end before the start refused.
+                let mut w = self.own_working_hours();
+                for (k, v) in input["workingHours"].as_object().into_iter().flatten() {
+                    w[k.as_str()] = v.clone();
+                }
+                // A time of day, as Graph's `Edm.TimeOfDay` is: 24:00 isn't one.
+                if ["startTime", "endTime"].iter().any(|k| w[*k].as_str().is_none_or(|t| t.get(..2).is_none_or(|h| h > "23"))) {
+                    return error(400, "ErrorInvalidRequest", "Cannot convert the literal to the expected type 'Edm.TimeOfDay'.");
+                }
+                if w["startTime"].as_str() >= w["endTime"].as_str() {
+                    return error(400, "ErrorInvalidTimeSettings", "Start time should occur before end time.");
+                }
+                // Days come back in lower case, as Graph gives them.
+                let days: Vec<Value> =
+                    w["daysOfWeek"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|d| json!(d.to_ascii_lowercase())).collect();
+                w["daysOfWeek"] = json!(days);
+                self.own_hours = w;
+                ok(json!({}))
+            }
             ("PATCH", ["me", "mailboxSettings"]) => {
                 let r = input["automaticRepliesSetting"].clone();
                 if r["internalReplyMessage"].as_str() == Some("refuse") {

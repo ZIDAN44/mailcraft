@@ -38,6 +38,10 @@ pub struct Pattern {
     /// 4, or -1 the last), the weekday being the start's. `None`: on the start's day of the month.
     pub nth: Option<i32>,
     pub end: PatternEnd,
+    /// The day its weeks start on (`WKST`, 0 Monday … 6 Sunday): which days are in one week of
+    /// an every-other-week one on several days (issue #444). Kept as a rule says it; a new one's
+    /// is the calendar's first day.
+    pub week_start: u32,
 }
 
 /// The most a form's numbers go to: every 999 days, 999 occurrences (a rule's own may be more).
@@ -48,7 +52,7 @@ const DAY_CODES: [&str; 7] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 impl Pattern {
     /// A pattern of `freq`: every one, on the start's day, no end.
     pub fn new(freq: PatternFreq) -> Pattern {
-        Pattern { freq, interval: 1, days: Vec::new(), nth: None, end: PatternEnd::Never }
+        Pattern { freq, interval: 1, days: Vec::new(), nth: None, end: PatternEnd::Never, week_start: 0 }
     }
 
     /// The pattern a rule says, when it says only what the form offers (`FREQ`, `INTERVAL`,
@@ -78,7 +82,7 @@ impl Pattern {
                 "BYDAY" => by_day = Some(v),
                 "BYMONTHDAY" => by_month_day = Some(v),
                 "BYMONTH" => by_month = Some(v),
-                "WKST" => {}
+                "WKST" => p.week_start = u32::try_from(DAY_CODES.iter().position(|c| *c == v)?).ok()?,
                 _ => return None,
             }
         }
@@ -156,6 +160,10 @@ impl Pattern {
                     out.push_str(&format!(";BYDAY={n}{wd}"));
                 }
             }
+        }
+        // Monday's, RFC 5545's when it isn't said, isn't.
+        if let Some(code) = DAY_CODES.get(usize::try_from(self.week_start).unwrap_or(0)).filter(|_| self.week_start != 0) {
+            out.push_str(&format!(";WKST={code}"));
         }
         match self.end {
             PatternEnd::Never => {}

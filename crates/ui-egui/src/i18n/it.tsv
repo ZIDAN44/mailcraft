@@ -2488,3 +2488,12 @@ count	occurrences	ripetizioni
 	Equipment	Attrezzatura
 	Read receipts	Conferme di lettura
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	I nuovi messaggi, le risposte e gli inoltri da questi account chiedono una conferma di lettura. Puoi disattivarla per un messaggio mentre lo scrivi.
+	First day of week	Primo giorno della settimana
+	Weeks start on it in the calendar and the lists	Le settimane iniziano da questo giorno nel calendario e negli elenchi
+	Work time taken from your mailbox	Orario di lavoro preso dalla tua casella di posta
+	Work time taken from your calendar server	Orario di lavoro preso dal tuo server del calendario
+	Time zone	Fuso orario
+	Your server's: the hours run past midnight in this computer's	Quello del tuo server: in quello di questo computer le ore superano la mezzanotte
+	Use this computer's time zone	Usa il fuso orario di questo computer
+	Different hours each day	Orari diversi ogni giorno
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange riceve l'inizio più presto e la fine più tarda; un server del calendario, le ore di ogni giorno

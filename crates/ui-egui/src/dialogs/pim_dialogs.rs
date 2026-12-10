@@ -636,7 +636,7 @@ fn when_rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
     // One occurrence on its own has no repeat of its own (issue #241).
     if !f.this_occurrence {
         repeat_row(ui, t, "event-repeat", &mut f.repeat);
-        pattern::follow_choice(f);
+        pattern::follow_choice(f, date_pick::first_day(ui.ctx()));
         pattern::rows(ui, t, f);
     }
 }

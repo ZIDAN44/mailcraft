@@ -778,6 +778,7 @@ fn path_of(url: &str) -> String {
     Url::parse(url).map(|u| u.path).unwrap_or_else(|_| url.to_string())
 }
 
+mod availability;
 mod bearer;
 pub(crate) mod digest;
 mod free_busy;

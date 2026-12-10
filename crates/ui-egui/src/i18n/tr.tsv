@@ -2489,3 +2489,12 @@ count	occurrences	kez
 	Equipment	Ekipman
 	Read receipts	Okundu bilgileri
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Bu hesaplardan gönderilen yeni iletiler, yanıtlar ve iletmeler okundu bilgisi ister. Bir iletide yazarken bunu kapatabilirsiniz.
+	First day of week	Haftanın ilk günü
+	Weeks start on it in the calendar and the lists	Takvimde ve listelerde haftalar bu günle başlar
+	Work time taken from your mailbox	Çalışma saatleri posta kutunuzdan alındı
+	Work time taken from your calendar server	Çalışma saatleri takvim sunucunuzdan alındı
+	Time zone	Saat dilimi
+	Your server's: the hours run past midnight in this computer's	Sunucunuzunki: bu bilgisayarınkinde saatler gece yarısını geçiyor
+	Use this computer's time zone	Bu bilgisayarın saat dilimini kullan
+	Different hours each day	Her gün farklı saatler
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange en erken başlangıcı ve en geç bitişi, takvim sunucusu her günün saatlerini alır

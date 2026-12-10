@@ -81,7 +81,7 @@ impl Session {
             return vec![Group::Completed];
         }
         match order {
-            TasksOrder::Due => vec![Group::When(TodoGroup::of(t.due_day(), today))],
+            TasksOrder::Due => vec![Group::When(TodoGroup::of(t.due_day(), today, self.clock.first_day))],
             TasksOrder::Priority => vec![Group::Priority(std::cmp::Reverse(t.priority))],
             TasksOrder::Status => {
                 let at = STATUS_ORDER.iter().position(|s| *s == t.status).unwrap_or(0);

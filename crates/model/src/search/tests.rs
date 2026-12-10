@@ -416,6 +416,19 @@ fn a_server_is_asked_for_the_period_a_day_wider() {
     assert_eq!(asked("-before:2024-03-01"), None, "left out: not asked");
 }
 
+/// Issue #444: a week asked of a server takes in the week from any first day, the worker asking
+/// not knowing the one chosen (Saturday's mail is this week from Saturday, two days before
+/// Monday's); the search here keeps to the one chosen.
+#[test]
+fn a_server_is_asked_for_a_week_from_any_first_day() {
+    const DAY: i64 = 86_400;
+    let c = berlin(1_718_000_000); // Monday 10 June 2024
+    let Some((Some(from), Some(to))) = Query::parse("received:thisweek").server_period(&c) else { panic!("a period") };
+    // From Tuesday 4 June (weeks from Tuesday) to Monday 17 June (weeks from Monday), a day wider.
+    assert_eq!((from, to), (local(2024, 6, 4, &c) - DAY, local(2024, 6, 17, &c) + DAY));
+    assert_eq!(range("received:thisweek", &c.weeks_from(5)).map(|w| w.0), Some(local(2024, 6, 8, &c)), "from Saturday 8 June");
+}
+
 /// `received:2024` is the year in the user's zone: from its first local midnight to the next
 /// year's.
 #[test]
@@ -479,6 +492,10 @@ fn weeks_months_and_days_from_today() {
     assert_eq!(range("received: yesterday", &sunday), Some((local(2024, 6, 15, &sunday), local(2024, 6, 16, &sunday))));
     let january = berlin(1_704_200_000); // 2024-01-02
     assert_eq!(range("received:lastmonth", &january), range("received:2023-12", &january));
+    // Weeks from Sunday (issue #444): Sunday the 16th starts this week, the 9th last week.
+    let c = sunday.weeks_from(6);
+    assert_eq!(range("received:thisweek", &c), Some((local(2024, 6, 16, &c), local(2024, 6, 23, &c))));
+    assert_eq!(range("received:lastweek", &c), Some((local(2024, 6, 9, &c), local(2024, 6, 16, &c))));
 }
 
 /// A date that isn't one is left out and said, never searched as words.
