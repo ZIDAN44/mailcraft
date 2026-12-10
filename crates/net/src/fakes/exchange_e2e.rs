@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use mailcraft_model::job::{Secret, Vacation};
+use mailcraft_model::pim::work_hours::{WorkHours, WorkPeriod, WorkZone};
 use mailcraft_model::{AccountConfig, Event, Flag, FolderRole, Job, Op, SyncStatus};
 use mailcraft_store::Store;
 
@@ -47,6 +48,8 @@ pub(super) trait Exchange {
     fn last_sent(&self) -> Option<Vec<u8>>;
     /// Checks the server keeps the automatic replies `v`, just set.
     fn replies_are(&self, v: &Vacation);
+    /// The work time the mailbox keeps, as the server has it.
+    fn work_time(&self) -> Option<WorkHours>;
     /// Checks of this server's own once the account is first synced.
     fn after_first_sync(&self) {}
     /// Checks of this server's own at the end.
@@ -171,6 +174,51 @@ pub(super) fn an_exchange_account_end_to_end<S: Exchange>(
     let last = replies.last().cloned().unwrap();
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: Vacation { text: "refuse".into(), ..last.clone() } });
     until(&pool, "a refused change", |e| matches!(e, Event::Vacation { vacation: Some(v), error: Some(_), .. } if *v == last));
+
+    // The work time (gap 9): read (Exchange has none till Outlook sets one; Graph always has
+    // one), written in a zone of its own while it's still as read, read back as written; one
+    // that can't be worked isn't sent, nor one over a work time changed since it was read.
+    let answer = |events: Vec<Event>| {
+        events.into_iter().rev().find_map(|e| if let Event::WorkTime { work, written, .. } = e { Some((work, written)) } else { None })
+    };
+    pool.submit(Job::WorkTime { account: "a1".into(), request: 0, set: None, seen: None });
+    let (read, written) = answer(until(&pool, "work time read", |e| matches!(e, Event::WorkTime { error: None, .. }))).unwrap();
+    assert!(!written, "only read");
+    let p = WorkPeriod { days: 0b100_0011, start: 7 * 60 + 30, end: 16 * 60 };
+    let zone = WorkZone { name: Some("W. Europe Standard Time".into()), bias: -60, ..WorkZone::default() };
+    pool.submit(Job::WorkTime { account: "a1".into(), request: 0, set: Some(WorkHours { periods: vec![p], zone }), seen: read });
+    let events = until(&pool, "work time set", |e| matches!(e, Event::WorkTime { work: Some(h), error: None, .. } if h.periods == [p]));
+    assert_eq!(answer(events).map(|a| a.1), Some(true), "written");
+    // Exchange's made in the zone given; Graph's keeps the mailbox's own.
+    let set = server.work_time().unwrap();
+    assert_eq!(set.periods, vec![p], "kept by the server");
+    // Changed again: in place now (Exchange's document there, its zone kept), to the day's end
+    // (midnight, written as the day's last second: Graph refuses 24:00).
+    let q = WorkPeriod { days: 0b001_1100, start: 9 * 60, end: 24 * 60 };
+    pool.submit(Job::WorkTime {
+        account: "a1".into(),
+        request: 0,
+        set: Some(WorkHours { periods: vec![q], zone: WorkZone::default() }),
+        seen: Some(set.clone()),
+    });
+    until(&pool, "work time changed", |e| matches!(e, Event::WorkTime { work: Some(h), error: None, .. } if h.periods == [q]));
+    let kept = server.work_time().unwrap();
+    assert_eq!((kept.periods.clone(), kept.zone.name.clone()), (vec![q], set.zone.name.clone()), "its zone as it was");
+    // One that was seen before that change (made in Outlook meanwhile, say) isn't written.
+    let r = WorkPeriod { days: 0b001_1111, start: 6 * 60, end: 14 * 60 };
+    pool.submit(Job::WorkTime {
+        account: "a1".into(),
+        request: 0,
+        set: Some(WorkHours { periods: vec![r], zone: WorkZone::default() }),
+        seen: Some(set),
+    });
+    let events = until(&pool, "a change over one unseen", |e| matches!(e, Event::WorkTime { work: Some(_), error: None, .. }));
+    assert_eq!(answer(events), Some((Some(kept.clone()), false)), "the mailbox's as it is, not written");
+    let p = q;
+    let wrong = WorkHours { periods: vec![WorkPeriod { start: 600, end: 500, ..p }], zone: WorkZone::default() };
+    pool.submit(Job::WorkTime { account: "a1".into(), request: 0, set: Some(wrong), seen: Some(kept) });
+    until(&pool, "a work time that can't be worked", |e| matches!(e, Event::WorkTime { work: None, error: Some(_), .. }));
+    assert_eq!(server.work_time().map(|h| h.periods), Some(vec![q]), "left as it was");
 
     // Empty Deleted Items; delete for good.
     for i in 0..3 {

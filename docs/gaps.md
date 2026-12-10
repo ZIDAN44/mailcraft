@@ -116,12 +116,17 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 ### 9. Work time: what isn't done yet
 
-- **Impact:** Your work time is kept on this computer alone: one set in Outlook for an Exchange
-  or Microsoft 365 mailbox isn't read, and colleagues see the one Outlook set, not MailCraft's.
-  The work hours are the same each day worked.
-- **Workaround:** Set the same work time in **File › Options › Calendar** as in Outlook.
-- **Cause:** MailCraft doesn't read or write a mailbox's own settings (Exchange's
-  `GetUserConfiguration`, Microsoft Graph's `mailboxSettings`) yet.
+- **Impact:** The work hours are the same each day worked: a shorter Friday can't be set. A
+  mailbox's work time whose hours, moved into this computer's time zone, run past midnight (one
+  set on the other side of the world) isn't kept in step: yours and the mailbox's each stay as
+  they are. A time zone of your own making in Outlook on the web is read without its summer time.
+- **Workaround:** Set the hours most days have, and keep the rest of a shorter day busy with an
+  event in your calendar. Set the mailbox's work time in this computer's time zone.
+- **Cause:** Outlook keeps one set of hours for all the days worked, and so do the two places a
+  mailbox keeps them (Exchange's work hours document, Microsoft Graph's `workingHours`): there is
+  nowhere to keep an hour for each day that colleagues would see. MailCraft keeps the work time
+  as a span of one day, as Outlook does. Graph gives a zone of the user's own making as an offset
+  and the rules of its changes of clocks in a form MailCraft doesn't read yet.
 
 ### 10. Finding a time: what isn't done yet
 

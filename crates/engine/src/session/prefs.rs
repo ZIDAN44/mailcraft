@@ -182,6 +182,14 @@ pub struct Prefs {
     /// The days and hours worked (issue #185): the work week shows those days, and the day and
     /// week views shade the hours outside.
     pub work_time: mailcraft_model::pim::work_hours::WorkPeriod,
+    /// The work time each Exchange or Microsoft 365 mailbox and MailCraft last agreed on (in
+    /// this computer's time), by account: what tells which of them changed since.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub mailbox_work: BTreeMap<String, mailcraft_model::pim::work_hours::WorkPeriod>,
+    /// Whether the work time was ever set here (in Options): a mailbox met then is given
+    /// MailCraft's; till then, it keeps its own. One taken from a mailbox isn't set here. Always
+    /// saved: settings without it are from before it was kept ([`Prefs::from_saved`]).
+    pub work_time_set: bool,
     /// How long a time free for everyone is looked for (issue #186), in minutes.
     pub free_time_minutes: u16,
     /// The address book Select Names opens with (Outlook's "Show this address list first"):
@@ -562,6 +570,8 @@ impl Default for Prefs {
             calendar_week_numbers: false,
             first_day: 0,
             work_time: mailcraft_model::pim::work_hours::WorkPeriod::default(),
+            mailbox_work: BTreeMap::new(),
+            work_time_set: false,
             free_time_minutes: 30,
             address_book: "all".into(),
             keep_messages: 1000,
@@ -676,6 +686,16 @@ impl Prefs {
     /// a setting otherwise: a setting that can't be read starts as it does for everyone (its name
     /// is in the answer), the others are kept. `None` when `saved` isn't preferences at all.
     pub fn from_saved(saved: &serde_json::Value) -> Option<(Prefs, Vec<String>)> {
+        let (mut p, unread) = Prefs::read_saved(saved)?;
+        // Saved before MailCraft kept whether the work time was set here: one not as it starts
+        // was (no mailbox's could be taken then).
+        if saved.get("workTimeSet").is_none() {
+            p.work_time_set = p.work_time != mailcraft_model::pim::work_hours::WorkPeriod::default();
+        }
+        Some((p, unread))
+    }
+
+    fn read_saved(saved: &serde_json::Value) -> Option<(Prefs, Vec<String>)> {
         if let Ok(p) = serde_json::from_value::<Prefs>(saved.clone()) {
             return Some((p, Vec::new()));
         }

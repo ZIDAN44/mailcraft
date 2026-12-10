@@ -5,6 +5,8 @@ use mailcraft_model::pim::work_hours::{WorkPeriod, work_spans};
 
 use super::*;
 
+mod mailbox;
+
 /// The weekdays worked (0 Monday … 6 Sunday), from the one that starts the working week: the
 /// first worked after one that isn't (Sunday for Sunday to Thursday), the week's first day
 /// (`first_day`, issue #444) when all are.
@@ -90,7 +92,12 @@ impl Session {
         if w.start >= w.end || w.end > 24 * 60 {
             return Err(CmdError::Params("the work day ends after it starts, by midnight".into()));
         }
+        let changed = self.prefs.work_time != w;
         self.prefs.work_time = w;
+        if changed {
+            // The mailboxes that keep one, to be written over.
+            self.work_time_changed();
+        }
         Ok(work_json(w))
     }
 }

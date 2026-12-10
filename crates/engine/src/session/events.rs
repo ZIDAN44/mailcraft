@@ -74,7 +74,11 @@ impl Session {
                     self.refresh_list();
                 }
             }
-            Event::DavSynced { account, sync } => self.apply_dav(&account, &sync),
+            Event::DavSynced { account, sync } => {
+                self.apply_dav(&account, &sync);
+                // With its calendar, the work time its mailbox keeps (once an hour at most).
+                self.read_mailbox_work(&account, false);
+            }
             Event::ImportProgress { account, progress } => self.import_progress(&account, &progress),
             Event::ImportPlanned { account, folders } => self.import_planned(&account, folders),
             Event::ImportKept { account, error } => self.import_kept(&account, error),
@@ -121,6 +125,7 @@ impl Session {
                 }
             }
             Event::Vacation { account, vacation, error } => self.vacation_read(&account, vacation, error),
+            Event::WorkTime { account, request, work, error, written } => self.mailbox_work_read(&account, request, work, error, written),
             Event::ServerRules { account, rules, error } => self.server_rules_read(&account, rules, error),
             Event::FreeBusy { account, from, to, answers } => self.free_busy_answered(&account, from, to, answers),
             Event::Rooms { account, rooms, error } => self.rooms_answered(&account, rooms, error),

@@ -2220,6 +2220,7 @@ dependencies = [
  "mailcraft-smime",
  "mailcraft-store",
  "rand_core 0.10.1",
+ "serde_json",
 ]
 
 [[package]]

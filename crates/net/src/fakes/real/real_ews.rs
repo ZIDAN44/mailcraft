@@ -801,3 +801,32 @@ fn real_ews_changed_occurrences() {
         mailcraft_model::pim::ical::occurrences(&ours, t("2026-10-05T00:00:00Z"), t("2026-11-20T00:00:00Z")).iter().map(|o| o.start).collect();
     assert_eq!(seen, ["2026-10-05T09:00:00Z", "2026-10-13T14:00:00Z", "2026-10-26T09:00:00Z", "2026-11-02T09:00:00Z", "2026-11-09T09:00:00Z"].map(t));
 }
+
+/// The work time Outlook keeps for the mailbox: written (anew when it has none), changed in place,
+/// and read back as written, by a real server's `GetUserConfiguration`.
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_work_time() {
+    use mailcraft_model::pim::work_hours::{WorkHours, WorkPeriod, WorkZone};
+    let Some((url, user, password)) = server() else {
+        eprintln!("MAILCRAFT_REAL_EWS not set: skipped");
+        return;
+    };
+    let c = crate::ews::Client::connect(&url, &user, &password, &user).unwrap();
+    let mut seen = c.work_time(None).unwrap().0;
+    eprintln!("before: {seen:?}");
+    let zone = WorkZone { bias: -60, name: Some("W. Europe Standard Time".into()), ..WorkZone::default() };
+    // To the day's end too: midnight is written as the day's last second.
+    for p in [WorkPeriod { days: 0b001_1110, start: 7 * 60 + 30, end: 16 * 60 }, WorkPeriod { days: 0b100_0001, start: 9 * 60, end: 24 * 60 }] {
+        let (got, written) = c.work_time(Some((&WorkHours { periods: vec![p], zone: zone.clone() }, seen.as_ref()))).unwrap();
+        eprintln!("after: {got:?}");
+        assert!(written);
+        assert_eq!(got.as_ref().map(|h| h.periods.clone()), Some(vec![p]));
+        assert_eq!(c.work_time(None).unwrap().0.map(|h| h.periods), Some(vec![p]));
+        seen = got;
+    }
+    // Over one changed since it was seen (it had none, say): not written.
+    let p = WorkPeriod { days: 0b001_1111, start: 6 * 60, end: 14 * 60 };
+    let stale = c.work_time(Some((&WorkHours { periods: vec![p], zone }, None))).unwrap();
+    assert_eq!(stale, (seen, false));
+}

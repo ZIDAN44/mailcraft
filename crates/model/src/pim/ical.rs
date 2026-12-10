@@ -46,7 +46,7 @@ pub use showing::*;
 pub use tasks::TASK_STATUS;
 use tasks::*;
 use zones::*;
-pub use zones::{ZoneChange, ZoneRule, wall_clock, zone_rule};
+pub use zones::{ZoneChange, ZoneRule, wall_clock, year_rule, zone_rule};
 
 /// The most occurrences produced for one event in one expansion (and written, one by one, for a
 /// series a format can't keep as its rule).

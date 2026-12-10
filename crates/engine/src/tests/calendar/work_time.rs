@@ -2,6 +2,7 @@
 //! outside of.
 
 use mailcraft_model::dates::day_string;
+use mailcraft_model::pim::work_hours::{WorkHours, WorkPeriod, WorkZone};
 
 use super::*;
 
@@ -105,4 +106,268 @@ fn weeks_start_on_the_first_day_chosen() {
     s.run("calendar.firstDay", &json!({"day": 0})).unwrap();
     s.run("calendar.view", &json!({"mode": "week"})).unwrap();
     assert_eq!(s.cal_days(), (day("2026-10-19"), day("2026-10-26")), "Monday first again");
+}
+
+/// An Exchange account (EWS), this computer at UTC, its jobs so far taken.
+fn exchange(name: &str) -> (Session, String) {
+    let mut s = Session::open(Some(temp(name)), mailcraft_model::dates::Clock::new(NOW, 0));
+    let id = s
+        .run("account.add", &json!({"email": "zoe@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}))
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    s.take_jobs();
+    (s, id)
+}
+
+/// The work time jobs asked for since the last look: (account, what's to be written).
+fn work_jobs(s: &mut Session) -> Vec<(String, Option<WorkHours>)> {
+    s.take_jobs().into_iter().filter_map(|j| if let Job::WorkTime { account, set, .. } = j { Some((account, set)) } else { None }).collect()
+}
+
+/// A mailbox's work time, as its server gives it: hours in a zone `east` minutes from UTC.
+fn mailbox(days: u8, start: u16, end: u16, east: i32) -> WorkHours {
+    WorkHours { periods: vec![WorkPeriod { days, start, end }], zone: WorkZone { bias: -east, ..WorkZone::default() } }
+}
+
+fn said(s: &mut Session, id: &str, work: Option<WorkHours>) {
+    let request = asked(s, id);
+    s.apply(Event::WorkTime { account: id.into(), request, work, error: None, written: false });
+}
+
+/// A read of an account's mailbox asked now (as the hourly one is), its request.
+fn asked(s: &mut Session, id: &str) -> u64 {
+    s.work_requests += 1;
+    s.work_asked.insert(id.into(), (s.work_requests, false));
+    s.work_requests
+}
+
+/// The answer to the last ask of an account's mailbox (`written`: a write's, done).
+fn answer(s: &mut Session, id: &str, work: Option<WorkHours>, written: bool) {
+    let request = s.work_asked.get(id).map_or(0, |a| a.0);
+    s.apply(Event::WorkTime { account: id.into(), request, work, error: None, written });
+}
+
+/// Another Exchange account in `s`, its jobs so far taken.
+fn another(s: &mut Session, email: &str) -> String {
+    let id =
+        s.run("account.add", &json!({"email": email, "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"})).unwrap()["account"]
+            .as_str()
+            .unwrap()
+            .to_string();
+    s.take_jobs();
+    id
+}
+
+/// Gap 9: the work time Outlook set for an Exchange mailbox comes in, moved from the mailbox's
+/// zone to this computer's; one changed in Outlook since is taken, one changed here written
+/// over it, in its zone.
+#[test]
+fn a_mailboxs_work_time_is_taken_or_written_over() {
+    let (mut s, id) = exchange("mailbox-work");
+    // Read with its calendar, once an hour at most.
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::default() });
+    assert_eq!(work_jobs(&mut s), [(id.clone(), None)]);
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::default() });
+    assert_eq!(work_jobs(&mut s), [], "not again within the hour");
+    // Met for the first time, MailCraft's as it starts: the mailbox's. Tuesday to Saturday,
+    // 09:00 to 18:00 an hour east of here: 08:00 to 17:00 here.
+    let tue_sat = 0b011_1110;
+    said(&mut s, &id, Some(mailbox(tue_sat, 9 * 60, 18 * 60, 60)));
+    assert_eq!(s.work_time(), WorkPeriod { days: tue_sat, start: 8 * 60, end: 17 * 60 });
+    assert_eq!(work_jobs(&mut s), [], "nothing written");
+    assert!(s.notices.iter().any(|n| n.text.contains("Work time taken from your mailbox")), "said");
+    // The same again: nothing changes.
+    said(&mut s, &id, Some(mailbox(tue_sat, 9 * 60, 18 * 60, 60)));
+    assert_eq!((s.work_time().start, work_jobs(&mut s)), (8 * 60, vec![]));
+    // Changed in Outlook: taken.
+    said(&mut s, &id, Some(mailbox(tue_sat, 10 * 60, 18 * 60, 60)));
+    assert_eq!(s.work_time(), WorkPeriod { days: tue_sat, start: 9 * 60, end: 17 * 60 });
+    // Changed here: the mailbox is read at once, and written over in its own zone.
+    s.run("calendar.workTime", &json!({"start": "07:00"})).unwrap();
+    assert_eq!(work_jobs(&mut s), [(id.clone(), None)]);
+    said(&mut s, &id, Some(mailbox(tue_sat, 10 * 60, 18 * 60, 60)));
+    let written = mailbox(tue_sat, 8 * 60, 18 * 60, 60);
+    assert_eq!(work_jobs(&mut s), [(id.clone(), Some(written.clone()))]);
+    assert_eq!(s.work_time().start, 7 * 60, "MailCraft's kept");
+    // The mailbox gives it back: agreed, nothing more.
+    said(&mut s, &id, Some(written));
+    assert_eq!(work_jobs(&mut s), []);
+    assert_eq!(s.prefs.mailbox_work.get(&id), Some(&s.work_time()));
+    // Changed in both places since: MailCraft's.
+    s.run("calendar.workTime", &json!({"end": "16:00"})).unwrap();
+    work_jobs(&mut s);
+    said(&mut s, &id, Some(mailbox(tue_sat, 6 * 60, 12 * 60, 60)));
+    assert_eq!(work_jobs(&mut s), [(id.clone(), Some(mailbox(tue_sat, 8 * 60, 17 * 60, 60)))]);
+    assert_eq!((s.work_time().start, s.work_time().end), (7 * 60, 16 * 60));
+    // A server that couldn't be asked changes nothing.
+    let request = asked(&mut s, &id);
+    s.apply(Event::WorkTime { account: id.clone(), request, work: None, error: Some("the server couldn't be reached".into()), written: false });
+    assert_eq!((work_jobs(&mut s), s.work_time().start), (vec![], 7 * 60));
+    // Removed, the account's agreement goes with it.
+    s.run("account.remove", &json!({"account": id})).unwrap();
+    assert!(s.prefs.mailbox_work.is_empty());
+}
+
+/// A mailbox with no work time (Outlook never set one) gets MailCraft's, in this computer's
+/// zone, once it was set here; MailCraft's set here wins the first time too; and hours that a
+/// zone far off puts past midnight here are neither taken nor written. Other accounts' servers
+/// aren't asked.
+#[test]
+fn mailcrafts_work_time_goes_to_a_mailbox_that_has_none_or_where_it_was_set() {
+    let (mut s, id) = exchange("mailbox-work-none");
+    said(&mut s, &id, None);
+    assert_eq!(work_jobs(&mut s), [], "never set here: nothing to give");
+    s.run("calendar.workTime", &json!({"start": "08:30"})).unwrap();
+    assert_eq!(work_jobs(&mut s), [(id.clone(), None)]);
+    assert!(s.prefs.work_time_set);
+    said(&mut s, &id, None);
+    let here = WorkHours { periods: vec![WorkPeriod { start: 8 * 60 + 30, ..WorkPeriod::default() }], zone: WorkZone::default() };
+    assert_eq!(work_jobs(&mut s), [(id.clone(), Some(here))]);
+
+    let (mut s, id) = exchange("mailbox-work-mine");
+    s.run("calendar.workTime", &json!({"start": "09:30"})).unwrap();
+    assert_eq!(work_jobs(&mut s), [(id.clone(), None)], "read, to be written over");
+    said(&mut s, &id, Some(mailbox(0b001_1111, 8 * 60, 17 * 60, 0)));
+    assert_eq!(work_jobs(&mut s), [(id.clone(), Some(mailbox(0b001_1111, 9 * 60 + 30, 17 * 60, 0)))]);
+    assert_eq!(s.work_time().start, 9 * 60 + 30);
+
+    let (mut s, id) = exchange("mailbox-work-far");
+    // 09:00 to 18:00 ten hours west is 19:00 to 04:00 here.
+    said(&mut s, &id, Some(mailbox(0b001_1111, 9 * 60, 18 * 60, -600)));
+    assert_eq!((s.work_time(), work_jobs(&mut s)), (WorkPeriod::default(), vec![]));
+
+    let mut s = Session::open(Some(temp("mailbox-work-imap")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let imap = s.run("account.add", &json!({"email": "zoe@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    s.apply(Event::DavSynced { account: imap.clone(), sync: Box::default() });
+    s.run("calendar.workTime", &json!({"start": "09:30"})).unwrap();
+    assert_eq!(work_jobs(&mut s), []);
+}
+/// Review of gap 9: the work time is MailCraft's to give only once it was set here. Taken from
+/// the first mailbox met, it isn't written over a second's (nor one added again), and a change
+/// taken from one mailbox isn't written to the others; a change made here goes to all.
+#[test]
+fn mailboxes_keep_their_own_hours_till_the_work_time_is_set_here() {
+    let (mut s, a) = exchange("mailbox-work-two");
+    said(&mut s, &a, Some(mailbox(0b001_1111, 8 * 60, 16 * 60, 0)));
+    assert_eq!((s.work_time().start, s.prefs.work_time_set), (8 * 60, false), "taken, not set here");
+    let b = another(&mut s, "riley@contoso.example");
+    let theirs = mailbox(0b011_1110, 12 * 60, 20 * 60, 0);
+    said(&mut s, &b, Some(theirs.clone()));
+    assert_eq!((work_jobs(&mut s), s.work_time().start), (vec![], 8 * 60), "each keeps its own");
+    said(&mut s, &b, Some(theirs.clone()));
+    assert_eq!(work_jobs(&mut s), [], "agreed as they are");
+    // Changed in the first one's Outlook: taken, and not written to the second.
+    said(&mut s, &a, Some(mailbox(0b001_1111, 7 * 60, 15 * 60, 0)));
+    assert_eq!(s.work_time().start, 7 * 60);
+    said(&mut s, &b, Some(theirs.clone()));
+    assert_eq!(work_jobs(&mut s), []);
+    // Removed and added again: met as a second mailbox is, left as it is.
+    s.run("account.remove", &json!({"account": b})).unwrap();
+    let b = another(&mut s, "riley@contoso.example");
+    said(&mut s, &b, Some(theirs.clone()));
+    assert_eq!(work_jobs(&mut s), []);
+    // Changed here: written to both.
+    s.run("calendar.workTime", &json!({"end": "17:00"})).unwrap();
+    work_jobs(&mut s);
+    said(&mut s, &a, Some(mailbox(0b001_1111, 7 * 60, 15 * 60, 0)));
+    said(&mut s, &b, Some(theirs));
+    let ours = mailbox(0b001_1111, 7 * 60, 17 * 60, 0);
+    assert_eq!(work_jobs(&mut s), [(a, Some(ours.clone())), (b, Some(ours))]);
+}
+
+/// Review of gap 9: MailCraft's is written over the mailbox's as it was read (the worker
+/// writes nothing if Outlook changed it meanwhile); what the server keeps after is agreed on,
+/// not written again. An answer for an account removed since is let go.
+#[test]
+fn a_write_is_over_what_was_read_and_its_answer_agreed() {
+    let (mut s, id) = exchange("mailbox-work-written");
+    s.run("calendar.workTime", &json!({"start": "09:00", "end": "17:00"})).unwrap();
+    work_jobs(&mut s);
+    let read = mailbox(0b001_1111, 8 * 60, 16 * 60, 0);
+    said(&mut s, &id, Some(read.clone()));
+    let seen: Vec<_> = s.take_jobs().into_iter().filter_map(|j| if let Job::WorkTime { seen, .. } = j { Some(seen) } else { None }).collect();
+    assert_eq!(seen, [Some(read)], "over what was read");
+    let kept = mailbox(0b001_1111, 9 * 60, 17 * 60, 0);
+    answer(&mut s, &id, Some(kept), true);
+    assert_eq!(work_jobs(&mut s), []);
+    assert_eq!(s.prefs.mailbox_work.get(&id), Some(&s.work_time()), "agreed");
+    // Removed while a read was on its way: its answer leaves nothing and writes nothing.
+    s.run("calendar.workTime", &json!({"start": "10:00"})).unwrap();
+    s.run("account.remove", &json!({"account": id})).unwrap();
+    s.take_jobs();
+    answer(&mut s, &id, Some(mailbox(0b001_1111, 6 * 60, 12 * 60, 0)), false);
+    assert_eq!((work_jobs(&mut s), s.prefs.mailbox_work.len(), s.work_time().start), (vec![], 0, 10 * 60));
+}
+
+/// Review of gap 9: a write the worker didn't make, the mailbox having changed in Outlook since
+/// it was read, isn't asked again: what the mailbox says now, the newer, is taken.
+#[test]
+fn a_mailbox_changed_before_a_write_is_taken_not_written_over() {
+    let (mut s, id) = exchange("mailbox-work-refused");
+    s.run("calendar.workTime", &json!({"start": "09:00", "end": "17:00"})).unwrap();
+    work_jobs(&mut s);
+    said(&mut s, &id, Some(mailbox(0b001_1111, 8 * 60, 16 * 60, 0)));
+    assert_eq!(work_jobs(&mut s).len(), 1, "a write asked");
+    // Changed in Outlook meanwhile: not written, and said as it is now.
+    let outlook = mailbox(0b001_1111, 7 * 60, 15 * 60, 0);
+    answer(&mut s, &id, Some(outlook.clone()), false);
+    assert_eq!(work_jobs(&mut s), [], "not asked again");
+    assert_eq!((s.work_time().start, s.work_time().end), (7 * 60, 15 * 60), "taken");
+    // The next read finds them agreed.
+    said(&mut s, &id, Some(outlook));
+    assert_eq!(work_jobs(&mut s), []);
+}
+
+/// Review of gap 9: an answer still on its way when its account was removed and added again
+/// under the same id is the old account's: let go, the new one's own read taken.
+#[test]
+fn an_answer_for_an_account_before_it_was_added_again_is_let_go() {
+    let (mut s, id) = exchange("mailbox-work-again");
+    s.run("calendar.workTime", &json!({"start": "09:00"})).unwrap();
+    let old = s.work_asked.get(&id).map(|a| a.0);
+    s.run("account.remove", &json!({"account": id})).unwrap();
+    let again = another(&mut s, "zoe@contoso.example");
+    assert_eq!(again, id, "the same id");
+    let new = asked(&mut s, &again);
+    s.apply(Event::WorkTime {
+        account: id.clone(),
+        request: old.unwrap(),
+        work: Some(mailbox(0b001_1111, 6 * 60, 12 * 60, 0)),
+        error: None,
+        written: false,
+    });
+    assert_eq!((work_jobs(&mut s), s.prefs.mailbox_work.get(&id)), (vec![], None), "the old answer let go");
+    let theirs = mailbox(0b001_1111, 8 * 60, 16 * 60, 0);
+    s.apply(Event::WorkTime { account: id.clone(), request: new, work: Some(theirs.clone()), error: None, written: false });
+    assert_eq!(work_jobs(&mut s), [(id, Some(mailbox(0b001_1111, 9 * 60, 17 * 60, 0)))], "the new one's read: written over, set here");
+}
+
+/// Review of gap 9: whether the work time was set here is kept with the settings as it is, never
+/// read back as set: a work time taken from one mailbox, the app started again, doesn't go over
+/// a second mailbox's.
+#[test]
+fn a_work_time_taken_is_still_not_set_here_after_a_restart() {
+    let (mut s, a) = exchange("mailbox-work-restart");
+    said(&mut s, &a, Some(mailbox(0b001_1111, 8 * 60, 16 * 60, 0)));
+    assert_eq!((s.work_time().start, s.prefs.work_time_set), (8 * 60, false));
+    let saved = serde_json::to_value(&s.prefs).unwrap();
+    s.prefs = crate::Prefs::from_saved(&saved).unwrap().0;
+    assert!(!s.prefs.work_time_set, "kept as it was");
+    let b = another(&mut s, "riley@contoso.example");
+    said(&mut s, &b, Some(mailbox(0b011_1110, 12 * 60, 20 * 60, 0)));
+    assert_eq!((work_jobs(&mut s), s.work_time().start), (vec![], 8 * 60), "the second keeps its own");
+}
+
+/// Settings saved before MailCraft kept whether the work time was set here: hours not as they
+/// start were set here (no mailbox's could be taken then).
+#[test]
+fn a_work_time_saved_before_was_set_here() {
+    let read = |v: serde_json::Value| crate::Prefs::from_saved(&v).map(|(p, _)| p.work_time_set);
+    assert_eq!(read(json!({"workTime": {"days": 31, "start": 540, "end": 1020}})), Some(true));
+    assert_eq!(read(json!({"workTime": {"days": 31, "start": 480, "end": 1020}})), Some(false), "as it starts");
+    assert_eq!(read(json!({})), Some(false));
+    assert_eq!(read(json!({"workTime": {"days": 31, "start": 540, "end": 1020}, "workTimeSet": false})), Some(false), "said");
 }

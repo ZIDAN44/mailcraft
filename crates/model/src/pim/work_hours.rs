@@ -169,6 +169,30 @@ pub struct WorkZone {
 }
 
 impl WorkZone {
+    /// A zone of the database as Exchange writes one with someone's work hours: its offset and
+    /// its two changes of clocks in `year` (none when it has no summer time), and its Windows
+    /// name when it has one.
+    pub fn of_zone(zone: &crate::dates::zone::Zone, year: i64) -> WorkZone {
+        let r = crate::pim::ical::year_rule(zone, year);
+        let minutes = |s: i64| i32::try_from(s.div_euclid(60).clamp(-1440, 1440)).unwrap_or(0);
+        // Outlook's weekdays run from Sunday (0); a work time's, from Monday.
+        let change = |c: Option<crate::pim::ical::ZoneChange>, bias: i32| {
+            c.map(|c| ClockChange {
+                bias,
+                month: c.month,
+                order: c.nth,
+                weekday: (c.weekday + 6) % 7,
+                minute: u32::try_from(c.time.div_euclid(60)).unwrap_or(0),
+            })
+        };
+        WorkZone {
+            bias: -minutes(r.standard),
+            standard: change(r.to_standard, 0),
+            daylight: change(r.to_daylight, -minutes(r.daylight - r.standard)),
+            name: zone.windows_name().map(str::to_string),
+        }
+    }
+
     /// Seconds east of UTC at the instant `t`.
     pub fn offset_at(&self, t: i64) -> i64 {
         if let Some(zone) = self.name.as_deref().and_then(crate::dates::zone::Zone::named) {
@@ -261,5 +285,22 @@ mod tests {
         };
         assert_eq!(south.offset_at(MONDAY), 11 * 3600, "November there: summer");
         assert_eq!(WorkZone { bias: 300, ..Default::default() }.offset_at(MONDAY), -5 * 3600, "no changes");
+    }
+
+    /// A mailbox's work time is written in this computer's zone, as Exchange writes one: Berlin's
+    /// is Central Europe's above, with its Windows name; Tokyo's has no changes.
+    #[test]
+    fn a_zone_is_written_as_exchange_writes_one() {
+        let berlin = crate::dates::zone::Zone::named("Europe/Berlin").unwrap();
+        let z = WorkZone::of_zone(&berlin, 2026);
+        assert_eq!(z.bias, -60);
+        assert_eq!(z.standard, Some(ClockChange { bias: 0, month: 10, order: 5, weekday: 6, minute: 180 }));
+        assert_eq!(z.daylight, Some(ClockChange { bias: -60, month: 3, order: 5, weekday: 6, minute: 120 }));
+        assert_eq!(z.name.as_deref(), Some("W. Europe Standard Time"));
+        let unnamed = WorkZone { name: None, ..z };
+        assert_eq!((unnamed.offset_at(MONDAY), unnamed.offset_at(MONDAY - 140 * DAY)), (3600, 7200));
+        let tokyo = WorkZone::of_zone(&crate::dates::zone::Zone::named("Asia/Tokyo").unwrap(), 2026);
+        assert_eq!((tokyo.bias, tokyo.standard, tokyo.daylight), (-540, None, None));
+        assert_eq!(WorkZone::of_zone(&crate::dates::zone::Zone::Fixed(-18_000), 2026).bias, 300);
     }
 }

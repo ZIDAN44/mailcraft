@@ -485,6 +485,13 @@ pub struct Session {
     pub(crate) templates_shown: Arc<Vec<Template>>,
     /// When mail was last moved (Unix seconds): its Undo waits for a server to have moved it.
     pub(crate) moved_at: i64,
+    /// When each account's mailbox was last asked for its work time (Unix seconds).
+    pub(crate) work_read: HashMap<String, i64>,
+    /// Each account's latest ask of its mailbox's work time: its request, and whether it was to
+    /// write. An answer to another (older, or the account's before it was removed) is let go.
+    pub(crate) work_asked: HashMap<String, (u64, bool)>,
+    /// The last work time request made.
+    pub(crate) work_requests: u64,
     /// Mail moved or copied into a folder on this computer, waiting for its source (issue #82).
     pub(crate) transfers: Vec<mailboxes::Transfer>,
     /// Old mail being archived to a data file (issue #179), one at a time.
