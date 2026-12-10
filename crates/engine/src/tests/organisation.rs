@@ -426,4 +426,10 @@ fn an_organisation_keeps_every_message_offline() {
     // Not a count: refused, said.
     s.set_organisation(org(json!({"settings": {"keepOfflineMb": -1, "keepOffline": "lots"}})));
     assert_eq!(s.org.notes.len(), 2, "{:?}", s.org.notes);
+    // Nor a part of one: half a megabyte was taken as 0, no limit.
+    s.set_organisation(org(json!({"settings": {"keepOfflineMb": 0.5, "keepOffline": 40.5}})));
+    assert_eq!(s.org.notes.len(), 2, "{:?}", s.org.notes);
+    assert_eq!(s.prefs.keep_offline_mb, 64, "left as it was");
+    s.set_organisation(org(json!({"settings": {"keepOfflineMb": 5.0}})));
+    assert_eq!(s.prefs.keep_offline_mb, 5, "a whole number written with a point");
 }

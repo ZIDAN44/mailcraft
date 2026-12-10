@@ -25,9 +25,10 @@ pub fn offline_mb(v: &Value) -> Option<u32> {
     count(v).map(|n| u32::try_from(n.min(u64::from(OFFLINE_MB_MAX))).unwrap_or(OFFLINE_MB_MAX))
 }
 
-/// A count as the commands take one: a whole number, or one written with a point (`20.0`).
+/// A count: a whole number, written with a point or not (`20.0`). Not one with a fraction:
+/// `0.5` MB was taken as 0, no limit at all.
 fn count(v: &Value) -> Option<u64> {
-    v.as_u64().or_else(|| v.as_f64().filter(|f| *f >= 0.0 && f.is_finite()).map(|f| f as u64))
+    v.as_u64().or_else(|| v.as_f64().filter(|f| *f >= 0.0 && f.is_finite() && f.fract() == 0.0).map(|f| f as u64))
 }
 
 /// `keepOffline` read as `account.keepMail` takes it: an organisation's `"all"` was refused,
