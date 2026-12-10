@@ -16,6 +16,7 @@
 //! UIDs expunged since the cached HIGHESTMODSEQ (`VANISHED (EARLIER)`) and the changed flags, so
 //! a large folder no longer needs a UID search over everything cached.
 
+use std::collections::HashSet;
 use std::io::{Read, Write};
 
 use mailcraft_mime as mime;
@@ -603,9 +604,15 @@ fn prefetch<S: Read + Write>(
     }
     let mut fetched = 0;
     let mut said = 0;
+    // Only those asked for, each once: a server answering with others (or the same twice) had
+    // them counted as come, and the folder synced again for more, forever.
+    let mut asked: HashSet<u32> = wanted.iter().map(|(uid, _)| *uid).collect();
     for chunk in body_chunks(&wanted) {
         for f in c.uid_fetch(&uid_set(&chunk), "UID BODY.PEEK[]", "")? {
             let Some(raw) = &f.body else { continue };
+            if !asked.remove(&f.uid) {
+                continue;
+            }
             let Some(m) = st.find_mut(f.uid) else { continue };
             if_kept(store, account, seen, || store.write_body(&m.key, raw))?;
             fill_from_source(m, raw);

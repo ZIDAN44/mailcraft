@@ -103,3 +103,20 @@ fn downloads_ahead_are_shown_as_they_come() {
     assert_eq!(seen, [10, 20, 30, 40], "shown as they came");
     assert_eq!(kept(&store), 45);
 }
+
+/// A hostile server answering a download ahead with other messages than those asked: none of
+/// them is taken, nothing asked came, and the folder isn't synced again for more (it was, a
+/// batch after another, forever).
+#[test]
+fn a_server_sending_other_messages_ends_the_batches() {
+    let st = State::new();
+    folder_of(&st, 25, &[]);
+    st.lock().unwrap().bodies_of_others = true;
+    let store = store("offline-others");
+    let mut c = login(&st);
+    for _ in 0..2 {
+        let r = sync_folder(&mut c, &store, "a1", "INBOX", &all(10)).unwrap();
+        assert_eq!((r.fetched, r.more_ahead), (0, false));
+    }
+    assert_eq!(kept(&store), 0, "nothing taken that wasn't asked for");
+}
