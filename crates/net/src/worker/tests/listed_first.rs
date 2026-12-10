@@ -80,3 +80,32 @@ fn changes_waiting_stay_on_the_lists_saved_as_sources_come() {
     assert_eq!(changed(), (true, true), "and once they all have");
     pool.submit(Job::Remove { account: "a1".into() });
 }
+
+/// A folder emptied here while a batch of its sources is on its way: the list saved meanwhile is
+/// empty, and the sources that came go with their messages (they stayed, in no list, the changes
+/// put back at the end finding no message to take out).
+#[test]
+fn sources_of_a_folder_emptied_meanwhile_go_with_it() {
+    let st = State::new();
+    for i in 1..=30 {
+        st.lock().unwrap().add("INBOX", &format!("Note {i}"), &[]);
+    }
+    let store = crate::fake::store("listed-emptied");
+    crate::fakes::fake_dav::looked_for_today(&store, "a1");
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    pool.opts.ahead_per_sync = 100;
+    let (hold, holding) = Hold::on("BODY.PEEK[]");
+    st.lock().unwrap().hold_on = Some(hold);
+    pool.submit(Job::SetSync { messages: 0, offline: mailcraft_model::OFFLINE_ALL, offline_mb: 20 });
+    let account = AccountConfig { smtp: no_smtp(), ..imap_account("a1", serve_tcp(&st)) };
+    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    holding.came();
+    let keys: Vec<MessageKey> = store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).collect();
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::EmptyFolder { path: "INBOX".into() } });
+    crate::waiting::eventually("the Inbox emptied here", || store.load_folder("a1", "INBOX").unwrap().messages.is_empty());
+    holding.go(LetGo::Answer);
+    crate::waiting::until_idle(&pool, "a1");
+    let left: Vec<u32> = keys.iter().filter(|k| store.has_body(k)).map(|k| k.uid).collect();
+    assert!(left.is_empty(), "sources with no message: {left:?}");
+    pool.submit(Job::Remove { account: "a1".into() });
+}

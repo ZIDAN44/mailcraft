@@ -18,10 +18,10 @@ pub(crate) struct Changed {
 
 impl FolderState {
     /// `op`, a change to `account`'s mail, put on this list of its `folder` as
-    /// [`Store::apply_op`](crate::Store::apply_op) puts it on the one saved. Whether it changed
-    /// anything of it.
-    pub fn put_on(&mut self, account: &str, folder: &str, op: &Op) -> bool {
-        self.change(account, folder, op).is_some()
+    /// [`Store::apply_op`](crate::Store::apply_op) puts it on the one saved. The messages it took
+    /// out of the folder: their sources go once the list is saved without them.
+    pub fn put_on(&mut self, account: &str, folder: &str, op: &Op) -> Vec<MessageKey> {
+        self.change(account, folder, op).map(|c| c.gone).unwrap_or_default()
     }
 
     /// [`FolderState::put_on`], saying what changed (`None`: nothing of this folder).

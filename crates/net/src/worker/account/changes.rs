@@ -327,15 +327,14 @@ impl Worker {
 
     /// The changes waiting here that touch `path` put on its list `fs` as a sync is about to save
     /// it ([`Midway::waiting`]): what's saved and shown before the sync ends has them, as what's
-    /// saved after it does ([`Self::reapply_waiting`]).
-    pub(crate) fn put_back_waiting(store: &Store, account: &str, path: &str, fs: &mut mailcraft_store::FolderState) {
+    /// saved after it does ([`Self::reapply_waiting`]). The messages they took out of it, whose
+    /// sources are to go once it's saved.
+    pub(crate) fn put_back_waiting(store: &Store, account: &str, path: &str, fs: &mut mailcraft_store::FolderState) -> Vec<MessageKey> {
         let waiting = store.load_ops(account).unwrap_or_else(|e| {
             log::warn!("the changes waiting couldn't be read, so none is put back over {path}: {e}");
             Vec::new()
         });
-        for op in waiting.iter().filter(|op| touches(op, path)) {
-            fs.put_on(account, path, op);
-        }
+        waiting.iter().filter(|op| touches(op, path)).flat_map(|op| fs.put_on(account, path, op)).collect()
     }
 
     /// Replay offline changes on the server, oldest first.
