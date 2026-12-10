@@ -494,8 +494,9 @@ impl Worker {
                 // the same as before or not (the window counted mail read here that another
                 // device has marked unread again since).
                 let touched = r.touched() || first;
-                // More to download ahead than one sync takes: the folder again, after what's
-                // waiting (a message opened meanwhile isn't held up by the next thousand).
+                // More to download ahead (or to list) than one sync takes: the folder again,
+                // after what's waiting (a message opened meanwhile isn't held up by the next
+                // thousand).
                 if r.more_ahead {
                     push_job(&mut self.queue, Job::SyncFolder { account: id.clone(), folder: path.to_string() });
                 }

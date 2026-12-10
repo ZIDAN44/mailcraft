@@ -121,6 +121,9 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
   - It fetches headers in `$batch` requests and waits as told by `Retry-After` when the server
     answers 429 (too many requests).
   - It sends the message's MIME source with `sendMail`.
+  - With every message kept, a folder's first sync lists its newest 1000 and each next one four
+    times as many (`listed_now` in `exchange/window.rs`), one after another, so a folder of
+    tens of thousands shows in seconds. EWS does the same.
 - **EWS** (`crates/net/src/exchange/ews.rs`), Exchange Web Services, serves on-premises Exchange
   2010 SP2 and later.
   - It signs in with NTLMv2 (Windows sign-in) or Basic, and finds the server with Autodiscover.

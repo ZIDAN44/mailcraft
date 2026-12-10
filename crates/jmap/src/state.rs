@@ -218,8 +218,8 @@ pub struct SyncReport {
     /// Message sources downloaded ahead (their summaries filled in, their words searchable).
     pub fetched: usize,
     /// More are to be downloaded ahead than one sync takes ([`PREFETCH_PER_SYNC`], or
-    /// [`AHEAD_BYTES_PER_SYNC`]), and some came this time: the folder is synced again at once for
-    /// the next ones.
+    /// [`AHEAD_BYTES_PER_SYNC`]), and some came this time, or (Exchange) more of the window is to
+    /// be listed than this sync did: the folder is synced again at once for the next ones.
     pub more_ahead: bool,
 }
 

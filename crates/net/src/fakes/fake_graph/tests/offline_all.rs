@@ -143,3 +143,48 @@ fn text_too_big_is_downloaded_once_too() {
     let downloads = server.data.lock().unwrap().calls.iter().filter(|c| c.ends_with("$value")).count();
     assert_eq!(downloads, 4, "each downloaded once");
 }
+
+fn notes(d: &mut Data, inbox: &str, count: u32) {
+    for n in 1..=count {
+        let raw = format!("From: Sam <sam@contoso.example>\r\nSubject: Note {n}\r\nMessage-ID: <n{n}@x>\r\n\r\nHello {n}\r\n");
+        d.deliver(inbox, raw.as_bytes(), false, &format!("2024-05-01T{:02}:{:02}:{:02}Z", n / 3600, n / 60 % 60, n % 60));
+    }
+}
+
+/// Every message kept in a big folder: the first sync lists the newest thousand (shown in
+/// seconds; every header of tens of thousands came before anything was), the next the rest.
+#[test]
+fn a_big_folder_is_listed_a_part_at_a_time() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    notes(&mut d, &inbox, 2500);
+    let server = serve(d);
+    let store = crate::fake::store("graph-listed-in-parts");
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = mailcraft_jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    let opts = crate::sync::SyncOptions { window: usize::MAX, prefetch: 0, ..Default::default() };
+    let mut sync = || crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, 0, &mut || {}).unwrap();
+    let first = sync();
+    let listed = store.load_folder("a1", "INBOX").unwrap().messages;
+    assert_eq!((first.new, first.more_ahead), (1000, true), "the newest thousand, and more to list");
+    assert_eq!(listed.first().map(|m| m.subject.as_str()), Some("Note 2500"), "the newest first");
+    let second = sync();
+    assert_eq!((second.new, second.removed, second.more_ahead), (1500, 0, false), "the rest, the first kept");
+    assert_eq!(store.load_folder("a1", "INBOX").unwrap().messages.len(), 2500);
+}
+
+/// The worker lists the next part at once, without waiting for the next check of the folder.
+#[test]
+fn the_worker_lists_the_rest_of_a_big_folder_at_once() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    notes(&mut d, &inbox, 1200);
+    let server = serve(d);
+    let store = crate::fake::store("graph-listed-by-worker");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::SetSync { messages: 0, offline: 0, offline_mb: 20 });
+    pool.submit(Job::Start { account: account("a1", &server.base), password: Some(Secret(TOKEN.into())) });
+    until(&pool, "every message listed", |_| store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.len() == 1200));
+    pool.submit(Job::Remove { account: "a1".into() });
+}

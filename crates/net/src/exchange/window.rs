@@ -68,7 +68,6 @@ pub(crate) fn sync_folder_as<W: Window>(
     midway: &mut dyn Midway,
 ) -> Result<SyncReport> {
     let id = st.mailbox(folder)?.to_string();
-    let (newest, (total, unread), listed) = c.newest_in(&id, opts.window)?;
     let mut fs = store.load_folder(account, folder)?;
     let mut report = SyncReport::default();
     if fs.validity != VALIDITY && (fs.validity != 0 || !fs.messages.is_empty()) {
@@ -76,6 +75,10 @@ pub(crate) fn sync_folder_as<W: Window>(
         fs = FolderState::default();
         report.reset = true;
     }
+    let window = listed_now(opts.window, fs.messages.len());
+    let (newest, (total, unread), listed) = c.newest_in(&id, window)?;
+    // The window only partly listed, and the folder holds more: the next part after this one.
+    let more_listed = window < opts.window && newest.len() >= window;
     fs.validity = VALIDITY;
     let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
     // Found by a search of the server past the window: kept while still in the folder.
@@ -122,10 +125,24 @@ pub(crate) fn sync_folder_as<W: Window>(
     if report.new + report.changed + report.removed > 0 || report.reset {
         midway.shown();
     }
-    (report.fetched, report.more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, midway)?;
+    let more_ahead;
+    (report.fetched, more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, midway)?;
+    report.more_ahead = more_ahead || more_listed;
     report.total = total;
     report.unread = unread;
     Ok(report)
+}
+
+/// The first sync of a big window lists this many (newest first), so the list shows in seconds
+/// rather than once every header of a folder of tens of thousands has come.
+pub(crate) const LIST_FIRST: usize = 1000;
+
+/// How many of a folder's newest to list this sync when `kept` are in its list: four times as
+/// many each sync ([`SyncReport::more_ahead`] asks for the next at once), up to `window`. Each
+/// sync lists again what the last one did (the newest come first), so the steps grow: a folder
+/// of 60,000 is listed in four syncs, about 81,000 entries in all.
+pub(crate) fn listed_now(window: usize, kept: usize) -> usize {
+    window.min(kept.saturating_mul(4).max(LIST_FIRST))
 }
 
 /// The newest messages' sources brought into the cache, unless `account` was removed since it
