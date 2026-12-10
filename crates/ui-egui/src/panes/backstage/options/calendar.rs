@@ -35,20 +35,11 @@ pub(super) fn calendar(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
                 }
             }
         });
-        setting_by(s, "calendar.workTime", ui, t, false, tl!("Work hours"), Some(tl!("The calendar shades the hours outside them")), |ui| {
-            ui.horizontal(|ui| {
-                let start = |ui: &mut Ui| time_choice(s, ui, "work-start", tl!("Start time"), w.start, 0..=w.end.saturating_sub(30));
-                // The last end in the list is 23:30, so midnight isn't read as the day's start.
-                let end = |ui: &mut Ui| time_choice(s, ui, "work-end", tl!("End time"), w.end, (w.start + 30)..=LAST_END.max(w.end));
-                let (start, end) = if from_end(ui) {
-                    let e = end(ui);
-                    ui.label("–");
-                    (start(ui), e)
-                } else {
-                    let a = start(ui);
-                    ui.label("–");
-                    (a, end(ui))
-                };
+        // Gap 9: one set of hours for all the days worked, or (as new Outlook's) each day's own.
+        let each = s.hours_each_day();
+        if !each {
+            setting_by(s, "calendar.workTime", ui, t, false, tl!("Work hours"), Some(tl!("The calendar shades the hours outside them")), |ui| {
+                let (start, end) = hours_choice(s, ui, "work", "", (w.start, w.end));
                 if let Some(m) = start {
                     acts.push(Action::Run("calendar.workTime", json!({"start": hhmm(m)})));
                 }
@@ -56,7 +47,29 @@ pub(super) fn calendar(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
                     acts.push(Action::Run("calendar.workTime", json!({"end": hhmm(m)})));
                 }
             });
+        }
+        let label = tl!("Different hours each day");
+        setting_by(s, "calendar.workTime", ui, t, false, label, Some(tl!("A mailbox is given the earliest start and the latest end")), |ui| {
+            let mut on = each;
+            if widgets::switch(ui, t, &mut on, label).changed() {
+                acts.push(Action::Run("calendar.workTime", json!({"eachDay": on})));
+            }
         });
+        if each {
+            // The days worked, from the week's first day as the Work days row.
+            for d in dates::week_days(s.clock.first_day).into_iter().filter(|d| w.works_on(*d)) {
+                let name = tl!(dates::weekday_long(A_MONDAY + i64::from(d)));
+                setting_by(s, "calendar.workTime", ui, t, false, name, None, |ui| {
+                    let (start, end) = hours_choice(s, ui, &format!("work-{d}"), name, s.day_hours(d));
+                    if let Some(m) = start {
+                        acts.push(Action::Run("calendar.workTime", json!({"day": d, "start": hhmm(m)})));
+                    }
+                    if let Some(m) = end {
+                        acts.push(Action::Run("calendar.workTime", json!({"day": d, "end": hhmm(m)})));
+                    }
+                });
+            }
+        }
         // Gap 9: hours taken from a mailbox far off keep its time zone (they'd run past midnight
         // in this computer's); a click puts them in this one, as they read.
         if let Some(zone) = &s.prefs.work_zone {
@@ -139,6 +152,27 @@ fn utc_text(east: i64) -> String {
     }
     let sign = if m < 0 { '−' } else { '+' };
     format!("UTC{sign}{:02}:{:02}", m.abs() / 60, m.abs() % 60)
+}
+
+/// A day's start and end, each picked by the half hour, in reading order; the one picked, when
+/// it's another. `day` names them to a screen reader with their day (each day's row has its own).
+fn hours_choice(s: &Session, ui: &mut Ui, id: &str, day: &str, (start, end): (u16, u16)) -> (Option<u16>, Option<u16>) {
+    let named = |what: &str| if day.is_empty() { what.to_string() } else { format!("{day}, {what}") };
+    ui.horizontal(|ui| {
+        let first = |ui: &mut Ui| time_choice(s, ui, &format!("{id}-start"), &named(tl!("Start time")), start, 0..=end.saturating_sub(30));
+        // The last end in the list is 23:30, so midnight isn't read as the day's start.
+        let last = |ui: &mut Ui| time_choice(s, ui, &format!("{id}-end"), &named(tl!("End time")), end, (start + 30)..=LAST_END.max(end));
+        if from_end(ui) {
+            let e = last(ui);
+            ui.label("–");
+            (first(ui), e)
+        } else {
+            let a = first(ui);
+            ui.label("–");
+            (a, last(ui))
+        }
+    })
+    .inner
 }
 
 /// `08:30`, as the command takes a time.

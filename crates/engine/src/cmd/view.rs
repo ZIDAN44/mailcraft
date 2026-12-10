@@ -463,10 +463,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                     .map(|(h, m)| h * 60 + m);
                 minutes.map(Some).ok_or_else(|| CmdError::Params(format!("`{key}` is a time of day (HH:MM), not `{t}`")))
             };
+            if let Some(on) = p::bool(v, "eachDay") {
+                s.set_hours_each_day(on)?;
+            }
             let (start, end) = (time("start")?, time("end")?);
-            s.set_work_time(days.as_deref(), start, end)
-        }).setting("work_time")
-        .params(r#"{"days"?: [number] (0 Monday … 6 Sunday), "start"?: "HH:MM", "end"?: "HH:MM"}"#),
+            let day = match v.get("day") {
+                None | Some(serde_json::Value::Null) => None,
+                Some(d) => Some(d.as_u64().and_then(|d| u32::try_from(d).ok()).unwrap_or(u32::MAX)),
+            };
+            s.set_work_time(days.as_deref(), start, end, day)
+        }).setting("work_time,day_hours")
+        .params(r#"{"days"?: [number] (0 Monday … 6 Sunday), "start"?: "HH:MM", "end"?: "HH:MM", "eachDay"?: bool (each day its own hours), "day"?: number (the one whose own hours "start" and "end" set)}"#),
         // Gap 9: the work hours taken in a far mailbox's time zone, put back in this computer's.
         CommandSpec::new("calendar.workTimeHere", "Use this computer's time zone", "File › Options › Calendar", |s, _| {
             s.work_time_here();

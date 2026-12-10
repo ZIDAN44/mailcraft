@@ -870,19 +870,20 @@ Work hours
 The calendar shades the hours outside them
 Options
 General
-First day of week
-Monday
-Weeks start on it in the calendar and the lists
+Different hours each day
+Off
+A mailbox is given the earliest start and the latest end
 Mail
 Calendar
-Show week numbers | Off
-Data files
+First day of week
+Monday
+Data files | Weeks start on it in the calendar and the lists
 Privacy and safety
-Reminders over other apps' windows
-AI agents | On
-The Reminders window comes up over the app you're working in, without taking the keyboard from it
+AI agents | Show week numbers | Off
 About
-Exit
+Reminders over other apps' windows
+On
+Exit | The Reminders window comes up over the app you're working in, without taking the keyboard from it
 Online meetings
 Your own meeting rooms (a BigBlueButton, Jitsi or other room's link, and its access code). Add online meeting in an event adds one: its link as the place, and how to join in the notes.
 Add an online meeting to all meetings with guests
@@ -890,8 +891,6 @@ Off
 The first room's, as the meeting is made
 Add a room | Add room…
 Meeting hosts
-Links to these servers join a meeting (Teams, Zoom, Google Meet, Webex, BigBlueButton rooms and your rooms' servers already do)
-jitsi.example.org | Add
 
 ## File, Options, Data files
 Back

@@ -77,9 +77,9 @@ pub use mailboxes::{ARRANGE_HEADINGS, Arrange, ListFilter, PINNED_HEADING, ROW_A
 pub use opening::SenderMarks;
 pub use organize::{junk, quick_steps, search_folders, server_rules};
 pub use prefs::{
-    ACCENTS, AGENTS_ALWAYS_MAX, AgreedWork, COLUMN_WIDTH, CtrlEnter, DICTIONARY_MAX, FolderDensity, ListColumn, ListColumns, NORMAL_TEXT, NotesOrder,
-    OpenGroups, Prefs, ReadInPane, ReadingPane, SenderAddresses, StartIn, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb, dictionary_word,
-    text_size_step,
+    ACCENTS, AGENTS_ALWAYS_MAX, AgreedWork, COLUMN_WIDTH, CtrlEnter, DICTIONARY_MAX, DayHours, FolderDensity, ListColumn, ListColumns, NORMAL_TEXT,
+    NotesOrder, OpenGroups, Prefs, ReadInPane, ReadingPane, SenderAddresses, StartIn, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb,
+    dictionary_word, text_size_step,
 };
 pub mod pim;
 pub use pim::invite;

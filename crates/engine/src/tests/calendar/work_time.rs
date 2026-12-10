@@ -301,6 +301,53 @@ fn a_change_of_clocks_in_one_zone_changes_neither() {
     assert!(s.notices.is_empty(), "nothing taken");
 }
 
+/// Gap 9: each day may have hours of its own (a shorter Friday): the calendar shades each day's,
+/// a mailbox is given the earliest start to the latest end, and one set of hours for all again
+/// takes those most days had.
+#[test]
+fn each_day_may_have_hours_of_its_own() {
+    let (mut s, id) = exchange("each-day");
+    assert!(s.run("calendar.workTime", &json!({"day": 4, "end": "13:00"})).is_err(), "not till the days have their own");
+    s.run("calendar.workTime", &json!({"eachDay": true})).unwrap();
+    assert!(s.hours_each_day());
+    s.run("calendar.workTime", &json!({"day": 4, "end": "13:00"})).unwrap();
+    s.run("calendar.workTime", &json!({"day": 0, "start": "09:30"})).unwrap();
+    let got = s.run("calendar.workTime", &json!({"day": 1, "start": "07:00", "end": "15:00"})).unwrap();
+    assert_eq!(got["eachDay"][4], json!({"day": 4, "start": "08:00", "end": "13:00"}));
+    // Monday 19 October 2026 to Friday 23rd, this computer at UTC.
+    let monday = day("2026-10-19") * 86_400;
+    let spans = s.work_spans(monday, monday + 7 * 86_400);
+    let at = |d: i64, h0: i64, h1: i64| (monday + d * 86_400 + h0, monday + d * 86_400 + h1);
+    assert_eq!(
+        spans,
+        [at(0, 34_200, 61_200), at(1, 25_200, 54_000), at(2, 28_800, 61_200), at(3, 28_800, 61_200), at(4, 28_800, 46_800)],
+        "Monday from 09:30, Tuesday 07:00 to 15:00, Friday to 13:00"
+    );
+    // The mailbox: one set of hours, 07:00 (Tuesday's start) to 17:00 (the latest end).
+    work_jobs(&mut s);
+    said(&mut s, &id, Some(mailbox(0b001_1111, 8 * 60, 17 * 60, 0)));
+    assert_eq!(work_jobs(&mut s), [(id.clone(), Some(mailbox(0b001_1111, 7 * 60, 17 * 60, 0)))]);
+    said(&mut s, &id, Some(mailbox(0b001_1111, 7 * 60, 17 * 60, 0)));
+    assert_eq!(work_jobs(&mut s), [], "agreed");
+    // A day's own hours within those: the mailbox's stay as they are, not asked again.
+    s.run("calendar.workTime", &json!({"day": 2, "end": "16:00"})).unwrap();
+    assert_eq!(work_jobs(&mut s), []);
+    // One set of hours for all again: those most days have (Wednesday's and Thursday's, 08:00 to
+    // 17:00; the others each have their own).
+    s.run("calendar.workTime", &json!({"day": 2, "end": "17:00"})).unwrap();
+    s.run("calendar.workTime", &json!({"eachDay": false})).unwrap();
+    assert!(!s.hours_each_day());
+    assert_eq!((s.work_time().start, s.work_time().end), (8 * 60, 17 * 60), "Wednesday and Thursday's, most days'");
+    // Changed in Outlook: taken, the same hours every day again.
+    s.run("calendar.workTime", &json!({"eachDay": true})).unwrap();
+    s.run("calendar.workTime", &json!({"day": 4, "end": "13:00"})).unwrap();
+    work_jobs(&mut s);
+    said(&mut s, &id, Some(mailbox(0b001_1111, 8 * 60, 17 * 60, 0)));
+    said(&mut s, &id, Some(mailbox(0b001_1111, 9 * 60, 18 * 60, 0)));
+    assert!(!s.hours_each_day(), "the mailbox's one set of hours");
+    assert_eq!((s.work_time().start, s.work_time().end), (9 * 60, 18 * 60));
+}
+
 /// Review of gap 9: the work time is MailCraft's to give only once it was set here. Taken from
 /// the first mailbox met, it isn't written over a second's (nor one added again), and a change
 /// taken from one mailbox isn't written to the others; a change made here goes to all.
@@ -429,6 +476,20 @@ fn a_work_time_saved_before_was_set_here() {
     assert_eq!(read(json!({"workTime": {"days": 31, "start": 480, "end": 1020}})), Some(false), "as it starts");
     assert_eq!(read(json!({})), Some(false));
     assert_eq!(read(json!({"workTime": {"days": 31, "start": 540, "end": 1020}, "workTimeSet": false})), Some(false), "said");
+}
+
+/// Settings whose days' own hours name no weekday (edited by hand) have no hours of each day's
+/// own: the work time's hold every day, and the switch turns them on.
+#[test]
+fn hours_of_no_weekday_are_no_days_own() {
+    let (mut s, _) = exchange("each-day-none");
+    s.prefs.day_hours.insert(9, crate::session::DayHours { start: 6 * 60, end: 7 * 60 });
+    assert!(!s.hours_each_day());
+    let got = s.run("calendar.workTime", &json!({})).unwrap();
+    assert!(got.get("eachDay").is_none(), "{got}");
+    s.run("calendar.workTime", &json!({"eachDay": true})).unwrap();
+    assert!(s.hours_each_day());
+    assert_eq!(s.day_hours(0), (8 * 60, 17 * 60));
 }
 
 /// Review of gap 9: a change made here written to two mailboxes, one of them changed in Outlook

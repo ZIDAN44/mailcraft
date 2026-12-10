@@ -19,6 +19,9 @@
 //! isn't written again and again. An answer to an ask that's no longer the account's latest is let
 //! go.
 //!
+//! Days with hours of their own are given to a mailbox as the earliest start to the latest end
+//! (`work_summary`), and compared as that; one taken from a mailbox has its hours every day.
+//!
 //! Each keeps its hours in a time zone of its own (Outlook's are the mailbox's). The mailbox's are
 //! moved into the work time's (this computer's, unless one was kept), and MailCraft's into the
 //! mailbox's to be written; where that takes them past midnight, they're kept in their own zone
@@ -89,7 +92,7 @@ impl Session {
         let request = self.work_requests;
         // A write's: the work time it gives the mailbox, agreed on once written.
         let wrote =
-            set.as_ref().map(|_| AgreedWork { local: self.work_time(), zone: self.prefs.work_zone.clone(), mailbox: WorkHours::default() });
+            set.as_ref().map(|_| AgreedWork { local: self.work_summary(), zone: self.prefs.work_zone.clone(), mailbox: WorkHours::default() });
         self.work_asked.insert(account.to_string(), (request, wrote));
         self.jobs.push(Job::WorkTime { account: account.to_string(), request, set, seen });
     }
@@ -121,7 +124,8 @@ impl Session {
             log::info!("{account}: the mailbox's work time: {e}");
             return;
         }
-        let local = self.work_time();
+        // One set of hours for the days, as a mailbox keeps them.
+        let local = self.work_summary();
         let zone = self.prefs.work_zone.clone();
         let set_here = self.prefs.work_time_set;
         let Some(h) = work else {
@@ -176,7 +180,9 @@ impl Session {
                 Some(p) => (p, zone),
                 None => (theirs, Some(h.zone.clone())),
             };
+            // One set of hours for every day, as the mailbox's are.
             self.prefs.work_time = taken;
+            self.prefs.day_hours.clear();
             self.prefs.work_zone = zone.clone();
             if refused {
                 // A change made here gave way to one made in Outlook: the other mailboxes, which

@@ -132,6 +132,13 @@ impl OpenGroups {
     }
 }
 
+/// One day's work hours, minutes past midnight.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayHours {
+    pub start: u16,
+    pub end: u16,
+}
+
 /// A work time a mailbox and MailCraft agreed on: each side as it was then, so a change on
 /// either is told as its own, whatever their time zones.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -194,6 +201,10 @@ pub struct Prefs {
     /// The days and hours worked (issue #185): the work week shows those days, and the day and
     /// week views shade the hours outside.
     pub work_time: mailcraft_model::pim::work_hours::WorkPeriod,
+    /// Hours of each weekday's own (0 Monday … 6 Sunday), when they differ from day to day (as
+    /// new Outlook's work hours may); none, the work time's hours every day worked.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub day_hours: BTreeMap<u8, DayHours>,
     /// The time zone the work hours are in, as Outlook keeps one with them: `None` for this
     /// computer's; a mailbox's when its hours, taken from it, would run past midnight here.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -587,6 +598,7 @@ impl Default for Prefs {
             calendar_week_numbers: false,
             first_day: 0,
             work_time: mailcraft_model::pim::work_hours::WorkPeriod::default(),
+            day_hours: BTreeMap::new(),
             work_zone: None,
             mailbox_work: BTreeMap::new(),
             work_time_set: false,
@@ -708,7 +720,7 @@ impl Prefs {
         // Saved before MailCraft kept whether the work time was set here: one not as it starts
         // was (no mailbox's could be taken then).
         if saved.get("workTimeSet").is_none() {
-            p.work_time_set = p.work_time != mailcraft_model::pim::work_hours::WorkPeriod::default();
+            p.work_time_set = p.work_time != mailcraft_model::pim::work_hours::WorkPeriod::default() || p.day_hours.keys().any(|d| *d < 7);
         }
         Some((p, unread))
     }
