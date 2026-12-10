@@ -105,6 +105,9 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
 - Menus and drop-down lists are opened through `crate::menus` (`drop_down`, `right_click`,
   `submenu`, a list's `show_choices`), which start their items from the side the text starts on;
   egui's own calls leave them at the left in Arabic and Hebrew (`menus::tests::every_menu_is_mirrored`).
+- A right-click menu may start with a row of icons for what's done most with it (`menus::icon_row`,
+  a message's: Reply, Reply all, Forward, Archive, Delete), each named on hover and to a screen
+  reader; what's in the row isn't in the list again under it.
 - What a right-click menu is for stays lit while the menu is open (`menus::lit`): the pointer is
   over the menu by then.
 - Up and Down in the message list stop on messages and on collapsed headings; on a heading no

@@ -622,21 +622,29 @@ impl MessageRow<'_> {
                     ui.close();
                 }
             };
-            item(ui, acts, tl!("Open in new window"), Action::Run("message.popOut", json!({"key": key.to_id()})));
-            ui.separator();
             // One of several selected: answering and printing are for one message (they failed, or
             // asked where to save a PDF and then said nothing is open).
             let several = selected && s.selection.len() > 1;
-            for (label, act) in [
-                (tl!("Reply"), Action::Run("mail.reply", json!({}))),
-                (tl!("Reply all"), Action::Run("mail.replyAll", json!({}))),
-                (tl!("Forward"), Action::Run("mail.forward", json!({}))),
-                (tl!("Quick print"), Action::QuickPrint),
-            ] {
-                if ui.add_enabled(!several, egui::Button::new(label)).clicked() {
-                    acts.push(act);
-                    ui.close();
-                }
+            // What's done most, as a row of icons first (issue #439): the menu is shorter by them.
+            let most = [
+                (Icon::Reply, tl!("Reply"), !several, "mail.reply"),
+                (Icon::ReplyAll, tl!("Reply all"), !several, "mail.replyAll"),
+                (Icon::Forward, tl!("Forward"), !several, "mail.forward"),
+                (Icon::Archive, tl!("Archive"), true, "mail.archive"),
+                (Icon::Delete, tl!("Delete"), true, "mail.delete"),
+            ];
+            let row: Vec<(Icon, &str, bool)> = most.iter().map(|(icon, label, on, _)| (*icon, *label, *on)).collect();
+            if let Some(i) = crate::menus::icon_row(ui, t, &row)
+                && let Some((.., id)) = most.get(i)
+            {
+                acts.push(Action::Run(id, json!({})));
+                ui.close();
+            }
+            ui.separator();
+            item(ui, acts, tl!("Open in new window"), Action::Run("message.popOut", json!({"key": key.to_id()})));
+            if ui.add_enabled(!several, egui::Button::new(tl!("Quick print"))).clicked() {
+                acts.push(Action::QuickPrint);
+                ui.close();
             }
             ui.separator();
             item(
@@ -649,11 +657,9 @@ impl MessageRow<'_> {
             ui.separator();
             item(ui, acts, tl!("Move to…"), Action::Dialog(Dialog::move_to()));
             item(ui, acts, tl!("Copy to…"), Action::Dialog(Dialog::copy_to()));
-            item(ui, acts, tl!("Archive"), Action::Run("mail.archive", json!({})));
             item(ui, acts, tl!("Report junk"), Action::Run("mail.junk", json!({})));
             crate::menus::submenu(ui, tl!("Junk"), |ui| crate::junk_menu(ui, s, acts));
             item(ui, acts, tl!("Ignore"), Action::Run("mail.ignore", json!({})));
-            item(ui, acts, tl!("Delete"), Action::Run("mail.delete", json!({})));
             ui.separator();
             // Find related, as Outlook's: the conversation, or everything from the sender.
             crate::menus::submenu(ui, tl!("Find related"), |ui| {

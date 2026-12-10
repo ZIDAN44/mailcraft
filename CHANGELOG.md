@@ -40,6 +40,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Changed
 
+- A message's right-click menu starts with a row of icons for **Reply**, **Reply all**, **Forward**, **Archive** and **Delete** (each says its name when pointed at), as Thunderbird's does, and they're no longer in the list under it, which is four lines shorter (#439).
 - A change to `keymap.json` takes effect when you come back to MailCraft's window, with no restart (#414).
 - A long conversation's list, over the message in the reading pane, folds its middle: the first message and the last three show, with the one open and any unread, and **7 more** where the others are lists them all (**Show fewer** folds them again). Twenty replies filled the pane, with the message far below them (#412).
 - In the message list, **Left** collapses the group the message is in and **Right** expands it again (the other way round in Arabic and Hebrew), and **Up** and **Down** stop on a collapsed group's heading, as Outlook's do, where they went past it.

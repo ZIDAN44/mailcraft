@@ -451,7 +451,8 @@ fn a_menus_items_start_from_the_right_in_hebrew() {
             drawn_text(&ctx, &mut a, size);
         }
         let drawn = drawn_text(&ctx, &mut a, size);
-        let items: Vec<egui::Rect> = ["Reply", "Follow up", "Move to…", "Junk", "Delete", "Find related"]
+        // (Reply and Delete are icons in a row over them, issue #439.)
+        let items: Vec<egui::Rect> = ["Quick print", "Follow up", "Move to…", "Junk", "Report junk", "Find related"]
             .iter()
             .map(|label| {
                 let said = crate::i18n::tr(crate::i18n::current(), label);

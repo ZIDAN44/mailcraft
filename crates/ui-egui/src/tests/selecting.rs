@@ -146,6 +146,63 @@ fn the_menu_of_several_has_no_reply() {
     }
 }
 
+/// A message's menu starts with a row of icons for what's done most (issue #439, as
+/// Thunderbird's): Reply, Reply all, Forward, Archive and Delete, each named, and not again in
+/// the list under them; one clicked does it.
+#[test]
+fn the_menu_starts_with_a_row_of_icons() {
+    let (mut a, _) = app("menu-icons");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let rows = list_rows(&ctx, &mut a);
+    click_at(&ctx, &mut a, rows[1].1.center(), egui::PointerButton::Secondary, Modifiers::NONE);
+    // A menu just opened is measured in a frame, placed in the next.
+    let size = egui::vec2(1280.0, 800.0);
+    frame(&ctx, &mut a, vec![]);
+    let nodes = named(&ctx, &mut a, size);
+    let Some(open) = nodes.iter().find(|n| n.label.as_deref() == Some("Open in new window")).and_then(|n| n.rect) else {
+        panic!("the menu is open: {nodes:?}")
+    };
+    // The icons (a menu's control's height, a little wider): in one row over the menu's first
+    // item, in this order, each a button that can be pressed.
+    let mut icons: Vec<(String, egui::Rect)> = nodes
+        .iter()
+        .filter_map(|n| Some((n.label.clone()?, n.rect?, n.disabled)))
+        .filter(|(_, r, _)| {
+            r.size() == egui::vec2(crate::sizes::CONTROL_H, crate::sizes::PANE_CONTROL_H)
+                && r.bottom() <= open.top() + 1.0
+                && r.left() >= open.left() - 1.0
+                && r.right() <= open.right() + 1.0
+        })
+        .map(|(l, r, disabled)| {
+            assert!(!disabled, "{l} can be pressed");
+            (l, r)
+        })
+        .collect();
+    icons.sort_by(|x, y| x.1.left().total_cmp(&y.1.left()));
+    let names: Vec<&str> = icons.iter().map(|(l, _)| l.as_str()).collect();
+    assert_eq!(names, ["Reply", "Reply all", "Forward", "Archive", "Delete"]);
+    assert!(icons.windows(2).all(|w| (w[0].1.center().y - w[1].1.center().y).abs() < 1.0 && w[0].1.right() <= w[1].1.left()), "{icons:?}");
+    // Not again under them.
+    let under: Vec<&str> = nodes
+        .iter()
+        .filter(|n| n.rect.is_some_and(|r| r.top() >= open.top() - 1.0 && r.left() >= open.left() - 1.0 && r.right() <= open.right() + 1.0))
+        .filter_map(|n| n.label.as_deref())
+        .collect();
+    for name in names {
+        assert!(!under.contains(&name), "{name} once: {under:?}");
+    }
+    // Delete, clicked: the message right-clicked goes to Deleted Items.
+    let gone = a.session.selection.clone();
+    assert_eq!(gone.len(), 1);
+    click(&ctx, &mut a, icons[4].1.center());
+    frame(&ctx, &mut a, vec![]);
+    assert!(gone.iter().all(|k| a.session.row_index_of(k).is_none()), "deleted");
+}
+
 /// Down held: the presses queued in one frame (faster than frames were drawn) are one step of
 /// as many rows, so one message is read and marked read; those passed over stay unread, as in
 /// Outlook's list. More presses than rows stop at the last. J is Down too; Shift+Down after
