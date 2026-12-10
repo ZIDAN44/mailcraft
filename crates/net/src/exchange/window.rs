@@ -32,8 +32,15 @@ pub(crate) trait Window {
     fn summary(item: &Self::Item, key: MessageKey) -> Summary;
     /// Whether a message's source may be brought in ahead (by what's known of its size).
     fn ahead(&self, m: &Summary, opts: &SyncOptions) -> bool;
-    /// A message's source; `None` when it turns out too big to keep ahead.
-    fn source(&self, id: &str, opts: &SyncOptions) -> Result<Option<Vec<u8>>>;
+    /// A message's source, or its size when it turns out too big to keep ahead.
+    fn source(&self, id: &str, opts: &SyncOptions) -> Result<Ahead>;
+}
+
+/// A source downloaded ahead ([`Window::source`]).
+pub(crate) enum Ahead {
+    Came(Vec<u8>),
+    /// Too big to keep ahead: its size, in bytes.
+    TooBig(u32),
 }
 
 /// Bring the folder's cache up to date, unless `account` was removed since it had been removed
@@ -136,6 +143,8 @@ fn prefetch<W: Window>(
     }
     let at = places(fs);
     let mut fetched = 0;
+    // Too big when they came: put off till they're opened, a batch's progress all the same.
+    let mut put_off = 0;
     let mut failures = AheadFailures::new();
     for (n, id) in &wanted {
         let raw = match c.source(id, opts) {
@@ -148,8 +157,17 @@ fn prefetch<W: Window>(
                 continue;
             }
         };
-        let Some(raw) = raw else { continue };
         let Some(m) = at.get(n).and_then(|&i| fs.messages.get_mut(i)).map(SharedSummary::make_mut) else { continue };
+        let raw = match raw {
+            Ahead::Came(raw) => raw,
+            // Its size kept (Graph lists none), so it isn't downloaded again every sync to be
+            // dropped again ([`Window::ahead`]), until the cap is raised.
+            Ahead::TooBig(size) => {
+                m.size = size;
+                put_off += 1;
+                continue;
+            }
+        };
         if_kept(store, account, seen, || store.write_body(&m.key, &raw))?;
         fill_from_source(m, &raw);
         fetched += 1;
@@ -159,7 +177,7 @@ fn prefetch<W: Window>(
         }
     }
     if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
-    Ok((fetched, full && fetched > 0))
+    Ok((fetched, full && fetched + put_off > 0))
 }
 
 /// The numbers a folder's list holds.

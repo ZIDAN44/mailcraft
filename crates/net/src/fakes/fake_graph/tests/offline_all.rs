@@ -58,3 +58,37 @@ fn the_list_shows_before_the_sources_come() {
     assert_eq!(seen, [(15, 0), (15, 10)], "the list, then ten sources");
     assert_eq!(kept(&store), (15, 15));
 }
+
+/// Graph lists no sizes, so one with files past the cap is downloaded to be found too big. Its
+/// size is kept: the next syncs don't download it again (they did every time, up to 64 MB each),
+/// and a batch of only those still has the folder synced again for the smaller mail behind them
+/// (it ended there, nothing kept).
+#[test]
+fn mail_too_big_is_downloaded_once_and_the_rest_still_come() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    for n in 1..=2 {
+        let raw = format!("From: Sam <sam@contoso.example>\r\nSubject: Note {n}\r\nMessage-ID: <n{n}@x>\r\n\r\nHello {n}\r\n");
+        d.deliver(&inbox, raw.as_bytes(), false, &format!("2024-05-0{n}T10:00:00Z"));
+    }
+    with_files(&mut d, &inbox, 3, 3 << 20);
+    with_files(&mut d, &inbox, 4, 3 << 20);
+    let server = serve(d);
+    let store = crate::fake::store("graph-too-big");
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = mailcraft_jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    let opts = crate::sync::SyncOptions { window: usize::MAX, ahead_per_sync: 2, ..Default::default() }.with_offline(mailcraft_model::OFFLINE_ALL, 2);
+    let mut sync = || {
+        let r = crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, 0, &mut || {}).unwrap();
+        (r.fetched, r.more_ahead)
+    };
+    assert_eq!(sync(), (0, true), "the two newest too big: the next two still to come");
+    assert_eq!(sync(), (2, true));
+    assert_eq!(sync(), (0, false));
+    let downloads = server.data.lock().unwrap().calls.iter().filter(|c| c.ends_with("$value")).count();
+    assert_eq!(downloads, 4, "each downloaded once");
+    let f = store.load_folder("a1", "INBOX").unwrap();
+    let big: Vec<u32> = f.messages.iter().filter(|m| m.has_attachments).map(|m| m.size).collect();
+    assert!(big.len() == 2 && big.iter().all(|s| *s > 2 << 20), "their sizes kept: {big:?}");
+}

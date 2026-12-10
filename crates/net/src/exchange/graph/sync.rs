@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use super::*;
-use crate::exchange::window::{self, Window};
+use crate::exchange::window::{self, Ahead, Window};
 
 /// Bring one folder's cache up to date.
 pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions) -> Result<SyncReport> {
@@ -76,13 +76,18 @@ impl Window for Client {
     }
 
     /// Graph lists no sizes: mail with attachments waits until it's opened, unless every message
-    /// is kept offline (then one too big is left when it comes, [`Window::source`]).
+    /// is kept offline (then one too big is left when it comes, [`Window::source`], its size
+    /// kept so it isn't downloaded again while the cap is the same).
     fn ahead(&self, m: &Summary, opts: &SyncOptions) -> bool {
-        !m.has_attachments || opts.keeps_every_message()
+        !m.has_attachments || (opts.keeps_every_message() && m.size <= opts.prefetch_max_bytes)
     }
 
-    fn source(&self, id: &str, opts: &SyncOptions) -> Result<Option<Vec<u8>>> {
+    fn source(&self, id: &str, opts: &SyncOptions) -> Result<Ahead> {
         let raw = self.download(id)?;
-        Ok((raw.len() <= usize::try_from(opts.prefetch_max_bytes).unwrap_or(usize::MAX)).then_some(raw))
+        Ok(match u32::try_from(raw.len()) {
+            Ok(size) if size <= opts.prefetch_max_bytes => Ahead::Came(raw),
+            Ok(size) => Ahead::TooBig(size),
+            Err(_) => Ahead::TooBig(u32::MAX),
+        })
     }
 }

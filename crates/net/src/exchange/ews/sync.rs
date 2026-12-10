@@ -2,7 +2,7 @@
 //! Exchange transports share (`exchange::window`).
 
 use super::*;
-use crate::exchange::window::{self, Window};
+use crate::exchange::window::{self, Ahead, Window};
 
 /// Bring one folder's cache up to date.
 pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions) -> Result<SyncReport> {
@@ -68,7 +68,7 @@ impl Window for Client {
         u64::from(m.size) <= u64::from(opts.prefetch_max_bytes)
     }
 
-    fn source(&self, id: &str, _opts: &SyncOptions) -> Result<Option<Vec<u8>>> {
-        self.download(id).map(Some)
+    fn source(&self, id: &str, _opts: &SyncOptions) -> Result<Ahead> {
+        self.download(id).map(Ahead::Came)
     }
 }
