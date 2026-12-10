@@ -578,10 +578,10 @@ fn prefetch<S: Read + Write>(
         .iter()
         .take(opts.prefetch)
         .filter(|m| m.size <= opts.prefetch_max_bytes && !store.has_body(&m.key))
-        .take(mailcraft_jmap::PREFETCH_PER_SYNC)
+        .take(opts.ahead_per_sync)
         .map(|m| (m.key.uid, m.size))
         .collect();
-    let full = wanted.len() >= mailcraft_jmap::PREFETCH_PER_SYNC;
+    let full = wanted.len() >= opts.ahead_per_sync;
     // Reactions (issue #39): their emoji is in their small body, wanted whatever else is.
     for m in st
         .messages
@@ -612,7 +612,7 @@ fn prefetch<S: Read + Write>(
         }
         if_kept(store, account, seen, || store.save_folder(account, folder, st))?;
         // Saved after each chunk already: shown every hundred or so (a chunk holds up to ten).
-        if fetched >= said + mailcraft_jmap::SHOWN_EVERY {
+        if fetched >= said + opts.shown_every() {
             said = fetched;
             shown();
         }

@@ -127,10 +127,10 @@ fn prefetch<W: Window>(
         .iter()
         .take(opts.prefetch)
         .filter(|m| c.ahead(m, opts) && !store.has_body(&m.key))
-        .take(mailcraft_jmap::PREFETCH_PER_SYNC)
+        .take(opts.ahead_per_sync)
         .filter_map(|m| Some((m.key.uid, st.id(m.key.uid)?.to_string())))
         .collect();
-    let full = wanted.len() >= mailcraft_jmap::PREFETCH_PER_SYNC;
+    let full = wanted.len() >= opts.ahead_per_sync;
     if wanted.is_empty() {
         return Ok((0, false));
     }
@@ -153,7 +153,7 @@ fn prefetch<W: Window>(
         if_kept(store, account, seen, || store.write_body(&m.key, &raw))?;
         fill_from_source(m, &raw);
         fetched += 1;
-        if fetched % mailcraft_jmap::SHOWN_EVERY == 0 {
+        if fetched % opts.shown_every() == 0 {
             if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
             shown();
         }

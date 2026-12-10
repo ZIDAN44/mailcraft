@@ -124,11 +124,14 @@ pub struct SyncOptions {
     pub prefetch: usize,
     /// Sources larger than this are only downloaded when opened.
     pub prefetch_max_bytes: u32,
+    /// The most sources one folder sync downloads ahead ([`PREFETCH_PER_SYNC`]; the tests take
+    /// fewer, so they wait on tens of messages, not thousands).
+    pub ahead_per_sync: usize,
 }
 
 impl Default for SyncOptions {
     fn default() -> Self {
-        SyncOptions { window: 1000, prefetch: 40, prefetch_max_bytes: mailcraft_model::OFFLINE_MB << 20 }
+        SyncOptions { window: 1000, prefetch: 40, prefetch_max_bytes: mailcraft_model::OFFLINE_MB << 20, ahead_per_sync: PREFETCH_PER_SYNC }
     }
 }
 
@@ -136,11 +139,6 @@ impl Default for SyncOptions {
 /// doesn't hold new mail back for hours the first time: when that many came, the folder is synced
 /// again at once for the next ones ([`SyncReport::more_ahead`]) till all are here.
 pub const PREFETCH_PER_SYNC: usize = 1000;
-
-/// Downloading ahead, the folder is saved and shown again after this many sources: what came is
-/// read and searched while the rest of the thousand come (a first sync of every message showed
-/// an empty folder till they all had).
-pub const SHOWN_EVERY: usize = 100;
 
 impl SyncOptions {
     /// File › Options › Mail's offline settings as these options: the newest `offline` messages
@@ -152,6 +150,14 @@ impl SyncOptions {
         let most = u32::try_from(crate::MAX_BLOB).unwrap_or(u32::MAX);
         let bytes = if offline_mb == 0 { most } else { offline_mb.saturating_mul(1 << 20).min(most) };
         SyncOptions { prefetch, prefetch_max_bytes: bytes, ..self }
+    }
+
+    /// Downloading ahead, the folder is saved and shown again after this many sources, a tenth
+    /// of one sync's (a hundred of a thousand): what came is read and searched while the rest
+    /// come (a first sync of every message showed an empty folder till they all had).
+    /// Never 0, which the count is divided by.
+    pub fn shown_every(&self) -> usize {
+        (self.ahead_per_sync / 10).max(1)
     }
 
     /// Whether every kept message is downloaded ahead ([`SyncOptions::with_offline`]).

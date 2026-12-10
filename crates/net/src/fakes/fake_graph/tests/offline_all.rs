@@ -33,12 +33,12 @@ fn mail_with_files_is_downloaded_ahead_when_every_message_is_kept() {
 }
 
 /// Exchange Online: the folder's list is shown before its sources come (it was said only once
-/// the whole sync had ended), then every hundred sources.
+/// the whole sync had ended), then every tenth of a batch of sources.
 #[test]
 fn the_list_shows_before_the_sources_come() {
     let mut d = Data::default();
     let inbox = d.folder("Inbox", None, Some("inbox"));
-    for n in 1..=150u32 {
+    for n in 1..=15u32 {
         let raw = format!("From: Sam <sam@contoso.example>\r\nSubject: Note {n}\r\nMessage-ID: <n{n}@x>\r\n\r\nHello {n}\r\n");
         d.deliver(&inbox, raw.as_bytes(), false, &format!("2024-05-01T10:{:02}:{:02}Z", n / 60, n % 60));
     }
@@ -47,13 +47,14 @@ fn the_list_shows_before_the_sources_come() {
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
     let mut st = mailcraft_jmap::State::default();
     crate::graph::list_folders(&c, &mut st, "a1").unwrap();
-    let opts = crate::sync::SyncOptions { window: usize::MAX, ..Default::default() }.with_offline(mailcraft_model::OFFLINE_ALL, 20);
+    let opts =
+        crate::sync::SyncOptions { window: usize::MAX, ahead_per_sync: 100, ..Default::default() }.with_offline(mailcraft_model::OFFLINE_ALL, 20);
     let kept = |store: &mailcraft_store::Store| {
         let f = store.load_folder("a1", "INBOX").unwrap();
         (f.messages.len(), f.messages.iter().filter(|m| store.has_body(&m.key)).count())
     };
     let mut seen = Vec::new();
     crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, 0, &mut || seen.push(kept(&store))).unwrap();
-    assert_eq!(seen, [(150, 0), (150, 100)], "the list, then a hundred sources");
-    assert_eq!(kept(&store), (150, 150));
+    assert_eq!(seen, [(15, 0), (15, 10)], "the list, then ten sources");
+    assert_eq!(kept(&store), (15, 15));
 }

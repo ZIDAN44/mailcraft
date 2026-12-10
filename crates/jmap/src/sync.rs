@@ -23,7 +23,7 @@ pub(crate) fn if_kept<T>(store: &Store, account: &str, seen: u64, write: impl Fn
 /// [`sync_folder`] for a worker that started when its account had been removed `seen` times: a
 /// removal since, while the sync talks to the server, has it write nothing of the account again.
 /// `shown` is called when what's saved is worth showing before the sync ends: the folder's list
-/// changed, and every [`SHOWN_EVERY`] sources downloaded ahead.
+/// changed, and every [`SyncOptions::shown_every`] sources downloaded ahead.
 #[allow(clippy::too_many_arguments)]
 pub async fn sync_folder_as<H: Http>(
     c: &Client<H>,
@@ -112,10 +112,10 @@ async fn prefetch<H: Http>(
         .iter()
         .take(opts.prefetch)
         .filter(|m| m.size <= opts.prefetch_max_bytes && !store.has_body(&m.key))
-        .take(crate::PREFETCH_PER_SYNC)
+        .take(opts.ahead_per_sync)
         .filter_map(|m| Some((m.key.uid, st.id(m.key.uid)?.to_string())))
         .collect();
-    let full = wanted.len() >= crate::PREFETCH_PER_SYNC;
+    let full = wanted.len() >= opts.ahead_per_sync;
     if wanted.is_empty() {
         return Ok((0, false));
     }
@@ -130,7 +130,7 @@ async fn prefetch<H: Http>(
         if_kept(store, account, seen, || store.write_body(&m.key, &raw))?;
         fill_from_source(m, &raw);
         fetched += 1;
-        if fetched % crate::SHOWN_EVERY == 0 {
+        if fetched % opts.shown_every() == 0 {
             if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
             shown();
         }
