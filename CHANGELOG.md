@@ -62,6 +62,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Fixed
 
+- Mail in a **Zoho Mail** account has its sender confirmed, as other servers' does, so **Always download pictures from** a sender is offered again: Zoho writes what it found out about the sender only in an `ARC-Authentication-Results` header, which is now read when it's the receiving server's (above its `Received`), and every message said the server hadn't confirmed the sender.
 - A colleague's work hours set in a time zone of their own making (Outlook on the web's "Customized Time Zone", on Microsoft 365) are shaded at the right hours in a meeting's **Scheduling Assistant** and the **Schedule** view, summer time included: they were taken for UTC (not yet tried on Microsoft 365).
 - On a Mac with macOS 26 or later, Chinese shows again, in names, subjects and messages, where it was blank space: Apple now keeps PingFang's letters in a format MailCraft can't draw, so another of the Mac's fonts is used (#411).
 - A link in text the sender gave a colour (a paragraph in black) looks like a link, as in a browser, on screen and printed: it took that colour and looked like the words beside it. A colour the sender gave the link itself stays.

@@ -140,3 +140,19 @@ pub(crate) fn header_raw<'m>(m: MessageRef<'m>, name: &str) -> Option<&'m str> {
 pub(crate) fn header_top<'m>(m: MessageRef<'m>, name: &str) -> Option<&'m str> {
     m.headers().all(name).next().and_then(|h| std::str::from_utf8(h.raw_value()).ok())
 }
+
+/// The value of the first `name` header field above the topmost `Received`, when it is UTF-8:
+/// one the receiving server wrote after taking the message. Everything under that `Received`
+/// came with the message, so a sender could have written it; nothing above it.
+pub(crate) fn header_above_received<'m>(m: MessageRef<'m>, name: &str) -> Option<&'m str> {
+    for h in m.headers().iter() {
+        let n = h.raw_name().trim();
+        if n.eq_ignore_ascii_case("Received") {
+            return None;
+        }
+        if n.eq_ignore_ascii_case(name) {
+            return std::str::from_utf8(h.raw_value()).ok();
+        }
+    }
+    None
+}

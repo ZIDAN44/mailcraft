@@ -58,9 +58,14 @@ fn named_zone(value: &str) -> Option<i64> {
     Some(hours)
 }
 
-/// What the top `Authentication-Results` says of the one address in the From line.
+/// What the top `Authentication-Results` says of the one address in the From line. A server
+/// that writes its results only in `ARC-Authentication-Results` (Zoho Mail does) is read from
+/// that, but only when it sits above the topmost `Received`, where only the receiving server
+/// writes: the ones lower down came with the message.
 pub(crate) fn checked_sender(m: &Message<'_>) -> crate::SenderCheck {
-    let Some(header) = crate::attachments::header_top(m.root(), "Authentication-Results") else { return crate::SenderCheck::Unknown };
+    let header = crate::attachments::header_top(m.root(), "Authentication-Results")
+        .or_else(|| crate::attachments::header_above_received(m.root(), "ARC-Authentication-Results"));
+    let Some(header) = header else { return crate::SenderCheck::Unknown };
     let Some(from) = from(m).filter(|f| f.iter().count() == 1 && !f.has_groups() && !several_from(m)) else {
         return crate::SenderCheck::Unknown;
     };
