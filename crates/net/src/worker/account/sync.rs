@@ -475,9 +475,6 @@ impl Worker {
             Some(Conn::Pop) => crate::pop::local_counts(&store, &id, path),
             None => Err(NetError::Closed("not connected".into())),
         };
-        if result.is_ok() {
-            shown.saved();
-        }
         match result {
             Ok(mut r) => {
                 // The token worked: a later refusal gets a fresh one again.
@@ -539,11 +536,7 @@ impl Worker {
         match self.conn.as_mut() {
             Some(Conn::Imap(c)) => {
                 let mut shown = Saving::new(store, &id, path, &self.sink, seen);
-                let r = crate::sync::finish_folder_as(c, store, &id, path, listed, opts, seen, &mut shown);
-                if r.is_ok() {
-                    shown.saved();
-                }
-                r
+                crate::sync::finish_folder_as(c, store, &id, path, listed, opts, seen, &mut shown)
             }
             _ => Err(NetError::Closed("not connected".into())),
         }
@@ -577,9 +570,10 @@ struct Saving {
     sink: Sink,
     /// The account's removals when the sync began: nothing removed once it's removed again.
     seen: u64,
-    /// Messages the changes put back took out of the list, their sources to go once it's saved
-    /// without them. Downloaded meanwhile (a folder emptied here as a batch came), they stayed
-    /// with no message in any list: the changes put back at the end found none to take out.
+    /// Messages the changes put back took out of the list, their sources to go as soon as it's
+    /// saved without them (at the sync's end, a step failing after that save left them for good).
+    /// Downloaded meanwhile (a folder emptied here as a batch came), they stayed with no message
+    /// in any list: the changes put back at the end found none to take out.
     gone: Vec<MessageKey>,
 }
 
@@ -587,21 +581,18 @@ impl Saving {
     fn new(store: &Store, account: &str, path: &str, sink: &Sink, seen: u64) -> Saving {
         Saving { store: store.clone(), account: account.to_string(), path: path.to_string(), sink: sink.clone(), seen, gone: Vec::new() }
     }
+}
 
-    /// The list was saved since the last changes were put back: their messages' sources go.
+impl Midway for Saving {
+    fn waiting(&mut self, fs: &mut FolderState) {
+        self.gone = Worker::put_back_waiting(&self.store, &self.account, &self.path, fs);
+    }
+
     fn saved(&mut self) {
         let gone = std::mem::take(&mut self.gone);
         if !gone.is_empty() {
             self.store.while_kept(&self.account, self.seen, || self.store.remove_bodies(&self.account, &gone));
         }
-    }
-}
-
-impl Midway for Saving {
-    fn waiting(&mut self, fs: &mut FolderState) {
-        // Called before each save: the one before it is done.
-        self.saved();
-        self.gone = Worker::put_back_waiting(&self.store, &self.account, &self.path, fs);
     }
 
     fn shown(&mut self) {

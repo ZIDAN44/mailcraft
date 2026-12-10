@@ -643,6 +643,7 @@ fn prefetch<S: Read + Write>(
         }
         midway.waiting(st);
         if_kept(store, account, seen, || store.save_folder(account, folder, st))?;
+        midway.saved();
         // Saved after each chunk already: shown every hundred or so (a chunk holds up to ten).
         if fetched >= said + opts.shown_every() {
             said = fetched;

@@ -109,3 +109,33 @@ fn sources_of_a_folder_emptied_meanwhile_go_with_it() {
     assert!(left.is_empty(), "sources with no message: {left:?}");
     pool.submit(Job::Remove { account: "a1".into() });
 }
+
+/// The same with the sync failing after its last save (the unread count refused): the sources
+/// of the folder emptied here go all the same, as soon as the list is saved without them (they
+/// were to go once the whole sync had ended well, and stayed for good).
+#[test]
+fn sources_of_a_folder_emptied_go_though_the_sync_then_fails() {
+    let st = State::new();
+    for i in 1..=5 {
+        st.lock().unwrap().add("INBOX", &format!("Note {i}"), &[]);
+    }
+    let store = crate::fake::store("listed-emptied-failed");
+    crate::fakes::fake_dav::looked_for_today(&store, "a1");
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let (hold, holding) = Hold::on("BODY.PEEK[]");
+    st.lock().unwrap().hold_on = Some(hold);
+    pool.submit(Job::SetSync { messages: 0, offline: mailcraft_model::OFFLINE_ALL, offline_mb: 20 });
+    let account = AccountConfig { smtp: no_smtp(), ..imap_account("a1", serve_tcp(&st)) };
+    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    holding.came();
+    let keys: Vec<MessageKey> = store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).collect();
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::EmptyFolder { path: "INBOX".into() } });
+    crate::waiting::eventually("the Inbox emptied here", || store.load_folder("a1", "INBOX").unwrap().messages.is_empty());
+    // The one batch is the last: after its save, the unread count is refused.
+    st.lock().unwrap().refuse_on = Some("UNSEEN");
+    holding.go(LetGo::Answer);
+    crate::waiting::until_idle(&pool, "a1");
+    let left: Vec<u32> = keys.iter().filter(|k| store.has_body(k)).map(|k| k.uid).collect();
+    assert!(left.is_empty(), "sources with no message: {left:?}");
+    pool.submit(Job::Remove { account: "a1".into() });
+}

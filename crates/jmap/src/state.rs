@@ -187,6 +187,9 @@ pub trait Midway {
     /// the folder (RFC 4549), so what's saved and shown has them. A message moved or read here
     /// came back, or showed unread, while a long download ahead went on.
     fn waiting(&mut self, fs: &mut FolderState);
+    /// The save after [`Midway::waiting`] went through: what the changes took out of the list
+    /// can go (their sources). Never called for a save that failed.
+    fn saved(&mut self);
     /// What's saved is worth showing.
     fn shown(&mut self);
 }
@@ -194,6 +197,8 @@ pub trait Midway {
 /// Showing alone, nothing waiting (the tests', the CLI's).
 impl<F: FnMut()> Midway for F {
     fn waiting(&mut self, _: &mut FolderState) {}
+
+    fn saved(&mut self) {}
 
     fn shown(&mut self) {
         self()

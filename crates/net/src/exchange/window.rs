@@ -118,6 +118,7 @@ pub(crate) fn sync_folder_as<W: Window>(
     fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
     midway.waiting(&mut fs);
     if_kept(store, account, seen, || store.save_folder(account, folder, &fs))?;
+    midway.saved();
     if report.new + report.changed + report.removed > 0 || report.reset {
         midway.shown();
     }
@@ -194,11 +195,13 @@ fn prefetch<W: Window>(
             // Places again: a message moved here meanwhile is out of the list.
             at = places(fs);
             if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
+            midway.saved();
             midway.shown();
         }
     }
     midway.waiting(fs);
     if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
+    midway.saved();
     Ok((fetched, (full || cut) && fetched + put_off > 0))
 }
 
