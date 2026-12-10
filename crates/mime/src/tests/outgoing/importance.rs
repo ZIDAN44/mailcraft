@@ -42,6 +42,10 @@ fn arc_results_the_server_wrote_are_read() {
     assert_eq!(parse(forged).unwrap().sender_check, SenderCheck::Unknown);
     let failed = b"ARC-Authentication-Results: i=1; mx.studio.example; dmarc=fail header.from=bank.example\r\nReceived: from x by mx.studio.example\r\nFrom: Bank <alerts@bank.example>\r\nSubject: s\r\n\r\nbody\r\n";
     assert_eq!(parse(failed).unwrap().sender_check, SenderCheck::Failed);
+    // With no Received at all no server took it (a file opened, a message put in a folder), so
+    // nothing says a server wrote the ARC header.
+    let untraced = b"ARC-Authentication-Results: i=1; mx.studio.example; dmarc=pass header.from=bank.example\r\nFrom: Bank <alerts@bank.example>\r\nSubject: s\r\n\r\nbody\r\n";
+    assert_eq!(parse(untraced).unwrap().sender_check, SenderCheck::Unknown);
 }
 
 /// A reply keeps the `[tag]` a help desk matches answers on, and names what its parent answers
