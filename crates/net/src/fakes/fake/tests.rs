@@ -491,6 +491,7 @@ mod folder_ops;
 mod hanging_up;
 mod hostile;
 mod idle;
+mod offline_all;
 mod replaying;
 mod searching;
 mod sent;

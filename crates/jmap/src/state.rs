@@ -124,11 +124,84 @@ pub struct SyncOptions {
     pub prefetch: usize,
     /// Sources larger than this are only downloaded when opened.
     pub prefetch_max_bytes: u32,
+    /// The most sources one folder sync downloads ahead ([`PREFETCH_PER_SYNC`]; the tests take
+    /// fewer, so they wait on tens of messages, not thousands).
+    pub ahead_per_sync: usize,
+    /// One folder sync stops downloading ahead once it has this many bytes
+    /// ([`AHEAD_BYTES_PER_SYNC`]), the rest left to the next sync.
+    pub ahead_bytes_per_sync: u64,
 }
 
 impl Default for SyncOptions {
     fn default() -> Self {
-        SyncOptions { window: 1000, prefetch: 40, prefetch_max_bytes: 2 << 20 }
+        SyncOptions {
+            window: 1000,
+            prefetch: 40,
+            prefetch_max_bytes: mailcraft_model::OFFLINE_MB << 20,
+            ahead_per_sync: PREFETCH_PER_SYNC,
+            ahead_bytes_per_sync: AHEAD_BYTES_PER_SYNC,
+        }
+    }
+}
+
+/// The most sources one folder sync downloads ahead, so a folder of every message kept offline
+/// doesn't hold new mail back for hours the first time: when that many came, the folder is synced
+/// again at once for the next ones ([`SyncReport::more_ahead`]) till all are here.
+pub const PREFETCH_PER_SYNC: usize = 1000;
+
+/// The most bytes one folder sync downloads ahead: a thousand messages of 20 MB were 20 GB in one
+/// sync, which a message opened or Work offline waited behind. Past it, the folder is synced
+/// again for the rest ([`SyncReport::more_ahead`]), after the jobs waiting by then.
+pub const AHEAD_BYTES_PER_SYNC: u64 = 200 << 20;
+
+impl SyncOptions {
+    /// File › Options › Mail's offline settings as these options: the newest `offline` messages
+    /// downloaded ahead ([`OFFLINE_ALL`](mailcraft_model::OFFLINE_ALL): every one, mail with files
+    /// too), each of up to `offline_mb` megabytes (0: any size). Never past what a source may be
+    /// ([`MAX_BLOB`](crate::MAX_BLOB)).
+    pub fn with_offline(self, offline: u32, offline_mb: u32) -> SyncOptions {
+        let prefetch = if offline == mailcraft_model::OFFLINE_ALL { usize::MAX } else { usize::try_from(offline).unwrap_or(usize::MAX) };
+        let most = u32::try_from(crate::MAX_BLOB).unwrap_or(u32::MAX);
+        let bytes = if offline_mb == 0 { most } else { offline_mb.saturating_mul(1 << 20).min(most) };
+        SyncOptions { prefetch, prefetch_max_bytes: bytes, ..self }
+    }
+
+    /// Downloading ahead, the folder is saved and shown again after this many sources, a tenth
+    /// of one sync's (a hundred of a thousand): what came is read and searched while the rest
+    /// come (a first sync of every message showed an empty folder till they all had).
+    /// Never 0, which the count is divided by.
+    pub fn shown_every(&self) -> usize {
+        (self.ahead_per_sync / 10).max(1)
+    }
+
+    /// Whether every kept message is downloaded ahead ([`SyncOptions::with_offline`]).
+    pub fn keeps_every_message(&self) -> bool {
+        self.prefetch == usize::MAX
+    }
+}
+
+/// What a folder sync does with what it saves before it ends: the folder's new list, then its
+/// sources as they come ([`SyncOptions::shown_every`]).
+pub trait Midway {
+    /// Before each save: the changes made here that the server doesn't have yet put back over
+    /// the folder (RFC 4549), so what's saved and shown has them. A message moved or read here
+    /// came back, or showed unread, while a long download ahead went on.
+    fn waiting(&mut self, fs: &mut FolderState);
+    /// The save after [`Midway::waiting`] went through: what the changes took out of the list
+    /// can go (their sources). Never called for a save that failed.
+    fn saved(&mut self);
+    /// What's saved is worth showing.
+    fn shown(&mut self);
+}
+
+/// Showing alone, nothing waiting (the tests', the CLI's).
+impl<F: FnMut()> Midway for F {
+    fn waiting(&mut self, _: &mut FolderState) {}
+
+    fn saved(&mut self) {}
+
+    fn shown(&mut self) {
+        self()
     }
 }
 
@@ -144,6 +217,10 @@ pub struct SyncReport {
     pub reset: bool,
     /// Message sources downloaded ahead (their summaries filled in, their words searchable).
     pub fetched: usize,
+    /// More are to be downloaded ahead than one sync takes ([`PREFETCH_PER_SYNC`], or
+    /// [`AHEAD_BYTES_PER_SYNC`]), and some came this time, or (Exchange) more of the window is to
+    /// be listed than this sync did: the folder is synced again at once for the next ones.
+    pub more_ahead: bool,
 }
 
 impl SyncReport {

@@ -12,7 +12,7 @@ use mailcraft_model::{Flags, MessageKey, SharedSummary, Summary, sort_newest_fir
 use mailcraft_store::{FolderState, Store};
 
 use crate::jmap::{State, VALIDITY};
-use crate::sync::{AheadFailures, SyncOptions, SyncReport, fill_from_source, if_kept};
+use crate::sync::{AheadFailures, Midway, SyncOptions, SyncReport, fill_from_source, if_kept};
 use crate::{NetError, Result};
 
 /// What a transport tells [`sync_folder_as`].
@@ -32,13 +32,31 @@ pub(crate) trait Window {
     fn summary(item: &Self::Item, key: MessageKey) -> Summary;
     /// Whether a message's source may be brought in ahead (by what's known of its size).
     fn ahead(&self, m: &Summary, opts: &SyncOptions) -> bool;
-    /// A message's source; `None` when it turns out too big to keep ahead.
-    fn source(&self, id: &str, opts: &SyncOptions) -> Result<Option<Vec<u8>>>;
+    /// A message's source, or its size when it turns out too big to keep ahead.
+    fn source(&self, id: &str, opts: &SyncOptions) -> Result<Ahead>;
+}
+
+/// A source downloaded ahead ([`Window::source`]).
+pub(crate) enum Ahead {
+    Came(Vec<u8>),
+    /// Too big to keep ahead: its size, in bytes.
+    TooBig(u32),
+}
+
+impl Ahead {
+    /// The bytes downloaded.
+    fn size(&self) -> u64 {
+        match self {
+            Ahead::Came(raw) => u64::try_from(raw.len()).unwrap_or(u64::MAX),
+            Ahead::TooBig(size) => u64::from(*size),
+        }
+    }
 }
 
 /// Bring the folder's cache up to date, unless `account` was removed since it had been removed
 /// `seen` times ([`if_kept`]): a removal while the sync talks to the server has it write nothing
 /// of the account again.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn sync_folder_as<W: Window>(
     c: &W,
     st: &mut State,
@@ -47,9 +65,9 @@ pub(crate) fn sync_folder_as<W: Window>(
     folder: &str,
     opts: &SyncOptions,
     seen: u64,
+    midway: &mut dyn Midway,
 ) -> Result<SyncReport> {
     let id = st.mailbox(folder)?.to_string();
-    let (newest, (total, unread), listed) = c.newest_in(&id, opts.window)?;
     let mut fs = store.load_folder(account, folder)?;
     let mut report = SyncReport::default();
     if fs.validity != VALIDITY && (fs.validity != 0 || !fs.messages.is_empty()) {
@@ -57,6 +75,14 @@ pub(crate) fn sync_folder_as<W: Window>(
         fs = FolderState::default();
         report.reset = true;
     }
+    let window = listed_now(opts.window, fs.messages.len());
+    let (newest, (total, unread), listed) = c.newest_in(&id, window)?;
+    // The window only partly listed, and the folder holds more: the next part after this one.
+    // Measured against the server's total, not the part asked for: a listing can come a few
+    // short of it (on a real mailbox, 15,991 of 16,000), and the rest was never listed. Once
+    // the part asked for is past the total, it's done, whatever the listing left out.
+    let total_here = usize::try_from(total).unwrap_or(usize::MAX);
+    let more_listed = window < opts.window && window < total_here && newest.len() < total_here;
     fs.validity = VALIDITY;
     let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
     // Found by a search of the server past the window: kept while still in the folder.
@@ -97,15 +123,35 @@ pub(crate) fn sync_folder_as<W: Window>(
     }
     sort_newest_first(&mut fs.messages);
     fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
+    midway.waiting(&mut fs);
     if_kept(store, account, seen, || store.save_folder(account, folder, &fs))?;
-    report.fetched = prefetch(c, st, store, (account, seen), folder, &mut fs, opts)?;
+    midway.saved();
+    if report.new + report.changed + report.removed > 0 || report.reset {
+        midway.shown();
+    }
+    let more_ahead;
+    (report.fetched, more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, midway)?;
+    report.more_ahead = more_ahead || more_listed;
     report.total = total;
     report.unread = unread;
     Ok(report)
 }
 
+/// The first sync of a big window lists this many (newest first), so the list shows in seconds
+/// rather than once every header of a folder of tens of thousands has come.
+pub(crate) const LIST_FIRST: usize = 1000;
+
+/// How many of a folder's newest to list this sync when `kept` are in its list: four times as
+/// many each sync ([`SyncReport::more_ahead`] asks for the next at once), up to `window`. Each
+/// sync lists again what the last one did (the newest come first), so the steps grow: a folder
+/// of 60,000 is listed in four syncs, about 81,000 entries in all.
+pub(crate) fn listed_now(window: usize, kept: usize) -> usize {
+    window.min(kept.saturating_mul(4).max(LIST_FIRST))
+}
+
 /// The newest messages' sources brought into the cache, unless `account` was removed since it
 /// had been removed `seen` times ([`if_kept`]).
+#[allow(clippy::too_many_arguments)]
 fn prefetch<W: Window>(
     c: &W,
     st: &State,
@@ -114,24 +160,36 @@ fn prefetch<W: Window>(
     folder: &str,
     fs: &mut FolderState,
     opts: &SyncOptions,
-) -> Result<usize> {
+    midway: &mut dyn Midway,
+) -> Result<(usize, bool)> {
     let wanted: Vec<(u32, String)> = fs
         .messages
         .iter()
         .take(opts.prefetch)
         .filter(|m| c.ahead(m, opts) && !store.has_body(&m.key))
+        .take(opts.ahead_per_sync)
         .filter_map(|m| Some((m.key.uid, st.id(m.key.uid)?.to_string())))
         .collect();
+    let full = wanted.len() >= opts.ahead_per_sync;
     if wanted.is_empty() {
-        return Ok(0);
+        return Ok((0, false));
     }
-    let at = places(fs);
+    let mut at = places(fs);
     let mut fetched = 0;
+    // Too big when they came: put off till they're opened, a batch's progress all the same.
+    let mut put_off = 0;
     let mut failures = AheadFailures::new();
+    // The bytes downloaded, and whether the batch stopped at the sync's cap with more to come.
+    let (mut bytes, mut cut) = (0u64, false);
     for (n, id) in &wanted {
+        if bytes >= opts.ahead_bytes_per_sync {
+            cut = true;
+            break;
+        }
         let raw = match c.source(id, opts) {
             Ok(raw) => {
                 failures.ok();
+                bytes = bytes.saturating_add(raw.size());
                 raw
             }
             Err(e) => {
@@ -139,14 +197,33 @@ fn prefetch<W: Window>(
                 continue;
             }
         };
-        let Some(raw) = raw else { continue };
         let Some(m) = at.get(n).and_then(|&i| fs.messages.get_mut(i)).map(SharedSummary::make_mut) else { continue };
+        let raw = match raw {
+            Ahead::Came(raw) => raw,
+            // Its size kept (Graph lists none), so it isn't downloaded again every sync to be
+            // dropped again ([`Window::ahead`]), until the cap is raised.
+            Ahead::TooBig(size) => {
+                m.size = size;
+                put_off += 1;
+                continue;
+            }
+        };
         if_kept(store, account, seen, || store.write_body(&m.key, &raw))?;
         fill_from_source(m, &raw);
         fetched += 1;
+        if fetched % opts.shown_every() == 0 {
+            midway.waiting(fs);
+            // Places again: a message moved here meanwhile is out of the list.
+            at = places(fs);
+            if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
+            midway.saved();
+            midway.shown();
+        }
     }
+    midway.waiting(fs);
     if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
-    Ok(fetched)
+    midway.saved();
+    Ok((fetched, (full || cut) && fetched + put_off > 0))
 }
 
 /// The numbers a folder's list holds.

@@ -16,6 +16,7 @@
 //! UIDs expunged since the cached HIGHESTMODSEQ (`VANISHED (EARLIER)`) and the changed flags, so
 //! a large folder no longer needs a UID search over everything cached.
 
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 
 use mailcraft_mime as mime;
@@ -26,7 +27,7 @@ use crate::exchange::window::{kept_numbers, places};
 use crate::imap::{Client, Fetched, uid_set};
 use crate::{NetError, Result};
 
-pub use mailcraft_jmap::{SyncOptions, SyncReport, fill_from_source, keep_source};
+pub use mailcraft_jmap::{Midway, SyncOptions, SyncReport, fill_from_source, keep_source};
 
 /// Downloading ahead, one message at a time: whether to go on after one failed. A message the
 /// server won't give (gone meanwhile, or failing on its side) is left for when it's opened, and
@@ -97,7 +98,7 @@ pub fn sync_folder_as<S: Read + Write>(
     seen: u64,
 ) -> Result<SyncReport> {
     let listed = list_folder_as(c, store, account, folder, opts, seen)?;
-    finish_folder_as(c, store, account, folder, listed, opts, seen)
+    finish_folder_as(c, store, account, folder, listed, opts, seen, &mut || {})
 }
 
 /// A folder's list read from the server and saved: what [`finish_folder_as`] goes on from.
@@ -193,6 +194,7 @@ pub fn list_folder_as<S: Read + Write>(
 
 /// [`sync_folder_as`]'s second part, after [`list_folder_as`]: the newest sources downloaded
 /// ahead, and the folder's mail counted.
+#[allow(clippy::too_many_arguments)]
 pub fn finish_folder_as<S: Read + Write>(
     c: &mut Client<S>,
     store: &Store,
@@ -201,10 +203,11 @@ pub fn finish_folder_as<S: Read + Write>(
     listed: Listed,
     opts: &SyncOptions,
     seen: u64,
+    midway: &mut dyn Midway,
 ) -> Result<SyncReport> {
     let Listed { mut report, mut st, exists } = listed;
     // 5: prefetch the newest sources (in small batches, saving as we go).
-    report.fetched = prefetch(c, store, account, folder, &mut st, opts, seen)?;
+    (report.fetched, report.more_ahead) = prefetch(c, store, account, folder, &mut st, opts, seen, midway)?;
 
     report.total = exists;
     report.unread = if exists == 0 { 0 } else { u32::try_from(c.uid_search("UNSEEN")?.len()).unwrap_or(u32::MAX) };
@@ -560,6 +563,7 @@ pub(crate) fn fetch_headers<S: Read + Write>(
 
 /// How many sources came in. Nothing written once the account was removed (`seen`, as
 /// [`sync_folder_as`]).
+#[allow(clippy::too_many_arguments)]
 fn prefetch<S: Read + Write>(
     c: &mut Client<S>,
     store: &Store,
@@ -568,44 +572,88 @@ fn prefetch<S: Read + Write>(
     st: &mut FolderState,
     opts: &SyncOptions,
     seen: u64,
-) -> Result<usize> {
+    midway: &mut dyn Midway,
+) -> Result<(usize, bool)> {
     let mut wanted: Vec<(u32, u32)> = st
         .messages
         .iter()
         .take(opts.prefetch)
         .filter(|m| m.size <= opts.prefetch_max_bytes && !store.has_body(&m.key))
+        .take(opts.ahead_per_sync)
         .map(|m| (m.key.uid, m.size))
         .collect();
-    // Reactions (issue #39): their emoji is in their small body, wanted whatever else is.
-    for m in st
+    // Reactions (issue #39): their emoji is in their small body, wanted whatever else is. Inside
+    // the one sync's cap: a full batch took up to 200 more past it, a sync longer than it says.
+    let room = opts.ahead_per_sync.saturating_sub(wanted.len()).min(200);
+    let reactions: Vec<(u32, u32)> = st
         .messages
         .iter()
         .filter(|m| {
             m.reaction == mailcraft_model::summary::REACTION_TO_READ
                 && m.size <= mailcraft_model::summary::REACTION_MAX_BYTES
                 && !store.has_body(&m.key)
+                && !wanted.iter().any(|(u, _)| *u == m.key.uid)
         })
-        .take(200)
-    {
-        if !wanted.iter().any(|(u, _)| *u == m.key.uid) {
-            wanted.push((m.key.uid, m.size));
-        }
-    }
+        .take(room)
+        .map(|m| (m.key.uid, m.size))
+        .collect();
+    wanted.extend(reactions);
+    let full = wanted.len() >= opts.ahead_per_sync;
     if wanted.is_empty() {
-        return Ok(0);
+        return Ok((0, false));
     }
     let mut fetched = 0;
+    let mut said = 0;
+    // Only those asked for, each once: a server answering with others (or the same twice) had
+    // them counted as come, and the folder synced again for more, forever.
+    let mut asked: HashSet<u32> = wanted.iter().map(|(uid, _)| *uid).collect();
+    // The bytes downloaded, and whether the batch stopped at the sync's cap with more to come.
+    let (mut bytes, mut cut) = (0u64, false);
+    let sizes: HashMap<u32, u32> = wanted.iter().copied().collect();
     for chunk in body_chunks(&wanted) {
-        for f in c.uid_fetch(&uid_set(&chunk), "UID BODY.PEEK[]", "")? {
+        if bytes >= opts.ahead_bytes_per_sync {
+            cut = true;
+            break;
+        }
+        // No more of it asked than the sizes listed leave room for (a chunk of ten went far past
+        // the cap), one at least, so one past it on its own still comes.
+        let room = opts.ahead_bytes_per_sync.saturating_sub(bytes);
+        let mut asking = 0u64;
+        let within: Vec<u32> = chunk
+            .iter()
+            .enumerate()
+            .take_while(|(i, uid)| {
+                asking = asking.saturating_add(u64::from(sizes.get(uid).copied().unwrap_or(0)));
+                *i == 0 || asking <= room
+            })
+            .map(|(_, uid)| *uid)
+            .collect();
+        // The rest of the chunk, and those after it, wait for the next sync.
+        cut = within.len() < chunk.len();
+        for f in c.uid_fetch(&uid_set(&within), "UID BODY.PEEK[]", "")? {
             let Some(raw) = &f.body else { continue };
+            if !asked.remove(&f.uid) {
+                continue;
+            }
+            bytes = bytes.saturating_add(u64::try_from(raw.len()).unwrap_or(u64::MAX));
             let Some(m) = st.find_mut(f.uid) else { continue };
             if_kept(store, account, seen, || store.write_body(&m.key, raw))?;
             fill_from_source(m, raw);
             fetched += 1;
         }
+        midway.waiting(st);
         if_kept(store, account, seen, || store.save_folder(account, folder, st))?;
+        midway.saved();
+        // Saved after each chunk already: shown every hundred or so (a chunk holds up to ten).
+        if fetched >= said + opts.shown_every() {
+            said = fetched;
+            midway.shown();
+        }
+        if cut {
+            break;
+        }
     }
-    Ok(fetched)
+    Ok((fetched, (full || cut) && fetched > 0))
 }
 
 /// Prefetch chunks: ten messages at most, and no more than one literal's worth of sources

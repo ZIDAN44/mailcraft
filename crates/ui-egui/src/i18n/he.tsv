@@ -2231,6 +2231,9 @@ count	occurrences	פעמים
 	{n} seconds after it's shown	{n} שניות אחרי שהיא מוצגת
 	Messages kept from each folder	הודעות שנשמרות מכל תיקייה
 	Messages downloaded in full to read offline	הודעות שמורדות במלואן לקריאה ללא חיבור
+	Size limit for messages downloaded ahead	מגבלת גודל להודעות שמורדות מראש
+	Larger messages are downloaded when opened.	הודעות גדולות יותר מורדות כשהן נפתחות.
+	No limit	ללא מגבלה
 	Keep messages light in the dark theme	השארת הודעות בהירות בערכת הנושא הכהה
 	Top bar in the panes' colours	הסרגל העליון בצבעי החלוניות
 	Use a certificate on this computer	שימוש באישור במחשב זה

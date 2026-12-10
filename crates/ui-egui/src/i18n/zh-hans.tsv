@@ -2241,6 +2241,9 @@ count	occurrences	次
 	{n} seconds after it's shown	显示 {n} 秒后
 	Messages kept from each folder	每个文件夹保留的邮件
 	Messages downloaded in full to read offline	完整下载以供脱机阅读的邮件
+	Size limit for messages downloaded ahead	预先下载邮件的大小上限
+	Larger messages are downloaded when opened.	更大的邮件会在打开时下载。
+	No limit	无限制
 	Keep messages light in the dark theme	在深色主题中保持邮件为浅色
 	Top bar in the panes' colours	顶部栏使用窗格的颜色
 	Use a certificate on this computer	使用此计算机上的证书

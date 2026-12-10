@@ -16,6 +16,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Added
 
+- **All** in **File › Options › Mail › Messages downloaded in full to read offline** downloads every message kept, to read and search with no connection; a big folder comes a thousand messages (or 200 MB) at a time, one batch after another, new mail and opened messages going first, and its messages show as they come, every hundred. **Size limit for messages downloaded ahead** (2, 5, 10 or 20 MB, or No limit) leaves larger ones until they are opened (`account.keepMail` `"offline": "all"` and `offlineMb`; an organisation's profile can set `keepOffline` and `keepOfflineMb` the same way). (#448)
 - On a Mac, **File › Close** (⌘W) closes the window in front: a message being written asks first, as its title bar's close does, and the main window closes as its close button does.
 - **Show week numbers**, in **File › Options › Calendar**, puts each week's number (ISO 8601) beside it in the calendar's Month view and its small months. Off at first.
 - **First day of week**, in **File › Options › Calendar**, starts the calendar's weeks on the day you choose, Sunday as calendars in the USA do, or any other: the Week view, the Month view, the small months, the date boxes' months, a new repeating event's days (its rule says where its weeks start) and the **Work days** row go from it; so do **This week** and **Last week** in the message list and in a search (the CLI's too), and **This week** and **Next week** in the To-Do Bar and the task list's groups by due date. On a day off, the **Work week** shows the coming one when more of its days are in the calendar's week (a Sunday, with weeks from Sunday). Monday at first. A row's week number is the ISO week most of its days are in (#444).
@@ -38,6 +39,8 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Changed
 
+- The size limit for messages downloaded ahead to read offline is 20 MB to start, where it was 2 MB (and couldn't be changed). (#448)
+- With every message kept on an Exchange account, a big folder's newest thousand show in seconds and the rest follow, where nothing showed until every message's details had come. (#448)
 - A change to `keymap.json` takes effect when you come back to MailCraft's window, with no restart (#414).
 - A long conversation's list, over the message in the reading pane, folds its middle: the first message and the last three show, with the one open and any unread, and **7 more** where the others are lists them all (**Show fewer** folds them again). Twenty replies filled the pane, with the message far below them (#412).
 - In the message list, **Left** collapses the group the message is in and **Right** expands it again (the other way round in Arabic and Hebrew), and **Up** and **Down** stop on a collapsed group's heading, as Outlook's do, where they went past it.

@@ -16,9 +16,9 @@ fn inbox_of(n: u32) -> Server {
     serve(d)
 }
 
-/// Sync the Inbox, then `quiet` times more with nothing changed (the window takes in every
-/// message): how long the first took and the quickest of the others, and the last one's report
-/// and the server operations it asked for.
+/// Sync the Inbox (a part at a time, till it's all listed), then `quiet` times more with
+/// nothing changed (the window takes in every message): how long the first took and the
+/// quickest of the others, and the last one's report and the server operations it asked for.
 fn sync_then_again(server: &Server, n: u32, name: &str, quiet: usize) -> (Duration, Duration, crate::sync::SyncReport, Vec<String>, Store) {
     let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
     let store = crate::fake::store(name);
@@ -26,9 +26,17 @@ fn sync_then_again(server: &Server, n: u32, name: &str, quiet: usize) -> (Durati
     crate::ews::list_folders(&c, &mut st, "a1").unwrap();
     let opts = crate::sync::SyncOptions { window: n as usize, prefetch: 0, ..Default::default() };
     let at = Instant::now();
-    let first = crate::ews::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
+    // The first sync lists the newest thousand, the next ones the rest (`listed_now`).
+    let mut new = 0;
+    loop {
+        let part = crate::ews::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
+        new += part.new;
+        if !part.more_ahead {
+            break;
+        }
+    }
     let first_took = at.elapsed();
-    assert_eq!(first.new, n as usize, "the first sync brings in every message");
+    assert_eq!(new, n as usize, "the first syncs bring in every message");
     let mut again_took = Duration::MAX;
     let mut again = crate::sync::SyncReport::default();
     for _ in 0..quiet.max(1) {

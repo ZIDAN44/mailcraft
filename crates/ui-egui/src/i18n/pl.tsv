@@ -2249,6 +2249,9 @@ count	occurrences	wystąpieniach
 	{n} seconds after it's shown	{n} s po wyświetleniu
 	Messages kept from each folder	Wiadomości przechowywane z każdego folderu
 	Messages downloaded in full to read offline	Wiadomości pobierane w całości do czytania offline
+	Size limit for messages downloaded ahead	Limit rozmiaru wiadomości pobieranych z wyprzedzeniem
+	Larger messages are downloaded when opened.	Większe wiadomości są pobierane po otwarciu.
+	No limit	Bez limitu
 	Keep messages light in the dark theme	Zostaw wiadomości jasne w ciemnym motywie
 	Top bar in the panes' colours	Górny pasek w kolorach okienek
 	Use a certificate on this computer	Użyj certyfikatu z tego komputera

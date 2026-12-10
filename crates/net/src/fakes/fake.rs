@@ -99,6 +99,9 @@ pub struct State {
     /// An `APPEND` of a message whose Message-ID the mailbox has is answered with that message's
     /// UID and nothing kept, as a server that keeps one message of a Message-ID does.
     pub one_per_message_id: bool,
+    /// A hostile server: a `UID FETCH` of whole messages is answered with every message but those
+    /// asked for.
+    pub bodies_of_others: bool,
 }
 
 impl State {
@@ -133,6 +136,7 @@ impl State {
             refuse_on: None,
             ignore_on: None,
             one_per_message_id: false,
+            bodies_of_others: false,
         }))
     }
 
