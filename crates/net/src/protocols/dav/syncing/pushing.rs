@@ -162,18 +162,27 @@ impl Run<'_> {
             Some(Ok(found)) => over(found),
             None => match self.dav.store(&url, CALENDAR_DATA, &data, etag.as_deref()) {
                 // A new one the calendar has already, under another name (409, "Event UID
-                // already in use"): the same.
-                Ok(Err(Refused::UidTaken)) if master.href.is_empty() => match the_servers(self.dav, calendar, uid, self.local) {
-                    Ok(Some(f)) => match over_theirs(f, parts, master.event.sequence) {
-                        Err(href) => {
-                            theirs_kept(uid, href, out, refetch);
-                            return Ok(());
-                        }
-                        Ok(found) => over(found),
-                    },
-                    Ok(None) => Ok(Err(Refused::UidTaken)),
-                    Err(e) => Err(e),
-                },
+                // already in use"), or under this one (412 to `If-None-Match`, issue #447: a
+                // meeting a server put in the calendar of a guest who's one of its users, under
+                // the name MailCraft gives it, and that wasn't found by its uid; each sync said
+                // "changed on the server meanwhile", and the answer never got there): the same.
+                Ok(Err(r @ (Refused::UidTaken | Refused::Changed))) if master.href.is_empty() => {
+                    let found = match r {
+                        Refused::Changed => holding(self.dav, calendar, std::slice::from_ref(&url), uid, self.local),
+                        _ => the_servers(self.dav, calendar, uid, self.local),
+                    };
+                    match found {
+                        Ok(Some(f)) => match over_theirs(f, parts, master.event.sequence) {
+                            Err(href) => {
+                                theirs_kept(uid, href, out, refetch);
+                                return Ok(());
+                            }
+                            Ok(found) => over(found),
+                        },
+                        Ok(None) => Ok(Err(r)),
+                        Err(e) => Err(e),
+                    }
+                }
                 r => r.map(|r| r.map(|t| (url.clone(), t))),
             },
         };
@@ -348,10 +357,22 @@ fn answered(at: &Where, parts: &[&StoredEvent]) -> bool {
 
 /// The calendar's own item with this uid: its address, etag, newest `SEQUENCE` and events.
 fn the_servers(dav: &Dav, calendar: &str, uid: &str, local: mailcraft_model::zone::Zone) -> Result<Option<(String, String, u32, Vec<CalEvent>)>> {
+    let found = dav.find_uid(calendar, uid)?;
+    holding(dav, calendar, &found, uid, local)
+}
+
+/// Of the items at `hrefs` in the calendar, the first that holds the meeting with this uid, as
+/// [`the_servers`] gives it.
+fn holding(
+    dav: &Dav,
+    calendar: &str,
+    hrefs: &[String],
+    uid: &str,
+    local: mailcraft_model::zone::Zone,
+) -> Result<Option<(String, String, u32, Vec<CalEvent>)>> {
     // As the server stores it: a uid kept here as its sender wrote it has what a server leaves out.
     let stored = ical::stored_uid(uid);
-    let found = dav.find_uid(calendar, uid)?;
-    for (href, etag, data) in dav.multiget(Kind::Calendars, calendar, &found)? {
+    for (href, etag, data) in dav.multiget(Kind::Calendars, calendar, hrefs)? {
         let events: Vec<CalEvent> = ical::parse_in(&data, local).events.into_iter().filter(|e| ical::stored_uid(&e.uid) == stored).collect();
         if let Some(sequence) = events.iter().map(|e| e.sequence).max() {
             return Ok(Some((href, etag, sequence, events)));

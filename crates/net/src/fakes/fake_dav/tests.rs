@@ -503,6 +503,57 @@ fn a_meeting_stored_under_its_own_name_already_isnt_written_over() {
     assert!(d.items[&format!("{CAL}p2.ics")].1.contains("PARTSTAT=DECLINED"));
 }
 
+/// Issue #447 (mailbox.org): a meeting from a colleague on the same server is put in the
+/// guest's calendar by the server, under the name MailCraft gives it (its uid), and the
+/// calendar wasn't found holding it by its uid. The invitation answered here, stored new
+/// (`If-None-Match`), was refused (412) as "changed on the server meanwhile" at every sync,
+/// and the server never had the answer. What's under that name is read now, and stored over
+/// as a copy found by its uid is; an item there of another meeting is still said.
+#[test]
+fn a_meeting_under_its_name_not_found_by_uid_is_stored_over() {
+    let server = serve();
+    let dav = Dav::new(USER, PASSWORD);
+    let ann = Some(ical::Attendee { email: "ann@x".into(), ..Default::default() });
+    let meeting = |uid: &str, answer: &str| CalEvent {
+        organizer: ann.clone(),
+        attendees: vec![ical::Attendee { email: USER.into(), partstat: answer.into(), ..Default::default() }],
+        ..event(uid, "Test invite", 1_800_000_000)
+    };
+    {
+        let mut d = server.data.lock().unwrap();
+        d.no_uid_search = true;
+        d.put(&format!("{CAL}o1.ics"), &ical::write(&[meeting("o1", "NEEDS-ACTION")], None, 0));
+        d.put(&format!("{CAL}o2.ics"), &ical::write(&[meeting("o2", "TENTATIVE")], None, 0));
+        d.put(&format!("{CAL}o3.ics"), &ical::write(&[meeting("other", "NEEDS-ACTION")], None, 0));
+    }
+    let mut pim = Pim {
+        caldav_home: Some(format!("{}/dav/cal/", server.base)),
+        carddav_home: Some(String::new()),
+        dav_checked: Some(100),
+        ..Default::default()
+    };
+    pim.ensure_defaults();
+    let cal = format!("{}{CAL}", server.base);
+    let new = |e: CalEvent| StoredEvent { calendar: cal.clone(), event: e, dirty: true, ..Default::default() };
+    // o1: accepted here. o2: taken in from the mail, answered elsewhere since. o3: a name
+    // another meeting has.
+    pim.events.push(new(meeting("o1", "ACCEPTED")));
+    pim.events.push(new(meeting("o2", "NEEDS-ACTION")));
+    pim.events.push(new(meeting("o3", "ACCEPTED")));
+    let out = sync(&dav, &AT, &pim, 200, Zone::UTC).unwrap();
+    assert_eq!(
+        out.pushed_events.iter().map(|e| (e.event.uid.as_str(), e.href.as_str())).collect::<Vec<_>>(),
+        [("o1", format!("{cal}o1.ics").as_str())]
+    );
+    assert_eq!(out.refused, ["o2"], "the server's has all this one has");
+    assert_eq!(out.errors.len(), 1, "{:?}", out.errors);
+    assert!(out.errors[0].contains("Test invite"), "{:?}", out.errors);
+    let d = server.data.lock().unwrap();
+    assert!(d.items[&format!("{CAL}o1.ics")].1.contains("PARTSTAT=ACCEPTED"), "the server has the answer");
+    assert!(d.items[&format!("{CAL}o2.ics")].1.contains("PARTSTAT=TENTATIVE"), "the answer given elsewhere stays");
+    assert_eq!(uid_of(&d.items[&format!("{CAL}o3.ics")].1).as_deref(), Some("other"), "another meeting isn't written over");
+}
+
 /// SOGo writes a guest's answer into the organizer's copy (and the other guests'), without a
 /// new SEQUENCE. A change made here meanwhile (the meeting's notes, a version on) was refused
 /// with 412 and the server's copy kept: on a real Mailcow, the agenda ann wrote right after

@@ -233,7 +233,7 @@ impl Data {
             let wanted = query.find("text-match").map(|t| t.text.as_str());
             let mut rs = Vec::new();
             for (href, (etag, data)) in self.items.iter().filter(|(h, _)| h.starts_with(p)) {
-                if wanted.is_some_and(|w| uid_of(data).is_some_and(|u| u.contains(w))) {
+                if !self.no_uid_search && wanted.is_some_and(|w| uid_of(data).is_some_and(|u| u.contains(w))) {
                     rs.push(response(href, &format!("<d:getetag>{}</d:getetag>", esc(etag))));
                 }
             }

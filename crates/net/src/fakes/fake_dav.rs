@@ -35,6 +35,9 @@ pub struct Data {
     /// Store a new item over one of the same name, though asked not to (`If-None-Match: *`),
     /// as SOGo does.
     pub overwrites: bool,
+    /// Finds nothing by uid (a calendar-query by uid answers no items), as a server that searches
+    /// by time alone.
+    pub no_uid_search: bool,
     /// Says it schedules meetings itself (`calendar-auto-schedule`, RFC 6638).
     pub schedules: bool,
     /// Takes Digest sign-in only (RFC 7616, MD5 with `qop=auth`), as Baïkal does by default: its
