@@ -130,6 +130,12 @@ pub struct SyncOptions {
     /// One folder sync stops downloading ahead once it has this many bytes
     /// ([`AHEAD_BYTES_PER_SYNC`]), the rest left to the next sync.
     pub ahead_bytes_per_sync: u64,
+    /// The folder's list is whole already and this sync is for the next sources downloaded ahead
+    /// (Exchange): only the newest are listed, for mail come meanwhile, and nothing is taken out
+    /// of the list for not being in it. A whole listing of a big folder takes half an hour on
+    /// Graph; before each thousand downloaded, it held a mailbox's download for days. What was
+    /// removed on the server goes with the next whole listing.
+    pub newest_only: bool,
 }
 
 impl Default for SyncOptions {
@@ -140,6 +146,7 @@ impl Default for SyncOptions {
             prefetch_max_bytes: mailcraft_model::OFFLINE_MB << 20,
             ahead_per_sync: PREFETCH_PER_SYNC,
             ahead_bytes_per_sync: AHEAD_BYTES_PER_SYNC,
+            newest_only: false,
         }
     }
 }
@@ -221,6 +228,9 @@ pub struct SyncReport {
     /// [`AHEAD_BYTES_PER_SYNC`]), and some came this time, or (Exchange) more of the window is to
     /// be listed than this sync did: the folder is synced again at once for the next ones.
     pub more_ahead: bool,
+    /// (Exchange) More of the window is to be listed than this sync did: the next sync lists
+    /// the next part, not only the newest ([`SyncOptions::newest_only`]).
+    pub more_listed: bool,
 }
 
 impl SyncReport {

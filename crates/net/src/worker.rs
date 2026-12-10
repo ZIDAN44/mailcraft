@@ -6,7 +6,7 @@
 //! take the app down: a broken connection is retried with exponential back-off, a refused
 //! password stops retrying until the user enters a new one.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
@@ -543,6 +543,9 @@ struct Worker {
     /// Folders asked to keep more than the setting (Show more on the server, issue #4): how
     /// many of each (`windows.json` with the account).
     windows: HashMap<String, usize>,
+    /// Folders whose list is whole and which are synced again only for the next downloads ahead:
+    /// their next sync lists only the newest ([`SyncOptions::newest_only`]).
+    ahead_only: HashSet<String>,
     /// The server search still wanted (the pool's).
     search: Arc<AtomicU64>,
     /// The calendar server's Digest challenge, answered from the next sync's first request.
@@ -649,6 +652,7 @@ impl Worker {
             replaced: Vec::new(),
             folders,
             windows,
+            ahead_only: HashSet::new(),
             queue: VecDeque::new(),
             rest: VecDeque::new(),
             quick: Arc::default(),

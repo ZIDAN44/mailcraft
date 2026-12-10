@@ -75,24 +75,28 @@ pub(crate) fn sync_folder_as<W: Window>(
         fs = FolderState::default();
         report.reset = true;
     }
-    let window = listed_now(opts.window, fs.messages.len());
+    // Only the newest when the list is whole already and this sync is for the next downloads.
+    let window = if opts.newest_only { LIST_FIRST.min(opts.window) } else { listed_now(opts.window, fs.messages.len()) };
     let (newest, (total, unread), listed) = c.newest_in(&id, window)?;
     // The window only partly listed, and the folder holds more: the next part after this one.
     // Measured against the server's total, not the part asked for: a listing can come a few
     // short of it (on a real mailbox, 15,991 of 16,000), and the rest was never listed. Once
     // the part asked for is past the total, it's done, whatever the listing left out.
     let total_here = usize::try_from(total).unwrap_or(usize::MAX);
-    let more_listed = window < opts.window && window < total_here && newest.len() < total_here;
+    let more_listed = !opts.newest_only && window < opts.window && window < total_here && newest.len() < total_here;
     fs.validity = VALIDITY;
     let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
-    // Found by a search of the server past the window: kept while still in the folder.
-    let extra = st.found_outside(folder, &fs.messages, &wanted);
-    for (found, f) in c.still_in_folder(&id, &extra)? {
-        wanted.insert(st.number(&found), f);
+    // Found by a search of the server past the window: kept while still in the folder (asked
+    // with a whole listing: one of the newest only takes nothing out).
+    if !opts.newest_only {
+        let extra = st.found_outside(folder, &fs.messages, &wanted);
+        for (found, f) in c.still_in_folder(&id, &extra)? {
+            wanted.insert(st.number(&found), f);
+        }
+        st.keep_found(folder, |n| wanted.contains_key(&n));
     }
-    st.keep_found(folder, |n| wanted.contains_key(&n));
     let (kept, gone): (Vec<SharedSummary>, Vec<SharedSummary>) =
-        std::mem::take(&mut fs.messages).into_iter().partition(|m| wanted.contains_key(&m.key.uid));
+        std::mem::take(&mut fs.messages).into_iter().partition(|m| opts.newest_only || wanted.contains_key(&m.key.uid));
     if_kept(store, account, seen, || {
         gone.iter().for_each(|m| store.remove_body(&m.key));
         Ok(())
@@ -132,6 +136,7 @@ pub(crate) fn sync_folder_as<W: Window>(
     let more_ahead;
     (report.fetched, more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, midway)?;
     report.more_ahead = more_ahead || more_listed;
+    report.more_listed = more_listed;
     report.total = total;
     report.unread = unread;
     Ok(report)

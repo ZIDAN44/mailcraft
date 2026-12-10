@@ -139,6 +139,8 @@ impl Worker {
         // Exchange: told from now on which folders change, for the looks between full syncs (a
         // change during this one is read again at the next look, which costs little).
         self.watch_from_now();
+        // A full sync lists each folder whole, what was removed on the server taken out.
+        self.ahead_only.clear();
         let paths: Vec<String> = self.folders.iter().filter(|f| f.selectable).map(|f| f.path.clone()).collect();
         // Counts are said as folders are synced, once a second at most: each time writes them
         // into the account's folder list, and says all of it.
@@ -446,7 +448,8 @@ impl Worker {
         self.status(SyncStatus::Syncing { folder: path.to_string() });
         // A folder asked to keep more keeps them (the API servers keep only the newest window).
         let window = self.windows.get(path).copied().unwrap_or(0).max(self.opts.window);
-        let (store, opts, id, seen) = (self.store.clone(), SyncOptions { window, ..self.opts }, self.id(), self.removals);
+        let newest_only = self.ahead_only.remove(path);
+        let (store, opts, id, seen) = (self.store.clone(), SyncOptions { window, newest_only, ..self.opts }, self.id(), self.removals);
         // Nothing of it written once its account is removed, the sync on its way (found in review:
         // its folder came back with the Inbox in it, over IMAP, JMAP, Graph, Exchange and POP).
         // What's saved shown as the sync goes: the folder's new list, then every hundred messages
@@ -499,6 +502,10 @@ impl Worker {
                 // thousand).
                 if r.more_ahead {
                     push_job(&mut self.queue, Job::SyncFolder { account: id.clone(), folder: path.to_string() });
+                    // Its list whole: the next sync is for the downloads, the newest listed only.
+                    if !r.more_listed {
+                        self.ahead_only.insert(path.to_string());
+                    }
                 }
                 if touched {
                     self.sink.emit(Event::FolderChanged { account: id, folder: path.to_string() });

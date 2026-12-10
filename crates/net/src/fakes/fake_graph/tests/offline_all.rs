@@ -210,3 +210,58 @@ fn a_listing_short_of_its_part_still_lists_the_rest() {
     let second = sync();
     assert_eq!((second.new, second.more_ahead), (1500, false), "the rest (nine short again); past the total, nothing more asked");
 }
+
+/// A folder listed whole, synced again only for its next downloads ahead: only the newest are
+/// listed (a whole listing of a big folder took half an hour before each thousand downloaded),
+/// new mail comes in, and nothing is taken out for not being listed. The next whole listing
+/// takes out what was removed on the server.
+#[test]
+fn a_sync_for_the_next_downloads_lists_only_the_newest() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    notes(&mut d, &inbox, 2500);
+    let server = serve(d);
+    let store = crate::fake::store("graph-newest-only");
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = mailcraft_jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    let whole = crate::sync::SyncOptions { window: usize::MAX, prefetch: 0, ..Default::default() };
+    let mut sync = |opts| crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, 0, &mut || {}).unwrap();
+    while sync(whole).more_listed {}
+    {
+        let mut d = server.data.lock().unwrap();
+        d.messages.retain(|m| !m.raw.starts_with(b"From: Sam <sam@contoso.example>\r\nSubject: Note 1\r\n"));
+        d.deliver(&inbox, b"From: Sam <sam@contoso.example>\r\nSubject: New\r\nMessage-ID: <new@x>\r\n\r\nHi\r\n", false, "2024-06-01T00:00:00Z");
+        d.calls.clear();
+    }
+    let ahead = sync(crate::sync::SyncOptions { newest_only: true, ..whole });
+    let pages = server.data.lock().unwrap().calls.iter().filter(|c| c.contains("/messages?")).count();
+    assert_eq!((ahead.new, ahead.removed, ahead.more_listed, pages), (1, 0, false, 1), "the newest page alone, the new mail in, none out");
+    assert_eq!(store.load_folder("a1", "INBOX").unwrap().messages.len(), 2501);
+    let again = sync(whole);
+    assert_eq!(again.removed, 1, "the next whole listing takes out what the server removed");
+}
+
+/// The worker lists a big folder whole once, then only its newest before each next batch of
+/// downloads ahead, till every message is here.
+#[test]
+fn the_worker_lists_a_whole_folder_once_while_its_messages_come() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    notes(&mut d, &inbox, 2500);
+    let server = serve(d);
+    let store = crate::fake::store("graph-listed-once");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::SetSync { messages: 0, offline: mailcraft_model::OFFLINE_ALL, offline_mb: 20 });
+    pool.submit(Job::Start { account: account("a1", &server.base), password: Some(Secret(TOKEN.into())) });
+    let all_here = |s: &mailcraft_store::Store| {
+        s.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.len() == 2500 && f.messages.iter().all(|m| s.has_body(&m.key)))
+    };
+    until(&pool, "every message downloaded", |_| all_here(&store));
+    pool.submit(Job::Remove { account: "a1".into() });
+    // Later pages of the Inbox's listing: the whole listing's second and third, once (each
+    // batch's whole listing again asked them every time).
+    let later =
+        server.data.lock().unwrap().calls.iter().filter(|c| c.contains(&format!("/mailFolders/{inbox}/messages?")) && c.contains("$skip=")).count();
+    assert_eq!(later, 2, "listed whole once");
+}
