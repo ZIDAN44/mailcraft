@@ -84,6 +84,9 @@ fn a_boxs_side_margins_stay_outside_its_line() {
         ("margin: 8px; margin-left: 0", [8, 0]),
         ("margin: 0 auto", [0, 0]),
         ("margin-right: -10px", [0, 0]),
+        // A box of a set width too.
+        ("width: 100px; margin-right: 20px", [20, 0]),
+        ("width: 100px; margin: 0 auto", [0, 0]),
     ] {
         let html = format!(r#"<table><tr><td><div style="border: 1px solid #444; {style}">Note</div></td><td>Logo</td></tr></table>"#);
         assert_eq!(beside(&html_layout(&html)).unwrap_or_default(), want, "{style}");

@@ -564,6 +564,8 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                         align,
                         background: None,
                         background_image: None,
+                        // The room beside it, outside its line, as a box of no set width keeps.
+                        beside: n.side_margins(),
                         ..Default::default()
                     }));
                 }
