@@ -2,6 +2,8 @@
 //! server (`searching.rs`), and waiting for new mail.
 
 use super::*;
+use crate::sync::Midway;
+use mailcraft_store::FolderState;
 
 mod calendars;
 mod searching;
@@ -448,10 +450,9 @@ impl Worker {
         // Nothing of it written once its account is removed, the sync on its way (found in review:
         // its folder came back with the Inbox in it, over IMAP, JMAP, Graph, Exchange and POP).
         // What's saved shown as the sync goes: the folder's new list, then every hundred messages
-        // downloaded ahead (a first sync of every message kept showed nothing till the end).
-        let sink = self.sink.clone();
-        let changed = Event::FolderChanged { account: id.clone(), folder: path.to_string() };
-        let mut shown = || sink.emit(changed.clone());
+        // downloaded ahead (a first sync of every message kept showed nothing till the end),
+        // with the changes waiting here on it.
+        let mut shown = Saving { store: store.clone(), account: id.clone(), path: path.to_string(), sink: self.sink.clone() };
         let result = match self.conn.as_mut() {
             Some(Conn::Imap(_)) => self.sync_imap_folder(path, &store, &opts, seen),
             Some(Conn::Jmap(c)) => {
@@ -534,9 +535,8 @@ impl Worker {
         }
         match self.conn.as_mut() {
             Some(Conn::Imap(c)) => {
-                let sink = self.sink.clone();
-                let changed = Event::FolderChanged { account: id.clone(), folder: path.to_string() };
-                crate::sync::finish_folder_as(c, store, &id, path, listed, opts, seen, &mut || sink.emit(changed.clone()))
+                let mut shown = Saving { store: store.clone(), account: id.clone(), path: path.to_string(), sink: self.sink.clone() };
+                crate::sync::finish_folder_as(c, store, &id, path, listed, opts, seen, &mut shown)
             }
             _ => Err(NetError::Closed("not connected".into())),
         }
@@ -558,5 +558,24 @@ impl Worker {
             Err(e) if e.is_fatal() => self.failed(e),
             Err(e) => log::info!("{}: quota: {e}", self.acc.id),
         }
+    }
+}
+
+/// What a folder's sync saves and shows before it ends ([`Midway`]): the changes waiting here put
+/// back over it, then said to have changed.
+struct Saving {
+    store: Store,
+    account: String,
+    path: String,
+    sink: Sink,
+}
+
+impl Midway for Saving {
+    fn waiting(&mut self, fs: &mut FolderState) {
+        Worker::put_back_waiting(&self.store, &self.account, &self.path, fs);
+    }
+
+    fn shown(&mut self) {
+        self.sink.emit(Event::FolderChanged { account: self.account.clone(), folder: self.path.clone() });
     }
 }

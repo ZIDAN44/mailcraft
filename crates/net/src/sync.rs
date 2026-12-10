@@ -27,7 +27,7 @@ use crate::exchange::window::{kept_numbers, places};
 use crate::imap::{Client, Fetched, uid_set};
 use crate::{NetError, Result};
 
-pub use mailcraft_jmap::{SyncOptions, SyncReport, fill_from_source, keep_source};
+pub use mailcraft_jmap::{Midway, SyncOptions, SyncReport, fill_from_source, keep_source};
 
 /// Downloading ahead, one message at a time: whether to go on after one failed. A message the
 /// server won't give (gone meanwhile, or failing on its side) is left for when it's opened, and
@@ -203,11 +203,11 @@ pub fn finish_folder_as<S: Read + Write>(
     listed: Listed,
     opts: &SyncOptions,
     seen: u64,
-    shown: &mut dyn FnMut(),
+    midway: &mut dyn Midway,
 ) -> Result<SyncReport> {
     let Listed { mut report, mut st, exists } = listed;
     // 5: prefetch the newest sources (in small batches, saving as we go).
-    (report.fetched, report.more_ahead) = prefetch(c, store, account, folder, &mut st, opts, seen, shown)?;
+    (report.fetched, report.more_ahead) = prefetch(c, store, account, folder, &mut st, opts, seen, midway)?;
 
     report.total = exists;
     report.unread = if exists == 0 { 0 } else { u32::try_from(c.uid_search("UNSEEN")?.len()).unwrap_or(u32::MAX) };
@@ -572,7 +572,7 @@ fn prefetch<S: Read + Write>(
     st: &mut FolderState,
     opts: &SyncOptions,
     seen: u64,
-    shown: &mut dyn FnMut(),
+    midway: &mut dyn Midway,
 ) -> Result<(usize, bool)> {
     let mut wanted: Vec<(u32, u32)> = st
         .messages
@@ -625,11 +625,12 @@ fn prefetch<S: Read + Write>(
             fill_from_source(m, raw);
             fetched += 1;
         }
+        midway.waiting(st);
         if_kept(store, account, seen, || store.save_folder(account, folder, st))?;
         // Saved after each chunk already: shown every hundred or so (a chunk holds up to ten).
         if fetched >= said + opts.shown_every() {
             said = fetched;
-            shown();
+            midway.shown();
         }
     }
     Ok((fetched, (full || cut) && fetched > 0))

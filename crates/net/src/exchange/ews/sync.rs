@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::exchange::window::{self, Ahead, Window};
+use crate::sync::Midway;
 
 /// Bring one folder's cache up to date.
 pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions) -> Result<SyncReport> {
@@ -19,10 +20,10 @@ pub fn sync_folder_as(
     folder: &str,
     opts: &SyncOptions,
     seen: u64,
-    shown: &mut dyn FnMut(),
+    midway: &mut dyn Midway,
 ) -> Result<SyncReport> {
     let id = st.mailbox(folder)?.to_string();
-    c.in_folder(&id, || window::sync_folder_as(c, st, store, account, folder, opts, seen, shown))
+    c.in_folder(&id, || window::sync_folder_as(c, st, store, account, folder, opts, seen, midway))
 }
 
 impl Window for Client {

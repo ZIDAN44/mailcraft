@@ -22,8 +22,9 @@ pub(crate) fn if_kept<T>(store: &Store, account: &str, seen: u64, write: impl Fn
 
 /// [`sync_folder`] for a worker that started when its account had been removed `seen` times: a
 /// removal since, while the sync talks to the server, has it write nothing of the account again.
-/// `shown` is called when what's saved is worth showing before the sync ends: the folder's list
-/// changed, and every [`SyncOptions::shown_every`] sources downloaded ahead.
+/// `midway` puts the changes waiting here on what's saved before the sync ends, and is told when
+/// it's worth showing: the folder's list changed, and every [`SyncOptions::shown_every`] sources
+/// downloaded ahead.
 #[allow(clippy::too_many_arguments)]
 pub async fn sync_folder_as<H: Http>(
     c: &Client<H>,
@@ -33,7 +34,7 @@ pub async fn sync_folder_as<H: Http>(
     folder: &str,
     opts: &SyncOptions,
     seen: u64,
-    shown: &mut dyn FnMut(),
+    midway: &mut dyn Midway,
 ) -> Result<SyncReport> {
     let mailbox = st.mailbox(folder)?.to_string();
     let (newest, counts) = c.newest(&mailbox, opts.window).await?;
@@ -84,11 +85,12 @@ pub async fn sync_folder_as<H: Http>(
     }
     sort_newest_first(&mut fs.messages);
     fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
+    midway.waiting(&mut fs);
     if_kept(store, account, seen, || store.save_folder(account, folder, &fs))?;
     if report.new + report.changed + report.removed > 0 || report.reset {
-        shown();
+        midway.shown();
     }
-    (report.fetched, report.more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, shown).await?;
+    (report.fetched, report.more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, midway).await?;
     let (total, unread) = counts.unwrap_or((u32::try_from(fs.messages.len()).unwrap_or(u32::MAX), fs.unread()));
     report.total = total;
     report.unread = unread;
@@ -105,7 +107,7 @@ async fn prefetch<H: Http>(
     folder: &str,
     fs: &mut FolderState,
     opts: &SyncOptions,
-    shown: &mut dyn FnMut(),
+    midway: &mut dyn Midway,
 ) -> Result<(usize, bool)> {
     let wanted: Vec<(u32, String)> = fs
         .messages
@@ -121,7 +123,8 @@ async fn prefetch<H: Http>(
     }
     let blobs = c.blobs(&wanted.iter().map(|(_, id)| id.clone()).collect::<Vec<_>>()).await?;
     // Each message's place by its number (the first under it, as a search of the list found).
-    let at: HashMap<u32, usize> = fs.messages.iter().enumerate().rev().map(|(i, m)| (m.key.uid, i)).collect();
+    let places = |fs: &FolderState| -> HashMap<u32, usize> { fs.messages.iter().enumerate().rev().map(|(i, m)| (m.key.uid, i)).collect() };
+    let mut at = places(fs);
     let mut fetched = 0;
     // The bytes downloaded, and whether the batch stopped at the sync's cap with more to come.
     let (mut bytes, mut cut) = (0u64, false);
@@ -138,10 +141,14 @@ async fn prefetch<H: Http>(
         fill_from_source(m, &raw);
         fetched += 1;
         if fetched % opts.shown_every() == 0 {
+            midway.waiting(fs);
+            // Places again: a message moved here meanwhile is out of the list.
+            at = places(fs);
             if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
-            shown();
+            midway.shown();
         }
     }
+    midway.waiting(fs);
     if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
     Ok((fetched, (full || cut) && fetched > 0))
 }

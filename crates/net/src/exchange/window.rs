@@ -12,7 +12,7 @@ use mailcraft_model::{Flags, MessageKey, SharedSummary, Summary, sort_newest_fir
 use mailcraft_store::{FolderState, Store};
 
 use crate::jmap::{State, VALIDITY};
-use crate::sync::{AheadFailures, SyncOptions, SyncReport, fill_from_source, if_kept};
+use crate::sync::{AheadFailures, Midway, SyncOptions, SyncReport, fill_from_source, if_kept};
 use crate::{NetError, Result};
 
 /// What a transport tells [`sync_folder_as`].
@@ -65,7 +65,7 @@ pub(crate) fn sync_folder_as<W: Window>(
     folder: &str,
     opts: &SyncOptions,
     seen: u64,
-    shown: &mut dyn FnMut(),
+    midway: &mut dyn Midway,
 ) -> Result<SyncReport> {
     let id = st.mailbox(folder)?.to_string();
     let (newest, (total, unread), listed) = c.newest_in(&id, opts.window)?;
@@ -116,11 +116,12 @@ pub(crate) fn sync_folder_as<W: Window>(
     }
     sort_newest_first(&mut fs.messages);
     fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
+    midway.waiting(&mut fs);
     if_kept(store, account, seen, || store.save_folder(account, folder, &fs))?;
     if report.new + report.changed + report.removed > 0 || report.reset {
-        shown();
+        midway.shown();
     }
-    (report.fetched, report.more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, shown)?;
+    (report.fetched, report.more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, midway)?;
     report.total = total;
     report.unread = unread;
     Ok(report)
@@ -137,7 +138,7 @@ fn prefetch<W: Window>(
     folder: &str,
     fs: &mut FolderState,
     opts: &SyncOptions,
-    shown: &mut dyn FnMut(),
+    midway: &mut dyn Midway,
 ) -> Result<(usize, bool)> {
     let wanted: Vec<(u32, String)> = fs
         .messages
@@ -151,7 +152,7 @@ fn prefetch<W: Window>(
     if wanted.is_empty() {
         return Ok((0, false));
     }
-    let at = places(fs);
+    let mut at = places(fs);
     let mut fetched = 0;
     // Too big when they came: put off till they're opened, a batch's progress all the same.
     let mut put_off = 0;
@@ -189,10 +190,14 @@ fn prefetch<W: Window>(
         fill_from_source(m, &raw);
         fetched += 1;
         if fetched % opts.shown_every() == 0 {
+            midway.waiting(fs);
+            // Places again: a message moved here meanwhile is out of the list.
+            at = places(fs);
             if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
-            shown();
+            midway.shown();
         }
     }
+    midway.waiting(fs);
     if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
     Ok((fetched, (full || cut) && fetched + put_off > 0))
 }

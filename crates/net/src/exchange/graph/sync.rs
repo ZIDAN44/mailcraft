@@ -5,6 +5,7 @@ use std::collections::HashSet;
 
 use super::*;
 use crate::exchange::window::{self, Ahead, Window};
+use crate::sync::Midway;
 
 /// Bring one folder's cache up to date.
 pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions) -> Result<SyncReport> {
@@ -21,12 +22,12 @@ pub fn sync_folder_as(
     folder: &str,
     opts: &SyncOptions,
     seen: u64,
-    shown: &mut dyn FnMut(),
+    midway: &mut dyn Midway,
 ) -> Result<SyncReport> {
     // A shared mailbox's folder: read in that mailbox.
     match st.mailbox(folder).map(str::to_string) {
-        Ok(id) => c.in_folder(&id, || window::sync_folder_as(c, st, store, account, folder, opts, seen, shown)),
-        Err(_) => window::sync_folder_as(c, st, store, account, folder, opts, seen, shown),
+        Ok(id) => c.in_folder(&id, || window::sync_folder_as(c, st, store, account, folder, opts, seen, midway)),
+        Err(_) => window::sync_folder_as(c, st, store, account, folder, opts, seen, midway),
     }
 }
 

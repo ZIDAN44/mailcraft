@@ -39,3 +39,44 @@ fn a_new_message_shows_before_its_download() {
     until(&pool, "the Inbox said again, its download done", inbox);
     pool.submit(Job::Remove { account: "a1".into() });
 }
+
+/// Every message downloaded ahead, the folder shown as they come: a message read and one moved
+/// while that goes on stay so in each list saved meanwhile. Those lists were the server's, read
+/// before the changes: the one moved came back, and the one read showed unread, till the end.
+#[test]
+fn changes_waiting_stay_on_the_lists_saved_as_sources_come() {
+    let st = State::new();
+    for i in 1..=30 {
+        st.lock().unwrap().add("INBOX", &format!("Note {i}"), &[]);
+    }
+    let store = crate::fake::store("listed-waiting");
+    crate::fakes::fake_dav::looked_for_today(&store, "a1");
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    pool.opts.ahead_per_sync = 100;
+    // The first download of whole messages waits till the changes are made.
+    let (hold, holding) = Hold::on("BODY.PEEK[]");
+    st.lock().unwrap().hold_on = Some(hold);
+    pool.submit(Job::SetSync { messages: 0, offline: mailcraft_model::OFFLINE_ALL, offline_mb: 20 });
+    let account = AccountConfig { smtp: no_smtp(), ..imap_account("a1", serve_tcp(&st)) };
+    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    holding.came();
+    let listed = store.load_folder("a1", "INBOX").unwrap();
+    let (read, moved) = (listed.messages[29].key.clone(), listed.messages[28].key.clone());
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::SetFlag { keys: vec![read.clone()], flag: Flag::Seen, on: true } });
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::Move { keys: vec![moved.clone()], to: "Archive".into() } });
+    let changed = || {
+        let f = store.load_folder("a1", "INBOX").unwrap();
+        (f.find(read.uid).is_some_and(|m| m.flags.seen), f.find(moved.uid).is_none())
+    };
+    crate::waiting::eventually("the changes made here", || changed() == (true, true));
+    // The next download held too: what the first one's sources saved is what shows meanwhile.
+    let (next, held) = Hold::on("BODY.PEEK[]");
+    st.lock().unwrap().hold_on = Some(next);
+    holding.go(LetGo::Answer);
+    held.came();
+    assert_eq!(changed(), (true, true), "read, and moved, in the list saved as sources came");
+    held.go(LetGo::Answer);
+    crate::waiting::until_idle(&pool, "a1");
+    assert_eq!(changed(), (true, true), "and once they all have");
+    pool.submit(Job::Remove { account: "a1".into() });
+}

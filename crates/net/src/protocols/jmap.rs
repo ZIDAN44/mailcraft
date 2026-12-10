@@ -7,7 +7,7 @@ use mailcraft_store::Store;
 
 pub use mailcraft_jmap::{FOUND_MAX, Mailbox, State, VALIDITY, block_on, folders, name_special, session_url, utc_date};
 
-use crate::sync::{SyncOptions, SyncReport};
+use crate::sync::{Midway, SyncOptions, SyncReport};
 use crate::{NetError, Result, http};
 
 impl From<mailcraft_jmap::Error> for NetError {
@@ -115,9 +115,9 @@ pub fn sync_folder_as(
     folder: &str,
     opts: &SyncOptions,
     seen: u64,
-    shown: &mut dyn FnMut(),
+    midway: &mut dyn Midway,
 ) -> Result<SyncReport> {
-    Ok(block_on(mailcraft_jmap::sync_folder_as(&c.0, st, store, account, folder, opts, seen, shown))?)
+    Ok(block_on(mailcraft_jmap::sync_folder_as(&c.0, st, store, account, folder, opts, seen, midway))?)
 }
 
 /// What the server finds in a folder for a search (issue #4), brought into its list (unless the

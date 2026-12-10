@@ -180,6 +180,26 @@ impl SyncOptions {
     }
 }
 
+/// What a folder sync does with what it saves before it ends: the folder's new list, then its
+/// sources as they come ([`SyncOptions::shown_every`]).
+pub trait Midway {
+    /// Before each save: the changes made here that the server doesn't have yet put back over
+    /// the folder (RFC 4549), so what's saved and shown has them. A message moved or read here
+    /// came back, or showed unread, while a long download ahead went on.
+    fn waiting(&mut self, fs: &mut FolderState);
+    /// What's saved is worth showing.
+    fn shown(&mut self);
+}
+
+/// Showing alone, nothing waiting (the tests', the CLI's).
+impl<F: FnMut()> Midway for F {
+    fn waiting(&mut self, _: &mut FolderState) {}
+
+    fn shown(&mut self) {
+        self()
+    }
+}
+
 /// What a folder sync changed.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SyncReport {
