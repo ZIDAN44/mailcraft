@@ -188,3 +188,25 @@ fn the_worker_lists_the_rest_of_a_big_folder_at_once() {
     until(&pool, "every message listed", |_| store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.len() == 1200));
     pool.submit(Job::Remove { account: "a1".into() });
 }
+
+/// A listing a few short of the part asked for (a real mailbox's 16,000 came 15,991) still
+/// asks for the next part: the rest of the folder was never listed. Once the part asked for is
+/// past the folder's total, it's done, whatever the server leaves out.
+#[test]
+fn a_listing_short_of_its_part_still_lists_the_rest() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    notes(&mut d, &inbox, 2500);
+    d.short_first_page = 9;
+    let server = serve(d);
+    let store = crate::fake::store("graph-listed-short");
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = mailcraft_jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    let opts = crate::sync::SyncOptions { window: usize::MAX, prefetch: 0, ..Default::default() };
+    let mut sync = || crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, 0, &mut || {}).unwrap();
+    let first = sync();
+    assert_eq!((first.new, first.more_ahead), (991, true), "nine short of the thousand, and more to list");
+    let second = sync();
+    assert_eq!((second.new, second.more_ahead), (1500, false), "the rest (nine short again); past the total, nothing more asked");
+}

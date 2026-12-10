@@ -78,7 +78,11 @@ pub(crate) fn sync_folder_as<W: Window>(
     let window = listed_now(opts.window, fs.messages.len());
     let (newest, (total, unread), listed) = c.newest_in(&id, window)?;
     // The window only partly listed, and the folder holds more: the next part after this one.
-    let more_listed = window < opts.window && newest.len() >= window;
+    // Measured against the server's total, not the part asked for: a listing can come a few
+    // short of it (on a real mailbox, 15,991 of 16,000), and the rest was never listed. Once
+    // the part asked for is past the total, it's done, whatever the listing left out.
+    let total_here = usize::try_from(total).unwrap_or(usize::MAX);
+    let more_listed = window < opts.window && window < total_here && newest.len() < total_here;
     fs.validity = VALIDITY;
     let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
     // Found by a search of the server past the window: kept while still in the folder.
