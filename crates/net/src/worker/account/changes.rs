@@ -172,18 +172,7 @@ impl Worker {
                     }
                 }
             }
-            Job::WorkTime { request, set, seen, .. } => {
-                let r = self.connected_for_job().map_err(NetError::Closed).and_then(|()| match self.conn.as_ref() {
-                    Some(c) => c.work_time(set.as_ref().map(|s| (s, seen.as_ref()))),
-                    None => Err(NetError::Closed("the account isn't connected".into())),
-                });
-                let (work, error, written) = match r {
-                    Ok((work, written)) => (work, None, written),
-                    Err(NetError::No(said)) if !said.trim().is_empty() => (None, Some(said), false),
-                    Err(e) => (None, Some(e.to_string()), false),
-                };
-                self.sink.emit(Event::WorkTime { account: self.id(), request, work, error, written });
-            }
+            Job::WorkTime { request, set, seen, .. } => self.work_time(request, set.as_ref(), seen.as_ref()),
             Job::FetchUrl { .. }
             | Job::FetchCalendar { .. }
             | Job::Discover { .. }

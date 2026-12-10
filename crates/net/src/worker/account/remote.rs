@@ -128,7 +128,8 @@ impl Conn {
 
     /// The work time an Exchange or Microsoft 365 mailbox keeps, first changed to `set` when
     /// given and the mailbox's is still as seen (`work_time`); `None` when it has none, and
-    /// whether it was written. Other servers keep none.
+    /// whether it was written. Other mail servers keep none (a CalDAV server's is the worker's
+    /// to ask).
     pub(crate) fn work_time(
         &self,
         set: Option<(&mailcraft_model::pim::work_hours::WorkHours, Option<&mailcraft_model::pim::work_hours::WorkHours>)>,

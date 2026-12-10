@@ -203,7 +203,8 @@ impl Pool {
             Job::GetVacation { account } | Job::SetVacation { account, .. } if mail_offline => {
                 self.sink.emit(Event::Vacation { account, vacation: None, error: Some(OFFLINE.into()) });
             }
-            Job::WorkTime { account, request, .. } if mail_offline => {
+            // Exchange's over the mail connection; a CalDAV server's by a thread with none.
+            Job::WorkTime { account, request, .. } if !running => {
                 self.sink.emit(Event::WorkTime { account, request, work: None, error: Some(OFFLINE.into()), written: false });
             }
             Job::GetServerRules { account } | Job::SetServerRules { account, .. } if mail_offline => {

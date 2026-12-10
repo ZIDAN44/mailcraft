@@ -112,6 +112,7 @@ impl Data {
             }
             "PROPFIND" => self.propfind(&r.path, &r.body),
             "POST" if self.schedules && r.path == OUTBOX => self.free_busy_query(r),
+            "PROPPATCH" if self.schedules && r.path == INBOX => self.set_availability(&r.body),
             "REPORT" => self.report(&r.path, &r.body),
             "PUT" => self.put_item(r),
             "DELETE" => self.delete_item(&r.path, r.if_match.as_deref()),
@@ -147,9 +148,18 @@ impl Data {
             }
             // Its inbox, and the default calendar the inbox names (§9.2), when it schedules.
             "/dav/principals/me/" if body.contains("schedule-inbox-URL") => {
-                let inbox =
-                    if self.schedules { format!("<c:schedule-inbox-URL><d:href>{INBOX}</d:href></c:schedule-inbox-URL>") } else { String::new() };
+                let at = self.inbox_elsewhere.clone().unwrap_or_else(|| INBOX.into());
+                let inbox = if self.schedules {
+                    format!("<c:schedule-inbox-URL><d:href>{}</d:href></c:schedule-inbox-URL>", esc(&at))
+                } else {
+                    String::new()
+                };
                 found(multistatus(&[response("/dav/principals/me/", &inbox)]))
+            }
+            // Its work time, in CDATA as Stalwart gives it.
+            INBOX if self.schedules && body.contains("calendar-availability") => {
+                let kept = self.availability.as_ref().map(|a| format!("<c:calendar-availability><![CDATA[{a}]]></c:calendar-availability>"));
+                found(multistatus(&[response(INBOX, &kept.unwrap_or_default())]))
             }
             INBOX if self.schedules && body.contains("schedule-default-calendar-URL") => found(multistatus(&[response(
                 INBOX,
@@ -290,6 +300,18 @@ impl Data {
             "<?xml version=\"1.0\"?><c:schedule-response xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\">{responses}</c:schedule-response>"
         );
         ("200 OK", vec![("Content-Type", "application/xml".into())], body)
+    }
+
+    /// A work time set on the inbox (`PROPPATCH`, RFC 7953 §7.2.4): kept and said so, or refused
+    /// (403) as SOGo refuses it, or failed.
+    fn set_availability(&mut self, body: &str) -> Reply {
+        if let Some(status) = self.refuses_availability {
+            return reply(status);
+        }
+        let doc = crate::xml::parse(body);
+        let Some(value) = doc.find("calendar-availability") else { return reply("400 Bad Request") };
+        self.availability = Some(value.text.clone());
+        ("207 Multi-Status", Vec::new(), multistatus(&[response(INBOX, "<c:calendar-availability/>")]))
     }
 
     /// A `MOVE` (RFC 4918 §9.9) to another calendar: kept as it is under its new name, refused
