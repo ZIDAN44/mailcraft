@@ -557,6 +557,7 @@ fn how_much_mail_is_kept_is_a_setting() {
     assert_eq!(s.run("account.keepMail", &json!({"offlineMb": 0})).unwrap()["offlineMb"], 0);
     assert_eq!(s.run("account.keepMail", &json!({"offlineMb": 500})).unwrap()["offlineMb"], 64);
     assert_eq!(s.run("account.keepMail", &json!({"offline": 0})).unwrap()["offline"], 0);
+    assert_eq!(s.run("account.keepMail", &json!({"offline": 200.0, "offlineMb": 5.0})).unwrap()["offlineMb"], 5, "as the commands take numbers");
 }
 
 /// Looking through a big mailbox (the address book reads every folder) keeps only so many

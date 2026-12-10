@@ -462,13 +462,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             if let Some(n) = p::u64(v, "messages") {
                 s.prefs.keep_messages = u32::try_from(n.min(1_000_000)).unwrap_or(0);
             }
-            if p::str(v, "offline") == Some("all") {
-                s.prefs.keep_offline = mailcraft_model::OFFLINE_ALL;
-            } else if let Some(n) = p::u64(v, "offline") {
-                s.prefs.keep_offline = u32::try_from(n.min(100_000)).unwrap_or(0);
+            if let Some(n) = v.get("offline").and_then(crate::session::offline_count) {
+                s.prefs.keep_offline = n;
             }
-            if let Some(n) = p::u64(v, "offlineMb") {
-                s.prefs.keep_offline_mb = u32::try_from(n.min(64)).unwrap_or(0);
+            if let Some(n) = v.get("offlineMb").and_then(crate::session::offline_mb) {
+                s.prefs.keep_offline_mb = n;
             }
             s.apply_sync_prefs();
             let offline = if s.prefs.keep_offline == mailcraft_model::OFFLINE_ALL { json!("all") } else { json!(s.prefs.keep_offline) };
