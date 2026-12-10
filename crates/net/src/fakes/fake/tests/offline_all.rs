@@ -127,13 +127,14 @@ fn a_server_sending_other_messages_ends_the_batches() {
 #[test]
 fn a_sync_stops_at_its_bytes_and_the_next_goes_on() {
     let st = State::new();
-    folder_of(&st, 25, &[]);
+    folder_of(&st, 5, &[]);
     let store = store("offline-bytes");
     let mut c = login(&st);
-    // Past it after a chunk of ten.
-    let opts = SyncOptions { ahead_bytes_per_sync: 100, ..all(100) };
+    // Room for less than one message: one a sync (a chunk of ten was asked, far past it), the one
+    // past it still coming.
+    let opts = SyncOptions { ahead_bytes_per_sync: 1, ..all(100) };
     let fetched: Vec<(usize, bool)> =
-        (0..4).map(|_| sync_folder(&mut c, &store, "a1", "INBOX", &opts).map(|r| (r.fetched, r.more_ahead)).unwrap()).collect();
-    assert_eq!(fetched, [(10, true), (10, true), (5, false), (0, false)]);
+        (0..6).map(|_| sync_folder(&mut c, &store, "a1", "INBOX", &opts).map(|r| (r.fetched, r.more_ahead)).unwrap()).collect();
+    assert_eq!(fetched, [(1, true), (1, true), (1, true), (1, true), (1, false), (0, false)]);
     assert_eq!(SyncOptions::default().ahead_bytes_per_sync, 200 << 20, "200 MB to start");
 }

@@ -16,7 +16,7 @@
 //! UIDs expunged since the cached HIGHESTMODSEQ (`VANISHED (EARLIER)`) and the changed flags, so
 //! a large folder no longer needs a UID search over everything cached.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 
 use mailcraft_mime as mime;
@@ -609,12 +609,28 @@ fn prefetch<S: Read + Write>(
     let mut asked: HashSet<u32> = wanted.iter().map(|(uid, _)| *uid).collect();
     // The bytes downloaded, and whether the batch stopped at the sync's cap with more to come.
     let (mut bytes, mut cut) = (0u64, false);
+    let sizes: HashMap<u32, u32> = wanted.iter().copied().collect();
     for chunk in body_chunks(&wanted) {
         if bytes >= opts.ahead_bytes_per_sync {
             cut = true;
             break;
         }
-        for f in c.uid_fetch(&uid_set(&chunk), "UID BODY.PEEK[]", "")? {
+        // No more of it asked than the sizes listed leave room for (a chunk of ten went far past
+        // the cap), one at least, so one past it on its own still comes.
+        let room = opts.ahead_bytes_per_sync.saturating_sub(bytes);
+        let mut asking = 0u64;
+        let within: Vec<u32> = chunk
+            .iter()
+            .enumerate()
+            .take_while(|(i, uid)| {
+                asking = asking.saturating_add(u64::from(sizes.get(uid).copied().unwrap_or(0)));
+                *i == 0 || asking <= room
+            })
+            .map(|(_, uid)| *uid)
+            .collect();
+        // The rest of the chunk, and those after it, wait for the next sync.
+        cut = within.len() < chunk.len();
+        for f in c.uid_fetch(&uid_set(&within), "UID BODY.PEEK[]", "")? {
             let Some(raw) = &f.body else { continue };
             if !asked.remove(&f.uid) {
                 continue;
@@ -631,6 +647,9 @@ fn prefetch<S: Read + Write>(
         if fetched >= said + opts.shown_every() {
             said = fetched;
             midway.shown();
+        }
+        if cut {
+            break;
         }
     }
     Ok((fetched, (full || cut) && fetched > 0))
