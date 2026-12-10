@@ -58,6 +58,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Fixed
 
+- A box with a line on one side keeps the room set beside it (`margin-right`, `margin-left`): a signature's logo next to a column of phone numbers with a line on its right stood against the line (#445).
 - On a Mac with macOS 26 or later, Chinese shows again, in names, subjects and messages, where it was blank space: Apple now keeps PingFang's letters in a format MailCraft can't draw, so another of the Mac's fonts is used (#411).
 - A link in text the sender gave a colour (a paragraph in black) looks like a link, as in a browser, on screen and printed: it took that colour and looked like the words beside it. A colour the sender gave the link itself stays.
 - On an IMAP server without UIDPLUS, the earlier copies of a draft are removed from Drafts, where each save left one marked deleted, crossed out in other mail programs. Where another program keeps mail marked deleted in Drafts, they go when the draft is sent or deleted, so that mail is left alone while you write.
