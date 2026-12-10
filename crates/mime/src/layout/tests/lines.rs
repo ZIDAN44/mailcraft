@@ -97,3 +97,19 @@ fn a_boxs_side_margins_stay_outside_its_line() {
 fn beside(b: &[Block]) -> Option<[u16; 2]> {
     tables(b).into_iter().find(|t| t.rows.iter().flatten().any(|c| c.borders.iter().any(Option::is_some))).map(|t| t.beside)
 }
+
+/// Side by side with CSS (`display: flex`) and centred with a background, a box keeps the room
+/// beside it too: what has a line or a colour keeps it outside them, what draws nothing as room in
+/// its column.
+#[test]
+fn boxes_side_by_side_or_centred_keep_their_side_margins() {
+    let row = r#"<div style="display: flex"><div style="border: 1px solid #444; margin-right: 20px">Phone</div><div>Logo</div></div>"#;
+    assert_eq!(beside(&html_layout(row)), Some([20, 0]), "{:?}", html_layout(row));
+    let plain = r#"<div style="display: flex"><div style="margin-right: 20px; padding: 4px">Phone</div><div>Logo</div></div>"#;
+    let b = html_layout(plain);
+    let first = tables(&b).into_iter().find_map(|t| t.rows.first()?.first().cloned());
+    assert_eq!(first.and_then(|c| c.padding), Some([4, 24, 4, 4]), "{b:?}");
+    let centred = r#"<table><tr><td><div style="background: #eee; text-align: center; margin-left: 20px">Title</div></td><td>Side</td></tr></table>"#;
+    let b = html_layout(centred);
+    assert!(tables(&b).iter().any(|t| t.beside == [0, 20]), "{b:?}");
+}

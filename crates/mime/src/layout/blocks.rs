@@ -439,7 +439,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                     } else {
                                         colored(ctx, c, |ctx| ctx.within(Around::default(), |ctx| blocks(&c.kids, ctx, depth + 1)))
                                     };
-                                    Cell {
+                                    let cell = Cell {
                                         blocks: if ctx.cells > MAX_CELLS { Vec::new() } else { content },
                                         width: c.width(),
                                         borders: c.lines(),
@@ -452,7 +452,8 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         valign: c.valign().unwrap_or_default(),
                                         height: c.min_height(),
                                         radius: c.radius(),
-                                    }
+                                    };
+                                    with_room_beside(cell, c.side_margins())
                                 })
                                 .filter(held)
                                 .collect::<Vec<Cell>>()
@@ -501,6 +502,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                         align: Align::Center,
                         background: None,
                         background_image: None,
+                        beside: n.side_margins(),
                         ..Default::default()
                     }));
                 }
@@ -758,4 +760,22 @@ pub fn background_pictures(b: &[Block]) -> Vec<String> {
     let mut out = Vec::new();
     walk(b, &mut out, 0);
     out
+}
+
+/// A box side by side with others, with room beside it (`[right, left]`, its side margins): room
+/// in its cell when it draws nothing there; else its look in a box of the cell that keeps the room
+/// outside it, as in a browser (#445), what's next to it standing that far off its line.
+fn with_room_beside(cell: Cell, beside: [u16; 2]) -> Cell {
+    if beside == [0, 0] {
+        return cell;
+    }
+    let looks = cell.borders.iter().any(Option::is_some) || cell.background.is_some() || cell.background_image.is_some() || cell.radius.is_some();
+    if !looks {
+        let [t, r, b, l] = cell.padding.unwrap_or_default();
+        return Cell { padding: Some([t, r.saturating_add(beside[0]), b, l.saturating_add(beside[1])]), ..cell };
+    }
+    let (width, valign, height) = (cell.width, cell.valign, cell.height);
+    let inner = Cell { width: None, ..cell };
+    let boxed = Table { rows: vec![vec![inner]], beside, ..Default::default() };
+    Cell { blocks: vec![Block::Table(boxed)], width, valign, height, span: 1, padding: Some([0; 4]), ..Default::default() }
 }
