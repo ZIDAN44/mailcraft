@@ -77,10 +77,10 @@ impl Window for Client {
     }
 
     /// Graph lists no sizes: mail with attachments waits until it's opened, unless every message
-    /// is kept offline (then one too big is left when it comes, [`Window::source`], its size
-    /// kept so it isn't downloaded again while the cap is the same).
+    /// is kept offline. One too big is left when it comes ([`Window::source`]), with or without
+    /// files, its size kept (0 till then) so it isn't downloaded again while the cap is the same.
     fn ahead(&self, m: &Summary, opts: &SyncOptions) -> bool {
-        !m.has_attachments || (opts.keeps_every_message() && m.size <= opts.prefetch_max_bytes)
+        m.size <= opts.prefetch_max_bytes && (!m.has_attachments || opts.keeps_every_message())
     }
 
     fn source(&self, id: &str, opts: &SyncOptions) -> Result<Ahead> {

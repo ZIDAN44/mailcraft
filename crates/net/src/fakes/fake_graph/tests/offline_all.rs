@@ -116,3 +116,30 @@ fn a_sync_stops_at_its_bytes_and_the_next_goes_on() {
     };
     assert_eq!([sync(), sync(), sync(), sync()], [(1, true), (1, true), (1, false), (0, false)]);
 }
+
+/// Mail without files found too big is put off as mail with files is: its size kept, it isn't
+/// downloaded again, and the mail behind it comes (it was downloaded and dropped every sync, the
+/// batch after it never reached).
+#[test]
+fn text_too_big_is_downloaded_once_too() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    for n in 1..=4u32 {
+        let body = if n > 2 { "A".repeat(3 << 20) } else { format!("Hello {n}") };
+        let raw = format!("From: Sam <sam@contoso.example>\r\nSubject: Long {n}\r\nMessage-ID: <l{n}@x>\r\n\r\n{body}\r\n");
+        d.deliver(&inbox, raw.as_bytes(), false, &format!("2024-05-0{n}T10:00:00Z"));
+    }
+    let server = serve(d);
+    let store = crate::fake::store("graph-text-too-big");
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = mailcraft_jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    let opts = crate::sync::SyncOptions { window: usize::MAX, ahead_per_sync: 2, ..Default::default() }.with_offline(mailcraft_model::OFFLINE_ALL, 2);
+    let mut sync = || {
+        let r = crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, 0, &mut || {}).unwrap();
+        (r.fetched, r.more_ahead)
+    };
+    assert_eq!([sync(), sync(), sync()], [(0, true), (2, true), (0, false)], "the two too big, then the two behind them");
+    let downloads = server.data.lock().unwrap().calls.iter().filter(|c| c.ends_with("$value")).count();
+    assert_eq!(downloads, 4, "each downloaded once");
+}
