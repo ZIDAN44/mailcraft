@@ -301,6 +301,7 @@ impl Printing<'_> {
             padding: t.padding.map_or(0.0, pt),
             radius: t.radius.map_or(0.0, pt),
             border: t.border.map(line),
+            beside: t.beside.map(pt),
         }
     }
 
@@ -327,6 +328,7 @@ impl Printing<'_> {
             height: c.height.map(pt),
             radius: c.radius.map_or(0.0, pt),
             borders: c.borders.map(|b| b.map(line)),
+            beside: c.beside.map(pt),
         }
     }
 }

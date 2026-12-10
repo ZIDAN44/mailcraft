@@ -317,6 +317,22 @@ impl Node {
         top.as_deref().and_then(length_px).map_or(0, |n| (n.round() as u16).min(MAX_ROOM))
     }
 
+    /// The room it keeps beside it (`margin-right`, `margin-left`, or `margin`'s), right and left in
+    /// pixels; `auto` (where it sits, [`Node::table_align`]) and a negative length keep none.
+    pub(super) fn side_margins(&self) -> [u16; 2] {
+        let px = |v: &str| length_px(v).filter(|n| n.is_finite() && *n > 0.0).map_or(0, |n| (n.round() as u16).min(MAX_ROOM));
+        let all = self.style("margin").unwrap_or_default();
+        let parts: Vec<&str> = all.split_whitespace().take(4).collect();
+        let (right, left) = match parts.as_slice() {
+            [a] => (*a, *a),
+            [_, b] | [_, b, _] => (*b, *b),
+            [_, b, _, d] => (*b, *d),
+            _ => ("", ""),
+        };
+        let side = |name: &str, short: &str| self.style(name).as_deref().map_or_else(|| px(short), px);
+        [side("margin-right", right), side("margin-left", left)]
+    }
+
     /// The line along one side of it (`top`, `right`, `bottom`, `left`) its style sets: from
     /// `border-top` or `border`, `border-top-width` and the like over them. None when its style is
     /// `none`, or says none, as CSS has it.

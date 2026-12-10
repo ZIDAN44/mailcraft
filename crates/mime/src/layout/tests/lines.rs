@@ -57,3 +57,66 @@ fn a_merged_cell_shares_its_top_with_the_cells_over_it() {
     let html = format!(r#"<table style="border-collapse:collapse">{}{}</table>"#, row(&half), row(&merged));
     assert_eq!(grid(&html)[1], vec![[1, 1, 1, 1]]);
 }
+
+/// A box with a line on one side and room past it (`border-right; margin-right: 20px`, a
+/// signature's phone numbers beside its logo): the room stays outside the line, as a browser keeps
+/// it, so what's beside it stands apart. Its logo stood against the line.
+#[test]
+fn a_boxs_side_margins_stay_outside_its_line() {
+    let html = r#"<table cellpadding="0" cellspacing="0"><tr><td><div style="border-right: 2px solid gray; margin-right: 20px; padding-right: 20px">T +1 555 0100</div></td><td>Logo</td></tr></table>"#;
+    let b = html_layout(html);
+    let all = tables(&b);
+    let boxed = all
+        .iter()
+        .find(|t| t.rows.iter().flatten().any(|c| c.borders.iter().any(Option::is_some)))
+        .unwrap_or_else(|| panic!("the box with its line: {b:?}"));
+    assert_eq!(boxed.rows[0][0].padding, Some([0, 20, 0, 0]), "its own room, inside the line");
+    assert_eq!(beside(&b), Some([20, 0]), "the room beside it, outside the line");
+    // Kept on the box itself, straight in the outer table's cell: no table around it, which
+    // put a box two tables deep and its text past the depth the reading pane draws.
+    let Some(Block::Table(outer)) = b.first() else { panic!("{b:?}") };
+    assert!(matches!(outer.rows[0][0].blocks.first(), Some(Block::Table(t)) if t.beside == [20, 0]), "{b:?}");
+
+    // `margin`'s lengths, those of a side over them; `auto` and a negative length keep none.
+    for (style, want) in [
+        ("margin: 0 12px", [12, 12]),
+        ("margin: 0 12px 0 4px", [12, 4]),
+        ("margin: 8px; margin-left: 0", [8, 0]),
+        ("margin: 0 auto", [0, 0]),
+        ("margin-right: -10px", [0, 0]),
+        // A box of a set width too.
+        ("width: 100px; margin-right: 20px", [20, 0]),
+        ("width: 100px; margin: 0 auto", [0, 0]),
+    ] {
+        let html = format!(r#"<table><tr><td><div style="border: 1px solid #444; {style}">Note</div></td><td>Logo</td></tr></table>"#);
+        assert_eq!(beside(&html_layout(&html)).unwrap_or_default(), want, "{style}");
+    }
+}
+
+/// The room a box with lines keeps beside it, `[right, left]`.
+fn beside(b: &[Block]) -> Option<[u16; 2]> {
+    tables(b).into_iter().find(|t| t.rows.iter().flatten().any(|c| c.borders.iter().any(Option::is_some))).map(|t| t.beside)
+}
+
+/// Side by side with CSS (`display: flex`) and centred with a background, a box keeps the room
+/// beside it too. In a line of boxes the room is its cell's, outside its line and colour: no column
+/// or box of its own, so the box keeps the width it sets and the row's height, a copy no column
+/// more, and a printed row no fewer boxes.
+#[test]
+fn boxes_side_by_side_or_centred_keep_their_side_margins() {
+    let cells = |html: &str| -> Vec<(Option<Width>, [u16; 2])> {
+        let b = html_layout(html);
+        let Some(Block::Table(t)) = b.first() else { panic!("{b:?}") };
+        t.rows[0].iter().map(|c| (c.width, c.beside)).collect()
+    };
+    let row = r#"<div style="display: flex"><div style="width: 100px; border: 1px solid #444; margin-right: 20px">Phone</div><div style="margin-left: 8px">Logo</div></div>"#;
+    assert_eq!(cells(row), [(Some(Width::Px(100)), [20, 0]), (None, [0, 8])]);
+    let b = html_layout(row);
+    assert!(tables(&b).iter().all(|t| t.beside == [0, 0]), "no box inside a box: {b:?}");
+    // A grid's lines keep their columns, each box its room.
+    let grid = r#"<div style="display: grid; grid-template-columns: 1fr 1fr"><div style="margin-right: 20px">A</div><div>B</div><div>C</div><div>D</div></div>"#;
+    assert_eq!(cells(grid), [(None, [20, 0]), (None, [0, 0])]);
+    let centred = r#"<table><tr><td><div style="background: #eee; text-align: center; margin-left: 20px">Title</div></td><td>Side</td></tr></table>"#;
+    let b = html_layout(centred);
+    assert!(tables(&b).iter().any(|t| t.beside == [0, 20]), "{b:?}");
+}

@@ -82,6 +82,8 @@ pub struct Table {
     pub padding: f32,
     pub radius: f32,
     pub border: Option<Line>,
+    /// Room kept beside it, outside its line, `[right, left]` (a box's side margins).
+    pub beside: [f32; 2],
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -100,6 +102,8 @@ pub struct Cell {
     pub radius: f32,
     /// The lines along its sides: top, right, bottom, left.
     pub borders: [Option<Line>; 4],
+    /// Room kept beside it in its column, outside its line and colour, `[right, left]`.
+    pub beside: [f32; 2],
 }
 
 /// What something needs across: at least `min` (its longest word), and `max` to be on one line.
@@ -208,7 +212,9 @@ impl Lay<'_, '_> {
                 }
                 Block::Table(t) if depth < MAX_DEPTH => {
                     let m = self.measure(t, depth);
-                    let f = m.fit;
+                    // With the room it keeps beside it.
+                    let beside = t.beside[0].max(0.0) + t.beside[1].max(0.0);
+                    let f = Fit { min: m.fit.min + beside, max: m.fit.max + beside };
                     tables.push(m);
                     f
                 }
@@ -249,7 +255,9 @@ impl Lay<'_, '_> {
                 if span == 0 {
                     break;
                 }
-                let pad = cell.padding.map_or(t.padding * 2.0, |p| p[1] + p[3]);
+                // Its room inside, and the room it keeps beside it.
+                let beside = cell.beside[0].max(0.0) + cell.beside[1].max(0.0);
+                let pad = cell.padding.map_or(t.padding * 2.0, |p| p[1] + p[3]) + beside;
                 let mut tables = Vec::new();
                 let inner = self.fit(&cell.blocks, depth + 1, &mut tables);
                 cells.push(tables);
@@ -259,7 +267,7 @@ impl Lay<'_, '_> {
                         c.fit.min = c.fit.min.max(fit.min);
                         c.fit.max = c.fit.max.max(fit.max);
                         match cell.width {
-                            Some(Width::Pt(w)) if c.fixed.is_none() && c.percent.is_none() => c.fixed = Some(w),
+                            Some(Width::Pt(w)) if c.fixed.is_none() && c.percent.is_none() => c.fixed = Some(w + beside),
                             Some(Width::Percent(p)) if c.fixed.is_none() && c.percent.is_none() => c.percent = Some(p.clamp(0.0, 100.0)),
                             _ => {}
                         }
@@ -358,9 +366,13 @@ impl Lay<'_, '_> {
     fn table(&self, t: &Table, m: &Measure, x: f32, room: f32, content: Align, y: &mut f32, ops: &mut Vec<Op>, depth: usize) {
         let n = columns_in(t);
         let between = t.spacing * (n as f32 + 1.0);
+        // The room it keeps beside it comes out of its room; a share it asks for is of the whole.
+        let [right, left] = t.beside.map(|b| b.max(0.0));
+        let whole = room;
+        let (x, room) = (x + left, (room - right - left).max(NARROWEST));
         let wanted = match t.width {
             Some(Width::Pt(w)) => w.min(room),
-            Some(Width::Percent(p)) => room * p.clamp(0.0, 100.0) / 100.0,
+            Some(Width::Percent(p)) => (whole * p.clamp(0.0, 100.0) / 100.0).min(room),
             None if t.fit => m.fit.max.min(room),
             None => room,
         };
@@ -393,6 +405,10 @@ impl Lay<'_, '_> {
                 }
                 let cx = left + t.spacing + widths.iter().take(at).sum::<f32>() + t.spacing * at as f32;
                 let cw = widths.iter().skip(at).take(span).sum::<f32>() + t.spacing * (span as f32 - 1.0);
+                // Drawn inside the room it keeps beside it.
+                let [right, left] = cell.beside.map(|b| b.max(0.0));
+                let left = left.min((cw - NARROWEST).max(0.0));
+                let (cx, cw) = (cx + left, (cw - left - right).max(NARROWEST));
                 let pad = cell.padding.unwrap_or([t.padding; 4]);
                 let mut content = Vec::new();
                 let mut h = 0.0f32;
