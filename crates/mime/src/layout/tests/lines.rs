@@ -99,16 +99,22 @@ fn beside(b: &[Block]) -> Option<[u16; 2]> {
 }
 
 /// Side by side with CSS (`display: flex`) and centred with a background, a box keeps the room
-/// beside it too: what has a line or a colour keeps it outside them, what draws nothing as room in
-/// its column.
+/// beside it too. In a line of boxes the room is an empty column beside it, so the box keeps the
+/// width it sets and the row's height, its line and colour inside the room.
 #[test]
 fn boxes_side_by_side_or_centred_keep_their_side_margins() {
-    let row = r#"<div style="display: flex"><div style="border: 1px solid #444; margin-right: 20px">Phone</div><div>Logo</div></div>"#;
-    assert_eq!(beside(&html_layout(row)), Some([20, 0]), "{:?}", html_layout(row));
-    let plain = r#"<div style="display: flex"><div style="margin-right: 20px; padding: 4px">Phone</div><div>Logo</div></div>"#;
-    let b = html_layout(plain);
-    let first = tables(&b).into_iter().find_map(|t| t.rows.first()?.first().cloned());
-    assert_eq!(first.and_then(|c| c.padding), Some([4, 24, 4, 4]), "{b:?}");
+    let widths = |html: &str| -> Vec<Option<Width>> {
+        let b = html_layout(html);
+        let Some(Block::Table(t)) = b.first() else { panic!("{b:?}") };
+        t.rows[0].iter().map(|c| c.width).collect()
+    };
+    let row = r#"<div style="display: flex"><div style="width: 100px; border: 1px solid #444; margin-right: 20px">Phone</div><div style="margin-left: 8px">Logo</div></div>"#;
+    assert_eq!(widths(row), [Some(Width::Px(100)), Some(Width::Px(20)), Some(Width::Px(8)), None]);
+    let b = html_layout(row);
+    assert!(tables(&b).iter().all(|t| t.beside == [0, 0]), "no box inside a box: {b:?}");
+    // A grid's lines keep their columns.
+    let grid = r#"<div style="display: grid; grid-template-columns: 1fr 1fr"><div style="margin-right: 20px">A</div><div>B</div><div>C</div><div>D</div></div>"#;
+    assert_eq!(widths(grid).len(), 2);
     let centred = r#"<table><tr><td><div style="background: #eee; text-align: center; margin-left: 20px">Title</div></td><td>Side</td></tr></table>"#;
     let b = html_layout(centred);
     assert!(tables(&b).iter().any(|t| t.beside == [0, 20]), "{b:?}");

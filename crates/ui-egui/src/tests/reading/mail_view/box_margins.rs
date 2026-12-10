@@ -66,3 +66,16 @@ fn boxes_inside_boxes_are_drawn_to_the_deepest() {
     let texts = drawn("box-margin-deep", &html);
     at(&texts, "Deepest words");
 }
+
+/// Boxes in a line (`display: flex`): the one with a line and a margin is as wide as it says, and
+/// what's next to it stands off by the margin.
+#[test]
+fn a_box_in_a_line_keeps_its_width_and_its_margin() {
+    let texts = drawn(
+        "box-margin-flex",
+        r#"<div style="display: flex"><div style="width: 120px; border: 1px solid #444; margin-right: 30px">Phone</div><div>Logo here</div></div>"#,
+    );
+    let (phone, logo) = (at(&texts, "Phone"), at(&texts, "Logo here"));
+    let gap = logo.ink.left() - phone.ink.left();
+    assert!(gap >= 150.0 - 1.0, "120 wide and 30 beside: {gap}");
+}
