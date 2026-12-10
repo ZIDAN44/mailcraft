@@ -29,7 +29,7 @@ pub use import::*;
 pub use keys::{HeldKey, Revocation};
 pub use op::{FollowUpDay, Op};
 pub use progress::Work;
-pub use status::{FailureKind, LOCAL_CERTIFICATE, OTHER_NAMES_CERTIFICATE, REMOTE_CERTIFICATE, SyncStatus, UntrustedCertificate};
+pub use status::{FailureKind, LOCAL_CERTIFICATE, OTHER_NAMES_CERTIFICATE, REMOTE_CERTIFICATE, SyncProgress, SyncStatus, UntrustedCertificate};
 pub use transfer::{Transfer, TransferKind, TransferState};
 pub use vacation::{Vacation, is_day, moment};
 

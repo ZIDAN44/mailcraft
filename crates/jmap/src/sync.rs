@@ -91,8 +91,10 @@ pub async fn sync_folder_as<H: Http>(
     if report.new + report.changed + report.removed > 0 || report.reset {
         midway.shown();
     }
-    (report.fetched, report.more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, midway).await?;
     let (total, unread) = counts.unwrap_or((u32::try_from(fs.messages.len()).unwrap_or(u32::MAX), fs.unread()));
+    let mut so_far = SyncProgress { total, ..crate::progress_of(store, &fs, opts, |m| m.size <= opts.prefetch_max_bytes) };
+    midway.progress(so_far);
+    (report.fetched, report.more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, (midway, &mut so_far)).await?;
     report.total = total;
     report.unread = unread;
     Ok(report)
@@ -108,7 +110,7 @@ async fn prefetch<H: Http>(
     folder: &str,
     fs: &mut FolderState,
     opts: &SyncOptions,
-    midway: &mut dyn Midway,
+    (midway, so_far): (&mut dyn Midway, &mut SyncProgress),
 ) -> Result<(usize, bool)> {
     let wanted: Vec<(u32, String)> = fs
         .messages
@@ -141,6 +143,7 @@ async fn prefetch<H: Http>(
         if_kept(store, account, seen, || store.write_body(&m.key, &raw))?;
         fill_from_source(m, &raw);
         fetched += 1;
+        so_far.downloaded = so_far.downloaded.saturating_add(1);
         if fetched % opts.shown_every() == 0 {
             midway.waiting(fs);
             // Places again: a message moved here meanwhile is out of the list.
@@ -148,6 +151,7 @@ async fn prefetch<H: Http>(
             if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
             midway.saved();
             midway.shown();
+            midway.progress(*so_far);
         }
     }
     midway.waiting(fs);

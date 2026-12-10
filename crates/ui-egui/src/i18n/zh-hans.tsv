@@ -1780,6 +1780,11 @@ count	occurrences	次
 	Downloading: {n} of {total} ({done} of {all})	正在下载：{n}/{total}（{done}/{all}）
 	Downloading: {n} of {total}	正在下载：{n}/{total}
 	Updating {folder} ({n} of {total})	正在更新 {folder}（{n}/{total}）
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	正在更新 {folder}：已列出 {listed}/{total}，已下载 {done}/{all}
+	Updating {folder}: {listed} of {total} listed	正在更新 {folder}：已列出 {listed}/{total}
+	Updating {folder}: {done} of {all} downloaded	正在更新 {folder}：已下载 {done}/{all}
+	Waiting: {folders}	等待中：{folders}
+	Waiting: {folders} and {n} more	等待中：{folders} 等另外 {n} 个
 	Checking for new mail…	正在检查新邮件…
 	{account}: sending	{account}：发送
 	{account}: receiving	{account}：接收

@@ -1775,6 +1775,11 @@ count	occurrences	kez
 	Downloading: {n} of {total} ({done} of {all})	İndiriliyor: {n} / {total} ({done} / {all})
 	Downloading: {n} of {total}	İndiriliyor: {n} / {total}
 	Updating {folder} ({n} of {total})	{folder} güncelleniyor ({n} / {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	{folder} güncelleniyor: {listed} / {total} listelendi, {done} / {all} indirildi
+	Updating {folder}: {listed} of {total} listed	{folder} güncelleniyor: {listed} / {total} listelendi
+	Updating {folder}: {done} of {all} downloaded	{folder} güncelleniyor: {done} / {all} indirildi
+	Waiting: {folders}	Bekleyenler: {folders}
+	Waiting: {folders} and {n} more	Bekleyenler: {folders} ve {n} klasör daha
 	Checking for new mail…	Yeni posta denetleniyor…
 	{account}: sending	{account}: gönderme
 	{account}: receiving	{account}: alma

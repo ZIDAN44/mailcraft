@@ -8,7 +8,7 @@
 
 use mailcraft_engine::TransferRow;
 use mailcraft_engine::model::FailureKind;
-use mailcraft_engine::model::job::{TransferKind, TransferState};
+use mailcraft_engine::model::job::{SyncProgress, TransferKind, TransferState};
 
 use crate::*;
 
@@ -306,11 +306,20 @@ impl Activity {
                 TransferKind::Sending => Icon::Send,
                 TransferKind::Receiving => Icon::Download,
             };
+            // Receiving, how far the folder on it has come says more than the count of folders.
+            let progress = match s.account(&r.account).map(|a| &a.status) {
+                Some(SyncStatus::Syncing { progress: Some(p), .. }) if r.transfer.kind == TransferKind::Receiving => Some(p),
+                _ => None,
+            };
+            let detail = match (progress, s.account(&r.account)) {
+                (Some(_), Some(a)) => syncing_detail(s, a),
+                _ => super::send_receive::going(s, r),
+            };
             self.work.push(Work {
                 key: format!("{:?}:{}", r.transfer.kind, r.account),
                 icon,
                 title: super::send_receive::email(s, &r.account),
-                detail: super::send_receive::going(s, r),
+                detail,
                 permille: r.transfer.permille(),
                 action: Some(("Details", Do::SendReceive)),
                 quiet: true,
@@ -320,12 +329,16 @@ impl Activity {
         let said = |id: &str| working.iter().any(|r| r.account == id) || s.import_state(id).is_some();
         for a in s.accounts.iter().filter(|a| !said(&a.config.id)) {
             if matches!(a.status, SyncStatus::Syncing { .. } | SyncStatus::Connecting) {
+                let progress = match &a.status {
+                    SyncStatus::Syncing { progress, .. } => progress.as_ref(),
+                    _ => None,
+                };
                 self.work.push(Work {
                     key: format!("sync:{}", a.config.id),
                     icon: Icon::Sync,
                     title: a.config.email.clone(),
-                    detail: account_words(s, a),
-                    permille: None,
+                    detail: syncing_detail(s, a),
+                    permille: syncing_permille(progress),
                     action: None,
                     quiet: true,
                 });
@@ -442,6 +455,83 @@ pub(crate) fn needs_you(a: &mailcraft_engine::AccountState) -> bool {
 }
 
 /// An account's state in words: what it needs, or what it's doing.
+/// A folder being synced, and how far it has come once that's known: its list (while not all
+/// of it is here) and the messages downloaded to read offline (while some are still to come).
+fn syncing_words(s: &Session, account: &str, folder: &str, progress: Option<&SyncProgress>) -> String {
+    let folder = s.folder(account, folder).map(i18n::folder).unwrap_or_default();
+    let n = |v: u32| i18n::number(u64::from(v));
+    match progress {
+        Some(p) if p.listing() && p.downloading() => tf!(
+            "Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded",
+            folder = folder,
+            listed = n(p.listed),
+            total = n(p.total),
+            done = n(p.downloaded),
+            all = n(p.ahead)
+        ),
+        Some(p) if p.listing() => tf!("Updating {folder}: {listed} of {total} listed", folder = folder, listed = n(p.listed), total = n(p.total)),
+        Some(p) if p.downloading() => tf!("Updating {folder}: {done} of {all} downloaded", folder = folder, done = n(p.downloaded), all = n(p.ahead)),
+        _ => tf!("Updating {folder}…", folder = folder),
+    }
+}
+
+/// How far a folder's sync has come, in thousandths: its list while that comes, then its
+/// messages downloaded ahead.
+fn syncing_permille(progress: Option<&SyncProgress>) -> Option<u16> {
+    let p = progress?;
+    if p.listing() {
+        mailcraft_engine::model::job::progress::permille(u64::from(p.listed), u64::from(p.total))
+    } else if p.downloading() {
+        mailcraft_engine::model::job::progress::permille(u64::from(p.downloaded), u64::from(p.ahead))
+    } else {
+        None
+    }
+}
+
+/// The folders an account has still to sync after the one it's on, in a line of their own under
+/// what it's doing: each with its messages on the server (when the folder list knows them), at
+/// most [`WAITING_SHOWN`], then how many more.
+fn waiting_words(s: &Session, account: &str, waiting: &[String]) -> Option<String> {
+    if waiting.is_empty() {
+        return None;
+    }
+    let named: Vec<String> = waiting
+        .iter()
+        .take(WAITING_SHOWN)
+        .map(|path| {
+            let folder = s.folder(account, path);
+            let name = folder.map(i18n::folder).unwrap_or_default();
+            match folder.map(|f| f.total) {
+                Some(total) if total > 0 => format!("{name} ({})", i18n::number(u64::from(total))),
+                _ => name,
+            }
+        })
+        .collect();
+    let folders = named.join(", ");
+    let more = waiting.len().saturating_sub(WAITING_SHOWN);
+    Some(if more > 0 {
+        tf!("Waiting: {folders} and {n} more", folders = folders, n = i18n::number(u64::try_from(more).unwrap_or(u64::MAX)))
+    } else {
+        tf!("Waiting: {folders}", folders = folders)
+    })
+}
+
+/// How many of the folders waiting to be synced are named.
+const WAITING_SHOWN: usize = 5;
+
+/// An account syncing, in Activity: what it's doing, and the folders waiting after it.
+fn syncing_detail(s: &Session, a: &mailcraft_engine::AccountState) -> String {
+    let words = account_words(s, a);
+    let waiting = match &a.status {
+        SyncStatus::Syncing { waiting, .. } => waiting_words(s, &a.config.id, waiting),
+        _ => None,
+    };
+    match waiting {
+        Some(w) => format!("{words}\n{w}"),
+        None => words,
+    }
+}
+
 pub(crate) fn account_words(s: &Session, a: &mailcraft_engine::AccountState) -> String {
     // A data file being imported, or one waiting on the user.
     if let Some((_, words)) = super::importing::account_status(s, &Tokens::light(), &a.config.id) {
@@ -452,7 +542,7 @@ pub(crate) fn account_words(s: &Session, a: &mailcraft_engine::AccountState) -> 
         SyncStatus::Error { kind: FailureKind::MicrosoftImapClosed, .. } => tl!("Mailbox won't open").to_string(),
         SyncStatus::Error { kind: FailureKind::UntrustedCertificate(..), .. } => tl!("Certificate not trusted yet").to_string(),
         SyncStatus::NeedsPassword { .. } => tl!("Password needed").to_string(),
-        SyncStatus::Syncing { folder } => tf!("Updating {folder}…", folder = s.folder(&a.config.id, folder).map(i18n::folder).unwrap_or_default()),
+        SyncStatus::Syncing { folder, progress, .. } => syncing_words(s, &a.config.id, folder, progress.as_ref()),
         SyncStatus::Connecting => tl!("Connecting…").to_string(),
         SyncStatus::Error { error, .. } => i18n::error(error),
         _ => String::new(),

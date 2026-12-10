@@ -282,7 +282,7 @@ async fn sync_all(sh: &Rcs, id: &str) {
 
 async fn sync_one(sh: &Rcs, id: &str, path: &str) {
     let Some(c) = client(sh, id) else { return };
-    status(sh, id, SyncStatus::Syncing { folder: path.to_string() });
+    status(sh, id, SyncStatus::Syncing { folder: path.to_string(), progress: None, waiting: Vec::new() });
     let (store, opts) = {
         let s = sh.borrow();
         // A folder asked to show more keeps more.

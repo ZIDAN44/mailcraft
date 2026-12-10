@@ -1775,6 +1775,11 @@ count	occurrences	Terminen
 	Downloading: {n} of {total} ({done} of {all})	Herunterladen: {n} von {total} ({done} von {all})
 	Downloading: {n} of {total}	Herunterladen: {n} von {total}
 	Updating {folder} ({n} of {total})	{folder} wird aktualisiert ({n} von {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	{folder} wird aktualisiert: {listed} von {total} aufgelistet, {done} von {all} heruntergeladen
+	Updating {folder}: {listed} of {total} listed	{folder} wird aktualisiert: {listed} von {total} aufgelistet
+	Updating {folder}: {done} of {all} downloaded	{folder} wird aktualisiert: {done} von {all} heruntergeladen
+	Waiting: {folders}	Wartend: {folders}
+	Waiting: {folders} and {n} more	Wartend: {folders} und {n} weitere
 	Checking for new mail…	Neue E-Mails werden abgerufen…
 	{account}: sending	{account}: Senden
 	{account}: receiving	{account}: Empfangen

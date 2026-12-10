@@ -1775,6 +1775,11 @@ count	occurrences	repeticiones
 	Downloading: {n} of {total} ({done} of {all})	Descargando: {n} de {total} ({done} de {all})
 	Downloading: {n} of {total}	Descargando: {n} de {total}
 	Updating {folder} ({n} of {total})	Actualizando {folder} ({n} de {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	Actualizando {folder}: {listed} de {total} en la lista, {done} de {all} descargados
+	Updating {folder}: {listed} of {total} listed	Actualizando {folder}: {listed} de {total} en la lista
+	Updating {folder}: {done} of {all} downloaded	Actualizando {folder}: {done} de {all} descargados
+	Waiting: {folders}	En espera: {folders}
+	Waiting: {folders} and {n} more	En espera: {folders} y {n} más
 	Checking for new mail…	Buscando correo nuevo…
 	{account}: sending	{account}: envío
 	{account}: receiving	{account}: recepción

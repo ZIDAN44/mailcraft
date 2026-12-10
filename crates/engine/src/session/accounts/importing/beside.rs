@@ -205,7 +205,7 @@ impl Session {
         let state = ImportState { file: file_name(path), path: path.to_string(), live: true, rereading: true, ..ImportState::default() };
         self.importing.running.insert(account.to_string(), state);
         if let Some(a) = self.account_mut(account) {
-            a.status = SyncStatus::Syncing { folder: String::new() };
+            a.status = SyncStatus::Syncing { folder: String::new(), progress: None, waiting: Vec::new() };
         }
         self.jobs.push(Job::RereadDataFile { account: account.to_string(), path: path.to_string() });
     }

@@ -1788,6 +1788,11 @@ count	occurrences	повторений
 	Downloading: {n} of {total} ({done} of {all})	Загрузка: {n} из {total} ({done} из {all})
 	Downloading: {n} of {total}	Загрузка: {n} из {total}
 	Updating {folder} ({n} of {total})	Обновление «{folder}» ({n} из {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	Обновление «{folder}»: в списке {listed} из {total}, загружено {done} из {all}
+	Updating {folder}: {listed} of {total} listed	Обновление «{folder}»: в списке {listed} из {total}
+	Updating {folder}: {done} of {all} downloaded	Обновление «{folder}»: загружено {done} из {all}
+	Waiting: {folders}	В очереди: {folders}
+	Waiting: {folders} and {n} more	В очереди: {folders} и ещё {n}
 	Checking for new mail…	Проверка новой почты…
 	{account}: sending	{account}: отправка
 	{account}: receiving	{account}: получение

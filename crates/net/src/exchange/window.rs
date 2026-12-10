@@ -8,7 +8,7 @@
 use std::collections::{HashMap, HashSet};
 
 use mailcraft_mime as mime;
-use mailcraft_model::{Flags, MessageKey, SharedSummary, Summary, sort_newest_first};
+use mailcraft_model::{Flags, MessageKey, SharedSummary, Summary, SyncProgress, sort_newest_first};
 use mailcraft_store::{FolderState, Store};
 
 use crate::jmap::{State, VALIDITY};
@@ -75,6 +75,9 @@ pub(crate) fn sync_folder_as<W: Window>(
         fs = FolderState::default();
         report.reset = true;
     }
+    // How far it has come said before the listing, which takes minutes in a big folder (the
+    // server's total is the folder list's till the listing says it).
+    midway.progress(crate::sync::progress_of(store, &fs, opts, |m| c.ahead(m, opts)));
     let window = listed_now(opts.window, fs.messages.len());
     let (newest, (total, unread), listed) = c.newest_in(&id, window)?;
     // The window only partly listed, and the folder holds more: the next part after this one.
@@ -129,8 +132,10 @@ pub(crate) fn sync_folder_as<W: Window>(
     if report.new + report.changed + report.removed > 0 || report.reset {
         midway.shown();
     }
+    let mut so_far = SyncProgress { total, ..crate::sync::progress_of(store, &fs, opts, |m| c.ahead(m, opts)) };
+    midway.progress(so_far);
     let more_ahead;
-    (report.fetched, more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, midway)?;
+    (report.fetched, more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, (midway, &mut so_far))?;
     report.more_ahead = more_ahead || more_listed;
     report.total = total;
     report.unread = unread;
@@ -160,7 +165,7 @@ fn prefetch<W: Window>(
     folder: &str,
     fs: &mut FolderState,
     opts: &SyncOptions,
-    midway: &mut dyn Midway,
+    (midway, so_far): (&mut dyn Midway, &mut SyncProgress),
 ) -> Result<(usize, bool)> {
     let wanted: Vec<(u32, String)> = fs
         .messages
@@ -211,6 +216,7 @@ fn prefetch<W: Window>(
         if_kept(store, account, seen, || store.write_body(&m.key, &raw))?;
         fill_from_source(m, &raw);
         fetched += 1;
+        so_far.downloaded = so_far.downloaded.saturating_add(1);
         if fetched % opts.shown_every() == 0 {
             midway.waiting(fs);
             // Places again: a message moved here meanwhile is out of the list.
@@ -218,6 +224,7 @@ fn prefetch<W: Window>(
             if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
             midway.saved();
             midway.shown();
+            midway.progress(*so_far);
         }
     }
     midway.waiting(fs);

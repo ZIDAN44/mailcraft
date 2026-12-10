@@ -20,14 +20,14 @@ use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 
 use mailcraft_mime as mime;
-use mailcraft_model::{Flags, MessageKey, SharedSummary, Summary, sort_newest_first};
+use mailcraft_model::{Flags, MessageKey, SharedSummary, Summary, SyncProgress, sort_newest_first};
 use mailcraft_store::{FolderState, Store};
 
 use crate::exchange::window::{kept_numbers, places};
 use crate::imap::{Client, Fetched, uid_set};
 use crate::{NetError, Result};
 
-pub use mailcraft_jmap::{Midway, SyncOptions, SyncReport, fill_from_source, keep_source};
+pub use mailcraft_jmap::{Midway, SyncOptions, SyncReport, fill_from_source, keep_source, progress_of};
 
 /// Downloading ahead, one message at a time: whether to go on after one failed. A message the
 /// server won't give (gone meanwhile, or failing on its side) is left for when it's opened, and
@@ -206,8 +206,11 @@ pub fn finish_folder_as<S: Read + Write>(
     midway: &mut dyn Midway,
 ) -> Result<SyncReport> {
     let Listed { mut report, mut st, exists } = listed;
-    // 5: prefetch the newest sources (in small batches, saving as we go).
-    (report.fetched, report.more_ahead) = prefetch(c, store, account, folder, &mut st, opts, seen, midway)?;
+    // 5: prefetch the newest sources (in small batches, saving as we go), how far the sync has
+    // come said first (the list was shown as it was saved, `list_folder_as`).
+    let mut so_far = SyncProgress { total: exists, ..progress_of(store, &st, opts, |m| m.size <= opts.prefetch_max_bytes) };
+    midway.progress(so_far);
+    (report.fetched, report.more_ahead) = prefetch(c, store, account, folder, &mut st, opts, seen, (midway, &mut so_far))?;
 
     report.total = exists;
     report.unread = if exists == 0 { 0 } else { u32::try_from(c.uid_search("UNSEEN")?.len()).unwrap_or(u32::MAX) };
@@ -572,7 +575,7 @@ fn prefetch<S: Read + Write>(
     st: &mut FolderState,
     opts: &SyncOptions,
     seen: u64,
-    midway: &mut dyn Midway,
+    (midway, so_far): (&mut dyn Midway, &mut SyncProgress),
 ) -> Result<(usize, bool)> {
     let mut wanted: Vec<(u32, u32)> = st
         .messages
@@ -640,6 +643,7 @@ fn prefetch<S: Read + Write>(
             if_kept(store, account, seen, || store.write_body(&m.key, raw))?;
             fill_from_source(m, raw);
             fetched += 1;
+            so_far.downloaded = so_far.downloaded.saturating_add(1);
         }
         midway.waiting(st);
         if_kept(store, account, seen, || store.save_folder(account, folder, st))?;
@@ -648,6 +652,7 @@ fn prefetch<S: Read + Write>(
         if fetched >= said + opts.shown_every() {
             said = fetched;
             midway.shown();
+            midway.progress(*so_far);
         }
         if cut {
             break;

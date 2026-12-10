@@ -138,3 +138,32 @@ fn a_sync_stops_at_its_bytes_and_the_next_goes_on() {
     assert_eq!(fetched, [(1, true), (1, true), (1, true), (1, true), (1, false), (0, false)]);
     assert_eq!(SyncOptions::default().ahead_bytes_per_sync, 200 << 20, "200 MB to start");
 }
+
+/// How far a sync has come, as said to its [`Midway`](crate::sync::Midway).
+#[derive(Default)]
+struct Said(Vec<(u32, u32, u32, u32)>);
+
+impl crate::sync::Midway for Said {
+    fn waiting(&mut self, _: &mut mailcraft_store::FolderState) {}
+    fn saved(&mut self) {}
+    fn shown(&mut self) {}
+    fn progress(&mut self, p: mailcraft_model::SyncProgress) {
+        self.0.push((p.listed, p.total, p.downloaded, p.ahead));
+    }
+}
+
+/// How far a sync has come is said as it goes: once the list is saved, then as the downloads
+/// ahead are shown.
+#[test]
+fn a_syncs_progress_is_said_as_it_goes() {
+    let st = State::new();
+    folder_of(&st, 45, &[]);
+    let store = store("offline-progress");
+    let mut c = login(&st);
+    let opts = all(100);
+    let listed = crate::sync::list_folder_as(&mut c, &store, "a1", "INBOX", &opts, 0).unwrap();
+    let mut said = Said::default();
+    crate::sync::finish_folder_as(&mut c, &store, "a1", "INBOX", listed, &opts, 0, &mut said).unwrap();
+    let each = |n| (45, 45, n, 45);
+    assert_eq!(said.0, [each(0), each(10), each(20), each(30), each(40)], "listed, then as they were shown");
+}

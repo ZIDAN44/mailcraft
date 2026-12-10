@@ -92,7 +92,7 @@ fn removed_mid_sync(name: &str, acc: AccountConfig, secret: &str, hold: &Hang) {
     let w = Worker::new(acc, Auth::shared(secret), store.clone(), pool.sink.clone(), SyncOptions::default());
     let (tx, rx) = mpsc::channel();
     let t = std::thread::spawn(move || w.run(rx));
-    until(&pool, "the Inbox's sync", |e| matches!(e, Event::Status { status: SyncStatus::Syncing { folder }, .. } if folder == "INBOX"));
+    until(&pool, "the Inbox's sync", |e| matches!(e, Event::Status { status: SyncStatus::Syncing { folder, .. }, .. } if folder == "INBOX"));
     // Removed while the Inbox is being read, as `Job::Remove` does (its channel dropped).
     eventually("the Inbox's listing held", || hold.hung.load(std::sync::atomic::Ordering::Relaxed));
     store.remove_account("j1").unwrap();

@@ -1770,6 +1770,11 @@ count	occurrences	keer
 	Downloading: {n} of {total} ({done} of {all})	Downloaden: {n} van {total} ({done} van {all})
 	Downloading: {n} of {total}	Downloaden: {n} van {total}
 	Updating {folder} ({n} of {total})	{folder} bijwerken ({n} van {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	{folder} bijwerken: {listed} van {total} opgehaald in de lijst, {done} van {all} gedownload
+	Updating {folder}: {listed} of {total} listed	{folder} bijwerken: {listed} van {total} opgehaald in de lijst
+	Updating {folder}: {done} of {all} downloaded	{folder} bijwerken: {done} van {all} gedownload
+	Waiting: {folders}	Wacht: {folders}
+	Waiting: {folders} and {n} more	Wacht: {folders} en nog {n}
 	Checking for new mail…	Nieuwe e-mail ophalen…
 	{account}: sending	{account}: verzenden
 	{account}: receiving	{account}: ontvangen

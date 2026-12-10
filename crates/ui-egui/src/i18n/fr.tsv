@@ -1775,6 +1775,11 @@ count	occurrences	occurrences
 	Downloading: {n} of {total} ({done} of {all})	Téléchargement : {n} sur {total} ({done} sur {all})
 	Downloading: {n} of {total}	Téléchargement : {n} sur {total}
 	Updating {folder} ({n} of {total})	Actualisation : dossier {folder} ({n} sur {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	Actualisation : dossier {folder}, {listed} sur {total} listés, {done} sur {all} téléchargés
+	Updating {folder}: {listed} of {total} listed	Actualisation : dossier {folder}, {listed} sur {total} listés
+	Updating {folder}: {done} of {all} downloaded	Actualisation : dossier {folder}, {done} sur {all} téléchargés
+	Waiting: {folders}	En attente : {folders}
+	Waiting: {folders} and {n} more	En attente : {folders} et {n} autres
 	Checking for new mail…	Recherche de nouveaux messages…
 	{account}: sending	{account} : envoi
 	{account}: receiving	{account} : réception

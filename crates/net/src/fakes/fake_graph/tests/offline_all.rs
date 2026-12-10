@@ -210,3 +210,32 @@ fn a_listing_short_of_its_part_still_lists_the_rest() {
     let second = sync();
     assert_eq!((second.new, second.more_ahead), (1500, false), "the rest (nine short again); past the total, nothing more asked");
 }
+
+/// The folders still to be synced are said with the one being synced, and its progress.
+#[test]
+fn the_folders_waiting_are_said_with_the_one_syncing() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    notes(&mut d, &inbox, 150);
+    d.folder("Sent Items", None, Some("sentitems"));
+    let server = serve(d);
+    let store = crate::fake::store("graph-waiting-said");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::SetSync { messages: 0, offline: mailcraft_model::OFFLINE_ALL, offline_mb: 20 });
+    pool.submit(Job::Start { account: account("a1", &server.base), password: Some(Secret(TOKEN.into())) });
+    let said = until(
+        &pool,
+        "the Inbox's progress",
+        |e| matches!(e, Event::Status { status: mailcraft_model::SyncStatus::Syncing { folder, progress: Some(p), .. }, .. } if folder == "INBOX" && p.downloaded == 100),
+    );
+    let waiting = said.iter().rev().find_map(|e| match e {
+        Event::Status { status: mailcraft_model::SyncStatus::Syncing { folder, progress: Some(p), waiting }, .. } if folder == "INBOX" => {
+            Some((*p, waiting.clone()))
+        }
+        _ => None,
+    });
+    let (p, waiting) = waiting.unwrap();
+    assert_eq!((p.listed, p.total, p.downloaded, p.ahead), (150, 150, 100, 150));
+    assert!(waiting.iter().any(|f| f.contains("Sent")), "Sent Items waits: {waiting:?}");
+    pool.submit(Job::Remove { account: "a1".into() });
+}

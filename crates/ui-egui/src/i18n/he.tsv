@@ -1770,6 +1770,11 @@ count	occurrences	פעמים
 	Downloading: {n} of {total} ({done} of {all})	מוריד: {n} מתוך {total} ({done} מתוך {all})
 	Downloading: {n} of {total}	מוריד: {n} מתוך {total}
 	Updating {folder} ({n} of {total})	מעדכן את {folder} ({n} מתוך {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	מעדכן את {folder}: {listed} מתוך {total} ברשימה, {done} מתוך {all} הורדו
+	Updating {folder}: {listed} of {total} listed	מעדכן את {folder}: {listed} מתוך {total} ברשימה
+	Updating {folder}: {done} of {all} downloaded	מעדכן את {folder}: {done} מתוך {all} הורדו
+	Waiting: {folders}	ממתינות: {folders}
+	Waiting: {folders} and {n} more	ממתינות: {folders} ועוד {n}
 	Checking for new mail…	בודק אם יש דואר חדש…
 	{account}: sending	{account}: שליחה
 	{account}: receiving	{account}: קבלה
