@@ -2497,3 +2497,7 @@ count	occurrences	회
 	Use this computer's time zone	이 컴퓨터의 표준 시간대 사용
 	Different hours each day	요일마다 다른 시간
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange에는 가장 이른 시작과 가장 늦은 끝이, 일정 서버에는 요일별 시간이 전달됩니다
+	1 item	항목 1개
+	{n} items	항목 {n}개
+	{n} unread	읽지 않음 {n}개
+	{n} selected	{n}개 선택됨

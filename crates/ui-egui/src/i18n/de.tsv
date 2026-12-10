@@ -2498,3 +2498,7 @@ count	occurrences	Terminen
 	Use this computer's time zone	Zeitzone dieses Computers verwenden
 	Different hours each day	Andere Zeiten je Tag
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange erhält den frühesten Beginn und das späteste Ende, ein Kalenderserver die Stunden jedes Tages
+	1 item	1 Element
+	{n} items	{n} Elemente
+	{n} unread	{n} ungelesen
+	{n} selected	{n} ausgewählt

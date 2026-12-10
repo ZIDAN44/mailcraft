@@ -185,6 +185,10 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   fades: nothing blinks. Send / Receive's own progress window goes the same way, a moment after
   all is done well (not while the pointer is over it, nor when something failed); Esc puts it
   away, and a click outside it once nothing is under way.
+- What a list holds is said under its name, quietly ("1,234 items · 12 unread", or "3 selected"
+  while several are; after the name in the single-line list), and a folder's on hover in the
+  folder pane (`list/counts.rs`): what the status bar's counts were for. The folder pane's own
+  number stays the unread count.
 
 ## Checking a change
 

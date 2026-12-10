@@ -1,9 +1,10 @@
-//! UI tests: rules, junk lists, Search Folders, Quick Steps and the toolbar.
+//! UI tests: rules, junk lists, Search Folders, Quick Steps, the toolbar and what the lists count.
 
 use super::*;
 
 mod all_inboxes;
 mod categories;
+mod counts;
 mod data_file_names;
 mod deleting;
 mod folder_pane;

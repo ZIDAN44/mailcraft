@@ -92,11 +92,13 @@ pub(super) fn folder_row(
         _ => crate::i18n::folder(f),
     };
     // Unread counts matter for mail you receive, not for Sent or Drafts.
-    let unread = if matches!(f.look(), FolderRole::Sent | FolderRole::Drafts | FolderRole::Trash | FolderRole::Archive) { 0 } else { f.unread };
+    let unread = crate::list::unread_of(f);
     let user_folder = !f.is_fixed();
     // Drafts says how many it holds, as Outlook's (a saved draft is never unread).
     let count = if f.look() == FolderRole::Drafts { Count::Items(f.total) } else { Count::Unread(unread) };
     let resp = row(ui, t, role_icon(f.look()), &name, count, depth, RowIs { selected, drop_ok: f.selectable, draggable: user_folder && !favorite });
+    // All its mail and its unread, on hover (issue #441), as new Outlook says them.
+    let resp = if f.total > 0 { resp.on_hover_text(crate::list::items(f.total, unread)) } else { resp };
     if let Some(collapsed) = collapse {
         let indent = super::rows::sizes(ui).indent;
         let x = resp.rect.min.x + 10.0 + depth as f32 * indent - 14.0;

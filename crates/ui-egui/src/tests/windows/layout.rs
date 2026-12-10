@@ -445,7 +445,12 @@ fn the_single_line_list_has_its_head_on_one_line() {
             drawn = drawn_text(ctx, a, size);
         }
         let menu = drawn.iter().find(|d| d.text == filter && d.seen()).map(|d| d.rect).unwrap_or_else(|| panic!("{filter} isn't drawn"));
-        let name = drawn.iter().filter(|d| d.text == title && d.seen()).map(|d| d.rect).find(|r| r.top() < menu.bottom() && r.bottom() > menu.top());
+        // (How much the list holds follows the name in the same line, issue #441.)
+        let name = drawn
+            .iter()
+            .filter(|d| d.text.starts_with(&title) && d.seen())
+            .map(|d| d.rect)
+            .find(|r| r.top() < menu.bottom() && r.bottom() > menu.top());
         (name, menu)
     };
     a.run("view.singleLine", json!({}));

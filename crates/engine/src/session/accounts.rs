@@ -554,6 +554,13 @@ impl Session {
         (unsent, changes)
     }
 
+    /// How many of a folder's messages are kept here, as far as they're loaded (none, for one not
+    /// read from disk this run).
+    pub fn kept_in(&self, account: &str, folder: &str) -> u32 {
+        let kept = self.cache.get(&(account.to_string(), folder.to_string())).map_or(0, |st| st.messages.len());
+        u32::try_from(kept).unwrap_or(u32::MAX)
+    }
+
     /// How many more of the folder on view its server has than are kept here (issue #4), with
     /// the folder: shown at the end of its list, to show more.
     pub fn more_on_server(&self) -> Option<(String, String, u32)> {

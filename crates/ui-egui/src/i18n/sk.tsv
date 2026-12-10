@@ -2512,3 +2512,7 @@ count	occurrences	opakovaní
 	Use this computer's time zone	Použiť časové pásmo tohto počítača
 	Different hours each day	Iné hodiny každý deň
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange dostane najskorší začiatok a najneskorší koniec, server kalendára hodiny každého dňa
+	1 item	1 položka
+	{n} items	Položky: {n}
+	{n} unread	Neprečítané: {n}
+	{n} selected	Vybrané: {n}

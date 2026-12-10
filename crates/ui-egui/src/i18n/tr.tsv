@@ -2498,3 +2498,7 @@ count	occurrences	kez
 	Use this computer's time zone	Bu bilgisayarın saat dilimini kullan
 	Different hours each day	Her gün farklı saatler
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange en erken başlangıcı ve en geç bitişi, takvim sunucusu her günün saatlerini alır
+	1 item	1 öğe
+	{n} items	{n} öğe
+	{n} unread	{n} okunmamış
+	{n} selected	{n} seçili

@@ -2498,3 +2498,7 @@ count	occurrences	repeticiones
 	Use this computer's time zone	Usar la zona horaria de este equipo
 	Different hours each day	Horas distintas cada día
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange recibe el inicio más temprano y el final más tardío; un servidor de calendario, las horas de cada día
+	1 item	1 elemento
+	{n} items	{n} elementos
+	{n} unread	{n} sin leer
+	{n} selected	{n} seleccionados

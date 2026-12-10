@@ -15,9 +15,11 @@ use crate::widgets;
 use crate::{Action, Dialog, UiState};
 
 mod columns;
+mod counts;
 mod row;
 
 pub(crate) use columns::{ColumnDrag, Columns};
+pub(crate) use counts::{items, unread_of};
 use row::{RowOf, message_row};
 
 /// The tops of the list's rows (date headings and messages), worked out again only when the
@@ -98,6 +100,10 @@ fn list_head(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>
     ui.horizontal(|ui| {
         ui.add(egui::Label::new(RichText::new(crate::view_title(s)).font(theme::semibold(crate::sizes::SUBTITLE)).color(t.text)).truncate());
     });
+    // How much it holds, or how many are selected (issue #441).
+    if let Some(counted) = counts::of_list(s) {
+        ui.add(egui::Label::new(RichText::new(counted).font(theme::regular(crate::sizes::CAPTION)).color(t.dim)).truncate());
+    }
     ui.add_space(4.0);
     if s.focus_split() {
         ui.horizontal(|ui| focus_tabs(s, t, ui, 14.0, [false, true], acts));
@@ -216,9 +222,16 @@ fn list_head_line(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Ac
             if s.focus_split() {
                 focus_tabs(s, t, ui, 12.5, [true, false], acts);
             }
-            // The name has what's left, cut short where it's too long.
+            // The name has what's left, how much it holds after it (issue #441), cut short where
+            // they're too long.
             ui.with_layout(crate::bidi::row_from_start(egui::Align::Center), |ui| {
-                ui.add(egui::Label::new(RichText::new(crate::view_title(s)).font(theme::semibold(crate::sizes::BODY)).color(t.text)).truncate());
+                let mut job = egui::text::LayoutJob::default();
+                let fmt = |font, color| egui::TextFormat { font_id: font, color, valign: egui::Align::Center, ..Default::default() };
+                job.append(&crate::view_title(s), 0.0, fmt(theme::semibold(crate::sizes::BODY), t.text));
+                if let Some(counted) = counts::of_list(s) {
+                    job.append(&counted, 8.0, fmt(theme::regular(crate::sizes::CAPTION), t.dim));
+                }
+                ui.add(egui::Label::new(job).truncate());
             });
         });
     });

@@ -2503,3 +2503,7 @@ count	occurrences	次
 	Use this computer's time zone	使用这台电脑的时区
 	Different hours each day	每天不同的时间
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange 得到最早的开始和最晚的结束；日历服务器得到每天各自的时间
+	1 item	1 个项目
+	{n} items	{n} 个项目
+	{n} unread	{n} 封未读
+	{n} selected	已选择 {n} 项

@@ -2494,3 +2494,7 @@ count	occurrences	回
 	Use this computer's time zone	このコンピューターのタイム ゾーンを使う
 	Different hours each day	曜日ごとに異なる時間
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange には最も早い開始と最も遅い終了が、予定表サーバーには各曜日の時間が渡されます
+	1 item	1 件のアイテム
+	{n} items	{n} 件のアイテム
+	{n} unread	未読 {n} 件
+	{n} selected	{n} 件を選択

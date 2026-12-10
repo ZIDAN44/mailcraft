@@ -2497,3 +2497,7 @@ count	occurrences	apariții
 	Use this computer's time zone	Folosește fusul orar al acestui computer
 	Different hours each day	Ore diferite în fiecare zi
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange primește cel mai devreme început și cel mai târziu sfârșit; un server de calendar, orele fiecărei zile
+	1 item	1 element
+	{n} items	Elemente: {n}
+	{n} unread	Necitite: {n}
+	{n} selected	Selectate: {n}

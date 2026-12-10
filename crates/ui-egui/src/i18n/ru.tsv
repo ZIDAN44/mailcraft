@@ -2511,3 +2511,7 @@ count	occurrences	повторений
 	Use this computer's time zone	Использовать часовой пояс этого компьютера
 	Different hours each day	Разные часы для каждого дня
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange получает самое раннее начало и самый поздний конец, сервер календаря — часы каждого дня
+	1 item	1 элемент
+	{n} items	Элементов: {n}
+	{n} unread	Непрочитанных: {n}
+	{n} selected	Выбрано: {n}

@@ -2498,3 +2498,7 @@ count	occurrences	előfordulás
 	Use this computer's time zone	E számítógép időzónájának használata
 	Different hours each day	Minden nap más időpontok
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Az Exchange a legkorábbi kezdést és a legkésőbbi véget kapja, a naptárkiszolgáló minden nap saját óráit
+	1 item	1 elem
+	{n} items	{n} elem
+	{n} unread	{n} olvasatlan
+	{n} selected	{n} kijelölve

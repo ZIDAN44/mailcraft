@@ -2511,3 +2511,7 @@ count	occurrences	wystąpieniach
 	Use this computer's time zone	Użyj strefy czasowej tego komputera
 	Different hours each day	Inne godziny każdego dnia
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange dostaje najwcześniejszy początek i najpóźniejszy koniec, serwer kalendarza godziny każdego dnia
+	1 item	1 element
+	{n} items	Elementy: {n}
+	{n} unread	Nieprzeczytane: {n}
+	{n} selected	Zaznaczone: {n}

@@ -2493,3 +2493,7 @@ count	occurrences	פעמים
 	Use this computer's time zone	שימוש באזור הזמן של המחשב הזה
 	Different hours each day	שעות שונות בכל יום
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange מקבל את ההתחלה המוקדמת ביותר ואת הסיום המאוחר ביותר; שרת לוח שנה, את השעות של כל יום
+	1 item	פריט אחד
+	{n} items	{n} פריטים
+	{n} unread	{n} שלא נקראו
+	{n} selected	{n} נבחרו
