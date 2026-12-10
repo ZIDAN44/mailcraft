@@ -21,7 +21,7 @@ pub const BY_ORGANISATION: &str = "Set by your organisation";
 
 /// The settings an organisation may set: every one MailCraft has but the person's own state
 /// (what's open, folded, ordered or searched lately, and what names their accounts' folders).
-pub const ORG_SETTINGS: [&str; 103] = [
+pub const ORG_SETTINGS: [&str; 104] = [
     "updates",
     "readingPane",
     "conversations",
@@ -35,6 +35,7 @@ pub const ORG_SETTINGS: [&str; 103] = [
     "scheduleWorkHours",
     "calendarMonths",
     "calendarWeekNumbers",
+    "firstDay",
     "workTime",
     "freeTimeMinutes",
     "addressBook",

@@ -685,7 +685,7 @@ impl Session {
     }
 
     pub fn set_clock(&mut self, now: i64, offset: i32) {
-        self.clock = Clock::new(now, offset).in_zone(self.clock.zone).styled(self.prefs.date_style);
+        self.clock = Clock::new(now, offset).in_zone(self.clock.zone).styled(self.prefs.date_style).weeks_from(u32::from(self.prefs.first_day));
     }
 
     /// The local time zone, by the name the system gives (`Europe/Berlin`): times then show

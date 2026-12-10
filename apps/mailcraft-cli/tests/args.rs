@@ -1,4 +1,7 @@
-//! The CLI's arguments as the system hands them over.
+//! The CLI's arguments as the system hands them over, and the app's settings it starts with.
+
+#[path = "args/first_day.rs"]
+mod first_day;
 
 /// An argument that isn't Unicode (a file name in another encoding) panicked `std::env::args()`
 /// before anything ran (WordCraft found); it's read lossily now.

@@ -75,3 +75,34 @@ fn the_work_hours_are_checked_and_kept() {
     let saturday = s.local_midnight(day("2026-10-24"));
     assert!(s.work_spans(saturday, saturday + 86_400).is_empty());
 }
+
+/// Issue #444: weeks from Sunday (or any day), as Outlook's First day of week.
+#[test]
+fn weeks_start_on_the_first_day_chosen() {
+    let mut s = sample_session("first-day");
+    // Wednesday 2026-10-21.
+    s.run("calendar.goto", &json!({"date": "2026-10-21"})).unwrap();
+    s.run("calendar.view", &json!({"mode": "week"})).unwrap();
+    assert_eq!(s.cal_days(), (day("2026-10-19"), day("2026-10-26")), "Monday first to start with");
+    assert_eq!(s.run("calendar.firstDay", &json!({"day": 6})).unwrap(), json!({"day": 6}));
+    assert_eq!(s.prefs.first_day, 6);
+    assert_eq!(s.cal_days(), (day("2026-10-18"), day("2026-10-25")), "Sunday to Saturday");
+    // On a Sunday, the week it starts.
+    s.run("calendar.goto", &json!({"date": "2026-10-25"})).unwrap();
+    assert_eq!(s.cal_days(), (day("2026-10-25"), day("2026-11-01")));
+    // October 2026 from the Sunday before its first, 27 September.
+    s.run("calendar.view", &json!({"mode": "month"})).unwrap();
+    assert_eq!(s.cal_days(), (day("2026-09-27"), day("2026-11-08")));
+    // The work week keeps the days worked.
+    s.run("calendar.view", &json!({"mode": "workWeek"})).unwrap();
+    assert_eq!(listed(&s), ["2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30"]);
+    // Kept with the settings; the clock set from them each frame.
+    s.set_clock(s.clock.now, s.clock.offset);
+    assert_eq!(s.clock.first_day, 6);
+    for bad in [json!({"day": 7}), json!({}), json!({"day": "sunday"})] {
+        assert!(s.run("calendar.firstDay", &bad).is_err(), "{bad}");
+    }
+    s.run("calendar.firstDay", &json!({"day": 0})).unwrap();
+    s.run("calendar.view", &json!({"mode": "week"})).unwrap();
+    assert_eq!(s.cal_days(), (day("2026-10-19"), day("2026-10-26")), "Monday first again");
+}

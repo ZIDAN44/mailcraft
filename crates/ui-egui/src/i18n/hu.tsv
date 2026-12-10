@@ -2489,3 +2489,5 @@ count	occurrences	előfordulás
 	Equipment	Eszköz
 	Read receipts	Olvasási visszaigazolások
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Ezekből a fiókokból az új üzenetek, válaszok és továbbítások olvasási visszaigazolást kérnek. Egy-egy üzenetnél írás közben kikapcsolhatod.
+	First day of week	A hét első napja
+	Weeks start on it in the calendar and the lists	Ezzel a nappal kezdődnek a hetek a naptárban és a listákban

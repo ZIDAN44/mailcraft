@@ -38,13 +38,13 @@ pub(super) fn repeat_of(p: &Pattern) -> Repeat {
     }
 }
 
-/// After the Repeat list: the pattern follows the choice (a new one for another frequency, none
-/// for Never or a rule kept as it is).
-pub(super) fn follow_choice(f: &mut EventForm) {
+/// After the Repeat list: the pattern follows the choice (a new one for another frequency, its
+/// weeks from the calendar's `first_day`; none for Never or a rule kept as it is).
+pub(super) fn follow_choice(f: &mut EventForm, first_day: u32) {
     match freq_of(&f.repeat) {
         Some(freq) if f.pattern.as_ref().is_none_or(|p| p.freq != freq) => {
             let end = f.pattern.as_ref().map(|p| p.end).unwrap_or_default();
-            f.pattern = Some(Pattern { end, ..Pattern::new(freq) });
+            f.pattern = Some(Pattern { end, week_start: first_day, ..Pattern::new(freq) });
         }
         Some(_) => {}
         None => f.pattern = None,
@@ -73,7 +73,9 @@ pub(super) fn rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
         PatternFreq::Weekly => form_row(ui, t, true, None, "On these days", |ui| {
             ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                 let start = dates::weekday_index(day);
-                for (i, name) in (0u32..).zip(dates::WEEKDAYS) {
+                // From the week's first day (issue #444).
+                for i in dates::week_days(super::date_pick::first_day(ui.ctx())) {
+                    let name = dates::WEEKDAYS.get(i as usize).copied().unwrap_or("");
                     // None picked: the start's.
                     let on = p.days.contains(&i) || (p.days.is_empty() && i == start);
                     if ui.selectable_label(on, tl!(name)).clicked() {

@@ -115,6 +115,47 @@ fn the_work_days_read_from_the_weeks_first_day() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
 
+/// Issue #444: Options › Calendar has First day of week, named to a screen reader; with Sunday
+/// chosen, the work days start with it (from the right in Hebrew), and a click still turns the
+/// day clicked on or off.
+#[test]
+fn the_work_days_start_on_the_first_day_chosen() {
+    use crate::tests::*;
+    use mailcraft_engine::model::dates;
+    for (lang, rtl) in [("en", false), ("he", true)] {
+        let (mut a, _) = app(&format!("first-day-{lang}"));
+        a.ui.language = lang.into();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        a.run("calendar.firstDay", serde_json::json!({"day": 6}));
+        a.act(crate::Action::Backstage(Page::Options));
+        options_part(&mut a, options::Section::Calendar);
+        let size = egui::vec2(1280.0, 800.0);
+        for _ in 0..3 {
+            let _ = drawn_text(&ctx, &mut a, size);
+        }
+        let all = named(&ctx, &mut a, size);
+        let choice = all.iter().find(|n| n.role == egui::accesskit::Role::ComboBox && n.label.as_deref() == Some(tl!("First day of week")));
+        assert!(choice.is_some(), "{lang}: First day of week named");
+        // Sunday (1970-01-04) to Saturday.
+        let days: Vec<egui::Rect> = (0..7)
+            .map(|d| {
+                let name = tl!(dates::weekday_long(3 + d));
+                let day = all.iter().find(|n| n.role == egui::accesskit::Role::CheckBox && n.label.as_deref() == Some(name));
+                day.and_then(|n| n.rect).unwrap_or_else(|| panic!("{lang}: no {name}"))
+            })
+            .collect();
+        let xs: Vec<f32> = days.iter().map(|r| r.center().x).collect();
+        assert!(xs.windows(2).all(|w| if rtl { w[0] > w[1] } else { w[0] < w[1] }), "{lang}: Sunday to Saturday at {xs:?}");
+        // Saturday, the last, comes on; Sunday, the first, stays off.
+        click(&ctx, &mut a, days[6].center());
+        let _ = drawn_text(&ctx, &mut a, size);
+        assert!(a.session.work_time().works_on(5), "{lang}: Saturday worked after its click");
+        assert!(!a.session.work_time().works_on(6), "{lang}: Sunday left off");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
 /// Joined buttons go from where the interface's text starts, as its rows do: Theme's System,
 /// Light and Dark from the left, or from the right in Hebrew and Arabic (they went left to right
 /// whatever the language), each answering a click where it's drawn.

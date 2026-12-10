@@ -365,3 +365,44 @@ fn a_small_months_letters_tell_the_days_apart() {
     assert_eq!(arabic.concat(), "نثرخجسح", "Monday to Sunday");
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// Issue #444: with Sunday as the first day of the week, the Month view, its heading and the
+/// side navigator start each week on Sunday, and October 2026 starts on Sunday 27 September.
+#[test]
+fn weeks_start_on_sunday_when_chosen() {
+    let (mut a, _) = app("first-day-sunday");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.run("view.module", json!({"name": "calendar"}));
+    a.run("calendar.goto", json!({"date": "2026-10-14"}));
+    a.run("calendar.view", json!({"mode": "month"}));
+    a.run("calendar.firstDay", json!({"day": 6}));
+    let size = egui::vec2(1280.0, 800.0);
+    for _ in 0..3 {
+        let _ = drawn_with(&ctx, &mut a, size, vec![]);
+    }
+    let texts = drawn_text(&ctx, &mut a, size);
+    // The Month view's heading: its weekdays' short names (the navigator's are letters).
+    let head = |name: &str| texts.iter().find(|d| d.text == tl!(name)).map(|d| d.rect.center().x).unwrap_or_else(|| panic!("no {name}"));
+    let heads: Vec<f32> = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].into_iter().map(head).collect();
+    assert!(heads.windows(2).all(|w| w[0] < w[1]), "Sunday to Saturday: {heads:?}");
+    // The grid: 27 September (a Sunday) under Sunday, first; 4 October under it too.
+    let cw = heads[1] - heads[0];
+    let column = |r: &egui::Rect| ((r.left() - (heads[0] - cw / 2.0)) / cw).floor();
+    let in_grid = |r: &egui::Rect| r.left() > heads[0] - cw / 2.0 && r.left() < heads[6] + cw / 2.0;
+    let numbers: Vec<&Drawn> =
+        texts.iter().filter(|d| in_grid(&d.rect) && d.text.split(' ').next().is_some_and(|n| n.parse::<u32>().is_ok())).collect();
+    let top = numbers.iter().map(|d| d.rect.top()).fold(f32::MAX, f32::min);
+    let first_row: Vec<(String, f32)> =
+        numbers.iter().filter(|d| (d.rect.top() - top).abs() < 2.0).map(|d| (d.text.clone(), column(&d.rect))).collect();
+    assert!(first_row.contains(&("27".to_string(), 0.0)), "27 September first: {first_row:?}");
+    assert!(first_row.iter().any(|(n, c)| n.starts_with("1 ") && *c == 4.0), "1 October a Thursday: {first_row:?}");
+    assert_eq!(a.session.cal_days().0, days_from_civil(2026, 9, 27));
+    // The navigator's weekday letters start with Sunday's too: the first of them is Sunday's.
+    let letters: Vec<&Drawn> = texts.iter().filter(|d| d.text.chars().count() <= 2 && d.rect.left() < heads[0] - 100.0).collect();
+    let first_letter = letters
+        .iter()
+        .filter(|d| d.text == crate::calendar::weekday_letter("Sun") || d.text == crate::calendar::weekday_letter("Mon"))
+        .min_by(|x, y| x.rect.left().total_cmp(&y.rect.left()));
+    assert_eq!(first_letter.map(|d| d.text.clone()), Some(crate::calendar::weekday_letter("Sun")), "the navigator from Sunday");
+}

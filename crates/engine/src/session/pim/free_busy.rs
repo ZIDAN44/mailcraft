@@ -114,12 +114,12 @@ pub enum FreeBusyState<'a> {
 }
 
 impl Session {
-    /// The window asked for while days `d0..d1` are shown: from the Monday a week before them
-    /// (whole weeks: moving a week on needs nothing new), a week past them, cut to what
+    /// The window asked for while days `d0..d1` are shown: from the week's start a week before
+    /// them (whole weeks: moving a week on needs nothing new), a week past them, cut to what
     /// Exchange gives.
     fn free_busy_window(&self, (d0, d1): (i64, i64)) -> (i64, i64) {
         let first = d0 - AROUND;
-        let first = first - i64::from(weekday_index(first));
+        let first = self.clock.week_of(first);
         let from = self.clock.midnight(first);
         (from, self.clock.midnight(d1 + AROUND).min(from.saturating_add(WINDOW_MAX)))
     }

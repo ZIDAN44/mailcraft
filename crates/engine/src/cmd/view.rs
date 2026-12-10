@@ -433,6 +433,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }).setting("calendar_months")
         .params(r#"{"count": number (1 to 6)}"#),
         toggle!("calendar.weekNumbers", "Show week numbers", "File › Options › Calendar", calendar_week_numbers),
+        CommandSpec::new("calendar.firstDay", "First day of week", "File › Options › Calendar", |s, v| {
+            let day = p::u64(v, "day")
+                .and_then(|d| u8::try_from(d).ok())
+                .filter(|d| *d < 7)
+                .ok_or_else(|| CmdError::Params("`day` is a weekday, 0 (Monday) to 6 (Sunday)".into()))?;
+            s.set_first_day(day);
+            Ok(json!({"day": day}))
+        }).setting("first_day")
+        .params(r#"{"day": number (0 Monday … 6 Sunday)}"#),
         CommandSpec::new("calendar.workTime", "Work time", "File › Options › Calendar", |s, v| {
             let days: Option<Vec<u32>> = match v.get("days") {
                 None | Some(serde_json::Value::Null) => None,

@@ -6,10 +6,11 @@ use mailcraft_model::pim::work_hours::{WorkPeriod, work_spans};
 use super::*;
 
 /// The weekdays worked (0 Monday … 6 Sunday), from the one that starts the working week: the
-/// first worked after one that isn't (Sunday for Sunday to Thursday), Monday when all are.
-fn week_from(days: u8) -> Vec<u32> {
+/// first worked after one that isn't (Sunday for Sunday to Thursday), the week's first day
+/// (`first_day`, issue #444) when all are.
+fn week_from(days: u8, first_day: u32) -> Vec<u32> {
     let worked = |w: u32| days & (1 << (w % 7)) != 0;
-    let start = (0..7).find(|w| worked(*w) && !worked(w + 6)).unwrap_or(0);
+    let start = (0..7).find(|w| worked(*w) && !worked(w + 6)).unwrap_or(first_day % 7);
     (start..start + 7).filter(|w| worked(*w)).map(|w| w % 7).collect()
 }
 
@@ -21,13 +22,22 @@ impl Session {
     }
 
     /// The local days the work week shows, in order: the week's worked days, the week starting
-    /// on the first of them on or before the day shown.
+    /// on the first of them on or before the day shown; on a day off after it, the next one's
+    /// when more of its days are in the calendar's week of that day (issue #444: on a Sunday,
+    /// weeks from Sunday, the coming Monday to Friday, not the last).
     pub fn work_week_days(&self) -> Vec<i64> {
         let d = self.cal_day();
-        let week = week_from(self.work_time().days);
-        let Some(first) = week.first().copied() else { return Vec::new() };
-        let start = d - (i64::from(weekday_index(d)) - i64::from(first)).rem_euclid(7);
-        week.iter().map(|w| start + (i64::from(*w) - i64::from(first)).rem_euclid(7)).collect()
+        let week = week_from(self.work_time().days, self.clock.first_day);
+        let (Some(first), Some(last)) = (week.first().copied(), week.last().copied()) else { return Vec::new() };
+        let days = |start: i64| -> Vec<i64> { week.iter().map(|w| start + (i64::from(*w) - i64::from(first)).rem_euclid(7)).collect() };
+        let mut start = d - (i64::from(weekday_index(d)) - i64::from(first)).rem_euclid(7);
+        let end = start + (i64::from(last) - i64::from(first)).rem_euclid(7);
+        let calendar_week = self.clock.week_of(d);
+        let in_week = |start: i64| days(start).iter().filter(|x| (calendar_week..calendar_week + 7).contains(*x)).count();
+        if d > end && in_week(start + 7) > in_week(start) {
+            start += 7;
+        }
+        days(start)
     }
 
     /// The local days the day and week views show, in order (the work week's may skip days).
@@ -51,6 +61,15 @@ impl Session {
             Some(hours) => hours.spans(from, to),
             None => self.work_spans(from, to),
         }
+    }
+
+    /// Start the calendar's weeks on the weekday `day` (0 Monday … 6 Sunday, issue #444): the
+    /// views, the months and "this week" everywhere, the message list's headings among them.
+    pub fn set_first_day(&mut self, day: u8) {
+        let day = if day < 7 { day } else { 0 };
+        self.prefs.first_day = day;
+        self.clock = self.clock.weeks_from(u32::from(day));
+        self.refresh_list();
     }
 
     /// Set the work time: the days worked (0 Monday … 6 Sunday), and the hours between (minutes
@@ -89,10 +108,14 @@ mod tests {
 
     #[test]
     fn the_working_week_starts_after_the_days_off() {
-        assert_eq!(week_from(0b001_1111), [0, 1, 2, 3, 4], "Monday to Friday");
-        assert_eq!(week_from(0b100_1111), [6, 0, 1, 2, 3], "Sunday to Thursday");
-        assert_eq!(week_from(0b111_1111), [0, 1, 2, 3, 4, 5, 6], "every day: from Monday");
-        assert_eq!(week_from(0b001_0101), [0, 2, 4], "Monday, Wednesday, Friday");
-        assert!(week_from(0).is_empty());
+        assert_eq!(week_from(0b001_1111, 0), [0, 1, 2, 3, 4], "Monday to Friday");
+        assert_eq!(week_from(0b100_1111, 0), [6, 0, 1, 2, 3], "Sunday to Thursday");
+        assert_eq!(week_from(0b111_1111, 0), [0, 1, 2, 3, 4, 5, 6], "every day: from Monday");
+        assert_eq!(week_from(0b001_0101, 0), [0, 2, 4], "Monday, Wednesday, Friday");
+        assert!(week_from(0, 0).is_empty());
+        // Weeks from Sunday (issue #444): a week of every day starts on it; one with days off
+        // still starts after them.
+        assert_eq!(week_from(0b111_1111, 6), [6, 0, 1, 2, 3, 4, 5], "every day: from Sunday");
+        assert_eq!(week_from(0b001_1111, 6), [0, 1, 2, 3, 4], "Monday to Friday whatever the first day");
     }
 }

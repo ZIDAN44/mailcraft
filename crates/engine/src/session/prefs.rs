@@ -174,6 +174,11 @@ pub struct Prefs {
     /// ISO week numbers beside the calendar's weeks.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub calendar_week_numbers: bool,
+    /// The weekday the calendar's weeks start on (issue #444, Outlook's First day of week): 0
+    /// Monday … 6 Sunday. The months, the week views, the date pickers and "this week" (the
+    /// message list's, the To-Do Bar's and a search's) go from it.
+    #[serde(skip_serializing_if = "is_zero", deserialize_with = "checked_weekday")]
+    pub first_day: u8,
     /// The days and hours worked (issue #185): the work week shows those days, and the day and
     /// week views shade the hours outside.
     pub work_time: mailcraft_model::pim::work_hours::WorkPeriod,
@@ -555,6 +560,7 @@ impl Default for Prefs {
             schedule_work_hours: false,
             calendar_months: 1,
             calendar_week_numbers: false,
+            first_day: 0,
             work_time: mailcraft_model::pim::work_hours::WorkPeriod::default(),
             free_time_minutes: 30,
             address_book: "all".into(),
@@ -705,6 +711,15 @@ fn checked_reminders<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<
     let mut kept = BTreeMap::new();
     mailcraft_model::organize::merge_reminders(&mut kept, read);
     Ok(kept)
+}
+
+fn is_zero(n: &u8) -> bool {
+    *n == 0
+}
+
+/// A weekday, 0 (Monday) to 6 (Sunday): another from a hand-edited file is Monday.
+fn checked_weekday<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    Ok(serde_json::Value::deserialize(d).ok().and_then(|v| v.as_u64()).and_then(|n| u8::try_from(n).ok()).filter(|n| *n < 7).unwrap_or(0))
 }
 
 fn is_default_columns(c: &ListColumns) -> bool {

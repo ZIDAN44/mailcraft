@@ -59,22 +59,22 @@ impl Session {
     }
 
     /// The local days on screen: a day (the Schedule view's too), the work week (from its first
-    /// worked day to its last, issue #185: `cal_day_list` has those alone), the week (Monday
-    /// first) or the weeks of the month.
+    /// worked day to its last, issue #185: `cal_day_list` has those alone), the week (from its
+    /// first day, Monday unless another is chosen, issue #444) or the weeks of the month.
     pub fn cal_days(&self) -> (i64, i64) {
         let d = self.cal_day();
-        let monday = |x: i64| x - i64::from(weekday_index(x));
+        let week = |x: i64| self.clock.week_of(x);
         match self.cal_mode {
             CalMode::Day | CalMode::Schedule => (d, d + 1),
             CalMode::WorkWeek => match self.work_week_days()[..] {
                 [first, .., last] => (first, last + 1),
                 [only] => (only, only + 1),
-                [] => (monday(d), monday(d) + 5),
+                [] => (week(d), week(d) + 5),
             },
-            CalMode::Week => (monday(d), monday(d) + 7),
+            CalMode::Week => (week(d), week(d) + 7),
             CalMode::Month => {
                 let (y, m, _) = civil_from_days(d);
-                let first = monday(days_from_civil(y, m, 1));
+                let first = week(days_from_civil(y, m, 1));
                 (first, first + 42)
             }
         }

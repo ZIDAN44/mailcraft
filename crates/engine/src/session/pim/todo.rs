@@ -66,11 +66,11 @@ pub enum TodoGroup {
 }
 
 impl TodoGroup {
-    /// The group of something due on `day` (a local day), seen on `today`. Weeks begin on
-    /// Monday.
-    pub fn of(day: Option<i64>, today: i64) -> TodoGroup {
+    /// The group of something due on `day` (a local day), seen on `today`, weeks beginning on
+    /// the weekday `first_day` (0 Monday … 6 Sunday, issue #444).
+    pub fn of(day: Option<i64>, today: i64, first_day: u32) -> TodoGroup {
         let Some(day) = day else { return TodoGroup::NoDate };
-        let week_end = today.saturating_sub(i64::from(mailcraft_model::dates::weekday_index(today))).saturating_add(7);
+        let week_end = mailcraft_model::dates::week_start(today, first_day).saturating_add(7);
         match day.saturating_sub(today) {
             i64::MIN..=-1 => TodoGroup::Overdue,
             0 => TodoGroup::Today,
@@ -240,7 +240,12 @@ impl Session {
             }
             for t in p.tasks.iter().map(|t| &t.task).filter(|t| !t.is_done()) {
                 let due = t.due.map(|d| d.div_euclid(86_400));
-                out.push(TodoItem { what: TodoWhat::Task { uid: t.uid.clone() }, title: t.title.clone(), due, group: TodoGroup::of(due, today) });
+                out.push(TodoItem {
+                    what: TodoWhat::Task { uid: t.uid.clone() },
+                    title: t.title.clone(),
+                    due,
+                    group: TodoGroup::of(due, today, self.clock.first_day),
+                });
             }
         }
         for ((account, _), list) in &self.todo.read {
@@ -253,7 +258,12 @@ impl Session {
                 // flagged (issue #163); its `[tags]` kept. One that's all prefix stays as it is.
                 let bare = mailcraft_model::thread::without_prefixes(&m.subject);
                 let title = if bare.trim().is_empty() { m.subject.clone() } else { bare };
-                out.push(TodoItem { what: TodoWhat::Mail { key: m.key.clone() }, title, due, group: TodoGroup::of(due, today) });
+                out.push(TodoItem {
+                    what: TodoWhat::Mail { key: m.key.clone() },
+                    title,
+                    due,
+                    group: TodoGroup::of(due, today, self.clock.first_day),
+                });
             }
         }
         out.sort_by_cached_key(|i| (i.group, i.due, i.title.to_lowercase()));

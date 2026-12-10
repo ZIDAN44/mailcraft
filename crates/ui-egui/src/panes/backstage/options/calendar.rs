@@ -1,5 +1,6 @@
 //! Options' Calendar card (issue #185): the work time, the days worked and the hours between,
-//! which the work week shows and the calendar shades outside of.
+//! which the work week shows and the calendar shades outside of; and the day weeks start on
+//! (issue #444).
 
 use mailcraft_engine::model::dates;
 
@@ -7,6 +8,8 @@ use super::*;
 
 /// 1970-01-05, a Monday: the weekdays' names are those of the days from it.
 const A_MONDAY: i64 = 4;
+/// The weekdays, 0 Monday … 6 Sunday.
+const WEEKDAYS: [u8; 7] = [0, 1, 2, 3, 4, 5, 6];
 /// The latest end of a work day offered.
 const LAST_END: u16 = 23 * 60 + 30;
 
@@ -15,14 +18,15 @@ pub(super) fn calendar(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
     card(ui, t, tl!("Calendar"), None, |ui| {
         setting_by(s, "calendar.workTime", ui, t, true, tl!("Work days"), Some(tl!("The work week shows these days")), |ui| {
             // Joined toggles, as the other choices' segments (bare words, lit or not, they were),
-            // Monday first as the calendar's weeks are, from where the interface's text starts
-            // (the segments go from the right in a right-to-left one themselves; issue #339: they
-            // were turned round for the row laid out from its end, and read Sunday to Monday).
-            // Each one's whole name on hover and to a screen reader.
-            let names: Vec<&str> = (0..7).map(|d| tl!(dates::weekday_short(A_MONDAY + d))).collect();
-            let whole: Vec<&str> = (0..7).map(|d| tl!(dates::weekday_long(A_MONDAY + d))).collect();
-            let on = |i: usize| u32::try_from(i).is_ok_and(|d| w.works_on(d));
-            if let Some(d) = widgets::toggle_segments(ui, t, "work-days", &names, &whole, &on).and_then(|i| u32::try_from(i).ok()) {
+            // from the week's first day as the calendar's weeks are (issue #444), from where the
+            // interface's text starts (the segments go from the right in a right-to-left one
+            // themselves; issue #339: they were turned round for the row laid out from its end,
+            // and read Sunday to Monday). Each one's whole name on hover and to a screen reader.
+            let order = dates::week_days(s.clock.first_day);
+            let names: Vec<&str> = order.iter().map(|d| tl!(dates::weekday_short(A_MONDAY + i64::from(*d)))).collect();
+            let whole: Vec<&str> = order.iter().map(|d| tl!(dates::weekday_long(A_MONDAY + i64::from(*d)))).collect();
+            let on = |i: usize| order.get(i).is_some_and(|d| w.works_on(*d));
+            if let Some(d) = widgets::toggle_segments(ui, t, "work-days", &names, &whole, &on).and_then(|i| order.get(i).copied()) {
                 let was = w.works_on(d);
                 // The last day worked stays: a week has one at least.
                 if !(was && w.days.count_ones() == 1) {
@@ -53,6 +57,38 @@ pub(super) fn calendar(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
                 }
             });
         });
+        // Issue #444: Outlook's First day of week, Sunday as the USA's calendars start.
+        setting_by(
+            s,
+            "calendar.firstDay",
+            ui,
+            t,
+            false,
+            tl!("First day of week"),
+            Some(tl!("Weeks start on it in the calendar and the lists")),
+            |ui| {
+                let now = s.prefs.first_day;
+                let name = |d: u8| tl!(dates::weekday_long(A_MONDAY + i64::from(d)));
+                let r = egui::ComboBox::from_id_salt("first-day")
+                    .width(160.0)
+                    .selected_text(name(now))
+                    .show_choices(ui, |ui| {
+                        for d in WEEKDAYS {
+                            if ui.selectable_label(d == now, name(d)).clicked() && d != now {
+                                acts.push(Action::Run("calendar.firstDay", json!({"day": d})));
+                            }
+                        }
+                    })
+                    .response
+                    // The setting's name is beside it in the row, which doesn't hand it on.
+                    .accessible_name(tl!("First day of week"));
+                let mut day = now;
+                crate::drop_down::keys(ui, &r, &mut day, &WEEKDAYS);
+                if day != now {
+                    acts.push(Action::Run("calendar.firstDay", json!({"day": day})));
+                }
+            },
+        );
         let w = Switch { label: tl!("Show week numbers"), about: None, on: s.prefs.calendar_week_numbers, cmd: "calendar.weekNumbers" };
         switch_row(s, ui, t, false, w, acts);
         // Issue #299.
