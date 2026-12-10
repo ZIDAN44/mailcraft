@@ -1775,6 +1775,11 @@ count	occurrences	ocorrências
 	Downloading: {n} of {total} ({done} of {all})	Baixando: {n} de {total} ({done} de {all})
 	Downloading: {n} of {total}	Baixando: {n} de {total}
 	Updating {folder} ({n} of {total})	Atualizando {folder} ({n} de {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	Atualizando {folder}: {listed} de {total} listadas, {done} de {all} baixadas
+	Updating {folder}: {listed} of {total} listed	Atualizando {folder}: {listed} de {total} listadas
+	Updating {folder}: {done} of {all} downloaded	Atualizando {folder}: {done} de {all} baixadas
+	Waiting: {folders}	Aguardando: {folders}
+	Waiting: {folders} and {n} more	Aguardando: {folders} e mais {n}
 	Checking for new mail…	Procurando emails novos…
 	{account}: sending	{account}: envio
 	{account}: receiving	{account}: recebimento

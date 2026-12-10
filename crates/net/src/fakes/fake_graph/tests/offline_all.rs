@@ -295,6 +295,35 @@ fn the_worker_lists_a_whole_folder_once_while_its_messages_come() {
     assert_eq!(later, 2, "listed whole once");
 }
 
+/// The folders still to be synced are said with the one being synced, and its progress.
+#[test]
+fn the_folders_waiting_are_said_with_the_one_syncing() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    notes(&mut d, &inbox, 150);
+    d.folder("Sent Items", None, Some("sentitems"));
+    let server = serve(d);
+    let store = crate::fake::store("graph-waiting-said");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::SetSync { messages: 0, offline: mailcraft_model::OFFLINE_ALL, offline_mb: 20 });
+    pool.submit(Job::Start { account: account("a1", &server.base), password: Some(Secret(TOKEN.into())) });
+    let said = until(
+        &pool,
+        "the Inbox's progress",
+        |e| matches!(e, Event::Status { status: mailcraft_model::SyncStatus::Syncing { folder, progress: Some(p), .. }, .. } if folder == "INBOX" && p.downloaded == 100),
+    );
+    let waiting = said.iter().rev().find_map(|e| match e {
+        Event::Status { status: mailcraft_model::SyncStatus::Syncing { folder, progress: Some(p), waiting }, .. } if folder == "INBOX" => {
+            Some((*p, waiting.clone()))
+        }
+        _ => None,
+    });
+    let (p, waiting) = waiting.unwrap();
+    assert_eq!((p.listed, p.total, p.downloaded, p.ahead), (150, 150, 100, 150));
+    assert!(waiting.iter().any(|f| f.contains("Sent")), "Sent Items waits: {waiting:?}");
+    pool.submit(Job::Remove { account: "a1".into() });
+}
+
 /// Found in use: MailCraft closed while a sync downloaded ahead kept the folder's list (and the
 /// sources under its numbers) but not the numbers given its messages, and the next start gave
 /// them to other messages: thousands opened with another's text. Each list is kept with the

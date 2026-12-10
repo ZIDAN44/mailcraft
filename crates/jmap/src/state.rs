@@ -216,6 +216,23 @@ pub trait Midway {
     fn saved(&mut self);
     /// What's saved is worth showing.
     fn shown(&mut self);
+    /// How far the sync has come ([`progress_of`]): once the folder's list is saved, and every
+    /// [`SyncOptions::shown_every`] sources downloaded ahead.
+    fn progress(&mut self, _: SyncProgress) {}
+}
+
+/// How far a folder's sync has come, but the server's total (the sync sets it when it knows it):
+/// its list here, those of it to be downloaded ahead (`ahead` says which, of the newest
+/// [`SyncOptions::prefetch`]) and how many of those are.
+pub fn progress_of(store: &Store, fs: &FolderState, opts: &SyncOptions, ahead: impl Fn(&Summary) -> bool) -> SyncProgress {
+    let (mut meant, mut downloaded) = (0u32, 0u32);
+    for m in fs.messages.iter().take(opts.prefetch).filter(|m| ahead(m)) {
+        meant = meant.saturating_add(1);
+        if store.has_body(&m.key) {
+            downloaded = downloaded.saturating_add(1);
+        }
+    }
+    SyncProgress { listed: u32::try_from(fs.messages.len()).unwrap_or(u32::MAX), total: 0, downloaded, ahead: meant }
 }
 
 /// Showing alone, nothing waiting (the tests', the CLI's).

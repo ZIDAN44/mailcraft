@@ -452,6 +452,8 @@ struct Worker {
     /// are, the latest last: a change queued before the window heard names the message as it was.
     replaced: Vec<(mailcraft_model::MessageKey, mailcraft_model::MessageKey)>,
     folders: Vec<Folder>,
+    /// The folders a full sync ([`Worker::sync_all`]) has still to sync after the one it's on.
+    sync_left: Vec<String>,
     queue: VecDeque<Job>,
     /// Messages whose text went first (issue #24), the whole of each still to come: downloaded
     /// when nothing else waits, so the next one opened shows its text without waiting on them.
@@ -654,6 +656,7 @@ impl Worker {
             folders,
             windows,
             ahead_only: HashMap::new(),
+            sync_left: Vec::new(),
             queue: VecDeque::new(),
             rest: VecDeque::new(),
             quick: Arc::default(),

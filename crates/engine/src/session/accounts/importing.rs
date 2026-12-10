@@ -345,7 +345,7 @@ impl Session {
         let state = ImportState { file: file_name(path), path: path.to_string(), live: true, resumed: resume, ..ImportState::default() };
         self.importing.running.insert(account.to_string(), state);
         if let Some(a) = self.account_mut(account) {
-            a.status = SyncStatus::Syncing { folder: String::new() };
+            a.status = SyncStatus::Syncing { folder: String::new(), progress: None, waiting: Vec::new() };
         }
         self.jobs.push(Job::ImportPst { account: account.to_string(), path: path.to_string(), resume });
     }
@@ -408,7 +408,7 @@ impl Session {
         self.accounts.push(AccountState {
             config,
             folders: Vec::new(),
-            status: SyncStatus::Syncing { folder: String::new() },
+            status: SyncStatus::Syncing { folder: String::new(), progress: None, waiting: Vec::new() },
             quota: None,
             vacation: VacationState::Unknown,
             server_rules: Default::default(),
@@ -530,7 +530,7 @@ impl Session {
         let folder = p.folder.clone();
         self.import_started(account);
         if let Some(a) = self.account_mut(account) {
-            a.status = SyncStatus::Syncing { folder };
+            a.status = SyncStatus::Syncing { folder, progress: None, waiting: Vec::new() };
         }
     }
 

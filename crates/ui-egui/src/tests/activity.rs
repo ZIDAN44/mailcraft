@@ -148,13 +148,33 @@ fn an_account_updating_says_so_beside_its_name() {
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     let id = a.session.accounts[0].config.id.clone();
-    a.session.apply(MailEvent::Status { account: id, status: SyncStatus::Syncing { folder: "INBOX".into() } });
+    a.session.apply(MailEvent::Status { account: id, status: SyncStatus::Syncing { folder: "INBOX".into(), progress: None, waiting: Vec::new() } });
     // Once it has lasted (a few seconds of frames).
     for _ in 0..150 {
         frame(&ctx, &mut a, vec![]);
     }
     let names: Vec<String> = named(&ctx, &mut a, SIZE).into_iter().filter_map(|n| n.label).collect();
     assert!(names.iter().any(|n| n.ends_with(", Updating Inbox…")), "{names:?}");
+}
+
+/// A long sync says how far it has come, and, under it, the folders waiting after it.
+#[test]
+fn a_long_sync_says_how_far_it_has_come_and_what_waits() {
+    let (mut a, _) = app("activity-progress");
+    let id = a.session.accounts[0].config.id.clone();
+    let sent = a.session.accounts[0].folders.iter().find(|f| f.role == mailcraft_engine::model::FolderRole::Sent).map(|f| f.path.clone()).unwrap();
+    let progress = mailcraft_engine::model::SyncProgress { listed: 4000, total: 56924, downloaded: 1200, ahead: 4000 };
+    let status = SyncStatus::Syncing { folder: "INBOX".into(), progress: Some(progress), waiting: vec![sent] };
+    a.session.apply(MailEvent::Status { account: id, status });
+    let now = crate::app::activity::Activity::of(&a.session, &Default::default(), &Default::default(), 0.0);
+    let words: Vec<&str> = now.work.iter().map(|w| w.detail.as_str()).collect();
+    assert!(
+        words.iter().any(|w| w.starts_with("Updating Inbox: 4,000 of 56,924 listed, 1,200 of 4,000 downloaded\nWaiting: Sent Items")),
+        "{words:?}"
+    );
+    assert_eq!(now.work.len(), 1, "one row for the account");
+    let bar = now.work.iter().find(|w| w.key.starts_with("sync:")).and_then(|w| w.permille);
+    assert_eq!(bar, Some(70), "the list's share while it comes");
 }
 
 /// Work going on by itself for a moment (an account checked, an index pass for a few new
@@ -171,7 +191,10 @@ fn a_moments_work_doesnt_flicker_the_button() {
     settled(&ctx, &mut a);
     // Checked, three frames at a time, again and again.
     for _ in 0..10 {
-        a.session.apply(MailEvent::Status { account: id.clone(), status: SyncStatus::Syncing { folder: "INBOX".into() } });
+        a.session.apply(MailEvent::Status {
+            account: id.clone(),
+            status: SyncStatus::Syncing { folder: "INBOX".into(), progress: None, waiting: Vec::new() },
+        });
         for _ in 0..3 {
             frame(&ctx, &mut a, vec![]);
             assert!(button(&ctx, &mut a).is_none(), "a moment's work: no button");
@@ -219,7 +242,8 @@ fn a_moments_work_doesnt_flicker_in_the_panel() {
     let id = a.session.accounts[0].config.id.clone();
     a.ui.activity.open = true;
     let check = |a: &mut MailApp, on: bool| {
-        let status = if on { SyncStatus::Syncing { folder: "INBOX".into() } } else { SyncStatus::Online { at: NOW } };
+        let status =
+            if on { SyncStatus::Syncing { folder: "INBOX".into(), progress: None, waiting: Vec::new() } } else { SyncStatus::Online { at: NOW } };
         a.session.apply(MailEvent::Status { account: id.clone(), status });
     };
     let listed = |ctx: &egui::Context, a: &mut MailApp| words(&drawn_text(ctx, a, SIZE)).iter().any(|t| t == "In progress");

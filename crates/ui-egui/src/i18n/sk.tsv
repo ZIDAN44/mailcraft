@@ -1789,6 +1789,11 @@ count	occurrences	opakovaní
 	Downloading: {n} of {total} ({done} of {all})	Sťahuje sa: {n} z {total} ({done} z {all})
 	Downloading: {n} of {total}	Sťahuje sa: {n} z {total}
 	Updating {folder} ({n} of {total})	Aktualizuje sa {folder} ({n} z {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	Aktualizuje sa {folder}: v zozname {listed} z {total}, stiahnuté {done} z {all}
+	Updating {folder}: {listed} of {total} listed	Aktualizuje sa {folder}: v zozname {listed} z {total}
+	Updating {folder}: {done} of {all} downloaded	Aktualizuje sa {folder}: stiahnuté {done} z {all}
+	Waiting: {folders}	Čaká: {folders}
+	Waiting: {folders} and {n} more	Čaká: {folders} a ďalšie ({n})
 	Checking for new mail…	Kontroluje sa nová pošta…
 	{account}: sending	{account}: odosielanie
 	{account}: receiving	{account}: prijímanie

@@ -111,7 +111,7 @@ fn real_ews_calendar_comes_with_the_inbox() {
     let end = Instant::now() + Duration::from_secs(900);
     while Instant::now() < end && (calendar.is_none() || online.is_none()) {
         match pool.wait(Duration::from_millis(100)) {
-            Some(Event::Status { status: SyncStatus::Syncing { folder }, .. }) if !folders.contains(&folder) => {
+            Some(Event::Status { status: SyncStatus::Syncing { folder, .. }, .. }) if !folders.contains(&folder) => {
                 eprintln!("{:>6.1} s  {folder}", began.elapsed().as_secs_f32());
                 folders.push(folder);
             }
