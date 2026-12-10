@@ -225,13 +225,17 @@ impl<H: Http> Client<H> {
         Ok(out)
     }
 
-    /// The blob ids of messages' sources.
+    /// The blob ids of messages' sources, a page of the server's `maxObjectsInGet` at a time (a
+    /// thousand downloaded ahead at once were refused by a server taking fewer).
     pub(super) async fn blobs(&self, ids: &[String]) -> Result<HashMap<String, String>> {
-        let r = self.mail(vec![("Email/get", json!({"accountId": self.account, "ids": ids, "properties": ["id", "blobId"]}))]).await?;
-        Ok(list(r.first(), "list")
-            .iter()
-            .filter_map(|e| Some((e.get("id")?.as_str()?.to_string(), e.get("blobId")?.as_str()?.to_string())))
-            .collect())
+        let mut out = HashMap::new();
+        for chunk in ids.chunks(self.get_chunk()) {
+            let r = self.mail(vec![("Email/get", json!({"accountId": self.account, "ids": chunk, "properties": ["id", "blobId"]}))]).await?;
+            out.extend(
+                list(r.first(), "list").iter().filter_map(|e| Some((e.get("id")?.as_str()?.to_string(), e.get("blobId")?.as_str()?.to_string()))),
+            );
+        }
+        Ok(out)
     }
 
     pub async fn download(&self, blob: &str) -> Result<Vec<u8>> {
