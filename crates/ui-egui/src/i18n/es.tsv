@@ -2492,8 +2492,9 @@ count	occurrences	repeticiones
 	First day of week	Primer día de la semana
 	Weeks start on it in the calendar and the lists	Las semanas empiezan en este día en el calendario y en las listas
 	Work time taken from your mailbox	Horario laboral tomado de su buzón
+	Work time taken from your calendar server	Horario laboral tomado de su servidor de calendario
 	Time zone	Zona horaria
-	Your mailbox's: the hours run past midnight in this computer's	La de tu buzón: en la de este equipo las horas pasan de la medianoche
+	Your server's: the hours run past midnight in this computer's	La de tu servidor: en la de este equipo las horas pasan de la medianoche
 	Use this computer's time zone	Usar la zona horaria de este equipo
 	Different hours each day	Horas distintas cada día
-	A mailbox is given the earliest start and the latest end	El buzón recibe el inicio más temprano y el final más tardío
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange recibe el inicio más temprano y el final más tardío; un servidor de calendario, las horas de cada día

@@ -2491,8 +2491,9 @@ count	occurrences	ripetizioni
 	First day of week	Primo giorno della settimana
 	Weeks start on it in the calendar and the lists	Le settimane iniziano da questo giorno nel calendario e negli elenchi
 	Work time taken from your mailbox	Orario di lavoro preso dalla tua casella di posta
+	Work time taken from your calendar server	Orario di lavoro preso dal tuo server del calendario
 	Time zone	Fuso orario
-	Your mailbox's: the hours run past midnight in this computer's	Quello della tua casella: in quello di questo computer le ore superano la mezzanotte
+	Your server's: the hours run past midnight in this computer's	Quello del tuo server: in quello di questo computer le ore superano la mezzanotte
 	Use this computer's time zone	Usa il fuso orario di questo computer
 	Different hours each day	Orari diversi ogni giorno
-	A mailbox is given the earliest start and the latest end	Una casella riceve l'inizio più presto e la fine più tarda
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange riceve l'inizio più presto e la fine più tarda; un server del calendario, le ore di ogni giorno

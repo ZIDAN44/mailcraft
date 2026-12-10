@@ -2505,8 +2505,9 @@ count	occurrences	повторений
 	First day of week	Первый день недели
 	Weeks start on it in the calendar and the lists	С этого дня начинаются недели в календаре и списках
 	Work time taken from your mailbox	Рабочее время взято из вашего почтового ящика
+	Work time taken from your calendar server	Рабочее время взято с вашего сервера календаря
 	Time zone	Часовой пояс
-	Your mailbox's: the hours run past midnight in this computer's	Пояс почтового ящика: в поясе этого компьютера часы переходят за полночь
+	Your server's: the hours run past midnight in this computer's	Пояс сервера: в поясе этого компьютера часы переходят за полночь
 	Use this computer's time zone	Использовать часовой пояс этого компьютера
 	Different hours each day	Разные часы для каждого дня
-	A mailbox is given the earliest start and the latest end	Почтовый ящик получает самое раннее начало и самый поздний конец
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange получает самое раннее начало и самый поздний конец, сервер календаря — часы каждого дня

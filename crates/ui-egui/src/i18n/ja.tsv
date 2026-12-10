@@ -2488,8 +2488,9 @@ count	occurrences	回
 	First day of week	週の最初の曜日
 	Weeks start on it in the calendar and the lists	カレンダーと一覧の週はこの曜日から始まります
 	Work time taken from your mailbox	勤務時間をメールボックスから取り込みました
+	Work time taken from your calendar server	勤務時間を予定表サーバーから取り込みました
 	Time zone	タイム ゾーン
-	Your mailbox's: the hours run past midnight in this computer's	メールボックスのもの: このコンピューターのタイム ゾーンでは時間が午前 0 時をまたぎます
+	Your server's: the hours run past midnight in this computer's	サーバーのもの: このコンピューターのタイム ゾーンでは時間が午前 0 時をまたぎます
 	Use this computer's time zone	このコンピューターのタイム ゾーンを使う
 	Different hours each day	曜日ごとに異なる時間
-	A mailbox is given the earliest start and the latest end	メールボックスには最も早い開始と最も遅い終了が渡されます
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange には最も早い開始と最も遅い終了が、予定表サーバーには各曜日の時間が渡されます

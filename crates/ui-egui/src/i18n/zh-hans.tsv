@@ -2497,8 +2497,9 @@ count	occurrences	次
 	First day of week	每周的第一天
 	Weeks start on it in the calendar and the lists	日历和列表中的每周从这一天开始
 	Work time taken from your mailbox	已从你的邮箱获取工作时间
+	Work time taken from your calendar server	已从你的日历服务器获取工作时间
 	Time zone	时区
-	Your mailbox's: the hours run past midnight in this computer's	你的邮箱的时区：在这台电脑的时区中，这些时间会跨过午夜
+	Your server's: the hours run past midnight in this computer's	你的服务器的时区：在这台电脑的时区中，这些时间会跨过午夜
 	Use this computer's time zone	使用这台电脑的时区
 	Different hours each day	每天不同的时间
-	A mailbox is given the earliest start and the latest end	邮箱得到最早的开始和最晚的结束
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange 得到最早的开始和最晚的结束；日历服务器得到每天各自的时间

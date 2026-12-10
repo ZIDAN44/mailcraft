@@ -1,5 +1,6 @@
 //! The work time an Exchange or Microsoft 365 mailbox keeps (the one Outlook set, which colleagues
-//! see), kept in step with MailCraft's.
+//! see), kept in step with MailCraft's; and a CalDAV server's (RFC 7953's `calendar-availability`,
+//! which Nextcloud's settings set and its and Stalwart's free/busy times follow), alike.
 //!
 //! What wins when they differ: the first time a mailbox's is read, MailCraft's once the work time
 //! was set here (it's written to the mailbox); till then the mailbox's (Outlook set it, and
@@ -20,7 +21,10 @@
 //! go.
 //!
 //! Days with hours of their own are given to a mailbox as the earliest start to the latest end
-//! (`work_summary`), and compared as that; one taken from a mailbox has its hours every day.
+//! (`work_summary`), and compared as that; one taken from a mailbox keeps them within its hours
+//! (the earliest start and the latest end moved to its). A CalDAV server keeps each day's own
+//! (`work_periods`): given and taken as they are. One it keeps that MailCraft can't hold as a
+//! work week (a holiday in it) is left as it is.
 //!
 //! Each keeps its hours in a time zone of its own (Outlook's are the mailbox's). The mailbox's are
 //! moved into the work time's (this computer's, unless one was kept), and MailCraft's into the
@@ -38,9 +42,30 @@ const READ_EVERY: i64 = 3600;
 
 impl Session {
     /// Whether an account's mailbox keeps a work time (Exchange through EWS, or Microsoft 365
-    /// through Graph).
+    /// through Graph), or its CalDAV server does (one that schedules: its inbox's).
     fn keeps_work_time(&self, account: &str) -> bool {
+        self.is_exchange(account) || self.caldav_schedules(account)
+    }
+
+    /// Whether an account's mail is Exchange's (EWS or Graph), whose mailbox keeps one set of
+    /// hours for all its days.
+    fn is_exchange(&self, account: &str) -> bool {
         self.account(account).is_some_and(|a| a.config.ews.is_some() || a.config.graph.is_some())
+    }
+
+    /// MailCraft's days and hours as `account`'s server keeps them: each day's own (CalDAV), or
+    /// one set for all (Exchange).
+    fn work_as_kept(&self, account: &str) -> Vec<WorkPeriod> {
+        if self.is_exchange(account) { vec![self.work_summary()] } else { self.work_periods() }
+    }
+
+    /// The zone the work hours are written in: where they're kept; for a server that knows zones
+    /// by their IANA names (CalDAV), this computer's by its own.
+    fn zone_to_write(&self, account: &str) -> WorkZone {
+        match &self.prefs.work_zone {
+            None if !self.is_exchange(account) => WorkZone { name: Some(self.clock.local_zone().id()), ..self.local_work_zone() },
+            _ => self.work_zone_now(),
+        }
     }
 
     /// This computer's zone as a work time's is written.
@@ -91,18 +116,25 @@ impl Session {
         self.work_requests = self.work_requests.wrapping_add(1);
         let request = self.work_requests;
         // A write's: the work time it gives the mailbox, agreed on once written.
-        let wrote =
-            set.as_ref().map(|_| AgreedWork { local: self.work_summary(), zone: self.prefs.work_zone.clone(), mailbox: WorkHours::default() });
+        let wrote = set.as_ref().map(|_| AgreedWork {
+            local: self.work_summary(),
+            each_day: self.work_as_kept(account),
+            zone: self.prefs.work_zone.clone(),
+            mailbox: WorkHours::default(),
+        });
         self.work_asked.insert(account.to_string(), (request, wrote));
         self.jobs.push(Job::WorkTime { account: account.to_string(), request, set, seen });
     }
 
-    /// The work time changed here: each mailbox that keeps one is read, to be written over.
-    pub(super) fn work_time_changed(&mut self) {
+    /// The work time changed here: each server that keeps one is read, to be written over; a
+    /// mailbox only when its one set of hours (`work_summary`) changed with it.
+    pub(super) fn work_time_changed(&mut self, summary_changed: bool) {
         self.prefs.work_time_set = true;
         let ids: Vec<String> = self.accounts.iter().map(|a| a.config.id.clone()).collect();
         for id in ids {
-            self.read_mailbox_work(&id, true);
+            if summary_changed || !self.is_exchange(&id) {
+                self.read_mailbox_work(&id, true);
+            }
         }
     }
 
@@ -124,98 +156,149 @@ impl Session {
             log::info!("{account}: the mailbox's work time: {e}");
             return;
         }
-        // One set of hours for the days, as a mailbox keeps them.
-        let local = self.work_summary();
+        // As the server keeps them: each day's own hours (CalDAV), or one set for all (Exchange).
+        let each_day = !self.is_exchange(account);
+        let local = self.work_as_kept(account);
         let zone = self.prefs.work_zone.clone();
         let set_here = self.prefs.work_time_set;
         let Some(h) = work else {
-            // None set in Outlook: MailCraft's, in its zone, once it was set here.
+            // None set there: MailCraft's, in its zone, once it was set here.
             if set_here && !written && !refused {
-                let set = WorkHours { periods: vec![local], zone: self.work_zone_now() };
+                let set = WorkHours { periods: local, zone: self.zone_to_write(account) };
                 self.ask_work(account, Some(set), None);
             }
             return;
         };
-        let Some(theirs) = h.periods.first().copied() else { return };
-        let agree = |s: &mut Self, local: WorkPeriod, zone: Option<WorkZone>, h: WorkHours| {
-            s.prefs.mailbox_work.insert(account.to_string(), AgreedWork { local, zone, mailbox: h });
+        // Exchange's one set of hours (its first, should it give more).
+        let theirs: Vec<WorkPeriod> = h.periods.iter().take(if each_day { h.periods.len() } else { 1 }).copied().collect();
+        if theirs.is_empty() {
+            return;
+        }
+        let agree = |s: &mut Self, each: Vec<WorkPeriod>, zone: Option<WorkZone>, h: WorkHours| {
+            let local = s.work_summary();
+            s.prefs.mailbox_work.insert(account.to_string(), AgreedWork { local, each_day: each, zone, mailbox: h });
         };
         // MailCraft's, as the server keeps it: agreed, however it reads, as the work time it was
         // given; one changed since (taken from another mailbox, say) is given it in turn.
         if written {
-            let given = wrote.map_or((local, zone.clone()), |w| (w.local, w.zone));
-            agree(self, given.0, given.1.clone(), h);
+            let given = wrote.map_or_else(|| (local.clone(), zone.clone()), |w| (w.each_day, w.zone));
+            agree(self, given.0.clone(), given.1.clone(), h);
             if given != (local, zone) {
                 self.read_mailbox_work(account, true);
             }
             return;
         }
-        // The mailbox's in the work time's zone; `None` past midnight there.
-        let here = self.moved(theirs, &h.zone, None);
-        if here == Some(local) {
+        // The server's in the work time's zone; `None` when any goes past midnight there.
+        let here: Option<Vec<WorkPeriod>> = theirs.iter().map(|p| self.moved(*p, &h.zone, None)).collect();
+        if here.as_ref() == Some(&local) {
             agree(self, local, zone, h);
             return;
         }
         let was = self.prefs.mailbox_work.get(account);
-        let mailbox_changed = was.is_none_or(|w| w.mailbox != h);
+        // A calendar server's zone is known by its name, its changes of clocks worked out for the
+        // year it was read in: the same across New Year. Exchange's are its own text, compared as
+        // they are.
+        let mailbox_changed = was.is_none_or(|w| if each_day { !w.mailbox.same(&h) } else { w.mailbox != h });
         let local_changed = match was {
             // Met for the first time: MailCraft's goes once it was set here.
             None => set_here,
-            Some(w) => w.local != local || w.zone != zone,
+            // One agreed before days had their own hours: as one set for all.
+            Some(w) => (if w.each_day.is_empty() { std::slice::from_ref(&w.local) } else { &w.each_day[..] }) != local || w.zone != zone,
         };
         if !local_changed || refused {
             if !mailbox_changed && !refused {
                 // Each as it was, though they now differ (a change of clocks in one zone alone).
                 return;
             }
-            // Met for the first time when another mailbox's was: each keeps its own.
+            // Met for the first time when another server's was: each keeps its own.
             let others = self.prefs.mailbox_work.keys().any(|a| a != account && self.keeps_work_time(a));
             if was.is_none() && others && !refused {
                 agree(self, local, zone, h);
                 return;
             }
-            // Changed in Outlook alone (or since a write was asked): taken, in its own zone when
-            // it can't be moved here.
+            // Changed there alone (or since a write was asked): taken, in its own zone when it
+            // can't be moved here.
             let (taken, zone) = match here {
                 Some(p) => (p, zone),
                 None => (theirs, Some(h.zone.clone())),
             };
-            // One set of hours for every day, as the mailbox's are.
-            self.prefs.work_time = taken;
-            self.prefs.day_hours.clear();
+            self.take_work(&taken, !each_day);
             self.prefs.work_zone = zone.clone();
+            // As this server keeps it now (a mailbox's one set of hours: the days' own, moved).
+            let kept = self.work_as_kept(account);
             if refused {
-                // A change made here gave way to one made in Outlook: the other mailboxes, which
-                // may have been given it, are read again and given the one taken.
-                agree(self, taken, zone, h);
+                // A change made here gave way to one made there: the other servers, which may
+                // have been given it, are read again and given the one taken.
+                agree(self, kept, zone, h);
                 let others: Vec<String> = self.accounts.iter().map(|a| a.config.id.clone()).filter(|a| a != account).collect();
                 for other in others {
                     self.read_mailbox_work(&other, true);
                 }
             } else {
-                // The other mailboxes keep theirs: as agreed with the work time taken.
-                for (_, w) in self.prefs.mailbox_work.iter_mut().filter(|(a, _)| a.as_str() != account) {
-                    (w.local, w.zone) = (taken, zone.clone());
+                // The other servers keep theirs: as agreed with the work time taken, each as it
+                // keeps it.
+                let others: Vec<String> = self.prefs.mailbox_work.keys().filter(|a| a.as_str() != account).cloned().collect();
+                for other in others {
+                    let (summary, kept) = (self.work_summary(), self.work_as_kept(&other));
+                    if let Some(w) = self.prefs.mailbox_work.get_mut(&other) {
+                        (w.local, w.each_day, w.zone) = (summary, kept, zone.clone());
+                    }
                 }
-                agree(self, taken, zone, h);
+                agree(self, kept, zone, h);
             }
-            self.notice("Work time taken from your mailbox", false);
+            let from = if each_day { "Work time taken from your calendar server" } else { "Work time taken from your mailbox" };
+            self.notice(from, false);
             return;
         }
-        // Changed here: MailCraft's, in the mailbox's zone, or in its own when it can't be moved;
-        // written over the mailbox's as read.
-        let set = match self.moved(local, &self.work_zone_now(), Some(&h.zone)) {
-            Some(p) => WorkHours { periods: vec![p], zone: h.zone.clone() },
-            None => WorkHours { periods: vec![local], zone: self.work_zone_now() },
+        // Changed here: MailCraft's, in the server's zone, or in its own when it can't be moved;
+        // written over the server's as read.
+        let moved: Option<Vec<WorkPeriod>> = local.iter().map(|p| self.moved(*p, &self.work_zone_now(), Some(&h.zone))).collect();
+        let set = match moved {
+            Some(periods) => WorkHours { periods, zone: h.zone.clone() },
+            None => WorkHours { periods: local, zone: self.zone_to_write(account) },
         };
         self.ask_work(account, Some(set), Some(h));
+    }
+
+    /// The days and hours a server gave, as the work time: one set of hours for all (a mailbox's),
+    /// or days with hours of their own when they differ, the work time's those most days have.
+    /// A mailbox's one set taken while the days here have their own keeps them, within its
+    /// hours: the earliest start and the latest end moved to its, the rest as they were where
+    /// they fit, so a calendar server is still given each day's.
+    fn take_work(&mut self, periods: &[WorkPeriod], mailbox: bool) {
+        let (own, span) = (self.work_periods(), self.work_summary());
+        let days = periods.iter().fold(0, |d, p| d | p.days) & 0x7f;
+        // The hours most days have (on a tie, those of the day nearest Monday).
+        let Some(most) = periods.iter().max_by_key(|p| (p.days.count_ones(), std::cmp::Reverse(p.days.trailing_zeros()))).copied() else { return };
+        self.prefs.work_time = WorkPeriod { days, start: most.start, end: most.end };
+        self.prefs.day_hours.clear();
+        if periods.len() > 1 {
+            let own = |d: u8| periods.iter().find(|p| p.days & (1 << d) != 0).copied().unwrap_or(most);
+            self.prefs.day_hours = (0..7).map(|d| (d, DayHours { start: own(d).start, end: own(d).end })).collect();
+        } else if let [new] = periods
+            && mailbox
+            && own.len() > 1
+            // Hours that end before they start (a server's own) have no within to keep to.
+            && new.start < new.end
+        {
+            let hours = |d: u32| own.iter().find(|p| p.works_on(d)).map_or((new.start, new.end), |p| (p.start, p.end));
+            let within = |m: u16, was: u16, to: u16| if m == was { to } else { m.clamp(new.start, new.end) };
+            self.prefs.day_hours = (0..7u8)
+                .map(|d| {
+                    let (start, end) = hours(u32::from(d));
+                    let (start, end) = (within(start, span.start, new.start), within(end, span.end, new.end));
+                    // A day's that would end before it starts: the hours taken.
+                    (d, if start < end { DayHours { start, end } } else { DayHours { start: new.start, end: new.end } })
+                })
+                .collect();
+        }
     }
 
     /// The work hours put back in this computer's time zone, as they read (Outlook's Time zone
     /// in its Calendar options): the mailboxes that keep one are written over.
     pub fn work_time_here(&mut self) {
         if self.prefs.work_zone.take().is_some() {
-            self.work_time_changed();
+            self.work_time_changed(true);
         }
     }
 }

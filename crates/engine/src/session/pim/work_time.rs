@@ -133,7 +133,7 @@ impl Session {
             }
         }
         let was = (self.prefs.work_time, self.prefs.day_hours.clone());
-        let summary = self.work_summary();
+        let (periods, summary) = (self.work_periods(), self.work_summary());
         match day {
             Some(d) => {
                 let d = u8::try_from(d).ok().filter(|d| *d < 7).ok_or_else(|| CmdError::Params("`day` is 0 (Monday) to 6 (Sunday)".into()))?;
@@ -164,9 +164,9 @@ impl Session {
         self.prefs.work_time = w;
         if (self.prefs.work_time, &self.prefs.day_hours) != (was.0, &was.1) {
             self.prefs.work_time_set = true;
-            if self.work_summary() != summary {
-                // The mailboxes that keep one, to be written over.
-                self.work_time_changed();
+            if self.work_periods() != periods {
+                // The servers that keep one, to be written over.
+                self.work_time_changed(self.work_summary() != summary);
             }
         }
         Ok(self.work_json())
@@ -178,7 +178,7 @@ impl Session {
         if on == self.hours_each_day() {
             return Ok(self.work_json());
         }
-        let summary = self.work_summary();
+        let (periods, summary) = (self.work_periods(), self.work_summary());
         let w = self.work_time();
         self.prefs.work_time_set = true;
         if on {
@@ -192,8 +192,8 @@ impl Session {
             }
             self.prefs.day_hours.clear();
         }
-        if self.work_summary() != summary {
-            self.work_time_changed();
+        if self.work_periods() != periods {
+            self.work_time_changed(self.work_summary() != summary);
         }
         Ok(self.work_json())
     }

@@ -23,7 +23,7 @@ impl Session {
 
     /// Whether `account`'s calendars are on a CalDAV server that schedules meetings (RFC 6638),
     /// found already.
-    fn caldav_schedules(&self, account: &str) -> bool {
+    pub(super) fn caldav_schedules(&self, account: &str) -> bool {
         self.pim.get(account).is_some_and(|p| p.auto_schedule && p.caldav_home.as_deref().is_some_and(|h| !h.is_empty()))
     }
 

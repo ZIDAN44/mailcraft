@@ -2487,8 +2487,9 @@ count	occurrences	פעמים
 	First day of week	היום הראשון בשבוע
 	Weeks start on it in the calendar and the lists	השבועות מתחילים בו בלוח השנה וברשימות
 	Work time taken from your mailbox	שעות העבודה נלקחו מתיבת הדואר שלך
+	Work time taken from your calendar server	שעות העבודה נלקחו משרת לוח השנה שלך
 	Time zone	אזור זמן
-	Your mailbox's: the hours run past midnight in this computer's	של תיבת הדואר שלך: באזור של המחשב הזה השעות עוברות את חצות
+	Your server's: the hours run past midnight in this computer's	של השרת שלך: באזור של המחשב הזה השעות עוברות את חצות
 	Use this computer's time zone	שימוש באזור הזמן של המחשב הזה
 	Different hours each day	שעות שונות בכל יום
-	A mailbox is given the earliest start and the latest end	תיבת דואר מקבלת את ההתחלה המוקדמת ביותר ואת הסיום המאוחר ביותר
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange מקבל את ההתחלה המוקדמת ביותר ואת הסיום המאוחר ביותר; שרת לוח שנה, את השעות של כל יום

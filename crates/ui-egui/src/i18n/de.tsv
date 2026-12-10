@@ -2492,8 +2492,9 @@ count	occurrences	Terminen
 	First day of week	Erster Wochentag
 	Weeks start on it in the calendar and the lists	Damit beginnen die Wochen im Kalender und in den Listen
 	Work time taken from your mailbox	Arbeitszeit aus Ihrem Postfach übernommen
+	Work time taken from your calendar server	Arbeitszeit von Ihrem Kalenderserver übernommen
 	Time zone	Zeitzone
-	Your mailbox's: the hours run past midnight in this computer's	Die des Postfachs: Hier gingen die Stunden über Mitternacht
+	Your server's: the hours run past midnight in this computer's	Die des Servers: Hier gingen die Stunden über Mitternacht
 	Use this computer's time zone	Zeitzone dieses Computers verwenden
 	Different hours each day	Andere Zeiten je Tag
-	A mailbox is given the earliest start and the latest end	Ein Postfach erhält den frühesten Beginn und das späteste Ende
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange erhält den frühesten Beginn und das späteste Ende, ein Kalenderserver die Stunden jedes Tages

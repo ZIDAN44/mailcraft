@@ -49,7 +49,9 @@ pub(super) fn calendar(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
             });
         }
         let label = tl!("Different hours each day");
-        setting_by(s, "calendar.workTime", ui, t, false, label, Some(tl!("A mailbox is given the earliest start and the latest end")), |ui| {
+        // Exchange keeps one set of hours for all its days; a CalDAV server, each day's.
+        let about = tl!("Exchange gets the earliest start and the latest end; a calendar server, each day's hours");
+        setting_by(s, "calendar.workTime", ui, t, false, label, Some(about), |ui| {
             let mut on = each;
             if widgets::switch(ui, t, &mut on, label).changed() {
                 acts.push(Action::Run("calendar.workTime", json!({"eachDay": on})));
@@ -70,10 +72,10 @@ pub(super) fn calendar(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
                 });
             }
         }
-        // Gap 9: hours taken from a mailbox far off keep its time zone (they'd run past midnight
+        // Gap 9: hours taken from a server far off keep its time zone (they'd run past midnight
         // in this computer's); a click puts them in this one, as they read.
         if let Some(zone) = &s.prefs.work_zone {
-            let about = tl!("Your mailbox's: the hours run past midnight in this computer's");
+            let about = tl!("Your server's: the hours run past midnight in this computer's");
             setting_by(s, "calendar.workTimeHere", ui, t, false, tl!("Time zone"), Some(about), |ui| {
                 ui.horizontal(|ui| {
                     // The offset, then the button, in reading order (the row may be laid out

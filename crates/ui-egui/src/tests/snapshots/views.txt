@@ -872,7 +872,7 @@ Options
 General
 Different hours each day
 Off
-A mailbox is given the earliest start and the latest end
+Exchange gets the earliest start and the latest end; a calendar server, each day's hours
 Mail
 Calendar
 First day of week

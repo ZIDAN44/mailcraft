@@ -2491,8 +2491,9 @@ count	occurrences	apariții
 	First day of week	Prima zi a săptămânii
 	Weeks start on it in the calendar and the lists	Săptămânile încep cu această zi în calendar și în liste
 	Work time taken from your mailbox	Programul de lucru a fost preluat din căsuța dvs. poștală
+	Work time taken from your calendar server	Programul de lucru a fost preluat de pe serverul dvs. de calendar
 	Time zone	Fus orar
-	Your mailbox's: the hours run past midnight in this computer's	Cel al cutiei poștale: în cel al acestui computer orele trec de miezul nopții
+	Your server's: the hours run past midnight in this computer's	Cel al serverului: în cel al acestui computer orele trec de miezul nopții
 	Use this computer's time zone	Folosește fusul orar al acestui computer
 	Different hours each day	Ore diferite în fiecare zi
-	A mailbox is given the earliest start and the latest end	Cutia poștală primește cel mai devreme început și cel mai târziu sfârșit
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange primește cel mai devreme început și cel mai târziu sfârșit; un server de calendar, orele fiecărei zile

@@ -338,14 +338,16 @@ fn each_day_may_have_hours_of_its_own() {
     s.run("calendar.workTime", &json!({"eachDay": false})).unwrap();
     assert!(!s.hours_each_day());
     assert_eq!((s.work_time().start, s.work_time().end), (8 * 60, 17 * 60), "Wednesday and Thursday's, most days'");
-    // Changed in Outlook: taken, the same hours every day again.
+    // Changed in Outlook: taken, each day's own hours within its (the earliest start and the
+    // latest end moved to the mailbox's).
     s.run("calendar.workTime", &json!({"eachDay": true})).unwrap();
     s.run("calendar.workTime", &json!({"day": 4, "end": "13:00"})).unwrap();
     work_jobs(&mut s);
     said(&mut s, &id, Some(mailbox(0b001_1111, 8 * 60, 17 * 60, 0)));
     said(&mut s, &id, Some(mailbox(0b001_1111, 9 * 60, 18 * 60, 0)));
-    assert!(!s.hours_each_day(), "the mailbox's one set of hours");
-    assert_eq!((s.work_time().start, s.work_time().end), (9 * 60, 18 * 60));
+    assert!(s.hours_each_day(), "the days' own kept");
+    assert_eq!([s.day_hours(0), s.day_hours(4)], [(9 * 60, 18 * 60), (9 * 60, 13 * 60)]);
+    assert_eq!(s.work_summary(), WorkPeriod { days: 0b001_1111, start: 9 * 60, end: 18 * 60 }, "the mailbox's");
 }
 
 /// Review of gap 9: the work time is MailCraft's to give only once it was set here. Taken from
@@ -551,4 +553,201 @@ fn a_change_refused_by_one_mailbox_goes_to_the_others_as_taken() {
         said(&mut s, &b, Some(outlook.clone()));
         assert_eq!((work_jobs(&mut s), s.work_time().start), (vec![], 7 * 60), "{refused_first}: agreed");
     }
+}
+
+/// An IMAP account whose calendars are on a CalDAV server that schedules (as Nextcloud's or
+/// Stalwart's), found by a sync; this computer at UTC, its jobs so far taken.
+fn caldav(name: &str) -> (Session, String) {
+    let mut s = Session::open(Some(temp(name)), mailcraft_model::dates::Clock::new(NOW, 0));
+    let id = s.run("account.add", &json!({"email": "zoe@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    let sync = mailcraft_model::pim::DavSync {
+        caldav_home: Some("https://dav.studio.example/cal/".into()),
+        auto_schedule: Some(true),
+        ..Default::default()
+    };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+    (s, id)
+}
+
+fn week(periods: &[(u8, u16, u16)], zone: WorkZone) -> WorkHours {
+    WorkHours { periods: periods.iter().map(|(days, start, end)| WorkPeriod { days: *days, start: start * 60, end: end * 60 }).collect(), zone }
+}
+
+/// A CalDAV server's work time (RFC 7953, on its inbox) is kept in step as a mailbox's is, but
+/// with each day's own hours: written as they are, and taken as they are. Before, only Exchange
+/// accounts' servers were asked.
+#[test]
+fn a_calendar_servers_work_time_keeps_each_days_hours() {
+    let (mut s, id) = caldav("caldav-work");
+    assert_eq!(work_jobs(&mut s), [(id.clone(), None)], "read with its calendar");
+    // None kept there, and none set here: the default isn't given it.
+    said(&mut s, &id, None);
+    assert_eq!(work_jobs(&mut s), []);
+    // A shorter Friday set here: written with each day's own hours, in this computer's zone by
+    // its name (a mailbox would have been left as it was: within its hours).
+    let utc = WorkZone { name: Some(s.clock.local_zone().id()), ..WorkZone::default() };
+    s.run("calendar.workTime", &json!({"eachDay": true})).unwrap();
+    s.run("calendar.workTime", &json!({"day": 4, "end": "13:00"})).unwrap();
+    work_jobs(&mut s);
+    said(&mut s, &id, None);
+    let jobs = work_jobs(&mut s);
+    let mine = week(&[(0b000_1111, 8, 17), (0b001_0000, 8, 13)], utc.clone());
+    assert_eq!(jobs.len(), 1);
+    let set = jobs[0].1.clone().unwrap();
+    assert_eq!((set.periods.clone(), set.zone.name.clone()), (mine.periods.clone(), utc.name.clone()));
+    answer(&mut s, &id, Some(set.clone()), true);
+    said(&mut s, &id, Some(set));
+    assert_eq!(work_jobs(&mut s), [], "agreed");
+    // Changed there alone (Nextcloud's Availability settings, in Dhaka's zone, six hours east):
+    // taken, each day's own, moved here.
+    let dhaka = WorkZone { name: Some("Asia/Dhaka".into()), ..WorkZone::default() };
+    said(&mut s, &id, Some(week(&[(0b000_0111, 9, 17), (0b000_1000, 10, 14)], dhaka.clone())));
+    assert!(s.notices.iter().any(|n| n.text.contains("Work time taken from your calendar server")), "said");
+    assert!(s.hours_each_day());
+    assert_eq!(s.work_time().days, 0b000_1111, "Friday not worked there");
+    assert_eq!([s.day_hours(0), s.day_hours(2), s.day_hours(3)], [(3 * 60, 11 * 60), (3 * 60, 11 * 60), (4 * 60, 8 * 60)]);
+    assert_eq!(work_jobs(&mut s), [], "nothing written");
+    // The same again: agreed. One set of hours for every day there: taken as that.
+    said(&mut s, &id, Some(week(&[(0b000_0111, 9, 17), (0b000_1000, 10, 14)], dhaka.clone())));
+    assert_eq!(work_jobs(&mut s), []);
+    said(&mut s, &id, Some(week(&[(0b001_1111, 9, 17)], dhaka.clone())));
+    assert!(!s.hours_each_day());
+    assert_eq!(s.work_time(), WorkPeriod { days: 0b001_1111, start: 3 * 60, end: 11 * 60 });
+    // Changed here: written in the server's zone, over what was read.
+    s.run("calendar.workTime", &json!({"end": "12:00"})).unwrap();
+    work_jobs(&mut s);
+    said(&mut s, &id, Some(week(&[(0b001_1111, 9, 17)], dhaka.clone())));
+    assert_eq!(work_jobs(&mut s), [(id.clone(), Some(week(&[(0b001_1111, 9, 18)], dhaka)))]);
+}
+
+/// Review: on first meeting, a calendar server's hours are taken only when nothing was set here
+/// and no other server's were met first; a second server's are left as they are, as a second
+/// mailbox's. Hours set here go to every one, each as it keeps them.
+#[test]
+fn a_calendar_server_met_second_keeps_its_own_hours() {
+    let (mut s, ex) = exchange("caldav-work-second");
+    said(&mut s, &ex, Some(mailbox(0b001_1111, 8 * 60, 16 * 60, 0)));
+    assert_eq!(s.work_time().end, 16 * 60, "the first met: taken");
+    let id = s.run("account.add", &json!({"email": "zoe@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let sync = mailcraft_model::pim::DavSync {
+        caldav_home: Some("https://dav.studio.example/cal/".into()),
+        auto_schedule: Some(true),
+        ..Default::default()
+    };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+    s.take_jobs();
+    let dhaka = WorkZone { name: Some("Asia/Dhaka".into()), ..WorkZone::default() };
+    let theirs = week(&[(0b000_0111, 9, 17), (0b000_1000, 10, 14)], dhaka);
+    said(&mut s, &id, Some(theirs.clone()));
+    assert_eq!((work_jobs(&mut s), s.work_time().end, s.hours_each_day()), (vec![], 16 * 60, false), "each keeps its own");
+    said(&mut s, &id, Some(theirs.clone()));
+    assert_eq!(work_jobs(&mut s), [], "agreed as they are");
+    // Set here, a shorter Friday: the calendar server is given each day's, in its zone; the
+    // mailbox's one set of hours (08:00 to 16:00) is as it was, so it's left.
+    s.run("calendar.workTime", &json!({"eachDay": true})).unwrap();
+    s.run("calendar.workTime", &json!({"day": 4, "end": "13:00"})).unwrap();
+    work_jobs(&mut s);
+    said(&mut s, &ex, Some(mailbox(0b001_1111, 8 * 60, 16 * 60, 0)));
+    said(&mut s, &id, Some(theirs.clone()));
+    let jobs = work_jobs(&mut s);
+    assert_eq!(jobs, [(id, Some(week(&[(0b000_1111, 14, 22), (0b001_0000, 14, 19)], theirs.zone)))]);
+}
+
+/// Review: hours taken from a mailbox (one set for all its days) while the days here have their
+/// own keep them within its hours, so the calendar server is still given each day's; before,
+/// they became one set, and the next change here gave the server the same hours every day.
+#[test]
+fn hours_taken_from_a_mailbox_keep_each_days_own() {
+    let (mut s, ex) = exchange("work-taken-keeps-days");
+    let id = s.run("account.add", &json!({"email": "zoe@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let sync = mailcraft_model::pim::DavSync {
+        caldav_home: Some("https://dav.studio.example/cal/".into()),
+        auto_schedule: Some(true),
+        ..Default::default()
+    };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+    s.run("calendar.workTime", &json!({"eachDay": true})).unwrap();
+    s.run("calendar.workTime", &json!({"day": 4, "end": "13:00"})).unwrap();
+    work_jobs(&mut s);
+    // Both agreed with 08:00 to 17:00, Friday to 13:00 (the mailbox: the earliest start to the
+    // latest end).
+    let utc = WorkZone { name: Some(s.clock.local_zone().id()), ..WorkZone::default() };
+    let ours = week(&[(0b000_1111, 8, 17), (0b001_0000, 8, 13)], utc.clone());
+    asked(&mut s, &ex);
+    answer(&mut s, &ex, Some(mailbox(0b001_1111, 8 * 60, 17 * 60, 0)), true);
+    asked(&mut s, &id);
+    answer(&mut s, &id, Some(ours.clone()), true);
+    // Changed in Outlook to 07:00 to 16:00: the days keep their own within it.
+    said(&mut s, &ex, Some(mailbox(0b001_1111, 7 * 60, 16 * 60, 0)));
+    assert_eq!(s.work_periods(), week(&[(0b000_1111, 7, 16), (0b001_0000, 7, 13)], utc.clone()).periods);
+    assert_eq!(work_jobs(&mut s), [], "the calendar server isn't given it: taken from one mailbox");
+    said(&mut s, &id, Some(ours.clone()));
+    assert_eq!(work_jobs(&mut s), [], "the calendar server as agreed");
+    // Changed here, a Friday to 12:00: the calendar server is given each day's.
+    s.run("calendar.workTime", &json!({"day": 4, "end": "12:00"})).unwrap();
+    work_jobs(&mut s);
+    said(&mut s, &id, Some(ours));
+    let jobs = work_jobs(&mut s);
+    assert_eq!(jobs, [(id, Some(week(&[(0b000_1111, 7, 16), (0b001_0000, 7, 12)], utc)))]);
+    // A span that leaves a day's hours out of it gives that day the span.
+    said(&mut s, &ex, Some(mailbox(0b001_1111, 7 * 60, 16 * 60, 0)));
+    said(&mut s, &ex, Some(mailbox(0b001_1111, 13 * 60, 18 * 60, 0)));
+    assert_eq!([s.day_hours(0), s.day_hours(4)], [(13 * 60, 18 * 60), (13 * 60, 18 * 60)]);
+}
+
+/// Review: a calendar server met for the first time once the work time was set here is given
+/// MailCraft's, over its own (as a mailbox is); what it had is what's written over.
+#[test]
+fn a_calendar_server_met_after_the_work_time_was_set_gets_mailcrafts() {
+    let (mut s, id) = caldav("caldav-work-set-first");
+    work_jobs(&mut s);
+    s.run("calendar.workTime", &json!({"end": "16:00"})).unwrap();
+    work_jobs(&mut s);
+    let dhaka = WorkZone { name: Some("Asia/Dhaka".into()), ..WorkZone::default() };
+    let theirs = week(&[(0b001_1111, 9, 17)], dhaka.clone());
+    said(&mut s, &id, Some(theirs.clone()));
+    assert_eq!(s.work_time().end, 16 * 60, "not taken");
+    let jobs: Vec<Job> = s.take_jobs().into_iter().filter(|j| matches!(j, Job::WorkTime { .. })).collect();
+    let [Job::WorkTime { set, seen, .. }] = &jobs[..] else { panic!("one write: {jobs:?}") };
+    assert_eq!((set.clone(), seen.clone()), (Some(week(&[(0b001_1111, 14, 22)], dhaka)), Some(theirs)));
+}
+
+/// Review: a mailbox's hours that end before they start (a server's own, never MailCraft's),
+/// taken while the days here have their own, don't crash keeping them within those hours.
+#[test]
+fn hours_that_end_before_they_start_are_taken_without_a_crash() {
+    let (mut s, ex) = exchange("work-taken-backwards");
+    s.run("calendar.workTime", &json!({"eachDay": true})).unwrap();
+    s.run("calendar.workTime", &json!({"day": 4, "end": "13:00"})).unwrap();
+    work_jobs(&mut s);
+    asked(&mut s, &ex);
+    answer(&mut s, &ex, Some(mailbox(0b001_1111, 8 * 60, 17 * 60, 0)), true);
+    said(&mut s, &ex, Some(mailbox(0b001_1111, 17 * 60, 8 * 60, 0)));
+    assert_eq!(s.work_time().days, 0b001_1111);
+}
+
+/// Review: a calendar server's work time read on 31 December and again on 1 January is the same,
+/// though its zone's changes of clocks are worked out for each year (Mexico City's summer time
+/// ended with 2022). Before, it read as changed there, and was taken again ("Work time taken").
+#[test]
+fn a_calendar_servers_work_time_is_the_same_across_new_year() {
+    let (mut s, id) = caldav("caldav-work-new-year");
+    work_jobs(&mut s);
+    let text = "BEGIN:VCALENDAR\r\nBEGIN:VAVAILABILITY\r\nBEGIN:AVAILABLE\r\nDTSTART;TZID=America/Mexico_City:20240101T090000\r\n\
+DTEND;TZID=America/Mexico_City:20240101T170000\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR\r\nEND:AVAILABLE\r\nEND:VAVAILABILITY\r\nEND:VCALENDAR\r\n";
+    // 31 December 2022 and 1 January 2023, at noon UTC.
+    let read = |t: i64| mailcraft_model::pim::ical::read_availability(text, t).unwrap().unwrap();
+    let (december, january) = (read(1_672_488_000), read(1_672_574_400));
+    assert_ne!(december.zone, january.zone, "each year's clocks");
+    // Agreed in December, each as it was though they differ (09:00 to 17:00 in Mexico City; 08:00
+    // to 17:00 here, at UTC).
+    let local = s.work_periods();
+    let agreed = crate::session::AgreedWork { local: s.work_summary(), each_day: local, zone: None, mailbox: december };
+    s.prefs.mailbox_work.insert(id.clone(), agreed);
+    s.clock.now = 1_672_574_400;
+    said(&mut s, &id, Some(january));
+    assert_eq!((s.work_time().start, s.work_time().end), (8 * 60, 17 * 60), "not taken");
+    assert!(!s.notices.iter().any(|n| n.text.contains("Work time taken")));
+    assert_eq!(work_jobs(&mut s), []);
 }

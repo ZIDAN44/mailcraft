@@ -2487,8 +2487,9 @@ count	occurrences	keer
 	First day of week	Eerste dag van de week
 	Weeks start on it in the calendar and the lists	Weken beginnen op deze dag in de agenda en de lijsten
 	Work time taken from your mailbox	Werktijd overgenomen uit je postvak
+	Work time taken from your calendar server	Werktijd overgenomen van je agendaserver
 	Time zone	Tijdzone
-	Your mailbox's: the hours run past midnight in this computer's	Die van je postvak: in die van deze computer lopen de uren over middernacht
+	Your server's: the hours run past midnight in this computer's	Die van je server: in die van deze computer lopen de uren over middernacht
 	Use this computer's time zone	Tijdzone van deze computer gebruiken
 	Different hours each day	Andere uren per dag
-	A mailbox is given the earliest start and the latest end	Een postvak krijgt het vroegste begin en het laatste einde
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange krijgt het vroegste begin en het laatste einde, een agendaserver de uren van elke dag

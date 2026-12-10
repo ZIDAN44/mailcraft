@@ -139,13 +139,18 @@ pub struct DayHours {
     pub end: u16,
 }
 
-/// A work time a mailbox and MailCraft agreed on: each side as it was then, so a change on
-/// either is told as its own, whatever their time zones.
+/// A work time a mailbox (or a calendar server) and MailCraft agreed on: each side as it was
+/// then, so a change on either is told as its own, whatever their time zones.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AgreedWork {
-    /// MailCraft's days and hours, in `zone` (`None`: this computer's).
+    /// MailCraft's days and hours, in `zone` (`None`: this computer's): one set for all, the
+    /// earliest start to the latest end.
     pub local: mailcraft_model::pim::work_hours::WorkPeriod,
+    /// MailCraft's as the server keeps them: each day's own hours (a CalDAV server's), or one set
+    /// for all (`local`, Exchange's). Empty in an agreement from before days had their own.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub each_day: Vec<mailcraft_model::pim::work_hours::WorkPeriod>,
     pub zone: Option<mailcraft_model::pim::work_hours::WorkZone>,
     /// The mailbox's, as it gave it.
     pub mailbox: mailcraft_model::pim::work_hours::WorkHours,

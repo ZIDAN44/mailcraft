@@ -2506,8 +2506,9 @@ count	occurrences	opakovaní
 	First day of week	Prvý deň týždňa
 	Weeks start on it in the calendar and the lists	Týždne sa ním začínajú v kalendári a v zoznamoch
 	Work time taken from your mailbox	Pracovný čas prevzatý z vašej poštovej schránky
+	Work time taken from your calendar server	Pracovný čas prevzatý z vášho servera kalendára
 	Time zone	Časové pásmo
-	Your mailbox's: the hours run past midnight in this computer's	Pásmo vašej schránky: v pásme tohto počítača by hodiny prešli cez polnoc
+	Your server's: the hours run past midnight in this computer's	Pásmo vášho servera: v pásme tohto počítača by hodiny prešli cez polnoc
 	Use this computer's time zone	Použiť časové pásmo tohto počítača
 	Different hours each day	Iné hodiny každý deň
-	A mailbox is given the earliest start and the latest end	Schránka dostane najskorší začiatok a najneskorší koniec
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange dostane najskorší začiatok a najneskorší koniec, server kalendára hodiny každého dňa

@@ -53,6 +53,9 @@ mod guests;
 /// Subtasks, and a task's link to its message (issue #325).
 #[path = "real_calendar/subtasks.rs"]
 mod subtasks;
+/// The work time a CalDAV server keeps (RFC 7953), each day's own hours.
+#[path = "real_calendar/work_time.rs"]
+mod work_time;
 
 use mailcraft_engine::model::{Event, Job};
 use serde_json::json;
