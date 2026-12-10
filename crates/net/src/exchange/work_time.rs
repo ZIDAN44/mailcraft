@@ -188,14 +188,40 @@ pub fn from_graph(v: &Value) -> Option<WorkHours> {
     let days = days_named(v.get("daysOfWeek")?.as_array()?.iter().filter_map(Value::as_str));
     let at = |k: &str| v.get(k).and_then(Value::as_str).and_then(minutes);
     let period = sound(WorkPeriod { days, start: at("startTime")?, end: at("endTime")? })?;
-    let z = v.get("timeZone");
-    let name = z.and_then(|z| z.get("name")).and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty() && n.len() < 128);
-    // A zone of the user's own making has its offset, minutes west of UTC as Windows counts (480
-    // for Pacific time, as Graph's own example gives it); its changes of clocks aren't read, so
-    // it's its standard time all year.
-    let west = z.and_then(|z| z.get("bias")).and_then(Value::as_i64).and_then(|b| i32::try_from(b.clamp(-1440, 1440)).ok());
-    let zone = WorkZone { bias: west.unwrap_or(0), name: name.map(str::to_string), ..WorkZone::default() };
-    Some(WorkHours { periods: vec![period], zone })
+    Some(WorkHours { periods: vec![period], zone: v.get("timeZone").map_or_else(WorkZone::default, graph_zone) })
+}
+
+/// A `workingHours`' zone as Graph gives one: by its name (Windows'), or one of the user's own
+/// making (`customTimeZone`, which Outlook on the web names "Customized Time Zone"): its offset,
+/// minutes west of UTC as Windows counts (480 for Pacific time, as Graph's own example of
+/// `getSchedule` gives it), and its two changes of clocks each year.
+pub(crate) fn graph_zone(z: &Value) -> WorkZone {
+    let name = z.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty() && n.len() < 128);
+    let int = |v: &Value, k: &str| v.get(k).and_then(Value::as_i64);
+    let west = int(z, "bias").map_or(0, |b| i32::try_from(b.clamp(-1440, 1440)).unwrap_or(0));
+    // A change on a weekday of a month every year (year 0); one of a year alone isn't kept.
+    let change = |k: &str, bias: &str| -> Option<ClockChange> {
+        let c = z.get(k)?;
+        let month = u32::try_from(int(c, "month")?).ok().filter(|m| (1..=12).contains(m))?;
+        let order = u32::try_from(int(c, "dayOccurrence")?).ok().filter(|o| (1..=5).contains(o))?;
+        if int(c, "year").unwrap_or(0) != 0 {
+            return None;
+        }
+        let weekday = c.get("dayOfWeek").and_then(Value::as_str).and_then(|d| DAYS.iter().position(|x| x.eq_ignore_ascii_case(d.trim())))?;
+        Some(ClockChange {
+            bias: if bias.is_empty() { 0 } else { int(c, bias).map_or(0, |b| i32::try_from(b.clamp(-1440, 1440)).unwrap_or(0)) },
+            month,
+            order,
+            weekday: u32::try_from(weekday).unwrap_or(0),
+            minute: u32::from(c.get("time").and_then(Value::as_str).and_then(minutes)?),
+        })
+    };
+    // Both or neither: one change alone says nothing of when the other comes.
+    let (standard, daylight) = match (change("standardOffset", ""), change("daylightOffset", "daylightBias")) {
+        (Some(s), Some(d)) => (Some(s), Some(d)),
+        _ => (None, None),
+    };
+    WorkZone { bias: west, standard, daylight, name: name.map(str::to_string) }
 }
 
 /// Graph's `workingHours` for `p`, in `zone` (the mailbox's own, as it gave it).
@@ -279,4 +305,4 @@ impl crate::graph::Client {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

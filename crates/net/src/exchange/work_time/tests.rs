@@ -111,6 +111,35 @@ fn graphs_working_hours_are_read_and_written() {
     assert_eq!(from_graph(&out), Some(h));
 }
 
+/// Pacific time as Outlook on the web keeps a zone of the user's own (Graph's example of
+/// `getSchedule`, with its changes of clocks as Windows writes Pacific time's).
+pub(crate) fn custom_pacific() -> serde_json::Value {
+    json!({"@odata.type": "#microsoft.graph.customTimeZone", "bias": 480, "name": "Customized Time Zone",
+        "standardOffset": {"time": "02:00:00.0000000", "dayOccurrence": 1, "dayOfWeek": "sunday", "month": 11, "year": 0},
+        "daylightOffset": {"time": "02:00:00.0000000", "dayOccurrence": 2, "dayOfWeek": "sunday", "month": 3, "year": 0, "daylightBias": -60}})
+}
+
+/// Gap 9: a zone of the user's own making is read with its summer time.
+#[test]
+fn a_custom_zone_keeps_its_summer_time() {
+    let h = from_graph(&json!({"daysOfWeek": ["monday"], "startTime": "08:00:00", "endTime": "16:00:00", "timeZone": custom_pacific()})).unwrap();
+    // 1 July 2026: summer (UTC-7); 1 January: winter (UTC-8). Summer starts on 8 March 2026, the
+    // second Sunday, at 02:00.
+    assert_eq!(h.zone.offset_at(1_782_864_000), -7 * 3600);
+    assert_eq!(h.zone.offset_at(1_767_225_600), -8 * 3600);
+    let march_8 = 1_772_928_000;
+    assert_eq!((h.zone.offset_at(march_8 + 9 * 3600), h.zone.offset_at(march_8 + 11 * 3600)), (-8 * 3600, -7 * 3600));
+    // One change without the other, or one of a single year: its standard time all year.
+    let mut lone = custom_pacific();
+    lone.as_object_mut().unwrap().remove("standardOffset");
+    let mut once = custom_pacific();
+    once["daylightOffset"]["year"] = json!(2026);
+    for z in [lone, once] {
+        let h = from_graph(&json!({"daysOfWeek": ["monday"], "startTime": "08:00:00", "endTime": "16:00:00", "timeZone": z})).unwrap();
+        assert_eq!((h.zone.standard, h.zone.offset_at(1_782_864_000)), (None, -8 * 3600));
+    }
+}
+
 /// A day's end at midnight is written as its last second, which both read back as the day's
 /// end: Graph refuses `24:00:00` (and so did every hour's write of one).
 #[test]

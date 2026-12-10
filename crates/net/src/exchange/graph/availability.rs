@@ -54,7 +54,7 @@ pub fn answers_in(answer: &Value, people: &[String]) -> Vec<FreeBusyAnswer> {
 }
 
 /// When one person works, in a `scheduleInformation`'s `workingHours` (issue #185): their days,
-/// hours (`08:00:00.0000000`) and zone, by its name.
+/// hours (`08:00:00.0000000`) and zone.
 fn work_in(v: &Value) -> Option<mailcraft_model::pim::work_hours::WorkHours> {
     use mailcraft_model::pim::work_hours::{WorkHours, WorkPeriod, WorkZone};
     let w = v.get("workingHours")?;
@@ -72,10 +72,10 @@ fn work_in(v: &Value) -> Option<mailcraft_model::pim::work_hours::WorkHours> {
         let (h, m) = (parts.next()?.parse::<u16>().ok()?, parts.next()?.parse::<u16>().ok()?);
         (h <= 24 && m < 60).then_some(h * 60 + m)
     };
-    let name = w.get("timeZone").and_then(|z| z.get("name")).and_then(Value::as_str).map(|n| n.chars().take(100).collect());
     Some(WorkHours {
         periods: vec![WorkPeriod { days, start: minutes("startTime")?, end: minutes("endTime")? }],
-        zone: WorkZone { name, ..Default::default() },
+        // By its name, or one of the user's own making with its changes of clocks.
+        zone: w.get("timeZone").map_or_else(WorkZone::default, crate::exchange::work_time::graph_zone),
     })
 }
 

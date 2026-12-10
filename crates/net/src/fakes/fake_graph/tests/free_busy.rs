@@ -94,3 +94,28 @@ fn a_schedules_work_hours_come_with_it() {
     assert_eq!((work.periods[0].days, work.periods[0].start, work.periods[0].end), (0b1_1111, 510, 1020));
     assert!(work.spans(from, from + 86_400).contains(&(at("2026-11-02T07:30:00Z"), at("2026-11-02T16:00:00Z"))), "an hour east in November");
 }
+
+/// Gap 9: a colleague's zone of their own making (Outlook on the web's "Customized Time Zone")
+/// is read by its offset and changes of clocks, not taken for UTC.
+#[test]
+fn a_schedules_custom_zone_is_read_with_its_summer_time() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.schedules.push(("ana@contoso.example".into(), item("busy", "2026-11-02T18:00:00", "2026-11-02T19:00:00", None)));
+    d.working_hours.push((
+        "ana@contoso.example".into(),
+        json!({"daysOfWeek": ["monday"], "startTime": "09:00:00.0000000", "endTime": "17:00:00.0000000",
+               "timeZone": crate::exchange::work_time::tests::custom_pacific()}),
+    ));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    // Mondays 2 November (winter, UTC-8) and 26 October (summer, UTC-7).
+    for (monday, start, end) in [("2026-11-02", "17:00", "01:00"), ("2026-10-26", "16:00", "00:00")] {
+        let from = at(&format!("{monday}T00:00:00Z"));
+        let answers = c.availability(&["ana@contoso.example".to_string()], from, from + 86_400).unwrap();
+        let work = answers[0].work.as_ref().expect("her work hours");
+        let next = at(&format!("{monday}T00:00:00Z")) + 86_400;
+        let span = (at(&format!("{monday}T{start}:00Z")), next + i64::from(end == "01:00") * 3600);
+        assert!(work.spans(from - 86_400, from + 2 * 86_400).contains(&span), "{monday}: {:?}", work.spans(from - 86_400, from + 2 * 86_400));
+    }
+}
