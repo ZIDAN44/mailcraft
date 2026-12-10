@@ -226,6 +226,13 @@ impl WorkHours {
     pub fn spans(&self, from: i64, to: i64) -> Vec<(i64, i64)> {
         work_spans(&self.periods, from, to, |t| self.zone.offset_at(t))
     }
+
+    /// The same days and hours in the same zone. A zone known by its name is the same zone,
+    /// whatever year its changes of clocks were worked out for: a CalDAV server's work time
+    /// read on 31 December and again on 1 January is the same.
+    pub fn same(&self, other: &WorkHours) -> bool {
+        self.periods == other.periods && (self.zone.name.is_some() && self.zone.name == other.zone.name || self.zone == other.zone)
+    }
 }
 
 #[cfg(test)]
