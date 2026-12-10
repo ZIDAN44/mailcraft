@@ -303,6 +303,8 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         valign: c.valign().or(row_valign).unwrap_or(VAlign::Middle),
                                         height: c.min_height().max(row_height),
                                         radius: c.radius(),
+                                        // A table's cell keeps no margins, as in a browser.
+                                        beside: [0, 0],
                                     };
                                     (cell, super::row_spans::rows_spanned(c.attr("rowspan")))
                                 })
@@ -421,13 +423,9 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             // Boxes side by side with CSS: a table of one row per line of boxes.
             Kid::El(n) if depth < MAX_DEPTH && n.columns().is_some() => {
                 flush(&mut pending, &mut out, ctx);
-                let lines = n.columns().unwrap_or_default();
-                // One line of boxes: the room beside each (its side margins, #445) is a column of
-                // its own, so a box keeps its width and the row's height. In a grid's lines a
-                // column of room would put the boxes under others' columns.
-                let one_line = lines.len() == 1;
                 let rows: Vec<Vec<Cell>> = colored(ctx, n, |ctx| {
-                    lines
+                    n.columns()
+                        .unwrap_or_default()
                         .into_iter()
                         .map(|row| {
                             row.into_iter()
@@ -435,8 +433,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                     ctx.cells += 1;
                                     // Buttons side by side: each its box, its words still a link.
                                     if c.button() && ctx.buttons < MAX_BUTTONS && ctx.cells <= MAX_CELLS {
-                                        let cell = Cell { width: c.width(), valign: c.valign().unwrap_or_default(), ..button_cell(c, ctx, depth) };
-                                        return (cell, [0, 0]);
+                                        return Cell { width: c.width(), valign: c.valign().unwrap_or_default(), ..button_cell(c, ctx, depth) };
                                     }
                                     // A box's own content (its children when it has them, else itself).
                                     let content = if c.kids.is_empty() {
@@ -444,7 +441,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                     } else {
                                         colored(ctx, c, |ctx| ctx.within(Around::default(), |ctx| blocks(&c.kids, ctx, depth + 1)))
                                     };
-                                    let cell = Cell {
+                                    Cell {
                                         blocks: if ctx.cells > MAX_CELLS { Vec::new() } else { content },
                                         width: c.width(),
                                         borders: c.lines(),
@@ -457,14 +454,11 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         valign: c.valign().unwrap_or_default(),
                                         height: c.min_height(),
                                         radius: c.radius(),
-                                    };
-                                    (cell, if one_line { c.side_margins() } else { [0, 0] })
+                                        // The room beside it, outside its line and colour (#445).
+                                        beside: c.side_margins(),
+                                    }
                                 })
-                                .filter(|(cell, _)| held(cell))
-                                .flat_map(|(cell, [right, left])| {
-                                    let room = |px: u16| (px > 0).then(|| room_beside(px));
-                                    room(left).into_iter().chain([cell]).chain(room(right))
-                                })
+                                .filter(held)
                                 .collect::<Vec<Cell>>()
                         })
                         .filter(|r| !r.is_empty())
@@ -769,9 +763,4 @@ pub fn background_pictures(b: &[Block]) -> Vec<String> {
     let mut out = Vec::new();
     walk(b, &mut out, 0);
     out
-}
-
-/// Room beside a box in a line of boxes (one of its side margins): an empty column that wide.
-fn room_beside(px: u16) -> Cell {
-    Cell { width: Some(Width::Px(u32::from(px))), span: 1, padding: Some([0; 4]), ..Default::default() }
 }

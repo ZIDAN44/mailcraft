@@ -105,6 +105,24 @@ fn a_box_keeps_its_room_beside_it() {
     assert_eq!(boxed(None, [0.0, 0.0]), (0.0, 400.0));
 }
 
+/// A cell's room beside it (a box's side margins in a line of boxes): its column that much wider,
+/// its colour inside it, and the next cell past it.
+#[test]
+fn a_cells_room_beside_it_is_outside_its_colour() {
+    let mut first = cell("Note");
+    first.background = Some([1, 2, 3]);
+    first.width = Some(Width::Pt(100.0));
+    first.beside = [20.0, 10.0];
+    let mut second = cell("Next");
+    second.background = Some([4, 5, 6]);
+    let t = Table { rows: vec![vec![first, second]], ..Default::default() };
+    let (ops, _) = laid(&[Block::Table(t)], 400.0);
+    let f = fills(&ops);
+    let (a, b) = (f.iter().find(|x| x.4 == [1, 2, 3]).unwrap(), f.iter().find(|x| x.4 == [4, 5, 6]).unwrap());
+    assert_eq!((a.0, a.2), (10.0, 100.0), "10 in, as wide as it says");
+    assert_eq!(b.0, 130.0, "past its 20 beside it");
+}
+
 #[test]
 fn cells_sit_side_by_side_with_their_backgrounds() {
     let mut left = cell("Left");

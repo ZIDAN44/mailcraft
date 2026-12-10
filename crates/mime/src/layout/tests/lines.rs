@@ -99,22 +99,23 @@ fn beside(b: &[Block]) -> Option<[u16; 2]> {
 }
 
 /// Side by side with CSS (`display: flex`) and centred with a background, a box keeps the room
-/// beside it too. In a line of boxes the room is an empty column beside it, so the box keeps the
-/// width it sets and the row's height, its line and colour inside the room.
+/// beside it too. In a line of boxes the room is its cell's, outside its line and colour: no column
+/// or box of its own, so the box keeps the width it sets and the row's height, a copy no column
+/// more, and a printed row no fewer boxes.
 #[test]
 fn boxes_side_by_side_or_centred_keep_their_side_margins() {
-    let widths = |html: &str| -> Vec<Option<Width>> {
+    let cells = |html: &str| -> Vec<(Option<Width>, [u16; 2])> {
         let b = html_layout(html);
         let Some(Block::Table(t)) = b.first() else { panic!("{b:?}") };
-        t.rows[0].iter().map(|c| c.width).collect()
+        t.rows[0].iter().map(|c| (c.width, c.beside)).collect()
     };
     let row = r#"<div style="display: flex"><div style="width: 100px; border: 1px solid #444; margin-right: 20px">Phone</div><div style="margin-left: 8px">Logo</div></div>"#;
-    assert_eq!(widths(row), [Some(Width::Px(100)), Some(Width::Px(20)), Some(Width::Px(8)), None]);
+    assert_eq!(cells(row), [(Some(Width::Px(100)), [20, 0]), (None, [0, 8])]);
     let b = html_layout(row);
     assert!(tables(&b).iter().all(|t| t.beside == [0, 0]), "no box inside a box: {b:?}");
-    // A grid's lines keep their columns.
+    // A grid's lines keep their columns, each box its room.
     let grid = r#"<div style="display: grid; grid-template-columns: 1fr 1fr"><div style="margin-right: 20px">A</div><div>B</div><div>C</div><div>D</div></div>"#;
-    assert_eq!(widths(grid).len(), 2);
+    assert_eq!(cells(grid), [(None, [20, 0]), (None, [0, 0])]);
     let centred = r#"<table><tr><td><div style="background: #eee; text-align: center; margin-left: 20px">Title</div></td><td>Side</td></tr></table>"#;
     let b = html_layout(centred);
     assert!(tables(&b).iter().any(|t| t.beside == [0, 20]), "{b:?}");

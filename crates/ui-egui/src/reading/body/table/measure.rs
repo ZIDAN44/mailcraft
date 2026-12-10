@@ -381,9 +381,11 @@ impl Measure<'_> {
     fn cell(&mut self, c: &Cell, padding: f32, depth: usize) -> Option<Fit> {
         let pad = c.padding.map_or([padding; 4], |p| p.map(f32::from));
         let inner = self.blocks(&c.blocks, depth)?;
-        let fit = Fit { min: inner.min + pad[1] + pad[3], max: inner.max + pad[1] + pad[3] };
+        // With the room it keeps beside it, outside its line (#445).
+        let beside = f32::from(c.beside[0]) + f32::from(c.beside[1]);
+        let fit = Fit { min: inner.min + pad[1] + pad[3] + beside, max: inner.max + pad[1] + pad[3] + beside };
         match c.width {
-            Some(Width::Px(px)) => Some(Fit { min: fit.min, max: fit.min.max(px as f32) }),
+            Some(Width::Px(px)) => Some(Fit { min: fit.min, max: fit.min.max(px as f32 + beside) }),
             Some(Width::Percent(_)) => None,
             None => Some(fit),
         }

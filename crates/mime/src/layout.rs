@@ -176,6 +176,10 @@ pub struct Cell {
     /// The lines along its sides: top, right, bottom, left.
     #[serde(default, skip_serializing_if = "no_lines")]
     pub borders: [Option<Line>; 4],
+    /// Room kept beside it in its column, outside its line and colour, `[right, left]` in pixels
+    /// (a box's side margins, in a line of boxes, #445): its column that much wider than it.
+    #[serde(default, skip_serializing_if = "no_room_beside")]
+    pub beside: [u16; 2],
 }
 
 fn is_top(v: &VAlign) -> bool {
