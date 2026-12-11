@@ -211,7 +211,7 @@ pub(super) const CATEGORY_DOT: f32 = 13.0;
 /// Whether arranging the list by `a` puts the smallest first (A to Z): by date, size, flag and
 /// attachments it's the most first.
 fn rising(a: Arrange) -> bool {
-    matches!(a, Arrange::From | Arrange::To | Arrange::Subject)
+    matches!(a, Arrange::From | Arrange::To | Arrange::Categories | Arrange::Subject)
 }
 
 /// What a click on column `c`'s name arranges the list by: the sender's is who it went to in

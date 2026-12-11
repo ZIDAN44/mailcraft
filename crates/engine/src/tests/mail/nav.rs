@@ -330,6 +330,8 @@ fn arranged_before(list: &mut [Summary], arrange: Arrange, reverse: bool) {
             Arrange::Size => b.size.cmp(&a.size),
             Arrange::Flag => b.flags.flagged.cmp(&a.flags.flagged),
             Arrange::Attachments => b.has_attachments.cmp(&a.has_attachments),
+            // Its messages carry no categories: all in one group, newest first.
+            Arrange::Categories => std::cmp::Ordering::Equal,
         };
         let primary = if reverse { primary.reverse() } else { primary };
         primary.then_with(|| b.date.cmp(&a.date)).then_with(|| b.key.cmp(&a.key))
@@ -375,7 +377,7 @@ proptest! {
         for arrange in Arrange::ALL {
             for reverse in [false, true] {
                 let (mut now, mut before) = (list.clone(), list.clone());
-                arrange_list(&mut now, arrange, reverse);
+                arrange_list(&mut now, arrange, reverse, &[]);
                 arranged_before(&mut before, arrange, reverse);
                 let keys = |l: &[Summary]| l.iter().map(|m| m.key.clone()).collect::<Vec<_>>();
                 prop_assert_eq!(keys(&now), keys(&before), "{:?} reversed {}", arrange, reverse);

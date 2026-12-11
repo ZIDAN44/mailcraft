@@ -234,3 +234,53 @@ fn a_category_can_be_made_at_its_place() {
     assert_eq!(names(&s).iter().rev().take(2).map(String::as_str).collect::<Vec<_>>(), ["End", "Last"]);
     assert!(s.run("category.create", &json!({"name": "Bad place", "at": "first"})).is_err(), "a number, or nothing");
 }
+
+/// Issue #456: the list arranged by categories, as Outlook's: a heading for each message's
+/// categories together, A to Z, those with none last under **No category**; the other way round
+/// with Reverse sort. Mail categorized meanwhile moves under its heading, a category renamed
+/// renames its heading, and the Categories column's header arranges the list so.
+#[test]
+fn the_list_is_arranged_by_categories() {
+    let mut s = sample_session("cat-arrange");
+    let headings = |s: &Session| -> Vec<String> {
+        s.rows()
+            .iter()
+            .filter_map(|r| match r {
+                crate::Row::Header(h) => Some(h.to_string()),
+                crate::Row::Group(g) => Some(g.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let tag = |s: &mut Session, subject: &str, keyword: &str| {
+        let k = key_of(s, subject);
+        let key = mailcraft_model::MessageKey::from_id(k["key"].as_str().unwrap()).unwrap();
+        s.apply_op("sample", mailcraft_model::Op::SetKeyword { keys: vec![key], keyword: keyword.into(), on: true });
+    };
+    tag(&mut s, "Character turnarounds", "$label2");
+    tag(&mut s, "Character turnarounds", "$label1");
+    tag(&mut s, "Sound mix, version 3", "$label2");
+    // A keyword not in the list, as another program left it.
+    tag(&mut s, "Open call: winter group show", "r=c3=bcckfrage");
+    let others = s.list.iter().filter(|m| !s.is_categorized(m)).count();
+    assert!(others > 0, "the sample has mail with no category");
+    s.run("view.arrange", &json!({"by": "categories"})).unwrap();
+    assert_eq!(headings(&s), ["Important, Work", "rückfrage", "Work", "No category"]);
+    let first: Vec<&str> = s.list.iter().take(3).map(|m| m.subject.as_str()).collect();
+    assert_eq!(first, ["Character turnarounds", "Open call: winter group show", "Sound mix, version 3"]);
+    assert_eq!(s.list.iter().skip(3).filter(|m| s.is_categorized(m)).count(), 0, "the rest have none");
+
+    // Categorized meanwhile: under its heading at once.
+    tag(&mut s, "Your proof for the festival poster is ready", "$label2");
+    let work: Vec<&str> = s.list.iter().skip(2).take(2).map(|m| m.subject.as_str()).collect();
+    assert_eq!(work.len(), 2);
+    assert!(work.contains(&"Your proof for the festival poster is ready"), "{work:?}");
+    // A category renamed: its heading too.
+    s.run("category.edit", &json!({"name": "Work", "newName": "Studio"})).unwrap();
+    assert_eq!(headings(&s), ["Important, Studio", "rückfrage", "Studio", "No category"]);
+    // The other way round.
+    s.run("view.reverseSort", &json!({"on": true})).unwrap();
+    assert_eq!(headings(&s), ["No category", "Studio", "rückfrage", "Important, Studio"]);
+    // The Categories column's header arranges by them.
+    assert_eq!(crate::ListColumn::Categories.arrange(), Some(crate::Arrange::Categories));
+}

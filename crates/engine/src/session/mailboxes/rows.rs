@@ -1,5 +1,8 @@
 //! The session: how the message list is arranged, and the rows it shows.
 
+use mailcraft_model::organize::Category;
+use mailcraft_model::organize::keywords::{is_system_keyword, readable};
+
 use super::nav::NO_ROW;
 use super::*;
 
@@ -14,6 +17,8 @@ pub enum Arrange {
     From,
     /// By the first recipient, A to Z.
     To,
+    /// By the categories each message carries, A to Z, those with none last (issue #456).
+    Categories,
     /// By subject (without Re:, Fwd:…), A to Z.
     Subject,
     /// Largest first, under size ranges.
@@ -25,13 +30,15 @@ pub enum Arrange {
 }
 
 impl Arrange {
-    pub const ALL: [Arrange; 7] = [Arrange::Date, Arrange::From, Arrange::To, Arrange::Subject, Arrange::Size, Arrange::Flag, Arrange::Attachments];
+    pub const ALL: [Arrange; 8] =
+        [Arrange::Date, Arrange::From, Arrange::To, Arrange::Categories, Arrange::Subject, Arrange::Size, Arrange::Flag, Arrange::Attachments];
 
     pub fn code(self) -> &'static str {
         match self {
             Arrange::Date => "date",
             Arrange::From => "from",
             Arrange::To => "to",
+            Arrange::Categories => "categories",
             Arrange::Subject => "subject",
             Arrange::Size => "size",
             Arrange::Flag => "flag",
@@ -49,6 +56,7 @@ impl Arrange {
             Arrange::Date => "Date",
             Arrange::From => "From",
             Arrange::To => "To",
+            Arrange::Categories => "Categories",
             Arrange::Subject => "Subject",
             Arrange::Size => "Size",
             Arrange::Flag => "Flag status",
@@ -66,7 +74,7 @@ pub(super) fn person(a: Option<&mailcraft_model::EmailAddress>) -> String {
 pub const PINNED_HEADING: &str = "Pinned";
 
 /// The fixed headings an arranged list shows (for translations).
-pub const ARRANGE_HEADINGS: [&str; 14] = [
+pub const ARRANGE_HEADINGS: [&str; 15] = [
     "Under 10 KB",
     "10 to 25 KB",
     "25 to 100 KB",
@@ -81,7 +89,26 @@ pub const ARRANGE_HEADINGS: [&str; 14] = [
     "Without attachments",
     "(no subject)",
     "(nobody)",
+    "No category",
 ];
+
+/// What a message is shown under, arranged by categories: the names of the categories it
+/// carries (those in the list by their names, another keyword as it reads), A to Z, together;
+/// empty for none. As [`Session::categories_of`] finds them.
+pub(super) fn category_group(m: &Summary, categories: &[Category]) -> String {
+    let mut names: Vec<String> = m
+        .flags
+        .keywords
+        .iter()
+        .filter_map(|k| match categories.iter().find(|c| c.keyword.eq_ignore_ascii_case(k)) {
+            Some(c) => Some(c.name.clone()),
+            None => (!is_system_keyword(k)).then(|| readable(k)),
+        })
+        .collect();
+    names.sort_by_cached_key(|n| n.to_lowercase());
+    names.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+    names.join(", ")
+}
 
 /// Where a list arranged by the flag puts a message: flagged first, then those marked complete.
 fn flag_rank(m: &Summary) -> u8 {
@@ -102,12 +129,27 @@ pub(super) fn size_group(size: u32) -> &'static str {
 }
 
 /// Sort a list as `arrange` says (each one's natural order; `reverse` the other way), newest
-/// first among equals. (The list's own summaries are shared; a list of plain ones sorts alike.)
-pub fn arrange_list<S: std::borrow::Borrow<Summary>>(list: &mut [S], arrange: Arrange, reverse: bool) {
+/// first among equals; `categories` names the categories' keywords. (The list's own summaries
+/// are shared; a list of plain ones sorts alike.)
+pub fn arrange_list<S: std::borrow::Borrow<Summary>>(list: &mut [S], arrange: Arrange, reverse: bool, categories: &[Category]) {
     let newest = |a: &S, b: &S| {
         let (a, b): (&Summary, &Summary) = (a.borrow(), b.borrow());
         b.when().cmp(&a.when()).then_with(|| b.key.cmp(&a.key))
     };
+    // By categories: those with none after the rest, each group's names worked out once.
+    if arrange == Arrange::Categories {
+        list.sort_by(newest);
+        let group = |m: &S| {
+            let g = category_group(m.borrow(), categories).to_lowercase();
+            (g.is_empty(), g)
+        };
+        if reverse {
+            list.sort_by_cached_key(|m| std::cmp::Reverse(group(m)));
+        } else {
+            list.sort_by_cached_key(group);
+        }
+        return;
+    }
     // By a name: each one's name lower-cased once (it was in every comparison, twice), over
     // the list already newest first, which the sort keeps among equal names.
     let text: Option<fn(&Summary) -> String> = match arrange {
@@ -131,7 +173,7 @@ pub fn arrange_list<S: std::borrow::Borrow<Summary>>(list: &mut [S], arrange: Ar
             Arrange::Size => y.size.cmp(&x.size),
             Arrange::Flag => flag_rank(y).cmp(&flag_rank(x)),
             Arrange::Attachments => y.has_attachments.cmp(&x.has_attachments),
-            Arrange::Date | Arrange::From | Arrange::To | Arrange::Subject => y.when().cmp(&x.when()),
+            Arrange::Date | Arrange::From | Arrange::To | Arrange::Categories | Arrange::Subject => y.when().cmp(&x.when()),
         };
         let primary = if reverse { primary.reverse() } else { primary };
         primary.then_with(|| newest(a, b))
@@ -153,12 +195,14 @@ pub enum Row {
     Folded { count: usize, unread: usize },
 }
 
-/// The heading a message goes under as the list is arranged (`date_heading` for a date's).
-pub(super) fn heading_of(arrange: Arrange, m: Option<&Summary>, date_heading: impl FnOnce() -> &'static str) -> Row {
+/// The heading a message goes under as the list is arranged (`date_heading` for a date's;
+/// `categories` names the categories' keywords).
+pub(super) fn heading_of(arrange: Arrange, m: Option<&Summary>, categories: &[Category], date_heading: impl FnOnce() -> &'static str) -> Row {
     let heading = match arrange {
         Arrange::Date => Row::Header(date_heading()),
         Arrange::From => Row::Group(m.map(|m| person(Some(&m.from))).unwrap_or_default()),
         Arrange::To => Row::Group(m.map(|m| person(m.to.first())).unwrap_or_default()),
+        Arrange::Categories => Row::Group(m.map(|m| category_group(m, categories)).unwrap_or_default()),
         Arrange::Subject => Row::Group(m.map(|m| m.base_subject()).unwrap_or_default()),
         Arrange::Size => Row::Header(size_group(m.map_or(0, |m| m.size))),
         Arrange::Flag => Row::Header(match m.map(flag_rank) {
@@ -169,7 +213,11 @@ pub(super) fn heading_of(arrange: Arrange, m: Option<&Summary>, date_heading: im
         Arrange::Attachments => Row::Header(if m.is_some_and(|m| m.has_attachments) { "With attachments" } else { "Without attachments" }),
     };
     match heading {
-        Row::Group(g) if g.trim().is_empty() => Row::Header(if arrange == Arrange::Subject { "(no subject)" } else { "(nobody)" }),
+        Row::Group(g) if g.trim().is_empty() => Row::Header(match arrange {
+            Arrange::Subject => "(no subject)",
+            Arrange::Categories => "No category",
+            _ => "(nobody)",
+        }),
         h => h,
     }
 }
@@ -211,7 +259,7 @@ impl Session {
         let mut folded_at: Option<usize> = None;
         // A message's row under its heading; false when its heading is folded away.
         let mut push = |out: &mut Vec<Row>, index: usize, count: usize, unread: usize, date: i64| {
-            let heading = heading_of(arrange, self.list.get(index).map(|m| &**m), || date_heading(date));
+            let heading = heading_of(arrange, self.list.get(index).map(|m| &**m), &self.prefs.categories, || date_heading(date));
             if last.as_ref() != Some(&heading) {
                 folded_at = is_folded(&heading).then_some(out.len() + 1);
                 out.push(heading.clone());

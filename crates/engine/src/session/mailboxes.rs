@@ -613,7 +613,7 @@ impl Session {
             v
         };
         let mut list = self.filtered(list);
-        arrange_list(&mut list, self.prefs.arrange, self.prefs.reverse_sort);
+        arrange_list(&mut list, self.prefs.arrange, self.prefs.reverse_sort, &self.prefs.categories);
         self.take_list(list);
     }
 

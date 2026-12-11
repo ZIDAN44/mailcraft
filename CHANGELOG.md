@@ -16,6 +16,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Added
 
+- **Categories** in the message list's **By Date ⏷** menu arranges the list by the categories of each message, as in Outlook: a heading for each message's categories, A to Z, and the mail with none last, under **No category** (first with **Reverse sort**). A click on the single-line list's **Categories** header does the same (#456).
 - The message list says how much the folder holds under its name, read and unread ("1,234 items · 12 unread", its mail on the server included), and how many messages are selected while there are several; the single-line list says it after the name. Pointing at a folder in the folder pane says the same of it. The status bar said it before 0.43 (#441).
 - A collapsed folder in the folder pane opens when messages or a folder dragged there are held over it for a second, to drop them into a folder inside it, as in Outlook (#437).
 - On a Mac, **File › Close** (⌘W) closes the window in front: a message being written asks first, as its title bar's close does, and the main window closes as its close button does.
