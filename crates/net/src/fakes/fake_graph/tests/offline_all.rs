@@ -294,3 +294,31 @@ fn the_worker_lists_a_whole_folder_once_while_its_messages_come() {
         server.data.lock().unwrap().calls.iter().filter(|c| c.contains(&format!("/mailFolders/{inbox}/messages?")) && c.contains("$skip=")).count();
     assert_eq!(later, 2, "listed whole once");
 }
+
+/// Found in use: MailCraft closed while a sync downloaded ahead kept the folder's list (and the
+/// sources under its numbers) but not the numbers given its messages, and the next start gave
+/// them to other messages: thousands opened with another's text. Each list is kept with the
+/// numbers it uses already kept.
+#[test]
+fn a_list_is_never_kept_with_numbers_not_kept() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    notes(&mut d, &inbox, 1500);
+    let server = serve(d);
+    let store = crate::fake::store("graph-numbers-kept");
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = mailcraft_jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    let opts = crate::sync::SyncOptions { window: usize::MAX, prefetch: 300, ..Default::default() };
+    let (mut checked, mut unknown) = (0, 0);
+    let mut saved = || {
+        // What a start after this would find.
+        let kept = mailcraft_jmap::State::load(&store, "a1");
+        let fs = store.load_folder("a1", "INBOX").unwrap();
+        unknown += fs.messages.iter().filter(|m| kept.id(m.key.uid).is_none()).count();
+        checked += 1;
+    };
+    crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, 0, &mut saved).unwrap();
+    assert!(checked > 1, "the list kept, then as sources came");
+    assert_eq!(unknown, 0, "every number listed kept");
+}

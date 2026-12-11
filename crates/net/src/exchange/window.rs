@@ -135,7 +135,7 @@ pub(crate) fn sync_folder_as<W: Window>(
     sort_newest_first(&mut fs.messages);
     fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
     midway.waiting(&mut fs);
-    if_kept(store, account, seen, || store.save_folder(account, folder, &fs))?;
+    if_kept(store, account, seen, || st.save_list(store, account, folder, &fs))?;
     midway.saved();
     if report.new + report.changed + report.removed > 0 || report.reset {
         midway.shown();
@@ -268,7 +268,7 @@ pub(crate) fn found(
         fs.messages.extend(new.into_iter().map(Into::into));
         sort_newest_first(&mut fs.messages);
         fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
-        if_kept(store, account, seen, || store.save_folder(account, folder, &fs))?;
+        if_kept(store, account, seen, || st.save_list(store, account, folder, &fs))?;
     }
     // (The first kept under a number, as a search of the list found it.)
     let keys: HashMap<u32, &MessageKey> = fs.messages.iter().rev().map(|m| (m.key.uid, &m.key)).collect();

@@ -18,6 +18,9 @@ pub struct State {
     pub found: BTreeMap<String, Vec<u32>>,
     #[serde(skip)]
     pub(super) numbers: HashMap<u32, String>,
+    /// Numbers given since the state was last kept ([`State::save_list`]).
+    #[serde(skip)]
+    unkept: bool,
 }
 
 /// Messages a folder's search of the server brings in, at most.
@@ -45,7 +48,21 @@ impl State {
         self.next = self.next.saturating_add(1);
         self.ids.insert(id.to_string(), self.next);
         self.numbers.insert(self.next, id.to_string());
+        self.unkept = true;
         self.next
+    }
+
+    /// `fs` kept as `folder`'s list, the numbers given its messages kept first when any is new:
+    /// a list (and the sources downloaded under its numbers) is never kept with numbers the
+    /// state on disk doesn't have. Found in use: MailCraft closed while a sync downloaded, the
+    /// list kept and the state not, the next start gave those numbers to other messages, and
+    /// thousands of messages opened with another's text.
+    pub fn save_list(&mut self, store: &Store, account: &str, folder: &str, fs: &FolderState) -> mailcraft_store::Result<()> {
+        if self.unkept {
+            store.save_account_doc(account, STATE_DOC, &*self)?;
+            self.unkept = false;
+        }
+        store.save_folder(account, folder, fs)
     }
 
     pub fn id(&self, n: u32) -> Option<&str> {

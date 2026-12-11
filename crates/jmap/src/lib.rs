@@ -258,7 +258,7 @@ pub async fn find_on_server<H: Http>(
     if new > 0 {
         sort_newest_first(&mut fs.messages);
         fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
-        sync::if_kept(store, account, seen, || store.save_folder(account, folder, &fs))?;
+        sync::if_kept(store, account, seen, || st.save_list(store, account, folder, &fs))?;
     }
     // (The first kept under a number, as a search of the list found it.)
     let keys: HashMap<u32, &MessageKey> = fs.messages.iter().rev().map(|m| (m.key.uid, &m.key)).collect();

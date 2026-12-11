@@ -86,7 +86,7 @@ pub async fn sync_folder_as<H: Http>(
     sort_newest_first(&mut fs.messages);
     fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
     midway.waiting(&mut fs);
-    if_kept(store, account, seen, || store.save_folder(account, folder, &fs))?;
+    if_kept(store, account, seen, || st.save_list(store, account, folder, &fs))?;
     midway.saved();
     if report.new + report.changed + report.removed > 0 || report.reset {
         midway.shown();
