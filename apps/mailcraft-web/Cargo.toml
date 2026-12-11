@@ -15,10 +15,12 @@ workspace = true
 name = "mailcraft-web"
 path = "src/main.rs"
 
-# The browser's queue of changes (`queue.rs`) is tested on this computer too.
+# The browser's queue of changes (`queue.rs`) and the site's account (`site.rs`) are tested on
+# this computer too.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 mailcraft-engine = { workspace = true }
 log = { workspace = true }
+serde_json = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 mailcraft-engine = { workspace = true }

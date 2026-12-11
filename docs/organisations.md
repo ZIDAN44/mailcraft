@@ -42,6 +42,13 @@ In this order, a later one over an earlier one:
 A policy in the user's own `Software\Policies` (HKCU) holds against everyone who can't change
 their own registry; on a computer where they can, locks are best set for the computer (HKLM).
 
+**In the browser,** the web app reads `mailcraft-profile.json` beside its `index.html` as it
+starts, asked with the site's cookies (a site may make one for each person). Whoever hosts the
+page sets it, so its locks hold there. Its errors go to the browser's console, and its logo is
+an address on the site. It can also give the site's own account (`accounts.site`, below):
+whoever signed in to the site lands in their mailbox, with nothing to type
+([Host MailCraft on the web](../packaging/web/README.md#sign-in-through-the-site)).
+
 ## The profile
 
 JSON. Every part is optional; what can't be read is said in File › Info and left out, never a
@@ -111,6 +118,7 @@ reason to refuse the rest.
 | `accounts.onlyOrganisationDomains` | `true`: accounts of the organisation's domains only (`accounts.domains`, the profiles' `domains`, and those `servers` names). |
 | `accounts.autoconfig` | An autoconfig file asked before anything else, for any address. |
 | `accounts.lookups` | Each way an address's servers are looked for, on unless `false`: `domain` (its own autoconfig files), `thunderbird` (Thunderbird's provider database; also what finds a mail service's own servers for a certificate made out to its names, issue #402), `mx` (its mail exchanger's provider), `dns` (service records). |
+| `accounts.site` | In the browser only, in the profile for everyone: the account of whoever signed in to the site serving the page. `jmap`, its JMAP session's address; `user`, an address answering who signed in (`{"email", "name"}`; without it, the JMAP session's user name); `auth`: `session` (the default: the site's own sign-in, its cookies, goes with each request to the page's origin and those of these addresses, and no password), or `bearer` with `token`, an address answering an access token (`{"access_token"}`, asked with the site's cookies, and again when it's refused). The account is added once, and signed in to so at each visit. |
 | `accounts.microsoft` | The organisation's own Microsoft 365 app registration: `clientId`, and `tenant` (its directory's id or domain; without it, any work or school account). It's for the accounts of the organisation's domains (a domain's profile's for its own; the others: `accounts.domains`, those it names servers for, and `tenant` when it's a domain); any other account, a personal one among them, signs in as it always did. An account of those domains signed in before signs in once more. Registering it, and granting its permissions for everyone: [An organisation's own app](oauth.md#an-organisations-own-app). |
 | `signature` | A template: `{name}`, `{title}`, `{department}`, `{phone}`, `{mobile}`, `{office}`, `{company}`, `{email}`. People give their details in File › Info (Exchange and Microsoft 365 fill in name, title and department from the directory, those not given, once the account is online; on Microsoft 365, once the person has allowed searching the directory, which the Address Book offers); in text, a line whose details are missing goes. `text` and `html` (either), `name`, `locked` (it can't be changed or removed, nor another made the default), `newMessages` and `replies` (it's the default for them; `true` unless said). Unlocked, it's put in once, and again only when the profile's changes. |
 | `disclaimer` | A notice under every message sent from the domain's accounts, meeting invitations and answers included (`text`, and `html` for formatted mail), added as it's sent: before it's signed or encrypted, and never in the message being written, where it could be taken out. A reaction, which is its emoji alone, goes without it. |

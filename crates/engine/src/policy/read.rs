@@ -369,6 +369,10 @@ fn profile(o: &serde_json::Map<String, Value>, at: &str, ignored: &mut Vec<Strin
             Some(a) => accounts(a, &format!("{at}accounts."), &mut p, ignored),
             None => note(ignored, format!("{at}accounts: not an object")),
         }
+        // The site's one account is everyone's who signs in there: not a domain's.
+        if !top && p.site.take().is_some() {
+            note(ignored, format!("{at}accounts.site: in the profile for everyone only"));
+        }
     }
     if let Some(s) = o.get("signature") {
         p.signature = signature(s, &format!("{at}signature"), ignored);
@@ -458,6 +462,39 @@ fn text_or(v: Option<&Value>, at: &str, ignored: &mut Vec<String>) -> Option<Str
     text(v, at, 64, ignored)
 }
 
+/// The account the site signs people in to (issue #457): its JMAP address, where to ask who
+/// signed in, and how it signs in (`session`, the default, or `bearer` with a `token` address).
+fn site_account(v: &Value, at: &str, ignored: &mut Vec<String>) -> Option<SiteAccount> {
+    let Some(o) = v.as_object() else {
+        note(ignored, format!("{at}: not an object"));
+        return None;
+    };
+    for k in o.keys().filter(|k| !["jmap", "user", "auth", "token"].contains(&k.as_str())) {
+        note(ignored, format!("{at}.{k}: not a site account's setting"));
+    }
+    let Some(jmap) = web_address(o.get("jmap"), &format!("{at}.jmap"), ignored) else {
+        note(ignored, format!("{at}: its JMAP session's address (`jmap`) is needed"));
+        return None;
+    };
+    let user = web_address(o.get("user"), &format!("{at}.user"), ignored);
+    let auth = match o.get("auth").map(|a| a.as_str().map(str::to_ascii_lowercase)) {
+        None => SiteAuth::Session,
+        Some(Some(a)) if a == "session" => SiteAuth::Session,
+        Some(Some(a)) if a == "bearer" => match web_address(o.get("token"), &format!("{at}.token"), ignored) {
+            Some(token) => SiteAuth::Bearer(token),
+            None => {
+                note(ignored, format!("{at}: a bearer sign-in needs its token's address (`token`)"));
+                return None;
+            }
+        },
+        Some(_) => {
+            note(ignored, format!("{at}.auth: `session` or `bearer`"));
+            return None;
+        }
+    };
+    Some(SiteAccount { jmap, user, auth })
+}
+
 fn accounts(a: &serde_json::Map<String, Value>, at: &str, p: &mut Profile, ignored: &mut Vec<String>) {
     for (k, v) in a {
         let here = format!("{at}{k}");
@@ -498,6 +535,7 @@ fn accounts(a: &serde_json::Map<String, Value>, at: &str, p: &mut Profile, ignor
                 }
                 None => note(ignored, format!("{here}: not an object")),
             },
+            "site" => p.site = site_account(v, &here, ignored),
             "microsoft" => match v.as_object() {
                 Some(m) => {
                     let id = text(m.get("clientId"), &format!("{here}.clientId"), 100, ignored);

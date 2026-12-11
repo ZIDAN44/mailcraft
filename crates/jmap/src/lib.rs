@@ -122,6 +122,12 @@ impl Request {
         self.headers.push((name.into(), value.into()));
         self
     }
+
+    /// With the `Authorization` header `auth`, when there's one (none: the site's own sign-in
+    /// goes with the request instead, issue #457).
+    pub fn authorized(self, auth: &str) -> Request {
+        if auth.is_empty() { self } else { self.header("Authorization", auth) }
+    }
 }
 
 /// An HTTP response.

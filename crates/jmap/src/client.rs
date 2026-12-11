@@ -7,7 +7,10 @@ use super::*;
 /// A signed-in JMAP session.
 pub struct Client<H> {
     pub(super) http: H,
+    /// The `Authorization` header's value; empty, none is sent ([`Client::connect_as`]).
     pub(super) auth: String,
+    /// Who the session says is signed in (its `username`; empty when it doesn't say).
+    pub(super) username: String,
     pub(super) api: String,
     pub(super) download: String,
     pub(super) upload: String,
@@ -63,8 +66,15 @@ impl<H: Http> Client<H> {
         } else {
             format!("Basic {}", mailcraft_model::base64::encode(format!("{user}:{secret}").as_bytes()))
         };
+        Self::connect_as(http, url, auth).await
+    }
+
+    /// [`Client::connect`] with the `Authorization` header's value `auth`: empty, none is sent,
+    /// the HTTP client carrying the sign-in instead (the browser's cookies for a site that signs
+    /// people in itself, issue #457).
+    pub async fn connect_as(http: H, url: &str, auth: String) -> Result<Client<H>> {
         let session = session_url(url);
-        let resp = http.send(Request::get(&session, 1 << 20).header("Authorization", &auth).header("Accept", "application/json")).await?;
+        let resp = http.send(Request::get(&session, 1 << 20).authorized(&auth).header("Accept", "application/json")).await?;
         check(&resp)?;
         let v = json_body(&resp)?;
         let caps = v.get("capabilities").cloned().unwrap_or(Value::Null);
@@ -97,14 +107,25 @@ impl<H: Http> Client<H> {
             quota: caps.get(QUOTA).is_some(),
             vacation: caps.get(VACATION).is_some(),
             max_get: usize::try_from(max_get).unwrap_or(500).clamp(1, 1000),
+            username: v.get("username").and_then(Value::as_str).map(|u| u.chars().take(320).collect()).unwrap_or_default(),
             auth,
             http,
         })
     }
 
-    /// The `Authorization` header value every request carries.
+    /// The `Authorization` header value every request carries (empty: none).
     pub fn authorization(&self) -> &str {
         &self.auth
+    }
+
+    /// Who the session says is signed in (empty when it doesn't say).
+    pub fn username(&self) -> &str {
+        &self.username
+    }
+
+    /// The HTTP client the session's requests go through.
+    pub fn http(&self) -> &H {
+        &self.http
     }
 
     /// Carry a new OAuth access token from now on (the old one ran out).
@@ -124,11 +145,7 @@ impl<H: Http> Client<H> {
         let bytes = serde_json::to_vec(&body).map_err(|e| Error::Protocol(e.to_string()))?;
         let resp = self
             .http
-            .send(
-                Request::post(&self.api, "application/json", bytes, MAX_JSON)
-                    .header("Authorization", &self.auth)
-                    .header("Accept", "application/json"),
-            )
+            .send(Request::post(&self.api, "application/json", bytes, MAX_JSON).authorized(&self.auth).header("Accept", "application/json"))
             .await?;
         check(&resp)?;
         let v = json_body(&resp)?;
@@ -236,14 +253,14 @@ impl<H: Http> Client<H> {
 
     pub async fn download(&self, blob: &str) -> Result<Vec<u8>> {
         let url = expand(&self.download, &[("accountId", &self.account), ("blobId", blob), ("type", "message/rfc822"), ("name", "message.eml")]);
-        let resp = self.http.send(Request::get(&url, MAX_BLOB).header("Authorization", &self.auth)).await?;
+        let resp = self.http.send(Request::get(&url, MAX_BLOB).authorized(&self.auth)).await?;
         check(&resp)?;
         Ok(resp.body)
     }
 
     pub async fn upload(&self, raw: &[u8]) -> Result<String> {
         let url = expand(&self.upload, &[("accountId", &self.account)]);
-        let resp = self.http.send(Request::post(&url, "message/rfc822", raw.to_vec(), 1 << 20).header("Authorization", &self.auth)).await?;
+        let resp = self.http.send(Request::post(&url, "message/rfc822", raw.to_vec(), 1 << 20).authorized(&self.auth)).await?;
         check(&resp)?;
         let v = json_body(&resp)?;
         Ok(str_at(&v, "blobId")?.to_string())

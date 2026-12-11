@@ -9,7 +9,9 @@
 //! server must allow the page's origin (CORS), and new mail arrives by push (the session's
 //! event stream, read through `fetch` so it can carry the credentials). The cache is kept in
 //! IndexedDB between visits and settings in local storage; passwords never: they are asked for
-//! again on each visit. Files are downloads, and attachments come from the browser's file picker.
+//! again on each visit, but where the site signs people in itself (`mailcraft-profile.json`
+//! beside the page, `site.rs`). Files are downloads, and attachments come from the browser's file
+//! picker.
 //! URL flags: `?sample` opens the sample mailbox (nothing is kept), `?webgl` forces WebGL2.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -21,10 +23,14 @@ mod fetch;
 mod idb;
 mod index_queue;
 mod lists_kept;
+#[cfg(any(target_arch = "wasm32", test))]
+mod origin;
 mod query;
 #[cfg(any(target_arch = "wasm32", test))]
 mod queue;
 mod sealing;
+#[cfg(any(target_arch = "wasm32", test))]
+mod site;
 #[cfg(target_arch = "wasm32")]
 mod vault;
 #[cfg(target_arch = "wasm32")]
