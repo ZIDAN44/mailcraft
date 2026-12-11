@@ -426,8 +426,8 @@ fn raise_once(ctx: &egui::Context, viewport: egui::ViewportId) {
     ctx.data_mut(|d| d.insert_temp(id, r));
 }
 
-/// The toolbar of a message window. Replying and forwarding happen in the main window, so
-/// they close this one; so do Delete and Archive.
+/// The toolbar of a message window. Replying and forwarding open a window of their own, as
+/// Delete and Archive close this one.
 pub(crate) fn window_toolbar(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts: &mut Vec<Action>) {
     if s.opened_file_name(key).is_some() {
         opened_file_toolbar(ui, s, st, key, acts);
@@ -444,13 +444,16 @@ fn toolbar_row(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts: &
     let unread = s.summary(key).is_some_and(|m| !m.flags.seen);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
-        for (id, icon, label) in
-            [("mail.reply", Icon::Reply, "Reply"), ("mail.replyAll", Icon::ReplyAll, "Reply all"), ("mail.forward", Icon::Forward, "Forward")]
-        {
+        // Issue #461: the answer is written in a window of its own, as Outlook's message window
+        // does, the main window left as it was (it opened the message, and wrote the answer in
+        // the list's place with the reading pane off).
+        for (id, icon, label) in [
+            ("message.reply", Icon::Reply, "Reply"),
+            ("message.replyAll", Icon::ReplyAll, "Reply all"),
+            ("message.forward", Icon::Forward, "Forward"),
+        ] {
             if widgets::tool_button(ui, icon, label, t, true).clicked() {
-                acts.push(Action::Open(key.clone()));
-                acts.push(Action::Run(id, json!({})));
-                acts.push(Action::FocusMain);
+                acts.push(Action::Run(id, json!({"key": key.to_id()})));
                 acts.push(close());
             }
         }

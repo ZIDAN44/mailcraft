@@ -65,6 +65,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Fixed
 
+- Reply, Reply all and Forward in a message window write the answer in a window of its own, as Outlook does, leaving the main window as it was: they opened the message in the main window and wrote the answer there, in the message list's place with the reading pane off; and a reply popped out into a window of its own gives the main window its message list back (#461).
 - A draft saved again before Drafts had shown its last save leaves one copy in Drafts on a **Microsoft 365**, Exchange or JMAP account, as on IMAP, so a reply saved as a draft, opened again and sent no longer leaves a copy of itself behind in Drafts (tried on grommunio) (#462).
 - Messages dragged from the list onto a message being written in a window of its own say **Attach** by the pointer there, on another screen too: what the drag says stopped at the main window's edge. Which window they're let go over is also told right when the screens are scaled differently (#438).
 - Answering a meeting from a colleague whose calendar is on the same server as yours, as with **mailbox.org**, gets the answer there: the server had put the meeting in your calendar itself, under the name MailCraft gives it, and each sync said "changed on the server meanwhile" while the invitation stayed in the Inbox. The answer now goes into the server's copy, as it does on SOGo (tried on Radicale, not yet on mailbox.org) (#447).

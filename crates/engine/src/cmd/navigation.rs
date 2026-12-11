@@ -249,6 +249,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             if draft { s.edit_draft(&k) } else { s.pop_out(&k) }
         })
         .key("Enter"),
+        // Issue #461: answered from its window, the answer is written in a window of its own.
+        CommandSpec::new("message.reply", "Reply", "Message window", |s, v| reply_in_window(s, v, ReplyMode::Reply))
+            .params(r#"{"key": string (the window's message)}"#),
+        CommandSpec::new("message.replyAll", "Reply all", "Message window", |s, v| reply_in_window(s, v, ReplyMode::ReplyAll))
+            .params(r#"{"key": string (the window's message)}"#),
+        CommandSpec::new("message.forward", "Forward", "Message window", |s, v| reply_in_window(s, v, ReplyMode::Forward))
+            .params(r#"{"key": string (the window's message)}"#),
         CommandSpec::new("message.closeWindow", "Close the message window", "Message window", |s, v| {
             let k = parse_key(v).ok_or_else(|| CmdError::Params("`key` is required".into()))?;
             s.close_window(&k);
@@ -552,6 +559,12 @@ fn by(v: &Value) -> i64 {
 fn step_window(s: &mut Session, v: &Value, by: i64) -> CmdResult {
     let k = parse_key(v).ok_or_else(|| CmdError::Params("`key` is required (the window's message)".into()))?;
     s.step_window(&k, by)
+}
+
+/// Answer or forward the message whose window `key` names (issue #461).
+fn reply_in_window(s: &mut Session, v: &Value, mode: ReplyMode) -> CmdResult {
+    let k = parse_key(v).ok_or_else(|| CmdError::Params("`key` is required (the window's message)".into()))?;
+    s.reply_in_window(&k, mode)
 }
 
 /// A message's source in a window of its own (issue #27); its text, as shown there, comes back.

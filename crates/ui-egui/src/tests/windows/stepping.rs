@@ -5,7 +5,7 @@ use super::own_passes::{desktop, main_pass};
 use super::*;
 
 /// A pass of window `id` by itself with `events`: what it put out.
-fn window_pass(ctx: &egui::Context, out: &egui::FullOutput, id: egui::ViewportId, events: Vec<Event>) -> egui::FullOutput {
+pub(super) fn window_pass(ctx: &egui::Context, out: &egui::FullOutput, id: egui::ViewportId, events: Vec<Event>) -> egui::FullOutput {
     let draw = out.viewport_output.get(&id).and_then(|v| v.viewport_ui_cb.clone());
     let Some(draw) = draw else { panic!("the message isn't in a window drawn by itself") };
     let viewports = [(egui::ViewportId::ROOT, egui::ViewportInfo::default()), (id, egui::ViewportInfo::default())].into_iter().collect();

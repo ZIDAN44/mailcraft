@@ -433,6 +433,31 @@ impl Session {
 
     pub fn reply_compose(&mut self, mode: ReplyMode) -> CmdResult {
         let r = self.reading.clone().ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
+        let window = self.prefs.reply_window;
+        self.reply_to(r, mode, window)
+    }
+
+    /// Answer or forward the message open in a window of its own (`key`), as Outlook does there:
+    /// written in a window of its own too, whatever the reading pane does, the main window left
+    /// where it was (issue #461: the message was opened there, and the reply written in its
+    /// place).
+    pub fn reply_in_window(&mut self, key: &MessageKey, mode: ReplyMode) -> CmdResult {
+        let r =
+            self.windows.iter().find(|w| w.key == *key).cloned().ok_or_else(|| CmdError::Disabled("the message isn't open in a window".into()))?;
+        // What's being written in the main window stays there, as it was (set aside, it went
+        // into a window of its own, or was dropped unwritten).
+        let main = self.compose.take_if(|c| !c.window);
+        let out = self.reply_to(r, mode, true);
+        if let Some(main) = main
+            && let Some(new) = self.compose.replace(main)
+        {
+            self.composes.push(new);
+        }
+        out
+    }
+
+    /// Answer or forward the message read as `r`, written in a window of its own when `window`.
+    fn reply_to(&mut self, r: Reading, mode: ReplyMode, window: bool) -> CmdResult {
         // The reply's own copy (the quote's pictures are put in it), the one shown left as it is.
         let mut parsed = Arc::unwrap_or_clone(r.parsed.ok_or_else(|| CmdError::Disabled("the message is still downloading".into()))?);
         // Forwarded, its files go with it: not before they've come.
@@ -492,7 +517,7 @@ impl Session {
             sign: encrypted,
             encrypt: encrypted,
             scheme,
-            window: self.prefs.reply_window,
+            window,
             quote,
             font: self.prefs.compose_font.clone(),
             size: self.prefs.compose_size,
