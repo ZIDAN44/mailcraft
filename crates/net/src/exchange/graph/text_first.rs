@@ -9,6 +9,9 @@ use super::*;
 /// What's asked for: the headers to show, the body, and the files' names, types and sizes.
 const FIELDS: &str = "subject,body,from,toRecipients,ccRecipients,replyTo,sentDateTime,internetMessageId,importance,hasAttachments";
 
+/// What's asked of every file (and of a file its `contentId`, [`Client::download_text`]).
+const FILE_FIELDS: &str = "name,contentType,size,isInline";
+
 fn address(v: &Value) -> Option<EmailAddress> {
     let a = v.get("emailAddress")?;
     let email = a.get("address").and_then(Value::as_str).filter(|e| e.contains('@'))?;
@@ -23,8 +26,16 @@ impl Client {
     /// Message `id`'s text first, as MIME: `None` when it has no files (then the whole of it is
     /// as quick).
     pub fn download_text(&self, id: &str) -> Result<Option<Vec<u8>>> {
-        let v =
-            self.get(&format!("/me/messages/{}?$select={FIELDS}&$expand=attachments($select=name,contentType,size,isInline,contentId)", seg(id)))?;
+        let ask = |files: &str| self.get(&format!("/me/messages/{}?$select={FIELDS}&$expand=attachments($select={files})", seg(id)));
+        // `contentId` is a file's own (`fileAttachment`), not every attachment's: asked plainly,
+        // Graph refuses the whole request (HTTP 400 "Could not find a property named
+        // 'contentId' on type 'microsoft.graph.attachment'"), and no text came first. A server
+        // that refuses the cast too gives the files without it: their pictures shown as files
+        // till the whole message comes.
+        let v = match ask(&format!("{FILE_FIELDS},microsoft.graph.fileAttachment/contentId")) {
+            Err(NetError::No(e)) if e.starts_with("HTTP 400") => ask(FILE_FIELDS)?,
+            r => r?,
+        };
         Ok(text_first(&v))
     }
 }

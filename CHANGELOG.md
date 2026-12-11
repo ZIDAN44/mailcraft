@@ -65,6 +65,8 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Fixed
 
+- On a Microsoft 365 account, a message with files that isn't kept yet shows its text first again, where Graph refused the request (HTTP 400) and the message waited for its files. (#458)
+
 - Messages dragged from the list onto a message being written in a window of its own say **Attach** by the pointer there, on another screen too: what the drag says stopped at the main window's edge. Which window they're let go over is also told right when the screens are scaled differently (#438).
 - Answering a meeting from a colleague whose calendar is on the same server as yours, as with **mailbox.org**, gets the answer there: the server had put the meeting in your calendar itself, under the name MailCraft gives it, and each sync said "changed on the server meanwhile" while the invitation stayed in the Inbox. The answer now goes into the server's copy, as it does on SOGo (tried on Radicale, not yet on mailbox.org) (#447).
 - Mail in a **Zoho Mail** account has its sender confirmed, as other servers' does, so **Always download pictures from** a sender is offered again: Zoho writes what it found out about the sender only in an `ARC-Authentication-Results` header, which is now read when it's the receiving server's (above its `Received`), and every message said the server hadn't confirmed the sender. A result the sender wrote into the message, lower down, no longer outweighs the server's own: one saying a forged address passed had the sender confirmed.

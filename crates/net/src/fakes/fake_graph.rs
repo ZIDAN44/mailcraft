@@ -135,6 +135,9 @@ pub struct Data {
     pub unreadable: Vec<String>,
     /// A message's change (its read state, flag…) fails on the server.
     pub unchangeable: bool,
+    /// A file's `contentId` asked of the attachments by its type's cast
+    /// (`microsoft.graph.fileAttachment/contentId`) is refused as well as asked plainly.
+    pub no_cast_select: bool,
     /// A received message's subject isn't changed, answered with this status: 403 without a
     /// permission an administrator grants (Mail-Advanced.ReadWrite, from 31 December 2026), 400
     /// as Microsoft's reference has it ("updatable only if isDraft = true").
