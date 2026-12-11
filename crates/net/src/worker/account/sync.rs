@@ -448,7 +448,7 @@ impl Worker {
         self.status(SyncStatus::Syncing { folder: path.to_string() });
         // A folder asked to keep more keeps them (the API servers keep only the newest window).
         let window = self.windows.get(path).copied().unwrap_or(0).max(self.opts.window);
-        let newest_only = self.ahead_only.remove(path);
+        let newest_only = self.ahead_only.remove(path) == Some(window);
         let (store, opts, id, seen) = (self.store.clone(), SyncOptions { window, newest_only, ..self.opts }, self.id(), self.removals);
         // Nothing of it written once its account is removed, the sync on its way (found in review:
         // its folder came back with the Inbox in it, over IMAP, JMAP, Graph, Exchange and POP).
@@ -504,7 +504,7 @@ impl Worker {
                     push_job(&mut self.queue, Job::SyncFolder { account: id.clone(), folder: path.to_string() });
                     // Its list whole: the next sync is for the downloads, the newest listed only.
                     if !r.more_listed {
-                        self.ahead_only.insert(path.to_string());
+                        self.ahead_only.insert(path.to_string(), window);
                     }
                 }
                 if touched {

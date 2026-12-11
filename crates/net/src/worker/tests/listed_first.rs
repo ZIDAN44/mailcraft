@@ -139,3 +139,31 @@ fn sources_of_a_folder_emptied_go_though_the_sync_then_fails() {
     assert!(left.is_empty(), "sources with no message: {left:?}");
     pool.submit(Job::Remove { account: "a1".into() });
 }
+
+/// Found in review: Show more on a folder whose list was left whole for its next downloads ahead
+/// (the next sync to list only the newest) listed only the newest: the older messages asked for
+/// never came. A wider window lists the folder again.
+#[test]
+fn show_more_lists_a_folder_left_for_its_downloads_again() {
+    use crate::fakes::fake_graph::{Data, TOKEN, account, serve};
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    for n in 1..=2500 {
+        let raw = format!("From: Sam <sam@contoso.example>\r\nSubject: Note {n}\r\nMessage-ID: <n{n}@x>\r\n\r\nHello\r\n");
+        d.deliver(&inbox, raw.as_bytes(), false, &format!("2024-05-01T{:02}:{:02}:{:02}Z", n / 3600, n / 60 % 60, n % 60));
+    }
+    let server = serve(d);
+    let store = crate::fake::store("show-more-after-batch");
+    let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let opts = SyncOptions { window: 1000, prefetch: 0, ..SyncOptions::default() };
+    let mut w = Worker::new(account("a1", &server.base), Auth::shared(TOKEN), store.clone(), pool.sink.clone(), opts);
+    w.connect().unwrap();
+    assert!(w.relist());
+    w.sync_one("INBOX");
+    let listed = || store.load_folder("a1", "INBOX").map(|f| f.messages.len()).unwrap_or(0);
+    assert_eq!(listed(), 1000);
+    // A batch of downloads ahead left the list, whole for its window, for the next.
+    w.ahead_only.insert("INBOX".into(), 1000);
+    w.handle(Job::MoreMail { account: "a1".into(), folder: "INBOX".into(), more: 1500 });
+    assert_eq!(listed(), 2500, "the older messages asked for listed");
+}

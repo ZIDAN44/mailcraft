@@ -242,6 +242,35 @@ fn a_sync_for_the_next_downloads_lists_only_the_newest() {
     assert_eq!(again.removed, 1, "the next whole listing takes out what the server removed");
 }
 
+/// Found in review: more new mail than the newest take, come since the folder was listed whole
+/// (1,001 for a thousand): the newest are listed, and the folder is to be listed again, not left
+/// without the rest till the next whole listing.
+#[test]
+fn more_new_mail_than_the_newest_take_lists_the_folder_again() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    notes(&mut d, &inbox, 1500);
+    let server = serve(d);
+    let store = crate::fake::store("graph-newest-overrun");
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = mailcraft_jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    let whole = crate::sync::SyncOptions { window: usize::MAX, prefetch: 0, ..Default::default() };
+    let mut sync = |opts| crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, 0, &mut || {}).unwrap();
+    while sync(whole).more_listed {}
+    {
+        let mut d = server.data.lock().unwrap();
+        for n in 1..=1001 {
+            let raw = format!("From: Sam <sam@contoso.example>\r\nSubject: New {n}\r\nMessage-ID: <new{n}@x>\r\n\r\nHi\r\n");
+            d.deliver(&inbox, raw.as_bytes(), false, &format!("2024-06-01T{:02}:{:02}:{:02}Z", n / 3600, n / 60 % 60, n % 60));
+        }
+    }
+    let ahead = sync(crate::sync::SyncOptions { newest_only: true, ..whole });
+    assert_eq!((ahead.new, ahead.more_listed, ahead.more_ahead), (1000, true, true), "the newest, and the folder to list again");
+    while sync(whole).more_listed {}
+    assert_eq!(store.load_folder("a1", "INBOX").unwrap().messages.len(), 2501, "the one left out listed");
+}
+
 /// The worker lists a big folder whole once, then only its newest before each next batch of
 /// downloads ahead, till every message is here.
 #[test]

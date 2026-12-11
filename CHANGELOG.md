@@ -42,6 +42,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - The size limit for messages downloaded ahead to read offline is 20 MB to start, where it was 2 MB (and couldn't be changed). (#448)
 - With every message kept on an Exchange account, a big folder's newest thousand show in seconds and the rest follow, where nothing showed until every message's details had come. (#448)
 - With every message kept on an Exchange account, a big folder listed whole downloads its next thousand at once, where its whole list (half an hour for 57,000 messages) was read again before each. (#448)
+- With every message kept on an Exchange account, more new mail than a thousand coming while a folder downloads, or **Show more** on it, lists the folder again, where the older messages were left out until the next full sync. (#448)
 - A change to `keymap.json` takes effect when you come back to MailCraft's window, with no restart (#414).
 - A long conversation's list, over the message in the reading pane, folds its middle: the first message and the last three show, with the one open and any unread, and **7 more** where the others are lists them all (**Show fewer** folds them again). Twenty replies filled the pane, with the message far below them (#412).
 - In the message list, **Left** collapses the group the message is in and **Right** expands it again (the other way round in Arabic and Hebrew), and **Up** and **Down** stop on a collapsed group's heading, as Outlook's do, where they went past it.

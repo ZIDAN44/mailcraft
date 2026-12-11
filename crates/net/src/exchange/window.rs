@@ -83,7 +83,7 @@ pub(crate) fn sync_folder_as<W: Window>(
     // short of it (on a real mailbox, 15,991 of 16,000), and the rest was never listed. Once
     // the part asked for is past the total, it's done, whatever the listing left out.
     let total_here = usize::try_from(total).unwrap_or(usize::MAX);
-    let more_listed = !opts.newest_only && window < opts.window && window < total_here && newest.len() < total_here;
+    let mut more_listed = !opts.newest_only && window < opts.window && window < total_here && newest.len() < total_here;
     fs.validity = VALIDITY;
     let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
     // Found by a search of the server past the window: kept while still in the folder (asked
@@ -116,6 +116,13 @@ pub(crate) fn sync_folder_as<W: Window>(
     // a pass over the folder.)
     let mut have = kept_numbers(&fs);
     let missing: Vec<String> = newest.iter().filter(|(id, _)| !have.contains(&st.number(id))).map(|(id, _)| id.clone()).collect();
+    // Only the newest asked, and every one of them new, with more in the folder: more mail came
+    // since the list was whole than the newest take, and what's between them and the list here
+    // was never listed. The next sync lists the folder again (found in review: 1,001 new
+    // messages left one out till the next whole listing).
+    if opts.newest_only && !newest.is_empty() && missing.len() == newest.len() && newest.len() < total_here {
+        more_listed = true;
+    }
     for it in c.headers_of(&missing, listed)? {
         let Some(item_id) = W::id_of(&it) else { continue };
         let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(item_id) };
