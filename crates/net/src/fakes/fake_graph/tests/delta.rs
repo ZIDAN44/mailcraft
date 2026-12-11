@@ -1,0 +1,175 @@
+//! Issue #460: a Microsoft 365 folder brought up to date by Graph's delta queries: a sync asks
+//! what changed since the last one, not the whole window again (minutes at each start on a big
+//! mailbox).
+
+use mailcraft_store::Store;
+
+use super::*;
+
+/// A server whose Inbox holds `n` messages, a day apart (`Note 0` the oldest), and a folder
+/// beside it: the server, the Inbox's id, the other's and the messages'.
+fn inbox_of(n: u32) -> (Server, String, String, Vec<String>) {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    let other = d.folder("Kept", None, None);
+    let ids =
+        (0..n).map(|i| d.deliver(&inbox, &mail(&format!("Note {i}"), &format!("n{i}")), false, &format!("2024-03-{:02}T09:00:00Z", i + 1))).collect();
+    (serve(d), inbox, other, ids)
+}
+
+/// Signed in, the folders listed: the client, its state and a store.
+fn signed_in(server: &Server, name: &str) -> (crate::graph::Client, crate::jmap::State, Store) {
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    (c, st, crate::fake::store(name))
+}
+
+fn options(window: usize) -> crate::sync::SyncOptions {
+    crate::sync::SyncOptions { window, prefetch: 0, ..Default::default() }
+}
+
+/// The Inbox synced: what it changed, and the requests it made.
+fn sync(
+    server: &Server,
+    (c, st, store): &mut (crate::graph::Client, crate::jmap::State, Store),
+    window: usize,
+) -> (crate::sync::SyncReport, Vec<String>) {
+    server.data.lock().unwrap().calls.clear();
+    let r = crate::graph::sync_folder(c, st, store, "a1", "INBOX", &options(window)).unwrap();
+    (r, server.data.lock().unwrap().calls.clone())
+}
+
+fn subjects(store: &Store) -> Vec<String> {
+    store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.subject.clone()).collect()
+}
+
+/// Whether a request listed the folder's messages (not what changed in it).
+fn listing(call: &str) -> bool {
+    call.contains("/messages?$top=") && !call.contains("$skip=")
+}
+
+/// After the first sync, a sync asks what changed and nothing else: mail read elsewhere,
+/// deleted, moved out and come in shows; nothing changed, two requests (what changed, and the
+/// folder's counts).
+#[test]
+fn a_sync_after_the_first_asks_only_what_changed() {
+    let (server, inbox, other, ids) = inbox_of(5);
+    let mut s = signed_in(&server, "graph-delta");
+    let (first, calls) = sync(&server, &mut s, 1000);
+    assert_eq!(first.new, 5);
+    assert!(calls.iter().any(|c| c.contains("/messages/delta?")), "{calls:?}");
+    assert!(!calls.iter().any(|c| listing(c)), "{calls:?}");
+    assert!(s.1.deltas.contains_key(&inbox), "its link kept: {:?}", s.1.deltas);
+    {
+        let mut d = server.data.lock().unwrap();
+        d.messages.iter_mut().filter(|m| m.id == ids[4]).for_each(|m| m.read = true);
+        d.messages.retain(|m| m.id != ids[3]);
+        d.messages.iter_mut().filter(|m| m.id == ids[2]).for_each(|m| m.folder = other.clone());
+        d.deliver(&inbox, &mail("Fresh", "fresh"), false, "2024-04-01T09:00:00Z");
+    }
+    let (r, calls) = sync(&server, &mut s, 1000);
+    assert_eq!((r.new, r.changed, r.removed, r.total, r.unread), (1, 1, 2, 4, 3), "{calls:?}");
+    assert_eq!(subjects(&s.2), ["Fresh", "Note 4", "Note 1", "Note 0"]);
+    let read = s.2.load_folder("a1", "INBOX").unwrap().messages.iter().find(|m| m.subject == "Note 4").map(|m| m.flags.seen);
+    assert_eq!(read, Some(true));
+    assert!(!calls.iter().any(|c| listing(c) || c.contains("$skip=")), "not listed again: {calls:?}");
+    let (quiet, calls) = sync(&server, &mut s, 1000);
+    assert!(!quiet.touched(), "{quiet:?}");
+    assert_eq!(calls.len(), 2, "what changed, and the counts: {calls:?}");
+    assert!(server.data.lock().unwrap().violations.is_empty());
+}
+
+/// The first sync of a folder fuller than the window brings in the newest window alone (from
+/// when the window's oldest came); asked to keep more (Show more), the folder is listed again.
+#[test]
+fn the_first_round_is_the_newest_window_and_a_bigger_one_lists_again() {
+    let (server, _, _, _) = inbox_of(6);
+    let mut s = signed_in(&server, "graph-delta-window");
+    let (first, calls) = sync(&server, &mut s, 3);
+    assert_eq!(first.new, 3);
+    assert!(calls.iter().any(|c| c.contains("/messages/delta?") && c.contains("$filter=receivedDateTime%20ge%202024-03-04T09")), "{calls:?}");
+    assert_eq!(subjects(&s.2), ["Note 5", "Note 4", "Note 3"]);
+    let (more, _) = sync(&server, &mut s, 6);
+    assert_eq!(more.new, 3);
+    assert_eq!(subjects(&s.2).len(), 6);
+    let (quiet, calls) = sync(&server, &mut s, 6);
+    assert!(!quiet.touched() && calls.len() == 2, "{quiet:?} {calls:?}");
+}
+
+/// A delta link Graph no longer knows (410 Gone): the folder is listed again through a new
+/// round, what went meanwhile gone, and the next sync asks what changed again.
+#[test]
+fn a_link_graph_forgot_lists_the_folder_again() {
+    let (server, inbox, _, ids) = inbox_of(4);
+    let mut s = signed_in(&server, "graph-delta-gone");
+    sync(&server, &mut s, 1000);
+    let link = s.1.deltas.get(&inbox).cloned();
+    {
+        let mut d = server.data.lock().unwrap();
+        d.delta_gone = true;
+        d.messages.retain(|m| m.id != ids[0]);
+    }
+    let (r, calls) = sync(&server, &mut s, 1000);
+    assert_eq!((r.new, r.removed), (0, 1), "{calls:?}");
+    assert!(calls.iter().any(|c| c.contains("$skip=")), "a first round again: {calls:?}");
+    assert_ne!(s.1.deltas.get(&inbox), link.as_ref(), "a new link");
+    server.data.lock().unwrap().deliver(&inbox, &mail("Later", "later"), false, "2024-05-01T09:00:00Z");
+    let (r, calls) = sync(&server, &mut s, 1000);
+    assert_eq!(r.new, 1);
+    assert!(!calls.iter().any(|c| listing(c) || c.contains("$skip=")), "what changed asked again: {calls:?}");
+}
+
+/// A server that doesn't take delta queries: its folders are listed whole, as before, without
+/// asking again on this run.
+#[test]
+fn a_server_without_delta_queries_is_listed_whole() {
+    let (server, inbox, _, ids) = inbox_of(3);
+    server.data.lock().unwrap().delta_refused = true;
+    let mut s = signed_in(&server, "graph-delta-refused");
+    let (first, calls) = sync(&server, &mut s, 1000);
+    assert_eq!(first.new, 3);
+    assert!(calls.iter().any(|c| listing(c)), "{calls:?}");
+    assert!(s.1.delta_refused && s.1.deltas.is_empty());
+    server.data.lock().unwrap().messages.retain(|m| m.id != ids[1]);
+    let (r, calls) = sync(&server, &mut s, 1000);
+    assert_eq!(r.removed, 1);
+    assert!(!calls.iter().any(|c| c.contains("/messages/delta?")), "not asked again: {calls:?}");
+    assert!(calls.iter().any(|c| c.contains(&inbox)));
+}
+
+/// A forgotten link answered with another 40X than 410 (Microsoft's documentation says "a
+/// 40X-series error" with a code such as `syncStateNotFound`): the folder is listed again, where
+/// the sync of it failed, at every sync.
+#[test]
+fn a_link_graph_forgot_with_a_404_lists_the_folder_again() {
+    let (server, inbox, _, ids) = inbox_of(3);
+    let mut s = signed_in(&server, "graph-delta-gone-404");
+    sync(&server, &mut s, 1000);
+    {
+        let mut d = server.data.lock().unwrap();
+        (d.delta_gone, d.delta_gone_status) = (true, Some(404));
+        d.messages.retain(|m| m.id != ids[0]);
+    }
+    let (r, calls) = sync(&server, &mut s, 1000);
+    assert_eq!((r.new, r.removed), (0, 1), "{calls:?}");
+    assert!(s.1.deltas.contains_key(&inbox), "a new link");
+}
+
+/// Keep all messages (no window), or a window past what a filtered delta query says (5,000):
+/// the folder is listed whole, as before, and never asked to skip more than it holds; back to a
+/// smaller window, what changed is asked again.
+#[test]
+fn a_window_past_what_a_delta_query_says_is_listed_whole() {
+    let (server, inbox, _, _) = inbox_of(4);
+    let mut s = signed_in(&server, "graph-delta-all");
+    for window in [usize::MAX, 5_001] {
+        let (r, calls) = sync(&server, &mut s, window);
+        assert!(!calls.iter().any(|c| c.contains("/messages/delta?") || c.contains("$skip=")), "{calls:?}");
+        assert!(calls.iter().any(|c| listing(c)), "{calls:?}");
+        assert_eq!(subjects(&s.2).len(), 4, "{r:?}");
+        assert!(!s.1.deltas.contains_key(&inbox));
+    }
+    let (_, calls) = sync(&server, &mut s, 1000);
+    assert!(calls.iter().any(|c| c.contains("/messages/delta?")), "{calls:?}");
+}

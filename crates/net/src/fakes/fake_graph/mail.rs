@@ -86,6 +86,7 @@ impl Data {
                 }
             }
             ("GET", ["me", "mailFolders", id, "messages"]) => self.messages_in(id, path, query, base),
+            ("GET", ["me", "mailFolders", id, "messages", "delta"]) => self.delta(id, path, query, base),
             _ => not_found(),
         }
     }

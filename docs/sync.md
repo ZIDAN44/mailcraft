@@ -113,6 +113,14 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
   - It fetches headers in `$batch` requests and waits as told by `Retry-After` when the server
     answers 429 (too many requests).
   - It sends the message's MIME source with `sendMail`.
+  - Each folder is brought up to date by a delta query (`/messages/delta`, `graph/sync/delta.rs`):
+    its first sync lists its newest window through one, and the link that ends it, kept in
+    `jmap.json`, says what changed since at the next. A link Graph no longer knows (410) lists
+    the folder again (another 40X with a lost sync state too); a server that refuses delta
+    queries has its folders listed whole, and so does a window past 5,000 (Keep all messages),
+    what a delta query filtered by date says at most.
+  - The Inbox is read every 2 minutes, and between the folders of a full sync that takes
+    longer.
 - **EWS** (`crates/net/src/exchange/ews.rs`), Exchange Web Services, serves on-premises Exchange
   2010 SP2 and later.
   - It signs in with NTLMv2 (Windows sign-in) or Basic, and finds the server with Autodiscover.

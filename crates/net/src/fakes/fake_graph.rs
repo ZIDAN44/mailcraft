@@ -188,6 +188,19 @@ pub struct Data {
     /// What the client did that the fake checks it never does, each answered 400: the test
     /// fails on any left here when the server is dropped (see [`Server`]'s `Drop`).
     pub violations: Vec<String>,
+    /// Each listing of a folder's messages answered this much later (a big mailbox's full sync,
+    /// issue #460), a delta round's pages too.
+    pub mail_slow: Option<std::time::Duration>,
+    /// Delta queries ([`delta`]): what each round saw, by its token; the pages of rounds being
+    /// read. The next delta link asked is answered 410 Gone (Graph forgot it), once; every delta
+    /// query is refused (a server without them).
+    delta_seen: Vec<delta::Seen>,
+    delta_pages: Vec<(Vec<Value>, String)>,
+    pub delta_gone: bool,
+    /// The status that forgotten link is answered with, when not 410 (another 40X, as
+    /// Microsoft's documentation allows).
+    pub delta_gone_status: Option<u16>,
+    pub delta_refused: bool,
     /// The bearer token and headers of the request being answered.
     bearer: String,
     headers: Vec<(String, String)>,
@@ -565,6 +578,10 @@ pub fn serve(data: Data) -> Server {
             if let Some(held) = held {
                 held.wait();
             }
+            let slow = shared.lock().unwrap().mail_slow.filter(|_| r.target.contains("/messages?") || r.target.contains("/messages/delta?"));
+            if let Some(slow) = slow {
+                std::thread::sleep(slow);
+            }
             let (bearer, directory_bearer) = {
                 let d = shared.lock().unwrap();
                 (format!("Bearer {}", d.token.clone().unwrap_or_else(|| TOKEN.into())), d.directory_token.clone().map(|t| format!("Bearer {t}")))
@@ -608,6 +625,7 @@ pub fn serve(data: Data) -> Server {
 }
 
 mod calendars;
+mod delta;
 mod directory;
 mod mail;
 #[cfg(test)]
