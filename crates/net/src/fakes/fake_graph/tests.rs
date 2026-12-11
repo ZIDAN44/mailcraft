@@ -407,7 +407,18 @@ fn one_unreadable_message_holds_up_nothing() {
 /// bytes), then whole, downloaded on the account's second connection.
 #[test]
 fn a_message_with_files_comes_as_its_text_first() {
-    let mut d = Data::default();
+    text_first_comes(Data::default(), "graph-text-first");
+}
+
+/// Found in use: Graph refuses a file's `contentId` asked of every attachment (HTTP 400), and no
+/// message came as its text first. A server that refuses it asked by the file's type too gives
+/// the text first without it.
+#[test]
+fn a_server_refusing_a_files_content_id_still_gives_the_text_first() {
+    text_first_comes(Data { no_cast_select: true, ..Data::default() }, "graph-text-first-no-cast");
+}
+
+fn text_first_comes(mut d: Data, name: &str) {
     let inbox = d.folder("Inbox", None, Some("inbox"));
     let big = "A".repeat(3 << 20);
     let raw = format!(
@@ -417,7 +428,7 @@ fn a_message_with_files_comes_as_its_text_first() {
     );
     d.deliver(&inbox, raw.as_bytes(), false, "2024-05-06T10:00:00Z");
     let server = serve(d);
-    let store = crate::fake::store("graph-text-first");
+    let store = crate::fake::store(name);
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account = account("a1", &server.base);
     pool.submit(Job::Start { account, password: Some(Secret(TOKEN.into())) });

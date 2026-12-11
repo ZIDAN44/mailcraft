@@ -156,6 +156,17 @@ impl Data {
                 ok(json!({ "id": id, "parentFolderId": drafts }))
             }
             // With its body and files' list (a message's text first, issue #24).
+            // As Graph: `contentId` is a file's own, not every attachment's.
+            ("GET", ["me", "messages", _])
+                if query.contains("$expand=attachments")
+                    && query.split([',', '(', ')', '&']).any(|f| f == "contentId" || (self.no_cast_select && f.ends_with("/contentId"))) =>
+            {
+                error(
+                    400,
+                    "BadRequest",
+                    "Parsing OData Select and Expand failed: Could not find a property named 'contentId' on type 'microsoft.graph.attachment'.",
+                )
+            }
             ("GET", ["me", "messages", id]) if query.contains("$expand=attachments") => match self.message(id) {
                 Some(m) => {
                     let mut v = self.message_json(m);
