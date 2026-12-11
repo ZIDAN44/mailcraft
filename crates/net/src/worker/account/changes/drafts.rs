@@ -502,8 +502,20 @@ impl Worker {
                 .ok_or_else(|| NetError::Closed("the account was removed".into()))??;
             return Ok((folder.to_string(), false));
         }
+        // An API server's earlier copies of the same draft (#462): filed by a save the session
+        // didn't know of yet (Drafts not listed after it), so the next save replaced nothing, and
+        // a copy stayed in Drafts after the message was sent. Looked for where IMAP's are, below.
+        let api = matches!(self.conn, Some(Conn::Jmap(_) | Conn::Graph(_) | Conn::Ews(_)));
+        let earlier = if api && (again || replaces.is_none()) { self.listed_copies(folder, message_id, replaces.as_ref()) } else { Vec::new() };
         if let Some(r) = self.conn.as_mut().and_then(|c| c.file_api_draft(&self.jstate, folder, raw, replaces.as_ref())) {
             r?;
+            // Only the replaced copy's failure is the filing's, as on IMAP ([`Self::remove_copies`]).
+            if !earlier.is_empty()
+                && let Some(c) = self.conn.as_mut()
+                && let Err(e) = c.apply_remote(&self.jstate, &Op::Expunge { keys: earlier }, None)
+            {
+                log::info!("{}: an earlier copy of a draft stays: {e}", self.acc.id);
+            }
             return Ok((folder.to_string(), false));
         }
         // A server without Drafts gets one, as it gets Sent Items: once its folders are known
@@ -539,6 +551,23 @@ impl Worker {
         let (filed, made) = self.file_in(&filed, FolderRole::Drafts, "\\Draft \\Seen", &copy)?;
         self.remove_copies(&own, replaces, trash.as_deref())?;
         Ok((filed, made))
+    }
+
+    /// The copies of a draft (its Message-ID) in `folder` on an API server, as this computer last
+    /// listed it (each filing lists it again), but the copy the filing replaces (`but`): its own,
+    /// as the session finds the copy it sends from Drafts by its Message-ID. Sixteen at most.
+    fn listed_copies(&self, folder: &str, message_id: &str, but: Option<&MessageKey>) -> Vec<MessageKey> {
+        if message_id.is_empty() {
+            return Vec::new();
+        }
+        let Ok(listed) = self.store.load_folder(&self.acc.id, folder) else { return Vec::new() };
+        listed
+            .messages
+            .iter()
+            .filter(|m| mailcraft_model::thread::norm_id(&m.message_id) == message_id && Some(&m.key) != but)
+            .map(|m| m.key.clone())
+            .take(16)
+            .collect()
     }
 
     /// A draft filed on the server (`source`: what it is; `filed`: where, and whether that folder

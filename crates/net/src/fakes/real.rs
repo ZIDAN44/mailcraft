@@ -5,6 +5,7 @@ mod real_dav_guest_copies;
 mod real_dav_lookups;
 mod real_ews;
 mod real_ews_changes;
+mod real_ews_drafts;
 mod real_ews_meetings;
 mod real_ews_proxy;
 mod real_layout;
