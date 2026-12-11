@@ -173,3 +173,36 @@ fn a_window_past_what_a_delta_query_says_is_listed_whole() {
     let (_, calls) = sync(&server, &mut s, 1000);
     assert!(calls.iter().any(|c| c.contains("/messages/delta?")), "{calls:?}");
 }
+
+/// Issue #463: after a message is sent, Sent Items is read at once and again as Graph files the
+/// copy; each read asks what changed. Each listed the folder's newest thousand again, and a big
+/// Sent Items said "Updating Sent Items…" a long while after every message sent.
+#[test]
+fn reading_sent_items_after_a_send_asks_only_what_changed() {
+    let mut d = Data { file_late: true, ..Default::default() };
+    d.folder("Inbox", None, Some("inbox"));
+    let sent = d.folder("Sent Items", None, Some("sentitems"));
+    for i in 0..1500 {
+        d.deliver(&sent, &mail(&format!("Sent {i}"), &format!("s{i}")), true, "2024-03-01T09:00:00Z");
+    }
+    let server = serve(d);
+    let store = crate::fake::store("graph-delta-sent");
+    let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::Start { account: account("a1", &server.base), password: Some(Secret(TOKEN.into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    server.data.lock().unwrap().calls.clear();
+    pool.submit(Job::Send {
+        account: "a1".into(),
+        id: 1,
+        raw: mail("Poster", "poster"),
+        from: "me@contoso.example".into(),
+        recipients: vec!["zoe@contoso.example".into()],
+        sent_folder: Some("Sent Items".into()),
+    });
+    until(&pool, "sent", |e| matches!(e, Event::Sent { .. }));
+    eventually("the copy in Sent Items", || store.load_folder("a1", "Sent Items").is_ok_and(|f| f.messages.iter().any(|m| m.subject == "Poster")));
+    let calls = server.data.lock().unwrap().calls.clone();
+    assert!(calls.iter().filter(|c| c.contains("/messages/delta?")).count() >= 2, "read at once and again: {calls:?}");
+    assert!(!calls.iter().any(|c| listing(c) || c.contains("$skip=")), "not listed again: {calls:?}");
+    pool.submit(Job::Remove { account: "a1".into() });
+}
