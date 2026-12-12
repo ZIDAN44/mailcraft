@@ -414,6 +414,41 @@ fn a_rule_with_what_xml_does_not_allow_reads_back_the_same() {
     assert_eq!((&back.conditions, &back.actions), (&rule.conditions, &rule.actions));
 }
 
+/// What the fuzz run found: damaged tags (quotes in them) give an element a name with a `>` in
+/// it, or an attribute one with a quote. A rule's actions, kept to send back as they came, are
+/// written with those names and read otherwise then (it stops no more; its folder is lost), so a
+/// rule edited here would be sent as another. Such a rule isn't said as MailCraft's own; one
+/// that is reads back edited, as the fuzz target checks.
+#[test]
+fn a_rule_that_reads_otherwise_written_back_is_kept_as_it_is() {
+    let stops = "<GetInboxRulesResponse ResponseClass=\"Success\"><InboxRules><Rule><RuleId>x</RuleId><IsEnabled>true</IsEnabled>\
+         <Conditions><ContainsSubjectStrings><String>invoice</String></ContainsSubjectStrings></Conditions><Actions><MarkAsRead>true</MarkAsRead>\
+         <StopProcessingRules>true<x\"?><s>E</t:Actions>\"/></StopProcessingRules></Actions></Rule></InboxRules></GetInboxRulesResponse>";
+    let rules = crate::ews::read_rules_answer(stops).unwrap();
+    let [rule] = rules.rules.as_slice() else { panic!("{rules:?}") };
+    assert_eq!(rule.rule, None, "{}", rule.raw);
+    // Kept as it is: still turned on or off, moved or deleted as the server wrote it.
+    assert!(rule.raw.contains("<t:Actions>"), "{}", rule.raw);
+    for answer in [stops, include_str!("../../../../../../fuzz/seeds/ews/rules-damaged.xml")] {
+        for r in crate::ews::read_rules_answer(answer).unwrap().rules {
+            let Some(rule) = &r.rule else { continue };
+            let mut changed = rule.clone();
+            let Some(first) = changed.conditions.iter_mut().find(|c| !matches!(c, Condition::HasAttachment)) else { continue };
+            *first = match first {
+                Condition::From(_) => Condition::From("new@fuzz.example".into()),
+                Condition::To(_) => Condition::To("new@fuzz.example".into()),
+                _ => Condition::Subject("new".into()),
+            };
+            let written = crate::ews::rule_written_over(&r, &changed).unwrap();
+            let again = format!(
+                "<GetInboxRulesResponse ResponseClass=\"Success\"><InboxRules><Rule><RuleId>x</RuleId><IsEnabled>true</IsEnabled>{written}</Rule></InboxRules></GetInboxRulesResponse>"
+            );
+            let back = crate::ews::read_rules_answer(&again).unwrap().rules.remove(0).rule;
+            assert_eq!(back.map(|b| b.conditions), Some(changed.conditions), "{written}");
+        }
+    }
+}
+
 /// A text of a rule's condition as one could be typed: no spaces at its ends.
 fn typed() -> impl proptest::strategy::Strategy<Value = String> {
     "[a-z]([a-z0-9 .@_-]{0,8}[a-z0-9])?"
