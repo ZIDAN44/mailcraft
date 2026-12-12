@@ -7,10 +7,21 @@ impl Data {
     /// events changed or deleted (this mailbox's own only, as Graph's `/me/events`), a series'
     /// occurrences, reminders answered, contacts.
     pub(super) fn on_pim(&mut self, method: &str, parts: &[&str], input: &Value, query: &str) -> Answer {
+        if self.tasks_forbidden && matches!(parts, ["me", "todo", ..]) {
+            return forbidden();
+        }
+        if matches!(parts, ["me", "todo", ..])
+            && (self.headers.iter().any(|(name, value)| name.eq_ignore_ascii_case("Prefer") && !value.is_empty()) || query.contains("$select="))
+        {
+            return error(400, "InvalidRequest", "To Do requests don't take Outlook mail preferences or this select");
+        }
         match (method, parts) {
             // Not an id of Graph's at all: one starting `MALFORMED`.
             ("DELETE", ["me", "events" | "contacts", id]) if id.starts_with("MALFORMED") => error(400, "ErrorInvalidIdMalformed", "Id is malformed."),
             ("GET", ["me", "calendars"]) => {
+                if self.calendars_forbidden {
+                    return error(503, "ServiceUnavailable", "calendar discovery failed");
+                }
                 let hex = |id: &str| self.colors.iter().find(|(c, _)| c == id).map_or("", |(_, h)| h.as_str());
                 let list: Vec<Value> =
                     self.calendars.iter().map(|(id, name)| json!({"id": id, "name": name, "canEdit": true, "hexColor": hex(id)})).collect();
@@ -100,6 +111,45 @@ impl Data {
                 }
                 self.reminders.push(((*action).to_string(), (*id).to_string(), input.clone()));
                 (202, Vec::new(), "text/plain")
+            }
+            ("GET", ["me", "todo", "lists"]) => ok(json!({
+                "value": self.task_lists.iter().map(|(id, name)| json!({"id": id, "displayName": name, "isOwner": true})).collect::<Vec<_>>()
+            })),
+            ("POST", ["me", "todo", "lists"]) => {
+                let id = self.id("TL");
+                let name = input.get("displayName").and_then(Value::as_str).unwrap_or("").to_string();
+                self.task_lists.push((id.clone(), name.clone()));
+                answer(201, &json!({"id": id, "displayName": name}))
+            }
+            ("GET", ["me", "todo", "lists", list, "tasks"]) => ok(json!({
+                "value": self.tasks.iter().filter(|t| t["list"] == *list).cloned().collect::<Vec<_>>()
+            })),
+            ("POST", ["me", "todo", "lists", list, "tasks"]) => {
+                if !self.task_lists.iter().any(|(id, _)| id == list) {
+                    return not_found();
+                }
+                let id = self.id("TD");
+                let mut task = input.clone();
+                task["id"] = json!(id);
+                task["list"] = json!(list);
+                task["@odata.etag"] = json!("t1");
+                task["lastModifiedDateTime"] = json!("2026-10-20T12:00:00Z");
+                self.tasks.push(task.clone());
+                answer(201, &task)
+            }
+            ("PATCH", ["me", "todo", "lists", list, "tasks", id]) => {
+                let Some(task) = self.tasks.iter_mut().find(|t| t["list"] == *list && t["id"] == *id) else {
+                    return not_found();
+                };
+                merge(task, input);
+                task["@odata.etag"] = json!("t2");
+                task["lastModifiedDateTime"] = json!("2026-10-20T13:00:00Z");
+                ok(task.clone())
+            }
+            ("DELETE", ["me", "todo", "lists", list, "tasks", id]) => {
+                let before = self.tasks.len();
+                self.tasks.retain(|t| t["list"] != *list || t["id"] != *id);
+                if before == self.tasks.len() { not_found() } else { (204, Vec::new(), "text/plain") }
             }
             _ => not_found(),
         }

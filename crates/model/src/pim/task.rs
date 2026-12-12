@@ -2,8 +2,8 @@
 //! is due, how far along it is, and when it was done. Kept on this computer; for an on-premises
 //! Exchange account in its mailbox's Tasks folder too (issue #161), as Outlook keeps them; and on
 //! a CalDAV server in its task lists (issue #201: Nextcloud, SOGo, Stalwart, Radicale), each a
-//! calendar collection that takes `VTODO`s. No Microsoft To Do sync. They go in and out of
-//! calendar files as `VTODO`s (RFC 5545 §3.6.2).
+//! calendar collection that takes `VTODO`s, and for a Microsoft 365 account in Microsoft To Do.
+//! They go in and out of calendar files as `VTODO`s (RFC 5545 §3.6.2).
 
 use serde::{Deserialize, Serialize};
 
@@ -224,8 +224,8 @@ impl Task {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredTask {
     pub task: Task,
-    /// The CalDAV task list it's in ([`TaskList::id`]); empty for one kept here, or in an
-    /// Exchange account's Tasks folder.
+    /// The server task list it's in ([`TaskList::id`]); empty for one kept here, or in an
+    /// on-premises Exchange account's Tasks folder.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub list: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]

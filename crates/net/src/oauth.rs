@@ -175,7 +175,7 @@ pub fn directory_provider(account: &mailcraft_model::AccountConfig) -> Option<Pr
     Some(p)
 }
 
-const GRAPH_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared https://graph.microsoft.com/Contacts.ReadWrite offline_access";
+const GRAPH_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared https://graph.microsoft.com/Contacts.ReadWrite https://graph.microsoft.com/Tasks.ReadWrite offline_access";
 
 /// What reading and sending from the shared mailboxes the account was given Full Access to takes,
 /// on top of [`GRAPH_SCOPE`]: asked for only when the account has shared mailboxes, never with
@@ -544,6 +544,7 @@ pub(crate) mod tests {
         let shared = provider_for_account(&a).unwrap();
         assert!(shared.scope.contains("Mail.ReadWrite.Shared"), "{}", shared.scope);
         assert!(shared.scope.contains("Mail.Send.Shared"), "{}", shared.scope);
+        assert!(shared.scope.contains("Tasks.ReadWrite"), "{}", shared.scope);
         assert!(shared.scope.contains("offline_access"), "{}", shared.scope);
     }
 

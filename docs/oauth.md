@@ -39,7 +39,7 @@ program from taking over the sign-in.
    - An account over IMAP: `IMAP.AccessAsUser.All` and `SMTP.Send` at `outlook.office.com`.
    - An account through Microsoft Graph: `Mail.ReadWrite`, `Mail.Send`,
      `MailboxSettings.ReadWrite`, `Calendars.ReadWrite`, `Calendars.ReadWrite.Shared` and
-     `Contacts.ReadWrite`. With shared mailboxes added to the account, Microsoft's
+     `Contacts.ReadWrite`, and `Tasks.ReadWrite`. With shared mailboxes added to the account, Microsoft's
      permissions for reading and sending other people's mail through a delegated access are
      asked too: `Mail.ReadWrite.Shared` and `Mail.Send.Shared`.
    - Searching a work or school directory, asked the first time someone allows it:
@@ -152,7 +152,7 @@ IMAP is turned off for the account, or the browser signed in as a different acco
 3. Sync again.
 
 Or choose **Use Microsoft Graph** instead. It needs no IMAP, and it adds your calendar and
-contacts.
+contacts and Microsoft To Do tasks.
 
 ## Your organisation needs to approve MailCraft
 

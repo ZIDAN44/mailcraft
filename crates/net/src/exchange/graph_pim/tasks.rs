@@ -1,0 +1,302 @@
+//! Microsoft To Do lists and tasks through Microsoft Graph.
+
+use mailcraft_model::pim::{StoredTask, Task, TaskList, TaskPriority, TaskStatus, task_day};
+
+use super::*;
+
+const HREF: &str = "graph-task:";
+const MAX_TASKS: usize = 20_000;
+
+pub(super) fn is_href(href: &str) -> bool {
+    href.starts_with(HREF)
+}
+
+fn href(list: &str, id: &str) -> String {
+    format!("{HREF}{}/{}", crate::http::pct(list), crate::http::pct(id))
+}
+
+fn href_parts(value: &str) -> Option<(String, String)> {
+    let rest = value.strip_prefix(HREF)?;
+    let (list, id) = rest.split_once('/')?;
+    if list.is_empty() || id.is_empty() {
+        return None;
+    }
+    Some((crate::oauth::unpct(list), crate::oauth::unpct(id)))
+}
+
+fn path(list: &str, id: Option<&str>) -> String {
+    match id {
+        Some(id) => format!("/me/todo/lists/{}/tasks/{}", seg(list), seg(id)),
+        None => format!("/me/todo/lists/{}/tasks", seg(list)),
+    }
+}
+
+fn task_path(href: &str) -> Result<String> {
+    let (list, id) = href_parts(href).ok_or_else(|| NetError::No(format!("{}: invalid task id", what())))?;
+    Ok(path(&list, Some(&id)))
+}
+
+fn what() -> &'static str {
+    "Microsoft To Do"
+}
+
+fn refusal(e: &NetError) -> String {
+    match e {
+        NetError::No(message) if message.starts_with("HTTP 403") => {
+            format!("sign in again to allow MailCraft to sync Microsoft To Do tasks ({message})")
+        }
+        _ => format!("{}: {e}", what()),
+    }
+}
+
+/// A task list as Graph gives it.
+fn list_of(v: &Value) -> Option<TaskList> {
+    let id = s(v, "id");
+    if id.is_empty() {
+        return None;
+    }
+    Some(TaskList {
+        id,
+        name: s(v, "displayName"),
+        read_only: !v.get("isOwner").and_then(Value::as_bool).unwrap_or(true),
+        ctag: String::new(),
+        tasks_only: true,
+        foreign: v.get("isShared").and_then(Value::as_bool).unwrap_or(false),
+    })
+}
+
+/// Make requested lists, then list all of them. A missing Tasks permission is reported with the
+/// rest of the PIM sync left intact so mail, calendars and contacts still sync.
+pub(super) fn lists(c: &Client, pim: &Pim, out: &mut DavSync) -> Option<Vec<TaskList>> {
+    for name in &pim.new_task_lists {
+        match c.post("/me/todo/lists", &json!({"displayName": name})) {
+            Ok(_) => out.made_task_lists.push(name.clone()),
+            Err(e) => out.errors.push(refusal(&e)),
+        }
+    }
+    match c.all("/me/todo/lists", 200) {
+        Ok(values) => Some(values.iter().filter_map(list_of).collect()),
+        Err(e) => {
+            out.errors.push(refusal(&e));
+            None
+        }
+    }
+}
+
+/// Delete a Graph task whose item id includes its list id.
+pub(super) fn delete(c: &Client, href: &str) -> std::result::Result<(), String> {
+    match task_path(href) {
+        Err(e) => Err(refusal(&e)),
+        Ok(path) => c
+            .send_raw("DELETE", &path, "application/json", Vec::new())
+            .map(|_| ())
+            .or_else(|e| if crate::ews::gone(&e) || crate::ews::no_such_id(&e) { Ok(()) } else { Err(refusal(&e)) }),
+    }
+}
+
+/// Delete tasks after the rest of the PIM pass's fallible reads, so every acknowledgement is
+/// returned to the engine.
+pub(super) fn push_deletions(c: &Client, pim: &Pim, out: &mut DavSync) {
+    for item in pim.deleted.iter().filter(|item| is_href(&item.href)) {
+        match delete(c, &item.href) {
+            Ok(()) => out.deleted.push(item.href.clone()),
+            Err(e) => out.errors.push(e),
+        }
+    }
+}
+
+fn body_text(v: &Value) -> String {
+    let body = v.get("body").cloned().unwrap_or(Value::Null);
+    let content = s(&body, "content");
+    if s(&body, "contentType").eq_ignore_ascii_case("html") { mailcraft_mime::html_to_text(&content) } else { content }
+        .trim_end()
+        .chars()
+        .take(mailcraft_model::pim::TASK_NOTES_KEPT)
+        .collect()
+}
+
+fn status(value: &str) -> TaskStatus {
+    if value.eq_ignore_ascii_case("waitingOnOthers") { TaskStatus::Waiting } else { TaskStatus::from_code(value).unwrap_or_default() }
+}
+
+fn status_name(value: TaskStatus) -> &'static str {
+    match value {
+        TaskStatus::Waiting => "waitingOnOthers",
+        other => other.code(),
+    }
+}
+
+/// A Graph `todoTask` as MailCraft's task.
+fn task_of(v: &Value, list: &str, uid: Option<&str>) -> Option<StoredTask> {
+    let id = s(v, "id");
+    if id.is_empty() {
+        return None;
+    }
+    let location = href(list, &id);
+    let modified = v.get("lastModifiedDateTime").and_then(Value::as_str).and_then(mailcraft_jmap::utc_date).unwrap_or(0);
+    let completed = when(v.get("completedDateTime"));
+    let status = status(&s(v, "status"));
+    let priority = TaskPriority::from_code(&s(v, "importance")).unwrap_or_default();
+    let categories = v
+        .get("categories")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).map(str::trim).filter(|x| !x.is_empty()).take(20).map(str::to_string).collect())
+        .unwrap_or_default();
+    let mut task = Task {
+        uid: uid.unwrap_or(&location).to_string(),
+        title: s(v, "title"),
+        notes: body_text(v),
+        start: when(v.get("startDateTime")).map(task_day),
+        due: when(v.get("dueDateTime")).map(task_day),
+        completed,
+        status,
+        percent: if status == TaskStatus::Completed { 100 } else { 0 },
+        priority,
+        categories,
+        reminder: if v.get("isReminderOn").and_then(Value::as_bool) == Some(true) { when(v.get("reminderDateTime")) } else { None },
+        rrule: v.get("recurrence").filter(|x| !x.is_null()).and_then(rrule_of),
+        modified,
+        ..Default::default()
+    };
+    task.settle(completed.unwrap_or(modified));
+    Some(StoredTask { task, list: list.into(), href: location, etag: s(v, "@odata.etag"), ..Default::default() })
+}
+
+fn recurrence_keeps(rule: &str, converted: &Value) -> bool {
+    let Some(back) = rrule_of(converted) else { return false };
+    let parts = |r: &str| {
+        r.split(';')
+            .filter_map(|part| part.split_once('='))
+            .map(|(key, value)| (key.trim().to_ascii_uppercase(), value.trim().to_ascii_uppercase()))
+            .collect::<std::collections::HashMap<_, _>>()
+    };
+    let before = parts(rule);
+    let after = parts(&back);
+    before.into_iter().all(|(key, value)| {
+        if (key == "INTERVAL" && value.parse::<u64>().is_ok_and(|n| n == 1)) || (key == "WKST" && value == "MO") {
+            return true;
+        }
+        after.get(&key).is_some_and(|kept| kept == &value)
+    })
+}
+
+fn recurrence_of_task(rule: &str, start: i64) -> Option<Value> {
+    let converted = recurrence_of(rule, start)?;
+    recurrence_keeps(rule, &converted).then_some(converted)
+}
+
+/// A MailCraft task as Graph's write shape.
+fn task_json(task: &Task, patch: bool) -> Result<Value> {
+    let html = task.notes.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('\n', "<br>");
+    let mut value = json!({
+        "title": task.title,
+        "body": {"contentType": "html", "content": html},
+        "importance": task.priority.code(),
+        "status": status_name(task.status),
+        "isReminderOn": task.reminder.is_some(),
+        "categories": task.categories,
+    });
+    let optional = |at: Option<i64>| at.map(date_time).unwrap_or(Value::Null);
+    if task.start.is_some() || patch {
+        value["startDateTime"] = optional(task.start);
+    }
+    if task.due.is_some() || patch {
+        value["dueDateTime"] = optional(task.due);
+    }
+    if task.reminder.is_some() || patch {
+        value["reminderDateTime"] = optional(task.reminder);
+    }
+    if task.completed.is_some() || patch {
+        value["completedDateTime"] = optional(task.completed);
+    }
+    if task.rrule.is_some() || patch {
+        let at = task.due.or(task.start).unwrap_or(task.modified);
+        value["recurrence"] = match task.rrule.as_deref() {
+            Some(rule) => {
+                recurrence_of_task(rule, at).ok_or_else(|| NetError::No(format!("Microsoft To Do can't keep this task's repeat rule: {rule}")))?
+            }
+            None => Value::Null,
+        };
+    }
+    Ok(value)
+}
+
+/// Tasks changed here, into their Microsoft To Do lists.
+pub(super) fn push(c: &Client, pim: &Pim, lists: &[TaskList], out: &mut DavSync) {
+    let known: std::collections::HashSet<&str> = lists.iter().filter(|l| !l.read_only).map(|l| l.id.as_str()).collect();
+    for stored in pim.tasks.iter().filter(|t| t.dirty && known.contains(t.list.as_str())) {
+        let body = match task_json(&stored.task, !stored.href.is_empty()) {
+            Ok(body) => body,
+            Err(e) => {
+                out.errors.push(format!("{}: {e}", stored.task.title));
+                continue;
+            }
+        };
+        let previous = if stored.href.is_empty() { None } else { href_parts(&stored.href) };
+        let changed = if stored.href.is_empty() {
+            c.post(&path(&stored.list, None), &body)
+        } else {
+            match task_path(&stored.href) {
+                Ok(path) => match serde_json::to_vec(&body) {
+                    Ok(bytes) => c.send_raw("PATCH", &path, "application/json", bytes),
+                    Err(e) => Err(NetError::Protocol(e.to_string())),
+                },
+                Err(e) => Err(e),
+            }
+        };
+        match changed {
+            Ok(value) => {
+                let id = s(&value, "id");
+                let old_id = previous.as_ref().map_or("", |(_, id)| id.as_str());
+                if id.is_empty() && old_id.is_empty() {
+                    out.errors.push(format!("{}: Microsoft To Do made a task without an id", stored.task.title));
+                    continue;
+                }
+                let id = if id.is_empty() { old_id.to_string() } else { id };
+                out.pushed_tasks.push(StoredTask { href: href(&stored.list, &id), etag: s(&value, "@odata.etag"), dirty: false, ..stored.clone() });
+            }
+            Err(e) => out.errors.push(format!("{}: {}", stored.task.title, refusal(&e))),
+        }
+    }
+}
+
+/// Every list's tasks, read again.
+pub(super) fn read(c: &Client, pim: &Pim, lists: &[TaskList], out: &mut DavSync) {
+    for list in lists {
+        match c.all(&path(&list.id, None), MAX_TASKS) {
+            Ok(values) => {
+                for value in values {
+                    let id = s(&value, "id");
+                    if id.is_empty() {
+                        continue;
+                    }
+                    let location = href(&list.id, &id);
+                    let uid = out
+                        .pushed_tasks
+                        .iter()
+                        .chain(pim.tasks.iter())
+                        .find(|task| task.list == list.id && task.href == location)
+                        .map(|task| task.task.uid.as_str());
+                    if let Some(task) = task_of(&value, &list.id, uid) {
+                        out.list_tasks.push(task);
+                    }
+                }
+                out.synced_task_lists.push(list.id.clone());
+            }
+            Err(e) => out.errors.push(refusal(&e)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn task_rules_keep_every_constraint() {
+        let task = Task { uid: "t".into(), rrule: Some("FREQ=DAILY;BYDAY=MO".into()), ..Default::default() };
+        assert!(task_json(&task, false).is_err());
+        let daily = Task { rrule: Some("FREQ=DAILY".into()), ..task };
+        assert!(task_json(&daily, false).is_ok());
+    }
+}

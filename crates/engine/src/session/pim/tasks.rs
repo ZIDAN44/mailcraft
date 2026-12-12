@@ -1,6 +1,6 @@
 //! Tasks (Outlook's Tasks): each account's, kept with its calendar and contacts (`pim.json`),
 //! and on its server where that keeps them: an on-premises Exchange account's Tasks folder
-//! (issue #161), a CalDAV server's task lists (issue #201). No Microsoft To Do sync. A task with
+//! (issue #161), a CalDAV server's task lists (issue #201), and Microsoft To Do lists. A task with
 //! a due day shows in the calendar that day, drawn from the task ([`Session::task_items`]): it
 //! isn't copied into the events. Marking a repeating task done keeps a done copy and moves the
 //! task to its next due day, as Outlook does.
@@ -332,8 +332,8 @@ impl Session {
             .collect()
     }
 
-    /// Ask for a task list called `name` on `account`'s CalDAV server (or the one on screen's,
-    /// else the first that has one): made at its next sync (issue #294: a server with none kept
+    /// Ask for a task list called `name` on `account`'s task server (or the one on screen's, else
+    /// the first that has one): made at its next sync (issue #294: a server with none kept
     /// MailCraft's tasks on this computer).
     pub fn new_task_list(&mut self, account: Option<&str>, name: &str) -> CmdResult {
         let name = name.trim();

@@ -288,7 +288,7 @@ impl Session {
         }
         p.ensure_defaults();
         for e in sync.errors.iter().take(3) {
-            self.notice(format!("calendars and contacts: {e}"), true);
+            self.notice(format!("calendars, contacts and tasks: {e}"), true);
         }
         self.save_pim(account);
         // Tasks kept here alone go to the server's default task list, as Exchange's go to its

@@ -292,8 +292,8 @@ pub struct Pim {
     /// Tasks (Outlook's Tasks): the server's (Exchange, CalDAV) and those kept here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tasks: Vec<StoredTask>,
-    /// The CalDAV server's task lists (issue #201); none when it keeps no tasks (tasks then stay
-    /// on this computer).
+    /// The server's task lists (CalDAV, issue #201, or Microsoft To Do); none when it keeps no
+    /// tasks (tasks then stay on this computer).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub task_lists: Vec<TaskList>,
     /// Task lists to make on the server, by name, at the next sync (issue #294: one with none kept
@@ -467,7 +467,7 @@ pub struct DavSync {
     pub tasks: Option<Vec<StoredTask>>,
     #[serde(default)]
     pub pushed_tasks: Vec<StoredTask>,
-    /// The CalDAV server's task lists (issue #201; `None`: no CalDAV), the tasks of those read
+    /// The server's task lists (issue #201; `None`: no task lists), the tasks of those read
     /// in full (`synced_task_lists`) except those unchanged (`kept`, by href).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task_lists: Option<Vec<TaskList>>,

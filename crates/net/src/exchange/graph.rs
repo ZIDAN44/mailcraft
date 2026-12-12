@@ -55,7 +55,7 @@ const HEADER_FIELDS: &str = "id,isRead,isDraft,flag,subject,from,sender,toRecipi
 /// expensive for the server to produce per item, and listing pages that include it are slow
 /// enough to hit gateway timeouts. [`fill_from_source`] recovers threading later.
 const LIST_FIELDS: &str = "id,subject,from,sender,toRecipients,ccRecipients,replyTo,internetMessageId,receivedDateTime,importance,hasAttachments,bodyPreview,isRead,flag,isDraft";
-/// Sent on every call, including inside each `$batch` entry, where the outer header is ignored.
+/// Sent on Exchange calls, including batch entries; Microsoft To Do rejects these preferences.
 const PREFER: &str = "IdType=\"ImmutableId\", outlook.timezone=\"UTC\"";
 
 /// A signed-in Graph session.
@@ -196,9 +196,9 @@ impl Client {
     }
 
     fn request(&self, mut r: Request) -> Result<Value> {
-        for (name, value) in [("Authorization", self.auth.as_str()), ("Accept", "application/json"), ("Prefer", PREFER)] {
-            r = r.header(name, value);
-        }
+        r = r.header("Authorization", self.auth.as_str()).header("Accept", "application/json");
+        let todo = r.url.split('?').next().unwrap_or_default().contains("/todo/");
+        r = if todo { r } else { r.header("Prefer", PREFER) };
         let resp = send_through_limits(&r)?;
         check(&resp)?;
         if resp.body.iter().all(u8::is_ascii_whitespace) {
