@@ -93,6 +93,53 @@ fn answers_that_need_a_decision_wait() {
     assert_eq!(answer_of(&s, &own.uid, ZOE.1).as_deref(), Some("TENTATIVE"), "on again");
 }
 
+/// Issue #470: a weekly meeting moved (15:00 to 15:30) kept its guests' answers, though Outlook
+/// then asked its guest again. Moved, the meeting's guests are asked to answer again, the update
+/// saying so; changed in its title or place alone, their answers stay. An occurrence moved before
+/// to a time of its own keeps its answers; one moved on its own asks its guests again, for it.
+#[test]
+fn guests_answer_again_when_their_meeting_moves() {
+    let mut s = sample_session("answers-moved");
+    let p = json!({"summary": "Weekly", "start": NOW + 86_400, "end": NOW + 90_000, "repeat": "weekly", "count": 4, "attendees": "Zoe Park <zoe@studio.example>, sam@studio.example"});
+    let own = s.run("event.create", &p).unwrap();
+    let uid = own["uid"].as_str().unwrap().to_string();
+    let series = s.find_event(&uid).unwrap().1.event.clone();
+    deliver(&mut s, 1, ZOE, "REPLY", &[reply(&series, ZOE, "ACCEPTED")], NOW);
+    assert_eq!(answer_of(&s, &uid, ZOE.1).as_deref(), Some("ACCEPTED"));
+    // Its third occurrence moved to a time of its own, which Zoe accepts.
+    let third = series.start + 2 * 7 * 86_400;
+    s.run("event.update", &json!({"uid": uid, "occurrence": third, "start": third + 7200, "end": third + 10_800})).unwrap();
+    let moved = s.pim["sample"].events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id == Some(third)).unwrap().event.clone();
+    deliver(&mut s, 2, ZOE, "REPLY", &[reply(&moved, ZOE, "ACCEPTED")], NOW);
+    let zoe_in = |s: &Session, at: Option<i64>| {
+        let e = s.pim["sample"].events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id == at).map(|e| e.event.clone()).unwrap();
+        e.attendees.iter().find(|a| a.email == ZOE.1).map(|a| (a.partstat.clone(), a.rsvp)).unwrap()
+    };
+    assert_eq!(zoe_in(&s, Some(third)).0, "ACCEPTED");
+    // Its title changed: the answers stay.
+    s.run("event.update", &json!({"uid": uid, "summary": "Weekly sync", "location": "Room 2"})).unwrap();
+    assert_eq!(answer_of(&s, &uid, ZOE.1).as_deref(), Some("ACCEPTED"), "not moved");
+    // Moved half an hour: asked again, the occurrence with a time of its own aside.
+    s.run("event.update", &json!({"uid": uid, "start": series.start + 1800, "end": series.end + 1800})).unwrap();
+    assert_eq!(zoe_in(&s, None), ("NEEDS-ACTION".to_string(), true), "asked again");
+    // (It's the series' third occurrence still, now half an hour later.)
+    assert_eq!(zoe_in(&s, Some(third + 1800)).0, "ACCEPTED", "the occurrence at its own time keeps hers");
+    let st = s.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap();
+    let update = st.messages.iter().filter(|m| m.subject.contains("Weekly sync")).max_by_key(|m| m.key.uid).expect("the update sent");
+    let sent = s.message_calendar(&update.key).unwrap();
+    let zoe = sent.events.iter().find(|e| e.recurrence_id.is_none()).and_then(|e| e.attendees.iter().find(|a| a.email == ZOE.1)).unwrap();
+    assert_eq!((zoe.partstat.as_str(), zoe.rsvp), ("NEEDS-ACTION", true), "the update asks her");
+    // Her answer to the new time recorded; then one occurrence moved on its own: asked again for
+    // it alone.
+    let now = s.find_event(&uid).unwrap().1.event.clone();
+    deliver(&mut s, 3, ZOE, "REPLY", &[reply(&now, ZOE, "ACCEPTED")], NOW);
+    assert_eq!(zoe_in(&s, None).0, "ACCEPTED");
+    let second = now.start + 7 * 86_400;
+    s.run("event.update", &json!({"uid": uid, "occurrence": second, "start": second + 3600, "end": second + 7200})).unwrap();
+    assert_eq!(zoe_in(&s, Some(second)), ("NEEDS-ACTION".to_string(), true));
+    assert_eq!(zoe_in(&s, None).0, "ACCEPTED", "the series keeps hers");
+}
+
 /// Issue #473: a guest's answer (Microsoft 365's, to a weekly meeting on SOGo) waited for Record
 /// the answer, though recording is on. An IMAP sync shows a folder's new mail before it downloads
 /// the newest bodies (issue #357), and says nothing of each body it downloads, only that the

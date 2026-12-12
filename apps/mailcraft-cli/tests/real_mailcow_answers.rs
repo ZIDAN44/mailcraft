@@ -1,7 +1,8 @@
 //! Answers to meetings crossing on a real Mailcow on this computer, where SOGo writes them into
 //! the calendars itself: an answer given on another device isn't undone by the invitation's mail
 //! taken in later, and an organizer's change made while a guest answered keeps both. A guest's
-//! answer from elsewhere, mailed as Outlook writes one, is recorded as it arrives (issue #473).
+//! answer from elsewhere, mailed as Outlook writes one, is recorded as it arrives (issue #473),
+//! and is asked for again when the meeting moves (issue #470).
 //! Never a real account; run by hand:
 //!
 //! ```text
@@ -248,4 +249,41 @@ fn real_mailcow_an_answer_from_elsewhere_to_a_series_is_recorded() {
     online(&mut ann);
     recorded(&mut ann, &aid, &uid, &carol, &title, "TENTATIVE");
     m.clean_calendars(&[0, 2], &mark);
+}
+
+/// Issue #470: a weekly meeting on SOGo moved (15:00 to 15:30) kept its guest's answer (a
+/// guest elsewhere, Microsoft 365), though Outlook then asked her again. Moved, the guest is
+/// asked to answer again, in ann's copy on SOGo and in the update mailed to her, and her answer
+/// to it is recorded. Her answers are put in ann's Inbox. Mailcow's SOGo asks every guest again
+/// itself on any change of the organizer's copy, its title too, so it doesn't show what MailCraft
+/// does where the server doesn't (the engine's tests do); MailCraft takes SOGo's copy.
+#[test]
+#[ignore = "needs a Mailcow on this computer in MAILCRAFT_REAL_MAILCOW"]
+fn real_mailcow_a_series_moved_asks_its_guest_again() {
+    let Some(m) = Mailcow::from_env() else { return };
+    let mark = format!("{MARK} moved");
+    m.clean_calendars(&[0], &mark);
+    let guest = "dana@elsewhere.example";
+    let (mut ann, aid, uid, title) = weekly_with(&m, "answers-moved", &mark, guest);
+    let invited = sent_meeting(&mut ann, &aid, &title);
+    m.imap_as(0).append("INBOX", "", &answer_as_outlook(&m, guest, &invited, &title, "ACCEPTED", 1, false));
+    recorded(&mut ann, &aid, &uid, guest, &title, "ACCEPTED");
+    let stored = |ann: &mut App| {
+        if ann.s.find_event(&uid).is_some_and(|(_, e)| e.dirty) {
+            ann.pump(120, "the change stored", |s, _| s.find_event(&uid).is_some_and(|(_, e)| !e.dirty));
+        }
+        ann.settle(5);
+        let (_, data) = m.calendar(0, &format!("{}personal/", m.dav_home(0))).into_iter().find(|(_, d)| d.contains(&uid)).unwrap();
+        mailcraft_engine::model::ical::parse(&data, 0).events.into_iter().find(|e| e.recurrence_id.is_none()).unwrap()
+    };
+    let theirs = |e: &CalEvent| e.attendees.iter().find(|a| a.email.eq_ignore_ascii_case(guest)).map(|a| (a.partstat.clone(), a.rsvp));
+    assert_eq!(theirs(&stored(&mut ann)).map(|c| c.0).as_deref(), Some("ACCEPTED"));
+    // Moved half an hour: asked again, on SOGo and in the update.
+    ann.s.run("event.update", &json!({"uid": uid, "start": invited.start + 1800, "end": invited.end + 1800})).unwrap();
+    assert_eq!(theirs(&stored(&mut ann)), Some(("NEEDS-ACTION".to_string(), true)), "asked again on SOGo");
+    let update = sent_meeting(&mut ann, &aid, &title);
+    assert_eq!((update.start, theirs(&update)), (invited.start + 1800, Some(("NEEDS-ACTION".to_string(), true))), "and in the update");
+    m.imap_as(0).append("INBOX", "", &answer_as_outlook(&m, guest, &update, &title, "TENTATIVE", 2, false));
+    recorded(&mut ann, &aid, &uid, guest, &title, "TENTATIVE");
+    m.clean_calendars(&[0], &mark);
 }

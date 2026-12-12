@@ -11,8 +11,17 @@ use super::*;
 /// occurrence at its own time moves with it; one moved to a time of its own stays there. One
 /// the series no longer has goes (its item too, when it has one of its own). True when the
 /// server has something to learn. The series' own event is `new` here; the caller stores it.
-/// Only the series' own `calendar` is changed: a colleague's copy of the meeting is theirs.
-pub(super) fn carry_occurrences(p: &mut Pim, calendar: &str, uid: &str, old: &CalEvent, new: &mut CalEvent) -> bool {
+/// Only the series' own `calendar` is changed: a colleague's copy of the meeting is theirs. With
+/// `own` (the organizer's addresses), an occurrence moved with the series asks its guests to
+/// answer again, as the series does (issue #470).
+pub(super) fn carry_occurrences(
+    p: &mut Pim,
+    calendar: &str,
+    uid: &str,
+    old: &CalEvent,
+    new: &mut CalEvent,
+    own: Option<&dyn Fn(&str) -> bool>,
+) -> bool {
     if old.rrule.is_none() && old.rdates.is_empty() {
         return false;
     }
@@ -42,6 +51,9 @@ pub(super) fn carry_occurrences(p: &mut Pim, calendar: &str, uid: &str, old: &Ca
                     let len = e.event.end.saturating_sub(e.event.start);
                     e.event.start = to;
                     e.event.end = to.saturating_add(len);
+                    if let Some(own) = own {
+                        ical::ask_guests_again(&mut e.event, own);
+                    }
                 }
                 e.event.recurrence_id = Some(to);
                 e.event.sequence = e.event.sequence.saturating_add(1);
@@ -114,6 +126,7 @@ impl Session {
         if !repeats {
             return self.update_event(uid, change);
         }
+        let mine = self.addresses_in(&account);
         let p = self.pim_mut(&account);
         if p.calendars.iter().any(|c| c.id == calendar && c.read_only) {
             return Err(CmdError::Params("this calendar can't be changed".into()));
@@ -144,6 +157,10 @@ impl Session {
         // `update_event`).
         if !ical::same_for_guests(&old, &e) && !guest {
             e.sequence = e.sequence.saturating_add(1);
+        }
+        // Moved, the occurrence asks its guests to answer again, as the series does (issue #470).
+        if !guest && ical::moved_for_guests(&old, &e) {
+            ical::ask_guests_again(&mut e, |a| super::invite::is_mine(a, &mine));
         }
         let remote = calendar != LOCAL;
         part.event = e;
