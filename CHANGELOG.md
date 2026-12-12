@@ -67,6 +67,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Fixed
 
+- A message whose subject has a slash in it is printed, saved as a PDF and saved as .eml under its whole subject, the slash as `_`: "Budget 2026/27" was `27.pdf`, only what followed the last slash. So are an event, task or contact printed, and a message attached to another (#468).
 - A **Microsoft 365** account reached through Microsoft Graph asks each folder only what changed since its last sync, where every sync, at each start too, read the whole list kept of every folder again: up to a quarter of an hour on a big mailbox, new mail waiting until then. New mail is also looked for between the folders of a long sync, as an Exchange account's is (#460). Sent Items, read three times after each message sent, read its newest thousand messages each time, and a big one said "Updating Sent Items…" long after every message (#463).
 - Reply, Reply all and Forward in a message window write the answer in a window of its own, as Outlook does, leaving the main window as it was: they opened the message in the main window and wrote the answer there, in the message list's place with the reading pane off; and a reply popped out into a window of its own gives the main window its message list back (#461).
 - A draft saved again before Drafts had shown its last save leaves one copy in Drafts on a **Microsoft 365**, Exchange or JMAP account, as on IMAP, so a reply saved as a draft, opened again and sent no longer leaves a copy of itself behind in Drafts (tried on grommunio) (#462).
