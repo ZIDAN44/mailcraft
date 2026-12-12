@@ -294,6 +294,14 @@ pub(super) fn push(c: &Client, pim: &Pim, lists: &[TaskList], out: &mut DavSync)
 
 /// Every list's tasks, read again.
 pub(super) fn read(c: &Client, pim: &Pim, lists: &[TaskList], out: &mut DavSync) {
+    let mut uids: std::collections::HashMap<(String, String), String> = std::collections::HashMap::new();
+    for task in pim.tasks.iter().filter(|task| !task.href.is_empty()) {
+        uids.insert((task.list.clone(), task.href.clone()), task.task.uid.clone());
+    }
+    // A task just stored successfully is the authoritative identity for its href.
+    for task in out.pushed_tasks.iter().filter(|task| !task.href.is_empty()) {
+        uids.insert((task.list.clone(), task.href.clone()), task.task.uid.clone());
+    }
     for list in lists {
         match c.all(&path(&list.id, None), MAX_TASKS) {
             Ok(values) => {
@@ -303,12 +311,7 @@ pub(super) fn read(c: &Client, pim: &Pim, lists: &[TaskList], out: &mut DavSync)
                         continue;
                     }
                     let location = href(&list.id, &id);
-                    let uid = out
-                        .pushed_tasks
-                        .iter()
-                        .chain(pim.tasks.iter())
-                        .find(|task| task.list == list.id && task.href == location)
-                        .map(|task| task.task.uid.as_str());
+                    let uid = uids.get(&(list.id.clone(), location.clone())).map(String::as_str);
                     if let Some(task) = task_of(&value, &list.id, uid) {
                         out.list_tasks.push(task);
                     }
@@ -341,5 +344,7 @@ mod tests {
             let t = Task { rrule: Some(lost.into()), due, ..daily.clone() };
             assert!(task_json(&t, false).is_err(), "{lost}");
         }
+        let padded = Task { rrule: Some("FREQ=WEEKLY;BYDAY=MO;INTERVAL=02".into()), ..daily };
+        assert!(task_json(&padded, false).is_ok());
     }
 }
