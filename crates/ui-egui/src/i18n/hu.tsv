@@ -746,6 +746,7 @@
 	Cut	Kivágás
 	Copy	Másolás
 	Paste	Beillesztés
+	Paste as plain text	Beillesztés egyszerű szövegként
 	Select all	Összes kijelölése
 	Link…	Hivatkozás…
 	Open link	Hivatkozás megnyitása
@@ -920,6 +921,7 @@
 	On this computer	Ezen a számítógépen
 	Open…	Megnyitás…
 	Remove account	Fiók eltávolítása
+	Account added: {address}	Fiók hozzáadva: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Mentsd fájlba a szabályaidat, hogy megőrizhesd vagy másik számítógépen is használhasd őket.
 	Rules saved in {file}: {n}	Mentett szabályok száma a(z) {file} fájlban: {n}
 	Save {n} Selected…	{n} kijelölt elem mentése…
@@ -2362,6 +2364,7 @@ count	occurrences	előfordulás
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Szolgáltatások
 	Hide MailCraft	A MailCraft elrejtése
 	Hide others	A többi elrejtése

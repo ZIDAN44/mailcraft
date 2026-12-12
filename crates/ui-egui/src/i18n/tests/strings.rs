@@ -298,6 +298,7 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
         "Cut",
         "Copy",
         "Paste",
+        "Paste as plain text",
         "Select all",
         "Link…",
         "Edit link…",

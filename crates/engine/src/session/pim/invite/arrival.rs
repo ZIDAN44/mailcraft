@@ -50,6 +50,19 @@ impl Session {
         }
     }
 
+    /// Arrived messages of `account`'s `folder` waiting for their bodies whose bodies the sync has
+    /// downloaded since, looked at now (issue #473: a guest's answer waited for Record the answer).
+    /// A sync shows a folder's new mail before it downloads its newest bodies (issue #357), and
+    /// says nothing of each one it downloads, only that the folder changed again.
+    pub(crate) fn invitations_downloaded(&mut self, account: &str, folder: &str) {
+        let Some(store) = self.store.clone() else { return };
+        let ready: Vec<MessageKey> =
+            self.arrived_invites.iter().filter(|k| k.account == account && k.folder == folder && store.has_body(k)).cloned().collect();
+        for key in ready {
+            self.invitation_body(&key);
+        }
+    }
+
     /// Whether an account's calendars are still to be found (issue #30): it has a server that
     /// is asked for them (CalDAV, Exchange), and hasn't answered yet. An OAuth account without
     /// a calendar sign-in of its own is never asked, so never waits.

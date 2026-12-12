@@ -746,6 +746,7 @@
 	Cut	Vystrihnúť
 	Copy	Kopírovať
 	Paste	Prilepiť
+	Paste as plain text	Prilepiť ako obyčajný text
 	Select all	Vybrať všetko
 	Link…	Odkaz…
 	Open link	Otvoriť odkaz
@@ -920,6 +921,7 @@
 	On this computer	Na tomto počítači
 	Open…	Otvoriť…
 	Remove account	Odstrániť konto
+	Account added: {address}	Konto pridané: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Uloženie pravidiel do súboru, aby ste si ich ponechali alebo použili na inom počítači.
 	Rules saved in {file}: {n}	Pravidlá uložené do {file}: {n}
 	Save {n} Selected…	Uložiť vybrané ({n})…
@@ -2376,6 +2378,7 @@ count	occurrences	opakovaní
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+medzerník
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Služby
 	Hide MailCraft	Skryť MailCraft
 	Hide others	Skryť ostatné

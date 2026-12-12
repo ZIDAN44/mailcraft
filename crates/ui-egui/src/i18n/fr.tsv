@@ -746,6 +746,7 @@
 	Cut	Couper
 	Copy	Copier
 	Paste	Coller
+	Paste as plain text	Coller en texte brut
 	Select all	Tout sélectionner
 	Link…	Lien…
 	Open link	Ouvrir le lien
@@ -920,6 +921,7 @@
 	On this computer	Sur cet ordinateur
 	Open…	Ouvrir…
 	Remove account	Supprimer le compte
+	Account added: {address}	Compte ajouté : {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Enregistre vos règles dans un fichier, pour les conserver ou les utiliser sur un autre ordinateur.
 	Rules saved in {file}: {n}	Règles enregistrées dans {file} : {n}
 	Save {n} Selected…	Enregistrer les {n} sélectionnés…
@@ -2362,6 +2364,7 @@ count	occurrences	occurrences
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Maj+{n}
 	Ctrl+Space	Ctrl+Espace
+	Ctrl+Shift+V	Ctrl+Maj+V
 	Services	Services
 	Hide MailCraft	Masquer MailCraft
 	Hide others	Masquer les autres

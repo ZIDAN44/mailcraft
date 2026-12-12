@@ -96,6 +96,8 @@ pub(crate) struct Editor {
     link: Option<LinkForm>,
     /// Paste once the text has the keyboard back (asked from the right-click menu).
     pub(crate) paste: bool,
+    /// The same, the clipboard's text alone (issue #464).
+    paste_plain: bool,
     /// The right-click menu was open last frame (closing it gives the text the keyboard back).
     menu_open: bool,
     pictures: HashMap<String, Option<pictures::Pic>>,
@@ -139,6 +141,7 @@ impl Editor {
             last_change: 0.0,
             link: None,
             paste: false,
+            paste_plain: false,
             menu_open: false,
             pictures: HashMap::new(),
             resizing: None,
@@ -444,12 +447,17 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
             if std::mem::take(&mut ed.paste) {
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::RequestPaste);
             }
+            // As its keys, Ctrl+Shift+V, which the window's input takes for the text alone.
+            if std::mem::take(&mut ed.paste_plain) {
+                crate::app::keys::pick(ui.ctx(), crate::EditItem::PastePlain);
+            }
         }
     }
     if ui.memory(|m| m.has_focus(id)) {
         mention::keys(ui, ed, c);
         keys(ui, ed, c, acts);
-        if !c.plain && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(_)))) {
+        // Not when it's to be the text alone (Ctrl+Shift+V, issue #464): the text box types it.
+        if !c.plain && !crate::app::pasted_plain(ui.ctx()) && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(_)))) {
             paste_formatted(ui, ed, c, id);
         }
     }
@@ -657,6 +665,10 @@ fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose, acts: &mut
             if a_message(c) {
                 acts.push(Action::PasteFiles);
             }
+        }
+        if !c.plain && item(ui, "Paste as plain text", "Ctrl+Shift+V", !c.sending) {
+            ed.paste_plain = true;
+            ed.refocus = Some(sel.clone());
         }
         ui.separator();
         if item(ui, "Select all", "Ctrl+A", n > 0) {

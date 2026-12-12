@@ -153,6 +153,32 @@ fn nothing_is_installed_while_mailcraft_still_runs() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Issue #472: on a tester's Windows the helper's `Wait-Process` returned at once, MailCraft still
+/// running, and the update was put off each time, why hidden. With a `Wait-Process` that fails
+/// at once (stood in for), the helper still waits for MailCraft to end, then installs, and the
+/// transcript says what `Wait-Process` said.
+#[cfg(windows)]
+#[test]
+fn the_update_waits_when_wait_process_fails() {
+    let dir = scratch("wait-fails");
+    let done = dir.join("installed");
+    let log = dir.join("install.log");
+    // MailCraft, ending two seconds or so after the helper starts.
+    let mut running = std::process::Command::new("ping").args(["-n", "3", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+    let step = format!("Set-Content -LiteralPath {} -Value yes", ps_quote(&done.display().to_string()));
+    let refuses = "function Wait-Process { [CmdletBinding()] param($Id, $Timeout) Write-Error 'Access is denied' }; ";
+    let script = refuses.to_string() + &windows_script(running.id(), &step, Path::new(r"C:\nowhere\mailcraft.exe"), false, &log, 30);
+    let status = std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &script]).status().unwrap();
+    running.wait().unwrap();
+    assert!(status.success());
+    let said = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(done.exists(), "installed once it ended: {said}");
+    // Its lines (the transcript's head has the whole script, the words for one still running too).
+    let line = |l: &str| said.lines().any(|s| s.trim() == l);
+    assert!(line("Wait-Process: Access is denied") && !line("MailCraft is still running: the update waits for next time"), "{said}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The Mac step run by a shell, `hdiutil` and `ditto` stood in for: a disk image refused twice
 /// (the system still busy with it) is attached the third time and the app replaced; one refused
 /// every time leaves the app as it was.

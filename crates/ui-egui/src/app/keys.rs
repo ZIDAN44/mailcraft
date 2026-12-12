@@ -9,7 +9,7 @@ mod panes;
 pub(crate) use close_window::close_on_cmd_w;
 pub use close_window::window_close_input;
 pub use edit_menu::{EditItem, edit_item_input};
-pub(crate) use edit_menu::{own_menu, picked_input, text_box_menu};
+pub(crate) use edit_menu::{own_menu, pick, picked_input, text_box_menu};
 use keymap::Bound;
 pub(crate) use panes::Pane;
 
