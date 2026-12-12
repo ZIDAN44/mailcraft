@@ -94,6 +94,17 @@ pub(super) fn delete(c: &Client, href: &str) -> std::result::Result<(), String> 
     }
 }
 
+/// Delete tasks after the rest of the PIM pass's fallible reads, so every acknowledgement is
+/// returned to the engine.
+pub(super) fn push_deletions(c: &Client, pim: &Pim, out: &mut DavSync) {
+    for item in pim.deleted.iter().filter(|item| is_href(&item.href)) {
+        match delete(c, &item.href) {
+            Ok(()) => out.deleted.push(item.href.clone()),
+            Err(e) => out.errors.push(e),
+        }
+    }
+}
+
 fn body_text(v: &Value) -> String {
     let body = v.get("body").cloned().unwrap_or(Value::Null);
     let content = s(&body, "content");
@@ -116,11 +127,12 @@ fn status_name(value: TaskStatus) -> &'static str {
 }
 
 /// A Graph `todoTask` as MailCraft's task.
-pub(super) fn task_of(v: &Value, list: &str) -> Option<StoredTask> {
+fn task_of(v: &Value, list: &str, uid: Option<&str>) -> Option<StoredTask> {
     let id = s(v, "id");
     if id.is_empty() {
         return None;
     }
+    let location = href(list, &id);
     let modified = v.get("lastModifiedDateTime").and_then(Value::as_str).and_then(mailcraft_jmap::utc_date).unwrap_or(0);
     let completed = when(v.get("completedDateTime"));
     let status = status(&s(v, "status"));
@@ -131,7 +143,7 @@ pub(super) fn task_of(v: &Value, list: &str) -> Option<StoredTask> {
         .map(|a| a.iter().filter_map(Value::as_str).map(str::trim).filter(|x| !x.is_empty()).take(20).map(str::to_string).collect())
         .unwrap_or_default();
     let mut task = Task {
-        uid: href(list, &id),
+        uid: uid.unwrap_or(&location).to_string(),
         title: s(v, "title"),
         notes: body_text(v),
         start: when(v.get("startDateTime")).map(task_day),
@@ -147,7 +159,30 @@ pub(super) fn task_of(v: &Value, list: &str) -> Option<StoredTask> {
         ..Default::default()
     };
     task.settle(completed.unwrap_or(modified));
-    Some(StoredTask { task, list: list.into(), href: href(list, &id), etag: s(v, "@odata.etag"), ..Default::default() })
+    Some(StoredTask { task, list: list.into(), href: location, etag: s(v, "@odata.etag"), ..Default::default() })
+}
+
+fn recurrence_keeps(rule: &str, converted: &Value) -> bool {
+    let Some(back) = rrule_of(converted) else { return false };
+    let parts = |r: &str| {
+        r.split(';')
+            .filter_map(|part| part.split_once('='))
+            .map(|(key, value)| (key.trim().to_ascii_uppercase(), value.trim().to_ascii_uppercase()))
+            .collect::<std::collections::HashMap<_, _>>()
+    };
+    let before = parts(rule);
+    let after = parts(&back);
+    before.into_iter().all(|(key, value)| {
+        if (key == "INTERVAL" && value.parse::<u64>().is_ok_and(|n| n == 1)) || (key == "WKST" && value == "MO") {
+            return true;
+        }
+        after.get(&key).is_some_and(|kept| kept == &value)
+    })
+}
+
+fn recurrence_of_task(rule: &str, start: i64) -> Option<Value> {
+    let converted = recurrence_of(rule, start)?;
+    recurrence_keeps(rule, &converted).then_some(converted)
 }
 
 /// A MailCraft task as Graph's write shape.
@@ -178,7 +213,7 @@ fn task_json(task: &Task, patch: bool) -> Result<Value> {
         let at = task.due.or(task.start).unwrap_or(task.modified);
         value["recurrence"] = match task.rrule.as_deref() {
             Some(rule) => {
-                recurrence_of(rule, at).ok_or_else(|| NetError::No(format!("Microsoft To Do can't keep this task's repeat rule: {rule}")))?
+                recurrence_of_task(rule, at).ok_or_else(|| NetError::No(format!("Microsoft To Do can't keep this task's repeat rule: {rule}")))?
             }
             None => Value::Null,
         };
@@ -226,14 +261,42 @@ pub(super) fn push(c: &Client, pim: &Pim, lists: &[TaskList], out: &mut DavSync)
 }
 
 /// Every list's tasks, read again.
-pub(super) fn read(c: &Client, lists: &[TaskList], out: &mut DavSync) {
+pub(super) fn read(c: &Client, pim: &Pim, lists: &[TaskList], out: &mut DavSync) {
     for list in lists {
         match c.all(&path(&list.id, None), MAX_TASKS) {
             Ok(values) => {
-                out.list_tasks.extend(values.iter().filter_map(|v| task_of(v, &list.id)));
+                for value in values {
+                    let id = s(&value, "id");
+                    if id.is_empty() {
+                        continue;
+                    }
+                    let location = href(&list.id, &id);
+                    let uid = out
+                        .pushed_tasks
+                        .iter()
+                        .chain(pim.tasks.iter())
+                        .find(|task| task.list == list.id && task.href == location)
+                        .map(|task| task.task.uid.as_str());
+                    if let Some(task) = task_of(&value, &list.id, uid) {
+                        out.list_tasks.push(task);
+                    }
+                }
                 out.synced_task_lists.push(list.id.clone());
             }
             Err(e) => out.errors.push(refusal(&e)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn task_rules_keep_every_constraint() {
+        let task = Task { uid: "t".into(), rrule: Some("FREQ=DAILY;BYDAY=MO".into()), ..Default::default() };
+        assert!(task_json(&task, false).is_err());
+        let daily = Task { rrule: Some("FREQ=DAILY".into()), ..task };
+        assert!(task_json(&daily, false).is_ok());
     }
 }

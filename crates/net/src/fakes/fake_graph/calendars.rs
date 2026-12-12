@@ -19,6 +19,9 @@ impl Data {
             // Not an id of Graph's at all: one starting `MALFORMED`.
             ("DELETE", ["me", "events" | "contacts", id]) if id.starts_with("MALFORMED") => error(400, "ErrorInvalidIdMalformed", "Id is malformed."),
             ("GET", ["me", "calendars"]) => {
+                if self.calendars_forbidden {
+                    return error(503, "ServiceUnavailable", "calendar discovery failed");
+                }
                 let hex = |id: &str| self.colors.iter().find(|(c, _)| c == id).map_or("", |(_, h)| h.as_str());
                 let list: Vec<Value> =
                     self.calendars.iter().map(|(id, name)| json!({"id": id, "name": name, "canEdit": true, "hexColor": hex(id)})).collect();

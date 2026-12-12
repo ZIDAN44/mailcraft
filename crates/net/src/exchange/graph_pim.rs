@@ -444,10 +444,6 @@ fn owner_path(calendar: &str) -> String {
 fn push_deletions(c: &Client, pim: &Pim, out: &mut DavSync) {
     for t in &pim.deleted {
         if tasks::is_href(&t.href) {
-            match tasks::delete(c, &t.href) {
-                Ok(()) => out.deleted.push(t.href.clone()),
-                Err(e) => out.errors.push(e),
-            }
             continue;
         }
         let id = t.href.trim_start_matches("contact:");
@@ -495,7 +491,6 @@ fn change(c: &Client, e: &StoredEvent, body: &Value, me: Option<&[&str]>) -> Res
 /// Sync an account's calendars, contacts and tasks with Exchange Online.
 pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     let mut out = DavSync { caldav_home: Some("graph".into()), carddav_home: Some("graph".into()), checked: now, ..Default::default() };
-    let task_lists = tasks::lists(c, pim, &mut out);
     // The calendars.
     let cals = c.all("/me/calendars?$top=100&$select=id,name,canEdit,hexColor", 200)?;
     let calendars: Vec<CalendarInfo> = cals
@@ -597,9 +592,6 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
             Err(x) => out.errors.push(format!("{}: {x}", k.card.display())),
         }
     }
-    if let Some(lists) = &task_lists {
-        tasks::push(c, pim, lists, &mut out);
-    }
     // Then everything, read again.
     for cal in &calendars {
         let list = c.all(&format!("/me/calendars/{}/events?$top=100&$select={EVENT_FIELDS}", seg(&cal.id)), MAX_ITEMS)?;
@@ -660,8 +652,13 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     }
     out.books = Some(vec![BookInfo { id: CONTACTS.into(), name: "Contacts".into(), read_only: false, ctag: String::new() }]);
     out.synced_books.push(CONTACTS.into());
+    // To Do writes come after every fallible calendar and contact read: if one fails, no task
+    // acknowledgement made here is lost by returning Err before the engine can take it in.
+    let task_lists = tasks::lists(c, pim, &mut out);
     if let Some(lists) = &task_lists {
-        tasks::read(c, lists, &mut out);
+        tasks::push_deletions(c, pim, &mut out);
+        tasks::push(c, pim, lists, &mut out);
+        tasks::read(c, pim, lists, &mut out);
         out.task_lists = Some(lists.clone());
     }
     mailcraft_model::pim::separate_shared_uids(&mut out.events);

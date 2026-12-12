@@ -274,6 +274,11 @@ fn exchange_tasks_sync_both_ways() {
     assert_eq!(read.task.notes, "Book a room");
     assert_eq!(sync.pushed_tasks.len(), 1);
     assert!(sync.pushed_tasks[0].href.starts_with("graph-task:TL1/"));
+    assert_eq!(
+        sync.list_tasks.iter().find(|task| task.task.title == "Send the draft").map(|task| task.task.uid.as_str()),
+        Some("local-task"),
+        "the Graph copy keeps the uid of the task made here"
+    );
     assert_eq!(sync.deleted, ["graph-task:TL1/T-OLD"]);
     let data = server.data.lock().unwrap();
     assert!(
@@ -314,6 +319,40 @@ fn graph_without_the_tasks_permission_still_syncs_other_pim() {
     assert_eq!(sync.cards.len(), 1);
     assert!(sync.task_lists.is_none());
     assert!(sync.errors.iter().any(|e| e.contains("sign in again") && e.contains("Microsoft To Do")), "{:?}", sync.errors);
+}
+
+/// To Do writes happen after the other PIM reads, so a failed calendar read cannot leave a task
+/// list or task acknowledged only on the server and posted again on the next pass.
+#[test]
+fn graph_waits_to_write_tasks_until_other_pim_reads_succeed() {
+    use mailcraft_model::pim::{Pim, StoredTask, Task};
+    let mut d = Data { calendars_forbidden: true, ..Default::default() };
+    d.folder("Inbox", None, Some("inbox"));
+    d.task_lists.push(("TL1".into(), "Tasks".into()));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let pim = Pim {
+        tasks: vec![StoredTask {
+            list: "TL1".into(),
+            task: Task { uid: "local".into(), title: "Send only once".into(), ..Default::default() },
+            dirty: true,
+            ..Default::default()
+        }],
+        new_task_lists: vec!["Later".into()],
+        ..Default::default()
+    };
+    assert!(crate::graph_pim::sync(&c, &pim, 1_792_000_000).is_err());
+    {
+        let data = server.data.lock().unwrap();
+        assert!(data.tasks.is_empty(), "the task isn't written before calendar discovery");
+        assert_eq!(data.task_lists, [("TL1".into(), "Tasks".into())], "the new list isn't lost before its acknowledgement");
+    }
+    server.data.lock().unwrap().calendars_forbidden = false;
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(sync.made_task_lists, ["Later"]);
+    assert_eq!(sync.pushed_tasks.len(), 1);
+    assert_eq!(server.data.lock().unwrap().tasks.len(), 1);
 }
 
 /// Issue #337: Exchange Online's calendars were drawn in colours given in turn, though their

@@ -127,6 +127,8 @@ pub struct Data {
     pub tasks: Vec<Value>,
     /// Microsoft refuses the To Do endpoints because the token lacks `Tasks.ReadWrite`.
     pub tasks_forbidden: bool,
+    /// Calendar discovery fails before To Do writes can be acknowledged.
+    pub calendars_forbidden: bool,
     /// Every request, as `METHOD path`.
     pub calls: Vec<String>,
     /// The signed-in Microsoft account has no mailbox.
