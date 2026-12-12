@@ -29,6 +29,7 @@ pub use alt_code::alt_codes;
 pub(crate) use bodies::Bodies;
 pub use boot::BootCard;
 pub use control_click::control_click;
+pub(crate) use dropped::pasted_plain;
 pub use dropped::{ClipboardRead, clipboard_keys};
 pub use frame::FramePart;
 pub use keys::{EditItem, browser_claims_key, edit_item_input, window_close_input};

@@ -747,6 +747,7 @@ month	May	מאי
 	Cut	גזור
 	Copy	העתק
 	Paste	הדבק
+	Paste as plain text	הדבק כטקסט פשוט
 	Select all	בחר הכול
 	Link…	קישור…
 	Open link	פתח קישור
@@ -2357,6 +2358,7 @@ count	occurrences	פעמים
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	שירותים
 	Hide MailCraft	הסתר את MailCraft
 	Hide others	הסתר אחרים

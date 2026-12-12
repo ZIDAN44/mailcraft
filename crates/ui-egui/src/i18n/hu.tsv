@@ -746,6 +746,7 @@
 	Cut	Kivágás
 	Copy	Másolás
 	Paste	Beillesztés
+	Paste as plain text	Beillesztés egyszerű szövegként
 	Select all	Összes kijelölése
 	Link…	Hivatkozás…
 	Open link	Hivatkozás megnyitása
@@ -2362,6 +2363,7 @@ count	occurrences	előfordulás
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Szolgáltatások
 	Hide MailCraft	A MailCraft elrejtése
 	Hide others	A többi elrejtése

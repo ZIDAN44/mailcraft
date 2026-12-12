@@ -754,6 +754,7 @@ letter	Sun	日
 	Cut	剪下
 	Copy	複製
 	Paste	貼上
+	Paste as plain text	貼上為純文字
 	Select all	全選
 	Link…	連結…
 	Open link	開啟連結
@@ -2370,6 +2371,7 @@ count	occurrences	次
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+空白鍵
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	服務
 	Hide MailCraft	隱藏 MailCraft
 	Hide others	隱藏其他

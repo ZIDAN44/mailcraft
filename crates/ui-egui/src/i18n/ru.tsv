@@ -745,6 +745,7 @@
 	Cut	Вырезать
 	Copy	Копировать
 	Paste	Вставить
+	Paste as plain text	Вставить как обычный текст
 	Select all	Выделить все
 	Link…	Ссылка…
 	Open link	Открыть ссылку
@@ -2375,6 +2376,7 @@ count	occurrences	повторений
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Пробел
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Службы
 	Hide MailCraft	Скрыть MailCraft
 	Hide others	Скрыть остальные

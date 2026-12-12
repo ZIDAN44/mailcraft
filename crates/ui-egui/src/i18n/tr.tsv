@@ -746,6 +746,7 @@
 	Cut	Kes
 	Copy	Kopyala
 	Paste	Yapıştır
+	Paste as plain text	Düz metin olarak yapıştır
 	Select all	Tümünü seç
 	Link…	Bağlantı…
 	Open link	Bağlantıyı aç
@@ -2362,6 +2363,7 @@ count	occurrences	kez
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Servisler
 	Hide MailCraft	MailCraft’ı gizle
 	Hide others	Diğerlerini gizle

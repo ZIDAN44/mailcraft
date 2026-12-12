@@ -757,6 +757,7 @@ month	May	5月
 	Cut	剪切
 	Copy	复制
 	Paste	粘贴
+	Paste as plain text	粘贴为纯文本
 	Select all	全选
 	Link…	链接…
 	Open link	打开链接
@@ -2367,6 +2368,7 @@ count	occurrences	次
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+空格
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	服务
 	Hide MailCraft	隐藏 MailCraft
 	Hide others	隐藏其他

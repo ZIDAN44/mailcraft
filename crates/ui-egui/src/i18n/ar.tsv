@@ -756,6 +756,7 @@ month	May	مايو
 	Cut	قص
 	Copy	نسخ
 	Paste	لصق
+	Paste as plain text	لصق كنص عادي
 	Select all	تحديد الكل
 	Link…	ارتباط…
 	Open link	فتح الارتباط
@@ -2366,6 +2367,7 @@ count	occurrences	مرات
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	الخدمات
 	Hide MailCraft	إخفاء MailCraft
 	Hide others	إخفاء الآخرين

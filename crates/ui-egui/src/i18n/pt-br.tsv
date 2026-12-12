@@ -746,6 +746,7 @@
 	Cut	Recortar
 	Copy	Copiar
 	Paste	Colar
+	Paste as plain text	Colar como texto sem formatação
 	Select all	Selecionar tudo
 	Link…	Link…
 	Open link	Abrir link
@@ -2362,6 +2363,7 @@ count	occurrences	ocorrências
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Espaço
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Serviços
 	Hide MailCraft	Ocultar o MailCraft
 	Hide others	Ocultar os outros

@@ -746,6 +746,7 @@
 	Cut	Vystrihnúť
 	Copy	Kopírovať
 	Paste	Prilepiť
+	Paste as plain text	Prilepiť ako obyčajný text
 	Select all	Vybrať všetko
 	Link…	Odkaz…
 	Open link	Otvoriť odkaz
@@ -2376,6 +2377,7 @@ count	occurrences	opakovaní
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+medzerník
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Služby
 	Hide MailCraft	Skryť MailCraft
 	Hide others	Skryť ostatné

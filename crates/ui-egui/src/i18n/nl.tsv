@@ -745,6 +745,7 @@
 	Cut	Knippen
 	Copy	Kopiëren
 	Paste	Plakken
+	Paste as plain text	Plakken als platte tekst
 	Select all	Alles selecteren
 	Link…	Koppeling…
 	Open link	Koppeling openen
@@ -2357,6 +2358,7 @@ count	occurrences	keer
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+spatie
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Voorzieningen
 	Hide MailCraft	Verberg MailCraft
 	Hide others	Verberg andere

@@ -745,6 +745,7 @@
 	Cut	잘라내기
 	Copy	복사
 	Paste	붙여넣기
+	Paste as plain text	일반 텍스트로 붙여넣기
 	Select all	모두 선택
 	Link…	링크…
 	Open link	링크 열기
@@ -2361,6 +2362,7 @@ count	occurrences	회
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	서비스
 	Hide MailCraft	MailCraft 가리기
 	Hide others	기타 가리기

@@ -748,6 +748,7 @@ month	May	5月
 	Cut	切り取り
 	Copy	コピー
 	Paste	貼り付け
+	Paste as plain text	プレーンテキストとして貼り付け
 	Select all	すべて選択
 	Link…	リンク…
 	Open link	リンクを開く
@@ -2358,6 +2359,7 @@ count	occurrences	回
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	サービス
 	Hide MailCraft	MailCraft を隠す
 	Hide others	ほかを隠す
