@@ -1,7 +1,8 @@
 //! Answers to meetings crossing on a real Mailcow on this computer, where SOGo writes them into
 //! the calendars itself: an answer given on another device isn't undone by the invitation's mail
-//! taken in later, and an organizer's change made while a guest answered keeps both. Never a
-//! real account; run by hand:
+//! taken in later, and an organizer's change made while a guest answered keeps both. A guest's
+//! answer from elsewhere, mailed as Outlook writes one, is recorded as it arrives (issue #473).
+//! Never a real account; run by hand:
 //!
 //! ```text
 //! MAILCRAFT_REAL_MAILCOW="127.0.0.1:22143 127.0.0.1:22588 http://127.0.0.1:22080 \
@@ -17,6 +18,7 @@ mod mailcow;
 use std::time::{Duration, Instant};
 
 use mailcow::{App, Mailcow};
+use mailcraft_engine::model::ical::CalEvent;
 use mailcraft_engine::model::{Event, Job, SyncStatus};
 use serde_json::json;
 
@@ -144,4 +146,106 @@ fn real_mailcow_an_agenda_written_as_a_guest_answers_stays() {
     eprintln!("ann's copy on SOGo:\n{stored}");
     assert!(stored.contains("Agenda: budget") && stored.contains("PARTSTAT=ACCEPTED"), "both: {stored}");
     m.clean_calendars(&[0, 1], &mark);
+}
+
+/// A weekly meeting (four times) ann's MailCraft organizes on SOGo with `guest`: ann's MailCraft,
+/// its id, and the meeting's uid and title.
+fn weekly_with(m: &Mailcow, tag: &str, mark: &str, guest: &str) -> (App, String, String, String) {
+    let (mut ann, aid) = App::new(m, 0, tag);
+    ann.s.run("account.dav", &json!({"account": aid, "caldav": format!("{}/", m.web)})).unwrap();
+    online(&mut ann);
+    ann.sync_dav(&aid);
+    let title = format!("{mark} {}", std::process::id());
+    let p = json!({"account": aid, "summary": title, "start": "2026-12-28T15:00", "repeat": "FREQ=WEEKLY;COUNT=4", "attendees": guest});
+    let uid = ann.s.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
+    ann.pump(120, "the series stored", |s, _| s.find_event(&uid).is_some_and(|(_, e)| !e.dirty && !e.href.is_empty()));
+    ann.settle(5);
+    (ann, aid, uid, title)
+}
+
+/// `guest`'s answer `stat` to `meeting` (the series, as their invitation had it), to ann, as
+/// Outlook on the web writes one, from their own address. `big`: with a long note before the
+/// calendar (1.5 MB), whose download the sync's listing of the Inbox comes well before.
+fn answer_as_outlook(m: &Mailcow, guest: &str, meeting: &CalEvent, title: &str, stat: &str, n: u32, big: bool) -> Vec<u8> {
+    let ann = m.user(0).0;
+    let at = |t: i64| mailcraft_engine::model::dates::utc_stamp(t).replace(['-', ':'], "");
+    let ics = format!(
+        "BEGIN:VCALENDAR\r\nMETHOD:REPLY\r\nPRODID:Microsoft Exchange Server 2010\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\n\
+         ATTENDEE;PARTSTAT={stat};CN=Guest:mailto:{guest}\r\nSUMMARY;LANGUAGE=en-US:{stat}: {title}\r\n\
+         DTSTART:{}\r\nDTEND:{}\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nUID:{}\r\nCLASS:PUBLIC\r\nPRIORITY:5\r\n\
+         DTSTAMP:{}\r\nTRANSP:OPAQUE\r\nSTATUS:CONFIRMED\r\nSEQUENCE:{seq}\r\nX-MICROSOFT-CDO-APPT-SEQUENCE:{seq}\r\n\
+         END:VEVENT\r\nEND:VCALENDAR\r\n",
+        at(meeting.start),
+        at(meeting.end),
+        meeting.uid,
+        at(mailcow::now()),
+        seq = meeting.sequence,
+    );
+    let head = format!(
+        "From: Guest <{guest}>\r\nTo: {ann}\r\nSubject: {stat}: {title}\r\nMessage-ID: <{}-reply{n}@x>\r\n\
+         Date: Sat, 12 Dec 2026 09:00:00 +0000\r\nMIME-Version: 1.0\r\n",
+        meeting.uid
+    );
+    if big {
+        let note = "Looking forward to it.\r\n".repeat(64_000);
+        format!(
+            "{head}Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{note}\
+             --b\r\nContent-Type: text/calendar; charset=utf-8; method=REPLY\r\n\r\n{ics}--b--\r\n"
+        )
+    } else {
+        format!("{head}Content-Type: text/calendar; charset=utf-8; method=REPLY\r\n\r\n{ics}")
+    }
+    .into_bytes()
+}
+
+/// `guest`'s answer in ann's copy of the meeting `uid`, and whether they're asked for one.
+fn answer_in(ann: &App, uid: &str, guest: &str) -> Option<(String, bool)> {
+    let e = ann.s.find_event(uid)?.1.event.clone();
+    e.attendees.iter().find(|a| a.email.eq_ignore_ascii_case(guest)).map(|a| (a.partstat.clone(), a.rsvp))
+}
+
+/// Sync ann's Inbox until `guest`'s answer `stat` (its mail said so) is recorded, as it arrives.
+fn recorded(ann: &mut App, aid: &str, uid: &str, guest: &str, title: &str, stat: &str) {
+    let end = Instant::now() + Duration::from_secs(120);
+    while answer_in(ann, uid, guest).is_none_or(|(a, _)| a != stat) {
+        let came = ann.s.folder_state(aid, "INBOX").messages.iter().any(|x| x.subject == format!("{stat}: {title}"));
+        assert!(Instant::now() < end, "{guest}'s {stat} not recorded (it came: {came}): {:?}", answer_in(ann, uid, guest));
+        ann.pool.submit(Job::SyncFolder { account: aid.to_string(), folder: "INBOX".into() });
+        ann.settle(3);
+    }
+}
+
+/// The meeting as ann's MailCraft last sent it to its guests.
+fn sent_meeting(ann: &mut App, aid: &str, title: &str) -> CalEvent {
+    let sent = ann.s.folder_state(aid, "Sent").messages.iter().filter(|x| x.subject.contains(title)).max_by_key(|x| x.key.uid).map(|x| x.key.clone());
+    ann.s.message_calendar(&sent.expect("sent")).expect("its meeting").events.into_iter().find(|e| e.recurrence_id.is_none()).unwrap()
+}
+
+/// Issue #473: a weekly meeting ann's MailCraft organizes on SOGo, a guest elsewhere (Microsoft
+/// 365) accepting the series in Outlook on the web: the answer, from the guest's own address,
+/// waited for Record the answer, though recording is on. carol stands in for the guest, her
+/// answer mailed as Outlook writes one, not through SOGo. The sync lists the Inbox before it
+/// downloads the newest bodies: an answer whose body came after it was listed (a long one here)
+/// was never looked at. Recorded now, and so is one that came while MailCraft was closed, with
+/// the first sync after it opens.
+#[test]
+#[ignore = "needs a Mailcow on this computer in MAILCRAFT_REAL_MAILCOW"]
+fn real_mailcow_an_answer_from_elsewhere_to_a_series_is_recorded() {
+    let Some(m) = Mailcow::from_env() else { return };
+    let mark = format!("{MARK} elsewhere");
+    m.clean_calendars(&[0, 2], &mark);
+    let (carol, ann_email) = (m.user(2).0.to_string(), m.user(0).0.to_string());
+    let (mut ann, aid, uid, title) = weekly_with(&m, "answers-elsewhere", &mark, &carol);
+    let invited = sent_meeting(&mut ann, &aid, &title);
+    m.send(2, &[&ann_email], &answer_as_outlook(&m, &carol, &invited, &title, "ACCEPTED", 1, true));
+    recorded(&mut ann, &aid, &uid, &carol, &title, "ACCEPTED");
+    // Closed; her next answer comes meanwhile.
+    ann.settle(3);
+    ann.close();
+    m.send(2, &[&ann_email], &answer_as_outlook(&m, &carol, &invited, &title, "TENTATIVE", 2, false));
+    std::thread::sleep(Duration::from_secs(5));
+    ann.reopen();
+    online(&mut ann);
+    recorded(&mut ann, &aid, &uid, &carol, &title, "TENTATIVE");
+    m.clean_calendars(&[0, 2], &mark);
 }

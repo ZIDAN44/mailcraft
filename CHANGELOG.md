@@ -67,6 +67,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Fixed
 
+- A guest's answer to your meeting is recorded as it arrives (with **Record guests' answers as they arrive** on) also when its mail's text comes down after the mail was listed, as a long answer's does: it waited for **Record the answer**, as a Microsoft 365 guest's answer to a weekly meeting on SOGo did, and an invitation then waited to be put in the calendar (tried on Mailcow's SOGo) (#473).
 - On Windows, an update installed as MailCraft closes waits for it to end even where Windows' wait for it fails at once: a tester's portable copy put the update off each time as "still running", and kept the old version. What the wait said is written to `install.log` (#472).
 - **Forward meeting** goes by the account the invitation or the calendar's copy is in: a meeting another of your accounts organizes (a team mailbox's, its person invited) was refused as your own, and one forwarded to another of your accounts' addresses as "not yourself". One occurrence of an invitation not answered yet is forwarded too, as Outlook forwards it, and an AI agent's forward that can't be done is refused before you're asked to allow it (#469).
 - A message whose subject has a slash in it is printed, saved as a PDF and saved as .eml under its whole subject, the slash as `_`: "Budget 2026/27" was `27.pdf`, only what followed the last slash. So are an event, task or contact printed, and a message attached to another (#468).

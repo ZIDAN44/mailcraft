@@ -92,3 +92,32 @@ fn answers_that_need_a_decision_wait() {
     deliver(&mut s, 5, ZOE, "REPLY", &[reply(&newest, ZOE, "TENTATIVE")], NOW);
     assert_eq!(answer_of(&s, &own.uid, ZOE.1).as_deref(), Some("TENTATIVE"), "on again");
 }
+
+/// Issue #473: a guest's answer (Microsoft 365's, to a weekly meeting on SOGo) waited for Record
+/// the answer, though recording is on. An IMAP sync shows a folder's new mail before it downloads
+/// the newest bodies (issue #357), and says nothing of each body it downloads, only that the
+/// folder changed again: the answer, its body not there yet as it arrived, was never looked at.
+/// It is once the folder changes with its body there; another message's isn't taken for it.
+#[test]
+fn an_answer_whose_body_comes_after_it_is_recorded() {
+    let (mut s, id) = super::invite_placing::imap_session("answers-body-later");
+    let p = json!({"account": id, "summary": "Weekly", "start": NOW + 86_400, "end": NOW + 90_000, "repeat": "weekly", "attendees": "Zoe Park <zoe@studio.example>"});
+    let uid = s.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
+    let own = s.find_event(&uid).unwrap().1.event.clone();
+    let zoe = |s: &Session| s.find_event(&uid).and_then(|(_, e)| e.event.attendees.iter().find(|a| a.email == ZOE.1).map(|a| a.partstat.clone()));
+    // Listed, its body still to come.
+    let ics = mailcraft_model::ical::write(&[reply(&own, ZOE, "ACCEPTED")], Some("REPLY"), NOW).into_bytes();
+    let raw = calendar_mail(ZOE, "Accepted: Weekly", "text/calendar; method=REPLY", ics, "<accepted@x>");
+    let key = mailcraft_model::MessageKey { account: id.clone(), folder: "INBOX".into(), validity: 7, uid: 1000 };
+    let summary = mailcraft_mime::summary_from_full(&raw, key.clone(), mailcraft_model::Flags::default(), 0, NOW);
+    file_in(&mut s, summary, None);
+    assert_eq!(zoe(&s).as_deref(), Some("NEEDS-ACTION"), "nothing to read yet");
+    // A plain message's body downloaded first: the folder changes, the answer still waits.
+    let plain = mailcraft_model::MessageKey { uid: 1001, ..key.clone() };
+    file_whole(&mut s, plain, b"From: Sam <sam@studio.example>\r\nSubject: Lunch\r\n\r\nNoon?\r\n");
+    assert_eq!(zoe(&s).as_deref(), Some("NEEDS-ACTION"));
+    // Then its own, written by the sync as it downloads the newest: the folder changes again.
+    s.store.as_ref().unwrap().write_body(&key, &raw).unwrap();
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "INBOX".into() });
+    assert_eq!(zoe(&s).as_deref(), Some("ACCEPTED"), "recorded");
+}
