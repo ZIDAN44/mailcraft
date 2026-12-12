@@ -20,7 +20,8 @@ impl Session {
     pub fn propose_time(&mut self, uid: &str, proposal: &CalEvent, answer: Option<&str>) -> CmdResult {
         let stat = answer.map(|a| partstat(a).ok_or_else(|| CmdError::Params(format!("`{a}`: answer tentative or declined")))).transpose()?;
         let (account, meeting, open) = self.newest_meeting(uid).ok_or_else(|| CmdError::Params(format!("no meeting `{uid}`")))?;
-        let mine = self.my_addresses();
+        // This account's addresses: another of the user's may organize it (issue #469).
+        let mine = self.addresses_in(&account);
         let Some(organizer) = meeting.organizer.clone().filter(|o| addr::is_valid_email(&o.email) && !is_mine(&o.email, &mine)) else {
             return Err(CmdError::Disabled("only a meeting someone else organizes takes a proposal".into()));
         };
@@ -71,16 +72,26 @@ impl Session {
     /// proposal for the version before was out of date to the organizer). The account, the
     /// meeting, and whether it's the open invitation's.
     pub fn newest_meeting(&self, uid: &str) -> Option<(String, CalEvent, bool)> {
-        let stored = self.stored_parts(uid).and_then(|(a, parts)| {
+        self.newest_meeting_in(None, uid)
+    }
+
+    /// [`Session::newest_meeting`], `account`'s: the one named, else the open invitation's when
+    /// it's this meeting, else the first with it in its calendar. Two of the user's accounts may
+    /// each have a copy, one organizing it (issue #469): the copy and the invitation are that
+    /// account's alone.
+    pub fn newest_meeting_in(&self, account: Option<&str>, uid: &str) -> Option<(String, CalEvent, bool)> {
+        let reading = self.reading.as_ref().map(|r| r.key.account.clone());
+        let open = self.invite().filter(|i| i.method == "REQUEST" && i.event.uid == uid && i.problem.is_none()).map(|i| i.event);
+        let whose = account.map(str::to_string).or_else(|| open.as_ref().and(reading.clone()));
+        let open = open.filter(|_| whose.is_none() || whose == reading);
+        let stored = self.stored_parts_in(whose.as_deref(), uid).and_then(|(a, parts)| {
             let master = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first())?;
             Some((a.to_string(), master.event.clone()))
         });
-        let open = self.invite().filter(|i| i.method == "REQUEST" && i.event.uid == uid && i.problem.is_none()).map(|i| i.event);
-        let account = || self.reading.as_ref().map(|r| r.key.account.clone()).unwrap_or_default();
         match (stored, open) {
             (Some((a, s)), Some(o)) if o.sequence > s.sequence => Some((a, o, true)),
             (Some((a, s)), _) => Some((a, s, false)),
-            (None, Some(o)) => Some((account(), o, true)),
+            (None, Some(o)) => Some((reading.unwrap_or_default(), o, true)),
             (None, None) => None,
         }
     }

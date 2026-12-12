@@ -129,6 +129,10 @@ pub struct CommandSpec {
     /// it saves a file, or attaches one from disk; or it deletes for good. `None`: none of these.
     /// A command that does any of these is marked where it's written.
     pub asks: Option<fn(&Session, &Value) -> bool>,
+    /// Why it would be refused with these params, as things are, said before an agent's is asked
+    /// about (issue #469: approved, it was refused): what it checks first, changing nothing.
+    /// `None`: nothing checked first.
+    pub checks: Option<fn(&Session, &Value) -> Result<(), CmdError>>,
 }
 
 fn always(_: &Session) -> Option<&'static str> {
@@ -149,6 +153,7 @@ impl CommandSpec {
             setting: "",
             on_selection: false,
             asks: None,
+            checks: None,
         }
     }
     pub const fn key(mut self, s: &'static str) -> Self {
@@ -171,6 +176,11 @@ impl CommandSpec {
     /// Agents are asked before it runs when `f` says so ([`CommandSpec::asks`]).
     pub const fn asks_when(mut self, f: fn(&Session, &Value) -> bool) -> Self {
         self.asks = Some(f);
+        self
+    }
+    /// What it checks before an agent's is asked about ([`CommandSpec::checks`]).
+    pub const fn checks(mut self, f: fn(&Session, &Value) -> Result<(), CmdError>) -> Self {
+        self.checks = Some(f);
         self
     }
     pub const fn when(mut self, f: fn(&Session) -> Option<&'static str>) -> Self {

@@ -177,6 +177,19 @@ impl Session {
             .collect()
     }
 
+    /// The addresses of the account `id` (lower case): its own, its aliases' and its user name,
+    /// as [`Session::guest_in`] goes by (issue #469: a meeting organized by another of the
+    /// user's accounts was refused as this one's own). Every account's for a data file's account
+    /// (its address the file's name) or one not known, as [`Session::my_addresses`].
+    pub(crate) fn addresses_in(&self, id: &str) -> Vec<String> {
+        match self.accounts.iter().find(|a| a.config.id == id).filter(|a| !a.is_data_file()) {
+            Some(a) => {
+                a.config.addresses().chain([a.config.username.as_str()]).map(|e| e.trim().to_ascii_lowercase()).filter(|e| e.contains('@')).collect()
+            }
+            None => self.my_addresses(),
+        }
+    }
+
     /// The calendar in a message (its `text/calendar` part or `.ics` file), if it has one.
     pub fn message_calendar(&self, key: &MessageKey) -> Option<ICalendar> {
         self.message_invitation(key).map(|(cal, _)| cal)
@@ -231,6 +244,15 @@ impl Session {
             let parts: Vec<&StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid && !p.is_theirs(&e.calendar)).collect();
             (!parts.is_empty()).then_some((a, parts))
         })
+    }
+
+    /// [`Session::stored_parts`], in `account`'s calendars alone when it's named (another of the
+    /// user's accounts may have its own copy: the organizer's, issue #469).
+    fn stored_parts_in(&self, account: Option<&str>, uid: &str) -> Option<(&str, Vec<&StoredEvent>)> {
+        let Some(account) = account else { return self.stored_parts(uid) };
+        let (a, p) = self.pim.get_key_value(account)?;
+        let parts: Vec<&StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid && !p.is_theirs(&e.calendar)).collect();
+        (!parts.is_empty()).then_some((a.as_str(), parts))
     }
 
     /// Why the calendar in a message (from `sender`) can't be taken in, if it can't.

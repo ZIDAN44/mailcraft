@@ -330,6 +330,16 @@ fn an_ask_reads_in_words_is_announced_and_a_servers_answer_is_awaited() {
     a.run("options.agentsRun", json!({"on": true}));
     let p = json!({"summary": "Delegation check", "start": "2026-10-22T14:00", "attendees": "Zoe Park <zoe@studio.example>"});
     let uid = a.session.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
+    // Zoe's meeting, the user her guest: one's own isn't forwarded, nor asked about (issue #469).
+    for e in a.session.pim_mut("sample").events.iter_mut().filter(|e| e.event.uid == uid) {
+        let who = |email: &str, partstat: &str| mailcraft_engine::model::ical::Attendee {
+            email: email.into(),
+            partstat: partstat.into(),
+            ..Default::default()
+        };
+        e.event.organizer = Some(who("zoe@studio.example", ""));
+        e.event.attendees = vec![who("riley@studio.example", "ACCEPTED")];
+    }
     let at = a.session.find_event(&uid).unwrap().1.event.start;
     let params = json!({"uid": uid, "occurrence": at, "to": "Jane Doe <jane@studio.example>"});
     let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "invite.forward", "params": params})) else {
