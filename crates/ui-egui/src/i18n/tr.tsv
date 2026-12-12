@@ -921,6 +921,7 @@
 	On this computer	Bu bilgisayarda
 	Open…	Aç…
 	Remove account	Hesabı kaldır
+	Account added: {address}	Hesap eklendi: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Kurallarınızı saklamak veya başka bir bilgisayarda kullanmak için bir dosyaya kaydedin.
 	Rules saved in {file}: {n}	{file} dosyasına kaydedilen kural: {n}
 	Save {n} Selected…	Seçili {n} Öğeyi Kaydet…

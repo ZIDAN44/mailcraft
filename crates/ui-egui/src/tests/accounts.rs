@@ -183,7 +183,10 @@ fn the_account_form_adds_calendar_only_accounts() {
     assert!(added.config.is_calendar_only());
     assert_eq!(added.config.username, "zoe@example.org", "signs in with the address when no user name is given");
     let id = added.config.id.clone();
-    // Issue #86: it has no mailbox, so the folder pane doesn't list it; File › Info does.
+    // Issue #86: it has no mailbox, so the folder pane doesn't list it; File › Info does. (The
+    // notice that it was added, which names it, put aside.)
+    assert!(a.session.notices.iter().any(|n| n.text == "Account added: zoe@example.org"));
+    a.session.notices.clear();
     a.run("view.module", json!({"name": "mail"}));
     let ctx = egui::Context::default();
     let size = egui::vec2(1280.0, 800.0);

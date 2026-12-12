@@ -921,6 +921,7 @@
 	On this computer	Ezen a számítógépen
 	Open…	Megnyitás…
 	Remove account	Fiók eltávolítása
+	Account added: {address}	Fiók hozzáadva: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Mentsd fájlba a szabályaidat, hogy megőrizhesd vagy másik számítógépen is használhasd őket.
 	Rules saved in {file}: {n}	Mentett szabályok száma a(z) {file} fájlban: {n}
 	Save {n} Selected…	{n} kijelölt elem mentése…

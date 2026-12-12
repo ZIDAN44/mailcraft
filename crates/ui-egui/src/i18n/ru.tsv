@@ -920,6 +920,7 @@
 	On this computer	На этом компьютере
 	Open…	Открыть…
 	Remove account	Удалить учётную запись
+	Account added: {address}	Учётная запись добавлена: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Сохраняет правила в файл, чтобы сохранить их или использовать на другом компьютере.
 	Rules saved in {file}: {n}	Правил сохранено в {file}: {n}
 	Save {n} Selected…	Сохранить выбранные ({n})…

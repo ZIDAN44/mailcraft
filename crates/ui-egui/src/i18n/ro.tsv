@@ -919,6 +919,7 @@
 	On this computer	Pe acest computer
 	Open…	Deschide…
 	Remove account	Elimină cont
+	Account added: {address}	Cont adăugat: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Salvează regulile într-un fișier, pentru a le păstra sau a le folosi pe alt computer.
 	Rules saved in {file}: {n}	Reguli salvate în {file}: {n}
 	Save {n} Selected…	Salvează selecția ({n})…

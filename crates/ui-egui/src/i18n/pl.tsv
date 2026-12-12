@@ -920,6 +920,7 @@
 	On this computer	Na tym komputerze
 	Open…	Otwórz…
 	Remove account	Usuń konto
+	Account added: {address}	Dodano konto: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Zapisz reguły w pliku, aby je zachować lub użyć ich na innym komputerze.
 	Rules saved in {file}: {n}	Reguły zapisane w {file}: {n}
 	Save {n} Selected…	Zapisz zaznaczone ({n})…

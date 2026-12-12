@@ -922,6 +922,7 @@ month	May	mei
 	On this computer	Op deze computer
 	Open…	Openen…
 	Remove account	Account verwijderen
+	Account added: {address}	Account toegevoegd: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Slaat uw regels op in een bestand, om ze te bewaren of op een andere computer te gebruiken.
 	Rules saved in {file}: {n}	Regels opgeslagen in {file}: {n}
 	Save {n} Selected…	{n} geselecteerde opslaan…

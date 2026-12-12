@@ -42,6 +42,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Changed
 
+- An account added says so ("Account added: team@example.org") and opens its Inbox, where its mail comes in, as it syncs; the window closed and nothing said it had worked, unless it was the first account (#466). Added from **File › Info**, that page shows the new account. One with calendars and contacts only opens the calendar, as before.
 - A message's right-click menu starts with a row of icons for **Reply**, **Reply all**, **Forward**, **Archive** and **Delete** (each says its name when pointed at), as Thunderbird's does, and they're no longer in the list under it, which is four lines shorter (#439).
 - A change to `keymap.json` takes effect when you come back to MailCraft's window, with no restart (#414).
 - A long conversation's list, over the message in the reading pane, folds its middle: the first message and the last three show, with the one open and any unread, and **7 more** where the others are lists them all (**Show fewer** folds them again). Twenty replies filled the pane, with the message far below them (#412).

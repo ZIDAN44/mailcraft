@@ -922,6 +922,7 @@ month	May	מאי
 	On this computer	במחשב הזה
 	Open…	פתיחה…
 	Remove account	הסרת חשבון
+	Account added: {address}	החשבון נוסף: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	שומר את הכללים שלך בקובץ, כדי לשמור אותם או להשתמש בהם במחשב אחר.
 	Rules saved in {file}: {n}	כללים נשמרו ב-{file}: {n}
 	Save {n} Selected…	שמירת {n} שנבחרו…

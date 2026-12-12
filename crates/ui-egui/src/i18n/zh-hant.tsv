@@ -929,6 +929,7 @@ letter	Sun	日
 	On this computer	此電腦上
 	Open…	開啟…
 	Remove account	移除帳戶
+	Account added: {address}	已新增帳戶：{address}
 	Save your rules in a file, to keep them or to use them on another computer.	將規則儲存到檔案中，以便保留或在另一台電腦上使用。
 	Rules saved in {file}: {n}	已將 {n} 條規則儲存到 {file}
 	Save {n} Selected…	儲存所選的 {n} 個…

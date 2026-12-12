@@ -920,6 +920,7 @@
 	On this computer	이 컴퓨터
 	Open…	열기…
 	Remove account	계정 제거
+	Account added: {address}	계정 추가됨: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	규칙을 파일로 저장하여 보관하거나 다른 컴퓨터에서 사용합니다.
 	Rules saved in {file}: {n}	규칙 {n}개를 {file}에 저장했습니다
 	Save {n} Selected…	선택한 {n}개 저장…
