@@ -310,9 +310,24 @@ impl Tokens {
     }
 }
 
-/// A fresh access token from a refresh token.
+/// Microsoft To Do's permission (issue #476), among [`GRAPH_SCOPE`]'s.
+const TASKS_PERMISSION: &str = "https://graph.microsoft.com/Tasks.ReadWrite";
+
+/// A fresh access token from a refresh token. A Graph account signed in before Microsoft To Do
+/// was asked for (issue #476) can't be given it so: Microsoft refreshes only what the sign-in
+/// asked for, and refused the whole refresh, which stopped its mail until it signed in again
+/// (where its organisation lets no one consent, until an administrator approved it). Refused,
+/// it's asked again without To Do: the mail, calendars and contacts go on, and its tasks are
+/// said to wait for a sign-in. A refresh token refused that way too is refused as it was.
 pub fn refresh(p: &Provider, refresh_token: &str) -> Result<Tokens> {
-    token_request(p, vec![("grant_type", "refresh_token".into()), ("refresh_token", refresh_token.into())], "")
+    let fields = || vec![("grant_type", "refresh_token".into()), ("refresh_token", refresh_token.to_string())];
+    match token_request(p, fields(), "") {
+        Err(NetError::Auth(why)) if p.scope.split(' ').any(|s| s == TASKS_PERMISSION) => {
+            let before = Provider { scope: p.scope.split(' ').filter(|s| *s != TASKS_PERMISSION).collect::<Vec<_>>().join(" "), ..p.clone() };
+            token_request(&before, fields(), "").map_err(|e| if matches!(e, NetError::Auth(_)) { NetError::Auth(why) } else { e })
+        }
+        r => r,
+    }
 }
 
 /// The query parameters of a request target (`/?code=…&state=…`).
@@ -546,6 +561,34 @@ pub(crate) mod tests {
         assert!(shared.scope.contains("Mail.Send.Shared"), "{}", shared.scope);
         assert!(shared.scope.contains("Tasks.ReadWrite"), "{}", shared.scope);
         assert!(shared.scope.contains("offline_access"), "{}", shared.scope);
+    }
+
+    /// Issue #476: a Graph account signed in before Microsoft To Do was asked for keeps its mail.
+    /// Its refresh, refused with To Do's permission, is asked again without it; a refresh token
+    /// refused both ways is refused as before, and another account's refresh is asked once.
+    #[test]
+    fn a_sign_in_from_before_to_do_still_refreshes() {
+        assert!(GRAPH_SCOPE.split(' ').any(|s| s == TASKS_PERMISSION), "{GRAPH_SCOPE}");
+        let json = |status: &str, body: &str| {
+            format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_bytes()
+        };
+        let not_consented = r#"{"error":"invalid_grant","error_description":"AADSTS65001: The user or administrator has not consented"}"#;
+        let (base, seen) = crate::http::tests::serve(vec![
+            json("400 Bad Request", not_consented),
+            json("200 OK", r#"{"access_token":"mail-only","expires_in":3600}"#),
+            json("400 Bad Request", not_consented),
+            json("400 Bad Request", r#"{"error":"invalid_grant","error_description":"AADSTS70008: expired"}"#),
+            json("400 Bad Request", r#"{"error":"invalid_grant"}"#),
+        ]);
+        let graph = Provider { scope: GRAPH_SCOPE.into(), ..local(&format!("{base}/token")) };
+        assert_eq!(refresh(&graph, "r1").unwrap().access, "mail-only");
+        assert!(matches!(refresh(&graph, "r2"), Err(NetError::Auth(m)) if m.contains("AADSTS65001")));
+        assert!(matches!(refresh(&local(&format!("{base}/token")), "r3"), Err(NetError::Auth(_))));
+        let seen = seen.join().unwrap();
+        let tasks = crate::http::pct(TASKS_PERMISSION);
+        let asked: Vec<bool> = seen.iter().map(|r| r.contains(&tasks)).collect();
+        assert_eq!(asked, [true, false, true, false, false], "{seen:?}");
+        assert!(seen[1].contains(&crate::http::pct("https://graph.microsoft.com/Mail.ReadWrite")), "{}", seen[1]);
     }
 
     /// A provider whose endpoints are local test servers.
