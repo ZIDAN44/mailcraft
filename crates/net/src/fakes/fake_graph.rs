@@ -122,6 +122,11 @@ pub struct Data {
     pub colors: Vec<(String, String)>,
     pub events: Vec<Value>,
     pub contacts: Vec<Value>,
+    /// Microsoft To Do task lists (id, name) and their tasks (each with a `list` field).
+    pub task_lists: Vec<(String, String)>,
+    pub tasks: Vec<Value>,
+    /// Microsoft refuses the To Do endpoints because the token lacks `Tasks.ReadWrite`.
+    pub tasks_forbidden: bool,
     /// Every request, as `METHOD path`.
     pub calls: Vec<String>,
     /// The signed-in Microsoft account has no mailbox.
@@ -366,7 +371,7 @@ impl Data {
             ("POST", ["users", who, "sendMail"]) => self.as_mailbox(who, &parts, |d, _| d.send_mail(body)),
             ("GET" | "POST" | "PATCH" | "DELETE", ["users", who, ..]) => self.on_others(method, who, &parts, &input),
             ("POST", ["me", "calendar", "getSchedule"]) => self.schedule(&input),
-            (_, ["me", "calendars" | "events" | "contacts", ..]) => self.on_pim(method, &parts, &input, query),
+            (_, ["me", "calendars" | "events" | "contacts" | "todo", ..]) => self.on_pim(method, &parts, &input, query),
             _ => not_found(),
         }
     }
@@ -594,7 +599,8 @@ pub fn serve(data: Data) -> Server {
             };
             let immutable = r.headers_named("prefer").any(asks_immutable);
             let directory = r.target.starts_with("/v1.0/users?") || r.target.starts_with("/v1.0/me/people?");
-            if !immutable && !directory {
+            let todo = r.target.split('?').next().unwrap_or_default().contains("/todo/");
+            if !immutable && !directory && !todo {
                 let (status, out, kind) =
                     shared.lock().unwrap().refuse(format!("ids not asked for in their immutable form: {} {}", r.method, r.target));
                 respond(&mut s, status, &out, kind);

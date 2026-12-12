@@ -1,11 +1,12 @@
-//! Exchange Online calendars and contacts through Microsoft Graph, synced into the same calendars
-//! and address books as CalDAV and CardDAV ([`DavSync`], which the engine merges).
+//! Exchange Online calendars, contacts and tasks through Microsoft Graph, synced into the same
+//! calendars, address books and task lists as CalDAV and CardDAV ([`DavSync`], which the engine
+//! merges).
 //!
 //! Events and contacts are Graph's JSON resources mapped to and from MailCraft's model: times in
 //! UTC (`Prefer: outlook.timezone="UTC"`), recurrence patterns as RRULEs (RFC 5545), attendees
-//! with their responses. Changes made here go first (new, changed, deleted), then every calendar
-//! and the contacts are read again. A series' occurrences taken out or changed go both ways
-//! ([`occurrences`]).
+//! with their responses. Changes made here go first (new, changed, deleted), then every calendar,
+//! the contacts and each task list are read again. A series' occurrences taken out or changed go
+//! both ways ([`occurrences`]).
 
 use mailcraft_model::ical::{Attendee, CalEvent, Privacy, ShowAs, personal, privacy, set_personal, set_privacy, set_show_as, show_as};
 use mailcraft_model::pim::{BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCard, StoredEvent};
@@ -442,6 +443,13 @@ fn owner_path(calendar: &str) -> String {
 /// the service busy) is asked again, as it may be taken later.
 fn push_deletions(c: &Client, pim: &Pim, out: &mut DavSync) {
     for t in &pim.deleted {
+        if tasks::is_href(&t.href) {
+            match tasks::delete(c, &t.href) {
+                Ok(()) => out.deleted.push(t.href.clone()),
+                Err(e) => out.errors.push(e),
+            }
+            continue;
+        }
         let id = t.href.trim_start_matches("contact:");
         // No id at all names nothing on the server (the request would be about the list itself).
         if id.is_empty() {
@@ -484,9 +492,10 @@ fn change(c: &Client, e: &StoredEvent, body: &Value, me: Option<&[&str]>) -> Res
     Ok((v, answer))
 }
 
-/// Sync an account's calendars and contacts with Exchange Online.
+/// Sync an account's calendars, contacts and tasks with Exchange Online.
 pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     let mut out = DavSync { caldav_home: Some("graph".into()), carddav_home: Some("graph".into()), checked: now, ..Default::default() };
+    let task_lists = tasks::lists(c, pim, &mut out);
     // The calendars.
     let cals = c.all("/me/calendars?$top=100&$select=id,name,canEdit,hexColor", 200)?;
     let calendars: Vec<CalendarInfo> = cals
@@ -588,6 +597,9 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
             Err(x) => out.errors.push(format!("{}: {x}", k.card.display())),
         }
     }
+    if let Some(lists) = &task_lists {
+        tasks::push(c, pim, lists, &mut out);
+    }
     // Then everything, read again.
     for cal in &calendars {
         let list = c.all(&format!("/me/calendars/{}/events?$top=100&$select={EVENT_FIELDS}", seg(&cal.id)), MAX_ITEMS)?;
@@ -648,6 +660,10 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     }
     out.books = Some(vec![BookInfo { id: CONTACTS.into(), name: "Contacts".into(), read_only: false, ctag: String::new() }]);
     out.synced_books.push(CONTACTS.into());
+    if let Some(lists) = &task_lists {
+        tasks::read(c, lists, &mut out);
+        out.task_lists = Some(lists.clone());
+    }
     mailcraft_model::pim::separate_shared_uids(&mut out.events);
     Ok(out)
 }
@@ -655,6 +671,7 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
 mod answering;
 mod occurrences;
 mod reminders;
+mod tasks;
 
 #[cfg(test)]
 mod tests;

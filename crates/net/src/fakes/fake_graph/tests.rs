@@ -226,6 +226,96 @@ fn exchange_calendars_and_contacts_sync_both_ways() {
     assert!(server.data.lock().unwrap().calls.iter().all(|c| !c.contains("contacts/p1")), "a local uid is never sent as an id");
 }
 
+/// A Microsoft 365 account gets its Microsoft To Do lists and tasks. Changes go to the task in
+/// their list, and a task deleted here is deleted there.
+#[test]
+fn exchange_tasks_sync_both_ways() {
+    use mailcraft_model::pim::{Pim, StoredTask, Task, TaskPriority, TaskStatus, Tombstone};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.task_lists.push(("TL1".into(), "Tasks".into()));
+    d.tasks.push(json!({
+        "id": "T1", "list": "TL1", "@odata.etag": "old", "title": "From Outlook",
+        "body": {"contentType": "text", "content": "Book a room"},
+        "status": "waitingOnOthers", "importance": "high",
+        "startDateTime": {"dateTime": "2026-10-18T23:00:00.0000000", "timeZone": "UTC"},
+        "dueDateTime": {"dateTime": "2026-10-20T23:00:00.0000000", "timeZone": "UTC"},
+        "isReminderOn": true, "reminderDateTime": {"dateTime": "2026-10-20T09:00:00.0000000", "timeZone": "UTC"},
+        "categories": ["Work"], "lastModifiedDateTime": "2026-10-17T12:00:00Z"
+    }));
+    d.tasks.push(json!({
+        "id": "T-OLD", "list": "TL1", "@odata.etag": "old", "title": "Gone",
+        "status": "notStarted", "importance": "normal", "lastModifiedDateTime": "2026-10-17T12:00:00Z"
+    }));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let new = StoredTask {
+        list: "TL1".into(),
+        task: Task {
+            uid: "local-task".into(),
+            title: "Send the draft".into(),
+            notes: "Before lunch".into(),
+            due: Some(1_792_000_000),
+            priority: TaskPriority::Low,
+            ..Default::default()
+        },
+        dirty: true,
+        ..Default::default()
+    };
+    let pim = Pim { tasks: vec![new], deleted: vec![Tombstone { href: "graph-task:TL1/T-OLD".into(), ..Default::default() }], ..Default::default() };
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(sync.task_lists.as_deref().map(|l| l[0].name.as_str()), Some("Tasks"));
+    let read = sync.list_tasks.iter().find(|t| t.task.title == "From Outlook").unwrap();
+    assert_eq!(read.task.status, TaskStatus::Waiting);
+    assert_eq!(read.task.priority, TaskPriority::High);
+    assert_eq!(read.task.categories, ["Work"]);
+    assert!(read.task.start.is_some() && read.task.due.is_some() && read.task.reminder.is_some());
+    assert_eq!(read.task.notes, "Book a room");
+    assert_eq!(sync.pushed_tasks.len(), 1);
+    assert!(sync.pushed_tasks[0].href.starts_with("graph-task:TL1/"));
+    assert_eq!(sync.deleted, ["graph-task:TL1/T-OLD"]);
+    let data = server.data.lock().unwrap();
+    assert!(
+        data.tasks.iter().any(|t| t["title"] == "Send the draft" && t["body"]["contentType"] == "html" && t["body"]["content"] == "Before lunch")
+    );
+    assert!(!data.tasks.iter().any(|t| t["id"] == "T-OLD"));
+
+    // The server's task changed here: PATCH, rather than another item.
+    drop(data);
+    let changed = StoredTask {
+        task: Task { status: TaskStatus::Completed, percent: 100, completed: Some(1_792_000_100), title: "Finished".into(), ..read.task.clone() },
+        dirty: true,
+        ..read.clone()
+    };
+    let again = crate::graph_pim::sync(&c, &Pim { tasks: vec![changed], ..Default::default() }, 1_792_000_100).unwrap();
+    assert!(again.errors.is_empty(), "{:?}", again.errors);
+    let data = server.data.lock().unwrap();
+    assert_eq!(data.tasks.iter().filter(|t| t["id"] == "T1").count(), 1);
+    assert!(data.tasks.iter().any(|t| t["id"] == "T1" && t["title"] == "Finished" && t["status"] == "completed"));
+}
+
+/// An old sign-in without `Tasks.ReadWrite` says to sign in again, while the calendar and
+/// contacts it can already read still come through.
+#[test]
+fn graph_without_the_tasks_permission_still_syncs_other_pim() {
+    let mut d = Data { tasks_forbidden: true, ..Default::default() };
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    d.events.push(json!({
+        "id": "E1", "calendar": "CAL1", "iCalUId": "e1", "subject": "Appointment",
+        "start": {"dateTime": "2026-10-20T09:00:00.0000000"}, "end": {"dateTime": "2026-10-20T10:00:00.0000000"}
+    }));
+    d.contacts.push(json!({"id": "C1", "displayName": "Ana Lima"}));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let sync = crate::graph_pim::sync(&c, &mailcraft_model::pim::Pim::default(), 1_792_000_000).unwrap();
+    assert_eq!(sync.events.len(), 1);
+    assert_eq!(sync.cards.len(), 1);
+    assert!(sync.task_lists.is_none());
+    assert!(sync.errors.iter().any(|e| e.contains("sign in again") && e.contains("Microsoft To Do")), "{:?}", sync.errors);
+}
+
 /// Issue #337: Exchange Online's calendars were drawn in colours given in turn, though their
 /// `hexColor` was asked for. Each has the colour the user gave it in Outlook; one never given one
 /// (its `hexColor` empty) has none of its own.

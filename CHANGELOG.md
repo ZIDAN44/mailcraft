@@ -16,6 +16,8 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 
 ### Added
 
+- Microsoft 365 accounts connected through Microsoft Graph now sync their Microsoft To Do task
+  lists and tasks both ways, after signing in again to grant the `Tasks.ReadWrite` permission.
 - **Categories** in the message list's **By Date ⏷** menu arranges the list by the categories of each message, as in Outlook: a heading for each message's categories, A to Z, and the mail with none last, under **No category** (first with **Reverse sort**). A click on the single-line list's **Categories** header does the same (#456).
 - In the browser, a site that signs people in itself (an identity provider in front of it) can give a `mailcraft-profile.json` beside the page: an organisation's profile, as the desktop app reads one, with the site's own account in it. Whoever signed in to the site lands in their mailbox, nothing to type, signed in to the JMAP server with the site's own sign-in (its cookies) or a token it gives, and no password (#457).
 - The message list says how much the folder holds under its name, read and unread ("1,234 items · 12 unread", its mail on the server included), and how many messages are selected while there are several; the single-line list says it after the name. Pointing at a folder in the folder pane says the same of it. The status bar said it before 0.43 (#441).
