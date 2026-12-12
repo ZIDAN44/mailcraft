@@ -326,6 +326,18 @@ fn a_task_list_is_asked_for_and_made_at_the_next_sync() {
     assert!(s.pim[&id].new_task_lists.is_empty());
 }
 
+/// A Microsoft 365 account's Microsoft To Do lists can be extended here too, through the same
+/// command the CalDAV task lists use.
+#[test]
+fn a_graph_account_can_ask_for_a_task_list() {
+    let (mut s, id) = account("tasks-new-graph-list");
+    s.accounts.iter_mut().filter(|a| a.config.id == id).for_each(|a| a.config.graph = Some(mailcraft_model::GRAPH_URL.into()));
+    synced(&mut s, &id, vec![list(TASKS, "Tasks", true, false)], Vec::new(), &[TASKS], &[]);
+    assert_eq!(s.task_list_accounts(), [id.as_str()]);
+    s.run("task.newList", &json!({"name": "Errands", "account": id})).unwrap();
+    assert_eq!(s.pim[&id].new_task_lists, ["Errands"]);
+}
+
 /// A repeating task marked done keeps its done copy in the list it's in, not the default one.
 #[test]
 fn a_done_copy_stays_in_the_tasks_list() {

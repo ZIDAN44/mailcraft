@@ -321,12 +321,12 @@ impl Session {
         None
     }
 
-    /// The accounts a task list can be made on (issue #294): those whose calendars are on a
-    /// CalDAV server, found.
+    /// The accounts a task list can be made on (issue #294): a task server, found. EWS has its
+    /// one Tasks folder rather than task lists.
     pub fn task_list_accounts(&self) -> Vec<&str> {
         self.accounts
             .iter()
-            .filter(|a| a.config.has_server() && a.config.graph.is_none() && a.config.ews.is_none())
+            .filter(|a| a.config.has_server() && a.config.ews.is_none())
             .filter(|a| self.pim.get(&a.config.id).is_some_and(|p| p.caldav_home.as_deref().is_some_and(|h| !h.is_empty())))
             .map(|a| a.config.id.as_str())
             .collect()
