@@ -159,10 +159,17 @@ fn windows_helper(pid: u32, step: &str, exe: &Path, restart: bool, log: &Path) -
 /// restarting) start `exe`, with a transcript in `log`. Nothing is installed while `pid` still
 /// runs: files copied over a running MailCraft would leave some new and some old (as
 /// craft-libs' updater, which stages everything before it replaces anything).
+///
+/// `Wait-Process` can fail at once rather than wait (issue #472: twice on a tester's Windows, the
+/// update put off in the second MailCraft closed, why hidden): what it says is written to the
+/// transcript, and MailCraft is looked for every quarter second until the time is up, which needs
+/// no handle to its process.
 pub(super) fn windows_script(pid: u32, step: &str, exe: &Path, restart: bool, log: &Path, wait: u32) -> String {
     let start = if restart { format!("; Start-Process -FilePath {}", ps_quote(&exe.display().to_string())) } else { String::new() };
     format!(
-        "Start-Transcript -LiteralPath {} -Force | Out-Null; Wait-Process -Id {pid} -Timeout {wait} -ErrorAction SilentlyContinue; \
+        "Start-Transcript -LiteralPath {} -Force | Out-Null; $end = (Get-Date).AddSeconds({wait}); \
+         try {{ Wait-Process -Id {pid} -Timeout {wait} -ErrorAction Stop }} catch {{ Write-Output ('Wait-Process: ' + $_) }}; \
+         while ((Get-Process -Id {pid} -ErrorAction SilentlyContinue) -and (Get-Date) -lt $end) {{ Start-Sleep -Milliseconds 250 }}; \
          if (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ Write-Output 'MailCraft is still running: the update waits for next time' }} \
          else {{ {step}{start} }}; Stop-Transcript | Out-Null",
         ps_quote(&log.display().to_string())
