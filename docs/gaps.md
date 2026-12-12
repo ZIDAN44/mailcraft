@@ -161,16 +161,15 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 ### 12. Meetings: what isn't done yet
 
-- **Impact:** A new time for one occurrence of a series can't be proposed from its invitation,
-  nor taken when a guest proposes one. An account with calendars only (no mail) can't delegate a
-  meeting. Invitations already in the Inbox aren't offered as an account is added: Invitations in
-  the Inbox… in the calendar finds them.
-- **Workaround:** Change the occurrence in the calendar: its guests are sent it. Delegate from an
+- **Impact:** A new time for one occurrence of a series can't be proposed from its invitation. An
+  account with calendars only (no mail) can't delegate a meeting. Invitations already in the
+  Inbox aren't offered as an account is added: Invitations in the Inbox… in the calendar finds
+  them.
+- **Workaround:** Suggest the occurrence's new time in a reply to the organizer. Delegate from an
   account with mail, or in the server's web calendar.
-- **Cause:** Taking a proposal moves the meeting as a whole; an occurrence's proposal needs that
-  occurrence changed on its own. A delegate is told by the account's mail: without mail, the
-  server would have to tell them, and Nextcloud and Stalwart don't (Nextcloud doesn't tell the
-  organizer whom either).
+- **Cause:** A proposal is made for the meeting as a whole; one for an occurrence would have to
+  name it. A delegate is told by the account's mail: without mail, the server would have to tell
+  them, and Nextcloud and Stalwart don't (Nextcloud doesn't tell the organizer whom either).
 
 ### 13. Tasks on CalDAV servers: what isn't done yet
 

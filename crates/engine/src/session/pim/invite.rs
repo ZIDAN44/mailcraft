@@ -271,7 +271,11 @@ impl Session {
                 if !guest {
                     return Some(InviteProblem::NotFromGuest);
                 }
-                msg.iter().any(|m| m.sequence < master.event.sequence).then_some(InviteProblem::OutOfDate)
+                // One occurrence's, against that occurrence as it is (moved on its own, it's a
+                // version ahead of the series, issue #471).
+                let now =
+                    |m: &CalEvent| parts.iter().find(|s| m.recurrence_id.is_some() && s.event.recurrence_id == m.recurrence_id).unwrap_or(master);
+                msg.iter().any(|m| m.sequence < now(m).event.sequence).then_some(InviteProblem::OutOfDate)
             }
             // The organizer turning down the user's proposal: from them only.
             Some("DECLINECOUNTER") => {

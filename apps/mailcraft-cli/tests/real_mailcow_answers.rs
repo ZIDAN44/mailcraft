@@ -2,7 +2,8 @@
 //! the calendars itself: an answer given on another device isn't undone by the invitation's mail
 //! taken in later, and an organizer's change made while a guest answered keeps both. A guest's
 //! answer from elsewhere, mailed as Outlook writes one, is recorded as it arrives (issue #473),
-//! and is asked for again when the meeting moves (issue #470).
+//! and is asked for again when the meeting moves (issue #470). A guest's proposal of a new time
+//! for one occurrence of a series is taken (issue #471).
 //! Never a real account; run by hand:
 //!
 //! ```text
@@ -216,6 +217,31 @@ fn recorded(ann: &mut App, aid: &str, uid: &str, guest: &str, title: &str, stat:
     }
 }
 
+/// `guest`'s proposal of `start`..`end` for the occurrence `at` of `meeting` (the series, as their
+/// invitation had it), to ann, as Outlook's Propose New Time on one occurrence writes it.
+fn proposal_as_outlook(m: &Mailcow, guest: &str, meeting: &CalEvent, title: &str, at: i64, start: i64, end: i64) -> Vec<u8> {
+    let ann = m.user(0).0;
+    let utc = |t: i64| mailcraft_engine::model::dates::utc_stamp(t).replace(['-', ':'], "");
+    let ics = format!(
+        "BEGIN:VCALENDAR\r\nMETHOD:COUNTER\r\nPRODID:Microsoft Exchange Server 2010\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\n\
+         ORGANIZER:mailto:{ann}\r\nATTENDEE;PARTSTAT=TENTATIVE;CN=Guest:mailto:{guest}\r\nSUMMARY;LANGUAGE=en-US:{title}\r\n\
+         DTSTART:{}\r\nDTEND:{}\r\nRECURRENCE-ID:{}\r\nUID:{}\r\nCLASS:PUBLIC\r\nPRIORITY:5\r\nDTSTAMP:{}\r\n\
+         TRANSP:OPAQUE\r\nSTATUS:CONFIRMED\r\nSEQUENCE:{seq}\r\nX-MICROSOFT-CDO-APPT-SEQUENCE:{seq}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+        utc(start),
+        utc(end),
+        utc(at),
+        meeting.uid,
+        utc(mailcow::now()),
+        seq = meeting.sequence,
+    );
+    format!(
+        "From: Guest <{guest}>\r\nTo: {ann}\r\nSubject: New Time Proposed: {title}\r\nMessage-ID: <{}-counter@x>\r\n\
+         Date: Sat, 12 Dec 2026 09:00:00 +0000\r\nMIME-Version: 1.0\r\nContent-Type: text/calendar; charset=utf-8; method=COUNTER\r\n\r\n{ics}",
+        meeting.uid
+    )
+    .into_bytes()
+}
+
 /// The meeting as ann's MailCraft last sent it to its guests.
 fn sent_meeting(ann: &mut App, aid: &str, title: &str) -> CalEvent {
     let sent = ann.s.folder_state(aid, "Sent").messages.iter().filter(|x| x.subject.contains(title)).max_by_key(|x| x.key.uid).map(|x| x.key.clone());
@@ -285,5 +311,59 @@ fn real_mailcow_a_series_moved_asks_its_guest_again() {
     assert_eq!((update.start, theirs(&update)), (invited.start + 1800, Some(("NEEDS-ACTION".to_string(), true))), "and in the update");
     m.imap_as(0).append("INBOX", "", &answer_as_outlook(&m, guest, &update, &title, "TENTATIVE", 2, false));
     recorded(&mut ann, &aid, &uid, guest, &title, "TENTATIVE");
+    m.clean_calendars(&[0], &mark);
+}
+
+/// Issue #471: a guest elsewhere (Microsoft 365) proposed a new time for one occurrence of ann's
+/// weekly meeting on SOGo; Accept proposal refused it. Taken now: that occurrence moves on SOGo
+/// alone, and its guest is sent it.
+#[test]
+#[ignore = "needs a Mailcow on this computer in MAILCRAFT_REAL_MAILCOW"]
+fn real_mailcow_a_proposal_for_one_occurrence_is_taken() {
+    let Some(m) = Mailcow::from_env() else { return };
+    let mark = format!("{MARK} proposal");
+    m.clean_calendars(&[0], &mark);
+    let guest = "dana@elsewhere.example";
+    let (mut ann, aid, uid, title) = weekly_with(&m, "answers-proposal", &mark, guest);
+    let invited = sent_meeting(&mut ann, &aid, &title);
+    let at = invited.start + 7 * 86_400;
+    let (start, end) = (at + 3600, at + 3600 + (invited.end - invited.start));
+    m.imap_as(0).append("INBOX", "", &proposal_as_outlook(&m, guest, &invited, &title, at, start, end));
+    let subject = format!("New Time Proposed: {title}");
+    let until = Instant::now() + Duration::from_secs(120);
+    let key = loop {
+        if let Some(k) = ann.s.folder_state(&aid, "INBOX").messages.iter().find(|x| x.subject == subject).map(|x| x.key.clone()) {
+            break k;
+        }
+        assert!(Instant::now() < until, "the proposal never came");
+        ann.pool.submit(Job::SyncFolder { account: aid.clone(), folder: "INBOX".into() });
+        ann.settle(3);
+    };
+    ann.s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    while ann.s.invite().is_none() {
+        assert!(Instant::now() < until, "the proposal never opened");
+        ann.settle(1);
+    }
+    assert_eq!(ann.s.invite().map(|i| (i.problem, i.event.recurrence_id)), Some((None, Some(at))));
+    ann.s.run("invite.acceptProposal", &json!({})).unwrap();
+    // On SOGo: that occurrence moved, the series as it was.
+    let on_sogo = loop {
+        ann.settle(3);
+        let found = m.calendar(0, &format!("{}personal/", m.dav_home(0))).into_iter().find(|(_, d)| d.contains(&uid));
+        let events = found.map(|(_, d)| mailcraft_engine::model::ical::parse(&d, 0).events).unwrap_or_default();
+        if events.iter().any(|e| e.recurrence_id == Some(at)) {
+            break events;
+        }
+        assert!(Instant::now() < until + Duration::from_secs(60), "the occurrence never reached SOGo");
+    };
+    let moved = on_sogo.iter().find(|e| e.recurrence_id == Some(at)).unwrap();
+    assert_eq!((moved.start, moved.end), (start, end), "that occurrence moved");
+    let series = on_sogo.iter().find(|e| e.recurrence_id.is_none()).unwrap();
+    assert_eq!(series.start, invited.start, "the series as it was");
+    // Its guest told of that occurrence.
+    let update =
+        ann.s.folder_state(&aid, "Sent").messages.iter().filter(|x| x.subject.contains(&title)).max_by_key(|x| x.key.uid).map(|x| x.key.clone());
+    let told = ann.s.message_calendar(&update.expect("sent")).expect("its meeting").events;
+    assert!(told.iter().any(|e| e.recurrence_id == Some(at) && e.start == start), "{told:?}");
     m.clean_calendars(&[0], &mark);
 }

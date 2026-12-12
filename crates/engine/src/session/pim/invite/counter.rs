@@ -97,17 +97,28 @@ impl Session {
     }
 
     /// Take the proposal in the open message: the meeting moves to its time, and every guest is
-    /// sent the meeting as it is now. Its mail goes where an answered invitation's does (#31).
+    /// sent the meeting as it is now. A proposal for one occurrence of a series moves that
+    /// occurrence alone, and its guests are sent it (issue #471). Its mail goes where an answered
+    /// invitation's does (#31).
     pub fn accept_proposal(&mut self) -> CmdResult {
         let (account, uid, proposal, _) = self.open_proposal()?;
         let key = self.reading.as_ref().map(|r| r.key.clone());
-        let before = self.find_event(&uid).map(|(_, e)| e.event.sequence).unwrap_or_default();
-        self.update_event(&uid, |e| {
+        let at = proposal.recurrence_id;
+        let current = |s: &Self| match at {
+            Some(at) => s.occurrence_event(&uid, at),
+            None => s.find_event(&uid).map(|(_, e)| e.event.clone()),
+        };
+        let before = current(self).map(|e| e.sequence).unwrap_or_default();
+        let change = |e: &mut CalEvent| {
             e.start = proposal.start;
             e.end = proposal.end;
             e.all_day = proposal.all_day;
-        })?;
-        if let Some(stored) = self.find_event(&uid).map(|(_, e)| e.event.clone()).filter(|e| e.sequence != before) {
+        };
+        match at {
+            Some(at) => self.update_occurrence(&uid, at, change)?,
+            None => self.update_event(&uid, change)?,
+        };
+        if let Some(stored) = current(self).filter(|e| e.sequence != before) {
             let route = self.meeting_route(&account, &uid);
             self.tell_guests(&account, &stored, "UPDATE", route, "")?;
         }
@@ -120,9 +131,14 @@ impl Session {
     /// Turn down the proposal in the open message: its guest is told (`DECLINECOUNTER`), and the
     /// meeting stays as it is. Its mail goes where an answered invitation's does (#31).
     pub fn decline_proposal(&mut self) -> CmdResult {
-        let (account, uid, _, guest) = self.open_proposal()?;
+        let (account, uid, proposal, guest) = self.open_proposal()?;
         let key = self.reading.as_ref().map(|r| r.key.clone());
-        let Some(meeting) = self.find_event(&uid).map(|(_, e)| e.event.clone()) else {
+        // For one occurrence: the no is for that one (issue #471).
+        let meeting = match proposal.recurrence_id {
+            Some(at) => self.occurrence_event(&uid, at),
+            None => self.find_event(&uid).map(|(_, e)| e.event.clone()),
+        };
+        let Some(meeting) = meeting else {
             return Err(CmdError::Params(format!("no meeting `{uid}`")));
         };
         let config = self.account(&account).map(|a| a.config.clone()).unwrap_or_default();
@@ -149,10 +165,6 @@ impl Session {
             return Err(CmdError::Disabled(p.reason().into()));
         }
         let guest = inv.replier.clone().ok_or_else(|| CmdError::Disabled(InviteProblem::NotFromGuest.reason().into()))?;
-        // One occurrence of a series: taking it would move the whole series.
-        if inv.event.recurrence_id.is_some() {
-            return Err(CmdError::Disabled("a new time for one occurrence is set by changing that occurrence in the calendar".into()));
-        }
         let account = self
             .stored_parts(&inv.event.uid)
             .map(|(a, _)| a.to_string())
