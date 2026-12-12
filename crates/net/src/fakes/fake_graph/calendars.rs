@@ -109,9 +109,12 @@ impl Data {
                 self.reminders.push(((*action).to_string(), (*id).to_string(), input.clone()));
                 (202, Vec::new(), "text/plain")
             }
-            ("GET", ["me", "todo", "lists"]) => ok(json!({
-                "value": self.task_lists.iter().map(|(id, name)| json!({"id": id, "displayName": name, "isOwner": true})).collect::<Vec<_>>()
-            })),
+            ("GET", ["me", "todo", "lists"]) => {
+                let known = |id: &str| self.well_known_lists.iter().find(|(l, _)| l == id).map_or("none", |(_, k)| k.as_str());
+                ok(json!({
+                    "value": self.task_lists.iter().map(|(id, name)| json!({"id": id, "displayName": name, "isOwner": true, "wellknownListName": known(id)})).collect::<Vec<_>>()
+                }))
+            }
             ("POST", ["me", "todo", "lists"]) => {
                 let id = self.id("TL");
                 let name = input.get("displayName").and_then(Value::as_str).unwrap_or("").to_string();

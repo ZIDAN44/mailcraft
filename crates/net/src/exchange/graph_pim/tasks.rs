@@ -49,10 +49,12 @@ fn refusal(e: &NetError) -> String {
     }
 }
 
-/// A task list as Graph gives it.
+/// A task list as Graph gives it. To Do's Flagged email list isn't one here: its tasks are the
+/// flagged messages, which the To-Do Bar lists from the mail itself (they showed twice), and no
+/// task is made in it.
 fn list_of(v: &Value) -> Option<TaskList> {
     let id = s(v, "id");
-    if id.is_empty() {
+    if id.is_empty() || s(v, "wellknownListName").eq_ignore_ascii_case("flaggedEmails") {
         return None;
     }
     Some(TaskList {
@@ -65,8 +67,10 @@ fn list_of(v: &Value) -> Option<TaskList> {
     })
 }
 
-/// Make requested lists, then list all of them. A missing Tasks permission is reported with the
-/// rest of the PIM sync left intact so mail, calendars and contacts still sync.
+/// Make requested lists, then list all of them, To Do's own Tasks list first: the default one,
+/// where a task made here goes unless another list is chosen (it went to whichever Graph listed
+/// first). A missing Tasks permission is reported with the rest of the PIM sync left intact so
+/// mail, calendars and contacts still sync.
 pub(super) fn lists(c: &Client, pim: &Pim, out: &mut DavSync) -> Option<Vec<TaskList>> {
     for name in &pim.new_task_lists {
         match c.post("/me/todo/lists", &json!({"displayName": name})) {
@@ -75,7 +79,10 @@ pub(super) fn lists(c: &Client, pim: &Pim, out: &mut DavSync) -> Option<Vec<Task
         }
     }
     match c.all("/me/todo/lists", 200) {
-        Ok(values) => Some(values.iter().filter_map(list_of).collect()),
+        Ok(mut values) => {
+            values.sort_by_key(|v| !s(v, "wellknownListName").eq_ignore_ascii_case("defaultList"));
+            Some(values.iter().filter_map(list_of).collect())
+        }
         Err(e) => {
             out.errors.push(refusal(&e));
             None

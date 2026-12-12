@@ -124,6 +124,9 @@ pub struct Data {
     pub contacts: Vec<Value>,
     /// Microsoft To Do task lists (id, name) and their tasks (each with a `list` field).
     pub task_lists: Vec<(String, String)>,
+    /// The lists To Do makes itself, by their `wellknownListName` (`defaultList`,
+    /// `flaggedEmails`): (list id, that name). Any other is `none`.
+    pub well_known_lists: Vec<(String, String)>,
     pub tasks: Vec<Value>,
     /// Microsoft refuses the To Do endpoints because the token lacks `Tasks.ReadWrite`.
     pub tasks_forbidden: bool,

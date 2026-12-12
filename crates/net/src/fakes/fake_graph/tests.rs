@@ -20,6 +20,7 @@ mod renewal;
 mod series;
 mod shared;
 mod subject;
+mod todo;
 mod watching;
 
 /// HTTP answers from a token endpoint, one per connection, in order: (status, JSON); an empty
