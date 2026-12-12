@@ -179,6 +179,21 @@ fn task_of(v: &Value, list: &str, uid: Option<&str>) -> Option<StoredTask> {
     Some(StoredTask { task, list: list.into(), href: location, etag: s(v, "@odata.etag"), ..Default::default() })
 }
 
+/// A rule's part as it means, not as it's written: a list's items in any order, a number by its
+/// value (`INTERVAL=02` is 2), an end by its day. To Do keeps an end as a date, given back as that
+/// day's end (`UNTIL=20261231T235959Z`), and MailCraft's repeat writes the day alone
+/// (`UNTIL=20261231`): compared as written, every repeating task with an end, and every number
+/// written with a nought before it, was refused and never sent.
+fn meaning(key: &str, value: &str) -> Vec<String> {
+    if key == "UNTIL" {
+        return vec![value.get(..8).unwrap_or(value).to_string()];
+    }
+    let mut items: Vec<String> =
+        value.split(',').map(str::trim).map(|v| v.parse::<i64>().map_or_else(|_| v.to_string(), |n| n.to_string())).collect();
+    items.sort();
+    items
+}
+
 fn recurrence_keeps(rule: &str, converted: &Value) -> bool {
     let Some(back) = rrule_of(converted) else { return false };
     let parts = |r: &str| {
@@ -193,7 +208,7 @@ fn recurrence_keeps(rule: &str, converted: &Value) -> bool {
         if (key == "INTERVAL" && value.parse::<u64>().is_ok_and(|n| n == 1)) || (key == "WKST" && value == "MO") {
             return true;
         }
-        after.get(&key).is_some_and(|kept| kept == &value)
+        after.get(&key).is_some_and(|kept| meaning(&key, kept) == meaning(&key, &value))
     })
 }
 
@@ -315,5 +330,16 @@ mod tests {
         assert!(task_json(&task, false).is_err());
         let daily = Task { rrule: Some("FREQ=DAILY".into()), ..task };
         assert!(task_json(&daily, false).is_ok());
+        // The same rule written another way is kept: an end as MailCraft's repeat writes it (the
+        // day alone), a number with a nought before it, a list's days in another order.
+        let due = Some(1_792_000_000);
+        for kept in ["FREQ=WEEKLY;BYDAY=MO;UNTIL=20271231", "FREQ=WEEKLY;BYDAY=MO;INTERVAL=02", "FREQ=WEEKLY;BYDAY=WE,MO", "FREQ=DAILY;COUNT=05"] {
+            let t = Task { rrule: Some(kept.into()), due, ..daily.clone() };
+            assert!(task_json(&t, false).is_ok(), "{kept}");
+        }
+        for lost in ["FREQ=WEEKLY;BYDAY=MO;BYHOUR=9", "FREQ=MONTHLY;BYMONTHDAY=1,15"] {
+            let t = Task { rrule: Some(lost.into()), due, ..daily.clone() };
+            assert!(task_json(&t, false).is_err(), "{lost}");
+        }
     }
 }
