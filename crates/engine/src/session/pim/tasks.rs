@@ -322,12 +322,19 @@ impl Session {
     }
 
     /// The accounts a task list can be made on (issue #294): those whose calendars are on a
-    /// CalDAV server, found.
+    /// CalDAV server, found, and those through Microsoft Graph whose To Do lists were read.
     pub fn task_list_accounts(&self) -> Vec<&str> {
         self.accounts
             .iter()
-            .filter(|a| a.config.has_server() && a.config.graph.is_none() && a.config.ews.is_none())
-            .filter(|a| self.pim.get(&a.config.id).is_some_and(|p| p.caldav_home.as_deref().is_some_and(|h| !h.is_empty())))
+            .filter(|a| a.config.has_server() && a.config.ews.is_none())
+            // Microsoft To Do (issue #476) once its lists were read: not before the account
+            // allowed it, as a list asked for then would never be made.
+            .filter(|a| {
+                self.pim.get(&a.config.id).is_some_and(|p| match a.config.graph {
+                    Some(_) => !p.task_lists.is_empty(),
+                    None => p.caldav_home.as_deref().is_some_and(|h| !h.is_empty()),
+                })
+            })
             .map(|a| a.config.id.as_str())
             .collect()
     }
