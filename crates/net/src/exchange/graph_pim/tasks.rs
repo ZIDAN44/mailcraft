@@ -111,6 +111,16 @@ fn body_text(v: &Value) -> String {
         .collect()
 }
 
+/// A moment as To Do gives it (`dateTimeTimeZone`), in the zone it names: its requests go without
+/// `Prefer: outlook.timezone`, so a reminder set in another app comes in that app's zone (a
+/// Windows or IANA name), not in UTC; read as UTC, it went off hours away from when it was set.
+/// A zone not known is taken for UTC.
+fn moment(v: Option<&Value>) -> Option<i64> {
+    let at = when(v)?;
+    let zone = v.and_then(|v| v.get("timeZone")).and_then(Value::as_str).unwrap_or("UTC");
+    Some(Zone::named(zone.strip_prefix("tzone://Microsoft/").unwrap_or(zone)).map_or(at, |z| z.to_utc(at)))
+}
+
 fn status(value: &str) -> TaskStatus {
     if value.eq_ignore_ascii_case("waitingOnOthers") { TaskStatus::Waiting } else { TaskStatus::from_code(value).unwrap_or_default() }
 }
@@ -129,7 +139,7 @@ pub(super) fn task_of(v: &Value, list: &str) -> Option<StoredTask> {
         return None;
     }
     let modified = v.get("lastModifiedDateTime").and_then(Value::as_str).and_then(mailcraft_jmap::utc_date).unwrap_or(0);
-    let completed = when(v.get("completedDateTime"));
+    let completed = moment(v.get("completedDateTime"));
     let status = status(&s(v, "status"));
     let priority = TaskPriority::from_code(&s(v, "importance")).unwrap_or_default();
     let categories = v
@@ -148,7 +158,7 @@ pub(super) fn task_of(v: &Value, list: &str) -> Option<StoredTask> {
         percent: if status == TaskStatus::Completed { 100 } else { 0 },
         priority,
         categories,
-        reminder: if v.get("isReminderOn").and_then(Value::as_bool) == Some(true) { when(v.get("reminderDateTime")) } else { None },
+        reminder: if v.get("isReminderOn").and_then(Value::as_bool) == Some(true) { moment(v.get("reminderDateTime")) } else { None },
         rrule: v.get("recurrence").filter(|x| !x.is_null()).and_then(rrule_of),
         modified,
         ..Default::default()
