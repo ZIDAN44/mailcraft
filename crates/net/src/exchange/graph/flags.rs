@@ -233,9 +233,7 @@ pub(super) fn apply(c: &Client, st: &State, op: &Op) -> Result<bool> {
     if let Some(at) = reminder {
         set_flagged_reminder(c, &ids, at)?;
     }
-    let requests: Vec<(&str, String, Option<Value>)> =
-        ids.iter().map(|id| ("PATCH", format!("/me/messages/{}", seg(id)), Some(patch.clone()))).collect();
-    c.batch_ok(&requests)?;
+    patch_all(c, ids, patch)?;
     Ok(true)
 }
 

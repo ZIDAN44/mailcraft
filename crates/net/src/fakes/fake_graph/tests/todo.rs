@@ -67,6 +67,7 @@ fn a_flagged_email_reminder_syncs_both_ways() {
     let inbox = d.folder("Inbox", None, Some("inbox"));
     let message = d.deliver(&inbox, &mail("Call Ben", "flag-reminder"), false, "2026-11-18T09:00:00Z");
     d.messages[0].flagged = true;
+    d.messages[0].due = Some("2026-11-20T00:00:00.0000000".into());
     d.task_lists.push(("TL-F".into(), "Flagged email".into()));
     d.well_known_lists.push(("TL-F".into(), "flaggedEmails".into()));
     d.tasks.push(json!({
@@ -85,6 +86,11 @@ fn a_flagged_email_reminder_syncs_both_ways() {
     let utc = |s: &str| mailcraft_jmap::utc_date(s).unwrap();
     let got = store.load_folder("a1", "INBOX").unwrap().messages[0].flags.reminder;
     assert_eq!(got, Some(utc("2026-11-20T09:00:00Z")), "calls: {:?}", server.data.lock().unwrap().calls);
+    assert_eq!(
+        store.load_folder("a1", "INBOX").unwrap().messages[0].flags.follow_up_due,
+        Some(mailcraft_model::dates::days_from_civil(2026, 11, 20)),
+        "the reminder overlay keeps the flagged message's due day"
+    );
 
     {
         let mut data = server.data.lock().unwrap();
