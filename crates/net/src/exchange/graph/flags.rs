@@ -201,8 +201,17 @@ pub(super) fn set_flagged_reminder(c: &Client, ids: &[String], at: Option<i64>) 
         }
         std::thread::sleep(std::time::Duration::from_millis(250));
     }
-    if let Some(id) = ids.iter().find(|id| !tasks.iter().any(|task| task.message == **id)) {
-        return Err(crate::NetError::Closed(format!("Microsoft To Do has not linked flagged message {id} yet; the reminder will be retried")));
+    let unlinked: Vec<&String> = ids.iter().filter(|id| !tasks.iter().any(|task| task.message == **id)).collect();
+    if !unlinked.is_empty() {
+        let requests: Vec<(&str, String, Option<Value>)> =
+            unlinked.iter().map(|id| ("GET", format!("/me/messages/{}?$select=id", seg(id)), None)).collect();
+        for (id, (status, body)) in unlinked.into_iter().zip(c.batch(&requests)?) {
+            if status == 404 {
+                continue;
+            }
+            status_error_of(status, Some(&body))?;
+            return Err(crate::NetError::Closed(format!("Microsoft To Do has not linked flagged message {id} yet; the reminder will be retried")));
+        }
     }
     let body = json!({
         "isReminderOn": at.is_some(),
@@ -441,12 +450,29 @@ mod tests {
     #[test]
     fn a_reminder_waits_for_the_flagged_email_task() {
         let mut d = crate::fakes::fake_graph::Data::default();
+        let inbox = d.folder("Inbox", None, Some("inbox"));
+        let id = d.deliver(
+            &inbox,
+            b"From: Zoe Park <zoe@contoso.example>\r\nTo: me@contoso.example\r\nSubject: Call Ben\r\nMessage-ID: <flag-reminder-waiting@x>\r\n\r\nCall Ben.\r\n",
+            false,
+            "2026-11-18T09:00:00Z",
+        );
+        d.task_lists.push(("TL-F".into(), "Flagged email".into()));
+        d.well_known_lists.push(("TL-F".into(), "flaggedEmails".into()));
+        let server = crate::fakes::fake_graph::serve(d);
+        let c = Client::connect(&server.base, crate::fakes::fake_graph::TOKEN).unwrap();
+        let err = set_flagged_reminder(&c, &[id], Some(1_792_000_000)).unwrap_err();
+        assert!(matches!(err, crate::NetError::Closed(ref message) if message.contains("will be retried")), "{err}");
+    }
+
+    #[test]
+    fn a_reminder_does_not_wait_for_a_deleted_message() {
+        let mut d = crate::fakes::fake_graph::Data::default();
         d.folder("Inbox", None, Some("inbox"));
         d.task_lists.push(("TL-F".into(), "Flagged email".into()));
         d.well_known_lists.push(("TL-F".into(), "flaggedEmails".into()));
         let server = crate::fakes::fake_graph::serve(d);
         let c = Client::connect(&server.base, crate::fakes::fake_graph::TOKEN).unwrap();
-        let err = set_flagged_reminder(&c, &["M1".into()], Some(1_792_000_000)).unwrap_err();
-        assert!(matches!(err, crate::NetError::Closed(ref message) if message.contains("will be retried")), "{err}");
+        assert!(set_flagged_reminder(&c, &["M1".into()], Some(1_792_000_000)).is_ok());
     }
 }
