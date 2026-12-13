@@ -2,9 +2,16 @@
 //! Exchange transports share (`exchange::window`), asked of its delta queries (`delta`).
 
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc;
 
 use super::*;
 use crate::exchange::window::{self, Window};
+
+/// Concurrent `$value` download lanes during prefetch. Exchange Online's per-app, per-mailbox
+/// concurrency cap is 4 ([`BATCH`]); using 3 leaves one slot free for foreground message opens
+/// on the second connection (`mail-a1-quick`) and reduces 429 contention.
+const PREFETCH_LANES: usize = 3;
 
 /// Bring one folder's cache up to date.
 pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions) -> Result<SyncReport> {
@@ -76,5 +83,75 @@ impl Window for Client {
     fn source(&self, id: &str, opts: &SyncOptions) -> Result<Option<Vec<u8>>> {
         let raw = self.download(id)?;
         Ok((raw.len() <= usize::try_from(opts.prefetch_max_bytes).unwrap_or(usize::MAX)).then_some(raw))
+    }
+
+    fn fetch_sources(
+        &self,
+        items: &[(u32, String)],
+        opts: &SyncOptions,
+        mut on_item: impl FnMut(u32, Result<Option<Vec<u8>>>) -> Result<()>,
+    ) -> Result<()> {
+        if items.len() <= 1 {
+            for (n, id) in items {
+                on_item(*n, self.source(id, opts))?;
+            }
+            return Ok(());
+        }
+        let max_bytes = usize::try_from(opts.prefetch_max_bytes).unwrap_or(usize::MAX);
+        let work: Vec<(u32, Request)> = items.iter().map(|(n, id)| (*n, self.download_request(id))).collect();
+        let base = self.base.as_str();
+        let lanes = work.len().min(PREFETCH_LANES);
+        let next = AtomicUsize::new(0);
+        let stop = AtomicBool::new(false);
+        let (tx, rx) = mpsc::sync_channel::<(u32, Result<Option<Vec<u8>>>)>(lanes * 4);
+        let mut spawned = 0usize;
+        let outcome = std::thread::scope(|s| {
+            for lane in 0..lanes {
+                let lane_tx = tx.clone();
+                let work = &work;
+                let next = &next;
+                let stop = &stop;
+                let built = std::thread::Builder::new().name(format!("graph-fetch-{lane}")).spawn_scoped(s, move || {
+                    let mut keep = conn::KeepAlive::new(base);
+                    loop {
+                        if stop.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some((uid, req)) = work.get(i) else { break };
+                        let res = keep.send_through_limits(req).and_then(|resp| {
+                            check(&resp)?;
+                            Ok((resp.body.len() <= max_bytes).then_some(resp.body))
+                        });
+                        if lane_tx.send((*uid, res)).is_err() {
+                            break;
+                        }
+                    }
+                });
+                if built.is_ok() {
+                    spawned += 1;
+                }
+            }
+            drop(tx);
+            if spawned == 0 {
+                return None;
+            }
+            let mut outcome = Ok(());
+            for (uid, res) in rx {
+                if let Err(e) = on_item(uid, res) {
+                    stop.store(true, Ordering::Relaxed);
+                    outcome = Err(e);
+                    break;
+                }
+            }
+            Some(outcome)
+        });
+        if let Some(outcome) = outcome {
+            return outcome;
+        }
+        for (n, id) in items {
+            on_item(*n, self.source(id, opts))?;
+        }
+        Ok(())
     }
 }

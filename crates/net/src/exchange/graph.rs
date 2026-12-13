@@ -85,6 +85,8 @@ pub struct Client {
     /// The mailbox requests are aimed at (`/users/{mailbox}/…` instead of `/me/…`) while a
     /// shared mailbox's folder is worked in.
     anchor: RefCell<Option<String>>,
+    /// Kept-alive HTTP/1.1 connection to `base`.
+    conn: RefCell<conn::KeepAlive>,
 }
 
 /// Turn an HTTP failure into the error the worker knows how to handle.
@@ -140,6 +142,7 @@ impl Client {
         if !url.https && !http::is_loopback(&url.host) {
             return Err(NetError::Tls("the Graph address isn't https".into()));
         }
+        let conn = RefCell::new(conn::KeepAlive::new(&base));
         let c = Client {
             base,
             auth: format!("Bearer {token}"),
@@ -152,6 +155,7 @@ impl Client {
             shared_tried: Cell::new(None),
             shared_again: Cell::new(shared::SHARED_AGAIN),
             anchor: RefCell::new(None),
+            conn,
         };
         c.get("/me/mailFolders/inbox?$select=id")?;
         Ok(c)
@@ -199,7 +203,7 @@ impl Client {
         r = r.header("Authorization", self.auth.as_str()).header("Accept", "application/json");
         let todo = r.url.split('?').next().unwrap_or_default().contains("/todo/");
         r = if todo { r } else { r.header("Prefer", PREFER) };
-        let resp = send_through_limits(&r)?;
+        let resp = self.send_through_limits(&r)?;
         check(&resp)?;
         if resp.body.iter().all(u8::is_ascii_whitespace) {
             return Ok(Value::Null);
@@ -380,12 +384,22 @@ impl Client {
         Ok(self.batch(&reqs)?.into_iter().filter(|(s, _)| *s == 200).map(|(_, b)| b).collect())
     }
 
+    /// Send a request on the client's kept-alive connection, retrying 429s.
+    pub(super) fn send_through_limits(&self, r: &Request) -> Result<Response> {
+        self.conn.borrow_mut().send_through_limits(r)
+    }
+
+    /// Build the `$value` download request for message `id`.
+    pub(super) fn download_request(&self, id: &str) -> Request {
+        Request::get(&self.url(&format!("/me/messages/{}/$value", seg(id))), MAX_MIME)
+            .header("Authorization", &self.auth)
+            .header("Prefer", "IdType=\"ImmutableId\"")
+    }
+
     /// A message's MIME source.
     pub fn download(&self, id: &str) -> Result<Vec<u8>> {
-        let r = Request::get(&self.url(&format!("/me/messages/{}/$value", seg(id))), MAX_MIME)
-            .header("Authorization", &self.auth)
-            .header("Prefer", "IdType=\"ImmutableId\"");
-        let resp = send_through_limits(&r)?;
+        let r = self.download_request(id);
+        let resp = self.send_through_limits(&r)?;
         check(&resp)?;
         Ok(resp.body)
     }
@@ -607,26 +621,6 @@ fn entry_retry_after(r: &Value) -> Option<String> {
         Value::Number(n) => Some(n.to_string()),
         _ => None,
     }
-}
-
-/// `http::send`, resubmitted while the answer is 429, up to [`BUSY_ROUNDS`] attempts.
-fn send_through_limits(r: &Request) -> Result<Response> {
-    let mut round = 0;
-    loop {
-        round += 1;
-        let resp = http::send(r)?;
-        if resp.status != 429 || round >= BUSY_ROUNDS {
-            return Ok(resp);
-        }
-        std::thread::sleep(std::time::Duration::from_secs(backoff_secs(resp.header("Retry-After"), round)));
-    }
-}
-
-/// Seconds to pause before attempt `round + 1`: a numeric `Retry-After` hint if present,
-/// otherwise 2 s per round so far; clamped to 1..=[`BUSY_WAIT_CAP`].
-fn backoff_secs(hint: Option<&str>, round: u32) -> u64 {
-    let fallback = 2 * u64::from(round.max(1));
-    hint.and_then(|h| h.trim().parse().ok()).unwrap_or(fallback).clamp(1, BUSY_WAIT_CAP)
 }
 
 /// Refresh the folder list (and the folder ids behind it).
@@ -931,8 +925,10 @@ pub fn send(c: &Client, raw: &[u8], from: Option<&str>, recipients: &[String]) -
 }
 
 mod availability;
+mod conn;
 mod directory;
 mod flags;
+use conn::{backoff_secs, send_through_limits};
 pub use directory::{needs_consent, search_directory, search_directory_full};
 use flags::{flag_patch, flags, reminder_expand};
 mod shared;

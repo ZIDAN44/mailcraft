@@ -34,6 +34,19 @@ pub(crate) trait Window {
     fn ahead(&self, m: &Summary, opts: &SyncOptions) -> bool;
     /// A message's source; `None` when it turns out too big to keep ahead.
     fn source(&self, id: &str, opts: &SyncOptions) -> Result<Option<Vec<u8>>>;
+    /// Fetch `items` (`(uid, server_id)`), passing each completed `(uid, result)` to `on_item`.
+    /// Returning `Err` stops early. Transports that can download concurrently override this.
+    fn fetch_sources(
+        &self,
+        items: &[(u32, String)],
+        opts: &SyncOptions,
+        mut on_item: impl FnMut(u32, Result<Option<Vec<u8>>>) -> Result<()>,
+    ) -> Result<()> {
+        for (n, id) in items {
+            on_item(*n, self.source(id, opts))?;
+        }
+        Ok(())
+    }
 }
 
 /// What a folder's server said of its mail: each message's id and flags, with what was said of
@@ -146,6 +159,12 @@ pub(crate) fn apply_listing<W: Window>(
     Ok(report)
 }
 
+/// Messages written in one data-file transaction during prefetch (or sooner once
+/// [`mailcraft_store::BACKGROUND_COMMIT`] bytes accumulate).
+const PREFETCH_BATCH: usize = 16;
+/// Save the folder list every this many prefetched messages during a long sync so progress lasts.
+const SAVE_EVERY: usize = 128;
+
 /// The newest messages' sources brought into the cache, unless `account` was removed since it
 /// had been removed `seen` times ([`if_kept`]).
 fn prefetch<W: Window>(
@@ -168,24 +187,43 @@ fn prefetch<W: Window>(
         return Ok(0);
     }
     let at = places(fs);
-    let mut fetched = 0;
+    let mut fetched = 0usize;
+    let mut saved_at = 0usize;
     let mut failures = AheadFailures::new();
-    for (n, id) in &wanted {
-        let raw = match c.source(id, opts) {
+    let mut pending: Vec<(MessageKey, Vec<u8>)> = Vec::new();
+    let mut pending_bytes = 0usize;
+    c.fetch_sources(&wanted, opts, |n, raw| {
+        let raw = match raw {
             Ok(raw) => {
                 failures.ok();
                 raw
             }
             Err(e) => {
                 failures.failed(&format!("{account}/{folder}: message {n}"), e)?;
-                continue;
+                return Ok(());
             }
         };
-        let Some(raw) = raw else { continue };
-        let Some(m) = at.get(n).and_then(|&i| fs.messages.get_mut(i)).map(SharedSummary::make_mut) else { continue };
-        if_kept(store, account, seen, || store.write_body(&m.key, &raw))?;
+        let Some(raw) = raw else { return Ok(()) };
+        let Some(m) = at.get(&n).and_then(|&i| fs.messages.get_mut(i)).map(SharedSummary::make_mut) else {
+            return Ok(());
+        };
         fill_from_source(m, &raw);
+        pending_bytes = pending_bytes.saturating_add(raw.len());
+        pending.push((m.key.clone(), raw));
         fetched += 1;
+        if pending.len() >= PREFETCH_BATCH || pending_bytes >= mailcraft_store::BACKGROUND_COMMIT {
+            let batch = std::mem::take(&mut pending);
+            pending_bytes = 0;
+            if_kept(store, account, seen, || store.write_bodies(batch))?;
+            if fetched.saturating_sub(saved_at) >= SAVE_EVERY {
+                if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
+                saved_at = fetched;
+            }
+        }
+        Ok(())
+    })?;
+    if !pending.is_empty() {
+        if_kept(store, account, seen, || store.write_bodies(pending))?;
     }
     if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
     Ok(fetched)
