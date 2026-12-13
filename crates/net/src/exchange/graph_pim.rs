@@ -665,6 +665,10 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     Ok(out)
 }
 
+pub(crate) fn task_moment(v: Option<&Value>) -> Option<i64> {
+    tasks::moment(v)
+}
+
 mod answering;
 mod occurrences;
 mod reminders;

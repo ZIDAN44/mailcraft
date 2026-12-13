@@ -159,7 +159,7 @@ fn body_text(v: &Value) -> String {
 /// `Prefer: outlook.timezone`, so a reminder set in another app comes in that app's zone (a
 /// Windows or IANA name), not in UTC; read as UTC, it went off hours away from when it was set.
 /// A zone not known is taken for UTC.
-fn moment(v: Option<&Value>) -> Option<i64> {
+pub(crate) fn moment(v: Option<&Value>) -> Option<i64> {
     let at = when(v)?;
     let zone = v.and_then(|v| v.get("timeZone")).and_then(Value::as_str).unwrap_or("UTC");
     Some(Zone::named(zone.strip_prefix("tzone://Microsoft/").unwrap_or(zone)).map_or(at, |z| z.to_utc(at)))

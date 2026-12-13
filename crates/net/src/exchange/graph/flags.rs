@@ -6,6 +6,12 @@
 use mailcraft_model::{Flag, Flags, Op};
 use serde_json::{Value, json};
 
+use super::{Client, State, seg};
+use crate::Result;
+
+const MAX_FLAGGED: usize = 20_000;
+const PATCH_SETTLE_ROUNDS: u32 = 3;
+
 /// The reminder's properties, as Graph names them (PSETID_Common).
 const REMINDER_SET: &str = "Boolean {00062008-0000-0000-C000-000000000046} Id 0x8503";
 const REMINDER_SIGNAL: &str = "SystemTime {00062008-0000-0000-C000-000000000046} Id 0x8560";
@@ -26,6 +32,208 @@ fn extended<'a>(m: &'a Value, id: &str) -> Option<&'a str> {
         .find(|p| p.get("id").and_then(Value::as_str).is_some_and(|i| i.split_whitespace().eq(id.split_whitespace()) || i.eq_ignore_ascii_case(id)))
         .and_then(|p| p.get("value"))
         .and_then(Value::as_str)
+}
+
+#[derive(Clone, Debug)]
+struct FlaggedTask {
+    list: String,
+    task: String,
+    message: String,
+    reminder: Option<i64>,
+}
+
+/// The Graph message id a To Do flagged-email task points back to.
+fn linked_message(v: &Value) -> Option<String> {
+    for resource in v.get("linkedResources").and_then(Value::as_array).into_iter().flatten() {
+        if let Some(id) = resource.get("externalId").and_then(Value::as_str).filter(|id| !id.is_empty()) {
+            return Some(id.to_string());
+        }
+        let Some(url) = resource.get("webUrl").and_then(Value::as_str) else { continue };
+        let query = url.split_once('?').map_or("", |(_, query)| query);
+        for part in query.split('&') {
+            let Some((name, value)) = part.split_once('=') else { continue };
+            if name.eq_ignore_ascii_case("ItemID") {
+                let id = crate::oauth::unpct(value);
+                if !id.is_empty() {
+                    return Some(id);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// To Do's flagged-email tasks, which are links to Graph messages rather than tasks shown in
+/// MailCraft's Tasks view.
+fn flagged_tasks(c: &Client) -> Result<Vec<FlaggedTask>> {
+    let lists = c.all("/me/todo/lists", 200)?;
+    let Some(list) = lists
+        .iter()
+        .find(|v| v.get("wellknownListName").and_then(Value::as_str).is_some_and(|n| n.eq_ignore_ascii_case("flaggedEmails")))
+        .and_then(|v| v.get("id"))
+        .and_then(Value::as_str)
+    else {
+        return Ok(Vec::new());
+    };
+    let tasks = c.all(&format!("/me/todo/lists/{}/tasks?$expand=linkedResources", seg(list)), MAX_FLAGGED)?;
+    let mut out = Vec::new();
+    for task in tasks {
+        let Some(id) = task.get("id").and_then(Value::as_str) else { continue };
+        let Some(message) = linked_message(&task) else { continue };
+        let reminder = if task.get("isReminderOn").and_then(Value::as_bool) == Some(true) {
+            crate::graph_pim::task_moment(task.get("reminderDateTime"))
+        } else {
+            None
+        };
+        out.push(FlaggedTask { list: list.into(), task: id.into(), message, reminder });
+    }
+    Ok(out)
+}
+
+fn overlay_reminder(value: &mut Value, reminder: Option<i64>) {
+    let mut props = value.get("singleValueExtendedProperties").and_then(Value::as_array).cloned().unwrap_or_default();
+    props.retain(|p| {
+        !p.get("id")
+            .and_then(Value::as_str)
+            .is_some_and(|id| [REMINDER_SET, REMINDER_SIGNAL, REMINDER_TIME].iter().any(|known| id.eq_ignore_ascii_case(known)))
+    });
+    props.extend(match reminder {
+        Some(at) => {
+            let at = mailcraft_model::dates::utc_stamp(at);
+            vec![json!({"id": REMINDER_SET, "value": "true"}), json!({"id": REMINDER_TIME, "value": at}), json!({"id": REMINDER_SIGNAL, "value": at})]
+        }
+        None => vec![json!({"id": REMINDER_SET, "value": "false"})],
+    });
+    value["singleValueExtendedProperties"] = json!(props);
+}
+
+/// Graph message details for flagged-email tasks, with To Do's reminder overlaid on Outlook's
+/// extended properties. Failed To Do reads never prevent mail from syncing.
+pub(super) fn flagged_messages(c: &Client, folder: &str) -> Vec<Value> {
+    flagged_messages_of(c, folder, None)
+}
+
+pub(super) fn flagged_messages_of(c: &Client, folder: &str, only: Option<&[String]>) -> Vec<Value> {
+    if only.is_some_and(<[String]>::is_empty) {
+        return Vec::new();
+    }
+    let tasks = match flagged_tasks(c) {
+        Ok(tasks) => tasks,
+        Err(e) => {
+            log::warn!("Microsoft To Do flagged-email reminders couldn't be read: {e}");
+            return Vec::new();
+        }
+    };
+    let tasks: Vec<FlaggedTask> = tasks.into_iter().filter(|task| only.is_none_or(|ids| ids.iter().any(|id| id == &task.message))).collect();
+    let requests: Vec<(&str, String, Option<Value>)> = tasks
+        .iter()
+        .map(|task| ("GET", format!("/me/messages/{}?$select=id,parentFolderId,isRead,isDraft,flag&{}", seg(&task.message), reminder_expand()), None))
+        .collect();
+    let Ok(answers) = c.batch(&requests) else { return Vec::new() };
+    let mut out = Vec::new();
+    for (task, (status, mut value)) in tasks.into_iter().zip(answers) {
+        if status != 200 || value.get("parentFolderId").and_then(Value::as_str) != Some(folder) {
+            continue;
+        }
+        overlay_reminder(&mut value, task.reminder);
+        out.push(value);
+    }
+    out
+}
+
+pub(super) fn merge_flagged_messages(c: &Client, folder: &str, values: &mut Vec<Value>) {
+    for extra in flagged_messages(c, folder) {
+        let Some(id) = extra.get("id").and_then(Value::as_str) else { continue };
+        if let Some(old) = values.iter_mut().find(|value| value.get("id").and_then(Value::as_str) == Some(id)) {
+            *old = extra;
+        } else {
+            values.push(extra);
+        }
+    }
+}
+
+/// Overlay To Do reminders on messages fetched by another Graph path (for example message
+/// headers after a delta round found a new item).
+pub(super) fn overlay_flagged_reminders(c: &Client, values: &mut [Value]) {
+    let ids: Vec<String> =
+        values.iter().filter(|value| flags(value).flagged).filter_map(|value| value.get("id").and_then(Value::as_str).map(str::to_string)).collect();
+    if ids.is_empty() {
+        return;
+    }
+    let tasks = match flagged_tasks(c) {
+        Ok(tasks) => tasks,
+        Err(e) => {
+            log::warn!("Microsoft To Do flagged-email reminders couldn't be read: {e}");
+            return;
+        }
+    };
+    let reminders: std::collections::HashMap<&str, Option<i64>> =
+        tasks.iter().filter(|task| ids.iter().any(|id| id == &task.message)).map(|task| (task.message.as_str(), task.reminder)).collect();
+    for value in values {
+        let Some(id) = value.get("id").and_then(Value::as_str) else { continue };
+        if let Some(reminder) = reminders.get(id) {
+            overlay_reminder(value, *reminder);
+        }
+    }
+}
+
+/// Keep the flagged email's To Do reminder in step with MailCraft's message reminder.
+pub(super) fn set_flagged_reminder(c: &Client, ids: &[String], at: Option<i64>) -> Result<()> {
+    let mut tasks = Vec::new();
+    for round in 0..PATCH_SETTLE_ROUNDS {
+        tasks = match flagged_tasks(c) {
+            Ok(tasks) => tasks,
+            Err(crate::NetError::No(message)) if message.starts_with("HTTP 403") => {
+                log::info!("Microsoft To Do flagged-email reminders aren't in this sign-in: {message}");
+                return Ok(());
+            }
+            Err(e) => return Err(e),
+        };
+        if ids.iter().all(|id| tasks.iter().any(|task| &task.message == id)) || round + 1 == PATCH_SETTLE_ROUNDS {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    let body = json!({
+        "isReminderOn": at.is_some(),
+        "reminderDateTime": at.map(|at| json!({
+            "dateTime": mailcraft_model::dates::utc_date_time(at),
+            "timeZone": "UTC",
+        })).unwrap_or(Value::Null),
+    });
+    let bytes = serde_json::to_vec(&body).map_err(|e| crate::NetError::Protocol(e.to_string()))?;
+    for task in tasks.iter().filter(|task| ids.iter().any(|id| id == &task.message)) {
+        let path = format!("/me/todo/lists/{}/tasks/{}", seg(&task.list), seg(&task.task));
+        for round in 0..PATCH_SETTLE_ROUNDS {
+            match c.send_raw("PATCH", &path, "application/json", bytes.clone()) {
+                Ok(_) => break,
+                Err(crate::NetError::No(message)) if message.starts_with("HTTP 412") && round + 1 < PATCH_SETTLE_ROUNDS => {
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                Err(e) => return Err(e),
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Apply a flag, follow-up or reminder operation to Graph messages and their linked flagged-email
+/// To Do tasks (`false`: this is another kind of Graph change).
+pub(super) fn apply(c: &Client, st: &State, op: &Op) -> Result<bool> {
+    let (keys, reminder) = match op {
+        Op::SetFlag { keys, .. } | Op::SetFollowUp { keys, .. } | Op::SetKeyword { keys, .. } => (keys, None),
+        Op::SetReminder { keys, at } => (keys, Some(*at)),
+        _ => return Ok(false),
+    };
+    let Some(patch) = flag_patch(op) else { return Ok(true) };
+    let ids: Vec<String> = crate::exchange::window::server_ids(st, keys).into_iter().map(|(id, _)| id).collect();
+    if let Some(at) = reminder {
+        set_flagged_reminder(c, &ids, at)?;
+    }
+    let requests: Vec<(&str, String, Option<Value>)> =
+        ids.iter().map(|id| ("PATCH", format!("/me/messages/{}", seg(id)), Some(patch.clone()))).collect();
+    c.batch_ok(&requests)?;
+    Ok(true)
 }
 
 /// A time Graph gives (`2026-11-20T09:00:00Z`, with fractions of a second or none, in UTC).
@@ -180,5 +388,15 @@ mod tests {
         let e = reminder_expand();
         assert!(e.starts_with("$expand=singleValueExtendedProperties($filter=id%20eq%20%27Boolean%20%7B00062008-"), "{e}");
         assert!(e.ends_with("%27)") && e.matches("%20or%20").count() == 2, "{e}");
+    }
+
+    #[test]
+    fn flagged_email_linked_resources_find_the_message() {
+        let at = "message-id";
+        assert_eq!(linked_message(&json!({"linkedResources": [{"externalId": at}]})).as_deref(), Some(at));
+        assert_eq!(
+            linked_message(&json!({"linkedResources": [{"webUrl": "https://outlook.office.com/owa/?ItemID=message%2Did"}]})).as_deref(),
+            Some("message-id")
+        );
     }
 }

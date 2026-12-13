@@ -44,10 +44,14 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, (account, seen): (
     // asked to keep more is listed again).
     let fs = store.load_folder(account, folder)?;
     let current = fs.validity == VALIDITY && fs.window >= opts.window;
+    let mut flagged: Vec<String> = fs.messages.iter().filter(|m| m.flags.flagged).filter_map(|m| st.id(m.key.uid).map(str::to_string)).collect();
     drop(fs);
     let walked = match st.deltas.get(&id).filter(|_| current).cloned() {
         Some(link) => match walk(c, link)? {
             Walk::Done { items, gone, link } => {
+                let mut items = items;
+                remember_changed(&mut flagged, &items);
+                merge_flagged(c, &id, &mut items, &flagged);
                 let counts = c.counts(&id)?;
                 let said = said(&items);
                 let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Changes(said, items, gone), counts)?;
@@ -64,6 +68,9 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, (account, seen): (
     };
     match walked {
         Walk::Done { items, link, .. } => {
+            let mut items = items;
+            remember_changed(&mut flagged, &items);
+            merge_flagged(c, &id, &mut items, &flagged);
             let counts = c.counts(&id)?;
             let said = said(&items);
             let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Newest(said, items), counts)?;
@@ -80,6 +87,30 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, (account, seen): (
             st.delta_refused = true;
             st.deltas.clear();
             window::sync_folder_as(c, st, store, account, folder, opts, seen)
+        }
+    }
+}
+
+/// A reminder changed in Microsoft To Do need not change the Graph message's delta state. Add
+/// those flagged-email messages to each round so their reminders are read without waiting for
+/// another message change.
+fn merge_flagged(c: &Client, folder: &str, items: &mut Vec<Value>, flagged: &[String]) {
+    for extra in flags::flagged_messages_of(c, folder, Some(flagged)) {
+        let Some(id) = extra.get("id").and_then(Value::as_str) else { continue };
+        if let Some(old) = items.iter_mut().find(|item| item.get("id").and_then(Value::as_str) == Some(id)) {
+            *old = extra;
+        } else {
+            items.push(extra);
+        }
+    }
+}
+
+fn remember_changed(flagged: &mut Vec<String>, items: &[Value]) {
+    for item in items.iter().filter(|item| flags(item).flagged) {
+        if let Some(id) = item.get("id").and_then(Value::as_str)
+            && !flagged.iter().any(|known| known == id)
+        {
+            flagged.push(id.to_string());
         }
     }
 }

@@ -354,6 +354,7 @@ impl Client {
             window.min(100_000),
         )?;
         entries.retain(|m| m["id"].is_string());
+        flags::merge_flagged_messages(self, folder, &mut entries);
         let f = self.get(&format!("/me/mailFolders/{}?$select=totalItemCount,unreadItemCount", seg(folder)))?;
         let count = |k: &str| f.get(k).and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
         Ok((entries, (count("totalItemCount"), count("unreadItemCount"))))
@@ -377,7 +378,9 @@ impl Client {
     fn headers(&self, ids: &[String]) -> Result<Vec<Value>> {
         let reqs: Vec<(&str, String, Option<Value>)> =
             ids.iter().map(|id| ("GET", format!("/me/messages/{}?$select={HEADER_FIELDS}&{}", seg(id), reminder_expand()), None)).collect();
-        Ok(self.batch(&reqs)?.into_iter().filter(|(s, _)| *s == 200).map(|(_, b)| b).collect())
+        let mut values: Vec<Value> = self.batch(&reqs)?.into_iter().filter(|(s, _)| *s == 200).map(|(_, b)| b).collect();
+        flags::overlay_flagged_reminders(self, &mut values);
+        Ok(values)
     }
 
     /// A message's MIME source.
@@ -849,14 +852,11 @@ fn apply_one(c: &Client, st: &State, op: &Op) -> Result<()> {
             ids(keys).into_iter().map(|(id, _)| ("PATCH", format!("/me/messages/{}", seg(&id)), Some(patch.clone()))).collect();
         c.batch_ok(&reqs)
     };
+    if flags::apply(c, st, op)? {
+        return Ok(());
+    }
     match op {
-        Op::SetFlag { keys, .. } | Op::SetFollowUp { keys, .. } | Op::SetReminder { keys, .. } | Op::SetKeyword { keys, .. } => {
-            match flag_patch(op) {
-                Some(patch) => patch_all(keys, patch),
-                // Answered and forwarded are Exchange's to set; categories stay on this computer.
-                None => Ok(()),
-            }
-        }
+        Op::SetFlag { .. } | Op::SetFollowUp { .. } | Op::SetReminder { .. } | Op::SetKeyword { .. } => Ok(()),
         Op::Move { keys, to } => {
             let dest = st.mailbox(to)?.to_string();
             let reqs: Vec<(&str, String, Option<Value>)> = ids(keys)
@@ -934,7 +934,7 @@ mod availability;
 mod directory;
 mod flags;
 pub use directory::{needs_consent, search_directory, search_directory_full};
-use flags::{flag_patch, flags, reminder_expand};
+use flags::{flags, reminder_expand};
 mod shared;
 mod sync;
 pub use sync::{sync_folder, sync_folder_as};
