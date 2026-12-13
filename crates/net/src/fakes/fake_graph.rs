@@ -145,6 +145,9 @@ pub struct Data {
     pub unreadable: Vec<String>,
     /// A message's change (its read state, flag…) fails on the server.
     pub unchangeable: bool,
+    /// One message PATCH for every entry left here answers 412, as when a preceding Graph
+    /// change is still settling.
+    pub patch_conflicts: u32,
     /// A received message's subject isn't changed, answered with this status: 403 without a
     /// permission an administrator grants (Mail-Advanced.ReadWrite, from 31 December 2026), 400
     /// as Microsoft's reference has it ("updatable only if isDraft = true").

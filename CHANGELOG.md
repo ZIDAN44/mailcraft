@@ -76,6 +76,9 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410), and to HP
 - A reminder on a flagged message in a **Microsoft 365** account syncs both ways with its
   Microsoft To Do item: setting or clearing it in either app updates the other, without showing
   the flagged email as a duplicate task in MailCraft.
+- A Microsoft 365 message's follow-up date set in MailCraft shows on the same day in Microsoft
+  To Do instead of the day before. A message PATCH that briefly gets a Graph HTTP 412 change-key
+  conflict is retried without losing the flag, date or reminder.
 - A guest's proposal of a new time for one occurrence of your series is taken with **Accept proposal**: that occurrence moves and its guests are sent it, the series staying as it was. It was offered and then refused, and **Decline proposal** now tells its guest it's for that occurrence (#471).
 - Moving your meeting to another time (its start, end or how it repeats) asks its guests to answer again, as Outlook does: their answers go back to none, and the update asks each for one. A change of its title, notes or place alone keeps their answers. One occurrence moved asks again for it alone, and one moved before to a time of its own keeps its answers when the series moves (#470).
 - A guest's answer to your meeting is recorded as it arrives (with **Record guests' answers as they arrive** on) also when its mail's text comes down after the mail was listed, as a long answer's does: it waited for **Record the answer**, as a Microsoft 365 guest's answer to a weekly meeting on SOGo did, and an invitation then waited to be put in the calendar (tried on Mailcow's SOGo) (#473).
