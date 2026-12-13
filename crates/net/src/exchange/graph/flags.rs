@@ -6,7 +6,7 @@
 use mailcraft_model::{Flag, Flags, Op};
 use serde_json::{Value, json};
 
-use super::{Client, State, seg, status_error_of};
+use super::{Client, LIST_FIELDS, State, seg, status_error_of};
 use crate::Result;
 
 const MAX_FLAGGED: usize = 20_000;
@@ -68,7 +68,8 @@ fn linked_message(v: &Value) -> Option<String> {
 
 /// To Do's flagged-email tasks, which are links to Graph messages rather than tasks shown in
 /// MailCraft's Tasks view.
-fn flagged_tasks(c: &Client) -> Result<Vec<FlaggedTask>> {
+/// `None` when this mailbox has no built-in Flagged email list (older or unsupported To Do).
+fn flagged_tasks(c: &Client) -> Result<Option<Vec<FlaggedTask>>> {
     let lists = c.all("/me/todo/lists", 200)?;
     let Some(list) = lists
         .iter()
@@ -76,7 +77,7 @@ fn flagged_tasks(c: &Client) -> Result<Vec<FlaggedTask>> {
         .and_then(|v| v.get("id"))
         .and_then(Value::as_str)
     else {
-        return Ok(Vec::new());
+        return Ok(None);
     };
     let tasks = c.all(&format!("/me/todo/lists/{}/tasks?$expand=linkedResources", seg(list)), MAX_FLAGGED)?;
     let mut out = Vec::new();
@@ -90,7 +91,7 @@ fn flagged_tasks(c: &Client) -> Result<Vec<FlaggedTask>> {
         };
         out.push(FlaggedTask { list: list.into(), task: id.into(), message, reminder });
     }
-    Ok(out)
+    Ok(Some(out))
 }
 
 fn overlay_reminder(value: &mut Value, reminder: Option<i64>) {
@@ -121,7 +122,8 @@ pub(super) fn flagged_messages_of(c: &Client, folder: &str, only: Option<&[Strin
         return Vec::new();
     }
     let tasks = match flagged_tasks(c) {
-        Ok(tasks) => tasks,
+        Ok(Some(tasks)) => tasks,
+        Ok(None) => return Vec::new(),
         Err(e) => {
             log::warn!("Microsoft To Do flagged-email reminders couldn't be read: {e}");
             return Vec::new();
@@ -130,7 +132,7 @@ pub(super) fn flagged_messages_of(c: &Client, folder: &str, only: Option<&[Strin
     let tasks: Vec<FlaggedTask> = tasks.into_iter().filter(|task| only.is_none_or(|ids| ids.iter().any(|id| id == &task.message))).collect();
     let requests: Vec<(&str, String, Option<Value>)> = tasks
         .iter()
-        .map(|task| ("GET", format!("/me/messages/{}?$select=id,parentFolderId,isRead,isDraft,flag&{}", seg(&task.message), reminder_expand()), None))
+        .map(|task| ("GET", format!("/me/messages/{}?$select={LIST_FIELDS},parentFolderId&{}", seg(&task.message), reminder_expand()), None))
         .collect();
     let Ok(answers) = c.batch(&requests) else { return Vec::new() };
     let mut out = Vec::new();
@@ -164,7 +166,8 @@ pub(super) fn overlay_flagged_reminders(c: &Client, values: &mut [Value]) {
         return;
     }
     let tasks = match flagged_tasks(c) {
-        Ok(tasks) => tasks,
+        Ok(Some(tasks)) => tasks,
+        Ok(None) => return,
         Err(e) => {
             log::warn!("Microsoft To Do flagged-email reminders couldn't be read: {e}");
             return;
@@ -185,7 +188,8 @@ pub(super) fn set_flagged_reminder(c: &Client, ids: &[String], at: Option<i64>) 
     let mut tasks = Vec::new();
     for round in 0..PATCH_SETTLE_ROUNDS {
         tasks = match flagged_tasks(c) {
-            Ok(tasks) => tasks,
+            Ok(Some(tasks)) => tasks,
+            Ok(None) => return Ok(()),
             Err(crate::NetError::No(message)) if message.starts_with("HTTP 403") => {
                 log::info!("Microsoft To Do flagged-email reminders aren't in this sign-in: {message}");
                 return Ok(());
@@ -196,6 +200,9 @@ pub(super) fn set_flagged_reminder(c: &Client, ids: &[String], at: Option<i64>) 
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    if let Some(id) = ids.iter().find(|id| !tasks.iter().any(|task| task.message == **id)) {
+        return Err(crate::NetError::Closed(format!("Microsoft To Do has not linked flagged message {id} yet; the reminder will be retried")));
     }
     let body = json!({
         "isReminderOn": at.is_some(),
@@ -427,5 +434,19 @@ mod tests {
             linked_message(&json!({"linkedResources": [{"webUrl": "https://outlook.office.com/owa/?ItemID=message%2Did"}]})).as_deref(),
             Some("message-id")
         );
+    }
+
+    /// A reminder queued after its flag can reach Graph before To Do has linked the flagged-email
+    /// task. It must remain pending instead of being acknowledged as complete.
+    #[test]
+    fn a_reminder_waits_for_the_flagged_email_task() {
+        let mut d = crate::fakes::fake_graph::Data::default();
+        d.folder("Inbox", None, Some("inbox"));
+        d.task_lists.push(("TL-F".into(), "Flagged email".into()));
+        d.well_known_lists.push(("TL-F".into(), "flaggedEmails".into()));
+        let server = crate::fakes::fake_graph::serve(d);
+        let c = Client::connect(&server.base, crate::fakes::fake_graph::TOKEN).unwrap();
+        let err = set_flagged_reminder(&c, &["M1".into()], Some(1_792_000_000)).unwrap_err();
+        assert!(matches!(err, crate::NetError::Closed(ref message) if message.contains("will be retried")), "{err}");
     }
 }

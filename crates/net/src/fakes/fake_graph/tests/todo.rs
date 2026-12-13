@@ -82,7 +82,9 @@ fn a_flagged_email_reminder_syncs_both_ways() {
     let mut st = crate::jmap::State::default();
     crate::graph::list_folders(&c, &mut st, "a1").unwrap();
     crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &crate::sync::SyncOptions::default()).unwrap();
-    let key = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();
+    let kept = store.load_folder("a1", "INBOX").unwrap();
+    assert_eq!(kept.messages[0].subject, "Call Ben", "the reminder overlay keeps the complete message listing");
+    let key = kept.messages[0].key.clone();
     let utc = |s: &str| mailcraft_jmap::utc_date(s).unwrap();
     let got = store.load_folder("a1", "INBOX").unwrap().messages[0].flags.reminder;
     assert_eq!(got, Some(utc("2026-11-20T09:00:00Z")), "calls: {:?}", server.data.lock().unwrap().calls);
