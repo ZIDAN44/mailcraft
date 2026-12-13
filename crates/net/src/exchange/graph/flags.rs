@@ -6,6 +6,12 @@
 use mailcraft_model::{Flag, Flags, Op};
 use serde_json::{Value, json};
 
+use super::{Client, seg, status_error_of};
+use crate::Result;
+
+/// Retries for an idempotent message PATCH whose item changed between the caller's operations.
+const PATCH_CONFLICT_ROUNDS: u32 = 3;
+
 /// The reminder's properties, as Graph names them (PSETID_Common).
 const REMINDER_SET: &str = "Boolean {00062008-0000-0000-C000-000000000046} Id 0x8503";
 const REMINDER_SIGNAL: &str = "SystemTime {00062008-0000-0000-C000-000000000046} Id 0x8560";
@@ -77,10 +83,11 @@ pub(super) fn flag_patch(op: &Op) -> Option<Value> {
         Op::SetKeyword { keyword, on, .. } if keyword.eq_ignore_ascii_case(mailcraft_model::FOLLOW_UP_COMPLETE) => {
             Some(json!({"flag": {"flagStatus": if *on { "complete" } else { "notFlagged" }}}))
         }
-        // A flagged message's days (gap 9), as the instants they start where the user is: sent
-        // only for a flagged one (Graph flags one given days).
+        // A flagged message's days (gap 9). To Do takes the calendar date in dateTime, not the
+        // equivalent UTC instant: a user's local midnight east of UTC would otherwise be the
+        // previous date and show in Microsoft To Do as the day before.
         Op::SetFollowUp { due, .. } => {
-            let at = |d: &mailcraft_model::FollowUpDay| json!({"dateTime": mailcraft_model::dates::utc_date_time(d.at), "timeZone": "UTC"});
+            let at = |d: &mailcraft_model::FollowUpDay| json!({"dateTime": format!("{}T00:00:00", mailcraft_model::dates::day_string(d.day)), "timeZone": "UTC"});
             let day = due.as_ref().map(at).unwrap_or(Value::Null);
             Some(json!({"flag": {"flagStatus": "flagged", "startDateTime": day, "dueDateTime": day}}))
         }
@@ -97,6 +104,32 @@ pub(super) fn flag_patch(op: &Op) -> Option<Value> {
         Op::SetReminder { at: None, .. } => Some(json!({"singleValueExtendedProperties": [{"id": REMINDER_SET, "value": "false"}]})),
         _ => None,
     }
+}
+
+/// Apply one PATCH to each Graph message, retrying the brief conflicts Microsoft can answer while
+/// a preceding flag, due-date or reminder change is still settling.
+pub(super) fn patch_all(c: &Client, ids: impl IntoIterator<Item = String>, patch: Value) -> Result<()> {
+    let mut reqs: Vec<(&str, String, Option<Value>)> =
+        ids.into_iter().map(|id| ("PATCH", format!("/me/messages/{}", seg(&id)), Some(patch.clone()))).collect();
+    for round in 0..PATCH_CONFLICT_ROUNDS {
+        let answers = c.batch(&reqs)?;
+        let mut again = Vec::new();
+        for (request, (status, body)) in reqs.into_iter().zip(answers) {
+            if status == 412 && round + 1 < PATCH_CONFLICT_ROUNDS {
+                again.push(request);
+                continue;
+            }
+            if status != 404 {
+                status_error_of(status, Some(&body))?;
+            }
+        }
+        if again.is_empty() {
+            return Ok(());
+        }
+        reqs = again;
+        std::thread::sleep(std::time::Duration::from_millis(50_u64.saturating_mul(u64::from(round + 1))));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -118,10 +151,11 @@ mod tests {
         assert_eq!([status(complete(false)), status(flag(true))], [Some("notFlagged".into()), Some("flagged".into())]);
         assert_eq!(flag_patch(&Op::SetKeyword { keys: keys.clone(), keyword: "work".into(), on: true }), None);
         assert_eq!(flag_patch(&Op::SetFlag { keys: keys.clone(), flag: Flag::Seen, on: true }), Some(json!({"isRead": true})));
-        // A day (gap 9): the instants it starts where the user is, in UTC; none, taken off.
+        // A day (gap 9): the requested calendar date at UTC midnight, which Microsoft To Do
+        // keeps as that date; none, taken off.
         let day = mailcraft_model::dates::days_from_civil(2026, 11, 25);
         let due = mailcraft_model::FollowUpDay { day, at: day * 86_400 - 3600 };
-        let at = json!({"dateTime": "2026-11-24T23:00:00", "timeZone": "UTC"});
+        let at = json!({"dateTime": "2026-11-25T00:00:00", "timeZone": "UTC"});
         assert_eq!(
             flag_patch(&Op::SetFollowUp { keys: keys.clone(), due: Some(due) }),
             Some(json!({"flag": {"flagStatus": "flagged", "startDateTime": at, "dueDateTime": at}}))

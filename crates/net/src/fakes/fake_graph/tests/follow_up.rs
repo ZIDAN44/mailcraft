@@ -45,7 +45,7 @@ fn a_flags_day_and_reminder_go_both_ways() {
     crate::graph::apply_remote(&c, &st, &Op::SetReminder { keys: vec![m.key.clone()], at: Some(at(day(2026, 11, 25), 9, 0)) }).unwrap();
     let on_server = || server.data.lock().unwrap().message(&id).cloned().unwrap();
     let s = on_server();
-    assert_eq!(s.due.as_deref(), Some("2026-11-24T23:00:00"));
+    assert_eq!(s.due.as_deref(), Some("2026-11-25T00:00:00"));
     assert!(s.props.contains(&(SET.into(), "true".into())) && s.props.contains(&(SIGNAL.into(), "2026-11-25T09:00:00Z".into())), "{:?}", s.props);
     sync(&mut st);
     assert_eq!(kept(&store).flags.reminder, Some(at(day(2026, 11, 25), 9, 0)), "read back");
@@ -68,4 +68,26 @@ fn a_flags_day_and_reminder_go_both_ways() {
     sync(&mut st);
     let m = kept(&store);
     assert!(!m.flags.flagged && m.flags.has(FOLLOW_UP_COMPLETE) && m.flags.reminder.is_none(), "{:?}", m.flags);
+}
+
+/// A task-list sync or another change can update a message just as MailCraft applies a follow-up
+/// field. The idempotent Graph PATCH is tried again instead of being reported as an error.
+#[test]
+fn a_flags_change_key_conflict_is_retried() {
+    let mut d = Data { patch_conflicts: 1, ..Default::default() };
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    let id = d.deliver(&inbox, &mail("Call Ben", "m-conflict"), false, "2026-11-18T09:00:00Z");
+    let server = serve(d);
+    let store = Store::open(crate::data_files::scratch::scratch("graph-follow-up-conflict")).unwrap();
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &crate::sync::SyncOptions::default()).unwrap();
+    let key = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();
+    let due = FollowUpDay { day: day(2026, 11, 25), at: day(2026, 11, 25) * 86_400 - 3600 };
+    crate::graph::apply_remote(&c, &st, &Op::SetFollowUp { keys: vec![key], due: Some(due) }).unwrap();
+    let data = server.data.lock().unwrap();
+    assert_eq!(data.message(&id).and_then(|m| m.due.as_deref()), Some("2026-11-25T00:00:00"));
+    assert_eq!(data.calls.iter().filter(|call| call.starts_with("PATCH /me/messages/")).count(), 2);
+    assert_eq!(data.patch_conflicts, 0);
 }
