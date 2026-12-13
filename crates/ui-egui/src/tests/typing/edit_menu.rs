@@ -216,3 +216,28 @@ fn ctrl_shift_v_pastes_the_text_alone() {
     let last = c.styles.style(c.body.chars().count() - 1);
     assert!(last.bold && !last.italic, "its text alone, as the text before it: {last:?}");
 }
+
+/// Issue #464 in the browser, which runs none of MailCraft's clipboard keys: Ctrl+Shift+V is the
+/// browser's own paste of the text alone, not held back from it, and in a text box it pastes
+/// there; it was held back, and in a box other than the message's it was Move to a folder.
+#[test]
+fn in_the_browser_ctrl_shift_v_pastes_where_text_is_typed() {
+    assert!(!crate::browser_claims_key("V", true, false, true, false), "Ctrl+Shift+V is the browser's");
+    let (mut a, _) = app("paste-plain-web");
+    let ctx = egui::Context::default();
+    let mut t = 0.0;
+    let mut step = |a: &mut MailApp, events: Vec<Event>| {
+        t += 2.0;
+        let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0)));
+        let mut out = ctx.run_ui(RawInput { screen_rect, time: Some(t), events, ..Default::default() }, |ui| a.ui(ui));
+        out.textures_delta.clear();
+    };
+    step(&mut a, vec![]);
+    step(&mut a, vec![key(Key::E, Modifiers::COMMAND)]);
+    step(&mut a, vec![]);
+    // The browser's paste comes with the key.
+    step(&mut a, vec![key(Key::V, Modifiers::COMMAND | Modifiers::SHIFT), Event::Paste("budget".into())]);
+    step(&mut a, vec![]);
+    assert_eq!(a.ui.search_text, "budget");
+    assert!(a.ui.dialog.is_none(), "not Move to a folder");
+}

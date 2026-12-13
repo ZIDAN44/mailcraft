@@ -215,8 +215,9 @@ impl MailApp {
             }
             return true;
         }
-        // In a text box these edit the text (select all, undo, redo).
-        if typing && matches!(combo, "Mod+A" | "Mod+Z" | "Mod+Y" | "Mod+Shift+Z") {
+        // In a text box these edit the text (select all, undo, redo, and paste as plain text:
+        // the browser's own paste, issue #464, which runs no clipboard keys to take it first).
+        if typing && matches!(combo, "Mod+A" | "Mod+Z" | "Mod+Y" | "Mod+Shift+Z" | "Mod+Shift+V") {
             return true;
         }
         // Ctrl+A in the attachments selects them all, as Outlook's does.
@@ -412,7 +413,8 @@ fn runs(step_of: impl Fn(&str) -> Option<&'static str>, pressed: Vec<(Key, egui:
 /// MailCraft's, the browser's own action for it held back. Ctrl (⌘ on a Mac) with a key that runs
 /// a command, and a function key that does: Ctrl+R replies, where the browser reloaded the page
 /// and what was open went (as AniCraft found, 167a090). Never a key that types, nor copy, cut and
-/// paste (the browser's events for them carry the clipboard), nor AltGr's Ctrl and Alt together.
+/// paste (the browser's events for them carry the clipboard), Ctrl+Shift+V among them (the
+/// browser's paste of the text alone, issue #464), nor AltGr's Ctrl and Alt together.
 pub fn browser_claims_key(key: &str, ctrl: bool, alt: bool, shift: bool, meta: bool) -> bool {
     let Some(k) = Key::from_name(key).or_else(|| Key::ALL.iter().copied().find(|k| k.name().eq_ignore_ascii_case(key))) else {
         return false;
@@ -426,7 +428,7 @@ pub fn browser_claims_key(key: &str, ctrl: bool, alt: bool, shift: bool, meta: b
     }
     let m = egui::Modifiers { alt, ctrl, shift, mac_cmd: meta, command: ctrl || meta };
     let combo = combo_of(k, m);
-    !matches!(combo.as_str(), "Mod+C" | "Mod+X" | "Mod+V") && mailcraft_engine::cmd::registry().by_shortcut(&combo).is_some()
+    !matches!(combo.as_str(), "Mod+C" | "Mod+X" | "Mod+V" | "Mod+Shift+V") && mailcraft_engine::cmd::registry().by_shortcut(&combo).is_some()
 }
 
 /// The command a key goes a message at a time with, the user's own or MailCraft's, if it does:
