@@ -29,6 +29,13 @@ const WORDS: &[&str] = &[
     "dateianhang",
     "anbei",
     "beigefügt",
+    // ("Anlage" alone is also a plant or an investment)
+    "in der anlage",
+    "in den anlagen",
+    "siehe anlage",
+    "siehe anlagen",
+    "als anlage",
+    "als anlagen",
     // French
     "pièce jointe",
     "pièces jointes",
@@ -198,6 +205,9 @@ mod tests {
     fn a_message_saying_something_is_attached() {
         assert_eq!(says_attached("Hi,\n\nPlease see the attached report.\n\nRiley"), Some("attached"));
         assert_eq!(says_attached("Die Rechnung finden Sie im Anhang."), Some("Anhang"), "as written");
+        assert_eq!(says_attached("In der Anlage erhalten Sie das Angebot."), Some("In der Anlage"));
+        assert_eq!(says_attached("Details siehe Anlage"), Some("siehe Anlage"));
+        assert_eq!(says_attached("Das Protokoll sende ich Ihnen als Anlage."), Some("als Anlage"));
         assert_eq!(says_attached("Je vous envoie la Pièce Jointe demain"), Some("Pièce Jointe"));
         assert_eq!(says_attached("请查收附件"), Some("附件"));
         assert_eq!(says_attached("ملف مرفق"), Some("مرفق"));
@@ -211,6 +221,8 @@ mod tests {
         assert_eq!(says_attached("The garden is enclosed by a wall."), None);
         assert_eq!(says_attached("Es profesor adjunto en la universidad."), None);
         assert_eq!(says_attached("La directora adjunta llega mañana."), None);
+        assert_eq!(says_attached("Die Anlage im Keller wird morgen gewartet."), None);
+        assert_eq!(says_attached("Eine sichere Anlage für das Geld."), None);
         assert_eq!(says_attached("Установите приложение на телефон."), None);
         assert_eq!(says_attached("Это есть в приложении банка."), None);
         assert_eq!(says_attached(""), None);
