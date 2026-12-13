@@ -2550,6 +2550,7 @@ count	occurrences	Terminen
 	Delete signature	Signatur löschen
 	Delete task	Aufgabe löschen
 	Delete template	Vorlage löschen
+	Desktop notifications	Desktopbenachrichtigungen
 	Do a Quick Step	QuickStep ausführen
 	Don't show pictures from this sender	Bilder dieses Absenders nicht anzeigen
 	Edit a junk list	Junk-E-Mail-Liste bearbeiten
@@ -2577,6 +2578,7 @@ count	occurrences	Terminen
 	Import status	Importstatus
 	Insert picture	Bild einfügen
 	Insert template	Vorlage einfügen
+	Invitations into the calendar as tentative	Einladungen mit Vorbehalt in den Kalender eintragen
 	Junk Email options	Junk-E-Mail-Optionen
 	Keep events on this computer	Termine auf diesem Computer behalten
 	Keep the messages being written	Nachrichten, die Sie schreiben, behalten
@@ -2584,7 +2586,9 @@ count	occurrences	Terminen
 	Look at a data file	Datendatei ansehen
 	Mail, Calendar, People, Tasks or Notes	E-Mail, Kalender, Personen, Aufgaben oder Notizen
 	MailCraft is idle	MailCraft im Leerlauf
+	Mark as read when opened	Beim Öffnen als gelesen markieren
 	Messages being written	Nachrichten, die Sie schreiben
+	Messages on a light background	Nachrichten auf hellem Hintergrund
 	Months in the side pane	Monate im Seitenbereich
 	Move a rule on the server	Regel auf dem Server verschieben
 	Move account	Konto verschieben
@@ -2594,6 +2598,7 @@ count	occurrences	Terminen
 	Move mailbox	Postfach verschieben
 	Move to Focused	In „Relevant“ verschieben
 	Move to Other	In „Sonstige“ verschieben
+	New messages in their own window	Neue Nachrichten in einem eigenen Fenster
 	Next folder	Nächster Ordner
 	Next free time for everyone	Nächste freie Zeit für alle
 	Next unread message	Nächste ungelesene Nachricht
@@ -2601,6 +2606,7 @@ count	occurrences	Terminen
 	Open Search Folder	Suchordner öffnen
 	Open attached message	Angehängte Nachricht öffnen
 	Open message	Nachricht öffnen
+	Open progress on Send / Receive	Fortschritt beim Senden/Empfangen öffnen
 	Open shared calendar	Freigegebenen Kalender öffnen
 	OpenPGP keys	OpenPGP-Schlüssel
 	OpenPGP options	OpenPGP-Optionen
@@ -2609,15 +2615,27 @@ count	occurrences	Terminen
 	Picture size	Bildgröße
 	Pin / Unpin	Anheften / Lösen
 	Plain text / Formatted	Nur-Text / Formatiert
+	Plain top bar	Schlichte obere Leiste
+	Play a sound with new mail notifications	Bei Benachrichtigungen über neue E-Mails einen Ton abspielen
 	Preview attachment	Anlagenvorschau
 	Previous folder	Vorheriger Ordner
 	Previous unread message	Vorherige ungelesene Nachricht
 	Put folder in place	Ordner einordnen
 	Put in the calendar	In den Kalender eintragen
+	Quick Step 1	QuickStep 1
+	Quick Step 2	QuickStep 2
+	Quick Step 3	QuickStep 3
+	Quick Step 4	QuickStep 4
+	Quick Step 5	QuickStep 5
+	Quick Step 6	QuickStep 6
+	Quick Step 7	QuickStep 7
+	Quick Step 8	QuickStep 8
+	Quick Step 9	QuickStep 9
 	Quick Steps	QuickSteps
 	Read / Unread	Gelesen / Ungelesen
 	Read message	Nachricht lesen
 	Reading pane options	Optionen für den Lesebereich
+	Record guests' answers as they arrive	Antworten der Gäste beim Eintreffen übernehmen
 	Refresh address books	Adressbücher aktualisieren
 	Refresh subscribed calendars	Abonnierte Kalender aktualisieren
 	Remember a search	Suche speichern
@@ -2631,6 +2649,7 @@ count	occurrences	Terminen
 	Remove attachment	Anlage entfernen
 	Remove certificate	Zertifikat entfernen
 	Replace rules	Regeln ersetzen
+	Replies and forwards in their own window	Antworten und Weiterleitungen in einem eigenen Fenster
 	Room added first	Zuerst hinzugefügter Raum
 	Rooms	Räume
 	Rules on the server	Regeln auf dem Server
@@ -2659,6 +2678,7 @@ count	occurrences	Terminen
 	Show All Inboxes in Favorites	„Alle Posteingänge“ in Favoriten anzeigen
 	Show All Sent in Favorites	„Alle gesendeten“ in Favoriten anzeigen
 	Show Favorites	Favoriten anzeigen
+	Show HTML formatted	HTML-formatiert anzeigen
 	Show a task list	Aufgabenliste anzeigen
 	Show as conversations	Als Unterhaltungen anzeigen
 	Show more from the server	Mehr vom Server anzeigen
@@ -2667,13 +2687,16 @@ count	occurrences	Terminen
 	Show pictures from a sender	Bilder eines Absenders anzeigen
 	Show sender addresses in the message list	Absenderadressen in der Nachrichtenliste anzeigen
 	Show the signature's pictures	Bilder der Signatur anzeigen
+	Sign and encrypt	Signieren und verschlüsseln
 	Sign in with the browser	Im Browser anmelden
 	Sign or encrypt new messages	Neue Nachrichten signieren oder verschlüsseln
+	Start MailCraft with its window put away	MailCraft mit weggelegtem Fenster starten
 	Stop importing	Import beenden
 	Stop trusting this certificate	Diesem Zertifikat nicht mehr vertrauen
 	Suggest recipients	Empfänger vorschlagen
 	Switch to a message being written	Zu einer Nachricht wechseln, die Sie schreiben
 	Tag mail from outside the organisation	E-Mails von außerhalb der Organisation kennzeichnen
+	The unread count on the notification area's icon	Anzahl ungelesener Nachrichten am Symbol im Infobereich
 	Turn a rule on the server on or off	Regel auf dem Server ein- oder ausschalten
 	Turn automatic replies on or off	Automatische Antworten ein- oder ausschalten
 	Unsnooze	Zurückstellung aufheben
