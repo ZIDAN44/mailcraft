@@ -41,9 +41,10 @@ program from taking over the sign-in.
      `MailboxSettings.ReadWrite`, `Calendars.ReadWrite`, `Calendars.ReadWrite.Shared`,
      `Contacts.ReadWrite` and `Tasks.ReadWrite` (Microsoft To Do, since 0.46: an account signed
      in before keeps its mail, calendars and contacts, and its tasks come once it signs in
-     again). With shared mailboxes added to the account, Microsoft's permissions for reading and
-     sending other people's mail through a delegated access are asked too:
-     `Mail.ReadWrite.Shared` and `Mail.Send.Shared`.
+     again; a sign-in refused `Tasks.ReadWrite` is asked again at once without it). With shared
+     mailboxes added to the account, Microsoft's permissions for reading and sending other
+     people's mail through a delegated access are asked too: `Mail.ReadWrite.Shared` and
+     `Mail.Send.Shared`.
    - Searching a work or school directory, asked the first time someone allows it:
      `User.ReadBasic.All` and `People.Read`.
 
@@ -168,7 +169,9 @@ MailCraft can't get past this. Ask your IT department for one of these:
   this sign-in asked for. Searching the directory has a sign-in of its own, the first time
   someone chooses **Allow searching the directory…**, and is approved the same way, once. An
   organisation that approved MailCraft before 0.46 approves Microsoft To Do's permission the
-  same way, when someone signs in again for their tasks; until then, mail goes on without them.
+  same way, when someone signs in again for their tasks. Until then, mail goes on without them:
+  at **Need admin approval**, choose **Return to the application without granting consent**, and
+  MailCraft asks again without To Do, which the organisation has approved.
 - **Use the organisation's own app**, given to everyone in its profile: see
   [An organisation's own app](#an-organisations-own-app).
 
