@@ -2504,3 +2504,206 @@ count	occurrences	ripetizioni
 	{n} items	{n} elementi
 	{n} unread	{n} da leggere
 	{n} selected	{n} selezionati
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	Pulsante proprio del messaggio nell'elenco
+	Add a meeting host	Aggiungi un server delle riunioni
+	Add account	Aggiungi account
+	Add message files to a folder	Aggiungi file di messaggio a una cartella
+	Add or change an address	Aggiungi o modifica un indirizzo
+	Add sender to contacts	Aggiungi il mittente ai contatti
+	Address book to open with	Rubrica da aprire
+	All inboxes	Tutta la posta in arrivo
+	Allow searching the directory	Consenti la ricerca nella directory
+	Answer an invitation	Rispondi a un invito
+	Answer the invitation	Rispondi all'invito
+	Arrange notes	Disponi le note
+	Arrange tasks	Disponi le attività
+	Ask for read receipts	Chiedi conferme di lettura
+	AutoArchive settings	Impostazioni archiviazione automatica
+	Can it be encrypted?	Si può crittografare?
+	Categories not in the list	Categorie non presenti nell'elenco
+	Change view	Cambia visualizzazione
+	Check account settings	Controlla le impostazioni account
+	Check for new mail every	Controlla la nuova posta ogni
+	Choose default signature	Scegli la firma predefinita
+	Close shared calendar	Chiudi calendario condiviso
+	Close the message source	Chiudi la sorgente del messaggio
+	Close the message window	Chiudi la finestra del messaggio
+	Collapse or expand in the folder pane	Comprimi o espandi nel riquadro delle cartelle
+	Collapse or expand the folder open	Comprimi o espandi la cartella aperta
+	Commands agents run without asking	Comandi che gli agenti eseguono senza chiedere
+	Connect through Microsoft Graph	Connetti tramite Microsoft Graph
+	Copy to	Copia in
+	Customize Search Folder	Personalizza cartella di ricerca
+	Data file health	Stato del file di dati
+	Dates and times	Date e ore
+	Day, week or month	Giorno, settimana o mese
+	Delete Quick Step	Elimina azione rapida
+	Delete a rule on the server	Elimina una regola sul server
+	Delete category	Elimina categoria
+	Delete contact	Elimina contatto
+	Delete event	Elimina evento
+	Delete folder	Elimina cartella
+	Delete note	Elimina nota
+	Delete rule	Elimina regola
+	Delete signature	Elimina firma
+	Delete task	Elimina attività
+	Delete template	Elimina modello
+	Desktop notifications	Notifiche sul desktop
+	Do a Quick Step	Esegui un'azione rapida
+	Don't show pictures from this sender	Non mostrare le immagini di questo mittente
+	Edit a junk list	Modifica un elenco della posta indesiderata
+	Edit draft	Modifica bozza
+	Edit event	Modifica evento
+	Edit message	Modifica messaggio
+	Edit note	Modifica nota
+	Edit queued message	Modifica messaggio in attesa
+	Edit task	Modifica attività
+	Empty folder	Svuota cartella
+	Events	Eventi
+	Everything with this person	Tutto con questa persona
+	Export categories	Esporta categorie
+	Find addresses on the server	Trova gli indirizzi sul server
+	Find server settings	Trova le impostazioni del server
+	Focused / Other	Evidenziata / Altra
+	Folder's AutoArchive settings	Impostazioni archiviazione automatica della cartella
+	Forget someone's key	Dimentica la chiave di qualcuno
+	Go to a date	Vai a una data
+	Hide completed tasks	Nascondi attività completate
+	Ignore conversation	Ignora la conversazione
+	Import again	Importa di nuovo
+	Import key	Importa chiave
+	Import someone's key	Importa la chiave di qualcuno
+	Import status	Stato dell'importazione
+	Insert picture	Inserisci immagine
+	Insert template	Inserisci modello
+	Invitations into the calendar as tentative	Inviti nel calendario come provvisori
+	Junk Email options	Opzioni posta indesiderata
+	Keep events on this computer	Conserva gli eventi su questo computer
+	Keep the messages being written	Conserva i messaggi in scrittura
+	List messages	Elenca messaggi
+	Look at a data file	Esamina un file di dati
+	Mail, Calendar, People, Tasks or Notes	Posta, Calendario, Persone, Attività o Note
+	MailCraft is idle	MailCraft è inattivo
+	Mark as read when opened	Segna come letto all'apertura
+	Messages being written	Messaggi in scrittura
+	Messages on a light background	Messaggi su sfondo chiaro
+	Months in the side pane	Mesi nel riquadro laterale
+	Move a rule on the server	Sposta una regola sul server
+	Move account	Sposta account
+	Move event	Sposta evento
+	Move events to the server's calendar	Sposta gli eventi nel calendario del server
+	Move folder	Sposta cartella
+	Move mailbox	Sposta casella di posta
+	Move to Focused	Sposta in Evidenziata
+	Move to Other	Sposta in Altra
+	New messages in their own window	Nuovi messaggi in una finestra propria
+	Next folder	Cartella successiva
+	Next free time for everyone	Tempo libero successivo per tutti
+	Next unread message	Messaggio da leggere successivo
+	Online only	Solo online
+	Open Search Folder	Apri cartella di ricerca
+	Open attached message	Apri messaggio allegato
+	Open message	Apri messaggio
+	Open progress on Send / Receive	Apri l'avanzamento all'avvio di invio/ricezione
+	Open shared calendar	Apri calendario condiviso
+	OpenPGP keys	Chiavi OpenPGP
+	OpenPGP options	Opzioni OpenPGP
+	People's OpenPGP keys	Chiavi OpenPGP delle persone
+	Pick a name	Scegli un nome
+	Picture size	Dimensioni dell'immagine
+	Pin / Unpin	Aggiungi in cima / Rimuovi dalla cima
+	Plain text / Formatted	Testo normale / Formattata
+	Plain top bar	Barra superiore semplice
+	Play a sound with new mail notifications	Riproduci un suono con le notifiche di nuova posta
+	Preview attachment	Anteprima allegato
+	Previous folder	Cartella precedente
+	Previous unread message	Messaggio da leggere precedente
+	Put folder in place	Posiziona la cartella
+	Put in the calendar	Metti nel calendario
+	Quick Step 1	Azione rapida 1
+	Quick Step 2	Azione rapida 2
+	Quick Step 3	Azione rapida 3
+	Quick Step 4	Azione rapida 4
+	Quick Step 5	Azione rapida 5
+	Quick Step 6	Azione rapida 6
+	Quick Step 7	Azione rapida 7
+	Quick Step 8	Azione rapida 8
+	Quick Step 9	Azione rapida 9
+	Quick Steps	Azioni rapide
+	Read / Unread	Letto / Da leggere
+	Read message	Leggi messaggio
+	Reading pane options	Opzioni del riquadro di lettura
+	Record guests' answers as they arrive	Registra le risposte degli invitati all'arrivo
+	Refresh address books	Aggiorna rubriche
+	Refresh subscribed calendars	Aggiorna i calendari a cui sei iscritto
+	Remember a search	Ricorda una ricerca
+	Reminders	Promemoria
+	Remove OpenPGP key	Rimuovi chiave OpenPGP
+	Remove a meeting host	Rimuovi un server delle riunioni
+	Remove a meeting room	Rimuovi una sala riunioni
+	Remove a shared mailbox	Rimuovi una cassetta postale condivisa
+	Remove a subscribed calendar	Rimuovi un calendario a cui sei iscritto
+	Remove an address	Rimuovi un indirizzo
+	Remove attachment	Rimuovi allegato
+	Remove certificate	Rimuovi certificato
+	Replace rules	Sostituisci le regole
+	Replies and forwards in their own window	Risposte e inoltri in una finestra propria
+	Room added first	Sala aggiunta per prima
+	Rooms	Sale
+	Rules on the server	Regole sul server
+	Run AutoArchive now	Esegui l'archiviazione automatica ora
+	Run my rules on the server again	Riattiva le mie regole sul server
+	Run rules now	Esegui regole ora
+	Save a rule on the server	Salva una regola sul server
+	Save all attachments	Salva tutti gli allegati
+	Save as PDF	Salva come PDF
+	Save attachment	Salva allegato
+	Save calendar as PDF	Salva calendario come PDF
+	Save contact as PDF	Salva contatto come PDF
+	Save event as PDF	Salva evento come PDF
+	Save note's file	Salva il file della nota
+	Save people as PDF	Salva persone come PDF
+	Save picture	Salva immagine
+	Save task as PDF	Salva attività come PDF
+	Save tasks as PDF	Salva attività come PDF
+	Save template	Salva modello
+	Scroll the message down	Scorri il messaggio verso il basso
+	Scroll the message up	Scorri il messaggio verso l'alto
+	Search the calendar	Cerca nel calendario
+	Search the directory	Cerca nella directory
+	Select	Seleziona
+	Select to here	Seleziona fino a qui
+	Show All Inboxes in Favorites	Mostra Tutta la posta in arrivo nei Preferiti
+	Show All Sent in Favorites	Mostra Tutta la posta inviata nei Preferiti
+	Show Favorites	Mostra Preferiti
+	Show HTML formatted	Mostra HTML formattato
+	Show a task list	Mostra un elenco attività
+	Show as conversations	Mostra come conversazioni
+	Show more from the server	Mostra altro dal server
+	Show or hide a calendar	Mostra o nascondi un calendario
+	Show or hide a calendar group	Mostra o nascondi un gruppo di calendari
+	Show pictures from a sender	Mostra le immagini di un mittente
+	Show sender addresses in the message list	Mostra gli indirizzi dei mittenti nell'elenco dei messaggi
+	Show the signature's pictures	Mostra le immagini della firma
+	Sign and encrypt	Firma e crittografa
+	Sign in with the browser	Accedi con il browser
+	Sign or encrypt new messages	Firma o crittografa i nuovi messaggi
+	Start MailCraft with its window put away	Avvia MailCraft con la finestra nascosta
+	Stop importing	Interrompi l’importazione
+	Stop trusting this certificate	Non considerare più attendibile questo certificato
+	Suggest recipients	Suggerisci destinatari
+	Switch to a message being written	Passa a un messaggio in scrittura
+	Tag mail from outside the organisation	Contrassegna la posta dall'esterno dell'organizzazione
+	The unread count on the notification area's icon	Il numero di messaggi da leggere sull'icona dell'area di notifica
+	Turn a rule on the server on or off	Attiva o disattiva una regola sul server
+	Turn automatic replies on or off	Attiva o disattiva le risposte automatiche
+	Unsnooze	Annulla posticipo
+	Update the calendar	Aggiorna il calendario
+	Use the mail service's servers	Usa i server del servizio di posta
+	Use this certificate	Usa questo certificato
+	Wait before sending, to undo Send	Attendi prima di inviare, per annullare l'invio
+	What Ctrl+Enter does in a message	Cosa fa Ctrl+Invio in un messaggio
+	Work time	Orario di lavoro
+	Write to a mailto: link	Scrivi a un collegamento mailto:
+	Your details for your organisation's signature	I tuoi dati per la firma della tua organizzazione

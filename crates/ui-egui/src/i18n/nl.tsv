@@ -2500,3 +2500,206 @@ count	occurrences	keer
 	{n} items	{n} items
 	{n} unread	{n} ongelezen
 	{n} selected	{n} geselecteerd
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	Eigen knop van een bericht in de lijst
+	Add a meeting host	Een vergaderserver toevoegen
+	Add account	Account toevoegen
+	Add message files to a folder	Berichtbestanden aan een map toevoegen
+	Add or change an address	Een adres toevoegen of wijzigen
+	Add sender to contacts	Afzender aan contactpersonen toevoegen
+	Address book to open with	Adresboek om mee te openen
+	All inboxes	Alle Postvakken IN
+	Allow searching the directory	Zoeken in de adreslijst toestaan
+	Answer an invitation	Een uitnodiging beantwoorden
+	Answer the invitation	De uitnodiging beantwoorden
+	Arrange notes	Notities rangschikken
+	Arrange tasks	Taken rangschikken
+	Ask for read receipts	Om leesbevestigingen vragen
+	AutoArchive settings	Instellingen voor AutoArchiveren
+	Can it be encrypted?	Kan het worden versleuteld?
+	Categories not in the list	Categorieën die niet in de lijst staan
+	Change view	Weergave wijzigen
+	Check account settings	Accountinstellingen controleren
+	Check for new mail every	Op nieuwe mail controleren elke
+	Choose default signature	Standaardhandtekening kiezen
+	Close shared calendar	Gedeelde agenda sluiten
+	Close the message source	De berichtbron sluiten
+	Close the message window	Het berichtvenster sluiten
+	Collapse or expand in the folder pane	Samenvouwen of uitvouwen in het mappenvenster
+	Collapse or expand the folder open	De geopende map samenvouwen of uitvouwen
+	Commands agents run without asking	Opdrachten die agents uitvoeren zonder te vragen
+	Connect through Microsoft Graph	Verbinden via Microsoft Graph
+	Copy to	Kopiëren naar
+	Customize Search Folder	Zoekmap aanpassen
+	Data file health	Staat van het gegevensbestand
+	Dates and times	Datums en tijden
+	Day, week or month	Dag, week of maand
+	Delete Quick Step	Snelle stap verwijderen
+	Delete a rule on the server	Een regel op de server verwijderen
+	Delete category	Categorie verwijderen
+	Delete contact	Contactpersoon verwijderen
+	Delete event	Afspraak verwijderen
+	Delete folder	Map verwijderen
+	Delete note	Notitie verwijderen
+	Delete rule	Regel verwijderen
+	Delete signature	Handtekening verwijderen
+	Delete task	Taak verwijderen
+	Delete template	Sjabloon verwijderen
+	Desktop notifications	Bureaubladmeldingen
+	Do a Quick Step	Een snelle stap uitvoeren
+	Don't show pictures from this sender	Geen afbeeldingen van deze afzender weergeven
+	Edit a junk list	Een lijst voor ongewenste e-mail bewerken
+	Edit draft	Concept bewerken
+	Edit event	Afspraak bewerken
+	Edit message	Bericht bewerken
+	Edit note	Notitie bewerken
+	Edit queued message	Bericht in de wachtrij bewerken
+	Edit task	Taak bewerken
+	Empty folder	Map leegmaken
+	Events	Afspraken
+	Everything with this person	Alles met deze persoon
+	Export categories	Categorieën exporteren
+	Find addresses on the server	Adressen op de server zoeken
+	Find server settings	Serverinstellingen zoeken
+	Focused / Other	Prioriteit / Overige
+	Folder's AutoArchive settings	Instellingen voor AutoArchiveren van de map
+	Forget someone's key	Sleutel van iemand vergeten
+	Go to a date	Naar een datum gaan
+	Hide completed tasks	Voltooide taken verbergen
+	Ignore conversation	Gesprek negeren
+	Import again	Opnieuw importeren
+	Import key	Sleutel importeren
+	Import someone's key	Sleutel van iemand importeren
+	Import status	Importstatus
+	Insert picture	Afbeelding invoegen
+	Insert template	Sjabloon invoegen
+	Invitations into the calendar as tentative	Uitnodigingen als voorlopig in de agenda
+	Junk Email options	Opties voor ongewenste e-mail
+	Keep events on this computer	Afspraken op deze computer bewaren
+	Keep the messages being written	Berichten in bewerking bewaren
+	List messages	Berichten weergeven
+	Look at a data file	Een gegevensbestand bekijken
+	Mail, Calendar, People, Tasks or Notes	Mail, Agenda, Personen, Taken of Notities
+	MailCraft is idle	MailCraft is inactief
+	Mark as read when opened	Als gelezen markeren bij openen
+	Messages being written	Berichten in bewerking
+	Messages on a light background	Berichten op een lichte achtergrond
+	Months in the side pane	Maanden in het zijvenster
+	Move a rule on the server	Een regel op de server verplaatsen
+	Move account	Account verplaatsen
+	Move event	Afspraak verplaatsen
+	Move events to the server's calendar	Afspraken naar de agenda van de server verplaatsen
+	Move folder	Map verplaatsen
+	Move mailbox	Postvak verplaatsen
+	Move to Focused	Naar Prioriteit verplaatsen
+	Move to Other	Naar Overige verplaatsen
+	New messages in their own window	Nieuwe berichten in een eigen venster
+	Next folder	Volgende map
+	Next free time for everyone	Volgende vrije tijd voor iedereen
+	Next unread message	Volgend ongelezen bericht
+	Online only	Alleen online
+	Open Search Folder	Zoekmap openen
+	Open attached message	Bijgevoegd bericht openen
+	Open message	Bericht openen
+	Open progress on Send / Receive	Voortgang openen bij verzenden/ontvangen
+	Open shared calendar	Gedeelde agenda openen
+	OpenPGP keys	OpenPGP-sleutels
+	OpenPGP options	OpenPGP-opties
+	People's OpenPGP keys	OpenPGP-sleutels van anderen
+	Pick a name	Een naam kiezen
+	Picture size	Afbeeldingsgrootte
+	Pin / Unpin	Vastmaken / Losmaken
+	Plain text / Formatted	Platte tekst / Opgemaakt
+	Plain top bar	Eenvoudige bovenbalk
+	Play a sound with new mail notifications	Een geluid afspelen bij meldingen van nieuwe mail
+	Preview attachment	Voorbeeld van bijlage weergeven
+	Previous folder	Vorige map
+	Previous unread message	Vorig ongelezen bericht
+	Put folder in place	Map op zijn plaats zetten
+	Put in the calendar	In de agenda zetten
+	Quick Step 1	Snelle stap 1
+	Quick Step 2	Snelle stap 2
+	Quick Step 3	Snelle stap 3
+	Quick Step 4	Snelle stap 4
+	Quick Step 5	Snelle stap 5
+	Quick Step 6	Snelle stap 6
+	Quick Step 7	Snelle stap 7
+	Quick Step 8	Snelle stap 8
+	Quick Step 9	Snelle stap 9
+	Quick Steps	Snelle stappen
+	Read / Unread	Gelezen / Ongelezen
+	Read message	Bericht lezen
+	Reading pane options	Opties voor het leesvenster
+	Record guests' answers as they arrive	Antwoorden van genodigden bij aankomst vastleggen
+	Refresh address books	Adresboeken vernieuwen
+	Refresh subscribed calendars	Geabonneerde agenda's vernieuwen
+	Remember a search	Een zoekopdracht onthouden
+	Reminders	Herinneringen
+	Remove OpenPGP key	OpenPGP-sleutel verwijderen
+	Remove a meeting host	Een vergaderserver verwijderen
+	Remove a meeting room	Een vergaderruimte verwijderen
+	Remove a shared mailbox	Een gedeeld postvak verwijderen
+	Remove a subscribed calendar	Een geabonneerde agenda verwijderen
+	Remove an address	Een adres verwijderen
+	Remove attachment	Bijlage verwijderen
+	Remove certificate	Certificaat verwijderen
+	Replace rules	Regels vervangen
+	Replies and forwards in their own window	Antwoorden en doorgestuurde berichten in een eigen venster
+	Room added first	Ruimte die eerst wordt toegevoegd
+	Rooms	Ruimtes
+	Rules on the server	Regels op de server
+	Run AutoArchive now	AutoArchiveren nu uitvoeren
+	Run my rules on the server again	Mijn regels op de server weer uitvoeren
+	Run rules now	Regels nu uitvoeren
+	Save a rule on the server	Een regel op de server opslaan
+	Save all attachments	Alle bijlagen opslaan
+	Save as PDF	Opslaan als pdf
+	Save attachment	Bijlage opslaan
+	Save calendar as PDF	Agenda opslaan als pdf
+	Save contact as PDF	Contactpersoon opslaan als pdf
+	Save event as PDF	Afspraak opslaan als pdf
+	Save note's file	Bestand van de notitie opslaan
+	Save people as PDF	Personen opslaan als pdf
+	Save picture	Afbeelding opslaan
+	Save task as PDF	Taak opslaan als pdf
+	Save tasks as PDF	Taken opslaan als pdf
+	Save template	Sjabloon opslaan
+	Scroll the message down	Het bericht omlaag schuiven
+	Scroll the message up	Het bericht omhoog schuiven
+	Search the calendar	In de agenda zoeken
+	Search the directory	In de adreslijst zoeken
+	Select	Selecteren
+	Select to here	Tot hier selecteren
+	Show All Inboxes in Favorites	Alle Postvakken IN in Favorieten weergeven
+	Show All Sent in Favorites	Alle verzonden in Favorieten weergeven
+	Show Favorites	Favorieten weergeven
+	Show HTML formatted	HTML met opmaak weergeven
+	Show a task list	Een takenlijst weergeven
+	Show as conversations	Als gesprekken weergeven
+	Show more from the server	Meer van de server weergeven
+	Show or hide a calendar	Een agenda weergeven of verbergen
+	Show or hide a calendar group	Een agendagroep weergeven of verbergen
+	Show pictures from a sender	Afbeeldingen van een afzender weergeven
+	Show sender addresses in the message list	Adressen van afzenders in de berichtenlijst weergeven
+	Show the signature's pictures	De afbeeldingen van de handtekening weergeven
+	Sign and encrypt	Ondertekenen en versleutelen
+	Sign in with the browser	Aanmelden via de browser
+	Sign or encrypt new messages	Nieuwe berichten ondertekenen of versleutelen
+	Start MailCraft with its window put away	MailCraft starten met verborgen venster
+	Stop importing	Importeren stoppen
+	Stop trusting this certificate	Dit certificaat niet meer vertrouwen
+	Suggest recipients	Ontvangers voorstellen
+	Switch to a message being written	Overschakelen naar een bericht in bewerking
+	Tag mail from outside the organisation	Mail van buiten de organisatie markeren
+	The unread count on the notification area's icon	Het aantal ongelezen op het pictogram in het systeemvak
+	Turn a rule on the server on or off	Een regel op de server in- of uitschakelen
+	Turn automatic replies on or off	Automatische antwoorden in- of uitschakelen
+	Unsnooze	Niet meer uitstellen
+	Update the calendar	De agenda bijwerken
+	Use the mail service's servers	De servers van de mailservice gebruiken
+	Use this certificate	Dit certificaat gebruiken
+	Wait before sending, to undo Send	Wachten voor verzenden, om verzenden ongedaan te maken
+	What Ctrl+Enter does in a message	Wat Ctrl+Enter doet in een bericht
+	Work time	Werktijd
+	Write to a mailto: link	Schrijven naar een mailto:-koppeling
+	Your details for your organisation's signature	Je gegevens voor de handtekening van je organisatie

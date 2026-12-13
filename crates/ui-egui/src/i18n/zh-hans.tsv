@@ -2510,3 +2510,206 @@ count	occurrences	次
 	{n} items	{n} 个项目
 	{n} unread	{n} 封未读
 	{n} selected	已选择 {n} 项
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	列表中邮件自身的按钮
+	Add a meeting host	添加会议服务器
+	Add account	添加帐户
+	Add message files to a folder	将邮件文件添加到文件夹
+	Add or change an address	添加或更改地址
+	Add sender to contacts	将发件人添加到联系人
+	Address book to open with	打开时使用的通讯簿
+	All inboxes	所有收件箱
+	Allow searching the directory	允许搜索目录
+	Answer an invitation	答复邀请
+	Answer the invitation	答复此邀请
+	Arrange notes	排列便笺
+	Arrange tasks	排列任务
+	Ask for read receipts	请求已读回执
+	AutoArchive settings	自动存档设置
+	Can it be encrypted?	能否加密
+	Categories not in the list	不在列表中的类别
+	Change view	更改视图
+	Check account settings	检查帐户设置
+	Check for new mail every	检查新邮件的间隔
+	Choose default signature	选择默认签名
+	Close shared calendar	关闭共享日历
+	Close the message source	关闭邮件源文件
+	Close the message window	关闭邮件窗口
+	Collapse or expand in the folder pane	在文件夹窗格中折叠或展开
+	Collapse or expand the folder open	折叠或展开打开的文件夹
+	Commands agents run without asking	代理无需询问即可运行的命令
+	Connect through Microsoft Graph	通过 Microsoft Graph 连接
+	Copy to	复制到
+	Customize Search Folder	自定义搜索文件夹
+	Data file health	数据文件状态
+	Dates and times	日期和时间
+	Day, week or month	日、周或月
+	Delete Quick Step	删除快速步骤
+	Delete a rule on the server	删除服务器上的规则
+	Delete category	删除类别
+	Delete contact	删除联系人
+	Delete event	删除事件
+	Delete folder	删除文件夹
+	Delete note	删除便笺
+	Delete rule	删除规则
+	Delete signature	删除签名
+	Delete task	删除任务
+	Delete template	删除模板
+	Desktop notifications	桌面通知
+	Do a Quick Step	执行快速步骤
+	Don't show pictures from this sender	不显示此发件人的图片
+	Edit a junk list	编辑垃圾邮件列表
+	Edit draft	编辑草稿
+	Edit event	编辑事件
+	Edit message	编辑邮件
+	Edit note	编辑便笺
+	Edit queued message	编辑待发送的邮件
+	Edit task	编辑任务
+	Empty folder	清空文件夹
+	Events	事件
+	Everything with this person	与此人的所有内容
+	Export categories	导出类别
+	Find addresses on the server	在服务器上查找地址
+	Find server settings	查找服务器设置
+	Focused / Other	重点 / 其他
+	Folder's AutoArchive settings	文件夹的自动存档设置
+	Forget someone's key	忘记别人的密钥
+	Go to a date	转到日期
+	Hide completed tasks	隐藏已完成的任务
+	Ignore conversation	忽略对话
+	Import again	重新导入
+	Import key	导入密钥
+	Import someone's key	导入别人的密钥
+	Import status	导入状态
+	Insert picture	插入图片
+	Insert template	插入模板
+	Invitations into the calendar as tentative	以暂定形式将邀请添加到日历
+	Junk Email options	垃圾邮件选项
+	Keep events on this computer	将事件保留在这台电脑上
+	Keep the messages being written	保留正在撰写的邮件
+	List messages	列出邮件
+	Look at a data file	查看数据文件
+	Mail, Calendar, People, Tasks or Notes	邮件、日历、联系人、任务或备注
+	MailCraft is idle	MailCraft 处于空闲状态
+	Mark as read when opened	打开邮件时标记为已读
+	Messages being written	正在撰写的邮件
+	Messages on a light background	在浅色背景上显示邮件
+	Months in the side pane	侧窗格中的月份数
+	Move a rule on the server	移动服务器上的规则
+	Move account	移动帐户
+	Move event	移动事件
+	Move events to the server's calendar	将事件移到服务器的日历
+	Move folder	移动文件夹
+	Move mailbox	移动邮箱
+	Move to Focused	移到“重点”
+	Move to Other	移到“其他”
+	New messages in their own window	在单独的窗口中打开新邮件
+	Next folder	下一个文件夹
+	Next free time for everyone	所有人的下一个空闲时间
+	Next unread message	下一封未读邮件
+	Online only	仅联机
+	Open Search Folder	打开搜索文件夹
+	Open attached message	打开附加的邮件
+	Open message	打开邮件
+	Open progress on Send / Receive	开始发送/接收时打开进度
+	Open shared calendar	打开共享日历
+	OpenPGP keys	OpenPGP 密钥
+	OpenPGP options	OpenPGP 选项
+	People's OpenPGP keys	别人的 OpenPGP 密钥
+	Pick a name	选择姓名
+	Picture size	图片大小
+	Pin / Unpin	置顶 / 取消置顶
+	Plain text / Formatted	纯文本 / 带格式
+	Plain top bar	简洁的顶部栏
+	Play a sound with new mail notifications	新邮件通知时播放声音
+	Preview attachment	预览附件
+	Previous folder	上一个文件夹
+	Previous unread message	上一封未读邮件
+	Put folder in place	放置文件夹
+	Put in the calendar	放入日历
+	Quick Step 1	快速步骤 1
+	Quick Step 2	快速步骤 2
+	Quick Step 3	快速步骤 3
+	Quick Step 4	快速步骤 4
+	Quick Step 5	快速步骤 5
+	Quick Step 6	快速步骤 6
+	Quick Step 7	快速步骤 7
+	Quick Step 8	快速步骤 8
+	Quick Step 9	快速步骤 9
+	Quick Steps	快速步骤
+	Read / Unread	已读 / 未读
+	Read message	阅读邮件
+	Reading pane options	阅读窗格选项
+	Record guests' answers as they arrive	收到时记录来宾的答复
+	Refresh address books	刷新通讯簿
+	Refresh subscribed calendars	刷新订阅的日历
+	Remember a search	记住搜索
+	Reminders	提醒
+	Remove OpenPGP key	移除 OpenPGP 密钥
+	Remove a meeting host	移除会议服务器
+	Remove a meeting room	移除会议室
+	Remove a shared mailbox	删除共享邮箱
+	Remove a subscribed calendar	移除订阅的日历
+	Remove an address	移除地址
+	Remove attachment	移除附件
+	Remove certificate	移除证书
+	Replace rules	替换规则
+	Replies and forwards in their own window	在单独的窗口中打开答复和转发
+	Room added first	首先添加的会议室
+	Rooms	会议室
+	Rules on the server	服务器上的规则
+	Run AutoArchive now	立即运行自动存档
+	Run my rules on the server again	重新运行我在服务器上的规则
+	Run rules now	立即运行规则
+	Save a rule on the server	将规则保存到服务器
+	Save all attachments	保存所有附件
+	Save as PDF	另存为 PDF
+	Save attachment	保存附件
+	Save calendar as PDF	将日历另存为 PDF
+	Save contact as PDF	将联系人另存为 PDF
+	Save event as PDF	将事件另存为 PDF
+	Save note's file	保存便笺的文件
+	Save people as PDF	将联系人列表另存为 PDF
+	Save picture	保存图片
+	Save task as PDF	将任务另存为 PDF
+	Save tasks as PDF	将任务列表另存为 PDF
+	Save template	保存模板
+	Scroll the message down	向下滚动邮件
+	Scroll the message up	向上滚动邮件
+	Search the calendar	搜索日历
+	Search the directory	搜索目录
+	Select	选择
+	Select to here	选择到此处
+	Show All Inboxes in Favorites	在收藏夹中显示所有收件箱
+	Show All Sent in Favorites	在收藏夹中显示所有已发送
+	Show Favorites	显示收藏夹
+	Show HTML formatted	以格式显示 HTML
+	Show a task list	显示任务列表
+	Show as conversations	按对话显示
+	Show more from the server	从服务器显示更多
+	Show or hide a calendar	显示或隐藏日历
+	Show or hide a calendar group	显示或隐藏日历组
+	Show pictures from a sender	显示发件人的图片
+	Show sender addresses in the message list	在邮件列表中显示发件人地址
+	Show the signature's pictures	显示签名中的图片
+	Sign and encrypt	签名和加密
+	Sign in with the browser	用浏览器登录
+	Sign or encrypt new messages	为新邮件签名或加密
+	Start MailCraft with its window put away	启动 MailCraft 时隐藏窗口
+	Stop importing	停止导入
+	Stop trusting this certificate	不再信任此证书
+	Suggest recipients	建议收件人
+	Switch to a message being written	切换到正在撰写的邮件
+	Tag mail from outside the organisation	标记来自组织外部的邮件
+	The unread count on the notification area's icon	通知区域图标上的未读数
+	Turn a rule on the server on or off	打开或关闭服务器上的规则
+	Turn automatic replies on or off	打开或关闭自动答复
+	Unsnooze	取消暂停提醒
+	Update the calendar	更新日历
+	Use the mail service's servers	使用邮件服务的服务器
+	Use this certificate	使用此证书
+	Wait before sending, to undo Send	发送前等待，以便撤消发送
+	What Ctrl+Enter does in a message	Ctrl+Enter 在邮件中的作用
+	Work time	工作时间
+	Write to a mailto: link	写信给 mailto: 链接
+	Your details for your organisation's signature	用于组织签名的你的信息

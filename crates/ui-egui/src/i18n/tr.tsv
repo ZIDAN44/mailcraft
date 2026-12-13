@@ -2505,3 +2505,206 @@ count	occurrences	kez
 	{n} items	{n} öğe
 	{n} unread	{n} okunmamış
 	{n} selected	{n} seçili
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	Listede iletinin kendi düğmesi
+	Add a meeting host	Toplantı sağlayıcısı ekle
+	Add account	Hesap ekle
+	Add message files to a folder	Bir klasöre ileti dosyaları ekle
+	Add or change an address	Adres ekle veya değiştir
+	Add sender to contacts	Göndericiyi kişilere ekle
+	Address book to open with	Açılışta kullanılacak adres defteri
+	All inboxes	Tüm Gelen Kutuları
+	Allow searching the directory	Dizinde aramaya izin ver
+	Answer an invitation	Bir daveti yanıtla
+	Answer the invitation	Daveti yanıtla
+	Arrange notes	Notları sırala
+	Arrange tasks	Görevleri sırala
+	Ask for read receipts	Okundu bilgisi iste
+	AutoArchive settings	Otomatik Arşivleme ayarları
+	Can it be encrypted?	Şifrelenebilir mi?
+	Categories not in the list	Listede olmayan kategoriler
+	Change view	Görünümü değiştir
+	Check account settings	Hesap ayarlarını denetle
+	Check for new mail every	Yeni postaları şu aralıkla denetle
+	Choose default signature	Varsayılan imzayı seç
+	Close shared calendar	Paylaşılan takvimi kapat
+	Close the message source	İleti kaynağını kapat
+	Close the message window	İleti penceresini kapat
+	Collapse or expand in the folder pane	Klasör bölmesinde daralt veya genişlet
+	Collapse or expand the folder open	Açık klasörü daralt veya genişlet
+	Commands agents run without asking	Aracıların sormadan çalıştırdığı komutlar
+	Connect through Microsoft Graph	Microsoft Graph üzerinden bağlan
+	Copy to	Şuraya kopyala
+	Customize Search Folder	Arama Klasörünü özelleştir
+	Data file health	Veri dosyasının durumu
+	Dates and times	Tarihler ve saatler
+	Day, week or month	Gün, hafta veya ay
+	Delete Quick Step	Hızlı Adımı sil
+	Delete a rule on the server	Sunucudaki bir kuralı sil
+	Delete category	Kategoriyi sil
+	Delete contact	Kişiyi sil
+	Delete event	Etkinliği sil
+	Delete folder	Klasörü sil
+	Delete note	Notu sil
+	Delete rule	Kuralı sil
+	Delete signature	İmzayı sil
+	Delete task	Görevi sil
+	Delete template	Şablonu sil
+	Desktop notifications	Masaüstü bildirimleri
+	Do a Quick Step	Bir Hızlı Adımı çalıştır
+	Don't show pictures from this sender	Bu göndericiden gelen resimleri gösterme
+	Edit a junk list	Bir gereksiz posta listesini düzenle
+	Edit draft	Taslağı düzenle
+	Edit event	Etkinliği düzenle
+	Edit message	İletiyi düzenle
+	Edit note	Notu düzenle
+	Edit queued message	Giden Kutusundaki iletiyi düzenle
+	Edit task	Görevi düzenle
+	Empty folder	Klasörü boşalt
+	Events	Etkinlikler
+	Everything with this person	Bu kişiyle ilgili her şey
+	Export categories	Kategorileri dışa aktar
+	Find addresses on the server	Sunucuda adresleri bul
+	Find server settings	Sunucu ayarlarını bul
+	Focused / Other	Odaklanmış / Diğer
+	Folder's AutoArchive settings	Klasörün Otomatik Arşivleme ayarları
+	Forget someone's key	Birinin anahtarını unut
+	Go to a date	Bir tarihe git
+	Hide completed tasks	Tamamlanan görevleri gizle
+	Ignore conversation	Konuşmayı yoksay
+	Import again	Yeniden içe aktar
+	Import key	Anahtarı içe aktar
+	Import someone's key	Birinin anahtarını içe aktar
+	Import status	İçe aktarma durumu
+	Insert picture	Resim ekle
+	Insert template	Şablon ekle
+	Invitations into the calendar as tentative	Davetleri takvime belki olarak ekle
+	Junk Email options	Gereksiz E-posta seçenekleri
+	Keep events on this computer	Etkinlikleri bu bilgisayarda tut
+	Keep the messages being written	Yazılmakta olan iletileri tut
+	List messages	İletileri listele
+	Look at a data file	Bir veri dosyasına bak
+	Mail, Calendar, People, Tasks or Notes	Posta, Takvim, Kişiler, Görevler veya Notlar
+	MailCraft is idle	MailCraft boşta
+	Mark as read when opened	Açıldığında okundu olarak işaretle
+	Messages being written	Yazılmakta olan iletiler
+	Messages on a light background	Açık arka planda iletiler
+	Months in the side pane	Yan bölmede aylar
+	Move a rule on the server	Sunucudaki bir kuralı taşı
+	Move account	Hesabı taşı
+	Move event	Etkinliği taşı
+	Move events to the server's calendar	Etkinlikleri sunucunun takvimine taşı
+	Move folder	Klasörü taşı
+	Move mailbox	Posta kutusunu taşı
+	Move to Focused	Odaklanmış'a taşı
+	Move to Other	Diğer'e taşı
+	New messages in their own window	Yeni iletiler ayrı bir pencerede
+	Next folder	Sonraki klasör
+	Next free time for everyone	Herkes için sonraki boş zaman
+	Next unread message	Sonraki okunmamış ileti
+	Online only	Yalnızca çevrimiçi
+	Open Search Folder	Arama Klasörünü aç
+	Open attached message	Ekli iletiyi aç
+	Open message	İletiyi aç
+	Open progress on Send / Receive	Gönderme/alma ilerlemesini aç
+	Open shared calendar	Paylaşılan takvimi aç
+	OpenPGP keys	OpenPGP anahtarları
+	OpenPGP options	OpenPGP seçenekleri
+	People's OpenPGP keys	Başkalarının OpenPGP anahtarları
+	Pick a name	Bir ad seç
+	Picture size	Resim boyutu
+	Pin / Unpin	Sabitle / Sabitlemeyi kaldır
+	Plain text / Formatted	Düz metin / Biçimli
+	Plain top bar	Sade üst çubuk
+	Play a sound with new mail notifications	Yeni posta bildirimlerinde ses çal
+	Preview attachment	Eki önizle
+	Previous folder	Önceki klasör
+	Previous unread message	Önceki okunmamış ileti
+	Put folder in place	Klasörü yerine koy
+	Put in the calendar	Takvime ekle
+	Quick Step 1	Hızlı Adım 1
+	Quick Step 2	Hızlı Adım 2
+	Quick Step 3	Hızlı Adım 3
+	Quick Step 4	Hızlı Adım 4
+	Quick Step 5	Hızlı Adım 5
+	Quick Step 6	Hızlı Adım 6
+	Quick Step 7	Hızlı Adım 7
+	Quick Step 8	Hızlı Adım 8
+	Quick Step 9	Hızlı Adım 9
+	Quick Steps	Hızlı adımlar
+	Read / Unread	Okundu / Okunmadı
+	Read message	İletiyi oku
+	Reading pane options	Okuma bölmesi seçenekleri
+	Record guests' answers as they arrive	Konukların yanıtlarını geldiklerinde kaydet
+	Refresh address books	Adres defterlerini yenile
+	Refresh subscribed calendars	Abone olunan takvimleri yenile
+	Remember a search	Bir aramayı hatırla
+	Reminders	Anımsatıcılar
+	Remove OpenPGP key	OpenPGP anahtarını kaldır
+	Remove a meeting host	Bir toplantı sağlayıcısını kaldır
+	Remove a meeting room	Bir toplantı odasını kaldır
+	Remove a shared mailbox	Paylaşılan bir posta kutusunu kaldır
+	Remove a subscribed calendar	Abone olunan bir takvimi kaldır
+	Remove an address	Bir adresi kaldır
+	Remove attachment	Eki kaldır
+	Remove certificate	Sertifikayı kaldır
+	Replace rules	Kuralları yenileriyle değiştir
+	Replies and forwards in their own window	Yanıtlar ve iletmeler ayrı bir pencerede
+	Room added first	İlk eklenen oda
+	Rooms	Odalar
+	Rules on the server	Sunucudaki kurallar
+	Run AutoArchive now	Otomatik Arşivlemeyi şimdi çalıştır
+	Run my rules on the server again	Sunucudaki kurallarımı yeniden çalıştır
+	Run rules now	Kuralları şimdi çalıştır
+	Save a rule on the server	Sunucuya bir kural kaydet
+	Save all attachments	Tüm ekleri kaydet
+	Save as PDF	PDF olarak kaydet
+	Save attachment	Eki kaydet
+	Save calendar as PDF	Takvimi PDF olarak kaydet
+	Save contact as PDF	Kişiyi PDF olarak kaydet
+	Save event as PDF	Etkinliği PDF olarak kaydet
+	Save note's file	Notun dosyasını kaydet
+	Save people as PDF	Kişileri PDF olarak kaydet
+	Save picture	Resmi kaydet
+	Save task as PDF	Görevi PDF olarak kaydet
+	Save tasks as PDF	Görevleri PDF olarak kaydet
+	Save template	Şablonu kaydet
+	Scroll the message down	İletiyi aşağı kaydır
+	Scroll the message up	İletiyi yukarı kaydır
+	Search the calendar	Takvimde ara
+	Search the directory	Dizinde ara
+	Select	Seç
+	Select to here	Buraya kadar seç
+	Show All Inboxes in Favorites	Tüm Gelen Kutuları'nı Sık Kullanılanlarda göster
+	Show All Sent in Favorites	Tüm Gönderilenler'i Sık Kullanılanlarda göster
+	Show Favorites	Sık Kullanılanları göster
+	Show HTML formatted	HTML'yi biçimli göster
+	Show a task list	Bir görev listesi göster
+	Show as conversations	Konuşma olarak göster
+	Show more from the server	Sunucudan daha fazlasını göster
+	Show or hide a calendar	Bir takvimi göster veya gizle
+	Show or hide a calendar group	Bir takvim grubunu göster veya gizle
+	Show pictures from a sender	Bir göndericinin resimlerini göster
+	Show sender addresses in the message list	İleti listesinde gönderici adreslerini göster
+	Show the signature's pictures	İmzanın resimlerini göster
+	Sign and encrypt	İmzala ve şifrele
+	Sign in with the browser	Tarayıcıyla oturum aç
+	Sign or encrypt new messages	Yeni iletileri imzala veya şifrele
+	Start MailCraft with its window put away	MailCraft'ı penceresi gizli başlat
+	Stop importing	İçe aktarmayı durdur
+	Stop trusting this certificate	Bu sertifikaya güvenmeyi bırak
+	Suggest recipients	Alıcı öner
+	Switch to a message being written	Yazılmakta olan bir iletiye geç
+	Tag mail from outside the organisation	Kuruluş dışından gelen postaları etiketle
+	The unread count on the notification area's icon	Bildirim alanı simgesinde okunmamış sayısı
+	Turn a rule on the server on or off	Sunucudaki bir kuralı aç veya kapat
+	Turn automatic replies on or off	Otomatik yanıtları aç veya kapat
+	Unsnooze	Ertelemeyi kaldır
+	Update the calendar	Takvimi güncelle
+	Use the mail service's servers	Posta hizmetinin sunucularını kullan
+	Use this certificate	Bu sertifikayı kullan
+	Wait before sending, to undo Send	Göndermeyi geri alabilmek için göndermeden önce bekle
+	What Ctrl+Enter does in a message	İletide Ctrl+Enter'ın yaptığı
+	Work time	Çalışma saatleri
+	Write to a mailto: link	Bir mailto: bağlantısına yaz
+	Your details for your organisation's signature	Kuruluşunuzun imzası için bilgileriniz

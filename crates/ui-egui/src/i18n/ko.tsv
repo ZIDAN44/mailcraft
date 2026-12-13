@@ -2504,3 +2504,206 @@ count	occurrences	회
 	{n} items	항목 {n}개
 	{n} unread	읽지 않음 {n}개
 	{n} selected	{n}개 선택됨
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	목록의 메시지 버튼
+	Add a meeting host	모임 서버 추가
+	Add account	계정 추가
+	Add message files to a folder	폴더에 메시지 파일 추가
+	Add or change an address	주소 추가 또는 변경
+	Add sender to contacts	보낸 사람을 연락처에 추가
+	Address book to open with	열 때 사용할 주소록
+	All inboxes	모든 받은 편지함
+	Allow searching the directory	디렉터리 검색 허용
+	Answer an invitation	초대에 응답
+	Answer the invitation	이 초대에 응답
+	Arrange notes	메모 정렬
+	Arrange tasks	작업 정렬
+	Ask for read receipts	읽음 확인 요청
+	AutoArchive settings	자동 보관 설정
+	Can it be encrypted?	암호화 가능 여부
+	Categories not in the list	목록에 없는 범주
+	Change view	보기 변경
+	Check account settings	계정 설정 확인
+	Check for new mail every	새 메일 확인 간격
+	Choose default signature	기본 서명 선택
+	Close shared calendar	공유 일정 닫기
+	Close the message source	메시지 원본 닫기
+	Close the message window	메시지 창 닫기
+	Collapse or expand in the folder pane	폴더 창에서 접기 또는 펼치기
+	Collapse or expand the folder open	열린 폴더 접기 또는 펼치기
+	Commands agents run without asking	에이전트가 묻지 않고 실행하는 명령
+	Connect through Microsoft Graph	Microsoft Graph로 연결
+	Copy to	폴더로 복사
+	Customize Search Folder	검색 폴더 사용자 지정
+	Data file health	데이터 파일 상태
+	Dates and times	날짜 및 시간
+	Day, week or month	일, 주 또는 월
+	Delete Quick Step	빠른 단계 삭제
+	Delete a rule on the server	서버의 규칙 삭제
+	Delete category	범주 삭제
+	Delete contact	연락처 삭제
+	Delete event	일정 삭제
+	Delete folder	폴더 삭제
+	Delete note	메모 삭제
+	Delete rule	규칙 삭제
+	Delete signature	서명 삭제
+	Delete task	작업 삭제
+	Delete template	템플릿 삭제
+	Desktop notifications	데스크톱 알림
+	Do a Quick Step	빠른 단계 실행
+	Don't show pictures from this sender	이 보낸 사람의 그림 표시 안 함
+	Edit a junk list	정크 메일 목록 편집
+	Edit draft	임시 보관 메시지 편집
+	Edit event	일정 편집
+	Edit message	메시지 편집
+	Edit note	메모 편집
+	Edit queued message	대기 중인 메시지 편집
+	Edit task	작업 편집
+	Empty folder	폴더 비우기
+	Events	일정
+	Everything with this person	이 사람과의 모든 것
+	Export categories	범주 내보내기
+	Find addresses on the server	서버에서 주소 찾기
+	Find server settings	서버 설정 찾기
+	Focused / Other	집중 / 기타
+	Folder's AutoArchive settings	폴더의 자동 보관 설정
+	Forget someone's key	다른 사람의 키 삭제
+	Go to a date	날짜로 이동
+	Hide completed tasks	완료된 작업 숨기기
+	Ignore conversation	대화 무시
+	Import again	다시 가져오기
+	Import key	키 가져오기
+	Import someone's key	다른 사람의 키 가져오기
+	Import status	가져오기 상태
+	Insert picture	그림 삽입
+	Insert template	템플릿 삽입
+	Invitations into the calendar as tentative	초대를 미정으로 일정에 추가
+	Junk Email options	정크 메일 옵션
+	Keep events on this computer	일정을 이 컴퓨터에 보관
+	Keep the messages being written	작성 중인 메시지 보관
+	List messages	메시지 목록 표시
+	Look at a data file	데이터 파일 살펴보기
+	Mail, Calendar, People, Tasks or Notes	메일, 일정, 사람, 작업 또는 메모
+	MailCraft is idle	MailCraft 유휴 상태
+	Mark as read when opened	메시지를 열면 읽음으로 표시
+	Messages being written	작성 중인 메시지
+	Messages on a light background	메시지를 밝은 배경에 표시
+	Months in the side pane	옆 창에 표시할 달 수
+	Move a rule on the server	서버의 규칙 이동
+	Move account	계정 이동
+	Move event	일정 이동
+	Move events to the server's calendar	일정을 서버의 일정으로 이동
+	Move folder	폴더 이동
+	Move mailbox	사서함 이동
+	Move to Focused	집중으로 이동
+	Move to Other	기타로 이동
+	New messages in their own window	새 메시지를 새 창에서 열기
+	Next folder	다음 폴더
+	Next free time for everyone	모두가 한가한 다음 시간
+	Next unread message	다음 읽지 않은 메시지
+	Online only	온라인 전용
+	Open Search Folder	검색 폴더 열기
+	Open attached message	첨부된 메시지 열기
+	Open message	메시지 열기
+	Open progress on Send / Receive	보내기/받기를 시작할 때 진행 상황 열기
+	Open shared calendar	공유 일정 열기
+	OpenPGP keys	OpenPGP 키
+	OpenPGP options	OpenPGP 옵션
+	People's OpenPGP keys	다른 사람의 OpenPGP 키
+	Pick a name	이름 선택
+	Picture size	그림 크기
+	Pin / Unpin	고정 / 고정 해제
+	Plain text / Formatted	일반 텍스트 / 서식 있음
+	Plain top bar	단순한 상단 표시줄
+	Play a sound with new mail notifications	새 메일 알림 시 소리 재생
+	Preview attachment	첨부 파일 미리 보기
+	Previous folder	이전 폴더
+	Previous unread message	이전 읽지 않은 메시지
+	Put folder in place	폴더 위치 지정
+	Put in the calendar	일정에 넣기
+	Quick Step 1	빠른 단계 1
+	Quick Step 2	빠른 단계 2
+	Quick Step 3	빠른 단계 3
+	Quick Step 4	빠른 단계 4
+	Quick Step 5	빠른 단계 5
+	Quick Step 6	빠른 단계 6
+	Quick Step 7	빠른 단계 7
+	Quick Step 8	빠른 단계 8
+	Quick Step 9	빠른 단계 9
+	Quick Steps	빠른 단계
+	Read / Unread	읽음 / 읽지 않음
+	Read message	메시지 읽기
+	Reading pane options	읽기 창 옵션
+	Record guests' answers as they arrive	참석자 응답을 도착하면 기록
+	Refresh address books	주소록 새로 고침
+	Refresh subscribed calendars	구독한 캘린더 새로 고침
+	Remember a search	검색 기억
+	Reminders	미리 알림
+	Remove OpenPGP key	OpenPGP 키 제거
+	Remove a meeting host	모임 서버 제거
+	Remove a meeting room	회의실 제거
+	Remove a shared mailbox	공유 사서함 제거
+	Remove a subscribed calendar	구독한 캘린더 제거
+	Remove an address	주소 제거
+	Remove attachment	첨부 파일 제거
+	Remove certificate	인증서 제거
+	Replace rules	규칙 바꾸기
+	Replies and forwards in their own window	회신과 전달을 새 창에서 열기
+	Room added first	처음 추가할 회의실
+	Rooms	회의실
+	Rules on the server	서버의 규칙
+	Run AutoArchive now	지금 자동 보관 실행
+	Run my rules on the server again	서버에서 내 규칙 다시 실행
+	Run rules now	지금 규칙 실행
+	Save a rule on the server	서버에 규칙 저장
+	Save all attachments	모든 첨부 파일 저장
+	Save as PDF	PDF로 저장
+	Save attachment	첨부 파일 저장
+	Save calendar as PDF	일정을 PDF로 저장
+	Save contact as PDF	연락처를 PDF로 저장
+	Save event as PDF	일정 항목을 PDF로 저장
+	Save note's file	메모 파일 저장
+	Save people as PDF	사람 목록을 PDF로 저장
+	Save picture	그림 저장
+	Save task as PDF	작업을 PDF로 저장
+	Save tasks as PDF	작업 목록을 PDF로 저장
+	Save template	템플릿 저장
+	Scroll the message down	메시지 아래로 스크롤
+	Scroll the message up	메시지 위로 스크롤
+	Search the calendar	일정 검색
+	Search the directory	디렉터리 검색
+	Select	선택
+	Select to here	여기까지 선택
+	Show All Inboxes in Favorites	즐겨찾기에 모든 받은 편지함 표시
+	Show All Sent in Favorites	즐겨찾기에 모든 보낸 편지함 표시
+	Show Favorites	즐겨찾기 표시
+	Show HTML formatted	HTML을 서식 있게 표시
+	Show a task list	작업 목록 표시
+	Show as conversations	대화로 표시
+	Show more from the server	서버에서 더 표시
+	Show or hide a calendar	일정 표시 또는 숨기기
+	Show or hide a calendar group	일정 그룹 표시 또는 숨기기
+	Show pictures from a sender	보낸 사람의 그림 표시
+	Show sender addresses in the message list	메시지 목록에 보낸 사람 주소 표시
+	Show the signature's pictures	서명의 그림 표시
+	Sign and encrypt	서명 및 암호화
+	Sign in with the browser	브라우저로 로그인
+	Sign or encrypt new messages	새 메시지 서명 또는 암호화
+	Start MailCraft with its window put away	창을 숨긴 채 MailCraft 시작
+	Stop importing	가져오기 중지
+	Stop trusting this certificate	이 인증서 신뢰 중지
+	Suggest recipients	받는 사람 제안
+	Switch to a message being written	작성 중인 메시지로 전환
+	Tag mail from outside the organisation	조직 외부에서 온 메일에 태그 표시
+	The unread count on the notification area's icon	알림 영역 아이콘의 읽지 않은 메일 수
+	Turn a rule on the server on or off	서버의 규칙 켜기 또는 끄기
+	Turn automatic replies on or off	자동 회신 켜기 또는 끄기
+	Unsnooze	다시 알림 해제
+	Update the calendar	일정 업데이트
+	Use the mail service's servers	메일 서비스의 서버 사용
+	Use this certificate	이 인증서 사용
+	Wait before sending, to undo Send	보내기 취소를 위해 보내기 전 대기
+	What Ctrl+Enter does in a message	메시지에서 Ctrl+Enter 동작
+	Work time	근무 시간
+	Write to a mailto: link	mailto: 링크로 메일 쓰기
+	Your details for your organisation's signature	조직 서명에 들어갈 내 정보

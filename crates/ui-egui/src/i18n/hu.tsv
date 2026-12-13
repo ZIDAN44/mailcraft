@@ -2505,3 +2505,206 @@ count	occurrences	előfordulás
 	{n} items	{n} elem
 	{n} unread	{n} olvasatlan
 	{n} selected	{n} kijelölve
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	Üzenet saját gombja a listában
+	Add a meeting host	Értekezlet-kiszolgáló hozzáadása
+	Add account	Fiók hozzáadása
+	Add message files to a folder	Üzenetfájlok hozzáadása mappához
+	Add or change an address	Cím hozzáadása vagy módosítása
+	Add sender to contacts	Feladó hozzáadása a névjegyekhez
+	Address book to open with	Elsőként megnyíló címjegyzék
+	All inboxes	Összes beérkezett üzenet
+	Allow searching the directory	Címtárkeresés engedélyezése
+	Answer an invitation	Válasz meghívóra
+	Answer the invitation	Válasz a meghívóra
+	Arrange notes	Jegyzetek rendezése
+	Arrange tasks	Feladatok rendezése
+	Ask for read receipts	Olvasási visszaigazolás kérése
+	AutoArchive settings	Automatikus archiválás beállításai
+	Can it be encrypted?	Titkosítható?
+	Categories not in the list	Listában nem szereplő kategóriák
+	Change view	Nézet módosítása
+	Check account settings	Fiókbeállítások ellenőrzése
+	Check for new mail every	Új levelek keresésének gyakorisága
+	Choose default signature	Alapértelmezett aláírás kiválasztása
+	Close shared calendar	Megosztott naptár bezárása
+	Close the message source	Üzenet forrásának bezárása
+	Close the message window	Üzenetablak bezárása
+	Collapse or expand in the folder pane	Összecsukás vagy kibontás a mappapanelen
+	Collapse or expand the folder open	Megnyitott mappa összecsukása vagy kibontása
+	Commands agents run without asking	Parancsok, amelyeket az ügynökök kérdés nélkül futtatnak
+	Connect through Microsoft Graph	Csatlakozás Microsoft Graphon keresztül
+	Copy to	Másolás ide
+	Customize Search Folder	Keresési mappa testreszabása
+	Data file health	Adatfájl állapota
+	Dates and times	Dátumok és időpontok
+	Day, week or month	Nap, hét vagy hónap
+	Delete Quick Step	Gyorsművelet törlése
+	Delete a rule on the server	Szabály törlése a kiszolgálón
+	Delete category	Kategória törlése
+	Delete contact	Névjegy törlése
+	Delete event	Esemény törlése
+	Delete folder	Mappa törlése
+	Delete note	Jegyzet törlése
+	Delete rule	Szabály törlése
+	Delete signature	Aláírás törlése
+	Delete task	Feladat törlése
+	Delete template	Sablon törlése
+	Desktop notifications	Asztali értesítések
+	Do a Quick Step	Gyorsművelet végrehajtása
+	Don't show pictures from this sender	Ne jelenjenek meg a feladó képei
+	Edit a junk list	Levélszemétlista szerkesztése
+	Edit draft	Piszkozat szerkesztése
+	Edit event	Esemény szerkesztése
+	Edit message	Üzenet szerkesztése
+	Edit note	Jegyzet szerkesztése
+	Edit queued message	Kimenő üzenet szerkesztése
+	Edit task	Feladat szerkesztése
+	Empty folder	Mappa ürítése
+	Events	Események
+	Everything with this person	Minden ezzel a személlyel
+	Export categories	Kategóriák exportálása
+	Find addresses on the server	Címek keresése a kiszolgálón
+	Find server settings	Kiszolgálóbeállítások keresése
+	Focused / Other	Fontos / Egyéb
+	Folder's AutoArchive settings	Mappa automatikus archiválási beállításai
+	Forget someone's key	Más személy kulcsának eltávolítása
+	Go to a date	Ugrás dátumra
+	Hide completed tasks	Elvégzett feladatok elrejtése
+	Ignore conversation	Beszélgetés mellőzése
+	Import again	Újbóli importálás
+	Import key	Kulcs importálása
+	Import someone's key	Más személy kulcsának importálása
+	Import status	Importálás állapota
+	Insert picture	Kép beszúrása
+	Insert template	Sablon beszúrása
+	Invitations into the calendar as tentative	Meghívók felvétele a naptárba feltételesként
+	Junk Email options	Levélszemét beállításai
+	Keep events on this computer	Események tárolása ezen a számítógépen
+	Keep the messages being written	Szerkesztés alatt álló üzenetek megtartása
+	List messages	Üzenetek listázása
+	Look at a data file	Adatfájl megtekintése
+	Mail, Calendar, People, Tasks or Notes	Levelezés, Naptár, Személyek, Feladatok vagy Jegyzetek
+	MailCraft is idle	A MailCraft tétlen
+	Mark as read when opened	Megjelölés olvasottként megnyitáskor
+	Messages being written	Szerkesztés alatt álló üzenetek
+	Messages on a light background	Üzenetek világos háttéren
+	Months in the side pane	Hónapok az oldalpanelen
+	Move a rule on the server	Szabály áthelyezése a kiszolgálón
+	Move account	Fiók áthelyezése
+	Move event	Esemény áthelyezése
+	Move events to the server's calendar	Események áthelyezése a kiszolgáló naptárába
+	Move folder	Mappa áthelyezése
+	Move mailbox	Postafiók áthelyezése
+	Move to Focused	Áthelyezés a Fontos lapra
+	Move to Other	Áthelyezés az Egyéb lapra
+	New messages in their own window	Új üzenetek külön ablakban
+	Next folder	Következő mappa
+	Next free time for everyone	Következő szabad időpont mindenkinek
+	Next unread message	Következő olvasatlan üzenet
+	Online only	Csak online
+	Open Search Folder	Keresési mappa megnyitása
+	Open attached message	Csatolt üzenet megnyitása
+	Open message	Üzenet megnyitása
+	Open progress on Send / Receive	Küldés / fogadás állapotának megnyitása
+	Open shared calendar	Megosztott naptár megnyitása
+	OpenPGP keys	OpenPGP-kulcsok
+	OpenPGP options	OpenPGP-beállítások
+	People's OpenPGP keys	Más személyek OpenPGP-kulcsai
+	Pick a name	Név kiválasztása
+	Picture size	Képméret
+	Pin / Unpin	Rögzítés / Rögzítés feloldása
+	Plain text / Formatted	Egyszerű szöveg / Formázott
+	Plain top bar	Egyszerű felső sáv
+	Play a sound with new mail notifications	Hang lejátszása új levél értesítésekor
+	Preview attachment	Melléklet előnézete
+	Previous folder	Előző mappa
+	Previous unread message	Előző olvasatlan üzenet
+	Put folder in place	Mappa elhelyezése
+	Put in the calendar	Felvétel a naptárba
+	Quick Step 1	Gyorsművelet 1
+	Quick Step 2	Gyorsművelet 2
+	Quick Step 3	Gyorsművelet 3
+	Quick Step 4	Gyorsművelet 4
+	Quick Step 5	Gyorsművelet 5
+	Quick Step 6	Gyorsművelet 6
+	Quick Step 7	Gyorsművelet 7
+	Quick Step 8	Gyorsművelet 8
+	Quick Step 9	Gyorsművelet 9
+	Quick Steps	Gyorsműveletek
+	Read / Unread	Olvasott / Olvasatlan
+	Read message	Üzenet olvasása
+	Reading pane options	Olvasópanel beállításai
+	Record guests' answers as they arrive	Meghívottak válaszainak rögzítése érkezéskor
+	Refresh address books	Címjegyzékek frissítése
+	Refresh subscribed calendars	Feliratkozott naptárak frissítése
+	Remember a search	Keresés megjegyzése
+	Reminders	Emlékeztetők
+	Remove OpenPGP key	OpenPGP-kulcs eltávolítása
+	Remove a meeting host	Értekezlet-kiszolgáló eltávolítása
+	Remove a meeting room	Értekezleti szoba eltávolítása
+	Remove a shared mailbox	Megosztott postafiók eltávolítása
+	Remove a subscribed calendar	Feliratkozott naptár eltávolítása
+	Remove an address	Cím eltávolítása
+	Remove attachment	Melléklet eltávolítása
+	Remove certificate	Tanúsítvány eltávolítása
+	Replace rules	Szabályok cseréje
+	Replies and forwards in their own window	Válaszok és továbbítások külön ablakban
+	Room added first	Elsőként hozzáadott szoba
+	Rooms	Termek
+	Rules on the server	Szabályok a kiszolgálón
+	Run AutoArchive now	Automatikus archiválás futtatása most
+	Run my rules on the server again	Szabályaim újbóli futtatása a kiszolgálón
+	Run rules now	Szabályok futtatása most
+	Save a rule on the server	Szabály mentése a kiszolgálón
+	Save all attachments	Összes melléklet mentése
+	Save as PDF	Mentés PDF-ként
+	Save attachment	Melléklet mentése
+	Save calendar as PDF	Naptár mentése PDF-ként
+	Save contact as PDF	Névjegy mentése PDF-ként
+	Save event as PDF	Esemény mentése PDF-ként
+	Save note's file	Jegyzet fájljának mentése
+	Save people as PDF	Személyek mentése PDF-ként
+	Save picture	Kép mentése
+	Save task as PDF	Feladat mentése PDF-ként
+	Save tasks as PDF	Feladatok mentése PDF-ként
+	Save template	Sablon mentése
+	Scroll the message down	Üzenet görgetése lefelé
+	Scroll the message up	Üzenet görgetése felfelé
+	Search the calendar	Keresés a naptárban
+	Search the directory	Keresés a címtárban
+	Select	Kijelölés
+	Select to here	Kijelölés idáig
+	Show All Inboxes in Favorites	Összes beérkezett üzenet megjelenítése a Kedvencekben
+	Show All Sent in Favorites	Összes elküldött üzenet megjelenítése a Kedvencekben
+	Show Favorites	Kedvencek megjelenítése
+	Show HTML formatted	HTML megjelenítése formázva
+	Show a task list	Feladatlista megjelenítése
+	Show as conversations	Megjelenítés beszélgetésekként
+	Show more from the server	Továbbiak megjelenítése a kiszolgálóról
+	Show or hide a calendar	Naptár megjelenítése vagy elrejtése
+	Show or hide a calendar group	Naptárcsoport megjelenítése vagy elrejtése
+	Show pictures from a sender	Feladó képeinek megjelenítése
+	Show sender addresses in the message list	Feladói címek megjelenítése az üzenetlistában
+	Show the signature's pictures	Aláírás képeinek megjelenítése
+	Sign and encrypt	Aláírás és titkosítás
+	Sign in with the browser	Bejelentkezés a böngészőben
+	Sign or encrypt new messages	Új üzenetek aláírása vagy titkosítása
+	Start MailCraft with its window put away	A MailCraft indítása elrejtett ablakkal
+	Stop importing	Importálás leállítása
+	Stop trusting this certificate	Tanúsítvány megbízhatóságának visszavonása
+	Suggest recipients	Címzettek javaslása
+	Switch to a message being written	Váltás szerkesztés alatt álló üzenetre
+	Tag mail from outside the organisation	Szervezeten kívülről érkező levelek címkézése
+	The unread count on the notification area's icon	Olvasatlanok száma az értesítési terület ikonján
+	Turn a rule on the server on or off	Szabály be- vagy kikapcsolása a kiszolgálón
+	Turn automatic replies on or off	Automatikus válaszok be- vagy kikapcsolása
+	Unsnooze	Halasztás megszüntetése
+	Update the calendar	Naptár frissítése
+	Use the mail service's servers	Levelezőszolgáltató kiszolgálóinak használata
+	Use this certificate	Tanúsítvány használata
+	Wait before sending, to undo Send	Várakozás küldés előtt a küldés visszavonásához
+	What Ctrl+Enter does in a message	A Ctrl+Enter működése üzenetírás közben
+	Work time	Munkaidő
+	Write to a mailto: link	Levél írása mailto: hivatkozásból
+	Your details for your organisation's signature	Saját adatok a szervezet aláírásához
