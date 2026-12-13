@@ -12,7 +12,7 @@ on GitHub.
 
 *What testers meet with 0.45.*
 
-Thanks to Peter Páleník for reviewing the Slovak translation (#410).
+Thanks to Peter Páleník for reviewing the Slovak translation (#410), and to HPG84 for reviewing the German one again (#474).
 
 ### Added
 
@@ -55,6 +55,7 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410).
 - **Keep messages light in the dark theme** (**File › Options › General**) keeps the message you write on a light page too, in dark text, as it will be read, in the main window and in a message's own window (#404).
 - On Windows, MailCraft's installer no longer closes a program to update a file it has open: opened by hand while MailCraft is running, it lists what's open and goes on with **Continue**, and the new version starts once the old one is closed.
 - The Slovak translation reviewed by a native speaker (#410): the strings added since 0.41 use the same words as the rest (*konto*, *údajový súbor*, *hostia*), read right for any number, and no longer assume a gender.
+- The German translation reviewed again by a native speaker (#474): *E-Mail* and *Kennwort* throughout, and the names of MailCraft's commands, which an AI agent's question, **File › Options › AI agents** and **Keyboard shortcuts** show, are in German: they were in English.
 - In the folder pane, the row or heading you right-click stays highlighted while its menu is open, so it's plain what the menu is for.
 - In the dark theme, a message's pale boxes and highlights (a form's bands, a green or yellow notice) are a dark shade of their own colour, and its light grey parts a dark grey, where pale ones glared and white text on them couldn't be read. Strong colours stay as sent, and black text is as clear as the rest (#419).
 - **Open** on a message attached to a message (an `.eml`, or Outlook's `.msg`) shows it in a MailCraft message window, as a message file opened is, where it went to the system's mail app (Apple Mail on a Mac) (#434).

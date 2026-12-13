@@ -101,6 +101,18 @@ fn every_interface_string_is_translated() {
     }
 }
 
+/// Every command's name is in the German catalog: the "An AI agent asks" window, Options › AI
+/// agents and Keyboard shortcuts show it through `tl!`, and "Edit message", "Rooms" or
+/// "Desktop notifications" came up in English in a German window (#474). The other catalogs
+/// don't have commands' names yet.
+#[test]
+fn every_commands_name_is_in_german() {
+    let de = Lang::from_code("de").unwrap();
+    let registry = mailcraft_engine::cmd::registry();
+    let missing: Vec<&str> = registry.all().iter().map(|c| c.label).filter(|l| de.0.catalog().get(*l).is_none()).collect();
+    assert!(missing.is_empty(), "{} commands' names not in German: {missing:?}", missing.len());
+}
+
 #[test]
 fn tags_templates_and_dates() {
     assert_eq!(lang_from_tag("pt_BR.UTF-8").map(Lang::code), Some("pt-br"));
