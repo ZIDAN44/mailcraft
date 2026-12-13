@@ -348,7 +348,9 @@ impl Session {
         }
         let event = cal.events.iter().find(|e| e.recurrence_id.is_none()).or_else(|| cal.events.first())?.clone();
         let mine = self.my_addresses();
-        let parts = self.stored_parts(&event.uid).map(|(_, p)| p).unwrap_or_default();
+        // The copy in the account the invitation came to: another of the user's may have its
+        // own (the organizer's, issue #469).
+        let parts = self.stored_parts_in(Some(&r.key.account), &event.uid).map(|(_, p)| p).unwrap_or_default();
         let stored = parts
             .iter()
             .find(|e| e.event.recurrence_id == event.recurrence_id)
@@ -398,8 +400,11 @@ impl Session {
         let me = self.account(&account).map(|a| a.config.email.clone()).unwrap_or_default();
         let mine = self.my_addresses();
         let uid = cal.events.first().map(|e| e.uid.clone()).unwrap_or_default();
-        // The user's own copy (not a colleague's of the same meeting, in a calendar of theirs).
-        let existing: Vec<StoredEvent> = self.stored_parts(&uid).map(|(_, parts)| parts.into_iter().cloned().collect()).unwrap_or_default();
+        // The user's own copy (not a colleague's of the same meeting, in a calendar of theirs), in
+        // the account answering: another of the user's accounts may have its own (the organizer's,
+        // issue #469), whose calendar and place on its server aren't this one's.
+        let existing: Vec<StoredEvent> =
+            self.stored_parts_in(Some(&account), &uid).map(|(_, parts)| parts.into_iter().cloned().collect()).unwrap_or_default();
         // On Exchange the answer is given on the server's copy of the meeting (issue #364): one
         // made here before that copy is read would be the meeting twice. It's read again first.
         if existing.is_empty() && self.exchange_places_invites(&account) {

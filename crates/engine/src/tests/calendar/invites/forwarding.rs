@@ -121,3 +121,38 @@ fn a_meeting_another_of_ones_accounts_organizes_is_forwarded() {
     let r = s.run("invite.forward", &json!({"to": "desk@studio.example, riley@studio.example"})).unwrap();
     assert_eq!(r["forwarded"], 1, "to the team, not to oneself");
 }
+
+/// Issue #469, answering: the person's answer to the team's meeting goes in the person's own
+/// calendar. The meeting was looked for in every account, the team's organizer copy found, and
+/// the person's answer written as a copy of it: in the team's calendar, with its place on the
+/// team's server. The invitation said the meeting was in the calendar already.
+#[test]
+fn an_answer_goes_in_the_answering_accounts_calendar() {
+    let mut s = sample_session("answer-other-account");
+    let desk = s.run("account.add", &json!({"email": "desk@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let team = ("Team desk", "desk@studio.example");
+    let meeting = CalEvent {
+        organizer: Some(mailcraft_model::ical::Attendee { email: team.1.into(), name: team.0.into(), ..Default::default() }),
+        ..invitation("d2", "Team lunch", 1)
+    };
+    let place = ("team-calendar".to_string(), "https://desk.example/d2.ics".to_string());
+    let team_copy = mailcraft_model::pim::StoredEvent {
+        calendar: place.0.clone(),
+        href: place.1.clone(),
+        etag: "e1".into(),
+        event: meeting.clone(),
+        dirty: false,
+    };
+    s.pim_mut(&desk).events.push(team_copy.clone());
+    deliver(&mut s, 1, team, "REQUEST", std::slice::from_ref(&meeting), NOW);
+    assert!(!s.invite().unwrap().in_calendar, "not in the person's calendar yet");
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    let mine: Vec<&mailcraft_model::pim::StoredEvent> =
+        s.pim.get("sample").map(|p| p.events.iter().filter(|e| e.event.uid == "d2").collect()).unwrap_or_default();
+    assert_eq!(mine.len(), 1);
+    assert!(mine[0].calendar != place.0 && mine[0].href != place.1, "the person's own, not the team's: {:?}", (&mine[0].calendar, &mine[0].href));
+    assert!(mine[0].event.attendees.iter().any(|a| a.email == "riley@studio.example" && a.partstat == "ACCEPTED"));
+    let theirs: Vec<&mailcraft_model::pim::StoredEvent> =
+        s.pim.get(&desk).map(|p| p.events.iter().filter(|e| e.event.uid == "d2").collect()).unwrap_or_default();
+    assert_eq!(theirs, [&team_copy], "the team's copy as it was");
+}
