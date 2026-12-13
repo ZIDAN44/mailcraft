@@ -5,8 +5,8 @@ use super::*;
 impl Data {
     /// `/me/calendars…`, `/me/events…` and `/me/contacts…`: calendars and their events,
     /// events changed or deleted (this mailbox's own only, as Graph's `/me/events`), a series'
-    /// occurrences, reminders answered, contacts.
-    pub(super) fn on_pim(&mut self, method: &str, parts: &[&str], input: &Value, query: &str) -> Answer {
+    /// occurrences, reminders answered, contacts; To Do's lists and tasks, two a page.
+    pub(super) fn on_pim(&mut self, method: &str, parts: &[&str], input: &Value, (path, query, base): (&str, &str, &str)) -> Answer {
         if self.tasks_forbidden && matches!(parts, ["me", "todo", ..]) {
             return forbidden();
         }
@@ -114,9 +114,9 @@ impl Data {
             }
             ("GET", ["me", "todo", "lists"]) => {
                 let known = |id: &str| self.well_known_lists.iter().find(|(l, _)| l == id).map_or("none", |(_, k)| k.as_str());
-                ok(json!({
-                    "value": self.task_lists.iter().map(|(id, name)| json!({"id": id, "displayName": name, "isOwner": true, "wellknownListName": known(id)})).collect::<Vec<_>>()
-                }))
+                let lists =
+                    self.task_lists.iter().map(|(id, name)| json!({"id": id, "displayName": name, "isOwner": true, "wellknownListName": known(id)}));
+                self.page(lists.collect(), path, query, base)
             }
             ("POST", ["me", "todo", "lists"]) => {
                 let id = self.id("TL");
@@ -124,9 +124,9 @@ impl Data {
                 self.task_lists.push((id.clone(), name.clone()));
                 answer(201, &json!({"id": id, "displayName": name}))
             }
-            ("GET", ["me", "todo", "lists", list, "tasks"]) => ok(json!({
-                "value": self.tasks.iter().filter(|t| t["list"] == *list).cloned().collect::<Vec<_>>()
-            })),
+            ("GET", ["me", "todo", "lists", list, "tasks"]) => {
+                self.page(self.tasks.iter().filter(|t| t["list"] == *list).cloned().collect(), path, query, base)
+            }
             ("POST", ["me", "todo", "lists", list, "tasks"]) => {
                 if !self.task_lists.iter().any(|(id, _)| id == list) {
                     return not_found();

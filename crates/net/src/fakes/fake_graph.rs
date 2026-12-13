@@ -376,7 +376,7 @@ impl Data {
             ("POST", ["users", who, "sendMail"]) => self.as_mailbox(who, &parts, |d, _| d.send_mail(body)),
             ("GET" | "POST" | "PATCH" | "DELETE", ["users", who, ..]) => self.on_others(method, who, &parts, &input),
             ("POST", ["me", "calendar", "getSchedule"]) => self.schedule(&input),
-            (_, ["me", "calendars" | "events" | "contacts" | "todo", ..]) => self.on_pim(method, &parts, &input, query),
+            (_, ["me", "calendars" | "events" | "contacts" | "todo", ..]) => self.on_pim(method, &parts, &input, (path, query, base)),
             _ => not_found(),
         }
     }

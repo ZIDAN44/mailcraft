@@ -6,6 +6,8 @@ use super::*;
 
 const HREF: &str = "graph-task:";
 const MAX_TASKS: usize = 20_000;
+const MAX_LISTS: usize = 200;
+const MAX_PAGES: usize = 2_000;
 
 pub(super) fn is_href(href: &str) -> bool {
     href.starts_with(HREF)
@@ -49,9 +51,36 @@ fn refusal(e: &NetError) -> String {
     }
 }
 
+/// Everything a To Do listing holds, page after page; `None` when it holds more than `max`, or
+/// its pages go on past [`MAX_PAGES`] or to another server. Taken as whole, a listing cut short
+/// lost the rest here: the tasks after the cap were taken out of their list, and the lists after
+/// it had theirs moved to the default list and posted there again.
+fn every(c: &Client, path: &str, max: usize) -> Result<Option<Vec<Value>>> {
+    let base = c.url("");
+    let mut out = Vec::new();
+    let mut next = path.to_string();
+    for _ in 0..MAX_PAGES {
+        let v = c.get(&next)?;
+        out.extend(v.get("value").and_then(Value::as_array).cloned().unwrap_or_default());
+        if out.len() > max {
+            return Ok(None);
+        }
+        match v.get("@odata.nextLink").and_then(Value::as_str) {
+            None => return Ok(Some(out)),
+            Some(link) => match link.strip_prefix(base.as_str()).filter(|rest| rest.starts_with('/')) {
+                Some(rest) => next = rest.to_string(),
+                None => return Ok(None),
+            },
+        }
+    }
+    Ok(None)
+}
+
 /// A task list as Graph gives it. To Do's Flagged email list isn't one here: its tasks are the
 /// flagged messages, which the To-Do Bar lists from the mail itself (they showed twice), and no
-/// task is made in it.
+/// task is made in it. A list someone else shares with the account is theirs (no new task goes
+/// there by itself) but not read-only: To Do lets everyone it's shared with change its tasks.
+/// One the account shares itself (`isShared`) is still its own.
 fn list_of(v: &Value) -> Option<TaskList> {
     let id = s(v, "id");
     if id.is_empty() || s(v, "wellknownListName").eq_ignore_ascii_case("flaggedEmails") {
@@ -60,10 +89,10 @@ fn list_of(v: &Value) -> Option<TaskList> {
     Some(TaskList {
         id,
         name: s(v, "displayName"),
-        read_only: !v.get("isOwner").and_then(Value::as_bool).unwrap_or(true),
+        read_only: false,
         ctag: String::new(),
         tasks_only: true,
-        foreign: v.get("isShared").and_then(Value::as_bool).unwrap_or(false),
+        foreign: !v.get("isOwner").and_then(Value::as_bool).unwrap_or(true),
     })
 }
 
@@ -78,10 +107,14 @@ pub(super) fn lists(c: &Client, pim: &Pim, out: &mut DavSync) -> Option<Vec<Task
             Err(e) => out.errors.push(refusal(&e)),
         }
     }
-    match c.all("/me/todo/lists", 200) {
-        Ok(mut values) => {
+    match every(c, "/me/todo/lists", MAX_LISTS) {
+        Ok(Some(mut values)) => {
             values.sort_by_key(|v| !s(v, "wellknownListName").eq_ignore_ascii_case("defaultList"));
             Some(values.iter().filter_map(list_of).collect())
+        }
+        Ok(None) => {
+            out.errors.push(format!("{}: more than {MAX_LISTS} lists, so tasks aren't synced", what()));
+            None
         }
         Err(e) => {
             out.errors.push(refusal(&e));
@@ -303,8 +336,9 @@ pub(super) fn read(c: &Client, pim: &Pim, lists: &[TaskList], out: &mut DavSync)
         uids.insert((task.list.clone(), task.href.clone()), task.task.uid.clone());
     }
     for list in lists {
-        match c.all(&path(&list.id, None), MAX_TASKS) {
-            Ok(values) => {
+        match every(c, &path(&list.id, None), MAX_TASKS) {
+            Ok(None) => out.errors.push(format!("{}: {}: more than {MAX_TASKS} tasks, so the list isn't synced", what(), list.name)),
+            Ok(Some(values)) => {
                 for value in values {
                     let id = s(&value, "id");
                     if id.is_empty() {
@@ -326,6 +360,36 @@ pub(super) fn read(c: &Client, pim: &Pim, lists: &[TaskList], out: &mut DavSync)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fakes::fake_graph::{Data, TOKEN, serve};
+
+    /// A listing is read to its last page, and one with more than it may hold isn't taken as
+    /// whole: before, the first `max` came in as if they were all.
+    #[test]
+    fn a_listing_is_whole_or_none() {
+        let mut d = Data::default();
+        d.folder("Inbox", None, Some("inbox"));
+        d.task_lists.push(("TL".into(), "Tasks".into()));
+        for n in 0..5 {
+            d.tasks.push(json!({"id": format!("T{n}"), "list": "TL", "title": "x", "status": "notStarted", "importance": "normal"}));
+        }
+        let server = serve(d);
+        let c = Client::connect(&server.base, TOKEN).unwrap();
+        assert_eq!(every(&c, &path("TL", None), 5).unwrap().map(|v| v.len()), Some(5), "three pages of two");
+        assert!(every(&c, &path("TL", None), 4).unwrap().is_none());
+    }
+
+    /// The account's own list stays its own when it shares it, and a list shared with it can be
+    /// changed; only Flagged email isn't a list.
+    #[test]
+    fn shared_lists_are_whose_they_are_and_can_be_changed() {
+        let own = list_of(&json!({"id": "A", "displayName": "Home", "isOwner": true, "isShared": true})).unwrap();
+        assert!(!own.foreign && !own.read_only);
+        let theirs = list_of(&json!({"id": "B", "displayName": "Team", "isOwner": false, "isShared": true})).unwrap();
+        assert!(theirs.foreign && !theirs.read_only);
+        let plain = list_of(&json!({"id": "C", "displayName": "Errands"})).unwrap();
+        assert!(!plain.foreign && !plain.read_only);
+        assert!(list_of(&json!({"id": "F", "wellknownListName": "flaggedEmails"})).is_none());
+    }
 
     #[test]
     fn task_rules_keep_every_constraint() {
