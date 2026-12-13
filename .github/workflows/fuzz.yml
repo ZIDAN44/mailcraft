@@ -65,7 +65,7 @@ jobs:
         working-directory: fuzz
         shell: bash
         run: |
-          targets=($(cargo +nightly fuzz list))
+          mapfile -t targets < <(cargo +nightly fuzz list)
           share=$(( FUZZ_MINUTES * 60 / ${#targets[@]} - 2 ))
           # libFuzzer reads -max_total_time=0 as no limit: a missing or odd input is the share.
           seconds=$share
