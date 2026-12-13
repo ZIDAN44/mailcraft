@@ -27,7 +27,7 @@ impl MailApp {
     /// (that's Save as PDF): a copy of MailCraft's own, in its scratch folder.
     pub(super) fn print_with(&mut self, name: &str, id: &str, mut params: Value, to: PrintTo) {
         let title = name.to_string();
-        let name = mailcraft_engine::mime::sanitize_filename(&format!("{name}.pdf"));
+        let name = mailcraft_engine::mime::title_filename(&format!("{name}.pdf"));
         let Some(dir) = crate::scratch_dir("print") else {
             self.session.notice(tl!("There's no folder to put the PDF in for the viewer"), true);
             return;
@@ -249,7 +249,7 @@ impl MailApp {
     /// A file name for the open message (its subject, made safe).
     pub(crate) fn message_file_name(&self) -> String {
         let subject = self.session.reading.as_ref().and_then(|r| r.parsed.as_ref()).map(|p| p.subject.clone()).unwrap_or_default();
-        let name = mailcraft_engine::mime::sanitize_filename(if subject.trim().is_empty() { "message" } else { &subject });
+        let name = mailcraft_engine::mime::title_filename(if subject.trim().is_empty() { "message" } else { &subject });
         name.chars().take(80).collect()
     }
 

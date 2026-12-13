@@ -40,6 +40,24 @@ pub fn same_for_guests(a: &CalEvent, b: &CalEvent) -> bool {
     theirs(a) == theirs(b)
 }
 
+/// Whether going from `old` to `new` moves the meeting: its start, its end, all day or not, or how
+/// it repeats. Its guests answered for another time, so they're asked again (issue #470), as
+/// Outlook asks them; RFC 5546 §2.1.4 has the organizer set their answers back so for such a
+/// change. Its title, notes or place changed alone keep their answers.
+pub fn moved_for_guests(old: &CalEvent, new: &CalEvent) -> bool {
+    old.start != new.start || old.end != new.end || old.all_day != new.all_day || old.rrule != new.rrule || old.rdates != new.rdates
+}
+
+/// Each guest of `e` asked to answer again (`PARTSTAT=NEEDS-ACTION`, `RSVP=TRUE`), the meeting
+/// having moved ([`moved_for_guests`]): all but the organizer's own place (`own` says which
+/// addresses are) and those who handed theirs on, whose delegate is asked instead.
+pub fn ask_guests_again(e: &mut CalEvent, own: impl Fn(&str) -> bool) {
+    for a in e.attendees.iter_mut().filter(|a| !own(&a.email) && !a.partstat.eq_ignore_ascii_case("DELEGATED")) {
+        a.partstat = "NEEDS-ACTION".into();
+        a.rsvp = true;
+    }
+}
+
 /// The line that marks a guest's own copy of a meeting, put in the calendar by MailCraft from
 /// the invitation's mail (the server never had the meeting, so answers to it go by mail).
 pub const GUEST_COPY: &str = "X-MAILCRAFT-GUEST-COPY";

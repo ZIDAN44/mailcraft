@@ -34,6 +34,14 @@ pub fn sanitize_filename(raw: &str) -> String {
     name
 }
 
+/// A file name made from a title (a message's subject, an event's or a contact's name): as
+/// [`sanitize_filename`], but a title isn't a path, so its slashes and backslashes become `_`, as
+/// the other characters Windows refuses do, instead of keeping only what follows the last
+/// (issue #468: "Budget 2026/27" was saved as `27.pdf`).
+pub fn title_filename(title: &str) -> String {
+    sanitize_filename(&title.replace(['/', '\\'], "_"))
+}
+
 /// How one character of a name is kept: dropped (`None`) when it only changes how the name is
 /// shown, `_` when a file system would refuse it, otherwise as it is.
 fn plain_char(c: char) -> Option<char> {
@@ -324,6 +332,23 @@ mod tests {
         }
         let long = "y".repeat(400) + ".txt";
         assert_eq!(sanitize_filename(&long).chars().count(), LONGEST_NAME);
+    }
+
+    /// A title's slashes are part of its name, not a path to cut (issue #468).
+    #[test]
+    fn a_title_keeps_what_its_slashes_part() {
+        let cases = [
+            ("TEST MC4 – Office-Dateien (docx/xlsx/pptx).pdf", "TEST MC4 – Office-Dateien (docx_xlsx_pptx).pdf"),
+            ("Budget 2026/27", "Budget 2026_27"),
+            ("C:\\temp\\..\\notes: draft?", "C__temp_.._notes_ draft_"),
+            ("/", "_"),
+            ("  ", "attachment"),
+            ("con/x", "con_x"),
+            ("nul", "_nul"),
+        ];
+        for (raw, want) in cases {
+            assert_eq!(title_filename(raw), want, "{raw:?}");
+        }
     }
 
     /// Whatever a name pretends to be first, its last extension says whether it runs.

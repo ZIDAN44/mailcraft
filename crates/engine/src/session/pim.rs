@@ -238,6 +238,7 @@ impl Session {
             .find_event(uid)
             .map(|(a, e)| (a.to_string(), self.guest_in(a, &e.event)))
             .ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
+        let mine = self.addresses_in(&account);
         let p = self.pim_mut(&account);
         let Some(stored) = p.events.iter_mut().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none()) else {
             return Err(CmdError::Params(format!("no event `{uid}`")));
@@ -265,9 +266,14 @@ impl Session {
         if !ical::same_for_guests(&old, &e) && !guest {
             e.sequence = e.sequence.saturating_add(1);
         }
+        // Moved, the organizer's meeting asks its guests to answer again (issue #470).
+        let own = |a: &str| invite::is_mine(a, &mine);
+        if !guest && ical::moved_for_guests(&old, &e) {
+            ical::ask_guests_again(&mut e, own);
+        }
         let calendar = stored.calendar.clone();
         let remote = calendar != LOCAL;
-        let occurrences = series::carry_occurrences(p, &calendar, uid, &old, &mut e);
+        let occurrences = series::carry_occurrences(p, &calendar, uid, &old, &mut e, (!guest).then_some(&own));
         if let Some(stored) = p.events.iter_mut().find(|x| x.event.uid == uid && x.calendar == calendar && x.event.recurrence_id.is_none()) {
             stored.event = e;
             stored.dirty |= remote;

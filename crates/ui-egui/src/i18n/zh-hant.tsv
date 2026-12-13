@@ -754,6 +754,7 @@ letter	Sun	日
 	Cut	剪下
 	Copy	複製
 	Paste	貼上
+	Paste as plain text	貼上為純文字
 	Select all	全選
 	Link…	連結…
 	Open link	開啟連結
@@ -928,6 +929,7 @@ letter	Sun	日
 	On this computer	此電腦上
 	Open…	開啟…
 	Remove account	移除帳戶
+	Account added: {address}	已新增帳戶：{address}
 	Save your rules in a file, to keep them or to use them on another computer.	將規則儲存到檔案中，以便保留或在另一台電腦上使用。
 	Rules saved in {file}: {n}	已將 {n} 條規則儲存到 {file}
 	Save {n} Selected…	儲存所選的 {n} 個…
@@ -2370,6 +2372,7 @@ count	occurrences	次
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+空白鍵
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	服務
 	Hide MailCraft	隱藏 MailCraft
 	Hide others	隱藏其他

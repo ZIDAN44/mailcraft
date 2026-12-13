@@ -108,6 +108,51 @@ fn the_organizer_takes_or_turns_down_a_proposal() {
     assert_eq!(s.find_event(&own.uid).unwrap().1.event.start, start, "unmoved");
 }
 
+/// Issue #471: a guest's proposal for one occurrence of a weekly meeting was offered, and Accept
+/// proposal refused it. Taken, that occurrence alone moves and its guests are told of it; turned
+/// down, its guest is told for that occurrence; the series stays as it was.
+#[test]
+fn a_proposal_for_one_occurrence_moves_it_alone() {
+    let mut s = sample_session("propose-occurrence");
+    s.prefs.answered_invites = crate::AnsweredInvites::Keep;
+    let p = json!({"summary": "Mix", "start": NOW + 86_400, "end": NOW + 90_000, "repeat": "weekly", "attendees": "Zoe Park <zoe@studio.example>, sam@studio.example"});
+    let r = s.run("event.create", &p).unwrap();
+    let own = s.find_event(r["uid"].as_str().unwrap()).unwrap().1.event.clone();
+    let occurrence = |at: i64| CalEvent { recurrence_id: Some(at), rrule: None, start: at, end: at + 3600, ..own.clone() };
+    let told = |s: &Session, subject: &str| {
+        let st = s.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap();
+        let raw =
+            |m: &std::sync::Arc<mailcraft_model::Summary>| String::from_utf8_lossy(&s.store.as_ref().unwrap().read_body(&m.key).unwrap()).to_string();
+        st.messages.iter().filter(|m| m.subject == subject).map(raw).filter(|r| r.contains("RECURRENCE-ID")).collect::<Vec<_>>()
+    };
+    let at = own.start + 7 * 86_400;
+    let (start, end) = (at + 3600, at + 7200);
+    deliver(&mut s, 1, ZOE, "COUNTER", &[counter(&occurrence(at), ZOE, start, end)], NOW);
+    let key = s.reading.as_ref().map(|r| r.key.clone()).unwrap();
+    assert_eq!(s.invite().unwrap().problem, None);
+    s.run("invite.acceptProposal", &json!({})).unwrap();
+    let moved = s.occurrence_event(&own.uid, at).unwrap();
+    assert_eq!((moved.start, moved.end), (start, end), "that occurrence moved");
+    let series = s.find_event(&own.uid).unwrap().1.event.clone();
+    assert_eq!((series.start, series.end, series.sequence), (own.start, own.end, own.sequence), "the series as it was");
+    let sent = told(&s, "Updated: Mix");
+    assert!(sent.len() == 1 && sent[0].contains(SAM.1) && sent[0].contains(ZOE.1), "every guest told of that occurrence");
+    s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    assert!(s.invite().unwrap().recorded, "said to be taken");
+    // Sam's for it as it was: out of date now that it moved.
+    deliver(&mut s, 2, SAM, "COUNTER", &[counter(&occurrence(at), SAM, start + 3600, end + 3600)], NOW);
+    assert_eq!(s.invite().unwrap().problem, Some(InviteProblem::OutOfDate));
+
+    // Another occurrence's, turned down: Sam told for that one, nothing moved.
+    let next = at + 7 * 86_400;
+    deliver(&mut s, 3, SAM, "COUNTER", &[counter(&occurrence(next), SAM, next + 3600, next + 7200)], NOW);
+    s.run("invite.declineProposal", &json!({})).unwrap();
+    assert_eq!(s.occurrence_event(&own.uid, next).map(|e| e.start), Some(next), "unmoved");
+    let (method, _) = sent_calendar(&s, "Sent", "New time declined: Mix");
+    assert_eq!(method, "DECLINECOUNTER");
+    assert_eq!(told(&s, "New time declined: Mix").len(), 1, "for that occurrence");
+}
+
 /// The organizer's no to the user's proposal: said, from them only.
 #[test]
 fn a_declined_proposal_is_said() {

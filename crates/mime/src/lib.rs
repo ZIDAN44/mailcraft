@@ -56,7 +56,7 @@ pub use attachments::{IndexStats, index_doc_stats};
 pub use attachments::{REACTIONS, is_reaction_text, reaction};
 use attachments::{attached, fields, files_of, has_real_attachments, header_raw, reaction_of};
 use files::attachment_name;
-pub use files::{harmless_to_open, mime_from_name, runs_code, sanitize_filename};
+pub use files::{harmless_to_open, mime_from_name, runs_code, sanitize_filename, title_filename};
 use hidden::hidden_text_where;
 pub use hidden::{HIDDEN_WORDS_MIN, hidden_text};
 use html::*;

@@ -746,6 +746,7 @@
 	Cut	Recortar
 	Copy	Copiar
 	Paste	Colar
+	Paste as plain text	Colar como texto sem formatação
 	Select all	Selecionar tudo
 	Link…	Link…
 	Open link	Abrir link
@@ -920,6 +921,7 @@
 	On this computer	Neste computador
 	Open…	Abrir…
 	Remove account	Remover conta
+	Account added: {address}	Conta adicionada: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Salva suas regras em um arquivo, para guardá-las ou usá-las em outro computador.
 	Rules saved in {file}: {n}	Regras salvas em {file}: {n}
 	Save {n} Selected…	Salvar {n} selecionados…
@@ -2362,6 +2364,7 @@ count	occurrences	ocorrências
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Espaço
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Serviços
 	Hide MailCraft	Ocultar o MailCraft
 	Hide others	Ocultar os outros

@@ -73,17 +73,19 @@ impl Session {
 
     /// Delegate the meeting `uid` (the invitation in the open message, or one in the calendar) to
     /// `to` (one address, as typed in a recipient box): all of it, or its occurrence `at` alone
-    /// (when it repeats; it must be in the calendar).
-    pub fn delegate_meeting(&mut self, uid: &str, to: &str, at: Option<i64>) -> CmdResult {
+    /// (when it repeats; it must be in the calendar). `account`: whose invitation or copy it is
+    /// ([`Session::newest_meeting_in`]).
+    pub fn delegate_meeting(&mut self, account: Option<&str>, uid: &str, to: &str, at: Option<i64>) -> CmdResult {
         let people = addr::parse_list(to).map_err(|bad| CmdError::Params(format!("`{bad}` isn't an address")))?;
         let [person] = people.as_slice() else {
             return Err(CmdError::Params("say the one person to go in your place".into()));
         };
-        let (account, master, open) = self.newest_meeting(uid).ok_or_else(|| CmdError::Params(format!("no meeting `{uid}`")))?;
+        let (account, master, open) = self.newest_meeting_in(account, uid).ok_or_else(|| CmdError::Params(format!("no meeting `{uid}`")))?;
         if !self.delegates_from(&account) {
             return Err(CmdError::Disabled("this account can't send the invitation to the one who goes in your place".into()));
         }
-        let mine = self.my_addresses();
+        // This account's addresses: another of the user's may organize it (issue #469).
+        let mine = self.addresses_in(&account);
         let Some(organizer) = master.organizer.clone().filter(|o| !is_mine(&o.email, &mine)) else {
             return Err(CmdError::Disabled("one's own meeting takes more guests in its form, not delegated".into()));
         };
@@ -123,7 +125,8 @@ impl Session {
             ical::show_as_answered(e, "DELEGATED");
         };
         let repeats = master.rrule.is_some() || !master.rdates.is_empty();
-        let stored = self.stored_parts(uid).map(|(a, parts)| (a.to_string(), parts.into_iter().cloned().collect::<Vec<StoredEvent>>()));
+        let stored =
+            self.stored_parts_in(Some(&account), uid).map(|(a, parts)| (a.to_string(), parts.into_iter().cloned().collect::<Vec<StoredEvent>>()));
         // The parts handed over, and the copy as it was (to answer the organizer with).
         let (calendar, copy, handed): (String, Vec<StoredEvent>, Vec<CalEvent>) = match (at.filter(|_| repeats), stored) {
             // One occurrence: its own part, made from the series when it has none yet.

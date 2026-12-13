@@ -747,6 +747,7 @@ month	May	מאי
 	Cut	גזור
 	Copy	העתק
 	Paste	הדבק
+	Paste as plain text	הדבק כטקסט פשוט
 	Select all	בחר הכול
 	Link…	קישור…
 	Open link	פתח קישור
@@ -921,6 +922,7 @@ month	May	מאי
 	On this computer	במחשב הזה
 	Open…	פתיחה…
 	Remove account	הסרת חשבון
+	Account added: {address}	החשבון נוסף: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	שומר את הכללים שלך בקובץ, כדי לשמור אותם או להשתמש בהם במחשב אחר.
 	Rules saved in {file}: {n}	כללים נשמרו ב-{file}: {n}
 	Save {n} Selected…	שמירת {n} שנבחרו…
@@ -2357,6 +2359,7 @@ count	occurrences	פעמים
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	שירותים
 	Hide MailCraft	הסתר את MailCraft
 	Hide others	הסתר אחרים

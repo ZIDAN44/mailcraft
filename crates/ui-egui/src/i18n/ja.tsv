@@ -748,6 +748,7 @@ month	May	5月
 	Cut	切り取り
 	Copy	コピー
 	Paste	貼り付け
+	Paste as plain text	プレーンテキストとして貼り付け
 	Select all	すべて選択
 	Link…	リンク…
 	Open link	リンクを開く
@@ -922,6 +923,7 @@ month	May	5月
 	On this computer	このコンピューター上
 	Open…	開く…
 	Remove account	アカウントの削除
+	Account added: {address}	アカウントを追加しました: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	ルールをファイルに保存して、保管したり別のコンピューターで使ったりできます。
 	Rules saved in {file}: {n}	{n} 件のルールを {file} に保存しました
 	Save {n} Selected…	選択した {n} 件を保存…
@@ -2358,6 +2360,7 @@ count	occurrences	回
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	サービス
 	Hide MailCraft	MailCraft を隠す
 	Hide others	ほかを隠す

@@ -26,6 +26,17 @@ fn files_pasted(viewport: egui::ViewportId) -> egui::Id {
     egui::Id::unique("files-pasted").with(viewport)
 }
 
+/// Set for a window's frame whose paste is the clipboard's text alone (Ctrl+Shift+V, issue #464):
+/// the message's text takes it as typed there, not with the look it had where it was copied.
+fn plain_pasted(viewport: egui::ViewportId) -> egui::Id {
+    egui::Id::unique("pasted as plain text").with(viewport)
+}
+
+/// Whether this frame's paste is the clipboard's text alone ([`clipboard_keys`]).
+pub(crate) fn pasted_plain(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(plain_pasted(ctx.viewport_id()))).unwrap_or(false)
+}
+
 /// What the desktop's clipboard holds, read when a key pastes.
 pub trait ClipboardRead {
     /// Files copied in a file manager.
@@ -40,7 +51,8 @@ pub trait ClipboardRead {
 /// copied in Explorer or PCManFM, which put no text with them, were never pasted (issue #10).
 /// The same keys make the same events here (the clipboard's text or picture read as egui-winit
 /// reads it), except Ctrl+V in the text of a message being written: files on the clipboard
-/// first, attached by [`pasted_files`].
+/// first, attached by [`pasted_files`]. Ctrl+Shift+V in a text box pastes its text alone
+/// ([`pasted_plain`]); elsewhere it's Move to a folder's.
 pub fn clipboard_keys(ctx: &egui::Context, raw: &mut egui::RawInput, clipboard: &mut dyn ClipboardRead) {
     use egui::Key;
     let viewport = raw.viewport_id;
@@ -49,6 +61,10 @@ pub fn clipboard_keys(ctx: &egui::Context, raw: &mut egui::RawInput, clipboard: 
     let windows = cfg!(target_os = "windows");
     let (wanted_id, files_id) = (files_wanted(viewport), files_pasted(viewport));
     let wanted = ctx.data(|d| d.get_temp::<bool>(wanted_id)).unwrap_or(false);
+    // A text box has the keyboard (each keeps its state under its own id; nothing else does).
+    let focused = ctx.memory(|m| m.focused());
+    let typing = focused.is_some_and(|id| egui::text_edit::TextEditState::load(ctx, id).is_some());
+    let mut plain = false;
     let mut out = Vec::with_capacity(raw.events.len());
     for e in raw.events.drain(..) {
         let egui::Event::Key { key, pressed: true, modifiers: m, .. } = e else {
@@ -66,11 +82,18 @@ pub fn clipboard_keys(ctx: &egui::Context, raw: &mut egui::RawInput, clipboard: 
             } else {
                 ctx.data_mut(|d| d.insert_temp(files_id, files));
             }
+        } else if typing && m.command && m.shift && !m.alt && key == Key::V {
+            // Paste as plain text: text only (a picture or files aren't).
+            if let Some(text @ egui::Event::Paste(_)) = clipboard.paste() {
+                out.push(text);
+                plain = true;
+            }
         } else {
             out.push(e);
         }
     }
     raw.events = out;
+    ctx.data_mut(|d| d.insert_temp(plain_pasted(viewport), plain));
 }
 
 /// Files copied in a file manager and pasted into the text of the message being written: the

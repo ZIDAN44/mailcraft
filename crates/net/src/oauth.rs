@@ -175,7 +175,7 @@ pub fn directory_provider(account: &mailcraft_model::AccountConfig) -> Option<Pr
     Some(p)
 }
 
-const GRAPH_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared https://graph.microsoft.com/Contacts.ReadWrite offline_access";
+const GRAPH_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared https://graph.microsoft.com/Contacts.ReadWrite https://graph.microsoft.com/Tasks.ReadWrite offline_access";
 
 /// What reading and sending from the shared mailboxes the account was given Full Access to takes,
 /// on top of [`GRAPH_SCOPE`]: asked for only when the account has shared mailboxes, never with
@@ -310,9 +310,31 @@ impl Tokens {
     }
 }
 
-/// A fresh access token from a refresh token.
+/// Microsoft To Do's permission (issue #476), among [`GRAPH_SCOPE`]'s.
+const TASKS_PERMISSION: &str = "https://graph.microsoft.com/Tasks.ReadWrite";
+
+/// A fresh access token from a refresh token. A Graph account signed in before Microsoft To Do
+/// was asked for (issue #476) can't be given it so: Microsoft refreshes only what the sign-in
+/// asked for, and refused the whole refresh, which stopped its mail until it signed in again
+/// (where its organisation lets no one consent, until an administrator approved it). Refused,
+/// it's asked again without To Do: the mail, calendars and contacts go on, and its tasks are
+/// said to wait for a sign-in. A refresh token refused that way too is refused as it was.
 pub fn refresh(p: &Provider, refresh_token: &str) -> Result<Tokens> {
-    token_request(p, vec![("grant_type", "refresh_token".into()), ("refresh_token", refresh_token.into())], "")
+    let fields = || vec![("grant_type", "refresh_token".into()), ("refresh_token", refresh_token.to_string())];
+    match (token_request(p, fields(), ""), without_to_do(p)) {
+        (Err(NetError::Auth(why)), Some(before)) => {
+            token_request(&before, fields(), "").map_err(|e| if matches!(e, NetError::Auth(_)) { NetError::Auth(why) } else { e })
+        }
+        (r, _) => r,
+    }
+}
+
+/// `p` without Microsoft To Do's permission, when it asks for it.
+fn without_to_do(p: &Provider) -> Option<Provider> {
+    p.scope
+        .split(' ')
+        .any(|s| s == TASKS_PERMISSION)
+        .then(|| Provider { scope: p.scope.split(' ').filter(|s| *s != TASKS_PERMISSION).collect::<Vec<_>>().join(" "), ..p.clone() })
 }
 
 /// The query parameters of a request target (`/?code=…&state=…`).
@@ -343,8 +365,28 @@ pub(crate) fn unpct(s: &str) -> String {
 
 /// Run the browser sign-in: `open` shows the provider's page (the system browser), the
 /// redirect comes back to a listener on 127.0.0.1, and the code becomes tokens.
+///
+/// A Graph sign-in refused with Microsoft To Do's permission asks again at once without it
+/// (issue #476): an organisation that approved MailCraft before To Do was asked for, and lets
+/// no one else approve an app, showed **Need admin approval** to every new sign-in, and the mail
+/// waited on an administrator. Its tasks then wait for To Do's permission, as a sign-in from
+/// before it does.
 pub fn authorize(p: &Provider, login_hint: &str, open: &mut dyn FnMut(&str) -> std::result::Result<(), String>, timeout: Duration) -> Result<Tokens> {
-    authorize_with(p, login_hint, open, timeout, REQUEST_LINE_WAIT)
+    let without = without_to_do(p);
+    match (authorize_with(p, login_hint, open, timeout, REQUEST_LINE_WAIT, without.is_some())?, without) {
+        (Signed::In(t), _) => Ok(t),
+        (Signed::Refused(_), Some(without)) => match authorize_with(&without, login_hint, open, timeout, REQUEST_LINE_WAIT, false)? {
+            Signed::In(t) => Ok(t),
+            Signed::Refused(why) => Err(why),
+        },
+        (Signed::Refused(why), None) => Err(why),
+    }
+}
+
+/// How a browser sign-in came back: signed in, or refused (cancelled, or not approved).
+enum Signed {
+    In(Tokens),
+    Refused(NetError),
 }
 
 /// How long one connection to the redirect listener has to send its request line. A browser
@@ -402,14 +444,16 @@ fn request_line(sock: &TcpStream, wait: Duration) -> Option<String> {
     Some(String::from_utf8_lossy(line).into_owned())
 }
 
-/// [`authorize`], with how long each connection to the listener may take to send its request line.
+/// [`authorize`], with how long each connection to the listener may take to send its request
+/// line, and whether a refusal is asked again (the page then says so).
 fn authorize_with(
     p: &Provider,
     login_hint: &str,
     open: &mut dyn FnMut(&str) -> std::result::Result<(), String>,
     timeout: Duration,
     line_wait: Duration,
-) -> Result<Tokens> {
+    again: bool,
+) -> Result<Signed> {
     let listener = TcpListener::bind("127.0.0.1:0")?;
     let redirect = format!("http://127.0.0.1:{}/", listener.local_addr()?.port());
     let state = b64url(&random(16)?);
@@ -460,6 +504,7 @@ fn authorize_with(
         }
         let (status, page) = match (get("code"), get("error")) {
             (Some(_), _) => ("200 OK", "You're signed in to MailCraft. You can close this window."),
+            _ if again => ("400 Bad Request", "MailCraft asks again, without Microsoft To Do. You can close this window."),
             _ => ("400 Bad Request", "MailCraft wasn't allowed to sign in. You can close this window and try again."),
         };
         let body = format!("<!doctype html><meta charset=utf-8><title>MailCraft</title><p style=\"font:16px sans-serif;margin:3em\">{page}</p>");
@@ -472,7 +517,7 @@ fn authorize_with(
         );
         match (get("code"), get("error")) {
             (Some(c), _) => break c,
-            (None, e) => return Err(NetError::Auth(format!("{} sign-in was cancelled ({})", p.name, e.unwrap_or_default()))),
+            (None, e) => return Ok(Signed::Refused(NetError::Auth(format!("{} sign-in was cancelled ({})", p.name, e.unwrap_or_default())))),
         }
     };
     token_request(
@@ -480,6 +525,7 @@ fn authorize_with(
         vec![("grant_type", "authorization_code".into()), ("code", code), ("redirect_uri", redirect), ("code_verifier", verifier)],
         identity_scope(p),
     )
+    .map(Signed::In)
 }
 
 /// The SASL XOAUTH2 initial response (base64 of `user=…^Aauth=Bearer …^A^A`).
@@ -544,7 +590,77 @@ pub(crate) mod tests {
         let shared = provider_for_account(&a).unwrap();
         assert!(shared.scope.contains("Mail.ReadWrite.Shared"), "{}", shared.scope);
         assert!(shared.scope.contains("Mail.Send.Shared"), "{}", shared.scope);
+        assert!(shared.scope.contains("Tasks.ReadWrite"), "{}", shared.scope);
         assert!(shared.scope.contains("offline_access"), "{}", shared.scope);
+    }
+
+    /// Issue #476: a Graph account signed in before Microsoft To Do was asked for keeps its mail.
+    /// Its refresh, refused with To Do's permission, is asked again without it; a refresh token
+    /// refused both ways is refused as before, and another account's refresh is asked once.
+    #[test]
+    fn a_sign_in_from_before_to_do_still_refreshes() {
+        assert!(GRAPH_SCOPE.split(' ').any(|s| s == TASKS_PERMISSION), "{GRAPH_SCOPE}");
+        let json = |status: &str, body: &str| {
+            format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_bytes()
+        };
+        let not_consented = r#"{"error":"invalid_grant","error_description":"AADSTS65001: The user or administrator has not consented"}"#;
+        let (base, seen) = crate::http::tests::serve(vec![
+            json("400 Bad Request", not_consented),
+            json("200 OK", r#"{"access_token":"mail-only","expires_in":3600}"#),
+            json("400 Bad Request", not_consented),
+            json("400 Bad Request", r#"{"error":"invalid_grant","error_description":"AADSTS70008: expired"}"#),
+            json("400 Bad Request", r#"{"error":"invalid_grant"}"#),
+        ]);
+        let graph = Provider { scope: GRAPH_SCOPE.into(), ..local(&format!("{base}/token")) };
+        assert_eq!(refresh(&graph, "r1").unwrap().access, "mail-only");
+        assert!(matches!(refresh(&graph, "r2"), Err(NetError::Auth(m)) if m.contains("AADSTS65001")));
+        assert!(matches!(refresh(&local(&format!("{base}/token")), "r3"), Err(NetError::Auth(_))));
+        let seen = seen.join().unwrap();
+        let tasks = crate::http::pct(TASKS_PERMISSION);
+        let asked: Vec<bool> = seen.iter().map(|r| r.contains(&tasks)).collect();
+        assert_eq!(asked, [true, false, true, false, false], "{seen:?}");
+        assert!(seen[1].contains(&crate::http::pct("https://graph.microsoft.com/Mail.ReadWrite")), "{}", seen[1]);
+    }
+
+    /// Issue #476: a Graph sign-in refused with To Do's permission (an organisation that approved
+    /// MailCraft before it and lets no one else approve it) is asked again without it, and signs
+    /// in; refused again, it's refused. A sign-in that asks for no To Do is asked once.
+    #[test]
+    fn a_sign_in_refused_with_to_do_is_asked_again_without_it() {
+        let json =
+            |body: &str| format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_bytes();
+        let (base, seen) = crate::http::tests::serve(vec![json(r#"{"access_token":"mail-only","refresh_token":"r1","expires_in":3600}"#)]);
+        let graph = Provider { scope: GRAPH_SCOPE.into(), ..local(&format!("{base}/token")) };
+        let tasks = crate::http::pct(TASKS_PERMISSION);
+        // The "browser": refused while To Do is asked for (or always), signed in otherwise.
+        fn browser(opened: &mut Vec<String>, always: bool) -> impl FnMut(&str) -> std::result::Result<(), String> + '_ {
+            move |url: &str| {
+                opened.push(url.to_string());
+                let params = query_params(url);
+                let get = |k: &str| params.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()).unwrap_or_default();
+                let (redirect, state) = (get("redirect_uri"), get("state"));
+                let refused = always || url.contains(&crate::http::pct(TASKS_PERMISSION));
+                let answer = if refused { "error=access_denied" } else { "code=the-code" };
+                std::thread::spawn(move || {
+                    let _ = crate::http::get(&format!("{redirect}?{answer}&state={state}"), 10_000);
+                });
+                Ok(())
+            }
+        }
+        let mut opened = Vec::new();
+        let t = authorize(&graph, "", &mut browser(&mut opened, false), Duration::from_secs(10)).unwrap();
+        assert_eq!(t.access, "mail-only");
+        assert_eq!(opened.iter().map(|u| u.contains(&tasks)).collect::<Vec<_>>(), [true, false], "{opened:?}");
+        assert!(opened[1].contains(&crate::http::pct("https://graph.microsoft.com/Mail.ReadWrite")), "{}", opened[1]);
+        let mut opened = Vec::new();
+        assert!(
+            matches!(authorize(&graph, "", &mut browser(&mut opened, true), Duration::from_secs(10)), Err(NetError::Auth(m)) if m.contains("access_denied"))
+        );
+        assert_eq!(opened.len(), 2);
+        let mut opened = Vec::new();
+        assert!(authorize(&local(&format!("{base}/token")), "", &mut browser(&mut opened, true), Duration::from_secs(10)).is_err());
+        assert_eq!(opened.len(), 1);
+        assert_eq!(seen.join().unwrap().len(), 1);
     }
 
     /// A provider whose endpoints are local test servers.
@@ -674,7 +790,9 @@ pub(crate) mod tests {
             Ok(())
         };
         let started = Instant::now();
-        let t = authorize_with(&p, "", &mut browser, Duration::from_secs(10), Duration::from_millis(300)).unwrap();
+        let Signed::In(t) = authorize_with(&p, "", &mut browser, Duration::from_secs(10), Duration::from_millis(300), false).unwrap() else {
+            panic!("refused")
+        };
         assert_eq!(t.access, "good-token");
         assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
         let seen = seen.join().unwrap();

@@ -756,6 +756,7 @@ month	May	مايو
 	Cut	قص
 	Copy	نسخ
 	Paste	لصق
+	Paste as plain text	لصق كنص عادي
 	Select all	تحديد الكل
 	Link…	ارتباط…
 	Open link	فتح الارتباط
@@ -930,6 +931,7 @@ month	May	مايو
 	On this computer	على هذا الكمبيوتر
 	Open…	فتح…
 	Remove account	إزالة الحساب
+	Account added: {address}	تمت إضافة الحساب: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	يحفظ قواعدك في ملف للاحتفاظ بها أو لاستخدامها على كمبيوتر آخر.
 	Rules saved in {file}: {n}	تم حفظ القواعد في {file}: {n}
 	Save {n} Selected…	حفظ العناصر المحددة ({n})…
@@ -2366,6 +2368,7 @@ count	occurrences	مرات
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	الخدمات
 	Hide MailCraft	إخفاء MailCraft
 	Hide others	إخفاء الآخرين

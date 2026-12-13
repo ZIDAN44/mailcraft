@@ -22,7 +22,13 @@ pub(super) fn bar(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts:
             reply(ui, s, t, f, acts);
             if f.can_forward && widgets::tool_button(ui, Icon::Forward, "Forward", t, true).clicked() {
                 let occurrence = f.occurrence.filter(|_| f.recurring || f.this_occurrence);
-                acts.push(Action::Dialog(crate::Dialog::PassMeeting(PassForm::new(Passing::Forward, &uid, &f.summary, occurrence))));
+                acts.push(Action::Dialog(crate::Dialog::PassMeeting(PassForm::new(
+                    Passing::Forward,
+                    Some(&f.account),
+                    &uid,
+                    &f.summary,
+                    occurrence,
+                ))));
             }
             more(ui, t, f, &uid, acts);
         });
@@ -212,7 +218,7 @@ fn more(ui: &mut Ui, t: &Tokens, f: &EventForm, uid: &str, acts: &mut Vec<Action
         }
         if f.can_delegate && ui.button(tl!("Delegate…")).clicked() {
             let occurrence = f.occurrence.filter(|_| f.recurring || f.this_occurrence);
-            acts.push(Action::Dialog(crate::Dialog::PassMeeting(PassForm::new(Passing::Delegate, uid, &f.summary, occurrence))));
+            acts.push(Action::Dialog(crate::Dialog::PassMeeting(PassForm::new(Passing::Delegate, Some(&f.account), uid, &f.summary, occurrence))));
             ui.close();
         }
     });

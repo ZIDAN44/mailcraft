@@ -300,25 +300,24 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"start": string|number, "end"?: string|number (else as long as the meeting), "uid"?: string (a meeting in the calendar; else the open invitation's), "answer"?: "tentative"|"declined"}"#)
         .asks(),
-        // A meeting the user is invited to, forwarded to someone else (issue #234).
+        // A meeting the user is invited to, forwarded to someone else (issue #234). One that would
+        // be refused is refused before an agent's is asked about (issue #469).
         CommandSpec::new("invite.forward", "Forward meeting", "Reading pane › Invitation", |s, v| {
-            let uid = match p::str(v, "uid") {
-                Some(u) => u.to_string(),
-                None => s.invite().map(|i| i.event.uid).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?,
-            };
-            s.forward_meeting(&uid, p::req_str(v, "to")?, v.get("occurrence").and_then(serde_json::Value::as_i64))
+            let (account, uid, at) = passed_meeting(s, v)?;
+            s.forward_meeting(account, &uid, p::req_str(v, "to")?, at)
         })
-        .params(r#"{"to": string (addresses, as a recipient box has them), "uid"?: string (a meeting in the calendar; else the open invitation's), "occurrence"?: number (when a series' occurrence starts, as the series has it: that one alone)}"#)
+        .params(r#"{"to": string (addresses, as a recipient box has them), "uid"?: string (a meeting in the calendar; else the open invitation's), "account"?: string (whose invitation or copy, when two of the user's accounts have one; else the open invitation's), "occurrence"?: number (when a series' occurrence starts, as the series has it: that one alone)}"#)
+        .checks(|s, v| {
+            let (account, uid, at) = passed_meeting(s, v)?;
+            s.forward_plan(account, &uid, p::req_str(v, "to")?, at).map(|_| ())
+        })
         .asks(),
         // Someone else goes in the user's place (issue #254).
         CommandSpec::new("invite.delegate", "Delegate meeting", "Reading pane › Invitation", |s, v| {
-            let uid = match p::str(v, "uid") {
-                Some(u) => u.to_string(),
-                None => s.invite().map(|i| i.event.uid).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?,
-            };
-            s.delegate_meeting(&uid, p::req_str(v, "to")?, v.get("occurrence").and_then(serde_json::Value::as_i64))
+            let (account, uid, at) = passed_meeting(s, v)?;
+            s.delegate_meeting(account, &uid, p::req_str(v, "to")?, at)
         })
-        .params(r#"{"to": string (one address, as a recipient box has it), "uid"?: string (a meeting in the calendar; else the open invitation's), "occurrence"?: number (when a series' occurrence starts, as the series has it: that one alone)}"#)
+        .params(r#"{"to": string (one address, as a recipient box has it), "uid"?: string (a meeting in the calendar; else the open invitation's), "account"?: string (whose invitation or copy, when two of the user's accounts have one; else the open invitation's), "occurrence"?: number (when a series' occurrence starts, as the series has it: that one alone)}"#)
         .asks(),
         // Invitations already in the Inbox when the account came (issue #237).
         CommandSpec::new("invite.findWaiting", "Invitations in the Inbox", "Calendar › Home", |s, v| {
@@ -506,6 +505,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
 /// The user organizes this event and it has guests to tell.
 pub(super) fn organized_by_me(s: &Session, e: &mailcraft_model::ical::CalEvent) -> bool {
     !e.attendees.is_empty() && s.organizes(e)
+}
+
+/// The meeting a forward or a delegation passes on: whose invitation or copy (`account`, when
+/// named), its uid (the open invitation's when not named), and the occurrence named.
+fn passed_meeting<'a>(s: &Session, v: &'a Value) -> Result<(Option<&'a str>, String, Option<i64>), CmdError> {
+    let uid = match p::str(v, "uid") {
+        Some(u) => u.to_string(),
+        None => s.invite().map(|i| i.event.uid).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?,
+    };
+    Ok((p::str(v, "account"), uid, v.get("occurrence").and_then(Value::as_i64)))
 }
 
 /// Whether an event command with `v` would mail guests (issue #281): someone other than the user
