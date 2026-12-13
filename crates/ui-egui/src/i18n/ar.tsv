@@ -2590,6 +2590,7 @@ count	occurrences	مرات
 	Look at a data file	استعراض ملف بيانات
 	Mail, Calendar, People, Tasks or Notes	البريد أو التقويم أو الأشخاص أو المهام أو الملاحظات
 	MailCraft is idle	وضع الخمول في MailCraft
+	Make a room the default	تعيين الغرفة الافتراضية
 	Mark as read when opened	تعليم كمقروءة عند الفتح
 	Messages being written	الرسائل قيد الكتابة
 	Messages on a light background	الرسائل على خلفية فاتحة
@@ -2654,7 +2655,6 @@ count	occurrences	مرات
 	Remove certificate	إزالة الشهادة
 	Replace rules	استبدال القواعد
 	Replies and forwards in their own window	الردود وإعادة التوجيه في نافذة خاصة بها
-	Room added first	الغرفة المضافة أولًا
 	Rooms	الغرف
 	Rules on the server	القواعد على الخادم
 	Run AutoArchive now	تشغيل الأرشفة التلقائية الآن

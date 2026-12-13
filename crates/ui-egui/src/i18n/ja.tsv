@@ -2582,6 +2582,7 @@ count	occurrences	回
 	Look at a data file	データ ファイルを調べる
 	Mail, Calendar, People, Tasks or Notes	メール、予定表、連絡先、タスク、メモ
 	MailCraft is idle	MailCraft は待機中
+	Make a room the default	会議室を既定にする
 	Mark as read when opened	開いたメッセージを既読にする
 	Messages being written	作成中のメッセージ
 	Messages on a light background	メッセージを明るい背景で表示
@@ -2646,7 +2647,6 @@ count	occurrences	回
 	Remove certificate	証明書を削除
 	Replace rules	ルールを置き換え
 	Replies and forwards in their own window	返信と転送を別のウィンドウで開く
-	Room added first	最初に追加する会議室
 	Rooms	会議室
 	Rules on the server	サーバー上のルール
 	Run AutoArchive now	今すぐ自動アーカイブを実行

@@ -2585,6 +2585,7 @@ count	occurrences	apariții
 	Look at a data file	Examinează un fișier de date
 	Mail, Calendar, People, Tasks or Notes	Mail, Calendar, Persoane, Sarcini sau Note
 	MailCraft is idle	MailCraft este inactiv
+	Make a room the default	Setează o sală ca implicită
 	Mark as read when opened	Marchează ca citit la deschidere
 	Messages being written	Mesaje în curs de scriere
 	Messages on a light background	Mesaje pe fundal deschis
@@ -2649,7 +2650,6 @@ count	occurrences	apariții
 	Remove certificate	Elimină certificatul
 	Replace rules	Înlocuiește regulile
 	Replies and forwards in their own window	Răspunsuri și redirecționări într-o fereastră separată
-	Room added first	Sala adăugată mai întâi
 	Rooms	Săli
 	Rules on the server	Reguli pe server
 	Run AutoArchive now	Rulează arhivarea automată acum

@@ -2599,6 +2599,7 @@ count	occurrences	wystąpieniach
 	Look at a data file	Przejrzyj plik danych
 	Mail, Calendar, People, Tasks or Notes	Poczta, Kalendarz, Osoby, Zadania lub Notatki
 	MailCraft is idle	MailCraft jest bezczynny
+	Make a room the default	Ustaw pokój jako domyślny
 	Mark as read when opened	Oznaczaj jako przeczytane po otwarciu
 	Messages being written	Pisane wiadomości
 	Messages on a light background	Wiadomości na jasnym tle
@@ -2663,7 +2664,6 @@ count	occurrences	wystąpieniach
 	Remove certificate	Usuń certyfikat
 	Replace rules	Zastąp reguły
 	Replies and forwards in their own window	Odpowiedzi i przekazania w osobnym oknie
-	Room added first	Pokój dodawany jako pierwszy
 	Rooms	Sale
 	Rules on the server	Reguły na serwerze
 	Run AutoArchive now	Uruchom autoarchiwizację teraz

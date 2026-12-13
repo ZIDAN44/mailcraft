@@ -2594,6 +2594,7 @@ count	occurrences	次
 	Look at a data file	檢視資料檔
 	Mail, Calendar, People, Tasks or Notes	郵件、行事曆、連絡人、任務或附註
 	MailCraft is idle	MailCraft 處於閒置狀態
+	Make a room the default	將會議室設為預設
 	Mark as read when opened	開啟郵件時標示為已讀
 	Messages being written	正在撰寫的郵件
 	Messages on a light background	在淺色背景上顯示郵件
@@ -2658,7 +2659,6 @@ count	occurrences	次
 	Remove certificate	移除憑證
 	Replace rules	取代規則
 	Replies and forwards in their own window	在個別視窗中開啟回覆和轉寄
-	Room added first	最先加入的會議室
 	Rooms	會議室
 	Rules on the server	伺服器上的規則
 	Run AutoArchive now	立即執行自動封存

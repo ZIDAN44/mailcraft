@@ -2585,6 +2585,7 @@ count	occurrences	회
 	Look at a data file	데이터 파일 살펴보기
 	Mail, Calendar, People, Tasks or Notes	메일, 일정, 사람, 작업 또는 메모
 	MailCraft is idle	MailCraft 유휴 상태
+	Make a room the default	회의실을 기본으로 설정
 	Mark as read when opened	메시지를 열면 읽음으로 표시
 	Messages being written	작성 중인 메시지
 	Messages on a light background	메시지를 밝은 배경에 표시
@@ -2649,7 +2650,6 @@ count	occurrences	회
 	Remove certificate	인증서 제거
 	Replace rules	규칙 바꾸기
 	Replies and forwards in their own window	회신과 전달을 새 창에서 열기
-	Room added first	처음 추가할 회의실
 	Rooms	회의실
 	Rules on the server	서버의 규칙
 	Run AutoArchive now	지금 자동 보관 실행

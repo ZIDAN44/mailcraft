@@ -2599,6 +2599,7 @@ count	occurrences	повторений
 	Look at a data file	Просмотреть файл данных
 	Mail, Calendar, People, Tasks or Notes	Почта, календарь, люди, задачи или заметки
 	MailCraft is idle	MailCraft бездействует
+	Make a room the default	Сделать комнату основной
 	Mark as read when opened	Отмечать прочитанными при открытии
 	Messages being written	Письма, которые пишутся
 	Messages on a light background	Сообщения на светлом фоне
@@ -2663,7 +2664,6 @@ count	occurrences	повторений
 	Remove certificate	Удалить сертификат
 	Replace rules	Заменить правила
 	Replies and forwards in their own window	Ответы и пересылки в отдельном окне
-	Room added first	Комната, добавляемая первой
 	Rooms	Помещения
 	Rules on the server	Правила на сервере
 	Run AutoArchive now	Выполнить автоархивацию сейчас

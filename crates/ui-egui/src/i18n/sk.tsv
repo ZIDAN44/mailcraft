@@ -2600,6 +2600,7 @@ count	occurrences	opakovaní
 	Look at a data file	Prezrieť údajový súbor
 	Mail, Calendar, People, Tasks or Notes	Pošta, Kalendár, Ľudia, Úlohy alebo Poznámky
 	MailCraft is idle	MailCraft je nečinný
+	Make a room the default	Nastaviť miestnosť ako predvolenú
 	Mark as read when opened	Označovať ako prečítané po otvorení
 	Messages being written	Rozpísané správy
 	Messages on a light background	Správy na svetlom pozadí
@@ -2664,7 +2665,6 @@ count	occurrences	opakovaní
 	Remove certificate	Odstrániť certifikát
 	Replace rules	Nahradiť pravidlá
 	Replies and forwards in their own window	Odpovede a preposlania v samostatnom okne
-	Room added first	Miestnosť pridávaná ako prvá
 	Rooms	Miestnosti
 	Rules on the server	Pravidlá na serveri
 	Run AutoArchive now	Spustiť automatickú archiváciu teraz

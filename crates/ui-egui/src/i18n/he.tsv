@@ -2581,6 +2581,7 @@ count	occurrences	פעמים
 	Look at a data file	עיון בקובץ נתונים
 	Mail, Calendar, People, Tasks or Notes	דואר, לוח שנה, אנשים, משימות או הערות
 	MailCraft is idle	מצב סרק של MailCraft
+	Make a room the default	קבע חדר כברירת מחדל
 	Mark as read when opened	סימון כנקרא בעת הפתיחה
 	Messages being written	הודעות בכתיבה
 	Messages on a light background	הודעות על רקע בהיר
@@ -2645,7 +2646,6 @@ count	occurrences	פעמים
 	Remove certificate	הסרת תעודה
 	Replace rules	החלפת הכללים
 	Replies and forwards in their own window	תשובות והעברות בחלון משלהן
-	Room added first	החדר שמתווסף ראשון
 	Rooms	חדרים
 	Rules on the server	כללים בשרת
 	Run AutoArchive now	הפעלת העברה אוטומטית לארכיון עכשיו

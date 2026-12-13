@@ -2591,6 +2591,7 @@ count	occurrences	次
 	Look at a data file	查看数据文件
 	Mail, Calendar, People, Tasks or Notes	邮件、日历、联系人、任务或备注
 	MailCraft is idle	MailCraft 处于空闲状态
+	Make a room the default	将会议室设为默认
 	Mark as read when opened	打开邮件时标记为已读
 	Messages being written	正在撰写的邮件
 	Messages on a light background	在浅色背景上显示邮件
@@ -2655,7 +2656,6 @@ count	occurrences	次
 	Remove certificate	移除证书
 	Replace rules	替换规则
 	Replies and forwards in their own window	在单独的窗口中打开答复和转发
-	Room added first	首先添加的会议室
 	Rooms	会议室
 	Rules on the server	服务器上的规则
 	Run AutoArchive now	立即运行自动存档

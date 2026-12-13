@@ -2586,6 +2586,7 @@ count	occurrences	ocorrências
 	Look at a data file	Examinar um arquivo de dados
 	Mail, Calendar, People, Tasks or Notes	Email, Calendário, Pessoas, Tarefas ou Notas
 	MailCraft is idle	O MailCraft está ocioso
+	Make a room the default	Usar uma sala como padrão
 	Mark as read when opened	Marcar como lido ao abrir
 	Messages being written	Mensagens em andamento
 	Messages on a light background	Mensagens em fundo claro
@@ -2650,7 +2651,6 @@ count	occurrences	ocorrências
 	Remove certificate	Remover certificado
 	Replace rules	Substituir regras
 	Replies and forwards in their own window	Respostas e encaminhamentos em uma janela separada
-	Room added first	Sala adicionada primeiro
 	Rooms	Salas
 	Rules on the server	Regras no servidor
 	Run AutoArchive now	Executar o AutoArquivar agora

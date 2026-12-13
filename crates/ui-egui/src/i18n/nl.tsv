@@ -2581,6 +2581,7 @@ count	occurrences	keer
 	Look at a data file	Een gegevensbestand bekijken
 	Mail, Calendar, People, Tasks or Notes	Mail, Agenda, Personen, Taken of Notities
 	MailCraft is idle	MailCraft is inactief
+	Make a room the default	Ruimte als standaard instellen
 	Mark as read when opened	Als gelezen markeren bij openen
 	Messages being written	Berichten in bewerking
 	Messages on a light background	Berichten op een lichte achtergrond
@@ -2645,7 +2646,6 @@ count	occurrences	keer
 	Remove certificate	Certificaat verwijderen
 	Replace rules	Regels vervangen
 	Replies and forwards in their own window	Antwoorden en doorgestuurde berichten in een eigen venster
-	Room added first	Ruimte die eerst wordt toegevoegd
 	Rooms	Ruimtes
 	Rules on the server	Regels op de server
 	Run AutoArchive now	AutoArchiveren nu uitvoeren

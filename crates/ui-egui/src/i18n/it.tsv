@@ -2585,6 +2585,7 @@ count	occurrences	ripetizioni
 	Look at a data file	Esamina un file di dati
 	Mail, Calendar, People, Tasks or Notes	Posta, Calendario, Persone, Attività o Note
 	MailCraft is idle	MailCraft è inattivo
+	Make a room the default	Imposta una sala come predefinita
 	Mark as read when opened	Segna come letto all'apertura
 	Messages being written	Messaggi in scrittura
 	Messages on a light background	Messaggi su sfondo chiaro
@@ -2649,7 +2650,6 @@ count	occurrences	ripetizioni
 	Remove certificate	Rimuovi certificato
 	Replace rules	Sostituisci le regole
 	Replies and forwards in their own window	Risposte e inoltri in una finestra propria
-	Room added first	Sala aggiunta per prima
 	Rooms	Sale
 	Rules on the server	Regole sul server
 	Run AutoArchive now	Esegui l'archiviazione automatica ora

@@ -2586,6 +2586,7 @@ count	occurrences	előfordulás
 	Look at a data file	Adatfájl megtekintése
 	Mail, Calendar, People, Tasks or Notes	Levelezés, Naptár, Személyek, Feladatok vagy Jegyzetek
 	MailCraft is idle	A MailCraft tétlen
+	Make a room the default	Szoba beállítása alapértelmezettként
 	Mark as read when opened	Megjelölés olvasottként megnyitáskor
 	Messages being written	Szerkesztés alatt álló üzenetek
 	Messages on a light background	Üzenetek világos háttéren
@@ -2650,7 +2651,6 @@ count	occurrences	előfordulás
 	Remove certificate	Tanúsítvány eltávolítása
 	Replace rules	Szabályok cseréje
 	Replies and forwards in their own window	Válaszok és továbbítások külön ablakban
-	Room added first	Elsőként hozzáadott szoba
 	Rooms	Termek
 	Rules on the server	Szabályok a kiszolgálón
 	Run AutoArchive now	Automatikus archiválás futtatása most

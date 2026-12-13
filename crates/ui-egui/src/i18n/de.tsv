@@ -2586,6 +2586,7 @@ count	occurrences	Terminen
 	Look at a data file	Datendatei ansehen
 	Mail, Calendar, People, Tasks or Notes	E-Mail, Kalender, Personen, Aufgaben oder Notizen
 	MailCraft is idle	MailCraft im Leerlauf
+	Make a room the default	Raum als Standard festlegen
 	Mark as read when opened	Beim Öffnen als gelesen markieren
 	Messages being written	Nachrichten, die Sie schreiben
 	Messages on a light background	Nachrichten auf hellem Hintergrund
@@ -2650,7 +2651,6 @@ count	occurrences	Terminen
 	Remove certificate	Zertifikat entfernen
 	Replace rules	Regeln ersetzen
 	Replies and forwards in their own window	Antworten und Weiterleitungen in einem eigenen Fenster
-	Room added first	Zuerst hinzugefügter Raum
 	Rooms	Räume
 	Rules on the server	Regeln auf dem Server
 	Run AutoArchive now	AutoArchivierung jetzt ausführen
