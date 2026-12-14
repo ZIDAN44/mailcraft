@@ -65,10 +65,16 @@ impl Pool {
             | Job::FindHeldKeys { .. }
             | Job::UseHeldKey { .. }) => self.smime(j),
             Job::Pgp { account, work } => self.pgp(account, work),
+            // Not encrypted: not saved (said as its save), never filed as it is.
             Job::SealDraft { account, raw, folder, replaces, keep } => {
-                let raw = self.seal(&account, raw.0);
-                let account = account.id;
-                self.submit(if keep { Job::KeepDraft { account, raw, folder, replaces } } else { Job::SaveDraft { account, raw, folder, replaces } });
+                if let Some(raw) = self.seal(&account, raw.0, keep) {
+                    let account = account.id;
+                    self.submit(if keep {
+                        Job::KeepDraft { account, raw, folder, replaces }
+                    } else {
+                        Job::SaveDraft { account, raw, folder, replaces }
+                    });
+                }
             }
             Job::ExportPst { account, path, name, follow_up } => self.export_pst(account, path, name, follow_up),
             Job::ArchivePst { account, path, folders, only, before, follow_up } => {
@@ -102,10 +108,15 @@ impl Pool {
             Job::Remove { account } => self.remove_account(&account),
             // Closing with a message written: on disk before the app goes (the worker may be busy
             // or about to stop); filed on the server at the next connection, as offline drafts.
+            // Said done either way, so the window knows (found in review: not kept, it closed
+            // whatever, and the draft was lost; kept, a copy of it as it was stayed).
             Job::KeepDraft { account, raw, folder, replaces } => {
-                if let Err(e) = keep_draft(&self.store, &account, &folder, replaces, raw, true, &self.order) {
+                let message_id = mailcraft_mime::written_message_id(&raw);
+                let error = keep_draft(&self.store, &account, &folder, replaces, raw, true, &self.order).err().map(|e| e.to_string());
+                if let Some(e) = &error {
                     log::warn!("{account}: the draft couldn't be kept: {e}");
                 }
+                self.sink.emit(Event::DraftKept { account, message_id, error });
             }
             // Persisted on the pool's thread for changes, not the account's: it may be minutes
             // into a full sync, and waiting meant the cache could be overwritten by a folder

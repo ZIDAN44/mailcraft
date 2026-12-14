@@ -44,7 +44,9 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 ### 3. OpenPGP: what isn't done yet
 
 - **Impact:** Your own OpenPGP key works in the desktop app only: in the browser, OpenPGP mail
-  sent to you stays locked and can't be signed or encrypted with OpenPGP. Inline PGP is read only
+  sent to you stays locked and can't be signed or encrypted with OpenPGP. A message whose
+  encryption follows its recipients (S/MIME's too) goes in plain text once one of them can't
+  receive it encrypted, and so does its draft on the server. Inline PGP is read only
   in a message that is one plain text (quoted-printable or 8-bit); a PGP block in an HTML message,
   in a base64 text, or beside attachments isn't. MailCraft encrypts with version 4 keys
   (SEIPDv1), so a correspondent with only a version 6 key can't be encrypted to. A key's

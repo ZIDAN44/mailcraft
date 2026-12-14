@@ -397,6 +397,11 @@ impl Session {
         // Its messages held for their drafts go with it: kept as MailCraft closes, they'd be
         // written into a removed account's folder, and sent up by a later one of the same id.
         self.saving.retain(|c| c.account != id);
+        // (Not as it starts again on Microsoft Graph: [`Session::sealing_along`].)
+        self.gone_for_good(|c| c.account == id);
+        self.drop_unsent_of(id);
+        // One added later under the same id waits for no key of this one's.
+        self.keys_coming.remove(id);
         self.forget_echoes(id);
         self.search_folders_changed(id);
         self.importing.running.remove(id);
@@ -506,6 +511,9 @@ impl Session {
         // What's kept on this computer alone (events, contacts, tasks, notes, subscribed calendars).
         let mut here = self.pim.get(id).cloned().unwrap_or_default();
         here.leave_server();
+        // And the messages kept as they are, their encrypted drafts refused.
+        let kept = self.unsent_of(id);
+        let handed = self.sealing_along(id);
         // Starting again from the server: its old file isn't kept beside the new one.
         self.drop_account(id, Leaves::Nothing)?;
         let config = AccountConfig {
@@ -532,6 +540,8 @@ impl Session {
                 (w.account, w.from) = (new.clone(), from.clone());
             }
         }
+        self.keep_unsent_of(&new, kept);
+        self.sealing.extend(handed);
         if let Some(from) = self.accounts.iter().position(|x| x.config.id == new) {
             let mut moved = self.accounts.remove(from);
             moved.config.color = c.color;

@@ -441,4 +441,18 @@ impl MailApp {
             self.backend.submit(j);
         }
     }
+
+    /// As MailCraft closes: the jobs handed out, and what's said of them already taken in. A
+    /// draft to be encrypted is encrypted as it's handed out, and its refusal is said at once:
+    /// taken in now, the message is kept on this computer before the window goes (found in
+    /// review: it was kept there in plain text at every quit, the encrypted copy filed too).
+    /// Whether one of those couldn't be kept either: the window then stays open.
+    pub(super) fn flush_jobs_closing(&mut self) -> bool {
+        self.flush_jobs();
+        for e in self.backend.poll() {
+            self.session.apply(e);
+        }
+        self.flush_jobs();
+        self.session.take_unkept_on_close()
+    }
 }

@@ -231,7 +231,7 @@ impl Pool {
     }
 
     /// A draft encrypted to the account's own key, then saved (or kept, `keep`). Without the key
-    /// it's saved as it is, and the user is told.
+    /// it isn't, and its save says why ([`unsealed`]): never filed as it is.
     fn seal_pgp_draft(&mut self, account: &AccountConfig, raw: Private, folder: String, replaces: Option<mailcraft_model::MessageKey>, keep: bool) {
         let sealed = list(self.creds.as_ref(), account)
             .first()
@@ -243,13 +243,7 @@ impl Pool {
             });
         let raw = match sealed {
             Ok(s) => s,
-            Err(e) => {
-                self.sink.emit(Event::Notice {
-                    account: account.id.clone(),
-                    message: format!("the draft couldn't be encrypted, so it's saved as it is: {e}"),
-                });
-                raw.0
-            }
+            Err(e) => return self.sink.emit(unsealed(&account.id, &raw.0, &e, keep)),
         };
         let account = account.id.clone();
         self.submit(if keep { Job::KeepDraft { account, raw, folder, replaces } } else { Job::SaveDraft { account, raw, folder, replaces } });

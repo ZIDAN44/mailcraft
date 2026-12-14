@@ -577,3 +577,59 @@ fn download_in_about_updates_in_place() {
     click_named(&ctx, &mut a, "Download");
     assert_eq!(asked.borrow().opened, ["https://example.com/mailcraft-0.46.0.zip"]);
 }
+
+/// A message held for its encrypted save that this computer can't keep (`unsent.json` full),
+/// its account's certificate gone: the close it stops is the window's.
+fn held_unkept(a: &mut MailApp) {
+    let id = a.session.run("account.add", &json!({"email": "zoe@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    a.session.take_jobs();
+    let held = mailcraft_engine::Compose { id: 900, account: id, subject: "Plans".into(), encrypt: true, ..Default::default() };
+    a.session.saving.push(held);
+    let others: Vec<mailcraft_engine::Compose> =
+        (0..20).map(|i| mailcraft_engine::Compose { id: 1000 + i, subject: format!("Other {i}"), ..Default::default() }).collect();
+    a.session.store.as_ref().unwrap().save_doc("unsent.json", &others).unwrap();
+}
+
+/// Found in review of GHSA-8cfv-w723-3rmf: Restart now restarted into the update before the
+/// messages held for their saves were kept, so a keep that failed called off a close already
+/// restarting. Kept first: failed, nothing restarts.
+#[test]
+fn a_close_that_couldnt_keep_a_held_message_doesnt_restart() {
+    let (mut a, _) = app("update-restart-unkept");
+    let asked = updating(&mut a);
+    let ctx = egui::Context::default();
+    asked.borrow_mut().state = ready(false);
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![]);
+    held_unkept(&mut a);
+    a.act(Action::RestartToUpdate);
+    assert!(a.ui.restart_wanted && a.ui.close_now, "restarting");
+    frame(&ctx, &mut a, vec![]);
+    let commands = close(&ctx, &mut a).viewport_output.remove(&egui::ViewportId::ROOT).map(|v| v.commands).unwrap_or_default();
+    assert!(commands.contains(&egui::ViewportCommand::CancelClose), "{commands:?}");
+    assert!(!asked.borrow().restart, "not restarted");
+    assert_eq!(a.session.saving.len(), 1, "still held");
+}
+
+/// Found in review of GHSA-8cfv-w723-3rmf: Exit from the notification area's icon, its close
+/// called off as a held message couldn't be kept, left the window hidden: what it said went
+/// unseen. Shown, as a question about closing is.
+#[test]
+fn an_exit_that_couldnt_keep_a_held_message_shows_the_window() {
+    let (mut a, _) = app("tray-exit-unkept");
+    let asked = updating(&mut a);
+    asked.borrow_mut().tray = Some(crate::KeptOnClose::Hidden);
+    a.run("view.closeToTray", json!({"on": true}));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let closed = |a: &mut MailApp| close(&ctx, a).viewport_output.remove(&egui::ViewportId::ROOT).map(|v| v.commands).unwrap_or_default();
+    closed(&mut a);
+    assert!(a.ui.in_tray, "hidden");
+    held_unkept(&mut a);
+    let before = a.session.notices.len();
+    a.exit(&ctx);
+    let commands = closed(&mut a);
+    assert!(commands.contains(&egui::ViewportCommand::CancelClose), "{commands:?}");
+    assert!(commands.contains(&egui::ViewportCommand::Visible(true)) && !a.ui.in_tray, "shown: {commands:?}");
+    assert!(a.session.notices.len() > before, "said why");
+}

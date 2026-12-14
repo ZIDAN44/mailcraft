@@ -196,21 +196,20 @@ fn identity(account: String, done: std::result::Result<kept::Has, String>) -> Ev
 
 impl Pool {
     /// A draft encrypted to the account's own certificate, at once (it may be the last thing
-    /// before MailCraft closes). Without the key it stays as it is, and the user is told.
-    pub(crate) fn seal(&self, account: &AccountConfig, raw: Vec<u8>) -> Vec<u8> {
+    /// before MailCraft closes). Without the key it's `None`: not saved, and said so as the
+    /// draft's save, or its keep (`keep`; [`unsealed`]), never filed as it is (it went to the
+    /// server in plain text).
+    pub(crate) fn seal(&self, account: &AccountConfig, raw: Vec<u8>, keep: bool) -> Option<Vec<u8>> {
         let sealed = kept(self.creds.as_ref(), account).map_err(KeyError::Other).and_then(|me| {
             let own = me.chain.first().cloned().ok_or_else(|| other("the certificate is missing"))?;
             protect(&raw, &me, false, &[own], true, false)
         });
         forget_wrong_pin(self.creds.as_ref(), account, None, &sealed);
         match sealed {
-            Ok(s) => s,
+            Ok(s) => Some(s),
             Err(e) => {
-                self.sink.emit(Event::Notice {
-                    account: account.id.clone(),
-                    message: format!("the draft couldn't be encrypted, so it's saved as it is: {e}"),
-                });
-                raw
+                self.sink.emit(unsealed(&account.id, &raw, &e.to_string(), keep));
+                None
             }
         }
     }

@@ -21,7 +21,17 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
         Dialog::SaveChanges => {
             ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, "Want to save your changes?");
-            ui.label(RichText::new(tl!("The message is kept in Drafts if you save it.")).color(t.dim));
+            // One to be encrypted is kept in Drafts only encrypted, else on this computer: with
+            // nothing to encrypt it with, Save is refused, and keeps it here (found in review: it
+            // said Drafts).
+            let about = if s.compose.as_ref().is_some_and(|c| s.kept_here(c) && s.draft_refused(c)) {
+                tl!("With no certificate or key to encrypt it with, it isn't saved in Drafts: it's kept on this computer if you save it.")
+            } else if s.compose.as_ref().is_some_and(|c| s.kept_here(c)) {
+                tl!("The message is kept in Drafts, encrypted, if you save it.")
+            } else {
+                tl!("The message is kept in Drafts if you save it.")
+            };
+            ui.label(RichText::new(about).color(t.dim));
             ui.add_space(10.0);
             let mut keep = true;
             button_row(ui, |ui| {

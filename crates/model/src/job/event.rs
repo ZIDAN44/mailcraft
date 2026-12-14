@@ -2,6 +2,27 @@
 
 use super::*;
 
+/// Why a draft of a message to be encrypted wasn't saved on the server: the account's
+/// certificate or OpenPGP key couldn't be used. It's never saved there as it is; the message
+/// stays open, and is kept on this computer. A copy saved there earlier is as it was.
+pub const DRAFT_NOT_ENCRYPTED: &str = "The draft couldn't be encrypted, so it isn't saved on the server: it's kept on this computer, and the message stays open until its certificate or key can be used. A copy saved there before, or on its way, stays as it was.";
+
+/// [`DRAFT_NOT_ENCRYPTED`] or [`DRAFT_NO_KEY`], when this computer couldn't keep the message
+/// either (`unsent.json` full or not written): matched before them, as it holds neither's words
+/// that it's kept (found in review: a message lost was said to be kept).
+pub const DRAFT_NOT_KEPT: &str = "The draft couldn't be encrypted, so it isn't saved on the server, and this computer couldn't keep it either. The message stays open: don't close it until it's saved or sent, or encryption is turned off for it.";
+
+/// How many drafts an earlier version kept to be filed as they were still wait on this computer
+/// (`{n}`): there was no room to open them yet, or they can't be read.
+pub const DRAFTS_HELD: &str = "Drafts an earlier version kept unencrypted, still held on this computer and not saved on the server: {n}. MailCraft opens as many as there's room for each time it starts, once those already open are saved, sent or thrown away. One that can't be read stays held.";
+
+/// [`DRAFT_NOT_ENCRYPTED`], when the account has no certificate or OpenPGP key at all.
+pub const DRAFT_NO_KEY: &str = "This account has no certificate or OpenPGP key to encrypt the draft with, so it isn't saved on the server: it's kept on this computer. Set one up in File › Info › Security, or turn encryption off for this message. A copy saved there before, or on its way, stays as it was.";
+
+/// [`DRAFT_NO_KEY`], while the account's certificate or OpenPGP key is still being set up (an
+/// import on its way).
+pub const DRAFT_KEY_NOT_READY: &str = "This account's certificate or OpenPGP key is still being set up, so the draft isn't saved on the server yet: it's kept on this computer. Save it again once it's ready. A copy saved there before, or on its way, stays as it was.";
+
 /// What the network layer reports back.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "camelCase")]
@@ -46,8 +67,16 @@ pub enum Event {
         error: String,
     },
     /// A [`Job::SaveDraft`] done: the draft (its `Message-ID`, as written) is in Drafts on the
-    /// server, or kept on this computer for it (`error: None`), or neither could keep it.
+    /// server, or kept on this computer for it (`error: None`), or neither could keep it. Also a
+    /// draft of a message to be encrypted that couldn't be ([`DRAFT_NOT_ENCRYPTED`]): not saved.
     DraftSaved {
+        account: String,
+        message_id: String,
+        error: Option<String>,
+    },
+    /// A [`Job::KeepDraft`] done, as MailCraft closes: the draft (its `Message-ID`, as written) is
+    /// kept on this computer to be filed, or couldn't be (`error`).
+    DraftKept {
         account: String,
         message_id: String,
         error: Option<String>,

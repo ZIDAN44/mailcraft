@@ -238,6 +238,20 @@ fn sending_with_pgp_encrypts_to_known_keys_and_self() {
     assert!(s.seals_with_pgp(s.compose.as_ref().unwrap()));
 }
 
+/// A message to nobody yet, its encryption following its recipients, is kept in Drafts encrypted
+/// with the account's OpenPGP key ([`super::automatic`], with a certificate).
+#[test]
+fn a_draft_to_nobody_yet_is_kept_encrypted_with_openpgp() {
+    let mut s = with_key("pgp-automatic-nobody");
+    super::automatic::on_a_server(&mut s);
+    s.run("security.defaults", &json!({"sign": false, "encrypt": false, "autoEncrypt": true})).unwrap();
+    super::automatic::write(&mut s);
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    let jobs = s.take_jobs();
+    assert!(jobs.iter().any(|j| matches!(j, Job::Pgp { work: PgpWork::SealDraft { .. }, .. })), "{jobs:?}");
+    assert!(!jobs.iter().any(|j| matches!(j, Job::SaveDraft { .. } | Job::KeepDraft { .. })));
+}
+
 #[test]
 fn with_both_the_recipients_choose() {
     let mut s = with_key("pgp-both");

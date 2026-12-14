@@ -263,6 +263,7 @@ impl Session {
             return Err(CmdError::Params("that file is too big for a certificate".into()));
         }
         self.jobs.push(Job::ImportIdentity { account: config, data, password: mailcraft_model::Secret(password.to_string()) });
+        self.keys_coming.insert(account.to_string());
         Ok(serde_json::json!({ "importing": account }))
     }
 
@@ -445,8 +446,12 @@ impl Session {
     pub(super) fn apply_smime(&mut self, e: Event) {
         match e {
             Event::Identity { account, chain, older, for_reading, error } => match error {
-                Some(e) => self.notice(format!("The certificate couldn't be kept: {e}"), true),
+                Some(e) => {
+                    self.keys_coming.remove(&account);
+                    self.notice(format!("The certificate couldn't be kept: {e}"), true);
+                }
                 None => {
+                    self.keys_coming.remove(&account);
                     let s = self.smime.entry(account.clone()).or_default();
                     // The one just kept for reading is put first among the older ones.
                     let reading = older.first().filter(|_| for_reading).cloned();

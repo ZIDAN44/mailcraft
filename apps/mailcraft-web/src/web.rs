@@ -30,6 +30,7 @@ const MAX_FONT: usize = 40 << 20;
 pub fn start() {
     eframe::WebLogger::init(log::LevelFilter::Info).ok();
     keep_mailcrafts_keys();
+    ask_before_leaving();
     wasm_bindgen_futures::spawn_local(async {
         let Some(document) = web_sys::window().and_then(|w| w.document()) else {
             log::error!("no document");
@@ -187,6 +188,35 @@ fn keep_mailcrafts_keys() {
     claim.forget();
 }
 
+thread_local! {
+    /// Whether a message to be encrypted is open that the server has no copy of
+    /// ([`mailcraft_engine::Session::unsealed_open`]), as the last frame found.
+    static UNSEALED_OPEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The browser asks before the page goes (closed, reloaded, left) while a message to be
+/// encrypted is open that the server has no copy of: its draft couldn't be encrypted. The page
+/// keeps it with the rest of the cache (`unsent.json`, as it is, in IndexedDB, or in local
+/// storage without it), and it opens again; but what changed last is written at the end of a
+/// frame, and local storage refuses what it has no room for: the question is the last chance
+/// not to lose it (GHSA-8cfv-w723-3rmf).
+fn ask_before_leaving() {
+    use wasm_bindgen::closure::Closure;
+    let Some(window) = web_sys::window() else { return };
+    let ask = Closure::<dyn FnMut(web_sys::BeforeUnloadEvent)>::new(|e: web_sys::BeforeUnloadEvent| {
+        if UNSEALED_OPEN.with(std::cell::Cell::get) {
+            e.prevent_default();
+            // Browsers that don't take the above ask when a text is set; none shows it.
+            e.set_return_value("unsaved");
+        }
+    });
+    if let Err(e) = window.add_event_listener_with_callback("beforeunload", ask.as_ref().unchecked_ref()) {
+        log::warn!("the page won't ask before it goes: {e:?}");
+    }
+    // Kept for the page's life, as eframe keeps its own listeners.
+    ask.forget();
+}
+
 fn query() -> String {
     web_sys::window().and_then(|w| w.location().search().ok()).unwrap_or_default()
 }
@@ -292,6 +322,7 @@ impl WebShell {
 impl eframe::App for WebShell {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.app.ui(ui);
+        UNSEALED_OPEN.with(|u| u.set(self.app.session.unsealed_open()));
         if self.brought_in(frame) {
             return;
         }

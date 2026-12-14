@@ -493,7 +493,8 @@ const BROWSER_REVOCATION: &str = "the browser can't ask a certificate's authorit
 /// OpenPGP keys of one's own are the desktop app's for now (docs/gaps.md).
 const BROWSER_PGP: &str = "your OpenPGP keys are used by the MailCraft desktop app, not in the browser";
 
-/// OpenPGP work with the account's own keys: not in the browser (a draft is saved as it is).
+/// OpenPGP work with the account's own keys: not in the browser (a draft to be encrypted with
+/// them isn't saved).
 fn pgp(sh: &Rcs, id: &str, work: mailcraft_engine::model::PgpWork) {
     use mailcraft_engine::model::PgpWork;
     match work {
@@ -501,10 +502,7 @@ fn pgp(sh: &Rcs, id: &str, work: mailcraft_engine::model::PgpWork) {
         PgpWork::Protect { id: msg, .. } => {
             emit(sh, Event::Protected { account: id.to_string(), id: msg, raw: None, error: Some(BROWSER_PGP.into()) })
         }
-        PgpWork::SealDraft { raw, folder, replaces, .. } => {
-            notice(sh, id, format!("the draft couldn't be encrypted, so it's saved as it is: {BROWSER_PGP}"));
-            enqueue(sh, id, Task::Job(Box::new(Job::SaveDraft { account: id.to_string(), raw: raw.0, folder, replaces })));
-        }
+        PgpWork::SealDraft { raw, keep, .. } => emit(sh, crate::drafts::unsealed(id, &raw.0, BROWSER_PGP, keep)),
         PgpWork::Import { .. } | PgpWork::Use { .. } | PgpWork::Forget { .. } => {
             emit(sh, Event::PgpKeys { account: id.to_string(), keys: Vec::new(), imported: None, error: Some(BROWSER_PGP.into()) })
         }

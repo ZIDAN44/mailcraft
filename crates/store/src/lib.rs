@@ -296,6 +296,15 @@ impl Store {
         self.read_json(&self.root.join(safe_doc(name)))
     }
 
+    /// [`Store::load_doc`], an error when the document is larger than `max` bytes (it isn't read).
+    pub fn load_doc_at_most<T: DeserializeOwned + Default>(&self, name: &str, max: u64) -> Result<T> {
+        let path = self.root.join(safe_doc(name));
+        match self.files.len(&path) {
+            Ok(n) if n > max => Err(io_err(&path)(io::Error::new(io::ErrorKind::InvalidData, format!("{n} bytes, more than {max}")))),
+            _ => self.read_json(&path),
+        }
+    }
+
     pub fn save_doc<T: Serialize + ?Sized>(&self, name: &str, value: &T) -> Result<()> {
         self.write_json(&self.root.join(safe_doc(name)), value)
     }
@@ -303,6 +312,26 @@ impl Store {
     /// A small document kept with an account's cache (removed with it).
     pub fn load_account_doc<T: DeserializeOwned + Default>(&self, account: &str, name: &str) -> Result<T> {
         self.read_json(&self.account_dir(account).join(safe_doc(name)))
+    }
+
+    /// [`Store::load_account_doc`], an error when the document is larger than `max` bytes (it
+    /// isn't read).
+    pub fn load_account_doc_at_most<T: DeserializeOwned + Default>(&self, account: &str, name: &str, max: u64) -> Result<T> {
+        let path = self.account_dir(account).join(safe_doc(name));
+        match self.files.len(&path) {
+            Ok(n) if n > max => Err(io_err(&path)(io::Error::new(io::ErrorKind::InvalidData, format!("{n} bytes, more than {max}")))),
+            _ => self.read_json(&path),
+        }
+    }
+
+    /// [`Store::load_account_doc_bytes`], an error when it's longer than `max` bytes, told
+    /// without reading it.
+    pub fn load_account_doc_bytes_at_most(&self, account: &str, name: &str, max: u64) -> Result<Option<Vec<u8>>> {
+        let path = self.account_dir(account).join(safe_doc(name));
+        match self.files.len(&path) {
+            Ok(n) if n > max => Err(io_err(&path)(io::Error::new(io::ErrorKind::InvalidData, format!("{n} bytes, more than {max}")))),
+            _ => self.load_account_doc_bytes(account, name),
+        }
     }
 
     /// An account's document as it's kept, for a reader that checks it itself (one that can't be

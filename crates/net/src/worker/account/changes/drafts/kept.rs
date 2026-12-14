@@ -141,6 +141,10 @@ impl Worker {
         self.kept.waiting.retain(|h| hashes.contains(h));
         let (mut queued, mut others, mut later) = (VecDeque::new(), VecDeque::new(), VecDeque::new());
         for (d, hash) in kept.into_iter().zip(hashes) {
+            // Held back, to be opened again as a message being written: never filed as it is.
+            if d.held {
+                continue;
+            }
             match self.kept.failed.get_mut(&hash) {
                 None if self.kept.waiting.contains(&hash) => queued.push_back(d),
                 None => others.push_back(d),

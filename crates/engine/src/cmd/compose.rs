@@ -15,7 +15,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"id": number (from compose.list)}"#),
         CommandSpec::new("compose.keepAll", "Keep the messages being written", "Closing MailCraft", |s, _| {
-            let kept = s.keep_drafts();
+            let kept = s.keep_all()?;
             Ok(json!({ "kept": kept }))
         }),
         CommandSpec::new("compose.update", "Edit message", "Message", compose_update).leaves_body()

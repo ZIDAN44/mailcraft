@@ -53,10 +53,16 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
         Dialog::SaveOnClose(n) => {
             ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, if *n == 1 { "Save the message you're writing?" } else { "Save the messages you're writing?" });
-            let about = if *n == 1 {
-                tl!("It's kept in Drafts if you save it.").to_string()
-            } else {
-                tf!("{n} messages are being written. They're kept in Drafts if you save them.", n = n)
+            // Those to be encrypted are kept on this computer, and in Drafts only encrypted.
+            let sealed = s.all_composes().any(|c| s.written(c) && s.kept_here(c));
+            let about = match (*n == 1, sealed) {
+                (true, false) => tl!("It's kept in Drafts if you save it.").to_string(),
+                (true, true) => tl!("It's kept on this computer if you save it, and in Drafts only encrypted.").to_string(),
+                (false, false) => tf!("{n} messages are being written. They're kept in Drafts if you save them.", n = n),
+                (false, true) => tf!(
+                    "{n} messages are being written. They're kept in Drafts if you save them; those to be encrypted on this computer, and in Drafts only encrypted.",
+                    n = n
+                ),
             };
             ui.add(egui::Label::new(RichText::new(about).color(t.dim)).wrap());
             ui.add_space(10.0);
@@ -70,8 +76,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     keep = false;
                 }
                 if widgets::primary_button(ui, "Save", t, true).clicked() {
-                    acts.push(Action::Run("compose.keepAll", json!({})));
-                    acts.push(Action::CloseAnyway);
+                    acts.push(Action::KeepAllAndClose);
                     keep = false;
                 }
             });

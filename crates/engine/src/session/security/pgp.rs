@@ -215,6 +215,7 @@ impl Session {
         }
         let work = PgpWork::Import { file: Private(data), passphrase: mailcraft_model::Secret(passphrase.to_string()) };
         self.jobs.push(Job::Pgp { account: config, work });
+        self.keys_coming.insert(account.to_string());
         Ok(serde_json::json!({ "importing": account }))
     }
 
@@ -407,6 +408,7 @@ impl Session {
     pub(super) fn apply_pgp(&mut self, e: Event) {
         match e {
             Event::PgpKeys { account, keys, imported, error } => {
+                self.keys_coming.remove(&account);
                 if error.is_none() || !keys.is_empty() {
                     let had = self.can_protect(&account);
                     self.pgp.settings.entry(account.clone()).or_default().keys = keys;

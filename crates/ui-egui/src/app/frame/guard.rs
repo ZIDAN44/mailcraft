@@ -161,7 +161,13 @@ impl MailApp {
                 Ok(kept) => log::info!("{kept} message(s) being written kept as drafts"),
                 Err(_) => log::error!("keeping what's being written as drafts panicked too"),
             }
-            self.flush_jobs();
+            // The worker's answers taken in, as a close does (found in the eighth review: a
+            // message whose encryption was refused then was kept nowhere); guarded too.
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.flush_jobs_closing())) {
+                Ok(true) => log::error!("a message to be encrypted couldn't be kept on this computer either"),
+                Ok(false) => {}
+                Err(_) => log::error!("handing out what's being written panicked too"),
+            }
             return Some(payload);
         }
         log::error!("the window's {part:?} panicked and was stopped; MailCraft goes on");

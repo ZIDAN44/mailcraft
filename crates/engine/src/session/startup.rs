@@ -41,6 +41,9 @@ impl Session {
             composes: Vec::new(),
             sent_away: Vec::new(),
             saving: Vec::new(),
+            sealing: Vec::new(),
+            unkept_on_close: false,
+            keys_coming: HashSet::new(),
             quiet_saves: HashSet::new(),
             templates: Arc::default(),
             templates_shown: Arc::default(),
@@ -225,6 +228,8 @@ impl Session {
         s.restore_unsent();
         s.load_pim();
         s.load_smime();
+        // Once the accounts' certificates and keys are known.
+        s.hold_plain_kept_drafts();
         s.view = s.default_view();
         s.refresh_list();
         s

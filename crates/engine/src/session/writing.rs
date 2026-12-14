@@ -187,6 +187,16 @@ pub struct Compose {
     /// Its saving on its own every few minutes (issue #327).
     #[serde(skip)]
     pub autosave: AutoSave,
+    /// To be encrypted, and its last version kept on this computer alone (`unsent.json`): the
+    /// server has no copy of it encrypted, as none could be made (GHSA-8cfv-w723-3rmf). Until one
+    /// is, or it's sent or thrown away.
+    #[serde(skip)]
+    pub unsealed_here: bool,
+    /// Its saves that were on the way when a newer version of it was refused for want of
+    /// encryption, and kept on this computer: done, they don't take it from there (found in
+    /// review: an older save said done took away the newer version kept).
+    #[serde(skip)]
+    pub refused_with: u32,
 }
 
 impl Compose {
@@ -358,6 +368,12 @@ impl Session {
         if c.sending && self.sent_away.len() < 64 {
             self.sent_away.push(c.clone());
         }
+        // Thrown away: what this computer kept of it goes too. One being sent goes once it's
+        // sent ([`Session::finish_sent`]).
+        if !c.sending {
+            self.drop_from_unsent(&c);
+            self.gone_for_good(|s| s.id == c.id);
+        }
         Some(c)
     }
 
@@ -429,6 +445,7 @@ impl Session {
             seven_bit: false,
             keep_bcc: kept,
             source,
+            follows_recipients: kept && self.to_nobody_yet(c),
         })
     }
 
@@ -655,8 +672,10 @@ impl Session {
         if let Some(draft) = self.listed_copy(c) {
             self.apply_op(&draft.account.clone(), Op::Expunge { keys: vec![draft] });
         }
-        // Its draft's follow-up went with it.
+        // Its draft's follow-up went with it, and so did what this computer kept of it.
         self.forget_draft_follow_up(&c.draft_id);
+        self.drop_from_unsent(c);
+        self.gone_for_good(|s| s.id == c.id);
         if self.compose.as_ref().is_some_and(|x| x.id == c.id) {
             self.compose = None;
         }

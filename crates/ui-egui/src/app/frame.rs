@@ -142,7 +142,12 @@ impl MailApp {
         // app ends, and be lost (found in review).
         let kept = self.session.keep_drafts();
         log::info!("graphics: {kept} message(s) being written kept as drafts");
-        self.flush_jobs();
+        // The worker's answers taken in, as a close does: a message whose encryption is refused
+        // as it's handed out is kept on this computer then (found in the eighth review: handed
+        // out alone, it was kept nowhere). Nothing can be shown, so it's said in the log.
+        if self.flush_jobs_closing() {
+            log::error!("graphics: a message to be encrypted couldn't be kept on this computer either");
+        }
         self.ui.dialog = None;
         self.ui.closing_anyway = true;
         self.ui.close_now = true;
@@ -221,19 +226,41 @@ impl MailApp {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
                     ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                 }
-            } else if self.ui.restart_wanted {
-                // Restart now, and nothing stopped the close: the new version opens once installed.
-                self.services.restart_to_update();
-            }
-            if !asked {
+            } else {
                 // Closing, however it was decided (nothing to ask, Don't save, Close anyway, the
                 // graphics lost): the messages held while their drafts were on the way to the
                 // server were chosen to be kept, and the save may never finish (#53). On this
                 // computer now, with the pool, as a minimized window draws no frame to send them.
                 // Messages waiting to be undone go now, rather than at the next start.
                 let released = self.session.release_undo_holds();
-                if self.session.keep_held() > 0 || released {
-                    self.flush_jobs();
+                let kept = self.session.keep_held();
+                // Messages to be encrypted this computer couldn't keep: still held, or open
+                // again, and the window stays open to say so, shown (Exit from the notification
+                // area's icon) and no update restarted (found in review: they were lost).
+                let unkept = match &kept {
+                    Ok(_) => self.flush_jobs_closing(),
+                    Err(e) => {
+                        self.session.notice(e.to_string(), true);
+                        if released {
+                            self.flush_jobs();
+                        }
+                        true
+                    }
+                };
+                // With the graphics lost it can say nothing, nor be answered: it closes all the
+                // same (found in review: it was kept running, its window dead).
+                if unkept && self.ui.graphics_lost {
+                    log::error!("graphics: a message to be encrypted couldn't be kept on this computer");
+                } else if unkept {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                    (self.ui.closing_anyway, self.ui.quit_wanted, self.ui.restart_wanted) = (false, false, false);
+                    self.show_window(ctx);
+                    return;
+                }
+                if self.ui.restart_wanted {
+                    // Restart now, and nothing stopped the close: the new version opens once
+                    // installed.
+                    self.services.restart_to_update();
                 }
             }
         }

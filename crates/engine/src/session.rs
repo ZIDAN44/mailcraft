@@ -367,6 +367,20 @@ pub struct Session {
     /// held here, out of sight, until the server or this computer has kept the draft
     /// ([`Event::DraftSaved`]), and given back to be written if neither could.
     pub saving: Vec<Compose>,
+    /// Messages handed out to be kept as drafts, each with whether it was as MailCraft closes:
+    /// those to be encrypted filed encrypted, not kept as they are on this computer (found in
+    /// review: they were, in plain text, at every quit), and the rest kept on this computer
+    /// first. One whose draft is refused, or not kept, is kept here as it is when it's to be
+    /// encrypted, and otherwise comes back open ([`Session::draft_saved`]; found in review: a POP
+    /// account's, and one held for its save, were lost). One sent since is `sending`.
+    pub(crate) sealing: Vec<(Compose, bool)>,
+    /// One of those couldn't be kept here either: the window doesn't close
+    /// ([`Session::take_unkept_on_close`]).
+    pub(crate) unkept_on_close: bool,
+    /// Accounts whose certificate or OpenPGP key is on its way (imported, or a key found on a
+    /// card taken): a draft to be encrypted meanwhile is said to wait for it, not that there's
+    /// none ([`mailcraft_model::DRAFT_KEY_NOT_READY`], found in review).
+    pub(crate) keys_coming: HashSet<String>,
     /// The accounts whose last draft save to end was one made on its own (issue #327): where
     /// that draft went ([`Event::DraftNotice`]) isn't said, as the message says it was saved.
     pub(crate) quiet_saves: HashSet<String>,
@@ -636,6 +650,9 @@ impl Session {
         self.drop_handed(params);
         // What the organisation locked stays as it locked it (issue #245), whatever ran.
         self.hold_org_locks();
+        // A message no longer to be encrypted, or no longer from a server account, isn't kept
+        // on this computer as one (found in review: kept, it opened at every start).
+        self.unsent_follows();
         result
     }
 

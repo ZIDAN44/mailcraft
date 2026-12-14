@@ -19,6 +19,9 @@ pub enum Action {
     Run(&'static str, Value),
     /// Close MailCraft though online-only accounts hold unsent mail or changes (issue #4).
     CloseAnyway,
+    /// Closing, the messages being written kept first: closed only once they are, else what
+    /// went wrong is said and MailCraft stays open (found in review: it closed whatever).
+    KeepAllAndClose,
     /// Close, install the downloaded version, and open it.
     RestartToUpdate,
     /// File › About's Download (issue #386): the newer version downloaded in place, as an
@@ -381,6 +384,13 @@ impl MailApp {
             Action::StepWindow(key, by) => self.step_window(&key, by),
             // Closing.
             Action::CloseAnyway => self.close_anyway(),
+            Action::KeepAllAndClose => match self.session.run("compose.keepAll", &json!({})) {
+                // A message whose encryption is refused as it's handed out is kept here first;
+                // one that can't be stays open.
+                Ok(_) if self.flush_jobs_closing() => {}
+                Ok(_) => self.close_anyway(),
+                Err(e) => self.session.notice(e.to_string(), true),
+            },
             Action::RestartToUpdate => self.restart_to_update(),
             Action::UpdateNow(page) => self.update_now(page),
             Action::CompactOnClose(account) => self.compact_on_close(account),

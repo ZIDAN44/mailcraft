@@ -24,7 +24,7 @@ pub mod work;
 pub use check::{Checked, CheckedAt};
 pub use compact::*;
 pub use eta::Eta;
-pub use event::Event;
+pub use event::{DRAFT_KEY_NOT_READY, DRAFT_NO_KEY, DRAFT_NOT_ENCRYPTED, DRAFT_NOT_KEPT, DRAFTS_HELD, Event};
 pub use import::*;
 pub use keys::{HeldKey, Revocation};
 pub use op::{FollowUpDay, Op};

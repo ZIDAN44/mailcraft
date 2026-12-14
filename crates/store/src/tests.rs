@@ -356,3 +356,15 @@ fn online_only_with_a_file_that_cant_be_read_keeps_it() {
     s.set_online_only("a1", true).unwrap();
     assert_eq!((s.load_ops("a1").unwrap().len(), s.load_folder("a1", "INBOX").unwrap().messages.len()), (1, 1));
 }
+
+/// Found in review of GHSA-8cfv-w723-3rmf: a document read whatever its size. One past the
+/// most asked for isn't read: an error, never taken for none (whoever reads it would write over
+/// it); one missing is none.
+#[test]
+fn a_document_past_its_size_isnt_read() {
+    let s = Store::memory();
+    s.save_doc("kept.json", &vec!["a".repeat(64)]).unwrap();
+    assert!(s.load_doc_at_most::<Vec<String>>("kept.json", 16).is_err());
+    assert_eq!(s.load_doc_at_most::<Vec<String>>("kept.json", 1 << 10).unwrap().len(), 1);
+    assert!(s.load_doc_at_most::<Vec<String>>("none.json", 16).unwrap().is_empty());
+}

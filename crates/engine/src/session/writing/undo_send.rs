@@ -80,6 +80,10 @@ impl Session {
         c.sending = false;
         c.error = None;
         let id = c.id;
+        // What was kept of it here went as it was sent, and its saves' refusals aren't of this
+        // one's (found in the thirty-sixth review: saved encrypted again, it still counted as
+        // kept on this computer alone).
+        (c.unsealed_here, c.refused_with) = (false, 0);
         self.open_compose(c);
         self.after_outbox_change();
         Ok(serde_json::json!({ "compose": id }))

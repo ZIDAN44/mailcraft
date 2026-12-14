@@ -7,6 +7,7 @@ use crate::session::{Lock, Seal};
 use mailcraft_smime as smime;
 
 mod addresses;
+mod automatic;
 mod pgp;
 mod quick_forward;
 mod sender;
