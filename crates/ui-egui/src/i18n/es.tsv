@@ -746,6 +746,7 @@
 	Cut	Cortar
 	Copy	Copiar
 	Paste	Pegar
+	Paste as plain text	Pegar como texto sin formato
 	Select all	Seleccionar todo
 	Link…	Vínculo…
 	Open link	Abrir vínculo
@@ -920,6 +921,7 @@
 	On this computer	En este equipo
 	Open…	Abrir…
 	Remove account	Quitar cuenta
+	Account added: {address}	Cuenta añadida: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Guarda tus reglas en un archivo, para conservarlas o usarlas en otro equipo.
 	Rules saved in {file}: {n}	Reglas guardadas en {file}: {n}
 	Save {n} Selected…	Guardar {n} seleccionados…
@@ -2365,6 +2367,7 @@ count	occurrences	repeticiones
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Mayús+{n}
 	Ctrl+Space	Ctrl+Espacio
+	Ctrl+Shift+V	Ctrl+Mayús+V
 	Services	Servicios
 	Hide MailCraft	Ocultar MailCraft
 	Hide others	Ocultar otros
@@ -2501,3 +2504,210 @@ count	occurrences	repeticiones
 	Use this computer's time zone	Usar la zona horaria de este equipo
 	Different hours each day	Horas distintas cada día
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange recibe el inicio más temprano y el final más tardío; un servidor de calendario, las horas de cada día
+	1 item	1 elemento
+	{n} items	{n} elementos
+	{n} unread	{n} sin leer
+	{n} selected	{n} seleccionados
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	Botón propio del mensaje en la lista
+	Add a meeting host	Agregar un servidor de reuniones
+	Add account	Agregar cuenta
+	Add message files to a folder	Agregar archivos de mensaje a una carpeta
+	Add or change an address	Agregar o cambiar una dirección
+	Add sender to contacts	Agregar el remitente a los contactos
+	Address book to open with	Libreta de direcciones al abrir
+	All inboxes	Todas las bandejas de entrada
+	Allow searching the directory	Permitir buscar en el directorio
+	Answer an invitation	Responder a una invitación
+	Answer the invitation	Responder a la invitación
+	Arrange notes	Organizar las notas
+	Arrange tasks	Organizar las tareas
+	Ask for read receipts	Pedir confirmaciones de lectura
+	AutoArchive settings	Configuración de Autoarchivar
+	Can it be encrypted?	¿Se puede cifrar?
+	Categories not in the list	Categorías que no están en la lista
+	Change view	Cambiar vista
+	Check account settings	Comprobar la configuración de la cuenta
+	Check for new mail every	Comprobar si hay correo nuevo cada
+	Choose default signature	Elegir la firma predeterminada
+	Close shared calendar	Cerrar calendario compartido
+	Close the message source	Cerrar el código fuente del mensaje
+	Close the message window	Cerrar la ventana del mensaje
+	Collapse or expand in the folder pane	Contraer o expandir en el panel de carpetas
+	Collapse or expand the folder open	Contraer o expandir la carpeta abierta
+	Commands agents run without asking	Comandos que los agentes ejecutan sin preguntar
+	Connect through Microsoft Graph	Conectarse a través de Microsoft Graph
+	Copy to	Copiar a
+	Customize Search Folder	Personalizar carpeta de búsqueda
+	Data file health	Estado del archivo de datos
+	Dates and times	Fechas y horas
+	Day, week or month	Día, semana o mes
+	Delete Quick Step	Eliminar paso rápido
+	Delete a rule on the server	Eliminar una regla del servidor
+	Delete category	Eliminar categoría
+	Delete contact	Eliminar contacto
+	Delete event	Eliminar evento
+	Delete folder	Eliminar carpeta
+	Delete note	Eliminar nota
+	Delete rule	Eliminar regla
+	Delete signature	Eliminar firma
+	Delete task	Eliminar tarea
+	Delete template	Eliminar plantilla
+	Desktop notifications	Notificaciones de escritorio
+	Do a Quick Step	Ejecutar un paso rápido
+	Don't show pictures from this sender	No mostrar imágenes de este remitente
+	Edit a junk list	Editar una lista de correo no deseado
+	Edit draft	Editar borrador
+	Edit event	Editar evento
+	Edit message	Editar mensaje
+	Edit note	Editar nota
+	Edit queued message	Editar mensaje en espera
+	Edit task	Editar tarea
+	Empty folder	Vaciar carpeta
+	Events	Eventos
+	Everything with this person	Todo con esta persona
+	Export categories	Exportar categorías
+	Find addresses on the server	Buscar direcciones en el servidor
+	Find server settings	Buscar la configuración del servidor
+	Focused / Other	Prioritarios / Otros
+	Folder's AutoArchive settings	Configuración de Autoarchivar de la carpeta
+	Forget someone's key	Olvidar la clave de alguien
+	Go to a date	Ir a una fecha
+	Hide completed tasks	Ocultar tareas completadas
+	Ignore conversation	Ignorar la conversación
+	Import again	Volver a importar
+	Import key	Importar clave
+	Import someone's key	Importar la clave de alguien
+	Import status	Estado de la importación
+	Insert picture	Insertar imagen
+	Insert template	Insertar plantilla
+	Invitations into the calendar as tentative	Invitaciones en el calendario como provisionales
+	Junk Email options	Opciones de correo no deseado
+	Keep events on this computer	Guardar los eventos en este equipo
+	Keep the messages being written	Conservar los mensajes que se están escribiendo
+	List messages	Listar mensajes
+	Look at a data file	Examinar un archivo de datos
+	Mail, Calendar, People, Tasks or Notes	Correo, Calendario, Personas, Tareas o Notas
+	MailCraft is idle	MailCraft está inactivo
+	Make a room the default	Usar una sala por defecto
+	Mark as read when opened	Marcar como leído al abrir
+	Messages being written	Mensajes que se están escribiendo
+	Messages on a light background	Mensajes sobre fondo claro
+	Months in the side pane	Meses en el panel lateral
+	Move a rule on the server	Mover una regla del servidor
+	Move account	Mover cuenta
+	Move event	Mover evento
+	Move events to the server's calendar	Mover los eventos al calendario del servidor
+	Move folder	Mover carpeta
+	Move mailbox	Mover buzón
+	Move to Focused	Mover a Prioritarios
+	Move to Other	Mover a Otros
+	New messages in their own window	Mensajes nuevos en su propia ventana
+	Next folder	Carpeta siguiente
+	Next free time for everyone	Siguiente tiempo libre para todos
+	Next unread message	Siguiente mensaje no leído
+	Online only	Solo en línea
+	Open Search Folder	Abrir carpeta de búsqueda
+	Open attached message	Abrir mensaje adjunto
+	Open message	Abrir mensaje
+	Open progress on Send / Receive	Abrir el progreso al empezar a enviar y recibir
+	Open shared calendar	Abrir calendario compartido
+	OpenPGP keys	Claves OpenPGP
+	OpenPGP options	Opciones de OpenPGP
+	People's OpenPGP keys	Claves OpenPGP de las personas
+	Pick a name	Elegir un nombre
+	Picture size	Tamaño de la imagen
+	Pin / Unpin	Anclar / Desanclar
+	Plain text / Formatted	Texto sin formato / Con formato
+	Plain top bar	Barra superior sencilla
+	Play a sound with new mail notifications	Reproducir un sonido con las notificaciones de correo nuevo
+	Preview attachment	Vista previa del archivo adjunto
+	Previous folder	Carpeta anterior
+	Previous unread message	Mensaje no leído anterior
+	Put folder in place	Colocar la carpeta
+	Put in the calendar	Poner en el calendario
+	Quick Step 1	Paso rápido 1
+	Quick Step 2	Paso rápido 2
+	Quick Step 3	Paso rápido 3
+	Quick Step 4	Paso rápido 4
+	Quick Step 5	Paso rápido 5
+	Quick Step 6	Paso rápido 6
+	Quick Step 7	Paso rápido 7
+	Quick Step 8	Paso rápido 8
+	Quick Step 9	Paso rápido 9
+	Quick Steps	Pasos rápidos
+	Read / Unread	Leído / No leído
+	Read message	Leer mensaje
+	Reading pane options	Opciones del panel de lectura
+	Record guests' answers as they arrive	Anotar las respuestas de los invitados cuando llegan
+	Refresh address books	Actualizar libretas de direcciones
+	Refresh subscribed calendars	Actualizar calendarios suscritos
+	Remember a search	Recordar una búsqueda
+	Reminders	Avisos
+	Remove OpenPGP key	Quitar clave OpenPGP
+	Remove a meeting host	Quitar un servidor de reuniones
+	Remove a meeting room	Quitar una sala de reuniones
+	Remove a shared mailbox	Quitar un buzón compartido
+	Remove a subscribed calendar	Quitar un calendario suscrito
+	Remove an address	Quitar una dirección
+	Remove attachment	Quitar archivo adjunto
+	Remove certificate	Quitar certificado
+	Replace rules	Reemplazar las reglas
+	Replies and forwards in their own window	Respuestas y reenvíos en su propia ventana
+	Rooms	Salas
+	Rules on the server	Reglas del servidor
+	Run AutoArchive now	Ejecutar Autoarchivar ahora
+	Run my rules on the server again	Volver a ejecutar mis reglas en el servidor
+	Run rules now	Ejecutar reglas ahora
+	Save a rule on the server	Guardar una regla en el servidor
+	Save all attachments	Guardar todos los datos adjuntos
+	Save as PDF	Guardar como PDF
+	Save attachment	Guardar archivo adjunto
+	Save calendar as PDF	Guardar calendario como PDF
+	Save contact as PDF	Guardar contacto como PDF
+	Save event as PDF	Guardar evento como PDF
+	Save note's file	Guardar el archivo de la nota
+	Save people as PDF	Guardar personas como PDF
+	Save picture	Guardar imagen
+	Save task as PDF	Guardar tarea como PDF
+	Save tasks as PDF	Guardar tareas como PDF
+	Save template	Guardar plantilla
+	Scroll the message down	Desplazar el mensaje hacia abajo
+	Scroll the message up	Desplazar el mensaje hacia arriba
+	Search the calendar	Buscar en el calendario
+	Search the directory	Buscar en el directorio
+	Select	Seleccionar
+	Select to here	Seleccionar hasta aquí
+	Show All Inboxes in Favorites	Mostrar Todas las bandejas de entrada en Favoritos
+	Show All Sent in Favorites	Mostrar Todos los enviados en Favoritos
+	Show Favorites	Mostrar Favoritos
+	Show HTML formatted	Mostrar HTML con formato
+	Show a task list	Mostrar una lista de tareas
+	Show as conversations	Mostrar como conversaciones
+	Show more from the server	Mostrar más del servidor
+	Show or hide a calendar	Mostrar u ocultar un calendario
+	Show or hide a calendar group	Mostrar u ocultar un grupo de calendarios
+	Show pictures from a sender	Mostrar imágenes de un remitente
+	Show sender addresses in the message list	Mostrar las direcciones de remitentes en la lista de mensajes
+	Show the signature's pictures	Mostrar las imágenes de la firma
+	Sign and encrypt	Firmar y cifrar
+	Sign in with the browser	Iniciar sesión con el navegador
+	Sign or encrypt new messages	Firmar o cifrar los mensajes nuevos
+	Start MailCraft with its window put away	Iniciar MailCraft con su ventana oculta
+	Stop importing	Detener la importación
+	Stop trusting this certificate	Dejar de confiar en este certificado
+	Suggest recipients	Sugerir destinatarios
+	Switch to a message being written	Cambiar a un mensaje que se está escribiendo
+	Tag mail from outside the organisation	Etiquetar el correo de fuera de la organización
+	The unread count on the notification area's icon	El número de no leídos en el icono del área de notificación
+	Turn a rule on the server on or off	Activar o desactivar una regla del servidor
+	Turn automatic replies on or off	Activar o desactivar las respuestas automáticas
+	Unsnooze	Dejar de posponer
+	Update the calendar	Actualizar el calendario
+	Use the mail service's servers	Usar los servidores del servicio de correo
+	Use this certificate	Usar este certificado
+	Wait before sending, to undo Send	Esperar antes de enviar, para deshacer el envío
+	What Ctrl+Enter does in a message	Lo que hace Ctrl+Entrar en un mensaje
+	Work time	Horario laboral
+	Write to a mailto: link	Escribir a un vínculo mailto:
+	Your details for your organisation's signature	Tus datos para la firma de tu organización

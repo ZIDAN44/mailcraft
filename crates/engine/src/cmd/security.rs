@@ -70,7 +70,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .when(|s| (!s.jmap_only).then_some("the desktop app keeps certificates in the system's keychain"))
         .params(r#"{"on"?: bool (default true; false forgets the kept password), "account"?: string}"#)
         .asks(),
-        CommandSpec::new("compose.security", "Sign and Encrypt", "Message › Options", |s, v| {
+        CommandSpec::new("compose.security", "Sign and encrypt", "Message › Options", |s, v| {
             let c = s.composing()?;
             let wants = p::bool(v, "sign") == Some(true) || p::bool(v, "encrypt") == Some(true);
             if wants && !s.can_protect(&c.account) {

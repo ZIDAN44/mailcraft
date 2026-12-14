@@ -37,7 +37,8 @@ impl Session {
             Op::SetKeyword { keys, keyword, .. } => (
                 keys,
                 filter == ListFilter::Categorized,
-                keyword.eq_ignore_ascii_case(FOLLOW_UP_COMPLETE) && self.prefs.arrange == Arrange::Flag,
+                (keyword.eq_ignore_ascii_case(FOLLOW_UP_COMPLETE) && self.prefs.arrange == Arrange::Flag)
+                    || (self.prefs.arrange == Arrange::Categories && !mailcraft_model::organize::keywords::is_system_keyword(keyword)),
                 keyword.eq_ignore_ascii_case(PINNED),
                 false,
             ),
@@ -97,7 +98,7 @@ impl Session {
                 });
             }
             if rearranged {
-                arrange_list(&mut list, self.prefs.arrange, self.prefs.reverse_sort);
+                arrange_list(&mut list, self.prefs.arrange, self.prefs.reverse_sort, &self.prefs.categories);
             }
             self.take_list(list);
             return true;

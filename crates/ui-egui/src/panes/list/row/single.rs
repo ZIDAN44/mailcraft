@@ -36,7 +36,7 @@ impl MessageRow<'_> {
             let g = widgets::one_line(ui, text, caption.clone(), color, x1 - x0);
             p.galley(egui::pos2(mr.start(x0, g.size().x), line1 + 1.0), g, color);
         };
-        // Quiet, read or not (the bar and the sender say unread).
+        // Quiet, read or not (the dot and the sender say unread).
         if let Some(span) = self.span(ListColumn::Received) {
             text_in(&crate::i18n::date(&dates::list_time(m.when(), &s.clock)), span, t.dim);
         }

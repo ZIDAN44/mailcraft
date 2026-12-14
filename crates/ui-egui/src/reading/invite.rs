@@ -96,12 +96,12 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                     }
                     // Passed on to someone else, where the organizer allows it (issue #234).
                     if mailcraft_engine::forwarding_allowed(e) && widgets::pill_button(ui, Icon::Forward, "Forward", &t).clicked() {
-                        let f = crate::pim_dialogs::PassForm::new(crate::pim_dialogs::Passing::Forward, &e.uid, &e.summary, None);
+                        let f = crate::pim_dialogs::PassForm::new(crate::pim_dialogs::Passing::Forward, None, &e.uid, &e.summary, None);
                         acts.push(Action::Dialog(crate::Dialog::PassMeeting(f)));
                     }
                     // Someone else to go in the user's place (issue #254), when they're a guest.
                     if inv.delegable && widgets::pill_button(ui, Icon::People, "Delegate", &t).clicked() {
-                        let f = crate::pim_dialogs::PassForm::new(crate::pim_dialogs::Passing::Delegate, &e.uid, &e.summary, None);
+                        let f = crate::pim_dialogs::PassForm::new(crate::pim_dialogs::Passing::Delegate, None, &e.uid, &e.summary, None);
                         acts.push(Action::Dialog(crate::Dialog::PassMeeting(f)));
                     }
                     // A new time, where the organizer takes proposals (issue #238).

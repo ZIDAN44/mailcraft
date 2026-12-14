@@ -113,6 +113,11 @@ fn a_columns_name_arranges_the_list_by_it() {
     let received = at(&drawn(&ctx, &mut a, SIZE), "Received");
     click(&ctx, &mut a, received.center());
     assert_eq!((a.session.prefs.arrange, a.session.prefs.reverse_sort), (mailcraft_engine::Arrange::Date, false));
+    // The categories' column too, A to Z (issue #456).
+    let categories = at(&drawn(&ctx, &mut a, SIZE), "Categories");
+    click(&ctx, &mut a, categories.center());
+    assert_eq!((a.session.prefs.arrange, a.session.prefs.reverse_sort), (mailcraft_engine::Arrange::Categories, false));
+    at(&drawn(&ctx, &mut a, SIZE), "Categories ↑");
 }
 
 /// The border after the sender's column dragged 60 points: the column 60 wider, the subject's

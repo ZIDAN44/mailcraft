@@ -1,5 +1,5 @@
 //! Edit items, done by the text box being typed in (the search box here): the Mac menu bar's,
-//! and a text box's right-click menu's.
+//! and a text box's right-click menu's; and pasting as plain text into a message.
 
 use super::*;
 use crate::{EditItem, edit_item_input};
@@ -157,4 +157,87 @@ fn a_password_is_never_cut_or_copied() {
         run(vec![Event::Key { key: Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
         run(vec![]);
     }
+}
+
+/// Issue #464: text copied from a web page, pasted into a message with Ctrl+Shift+V or the text's
+/// **Paste as plain text**, is its text alone, written as the text where it goes; Ctrl+V keeps
+/// its look. Where no text is typed in, Ctrl+Shift+V is still Move to a folder.
+#[test]
+fn ctrl_shift_v_pastes_the_text_alone() {
+    let (mut a, _) = app("paste-plain");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let mut board = Board(Some("Big news".into()));
+    let mut t = 0.0;
+    let mut step = |a: &mut MailApp, events: Vec<Event>| {
+        t += 2.0;
+        at(&ctx, a, &mut board, t, events, None);
+    };
+    let cs = Modifiers::COMMAND | Modifiers::SHIFT;
+    // Not typing: Move to a folder, as ever.
+    step(&mut a, vec![]);
+    step(&mut a, vec![key(Key::V, cs)]);
+    assert!(matches!(a.ui.dialog, Some(crate::Dialog::MoveTo { .. })), "Move to a folder");
+    a.ui.dialog = None;
+
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": "ann@x.example", "subject": "News", "body": "Read: "}));
+    step(&mut a, vec![]);
+    let id = crate::rich_edit::body_id(a.session.compose.as_ref().expect("a message is written"));
+    ctx.memory_mut(|m| m.request_focus(id));
+    let mut state = egui::TextEdit::load_state(&ctx, id).unwrap_or_default();
+    state.cursor.set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(6))));
+    state.store(&ctx, id);
+    step(&mut a, vec![]);
+    crate::TEST_CLIPBOARD_HTML.with(|h| *h.borrow_mut() = Some("<p><b>Big news</b></p>".to_string()));
+    let body = |a: &MailApp| a.session.compose.as_ref().map(|c| (c.body.clone(), c.styles.style(7).bold, c.styles.style(15).bold));
+    step(&mut a, vec![key(Key::V, cs)]);
+    assert_eq!(body(&a).map(|b| (b.0, b.1)), Some(("Read: Big news".to_string(), false)), "its text alone");
+    assert!(a.ui.dialog.is_none(), "not Move to a folder");
+    step(&mut a, vec![key(Key::V, Modifiers::COMMAND)]);
+    assert_eq!(body(&a), Some(("Read: Big newsBig news".to_string(), false, true)), "Ctrl+V keeps its look");
+
+    // From the text's right-click menu, copied in italics this time: written as the bold text
+    // before it.
+    crate::TEST_CLIPBOARD_HTML.with(|h| *h.borrow_mut() = Some("<p><i>Big news</i></p>".to_string()));
+    step(&mut a, vec![]);
+    let rect = ctx.read_response(id).unwrap().rect;
+    let right = |pressed| Event::PointerButton { pos: rect.center(), button: egui::PointerButton::Secondary, pressed, modifiers: Modifiers::NONE };
+    step(&mut a, vec![Event::PointerMoved(rect.center())]);
+    step(&mut a, vec![right(true), right(false)]);
+    click_named(&ctx, &mut a, "Paste as plain text Ctrl+Shift+V");
+    for _ in 0..3 {
+        step(&mut a, vec![]);
+    }
+    crate::TEST_CLIPBOARD_HTML.with(|h| *h.borrow_mut() = None);
+    let c = a.session.compose.clone().expect("a message is written");
+    assert_eq!(c.body.matches("Big news").count(), 3, "{:?}", c.body);
+    let last = c.styles.style(c.body.chars().count() - 1);
+    assert!(last.bold && !last.italic, "its text alone, as the text before it: {last:?}");
+}
+
+/// Issue #464 in the browser, which runs none of MailCraft's clipboard keys: Ctrl+Shift+V is the
+/// browser's own paste of the text alone, not held back from it, and in a text box it pastes
+/// there; it was held back, and in a box other than the message's it was Move to a folder.
+#[test]
+fn in_the_browser_ctrl_shift_v_pastes_where_text_is_typed() {
+    assert!(!crate::browser_claims_key("V", true, false, true, false), "Ctrl+Shift+V is the browser's");
+    let (mut a, _) = app("paste-plain-web");
+    let ctx = egui::Context::default();
+    let mut t = 0.0;
+    let mut step = |a: &mut MailApp, events: Vec<Event>| {
+        t += 2.0;
+        let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0)));
+        let mut out = ctx.run_ui(RawInput { screen_rect, time: Some(t), events, ..Default::default() }, |ui| a.ui(ui));
+        out.textures_delta.clear();
+    };
+    step(&mut a, vec![]);
+    step(&mut a, vec![key(Key::E, Modifiers::COMMAND)]);
+    step(&mut a, vec![]);
+    // The browser's paste comes with the key.
+    step(&mut a, vec![key(Key::V, Modifiers::COMMAND | Modifiers::SHIFT), Event::Paste("budget".into())]);
+    step(&mut a, vec![]);
+    assert_eq!(a.ui.search_text, "budget");
+    assert!(a.ui.dialog.is_none(), "not Move to a folder");
 }

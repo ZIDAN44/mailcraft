@@ -17,6 +17,7 @@ use crate::fetch::{Fetch, events, sleep};
 
 mod indexing;
 mod jobs;
+mod site;
 mod smime;
 
 /// How often the Inbox is checked for new mail, and every how many checks everything is.
@@ -75,6 +76,10 @@ struct Shared {
     smime_sealing: HashMap<String, crate::sealing::Sealing>,
     /// The search indexes asked to be brought up to the mail.
     indexing: indexing::Indexing,
+    /// The account the site signs people in to, and when its sign-in was last asked again
+    /// (issue #457).
+    site: Option<crate::site::SiteSignIn>,
+    site_renewed: f64,
 }
 
 type Rcs = Rc<RefCell<Shared>>;
@@ -98,6 +103,8 @@ impl WebBackend {
                 smime_passwords: HashMap::new(),
                 smime_sealing: HashMap::new(),
                 indexing: indexing::Indexing::default(),
+                site: None,
+                site_renewed: f64::NEG_INFINITY,
             })),
         }
     }
@@ -185,6 +192,8 @@ async fn run(sh: Rcs, id: String) {
 fn failed(sh: &Rcs, id: &str, e: Error) {
     log::warn!("{id}: {e}");
     match e {
+        // The site's account signs in through the site again, not with a password.
+        Error::Auth(_) if site::refused(sh, id) => {}
         Error::Auth(m) => {
             if let Some(a) = sh.borrow_mut().accounts.get_mut(id) {
                 a.client = None;
@@ -207,23 +216,29 @@ async fn connect(sh: &Rcs, id: &str) {
     let Some(url) = config.jmap.clone() else {
         return status(sh, id, SyncStatus::error("only JMAP accounts work in the browser; use the desktop app for this one"));
     };
+    if let Some(s) = site::sign_in_of(sh, &config) {
+        return site::connect(sh, id, &url, s).await;
+    }
     let Some(password) = password else {
         return status(sh, id, SyncStatus::NeedsPassword { error: "enter the password: the browser doesn't keep it".into() });
     };
     status(sh, id, SyncStatus::Connecting);
-    match Client::connect(Fetch, &url, config.login_name(), &password, false).await {
-        Ok(c) => {
-            {
-                let mut s = sh.borrow_mut();
-                let Some(a) = s.accounts.get_mut(id) else { return };
-                a.client = Some(Rc::new(c));
-            }
-            // What waited is only sent: the sync after it reads back all it touched.
-            replay(sh, id, false).await;
-            sync_all(sh, id).await;
-        }
+    match Client::connect(Fetch::default(), &url, config.login_name(), &password, false).await {
+        Ok(c) => connected(sh, id, c).await,
         Err(e) => failed(sh, id, e),
     }
+}
+
+/// Signed in: what waited is sent, then the account synced.
+async fn connected(sh: &Rcs, id: &str, c: Client<Fetch>) {
+    {
+        let mut s = sh.borrow_mut();
+        let Some(a) = s.accounts.get_mut(id) else { return };
+        a.client = Some(Rc::new(c));
+    }
+    // What waited is only sent: the sync after it reads back all it touched.
+    replay(sh, id, false).await;
+    sync_all(sh, id).await;
 }
 
 /// Refresh the folder list; `false` when that failed.
@@ -566,7 +581,7 @@ async fn push(sh: Rcs, id: String, generation: u32) {
             }
             true
         };
-        let r = events(&url, c.authorization(), &mut on_event).await;
+        let r = events(&url, (c.authorization(), c.http()), &mut on_event).await;
         set_pushing(&sh, &id, false);
         if let Err(e) = r {
             log::info!("{id}: push: {e}");
@@ -578,7 +593,7 @@ async fn push(sh: Rcs, id: String, generation: u32) {
 /// Download a picture a message links to (once the user asked to see pictures).
 async fn fetch_url(sh: Rcs, url: String) {
     use mailcraft_jmap::Http as _;
-    let r = Fetch.send(mailcraft_jmap::Request::get(&url, MAX_PICTURE)).await;
+    let r = Fetch::default().send(mailcraft_jmap::Request::get(&url, MAX_PICTURE)).await;
     let e = match r {
         Ok(resp) if (200..300).contains(&resp.status) => Event::Fetched { url, data: Some(resp.body), error: None },
         Ok(resp) => Event::Fetched { url, data: None, error: Some(format!("HTTP {}", resp.status)) },
@@ -591,7 +606,7 @@ async fn fetch_url(sh: Rcs, url: String) {
 /// let web pages read their calendars (CORS); the desktop app reads any.
 async fn fetch_calendar(sh: Rcs, account: String, calendar: String, url: String) {
     use mailcraft_jmap::Http as _;
-    let r = Fetch.send(mailcraft_jmap::Request::get(&url, MAX_CALENDAR)).await;
+    let r = Fetch::default().send(mailcraft_jmap::Request::get(&url, MAX_CALENDAR)).await;
     let (ics, error) = match r {
         Ok(resp) if (200..300).contains(&resp.status) => (Some(String::from_utf8_lossy(&resp.body).into_owned()), None),
         Ok(resp) => (None, Some(format!("the calendar's server answered HTTP {}", resp.status))),

@@ -1,4 +1,4 @@
-//! An account's worker: calendars and contacts with their server (CalDAV and CardDAV, Graph,
+//! An account's worker: calendars, contacts and tasks with their server (CalDAV and CardDAV, Graph,
 //! EWS), and the whole of a calendar-only account's work (issue #61).
 
 use super::*;
@@ -19,7 +19,7 @@ impl Worker {
     /// accounts, and Google's signed in with OAuth). An Exchange account's are read a step at a
     /// time, its mail looked at between ([`Worker::between_pim_steps`]; jobs too, from `rx`).
     pub(in crate::worker) fn sync_dav(&mut self, rx: Option<&Receiver<Job>>) {
-        // Exchange Online: its calendars and contacts through Graph.
+        // Exchange Online: its calendars, contacts and tasks through Graph.
         if matches!(self.conn, Some(Conn::Graph(_))) {
             let pim = self.pim_taken_in();
             let Some(Conn::Graph(c)) = &self.conn else { return };
@@ -40,9 +40,9 @@ impl Worker {
             return;
         }
         if let Err(e) = self.dav_pass() {
-            log::info!("{}: calendars and contacts: {e}", self.acc.id);
+            log::info!("{}: calendars, contacts and tasks: {e}", self.acc.id);
             if matches!(e, NetError::Auth(_)) {
-                self.notice(format!("calendars and contacts: {e}"));
+                self.notice(format!("calendars, contacts and tasks: {e}"));
             }
         }
     }
@@ -152,10 +152,10 @@ impl Worker {
                 self.sink.emit(Event::DavSynced { account: self.id(), sync: Box::new(sync) });
             }
             Err(e) => {
-                log::warn!("{}: calendars and contacts: {e}", self.acc.id);
+                log::warn!("{}: calendars, contacts and tasks: {e}", self.acc.id);
                 let why = e.to_string();
                 if !matches!(e, NetError::Io(_) | NetError::Closed(_)) && self.dav_said.as_deref() != Some(why.as_str()) {
-                    self.notice(format!("calendars and contacts: {why}"));
+                    self.notice(format!("calendars, contacts and tasks: {why}"));
                     self.dav_said = Some(why);
                 }
             }

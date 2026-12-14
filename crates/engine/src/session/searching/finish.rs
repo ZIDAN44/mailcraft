@@ -35,7 +35,7 @@ impl Session {
                 Finish::Staged(self.filtered(list))
             }
             Finish::Staged(mut list) => {
-                super::super::mailboxes::arrange_list(&mut list, self.prefs.arrange, self.prefs.reverse_sort);
+                super::super::mailboxes::arrange_list(&mut list, self.prefs.arrange, self.prefs.reverse_sort, &self.prefs.categories);
                 Finish::Arranged(list)
             }
             Finish::Arranged(list) => {
@@ -65,7 +65,7 @@ impl Session {
         if arrange != Arrange::Date || self.prefs.conversations {
             let mut list = std::mem::take(&mut self.list);
             if arrange != Arrange::Date {
-                super::super::mailboxes::arrange_list(&mut list, arrange, self.prefs.reverse_sort);
+                super::super::mailboxes::arrange_list(&mut list, arrange, self.prefs.reverse_sort, &self.prefs.categories);
             }
             self.take_list(list);
         }

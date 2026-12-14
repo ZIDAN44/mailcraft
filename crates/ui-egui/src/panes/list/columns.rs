@@ -211,7 +211,7 @@ pub(super) const CATEGORY_DOT: f32 = 13.0;
 /// Whether arranging the list by `a` puts the smallest first (A to Z): by date, size, flag and
 /// attachments it's the most first.
 fn rising(a: Arrange) -> bool {
-    matches!(a, Arrange::From | Arrange::To | Arrange::Subject)
+    matches!(a, Arrange::From | Arrange::To | Arrange::Categories | Arrange::Subject)
 }
 
 /// What a click on column `c`'s name arranges the list by: the sender's is who it went to in
@@ -250,8 +250,8 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, sent_view: bool
     }
     let quiet = Sense::click() - Sense::FOCUSABLE;
     let (rect, back) = ui.allocate_exact_size(vec2(ui.available_width(), HEADER_ROW_H), quiet);
-    let left = rect.min.x + ROW_INSET;
-    let width = rect.width() - 2.0 * ROW_INSET;
+    let left = rect.min.x + ROW_LEAD;
+    let width = rect.width() - ROW_LEAD - ROW_INSET;
     let m = crate::bidi::Mirror::new(rect);
     let live = |st: &UiState| st.column_drag.map(|d| (d.col, d.width));
     let cols = Columns::lay_out(s, ui.painter(), width, live(st));
@@ -495,8 +495,11 @@ pub(super) fn paint_check(ui: &Ui, at: egui::Pos2, resp: &egui::Response, state:
     }
 }
 
-/// How far a row's text is in from its edges (and the header's names).
+/// How far a row's text is in from its end (and the header's names).
 pub(super) const ROW_INSET: f32 = 14.0;
+/// How far a row's text (or its avatar) is in from its start, and the header's names: past the
+/// unread dot's room (issues #413, #475).
+pub(super) const ROW_LEAD: f32 = 20.0;
 
 /// The columns to choose (Outlook's View settings › Columns, in its smallest form), for the
 /// header's right-click and the list's arrangement menu: each shown or not (the sender and the

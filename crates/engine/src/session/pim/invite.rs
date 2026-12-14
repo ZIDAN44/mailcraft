@@ -177,6 +177,19 @@ impl Session {
             .collect()
     }
 
+    /// The addresses of the account `id` (lower case): its own, its aliases' and its user name,
+    /// as [`Session::guest_in`] goes by (issue #469: a meeting organized by another of the
+    /// user's accounts was refused as this one's own). Every account's for a data file's account
+    /// (its address the file's name) or one not known, as [`Session::my_addresses`].
+    pub(crate) fn addresses_in(&self, id: &str) -> Vec<String> {
+        match self.accounts.iter().find(|a| a.config.id == id).filter(|a| !a.is_data_file()) {
+            Some(a) => {
+                a.config.addresses().chain([a.config.username.as_str()]).map(|e| e.trim().to_ascii_lowercase()).filter(|e| e.contains('@')).collect()
+            }
+            None => self.my_addresses(),
+        }
+    }
+
     /// The calendar in a message (its `text/calendar` part or `.ics` file), if it has one.
     pub fn message_calendar(&self, key: &MessageKey) -> Option<ICalendar> {
         self.message_invitation(key).map(|(cal, _)| cal)
@@ -233,6 +246,15 @@ impl Session {
         })
     }
 
+    /// [`Session::stored_parts`], in `account`'s calendars alone when it's named (another of the
+    /// user's accounts may have its own copy: the organizer's, issue #469).
+    fn stored_parts_in(&self, account: Option<&str>, uid: &str) -> Option<(&str, Vec<&StoredEvent>)> {
+        let Some(account) = account else { return self.stored_parts(uid) };
+        let (a, p) = self.pim.get_key_value(account)?;
+        let parts: Vec<&StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid && !p.is_theirs(&e.calendar)).collect();
+        (!parts.is_empty()).then_some((a.as_str(), parts))
+    }
+
     /// Why the calendar in a message (from `sender`) can't be taken in, if it can't.
     fn invite_problem(&self, cal: &ICalendar, sender: &str) -> Option<InviteProblem> {
         let uid = cal.events.first().map(|e| e.uid.as_str())?;
@@ -249,7 +271,11 @@ impl Session {
                 if !guest {
                     return Some(InviteProblem::NotFromGuest);
                 }
-                msg.iter().any(|m| m.sequence < master.event.sequence).then_some(InviteProblem::OutOfDate)
+                // One occurrence's, against that occurrence as it is (moved on its own, it's a
+                // version ahead of the series, issue #471).
+                let now =
+                    |m: &CalEvent| parts.iter().find(|s| m.recurrence_id.is_some() && s.event.recurrence_id == m.recurrence_id).unwrap_or(master);
+                msg.iter().any(|m| m.sequence < now(m).event.sequence).then_some(InviteProblem::OutOfDate)
             }
             // The organizer turning down the user's proposal: from them only.
             Some("DECLINECOUNTER") => {
@@ -322,7 +348,9 @@ impl Session {
         }
         let event = cal.events.iter().find(|e| e.recurrence_id.is_none()).or_else(|| cal.events.first())?.clone();
         let mine = self.my_addresses();
-        let parts = self.stored_parts(&event.uid).map(|(_, p)| p).unwrap_or_default();
+        // The copy in the account the invitation came to: another of the user's may have its
+        // own (the organizer's, issue #469).
+        let parts = self.stored_parts_in(Some(&r.key.account), &event.uid).map(|(_, p)| p).unwrap_or_default();
         let stored = parts
             .iter()
             .find(|e| e.event.recurrence_id == event.recurrence_id)
@@ -372,8 +400,11 @@ impl Session {
         let me = self.account(&account).map(|a| a.config.email.clone()).unwrap_or_default();
         let mine = self.my_addresses();
         let uid = cal.events.first().map(|e| e.uid.clone()).unwrap_or_default();
-        // The user's own copy (not a colleague's of the same meeting, in a calendar of theirs).
-        let existing: Vec<StoredEvent> = self.stored_parts(&uid).map(|(_, parts)| parts.into_iter().cloned().collect()).unwrap_or_default();
+        // The user's own copy (not a colleague's of the same meeting, in a calendar of theirs), in
+        // the account answering: another of the user's accounts may have its own (the organizer's,
+        // issue #469), whose calendar and place on its server aren't this one's.
+        let existing: Vec<StoredEvent> =
+            self.stored_parts_in(Some(&account), &uid).map(|(_, parts)| parts.into_iter().cloned().collect()).unwrap_or_default();
         // On Exchange the answer is given on the server's copy of the meeting (issue #364): one
         // made here before that copy is read would be the meeting twice. It's read again first.
         if existing.is_empty() && self.exchange_places_invites(&account) {

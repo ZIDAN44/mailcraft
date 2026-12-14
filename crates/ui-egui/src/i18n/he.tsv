@@ -747,6 +747,7 @@ month	May	מאי
 	Cut	גזור
 	Copy	העתק
 	Paste	הדבק
+	Paste as plain text	הדבק כטקסט פשוט
 	Select all	בחר הכול
 	Link…	קישור…
 	Open link	פתח קישור
@@ -921,6 +922,7 @@ month	May	מאי
 	On this computer	במחשב הזה
 	Open…	פתיחה…
 	Remove account	הסרת חשבון
+	Account added: {address}	החשבון נוסף: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	שומר את הכללים שלך בקובץ, כדי לשמור אותם או להשתמש בהם במחשב אחר.
 	Rules saved in {file}: {n}	כללים נשמרו ב-{file}: {n}
 	Save {n} Selected…	שמירת {n} שנבחרו…
@@ -2360,6 +2362,7 @@ count	occurrences	פעמים
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	שירותים
 	Hide MailCraft	הסתר את MailCraft
 	Hide others	הסתר אחרים
@@ -2496,3 +2499,210 @@ count	occurrences	פעמים
 	Use this computer's time zone	שימוש באזור הזמן של המחשב הזה
 	Different hours each day	שעות שונות בכל יום
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange מקבל את ההתחלה המוקדמת ביותר ואת הסיום המאוחר ביותר; שרת לוח שנה, את השעות של כל יום
+	1 item	פריט אחד
+	{n} items	{n} פריטים
+	{n} unread	{n} שלא נקראו
+	{n} selected	{n} נבחרו
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	הלחצן של ההודעה ברשימה
+	Add a meeting host	הוספת שרת פגישות
+	Add account	הוסף חשבון
+	Add message files to a folder	הוספת קובצי הודעות לתיקייה
+	Add or change an address	הוספה או שינוי של כתובת
+	Add sender to contacts	הוספת השולח לאנשי הקשר
+	Address book to open with	פנקס הכתובות שנפתח תחילה
+	All inboxes	כל תיבות הדואר הנכנס
+	Allow searching the directory	לאפשר חיפוש בספרייה
+	Answer an invitation	מענה להזמנה
+	Answer the invitation	מענה להזמנה הזו
+	Arrange notes	סידור פתקים
+	Arrange tasks	סידור משימות
+	Ask for read receipts	בקשת אישורי קריאה
+	AutoArchive settings	הגדרות העברה אוטומטית לארכיון
+	Can it be encrypted?	האם אפשר להצפין אותה?
+	Categories not in the list	קטגוריות שאינן ברשימה
+	Change view	שינוי תצוגה
+	Check account settings	בדיקת הגדרות החשבון
+	Check for new mail every	בדיקת דואר חדש כל
+	Choose default signature	בחירת חתימת ברירת מחדל
+	Close shared calendar	סגירת לוח שנה משותף
+	Close the message source	סגירת מקור ההודעה
+	Close the message window	סגירת חלון ההודעה
+	Collapse or expand in the folder pane	כיווץ או הרחבה בחלונית התיקיות
+	Collapse or expand the folder open	כיווץ או הרחבה של התיקייה הפתוחה
+	Commands agents run without asking	פקודות שסוכנים מריצים בלי לשאול
+	Connect through Microsoft Graph	התחברות דרך Microsoft Graph
+	Copy to	העתק אל
+	Customize Search Folder	התאם אישית תיקיית חיפוש
+	Data file health	תקינות קובץ הנתונים
+	Dates and times	תאריכים ושעות
+	Day, week or month	יום, שבוע או חודש
+	Delete Quick Step	מחק צעד מהיר
+	Delete a rule on the server	מחק כלל בשרת
+	Delete category	מחק קטגוריה
+	Delete contact	מחק איש קשר
+	Delete event	מחק אירוע
+	Delete folder	מחק תיקייה
+	Delete note	מחק פתק
+	Delete rule	מחק כלל
+	Delete signature	מחק חתימה
+	Delete task	מחק משימה
+	Delete template	מחק תבנית
+	Desktop notifications	התראות בשולחן העבודה
+	Do a Quick Step	ביצוע צעד מהיר
+	Don't show pictures from this sender	אל תציג תמונות מהשולח הזה
+	Edit a junk list	עריכת רשימת דואר זבל
+	Edit draft	עריכת טיוטה
+	Edit event	עריכת אירוע
+	Edit message	עריכת הודעה
+	Edit note	עריכת פתק
+	Edit queued message	עריכת הודעה בדואר היוצא
+	Edit task	עריכת משימה
+	Empty folder	רוקן תיקייה
+	Events	אירועים
+	Everything with this person	כל מה שקשור לאדם הזה
+	Export categories	ייצוא קטגוריות
+	Find addresses on the server	חיפוש כתובות בשרת
+	Find server settings	חיפוש הגדרות השרת
+	Focused / Other	ממוקד / אחר
+	Folder's AutoArchive settings	הגדרות העברה אוטומטית לארכיון של התיקייה
+	Forget someone's key	שכחת מפתח של מישהו
+	Go to a date	מעבר לתאריך
+	Hide completed tasks	הסתרת משימות שהושלמו
+	Ignore conversation	התעלם מהשיחה
+	Import again	ייבוא מחדש
+	Import key	ייבוא מפתח
+	Import someone's key	ייבוא מפתח של מישהו
+	Import status	מצב הייבוא
+	Insert picture	הוספת תמונה
+	Insert template	הוספת תבנית
+	Invitations into the calendar as tentative	הזמנות ללוח השנה כטנטטיביות
+	Junk Email options	אפשרויות דואר זבל
+	Keep events on this computer	שמירת אירועים במחשב הזה
+	Keep the messages being written	שמירת ההודעות שבכתיבה
+	List messages	הצגת הודעות ברשימה
+	Look at a data file	עיון בקובץ נתונים
+	Mail, Calendar, People, Tasks or Notes	דואר, לוח שנה, אנשים, משימות או הערות
+	MailCraft is idle	מצב סרק של MailCraft
+	Make a room the default	קבע חדר כברירת מחדל
+	Mark as read when opened	סימון כנקרא בעת הפתיחה
+	Messages being written	הודעות בכתיבה
+	Messages on a light background	הודעות על רקע בהיר
+	Months in the side pane	חודשים בחלונית הצד
+	Move a rule on the server	העבר כלל בשרת
+	Move account	העבר חשבון
+	Move event	העבר אירוע
+	Move events to the server's calendar	העבר אירועים ללוח השנה של השרת
+	Move folder	העבר תיקייה
+	Move mailbox	העבר תיבת דואר
+	Move to Focused	העבר למיקוד
+	Move to Other	העבר לאחר
+	New messages in their own window	הודעות חדשות בחלון נפרד
+	Next folder	התיקייה הבאה
+	Next free time for everyone	הזמן הפנוי הבא לכולם
+	Next unread message	ההודעה הבאה שלא נקראה
+	Online only	מקוון בלבד
+	Open Search Folder	פתח תיקיית חיפוש
+	Open attached message	פתח הודעה מצורפת
+	Open message	פתח הודעה
+	Open progress on Send / Receive	פתיחת ההתקדמות בשליחה / קבלה
+	Open shared calendar	פתח לוח שנה משותף
+	OpenPGP keys	מפתחות OpenPGP
+	OpenPGP options	אפשרויות OpenPGP
+	People's OpenPGP keys	מפתחות OpenPGP של אנשים
+	Pick a name	בחירת שם
+	Picture size	גודל התמונה
+	Pin / Unpin	הצמד / בטל הצמדה
+	Plain text / Formatted	טקסט רגיל / מעוצב
+	Plain top bar	סרגל עליון פשוט
+	Play a sound with new mail notifications	השמעת צליל עם התראות על דואר חדש
+	Preview attachment	תצוגה מקדימה של קובץ מצורף
+	Previous folder	התיקייה הקודמת
+	Previous unread message	ההודעה הקודמת שלא נקראה
+	Put folder in place	הצבת התיקייה במקומה
+	Put in the calendar	הכנסה ללוח השנה
+	Quick Step 1	צעד מהיר 1
+	Quick Step 2	צעד מהיר 2
+	Quick Step 3	צעד מהיר 3
+	Quick Step 4	צעד מהיר 4
+	Quick Step 5	צעד מהיר 5
+	Quick Step 6	צעד מהיר 6
+	Quick Step 7	צעד מהיר 7
+	Quick Step 8	צעד מהיר 8
+	Quick Step 9	צעד מהיר 9
+	Quick Steps	צעדים מהירים
+	Read / Unread	נקרא / לא נקרא
+	Read message	קריאת הודעה
+	Reading pane options	אפשרויות חלונית הקריאה
+	Record guests' answers as they arrive	רישום תשובות המוזמנים כשהן מגיעות
+	Refresh address books	רענון פנקסי הכתובות
+	Refresh subscribed calendars	רענון לוחות השנה שנרשמת אליהם
+	Remember a search	שמירת החיפוש
+	Reminders	תזכורות
+	Remove OpenPGP key	הסרת מפתח OpenPGP
+	Remove a meeting host	הסרת שרת פגישות
+	Remove a meeting room	הסרת חדר ישיבות
+	Remove a shared mailbox	הסרת תיבת דואר משותפת
+	Remove a subscribed calendar	הסרת לוח שנה שנרשמת אליו
+	Remove an address	הסרת כתובת
+	Remove attachment	הסרת קובץ מצורף
+	Remove certificate	הסרת תעודה
+	Replace rules	החלפת הכללים
+	Replies and forwards in their own window	תשובות והעברות בחלון משלהן
+	Rooms	חדרים
+	Rules on the server	כללים בשרת
+	Run AutoArchive now	הפעלת העברה אוטומטית לארכיון עכשיו
+	Run my rules on the server again	הפעלה מחדש של הכללים שלי בשרת
+	Run rules now	הפעלת כללים עכשיו
+	Save a rule on the server	שמור כלל בשרת
+	Save all attachments	שמור את כל הקבצים המצורפים
+	Save as PDF	שמור כ-PDF
+	Save attachment	שמור קובץ מצורף
+	Save calendar as PDF	שמור לוח שנה כ-PDF
+	Save contact as PDF	שמור איש קשר כ-PDF
+	Save event as PDF	שמור אירוע כ-PDF
+	Save note's file	שמור את קובץ הפתק
+	Save people as PDF	שמור אנשים כ-PDF
+	Save picture	שמור תמונה
+	Save task as PDF	שמור משימה כ-PDF
+	Save tasks as PDF	שמור משימות כ-PDF
+	Save template	שמור תבנית
+	Scroll the message down	גלילת ההודעה למטה
+	Scroll the message up	גלילת ההודעה למעלה
+	Search the calendar	חיפוש בלוח השנה
+	Search the directory	חיפוש בספרייה
+	Select	בחירה
+	Select to here	בחירה עד כאן
+	Show All Inboxes in Favorites	הצגת כל תיבות הדואר הנכנס במועדפים
+	Show All Sent in Favorites	הצגת כל הנשלחים במועדפים
+	Show Favorites	הצגת מועדפים
+	Show HTML formatted	הצגת HTML מעוצב
+	Show a task list	הצגת רשימת משימות
+	Show as conversations	הצגה כשיחות
+	Show more from the server	הצג עוד מהשרת
+	Show or hide a calendar	הצגה או הסתרה של לוח שנה
+	Show or hide a calendar group	הצגה או הסתרה של קבוצת לוחות שנה
+	Show pictures from a sender	הצגת תמונות משולח
+	Show sender addresses in the message list	הצגת כתובות השולחים ברשימת ההודעות
+	Show the signature's pictures	הצגת התמונות של החתימה
+	Sign and encrypt	חתימה והצפנה
+	Sign in with the browser	כניסה באמצעות הדפדפן
+	Sign or encrypt new messages	חתימה או הצפנה של הודעות חדשות
+	Start MailCraft with its window put away	הפעלת MailCraft כשהחלון שלו מוסתר
+	Stop importing	לעצור את הייבוא
+	Stop trusting this certificate	הפסקת האמון באישור זה
+	Suggest recipients	הצעת נמענים
+	Switch to a message being written	מעבר להודעה שבכתיבה
+	Tag mail from outside the organisation	סימון דואר מחוץ לארגון
+	The unread count on the notification area's icon	מספר הדואר שלא נקרא על הסמל באזור ההודעות
+	Turn a rule on the server on or off	הפעלה או כיבוי של כלל בשרת
+	Turn automatic replies on or off	הפעלה או כיבוי של תשובות אוטומטיות
+	Unsnooze	ביטול נודניק
+	Update the calendar	עדכון לוח השנה
+	Use the mail service's servers	שימוש בשרתים של שירות הדואר
+	Use this certificate	שימוש בתעודה זו
+	Wait before sending, to undo Send	המתנה לפני שליחה, לביטול השליחה
+	What Ctrl+Enter does in a message	מה עושה Ctrl+Enter בהודעה
+	Work time	שעות העבודה
+	Write to a mailto: link	כתיבה לקישור mailto:
+	Your details for your organisation's signature	הפרטים שלך עבור החתימה של הארגון שלך

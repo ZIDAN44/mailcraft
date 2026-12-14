@@ -304,6 +304,21 @@ impl App {
         (app, id)
     }
 
+    /// MailCraft closed: its session and workers let go (nothing reaches the servers), its data
+    /// kept for [`App::reopen`].
+    pub fn close(&mut self) {
+        self.pool = Pool::new(Store::memory(), Arc::new(MemoryCredentials::default()));
+        self.s = Session::open(None, Clock::new(now(), 0));
+    }
+
+    /// MailCraft opened again on its data, after [`App::close`], as the app is: what came
+    /// meanwhile comes with its first sync.
+    pub fn reopen(&mut self) {
+        let store = Store::open(&self.dir).unwrap();
+        self.s = Session::open(Some(store.clone()), Clock::new(now(), 0));
+        self.pool = Pool::new(store, Arc::new(MemoryCredentials::default()));
+    }
+
     /// Add an account (`account.add`'s params); returns its id.
     pub fn add(&mut self, params: Value) -> String {
         self.s.run("account.add", &params).unwrap()["account"].as_str().unwrap().to_string()

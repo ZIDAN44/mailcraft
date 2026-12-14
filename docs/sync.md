@@ -58,7 +58,7 @@ Each account's worker repeats these stages:
   2. lists the folders with `LIST`, and finds each folder's role (Sent, Drafts…) from SPECIAL-USE
      (RFC 6154) or from the usual folder names;
   3. syncs every folder, Inbox first, and downloads messages the user opens between folders;
-  4. syncs calendars and contacts (an account whose calendars were never read has them read
+  4. syncs calendars, contacts and tasks (an account whose calendars were never read has them read
      right after its Inbox, so a big mailbox's first sync doesn't leave the calendar empty).
 - **Wait for new mail.** IDLE (RFC 2177) keeps a connection open so the server can announce new
   mail at once. The worker IDLEs on the Inbox and renews it every 10 minutes. Mail the server's
@@ -127,6 +127,17 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
   - Once a folder is listed whole, the syncs that only download its next batch ahead list just
     its newest 1000 (`SyncOptions::newest_only`), for new mail, and take nothing out; what was
     removed on the server goes with the next full sync's whole listing.
+  - Each folder is brought up to date by a delta query (`/messages/delta`, `graph/sync/delta.rs`):
+    its first sync lists its newest window through one, and the link that ends it, kept in
+    `jmap.json`, says what changed since at the next. A link Graph no longer knows (410) lists
+    the folder again (another 40X with a lost sync state too); a server that refuses delta
+    queries has its folders listed whole, and so does a window past 5,000 (Keep all messages),
+    what a delta query filtered by date says at most.
+  - The Inbox is read every 2 minutes, and between the folders of a full sync that takes
+    longer.
+  - Calendars and contacts are mapped to MailCraft's PIM model. Microsoft To Do task lists and
+    their tasks are read and written through the `/todo` endpoints, with the delegated
+    `Tasks.ReadWrite` permission.
 - **EWS** (`crates/net/src/exchange/ews.rs`), Exchange Web Services, serves on-premises Exchange
   2010 SP2 and later.
   - It signs in with NTLMv2 (Windows sign-in) or Basic, and finds the server with Autodiscover.

@@ -17,6 +17,9 @@ pub enum Passing {
 #[derive(Clone, Debug)]
 pub struct PassForm {
     pub passing: Passing,
+    /// Whose copy of the meeting it is, opened from the calendar (issue #469: another of the
+    /// user's accounts may organize it); `None`, the open invitation's.
+    pub account: Option<String>,
     pub uid: String,
     pub summary: String,
     /// Who to, as typed.
@@ -29,9 +32,10 @@ pub struct PassForm {
 }
 
 impl PassForm {
-    pub fn new(passing: Passing, uid: &str, summary: &str, occurrence: Option<i64>) -> Box<PassForm> {
+    pub fn new(passing: Passing, account: Option<&str>, uid: &str, summary: &str, occurrence: Option<i64>) -> Box<PassForm> {
         Box::new(PassForm {
             passing,
+            account: account.map(str::to_string),
             uid: uid.to_string(),
             summary: summary.to_string(),
             to: String::new(),
@@ -71,6 +75,9 @@ pub fn pass(ui: &mut Ui, f: &mut PassForm, t: &Tokens, acts: &mut Vec<Action>) -
     let (ok, cancel) = crate::dialogs::buttons(ui, t, if delegate { "Delegate" } else { "Forward" }, !f.to.trim().is_empty());
     if ok {
         let mut p = json!({"uid": f.uid, "to": f.to.trim()});
+        if let Some(a) = &f.account {
+            p["account"] = json!(a);
+        }
         if f.only_this {
             p["occurrence"] = json!(f.occurrence);
         }

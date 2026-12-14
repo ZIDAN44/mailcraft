@@ -1,16 +1,16 @@
 name: fuzz
 
-# Once a week, every fuzz target (fuzz/README.md) gets FUZZ_SECONDS on Linux, starting from
-# the corpus the previous run left behind plus our seeds. When a target crashes the run goes red
-# and keeps the inputs that did it as a downloadable artifact.
+# Once a week, every fuzz target (fuzz/README.md) gets its share of FUZZ_MINUTES on Linux,
+# starting from the corpus the previous run left behind plus our seeds. When a target crashes the
+# run goes red and keeps the inputs that did it as a downloadable artifact.
 on:
   schedule:
     - cron: "41 3 * * 6"
   workflow_dispatch:
     inputs:
       seconds:
-        description: Seconds per target
-        default: "150"
+        description: Seconds per target (at most each one's share of the run)
+        default: ""
 
 concurrency:
   group: fuzz
@@ -21,9 +21,11 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  # A run that hits the job's timeout-minutes is cancelled and reports nothing, not even a crash.
-  # Eight minutes to compile, then FUZZ_SECONDS plus two for every target, must fit inside it.
-  FUZZ_SECONDS: ${{ github.event.inputs.seconds || '150' }}
+  # A run that hits the job's timeout-minutes is cancelled and reports nothing, not even a crash,
+  # and keeps no corpus. Ten minutes to compile, then FUZZ_MINUTES shared by every target (less two
+  # seconds each to start), must fit inside it however many targets there are.
+  FUZZ_MINUTES: 70
+  FUZZ_SECONDS: ${{ github.event.inputs.seconds }}
   # cargo-fuzz builds for the target it was itself built for, and install-action's cargo-fuzz is a
   # musl build: the address sanitizer can't link musl's static libc, so name the runner's own.
   FUZZ_TARGET: x86_64-unknown-linux-gnu
@@ -63,13 +65,21 @@ jobs:
         working-directory: fuzz
         shell: bash
         run: |
+          mapfile -t targets < <(cargo +nightly fuzz list)
+          share=$(( FUZZ_MINUTES * 60 / ${#targets[@]} - 2 ))
+          # libFuzzer reads -max_total_time=0 as no limit: a missing or odd input is the share.
+          seconds=$share
+          if [[ "$FUZZ_SECONDS" =~ ^[1-9][0-9]{0,5}$ ]] && (( FUZZ_SECONDS < share )); then
+            seconds=$FUZZ_SECONDS
+          fi
+          echo "each of ${#targets[@]} targets gets $seconds seconds"
           crashed=()
-          for target in $(cargo +nightly fuzz list); do
+          for target in "${targets[@]}"; do
             echo "::group::fuzzing $target"
             mkdir -p "corpus/$target"
             if ! cargo +nightly fuzz run -O --target "$FUZZ_TARGET" "$target" "corpus/$target" "seeds/$target" -- \
               -dict="dicts/$target.dict" -max_len=65536 -rss_limit_mb=2048 -timeout=10 \
-              -max_total_time="$FUZZ_SECONDS" -print_final_stats=1; then
+              -max_total_time="$seconds" -print_final_stats=1; then
               crashed+=("$target")
             fi
             echo "::endgroup::"

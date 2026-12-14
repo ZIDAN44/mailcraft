@@ -518,3 +518,57 @@ fn minimize_is_at_the_panes_end_in_hebrew() {
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// Mail held over a collapsed folder opens it after a second, so it can be dropped into a folder
+/// inside (issue #437, as Outlook does): the folder had to be opened before the drag. Passing over
+/// it doesn't, and one already open stays as it is.
+#[test]
+fn a_collapsed_folder_opens_when_mail_is_held_over_it() {
+    let (mut a, _) = app("folder-opens-held");
+    let ctx = egui::Context::default();
+    big_tree(&mut a, 2, 1);
+    a.run("view.collapse", json!({"key": "folder:sample/Projects/p0"}));
+    a.run("view.collapse", json!({"key": "folder:sample/Projects/p1"}));
+    let t = crate::theme::Tokens::light();
+    let at_time = |a: &mut MailApp, time: f64, events: Vec<Event>| {
+        let mut acts = Vec::new();
+        let input = RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(220.0, 2000.0))),
+            time: Some(time),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            ui.allocate_ui(egui::vec2(220.0, 2000.0), |ui| crate::nav::show(&a.session, &t, ui, false, &mut acts));
+        });
+        out.textures_delta.clear();
+        for act in acts {
+            a.act(act);
+        }
+        texts_in(&out.shapes).into_iter().filter(Drawn::seen).map(|d| (d.text, d.rect.min + egui::vec2(4.0, 6.0))).collect::<Vec<_>>()
+    };
+    let texts = at_time(&mut a, 0.0, vec![]);
+    let row = |texts: &[(String, egui::Pos2)], name: &str| {
+        texts.iter().rfind(|(t, _)| t == name).map(|(_, p)| *p).unwrap_or_else(|| panic!("{name}: {texts:?}"))
+    };
+    let (p0, p1) = (row(&texts, "p0"), row(&texts, "p1"));
+    let collapsed = |a: &MailApp, path: &str| a.session.prefs.collapsed.contains(&format!("folder:sample/{path}"));
+    egui::DragAndDrop::set_payload(&ctx, crate::list::DragKeys);
+    // Over p0 for half a second, then over p1 for a second and more.
+    at_time(&mut a, 0.1, vec![Event::PointerMoved(p0)]);
+    at_time(&mut a, 0.6, vec![]);
+    at_time(&mut a, 0.7, vec![Event::PointerMoved(p1)]);
+    at_time(&mut a, 1.2, vec![]);
+    assert!(collapsed(&a, "Projects/p1"), "not yet");
+    at_time(&mut a, 1.8, vec![]);
+    assert!(!collapsed(&a, "Projects/p1"), "held a second: open");
+    assert!(collapsed(&a, "Projects/p0"), "passed over: as it was");
+    // Open now: held over it longer, it stays open.
+    at_time(&mut a, 3.0, vec![]);
+    assert!(!collapsed(&a, "Projects/p1"));
+    egui::DragAndDrop::clear_payload(&ctx);
+    // With nothing dragged, the pointer resting on a folder opens nothing.
+    at_time(&mut a, 3.1, vec![Event::PointerMoved(p0)]);
+    at_time(&mut a, 5.0, vec![]);
+    assert!(collapsed(&a, "Projects/p0"));
+}

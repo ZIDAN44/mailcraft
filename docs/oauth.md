@@ -38,10 +38,13 @@ program from taking over the sign-in.
    sign-in asking for its own:
    - An account over IMAP: `IMAP.AccessAsUser.All` and `SMTP.Send` at `outlook.office.com`.
    - An account through Microsoft Graph: `Mail.ReadWrite`, `Mail.Send`,
-     `MailboxSettings.ReadWrite`, `Calendars.ReadWrite`, `Calendars.ReadWrite.Shared` and
-     `Contacts.ReadWrite`. With shared mailboxes added to the account, Microsoft's
-     permissions for reading and sending other people's mail through a delegated access are
-     asked too: `Mail.ReadWrite.Shared` and `Mail.Send.Shared`.
+     `MailboxSettings.ReadWrite`, `Calendars.ReadWrite`, `Calendars.ReadWrite.Shared`,
+     `Contacts.ReadWrite` and `Tasks.ReadWrite` (Microsoft To Do, since 0.46: an account signed
+     in before keeps its mail, calendars and contacts, and its tasks come once it signs in
+     again; a sign-in refused `Tasks.ReadWrite` is asked again at once without it). With shared
+     mailboxes added to the account, Microsoft's permissions for reading and sending other
+     people's mail through a delegated access are asked too: `Mail.ReadWrite.Shared` and
+     `Mail.Send.Shared`.
    - Searching a work or school directory, asked the first time someone allows it:
      `User.ReadBasic.All` and `People.Read`.
 
@@ -152,7 +155,7 @@ IMAP is turned off for the account, or the browser signed in as a different acco
 3. Sync again.
 
 Or choose **Use Microsoft Graph** instead. It needs no IMAP, and it adds your calendar and
-contacts.
+contacts and Microsoft To Do tasks.
 
 ## Your organisation needs to approve MailCraft
 
@@ -164,7 +167,11 @@ MailCraft can't get past this. Ask your IT department for one of these:
 - **Approve MailCraft for everyone.** An administrator chooses **Have an admin account? Sign in
   with that account** on that page, and approves for the whole organisation. That approves what
   this sign-in asked for. Searching the directory has a sign-in of its own, the first time
-  someone chooses **Allow searching the directory…**, and is approved the same way, once.
+  someone chooses **Allow searching the directory…**, and is approved the same way, once. An
+  organisation that approved MailCraft before 0.46 approves Microsoft To Do's permission the
+  same way, when someone signs in again for their tasks. Until then, mail goes on without them:
+  at **Need admin approval**, choose **Return to the application without granting consent**, and
+  MailCraft asks again without To Do, which the organisation has approved.
 - **Use the organisation's own app**, given to everyone in its profile: see
   [An organisation's own app](#an-organisations-own-app).
 

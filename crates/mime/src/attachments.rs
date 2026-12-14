@@ -17,7 +17,7 @@ mod reactions;
 mod text_first;
 pub(super) mod tnef;
 use crate::parts::sent_bytes;
-pub(crate) use crate::parts::{contents, files_of, header_raw, header_top};
+pub(crate) use crate::parts::{contents, files_of, header_above_received, header_raw, header_top};
 use crate::uuencode;
 pub use index_text::index_doc;
 #[doc(hidden)]

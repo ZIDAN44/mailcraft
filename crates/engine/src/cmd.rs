@@ -4,7 +4,7 @@
 //! reply all, Ctrl+F forward, Ctrl+Q / Ctrl+U read / unread, Insert flag, Delete, Backspace
 //! archive, Ctrl+Shift+V move, F9 send/receive, Ctrl+Enter send.
 
-use mailcraft_mime::{OutAttachment, ReplyMode, mime_from_name, sanitize_filename};
+use mailcraft_mime::{OutAttachment, ReplyMode, mime_from_name, sanitize_filename, title_filename};
 use mailcraft_model::{AccountConfig, Flag, FolderRole, Security, ServerConfig};
 use serde_json::{Value, json};
 

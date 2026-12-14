@@ -590,6 +590,11 @@ impl MailApp {
                 {
                     self.run("rules.run", json!({"index": at, "inbox": true}));
                 }
+                if id == "account.add"
+                    && let Some(account) = v.get("account").and_then(Value::as_str)
+                {
+                    self.account_added(account);
+                }
                 // A shared mailbox that needs Microsoft's permissions for it: signed in for them now.
                 if id == "account.addSharedMailbox"
                     && v.get("signIn").and_then(Value::as_bool) == Some(true)
@@ -610,6 +615,21 @@ impl MailApp {
                     self.session.notice(said, true);
                 }
             }
+        }
+    }
+
+    /// An account just added (issue #466: the window closed and nothing said so): a notice says
+    /// it's there, and its Inbox opens, its mail coming in. One with calendars and contacts only
+    /// shows them (the engine opens the calendar). Added from the File page, that page shows it.
+    fn account_added(&mut self, account: &str) {
+        let Some(config) = self.session.account(account).map(|a| a.config.clone()) else { return };
+        self.session.notice(tf!("Account added: {address}", address = config.email), false);
+        if let Some(page) = self.ui.backstage.as_mut() {
+            page.account = Some(account.to_string());
+        }
+        if !config.is_calendar_only() {
+            self.run("view.module", json!({"name": "mail"}));
+            self.session.open_view(mailcraft_engine::View::Folder { account: account.to_string(), folder: "INBOX".into() });
         }
     }
 

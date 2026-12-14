@@ -274,6 +274,7 @@ impl Session {
         }
         self.reload_folder(account, folder);
         self.note_new_mail(account, folder);
+        self.invitations_downloaded(account, folder);
         self.follow_up_folder_changed(account, folder);
         self.want_index(account, Some(folder));
         let visible = self.search.is_some() || self.view_folders().iter().any(|(a, f)| a == account && f == folder);
@@ -613,7 +614,7 @@ impl Session {
             v
         };
         let mut list = self.filtered(list);
-        arrange_list(&mut list, self.prefs.arrange, self.prefs.reverse_sort);
+        arrange_list(&mut list, self.prefs.arrange, self.prefs.reverse_sort, &self.prefs.categories);
         self.take_list(list);
     }
 

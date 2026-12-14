@@ -745,6 +745,7 @@
 	Cut	Вырезать
 	Copy	Копировать
 	Paste	Вставить
+	Paste as plain text	Вставить как обычный текст
 	Select all	Выделить все
 	Link…	Ссылка…
 	Open link	Открыть ссылку
@@ -919,6 +920,7 @@
 	On this computer	На этом компьютере
 	Open…	Открыть…
 	Remove account	Удалить учётную запись
+	Account added: {address}	Учётная запись добавлена: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Сохраняет правила в файл, чтобы сохранить их или использовать на другом компьютере.
 	Rules saved in {file}: {n}	Правил сохранено в {file}: {n}
 	Save {n} Selected…	Сохранить выбранные ({n})…
@@ -2378,6 +2380,7 @@ count	occurrences	повторений
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Пробел
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Службы
 	Hide MailCraft	Скрыть MailCraft
 	Hide others	Скрыть остальные
@@ -2514,3 +2517,210 @@ count	occurrences	повторений
 	Use this computer's time zone	Использовать часовой пояс этого компьютера
 	Different hours each day	Разные часы для каждого дня
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange получает самое раннее начало и самый поздний конец, сервер календаря — часы каждого дня
+	1 item	1 элемент
+	{n} items	Элементов: {n}
+	{n} unread	Непрочитанных: {n}
+	{n} selected	Выбрано: {n}
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	Кнопка письма в списке
+	Add a meeting host	Добавить сервер собраний
+	Add account	Добавить учётную запись
+	Add message files to a folder	Добавить файлы писем в папку
+	Add or change an address	Добавить или изменить адрес
+	Add sender to contacts	Добавить отправителя в контакты
+	Address book to open with	Адресная книга при открытии
+	All inboxes	Все входящие
+	Allow searching the directory	Разрешить поиск в каталоге
+	Answer an invitation	Ответить на приглашение
+	Answer the invitation	Ответить на это приглашение
+	Arrange notes	Упорядочить заметки
+	Arrange tasks	Упорядочить задачи
+	Ask for read receipts	Запрашивать уведомления о прочтении
+	AutoArchive settings	Параметры автоархивации
+	Can it be encrypted?	Можно ли зашифровать?
+	Categories not in the list	Категории не из списка
+	Change view	Изменить вид
+	Check account settings	Проверить параметры учётной записи
+	Check for new mail every	Проверять новую почту каждые
+	Choose default signature	Выбрать подпись по умолчанию
+	Close shared calendar	Закрыть общий календарь
+	Close the message source	Закрыть исходный текст письма
+	Close the message window	Закрыть окно письма
+	Collapse or expand in the folder pane	Свернуть или развернуть в области папок
+	Collapse or expand the folder open	Свернуть или развернуть открытую папку
+	Commands agents run without asking	Команды, которые агенты выполняют без вопроса
+	Connect through Microsoft Graph	Подключиться через Microsoft Graph
+	Copy to	Копировать в
+	Customize Search Folder	Настроить папку поиска
+	Data file health	Состояние файла данных
+	Dates and times	Даты и время
+	Day, week or month	День, неделя или месяц
+	Delete Quick Step	Удалить быстрое действие
+	Delete a rule on the server	Удалить правило на сервере
+	Delete category	Удалить категорию
+	Delete contact	Удалить контакт
+	Delete event	Удалить событие
+	Delete folder	Удалить папку
+	Delete note	Удалить заметку
+	Delete rule	Удалить правило
+	Delete signature	Удалить подпись
+	Delete task	Удалить задачу
+	Delete template	Удалить шаблон
+	Desktop notifications	Уведомления на рабочем столе
+	Do a Quick Step	Выполнить быстрое действие
+	Don't show pictures from this sender	Не показывать изображения от этого отправителя
+	Edit a junk list	Изменить список нежелательной почты
+	Edit draft	Изменить черновик
+	Edit event	Изменить событие
+	Edit message	Изменить письмо
+	Edit note	Изменить заметку
+	Edit queued message	Изменить письмо в «Исходящих»
+	Edit task	Изменить задачу
+	Empty folder	Очистить папку
+	Events	События
+	Everything with this person	Всё, связанное с этим человеком
+	Export categories	Экспортировать категории
+	Find addresses on the server	Найти адреса на сервере
+	Find server settings	Найти параметры сервера
+	Focused / Other	Важные / Другие
+	Folder's AutoArchive settings	Параметры автоархивации папки
+	Forget someone's key	Забыть чужой ключ
+	Go to a date	Перейти к дате
+	Hide completed tasks	Скрыть выполненные задачи
+	Ignore conversation	Пропускать беседу
+	Import again	Импортировать снова
+	Import key	Импортировать ключ
+	Import someone's key	Импортировать чужой ключ
+	Import status	Ход импорта
+	Insert picture	Вставить изображение
+	Insert template	Вставить шаблон
+	Invitations into the calendar as tentative	Приглашения в календарь как предварительные
+	Junk Email options	Параметры нежелательной почты
+	Keep events on this computer	Хранить события на этом компьютере
+	Keep the messages being written	Сохранить письма, которые пишутся
+	List messages	Показать список писем
+	Look at a data file	Просмотреть файл данных
+	Mail, Calendar, People, Tasks or Notes	Почта, календарь, люди, задачи или заметки
+	MailCraft is idle	MailCraft бездействует
+	Make a room the default	Сделать комнату основной
+	Mark as read when opened	Отмечать прочитанными при открытии
+	Messages being written	Письма, которые пишутся
+	Messages on a light background	Сообщения на светлом фоне
+	Months in the side pane	Месяцы в боковой области
+	Move a rule on the server	Переместить правило на сервере
+	Move account	Переместить учётную запись
+	Move event	Переместить событие
+	Move events to the server's calendar	Переместить события в календарь на сервере
+	Move folder	Переместить папку
+	Move mailbox	Переместить почтовый ящик
+	Move to Focused	Переместить в «Важные»
+	Move to Other	Переместить в «Другие»
+	New messages in their own window	Новые письма в отдельном окне
+	Next folder	Следующая папка
+	Next free time for everyone	Следующее свободное время для всех
+	Next unread message	Следующее непрочитанное сообщение
+	Online only	Только в сети
+	Open Search Folder	Открыть папку поиска
+	Open attached message	Открыть вложенное письмо
+	Open message	Открыть письмо
+	Open progress on Send / Receive	Открывать ход отправки и получения
+	Open shared calendar	Открыть общий календарь
+	OpenPGP keys	Ключи OpenPGP
+	OpenPGP options	Параметры OpenPGP
+	People's OpenPGP keys	Ключи OpenPGP других людей
+	Pick a name	Выбрать имя
+	Picture size	Размер изображения
+	Pin / Unpin	Закрепить / Открепить
+	Plain text / Formatted	Обычный текст / С форматированием
+	Plain top bar	Простая верхняя панель
+	Play a sound with new mail notifications	Воспроизводить звук при уведомлении о новой почте
+	Preview attachment	Просмотреть вложение
+	Previous folder	Предыдущая папка
+	Previous unread message	Предыдущее непрочитанное сообщение
+	Put folder in place	Поставить папку на место
+	Put in the calendar	Внести в календарь
+	Quick Step 1	Быстрое действие 1
+	Quick Step 2	Быстрое действие 2
+	Quick Step 3	Быстрое действие 3
+	Quick Step 4	Быстрое действие 4
+	Quick Step 5	Быстрое действие 5
+	Quick Step 6	Быстрое действие 6
+	Quick Step 7	Быстрое действие 7
+	Quick Step 8	Быстрое действие 8
+	Quick Step 9	Быстрое действие 9
+	Quick Steps	Быстрые действия
+	Read / Unread	Прочитано / Не прочитано
+	Read message	Прочитать письмо
+	Reading pane options	Параметры области чтения
+	Record guests' answers as they arrive	Записывать ответы гостей при получении
+	Refresh address books	Обновить адресные книги
+	Refresh subscribed calendars	Обновить календари по подписке
+	Remember a search	Запомнить поиск
+	Reminders	Напоминания
+	Remove OpenPGP key	Удалить ключ OpenPGP
+	Remove a meeting host	Удалить сервер собраний
+	Remove a meeting room	Удалить комнату для встреч
+	Remove a shared mailbox	Удалить общий почтовый ящик
+	Remove a subscribed calendar	Удалить календарь по подписке
+	Remove an address	Удалить адрес
+	Remove attachment	Удалить вложение
+	Remove certificate	Удалить сертификат
+	Replace rules	Заменить правила
+	Replies and forwards in their own window	Ответы и пересылки в отдельном окне
+	Rooms	Помещения
+	Rules on the server	Правила на сервере
+	Run AutoArchive now	Выполнить автоархивацию сейчас
+	Run my rules on the server again	Снова запустить мои правила на сервере
+	Run rules now	Выполнить правила сейчас
+	Save a rule on the server	Сохранить правило на сервере
+	Save all attachments	Сохранить все вложения
+	Save as PDF	Сохранить как PDF
+	Save attachment	Сохранить вложение
+	Save calendar as PDF	Сохранить календарь как PDF
+	Save contact as PDF	Сохранить контакт как PDF
+	Save event as PDF	Сохранить событие как PDF
+	Save note's file	Сохранить файл заметки
+	Save people as PDF	Сохранить список людей как PDF
+	Save picture	Сохранить изображение
+	Save task as PDF	Сохранить задачу как PDF
+	Save tasks as PDF	Сохранить задачи как PDF
+	Save template	Сохранить шаблон
+	Scroll the message down	Прокрутить письмо вниз
+	Scroll the message up	Прокрутить письмо вверх
+	Search the calendar	Искать в календаре
+	Search the directory	Искать в каталоге
+	Select	Выбрать
+	Select to here	Выделить до этого места
+	Show All Inboxes in Favorites	Показывать «Все входящие» в избранном
+	Show All Sent in Favorites	Показывать «Все отправленные» в избранном
+	Show Favorites	Показывать «Избранное»
+	Show HTML formatted	Показывать HTML с форматированием
+	Show a task list	Показать список задач
+	Show as conversations	Показывать как беседы
+	Show more from the server	Показать ещё с сервера
+	Show or hide a calendar	Показать или скрыть календарь
+	Show or hide a calendar group	Показать или скрыть группу календарей
+	Show pictures from a sender	Показывать изображения от отправителя
+	Show sender addresses in the message list	Показывать адреса отправителей в списке сообщений
+	Show the signature's pictures	Показать изображения подписи
+	Sign and encrypt	Подписать и зашифровать
+	Sign in with the browser	Войти через браузер
+	Sign or encrypt new messages	Подписывать или шифровать новые письма
+	Start MailCraft with its window put away	Запускать MailCraft со скрытым окном
+	Stop importing	Остановить импорт
+	Stop trusting this certificate	Больше не доверять этому сертификату
+	Suggest recipients	Предлагать получателей
+	Switch to a message being written	Перейти к письму, которое пишется
+	Tag mail from outside the organisation	Помечать почту извне организации
+	The unread count on the notification area's icon	Число непрочитанных на значке в области уведомлений
+	Turn a rule on the server on or off	Включить или выключить правило на сервере
+	Turn automatic replies on or off	Включить или выключить автоответы
+	Unsnooze	Вернуть из отложенных
+	Update the calendar	Обновить календарь
+	Use the mail service's servers	Использовать серверы почтовой службы
+	Use this certificate	Использовать этот сертификат
+	Wait before sending, to undo Send	Ждать перед отправкой, чтобы её можно было отменить
+	What Ctrl+Enter does in a message	Что делает Ctrl+Enter в письме
+	Work time	Рабочее время
+	Write to a mailto: link	Написать по ссылке mailto:
+	Your details for your organisation's signature	Ваши данные для подписи организации
