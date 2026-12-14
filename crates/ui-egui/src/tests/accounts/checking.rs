@@ -48,7 +48,8 @@ fn added(a: &crate::MailApp) -> Option<mailcraft_engine::model::AccountConfig> {
 }
 
 /// Connect checks the settings and leaves the window open, saying so, with nothing added; once
-/// they pass, the account is added as it was checked and the window closes.
+/// they pass, the account is added as it was checked and the window closes. Its Inbox opens, and
+/// a notice says it was added (issue #466: the window just closed, saying nothing).
 #[test]
 fn connect_checks_first_and_adds_once_it_passes() {
     let (mut a, _) = app("check-connect");
@@ -68,6 +69,24 @@ fn connect_checks_first_and_adds_once_it_passes() {
     let c = added(&a).expect("added once it passed");
     assert_eq!(c.imap.host, "mail.studio.example");
     assert!(a.ui.dialog.is_none());
+    assert_eq!(a.session.view, mailcraft_engine::View::Folder { account: c.id.clone(), folder: "INBOX".into() }, "its Inbox open");
+    assert_eq!(a.session.notices.last().map(|n| (n.text.as_str(), n.error)), Some(("Account added: zoe@studio.example", false)));
+}
+
+/// Added from the File page (its Add account…), the page shows the account added, its Inbox open
+/// behind it (issue #466).
+#[test]
+fn an_account_added_from_the_file_page_is_shown_there() {
+    let (mut a, _) = app("check-file-page");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.act(crate::Action::Backstage(crate::backstage::Page::Info));
+    let check = connected(&ctx, &mut a);
+    answer(&mut a, check, Checked::Ok, Checked::Ok);
+    settled(&ctx, &mut a);
+    let c = added(&a).expect("added once it passed");
+    assert_eq!(a.ui.backstage.as_ref().and_then(|p| p.account.clone()), Some(c.id.clone()), "the File page shows it");
+    assert_eq!(a.session.view, mailcraft_engine::View::Folder { account: c.id, folder: "INBOX".into() });
 }
 
 /// A server that didn't answer: said under its row, Server settings opened for it, and the

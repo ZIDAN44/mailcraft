@@ -144,7 +144,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(listing(s))
         }).setting("meeting_rooms")
         .params(r#"{"room": string (its name or link)}"#),
-        CommandSpec::new("meetings.defaultRoom", "Room added first", "File › Options › Online meetings", |s, v| {
+        CommandSpec::new("meetings.defaultRoom", "Make a room the default", "File › Options › Online meetings", |s, v| {
             let which = p::req_str(v, "room")?;
             let Some(i) = room_index(&s.prefs.meeting_rooms, which) else {
                 return Err(CmdError::Params(format!("no room `{}`", which.chars().take(100).collect::<String>())));

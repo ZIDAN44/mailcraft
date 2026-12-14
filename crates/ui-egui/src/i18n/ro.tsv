@@ -744,6 +744,7 @@
 	Cut	Taie
 	Copy	Copiază
 	Paste	Lipește
+	Paste as plain text	Lipește ca text simplu
 	Select all	Selectează tot
 	Link…	Link…
 	Open link	Deschide linkul
@@ -918,6 +919,7 @@
 	On this computer	Pe acest computer
 	Open…	Deschide…
 	Remove account	Elimină cont
+	Account added: {address}	Cont adăugat: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Salvează regulile într-un fișier, pentru a le păstra sau a le folosi pe alt computer.
 	Rules saved in {file}: {n}	Reguli salvate în {file}: {n}
 	Save {n} Selected…	Salvează selecția ({n})…
@@ -2369,6 +2371,7 @@ count	occurrences	apariții
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Servicii
 	Hide MailCraft	Ascunde MailCraft
 	Hide others	Ascunde-le pe celelalte
@@ -2505,3 +2508,210 @@ count	occurrences	apariții
 	Use this computer's time zone	Folosește fusul orar al acestui computer
 	Different hours each day	Ore diferite în fiecare zi
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange primește cel mai devreme început și cel mai târziu sfârșit; un server de calendar, orele fiecărei zile
+	1 item	1 element
+	{n} items	Elemente: {n}
+	{n} unread	Necitite: {n}
+	{n} selected	Selectate: {n}
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	Butonul propriu al mesajului din listă
+	Add a meeting host	Adaugă o gazdă de întâlniri
+	Add account	Adaugă cont
+	Add message files to a folder	Adaugă fișiere de mesaj într-un folder
+	Add or change an address	Adaugă sau schimbă o adresă
+	Add sender to contacts	Adaugă expeditorul la contacte
+	Address book to open with	Agenda de adrese deschisă la început
+	All inboxes	Toate Inboxurile
+	Allow searching the directory	Permite căutarea în director
+	Answer an invitation	Răspunde la o invitație
+	Answer the invitation	Răspunde la invitație
+	Arrange notes	Aranjează notele
+	Arrange tasks	Aranjează sarcinile
+	Ask for read receipts	Cere confirmări de citire
+	AutoArchive settings	Setări arhivare automată
+	Can it be encrypted?	Poate fi criptat?
+	Categories not in the list	Categorii care nu sunt în listă
+	Change view	Schimbă vizualizarea
+	Check account settings	Verifică setările contului
+	Check for new mail every	Verifică mailurile noi la fiecare
+	Choose default signature	Alege semnătura implicită
+	Close shared calendar	Închide calendarul partajat
+	Close the message source	Închide sursa mesajului
+	Close the message window	Închide fereastra mesajului
+	Collapse or expand in the folder pane	Restrânge sau extinde în panoul de foldere
+	Collapse or expand the folder open	Restrânge sau extinde folderul deschis
+	Commands agents run without asking	Comenzi pe care agenții le rulează fără să întrebe
+	Connect through Microsoft Graph	Conectează-te prin Microsoft Graph
+	Copy to	Copiază în
+	Customize Search Folder	Personalizează folderul de căutare
+	Data file health	Starea fișierului de date
+	Dates and times	Date și ore
+	Day, week or month	Zi, săptămână sau lună
+	Delete Quick Step	Șterge acțiunea rapidă
+	Delete a rule on the server	Șterge o regulă de pe server
+	Delete category	Șterge categoria
+	Delete contact	Șterge contactul
+	Delete event	Șterge evenimentul
+	Delete folder	Șterge folderul
+	Delete note	Șterge nota
+	Delete rule	Șterge regula
+	Delete signature	Șterge semnătura
+	Delete task	Șterge sarcina
+	Delete template	Șterge șablonul
+	Desktop notifications	Notificări pe desktop
+	Do a Quick Step	Execută o acțiune rapidă
+	Don't show pictures from this sender	Nu afișa imaginile de la acest expeditor
+	Edit a junk list	Modifică o listă de mailuri nedorite
+	Edit draft	Modifică ciorna
+	Edit event	Modifică evenimentul
+	Edit message	Modifică mesajul
+	Edit note	Modifică nota
+	Edit queued message	Modifică mesajul din coadă
+	Edit task	Modifică sarcina
+	Empty folder	Golește folderul
+	Events	Evenimente
+	Everything with this person	Tot ce ține de această persoană
+	Export categories	Exportă categoriile
+	Find addresses on the server	Găsește adrese pe server
+	Find server settings	Găsește setările serverului
+	Focused / Other	Prioritare / Altele
+	Folder's AutoArchive settings	Setările de arhivare automată ale folderului
+	Forget someone's key	Uită cheia cuiva
+	Go to a date	Mergi la o dată
+	Hide completed tasks	Ascunde sarcinile finalizate
+	Ignore conversation	Ignoră conversația
+	Import again	Importă din nou
+	Import key	Importă cheie
+	Import someone's key	Importă cheia cuiva
+	Import status	Starea importului
+	Insert picture	Inserează imagine
+	Insert template	Inserează șablon
+	Invitations into the calendar as tentative	Invitațiile în calendar ca provizorii
+	Junk Email options	Opțiuni Mailuri nedorite
+	Keep events on this computer	Păstrează evenimentele pe acest computer
+	Keep the messages being written	Păstrează mesajele în curs de scriere
+	List messages	Listează mesajele
+	Look at a data file	Examinează un fișier de date
+	Mail, Calendar, People, Tasks or Notes	Mail, Calendar, Persoane, Sarcini sau Note
+	MailCraft is idle	MailCraft este inactiv
+	Make a room the default	Setează o sală ca implicită
+	Mark as read when opened	Marchează ca citit la deschidere
+	Messages being written	Mesaje în curs de scriere
+	Messages on a light background	Mesaje pe fundal deschis
+	Months in the side pane	Luni în panoul lateral
+	Move a rule on the server	Mută o regulă de pe server
+	Move account	Mută contul
+	Move event	Mută evenimentul
+	Move events to the server's calendar	Mută evenimentele în calendarul serverului
+	Move folder	Mută folder
+	Move mailbox	Mută căsuța poștală
+	Move to Focused	Mută în Prioritare
+	Move to Other	Mută în Altele
+	New messages in their own window	Mesaje noi într-o fereastră separată
+	Next folder	Folderul următor
+	Next free time for everyone	Următoarea perioadă liberă pentru toți
+	Next unread message	Următorul mesaj necitit
+	Online only	Doar online
+	Open Search Folder	Deschide folderul de căutare
+	Open attached message	Deschide mesajul atașat
+	Open message	Deschide mesajul
+	Open progress on Send / Receive	Deschide progresul la Trimite / Primește
+	Open shared calendar	Deschide calendar partajat
+	OpenPGP keys	Chei OpenPGP
+	OpenPGP options	Opțiuni OpenPGP
+	People's OpenPGP keys	Cheile OpenPGP ale altor persoane
+	Pick a name	Alege un nume
+	Picture size	Dimensiunea imaginii
+	Pin / Unpin	Fixează / Anulează fixarea
+	Plain text / Formatted	Text normal / Formatat
+	Plain top bar	Bară de sus simplă
+	Play a sound with new mail notifications	Redă un sunet la notificările de mail nou
+	Preview attachment	Previzualizează atașamentul
+	Previous folder	Folderul anterior
+	Previous unread message	Mesajul necitit anterior
+	Put folder in place	Așază folderul la locul lui
+	Put in the calendar	Pune în calendar
+	Quick Step 1	Acțiune rapidă 1
+	Quick Step 2	Acțiune rapidă 2
+	Quick Step 3	Acțiune rapidă 3
+	Quick Step 4	Acțiune rapidă 4
+	Quick Step 5	Acțiune rapidă 5
+	Quick Step 6	Acțiune rapidă 6
+	Quick Step 7	Acțiune rapidă 7
+	Quick Step 8	Acțiune rapidă 8
+	Quick Step 9	Acțiune rapidă 9
+	Quick Steps	Acțiuni rapide
+	Read / Unread	Citit / Necitit
+	Read message	Citește mesajul
+	Reading pane options	Opțiuni panou de citire
+	Record guests' answers as they arrive	Înregistrează răspunsurile invitaților la sosire
+	Refresh address books	Reîmprospătează agendele de adrese
+	Refresh subscribed calendars	Reîmprospătează calendarele la care ești abonat
+	Remember a search	Ține minte o căutare
+	Reminders	Mementouri
+	Remove OpenPGP key	Elimină cheia OpenPGP
+	Remove a meeting host	Elimină o gazdă de întâlniri
+	Remove a meeting room	Elimină o sală de întâlniri
+	Remove a shared mailbox	Elimină o căsuță poștală partajată
+	Remove a subscribed calendar	Elimină un calendar la care ești abonat
+	Remove an address	Elimină o adresă
+	Remove attachment	Elimină atașamentul
+	Remove certificate	Elimină certificatul
+	Replace rules	Înlocuiește regulile
+	Replies and forwards in their own window	Răspunsuri și redirecționări într-o fereastră separată
+	Rooms	Săli
+	Rules on the server	Reguli pe server
+	Run AutoArchive now	Rulează arhivarea automată acum
+	Run my rules on the server again	Rulează din nou regulile mele pe server
+	Run rules now	Rulează regulile acum
+	Save a rule on the server	Salvează o regulă pe server
+	Save all attachments	Salvează toate atașamentele
+	Save as PDF	Salvează ca PDF
+	Save attachment	Salvează atașamentul
+	Save calendar as PDF	Salvează calendarul ca PDF
+	Save contact as PDF	Salvează contactul ca PDF
+	Save event as PDF	Salvează evenimentul ca PDF
+	Save note's file	Salvează fișierul notei
+	Save people as PDF	Salvează persoanele ca PDF
+	Save picture	Salvează imaginea
+	Save task as PDF	Salvează sarcina ca PDF
+	Save tasks as PDF	Salvează sarcinile ca PDF
+	Save template	Salvează șablonul
+	Scroll the message down	Derulează mesajul în jos
+	Scroll the message up	Derulează mesajul în sus
+	Search the calendar	Caută în calendar
+	Search the directory	Caută în director
+	Select	Selectează
+	Select to here	Selectează până aici
+	Show All Inboxes in Favorites	Afișează Toate Inboxurile în Favorite
+	Show All Sent in Favorites	Afișează Toate mailurile trimise în Favorite
+	Show Favorites	Afișează Favorite
+	Show HTML formatted	Afișează HTML cu formatare
+	Show a task list	Afișează o listă de sarcini
+	Show as conversations	Afișează ca conversații
+	Show more from the server	Afișează mai multe de pe server
+	Show or hide a calendar	Afișează sau ascunde un calendar
+	Show or hide a calendar group	Afișează sau ascunde un grup de calendare
+	Show pictures from a sender	Afișează imaginile de la un expeditor
+	Show sender addresses in the message list	Afișează adresele expeditorilor în lista de mesaje
+	Show the signature's pictures	Afișează imaginile semnăturii
+	Sign and encrypt	Semnează și criptează
+	Sign in with the browser	Autentifică-te prin browser
+	Sign or encrypt new messages	Semnează sau criptează mesajele noi
+	Start MailCraft with its window put away	Pornește MailCraft cu fereastra ascunsă
+	Stop importing	Oprește importul
+	Stop trusting this certificate	Nu mai avea încredere în acest certificat
+	Suggest recipients	Sugerează destinatari
+	Switch to a message being written	Comută la un mesaj în curs de scriere
+	Tag mail from outside the organisation	Etichetează mailurile din afara organizației
+	The unread count on the notification area's icon	Numărul de mailuri necitite pe pictograma din zona de notificare
+	Turn a rule on the server on or off	Activează sau dezactivează o regulă de pe server
+	Turn automatic replies on or off	Activează sau dezactivează răspunsurile automate
+	Unsnooze	Anulează amânarea
+	Update the calendar	Actualizează calendarul
+	Use the mail service's servers	Folosește serverele serviciului de mail
+	Use this certificate	Folosește acest certificat
+	Wait before sending, to undo Send	Așteaptă înainte de trimitere, pentru a anula trimiterea
+	What Ctrl+Enter does in a message	Ce face Ctrl+Enter într-un mesaj
+	Work time	Program de lucru
+	Write to a mailto: link	Scrie la un link mailto:
+	Your details for your organisation's signature	Datele tale pentru semnătura organizației tale

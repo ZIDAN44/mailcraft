@@ -74,3 +74,85 @@ fn one_occurrence_is_forwarded_on_its_own() {
     s.run("invite.forward", &json!({"uid": series.uid, "to": "kim@studio.example"})).unwrap();
     assert!(s.run("invite.forward", &json!({"uid": series.uid, "to": "kim@studio.example", "occurrence": at + 60})).is_err());
 }
+
+/// Issue #469: a team mailbox and a person's in one MailCraft, the team's meeting with the person
+/// invited. The person's forward was refused as "one's own meeting" (the team's copy was found,
+/// organized by an address of the user's), one occurrence of an invitation not answered yet as
+/// "put the meeting in your calendar first", and an outside meeting forwarded to the team's
+/// address as "not yourself". Whose meeting it is now goes by the account forwarding it; a
+/// refusal is said before an agent's forward is asked about.
+#[test]
+fn a_meeting_another_of_ones_accounts_organizes_is_forwarded() {
+    let mut s = sample_session("forward-other-account");
+    let desk = s.run("account.add", &json!({"email": "desk@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let team = ("Team desk", "desk@studio.example");
+    let series = CalEvent {
+        rrule: Some("FREQ=WEEKLY;COUNT=4".into()),
+        organizer: Some(mailcraft_model::ical::Attendee { email: team.1.into(), name: team.0.into(), ..Default::default() }),
+        ..invitation("d1", "Team sync", 1)
+    };
+    // The team's copy, its organizer's.
+    let calendar = s.pim.get(&desk).and_then(|p| p.default_calendar()).map(|c| c.id.clone()).unwrap_or_else(|| "local".into());
+    s.pim_mut(&desk).events.push(mailcraft_model::pim::StoredEvent { calendar, event: series.clone(), ..Default::default() });
+    // Its invitation in the person's Inbox, not answered yet: one occurrence forwarded, made
+    // from the invitation's series.
+    deliver(&mut s, 1, team, "REQUEST", std::slice::from_ref(&series), NOW);
+    let at = series.start + WEEK;
+    let r = s.run("invite.forward", &json!({"to": "ana@soundlab.example", "occurrence": at})).unwrap();
+    assert_eq!(r["occurrence"], at);
+    let (_, to, e) = sent_meeting(&s, "Fwd: Team sync");
+    assert_eq!(to, vec!["ana@soundlab.example".to_string()]);
+    assert_eq!((e.recurrence_id, e.start, e.rrule.as_deref()), (Some(at), at, None), "that occurrence alone");
+    assert_eq!(e.organizer.as_ref().map(|o| o.email.as_str()), Some(team.1), "the team's meeting still");
+    assert!(s.run("invite.forward", &json!({"to": "ana@soundlab.example", "occurrence": at + 60})).is_err(), "no such occurrence");
+    // Answered (the invitation tidied away), by its uid from the person's calendar.
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    let r = s.run("invite.forward", &json!({"uid": "d1", "account": "sample", "to": "kim@studio.example"})).unwrap();
+    assert_eq!(r["forwarded"], 1);
+    // The team's own copy is its own meeting: refused, before an agent's is asked about.
+    s.prefs.agents_run = true;
+    let own = json!({"uid": "d1", "account": desk, "to": "kim@studio.example"});
+    assert!(s.run("invite.forward", &own).is_err());
+    let asked = s.agent_may_run("invite.forward", &own).unwrap_err();
+    assert!(asked.contains("one's own meeting"), "{asked}");
+    assert!(s.agent_may_run("invite.forward", &json!({"uid": "d1", "account": "sample", "to": "kim@studio.example"})).is_ok());
+    // An outside meeting forwarded to the team: another of the user's accounts, not the person.
+    deliver(&mut s, 2, ZOE, "REQUEST", &[invitation("z1", "Grade review", 0)], NOW);
+    let r = s.run("invite.forward", &json!({"to": "desk@studio.example, riley@studio.example"})).unwrap();
+    assert_eq!(r["forwarded"], 1, "to the team, not to oneself");
+}
+
+/// Issue #469, answering: the person's answer to the team's meeting goes in the person's own
+/// calendar. The meeting was looked for in every account, the team's organizer copy found, and
+/// the person's answer written as a copy of it: in the team's calendar, with its place on the
+/// team's server. The invitation said the meeting was in the calendar already.
+#[test]
+fn an_answer_goes_in_the_answering_accounts_calendar() {
+    let mut s = sample_session("answer-other-account");
+    let desk = s.run("account.add", &json!({"email": "desk@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let team = ("Team desk", "desk@studio.example");
+    let meeting = CalEvent {
+        organizer: Some(mailcraft_model::ical::Attendee { email: team.1.into(), name: team.0.into(), ..Default::default() }),
+        ..invitation("d2", "Team lunch", 1)
+    };
+    let place = ("team-calendar".to_string(), "https://desk.example/d2.ics".to_string());
+    let team_copy = mailcraft_model::pim::StoredEvent {
+        calendar: place.0.clone(),
+        href: place.1.clone(),
+        etag: "e1".into(),
+        event: meeting.clone(),
+        dirty: false,
+    };
+    s.pim_mut(&desk).events.push(team_copy.clone());
+    deliver(&mut s, 1, team, "REQUEST", std::slice::from_ref(&meeting), NOW);
+    assert!(!s.invite().unwrap().in_calendar, "not in the person's calendar yet");
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    let mine: Vec<&mailcraft_model::pim::StoredEvent> =
+        s.pim.get("sample").map(|p| p.events.iter().filter(|e| e.event.uid == "d2").collect()).unwrap_or_default();
+    assert_eq!(mine.len(), 1);
+    assert!(mine[0].calendar != place.0 && mine[0].href != place.1, "the person's own, not the team's: {:?}", (&mine[0].calendar, &mine[0].href));
+    assert!(mine[0].event.attendees.iter().any(|a| a.email == "riley@studio.example" && a.partstat == "ACCEPTED"));
+    let theirs: Vec<&mailcraft_model::pim::StoredEvent> =
+        s.pim.get(&desk).map(|p| p.events.iter().filter(|e| e.event.uid == "d2").collect()).unwrap_or_default();
+    assert_eq!(theirs, [&team_copy], "the team's copy as it was");
+}

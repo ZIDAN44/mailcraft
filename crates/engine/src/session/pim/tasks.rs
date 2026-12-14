@@ -1,6 +1,6 @@
 //! Tasks (Outlook's Tasks): each account's, kept with its calendar and contacts (`pim.json`),
 //! and on its server where that keeps them: an on-premises Exchange account's Tasks folder
-//! (issue #161), a CalDAV server's task lists (issue #201). No Microsoft To Do sync. A task with
+//! (issue #161), a CalDAV server's task lists (issue #201), and Microsoft To Do lists. A task with
 //! a due day shows in the calendar that day, drawn from the task ([`Session::task_items`]): it
 //! isn't copied into the events. Marking a repeating task done keeps a done copy and moves the
 //! task to its next due day, as Outlook does.
@@ -322,18 +322,25 @@ impl Session {
     }
 
     /// The accounts a task list can be made on (issue #294): those whose calendars are on a
-    /// CalDAV server, found.
+    /// CalDAV server, found, and those through Microsoft Graph whose To Do lists were read.
     pub fn task_list_accounts(&self) -> Vec<&str> {
         self.accounts
             .iter()
-            .filter(|a| a.config.has_server() && a.config.graph.is_none() && a.config.ews.is_none())
-            .filter(|a| self.pim.get(&a.config.id).is_some_and(|p| p.caldav_home.as_deref().is_some_and(|h| !h.is_empty())))
+            .filter(|a| a.config.has_server() && a.config.ews.is_none())
+            // Microsoft To Do (issue #476) once its lists were read: not before the account
+            // allowed it, as a list asked for then would never be made.
+            .filter(|a| {
+                self.pim.get(&a.config.id).is_some_and(|p| match a.config.graph {
+                    Some(_) => !p.task_lists.is_empty(),
+                    None => p.caldav_home.as_deref().is_some_and(|h| !h.is_empty()),
+                })
+            })
             .map(|a| a.config.id.as_str())
             .collect()
     }
 
-    /// Ask for a task list called `name` on `account`'s CalDAV server (or the one on screen's,
-    /// else the first that has one): made at its next sync (issue #294: a server with none kept
+    /// Ask for a task list called `name` on `account`'s task server (or the one on screen's, else
+    /// the first that has one): made at its next sync (issue #294: a server with none kept
     /// MailCraft's tasks on this computer).
     pub fn new_task_list(&mut self, account: Option<&str>, name: &str) -> CmdResult {
         let name = name.trim();

@@ -65,6 +65,10 @@ struct MessageRow<'a> {
 /// How far apart a row's lines are: two sizes of text (14 for who and the subject, 12 for the rest),
 /// 20 points apart (19, with four sizes from 11 to 14).
 const LINE_PITCH: f32 = 20.0;
+/// The unread dot, across, and where its centre is from the row's start (issues #413, #475): in
+/// the row's own room before its avatar or text ([`columns::ROW_LEAD`]).
+const UNREAD_DOT: f32 = 8.0;
+const UNREAD_DOT_AT: f32 = 11.0;
 /// A row's button, a pane's control (it was 22, small to aim at: issue #431).
 const BUTTON: f32 = crate::sizes::PANE_CONTROL_H;
 
@@ -109,7 +113,7 @@ pub(super) fn message_row(s: &Session, t: &theme::Tokens, ui: &mut Ui, of: RowOf
         selected,
         hovered,
         marks,
-        x: r.min.x + 14.0 + if compact { 0.0 } else { 44.0 },
+        x: r.min.x + columns::ROW_LEAD + if compact { 0.0 } else { 44.0 },
         right: r.max.x - 14.0,
         line1: r.min.y + first_line,
         single,
@@ -172,7 +176,7 @@ impl MessageRow<'_> {
         egui::WidgetInfo::selected(egui::Role::ListItem, true, self.selected, spoken.join(", "))
     }
 
-    /// The row's fill (striped, selected, pointed at), the unread bar and the rule under it.
+    /// The row's fill (striped, selected, pointed at), the unread dot and the rule under it.
     fn ground(&self, ui: &Ui, p: &egui::Painter) {
         let (t, r, mr, id) = (self.t, self.r, self.mr, self.id);
         let sel = crate::motion::toward(ui.ctx(), id.with("selected"), self.selected, crate::motion::NORMAL);
@@ -187,10 +191,15 @@ impl MessageRow<'_> {
         };
         let fill = crate::motion::mix(crate::motion::mix(rest, t.hover_row, hover), t.accent_soft, sel);
         p.rect_filled(r.shrink2(vec2(4.0, 1.0)), f32::from(crate::sizes::CONTROL_RADIUS), fill);
+        // Unread: a dot in the app colour at the row's start, in the middle of the sender's line,
+        // where a row is read from (issues #413, #475). A shape, so it's seen without its colour
+        // and in any font; the bar it was, thin at the row's edge, was hard to see, and is the
+        // selected folder's in the folder pane.
         if self.unread {
-            p.rect_filled(mr.rect(Rect::from_min_size(r.min + vec2(4.0, 8.0), vec2(3.0, r.height() - 16.0))), 2.0, t.accent);
+            let middle = self.line1 + ui.fonts_mut(|f| f.row_height(&theme::regular(crate::sizes::BODY))) / 2.0;
+            p.circle_filled(mr.pos(egui::pos2(r.min.x + UNREAD_DOT_AT, middle)), UNREAD_DOT / 2.0, t.accent);
         }
-        let rule = [mr.pos(r.left_bottom() + vec2(14.0, 0.0)), mr.pos(r.right_bottom() - vec2(8.0, 0.0))];
+        let rule = [mr.pos(r.left_bottom() + vec2(columns::ROW_LEAD, 0.0)), mr.pos(r.right_bottom() - vec2(8.0, 0.0))];
         p.line_segment(rule, egui::Stroke::new(1.0, t.border.gamma_multiply(0.6)));
     }
 
@@ -256,7 +265,7 @@ impl MessageRow<'_> {
             let nobody = mailcraft_engine::model::EmailAddress::default();
             let who_addr = if self.sent_view { m.to.first().unwrap_or(&nobody) } else { &m.from };
             // 32 points across, as the reading pane's is 40 (it was 34, off the scale).
-            let c = mr.pos(egui::pos2(r.min.x + 14.0 + 17.0, r.min.y + 26.0));
+            let c = mr.pos(egui::pos2(r.min.x + columns::ROW_LEAD + 17.0, r.min.y + 26.0));
             crate::photos::avatar(ui, s, c, 16.0, &who_addr.email, &who_addr.initials(), theme::avatar_color(&who_addr.email, t.dark));
         }
         // Pointed at, the row's buttons have the first line's end, and its time and tags give way
@@ -298,7 +307,7 @@ impl MessageRow<'_> {
         right
     }
 
-    /// When it came, as the list writes it: quiet, read or not (the bar and the sender say
+    /// When it came, as the list writes it: quiet, read or not (the dot and the sender say
     /// unread; the time in the app colour, and the subject, made it four marks).
     fn time(&self, p: &egui::Painter) -> std::sync::Arc<egui::Galley> {
         let time = crate::i18n::date(&dates::list_time(self.m.when(), &self.s.clock));
@@ -586,14 +595,19 @@ impl MessageRow<'_> {
         }
         if resp.dragged() {
             let n = if selected { s.selection.len() } else { 1 };
+            let attaching = if n == 1 { tl!("Attach 1 message").to_string() } else { tf!("Attach {n} messages", n = n) };
+            crate::reading::dragged::note_label(ui.ctx(), attaching.clone());
+            // Out of the main window, the window under the pointer says it (issue #438).
+            if !crate::reading::dragged::label_in_main(ui.ctx()) {
+                return;
+            }
             egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), self.id.with("drag"), egui::PopupAnchor::Pointer).show(|ui| {
                 // With Ctrl held, dropped on a folder they're copied there. Over a message being
                 // written they're attached to it (issue #270).
                 let copy = ui.input(|i| i.modifiers.command);
                 let attach = crate::reading::dragged::over_message(ui.ctx());
                 ui.label(match (copy, n) {
-                    _ if attach && n == 1 => tl!("Attach 1 message").to_string(),
-                    _ if attach => tf!("Attach {n} messages", n = n),
+                    _ if attach => attaching,
                     (false, 1) => tl!("Move 1 message").to_string(),
                     (false, n) => tf!("Move {n} messages", n = n),
                     (true, 1) => tl!("Copy 1 message").to_string(),
@@ -617,21 +631,29 @@ impl MessageRow<'_> {
                     ui.close();
                 }
             };
-            item(ui, acts, tl!("Open in new window"), Action::Run("message.popOut", json!({"key": key.to_id()})));
-            ui.separator();
             // One of several selected: answering and printing are for one message (they failed, or
             // asked where to save a PDF and then said nothing is open).
             let several = selected && s.selection.len() > 1;
-            for (label, act) in [
-                (tl!("Reply"), Action::Run("mail.reply", json!({}))),
-                (tl!("Reply all"), Action::Run("mail.replyAll", json!({}))),
-                (tl!("Forward"), Action::Run("mail.forward", json!({}))),
-                (tl!("Quick print"), Action::QuickPrint),
-            ] {
-                if ui.add_enabled(!several, egui::Button::new(label)).clicked() {
-                    acts.push(act);
-                    ui.close();
-                }
+            // What's done most, as a row of icons first (issue #439): the menu is shorter by them.
+            let most = [
+                (Icon::Reply, tl!("Reply"), !several, "mail.reply"),
+                (Icon::ReplyAll, tl!("Reply all"), !several, "mail.replyAll"),
+                (Icon::Forward, tl!("Forward"), !several, "mail.forward"),
+                (Icon::Archive, tl!("Archive"), true, "mail.archive"),
+                (Icon::Delete, tl!("Delete"), true, "mail.delete"),
+            ];
+            let row: Vec<(Icon, &str, bool)> = most.iter().map(|(icon, label, on, _)| (*icon, *label, *on)).collect();
+            if let Some(i) = crate::menus::icon_row(ui, t, &row)
+                && let Some((.., id)) = most.get(i)
+            {
+                acts.push(Action::Run(id, json!({})));
+                ui.close();
+            }
+            ui.separator();
+            item(ui, acts, tl!("Open in new window"), Action::Run("message.popOut", json!({"key": key.to_id()})));
+            if ui.add_enabled(!several, egui::Button::new(tl!("Quick print"))).clicked() {
+                acts.push(Action::QuickPrint);
+                ui.close();
             }
             ui.separator();
             item(
@@ -644,11 +666,9 @@ impl MessageRow<'_> {
             ui.separator();
             item(ui, acts, tl!("Move to…"), Action::Dialog(Dialog::move_to()));
             item(ui, acts, tl!("Copy to…"), Action::Dialog(Dialog::copy_to()));
-            item(ui, acts, tl!("Archive"), Action::Run("mail.archive", json!({})));
             item(ui, acts, tl!("Report junk"), Action::Run("mail.junk", json!({})));
             crate::menus::submenu(ui, tl!("Junk"), |ui| crate::junk_menu(ui, s, acts));
             item(ui, acts, tl!("Ignore"), Action::Run("mail.ignore", json!({})));
-            item(ui, acts, tl!("Delete"), Action::Run("mail.delete", json!({})));
             ui.separator();
             // Find related, as Outlook's: the conversation, or everything from the sender.
             crate::menus::submenu(ui, tl!("Find related"), |ui| {

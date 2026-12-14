@@ -201,6 +201,10 @@ impl Session {
         if let Some(a) = self.agent_hidden_in(params, 0) {
             return Err(format!("the account `{a}` is kept from AI agents"));
         }
+        // Refused as things are: said now, not once the user has allowed it (issue #469).
+        if let Some(check) = self.registry().get(id).and_then(|c| c.checks) {
+            check(self, params).map_err(|e| e.to_string())?;
+        }
         Ok(label)
     }
 

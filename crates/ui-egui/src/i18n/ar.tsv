@@ -756,6 +756,7 @@ month	May	مايو
 	Cut	قص
 	Copy	نسخ
 	Paste	لصق
+	Paste as plain text	لصق كنص عادي
 	Select all	تحديد الكل
 	Link…	ارتباط…
 	Open link	فتح الارتباط
@@ -930,6 +931,7 @@ month	May	مايو
 	On this computer	على هذا الكمبيوتر
 	Open…	فتح…
 	Remove account	إزالة الحساب
+	Account added: {address}	تمت إضافة الحساب: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	يحفظ قواعدك في ملف للاحتفاظ بها أو لاستخدامها على كمبيوتر آخر.
 	Rules saved in {file}: {n}	تم حفظ القواعد في {file}: {n}
 	Save {n} Selected…	حفظ العناصر المحددة ({n})…
@@ -2374,6 +2376,7 @@ count	occurrences	مرات
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	الخدمات
 	Hide MailCraft	إخفاء MailCraft
 	Hide others	إخفاء الآخرين
@@ -2510,3 +2513,210 @@ count	occurrences	مرات
 	Use this computer's time zone	استخدام المنطقة الزمنية لهذا الكمبيوتر
 	Different hours each day	ساعات مختلفة لكل يوم
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	يحصل Exchange على أبكر بداية وآخر نهاية، وخادم التقويم على ساعات كل يوم
+	1 item	عنصر واحد
+	{n} items	العناصر: {n}
+	{n} unread	غير المقروءة: {n}
+	{n} selected	المحدد: {n}
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	زر الرسالة الخاص في القائمة
+	Add a meeting host	إضافة خادم اجتماعات
+	Add account	إضافة حساب
+	Add message files to a folder	إضافة ملفات رسائل إلى مجلد
+	Add or change an address	إضافة عنوان أو تغييره
+	Add sender to contacts	إضافة المرسل إلى جهات الاتصال
+	Address book to open with	دفتر العناوين الذي يُفتح أولًا
+	All inboxes	كل علب الوارد
+	Allow searching the directory	السماح بالبحث في الدليل
+	Answer an invitation	الرد على دعوة
+	Answer the invitation	الرد على الدعوة
+	Arrange notes	ترتيب الملاحظات
+	Arrange tasks	ترتيب المهام
+	Ask for read receipts	طلب إيصالات القراءة
+	AutoArchive settings	إعدادات الأرشفة التلقائية
+	Can it be encrypted?	هل يمكن تشفيرها؟
+	Categories not in the list	فئات ليست في القائمة
+	Change view	تغيير العرض
+	Check account settings	التحقق من إعدادات الحساب
+	Check for new mail every	التحقق من وجود بريد جديد كل
+	Choose default signature	اختيار التوقيع الافتراضي
+	Close shared calendar	إغلاق التقويم المشترك
+	Close the message source	إغلاق مصدر الرسالة
+	Close the message window	إغلاق نافذة الرسالة
+	Collapse or expand in the folder pane	طي أو توسيع في جزء المجلدات
+	Collapse or expand the folder open	طي المجلد المفتوح أو توسيعه
+	Commands agents run without asking	أوامر يشغّلها الوكلاء دون سؤال
+	Connect through Microsoft Graph	الاتصال عبر Microsoft Graph
+	Copy to	نسخ إلى
+	Customize Search Folder	تخصيص مجلد البحث
+	Data file health	سلامة ملف البيانات
+	Dates and times	التواريخ والأوقات
+	Day, week or month	يوم أو أسبوع أو شهر
+	Delete Quick Step	حذف الخطوة السريعة
+	Delete a rule on the server	حذف قاعدة على الخادم
+	Delete category	حذف الفئة
+	Delete contact	حذف جهة الاتصال
+	Delete event	حذف الحدث
+	Delete folder	حذف المجلد
+	Delete note	حذف الملاحظة
+	Delete rule	حذف القاعدة
+	Delete signature	حذف التوقيع
+	Delete task	حذف المهمة
+	Delete template	حذف القالب
+	Desktop notifications	إشعارات سطح المكتب
+	Do a Quick Step	تنفيذ خطوة سريعة
+	Don't show pictures from this sender	عدم عرض الصور من هذا المرسل
+	Edit a junk list	تحرير قائمة البريد العشوائي
+	Edit draft	تحرير المسودة
+	Edit event	تحرير الحدث
+	Edit message	تحرير الرسالة
+	Edit note	تحرير الملاحظة
+	Edit queued message	تحرير رسالة في علبة الصادر
+	Edit task	تحرير المهمة
+	Empty folder	إفراغ المجلد
+	Events	الأحداث
+	Everything with this person	كل ما يخص هذا الشخص
+	Export categories	تصدير الفئات
+	Find addresses on the server	البحث عن العناوين على الخادم
+	Find server settings	البحث عن إعدادات الخادم
+	Focused / Other	المهم / أخرى
+	Folder's AutoArchive settings	إعدادات الأرشفة التلقائية للمجلد
+	Forget someone's key	نسيان مفتاح شخص ما
+	Go to a date	الانتقال إلى تاريخ
+	Hide completed tasks	إخفاء المهام المكتملة
+	Ignore conversation	تجاهل المحادثة
+	Import again	الاستيراد مجددًا
+	Import key	استيراد مفتاح
+	Import someone's key	استيراد مفتاح شخص ما
+	Import status	حالة الاستيراد
+	Insert picture	إدراج صورة
+	Insert template	إدراج قالب
+	Invitations into the calendar as tentative	الدعوات إلى التقويم كمبدئية
+	Junk Email options	خيارات البريد العشوائي
+	Keep events on this computer	الاحتفاظ بالأحداث على هذا الكمبيوتر
+	Keep the messages being written	الاحتفاظ بالرسائل قيد الكتابة
+	List messages	سرد الرسائل
+	Look at a data file	استعراض ملف بيانات
+	Mail, Calendar, People, Tasks or Notes	البريد أو التقويم أو الأشخاص أو المهام أو الملاحظات
+	MailCraft is idle	وضع الخمول في MailCraft
+	Make a room the default	تعيين الغرفة الافتراضية
+	Mark as read when opened	تعليم كمقروءة عند الفتح
+	Messages being written	الرسائل قيد الكتابة
+	Messages on a light background	الرسائل على خلفية فاتحة
+	Months in the side pane	الأشهر في الجزء الجانبي
+	Move a rule on the server	نقل قاعدة على الخادم
+	Move account	نقل الحساب
+	Move event	نقل الحدث
+	Move events to the server's calendar	نقل الأحداث إلى تقويم الخادم
+	Move folder	نقل المجلد
+	Move mailbox	نقل صندوق البريد
+	Move to Focused	النقل إلى البريد الأهم
+	Move to Other	النقل إلى أخرى
+	New messages in their own window	الرسائل الجديدة في نافذة مستقلة
+	Next folder	المجلد التالي
+	Next free time for everyone	وقت الفراغ التالي للجميع
+	Next unread message	الرسالة غير المقروءة التالية
+	Online only	عبر الإنترنت فقط
+	Open Search Folder	فتح مجلد البحث
+	Open attached message	فتح الرسالة المرفقة
+	Open message	فتح الرسالة
+	Open progress on Send / Receive	فتح التقدّم عند الإرسال / الاستلام
+	Open shared calendar	فتح تقويم مشترك
+	OpenPGP keys	مفاتيح OpenPGP
+	OpenPGP options	خيارات OpenPGP
+	People's OpenPGP keys	مفاتيح OpenPGP للأشخاص
+	Pick a name	اختيار اسم
+	Picture size	حجم الصورة
+	Pin / Unpin	تثبيت / إلغاء التثبيت
+	Plain text / Formatted	نص عادي / منسّق
+	Plain top bar	شريط علوي بسيط
+	Play a sound with new mail notifications	تشغيل صوت مع إشعارات البريد الجديد
+	Preview attachment	معاينة المرفق
+	Previous folder	المجلد السابق
+	Previous unread message	الرسالة غير المقروءة السابقة
+	Put folder in place	وضع المجلد في مكانه
+	Put in the calendar	الإضافة إلى التقويم
+	Quick Step 1	خطوة سريعة 1
+	Quick Step 2	خطوة سريعة 2
+	Quick Step 3	خطوة سريعة 3
+	Quick Step 4	خطوة سريعة 4
+	Quick Step 5	خطوة سريعة 5
+	Quick Step 6	خطوة سريعة 6
+	Quick Step 7	خطوة سريعة 7
+	Quick Step 8	خطوة سريعة 8
+	Quick Step 9	خطوة سريعة 9
+	Quick Steps	الخطوات السريعة
+	Read / Unread	مقروء / غير مقروء
+	Read message	قراءة الرسالة
+	Reading pane options	خيارات جزء القراءة
+	Record guests' answers as they arrive	تسجيل ردود الضيوف عند وصولها
+	Refresh address books	تحديث دفاتر العناوين
+	Refresh subscribed calendars	تحديث التقويمات المشترَك فيها
+	Remember a search	تذكّر البحث
+	Reminders	التذكيرات
+	Remove OpenPGP key	إزالة مفتاح OpenPGP
+	Remove a meeting host	إزالة خادم اجتماعات
+	Remove a meeting room	إزالة غرفة اجتماع
+	Remove a shared mailbox	إزالة صندوق بريد مشترك
+	Remove a subscribed calendar	إزالة تقويم مشترَك فيه
+	Remove an address	إزالة عنوان
+	Remove attachment	إزالة المرفق
+	Remove certificate	إزالة الشهادة
+	Replace rules	استبدال القواعد
+	Replies and forwards in their own window	الردود وإعادة التوجيه في نافذة خاصة بها
+	Rooms	الغرف
+	Rules on the server	القواعد على الخادم
+	Run AutoArchive now	تشغيل الأرشفة التلقائية الآن
+	Run my rules on the server again	تشغيل قواعدي على الخادم مجددًا
+	Run rules now	تشغيل القواعد الآن
+	Save a rule on the server	حفظ قاعدة على الخادم
+	Save all attachments	حفظ كل المرفقات
+	Save as PDF	حفظ كملف PDF
+	Save attachment	حفظ المرفق
+	Save calendar as PDF	حفظ التقويم كملف PDF
+	Save contact as PDF	حفظ جهة الاتصال كملف PDF
+	Save event as PDF	حفظ الحدث كملف PDF
+	Save note's file	حفظ ملف الملاحظة
+	Save people as PDF	حفظ الأشخاص كملف PDF
+	Save picture	حفظ الصورة
+	Save task as PDF	حفظ المهمة كملف PDF
+	Save tasks as PDF	حفظ المهام كملف PDF
+	Save template	حفظ القالب
+	Scroll the message down	تمرير الرسالة لأسفل
+	Scroll the message up	تمرير الرسالة لأعلى
+	Search the calendar	البحث في التقويم
+	Search the directory	البحث في الدليل
+	Select	تحديد
+	Select to here	التحديد حتى هنا
+	Show All Inboxes in Favorites	عرض كل علب الوارد في المفضلة
+	Show All Sent in Favorites	عرض كل المُرسل في المفضلة
+	Show Favorites	إظهار المفضلة
+	Show HTML formatted	عرض HTML منسّقًا
+	Show a task list	عرض قائمة مهام
+	Show as conversations	العرض كمحادثات
+	Show more from the server	عرض المزيد من الخادم
+	Show or hide a calendar	إظهار تقويم أو إخفاؤه
+	Show or hide a calendar group	إظهار مجموعة تقويم أو إخفاؤها
+	Show pictures from a sender	عرض الصور من مرسل
+	Show sender addresses in the message list	عرض عناوين المرسلين في قائمة الرسائل
+	Show the signature's pictures	عرض صور التوقيع
+	Sign and encrypt	التوقيع والتشفير
+	Sign in with the browser	تسجيل الدخول باستخدام المتصفح
+	Sign or encrypt new messages	توقيع الرسائل الجديدة أو تشفيرها
+	Start MailCraft with its window put away	تشغيل MailCraft مع إخفاء نافذته
+	Stop importing	إيقاف الاستيراد
+	Stop trusting this certificate	إيقاف الوثوق بهذه الشهادة
+	Suggest recipients	اقتراح المستلمين
+	Switch to a message being written	التبديل إلى رسالة قيد الكتابة
+	Tag mail from outside the organisation	وسم البريد الوارد من خارج المؤسسة
+	The unread count on the notification area's icon	عدد غير المقروء على أيقونة منطقة الإعلامات
+	Turn a rule on the server on or off	تشغيل قاعدة على الخادم أو إيقافها
+	Turn automatic replies on or off	تشغيل الردود التلقائية أو إيقافها
+	Unsnooze	إلغاء التأجيل
+	Update the calendar	تحديث التقويم
+	Use the mail service's servers	استخدام خوادم خدمة البريد
+	Use this certificate	استخدام هذه الشهادة
+	Wait before sending, to undo Send	الانتظار قبل الإرسال للتراجع عن الإرسال
+	What Ctrl+Enter does in a message	ما يفعله Ctrl+Enter في الرسالة
+	Work time	وقت العمل
+	Write to a mailto: link	الكتابة إلى ارتباط mailto:
+	Your details for your organisation's signature	بياناتك لتوقيع مؤسستك

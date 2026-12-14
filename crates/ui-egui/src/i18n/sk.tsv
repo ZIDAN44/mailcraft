@@ -746,6 +746,7 @@
 	Cut	Vystrihnúť
 	Copy	Kopírovať
 	Paste	Prilepiť
+	Paste as plain text	Prilepiť ako obyčajný text
 	Select all	Vybrať všetko
 	Link…	Odkaz…
 	Open link	Otvoriť odkaz
@@ -920,6 +921,7 @@
 	On this computer	Na tomto počítači
 	Open…	Otvoriť…
 	Remove account	Odstrániť konto
+	Account added: {address}	Konto pridané: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Uloženie pravidiel do súboru, aby ste si ich ponechali alebo použili na inom počítači.
 	Rules saved in {file}: {n}	Pravidlá uložené do {file}: {n}
 	Save {n} Selected…	Uložiť vybrané ({n})…
@@ -2384,6 +2386,7 @@ count	occurrences	opakovaní
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+medzerník
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Služby
 	Hide MailCraft	Skryť MailCraft
 	Hide others	Skryť ostatné
@@ -2520,3 +2523,210 @@ count	occurrences	opakovaní
 	Use this computer's time zone	Použiť časové pásmo tohto počítača
 	Different hours each day	Iné hodiny každý deň
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange dostane najskorší začiatok a najneskorší koniec, server kalendára hodiny každého dňa
+	1 item	1 položka
+	{n} items	Položky: {n}
+	{n} unread	Neprečítané: {n}
+	{n} selected	Vybrané: {n}
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	Tlačidlo správy v zozname
+	Add a meeting host	Pridať hostiteľa schôdzí
+	Add account	Pridať konto
+	Add message files to a folder	Pridať súbory správ do priečinka
+	Add or change an address	Pridať alebo zmeniť adresu
+	Add sender to contacts	Pridať odosielateľa do kontaktov
+	Address book to open with	Adresár, ktorý sa otvorí ako prvý
+	All inboxes	Všetka doručená pošta
+	Allow searching the directory	Povoliť prehľadávanie adresára
+	Answer an invitation	Odpovedať na pozvánku
+	Answer the invitation	Odpovedať na túto pozvánku
+	Arrange notes	Usporiadať poznámky
+	Arrange tasks	Usporiadať úlohy
+	Ask for read receipts	Žiadať potvrdenia o prečítaní
+	AutoArchive settings	Nastavenia automatickej archivácie
+	Can it be encrypted?	Dá sa zašifrovať?
+	Categories not in the list	Kategórie mimo zoznamu
+	Change view	Zmeniť zobrazenie
+	Check account settings	Skontrolovať nastavenia konta
+	Check for new mail every	Kontrolovať novú poštu každých
+	Choose default signature	Vybrať predvolený podpis
+	Close shared calendar	Zavrieť zdieľaný kalendár
+	Close the message source	Zavrieť zdroj správy
+	Close the message window	Zavrieť okno správy
+	Collapse or expand in the folder pane	Zbaliť alebo rozbaliť na table priečinkov
+	Collapse or expand the folder open	Zbaliť alebo rozbaliť otvorený priečinok
+	Commands agents run without asking	Príkazy, ktoré agenti spúšťajú bez pýtania
+	Connect through Microsoft Graph	Pripojiť cez Microsoft Graph
+	Copy to	Kopírovať do
+	Customize Search Folder	Prispôsobiť priečinok hľadania
+	Data file health	Stav údajového súboru
+	Dates and times	Dátumy a časy
+	Day, week or month	Deň, týždeň alebo mesiac
+	Delete Quick Step	Odstrániť rýchly krok
+	Delete a rule on the server	Odstrániť pravidlo na serveri
+	Delete category	Odstrániť kategóriu
+	Delete contact	Odstrániť kontakt
+	Delete event	Odstrániť udalosť
+	Delete folder	Odstrániť priečinok
+	Delete note	Odstrániť poznámku
+	Delete rule	Odstrániť pravidlo
+	Delete signature	Odstrániť podpis
+	Delete task	Odstrániť úlohu
+	Delete template	Odstrániť šablónu
+	Desktop notifications	Upozornenia na pracovnej ploche
+	Do a Quick Step	Vykonať rýchly krok
+	Don't show pictures from this sender	Nezobrazovať obrázky od tohto odosielateľa
+	Edit a junk list	Upraviť zoznam nevyžiadanej pošty
+	Edit draft	Upraviť koncept
+	Edit event	Upraviť udalosť
+	Edit message	Upraviť správu
+	Edit note	Upraviť poznámku
+	Edit queued message	Upraviť správu na odoslanie
+	Edit task	Upraviť úlohu
+	Empty folder	Vyprázdniť priečinok
+	Events	Udalosti
+	Everything with this person	Všetko s touto osobou
+	Export categories	Exportovať kategórie
+	Find addresses on the server	Nájsť adresy na serveri
+	Find server settings	Nájsť nastavenia servera
+	Focused / Other	Prioritné / Ostatné
+	Folder's AutoArchive settings	Nastavenia automatickej archivácie priečinka
+	Forget someone's key	Zabudnúť kľúč inej osoby
+	Go to a date	Prejsť na dátum
+	Hide completed tasks	Skryť dokončené úlohy
+	Ignore conversation	Ignorovať konverzáciu
+	Import again	Importovať znova
+	Import key	Importovať kľúč
+	Import someone's key	Importovať kľúč inej osoby
+	Import status	Stav importu
+	Insert picture	Vložiť obrázok
+	Insert template	Vložiť šablónu
+	Invitations into the calendar as tentative	Pozvánky do kalendára ako predbežné
+	Junk Email options	Možnosti nevyžiadanej pošty
+	Keep events on this computer	Uchovávať udalosti na tomto počítači
+	Keep the messages being written	Ponechať rozpísané správy
+	List messages	Zobraziť zoznam správ
+	Look at a data file	Prezrieť údajový súbor
+	Mail, Calendar, People, Tasks or Notes	Pošta, Kalendár, Ľudia, Úlohy alebo Poznámky
+	MailCraft is idle	MailCraft je nečinný
+	Make a room the default	Nastaviť miestnosť ako predvolenú
+	Mark as read when opened	Označovať ako prečítané po otvorení
+	Messages being written	Rozpísané správy
+	Messages on a light background	Správy na svetlom pozadí
+	Months in the side pane	Mesiace na bočnej table
+	Move a rule on the server	Presunúť pravidlo na serveri
+	Move account	Presunúť konto
+	Move event	Presunúť udalosť
+	Move events to the server's calendar	Presunúť udalosti do kalendára na serveri
+	Move folder	Presunúť priečinok
+	Move mailbox	Presunúť schránku
+	Move to Focused	Presunúť do Prioritné
+	Move to Other	Presunúť do Ostatné
+	New messages in their own window	Nové správy v samostatnom okne
+	Next folder	Nasledujúci priečinok
+	Next free time for everyone	Ďalší voľný čas pre všetkých
+	Next unread message	Nasledujúca neprečítaná správa
+	Online only	Len online
+	Open Search Folder	Otvoriť priečinok hľadania
+	Open attached message	Otvoriť priloženú správu
+	Open message	Otvoriť správu
+	Open progress on Send / Receive	Otvárať priebeh pri Odoslať / prijať
+	Open shared calendar	Otvoriť zdieľaný kalendár
+	OpenPGP keys	Kľúče OpenPGP
+	OpenPGP options	Možnosti OpenPGP
+	People's OpenPGP keys	Kľúče OpenPGP iných osôb
+	Pick a name	Vybrať meno
+	Picture size	Veľkosť obrázka
+	Pin / Unpin	Pripnúť / Odopnúť
+	Plain text / Formatted	Obyčajný text / Formátovaný
+	Plain top bar	Jednoduchý horný pruh
+	Play a sound with new mail notifications	Prehrať zvuk pri upozorneniach na novú poštu
+	Preview attachment	Ukážka prílohy
+	Previous folder	Predchádzajúci priečinok
+	Previous unread message	Predchádzajúca neprečítaná správa
+	Put folder in place	Umiestniť priečinok na miesto
+	Put in the calendar	Pridať do kalendára
+	Quick Step 1	Rýchly krok 1
+	Quick Step 2	Rýchly krok 2
+	Quick Step 3	Rýchly krok 3
+	Quick Step 4	Rýchly krok 4
+	Quick Step 5	Rýchly krok 5
+	Quick Step 6	Rýchly krok 6
+	Quick Step 7	Rýchly krok 7
+	Quick Step 8	Rýchly krok 8
+	Quick Step 9	Rýchly krok 9
+	Quick Steps	Rýchle kroky
+	Read / Unread	Prečítané / Neprečítané
+	Read message	Prečítať správu
+	Reading pane options	Možnosti tably na čítanie
+	Record guests' answers as they arrive	Zaznamenávať odpovede hostí pri príchode
+	Refresh address books	Obnoviť adresáre
+	Refresh subscribed calendars	Obnoviť odoberané kalendáre
+	Remember a search	Zapamätať hľadanie
+	Reminders	Pripomenutia
+	Remove OpenPGP key	Odstrániť kľúč OpenPGP
+	Remove a meeting host	Odstrániť hostiteľa schôdzí
+	Remove a meeting room	Odstrániť miestnosť na schôdze
+	Remove a shared mailbox	Odstrániť zdieľanú schránku
+	Remove a subscribed calendar	Odstrániť odoberaný kalendár
+	Remove an address	Odstrániť adresu
+	Remove attachment	Odstrániť prílohu
+	Remove certificate	Odstrániť certifikát
+	Replace rules	Nahradiť pravidlá
+	Replies and forwards in their own window	Odpovede a preposlania v samostatnom okne
+	Rooms	Miestnosti
+	Rules on the server	Pravidlá na serveri
+	Run AutoArchive now	Spustiť automatickú archiváciu teraz
+	Run my rules on the server again	Znova spustiť moje pravidlá na serveri
+	Run rules now	Spustiť pravidlá teraz
+	Save a rule on the server	Uložiť pravidlo na serveri
+	Save all attachments	Uložiť všetky prílohy
+	Save as PDF	Uložiť ako PDF
+	Save attachment	Uložiť prílohu
+	Save calendar as PDF	Uložiť kalendár ako PDF
+	Save contact as PDF	Uložiť kontakt ako PDF
+	Save event as PDF	Uložiť udalosť ako PDF
+	Save note's file	Uložiť súbor poznámky
+	Save people as PDF	Uložiť ľudí ako PDF
+	Save picture	Uložiť obrázok
+	Save task as PDF	Uložiť úlohu ako PDF
+	Save tasks as PDF	Uložiť úlohy ako PDF
+	Save template	Uložiť šablónu
+	Scroll the message down	Posunúť správu nadol
+	Scroll the message up	Posunúť správu nahor
+	Search the calendar	Prehľadať kalendár
+	Search the directory	Prehľadať adresár
+	Select	Vybrať
+	Select to here	Vybrať po toto miesto
+	Show All Inboxes in Favorites	Zobraziť Všetku doručenú poštu v obľúbených
+	Show All Sent in Favorites	Zobraziť Všetku odoslanú poštu v obľúbených
+	Show Favorites	Zobraziť obľúbené
+	Show HTML formatted	Zobraziť HTML formátované
+	Show a task list	Zobraziť zoznam úloh
+	Show as conversations	Zobraziť ako konverzácie
+	Show more from the server	Zobraziť viac zo servera
+	Show or hide a calendar	Zobraziť alebo skryť kalendár
+	Show or hide a calendar group	Zobraziť alebo skryť skupinu kalendárov
+	Show pictures from a sender	Zobraziť obrázky od odosielateľa
+	Show sender addresses in the message list	Zobrazovať adresy odosielateľov v zozname správ
+	Show the signature's pictures	Zobraziť obrázky podpisu
+	Sign and encrypt	Podpísať a zašifrovať
+	Sign in with the browser	Prihlásiť sa v prehliadači
+	Sign or encrypt new messages	Podpisovať alebo šifrovať nové správy
+	Start MailCraft with its window put away	Spúšťať MailCraft so skrytým oknom
+	Stop importing	Zastaviť import
+	Stop trusting this certificate	Prestať dôverovať tomuto certifikátu
+	Suggest recipients	Navrhovať príjemcov
+	Switch to a message being written	Prepnúť na rozpísanú správu
+	Tag mail from outside the organisation	Označovať poštu spoza organizácie
+	The unread count on the notification area's icon	Počet neprečítaných na ikone v oblasti oznámení
+	Turn a rule on the server on or off	Zapnúť alebo vypnúť pravidlo na serveri
+	Turn automatic replies on or off	Zapnúť alebo vypnúť automatické odpovede
+	Unsnooze	Zrušiť odloženie
+	Update the calendar	Aktualizovať kalendár
+	Use the mail service's servers	Použiť servery poštovej služby
+	Use this certificate	Použiť tento certifikát
+	Wait before sending, to undo Send	Počkať pred odoslaním, aby sa dalo zrušiť odoslanie
+	What Ctrl+Enter does in a message	Čo robí Ctrl+Enter v správe
+	Work time	Pracovný čas
+	Write to a mailto: link	Napísať na adresu z odkazu mailto:
+	Your details for your organisation's signature	Vaše údaje pre podpis organizácie

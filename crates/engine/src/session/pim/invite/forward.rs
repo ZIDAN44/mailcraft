@@ -3,7 +3,9 @@
 //! the organizer's still), with them among its guests, so their program shows it with its
 //! buttons. The user's own answer and copy stay as they are; the new guest's answer goes to the
 //! organizer, whose copy offers to add them (issue #236). An organizer who doesn't want it
-//! forwarded says so (`X-MICROSOFT-DONOTFORWARDMEETING`), and it isn't.
+//! forwarded says so (`X-MICROSOFT-DONOTFORWARDMEETING`), and it isn't. Whose meeting it is goes
+//! by the account forwarding it (issue #469): another of the user's accounts may organize it, or
+//! be who it's forwarded to.
 
 use super::*;
 
@@ -18,11 +20,34 @@ pub fn forwarding_allowed(e: &CalEvent) -> bool {
     })
 }
 
+/// A meeting's forward as it's sent: from which account and address, to whom, what.
+pub(crate) struct ForwardPlan {
+    account: String,
+    from: String,
+    to: Vec<EmailAddress>,
+    events: Vec<CalEvent>,
+    subject: String,
+    body: String,
+    /// The occurrence forwarded alone.
+    occurrence: Option<i64>,
+}
+
 impl Session {
     /// Forward the meeting `uid` (the invitation in the open message, or one in the calendar) to
     /// `to` (addresses, as typed in a recipient box): all of it, or its occurrence `at` alone
-    /// (when it repeats; it must be in the calendar), as a delegation can be.
-    pub fn forward_meeting(&mut self, uid: &str, to: &str, at: Option<i64>) -> CmdResult {
+    /// (when it repeats), as a delegation can be. `account`: whose invitation or copy it is
+    /// ([`Session::newest_meeting_in`]).
+    pub fn forward_meeting(&mut self, account: Option<&str>, uid: &str, to: &str, at: Option<i64>) -> CmdResult {
+        let plan = self.forward_plan(account, uid, to, at)?;
+        let n = plan.to.len();
+        let itip = Itip { from: &plan.from, to: plan.to, method: "REQUEST", events: &plan.events, subject: &plan.subject, body: &plan.body };
+        self.send_itip(&plan.account, itip)?;
+        Ok(serde_json::json!({"uid": uid, "forwarded": n, "occurrence": plan.occurrence}))
+    }
+
+    /// What [`Session::forward_meeting`] sends, or why it doesn't: nothing changed, so an agent's
+    /// forward that would be refused is refused before the window asks about it (issue #469).
+    pub(crate) fn forward_plan(&self, account: Option<&str>, uid: &str, to: &str, at: Option<i64>) -> Result<ForwardPlan, CmdError> {
         let people = addr::parse_list(to).map_err(|bad| CmdError::Params(format!("`{bad}` isn't an address")))?;
         if people.is_empty() {
             return Err(CmdError::Params("say who to forward it to".into()));
@@ -30,8 +55,9 @@ impl Session {
         if people.len() > MAX_FORWARD {
             return Err(CmdError::Params(format!("a meeting is forwarded to {MAX_FORWARD} people at most")));
         }
-        let (account, master, _) = self.newest_meeting(uid).ok_or_else(|| CmdError::Params(format!("no meeting `{uid}`")))?;
-        let mine = self.my_addresses();
+        let (account, master, _) = self.newest_meeting_in(account, uid).ok_or_else(|| CmdError::Params(format!("no meeting `{uid}`")))?;
+        // This account's addresses: another of the user's may organize it, or be forwarded it.
+        let mine = self.addresses_in(&account);
         if master.organizer.as_ref().is_none_or(|o| is_mine(&o.email, &mine)) {
             return Err(CmdError::Disabled("one's own meeting takes more guests in its form, not forwarded".into()));
         }
@@ -41,12 +67,19 @@ impl Session {
         let repeats = master.rrule.is_some() || !master.rdates.is_empty();
         // The meeting as the organizer sent it: its changed occurrences with it, from the
         // calendar when it's there, else the invitation's. One occurrence (issue #234: the whole
-        // series went for one day): that occurrence's own part alone, as the calendar has it.
-        let mut events: Vec<CalEvent> = match (at.filter(|_| repeats), self.stored_parts(uid)) {
-            (Some(at), Some(_)) => {
-                vec![self.occurrence_event(uid, at).ok_or_else(|| CmdError::Params(format!("the series has no occurrence at {at}")))?]
+        // series went for one day): that occurrence's own part alone, as the calendar has it, or
+        // made from the invitation's series when it isn't answered yet, as Outlook forwards it.
+        let no_occurrence = |at| CmdError::Params(format!("the series has no occurrence at {at}"));
+        let mut events: Vec<CalEvent> = match (at.filter(|_| repeats), self.stored_parts_in(Some(&account), uid)) {
+            (Some(at), Some(_)) => vec![self.occurrence_event_in(Some(&account), uid, at).ok_or_else(|| no_occurrence(at))?],
+            (Some(at), None) => {
+                if !ical::is_occurrence(&master, at) {
+                    return Err(no_occurrence(at));
+                }
+                let len = master.end.saturating_sub(master.start);
+                let series = CalEvent { rrule: None, rdates: Vec::new(), exdates: Vec::new(), ..master.clone() };
+                vec![CalEvent { recurrence_id: Some(at), start: at, end: at.saturating_add(len), ..series }]
             }
-            (Some(_), None) => return Err(CmdError::Disabled("put the meeting in your calendar first".into())),
             (None, Some((_, parts))) if parts.iter().any(|p| p.event.recurrence_id.is_none() && p.event.sequence >= master.sequence) => {
                 parts.iter().map(|p| p.event.clone()).collect()
             }
@@ -83,11 +116,9 @@ impl Session {
         let body = format!("{said}\n\n{}\n{lines}\n\n{}", master.summary, master.description);
         let subject = MailWords::fill(&w.forward, &[("summary", &master.summary)]);
         let to: Vec<EmailAddress> = new.into_iter().cloned().collect();
-        let n = to.len();
-        if n == 0 {
+        if to.is_empty() {
             return Err(CmdError::Params("say who to forward it to (not yourself)".into()));
         }
-        self.send_itip(&account, Itip { from: &invited, to, method: "REQUEST", events: &events, subject: &subject, body: &body })?;
-        Ok(serde_json::json!({"uid": uid, "forwarded": n, "occurrence": at.filter(|_| repeats)}))
+        Ok(ForwardPlan { account, from: invited, to, events, subject, body, occurrence: at.filter(|_| repeats) })
     }
 }

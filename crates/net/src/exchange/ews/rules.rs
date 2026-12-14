@@ -121,7 +121,13 @@ fn read_rule(el: &El, folder_path: &dyn Fn(RuleFolder<'_>) -> Option<String>) ->
         return None;
     }
     let name: String = el.text_of("DisplayName").unwrap_or("").chars().take(256).collect();
-    let rule = as_rule(el, &name, folder_path);
+    // What isn't changed in an edit is read again from `raw` and written back. Damaged XML (a
+    // name with a quote or a `>` in it, written as it came) can read as another rule there, or
+    // come back otherwise each time it's written: such a rule isn't said as MailCraft's own, or
+    // an edit would send a rule that isn't the one shown.
+    let again = parse(&raw);
+    let steady = again.kids.iter().map(|p| p.write("t")).collect::<String>() == raw;
+    let rule = as_rule(el, &name, folder_path).filter(|r| steady && same_doing(Some(r), as_rule(&again, &name, folder_path).as_ref()));
     Some(ServerRule {
         id,
         name,

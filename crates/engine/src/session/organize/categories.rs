@@ -157,6 +157,7 @@ impl Session {
         };
         let color = color.map_or_else(|| u8::try_from(self.prefs.categories.len() % 8).unwrap_or(0), |c| c % 8);
         self.prefs.categories.push(Category { name: name.to_string(), keyword: keyword.clone(), color });
+        self.categories_renamed();
         Ok(serde_json::json!({ "created": name, "keyword": keyword, "color": color }))
     }
 
@@ -226,6 +227,7 @@ impl Session {
                 followed += in_rules;
             }
         }
+        self.categories_renamed();
         Ok(serde_json::json!({ "name": new_name, "keyword": keyword, "color": color, "followed": followed }))
     }
 
@@ -237,7 +239,16 @@ impl Session {
         if self.prefs.categories.len() == before {
             return Err(CmdError::Params(format!("no category called {name}")));
         }
+        self.categories_renamed();
         Ok(serde_json::json!({ "removed": name }))
+    }
+
+    /// The categories' names changed (one made, renamed or forgotten, a keyword named anew):
+    /// a list arranged by them is arranged again, under their names now (issue #456).
+    fn categories_renamed(&mut self) {
+        if self.prefs.arrange == Arrange::Categories {
+            self.refresh_list();
+        }
     }
 
     /// The category list as a file another computer (or a colleague) can import: each

@@ -1,5 +1,5 @@
 //! Bringing a folder's cache up to date from Microsoft Graph: what Graph says, for the sync the
-//! Exchange transports share (`exchange::window`).
+//! Exchange transports share (`exchange::window`), asked of its delta queries (`delta`).
 
 use std::collections::HashSet;
 
@@ -26,10 +26,12 @@ pub fn sync_folder_as(
 ) -> Result<SyncReport> {
     // A shared mailbox's folder: read in that mailbox.
     match st.mailbox(folder).map(str::to_string) {
-        Ok(id) => c.in_folder(&id, || window::sync_folder_as(c, st, store, account, folder, opts, seen, midway)),
+        Ok(id) => c.in_folder(&id, || delta::sync(c, st, store, (account, seen), folder, opts, midway)),
         Err(_) => window::sync_folder_as(c, st, store, account, folder, opts, seen, midway),
     }
 }
+
+mod delta;
 
 impl Window for Client {
     type Item = Value;

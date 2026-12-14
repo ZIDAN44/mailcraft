@@ -655,7 +655,9 @@ impl MailApp {
                         self.ui.panes.extend([(Pane::List, above.response.rect), (Pane::Reading, reading.response.rect)]);
                     }
                     ReadingPane::Off => {
-                        let writing = self.session.compose.is_some();
+                        // Written here, not in a window of its own: one popped out gives the list
+                        // back (issue #461: the main window was held on the message it answered).
+                        let writing = self.session.compose.as_ref().is_some_and(|c| compose_inline(c, ui.ctx()));
                         let main = egui::CentralPanel::default().frame(list_frame).show(ui, |ui| {
                             if writing {
                                 reading::show(&mut self.session, &mut self.ui, ui, acts);

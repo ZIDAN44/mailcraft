@@ -1,7 +1,7 @@
 //! What the Exchange transports (EWS and Graph) do alike, written once. Above all a folder's
-//! newest mail brought up to date (both list a folder's newest by id): what left the window goes,
-//! flags change, new headers come in and the newest sources are brought in ahead, with what
-//! differs between them as a [`Window`]. Then a search's finds kept, a source fetched, the ids of
+//! newest mail brought up to date (both list a folder's newest by id; Graph says what changed
+//! since, too): what left the window goes, flags change, new headers come in and the newest
+//! sources are brought in ahead, with what differs between them as a [`Window`]. Then a search's finds kept, a source fetched, the ids of
 //! a change and the `Bcc:` header Exchange wants. JMAP's sync is the same shape but async, in the
 //! portable `mailcraft-jmap`, so not this one.
 
@@ -53,6 +53,16 @@ impl Ahead {
     }
 }
 
+/// What a folder's server said of its mail: each message's id and flags, with what was said of
+/// each (its [`Window::Item`]).
+pub(crate) enum Listing<I> {
+    /// The newest window, whole: what isn't in it goes.
+    Newest(Vec<(String, Flags)>, Vec<I>),
+    /// What changed since the last ask (Graph's delta query): those new or changed, then the ids
+    /// of those gone; the rest stays as it is.
+    Changes(Vec<(String, Flags)>, Vec<I>, Vec<String>),
+}
+
 /// Bring the folder's cache up to date, unless `account` was removed since it had been removed
 /// `seen` times ([`if_kept`]): a removal while the sync talks to the server has it write nothing
 /// of the account again.
@@ -68,6 +78,60 @@ pub(crate) fn sync_folder_as<W: Window>(
     midway: &mut dyn Midway,
 ) -> Result<SyncReport> {
     let id = st.mailbox(folder)?.to_string();
+    // The list here as it stands (one from elsewhere is cleared as the listing is applied).
+    let here = store.load_folder(account, folder)?;
+    let here = if here.validity == VALIDITY { here } else { FolderState::default() };
+    let have = kept_numbers(&here);
+    // How far it has come said before the listing, which takes minutes in a big folder (the
+    // server's total is the folder list's till the listing says it).
+    midway.progress(crate::sync::progress_of(store, &here, opts, |m| c.ahead(m, opts)));
+    drop(here);
+    // Only the newest when the list is whole already and this sync is for the next downloads.
+    let window = if opts.newest_only { LIST_FIRST.min(opts.window) } else { listed_now(opts.window, have.len()) };
+    let (newest, counts, listed) = c.newest_in(&id, window)?;
+    // The window only partly listed, and the folder holds more: the next part after this one.
+    // Measured against the server's total, not the part asked for: a listing can come a few
+    // short of it (on a real mailbox, 15,991 of 16,000), and the rest was never listed. Once
+    // the part asked for is past the total, it's done, whatever the listing left out.
+    let total_here = usize::try_from(counts.0).unwrap_or(usize::MAX);
+    let mut more_listed = !opts.newest_only && window < opts.window && window < total_here && newest.len() < total_here;
+    // Only the newest asked, and every one of them new, with more in the folder: more mail came
+    // since the list was whole than the newest take, and what's between them and the list here
+    // was never listed. The next sync lists the folder again (found in review: 1,001 new
+    // messages left one out till the next whole listing).
+    let unseen = newest.iter().filter(|(id, _)| st.number_of(id).is_none_or(|n| !have.contains(&n))).count();
+    if opts.newest_only && !newest.is_empty() && unseen == newest.len() && newest.len() < total_here {
+        more_listed = true;
+    }
+    // Only the newest: what they don't say stays, as what changed (one of the newest only takes
+    // nothing out). The window the list is whole for is the part listed.
+    let listing = if opts.newest_only { Listing::Changes(newest, listed, Vec::new()) } else { Listing::Newest(newest, listed) };
+    let mut report = apply_listing(c, st, store, (account, seen), folder, &SyncOptions { window, ..*opts }, listing, counts, midway)?;
+    report.more_ahead |= more_listed;
+    report.more_listed = more_listed;
+    Ok(report)
+}
+
+/// The folder's cache brought up to what its server said (`listing`; the folder's `counts`,
+/// total and unread), as [`sync_folder_as`] does. [`Listing::Changes`] only over a cache filled
+/// from this server before (its validity [`VALIDITY`]): what it doesn't say stays.
+#[expect(clippy::too_many_arguments, reason = "the sync's state, store, account, folder and options, what the server said, and who's told")]
+pub(crate) fn apply_listing<W: Window>(
+    c: &W,
+    st: &mut State,
+    store: &Store,
+    (account, seen): (&str, u64),
+    folder: &str,
+    opts: &SyncOptions,
+    listing: Listing<W::Item>,
+    (total, unread): (u32, u32),
+    midway: &mut dyn Midway,
+) -> Result<SyncReport> {
+    let id = st.mailbox(folder)?.to_string();
+    let (newest, listed, gone_ids) = match listing {
+        Listing::Newest(newest, listed) => (newest, listed, None),
+        Listing::Changes(changed, listed, gone) => (changed, listed, Some(gone)),
+    };
     let mut fs = store.load_folder(account, folder)?;
     let mut report = SyncReport::default();
     if fs.validity != VALIDITY && (fs.validity != 0 || !fs.messages.is_empty()) {
@@ -75,31 +139,26 @@ pub(crate) fn sync_folder_as<W: Window>(
         fs = FolderState::default();
         report.reset = true;
     }
-    // How far it has come said before the listing, which takes minutes in a big folder (the
-    // server's total is the folder list's till the listing says it).
-    midway.progress(crate::sync::progress_of(store, &fs, opts, |m| c.ahead(m, opts)));
-    // Only the newest when the list is whole already and this sync is for the next downloads.
-    let window = if opts.newest_only { LIST_FIRST.min(opts.window) } else { listed_now(opts.window, fs.messages.len()) };
-    let (newest, (total, unread), listed) = c.newest_in(&id, window)?;
-    // The window only partly listed, and the folder holds more: the next part after this one.
-    // Measured against the server's total, not the part asked for: a listing can come a few
-    // short of it (on a real mailbox, 15,991 of 16,000), and the rest was never listed. Once
-    // the part asked for is past the total, it's done, whatever the listing left out.
-    let total_here = usize::try_from(total).unwrap_or(usize::MAX);
-    let mut more_listed = !opts.newest_only && window < opts.window && window < total_here && newest.len() < total_here;
     fs.validity = VALIDITY;
     let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
-    // Found by a search of the server past the window: kept while still in the folder (asked
-    // with a whole listing: one of the newest only takes nothing out).
-    if !opts.newest_only {
-        let extra = st.found_outside(folder, &fs.messages, &wanted);
-        for (found, f) in c.still_in_folder(&id, &extra)? {
-            wanted.insert(st.number(&found), f);
-        }
-        st.keep_found(folder, |n| wanted.contains_key(&n));
+    // Found by a search of the server past the window: kept while still in the folder.
+    let extra = st.found_outside(folder, &fs.messages, &wanted);
+    let extra_numbers: Vec<u32> = extra.iter().filter_map(|i| st.number_of(i)).collect();
+    for (found, f) in c.still_in_folder(&id, &extra)? {
+        wanted.insert(st.number(&found), f);
     }
-    let (kept, gone): (Vec<SharedSummary>, Vec<SharedSummary>) =
-        std::mem::take(&mut fs.messages).into_iter().partition(|m| opts.newest_only || wanted.contains_key(&m.key.uid));
+    // What leaves: all but the window, or what the server said went (and the finds it no longer
+    // has there).
+    let gone_numbers: Option<HashSet<u32>> = gone_ids.map(|ids| {
+        let said = ids.iter().filter_map(|i| st.number_of(i));
+        said.chain(extra_numbers.into_iter().filter(|n| !wanted.contains_key(n))).collect()
+    });
+    let stays = |n: u32| gone_numbers.as_ref().map_or_else(|| wanted.contains_key(&n), |gone| !gone.contains(&n));
+    st.keep_found(folder, stays);
+    if gone_numbers.is_none() {
+        fs.window = opts.window;
+    }
+    let (kept, gone): (Vec<SharedSummary>, Vec<SharedSummary>) = std::mem::take(&mut fs.messages).into_iter().partition(|m| stays(m.key.uid));
     if_kept(store, account, seen, || {
         gone.iter().for_each(|m| store.remove_body(&m.key));
         Ok(())
@@ -119,13 +178,6 @@ pub(crate) fn sync_folder_as<W: Window>(
     // a pass over the folder.)
     let mut have = kept_numbers(&fs);
     let missing: Vec<String> = newest.iter().filter(|(id, _)| !have.contains(&st.number(id))).map(|(id, _)| id.clone()).collect();
-    // Only the newest asked, and every one of them new, with more in the folder: more mail came
-    // since the list was whole than the newest take, and what's between them and the list here
-    // was never listed. The next sync lists the folder again (found in review: 1,001 new
-    // messages left one out till the next whole listing).
-    if opts.newest_only && !newest.is_empty() && missing.len() == newest.len() && newest.len() < total_here {
-        more_listed = true;
-    }
     for it in c.headers_of(&missing, listed)? {
         let Some(item_id) = W::id_of(&it) else { continue };
         let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(item_id) };
@@ -145,10 +197,7 @@ pub(crate) fn sync_folder_as<W: Window>(
     }
     let mut so_far = SyncProgress { total, ..crate::sync::progress_of(store, &fs, opts, |m| c.ahead(m, opts)) };
     midway.progress(so_far);
-    let more_ahead;
-    (report.fetched, more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, (midway, &mut so_far))?;
-    report.more_ahead = more_ahead || more_listed;
-    report.more_listed = more_listed;
+    (report.fetched, report.more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, (midway, &mut so_far))?;
     report.total = total;
     report.unread = unread;
     Ok(report)

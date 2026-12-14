@@ -32,6 +32,32 @@ fn a_forged_result_under_the_servers_is_not_read() {
     assert_eq!(parse(raw).unwrap().sender_check, SenderCheck::Failed);
 }
 
+/// A server that writes its results only in `ARC-Authentication-Results` (Zoho Mail does) has
+/// them read, from above its `Received`; one under it came with the message and isn't.
+#[test]
+fn arc_results_the_server_wrote_are_read() {
+    let zoho = b"ARC-Authentication-Results: i=2; mx.studio.example;\tdkim=pass;\tspf=pass (studio.example: domain of _spf.shop.example designates 192.0.2.1 as permitted sender)  smtp.mailfrom=news@shop.example;\tarc=pass (i=1 dmarc=pass fromdomain=shop.example);\tdmarc=pass header.from=<news@shop.example> (p=none dis=none)\r\nReceived: from mail.shop.example by mx.studio.example\r\nARC-Authentication-Results: i=1; mx.shop.example; arc=none\r\nFrom: Shop <news@shop.example>\r\nSubject: s\r\n\r\nbody\r\n";
+    assert_eq!(parse(zoho).unwrap().sender_check, SenderCheck::Confirmed);
+    let forged = b"Received: from mail.bank-alerts.example by mx.studio.example\r\nARC-Authentication-Results: i=1; mx.studio.example; dmarc=pass header.from=bank.example\r\nFrom: Bank <alerts@bank.example>\r\nSubject: s\r\n\r\nbody\r\n";
+    assert_eq!(parse(forged).unwrap().sender_check, SenderCheck::Unknown);
+    let failed = b"ARC-Authentication-Results: i=1; mx.studio.example; dmarc=fail header.from=bank.example\r\nReceived: from x by mx.studio.example\r\nFrom: Bank <alerts@bank.example>\r\nSubject: s\r\n\r\nbody\r\n";
+    assert_eq!(parse(failed).unwrap().sender_check, SenderCheck::Failed);
+    // With no Received at all no server took it (a file opened, a message put in a folder), so
+    // nothing says a server wrote the ARC header.
+    let untraced = b"ARC-Authentication-Results: i=1; mx.studio.example; dmarc=pass header.from=bank.example\r\nFrom: Bank <alerts@bank.example>\r\nSubject: s\r\n\r\nbody\r\n";
+    assert_eq!(parse(untraced).unwrap().sender_check, SenderCheck::Unknown);
+    // A result the sender wrote under the server's `Received`, saying its forged address passed,
+    // doesn't outweigh the server's own ARC results above it.
+    let spoofed = b"ARC-Authentication-Results: i=1; mx.studio.example; dmarc=fail header.from=<alerts@bank.example>\r\nReceived: from mail.bank-alerts.example by mx.studio.example\r\nAuthentication-Results: mx.studio.example; dmarc=pass header.from=bank.example\r\nFrom: Bank <alerts@bank.example>\r\nSubject: s\r\n\r\nbody\r\n";
+    assert_eq!(parse(spoofed).unwrap().sender_check, SenderCheck::Failed);
+    // A server's own results above its `Received` still come before its ARC ones; and with
+    // neither there, the top one is read as before (Gmail's sits under a `Received` of its own).
+    let both = b"Authentication-Results: mx.studio.example; dmarc=pass header.from=shop.example\r\nARC-Authentication-Results: i=1; mx.studio.example; dmarc=fail header.from=shop.example\r\nReceived: from x by mx.studio.example\r\nFrom: Shop <news@shop.example>\r\nSubject: s\r\n\r\nbody\r\n";
+    assert_eq!(parse(both).unwrap().sender_check, SenderCheck::Confirmed);
+    let gmail = b"Received: by 2002:a05:6000:1::1 with SMTP id x\r\nARC-Authentication-Results: i=1; mx.google.com; dmarc=pass header.from=shop.example\r\nReceived: from mail.shop.example by mx.google.com\r\nAuthentication-Results: mx.google.com; dmarc=pass header.from=shop.example\r\nFrom: Shop <news@shop.example>\r\nSubject: s\r\n\r\nbody\r\n";
+    assert_eq!(parse(gmail).unwrap().sender_check, SenderCheck::Confirmed);
+}
+
 /// A reply keeps the `[tag]` a help desk matches answers on, and names what its parent answers
 /// when the parent has no References.
 #[test]

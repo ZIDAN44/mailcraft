@@ -748,6 +748,7 @@ month	May	5月
 	Cut	切り取り
 	Copy	コピー
 	Paste	貼り付け
+	Paste as plain text	プレーンテキストとして貼り付け
 	Select all	すべて選択
 	Link…	リンク…
 	Open link	リンクを開く
@@ -922,6 +923,7 @@ month	May	5月
 	On this computer	このコンピューター上
 	Open…	開く…
 	Remove account	アカウントの削除
+	Account added: {address}	アカウントを追加しました: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	ルールをファイルに保存して、保管したり別のコンピューターで使ったりできます。
 	Rules saved in {file}: {n}	{n} 件のルールを {file} に保存しました
 	Save {n} Selected…	選択した {n} 件を保存…
@@ -2366,6 +2368,7 @@ count	occurrences	回
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	サービス
 	Hide MailCraft	MailCraft を隠す
 	Hide others	ほかを隠す
@@ -2502,3 +2505,210 @@ count	occurrences	回
 	Use this computer's time zone	このコンピューターのタイム ゾーンを使う
 	Different hours each day	曜日ごとに異なる時間
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange には最も早い開始と最も遅い終了が、予定表サーバーには各曜日の時間が渡されます
+	1 item	1 件のアイテム
+	{n} items	{n} 件のアイテム
+	{n} unread	未読 {n} 件
+	{n} selected	{n} 件を選択
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	一覧の各メッセージのボタン
+	Add a meeting host	会議サーバーを追加
+	Add account	アカウントを追加
+	Add message files to a folder	メッセージ ファイルをフォルダーに追加
+	Add or change an address	アドレスを追加または変更
+	Add sender to contacts	差出人を連絡先に追加
+	Address book to open with	開くときのアドレス帳
+	All inboxes	すべての受信トレイ
+	Allow searching the directory	ディレクトリの検索を許可
+	Answer an invitation	招待に返信
+	Answer the invitation	この招待に返信
+	Arrange notes	メモを並べ替え
+	Arrange tasks	タスクを並べ替え
+	Ask for read receipts	開封確認を要求
+	AutoArchive settings	自動アーカイブの設定
+	Can it be encrypted?	暗号化できるかどうか
+	Categories not in the list	一覧にない分類
+	Change view	表示を変更
+	Check account settings	アカウント設定を確認
+	Check for new mail every	新着メールの確認間隔
+	Choose default signature	既定の署名を選択
+	Close shared calendar	共有の予定表を閉じる
+	Close the message source	メッセージのソースを閉じる
+	Close the message window	メッセージ ウィンドウを閉じる
+	Collapse or expand in the folder pane	フォルダー ウィンドウで折りたたみまたは展開
+	Collapse or expand the folder open	開いているフォルダーを折りたたみまたは展開
+	Commands agents run without asking	エージェントが確認なしで実行するコマンド
+	Connect through Microsoft Graph	Microsoft Graph で接続
+	Copy to	コピー先
+	Customize Search Folder	検索フォルダーのカスタマイズ
+	Data file health	データ ファイルの状態
+	Dates and times	日付と時刻
+	Day, week or month	日、週、月
+	Delete Quick Step	クイック操作の削除
+	Delete a rule on the server	サーバー上のルールを削除
+	Delete category	分類の削除
+	Delete contact	連絡先を削除
+	Delete event	予定を削除
+	Delete folder	フォルダーを削除
+	Delete note	メモを削除
+	Delete rule	ルールを削除
+	Delete signature	署名を削除
+	Delete task	タスクを削除
+	Delete template	テンプレートの削除
+	Desktop notifications	デスクトップ通知
+	Do a Quick Step	クイック操作を実行
+	Don't show pictures from this sender	この差出人の画像を表示しない
+	Edit a junk list	迷惑メール リストを編集
+	Edit draft	下書きを編集
+	Edit event	予定を編集
+	Edit message	メッセージを編集
+	Edit note	メモを編集
+	Edit queued message	送信待ちのメッセージを編集
+	Edit task	タスクを編集
+	Empty folder	フォルダーを空にする
+	Events	予定
+	Everything with this person	この人とのすべて
+	Export categories	分類のエクスポート
+	Find addresses on the server	サーバー上のアドレスを検索
+	Find server settings	サーバー設定を調べる
+	Focused / Other	優先 / その他
+	Folder's AutoArchive settings	フォルダーの自動アーカイブの設定
+	Forget someone's key	他の人の鍵を消去
+	Go to a date	指定の日付へ移動
+	Hide completed tasks	完了したタスクを非表示
+	Ignore conversation	スレッドを無視
+	Import again	もう一度取り込む
+	Import key	鍵を取り込む
+	Import someone's key	他の人の鍵を取り込む
+	Import status	取り込みの状況
+	Insert picture	画像を挿入
+	Insert template	テンプレートを挿入
+	Invitations into the calendar as tentative	招待を仮の予定として予定表に追加
+	Junk Email options	迷惑メールのオプション
+	Keep events on this computer	予定をこのコンピューターに保存
+	Keep the messages being written	作成中のメッセージを残す
+	List messages	メッセージを一覧表示
+	Look at a data file	データ ファイルを調べる
+	Mail, Calendar, People, Tasks or Notes	メール、予定表、連絡先、タスク、メモ
+	MailCraft is idle	MailCraft は待機中
+	Make a room the default	会議室を既定にする
+	Mark as read when opened	開いたメッセージを既読にする
+	Messages being written	作成中のメッセージ
+	Messages on a light background	メッセージを明るい背景で表示
+	Months in the side pane	サイド ウィンドウに表示する月数
+	Move a rule on the server	サーバー上のルールを移動
+	Move account	アカウントを移動
+	Move event	予定を移動
+	Move events to the server's calendar	予定をサーバーの予定表に移動
+	Move folder	フォルダーを移動
+	Move mailbox	メールボックスを移動
+	Move to Focused	[優先] に移動
+	Move to Other	[その他] に移動
+	New messages in their own window	新しいメッセージを別のウィンドウで開く
+	Next folder	次のフォルダー
+	Next free time for everyone	全員の次の空き時間
+	Next unread message	次の未読メッセージ
+	Online only	オンラインのみ
+	Open Search Folder	検索フォルダーを開く
+	Open attached message	添付されたメッセージを開く
+	Open message	メッセージを開く
+	Open progress on Send / Receive	送受信の開始時に進行状況を開く
+	Open shared calendar	共有の予定表を開く
+	OpenPGP keys	OpenPGP 鍵
+	OpenPGP options	OpenPGP のオプション
+	People's OpenPGP keys	他の人の OpenPGP 鍵
+	Pick a name	名前を選ぶ
+	Picture size	画像のサイズ
+	Pin / Unpin	ピン留め / ピン留めを外す
+	Plain text / Formatted	プレーン テキスト / 書式あり
+	Plain top bar	シンプルな上部バー
+	Play a sound with new mail notifications	新着メールの通知で音を鳴らす
+	Preview attachment	添付ファイルをプレビュー
+	Previous folder	前のフォルダー
+	Previous unread message	前の未読メッセージ
+	Put folder in place	フォルダーを配置
+	Put in the calendar	予定表に入れる
+	Quick Step 1	クイック操作 1
+	Quick Step 2	クイック操作 2
+	Quick Step 3	クイック操作 3
+	Quick Step 4	クイック操作 4
+	Quick Step 5	クイック操作 5
+	Quick Step 6	クイック操作 6
+	Quick Step 7	クイック操作 7
+	Quick Step 8	クイック操作 8
+	Quick Step 9	クイック操作 9
+	Quick Steps	クイック操作
+	Read / Unread	既読 / 未読
+	Read message	メッセージを読む
+	Reading pane options	閲覧ウィンドウのオプション
+	Record guests' answers as they arrive	出席者の回答を届いた時点で記録
+	Refresh address books	アドレス帳を更新
+	Refresh subscribed calendars	購読しているカレンダーを更新
+	Remember a search	検索を記憶
+	Reminders	アラーム
+	Remove OpenPGP key	OpenPGP 鍵を削除
+	Remove a meeting host	会議サーバーを削除
+	Remove a meeting room	会議室を削除
+	Remove a shared mailbox	共有メールボックスを削除
+	Remove a subscribed calendar	購読しているカレンダーを削除
+	Remove an address	アドレスを削除
+	Remove attachment	添付ファイルを削除
+	Remove certificate	証明書を削除
+	Replace rules	ルールを置き換え
+	Replies and forwards in their own window	返信と転送を別のウィンドウで開く
+	Rooms	会議室
+	Rules on the server	サーバー上のルール
+	Run AutoArchive now	今すぐ自動アーカイブを実行
+	Run my rules on the server again	サーバー上の自分のルールをもう一度実行
+	Run rules now	今すぐルールを実行
+	Save a rule on the server	サーバー上にルールを保存
+	Save all attachments	すべての添付ファイルを保存
+	Save as PDF	PDF として保存
+	Save attachment	添付ファイルを保存
+	Save calendar as PDF	予定表を PDF として保存
+	Save contact as PDF	連絡先を PDF として保存
+	Save event as PDF	予定を PDF として保存
+	Save note's file	メモのファイルを保存
+	Save people as PDF	連絡先一覧を PDF として保存
+	Save picture	画像を保存
+	Save task as PDF	タスクを PDF として保存
+	Save tasks as PDF	タスク一覧を PDF として保存
+	Save template	テンプレートを保存
+	Scroll the message down	メッセージを下にスクロール
+	Scroll the message up	メッセージを上にスクロール
+	Search the calendar	予定表を検索
+	Search the directory	ディレクトリを検索
+	Select	選択
+	Select to here	ここまで選択
+	Show All Inboxes in Favorites	すべての受信トレイをお気に入りに表示
+	Show All Sent in Favorites	すべての送信済みをお気に入りに表示
+	Show Favorites	お気に入りを表示
+	Show HTML formatted	HTML を書式付きで表示
+	Show a task list	タスク リストを表示
+	Show as conversations	スレッドとして表示
+	Show more from the server	サーバーからさらに表示
+	Show or hide a calendar	予定表を表示または非表示
+	Show or hide a calendar group	予定表グループを表示または非表示
+	Show pictures from a sender	差出人の画像を表示
+	Show sender addresses in the message list	メッセージ一覧に差出人アドレスを表示
+	Show the signature's pictures	署名の画像を表示
+	Sign and encrypt	署名と暗号化
+	Sign in with the browser	ブラウザーでサインイン
+	Sign or encrypt new messages	新しいメッセージに署名または暗号化
+	Start MailCraft with its window put away	ウィンドウを隠して MailCraft を起動
+	Stop importing	取り込みを停止
+	Stop trusting this certificate	この証明書の信頼をやめる
+	Suggest recipients	宛先の候補を表示
+	Switch to a message being written	作成中のメッセージに切り替え
+	Tag mail from outside the organisation	組織外からのメールにタグを付ける
+	The unread count on the notification area's icon	通知領域のアイコンの未読数
+	Turn a rule on the server on or off	サーバー上のルールをオンまたはオフ
+	Turn automatic replies on or off	自動応答をオンまたはオフ
+	Unsnooze	再通知を解除
+	Update the calendar	予定表を更新
+	Use the mail service's servers	メールサービスのサーバーを使用
+	Use this certificate	この証明書を使う
+	Wait before sending, to undo Send	送信を取り消せるよう送信前に待つ
+	What Ctrl+Enter does in a message	メッセージでの Ctrl+Enter の動作
+	Work time	勤務時間
+	Write to a mailto: link	mailto: リンクからメールを作成
+	Your details for your organisation's signature	組織の署名に使うあなたの情報

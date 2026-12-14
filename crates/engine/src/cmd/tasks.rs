@@ -31,7 +31,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"tasks": list}))
         })
         .params(r#"{"query"?: string (words of its title, notes or categories)}"#),
-        // The CalDAV server's task lists (issue #201).
+        // The server's task lists (issue #201).
         CommandSpec::new("task.lists", "Task lists", "Tasks", |s, _| {
             let lists: Vec<Value> = s
                 .task_lists()
@@ -136,7 +136,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // One task list alone, or all of them (issue #201).
         // A task list made on the server (issue #294).
         CommandSpec::new("task.newList", "New task list", "Tasks", |s, v| s.new_task_list(p::str(v, "account"), p::req_str(v, "name")?))
-            .params(r#"{"name": string, "account"?: string (an account whose calendars are on a CalDAV server; else the one on screen's)} (made at its next sync)"#),
+            .params(r#"{"name": string, "account"?: string (an account with server task lists, CalDAV or Microsoft To Do; else the one on screen's)} (made at its next sync)"#),
         CommandSpec::new("task.showList", "Show a task list", "Tasks › View", |s, v| {
             let list = p::str(v, "list").map(str::trim).filter(|l| !l.is_empty());
             if let Some(l) = list

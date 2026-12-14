@@ -30,7 +30,7 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
 ## Colour
 
 - The app colour (the accent) is for the one main button of a surface, the selection, the unread
-  bar and links (`ui.link`, which the theme draws in it). Icons are in the text's colour, dim at
+  dot and links (`ui.link`, which the theme draws in it). Icons are in the text's colour, dim at
   rest.
 - A colour that comes from elsewhere (a calendar's, as its server gives it) is drawn through
   `theme::standing_out`, which keeps 3:1 against the pane in either theme, and what's drawn on it
@@ -105,6 +105,9 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
 - Menus and drop-down lists are opened through `crate::menus` (`drop_down`, `right_click`,
   `submenu`, a list's `show_choices`), which start their items from the side the text starts on;
   egui's own calls leave them at the left in Arabic and Hebrew (`menus::tests::every_menu_is_mirrored`).
+- A right-click menu may start with a row of icons for what's done most with it (`menus::icon_row`,
+  a message's: Reply, Reply all, Forward, Archive, Delete), each named on hover and to a screen
+  reader; what's in the row isn't in the list again under it.
 - What a right-click menu is for stays lit while the menu is open (`menus::lit`): the pointer is
   over the menu by then.
 - Up and Down in the message list stop on messages and on collapsed headings; on a heading no
@@ -141,8 +144,12 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
 
 ## Panes and lists
 
-- A list row has two text sizes (body and caption); unread is the bar at its start and Semibold,
-  nothing more.
+- A list row has two text sizes (body and caption). Unread is a dot at its start, 8 points across
+  in the app colour, in the middle of its first line, and its sender and subject in Semibold,
+  nothing more (#413). A mark that is a shape is seen at a glance where the eye starts each row,
+  and without its colour (colour blindness, a desktop's high contrast) or in a font whose
+  Semibold is near its Regular. A bar at a row's start is the selection's (the folder pane's),
+  never another state's.
 - A table's header (People's List view, the single-line message list) names its columns in
   Semibold caption, dim; the column it's sorted by says which way with ↑ or ↓. A click on a name
   sorts by it, again the other way; a right-click chooses the columns. Where columns are resized
@@ -185,6 +192,10 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   fades: nothing blinks. Send / Receive's own progress window goes the same way, a moment after
   all is done well (not while the pointer is over it, nor when something failed); Esc puts it
   away, and a click outside it once nothing is under way.
+- What a list holds is said under its name, quietly ("1,234 items · 12 unread", or "3 selected"
+  while several are; after the name in the single-line list), and a folder's on hover in the
+  folder pane (`list/counts.rs`): what the status bar's counts were for. The folder pane's own
+  number stays the unread count.
 
 ## Checking a change
 
