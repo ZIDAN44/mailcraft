@@ -5,7 +5,9 @@
 //! has no calendars. While looking, a request goes without it; it's given only to a server
 //! that asks for one (401 with a Basic or Digest challenge) and is the account's own.
 
-use super::digest;
+use super::{Dav, digest};
+use crate::Result;
+use crate::http::{self, Request, Response, Url};
 
 /// The account a server is being looked for, and the hosts that asked for its password.
 #[derive(Debug, Default)]
@@ -66,4 +68,45 @@ pub(super) fn asks_for_password(headers: &[(String, String)]) -> bool {
         .filter(|(k, _)| k.eq_ignore_ascii_case("WWW-Authenticate"))
         .flat_map(|(_, v)| digest::challenges(v))
         .any(|(scheme, _)| scheme == "basic" || scheme == "digest")
+}
+
+impl Dav {
+    /// Looking for the server of the account `email` (its mail server `mail_host`) from here on,
+    /// until [`Dav::found`]: the password goes only to a server of the account's that asks for it.
+    pub(crate) fn looking_for(&self, email: &str, mail_host: &str) {
+        *self.guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Guard::new(email, mail_host));
+    }
+
+    /// The looking is over: the servers asked from here on are the ones found, or given.
+    pub(crate) fn found(&self) {
+        *self.guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    }
+
+    /// While looking: the answer to `req` sent without the password, when that's all this host
+    /// gets (it isn't the account's, or it didn't ask for one). `None` when the password goes.
+    pub(super) fn unsigned(&self, req: &Request) -> Result<Option<Response>> {
+        let host = Url::parse(&req.url).map(|u| u.host).unwrap_or_default();
+        {
+            let held = self.guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            match held.as_ref() {
+                None => return Ok(None),
+                Some(g) if g.own(&host) && g.asked(&host) => return Ok(None),
+                Some(_) => {}
+            }
+        }
+        let resp = http::send(req)?;
+        let mut held = self.guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        match held.as_mut() {
+            Some(g) if resp.status == 401 && g.own(&host) && asks_for_password(&resp.headers) => {
+                g.note_asked(&host);
+                // Asked for Digest: answered with that from the first, not Basic (the password
+                // itself) to a server that takes only Digest.
+                if let Some(c) = digest::challenge(&resp.headers) {
+                    *self.digest.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(c);
+                }
+                Ok(None)
+            }
+            _ => Ok(Some(resp)),
+        }
+    }
 }
