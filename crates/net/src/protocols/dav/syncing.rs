@@ -48,6 +48,35 @@ impl Run<'_> {
     }
 }
 
+/// A home the engine kept (`home`), if it's where one would be taken now: on a host of the
+/// account's own, or on the site of the address the user gave (`given`; a home found on a host of
+/// the account's, where that address sent MailCraft on, is kept too: found in review, it was
+/// looked for again at every sync). One kept
+/// before that was so (GHSA-fqq8-f723-24r4: a host that never asked for the password could name
+/// it) is dropped, and `true` says it's looked for again now: it would have the password sent
+/// to it at every sync.
+pub(crate) fn stored(home: Option<&str>, at: &Where, given: Option<&str>, found_at: Option<&str>) -> (Option<String>, bool) {
+    let Some(home) = home.filter(|h| !h.is_empty()) else { return (None, false) };
+    let host = Url::parse(home).map(|u| u.host).unwrap_or_default();
+    let given = given.filter(|g| !g.trim().is_empty()).and_then(given_url).and_then(|g| Url::parse(&g).ok());
+    let own = guard::Guard::new(at.email, at.imap_host).own(&host);
+    // On the site of the given address's host, or of the host it was found at from there (where
+    // a redirect sent MailCraft on, which took it on that host's site: found in the ninth review,
+    // `a.x.example` sending on to `b.x.example`, the home at `c.b.x.example` was found there,
+    // then dropped at every sync, the rooms, free/busy and work time with it).
+    // Only while that host is itself on the given address's site (found in the tenth review: one
+    // only of the account's own, `caldav.ovh.net`, kept homes on its neighbours, anyone's
+    // `vps123456.ovh.net`, and kept them after the account's address changed); one only of the
+    // account's own covers its own hosts, as `own` says.
+    let found_at = found_at.filter(|f| !f.is_empty() && given.as_ref().is_some_and(|g| http::same_site(f, &g.host)));
+    let taken = own || given.is_some_and(|g| http::same_site(&host, &g.host)) || found_at.is_some_and(|f| http::same_site(&host, f));
+    if taken {
+        return (Some(home.to_string()), false);
+    }
+    log::info!("calendars and contacts: the home kept is on {host}, not a server of the account's: looked for again");
+    (None, true)
+}
+
 /// Sync an account's calendars and address books with its server. `pim` is what the engine
 /// last saved; nothing is written here: the result is for the engine to merge.
 pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::zone::Zone) -> Result<DavSync> {
@@ -61,11 +90,11 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
     // Google refusing the access token a permission it lacks (an account signed in before
     // MailCraft asked for calendars) is said the same way: the rest syncs, and signing in again
     // looks again.
-    let find = |kind: Kind, given: Option<&str>, errors: &mut Vec<String>| -> Result<Option<String>> {
+    let find = |kind: Kind, given: Option<&str>, errors: &mut Vec<String>| -> Result<Option<(String, Option<String>)>> {
         let given = given.filter(|g| !g.trim().is_empty());
         let found = match given {
-            Some(g) => dav.home_given(kind, g).map(Some),
-            None => dav.discover(kind, at.email, at.imap_host),
+            Some(g) => dav.home_given_at(kind, g).map(Some),
+            None => dav.discover(kind, at.email, at.imap_host).map(|h| h.map(|h| (h, None))),
         };
         match found {
             Err(NetError::No(e)) if given.is_some() => {
@@ -83,22 +112,38 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
         }
     };
     let mut looked = false;
-    out.caldav_home = match &pim.caldav_home {
-        Some(h) if !h.is_empty() => Some(h.clone()),
-        _ if retry => {
+    let (caldav_home, dropped_cal) = stored(pim.caldav_home.as_deref(), at, at.caldav, pim.caldav_found_at.as_deref());
+    (out.caldav_home, out.caldav_found_at) = match caldav_home {
+        Some(h) => (Some(h), pim.caldav_found_at.clone()),
+        _ if retry || dropped_cal => {
             looked = true;
-            find(Kind::Calendars, at.caldav, &mut out.errors)?
+            find(Kind::Calendars, at.caldav, &mut out.errors)?.map_or((None, None), |(h, f)| (Some(h), f))
         }
-        _ => None,
+        _ => (None, None),
     };
-    out.carddav_home = match &pim.carddav_home {
-        Some(h) if !h.is_empty() => Some(h.clone()),
-        _ if retry => {
+    let (carddav_home, dropped_card) = stored(pim.carddav_home.as_deref(), at, at.carddav, pim.carddav_found_at.as_deref());
+    (out.carddav_home, out.carddav_found_at) = match carddav_home {
+        Some(h) => (Some(h), pim.carddav_found_at.clone()),
+        _ if retry || dropped_card => {
             looked = true;
-            find(Kind::Contacts, at.carddav, &mut out.errors)?
+            find(Kind::Contacts, at.carddav, &mut out.errors)?.map_or((None, None), |(h, f)| (Some(h), f))
         }
-        _ => None,
+        _ => (None, None),
     };
+    // A home kept that isn't the account's any more and none found instead: said, rather than
+    // syncing nothing without a word (found in review: a mail service's calendars on a server
+    // under another name of its were dropped so).
+    for (dropped, kept, found, what) in [
+        (dropped_cal, pim.caldav_home.as_deref(), out.caldav_home.is_some(), "Calendars"),
+        (dropped_card, pim.carddav_home.as_deref(), out.carddav_home.is_some(), "Contacts"),
+    ] {
+        if dropped && !found {
+            let host = kept.and_then(|h| Url::parse(h).ok()).map(|u| u.host).unwrap_or_default();
+            out.errors.push(format!(
+                "{what}: their server, {host}, isn't one of the account's, so MailCraft won't send it the password. To use it, type its address in the account's calendar and contacts settings"
+            ));
+        }
+    }
     out.checked = now;
     // The day is counted from the last look, not from this sync.
     out.homes_kept = !looked;

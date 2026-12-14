@@ -96,12 +96,23 @@ impl<H: Http> Client<H> {
             Ok(u.full())
         };
         let max_get = caps.get(CORE).and_then(|c| c.get("maxObjectsInGet")).and_then(Value::as_u64).unwrap_or(500);
+        // The sign-in goes with every request to these: only to the site of the address the
+        // session was asked at, whatever the session names.
+        let bound = |key: &str, url: String| -> Result<String> {
+            let host = Url::parse(&url)?.host;
+            if auth.is_empty() || bound_to(&base.host, &host, key == "downloadUrl") {
+                return Ok(url);
+            }
+            Err(Error::Protocol(format!("the JMAP server names {host} for its {key}, another site's: MailCraft won't send the password there")))
+        };
+        let events = v.get("eventSourceUrl").and_then(Value::as_str).and_then(|t| template_url(&base, t).ok());
         Ok(Client {
-            api: resolve("apiUrl")?,
+            api: bound("apiUrl", resolve("apiUrl")?)?,
             // Templates keep their braces: resolve only the part before them.
-            download: template_url(&base, str_at(&v, "downloadUrl")?)?,
-            upload: template_url(&base, str_at(&v, "uploadUrl")?)?,
-            events: v.get("eventSourceUrl").and_then(Value::as_str).and_then(|t| template_url(&base, t).ok()),
+            download: bound("downloadUrl", template_url(&base, str_at(&v, "downloadUrl")?)?)?,
+            upload: bound("uploadUrl", template_url(&base, str_at(&v, "uploadUrl")?)?)?,
+            // Push is worth no password: on another site, changes are asked for instead.
+            events: events.and_then(|e| bound("eventSourceUrl", e).ok()),
             account: account.to_string(),
             submission: caps.get(SUBMISSION).is_some(),
             quota: caps.get(QUOTA).is_some(),
@@ -494,6 +505,17 @@ impl<H: Http> Client<H> {
         }
         Err(Error::No("the folder's mail didn't all get marked read".into()))
     }
+}
+
+/// Sites whose JMAP servers hand out downloads from a site of their own: (the session's, its
+/// downloads').
+const DOWNLOAD_SITES: [(&str, &str); 1] = [("fastmail.com", "fastmailusercontent.com")];
+
+/// Whether an endpoint at `host` is the session's (asked at `session`): on its site, or for a
+/// `download`, its provider's download site.
+pub(super) fn bound_to(session: &str, host: &str, download: bool) -> bool {
+    use mailcraft_model::site::same_site;
+    same_site(session, host) || (download && DOWNLOAD_SITES.iter().any(|(s, d)| same_site(session, s) && same_site(host, d)))
 }
 
 /// A download or upload template resolved against the session URL, braces intact.

@@ -13,7 +13,7 @@ use crate::{NetError, Result};
 
 mod body;
 mod streamed;
-pub(crate) use mailcraft_model::site::{registry, same_site};
+pub(crate) use mailcraft_model::site::same_site;
 pub use streamed::{exchange_into, get_into};
 
 /// Longest header block accepted.
@@ -226,20 +226,33 @@ pub(crate) fn next_hop(url: &Url, resp: &Response) -> Result<Option<Url>> {
 
 /// `req` sent by `once` (a connection of its own each time), then, for a GET or HEAD, on to
 /// where up to [`MAX_REDIRECTS`] redirects lead, without its sign-in once that's another site.
-fn follow(req: &Request, mut once: impl FnMut(&Request, &Url) -> Result<Response>) -> Result<Response> {
+fn follow(req: &Request, once: impl FnMut(&Request, &Url) -> Result<Response>) -> Result<Response> {
+    follow_noting(req, once).map(|(resp, _)| resp)
+}
+
+/// [`follow`], with the host the request went on to without its sign-in, if it did.
+fn follow_noting(req: &Request, mut once: impl FnMut(&Request, &Url) -> Result<Response>) -> Result<(Response, Option<String>)> {
     let mut url = Url::parse(&req.url)?;
     let mut bare: Option<Request> = None;
     let follows = req.method == "GET" || req.method == "HEAD";
     for _ in 0..=MAX_REDIRECTS {
         let now = bare.as_ref().unwrap_or(req);
         let resp = once(now, &url)?;
-        let Some(next) = (if follows { next_hop(&url, &resp)? } else { None }) else { return Ok(resp) };
+        let Some(next) = (if follows { next_hop(&url, &resp)? } else { None }) else {
+            return Ok((resp, bare.is_some().then(|| url.host.clone())));
+        };
         if let Some(without) = redirected(now, &url, &next) {
             bare = Some(without);
         }
         url = next;
     }
     Err(NetError::Protocol("too many redirects".into()))
+}
+
+/// [`send`], saying the host the request went on to without its sign-in when a redirect led to
+/// another site: a refusal there is no refusal of the password, which never went.
+pub fn send_noting(req: &Request) -> Result<(Response, Option<String>)> {
+    follow_noting(req, |req, url| exchange(&mut connect(url, false)?, req, url))
 }
 
 fn send_to(req: &Request, public_only: bool) -> Result<Response> {

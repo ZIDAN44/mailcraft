@@ -737,6 +737,7 @@ impl Session {
                 // The same server: looked for again with the new password.
                 p.caldav_home = None;
                 p.carddav_home = None;
+                (p.caldav_found_at, p.carddav_found_at) = (None, None);
                 p.dav_checked = None;
             } else {
                 // Another server, or another user on it: the old one's items move out of the way

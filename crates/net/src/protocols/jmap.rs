@@ -52,7 +52,15 @@ pub struct Blocking;
 impl mailcraft_jmap::Http for Blocking {
     async fn send(&self, req: mailcraft_jmap::Request) -> mailcraft_jmap::Result<mailcraft_jmap::Response> {
         let r = http::Request { method: req.method, url: req.url, headers: req.headers, body: req.body, max: req.max };
-        let resp = http::send(&r)?;
+        let (resp, bare) = http::send_noting(&r)?;
+        // Sent on to another site, the sign-in left behind: its refusal isn't the password's
+        // (found in review: a domain's own /.well-known/jmap sending MailCraft on to its provider
+        // was said to have had the password refused).
+        if let Some(host) = bare.filter(|_| matches!(resp.status, 401 | 403)) {
+            return Err(mailcraft_jmap::Error::Protocol(format!(
+                "the address sent MailCraft on to {host}, another site's: MailCraft won't send the password there. To use that server, type the server's address ({host})"
+            )));
+        }
         Ok(mailcraft_jmap::Response { status: resp.status, body: resp.body })
     }
 }

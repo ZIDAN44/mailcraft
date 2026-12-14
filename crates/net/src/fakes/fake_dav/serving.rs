@@ -105,6 +105,9 @@ impl Data {
         if matches!(r.method.as_str(), "PROPFIND" | "REPORT") && self.unreadable.iter().any(|p| r.path.starts_with(p.as_str())) {
             return reply("403 Forbidden");
         }
+        if let Some(to) = self.moved.get(&r.path).filter(|_| matches!(r.method.as_str(), "PROPFIND" | "PROPPATCH")) {
+            return ("301 Moved Permanently", vec![("Location", to.clone())], String::new());
+        }
         match r.method.as_str() {
             "OPTIONS" => {
                 let dav = if self.schedules { "1, 2, access-control, calendar-access, calendar-auto-schedule" } else { "1, 2, 3, calendar-access" };
@@ -138,12 +141,16 @@ impl Data {
             // Who the user is, asked alone of their calendars' home (as MailCraft finds the outbox).
             "/dav/cal/" if body.contains("current-user-principal") && !body.contains("resourcetype") => found(multistatus(&[response(
                 "/dav/cal/",
-                "<d:current-user-principal><d:href>/dav/principals/me/</d:href></d:current-user-principal>",
+                &format!("<d:current-user-principal><d:href>{}</d:href></d:current-user-principal>", esc(&self.principal())),
             )])),
             // Its outbox, when it schedules (RFC 6638 §2.1).
             "/dav/principals/me/" if body.contains("schedule-outbox-URL") => {
-                let outbox =
-                    if self.schedules { format!("<c:schedule-outbox-URL><d:href>{OUTBOX}</d:href></c:schedule-outbox-URL>") } else { String::new() };
+                let at = self.outbox_elsewhere.clone().unwrap_or_else(|| OUTBOX.into());
+                let outbox = if self.schedules {
+                    format!("<c:schedule-outbox-URL><d:href>{}</d:href></c:schedule-outbox-URL>", esc(&at))
+                } else {
+                    String::new()
+                };
                 found(multistatus(&[response("/dav/principals/me/", &outbox)]))
             }
             // Its inbox, and the default calendar the inbox names (§9.2), when it schedules.
@@ -165,10 +172,13 @@ impl Data {
                 INBOX,
                 &format!("<c:schedule-default-calendar-URL><d:href>{CAL}</d:href></c:schedule-default-calendar-URL>"),
             )])),
-            "/.well-known/caldav" | "/.well-known/carddav" => ("301 Moved", vec![("Location", "/dav/".into())], String::new()),
-            "/dav/" => {
-                found(multistatus(&[response("/dav/", "<d:current-user-principal><d:href>/dav/principals/me/</d:href></d:current-user-principal>")]))
+            "/.well-known/caldav" | "/.well-known/carddav" => {
+                ("301 Moved", vec![("Location", self.well_known_to.clone().unwrap_or_else(|| "/dav/".into()))], String::new())
             }
+            "/dav/" => found(multistatus(&[response(
+                "/dav/",
+                &format!("<d:current-user-principal><d:href>{}</d:href></d:current-user-principal>", esc(&self.principal())),
+            )])),
             "/dav/principals/me/" => {
                 let props = "<c:calendar-home-set><d:href>/dav/cal/</d:href></c:calendar-home-set><card:addressbook-home-set><d:href>/dav/card/</d:href></card:addressbook-home-set>";
                 found(multistatus(&[response("/dav/principals/me/", props)]))
@@ -195,8 +205,9 @@ impl Data {
                     )
                 };
                 let says = if path == "/dav/cal/" && self.cal_tasks { comps(&["VEVENT", "VTODO"]) } else { String::new() };
+                let named = format!("{}{child}", self.collections_elsewhere.as_deref().unwrap_or_default());
                 let mut rs =
-                    vec![response(path, "<d:resourcetype><d:collection/></d:resourcetype>"), response(child, &col(kind, name, true, says, child))];
+                    vec![response(path, "<d:resourcetype><d:collection/></d:resourcetype>"), response(&named, &col(kind, name, true, says, child))];
                 if path == "/dav/cal/" && self.home {
                     rs.push(response(HOME, &col(kind, "Home", true, String::new(), HOME)));
                 }
@@ -221,6 +232,16 @@ impl Data {
         }
     }
 
+    /// The user's principal as it's named: on another server's origin, when asked to.
+    fn principal(&self) -> String {
+        format!("{}/dav/principals/me/", self.principal_elsewhere.as_deref().unwrap_or_default())
+    }
+
+    /// An item's href as a report names it: on another server's origin, when asked to.
+    fn named(&self, href: &str) -> String {
+        format!("{}{href}", self.items_elsewhere.as_deref().unwrap_or_default())
+    }
+
     /// A calendar-query by uid, or a multiget of the items named.
     fn report(&self, p: &str, body: &str) -> Reply {
         // A control character XML 1.0 doesn't allow: not well-formed, refused, as Radicale does.
@@ -234,7 +255,7 @@ impl Data {
             let mut rs = Vec::new();
             for (href, (etag, data)) in self.items.iter().filter(|(h, _)| h.starts_with(p)) {
                 if !self.no_uid_search && wanted.is_some_and(|w| uid_of(data).is_some_and(|u| u.contains(w))) {
-                    rs.push(response(href, &format!("<d:getetag>{}</d:getetag>", esc(etag))));
+                    rs.push(response(&self.named(href), &format!("<d:getetag>{}</d:getetag>", esc(etag))));
                 }
             }
             return ("207 Multi-Status", Vec::new(), multistatus(&rs));
@@ -246,7 +267,7 @@ impl Data {
         let mut rs = Vec::new();
         for href in body.split("<d:href>").skip(1).filter_map(|x| x.split("</d:href>").next()) {
             if let Some((etag, data)) = self.items.get(href) {
-                rs.push(response(href, &format!("<d:getetag>{}</d:getetag><{field}>{}</{field}>", esc(etag), esc(data))));
+                rs.push(response(&self.named(href), &format!("<d:getetag>{}</d:getetag><{field}>{}</{field}>", esc(etag), esc(data))));
             }
         }
         ("207 Multi-Status", Vec::new(), multistatus(&rs))

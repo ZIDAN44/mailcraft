@@ -43,6 +43,8 @@ pub struct Data {
     /// Takes Digest sign-in only (RFC 7616, MD5 with `qop=auth`), as Baïkal does by default: its
     /// nonce, which the test may change to make the one answered stale.
     pub digest: Option<String>,
+    /// Addresses a PROPFIND or PROPPATCH is sent on from (301), and where to.
+    pub moved: BTreeMap<String, String>,
     /// Requests refused for their sign-in.
     pub refused: usize,
     /// Requests that came with a sign-in, right or wrong.
@@ -87,6 +89,16 @@ pub struct Data {
     pub refuses_availability: Option<&'static str>,
     /// Name this (an absolute href, another server's) as the user's inbox.
     pub inbox_elsewhere: Option<String>,
+    /// Name this (an absolute href, another server's) as the user's scheduling outbox.
+    pub outbox_elsewhere: Option<String>,
+    /// Name the items a calendar-query or multiget finds on this origin (another server's).
+    pub items_elsewhere: Option<String>,
+    /// Name the user's principal on this origin (another server's).
+    pub principal_elsewhere: Option<String>,
+    /// Name the calendar or address book in a home on this origin (another server's).
+    pub collections_elsewhere: Option<String>,
+    /// Send the well-known addresses on to this one (another server's `/dav/`).
+    pub well_known_to: Option<String>,
 }
 
 /// Whether an `Authorization` value answers the fake's Digest challenge for this request.

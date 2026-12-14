@@ -456,6 +456,29 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   keeps no forward secrecy, and a 1024-bit DHE key is too short. Using the system's TLS for such
   a server, when the user asks, would be a second TLS path through `net/src/stream.rs`.
 
+### 35. Which servers are one site's
+
+- **Impact:** MailCraft gives a calendar or contacts server the account's password, and follows
+  a redirect with it, only on the account's own site: its mail server's, or its address's. A
+  name given out to anyone that MailCraft doesn't know (a small dynamic DNS service, a region's
+  name under a country's) is taken for one person's, so two strangers' servers there count as
+  one site; a provider's own name it takes for a registry's counts as two, and a calendar
+  server beside its mail server is then not found by itself.
+  Beside the mail server, only a server named for its service (`caldav.`, `dav.`, `calendar.`,
+  `contacts.`, `sync.` and the like) counts as the account's, as a provider's other machines
+  there may be rented by anyone: a provider whose calendar server has another name beside its
+  mail server (a numbered one, say) isn't found by itself, except iCloud's and Yahoo's, which
+  MailCraft knows.
+  Every host under the address's own domain counts as the account's, so at a free mail
+  provider that also gives its users web addresses under its own domain (personal pages at
+  `<user>.<provider>`), another user's server there counts as the account's too.
+- **Workaround:** Type the calendar and contacts servers' addresses in the account's settings
+  (**Calendars and contacts**); an address typed is used as it is.
+- **Cause:** Which names are given out to anyone is the Public Suffix List, under MPL-2.0, which
+  MailCraft's licences don't take. A short rule and a list kept by hand stand in for it
+  (`crates/model/src/site.rs`): the names under a country's short ones, and the shared hosting,
+  dynamic DNS and tunnel names most used.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.

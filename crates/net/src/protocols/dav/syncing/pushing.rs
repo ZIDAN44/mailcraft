@@ -94,10 +94,11 @@ impl Run<'_> {
         // each of its users invited itself, under the organizer's item name (MailCraft's names
         // it by its uid too), before the invitation's mail is taken in here; and it stores a new
         // item over one of the same name, though asked not to (If-None-Match). Looked for first.
+        // One the server names on another server isn't written to: its password would go there.
         let found = match master.href.is_empty() && master.event.organizer.is_some() {
             true => match the_servers(self.dav, calendar, uid, self.local) {
                 Err(e @ NetError::Auth(_)) => return Err(e),
-                found => found.ok().flatten(),
+                found => found.ok().flatten().filter(|f| self.ours(&f.0)),
             },
             false => None,
         };
@@ -172,14 +173,14 @@ impl Run<'_> {
                         _ => the_servers(self.dav, calendar, uid, self.local),
                     };
                     match found {
-                        Ok(Some(f)) => match over_theirs(f, parts, master.event.sequence) {
+                        Ok(Some(f)) if self.ours(&f.0) => match over_theirs(f, parts, master.event.sequence) {
                             Err(href) => {
                                 theirs_kept(uid, href, out, refetch);
                                 return Ok(());
                             }
                             Ok(found) => over(found),
                         },
-                        Ok(None) => Ok(Err(r)),
+                        Ok(_) => Ok(Err(r)),
                         Err(e) => Err(e),
                     }
                 }

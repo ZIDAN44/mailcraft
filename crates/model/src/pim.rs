@@ -307,6 +307,13 @@ pub struct Pim {
     pub caldav_home: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carddav_home: Option<String>,
+    /// The host each home was found at from an address the user gave, where a redirect sent
+    /// MailCraft on (a home on its site is kept: found in the ninth review, one there but not on
+    /// the given address's own site was dropped and looked for at every sync).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub caldav_found_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carddav_found_at: Option<String>,
     /// When the server was last asked where they are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dav_checked: Option<i64>,
@@ -436,6 +443,11 @@ pub struct DavSync {
     /// The homes found (`None`: the server offers none).
     pub caldav_home: Option<String>,
     pub carddav_home: Option<String>,
+    /// The host each was found at, from an address given ([`Pim::caldav_found_at`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub caldav_found_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carddav_found_at: Option<String>,
     pub checked: i64,
     /// The server's calendars (`None`: no CalDAV).
     pub calendars: Option<Vec<CalendarInfo>>,
@@ -622,6 +634,7 @@ impl Pim {
         }
         self.caldav_home = None;
         self.carddav_home = None;
+        (self.caldav_found_at, self.carddav_found_at) = (None, None);
         self.dav_checked = None;
         // The old server's calendar can't be the default any more; the user said to keep the
         // calendar here for the old one.

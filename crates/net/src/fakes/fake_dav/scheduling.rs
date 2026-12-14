@@ -9,7 +9,7 @@ use mailcraft_model::zone::Zone;
 use super::*;
 use crate::dav::{Dav, Where, sync};
 
-const AT: Where<'static> = Where { email: USER, username: "", others: &[], imap_host: "imap.example", caldav: None, carddav: None, mails: true };
+const AT: Where<'static> = Where { email: USER, username: "", others: &[], imap_host: "127.0.0.1", caldav: None, carddav: None, mails: true };
 
 fn person(email: &str, partstat: &str) -> Attendee {
     Attendee { email: email.into(), partstat: partstat.into(), ..Default::default() }
@@ -160,6 +160,26 @@ fn a_guests_copy_is_marked_unless_the_server_put_it_there() {
     assert!(data.contains("PARTSTAT=ACCEPTED:mailto:me@studio.example"), "{data}");
     let back = out.events.iter().find(|e| e.event.uid == "from-mail").expect("read back");
     assert!(ical::is_guest_copy(&back.event) && back.event.client_scheduled);
+}
+
+/// Found in review: a copy of a meeting the server found by its uid was stored over at the
+/// address the server's answer named, on whatever server that was, with the password. Only on
+/// the calendars' own: one named elsewhere is left alone, and the refusal said.
+#[test]
+fn a_copy_named_on_another_server_isnt_written_there() {
+    let other = serve();
+    let server = serve();
+    {
+        let mut d = server.data.lock().unwrap();
+        d.schedules = true;
+        d.put(&format!("{CAL}colleagues-name.ics"), &ical::write(&[meeting("theirs", "ann@studio.example", "NEEDS-ACTION")], None, 0));
+        d.items_elsewhere = Some(other.base.clone());
+    }
+    let (mut pim, cal) = pim_at(&server);
+    pim.events.push(StoredEvent { calendar: cal, event: meeting("theirs", "ann@studio.example", "ACCEPTED"), dirty: true, ..Default::default() });
+    let out = sync(&Dav::new(USER, PASSWORD), &AT, &pim, 100, Zone::UTC).unwrap();
+    assert!(other.data.lock().unwrap().log.is_empty(), "{:?}", other.data.lock().unwrap().log);
+    assert!(out.errors.iter().any(|e| e.contains("409")), "{:?}", out.errors);
 }
 
 /// A guest's own copy answered again is stored over, still saying MailCraft answers (known

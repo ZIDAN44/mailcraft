@@ -182,31 +182,18 @@ impl Worker {
             Some(u) => (u.clone(), self.creds.as_ref().and_then(|c| c.get_secret(&self.acc, DAV_SECRET)).unwrap_or_default()),
             None => (self.acc.login_name().to_string(), Auth::held(&self.auth).secret.clone()),
         };
-        Ok(crate::dav::Dav::new(&user, &password).with_digest(self.dav_digest.take()))
+        let host = self.acc.pop.as_ref().map_or(self.acc.imap.host.as_str(), |p| p.host.as_str());
+        Ok(crate::dav::Dav::new(&user, &password).with_digest(self.dav_digest.take()).of_account(&self.acc.email, host))
     }
 
     /// One sync with the CalDAV and CardDAV server: the addresses given by hand (issue #7), or
     /// those found from the account's address; signed in with their own user name, the mail's password,
     /// or an OAuth Bearer token (Google).
     fn dav_pass(&mut self) -> Result<()> {
-        let given = self.acc.dav.clone().unwrap_or_default();
         let pim = self.pim_taken_in();
         let dav = self.dav_client()?;
         let host = self.acc.pop.as_ref().map_or(self.acc.imap.host.as_str(), |p| p.host.as_str());
-        // Google OAuth: use its CalDAV and CardDAV endpoints when no address is given.
-        let google = self.acc.oauth.as_deref() == Some("google") && given.username.is_none();
-        let caldav = if google && given.caldav.trim().is_empty() {
-            let email_enc = crate::http::pct(&self.acc.email);
-            Some(format!("https://apidata.googleusercontent.com/caldav/v2/{email_enc}/events"))
-        } else {
-            Some(given.caldav.clone()).filter(|c| !c.trim().is_empty())
-        };
-        let carddav = if google && given.carddav.trim().is_empty() {
-            let email_enc = crate::http::pct(&self.acc.email);
-            Some(format!("https://www.googleapis.com/carddav/v1/principals/{email_enc}/lists/default/"))
-        } else {
-            Some(given.carddav.clone()).filter(|c| !c.trim().is_empty())
-        };
+        let (caldav, carddav) = self.dav_addresses();
         let at = crate::dav::Where {
             email: &self.acc.email,
             username: &self.acc.username,
@@ -222,6 +209,38 @@ impl Worker {
         self.stamp(&mut sync, &pim);
         self.sink.emit(Event::DavSynced { account: self.id(), sync: Box::new(sync) });
         Ok(())
+    }
+
+    /// Where the calendars are, as the last sync found them, when the sync would keep it (on a
+    /// host of the account's, or the site of the address given: [`crate::dav::stored`]): the
+    /// rooms, free/busy times and work time are asked there (found in review: wherever it was).
+    pub(crate) fn caldav_home_kept(&self) -> Option<String> {
+        let pim: mailcraft_model::pim::Pim = self.store.load_account_doc(&self.acc.id, mailcraft_model::pim::PIM_DOC).unwrap_or_default();
+        let host = self.acc.pop.as_ref().map_or(self.acc.imap.host.as_str(), |p| p.host.as_str());
+        let (caldav, _) = self.dav_addresses();
+        let at = crate::dav::Where { email: &self.acc.email, imap_host: host, ..Default::default() };
+        let home = pim.caldav_home.filter(|h| !h.is_empty())?;
+        crate::dav::stored(Some(&home), &at, caldav.as_deref(), pim.caldav_found_at.as_deref()).0
+    }
+
+    /// The CalDAV and CardDAV addresses to start from: those given by hand, or Google's own.
+    fn dav_addresses(&self) -> (Option<String>, Option<String>) {
+        let given = self.acc.dav.clone().unwrap_or_default();
+        // Google OAuth: use its CalDAV and CardDAV endpoints when no address is given.
+        let google = self.acc.oauth.as_deref() == Some("google") && given.username.is_none();
+        let caldav = if google && given.caldav.trim().is_empty() {
+            let email_enc = crate::http::pct(&self.acc.email);
+            Some(format!("https://apidata.googleusercontent.com/caldav/v2/{email_enc}/events"))
+        } else {
+            Some(given.caldav.clone()).filter(|c| !c.trim().is_empty())
+        };
+        let carddav = if google && given.carddav.trim().is_empty() {
+            let email_enc = crate::http::pct(&self.acc.email);
+            Some(format!("https://www.googleapis.com/carddav/v1/principals/{email_enc}/lists/default/"))
+        } else {
+            Some(given.carddav.clone()).filter(|c| !c.trim().is_empty())
+        };
+        (caldav, carddav)
     }
 
     /// The account's calendars, contacts and tasks as the engine keeps them, once it has taken in

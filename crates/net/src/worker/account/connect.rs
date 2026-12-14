@@ -83,6 +83,29 @@ fn autodiscover_in_test() -> InTest {
     (None, None)
 }
 
+/// The Exchange server Autodiscover found, as `ews.json` keeps it.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+enum Found {
+    /// Taken under the rule for what an answer may name ([`crate::ews::autodiscover`]): used as
+    /// it is, wherever it is, not looked for at each connection.
+    Checked { checked: String },
+    /// As 0.45 kept it, whatever the answer named.
+    Before(String),
+}
+
+impl Found {
+    /// The address to use for the account `email`: `None`, to be looked for again, when an
+    /// earlier version kept one any answer could have named (a forged one's: it went on getting
+    /// the password, found in review), and it's neither on the account's site nor Microsoft's.
+    fn trusted(self, email: &str) -> Option<String> {
+        match self {
+            Found::Checked { checked } => Some(checked).filter(|u| !u.is_empty()),
+            Found::Before(url) => Some(url).filter(|u| crate::ews::kept_url_ok(email, u)),
+        }
+    }
+}
+
 impl Worker {
     /// What to sign in with: the password, or for OAuth accounts a current access token
     /// (refreshed from the stored refresh token when needed).
@@ -256,11 +279,13 @@ impl Worker {
             // `autodiscover`: found the first time, then kept.
             let url = if url == crate::ews::AUTODISCOVER {
                 // One that can't be read is found again (and kept anew: it's only the address).
-                let kept: String = self.store.load_account_doc(&self.acc.id, "ews.json").unwrap_or_else(|e| {
+                let kept: Option<Found> = self.store.load_account_doc(&self.acc.id, "ews.json").unwrap_or_else(|e| {
                     log::warn!("{}: the Exchange server found before couldn't be read: {e}", self.acc.id);
-                    String::new()
+                    None
                 });
-                if kept.is_empty() {
+                if let Some(kept) = kept.and_then(|k| k.trusted(&self.acc.email)) {
+                    kept
+                } else {
                     let (base, then) = autodiscover_in_test();
                     let found = crate::ews::autodiscover_as(&self.acc.email, &user, &secret, base.as_deref(), self.acc.user_agent.as_deref())?;
                     if let Some(then) = then {
@@ -268,13 +293,12 @@ impl Worker {
                     }
                     // Not once the account was removed (as autodiscovery went on): its files would
                     // come back.
-                    let kept = self.store.while_kept(&self.acc.id, self.removals, || self.store.save_account_doc(&self.acc.id, "ews.json", &found));
+                    let keep = Found::Checked { checked: found.clone() };
+                    let kept = self.store.while_kept(&self.acc.id, self.removals, || self.store.save_account_doc(&self.acc.id, "ews.json", &keep));
                     if let Some(Err(e)) = kept {
                         log::warn!("{}: the Exchange server found isn't kept, and is looked for again next time: {e}", self.acc.id);
                     }
                     found
-                } else {
-                    kept
                 }
             } else {
                 url.clone()

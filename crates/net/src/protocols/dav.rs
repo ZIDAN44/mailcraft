@@ -119,6 +119,9 @@ pub struct Dav {
     /// Set while the account's server is being looked for: who may have the password then.
     /// Only for Password auth.
     guard: std::sync::Mutex<Option<guard::Guard>>,
+    /// The account's own hosts (its address's domain, its mail server and those beside it): where
+    /// a redirect to another site may still take the password ([`Dav::of_account`]).
+    account: Option<guard::Guard>,
 }
 
 impl Dav {
@@ -128,13 +131,14 @@ impl Dav {
             auth: Auth::Password { user: user.into(), password: password.into(), basic },
             digest: std::sync::Mutex::default(),
             guard: std::sync::Mutex::default(),
+            account: None,
         }
     }
 
     /// A session that signs in with an OAuth access token (Google's CalDAV and CardDAV), sent
     /// over https to `hosts` alone.
     pub fn bearer(token: &str, hosts: &[&str]) -> Dav {
-        Dav { auth: Auth::Bearer(bearer::Bearer::new(token, hosts)), digest: std::sync::Mutex::default(), guard: std::sync::Mutex::default() }
+        Dav { auth: Auth::Bearer(bearer::Bearer::new(token, hosts)), digest: Default::default(), guard: Default::default(), account: None }
     }
 
     /// Why Google refused this session's access token (a 403 for a permission it lacks, or the
@@ -211,6 +215,7 @@ impl Dav {
 
     /// One request, following redirects (WebDAV methods keep their method and body).
     fn request(&self, method: &str, url: &str, depth: Option<&str>, body: &str, extra: &[(&str, &str)]) -> Result<(Response, String)> {
+        let first = Url::parse(url)?;
         let mut url = url.to_string();
         for _ in 0..=http::MAX_REDIRECTS {
             // Plain http only to this computer (a test server): the password never crosses the
@@ -237,6 +242,7 @@ impl Dav {
             }
             let resp = self.send(&req)?;
             if let Some(next) = http::next_hop(&Url::parse(&url)?, &resp)? {
+                self.may_follow(&first, &next)?;
                 url = format!("{}{}", next.origin(), next.path);
                 continue;
             }
@@ -296,6 +302,13 @@ impl Dav {
     /// (Posteo's settings give `https://posteo.de:8443/calendars/<user>/default`), whose parent is
     /// the home. A refused sign-in is said; an address that holds none says so too.
     pub fn home_given(&self, kind: Kind, given: &str) -> Result<String> {
+        self.home_given_at(kind, given).map(|(home, _)| home)
+    }
+
+    /// [`Dav::home_given`], and the host its home was found at when a principal named it there
+    /// (where a redirect may have sent MailCraft on): a home on that host's site is kept
+    /// ([`crate::dav::stored`]).
+    pub fn home_given_at(&self, kind: Kind, given: &str) -> Result<(String, Option<String>)> {
         let start = given_url(given).ok_or_else(|| NetError::No(format!("`{}` isn't an https:// address", given.trim())))?;
         let mut tries = vec![start.clone()];
         if let Ok(u) = Url::parse(&start)
@@ -310,14 +323,21 @@ impl Dav {
         // why (#147).
         let mut failed = None;
         let mut answered: Option<String> = None;
+        // A redirect refused, at any of them: said as why (found in review: it was lost).
+        let mut sent_on: Option<String> = None;
+        // What it names is taken on its own site alone (`caldav.icloud.com` names a principal on
+        // `p42-caldav.icloud.com`): the password goes to no other server it names.
+        let site = Url::parse(&start).map(|u| u.host).unwrap_or_default();
         for t in &tries {
-            match self.home_from(kind, t) {
-                Ok(Some(h)) => return Ok(h),
+            match self.home_within(kind, t, Some(&site)) {
+                Ok(Some((h, at))) => return Ok((h, Some(at))),
                 Err(e @ NetError::Auth(_)) => return Err(e),
                 Ok(None) => {}
                 Err(NetError::No(e)) => {
                     log::info!("no principal at {t}: {e}");
-                    if t == &start {
+                    if e.contains(guard::SENT_ON) {
+                        sent_on.get_or_insert(e);
+                    } else if t == &start {
                         answered.get_or_insert(e);
                     }
                 }
@@ -340,34 +360,66 @@ impl Dav {
             }
         };
         if holds(&start) {
-            return Ok(start);
+            return Ok((start, None));
         }
         if let Some(parent) = parent_of(&start)
             && holds(&parent)
         {
-            return Ok(parent);
+            return Ok((parent, None));
         }
         if let Some(e) = failed {
             return Err(e);
         }
         let what = if kind == Kind::Calendars { "calendars" } else { "address books" };
+        if let Some(e) = sent_on {
+            return Err(NetError::No(e));
+        }
         Err(NetError::No(match answered {
             Some(a) => format!("no {what} were found at {start} ({a})"),
             None => format!("no {what} were found at {start}"),
         }))
     }
 
-    /// From a starting address: the principal, then its home.
+    /// From a starting address: the principal, then its home. While looking, each only as
+    /// [`Dav::believed`] allows: none found otherwise.
     pub fn home_from(&self, kind: Kind, start: &str) -> Result<Option<String>> {
+        Ok(self.home_within(kind, start, None)?.map(|(home, _)| home))
+    }
+
+    /// [`Dav::home_from`], each named only on the same site as the host `site` when there's one
+    /// (that of an address the user gave), or as the host that answered there, when a redirect
+    /// the password may follow ([`Dav::may_follow`]: to a host of the account's) led to it (found
+    /// in review: a domain's `/.well-known/caldav` sending on to its provider's server was
+    /// refused). One named elsewhere is said, and not asked.
+    fn home_within(&self, kind: Kind, start: &str, site: Option<&str>) -> Result<Option<(String, String)>> {
         let (items, at) = self.propfind(start, "0", "<d:current-user-principal/>")?;
         let Some(principal) = items.iter().find_map(|i| i.hrefs.get("current-user-principal").and_then(|h| h.first())).cloned() else {
             return Ok(None);
         };
         let principal = absolute(&at, &principal)?;
+        if !self.believed(&at, &principal, "principal") {
+            return Ok(None);
+        }
+        let answered = Url::parse(&at).map(|u| u.host).unwrap_or_default();
+        // Or on a host of the account's own (found in review: `dav.example.edu` typed, naming
+        // `cal.example.edu`... on another site of the account's, was refused).
+        let own = |named: &str| self.account.as_ref().is_some_and(|a| a.own(&Url::parse(named).map(|u| u.host).unwrap_or_default()));
+        let on_site = |named: &str, what: &str| {
+            if own(named) {
+                return Ok(());
+            }
+            guard::on_site(site, named, what).or_else(|e| if guard::reached_from(site, &answered, named) { Ok(()) } else { Err(e) })
+        };
+        on_site(&principal, "principal")?;
         let prop = if kind == Kind::Calendars { "<c:calendar-home-set/>" } else { "<card:addressbook-home-set/>" };
         let (items, at) = self.propfind(&principal, "0", prop)?;
-        let home = items.iter().find_map(|i| i.hrefs.get(kind.home()).and_then(|h| h.first())).cloned();
-        home.map(|h| absolute(&at, &h)).transpose()
+        let Some(home) = items.iter().find_map(|i| i.hrefs.get(kind.home()).and_then(|h| h.first())) else { return Ok(None) };
+        let home = absolute(&at, home)?;
+        if !self.believed(&at, &home, "home") {
+            return Ok(None);
+        }
+        on_site(&home, "home")?;
+        Ok(Some((home, answered)))
     }
 
     /// The collections in a home (calendars that hold events, or address books). One whose
@@ -380,14 +432,21 @@ impl Dav {
 
     /// Every collection of a kind in a home: for calendars, those of events and the task lists
     /// alike (issue #201), each to be taken as what it holds ([`holds_events`], [`holds_tasks`]).
+    /// Only those on the home's own server (or the one it was found at): one it names on
+    /// another would be read, and written to, with the password.
     pub fn all_collections(&self, kind: Kind, home: &str) -> Result<Vec<Item>> {
         let props = "<d:resourcetype/><d:displayname/><cs:getctag/><d:sync-token/><a:calendar-color/><c:supported-calendar-component-set/><d:current-user-privilege-set/><d:owner/><d:current-user-principal/>";
         let (mut items, at) = self.propfind(home, "1", props)?;
         let want = if kind == Kind::Calendars { "calendar" } else { "addressbook" };
         mark_foreign(&mut items, &at, home);
+        let origins: Vec<String> = [home, at.as_str()].iter().filter_map(|u| Url::parse(u).ok()).map(|u| u.origin()).collect();
         let mut out = Vec::new();
         for mut i in items.into_iter().filter(|i| i.kinds.iter().any(|k| k == want)) {
             i.href = absolute(&at, &i.href)?;
+            if !Url::parse(&i.href).is_ok_and(|u| origins.contains(&u.origin())) {
+                log::info!("calendars and contacts: the home names a collection on another server: not read");
+                continue;
+            }
             out.push(i);
         }
         Ok(out)
@@ -401,24 +460,19 @@ impl Dav {
     }
 
     /// The user's principal, from where their calendars are (`home`); `None` when not said.
+    /// Only on the calendars' own server: one named elsewhere is said, never asked (it was then
+    /// asked for the outbox, the inbox and the rooms with the password).
     fn principal(&self, home: &str) -> Result<Option<String>> {
-        let (items, at) = self.propfind(home, "0", "<d:current-user-principal/>")?;
-        items.iter().find_map(|i| i.hrefs.get("current-user-principal").and_then(|h| h.first())).map(|p| absolute(&at, p)).transpose()
+        self.own_href(home, home, "<d:current-user-principal/>", "current-user-principal")
     }
 
     /// The calendar the server takes as the user's default, from where their calendars are
     /// (`home`): their scheduling inbox's `schedule-default-calendar-URL` (RFC 6638 §9.2, issue
     /// #278), as Stalwart says it. `None` when the server names none.
+    /// The principal, the inbox and the calendar are each taken only on the calendars' own server.
     pub fn default_calendar(&self, home: &str) -> Result<Option<String>> {
-        let Some(principal) = self.principal(home)? else { return Ok(None) };
-        let (items, at) = self.propfind(&principal, "0", "<c:schedule-inbox-URL/>")?;
-        let Some(inbox) =
-            items.iter().find_map(|i| i.hrefs.get("schedule-inbox-url").and_then(|h| h.first())).map(|h| absolute(&at, h)).transpose()?
-        else {
-            return Ok(None);
-        };
-        let (items, at) = self.propfind(&inbox, "0", "<c:schedule-default-calendar-URL/>")?;
-        items.iter().find_map(|i| i.hrefs.get("schedule-default-calendar-url").and_then(|h| h.first())).map(|h| absolute(&at, h)).transpose()
+        let Some(inbox) = self.inbox(home)? else { return Ok(None) };
+        self.own_href(home, &inbox, "<c:schedule-default-calendar-URL/>", "schedule-default-calendar-url")
     }
 
     /// The items in a collection and their etags.
@@ -749,6 +803,7 @@ mod multistatus;
 pub use multistatus::multistatus;
 mod rooms;
 mod syncing;
+pub(crate) use syncing::stored;
 pub use syncing::sync;
 #[cfg(test)]
 use syncing::{NAME_KEEP, resource_name};
