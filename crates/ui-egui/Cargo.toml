@@ -50,4 +50,4 @@ mailcraft-engine = { workspace = true, features = ["test-fixtures"] }
 craft-heif = { workspace = true, features = ["test-support"] }
 # The a11y guard's test: the consumer the system adapters run, fed with our updates. The version
 # egui already brings in, so nothing is built twice.
-accesskit_consumer = "=0.39.2"
+accesskit_consumer = "=0.39.3"
