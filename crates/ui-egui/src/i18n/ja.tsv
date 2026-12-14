@@ -2876,3 +2876,11 @@ count	occurrences	回
 	Not encrypted any more	暗号化されなくなります
 	An AI agent has seen an encrypted message, and this one isn't encrypted	AI エージェントが暗号化されたメッセージを見ました。このメッセージは暗号化されません
 	This message is about more than one meeting, so it can't be answered or change your calendar.	このメッセージは複数の会議に関するものです。返答することも、予定表を変更することもできません。
+	its key came with mail and isn't confirmed	その鍵はメールで届いたもので、確認されていません
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	鍵のフィンガープリントは {fingerprint} です。持ち主から伝えられたものと照合してから確認してください。
+	Confirm key	鍵を確認
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	このメールは、確認済みの鍵とは別の鍵 {fingerprint} を届けました。確認するまで使われません。
+	Confirm this as {address}'s key	{address} の鍵として確認
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	このメールは、インポート済みの鍵とは別の鍵 {fingerprint} を届けました。確認するまで使われません。
+	Checking OpenPGP keys	OpenPGP 鍵を確認しています
+	Importing your OpenPGP key	OpenPGP 鍵をインポートしています

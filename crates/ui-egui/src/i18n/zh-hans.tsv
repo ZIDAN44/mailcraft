@@ -2885,3 +2885,11 @@ count	occurrences	次
 	Not encrypted any more	不再加密
 	An AI agent has seen an encrypted message, and this one isn't encrypted	AI 代理看过一封加密邮件，而这封没有加密
 	This message is about more than one meeting, so it can't be answered or change your calendar.	此邮件涉及多个会议，因此无法答复，也不能更改你的日历。
+	its key came with mail and isn't confirmed	其密钥随邮件而来，尚未确认
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	其密钥的指纹是 {fingerprint}：与密钥所有者提供给你的指纹核对后再确认。
+	Confirm key	确认密钥
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	其邮件带来了与你确认的不同的另一个密钥 {fingerprint}：只有在你确认后才会使用。
+	Confirm this as {address}'s key	确认为 {address} 的密钥
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	其邮件带来了与你导入的不同的另一个密钥 {fingerprint}：只有在你确认后才会使用。
+	Checking OpenPGP keys	正在检查 OpenPGP 密钥
+	Importing your OpenPGP key	正在导入你的 OpenPGP 密钥

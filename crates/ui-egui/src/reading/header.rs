@@ -42,7 +42,7 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, p
                 sender_warning(&t, ui, w);
             }
             if let Some(sec) = &r.security {
-                security::security_bar(s, &t, ui, sec);
+                security::security_bar(s, &t, ui, sec, (&r.key.account, &o.p.from.email), acts);
             }
             if let Some(name) = s.opened_file_name(&r.key) {
                 opened_file_bar(&t, ui, name);

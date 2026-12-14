@@ -313,6 +313,10 @@ pub struct Session {
     recent_in_memory: Vec<String>,
     /// A folder whose older mail is being fetched (Show more), until its list changes.
     pub showing_more: Option<(String, String)>,
+    /// The accounts removed while MailCraft runs, by id: none is given to another account until it
+    /// opens again, so what was asked for one and answered after it went (its own key being
+    /// imported, its mail) is never taken for another's (GHSA-h8qq-2hj9-h9vg, found in review).
+    pub(crate) gone_ids: HashSet<String>,
     /// Accounts whose password to ask for now (issue #4: a portable copy keeps none, so each
     /// start asks), once each while MailCraft runs; the window asks when nothing else is open.
     pub ask_password: Vec<String>,

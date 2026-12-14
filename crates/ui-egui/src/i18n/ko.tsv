@@ -2879,3 +2879,11 @@ count	occurrences	회
 	Not encrypted any more	더 이상 암호화되지 않음
 	An AI agent has seen an encrypted message, and this one isn't encrypted	AI 에이전트가 암호화된 메시지를 보았으며, 이 메시지는 암호화되지 않습니다
 	This message is about more than one meeting, so it can't be answered or change your calendar.	이 메시지는 둘 이상의 모임에 관한 것이므로 응답할 수 없고 일정을 변경할 수도 없습니다.
+	its key came with mail and isn't confirmed	키가 메일과 함께 왔고 확인되지 않았습니다
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	키의 지문은 {fingerprint}입니다. 키 소유자가 알려 준 지문과 비교한 뒤 확인하세요.
+	Confirm key	키 확인
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	메일에 확인한 키와 다른 키 {fingerprint}가 함께 왔습니다. 확인해야만 사용됩니다.
+	Confirm this as {address}'s key	{address}의 키로 확인
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	메일에 가져온 키와 다른 키 {fingerprint}가 함께 왔습니다. 확인해야만 사용됩니다.
+	Checking OpenPGP keys	OpenPGP 키 확인 중
+	Importing your OpenPGP key	OpenPGP 키 가져오는 중

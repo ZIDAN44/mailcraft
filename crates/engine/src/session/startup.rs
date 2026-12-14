@@ -25,6 +25,7 @@ impl Session {
             account_check: None,
             checks: 0,
             asked_password: HashSet::new(),
+            gone_ids: HashSet::new(),
             remembered: HashSet::new(),
             list: Vec::new(),
             threads: Vec::new(),

@@ -381,6 +381,7 @@ impl Pool {
         self.indexer.stop(account);
         // An import into it is thrown away, its data file with it.
         self.stop_import(account, mailcraft_model::job::StopHow::Discard);
+        self.removed.add(account);
         if let Some(c) = self.configs.remove(account) {
             self.creds.delete(&c);
             self.creds.delete_smtp(&c);

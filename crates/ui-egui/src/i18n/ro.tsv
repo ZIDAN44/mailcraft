@@ -2879,3 +2879,11 @@ count	occurrences	apariții
 	Not encrypted any more	Nu mai este criptat
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Un agent IA a văzut un mesaj criptat, iar acesta nu este criptat
 	This message is about more than one meeting, so it can't be answered or change your calendar.	Acest mesaj se referă la mai multe întâlniri, așa că nu i se poate răspunde și nu îți poate schimba calendarul.
+	its key came with mail and isn't confirmed	cheia sa a venit cu un mesaj și nu este confirmată
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	Amprenta cheii este {fingerprint}: confirmați-o după ce ați comparat-o cu cea pe care v-o dă proprietarul ei.
+	Confirm key	Confirmați cheia
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	Mesajele lor au adus o altă cheie decât cea pe care ați confirmat-o, {fingerprint}: este folosită doar după ce o confirmați.
+	Confirm this as {address}'s key	Confirmă drept cheia lui {address}
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Mesajele lor au adus o altă cheie decât cea pe care ați importat-o, {fingerprint}: este folosită doar după ce o confirmați.
+	Checking OpenPGP keys	Se verifică cheile OpenPGP
+	Importing your OpenPGP key	Se importă cheia dvs. OpenPGP

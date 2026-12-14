@@ -2880,3 +2880,11 @@ count	occurrences	előfordulás
 	Not encrypted any more	Többé nem titkosított
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Egy MI-ügynök látott egy titkosított levelet, ez pedig nem titkosított
 	This message is about more than one meeting, so it can't be answered or change your calendar.	Ez az üzenet több értekezletről szól, ezért nem lehet rá válaszolni, és nem módosíthatja a naptáradat.
+	its key came with mail and isn't confirmed	a kulcsa levéllel érkezett, és nincs megerősítve
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	A kulcs ujjlenyomata {fingerprint}: erősítse meg, miután összevetette azzal, amelyet a tulajdonosa ad meg.
+	Confirm key	Kulcs megerősítése
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	A levele más kulcsot hozott, mint amit megerősített, {fingerprint}: csak akkor használja, ha megerősíti.
+	Confirm this as {address}'s key	Megerősítés {address} kulcsaként
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	A levele más kulcsot hozott, mint amit importált, {fingerprint}: csak akkor használja, ha megerősíti.
+	Checking OpenPGP keys	OpenPGP-kulcsok ellenőrzése
+	Importing your OpenPGP key	Az OpenPGP-kulcs importálása

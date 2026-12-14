@@ -2884,3 +2884,11 @@ count	occurrences	مرات
 	Not encrypted any more	لن تُشفَّر بعد الآن
 	An AI agent has seen an encrypted message, and this one isn't encrypted	اطّلع وكيل ذكاء اصطناعي على رسالة مشفّرة، وهذه الرسالة غير مشفّرة
 	This message is about more than one meeting, so it can't be answered or change your calendar.	هذه الرسالة عن أكثر من اجتماع، لذا لا يمكن الرد عليها ولا يمكنها تغيير تقويمك.
+	its key came with mail and isn't confirmed	مفتاحه جاء مع البريد ولم يُؤكَّد
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	بصمة مفتاحه هي {fingerprint}: أكّدها بعد مقارنتها بالبصمة التي يعطيك إياها صاحبه.
+	Confirm key	تأكيد المفتاح
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	جلب بريده مفتاحًا آخر غير الذي أكّدته، {fingerprint}: لا يُستخدم إلا بعد أن تؤكده.
+	Confirm this as {address}'s key	تأكيده كمفتاح {address}
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	جلب بريده مفتاحًا آخر غير الذي استوردته، {fingerprint}: لا يُستخدم إلا بعد أن تؤكده.
+	Checking OpenPGP keys	جارٍ فحص مفاتيح OpenPGP
+	Importing your OpenPGP key	جارٍ استيراد مفتاح OpenPGP الخاص بك

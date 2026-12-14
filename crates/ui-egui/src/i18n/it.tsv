@@ -2879,3 +2879,11 @@ count	occurrences	ripetizioni
 	Not encrypted any more	Non più crittografato
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Un agente IA ha visto un messaggio crittografato, e questo non lo è
 	This message is about more than one meeting, so it can't be answered or change your calendar.	Questo messaggio riguarda più di una riunione, quindi non è possibile rispondere né può modificare il tuo calendario.
+	its key came with mail and isn't confirmed	la sua chiave è arrivata con la posta e non è confermata
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	L'impronta della sua chiave è {fingerprint}: confermala dopo averla confrontata con quella che ti dà il suo proprietario.
+	Confirm key	Conferma chiave
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	La sua posta ha portato una chiave diversa da quella che hai confermato, {fingerprint}: viene usata solo quando la confermi.
+	Confirm this as {address}'s key	Conferma come chiave di {address}
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	La sua posta ha portato una chiave diversa da quella che hai importato, {fingerprint}: viene usata solo quando la confermi.
+	Checking OpenPGP keys	Verifica delle chiavi OpenPGP
+	Importing your OpenPGP key	Importazione della tua chiave OpenPGP

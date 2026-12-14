@@ -373,6 +373,24 @@ pub enum PgpWork {
     /// A draft of a message to be encrypted, encrypted to the account's own key first, then saved
     /// as [`Job::SaveDraft`] (or kept as [`Job::KeepDraft`], `keep`).
     SealDraft { raw: Private, folder: String, replaces: Option<MessageKey>, keep: bool },
+    /// Read the public keys `keys` with every withdrawal checked, however many false ones come
+    /// first: keys the user imports or confirms, whose withdrawals a read in the window left
+    /// unchecked, each with only what its owner made, kept as `keys_for` says. Answered by
+    /// [`Event::PgpChecked`].
+    CheckKeys { keys: Vec<Vec<u8>>, keys_for: KeysFor },
+}
+
+/// Whose keys [`PgpWork::CheckKeys`] checks, and how they're kept once checked.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "for", rename_all = "camelCase")]
+pub enum KeysFor {
+    /// Imported from a file: each for the addresses its user IDs name.
+    Imported,
+    /// Attached to the message open: for its sender's address alone.
+    Attached { sender: String },
+    /// The key kept or offered for `email` that the user confirmed as `fingerprint`: confirmed
+    /// once every withdrawal is checked, what it adds merged in.
+    Confirmed { email: String, fingerprint: String },
 }
 
 /// What a signature inside an OpenPGP message says (checked with the keys the job gave).

@@ -2875,3 +2875,11 @@ count	occurrences	פעמים
 	Not encrypted any more	לא מוצפנת עוד
 	An AI agent has seen an encrypted message, and this one isn't encrypted	סוכן AI ראה הודעה מוצפנת, וההודעה הזאת אינה מוצפנת
 	This message is about more than one meeting, so it can't be answered or change your calendar.	הודעה זו עוסקת ביותר מפגישה אחת, ולכן אי אפשר להשיב עליה והיא אינה יכולה לשנות את לוח השנה שלך.
+	its key came with mail and isn't confirmed	המפתח שלה הגיע עם דואר ולא אושר
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	טביעת האצבע של המפתח היא {fingerprint}: אשרו אותה אחרי שהשוויתם אותה לזו שבעליו נותן לכם.
+	Confirm key	אישור המפתח
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	הדואר שלהם הביא מפתח אחר מזה שאישרתם, {fingerprint}: הוא ישמש רק אחרי שתאשרו אותו.
+	Confirm this as {address}'s key	אישור כמפתח של {address}
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	הדואר שלהם הביא מפתח אחר מזה שייבאתם, {fingerprint}: הוא ישמש רק אחרי שתאשרו אותו.
+	Checking OpenPGP keys	בודק מפתחות OpenPGP
+	Importing your OpenPGP key	מייבא את מפתח ה-OpenPGP שלך

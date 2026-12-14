@@ -2893,3 +2893,11 @@ count	occurrences	повторений
 	Not encrypted any more	Больше не шифруется
 	An AI agent has seen an encrypted message, and this one isn't encrypted	ИИ-агент видел зашифрованное письмо, а это не шифруется
 	This message is about more than one meeting, so it can't be answered or change your calendar.	Это сообщение касается нескольких собраний, поэтому на него нельзя ответить и оно не может изменить ваш календарь.
+	its key came with mail and isn't confirmed	его ключ пришёл с письмом и не подтверждён
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	Отпечаток ключа: {fingerprint}. Подтвердите его, когда сверите с тем, что сообщит владелец.
+	Confirm key	Подтвердить ключ
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	Его письма принесли другой ключ, не тот, что вы подтвердили: {fingerprint}. Он будет использоваться только после подтверждения.
+	Confirm this as {address}'s key	Подтвердить как ключ {address}
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Его письма принесли другой ключ, не тот, что вы импортировали: {fingerprint}. Он будет использоваться только после подтверждения.
+	Checking OpenPGP keys	Проверка ключей OpenPGP
+	Importing your OpenPGP key	Импорт вашего ключа OpenPGP

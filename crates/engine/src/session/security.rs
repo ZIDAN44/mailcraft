@@ -102,6 +102,10 @@ pub struct Security {
     /// The subject protected inside, when one changed here is shown in its place (issue #392):
     /// shown again once it's put back.
     pub protected_subject: Option<String>,
+    /// The sender its signature was checked for, as the check was asked, and whether that From
+    /// was under the signature (the signed layer carried its own headers): the seal stands for
+    /// them alone (GHSA-h8qq-2hj9-h9vg).
+    pub checked_for: Option<(String, bool)>,
 }
 
 impl Security {
@@ -186,7 +190,7 @@ impl Session {
         self.load_pgp();
     }
 
-    fn save_smime(&mut self, account: &str) {
+    pub(super) fn save_smime(&mut self, account: &str) {
         // A certificate replaced keeps their count, which the reach shown was told apart by.
         self.forget_reach();
         // Every change to its certificates is kept: what they are is read again with it.
@@ -444,6 +448,13 @@ impl Session {
     }
 
     pub(super) fn apply_smime(&mut self, e: Event) {
+        // An account's own keys, answered after it was removed: kept for no one (its settings
+        // were made again by it).
+        if let Event::Identity { account, .. } | Event::PgpKeys { account, .. } = &e
+            && self.account(account).is_none()
+        {
+            return;
+        }
         match e {
             Event::Identity { account, chain, older, for_reading, error } => match error {
                 Some(e) => {
@@ -515,7 +526,7 @@ impl Session {
             }
             Event::Revocation { cert, status } => self.heard_revocation(cert, status),
             Event::HeldKeys { keys, error } => self.heard_held_keys(keys, error),
-            e @ (Event::PgpKeys { .. } | Event::PgpDecrypted { .. }) => self.apply_pgp(e),
+            e @ (Event::PgpKeys { .. } | Event::PgpChecked { .. } | Event::PgpDecrypted { .. }) => self.apply_pgp(e),
             _ => {}
         }
     }

@@ -53,6 +53,13 @@ impl MovedIn {
         }
     }
 
+    /// What's remembered of account `account`'s mail goes with it.
+    pub(crate) fn forget_account(&mut self, account: &str) {
+        self.at.retain(|(a, _, _), _| a != account);
+        self.order.retain(|(_, (a, _, _))| a != account);
+        self.subjects.retain(|(k, _)| k.account != account);
+    }
+
     /// Message `key`'s copy with a subject changed here is awaited in its folder, by its
     /// Message-ID `id` (it may come in before the server says where it went).
     pub(crate) fn insert_subject(&mut self, key: &MessageKey, id: &str) {

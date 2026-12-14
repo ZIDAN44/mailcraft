@@ -82,3 +82,76 @@ fn at_most_so_many_keys() {
     again.info.fingerprint = format!("{:040X}", 3);
     take(&creds, &a, &again).unwrap();
 }
+
+/// Someone's keys the user imports, whose withdrawals a read in the window left unchecked, are
+/// checked in full on a thread of their own (GHSA-h8qq-2hj9-h9vg): the window waits for nothing,
+/// and the answer is each key with only what its owner made, its owner's withdrawal after more
+/// false ones than a read checks found.
+#[test]
+fn keys_to_check_are_checked_on_a_thread_of_their_own() {
+    let mut pool = crate::worker::Pool::new(mailcraft_store::Store::memory(), std::sync::Arc::new(MemoryCredentials::default()));
+    let revoked = pgp::public_keys(&testdata("revoked.asc")).unwrap().remove(0);
+    let revoked = pgp::testing::withdrawn_past(&revoked, 1100).unwrap();
+    let keys_for = mailcraft_model::KeysFor::Attached { sender: "ana@posteo.example".into() };
+    pool.submit(Job::Pgp {
+        account: account("a1"),
+        work: PgpWork::CheckKeys { keys: vec![revoked, b"not a key".to_vec()], keys_for: keys_for.clone() },
+    });
+    let said = pool.wait(std::time::Duration::from_secs(30)).unwrap();
+    let Event::PgpChecked { account, keys, keys_for: said_for, error: None } = said else { panic!("{said:?}") };
+    assert_eq!((account.as_str(), &said_for, keys.len()), ("a1", &keys_for, 1), "one that can't be read left out");
+    assert!(pgp::info(&keys[0]).unwrap().revoked.is_some());
+}
+
+/// Found in the fifteenth review: an import listed the account's keys once it let them change
+/// again, so a key forgotten meanwhile came back with its answer, sent after the forgetting's.
+/// What each change of them comes to is listed, and sent, before they can change again.
+#[test]
+fn what_the_keys_came_to_is_sent_before_they_change_again() {
+    let creds = MemoryCredentials::default();
+    let a = account("held");
+    let ana = pgp::read_secret_key(&testdata("ana-secret.asc"), "secret").unwrap();
+    let fp = ana.info.fingerprint.clone();
+    let works = [
+        PgpWork::Import { file: Private(testdata("ana-secret.asc")), passphrase: mailcraft_model::job::Secret("secret".into()) },
+        PgpWork::Use { fingerprint: fp.clone() },
+        PgpWork::Forget { fingerprint: fp },
+    ];
+    let still = Still { removed: Arc::default(), account: a.id.clone(), seen: 0 };
+    for (i, work) in works.into_iter().enumerate() {
+        let (event, held) = work_on(&creds, &a, work, &still).unwrap();
+        assert!(matches!(&event, Event::PgpKeys { keys, error: None, .. } if keys.len() == usize::from(i < 2)), "{i}: {event:?}");
+        assert!(held.is_some() && CHANGING.try_lock().is_err(), "{i}: held until it's sent");
+    }
+}
+
+/// Found in review: an import that ended after its account was removed wrote the key's secret
+/// part once the account's entries were forgotten, and one added under the same id had it. It's
+/// kept for no one and answered with nothing; the new account's own import is.
+#[test]
+fn an_import_ending_after_its_account_was_removed_keeps_nothing() {
+    let creds = Arc::new(MemoryCredentials::default());
+    let mut pool = Pool::new(crate::fake::store("key-import-removed"), creds.clone());
+    let a = account("a2");
+    let import = || Job::Pgp {
+        account: a.clone(),
+        work: PgpWork::Import { file: Private(testdata("ana-secret.asc")), passphrase: mailcraft_model::Secret("secret".into()) },
+    };
+    let before = Arc::strong_count(&creds);
+    let holding = changing();
+    pool.submit(import());
+    // As `Job::Remove` does, before it waits for the entries.
+    pool.removed.add("a2");
+    drop(holding);
+    crate::worker::keys::until(|| Arc::strong_count(&creds) == before);
+    assert_eq!(creds.get_secret(&a, LIST), None);
+    assert!(pool.poll().is_empty(), "answered");
+    pool.submit(import());
+    crate::worker::keys::until(|| Arc::strong_count(&creds) == before);
+    assert_eq!(list(creds.as_ref(), &a).len(), 1);
+    assert!(matches!(pool.poll()[..], [Event::PgpKeys { error: None, .. }]));
+    pool.submit(Job::Start { account: AccountConfig { check_by_hand: true, ..a.clone() }, password: None });
+    pool.submit(Job::Remove { account: "a2".into() });
+    assert_eq!(pool.removed.times("a2"), 2, "counted as it goes");
+    assert!(list(creds.as_ref(), &a).is_empty());
+}

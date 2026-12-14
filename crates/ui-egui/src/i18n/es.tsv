@@ -2880,3 +2880,11 @@ count	occurrences	repeticiones
 	Not encrypted any more	Deja de estar cifrado
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Un agente de IA ha visto un mensaje cifrado, y este no está cifrado
 	This message is about more than one meeting, so it can't be answered or change your calendar.	Este mensaje trata de más de una reunión, así que no se puede responder ni puede cambiar tu calendario.
+	its key came with mail and isn't confirmed	su clave llegó con el correo y no está confirmada
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	La huella de su clave es {fingerprint}: confírmela cuando la haya comparado con la que le dé su propietario.
+	Confirm key	Confirmar clave
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	Su correo trajo otra clave distinta de la que confirmó, {fingerprint}: solo se usa cuando la confirme.
+	Confirm this as {address}'s key	Confirmar como la clave de {address}
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Su correo trajo otra clave distinta de la que importó, {fingerprint}: solo se usa cuando la confirme.
+	Checking OpenPGP keys	Comprobando claves OpenPGP
+	Importing your OpenPGP key	Importando su clave OpenPGP

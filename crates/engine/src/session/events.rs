@@ -27,6 +27,7 @@ impl Session {
             | Event::Revocation { .. }
             | Event::HeldKeys { .. }
             | Event::PgpKeys { .. }
+            | Event::PgpChecked { .. }
             | Event::PgpDecrypted { .. }) => self.apply_smime(e),
             Event::Status { account, status } => self.status_changed(account, status),
             Event::Transfer { account, transfer } => self.transfer_went(&account, transfer),

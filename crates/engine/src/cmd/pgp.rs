@@ -68,11 +68,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("pgp.importAttached", "Import key", "Reading pane › Attachments", |s, v| {
             let index = p::u64(v, "index").ok_or_else(|| CmdError::Params("`index`: which attachment".into()))?;
             let data = s.attachment_bytes(usize::try_from(index).unwrap_or(usize::MAX))?;
-            let account = s.reading.as_ref().map(|r| r.key.account.clone()).ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
-            s.import_public_keys_data(&account, &data)
+            let (account, sender) = s
+                .reading
+                .as_ref()
+                .map(|r| (r.key.account.clone(), r.parsed.as_ref().map(|p| p.from.email.clone()).unwrap_or_default()))
+                .ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
+            s.import_attached_keys(&account, &data, &sender)
         })
         .on_open_message()
-        .params(r#"{"index": number (an attached key file of the open message)}"#)
+        .params(r#"{"index": number (an attached key file of the open message: kept for its sender's address alone, not confirmed; not for agents)}"#)
         .asks(),
         CommandSpec::new("pgp.known", "People's OpenPGP keys", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
@@ -82,12 +86,28 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 .known
                 .iter()
                 .map(|(email, k)| {
-                    json!({ "email": email, "from": k.from, "seen": k.seen, "canEncrypt": k.info.encryptable(now).is_ok(), "key": show(&k.info) })
+                    json!({
+                        "email": email,
+                        "from": k.from,
+                        "seen": k.seen,
+                        "canEncrypt": k.info.encryptable(now).is_ok(),
+                        "key": show(&k.info),
+                        "confirmed": k.trusted(),
+                        "offered": k.offered.as_ref().map(|o| show(&o.info)),
+                    })
                 })
                 .collect();
             Ok(json!({ "known": known }))
         }).agents_free(READS).on_shown_account()
         .params(r#"{"account"?: string}"#),
+        // The user's own comparison of a key's fingerprint with its owner's: never an agent's
+        // (refused to them outright, `agents::USERS_ONLY`).
+        CommandSpec::new("pgp.confirmKnown", "Confirm key", "Reading pane › Signature", |s, v| {
+            let account = account_param(s, v)?;
+            s.confirm_known_key(&account, p::req_str(v, "email")?, p::req_str(v, "fingerprint")?)
+        })
+        .on_shown_account()
+        .params(r#"{"email": string, "fingerprint": string (as the user compared it with its owner's), "account"?: string}"#),
         CommandSpec::new("pgp.forgetPublic", "Forget someone's key", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.forget_public_key(&account, p::req_str(v, "email")?)

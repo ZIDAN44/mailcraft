@@ -2880,3 +2880,11 @@ count	occurrences	Terminen
 	Not encrypted any more	Nicht mehr verschlüsselt
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Ein KI-Agent hat eine verschlüsselte Nachricht gesehen, und diese ist nicht verschlüsselt
 	This message is about more than one meeting, so it can't be answered or change your calendar.	In dieser Nachricht geht es um mehr als eine Besprechung. Sie kann daher weder beantwortet werden noch Ihren Kalender ändern.
+	its key came with mail and isn't confirmed	sein Schlüssel kam mit einer Mail und ist nicht bestätigt
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	Der Fingerabdruck seines Schlüssels ist {fingerprint}: Bestätigen Sie ihn, nachdem Sie ihn mit dem verglichen haben, den Ihnen sein Inhaber nennt.
+	Confirm key	Schlüssel bestätigen
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	Seine Mail brachte einen anderen Schlüssel als den, den Sie bestätigt haben, {fingerprint}: Er wird erst verwendet, wenn Sie ihn bestätigen.
+	Confirm this as {address}'s key	Als Schlüssel von {address} bestätigen
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Seine Mail brachte einen anderen Schlüssel als den, den Sie importiert haben, {fingerprint}: Er wird erst verwendet, wenn Sie ihn bestätigen.
+	Checking OpenPGP keys	OpenPGP-Schlüssel werden geprüft
+	Importing your OpenPGP key	Ihr OpenPGP-Schlüssel wird importiert

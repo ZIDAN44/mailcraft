@@ -493,8 +493,8 @@ const BROWSER_REVOCATION: &str = "the browser can't ask a certificate's authorit
 /// OpenPGP keys of one's own are the desktop app's for now (docs/gaps.md).
 const BROWSER_PGP: &str = "your OpenPGP keys are used by the MailCraft desktop app, not in the browser";
 
-/// OpenPGP work with the account's own keys: not in the browser (a draft to be encrypted with
-/// them isn't saved).
+/// OpenPGP work: with the account's own keys, not in the browser (a draft to be encrypted with
+/// them isn't saved); someone's keys checked in full, here.
 fn pgp(sh: &Rcs, id: &str, work: mailcraft_engine::model::PgpWork) {
     use mailcraft_engine::model::PgpWork;
     match work {
@@ -505,6 +505,12 @@ fn pgp(sh: &Rcs, id: &str, work: mailcraft_engine::model::PgpWork) {
         PgpWork::SealDraft { raw, keep, .. } => emit(sh, crate::drafts::unsealed(id, &raw.0, BROWSER_PGP, keep)),
         PgpWork::Import { .. } | PgpWork::Use { .. } | PgpWork::Forget { .. } => {
             emit(sh, Event::PgpKeys { account: id.to_string(), keys: Vec::new(), imported: None, error: Some(BROWSER_PGP.into()) })
+        }
+        // Someone's keys the user imported, every withdrawal checked: here, as the page has no
+        // other thread to do it on (the desktop app does it away from the window).
+        PgpWork::CheckKeys { keys, keys_for } => {
+            let keys = keys.iter().filter_map(|k| mailcraft_engine::pgp::own_only_in_full(k).ok()).collect();
+            emit(sh, Event::PgpChecked { account: id.to_string(), keys, keys_for, error: None })
         }
     }
 }

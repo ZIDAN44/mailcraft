@@ -262,7 +262,6 @@ fn every_command_allowed_but_some_still_ask() {
         ("message.showPictures", json!({"key": "sample:1:1:INBOX"})),
         ("view.autoPictures", json!({"on": true})),
         ("security.defaults", json!({"encrypt": false})),
-        ("pgp.importPublic", json!({"path": "C:/elsewhere/key.asc"})),
         ("attachment.save", json!({"index": 0, "path": "C:/Users/someone/Documents/report.docx", "key": "sample:1:1:INBOX"})),
         ("compose.attach", json!({"path": "C:/Users/someone/.ssh/id_ed25519"})),
         ("folder.empty", json!({"role": "trash"})),
@@ -301,13 +300,18 @@ fn every_command_allowed_but_some_still_ask() {
         ("autoArchive.set", json!({"path": "C:/elsewhere/archive.pst"})),
         ("autoArchive.folder", json!({"folder": "INBOX", "archive": "own", "delete": true})),
         ("autoArchive.run", json!({})),
-        ("pgp.importAttached", json!({"index": 0, "key": "sample:1:1:INBOX"})),
         ("security.useOlder", json!({"older": "AB:CD"})),
         ("account.importPst", json!({"path": "C:/elsewhere/old.pst"})),
         ("account.restartImport", json!({"path": "C:/elsewhere/old.pst"})),
         ("event.create", json!({"summary": "Review", "start": "2026-12-01T10:00", "attendees": "guest@example.org"})),
     ] {
         asked(&mut a, command, params);
+    }
+    // Keeping the key a message brings, or importing one from a file, theirs or the user's own
+    // secret key, is the user's own, as confirming one is: not even asked.
+    for command in ["pgp.importAttached", "pgp.importPublic", "pgp.confirmKnown", "pgp.import", "security.import", "security.useKey"] {
+        let answer = a.agent_request("engine.execute", &json!({"command": command, "params": {"index": 0}}));
+        assert!(matches!(&answer, AgentAnswer::Now(Err(e)) if e.contains("the user's own")), "{command}: {answer:?}");
     }
     // Set to delete already: its schedule or question changed is asked about, as is every folder
     // made to follow it, a folder never archived, and deleting turned off.

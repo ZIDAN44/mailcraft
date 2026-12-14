@@ -2880,3 +2880,11 @@ count	occurrences	kez
 	Not encrypted any more	Artık şifrelenmiyor
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Bir yapay zekâ aracısı şifreli bir ileti gördü, bu ileti ise şifreli değil
 	This message is about more than one meeting, so it can't be answered or change your calendar.	Bu ileti birden fazla toplantıyla ilgili, bu yüzden yanıtlanamaz ve takviminizi değiştiremez.
+	its key came with mail and isn't confirmed	anahtarı postayla geldi ve onaylanmadı
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	Anahtarının parmak izi {fingerprint}: sahibinin size verdiğiyle karşılaştırdıktan sonra onaylayın.
+	Confirm key	Anahtarı onayla
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	Postaları onayladığınızdan başka bir anahtar getirdi, {fingerprint}: yalnızca siz onayladıktan sonra kullanılır.
+	Confirm this as {address}'s key	{address} adresinin anahtarı olarak onayla
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Postaları içe aktardığınızdan başka bir anahtar getirdi, {fingerprint}: yalnızca siz onayladıktan sonra kullanılır.
+	Checking OpenPGP keys	OpenPGP anahtarları denetleniyor
+	Importing your OpenPGP key	OpenPGP anahtarınız içe aktarılıyor

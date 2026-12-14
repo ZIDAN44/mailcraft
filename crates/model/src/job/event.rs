@@ -472,6 +472,15 @@ pub enum Event {
         imported: Option<String>,
         error: Option<String>,
     },
+    /// The keys of [`PgpWork::CheckKeys`], each with only what its owner made, every withdrawal
+    /// checked (one that can't be read left out), and whose they are; or why they couldn't be
+    /// checked.
+    PgpChecked {
+        account: String,
+        keys: Vec<Vec<u8>>,
+        keys_for: KeysFor,
+        error: Option<String>,
+    },
     /// What [`PgpWork::Decrypt`] found inside (a MIME entity), and what a signature in it says.
     PgpDecrypted {
         key: MessageKey,

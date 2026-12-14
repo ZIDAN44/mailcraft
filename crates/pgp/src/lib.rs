@@ -31,7 +31,10 @@ mod rng;
 pub use armor::{Inline, inline};
 #[cfg(test)]
 use keys::same_key;
-pub use keys::{KeyInfo, Problem, Unlocked, info, minimal, public_keys, read_secret_key};
+pub use keys::{
+    Checks, KeyInfo, MESSAGE_CHECKS_MAX, Problem, Unlocked, fingerprint, fit, import_secret_key, info, info_within, merge, minimal, own_only,
+    own_only_in_full, own_only_within, public_keys, read_secret_key, signs_as,
+};
 pub use message::{Check, Decrypted, decrypt, encrypt, is_encrypted, open, recipients, sign, verify, verify_cleartext};
 
 /// Larger OpenPGP input than this isn't read, and nothing decrypts or decompresses to more.
@@ -75,5 +78,8 @@ pub(crate) fn stamp(t: i64) -> pgp::types::Timestamp {
     pgp::types::Timestamp::from_secs(u32::try_from(t.max(0)).unwrap_or(u32::MAX))
 }
 
+/// Keys made for tests, other crates' too (`test-support`).
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
 #[cfg(test)]
 mod tests;

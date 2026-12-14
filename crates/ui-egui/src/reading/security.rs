@@ -26,7 +26,10 @@ fn problem(s: &Session, p: &smime::Problem, pgp: bool) -> String {
                 return tf!("its key is for {addresses}, not for the sender", addresses = addresses);
             }
             smime::Problem::Revoked(at) => return tf!("its owner withdrew the key on {date}", date = when(s, *at)),
-            smime::Problem::UnknownIssuer | smime::Problem::NotForEmail => {}
+            // A key that came with mail (attached, or in an Autocrypt header), not confirmed by
+            // the user nor imported: anyone can make one for any address (GHSA-h8qq-2hj9-h9vg).
+            smime::Problem::UnknownIssuer => return tl!("its key came with mail and isn't confirmed").to_string(),
+            smime::Problem::NotForEmail => {}
         }
     }
     match p {
@@ -113,8 +116,25 @@ pub(super) fn scheme_menu(ui: &mut Ui, c: &mut mailcraft_engine::Compose) {
     crate::drop_down::keys(ui, &r, &mut c.scheme, &[None, Some(Scheme::Smime), Some(Scheme::Pgp)]);
 }
 
-/// The bars for an encrypted and/or signed message.
-pub(super) fn security_bar(s: &Session, t: &Tokens, ui: &mut Ui, sec: &Security) {
+/// Under an OpenPGP seal: `text`, and a button that confirms `fingerprint` as `email`'s key,
+/// saying so, once the user compared it with the one its owner gives them (GHSA-h8qq-2hj9-h9vg);
+/// while one confirmed is being checked, that it is.
+fn confirm_row(ui: &mut Ui, t: &Tokens, text: String, confirm: (&str, &str, &str), checking: bool, acts: &mut Vec<Action>) {
+    let (account, email, fingerprint) = confirm;
+    ui.add(egui::Label::new(RichText::new(text).color(t.dim).small()).wrap());
+    // Confirmed once every withdrawal is checked (found in the fifteenth review: at once, before).
+    if checking {
+        ui.add(egui::Label::new(RichText::new(tl!("Checking…")).color(t.dim).small()));
+    // Whose key it's confirmed as, said on the button (found in the fifth review: not said).
+    } else if ui.button(tf!("Confirm this as {address}'s key", address = email)).clicked() {
+        acts.push(Action::Run("pgp.confirmKnown", serde_json::json!({"account": account, "email": email, "fingerprint": fingerprint})));
+    }
+    ui.add_space(6.0);
+}
+
+/// The bars for an encrypted and/or signed message (of `account`, from `sender` as the reading
+/// pane shows it).
+pub(super) fn security_bar(s: &Session, t: &Tokens, ui: &mut Ui, sec: &Security, (account, sender): (&str, &str), acts: &mut Vec<Action>) {
     match &sec.lock {
         Some(Lock::Opening) => line(ui, t, Icon::Lock, t.dim, tl!("Encrypted. Decrypting it…").to_string(), None, None),
         Some(Lock::Failed(why)) => {
@@ -160,7 +180,21 @@ pub(super) fn security_bar(s: &Session, t: &Tokens, ui: &mut Ui, sec: &Security)
         None => name.to_string(),
     };
     let signed_at = signed.at.map(|at| format!("\n{}", tf!("Signed {date}", date = crate::i18n::date(&dates::full_time(at, &s.clock)))));
-    let who = signed.cert.as_ref().map(|c| named(&c.name, &c.emails)).or_else(|| signed.key.as_ref().map(|k| named(&k.name, &k.emails)));
+    // An OpenPGP key's user ID for the address it was checked for, where it has one (found in
+    // the fifth review: its first was shown, which may name someone else).
+    let checked = sec.checked_for.as_ref().map(|(e, _)| e.trim().to_lowercase()).unwrap_or_default();
+    // A key is offered to confirm only as the key of the sender shown, checked for them, and
+    // made out to their address (found in the sixth review: one for another address, or checked
+    // for another sender than the one shown, was offered as theirs).
+    let for_sender = |k: &mailcraft_engine::pgp::KeyInfo| !checked.is_empty() && checked.eq_ignore_ascii_case(sender.trim()) && k.is_for(&checked);
+    let key_who = |k: &mailcraft_engine::pgp::KeyInfo| {
+        k.user_ids.iter().find(|u| u.to_lowercase().contains(&format!("<{checked}>")) || u.trim().eq_ignore_ascii_case(&checked)).cloned()
+    };
+    let who = signed
+        .cert
+        .as_ref()
+        .map(|c| named(&c.name, &c.emails))
+        .or_else(|| signed.key.as_ref().map(|k| key_who(k).unwrap_or_else(|| named(&k.name, &k.emails))));
     let hover = signed
         .cert
         .as_ref()
@@ -193,15 +227,37 @@ pub(super) fn security_bar(s: &Session, t: &Tokens, ui: &mut Ui, sec: &Security)
             };
             line(ui, t, Icon::Seal, t.ok, text, weak, hover);
         }
-        Seal::UnknownKey(key) => line(
-            ui,
-            t,
-            Icon::Seal,
-            t.warn,
-            tf!("Signed with the OpenPGP key {key}, which MailCraft doesn't have, so the signature can't be checked.", key = key),
-            Some(tl!("Their key comes with their mail (Autocrypt), or can be imported in File › Info › Security.").to_string()),
-            None,
-        ),
+        Seal::UnknownKey(key) => {
+            line(
+                ui,
+                t,
+                Icon::Seal,
+                t.warn,
+                tf!("Signed with the OpenPGP key {key}, which MailCraft doesn't have, so the signature can't be checked.", key = key),
+                Some(tl!("Their key comes with their mail (Autocrypt), or can be imported in File › Info › Security.").to_string()),
+                None,
+            );
+            // Another key than the one the user confirmed, or imported, came with their mail:
+            // said, never used until it's confirmed in its turn.
+            let email = sec.checked_for.as_ref().map(|(e, _)| e.trim().to_lowercase()).unwrap_or_default();
+            let known = s.pgp_settings(account).known.get(&email).filter(|k| k.trusted());
+            if let Some((k, o)) = known.and_then(|k| k.offered.as_ref().map(|o| (k, o))).filter(|(_, o)| for_sender(&o.info)) {
+                let fingerprint = o.info.spaced();
+                let text = if k.confirmed {
+                    tf!(
+                        "Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.",
+                        fingerprint = fingerprint
+                    )
+                } else {
+                    tf!(
+                        "Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.",
+                        fingerprint = fingerprint
+                    )
+                };
+                let checking = s.pgp_confirming(account, &email);
+                confirm_row(ui, t, text, (account, &email, &o.info.fingerprint), checking, acts);
+            }
+        }
         Seal::Untrusted(problems) => {
             let why: Vec<String> = problems.iter().map(|p| problem(s, p, signed.key.is_some())).collect();
             let revoked = problems.iter().any(|p| matches!(p, smime::Problem::Revoked(_)));
@@ -214,6 +270,22 @@ pub(super) fn security_bar(s: &Session, t: &Tokens, ui: &mut Ui, sec: &Security)
                 weak,
                 hover,
             );
+            // Its key came with mail: its fingerprint, to compare with its owner's, and confirm.
+            // Not for a key for other addresses than the one it was checked for (found in the
+            // fifth review: confirmed as theirs, it would be trusted for them).
+            let other = problems.iter().any(|p| matches!(p, smime::Problem::OtherAddress(_)));
+            if let (Some(k), Some((email, _))) = (&signed.key, &sec.checked_for)
+                && problems.contains(&smime::Problem::UnknownIssuer)
+                && !other
+                && for_sender(k)
+            {
+                let text = tf!(
+                    "Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.",
+                    fingerprint = k.spaced()
+                );
+                let checking = s.pgp_confirming(account, email);
+                confirm_row(ui, t, text, (account, email.trim(), &k.fingerprint), checking, acts);
+            }
         }
         Seal::Broken(why) => line(ui, t, Icon::Seal, t.danger, tf!("The signature doesn't hold: {why}.", why = tl!(why)), None, hover),
     }

@@ -49,6 +49,8 @@ web-time = "1.1"
 [dev-dependencies]
 # The search tests' big made-up mailbox (`sample::big`).
 mailcraft-engine = { workspace = true, features = ["test-fixtures"] }
+# A key whose owner's withdrawal comes after false ones, its check said in the Activity panel.
+mailcraft-pgp = { workspace = true, features = ["test-support"] }
 # Synthetic HEIF photos, for the tests of their decoding.
 craft-heif = { workspace = true, features = ["test-support"] }
 # The a11y guard's test: the consumer the system adapters run, fed with our updates. The version

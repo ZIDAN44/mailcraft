@@ -192,7 +192,11 @@ The junk lists, which act on every account's mail, aren't
 changed by agents while an account is kept from them.
 **File › Options › AI agents** lists the commands you always allow,
 each with **Forget**; agents can't change these settings themselves, nor have MailCraft load a program
-(a smart card's module, `security.findKeys`).
+(a smart card's module, `security.findKeys`), nor confirm
+someone's OpenPGP key (`pgp.confirmKnown`: your own comparison of its fingerprint with its owner's)
+or import one, from a file or a message (`pgp.importPublic`, `pgp.importAttached`), or your own
+(`pgp.import`), nor import or choose your S/MIME certificate (`security.import`,
+`security.useKey`). Nor can a keyboard shortcut in `keymap.json` run one of these.
 **File › Info › What AI agents did** lists what they read and ran lately (pictures of the window
 and `inspect` too) and what came of it.
 

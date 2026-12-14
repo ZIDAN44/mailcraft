@@ -41,6 +41,17 @@ pub const PATH_PARAMS: [&str; 5] = ["path", "dir", "paths", "pst", "photo"];
 /// `module` is a part of the window).
 pub const PATH_PARAMS_OF: [(&str, &str); 1] = [("security.findKeys", "module")];
 
+/// Commands agents can't run at all, not even asking: what the user vouches for by their own
+/// look (a key's fingerprint compared with its owner's, GHSA-h8qq-2hj9-h9vg), keeping the key a
+/// message brings for its sender (found in review: one Allow away), and importing someone's key
+/// from a file, kept as the user's own choice, trusted (found in the sixth review: an agent
+/// saved a key from mail to a file, then imported it), or their own secret key, whose
+/// signatures are trusted as theirs (found in the seventh: one mailed to them, made out to
+/// them), or importing an S/MIME certificate of their own or choosing one found (found in the
+/// eighth review: a .p12 whose chain ends in an authority of its own made that authority
+/// trusted for every sender's seal). Nor does a keyboard shortcut run one (`keymap.json`).
+pub const USERS_ONLY: [&str; 6] = ["pgp.confirmKnown", "pgp.import", "pgp.importAttached", "pgp.importPublic", "security.import", "security.useKey"];
+
 /// A tool: its name, title, what it does, and its arguments (a JSON schema).
 pub struct AgentTool {
     pub name: &'static str,
@@ -202,6 +213,12 @@ impl Session {
         let spec = registry.get(id).ok_or_else(|| format!("no command `{id}` (list_commands has them)"))?;
         if let AgentRule::Never(why) = spec.agents {
             return Err(why.into());
+        }
+        if USERS_ONLY.contains(&id) {
+            return Err(
+                "which keys and certificates are trusted is the user's own: they compare a key's fingerprint with its owner's, and import their own"
+                    .into(),
+            );
         }
         Ok(spec.label)
     }

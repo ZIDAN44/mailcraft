@@ -6,6 +6,7 @@ mod archiving;
 mod auto_archive;
 mod checking;
 mod importing;
+mod leaving;
 mod mailbox_settings;
 mod trusting;
 pub(in crate::session) use archiving::ArchiveReport;
@@ -220,8 +221,10 @@ impl Session {
 
     pub(super) fn new_account_id(&self) -> String {
         let mut n = self.accounts.len() + 1;
-        // Nor one a data file's record still names (an account whose removal didn't finish).
-        while self.accounts.iter().any(|a| a.config.id == format!("a{n}")) || self.importing.sources.contains_key(&format!("a{n}")) {
+        // Nor one a data file's record still names (an account whose removal didn't finish), nor
+        // one removed while MailCraft runs (`gone_ids`).
+        let taken = |id: &str| self.account(id).is_some() || self.importing.sources.contains_key(id) || self.gone_ids.contains(id);
+        while taken(&format!("a{n}")) {
             n += 1;
         }
         format!("a{n}")
@@ -390,6 +393,7 @@ impl Session {
             return Err(CmdError::Params(format!("no account `{id}`")));
         };
         self.accounts.retain(|a| a.config.id != id);
+        self.gone_ids.insert(id.to_string());
         self.refresh_organisation();
         self.forget_transfers(id);
         self.forget_archiving(id);
@@ -450,8 +454,9 @@ impl Session {
             (c.saved_at, c.autosave, c.unlisted) = (None, AutoSave::default(), false);
             c.draft_id.clear();
         }
-        // Nor is one of its messages still being signed sent on from another account.
-        self.forget_protecting(id);
+        // Nor is one of its messages still being signed sent on from another account, nor
+        // anything else kept for it left to one added later under the same id.
+        self.forget_kept_of(id);
         self.move_to_sending_account();
         let view = self.default_view();
         self.open_view(view);
@@ -519,6 +524,8 @@ impl Session {
         // And the messages kept as they are, their encrypted drafts refused.
         let kept = self.unsent_of(id);
         let handed = self.sealing_along(id);
+        // Its certificates and keys, and those of the people it knows, go with it too.
+        let seals = self.take_seals(id);
         // Starting again from the server: its old file isn't kept beside the new one.
         self.drop_account(id, Leaves::Nothing)?;
         let config = AccountConfig {
@@ -539,6 +546,7 @@ impl Session {
         let new = self.add_account(config, None)?;
         *self.pim_mut(&new) = here;
         self.after_pim_change(&new, false);
+        self.put_seals(&new, seals);
         self.outbox_into(&new, waiting);
         for w in self.compose.iter_mut().chain(self.composes.iter_mut()) {
             if let Some((_, from)) = written.iter().find(|(wid, _)| *wid == w.id) {

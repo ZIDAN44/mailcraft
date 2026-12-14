@@ -2894,3 +2894,11 @@ count	occurrences	opakovaní
 	Not encrypted any more	Už nebude šifrovaná
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Agent AI videl šifrovanú správu a táto nie je šifrovaná
 	This message is about more than one meeting, so it can't be answered or change your calendar.	Táto správa sa týka viac ako jednej schôdze, preto sa na ňu nedá odpovedať ani nemôže zmeniť váš kalendár.
+	its key came with mail and isn't confirmed	jeho kľúč prišiel s poštou a nie je potvrdený
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	Odtlačok kľúča je {fingerprint}: potvrďte ho, keď ho porovnáte s tým, ktorý vám dá jeho vlastník.
+	Confirm key	Potvrdiť kľúč
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	Ich pošta priniesla iný kľúč než ten, ktorý ste potvrdili, {fingerprint}: použije sa, až keď ho potvrdíte.
+	Confirm this as {address}'s key	Potvrdiť ako kľúč {address}
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Ich pošta priniesla iný kľúč než ten, ktorý ste importovali, {fingerprint}: použije sa, až keď ho potvrdíte.
+	Checking OpenPGP keys	Kontrolujú sa kľúče OpenPGP
+	Importing your OpenPGP key	Importuje sa váš kľúč OpenPGP

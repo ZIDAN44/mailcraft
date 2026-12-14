@@ -2875,3 +2875,11 @@ count	occurrences	keer
 	Not encrypted any more	Niet meer versleuteld
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Een AI-agent heeft een versleuteld bericht gezien en dit bericht is niet versleuteld
 	This message is about more than one meeting, so it can't be answered or change your calendar.	Dit bericht gaat over meer dan één vergadering, dus het kan niet worden beantwoord en je agenda niet wijzigen.
+	its key came with mail and isn't confirmed	de sleutel kwam met mail mee en is niet bevestigd
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	De vingerafdruk van de sleutel is {fingerprint}: bevestig hem als je hem hebt vergeleken met die van de eigenaar.
+	Confirm key	Sleutel bevestigen
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	Hun mail bracht een andere sleutel dan die je hebt bevestigd, {fingerprint}: die wordt pas gebruikt als je hem bevestigt.
+	Confirm this as {address}'s key	Bevestigen als sleutel van {address}
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Hun mail bracht een andere sleutel dan die je hebt geïmporteerd, {fingerprint}: die wordt pas gebruikt als je hem bevestigt.
+	Checking OpenPGP keys	OpenPGP-sleutels controleren
+	Importing your OpenPGP key	Je OpenPGP-sleutel importeren

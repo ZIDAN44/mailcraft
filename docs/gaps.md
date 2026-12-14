@@ -51,10 +51,12 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   in a base64 text, or beside attachments isn't. MailCraft encrypts with version 4 keys
   (SEIPDv1), so a correspondent with only a version 6 key can't be encrypted to. A key's
   trust comes from where it came from (their own mail, or a file you imported): there's no web of
-  trust and no key servers.
+  trust and no key servers. In the browser, someone's key you import that carries more
+  withdrawals than a read checks holds the page up while every one is checked.
 - **Workaround:** Read OpenPGP mail in the desktop app; ask for version 4 keys.
 - **Cause:** The browser keeps no secret keys yet (its S/MIME certificates' way, a file locked
-  with its password, would need an unlock dialog of its own). The rest is left for later.
+  with its password, would need an unlock dialog of its own), and a page has no other thread to
+  check a key on away from the window. The rest is left for later.
 
 ### 4. Newsletters nested past what's read
 
