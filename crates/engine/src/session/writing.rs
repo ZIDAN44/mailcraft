@@ -24,6 +24,9 @@ pub use autosave::{AutoSave, SAVE_DRAFTS_MAX};
 pub use drafts::Drafted;
 pub(crate) use drafts::DraftedMemo;
 pub use groups::RecipientGroups;
+pub use outbox::OutboxGoing;
+#[cfg(test)]
+pub(crate) use outbox::ROWS_READ;
 pub use quote::Quote;
 pub use reactions::Reactions;
 pub(crate) use replies::ReplyHead;
@@ -175,6 +178,10 @@ pub struct Compose {
     /// once the server has it ([`Session::draft_saved`]).
     #[serde(skip)]
     pub saved_as: Option<(u64, Option<Arc<Quote>>)>,
+    /// Opened from a message kept before (a draft, one waiting in the Outbox), not begun here:
+    /// what's in it may be the user's, never an AI agent's alone ([`Session::agents_own`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reopened: bool,
     /// Saved to a server, and Drafts not listed since: the copy the list shows may be one its
     /// save replaced, so the copy it has is found by its Message-ID instead (#327: saved again
     /// at once, the copy the list still showed was replaced, and the newer one stayed too).
@@ -206,23 +213,33 @@ impl Compose {
     /// shown and where it's written aren't the message. Encryption that follows the recipients
     /// on its own counts only once chosen.
     fn fingerprint(&self) -> u64 {
-        use std::hash::{Hash, Hasher};
+        use std::hash::Hasher;
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (&self.account, &self.from, &self.to, &self.cc, &self.bcc, &self.reply_to, &self.subject, &self.body).hash(&mut h);
-        (&self.signature, &self.signature_name, &self.signature_code, &self.tables).hash(&mut h);
-        (self.importance, self.read_receipt, self.plain, self.send_after, self.sign, self.follow_up).hash(&mut h);
-        (!self.encrypt_auto).then_some(self.encrypt).hash(&mut h);
+        self.hash_written(&mut h, true);
+        h.finish()
+    }
+
+    /// What [`Compose::fingerprint`] is of, into `h`: the files' and pictures' bytes, or (not
+    /// `whole`) where they are and how many, which costs nothing each frame.
+    fn hash_written(&self, h: &mut impl std::hash::Hasher, whole: bool) {
+        use std::hash::Hash;
+        let bytes = |data: &Vec<u8>, h: &mut _| if whole { data.hash(h) } else { (data.as_ptr() as usize, data.len()).hash(h) };
+        (&self.account, &self.from, &self.to, &self.cc, &self.bcc, &self.reply_to, &self.subject, &self.body).hash(h);
+        (&self.signature, &self.signature_name, &self.signature_code, &self.tables).hash(h);
+        (self.importance, self.read_receipt, self.plain, self.send_after, self.sign, self.follow_up).hash(h);
+        (!self.encrypt_auto).then_some(self.encrypt).hash(h);
         // As the editor keeps them each frame (fitted to the text), and the scheme, by their form.
         let mut styles = self.styles.clone();
         styles.fit(&self.body);
-        serde_json::to_vec(&(&styles, &self.scheme)).unwrap_or_default().hash(&mut h);
+        serde_json::to_vec(&(&styles, &self.scheme)).unwrap_or_default().hash(h);
         for p in &self.inline {
-            (&p.cid, &p.name, &p.mime, &p.data).hash(&mut h);
+            (&p.cid, &p.name, &p.mime).hash(h);
+            bytes(&p.data, h);
         }
         for a in &self.attachments {
-            (&a.name, &a.mime, &a.data, &a.content_id).hash(&mut h);
+            (&a.name, &a.mime, &a.content_id).hash(h);
+            bytes(&a.data, h);
         }
-        h.finish()
     }
 
     /// Note the message as it was made: a reply or forward as MailCraft wrote it, a draft as it
@@ -231,14 +248,24 @@ impl Compose {
         self.made = Some(self.as_now());
     }
 
+    /// No copy of it is kept anywhere: what it was made or saved as is no longer something to
+    /// go back to, so all of it counts as written ([`Session::written`]).
+    pub(crate) fn kept_nowhere(&mut self) {
+        (self.made, self.saved_as, self.saved_at) = (None, None, None);
+    }
+
     /// What [`Compose::made`] notes of it.
-    fn as_now(&self) -> (u64, Option<Arc<Quote>>) {
+    pub(crate) fn as_now(&self) -> AsMade {
         (self.fingerprint(), self.quote.clone())
     }
 
     /// Whether nothing was changed since [`Compose::mark_made`].
     pub(crate) fn unchanged(&self) -> bool {
-        let Some((at, quote)) = &self.made else { return false };
+        self.made.as_ref().is_some_and(|was| self.same_as(was))
+    }
+
+    /// Whether it's as `was` notes it ([`Compose::as_now`]).
+    pub(crate) fn same_as(&self, (at, quote): &AsMade) -> bool {
         let same_quote = match (quote, &self.quote) {
             (Some(was), Some(now)) => Arc::ptr_eq(was, now),
             (was, now) => was.is_none() && now.is_none(),
@@ -247,7 +274,123 @@ impl Compose {
     }
 }
 
+/// A message being written as it stood: its fingerprint and the original under it
+/// ([`Compose::as_now`]).
+pub(crate) type AsMade = (u64, Option<Arc<Quote>>);
+
+/// SHA-256 of what's hashed into it, where a 64-bit hash with a fixed key could be matched on
+/// purpose.
+#[derive(Default)]
+struct Digesting(sha2::Sha256);
+
+impl std::hash::Hasher for Digesting {
+    fn write(&mut self, bytes: &[u8]) {
+        use sha2::Digest as _;
+        self.0.update(bytes);
+    }
+    fn finish(&self) -> u64 {
+        0
+    }
+}
+
+impl Digesting {
+    fn hex(self) -> String {
+        use sha2::Digest as _;
+        self.0.finalize().iter().map(|b| format!("{b:02x}")).collect()
+    }
+}
+
+/// A message being written as it stood when the user was asked about it: a dialog over it is
+/// about that message as it was, and no other ([`Session::written_as`]).
+#[derive(Clone, Debug)]
+pub struct WrittenAs {
+    pub id: u64,
+    as_was: String,
+    /// Held, so that a change to it makes another.
+    quote: Option<Arc<Quote>>,
+    /// All of it, its files read through ([`Session::writing_digest`]), for a question about it
+    /// to be answered for nothing else ([`Session::still_wholly`]).
+    whole: Option<String>,
+}
+
 impl Session {
+    /// Whether message `c` is an AI agent's alone: begun by one, and unchanged since one last
+    /// changed it. Any other may hold what the user wrote, which an agent replaces or throws
+    /// away only when asked (found in review, GHSA-j6hp-9m89-5m2c: discarded, or emptied and
+    /// saved over its draft, with nothing to undo). One brought back is the user's: they sent
+    /// it or closed it, and may keep no other copy (found in the twenty-eighth review).
+    pub fn agents_own(&self, c: &Compose) -> bool {
+        !c.reopened && self.agents_wrote.iter().any(|(id, was)| *id == c.id && c.same_as(was))
+    }
+
+    /// As an AI agent's command begins: which messages being written are its own, and the
+    /// last id given before it ran ([`Session::note_agents_writing`]).
+    pub(crate) fn agents_writing_before(&self) -> (Vec<u64>, u64) {
+        (self.all_composes().filter(|c| self.agents_own(c)).map(|c| c.id).collect(), self.next_id)
+    }
+
+    /// What an AI agent's command leaves: the messages it began and those of its own it
+    /// changed, noted as they are now ([`Session::agents_own`]). Begun means made new while it
+    /// ran (an id given since `given`), never brought back: a message back from the Outbox or
+    /// a save that failed, and one opened from where it was kept, is `reopened`, whatever its id
+    /// (found in the twenty-first review: one taken back out of the Outbox counted
+    /// as the agent's, and was thrown away unasked).
+    pub(crate) fn note_agents_writing(&mut self, (own, given): (Vec<u64>, u64)) {
+        let begun = |c: &Compose| c.id > given && !c.reopened;
+        let wrote = self.all_composes().filter(|c| own.contains(&c.id) || begun(c)).map(|c| (c.id, c.as_now()));
+        self.agents_wrote = wrote.collect();
+    }
+
+    /// Whether an AI agent began message `id`, changed by the user since or not.
+    pub fn agents_began(&self, id: u64) -> bool {
+        self.agents_wrote.iter().any(|(began, _)| *began == id)
+    }
+
+    /// Message `id` as it's being written, by what it is: which it is, all that's written in it,
+    /// the original under it and whether it's being sent. `None` when it isn't being written.
+    pub fn writing_digest(&self, id: u64) -> Option<String> {
+        use std::hash::Hash;
+        let c = self.all_composes().find(|c| c.id == id)?;
+        let mut h = Digesting::default();
+        (c.id, c.sending).hash(&mut h);
+        c.hash_written(&mut h, true);
+        serde_json::to_vec(&c.quote).unwrap_or_default().hash(&mut h);
+        Some(h.hex())
+    }
+
+    /// Message `id` as it is now, for a dialog about it to close once it isn't
+    /// ([`Session::still_as`]). Looked at each frame: its files are told by where they are, not
+    /// read through.
+    pub fn written_as(&self, id: u64) -> Option<WrittenAs> {
+        use std::hash::Hash;
+        let c = self.all_composes().find(|c| c.id == id)?;
+        let mut h = Digesting::default();
+        c.sending.hash(&mut h);
+        c.hash_written(&mut h, false);
+        Some(WrittenAs { id, as_was: h.hex(), quote: c.quote.clone(), whole: None })
+    }
+
+    /// [`Session::written_as`], its files read through too: once, as a question about it opens.
+    pub fn written_wholly_as(&self, id: u64) -> Option<WrittenAs> {
+        self.written_as(id).map(|was| WrittenAs { whole: self.writing_digest(id), ..was })
+    }
+
+    /// Whether the message is as it was to its last byte, looked at once, as the question is
+    /// answered: each frame tells a file by where it is ([`Session::still_as`]), and another of
+    /// the same size may have been put there since (found in the twenty-eighth review).
+    pub fn still_wholly(&self, was: &WrittenAs) -> bool {
+        self.still_as(was) && was.whole.as_ref().is_none_or(|w| self.writing_digest(was.id).as_ref() == Some(w))
+    }
+
+    /// Whether the message is still being written, as it was.
+    pub fn still_as(&self, was: &WrittenAs) -> bool {
+        let same = |a: &Option<Arc<Quote>>, b: &Option<Arc<Quote>>| match (a, b) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        self.written_as(was.id).is_some_and(|now| now.as_was == was.as_was && same(&now.quote, &was.quote))
+    }
+
     pub(super) fn me(&self, account: &str) -> Vec<String> {
         let mut v: Vec<String> = self.accounts.iter().flat_map(|a| a.config.addresses()).map(str::to_string).collect();
         if let Some(a) = self.account(account) {
@@ -292,14 +435,23 @@ impl Session {
     }
 
     /// Start writing `c`: the message being written, if any, is set aside in a window of its
-    /// own ([`Session::composes`]), never lost; one that's empty (nothing typed) goes.
+    /// own ([`Session::composes`]), never lost; one that's empty (nothing typed) goes. An AI
+    /// agent's never takes the user's place: theirs stays where it's written, empty or not, and
+    /// the agent's opens in a window of its own (found in the twenty-seventh review: the Send the
+    /// user pressed, or a dialog of theirs left open, sent the agent's).
     pub fn open_compose(&mut self, mut c: Compose) {
         self.smime_defaults(&mut c);
-        if let Some(mut old) = self.compose.take()
-            && (self.written(&old) || old.sending)
-        {
-            old.window = true;
-            self.composes.push(old);
+        let agents = self.for_agent.get();
+        if agents && self.main_window_taken(c.id) {
+            c.window = true;
+        }
+        if let Some(mut old) = self.compose.take() {
+            if agents && !self.agents_own(&old) {
+                self.composes.push(old);
+            } else if self.written(&old) || old.sending {
+                old.window = true;
+                self.composes.push(old);
+            }
         }
         self.compose = Some(c);
     }
@@ -509,21 +661,24 @@ impl Session {
     /// Everyone in To and Cc moved to Bcc, with the sender in To: each gets the message without
     /// seeing who else did.
     pub fn hide_recipients(&mut self) -> CmdResult {
+        let [to, cc, bcc] = self.recipients_hidden()?;
+        let c = self.composing_mut()?;
+        (c.to, c.cc, c.bcc, c.show_bcc) = (to, cc, bcc, true);
+        Ok(serde_json::json!({ "bcc": c.bcc }))
+    }
+
+    /// To, Cc and Bcc as [`Session::hide_recipients`] makes them.
+    fn recipients_hidden(&self) -> Result<[String; 3], CmdError> {
         let c = self.composing()?;
         // The address it's written from: the account's main one, put there for one of its
         // others, showed everyone the address the message wasn't to come from.
         let me = self.account(&c.account).map(|a| a.config.sender(&c.from).to_string()).unwrap_or_default();
-        let c = self.composing_mut()?;
         let moved: Vec<&str> = [c.to.as_str(), c.cc.as_str(), c.bcc.as_str()]
             .into_iter()
             .map(|f| f.trim().trim_end_matches(';').trim())
             .filter(|f| !f.is_empty())
             .collect();
-        c.bcc = moved.join("; ");
-        c.to = if me.is_empty() { String::new() } else { format!("{me}; ") };
-        c.cc.clear();
-        c.show_bcc = true;
-        Ok(serde_json::json!({ "bcc": c.bcc }))
+        Ok([if me.is_empty() { String::new() } else { format!("{me}; ") }, String::new(), moved.join("; ")])
     }
 
     /// Send the message being written. Unless `checked`, it's held when [`Session::send_checks`]
@@ -546,6 +701,43 @@ impl Session {
             return Err(CmdError::Params("the subject is empty (send with {\"allowEmptySubject\": true} to send anyway)".into()));
         }
         self.send_written(&c, d, checked)
+    }
+
+    /// The message being written as Send would send it, by what it is: the message
+    /// [`Session::send_compose`] builds (its disclaimer added), with who it goes from, when, and
+    /// how it's signed and encrypted; `None` with none being written. An agent's Send is allowed
+    /// for what it was when the user was asked (GHSA-j6hp-9m89-5m2c): built here, nothing of it
+    /// can be left out.
+    pub fn send_digest(&self) -> Option<String> {
+        use sha2::Digest as _;
+        let c = self.compose.as_ref()?;
+        // SHA-256 (found in review: a 64-bit hash with a fixed key), each part after its length.
+        let mut h = sha2::Sha256::new();
+        let mut part = |bytes: &[u8]| {
+            h.update((bytes.len() as u64).to_le_bytes());
+            h.update(bytes);
+        };
+        match self.draft_of(c, false) {
+            Ok(mut d) => {
+                if let Some(email) = self.account(&c.account).map(|a| a.config.email.clone()) {
+                    self.add_disclaimer(&email, &mut d);
+                }
+                // The files' and pictures' bytes as they are, the rest as JSON without them: as
+                // JSON, each byte is a number of up to four characters, a 25 MB file 100 MB
+                // written out on the window's thread, twice (found in review).
+                for a in &mut d.attachments {
+                    part(&std::mem::take(&mut a.data));
+                }
+                for p in &mut d.inline {
+                    part(&std::mem::take(&mut p.data));
+                }
+                part(&serde_json::to_vec(&d).unwrap_or_default());
+            }
+            Err(e) => part(e.to_string().as_bytes()),
+        }
+        let how = (c.id, &c.account, &c.from, c.send_after, c.sign, c.encrypt, c.encrypt_auto, format!("{:?}", c.scheme));
+        part(&serde_json::to_vec(&how).unwrap_or_default());
+        Some(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
     }
 
     /// `c`, written out as `d` (its disclaimer added), sent: held, unless `checked`, when

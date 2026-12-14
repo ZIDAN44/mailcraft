@@ -80,16 +80,23 @@ impl MailApp {
     /// The window of message `mine`, opening `n` steps down and right of the last place (as many
     /// as are open already).
     pub(crate) fn compose_window(&mut self, ctx: &egui::Context, mine: u64, n: usize, acts: &mut Vec<Action>) {
-        let Some(c) = self.session.all_composes().find(|c| c.id == mine) else { return };
+        let Some(builder) = self.compose_builder(ctx, mine, n) else { return };
+        let draw: Draw = std::sync::Arc::new(move |app: &mut MailApp, ui: &mut Ui, acts: &mut Vec<Action>| app.compose_pass(ui, mine, acts));
+        self.own_window(ctx, compose_viewport(mine), builder, draw, acts);
+    }
+
+    /// How the window of message `mine` opens.
+    pub(crate) fn compose_builder(&self, ctx: &egui::Context, mine: u64, n: usize) -> Option<egui::ViewportBuilder> {
+        let c = self.session.all_composes().find(|c| c.id == mine)?;
         let id = compose_viewport(mine);
         let zoom = ctx.zoom_factor();
         let builder = crate::os_window().with_title(compose_title(c)).with_min_inner_size(at_zoom([520.0, 420.0], zoom));
         // Where the last one was, and its size; each further one a step down and right.
         let step = 28.0 * (n % 8) as f32;
         let place = self.ui.places.get("compose").map(|p| WindowPlace { x: p.x + step, y: p.y + step, ..*p });
-        let builder = placed(ctx, id, builder, [900.0, 720.0], place);
-        let draw: Draw = std::sync::Arc::new(move |app: &mut MailApp, ui: &mut Ui, acts: &mut Vec<Action>| app.compose_pass(ui, mine, acts));
-        self.own_window(ctx, id, builder, draw, acts);
+        // An AI agent's opens without taking the keyboard from what the user is typing in.
+        let builder = if opening(ctx, id) && self.session.agents_began(mine) { builder.with_active(false) } else { builder };
+        Some(placed(ctx, id, builder, [900.0, 720.0], place))
     }
 
     /// The window of message `mine`: drawn with it made the one acted on, its actions done to it.
@@ -132,27 +139,18 @@ impl MailApp {
             .inner;
         reading::dragged::label_in_window(ui.ctx());
         let mut closing = requested || escaped;
+        let mut ask_to_save = false;
         // Something written: ask first, as Outlook does.
         if closing && session.compose_written() {
             if requested {
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
             }
-            st.dialog = Some(Dialog::SaveChanges);
-            st.dialog_for = Some(mine);
-            closing = false;
+            (closing, ask_to_save) = (false, true);
         }
-        // A dialog for a message shows in that message's window only.
-        let here = st.dialog_for.is_none_or(|f| f == mine);
-        if let Some(mut d) = st.dialog.take() {
-            if d.for_compose() && here {
-                let keep = dialogs::show(ui.ctx(), &mut d, session, &mut st.pictures, &t, &mut mine_acts);
-                if keep && st.dialog.is_none() {
-                    st.dialog = Some(d);
-                }
-            } else {
-                st.dialog = Some(d);
-            }
+        if ask_to_save {
+            self.open_over(Dialog::SaveChanges, mine);
         }
+        self.dialog_in_window_of(ui.ctx(), mine, &mut mine_acts);
         if closing {
             forget_open(ui.ctx(), id);
             mine_acts.push(Action::Run("compose.close", json!({"save": false})));
@@ -213,16 +211,7 @@ impl MailApp {
                 }
             }
         }
-        // A message the server replaced by a copy (its subject changed, issue #392): its window
-        // stays the same window, as a window gone on to another message does.
-        for (from, to) in self.session.take_replaced() {
-            if let Some(id) = self.ui.window_of.remove(&from.to_id()).or_else(|| {
-                let own = egui::ViewportId::from_hash_of(("message-window", from.to_id()));
-                self.ui.message_windows_shown.contains(&own).then_some(own)
-            }) {
-                self.ui.window_of.insert(to.to_id(), id);
-            }
-        }
+        self.follow_rekeyed();
         let shown: Vec<(MessageKey, String)> = self.session.windows.iter().map(|w| (w.key.clone(), message_title(w))).collect();
         // Windows gone on to another message ([`MailApp::step_window`]) and closed since.
         self.ui.window_of.retain(|k, _| shown.iter().any(|(s, _)| s.to_id() == *k));
@@ -322,6 +311,33 @@ pub(crate) fn message_viewport(window_of: &HashMap<String, egui::ViewportId>, ke
 }
 
 impl MailApp {
+    /// What's kept by message, where a message's key changed (the server replaced it by a copy,
+    /// as its subject changed, issue #392; a row of the Outbox went): its window stays the same
+    /// window, as a window gone on to another message does, and the dialog open on it stays on
+    /// it. Before either is drawn, whichever is first.
+    pub(crate) fn follow_rekeyed(&mut self) {
+        for moved in self.session.take_replaced() {
+            let windows: Vec<(String, egui::ViewportId)> = moved
+                .iter()
+                .filter_map(|(from, to)| {
+                    let id = self.ui.window_of.remove(&from.to_id()).or_else(|| {
+                        let own = egui::ViewportId::from_hash_of(("message-window", from.to_id()));
+                        self.ui.message_windows_shown.contains(&own).then_some(own)
+                    })?;
+                    Some((to.as_ref()?.to_id(), id))
+                })
+                .collect();
+            self.ui.window_of.extend(windows);
+            let moved: HashMap<MessageKey, Option<MessageKey>> = moved.into_iter().collect();
+            if let Some(d) = self.ui.dialog.as_mut()
+                && !d.follows(&moved)
+            {
+                self.ui.dialog = None;
+                self.session.notice(tl!("The messages you chose aren't in the list any more."), true);
+            }
+        }
+    }
+
     /// The window of message `key` goes on `by` messages in the list (issue #391), staying the
     /// same window: where it is, as big, its title the new message's.
     pub(crate) fn step_window(&mut self, key: &MessageKey, by: i64) {

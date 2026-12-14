@@ -187,7 +187,7 @@ impl MailApp {
         // window's; Ctrl+Shift+B opens the address book from any of its boxes.
         if typing && let Some(c) = self.session.compose.as_ref().filter(|c| compose_inline(c, ctx)) {
             if combo == "Mod+Shift+B" {
-                self.ui.dialog = Some(Dialog::select_names(c, crate::dialogs::Recipients::To));
+                self.open_over_this(Dialog::select_names(c, crate::dialogs::Recipients::To));
             }
             if !matches!(combo, "Mod+S" | "Mod+Enter") {
                 return true;
@@ -256,15 +256,20 @@ impl MailApp {
             });
             let here = self.session.module == Module::Mail && !self.ui.search_focused && self.ui.dialog.is_none() && in_it;
             let Some(c) = self.session.compose.as_ref().filter(|c| here && !c.sending && compose_inline(c, ctx)) else { return true };
+            // An AI agent's, untouched: never sent by a key alone.
+            if self.session.agents_own(c) {
+                self.open_over_this(Dialog::CtrlEnter { remember: false, agents: true });
+                return true;
+            }
             // Ctrl+Enter asks first, or does nothing, as set (issue #115); Alt+S sends as ever.
             if combo == "Mod+Enter" && self.session.prefs.ctrl_enter != mailcraft_engine::CtrlEnter::Send {
                 if self.session.prefs.ctrl_enter == mailcraft_engine::CtrlEnter::Ask {
-                    self.ui.dialog = Some(Dialog::CtrlEnter { remember: false });
+                    self.open_over_this(Dialog::CtrlEnter { remember: false, agents: false });
                 }
                 return true;
             }
             if c.subject.trim().is_empty() && self.session.compose_send_block().is_none() {
-                self.ui.dialog = Some(Dialog::EmptySubject);
+                self.open_over_this(Dialog::EmptySubject);
                 return true;
             }
         }
@@ -292,7 +297,7 @@ impl MailApp {
             return true;
         }
         if id == "mail.move" {
-            self.ui.dialog = Some(Dialog::move_to());
+            self.open_over_this(Dialog::move_to());
             return true;
         }
         false
@@ -305,7 +310,8 @@ impl MailApp {
         if !self.needs_delete_confirm() {
             return false;
         }
-        self.ui.dialog = Some(Dialog::ConfirmDelete { count: self.session.with_conversations(&self.session.selection).len(), one: None });
+        let keys = self.session.still_listed(&self.session.selection);
+        self.open_over_this(Dialog::ConfirmDelete { count: self.session.with_conversations(&keys).len(), keys, one: None });
         true
     }
 
@@ -320,7 +326,7 @@ impl MailApp {
             return false;
         }
         let count = self.session.with_conversations(std::slice::from_ref(&key)).len();
-        self.ui.dialog = Some(Dialog::ConfirmDelete { count, one: Some(key) });
+        self.ui.dialog = Some(Dialog::ConfirmDelete { count, keys: Vec::new(), one: Some(key) });
         true
     }
 

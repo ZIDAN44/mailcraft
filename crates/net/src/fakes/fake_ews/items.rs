@@ -168,7 +168,11 @@ impl Data {
                 out.push(err("ErrorInvalidRecipients"));
                 continue;
             }
-            let draft = m.children("ExtendedProperty").any(|p| p.text_of("Value") == Some("8"));
+            // Its message flags as given (8 a draft, 1 read), as Exchange takes them; read when
+            // none are.
+            let given = m.children("ExtendedProperty").find_map(|p| p.text_of("Value").and_then(|v| v.trim().parse::<u32>().ok()));
+            let draft = given.is_some_and(|f| f & 8 != 0);
+            let read = given.is_none_or(|f| f & 1 != 0);
             let id = self.id("I");
             if send {
                 self.sent.push(raw.clone());
@@ -177,7 +181,7 @@ impl Data {
                 id: id.clone(),
                 folder: folder.clone(),
                 raw,
-                read: true,
+                read,
                 flagged: false,
                 draft,
                 received: "2026-10-15T12:00:00Z".into(),

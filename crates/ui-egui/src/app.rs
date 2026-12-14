@@ -204,6 +204,12 @@ impl MailApp {
         self.answer(id, params);
     }
 
+    /// Say `why` the message acted on couldn't go, over that one: another's window, where one
+    /// is open, shows nothing of it.
+    pub(crate) fn alert_over_this(&mut self, why: reading::ComposeAlert) {
+        self.ui.compose_alert = self.session.compose.as_ref().map(|c| (c.id, why));
+    }
+
     /// Run a command as [`MailApp::run`] does: its answer, when it worked.
     pub(crate) fn answer(&mut self, id: &str, params: Value) -> Option<Value> {
         use mailcraft_engine::CmdError;
@@ -218,8 +224,7 @@ impl MailApp {
                     log::warn!("what the check before sending found couldn't be read: {e}");
                     Vec::new()
                 });
-                self.ui.dialog_for = self.session.compose.as_ref().filter(|c| c.window).map(|c| c.id);
-                self.ui.dialog = Some(Dialog::SendCheck(found));
+                self.open_over_this(Dialog::SendCheck(found));
             }
             // A message opened by a command (a script's, a conversation's row in the reading
             // pane) is brought into view in the list: it could be opened out of sight.
@@ -256,17 +261,17 @@ impl MailApp {
                 if id == "compose.send"
                     && let Some(b) = self.session.compose_send_block() =>
             {
-                self.ui.compose_alert = Some(reading::ComposeAlert::Blocked(b));
+                self.alert_over_this(reading::ComposeAlert::Blocked(b));
             }
             Err(CmdError::Disabled(_)) => {}
             // What went wrong with the message being written is said over it, in its own
             // window if it has one, as Outlook does (not in the main window's corner). Sent to
             // no one: said in the window's own words (the engine's are for scripts).
             Err(CmdError::Params(_)) if id == "compose.send" && self.session.compose_has_no_recipient() => {
-                self.ui.compose_alert = Some(reading::ComposeAlert::NoRecipient);
+                self.alert_over_this(reading::ComposeAlert::NoRecipient);
             }
             Err(CmdError::Params(m) | CmdError::Failed(m)) if id.starts_with("compose.") && self.session.compose.is_some() => {
-                self.ui.compose_alert = Some(reading::ComposeAlert::Other(m));
+                self.alert_over_this(reading::ComposeAlert::Other(m));
             }
             Err(CmdError::Params(m) | CmdError::Failed(m)) => self.session.notice(m, true),
             Err(e) => self.session.notice(e.to_string(), true),

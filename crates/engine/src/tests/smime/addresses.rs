@@ -263,10 +263,15 @@ fn a_message_closed_while_it_was_signed_comes_back_when_that_fails() {
     s.run("compose.send", &json!({})).unwrap();
     let id = s.compose.as_ref().map(|c| c.id).unwrap();
     assert!(s.compose.as_ref().unwrap().sending);
+    // As it was made, with nothing added (a reply): sent, it's something written all the same
+    // (found in GHSA-j6hp-9m89-5m2c's twenty-seventh review).
+    s.compose.as_mut().unwrap().mark_made();
     s.let_go_compose();
     assert!(s.compose.is_none());
     s.apply(Event::Protected { account: "sample".into(), id, raw: None, error: Some("the card was taken out".into()) });
     let c = s.compose.as_ref().expect("open again");
     assert!(c.body.contains("Not to be lost") && !c.sending);
     assert!(c.error.as_deref().is_some_and(|e| e.contains("the card was taken out")), "{:?}", c.error);
+    s.run("mail.new", &json!({})).unwrap();
+    assert!(s.composes.iter().any(|c| c.id == id), "and isn't let go for the next one");
 }

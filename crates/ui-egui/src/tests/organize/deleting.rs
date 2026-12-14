@@ -40,7 +40,7 @@ fn a_rows_delete_in_deleted_items_asks_first() {
     let target = a.session.row_keys().first().cloned().expect("in Deleted Items");
     let at = first_rows_delete(&ctx, &mut a);
     click(&ctx, &mut a, at);
-    assert!(matches!(&a.ui.dialog, Some(Dialog::ConfirmDelete { count: 1, one: Some(k) }) if *k == target), "asked: {:?}", a.ui.dialog);
+    assert!(matches!(&a.ui.dialog, Some(Dialog::ConfirmDelete { count: 1, one: Some(k), .. }) if *k == target), "asked: {:?}", a.ui.dialog);
     assert!(a.session.row_keys().contains(&target), "not deleted yet");
     // Its Delete: that message alone, for good.
     frame(&ctx, &mut a, vec![]);

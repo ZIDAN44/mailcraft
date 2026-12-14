@@ -58,6 +58,7 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                 InviteProblem::NotFromOrganizer => tl!("This update wasn't sent by the meeting's organizer, so it can't change your calendar."),
                 InviteProblem::NotFromGuest => tl!("This answer wasn't sent by the guest it's from, so it can't be recorded."),
                 InviteProblem::OutOfDate => tl!("This invitation is out of date: your calendar has a newer version."),
+                InviteProblem::NotOrganizer => tl!("You don't organize this meeting, so this message can't change your calendar."),
             };
             ui.label(RichText::new(text).color(t.danger));
             return;
@@ -96,17 +97,18 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                     }
                     // Passed on to someone else, where the organizer allows it (issue #234).
                     if mailcraft_engine::forwarding_allowed(e) && widgets::pill_button(ui, Icon::Forward, "Forward", &t).clicked() {
-                        let f = crate::pim_dialogs::PassForm::new(crate::pim_dialogs::Passing::Forward, None, &e.uid, &e.summary, None);
+                        let f = crate::pim_dialogs::PassForm::new(crate::pim_dialogs::Passing::Forward, Some(&key.account), &e.uid, &e.summary, None);
                         acts.push(Action::Dialog(crate::Dialog::PassMeeting(f)));
                     }
                     // Someone else to go in the user's place (issue #254), when they're a guest.
                     if inv.delegable && widgets::pill_button(ui, Icon::People, "Delegate", &t).clicked() {
-                        let f = crate::pim_dialogs::PassForm::new(crate::pim_dialogs::Passing::Delegate, None, &e.uid, &e.summary, None);
+                        let f =
+                            crate::pim_dialogs::PassForm::new(crate::pim_dialogs::Passing::Delegate, Some(&key.account), &e.uid, &e.summary, None);
                         acts.push(Action::Dialog(crate::Dialog::PassMeeting(f)));
                     }
                     // A new time, where the organizer takes proposals (issue #238).
                     if mailcraft_engine::proposals_allowed(e) && widgets::pill_button(ui, Icon::Clock, "Propose new time", &t).clicked() {
-                        acts.push(Action::Dialog(crate::Dialog::Propose(Box::new(crate::pim_dialogs::ProposeForm::new(s, e)))));
+                        acts.push(Action::Dialog(crate::Dialog::Propose(Box::new(crate::pim_dialogs::ProposeForm::new(s, Some(&key.account), e)))));
                     }
                     if inv.in_calendar && ui.link(tl!("Show in calendar")).clicked() {
                         show_day(e.start, s, acts);

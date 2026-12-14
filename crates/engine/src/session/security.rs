@@ -565,6 +565,12 @@ impl Session {
         let mut found = false;
         for c in self.compose.iter_mut().chain(self.composes.iter_mut()).filter(|c| c.id == id) {
             c.sending = false;
+            // The user sent it: theirs from then, whoever wrote it.
+            c.reopened = true;
+            // As one the server refused.
+            if c.draft_id.is_empty() {
+                c.kept_nowhere();
+            }
             c.error = Some(error.clone());
             found = true;
         }

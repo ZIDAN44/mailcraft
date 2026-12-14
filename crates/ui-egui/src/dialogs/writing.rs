@@ -60,12 +60,16 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
-        Dialog::CtrlEnter { remember } => {
+        Dialog::CtrlEnter { remember, agents } => {
             ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, "Send this message?");
-            ui.label(RichText::new(tl!("Ctrl+Enter sends the message you're writing.")).color(t.dim));
-            ui.add_space(6.0);
-            ui.checkbox(remember, tl!("Don't ask again"));
+            if *agents {
+                ui.label(RichText::new(tl!("An AI agent wrote it, and you haven't changed it.")).color(t.dim));
+            } else {
+                ui.label(RichText::new(tl!("Ctrl+Enter sends the message you're writing.")).color(t.dim));
+                ui.add_space(6.0);
+                ui.checkbox(remember, tl!("Don't ask again"));
+            }
             ui.add_space(10.0);
             let (mut send, mut not) = (false, false);
             // Right to left: Send rightmost, as each dialog's main button.

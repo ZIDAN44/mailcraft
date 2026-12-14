@@ -1,5 +1,7 @@
 //! An account's worker: signing in and connecting (IMAP, JMAP, Graph, EWS, POP), and what a failure means.
 
+use mailcraft_model::IncomingServer;
+
 use super::*;
 
 /// What Microsoft says when it took an OAuth token but won't open the mailbox over IMAP ("User is
@@ -260,66 +262,71 @@ impl Worker {
         self.status(SyncStatus::Connecting);
         let secret = self.secret()?;
         let user = self.acc.login_name().to_string();
-        if let Some(url) = &self.acc.graph {
-            // Its addresses and the one it signs in as: a meeting may name the user by any.
-            let me = self.acc.addresses().chain([self.acc.username.as_str()]).chain(self.acc.oauth_user.as_deref());
-            let c = crate::graph::Client::connect(url, &secret)?.with_addresses(me);
-            c.set_shared(&self.acc.shared_mailboxes);
-            self.conn = Some(Conn::Graph(c));
-            self.signed_in();
-            return Ok(());
-        }
-        if self.acc.pop.is_some() {
-            crate::pop::open(&self.acc, &secret)?.quit()?;
-            self.conn = Some(Conn::Pop);
-            self.signed_in();
-            return Ok(());
-        }
-        if let Some(url) = &self.acc.ews {
-            // `autodiscover`: found the first time, then kept.
-            let url = if url == crate::ews::AUTODISCOVER {
-                // One that can't be read is found again (and kept anew: it's only the address).
-                let kept: Option<Found> = self.store.load_account_doc(&self.acc.id, "ews.json").unwrap_or_else(|e| {
-                    log::warn!("{}: the Exchange server found before couldn't be read: {e}", self.acc.id);
-                    None
-                });
-                if let Some(kept) = kept.and_then(|k| k.trusted(&self.acc.email)) {
-                    kept
+        // The one choice of it that a check of its settings makes too ([`AccountConfig::incoming_server`]).
+        let imap = match self.acc.incoming_server() {
+            IncomingServer::Graph(url) => {
+                // Its addresses and the one it signs in as: a meeting may name the user by any.
+                let me = self.acc.addresses().chain([self.acc.username.as_str()]).chain(self.acc.oauth_user.as_deref());
+                let c = crate::graph::Client::connect(url, &secret)?.with_addresses(me);
+                c.set_shared(&self.acc.shared_mailboxes);
+                self.conn = Some(Conn::Graph(c));
+                self.signed_in();
+                return Ok(());
+            }
+            IncomingServer::Pop(_) => {
+                crate::pop::open(&self.acc, &secret)?.quit()?;
+                self.conn = Some(Conn::Pop);
+                self.signed_in();
+                return Ok(());
+            }
+            IncomingServer::Ews(url) => {
+                // `autodiscover`: found the first time, then kept.
+                let url = if url == crate::ews::AUTODISCOVER {
+                    // One that can't be read is found again (and kept anew: it's only the address).
+                    let kept: Option<Found> = self.store.load_account_doc(&self.acc.id, "ews.json").unwrap_or_else(|e| {
+                        log::warn!("{}: the Exchange server found before couldn't be read: {e}", self.acc.id);
+                        None
+                    });
+                    if let Some(kept) = kept.and_then(|k| k.trusted(&self.acc.email)) {
+                        kept
+                    } else {
+                        let (base, then) = autodiscover_in_test();
+                        let found = crate::ews::autodiscover_as(&self.acc.email, &user, &secret, base.as_deref(), self.acc.user_agent.as_deref())?;
+                        if let Some(then) = then {
+                            then();
+                        }
+                        // Not once the account was removed (as autodiscovery went on): its files would
+                        // come back.
+                        let keep = Found::Checked { checked: found.clone() };
+                        let kept =
+                            self.store.while_kept(&self.acc.id, self.removals, || self.store.save_account_doc(&self.acc.id, "ews.json", &keep));
+                        if let Some(Err(e)) = kept {
+                            log::warn!("{}: the Exchange server found isn't kept, and is looked for again next time: {e}", self.acc.id);
+                        }
+                        found
+                    }
                 } else {
-                    let (base, then) = autodiscover_in_test();
-                    let found = crate::ews::autodiscover_as(&self.acc.email, &user, &secret, base.as_deref(), self.acc.user_agent.as_deref())?;
-                    if let Some(then) = then {
-                        then();
-                    }
-                    // Not once the account was removed (as autodiscovery went on): its files would
-                    // come back.
-                    let keep = Found::Checked { checked: found.clone() };
-                    let kept = self.store.while_kept(&self.acc.id, self.removals, || self.store.save_account_doc(&self.acc.id, "ews.json", &keep));
-                    if let Some(Err(e)) = kept {
-                        log::warn!("{}: the Exchange server found isn't kept, and is looked for again next time: {e}", self.acc.id);
-                    }
-                    found
-                }
-            } else {
-                url.clone()
-            };
-            // Its other addresses and its sign-in name: a meeting may name the user by any (#144).
-            let also = self.acc.addresses().skip(1).chain([self.acc.username.as_str()]);
-            let c = crate::ews::Client::connect_as(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?.with_addresses(also);
-            c.set_shared(&self.acc.shared_mailboxes);
-            self.conn = Some(Conn::Ews(Box::new(c)));
-            self.signed_in();
-            return Ok(());
-        }
-        if let Some(url) = &self.acc.jmap {
-            self.conn = Some(Conn::Jmap(jmap::Client::connect(url, &user, &secret, self.acc.oauth.is_some())?));
-            self.signed_in();
-            return Ok(());
-        }
+                    url.to_string()
+                };
+                // Its other addresses and its sign-in name: a meeting may name the user by any (#144).
+                let also = self.acc.addresses().skip(1).chain([self.acc.username.as_str()]);
+                let c = crate::ews::Client::connect_as(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?.with_addresses(also);
+                c.set_shared(&self.acc.shared_mailboxes);
+                self.conn = Some(Conn::Ews(Box::new(c)));
+                self.signed_in();
+                return Ok(());
+            }
+            IncomingServer::Jmap(url) => {
+                self.conn = Some(Conn::Jmap(jmap::Client::connect(url, &user, &secret, self.acc.oauth.is_some())?));
+                self.signed_in();
+                return Ok(());
+            }
+            IncomingServer::Imap(imap) => imap.clone(),
+        };
         let c = if self.acc.oauth.is_some() {
             self.imap_with_token(&user, &secret)?
         } else {
-            let mut c = Client::connect_trusting(&self.acc.imap, crate::stream::Trusted::of(&self.acc))?;
+            let mut c = Client::connect_trusting(&imap, crate::stream::Trusted::of(&self.acc))?;
             c.login_as(&user, &secret, self.acc.sign_in)?;
             c
         };

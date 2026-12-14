@@ -22,6 +22,7 @@ mod scheduling;
 mod sogo;
 mod tentative;
 mod together;
+mod told;
 
 pub(super) const WEEK: i64 = 7 * 86_400;
 pub(super) const ANA: (&str, &str) = ("Ana Lima", "ana@soundlab.example");
@@ -373,4 +374,37 @@ fn the_series_first_invitation_is_out_of_date_once_an_occurrence_moved() {
     let newer = CalEvent { sequence: 3, summary: "Stand-up (new room)".into(), ..series.clone() };
     deliver(&mut s, 3, ZOE, "REQUEST", std::slice::from_ref(&newer), NOW);
     assert_eq!(s.invite().and_then(|i| i.problem), None);
+}
+
+/// Another of the user's accounts, "other" (Robin's address), before the sample's in their order: on
+/// a server, so what it sends is a job, and with no Deleted Items.
+pub(super) fn another_account(s: &mut Session) {
+    let mut other = s.accounts[0].clone();
+    other.config.id = "other".into();
+    other.config.email = ROBIN.into();
+    other.config.username = ROBIN.into();
+    other.config.imap.host = "mail.studio.example".into();
+    other.config.smtp.host = "mail.studio.example".into();
+    other.folders.retain(|f| f.role != FolderRole::Trash);
+    s.accounts.insert(0, other);
+}
+
+/// The address of [`another_account`].
+pub(super) const ROBIN: &str = "robin@studio.example";
+
+/// `account`'s copy of a weekly meeting of `organizer`'s, with Zoe, Sam and the user's two
+/// addresses among its guests.
+pub(super) fn copy_in(s: &mut Session, account: &str, uid: &str, organizer: &str) -> CalEvent {
+    let guest = |email: &str| Attendee { email: email.into(), partstat: "NEEDS-ACTION".into(), ..Default::default() };
+    let riley = me("").email;
+    let guests = [ZOE.1, "sam@studio.example", &riley, ROBIN].into_iter().filter(|g| *g != organizer);
+    let event = CalEvent {
+        rrule: Some("FREQ=WEEKLY;COUNT=8".into()),
+        organizer: Some(guest(organizer)),
+        attendees: guests.map(guest).collect(),
+        ..invitation(uid, "Grade review", 2)
+    };
+    let stored = StoredEvent { calendar: mailcraft_model::pim::LOCAL.into(), event: event.clone(), ..Default::default() };
+    s.pim.entry(account.into()).or_default().events.push(stored);
+    event
 }

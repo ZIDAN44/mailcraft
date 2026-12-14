@@ -202,7 +202,7 @@ impl Session {
     }
 
     /// [`Session::encryption_reach`] for `c`, worked out now.
-    pub(in crate::session) fn work_out_reach(&self, c: &Compose) -> Reach {
+    pub(crate) fn work_out_reach(&self, c: &Compose) -> Reach {
         let (smime, pgp) = self.schemes_of(c);
         if !smime && !pgp {
             return Reach::NotSetUp;

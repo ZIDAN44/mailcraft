@@ -196,7 +196,8 @@ impl Session {
         let mine = self.my_addresses();
         let mut out = Vec::new();
         for (account, p) in &self.pim {
-            let Some(acc) = self.account(account) else { continue };
+            // An agent's: the accounts it sees alone (found in review).
+            let Some(acc) = self.account(account).filter(|_| self.reaches(account)) else { continue };
             for cal in p.calendars.iter().filter(|c| keep(account, c)) {
                 // Borrowed, not copied: this runs each frame the calendar is drawn, and an
                 // imported event can carry files.

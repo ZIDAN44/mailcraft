@@ -16,7 +16,62 @@ pub enum Toward {
     Last,
 }
 
+/// What the user has chosen in the list: put aside while a command acts on other messages
+/// ([`Session::choose_instead`]), as a list row's button and an AI agent's command do.
+#[derive(Default)]
+pub(crate) struct Chosen {
+    /// Whether anything was selected.
+    pub had: bool,
+    pub selection: Vec<MessageKey>,
+    pub focus: Option<MessageKey>,
+    pub anchor: Option<MessageKey>,
+    /// The message being read, where that's put aside as well ([`Session::put_reading_aside`]).
+    pub reading: Option<Reading>,
+}
+
 impl Session {
+    /// `keys` selected in place of what the user has, which is put aside until
+    /// [`Self::chosen_before`] has what this gives back.
+    pub(crate) fn choose_instead(&mut self, keys: Vec<MessageKey>) -> usize {
+        let at = self.chosen.len();
+        let selection = std::mem::replace(&mut self.selection, keys);
+        self.chosen.push(Chosen { had: !selection.is_empty(), selection, focus: self.focus.clone(), anchor: self.anchor.clone(), reading: None });
+        at
+    }
+
+    /// The message being read put aside too, with what [`Self::choose_instead`] put there last,
+    /// and nothing focused.
+    pub(crate) fn put_reading_aside(&mut self) {
+        let reading = self.reading.take();
+        (self.focus, self.anchor) = (None, None);
+        if let Some(c) = self.chosen.last_mut() {
+            c.reading = reading;
+        }
+    }
+
+    /// What was put aside `at` ([`Self::choose_instead`]), each message by the key it has now.
+    pub(crate) fn chosen_before(&mut self, at: usize) -> Chosen {
+        // One a command that panicked left is let go.
+        self.chosen.truncate(at.saturating_add(1));
+        self.chosen.pop().unwrap_or_default()
+    }
+
+    /// Everywhere what's chosen is kept, by `to`, the key each message has now (`None`: it's
+    /// gone): what's selected, what's put aside meanwhile, and the messages' windows.
+    pub(crate) fn chosen_follows(&mut self, to: impl Fn(&MessageKey) -> Option<MessageKey>) {
+        for c in &mut self.chosen {
+            c.selection = c.selection.iter().filter_map(&to).collect();
+            c.focus = c.focus.as_ref().and_then(&to);
+            c.anchor = c.anchor.as_ref().and_then(&to);
+            c.reading = c.reading.take().and_then(|r| to(&r.key).map(|key| Reading { key, ..r }));
+        }
+        self.selection = self.selection.iter().filter_map(&to).collect();
+        self.focus = self.focus.as_ref().and_then(&to);
+        self.anchor = self.anchor.as_ref().and_then(&to);
+        self.reading = self.reading.take().and_then(|r| to(&r.key).map(|key| Reading { key, ..r }));
+        self.windows = std::mem::take(&mut self.windows).into_iter().filter_map(|w| to(&w.key).map(|key| Reading { key, ..w })).collect();
+    }
+
     /// The key of each message row, in the order the list shows them (a conversation's: its
     /// newest message's). A copy of every key: for tests and the command line, not each step.
     pub fn row_keys(&self) -> Vec<MessageKey> {
@@ -90,6 +145,7 @@ impl Session {
         let Some(key) = to.and_then(|p| self.row_key(p)).cloned() else {
             return Ok(serde_json::json!({"key": null}));
         };
+        self.agent_steps_to(&key)?;
         self.open_message(&key);
         Ok(serde_json::json!({"key": key.to_id()}))
     }
@@ -115,6 +171,11 @@ impl Session {
     pub fn select_range(&mut self, key: &MessageKey, add: bool) -> CmdResult {
         let to = self.msg_row_of(key).ok_or_else(|| CmdError::Params(format!("`{}` is not in the list", key.to_id())))?;
         self.select_to(to, add)
+    }
+
+    /// The message a command on "the one in focus" acts on: the focus, else the first selected.
+    pub fn message_in_focus(&self) -> Option<MessageKey> {
+        self.focus.clone().or_else(|| self.selection.first().cloned())
     }
 
     /// Ctrl+click: a message in or out of the selection; the focus and the anchor go to it.

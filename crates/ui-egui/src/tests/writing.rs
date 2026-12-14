@@ -380,7 +380,7 @@ fn closing_while_a_message_is_sent_asks() {
         c.sending = true;
     }
     close(&ctx, &mut a);
-    assert!(matches!(a.ui.dialog, Some(Dialog::LostOnClose { sending: 1, unsent: 0, changes: 0 })), "{:?}", a.ui.dialog);
+    assert!(matches!(a.ui.dialog, Some(Dialog::LostOnClose { sending: 1, unsent: 0, changes: 0, kept: 0 })), "{:?}", a.ui.dialog);
     for _ in 0..2 {
         frame(&ctx, &mut a, vec![]);
     }

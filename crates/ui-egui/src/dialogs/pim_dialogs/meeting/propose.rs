@@ -10,6 +10,8 @@ use super::*;
 /// A new time for a meeting the user is invited to.
 #[derive(Clone, Debug)]
 pub struct ProposeForm {
+    /// Whose invitation it is, as it opened: another of the user's accounts may have one.
+    pub account: Option<String>,
     pub uid: String,
     pub summary: String,
     /// Local `YYYY-MM-DD` days, as the date boxes keep them, and the times as typed.
@@ -25,8 +27,9 @@ pub struct ProposeForm {
 
 impl ProposeForm {
     /// The form for `e`, at its own time to begin with.
-    pub fn new(s: &Session, e: &CalEvent) -> ProposeForm {
+    pub fn new(s: &Session, account: Option<&str>, e: &CalEvent) -> ProposeForm {
         ProposeForm {
+            account: account.map(str::to_string),
             uid: e.uid.clone(),
             summary: e.summary.clone(),
             date: local_date(e.start, s),
@@ -48,6 +51,9 @@ impl ProposeForm {
         let mut p = json!({"uid": self.uid, "start": at(day, &self.start), "end": at(end_day, &self.end)});
         if let Some(a) = self.answer {
             p["answer"] = json!(a);
+        }
+        if let Some(a) = &self.account {
+            p["account"] = json!(a);
         }
         Some(p)
     }

@@ -112,6 +112,9 @@ impl Session {
         }
         out.extend(self.task_reminders(now));
         out.extend(self.mail_reminders(now));
+        // An AI agent's: those of the accounts it sees, so its Dismiss and Snooze reach no others
+        // (found in the twenty-fourth review: Dismiss all answered a kept account's on its server).
+        out.retain(|r| self.reaches(&r.account));
         out.sort_by(|a, b| (a.start, &a.summary, &a.key).cmp(&(b.start, &b.summary, &b.key)));
         out.dedup_by(|a, b| a.key == b.key);
         out.truncate(REMINDERS_MAX);

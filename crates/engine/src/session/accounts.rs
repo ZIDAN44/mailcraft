@@ -440,6 +440,11 @@ impl Session {
         // can send (now, or once one is added), as a message written in a data file's folders.
         // Its saved copy and the message it answers went with the account.
         for c in self.compose.iter_mut().chain(self.composes.iter_mut()).filter(|c| c.account == id) {
+            // One unchanged since it was saved is in no Drafts any more: not let go as one
+            // nothing was written in.
+            if c.draft.is_some() || !c.draft_id.is_empty() {
+                c.kept_nowhere();
+            }
             (c.draft, c.source, c.sending) = (None, None, false);
             (c.on_its_way, c.saves, c.saved_as, c.error) = (None, 0, None, None);
             (c.saved_at, c.autosave, c.unlisted) = (None, AutoSave::default(), false);
@@ -562,6 +567,16 @@ impl Session {
         let unsent = self.outbox.iter().filter(|(a, _)| online.contains(&a.as_str())).count();
         let changes = online.iter().map(|a| self.store.as_ref().and_then(|s| s.load_ops(a).ok()).map_or(0, |o| o.len())).sum();
         (unsent, changes)
+    }
+
+    /// The notes, tasks, events and contacts online-only accounts hold only in memory, which
+    /// closing MailCraft would lose ([`Pim::kept_nowhere_else`]; found in the twenty-second
+    /// review: closing asked nothing of them).
+    ///
+    /// [`Pim::kept_nowhere_else`]: mailcraft_model::pim::Pim::kept_nowhere_else
+    pub fn pim_lost_on_close(&self) -> usize {
+        let online = self.accounts.iter().filter(|a| a.config.keeps_online());
+        online.filter_map(|a| self.pim.get(&a.config.id)).map(mailcraft_model::pim::Pim::kept_nowhere_else).sum()
     }
 
     /// How many of a folder's messages are kept here, as far as they're loaded (none, for one not

@@ -188,6 +188,7 @@ impl MailApp {
             // Messages being written: kept as drafts if wanted, as Outlook asks; never lost.
             let written = self.session.all_composes().filter(|c| self.session.written(c) && !c.sending).count();
             let (unsent, changes) = self.session.lost_on_close();
+            let kept = self.session.pim_lost_on_close();
             // Messages still on their way: not in the Outbox yet, so closing now would lose them.
             let sending = self.session.all_composes().filter(|c| c.sending).count();
             let asked = if self.ui.closing_anyway {
@@ -196,8 +197,8 @@ impl MailApp {
                 self.ui.dialog = Some(Dialog::SaveOnClose(written));
                 self.ui.dialog_for = None;
                 true
-            } else if unsent + changes + sending > 0 {
-                self.ui.dialog = Some(Dialog::LostOnClose { unsent, changes, sending });
+            } else if unsent + changes + sending + kept > 0 {
+                self.ui.dialog = Some(Dialog::LostOnClose { unsent, changes, sending, kept });
                 true
             } else if super::importing::ask_on_close(&self.session) {
                 // It pauses, and goes on as MailCraft opens again: said, not asked to be undone.
@@ -707,11 +708,14 @@ impl MailApp {
         let t = self.ui.tokens;
         self.recheck_names(&mut acts);
         self.refresh_dialog(&ctx);
+        self.dialog_keeps_to_its_message();
+        let about = self.ui.dialog_about.as_ref().map(|a| a.id);
         // A message window's own dialogs show in that window: the message it's for, else the one
         // acted on, is written in a window of its own.
         let dialog_in_window = self
             .ui
             .dialog_for
+            .or(about)
             .or(self.session.compose.as_ref().map(|c| c.id))
             .and_then(|id| self.session.all_composes().find(|c| c.id == id))
             .is_some_and(|c| !compose_inline(c, &ctx));
@@ -724,9 +728,16 @@ impl MailApp {
             if dialog_in_window && d.for_compose() {
                 self.ui.dialog = Some(d);
             } else {
+                // One about a message being written: shown with that one at hand, and what it
+                // asks for done to that one, whatever else is done first.
+                let about = about.filter(|id| d.for_compose() && self.use_compose(*id));
+                let mut asked = Vec::new();
                 // Its boxes of people suggest from the session, which drawing it can't change.
-                d.refresh_people(&mut self.session, &mut acts);
-                let keep = dialogs::show(&ctx, &mut d, &self.session, &mut self.ui.pictures, &t, &mut acts);
+                d.refresh_people(&mut self.session, &mut asked);
+                let keep = dialogs::show(&ctx, &mut d, &self.session, &mut self.ui.pictures, &t, &mut asked);
+                // Looked at as it's answered, which closes it.
+                let keep = self.answers_its_message(&d, &mut asked) && keep;
+                acts.extend(Action::all_for(about, asked));
                 if keep && self.ui.dialog.is_none() {
                     self.ui.dialog = Some(d);
                 } else if !keep && self.ui.dialog.is_none() {
@@ -767,6 +778,7 @@ impl MailApp {
     /// The dialogs that follow the session, brought up to date before they're drawn (in the main
     /// window, or a message's own).
     pub(crate) fn refresh_dialog(&mut self, ctx: &egui::Context) {
+        self.dialog_keeps_to_listed();
         // Invitations in the Inbox: looked for in the session (issue #237).
         if let Some(Dialog::WaitingInvites(f)) = self.ui.dialog.as_mut() {
             f.refresh(&mut self.session, ctx.input(|i| i.time));
@@ -833,7 +845,7 @@ impl MailApp {
         // A dialog answered is for no message any more: the next one opened for the main
         // window's showed in the window the last was for.
         if self.ui.dialog.is_none() {
-            self.ui.dialog_for = None;
+            (self.ui.dialog_for, self.ui.dialog_about) = (None, None);
         }
     }
 }

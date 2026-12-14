@@ -37,7 +37,7 @@ fn later(a: &MailApp) -> Vec<Dialog> {
         Dialog::keys(&mailcraft_engine::cmd::registry(), &Default::default()),
         // A calendar that can't be read as its account is connected (issue #420).
         Dialog::GraphCalendar { account: "sample".into(), email: "zoe@hotmail.com".into() },
-        Dialog::SubscribeCalendar { url: String::new(), name: "zoe@gmail.com".into(), google: Some("sample".into()), error: None },
+        Dialog::SubscribeCalendar { url: String::new(), name: "zoe@gmail.com".into(), google: Some("sample".into()), account: None, error: None },
     ];
     // A meeting someone else organised, as it opens: to read (issue #429).
     let review = "review@sample.mailcraft";
@@ -135,7 +135,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
     vec![
         Some(Dialog::add_account()),
         Some(Dialog::move_to()),
-        Some(Dialog::ConfirmDelete { count: 2, one: None }),
+        Some(Dialog::ConfirmDelete { count: 2, keys: Vec::new(), one: None }),
         Some(Dialog::ConfirmDeleteContact { uid: "zoe".into(), name: "Zoe Park".into() }),
         Some(Dialog::EmptySubject),
         Some(Dialog::SendCheck(vec![
@@ -208,6 +208,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
             url: "webcal://holidays.example/de.ics".into(),
             name: String::new(),
             google: None,
+            account: None,
             error: Some("HTTP 404".into()),
         }),
         Some(Dialog::AddSharedMailbox { account: "sample".into(), address: "sales@contoso.example".into(), error: Some("already open".into()) }),
@@ -318,9 +319,9 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
         // Shown with nothing open behind them (their own views' shots have the event, task and
         // contact forms filled in the window).
         Some(Dialog::SaveChanges),
-        Some(Dialog::CtrlEnter { remember: false }),
+        Some(Dialog::CtrlEnter { remember: false, agents: false }),
         Some(Dialog::SaveOnClose(2)),
-        Some(Dialog::LostOnClose { unsent: 1, changes: 2, sending: 1 }),
+        Some(Dialog::LostOnClose { unsent: 1, changes: 2, sending: 1, kept: 0 }),
         Some(Dialog::UpdateOnClose(crate::UpdateState::Ready { version: "0.44.0".into(), asks: Default::default() })),
         Some(Dialog::ImportOnClose { file: r"C:\Users\riley\Documents\Outlook Files\riley.pst".into(), permille: Some(420) }),
         Some(Dialog::Compacting { account: "sample".into(), closing: false, since: None }),
@@ -348,7 +349,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
         Some(Dialog::Contact(Box::default())),
         crate::pim_dialogs::FollowUpForm::for_selection(&a.session, true).map(|f| Dialog::FollowUp(Box::new(f))),
         crate::pim_dialogs::SnoozeForm::for_selection(&a.session).map(|f| Dialog::Snooze(Box::new(f))),
-        event.as_ref().map(|e| Dialog::Propose(Box::new(crate::pim_dialogs::ProposeForm::new(&a.session, e)))),
+        event.as_ref().map(|e| Dialog::Propose(Box::new(crate::pim_dialogs::ProposeForm::new(&a.session, None, e)))),
         Some(Dialog::WaitingInvites(Box::default())),
         event.as_ref().map(|e| Dialog::OpenRecurring { account: String::new(), uid: e.uid.clone(), occurrence: e.start, summary: e.summary.clone() }),
         event
@@ -356,7 +357,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
             .map(|e| Dialog::PassMeeting(crate::pim_dialogs::PassForm::new(crate::pim_dialogs::Passing::Forward, None, &e.uid, &e.summary, None))),
         event.as_ref().map(|e| Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new("", &e.uid, &e.summary, None))),
         Some(Dialog::names_for(crate::dialogs::NamesFor::Calendars, "")),
-        Some(Dialog::NewTaskList { name: "Errands".into(), error: None }),
+        Some(Dialog::NewTaskList { name: "Errands".into(), account: None, error: None }),
         Some(Dialog::SearchFolder(Box::new(crate::dialogs::SearchFolderForm::new()))),
         Some(Dialog::QuickStep(Box::new(crate::dialogs::QuickStepForm {
             name: "To the tracker".into(),

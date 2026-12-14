@@ -96,6 +96,7 @@ impl Session {
             importance,
             read_receipt,
             draft_id: p.message_id.clone(),
+            reopened: true,
             ..Default::default()
         };
         match html.as_deref() {

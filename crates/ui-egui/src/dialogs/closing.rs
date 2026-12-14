@@ -9,7 +9,7 @@ use crate::UpdateState;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
-        Dialog::LostOnClose { unsent, changes, sending } => {
+        Dialog::LostOnClose { unsent, changes, sending, kept } => {
             ui.set_width(crate::sizes::DIALOG_M);
             title(ui, t, "Close MailCraft?");
             if *sending > 0 {
@@ -37,6 +37,19 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                         RichText::new(tf!(
                             "These are held in memory only, as their accounts are online only, and are lost if MailCraft closes now: {what}. Connect and send them first (Send / Receive), or close anyway.",
                             what = lost.join("; ")
+                        ))
+                        .color(t.dim),
+                    )
+                    .wrap(),
+                );
+            }
+            // Nowhere else to send them (found in the twenty-second review: never asked).
+            if *kept > 0 {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(tf!(
+                            "Notes, tasks, events and contacts kept only in MailCraft, held in memory as their accounts are online only: {n}. They're lost if MailCraft closes now: turn off Online only in the account's settings to keep them.",
+                            n = kept
                         ))
                         .color(t.dim),
                     )

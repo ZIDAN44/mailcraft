@@ -317,16 +317,11 @@ impl MailApp {
     /// saved) are decided in each piece, not by the order of this match's arms.
     pub(crate) fn act(&mut self, a: Action) {
         match a {
-            // Done to the message whose window asked; a dialog it opens shows there.
+            // Done to the message whose window asked; a dialog it opens shows there
+            // ([`MailApp::open_over_this`]).
             Action::ForCompose(id, inner) => {
                 if self.use_compose(id) {
-                    // Opened by it, as a dialog or by a command: for this message (a dialog
-                    // opened for another, the main window's, is said to be for none).
-                    let (opens, had) = (matches!(*inner, Action::Dialog(ref d) if d.for_compose()), self.ui.dialog.is_some());
                     self.act(*inner);
-                    if opens || (!had && self.ui.dialog.as_ref().is_some_and(Dialog::for_compose)) {
-                        self.ui.dialog_for = Some(id);
-                    }
                 }
             }
             Action::ForItem(inner) => match *inner {
@@ -411,10 +406,8 @@ impl MailApp {
                 {
                     a.rule.path = dir.join("archive.pst").display().to_string();
                 }
-                self.ui.dialog = Some(d);
-                // For the main window's message, not one in a window of its own (a window's
-                // action says so once it's open, `ForCompose`).
-                self.ui.dialog_for = None;
+                // For the message acted on, in its window when it has one.
+                self.open_over_this(d);
             }
             Action::FocusSearch => self.ui.focus_search = true,
             Action::FocusMain => self.ui.focus_main = true,
@@ -515,11 +508,11 @@ impl MailApp {
             Action::NoteFile { uid, index, open } => self.note_file(&uid, index, open),
             // Into the message being written or the signature being edited (`actions/inserting.rs`).
             Action::EditSignature { account, insert } => {
-                self.ui.dialog = Some(Dialog::Signature(Box::new(dialogs::SignatureForm::new(&self.session, &account, insert))));
+                self.open_over_this(Dialog::Signature(Box::new(dialogs::SignatureForm::new(&self.session, &account, insert))));
             }
             Action::InsertSignature(name) => self.insert_signature(name),
             Action::Templates { new, text } => {
-                self.ui.dialog = Some(Dialog::Templates(Box::new(dialogs::TemplatesForm::new(&self.session, new, text.map(|t| *t)))));
+                self.open_over_this(Dialog::Templates(Box::new(dialogs::TemplatesForm::new(&self.session, new, text.map(|t| *t)))));
             }
             Action::InsertPicture => self.insert_picture(),
             Action::PastePicture => self.paste_picture(),

@@ -180,6 +180,7 @@ impl Session {
                 c.made = None;
                 c.window = true;
                 c.unsealed_here = self.kept_here(&c);
+                c.reopened = true;
                 self.composes.push(c);
                 self.notice(format!("The draft couldn't be kept: {e}. The message is open again, so nothing is lost."), true);
             }
@@ -439,7 +440,7 @@ impl Session {
         if !kept {
             if !open {
                 let here = self.kept_here(&c);
-                self.composes.push(Compose { window: true, made: None, saved_as: None, unsealed_here: here, ..c });
+                self.composes.push(Compose { window: true, made: None, saved_as: None, unsealed_here: here, reopened: true, ..c });
             }
             self.unkept_on_close |= at_close;
         }
@@ -641,7 +642,7 @@ impl Session {
         let mut restored = Vec::new();
         for c in kept.into_iter().take(UNSENT_MAX) {
             let id = self.fresh_id();
-            let mut c = Compose { id, window: true, sending: false, ..c };
+            let mut c = Compose { id, window: true, sending: false, reopened: true, ..c };
             c.unsealed_here = self.kept_here(&c);
             restored.push(c);
         }

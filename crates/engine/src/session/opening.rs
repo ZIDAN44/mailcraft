@@ -11,6 +11,7 @@ mod pictures;
 mod selecting;
 mod source;
 mod stepping;
+pub(crate) use selecting::Chosen;
 pub use selecting::Toward;
 #[cfg(test)]
 pub(crate) use source::source_lines;
@@ -125,6 +126,16 @@ impl Session {
     /// Select one message and show it in the reading pane (marked read as the options say).
     pub fn open_message(&mut self, key: &MessageKey) {
         self.show_message(key, true);
+    }
+
+    /// Whether an AI agent's command, stepping through the list, may open `key`: refused in an
+    /// account kept from agents (found in the tenth review: in All inboxes, or a search's
+    /// results, Next and Next unread opened their messages, marked read on the server).
+    pub(crate) fn agent_steps_to(&self, key: &MessageKey) -> Result<(), CmdError> {
+        if self.reaches(&key.account) {
+            return Ok(());
+        }
+        Err(CmdError::Disabled("the next message is in an account kept from AI agents".into()))
     }
 
     /// Show a message where it is (issue #273: its new-mail notification clicked): its folder

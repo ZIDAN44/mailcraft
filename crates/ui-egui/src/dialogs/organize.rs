@@ -190,16 +190,16 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             let (ok, cancel) = buttons(ui, t, "Save", true);
             if ok {
-                match (f.to_rule(), &f.server) {
+                match (f.to_rule().and_then(|rule| Ok((rule, f.place_in(&s.rules)?))), &f.server) {
                     // A rule on the server: saved there (it's shown as the server has it).
-                    (Ok(rule), Some(x)) => {
+                    (Ok((rule, _)), Some(x)) => {
                         f.error = None;
                         let p = json!({"account": x.account, "id": x.id, "rule": rule, "dropOutlookList": x.drop_outlook_list});
                         acts.push(Action::Submit("rules.serverSave", p));
                     }
-                    (Ok(rule), None) => {
+                    (Ok((rule, place)), None) => {
                         let mut rules = s.rules.clone();
-                        let at = match f.index.filter(|i| *i < rules.len()) {
+                        let at = match place {
                             Some(i) => {
                                 let enabled = rules.get(i).is_none_or(|r| r.enabled);
                                 if let Some(slot) = rules.get_mut(i) {
@@ -616,6 +616,26 @@ impl RuleForm {
         Ok(rule)
     }
 
+    /// Where the rule being edited is in `rules` now: at its place, or wherever it went to (on
+    /// or off by now). Never another put in its place meanwhile, which Save wrote over (found
+    /// in GHSA-j6hp-9m89-5m2c's twenty-eighth review). `None`: a new one.
+    /// One on the server has none here: it's told by its id there (found in the twenty-ninth
+    /// review: looked for here too, no change to one could be saved).
+    fn place_in(&self, rules: &[Rule]) -> Result<Option<usize>, String> {
+        if self.server.is_some() {
+            return Ok(None);
+        }
+        let (Some(at), Some(was)) = (self.index, &self.original) else { return Ok(None) };
+        let same = |r: &Rule| Rule { enabled: was.enabled, ..r.clone() } == *was;
+        if rules.get(at).is_some_and(same) {
+            return Ok(Some(at));
+        }
+        match rules.iter().position(same) {
+            Some(at) => Ok(Some(at)),
+            None => Err(tl!("This rule changed after you opened it: open it again").to_string()),
+        }
+    }
+
     pub(crate) fn from_rule(index: usize, r: &Rule) -> RuleForm {
         let (test, text, action, target) = shown(r);
         RuleForm {
@@ -714,7 +734,7 @@ pub(super) fn folder_path_label(s: &Session, path: &str) -> String {
 }
 
 /// One line describing a rule.
-pub(super) fn describe(s: &Session, r: &Rule) -> String {
+pub(crate) fn describe(s: &Session, r: &Rule) -> String {
     let cond = r
         .conditions
         .iter()
@@ -729,8 +749,17 @@ pub(super) fn describe(s: &Session, r: &Rule) -> String {
         })
         .collect::<Vec<_>>()
         .join(&format!(" {} ", if r.match_all { tl!("and") } else { tl!("or") }));
-    let act = r
-        .actions
+    let act = describe_actions(s, &r.actions);
+    if r.sent {
+        tf!("If mail you send {condition}: {action}", condition = cond, action = act)
+    } else {
+        tf!("If it {condition}: {action}", condition = cond, action = act)
+    }
+}
+
+/// What a rule or a Quick Step does, in words: each action, in order.
+pub(crate) fn describe_actions(s: &Session, actions: &[RuleAction]) -> String {
+    actions
         .iter()
         .map(|a| match a {
             RuleAction::MoveTo(f) => tf!("move to {folder}", folder = folder_path_label(s, f)),
@@ -746,10 +775,5 @@ pub(super) fn describe(s: &Session, r: &Rule) -> String {
             RuleAction::Delete => tl!("delete").to_string(),
         })
         .collect::<Vec<_>>()
-        .join(", ");
-    if r.sent {
-        tf!("If mail you send {condition}: {action}", condition = cond, action = act)
-    } else {
-        tf!("If it {condition}: {action}", condition = cond, action = act)
-    }
+        .join(", ")
 }

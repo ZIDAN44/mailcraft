@@ -264,10 +264,18 @@ impl Session {
         }
     }
 
-    /// The messages the server replaced by a copy since this was last asked: each as it was and
-    /// as it is (what the window keeps by message, its windows, follows them).
-    pub fn take_replaced(&mut self) -> Vec<(MessageKey, MessageKey)> {
+    /// The messages whose key changed since this was last asked, the first change first (what
+    /// the window keeps by message, its windows and its dialogs, follows them).
+    pub fn take_replaced(&mut self) -> Vec<crate::session::Rekeyed> {
         std::mem::take(&mut self.replaced)
+    }
+
+    /// Kept for [`Self::take_replaced`]. Bounded: a window that never looks keeps only the latest.
+    pub(crate) fn rekeyed(&mut self, keys: crate::session::Rekeyed) {
+        if self.replaced.len() >= 256 {
+            self.replaced.remove(0);
+        }
+        self.replaced.push(keys);
     }
 
     /// The server replaced message `from` by a copy with its new subject, `to`
@@ -306,11 +314,7 @@ impl Session {
         if self.pictures_for.remove(&from) {
             self.pictures_for.insert(to.clone());
         }
-        // Bounded: a window that never looks keeps only the latest.
-        if self.replaced.len() >= 256 {
-            self.replaced.remove(0);
-        }
-        self.replaced.push((from.clone(), to.clone()));
+        self.rekeyed(vec![(from.clone(), Some(to.clone()))]);
         self.moved_in.subject_copied(&from);
         self.subject_sent.retain(|k| *k != from);
         self.edited_follows(&from, &to);

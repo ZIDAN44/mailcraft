@@ -2,6 +2,32 @@
 
 use super::*;
 
+/// A message `outbox.send` would send, for an AI agent's question to say it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutboxGoing {
+    pub account: String,
+    /// Its [`OutboxItem::id`]: its row may be another's by then.
+    pub id: u64,
+    pub subject: String,
+    pub to: String,
+    pub cc: String,
+    /// Who it goes to besides.
+    pub bcc: String,
+    /// When it was to go, held back until then.
+    pub held_until: Option<i64>,
+}
+
+/// Whom Outbox message `item` goes to besides those it names: Bcc isn't written into a message,
+/// it's the envelope's recipients not in To or Cc.
+fn bcc_of(item: &OutboxItem, p: &mime::Parsed) -> Vec<String> {
+    let shown: Vec<String> = p.to.iter().chain(&p.cc).map(|a| a.email.to_ascii_lowercase()).collect();
+    item.recipients.iter().filter(|r| !shown.contains(&r.to_ascii_lowercase())).cloned().collect()
+}
+
+// The Outbox messages read for their rows on this thread.
+#[cfg(test)]
+thread_local!(pub(crate) static ROWS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
 impl Session {
     /// Re-read the Outbox from disk.
     pub fn refresh_outbox(&mut self) {
@@ -12,6 +38,7 @@ impl Session {
         // (it was shown as it, and opened to be changed as it). Wherever the Outbox is read.
         if !before.iter().map(|(a, i)| (a.as_str(), *i)).eq(self.outbox.iter().map(|(a, i)| (a.as_str(), i.id))) {
             self.forget_opened_in(OUTBOX);
+            self.follow_outbox_rows(&before);
         }
     }
 
@@ -33,64 +60,79 @@ impl Session {
     }
 
     pub(crate) fn after_outbox_change(&mut self) {
-        let before: Vec<(String, u64)> = self.outbox.iter().map(|(a, i)| (a.clone(), i.id)).collect();
         self.refresh_outbox();
         if self.view == View::Outbox {
-            self.follow_outbox_rows(&before);
             self.refresh_list();
-            // The one being read is asked for again under the row it has now.
-            if let Some(key) = self.reading.as_ref().map(|r| r.key.clone()).filter(|k| k.folder == OUTBOX) {
-                self.show_again(&key);
-            }
+            self.show_outbox_again();
+        }
+    }
+
+    /// The Outbox message being read asked for again under the row it has now.
+    pub(crate) fn show_outbox_again(&mut self) {
+        if let Some(key) = self.reading.as_ref().map(|r| r.key.clone()).filter(|k| k.folder == OUTBOX) {
+            self.show_again(&key);
         }
     }
 
     /// An Outbox key counts rows, so a message's changes when one above it is sent or deleted.
     /// What's selected and what's open follow their messages to their new rows: left on the row
-    /// number, they were another message, and Delete then took that one, never sent.
+    /// number, they were another message, and Delete then took that one, never sent. So do a
+    /// message's window (one gone closes) and the window's dialogs ([`Self::take_replaced`]).
     fn follow_outbox_rows(&mut self, before: &[(String, u64)]) {
-        let now = &self.outbox;
-        let moved = |k: &MessageKey| -> Option<MessageKey> {
-            if k.folder != OUTBOX {
-                return Some(k.clone());
-            }
-            let (account, id) = before.get(usize::try_from(k.uid).ok()?.checked_sub(1)?)?;
-            let at = now.iter().position(|(a, i)| a == account && i.id == *id)?;
-            Some(MessageKey { uid: u32::try_from(at + 1).ok()?, ..k.clone() })
+        let key = |n: usize, account: &str| {
+            Some(MessageKey { account: account.to_string(), folder: OUTBOX.to_string(), validity: 0, uid: u32::try_from(n + 1).ok()? })
         };
-        let selection: Vec<MessageKey> = self.selection.iter().filter_map(&moved).collect();
-        let focus = self.focus.as_ref().and_then(moved);
-        let anchor = self.anchor.as_ref().and_then(moved);
-        let reading = self.reading.as_ref().map(|r| moved(&r.key));
-        (self.selection, self.focus, self.anchor) = (selection, focus, anchor);
-        match (reading, &mut self.reading) {
-            (Some(Some(key)), Some(r)) => r.key = key,
-            (Some(None), _) => self.reading = None,
-            _ => {}
-        }
+        let now: HashMap<(&str, u64), usize> = self.outbox.iter().enumerate().map(|(n, (a, i))| ((a.as_str(), i.id), n)).collect();
+        let moved: crate::session::Rekeyed = before
+            .iter()
+            .enumerate()
+            .map(|(n, (a, id))| (key(n, a), now.get(&(a.as_str(), *id)).and_then(|n| key(*n, a))))
+            .filter_map(|(was, is)| was.filter(|was| is.as_ref() != Some(was)).map(|was| (was, is)))
+            .collect();
+        let by_key: HashMap<&MessageKey, &Option<MessageKey>> = moved.iter().map(|(was, is)| (was, is)).collect();
+        // What's put aside while a command acts on another row too (found in GHSA-j6hp's
+        // twenty-ninth review: left on the row number, it came back as another message).
+        self.chosen_follows(|k| by_key.get(k).map_or_else(|| Some(k.clone()), |is| (*is).clone()));
+        let shown: Vec<MessageKey> = self.windows.iter().map(|w| w.key.clone()).filter(|k| k.folder == OUTBOX).collect();
+        self.rekeyed(moved);
+        // What was being decrypted for one was let go of with the rest.
+        shown.iter().for_each(|k| self.show_again(k));
     }
 
     /// Queued messages, as list rows. Their key is `(account, OUTBOX, 0, n)`, `n` counting from 1
     /// in Outbox order.
     pub(crate) fn outbox_summaries(&self) -> Vec<Summary> {
-        let Some(store) = &self.store else { return Vec::new() };
-        let mut out = Vec::new();
-        for (n, (account, item)) in self.outbox.iter().enumerate() {
+        let rows = self.outbox.iter().enumerate();
+        rows.filter_map(|(n, (account, item))| {
             let key = MessageKey { account: account.clone(), folder: OUTBOX.to_string(), validity: 0, uid: u32::try_from(n + 1).unwrap_or(u32::MAX) };
-            let raw = store.outbox_raw(account, item.id).unwrap_or_default();
-            let size = u32::try_from(raw.len()).unwrap_or(u32::MAX);
-            let flags = mailcraft_model::Flags { seen: true, ..Default::default() };
-            let mut m = mime::summary_from_full(&raw, key, flags, size, item.queued);
-            m.preview = match &item.error {
-                // Refused for good: it isn't tried again as it is, so not "yet".
-                Some(e) if item.refused => format!("Not sent, and not tried again until it's changed: {e}"),
-                Some(e) if e != "offline" => format!("Not sent yet: {e}"),
-                _ if item.not_before > self.clock.now => format!("Will be sent {}", mailcraft_model::dates::full_time(item.not_before, &self.clock)),
-                _ => "Waiting to be sent".to_string(),
-            };
-            out.push(m);
-        }
-        out
+            self.outbox_row(key, item)
+        })
+        .collect()
+    }
+
+    /// The Outbox message `item` as its list row, under `key`: read and parsed.
+    fn outbox_row(&self, key: MessageKey, item: &OutboxItem) -> Option<Summary> {
+        #[cfg(test)]
+        ROWS_READ.with(|n| n.set(n.get() + 1));
+        let raw = self.store.as_ref()?.outbox_raw(&key.account, item.id).unwrap_or_default();
+        let size = u32::try_from(raw.len()).unwrap_or(u32::MAX);
+        let flags = mailcraft_model::Flags { seen: true, ..Default::default() };
+        let mut m = mime::summary_from_full(&raw, key, flags, size, item.queued);
+        m.preview = match &item.error {
+            // Refused for good: it isn't tried again as it is, so not "yet".
+            Some(e) if item.refused => format!("Not sent, and not tried again until it's changed: {e}"),
+            Some(e) if e != "offline" => format!("Not sent yet: {e}"),
+            _ if item.not_before > self.clock.now => format!("Will be sent {}", mailcraft_model::dates::full_time(item.not_before, &self.clock)),
+            _ => "Waiting to be sent".to_string(),
+        };
+        Some(m)
+    }
+
+    /// The Outbox message `key` names, as its list row: for an AI agent's question to name it.
+    /// It alone is read (found in the thirtieth review: every one was, for each key asked about).
+    pub fn outbox_summary(&self, key: &MessageKey) -> Option<Summary> {
+        let (_, item) = self.outbox_entry(key)?;
+        self.outbox_row(key.clone(), &item)
     }
 
     /// The Outbox entry behind an Outbox key.
@@ -144,13 +186,14 @@ impl Session {
     pub fn send_outbox(&mut self) -> CmdResult {
         // Each account once, wherever its mail is in the Outbox.
         let mut accounts: Vec<String> = Vec::new();
-        for (a, _) in &self.outbox {
+        // An agent's: the accounts it sees alone (found in review).
+        for (a, _) in self.outbox.iter().filter(|(a, _)| self.reaches(a)) {
             if !accounts.contains(a) && self.send_block(a).is_none() {
                 accounts.push(a.clone());
             }
         }
         if accounts.is_empty()
-            && let Some(b) = self.outbox.first().and_then(|(a, _)| self.send_block(a))
+            && let Some(b) = self.outbox.iter().find(|(a, _)| self.reaches(a)).and_then(|(a, _)| self.send_block(a))
         {
             return Err(CmdError::Disabled(b.reason().into()));
         }
@@ -158,6 +201,41 @@ impl Session {
             self.jobs.push(Job::FlushOutbox { account: a.clone() });
         }
         Ok(serde_json::json!({ "accounts": accounts.len(), "messages": self.outbox.len() }))
+    }
+
+    /// The messages `outbox.send` sends with `key`, as things are: that one first, even held
+    /// back, then what's due in its account, which goes with it; with none, all that's due.
+    pub fn outbox_going(&self, key: Option<&MessageKey>) -> Vec<OutboxGoing> {
+        let Some(store) = &self.store else { return Vec::new() };
+        let named = key.map(|k| self.outbox_entry(k));
+        let one = match &named {
+            Some(None) => return Vec::new(),
+            Some(Some((a, i))) => Some((a.as_str(), i.id)),
+            None => None,
+        };
+        let goes = |a: &str, i: &OutboxItem| match one {
+            Some((account, id)) => a == account && (i.id == id || (!i.refused && i.not_before <= self.clock.now)),
+            None => self.reaches(a) && self.send_block(a).is_none() && !i.refused && i.not_before <= self.clock.now,
+        };
+        let mut out: Vec<OutboxGoing> = self
+            .outbox
+            .iter()
+            .filter(|(a, i)| goes(a, i))
+            .map(|(a, i)| {
+                let p = store.outbox_raw(a, i.id).and_then(|raw| mime::parse(&raw)).unwrap_or_default();
+                OutboxGoing {
+                    account: a.clone(),
+                    id: i.id,
+                    subject: p.subject.clone(),
+                    to: mailcraft_model::addr::format_field(&p.to),
+                    cc: mailcraft_model::addr::format_field(&p.cc),
+                    bcc: bcc_of(i, &p).join("; "),
+                    held_until: Some(i.not_before).filter(|at| *at > self.clock.now),
+                }
+            })
+            .collect();
+        out.sort_by_key(|g| one != Some((g.account.as_str(), g.id)));
+        out
     }
 
     /// Delete the selected Outbox messages (they are never sent). One that can't be is said: it
@@ -180,7 +258,11 @@ impl Session {
         if self.pending_marks.len() != before {
             self.save_pending_marks();
         }
-        self.reading = None;
+        // Another message being read stays open (an AI agent deletes one the user hasn't open:
+        // found in GHSA-j6hp's twenty-ninth review); one deleted goes with its row.
+        if self.reading.as_ref().is_some_and(|r| self.selection.contains(&r.key)) {
+            self.reading = None;
+        }
         self.selection.clear();
         self.focus = None;
         self.after_outbox_change();
@@ -212,9 +294,7 @@ impl Session {
         if let Some(email) = self.account(&account).map(|a| a.config.email.clone()) {
             self.strip_disclaimer(&email, &mut c);
         }
-        // Bcc isn't written into a message: it's the envelope recipients not in To or Cc.
-        let shown: Vec<String> = p.to.iter().chain(&p.cc).map(|a| a.email.to_ascii_lowercase()).collect();
-        let bcc: Vec<String> = item.recipients.iter().filter(|r| !shown.contains(&r.to_ascii_lowercase())).cloned().collect();
+        let bcc = bcc_of(&item, &p);
         c.bcc = if bcc.is_empty() { String::new() } else { format!("{}; ", bcc.join("; ")) };
         c.show_bcc = !bcc.is_empty();
         // What it answers comes with what the Outbox owed it, below.
@@ -240,8 +320,15 @@ impl Session {
                 c.mode = Some(if flag == Flag::Forwarded { ReplyMode::Forward } else { ReplyMode::Reply });
             }
         }
-        self.reading = None;
-        self.selection.clear();
+        // An agent's leaves what the user reads and has selected, but that message itself.
+        if !self.for_agent.get() || self.reading.as_ref().is_some_and(|r| r.key == *key) {
+            self.reading = None;
+        }
+        if self.for_agent.get() {
+            self.selection.retain(|k| k != key);
+        } else {
+            self.selection.clear();
+        }
         self.after_outbox_change();
         Ok(serde_json::json!({ "compose": id }))
     }

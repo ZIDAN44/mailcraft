@@ -485,6 +485,13 @@ impl Session {
     }
 
     pub(crate) fn after_removal(&mut self, next: Option<MessageKey>) {
+        // An AI agent's takes nothing from under the user: what they have open stays open, and
+        // nothing is opened for them (found in the twenty-eighth review).
+        if self.for_agent.get() && self.reading.as_ref().is_none_or(|r| self.listed(&r.key)) {
+            self.selection.clear();
+            self.focus = None;
+            return;
+        }
         self.reading = None;
         self.selection.clear();
         self.focus = None;
@@ -537,8 +544,15 @@ impl Session {
         }
     }
 
-    /// Put the last change back (Undo).
+    /// Put the last change back (Undo). An AI agent's puts back none in an account kept from
+    /// agents, and leaves it to be undone (found in the twenty-fourth review: the user's own
+    /// change there, put back by an agent's Undo).
     pub fn undo_last(&mut self) -> CmdResult {
+        if let Some(u) = self.undo.last()
+            && Self::undo_accounts(u).iter().any(|a| !self.reaches(a))
+        {
+            return Err(CmdError::Disabled("the last change is in an account kept from AI agents".into()));
+        }
         let u = self.undo.pop().ok_or_else(|| CmdError::Disabled("nothing to undo".into()))?;
         match u {
             Undo::Ops { ops } => {
@@ -583,6 +597,18 @@ impl Session {
             Undo::Folder { account, from, to } => self.folder_back(&account, &from, &to),
             Undo::Subject { key, subject } => self.subject_back(key, subject),
             Undo::Favorite(what) => self.favorite_back(what),
+        }
+    }
+
+    /// The accounts a change kept for Undo is in.
+    fn undo_accounts(u: &Undo) -> Vec<&str> {
+        match u {
+            Undo::Move { moves } => moves.iter().map(|(a, ..)| a.as_str()).collect(),
+            Undo::Ops { ops } | Undo::FollowUp { ops, .. } => ops.iter().map(|(a, _)| a.as_str()).collect(),
+            Undo::Folder { account, .. } => vec![account.as_str()],
+            Undo::Subject { key, .. } => vec![key.account.as_str()],
+            Undo::Favorite(crate::session::Favorite::Folder { folder, .. }) => vec![folder.account.as_str()],
+            Undo::Favorite(_) => Vec::new(),
         }
     }
 

@@ -45,6 +45,7 @@ pub(crate) use online_meeting::{add as online_meeting_add, remove as online_meet
 pub use repeat::Repeat;
 use repeat::repeat_row;
 use showing::writable_calendars;
+pub(crate) use snooze::subject_of;
 pub use snooze::{SnoozeForm, snooze};
 use task::category_chips;
 pub use task::{TaskForm, status_label, task};

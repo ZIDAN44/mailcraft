@@ -506,8 +506,15 @@ impl Session {
         if self.contacts.is_none() {
             let mine: Vec<String> =
                 self.accounts.iter().flat_map(|a| a.config.addresses().chain([a.config.username.as_str()])).map(str::to_string).collect();
-            let folders: Vec<(String, String)> =
-                self.accounts.iter().flat_map(|a| a.folders.iter().filter(|f| f.selectable).map(|f| (a.config.id.clone(), f.path.clone()))).collect();
+            // Not what's never been sent: Drafts (found in review, GHSA-j6hp-9m89-5m2c: a draft's
+            // lookalike recipient became someone the user writes to); a draft elsewhere is left
+            // out by its flag ([`ContactBook::add`]). The Outbox, kept apart, isn't among these.
+            let unsent = |f: &mailcraft_model::Folder| f.role == FolderRole::Drafts;
+            let folders: Vec<(String, String)> = self
+                .accounts
+                .iter()
+                .flat_map(|a| a.folders.iter().filter(|f| f.selectable && !unsent(f)).map(|f| (a.config.id.clone(), f.path.clone())))
+                .collect();
             let mut book = ContactBook::new();
             for (a, f) in folders {
                 for m in &self.folder_state(&a, &f).messages {

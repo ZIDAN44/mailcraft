@@ -480,10 +480,49 @@ fn a_data_file_account_with_nothing_in_it_is_found() {
     assert!(s.import_state("a2").is_none() && s.import_state("a3").is_none());
     assert!(s.run("account.resumeImport", &json!({"account": "a1"})).is_err(), "where it came from isn't known");
     assert!(s.run("account.restartImport", &json!({"account": "a1"})).is_err(), "a file is needed");
-    s.run("account.restartImport", &json!({"account": "a1", "path": "C:/Mail/Lost.pst"})).unwrap();
+    let file = outlook_file("import-orphan-file", "Lost.pst");
+    s.run("account.restartImport", &json!({"account": "a1", "path": file})).unwrap();
     assert!(matches!(s.take_jobs().as_slice(), [Job::ImportPst { account, resume: false, .. }] if account == "a1"));
     assert!(s.import_state("a1").unwrap().live);
-    assert_eq!(sources(&s)["a1"].path, "C:/Mail/Lost.pst");
+    assert_eq!(sources(&s)["a1"].path, file);
+}
+
+/// A file that starts as an Outlook data file does, in a folder of its own.
+fn outlook_file(folder: &str, name: &str) -> String {
+    let dir = scratch(folder);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join(name);
+    std::fs::write(&file, b"!BDN not really a data file").unwrap();
+    file.to_string_lossy().into_owned()
+}
+
+/// Found in review (GHSA-j6hp-9m89-5m2c): an import started again deleted what had come in
+/// before looking for the file it reads; with that gone, or not a data file, nothing came back.
+/// It's looked for first, and all stays as it is without it, the import stopped still waiting.
+#[test]
+fn an_import_started_again_without_its_file_deletes_nothing() {
+    let mut s = sample_session("import-restart-gone");
+    let file = outlook_file("import-restart-gone-file", "Archive.pst");
+    let id = import(&mut s, &file);
+    s.apply(Event::Folders { account: id.clone(), folders: vec![inbox(&id)] });
+    s.run("task.create", &json!({"account": id, "title": "Made here"})).unwrap();
+    s.run("account.stopImport", &json!({"account": id})).unwrap();
+    s.apply(ended(&id, 3, Some(StopHow::Cancel)));
+    s.take_jobs();
+    let whole = |s: &Session| {
+        (s.account(&id).unwrap().folders.len(), s.pim.get(&id).map_or(0, |p| p.tasks.len()), s.import_state(&id).is_some_and(|st| !st.live))
+    };
+    assert_eq!(whole(&s), (1, 1, true));
+    std::fs::write(&file, b"not one").unwrap();
+    assert!(s.run("account.restartImport", &json!({"account": id})).is_err(), "not a data file");
+    std::fs::remove_file(&file).unwrap();
+    assert!(s.run("account.restartImport", &json!({"account": id})).is_err(), "gone");
+    assert!(s.run("account.restartImport", &json!({"account": id, "path": scratch("import-restart-gone-no").to_string_lossy()})).is_err());
+    assert_eq!(whole(&s), (1, 1, true), "nothing went");
+    assert!(s.take_jobs().is_empty());
+    std::fs::write(&file, b"!BDN back").unwrap();
+    s.run("account.restartImport", &json!({"account": id})).unwrap();
+    assert!(s.account(&id).unwrap().folders.is_empty(), "read from the start");
 }
 
 /// The note an import keeps in its data file decides over `imports.json`: one recorded as running

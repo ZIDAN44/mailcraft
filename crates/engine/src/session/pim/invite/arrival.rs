@@ -287,11 +287,23 @@ impl Session {
         if cal.events.iter().any(|e| e.organizer.as_ref().is_some_and(|o| is_mine(&o.email, &mine))) {
             return false;
         }
-        if self.invite_problem(&cal, sender).is_some() {
+        if self.invite_problem(account, &cal, sender).is_some() {
             return false;
         }
         let events: Vec<CalEvent> = cal.events.iter().filter(|e| e.uid == uid).cloned().collect();
-        let stored = self.stored_parts(&uid).map(|(a, parts)| (a.to_string(), self.tentative_copy(&parts)));
+        let copy = self.stored_parts(&uid);
+        // The current copy's calendar: where an occurrence of its own goes.
+        let its = copy.as_ref().and_then(|(_, parts)| parts.first()).map(|e| e.calendar.clone());
+        // The user's answer to a part of that copy: its own, else the series' (found in
+        // GHSA-j6hp-9m89-5m2c's thirty-eighth review: whichever came first, a colleague's too, so
+        // one occurrence declined was accepted again as its organizer changed it).
+        let now: Vec<CalEvent> = copy.as_ref().map(|(_, p)| current_parts(p).into_iter().map(|e| e.event.clone()).collect()).unwrap_or_default();
+        let answer_to = |at: Option<i64>| {
+            let part = |at: Option<i64>| now.iter().find(move |s| s.recurrence_id == at);
+            let given = |s: &CalEvent| s.attendees.iter().find(|a| is_mine(&a.email, &mine)).map(|a| a.partstat.clone());
+            part(at).and_then(given).or_else(|| part(None).and_then(given))
+        };
+        let stored = copy.map(|(a, parts)| (a.to_string(), self.tentative_copy(&parts)));
         match (cal.method.as_deref(), stored) {
             (Some("REQUEST"), None) => {
                 let me = self.account(account).map(|a| a.config.email.clone()).unwrap_or_default();
@@ -322,18 +334,13 @@ impl Session {
                 }
                 let me = self.account(&account).map(|a| a.config.email.clone()).unwrap_or_default();
                 let p = self.pim_mut(&account);
-                // A new occurrence goes where the series is.
-                let calendar = p.events.iter().find(|s| s.event.uid == uid).map(|s| s.calendar.clone()).unwrap_or_else(|| LOCAL.into());
+                // A new occurrence goes where the series is, as it's current (found in
+                // GHSA-j6hp-9m89-5m2c's thirty-seventh review: where the first copy was).
+                let calendar = its.unwrap_or_else(|| LOCAL.into());
                 let mut remote = false;
                 for mut e in events {
                     // The user's answer stays, unless there's none yet.
-                    let kept = p
-                        .events
-                        .iter()
-                        .find(|s| s.event.uid == uid && (s.event.recurrence_id == e.recurrence_id || s.event.recurrence_id.is_none()))
-                        .and_then(|s| s.event.attendees.iter().find(|a| is_mine(&a.email, &mine)).map(|a| a.partstat.clone()))
-                        .filter(|_| !unanswered)
-                        .unwrap_or_else(|| "NEEDS-ACTION".into());
+                    let kept = answer_to(e.recurrence_id).filter(|_| !unanswered).unwrap_or_else(|| "NEEDS-ACTION".into());
                     set_answer(&mut e, &mine, &me, &kept);
                     remote |= put_occurrence(p, &calendar, e);
                 }

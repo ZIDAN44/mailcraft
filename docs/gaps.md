@@ -458,7 +458,18 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   keeps no forward secrecy, and a 1024-bit DHE key is too short. Using the system's TLS for such
   a server, when the user asks, would be a second TLS path through `net/src/stream.rs`.
 
-### 35. Which servers are one site's
+### 35. Mail copied into a Microsoft 365 account
+
+- **Impact:** Mail you copy or move into a Microsoft 365 account (one signed in through
+  Microsoft Graph) is kept there as drafts, as Outlook shows them too. Sent mail moved there
+  doesn't count as people you write to: they aren't suggested as you type an address, and mail
+  from their domains can be pointed out as a lookalike's.
+- **Workaround:** It fills back in as you send from that account. An Exchange account signed in
+  through EWS, or an IMAP one, keeps copies as they were.
+- **Cause:** Microsoft Graph makes a message from its source only as a draft, and a message's
+  draft state can't be changed once it's been saved.
+
+### 36. Which servers are one site's
 
 - **Impact:** MailCraft gives a calendar or contacts server the account's password, and follows
   a redirect with it, only on the account's own site: its mail server's, or its address's. A

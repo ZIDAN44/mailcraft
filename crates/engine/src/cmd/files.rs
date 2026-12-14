@@ -19,11 +19,19 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let m = mailcraft_model::mailto::parse(link).ok_or_else(|| CmdError::Params("not a mailto: link".into()))?;
             s.mailto_compose(&m)
         })
+        .agents_begin(Begins::Given)
         .params(r#"{"url": "mailto:…" (RFC 6068: to, cc, bcc, subject and body; nothing is attached)}"#),
         CommandSpec::new("file.open", "Open a mail file", "Another app › Open with MailCraft", open_mail_file)
-            .params(r#"{"path": string (.eml and .msg show the message; .ics adds its events to the calendar, .vcf its people to the contacts)}"#),
+            .params(r#"{"path": string (.eml and .msg show the message; .ics adds its events to the calendar, .vcf its people to the contacts)}"#)
+            // It reads a file on this computer: asked about every time, naming it (found in the
+            // sixteenth review: one that read a file could be let run without asking).
+            .asks(),
         CommandSpec::new("file.addToFolder", "Add message files to a folder", "Folder pane (files dropped on a folder)", add_to_folder)
-            .params(r#"{"paths": [string] (.eml and Outlook .msg files), "folder"?: string (the folder open), "account"?: string}"#),
+            .on_shown_folder()
+            .params(r#"{"paths": [string] (.eml and Outlook .msg files), "folder"?: string (the folder open), "account"?: string}"#)
+            // It reads a file on this computer: asked about every time, naming it (found in the
+            // sixteenth review: one that read a file could be let run without asking).
+            .asks(),
     ]
 }
 

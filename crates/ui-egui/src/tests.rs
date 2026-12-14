@@ -436,7 +436,7 @@ pub(crate) fn tour() {
         for d in [
             Dialog::add_account(),
             Dialog::move_to(),
-            Dialog::ConfirmDelete { count: 2, one: None },
+            Dialog::ConfirmDelete { count: 2, keys: Vec::new(), one: None },
             Dialog::ConfirmDeleteContact { uid: "zoe".into(), name: "Zoe Park".into() },
             Dialog::EmptySubject,
             Dialog::SendCheck(vec![
@@ -504,6 +504,7 @@ pub(crate) fn tour() {
                 url: "webcal://holidays.example/de.ics".into(),
                 name: String::new(),
                 google: None,
+                account: None,
                 error: Some("HTTP 404".into()),
             },
             Dialog::AddSharedMailbox { account: "sample".into(), address: "sales@contoso.example".into(), error: Some("already open".into()) },

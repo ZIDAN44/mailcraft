@@ -64,11 +64,11 @@ pub use security::{
 pub use send_receive::{SendReceive, TransferRow};
 pub use updates::{UpdateCheck, newer_release};
 pub use writing::{
-    AutoSave, Compose, Drafted, Quote, Reactions, SAVE_DRAFTS_MAX, SendBlock, SendCheck, TEMPLATE_TITLE_MAX, Template, UNDO_SEND_MAX, UndoHold,
-    signature_parts,
+    AutoSave, Compose, Drafted, OutboxGoing, Quote, Reactions, SAVE_DRAFTS_MAX, SendBlock, SendCheck, TEMPLATE_TITLE_MAX, Template, UNDO_SEND_MAX,
+    UndoHold, WrittenAs, signature_parts,
 };
 #[cfg(test)]
-pub(crate) use writing::{TEMPLATE_TEXT_MAX, TEMPLATES_MAX};
+pub(crate) use writing::{ROWS_READ, TEMPLATE_TEXT_MAX, TEMPLATES_MAX};
 // The message list's arrangement and rows, named here as before.
 #[cfg(test)]
 pub(crate) use mailboxes::arrange_list;
@@ -242,6 +242,11 @@ pub(crate) const STILL_COMING: &str = "its attachments are still downloading: a 
 /// The most messages open in their own windows at once.
 pub const MAX_WINDOWS: usize = 8;
 
+/// Messages whose key changed together: each as it was, and as it is (`None`: it's gone). One
+/// the server replaced by a copy (a subject changed, issue #392), or the Outbox's, which count
+/// its rows.
+pub type Rekeyed = Vec<(MessageKey, Option<MessageKey>)>;
+
 /// The message open in the reading pane (or in a window of its own).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reading {
@@ -344,6 +349,8 @@ pub struct Session {
     /// Where a range of selected messages starts (Shift+click, Shift+Down): it stays put while
     /// `focus`, the other end, moves (issue #26).
     pub anchor: Option<MessageKey>,
+    /// What the user has chosen, put aside while a command acts on other messages.
+    chosen: Vec<opening::Chosen>,
     /// The heading of the list the arrows stopped on, while no message has the focus, and which of
     /// those that say the same ([`Session::on_heading`]).
     pub(crate) heading: Option<(Row, usize)>,
@@ -518,9 +525,9 @@ pub struct Session {
     pub(crate) auto_archiving: accounts::AutoArchiving,
     /// Mail that arrived and may hold an invitation, waiting for its body (issue #20).
     pub(crate) arrived_invites: Vec<MessageKey>,
-    /// Messages the server replaced by a copy (a subject changed, issue #392), each as it was
-    /// and as it is, until the window has followed them ([`Session::take_replaced`]).
-    pub(crate) replaced: Vec<(MessageKey, MessageKey)>,
+    /// Messages whose key changed, until the window has followed them
+    /// ([`Session::take_replaced`]).
+    pub(crate) replaced: Vec<Rekeyed>,
     /// Answered invitations to put out of the way once the server has the answer (issue #101).
     pub(crate) tidy_waiting: Vec<invite::WaitingTidy>,
     /// New mail to announce (desktop notifications), oldest first.
@@ -569,6 +576,19 @@ pub struct Session {
     /// The account the command running names (its `account`): whose copy of an event it acts
     /// on, when two of the user's accounts each have one (issue #429; `find_event`).
     pub(crate) event_account: Option<String>,
+    /// The command running is an AI agent's ([`Session::run_for_agent`]), or what it would do is
+    /// being looked at ([`Session::as_agent`]): what it finds and acts on by itself, naming no
+    /// account, leaves out accounts kept from agents. A cell, so the look needs no `&mut`.
+    pub(crate) for_agent: std::cell::Cell<bool>,
+    /// The messages being written that an AI agent began, each as an agent last left it
+    /// ([`Session::agents_own`]).
+    pub(crate) agents_wrote: Vec<(u64, writing::AsMade)>,
+    /// An AI agent was given text of an encrypted message since MailCraft opened
+    /// ([`Session::agents_see_window`]).
+    pub(crate) agents_had_decrypted: bool,
+    /// The message AI agents' commands on the one being written act on, apart from the user's
+    /// ([`Session::agents_turn`]).
+    pub(crate) agents_at: Option<u64>,
     /// Each account's calendars and address books.
     pub pim: HashMap<String, mailcraft_model::pim::Pim>,
     /// The accounts whose calendars and contacts couldn't be read: never saved over.
@@ -637,6 +657,12 @@ impl Session {
         self.registry.clone()
     }
 
+    /// Commands of a test's own, in place of MailCraft's.
+    #[cfg(test)]
+    pub(crate) fn use_registry(&mut self, registry: Registry) {
+        self.registry = Arc::new(registry);
+    }
+
     /// Run a command by id. Disabled commands fail with [`CmdError::Disabled`]. A panic inside a
     /// command is caught and reported as an error rather than taking the app down.
     pub fn run(&mut self, id: &str, params: &Value) -> CmdResult {
@@ -667,21 +693,59 @@ impl Session {
         }
         // The messages it acts on named (issue #255): selected first, as clicks would, from the
         // list shown, as a click can.
+        // Given as no list of them (found in the seventh review: taken for none, it acted on
+        // whatever was selected), refused.
         if spec.on_selection
-            && let Some(keys) = params.get("keys").and_then(Value::as_array)
+            && let Some(given) = params.get("keys").filter(|k| !k.is_null())
         {
-            let keys: Vec<MessageKey> = keys.iter().filter_map(Value::as_str).filter_map(MessageKey::from_id).collect();
-            if keys.is_empty() || keys.iter().any(|k| self.index_of(k).is_none()) {
+            let listed = given.as_array().map(Vec::as_slice).unwrap_or_default();
+            let keys: Vec<MessageKey> = listed.iter().filter_map(Value::as_str).filter_map(MessageKey::from_id).collect();
+            if keys.is_empty() || keys.len() != listed.len() || keys.iter().any(|k| self.index_of(k).is_none()) {
                 return Err(CmdError::Params("`keys`: messages in the list shown (its folder opened first: folder.open)".into()));
+            }
+            // An AI agent's acts on those, and what the user selected stays selected (found in
+            // the twenty-eighth review: the agent's messages were left selected, and what the
+            // user did next was done to them).
+            if self.for_agent.get() {
+                let users = self.choose_instead(keys);
+                let result = self.run_spec(spec, id, params);
+                let users = self.chosen_before(users);
+                self.give_back_selection(users);
+                return result;
             }
             self.selection = keys;
         }
+        self.run_spec(spec, id, params)
+    }
+
+    /// What was selected before an agent's command selected others to act on, but what's no
+    /// longer listed. All of it gone, what the command went on to stays.
+    fn give_back_selection(&mut self, users: opening::Chosen) {
+        let kept: Vec<MessageKey> = users.selection.into_iter().filter(|k| self.listed(k)).collect();
+        if users.had && kept.is_empty() {
+            return;
+        }
+        self.selection = kept;
+        self.focus = users.focus.filter(|k| self.listed(k));
+        self.anchor = users.anchor.filter(|k| self.listed(k));
+    }
+
+    /// Which of `keys` are still in the list shown, as commands take them (`keys`): what a
+    /// dialog opened on them is still about.
+    pub fn still_listed(&self, keys: &[MessageKey]) -> Vec<MessageKey> {
+        keys.iter().filter(|k| self.listed(k)).cloned().collect()
+    }
+
+    fn run_spec(&mut self, spec: &crate::CommandSpec, id: &str, params: &Value) -> CmdResult {
         if let Some(why) = (spec.enabled)(self) {
             return Err(CmdError::Disabled(why.to_string()));
         }
         if let Some(why) = self.compaction_blocks(id, params) {
             return Err(CmdError::Disabled(why));
         }
+        // Here for every command on the message open, not in each (found in the thirty-first
+        // review: Reply and Forward had no such check, and answered whichever was open).
+        crate::cmd::on_the_message_named(self, spec, params)?;
         let locked = self.org_locked_run(id)?;
         let run = spec.run;
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self, params)));

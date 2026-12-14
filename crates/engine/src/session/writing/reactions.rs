@@ -70,6 +70,15 @@ impl Session {
         h.finish()
     }
 
+    /// Whom [`Session::react`] with `emoji` would mail, from the same message and by the same
+    /// rules: nothing is sent.
+    pub(crate) fn reaction_to(&self, key: Option<MessageKey>, emoji: &str) -> Result<Vec<EmailAddress>, CmdError> {
+        let shown = self.reading.as_ref().filter(|r| key.as_ref().is_none_or(|k| *k == r.key));
+        let original = shown.and_then(|r| r.parsed.as_ref()).ok_or_else(|| CmdError::Disabled("the message is still being read".into()))?;
+        let raw = mime::reaction(original, emoji, &EmailAddress::default(), &self.my_addresses(), 0, "none").map_err(CmdError::Params)?;
+        Ok(mime::parse(&raw).map(|p| p.to.into_iter().chain(p.cc).collect()).unwrap_or_default())
+    }
+
     /// React to the message shown (or `key`) with `emoji`: a reaction sent to its sender and
     /// everyone else it went to, from the account it came to.
     pub fn react(&mut self, key: Option<MessageKey>, emoji: &str) -> CmdResult {

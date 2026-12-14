@@ -138,8 +138,9 @@ pub struct UiState {
     pub(crate) search_tick: Option<web_time::Duration>,
     /// The time the search running has spent on each kind of its work, all told.
     pub(crate) search_times: app::SearchTimes,
-    /// Why the message being written couldn't be sent or saved, shown over it until dismissed.
-    pub compose_alert: Option<reading::ComposeAlert>,
+    /// Why a message being written (its id) couldn't be sent or saved, shown over that one
+    /// until dismissed.
+    pub compose_alert: Option<(u64, reading::ComposeAlert)>,
     /// A message started from another app (files sent to MailCraft, issue #96), whose window
     /// comes to the front once it opens: it opened behind the main window, which that launch had
     /// just brought forward.
@@ -238,6 +239,12 @@ pub struct UiState {
     pub(crate) editors: HashMap<u64, rich_edit::Editor>,
     /// The message whose window a dialog for messages belongs to (Save changes, Address Book).
     pub(crate) dialog_for: Option<u64>,
+    /// The message a dialog over one is about, as it was when it opened
+    /// ([`MailApp::dialog_keeps_to_its_message`]).
+    pub(crate) dialog_about: Option<mailcraft_engine::WrittenAs>,
+    /// The list (its revision) the dialog open last looked for its messages in
+    /// ([`MailApp::dialog_keeps_to_listed`]).
+    pub(crate) dialog_listed: Option<u64>,
     /// Check Names waits on a directory for the names of this message: checked again once the
     /// directory answers are no longer these (its `rev`).
     pub(crate) names_pending: Option<(u64, u64)>,

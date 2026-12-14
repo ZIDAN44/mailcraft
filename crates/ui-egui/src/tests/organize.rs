@@ -512,9 +512,13 @@ fn folder_search_finds_the_name_shown() {
     };
     a.ui.language = "de".into();
     for typed in ["posteingang", "inbox"] {
-        assert_eq!(rows(&mut a, Dialog::MoveTo { filter: typed.into(), copy: false, chosen: None }, typed), ["Posteingang"], "Move to, {typed:?}");
+        assert_eq!(
+            rows(&mut a, Dialog::MoveTo { keys: None, filter: typed.into(), copy: false, chosen: None }, typed),
+            ["Posteingang"],
+            "Move to, {typed:?}"
+        );
     }
-    assert_eq!(rows(&mut a, Dialog::MoveTo { filter: "entw".into(), copy: false, chosen: None }, "entw"), ["Entwürfe"]);
+    assert_eq!(rows(&mut a, Dialog::MoveTo { keys: None, filter: "entw".into(), copy: false, chosen: None }, "entw"), ["Entwürfe"]);
     let moving =
         |filter: &str| Dialog::MoveFolder { account: "sample".into(), folder: "Projects".into(), filter: filter.into(), chosen: None, error: None };
     for typed in ["posteingang", "inbox"] {

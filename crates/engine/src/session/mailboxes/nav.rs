@@ -246,6 +246,16 @@ impl Session {
         self.index_of(key).and_then(|i| self.list.get(i)).map(|m| &**m)
     }
 
+    /// A message by its key, in the list or not: among the flagged mail, or in its folder as
+    /// it's kept. What an agent's question names its messages by: an agent may open another
+    /// folder first, unasked.
+    pub fn known_summary(&self, key: &MessageKey) -> Option<&Summary> {
+        self.summary(key).or_else(|| self.todo_message(key)).or_else(|| {
+            let folder = self.cache.get(&(key.account.clone(), key.folder.clone()))?;
+            folder.messages.iter().find(|m| &m.key == key).map(|m| &**m)
+        })
+    }
+
     /// The selected messages (in list order), copied. What's drawn each frame uses
     /// [`Session::selected_iter`] or [`Session::first_selected`], which copy nothing; a command
     /// [`Session::selected_shared`].

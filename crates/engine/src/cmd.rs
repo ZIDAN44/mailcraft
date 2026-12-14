@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::JunkList;
 use crate::session::{ListFilter, MoveTarget, ReadingPane, SearchScope, View, parse_key};
 use crate::{CmdError, CmdResult, CommandSpec, Registry, Session, p, parse_local};
+use asking::{Begins, LOOKS, MOVES, OWN, READS, own_message, own_message_all_seen, own_message_named, own_message_own_data};
 
 fn has_selection(s: &Session) -> Option<&'static str> {
     if s.selection.is_empty() { Some("no message selected") } else { None }
@@ -79,9 +80,11 @@ macro_rules! quick_step {
     ($n:literal) => {
         CommandSpec::new(concat!("quickStep.", $n), concat!("Quick Step ", $n), "Home › Quick Steps", |s, _| s.run_quick_step(None, Some($n - 1)))
             .key(concat!("Mod+Shift+", $n))
-            .when(has_selection)
-            // One that forwards sends mail: agents are asked each time.
-            .asks_when(|s, _| s.quick_step_forwards(None, Some($n - 1)))
+            // The messages it acts on can be named (`keys`): an agent's is asked about with
+            // those selected then, not those selected when it's allowed (found in review).
+            .on_selection(has_selection)
+            // One that forwards sends mail, or moves or deletes it: agents are asked each time.
+            .asks()
     };
 }
 
@@ -97,12 +100,14 @@ fn set_module(s: &mut Session, module: crate::Module) -> CmdResult {
 }
 
 mod accounts;
+pub(crate) mod asking;
 mod compose;
 pub use compose::insert_picture_at;
 mod data_files;
 mod files;
 pub(crate) use files::message_preview;
 pub use files::{is_mail_file, is_message_file};
+pub use pim::{Replaced, Told};
 mod home;
 mod meetings;
 mod navigation;
@@ -135,6 +140,29 @@ pub fn registry() -> Registry {
     all.extend(signatures::commands());
     all.extend(templates::commands());
     Registry::new(all)
+}
+
+/// `key`, when the params give one, is the message open ([`CommandSpec::on_open_message`]): a
+/// command on the message open acts on no other (found in review: an agent's, asked about one
+/// message, acted on whichever was open by the time it was allowed).
+pub(crate) fn on_the_message_named(s: &Session, spec: &CommandSpec, v: &Value) -> Result<(), CmdError> {
+    // An event named (`uid`) is what it acts on, by a command that takes one.
+    let its_own = spec.names_any_message || (spec.params.contains("\"uid\"") && p::str(v, "uid").is_some());
+    if !spec.on_open_message || its_own { Ok(()) } else { open_is(s, v) }
+}
+
+/// [`on_the_message_named`], for a command that does act on the message open.
+fn open_is(s: &Session, v: &Value) -> Result<(), CmdError> {
+    // One given that names no message (`""`, a number) isn't none (found in the seventh review:
+    // taken for none, any message open was the one named).
+    if v.get("key").is_some_and(|k| !k.is_null()) && parse_key(v).is_none() {
+        return Err(CmdError::Params("`key` is not a message (account:validity:uid:folder)".into()));
+    }
+    match (parse_key(v), s.reading.as_ref()) {
+        (Some(k), Some(r)) if r.key != k => Err(CmdError::Disabled("the message open isn't the one named (`key`)".into())),
+        (Some(_), None) => Err(CmdError::Disabled("open a message first".into())),
+        _ => Ok(()),
+    }
 }
 
 /// `account` from the params, else the account of the folder on screen.
@@ -201,6 +229,16 @@ fn plain_file_size(path: &str) -> Result<u64, CmdError> {
         Ok(m) if !m.is_file() => Err(CmdError::Params(format!("{path} isn't a file"))),
         Ok(m) => Ok(m.len()),
     }
+}
+
+/// The first `n` bytes of the file at `path` (fewer, of a shorter one): that it's there and can
+/// be read, before what was made from it goes.
+pub(crate) fn read_head(path: &str, n: u64) -> Result<Vec<u8>, CmdError> {
+    use std::io::Read;
+    plain_file_size(path)?;
+    let mut head = Vec::new();
+    open_file(path)?.take(n).read_to_end(&mut head).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
+    Ok(head)
 }
 
 /// The file at `path` opened to read (after [`plain_file_size`]).

@@ -238,6 +238,21 @@ impl Note {
     }
 }
 
+impl Pim {
+    /// How many of its notes, tasks, events and contacts are kept nowhere else: only in
+    /// MailCraft, or not on the server yet (what an online-only account loses as MailCraft
+    /// closes; found in the twenty-second review, GHSA-j6hp-9m89-5m2c: closing didn't ask).
+    /// A web calendar's events are read again from its link.
+    pub fn kept_nowhere_else(&self) -> usize {
+        let web = |c: &str| self.subscribed.iter().any(|w| w.id == c);
+        let events = self.events.iter().filter(|e| !web(&e.calendar) && (e.calendar == LOCAL || e.href.is_empty())).count();
+        let cards = self.cards.iter().filter(|c| c.book == LOCAL || c.href.is_empty()).count();
+        let notes = self.notes.iter().filter(|n| n.href.is_empty()).count();
+        let tasks = self.tasks.iter().filter(|t| t.href.is_empty()).count();
+        events.saturating_add(cards).saturating_add(notes).saturating_add(tasks)
+    }
+}
+
 /// A note with where it lives: `href` is its item on the server (Exchange's Notes folder),
 /// empty for a note kept on this computer only.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

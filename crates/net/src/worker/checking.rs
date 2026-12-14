@@ -3,7 +3,7 @@
 //! then left, nothing read or written. What failed is said with where the fix is
 //! ([`CheckedAt`]), so the window can say it by the field it's about, while it's still open.
 
-use mailcraft_model::{Checked, CheckedAt};
+use mailcraft_model::{Checked, CheckedAt, IncomingServer};
 
 use super::routing::threads::spawn;
 use super::*;
@@ -59,23 +59,29 @@ pub(crate) fn settings(account: &AccountConfig, password: &str, smtp_password: O
 /// leave.
 fn incoming(acc: &AccountConfig, secret: &str) -> Result<()> {
     let user = acc.login_name();
-    if acc.pop.is_some() {
-        return crate::pop::open(acc, secret)?.quit();
+    // The account's own choice of it, as it connects, and as an agent's question names it.
+    match acc.incoming_server() {
+        // Signing in in the browser is its check ([`settings`]).
+        IncomingServer::Graph(_) => Ok(()),
+        IncomingServer::Pop(_) => crate::pop::open(acc, secret)?.quit(),
+        IncomingServer::Ews(url) => {
+            let agent = acc.user_agent.as_deref();
+            let url =
+                if url == crate::ews::AUTODISCOVER { crate::ews::autodiscover_as(&acc.email, user, secret, None, agent)? } else { url.to_string() };
+            crate::ews::Client::connect_as(&url, user, secret, &acc.email, agent)?;
+            Ok(())
+        }
+        IncomingServer::Jmap(url) => {
+            jmap::Client::connect(url, user, secret, false)?;
+            Ok(())
+        }
+        IncomingServer::Imap(imap) => {
+            let mut c = Client::connect_trusting(imap, crate::stream::Trusted::of(acc))?;
+            c.login_as(user, secret, acc.sign_in)?;
+            c.logout();
+            Ok(())
+        }
     }
-    if let Some(url) = &acc.ews {
-        let agent = acc.user_agent.as_deref();
-        let url = if url == crate::ews::AUTODISCOVER { crate::ews::autodiscover_as(&acc.email, user, secret, None, agent)? } else { url.clone() };
-        crate::ews::Client::connect_as(&url, user, secret, &acc.email, agent)?;
-        return Ok(());
-    }
-    if let Some(url) = &acc.jmap {
-        jmap::Client::connect(url, user, secret, false)?;
-        return Ok(());
-    }
-    let mut c = Client::connect_trusting(&acc.imap, crate::stream::Trusted::of(acc))?;
-    c.login_as(user, secret, acc.sign_in)?;
-    c.logout();
-    Ok(())
 }
 
 /// A server's check from how signing in went: a failure with where its fix is.

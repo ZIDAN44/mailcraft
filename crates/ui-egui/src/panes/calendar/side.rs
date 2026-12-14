@@ -343,7 +343,13 @@ fn more(s: &Session, ui: &mut Ui, acts: &mut Vec<Action>) {
     if !s.accounts.is_empty() {
         ui.add_space(4.0);
         if ui.link(RichText::new(tl!("Subscribe to a calendar…")).small()).clicked() {
-            acts.push(Action::Dialog(Dialog::SubscribeCalendar { url: String::new(), name: String::new(), google: None, error: None }));
+            acts.push(Action::Dialog(Dialog::SubscribeCalendar {
+                url: String::new(),
+                name: String::new(),
+                google: None,
+                account: None,
+                error: None,
+            }));
         }
         // Meetings in the Inbox from before the account came here (issue #237).
         ui.add_space(4.0);
@@ -364,7 +370,7 @@ fn not_synced(ui: &mut Ui, t: &Tokens, account: &str, email: &str, way: Calendar
                 acts.push(Action::Dialog(match way {
                     CalendarWay::Graph => Dialog::GraphCalendar { account: account.into(), email: email.into() },
                     CalendarWay::PrivateAddress => {
-                        Dialog::SubscribeCalendar { url: String::new(), name: email.into(), google: Some(account.into()), error: None }
+                        Dialog::SubscribeCalendar { url: String::new(), name: email.into(), google: Some(account.into()), account: None, error: None }
                     }
                 }));
             }

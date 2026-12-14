@@ -260,6 +260,20 @@ impl Store {
         &self.root
     }
 
+    /// The folders on disk MailCraft's own data is in: the cache's, and its data files' where
+    /// they're elsewhere. None for one in memory.
+    pub fn own_folders(&self) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        match &self.files.main {
+            Files::Disk => out.push(self.root.clone()),
+            #[cfg(not(target_arch = "wasm32"))]
+            Files::Packed(p) => out.extend([self.root.clone(), p.dir().to_path_buf()]),
+            _ => {}
+        }
+        out.retain(|p| !p.as_os_str().is_empty());
+        out
+    }
+
     fn folder_dir(&self, account: &str, folder: &str) -> PathBuf {
         self.account_dir(account).join(format!("f{:016x}", fnv64(folder)))
     }

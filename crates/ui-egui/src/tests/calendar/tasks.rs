@@ -368,7 +368,8 @@ fn a_task_list_is_made_from_the_tasks_pane() {
     frame(&ctx, &mut a, vec![]);
     let at = drawn_text(&ctx, &mut a, size).into_iter().find(|d| d.text == "New task list…").map(|d| d.rect).expect("the button");
     click(&ctx, &mut a, at.center());
-    let Some(Dialog::NewTaskList { name, .. }) = a.ui.dialog.as_mut() else { panic!("its dialog: {:?}", a.ui.dialog.is_some()) };
+    let Some(Dialog::NewTaskList { name, account, .. }) = a.ui.dialog.as_mut() else { panic!("its dialog: {:?}", a.ui.dialog.is_some()) };
+    assert_eq!(account.as_deref(), Some(id.as_str()), "the account it's made in, whichever is shown by then");
     *name = "Errands".into();
     a.act(crate::Action::Submit("task.newList", json!({"name": "Errands"})));
     assert!(a.ui.dialog.is_none(), "closed");

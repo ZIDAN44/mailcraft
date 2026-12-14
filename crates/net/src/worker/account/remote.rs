@@ -195,9 +195,9 @@ impl Conn {
                 r.map(|_| ())
             }
             Conn::Jmap(c) => jmap::append(c, jstate, folder, raw, &jmap_keywords(flags)).map(|_| ()),
-            // Exchange: EWS takes it as received (not a draft); Graph only makes drafts of what
-            // it's given whole.
-            Conn::Ews(c) => c.create_received(raw, jstate.mailbox(folder)?).map(|_| ()),
+            // Exchange: EWS takes it marked read and a draft as it was; Graph only makes drafts of
+            // what it's given whole.
+            Conn::Ews(c) => c.create_marked(raw, jstate.mailbox(folder)?, flags.seen, flags.draft).map(|_| ()),
             Conn::Graph(c) => crate::graph::append(c, jstate, folder, raw).map(|_| ()),
             Conn::Pop => crate::pop::file_locally(store, account, folder, raw, Flags { deleted: false, ..flags.clone() }, now()).map(|_| ()),
         }

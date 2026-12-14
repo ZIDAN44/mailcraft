@@ -133,8 +133,7 @@ impl Session {
             people.add(a);
         }
         domains.remove("");
-        let listed: BTreeSet<String> = self.prefs.org_domains.iter().filter_map(|d| lookalike::clean_domain(d)).collect();
-        let org = if listed.is_empty() { lookalike::own_domains(self.accounts.iter().map(|a| a.config.email.as_str())) } else { listed };
+        let org = self.org_domains_set();
         let stamp = self.senders_stamp();
         let check = SenderCheck::new(domains, people, own);
         // What's open says what the check says now (a sender just saved as a contact is fine).
@@ -158,6 +157,13 @@ impl Session {
     pub fn known_domains(&mut self) -> BTreeSet<String> {
         self.keep_senders();
         self.senders.as_ref().map(|s| s.check.domains().clone()).unwrap_or_default()
+    }
+
+    /// The organisation's domains as the settings make them, worked out now: those listed, else
+    /// the accounts' own (mail services left out).
+    pub(crate) fn org_domains_set(&self) -> BTreeSet<String> {
+        let listed: BTreeSet<String> = self.prefs.org_domains.iter().filter_map(|d| lookalike::clean_domain(d)).collect();
+        if listed.is_empty() { lookalike::own_domains(self.accounts.iter().map(|a| a.config.email.as_str())) } else { listed }
     }
 
     /// The organisation's domains, for the External tag: the ones the user listed, else those of

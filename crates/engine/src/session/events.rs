@@ -386,6 +386,12 @@ impl Session {
         let mut error = error;
         if let Some(c) = self.compose.iter_mut().chain(self.composes.iter_mut()).find(|c| c.id == id) {
             c.sending = false;
+            // The user sent it: theirs from then, whoever wrote it.
+            c.reopened = true;
+            // Sent, it's something written, though nothing was added to what it was made as.
+            if c.draft_id.is_empty() {
+                c.kept_nowhere();
+            }
             // From another of the account's addresses (issue #81): a server that
             // refuses it says so in words of its own, which don't name the cause.
             if !c.from.is_empty() {
