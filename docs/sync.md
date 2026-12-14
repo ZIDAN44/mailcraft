@@ -117,8 +117,9 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
     its first sync lists its newest window through one, and the link that ends it, kept in
     `jmap.json`, says what changed since at the next. A link Graph no longer knows (410) lists
     the folder again (another 40X with a lost sync state too); a server that refuses delta
-    queries has its folders listed whole, and so does a window past 5,000 (Keep all messages),
-    what a delta query filtered by date says at most.
+    queries has its folders listed whole, and so does a window past 5,000, what a delta query
+    filtered by date says at most. Keep all messages (no window) is brought up to date the same
+    way: its first round is the whole folder, by a delta query with no date filter (#499).
   - The Inbox is read every 2 minutes, and between the folders of a full sync that takes
     longer.
   - Calendars and contacts are mapped to MailCraft's PIM model. Microsoft To Do task lists and

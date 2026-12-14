@@ -16,9 +16,15 @@ const DELTA_PAGES: usize = 100_000;
 /// Changes one delta round says, at most.
 const DELTA_MAX: usize = 200_000;
 /// The biggest window a first round brings in: a delta query filtered by when mail came says
-/// 5,000 messages at most (Microsoft's documentation), and Keep all messages has no window to
-/// filter by. A bigger one is listed whole, as before.
+/// 5,000 messages at most (Microsoft's documentation). A bigger one is listed whole, as before,
+/// but for Keep all messages (no window, [`usize::MAX`]): its first round is the whole folder,
+/// unfiltered, which a delta query says however big (issue #499).
 const DELTA_WINDOW: usize = 5_000;
+
+/// Whether folders kept with `window` are brought up to date by delta queries.
+fn by_delta(window: usize) -> bool {
+    window <= DELTA_WINDOW || window == usize::MAX
+}
 
 /// How a delta round ended.
 #[derive(Debug)]
@@ -35,7 +41,7 @@ pub(super) enum Walk {
 /// [`super::sync_folder_as`]'s work, in the mailbox the folder is in.
 pub(super) fn sync(c: &Client, st: &mut State, store: &Store, (account, seen): (&str, u64), folder: &str, opts: &SyncOptions) -> Result<SyncReport> {
     let id = st.mailbox(folder)?.to_string();
-    if st.delta_refused || opts.window > DELTA_WINDOW {
+    if st.delta_refused || !by_delta(opts.window) {
         // (A link of a smaller window's, from before, isn't asked of the list kept now.)
         st.deltas.remove(&id);
         return window::sync_folder_as(c, st, store, account, folder, opts, seen);
@@ -97,15 +103,18 @@ fn keep_link(st: &mut State, id: &str, link: String) {
 }
 
 /// A folder's first delta round: its newest `window` messages (those received since the
-/// `window`th newest came), and the link to ask what changed.
+/// `window`th newest came; every one for Keep all messages), and the link to ask what changed.
 fn first_round(c: &Client, id: &str, window: usize) -> Result<Walk> {
+    let mut path = format!("/me/mailFolders/{}/messages/delta?$select={LIST_FIELDS}&{}", seg(id), reminder_expand());
+    if window == usize::MAX {
+        return walk(c, c.url(&path));
+    }
     let oldest = c.get(&format!(
         "/me/mailFolders/{}/messages?$top=1&$skip={}&$orderby=receivedDateTime%20desc&$select=receivedDateTime",
         seg(id),
         window.max(1) - 1
     ))?;
     let since = oldest.get("value").and_then(Value::as_array).and_then(|v| v.first()).and_then(|m| m.get("receivedDateTime")).and_then(Value::as_str);
-    let mut path = format!("/me/mailFolders/{}/messages/delta?$select={LIST_FIELDS}&{}", seg(id), reminder_expand());
     // (Its time as Graph wrote it, whatever it is: only what a time holds is sent.)
     if let Some(since) = since.filter(|t| t.bytes().all(|b| b.is_ascii_alphanumeric() || b"-:.+".contains(&b))) {
         path.push_str(&format!("&$filter=receivedDateTime%20ge%20{}", http::pct(since)));

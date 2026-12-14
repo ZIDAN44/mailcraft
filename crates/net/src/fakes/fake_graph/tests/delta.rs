@@ -156,22 +156,47 @@ fn a_link_graph_forgot_with_a_404_lists_the_folder_again() {
     assert!(s.1.deltas.contains_key(&inbox), "a new link");
 }
 
-/// Keep all messages (no window), or a window past what a filtered delta query says (5,000):
-/// the folder is listed whole, as before, and never asked to skip more than it holds; back to a
-/// smaller window, what changed is asked again.
+/// A window past what a filtered delta query says (5,000): the folder is listed whole, as
+/// before, and never asked to skip more than it holds; back to a smaller window, what changed is
+/// asked again.
 #[test]
 fn a_window_past_what_a_delta_query_says_is_listed_whole() {
     let (server, inbox, _, _) = inbox_of(4);
-    let mut s = signed_in(&server, "graph-delta-all");
-    for window in [usize::MAX, 5_001] {
-        let (r, calls) = sync(&server, &mut s, window);
-        assert!(!calls.iter().any(|c| c.contains("/messages/delta?") || c.contains("$skip=")), "{calls:?}");
-        assert!(calls.iter().any(|c| listing(c)), "{calls:?}");
-        assert_eq!(subjects(&s.2).len(), 4, "{r:?}");
-        assert!(!s.1.deltas.contains_key(&inbox));
-    }
+    let mut s = signed_in(&server, "graph-delta-past");
+    let (r, calls) = sync(&server, &mut s, 5_001);
+    assert!(!calls.iter().any(|c| c.contains("/messages/delta?") || c.contains("$skip=")), "{calls:?}");
+    assert!(calls.iter().any(|c| listing(c)), "{calls:?}");
+    assert_eq!(subjects(&s.2).len(), 4, "{r:?}");
+    assert!(!s.1.deltas.contains_key(&inbox));
     let (_, calls) = sync(&server, &mut s, 1000);
     assert!(calls.iter().any(|c| c.contains("/messages/delta?")), "{calls:?}");
+}
+
+/// Issue #499: Keep all messages (no window) was listed whole at every sync and every start:
+/// half an hour for 57,000 messages. Its first round is the whole folder, by a delta query with
+/// no date to filter by (nor a message to skip to); then what changed is asked, and nothing else.
+#[test]
+fn keep_all_messages_asks_only_what_changed_too() {
+    let (server, inbox, _, ids) = inbox_of(4);
+    let mut s = signed_in(&server, "graph-delta-all");
+    let (first, calls) = sync(&server, &mut s, usize::MAX);
+    assert_eq!(first.new, 4, "{calls:?}");
+    assert!(calls.iter().any(|c| c.contains("/messages/delta?") && !c.contains("receivedDateTime%20ge")), "unfiltered: {calls:?}");
+    assert!(!calls.iter().any(|c| listing(c) || c.contains("$skip=")), "{calls:?}");
+    assert!(s.1.deltas.contains_key(&inbox), "its link kept");
+    {
+        let mut d = server.data.lock().unwrap();
+        d.messages.retain(|m| m.id != ids[0]);
+        d.deliver(&inbox, &mail("Fresh", "fresh"), false, "2024-04-01T09:00:00Z");
+    }
+    let (r, calls) = sync(&server, &mut s, usize::MAX);
+    assert_eq!((r.new, r.removed), (1, 1), "{calls:?}");
+    assert!(!calls.iter().any(|c| listing(c) || c.contains("$skip=")), "not listed again: {calls:?}");
+    assert_eq!(subjects(&s.2), ["Fresh", "Note 3", "Note 2", "Note 1"]);
+    let (quiet, calls) = sync(&server, &mut s, usize::MAX);
+    assert!(!quiet.touched(), "{quiet:?}");
+    assert_eq!(calls.len(), 2, "what changed, and the counts: {calls:?}");
+    assert!(server.data.lock().unwrap().violations.is_empty());
 }
 
 /// Issue #463: after a message is sent, Sent Items is read at once and again as Graph files the
