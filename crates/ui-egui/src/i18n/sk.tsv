@@ -2497,7 +2497,7 @@ count	occurrences	opakovaní
 	Open Google Calendar's settings	Otvoriť nastavenia Kalendára Google
 	Meeting request	Pozvánka na schôdzu
 	Meeting cancelled	Schôdza zrušená
-	Meeting response	Odpoveď na schôdzu
+	Meeting response	Odpoveď na pozvánku
 	When	Kedy
 	You accepted	Prijali ste
 	You accepted tentatively	Prijali ste predbežne
@@ -2511,7 +2511,7 @@ count	occurrences	opakovaní
 	Room	Miestnosť
 	Equipment	Vybavenie
 	Read receipts	Potvrdenia o prečítaní
-	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Nové správy, odpovede a preposlania z týchto účtov žiadajú potvrdenie o prečítaní. Pre jednu správu ho môžete vypnúť počas písania.
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Nové správy, odpovede a preposlania z týchto kont žiadajú potvrdenie o prečítaní. Pre jednu správu ho môžete vypnúť počas písania.
 	First day of week	Prvý deň týždňa
 	Weeks start on it in the calendar and the lists	Týždne sa ním začínajú v kalendári a v zoznamoch
 	Work time taken from your mailbox	Pracovný čas prevzatý z vašej poštovej schránky
@@ -2617,8 +2617,8 @@ count	occurrences	opakovaní
 	Move events to the server's calendar	Presunúť udalosti do kalendára na serveri
 	Move folder	Presunúť priečinok
 	Move mailbox	Presunúť schránku
-	Move to Focused	Presunúť do Prioritné
-	Move to Other	Presunúť do Ostatné
+	Move to Focused	Presunúť do priečinka Prioritné
+	Move to Other	Presunúť do priečinka Ostatné
 	New messages in their own window	Nové správy v samostatnom okne
 	Next folder	Nasledujúci priečinok
 	Next free time for everyone	Ďalší voľný čas pre všetkých
@@ -2698,7 +2698,7 @@ count	occurrences	opakovaní
 	Show All Inboxes in Favorites	Zobraziť Všetku doručenú poštu v obľúbených
 	Show All Sent in Favorites	Zobraziť Všetku odoslanú poštu v obľúbených
 	Show Favorites	Zobraziť obľúbené
-	Show HTML formatted	Zobraziť HTML formátované
+	Show HTML formatted	Zobraziť formátované HTML
 	Show a task list	Zobraziť zoznam úloh
 	Show as conversations	Zobraziť ako konverzácie
 	Show more from the server	Zobraziť viac zo servera
@@ -2726,7 +2726,7 @@ count	occurrences	opakovaní
 	Wait before sending, to undo Send	Počkať pred odoslaním, aby sa dalo zrušiť odoslanie
 	What Ctrl+Enter does in a message	Čo robí Ctrl+Enter v správe
 	Work time	Pracovný čas
-	Write to a mailto: link	Napísať na adresu z odkazu mailto:
+	Write to a mailto: link	Napísať správu z odkazu mailto:
 	Your details for your organisation's signature	Vaše údaje pre podpis organizácie
 	It's kept on this computer if you save it, and in Drafts only encrypted.	Ak ju uložíte, zostane na tomto počítači a v priečinku Koncepty len zašifrovaná.
 	{n} messages are being written. They're kept in Drafts if you save them; those to be encrypted on this computer, and in Drafts only encrypted.	Píše sa {n} správ. Ak ich uložíte, zostanú v priečinku Koncepty; tie, ktoré sa majú zašifrovať, na tomto počítači a v priečinku Koncepty len zašifrované.
