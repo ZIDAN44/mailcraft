@@ -49,7 +49,7 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, (account, seen): (
         Some(link) => match walk(c, link)? {
             Walk::Done { items, gone, link } => {
                 let counts = c.counts(&id)?;
-                let said = said(&items);
+                let said = said(c, &id, &items)?;
                 let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Changes(said, items, gone), counts)?;
                 keep_link(st, &id, link);
                 return Ok(r);
@@ -65,7 +65,7 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, (account, seen): (
     match walked {
         Walk::Done { items, link, .. } => {
             let counts = c.counts(&id)?;
-            let said = said(&items);
+            let said = said(c, &id, &items)?;
             let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Newest(said, items), counts)?;
             keep_link(st, &id, link);
             Ok(r)
@@ -84,9 +84,22 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, (account, seen): (
     }
 }
 
-/// Each message's id and flags.
-fn said(items: &[Value]) -> Vec<(String, Flags)> {
-    items.iter().filter_map(|m| Some((m.get("id")?.as_str()?.to_string(), flags(m)))).collect()
+/// Each message's id and flags. A delta round can't ask for a flag's reminder (Microsoft 365
+/// refuses the `$expand`), so the flagged ones' are asked through `$batch`: the rest have none,
+/// and a reminder kept here isn't taken off by a round that didn't say it.
+fn said(c: &Client, folder: &str, items: &[Value]) -> Result<Vec<(String, Flags)>> {
+    let mut said: Vec<(String, Flags)> = items.iter().filter_map(|m| Some((m.get("id")?.as_str()?.to_string(), flags(m)))).collect();
+    let flagged: Vec<String> = said.iter().filter(|(_, f)| f.flagged).map(|(id, _)| id.clone()).collect();
+    if flagged.is_empty() {
+        return Ok(said);
+    }
+    let asked: HashMap<String, Flags> = c.still_in(folder, &flagged)?.into_iter().collect();
+    for (id, f) in &mut said {
+        if let Some(a) = asked.get(id.as_str()) {
+            f.reminder = a.reminder;
+        }
+    }
+    Ok(said)
 }
 
 /// The link to ask folder `id` next, kept; those of folders no longer listed forgotten.
@@ -105,7 +118,9 @@ fn first_round(c: &Client, id: &str, window: usize) -> Result<Walk> {
         window.max(1) - 1
     ))?;
     let since = oldest.get("value").and_then(Value::as_array).and_then(|v| v.first()).and_then(|m| m.get("receivedDateTime")).and_then(Value::as_str);
-    let mut path = format!("/me/mailFolders/{}/messages/delta?$select={LIST_FIELDS}&{}", seg(id), reminder_expand());
+    // (Without the reminders' `$expand`: Microsoft 365 refuses a delta query asking for it, HTTP
+    // 400 "Parsing OData Select and Expand failed"; [`said`] asks them of the flagged.)
+    let mut path = format!("/me/mailFolders/{}/messages/delta?$select={LIST_FIELDS}", seg(id));
     // (Its time as Graph wrote it, whatever it is: only what a time holds is sent.)
     if let Some(since) = since.filter(|t| t.bytes().all(|b| b.is_ascii_alphanumeric() || b"-:.+".contains(&b))) {
         path.push_str(&format!("&$filter=receivedDateTime%20ge%20{}", http::pct(since)));

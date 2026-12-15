@@ -68,4 +68,7 @@ fn a_flags_day_and_reminder_go_both_ways() {
     sync(&mut st);
     let m = kept(&store);
     assert!(!m.flags.flagged && m.flags.has(FOLLOW_UP_COMPLETE) && m.flags.reminder.is_none(), "{:?}", m.flags);
+    // All of it through delta queries, which Microsoft 365 takes only without the reminders'
+    // `$expand`: asked of the flagged apart.
+    assert!(!st.delta_refused && st.deltas.len() == 1, "{:?}", st.deltas);
 }
