@@ -137,16 +137,11 @@ impl Session {
         let stamp = self.senders_stamp();
         let check = SenderCheck::new(domains, people, own);
         // What's open says what the check says now (a sender just saved as a contact is fine).
-        if let Some(r) = self.reading.as_mut()
-            && let Some(p) = &r.parsed
-        {
-            let listed = p.bulk || self.list.iter().any(|m| m.key == r.key && m.bulk);
-            r.warning = check.check(&p.from, listed);
-        }
-        for w in self.windows.iter_mut() {
-            if let Some(p) = &w.parsed {
-                let listed = p.bulk || self.list.iter().any(|m| m.key == w.key && m.bulk);
-                w.warning = check.check(&p.from, listed);
+        let aside = self.chosen.iter_mut().filter_map(|c| c.reading.as_mut());
+        for r in self.reading.iter_mut().chain(aside).chain(&mut self.windows) {
+            if let Some(p) = &r.parsed {
+                let listed = p.bulk || self.list.iter().any(|m| m.key == r.key && m.bulk);
+                r.warning = check.check(&p.from, listed);
             }
         }
         self.senders = Some(Senders { at, stamp, check, org, written, written_domains });

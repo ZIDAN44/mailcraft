@@ -173,6 +173,8 @@ pub enum Action {
     OpenUrl(String),
     /// Run a command for the open dialog: it closes on success and shows the error otherwise.
     Submit(&'static str, Value),
+    /// [`Action::Submit`] on the invitation in this message ([`MailApp::submit_for_invitation`]).
+    SubmitForInvitation(MessageKey, &'static str, Value),
     /// Bring the main window to the front (after acting from a message window).
     FocusMain,
     /// Open the File page at a page.
@@ -205,8 +207,11 @@ pub enum Action {
     ActivityPanel,
     /// Choose an existing data file for the account being added (its mail comes in first).
     PickAccountDataFile,
-    /// An action from a message's own window, on that message (its attachments, Save As, Print).
+    /// An action from a message's own window, done to that message whatever the main window shows
+    /// ([`MailApp::act_in_window`]).
     InWindow(MessageKey, Box<Action>),
+    /// Several, one after another, until one fails.
+    InTurn(Vec<Action>),
     /// The window of a message goes on so many messages in the list (issue #391): the next, or
     /// with -1 the one before.
     StepWindow(MessageKey, i64),
@@ -363,19 +368,8 @@ impl MailApp {
                 }
                 inner => self.act(inner),
             },
-            Action::InWindow(key, inner) => {
-                // The window's message stands in as the open one while the action runs. The
-                // main window's copy only once it's read: the window's message is opened there as
-                // its action begins, and read on another thread, and an attachment dragged out
-                // of the window was named "attachment", not found in it yet (issue #120).
-                if self.session.reading.as_ref().is_some_and(|r| r.key == key && r.parsed.is_some()) {
-                    self.act(*inner);
-                } else if let Some(w) = self.session.windows.iter().find(|w| w.key == key).cloned() {
-                    let main = self.session.reading.replace(w);
-                    self.act(*inner);
-                    self.session.reading = main;
-                }
-            }
+            Action::InWindow(key, inner) => self.act_in_window(&key, *inner),
+            Action::InTurn(steps) => self.act_in_turn(steps),
             Action::StepWindow(key, by) => self.step_window(&key, by),
             // Closing.
             Action::CloseAnyway => self.close_anyway(),
@@ -396,7 +390,8 @@ impl MailApp {
             Action::CheckGuestNames(again) => self.check_guest_names(again),
             Action::GuestsFromBook => self.guests_from_book(),
             Action::Submit(id, p) => self.submit(id, p, false),
-            Action::Open(k) => self.run("list.open", json!({"key": k.to_id()})),
+            Action::SubmitForInvitation(key, id, p) => self.submit_for_invitation(&key, id, p),
+            Action::Open(k) => self.ui.step_failed = self.answer("list.open", json!({"key": k.to_id()})).is_none(),
             Action::Dialog(mut d) => {
                 // A folder's own AutoArchive file, when none is named yet: the one suggested
                 // beside the data files, as AutoArchive's settings suggest it (an empty box kept
@@ -557,10 +552,35 @@ impl MailApp {
                 if matches!(id, "search.clear" | "searchFolder.open") {
                     self.ui.search_text.clear();
                 }
-                self.run(id, p);
+                self.ui.step_failed = self.answer(id, p).is_none();
                 if super::keys::moves_focus(id) {
                     self.ui.scroll_to_focus = true;
                 }
+            }
+        }
+    }
+
+    /// Each of `steps`, until one fails: what follows was for what it would have done.
+    pub(crate) fn act_in_turn(&mut self, steps: Vec<Action>) {
+        for a in steps {
+            self.ui.step_failed = false;
+            self.act(a);
+            if self.ui.step_failed {
+                break;
+            }
+        }
+    }
+
+    /// What a frame was asked to do. A message that couldn't be opened or selected (it's out of
+    /// the list since) ends it: what came with it was for that message, and would be done to
+    /// whichever is selected.
+    pub(crate) fn act_all(&mut self, acts: Vec<Action>) {
+        for a in acts {
+            let chooses = matches!(a, Action::Open(_) | Action::Run("list.select", _));
+            self.ui.step_failed = false;
+            self.act(a);
+            if chooses && self.ui.step_failed {
+                break;
             }
         }
     }

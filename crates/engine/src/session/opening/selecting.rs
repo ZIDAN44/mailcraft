@@ -49,6 +49,35 @@ impl Session {
         }
     }
 
+    /// Every place a message is shown: the reading pane, the windows, and what the pane reads put
+    /// aside while another is acted on. A change to one shown is made in each, or it would be
+    /// undone as what was put aside is given back.
+    pub(crate) fn shown_copies(&self) -> impl Iterator<Item = &Reading> {
+        self.panes().chain(&self.windows)
+    }
+
+    /// [`Self::shown_copies`], to change them.
+    pub(crate) fn shown_copies_mut(&mut self) -> impl Iterator<Item = &mut Reading> {
+        let aside = self.chosen.iter_mut().filter_map(|c| c.reading.as_mut());
+        self.reading.iter_mut().chain(aside).chain(&mut self.windows)
+    }
+
+    /// [`Self::panes`], to change them.
+    pub(crate) fn panes_mut(&mut self) -> impl Iterator<Item = &mut Reading> {
+        self.reading.iter_mut().chain(self.chosen.iter_mut().filter_map(|c| c.reading.as_mut()))
+    }
+
+    /// What the reading pane shows, and what it did before that was put aside.
+    pub(crate) fn panes(&self) -> impl Iterator<Item = &Reading> {
+        self.reading.iter().chain(self.chosen.iter().filter_map(|c| c.reading.as_ref()))
+    }
+
+    /// The messages being read in the main window: not one whose own window is acted on, unless
+    /// it's read there too.
+    pub(crate) fn read_in_pane(&self) -> impl Iterator<Item = &MessageKey> {
+        self.panes().skip(usize::from(!self.stood_in.is_empty() && self.reading.is_some())).map(|r| &r.key)
+    }
+
     /// What was put aside `at` ([`Self::choose_instead`]), each message by the key it has now.
     pub(crate) fn chosen_before(&mut self, at: usize) -> Chosen {
         // One a command that panicked left is let go.

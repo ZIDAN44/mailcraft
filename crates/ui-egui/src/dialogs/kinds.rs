@@ -33,7 +33,10 @@ impl Dialog {
     /// other messages behind Delete permanently, and those were deleted).
     pub(crate) fn opened_on(&mut self, s: &Session) {
         match self {
-            Dialog::MoveTo { keys: keys @ None, .. } => *keys = Some(s.still_listed(&s.selection)),
+            Dialog::MoveTo { keys: keys @ None, window, .. } => {
+                *window = s.window_acted_on().is_some();
+                *keys = Some(if *window { s.window_acted_on().cloned().into_iter().collect() } else { s.still_listed(&s.selection) });
+            }
             Dialog::NewTaskList { account: account @ None, .. } => *account = s.new_task_list_account(),
             Dialog::SubscribeCalendar { account: account @ None, .. } => *account = s.current_account().map(|a| a.config.id.clone()),
             _ => {}
@@ -58,6 +61,9 @@ impl Dialog {
         let now = |k: &MessageKey| moved.get(k).cloned().unwrap_or_else(|| Some(k.clone()));
         match self {
             Dialog::ConfirmDelete { one: Some(key), .. } => return now(key).map(|k| *key = k).is_some(),
+            // The invitation it was opened on: gone, the meeting is the calendar's.
+            Dialog::PassMeeting(f) => f.message = f.message.as_ref().and_then(now),
+            Dialog::Propose(f) => f.message = f.message.as_ref().and_then(now),
             Dialog::FollowUp(f) => {
                 if let crate::pim_dialogs::follow_up::FollowUpTarget::Todo(key) = &mut f.target {
                     return MessageKey::from_id(key).is_none_or(|k| now(&k).map(|k| *key = k.to_id()).is_some());
@@ -70,9 +76,21 @@ impl Dialog {
         !keys.is_empty()
     }
 
+    /// Whether it was opened on the message of a window of its own, wherever the list is.
+    pub(crate) fn on_a_window(&self) -> bool {
+        matches!(self, Dialog::ConfirmDelete { window: true, .. } | Dialog::MoveTo { window: true, .. })
+    }
+
     /// Drop the messages it was opened on that aren't in the list any more. Whether some still
     /// are, or it isn't about any.
-    pub(crate) fn keeps_to_listed(&mut self, s: &Session) -> bool {
+    pub(crate) fn keeps_to_listed(&mut self, s: &mut Session) -> bool {
+        // A message's own window's: there while its folder has it, listed or not, and in memory
+        // or not (found in GHSA-j6hp-9m89-5m2c's thirtieth review: let go of, its dialog closed).
+        match self {
+            Dialog::ConfirmDelete { window: true, one: Some(key), .. } => return !s.gone_from_folder(key),
+            Dialog::MoveTo { window: true, keys: Some(keys), .. } => return keys.iter().any(|k| !s.gone_from_folder(k)),
+            _ => {}
+        }
         let Some(keys) = self.messages() else { return true };
         let still = s.still_listed(keys);
         if still.is_empty() {
@@ -212,11 +230,11 @@ impl Dialog {
     }
 
     pub fn move_to() -> Dialog {
-        Dialog::MoveTo { keys: None, filter: String::new(), copy: false, chosen: None }
+        Dialog::MoveTo { keys: None, filter: String::new(), copy: false, window: false, chosen: None }
     }
 
     pub fn copy_to() -> Dialog {
-        Dialog::MoveTo { keys: None, filter: String::new(), copy: true, chosen: None }
+        Dialog::MoveTo { keys: None, filter: String::new(), copy: true, window: false, chosen: None }
     }
 
     /// A new event (at a time, or the next hour).

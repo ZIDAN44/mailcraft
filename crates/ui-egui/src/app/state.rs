@@ -245,6 +245,11 @@ pub struct UiState {
     /// The list (its revision) the dialog open last looked for its messages in
     /// ([`MailApp::dialog_keeps_to_listed`]).
     pub(crate) dialog_listed: Option<u64>,
+    /// What the main window reads, while a message in a window of its own is drawn in its place
+    /// ([`crate::reading::window`]).
+    pub(crate) read_aside: Option<Option<mailcraft_engine::Reading>>,
+    /// Whether the command run last for an [`Action`] failed: what was to follow it doesn't.
+    pub(crate) step_failed: bool,
     /// Check Names waits on a directory for the names of this message: checked again once the
     /// directory answers are no longer these (its `rev`).
     pub(crate) names_pending: Option<(u64, u64)>,

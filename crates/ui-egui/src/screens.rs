@@ -135,7 +135,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
     vec![
         Some(Dialog::add_account()),
         Some(Dialog::move_to()),
-        Some(Dialog::ConfirmDelete { count: 2, keys: Vec::new(), one: None }),
+        Some(Dialog::ConfirmDelete { count: 2, keys: Vec::new(), one: None, window: false }),
         Some(Dialog::ConfirmDeleteContact { uid: "zoe".into(), name: "Zoe Park".into() }),
         Some(Dialog::EmptySubject),
         Some(Dialog::SendCheck(vec![

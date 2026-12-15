@@ -102,7 +102,7 @@ fn a_question_about_a_row_stays_on_its_message() {
     let (mut a, ctx, id) = outbox("agents-row-dialog", &["First", "Second", "Third"]);
     let store = a.session.store.clone().unwrap();
     let keys = vec![row(&a, "Second")];
-    a.ui.dialog = Some(Dialog::ConfirmDelete { count: 1, keys, one: None });
+    a.ui.dialog = Some(Dialog::ConfirmDelete { count: 1, keys, one: None, window: false });
     store.outbox_remove(&id, 11).unwrap();
     a.session.apply(MailEvent::Sent { account: id.clone(), id: 11 });
     for _ in 0..3 {
@@ -112,7 +112,7 @@ fn a_question_about_a_row_stays_on_its_message() {
     super::opened_on::answer(&ctx, &mut a, "Delete");
     assert_eq!(left(&a), ["Third"]);
     let keys = vec![row(&a, "Third")];
-    a.ui.dialog = Some(Dialog::ConfirmDelete { count: 1, keys, one: None });
+    a.ui.dialog = Some(Dialog::ConfirmDelete { count: 1, keys, one: None, window: false });
     store.outbox_remove(&id, 13).unwrap();
     a.session.apply(MailEvent::Sent { account: id, id: 13 });
     frame(&ctx, &mut a, vec![]);
@@ -144,9 +144,9 @@ fn a_dialog_follows_a_message_replaced_by_a_copy() {
     for n in 0..5u32 {
         let dialog = match n {
             0 => todo(&a, &key),
-            1 => Dialog::ConfirmDelete { count: 2, keys: vec![key.clone(), other.clone()], one: None },
-            2 => Dialog::ConfirmDelete { count: 1, keys: Vec::new(), one: Some(key.clone()) },
-            3 => Dialog::MoveTo { keys: Some(vec![key.clone(), other.clone()]), filter: String::new(), copy: false, chosen: None },
+            1 => Dialog::ConfirmDelete { count: 2, keys: vec![key.clone(), other.clone()], one: None, window: false },
+            2 => Dialog::ConfirmDelete { count: 1, keys: Vec::new(), one: Some(key.clone()), window: false },
+            3 => Dialog::MoveTo { keys: Some(vec![key.clone(), other.clone()]), filter: String::new(), copy: false, window: false, chosen: None },
             _ => Dialog::Snooze(Box::new(crate::pim_dialogs::SnoozeForm::for_selection(&a.session).unwrap())),
         };
         a.ui.dialog = Some(dialog);

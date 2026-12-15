@@ -51,6 +51,65 @@ fn held(s: &Session, account: &str, folder: &str) -> Vec<(String, bool, bool, Ve
     st.messages.iter().map(|m| (m.subject.clone(), m.flags.seen, m.flags.flagged, m.flags.keywords.clone())).collect()
 }
 
+/// Moved to another server from a window of its own: the window closes once the message is gone,
+/// not while its copy is on its way, nor when that server won't take it (found in
+/// GHSA-j6hp-9m89-5m2c's thirtieth review). One moved from the list leaves its window alone.
+#[test]
+fn a_window_closes_once_its_message_is_on_the_other_server() {
+    for window in [true, false] {
+        let (mut s, file, server, [first, _]) = two_accounts(&format!("across-window-{window}"));
+        s.run("list.open", &json!({"key": first.to_id()})).unwrap();
+        s.run("mail.copy", &json!({"folder": "INBOX", "account": file})).unwrap();
+        s.run("folder.open", &json!({"account": file, "folder": "INBOX"})).unwrap();
+        let there = s.list[0].key.clone();
+        s.run("message.popOut", &json!({"key": there.to_id()})).unwrap();
+        s.run("folder.open", &json!({"account": server, "folder": "INBOX"})).unwrap();
+        s.take_jobs();
+        let mv = |s: &mut Session| {
+            if window {
+                s.stand_in(&there);
+                s.run("mail.move", &json!({"folder": "Trash", "account": server})).unwrap();
+                s.stand_back();
+            } else {
+                s.run("folder.open", &json!({"account": file, "folder": "INBOX"})).unwrap();
+                s.run("list.selectAll", &json!({})).unwrap();
+                s.run("mail.move", &json!({"folder": "Trash", "account": server})).unwrap();
+            }
+            assert!(s.take_jobs().iter().any(|j| matches!(j, Job::FileCopies { .. })));
+        };
+        let filed = |s: &mut Session, done, failed| {
+            s.apply(Event::CopiesFiled { account: server.clone(), folder: "Trash".into(), done, failed, moved: true })
+        };
+        mv(&mut s);
+        assert_eq!(s.windows.len(), 1, "on its way");
+        filed(&mut s, vec![], vec![(there.clone(), "the mailbox is full".into())]);
+        assert_eq!(s.windows.len(), 1, "it stays, and its window");
+        mv(&mut s);
+        filed(&mut s, vec![there.clone()], vec![]);
+        assert!(held(&s, &file, "INBOX").is_empty());
+        assert_eq!(s.windows.is_empty(), window);
+    }
+}
+
+/// Moved to a data file from its window before it was downloaded: the window closes once it's
+/// come and gone there. Copied, it stays (found in GHSA-j6hp-9m89-5m2c's thirty-first review).
+#[test]
+fn a_window_closes_once_its_message_came_and_was_filed() {
+    for command in ["mail.move", "mail.copy"] {
+        let (mut s, file, _, [_, second]) = two_accounts(&format!("across-window-later-{command}"));
+        s.run("message.popOut", &json!({"key": second.to_id()})).unwrap();
+        s.stand_in(&second);
+        s.run(command, &json!({"folder": "INBOX", "account": file})).unwrap();
+        s.stand_back();
+        assert!(s.transfers.len() == 1 && s.windows.len() == 1, "waited for");
+        s.apply(Event::Body { key: second.clone(), raw: SECOND.to_vec() });
+        assert_eq!(held(&s, &file, "INBOX").len(), 1);
+        let moved = command == "mail.move";
+        assert_eq!(s.gone_from_folder(&second), moved);
+        assert_eq!(s.windows.is_empty(), moved, "{command}");
+    }
+}
+
 /// Moved into a data file's folder: the message is there, as it was marked and with its source,
 /// and deleted on its server only then. One not downloaded yet is asked for, stays where it is
 /// until it's here, and goes over when it comes.

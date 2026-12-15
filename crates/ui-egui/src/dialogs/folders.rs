@@ -11,7 +11,7 @@ pub(crate) fn key_ids(keys: &[MessageKey]) -> Vec<String> {
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
-        Dialog::ConfirmDelete { count, keys, one } => {
+        Dialog::ConfirmDelete { count, keys, one, window } => {
             ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, "Delete permanently?");
             let what = if *count == 1 {
@@ -24,6 +24,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             if ok {
                 // A row's own Delete: its message alone, as the button does.
                 acts.push(match one {
+                    // In a message's own window: that message, listed or not.
+                    Some(k) if *window => Action::InWindow(k.clone(), Box::new(Action::Run("mail.delete", json!({"permanent": true})))),
                     Some(k) => Action::Run("list.rowAction", json!({"key": k.to_id(), "action": "delete", "permanent": true})),
                     None => Action::Run("mail.delete", json!({"permanent": true, "keys": key_ids(keys)})),
                 });
@@ -31,7 +33,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
-        Dialog::MoveTo { keys, filter, copy, chosen } => {
+        Dialog::MoveTo { keys, filter, copy, window, chosen } => {
             let copy = *copy;
             let keys = keys.as_deref().unwrap_or_default();
             ui.set_width(crate::sizes::DIALOG_S);
@@ -97,8 +99,11 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             let only = (folders.len() == 1).then(|| folders.first().map(|f| (f.account.clone(), f.path.clone()))).flatten();
             let go = now.or_else(|| chosen.clone().filter(|_| ok || enter)).or_else(|| only.filter(|_| enter));
             if let Some((to, path)) = go {
-                let p = json!({"folder": path, "account": to, "keys": key_ids(keys)});
-                acts.push(Action::Run(if copy { "mail.copy" } else { "mail.move" }, p));
+                let id = if copy { "mail.copy" } else { "mail.move" };
+                acts.push(match keys {
+                    [k] if *window => Action::InWindow(k.clone(), Box::new(Action::Run(id, json!({"folder": path, "account": to})))),
+                    _ => Action::Run(id, json!({"folder": path, "account": to, "keys": key_ids(keys)})),
+                });
                 return false;
             }
             !cancel

@@ -39,7 +39,7 @@ fn held(a: &mut MailApp, role: FolderRole, subject: &str) -> usize {
 }
 
 /// The dialog's own button `label` clicked (not the ribbon's or a row's).
-pub(super) fn answer(ctx: &egui::Context, a: &mut MailApp, label: &str) {
+pub(crate) fn answer(ctx: &egui::Context, a: &mut MailApp, label: &str) {
     for _ in 0..3 {
         frame(ctx, a, vec![]);
     }

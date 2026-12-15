@@ -320,7 +320,9 @@ pub(super) fn new_mail(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 pub(super) fn delete(s: &mut Session, v: &Value) -> CmdResult {
-    if s.view == View::Outbox && s.search.is_none() {
+    // One in its own window is the Outbox's or not by itself, whatever folder is shown.
+    let window = s.window_acted_on().cloned();
+    if window.as_ref().map_or(s.view == View::Outbox && s.search.is_none(), |k| k.folder == crate::session::OUTBOX) {
         return s.delete_outbox_selection();
     }
     // A conversation's row stands for the whole conversation (issue #170); put back as it was
@@ -329,7 +331,7 @@ pub(super) fn delete(s: &mut Session, v: &Value) -> CmdResult {
     // An AI agent's messages named are each it was asked about, whole conversations already
     // (the window names them as it asks): none that came in since (found in the eighth review).
     let named = s.for_agent.get() && v.get("keys").is_some_and(|k| !k.is_null());
-    if !named {
+    if !named && window.is_none() {
         s.selection = s.with_conversations(&picked);
     }
     let done = delete_selection(s, v);
@@ -399,7 +401,7 @@ impl Session {
 }
 
 fn delete_selection(s: &mut Session, v: &Value) -> CmdResult {
-    let in_trash = s.view_role() == Some(FolderRole::Trash) && s.search.is_none();
+    let in_trash = s.view_role() == Some(FolderRole::Trash) && s.search.is_none() && s.window_acted_on().is_none();
     let all_in_trash = s
         .selected_shared()
         .iter()

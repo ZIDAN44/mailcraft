@@ -13,6 +13,8 @@ pub struct ProposeForm {
     /// Whose invitation it is, as it opened: another of the user's accounts may have one.
     pub account: Option<String>,
     pub uid: String,
+    /// The message with the invitation: it's the one a time is proposed for.
+    pub message: Option<mailcraft_engine::model::MessageKey>,
     pub summary: String,
     /// Local `YYYY-MM-DD` days, as the date boxes keep them, and the times as typed.
     pub date: String,
@@ -31,6 +33,7 @@ impl ProposeForm {
         ProposeForm {
             account: account.map(str::to_string),
             uid: e.uid.clone(),
+            message: None,
             summary: e.summary.clone(),
             date: local_date(e.start, s),
             start: local_time(e.start, s),
@@ -87,7 +90,7 @@ pub fn propose(ui: &mut Ui, f: &mut ProposeForm, t: &Tokens, acts: &mut Vec<Acti
         if widgets::primary_button(ui, "Send proposal", t, run.is_some()).clicked()
             && let Some(p) = run
         {
-            acts.push(Action::Submit("invite.propose", p));
+            acts.push(super::passing::submit_for(f.message.as_ref(), "invite.propose", p));
             keep = true;
         }
     });

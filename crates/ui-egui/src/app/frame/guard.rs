@@ -171,6 +171,18 @@ impl MailApp {
             return Some(payload);
         }
         log::error!("the window's {part:?} panicked and was stopped; MailCraft goes on");
+        // A message in its own window was acted on, or drawn, in place of the main window's: that
+        // one is given back, or what's clicked there next would be done to the window's. Guarded
+        // too, as above.
+        let back = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if let Some(read) = self.ui.read_aside.take() {
+                self.session.reading = read;
+            }
+            self.session.all_stand_back();
+        }));
+        if back.is_err() {
+            log::error!("giving the main window its message back panicked too");
+        }
         self.ui.dialog = None;
         self.session.notice(
             tl!("Something went wrong in the window, and what it was doing was stopped. MailCraft goes on; the log says where it happened."),

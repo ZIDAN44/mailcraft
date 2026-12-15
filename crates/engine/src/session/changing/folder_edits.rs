@@ -492,6 +492,11 @@ impl Session {
             self.focus = None;
             return;
         }
+        // In its own window: the main window goes on as it was ([`Session::stand_back`]).
+        if self.window_acted_on().is_some() {
+            self.selection.clear();
+            return;
+        }
         self.reading = None;
         self.selection.clear();
         self.focus = None;

@@ -525,8 +525,8 @@ impl Session {
     /// signature said: never one shown, which would ask for its key (a keychain or card prompt)
     /// again.
     fn keep_opened(&mut self, key: &MessageKey, entity: Vec<u8>, authenticated: bool) {
-        let (reading, windows) = (&self.reading, &self.windows);
-        let shown = |k: &MessageKey| reading.as_ref().is_some_and(|r| r.key == *k) || windows.iter().any(|w| w.key == *k);
+        let (reading, windows, chosen) = (&self.reading, &self.windows, &self.chosen);
+        let shown = |k: &MessageKey| reading.iter().chain(windows).chain(chosen.iter().filter_map(|c| c.reading.as_ref())).any(|r| r.key == *k);
         if let Some(gone) = self.opened.keep(key, entity, authenticated, shown) {
             self.pgp.forget_message(&gone);
         }
@@ -544,7 +544,7 @@ impl Session {
     /// A message shown (in the reading pane or a window of its own) shown again, its protection
     /// taken off and checked anew.
     pub(crate) fn show_again(&mut self, key: &MessageKey) {
-        let shown = self.reading.as_ref().is_some_and(|r| r.key == *key) || self.windows.iter().any(|w| w.key == *key);
+        let shown = self.shown_copies().any(|r| r.key == *key);
         if shown && let Some(raw) = self.body_raw(key) {
             for w in self.windows.iter_mut().filter(|w| w.key == *key) {
                 w.parsed = None;

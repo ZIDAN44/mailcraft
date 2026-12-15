@@ -78,6 +78,8 @@ pub enum Dialog {
         count: usize,
         keys: Vec<mailcraft_engine::model::MessageKey>,
         one: Option<mailcraft_engine::model::MessageKey>,
+        /// `one` from its own window: that message, whatever the list shows.
+        window: bool,
     },
     /// Closing MailCraft with messages being written (how many): save them as drafts?
     SaveOnClose(usize),
@@ -137,6 +139,8 @@ pub enum Dialog {
         keys: Option<Vec<mailcraft_engine::model::MessageKey>>,
         filter: String,
         copy: bool,
+        /// From a message's own window: that message, whatever the list shows.
+        window: bool,
         /// The folder picked (its account and path), which Move moves the mail to.
         chosen: Option<(String, String)>,
     },

@@ -830,10 +830,10 @@ impl MailApp {
         // frame was drawn and takes none of its units there: the next frame steps and shows it
         // now, not at the next wake (the settings tick: on a real file the results waited 2–5 s).
         let mut searched = false;
-        for a in acts {
+        for a in &acts {
             searched |= matches!(a, Action::Run(id, _) if id.starts_with("search")) || matches!(a, Action::Search(_));
-            self.act(a);
         }
+        self.act_all(acts);
         if searched || self.session.search_progress().is_some_and(|p| !p.done) {
             ctx.request_repaint();
         }

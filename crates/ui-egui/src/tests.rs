@@ -436,7 +436,7 @@ pub(crate) fn tour() {
         for d in [
             Dialog::add_account(),
             Dialog::move_to(),
-            Dialog::ConfirmDelete { count: 2, keys: Vec::new(), one: None },
+            Dialog::ConfirmDelete { count: 2, keys: Vec::new(), one: None, window: false },
             Dialog::ConfirmDeleteContact { uid: "zoe".into(), name: "Zoe Park".into() },
             Dialog::EmptySubject,
             Dialog::SendCheck(vec![

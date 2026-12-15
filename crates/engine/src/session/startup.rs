@@ -33,6 +33,7 @@ impl Session {
             focus: None,
             anchor: None,
             chosen: Vec::new(),
+            stood_in: Vec::new(),
             heading: None,
             folder_folds: None,
             reading: None,

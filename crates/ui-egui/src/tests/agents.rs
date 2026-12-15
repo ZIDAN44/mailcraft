@@ -12,7 +12,7 @@ mod changed;
 mod changes;
 mod later;
 mod numbers;
-mod opened_on;
+pub(super) mod opened_on;
 mod passed_on;
 mod plain;
 mod rows;

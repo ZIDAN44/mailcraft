@@ -310,8 +310,14 @@ impl MailApp {
         if !self.needs_delete_confirm() {
             return false;
         }
+        // In a message's own window: that message alone.
+        if let Some(key) = self.session.window_acted_on().cloned() {
+            self.open_over_this(Dialog::ConfirmDelete { count: 1, keys: Vec::new(), one: Some(key), window: true });
+            self.ui.focus_main = true;
+            return true;
+        }
         let keys = self.session.still_listed(&self.session.selection);
-        self.open_over_this(Dialog::ConfirmDelete { count: self.session.with_conversations(&keys).len(), keys, one: None });
+        self.open_over_this(Dialog::ConfirmDelete { count: self.session.with_conversations(&keys).len(), keys, one: None, window: false });
         true
     }
 
@@ -326,7 +332,7 @@ impl MailApp {
             return false;
         }
         let count = self.session.with_conversations(std::slice::from_ref(&key)).len();
-        self.ui.dialog = Some(Dialog::ConfirmDelete { count, keys: Vec::new(), one: Some(key) });
+        self.ui.dialog = Some(Dialog::ConfirmDelete { count, keys: Vec::new(), one: Some(key), window: false });
         true
     }
 

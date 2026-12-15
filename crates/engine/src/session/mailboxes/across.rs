@@ -38,6 +38,9 @@ pub(crate) struct Transfer {
     at: i64,
     /// Its Message-ID: put into an Inbox, it didn't arrive there.
     message_id: String,
+    /// Asked for in its own window, which closes once it's gone (found in GHSA-j6hp-9m89-5m2c's
+    /// thirtieth review: it stayed, with a message that wasn't there any more).
+    window: bool,
 }
 
 impl Session {
@@ -120,6 +123,7 @@ impl Session {
                 sent: false,
                 at: now,
                 message_id: m.message_id.clone(),
+                window: self.window_acted_on() == Some(&m.key),
             };
             // Exchange's text first is MailCraft's, not the message's: its source is asked for.
             match self.body_raw(&m.key).filter(|raw| !mime::is_text_first(raw)) {
@@ -239,6 +243,9 @@ impl Session {
             }
             let held = self.import_holds(&t.account).and_then(|()| if t.moved { self.import_holds(&t.key.account) } else { Ok(()) });
             let (account, folder, moved) = (t.account.clone(), t.folder.clone(), t.moved);
+            // Its window closes with it, as [`Session::copies_filed`]'s does (found in the
+            // thirty-first review: moved before it was downloaded, it stayed).
+            let window = t.window.then(|| t.key.clone());
             let kept = held.and_then(|()| {
                 let store = self.store.clone().ok_or_else(|| CmdError::Failed("there is nowhere to keep it".into()))?;
                 let mut filing = Filing::new(&store, &account, &folder).map_err(not_kept(&folder))?;
@@ -247,6 +254,11 @@ impl Session {
             });
             if let Err(e) = kept {
                 self.notice(e.to_string(), true);
+            }
+            if let Some(key) = window
+                && self.gone_from_folder(&key)
+            {
+                self.close_window(&key);
             }
         }
     }
@@ -275,7 +287,10 @@ impl Session {
         // Looked up by key (each answer was looked for in the whole list: 10,000 took 0.85 s).
         let answered: HashSet<&MessageKey> = done.iter().chain(failed.iter().map(|(k, _)| k)).collect();
         let done_count = done.len();
-        self.transfers.retain(|t| !(t.sent && t.account == account && t.folder == folder && answered.contains(&t.key)));
+        let ours = |t: &Transfer| t.sent && t.account == account && t.folder == folder;
+        let windows: Vec<MessageKey> =
+            self.transfers.iter().filter(|t| t.window && ours(t) && done.contains(&t.key)).map(|t| t.key.clone()).collect();
+        self.transfers.retain(|t| !(ours(t) && answered.contains(&t.key)));
         drop(answered);
         // Copies that couldn't be taken out where they were said so already: not "moved".
         let mut said = false;
@@ -286,6 +301,11 @@ impl Session {
             let open = self.selection.iter().any(|k| filed.contains(k));
             drop(filed);
             said = !self.remove_moved(done, folder);
+            for key in windows {
+                if self.gone_from_folder(&key) {
+                    self.close_window(&key);
+                }
+            }
             if open && !said {
                 self.after_removal(next);
             } else {

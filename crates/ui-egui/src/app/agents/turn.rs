@@ -101,7 +101,11 @@ impl MailApp {
             return;
         };
         d.opened_on(&self.session);
-        if self.ui.dialog_listed.replace(self.session.revision) == Some(self.session.revision) || d.keeps_to_listed(&self.session) {
+        // One about a message's own window is looked at each time: its folder needn't be the one
+        // listed, and changes on its server without the list changing (found in GHSA-j6hp-9m89-5m2c's
+        // thirty-first review: it stayed open on a message that was gone). It's one look in memory.
+        let listed = self.ui.dialog_listed.replace(self.session.revision) == Some(self.session.revision);
+        if (listed && !d.on_a_window()) || d.keeps_to_listed(&mut self.session) {
             return;
         }
         self.ui.dialog = None;

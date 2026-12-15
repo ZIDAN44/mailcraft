@@ -21,6 +21,8 @@ pub struct PassForm {
     /// user's accounts may organize it); `None`, the open invitation's.
     pub account: Option<String>,
     pub uid: String,
+    /// The message with the invitation, where it was opened from its card: it's the one passed on.
+    pub message: Option<mailcraft_engine::model::MessageKey>,
     pub summary: String,
     /// Who to, as typed.
     pub to: String,
@@ -37,12 +39,27 @@ impl PassForm {
             passing,
             account: account.map(str::to_string),
             uid: uid.to_string(),
+            message: None,
             summary: summary.to_string(),
             to: String::new(),
             people: PeopleBox::default(),
             occurrence,
             only_this: occurrence.is_some(),
         })
+    }
+
+    /// Opened from the invitation in message `key`.
+    pub fn from_message(mut self: Box<PassForm>, key: &mailcraft_engine::model::MessageKey) -> Box<PassForm> {
+        self.message = Some(key.clone());
+        self
+    }
+}
+
+/// A meeting dialog's answer, done on the invitation it was opened from, if it was from one.
+pub(super) fn submit_for(message: Option<&mailcraft_engine::model::MessageKey>, id: &'static str, p: Value) -> Action {
+    match message {
+        Some(key) => Action::SubmitForInvitation(key.clone(), id, p),
+        None => Action::Submit(id, p),
     }
 }
 
@@ -81,7 +98,7 @@ pub fn pass(ui: &mut Ui, f: &mut PassForm, t: &Tokens, acts: &mut Vec<Action>) -
         if f.only_this {
             p["occurrence"] = json!(f.occurrence);
         }
-        acts.push(Action::Submit(if delegate { "invite.delegate" } else { "invite.forward" }, p));
+        acts.push(submit_for(f.message.as_ref(), if delegate { "invite.delegate" } else { "invite.forward" }, p));
     }
     !cancel
 }

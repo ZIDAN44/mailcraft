@@ -351,6 +351,8 @@ pub struct Session {
     pub anchor: Option<MessageKey>,
     /// What the user has chosen, put aside while a command acts on other messages.
     chosen: Vec<opening::Chosen>,
+    /// The messages whose own windows are acted on ([`Session::stand_in`]), the last one now.
+    stood_in: Vec<opening::StoodIn>,
     /// The heading of the list the arrows stopped on, while no message has the focus, and which of
     /// those that say the same ([`Session::on_heading`]).
     pub(crate) heading: Option<(Row, usize)>,
@@ -687,9 +689,8 @@ impl Session {
         let spec = reg.get(id).ok_or_else(|| CmdError::Unknown(id.to_string()))?;
         // What the command acts on is the message as shown: its body, still being got ready on
         // another thread, is got ready here first (moving about the list doesn't wait for it).
-        if !spec.leaves_body && std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.finish_pending_body())).is_err() {
-            log::error!("the open message couldn't be shown");
-            PANICS_CAUGHT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if !spec.leaves_body {
+            self.pending_body_ready();
         }
         // The messages it acts on named (issue #255): selected first, as clicks would, from the
         // list shown, as a click can.
@@ -716,6 +717,14 @@ impl Session {
             self.selection = keys;
         }
         self.run_spec(spec, id, params)
+    }
+
+    /// The open message's body got ready here, where it's still being so on another thread.
+    fn pending_body_ready(&mut self) {
+        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.finish_pending_body())).is_err() {
+            log::error!("the open message couldn't be shown");
+            PANICS_CAUGHT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
     }
 
     /// What was selected before an agent's command selected others to act on, but what's no

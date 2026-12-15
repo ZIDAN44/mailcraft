@@ -7,6 +7,8 @@ pub(crate) const UNREADABLE: &str = "this message could not be read";
 
 mod files;
 pub(crate) use files::OpenedFile;
+mod in_window;
+pub(crate) use in_window::{StoodIn, folder_message};
 mod pictures;
 mod selecting;
 mod source;
@@ -215,6 +217,13 @@ impl Session {
         if key.account == OPENED_FILE && !self.windows.iter().any(|w| &w.key == key) {
             return Err(CmdError::Params(format!("`{}` is not open", key.to_id())));
         }
+        // One that couldn't be read or downloaded is asked for again (its window's Try again).
+        if let Some(at) = self.windows.iter().position(|w| &w.key == key && w.error.is_some()) {
+            let again = self.window_reading(key);
+            if let Some(w) = self.windows.get_mut(at) {
+                *w = again;
+            }
+        }
         if !self.windows.iter().any(|w| &w.key == key) {
             if self.windows.len() >= MAX_WINDOWS {
                 self.windows.remove(0);
@@ -324,7 +333,7 @@ impl Session {
 
     pub(super) fn show_body(&mut self, key: &MessageKey, raw: &[u8]) {
         // Signed or encrypted: what's inside is what's shown, the protection said beside it.
-        let shown = self.reading.as_ref().is_some_and(|r| &r.key == key) || self.windows.iter().any(|w| &w.key == key && w.parsed.is_none());
+        let shown = self.panes().any(|r| &r.key == key) || self.windows.iter().any(|w| &w.key == key && w.parsed.is_none());
         let (raw, security) = if shown { self.unwrap(key, raw) } else { (std::borrow::Cow::Borrowed(raw), None) };
         let text_first = mime::is_text_first(&raw);
         self.show_ready(key, &raw, None, text_first, security);
@@ -353,23 +362,19 @@ impl Session {
         }
         self.windows = windows;
         // Only the open message is laid out (bodies downloaded ahead aren't, each costing time).
-        if self.reading.as_ref().is_some_and(|r| &r.key == key)
-            && let parsed = parsed.unwrap_or_else(|| self.parse_for_reading(key, raw))
-            && let Some(r) = self.reading.as_mut()
-        {
-            r.error = if parsed.is_none() { Some(UNREADABLE.into()) } else { None };
-            r.parsed = parsed;
-            r.security = security;
-            r.text_first = text_first;
-        }
-        self.show_subject_waiting(key);
-        let from = self.reading.as_ref().filter(|r| &r.key == key).and_then(|r| r.parsed.as_ref()).map(|p| (p.from.clone(), p.bulk));
-        if let Some((from, bulk)) = from {
-            let warning = self.message_warning(key, &from, bulk);
-            if let Some(r) = self.reading.as_mut() {
-                r.warning = warning;
+        if self.panes().any(|r| &r.key == key) {
+            let parsed = parsed.unwrap_or_else(|| self.parse_for_reading(key, raw));
+            let from = parsed.as_ref().map(|p| (p.from.clone(), p.bulk));
+            let warning = from.and_then(|(from, bulk)| self.message_warning(key, &from, bulk));
+            for r in self.panes_mut().filter(|r| &r.key == key) {
+                r.error = parsed.is_none().then(|| UNREADABLE.to_string());
+                r.parsed.clone_from(&parsed);
+                r.warning.clone_from(&warning);
+                r.security.clone_from(&security);
+                r.text_first = text_first;
             }
         }
+        self.show_subject_waiting(key);
         self.request_pictures();
     }
 }
