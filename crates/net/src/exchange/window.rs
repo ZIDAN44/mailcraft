@@ -192,7 +192,7 @@ fn prefetch<W: Window>(
     let mut failures = AheadFailures::new();
     let mut pending: Vec<(MessageKey, Vec<u8>)> = Vec::new();
     let mut pending_bytes = 0usize;
-    c.fetch_sources(&wanted, opts, |n, raw| {
+    let stopped = c.fetch_sources(&wanted, opts, |n, raw| {
         let raw = match raw {
             Ok(raw) => {
                 failures.ok();
@@ -221,11 +221,14 @@ fn prefetch<W: Window>(
             }
         }
         Ok(())
-    })?;
+    });
+    // Those downloaded before a stop (a refused sign-in, failures running) are kept all the same,
+    // not downloaded again; the stop's error is said once they are.
     if !pending.is_empty() {
         if_kept(store, account, seen, || store.write_bodies(pending))?;
     }
     if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
+    stopped?;
     Ok(fetched)
 }
 
