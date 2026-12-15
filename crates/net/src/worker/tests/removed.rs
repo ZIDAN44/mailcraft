@@ -3,6 +3,8 @@
 use super::*;
 use crate::fakes::proxy::{Cut, Hang, Proxy};
 
+mod moved;
+
 /// Found in review: an account removed while its worker was syncing a folder had the folder's
 /// cache written back as the sync ended, and its files came back with the Inbox in them (an
 /// account added again by the same name would have had it). The sync writes nothing of it.

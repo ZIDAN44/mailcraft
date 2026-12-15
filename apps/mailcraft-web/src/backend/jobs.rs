@@ -167,6 +167,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::CheckUpdates
         | Job::StopSearch
         | Job::Remove { .. }
+        | Job::StartOver { .. }
         | Job::FetchUrl { .. }
         | Job::FetchCalendar { .. }
         | Job::Discover { .. }

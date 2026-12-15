@@ -26,13 +26,15 @@ use crate::{NetError, Result, smtp};
 /// Sends events and wakes the UI.
 #[derive(Clone)]
 struct Sink {
-    tx: Sender<Event>,
+    tx: Sender<(Event, Option<lives::Life>)>,
     wake: Arc<Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>,
+    /// The account it's for, where what's said is only for it as it is now ([`Pool::sink_of`]).
+    life: Option<lives::Life>,
 }
 
 impl Sink {
     fn emit(&self, e: Event) {
-        let _ = self.tx.send(e);
+        let _ = self.tx.send((e, self.life.clone()));
         self.wake();
     }
 
@@ -98,8 +100,15 @@ struct Shared {
     search: Arc<AtomicU64>,
     order: changes::Order,
     filing: Arc<changes::Filing>,
+    outbox_taken: OutboxTaken,
     sieve_port: u16,
 }
+
+/// The Outbox's messages that aren't to be sent, by account: each being sent now, by any of the
+/// pool's connections; those sent; and those refused for good that the Outbox couldn't be told of.
+/// A connection started again, or the one after a move, leaves them (found in the thirty-fourth
+/// review: it sent the one still being sent by the old connection again).
+type OutboxTaken = Arc<Mutex<std::collections::HashSet<(String, u64)>>>;
 
 /// What an account signs in with, shared by its connections: the password or refresh token, and
 /// the current access token (refreshed by one, used by both).
@@ -163,7 +172,7 @@ pub struct Pool {
     store: Store,
     creds: Arc<dyn Credentials>,
     sink: Sink,
-    rx: Receiver<Event>,
+    rx: Receiver<(Event, Option<lives::Life>)>,
     workers: HashMap<String, Handle>,
     configs: HashMap<String, AccountConfig>,
     pub opts: SyncOptions,
@@ -190,8 +199,12 @@ pub struct Pool {
     order: changes::Order,
     /// The drafts being filed on the server, shared with every worker (`changes/filing.rs`).
     filing: Arc<changes::Filing>,
+    /// The Outbox's messages sent or being sent, shared with every worker.
+    outbox_taken: OutboxTaken,
     /// The accounts removed, for the jobs about their keys still running (`keys.rs`).
     removed: Arc<keys::Removed>,
+    /// Each account as it is now, until it's removed or starts over (`lives.rs`).
+    lives: HashMap<String, lives::Life>,
 }
 
 use changes::{DraftOrder, keep_draft};
@@ -235,7 +248,7 @@ impl Pool {
         Pool {
             store,
             creds,
-            sink: Sink { tx, wake: Arc::new(Mutex::new(None)) },
+            sink: Sink { tx, wake: Arc::new(Mutex::new(None)), life: None },
             rx,
             workers: HashMap::new(),
             configs: HashMap::new(),
@@ -250,7 +263,9 @@ impl Pool {
             compacts: compact::Compacts::default(),
             order: changes::Order::default(),
             filing,
+            outbox_taken: OutboxTaken::default(),
             removed: Arc::default(),
+            lives: HashMap::new(),
         }
     }
 
@@ -265,7 +280,7 @@ impl Pool {
     /// newest for each account). Jobs held while a compaction had a data file to itself go on.
     pub fn poll(&mut self) -> Vec<Event> {
         self.release_compacted();
-        let mut events: Vec<Event> = self.rx.try_iter().collect();
+        let mut events: Vec<Event> = self.rx.try_iter().filter_map(|said| lives::still_for(&self.store, said)).collect();
         self.forget_unstarted();
         events.extend(self.indexer.latest());
         events
@@ -281,7 +296,10 @@ impl Pool {
             // The indexer's news isn't sent on the channel: looked at between slices.
             let left = end.saturating_duration_since(Instant::now());
             match self.rx.recv_timeout(left.min(Duration::from_millis(50))) {
-                Ok(e) => return Some(e),
+                Ok(said) => match lives::still_for(&self.store, said) {
+                    Some(e) => return Some(e),
+                    None => continue,
+                },
                 Err(RecvTimeoutError::Timeout) if !left.is_zero() => {}
                 Err(_) => return None,
             }
@@ -299,16 +317,17 @@ impl Pool {
         }
     }
 
-    /// What an account's connections share with the pool.
-    fn shared(&self) -> Shared {
+    /// What `account`'s connections share with the pool.
+    fn shared(&mut self, account: &str) -> Shared {
         Shared {
             store: self.store.clone(),
-            sink: self.sink.clone(),
+            sink: self.sink_of(account),
             opts: self.opts,
             creds: Some(self.creds.clone()),
             search: self.search.clone(),
             order: self.order.clone(),
             filing: self.filing.clone(),
+            outbox_taken: self.outbox_taken.clone(),
             sieve_port: self.sieve_port,
         }
     }
@@ -319,11 +338,11 @@ impl Pool {
         // The password is kept in the keychain, or read from it, by the account's own thread
         // (`credentials.rs`): the keychain may ask the user first (macOS, after an update), and
         // the window keeps drawing meanwhile.
-        let mut w = Worker::main_connection(account.clone(), self.shared(), password.map(|p| p.0));
+        let mut w = Worker::main_connection(account.clone(), self.shared(&account.id), password.map(|p| p.0));
         // No mail server (issue #61): its calendars and contacts are all its thread does.
         let calendars_only = account.is_calendar_only();
         if !calendars_only {
-            let q = w.second_connection(tx.clone(), self.shared());
+            let q = w.second_connection(tx.clone(), self.shared(&account.id));
             w.pair(q);
         }
         let handle = Handle::of(&w, tx);
@@ -383,6 +402,7 @@ mod data_files;
 mod edits;
 mod indexing;
 mod keys;
+mod lives;
 mod routing;
 
 /// The keychain entry of an account's calendar and contacts server's own password.
@@ -562,12 +582,11 @@ struct Worker {
     /// just given, to keep in the keychain, or `None` to read the one kept there.
     keychain: Option<Option<String>>,
     /// The second connection, started once the password is known.
-    quick_start: Option<Box<dyn FnOnce() + Send>>,
+    quick_start: Option<Box<dyn FnOnce(bool) + Send>>,
     /// Set when the keychain had no password ([`Handle::no_password`]).
     no_password: Arc<AtomicBool>,
-    /// Outbox messages sent, or refused for good, that the Outbox couldn't be told of (its files
-    /// couldn't be changed): not sent again while this runs.
-    outbox_done: std::collections::HashSet<u64>,
+    /// The Outbox's messages not to be sent by this connection.
+    outbox_taken: OutboxTaken,
 }
 
 /// Where an account keeps its folders' own windows.
@@ -587,6 +606,7 @@ impl Worker {
             search: Arc::default(),
             order: changes::Order::default(),
             filing: Arc::default(),
+            outbox_taken: OutboxTaken::default(),
             sieve_port: crate::sieve::PORT,
         };
         Worker::with(acc, auth, shared)
@@ -617,11 +637,20 @@ impl Worker {
     }
 
     /// The main connection's second one, `q`: started once the password is known (what's for it
-    /// waits in its queue till then).
+    /// waits in its queue till then), or, `false` given, handing over what's for it till the pool
+    /// lets go of the account.
     fn pair(&mut self, q: Worker) {
         let (qtx, qrx) = mpsc::channel();
         let name = format!("mail-{}-quick", self.acc.id);
-        self.quick_start = Some(Box::new(move || {
+        self.quick_start = Some(Box::new(move |signs_in| {
+            if !signs_in {
+                for job in qrx {
+                    if let Some(main) = &q.main {
+                        let _ = main.send(job);
+                    }
+                }
+                return;
+            }
             if let Err(e) = std::thread::Builder::new().name(name).spawn(move || q.run_quick(qrx)) {
                 log::warn!("the account's second connection didn't start: {e}");
             }
@@ -631,7 +660,7 @@ impl Worker {
 
     /// A connection of `acc`'s, signing in with `auth`, with what it shares with the pool.
     fn with(acc: AccountConfig, auth: Arc<Mutex<Auth>>, shared: Shared) -> Worker {
-        let Shared { store, sink, opts, creds, search, order, filing, sieve_port } = shared;
+        let Shared { store, sink, opts, creds, search, order, filing, outbox_taken, sieve_port } = shared;
         let folders = store.load_folders(&acc.id).unwrap_or_default();
         let jstate = if acc.is_api() { jmap::State::load(&store, &acc.id) } else { jmap::State::default() };
         // Online only (issue #4): nothing downloaded in full ahead of reading; a message comes
@@ -698,7 +727,7 @@ impl Worker {
             keychain: None,
             quick_start: None,
             no_password: Arc::default(),
-            outbox_done: std::collections::HashSet::new(),
+            outbox_taken,
         }
     }
 
@@ -741,6 +770,13 @@ impl Worker {
         let _ending = self.main.is_none().then(|| connect::ended::Ending(self.store.root().to_path_buf(), self.acc.id.clone()));
         self.status(SyncStatus::Connecting);
         if !self.settle_password() {
+            // Mail sent meanwhile is answered, once no more can come (found in the thirty-third
+            // review: dropped, a message closed while it was being sent was lost).
+            if let Some(hand_over) = self.quick_start.take() {
+                hand_over(false);
+            }
+            self.queue.extend(&rx);
+            self.keep_unsaved_drafts(&rx);
             return;
         }
         while !self.closed {

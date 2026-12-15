@@ -12,7 +12,7 @@ mod room;
 mod withdrawn;
 
 /// After GnuPG made the test keys (and before the S/MIME test certificates run out).
-const PGP_NOW: i64 = 1_800_000_000;
+pub(super) const PGP_NOW: i64 = 1_800_000_000;
 
 /// The sample session, at [`PGP_NOW`].
 fn session(name: &str) -> Session {
@@ -240,7 +240,7 @@ fn sending_with_pgp_encrypts_to_known_keys_and_self() {
     let sealed = mailcraft_mime::pgp::protect(&raw.0, Some(&mut sig), Some(&mut enc), hide_subject, "=_t").unwrap();
     assert!(String::from_utf8_lossy(&sealed).contains("Subject: [...]"));
     s.apply(Event::Protected { account: "sample".into(), id, raw: Some(Private(sealed)), error: None });
-    assert!(s.compose.as_ref().is_none_or(|c| c.id != id), "it went");
+    assert!(s.all_composes().all(|c| Some(c.id) != sent["protecting"].as_u64()), "it went");
     // Another recipient without a key: the window names them, and encryption that followed the
     // recipients (the account's option) turns off by itself.
     s.run("security.defaults", &json!({"autoEncrypt": true})).unwrap();

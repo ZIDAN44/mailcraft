@@ -56,6 +56,13 @@ struct Account {
     windows: HashMap<String, usize>,
 }
 
+impl Account {
+    /// What's said of its mail still to be sent, as it goes ([`crate::queue::unsent`]).
+    fn unsent(&self) -> Vec<Event> {
+        crate::queue::unsent(self.queue.iter().filter_map(|t| if let Task::Job(j) = t { Some(j.as_ref().clone()) } else { None }))
+    }
+}
+
 /// The account document with [`Account::windows`] (the desktop's, too).
 const WINDOWS: &str = "windows.json";
 
@@ -707,6 +714,7 @@ impl Backend for WebBackend {
                     let mut s = sh.borrow_mut();
                     let store = s.store.clone();
                     let old = s.accounts.remove(&id);
+                    s.events.extend(old.iter().flat_map(Account::unsent));
                     let generation = old.as_ref().map_or(1, |a| a.generation.wrapping_add(1));
                     let password = password.map(|p| p.0).or_else(|| old.as_ref().and_then(|a| a.password.clone()));
                     s.accounts.insert(
@@ -732,8 +740,10 @@ impl Backend for WebBackend {
                 wasm_bindgen_futures::spawn_local(poll(sh.clone(), id.clone(), generation));
                 wasm_bindgen_futures::spawn_local(push(sh.clone(), id, generation));
             }
-            Job::Remove { account } => {
-                sh.borrow_mut().accounts.remove(&account);
+            // No account here moves to Microsoft Graph.
+            Job::Remove { account } | Job::StartOver { account } => {
+                let gone = sh.borrow_mut().accounts.remove(&account);
+                gone.iter().flat_map(Account::unsent).for_each(|e| emit(sh, e));
                 indexing::job(sh, Job::StopIndex { account });
             }
             Job::StopSearch => sh.borrow_mut().search = 0,

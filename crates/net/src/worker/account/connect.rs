@@ -133,7 +133,7 @@ impl Worker {
         if let Some(r) = t.refresh.clone().filter(|r| *r != auth.secret) {
             auth.secret = r.clone();
             if let Some(c) = &self.creds
-                && let Err(e) = c.set(&self.acc, &r)
+                && let Some(Err(e)) = self.sink.while_on(|| c.set(&self.acc, &r))
             {
                 self.sink
                     .emit(Event::Notice { account: self.acc.id.clone(), message: format!("the new sign-in couldn't be saved in the keychain: {e}") });

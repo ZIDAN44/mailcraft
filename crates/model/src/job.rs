@@ -107,6 +107,10 @@ pub enum Job {
     Remember { account: AccountConfig, on: bool },
     /// Stop the worker and forget the stored password.
     Remove { account: String },
+    /// Stop the worker, and forget the stored password and everything else [`Job::Remove`] does
+    /// but the secret parts of the account's certificates and OpenPGP keys: it starts again under
+    /// the same id, reached another way (moved to Microsoft Graph).
+    StartOver { account: String },
     /// Refresh the folder list and every folder.
     SyncAll { account: String },
     /// Refresh one folder (new mail, flag changes, deletions).
@@ -311,7 +315,7 @@ pub enum Job {
     /// that of its certificate `signer` (DER; issue #81: the one that names the address the
     /// message is from), else of the one in use. `gcm`: AES-GCM, every recipient reads it. Its
     /// header fields go inside too (RFC 9788); encrypted with `hide_subject`, the Subject
-    /// outside is `[...]`. Answered by [`Event::Protected`].
+    /// outside is `[...]`. Answered by [`Event::Protected`] with the same `id`.
     Protect {
         account: AccountConfig,
         id: u64,
@@ -368,7 +372,7 @@ pub enum PgpWork {
     /// empty: not encrypted) a message about to be sent, as PGP/MIME; its header fields inside
     /// too, the Subject outside `[...]` with `hide_subject`. Signed with the account's key
     /// `signer` (its fingerprint; issue #81: the one that names the address the message is
-    /// from), else the one in use. Answered by [`Event::Protected`].
+    /// from), else the one in use. Answered by [`Event::Protected`] with the same `id`.
     Protect { id: u64, raw: Private, sign: bool, encrypt_to: Vec<Vec<u8>>, hide_subject: bool, signer: Option<String> },
     /// A draft of a message to be encrypted, encrypted to the account's own key first, then saved
     /// as [`Job::SaveDraft`] (or kept as [`Job::KeepDraft`], `keep`).
@@ -413,6 +417,7 @@ impl Job {
             }
             Job::FetchBody { key } => &key.account,
             Job::Remove { account }
+            | Job::StartOver { account }
             | Job::SyncAll { account }
             | Job::SyncFolder { account, .. }
             | Job::MoreMail { account, .. }

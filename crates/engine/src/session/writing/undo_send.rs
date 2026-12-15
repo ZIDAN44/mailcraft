@@ -59,19 +59,39 @@ impl Session {
             self.undo_holds.remove(at);
             return Err(CmdError::Failed("it has already gone".into()));
         }
-        let hold = self.undo_holds.remove(at);
         let store = self.store.clone().ok_or_else(|| CmdError::Failed("no mail cache".into()))?;
+        let Some((account, held)) = self.undo_holds.get(at).map(|h| (h.account.clone(), h.id)) else {
+            return Err(CmdError::Failed("there's no message to undo".into()));
+        };
+        // Its Undo and its watch go once it's out: left there, it still waits, as it did (found
+        // in the thirty-sixth review).
+        let raw = store.outbox_raw(&account, held);
+        store.outbox_remove(&account, held).map_err(|e| CmdError::Failed(format!("it couldn't be taken out of the Outbox: {e}")))?;
+        let hold = self.undo_holds.remove(at);
         // Not watched for a reply under the Message-ID it won't go with; its follow-up stays
         // with it, as written (issue #297).
-        if let Some(raw) = store.outbox_raw(&hold.account, hold.id) {
+        if let Some(raw) = raw {
             self.take_watch(&mime::written_message_id(&raw));
         }
-        store.outbox_remove(&hold.account, hold.id).map_err(|e| CmdError::Failed(format!("it couldn't be taken out of the Outbox: {e}")))?;
         // The Replied or Forwarded flag it owed its original goes back with it, for when it's sent.
         if self.pending_marks.remove(&hold.id).is_some() {
             self.save_pending_marks();
         }
-        let mut c = hold.compose;
+        // Another message from here on: were the one taken back going all the same, how that
+        // went would be said of this one (found in the thirty-fifth review).
+        // Nor is a save of it still on its way as it was sent this one's: that said done found no
+        // message, and this one never saved on its own again (found in the thirty-sixth).
+        let id = self.fresh_id();
+        let mut c = Compose {
+            id,
+            on_its_way: None,
+            saves: 0,
+            saved_as: None,
+            saved_at: None,
+            unlisted: false,
+            autosave: AutoSave::default(),
+            ..hold.compose
+        };
         // Its copy in Drafts went as it was sent: a new one is saved as it's written again.
         c.draft_id.clear();
         // So nothing has it as it is any more: it's something written, whatever it was saved as

@@ -137,9 +137,9 @@ fn one_the_user_sent_that_couldnt_be_signed_isnt_the_agents() {
     s.run_for_agent("mail.new", &json!({})).unwrap();
     s.run_for_agent("compose.update", &json!({"to": "ana@posteo.example", "subject": "Plans"})).unwrap();
     assert!(!asks(&s, "compose.discard", json!({})), "its own");
-    s.run("compose.send", &json!({})).unwrap();
+    let request = s.run("compose.send", &json!({})).unwrap()["request"].as_u64().unwrap();
     let id = s.compose.as_ref().unwrap().id;
-    s.apply(Event::Protected { account: "sample".into(), id, raw: None, error: Some("the key is gone".into()) });
+    s.apply(Event::Protected { account: "sample".into(), id: request, raw: None, error: Some("the key is gone".into()) });
     assert!(s.compose.as_ref().is_some_and(|c| c.id == id && c.error.is_some()));
     assert!(asks(&s, "compose.discard", json!({})) && asks(&s, "compose.update", json!({"body": "x"})));
 }

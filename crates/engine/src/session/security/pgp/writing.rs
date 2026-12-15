@@ -128,9 +128,10 @@ impl Session {
             }
         }
         let hide_subject = !self.smime_settings(&c.account).keep_subject;
+        let id = self.fresh_id();
         let work =
-            PgpWork::Protect { id: c.id, raw: Private(raw.to_vec()), sign: c.sign, encrypt_to, hide_subject, signer: Some(info.fingerprint.clone()) };
-        self.protecting.insert(c.id, Protecting { compose: c.clone(), from: from.to_string(), recipients: recipients.to_vec() });
+            PgpWork::Protect { id, raw: Private(raw.to_vec()), sign: c.sign, encrypt_to, hide_subject, signer: Some(info.fingerprint.clone()) };
+        self.protecting.insert(id, Protecting { compose: c.clone(), from: from.to_string(), recipients: recipients.to_vec() });
         Ok(Job::Pgp { account: config, work })
     }
 

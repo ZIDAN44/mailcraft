@@ -527,7 +527,7 @@ fn a_microsoft_account_moves_to_graph() {
     assert_eq!(c.identities.iter().map(|i| i.email.as_str()).collect::<Vec<_>>(), ["shop@hotmail.com"], "its other addresses too");
     assert_eq!((c.graph.as_deref(), c.oauth.as_deref()), (Some(mailcraft_model::GRAPH_URL), Some("microsoft")));
     let jobs = s.take_jobs();
-    assert!(jobs.iter().any(|j| matches!(j, Job::Remove { account } if *account == id)));
+    assert!(jobs.iter().any(|j| matches!(j, Job::StartOver { account } if *account == id)));
     assert!(jobs.iter().any(|j| matches!(j, Job::SignIn { account } if account.id == new && account.graph.is_some())));
     assert!(s.run("account.useGraph", &json!({"account": new})).is_err(), "already on Graph");
 }

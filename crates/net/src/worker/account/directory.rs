@@ -120,7 +120,7 @@ impl Worker {
         // A new refresh token in its place, as the mail's is.
         if let Some(r) = t.refresh.clone().filter(|r| *r != refresh)
             && let Some(c) = &self.creds
-            && let Err(e) = c.set_secret(&self.acc, DIRECTORY_SECRET, &r)
+            && let Some(Err(e)) = self.sink.while_on(|| c.set_secret(&self.acc, DIRECTORY_SECRET, &r))
         {
             log::warn!("{}: the directory's new sign-in couldn't be kept: {e}", self.acc.id);
         }

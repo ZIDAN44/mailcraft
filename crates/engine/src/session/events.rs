@@ -161,7 +161,12 @@ impl Session {
                     r.error = Some(error);
                 }
             }
-            Event::Sent { id, .. } => {
+            Event::Sent { account, id } => {
+                // Its account moved as it was going, the Outbox had it again (found in the
+                // thirty-fourth review).
+                if let Some(Err(e)) = self.store.as_ref().map(|s| s.outbox_remove(&account, id)) {
+                    log::warn!("{account}: message {id} was sent, and is still in the Outbox: {e}");
+                }
                 if let Some(c) = self.compose_by_id(id) {
                     self.finish_sent(&c, true, "Message sent".into());
                 } else {
@@ -378,12 +383,7 @@ impl Session {
     /// A message of `account`'s couldn't be sent ([`Event::SendFailed`]).
     fn send_failed(&mut self, account: &str, id: u64, error: String) {
         self.offer_graph(account, &error);
-        // Closed while it was being sent: open again, to be sent or kept.
-        if let Some(at) = self.sent_away.iter().position(|c| c.id == id) {
-            let mut c = self.sent_away.remove(at);
-            c.window = true;
-            self.open_compose(c);
-        }
+        self.open_sent_away(id);
         let mut error = error;
         if let Some(c) = self.compose.iter_mut().chain(self.composes.iter_mut()).find(|c| c.id == id) {
             c.sending = false;
@@ -399,6 +399,10 @@ impl Session {
                 error = format!("{error} (It was written from {}: the mail server may not allow sending from that address.)", c.from);
             }
             c.error = Some(error.clone());
+            // Its account gone: from one that can send.
+            if self.account(account).is_none() {
+                self.move_to_sending_account();
+            }
         }
         self.notice(format!("Not sent: {error}"), true);
         self.after_outbox_change();

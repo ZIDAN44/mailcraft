@@ -107,7 +107,8 @@ fn an_account_added_later_starts_afresh() {
 }
 
 /// Moved to Microsoft Graph, it starts again as a new account, still with its certificates, its
-/// choice to encrypt and the people's keys it knows.
+/// choice to encrypt and the people's keys it knows, under its id (what its keys' secret parts
+/// are kept by; the worker's own test is in `mailcraft-cli`, which has both).
 #[test]
 fn an_account_moved_to_graph_keeps_its_keys() {
     let mut s = sample_session("leaving-graph");
@@ -115,11 +116,100 @@ fn an_account_moved_to_graph_keeps_its_keys() {
     s.oauth_available = vec!["microsoft".into()];
     let first = added(&mut s, "first@example.org");
     let id = sealed_account(&mut s, "zoe@hotmail.com");
-    // Its old id is the first one free after: not the new one's.
     s.run("account.remove", &json!({"account": first})).unwrap();
+    s.take_jobs();
+    // Refused, nothing of it goes: it went, its keys with it, before it was found refused.
+    s.org.allowed_domains = Some(vec!["studio.example".into()]);
+    s.run("account.useGraph", &json!({"account": id})).unwrap_err();
+    assert!(s.pgp_key(&id).is_some() && s.take_jobs().is_empty());
+    s.org.allowed_domains = None;
     let new = s.run("account.useGraph", &json!({"account": id})).unwrap()["account"].as_str().unwrap().to_string();
+    assert_eq!(new, id, "though another is free before it");
+    let jobs = s.take_jobs();
+    assert!(matches!(&jobs[..], [Job::StartOver { account }, .., Job::SignIn { .. }] if *account == id), "{jobs:?}");
     assert!(s.identity(&new).is_some() && s.pgp_key(&new).is_some() && s.smime_settings(&new).encrypt);
     assert!(s.pgp_settings(&new).known["ana@posteo.example"].trusted());
     let kept: crate::PgpSettings = s.store.as_ref().unwrap().load_account_doc(&new, crate::PGP_DOC).unwrap();
     assert!(kept.known.contains_key("ana@posteo.example"), "on disk too");
+}
+
+/// Found in the thirty-second review: a message closed while it was being signed was let go as
+/// its account was removed or moved, and shown nowhere. It wasn't sent: it's open again.
+#[test]
+fn a_message_being_signed_as_its_account_leaves_comes_back() {
+    for leave in ["account.remove", "account.useGraph"] {
+        let mut s = sample_session("leaving-signing");
+        s.clock.now = LATER;
+        s.oauth_available = vec!["microsoft".into()];
+        let id = s.run("account.add", &json!({"email": "riley@hotmail.com", "oauth": "microsoft"})).unwrap()["account"].as_str().unwrap().to_string();
+        s.apply(Event::Identity { account: id.clone(), chain: riley().chain, older: Vec::new(), for_reading: false, error: None });
+        for closed in [true, false] {
+            s.run("mail.new", &json!({"account": id})).unwrap();
+            s.run("compose.update", &json!({"to": "ana@posteo.example", "subject": "Reel", "body": "Frames"})).unwrap();
+            s.run("compose.security", &json!({"sign": true})).unwrap();
+            assert!(s.run("compose.send", &json!({})).unwrap().get("protecting").is_some(), "{leave}");
+            if closed {
+                s.run("compose.close", &json!({})).unwrap();
+            }
+        }
+        s.run(leave, &json!({"account": id})).unwrap();
+        let back: Vec<_> = s.all_composes().map(|c| (c.sending, c.error.is_some(), c.subject.as_str(), c.body.starts_with("Frames"))).collect();
+        assert_eq!(back, [(false, true, "Reel", true); 2], "{leave}");
+        // Moved, as it was written: the sample account, which sends meanwhile, has a signature.
+        if leave == "account.useGraph" {
+            assert!(s.all_composes().all(|c| c.account == id && c.body == "Frames"), "{:?}", s.all_composes().collect::<Vec<_>>());
+        }
+    }
+}
+
+/// Found in the thirty-third review: a message being signed as its account moved, open again,
+/// changed and sent anew, was answered by the first time's answer: the old text, signed, went to
+/// the new recipients. Each answer is for what was asked then.
+#[test]
+fn a_late_signature_is_not_for_the_message_sent_since() {
+    let mut s = sample_session("leaving-signed-late");
+    s.clock.now = LATER;
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "riley@hotmail.com", "oauth": "microsoft"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.apply(Event::Identity { account: id.clone(), chain: riley().chain, older: Vec::new(), for_reading: false, error: None });
+    let k = pgp::read_secret_key(&pgpdata("riley-secret.asc"), "").unwrap();
+    s.apply(Event::PgpKeys { account: id.clone(), keys: vec![k.public], imported: Some(k.info.fingerprint), error: None });
+    let asked = |s: &mut Session| {
+        let request = s.run("compose.send", &json!({})).unwrap()["request"].as_u64();
+        let of = |j: &Job| match j {
+            Job::Protect { id, .. } | Job::Pgp { work: mailcraft_model::PgpWork::Protect { id, .. }, .. } => Some(*id),
+            _ => None,
+        };
+        assert_eq!(s.take_jobs().iter().find_map(of), request, "named by what was asked");
+        request.unwrap()
+    };
+    let answer = |id: u64, text: &str| {
+        let raw = format!("From: riley@hotmail.com\r\nSubject: Reel\r\n\r\n{text}\r\n").into_bytes();
+        Event::Protected { account: String::new(), id, raw: Some(mailcraft_model::Private(raw)), error: None }
+    };
+    for scheme in ["smime", "pgp"] {
+        if scheme == "pgp" {
+            s.clock.now = super::pgp::PGP_NOW;
+        }
+        s.run("mail.new", &json!({"account": id})).unwrap();
+        s.run("compose.update", &json!({"to": "ana@posteo.example", "subject": "Reel", "body": "For Ana alone"})).unwrap();
+        s.run("compose.security", &json!({"sign": true, "scheme": scheme})).unwrap();
+        let first = asked(&mut s);
+        if scheme == "smime" {
+            s.run("account.useGraph", &json!({"account": id})).unwrap();
+        } else {
+            s.forget_protecting(&id);
+        }
+        s.run("compose.update", &json!({"to": "bo@x.example", "body": "For Bo"})).unwrap();
+        let second = asked(&mut s);
+        s.apply(answer(first, "For Ana alone"));
+        assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::Send { .. })), "{scheme}: the old text sent");
+        assert!(s.compose.as_ref().is_some_and(|c| c.sending), "{scheme}: still being signed");
+        s.apply(answer(second, "For Bo"));
+        let sent = s.take_jobs().into_iter().find_map(|j| if let Job::Send { raw, recipients, .. } = j { Some((raw, recipients)) } else { None });
+        let (raw, to) = sent.unwrap_or_else(|| panic!("{scheme}: not sent"));
+        assert!(String::from_utf8_lossy(&raw).contains("For Bo") && to == ["bo@x.example"], "{scheme}");
+        let written = s.compose.as_ref().unwrap().id;
+        s.apply(Event::Sent { account: id.clone(), id: written });
+    }
 }

@@ -13,7 +13,7 @@
 use super::*;
 
 /// The subjects changed here, by message, with the one each had before (an account's document).
-const EDITED: &str = "edited-subjects.json";
+pub(in crate::session) const EDITED: &str = "edited-subjects.json";
 /// How many are remembered: the oldest go first.
 const EDITED_MAX: usize = 2000;
 /// How many messages whose subject was changed here are remembered until the server says where

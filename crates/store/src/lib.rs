@@ -363,6 +363,11 @@ impl Store {
         self.write_json(&self.account_dir(account).join(safe_doc(name)), value)
     }
 
+    /// [`Store::load_account_doc_bytes`]'s kept as it is.
+    pub fn save_account_doc_bytes(&self, account: &str, name: &str, bytes: &[u8]) -> Result<()> {
+        self.files.write(&self.account_dir(account).join(safe_doc(name)), bytes)
+    }
+
     pub fn load_accounts(&self) -> Result<Vec<AccountConfig>> {
         self.read_json(&self.root.join("accounts.json"))
     }

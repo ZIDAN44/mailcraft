@@ -42,13 +42,6 @@ impl Session {
         }
     }
 
-    /// What's waiting in `account`'s Outbox, each with its source: to go with the account where
-    /// it goes ([`Self::use_graph`]).
-    pub(crate) fn outbox_of(&self, account: &str) -> Vec<(OutboxItem, Vec<u8>)> {
-        let Some(store) = &self.store else { return Vec::new() };
-        store.outbox(account).into_iter().filter_map(|i| store.outbox_raw(account, i.id).map(|raw| (i, raw))).collect()
-    }
-
     /// `waiting` put in `account`'s Outbox, to be sent from it; what can't be kept is said.
     pub(crate) fn outbox_into(&mut self, account: &str, waiting: Vec<(OutboxItem, Vec<u8>)>) {
         let Some(store) = self.store.clone() else { return };
@@ -155,6 +148,9 @@ impl Session {
             }
             self.after_outbox_change();
         }
+        // On its way: no Undo takes it back (found in the thirty-fifth review: taken back once it
+        // had gone, and sent again corrected, it stayed in the Outbox unsaid).
+        self.flushed.insert(item.id);
         self.jobs.push(Job::FlushOutbox { account });
         Ok(serde_json::json!({ "sending": item.id }))
     }
@@ -252,6 +248,9 @@ impl Session {
                 }
             });
         }
+        // No Undo for them any more: it opened the message again (found in the thirty-sixth
+        // review: one taken out to be changed was open twice, and both could go).
+        self.undo_holds.retain(|h| !gone.iter().any(|(_, i)| i.id == h.id));
         // Removed from the Outbox undelivered: whatever flags they owed are dropped.
         let before = self.pending_marks.len();
         self.pending_marks.retain(|id, _| !gone.iter().any(|(_, i)| i.id == *id));
@@ -299,9 +298,6 @@ impl Session {
         c.show_bcc = !bcc.is_empty();
         // What it answers comes with what the Outbox owed it, below.
         (c.source, c.mode) = (None, None);
-        // Its follow-up comes with it; it's watched again under the Message-ID it goes with
-        // (issue #297).
-        c.follow_up = self.take_watch(&waits_as);
         // Not a copy in Drafts to replace.
         c.draft_id.clear();
         // Signed and encrypted again as it goes; held back until the time it was to go.
@@ -310,6 +306,10 @@ impl Session {
         c.send_after = Some(item.not_before).filter(|at| *at > self.clock.now);
         // Out of the Outbox before it opens: left there, it would go as well as the changed one.
         store.outbox_remove(&account, item.id).map_err(|e| CmdError::Failed(format!("it couldn't be taken out of the Outbox: {e}")))?;
+        self.undo_holds.retain(|h| h.id != item.id);
+        // Its follow-up comes with it; it's watched again under the Message-ID it goes with
+        // (issue #297).
+        c.follow_up = self.take_watch(&waits_as);
         let id = c.id;
         self.open_compose(c);
         // Pulled back for editing: the owed flag moves onto the compose, for its delivery.

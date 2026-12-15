@@ -425,7 +425,8 @@ pub struct Session {
     pub pim_revision: u64,
     /// Messages waiting in the Outbox, per account (oldest first).
     pub outbox: Vec<(String, OutboxItem)>,
-    /// Held-back Outbox messages already asked to be sent when their time came.
+    /// Outbox messages already asked to be sent, as their time came or with Send now: not asked
+    /// for again as it comes, nor taken back with Undo Send.
     flushed: BTreeSet<u64>,
     /// Each account's Sent folder by Message-ID, for its replies in conversations.
     pub(crate) sent_indexes: HashMap<String, mailboxes::SentIndex>,

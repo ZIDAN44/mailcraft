@@ -155,7 +155,9 @@ pub enum Seal {
     UnknownKey(String),
 }
 
-/// A message waiting for [`Event::Protected`] before it goes.
+/// A message waiting for [`Event::Protected`] before it goes, by the number of what was asked,
+/// never the message's: one open again meanwhile (its account moved) and sent anew was answered
+/// by the first time's, its old text sent to the new recipients (found in the thirty-third review).
 #[derive(Clone, Debug)]
 pub(super) struct Protecting {
     compose: Compose,
@@ -352,9 +354,14 @@ impl Session {
         }
     }
 
-    /// `account`'s messages being signed or encrypted are let go (the account is gone).
+    /// `account`'s messages being signed or encrypted aren't sent (the account is gone): said over
+    /// each, and one closed meanwhile is open again (found in the thirty-second review: its text
+    /// was nowhere any more).
     pub(crate) fn forget_protecting(&mut self, account: &str) {
-        self.protecting.retain(|_, p| p.compose.account != account);
+        let of_it: Vec<Protecting> = self.protecting.extract_if(|_, p| p.compose.account == account).map(|(_, p)| p).collect();
+        for p in of_it {
+            self.send_problem(p.compose.id, "its account was removed or moved before it was signed or encrypted".into());
+        }
     }
 
     /// The certificate to encrypt to `email` with, and whether they read AES-GCM.
@@ -433,17 +440,19 @@ impl Session {
             // The Sent copy reads too.
             encrypt_to.push(own.clone());
         }
+        let hide_subject = !s.keep_subject;
+        let id = self.fresh_id();
         let job = Job::Protect {
             account: config,
-            id: c.id,
+            id,
             raw: Private(raw.to_vec()),
             sign: c.sign,
             encrypt_to,
             gcm: gcm && c.encrypt,
-            hide_subject: !s.keep_subject,
+            hide_subject,
             signer: Some(own),
         };
-        self.protecting.insert(c.id, Protecting { compose: c.clone(), from: from.to_string(), recipients: recipients.to_vec() });
+        self.protecting.insert(id, Protecting { compose: c.clone(), from: from.to_string(), recipients: recipients.to_vec() });
         Ok(Some(job))
     }
 
@@ -504,10 +513,10 @@ impl Session {
                 match (raw, error) {
                     (Some(Private(raw)), None) => {
                         if let Err(e) = self.deliver(&p.compose, raw, p.from, p.recipients) {
-                            self.send_problem(id, e.to_string());
+                            self.send_problem(p.compose.id, e.to_string());
                         }
                     }
-                    (_, e) => self.send_problem(id, format!("it couldn't be signed or encrypted: {}", e.unwrap_or_default())),
+                    (_, e) => self.send_problem(p.compose.id, format!("it couldn't be signed or encrypted: {}", e.unwrap_or_default())),
                 }
             }
             Event::Decrypted { key, content, authenticated, error } => {
@@ -566,13 +575,9 @@ impl Session {
 
     /// The message being written (or set aside) `id` couldn't go: said over it.
     fn send_problem(&mut self, id: u64, error: String) {
-        // Closed while it was being signed or encrypted: open again, to be sent or kept (as one
-        // the server refused is). Only said, its text was nowhere any more.
-        if let Some(at) = self.sent_away.iter().position(|c| c.id == id) {
-            let mut c = self.sent_away.remove(at);
-            c.window = true;
-            self.open_compose(c);
-        }
+        // Closed while it was being signed or encrypted: open again, as one the server refused
+        // is. Only said, its text was nowhere any more.
+        self.open_sent_away(id);
         let mut found = false;
         for c in self.compose.iter_mut().chain(self.composes.iter_mut()).filter(|c| c.id == id) {
             c.sending = false;

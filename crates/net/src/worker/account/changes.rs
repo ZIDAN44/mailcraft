@@ -212,6 +212,7 @@ impl Worker {
             | Job::DavPassword { .. }
             | Job::Remember { .. }
             | Job::Remove { .. }
+            | Job::StartOver { .. }
             | Job::WorkOffline { .. }
             | Job::SetSync { .. } => {}
         }
@@ -342,6 +343,9 @@ impl Worker {
         let mut waiting = self.store.waiting_ops(&self.acc.id).unwrap_or_default();
         // Cap the loop in case removal keeps failing.
         for _ in 0..100_000 {
+            if self.let_go_of() {
+                return;
+            }
             let Some(mut op) = waiting.first().cloned() else { break };
             // Named as it was before the server replaced it: made on the copy.
             for (from, to) in &self.replaced {

@@ -529,6 +529,13 @@ impl Session {
         Some(c)
     }
 
+    /// Message `id`, closed while it was being sent, didn't go: open again, to be sent or kept.
+    pub(super) fn open_sent_away(&mut self, id: u64) {
+        let Some(at) = self.sent_away.iter().position(|c| c.id == id) else { return };
+        let c = self.sent_away.remove(at);
+        self.open_compose(Compose { window: true, sending: false, ..c });
+    }
+
     pub fn new_compose(&mut self, account: Option<&str>) -> Result<&mut Compose, CmdError> {
         let account = match account {
             Some(a) => self.account(a).map(|a| a.config.id.clone()),
@@ -769,9 +776,14 @@ impl Session {
         let raw = self.with_autocrypt(&c.account, raw);
         let recipients = d.recipients();
         if let Some(job) = self.protect_job(c, &raw, &recipients, &from)? {
+            // What its answer is named by ([`Event::Protected`]).
+            let request = match &job {
+                Job::Protect { id, .. } | Job::Pgp { work: mailcraft_model::PgpWork::Protect { id, .. }, .. } => Some(*id),
+                _ => None,
+            };
             self.jobs.push(job);
             self.mark_sending(c.id);
-            return Ok(serde_json::json!({ "protecting": c.id }));
+            return Ok(serde_json::json!({ "protecting": c.id, "request": request }));
         }
         self.deliver(c, raw, from, recipients)
     }

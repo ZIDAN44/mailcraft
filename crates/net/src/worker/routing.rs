@@ -105,7 +105,8 @@ impl Pool {
             }
             // On this thread, before the start with the password it's for (issue #260).
             Job::Remember { account, on } => self.creds.remember(&account, on),
-            Job::Remove { account } => self.remove_account(&account),
+            Job::Remove { account } => self.remove_account(&account, false),
+            Job::StartOver { account } => self.remove_account(&account, true),
             // Closing with a message written: on disk before the app goes (the worker may be busy
             // or about to stop); filed on the server at the next connection, as offline drafts.
             // Said done either way, so the window knows (found in review: not kept, it closed
@@ -300,9 +301,16 @@ impl Pool {
         };
         if let Err(mpsc::SendError(unsent)) = h.tx.send(job) {
             // Mail that was to be copied there is answered for: none went.
-            if let Job::FileCopies { account, folder, mail, moved } = unsent {
-                let failed = mail.into_iter().map(|(k, _)| (k, "the account's connection stopped".to_string())).collect();
-                self.sink.emit(Event::CopiesFiled { account, folder, done: Vec::new(), failed, moved });
+            match unsent {
+                Job::FileCopies { account, folder, mail, moved } => {
+                    let failed = mail.into_iter().map(|(k, _)| (k, "the account's connection stopped".to_string())).collect();
+                    self.sink.emit(Event::CopiesFiled { account, folder, done: Vec::new(), failed, moved });
+                }
+                // Mail waits in the Outbox.
+                Job::Send { account, id, raw, from, recipients, sent_folder } => {
+                    self.queue_offline_send(account, id, raw, from, recipients, sent_folder);
+                }
+                _ => {}
             }
             self.sink.emit(Event::Notice { account: id, message: "the account's connection stopped; restart it from the account menu".into() });
         }
@@ -374,23 +382,34 @@ impl Pool {
     }
 
     /// An account removed: its threads stopped, its index and any import into it dropped, and
-    /// everything it kept in the keychain forgotten.
-    fn remove_account(&mut self, account: &str) {
+    /// everything it kept in the keychain forgotten: but its certificates' and OpenPGP keys'
+    /// secret parts, which nothing else keeps, when it starts again under the same id
+    /// (`starts_over`; moved to Microsoft Graph, they were deleted with the old account).
+    fn remove_account(&mut self, account: &str, starts_over: bool) {
+        let was = self.over(account);
         self.forget_saves(account);
         self.stop(account);
         self.indexer.stop(account);
         // An import into it is thrown away, its data file with it.
         self.stop_import(account, mailcraft_model::job::StopHow::Discard);
-        self.removed.add(account);
-        if let Some(c) = self.configs.remove(account) {
-            self.creds.delete(&c);
-            self.creds.delete_smtp(&c);
-            // Its certificates' keys and its calendar server's password go with it.
-            smime::forget_all(self.creds.as_ref(), &c);
-            pgp::forget_all(self.creds.as_ref(), &c);
-            self.creds.delete_secret(&c, DAV_SECRET);
-            self.creds.delete_secret(&c, DIRECTORY_SECRET);
+        if !starts_over {
+            self.removed.add(account);
         }
+        // One that never started (its sign-in not finished) is known by its id alone, which its
+        // secrets are kept by: left there, the next account given it would have its keys.
+        let c = self.configs.remove(account).unwrap_or_else(|| AccountConfig { id: account.to_string(), ..Default::default() });
+        let creds = self.creds.clone();
+        self.forget_after(account, was, move || {
+            creds.delete(&c);
+            creds.delete_smtp(&c);
+            // Its certificates' keys and its calendar server's password go with it.
+            if !starts_over {
+                smime::forget_all(creds.as_ref(), &c);
+                pgp::forget_all(creds.as_ref(), &c);
+            }
+            creds.delete_secret(&c, DAV_SECRET);
+            creds.delete_secret(&c, DIRECTORY_SECRET);
+        });
     }
 
     /// A calendar-only account (issue #61): its thread syncs calendars and contacts, and has no

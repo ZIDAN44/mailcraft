@@ -150,8 +150,25 @@ fn an_import_ending_after_its_account_was_removed_keeps_nothing() {
     crate::worker::keys::until(|| Arc::strong_count(&creds) == before);
     assert_eq!(list(creds.as_ref(), &a).len(), 1);
     assert!(matches!(pool.poll()[..], [Event::PgpKeys { error: None, .. }]));
-    pool.submit(Job::Start { account: AccountConfig { check_by_hand: true, ..a.clone() }, password: None });
+    // One that never started, as while its sign-in waits for the browser: its keys go too.
     pool.submit(Job::Remove { account: "a2".into() });
     assert_eq!(pool.removed.times("a2"), 2, "counted as it goes");
     assert!(list(creds.as_ref(), &a).is_empty());
+}
+
+/// An account moved to Microsoft Graph starts over under its id: a key still being imported for
+/// it is its own, as those it had are.
+#[test]
+fn a_key_imported_as_its_account_starts_over_is_kept() {
+    let creds = Arc::new(MemoryCredentials::default());
+    let mut pool = Pool::new(crate::fake::store("key-import-starts-over"), creds.clone());
+    let a = account("a2");
+    let before = Arc::strong_count(&creds);
+    let holding = changing();
+    let work = PgpWork::Import { file: Private(testdata("ana-secret.asc")), passphrase: mailcraft_model::Secret("secret".into()) };
+    pool.submit(Job::Pgp { account: a.clone(), work });
+    pool.submit(Job::StartOver { account: "a2".into() });
+    drop(holding);
+    crate::worker::keys::until(|| Arc::strong_count(&creds) == before);
+    assert_eq!(list(creds.as_ref(), &a).len(), 1);
 }
