@@ -30,15 +30,11 @@ impl Session {
         if problem != Some(InviteProblem::NotFromOrganizer) || cal.method.as_deref() != Some("REQUEST") {
             return problem;
         }
-        let uid = cal.events.first().map(|e| e.uid.as_str())?;
+        let uid = meeting_of(cal)?;
         let (_, parts) = self.copy_for(account, uid)?;
         let master = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first())?;
         let passed_on = master.event.attendees.iter().any(|a| same_address(&a.email, sender))
-            && cal
-                .events
-                .iter()
-                .filter(|m| m.uid == uid)
-                .all(|m| parts.iter().any(|s| s.event.recurrence_id == m.recurrence_id && m.sequence <= s.event.sequence));
+            && cal.events.iter().all(|m| parts.iter().any(|s| s.event.recurrence_id == m.recurrence_id && m.sequence <= s.event.sequence));
         (!passed_on).then_some(InviteProblem::NotFromOrganizer)
     }
 

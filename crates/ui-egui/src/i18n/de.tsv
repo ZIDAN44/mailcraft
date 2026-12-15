@@ -2879,3 +2879,4 @@ count	occurrences	Terminen
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	Nicht mehr verschlüsselt: kein Zertifikat oder OpenPGP-Schlüssel für {names}
 	Not encrypted any more	Nicht mehr verschlüsselt
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Ein KI-Agent hat eine verschlüsselte Nachricht gesehen, und diese ist nicht verschlüsselt
+	This message is about more than one meeting, so it can't be answered or change your calendar.	In dieser Nachricht geht es um mehr als eine Besprechung. Sie kann daher weder beantwortet werden noch Ihren Kalender ändern.

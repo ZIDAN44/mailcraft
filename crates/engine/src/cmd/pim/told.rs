@@ -97,7 +97,7 @@ impl Session {
                 self.organizer_told(&owner, &self.invite()?.event)
             }
             "invite.propose" | "invite.delegate" => {
-                let uid = uid.map(str::to_string).or_else(|| self.invite().map(|i| i.event.uid))?;
+                let uid = uid.map(str::to_string).or_else(|| self.invited_to().ok())?;
                 let (owner, meeting, _) = self.newest_meeting_in(account, &uid)?;
                 self.organizer_told(&owner, &meeting)
             }

@@ -2879,3 +2879,4 @@ count	occurrences	előfordulás
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	Többé nem titkosított: nincs tanúsítvány vagy OpenPGP-kulcs a következőkhöz: {names}
 	Not encrypted any more	Többé nem titkosított
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Egy MI-ügynök látott egy titkosított levelet, ez pedig nem titkosított
+	This message is about more than one meeting, so it can't be answered or change your calendar.	Ez az üzenet több értekezletről szól, ezért nem lehet rá válaszolni, és nem módosíthatja a naptáradat.

@@ -2883,3 +2883,4 @@ count	occurrences	مرات
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	لن تُشفَّر بعد الآن: لا توجد شهادة ولا مفتاح OpenPGP لـ {names}
 	Not encrypted any more	لن تُشفَّر بعد الآن
 	An AI agent has seen an encrypted message, and this one isn't encrypted	اطّلع وكيل ذكاء اصطناعي على رسالة مشفّرة، وهذه الرسالة غير مشفّرة
+	This message is about more than one meeting, so it can't be answered or change your calendar.	هذه الرسالة عن أكثر من اجتماع، لذا لا يمكن الرد عليها ولا يمكنها تغيير تقويمك.

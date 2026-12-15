@@ -59,6 +59,9 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                 InviteProblem::NotFromGuest => tl!("This answer wasn't sent by the guest it's from, so it can't be recorded."),
                 InviteProblem::OutOfDate => tl!("This invitation is out of date: your calendar has a newer version."),
                 InviteProblem::NotOrganizer => tl!("You don't organize this meeting, so this message can't change your calendar."),
+                InviteProblem::SeveralMeetings => {
+                    tl!("This message is about more than one meeting, so it can't be answered or change your calendar.")
+                }
             };
             ui.label(RichText::new(text).color(t.danger));
             return;

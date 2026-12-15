@@ -2878,3 +2878,4 @@ count	occurrences	회
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	더 이상 암호화되지 않음: {names}의 인증서나 OpenPGP 키가 없습니다
 	Not encrypted any more	더 이상 암호화되지 않음
 	An AI agent has seen an encrypted message, and this one isn't encrypted	AI 에이전트가 암호화된 메시지를 보았으며, 이 메시지는 암호화되지 않습니다
+	This message is about more than one meeting, so it can't be answered or change your calendar.	이 메시지는 둘 이상의 모임에 관한 것이므로 응답할 수 없고 일정을 변경할 수도 없습니다.

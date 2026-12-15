@@ -2892,3 +2892,4 @@ count	occurrences	повторений
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	Больше не шифруется: нет ни сертификата, ни ключа OpenPGP для {names}
 	Not encrypted any more	Больше не шифруется
 	An AI agent has seen an encrypted message, and this one isn't encrypted	ИИ-агент видел зашифрованное письмо, а это не шифруется
+	This message is about more than one meeting, so it can't be answered or change your calendar.	Это сообщение касается нескольких собраний, поэтому на него нельзя ответить и оно не может изменить ваш календарь.

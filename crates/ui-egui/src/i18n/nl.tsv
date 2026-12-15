@@ -2874,3 +2874,4 @@ count	occurrences	keer
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	Niet meer versleuteld: geen certificaat of OpenPGP-sleutel voor {names}
 	Not encrypted any more	Niet meer versleuteld
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Een AI-agent heeft een versleuteld bericht gezien en dit bericht is niet versleuteld
+	This message is about more than one meeting, so it can't be answered or change your calendar.	Dit bericht gaat over meer dan één vergadering, dus het kan niet worden beantwoord en je agenda niet wijzigen.

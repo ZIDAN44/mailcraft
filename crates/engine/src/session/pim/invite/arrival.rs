@@ -81,7 +81,7 @@ impl Session {
     pub(crate) fn take_invitation(&mut self, key: &MessageKey) -> bool {
         let Some((ics, sender)) = self.message_ics(key, None) else { return false };
         // A guest's answer to the user's meeting: recorded as it comes (issue #236).
-        let cal = ical::parse_in(&ics, self.clock.local_zone());
+        let cal = self.calendar_of(&ics);
         if cal.method.as_deref().is_some_and(|m| m.eq_ignore_ascii_case("REPLY")) {
             return self.take_answer(key, &cal, &sender);
         }
@@ -269,7 +269,7 @@ impl Session {
     /// sent: the organizer hears only the user's own answer. One the server put in the calendar
     /// already (CalDAV scheduling) isn't added twice. Whether anything changed.
     pub(super) fn take_calendar(&mut self, account: &str, ics: &str, sender: &str) -> bool {
-        let cal = ical::parse_in(ics, self.clock.local_zone());
+        let cal = self.calendar_of(ics);
         // Exchange puts an invitation in the calendar itself as it's delivered, and changes or
         // cancels it there as its organizer does, as Outlook finds it (issue #364): a copy made
         // here beside the server's had the meeting in the calendar twice. Its calendar is read
@@ -281,7 +281,7 @@ impl Session {
             }
             return false;
         }
-        let Some(uid) = cal.events.first().map(|e| e.uid.clone()).filter(|u| !u.trim().is_empty()) else { return false };
+        let Some(uid) = meeting_of(&cal).map(str::to_string).filter(|u| !u.trim().is_empty()) else { return false };
         let mine = self.my_addresses();
         // The user's own meeting (a copy to themselves): theirs already.
         if cal.events.iter().any(|e| e.organizer.as_ref().is_some_and(|o| is_mine(&o.email, &mine))) {
@@ -290,7 +290,7 @@ impl Session {
         if self.invite_problem(account, &cal, sender).is_some() {
             return false;
         }
-        let events: Vec<CalEvent> = cal.events.iter().filter(|e| e.uid == uid).cloned().collect();
+        let events: Vec<CalEvent> = cal.events.clone();
         let copy = self.stored_parts(&uid);
         // The current copy's calendar: where an occurrence of its own goes.
         let its = copy.as_ref().and_then(|(_, parts)| parts.first()).map(|e| e.calendar.clone());

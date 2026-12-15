@@ -69,7 +69,7 @@ impl Session {
         if !self.prefs.record_answers || self.invite_problem(&key.account, cal, sender).is_some() {
             return false;
         }
-        let Some(answer) = cal.events.iter().find(|e| e.recurrence_id.is_none()).or_else(|| cal.events.first()) else { return false };
+        let Some(answer) = event_of(cal) else { return false };
         let Some(who) = answer.attendees.iter().find(|a| same_address(&a.email, sender)).cloned() else { return false };
         let mine = self.my_addresses();
         // In the organizer's copy, never a guest's (found in GHSA-j6hp-9m89-5m2c's thirty-eighth

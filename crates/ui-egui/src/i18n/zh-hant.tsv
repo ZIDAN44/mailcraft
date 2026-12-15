@@ -2887,3 +2887,4 @@ count	occurrences	次
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	不再加密：沒有 {names} 的憑證或 OpenPGP 金鑰
 	Not encrypted any more	不再加密
 	An AI agent has seen an encrypted message, and this one isn't encrypted	AI 代理程式看過一封加密郵件，而這封沒有加密
+	This message is about more than one meeting, so it can't be answered or change your calendar.	此郵件涉及多個會議，因此無法回覆，也不能變更你的行事曆。

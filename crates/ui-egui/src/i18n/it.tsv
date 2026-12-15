@@ -2878,3 +2878,4 @@ count	occurrences	ripetizioni
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	Non più crittografato: non c'è un certificato né una chiave OpenPGP per {names}
 	Not encrypted any more	Non più crittografato
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Un agente IA ha visto un messaggio crittografato, e questo non lo è
+	This message is about more than one meeting, so it can't be answered or change your calendar.	Questo messaggio riguarda più di una riunione, quindi non è possibile rispondere né può modificare il tuo calendario.

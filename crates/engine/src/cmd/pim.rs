@@ -308,9 +308,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("invite.propose", "Propose new time", "Reading pane › Invitation", |s, v| {
             let uid = match p::str(v, "uid") {
                 Some(u) => u.to_string(),
-                None => {
-                    s.invite().map(|i| i.event.uid).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?
-                }
+                None => s.invited_to()?,
             };
             let current = s.newest_meeting(&uid).map(|(_, e, _)| e).ok_or_else(|| CmdError::Params(format!("no meeting `{uid}`")))?;
             if v.get("start").is_none() {
@@ -606,7 +604,7 @@ fn passed_meeting<'a>(s: &Session, v: &'a Value) -> Result<(Option<&'a str>, Str
         None => {
             // For what it checks before an agent's is asked about, which nothing looked at yet.
             open_is(s, v)?;
-            s.invite().map(|i| i.event.uid).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?
+            s.invited_to()?
         }
     };
     Ok((p::str(v, "account"), uid, v.get("occurrence").and_then(Value::as_i64)))

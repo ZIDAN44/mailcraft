@@ -2879,3 +2879,4 @@ count	occurrences	kez
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	Artık şifrelenmiyor: {names} için sertifika ya da OpenPGP anahtarı yok
 	Not encrypted any more	Artık şifrelenmiyor
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Bir yapay zekâ aracısı şifreli bir ileti gördü, bu ileti ise şifreli değil
+	This message is about more than one meeting, so it can't be answered or change your calendar.	Bu ileti birden fazla toplantıyla ilgili, bu yüzden yanıtlanamaz ve takviminizi değiştiremez.

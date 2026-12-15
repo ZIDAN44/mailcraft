@@ -2874,3 +2874,4 @@ count	occurrences	פעמים
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	לא מוצפנת עוד: אין תעודה או מפתח OpenPGP עבור {names}
 	Not encrypted any more	לא מוצפנת עוד
 	An AI agent has seen an encrypted message, and this one isn't encrypted	סוכן AI ראה הודעה מוצפנת, וההודעה הזאת אינה מוצפנת
+	This message is about more than one meeting, so it can't be answered or change your calendar.	הודעה זו עוסקת ביותר מפגישה אחת, ולכן אי אפשר להשיב עליה והיא אינה יכולה לשנות את לוח השנה שלך.

@@ -2878,3 +2878,4 @@ count	occurrences	apariții
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	Nu mai este criptat: nu există un certificat sau o cheie OpenPGP pentru {names}
 	Not encrypted any more	Nu mai este criptat
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Un agent IA a văzut un mesaj criptat, iar acesta nu este criptat
+	This message is about more than one meeting, so it can't be answered or change your calendar.	Acest mesaj se referă la mai multe întâlniri, așa că nu i se poate răspunde și nu îți poate schimba calendarul.

@@ -80,6 +80,8 @@ pub enum InviteProblem {
     OutOfDate,
     /// A guest's answer or proposal, for a meeting someone else organizes.
     NotOrganizer,
+    /// Its events are of more than one meeting ([`meeting_of`]).
+    SeveralMeetings,
 }
 
 impl InviteProblem {
@@ -90,8 +92,29 @@ impl InviteProblem {
             Self::NotFromGuest => "This answer wasn't sent by the guest it's from, so it can't be recorded.",
             Self::OutOfDate => "This invitation is out of date: your calendar has a newer version.",
             Self::NotOrganizer => "You don't organize this meeting, so this message can't change your calendar.",
+            Self::SeveralMeetings => "This message is about more than one meeting, so it can't be answered or change your calendar.",
         }
     }
+}
+
+/// Whether a calendar is a message between a meeting's organizer and its guests (iTIP, RFC 5546),
+/// not one sent to read (`PUBLISH`, or no method), which may hold a whole calendar.
+fn is_scheduling(cal: &ICalendar) -> bool {
+    matches!(cal.method.as_deref(), Some("REQUEST" | "REPLY" | "CANCEL" | "COUNTER" | "DECLINECOUNTER"))
+}
+
+/// The meeting such a message is about: the one `UID` all its events have (RFC 5546, section
+/// 3.2: one a message). `None` when they have several. Whoever looks for it asks here: who may
+/// send the message is asked of this meeting, its card shows it, and what's done is done to it.
+pub(crate) fn meeting_of(cal: &ICalendar) -> Option<&str> {
+    let uid = cal.events.first()?.uid.as_str();
+    cal.events.iter().all(|e| e.uid == uid).then_some(uid)
+}
+
+/// Its event, of that meeting: the series' (or the only one), else the first occurrence's.
+fn event_of(cal: &ICalendar) -> Option<&CalEvent> {
+    meeting_of(cal)?;
+    cal.events.iter().find(|e| e.recurrence_id.is_none()).or_else(|| cal.events.first())
 }
 
 /// The answers a guest can give.
@@ -208,8 +231,20 @@ impl Session {
     /// [`Session::message_invitation`], its source `raw` when it's been read already.
     pub(crate) fn invitation_in(&self, key: &MessageKey, raw: Option<Vec<u8>>) -> Option<(ICalendar, String)> {
         let (ics, from) = self.message_ics(key, raw)?;
-        let cal = ical::parse_in(&ics, self.clock.local_zone());
+        let cal = self.calendar_of(&ics);
         (!cal.events.is_empty()).then_some((cal, from))
+    }
+
+    /// The calendar file `ics` of a message. Of one that schedules a meeting, each part of it (the
+    /// series, or an occurrence) once: the first, which is the one shown, not another given after
+    /// it, which the calendar would take in its place.
+    fn calendar_of(&self, ics: &str) -> ICalendar {
+        let mut cal = ical::parse_in(ics, self.clock.local_zone());
+        if is_scheduling(&cal) {
+            let mut seen = std::collections::HashSet::new();
+            cal.events.retain(|e| seen.insert((e.uid.clone(), e.recurrence_id)));
+        }
+        cal
     }
 
     /// The text of the calendar in a message (its `text/calendar` part or `.ics` file), and the
@@ -277,8 +312,10 @@ impl Session {
     /// have another version (found in GHSA-j6hp-9m89-5m2c's thirty-fourth review: told by the
     /// first's, or the one a command named, the question said one version and another went).
     fn invite_problem_in(&self, came_to: &str, account: Option<&str>, cal: &ICalendar, sender: &str) -> Option<InviteProblem> {
-        let uid = cal.events.first().map(|e| e.uid.as_str())?;
-        let msg: Vec<&CalEvent> = cal.events.iter().filter(|e| e.uid == uid).collect();
+        let Some(uid) = meeting_of(cal) else {
+            return (is_scheduling(cal) && !cal.events.is_empty()).then_some(InviteProblem::SeveralMeetings);
+        };
+        let msg: Vec<&CalEvent> = cal.events.iter().collect();
         match cal.method.as_deref() {
             // A guest's answer: from them, to the user's own meeting (or one not in the calendar).
             Some("REPLY") => {
@@ -372,10 +409,11 @@ impl Session {
         let r = self.reading.as_ref().filter(|r| !r.text_first)?;
         let (cal, sender) = self.message_invitation(&r.key)?;
         let method = cal.method.clone().unwrap_or_else(|| "PUBLISH".into());
-        if !matches!(method.as_str(), "REQUEST" | "REPLY" | "CANCEL" | "COUNTER" | "DECLINECOUNTER") {
+        if !is_scheduling(&cal) {
             return None;
         }
-        let event = cal.events.iter().find(|e| e.recurrence_id.is_none()).or_else(|| cal.events.first())?.clone();
+        // (Of several meetings, the first: shown with why nothing can be done with it.)
+        let event = event_of(&cal).or_else(|| cal.events.first())?.clone();
         let mine = self.my_addresses();
         // The copy in the account the invitation came to: another of the user's may have its
         // own (the organizer's, issue #469), which a guest's answer or proposal is for.
@@ -438,7 +476,7 @@ impl Session {
         let account = key.account.clone();
         let me = self.account(&account).map(|a| a.config.email.clone()).unwrap_or_default();
         let mine = self.my_addresses();
-        let uid = cal.events.first().map(|e| e.uid.clone()).unwrap_or_default();
+        let uid = meeting_of(&cal).map(str::to_string).ok_or_else(|| CmdError::Disabled(InviteProblem::SeveralMeetings.reason().into()))?;
         // The user's own copy (not a colleague's of the same meeting, in a calendar of theirs), in
         // the account answering: another of the user's accounts may have its own (the organizer's,
         // issue #469), whose calendar and place on its server aren't this one's.
@@ -457,7 +495,7 @@ impl Session {
             let whole = cal.events.iter().any(|e| e.uid == uid && e.recurrence_id.is_none());
             return self.answer_as_kept(&key, &uid, kept, whole, stat);
         }
-        let mut events: Vec<CalEvent> = cal.events.into_iter().filter(|e| e.uid == uid).collect();
+        let mut events: Vec<CalEvent> = cal.events;
         for e in &mut events {
             // The same version the calendar has, stamped earlier: what the calendar has stays.
             if let Some(kept) = existing.iter().find(|x| x.event.recurrence_id == e.recurrence_id && older(e, &x.event)) {
@@ -588,14 +626,23 @@ impl Session {
         Ok(serde_json::json!({"answer": stat, "uid": uid, "moved": moved}))
     }
 
+    /// The meeting the open message is about, for a command that names none.
+    pub(crate) fn invited_to(&self) -> Result<String, CmdError> {
+        let inv = self.invite().ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?;
+        match inv.problem {
+            Some(p @ InviteProblem::SeveralMeetings) => Err(CmdError::Disabled(p.reason().into())),
+            _ => Ok(inv.event.uid),
+        }
+    }
+
     /// Take in an answer from a guest, or a cancellation from the organizer, in the open message.
     pub fn apply_invite(&mut self) -> CmdResult {
         let key = self.reading.as_ref().map(|r| r.key.clone()).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?;
         let (cal, sender) = self.message_invitation(&key).ok_or_else(|| CmdError::Disabled("this message has no invitation".into()))?;
         let inv = self.invite().ok_or_else(|| CmdError::Disabled("this message has no invitation".into()))?;
-        let uid = inv.event.uid.clone();
+        let uid = self.invited_to()?;
         // The version taken in: newer invitations to the meeting stay in the Inbox (issue #31).
-        let taken: Vec<CalEvent> = cal.events.iter().filter(|e| e.uid == uid).cloned().collect();
+        let taken: Vec<CalEvent> = cal.events.clone();
         let reply = inv.method == "REPLY";
         let copy = if reply { self.recorded_copy(&key.account, &uid) } else { self.stored_parts(&uid) };
         let Some(account) = copy.map(|(a, _)| a.to_string()) else {

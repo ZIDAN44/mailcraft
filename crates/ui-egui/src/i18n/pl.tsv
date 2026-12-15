@@ -2892,3 +2892,4 @@ count	occurrences	wystąpieniach
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	Już nieszyfrowana: brak certyfikatu lub klucza OpenPGP dla {names}
 	Not encrypted any more	Już nieszyfrowana
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Agent AI widział zaszyfrowaną wiadomość, a ta nie jest szyfrowana
+	This message is about more than one meeting, so it can't be answered or change your calendar.	Ta wiadomość dotyczy więcej niż jednego spotkania, więc nie można na nią odpowiedzieć ani nie może zmienić kalendarza.

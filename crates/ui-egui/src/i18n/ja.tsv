@@ -2875,3 +2875,4 @@ count	occurrences	回
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	暗号化されなくなります: {names} の証明書も OpenPGP 鍵もありません
 	Not encrypted any more	暗号化されなくなります
 	An AI agent has seen an encrypted message, and this one isn't encrypted	AI エージェントが暗号化されたメッセージを見ました。このメッセージは暗号化されません
+	This message is about more than one meeting, so it can't be answered or change your calendar.	このメッセージは複数の会議に関するものです。返答することも、予定表を変更することもできません。

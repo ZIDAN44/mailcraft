@@ -2893,3 +2893,4 @@ count	occurrences	opakovaní
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	Už nebude šifrovaná: chýba certifikát alebo kľúč OpenPGP pre {names}
 	Not encrypted any more	Už nebude šifrovaná
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Agent AI videl šifrovanú správu a táto nie je šifrovaná
+	This message is about more than one meeting, so it can't be answered or change your calendar.	Táto správa sa týka viac ako jednej schôdze, preto sa na ňu nedá odpovedať ani nemôže zmeniť váš kalendár.

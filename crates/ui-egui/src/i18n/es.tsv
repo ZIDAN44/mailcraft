@@ -2879,3 +2879,4 @@ count	occurrences	repeticiones
 	Not encrypted any more: there's no certificate or OpenPGP key for {names}	Deja de estar cifrado: no hay certificado ni clave OpenPGP para {names}
 	Not encrypted any more	Deja de estar cifrado
 	An AI agent has seen an encrypted message, and this one isn't encrypted	Un agente de IA ha visto un mensaje cifrado, y este no está cifrado
+	This message is about more than one meeting, so it can't be answered or change your calendar.	Este mensaje trata de más de una reunión, así que no se puede responder ni puede cambiar tu calendario.
