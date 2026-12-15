@@ -167,3 +167,19 @@ fn a_syncs_progress_is_said_as_it_goes() {
     let each = |n| (45, 45, n, 45);
     assert_eq!(said.0, [each(0), each(10), each(20), each(30), each(40)], "listed, then as they were shown");
 }
+
+/// A folder keeping its newest 20 of 45 is listed whole at 20: its progress says so, and the
+/// activity bar follows the downloads, not a listing that never ends.
+#[test]
+fn a_folder_listed_up_to_its_window_is_listed_whole() {
+    let st = State::new();
+    folder_of(&st, 45, &[]);
+    let store = store("offline-progress-window");
+    let mut c = login(&st);
+    let opts = SyncOptions { window: 20, ..all(100) };
+    let listed = crate::sync::list_folder_as(&mut c, &store, "a1", "INBOX", &opts, 0).unwrap();
+    let mut said = Said::default();
+    crate::sync::finish_folder_as(&mut c, &store, "a1", "INBOX", listed, &opts, 0, &mut said).unwrap();
+    let each = |n| (20, 20, n, 20);
+    assert_eq!(said.0, [each(0), each(10), each(20)], "20 of 20 listed");
+}

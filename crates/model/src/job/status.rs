@@ -53,7 +53,8 @@ impl SyncStatus {
 pub struct SyncProgress {
     /// Messages in the folder's list here.
     pub listed: u32,
-    /// Messages in the folder on the server.
+    /// Messages the sync lists: those in the folder on the server, up to the window kept (a
+    /// folder keeping its newest thousand is listed whole at a thousand).
     pub total: u32,
     /// Of those listed, the ones downloaded in full.
     pub downloaded: u32,

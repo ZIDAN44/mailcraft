@@ -92,7 +92,8 @@ pub async fn sync_folder_as<H: Http>(
         midway.shown();
     }
     let (total, unread) = counts.unwrap_or((u32::try_from(fs.messages.len()).unwrap_or(u32::MAX), fs.unread()));
-    let mut so_far = SyncProgress { total, ..crate::progress_of(store, &fs, opts, |m| m.size <= opts.prefetch_max_bytes) };
+    let mut so_far =
+        SyncProgress { total: crate::to_list(total, opts), ..crate::progress_of(store, &fs, opts, |m| m.size <= opts.prefetch_max_bytes) };
     midway.progress(so_far);
     (report.fetched, report.more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, (midway, &mut so_far)).await?;
     report.total = total;

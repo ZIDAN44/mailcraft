@@ -27,7 +27,7 @@ use crate::exchange::window::{kept_numbers, places};
 use crate::imap::{Client, Fetched, uid_set};
 use crate::{NetError, Result};
 
-pub use mailcraft_jmap::{Midway, SyncOptions, SyncReport, fill_from_source, keep_source, progress_of};
+pub use mailcraft_jmap::{Midway, SyncOptions, SyncReport, fill_from_source, keep_source, progress_of, to_list};
 
 /// Downloading ahead, one message at a time: whether to go on after one failed. A message the
 /// server won't give (gone meanwhile, or failing on its side) is left for when it's opened, and
@@ -208,7 +208,7 @@ pub fn finish_folder_as<S: Read + Write>(
     let Listed { mut report, mut st, exists } = listed;
     // 5: prefetch the newest sources (in small batches, saving as we go), how far the sync has
     // come said first (the list was shown as it was saved, `list_folder_as`).
-    let mut so_far = SyncProgress { total: exists, ..progress_of(store, &st, opts, |m| m.size <= opts.prefetch_max_bytes) };
+    let mut so_far = SyncProgress { total: to_list(exists, opts), ..progress_of(store, &st, opts, |m| m.size <= opts.prefetch_max_bytes) };
     midway.progress(so_far);
     (report.fetched, report.more_ahead) = prefetch(c, store, account, folder, &mut st, opts, seen, (midway, &mut so_far))?;
 

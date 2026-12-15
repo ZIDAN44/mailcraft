@@ -33,7 +33,6 @@ pub(super) enum Walk {
 }
 
 /// [`super::sync_folder_as`]'s work, in the mailbox the folder is in.
-#[expect(clippy::too_many_arguments, reason = "the sync's state, store, account, folder and options, and who's told")]
 pub(super) fn sync(
     c: &Client,
     st: &mut State,

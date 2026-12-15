@@ -247,6 +247,11 @@ pub fn progress_of(store: &Store, fs: &FolderState, opts: &SyncOptions, ahead: i
     SyncProgress { listed: u32::try_from(fs.messages.len()).unwrap_or(u32::MAX), total: 0, downloaded, ahead: meant }
 }
 
+/// How many of a folder's `total` on the server a sync lists: as many as its window keeps.
+pub fn to_list(total: u32, opts: &SyncOptions) -> u32 {
+    total.min(u32::try_from(opts.window).unwrap_or(u32::MAX))
+}
+
 /// Showing alone, nothing waiting (the tests', the CLI's).
 impl<F: FnMut()> Midway for F {
     fn waiting(&mut self, _: &mut FolderState) {}

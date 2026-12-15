@@ -195,7 +195,7 @@ pub(crate) fn apply_listing<W: Window>(
     if report.new + report.changed + report.removed > 0 || report.reset {
         midway.shown();
     }
-    let mut so_far = SyncProgress { total, ..crate::sync::progress_of(store, &fs, opts, |m| c.ahead(m, opts)) };
+    let mut so_far = SyncProgress { total: crate::sync::to_list(total, opts), ..crate::sync::progress_of(store, &fs, opts, |m| c.ahead(m, opts)) };
     midway.progress(so_far);
     (report.fetched, report.more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, (midway, &mut so_far))?;
     report.total = total;
