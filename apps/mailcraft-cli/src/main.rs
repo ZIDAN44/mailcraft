@@ -171,6 +171,7 @@ impl Args {
 fn session(store: &Store, root: &std::path::Path) -> Session {
     let mut s = Session::open(Some(store.clone()), clock());
     s.set_first_day(saved_first_day(root));
+    s.oauth_available = mailcraft_net::oauth::available();
     s
 }
 
@@ -255,14 +256,15 @@ fn start(s: &mut Session, store: &Store, account: &str) -> Result<Pool, String> 
     if !config.has_server() {
         return Err("the sample account has no server".into());
     }
-    let pw = password(&config.email)?;
+    // Signed in through the browser: there is no password to ask for.
+    let pw = if config.oauth.is_some() { None } else { Some(Secret(password(&config.email)?)) };
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     // Session::open queued Start jobs without passwords; replace them with one that has it.
     let _ = s.take_jobs();
     // Asked for, whatever the account is set to: one that looks only when asked (issue #104)
     // is asked now, by the command (held back, it never signed in, and the command waited).
     let account = mailcraft_engine::model::AccountConfig { check_by_hand: false, ..config };
-    pool.submit(Job::Start { account, password: Some(Secret(pw)) });
+    pool.submit(Job::Start { account, password: pw });
     Ok(pool)
 }
 
