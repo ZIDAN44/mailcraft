@@ -40,6 +40,12 @@ pub(super) fn replica_guid(value: &str) -> Option<String> {
     ok.then(|| guid.to_ascii_lowercase())
 }
 
+/// The Autodiscover address on the EWS address `url`'s own server: the scheme, host and port
+/// it was parsed as.
+pub(super) fn own_autodiscover(url: &str) -> Option<String> {
+    http::Url::parse(url).ok().map(|u| format!("{}/autodiscover/autodiscover.xml", u.origin()))
+}
+
 /// The address in an Autodiscover answer about a mailbox.
 pub(super) fn autodiscover_smtp(xml: &str) -> Option<String> {
     let doc = parse(xml);
@@ -256,11 +262,7 @@ impl Client {
     pub(super) fn ask_autodiscover(&self, address: &str) -> Result<String> {
         let body = autodiscover_request(address);
         let mut urls = Vec::new();
-        if let Ok(u) = http::Url::parse(&self.url)
-            && let Some(origin) = self.url.len().checked_sub(u.path.len()).and_then(|end| self.url.get(..end))
-        {
-            urls.push(format!("{origin}/autodiscover/autodiscover.xml"));
-        }
+        urls.extend(own_autodiscover(&self.url));
         // A token goes to the server it was given for alone.
         if !self.uses_token() {
             urls.extend(autodiscover_urls(address));

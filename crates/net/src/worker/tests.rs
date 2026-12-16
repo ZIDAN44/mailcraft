@@ -118,6 +118,30 @@ fn a_mailbox_microsoft_wont_open_says_why() {
     assert!(matches!(w.imap_with_token("zoe@hotmail.example", "expired"), Err(NetError::Auth(_))));
 }
 
+/// An Exchange account signing in with a token, added under an alias: the address the token was
+/// given to is one of the user's own (a meeting may name the user by it).
+#[test]
+fn an_ews_token_accounts_signed_in_address_is_its_own() {
+    let mut d = crate::fakes::fake_ews::Data::default();
+    d.token = Some("t1".into());
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = crate::fakes::fake_ews::serve(d);
+    let acc = AccountConfig {
+        email: "alias@contoso.example".into(),
+        oauth: Some("ews-oauth".into()),
+        oauth_user: Some("riley@contoso.example".into()),
+        ..crate::fakes::fake_ews::account("a1", &server.url)
+    };
+    let token = crate::oauth::Tokens { access: "t1".into(), refresh: None, expires_at: i64::MAX, granted: String::new(), user: None };
+    let auth = Arc::new(Mutex::new(Auth { secret: "r1".into(), access: Some(token) }));
+    let store = crate::fake::store("ews-token-alias");
+    let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let mut w = Worker::new(acc, auth, store, pool.sink.clone(), SyncOptions::default());
+    w.connect().unwrap();
+    let Some(Conn::Ews(c)) = &w.conn else { panic!("not connected through EWS") };
+    assert!(c.own_addresses().contains(&"riley@contoso.example"), "{:?}", c.own_addresses());
+}
+
 /// A MailCraft data file (`.mailcraft`) comes in through the same job as a `.pst`.
 #[test]
 fn a_mailcraft_data_file_is_imported() {

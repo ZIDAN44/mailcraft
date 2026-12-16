@@ -30,6 +30,12 @@ use crate::{NetError, Result};
 pub const AUTODISCOVER: &str = mailcraft_model::EWS_AUTODISCOVER;
 /// Exchange Online's EWS address.
 pub const EXCHANGE_ONLINE: &str = "https://outlook.office365.com/EWS/Exchange.asmx";
+/// Whether `url` is Exchange Online's EWS server, over HTTPS: the one server a Microsoft token
+/// for EWS is sent to.
+pub fn is_exchange_online(url: &str) -> bool {
+    http::Url::parse(url).is_ok_and(|u| u.https && u.port == 443 && u.host.eq_ignore_ascii_case("outlook.office365.com"))
+}
+
 /// Largest answer accepted (message sources come base64-encoded inside).
 const MAX_ANSWER: usize = 96 << 20;
 /// Items asked about in one request.
