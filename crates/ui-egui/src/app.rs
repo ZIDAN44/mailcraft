@@ -427,6 +427,7 @@ impl MailApp {
             self.session.apply(e);
         }
         self.files_filed();
+        self.ask_new_accounts_calendars();
         // Sign-in pages go to the browser.
         for url in std::mem::take(&mut self.session.open_urls) {
             if let Err(e) = self.services.open_url(&url) {

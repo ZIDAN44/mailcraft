@@ -200,6 +200,12 @@ pub struct UiState {
     /// the change it undoes, by how many were remembered then and how many could be undone (its
     /// Undo shows while that's still the last).
     pub(crate) toast_undo: Option<(usize, u64, usize)>,
+    /// How tall a small month and what's under them in the calendar's side pane were last drawn:
+    /// how many months fit.
+    pub(crate) months_room: Option<(f32, f32)>,
+    /// Accounts added in this run, whose calendars to list are asked about once they're known
+    /// (issue #496).
+    pub(crate) new_accounts: Vec<String>,
     pub(crate) seen_notices: usize,
     pub(crate) scroll_to_focus: bool,
     /// When the list's focus last moved by the keyboard: the row it's on takes the keyboard once

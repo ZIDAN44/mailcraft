@@ -667,9 +667,30 @@ impl MailApp {
         if let Some(page) = self.ui.backstage.as_mut() {
             page.account = Some(account.to_string());
         }
+        self.ui.new_accounts.push(account.to_string());
         if !config.is_calendar_only() {
             self.run("view.module", json!({"name": "mail"}));
             self.session.open_view(mailcraft_engine::View::Folder { account: account.to_string(), folder: "INBOX".into() });
+        }
+    }
+
+    /// An account just added whose server has several calendars: which to list is asked, once
+    /// they're known (issue #496), as nothing else is open and no message is being written.
+    pub(crate) fn ask_new_accounts_calendars(&mut self) {
+        let busy = self.ui.dialog.is_some() || self.ui.item.is_some() || self.ui.backstage.is_some() || self.session.compose.is_some();
+        if self.ui.new_accounts.is_empty() || busy {
+            return;
+        }
+        let s = &self.session;
+        self.ui.new_accounts.retain(|id| s.account(id).is_some());
+        // Not looked for yet: later.
+        let Some(i) = self.ui.new_accounts.iter().position(|id| !s.calendars_pending(id)) else { return };
+        let account = self.ui.new_accounts.remove(i);
+        let several = |p: &mailcraft_engine::model::pim::Pim| {
+            p.calendars.iter().filter(|c| mailcraft_engine::model::pim::is_server_calendar(&c.id)).count() > 1
+        };
+        if s.pim.get(&account).is_some_and(several) && crate::dialogs::can_choose(&self.session, &account) {
+            self.ui.dialog = Some(Dialog::ChooseCalendars { account });
         }
     }
 

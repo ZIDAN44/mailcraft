@@ -186,6 +186,9 @@ pub struct Prefs {
     pub tasks_list: Option<String>,
     /// Calendars left out of the calendar (`account/calendar id`), as Outlook's unticked ones.
     pub hidden_calendars: BTreeSet<String>,
+    /// Calendars left out of the calendar's side pane as well (issue #496), named as those.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub unlisted_calendars: BTreeSet<String>,
     /// Day and week show each calendar in a column of its own (Outlook's side-by-side view)
     /// rather than all of them together.
     pub calendars_side_by_side: bool,
@@ -195,6 +198,9 @@ pub struct Prefs {
     pub schedule_work_hours: bool,
     /// Months shown one under another in the calendar's side pane (1 to 6).
     pub calendar_months: u8,
+    /// While [`Prefs::calendar_months`] is 1: more of them where there's room over the calendars
+    /// (issue #496; off once one month is asked for).
+    pub months_fit: bool,
     /// ISO week numbers beside the calendar's weeks.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub calendar_week_numbers: bool,
@@ -600,9 +606,11 @@ impl Default for Prefs {
             tasks_folded: BTreeSet::new(),
             tasks_list: None,
             hidden_calendars: BTreeSet::new(),
+            unlisted_calendars: BTreeSet::new(),
             calendars_side_by_side: false,
             schedule_work_hours: false,
             calendar_months: 1,
+            months_fit: true,
             calendar_week_numbers: false,
             first_day: 0,
             work_time: mailcraft_model::pim::work_hours::WorkPeriod::default(),

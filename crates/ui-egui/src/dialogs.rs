@@ -31,6 +31,7 @@ use frame::{buttons, buttons_also, close_row, danger_buttons, title_id};
 pub(crate) use frame::{dialog_frame, form_width, from_start, in_a_window, show, show_in_window};
 pub(crate) use frame::{field_error, label_over, title, title_as_is};
 pub use pim_dialogs::calendars::CalendarFileForm;
+pub(crate) use pim_dialogs::calendars::can_choose;
 #[cfg(test)]
 pub(crate) use writing::has_web_pictures;
 mod writing;
@@ -206,6 +207,10 @@ pub enum Dialog {
     },
     /// Which calendar an opened calendar file's events go to (issue #506).
     CalendarFile(Box<CalendarFileForm>),
+    /// Which of an account's calendars are listed in Calendar (issue #496).
+    ChooseCalendars {
+        account: String,
+    },
     SubscribeCalendar {
         url: String,
         name: String,
@@ -464,7 +469,7 @@ fn body(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::reading::Pic
         | Dialog::OpenRecurring { .. }
         | Dialog::WaitingInvites(..)
         | Dialog::Contact(..) => other::draw(ui, d, s, pics, t, acts),
-        Dialog::CalendarFile(..) => pim_dialogs::calendars::draw(ui, d, t, acts),
+        Dialog::CalendarFile(..) | Dialog::ChooseCalendars { .. } => pim_dialogs::calendars::draw(ui, d, s, t, acts),
         Dialog::Person(f) => person::draw(ui, f, s, t, acts),
     }
 }

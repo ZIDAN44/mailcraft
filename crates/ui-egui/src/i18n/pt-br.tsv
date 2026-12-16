@@ -2899,6 +2899,11 @@ count	occurrences	ocorrências
 	Also in {calendar}, where they stay: {n}	Também em {calendar}, onde ficam: {n}
 	Tasks in it, added to the account's: {n}	Tarefas nele, adicionadas às da conta: {n}
 	Changed where they were, as they couldn't be moved: {n}	Alterados onde estavam, pois não podiam ser movidos: {n}
+	Choose calendars	Escolher calendários
+	Choose calendars…	Escolher calendários…
+	Calendars shown	Calendários mostrados
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	Os calendários marcados aparecem em Calendário. Os outros ficam como estão no servidor e não são mostrados.
 	Left as they are, as the calendar has a later version: {n}	Mantidos como estão, pois o calendário tem uma versão mais recente: {n}
 	Ask where an opened calendar file goes	Perguntar para onde vai um arquivo de calendário aberto
 	Off, its events go to the default calendar of the account you're in.	Desativado, os eventos vão para o calendário padrão da conta aberta.
+	As many months as fit	Tantos meses quantos couberem

@@ -2899,6 +2899,11 @@ count	occurrences	kez
 	Also in {calendar}, where they stay: {n}	{calendar} içinde de var, orada kalır: {n}
 	Tasks in it, added to the account's: {n}	İçindeki görevler, hesabın görevlerine eklenir: {n}
 	Changed where they were, as they couldn't be moved: {n}	Taşınamadıkları için bulundukları yerde değiştirildi: {n}
+	Choose calendars	Takvimleri seç
+	Choose calendars…	Takvimleri seç…
+	Calendars shown	Gösterilen takvimler
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	İşaretli takvimler Takvim'de listelenir. Diğerleri sunucuda olduğu gibi kalır ve gösterilmez.
 	Left as they are, as the calendar has a later version: {n}	Takvimde daha yeni bir sürüm olduğundan olduğu gibi bırakıldı: {n}
 	Ask where an opened calendar file goes	Açılan takvim dosyasının nereye gideceğini sor
 	Off, its events go to the default calendar of the account you're in.	Kapalıyken etkinlikler bulunduğunuz hesabın varsayılan takvimine gider.
+	As many months as fit	Sığdığı kadar ay

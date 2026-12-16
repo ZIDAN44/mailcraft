@@ -2899,6 +2899,11 @@ count	occurrences	előfordulás
 	Also in {calendar}, where they stay: {n}	Ebben is megvan, és ott is marad ({calendar}): {n}
 	Tasks in it, added to the account's: {n}	Feladatok benne, a fiók feladataihoz kerülnek: {n}
 	Changed where they were, as they couldn't be moved: {n}	A helyükön módosultak, mert nem helyezhetők át: {n}
+	Choose calendars	Naptárak kiválasztása
+	Choose calendars…	Naptárak kiválasztása…
+	Calendars shown	Megjelenített naptárak
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	A bejelölt naptárak szerepelnek a Naptárban. A többi változatlanul a kiszolgálón marad, és nem látszik.
 	Left as they are, as the calendar has a later version: {n}	Változatlanul maradt, mert a naptárban újabb változat van: {n}
 	Ask where an opened calendar file goes	Kérdezze meg, hová kerüljön a megnyitott naptárfájl
 	Off, its events go to the default calendar of the account you're in.	Kikapcsolva az események a megnyitott fiók alapértelmezett naptárába kerülnek.
+	As many months as fit	Amennyi hónap elfér

@@ -1,10 +1,12 @@
-//! Dialogs: which calendar an opened calendar file goes into (issue #506).
+//! Dialogs: which calendar an opened calendar file goes into (issue #506), and which of an
+//! account's calendars are listed (issue #496).
 
 use crate::menus::Choices as _;
 use mailcraft_engine::AlreadyThere;
-use mailcraft_engine::model::pim::{CalendarInfo, LOCAL};
+use mailcraft_engine::model::pim::{CalendarInfo, LOCAL, is_web_calendar};
 use mailcraft_engine::model::{dates, ical};
 
+use crate::dialogs::frame::close_row;
 use crate::dialogs::*;
 
 /// The height of an event's row: its title, and when it is under it.
@@ -55,9 +57,12 @@ impl CalendarFileForm {
             return None;
         }
         let there = s.already_in_calendars(cal);
+        // One left out of the list (issue #496) only when an event is there.
+        let offered = |a: &str, c: &str| s.calendar_listed(a, c) || there.iter().any(|t| t.account == a && t.calendar == c);
         let calendars: Vec<(String, String, String)> = s
             .calendars_to_add_to()
             .into_iter()
+            .filter(|(account, id)| offered(account, id))
             .map(|(account, id)| {
                 let name = calendar_label(s, &account, &id);
                 (account, id, name)
@@ -129,9 +134,10 @@ fn calendar_label(s: &Session, account: &str, id: &str) -> String {
     format!("{name} · {}", s.account(account).map(|a| a.config.email.as_str()).unwrap_or_default())
 }
 
-pub(in crate::dialogs) fn draw(ui: &mut Ui, d: &mut Dialog, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+pub(in crate::dialogs) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
         Dialog::CalendarFile(f) => calendar_file(ui, f, t, acts),
+        Dialog::ChooseCalendars { account } => choose(ui, s, t, account, acts),
         // Every other kind is shown by its own group (`body`).
         _ => true,
     }
@@ -212,4 +218,45 @@ fn file_events(ui: &mut Ui, t: &Tokens, events: &mut [FileEvent]) {
             ui.allocate_ui(vec2(ui.available_width(), ROW_H), row);
         }
     });
+}
+
+/// The calendars an account has of its own or is subscribed to: those of people opened beside
+/// them, and shared mailboxes', come and go with those.
+fn choosable<'a>(s: &'a Session, account: &str) -> Vec<&'a CalendarInfo> {
+    s.pim.get(account).map(|p| p.calendars.iter().filter(|c| !c.id.starts_with("shared:")).collect()).unwrap_or_default()
+}
+
+/// Whether there's a choice of calendars to list in this account.
+pub(crate) fn can_choose(s: &Session, account: &str) -> bool {
+    choosable(s, account).len() > 1
+}
+
+fn choose(ui: &mut Ui, s: &Session, t: &Tokens, account: &str, acts: &mut Vec<Action>) -> bool {
+    ui.set_width(crate::sizes::DIALOG_M);
+    title(ui, t, "Choose calendars");
+    let email = s.account(account).map(|a| a.config.email.clone()).unwrap_or_default();
+    ui.add(egui::Label::new(RichText::new(email).color(t.text)).truncate());
+    ui.add_space(4.0);
+    let about = tl!("The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.");
+    ui.add(egui::Label::new(RichText::new(about).color(t.dim)).wrap());
+    ui.add_space(8.0);
+    let default = s.pim.get(account).and_then(|p| p.default_calendar()).map(|c| c.id.clone());
+    egui::ScrollArea::vertical().id_salt("choose-calendars").max_height(320.0).show(ui, |ui| {
+        for c in choosable(s, account) {
+            let mut on = s.calendar_listed(account, &c.id);
+            let name = calendar_name(c);
+            // The one new events go to: left out, what's made here would be nowhere to be seen.
+            let is_default = default.as_deref() == Some(c.id.as_str());
+            let r = ui.add_enabled_ui(!(is_default && on), |ui| crate::widgets::checkbox_wrapped(ui, &mut on, &name)).inner;
+            if is_default {
+                r.on_disabled_hover_text(tl!("New events and invitations go to this calendar"));
+            } else if r.changed() {
+                acts.push(Action::Run("calendar.list", json!({"account": account, "calendar": c.id, "listed": on})));
+            }
+            if is_web_calendar(&c.id) {
+                ui.label(RichText::new(tl!("read-only")).color(t.faint).small());
+            }
+        }
+    });
+    close_row(ui)
 }

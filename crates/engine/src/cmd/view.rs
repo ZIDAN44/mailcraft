@@ -410,9 +410,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             };
             let calendar = found.ok_or_else(|| CmdError::Params(format!("no calendar `{named}` in `{account}`")))?;
             let key = Session::calendar_key(&account, &calendar);
-            let shown = p::bool(v, "shown").unwrap_or(s.prefs.hidden_calendars.contains(&key));
+            let shown = p::bool(v, "shown").unwrap_or(!s.calendar_shown(&account, &calendar));
             if shown {
                 s.prefs.hidden_calendars.remove(&key);
+                // Shown, it's in the list to be hidden from again.
+                s.prefs.unlisted_calendars.remove(&key);
             } else {
                 s.prefs.hidden_calendars.insert(key);
             }
@@ -420,6 +422,28 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"account": account, "calendar": calendar, "shown": shown}))
         })
         .params(r#"{"account": string, "calendar": string (id or name), "shown"?: bool (default: the other way)}"#),
+        CommandSpec::new("calendar.list", "Choose calendars", "Calendar › Calendars › Choose calendars…", |s, v| {
+            let account = p::req_str(v, "account")?.to_string();
+            let named = p::req_str(v, "calendar")?;
+            let listed = p::bool(v, "listed").unwrap_or(true);
+            let pim = s.pim.get(&account).ok_or_else(|| CmdError::Params(format!("no account `{account}`")))?;
+            let calendar = crate::session::pim::calendar_named(pim, named)?
+                .map(|c| c.id.clone())
+                .ok_or_else(|| CmdError::Params(format!("no calendar `{named}` in `{account}`")))?;
+            // What's made here would be nowhere to be seen.
+            if !listed && pim.default_calendar().is_some_and(|c| c.id == calendar) {
+                return Err(CmdError::Params("new events go to this calendar: make another the default first".into()));
+            }
+            let key = Session::calendar_key(&account, &calendar);
+            if listed {
+                s.prefs.unlisted_calendars.remove(&key);
+            } else {
+                s.prefs.unlisted_calendars.insert(key);
+            }
+            s.pim_revision = s.pim_revision.wrapping_add(1);
+            Ok(json!({"account": account, "calendar": calendar, "listed": listed}))
+        })
+        .params(r#"{"account": string, "calendar": string (id or name), "listed"?: bool (default true; false leaves it out of the side pane and the views, the server's as it was)}"#),
         CommandSpec::new("calendar.color", "Colour", "Calendar › Calendars", |s, v| {
             let color = match v.get("color") {
                 None | Some(serde_json::Value::Null) => None,
@@ -437,11 +461,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             r#"{"on"?: bool (the Schedule view over the hours anyone shown works)}"#
         ).agents_free(LOOKS),
         CommandSpec::new("calendar.months", "Months in the side pane", "Calendar › Side pane", |s, v| {
-            let n = p::u64(v, "count").ok_or_else(|| CmdError::Params("`count` is required (1 to 6)".into()))?;
+            let fit = v.get("fit").and_then(Value::as_bool) == Some(true);
+            let n = if fit { 1 } else { p::u64(v, "count").ok_or_else(|| CmdError::Params("`count` (1 to 6) or `fit` is required".into()))? };
             s.prefs.calendar_months = u8::try_from(n.clamp(1, 6)).unwrap_or(1);
-            Ok(json!({"count": s.prefs.calendar_months}))
-        }).agents_free(LOOKS).setting("calendar_months")
-        .params(r#"{"count": number (1 to 6)}"#),
+            s.prefs.months_fit = fit;
+            Ok(json!({"count": s.prefs.calendar_months, "fit": fit}))
+        }).agents_free(LOOKS).setting("calendar_months,months_fit")
+        .params(r#"{"count"?: number (1 to 6), "fit"?: true (as many as there's room for, up to three)}"#),
         toggle!("calendar.weekNumbers", "Show week numbers", "File › Options › Calendar", calendar_week_numbers).agents_free(LOOKS),
         CommandSpec::new("calendar.firstDay", "First day of week", "File › Options › Calendar", |s, v| {
             let day = p::u64(v, "day")

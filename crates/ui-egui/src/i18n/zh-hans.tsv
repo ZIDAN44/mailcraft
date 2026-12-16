@@ -2904,6 +2904,11 @@ count	occurrences	次
 	Also in {calendar}, where they stay: {n}	也在 {calendar} 中，并保留在那里: {n}
 	Tasks in it, added to the account's: {n}	其中的任务，将添加到帐户的任务: {n}
 	Changed where they were, as they couldn't be moved: {n}	无法移动，已在原处更改: {n}
+	Choose calendars	选择日历
+	Choose calendars…	选择日历…
+	Calendars shown	显示的日历
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	勾选的日历会列在日历中。其他日历在服务器上保持不变，且不显示。
 	Left as they are, as the calendar has a later version: {n}	日历中已有更新的版本，保持不变: {n}
 	Ask where an opened calendar file goes	打开日历文件时询问添加到哪里
 	Off, its events go to the default calendar of the account you're in.	关闭时，其事件将添加到当前帐户的默认日历。
+	As many months as fit	尽可能多的月份

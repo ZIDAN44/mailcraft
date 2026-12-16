@@ -2898,6 +2898,11 @@ count	occurrences	회
 	Also in {calendar}, where they stay: {n}	{calendar}에도 있으며 그대로 남음: {n}
 	Tasks in it, added to the account's: {n}	포함된 작업(계정의 작업에 추가): {n}
 	Changed where they were, as they couldn't be moved: {n}	옮길 수 없어 있던 곳에서 변경함: {n}
+	Choose calendars	일정 선택
+	Choose calendars…	일정 선택…
+	Calendars shown	표시되는 일정
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	선택한 일정이 일정 목록에 표시됩니다. 나머지는 서버에 그대로 남고 표시되지 않습니다.
 	Left as they are, as the calendar has a later version: {n}	일정에 더 최신 버전이 있어 그대로 둠: {n}
 	Ask where an opened calendar file goes	연 일정 파일을 넣을 곳 묻기
 	Off, its events go to the default calendar of the account you're in.	끄면 일정은 현재 계정의 기본 일정에 추가됩니다.
+	As many months as fit	들어가는 만큼의 달

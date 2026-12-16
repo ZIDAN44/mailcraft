@@ -2894,6 +2894,11 @@ count	occurrences	keer
 	Also in {calendar}, where they stay: {n}	Ook in {calendar}, en blijft daar: {n}
 	Tasks in it, added to the account's: {n}	Taken erin, toegevoegd aan die van het account: {n}
 	Changed where they were, as they couldn't be moved: {n}	Gewijzigd waar ze stonden, want niet te verplaatsen: {n}
+	Choose calendars	Agenda's kiezen
+	Choose calendars…	Agenda's kiezen…
+	Calendars shown	Getoonde agenda's
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	De aangevinkte agenda's staan in Agenda. De andere blijven op de server zoals ze zijn en worden niet getoond.
 	Left as they are, as the calendar has a later version: {n}	Ongewijzigd, want de agenda heeft een latere versie: {n}
 	Ask where an opened calendar file goes	Vragen waar een geopend agendabestand heen gaat
 	Off, its events go to the default calendar of the account you're in.	Uit: de afspraken gaan naar de standaardagenda van het account waarin u bent.
+	As many months as fit	Zoveel maanden als passen

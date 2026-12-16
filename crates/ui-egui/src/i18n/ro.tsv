@@ -2898,6 +2898,11 @@ count	occurrences	apariții
 	Also in {calendar}, where they stay: {n}	Și în {calendar}, unde rămân: {n}
 	Tasks in it, added to the account's: {n}	Sarcini în el, adăugate la cele ale contului: {n}
 	Changed where they were, as they couldn't be moved: {n}	Schimbate acolo unde erau, fiindcă nu se puteau muta: {n}
+	Choose calendars	Alege calendarele
+	Choose calendars…	Alege calendarele…
+	Calendars shown	Calendare afișate
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	Calendarele bifate apar în Calendar. Celelalte rămân pe server așa cum sunt și nu sunt afișate.
 	Left as they are, as the calendar has a later version: {n}	Lăsate așa cum sunt, fiindcă în calendar e o versiune mai nouă: {n}
 	Ask where an opened calendar file goes	Întreabă unde merge un fișier de calendar deschis
 	Off, its events go to the default calendar of the account you're in.	Dezactivat, evenimentele merg în calendarul implicit al contului deschis.
+	As many months as fit	Câte luni încap

@@ -2913,6 +2913,11 @@ count	occurrences	opakovaní
 	Also in {calendar}, where they stay: {n}	Aj v {calendar}, kde zostanú: {n}
 	Tasks in it, added to the account's: {n}	Úlohy v ňom, pridané k úlohám konta: {n}
 	Changed where they were, as they couldn't be moved: {n}	Zmenené tam, kde boli, lebo sa nedali presunúť: {n}
+	Choose calendars	Vybrať kalendáre
+	Choose calendars…	Vybrať kalendáre…
+	Calendars shown	Zobrazené kalendáre
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	Označené kalendáre sú uvedené v Kalendári. Ostatné zostanú na serveri tak, ako sú, a nezobrazujú sa.
 	Left as they are, as the calendar has a later version: {n}	Ponechané tak, ako sú, lebo kalendár má novšiu verziu: {n}
 	Ask where an opened calendar file goes	Opýtať sa, kam patrí otvorený súbor kalendára
 	Off, its events go to the default calendar of the account you're in.	Vypnuté: udalosti idú do predvoleného kalendára otvoreného konta.
+	As many months as fit	Toľko mesiacov, koľko sa zmestí

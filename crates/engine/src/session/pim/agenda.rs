@@ -124,7 +124,14 @@ impl Session {
 
     /// Whether a calendar is shown (ticked) in the calendar.
     pub fn calendar_shown(&self, account: &str, calendar: &str) -> bool {
-        !self.prefs.hidden_calendars.contains(&Session::calendar_key(account, calendar))
+        let key = Session::calendar_key(account, calendar);
+        !self.prefs.hidden_calendars.contains(&key) && self.calendar_listed(account, calendar)
+    }
+
+    /// Whether a calendar is in the side pane's list, ticked or not (issue #496).
+    pub fn calendar_listed(&self, account: &str, calendar: &str) -> bool {
+        let is_default = || self.pim.get(account).and_then(|p| p.default_calendar()).is_some_and(|c| c.id == calendar);
+        !self.prefs.unlisted_calendars.contains(&Session::calendar_key(account, calendar)) || is_default()
     }
 
     /// The calendars shown, in the order the side pane lists them: (account, id, name, colour).

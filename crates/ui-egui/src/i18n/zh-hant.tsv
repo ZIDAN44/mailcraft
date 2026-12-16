@@ -2907,6 +2907,11 @@ count	occurrences	次
 	Also in {calendar}, where they stay: {n}	也在 {calendar} 中，並保留在那裡: {n}
 	Tasks in it, added to the account's: {n}	其中的工作，將新增到帳戶的工作: {n}
 	Changed where they were, as they couldn't be moved: {n}	無法移動，已在原處變更: {n}
+	Choose calendars	選擇行事曆
+	Choose calendars…	選擇行事曆…
+	Calendars shown	顯示的行事曆
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	勾選的行事曆會列在行事曆中。其他行事曆在伺服器上保持不變，且不顯示。
 	Left as they are, as the calendar has a later version: {n}	行事曆中已有較新的版本，保持不變: {n}
 	Ask where an opened calendar file goes	開啟行事曆檔案時詢問要新增到哪裡
 	Off, its events go to the default calendar of the account you're in.	關閉時，其活動會新增到目前帳戶的預設行事曆。
+	As many months as fit	盡可能多的月份

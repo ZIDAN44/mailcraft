@@ -228,7 +228,7 @@ impl EventForm {
     /// A new event at `at` (an hour long), or at the next full hour.
     pub fn new(s: &Session, at: Option<i64>) -> EventForm {
         let start = at.unwrap_or_else(|| (s.clock.now / 3600 + 1) * 3600);
-        let calendars = writable_calendars(s);
+        let calendars = writable_calendars(s, None);
         let current = s.current_account().map(|a| a.config.id.clone()).unwrap_or_default();
         // The account's default calendar (issue #30: the one chosen, else its own rather than a
         // colleague's listed first), as an event made without the form goes to.
@@ -302,7 +302,7 @@ impl EventForm {
         this_occurrence: bool,
     ) -> Option<EventForm> {
         let (account, stored) = s.find_event_in(account, uid)?;
-        let calendars = writable_calendars(s);
+        let calendars = writable_calendars(s, Some(&stored.calendar));
         let read_only = s.pim.get(account).is_some_and(|p| p.calendars.iter().any(|c| c.id == stored.calendar && c.read_only));
         // A recurring event is edited as a series: its first occurrence's dates.
         let (start, end) = if e.all_day { (s.clock.utc(e.start), s.clock.utc(e.end - 86_400)) } else { (e.start, e.end) };

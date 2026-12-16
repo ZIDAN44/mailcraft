@@ -3257,3 +3257,36 @@ JW
 Two weeks ago
 SO
 
+## 96 ChooseCalendars
+Home | Send / Receive | View
+New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
+Favorites | Inbox | Re: Storyboard review on Thursday
+Inbox | 2 | 7 items · 2 unread
+Sam Okafor | <sam@studio.example>
+SO | Wed Oct 14 11:48
+All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
+Today
+riley@studio.example (sample)
+Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
+SO
+Inbox | 2
+Zoe Park
+ZP
+Storyboard review on Thursday
+Choose calendars
+Junk Email | 1
+PS | riley@studio.example
+The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.
+Yesterday
+Calendar
+Studio
+Ana Lima
+AL
+Search Folders | Sound mix, version 3
+Close
+Last week
+CG
+JW
+Two weeks ago
+SO
+

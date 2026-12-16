@@ -11,11 +11,14 @@ use super::*;
 /// The side pane: a month to jump around in, then the calendars.
 pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
+    let tall = ui.available_height();
+    let count = months_shown(s, st, tall);
     egui::ScrollArea::vertical().auto_shrink(false).id_salt("calendar-nav").show(ui, |ui| {
         // From where the interface's text starts: the right in Arabic and Hebrew.
         crate::bidi::vertical(ui, |ui| {
             // New event is the ribbon's (a second, here, was 75 points from it).
-            months(s, st, ui, acts);
+            let month = months(s, st, ui, acts, count);
+            let under = ui.cursor().top();
             ui.add_space(12.0);
             ui.label(RichText::new(tl!("Calendars")).font(theme::semibold(crate::sizes::CAPTION)).color(t.faint));
             let groups = groups(s);
@@ -74,7 +77,19 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
                 }
             }
             more(s, ui, acts);
+            // The grip is over where this starts, and as tall as it's drawn.
+            let room = Some((month, ui.cursor().top() - under + GRIP_H + ui.spacing().item_spacing.y));
+            st.months_room = room;
         });
+        // A calendar more or fewer: drawn over with the months that fit now, before it's shown.
+        // Not when something was clicked, which would count twice.
+        if months_shown(s, st, tall) != count {
+            if acts.is_empty() {
+                ui.ctx().request_discard("the months that fit changed");
+            } else {
+                ui.ctx().request_repaint();
+            }
+        }
     });
 }
 
@@ -104,7 +119,7 @@ fn groups(s: &Session) -> Vec<Group<'_>> {
                     None => owner.is_none_or(|o| !sections.iter().any(|x| x.key == format!("{}|{o}", a.config.id))),
                 }
             };
-            let cals: Vec<_> = p.calendars.iter().filter(in_section).collect();
+            let cals: Vec<_> = p.calendars.iter().filter(in_section).filter(|c| s.calendar_listed(&a.config.id, &c.id)).collect();
             let label = match (&mailbox, sec.mailbox.as_ref().and_then(|path| a.folders.iter().find(|f| &f.path == path))) {
                 (Some(m), Some(top)) => Some(format!("{} ({m})", crate::i18n::folder(top))),
                 (Some(m), None) => Some(m.clone()),
@@ -278,6 +293,11 @@ fn calendar_row(s: &Session, t: &Tokens, ui: &mut Ui, rows: &Rows<'_>, c: &Calen
                 acts.push(Action::Run("calendar.setDefault", json!({"account": account, "calendar": id})));
                 ui.close();
             }
+        }
+        // Which are listed here (issue #496): an account can have more than are ever shown.
+        if shared.is_none() && crate::dialogs::can_choose(s, &a.config.id) && ui.button(tl!("Choose calendars…")).clicked() {
+            acts.push(Action::Dialog(Dialog::ChooseCalendars { account: a.config.id.clone() }));
+            ui.close();
         }
         // Subscribed to: read again, or removed.
         if web.is_some() {

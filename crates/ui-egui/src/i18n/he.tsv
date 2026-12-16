@@ -2894,6 +2894,11 @@ count	occurrences	פעמים
 	Also in {calendar}, where they stay: {n}	גם ב-{calendar}, ונשאר שם: {n}
 	Tasks in it, added to the account's: {n}	משימות בקובץ, יתווספו למשימות החשבון: {n}
 	Changed where they were, as they couldn't be moved: {n}	שונו במקומם, כי לא ניתן להעבירם: {n}
+	Choose calendars	בחירת לוחות שנה
+	Choose calendars…	בחירת לוחות שנה…
+	Calendars shown	לוחות שנה מוצגים
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	לוחות השנה המסומנים מופיעים בלוח השנה. האחרים נשארים כפי שהם בשרת ואינם מוצגים.
 	Left as they are, as the calendar has a later version: {n}	נשארו כפי שהם, כי בלוח יש גרסה מאוחרת יותר: {n}
 	Ask where an opened calendar file goes	לשאול לאן הולך קובץ לוח שנה שנפתח
 	Off, its events go to the default calendar of the account you're in.	כשכבוי, האירועים הולכים ללוח ברירת המחדל של החשבון שבו אתם נמצאים.
+	As many months as fit	כמה חודשים שנכנסים

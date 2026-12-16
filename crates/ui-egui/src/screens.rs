@@ -56,6 +56,8 @@ fn later(a: &MailApp) -> Vec<Dialog> {
     };
     let file = crate::dialogs::CalendarFileForm::holding(&a.session, "booking.ics", None, &cal);
     out.extend(file.map(|f| Dialog::CalendarFile(Box::new(f))));
+    // Which calendars are listed (issue #496).
+    out.push(Dialog::ChooseCalendars { account: "sample".into() });
     out
 }
 
