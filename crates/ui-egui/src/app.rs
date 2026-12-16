@@ -290,7 +290,6 @@ impl MailApp {
     /// shown; or a notification's `mailcraft:` link, the message it names shown. Nothing is sent
     /// and nothing is attached.
     pub fn open_handed(&mut self, what: &str) {
-        use mailcraft_engine::CmdError;
         use mailcraft_engine::model::app_link;
         // A notification's own link (issue #273): MailCraft shown, at its message. Another
         // `mailcraft:` link asks for nothing MailCraft does.
@@ -301,8 +300,32 @@ impl MailApp {
             }
             return;
         }
+        // A calendar file, with more than one calendar it could go to: asked first (issue #506; it
+        // went to the account's whose folder was last open, with nothing said).
+        let account = self.opened_from(what);
+        if self.session.prefs.ask_calendar_file
+            && let Some(f) = crate::dialogs::CalendarFileForm::of(&self.session, what, account.as_deref())
+        {
+            self.ui.backstage = None;
+            self.ui.dialog = Some(Dialog::CalendarFile(Box::new(f)));
+            return;
+        }
+        self.open_file(what, json!({"path": what, "account": account}));
+    }
+
+    /// The account of the message the file at `path` was opened from (an attachment, handed back
+    /// as MailCraft is the system's app for it).
+    fn opened_from(&self, path: &str) -> Option<String> {
+        let from = self.ui.opened_files.get(std::path::Path::new(path))?;
+        let key = mailcraft_engine::model::MessageKey::from_id(from.rsplit_once('#')?.0)?;
+        self.session.account(&key.account).map(|a| a.config.id.clone())
+    }
+
+    /// [`MailApp::open_handed`] for a link or a file, run with `params`.
+    pub(crate) fn open_file(&mut self, what: &str, params: Value) {
+        use mailcraft_engine::CmdError;
         let mailto = mailcraft_engine::model::mailto::is_mailto(what);
-        let r = if mailto { self.session.run("mail.mailto", &json!({"url": what})) } else { self.session.run("file.open", &json!({"path": what})) };
+        let r = if mailto { self.session.run("mail.mailto", &json!({"url": what})) } else { self.session.run("file.open", &params) };
         let name = mailcraft_engine::model::file_name(what);
         // How many the answer says were added or left out (none when it doesn't say).
         let tally = |answer: &Value, field: &str| answer[field].as_u64().unwrap_or(0);
@@ -317,7 +340,19 @@ impl MailApp {
                     Some("calendar") => {
                         self.run("view.calendar", json!({}));
                         let added = tf!("Added to your calendar from {file}: {n}", file = name, n = tally(&v, "added"));
-                        self.session.notice(format!("{added}{left_out}"), false);
+                        let stayed = tally(&v, "stayed");
+                        let stayed = if stayed > 0 {
+                            format!(" {}", tf!("Changed where they were, as they couldn't be moved: {n}", n = stayed))
+                        } else {
+                            String::new()
+                        };
+                        let older = tally(&v, "older");
+                        let older = if older > 0 {
+                            format!(" {}", tf!("Left as they are, as the calendar has a later version: {n}", n = older))
+                        } else {
+                            String::new()
+                        };
+                        self.session.notice(format!("{added}{stayed}{older}{left_out}"), false);
                     }
                     Some("contacts") => {
                         self.run("view.people", json!({}));

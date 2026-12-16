@@ -5,6 +5,8 @@ use super::*;
 /// What a message that can't be read as mail says, in its reading pane or window.
 pub(crate) const UNREADABLE: &str = "this message could not be read";
 
+mod calendar_file;
+pub use calendar_file::{AlreadyThere, brings_events, event_numbers};
 mod files;
 pub(crate) use files::OpenedFile;
 mod in_window;

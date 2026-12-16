@@ -91,7 +91,7 @@ pub(in crate::session::pim) fn occurrence_placed(p: &mut Pim, calendar: &str, e:
 
 /// Put one changed occurrence of a series in the calendar, replacing an earlier copy of it (and
 /// bringing it back if it had been taken out). True when the server has something to learn.
-pub(super) fn put_occurrence(p: &mut Pim, calendar: &str, e: CalEvent) -> bool {
+pub(crate) fn put_occurrence(p: &mut Pim, calendar: &str, e: CalEvent) -> bool {
     let at = e.recurrence_id;
     // Not a colleague's copy of the meeting (one they may only read): that one only goes. Where
     // two calendars have it, `calendar`'s is replaced.

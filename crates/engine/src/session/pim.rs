@@ -212,7 +212,7 @@ impl Session {
         out
     }
 
-    fn new_uid(&mut self) -> String {
+    pub(crate) fn new_uid(&mut self) -> String {
         let n = self.fresh_id();
         format!("{:016x}-{n}@mailcraft", self.seed)
     }
@@ -671,7 +671,7 @@ fn cap_note(text: &str) -> String {
     text.chars().take(MAX_NOTE_CHARS).collect()
 }
 
-fn check_event(e: &CalEvent) -> Result<(), CmdError> {
+pub(crate) fn check_event(e: &CalEvent) -> Result<(), CmdError> {
     if e.summary.trim().is_empty() {
         return Err(CmdError::Params("give the event a title".into()));
     }

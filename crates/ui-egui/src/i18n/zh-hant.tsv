@@ -2901,3 +2901,12 @@ count	occurrences	次
 	Every message: {action}	每封郵件: {action}
 	Every message you send: {action}	你寄出的每封郵件: {action}
 	copy to {folder}	複製到 {folder}
+	Add to calendar	新增到行事曆
+	In this calendar already, changed to what the file says: {n}	已在此行事曆中，將依檔案變更: {n}
+	In another calendar of this account, moved to this one: {n}	在此帳戶的另一個行事曆中，將移到此行事曆: {n}
+	Also in {calendar}, where they stay: {n}	也在 {calendar} 中，並保留在那裡: {n}
+	Tasks in it, added to the account's: {n}	其中的工作，將新增到帳戶的工作: {n}
+	Changed where they were, as they couldn't be moved: {n}	無法移動，已在原處變更: {n}
+	Left as they are, as the calendar has a later version: {n}	行事曆中已有較新的版本，保持不變: {n}
+	Ask where an opened calendar file goes	開啟行事曆檔案時詢問要新增到哪裡
+	Off, its events go to the default calendar of the account you're in.	關閉時，其活動會新增到目前帳戶的預設行事曆。

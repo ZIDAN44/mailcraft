@@ -22,7 +22,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .agents_begin(Begins::Given)
         .params(r#"{"url": "mailto:…" (RFC 6068: to, cc, bcc, subject and body; nothing is attached)}"#),
         CommandSpec::new("file.open", "Open a mail file", "Another app › Open with MailCraft", open_mail_file)
-            .params(r#"{"path": string (.eml and .msg show the message; .ics adds its events to the calendar, .vcf its people to the contacts)}"#)
+            .params(r#"{"path": string (.eml and .msg show the message; .ics adds its events to the calendar, .vcf its people to the contacts), "account"?: string, "calendar"?: string (id or name: where the events go, else the default calendar), "only"?: [int] (those events alone, by their place in it from 0, a series counted once)}"#)
             // It reads a file on this computer: asked about every time, naming it (found in the
             // sixteenth review: one that read a file could be let run without asking).
             .asks(),
@@ -146,6 +146,24 @@ impl Kind {
     }
 }
 
+/// What the calendar file at `path` holds, to ask where it goes before it's opened: `None` for
+/// one of another kind, or one that can't be read (opening it says why).
+pub fn calendar_file(s: &Session, path: &str) -> Option<mailcraft_model::ical::ICalendar> {
+    use std::io::Read;
+    let path = path.trim();
+    if path.is_empty() || plain_file_size(path).ok()? > MAX_PIM {
+        return None;
+    }
+    let mut file = open_file(path).ok()?;
+    let mut head = Vec::new();
+    (&mut file).take(HEAD).read_to_end(&mut head).ok()?;
+    if Kind::of(path, &head) != Kind::Calendar {
+        return None;
+    }
+    let bytes = read_more(path, file, head, MAX_PIM, || CmdError::Params(String::new())).ok()?;
+    Some(mailcraft_model::ical::parse(&String::from_utf8_lossy(&bytes), i64::from(s.clock.offset)))
+}
+
 /// Open `path`: a message is answered with what to show (as `attachment.preview` answers); a
 /// calendar's events and tasks and a contacts file's people are added to the account on screen.
 fn open_mail_file(s: &mut Session, v: &Value) -> CmdResult {
@@ -176,32 +194,16 @@ fn open_mail_file(s: &mut Session, v: &Value) -> CmdResult {
     match kind {
         Kind::Calendar => {
             let cal = mailcraft_model::ical::parse(&String::from_utf8_lossy(&bytes), i64::from(s.clock.offset));
-            let (mut added, mut skipped, mut first) = (0usize, 0usize, None);
-            for e in cal.events {
-                let start = e.start;
-                match s.create_event(None, None, e) {
-                    Ok(_) => {
-                        added += 1;
-                        first = first.or(Some(start));
-                    }
-                    Err(e @ CmdError::Disabled(_)) => return Err(e),
-                    Err(_) => skipped += 1,
+            let only = match v.get("only") {
+                None | Some(Value::Null) => None,
+                Some(Value::Array(a)) if a.iter().all(Value::is_u64) => {
+                    Some(a.iter().filter_map(Value::as_u64).filter_map(|n| usize::try_from(n).ok()).collect::<std::collections::HashSet<usize>>())
                 }
-            }
-            // Its to-dos go to the tasks (in place of those with their uids, as events do).
-            let mut tasks = 0usize;
-            for t in cal.tasks {
-                match s.open_task(None, t) {
-                    Ok(_) => tasks += 1,
-                    Err(e @ CmdError::Disabled(_)) => return Err(e),
-                    Err(_) => skipped += 1,
-                }
-            }
-            // The calendar goes to the first one's day, to show it.
-            if let Some(start) = first {
-                s.cal_day = Some(start.saturating_add(i64::from(s.clock.offset)).div_euclid(86_400));
-            }
-            Ok(json!({"kind": "calendar", "name": name, "added": added, "tasks": tasks, "skipped": skipped, "start": first}))
+                Some(_) => return Err(CmdError::Params("`only`: the events' numbers, from 0".into())),
+            };
+            let mut r = s.add_calendar_file(p::str(v, "account"), p::str(v, "calendar"), only.as_ref(), cal)?;
+            r["name"] = json!(name);
+            Ok(r)
         }
         Kind::Contacts => {
             let (mut added, mut skipped) = (0usize, 0usize);

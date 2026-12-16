@@ -2893,3 +2893,12 @@ count	occurrences	kez
 	Every message: {action}	Her ileti: {action}
 	Every message you send: {action}	Gönderdiğiniz her ileti: {action}
 	copy to {folder}	{folder} klasörüne kopyala
+	Add to calendar	Takvime ekle
+	In this calendar already, changed to what the file says: {n}	Zaten bu takvimde, dosyaya göre değiştirilir: {n}
+	In another calendar of this account, moved to this one: {n}	Bu hesabın başka bir takviminde, buna taşınır: {n}
+	Also in {calendar}, where they stay: {n}	{calendar} içinde de var, orada kalır: {n}
+	Tasks in it, added to the account's: {n}	İçindeki görevler, hesabın görevlerine eklenir: {n}
+	Changed where they were, as they couldn't be moved: {n}	Taşınamadıkları için bulundukları yerde değiştirildi: {n}
+	Left as they are, as the calendar has a later version: {n}	Takvimde daha yeni bir sürüm olduğundan olduğu gibi bırakıldı: {n}
+	Ask where an opened calendar file goes	Açılan takvim dosyasının nereye gideceğini sor
+	Off, its events go to the default calendar of the account you're in.	Kapalıyken etkinlikler bulunduğunuz hesabın varsayılan takvimine gider.

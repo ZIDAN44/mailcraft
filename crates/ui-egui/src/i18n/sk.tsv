@@ -2907,3 +2907,12 @@ count	occurrences	opakovaní
 	Every message: {action}	Každá správa: {action}
 	Every message you send: {action}	Každá správa, ktorú odosielate: {action}
 	copy to {folder}	kopírovať do priečinka {folder}
+	Add to calendar	Pridať do kalendára
+	In this calendar already, changed to what the file says: {n}	Už v tomto kalendári, zmenené podľa súboru: {n}
+	In another calendar of this account, moved to this one: {n}	V inom kalendári tohto konta, presunuté do tohto: {n}
+	Also in {calendar}, where they stay: {n}	Aj v {calendar}, kde zostanú: {n}
+	Tasks in it, added to the account's: {n}	Úlohy v ňom, pridané k úlohám konta: {n}
+	Changed where they were, as they couldn't be moved: {n}	Zmenené tam, kde boli, lebo sa nedali presunúť: {n}
+	Left as they are, as the calendar has a later version: {n}	Ponechané tak, ako sú, lebo kalendár má novšiu verziu: {n}
+	Ask where an opened calendar file goes	Opýtať sa, kam patrí otvorený súbor kalendára
+	Off, its events go to the default calendar of the account you're in.	Vypnuté: udalosti idú do predvoleného kalendára otvoreného konta.

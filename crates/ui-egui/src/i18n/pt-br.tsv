@@ -2893,3 +2893,12 @@ count	occurrences	ocorrências
 	Every message: {action}	Todas as mensagens: {action}
 	Every message you send: {action}	Todas as mensagens que você envia: {action}
 	copy to {folder}	copiar para {folder}
+	Add to calendar	Adicionar ao calendário
+	In this calendar already, changed to what the file says: {n}	Já neste calendário, alterados conforme o arquivo: {n}
+	In another calendar of this account, moved to this one: {n}	Em outro calendário desta conta, movidos para este: {n}
+	Also in {calendar}, where they stay: {n}	Também em {calendar}, onde ficam: {n}
+	Tasks in it, added to the account's: {n}	Tarefas nele, adicionadas às da conta: {n}
+	Changed where they were, as they couldn't be moved: {n}	Alterados onde estavam, pois não podiam ser movidos: {n}
+	Left as they are, as the calendar has a later version: {n}	Mantidos como estão, pois o calendário tem uma versão mais recente: {n}
+	Ask where an opened calendar file goes	Perguntar para onde vai um arquivo de calendário aberto
+	Off, its events go to the default calendar of the account you're in.	Desativado, os eventos vão para o calendário padrão da conta aberta.

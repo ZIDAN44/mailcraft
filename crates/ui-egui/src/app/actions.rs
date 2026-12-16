@@ -192,6 +192,14 @@ pub enum Action {
     ContactPicture,
     /// A saved message to look at (`.eml`, `.msg`), picked here as one handed over by the system.
     OpenMailFile,
+    /// Open this calendar file, its events into the calendar picked (issue #506).
+    OpenCalendarFile {
+        /// Those of its events picked ([`mailcraft_engine::event_numbers`]); `None`: all of them.
+        only: Option<Vec<usize>>,
+        path: String,
+        account: String,
+        calendar: String,
+    },
     /// Import the data file at `path` (`again`: though it's open as another account already;
     /// `changes`: what becomes of a file changed since MailCraft's copy of it was read;
     /// `take_over`: its copy is an account in another MailCraft data folder, and becomes this
@@ -454,6 +462,9 @@ impl MailApp {
             // Data files and the data folder (`actions/data_files.rs`).
             Action::PickAccountDataFile => self.pick_account_data_file(),
             Action::OpenMailFile => self.open_mail_file(),
+            Action::OpenCalendarFile { path, account, calendar, only } => {
+                self.open_file(&path, json!({"path": path, "account": account, "calendar": calendar, "only": only}))
+            }
             Action::OpenDataFile => self.open_data_file(),
             Action::NewDataFile => self.new_data_file(),
             Action::ContactPicture => self.contact_picture(),

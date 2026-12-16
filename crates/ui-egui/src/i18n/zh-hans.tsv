@@ -2898,3 +2898,12 @@ count	occurrences	次
 	Every message: {action}	每封邮件: {action}
 	Every message you send: {action}	你发送的每封邮件: {action}
 	copy to {folder}	复制到 {folder}
+	Add to calendar	添加到日历
+	In this calendar already, changed to what the file says: {n}	已在此日历中，将按文件更改: {n}
+	In another calendar of this account, moved to this one: {n}	在此帐户的另一日历中，将移到此日历: {n}
+	Also in {calendar}, where they stay: {n}	也在 {calendar} 中，并保留在那里: {n}
+	Tasks in it, added to the account's: {n}	其中的任务，将添加到帐户的任务: {n}
+	Changed where they were, as they couldn't be moved: {n}	无法移动，已在原处更改: {n}
+	Left as they are, as the calendar has a later version: {n}	日历中已有更新的版本，保持不变: {n}
+	Ask where an opened calendar file goes	打开日历文件时询问添加到哪里
+	Off, its events go to the default calendar of the account you're in.	关闭时，其事件将添加到当前帐户的默认日历。

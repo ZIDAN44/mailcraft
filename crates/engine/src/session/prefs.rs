@@ -487,6 +487,9 @@ pub struct Prefs {
     /// The Reminders window comes up over other apps' windows, without taking the keyboard
     /// (issue #299: drawn in MailCraft's window, it was behind the app being worked in).
     pub reminders_on_top: bool,
+    /// A calendar file opened asks which calendar its events go to, when there's more than one
+    /// (issue #506; off: the default one of the account on screen).
+    pub ask_calendar_file: bool,
     /// Compact data files as MailCraft closes, when one has room to give back and that takes
     /// no longer than closing waits for (File › Options › Data files; off unless chosen: it's
     /// done when MailCraft is left alone, or by hand, either way).
@@ -691,6 +694,7 @@ impl Default for Prefs {
             search_folders: Vec::new(),
             animations: true,
             reminders_on_top: true,
+            ask_calendar_file: true,
             compact_on_close: false,
             auto_archive: AutoArchive::default(),
             search_scope: SearchScope::Mailbox,

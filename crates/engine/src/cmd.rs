@@ -106,7 +106,7 @@ pub use compose::insert_picture_at;
 mod data_files;
 mod files;
 pub(crate) use files::message_preview;
-pub use files::{is_mail_file, is_message_file};
+pub use files::{calendar_file, is_mail_file, is_message_file};
 pub use pim::{Replaced, Told};
 mod home;
 mod meetings;

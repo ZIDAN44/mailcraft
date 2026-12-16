@@ -2888,3 +2888,12 @@ count	occurrences	פעמים
 	Every message: {action}	כל הודעה: {action}
 	Every message you send: {action}	כל הודעה שאתם שולחים: {action}
 	copy to {folder}	העתק אל {folder}
+	Add to calendar	הוספה ללוח השנה
+	In this calendar already, changed to what the file says: {n}	כבר בלוח הזה, ישתנה לפי הקובץ: {n}
+	In another calendar of this account, moved to this one: {n}	בלוח אחר של החשבון הזה, יועבר ללוח הזה: {n}
+	Also in {calendar}, where they stay: {n}	גם ב-{calendar}, ונשאר שם: {n}
+	Tasks in it, added to the account's: {n}	משימות בקובץ, יתווספו למשימות החשבון: {n}
+	Changed where they were, as they couldn't be moved: {n}	שונו במקומם, כי לא ניתן להעבירם: {n}
+	Left as they are, as the calendar has a later version: {n}	נשארו כפי שהם, כי בלוח יש גרסה מאוחרת יותר: {n}
+	Ask where an opened calendar file goes	לשאול לאן הולך קובץ לוח שנה שנפתח
+	Off, its events go to the default calendar of the account you're in.	כשכבוי, האירועים הולכים ללוח ברירת המחדל של החשבון שבו אתם נמצאים.

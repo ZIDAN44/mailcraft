@@ -3,6 +3,8 @@
 
 use super::*;
 
+const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
+
 /// A frame of the Calendar with `events`: the texts it draws.
 fn texts(ctx: &egui::Context, a: &mut MailApp, events: Vec<Event>) -> Vec<Drawn> {
     drawn_with(ctx, a, windows::layout::SIZE.with(std::cell::Cell::get), events)
@@ -172,4 +174,136 @@ fn a_calendar_not_synced_is_said_with_the_way_to_show_it() {
     let all = drawn(&mut a);
     assert!(!all.iter().any(|d| d.text == note("zoe@hotmail.com")));
     at(&all, &note("zoe@gmail.com"));
+}
+
+/// Issue #506: a calendar file opened (handed over by the system, or with Open) asks which
+/// calendar its events go to when there's more than one, the one they'd have gone to picked, or
+/// the one they're in; nothing is added before that's answered. With one calendar, it's added as
+/// ever.
+#[test]
+fn an_opened_calendar_file_asks_which_calendar() {
+    let (mut a, dir) = app("ics-asks");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let file = dir.join("train.ics");
+    let event =
+        "BEGIN:VEVENT\r\nUID:train@rail.example\r\nSUMMARY:Train to Lyon\r\nDTSTART:20261112T120000Z\r\nDTEND:20261112T150000Z\r\nEND:VEVENT\r\n";
+    std::fs::write(&file, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{event}END:VCALENDAR\r\n")).unwrap();
+    let path = file.to_string_lossy().into_owned();
+    let of = |a: &MailApp| a.session.pim["sample"].events.iter().find(|e| e.event.uid == "train@rail.example").map(|e| e.calendar.clone());
+    let studio = mailcraft_engine::sample::STUDIO_CALENDAR;
+
+    a.open_handed(&path);
+    let Some(Dialog::CalendarFile(f)) = &mut a.ui.dialog else { panic!("asked: {:?}", a.ui.dialog) };
+    let default = f.at;
+    let other = (0..2).find(|i| *i != default).unwrap();
+    f.at = other;
+    assert_eq!(of(&a), None, "nothing yet");
+    let texts = drawn_text(&ctx, &mut a, SIZE);
+    assert!(
+        texts.iter().any(|t| t.text == "Train to Lyon") && texts.iter().any(|t| t.text.contains("Nov 12")),
+        "{:?}",
+        texts.iter().map(|t| &t.text).collect::<Vec<_>>()
+    );
+    click_named(&ctx, &mut a, "Add");
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_none());
+    let put = of(&a).expect("added");
+    assert!(put == studio || put == a.session.pim["sample"].calendars[other].id, "{put}");
+    assert_eq!(a.session.module, mailcraft_engine::Module::Calendar, "and shown");
+
+    // Opened again: where it is, said to be changed there.
+    a.open_handed(&path);
+    let Some(Dialog::CalendarFile(f)) = &a.ui.dialog else { panic!("{:?}", a.ui.dialog) };
+    assert_eq!(f.at, other);
+    assert!(drawn_text(&ctx, &mut a, SIZE).iter().any(|t| t.text.starts_with("In this calendar already")));
+    a.ui.dialog = None;
+
+    // One occurrence of a series sent alone is asked about too.
+    let alone = std::fs::read_to_string(&file).unwrap().replace("UID:train@", "RECURRENCE-ID:20261112T120000Z\r\nUID:one@");
+    std::fs::write(&file, alone).unwrap();
+    let asked = |a: &MailApp| crate::dialogs::CalendarFileForm::of(&a.session, &path, None).is_some();
+    assert!(asked(&a));
+    std::fs::write(&file, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{event}END:VCALENDAR\r\n")).unwrap();
+
+    // One calendar alone: nothing to ask.
+    let p = a.session.pim_mut("sample");
+    p.events.clear();
+    p.calendars.truncate(1);
+    a.open_handed(&path);
+    assert!(a.ui.dialog.is_none() && of(&a).is_some(), "{:?}", a.ui.dialog);
+}
+
+/// Issue #506: a calendar file opened from a message goes by that message's account, whichever
+/// account is first or on screen (in a list of every account's mail it was the first's).
+#[test]
+fn an_attached_calendar_file_goes_by_its_message() {
+    let (mut a, dir) = app("ics-attached");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let id =
+        a.session.run("account.add", &json!({"email": "ann@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let mut own = a.session.pim["sample"].default_calendar().unwrap().clone();
+    own.id = "https://dav.studio.example/ann/".into();
+    a.session.pim_mut(&id).calendars = vec![own];
+    let file = dir.join("ticket.ics");
+    let event = "BEGIN:VEVENT\r\nUID:ticket@x\r\nSUMMARY:Concert\r\nDTSTART:20261112T120000Z\r\nDTEND:20261112T150000Z\r\nEND:VEVENT\r\n";
+    std::fs::write(&file, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{event}END:VCALENDAR\r\n")).unwrap();
+    let path = file.to_string_lossy().into_owned();
+    let picked = |a: &MailApp| match &a.ui.dialog {
+        Some(Dialog::CalendarFile(f)) => f.calendars[f.at].0.clone(),
+        d => panic!("{d:?}"),
+    };
+    a.open_handed(&path);
+    assert_eq!(picked(&a), "sample", "from elsewhere: the account on screen");
+    let key = mailcraft_engine::model::MessageKey { account: id.clone(), folder: "INBOX".into(), validity: 1, uid: 4 };
+    a.ui.opened_files.insert(file, format!("{}#0", key.to_id()));
+    a.open_handed(&path);
+    assert_eq!(picked(&a), id);
+    // Not asked: there too.
+    a.ui.dialog = None;
+    a.run("calendar.askForFiles", json!({"on": false}));
+    a.open_handed(&path);
+    let has = |a: &MailApp, id: &str| a.session.pim.get(id).is_some_and(|p| p.events.iter().any(|e| e.event.uid == "ticket@x"));
+    assert!(has(&a, &id) && !has(&a, "sample"));
+}
+
+/// Issue #506: a file's events are ticked to be added, each with when it is; those unticked stay
+/// out, and with none ticked there's nothing to add. Not asked for at all, they go to the
+/// account's default calendar.
+#[test]
+fn a_calendar_files_events_are_picked() {
+    let (mut a, dir) = app("ics-picks");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let event = |uid: &str, title: &str, day: u32| {
+        format!("BEGIN:VEVENT\r\nUID:{uid}\r\nSUMMARY:{title}\r\nDTSTART:202611{day}T120000Z\r\nDTEND:202611{day}T130000Z\r\nEND:VEVENT\r\n")
+    };
+    let file = dir.join("term.ics");
+    let events = event("one@x", "First class", 12) + &event("two@x", "Second class", 13) + &event("three@x", "Third class", 14);
+    std::fs::write(&file, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{events}END:VCALENDAR\r\n")).unwrap();
+    let path = file.to_string_lossy().into_owned();
+    let there = |a: &MailApp| {
+        let of = |uid: &str| a.session.pim["sample"].events.iter().any(|e| e.event.uid == uid);
+        ["one@x", "two@x", "three@x"].map(of)
+    };
+    a.open_handed(&path);
+    frame(&ctx, &mut a, vec![]);
+    click_named(&ctx, &mut a, "Select all");
+    frame(&ctx, &mut a, vec![]);
+    let add = named(&ctx, &mut a, SIZE).into_iter().any(|n| n.label.as_deref() == Some("Add") && !n.disabled);
+    assert!(!add, "nothing ticked: nothing to add");
+    click_named(&ctx, &mut a, "Select all");
+    click_named(&ctx, &mut a, "Second class");
+    click_named(&ctx, &mut a, "Add");
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_none());
+    assert_eq!(there(&a), [true, false, true]);
+
+    a.run("calendar.askForFiles", json!({"on": false}));
+    a.open_handed(&path);
+    assert!(a.ui.dialog.is_none(), "not asked");
+    assert_eq!(there(&a), [true; 3]);
 }

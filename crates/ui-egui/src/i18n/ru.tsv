@@ -2906,3 +2906,12 @@ count	occurrences	повторений
 	Every message: {action}	Каждое письмо: {action}
 	Every message you send: {action}	Каждое отправляемое письмо: {action}
 	copy to {folder}	копировать в {folder}
+	Add to calendar	Добавить в календарь
+	In this calendar already, changed to what the file says: {n}	Уже в этом календаре, изменятся по файлу: {n}
+	In another calendar of this account, moved to this one: {n}	В другом календаре этой учётной записи, переместятся в этот: {n}
+	Also in {calendar}, where they stay: {n}	Также в {calendar}, там и останутся: {n}
+	Tasks in it, added to the account's: {n}	Задачи в нём, добавятся к задачам учётной записи: {n}
+	Changed where they were, as they couldn't be moved: {n}	Изменены на прежнем месте, так как их нельзя переместить: {n}
+	Left as they are, as the calendar has a later version: {n}	Оставлены как есть, так как в календаре более новая версия: {n}
+	Ask where an opened calendar file goes	Спрашивать, куда добавить открытый файл календаря
+	Off, its events go to the default calendar of the account you're in.	Если выключено, события попадают в календарь по умолчанию открытой учётной записи.

@@ -2893,3 +2893,12 @@ count	occurrences	előfordulás
 	Every message: {action}	Minden üzenet: {action}
 	Every message you send: {action}	Minden általad küldött üzenet: {action}
 	copy to {folder}	másolás ide: {folder}
+	Add to calendar	Hozzáadás a naptárhoz
+	In this calendar already, changed to what the file says: {n}	Már ebben a naptárban van, a fájl szerint módosul: {n}
+	In another calendar of this account, moved to this one: {n}	A fiók másik naptárában van, ebbe kerül át: {n}
+	Also in {calendar}, where they stay: {n}	Ebben is megvan, és ott is marad ({calendar}): {n}
+	Tasks in it, added to the account's: {n}	Feladatok benne, a fiók feladataihoz kerülnek: {n}
+	Changed where they were, as they couldn't be moved: {n}	A helyükön módosultak, mert nem helyezhetők át: {n}
+	Left as they are, as the calendar has a later version: {n}	Változatlanul maradt, mert a naptárban újabb változat van: {n}
+	Ask where an opened calendar file goes	Kérdezze meg, hová kerüljön a megnyitott naptárfájl
+	Off, its events go to the default calendar of the account you're in.	Kikapcsolva az események a megnyitott fiók alapértelmezett naptárába kerülnek.

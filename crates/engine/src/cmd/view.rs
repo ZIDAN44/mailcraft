@@ -589,6 +589,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             reminders_on_top,
             r#"{"on"?: bool (none: switch; on, the Reminders window comes up over the app being worked in, without taking the keyboard)}"#
         ),
+        toggle!(
+            "calendar.askForFiles",
+            "Ask where an opened calendar file goes",
+            "File › Options › Calendar",
+            ask_calendar_file,
+            r#"{"on"?: bool (none: switch; on, opening a calendar file asks which of its events go to which calendar, when there's more than one; off, they go to the default calendar of the account on screen)}"#
+        ),
         toggle!("view.photoLocation", "Send where photos were taken", "File › Options › Safety", keep_photo_location, r#"{"on"?: bool (none: switch; off, the place is taken out of attached photos as they're sent)}"#)
             // On, every photo sent says where it was taken (found in the seventeenth review:
             // unasked).

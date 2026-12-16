@@ -2889,3 +2889,12 @@ count	occurrences	回
 	Every message: {action}	すべてのメッセージ: {action}
 	Every message you send: {action}	送信するすべてのメッセージ: {action}
 	copy to {folder}	{folder} にコピーする
+	Add to calendar	予定表に追加
+	In this calendar already, changed to what the file says: {n}	この予定表に既にあり、ファイルの内容に変更: {n}
+	In another calendar of this account, moved to this one: {n}	このアカウントの別の予定表にあり、ここへ移動: {n}
+	Also in {calendar}, where they stay: {n}	{calendar} にもあり、そのまま残ります: {n}
+	Tasks in it, added to the account's: {n}	含まれるタスク（アカウントのタスクに追加）: {n}
+	Changed where they were, as they couldn't be moved: {n}	移動できないため元の場所で変更: {n}
+	Left as they are, as the calendar has a later version: {n}	予定表に新しい版があるため変更なし: {n}
+	Ask where an opened calendar file goes	開いた予定表ファイルの追加先を確認する
+	Off, its events go to the default calendar of the account you're in.	オフの場合、予定は現在のアカウントの既定の予定表に追加されます。

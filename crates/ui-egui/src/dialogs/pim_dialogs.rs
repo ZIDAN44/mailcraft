@@ -10,6 +10,7 @@ use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
 
+pub mod calendars;
 mod contact;
 mod date_pick;
 pub(crate) mod follow_up;

@@ -2893,3 +2893,12 @@ count	occurrences	repeticiones
 	Every message: {action}	Todos los mensajes: {action}
 	Every message you send: {action}	Todos los mensajes que envía: {action}
 	copy to {folder}	copiar a {folder}
+	Add to calendar	Agregar al calendario
+	In this calendar already, changed to what the file says: {n}	Ya en este calendario, se cambia a lo que dice el archivo: {n}
+	In another calendar of this account, moved to this one: {n}	En otro calendario de esta cuenta, se mueve a este: {n}
+	Also in {calendar}, where they stay: {n}	También en {calendar}, donde se quedan: {n}
+	Tasks in it, added to the account's: {n}	Tareas que contiene, se agregan a las de la cuenta: {n}
+	Changed where they were, as they couldn't be moved: {n}	Cambiados donde estaban, porque no se podían mover: {n}
+	Left as they are, as the calendar has a later version: {n}	Sin cambios, porque el calendario tiene una versión posterior: {n}
+	Ask where an opened calendar file goes	Preguntar dónde va un archivo de calendario abierto
+	Off, its events go to the default calendar of the account you're in.	Si está desactivado, sus eventos van al calendario predeterminado de la cuenta en la que está.

@@ -2888,3 +2888,12 @@ count	occurrences	keer
 	Every message: {action}	Elk bericht: {action}
 	Every message you send: {action}	Elk bericht dat u verstuurt: {action}
 	copy to {folder}	kopiëren naar {folder}
+	Add to calendar	Aan agenda toevoegen
+	In this calendar already, changed to what the file says: {n}	Al in deze agenda, gewijzigd naar wat het bestand zegt: {n}
+	In another calendar of this account, moved to this one: {n}	In een andere agenda van dit account, hierheen verplaatst: {n}
+	Also in {calendar}, where they stay: {n}	Ook in {calendar}, en blijft daar: {n}
+	Tasks in it, added to the account's: {n}	Taken erin, toegevoegd aan die van het account: {n}
+	Changed where they were, as they couldn't be moved: {n}	Gewijzigd waar ze stonden, want niet te verplaatsen: {n}
+	Left as they are, as the calendar has a later version: {n}	Ongewijzigd, want de agenda heeft een latere versie: {n}
+	Ask where an opened calendar file goes	Vragen waar een geopend agendabestand heen gaat
+	Off, its events go to the default calendar of the account you're in.	Uit: de afspraken gaan naar de standaardagenda van het account waarin u bent.

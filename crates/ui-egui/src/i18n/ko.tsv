@@ -2892,3 +2892,12 @@ count	occurrences	회
 	Every message: {action}	모든 메시지: {action}
 	Every message you send: {action}	보내는 모든 메시지: {action}
 	copy to {folder}	{folder}(으)로 복사
+	Add to calendar	일정에 추가
+	In this calendar already, changed to what the file says: {n}	이 일정에 이미 있으며 파일 내용으로 변경: {n}
+	In another calendar of this account, moved to this one: {n}	이 계정의 다른 일정에 있으며 여기로 이동: {n}
+	Also in {calendar}, where they stay: {n}	{calendar}에도 있으며 그대로 남음: {n}
+	Tasks in it, added to the account's: {n}	포함된 작업(계정의 작업에 추가): {n}
+	Changed where they were, as they couldn't be moved: {n}	옮길 수 없어 있던 곳에서 변경함: {n}
+	Left as they are, as the calendar has a later version: {n}	일정에 더 최신 버전이 있어 그대로 둠: {n}
+	Ask where an opened calendar file goes	연 일정 파일을 넣을 곳 묻기
+	Off, its events go to the default calendar of the account you're in.	끄면 일정은 현재 계정의 기본 일정에 추가됩니다.

@@ -2893,3 +2893,12 @@ count	occurrences	Terminen
 	Every message: {action}	Jede Nachricht: {action}
 	Every message you send: {action}	Jede Nachricht, die Sie senden: {action}
 	copy to {folder}	nach {folder} kopieren
+	Add to calendar	Zum Kalender hinzufügen
+	In this calendar already, changed to what the file says: {n}	Schon in diesem Kalender, wird wie in der Datei geändert: {n}
+	In another calendar of this account, moved to this one: {n}	In einem anderen Kalender dieses Kontos, wird in diesen verschoben: {n}
+	Also in {calendar}, where they stay: {n}	Auch in {calendar}, bleibt dort: {n}
+	Tasks in it, added to the account's: {n}	Aufgaben darin, kommen zu denen des Kontos: {n}
+	Changed where they were, as they couldn't be moved: {n}	Am bisherigen Ort geändert, da nicht verschiebbar: {n}
+	Left as they are, as the calendar has a later version: {n}	Unverändert, da der Kalender eine neuere Version hat: {n}
+	Ask where an opened calendar file goes	Beim Öffnen einer Kalenderdatei nach dem Ziel fragen
+	Off, its events go to the default calendar of the account you're in.	Aus: Die Termine kommen in den Standardkalender des gerade geöffneten Kontos.

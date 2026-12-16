@@ -129,6 +129,14 @@ pub(super) fn calendar(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
         );
         let w = Switch { label: tl!("Show week numbers"), about: None, on: s.prefs.calendar_week_numbers, cmd: "calendar.weekNumbers" };
         switch_row(s, ui, t, false, w, acts);
+        // Issue #506.
+        let w = Switch {
+            label: tl!("Ask where an opened calendar file goes"),
+            about: Some(tl!("Off, its events go to the default calendar of the account you're in.")),
+            on: s.prefs.ask_calendar_file,
+            cmd: "calendar.askForFiles",
+        };
+        switch_row(s, ui, t, false, w, acts);
         // Issue #299.
         let w = Switch {
             label: tl!("Reminders over other apps' windows"),

@@ -42,6 +42,20 @@ fn later(a: &MailApp) -> Vec<Dialog> {
     // A meeting someone else organised, as it opens: to read (issue #429).
     let review = "review@sample.mailcraft";
     out.extend(a.session.find_event(review).and_then(|(_, e)| Dialog::open_event(&a.session, review, e.event.start)));
+    // An opened calendar file, one of its events in a calendar already (issue #506).
+    let event = |uid: &str, title: &str, days: i64| mailcraft_engine::model::ical::CalEvent {
+        uid: uid.into(),
+        summary: title.into(),
+        start: 1_792_400_400 + days * 86_400,
+        end: 1_792_407_600 + days * 86_400,
+        ..Default::default()
+    };
+    let cal = mailcraft_engine::model::ical::ICalendar {
+        events: vec![event("1@rail.example", "Train to Lyon, coach 7, seat 41", 0), event(review, "Storyboard review", 3)],
+        ..Default::default()
+    };
+    let file = crate::dialogs::CalendarFileForm::holding(&a.session, "booking.ics", None, &cal);
+    out.extend(file.map(|f| Dialog::CalendarFile(Box::new(f))));
     out
 }
 

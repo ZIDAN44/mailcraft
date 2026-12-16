@@ -2892,3 +2892,12 @@ count	occurrences	apariții
 	Every message: {action}	Fiecare mesaj: {action}
 	Every message you send: {action}	Fiecare mesaj pe care îl trimiți: {action}
 	copy to {folder}	copiază în {folder}
+	Add to calendar	Adaugă în calendar
+	In this calendar already, changed to what the file says: {n}	Deja în acest calendar, schimbate după fișier: {n}
+	In another calendar of this account, moved to this one: {n}	În alt calendar al acestui cont, mutate în acesta: {n}
+	Also in {calendar}, where they stay: {n}	Și în {calendar}, unde rămân: {n}
+	Tasks in it, added to the account's: {n}	Sarcini în el, adăugate la cele ale contului: {n}
+	Changed where they were, as they couldn't be moved: {n}	Schimbate acolo unde erau, fiindcă nu se puteau muta: {n}
+	Left as they are, as the calendar has a later version: {n}	Lăsate așa cum sunt, fiindcă în calendar e o versiune mai nouă: {n}
+	Ask where an opened calendar file goes	Întreabă unde merge un fișier de calendar deschis
+	Off, its events go to the default calendar of the account you're in.	Dezactivat, evenimentele merg în calendarul implicit al contului deschis.
