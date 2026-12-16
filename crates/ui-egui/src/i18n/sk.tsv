@@ -2,6 +2,13 @@
 # context<TAB>English<TAB>translation; escapes \n \t \\. Placeholders like {name} stay as they are.
 # Written for MailCraft (clean room): no wording is taken from other mail clients.
 
+	paste the address the browser shows after you sign in	vložte adresu, ktorú prehliadač zobrazí po prihlásení
+	that is too long to be the address the sign-in ended on	je to príliš dlhé na to, aby to bola adresa, na ktorej sa prihlásenie skončilo
+	the address has a sign-in code but no state: copy the whole address	adresa obsahuje prihlasovací kód, ale nie stav (state): skopírujte celú adresu
+	the address has no sign-in code: copy the whole address the browser shows after you sign in	adresa neobsahuje prihlasovací kód: skopírujte celú adresu, ktorú prehliadač zobrazí po prihlásení
+	When the sign-in ends, the browser shows a page that doesn't open: copy its whole address from the address bar and paste it here.	Keď sa prihlásenie skončí, prehliadač zobrazí stránku, ktorá sa neotvorí: skopírujte celú jej adresu z panela s adresou a vložte ju sem.
+	Address the sign-in ended on	Adresa, na ktorej sa prihlásenie skončilo
+	Sign in to {email} on this page. If your browser doesn't open it, copy the link into one that does.	Prihláste sa do {email} na tejto stránke. Ak ju prehliadač neotvorí, skopírujte odkaz do iného prehliadača.
 	  Loading folders…	  Načítavajú sa priečinky…
 	(Top level)	(Najvyššia úroveň)
 	(no subject)	(bez predmetu)

@@ -778,3 +778,34 @@ fn automatic_replies_days_are_picked() {
     let picks = named(&ctx, &mut a, size).into_iter().filter(|n| n.label.as_deref() == Some("Pick a date")).count();
     assert_eq!(picks, 2, "From and Until each picked from a month");
 }
+
+/// A sign-in asking for the address its page ends on waits while a dialog is open, so what's
+/// being filled in there stays; each account waiting is then asked in turn, and a newer page for
+/// an account takes the place of the prompt that asked for the one before it.
+#[test]
+fn a_sign_in_prompt_waits_for_the_open_dialog() {
+    let (mut a, _) = app("paste-sign-in-waits");
+    let other = a.session.run("account.add", &json!({"email": "zoe@pop.example", "password": "pw", "pop": true})).unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let asked = |a: &MailApp| match &a.ui.dialog {
+        Some(Dialog::PasteSignIn { account, url, .. }) => Some((account.clone(), url.clone())),
+        _ => None,
+    };
+    a.ui.dialog = Some(Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", false))));
+    a.session.apply(MailEvent::PasteSignIn { account: "sample".into(), url: "https://login.example/a".into() });
+    a.session.apply(MailEvent::PasteSignIn { account: other.clone(), url: "https://login.example/b".into() });
+    a.pump();
+    assert!(matches!(a.ui.dialog, Some(Dialog::Signature(_))), "the signature being edited stays open");
+    a.ui.dialog = None;
+    a.pump();
+    assert_eq!(asked(&a), Some(("sample".into(), "https://login.example/a".into())));
+    a.session.apply(MailEvent::PasteSignIn { account: "sample".into(), url: "https://login.example/again".into() });
+    a.pump();
+    assert_eq!(asked(&a), Some((other.clone(), "https://login.example/b".into())), "the stale prompt goes, the next account is asked");
+    a.ui.dialog = None;
+    a.pump();
+    assert_eq!(asked(&a), Some(("sample".into(), "https://login.example/again".into())));
+    assert!(a.session.paste_sign_in.is_empty());
+}

@@ -511,6 +511,13 @@ pub(crate) fn tour() {
                 error: Some("HTTP 404".into()),
             },
             Dialog::AddSharedMailbox { account: "sample".into(), address: "sales@contoso.example".into(), error: Some("already open".into()) },
+            Dialog::PasteSignIn {
+                account: "sample".into(),
+                email: "riley@contoso.example".into(),
+                url: "https://login.example/common/oauth2/v2.0/authorize?response_type=code&client_id=00000000-1111-2222-3333-444444444444&redirect_uri=https%3A%2F%2Flogin.example%2Fnativeclient&scope=https%3A%2F%2Foutlook.office365.com%2FEWS.AccessAsUser.All%20offline_access&state=Xq3&code_challenge=E9Mel&code_challenge_method=S256".into(),
+                address: "https://login.example/nativeclient?state=Xq3".into(),
+                error: Some("the address has no sign-in code: copy the whole address the browser shows after you sign in".into()),
+            },
             Dialog::Address(crate::dialogs::AddressForm {
                 account: "sample".into(),
                 address: "shop@studio.example".into(),

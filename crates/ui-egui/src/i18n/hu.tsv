@@ -2,6 +2,13 @@
 # context<TAB>English<TAB>translation; escapes \n \t \\. Placeholders like {name} stay as they are.
 # Written for MailCraft (clean room): no wording is taken from other mail clients.
 
+	paste the address the browser shows after you sign in	illessze be a címet, amelyet a böngésző a bejelentkezés után mutat
+	that is too long to be the address the sign-in ended on	ez túl hosszú ahhoz, hogy a bejelentkezés végén megjelenő cím legyen
+	the address has a sign-in code but no state: copy the whole address	a cím tartalmaz bejelentkezési kódot, de állapotot (state) nem: másolja ki a teljes címet
+	the address has no sign-in code: copy the whole address the browser shows after you sign in	a cím nem tartalmaz bejelentkezési kódot: másolja ki a teljes címet, amelyet a böngésző a bejelentkezés után mutat
+	When the sign-in ends, the browser shows a page that doesn't open: copy its whole address from the address bar and paste it here.	A bejelentkezés végén a böngésző egy meg nem nyíló oldalt mutat: másold ki a teljes címét a címsorból, és illeszd be ide.
+	Address the sign-in ended on	A bejelentkezés végén megjelenő cím
+	Sign in to {email} on this page. If your browser doesn't open it, copy the link into one that does.	Jelentkezz be a(z) {email} fiókba ezen az oldalon. Ha a böngésződ nem nyitja meg, másold a hivatkozást egy másik böngészőbe.
 	  Loading folders…	  Mappák betöltése…
 	(Top level)	(Legfelső szint)
 	(no subject)	(nincs tárgy)

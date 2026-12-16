@@ -118,7 +118,7 @@ fn an_ews_account_signs_in_with_microsoft_and_a_pasted_address() {
     }
     let url = "https://login.example/authorize?state=s1";
     s.apply(Event::PasteSignIn { account: id.clone(), url: url.into() });
-    assert_eq!(s.paste_sign_in, Some((id.clone(), url.into())));
+    assert_eq!(s.paste_sign_in, [(id.clone(), url.into())]);
     for junk in ["", "not an address", "https://login.example/nativeclient?state=s1"] {
         assert!(s.run("account.pasteSignIn", &json!({"account": id, "address": junk})).is_err(), "{junk}");
     }
@@ -129,5 +129,25 @@ fn an_ews_account_signs_in_with_microsoft_and_a_pasted_address() {
         [Job::PastedSignIn { account, address }] => assert_eq!((account.as_str(), address.0.as_str()), (id.as_str(), pasted.trim())),
         other => panic!("{other:?}"),
     }
-    assert_eq!(s.paste_sign_in, None);
+    assert!(s.paste_sign_in.is_empty());
+}
+
+/// Two accounts asking for the address in one go each have their prompt, in turn; one asking
+/// again replaces its own, and the address pasted for one leaves the other's.
+#[test]
+fn every_account_waiting_for_its_sign_in_address_is_asked() {
+    let mut s = sample_session("paste-sign-ins");
+    let add = json!({"email": "riley@contoso.example", "ews": "outlook.office365.com", "oauth": "microsoft"});
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &add).unwrap()["account"].as_str().unwrap().to_string();
+    s.apply(Event::PasteSignIn { account: "sample".into(), url: "https://login.example/a?state=1".into() });
+    s.apply(Event::PasteSignIn { account: id.clone(), url: "https://login.example/b?state=1".into() });
+    s.apply(Event::PasteSignIn { account: "sample".into(), url: "https://login.example/a?state=2".into() });
+    s.apply(Event::PasteSignIn { account: "gone".into(), url: "https://login.example/c".into() });
+    assert_eq!(
+        s.paste_sign_in,
+        [(id.clone(), "https://login.example/b?state=1".into()), ("sample".into(), "https://login.example/a?state=2".into())]
+    );
+    s.run("account.pasteSignIn", &json!({"account": id, "address": "https://login.example/nativeclient?code=c1&state=1"})).unwrap();
+    assert_eq!(s.paste_sign_in, [("sample".to_string(), "https://login.example/a?state=2".to_string())]);
 }

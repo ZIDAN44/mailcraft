@@ -88,15 +88,16 @@ asks it to come back to this computer, so give it the redirect it was registered
 
 1. Set `MAILCRAFT_MICROSOFT_CLIENT_ID` to the client ID and `MAILCRAFT_MICROSOFT_REDIRECT_URI` to
    its redirect URI, exactly as registered, before MailCraft starts.
-2. Add the account as an Exchange account through EWS, with `outlook.office365.com` as its
-   server, signing in with Microsoft:
+2. Add the account as an **Exchange server (EWS)** with `outlook.office365.com` as its server (or
+   none), and choose **Sign in with Microsoft** under the password. From the command line:
    `mailcraft-cli add --email you@example.com --ews outlook.office365.com --oauth microsoft`, then
    `mailcraft-cli test`.
-3. MailCraft shows the sign-in page's link. Copy it into a browser, and sign in.
+3. MailCraft opens the sign-in page and shows its link in **Finish signing in**, with **Copy
+   link**, for a browser that can finish it if yours can't. Sign in.
 4. When the sign-in ends, the browser lands on the redirect URI with `?code=…` in its address, and
    the page doesn't open: nothing listens there. Copy that whole address from the address bar and
-   paste it where MailCraft asks for it. An address with `?error=…` says why Microsoft refused,
-   and MailCraft shows that.
+   paste it into **Address the sign-in ended on** (in the command line, where it asks). An
+   address with `?error=…` says why Microsoft refused, and MailCraft shows that.
 
 An account like this works through Exchange Web Services, not IMAP: it asks Microsoft for
 `EWS.AccessAsUser.All` at `outlook.office365.com` and `offline_access`, and sends the token to

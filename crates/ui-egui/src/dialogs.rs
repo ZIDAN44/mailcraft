@@ -226,6 +226,15 @@ pub enum Dialog {
         address: String,
         error: Option<String>,
     },
+    /// A sign-in whose page ends elsewhere than this computer: its page (`url`) to sign in on,
+    /// and the address it ends on, pasted back.
+    PasteSignIn {
+        account: String,
+        email: String,
+        url: String,
+        address: String,
+        error: Option<String>,
+    },
     /// Where an account's calendars and contacts are, given by hand (issue #7).
     Dav(dav::DavForm),
     /// Another address an account's mail is sent from (issue #81), added or changed.
@@ -415,7 +424,8 @@ fn body(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::reading::Pic
         | Dialog::MailboxClosed { .. }
         | Dialog::GraphCalendar { .. }
         | Dialog::EditAccount(..)
-        | Dialog::AddSharedMailbox { .. } => accounts::draw(ui, d, s, t, acts),
+        | Dialog::AddSharedMailbox { .. }
+        | Dialog::PasteSignIn { .. } => accounts::draw(ui, d, s, t, acts),
         Dialog::TrustCertificate { .. } => trust::draw(ui, d, s, t, acts),
         Dialog::Signature(..) | Dialog::Vacation(..) => mailbox::draw(ui, d, s, t, acts),
         Dialog::Dav(f) => dav::draw(ui, f, t, acts),

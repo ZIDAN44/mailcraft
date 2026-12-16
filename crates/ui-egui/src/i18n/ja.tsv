@@ -2,6 +2,13 @@
 # context<TAB>English<TAB>translation; escapes \n \t \\. Placeholders like {name} stay as they are.
 # Written for MailCraft (clean room): no wording is taken from other mail clients.
 
+	paste the address the browser shows after you sign in	サインイン後にブラウザーに表示されるアドレスを貼り付けてください
+	that is too long to be the address the sign-in ended on	長すぎて、サインインの最後に表示されたアドレスとは考えられません
+	the address has a sign-in code but no state: copy the whole address	アドレスにサインインコードはありますが state がありません。アドレス全体をコピーしてください
+	the address has no sign-in code: copy the whole address the browser shows after you sign in	アドレスにサインインコードがありません。サインイン後にブラウザーに表示されるアドレス全体をコピーしてください
+	When the sign-in ends, the browser shows a page that doesn't open: copy its whole address from the address bar and paste it here.	サインインが終わると、ブラウザーには開けないページが表示されます。アドレス バーからそのアドレス全体をコピーして、ここに貼り付けてください。
+	Address the sign-in ended on	サインインの最後に表示されたアドレス
+	Sign in to {email} on this page. If your browser doesn't open it, copy the link into one that does.	このページで {email} にサインインしてください。ブラウザーで開けない場合は、リンクを別のブラウザーにコピーしてください。
 	  Loading folders…	  フォルダーを読み込んでいます…
 	(Top level)	(最上位)
 	(no subject)	(件名なし)

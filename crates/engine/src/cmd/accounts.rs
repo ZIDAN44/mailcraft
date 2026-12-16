@@ -116,9 +116,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let address = p::req_str(v, "address")?.trim();
             mailcraft_model::sign_in_address(address).map_err(CmdError::Params)?;
             s.push_job(mailcraft_model::Job::PastedSignIn { account: id.clone(), address: mailcraft_model::job::Secret(address.to_string()) });
-            if s.paste_sign_in.as_ref().is_some_and(|(a, _)| *a == id) {
-                s.paste_sign_in = None;
-            }
+            s.paste_sign_in.retain(|(a, _)| *a != id);
             Ok(json!({"signingIn": id}))
         })
         .params(r#"{"account": string, "address": string (the address the browser shows once a sign-in ends, for a sign-in whose redirect isn't this computer)}"#)

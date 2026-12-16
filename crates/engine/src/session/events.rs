@@ -201,7 +201,8 @@ impl Session {
             }
             Event::PasteSignIn { account, url } => {
                 if self.account(&account).is_some() {
-                    self.paste_sign_in = Some((account, url));
+                    self.paste_sign_in.retain(|(a, _)| *a != account);
+                    self.paste_sign_in.push_back((account, url));
                 }
             }
             Event::SignedIn { account, user } => self.signed_in(&account, user),

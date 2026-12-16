@@ -411,9 +411,15 @@ fn found_note(ui: &mut Ui, f: &AccountForm, s: &Session, t: &Tokens) {
 }
 
 /// The provider to sign in with through the browser (OAuth), when this copy can: Microsoft for
-/// Exchange (Microsoft 365), else the one the incoming server belongs to.
+/// Exchange Online (Microsoft Graph, or EWS), else the one the incoming server belongs to.
 fn browser_sign_in(f: &AccountForm, s: &Session) -> Option<&'static str> {
-    let p = if f.kind == AccountKind::Graph { Some("microsoft") } else { mailcraft_engine::model::oauth_provider_for(&f.imap_host) };
+    // EWS: Exchange Online's (its server, or none named).
+    let online = f.ews_url.trim().is_empty() || f.ews_url.to_ascii_lowercase().contains("outlook.office365.com");
+    let p = match f.kind {
+        AccountKind::Graph => Some("microsoft"),
+        AccountKind::Ews => online.then_some("microsoft"),
+        _ => mailcraft_engine::model::oauth_provider_for(&f.imap_host),
+    };
     p.filter(|p| s.oauth_available.iter().any(|a| a == p))
 }
 

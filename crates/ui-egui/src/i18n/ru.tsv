@@ -2,6 +2,13 @@
 # context<TAB>English<TAB>translation; escapes \n \t \\. Placeholders like {name} stay as they are.
 # Written for MailCraft (clean room): no wording is taken from other mail clients.
 
+	paste the address the browser shows after you sign in	вставьте адрес, который браузер показывает после входа
+	that is too long to be the address the sign-in ended on	это слишком длинно для адреса, на котором закончился вход
+	the address has a sign-in code but no state: copy the whole address	в адресе есть код входа, но нет состояния (state): скопируйте адрес целиком
+	the address has no sign-in code: copy the whole address the browser shows after you sign in	в адресе нет кода входа: скопируйте адрес целиком, который браузер показывает после входа
+	When the sign-in ends, the browser shows a page that doesn't open: copy its whole address from the address bar and paste it here.	Когда вход закончится, браузер покажет страницу, которая не открывается: скопируйте её полный адрес из адресной строки и вставьте сюда.
+	Address the sign-in ended on	Адрес, на котором закончился вход
+	Sign in to {email} on this page. If your browser doesn't open it, copy the link into one that does.	Войдите в {email} на этой странице. Если браузер её не открывает, скопируйте ссылку в другой браузер.
 	  Loading folders…	  Загрузка папок…
 	(Top level)	(Верхний уровень)
 	(no subject)	(без темы)

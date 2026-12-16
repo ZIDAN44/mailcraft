@@ -86,6 +86,16 @@ fn an_account_needing_its_password_is_said_in_the_windows_language() {
     assert_eq!(notice("ann@studio.example needs its password"), "ann@studio.example needs its password");
 }
 
+/// `field_error` shows a pasted sign-in address's refusal ([`mailcraft_engine::model::sign_in_address`])
+/// through [`error`], so it's translated like any other model-level validation message.
+#[test]
+fn a_pasted_sign_in_address_is_refused_in_the_window_language() {
+    let Err(refused) = mailcraft_engine::model::sign_in_address("") else { panic!("empty input is refused") };
+    set_current(Lang::from_code("de").unwrap());
+    assert_eq!(error(&refused), "fügen Sie die Adresse ein, die der Browser nach der Anmeldung zeigt");
+    set_current(Lang::EN);
+}
+
 /// Every interface string is in every catalog. With `MAILCRAFT_DUMP_STRINGS=<file>` set, the
 /// strings are also written to that file, one a line, for a new language's catalog to start from.
 #[test]

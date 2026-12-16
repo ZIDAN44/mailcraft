@@ -2,6 +2,13 @@
 # context<TAB>English<TAB>translation; escapes \n \t \\. Placeholders like {name} stay as they are.
 # Written for MailCraft (clean room): no wording is taken from other mail clients.
 
+	paste the address the browser shows after you sign in	fügen Sie die Adresse ein, die der Browser nach der Anmeldung zeigt
+	that is too long to be the address the sign-in ended on	das ist zu lang für die Adresse, auf der die Anmeldung endete
+	the address has a sign-in code but no state: copy the whole address	die Adresse enthält einen Anmeldecode, aber keinen Status (state): kopieren Sie die ganze Adresse
+	the address has no sign-in code: copy the whole address the browser shows after you sign in	die Adresse enthält keinen Anmeldecode: kopieren Sie die ganze Adresse, die der Browser nach der Anmeldung zeigt
+	When the sign-in ends, the browser shows a page that doesn't open: copy its whole address from the address bar and paste it here.	Am Ende der Anmeldung zeigt der Browser eine Seite, die sich nicht öffnet: Kopieren Sie ihre ganze Adresse aus der Adressleiste und fügen Sie sie hier ein.
+	Address the sign-in ended on	Adresse, auf der die Anmeldung endete
+	Sign in to {email} on this page. If your browser doesn't open it, copy the link into one that does.	Melden Sie sich auf dieser Seite bei {email} an. Wenn Ihr Browser sie nicht öffnet, kopieren Sie den Link in einen anderen Browser.
 	  Loading folders…	  Ordner werden geladen…
 	(Top level)	(Oberste Ebene)
 	(no subject)	(kein Betreff)

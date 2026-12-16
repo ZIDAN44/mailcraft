@@ -2,6 +2,13 @@
 # context<TAB>English<TAB>translation; escapes \n \t \\. Placeholders like {name} stay as they are.
 # Written for MailCraft (clean room): no wording is taken from other mail clients.
 
+	paste the address the browser shows after you sign in	plak het adres dat de browser toont nadat u zich hebt aangemeld
+	that is too long to be the address the sign-in ended on	dat is te lang voor het adres waarop het aanmelden eindigde
+	the address has a sign-in code but no state: copy the whole address	het adres bevat een aanmeldcode maar geen status (state): kopieer het hele adres
+	the address has no sign-in code: copy the whole address the browser shows after you sign in	het adres bevat geen aanmeldcode: kopieer het hele adres dat de browser toont nadat u zich hebt aangemeld
+	When the sign-in ends, the browser shows a page that doesn't open: copy its whole address from the address bar and paste it here.	Aan het eind van het aanmelden toont de browser een pagina die niet opent: kopieer het hele adres uit de adresbalk en plak het hier.
+	Address the sign-in ended on	Adres waarop het aanmelden eindigde
+	Sign in to {email} on this page. If your browser doesn't open it, copy the link into one that does.	Meld je op deze pagina aan bij {email}. Opent je browser haar niet, kopieer de link dan naar een andere browser.
 	  Loading folders…	  Mappen laden…
 	(Top level)	(Hoogste niveau)
 	(no subject)	(geen onderwerp)

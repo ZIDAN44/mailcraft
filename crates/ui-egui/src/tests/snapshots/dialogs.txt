@@ -3221,3 +3221,38 @@ Edit | Close
 Two weeks ago
 SO
 
+## 95 PasteSignIn
+Home | Send / Receive | View
+New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
+Favorites | Inbox | Re: Storyboard review on Thursday
+Inbox | 2 | 7 items · 2 unread
+Sam Okafor | <sam@studio.example>
+SO | Wed Oct 14 11:48
+All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
+Today
+riley@studio.example (sample)
+Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
+SO
+Inbox | 2 | Finish signing in
+Sign in to riley@contoso.example on this page. If your browser doesn't open it, copy the link into one that does.
+Zoe Park
+ZP
+Storyboard review on Thursday
+https://login.example/common/oauth2/v2.0/authorize?response_type=code&client_id=00000000-1111-2222-3333-444444444444&redirect_uri=https%3A%2F%2Flogin.example%2Fnativeclient&scope=https%3A%2F%2Foutlook.office365.com%2FEWS.AccessAsUser.All%20offline_access&state=Xq3&code_challenge=E9Mel&code_challenge_method=S256
+Junk Email | 1
+PS
+Copy link | Open link
+Yesterday
+Address the sign-in ended on
+Ana Lima
+AL
+Search Folders | Sound mix, version 3 | https://login.example/nativeclient?state=Xq3
+The address has no sign-in code: copy the whole address the browser shows after you sign in
+Last week
+When the sign-in ends, the browser shows a page that doesn't open: copy its whole address from the address bar and paste it here.
+CG
+Sign in | Cancel
+JW
+Two weeks ago
+SO
+

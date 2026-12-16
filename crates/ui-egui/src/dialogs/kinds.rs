@@ -489,7 +489,8 @@ impl Dialog {
             Dialog::OpenSharedCalendar { error, .. }
             | Dialog::SubscribeCalendar { error, .. }
             | Dialog::AddRoom { error, .. }
-            | Dialog::AddSharedMailbox { error, .. } => *error = Some(e),
+            | Dialog::AddSharedMailbox { error, .. }
+            | Dialog::PasteSignIn { error, .. } => *error = Some(e),
             _ => return false,
         }
         true

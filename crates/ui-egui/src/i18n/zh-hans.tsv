@@ -2,6 +2,13 @@
 # context<TAB>English<TAB>translation; escapes \n \t \\. Placeholders like {name} stay as they are.
 # Written for MailCraft (clean room): no wording is taken from other mail clients.
 
+	paste the address the browser shows after you sign in	请粘贴登录后浏览器显示的地址
+	that is too long to be the address the sign-in ended on	这太长了，不像是登录结束时的地址
+	the address has a sign-in code but no state: copy the whole address	地址中有登录代码，但没有 state：请复制完整的地址
+	the address has no sign-in code: copy the whole address the browser shows after you sign in	地址中没有登录代码：请复制登录后浏览器显示的完整地址
+	When the sign-in ends, the browser shows a page that doesn't open: copy its whole address from the address bar and paste it here.	登录结束时，浏览器会显示一个打不开的页面：从地址栏复制它的完整地址，粘贴到这里。
+	Address the sign-in ended on	登录结束时的地址
+	Sign in to {email} on this page. If your browser doesn't open it, copy the link into one that does.	在此页面上登录 {email}。如果你的浏览器打不开它，请把链接复制到另一个浏览器中。
 	  Loading folders…	  正在加载文件夹…
 	(Top level)	(顶层)
 	(no subject)	(无主题)

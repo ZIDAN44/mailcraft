@@ -96,6 +96,8 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
 - A field's label is over it (`label_over`), never only a placeholder; fields fill the width they
   have, short ones (a port, a year) are as wide as what they hold. An error goes under its field
   (`field_error`), as a sentence that says what to do.
+- A link the user takes elsewhere (a sign-in page another browser may have to open) is shown
+  whole and selectable, with **Copy link** and **Open link** beside it, never only opened.
 - A one-line text box is a `widgets::line_edit`, its words in its middle
   (`form_fields::tests::one_line_boxes_are_made_here`); a multi-line one keeps them at its top.
 - A text box is named for a screen reader, by its label (`labelled_by`) or a name of its own; a

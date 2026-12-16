@@ -2,6 +2,13 @@
 # context<TAB>English<TAB>translation; escapes \n \t \\. Placeholders like {name} stay as they are.
 # Written for MailCraft (clean room): no wording is taken from other mail clients.
 
+	paste the address the browser shows after you sign in	cole o endereço que o navegador mostra depois da entrada
+	that is too long to be the address the sign-in ended on	isso é longo demais para ser o endereço em que a entrada terminou
+	the address has a sign-in code but no state: copy the whole address	o endereço tem um código de entrada, mas não o estado (state): copie o endereço inteiro
+	the address has no sign-in code: copy the whole address the browser shows after you sign in	o endereço não tem código de entrada: copie o endereço inteiro que o navegador mostra depois da entrada
+	When the sign-in ends, the browser shows a page that doesn't open: copy its whole address from the address bar and paste it here.	Quando a entrada termina, o navegador mostra uma página que não abre: copie o endereço completo dela na barra de endereços e cole aqui.
+	Address the sign-in ended on	Endereço em que a entrada terminou
+	Sign in to {email} on this page. If your browser doesn't open it, copy the link into one that does.	Entre em {email} nesta página. Se o seu navegador não a abrir, copie o link para outro navegador.
 	  Loading folders…	  Carregando pastas…
 	(Top level)	(Nível superior)
 	(no subject)	(sem assunto)

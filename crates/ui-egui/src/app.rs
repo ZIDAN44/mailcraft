@@ -398,6 +398,21 @@ impl MailApp {
                 self.session.notice(tf!("The sign-in page couldn't be opened: {error}", error = e), true);
             }
         }
+        // One whose page ends elsewhere: its link shown to copy, and the address it ends on asked
+        // for, one account at a time and only while no other dialog is open. A newer page for the
+        // account being asked makes its prompt stale: that one goes unanswered.
+        if let Some(Dialog::PasteSignIn { account, .. }) = &self.ui.dialog
+            && self.session.paste_sign_in.iter().any(|(a, _)| a == account)
+        {
+            self.ui.dialog = None;
+        }
+        if self.ui.dialog.is_none()
+            && let Some((account, url)) = self.session.paste_sign_in.pop_front()
+            && let Some(email) = self.session.account(&account).map(|a| a.config.email.clone())
+        {
+            let _ = self.services.open_url(&url);
+            self.ui.dialog = Some(Dialog::PasteSignIn { account, email, url, address: String::new(), error: None });
+        }
         // Files chosen in the browser's picker.
         for (purpose, name, data) in self.services.take_picked() {
             match purpose {

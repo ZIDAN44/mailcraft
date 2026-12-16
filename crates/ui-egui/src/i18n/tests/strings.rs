@@ -166,6 +166,8 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
     // Every command's name: Keyboard shortcuts lists what each key does (issue #414), and the
     // "An AI agent asks" window, Options › AI agents and the screen reader name a command (#474).
     out.extend(mailcraft_engine::cmd::registry().all().iter().map(|c| c.label.to_string()));
+    // Every refusal `sign_in_address` gives for a pasted sign-in address.
+    out.extend(["", &"x".repeat(20_000), "?code=c", "?state=s"].into_iter().filter_map(|bad| mailcraft_engine::model::sign_in_address(bad).err()));
     out.extend(mailcraft_engine::ARRANGE_HEADINGS.map(str::to_string));
     out.insert(mailcraft_engine::PINNED_HEADING.to_string());
     // What a printed event, contact, task or list says (issue #329).

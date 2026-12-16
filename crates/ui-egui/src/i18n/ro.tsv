@@ -2,6 +2,13 @@
 # context<TAB>English<TAB>translation; escapes \n \t \\. Placeholders like {name} stay as they are.
 # Written for MailCraft (clean room): no wording is taken from other mail clients.
 
+	paste the address the browser shows after you sign in	lipiți adresa pe care o afișează browserul după autentificare
+	that is too long to be the address the sign-in ended on	este prea lung pentru a fi adresa la care s-a încheiat autentificarea
+	the address has a sign-in code but no state: copy the whole address	adresa are un cod de autentificare, dar nu și starea (state): copiați întreaga adresă
+	the address has no sign-in code: copy the whole address the browser shows after you sign in	adresa nu are cod de autentificare: copiați întreaga adresă pe care o afișează browserul după autentificare
+	When the sign-in ends, the browser shows a page that doesn't open: copy its whole address from the address bar and paste it here.	Când autentificarea se încheie, browserul arată o pagină care nu se deschide: copiază-i adresa întreagă din bara de adrese și lipește-o aici.
+	Address the sign-in ended on	Adresa la care s-a încheiat autentificarea
+	Sign in to {email} on this page. If your browser doesn't open it, copy the link into one that does.	Autentifică-te în {email} pe această pagină. Dacă browserul nu o deschide, copiază linkul în alt browser.
 	  Loading folders…	  Se încarcă folderele…
 	(Top level)	(Nivelul superior)
 	(no subject)	(fără subiect)
