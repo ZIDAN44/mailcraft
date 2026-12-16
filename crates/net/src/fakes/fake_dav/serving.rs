@@ -137,6 +137,10 @@ impl Data {
     /// The well-known redirect, the principal and its homes, the collections and their items.
     fn propfind(&self, path: &str, body: &str) -> Reply {
         let found = |body: String| ("207 Multi-Status", Vec::new(), body);
+        // A tag it can't give fails the whole answer, the home's listing too.
+        if (body.contains("getctag") || body.contains("sync-token")) && self.broken_tag.as_deref().is_some_and(|b| b.starts_with(path)) {
+            return reply("500 Internal Server Error");
+        }
         match path {
             // Who the user is, asked alone of their calendars' home (as MailCraft finds the outbox).
             "/dav/cal/" if body.contains("current-user-principal") && !body.contains("resourcetype") => found(multistatus(&[response(
@@ -196,10 +200,10 @@ impl Data {
                         .map(|c| format!("<x1:calendar-color xmlns:x1=\"http://apple.com/ns/ical/\">{}</x1:calendar-color>", esc(c)))
                         .unwrap_or_default()
                 };
+                let tag = if body.contains("getctag") { format!("<cs:getctag>{}</cs:getctag>", self.ctag) } else { String::new() };
                 let col = |kind: &str, name: &str, write: bool, comps: String, href: &str| {
                     format!(
-                        "<d:resourcetype><d:collection/>{kind}</d:resourcetype><d:displayname>{name}</d:displayname><cs:getctag>{}</cs:getctag><d:current-user-privilege-set><d:privilege><d:{}/></d:privilege></d:current-user-privilege-set>{comps}{}",
-                        self.ctag,
+                        "<d:resourcetype><d:collection/>{kind}</d:resourcetype><d:displayname>{name}</d:displayname>{tag}<d:current-user-privilege-set><d:privilege><d:{}/></d:privilege></d:current-user-privilege-set>{comps}{}",
                         if write { "write" } else { "read" },
                         color(href)
                     )
@@ -220,6 +224,9 @@ impl Data {
             p if self.items.contains_key(p) => {
                 let etag = self.items.get(p).map(|(e, _)| e.clone()).unwrap_or_default();
                 found(multistatus(&[response(p, &format!("<d:getetag>{}</d:getetag>", esc(&etag)))]))
+            }
+            p if (p == CAL || p == BOOK || p == TASKS || (p == HOME && self.home)) && body.contains("getctag") => {
+                found(multistatus(&[response(p, &format!("<cs:getctag>{}</cs:getctag>", self.ctag))]))
             }
             p if p == CAL || p == BOOK || p == TASKS || (p == HOME && self.home) => {
                 let mut rs = vec![response(p, "<d:resourcetype><d:collection/></d:resourcetype>")];

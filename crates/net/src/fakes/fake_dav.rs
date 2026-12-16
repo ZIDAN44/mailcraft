@@ -97,6 +97,9 @@ pub struct Data {
     pub principal_elsewhere: Option<String>,
     /// Name the calendar or address book in a home on this origin (another server's).
     pub collections_elsewhere: Option<String>,
+    /// A collection whose tag the server fails to give (500), alone or in its home's listing
+    /// (issue #493: a calendar subscribed to that was gone).
+    pub broken_tag: Option<String>,
     /// Send the well-known addresses on to this one (another server's `/dav/`).
     pub well_known_to: Option<String>,
 }
@@ -180,6 +183,9 @@ pub(crate) fn looked_for_today(store: &mailcraft_store::Store, account: &str) {
 }
 
 mod serving;
+
+#[cfg(test)]
+mod awkward;
 
 #[cfg(test)]
 mod moving;

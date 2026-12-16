@@ -261,14 +261,18 @@ impl Dav {
     }
 
     fn propfind(&self, url: &str, depth: &str, props: &str) -> Result<(Vec<Item>, String)> {
-        let body = format!(
-            "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"{DAV}\" xmlns:c=\"{CALDAV}\" xmlns:card=\"{CARDDAV}\" xmlns:cs=\"http://calendarserver.org/ns/\" xmlns:a=\"http://apple.com/ns/ical/\"><d:prop>{props}</d:prop></d:propfind>"
-        );
-        let (resp, at) = self.request("PROPFIND", url, Some(depth), &body, &[])?;
+        self.propfind_or(url, depth, &propfind_body(props))?.map_err(|status| NetError::No(format!("PROPFIND answered HTTP {status}")))
+    }
+
+    /// A PROPFIND of `body`: what it found and where, or the HTTP status the server answered
+    /// instead (`Err` inside), said in the log with what was asked.
+    fn propfind_or(&self, url: &str, depth: &str, body: &str) -> Result<std::result::Result<(Vec<Item>, String), u16>> {
+        let (resp, at) = self.request("PROPFIND", url, Some(depth), body, &[])?;
         if resp.status != 207 {
-            return Err(NetError::No(format!("PROPFIND answered HTTP {}", resp.status)));
+            log::info!("calendars and contacts: PROPFIND {at} (Depth: {depth}) answered HTTP {}", resp.status);
+            return Ok(Err(resp.status));
         }
-        Ok((multistatus(&String::from_utf8_lossy(&resp.body)), at))
+        Ok(Ok((multistatus(&String::from_utf8_lossy(&resp.body)), at)))
     }
 
     /// The home of the user's calendars or address books, found from the account's domain.
@@ -435,8 +439,7 @@ impl Dav {
     /// Only those on the home's own server (or the one it was found at): one it names on
     /// another would be read, and written to, with the password.
     pub fn all_collections(&self, kind: Kind, home: &str) -> Result<Vec<Item>> {
-        let props = "<d:resourcetype/><d:displayname/><cs:getctag/><d:sync-token/><a:calendar-color/><c:supported-calendar-component-set/><d:current-user-privilege-set/><d:owner/><d:current-user-principal/>";
-        let (mut items, at) = self.propfind(home, "1", props)?;
+        let (mut items, at, tagged) = self.listed(home)?;
         let want = if kind == Kind::Calendars { "calendar" } else { "addressbook" };
         mark_foreign(&mut items, &at, home);
         let origins: Vec<String> = [home, at.as_str()].iter().filter_map(|u| Url::parse(u).ok()).map(|u| u.origin()).collect();
@@ -447,9 +450,45 @@ impl Dav {
                 log::info!("calendars and contacts: the home names a collection on another server: not read");
                 continue;
             }
+            if !tagged {
+                self.tag(&mut i)?;
+            }
             out.push(i);
         }
         Ok(out)
+    }
+
+    /// What's in a home, where it was found, and whether each came with its tag. A server may fail
+    /// the whole listing (5xx) over the tag of one broken collection, as one did over a calendar
+    /// subscribed to that was gone, and every calendar of the account's was missing (issue #493):
+    /// listed again without the tags, each then asked on its own ([`Dav::tag`]).
+    fn listed(&self, home: &str) -> Result<(Vec<Item>, String, bool)> {
+        let props = |tags: &str| {
+            propfind_body(&format!(
+                "<d:resourcetype/><d:displayname/>{tags}<a:calendar-color/><c:supported-calendar-component-set/><d:current-user-privilege-set/><d:owner/><d:current-user-principal/>"
+            ))
+        };
+        let status = match self.propfind_or(home, "1", &props(TAGS))? {
+            Ok((items, at)) => return Ok((items, at, true)),
+            Err(status) => status,
+        };
+        if status >= 500
+            && let Ok((items, at)) = self.propfind_or(home, "1", &props(""))?
+        {
+            return Ok((items, at, false));
+        }
+        Err(NetError::No(format!("PROPFIND answered HTTP {status}")))
+    }
+
+    /// The tag of a collection listed without: none when the server doesn't say it, and its items
+    /// are then compared by their etags at every sync.
+    fn tag(&self, collection: &mut Item) -> Result<()> {
+        if let Ok((found, _)) = self.propfind_or(&collection.href, "0", &propfind_body(TAGS))?
+            && let Some(own) = found.into_iter().next()
+        {
+            collection.props.extend(own.props.into_iter().filter(|(k, _)| k == "getctag" || k == "sync-token"));
+        }
+        Ok(())
     }
 
     /// Whether the server sends meeting invitations and answers itself as events are stored
@@ -648,6 +687,16 @@ impl Dav {
         }
         Ok(out)
     }
+}
+
+/// What changes when anything in a collection does: CalendarServer's tag, and WebDAV's own.
+const TAGS: &str = "<cs:getctag/><d:sync-token/>";
+
+/// A PROPFIND's body, asking for these properties.
+fn propfind_body(props: &str) -> String {
+    format!(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"{DAV}\" xmlns:c=\"{CALDAV}\" xmlns:card=\"{CARDDAV}\" xmlns:cs=\"http://calendarserver.org/ns/\" xmlns:a=\"http://apple.com/ns/ical/\"><d:prop>{props}</d:prop></d:propfind>"
+    )
 }
 
 /// Whether `DAV` headers say `calendar-auto-schedule` (each may list several, comma-separated).
