@@ -132,6 +132,7 @@ impl Session {
             handed: Vec::new(),
             last_handed: 0,
             open_urls: Vec::new(),
+            paste_sign_in: None,
             event_account: None,
             for_agent: std::cell::Cell::new(false),
             agents_wrote: Vec::new(),

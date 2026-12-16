@@ -5,7 +5,7 @@
 
 use std::io::{BufRead, Write};
 use std::process::ExitCode;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use mailcraft_engine::Session;
@@ -53,19 +53,12 @@ pub(crate) fn printable(text: &str) -> String {
 mod commands;
 mod mcp;
 
-/// The organisation's profile on this computer (issue #245), its Microsoft registrations taken.
+/// The organisation's profile on this computer (issue #245).
 fn organisation() -> mailcraft_engine::policy::Organisation {
     let o = mailcraft_engine::policy::sources::read(None);
     for why in &o.ignored {
         errln!("organisation's profile: {why}");
     }
-    // Its Microsoft registrations, each for the accounts of its domains.
-    let apps = o.microsoft_apps().into_iter().map(|(domains, app)| mailcraft_net::oauth::OrganisationApp {
-        domains,
-        client_id: app.client_id,
-        tenant: app.tenant,
-    });
-    mailcraft_net::oauth::set_organisation_apps(apps.collect());
     o
 }
 
@@ -80,7 +73,7 @@ struct Args {
 const SWITCHES: [&str; 6] = ["--headers", "--checked", "--help", "-h", "--version", "-V"];
 
 /// The options that take the word after them, whatever it starts with (`--body "--Riley"`).
-const OPTIONS: [&str; 22] = [
+const OPTIONS: [&str; 24] = [
     "--data",
     "--email",
     "--name",
@@ -92,6 +85,8 @@ const OPTIONS: [&str; 22] = [
     "--sign-in",
     "--smtp-sign-in",
     "--jmap",
+    "--ews",
+    "--oauth",
     "--account",
     "--timeout",
     "--folder",
@@ -167,11 +162,21 @@ impl Args {
 }
 
 /// The session the commands run in, on `store` in the data folder `root`: now, and weeks from
-/// the first day chosen in the app (issue #444: `received:thisweek` as it reads there).
-fn session(store: &Store, root: &std::path::Path) -> Session {
+/// the first day chosen in the app (issue #444: `received:thisweek` as it reads there). The
+/// organisation's profile `org` (issue #245) holds in it, its Microsoft registrations among the
+/// ways to sign in.
+fn session(store: &Store, root: &std::path::Path, org: mailcraft_engine::policy::Organisation) -> Session {
+    // Its Microsoft registrations, each for the accounts of its domains.
+    let apps = org.microsoft_apps().into_iter().map(|(domains, app)| mailcraft_net::oauth::OrganisationApp {
+        domains,
+        client_id: app.client_id,
+        tenant: app.tenant,
+    });
+    mailcraft_net::oauth::set_organisation_apps(apps.collect());
     let mut s = Session::open(Some(store.clone()), clock());
     s.set_first_day(saved_first_day(root));
     s.oauth_available = mailcraft_net::oauth::available();
+    s.set_organisation(org);
     s
 }
 
@@ -217,16 +222,114 @@ fn pick_account(s: &Session, args: &Args) -> Result<String, String> {
     }
 }
 
-/// Start the account's worker and run until `done` says so (or the timeout passes), printing
-/// progress and feeding events to the session.
-fn drive(s: &mut Session, pool: &mut Pool, timeout: Duration, mut done: impl FnMut(&Event) -> Option<Result<(), String>>) -> Result<(), String> {
-    for j in s.take_jobs() {
-        pool.submit(j);
+/// Where a command's jobs go and its events come from: the pool of workers, or a test's own.
+pub(crate) trait Workers {
+    fn submit(&mut self, job: Job);
+    fn wait(&mut self, timeout: Duration) -> Option<Event>;
+}
+
+impl Workers for Pool {
+    fn submit(&mut self, job: Job) {
+        Pool::submit(self, job);
     }
-    let end = Instant::now() + timeout;
+    fn wait(&mut self, timeout: Duration) -> Option<Event> {
+        Pool::wait(self, timeout)
+    }
+}
+
+/// Where the address a sign-in ends on is read from, opened only when one is asked for.
+pub(crate) type Lines = Box<dyn FnOnce() -> Result<mpsc::Receiver<String>, String>>;
+
+/// Standard input read line by line on a thread of its own, so a command waiting for a pasted
+/// address still takes what the sign-in says and its own time still runs out.
+fn stdin_lines() -> Result<mpsc::Receiver<String>, String> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::Builder::new()
+        .name("stdin".into())
+        .spawn(move || {
+            for line in std::io::stdin().lock().lines() {
+                let Ok(line) = line else { return };
+                if tx.send(line).is_err() {
+                    return;
+                }
+            }
+        })
+        .map_err(|e| format!("what you type couldn't be read: {e}"))?;
+    Ok(rx)
+}
+
+/// The jobs the session has asked for, given to the workers. A start among them is this
+/// command's own asking: an account that looks only when asked (issue #104) would stay offline,
+/// and the command time out. What the user chose stays as it is.
+fn submit_jobs(s: &mut Session, pool: &mut impl Workers) {
+    for j in s.take_jobs() {
+        pool.submit(match j {
+            Job::Start { account, password } => {
+                Job::Start { account: mailcraft_engine::model::AccountConfig { check_by_hand: false, ..account }, password }
+            }
+            other => other,
+        });
+    }
+}
+
+/// Run until `done` says so (or the timeout passes), printing progress and feeding events to the
+/// session.
+fn drive(s: &mut Session, pool: &mut Pool, timeout: Duration, done: impl FnMut(&Event) -> Option<Result<(), String>>) -> Result<(), String> {
+    drive_on(s, pool, Box::new(stdin_lines), timeout, done)
+}
+
+fn drive_on<W: Workers>(
+    s: &mut Session,
+    pool: &mut W,
+    lines: Lines,
+    timeout: Duration,
+    mut done: impl FnMut(&Event) -> Option<Result<(), String>>,
+) -> Result<(), String> {
+    submit_jobs(s, pool);
+    let mut end = Instant::now() + timeout;
+    // The account whose sign-in waits for the address its page ends on, and where to read it.
+    let (mut awaiting, mut reader, mut lines) = (None::<String>, None::<mpsc::Receiver<String>>, Some(lines));
     while Instant::now() < end {
+        if let (Some(account), Some(rx)) = (&awaiting, &reader) {
+            match rx.try_recv() {
+                Ok(line) => {
+                    let account = account.clone();
+                    match commands::call(s, "account.pasteSignIn", &json!({"account": account, "address": line.trim()})) {
+                        Ok(_) => {
+                            awaiting = None;
+                            end = Instant::now() + timeout;
+                        }
+                        Err(e) => {
+                            errln!("{e}");
+                            ask_for_address();
+                        }
+                    }
+                    submit_jobs(s, pool);
+                    continue;
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
+                Err(mpsc::TryRecvError::Disconnected) => return Err("no address given".into()),
+            }
+        }
         let Some(e) = pool.wait(Duration::from_millis(250)) else { continue };
         match &e {
+            // The time to sign in isn't the command's.
+            Event::OpenUrl { url } => {
+                errln!("Sign in on this page:\n{url}");
+                end = Instant::now() + SIGN_IN_WAIT + timeout;
+            }
+            Event::PasteSignIn { account, url } => {
+                errln!("Sign in on this page (copy it into a browser):\n\n{url}\n");
+                errln!("When the sign-in ends, the browser shows a page that doesn't open: copy its whole address from the address bar.");
+                if reader.is_none()
+                    && let Some(open) = lines.take()
+                {
+                    reader = Some(open()?);
+                }
+                ask_for_address();
+                awaiting = Some(account.clone());
+                end = Instant::now() + SIGN_IN_WAIT + timeout;
+            }
             Event::Status { status, .. } => match status {
                 SyncStatus::Connecting => errln!("connecting…"),
                 SyncStatus::Syncing { folder } => errln!("updating {}…", mailcraft_engine::model::utf7::decode(folder)),
@@ -241,9 +344,7 @@ fn drive(s: &mut Session, pool: &mut Pool, timeout: Duration, mut done: impl FnM
         }
         let verdict = done(&e);
         s.apply(e);
-        for j in s.take_jobs() {
-            pool.submit(j);
-        }
+        submit_jobs(s, pool);
         if let Some(v) = verdict {
             return v;
         }
@@ -251,21 +352,52 @@ fn drive(s: &mut Session, pool: &mut Pool, timeout: Duration, mut done: impl FnM
     Err("timed out".into())
 }
 
+/// How long signing in on a page may take.
+const SIGN_IN_WAIT: Duration = Duration::from_secs(5 * 60);
+
+fn ask_for_address() {
+    let _ = write!(std::io::stderr(), "Paste that address here: ");
+    let _ = std::io::stderr().flush();
+}
+
 fn start(s: &mut Session, store: &Store, account: &str) -> Result<Pool, String> {
     let config = s.account(account).map(|a| a.config.clone()).ok_or("no such account")?;
     if !config.has_server() {
         return Err("the sample account has no server".into());
     }
-    // Signed in through the browser: there is no password to ask for.
-    let pw = if config.oauth.is_some() { None } else { Some(Secret(password(&config.email)?)) };
+    // The CLI keeps no sign-in: an account that signs in through the browser does so each time.
+    let password = match config.oauth {
+        Some(_) => None,
+        None => Some(Secret(password(&config.email)?)),
+    };
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
-    // Session::open queued Start jobs without passwords; replace them with one that has it.
+    // Session::open queued Start jobs without passwords; replace them with this command's.
     let _ = s.take_jobs();
-    // Asked for, whatever the account is set to: one that looks only when asked (issue #104)
-    // is asked now, by the command (held back, it never signed in, and the command waited).
-    let account = mailcraft_engine::model::AccountConfig { check_by_hand: false, ..config };
-    pool.submit(Job::Start { account, password: pw });
+    start_on(s, &mut pool, config, password, Box::new(stdin_lines))?;
     Ok(pool)
+}
+
+/// Start `account`'s worker, signing it in through the browser first where that's how it signs
+/// in: the worker starts only once it's signed in, and a job sent before that reaches no worker.
+fn start_on<W: Workers>(
+    s: &mut Session,
+    pool: &mut W,
+    account: mailcraft_engine::model::AccountConfig,
+    password: Option<Secret>,
+    lines: Lines,
+) -> Result<(), String> {
+    let account = mailcraft_engine::model::AccountConfig { check_by_hand: false, ..account };
+    if account.oauth.is_none() {
+        pool.submit(Job::Start { account, password });
+        return Ok(());
+    }
+    let id = account.id.clone();
+    pool.submit(Job::SignIn { account });
+    drive_on(s, pool, lines, SIGN_IN_WAIT, |e| match e {
+        Event::SignedIn { account, .. } if *account == id => Some(Ok(())),
+        Event::Status { account, status: SyncStatus::NeedsPassword { error } } if *account == id => Some(Err(format!("sign-in failed: {error}"))),
+        _ => None,
+    })
 }
 
 fn print(v: &Value) {
@@ -353,9 +485,8 @@ fn run() -> Result<(), String> {
         outln!("{}", if made { format!("sample mailbox created in {}", root.display()) } else { "the data folder already has accounts".into() });
         return Ok(());
     }
-    let mut s = session(&store, &root);
     // The organisation's profile (issue #245): its rules for accounts hold here too.
-    s.set_organisation(organisation());
+    let mut s = session(&store, &root, organisation());
     // An account's data file the app has open can't be read here: say so, where its folders came
     // out empty (found testing issue #20).
     for a in &s.accounts {
@@ -469,6 +600,9 @@ fn sender_warning_text(w: &serde_json::Value) -> String {
 }
 
 #[cfg(test)]
+mod sign_in_tests;
+
+#[cfg(test)]
 mod real_meetings;
 
 #[cfg(test)]
@@ -495,11 +629,26 @@ mod tests {
         assert_eq!(saved_first_day(&root), 6);
         // The session the commands run in has them so.
         let store = open_store(&root, &root.join("files")).unwrap();
-        let s = session(&store, &root);
+        let s = session(&store, &root, Default::default());
         assert_eq!((s.clock.first_day, s.prefs.first_day), (6, 6));
         drop((s, store));
         std::fs::write(root.join("ui.json"), r#"{"prefs": {"firstDay": 9}}"#).unwrap();
         assert_eq!(saved_first_day(&root), 0, "not a weekday");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// An organisation's own Microsoft registration (issue #245) is a way to sign in, so `add
+    /// --oauth microsoft` is offered where the organisation's profile gives the only one.
+    #[test]
+    fn an_organisations_microsoft_registration_is_offered() {
+        let root = std::env::temp_dir().join(format!("mailcraft-cli-org-app-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = json!({"accounts": {"domains": ["contoso.example"], "microsoft": {"clientId": "0f1e"}}});
+        let org = mailcraft_engine::policy::Organisation::from_sources(vec![("test".into(), profile, true)]);
+        let store = open_store(&root, &root.join("files")).unwrap();
+        let s = session(&store, &root, org);
+        assert!(s.oauth_available.iter().any(|p| p == "microsoft"), "{:?}", s.oauth_available);
+        drop((s, store));
         let _ = std::fs::remove_dir_all(&root);
     }
     use mailcraft_engine::model::job::Op;

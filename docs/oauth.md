@@ -14,6 +14,7 @@ program from taking over the sign-in.
 | Variable | What it holds |
 |---|---|
 | `MAILCRAFT_MICROSOFT_CLIENT_ID` | The Application (client) ID of a Microsoft Entra app |
+| `MAILCRAFT_MICROSOFT_REDIRECT_URI` | Optional: that app's redirect URI, when it isn't this computer ([below](#a-client-whose-redirect-isnt-this-computer)) |
 | `MAILCRAFT_GOOGLE_CLIENT_ID` | The client ID of a Google "Desktop app" client |
 | `MAILCRAFT_GOOGLE_CLIENT_SECRET` | That client's secret, which isn't secret for installed apps |
 
@@ -77,6 +78,32 @@ permissions for everyone, no one is asked to approve it:
    listed above that your accounts need, then choose **Grant admin consent**.
 3. In the profile, give the app's client ID as `clientId`, and the directory's ID or one of its
    domains as `tenant`.
+
+### A client whose redirect isn't this computer
+
+You can sign in to Exchange Online with a client ID and redirect URI registered for a public
+client whose redirect is an `https://` address rather than `http://127.0.0.1`. Which client to use
+is your choice: MailCraft names none. Such a client is refused with `AADSTS50011` when MailCraft
+asks it to come back to this computer, so give it the redirect it was registered with:
+
+1. Set `MAILCRAFT_MICROSOFT_CLIENT_ID` to the client ID and `MAILCRAFT_MICROSOFT_REDIRECT_URI` to
+   its redirect URI, exactly as registered, before MailCraft starts.
+2. Add the account as an Exchange account through EWS, with `outlook.office365.com` as its
+   server, signing in with Microsoft:
+   `mailcraft-cli add --email you@example.com --ews outlook.office365.com --oauth microsoft`, then
+   `mailcraft-cli test`.
+3. MailCraft shows the sign-in page's link. Copy it into a browser, and sign in.
+4. When the sign-in ends, the browser lands on the redirect URI with `?code=…` in its address, and
+   the page doesn't open: nothing listens there. Copy that whole address from the address bar and
+   paste it where MailCraft asks for it. An address with `?error=…` says why Microsoft refused,
+   and MailCraft shows that.
+
+An account like this works through Exchange Web Services, not IMAP: it asks Microsoft for
+`EWS.AccessAsUser.All` at `outlook.office365.com` and `offline_access`, and sends the token to
+Exchange Online alone. MailCraft keeps the lasting sign-in (the refresh token) in the system's
+keychain, as for any account signed in with Microsoft; the command line keeps nothing, so each of
+its commands signs in again. Without `MAILCRAFT_MICROSOFT_REDIRECT_URI`, sign-in comes back to
+this computer as described above. An organisation's own app always does.
 
 ## Gmail and Google Workspace
 

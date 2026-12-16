@@ -199,6 +199,11 @@ impl Session {
                     self.open_urls.push(url);
                 }
             }
+            Event::PasteSignIn { account, url } => {
+                if self.account(&account).is_some() {
+                    self.paste_sign_in = Some((account, url));
+                }
+            }
             Event::SignedIn { account, user } => self.signed_in(&account, user),
             Event::Remembered { account } => {
                 if self.account(&account).is_some() {

@@ -30,11 +30,11 @@ fn begin(p: &Provider, redirect: &str, login_hint: &str) -> Result<Pending> {
 
 /// Trade the code in the address the user pasted for tokens. A refusal says the provider's
 /// reason; an address from another sign-in (its `state` not this one's) is refused.
-fn finish(p: &Provider, pending: &Pending, pasted: &str) -> Result<Tokens> {
+fn finish(p: &Provider, pending: &Pending, pasted: &str) -> Result<Signed> {
     match sign_in_address(pasted).map_err(NetError::Auth)? {
         SignInAddress::Refused { error, description } => {
             let why = if description.is_empty() { error } else { format!("{error}: {description}") };
-            Err(NetError::Auth(format!("{} didn't sign you in ({why})", p.name)))
+            Ok(Signed::Refused(NetError::Auth(format!("{} didn't sign you in ({why})", p.name))))
         }
         SignInAddress::Code { state, .. } if state != pending.state => {
             Err(NetError::Auth("that address is from another sign-in: sign in again, and paste the address it ends on".into()))
@@ -48,13 +48,15 @@ fn finish(p: &Provider, pending: &Pending, pasted: &str) -> Result<Tokens> {
                 ("code_verifier", pending.verifier.clone()),
             ],
             identity_scope(p),
-        ),
+        )
+        .map(Signed::In),
     }
 }
 
 /// Sign in through the browser. Back through the listener here ([`authorize`], `open` showing
 /// the page), or, for a provider with a redirect of its own, through the address the user
-/// pastes: `paste` shows the page's link and returns that address, or why there's none.
+/// pastes: `paste` shows the page's link and returns that address, or why there's none. Either
+/// way a refusal with Microsoft To Do's permission is asked again without it.
 pub fn sign_in(
     p: &Provider,
     login_hint: &str,
@@ -63,9 +65,11 @@ pub fn sign_in(
     timeout: Duration,
 ) -> Result<Tokens> {
     let Some(redirect) = &p.redirect else { return authorize(p, login_hint, open, timeout) };
-    let pending = begin(p, redirect, login_hint)?;
-    let pasted = paste(&pending.url).map_err(NetError::Auth)?;
-    finish(p, &pending, &pasted)
+    without_to_do_when_refused(p, |p, _| {
+        let pending = begin(p, redirect, login_hint)?;
+        let pasted = paste(&pending.url).map_err(NetError::Auth)?;
+        finish(p, &pending, &pasted)
+    })
 }
 
 #[cfg(test)]
@@ -134,5 +138,70 @@ mod tests {
             assert!(matches!(&e, NetError::Auth(m) if m.contains(said)), "{e}");
         }
         assert!(seen.join().unwrap().is_empty());
+    }
+
+    /// Through the pool: the sign-in asks for the address with its page, takes the one pasted
+    /// for its account, and keeps the refresh token. An address with no sign-in waiting for it
+    /// is said to be so.
+    #[test]
+    fn the_pool_waits_for_the_pasted_address() {
+        use mailcraft_model::job::Secret;
+        use mailcraft_model::{AccountConfig, Event, Job, SyncStatus};
+
+        let (base, seen) = crate::http::tests::serve(vec![json("200 OK", r#"{"access_token":"t1","refresh_token":"r1","expires_in":3600}"#)]);
+        let p = Provider { id: "pasted-test".into(), redirect: Some(REDIRECT.into()), ..local(&format!("{base}/token")) };
+        crate::oauth::TEST_PROVIDERS.lock().unwrap().push(p);
+        let creds = std::sync::Arc::new(crate::worker::MemoryCredentials::default());
+        let mut pool = crate::worker::Pool::new(crate::fake::store("pasted-sign-in"), creds.clone());
+        let account = AccountConfig { id: "a1".into(), email: "zoe@x.example".into(), oauth: Some("pasted-test".into()), ..Default::default() };
+        pool.submit(Job::PastedSignIn { account: "a1".into(), address: Secret(format!("{REDIRECT}?code=c&state=s")) });
+        let said = crate::waiting::until(&pool, "nothing waiting", |e| matches!(e, Event::Status { .. }));
+        assert!(said.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { error }, .. } if error.contains("no sign-in"))));
+        pool.submit(Job::SignIn { account: account.clone() });
+        let said = crate::waiting::until(&pool, "the page", |e| matches!(e, Event::PasteSignIn { .. }));
+        let Some(Event::PasteSignIn { account: who, url }) = said.last() else { panic!("{said:?}") };
+        assert_eq!(who, "a1");
+        let address = format!("{REDIRECT}?code=c&state={}", param(url, "state"));
+        pool.submit(Job::PastedSignIn { account: "a1".into(), address: Secret(address) });
+        crate::waiting::until(&pool, "signed in", |e| matches!(e, Event::SignedIn { .. }));
+        assert_eq!(crate::worker::Credentials::get(&*creds, &account).as_deref(), Some("r1"));
+        assert_eq!(seen.join().unwrap().len(), 1);
+    }
+
+    /// Refused with Microsoft To Do's permission, as a sign-in back to this computer is, the
+    /// sign-in asks again without it for another address, and signs in with that one.
+    #[test]
+    fn a_pasted_refusal_with_to_do_asks_again_without_it() {
+        use mailcraft_model::job::Secret;
+        use mailcraft_model::{AccountConfig, Event, Job};
+
+        let (base, seen) = crate::http::tests::serve(vec![json("200 OK", r#"{"access_token":"t1","refresh_token":"r1","expires_in":3600}"#)]);
+        let p = Provider {
+            id: "pasted-to-do".into(),
+            scope: format!("mail {TASKS_PERMISSION}"),
+            redirect: Some(REDIRECT.into()),
+            ..local(&format!("{base}/token"))
+        };
+        crate::oauth::TEST_PROVIDERS.lock().unwrap().push(p);
+        let creds = std::sync::Arc::new(crate::worker::MemoryCredentials::default());
+        let mut pool = crate::worker::Pool::new(crate::fake::store("pasted-to-do"), creds.clone());
+        let account = AccountConfig { id: "a1".into(), email: "zoe@x.example".into(), oauth: Some("pasted-to-do".into()), ..Default::default() };
+        pool.submit(Job::SignIn { account: account.clone() });
+        let mut answers = [format!("{REDIRECT}?error=consent_required&state="), format!("{REDIRECT}?code=c&state=")].into_iter();
+        let mut scopes = Vec::new();
+        let said = loop {
+            let said = crate::waiting::until(&pool, "a page or the end", |e| {
+                matches!(e, Event::PasteSignIn { .. } | Event::SignedIn { .. } | Event::Status { .. })
+            });
+            let Some(Event::PasteSignIn { url, .. }) = said.last() else { break said };
+            scopes.push(param(url, "scope"));
+            let Some(answer) = answers.next() else { panic!("asked a third time") };
+            pool.submit(Job::PastedSignIn { account: "a1".into(), address: Secret(format!("{answer}{}", param(url, "state"))) });
+        };
+        assert!(matches!(said.last(), Some(Event::SignedIn { .. })), "{said:?}");
+        assert!(scopes.len() == 2 && scopes[0].contains(TASKS_PERMISSION) && !scopes[1].contains(TASKS_PERMISSION), "{scopes:?}");
+        assert_eq!(crate::worker::Credentials::get(&*creds, &account).as_deref(), Some("r1"));
+        let seen = seen.join().unwrap();
+        assert!(seen.len() == 1 && !seen[0].contains("Tasks.ReadWrite"), "{seen:?}");
     }
 }

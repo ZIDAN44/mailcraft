@@ -144,3 +144,29 @@ fn the_directory_is_allowed_in_a_sign_in_of_its_own() {
     let seen = until(&pool, "refused", |e| matches!(e, Event::DirectoryAllowed { account, .. } if account == "a2"));
     assert!(matches!(seen.last(), Some(Event::DirectoryAllowed { error: Some(_), .. })));
 }
+
+/// A registration with a redirect of its own asks the directory's permission as it signs in: the
+/// page shown to paste back the address it ends on, whose code is traded with that redirect.
+#[test]
+fn the_directory_is_allowed_through_a_pasted_address() {
+    const REDIRECT: &str = "https://login.example/common/oauth2/nativeclient";
+    let (oauth_base, token_requests) = token_answers(&[("200 OK", r#"{"access_token":"dir-1","refresh_token":"dr1","expires_in":3600}"#)]);
+    let mut p = crate::oauth::tests::local(&format!("{oauth_base}/token"));
+    p.id = "test-graph-allow-pasted".into();
+    p.redirect = Some(REDIRECT.into());
+    crate::oauth::TEST_PROVIDERS.lock().unwrap().push(p);
+    let creds = Arc::new(crate::worker::MemoryCredentials::default());
+    let mut pool = crate::worker::Pool::new(crate::fake::store("graph-allow-pasted"), creds.clone());
+    let account = AccountConfig { oauth: Some("test-graph-allow-pasted".into()), ..account("a1", "http://127.0.0.1:9/v1.0") };
+    pool.submit(Job::AllowDirectory { account: account.clone() });
+    let seen = until(&pool, "the page", |e| matches!(e, Event::PasteSignIn { .. } | Event::OpenUrl { .. }));
+    let Some(Event::PasteSignIn { url, .. }) = seen.last().cloned() else { panic!("{seen:?}") };
+    let get = |k: &str| crate::oauth::unpct(url.split(&format!("{k}=")).nth(1).and_then(|s| s.split('&').next()).unwrap_or_default());
+    assert_eq!(get("redirect_uri"), REDIRECT);
+    pool.submit(Job::PastedSignIn { account: "a1".into(), address: Secret(format!("{REDIRECT}?code=c&state={}", get("state"))) });
+    let seen = until(&pool, "allowed", |e| matches!(e, Event::DirectoryAllowed { .. }));
+    assert!(matches!(seen.last(), Some(Event::DirectoryAllowed { error: None, .. })), "{seen:?}");
+    assert_eq!(crate::worker::Credentials::get_secret(creds.as_ref(), &account, "directory").as_deref(), Some("dr1"));
+    let seen = token_requests.join().unwrap();
+    assert!(seen.len() == 1 && seen[0].contains("nativeclient"), "{seen:?}");
+}

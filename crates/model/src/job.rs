@@ -169,6 +169,9 @@ pub enum Job {
     CheckAccount { check: u64, account: AccountConfig, password: Option<Secret>, smtp_password: Option<Secret> },
     /// Sign an OAuth account in through the browser; it starts once signed in.
     SignIn { account: AccountConfig },
+    /// The address the browser showed once a sign-in ended, pasted by the user, for the sign-in
+    /// of `account` waiting for it ([`Event::PasteSignIn`]).
+    PastedSignIn { account: String, address: Secret },
     /// Work offline (every account's connection closed, changes and mail kept to send later), or
     /// connect again.
     WorkOffline { on: bool },
@@ -436,6 +439,7 @@ impl Job {
             | Job::SyncDav { account }
             | Job::ReadShared { account, .. }
             | Job::SearchDirectory { account, .. }
+            | Job::PastedSignIn { account, .. }
             | Job::FetchPhoto { account, .. }
             | Job::ExpandGroups { account, .. }
             | Job::FreeBusy { account, .. }

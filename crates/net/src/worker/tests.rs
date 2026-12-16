@@ -14,6 +14,7 @@ mod pop_filed;
 mod read_errors;
 mod removed;
 mod search_index;
+mod sign_in;
 mod transfers;
 mod unstarted;
 

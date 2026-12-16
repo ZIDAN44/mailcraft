@@ -580,6 +580,8 @@ pub struct Session {
     pub(crate) last_handed: u64,
     /// Pages to show in the browser (OAuth sign-in), oldest first.
     pub open_urls: Vec<String>,
+    /// The sign-in waiting for the address its page ends on: the account, and the page.
+    pub paste_sign_in: Option<(String, String)>,
     /// The account the command running names (its `account`): whose copy of an event it acts
     /// on, when two of the user's accounts each have one (issue #429; `find_event`).
     pub(crate) event_account: Option<String>,

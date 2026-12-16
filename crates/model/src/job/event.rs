@@ -164,6 +164,12 @@ pub enum Event {
     OpenUrl {
         url: String,
     },
+    /// Sign `account` in on this page, then paste the address the browser shows once it ends
+    /// ([`Job::PastedSignIn`]): the sign-in's redirect isn't a listener on this computer.
+    PasteSignIn {
+        account: String,
+        url: String,
+    },
     /// An OAuth account is signed in (its token is in the keychain): start it. `user` is who
     /// the provider says signed in, when it said.
     SignedIn {

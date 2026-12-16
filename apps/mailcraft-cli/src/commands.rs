@@ -24,6 +24,8 @@ pub(crate) fn add(s: &mut Session, args: &Args) -> Result<(), String> {
         ("--sign-in", "signIn"),
         ("--smtp-sign-in", "smtpSignIn"),
         ("--jmap", "jmap"),
+        ("--ews", "ews"),
+        ("--oauth", "oauth"),
     ] {
         if let Some(v) = args.opt(flag) {
             p[key] = json!(v);
@@ -31,7 +33,7 @@ pub(crate) fn add(s: &mut Session, args: &Args) -> Result<(), String> {
     }
     // No servers given: the organisation's for its domain (issue #245; `account.add` puts them
     // in), else look them up (the domain's autoconfig, the ISP database, DNS) the ways it allows.
-    let named = args.opt("--imap").is_some() || args.opt("--smtp").is_some() || args.opt("--jmap").is_some();
+    let named = ["--imap", "--smtp", "--jmap", "--ews"].iter().any(|f| args.opt(f).is_some());
     if !named && s.org_account_config(&email).is_some() {
         errln!("settings: your organisation's");
     } else if !named {

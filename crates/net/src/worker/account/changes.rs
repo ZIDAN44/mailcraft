@@ -179,6 +179,7 @@ impl Worker {
             | Job::FindProviderServers { .. }
             | Job::CheckAccount { .. }
             | Job::SignIn { .. }
+            | Job::PastedSignIn { .. }
             | Job::AllowDirectory { .. }
             | Job::ImportPst { .. }
             | Job::ReadMessageFile { .. }

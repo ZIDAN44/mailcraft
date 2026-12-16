@@ -15,6 +15,23 @@ pub(in crate::worker) fn spawn(name: &str, f: impl FnOnce() + Send + 'static) ->
     std::thread::Builder::new().name(name.into()).spawn(f).map(drop)
 }
 
+/// How long a sign-in waits for the address its page ends on.
+const PASTE_WAIT: Duration = Duration::from_secs(15 * 60);
+
+/// A browser sign-in under way for an account.
+pub(in crate::worker) struct SignIn {
+    /// Whether it is still the account's sign-in: once false, its thread says and keeps nothing.
+    live: Arc<Mutex<bool>>,
+    /// Where the address its page ends on goes, for a provider with a redirect of its own.
+    paste: Option<Sender<String>>,
+}
+
+impl SignIn {
+    fn end(self) {
+        *lock(&self.live) = false;
+    }
+}
+
 #[cfg(test)]
 thread_local! {
     /// On this (test) thread, [`spawn`] starts no thread.
@@ -30,12 +47,36 @@ impl Pool {
             return self.sink.emit(Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error } });
         };
         let (sink, creds, id) = (self.sink_of(&account.id), self.creds.clone(), account.id.clone());
+        let (tx, pasted) = mpsc::channel::<String>();
+        let live = Arc::new(Mutex::new(true));
+        self.end_sign_in(&id);
+        self.pastes.insert(id.clone(), SignIn { live: live.clone(), paste: p.redirect.is_some().then_some(tx) });
         let spawned = spawn("mail-sign-in", move || {
+            // The lock is held over the check and what it guards: an attempt ended in between
+            // neither says anything nor keeps a token.
+            let say = |e: Event| {
+                let live = lock(&live);
+                if *live {
+                    sink.emit(e);
+                }
+            };
             let mut open = |url: &str| -> std::result::Result<(), String> {
-                sink.emit(Event::OpenUrl { url: url.to_string() });
+                say(Event::OpenUrl { url: url.to_string() });
                 Ok(())
             };
-            match crate::oauth::authorize(&p, &account.email, &mut open, Duration::from_secs(5 * 60)) {
+            let mut paste = |url: &str| -> std::result::Result<String, String> {
+                say(Event::PasteSignIn { account: account.id.clone(), url: url.to_string() });
+                pasted.recv_timeout(PASTE_WAIT).map_err(|e| match e {
+                    mpsc::RecvTimeoutError::Timeout => "the sign-in wasn't finished in time".to_string(),
+                    mpsc::RecvTimeoutError::Disconnected => "the sign-in was begun again".to_string(),
+                })
+            };
+            let signed = crate::oauth::sign_in(&p, &account.email, &mut open, &mut paste, Duration::from_secs(5 * 60));
+            let live = lock(&live);
+            if !*live {
+                return;
+            }
+            match signed {
                 Ok(t) => match t.refresh {
                     Some(r) => match sink.while_on(|| creds.set(&account, &r)) {
                         // Removed, or moved to Microsoft Graph, which signs in anew.
@@ -55,27 +96,70 @@ impl Pool {
             }
         });
         if let Err(e) = spawned {
+            self.pastes.remove(&id);
             log::warn!("sign-in: {e}");
             let error = format!("the sign-in couldn't begin: {e}");
             self.sink.emit(Event::Status { account: id, status: SyncStatus::NeedsPassword { error } });
         }
     }
 
+    /// The address a sign-in's page ended on, for the sign-in of `account` waiting for it.
+    pub(super) fn pasted(&mut self, account: String, address: String) {
+        // A sign-in refused with Microsoft To Do's permission asks for another address, so the
+        // channel stays until the sign-in itself ends.
+        let waiting = self.pastes.get(&account).and_then(|s| s.paste.as_ref());
+        let taken = waiting.is_some_and(|tx| tx.send(address).is_ok());
+        if !taken {
+            let error = "no sign-in is waiting for that address: sign in again".to_string();
+            self.sink.emit(Event::Status { account, status: SyncStatus::NeedsPassword { error } });
+        }
+    }
+
+    /// The sign-in under way for `account` ends: it says nothing more and keeps no token.
+    pub(super) fn end_sign_in(&mut self, account: &str) {
+        if let Some(old) = self.pastes.remove(account) {
+            old.end();
+        }
+    }
+
     /// Issue #9, online: ask the user in the browser to let an Exchange Online account search its
     /// organisation's directory, a sign-in for those permissions alone; its refresh token is kept
-    /// apart from the mail's, which stays as it was whatever the answer.
+    /// apart from the mail's, which stays as it was whatever the answer. A registration whose
+    /// redirect isn't a listener here asks for the address its page ends on, as a sign-in does.
     pub(super) fn allow_directory(&mut self, account: AccountConfig) {
         let Some(p) = crate::oauth::directory_provider(&account) else {
             let error = "only an Exchange Online account signed in with Microsoft asks for this".to_string();
             return self.sink.emit(Event::DirectoryAllowed { account: account.id, error: Some(error) });
         };
         let (sink, creds, id) = (self.sink_of(&account.id), self.creds.clone(), account.id.clone());
+        let (tx, pasted) = mpsc::channel::<String>();
+        let live = Arc::new(Mutex::new(true));
+        self.end_sign_in(&id);
+        self.pastes.insert(id.clone(), SignIn { live: live.clone(), paste: p.redirect.is_some().then_some(tx) });
         let spawned = spawn("mail-directory-consent", move || {
+            let say = |e: Event| {
+                let live = lock(&live);
+                if *live {
+                    sink.emit(e);
+                }
+            };
             let mut open = |url: &str| -> std::result::Result<(), String> {
-                sink.emit(Event::OpenUrl { url: url.to_string() });
+                say(Event::OpenUrl { url: url.to_string() });
                 Ok(())
             };
-            let error = match crate::oauth::authorize(&p, &account.email, &mut open, Duration::from_secs(5 * 60)) {
+            let mut paste = |url: &str| -> std::result::Result<String, String> {
+                say(Event::PasteSignIn { account: account.id.clone(), url: url.to_string() });
+                pasted.recv_timeout(PASTE_WAIT).map_err(|e| match e {
+                    mpsc::RecvTimeoutError::Timeout => "the sign-in wasn't finished in time".to_string(),
+                    mpsc::RecvTimeoutError::Disconnected => "the sign-in was begun again".to_string(),
+                })
+            };
+            let signed = crate::oauth::sign_in(&p, &account.email, &mut open, &mut paste, Duration::from_secs(5 * 60));
+            let live = lock(&live);
+            if !*live {
+                return;
+            }
+            let error = match signed {
                 Ok(t) => match t.refresh {
                     Some(r) => sink
                         .while_on(|| creds.set_secret(&account, DIRECTORY_SECRET, &r))
@@ -88,6 +172,7 @@ impl Pool {
             sink.emit(Event::DirectoryAllowed { account: account.id, error });
         });
         if let Err(e) = spawned {
+            self.end_sign_in(&id);
             log::warn!("directory consent: {e}");
             self.sink.emit(Event::DirectoryAllowed { account: id, error: Some(format!("the permission couldn't be asked for: {e}")) });
         }

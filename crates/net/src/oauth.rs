@@ -394,10 +394,16 @@ pub(crate) fn unpct(s: &str) -> String {
 /// waited on an administrator. Its tasks then wait for To Do's permission, as a sign-in from
 /// before it does.
 pub fn authorize(p: &Provider, login_hint: &str, open: &mut dyn FnMut(&str) -> std::result::Result<(), String>, timeout: Duration) -> Result<Tokens> {
+    without_to_do_when_refused(p, |p, again| authorize_with(p, login_hint, open, timeout, REQUEST_LINE_WAIT, again))
+}
+
+/// A browser sign-in through `attempt` (given the provider and whether a refusal is asked
+/// again), asked again without Microsoft To Do when refused with it ([`authorize`]).
+fn without_to_do_when_refused(p: &Provider, mut attempt: impl FnMut(&Provider, bool) -> Result<Signed>) -> Result<Tokens> {
     let without = without_to_do(p);
-    match (authorize_with(p, login_hint, open, timeout, REQUEST_LINE_WAIT, without.is_some())?, without) {
+    match (attempt(p, without.is_some())?, without) {
         (Signed::In(t), _) => Ok(t),
-        (Signed::Refused(_), Some(without)) => match authorize_with(&without, login_hint, open, timeout, REQUEST_LINE_WAIT, false)? {
+        (Signed::Refused(_), Some(without)) => match attempt(&without, false)? {
             Signed::In(t) => Ok(t),
             Signed::Refused(why) => Err(why),
         },

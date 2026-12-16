@@ -205,6 +205,9 @@ pub struct Pool {
     removed: Arc<keys::Removed>,
     /// Each account as it is now, until it's removed or starts over (`lives.rs`).
     lives: HashMap<String, lives::Life>,
+    /// The browser sign-ins under way, by account; a redirect's waits for the address its page
+    /// ends on ([`Job::PastedSignIn`]).
+    pastes: HashMap<String, routing::threads::SignIn>,
 }
 
 use changes::{DraftOrder, keep_draft};
@@ -266,6 +269,7 @@ impl Pool {
             outbox_taken: OutboxTaken::default(),
             removed: Arc::default(),
             lives: HashMap::new(),
+            pastes: HashMap::new(),
         }
     }
 

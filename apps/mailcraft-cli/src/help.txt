@@ -5,6 +5,8 @@ mailcraft-cli [--data DIR] <command>
       [--imap-security tls|starttls|none] [--smtp-security tls|starttls|none]
       [--sign-in automatic|password|ntlm] [--smtp-sign-in automatic|password|ntlm|none]
       [--jmap SESSION-URL]       a JMAP account instead of IMAP and SMTP
+      [--ews SERVER|URL]         an Exchange account through EWS instead of IMAP and SMTP
+      [--oauth microsoft|google] sign in through the browser instead of with a password
                                  add an account (servers guessed from the address)
   test [--account ID] [--timeout SECONDS]
                                  sign in and list the folders (gives up after 60 s)

@@ -67,3 +67,33 @@ fn what_is_printed_cant_drive_the_terminal() {
     assert!(!err.contains('\u{1b}') && !err.contains('\u{7}'), "{err:?}");
     assert!(err.contains("\\u{1b}]0;pwned\\u{7}\\u{1b}[31mred"), "{err:?}");
 }
+
+/// Exchange Online through EWS, signing in with Microsoft through a client whose redirect isn't
+/// this computer: `add` takes `--ews` and `--oauth`, and `test` shows the sign-in page to copy,
+/// then asks for the address it ends on (again while what's pasted isn't one).
+#[test]
+fn an_ews_account_signs_in_with_a_pasted_address() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let data = std::env::temp_dir().join(format!("mailcraft-cli-ews-oauth-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    let cli = || {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_mailcraft-cli"));
+        c.arg("--data").arg(&data);
+        c.env("MAILCRAFT_MICROSOFT_CLIENT_ID", "00000000-1111-2222-3333-444444444444");
+        c.env("MAILCRAFT_MICROSOFT_REDIRECT_URI", "https://login.example/nativeclient");
+        c
+    };
+    let out = cli().args(["add", "--email", "riley@contoso.example", "--ews", "outlook.office365.com", "--oauth", "microsoft"]).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let added = String::from_utf8_lossy(&out.stdout);
+    assert!(added.contains("https://outlook.office365.com/EWS/Exchange.asmx"), "{added}");
+    let mut child = cli().args(["test", "--timeout", "30"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(b"not an address\n").unwrap();
+    let out = child.wait_with_output().unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "{said}");
+    assert!(said.contains("redirect_uri=https%3A%2F%2Flogin.example%2Fnativeclient") && said.contains("EWS.AccessAsUser.All"), "{said}");
+    assert!(said.matches("Paste that address here").count() == 2 && said.contains("no sign-in code") && said.contains("no address given"), "{said}");
+    let _ = std::fs::remove_dir_all(&data);
+}
