@@ -218,3 +218,39 @@ fn an_invitation_on_exchange_is_the_servers_to_put_in_the_calendar() {
         assert!(!mailed(&s.take_jobs()), "{graph}");
     }
 }
+
+/// A series made here with one occurrence changed, stored by an Exchange server that names it by
+/// a uid of its own: the occurrence follows it and goes next (found testing #506 on grommunio:
+/// it kept the uid the series no longer had, and was never sent).
+#[test]
+fn a_new_series_changed_occurrence_follows_the_uid_exchange_gives() {
+    for graph in KINDS {
+        let (mut s, id, series) = exchange_meeting("new-uid", graph);
+        let cal = calendar(graph);
+        let made = CalEvent { uid: "made@here.example".into(), organizer: None, attendees: vec![], summary: "Stand-up".into(), ..series };
+        let moved = CalEvent { rrule: None, recurrence_id: Some(made.start + 7 * 86_400), summary: "Moved".into(), ..made.clone() };
+        let part = |event: &CalEvent, href: &str, dirty| StoredEvent {
+            calendar: cal.clone(),
+            href: href.into(),
+            etag: "1".into(),
+            event: event.clone(),
+            dirty,
+        };
+        s.pim_mut(&id).events = vec![part(&made, "", true), part(&moved, "", true)];
+        let theirs = CalEvent { uid: "0400-theirs".into(), ..made.clone() };
+        let sync = DavSync {
+            synced_calendars: vec![cal.clone()],
+            calendars: Some(s.pim[&id].calendars.clone()),
+            pushed_events: vec![part(&made, "S2", false)],
+            events: vec![part(&theirs, "S2", false)],
+            checked: NOW,
+            ..Default::default()
+        };
+        s.apply_dav(&id, &sync);
+        let now: Vec<(&str, &str, bool)> =
+            kept(&s, &id, "0400-theirs").into_iter().map(|e| (e.event.summary.as_str(), e.href.as_str(), e.dirty)).collect();
+        assert!(now.contains(&("Stand-up", "S2", false)) && now.contains(&("Moved", "", true)) && now.len() == 2, "{graph}: {now:?}");
+        assert!(kept(&s, &id, "made@here.example").is_empty());
+        assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. })), "{graph}: sent next");
+    }
+}
