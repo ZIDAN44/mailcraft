@@ -157,6 +157,10 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
     if let Some(home) = &out.caldav_home {
         out.auto_schedule = match dav.schedules(home) {
             Ok(b) => Some(b),
+            Err(e) if unasked(dav, at, pim, Kind::Calendars, &e) => {
+                out.caldav_home = None;
+                None
+            }
             Err(e) => match dav.permission_refused(&e) {
                 Some(why) => {
                     out.errors.push(why);
@@ -189,14 +193,41 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
         run.push_tasks(&mut out, &mut refetch)?;
         run.make_task_lists(&mut out)?;
     }
-    run.read_calendars(&refetch, &mut out)?;
+    match run.read_calendars(&refetch, &mut out) {
+        Err(e) if unasked(dav, at, pim, Kind::Calendars, &e) => out.caldav_home = None,
+        r => r?,
+    }
     let asked = server_default(dav, pim, &out, schedules);
     out.default_calendar_failed = asked.as_ref().is_some_and(Option::is_none);
     out.default_calendar = asked.flatten();
-    if let Err(e) = run.read_books(&refetch, &mut out) {
-        contacts_refused(dav, e, &mut out)?;
+    match run.read_books(&refetch, &mut out) {
+        Err(e) if unasked(dav, at, pim, Kind::Contacts, &e) => out.carddav_home = None,
+        Err(e) => contacts_refused(dav, e, &mut out)?,
+        Ok(()) => {}
     }
     Ok(out)
+}
+
+/// Whether `e` is a refused sign-in of a server the user never asked for: found by itself from the
+/// mail account's domain, and refusing the mail's password (issue #485: an account's calendar
+/// server was another account's alone, and the error came at every sync). It's taken as none
+/// found, looked for again a day on. One whose address or user name was given, whose calendars or
+/// contacts were read before (the password changed since), or an account's that has nothing else,
+/// is said.
+fn unasked(dav: &Dav, at: &Where, pim: &Pim, kind: Kind, e: &NetError) -> bool {
+    let (given, read) = match kind {
+        Kind::Calendars => (
+            at.caldav,
+            pim.calendars.iter().any(|c| mailcraft_model::pim::is_server_calendar(&c.id)) || pim.task_lists.iter().any(|l| !l.id.is_empty()),
+        ),
+        Kind::Contacts => (at.carddav, pim.books.iter().any(|b| b.id != LOCAL)),
+    };
+    let theirs = given.is_some_and(|g| !g.trim().is_empty()) || read || at.own_sign_in || !at.mails;
+    let quiet = matches!(e, NetError::Auth(_)) && !theirs && !dav.has_token();
+    if quiet {
+        log::info!("{kind:?}: the server found for the account's domain refused the mail's password: taken as none");
+    }
+    quiet
 }
 
 /// The calendar a server that schedules takes as the user's default (issue #278): asked the first

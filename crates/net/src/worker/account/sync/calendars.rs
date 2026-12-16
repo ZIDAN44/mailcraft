@@ -202,6 +202,7 @@ impl Worker {
             caldav: caldav.as_deref(),
             carddav: carddav.as_deref(),
             mails: !self.acc.is_calendar_only(),
+            own_sign_in: self.acc.dav.as_ref().is_some_and(|d| d.username.is_some()),
         };
         let sync = crate::dav::sync(&dav, &at, &pim, now(), system_zone());
         self.dav_digest = dav.digest();

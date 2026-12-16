@@ -18,6 +18,7 @@ on GitHub.
 - The sizes you drag the panes to are kept when the window is small for a while or opens small before it's maximized: the message list's height over the reading pane, and the widths beside it, went back to what had fitted (#488).
 - An account's calendars are all there again when one of them is broken on its server (a calendar subscribed to that's gone): a server that fails the whole listing over it is asked again without what it couldn't say (#493).
 - A contact changed here and on its server no longer fails at every sync with "changed on the server meanwhile": the server's copy is kept, said once, as an event's is. One deleted on the server comes back with your change, and one the server has already (its answer was lost) is stored over (found for #508).
+- A calendar or contacts server MailCraft found by itself from a mail account's domain, which refuses the mail's password, no longer puts a sign-in error on the account: it's taken as none, and looked for again a day later. One you gave the address or user name of, or that worked before, still says so (#485).
 
 ## 0.46.0
 

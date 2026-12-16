@@ -10,7 +10,8 @@ use super::*;
 use crate::dav::{Dav, Where, sync};
 
 /// As in the other tests: nothing is looked for out on the network.
-const AT: Where<'static> = Where { email: USER, username: "", others: &[], imap_host: "127.0.0.1", caldav: None, carddav: None, mails: true };
+const AT: Where<'static> =
+    Where { email: USER, username: "", others: &[], imap_host: "127.0.0.1", caldav: None, carddav: None, mails: true, own_sign_in: false };
 
 fn pim(server: &Server) -> Pim {
     let home = |k: &str| Some(format!("{}/dav/{k}/", server.base));
@@ -59,6 +60,33 @@ fn a_calendar_whose_tag_fails_hides_no_other() {
     server.data.lock().unwrap().moved.insert("/dav/cal/".into(), "/dav/nowhere/".into());
     let e = sync(&dav, &AT, &pim, 300, Zone::UTC).unwrap_err().to_string();
     assert!(e.contains("404"), "{e}");
+}
+
+/// Issue #485: a mail account's domain had a calendar server that wasn't set up for it; found by
+/// itself, it refused the mail password, and that was said at every sync. Nothing was asked of it
+/// by the user, so it's taken as none; once it was theirs (an address or sign-in given, or its
+/// calendars read before), a refusal is said.
+#[test]
+fn a_server_found_by_itself_that_refuses_the_password_is_no_error() {
+    let server = serve();
+    server.data.lock().unwrap().open_principals = true;
+    let dav = Dav::new(USER, "the mail's");
+    let found = pim(&server);
+    let out = sync(&dav, &AT, &found, 100, Zone::UTC).unwrap();
+    assert_eq!((out.caldav_home.clone(), out.carddav_home.clone(), out.errors.clone()), (None, None, vec![]));
+    assert_eq!((out.calendars, out.books), (None, None));
+
+    let refused = |at: &Where, pim: &Pim| matches!(sync(&dav, at, pim, 100, Zone::UTC), Err(crate::NetError::Auth(_)));
+    let given = format!("{}/dav/", server.base);
+    assert!(refused(&Where { caldav: Some(&given), ..AT }, &found), "its address given");
+    assert!(refused(&Where { own_sign_in: true, ..AT }, &found), "a sign-in of its own given");
+    assert!(refused(&Where { mails: false, ..AT }, &found), "an account of calendars alone");
+    let mut before = found.clone();
+    before.calendars = sync(&Dav::new(USER, PASSWORD), &AT, &found, 100, Zone::UTC).unwrap().calendars.unwrap();
+    assert!(refused(&AT, &before), "its calendars read before: the password changed");
+    let mut before = found.clone();
+    before.books = sync(&Dav::new(USER, PASSWORD), &AT, &found, 100, Zone::UTC).unwrap().books.unwrap();
+    assert!(refused(&AT, &before), "its contacts read before");
 }
 
 /// Found for issue #508: a contact changed here and on the server was refused (412) at every sync,

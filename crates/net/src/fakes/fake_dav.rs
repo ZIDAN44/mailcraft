@@ -100,6 +100,9 @@ pub struct Data {
     /// A collection whose tag the server fails to give (500), alone or in its home's listing
     /// (issue #493: a calendar subscribed to that was gone).
     pub broken_tag: Option<String>,
+    /// Answers who the user is, and where their homes are, whatever the password (as a server that
+    /// lets anyone look): only the homes ask for the right one.
+    pub open_principals: bool,
     /// Send the well-known addresses on to this one (another server's `/dav/`).
     pub well_known_to: Option<String>,
 }

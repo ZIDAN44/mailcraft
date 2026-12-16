@@ -98,7 +98,8 @@ impl Data {
                 return ("401 Unauthorized", vec![("WWW-Authenticate", challenge)], String::new());
             }
         }
-        if !authorized {
+        let open = self.open_principals && !["/dav/cal/", "/dav/card/"].iter().any(|home| r.path.starts_with(home));
+        if !authorized && !open {
             let challenge = if self.bearer.is_some() { "Bearer realm=\"fake\"" } else { "Basic realm=\"fake\"" };
             return ("401 Unauthorized", vec![("WWW-Authenticate", challenge.to_string())], String::new());
         }

@@ -62,6 +62,8 @@ pub struct Where<'a> {
     /// MailCraft mails the account's meeting messages. Not for an account with calendars and
     /// contacts only (issue #61): a server that schedules sends them.
     pub mails: bool,
+    /// The user gave a user name for the calendars and contacts (not the mail's).
+    pub own_sign_in: bool,
 }
 
 impl Where<'_> {
@@ -139,6 +141,11 @@ impl Dav {
     /// over https to `hosts` alone.
     pub fn bearer(token: &str, hosts: &[&str]) -> Dav {
         Dav { auth: Auth::Bearer(bearer::Bearer::new(token, hosts)), digest: Default::default(), guard: Default::default(), account: None }
+    }
+
+    /// Whether it signs in with an access token, not a password.
+    pub(crate) fn has_token(&self) -> bool {
+        matches!(self.auth, Auth::Bearer(_))
     }
 
     /// Why Google refused this session's access token (a 403 for a permission it lacks, or the
