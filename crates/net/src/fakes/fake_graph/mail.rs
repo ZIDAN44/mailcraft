@@ -116,6 +116,10 @@ impl Data {
                     "flag/flagStatus eq 'flagged'" => list.retain(|m| m.flagged),
                     "flag/flagStatus ne 'flagged'" => list.retain(|m| !m.flagged),
                     "hasAttachments eq true" => list.clear(),
+                    c if c.starts_with("internetMessageId eq ") => {
+                        let id = c.trim_start_matches("internetMessageId eq ").trim_matches('\'').to_string();
+                        list.retain(|m| format!("<{}>", mailcraft_mime::written_message_id(&m.raw)) == id);
+                    }
                     // When it came (issue #179): its time as Graph writes it compares as text.
                     c if c.starts_with("receivedDateTime ge ") => {
                         let at = c.trim_start_matches("receivedDateTime ge ");
@@ -211,7 +215,8 @@ impl Data {
             },
             ("DELETE", ["me", "messages", id]) => {
                 let id = plain_id(id).to_string();
-                self.messages.retain(|m| m.id != id);
+                let both = std::mem::take(&mut self.both_go);
+                self.messages.retain(|m| m.id != id && !both);
                 (204, Vec::new(), "text/plain")
             }
             ("POST", ["me", "messages", id, "move"]) => {
@@ -219,6 +224,11 @@ impl Data {
                 match (dest, self.messages.iter_mut().find(|m| m.id == plain_id(id))) {
                     (Some(d), Some(m)) => {
                         m.folder = d;
+                        let like = m.clone();
+                        if let Some(received) = self.twin.take() {
+                            let id = self.id("M");
+                            self.messages.push(Msg { id, received, ..like });
+                        }
                         ok(json!({ "id": id }))
                     }
                     _ => not_found(),

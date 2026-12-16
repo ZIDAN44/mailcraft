@@ -2889,3 +2889,7 @@ count	occurrences	repeticiones
 	Checking OpenPGP keys	Comprobando claves OpenPGP
 	Importing your OpenPGP key	Importando su clave OpenPGP
 	Saved. Make or change another, or close.	Guardada. Cree o cambie otra, o cierre.
+	Every message	Todos los mensajes
+	Every message: {action}	Todos los mensajes: {action}
+	Every message you send: {action}	Todos los mensajes que envía: {action}
+	copy to {folder}	copiar a {folder}

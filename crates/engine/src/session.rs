@@ -524,6 +524,10 @@ pub struct Session {
     pub(crate) work_requests: u64,
     /// Mail moved or copied into a folder on this computer, waiting for its source (issue #82).
     pub(crate) transfers: Vec<mailboxes::Transfer>,
+    /// Messages rules are copying, each moved once its copies are there when a rule moves it too
+    /// (issue #494); and those as last saved.
+    pub(crate) rule_copies: Vec<organize::RuleCopy>,
+    pub(crate) rule_copies_saved: Vec<organize::RuleCopy>,
     /// Old mail being archived to a data file (issue #179), one at a time.
     pub(crate) archiving: Option<accounts::Archiving>,
     /// An account's mail being written to an Outlook data file, and how far it has come.

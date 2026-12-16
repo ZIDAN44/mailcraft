@@ -263,7 +263,7 @@ fn imap_flags(flags: &Flags, keywords: bool) -> String {
 }
 
 /// The keywords a JMAP server gives a copy: how it was marked, and its own.
-fn jmap_keywords(flags: &Flags) -> Vec<&str> {
+pub(super) fn jmap_keywords(flags: &Flags) -> Vec<&str> {
     let mut out: Vec<&str> = Vec::new();
     for (on, name) in
         [(flags.seen, "$seen"), (flags.flagged, "$flagged"), (flags.answered, "$answered"), (flags.draft, "$draft"), (flags.forwarded, "$forwarded")]

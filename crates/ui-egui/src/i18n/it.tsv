@@ -2888,3 +2888,7 @@ count	occurrences	ripetizioni
 	Checking OpenPGP keys	Verifica delle chiavi OpenPGP
 	Importing your OpenPGP key	Importazione della tua chiave OpenPGP
 	Saved. Make or change another, or close.	Salvata. Creane o modificane un’altra, oppure chiudi.
+	Every message	Tutti i messaggi
+	Every message: {action}	Tutti i messaggi: {action}
+	Every message you send: {action}	Tutti i messaggi che invii: {action}
+	copy to {folder}	copia in {folder}

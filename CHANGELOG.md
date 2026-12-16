@@ -12,6 +12,15 @@ on GitHub.
 
 *What testers meet with 0.46.*
 
+### Added
+
+- **Shift+Delete** deletes the messages selected for good, from any folder, instead of moving them to **Deleted Items**, and so does any **Delete** button or menu item clicked with **Shift** held: it asks first, unless **Ask before deleting for good** (**File › Options › Mail**) is off. While you type, Shift+Delete is the text box's own (#495).
+- Rules can **copy** mail to a folder, one of another account too, beside moving it, and can be for **Every message**, with no condition to fill in: every message that arrives in one account copied into another, say. A rule that copies and moves a message moves it once every copy is there, and leaves it where it is when one couldn't be made; copies wait for an account that isn't connected, over a restart too, and two computers with the same rule make one copy between them. Rules on a Sieve server can do both where the server can copy; an Exchange server's can't from MailCraft (#494).
+
+### Changed
+
+- **Categories** and **Rules** come back once you've made or changed one in them, saved or cancelled, instead of closing with it; and **Signatures** stays open after **Save**, for another (#492).
+
 ### Fixed
 
 - The **To-Do Bar** shows an account's other calendars' appointments only while they're ticked in Calendar, as before 0.46.0; its main calendar's stay whatever is ticked (#509).
@@ -19,14 +28,6 @@ on GitHub.
 - An account's calendars are all there again when one of them is broken on its server (a calendar subscribed to that's gone): a server that fails the whole listing over it is asked again without what it couldn't say (#493).
 - A contact changed here and on its server no longer fails at every sync with "changed on the server meanwhile": the server's copy is kept, said once, as an event's is. One deleted on the server comes back with your change, and one the server has already (its answer was lost) is stored over (found for #508).
 - A calendar or contacts server MailCraft found by itself from a mail account's domain, which refuses the mail's password, no longer puts a sign-in error on the account: it's taken as none, and looked for again a day later. One you gave the address or user name of, or that worked before, still says so (#485).
-
-### Added
-
-- **Shift+Delete** deletes the messages selected for good, from any folder, instead of moving them to **Deleted Items**, and so does any **Delete** button or menu item clicked with **Shift** held: it asks first, unless **Ask before deleting for good** (**File › Options › Mail**) is off. While you type, Shift+Delete is the text box's own (#495).
-
-### Changed
-
-- **Categories** and **Rules** come back once you've made or changed one in them, saved or cancelled, instead of closing with it; and **Signatures** stays open after **Save**, for another (#492).
 
 ## 0.46.0
 

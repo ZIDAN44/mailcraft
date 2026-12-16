@@ -2888,3 +2888,7 @@ count	occurrences	apariții
 	Checking OpenPGP keys	Se verifică cheile OpenPGP
 	Importing your OpenPGP key	Se importă cheia dvs. OpenPGP
 	Saved. Make or change another, or close.	Salvată. Creează sau modifică alta, sau închide.
+	Every message	Fiecare mesaj
+	Every message: {action}	Fiecare mesaj: {action}
+	Every message you send: {action}	Fiecare mesaj pe care îl trimiți: {action}
+	copy to {folder}	copiază în {folder}

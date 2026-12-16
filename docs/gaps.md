@@ -332,7 +332,8 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Impact:** An Exchange mailbox's rule made in Outlook that forwards, replies, has an exception,
   or looks at what MailCraft's rules don't (the body, importance, a size) is listed, turned on or
   off, moved and deleted, but not edited (#214); nor is one with several people or words in one
-  condition beside another condition.
+  condition beside another condition. A rule for every message, and one that copies, are
+  MailCraft's own there, run while it's open (#494).
 - **Workaround:** Edit it in Outlook or Outlook on the web.
 - **Cause:** MailCraft's rule editor has one condition of each kind and the actions MailCraft's own
   rules have; several texts are "any of them" only when they're the rule's one condition.

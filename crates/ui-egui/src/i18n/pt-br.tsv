@@ -2889,3 +2889,7 @@ count	occurrences	ocorrências
 	Checking OpenPGP keys	Verificando chaves OpenPGP
 	Importing your OpenPGP key	Importando sua chave OpenPGP
 	Saved. Make or change another, or close.	Salva. Crie ou altere outra, ou feche.
+	Every message	Todas as mensagens
+	Every message: {action}	Todas as mensagens: {action}
+	Every message you send: {action}	Todas as mensagens que você envia: {action}
+	copy to {folder}	copiar para {folder}

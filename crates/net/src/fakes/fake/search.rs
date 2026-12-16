@@ -54,6 +54,7 @@ pub(super) fn search_matches(m: &Msg, seq: u32, keys: &[String], max: u32, exist
             "SEEN" => (m.flags.iter().any(|f| f == "\\Seen"), 1),
             "FLAGGED" => (m.flags.iter().any(|f| f == "\\Flagged"), 1),
             "DELETED" => (m.flags.iter().any(|f| f == "\\Deleted"), 1),
+            "UNDELETED" => (!m.flags.iter().any(|f| f == "\\Deleted"), 1),
             "UNFLAGGED" => (!m.flags.iter().any(|f| f == "\\Flagged"), 1),
             "UID" => (in_set(m.uid, &arg, max), 2),
             "TEXT" => (raw.contains(&arg), 2),

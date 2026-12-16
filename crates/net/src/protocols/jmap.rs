@@ -160,6 +160,17 @@ pub fn append(c: &Client, st: &State, folder: &str, raw: &[u8], keywords: &[&str
     Ok(block_on(mailcraft_jmap::append(&c.0, st, folder, raw, keywords))?)
 }
 
+/// Store a message in a folder unless it has one of this Message-ID: what was made.
+pub fn append_once(c: &Client, st: &State, folder: &str, raw: &[u8], keywords: &[&str], message_id: &str) -> Result<Option<mailcraft_jmap::Made>> {
+    Ok(block_on(mailcraft_jmap::append_once(&c.0, st, folder, raw, keywords, message_id))?)
+}
+
+/// Take out `made`, which [`append_once`] made, when the folder has another that comes before it:
+/// whether one is there then.
+pub fn keep_first(c: &Client, st: &State, folder: &str, message_id: &str, made: &mailcraft_jmap::Made) -> Result<bool> {
+    Ok(block_on(mailcraft_jmap::keep_first(&c.0, st, folder, message_id, made))?)
+}
+
 /// Send a message: stored in the Sent folder, then submitted.
 pub fn send(c: &Client, st: &State, sent: Option<&str>, raw: &[u8], from: &str, recipients: &[String]) -> Result<()> {
     Ok(block_on(mailcraft_jmap::send(&c.0, st, sent, raw, from, recipients))?)

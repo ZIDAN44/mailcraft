@@ -2893,3 +2893,7 @@ count	occurrences	مرات
 	Checking OpenPGP keys	جارٍ فحص مفاتيح OpenPGP
 	Importing your OpenPGP key	جارٍ استيراد مفتاح OpenPGP الخاص بك
 	Saved. Make or change another, or close.	تم الحفظ. أنشئ توقيعًا آخر أو غيّره، أو أغلق النافذة.
+	Every message	كل رسالة
+	Every message: {action}	كل رسالة: {action}
+	Every message you send: {action}	كل رسالة ترسلها: {action}
+	copy to {folder}	انسخه إلى {folder}

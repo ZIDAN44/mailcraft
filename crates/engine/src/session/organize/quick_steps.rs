@@ -61,6 +61,7 @@ impl Session {
                 RuleAction::MoveTo(f) if !self.accounts.iter().any(|a| a.folders.iter().any(|x| x.path == *f)) => {
                     return Err(CmdError::Params(format!("no folder `{f}`")));
                 }
+                RuleAction::CopyTo { .. } => return Err(CmdError::Params("a Quick Step moves mail, it doesn't copy it".into())),
                 RuleAction::MoveToRole(r) if !self.accounts.iter().any(|a| a.folder(*r).is_some()) => {
                     return Err(CmdError::Params("no account has that folder".into()));
                 }
@@ -260,6 +261,8 @@ impl Session {
                 RuleAction::MoveToRole(r) => target = Some(MoveTarget::Role(*r)),
                 RuleAction::Delete => target = Some(MoveTarget::Role(FolderRole::Trash)),
                 RuleAction::MoveToAccount { account, folder } => across = Some((account.clone(), folder.clone())),
+                // None is made with one ([`Session::checked_quick_step`]).
+                RuleAction::CopyTo { .. } => {}
             }
         }
         let n = self.selection.len();

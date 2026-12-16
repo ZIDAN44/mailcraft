@@ -233,8 +233,9 @@ pub enum Job {
     /// Put copies of messages kept here (each by its key, with the flags it's to have) into a
     /// folder of the account, on its server (issue #82: mail copied there, or moved there from
     /// another account). Their sources are read from the cache. Answered by
-    /// [`Event::CopiesFiled`], which says `moved` again.
-    FileCopies { account: String, folder: String, mail: Vec<(MessageKey, Flags)>, moved: bool },
+    /// [`Event::CopiesFiled`], which says `moved` again. `once`, a rule's: none is put where the
+    /// message is already, as another computer running the same rule may have put it there.
+    FileCopies { account: String, folder: String, mail: Vec<(MessageKey, Flags)>, moved: bool, once: bool },
     /// Read a message file (an Outlook `.msg`) as a standard message, to show it. Answered by
     /// [`Event::MessageFileRead`].
     ReadMessageFile { path: String },

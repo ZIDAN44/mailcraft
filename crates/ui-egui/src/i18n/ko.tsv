@@ -2888,3 +2888,7 @@ count	occurrences	회
 	Checking OpenPGP keys	OpenPGP 키 확인 중
 	Importing your OpenPGP key	OpenPGP 키 가져오는 중
 	Saved. Make or change another, or close.	저장했습니다. 다른 서명을 만들거나 바꾸거나, 닫으세요.
+	Every message	모든 메시지
+	Every message: {action}	모든 메시지: {action}
+	Every message you send: {action}	보내는 모든 메시지: {action}
+	copy to {folder}	{folder}(으)로 복사

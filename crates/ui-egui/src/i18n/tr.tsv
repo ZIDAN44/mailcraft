@@ -2889,3 +2889,7 @@ count	occurrences	kez
 	Checking OpenPGP keys	OpenPGP anahtarları denetleniyor
 	Importing your OpenPGP key	OpenPGP anahtarınız içe aktarılıyor
 	Saved. Make or change another, or close.	Kaydedildi. Başka bir imza oluşturun veya değiştirin ya da kapatın.
+	Every message	Her ileti
+	Every message: {action}	Her ileti: {action}
+	Every message you send: {action}	Gönderdiğiniz her ileti: {action}
+	copy to {folder}	{folder} klasörüne kopyala

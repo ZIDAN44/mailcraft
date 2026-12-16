@@ -57,6 +57,8 @@ impl Data {
                 if cond.find("FieldURI").and_then(|f| f.attr("FieldURI")) == Some("message:IsRead") {
                     let want = value == "true";
                     list.retain(|i| i.read == want);
+                } else if cond.find("FieldURI").and_then(|f| f.attr("FieldURI")) == Some("message:InternetMessageId") {
+                    list.retain(|i| format!("<{}>", mailcraft_mime::written_message_id(&i.raw)) == value);
                 } else if cond.find("ExtendedFieldURI").is_some() {
                     let negated = r.find("Not").is_some();
                     list.retain(|i| i.flagged != negated);
@@ -70,8 +72,11 @@ impl Data {
             .take(max)
             .map(|i| {
                 format!(
-                    "<t:Message><t:ItemId Id=\"{}\" ChangeKey=\"ck\"/><t:IsRead>{}</t:IsRead>{}</t:Message>",
+                    "<t:Message><t:ItemId Id=\"{}\" ChangeKey=\"ck\"/><t:InternetMessageId>&lt;{}&gt;</t:InternetMessageId>\
+                     <t:DateTimeCreated>{}</t:DateTimeCreated><t:IsRead>{}</t:IsRead>{}</t:Message>",
                     i.id,
+                    mailcraft_mime::written_message_id(&i.raw),
+                    i.received,
                     i.read,
                     super::follow_up_xml(i)
                 )
@@ -191,6 +196,11 @@ impl Data {
                 reminder_signal: None,
                 reminder_time: None,
             });
+            if let Some(received) = self.twin.take() {
+                let twin = self.id("I");
+                let like = self.items.last().cloned();
+                self.items.extend(like.map(|i| It { id: twin, received, ..i }));
+            }
             out.push(ok(if send { String::new() } else { format!("<m:Items><t:Message><t:ItemId Id=\"{id}\"/></t:Message></m:Items>") }));
         }
         out
@@ -345,7 +355,8 @@ impl Data {
                 out.push(err("ErrorInvalidRequest"));
                 continue;
             }
-            self.items.retain(|i| i.id != id);
+            let both = std::mem::take(&mut self.both_go);
+            self.items.retain(|i| i.id != id && !both);
             self.pim.retain(|p| p.id != id);
             out.push(ok(String::new()));
         }

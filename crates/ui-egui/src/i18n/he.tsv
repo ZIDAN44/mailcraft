@@ -2884,3 +2884,7 @@ count	occurrences	פעמים
 	Checking OpenPGP keys	בודק מפתחות OpenPGP
 	Importing your OpenPGP key	מייבא את מפתח ה-OpenPGP שלך
 	Saved. Make or change another, or close.	נשמר. צרו או שנו חתימה נוספת, או סגרו.
+	Every message	כל הודעה
+	Every message: {action}	כל הודעה: {action}
+	Every message you send: {action}	כל הודעה שאתם שולחים: {action}
+	copy to {folder}	העתק אל {folder}

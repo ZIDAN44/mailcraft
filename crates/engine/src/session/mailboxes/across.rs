@@ -22,6 +22,15 @@ fn not_kept(folder: &str) -> impl Fn(mailcraft_store::StoreError) -> CmdError + 
     move |e| CmdError::Failed(format!("The mail couldn't be kept in {}, so it stays where it was: {e}", mailcraft_model::utf7::decode(folder)))
 }
 
+/// How mail is asked to go into a folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Asked {
+    Copy,
+    Move,
+    /// A copy a rule makes of mail as it arrives: only what goes wrong is said.
+    CopyByRule,
+}
+
 /// A message on its way to where it was moved or copied to.
 #[derive(Clone, Debug)]
 pub(crate) struct Transfer {
@@ -41,6 +50,8 @@ pub(crate) struct Transfer {
     /// Asked for in its own window, which closes once it's gone (found in GHSA-j6hp-9m89-5m2c's
     /// thirtieth review: it stayed, with a message that wasn't there any more).
     window: bool,
+    /// Copied by a rule.
+    rule: bool,
 }
 
 impl Session {
@@ -57,14 +68,14 @@ impl Session {
             return Err(CmdError::Disabled("no message selected".into()));
         }
         let next = if moved && self.takes_mail(account) { self.successor(&self.selection.clone()) } else { None };
-        let (done, filed) = self.transfer(sel, account, folder, moved)?;
+        let (done, filed) = self.transfer(sel, account, folder, if moved { Asked::Move } else { Asked::Copy })?;
         if moved && filed > 0 {
             self.after_removal(next);
         }
         Ok(done)
     }
 
-    /// Move (`moved`) or copy `sel` into `folder` of `account`: what was done, and how many
+    /// Move or copy (`asked`) `sel` into `folder` of `account`: what was done, and how many
     /// were filed (and, moved, deleted where they were) at once. A rule's move into another
     /// account's folder goes this way too.
     pub(in crate::session) fn transfer(
@@ -72,8 +83,9 @@ impl Session {
         sel: Vec<SharedSummary>,
         account: &str,
         folder: &str,
-        moved: bool,
+        asked: Asked,
     ) -> Result<(Value, usize), CmdError> {
+        let (moved, rule) = (asked == Asked::Move, asked == Asked::CopyByRule);
         if self.account(account).is_none() {
             return Err(CmdError::Params(format!("no account `{account}`")));
         }
@@ -86,7 +98,8 @@ impl Session {
         // of the account it goes to, hours): forgotten too, it was sent again, and was there
         // twice.
         let now = self.clock.now;
-        self.transfers.retain(|t| t.sent || now.saturating_sub(t.at) < WAIT);
+        // So is a rule's, which is kept until it's made (a move after it waits for it).
+        self.transfers.retain(|t| t.sent || t.rule || now.saturating_sub(t.at) < WAIT);
         // Where it's already, a move changes nothing; what waits in the Outbox isn't mail yet;
         // and one already on its way there isn't sent twice.
         let sel: Vec<&Summary> = sel
@@ -124,6 +137,7 @@ impl Session {
                 at: now,
                 message_id: m.message_id.clone(),
                 window: self.window_acted_on() == Some(&m.key),
+                rule,
             };
             // Exchange's text first is MailCraft's, not the message's: its source is asked for.
             match self.body_raw(&m.key).filter(|raw| !mime::is_text_first(raw)) {
@@ -143,14 +157,27 @@ impl Session {
                 None => waiting.push(t),
             }
         }
-        if self.transfers.iter().filter(|t| !t.sent).count().saturating_add(waiting.len()) > WAITING_MAX {
+        let room = WAITING_MAX.saturating_sub(self.transfers.iter().filter(|t| !t.sent).count());
+        // A rule's, over more than that: as many as there's room for, and the rest said.
+        if rule && waiting.len() > room {
+            let over: Vec<MessageKey> = waiting.split_off(room).into_iter().map(|t| t.key).collect();
+            let left = over.len();
+            self.rule_copies_failed(account, folder, &over);
+            self.notice(
+                format!("{left} messages a rule copies weren't copied to {}: they aren't downloaded yet.", mailcraft_model::utf7::decode(folder)),
+                true,
+            );
+        }
+        if waiting.len() > room {
             return Err(CmdError::Failed(format!(
                 "More than {WAITING_MAX} of these messages aren't downloaded yet, too many to download at once: pick fewer of them."
             )));
         }
         let (done, sending) = (filed.len(), ready.len());
         if let Some(f) = filing {
+            let keys = if rule { filed.clone() } else { Vec::new() };
             self.file_and_remove(account, folder, f, filed, moved)?;
+            self.rule_copies_made(account, folder, &keys);
         }
         self.send_copies(ready);
         for t in &waiting {
@@ -162,12 +189,12 @@ impl Session {
         let did = if moved { "moved" } else { "copied" };
         // On its way to a server: said, as it stays where it is until its copy is there
         // (issue #85: dropped on another account's folder, nothing seemed to happen).
-        if sending > 0 {
+        if sending > 0 && !rule {
             let doing = if moved { "Moving" } else { "Copying" };
             let what = if sending == 1 { "1 message".to_string() } else { format!("{sending} messages") };
             self.notice(format!("{doing} {what} to {}…", mailcraft_model::utf7::decode(folder)), false);
         }
-        if asked > 0 {
+        if asked > 0 && !rule {
             self.notice(format!("{asked} not downloaded yet: {did} as soon as {} here.", if asked == 1 { "it's" } else { "they're" }), false);
         }
         if missing > 0 {
@@ -179,7 +206,7 @@ impl Session {
     /// Hand `mail`, all for one folder on a server, to the network layer to be uploaded there.
     fn send_copies(&mut self, mail: Vec<Transfer>) {
         let Some(first) = mail.first() else { return };
-        let (account, folder, moved) = (first.account.clone(), first.folder.clone(), first.moved);
+        let (account, folder, moved, once) = (first.account.clone(), first.folder.clone(), first.moved, first.rule);
         // Put into an Inbox, Junk or Sent by hand, it didn't arrive (or go) there: no rules run on
         // it (one filed it straight out again), nothing announced, as mail moved within an account.
         if self.folder(&account, &folder).is_some_and(|f| matches!(f.role, FolderRole::Inbox | FolderRole::Junk | FolderRole::Sent)) {
@@ -187,7 +214,7 @@ impl Session {
                 self.moved_in.insert((account.clone(), folder.clone(), t.message_id.clone()));
             }
         }
-        self.jobs.push(Job::FileCopies { account, folder, mail: mail.iter().map(|t| (t.key.clone(), t.flags.clone())).collect(), moved });
+        self.jobs.push(Job::FileCopies { account, folder, mail: mail.iter().map(|t| (t.key.clone(), t.flags.clone())).collect(), moved, once });
         self.transfers.extend(mail.into_iter().map(|t| Transfer { sent: true, ..t }));
     }
 
@@ -231,10 +258,11 @@ impl Session {
         let (now, later): (Vec<Transfer>, Vec<Transfer>) = std::mem::take(&mut self.transfers).into_iter().partition(|t| &t.key == key && !t.sent);
         self.transfers = later;
         let fresh = self.clock.now.saturating_sub(WAIT);
-        for t in now.into_iter().filter(|t| t.at > fresh) {
+        for t in now.into_iter().filter(|t| t.rule || t.at > fresh) {
             // Its folder gone since: it stays where it is.
             if self.folder(&t.account, &t.folder).is_none() {
                 self.notice(format!("A message couldn't be {}: the folder it was to go to is gone.", if t.moved { "moved" } else { "copied" }), true);
+                self.rule_copies_failed(&t.account, &t.folder, &[t.key]);
                 continue;
             }
             if !self.takes_mail(&t.account) {
@@ -246,14 +274,19 @@ impl Session {
             // Its window closes with it, as [`Session::copies_filed`]'s does (found in the
             // thirty-first review: moved before it was downloaded, it stayed).
             let window = t.window.then(|| t.key.clone());
+            let from = [t.key.clone()];
             let kept = held.and_then(|()| {
                 let store = self.store.clone().ok_or_else(|| CmdError::Failed("there is nowhere to keep it".into()))?;
                 let mut filing = Filing::new(&store, &account, &folder).map_err(not_kept(&folder))?;
                 Self::file_raw(&mut filing, raw.to_vec(), t.flags, t.date).map_err(not_kept(&folder))?;
                 self.file_and_remove(&account, &folder, filing, vec![t.key], moved)
             });
-            if let Err(e) = kept {
-                self.notice(e.to_string(), true);
+            match kept {
+                Ok(()) => self.rule_copies_made(&account, &folder, &from),
+                Err(e) => {
+                    self.notice(e.to_string(), true);
+                    self.rule_copies_failed(&account, &folder, &from);
+                }
             }
             if let Some(key) = window
                 && self.gone_from_folder(&key)
@@ -265,12 +298,15 @@ impl Session {
 
     /// It couldn't be downloaded: it stays where it is, and that's said.
     pub(in crate::session) fn transfer_failed(&mut self, key: &MessageKey, error: &str) {
-        let before = self.transfers.len();
         let moved = self.transfers.iter().any(|t| &t.key == key && !t.sent && t.moved);
-        self.transfers.retain(|t| &t.key != key || t.sent);
-        if self.transfers.len() < before {
+        let (failed, rest): (Vec<Transfer>, Vec<Transfer>) = std::mem::take(&mut self.transfers).into_iter().partition(|t| &t.key == key && !t.sent);
+        self.transfers = rest;
+        if !failed.is_empty() {
             let did = if moved { "moved" } else { "copied" };
             self.notice(format!("A message couldn't be {did}, as it couldn't be downloaded: {error}"), true);
+            for t in failed {
+                self.rule_copies_failed(&t.account, &t.folder, &[t.key]);
+            }
         }
     }
 
@@ -281,7 +317,7 @@ impl Session {
         account: &str,
         folder: &str,
         done: Vec<MessageKey>,
-        failed: Vec<(MessageKey, String)>,
+        mut failed: Vec<(MessageKey, String)>,
         moved: bool,
     ) {
         // Looked up by key (each answer was looked for in the whole list: 10,000 took 0.85 s).
@@ -290,8 +326,14 @@ impl Session {
         let ours = |t: &Transfer| t.sent && t.account == account && t.folder == folder;
         let windows: Vec<MessageKey> =
             self.transfers.iter().filter(|t| t.window && ours(t) && done.contains(&t.key)).map(|t| t.key.clone()).collect();
+        let by_rule = self.transfers.iter().any(|t| ours(t) && t.rule && answered.contains(&t.key));
         self.transfers.retain(|t| !(ours(t) && answered.contains(&t.key)));
         drop(answered);
+        self.rule_copies_made(account, folder, &done);
+        let not_made: Vec<MessageKey> = failed.iter().map(|(k, _)| k.clone()).collect();
+        self.rule_copies_failed(account, folder, &not_made);
+        // Those that wait for the account didn't fail.
+        failed.retain(|(k, _)| !self.rule_copy_waits(account, folder, k));
         // Copies that couldn't be taken out where they were said so already: not "moved".
         let mut said = false;
         if moved && !done.is_empty() {
@@ -313,7 +355,7 @@ impl Session {
             }
         }
         let arrived = done_count;
-        if arrived > 0 && !said {
+        if arrived > 0 && !said && !by_rule {
             let did = if moved { "moved" } else { "copied" };
             let what = if arrived == 1 { "1 message".to_string() } else { format!("{arrived} messages") };
             self.notice(format!("{what} {did} to {}", mailcraft_model::utf7::decode(folder)), false);
@@ -329,5 +371,6 @@ impl Session {
     /// An account is gone: nothing waits to leave it, or to go to it.
     pub(crate) fn forget_transfers(&mut self, account: &str) {
         self.transfers.retain(|t| t.key.account != account && t.account != account);
+        self.forget_rule_copies(account);
     }
 }

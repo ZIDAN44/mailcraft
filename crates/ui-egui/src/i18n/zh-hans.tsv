@@ -2894,3 +2894,7 @@ count	occurrences	次
 	Checking OpenPGP keys	正在检查 OpenPGP 密钥
 	Importing your OpenPGP key	正在导入你的 OpenPGP 密钥
 	Saved. Make or change another, or close.	已保存。可以新建或修改其他签名，或关闭。
+	Every message	每封邮件
+	Every message: {action}	每封邮件: {action}
+	Every message you send: {action}	你发送的每封邮件: {action}
+	copy to {folder}	复制到 {folder}

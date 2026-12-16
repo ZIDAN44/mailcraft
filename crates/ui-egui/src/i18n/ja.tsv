@@ -2885,3 +2885,7 @@ count	occurrences	回
 	Checking OpenPGP keys	OpenPGP 鍵を確認しています
 	Importing your OpenPGP key	OpenPGP 鍵をインポートしています
 	Saved. Make or change another, or close.	保存しました。別の署名を作成・変更するか、閉じてください。
+	Every message	すべてのメッセージ
+	Every message: {action}	すべてのメッセージ: {action}
+	Every message you send: {action}	送信するすべてのメッセージ: {action}
+	copy to {folder}	{folder} にコピーする

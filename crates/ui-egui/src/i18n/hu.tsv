@@ -2889,3 +2889,7 @@ count	occurrences	előfordulás
 	Checking OpenPGP keys	OpenPGP-kulcsok ellenőrzése
 	Importing your OpenPGP key	Az OpenPGP-kulcs importálása
 	Saved. Make or change another, or close.	Mentve. Készíts vagy módosíts egy másikat, vagy zárd be.
+	Every message	Minden üzenet
+	Every message: {action}	Minden üzenet: {action}
+	Every message you send: {action}	Minden általad küldött üzenet: {action}
+	copy to {folder}	másolás ide: {folder}

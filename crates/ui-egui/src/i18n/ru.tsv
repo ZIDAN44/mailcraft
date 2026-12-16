@@ -2902,3 +2902,7 @@ count	occurrences	повторений
 	Checking OpenPGP keys	Проверка ключей OpenPGP
 	Importing your OpenPGP key	Импорт вашего ключа OpenPGP
 	Saved. Make or change another, or close.	Сохранено. Создайте или измените другую подпись либо закройте окно.
+	Every message	Каждое письмо
+	Every message: {action}	Каждое письмо: {action}
+	Every message you send: {action}	Каждое отправляемое письмо: {action}
+	copy to {folder}	копировать в {folder}

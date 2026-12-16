@@ -62,6 +62,15 @@ pub struct Data {
     pub violations: Vec<String>,
     /// Emails `Email/set` won't destroy (`forbidden`), as in a mailbox the user may only read.
     pub keep: Vec<String>,
+    /// Another computer's copy of the next message put here, beside it: its id.
+    pub twin: Option<String>,
+    /// The twin's computer takes its own out too, as this one's is.
+    pub both_go: bool,
+    /// A message [`Data::twin`] comes beside has another id from then on, and each a blob of its
+    /// own, as Stalwart's (its ids hold the conversation's).
+    pub renames: bool,
+    /// One message of each in the whole account: another is refused (`alreadyExists`, §4.8).
+    pub one_of_each: bool,
     next: u32,
 }
 
@@ -174,6 +183,7 @@ impl Data {
             "keywords": e.keywords.iter().map(|k| (k.clone(), Value::Bool(true))).collect::<Map<_, _>>(),
             "size": raw.len(),
             "receivedAt": e.received,
+            "messageId": [mailcraft_mime::written_message_id(raw)],
             "subject": mailcraft_mime::summary_from_header(raw, Default::default(), Default::default(), 0, 0).subject,
             "preview": body.chars().take(60).collect::<String>(),
             "hasAttachment": text.contains("Content-Disposition: attachment"),

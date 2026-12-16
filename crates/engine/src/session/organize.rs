@@ -3,11 +3,15 @@
 use mailcraft_model::organize::{Rule, RuleAction, Snooze, actions_for};
 use mailcraft_model::{PINNED, is_keyword};
 
+use super::mailboxes::Asked;
 use super::*;
 
 pub mod categories;
 pub mod junk;
 pub mod quick_steps;
+mod rule_copies;
+pub(crate) use rule_copies::RuleCopy;
+pub(super) use rule_copies::{RULE_COPIES, sound_copies};
 pub mod search_folders;
 mod sent_rules;
 pub mod server_rules;
@@ -257,13 +261,21 @@ impl Session {
                 }
             }
         }
-        for a in rules.iter_mut().flat_map(|r| r.actions.iter_mut()) {
-            if let RuleAction::MoveToAccount { account: in_account, folder } = a
-                && in_account == account
-                && let Some(new) = mailcraft_model::rebase_path(folder, from, to, delimiter)
-            {
-                *folder = new;
-                changed = true;
+        for r in rules.iter_mut() {
+            let own = r.account.clone();
+            for a in r.actions.iter_mut() {
+                let (in_account, folder) = match a {
+                    RuleAction::MoveToAccount { account, folder } => (Some(&*account), folder),
+                    // (One for every account's mail, with no account named: each one's own.)
+                    RuleAction::CopyTo { account, folder } => (account.as_ref().or(own.as_ref()), folder),
+                    _ => continue,
+                };
+                if in_account.map_or_else(|| !elsewhere(self, folder), |a| a == account)
+                    && let Some(new) = mailcraft_model::rebase_path(folder, from, to, delimiter)
+                {
+                    *folder = new;
+                    changed = true;
+                }
             }
         }
         if changed {
@@ -584,6 +596,9 @@ impl Session {
         let (mut quiet, mut matched) = (Vec::new(), 0usize);
         let mut changes = Batch::default();
         let mut across: Vec<(String, String, MessageKey)> = Vec::new();
+        // Copied (issue #494), and moved as well: after their copies.
+        let (mut copies, mut after) = (Vec::new(), Vec::new());
+        let mut no_folder: Option<String> = None;
         let (sending, arriving): (Vec<Rule>, Vec<Rule>) = rules.iter().cloned().partition(|r| r.sent);
         for m in msgs {
             let m: &Summary = m.borrow();
@@ -597,6 +612,8 @@ impl Session {
             let keys = vec![m.key.clone()];
             // Where it goes: a folder of its own account, or of another, as Outlook's rules can.
             let mut dest: Option<(String, String)> = None;
+            let mut copy_to: Vec<(String, String)> = Vec::new();
+            let mut lost = false;
             let own = |path: Option<String>| path.map(|p| (a.clone(), p));
             for act in actions {
                 match act {
@@ -617,17 +634,36 @@ impl Session {
                     RuleAction::MoveToAccount { account, folder } => {
                         dest = self.folder(&account, &folder).map(|f| (f.account.clone(), f.path.clone())).or(dest);
                     }
+                    // Not into the folder it's in already, nor twice into one.
+                    RuleAction::CopyTo { account, folder } => {
+                        let Some(f) = self.folder(account.as_deref().unwrap_or(&a), &folder) else {
+                            // Its folder is gone: said, and not moved or deleted without its copy.
+                            lost = true;
+                            no_folder.get_or_insert(folder);
+                            continue;
+                        };
+                        let place = (f.account.clone(), f.path.clone());
+                        if place != (a.clone(), m.key.folder.clone()) && !copy_to.contains(&place) {
+                            copy_to.push(place);
+                        }
+                    }
                 }
+            }
+            let copied = !copy_to.is_empty();
+            if copied {
+                copies.push((m.key.clone(), copy_to));
             }
             // Moves last (`apply_changes`), so flags and categories are set on the message before
             // it leaves. Mail filed in a folder is still new mail (announced, as Outlook does);
             // mail a rule sends to Deleted Items or Junk isn't.
-            let Some((to_account, to)) = dest.filter(|(acc, to)| *acc != a || *to != m.key.folder) else { continue };
+            let Some((to_account, to)) = dest.filter(|_| !lost).filter(|(acc, to)| *acc != a || *to != m.key.folder) else { continue };
             let role = self.folder(&to_account, &to).map(|f| f.role);
             if matches!(role, Some(FolderRole::Trash | FolderRole::Junk)) {
                 quiet.push(m.key.clone());
             }
-            if to_account == a {
+            if copied {
+                after.push((m.key.clone(), (to_account, to)));
+            } else if to_account == a {
                 changes.add(&a, Op::Move { keys, to });
             } else {
                 across.push((to_account, to, m.key.clone()));
@@ -648,9 +684,13 @@ impl Session {
             }
         }
         for ((account, folder), mail) in by_folder {
-            if let Err(e) = self.transfer(mail, &account, &folder, true) {
-                self.notice(format!("A rule couldn't move mail into {}: {e}", mailcraft_model::utf7::decode(&folder)), true);
-            }
+            self.rule_moves_across(mail, &account, &folder);
+        }
+        if let Some(f) = no_folder {
+            self.notice(format!("A rule couldn't copy mail into {}: the folder is gone.", mailcraft_model::utf7::decode(&f)), true);
+        }
+        if !copies.is_empty() {
+            self.rules_copy(copies, after);
         }
         (quiet, matched)
     }

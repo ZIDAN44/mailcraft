@@ -173,7 +173,7 @@ impl Pool {
                 }
             }
             // Onto a server that isn't connected: none goes, and each says so.
-            Job::FileCopies { account, folder, mail, moved } if mail_offline => {
+            Job::FileCopies { account, folder, mail, moved, .. } if mail_offline => {
                 let failed = mail.into_iter().map(|(k, _)| (k, OFFLINE.to_string())).collect();
                 self.sink.emit(Event::CopiesFiled { account, folder, done: Vec::new(), failed, moved });
             }
@@ -302,7 +302,7 @@ impl Pool {
         if let Err(mpsc::SendError(unsent)) = h.tx.send(job) {
             // Mail that was to be copied there is answered for: none went.
             match unsent {
-                Job::FileCopies { account, folder, mail, moved } => {
+                Job::FileCopies { account, folder, mail, moved, .. } => {
                     let failed = mail.into_iter().map(|(k, _)| (k, "the account's connection stopped".to_string())).collect();
                     self.sink.emit(Event::CopiesFiled { account, folder, done: Vec::new(), failed, moved });
                 }

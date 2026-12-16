@@ -12,7 +12,7 @@ mod patch;
 mod row_buttons;
 mod rows;
 mod sent_aside;
-pub(crate) use across::Transfer;
+pub(crate) use across::{Asked, Transfer};
 pub(crate) use echo::{Echo, Echoes};
 pub(crate) use folding::FolderFolds;
 pub(crate) use nav::{ListNav, NO_ROW, folder_hash, key_hash, key_hash_in};

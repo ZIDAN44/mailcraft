@@ -224,7 +224,7 @@ fn mail_goes_into_a_folder_on_a_server_once_its_copy_is_there() {
     assert_eq!((r["moved"].as_u64(), r["sending"].as_u64()), (Some(0), Some(1)), "{r}");
     let jobs = s.take_jobs();
     match jobs.as_slice() {
-        [Job::FileCopies { account, folder, mail, moved: true }] => {
+        [Job::FileCopies { account, folder, mail, moved: true, .. }] => {
             assert_eq!((account, folder.as_str()), (&server, "Trash"));
             assert_eq!(mail.len(), 1);
             assert_eq!(mail[0].0, there);

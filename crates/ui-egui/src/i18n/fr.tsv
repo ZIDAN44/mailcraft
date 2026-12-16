@@ -2889,3 +2889,7 @@ count	occurrences	occurrences
 	Checking OpenPGP keys	Vérification des clés OpenPGP
 	Importing your OpenPGP key	Importation de votre clé OpenPGP
 	Saved. Make or change another, or close.	Enregistrée. Créez-en ou modifiez-en une autre, ou fermez.
+	Every message	Tous les messages
+	Every message: {action}	Tous les messages : {action}
+	Every message you send: {action}	Tous les messages que vous envoyez : {action}
+	copy to {folder}	copier vers {folder}

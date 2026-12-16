@@ -105,6 +105,8 @@ impl Session {
             work_asked: HashMap::new(),
             work_requests: 0,
             transfers: Vec::new(),
+            rule_copies: Vec::new(),
+            rule_copies_saved: Vec::new(),
             archiving: None,
             exporting: None,
             auto_archiving: Default::default(),
@@ -204,6 +206,17 @@ impl Session {
                     log::warn!("the mail sent waiting for a reply couldn't be read: {e}");
                     s.docs_unread.insert(changing::REPLY_WATCHES);
                     s.notice("The mail sent to follow up couldn't be read: a reply to it won't mark it complete", true);
+                }
+            }
+            match store.load_doc::<Vec<organize::RuleCopy>>(organize::RULE_COPIES) {
+                Ok(c) => {
+                    s.rule_copies = organize::sound_copies(c);
+                    s.rule_copies_saved = s.rule_copies.clone();
+                }
+                Err(e) => {
+                    // Mail rules were copying when MailCraft closed: it stays where it is.
+                    log::warn!("the mail rules were copying couldn't be read: {e}");
+                    s.docs_unread.insert(organize::RULE_COPIES);
                 }
             }
             match store.load_doc::<Vec<Template>>(writing::TEMPLATES_DOC) {

@@ -302,6 +302,7 @@ impl Session {
         }
         // Its own details, from its organisation's directory (issue #245), once it can be asked.
         if online {
+            self.rule_copies_resume(&account);
             self.ask_own_details();
             // Its automatic replies, once it's connected (issue #330): while they're on, the
             // window says so, as Outlook does for Exchange. Exchange and JMAP: asked through the

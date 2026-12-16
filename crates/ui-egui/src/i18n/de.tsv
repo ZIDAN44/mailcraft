@@ -2889,3 +2889,7 @@ count	occurrences	Terminen
 	Checking OpenPGP keys	OpenPGP-Schlüssel werden geprüft
 	Importing your OpenPGP key	Ihr OpenPGP-Schlüssel wird importiert
 	Saved. Make or change another, or close.	Gespeichert. Erstellen oder ändern Sie eine weitere, oder schließen Sie.
+	Every message	Jede Nachricht
+	Every message: {action}	Jede Nachricht: {action}
+	Every message you send: {action}	Jede Nachricht, die Sie senden: {action}
+	copy to {folder}	nach {folder} kopieren

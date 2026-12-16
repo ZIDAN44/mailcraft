@@ -2903,3 +2903,7 @@ count	occurrences	opakovaní
 	Checking OpenPGP keys	Kontrolujú sa kľúče OpenPGP
 	Importing your OpenPGP key	Importuje sa váš kľúč OpenPGP
 	Saved. Make or change another, or close.	Uložené. Vytvorte alebo zmeňte ďalší, alebo zavrite.
+	Every message	Každá správa
+	Every message: {action}	Každá správa: {action}
+	Every message you send: {action}	Každá správa, ktorú odosielate: {action}
+	copy to {folder}	kopírovať do priečinka {folder}

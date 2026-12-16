@@ -22,6 +22,7 @@ pub fn sync_folder_as(c: &Client, st: &mut State, store: &Store, account: &str, 
 }
 
 mod delta;
+mod once;
 
 impl Window for Client {
     type Item = Value;
