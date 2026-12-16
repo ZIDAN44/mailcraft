@@ -397,6 +397,8 @@ impl MailApp {
             Action::SubmitForInvitation(key, id, p) => self.submit_for_invitation(&key, id, p),
             Action::Open(k) => self.ui.step_failed = self.answer("list.open", json!({"key": k.to_id()})).is_none(),
             Action::Dialog(mut d) => {
+                // Over the list it's opened from, which comes back once it's done with.
+                self.ui.dialog_list = self.ui.dialog.take_if(|list| list.lists(&d));
                 // A folder's own AutoArchive file, when none is named yet: the one suggested
                 // beside the data files, as AutoArchive's settings suggest it (an empty box kept
                 // Save off, with nothing saying why).

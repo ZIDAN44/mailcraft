@@ -2901,3 +2901,4 @@ count	occurrences	wystąpieniach
 	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Ich poczta przyniosła inny klucz niż ten, który zaimportowano, {fingerprint}: zostanie użyty dopiero po potwierdzeniu.
 	Checking OpenPGP keys	Sprawdzanie kluczy OpenPGP
 	Importing your OpenPGP key	Importowanie Twojego klucza OpenPGP
+	Saved. Make or change another, or close.	Zapisano. Utwórz lub zmień kolejny albo zamknij.

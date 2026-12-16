@@ -2892,3 +2892,4 @@ count	occurrences	مرات
 	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	جلب بريده مفتاحًا آخر غير الذي استوردته، {fingerprint}: لا يُستخدم إلا بعد أن تؤكده.
 	Checking OpenPGP keys	جارٍ فحص مفاتيح OpenPGP
 	Importing your OpenPGP key	جارٍ استيراد مفتاح OpenPGP الخاص بك
+	Saved. Make or change another, or close.	تم الحفظ. أنشئ توقيعًا آخر أو غيّره، أو أغلق النافذة.

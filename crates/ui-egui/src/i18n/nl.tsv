@@ -2883,3 +2883,4 @@ count	occurrences	keer
 	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Hun mail bracht een andere sleutel dan die je hebt geïmporteerd, {fingerprint}: die wordt pas gebruikt als je hem bevestigt.
 	Checking OpenPGP keys	OpenPGP-sleutels controleren
 	Importing your OpenPGP key	Je OpenPGP-sleutel importeren
+	Saved. Make or change another, or close.	Opgeslagen. Maak of wijzig er nog een, of sluit.

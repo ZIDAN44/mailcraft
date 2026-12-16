@@ -628,7 +628,7 @@ fn a_signature_keeps_a_picture_pasted_into_it() {
     let nodes = named(&ctx, &mut a, egui::vec2(1280.0, 800.0));
     let save = nodes.iter().find(|n| n.role == egui::accesskit::Role::Button && n.label.as_deref() == Some("Save")).and_then(Named::centre);
     click(&ctx, &mut a, save.expect("a Save button"));
-    assert!(form(&a).is_none(), "saved and closed");
+    assert!(form(&a).is_some(), "saved, and open for another (issue #492)");
     let html = a.session.default_signature("sample", false).unwrap().html;
     assert!(html.contains("src=\"data:image/png;base64,"), "{html}");
     a.run("mail.new", json!({}));

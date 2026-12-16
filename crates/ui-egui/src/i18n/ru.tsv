@@ -2901,3 +2901,4 @@ count	occurrences	повторений
 	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Его письма принесли другой ключ, не тот, что вы импортировали: {fingerprint}. Он будет использоваться только после подтверждения.
 	Checking OpenPGP keys	Проверка ключей OpenPGP
 	Importing your OpenPGP key	Импорт вашего ключа OpenPGP
+	Saved. Make or change another, or close.	Сохранено. Создайте или измените другую подпись либо закройте окно.

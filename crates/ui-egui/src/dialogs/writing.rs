@@ -248,6 +248,11 @@ impl super::Dialog {
             _ => None,
         }
     }
+
+    /// Whether this is the list `d` makes or changes one of: it comes back as `d` closes.
+    pub(crate) fn lists(&self, d: &super::Dialog) -> bool {
+        matches!((self, d), (super::Dialog::Categories, super::Dialog::NewCategory { .. }) | (super::Dialog::Rules, super::Dialog::EditRule(_)))
+    }
 }
 
 /// The address book being looked at.

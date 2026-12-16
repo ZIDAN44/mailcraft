@@ -2883,3 +2883,4 @@ count	occurrences	פעמים
 	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	הדואר שלהם הביא מפתח אחר מזה שייבאתם, {fingerprint}: הוא ישמש רק אחרי שתאשרו אותו.
 	Checking OpenPGP keys	בודק מפתחות OpenPGP
 	Importing your OpenPGP key	מייבא את מפתח ה-OpenPGP שלך
+	Saved. Make or change another, or close.	נשמר. צרו או שנו חתימה נוספת, או סגרו.

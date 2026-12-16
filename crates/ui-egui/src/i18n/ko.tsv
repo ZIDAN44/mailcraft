@@ -2887,3 +2887,4 @@ count	occurrences	회
 	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	메일에 가져온 키와 다른 키 {fingerprint}가 함께 왔습니다. 확인해야만 사용됩니다.
 	Checking OpenPGP keys	OpenPGP 키 확인 중
 	Importing your OpenPGP key	OpenPGP 키 가져오는 중
+	Saved. Make or change another, or close.	저장했습니다. 다른 서명을 만들거나 바꾸거나, 닫으세요.

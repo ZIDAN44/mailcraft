@@ -821,6 +821,19 @@ impl MailApp {
     /// What ends a pass of the main window or of a window of its own, after drawing: the people
     /// shown asked after, the pictures asked for, the actions run and the work they ask for sent.
     pub(crate) fn after_drawing(&mut self, ctx: &egui::Context, acts: Vec<Action>) {
+        self.act_on(ctx, acts);
+        // The dialog opened from a list is done with (saved, cancelled, Esc): the list again.
+        // Another opened in its place: the list is done with too.
+        if let Some(list) = self.ui.dialog_list.take() {
+            match &self.ui.dialog {
+                None => self.ui.dialog = Some(list),
+                Some(d) if list.lists(d) => self.ui.dialog_list = Some(list),
+                Some(_) => {}
+            }
+        }
+    }
+
+    fn act_on(&mut self, ctx: &egui::Context, acts: Vec<Action>) {
         // The people shown: their photos asked after (issue #223).
         if let Some(shown) = crate::photos::take_shown(ctx) {
             self.session.want_photos(&shown);

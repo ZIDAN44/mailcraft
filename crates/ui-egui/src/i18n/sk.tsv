@@ -2902,3 +2902,4 @@ count	occurrences	opakovaní
 	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Ich pošta priniesla iný kľúč než ten, ktorý ste importovali, {fingerprint}: použije sa, až keď ho potvrdíte.
 	Checking OpenPGP keys	Kontrolujú sa kľúče OpenPGP
 	Importing your OpenPGP key	Importuje sa váš kľúč OpenPGP
+	Saved. Make or change another, or close.	Uložené. Vytvorte alebo zmeňte ďalší, alebo zavrite.

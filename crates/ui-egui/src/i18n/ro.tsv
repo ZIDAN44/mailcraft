@@ -2887,3 +2887,4 @@ count	occurrences	apariții
 	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Mesajele lor au adus o altă cheie decât cea pe care ați importat-o, {fingerprint}: este folosită doar după ce o confirmați.
 	Checking OpenPGP keys	Se verifică cheile OpenPGP
 	Importing your OpenPGP key	Se importă cheia dvs. OpenPGP
+	Saved. Make or change another, or close.	Salvată. Creează sau modifică alta, sau închide.

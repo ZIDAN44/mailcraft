@@ -2887,3 +2887,4 @@ count	occurrences	ripetizioni
 	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	La sua posta ha portato una chiave diversa da quella che hai importato, {fingerprint}: viene usata solo quando la confermi.
 	Checking OpenPGP keys	Verifica delle chiavi OpenPGP
 	Importing your OpenPGP key	Importazione della tua chiave OpenPGP
+	Saved. Make or change another, or close.	Salvata. Creane o modificane un’altra, oppure chiudi.

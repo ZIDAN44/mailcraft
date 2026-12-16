@@ -24,6 +24,10 @@ on GitHub.
 
 - **Shift+Delete** deletes the messages selected for good, from any folder, instead of moving them to **Deleted Items**, and so does any **Delete** button or menu item clicked with **Shift** held: it asks first, unless **Ask before deleting for good** (**File › Options › Mail**) is off. While you type, Shift+Delete is the text box's own (#495).
 
+### Changed
+
+- **Categories** and **Rules** come back once you've made or changed one in them, saved or cancelled, instead of closing with it; and **Signatures** stays open after **Save**, for another (#492).
+
 ## 0.46.0
 
 *What testers meet with 0.45.*

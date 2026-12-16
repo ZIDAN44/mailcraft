@@ -345,6 +345,9 @@ pub struct UiState {
     pub people_view: people::PeopleView,
     /// The People list's columns and sort.
     pub people_list: people::ListSettings,
+    /// The list (Categories, Rules) the dialog open was opened from, back when that one closes
+    /// (issue #492: it was opened again from the menu for each category made).
+    pub(crate) dialog_list: Option<Dialog>,
     /// The folder pane's and the message list's sizes as last dragged, kept between runs.
     pub pane_sizes: PaneSizes,
     /// The calendar's search (issue #33): what's typed, the switches, what it found.

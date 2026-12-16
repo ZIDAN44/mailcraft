@@ -2888,3 +2888,4 @@ count	occurrences	előfordulás
 	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	A levele más kulcsot hozott, mint amit importált, {fingerprint}: csak akkor használja, ha megerősíti.
 	Checking OpenPGP keys	OpenPGP-kulcsok ellenőrzése
 	Importing your OpenPGP key	Az OpenPGP-kulcs importálása
+	Saved. Make or change another, or close.	Mentve. Készíts vagy módosíts egy másikat, vagy zárd be.

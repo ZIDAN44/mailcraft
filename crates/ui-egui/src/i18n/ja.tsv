@@ -2884,3 +2884,4 @@ count	occurrences	回
 	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	このメールは、インポート済みの鍵とは別の鍵 {fingerprint} を届けました。確認するまで使われません。
 	Checking OpenPGP keys	OpenPGP 鍵を確認しています
 	Importing your OpenPGP key	OpenPGP 鍵をインポートしています
+	Saved. Make or change another, or close.	保存しました。別の署名を作成・変更するか、閉じてください。

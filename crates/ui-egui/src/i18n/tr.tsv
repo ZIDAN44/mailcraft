@@ -2888,3 +2888,4 @@ count	occurrences	kez
 	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Postaları içe aktardığınızdan başka bir anahtar getirdi, {fingerprint}: yalnızca siz onayladıktan sonra kullanılır.
 	Checking OpenPGP keys	OpenPGP anahtarları denetleniyor
 	Importing your OpenPGP key	OpenPGP anahtarınız içe aktarılıyor
+	Saved. Make or change another, or close.	Kaydedildi. Başka bir imza oluşturun veya değiştirin ya da kapatın.
