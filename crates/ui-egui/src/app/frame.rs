@@ -5,6 +5,7 @@ use crate::*;
 use super::ribbon::{RIBBON_H, RIBBON_H_CLASSIC, module_switch, module_switch_vertical};
 
 mod guard;
+mod pane_room;
 mod reminding;
 pub use guard::FramePart;
 pub(crate) use guard::{FrameGuard, guarded_window};
@@ -579,6 +580,7 @@ impl MailApp {
                 // The folders close to the edge, as their rows are; the other modules' side panes
                 // (a month, the calendars, people) 12 points in (6, against the panes' 14).
                 .frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(if module == Module::Mail { 6 } else { 12 }, 8)));
+            pane_room::give(ui, "nav", self.ui.pane_sizes.folders);
             let nav = egui::Panel::show_switched(ui, &mut expanded, strip, full, |ui, wide| {
                 if !wide {
                     ui.vertical_centered(|ui| {
@@ -616,7 +618,7 @@ impl MailApp {
             self.ui.panes.push((Pane::Folders, nav.response.rect));
             // Its width kept while it's open (a slide to or from the strip settles on it).
             if expanded && !self.session.prefs.folder_pane_minimized && nav.response.rect.width() >= 170.0 {
-                self.ui.pane_sizes.folders = PaneSizes::kept(nav.response.rect.width()).or(self.ui.pane_sizes.folders);
+                self.ui.pane_sizes.folders = pane_room::taken(ui, "nav", self.ui.pane_sizes.folders, nav.response.rect.width(), most_nav);
             }
             // Dragged narrower than it goes: minimized, as the button does.
             if expanded == self.session.prefs.folder_pane_minimized {
@@ -649,6 +651,7 @@ impl MailApp {
                 (None, pane) => match pane {
                     ReadingPane::Right => {
                         let most = (ui.available_width() - READING_LEAST).clamp(LIST_LEAST, 720.0);
+                        pane_room::give(ui, "list", self.ui.pane_sizes.list);
                         let list = start("list")
                             .resizable(true)
                             .default_size(self.ui.pane_sizes.list.unwrap_or(390.0))
@@ -657,7 +660,7 @@ impl MailApp {
                             .show(ui, |ui| {
                                 list::show(&self.session, &mut self.ui, ui, acts);
                             });
-                        self.ui.pane_sizes.list = PaneSizes::kept(list.response.rect.width()).or(self.ui.pane_sizes.list);
+                        self.ui.pane_sizes.list = pane_room::taken(ui, "list", self.ui.pane_sizes.list, list.response.rect.width(), most);
                         let reading = egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
                             reading::show(&mut self.session, &mut self.ui, ui, acts);
                         });
@@ -668,6 +671,7 @@ impl MailApp {
                         // pane had saved, the whole height, and the pane had no room (issue #17).
                         // The pane always keeps some.
                         let most = (ui.available_height() - 160.0).max(140.0);
+                        pane_room::give(ui, "list-above", self.ui.pane_sizes.list_above);
                         let above = egui::Panel::top("list-above")
                             .resizable(true)
                             .default_size(self.ui.pane_sizes.list_above.unwrap_or(300.0))
@@ -676,7 +680,8 @@ impl MailApp {
                             .show(ui, |ui| {
                                 list::show(&self.session, &mut self.ui, ui, acts);
                             });
-                        self.ui.pane_sizes.list_above = PaneSizes::kept(above.response.rect.height()).or(self.ui.pane_sizes.list_above);
+                        self.ui.pane_sizes.list_above =
+                            pane_room::taken(ui, "list-above", self.ui.pane_sizes.list_above, above.response.rect.height(), most);
                         let reading = egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
                             reading::show(&mut self.session, &mut self.ui, ui, acts);
                         });
