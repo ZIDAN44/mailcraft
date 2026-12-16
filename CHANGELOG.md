@@ -12,6 +12,10 @@ on GitHub.
 
 *What testers meet with 0.46.*
 
+### Fixed
+
+- The **To-Do Bar** shows an account's other calendars' appointments only while they're ticked in Calendar, as before 0.46.0; its main calendar's stay whatever is ticked (#509).
+
 ## 0.46.0
 
 *What testers meet with 0.45.*
