@@ -30,10 +30,13 @@ impl Drop for Scratch {
 
 thread_local!(static SCRATCH: std::cell::RefCell<Scratch> = std::cell::RefCell::default());
 
-/// A folder for the test, `mailcraft-<name>-<pid>` in the temporary folder (not made yet): what a
-/// run before left there is removed now, and the folder with all in it once the test is over.
+/// A folder for the test, `mailcraft-<name>-<pid>-<n>` in the temporary folder (not made yet): what
+/// a run before left there is removed now, and the folder with all in it once the test is over.
+/// Asked again for the same name, a test gets a folder of its own each time: a cache it made in
+/// the first is still open, and could write in the folder as it was removed.
 pub(crate) fn scratch(name: &str) -> PathBuf {
-    let folder = std::env::temp_dir().join(format!("mailcraft-{name}-{}", std::process::id()));
+    let before = SCRATCH.with(|s| s.borrow().0.len());
+    let folder = std::env::temp_dir().join(format!("mailcraft-{name}-{}-{before}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     SCRATCH.with(|s| s.borrow_mut().0.push(folder.clone()));
     folder
