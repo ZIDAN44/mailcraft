@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use super::*;
 
+mod sign_in_address;
 pub mod signature;
+
+pub use sign_in_address::{SignInAddress, sign_in_address};
 
 /// How an address's servers are looked for (issue #245: an organisation can turn each way off,
 /// and name its own autoconfig file, asked first). Every way, by default.

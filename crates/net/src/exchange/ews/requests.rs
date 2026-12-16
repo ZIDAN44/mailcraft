@@ -1,4 +1,5 @@
-//! EWS: SOAP requests on a kept connection, signed in with NTLM or Basic, and their answers.
+//! EWS: SOAP requests on a kept connection, signed in with NTLM, Kerberos, Basic or an OAuth
+//! token, and their answers.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -13,9 +14,17 @@ impl Client {
 
     /// [`Client::connect`], naming itself `agent` to the server.
     pub fn connect_as(url: &str, user: &str, password: &str, email: &str, agent: Option<&str>) -> Result<Client> {
-        let c = Client::new(url, user, password, email)?.with_agent(agent);
-        c.call("<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"inbox\"/></m:FolderIds></m:GetFolder>")?;
-        Ok(c)
+        Client::new(url, user, password, email)?.with_agent(agent).checked()
+    }
+
+    /// Connect with an OAuth access token (Exchange Online), and check it (asks for the Inbox).
+    pub fn connect_with_token(url: &str, token: &str, email: &str, agent: Option<&str>) -> Result<Client> {
+        Client::new(url, email, "", email)?.with_agent(agent).with_token(token).checked()
+    }
+
+    fn checked(self) -> Result<Client> {
+        self.call("<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"inbox\"/></m:FolderIds></m:GetFolder>")?;
+        Ok(self)
     }
 
     pub(super) fn send_on_conn(&self, req: &Request) -> Result<Response> {
@@ -102,6 +111,7 @@ impl Client {
                     }
                     Err(e) => return Err(e),
                 },
+                Scheme::Bearer => self.send_on_conn(&base.clone().header("Authorization", &format!("Bearer {}", self.password)))?,
                 Scheme::Basic => {
                     let token = base64::encode(format!("{}:{}", self.user, self.password).as_bytes());
                     self.send_on_conn(&base.clone().header("Authorization", &format!("Basic {token}")))?
@@ -151,6 +161,10 @@ impl Client {
             }
             if resp.status != 401 {
                 return Ok(resp);
+            }
+            // A token refused is renewed by the account, never offered another way.
+            if scheme == Scheme::Bearer {
+                return Err(NetError::Auth("Exchange refused the sign-in token".into()));
             }
             // The proxy passed the answer to another machine than its challenge's, which can't
             // check it: not the password's fault, and asking for it again wouldn't help. Signed in

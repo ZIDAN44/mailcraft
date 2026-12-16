@@ -261,10 +261,14 @@ impl Client {
         {
             urls.push(format!("{origin}/autodiscover/autodiscover.xml"));
         }
-        urls.extend(autodiscover_urls(address));
+        // A token goes to the server it was given for alone.
+        if !self.uses_token() {
+            urls.extend(autodiscover_urls(address));
+        }
         let mut last = NetError::No("Autodiscover didn't answer".into());
         for url in urls {
             let c = match Client::new(&url, &self.user, &self.password, &self.email) {
+                Ok(c) if self.uses_token() => c.with_agent(self.user_agent.as_deref()).with_token(&self.password),
                 Ok(c) => c.with_agent(self.user_agent.as_deref()),
                 Err(e) => {
                     last = e;

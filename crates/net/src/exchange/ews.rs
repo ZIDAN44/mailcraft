@@ -4,7 +4,7 @@
 //!
 //! Every request is a SOAP call over HTTPS to the server's `/EWS/Exchange.asmx`, signed in with
 //! NTLMv2 ([`crate::ntlm`], on a connection kept open, as NTLM signs in the connection) or Basic
-//! authentication, whichever the server offers. Mail: folders (`FindFolder`), the newest
+//! authentication, whichever the server offers; Exchange Online with an OAuth access token. Mail: folders (`FindFolder`), the newest
 //! messages of a folder (`FindItem`), their details (`GetItem`), MIME sources, changes
 //! (`UpdateItem`, `MoveItem`, `DeleteItem`, folder operations), drafts and sending
 //! (`CreateItem` from MIME) and automatic replies (`Get`/`SetUserOofSettings`). Item ids are
@@ -28,6 +28,8 @@ use crate::{NetError, Result};
 
 /// The EWS address of an account whose server Autodiscover finds.
 pub const AUTODISCOVER: &str = mailcraft_model::EWS_AUTODISCOVER;
+/// Exchange Online's EWS address.
+pub const EXCHANGE_ONLINE: &str = "https://outlook.office365.com/EWS/Exchange.asmx";
 /// Largest answer accepted (message sources come base64-encoded inside).
 const MAX_ANSWER: usize = 96 << 20;
 /// Items asked about in one request.
@@ -120,6 +122,8 @@ enum Scheme {
     Ntlm(&'static str),
     /// Kerberos in `Negotiate` (gap 5), for a server that offers nothing else.
     Kerberos,
+    /// An OAuth access token (Exchange Online), in place of the password.
+    Bearer,
 }
 
 /// An EWS session: the address, who signs in, and the connection (kept open for NTLM).
@@ -316,6 +320,26 @@ impl Client {
     pub fn with_addresses<'a>(mut self, addresses: impl IntoIterator<Item = &'a str>) -> Client {
         self.also = addresses.into_iter().map(str::trim).filter(|a| a.contains('@')).take(MAX_ADDRESSES).map(str::to_string).collect();
         self
+    }
+
+    /// The same session signing in with the OAuth access token `token` (Exchange Online), never
+    /// with a password.
+    #[must_use]
+    pub fn with_token(mut self, token: &str) -> Client {
+        self.password = token.to_string();
+        *self.scheme.get_mut() = Scheme::Bearer;
+        self
+    }
+
+    /// Sign in with this access token from now on (one signing in with a token).
+    pub fn set_token(&mut self, token: &str) {
+        if *self.scheme.get_mut() == Scheme::Bearer {
+            self.password = token.to_string();
+        }
+    }
+
+    pub(crate) fn uses_token(&self) -> bool {
+        *self.scheme.borrow() == Scheme::Bearer
     }
 
     /// The same session naming itself `agent` to the server (`None`, or nothing usable: as

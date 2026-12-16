@@ -11,7 +11,8 @@
 //! Google a client "secret" that isn't secret for installed apps) belongs to whoever ships
 //! MailCraft: it is read from `MAILCRAFT_GOOGLE_CLIENT_ID` / `MAILCRAFT_GOOGLE_CLIENT_SECRET` and
 //! `MAILCRAFT_MICROSOFT_CLIENT_ID`, at run time or baked in at build time. Without one, a
-//! provider isn't offered.
+//! provider isn't offered. `MAILCRAFT_MICROSOFT_REDIRECT_URI` names the redirect a Microsoft
+//! client was registered with when that isn't the listener here (`pasted.rs`).
 
 use std::io::{ErrorKind, Write};
 use std::net::{TcpListener, TcpStream};
@@ -34,6 +35,9 @@ pub struct Provider {
     pub scope: String,
     pub client_id: String,
     pub client_secret: Option<String>,
+    /// The redirect registered for the client, when it isn't a listener on this computer: the
+    /// user pastes back the address the sign-in ends on ([`sign_in`]).
+    pub redirect: Option<String>,
 }
 
 fn setting(name: &str, built_in: Option<&'static str>) -> Option<String> {
@@ -96,7 +100,18 @@ fn microsoft(org: Option<&OrganisationApp>) -> Option<Provider> {
         scope: "https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send offline_access".into(),
         client_id,
         client_secret: None,
+        redirect: if org.is_none() { microsoft_redirect() } else { None },
     })
+}
+
+/// `MAILCRAFT_MICROSOFT_REDIRECT_URI`, when it's an http(s) address.
+fn microsoft_redirect() -> Option<String> {
+    let r = setting("MAILCRAFT_MICROSOFT_REDIRECT_URI", option_env!("MAILCRAFT_MICROSOFT_REDIRECT_URI"))?;
+    let usable = (r.starts_with("https://") || r.starts_with("http://")) && !r.chars().any(|c| c.is_whitespace() || c.is_control());
+    if !usable {
+        log::warn!("MAILCRAFT_MICROSOFT_REDIRECT_URI isn't an http or https address: the sign-in comes back to this computer instead");
+    }
+    usable.then_some(r)
 }
 
 /// A provider by id, when MailCraft has a registration for it.
@@ -119,6 +134,7 @@ fn provider_of(id: &str, email: &str) -> Option<Provider> {
             scope: GOOGLE_SCOPE.into(),
             client_id: setting("MAILCRAFT_GOOGLE_CLIENT_ID", option_env!("MAILCRAFT_GOOGLE_CLIENT_ID"))?,
             client_secret: setting("MAILCRAFT_GOOGLE_CLIENT_SECRET", option_env!("MAILCRAFT_GOOGLE_CLIENT_SECRET")),
+            redirect: None,
         }),
         "microsoft" => microsoft_for(ORGANISATION_APPS.get().map_or(&[], Vec::as_slice), email),
         other => test_provider(other),
@@ -145,6 +161,9 @@ pub use mailcraft_model::oauth_provider_for as provider_for_host;
 /// permissions instead of IMAP's and SMTP's (a token is for one service).
 pub fn provider_for_account(account: &mailcraft_model::AccountConfig) -> Option<Provider> {
     let mut p = provider_of(account.oauth.as_deref()?, &account.email)?;
+    if account.ews.is_some() && p.id == "microsoft" {
+        p.scope = EWS_SCOPE.into();
+    }
     if account.graph.is_some() && p.id == "microsoft" {
         p.scope = GRAPH_SCOPE.into();
         // Shared mailboxes the account has added: Microsoft's delegate access takes the .Shared
@@ -174,6 +193,9 @@ pub fn directory_provider(account: &mailcraft_model::AccountConfig) -> Option<Pr
     p.scope = DIRECTORY_SCOPE.into();
     Some(p)
 }
+
+/// What an Exchange Online account through EWS asks for: its whole mailbox, as the user.
+const EWS_SCOPE: &str = "https://outlook.office365.com/EWS.AccessAsUser.All offline_access";
 
 const GRAPH_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared https://graph.microsoft.com/Contacts.ReadWrite https://graph.microsoft.com/Tasks.ReadWrite offline_access";
 
@@ -444,6 +466,25 @@ fn request_line(sock: &TcpStream, wait: Duration) -> Option<String> {
     Some(String::from_utf8_lossy(line).into_owned())
 }
 
+/// The provider's sign-in page, coming back to `redirect` with `state`.
+fn authorize_url(p: &Provider, redirect: &str, state: &str, challenge: &str, login_hint: &str) -> String {
+    let mut url = format!(
+        "{}?response_type=code&client_id={}&redirect_uri={}&scope={}&state={state}&code_challenge={challenge}&code_challenge_method=S256",
+        p.auth_url,
+        pct(&p.client_id),
+        pct(redirect),
+        pct(&format!("{}{}", p.scope, identity_scope(p)))
+    );
+    if !login_hint.is_empty() {
+        url.push_str(&format!("&login_hint={}", pct(login_hint)));
+    }
+    if p.id == "google" {
+        // A refresh token, every time.
+        url.push_str("&access_type=offline&prompt=consent");
+    }
+    url
+}
+
 /// [`authorize`], with how long each connection to the listener may take to send its request
 /// line, and whether a refusal is asked again (the page then says so).
 fn authorize_with(
@@ -458,20 +499,7 @@ fn authorize_with(
     let redirect = format!("http://127.0.0.1:{}/", listener.local_addr()?.port());
     let state = b64url(&random(16)?);
     let (verifier, challenge) = pkce()?;
-    let mut url = format!(
-        "{}?response_type=code&client_id={}&redirect_uri={}&scope={}&state={state}&code_challenge={challenge}&code_challenge_method=S256",
-        p.auth_url,
-        pct(&p.client_id),
-        pct(&redirect),
-        pct(&format!("{}{}", p.scope, identity_scope(p)))
-    );
-    if !login_hint.is_empty() {
-        url.push_str(&format!("&login_hint={}", pct(login_hint)));
-    }
-    if p.id == "google" {
-        // A refresh token, every time.
-        url.push_str("&access_type=offline&prompt=consent");
-    }
+    let url = authorize_url(p, &redirect, &state, &challenge, login_hint);
     open(&url).map_err(|e| NetError::Protocol(format!("the browser couldn't be opened: {e}")))?;
     listener.set_nonblocking(true)?;
     let deadline = Instant::now() + timeout;
@@ -534,6 +562,9 @@ pub fn xoauth2(user: &str, token: &str) -> String {
 }
 
 use std::io::Read as _;
+
+mod pasted;
+pub use pasted::sign_in;
 
 #[cfg(test)]
 pub(crate) mod tests;

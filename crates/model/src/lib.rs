@@ -25,8 +25,8 @@ pub use account::{
     AccountConfig, DavSettings, DiscoverRules, EWS_AUTODISCOVER, GOOGLE_APP_PASSWORD_NEEDED, GOOGLE_APP_PASSWORDS, GRAPH_URL, IncomingServer,
     MAX_AUTHORITY_BYTES, MAX_CHECK_MINUTES, MAX_TRUSTED_AUTHORITIES, MAX_TRUSTED_CERTIFICATES, MAX_USER_AGENT, MICROSOFT_IMAP_CLOSED,
     MICROSOFT_NO_PASSWORDS, MICROSOFT_SMTP_CLOSED, SHARED_MAILBOX_DENIED, SHARED_MAILBOX_EMPTY, SHARED_MAILBOX_REFUSED, Security, ServerConfig,
-    SignInMethod, files_sent_mail_itself, google_mail, google_wants_app_password, is_certificate_fingerprint, microsoft_consumer,
-    microsoft_password_account, oauth_provider_for, user_agent,
+    SignInAddress, SignInMethod, files_sent_mail_itself, google_mail, google_wants_app_password, is_certificate_fingerprint, microsoft_consumer,
+    microsoft_password_account, oauth_provider_for, sign_in_address, user_agent,
 };
 pub use folder::{
     Folder, FolderRole, arrange_folders, child_path, inbox_root, is_orderable, is_within, mark_root, pane_order, rebase_path, sort_folders,

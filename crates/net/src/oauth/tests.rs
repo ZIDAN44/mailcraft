@@ -52,6 +52,9 @@ fn graph_scope_takes_the_shared_permissions_with_shared_mailboxes() {
     assert!(shared.scope.contains("Mail.Send.Shared"), "{}", shared.scope);
     assert!(shared.scope.contains("Tasks.ReadWrite"), "{}", shared.scope);
     assert!(shared.scope.contains("offline_access"), "{}", shared.scope);
+    // Exchange Online through EWS: EWS's permission, IMAP's and SMTP's not asked for.
+    let ews = mailcraft_model::AccountConfig { graph: None, ews: Some("https://outlook.office365.com/EWS/Exchange.asmx".into()), ..a };
+    assert_eq!(provider_for_account(&ews).unwrap().scope, "https://outlook.office365.com/EWS.AccessAsUser.All offline_access");
 }
 
 /// Issue #476: a Graph account signed in before Microsoft To Do was asked for keeps its mail.
@@ -132,6 +135,7 @@ pub(crate) fn local(token_url: &str) -> Provider {
         scope: "mail".into(),
         client_id: "mailcraft-test".into(),
         client_secret: None,
+        redirect: None,
     }
 }
 

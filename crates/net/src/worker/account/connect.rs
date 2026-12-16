@@ -280,8 +280,12 @@ impl Worker {
                 return Ok(());
             }
             IncomingServer::Ews(url) => {
-                // `autodiscover`: found the first time, then kept.
-                let url = if url == crate::ews::AUTODISCOVER {
+                // Signed in with Microsoft: Exchange Online, whose address is known (a token is never
+                // sent to the servers Autodiscover asks).
+                let url = if url == crate::ews::AUTODISCOVER && self.acc.oauth.is_some() {
+                    crate::ews::EXCHANGE_ONLINE.to_string()
+                } else if url == crate::ews::AUTODISCOVER {
+                    // Found the first time, then kept.
                     // One that can't be read is found again (and kept anew: it's only the address).
                     let kept: Option<Found> = self.store.load_account_doc(&self.acc.id, "ews.json").unwrap_or_else(|e| {
                         log::warn!("{}: the Exchange server found before couldn't be read: {e}", self.acc.id);
@@ -310,7 +314,13 @@ impl Worker {
                 };
                 // Its other addresses and its sign-in name: a meeting may name the user by any (#144).
                 let also = self.acc.addresses().skip(1).chain([self.acc.username.as_str()]);
-                let c = crate::ews::Client::connect_as(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?.with_addresses(also);
+                let agent = self.acc.user_agent.as_deref();
+                let c = if self.acc.oauth.is_some() {
+                    crate::ews::Client::connect_with_token(&url, &secret, &self.acc.email, agent)?
+                } else {
+                    crate::ews::Client::connect_as(&url, &user, &secret, &self.acc.email, agent)?
+                };
+                let c = c.with_addresses(also);
                 c.set_shared(&self.acc.shared_mailboxes);
                 self.conn = Some(Conn::Ews(Box::new(c)));
                 self.signed_in();

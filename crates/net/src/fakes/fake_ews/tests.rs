@@ -761,3 +761,55 @@ fn serve_ews_for_the_app() {
         std::thread::park();
     }
 }
+
+/// Exchange Online through EWS: an OAuth access token is sent as `Authorization: Bearer`, and one
+/// refused is refused, never offered as a password the other ways.
+#[test]
+fn ews_signs_in_with_a_token() {
+    let mut d = Data { token: Some("t1".into()), ..Data::default() };
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    assert!(crate::ews::Client::connect_with_token(&server.url, "t1", "riley@contoso.example", None).is_ok());
+    let e = crate::ews::Client::connect_with_token(&server.url, "wrong", "riley@contoso.example", None).err().unwrap();
+    assert!(matches!(e, crate::NetError::Auth(_)), "{e}");
+    let d = server.data.lock().unwrap();
+    assert_eq!((d.refused, d.handshakes), (1, 0), "one refusal, and no other way tried");
+}
+
+/// An OAuth account through EWS whose token Exchange refuses gets a new one from the refresh
+/// token kept, and goes on; it isn't asked to sign in again.
+#[test]
+fn an_ews_token_refused_is_renewed() {
+    let token = |t: &str| ("200 OK".to_string(), format!(r#"{{"access_token":"{t}","expires_in":3600}}"#));
+    let answers: Vec<Vec<u8>> = [token("t1"), token("t2")]
+        .iter()
+        .map(|(status, body)| {
+            format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_bytes()
+        })
+        .collect();
+    let (oauth_base, token_requests) = crate::http::tests::serve(answers);
+    let mut p = crate::oauth::tests::local(&format!("{oauth_base}/token"));
+    p.id = "ews-oauth".into();
+    crate::oauth::TEST_PROVIDERS.lock().unwrap().push(p);
+    let mut d = Data { token: Some("t1".into()), ..Data::default() };
+    let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let store = crate::fake::store("ews-oauth");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    let account = AccountConfig { oauth: Some("ews-oauth".into()), ..account("a1", &server.url) };
+    pool.submit(Job::Start { account, password: Some(Secret("r1".into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    {
+        let mut d = server.data.lock().unwrap();
+        d.token = Some("t2".into());
+        d.deliver(&inbox, b"From: sam@contoso.example\r\nSubject: After\r\nMessage-ID: <after@x>\r\n\r\nx\r\n", false, "2024-05-07T09:00:00Z");
+    }
+    pool.submit(Job::SyncFolder { account: "a1".into(), folder: "INBOX".into() });
+    let asked = |e: &Event| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. });
+    let after = || store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.iter().any(|m| m.subject == "After"));
+    let seen = events_until(&pool, "the new message", |seen| seen.iter().any(asked) || after());
+    assert!(!seen.iter().any(asked), "asked to sign in again: {seen:?}");
+    let seen = token_requests.join().unwrap();
+    assert!(seen.iter().all(|r| r.contains("grant_type=refresh_token&refresh_token=r1")), "{seen:?}");
+    pool.submit(Job::Remove { account: "a1".into() });
+}

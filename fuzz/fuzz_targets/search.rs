@@ -3,6 +3,7 @@
 //! the Advanced search form, the server-side forms of a search, and IMAP's modified UTF-7. The
 //! same text taken as a sender's name and address, checked for passing as someone else (a
 //! look-alike domain, a known person's name on another address) and for coming from outside.
+//! And the same text pasted as the address a browser sign-in ended on.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -51,4 +52,5 @@ fuzz_target!(|data: &[u8]| {
     let _ = lookalike::is_free_mail(email);
     let org = lookalike::clean_domain(name).into_iter().collect();
     let _ = lookalike::is_external(email, &org);
+    let _ = mailcraft_model::sign_in_address(&text);
 });

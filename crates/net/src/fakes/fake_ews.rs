@@ -99,6 +99,9 @@ pub struct Data {
     pub work_hours: Option<String>,
     /// Sign in with Basic instead of NTLM.
     pub basic: bool,
+    /// Sign in with this OAuth access token (`Authorization: Bearer`) instead of a password, as
+    /// Exchange Online does.
+    pub token: Option<String>,
     /// Operations asked for, in order.
     pub calls: Vec<String>,
     /// NTLM handshakes done (one per connection).
@@ -250,6 +253,7 @@ impl Default for Data {
             oof: Oof::default(),
             work_hours: None,
             basic: false,
+            token: None,
             calls: Vec::new(),
             handshakes: 0,
             expire_ntlm_once: false,

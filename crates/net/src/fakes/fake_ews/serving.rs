@@ -135,6 +135,15 @@ impl SignIn {
     fn admits(&mut self, s: &mut impl Write, shared: &Arc<Mutex<Data>>, auth: &str) -> bool {
         let (basic, open, lower) = {
             let mut d = shared.lock().unwrap();
+            if let Some(token) = &d.token {
+                if auth.strip_prefix("Bearer ") == Some(token.as_str()) {
+                    return true;
+                }
+                d.refused += 1;
+                drop(d);
+                respond(s, 401, &[("WWW-Authenticate", "Bearer realm=\"\"".into())], b"");
+                return false;
+            }
             // The sign-in dropped once, for the whole server (not again on each new connection).
             if !d.basic && !d.open && d.expire_ntlm_once && self.signed_in && self.answered {
                 d.expire_ntlm_once = false;
