@@ -413,14 +413,32 @@ fn found_note(ui: &mut Ui, f: &AccountForm, s: &Session, t: &Tokens) {
 /// The provider to sign in with through the browser (OAuth), when this copy can: Microsoft for
 /// Exchange Online (Microsoft Graph, or EWS), else the one the incoming server belongs to.
 fn browser_sign_in(f: &AccountForm, s: &Session) -> Option<&'static str> {
-    // EWS: Exchange Online's (its server, or none named).
-    let online = f.ews_url.trim().is_empty() || f.ews_url.to_ascii_lowercase().contains("outlook.office365.com");
     let p = match f.kind {
         AccountKind::Graph => Some("microsoft"),
-        AccountKind::Ews => online.then_some("microsoft"),
+        AccountKind::Ews => exchange_online(&f.ews_url).then_some("microsoft"),
         _ => mailcraft_engine::model::oauth_provider_for(&f.imap_host),
     };
     p.filter(|p| s.oauth_available.iter().any(|a| a == p))
+}
+
+/// Whether an EWS server as typed is Exchange Online's (its host, or none named).
+fn exchange_online(ews_url: &str) -> bool {
+    let typed = ews_url.trim().to_ascii_lowercase();
+    let host = typed.split_once("://").map_or(typed.as_str(), |(_, rest)| rest).split(['/', ':']).next().unwrap_or_default();
+    host.is_empty() || host == "outlook.office365.com"
+}
+
+#[cfg(test)]
+#[test]
+fn only_exchange_onlines_host_signs_in_with_microsoft() {
+    for online in ["", "  ", "outlook.office365.com", "https://Outlook.Office365.com/EWS/Exchange.asmx", "outlook.office365.com:443"] {
+        assert!(exchange_online(online), "{online:?}");
+    }
+    for other in
+        ["mail.contoso.example", "https://outlook.office365.com.contoso.example/EWS/Exchange.asmx", "https://contoso.example/outlook.office365.com"]
+    {
+        assert!(!exchange_online(other), "{other:?}");
+    }
 }
 
 /// Under the password: why an account can't be added without browser sign-in this copy lacks;
