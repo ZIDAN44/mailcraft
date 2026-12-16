@@ -2,7 +2,8 @@
 //! syncs, and nothing is asked, or said, over and over.
 
 use mailcraft_model::ical::{self, CalEvent};
-use mailcraft_model::pim::Pim;
+use mailcraft_model::pim::{Pim, StoredCard};
+use mailcraft_model::vcard::{self, Card, Typed};
 use mailcraft_model::zone::Zone;
 
 use super::*;
@@ -21,6 +22,10 @@ fn pim(server: &Server) -> Pim {
 fn event(uid: &str) -> String {
     let start = 1_800_000_000;
     ical::write(&[CalEvent { uid: uid.into(), summary: uid.into(), start, end: start + 3600, ..Default::default() }], None, 0)
+}
+
+fn card(name: &str, email: &str) -> Card {
+    Card { uid: "zoe".into(), name: name.into(), emails: vec![Typed { value: email.into(), kind: String::new() }], ..Default::default() }
 }
 
 /// Issue #493: a server answered 500 to the whole listing of the calendars when one of them,
@@ -54,4 +59,54 @@ fn a_calendar_whose_tag_fails_hides_no_other() {
     server.data.lock().unwrap().moved.insert("/dav/cal/".into(), "/dav/nowhere/".into());
     let e = sync(&dav, &AT, &pim, 300, Zone::UTC).unwrap_err().to_string();
     assert!(e.contains("404"), "{e}");
+}
+
+/// Found for issue #508: a contact changed here and on the server was refused (412) at every sync,
+/// "changed on the server meanwhile" said each time, and neither change ever went the other way.
+/// The server's copy is taken, said once, as an event's is.
+#[test]
+fn a_contact_changed_on_both_sides_is_settled() {
+    let server = serve();
+    let path = format!("{BOOK}zoe.vcf");
+    let href = format!("{}{path}", server.base);
+    let first = server.data.lock().unwrap().put(&path, &vcard::write(&card("Zoe Park", "zoe@studio.example")));
+    let dav = Dav::new(USER, PASSWORD);
+    let mut pim = pim(&server);
+    let out = sync(&dav, &AT, &pim, 100, Zone::UTC).unwrap();
+    (pim.books, pim.cards) = (out.books.unwrap(), out.cards);
+    let mine = |etag: &str, href: &str| StoredCard {
+        book: format!("{}{BOOK}", server.base),
+        href: href.into(),
+        etag: etag.into(),
+        card: card("Zoe P.", "zoe@studio.example"),
+        dirty: true,
+    };
+
+    // Changed there too.
+    server.data.lock().unwrap().put(&path, &vcard::write(&card("Zoe Park", "zoe@new.example")));
+    pim.cards = vec![mine(&first, &href)];
+    let out = sync(&dav, &AT, &pim, 200, Zone::UTC).unwrap();
+    assert_eq!(out.errors, ["Zoe P.: changed on the server meanwhile; the server's copy is kept"]);
+    assert_eq!((out.refused, out.pushed_cards.len()), (vec!["zoe".to_string()], 0));
+    assert_eq!(out.cards.iter().map(|c| c.card.emails[0].value.as_str()).collect::<Vec<_>>(), ["zoe@new.example"]);
+
+    // Deleted there: the change made here brings it back.
+    server.data.lock().unwrap().items.clear();
+    let out = sync(&dav, &AT, &pim, 300, Zone::UTC).unwrap();
+    assert_eq!((out.errors.len(), out.pushed_cards.len()), (0, 1), "{:?}", out.errors);
+    assert!(server.data.lock().unwrap().items[&path].1.contains("Zoe P."));
+
+    // New here, and there already under its name (stored by a sync whose answer never came).
+    pim.cards = vec![mine("", "")];
+    server.data.lock().unwrap().put(&path, &vcard::write(&card("Zoe", "zoe@studio.example")));
+    let out = sync(&dav, &AT, &pim, 400, Zone::UTC).unwrap();
+    assert_eq!((out.errors.len(), out.pushed_cards.len()), (0, 1), "{:?}", out.errors);
+    assert!(server.data.lock().unwrap().items[&path].1.contains("Zoe P."));
+
+    // One the user may not change: given up, the server's copy read again though it's the same.
+    let tag = server.data.lock().unwrap().items[&path].0.clone();
+    server.data.lock().unwrap().forbidden.push(path.clone());
+    pim.cards = vec![mine(&tag, &href)];
+    let out = sync(&dav, &AT, &pim, 500, Zone::UTC).unwrap();
+    assert_eq!((out.errors.len(), out.refused.len(), out.cards.len()), (1, 1, 1), "{:?}", out.errors);
 }

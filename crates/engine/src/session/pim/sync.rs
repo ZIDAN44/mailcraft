@@ -84,6 +84,9 @@ impl Session {
         for e in p.events.iter_mut().filter(|e| refused.contains(e.event.uid.as_str())) {
             e.dirty = false;
         }
+        for c in p.cards.iter_mut().filter(|c| !c.href.is_empty() && refused.contains(c.card.uid.as_str())) {
+            c.dirty = false;
+        }
         // A changed occurrence made here that the server never stored (Exchange refusing a field
         // of it, issue #312): no copy of it comes back, and it stayed, as if stored, for good.
         p.events.retain(|e| {

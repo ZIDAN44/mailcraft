@@ -510,7 +510,7 @@ pub struct DavSync {
     pub deleted: Vec<String>,
     /// What couldn't be stored or deleted (tried again next time).
     pub errors: Vec<String>,
-    /// Events (by uid) whose change the server refused for good (a colleague's event the user's
+    /// Events, tasks and contacts (by uid) whose change the server refused for good (a colleague's event the user's
     /// role there doesn't let them change): what's here gives way to the server's copy, read
     /// again in this sync.
     #[serde(default)]

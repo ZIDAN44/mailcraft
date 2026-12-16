@@ -12,6 +12,8 @@ pub(super) const NAME_KEEP: usize = 100;
 
 /// An event's type, as it's stored.
 const CALENDAR_DATA: &str = "text/calendar; charset=utf-8";
+/// A contact's.
+const CARD_DATA: &str = "text/vcard; charset=utf-8";
 
 /// A file name for a new item (one already on the server keeps the address it has). A short
 /// uid of plain characters is the name; any other keeps its readable start and adds `~` and a
@@ -180,7 +182,7 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
     if calendars {
         run.push_events(&mut out, &mut refetch)?;
     }
-    if let Err(e) = run.push_cards(&mut out) {
+    if let Err(e) = run.push_cards(&mut out, &mut refetch) {
         contacts_refused(dav, e, &mut out)?;
     }
     if calendars {
@@ -191,7 +193,7 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
     let asked = server_default(dav, pim, &out, schedules);
     out.default_calendar_failed = asked.as_ref().is_some_and(Option::is_none);
     out.default_calendar = asked.flatten();
-    if let Err(e) = run.read_books(&mut out) {
+    if let Err(e) = run.read_books(&refetch, &mut out) {
         contacts_refused(dav, e, &mut out)?;
     }
     Ok(out)
