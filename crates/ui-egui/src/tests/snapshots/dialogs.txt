@@ -3075,7 +3075,7 @@ New mail | Delete | Archive | Report junk | Keyboard shortcuts | Move to | Quick
 Favorites | Ctrl+N | New mail
 Inbox | Re: Storyboard review on Thursday
 Inbox | 2 | 7 items · 2 unread
-Delete | Delete
+Delete, Shift+Delete | Delete
 Sam Okafor | <sam@studio.example>
 SO | Wed Oct 14 11:48
 All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno

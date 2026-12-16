@@ -838,6 +838,9 @@ impl MailApp {
         for a in &acts {
             searched |= matches!(a, Action::Run(id, _) if id.starts_with("search")) || matches!(a, Action::Search(_));
         }
+        // Shift held with a Delete button: for good.
+        let shift = ctx.input(|i| i.modifiers.shift_only());
+        let acts = if shift { acts.into_iter().map(Action::with_shift).collect() } else { acts };
         self.act_all(acts);
         if searched || self.session.search_progress().is_some_and(|p| !p.done) {
             ctx.request_repaint();

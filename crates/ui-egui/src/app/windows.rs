@@ -492,7 +492,9 @@ fn toolbar_row(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts: &
         for (id, icon, label) in [("mail.delete", Icon::Delete, "Delete"), ("mail.archive", Icon::Archive, "Archive")] {
             if widgets::tool_button(ui, icon, label, t, true).clicked() {
                 // The window closes once the message is gone.
-                acts.push(here(Action::Run(id, json!({}))));
+                // (The keys held are this window's, not the main one's.)
+                let a = Action::Run(id, json!({}));
+                acts.push(here(if ui.input(|i| i.modifiers.shift_only()) { a.with_shift() } else { a }));
             }
         }
         if widgets::tool_button(ui, Icon::Move, "Move to", t, true).clicked() {

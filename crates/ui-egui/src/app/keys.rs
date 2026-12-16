@@ -3,6 +3,7 @@
 use crate::*;
 
 mod close_window;
+mod deleting;
 mod edit_menu;
 pub(crate) mod keymap;
 mod panes;
@@ -293,61 +294,22 @@ impl MailApp {
         if moves_focus(id) && ctx.memory(|m| m.focused()).is_some_and(|f| Some(f) != self.ui.row_keyboard) {
             return true;
         }
-        if id == "mail.delete" && self.ask_before_deleting() {
-            return true;
+        if id == "mail.delete" {
+            // Shift+Delete: for good, from any folder, as in Outlook (issue #495). Another key of
+            // the user's own deletes as Delete does.
+            if combo == "Shift+Delete" {
+                self.delete_for_good(None);
+                return true;
+            }
+            if self.ask_before_deleting() {
+                return true;
+            }
         }
         if id == "mail.move" {
             self.open_over_this(Dialog::move_to());
             return true;
         }
         false
-    }
-
-    /// Deleting from Deleted Items is for good: asked first, wherever it's asked from (a row's
-    /// bin, the menu, the ribbon, Delete, a message's own window and the reading pane's button).
-    /// Whether it was asked (and the delete waits for the answer).
-    pub(crate) fn ask_before_deleting(&mut self) -> bool {
-        if !self.needs_delete_confirm() {
-            return false;
-        }
-        // In a message's own window: that message alone.
-        if let Some(key) = self.session.window_acted_on().cloned() {
-            self.open_over_this(Dialog::ConfirmDelete { count: 1, keys: Vec::new(), one: Some(key), window: true });
-            self.ui.focus_main = true;
-            return true;
-        }
-        let keys = self.session.still_listed(&self.session.selection);
-        self.open_over_this(Dialog::ConfirmDelete { count: self.session.with_conversations(&keys).len(), keys, one: None, window: false });
-        true
-    }
-
-    /// A row's own Delete button (`list.rowAction` with `p`) on a message in Deleted Items: asked
-    /// first too (it was deleted for good unasked). Whether it was asked.
-    pub(crate) fn ask_before_row_delete(&mut self, p: &serde_json::Value) -> bool {
-        let key = p.get("key").and_then(serde_json::Value::as_str).and_then(MessageKey::from_id);
-        let Some(key) = key.filter(|k| p.get("action").and_then(serde_json::Value::as_str) == Some("delete") && self.in_deleted_items(k)) else {
-            return false;
-        };
-        if !self.session.prefs.confirm_permanent_delete {
-            return false;
-        }
-        let count = self.session.with_conversations(std::slice::from_ref(&key)).len();
-        self.ui.dialog = Some(Dialog::ConfirmDelete { count, keys: Vec::new(), one: Some(key), window: false });
-        true
-    }
-
-    /// Deleting from Deleted Items is permanent: ask first.
-    pub fn needs_delete_confirm(&self) -> bool {
-        self.session.prefs.confirm_permanent_delete
-            && !self.session.selection.is_empty()
-            // (One whose message is in the list: a message's own window may show one that isn't.)
-            && self.session.selected_iter().next().is_some()
-            && self.session.selected_iter().all(|m| self.in_deleted_items(&m.key))
-    }
-
-    /// Whether message `k` is in its account's Deleted Items.
-    fn in_deleted_items(&self, k: &MessageKey) -> bool {
-        self.session.account(&k.account).and_then(|a| a.folder(mailcraft_engine::model::FolderRole::Trash)).is_some_and(|t| t.path == k.folder)
     }
 }
 

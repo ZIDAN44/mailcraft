@@ -20,6 +20,10 @@ on GitHub.
 - A contact changed here and on its server no longer fails at every sync with "changed on the server meanwhile": the server's copy is kept, said once, as an event's is. One deleted on the server comes back with your change, and one the server has already (its answer was lost) is stored over (found for #508).
 - A calendar or contacts server MailCraft found by itself from a mail account's domain, which refuses the mail's password, no longer puts a sign-in error on the account: it's taken as none, and looked for again a day later. One you gave the address or user name of, or that worked before, still says so (#485).
 
+### Added
+
+- **Shift+Delete** deletes the messages selected for good, from any folder, instead of moving them to **Deleted Items**, and so does any **Delete** button or menu item clicked with **Shift** held: it asks first, unless **Ask before deleting for good** (**File › Options › Mail**) is off. While you type, Shift+Delete is the text box's own (#495).
+
 ## 0.46.0
 
 *What testers meet with 0.45.*

@@ -17,6 +17,9 @@ pub use printing::PrintWhat;
 /// Something a pane asks for; run after drawing so panes only borrow what they read.
 pub enum Action {
     Run(&'static str, Value),
+    /// Delete the messages selected (or this row's alone) for good, not to Deleted Items: a Delete
+    /// button pressed with Shift (issue #495).
+    DeleteForGood(Option<MessageKey>),
     /// Close MailCraft though online-only accounts hold unsent mail or changes (issue #4).
     CloseAnyway,
     /// Closing, the messages being written kept first: closed only once they are, else what
@@ -386,6 +389,7 @@ impl MailApp {
             Action::UpdateOnClose(install) => self.update_on_close(install),
             // Commands, and what the window does itself.
             Action::Run(id, p) => self.act_run(id, p),
+            Action::DeleteForGood(row) => self.delete_for_good(row),
             Action::RecheckNames => self.check_names(true),
             Action::CheckGuestNames(again) => self.check_guest_names(again),
             Action::GuestsFromBook => self.guests_from_book(),
