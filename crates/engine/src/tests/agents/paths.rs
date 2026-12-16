@@ -59,8 +59,12 @@ fn a_program_loaded_is_the_users_alone() {
     let share = json!({"module": r"\\attacker.example\s\x.dll"});
     let refused = s.agent_may_run("security.findKeys", &share).unwrap_err();
     assert!(refused.contains("loads a program"), "{refused}");
-    let ran = s.run_for_agent("security.findKeys", &share).unwrap_err().to_string();
-    assert!(ran.contains("isn't on a drive of this computer's"), "{ran}");
+    // Only Windows has shares named so: elsewhere that's a file's name like any other.
+    #[cfg(windows)]
+    {
+        let ran = s.run_for_agent("security.findKeys", &share).unwrap_err().to_string();
+        assert!(ran.contains("isn't on a drive of this computer's"), "{ran}");
+    }
     // The window's part of that name is no file.
     assert!(s.agent_may_run("view.toolbar", &json!({"module": "mail"})).is_ok());
 }
