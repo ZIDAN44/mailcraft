@@ -389,7 +389,13 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     radius: n.radius(),
                     ..Default::default()
                 };
-                out.push(Block::Table(Table { rows: vec![vec![cell]], width: n.width(), align: n.table_align(), ..Default::default() }));
+                out.push(Block::Table(Table {
+                    rows: vec![vec![cell]],
+                    width: n.width(),
+                    align: n.table_align(),
+                    beside: n.side_margins(),
+                    ..Default::default()
+                }));
             }
             // A box with a picture behind it (a banner): one cell that carries it.
             Kid::El(n) if depth < MAX_DEPTH && !matches!(n.tag.as_str(), "img" | "td" | "th" | "tr") && n.background_image().is_some() => {
@@ -408,7 +414,13 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     radius: n.radius(),
                     ..Default::default()
                 };
-                out.push(Block::Table(Table { rows: vec![vec![cell]], width: n.width(), align: n.table_align(), ..Default::default() }));
+                out.push(Block::Table(Table {
+                    rows: vec![vec![cell]],
+                    width: n.width(),
+                    align: n.table_align(),
+                    beside: n.side_margins(),
+                    ..Default::default()
+                }));
             }
             // A link drawn as a button (in wrappers that hold nothing else): a box of its own, as
             // wide as its words and room unless it sets a width, as tall as it says at least.
@@ -417,8 +429,9 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 flush(&mut pending, &mut out, ctx);
                 let width = b.width();
                 let block = b.style("display").is_some_and(|d| d == "block");
+                let beside = b.side_margins();
                 let cell = button_cell(b, ctx, depth);
-                out.push(Block::Table(Table { rows: vec![vec![cell]], width, align, fit: width.is_none() && !block, ..Default::default() }));
+                out.push(Block::Table(Table { rows: vec![vec![cell]], width, align, fit: width.is_none() && !block, beside, ..Default::default() }));
             }
             // Boxes side by side with CSS: a table of one row per line of boxes.
             Kid::El(n) if depth < MAX_DEPTH && n.columns().is_some() => {
@@ -433,7 +446,12 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                     ctx.cells += 1;
                                     // Buttons side by side: each its box, its words still a link.
                                     if c.button() && ctx.buttons < MAX_BUTTONS && ctx.cells <= MAX_CELLS {
-                                        return Cell { width: c.width(), valign: c.valign().unwrap_or_default(), ..button_cell(c, ctx, depth) };
+                                        return Cell {
+                                            width: c.width(),
+                                            valign: c.valign().unwrap_or_default(),
+                                            beside: c.side_margins(),
+                                            ..button_cell(c, ctx, depth)
+                                        };
                                     }
                                     // A box's own content (its children when it has them, else itself).
                                     let content = if c.kids.is_empty() {

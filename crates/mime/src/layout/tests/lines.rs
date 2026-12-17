@@ -120,3 +120,23 @@ fn boxes_side_by_side_or_centred_keep_their_side_margins() {
     let b = html_layout(centred);
     assert!(tables(&b).iter().any(|t| t.beside == [0, 20]), "{b:?}");
 }
+
+/// Buttons, alone or side by side, and a box with a picture behind it keep the room beside them
+/// too: two buttons (`margin-right: 10px` on the first) stood against each other.
+#[test]
+fn buttons_and_pictured_boxes_keep_their_side_margins() {
+    let button =
+        |more: &str| format!(r#"<a href="https://example.com" style="display: inline-block; background: #07c; padding: 8px; {more}">Go</a>"#);
+    let row = format!("<div>{}{}</div>", button("margin-right: 10px"), button(""));
+    let b = html_layout(&row);
+    let Some(Block::Table(t)) = b.first() else { panic!("{b:?}") };
+    assert_eq!(t.rows[0].iter().map(|c| c.beside).collect::<Vec<_>>(), [[10, 0], [0, 0]], "{b:?}");
+
+    let alone = format!("<table><tr><td>{}</td><td>Side</td></tr></table>", button("margin: 0 10px 0 4px"));
+    let b = html_layout(&alone);
+    assert!(tables(&b).iter().any(|t| t.beside == [10, 4]), "{b:?}");
+
+    let pictured = r#"<table><tr><td><div style="background-image: url(https://example.com/a.png); margin-right: 20px">Sale</div></td><td>Side</td></tr></table>"#;
+    let b = html_layout(pictured);
+    assert!(tables(&b).iter().any(|t| t.beside == [20, 0]), "{b:?}");
+}
