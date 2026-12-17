@@ -97,7 +97,8 @@ pub struct WebBackend {
 
 impl WebBackend {
     pub fn new(store: Store, ctx: egui::Context) -> WebBackend {
-        let opts = SyncOptions { window: 300, prefetch: 20, ..SyncOptions::default() };
+        // (The size limit a setting gives on a computer has none here, where mail is held in memory.)
+        let opts = SyncOptions { window: 300, prefetch: 20, prefetch_max_bytes: 2 << 20, ..SyncOptions::default() };
         WebBackend {
             shared: Rc::new(RefCell::new(Shared {
                 store,

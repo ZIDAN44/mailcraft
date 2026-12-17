@@ -20,10 +20,13 @@ on GitHub.
 - **Choose calendars…**, in **File › Info › Account settings** and on a calendar's right-click menu, says which of an account's calendars are listed in **Calendar**; the others stay as they are on the server, out of the list and the views. The one new events go to is always listed. An account added with more than one calendar asks which to list (#496).
 - The months beside the calendar are as many as there's room for, up to three; drag the line under them, or right-click it, for a number of your own (#496).
 - Danish as an interface language (#507): **File › Options › General › Language › Dansk**, and a Danish system picks it. The translation was made with the help of an AI and checked once over: a native speaker's corrections are welcome.
+- **All** in **File › Options › Mail › Messages downloaded in full to read offline** downloads every message kept, to read and search with no connection; a big folder comes a thousand messages (or 200 MB) at a time, one batch after another, new mail and opened messages going first, and its messages show as they come, every hundred. **Size limit for messages downloaded ahead** (2, 5, 10 or 20 MB, or No limit) leaves larger ones until they are opened (`account.keepMail` `"offline": "all"` and `offlineMb`; an organisation's profile can set `keepOffline` and `keepOfflineMb` the same way). (#448)
 
 ### Changed
 
 - **Categories** and **Rules** come back once you've made or changed one in them, saved or cancelled, instead of closing with it; and **Signatures** stays open after **Save**, for another (#492).
+- The size limit for messages downloaded ahead to read offline is 20 MB to start, where it was 2 MB and couldn't be changed (2 MB still in the browser, which holds mail in memory) (#448).
+- With more than a thousand messages kept from each folder, an Exchange account's big folder shows its newest thousand in seconds and the rest follow, where nothing showed until every message's details had come (#448).
 
 ### Fixed
 
@@ -35,6 +38,7 @@ on GitHub.
 - A series made here and one of its occurrences changed before it was first sent reaches Exchange and Microsoft 365 whole: the server names the series its own way, and the changed occurrence was never sent (found for #506).
 - A box with a line on one side keeps the room set beside it (`margin-right`, `margin-left`): a signature's logo next to a column of phone numbers with a line on its right stood against the line, and two buttons side by side against each other (#445).
 - Buttons side by side in a message, and the boxes of a row laid out with CSS (`display: flex`, `inline-block`), are as wide as their words and where the sender puts them, as in a browser, on screen and printed: they were stretched across the whole message. Those that share the row (`flex: 1`, widths in percent) still fill it.
+- Exchange and JMAP: messages no longer open with another's text after MailCraft was closed, or its offline settings changed, while a folder downloaded: the numbers given new messages are kept before the list that uses them, and only by the connection at work now (#448).
 
 ## 0.46.0
 
@@ -44,7 +48,6 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410), and to HP
 
 ### Added
 
-- **All** in **File › Options › Mail › Messages downloaded in full to read offline** downloads every message kept, to read and search with no connection; a big folder comes a thousand messages (or 200 MB) at a time, one batch after another, new mail and opened messages going first, and its messages show as they come, every hundred. **Size limit for messages downloaded ahead** (2, 5, 10 or 20 MB, or No limit) leaves larger ones until they are opened (`account.keepMail` `"offline": "all"` and `offlineMb`; an organisation's profile can set `keepOffline` and `keepOfflineMb` the same way). (#448)
 - An account through Microsoft Graph syncs its tasks with Microsoft To Do: each of its lists is a task list in **Tasks**, its own Tasks list the default one (the flagged mail's is left out: the To-Do Bar lists flagged mail itself), and a task made, changed, done or deleted on either side is so on the other; **New task list…** makes one there. An account signed in before asks for To Do once it signs in again (**File › Info › Sign in again…**); until then its mail, calendars and contacts go on as they did. A sign-in refused To Do's permission (an organisation that approved MailCraft before it) is asked again without it, so the mail still signs in (#476).
 - **Categories** in the message list's **By Date ⏷** menu arranges the list by the categories of each message, as in Outlook: a heading for each message's categories, A to Z, and the mail with none last, under **No category** (first with **Reverse sort**). A click on the single-line list's **Categories** header does the same (#456).
 - In the browser, a site that signs people in itself (an identity provider in front of it) can give a `mailcraft-profile.json` beside the page: an organisation's profile, as the desktop app reads one, with the site's own account in it. Whoever signed in to the site lands in their mailbox, nothing to type, signed in to the JMAP server with the site's own sign-in (its cookies) or a token it gives, and no password (#457).
@@ -72,11 +75,6 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410), and to HP
 
 ### Changed
 
-- The size limit for messages downloaded ahead to read offline is 20 MB to start, where it was 2 MB (and couldn't be changed). (#448)
-- With every message kept on an Exchange account, a big folder's newest thousand show in seconds and the rest follow, where nothing showed until every message's details had come. (#448)
-- With every message kept on an Exchange account, a big folder listed whole downloads its next thousand at once, where its whole list (half an hour for 57,000 messages) was read again before each. (#448)
-- With every message kept on an Exchange account, more new mail than a thousand coming while a folder downloads, or **Show more** on it, lists the folder again, where the older messages were left out until the next full sync. (#448)
-- With every message kept on an Exchange or JMAP account, MailCraft closed while a folder downloads no longer has messages open with another's text after the next start: the numbers given new messages are kept before their folder's list. (#448)
 - Unread mail is seen at a glance in the message list: a dot in the app colour at the start of its row, by the sender, with its sender and subject in Semibold. The thin bar at the row's edge was hard to see, and looked like the selected folder's in the folder pane. The dot is told without its colour and in any font (#413, #475).
 - An account added says so ("Account added: team@example.org") and opens its Inbox, where its mail comes in, as it syncs; the window closed and nothing said it had worked, unless it was the first account (#466). Added from **File › Info**, that page shows the new account. One with calendars and contacts only opens the calendar, as before.
 - A message's right-click menu starts with a row of icons for **Reply**, **Reply all**, **Forward**, **Archive** and **Delete** (each says its name when pointed at), as Thunderbird's does, and they're no longer in the list under it, which is four lines shorter (#439).

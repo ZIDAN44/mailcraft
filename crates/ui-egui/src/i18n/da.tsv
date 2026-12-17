@@ -2231,6 +2231,9 @@ count	occurrences	forekomster
 	{n} seconds after it's shown	{n} sekunder efter, at den vises
 	Messages kept from each folder	Meddelelser, der beholdes fra hver mappe
 	Messages downloaded in full to read offline	Meddelelser, der hentes i deres helhed til offlinelæsning
+	Size limit for messages downloaded ahead	Størrelsesgrænse for meddelelser, der hentes på forhånd
+	Larger messages are downloaded when opened.	Større meddelelser hentes, når de åbnes.
+	No limit	Ingen grænse
 	Keep messages light in the dark theme	Hold meddelelser lyse i det mørke tema
 	Top bar in the panes' colours	Øverste linje i rudernes farver
 	Use a certificate on this computer	Brug et certifikat på denne computer

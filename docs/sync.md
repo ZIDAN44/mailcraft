@@ -37,8 +37,9 @@ The local cache lives on disk and is managed by the `store` crate (`crates/store
 7. **Download the newest messages ahead:** 40 to start, or as many as **File › Options › Mail**
    sets (All for every message kept), each up to 20 MB (2, 5, 10, 20 MB or no limit). Other
    messages download when opened. One sync downloads at most 1,000, and stops after 200 MB;
-   when there are more, the folder is synced again at once, after any waiting job, until all
-   are here (or until a sync brings none of those it asked for). The folder's list is shown
+   when there are more, the folder is synced again once nothing else waits (what was asked
+   meanwhile and new mail go first), until all are here, a sync brings none of those it asked
+   for, or receiving is cancelled. The folder's list is shown
    before its messages download, and again every 100 messages, with the changes waiting for the
    server put back on it each time. With All, Exchange Online's mail with files is downloaded
    ahead too (Graph lists no sizes): one past the limit is left when it comes, and its size kept,
@@ -123,7 +124,8 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
   - It sends the message's MIME source with `sendMail`.
   - With every message kept, a folder's first sync lists its newest 1000 and each next one four
     times as many (`listed_now` in `exchange/window.rs`), one after another, so a folder of
-    tens of thousands shows in seconds. EWS does the same.
+    tens of thousands shows in seconds. EWS does the same. A part takes nothing
+    out of the list; the listing that ends it does.
   - Once a folder is listed whole, the syncs that only download its next batch ahead list just
     its newest 1000 (`SyncOptions::newest_only`), for new mail, and take nothing out; what was
     removed on the server goes with the next full sync's whole listing.
