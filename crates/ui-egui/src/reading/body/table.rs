@@ -435,9 +435,11 @@ pub(super) fn room_margin(p: [f32; 4]) -> Margin {
 
 /// The width each column of a table asks for: the first cell of one column that sets one, in any
 /// row (HTML sizes a whole column so; only the first row set it in a report whose other rows then
-/// lined up elsewhere).
+/// lined up elsewhere). A width in pixels is with the room that cell keeps beside it (#445), which
+/// the cells of the other rows leave too.
 pub(crate) fn column_widths(rows: &[Vec<mime::layout::Cell>]) -> Vec<Option<mime::layout::Width>> {
-    let mut out: Vec<Option<mime::layout::Width>> = Vec::new();
+    use mime::layout::Width;
+    let mut out: Vec<Option<Width>> = Vec::new();
     for row in rows {
         let mut col = 0usize;
         for c in row {
@@ -449,7 +451,10 @@ pub(crate) fn column_widths(rows: &[Vec<mime::layout::Cell>]) -> Vec<Option<mime
                 if let (Some(slot), Some(w)) = (out.get_mut(col), c.width)
                     && slot.is_none()
                 {
-                    *slot = Some(w);
+                    *slot = Some(match w {
+                        Width::Px(px) => Width::Px(px.saturating_add(u32::from(c.beside[0]) + u32::from(c.beside[1]))),
+                        share => share,
+                    });
                 }
             }
             col = col.saturating_add(span);

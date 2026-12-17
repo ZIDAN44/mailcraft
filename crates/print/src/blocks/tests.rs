@@ -314,3 +314,20 @@ fn a_table_that_says_no_place_goes_where_its_cells_content_goes() {
     let own = in_centred_cell(button(Align::Right));
     assert!(own > 300.0, "where it says: {own}");
 }
+
+/// A cell that asks for a share of the row (`width: 50%; margin-right: 20px`) is that wide, the
+/// room beside it outside its colour: it was narrower by that room.
+#[test]
+fn a_cells_share_is_its_own_width_without_the_room_beside_it() {
+    let mut first = cell("Note");
+    first.background = Some([1, 2, 3]);
+    first.width = Some(Width::Percent(50.0));
+    first.beside = [20.0, 0.0];
+    let mut second = cell("Next");
+    second.background = Some([4, 5, 6]);
+    let t = Table { rows: vec![vec![first, second]], ..Default::default() };
+    let (ops, _) = laid(&[Block::Table(t)], 400.0);
+    let f = fills(&ops);
+    let (a, b) = (f.iter().find(|x| x.4 == [1, 2, 3]).unwrap(), f.iter().find(|x| x.4 == [4, 5, 6]).unwrap());
+    assert!((a.2 - 200.0).abs() < 0.01 && (b.0 - 220.0).abs() < 0.01, "{a:?} {b:?}");
+}

@@ -268,7 +268,10 @@ impl Lay<'_, '_> {
                         c.fit.max = c.fit.max.max(fit.max);
                         match cell.width {
                             Some(Width::Pt(w)) if c.fixed.is_none() && c.percent.is_none() => c.fixed = Some(w + beside),
-                            Some(Width::Percent(p)) if c.fixed.is_none() && c.percent.is_none() => c.percent = Some(p.clamp(0.0, 100.0)),
+                            Some(Width::Percent(p)) if c.fixed.is_none() && c.percent.is_none() => {
+                                c.percent = Some(p.clamp(0.0, 100.0));
+                                c.beside = beside;
+                            }
                             _ => {}
                         }
                     }
@@ -298,8 +301,10 @@ impl Lay<'_, '_> {
     /// between its cells); `stretch`: the table sets its width, so what's left over is shared too.
     fn columns(cols: &[Column], inner: f32, stretch: bool) -> Vec<f32> {
         let inner = inner.max(NARROWEST);
-        let mut w: Vec<f32> =
-            cols.iter().map(|c| c.fixed.map(|f| f.max(c.fit.min).min(inner)).or(c.percent.map(|p| inner * p / 100.0)).unwrap_or(-1.0)).collect();
+        let mut w: Vec<f32> = cols
+            .iter()
+            .map(|c| c.fixed.map(|f| f.max(c.fit.min).min(inner)).or(c.percent.map(|p| inner * p / 100.0 + c.beside)).unwrap_or(-1.0))
+            .collect();
         let taken: f32 = w.iter().filter(|x| **x >= 0.0).sum();
         let rest = (inner - taken).max(0.0);
         let auto: Vec<usize> = (0..cols.len()).filter(|i| w.get(*i).is_some_and(|x| *x < 0.0)).collect();
@@ -475,6 +480,8 @@ struct Column {
     fit: Fit,
     fixed: Option<f32>,
     percent: Option<f32>,
+    /// The room beside the cell whose share `percent` is: its column is that much wider.
+    beside: f32,
 }
 
 /// A table measured: what each of its columns needs, what it needs across, and the tables in
