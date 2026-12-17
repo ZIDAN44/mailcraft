@@ -12,7 +12,8 @@
 //! MailCraft: it is read from `MAILCRAFT_GOOGLE_CLIENT_ID` / `MAILCRAFT_GOOGLE_CLIENT_SECRET` and
 //! `MAILCRAFT_MICROSOFT_CLIENT_ID`, at run time or baked in at build time. Without one, a
 //! provider isn't offered. `MAILCRAFT_MICROSOFT_REDIRECT_URI` names the redirect a Microsoft
-//! client was registered with when that isn't the listener here (`pasted.rs`).
+//! client was registered with when that isn't the listener here (`pasted.rs`); an
+//! organisation's own registration ([`OrganisationApp`]) ignores it and always comes back here.
 
 use std::io::{ErrorKind, Write};
 use std::net::{TcpListener, TcpStream};
@@ -104,7 +105,8 @@ fn microsoft(org: Option<&OrganisationApp>) -> Option<Provider> {
     })
 }
 
-/// `MAILCRAFT_MICROSOFT_REDIRECT_URI`, when it's an http(s) address.
+/// `MAILCRAFT_MICROSOFT_REDIRECT_URI`, when it's an http(s) address: for the client
+/// `MAILCRAFT_MICROSOFT_CLIENT_ID` names, never an organisation's own.
 fn microsoft_redirect() -> Option<String> {
     let r = setting("MAILCRAFT_MICROSOFT_REDIRECT_URI", option_env!("MAILCRAFT_MICROSOFT_REDIRECT_URI"))?;
     let usable = (r.starts_with("https://") || r.starts_with("http://")) && !r.chars().any(|c| c.is_whitespace() || c.is_control());

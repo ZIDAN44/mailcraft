@@ -14,7 +14,7 @@ program from taking over the sign-in.
 | Variable | What it holds |
 |---|---|
 | `MAILCRAFT_MICROSOFT_CLIENT_ID` | The Application (client) ID of a Microsoft Entra app |
-| `MAILCRAFT_MICROSOFT_REDIRECT_URI` | Optional: that app's redirect URI, when it isn't this computer ([below](#a-client-whose-redirect-isnt-this-computer)) |
+| `MAILCRAFT_MICROSOFT_REDIRECT_URI` | Optional: that app's redirect URI, when it isn't this computer ([below](#a-client-whose-redirect-isnt-this-computer)); not used for [an organisation's own app](#an-organisations-own-app) |
 | `MAILCRAFT_GOOGLE_CLIENT_ID` | The client ID of a Google "Desktop app" client |
 | `MAILCRAFT_GOOGLE_CLIENT_SECRET` | That client's secret, which isn't secret for installed apps |
 
