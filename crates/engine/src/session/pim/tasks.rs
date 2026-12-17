@@ -43,6 +43,15 @@ pub struct ListedTask<'a> {
     pub at: usize,
 }
 
+impl<'a> ListedTask<'a> {
+    /// What puts those that tie (a task in two accounts) in one order too: the accounts come in none
+    /// of their own, and an agent reads the tasks a page at a time. Borrowed (the uid was copied for
+    /// every task, every frame).
+    fn last(&self) -> (&'a str, &'a str, &'a str) {
+        (self.task.uid.as_str(), self.account, self.list)
+    }
+}
+
 /// How tasks are listed (Outlook's Arrange by for tasks). Done ones go last whichever it is.
 /// Those but A to Z and Last changed put them under headings, as Outlook's do (issue #325):
 /// [`Session::task_lines`].
@@ -191,15 +200,14 @@ impl Session {
         // No due day sorts after every due day.
         let due = |r: &ListedTask<'_>| r.task.due.unwrap_or(i64::MAX);
         let rank = |r: &ListedTask<'_>| std::cmp::Reverse(r.task.priority);
-        // The uid borrowed (it was copied for every task, every frame).
         match self.prefs.tasks_order {
             // Under their headings, by due day ([`Session::task_lines`]).
             TasksOrder::Due | TasksOrder::Categories | TasksOrder::Status | TasksOrder::List => {
-                out.sort_by_cached_key(|r| (r.task.is_done(), due(r), rank(r), title(r), r.task.uid.as_str()))
+                out.sort_by_cached_key(|r| (r.task.is_done(), due(r), rank(r), title(r), r.last()))
             }
-            TasksOrder::Priority => out.sort_by_cached_key(|r| (r.task.is_done(), rank(r), due(r), title(r), r.task.uid.as_str())),
-            TasksOrder::Title => out.sort_by_cached_key(|r| (r.task.is_done(), title(r), r.task.uid.as_str())),
-            TasksOrder::Modified => out.sort_by_key(|r| (r.task.is_done(), std::cmp::Reverse(r.task.modified), r.task.uid.as_str())),
+            TasksOrder::Priority => out.sort_by_cached_key(|r| (r.task.is_done(), rank(r), due(r), title(r), r.last())),
+            TasksOrder::Title => out.sort_by_cached_key(|r| (r.task.is_done(), title(r), r.last())),
+            TasksOrder::Modified => out.sort_by_key(|r| (r.task.is_done(), std::cmp::Reverse(r.task.modified), r.last())),
         }
         out
     }

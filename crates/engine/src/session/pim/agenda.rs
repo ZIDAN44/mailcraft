@@ -195,7 +195,10 @@ impl Session {
     pub fn agenda(&self, from: i64, to: i64) -> Vec<AgendaItem> {
         let mut out = self.agenda_where(from, to, |account, cal| self.calendar_shown(account, &cal.id));
         self.free_busy_items(from, to, &mut out);
-        out.sort_by(|a, b| (b.all_day, a.start, &a.summary).cmp(&(a.all_day, b.start, &b.summary)));
+        // Those that tie (a meeting in two accounts) in one order too: the accounts come in none of
+        // their own, and an agent reads the calendar a page at a time.
+        let place = |i: &AgendaItem| (i.account.clone(), i.calendar.clone(), i.uid.clone(), i.occurrence);
+        out.sort_by(|a, b| (b.all_day, a.start, &a.summary).cmp(&(a.all_day, b.start, &b.summary)).then_with(|| place(a).cmp(&place(b))));
         out
     }
 
