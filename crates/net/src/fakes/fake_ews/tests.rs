@@ -776,6 +776,18 @@ fn ews_signs_in_with_a_token() {
     assert_eq!((d.refused, d.handshakes), (1, 0), "one refusal, and no other way tried");
 }
 
+/// A check answered with a response message that failed (HTTP 200, `ResponseClass="Error"`)
+/// doesn't connect, signed in with a password or a token.
+#[test]
+fn a_check_refused_in_its_answer_does_not_connect() {
+    let server = serve(Data { token: Some("t1".into()), ..Data::default() });
+    let e = crate::ews::Client::connect_with_token(&server.url, "t1", "riley@contoso.example", None).err().unwrap();
+    assert!(matches!(&e, crate::NetError::No(m) if m.contains("ErrorFolderNotFound")), "{e}");
+    let server = serve(Data::default());
+    let e = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").err().unwrap();
+    assert!(matches!(&e, crate::NetError::No(m) if m.contains("ErrorFolderNotFound")), "{e}");
+}
+
 /// An OAuth account through EWS whose token Exchange refuses gets a new one from the refresh
 /// token kept, and goes on; it isn't asked to sign in again.
 #[test]

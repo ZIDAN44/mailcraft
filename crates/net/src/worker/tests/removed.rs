@@ -167,7 +167,9 @@ fn a_server_autodiscovered_as_its_account_is_removed_isnt_kept() {
 #[test]
 fn a_server_an_earlier_version_autodiscovered_is_checked_once() {
     use crate::fakes::fake_ews::{Data, PASSWORD, account, serve};
-    let server = serve(Data::default());
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
     // The other: whoever connects to it is counted.
     let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     other.set_nonblocking(true).unwrap();
