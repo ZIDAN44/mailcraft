@@ -29,15 +29,16 @@ fn begin(p: &Provider, redirect: &str, login_hint: &str) -> Result<Pending> {
 }
 
 /// Trade the code in the address the user pasted for tokens. A refusal says the provider's
-/// reason; an address from another sign-in (its `state` not this one's) is refused.
+/// reason; an address from another sign-in (its `state` not this one's), code or refusal, is
+/// refused.
 fn finish(p: &Provider, pending: &Pending, pasted: &str) -> Result<Signed> {
     match sign_in_address(pasted).map_err(NetError::Auth)? {
-        SignInAddress::Refused { error, description } => {
+        SignInAddress::Refused { state, .. } | SignInAddress::Code { state, .. } if state != pending.state => {
+            Err(NetError::Auth("that address is from another sign-in: sign in again, and paste the address it ends on".into()))
+        }
+        SignInAddress::Refused { error, description, .. } => {
             let why = if description.is_empty() { error } else { format!("{error}: {description}") };
             Ok(Signed::Refused(NetError::Auth(format!("{} didn't sign you in ({why})", p.name))))
-        }
-        SignInAddress::Code { state, .. } if state != pending.state => {
-            Err(NetError::Auth("that address is from another sign-in: sign in again, and paste the address it ends on".into()))
         }
         SignInAddress::Code { code, .. } => token_request(
             p,
@@ -121,15 +122,20 @@ mod tests {
         assert_eq!(param(&page, "code_challenge"), challenge);
     }
 
-    /// A refusal shows the provider's reason; an address from another sign-in, junk, or none
-    /// given isn't traded at all.
+    /// A refusal shows the provider's reason; an address from another sign-in (a code or a
+    /// refusal), junk, or none given isn't traded at all.
     #[test]
     fn a_pasted_refusal_or_wrong_address_trades_nothing() {
         let (base, seen) = crate::http::tests::serve(vec![]);
         let p = Provider { redirect: Some(REDIRECT.into()), ..local(&format!("{base}/token")) };
-        let answers: [(&dyn Fn(&str) -> std::result::Result<String, String>, &str); 4] = [
-            (&|_| Ok(format!("{REDIRECT}?error=access_denied&error_description=AADSTS65004%3a+declined")), "access_denied: AADSTS65004: declined"),
+        let answers: [(&dyn Fn(&str) -> std::result::Result<String, String>, &str); 6] = [
+            (
+                &|u| Ok(format!("{REDIRECT}?error=access_denied&error_description=AADSTS65004%3a+declined&state={}", param(u, "state"))),
+                "access_denied: AADSTS65004: declined",
+            ),
             (&|_| Ok(format!("{REDIRECT}?code=c&state=someone-elses")), "another sign-in"),
+            (&|_| Ok(format!("{REDIRECT}?error=access_denied&state=someone-elses")), "another sign-in"),
+            (&|_| Ok(format!("{REDIRECT}?error=access_denied")), "another sign-in"),
             (&|_| Ok("not an address".into()), "no sign-in code"),
             (&|_| Err("the sign-in wasn't finished in time".into()), "in time"),
         ];

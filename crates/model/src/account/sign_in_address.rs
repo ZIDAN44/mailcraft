@@ -11,15 +11,16 @@ const REASON_MAX: usize = 400;
 pub enum SignInAddress {
     /// Signed in: the code to trade for tokens, and the `state` the sign-in was asked with.
     Code { code: String, state: String },
-    /// Refused or cancelled: the provider's `error` and its `error_description`.
-    Refused { error: String, description: String },
+    /// Refused or cancelled: the provider's `error` and its `error_description`, and the
+    /// `state` it came back with (empty when there's none).
+    Refused { error: String, description: String, state: String },
 }
 
 impl std::fmt::Debug for SignInAddress {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             SignInAddress::Code { .. } => f.write_str("Code(<redacted>)"),
-            SignInAddress::Refused { error, description } => write!(f, "Refused({error:?}, {description:?})"),
+            SignInAddress::Refused { error, description, .. } => write!(f, "Refused({error:?}, {description:?})"),
         }
     }
 }
@@ -42,7 +43,8 @@ pub fn sign_in_address(pasted: &str) -> Result<SignInAddress, String> {
     let get = |k: &str| q.iter().chain(&f).find(|(n, v)| n == k && !v.is_empty()).map(|(_, v)| v.clone());
     if let Some(error) = get("error") {
         let description = get("error_description").unwrap_or_default();
-        return Ok(SignInAddress::Refused { error: clean(&error), description: clean(&description) });
+        let state = get("state").unwrap_or_default();
+        return Ok(SignInAddress::Refused { error: clean(&error), description: clean(&description), state });
     }
     match (get("code"), get("state")) {
         (Some(code), Some(state)) => Ok(SignInAddress::Code { code, state }),
@@ -92,7 +94,11 @@ mod tests {
         let a = "https://login.example/nativeclient?error=access_denied&error_description=AADSTS65004%3a+User+declined+%0d%0aconsent.&state=s";
         assert_eq!(
             sign_in_address(a),
-            Ok(SignInAddress::Refused { error: "access_denied".into(), description: "AADSTS65004: User declined consent.".into() })
+            Ok(SignInAddress::Refused {
+                error: "access_denied".into(),
+                description: "AADSTS65004: User declined consent.".into(),
+                state: "s".into()
+            })
         );
         let long = format!("https://x.example/?error=e&error_description={}", "%C3%A9".repeat(1000));
         let Ok(SignInAddress::Refused { description, .. }) = sign_in_address(&long) else { panic!("{long}") };
