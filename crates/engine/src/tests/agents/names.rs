@@ -52,14 +52,24 @@ fn search_reads_the_files_names() {
     assert_eq!(found(&mut s, "paperwork -attachment:invoice"), ["Other file"]);
 }
 
-/// The index cuts a message's text at a million characters; agents' search reads past it.
+/// Lines their sender wrapped softly are read joined.
 #[test]
-fn search_reads_a_message_longer_than_the_index_keeps() {
-    let mut s = sample_session("agents-names-long");
+fn search_reads_flowed_text() {
+    let mut s = sample_session("agents-names-flowed");
     let key = next_key(&s, "sample", "INBOX");
-    let body = format!("{}deadlock", "filler ".repeat(200_000));
-    file_whole(&mut s, key, format!("From: Kai <kai@archive.example>\r\nSubject: Log\r\n\r\n{body}\r\n").as_bytes());
-    assert_eq!(found(&mut s, "deadlock"), ["Log"]);
-    assert_eq!(found(&mut s, "deadlock -absent"), ["Log"]);
-    assert!(found(&mut s, "deadlock attachment:filler").is_empty());
+    let raw = "From: Kai <kai@archive.example>\r\nSubject: Flowed\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; format=flowed; delsp=yes\r\n\r\nOne para \r\ngraph.\r\n";
+    file_whole(&mut s, key, raw.as_bytes());
+    assert_eq!(found(&mut s, "paragraph"), ["Flowed"]);
+}
+
+/// Every file's name is read, however many there are.
+#[test]
+fn search_reads_every_files_name() {
+    let mut s = sample_session("agents-names-many");
+    let files: Vec<String> = (0..1_100).map(|i| format!("page{i}.pdf")).collect();
+    let files: Vec<&str> = files.iter().map(String::as_str).collect();
+    let key = next_key(&s, "sample", "INBOX");
+    file_whole(&mut s, key, &mail("Many", "All of them.", &files));
+    assert_eq!(found(&mut s, "attachment:page1099"), ["Many"]);
+    assert!(found(&mut s, "attachment:page0 -attachment:page1099").is_empty());
 }
