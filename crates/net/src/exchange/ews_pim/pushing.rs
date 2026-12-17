@@ -254,6 +254,13 @@ pub(super) fn event_updates(e: &CalEvent, fields: &[(&'static str, String)], the
 /// simplest replaced whole.
 pub(super) fn push_cards(c: &Client, pim: &Pim, out: &mut DavSync) {
     for k in pim.cards.iter().filter(|k| k.dirty) {
+        let picture = super::photo::card_picture(&k.card);
+        // A picture the card couldn't have (too big to be read here, say) is put back as it was:
+        // made again, the contact would lose it.
+        let kept = match k.href.strip_prefix("contact:") {
+            Some(old) if picture.is_none() => super::photo::unread_picture(c, old),
+            _ => None,
+        };
         if let Some(old) = k.href.strip_prefix("contact:")
             && let Err(e) = delete(c, old)
             && !crate::ews::gone(&e)
@@ -267,7 +274,18 @@ pub(super) fn push_cards(c: &Client, pim: &Pim, out: &mut DavSync) {
         ));
         match r {
             Ok(m) => {
-                let (id, etag) = id_and_key(m.find("ItemId"));
+                let (id, mut etag) = id_and_key(m.find("ItemId"));
+                // Its picture goes up with it, as Outlook attaches it: made again, it would have none.
+                let attached = match (&picture, &kept) {
+                    (Some((kind, data)), _) => Some(super::photo::attach_picture(c, (&id, &etag), kind, data)),
+                    (None, Some(kept)) => Some(super::photo::attach_kept(c, (&id, &etag), kept)),
+                    (None, None) => None,
+                };
+                match attached {
+                    Some(Ok(key)) => etag = key,
+                    Some(Err(e)) => out.errors.push(format!("{}: its picture: {e}", k.card.display())),
+                    None => {}
+                }
                 out.pushed_cards.push(StoredCard { book: CONTACTS.into(), href: format!("contact:{id}"), etag, card: k.card.clone(), dirty: false });
             }
             Err(x) => out.errors.push(format!("{}: {x}", k.card.display())),

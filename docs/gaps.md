@@ -155,13 +155,13 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 - **Impact:** On Exchange Online (Microsoft 365) and Gmail, colleagues show their initials, not
   the photos their organisation has. Your own photo isn't shown for your account, and a
-  contact's picture can't be added or changed in an Exchange account's contacts (it can on
-  this computer and in CardDAV address books).
+  contact's picture can't be added or changed in a Microsoft 365 account's contacts (it can on
+  this computer, in CardDAV address books and in an on-premises Exchange account's contacts).
 - **Workaround:** Save the photo in the person's contact elsewhere (Outlook, a phone, the
   address book's website): it shows here once the address book syncs.
 - **Cause:** Only on-premises Exchange is asked for photos (`GetUserPhoto`); Microsoft Graph's
-  own photo request isn't made yet. Exchange contacts are sent field by field, and a picture
-  isn't one of them (Graph's contact photo and EWS's contact-photo attachment aren't sent).
+  own photo request isn't made yet. Microsoft 365 contacts are sent field by field, and a picture
+  isn't one of them (Graph's contact photo isn't sent).
 
 ### 12. Meetings: what isn't done yet
 
