@@ -76,7 +76,7 @@ pub(super) fn an_exchange_account_end_to_end<S: Exchange>(
             .into_bytes()
     };
     let inbox = server.folder("Inbox", None, Some("inbox"));
-    server.folder("Drafts", None, Some("drafts"));
+    let drafts = server.folder("Drafts", None, Some("drafts"));
     let sent = server.folder("Sent Items", None, Some("sentitems"));
     let trash = server.folder("Deleted Items", None, Some("deleteditems"));
     server.folder("Outbox", None, Some("outbox"));
@@ -264,6 +264,14 @@ pub(super) fn an_exchange_account_end_to_end<S: Exchange>(
     assert!(store.load_folder("a1", "Drafts").unwrap().messages.iter().any(|m| m.flags.draft));
     pool.submit(Job::SaveDraft { account: "a1".into(), raw: mail("Draft two", "d2"), folder: "Drafts".into(), replaces: Some(draft) });
     eventually("one draft left", || server.drafts() == 1);
+    // Saved again before Drafts was listed after that save (the session knows no copy to
+    // replace, and hands the same Message-ID): the copy of that Message-ID goes, as on IMAP,
+    // rather than staying in Drafts once the message is sent (#462).
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: mail("Draft three", "d2"), folder: "Drafts".into(), replaces: None });
+    eventually("saved again", || server.holds(&drafts, "Draft three"));
+    eventually("the earlier copy of the same Message-ID replaced", || server.drafts() == 1);
+    let listed = || store.load_folder("a1", "Drafts").unwrap().messages.iter().map(|m| m.subject.clone()).collect::<Vec<_>>();
+    eventually("Drafts listed with the newer copy alone", || listed() == ["Draft three"]);
 
     // A folder marked read, mail not synced here too (issue #197).
     let unread: Vec<String> = (0..3)

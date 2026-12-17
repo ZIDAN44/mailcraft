@@ -1,5 +1,5 @@
 //! A folder of many messages: a sync that finds nothing changed keeps them all and asks the
-//! server for none (and takes time in step with the folder, not its square).
+//! server for none, only what changed (and takes time in step with the folder, not its square).
 
 use mailcraft_store::Store;
 
@@ -54,7 +54,9 @@ fn a_quiet_sync_of_a_large_folder_keeps_every_message_and_asks_for_none() {
     let (_, _, again, calls, store) = sync_then_again(&server, n, "graph-large-quiet", 1);
     assert_eq!((again.new, again.removed, again.changed), (0, 0, 0));
     assert!(!calls.iter().any(|c| per_message(c)), "no details asked for: {calls:?}");
-    assert!(calls.iter().filter(|c| c.contains("/messages?")).count() >= 3, "the listing came in pages: {calls:?}");
+    // Issue #460: what changed asked, not the folder listed again.
+    assert_eq!(calls.iter().filter(|c| c.contains("/messages/delta?")).count(), 1, "{calls:?}");
+    assert!(!calls.iter().any(|c| c.contains("/messages?")), "not listed again: {calls:?}");
     let fs = store.load_folder("a1", "INBOX").unwrap();
     assert_eq!(fs.messages.len(), n as usize);
     let uids: std::collections::HashSet<u32> = fs.messages.iter().map(|m| m.key.uid).collect();

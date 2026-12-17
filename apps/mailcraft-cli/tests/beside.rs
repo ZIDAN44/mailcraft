@@ -1,6 +1,10 @@
 //! An Outlook data file whose copy beside it is an account in another MailCraft data folder (the
 //! app's, closed): the CLI, on a data folder of its own, is refused it with an error naming that
-//! folder, and opens it when told to take it over.
+//! folder, and opens it when told to take it over. And what an account has beside its settings, its
+//! secret keys in the keychain, when it moves to Microsoft Graph ([`moving`]).
+
+#[path = "beside/moving.rs"]
+mod moving;
 
 use std::path::Path;
 use std::process::Command;

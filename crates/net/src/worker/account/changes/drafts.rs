@@ -502,8 +502,22 @@ impl Worker {
                 .ok_or_else(|| NetError::Closed("the account was removed".into()))??;
             return Ok((folder.to_string(), false));
         }
+        // An API server's earlier copies of the same draft (#462): filed by a save the session
+        // didn't know of yet (Drafts not listed after it), so the next save replaced nothing, and
+        // a copy stayed in Drafts after the message was sent. Looked for where IMAP's are, below.
+        let api = matches!(self.conn, Some(Conn::Jmap(_) | Conn::Graph(_) | Conn::Ews(_)));
+        let found = if api { self.drafts_there(folder) } else { None };
+        let folder = found.as_deref().unwrap_or(folder);
+        let earlier = if api && (again || replaces.is_none()) { self.listed_copies(folder, message_id, replaces.as_ref()) } else { Vec::new() };
         if let Some(r) = self.conn.as_mut().and_then(|c| c.file_api_draft(&self.jstate, folder, raw, replaces.as_ref())) {
             r?;
+            // Only the replaced copy's failure is the filing's, as on IMAP ([`Self::remove_copies`]).
+            if !earlier.is_empty()
+                && let Some(c) = self.conn.as_mut()
+                && let Err(e) = c.apply_remote(&self.jstate, &Op::Expunge { keys: earlier }, None)
+            {
+                log::info!("{}: an earlier copy of a draft stays: {e}", self.acc.id);
+            }
             return Ok((folder.to_string(), false));
         }
         // A server without Drafts gets one, as it gets Sent Items: once its folders are known
@@ -539,6 +553,37 @@ impl Worker {
         let (filed, made) = self.file_in(&filed, FolderRole::Drafts, "\\Draft \\Seen", &copy)?;
         self.remove_copies(&own, replaces, trash.as_deref())?;
         Ok((filed, made))
+    }
+
+    /// Where the API server has Drafts, when it has no `folder`: its folders not listed yet, or
+    /// Drafts under another name there (an account moved to Microsoft Graph files the drafts it
+    /// kept over IMAP before its first sync). `None`: `folder` it is.
+    fn drafts_there(&mut self, folder: &str) -> Option<String> {
+        let there = |w: &Self| w.folders.iter().find(|f| f.role == FolderRole::Drafts && w.jstate.mailbox(&f.path).is_ok()).map(|f| f.path.clone());
+        if self.jstate.mailbox(folder).is_ok() {
+            return None;
+        }
+        there(self).or_else(|| {
+            self.relist_as(self.main.is_some());
+            there(self)
+        })
+    }
+
+    /// The copies of a draft (its Message-ID) in `folder` on an API server, as this computer last
+    /// listed it (each filing lists it again), but the copy the filing replaces (`but`): its own,
+    /// as the session finds the copy it sends from Drafts by its Message-ID. Sixteen at most.
+    fn listed_copies(&self, folder: &str, message_id: &str, but: Option<&MessageKey>) -> Vec<MessageKey> {
+        if message_id.is_empty() {
+            return Vec::new();
+        }
+        let Ok(listed) = self.store.load_folder(&self.acc.id, folder) else { return Vec::new() };
+        listed
+            .messages
+            .iter()
+            .filter(|m| mailcraft_model::thread::norm_id(&m.message_id) == message_id && Some(&m.key) != but)
+            .map(|m| m.key.clone())
+            .take(16)
+            .collect()
     }
 
     /// A draft filed on the server (`source`: what it is; `filed`: where, and whether that folder
@@ -588,15 +633,22 @@ impl Worker {
     /// when the account connects, and said done, so the message held for it goes; one that can't
     /// be kept is said so, and the message comes back (#53). Those the pool kept as it stopped
     /// this worker are left to it, and those read from the kept drafts' file stay there.
+    /// A message still to be sent waits in the Outbox.
     pub(crate) fn keep_unsaved_drafts(&mut self, rx: &Receiver<Job>) {
         self.drain(rx);
         let mut kept_here = false;
         for job in std::mem::take(&mut self.queue) {
             // Mail that was to be copied here stays where it is, and that's said: unanswered,
             // it couldn't be moved again until MailCraft started again.
-            if let Job::FileCopies { account, folder, mail, moved } = job {
+            if let Job::FileCopies { account, folder, mail, moved, .. } = job {
                 let failed = mail.into_iter().map(|(k, _)| (k, "the account's connection stopped first".to_string())).collect();
                 self.sink.emit(Event::CopiesFiled { account, folder, done: Vec::new(), failed, moved });
+                continue;
+            }
+            // Handed over by the second connection as this one stopped (found in the thirty-second
+            // review: unanswered, a message closed while it was being sent was lost).
+            if let Job::Send { id, raw, from, recipients, sent_folder, .. } = job {
+                self.keep_unsent(id, &raw, &from, &recipients, sent_folder, &NetError::Refused("the account's connection stopped first".into()));
                 continue;
             }
             let Job::SaveDraft { raw, folder, replaces, .. } = job else { continue };
@@ -645,6 +697,13 @@ impl Worker {
             return true;
         }
         !saves.said_by_pool.contains(&hash)
+    }
+
+    /// Whether what waits for the account (its Outbox, its changes) is another connection's now:
+    /// this one stopped, or its account removed, or moved under the same id (found in the
+    /// thirty-third review: a message Microsoft Graph was sending was sent again over SMTP).
+    pub(crate) fn let_go_of(&self) -> bool {
+        self.stopped() || self.removed()
     }
 
     /// Whether the pool has stopped this worker ([`Stopped`]).

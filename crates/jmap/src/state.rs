@@ -16,6 +16,13 @@ pub struct State {
     /// newest window while the server has them there.
     #[serde(default)]
     pub found: BTreeMap<String, Vec<u32>>,
+    /// Microsoft Graph's delta links (issue #460), by folder id: asked, each says what changed
+    /// in its folder since the last ask.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub deltas: BTreeMap<String, String>,
+    /// The server refused a delta query on this run: its folders are listed whole.
+    #[serde(skip)]
+    pub delta_refused: bool,
     #[serde(skip)]
     pub(super) numbers: HashMap<u32, String>,
 }
@@ -46,6 +53,11 @@ impl State {
         self.ids.insert(id.to_string(), self.next);
         self.numbers.insert(self.next, id.to_string());
         self.next
+    }
+
+    /// The number a message id was given, if any (none given here).
+    pub fn number_of(&self, id: &str) -> Option<u32> {
+        self.ids.get(id).copied()
     }
 
     pub fn id(&self, n: u32) -> Option<&str> {

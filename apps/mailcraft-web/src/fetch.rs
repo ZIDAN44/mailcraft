@@ -1,5 +1,7 @@
 //! HTTP through the browser's `fetch`, for the JMAP transport and pictures.
 
+use std::rc::Rc;
+
 use mailcraft_jmap::{Error, Request, Response, Result};
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen_futures::JsFuture;
@@ -7,21 +9,38 @@ use wasm_bindgen_futures::JsFuture;
 use crate::js;
 
 /// The browser's HTTP client.
-#[derive(Clone, Copy, Default)]
-pub struct Fetch;
+#[derive(Clone, Default)]
+pub struct Fetch {
+    /// The origins the site's own sign-in (its cookies) goes to (issue #457): those the site's
+    /// profile names, and the page's. None: no cookies go anywhere.
+    cookies: Option<Rc<[String]>>,
+}
+
+impl Fetch {
+    /// A client that sends the browser's cookies to `origins` (and to no other).
+    pub fn with_cookies(origins: Rc<[String]>) -> Fetch {
+        Fetch { cookies: Some(origins) }
+    }
+
+    /// Whether the site's sign-in goes with a request to `url`.
+    fn cookies_for(&self, url: &str) -> bool {
+        self.cookies.as_ref().is_some_and(|o| crate::origin::origin_of(url).is_some_and(|u| o.contains(&u)))
+    }
+}
 
 /// A request as the JMAP transport and the event stream send it: CORS, and no cookies to other
-/// sites (credentials go in the `Authorization` header only); `cache` when it's not the default.
+/// sites (credentials go in the `Authorization` header only), but where `cookies` (the site's
+/// own sign-in, to the origins it names); `cache` when it's not the default.
 fn request<'a>(
     method: &str,
     url: &str,
     headers: impl IntoIterator<Item = (&'a str, &'a str)>,
     body: &[u8],
-    cache: Option<web_sys::RequestCache>,
+    (cache, cookies): (Option<web_sys::RequestCache>, bool),
 ) -> Result<web_sys::Request> {
     let init = web_sys::RequestInit::new();
     init.set_method(method);
-    init.set_credentials(web_sys::RequestCredentials::Omit);
+    init.set_credentials(if cookies { web_sys::RequestCredentials::Include } else { web_sys::RequestCredentials::Omit });
     init.set_mode(web_sys::RequestMode::Cors);
     if let Some(cache) = cache {
         init.set_cache(cache);
@@ -40,7 +59,7 @@ fn request<'a>(
 impl mailcraft_jmap::Http for Fetch {
     async fn send(&self, req: Request) -> Result<Response> {
         let headers = req.headers.iter().map(|(k, v)| (k.as_str(), v.as_str()));
-        let request = request(&req.method, &req.url, headers, &req.body, None)?;
+        let request = request(&req.method, &req.url, headers, &req.body, (None, self.cookies_for(&req.url)))?;
         let window = web_sys::window().ok_or_else(|| Error::Io("no window".into()))?;
         let answer = JsFuture::from(window.fetch_with_request(&request)).await.map_err(|e| {
             // The browser says no more than this when the server doesn't allow this page (CORS).
@@ -93,13 +112,14 @@ async fn next_chunk(reader: &web_sys::ReadableStreamDefaultReader) -> Result<Opt
     field("value").dyn_into::<js_sys::Uint8Array>().map(Some).map_err(|e| Error::Protocol(js(&e)))
 }
 
-/// Read an event stream (a GET with the `Authorization` header), handing each event to `each`
-/// (first an `open` one, once the server has answered) until it says stop (`false`) or the
-/// stream ends.
-pub async fn events(url: &str, auth: &str, each: &mut dyn FnMut(mailcraft_jmap::sse::Sse) -> bool) -> Result<()> {
-    let headers = [("Authorization", auth), ("Accept", "text/event-stream")];
+/// Read an event stream (a GET with the `Authorization` header, or through `http` the site's
+/// sign-in), handing each event to `each` (first an `open` one, once the server has answered)
+/// until it says stop (`false`) or the stream ends.
+pub async fn events(url: &str, (auth, http): (&str, &Fetch), each: &mut dyn FnMut(mailcraft_jmap::sse::Sse) -> bool) -> Result<()> {
+    let accept = [("Accept", "text/event-stream")];
+    let headers = accept.into_iter().chain((!auth.is_empty()).then_some(("Authorization", auth)));
     // Not a `Cache-Control` header: servers that allow pages often don't allow that one.
-    let request = request("GET", url, headers, &[], Some(web_sys::RequestCache::NoStore))?;
+    let request = request("GET", url, headers, &[], (Some(web_sys::RequestCache::NoStore), http.cookies_for(url)))?;
     let window = web_sys::window().ok_or_else(|| Error::Io("no window".into()))?;
     let resp: web_sys::Response =
         JsFuture::from(window.fetch_with_request(&request)).await.map_err(|e| Error::Io(js(&e)))?.dyn_into().map_err(|e| Error::Protocol(js(&e)))?;

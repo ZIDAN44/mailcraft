@@ -250,8 +250,9 @@ impl Session {
         if !cal.method.as_deref().is_some_and(|m| methods.iter().any(|x| m.eq_ignore_ascii_case(x))) {
             return false;
         }
-        let parts: Vec<&CalEvent> = cal.events.iter().filter(|e| e.uid == uid).collect();
-        !parts.is_empty()
+        // One about several meetings isn't this one's, whatever it names.
+        let parts = &cal.events;
+        meeting_of(&cal) == Some(uid)
             && only.is_none_or(|only| parts.iter().all(|e| e.recurrence_id.is_some_and(|r| only.contains(&r))))
             && !parts.iter().any(|e| newer_than(e, upto))
     }

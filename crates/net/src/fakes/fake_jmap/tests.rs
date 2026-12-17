@@ -311,6 +311,18 @@ fn a_jmap_account_syncs_changes_and_sends() {
         let d = data.lock().unwrap();
         d.emails.iter().filter(|e| e.keywords.contains("$draft")).count() == 1
     });
+    // Saved again before the folder was listed after that save (no copy known to replace, the
+    // same Message-ID): the copy of that Message-ID goes too (#462).
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: mail("Draft three", "d2"), folder: "Sent".into(), replaces: None });
+    let drafts = || {
+        let d = data.lock().unwrap();
+        d.emails
+            .iter()
+            .filter(|e| e.keywords.contains("$draft"))
+            .map(|e| d.blobs.get(&e.blob).is_some_and(|b| String::from_utf8_lossy(b).contains("Draft three")))
+            .collect::<Vec<_>>()
+    };
+    eventually("the earlier copy of the same Message-ID replaced", || drafts() == [true]);
 
     // The numbering survives a restart.
     let numbers = jmap_number(&store, &second);

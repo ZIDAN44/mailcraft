@@ -232,7 +232,8 @@ impl Session {
         let mut unset = false;
         for a in &self.accounts {
             let id = a.config.id.as_str();
-            if !self.auto_archives(id) {
+            // An agent's: the accounts it sees alone (found in review).
+            if !self.auto_archives(id) || !self.reaches(id) {
                 continue;
             }
             for f in a.folders.iter().filter(|f| f.selectable && f.path != OUTBOX) {

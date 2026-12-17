@@ -165,12 +165,41 @@ fn an_invitation_on_exchange_is_the_servers_to_put_in_the_calendar() {
         let jobs = s.take_jobs();
         assert!(jobs.iter().any(|j| matches!(j, Job::SyncDav { .. })), "{graph}: the calendar read again: {jobs:?}");
 
+        // Another, to one occurrence of it.
+        let one = CalEvent { recurrence_id: Some(new.start), sequence: 1, ..new.clone() };
+        let ics = mailcraft_model::ical::write(&[one], Some("REQUEST"), NOW);
+        let raw = calendar_mail(ZOE, "Grade review", "text/calendar; method=REQUEST", ics.into_bytes(), "<i3@x>");
+        let only = file_whole(&mut s, mailcraft_model::MessageKey { account: id.clone(), folder: "INBOX".into(), validity: 1, uid: 3 }, &raw);
         // Answered before the server's copy is read: nothing made, nothing mailed.
         s.run("folder.open", &json!({"account": id, "folder": "INBOX"})).unwrap();
         s.run("list.open", &json!({"key": key.to_id()})).unwrap();
         assert!(s.run("invite.respond", &json!({"answer": "accepted"})).is_err(), "{graph}");
         assert!(kept(&s, &id, &new.uid).is_empty(), "{graph}");
         assert!(!mailed(&s.take_jobs()), "{graph}");
+        // Nor handed to someone else (found in GHSA-j6hp-9m89-5m2c's thirty-fourth review; with
+        // Graph, the server mails what's sent of a meeting, and none is), and with an occurrence
+        // of it alone there too, nor answered then (the thirty-fifth).
+        let alone = CalEvent { recurrence_id: Some(new.start), ..new.clone() };
+        for there in [vec![], vec![StoredEvent { calendar: calendar(graph), href: "S3".into(), event: alone, ..Default::default() }]] {
+            s.pim.get_mut(&id).unwrap().events.extend(there.iter().cloned());
+            assert!(s.run("invite.delegate", &json!({"to": "sam@studio.example"})).is_err(), "{graph}");
+            assert_eq!(kept(&s, &id, &new.uid).len(), there.len(), "{graph}");
+            let jobs = s.take_jobs();
+            assert!(!mailed(&jobs) && (graph || jobs.iter().any(|j| matches!(j, Job::SyncDav { .. }))), "{graph}: {jobs:?}");
+            assert!(s.run("invite.respond", &json!({"answer": "tentative"})).is_err(), "{graph}");
+            assert_eq!(kept(&s, &id, &new.uid).len(), there.len(), "{graph}");
+            let jobs = s.take_jobs();
+            assert!(!mailed(&jobs) && jobs.iter().any(|j| matches!(j, Job::SyncDav { .. })), "{graph}: {jobs:?}");
+        }
+        // An invitation to that occurrence is answered on it, as before.
+        s.run("list.open", &json!({"key": only.to_id()})).unwrap();
+        s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+        let parts = kept(&s, &id, &new.uid);
+        let [one] = &parts[..] else { panic!("{graph}: {parts:?}") };
+        assert_eq!((one.href.as_str(), one.event.attendees[0].partstat.as_str()), ("S3", "ACCEPTED"), "{graph}");
+        s.take_jobs();
+        s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        s.pim.get_mut(&id).unwrap().events.retain(|e| e.event.uid != new.uid);
 
         // The server's copy comes with the sync: the meeting is there once, and answered there.
         let theirs = StoredEvent { calendar: calendar(graph), href: "S2".into(), etag: "ck".into(), event: new.clone(), dirty: false };
@@ -187,5 +216,41 @@ fn an_invitation_on_exchange_is_the_servers_to_put_in_the_calendar() {
         let [one] = &parts[..] else { panic!("{graph}: {parts:?}") };
         assert_eq!((one.href.as_str(), one.event.attendees[0].partstat.as_str()), ("S2", "ACCEPTED"));
         assert!(!mailed(&s.take_jobs()), "{graph}");
+    }
+}
+
+/// A series made here with one occurrence changed, stored by an Exchange server that names it by
+/// a uid of its own: the occurrence follows it and goes next (found testing #506 on grommunio:
+/// it kept the uid the series no longer had, and was never sent).
+#[test]
+fn a_new_series_changed_occurrence_follows_the_uid_exchange_gives() {
+    for graph in KINDS {
+        let (mut s, id, series) = exchange_meeting("new-uid", graph);
+        let cal = calendar(graph);
+        let made = CalEvent { uid: "made@here.example".into(), organizer: None, attendees: vec![], summary: "Stand-up".into(), ..series };
+        let moved = CalEvent { rrule: None, recurrence_id: Some(made.start + 7 * 86_400), summary: "Moved".into(), ..made.clone() };
+        let part = |event: &CalEvent, href: &str, dirty| StoredEvent {
+            calendar: cal.clone(),
+            href: href.into(),
+            etag: "1".into(),
+            event: event.clone(),
+            dirty,
+        };
+        s.pim_mut(&id).events = vec![part(&made, "", true), part(&moved, "", true)];
+        let theirs = CalEvent { uid: "0400-theirs".into(), ..made.clone() };
+        let sync = DavSync {
+            synced_calendars: vec![cal.clone()],
+            calendars: Some(s.pim[&id].calendars.clone()),
+            pushed_events: vec![part(&made, "S2", false)],
+            events: vec![part(&theirs, "S2", false)],
+            checked: NOW,
+            ..Default::default()
+        };
+        s.apply_dav(&id, &sync);
+        let now: Vec<(&str, &str, bool)> =
+            kept(&s, &id, "0400-theirs").into_iter().map(|e| (e.event.summary.as_str(), e.href.as_str(), e.dirty)).collect();
+        assert!(now.contains(&("Stand-up", "S2", false)) && now.contains(&("Moved", "", true)) && now.len() == 2, "{graph}: {now:?}");
+        assert!(kept(&s, &id, "made@here.example").is_empty());
+        assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. })), "{graph}: sent next");
     }
 }

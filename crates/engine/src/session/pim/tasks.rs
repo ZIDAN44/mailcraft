@@ -1,6 +1,6 @@
 //! Tasks (Outlook's Tasks): each account's, kept with its calendar and contacts (`pim.json`),
 //! and on its server where that keeps them: an on-premises Exchange account's Tasks folder
-//! (issue #161), a CalDAV server's task lists (issue #201). No Microsoft To Do sync. A task with
+//! (issue #161), a CalDAV server's task lists (issue #201), and Microsoft To Do lists. A task with
 //! a due day shows in the calendar that day, drawn from the task ([`Session::task_items`]): it
 //! isn't copied into the events. Marking a repeating task done keeps a done copy and moves the
 //! task to its next due day, as Outlook does.
@@ -253,6 +253,7 @@ impl Session {
         let only = self.shown_task_list();
         self.pim
             .iter()
+            .filter(|(a, _)| self.reaches(a))
             .flat_map(|(a, p)| {
                 p.tasks
                     .iter()
@@ -267,7 +268,9 @@ impl Session {
 
     /// The task with a uid, and its account.
     pub fn find_task(&self, uid: &str) -> Option<TaskRef> {
-        self.pim.iter().find_map(|(a, p)| {
+        // An agent's: in the accounts it sees alone (found in review: a hidden account's task was
+        // changed or deleted by its uid).
+        self.pim.iter().filter(|(a, _)| self.reaches(a)).find_map(|(a, p)| {
             p.tasks.iter().find(|t| t.task.uid == uid).map(|t| TaskRef { account: a.clone(), list: t.list.clone(), task: t.task.clone() })
         })
     }
@@ -322,30 +325,44 @@ impl Session {
     }
 
     /// The accounts a task list can be made on (issue #294): those whose calendars are on a
-    /// CalDAV server, found.
+    /// CalDAV server, found, and those through Microsoft Graph whose To Do lists were read.
     pub fn task_list_accounts(&self) -> Vec<&str> {
         self.accounts
             .iter()
-            .filter(|a| a.config.has_server() && a.config.graph.is_none() && a.config.ews.is_none())
-            .filter(|a| self.pim.get(&a.config.id).is_some_and(|p| p.caldav_home.as_deref().is_some_and(|h| !h.is_empty())))
+            .filter(|a| a.config.has_server() && a.config.ews.is_none())
+            // Microsoft To Do (issue #476) once its lists were read: not before the account
+            // allowed it, as a list asked for then would never be made.
+            .filter(|a| {
+                self.pim.get(&a.config.id).is_some_and(|p| match a.config.graph {
+                    Some(_) => !p.task_lists.is_empty(),
+                    None => p.caldav_home.as_deref().is_some_and(|h| !h.is_empty()),
+                })
+            })
             .map(|a| a.config.id.as_str())
             .collect()
     }
 
-    /// Ask for a task list called `name` on `account`'s CalDAV server (or the one on screen's,
-    /// else the first that has one): made at its next sync (issue #294: a server with none kept
+    /// The account a new task list is made in when none is named: the one on screen's, else the
+    /// first that can have one.
+    pub fn new_task_list_account(&self) -> Option<String> {
+        let able: Vec<_> = self.task_list_accounts().into_iter().filter(|a| self.reaches(a)).collect();
+        let current = self.current_account().map(|a| a.config.id.as_str()).filter(|c| able.contains(c));
+        current.or_else(|| able.first().copied()).map(str::to_string)
+    }
+
+    /// Ask for a task list called `name` on `account`'s task server (or the one on screen's, else
+    /// the first that has one): made at its next sync (issue #294: a server with none kept
     /// MailCraft's tasks on this computer).
     pub fn new_task_list(&mut self, account: Option<&str>, name: &str) -> CmdResult {
         let name = name.trim();
         if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
             return Err(CmdError::Params("a task list's name: up to 100 characters, on one line".into()));
         }
-        let able = self.task_list_accounts();
-        let current = self.current_account().map(|a| a.config.id.clone());
+        // For an AI agent, those it sees (found in review: the first was any account's).
         let account = match account {
-            Some(a) if able.contains(&a) => a.to_string(),
+            Some(a) if self.reaches(a) && self.task_list_accounts().contains(&a) => a.to_string(),
             Some(a) => return Err(CmdError::Disabled(format!("`{a}` has no calendar server to make a task list on"))),
-            None => match current.filter(|c| able.contains(&c.as_str())).or_else(|| able.first().map(|a| a.to_string())) {
+            None => match self.new_task_list_account() {
                 Some(a) => a,
                 None => return Err(CmdError::Disabled("no account has a calendar server to make a task list on".into())),
             },

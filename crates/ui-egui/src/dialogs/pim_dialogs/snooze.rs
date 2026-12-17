@@ -9,6 +9,8 @@ use super::*;
 /// The messages selected being snoozed to a day and time typed or picked.
 #[derive(Clone, Debug)]
 pub struct SnoozeForm {
+    /// Those messages, as they were selected when it opened.
+    pub keys: Vec<mailcraft_engine::model::MessageKey>,
     pub subject: String,
     /// Local `YYYY-MM-DD`, as the date box keeps it.
     pub date: String,
@@ -19,14 +21,23 @@ pub struct SnoozeForm {
     pub dates: dates::DateOrder,
 }
 
+/// What a form about messages calls them: the one's subject, or how many.
+pub(crate) fn subject_of(s: &Session, keys: &[mailcraft_engine::model::MessageKey]) -> String {
+    match keys {
+        [one] => s.summary(one).map(|m| m.subject.clone()).unwrap_or_default(),
+        several => tf!("{n} messages selected", n = several.len()),
+    }
+}
+
 impl SnoozeForm {
     /// The form for the messages selected, at the menu's Tomorrow to begin with.
     pub fn for_selection(s: &Session) -> Option<SnoozeForm> {
-        let n = s.selected_iter().count();
-        let first = s.selected_iter().next()?;
+        let keys = s.still_listed(&s.selection);
+        keys.first()?;
         let at = SnoozeUntil::Tomorrow.at(&s.clock);
         Some(SnoozeForm {
-            subject: if n > 1 { tf!("{n} messages selected", n = n) } else { first.subject.clone() },
+            subject: subject_of(s, &keys),
+            keys,
             date: local_date(at, s),
             time: local_time(at, s),
             hours12: s.clock.style.hours12,
@@ -68,7 +79,7 @@ pub fn snooze(ui: &mut Ui, f: &mut SnoozeForm, s: &Session, t: &Tokens, acts: &m
         if widgets::primary_button(ui, "Snooze", t, ready.is_some()).clicked()
             && let Some((when, _)) = ready
         {
-            acts.push(Action::Run("mail.snooze", json!({"at": when})));
+            acts.push(Action::Run("mail.snooze", json!({"at": when, "keys": crate::dialogs::key_ids(&f.keys)})));
             keep = false;
         }
     });

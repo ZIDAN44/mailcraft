@@ -1,9 +1,10 @@
-//! UI tests: rules, junk lists, Search Folders, Quick Steps and the toolbar.
+//! UI tests: rules, junk lists, Search Folders, Quick Steps, the toolbar and what the lists count.
 
 use super::*;
 
 mod all_inboxes;
 mod categories;
+mod counts;
 mod data_file_names;
 mod deleting;
 mod folder_pane;
@@ -511,9 +512,13 @@ fn folder_search_finds_the_name_shown() {
     };
     a.ui.language = "de".into();
     for typed in ["posteingang", "inbox"] {
-        assert_eq!(rows(&mut a, Dialog::MoveTo { filter: typed.into(), copy: false, chosen: None }, typed), ["Posteingang"], "Move to, {typed:?}");
+        assert_eq!(
+            rows(&mut a, Dialog::MoveTo { keys: None, filter: typed.into(), copy: false, window: false, chosen: None }, typed),
+            ["Posteingang"],
+            "Move to, {typed:?}"
+        );
     }
-    assert_eq!(rows(&mut a, Dialog::MoveTo { filter: "entw".into(), copy: false, chosen: None }, "entw"), ["Entwürfe"]);
+    assert_eq!(rows(&mut a, Dialog::MoveTo { keys: None, filter: "entw".into(), copy: false, window: false, chosen: None }, "entw"), ["Entwürfe"]);
     let moving =
         |filter: &str| Dialog::MoveFolder { account: "sample".into(), folder: "Projects".into(), filter: filter.into(), chosen: None, error: None };
     for typed in ["posteingang", "inbox"] {
@@ -744,6 +749,31 @@ fn a_rule_moves_one_accounts_mail_into_anothers_folder() {
     assert_eq!(r.actions, [RuleAction::MoveToAccount { account: "b".into(), folder: "Projects".into() }]);
     let f = RuleForm::from_rule(0, &r);
     assert_eq!((f.scope.as_deref(), f.account.as_deref(), f.target.as_str()), (Some("a"), Some("b"), "Projects"), "back as saved");
+}
+
+/// Issue #494: a rule that copies, and one for every message, made in the editor, come back in it
+/// as saved, and say in the list what they do.
+#[test]
+fn a_rule_for_every_message_copies_it() {
+    use crate::dialogs::{RuleDo, RuleForm, RuleTest};
+    use mailcraft_engine::model::organize::{Condition, RuleAction};
+    let (a, _) = app("rule-copies");
+    let Dialog::EditRule(mut f) = Dialog::rule_from("", None) else { panic!("a rule's form") };
+    (f.name, f.test, f.action) = ("Keep".into(), RuleTest::Every, RuleDo::CopyTo);
+    assert!(f.to_rule().is_err(), "no folder picked");
+    (f.account, f.target) = (Some("sample".into()), "Archive".into());
+    let r = f.to_rule().unwrap();
+    assert_eq!(r.conditions, [Condition::Every]);
+    assert_eq!(r.actions, [RuleAction::CopyTo { account: Some("sample".into()), folder: "Archive".into() }], "for every account's mail: named");
+    let email = &a.session.account("sample").unwrap().config.email;
+    assert_eq!(crate::dialogs::describe(&a.session, &r), format!("Every message: copy to Archive ({email})"));
+    let mut f = RuleForm::from_rule(0, &r);
+    assert_eq!((f.test, f.action, f.target.as_str(), f.account.as_deref()), (RuleTest::Every, RuleDo::CopyTo, "Archive", Some("sample")));
+    // For that account's mail alone, and sent mail: its own folder.
+    (f.scope, f.sent) = (Some("sample".into()), true);
+    let r = f.to_rule().unwrap();
+    assert_eq!(r.actions, [RuleAction::CopyTo { account: None, folder: "Archive".into() }]);
+    assert_eq!(crate::dialogs::describe(&a.session, &r), "Every message you send: copy to Archive");
 }
 
 /// Move to folder works as Move folder does: a click picks the folder (the mail stays where it

@@ -127,7 +127,7 @@ impl Worker {
             }
             Job::SaveDraft { raw, folder, replaces, .. } => self.save_draft(raw, folder, replaces),
             Job::FileMessages { folder, paths, .. } => self.file_messages(folder, paths),
-            Job::FileCopies { folder, mail, moved, .. } => self.file_copies(folder, mail, moved),
+            Job::FileCopies { folder, mail, moved, once, .. } => self.file_copies(folder, mail, (moved, once)),
             Job::FlushOutbox { .. } => self.flush_outbox(),
             // The pool raises the account's flag itself, whatever its thread is doing.
             Job::CancelTransfers { .. } => {}
@@ -212,6 +212,7 @@ impl Worker {
             | Job::DavPassword { .. }
             | Job::Remember { .. }
             | Job::Remove { .. }
+            | Job::StartOver { .. }
             | Job::WorkOffline { .. }
             | Job::SetSync { .. } => {}
         }
@@ -342,6 +343,9 @@ impl Worker {
         let mut waiting = self.store.waiting_ops(&self.acc.id).unwrap_or_default();
         // Cap the loop in case removal keeps failing.
         for _ in 0..100_000 {
+            if self.let_go_of() {
+                return;
+            }
             let Some(mut op) = waiting.first().cloned() else { break };
             // Named as it was before the server replaced it: made on the copy.
             for (from, to) in &self.replaced {

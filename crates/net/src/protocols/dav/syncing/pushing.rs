@@ -94,10 +94,11 @@ impl Run<'_> {
         // each of its users invited itself, under the organizer's item name (MailCraft's names
         // it by its uid too), before the invitation's mail is taken in here; and it stores a new
         // item over one of the same name, though asked not to (If-None-Match). Looked for first.
+        // One the server names on another server isn't written to: its password would go there.
         let found = match master.href.is_empty() && master.event.organizer.is_some() {
             true => match the_servers(self.dav, calendar, uid, self.local) {
                 Err(e @ NetError::Auth(_)) => return Err(e),
-                found => found.ok().flatten(),
+                found => found.ok().flatten().filter(|f| self.ours(&f.0)),
             },
             false => None,
         };
@@ -162,18 +163,27 @@ impl Run<'_> {
             Some(Ok(found)) => over(found),
             None => match self.dav.store(&url, CALENDAR_DATA, &data, etag.as_deref()) {
                 // A new one the calendar has already, under another name (409, "Event UID
-                // already in use"): the same.
-                Ok(Err(Refused::UidTaken)) if master.href.is_empty() => match the_servers(self.dav, calendar, uid, self.local) {
-                    Ok(Some(f)) => match over_theirs(f, parts, master.event.sequence) {
-                        Err(href) => {
-                            theirs_kept(uid, href, out, refetch);
-                            return Ok(());
-                        }
-                        Ok(found) => over(found),
-                    },
-                    Ok(None) => Ok(Err(Refused::UidTaken)),
-                    Err(e) => Err(e),
-                },
+                // already in use"), or under this one (412 to `If-None-Match`, issue #447: a
+                // meeting a server put in the calendar of a guest who's one of its users, under
+                // the name MailCraft gives it, and that wasn't found by its uid; each sync said
+                // "changed on the server meanwhile", and the answer never got there): the same.
+                Ok(Err(r @ (Refused::UidTaken | Refused::Changed))) if master.href.is_empty() => {
+                    let found = match r {
+                        Refused::Changed => holding(self.dav, calendar, std::slice::from_ref(&url), uid, self.local),
+                        _ => the_servers(self.dav, calendar, uid, self.local),
+                    };
+                    match found {
+                        Ok(Some(f)) if self.ours(&f.0) => match over_theirs(f, parts, master.event.sequence) {
+                            Err(href) => {
+                                theirs_kept(uid, href, out, refetch);
+                                return Ok(());
+                            }
+                            Ok(found) => over(found),
+                        },
+                        Ok(_) => Ok(Err(r)),
+                        Err(e) => Err(e),
+                    }
+                }
                 r => r.map(|r| r.map(|t| (url.clone(), t))),
             },
         };
@@ -243,21 +253,64 @@ impl Run<'_> {
     }
 
     /// Contacts changed here.
-    pub(super) fn push_cards(&self, out: &mut DavSync) -> Result<()> {
+    pub(super) fn push_cards(&self, out: &mut DavSync, refetch: &mut Vec<String>) -> Result<()> {
         for c in self.pim.cards.iter().filter(|c| c.dirty && c.book != LOCAL) {
             let url =
                 if c.href.is_empty() { format!("{}/{}", c.book.trim_end_matches('/'), resource_name(&c.card.uid, "vcf")) } else { c.href.clone() };
             if !self.ours(&url) {
                 continue;
             }
+            let data = vcard::write(&c.card);
             let etag = (!c.href.is_empty()).then_some(c.etag.as_str());
-            match self.dav.put(&url, "text/vcard; charset=utf-8", &vcard::write(&c.card), etag) {
-                Ok(new) => out.pushed_cards.push(StoredCard { href: url, etag: new, dirty: false, ..c.clone() }),
+            let stored = match self.dav.store(&url, CARD_DATA, &data, etag) {
+                Ok(Err(Refused::Changed)) => self.card_changed_there(c, &url, &data, out, refetch),
+                // Not the user's to change after all: given up, as an event's change is.
+                Ok(Err(r @ Refused::Forbidden)) if !c.href.is_empty() => {
+                    out.errors.push(format!("{}: {r}; the server's copy is kept", c.card.display()));
+                    theirs_kept(&c.card.uid, url, out, refetch);
+                    continue;
+                }
+                r => r.map(Some),
+            };
+            match stored {
+                Ok(Some(Ok(new))) => out.pushed_cards.push(StoredCard { href: url, etag: new, dirty: false, ..c.clone() }),
+                Ok(Some(Err(r))) => out.errors.push(format!("{}: {r}", c.card.display())),
+                Ok(None) => {}
                 Err(e @ NetError::Auth(_)) => return Err(e),
                 Err(e) => out.errors.push(format!("{}: {e}", c.card.display())),
             }
         }
         Ok(())
+    }
+
+    /// A contact changed here whose item at `url` isn't the one this change was made to (412).
+    /// It was sent again with the same version, refused each time, at every sync (found for issue
+    /// #508). Deleted there since: stored again, as it was changed after. New here and there
+    /// already (stored by a sync whose answer never came): stored over. Changed there too: the
+    /// server's copy is kept, as an event's is, and said (`None`: nothing stored).
+    fn card_changed_there(
+        &self,
+        c: &StoredCard,
+        url: &str,
+        data: &str,
+        out: &mut DavSync,
+        refetch: &mut Vec<String>,
+    ) -> Result<Option<std::result::Result<String, Refused>>> {
+        let there = self.dav.multiget(Kind::Contacts, &c.book, &[url.to_string()])?.into_iter().next();
+        let Some((_, tag, theirs)) = there else {
+            return self.dav.store(url, CARD_DATA, data, None).map(Some);
+        };
+        if c.href.is_empty() && vcard::parse(&theirs).iter().any(|t| t.uid == c.card.uid) {
+            return self.dav.store(url, CARD_DATA, data, Some(&tag)).map(Some);
+        }
+        // The very version it was made to, refused all the same: nothing changed there to take
+        // in its place, so the change stays here, and is said.
+        if c.href.is_empty() || tag == c.etag {
+            return Ok(Some(Err(Refused::Changed)));
+        }
+        out.errors.push(format!("{}: {}; the server's copy is kept", c.card.display(), Refused::Changed));
+        theirs_kept(&c.card.uid, url.to_string(), out, refetch);
+        Ok(None)
     }
 }
 
@@ -348,10 +401,22 @@ fn answered(at: &Where, parts: &[&StoredEvent]) -> bool {
 
 /// The calendar's own item with this uid: its address, etag, newest `SEQUENCE` and events.
 fn the_servers(dav: &Dav, calendar: &str, uid: &str, local: mailcraft_model::zone::Zone) -> Result<Option<(String, String, u32, Vec<CalEvent>)>> {
+    let found = dav.find_uid(calendar, uid)?;
+    holding(dav, calendar, &found, uid, local)
+}
+
+/// Of the items at `hrefs` in the calendar, the first that holds the meeting with this uid, as
+/// [`the_servers`] gives it.
+fn holding(
+    dav: &Dav,
+    calendar: &str,
+    hrefs: &[String],
+    uid: &str,
+    local: mailcraft_model::zone::Zone,
+) -> Result<Option<(String, String, u32, Vec<CalEvent>)>> {
     // As the server stores it: a uid kept here as its sender wrote it has what a server leaves out.
     let stored = ical::stored_uid(uid);
-    let found = dav.find_uid(calendar, uid)?;
-    for (href, etag, data) in dav.multiget(Kind::Calendars, calendar, &found)? {
+    for (href, etag, data) in dav.multiget(Kind::Calendars, calendar, hrefs)? {
         let events: Vec<CalEvent> = ical::parse_in(&data, local).events.into_iter().filter(|e| ical::stored_uid(&e.uid) == stored).collect();
         if let Some(sequence) = events.iter().map(|e| e.sequence).max() {
             return Ok(Some((href, etag, sequence, events)));

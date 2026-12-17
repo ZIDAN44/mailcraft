@@ -16,6 +16,8 @@ use super::*;
 struct Took {
     messages: Vec<String>,
     refused: Vec<String>,
+    /// Done once, as the first message comes.
+    meanwhile: Option<Box<dyn FnOnce() + Send>>,
 }
 
 /// An SMTP server on localhost taking any number of messages, refusing for good (550) the
@@ -49,6 +51,9 @@ fn smtp_server() -> (u16, Arc<StdMutex<Took>>) {
                 } else if upper.starts_with("EHLO") {
                     b"250-test\r\n250 AUTH PLAIN\r\n"
                 } else if upper.starts_with("AUTH") {
+                    if let Some(meanwhile) = t.lock().unwrap().meanwhile.take() {
+                        meanwhile();
+                    }
                     b"235 ok\r\n"
                 } else if upper.starts_with("RCPT TO:<REFUSED@") {
                     t.lock().unwrap().refused.push(cmd.clone());
@@ -239,4 +244,74 @@ fn real_outbox_sends_once() {
     assert_eq!(found(&to, "INBOX"), 1, "delivered once");
     assert_eq!(found("me@example.com", "Sent"), 1, "one copy in Sent");
     assert!(store.outbox("a1").is_empty());
+}
+
+/// Found in the thirty-third review: an account moved to Microsoft Graph keeps its id and its
+/// Outbox, which the IMAP connection still at work went on sending over SMTP (so some went
+/// twice), and marked refused for what its server said. It leaves the Outbox alone.
+#[test]
+fn the_outbox_of_an_account_moved_is_left_to_its_new_connection() {
+    let st = crate::fake::State::new();
+    let imap = crate::fake::serve_tcp(&st);
+    // Moved before its turn to send, and as it sends the first, which its server takes or refuses.
+    for (at_work, first) in [(false, "ana@example.com"), (true, "ana@example.com"), (true, "refused@example.com")] {
+        let (smtp, took) = smtp_server();
+        let store = Store::memory();
+        let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+        let waiting = move |store: &Store| {
+            queue(store, 7, first, "First");
+            queue(store, 8, "ana@example.com", "Second");
+        };
+        waiting(&store);
+        let mut w = worker(&pool, &store, imap, smtp);
+        let moves = {
+            let store = store.clone();
+            move || {
+                store.remove_account("a1").unwrap();
+                waiting(&store);
+            }
+        };
+        if at_work {
+            took.lock().unwrap().meanwhile = Some(Box::new(moves));
+        } else {
+            moves();
+        }
+        w.flush_outbox();
+        let refused = took.lock().unwrap().refused.len();
+        let went = at_work && first == "ana@example.com";
+        assert_eq!((refused, subjects(&took)), (usize::from(at_work && !went), if went { vec!["First".to_string()] } else { Vec::new() }));
+        let left: Vec<_> = store.outbox("a1").iter().map(|i| (i.id, i.refused, i.attempts)).collect();
+        assert_eq!(left, if went { vec![(8, false, 0)] } else { vec![(7, false, 0), (8, false, 0)] }, "{at_work}");
+        assert!(!pool.rx.try_iter().any(|(e, _)| matches!(e, Event::SendFailed { .. } | Event::Queued { .. })), "{at_work}");
+    }
+}
+
+/// Found in the thirty-fourth review: the message being sent as its account moved, or as its
+/// connection was started again, was sent by the new connection too. It's the old one's, and
+/// goes once, though the move puts it back in the Outbox after it went. One that didn't go is
+/// anyone's again.
+#[test]
+fn a_message_being_sent_is_left_to_the_connection_sending_it() {
+    let st = crate::fake::State::new();
+    let imap = crate::fake::serve_tcp(&st);
+    let ((smtp, took), (next, took_next)) = (smtp_server(), smtp_server());
+    let store = Store::memory();
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let mut connection = |smtp| {
+        let mut w = worker(&pool, &store, imap, smtp);
+        w = Worker::with(w.acc, w.auth, pool.shared("a1"));
+        w
+    };
+    queue(&store, 7, "ana@example.com", "First");
+    queue(&store, 8, "ana@example.com", "Second");
+    // No server to take it: still to be sent, by any.
+    connection(1).flush_outbox();
+    let (mut old, mut new) = (connection(smtp), connection(next));
+    took.lock().unwrap().meanwhile = Some(Box::new(move || new.flush_outbox()));
+    old.flush_outbox();
+    assert_eq!((subjects(&took), subjects(&took_next)), (vec!["First".to_string()], vec!["Second".to_string()]));
+    assert!(store.outbox("a1").is_empty());
+    queue(&store, 7, "ana@example.com", "First");
+    connection(next).flush_outbox();
+    assert_eq!(subjects(&took_next), ["Second"], "gone already");
 }

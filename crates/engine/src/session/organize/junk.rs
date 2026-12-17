@@ -59,6 +59,7 @@ impl Session {
 
     /// Put an entry on a list (off the other one), or take it off. The entry as it's kept.
     pub fn set_junk_entry(&mut self, which: JunkList, raw: &str, on: bool) -> Result<String, CmdError> {
+        self.junk_lists_reached()?;
         let entry = junk_entry(raw).ok_or_else(|| CmdError::Params(format!("`{}` is not an address or a domain", raw.trim())))?;
         if on {
             // Refused before anything changes: a full list left the entry off the other one too.
@@ -75,6 +76,16 @@ impl Session {
         Ok(entry)
     }
 
+    /// The junk lists act on every account's mail: an AI agent changes them only while it sees
+    /// every account, as a rule for every account (found in the twenty-fifth review: a sender
+    /// blocked by an agent sent a kept account's new mail to Junk on its server).
+    fn junk_lists_reached(&self) -> Result<(), CmdError> {
+        if self.for_agent.get() && !self.prefs.agents_hidden.is_empty() {
+            return Err(CmdError::Disabled("the junk lists act on every account's mail, and one is kept from AI agents".into()));
+        }
+        Ok(())
+    }
+
     /// Whether mail from this address goes to Junk: blocked, and not also safe.
     pub fn sender_blocked(&self, email: &str) -> bool {
         junk_listed(&self.prefs.blocked_senders, email) && !junk_listed(&self.prefs.safe_senders, email)
@@ -84,8 +95,61 @@ impl Session {
         junk_listed(&self.prefs.safe_senders, email)
     }
 
+    /// What `command` with `params` would put on the safe senders list, each entry as it's kept
+    /// and once: from `keys`' senders, or the selection's (`junk.edit`: its entry). A safe
+    /// sender's web pictures load and their mail stays out of Junk, so an AI agent's is asked
+    /// about, naming them (found in the seventeenth review: the user's own address put there,
+    /// then a draft's picture from anywhere loaded with no question).
+    pub fn safe_entries_added(&self, command: &str, params: &serde_json::Value) -> Vec<String> {
+        self.junk_entries_added(JunkList::Safe, command, params)
+    }
+
+    /// Each entry a command puts on the blocked senders list, as [`Session::safe_entries_added`]:
+    /// mail from it goes to Junk in every account, so an AI agent's is asked about (found in the
+    /// twenty-fifth review: unasked).
+    pub fn blocked_entries_added(&self, command: &str, params: &serde_json::Value) -> Vec<String> {
+        self.junk_entries_added(JunkList::Blocked, command, params)
+    }
+
+    fn junk_entries_added(&self, which: JunkList, command: &str, params: &serde_json::Value) -> Vec<String> {
+        use serde_json::Value;
+        let senders = |domain: bool| -> Vec<String> {
+            let emails: Vec<String> = match params.get("keys").and_then(Value::as_array) {
+                Some(keys) => keys
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .filter_map(MessageKey::from_id)
+                    .filter_map(|k| self.summary(&k))
+                    .map(|m| m.from.email.clone())
+                    .collect(),
+                None => self.selected_shared().iter().map(|m| m.from.email.clone()).collect(),
+            };
+            let mut out: Vec<String> = Vec::new();
+            for email in emails {
+                let email = email.trim().to_ascii_lowercase();
+                let raw = if domain { email.rsplit_once('@').map(|(_, d)| d.to_string()).unwrap_or_default() } else { email };
+                if let Some(e) = junk_entry(&raw).filter(|e| !out.contains(e)) {
+                    out.push(e);
+                }
+            }
+            out
+        };
+        let given = |k: &str| params.get(k).and_then(Value::as_str);
+        let list = if which == JunkList::Safe { "safe" } else { "blocked" };
+        match (which, command) {
+            (_, "junk.edit") if given("list") == Some(list) && params.get("on").and_then(Value::as_bool) != Some(false) => {
+                given("entry").and_then(junk_entry).into_iter().collect()
+            }
+            (JunkList::Safe, "mail.notJunk") if params.get("always").and_then(Value::as_bool) == Some(true) => senders(false),
+            (JunkList::Safe, "junk.neverBlockSender") | (JunkList::Blocked, "junk.blockSender") => senders(false),
+            (JunkList::Safe, "junk.neverBlockDomain") => senders(true),
+            _ => Vec::new(),
+        }
+    }
+
     /// The selection's senders put on a list (`domain`: their domains), as Outlook's Junk menu.
     pub fn junk_list_selection(&mut self, which: JunkList, domain: bool) -> CmdResult {
+        self.junk_lists_reached()?;
         let sel = self.selected_shared();
         if sel.is_empty() {
             return Err(CmdError::Disabled("no message selected".into()));

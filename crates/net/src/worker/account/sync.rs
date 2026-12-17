@@ -178,12 +178,14 @@ impl Worker {
             // Inbox, its first folder, not from its end; and a sync longer than that looks for new
             // mail between its folders, as the calendars after it do (issue #145: the two minutes
             // counted from the end, after a minute and more of 47 folders, and new mail waited
-            // four minutes). One looking at set times looks at them, as ever.
+            // four minutes). One looking at set times looks at them, as ever. A Microsoft 365
+            // account's too (issue #460: its new mail waited for the whole sync, up to a quarter
+            // of an hour on a big mailbox).
             let left_to_itself = self.check_every().is_none();
             if left_to_itself && self.folders.iter().any(|f| f.path == path && f.role == FolderRole::Inbox) {
                 self.looked = Some(Instant::now());
             } else if left_to_itself
-                && matches!(self.conn, Some(Conn::Ews(_)))
+                && matches!(self.conn, Some(Conn::Ews(_) | Conn::Graph(_)))
                 && self.looked.is_some_and(|t| t >= began)
                 && Instant::now() >= self.look_due()
             {

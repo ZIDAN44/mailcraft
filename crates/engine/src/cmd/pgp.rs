@@ -26,7 +26,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let passphrase = p::str(v, "passphrase").unwrap_or_default().to_string();
             let data = file(v, 1 << 20)?;
             s.import_pgp_key_data(&account, data, &passphrase)
-        })
+        }).on_shown_account()
         .params(r#"{"path": string (a secret key file: .asc, .gpg, .key), "data"?: [bytes] (the file itself, in place of path), "passphrase"?: string, "account"?: string}"#)
         .asks(),
         CommandSpec::new("pgp.keys", "OpenPGP keys", "File › Info › Security", |s, v| {
@@ -38,40 +38,45 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 "known": settings.known.len(),
                 "autocrypt": !settings.no_autocrypt,
             }))
-        })
+        }).agents_free(READS).on_shown_account()
         .params(r#"{"account"?: string}"#),
         CommandSpec::new("pgp.forget", "Remove OpenPGP key", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.forget_pgp_key(&account, p::req_str(v, "fingerprint")?)
-        })
+        }).on_shown_account()
         .params(r#"{"fingerprint": string (of one of the account's keys, from pgp.keys; its key ID will do), "account"?: string}"#)
         .asks(),
         CommandSpec::new("pgp.use", "Use for sending", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.use_pgp_key(&account, p::req_str(v, "fingerprint")?)
-        })
+        }).on_shown_account()
         .params(r#"{"fingerprint": string (an older key's, from pgp.keys), "account"?: string}"#)
         .asks(),
         CommandSpec::new("pgp.options", "OpenPGP options", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.set_pgp_options(&account, p::bool(v, "autocrypt"))
-        })
+        }).on_shown_account()
         .params(r#"{"autocrypt"?: bool (send the account's public key with its mail, so answers can be encrypted), "account"?: string}"#)
         .asks(),
         CommandSpec::new("pgp.importPublic", "Import someone's key", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             let data = file(v, 8 << 20)?;
             s.import_public_keys_data(&account, &data)
-        })
+        }).on_shown_account()
         .params(r#"{"path": string (a public key file, armored or binary, one key or many), "data"?: [bytes], "account"?: string}"#)
         .asks(),
         CommandSpec::new("pgp.importAttached", "Import key", "Reading pane › Attachments", |s, v| {
             let index = p::u64(v, "index").ok_or_else(|| CmdError::Params("`index`: which attachment".into()))?;
             let data = s.attachment_bytes(usize::try_from(index).unwrap_or(usize::MAX))?;
-            let account = s.reading.as_ref().map(|r| r.key.account.clone()).ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
-            s.import_public_keys_data(&account, &data)
+            let (account, sender) = s
+                .reading
+                .as_ref()
+                .map(|r| (r.key.account.clone(), r.parsed.as_ref().map(|p| p.from.email.clone()).unwrap_or_default()))
+                .ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
+            s.import_attached_keys(&account, &data, &sender)
         })
-        .params(r#"{"index": number (an attached key file of the open message)}"#)
+        .on_open_message()
+        .params(r#"{"index": number (an attached key file of the open message: kept for its sender's address alone, not confirmed; not for agents)}"#)
         .asks(),
         CommandSpec::new("pgp.known", "People's OpenPGP keys", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
@@ -81,16 +86,32 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 .known
                 .iter()
                 .map(|(email, k)| {
-                    json!({ "email": email, "from": k.from, "seen": k.seen, "canEncrypt": k.info.encryptable(now).is_ok(), "key": show(&k.info) })
+                    json!({
+                        "email": email,
+                        "from": k.from,
+                        "seen": k.seen,
+                        "canEncrypt": k.info.encryptable(now).is_ok(),
+                        "key": show(&k.info),
+                        "confirmed": k.trusted(),
+                        "offered": k.offered.as_ref().map(|o| show(&o.info)),
+                    })
                 })
                 .collect();
             Ok(json!({ "known": known }))
-        })
+        }).agents_free(READS).on_shown_account()
         .params(r#"{"account"?: string}"#),
+        // The user's own comparison of a key's fingerprint with its owner's: never an agent's
+        // (refused to them outright, `agents::USERS_ONLY`).
+        CommandSpec::new("pgp.confirmKnown", "Confirm key", "Reading pane › Signature", |s, v| {
+            let account = account_param(s, v)?;
+            s.confirm_known_key(&account, p::req_str(v, "email")?, p::req_str(v, "fingerprint")?)
+        })
+        .on_shown_account()
+        .params(r#"{"email": string, "fingerprint": string (as the user compared it with its owner's), "account"?: string}"#),
         CommandSpec::new("pgp.forgetPublic", "Forget someone's key", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.forget_public_key(&account, p::req_str(v, "email")?)
-        })
+        }).on_shown_account()
         .params(r#"{"email": string, "account"?: string}"#)
         .asks(),
     ]

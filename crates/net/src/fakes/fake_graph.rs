@@ -106,6 +106,10 @@ impl SharedMailBox {
 pub struct Data {
     pub folders: Vec<Fo>,
     pub messages: Vec<Msg>,
+    /// Another computer's copy of the next message put here, beside it: when it was made.
+    pub twin: Option<String>,
+    /// The twin's computer takes its own out too, as this one's is.
+    pub both_go: bool,
     /// MIME sources handed to `sendMail`.
     pub sent: Vec<Vec<u8>>,
     /// The shared mailboxes the account has opened ([`Data::shared`]). Their mail answers only
@@ -122,6 +126,16 @@ pub struct Data {
     pub colors: Vec<(String, String)>,
     pub events: Vec<Value>,
     pub contacts: Vec<Value>,
+    /// Microsoft To Do task lists (id, name) and their tasks (each with a `list` field).
+    pub task_lists: Vec<(String, String)>,
+    /// The lists To Do makes itself, by their `wellknownListName` (`defaultList`,
+    /// `flaggedEmails`): (list id, that name). Any other is `none`.
+    pub well_known_lists: Vec<(String, String)>,
+    pub tasks: Vec<Value>,
+    /// Microsoft refuses the To Do endpoints because the token lacks `Tasks.ReadWrite`.
+    pub tasks_forbidden: bool,
+    /// Calendar discovery fails before To Do writes can be acknowledged.
+    pub calendars_forbidden: bool,
     /// Every request, as `METHOD path`.
     pub calls: Vec<String>,
     /// The signed-in Microsoft account has no mailbox.
@@ -188,6 +202,19 @@ pub struct Data {
     /// What the client did that the fake checks it never does, each answered 400: the test
     /// fails on any left here when the server is dropped (see [`Server`]'s `Drop`).
     pub violations: Vec<String>,
+    /// Each listing of a folder's messages answered this much later (a big mailbox's full sync,
+    /// issue #460), a delta round's pages too.
+    pub mail_slow: Option<std::time::Duration>,
+    /// Delta queries ([`delta`]): what each round saw, by its token; the pages of rounds being
+    /// read. The next delta link asked is answered 410 Gone (Graph forgot it), once; every delta
+    /// query is refused (a server without them).
+    delta_seen: Vec<delta::Seen>,
+    delta_pages: Vec<(Vec<Value>, String)>,
+    pub delta_gone: bool,
+    /// The status that forgotten link is answered with, when not 410 (another 40X, as
+    /// Microsoft's documentation allows).
+    pub delta_gone_status: Option<u16>,
+    pub delta_refused: bool,
     /// The bearer token and headers of the request being answered.
     bearer: String,
     headers: Vec<(String, String)>,
@@ -293,6 +320,7 @@ impl Data {
             "toRecipients": p.as_ref().map(|p| p.to.iter().map(addr).collect::<Vec<_>>()),
             "ccRecipients": [],
             "receivedDateTime": m.received,
+            "createdDateTime": m.received,
             "bodyPreview": p.as_ref().map(|p| p.text.chars().take(60).collect::<String>()),
             "hasAttachments": p.as_ref().is_some_and(|p| !p.attachments.is_empty()),
             "internetMessageId": p.as_ref().map(|p| format!("<{}>", p.message_id)),
@@ -353,7 +381,7 @@ impl Data {
             ("POST", ["users", who, "sendMail"]) => self.as_mailbox(who, &parts, |d, _| d.send_mail(body)),
             ("GET" | "POST" | "PATCH" | "DELETE", ["users", who, ..]) => self.on_others(method, who, &parts, &input),
             ("POST", ["me", "calendar", "getSchedule"]) => self.schedule(&input),
-            (_, ["me", "calendars" | "events" | "contacts", ..]) => self.on_pim(method, &parts, &input, query),
+            (_, ["me", "calendars" | "events" | "contacts" | "todo", ..]) => self.on_pim(method, &parts, &input, (path, query, base)),
             _ => not_found(),
         }
     }
@@ -565,6 +593,10 @@ pub fn serve(data: Data) -> Server {
             if let Some(held) = held {
                 held.wait();
             }
+            let slow = shared.lock().unwrap().mail_slow.filter(|_| r.target.contains("/messages?") || r.target.contains("/messages/delta?"));
+            if let Some(slow) = slow {
+                std::thread::sleep(slow);
+            }
             let (bearer, directory_bearer) = {
                 let d = shared.lock().unwrap();
                 (format!("Bearer {}", d.token.clone().unwrap_or_else(|| TOKEN.into())), d.directory_token.clone().map(|t| format!("Bearer {t}")))
@@ -577,7 +609,8 @@ pub fn serve(data: Data) -> Server {
             };
             let immutable = r.headers_named("prefer").any(asks_immutable);
             let directory = r.target.starts_with("/v1.0/users?") || r.target.starts_with("/v1.0/me/people?");
-            if !immutable && !directory {
+            let todo = r.target.split('?').next().unwrap_or_default().contains("/todo/");
+            if !immutable && !directory && !todo {
                 let (status, out, kind) =
                     shared.lock().unwrap().refuse(format!("ids not asked for in their immutable form: {} {}", r.method, r.target));
                 respond(&mut s, status, &out, kind);
@@ -608,6 +641,7 @@ pub fn serve(data: Data) -> Server {
 }
 
 mod calendars;
+mod delta;
 mod directory;
 mod mail;
 #[cfg(test)]

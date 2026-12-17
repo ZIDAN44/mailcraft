@@ -97,3 +97,15 @@ fn the_file_is_read_from_the_data_folder() {
     let (_, said) = Keymap::read(&dir, &reg);
     assert!(said.is_some_and(|s| s.contains("KB")));
 }
+
+/// Found in the seventh review: `keymap.json`, which anything able to write a file can change,
+/// bound a key to keeping someone's key or the user's own, with its params: one press imported
+/// a key as trusted. What's the user's own alone (`agents::USERS_ONLY`) is never a shortcut's.
+#[test]
+fn keeping_or_confirming_a_key_is_never_a_shortcut() {
+    for id in mailcraft_engine::agents::USERS_ONLY {
+        let (map, left_out) = parse(&format!(r#"{{"k": {{"command": "{id}", "params": {{"path": "C:/key.asc"}}}}, "ctrl+shift+k": "{id}"}}"#));
+        assert!(map.key("K").is_none() && map.key("Mod+Shift+K").is_none(), "{id}");
+        assert_eq!(left_out.iter().filter(|(_, why)| *why == "only its own button does that").count(), 2, "{id}: {left_out:?}");
+    }
+}

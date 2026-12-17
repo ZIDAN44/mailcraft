@@ -39,7 +39,8 @@ pub(crate) fn sender_check(header: &str, from: &str) -> SenderCheck {
         let value = |names: &[&str]| {
             part.split_whitespace().find_map(|w| {
                 let (k, v) = w.split_once('=')?;
-                names.iter().any(|n| k.eq_ignore_ascii_case(n)).then(|| v.trim_matches('"').to_ascii_lowercase())
+                // Quoted, or an address in angle brackets as Zoho Mail writes `header.from`.
+                names.iter().any(|n| k.eq_ignore_ascii_case(n)).then(|| v.trim_matches(['"', '<', '>']).to_ascii_lowercase())
             })
         };
         let aligned = |names: &[&str]| value(names).is_some_and(|v| same_domain(domain_of(&v), &from));
@@ -113,6 +114,10 @@ mod tests {
         let microsoft = "spf=pass (sender IP is 192.0.2.1) smtp.mailfrom=shop.example; dkim=pass (signature was verified) header.d=shop.example; dmarc=pass action=none header.from=shop.example;compauth=pass reason=100";
         assert_eq!(sender_check(microsoft, "shop.example"), Confirmed);
         assert_eq!(sender_check("mx.example; dmarc=bestguesspass action=none header.from=shop.example", "shop.example"), Confirmed);
+        // Zoho Mail names the From address in angle brackets; here only DMARC is for the sender.
+        let zoho = "i=2; mx.example;\tdkim=pass;\tspf=pass (mx.example: domain of bounce.mailer.example designates 192.0.2.1 as permitted sender)  smtp.mailfrom=b-1@bounce.mailer.example;\tdmarc=pass header.from=<news@shop.example> (p=none dis=none)";
+        assert_eq!(sender_check(zoho, "shop.example"), Confirmed);
+        assert_eq!(sender_check("mx.example; dmarc=pass header.from=<news@spammer.example>", "shop.example"), Unknown);
     }
 
     /// Passing for some other domain proves nothing about the one in the From line.

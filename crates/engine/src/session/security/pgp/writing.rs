@@ -128,16 +128,17 @@ impl Session {
             }
         }
         let hide_subject = !self.smime_settings(&c.account).keep_subject;
+        let id = self.fresh_id();
         let work =
-            PgpWork::Protect { id: c.id, raw: Private(raw.to_vec()), sign: c.sign, encrypt_to, hide_subject, signer: Some(info.fingerprint.clone()) };
-        self.protecting.insert(c.id, Protecting { compose: c.clone(), from: from.to_string(), recipients: recipients.to_vec() });
+            PgpWork::Protect { id, raw: Private(raw.to_vec()), sign: c.sign, encrypt_to, hide_subject, signer: Some(info.fingerprint.clone()) };
+        self.protecting.insert(id, Protecting { compose: c.clone(), from: from.to_string(), recipients: recipients.to_vec() });
         Ok(Job::Pgp { account: config, work })
     }
 
     /// Whether `c`'s draft is encrypted with the account's OpenPGP key (it's to be encrypted
     /// with OpenPGP).
     pub(crate) fn seals_with_pgp(&self, c: &Compose) -> bool {
-        c.encrypt && self.pgp_key(&c.account).is_some() && self.scheme_for(c, &Self::compose_recipients(c)) == Scheme::Pgp
+        self.to_seal(c) && self.pgp_key(&c.account).is_some() && self.scheme_for(c, &Self::compose_recipients(c)) == Scheme::Pgp
     }
 
     /// `raw` (a message about to go from `account`) with the account's key in an `Autocrypt:`
@@ -201,7 +202,8 @@ impl Session {
         Some(reach)
     }
 
-    fn work_out_reach(&self, c: &Compose) -> Reach {
+    /// [`Session::encryption_reach`] for `c`, worked out now.
+    pub(crate) fn work_out_reach(&self, c: &Compose) -> Reach {
         let (smime, pgp) = self.schemes_of(c);
         if !smime && !pgp {
             return Reach::NotSetUp;

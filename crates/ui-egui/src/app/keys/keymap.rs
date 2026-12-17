@@ -184,6 +184,11 @@ fn bound(what: &Value, reg: &Registry) -> Result<Bound, &'static str> {
         _ => return Err("it isn't a command's id"),
     };
     let Some(spec) = reg.get(id) else { return Err("no command has that id") };
+    // Keeping or confirming a key is the user's own look, never a shortcut's (found in the
+    // seventh review: `keymap.json`, written by anyone, could bind one with its params).
+    if mailcraft_engine::agents::USERS_ONLY.contains(&spec.id) {
+        return Err("only its own button does that");
+    }
     // Deleting for good is asked about first wherever it's asked for.
     if ASKED_FIRST.contains(&spec.id) || params.as_ref().is_some_and(|p| p.get("permanent").is_some()) {
         return Err("MailCraft asks before doing that");

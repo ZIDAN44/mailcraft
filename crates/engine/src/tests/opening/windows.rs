@@ -42,3 +42,83 @@ fn a_message_window_going_on_to_one_open_elsewhere_takes_it() {
     assert!(matches!(s.run("message.windowNext", &json!({"key": rows[0].to_id()})), Err(CmdError::Params(_))));
     assert!(matches!(s.run("message.windowNext", &json!({})), Err(CmdError::Params(_))));
 }
+
+/// Issue #461: answered from its window, the message's answer is written in a window of its
+/// own, whatever the reading pane does; the main window isn't opened on the message, and what
+/// was being written there stays.
+#[test]
+fn a_reply_from_a_message_window_is_written_in_a_window_of_its_own() {
+    let mut s = sample_session("window-reply");
+    s.prefs.reply_window = false;
+    let rows = s.row_keys();
+    s.run("list.open", &json!({"key": rows[1].to_id()})).unwrap();
+    s.run("mail.reply", &json!({})).unwrap();
+    let main = s.compose.as_ref().map(|c| c.id).unwrap();
+    s.run("message.popOut", &json!({"key": rows[0].to_id()})).unwrap();
+    s.run("message.replyAll", &json!({"key": rows[0].to_id()})).unwrap();
+    assert_eq!(s.reading.as_ref().map(|r| r.key.clone()), Some(rows[1].clone()), "the main window left on its message");
+    assert!(s.compose.as_ref().is_some_and(|c| c.id == main && !c.window), "the reply written there stays there");
+    let new = s.composes.iter().find(|c| c.id != main).unwrap();
+    assert!(new.window, "written in a window of its own");
+    assert_eq!((new.mode, new.source.clone()), (Some(mailcraft_mime::ReplyMode::ReplyAll), Some(rows[0].clone())));
+    // Nothing in the main window: there too.
+    s.run("compose.discard", &json!({})).unwrap();
+    s.run("message.forward", &json!({"key": rows[0].to_id()})).unwrap();
+    assert!(s.compose.iter().chain(&s.composes).any(|c| c.window && c.mode == Some(mailcraft_mime::ReplyMode::Forward)));
+    let closed = s.run("message.reply", &json!({"key": rows[2].to_id()}));
+    assert!(matches!(closed, Err(CmdError::Disabled(_))), "only a message open in a window: {closed:?}");
+}
+
+/// What changes in an open message while another's window, or its own, is acted on is changed in
+/// the main window's copy too, put aside meanwhile: what it says, and what's said of its sender
+/// (GHSA-j6hp-9m89-5m2c, found in the thirtieth review).
+#[test]
+fn the_main_windows_copy_changes_with_the_message() {
+    let raw = |text: &str| format!("From: Zoe Park <zoe.park@proton.me>\r\nTo: riley@studio.example\r\nSubject: Proof\r\n\r\n{text}\r\n");
+    for at in [0, 1] {
+        let mut s = sample_session(&format!("copies-aside-{at}"));
+        let keys = s.row_keys();
+        let (own, changed) = (&keys[0], &keys[at]);
+        let store = s.store.clone().unwrap();
+        store.write_body(changed, raw("As it was").as_bytes()).unwrap();
+        s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
+        s.run("list.open", &json!({"key": changed.to_id()})).unwrap();
+        s.run("message.popOut", &json!({"key": own.to_id()})).unwrap();
+        assert!(s.reading.as_ref().unwrap().warning.is_some());
+
+        s.stand_in(own);
+        store.write_body(changed, raw("As it is now").as_bytes()).unwrap();
+        s.show_again(changed);
+        s.run("contact.create", &json!({"name": "Zoe Park", "emails": ["zoe.park@proton.me"]})).unwrap();
+        s.refresh_list();
+        s.stand_back();
+        let main = s.reading.as_ref().unwrap();
+        assert_eq!(&main.key, changed);
+        assert!(main.parsed.as_ref().unwrap().text.contains("As it is now"));
+        assert_eq!(main.warning, None, "a contact now");
+    }
+}
+
+/// The folder of a message in a window of its own isn't let go of to make room: the window says
+/// what it's marked by it. One let go of hasn't lost its messages.
+#[test]
+fn a_windows_folder_stays_in_memory() {
+    let mut s = sample_session("windows-folder");
+    let moved = s.row_keys()[0].to_id();
+    s.run("mail.move", &json!({"folder": "Projects", "keys": [moved]})).unwrap();
+    s.run("folder.open", &json!({"account": "sample", "folder": "Projects"})).unwrap();
+    let own = s.row_keys()[0].clone();
+    s.run("message.popOut", &json!({"key": own.to_id()})).unwrap();
+    s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
+    s.set_cache_limit(1);
+    assert!(s.known_summary(&own).is_some());
+    s.close_window(&own);
+    s.set_cache_limit(1);
+    assert!(s.known_summary(&own).is_none() && !s.gone_from_folder(&own), "not in memory isn't gone");
+    // Its read mark written, its folder can be read again.
+    assert!(s.store.as_ref().unwrap().flush_marks());
+    s.tick();
+    s.run("folder.open", &json!({"account": "sample", "folder": "Projects"})).unwrap();
+    s.run("mail.archive", &json!({"keys": [own.to_id()]})).unwrap();
+    assert!(s.gone_from_folder(&own));
+}

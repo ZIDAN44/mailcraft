@@ -53,7 +53,8 @@ impl Session {
             let own = |c: &&mailcraft_model::pim::CalendarInfo| {
                 mailcraft_model::pim::shared_calendar_owner(&c.id).is_none() && !mailcraft_model::pim::is_web_calendar(&c.id)
             };
-            for cal in p.calendars.iter().filter(own) {
+            // Nor those left out of the list of calendars (issue #496).
+            for cal in p.calendars.iter().filter(own).filter(|c| self.calendar_listed(account, &c.id)) {
                 // Only the series with a reminder somewhere (an exception may have its own).
                 let with: std::collections::BTreeSet<&str> = p
                     .events
@@ -112,6 +113,9 @@ impl Session {
         }
         out.extend(self.task_reminders(now));
         out.extend(self.mail_reminders(now));
+        // An AI agent's: those of the accounts it sees, so its Dismiss and Snooze reach no others
+        // (found in the twenty-fourth review: Dismiss all answered a kept account's on its server).
+        out.retain(|r| self.reaches(&r.account));
         out.sort_by(|a, b| (a.start, &a.summary, &a.key).cmp(&(b.start, &b.summary, &b.key)));
         out.dedup_by(|a, b| a.key == b.key);
         out.truncate(REMINDERS_MAX);

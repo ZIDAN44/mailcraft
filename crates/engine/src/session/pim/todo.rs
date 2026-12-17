@@ -275,15 +275,16 @@ impl Session {
     /// here, or listed with the user's as someone else's, and their free/busy time stay in the
     /// Calendar: a colleague's holiday was listed under Today as if it were the user's own.
     ///
-    /// The accounts' own calendars whether they're ticked in the Calendar or not, as Outlook's
-    /// bar shows them (issue #433): one unticked there to look at colleagues' alone emptied the
-    /// bar. A calendar subscribed to by its link (holidays) as it's ticked: one hidden for its
-    /// noise stays hidden.
+    /// Each account's main calendar (where its new events go) whether it's ticked in the Calendar
+    /// or not, as Outlook's bar shows it (issue #433): unticked there to look at colleagues'
+    /// alone, it emptied the bar. The account's other calendars, and one subscribed to by its
+    /// link (holidays), as they're ticked: one hidden for its noise stays hidden (issue #509).
     pub fn todo_appointments(&self, from: i64, to: i64) -> Vec<AgendaItem> {
         let mut out = self.agenda_where(from, to, |account, cal| {
             !cal.foreign
                 && mailcraft_model::pim::shared_calendar_owner(&cal.id).is_none()
-                && (!mailcraft_model::pim::is_web_calendar(&cal.id) || self.calendar_shown(account, &cal.id))
+                && (self.calendar_shown(account, &cal.id)
+                    || self.pim.get(account).and_then(|p| p.default_calendar()).is_some_and(|main| main.id == cal.id))
         });
         out.sort_by(|a, b| (b.all_day, a.start, &a.summary).cmp(&(a.all_day, b.start, &b.summary)));
         out

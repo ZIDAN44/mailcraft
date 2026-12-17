@@ -186,6 +186,9 @@ pub struct Prefs {
     pub tasks_list: Option<String>,
     /// Calendars left out of the calendar (`account/calendar id`), as Outlook's unticked ones.
     pub hidden_calendars: BTreeSet<String>,
+    /// Calendars left out of the calendar's side pane as well (issue #496), named as those.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub unlisted_calendars: BTreeSet<String>,
     /// Day and week show each calendar in a column of its own (Outlook's side-by-side view)
     /// rather than all of them together.
     pub calendars_side_by_side: bool,
@@ -195,6 +198,9 @@ pub struct Prefs {
     pub schedule_work_hours: bool,
     /// Months shown one under another in the calendar's side pane (1 to 6).
     pub calendar_months: u8,
+    /// While [`Prefs::calendar_months`] is 1: more of them where there's room over the calendars
+    /// (issue #496; off once one month is asked for).
+    pub months_fit: bool,
     /// ISO week numbers beside the calendar's weeks.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub calendar_week_numbers: bool,
@@ -406,12 +412,12 @@ pub struct Prefs {
     /// Agents may ask to run commands, each asked about in the window first. Off, they only
     /// read: the first step the issue asks for.
     pub agents_run: bool,
-    /// The commands agents may run without the window asking first (Always allow), by id.
+    /// The commands agents may run without the window asking first (Always allow), by id: one
+    /// not marked safe ([`crate::AgentRule`]), kept from before that was so, counts for nothing.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub agents_always: Vec<String>,
-    /// Agents run every command without the window asking first, but those still asked about
-    /// ([`crate::CommandSpec::asks`]: sending to other people, accounts and security, the web,
-    /// files, deleting for good), unless always allowed one by one.
+    /// Agents run every command marked safe ([`crate::AgentRule`]) without the window asking
+    /// first; every other is asked about, always.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub agents_always_all: bool,
     /// The accounts kept from agents, by id: what agents read leaves them out.
@@ -487,6 +493,9 @@ pub struct Prefs {
     /// The Reminders window comes up over other apps' windows, without taking the keyboard
     /// (issue #299: drawn in MailCraft's window, it was behind the app being worked in).
     pub reminders_on_top: bool,
+    /// A calendar file opened asks which calendar its events go to, when there's more than one
+    /// (issue #506; off: the default one of the account on screen).
+    pub ask_calendar_file: bool,
     /// Compact data files as MailCraft closes, when one has room to give back and that takes
     /// no longer than closing waits for (File › Options › Data files; off unless chosen: it's
     /// done when MailCraft is left alone, or by hand, either way).
@@ -597,9 +606,11 @@ impl Default for Prefs {
             tasks_folded: BTreeSet::new(),
             tasks_list: None,
             hidden_calendars: BTreeSet::new(),
+            unlisted_calendars: BTreeSet::new(),
             calendars_side_by_side: false,
             schedule_work_hours: false,
             calendar_months: 1,
+            months_fit: true,
             calendar_week_numbers: false,
             first_day: 0,
             work_time: mailcraft_model::pim::work_hours::WorkPeriod::default(),
@@ -691,6 +702,7 @@ impl Default for Prefs {
             search_folders: Vec::new(),
             animations: true,
             reminders_on_top: true,
+            ask_calendar_file: true,
             compact_on_close: false,
             auto_archive: AutoArchive::default(),
             search_scope: SearchScope::Mailbox,

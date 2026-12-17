@@ -746,6 +746,7 @@
 	Cut	Couper
 	Copy	Copier
 	Paste	Coller
+	Paste as plain text	Coller en texte brut
 	Select all	Tout sélectionner
 	Link…	Lien…
 	Open link	Ouvrir le lien
@@ -920,6 +921,7 @@
 	On this computer	Sur cet ordinateur
 	Open…	Ouvrir…
 	Remove account	Supprimer le compte
+	Account added: {address}	Compte ajouté : {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Enregistre vos règles dans un fichier, pour les conserver ou les utiliser sur un autre ordinateur.
 	Rules saved in {file}: {n}	Règles enregistrées dans {file} : {n}
 	Save {n} Selected…	Enregistrer les {n} sélectionnés…
@@ -989,7 +991,7 @@ month	May	mai
 	Close anyway	Fermer quand même
 	Edit notes	Modifier les notes
 	Getting them from the server…	Récupération depuis le serveur…
-	Messages download when you open them and are held in memory only: nothing is written to this computer. Changes made while offline, mail still waiting to be sent, and calendars, contacts and notes kept only in MailCraft are lost when it closes (you're asked first).	Les messages sont téléchargés à l'ouverture et gardés en mémoire seulement : rien n'est écrit sur cet ordinateur. Les modifications faites hors connexion, le courrier en attente d'envoi et les calendriers, contacts et notes conservés uniquement dans MailCraft sont perdus à sa fermeture (on vous le demande d'abord).
+	Messages download when you open them and are held in memory only: nothing is written to this computer. Changes made while offline, mail still waiting to be sent, and calendars, contacts, notes and tasks kept only in MailCraft are lost when it closes (you're asked first).	Les messages sont téléchargés à l'ouverture et gardés en mémoire seulement : rien n'est écrit sur cet ordinateur. Les modifications faites hors connexion, le courrier en attente d'envoi et les calendriers, contacts, notes et tâches conservés uniquement dans MailCraft sont perdus à sa fermeture (on vous le demande d'abord).
 	Mail older than what's kept here is only on the server.	Le courrier plus ancien que celui conservé ici n'est que sur le serveur.
 	Search the server	Rechercher sur le serveur
 	Searching the server…	Recherche sur le serveur…
@@ -1102,6 +1104,7 @@ month	May	mai
 	Clear	Effacer
 	No results. Try fewer words.	Aucun résultat. Essayez avec moins de mots.
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	Cette mise à jour n'a pas été envoyée par l'organisateur de la réunion : elle ne peut pas modifier votre calendrier.
+	You don't organize this meeting, so this message can't change your calendar.	Vous n’organisez pas cette réunion : ce message ne peut pas modifier votre calendrier.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	Cette réponse n'a pas été envoyée par l'invité concerné : elle ne peut pas être enregistrée.
 	This invitation is out of date: your calendar has a newer version.	Cette invitation est périmée : votre calendrier en contient une version plus récente.
 	Left out because they couldn't be read: {n}	Ignorés car illisibles : {n}
@@ -2039,9 +2042,6 @@ count	occurrences	occurrences
 	You didn't allow it	Vous ne l'avez pas autorisé
 	Didn't run: {why}	Non exécuté : {why}
 	Let AI agents ask to run commands	Autoriser les agents IA à demander l'exécution de commandes
-	Sending, moving, answering an invitation… each asked about here first, unless you always allow it. Off, agents only read.	Envoyer, déplacer, répondre à une invitation… chacune vous est demandée ici d'abord, sauf si vous l'autorisez toujours. Désactivé, les agents ne font que lire.
-	Always allow every command	Toujours autoriser toutes les commandes
-	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Toujours demandé d'abord : l'envoi à d'autres personnes, les comptes et la sécurité, le web, l'enregistrement de fichiers et la suppression définitive.
 	Accounts AI agents read	Comptes lus par les agents IA
 	One turned off is left out of all they read, and they can't take pictures of the window	Un compte désactivé est exclu de tout ce qu'ils lisent, et ils ne peuvent pas prendre de captures de la fenêtre
 	… and {n} more characters	… et {n} caractères de plus
@@ -2362,6 +2362,7 @@ count	occurrences	occurrences
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Maj+{n}
 	Ctrl+Space	Ctrl+Espace
+	Ctrl+Shift+V	Ctrl+Maj+V
 	Services	Services
 	Hide MailCraft	Masquer MailCraft
 	Hide others	Masquer les autres
@@ -2498,3 +2499,411 @@ count	occurrences	occurrences
 	Use this computer's time zone	Utiliser le fuseau horaire de cet ordinateur
 	Different hours each day	Horaires différents chaque jour
 	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange reçoit le début le plus tôt et la fin la plus tardive ; un serveur de calendrier, les heures de chaque jour
+	1 item	1 élément
+	{n} items	{n} éléments
+	{n} unread	{n} non lus
+	{n} selected	{n} sélectionnés
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	Bouton propre au message dans la liste
+	Add a meeting host	Ajouter un serveur de réunion
+	Add account	Ajouter un compte
+	Add message files to a folder	Ajouter des fichiers de message à un dossier
+	Add or change an address	Ajouter ou modifier une adresse
+	Add sender to contacts	Ajouter l'expéditeur aux contacts
+	Address book to open with	Carnet d'adresses à l'ouverture
+	All inboxes	Toutes les boîtes de réception
+	Allow searching the directory	Autoriser la recherche dans l'annuaire
+	Answer an invitation	Répondre à une invitation
+	Answer the invitation	Répondre à l'invitation
+	Arrange notes	Réorganiser les notes
+	Arrange tasks	Réorganiser les tâches
+	Ask for read receipts	Demander des accusés de lecture
+	AutoArchive settings	Paramètres d'archivage automatique
+	Can it be encrypted?	Peut-il être chiffré ?
+	Categories not in the list	Catégories absentes de la liste
+	Change view	Changer d'affichage
+	Check account settings	Vérifier les paramètres du compte
+	Check for new mail every	Vérifier le nouveau courrier toutes les
+	Choose default signature	Choisir la signature par défaut
+	Close shared calendar	Fermer le calendrier partagé
+	Close the message source	Fermer la source du message
+	Close the message window	Fermer la fenêtre du message
+	Collapse or expand in the folder pane	Réduire ou développer dans le volet Dossiers
+	Collapse or expand the folder open	Réduire ou développer le dossier ouvert
+	Commands agents run without asking	Commandes que les agents exécutent sans demander
+	Connect through Microsoft Graph	Se connecter via Microsoft Graph
+	Copy to	Copier vers
+	Customize Search Folder	Personnaliser le dossier de recherche
+	Data file health	État du fichier de données
+	Dates and times	Dates et heures
+	Day, week or month	Jour, semaine ou mois
+	Delete Quick Step	Supprimer l'action rapide
+	Delete a rule on the server	Supprimer une règle sur le serveur
+	Delete category	Supprimer la catégorie
+	Delete contact	Supprimer le contact
+	Delete event	Supprimer l'événement
+	Delete folder	Supprimer le dossier
+	Delete note	Supprimer la note
+	Delete rule	Supprimer la règle
+	Delete signature	Supprimer la signature
+	Delete task	Supprimer la tâche
+	Delete template	Supprimer le modèle
+	Desktop notifications	Notifications de bureau
+	Do a Quick Step	Exécuter une action rapide
+	Don't show pictures from this sender	Ne pas afficher les images de cet expéditeur
+	Edit a junk list	Modifier une liste du courrier indésirable
+	Edit draft	Modifier le brouillon
+	Edit event	Modifier l'événement
+	Edit message	Modifier le message
+	Edit note	Modifier la note
+	Edit queued message	Modifier le message en attente
+	Edit task	Modifier la tâche
+	Empty folder	Vider le dossier
+	Events	Événements
+	Everything with this person	Tout avec cette personne
+	Export categories	Exporter les catégories
+	Find addresses on the server	Trouver les adresses sur le serveur
+	Find server settings	Trouver les paramètres du serveur
+	Focused / Other	Prioritaire / Autres
+	Folder's AutoArchive settings	Paramètres d'archivage automatique du dossier
+	Forget someone's key	Oublier la clé de quelqu'un
+	Go to a date	Aller à une date
+	Hide completed tasks	Masquer les tâches terminées
+	Ignore conversation	Ignorer la conversation
+	Import again	Importer à nouveau
+	Import key	Importer une clé
+	Import someone's key	Importer la clé de quelqu'un
+	Import status	État de l'importation
+	Insert picture	Insérer une image
+	Insert template	Insérer un modèle
+	Invitations into the calendar as tentative	Invitations dans le calendrier comme provisoires
+	Junk Email options	Options du courrier indésirable
+	Keep events on this computer	Garder les événements sur cet ordinateur
+	Keep the messages being written	Conserver les messages en cours de rédaction
+	List messages	Lister les messages
+	Look at a data file	Examiner un fichier de données
+	Mail, Calendar, People, Tasks or Notes	Courrier, Calendrier, Contacts, Tâches ou Notes
+	MailCraft is idle	MailCraft est inactif
+	Make a room the default	Définir une salle par défaut
+	Mark as read when opened	Marquer comme lu à l'ouverture
+	Messages being written	Messages en cours de rédaction
+	Messages on a light background	Messages sur fond clair
+	Months in the side pane	Mois dans le volet latéral
+	Move a rule on the server	Déplacer une règle sur le serveur
+	Move account	Déplacer le compte
+	Move event	Déplacer l'événement
+	Move events to the server's calendar	Déplacer les événements vers le calendrier du serveur
+	Move folder	Déplacer le dossier
+	Move mailbox	Déplacer la boîte aux lettres
+	Move to Focused	Déplacer vers Prioritaire
+	Move to Other	Déplacer vers Autres
+	New messages in their own window	Nouveaux messages dans leur propre fenêtre
+	Next folder	Dossier suivant
+	Next free time for everyone	Prochain créneau libre pour tous
+	Next unread message	Message non lu suivant
+	Online only	En ligne uniquement
+	Open Search Folder	Ouvrir le dossier de recherche
+	Open attached message	Ouvrir le message joint
+	Open message	Ouvrir le message
+	Open progress on Send / Receive	Ouvrir la progression au début de l'envoi/réception
+	Open shared calendar	Ouvrir un calendrier partagé
+	OpenPGP keys	Clés OpenPGP
+	OpenPGP options	Options OpenPGP
+	People's OpenPGP keys	Clés OpenPGP des personnes
+	Pick a name	Choisir un nom
+	Picture size	Taille de l'image
+	Pin / Unpin	Épingler / Désépingler
+	Plain text / Formatted	Texte brut / Mise en forme
+	Plain top bar	Barre du haut simple
+	Play a sound with new mail notifications	Émettre un son avec les notifications de nouveau courrier
+	Preview attachment	Afficher l'aperçu de la pièce jointe
+	Previous folder	Dossier précédent
+	Previous unread message	Message non lu précédent
+	Put folder in place	Placer le dossier
+	Put in the calendar	Mettre dans le calendrier
+	Quick Step 1	Action rapide 1
+	Quick Step 2	Action rapide 2
+	Quick Step 3	Action rapide 3
+	Quick Step 4	Action rapide 4
+	Quick Step 5	Action rapide 5
+	Quick Step 6	Action rapide 6
+	Quick Step 7	Action rapide 7
+	Quick Step 8	Action rapide 8
+	Quick Step 9	Action rapide 9
+	Quick Steps	Actions rapides
+	Read / Unread	Lu / Non lu
+	Read message	Lire le message
+	Reading pane options	Options du volet de lecture
+	Record guests' answers as they arrive	Enregistrer les réponses des invités dès leur arrivée
+	Refresh address books	Actualiser les carnets d'adresses
+	Refresh subscribed calendars	Actualiser les calendriers abonnés
+	Remember a search	Mémoriser une recherche
+	Reminders	Rappels
+	Remove OpenPGP key	Retirer la clé OpenPGP
+	Remove a meeting host	Retirer un serveur de réunion
+	Remove a meeting room	Retirer une salle de réunion
+	Remove a shared mailbox	Supprimer une boîte aux lettres partagée
+	Remove a subscribed calendar	Retirer un calendrier abonné
+	Remove an address	Retirer une adresse
+	Remove attachment	Retirer la pièce jointe
+	Remove certificate	Retirer le certificat
+	Replace rules	Remplacer les règles
+	Replies and forwards in their own window	Réponses et transferts dans leur propre fenêtre
+	Rooms	Salles
+	Rules on the server	Règles sur le serveur
+	Run AutoArchive now	Lancer l'archivage automatique maintenant
+	Run my rules on the server again	Remettre mes règles en route sur le serveur
+	Run rules now	Exécuter les règles maintenant
+	Save a rule on the server	Enregistrer une règle sur le serveur
+	Save all attachments	Enregistrer toutes les pièces jointes
+	Save as PDF	Enregistrer en PDF
+	Save attachment	Enregistrer la pièce jointe
+	Save calendar as PDF	Enregistrer le calendrier en PDF
+	Save contact as PDF	Enregistrer le contact en PDF
+	Save event as PDF	Enregistrer l'événement en PDF
+	Save note's file	Enregistrer le fichier de la note
+	Save people as PDF	Enregistrer les contacts en PDF
+	Save picture	Enregistrer l'image
+	Save task as PDF	Enregistrer la tâche en PDF
+	Save tasks as PDF	Enregistrer les tâches en PDF
+	Save template	Enregistrer le modèle
+	Scroll the message down	Faire défiler le message vers le bas
+	Scroll the message up	Faire défiler le message vers le haut
+	Search the calendar	Rechercher dans le calendrier
+	Search the directory	Chercher dans l'annuaire
+	Select	Sélectionner
+	Select to here	Sélectionner jusqu'ici
+	Show All Inboxes in Favorites	Afficher Toutes les boîtes de réception dans les Favoris
+	Show All Sent in Favorites	Afficher Tous les envoyés dans les Favoris
+	Show Favorites	Afficher les Favoris
+	Show HTML formatted	Afficher le HTML avec la mise en forme
+	Show a task list	Afficher une liste de tâches
+	Show as conversations	Afficher en conversations
+	Show more from the server	Afficher plus depuis le serveur
+	Show or hide a calendar	Afficher ou masquer un calendrier
+	Show or hide a calendar group	Afficher ou masquer un groupe de calendriers
+	Show pictures from a sender	Afficher les images d'un expéditeur
+	Show sender addresses in the message list	Afficher les adresses des expéditeurs dans la liste des messages
+	Show the signature's pictures	Afficher les images de la signature
+	Sign and encrypt	Signer et chiffrer
+	Sign in with the browser	Se connecter avec le navigateur
+	Sign or encrypt new messages	Signer ou chiffrer les nouveaux messages
+	Start MailCraft with its window put away	Démarrer MailCraft avec sa fenêtre masquée
+	Stop importing	Arrêter l’importation
+	Stop trusting this certificate	Ne plus faire confiance à ce certificat
+	Suggest recipients	Suggérer des destinataires
+	Switch to a message being written	Passer à un message en cours de rédaction
+	Tag mail from outside the organisation	Signaler le courrier venant de l'extérieur de l'organisation
+	The unread count on the notification area's icon	Le nombre de non lus sur l'icône de la zone de notification
+	Turn a rule on the server on or off	Activer ou désactiver une règle sur le serveur
+	Turn automatic replies on or off	Activer ou désactiver les réponses automatiques
+	Unsnooze	Annuler la mise en attente
+	Update the calendar	Mettre à jour le calendrier
+	Use the mail service's servers	Utiliser les serveurs du service de messagerie
+	Use this certificate	Utiliser ce certificat
+	Wait before sending, to undo Send	Attendre avant d'envoyer, pour annuler l'envoi
+	What Ctrl+Enter does in a message	Ce que fait Ctrl+Entrée dans un message
+	Work time	Horaires de travail
+	Write to a mailto: link	Écrire à un lien mailto:
+	Your details for your organisation's signature	Vos coordonnées pour la signature de votre organisation
+	It's kept on this computer if you save it, and in Drafts only encrypted.	Si vous l’enregistrez, il est conservé sur cet ordinateur, et dans Brouillons uniquement chiffré.
+	{n} messages are being written. They're kept in Drafts if you save them; those to be encrypted on this computer, and in Drafts only encrypted.	{n} messages sont en cours de rédaction. Si vous les enregistrez, ils sont conservés dans Brouillons ; ceux à chiffrer, sur cet ordinateur, et dans Brouillons uniquement chiffrés.
+	The message is kept in Drafts, encrypted, if you save it.	Si vous l’enregistrez, le message est conservé chiffré dans Brouillons.
+	The draft couldn't be encrypted, so it isn't saved on the server: it's kept on this computer, and the message stays open until its certificate or key can be used. A copy saved there before, or on its way, stays as it was.	Le brouillon n'a pas pu être chiffré, il n'est donc pas enregistré sur le serveur : il est conservé sur cet ordinateur, et le message reste ouvert jusqu'à ce que son certificat ou sa clé puisse être utilisé. Une copie enregistrée là-bas auparavant, ou en route, reste telle quelle.
+	This account has no certificate or OpenPGP key to encrypt the draft with, so it isn't saved on the server: it's kept on this computer. Set one up in File › Info › Security, or turn encryption off for this message. A copy saved there before, or on its way, stays as it was.	Ce compte n'a aucun certificat ni aucune clé OpenPGP pour chiffrer le brouillon, il n'est donc pas enregistré sur le serveur : il est conservé sur cet ordinateur. Configurez-en un dans Fichier › Informations › Sécurité, ou désactivez le chiffrement pour ce message. Une copie enregistrée là-bas auparavant, ou en route, reste telle quelle.
+	With no certificate or key to encrypt it with, it isn't saved in Drafts: it's kept on this computer if you save it.	Sans certificat ni clé pour le chiffrer, il n'est pas enregistré dans Brouillons : il est conservé sur cet ordinateur si vous l'enregistrez.
+	The draft couldn't be encrypted, so it isn't saved on the server, and this computer couldn't keep it either. The message stays open: don't close it until it's saved or sent, or encryption is turned off for it.	Le brouillon n'a pas pu être chiffré, il n'est donc pas enregistré sur le serveur, et cet ordinateur n'a pas pu le conserver non plus. Le message reste ouvert : ne le fermez pas avant qu'il soit enregistré ou envoyé, ou que son chiffrement soit désactivé.
+	Drafts an earlier version kept unencrypted, still held on this computer and not saved on the server: {n}. MailCraft opens as many as there's room for each time it starts, once those already open are saved, sent or thrown away. One that can't be read stays held.	Brouillons qu'une version antérieure a conservés sans chiffrement, encore retenus sur cet ordinateur et non enregistrés sur le serveur : {n}. MailCraft en ouvre autant qu'il y a de place à chaque démarrage, une fois ceux déjà ouverts enregistrés, envoyés ou abandonnés. Un brouillon illisible reste retenu.
+	This account's certificate or OpenPGP key is still being set up, so the draft isn't saved on the server yet: it's kept on this computer. Save it again once it's ready. A copy saved there before, or on its way, stays as it was.	Le certificat ou la clé OpenPGP de ce compte est encore en cours de configuration, le brouillon n'est donc pas encore enregistré sur le serveur : il est conservé sur cet ordinateur. Enregistrez-le à nouveau une fois prêt. Une copie enregistrée là-bas auparavant, ou en route, reste telle quelle.
+	From: {who}	De : {who}
+	Bcc: {names}	Cci : {names}
+	Subject: “{subject}”	Objet : « {subject} »
+	Files: {names}	Pièces jointes : {names}
+	{server}, not encrypted	{server}, non chiffré
+	Incoming server: {server}	Serveur entrant : {server}
+	Outgoing server: {server}	Serveur sortant : {server}
+	Signs in as: {user}	Se connecte en tant que : {user}
+	Replies go to: {who}	Les réponses vont à : {who}
+	Sent no sooner than {when}	Envoyé au plus tôt le {when}
+	The message changed after you were asked. This is what Send sends now:	Le message a changé après qu'on vous a demandé. Voici ce qu'Envoyer envoie maintenant :
+	Forwards each message to: {who}	Transfère chaque message à : {who}
+	Trusts certificate {fingerprint}	Fait confiance au certificat {fingerprint}
+	Outgoing server signs in as: {user}	Le serveur sortant se connecte en tant que : {user}
+	Sign-in: {method}	Connexion : {method}
+	Outgoing server's sign-in: {method}	Connexion du serveur sortant : {method}
+	Account's address: {email}	Adresse du compte : {email}
+	What it acts on changed after you were asked. This is what it does now:	Ce sur quoi il agit a changé après qu'on vous l'a demandé. Voici ce qu'il fait maintenant :
+	Encrypted and signed	Chiffré et signé
+	Encrypted, not signed	Chiffré, non signé
+	Not encrypted, signed	Non chiffré, signé
+	Not encrypted or signed	Ni chiffré ni signé
+	every account	tous les comptes
+	Rule “{name}”, for {whose}: {what}	Règle « {name} », pour {whose} : {what}
+	{rule} (turned off)	{rule} (désactivée)
+	In place of every rule here:	À la place de toutes les règles d'ici :
+	Rules from {path}	Règles du fichier {path}
+	On the mail in the Inbox, and in Sent for rules for mail you send	Sur le courrier de la boîte de réception, et dans Éléments envoyés pour les règles du courrier que vous envoyez
+	On the messages in the list	Sur les messages de la liste
+	Rule “{name}”	Règle « {name} »
+	Turned on	Activée
+	Turned off	Désactivée
+	Moved up	Montée
+	Moved down	Descendue
+	Deleted	Supprimée
+	Encryption no longer follows who can receive it	Le chiffrement ne dépend plus de qui peut le recevoir
+	Changed: {rule}	Modifiée : {rule}
+	New: {rule}	Nouvelle : {rule}
+	Removed: {rule}	Supprimée : {rule}
+	Rules as they are: {n}	Règles inchangées : {n}
+	Invitation: “{name}”, {when}, from {organizer}	Invitation : « {name} », {when}, envoyée par {organizer}
+	Attachment: {name}	Pièce jointe : {name}
+	Every attachment	Toutes les pièces jointes
+	File: {path}	Fichier : {path}
+	Folder on this computer: {dir}	Dossier sur cet ordinateur : {dir}
+	Folder: {folder}	Dossier : {folder}
+	For good, not to Deleted Items	Définitivement, pas vers Éléments supprimés
+	Was: {rule}	Avant : {rule}
+	Outlook's own copy of these rules is removed, with its rules that are turned off or run only on its computer	La copie d’Outlook de ces règles est supprimée, avec ses règles désactivées ou exécutées seulement sur son ordinateur
+	The order of the rules changes	L’ordre des règles change
+	OpenPGP key for {addresses}	Clé OpenPGP pour {addresses}
+	And {count} more	Et {count} de plus
+	Whole conversations, every message in each	Conversations entières, chaque message de chacune
+	Actions: {actions}	Actions : {actions}
+	Name: {name}	Nom : {name}
+	Calendar server: {url}	Serveur de calendriers : {url}
+	Contacts server: {url}	Serveur de contacts : {url}
+	The account's mail password goes to them	Le mot de passe de messagerie du compte leur est envoyé
+	Address: {address}	Adresse : {address}
+	Signature: {name}	Signature : {name}
+	Text: {text}	Texte : {text}
+	HTML: {code}	HTML : {code}
+	{name}: {value}	{name} : {value}
+	Mail is deleted from the POP server once it's downloaded	Les messages sont supprimés du serveur POP une fois téléchargés
+	Mail is deleted from the POP server {days} days after it's downloaded	Les messages sont supprimés du serveur POP {days} jours après leur téléchargement
+	A copy of mail stays on the POP server	Une copie des messages reste sur le serveur POP
+	Mail deleted here for good is deleted from the POP server	Les messages supprimés ici définitivement sont supprimés du serveur POP
+	Root folder: {folder}	Dossier racine : {folder}
+	Keeps none of its mail on this computer	Ne conserve aucun de ses messages sur cet ordinateur
+	Keeps its mail on this computer	Conserve ses messages sur cet ordinateur
+	The password it has goes to {server}	Le mot de passe enregistré part vers {server}
+	The outgoing server's password it has goes to {server}	Le mot de passe enregistré du serveur sortant part vers {server}
+	New mail is written from it	Les nouveaux messages sont écrits depuis cette adresse
+	Automatic replies turned on	Les réponses automatiques sont activées
+	Automatic replies turned off	Les réponses automatiques sont désactivées
+	Reply: {text}	Réponse : {text}
+	Reply to people outside the organization: {text}	Réponse aux personnes extérieures à l'organisation : {text}
+	Everyone outside the organization gets one	Toutes les personnes extérieures à l'organisation en reçoivent une
+	Only your contacts outside the organization get one	Seuls vos contacts extérieurs à l'organisation en reçoivent une
+	No one outside the organization gets one	Personne à l'extérieur de l'organisation n'en reçoit
+	Action: {action}	Action : {action}
+	{rule}; then stop processing more rules	{rule} ; puis arrêter de traiter d'autres règles
+	Added to each forward's subject: {words}	Ajouté à l'objet de chaque transfert : {words}
+	Makes {sender} a safe sender: web pictures in their mail load, and their mail stays out of Junk	Ajoute {sender} aux expéditeurs approuvés : les images web de ses messages se chargent et ses messages restent hors du courrier indésirable
+	Meeting room link: {link}	Lien de la salle de réunion : {link}
+	Default meeting room link: {link}	Lien de la salle de réunion par défaut : {link}
+	Every new meeting with guests gets the default room's link: {link}	Chaque nouvelle réunion avec des invités reçoit le lien de la salle par défaut : {link}
+	Online meeting in the invitations: {link}	Réunion en ligne dans les invitations : {link}
+	Online meeting in the invitations: {room}, {link}	Réunion en ligne dans les invitations : {room}, {link}
+	New messages, replies and forwards from {account} ask for a read receipt	Les nouveaux messages, réponses et transferts du compte {account} demandent un accusé de lecture
+	Photos you attach are sent with where they were taken	Les photos que vous joignez sont envoyées avec le lieu de la prise de vue
+	Links you open reach their tracking first	Les liens que vous ouvrez passent d'abord par leur suivi
+	Loads a picture from the web: {link}	Charge une image du web : {link}
+	Signature on new messages: {name}	Signature des nouveaux messages : {name}
+	Signature on replies and forwards: {name}	Signature des réponses et transferts : {name}
+	Saves {email} on the contact “{name}”: it's then treated as someone you write to	Enregistre l'adresse {email} dans le contact « {name} » : elle est alors traitée comme quelqu'un à qui vous écrivez
+	Asks {domain} and the web for its mail server settings, sending {email}	Demande au domaine {domain} et au web les paramètres du serveur de messagerie, en envoyant l'adresse {email}
+	Replaces the template “{title}”	Remplace le modèle « {title} »
+	Before: {text}	Avant : {text}
+	After: {text}	Après : {text}
+	Contact: “{name}”	Contact : « {name} »
+	Contact: “{name}”, {emails}	Contact : « {name} », {emails}
+	Note: “{text}”	Note : « {text} »
+	Template: “{title}”	Modèle : « {title} »
+	Deleted for good: it can't be undone	Supprimé définitivement : impossible à annuler
+	Tracking pictures, links that report clicks and hidden text are no longer pointed out	Les images de suivi, les liens qui signalent les clics et le texte masqué ne sont plus signalés
+	Sender addresses are never shown in the message list, not even a stranger's	Les adresses des expéditeurs ne sont jamais affichées dans la liste des messages, même celles des inconnus
+	Mail from outside the organisation is no longer tagged	Les messages venant de l'extérieur de l'organisation ne sont plus marqués
+	Mail from {domains} is no longer tagged as from outside the organisation	Les messages venant des domaines {domains} ne sont plus marqués comme venant de l'extérieur de l'organisation
+	Messages you're writing are no longer saved in Drafts as you write	Les messages que vous écrivez ne sont plus enregistrés dans Brouillons pendant la saisie
+	Thrown away with what you wrote in it: it can't be undone	Supprimé avec ce que vous y avez écrit : impossible à annuler
+	Replaces what you wrote: {text}	Remplace ce que vous avez écrit : {text}
+	With: {text}	Par : {text}
+	Nothing goes in its place	Rien ne le remplace
+	File taken out: {name}	Fichier retiré : {name}
+	Not sent: it comes back to be written	Non envoyé : il revient pour être rédigé
+	Links to {host} in invitations are shown as ways to join the meeting	Les liens vers {host} dans les invitations sont affichés comme moyens de rejoindre la réunion
+	Notes, tasks, events and contacts kept only in MailCraft, held in memory as their accounts are online only: {n}. They're lost if MailCraft closes now: turn off Online only in the account's settings to keep them.	Notes, tâches, événements et contacts conservés uniquement dans MailCraft, gardés en mémoire car leurs comptes sont en ligne uniquement : {n}. Ils sont perdus si MailCraft se ferme maintenant : désactivez En ligne uniquement dans les paramètres du compte pour les garder.
+	The whole series, every occurrence	Toute la série, chaque occurrence
+	Quick Step: “{name}”	Étape rapide : « {name} »
+	Search Folder: “{name}”	Dossier de recherche : « {name} »
+	Category: “{name}”	Catégorie : « {name} »
+	Meeting host: {host}	Hôte de réunions : {host}
+	Shared mailbox: {address}	Boîte aux lettres partagée : {address}
+	Certificate trusted: {fingerprint}	Certificat approuvé : {fingerprint}
+	Messages being written from it go from {address} instead	Les messages rédigés depuis cette adresse partent à la place depuis {address}
+	Was: {text}	Avant : {text}
+	Now: {text}	Maintenant : {text}
+	Sent at once	Envoyé tout de suite
+	A read receipt is asked for	Un accusé de lecture est demandé
+	No read receipt is asked for	Aucun accusé de lecture n'est demandé
+	Mail is deleted for good with nothing asked first	Le courrier est supprimé définitivement sans rien demander d'abord
+	Microsoft's sign-in is asked for permission to read and send other people's mail	La connexion Microsoft demande l'autorisation de lire et d'envoyer le courrier d'autres personnes
+	Goes into your message: {text}	Entre dans votre message : {text}
+	Messages attached: {names}	Messages joints : {names}
+	Blocks {sender}: mail from it goes to Junk in every account	Bloque {sender} : son courrier va dans le courrier indésirable de chaque compte
+	Events moved to the server's calendar “{name}”: {n}	Événements déplacés vers le calendrier « {name} » du serveur : {n}
+	The server may mail its guests an invitation: {who}	Le serveur peut envoyer une invitation aux invités : {who}
+	Everything in this account now is deleted: its mail, contacts, calendar, notes and tasks, with what was changed since they came in	Tout ce que contient ce compte est supprimé : courrier, contacts, calendrier, notes et tâches, avec ce qui a été modifié depuis leur arrivée
+	Read again from: {path}	Relu depuis : {path}
+	Link: {link}	Lien : {link}
+	Calendar group: “{name}”, {who}	Groupe de calendriers : « {name} », {who}
+	Run safe commands without asking	Exécuter les commandes sûres sans demander
+	Each command is asked about here first, but the safe ones you let run without asking. Off, agents only read.	Chaque commande est d’abord demandée ici, sauf celles jugées sûres que vous laissez s’exécuter sans demander. Désactivé, les agents ne font que lire.
+	Reading, searching, moving around, how the window looks, and writing in messages they began. Everything else is always asked about first.	Lire, rechercher, se déplacer, l’aspect de la fenêtre et écrire dans les messages qu’ils ont commencés. Tout le reste est toujours demandé d’abord.
+	Closed, and kept in Drafts	Fermé et conservé dans les brouillons
+	On or off, the other way from how it is now	Activé ou désactivé, l’inverse de l’état actuel
+	Reminder: {name}	Rappel : {name}
+	Messages moved back to where they were: {count}	Messages remis à leur place : {count}
+	Flags, categories and read marks put back as they were	Indicateurs, catégories et marques de lecture remis comme avant
+	Folder put back: {folder}	Dossier remis à sa place : {folder}
+	Put back in Favorites: {name}	Remis dans les favoris : {name}
+	The message changed after you were asked. Look it over, then try again.	Le message a changé après la question. Relisez-le, puis réessayez.
+	An AI agent wrote it, and you haven't changed it.	Un agent IA l'a écrit, et vous ne l'avez pas modifié.
+	Asks the directory of {emails} for the names typed	Cherche les noms saisis dans l'annuaire utilisé par {emails}
+	Its guests are told by mail: {who}	Les invités sont prévenus par e-mail : {who}
+	The organizer is told by mail: {who}	L’organisateur est prévenu par e-mail : {who}
+	The messages you chose aren't in the list any more.	Les messages choisis ne sont plus dans la liste.
+	This rule changed after you opened it: open it again	Cette règle a changé après son ouverture : rouvrez-la
+	This occurrence: “{name}”, {when}	Cette occurrence : « {name} », {when}
+	It was to wait until {when}	Il devait attendre jusqu’au {when}
+	Not encrypted any more: there's no certificate or OpenPGP key for {names}	N’est plus chiffré : ni certificat ni clé OpenPGP pour {names}
+	Not encrypted any more	N’est plus chiffré
+	An AI agent has seen an encrypted message, and this one isn't encrypted	Un agent IA a vu un message chiffré, et celui-ci ne l’est pas
+	This message is about more than one meeting, so it can't be answered or change your calendar.	Ce message concerne plusieurs réunions : il n’est pas possible d’y répondre et il ne peut pas modifier votre calendrier.
+	its key came with mail and isn't confirmed	sa clé est arrivée avec un courrier et n'est pas confirmée
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	L'empreinte de sa clé est {fingerprint} : confirmez-la après l'avoir comparée à celle que vous donne son propriétaire.
+	Confirm key	Confirmer la clé
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	Son courrier a apporté une autre clé que celle que vous avez confirmée, {fingerprint} : elle n'est utilisée qu'une fois que vous la confirmez.
+	Confirm this as {address}'s key	Confirmer comme clé pour {address}
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Son courrier a apporté une autre clé que celle que vous avez importée, {fingerprint} : elle n'est utilisée qu'une fois que vous la confirmez.
+	Checking OpenPGP keys	Vérification des clés OpenPGP
+	Importing your OpenPGP key	Importation de votre clé OpenPGP
+	Saved. Make or change another, or close.	Enregistrée. Créez-en ou modifiez-en une autre, ou fermez.
+	Every message	Tous les messages
+	Every message: {action}	Tous les messages : {action}
+	Every message you send: {action}	Tous les messages que vous envoyez : {action}
+	copy to {folder}	copier vers {folder}
+	Add to calendar	Ajouter au calendrier
+	In this calendar already, changed to what the file says: {n}	Déjà dans ce calendrier, modifié selon le fichier : {n}
+	In another calendar of this account, moved to this one: {n}	Dans un autre calendrier de ce compte, déplacé vers celui-ci : {n}
+	Also in {calendar}, where they stay: {n}	Aussi dans {calendar}, où ils restent : {n}
+	Tasks in it, added to the account's: {n}	Tâches qu’il contient, ajoutées à celles du compte : {n}
+	Changed where they were, as they couldn't be moved: {n}	Modifiés là où ils étaient, car impossibles à déplacer : {n}
+	Choose calendars	Choisir les calendriers
+	Choose calendars…	Choisir les calendriers…
+	Calendars shown	Calendriers affichés
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	Les calendriers cochés figurent dans Calendrier. Les autres restent tels quels sur le serveur et ne sont pas affichés.
+	Left as they are, as the calendar has a later version: {n}	Laissés tels quels, car le calendrier a une version plus récente : {n}
+	Ask where an opened calendar file goes	Demander où va un fichier de calendrier ouvert
+	Off, its events go to the default calendar of the account you're in.	Désactivé, ses événements vont dans le calendrier par défaut du compte ouvert.
+	As many months as fit	Autant de mois que possible

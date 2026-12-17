@@ -368,6 +368,7 @@ pub fn seed_if_empty_at(store: &Store, now: i64, offset: i64) -> Result<bool, St
             read_receipt: false,
             seven_bit: false,
             keep_bcc: false,
+            follows_recipients: false,
             source: String::new(),
         };
         let mut raw = mime::build(&d, &EmailAddress::new(m.from.0, m.from.1), date, &id)

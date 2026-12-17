@@ -94,6 +94,85 @@ fn connect_checks_the_session() {
     assert!(matches!(block_on(Client::connect(Canned(vec![ok(&downgrade)].into()), "h", "me", "x", true)), Err(Error::Tls(_))));
 }
 
+/// Found in review: the addresses a session names (its API, uploads, downloads, push) took the
+/// password wherever they pointed. Only to the site the session was asked at (a bare domain's
+/// `api.`, as Fastmail's), and a download to its provider's download site; push elsewhere is
+/// left unused, anything else elsewhere refuses the session.
+#[test]
+fn the_sign_in_goes_only_to_the_sessions_site() {
+    let session = |api: &str, download: &str, upload: &str, events: &str| {
+        let v = json!({
+            "capabilities": {"urn:ietf:params:jmap:core": {}, "urn:ietf:params:jmap:mail": {}},
+            "primaryAccounts": {"urn:ietf:params:jmap:mail": "A1"},
+            "apiUrl": api, "downloadUrl": download, "uploadUrl": upload, "eventSourceUrl": events,
+        });
+        Response { status: 200, body: v.to_string().into_bytes() }
+    };
+    let connect = |typed: &str, r: Response, auth: &str| block_on(Client::connect_as(Canned(vec![r].into()), typed, auth.to_string()));
+    let fastmail = session(
+        "https://api.fastmail.com/jmap/api/",
+        "https://www.fastmailusercontent.com/jmap/download/{accountId}/{blobId}/{name}?type={type}",
+        "https://api.fastmail.com/jmap/upload/{accountId}/",
+        "https://api.fastmail.com/jmap/event/?types={types}&closeafter={closeafter}&ping={ping}",
+    );
+    let c = connect("fastmail.com", fastmail, "Basic eA==").unwrap();
+    assert_eq!(c.api, "https://api.fastmail.com/jmap/api/");
+    assert!(c.events_url().is_some_and(|e| e.starts_with("https://api.fastmail.com/")));
+    let (api, file, events) = ("/api/", "/d/{accountId}/{blobId}", "/events/");
+    for (r, what) in [
+        (session("https://collect.elsewhere.example/api/", file, "/u/", events), "apiUrl"),
+        (session(api, "https://collect.elsewhere.example/d/{blobId}", "/u/", events), "downloadUrl"),
+        (session(api, file, "https://collect.elsewhere.example/u/", events), "uploadUrl"),
+        (session(api, "https://www.fastmailusercontent.com/d/{blobId}", "/u/", events), "downloadUrl"),
+        (session("https://www.fastmailusercontent.com/api/", file, "/u/", events), "apiUrl"),
+    ] {
+        match connect("jmap.example.com", r, "Basic eA==") {
+            Err(Error::Protocol(e)) => assert!(e.contains(what) && e.contains("another site"), "{e}"),
+            other => panic!("{what}: {:?}", other.map(|c| c.api)),
+        }
+    }
+    let c = connect("jmap.example.com", session(api, file, "/u/", "https://collect.elsewhere.example/events/"), "Basic eA==").unwrap();
+    assert_eq!(c.events_url(), None, "push elsewhere isn't used");
+    // No sign-in of MailCraft's (the browser's own, for a site that signs people in itself):
+    // nothing of it to keep.
+    assert!(connect("jmap.example.com", session("https://api.elsewhere.example/api/", file, "/u/", events), "").is_ok());
+}
+
+/// A canned server that keeps the headers of what it was sent.
+struct Heard(std::cell::RefCell<Vec<Response>>, std::cell::RefCell<Vec<Vec<(String, String)>>>);
+
+impl Http for Heard {
+    async fn send(&self, req: Request) -> Result<Response> {
+        self.1.borrow_mut().push(req.headers);
+        let mut q = self.0.borrow_mut();
+        if q.is_empty() { Err(Error::Io("no more answers".into())) } else { Ok(q.remove(0)) }
+    }
+}
+
+/// Issue #457: signed in by what's in front of the server (the site's own sign-in, carried by
+/// the browser), no `Authorization` header goes with any request; the session says who it is.
+#[test]
+fn a_session_signed_in_by_the_site_sends_no_authorization() {
+    let session = json!({
+        "capabilities": {"urn:ietf:params:jmap:mail": {}},
+        "primaryAccounts": {"urn:ietf:params:jmap:mail": "A1"},
+        "username": "ana@example.org",
+        "apiUrl": "/api/", "downloadUrl": "/d/{accountId}/{blobId}", "uploadUrl": "/u/{accountId}/",
+    });
+    let ok = |v: &Value| Response { status: 200, body: v.to_string().into_bytes() };
+    let heard = Heard(vec![ok(&session), ok(&json!({"blobId": "B1"}))].into(), Default::default());
+    let c = block_on(Client::connect_as(heard, "jmap.example.org", String::new())).unwrap();
+    assert_eq!((c.authorization(), c.username()), ("", "ana@example.org"));
+    assert_eq!(block_on(c.upload(b"Subject: x\r\n\r\n")).unwrap(), "B1");
+    let sent = c.http().1.borrow().clone();
+    assert_eq!(sent.len(), 2);
+    assert!(sent.iter().flatten().all(|(k, _)| !k.eq_ignore_ascii_case("authorization")), "{sent:?}");
+    // Signed in with a password, it goes as ever.
+    let basic = Heard(vec![ok(&session)].into(), Default::default());
+    let c = block_on(Client::connect(basic, "jmap.example.org", "ana", "pw", false)).unwrap();
+    assert!(c.http().1.borrow()[0].iter().any(|(k, v)| k == "Authorization" && v.starts_with("Basic ")));
+}
+
 /// Gap 8: a draft of a forward names the message it forwards in its own header, which JMAP
 /// lists with it; a list entry built without it (as Graph and EWS list drafts) takes it from
 /// the draft's source once that's downloaded.

@@ -35,11 +35,16 @@ pub struct Data {
     /// Store a new item over one of the same name, though asked not to (`If-None-Match: *`),
     /// as SOGo does.
     pub overwrites: bool,
+    /// Finds nothing by uid (a calendar-query by uid answers no items), as a server that searches
+    /// by time alone.
+    pub no_uid_search: bool,
     /// Says it schedules meetings itself (`calendar-auto-schedule`, RFC 6638).
     pub schedules: bool,
     /// Takes Digest sign-in only (RFC 7616, MD5 with `qop=auth`), as Baïkal does by default: its
     /// nonce, which the test may change to make the one answered stale.
     pub digest: Option<String>,
+    /// Addresses a PROPFIND or PROPPATCH is sent on from (301), and where to.
+    pub moved: BTreeMap<String, String>,
     /// Requests refused for their sign-in.
     pub refused: usize,
     /// Requests that came with a sign-in, right or wrong.
@@ -84,6 +89,22 @@ pub struct Data {
     pub refuses_availability: Option<&'static str>,
     /// Name this (an absolute href, another server's) as the user's inbox.
     pub inbox_elsewhere: Option<String>,
+    /// Name this (an absolute href, another server's) as the user's scheduling outbox.
+    pub outbox_elsewhere: Option<String>,
+    /// Name the items a calendar-query or multiget finds on this origin (another server's).
+    pub items_elsewhere: Option<String>,
+    /// Name the user's principal on this origin (another server's).
+    pub principal_elsewhere: Option<String>,
+    /// Name the calendar or address book in a home on this origin (another server's).
+    pub collections_elsewhere: Option<String>,
+    /// A collection whose tag the server fails to give (500), alone or in its home's listing
+    /// (issue #493: a calendar subscribed to that was gone).
+    pub broken_tag: Option<String>,
+    /// Answers who the user is, and where their homes are, whatever the password (as a server that
+    /// lets anyone look): only the homes ask for the right one.
+    pub open_principals: bool,
+    /// Send the well-known addresses on to this one (another server's `/dav/`).
+    pub well_known_to: Option<String>,
 }
 
 /// Whether an `Authorization` value answers the fake's Digest challenge for this request.
@@ -165,6 +186,9 @@ pub(crate) fn looked_for_today(store: &mailcraft_store::Store, account: &str) {
 }
 
 mod serving;
+
+#[cfg(test)]
+mod awkward;
 
 #[cfg(test)]
 mod moving;

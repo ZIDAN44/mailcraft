@@ -1,7 +1,7 @@
 //! What the Exchange transports (EWS and Graph) do alike, written once. Above all a folder's
-//! newest mail brought up to date (both list a folder's newest by id): what left the window goes,
-//! flags change, new headers come in and the newest sources are brought in ahead, with what
-//! differs between them as a [`Window`]. Then a search's finds kept, a source fetched, the ids of
+//! newest mail brought up to date (both list a folder's newest by id; Graph says what changed
+//! since, too): what left the window goes, flags change, new headers come in and the newest
+//! sources are brought in ahead, with what differs between them as a [`Window`]. Then a search's finds kept, a source fetched, the ids of
 //! a change and the `Bcc:` header Exchange wants. JMAP's sync is the same shape but async, in the
 //! portable `mailcraft-jmap`, so not this one.
 
@@ -36,6 +36,16 @@ pub(crate) trait Window {
     fn source(&self, id: &str, opts: &SyncOptions) -> Result<Option<Vec<u8>>>;
 }
 
+/// What a folder's server said of its mail: each message's id and flags, with what was said of
+/// each (its [`Window::Item`]).
+pub(crate) enum Listing<I> {
+    /// The newest window, whole: what isn't in it goes.
+    Newest(Vec<(String, Flags)>, Vec<I>),
+    /// What changed since the last ask (Graph's delta query): those new or changed, then the ids
+    /// of those gone; the rest stays as it is.
+    Changes(Vec<(String, Flags)>, Vec<I>, Vec<String>),
+}
+
 /// Bring the folder's cache up to date, unless `account` was removed since it had been removed
 /// `seen` times ([`if_kept`]): a removal while the sync talks to the server has it write nothing
 /// of the account again.
@@ -49,7 +59,29 @@ pub(crate) fn sync_folder_as<W: Window>(
     seen: u64,
 ) -> Result<SyncReport> {
     let id = st.mailbox(folder)?.to_string();
-    let (newest, (total, unread), listed) = c.newest_in(&id, opts.window)?;
+    let (newest, counts, listed) = c.newest_in(&id, opts.window)?;
+    apply_listing(c, st, store, (account, seen), folder, opts, Listing::Newest(newest, listed), counts)
+}
+
+/// The folder's cache brought up to what its server said (`listing`; the folder's `counts`,
+/// total and unread), as [`sync_folder_as`] does. [`Listing::Changes`] only over a cache filled
+/// from this server before (its validity [`VALIDITY`]): what it doesn't say stays.
+#[expect(clippy::too_many_arguments, reason = "the sync's state, store, account, folder and options, and what the server said")]
+pub(crate) fn apply_listing<W: Window>(
+    c: &W,
+    st: &mut State,
+    store: &Store,
+    (account, seen): (&str, u64),
+    folder: &str,
+    opts: &SyncOptions,
+    listing: Listing<W::Item>,
+    (total, unread): (u32, u32),
+) -> Result<SyncReport> {
+    let id = st.mailbox(folder)?.to_string();
+    let (newest, listed, gone_ids) = match listing {
+        Listing::Newest(newest, listed) => (newest, listed, None),
+        Listing::Changes(changed, listed, gone) => (changed, listed, Some(gone)),
+    };
     let mut fs = store.load_folder(account, folder)?;
     let mut report = SyncReport::default();
     if fs.validity != VALIDITY && (fs.validity != 0 || !fs.messages.is_empty()) {
@@ -61,12 +93,22 @@ pub(crate) fn sync_folder_as<W: Window>(
     let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
     // Found by a search of the server past the window: kept while still in the folder.
     let extra = st.found_outside(folder, &fs.messages, &wanted);
+    let extra_numbers: Vec<u32> = extra.iter().filter_map(|i| st.number_of(i)).collect();
     for (found, f) in c.still_in_folder(&id, &extra)? {
         wanted.insert(st.number(&found), f);
     }
-    st.keep_found(folder, |n| wanted.contains_key(&n));
-    let (kept, gone): (Vec<SharedSummary>, Vec<SharedSummary>) =
-        std::mem::take(&mut fs.messages).into_iter().partition(|m| wanted.contains_key(&m.key.uid));
+    // What leaves: all but the window, or what the server said went (and the finds it no longer
+    // has there).
+    let gone_numbers: Option<HashSet<u32>> = gone_ids.map(|ids| {
+        let said = ids.iter().filter_map(|i| st.number_of(i));
+        said.chain(extra_numbers.into_iter().filter(|n| !wanted.contains_key(n))).collect()
+    });
+    let stays = |n: u32| gone_numbers.as_ref().map_or_else(|| wanted.contains_key(&n), |gone| !gone.contains(&n));
+    st.keep_found(folder, stays);
+    if gone_numbers.is_none() {
+        fs.window = opts.window;
+    }
+    let (kept, gone): (Vec<SharedSummary>, Vec<SharedSummary>) = std::mem::take(&mut fs.messages).into_iter().partition(|m| stays(m.key.uid));
     if_kept(store, account, seen, || {
         gone.iter().for_each(|m| store.remove_body(&m.key));
         Ok(())

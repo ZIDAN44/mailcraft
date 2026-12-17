@@ -20,6 +20,32 @@ pub fn right_click(on: &Response, add: impl FnOnce(&mut Ui)) -> Option<InnerResp
     Popup::context_menu(on).layout(items()).show(add)
 }
 
+/// A row of icons at the top of a right-click menu, for what's done most (issue #439, as
+/// Thunderbird's message menu and Windows' File Explorer have it), each `(icon, its name
+/// translated, whether it can be done now)`: as tall as a menu's controls, the icon in the text's
+/// colour, its name on hover and to a screen reader; from the side the text starts on. Returns
+/// the one clicked, by its place in `items`.
+pub fn icon_row(ui: &mut Ui, t: &crate::theme::Tokens, items: &[(crate::icons::Icon, &str, bool)]) -> Option<usize> {
+    let size = egui::vec2(crate::sizes::CONTROL_H, crate::sizes::PANE_CONTROL_H);
+    let mut clicked = None;
+    crate::bidi::horizontal(ui, |ui| {
+        ui.spacing_mut().item_spacing.x = 2.0;
+        for (i, (icon, label, enabled)) in items.iter().enumerate() {
+            let (rect, resp) = ui.allocate_exact_size(size, if *enabled { egui::Sense::click() } else { egui::Sense::hover() });
+            crate::widgets::named(ui, &resp, label, *enabled, None);
+            if *enabled && resp.hovered() {
+                ui.painter().rect_filled(rect, f32::from(crate::sizes::CONTROL_RADIUS), t.hover);
+            }
+            crate::icons::paint(ui.painter(), crate::icons::centered(rect, 16.0), *icon, if *enabled { t.text } else { t.faint });
+            let resp = resp.on_hover_text(*label);
+            if *enabled && resp.clicked() {
+                clicked = Some(i);
+            }
+        }
+    });
+    clicked
+}
+
 /// Whether what `on` draws is lit: under the pointer, or what the right-click menu open is for
 /// (the pointer is over the menu then, and nothing said whose it was).
 pub fn lit(on: &Response) -> bool {

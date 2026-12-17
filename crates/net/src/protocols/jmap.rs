@@ -52,7 +52,15 @@ pub struct Blocking;
 impl mailcraft_jmap::Http for Blocking {
     async fn send(&self, req: mailcraft_jmap::Request) -> mailcraft_jmap::Result<mailcraft_jmap::Response> {
         let r = http::Request { method: req.method, url: req.url, headers: req.headers, body: req.body, max: req.max };
-        let resp = http::send(&r)?;
+        let (resp, bare) = http::send_noting(&r)?;
+        // Sent on to another site, the sign-in left behind: its refusal isn't the password's
+        // (found in review: a domain's own /.well-known/jmap sending MailCraft on to its provider
+        // was said to have had the password refused).
+        if let Some(host) = bare.filter(|_| matches!(resp.status, 401 | 403)) {
+            return Err(mailcraft_jmap::Error::Protocol(format!(
+                "the address sent MailCraft on to {host}, another site's: MailCraft won't send the password there. To use that server, type the server's address ({host})"
+            )));
+        }
         Ok(mailcraft_jmap::Response { status: resp.status, body: resp.body })
     }
 }
@@ -150,6 +158,17 @@ pub fn identities(c: &Client) -> Result<Vec<mailcraft_model::Identity>> {
 /// Store a message in a folder (a draft, or the copy of a sent message).
 pub fn append(c: &Client, st: &State, folder: &str, raw: &[u8], keywords: &[&str]) -> Result<String> {
     Ok(block_on(mailcraft_jmap::append(&c.0, st, folder, raw, keywords))?)
+}
+
+/// Store a message in a folder unless it has one of this Message-ID: what was made.
+pub fn append_once(c: &Client, st: &State, folder: &str, raw: &[u8], keywords: &[&str], message_id: &str) -> Result<Option<mailcraft_jmap::Made>> {
+    Ok(block_on(mailcraft_jmap::append_once(&c.0, st, folder, raw, keywords, message_id))?)
+}
+
+/// Take out `made`, which [`append_once`] made, when the folder has another that comes before it:
+/// whether one is there then.
+pub fn keep_first(c: &Client, st: &State, folder: &str, message_id: &str, made: &mailcraft_jmap::Made) -> Result<bool> {
+    Ok(block_on(mailcraft_jmap::keep_first(&c.0, st, folder, message_id, made))?)
 }
 
 /// Send a message: stored in the Sent folder, then submitted.

@@ -24,7 +24,7 @@ pub mod work;
 pub use check::{Checked, CheckedAt};
 pub use compact::*;
 pub use eta::Eta;
-pub use event::Event;
+pub use event::{DRAFT_KEY_NOT_READY, DRAFT_NO_KEY, DRAFT_NOT_ENCRYPTED, DRAFT_NOT_KEPT, DRAFTS_HELD, Event};
 pub use import::*;
 pub use keys::{HeldKey, Revocation};
 pub use op::{FollowUpDay, Op};
@@ -107,6 +107,10 @@ pub enum Job {
     Remember { account: AccountConfig, on: bool },
     /// Stop the worker and forget the stored password.
     Remove { account: String },
+    /// Stop the worker, and forget the stored password and everything else [`Job::Remove`] does
+    /// but the secret parts of the account's certificates and OpenPGP keys: it starts again under
+    /// the same id, reached another way (moved to Microsoft Graph).
+    StartOver { account: String },
     /// Refresh the folder list and every folder.
     SyncAll { account: String },
     /// Refresh one folder (new mail, flag changes, deletions).
@@ -229,8 +233,9 @@ pub enum Job {
     /// Put copies of messages kept here (each by its key, with the flags it's to have) into a
     /// folder of the account, on its server (issue #82: mail copied there, or moved there from
     /// another account). Their sources are read from the cache. Answered by
-    /// [`Event::CopiesFiled`], which says `moved` again.
-    FileCopies { account: String, folder: String, mail: Vec<(MessageKey, Flags)>, moved: bool },
+    /// [`Event::CopiesFiled`], which says `moved` again. `once`, a rule's: none is put where the
+    /// message is already, as another computer running the same rule may have put it there.
+    FileCopies { account: String, folder: String, mail: Vec<(MessageKey, Flags)>, moved: bool, once: bool },
     /// Read a message file (an Outlook `.msg`) as a standard message, to show it. Answered by
     /// [`Event::MessageFileRead`].
     ReadMessageFile { path: String },
@@ -311,7 +316,7 @@ pub enum Job {
     /// that of its certificate `signer` (DER; issue #81: the one that names the address the
     /// message is from), else of the one in use. `gcm`: AES-GCM, every recipient reads it. Its
     /// header fields go inside too (RFC 9788); encrypted with `hide_subject`, the Subject
-    /// outside is `[...]`. Answered by [`Event::Protected`].
+    /// outside is `[...]`. Answered by [`Event::Protected`] with the same `id`.
     Protect {
         account: AccountConfig,
         id: u64,
@@ -368,11 +373,29 @@ pub enum PgpWork {
     /// empty: not encrypted) a message about to be sent, as PGP/MIME; its header fields inside
     /// too, the Subject outside `[...]` with `hide_subject`. Signed with the account's key
     /// `signer` (its fingerprint; issue #81: the one that names the address the message is
-    /// from), else the one in use. Answered by [`Event::Protected`].
+    /// from), else the one in use. Answered by [`Event::Protected`] with the same `id`.
     Protect { id: u64, raw: Private, sign: bool, encrypt_to: Vec<Vec<u8>>, hide_subject: bool, signer: Option<String> },
     /// A draft of a message to be encrypted, encrypted to the account's own key first, then saved
     /// as [`Job::SaveDraft`] (or kept as [`Job::KeepDraft`], `keep`).
     SealDraft { raw: Private, folder: String, replaces: Option<MessageKey>, keep: bool },
+    /// Read the public keys `keys` with every withdrawal checked, however many false ones come
+    /// first: keys the user imports or confirms, whose withdrawals a read in the window left
+    /// unchecked, each with only what its owner made, kept as `keys_for` says. Answered by
+    /// [`Event::PgpChecked`].
+    CheckKeys { keys: Vec<Vec<u8>>, keys_for: KeysFor },
+}
+
+/// Whose keys [`PgpWork::CheckKeys`] checks, and how they're kept once checked.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "for", rename_all = "camelCase")]
+pub enum KeysFor {
+    /// Imported from a file: each for the addresses its user IDs name.
+    Imported,
+    /// Attached to the message open: for its sender's address alone.
+    Attached { sender: String },
+    /// The key kept or offered for `email` that the user confirmed as `fingerprint`: confirmed
+    /// once every withdrawal is checked, what it adds merged in.
+    Confirmed { email: String, fingerprint: String },
 }
 
 /// What a signature inside an OpenPGP message says (checked with the keys the job gave).
@@ -395,6 +418,7 @@ impl Job {
             }
             Job::FetchBody { key } => &key.account,
             Job::Remove { account }
+            | Job::StartOver { account }
             | Job::SyncAll { account }
             | Job::SyncFolder { account, .. }
             | Job::MoreMail { account, .. }

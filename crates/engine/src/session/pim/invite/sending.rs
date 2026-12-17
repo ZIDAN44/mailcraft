@@ -55,6 +55,30 @@ impl Session {
         self.send_itip(account, Itip { from: &invited, to, method: "REPLY", events: &[reply], subject: &subject, body: &body })
     }
 
+    /// The address that organises `event`, when that's one of the account's others; else none.
+    fn organized_from(&self, event: &CalEvent, account: &str) -> String {
+        let config = self.account(account).map(|a| &a.config);
+        event.organizer.as_ref().and_then(|o| config?.identity(&o.email)).map(|i| i.email.clone()).unwrap_or_default()
+    }
+
+    /// The guests of one of the user's events that are mailed about it. The organizer isn't
+    /// invited to their own meeting; another of the account's addresses that's a guest (a list
+    /// the user also sends as) is.
+    pub(crate) fn guests_mailed(&self, event: &CalEvent, account: &str) -> Vec<EmailAddress> {
+        let config = self.account(account).map(|a| a.config.clone()).unwrap_or_default();
+        let me = config.sender(&self.organized_from(event, account)).email;
+        // A room on a calendar server that schedules is the server's to book (issue #293): it's
+        // stored for the server to invite, never mailed.
+        let server_books = self.meeting_route(account, &event.uid) == crate::Route::Wait;
+        event
+            .attendees
+            .iter()
+            .filter(|a| !(server_books && a.is_room()))
+            .filter(|a| !a.email.eq_ignore_ascii_case(&me) && !a.email.eq_ignore_ascii_case(&config.email) && addr::is_valid_email(&a.email))
+            .map(|a| EmailAddress::new(a.name.clone(), a.email.clone()))
+            .collect()
+    }
+
     /// Invite the guests of one of the user's events (`REQUEST`), tell them of a change
     /// (`UPDATE`, sent as a `REQUEST` that says it's an update), or that it's off (`CANCEL`, with
     /// the user's own words when they gave some: the event's notes then). In the window's
@@ -62,22 +86,8 @@ impl Session {
     pub fn send_invitations(&mut self, event: &CalEvent, account: &str, method: &str) -> Result<usize, CmdError> {
         let update = method == "UPDATE";
         let method = if update { "REQUEST" } else { method };
-        let config = self.account(account).map(|a| a.config.clone()).unwrap_or_default();
-        // From the address that organises it, when that's one of the account's others. The
-        // organizer isn't invited to their own meeting; another of the account's addresses
-        // that's a guest (a list the user also sends as) is.
-        let from = event.organizer.as_ref().and_then(|o| config.identity(&o.email)).map(|i| i.email.clone()).unwrap_or_default();
-        let me = config.sender(&from).email;
-        // A room on a calendar server that schedules is the server's to book (issue #293): it's
-        // stored for the server to invite, never mailed.
-        let server_books = self.meeting_route(account, &event.uid) == crate::Route::Wait;
-        let to: Vec<EmailAddress> = event
-            .attendees
-            .iter()
-            .filter(|a| !(server_books && a.is_room()))
-            .filter(|a| !a.email.eq_ignore_ascii_case(&me) && !a.email.eq_ignore_ascii_case(&config.email) && addr::is_valid_email(&a.email))
-            .map(|a| EmailAddress::new(a.name.clone(), a.email.clone()))
-            .collect();
+        let from = self.organized_from(event, account);
+        let to = self.guests_mailed(event, account);
         if to.is_empty() {
             return Ok(0);
         }

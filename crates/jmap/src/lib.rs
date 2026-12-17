@@ -122,6 +122,12 @@ impl Request {
         self.headers.push((name.into(), value.into()));
         self
     }
+
+    /// With the `Authorization` header `auth`, when there's one (none: the site's own sign-in
+    /// goes with the request instead, issue #457).
+    pub fn authorized(self, auth: &str) -> Request {
+        if auth.is_empty() { self } else { self.header("Authorization", auth) }
+    }
 }
 
 /// An HTTP response.
@@ -339,6 +345,24 @@ pub async fn apply_remote<H: Http>(c: &Client<H>, st: &State, op: &Op) -> Result
 /// Store a message in a folder (a draft, or the copy of a sent message).
 pub async fn append<H: Http>(c: &Client<H>, st: &State, folder: &str, raw: &[u8], keywords: &[&str]) -> Result<String> {
     c.import(raw, st.mailbox(folder)?, keywords).await
+}
+
+/// [`append`] unless the folder has a message of this Message-ID (without its angle brackets),
+/// put there meanwhile too: what was made, `None` when it was there.
+pub async fn append_once<H: Http>(c: &Client<H>, st: &State, folder: &str, raw: &[u8], keywords: &[&str], message_id: &str) -> Result<Option<Made>> {
+    c.import_once(raw, st.mailbox(folder)?, keywords, message_id).await
+}
+
+/// A message [`append_once`] made: its id and its blob's.
+pub struct Made {
+    pub id: String,
+    pub blob: String,
+}
+
+/// Of two messages of one Message-ID put in the folder at the same moment, `made` (the one
+/// [`append_once`] made here) is taken out when the other comes before it: whether one is there then.
+pub async fn keep_first<H: Http>(c: &Client<H>, st: &State, folder: &str, message_id: &str, made: &Made) -> Result<bool> {
+    c.keep_first(st.mailbox(folder)?, message_id, made).await
 }
 
 /// Send a message: stored in the Sent folder, then submitted for the server to deliver (so the

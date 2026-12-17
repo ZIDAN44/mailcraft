@@ -15,6 +15,8 @@ pub enum EditItem {
     Cut,
     Copy,
     Paste,
+    /// The clipboard's text alone, in a message (issue #464).
+    PastePlain,
     SelectAll,
 }
 
@@ -30,6 +32,7 @@ pub fn edit_item_input(raw: &mut RawInput, item: EditItem) {
         EditItem::Cut => (Key::X, cmd),
         EditItem::Copy => (Key::C, cmd),
         EditItem::Paste => (Key::V, cmd),
+        EditItem::PastePlain => (Key::V, cmd | Modifiers::SHIFT),
         EditItem::SelectAll => (Key::A, cmd),
     };
     let sent = [true, false].map(|pressed| Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers });
@@ -39,6 +42,13 @@ pub fn edit_item_input(raw: &mut RawInput, item: EditItem) {
 /// Where an item picked in a text box's menu waits for its window's next input.
 fn picked_id(viewport: egui::ViewportId) -> egui::Id {
     egui::Id::unique("text box menu: picked").with(viewport)
+}
+
+/// `item` done in the window's next input, as its key, by the text box that has the keyboard then.
+pub(crate) fn pick(ctx: &egui::Context, item: EditItem) {
+    let picked = picked_id(ctx.viewport_id());
+    ctx.data_mut(|d| d.insert_temp(picked, item));
+    ctx.request_repaint();
 }
 
 /// The item picked in a text box's menu ([`text_box_menu`]) given to `raw`, its window's input,
@@ -111,9 +121,7 @@ pub(crate) fn text_box_menu(ctx: &egui::Context) {
             if ui.add_enabled(enabled, button).clicked() {
                 let ctx = ui.ctx().clone();
                 ctx.memory_mut(|m| m.request_focus(target));
-                let picked = picked_id(ctx.viewport_id());
-                ctx.data_mut(|d| d.insert_temp(picked, item));
-                ctx.request_repaint();
+                pick(&ctx, item);
                 ui.close();
             }
         }

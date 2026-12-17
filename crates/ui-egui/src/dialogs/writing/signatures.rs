@@ -41,7 +41,16 @@ pub struct SignatureForm {
     /// The account's signatures and its defaults (for new messages, for replies) as the editor
     /// opened: what Cancel puts back, a signature saved on switching or deleted in it included.
     before: (Vec<mailcraft_engine::model::Signature>, Option<String>, Option<String>),
+    /// Just saved, the editor staying open for another (issue #492): what's there is what Cancel
+    /// goes back to from now on, once it's stored.
+    stored: bool,
+    /// The one being edited and the defaults as last saved here: while they're so, there's nothing
+    /// to cancel.
+    saved: Option<Shown>,
 }
+
+/// What the editor shows: the signature's name, text, look and code, and the two defaults.
+type Shown = (String, String, mailcraft_engine::mime::rich::Styles, Option<String>, Option<String>, Option<String>);
 
 /// Whether HTML code shows pictures from the web (`<img src="https://…">`), which only the code
 /// keeps.
@@ -82,6 +91,8 @@ impl SignatureForm {
             loaded: Value::Null,
             kept_code: None,
             before: (config.signatures.clone(), config.signature_new.clone(), config.signature_reply.clone()),
+            stored: false,
+            saved: None,
         };
         f.load(s, first.as_deref());
         f
@@ -195,6 +206,11 @@ impl SignatureForm {
         self.loaded = self.params();
     }
 
+    fn shown(&self) -> Shown {
+        let c = &self.compose;
+        (self.name.clone(), c.body.clone(), c.styles.clone(), self.code.clone(), self.for_new.clone(), self.for_reply.clone())
+    }
+
     /// Put the account's signatures and defaults back as they were when the editor opened (Cancel):
     /// those made since go, those changed or deleted come back as they were.
     fn put_back(&self, s: &Session, acts: &mut Vec<Action>) {
@@ -305,6 +321,11 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut SignatureForm, s: &Session, t: &Tokens, 
     title(ui, t, "Signatures");
     // Which one: picked from the account's (the one being edited saved first), a new one, or
     // this one deleted.
+    if std::mem::take(&mut f.stored)
+        && let Some(now) = s.account(&f.account).map(|a| &a.config)
+    {
+        f.before = (now.signatures.clone(), now.signature_new.clone(), now.signature_reply.clone());
+    }
     let mut pick: Option<Option<String>> = None;
     ui.horizontal(|ui| {
         let shown = if f.editing.is_some() { f.name.clone() } else { tl!("New signature").to_string() };
@@ -398,7 +419,13 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut SignatureForm, s: &Session, t: &Tokens, 
     if let Some(p) = &problem {
         ui.label(RichText::new(p.as_str()).color(t.danger).small());
     }
-    let (ok, cancel) = buttons(ui, t, if f.insert { "Save and insert" } else { "Save" }, problem.is_none());
+    // Saved, it stays open for another signature, and has nothing to cancel until it's changed.
+    let saved = f.saved.as_ref().is_some_and(|was| *was == f.shown());
+    if saved {
+        ui.label(RichText::new(tl!("Saved. Make or change another, or close.")).color(t.dim).small());
+    }
+    let ok = if f.insert { "Save and insert" } else { "Save" };
+    let (ok, cancel) = super::super::frame::buttons_or(ui, t, ok, if saved { "Close" } else { "Cancel" }, problem.is_none() && !saved);
     if ok {
         let empty = f.is_empty();
         f.save(acts);
@@ -408,10 +435,19 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut SignatureForm, s: &Session, t: &Tokens, 
         if f.insert && !empty {
             acts.push(Action::InsertSignature(Some(f.name.trim().to_string())));
         }
-        return false;
+        if f.insert {
+            return false;
+        }
+        // Emptied, it's deleted: the next of them, or a new one.
+        if empty {
+            let next = f.names.first().cloned();
+            f.load(s, next.as_deref());
+        }
+        (f.stored, f.saved) = (true, Some(f.shown()));
+        return true;
     }
     // Cancel: nothing changed, what was saved on switching or deleted here included.
-    if cancel {
+    if cancel && !saved {
         f.put_back(s, acts);
     }
     !cancel

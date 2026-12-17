@@ -129,6 +129,8 @@ fn a_copy_whose_account_id_was_given_again_is_opened_as_a_new_one() {
     s.take_jobs();
     imported(&mut s, &id, &pst);
     s.run("account.remove", &json!({"account": id})).unwrap();
+    // As once MailCraft has opened again: while it runs, no id is given twice.
+    s.gone_ids.clear();
     // The id is another account's now.
     let other =
         s.run("account.add", &json!({"email": "zoe@studio.example", "password": "pw", "imapHost": "imap.example", "smtpHost": "smtp.example"}));
