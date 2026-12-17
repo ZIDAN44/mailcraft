@@ -93,6 +93,28 @@ fn mail_too_big_is_downloaded_once_and_the_rest_still_come() {
     assert!(big.len() == 2 && big.iter().all(|s| *s > 2 << 20), "their sizes kept: {big:?}");
 }
 
+/// Found in review: a sync that only found mail too big, with nothing else new, still shows the
+/// sizes it kept (the list's Size stayed empty till something else changed).
+#[test]
+fn sizes_found_too_big_are_shown() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    with_files(&mut d, &inbox, 1, 3 << 20);
+    let server = serve(d);
+    let store = crate::fake::store("graph-too-big-shown");
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = mailcraft_jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    let listed = crate::sync::SyncOptions { window: usize::MAX, ..Default::default() }.with_offline(0, 2);
+    crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &listed, 0, &mut || {}).unwrap();
+    let ahead = listed.with_offline(mailcraft_model::OFFLINE_ALL, 2);
+    let mut shown = 0;
+    let r = crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &ahead, 0, &mut || shown += 1).unwrap();
+    assert!(!r.touched(), "nothing else to show");
+    assert_eq!(shown, 1, "its size shown");
+    assert!(store.load_folder("a1", "INBOX").unwrap().messages[0].size > 2 << 20);
+}
+
 /// Exchange Online too: one sync stops downloading ahead at its bytes' cap, and the next goes on.
 #[test]
 fn a_sync_stops_at_its_bytes_and_the_next_goes_on() {

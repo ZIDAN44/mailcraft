@@ -242,6 +242,8 @@ fn prefetch<W: Window>(
     let mut fetched = 0;
     // Too big when they came: put off till they're opened, a batch's progress all the same.
     let mut put_off = 0;
+    // A size found so: shown once kept, as the sync may have nothing else to show.
+    let mut resized = false;
     let mut failures = AheadFailures::new();
     // The bytes downloaded, and whether the batch stopped at the sync's cap with more to come.
     let (mut bytes, mut cut) = (0u64, false);
@@ -267,6 +269,7 @@ fn prefetch<W: Window>(
             // Its size kept (Graph lists none), so it isn't downloaded again every sync to be
             // dropped again ([`Window::ahead`]), until the cap is raised.
             Ahead::TooBig(size) => {
+                resized |= m.size != size;
                 m.size = size;
                 put_off += 1;
                 continue;
@@ -287,6 +290,9 @@ fn prefetch<W: Window>(
     midway.waiting(fs);
     if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
     midway.saved();
+    if resized {
+        midway.shown();
+    }
     Ok((fetched, (full || cut) && fetched + put_off > 0))
 }
 
