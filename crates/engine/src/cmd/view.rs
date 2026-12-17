@@ -522,14 +522,21 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             if let Some(n) = v.get("offline").and_then(crate::session::offline_count) {
                 s.prefs.keep_offline = n;
             }
-            if let Some(n) = v.get("offlineMb").and_then(crate::session::offline_mb) {
+            s.apply_sync_prefs();
+            let offline = if s.prefs.keep_offline == mailcraft_model::OFFLINE_ALL { json!("all") } else { json!(s.prefs.keep_offline) };
+            Ok(json!({"messages": s.prefs.keep_messages, "offline": offline}))
+        }).setting("keep_messages,keep_offline")
+        .params(r#"{"messages"?: number (the newest of each folder kept; 0: all), "offline"?: number | "all" (of those, the newest downloaded in full)}"#),
+        // A command of its own, as an organisation locks it on its own: with `account.keepMail`, a
+        // lock on the other two greyed it out too, and refused reading them (found in review).
+        CommandSpec::new("account.offlineSizeLimit", "Size limit for messages downloaded ahead", "File › Options › Mail", |s, v| {
+            if let Some(n) = v.get("mb").and_then(crate::session::offline_mb) {
                 s.prefs.keep_offline_mb = n;
             }
             s.apply_sync_prefs();
-            let offline = if s.prefs.keep_offline == mailcraft_model::OFFLINE_ALL { json!("all") } else { json!(s.prefs.keep_offline) };
-            Ok(json!({"messages": s.prefs.keep_messages, "offline": offline, "offlineMb": s.prefs.keep_offline_mb}))
-        }).setting("keep_messages,keep_offline,keep_offline_mb")
-        .params(r#"{"messages"?: number (the newest of each folder kept; 0: all), "offline"?: number | "all" (of those, the newest downloaded in full), "offlineMb"?: number (the largest downloaded ahead, in MB, up to 64; 0: any size)}"#),
+            Ok(json!({"mb": s.prefs.keep_offline_mb}))
+        }).setting("keep_offline_mb")
+        .params(r#"{"mb"?: number (the largest downloaded ahead, in MB, up to 64; 0: any size)}"#),
         CommandSpec::new("account.onlineOnly", "Online only", "File › Options › Mail", |s, v| {
             let id = p::req_str(v, "account")?;
             let mut c = s.config_of(id)?;

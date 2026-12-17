@@ -75,7 +75,8 @@ fn real_every_message_comes_offline() {
 
     let mut app = App::open("offline-all", password);
     let email = if user.contains('@') { user.to_string() } else { format!("{user}@test.example") };
-    app.s.run("account.keepMail", &json!({"messages": 0, "offline": "all", "offlineMb": 2})).unwrap();
+    app.s.run("account.keepMail", &json!({"messages": 0, "offline": "all"})).unwrap();
+    app.s.run("account.offlineSizeLimit", &json!({"mb": 2})).unwrap();
     let more = json!({"email": email, "username": user, "password": password});
     let id = match kind.split_once('=') {
         Some((api, at)) => app.add(json!({"email": email, "username": user, "password": password, api: at})),
@@ -92,7 +93,8 @@ fn real_every_message_comes_offline() {
     eprintln!("the list shown after {first:?}, {:?} when closed, {:?}", here(&app, &id), began.elapsed());
     app.close();
     app.reopen();
-    app.s.run("account.keepMail", &json!({"messages": 0, "offline": "all", "offlineMb": 2})).unwrap();
+    app.s.run("account.keepMail", &json!({"messages": 0, "offline": "all"})).unwrap();
+    app.s.run("account.offlineSizeLimit", &json!({"mb": 2})).unwrap();
     server.append("INBOX", "", &message(SMALL + 3, 0));
     let mut said = Instant::now();
     while here(&app, &id) != (SMALL + 3, SMALL + 1) {

@@ -433,3 +433,17 @@ fn an_organisation_keeps_every_message_offline() {
     s.set_organisation(org(json!({"settings": {"keepOfflineMb": 5.0}})));
     assert_eq!(s.prefs.keep_offline_mb, 5, "a whole number written with a point");
 }
+
+/// Found in review: a profile that locks how much mail is kept, and not the size limit that came
+/// after, leaves the size limit the person's, and how much is kept still read. In one command,
+/// both were refused.
+#[test]
+fn a_lock_on_the_mail_kept_leaves_the_size_limit() {
+    let mut s = sample_session("org-keep-locked");
+    s.set_organisation(org(json!({"settings": {"keepMessages": {"value": 5000, "locked": true}, "keepOffline": {"value": 200, "locked": true}}})));
+    assert_eq!(s.run("account.keepMail", &json!({})).unwrap()["messages"], 5000);
+    assert!(s.run("account.keepMail", &json!({"offline": "all"})).is_err());
+    assert!(s.command_locked("account.offlineSizeLimit").is_none(), "its control isn't held");
+    assert_eq!(s.run("account.offlineSizeLimit", &json!({"mb": 5})).unwrap()["mb"], 5);
+    assert_eq!(s.prefs.keep_offline_mb, 5);
+}
