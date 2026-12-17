@@ -5,6 +5,8 @@ use mime::layout::{Block, Cell, VAlign, Width, html_layout};
 
 use super::*;
 
+mod grids;
+
 /// The first row of the first table in `html`, as the layout reads it.
 fn first_row(html: &str) -> Vec<Cell> {
     let blocks = html_layout(html);
@@ -791,18 +793,4 @@ fn a_word_table_with_centred_headings_in_a_notice_keeps_its_columns() {
     let columns = column_widths(&t.rows);
     assert!(t.rows.iter().any(|row| cell_widths(row, &columns, &m.columns, room, 0.0).1), "too narrow: its rows would stack");
     assert_eq!(sideways(t, m.whole, room, true), Some(least), "drawn as wide as its words, scrolled");
-}
-
-/// A grid whose first box sets a width and room beside it (`width: 100px; margin-right: 20px`,
-/// #445): its column is 120 wide in every row, where the rows under it took 100 and their second
-/// boxes started 20 pixels before the first row's.
-#[test]
-fn a_grids_rows_keep_one_column_with_the_room_beside_a_box() {
-    let html = r#"<div style="display: grid; grid-template-columns: auto auto"><div style="width: 100px; margin-right: 20px">A</div><div>B</div><div>C</div><div>D</div></div>"#;
-    let blocks = html_layout(html);
-    let Some(Block::Table(t)) = blocks.first() else { panic!("{blocks:?}") };
-    assert_eq!(t.rows.len(), 2, "{t:?}");
-    let columns = column_widths(&t.rows);
-    let first: Vec<f32> = t.rows.iter().map(|r| cell_widths(r, &columns, &[], 600.0, 0.0).0[0]).collect();
-    assert_eq!(first, [120.0, 120.0]);
 }

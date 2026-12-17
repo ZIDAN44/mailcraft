@@ -13,7 +13,7 @@ pub(crate) use measure::{Fit, Held, PictureWidth, fonts_stamp, measured_with};
 pub(crate) struct Rows<'a> {
     /// The widths the table's columns ask for (a width set in one row is the whole column's, as
     /// HTML sizes columns).
-    pub(super) columns: &'a [Option<mime::layout::Width>],
+    pub(super) columns: &'a [Option<ColumnAsks>],
     /// What the columns hold ([`measure`]).
     pub(super) content: &'a [Option<Fit>],
     /// The room across inside the table.
@@ -245,7 +245,7 @@ const PARAGRAPH: f32 = 2.0 * MIN_COLUMN;
 /// it in proportion when they ask for more than there is.
 pub(crate) fn cell_widths(
     row: &[mime::layout::Cell],
-    columns: &[Option<mime::layout::Width>],
+    columns: &[Option<ColumnAsks>],
     content: &[Option<Fit>],
     width: f32,
     spacing: f32,
@@ -268,14 +268,17 @@ pub(crate) fn cell_widths(
             let span = usize::from(c.span.max(1));
             let from_columns = || {
                 let parts = columns.get(col..col + span)?;
-                (parts.len() == span && parts.iter().all(Option::is_some)).then(|| parts.iter().flatten().map(|w| px(*w)).sum::<f32>())
+                (parts.len() == span && parts.iter().all(Option::is_some))
+                    .then(|| parts.iter().flatten().map(|a| px(a.width) + a.beside).sum::<f32>())
             };
             // A width it sets is its own, without the room it keeps beside it (#445).
             let beside = f32::from(c.beside[0]) + f32::from(c.beside[1]);
             let w = c.width.map(|w| px(w) + beside).or_else(from_columns);
             let share = match c.width {
                 Some(w) => matches!(w, Width::Percent(_)),
-                None => columns.get(col..col + span).is_some_and(|parts| parts.iter().any(|p| matches!(p, Some(Width::Percent(_))))),
+                None => columns
+                    .get(col..col + span)
+                    .is_some_and(|parts| parts.iter().any(|p| matches!(p, Some(ColumnAsks { width: Width::Percent(_), .. })))),
             };
             shares.push(share);
             let gaps = spacing * span.saturating_sub(1) as f32;
@@ -433,13 +436,19 @@ pub(super) fn room_margin(p: [f32; 4]) -> Margin {
     Margin { top: m(p[0]), right: m(p[1]), bottom: m(p[2]), left: m(p[3]) }
 }
 
+/// What a column of a table asks for: a width, and past it the room the cell that sets it keeps
+/// beside it, in pixels (#445), which the column's cells in the other rows leave too.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ColumnAsks {
+    width: mime::layout::Width,
+    beside: f32,
+}
+
 /// The width each column of a table asks for: the first cell of one column that sets one, in any
 /// row (HTML sizes a whole column so; only the first row set it in a report whose other rows then
-/// lined up elsewhere). A width in pixels is with the room that cell keeps beside it (#445), which
-/// the cells of the other rows leave too.
-pub(crate) fn column_widths(rows: &[Vec<mime::layout::Cell>]) -> Vec<Option<mime::layout::Width>> {
-    use mime::layout::Width;
-    let mut out: Vec<Option<Width>> = Vec::new();
+/// lined up elsewhere).
+pub(crate) fn column_widths(rows: &[Vec<mime::layout::Cell>]) -> Vec<Option<ColumnAsks>> {
+    let mut out: Vec<Option<ColumnAsks>> = Vec::new();
     for row in rows {
         let mut col = 0usize;
         for c in row {
@@ -451,10 +460,7 @@ pub(crate) fn column_widths(rows: &[Vec<mime::layout::Cell>]) -> Vec<Option<mime
                 if let (Some(slot), Some(w)) = (out.get_mut(col), c.width)
                     && slot.is_none()
                 {
-                    *slot = Some(match w {
-                        Width::Px(px) => Width::Px(px.saturating_add(u32::from(c.beside[0]) + u32::from(c.beside[1]))),
-                        share => share,
-                    });
+                    *slot = Some(ColumnAsks { width: w, beside: f32::from(c.beside[0]) + f32::from(c.beside[1]) });
                 }
             }
             col = col.saturating_add(span);
