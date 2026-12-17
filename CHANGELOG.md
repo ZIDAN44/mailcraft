@@ -19,6 +19,7 @@ on GitHub.
 - Opening a calendar file (`.ics`) asks which calendar its events go to, of any account, when there's more than one: it lists the events, each with a tick to leave it out, picks the calendar they'd have gone to (the account's whose message the file was attached to), or the one they're in already, and says what becomes of those. A file with one changed occurrence of a series changes that one, an older version changes nothing, and an answer to an invitation or a cancellation isn't added. Before, they went to the account whose mail folder was last open, as they still do with **Ask where an opened calendar file goes** (**File › Options › Calendar**) off (#506).
 - **Choose calendars…**, in **File › Info › Account settings** and on a calendar's right-click menu, says which of an account's calendars are listed in **Calendar**; the others stay as they are on the server, out of the list and the views. The one new events go to is always listed. An account added with more than one calendar asks which to list (#496).
 - The months beside the calendar are as many as there's room for, up to three; drag the line under them, or right-click it, for a number of your own (#496).
+- Danish as an interface language (#507): **File › Options › General › Language › Dansk**, and a Danish system picks it. The translation was made with the help of an AI and checked once over: a native speaker's corrections are welcome.
 
 ### Changed
 
