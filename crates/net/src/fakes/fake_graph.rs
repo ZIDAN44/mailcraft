@@ -106,6 +106,10 @@ impl SharedMailBox {
 pub struct Data {
     pub folders: Vec<Fo>,
     pub messages: Vec<Msg>,
+    /// Another computer's copy of the next message put here, beside it: when it was made.
+    pub twin: Option<String>,
+    /// The twin's computer takes its own out too, as this one's is.
+    pub both_go: bool,
     /// MIME sources handed to `sendMail`.
     pub sent: Vec<Vec<u8>>,
     /// The shared mailboxes the account has opened ([`Data::shared`]). Their mail answers only
@@ -319,6 +323,7 @@ impl Data {
             "toRecipients": p.as_ref().map(|p| p.to.iter().map(addr).collect::<Vec<_>>()),
             "ccRecipients": [],
             "receivedDateTime": m.received,
+            "createdDateTime": m.received,
             "bodyPreview": p.as_ref().map(|p| p.text.chars().take(60).collect::<String>()),
             "hasAttachments": p.as_ref().is_some_and(|p| !p.attachments.is_empty()),
             "internetMessageId": p.as_ref().map(|p| format!("<{}>", p.message_id)),

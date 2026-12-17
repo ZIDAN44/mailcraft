@@ -56,6 +56,13 @@ struct Account {
     windows: HashMap<String, usize>,
 }
 
+impl Account {
+    /// What's said of its mail still to be sent, as it goes ([`crate::queue::unsent`]).
+    fn unsent(&self) -> Vec<Event> {
+        crate::queue::unsent(self.queue.iter().filter_map(|t| if let Task::Job(j) = t { Some(j.as_ref().clone()) } else { None }))
+    }
+}
+
 /// The account document with [`Account::windows`] (the desktop's, too).
 const WINDOWS: &str = "windows.json";
 
@@ -493,7 +500,8 @@ const BROWSER_REVOCATION: &str = "the browser can't ask a certificate's authorit
 /// OpenPGP keys of one's own are the desktop app's for now (docs/gaps.md).
 const BROWSER_PGP: &str = "your OpenPGP keys are used by the MailCraft desktop app, not in the browser";
 
-/// OpenPGP work with the account's own keys: not in the browser (a draft is saved as it is).
+/// OpenPGP work: with the account's own keys, not in the browser (a draft to be encrypted with
+/// them isn't saved); someone's keys checked in full, here.
 fn pgp(sh: &Rcs, id: &str, work: mailcraft_engine::model::PgpWork) {
     use mailcraft_engine::model::PgpWork;
     match work {
@@ -501,12 +509,15 @@ fn pgp(sh: &Rcs, id: &str, work: mailcraft_engine::model::PgpWork) {
         PgpWork::Protect { id: msg, .. } => {
             emit(sh, Event::Protected { account: id.to_string(), id: msg, raw: None, error: Some(BROWSER_PGP.into()) })
         }
-        PgpWork::SealDraft { raw, folder, replaces, .. } => {
-            notice(sh, id, format!("the draft couldn't be encrypted, so it's saved as it is: {BROWSER_PGP}"));
-            enqueue(sh, id, Task::Job(Box::new(Job::SaveDraft { account: id.to_string(), raw: raw.0, folder, replaces })));
-        }
+        PgpWork::SealDraft { raw, keep, .. } => emit(sh, crate::drafts::unsealed(id, &raw.0, BROWSER_PGP, keep)),
         PgpWork::Import { .. } | PgpWork::Use { .. } | PgpWork::Forget { .. } => {
             emit(sh, Event::PgpKeys { account: id.to_string(), keys: Vec::new(), imported: None, error: Some(BROWSER_PGP.into()) })
+        }
+        // Someone's keys the user imported, every withdrawal checked: here, as the page has no
+        // other thread to do it on (the desktop app does it away from the window).
+        PgpWork::CheckKeys { keys, keys_for } => {
+            let keys = keys.iter().filter_map(|k| mailcraft_engine::pgp::own_only_in_full(k).ok()).collect();
+            emit(sh, Event::PgpChecked { account: id.to_string(), keys, keys_for, error: None })
         }
     }
 }
@@ -703,6 +714,7 @@ impl Backend for WebBackend {
                     let mut s = sh.borrow_mut();
                     let store = s.store.clone();
                     let old = s.accounts.remove(&id);
+                    s.events.extend(old.iter().flat_map(Account::unsent));
                     let generation = old.as_ref().map_or(1, |a| a.generation.wrapping_add(1));
                     let password = password.map(|p| p.0).or_else(|| old.as_ref().and_then(|a| a.password.clone()));
                     s.accounts.insert(
@@ -728,8 +740,10 @@ impl Backend for WebBackend {
                 wasm_bindgen_futures::spawn_local(poll(sh.clone(), id.clone(), generation));
                 wasm_bindgen_futures::spawn_local(push(sh.clone(), id, generation));
             }
-            Job::Remove { account } => {
-                sh.borrow_mut().accounts.remove(&account);
+            // No account here moves to Microsoft Graph.
+            Job::Remove { account } | Job::StartOver { account } => {
+                let gone = sh.borrow_mut().accounts.remove(&account);
+                gone.iter().flat_map(Account::unsent).for_each(|e| emit(sh, e));
                 indexing::job(sh, Job::StopIndex { account });
             }
             Job::StopSearch => sh.borrow_mut().search = 0,

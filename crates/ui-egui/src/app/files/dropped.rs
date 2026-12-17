@@ -51,7 +51,8 @@ pub trait ClipboardRead {
 /// copied in Explorer or PCManFM, which put no text with them, were never pasted (issue #10).
 /// The same keys make the same events here (the clipboard's text or picture read as egui-winit
 /// reads it), except Ctrl+V in the text of a message being written: files on the clipboard
-/// first, attached by [`pasted_files`]. Ctrl+Shift+V in a text box pastes its text alone
+/// first, attached by [`pasted_files`]. Shift+Delete, Windows' other Cut, is one only in a text
+/// box: elsewhere it deletes mail for good (issue #495). Ctrl+Shift+V in a text box pastes its text alone
 /// ([`pasted_plain`]); elsewhere it's Move to a folder's.
 pub fn clipboard_keys(ctx: &egui::Context, raw: &mut egui::RawInput, clipboard: &mut dyn ClipboardRead) {
     use egui::Key;
@@ -71,7 +72,7 @@ pub fn clipboard_keys(ctx: &egui::Context, raw: &mut egui::RawInput, clipboard: 
             out.push(e);
             continue;
         };
-        if key == Key::Cut || (m.command_only() && key == Key::X) || (windows && m.shift && key == Key::Delete) {
+        if key == Key::Cut || (m.command_only() && key == Key::X) || (windows && typing && m.shift && key == Key::Delete) {
             out.push(egui::Event::Cut);
         } else if key == Key::Copy || (m.command_only() && key == Key::C) || (windows && m.ctrl && key == Key::Insert) {
             out.push(egui::Event::Copy);

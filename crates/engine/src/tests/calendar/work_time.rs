@@ -437,6 +437,8 @@ fn an_answer_for_an_account_before_it_was_added_again_is_let_go() {
     s.run("calendar.workTime", &json!({"start": "09:00"})).unwrap();
     let old = s.work_asked.get(&id).map(|a| a.0);
     s.run("account.remove", &json!({"account": id})).unwrap();
+    // As once MailCraft has opened again: while it runs, no id is given twice.
+    s.gone_ids.clear();
     let again = another(&mut s, "zoe@contoso.example");
     assert_eq!(again, id, "the same id");
     let new = asked(&mut s, &again);

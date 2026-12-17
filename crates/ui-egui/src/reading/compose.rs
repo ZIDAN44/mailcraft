@@ -233,7 +233,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     let fresh = st.compose_shown.insert(c.id);
     let focus_to = fresh && c.to.trim().is_empty();
     let focus_body = fresh && !focus_to;
-    shortcuts(ui, c, &f, s.prefs.ctrl_enter, acts);
+    shortcuts(ui, s, c, &f, acts);
     super::quote::select_all(st, ui, c, &mut ed, &mut quote_eds);
     // Whether the boxes of people take Esc (suggestions shown, chips selected).
     let mut held = false;
@@ -380,26 +380,43 @@ fn send(c: &mailcraft_engine::Compose, blocked: Option<SendBlock>, acts: &mut Ve
 
 /// Alt+S sends, as in Outlook; in a window of its own the main window's shortcuts don't reach
 /// it, so Ctrl+Enter and Ctrl+S are the message's own there.
-fn shortcuts(ui: &mut Ui, c: &mailcraft_engine::Compose, f: &Form, ctrl_enter: mailcraft_engine::CtrlEnter, acts: &mut Vec<Action>) {
+fn shortcuts(ui: &mut Ui, s: &Session, c: &mailcraft_engine::Compose, f: &Form, acts: &mut Vec<Action>) {
     if c.sending {
         return;
     }
     let (alt_s, send_key, save_key) = ui.input_mut(|i| {
         (
-            consume_exact(i, egui::Modifiers::ALT, egui::Key::S),
+            consume_with_its_letter(i, egui::Modifiers::ALT, egui::Key::S),
             f.in_window && consume_exact(i, egui::Modifiers::COMMAND, egui::Key::Enter),
             f.in_window && consume_exact(i, egui::Modifiers::COMMAND, egui::Key::S),
         )
     });
+    let ctrl_enter = s.prefs.ctrl_enter;
+    // An AI agent's, untouched: never sent by a key alone.
+    if (alt_s || send_key) && s.agents_own(c) {
+        acts.push(Action::Dialog(crate::Dialog::CtrlEnter { remember: false, agents: true }));
+        return;
+    }
     // Ctrl+Enter asks first, or does nothing, as set (issue #115); Alt+S sends as ever.
     if alt_s || (send_key && ctrl_enter == mailcraft_engine::CtrlEnter::Send) {
         send(c, f.blocked, acts);
     } else if send_key && ctrl_enter == mailcraft_engine::CtrlEnter::Ask {
-        acts.push(Action::Dialog(crate::Dialog::CtrlEnter { remember: false }));
+        acts.push(Action::Dialog(crate::Dialog::CtrlEnter { remember: false, agents: false }));
     }
     if save_key {
         acts.push(Action::Run("compose.saveDraft", json!({})));
     }
+}
+
+/// [`consume_exact`], with the letter the key types: Alt and a letter comes with its text too,
+/// which went into the message as it was sent (and made an AI agent's one the user had changed).
+fn consume_with_its_letter(i: &mut egui::InputState, modifiers: egui::Modifiers, key: egui::Key) -> bool {
+    let hit = |e: &egui::Event| matches!(e, egui::Event::Key { key: k, pressed: true, modifiers: m, .. } if *k == key && m.matches_exact(modifiers));
+    let letter = i.events.iter().position(hit).map(|at| at + 1);
+    if let Some(at) = letter.filter(|at| matches!(i.events.get(*at), Some(egui::Event::Text(_)))) {
+        i.events.remove(at);
+    }
+    consume_exact(i, modifiers, key)
 }
 
 /// Whether `key` was pressed with `modifiers` and no others, taken from the input if so. egui's

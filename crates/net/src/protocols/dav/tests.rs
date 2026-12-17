@@ -163,7 +163,7 @@ fn measure_big_collections() {
         let start = 1_800_000_000 + i64::try_from(i).unwrap_or_default() * 3600;
         CalEvent { uid: uid(i), summary: format!("Event {i}"), start, end: start + 1800, ..Default::default() }
     };
-    let at = Where { email: USER, imap_host: "imap.example", mails: true, ..Default::default() };
+    let at = Where { email: USER, imap_host: "127.0.0.1", mails: true, ..Default::default() };
     let pim_at = |base: &str| {
         let mut pim = Pim {
             caldav_home: Some(format!("{base}/dav/cal/")),
@@ -469,7 +469,7 @@ fn contacts_refused_after_a_new_sign_in_leave_the_calendars_syncing() {
     }
     let dav = Dav::bearer("test-token", &["127.0.0.1"]);
     seed(&server);
-    let at = Where { email: USER, imap_host: "imap.example", mails: true, ..Default::default() };
+    let at = Where { email: USER, imap_host: "127.0.0.1", mails: true, ..Default::default() };
     let mut pim = Pim {
         caldav_home: Some(format!("{}/dav/cal/", server.base)),
         carddav_home: Some(format!("{}/dav/card/", server.base)),
@@ -499,7 +499,7 @@ fn a_contact_deletion_refused_its_token_waits_and_the_calendars_sync() {
         d.bearer_lacks_contacts = true;
     }
     let dav = Dav::bearer("test-token", &["127.0.0.1"]);
-    let at = Where { email: USER, imap_host: "imap.example", mails: true, ..Default::default() };
+    let at = Where { email: USER, imap_host: "127.0.0.1", mails: true, ..Default::default() };
     let gone = format!("{}{BOOK}gone.vcf", server.base);
     let mut pim = Pim {
         caldav_home: Some(format!("{}/dav/cal/", server.base)),
@@ -534,7 +534,7 @@ fn a_token_refused_its_calendars_leaves_the_contacts_syncing() {
     }
     seed(&server);
     let dav = Dav::bearer("test-token", &["127.0.0.1"]);
-    let at = Where { email: USER, imap_host: "imap.example", mails: true, ..Default::default() };
+    let at = Where { email: USER, imap_host: "127.0.0.1", mails: true, ..Default::default() };
     let changed = CalEvent { uid: "here".into(), summary: "Moved here".into(), start: 1_800_000_000, end: 1_800_003_600, ..Default::default() };
     let mut pim = Pim {
         caldav_home: Some(format!("{}/dav/cal/", server.base)),
@@ -578,7 +578,7 @@ fn a_token_refused_outright_keeps_the_contacts_server() {
     }
     seed(&server);
     let dav = Dav::bearer("test-token", &["127.0.0.1"]);
-    let at = Where { email: USER, imap_host: "imap.example", mails: true, ..Default::default() };
+    let at = Where { email: USER, imap_host: "127.0.0.1", mails: true, ..Default::default() };
     let mut pim = Pim {
         caldav_home: Some(format!("{}/dav/cal/", server.base)),
         carddav_home: Some(format!("{}/dav/card/", server.base)),
@@ -638,7 +638,7 @@ fn a_deletion_waits_for_its_own_parts_server() {
     let server = serve();
     seed(&server);
     let dav = Dav::new(USER, PASSWORD);
-    let at = Where { email: USER, imap_host: "imap.example", mails: true, ..Default::default() };
+    let at = Where { email: USER, imap_host: "127.0.0.1", mails: true, ..Default::default() };
     let (cal, book) = (format!("{}{CAL}", server.base), format!("{}{BOOK}", server.base));
     let (event, card) = (format!("{cal}g-event.ics"), format!("{book}g-card.vcf"));
     let homes = (Some(format!("{}/dav/cal/", server.base)), Some(format!("{}/dav/card/", server.base)));
@@ -670,3 +670,5 @@ fn a_deletion_waits_for_its_own_parts_server() {
     assert!(out.deleted.contains(&event), "{out:?}");
     assert_eq!(deletes(), 2);
 }
+
+mod hosts;

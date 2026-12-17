@@ -32,6 +32,7 @@ pub fn sync_folder_as(
 }
 
 mod delta;
+mod once;
 
 impl Window for Client {
     type Item = Value;

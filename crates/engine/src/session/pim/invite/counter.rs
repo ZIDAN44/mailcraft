@@ -13,6 +13,19 @@ pub fn proposals_allowed(e: &CalEvent) -> bool {
     })
 }
 
+/// A meeting passed on, or proposed another time for, as it's sent ([`Session::meeting_passed_on`]).
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct PassedOn {
+    /// Whose invitation or copy it is.
+    pub account: String,
+    pub meeting: CalEvent,
+    /// The occurrence of it that goes alone, by when the series has it.
+    pub occurrence: Option<i64>,
+    /// What goes: that occurrence, or the meeting with its changed occurrences. None when the
+    /// command would be refused.
+    pub sent: Vec<CalEvent>,
+}
+
 impl Session {
     /// Propose `proposal`'s time for the meeting the user is invited to (its uid: the invitation
     /// in the open message, or `uid`'s in the calendar), and, with `answer`, answer it so too
@@ -37,7 +50,9 @@ impl Session {
             if open {
                 self.respond_to_invite(a)?;
             } else {
-                self.respond_to_event(uid, a)?;
+                // That account's copy: another of the user's may have one too, its own to
+                // answer (found in GHSA-j6hp-9m89-5m2c's twenty-ninth review).
+                self.respond_in(&account, uid, a)?;
             }
         }
         let config = self.account(&account).map(|a| a.config.clone()).unwrap_or_default();
@@ -72,28 +87,51 @@ impl Session {
     /// proposal for the version before was out of date to the organizer). The account, the
     /// meeting, and whether it's the open invitation's.
     pub fn newest_meeting(&self, uid: &str) -> Option<(String, CalEvent, bool)> {
-        self.newest_meeting_in(None, uid)
+        self.newest_meeting_in(self.event_account.as_deref(), uid)
     }
 
     /// [`Session::newest_meeting`], `account`'s: the one named, else the open invitation's when
-    /// it's this meeting, else the first with it in its calendar. Two of the user's accounts may
-    /// each have a copy, one organizing it (issue #469): the copy and the invitation are that
-    /// account's alone.
+    /// it's this meeting (one out of date, when its account has the meeting), else the first with
+    /// it in its calendar. Two of the user's accounts may each have a copy, one organizing it
+    /// (issue #469): the copy and the invitation are that account's alone.
     pub fn newest_meeting_in(&self, account: Option<&str>, uid: &str) -> Option<(String, CalEvent, bool)> {
         let reading = self.reading.as_ref().map(|r| r.key.account.clone());
-        let open = self.invite().filter(|i| i.method == "REQUEST" && i.event.uid == uid && i.problem.is_none()).map(|i| i.event);
-        let whose = account.map(str::to_string).or_else(|| open.as_ref().and(reading.clone()));
-        let open = open.filter(|_| whose.is_none() || whose == reading);
-        let stored = self.stored_parts_in(whose.as_deref(), uid).and_then(|(a, parts)| {
-            let master = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first())?;
-            Some((a.to_string(), master.event.clone()))
-        });
+        let invite = self.invite().filter(|i| i.method == "REQUEST" && i.event.uid == uid);
+        let its = invite.as_ref().filter(|i| i.problem.is_none() || i.in_calendar).and(reading.clone());
+        let whose = account.map(str::to_string).or(its);
+        let open = invite.filter(|i| i.problem.is_none() && whose == reading).map(|i| i.event);
+        let stored =
+            self.stored_parts_in(whose.as_deref(), uid).and_then(|(a, parts)| Some((a.to_string(), current_parts(&parts).first()?.event.clone())));
         match (stored, open) {
             (Some((a, s)), Some(o)) if o.sequence > s.sequence => Some((a, o, true)),
+            // The series, where the calendar has an occurrence of it alone.
+            (Some((a, s)), Some(o)) if o.sequence == s.sequence && o.recurrence_id.is_none() && s.recurrence_id.is_some() => Some((a, o, true)),
             (Some((a, s)), _) => Some((a, s, false)),
             (None, Some(o)) => Some((reading.unwrap_or_default(), o, true)),
             (None, None) => None,
         }
+    }
+
+    /// The meeting `command` with `params` passes on or proposes a time for, as it's sent: the open
+    /// invitation's version or the calendar's, whichever is newer, and whose (found in GHSA-j6hp-9m89-5m2c's
+    /// thirty-second review: the question said one, and the other went; in the thirty-third, the
+    /// same of one occurrence, moved or renamed, or another account's).
+    pub fn meeting_passed_on(&self, command: &str, params: &serde_json::Value) -> Option<PassedOn> {
+        if !matches!(command, "invite.propose" | "invite.forward" | "invite.delegate") {
+            return None;
+        }
+        let text = |k: &str| params.get(k).and_then(serde_json::Value::as_str);
+        let uid = text("uid").map(str::to_string).or_else(|| self.invite().map(|i| i.event.uid))?;
+        let (account, meeting, open) = self.newest_meeting_in(text("account"), &uid)?;
+        let at = params.get("occurrence").and_then(serde_json::Value::as_i64).filter(|_| meeting.repeats() && command != "invite.propose");
+        let sent = match command {
+            "invite.forward" => self.forwarded_parts(&account, &meeting, at).unwrap_or_default(),
+            "invite.delegate" => self.delegated_parts(&account, &meeting, open, at),
+            _ => vec![meeting.clone()],
+        };
+        // Of all of it, the series, or the first when only some occurrences go.
+        let whole = sent.iter().find(|e| e.recurrence_id.is_none()).or(sent.first()).filter(|_| at.is_none()).cloned();
+        Some(PassedOn { account, meeting: whole.unwrap_or(meeting), occurrence: at, sent })
     }
 
     /// Take the proposal in the open message: the meeting moves to its time, and every guest is
@@ -104,27 +142,26 @@ impl Session {
         let (account, uid, proposal, _) = self.open_proposal()?;
         let key = self.reading.as_ref().map(|r| r.key.clone());
         let at = proposal.recurrence_id;
-        let current = |s: &Self| match at {
-            Some(at) => s.occurrence_event(&uid, at),
-            None => s.find_event(&uid).map(|(_, e)| e.event.clone()),
-        };
-        let before = current(self).map(|e| e.sequence).unwrap_or_default();
+        let (calendar, before) = self.proposed_for(&account, &uid, at)?;
         let change = |e: &mut CalEvent| {
             e.start = proposal.start;
             e.end = proposal.end;
             e.all_day = proposal.all_day;
         };
-        match at {
-            Some(at) => self.update_occurrence(&uid, at, change)?,
-            None => self.update_event(&uid, change)?,
+        match before.recurrence_id {
+            Some(_) => self.change_occurrence(&account, &calendar, &before, change)?,
+            None => self.change_event(&account, &calendar, &before, change)?,
         };
-        if let Some(stored) = current(self).filter(|e| e.sequence != before) {
-            let route = self.meeting_route(&account, &uid);
+        // A version ahead, it's the current one still.
+        if let Some((_, stored)) = self.proposed_for(&account, &uid, at).ok().filter(|(_, e)| e.sequence != before.sequence) {
+            let route = self.route_in(&account, &calendar);
             self.tell_guests(&account, &stored, "UPDATE", route, "")?;
         }
         // Answered, the proposal leaves the Inbox as an answered invitation does (issue #238);
-        // that message alone, another guest's is theirs to read.
-        let moved = self.tidy_meeting_mail(&account, &uid, &[], None, &[], key.as_ref());
+        // that message alone, another guest's is theirs to read. Where it is, which may be another
+        // account than the meeting's.
+        let its = key.as_ref().map_or(account.as_str(), |k| k.account.as_str());
+        let moved = self.tidy_meeting_mail(its, &uid, &[], None, &[], key.as_ref());
         Ok(serde_json::json!({"uid": uid, "start": proposal.start, "end": proposal.end, "moved": moved}))
     }
 
@@ -134,13 +171,7 @@ impl Session {
         let (account, uid, proposal, guest) = self.open_proposal()?;
         let key = self.reading.as_ref().map(|r| r.key.clone());
         // For one occurrence: the no is for that one (issue #471).
-        let meeting = match proposal.recurrence_id {
-            Some(at) => self.occurrence_event(&uid, at),
-            None => self.find_event(&uid).map(|(_, e)| e.event.clone()),
-        };
-        let Some(meeting) = meeting else {
-            return Err(CmdError::Params(format!("no meeting `{uid}`")));
-        };
+        let (_, meeting) = self.proposed_for(&account, &uid, proposal.recurrence_id)?;
         let config = self.account(&account).map(|a| a.config.clone()).unwrap_or_default();
         let from = meeting.organizer.as_ref().and_then(|o| config.identity(&o.email)).map(|i| i.email.clone()).unwrap_or_default();
         let mut declined = meeting.clone();
@@ -153,8 +184,33 @@ impl Session {
         let to = vec![EmailAddress::new(guest.name.clone(), guest.email.clone())];
         self.send_itip(&account, Itip { from: &from, to, method: "DECLINECOUNTER", events: &[declined], subject: &subject, body: &body })?;
         // That message alone: another guest's proposal for the same meeting is still to answer.
-        let moved = self.tidy_meeting_mail(&account, &uid, &[], None, &[], key.as_ref());
+        let its = key.as_ref().map_or(account.as_str(), |k| k.account.as_str());
+        let moved = self.tidy_meeting_mail(its, &uid, &[], None, &[], key.as_ref());
         Ok(serde_json::json!({"uid": uid, "declined": guest.email, "moved": moved}))
+    }
+
+    /// The meeting the open message proposes another time for, as it is in the calendar: whose
+    /// it is, and the guest who proposed it.
+    pub(crate) fn proposed_to(&self) -> Result<(String, CalEvent, Attendee), CmdError> {
+        let (account, uid, proposal, guest) = self.open_proposal()?;
+        let (_, meeting) = self.proposed_for(&account, &uid, proposal.recurrence_id)?;
+        Ok((account, meeting, guest))
+    }
+
+    /// The meeting a proposal for `uid` (its occurrence `at` alone) is for, as `account` has it now
+    /// ([`Session::organized_copy`]'s), and its calendar (found in GHSA-j6hp-9m89-5m2c's
+    /// thirty-seventh review: judged by the current copy, it was taken in the first).
+    fn proposed_for(&self, account: &str, uid: &str, at: Option<i64>) -> Result<(String, CalEvent), CmdError> {
+        let parts = self.stored_parts_in(Some(account), uid).map(|(_, p)| p).unwrap_or_default();
+        let series = parts.first().copied().filter(|e| e.event.recurrence_id.is_none());
+        let whole = |e: &StoredEvent| (e.calendar.clone(), e.event.clone());
+        let found = match (at, series) {
+            (None, _) => series.map(whole),
+            // One that doesn't repeat is its own only occurrence.
+            (Some(at), Some(s)) if !s.event.repeats() => Some(s).filter(|s| s.event.start == at).map(whole),
+            (Some(at), _) => current_occurrence(&parts, at),
+        };
+        found.ok_or_else(|| CmdError::Params(format!("no meeting `{uid}`")))
     }
 
     /// The proposal in the open message, when it can be taken or turned down: the account, the
@@ -165,8 +221,9 @@ impl Session {
             return Err(CmdError::Disabled(p.reason().into()));
         }
         let guest = inv.replier.clone().ok_or_else(|| CmdError::Disabled(InviteProblem::NotFromGuest.reason().into()))?;
+        let came_to = self.reading.as_ref().map(|r| r.key.account.as_str()).unwrap_or_default();
         let account = self
-            .stored_parts(&inv.event.uid)
+            .organized_copy(came_to, &inv.event.uid)
             .map(|(a, _)| a.to_string())
             .ok_or_else(|| CmdError::Disabled("the meeting isn't in your calendar".into()))?;
         Ok((account, inv.event.uid.clone(), inv.event, guest))

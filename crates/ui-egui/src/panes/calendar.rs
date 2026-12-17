@@ -142,25 +142,47 @@ pub fn long_date(day: i64) -> String {
     tf!("{weekday}, {day} {month} {year}", weekday = tl!(dates::weekday_long(day)), day = d, month = date_month_name(m), year = y)
 }
 
+/// The most small months shown unasked, where they fit.
+const MONTHS_FIT: i64 = 3;
+/// The grip under the months.
+const GRIP_H: f32 = 12.0;
+/// Between one small month and the next.
+const MONTHS_GAP: f32 = 8.0;
+
+/// How many small months the side pane shows, `tall` as it is: as many as were asked for, or as
+/// fit over the calendars with none of those pushed out of sight (issue #496).
+fn months_shown(s: &Session, st: &UiState, tall: f32) -> u8 {
+    let asked = s.prefs.calendar_months.clamp(1, 6);
+    let Some((month, under)) = st.months_room.filter(|_| asked == 1 && s.prefs.months_fit) else { return asked };
+    let more = (1..MONTHS_FIT).take_while(|n| (*n as f32 + 1.0) * month + *n as f32 * MONTHS_GAP + under <= tall).count();
+    u8::try_from(more).unwrap_or(0).saturating_add(1)
+}
+
 /// The months of the side pane, one under another (Outlook's date navigator, pulled down for
-/// more), and a grip under them to drag for more or fewer.
-fn months(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
+/// more), and a grip under them to drag for more or fewer. How tall one is.
+fn months(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>, count: u8) -> f32 {
     let t = st.tokens;
     let shown = st.mini_month.unwrap_or_else(|| {
         let (y, m, _) = civil_from_days(s.cal_day());
         y * 12 + i64::from(m) - 1
     });
-    let count = s.prefs.calendar_months.clamp(1, 6);
+    let mut tall = 0.0;
     // The days with events, looked up once for all the months shown.
     let busy = busy_days(s, grid_start(s, shown), grid_start(s, shown + i64::from(count) - 1) + 42);
     for k in 0..i64::from(count) {
         if k > 0 {
-            ui.add_space(8.0);
+            ui.add_space(MONTHS_GAP);
         }
-        mini_month(s, st, ui, acts, MiniMonth { first: shown, month: shown + k, arrows: k == 0, bar: false, busy: &busy });
+        let top = ui.cursor().top();
+        ui.scope(|ui| {
+            // Its rows close together: a second month in what was between them (issue #496).
+            ui.spacing_mut().item_spacing.y = 0.0;
+            mini_month(s, st, ui, acts, MiniMonth { first: shown, month: shown + k, arrows: k == 0, bar: false, busy: &busy });
+        });
+        tall = ui.cursor().top() - top;
     }
     // The grip: dragged down, one more month for each month's height; up, one fewer.
-    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 12.0), Sense::click_and_drag());
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), GRIP_H), Sense::click_and_drag());
     let c = if resp.hovered() || resp.dragged() { t.dim } else { t.border };
     ui.painter().line_segment([pos2(r.center().x - 14.0, r.center().y), pos2(r.center().x + 14.0, r.center().y)], egui::Stroke::new(2.0, c));
     let resp = resp.on_hover_text(tl!("Drag down to show more months")).on_hover_cursor(egui::CursorIcon::ResizeVertical);
@@ -179,14 +201,20 @@ fn months(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
         }
     }
     crate::menus::right_click(&resp, |ui| {
+        let fit = s.prefs.months_fit && s.prefs.calendar_months <= 1;
+        if ui.radio(fit, tl!("As many months as fit")).clicked() {
+            acts.push(Action::Run("calendar.months", json!({"fit": true})));
+            ui.close();
+        }
         for n in 1..=6u8 {
             let label = if n == 1 { tl!("1 month").to_string() } else { tf!("{n} months", n = n) };
-            if ui.radio(count == n, label).clicked() {
+            if ui.radio(!fit && count == n, label).clicked() {
                 acts.push(Action::Run("calendar.months", json!({"count": n})));
                 ui.close();
             }
         }
     });
+    tall
 }
 
 /// The To-Do Bar's month beside the mail: this month until its arrows move it, the days with

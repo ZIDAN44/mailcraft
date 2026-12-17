@@ -42,7 +42,7 @@ pub(super) fn header(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, p
                 sender_warning(&t, ui, w);
             }
             if let Some(sec) = &r.security {
-                security::security_bar(s, &t, ui, sec);
+                security::security_bar(s, &t, ui, sec, (&r.key.account, &o.p.from.email), acts);
             }
             if let Some(name) = s.opened_file_name(&r.key) {
                 opened_file_bar(&t, ui, name);
@@ -520,6 +520,13 @@ fn outbox_says(item: &mailcraft_engine::store::OutboxItem, s: &Session) -> Strin
     }
 }
 
+/// Whether the message is in Drafts: its own folder says, in a window of its own (the main window
+/// on Drafts, any message's window had a draft's Edit and Delete).
+fn in_drafts(s: &Session, o: &Open<'_>) -> bool {
+    let drafts = Some(mailcraft_engine::model::FolderRole::Drafts);
+    if o.in_window { s.folder(&o.r.key.account, &o.r.key.folder).map(|f| f.role) == drafts } else { s.view_role() == drafts }
+}
+
 /// What can be done with the message: one waiting in the Outbox is sent now, edited or deleted;
 /// a draft is carried on with or deleted; other mail is answered, printed, saved and the rest
 /// (not in a window of its own, whose ribbon has them).
@@ -546,7 +553,7 @@ fn action_bar(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, beside: bool
                 acts.push(Action::Run("mail.delete", json!({})));
             }
         });
-    } else if s.view_role() == Some(mailcraft_engine::model::FolderRole::Drafts) || o.summary.is_some_and(|m| m.flags.draft) {
+    } else if in_drafts(s, o) || o.summary.is_some_and(|m| m.flags.draft) {
         // A draft: carried on with, as it was saved.
         egui::Frame::new().fill(t.accent_soft).corner_radius(crate::sizes::SURFACE_RADIUS).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
             ui.set_width(ui.available_width());

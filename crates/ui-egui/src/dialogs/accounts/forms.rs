@@ -172,14 +172,19 @@ fn method_row(ui: &mut Ui, id: &str, v: &mut SignInMethod, none: bool) {
     });
 }
 
-/// The sign-in methods, named by the label beside them (`label`).
-fn method_combo(ui: &mut Ui, id: &str, v: &mut SignInMethod, none: bool, label: egui::Id) {
-    let name = |m: SignInMethod| match m {
+/// A sign-in method by its name, as the account's form and an agent's question say it.
+pub(crate) fn sign_in_method_name(m: SignInMethod) -> &'static str {
+    match m {
         SignInMethod::Automatic => tl!("Automatic"),
         SignInMethod::Password => tl!("Password"),
         SignInMethod::Ntlm => tl!("NTLM (Secure Password Authentication)"),
         SignInMethod::None => tl!("No sign-in"),
-    };
+    }
+}
+
+/// The sign-in methods, named by the label beside them (`label`).
+fn method_combo(ui: &mut Ui, id: &str, v: &mut SignInMethod, none: bool, label: egui::Id) {
+    let name = sign_in_method_name;
     let mut methods = vec![SignInMethod::Automatic, SignInMethod::Password, SignInMethod::Ntlm];
     if none {
         methods.push(SignInMethod::None);

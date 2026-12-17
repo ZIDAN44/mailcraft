@@ -38,10 +38,13 @@ pub(super) fn rules_list(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Ac
     });
     ui.add_space(4.0);
     // The rule just deleted, with Undo (deleting one asks nothing first).
-    if let Some((name, rules)) = deleted::last::<(String, Vec<Rule>)>(ui, "rules")
-        && deleted::undo_line(ui, t, &name)
+    if let Some((rule, at)) = deleted::last::<(Rule, usize)>(ui, "rules")
+        && deleted::undo_line(ui, t, &rule.name)
     {
-        deleted::forget::<(String, Vec<Rule>)>(ui, "rules");
+        deleted::forget::<(Rule, usize)>(ui, "rules");
+        // That one alone, where it was: the rest stay as they are now.
+        let mut rules = s.rules.clone();
+        rules.insert(at.min(rules.len()), rule);
         acts.push(Action::Run("rules.set", json!({"rules": rules})));
     }
     // Many rules: a box to find one by its name or what it does.
@@ -154,13 +157,13 @@ pub(super) fn rules_list(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Ac
     );
     if let Some(i) = remove {
         if let Some(r) = s.rules.get(i) {
-            deleted::remember(ui, "rules", (r.name.clone(), s.rules.clone()));
+            deleted::remember(ui, "rules", (r.clone(), i));
         }
         acts.push(Action::Run("rules.delete", json!({"index": i})));
     } else if let Some((from, to)) = moved.filter(|&(f, t)| f < s.rules.len() && t < s.rules.len()) {
         let mut rules = s.rules.clone();
         rules.swap(from, to);
-        deleted::forget::<(String, Vec<Rule>)>(ui, "rules");
+        deleted::forget::<(Rule, usize)>(ui, "rules");
         acts.push(Action::Run("rules.set", json!({"rules": rules})));
     } else if let Some(i) = toggled {
         // Copied only now, to send with the one switched.

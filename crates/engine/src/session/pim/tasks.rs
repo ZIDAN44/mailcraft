@@ -253,6 +253,7 @@ impl Session {
         let only = self.shown_task_list();
         self.pim
             .iter()
+            .filter(|(a, _)| self.reaches(a))
             .flat_map(|(a, p)| {
                 p.tasks
                     .iter()
@@ -267,7 +268,9 @@ impl Session {
 
     /// The task with a uid, and its account.
     pub fn find_task(&self, uid: &str) -> Option<TaskRef> {
-        self.pim.iter().find_map(|(a, p)| {
+        // An agent's: in the accounts it sees alone (found in review: a hidden account's task was
+        // changed or deleted by its uid).
+        self.pim.iter().filter(|(a, _)| self.reaches(a)).find_map(|(a, p)| {
             p.tasks.iter().find(|t| t.task.uid == uid).map(|t| TaskRef { account: a.clone(), list: t.list.clone(), task: t.task.clone() })
         })
     }
@@ -339,6 +342,14 @@ impl Session {
             .collect()
     }
 
+    /// The account a new task list is made in when none is named: the one on screen's, else the
+    /// first that can have one.
+    pub fn new_task_list_account(&self) -> Option<String> {
+        let able: Vec<_> = self.task_list_accounts().into_iter().filter(|a| self.reaches(a)).collect();
+        let current = self.current_account().map(|a| a.config.id.as_str()).filter(|c| able.contains(c));
+        current.or_else(|| able.first().copied()).map(str::to_string)
+    }
+
     /// Ask for a task list called `name` on `account`'s task server (or the one on screen's, else
     /// the first that has one): made at its next sync (issue #294: a server with none kept
     /// MailCraft's tasks on this computer).
@@ -347,12 +358,11 @@ impl Session {
         if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
             return Err(CmdError::Params("a task list's name: up to 100 characters, on one line".into()));
         }
-        let able = self.task_list_accounts();
-        let current = self.current_account().map(|a| a.config.id.clone());
+        // For an AI agent, those it sees (found in review: the first was any account's).
         let account = match account {
-            Some(a) if able.contains(&a) => a.to_string(),
+            Some(a) if self.reaches(a) && self.task_list_accounts().contains(&a) => a.to_string(),
             Some(a) => return Err(CmdError::Disabled(format!("`{a}` has no calendar server to make a task list on"))),
-            None => match current.filter(|c| able.contains(&c.as_str())).or_else(|| able.first().map(|a| a.to_string())) {
+            None => match self.new_task_list_account() {
                 Some(a) => a,
                 None => return Err(CmdError::Disabled("no account has a calendar server to make a task list on".into())),
             },

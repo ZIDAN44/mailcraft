@@ -27,7 +27,11 @@ updates:
     # - skrifa: the app checks a font with egui's own (0.44, held there by the egui fork), as a
     #   newer one reads files egui's doesn't and egui stops on; it moves with the fork, by hand.
     #   Dependabot can't hold one crate's skrifa alone, so ui-egui's and print's move by hand too.
+    # - redb 5.0.1: its compaction takes three times as long on a big data file (crates/store's
+    #   Cargo.toml has the measurements). The release after it is offered, to be measured.
     ignore:
+      - dependency-name: "redb"
+        versions: ["5.0.1"]
       - dependency-name: "aes"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "aes-gcm"

@@ -1,4 +1,5 @@
-//! OpenPGP as it arrives: armor and packets read as keys (public, secret, Autocrypt's), a message
+//! OpenPGP as it arrives: armor and packets read as keys (public, secret, Autocrypt's) and
+//! merged into one kept (a copy of it, or the test key), a message
 //! decrypted with a test key and its signature checked, signatures detached and cleartext, and
 //! PGP/MIME and inline PGP found in a message.
 #![no_main]
@@ -26,6 +27,11 @@ fuzz_target!(|input: &[u8]| {
         for k in keys.iter().take(4) {
             let _ = pgp::info(k);
             let _ = pgp::minimal(k, "ana@posteo.example");
+            let _ = pgp::merge(k, k);
+            if let Some(ana) = ana() {
+                let _ = pgp::merge(&ana.public, k);
+                let _ = pgp::merge(k, &ana.public);
+            }
         }
     }
     let _ = pgp::info(input);

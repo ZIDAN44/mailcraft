@@ -987,7 +987,7 @@ month	May	5月
 	Close anyway	閉じる
 	Edit notes	メモを編集
 	Getting them from the server…	サーバーから取得しています…
-	Messages download when you open them and are held in memory only: nothing is written to this computer. Changes made while offline, mail still waiting to be sent, and calendars, contacts and notes kept only in MailCraft are lost when it closes (you're asked first).	メッセージは開いたときにダウンロードされ、メモリにのみ保持されます。このコンピューターには何も書き込まれません。オフライン中の変更、送信待ちのメール、MailCraft にのみある予定表、連絡先、メモは、終了時に失われます (先に確認されます)。
+	Messages download when you open them and are held in memory only: nothing is written to this computer. Changes made while offline, mail still waiting to be sent, and calendars, contacts, notes and tasks kept only in MailCraft are lost when it closes (you're asked first).	メッセージは開いたときにダウンロードされ、メモリにのみ保持されます。このコンピューターには何も書き込まれません。オフライン中の変更、送信待ちのメール、MailCraft にのみある予定表、連絡先、メモ、タスクは、終了時に失われます (先に確認されます)。
 	Mail older than what's kept here is only on the server.	ここに保存されているより古いメールはサーバーにのみあります。
 	Search the server	サーバーを検索
 	Searching the server…	サーバーを検索しています…
@@ -1100,6 +1100,7 @@ month	May	5月
 	Clear	クリア
 	No results. Try fewer words.	結果がありません。語数を減らしてください。
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	この更新は会議の開催者から送られたものではないため、予定表を変更できません。
+	You don't organize this meeting, so this message can't change your calendar.	この会議の開催者ではないため、このメッセージで予定表を変更することはできません。
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	この回答は本人の出席者から送られたものではないため、反映できません。
 	This invitation is out of date: your calendar has a newer version.	この招待は古くなっています。予定表にはより新しい版があります。
 	Left out because they couldn't be read: {n}	読み取れなかったため除外: {n}
@@ -2037,9 +2038,6 @@ count	occurrences	回
 	You didn't allow it	許可しませんでした
 	Didn't run: {why}	実行されませんでした: {why}
 	Let AI agents ask to run commands	AI エージェントにコマンドの実行を求めることを許可
-	Sending, moving, answering an invitation… each asked about here first, unless you always allow it. Off, agents only read.	送信、移動、招待への返答… いずれもまずここで確認します（常に許可したものを除く）。オフにすると、エージェントは読むだけです。
-	Always allow every command	すべてのコマンドを常に許可
-	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	引き続きまず確認します: 他の人への送信、アカウントとセキュリティ、Web、ファイルの保存、完全な削除。
 	Accounts AI agents read	AI エージェントが読むアカウント
 	One turned off is left out of all they read, and they can't take pictures of the window	オフにしたアカウントは読む対象から外れ、ウィンドウの画像も撮れません
 	… and {n} more characters	… ほか {n} 文字
@@ -2707,3 +2705,204 @@ count	occurrences	回
 	Work time	勤務時間
 	Write to a mailto: link	mailto: リンクからメールを作成
 	Your details for your organisation's signature	組織の署名に使うあなたの情報
+	It's kept on this computer if you save it, and in Drafts only encrypted.	保存すると、このコンピューターに保管され、下書きには暗号化された状態でのみ保管されます。
+	{n} messages are being written. They're kept in Drafts if you save them; those to be encrypted on this computer, and in Drafts only encrypted.	{n} 件のメッセージを作成中です。保存すると下書きに保管されます。暗号化するものはこのコンピューターに保管され、下書きには暗号化された状態でのみ保管されます。
+	The message is kept in Drafts, encrypted, if you save it.	保存すると、メッセージは暗号化されて下書きに保管されます。
+	The draft couldn't be encrypted, so it isn't saved on the server: it's kept on this computer, and the message stays open until its certificate or key can be used. A copy saved there before, or on its way, stays as it was.	下書きを暗号化できなかったため、サーバーには保存されません。このコンピューターに保管され、証明書または鍵が使えるようになるまでメッセージは開いたままです。以前にサーバーに保存されたコピーや送信中のコピーはそのまま残ります。
+	This account has no certificate or OpenPGP key to encrypt the draft with, so it isn't saved on the server: it's kept on this computer. Set one up in File › Info › Security, or turn encryption off for this message. A copy saved there before, or on its way, stays as it was.	このアカウントには下書きを暗号化する証明書も OpenPGP 鍵もないため、サーバーには保存されません。このコンピューターに保管されます。ファイル › 情報 › セキュリティ で設定するか、このメッセージの暗号化をオフにしてください。以前にサーバーに保存されたコピーや送信中のコピーはそのまま残ります。
+	With no certificate or key to encrypt it with, it isn't saved in Drafts: it's kept on this computer if you save it.	暗号化に使う証明書や鍵がないため、下書きには保存されません。保存すると、このコンピューターに保管されます。
+	The draft couldn't be encrypted, so it isn't saved on the server, and this computer couldn't keep it either. The message stays open: don't close it until it's saved or sent, or encryption is turned off for it.	下書きを暗号化できなかったため、サーバーには保存されません。このコンピューターにも保管できませんでした。メッセージは開いたままです。保存または送信するか、暗号化をオフにするまで閉じないでください。
+	Drafts an earlier version kept unencrypted, still held on this computer and not saved on the server: {n}. MailCraft opens as many as there's room for each time it starts, once those already open are saved, sent or thrown away. One that can't be read stays held.	以前のバージョンが暗号化せずに保管し、まだこのコンピューターに保留され、サーバーに保存されていない下書き: {n} 件。すでに開いているものを保存、送信、または破棄すると、MailCraft は起動するたびに空きの分だけ開きます。読み取れないものは保留されたままです。
+	This account's certificate or OpenPGP key is still being set up, so the draft isn't saved on the server yet: it's kept on this computer. Save it again once it's ready. A copy saved there before, or on its way, stays as it was.	このアカウントの証明書または OpenPGP 鍵はまだ設定中のため、下書きはまだサーバーに保存されません。このコンピューターに保管されます。準備ができたらもう一度保存してください。以前にサーバーに保存されたコピーや送信中のコピーはそのまま残ります。
+	From: {who}	差出人: {who}
+	Bcc: {names}	BCC: {names}
+	Subject: “{subject}”	件名: 「{subject}」
+	Files: {names}	添付ファイル: {names}
+	{server}, not encrypted	{server}、暗号化なし
+	Incoming server: {server}	受信サーバー: {server}
+	Outgoing server: {server}	送信サーバー: {server}
+	Signs in as: {user}	サインインするユーザー: {user}
+	Replies go to: {who}	返信先: {who}
+	Sent no sooner than {when}	{when} より前には送信されません
+	The message changed after you were asked. This is what Send sends now:	確認を求めた後にメッセージが変更されました。今「送信」で送られるのはこの内容です:
+	Forwards each message to: {who}	各メッセージの転送先: {who}
+	Trusts certificate {fingerprint}	証明書 {fingerprint} を信頼します
+	Outgoing server signs in as: {user}	送信サーバーのサインイン名: {user}
+	Sign-in: {method}	サインイン: {method}
+	Outgoing server's sign-in: {method}	送信サーバーのサインイン: {method}
+	Account's address: {email}	アカウントのアドレス: {email}
+	What it acts on changed after you were asked. This is what it does now:	確認した後で、対象が変わりました。今の内容は次のとおりです:
+	Encrypted and signed	暗号化と署名あり
+	Encrypted, not signed	暗号化あり、署名なし
+	Not encrypted, signed	暗号化なし、署名あり
+	Not encrypted or signed	暗号化も署名もなし
+	every account	すべてのアカウント
+	Rule “{name}”, for {whose}: {what}	ルール「{name}」、対象 {whose}: {what}
+	{rule} (turned off)	{rule} (オフ)
+	In place of every rule here:	ここにあるすべてのルールの代わりに:
+	Rules from {path}	{path} のルール
+	On the mail in the Inbox, and in Sent for rules for mail you send	受信トレイのメール、および送信するメールのルールでは送信済みアイテムのメール
+	On the messages in the list	一覧のメッセージ
+	Rule “{name}”	ルール「{name}」
+	Turned on	オン
+	Turned off	オフ
+	Moved up	上へ移動
+	Moved down	下へ移動
+	Deleted	削除
+	Encryption no longer follows who can receive it	暗号化は受信できる相手に合わせなくなります
+	Changed: {rule}	変更: {rule}
+	New: {rule}	新規: {rule}
+	Removed: {rule}	削除: {rule}
+	Rules as they are: {n}	変更のないルール: {n}
+	Invitation: “{name}”, {when}, from {organizer}	招待: “{name}”、{when}、差出人 {organizer}
+	Attachment: {name}	添付ファイル: {name}
+	Every attachment	すべての添付ファイル
+	File: {path}	ファイル: {path}
+	Folder on this computer: {dir}	このコンピューターのフォルダー: {dir}
+	Folder: {folder}	フォルダー: {folder}
+	For good, not to Deleted Items	完全に (削除済みアイテムには移しません)
+	Was: {rule}	変更前: {rule}
+	Outlook's own copy of these rules is removed, with its rules that are turned off or run only on its computer	Outlook が持つこれらのルールのコピーは削除されます。オフのルールや、そのコンピューターでのみ実行されるルールも含みます
+	The order of the rules changes	ルールの順序が変わります
+	OpenPGP key for {addresses}	{addresses} の OpenPGP キー
+	And {count} more	ほか {count} 件
+	Whole conversations, every message in each	会話全体 (各会話のすべてのメッセージ)
+	Actions: {actions}	操作: {actions}
+	Name: {name}	名前: {name}
+	Calendar server: {url}	カレンダー サーバー: {url}
+	Contacts server: {url}	連絡先サーバー: {url}
+	The account's mail password goes to them	アカウントのメール パスワードがそこへ送られます
+	Address: {address}	アドレス: {address}
+	Signature: {name}	署名: {name}
+	Text: {text}	テキスト: {text}
+	HTML: {code}	HTML: {code}
+	{name}: {value}	{name}: {value}
+	Mail is deleted from the POP server once it's downloaded	メールはダウンロード後に POP サーバーから削除されます
+	Mail is deleted from the POP server {days} days after it's downloaded	メールはダウンロードの {days} 日後に POP サーバーから削除されます
+	A copy of mail stays on the POP server	メールのコピーは POP サーバーに残ります
+	Mail deleted here for good is deleted from the POP server	ここで完全に削除したメールは POP サーバーからも削除されます
+	Root folder: {folder}	ルート フォルダー: {folder}
+	Keeps none of its mail on this computer	メールをこのコンピューターに保存しません
+	Keeps its mail on this computer	メールをこのコンピューターに保存します
+	The password it has goes to {server}	保存されているパスワードが {server} に送られます
+	The outgoing server's password it has goes to {server}	保存されている送信サーバーのパスワードが {server} に送られます
+	New mail is written from it	新しいメールはこのアドレスから作成されます
+	Automatic replies turned on	自動応答をオンにします
+	Automatic replies turned off	自動応答をオフにします
+	Reply: {text}	応答: {text}
+	Reply to people outside the organization: {text}	組織外のユーザーへの応答: {text}
+	Everyone outside the organization gets one	組織外のすべてのユーザーに送られます
+	Only your contacts outside the organization get one	組織外の連絡先にのみ送られます
+	No one outside the organization gets one	組織外のユーザーには送られません
+	Action: {action}	操作: {action}
+	{rule}; then stop processing more rules	{rule}、その後は他のルールを処理しない
+	Added to each forward's subject: {words}	各転送の件名に追加: {words}
+	Makes {sender} a safe sender: web pictures in their mail load, and their mail stays out of Junk	{sender} を信頼できる差出人にします: そのメールの Web 画像が読み込まれ、そのメールは迷惑メールに入りません
+	Meeting room link: {link}	会議室のリンク: {link}
+	Default meeting room link: {link}	既定の会議室のリンク: {link}
+	Every new meeting with guests gets the default room's link: {link}	ゲストのいる新しい会議にはすべて既定の会議室のリンクが入ります: {link}
+	Online meeting in the invitations: {link}	招待状のオンライン会議: {link}
+	Online meeting in the invitations: {room}, {link}	招待状のオンライン会議: {room}、{link}
+	New messages, replies and forwards from {account} ask for a read receipt	{account} からの新しいメッセージ、返信、転送で開封確認を要求します
+	Photos you attach are sent with where they were taken	添付した写真は撮影場所と一緒に送信されます
+	Links you open reach their tracking first	開いたリンクは先に追跡先に届きます
+	Loads a picture from the web: {link}	Web から画像を読み込みます: {link}
+	Signature on new messages: {name}	新しいメッセージの署名: {name}
+	Signature on replies and forwards: {name}	返信と転送の署名: {name}
+	Saves {email} on the contact “{name}”: it's then treated as someone you write to	{email} を連絡先「{name}」に保存します: 以後、あなたがメールを送る相手として扱われます
+	Asks {domain} and the web for its mail server settings, sending {email}	{domain} と Web にメール サーバーの設定を問い合わせ、{email} を送信します
+	Replaces the template “{title}”	テンプレート「{title}」を置き換えます
+	Before: {text}	変更前: {text}
+	After: {text}	変更後: {text}
+	Contact: “{name}”	連絡先: 「{name}」
+	Contact: “{name}”, {emails}	連絡先: 「{name}」、{emails}
+	Note: “{text}”	メモ: 「{text}」
+	Template: “{title}”	テンプレート: 「{title}」
+	Deleted for good: it can't be undone	完全に削除されます: 元に戻せません
+	Tracking pictures, links that report clicks and hidden text are no longer pointed out	追跡画像、クリックを報告するリンク、隠しテキストは表示されなくなります
+	Sender addresses are never shown in the message list, not even a stranger's	差出人のアドレスはメッセージ一覧に表示されなくなります。知らない相手のものも同様です
+	Mail from outside the organisation is no longer tagged	組織外からのメールにタグが付かなくなります
+	Mail from {domains} is no longer tagged as from outside the organisation	{domains} からのメールに組織外のタグが付かなくなります
+	Messages you're writing are no longer saved in Drafts as you write	作成中のメッセージは、書いている間に下書きに保存されなくなります
+	Thrown away with what you wrote in it: it can't be undone	書いた内容ごと破棄されます。元に戻せません
+	Replaces what you wrote: {text}	書いた内容を置き換えます: {text}
+	With: {text}	置き換え後: {text}
+	Nothing goes in its place	代わりに何も入りません
+	File taken out: {name}	取り除かれるファイル: {name}
+	Not sent: it comes back to be written	送信されません。作成中に戻ります
+	Links to {host} in invitations are shown as ways to join the meeting	招待状の {host} へのリンクが会議への参加方法として表示されます
+	Notes, tasks, events and contacts kept only in MailCraft, held in memory as their accounts are online only: {n}. They're lost if MailCraft closes now: turn off Online only in the account's settings to keep them.	オンラインのみのアカウントのため、メモリにだけ保持されている MailCraft 内のみのメモ、タスク、予定、連絡先: {n}。今 MailCraft を閉じると失われます。保持するには、アカウントの設定で「オンラインのみ」をオフにしてください。
+	The whole series, every occurrence	定期的な予定全体 (すべての回)
+	Quick Step: “{name}”	クイック操作: 「{name}」
+	Search Folder: “{name}”	検索フォルダー: 「{name}」
+	Category: “{name}”	分類項目: 「{name}」
+	Meeting host: {host}	会議のホスト: {host}
+	Shared mailbox: {address}	共有メールボックス: {address}
+	Certificate trusted: {fingerprint}	信頼している証明書: {fingerprint}
+	Messages being written from it go from {address} instead	この差出人で作成中のメッセージは、代わりに {address} から送られます
+	Was: {text}	変更前: {text}
+	Now: {text}	変更後: {text}
+	Sent at once	すぐに送信
+	A read receipt is asked for	開封確認を要求します
+	No read receipt is asked for	開封確認を要求しません
+	Mail is deleted for good with nothing asked first	メールは先に確認されずに完全に削除されます
+	Microsoft's sign-in is asked for permission to read and send other people's mail	Microsoft のサインインで、他の人のメールを読み送信する許可が求められます
+	Goes into your message: {text}	メッセージに入る内容: {text}
+	Messages attached: {names}	添付されるメッセージ: {names}
+	Blocks {sender}: mail from it goes to Junk in every account	{sender} を禁止します: そこからのメールはすべてのアカウントで迷惑メールに移動します
+	Events moved to the server's calendar “{name}”: {n}	サーバーの予定表「{name}」に移動する予定: {n}
+	The server may mail its guests an invitation: {who}	サーバーが招待客に招待メールを送ることがあります: {who}
+	Everything in this account now is deleted: its mail, contacts, calendar, notes and tasks, with what was changed since they came in	このアカウントに今あるものはすべて削除されます: メール、連絡先、予定表、メモ、タスクと、取り込み後の変更
+	Read again from: {path}	もう一度読み込む元: {path}
+	Link: {link}	リンク: {link}
+	Calendar group: “{name}”, {who}	予定表グループ: 「{name}」、{who}
+	Run safe commands without asking	安全なコマンドは確認せずに実行する
+	Each command is asked about here first, but the safe ones you let run without asking. Off, agents only read.	確認なしの実行を許可した安全なコマンドを除き、どのコマンドも先にここで確認します。オフにすると、エージェントは読み取りだけを行います。
+	Reading, searching, moving around, how the window looks, and writing in messages they began. Everything else is always asked about first.	読み取り、検索、画面の移動、ウィンドウの見た目、エージェントが書き始めたメッセージへの入力です。それ以外は必ず先に確認します。
+	Closed, and kept in Drafts	閉じて下書きに残します
+	On or off, the other way from how it is now	オンまたはオフ（現在の逆）
+	Reminder: {name}	リマインダー: {name}
+	Messages moved back to where they were: {count}	元の場所に戻すメッセージ: {count}
+	Flags, categories and read marks put back as they were	フラグ、分類、既読の状態を元に戻します
+	Folder put back: {folder}	元に戻すフォルダー: {folder}
+	Put back in Favorites: {name}	お気に入りに戻す: {name}
+	The message changed after you were asked. Look it over, then try again.	確認の後にメッセージが変更されました。内容を見直してから、もう一度お試しください。
+	An AI agent wrote it, and you haven't changed it.	AI エージェントが書いたもので、あなたは変更していません。
+	Asks the directory of {emails} for the names typed	入力された名前を {emails} のディレクトリに問い合わせます
+	Its guests are told by mail: {who}	招待客にメールで知らせます: {who}
+	The organizer is told by mail: {who}	開催者にメールで知らせます: {who}
+	The messages you chose aren't in the list any more.	選んだメッセージはもう一覧にありません。
+	This rule changed after you opened it: open it again	このルールは開いた後に変更されました。開き直してください
+	This occurrence: “{name}”, {when}	この回: 「{name}」、{when}
+	It was to wait until {when}	{when} まで待つ予定でした
+	Not encrypted any more: there's no certificate or OpenPGP key for {names}	暗号化されなくなります: {names} の証明書も OpenPGP 鍵もありません
+	Not encrypted any more	暗号化されなくなります
+	An AI agent has seen an encrypted message, and this one isn't encrypted	AI エージェントが暗号化されたメッセージを見ました。このメッセージは暗号化されません
+	This message is about more than one meeting, so it can't be answered or change your calendar.	このメッセージは複数の会議に関するものです。返答することも、予定表を変更することもできません。
+	its key came with mail and isn't confirmed	その鍵はメールで届いたもので、確認されていません
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	鍵のフィンガープリントは {fingerprint} です。持ち主から伝えられたものと照合してから確認してください。
+	Confirm key	鍵を確認
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	このメールは、確認済みの鍵とは別の鍵 {fingerprint} を届けました。確認するまで使われません。
+	Confirm this as {address}'s key	{address} の鍵として確認
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	このメールは、インポート済みの鍵とは別の鍵 {fingerprint} を届けました。確認するまで使われません。
+	Checking OpenPGP keys	OpenPGP 鍵を確認しています
+	Importing your OpenPGP key	OpenPGP 鍵をインポートしています
+	Saved. Make or change another, or close.	保存しました。別の署名を作成・変更するか、閉じてください。
+	Every message	すべてのメッセージ
+	Every message: {action}	すべてのメッセージ: {action}
+	Every message you send: {action}	送信するすべてのメッセージ: {action}
+	copy to {folder}	{folder} にコピーする
+	Add to calendar	予定表に追加
+	In this calendar already, changed to what the file says: {n}	この予定表に既にあり、ファイルの内容に変更: {n}
+	In another calendar of this account, moved to this one: {n}	このアカウントの別の予定表にあり、ここへ移動: {n}
+	Also in {calendar}, where they stay: {n}	{calendar} にもあり、そのまま残ります: {n}
+	Tasks in it, added to the account's: {n}	含まれるタスク（アカウントのタスクに追加）: {n}
+	Changed where they were, as they couldn't be moved: {n}	移動できないため元の場所で変更: {n}
+	Choose calendars	予定表を選択
+	Choose calendars…	予定表を選択…
+	Calendars shown	表示する予定表
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	オンにした予定表が予定表の一覧に表示されます。それ以外はサーバー上にそのまま残り、表示されません。
+	Left as they are, as the calendar has a later version: {n}	予定表に新しい版があるため変更なし: {n}
+	Ask where an opened calendar file goes	開いた予定表ファイルの追加先を確認する
+	Off, its events go to the default calendar of the account you're in.	オフの場合、予定は現在のアカウントの既定の予定表に追加されます。
+	As many months as fit	収まるだけの月数

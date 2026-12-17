@@ -26,8 +26,7 @@ pub(super) fn agents(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action
                 Some(tl!("Add MailCraft's MCP server to it: the command mailcraft-cli with the argument mcp")),
                 |_| {},
             );
-            let about =
-                tl!("Sending, moving, answering an invitation… each asked about here first, unless you always allow it. Off, agents only read.");
+            let about = tl!("Each command is asked about here first, but the safe ones you let run without asking. Off, agents only read.");
             switch_row(
                 s,
                 ui,
@@ -37,15 +36,16 @@ pub(super) fn agents(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action
                 acts,
             );
             if s.prefs.agents_run {
-                let about =
-                    tl!("Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.");
+                let about = tl!(
+                    "Reading, searching, moving around, how the window looks, and writing in messages they began. Everything else is always asked about first."
+                );
                 switch_row(
                     s,
                     ui,
                     t,
                     false,
                     Switch {
-                        label: tl!("Always allow every command"),
+                        label: tl!("Run safe commands without asking"),
                         about: Some(about),
                         on: s.prefs.agents_always_all,
                         cmd: "options.agentsAlwaysAll",
@@ -75,10 +75,14 @@ pub(super) fn agents(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action
                 }
             }
         }
-        if !s.prefs.agents_always.is_empty() {
+        // Those asked about every time never run without asking, however allowed: one kept from
+        // before that was so counts for nothing, and isn't listed.
+        let unasked: Vec<&String> =
+            s.prefs.agents_always.iter().filter(|id| s.registry().get(id).is_some_and(|c| c.agents_free_why().is_some())).collect();
+        if !unasked.is_empty() {
             setting(ui, t, false, tl!("Run without asking"), Some(tl!("Commands agents run without asking first")), |_| {});
             // Each one by its name, its id below it, as the commands are listed to agents.
-            for id in &s.prefs.agents_always {
+            for id in unasked {
                 let label = s.registry().get(id).map(|c| tl!(c.label).to_string()).unwrap_or_else(|| id.clone());
                 setting_by(s, "options.agentsAlways", ui, t, false, &label, Some(id), |ui| {
                     if ui.button(tl!("Forget")).clicked() {

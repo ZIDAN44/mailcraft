@@ -40,7 +40,8 @@ fn send_from_a_data_file_says_to_add_an_account() {
     assert!(send.disabled, "Send is off");
     // Clicked anyway: why, over the message; not sent, and the message stays as it was.
     click(&ctx, &mut a, send.centre().expect("Send is on screen"));
-    assert_eq!(a.ui.compose_alert, Some(blocked.clone()));
+    let alert = |a: &MailApp| a.ui.compose_alert.clone().map(|(_, why)| why);
+    assert_eq!(alert(&a), Some(blocked.clone()));
     assert_eq!(a.session.compose.as_ref(), Some(&written));
     assert!(!a.session.notices.iter().any(|n| n.text.contains("sent")), "{:?}", a.session.notices);
     // Ctrl+Enter (set to send at once: issue #115's question is tested below) and Alt+S, the same.
@@ -49,7 +50,7 @@ fn send_from_a_data_file_says_to_add_an_account() {
         a.ui.compose_alert = None;
         frame(&ctx, &mut a, vec![Event::ModifiersChanged(m), key(k, m)]);
         frame(&ctx, &mut a, vec![Event::ModifiersChanged(Modifiers::NONE)]);
-        assert_eq!(a.ui.compose_alert, Some(blocked.clone()), "{k:?}");
+        assert_eq!(alert(&a), Some(blocked.clone()), "{k:?}");
         assert_eq!(a.session.compose.as_ref(), Some(&written));
     }
     // The alert offers to add an account.
@@ -110,7 +111,7 @@ fn send_to_no_one_says_to_add_a_name() {
     a.run("mail.new", json!({}));
     a.run("compose.update", json!({"subject": "Plans", "body": "See you"}));
     a.run("compose.send", json!({}));
-    assert_eq!(a.ui.compose_alert, Some(crate::reading::ComposeAlert::NoRecipient));
+    assert_eq!(a.ui.compose_alert.as_ref().map(|(_, why)| why), Some(&crate::reading::ComposeAlert::NoRecipient));
     for _ in 0..2 {
         frame(&ctx, &mut a, vec![]);
     }
@@ -216,7 +217,7 @@ fn ctrl_enter_asks_before_sending() {
     write(&mut a);
     let written = a.session.compose.clone();
     press(&mut a, Key::Enter, Modifiers::COMMAND);
-    assert!(matches!(a.ui.dialog, Some(Dialog::CtrlEnter { remember: false })), "asked: {:?}", a.ui.dialog.is_some());
+    assert!(matches!(a.ui.dialog, Some(Dialog::CtrlEnter { remember: false, agents: false })), "asked: {:?}", a.ui.dialog.is_some());
     assert_eq!(a.session.compose, written, "not sent yet");
     click_named(&ctx, &mut a, "Don't send");
     frame(&ctx, &mut a, vec![]);
@@ -226,7 +227,7 @@ fn ctrl_enter_asks_before_sending() {
     // Send, its answer kept.
     press(&mut a, Key::Enter, Modifiers::COMMAND);
     click_named(&ctx, &mut a, "Don't ask again");
-    assert!(matches!(a.ui.dialog, Some(Dialog::CtrlEnter { remember: true })));
+    assert!(matches!(a.ui.dialog, Some(Dialog::CtrlEnter { remember: true, agents: false })));
     // The dialog's Send: the one beside its Don't send (the message's own is in the message).
     let nodes = shown(&ctx, &mut a);
     let beside = button(&nodes, "Don't send").and_then(Named::centre).expect("the dialog's Don't send");

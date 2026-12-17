@@ -84,7 +84,7 @@ impl Pool {
 
 impl Worker {
     /// Message `raw` put into `folder` of the account's server ([`Conn::put`]).
-    fn put(&mut self, folder: &str, raw: &[u8], flags: &Flags, date: Option<i64>) -> Result<()> {
+    pub(in crate::worker) fn put(&mut self, folder: &str, raw: &[u8], flags: &Flags, date: Option<i64>) -> Result<()> {
         match self.conn.as_mut() {
             Some(c) => c.put(&self.jstate, &self.store, &self.acc.id, folder, raw, flags, date),
             None => Err(NetError::Closed("not connected".into())),
@@ -118,8 +118,8 @@ impl Worker {
 
     /// Copies of messages kept here into a folder of the account's server (issue #82), each
     /// marked as it was; the folder read again. One whose source isn't here, or that the server
-    /// won't take, is named with why: nothing is deleted for it.
-    pub(in crate::worker) fn file_copies(&mut self, folder: String, mail: Vec<(MessageKey, Flags)>, moved: bool) {
+    /// won't take, is named with why: nothing is deleted for it. `once`: not where it is already.
+    pub(in crate::worker) fn file_copies(&mut self, folder: String, mail: Vec<(MessageKey, Flags)>, (moved, once): (bool, bool)) {
         if let Err(e) = self.connected_for_job() {
             let failed = mail.into_iter().map(|(k, _)| (k, e.clone())).collect();
             self.sink.emit(Event::CopiesFiled { account: self.id(), folder, done: Vec::new(), failed, moved });
@@ -128,17 +128,29 @@ impl Worker {
         let (mut done, mut failed) = (Vec::new(), Vec::new());
         // The connection lost on the way: the rest stay where they are, none tried on it.
         let mut lost: Option<NetError> = None;
+        let (mut made, mut untried) = (Vec::new(), Vec::new());
         for (key, flags) in mail {
             if let Some(e) = &lost {
-                failed.push((key, e.to_string()));
+                untried.push((key, e.to_string()));
                 continue;
             }
             let Some(raw) = self.store.read_body(&key).filter(|raw| !mailcraft_mime::is_text_first(raw)) else {
                 failed.push((key, "it isn't downloaded".to_string()));
                 continue;
             };
-            match self.put(&folder, &raw, &flags, received(&raw, &key)) {
-                Ok(()) => done.push(key),
+            let date = received(&raw, &key);
+            let put = if once {
+                self.put_once(&folder, &raw, &flags, date)
+            } else {
+                self.put(&folder, &raw, &flags, date).map(|()| account::There::default())
+            };
+            match put {
+                // In the folder, though the connection may have gone since.
+                Ok(there) => {
+                    lost = there.lost;
+                    made.extend(there.made.map(|m| (key.clone(), flags, m)));
+                    done.push(key);
+                }
                 Err(e) => {
                     failed.push((key, e.to_string()));
                     if e.is_fatal() {
@@ -147,10 +159,22 @@ impl Worker {
                 }
             }
         }
+        let mut gone = Vec::new();
+        let lost = lost.or_else(|| self.keep_first(&folder, made, &mut gone));
+        done.retain(|k| !gone.iter().any(|(g, _)| g == k));
+        failed.extend(gone);
         if let Some(e) = lost {
+            // A rule's that were never tried wait for the account, as it's said not to be
+            // connected first. The one it was lost on doesn't: a server that hangs up at it would
+            // at every sign-in.
+            let wait = if once { std::mem::take(&mut untried) } else { Vec::new() };
+            failed.extend(untried);
+            self.sink.emit(Event::CopiesFiled { account: self.id(), folder: folder.clone(), done, failed, moved });
             // Signed in again before anything else is asked on it.
-            self.sink.emit(Event::CopiesFiled { account: self.id(), folder, done, failed, moved });
             self.failed(e);
+            if !wait.is_empty() {
+                self.sink.emit(Event::CopiesFiled { account: self.id(), folder, done: Vec::new(), failed: wait, moved });
+            }
             return;
         }
         if !done.is_empty() {

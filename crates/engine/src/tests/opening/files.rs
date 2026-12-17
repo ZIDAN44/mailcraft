@@ -450,3 +450,157 @@ fn measure_attachments_parsed_once() {
     println!("MEASURE saveAll 30 files: {save_ms} ms; PDF with 40 pictures: {pdf_ms} ms");
     s.reading = None;
 }
+
+/// Issue #506: a calendar file's events went to the default calendar of the account whose folder
+/// was last open, whatever calendar was meant. It names the account and the calendar now; one
+/// that's in the account already is changed there, its item on the server kept, or moved; a
+/// series comes with the occurrences changed on their own (only the last of them was left).
+#[test]
+fn a_calendar_file_goes_to_the_calendar_named() {
+    use mailcraft_model::pim::{CalendarInfo, LOCAL};
+    let mut s = sample_session("open-ics-where");
+    let b = s.run("account.add", &json!({"email": "zoe@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let info = |id: &str, name: &str, read_only| CalendarInfo { id: id.into(), name: name.into(), read_only, ..Default::default() };
+    let p = s.pim_mut(&b);
+    p.caldav_home = Some("https://d.example/cal/".into());
+    p.calendars = vec![
+        info("https://d.example/cal/own/", "Own", false),
+        info("https://d.example/cal/trips/", "Trips", false),
+        info("https://d.example/cal/team/", "Team", true),
+    ];
+    let scratch = TempFolder::new("ics-where");
+    let file = |title: &str| {
+        let event = |extra: &str| format!("BEGIN:VEVENT\r\nUID:train@rail.example\r\nSUMMARY:{title}\r\n{extra}END:VEVENT\r\n");
+        let whole = event("DTSTART:20261112T120000Z\r\nDTEND:20261112T150000Z\r\nRRULE:FREQ=DAILY;COUNT=3\r\n");
+        let one = event("RECURRENCE-ID:20261113T120000Z\r\nDTSTART:20261113T140000Z\r\nDTEND:20261113T150000Z\r\n");
+        scratch.put("train.ics", format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{whole}{one}END:VCALENDAR\r\n").as_bytes()).display().to_string()
+    };
+    let there = |s: &Session, account: &str| -> Vec<(String, String, String, bool)> {
+        let parts = s.pim[account].events.iter().filter(|e| e.event.uid == "train@rail.example");
+        parts.map(|e| (e.calendar.clone(), e.event.summary.clone(), e.href.clone(), e.dirty)).collect()
+    };
+    let path = file("Train");
+    for bad in [
+        json!({"path": path, "account": "nobody"}),
+        json!({"path": path, "account": b, "calendar": "Team"}),
+        json!({"path": path, "account": b, "calendar": "Gone"}),
+    ] {
+        assert!(s.run("file.open", &bad).is_err(), "{bad}");
+    }
+    assert!(there(&s, &b).is_empty());
+
+    let r = s.run("file.open", &json!({"path": path, "account": b, "calendar": "Trips"})).unwrap();
+    assert_eq!((r["added"].as_u64(), r["skipped"].as_u64(), r["stayed"].as_u64()), (Some(1), Some(0), Some(0)), "{r}");
+    let trips = "https://d.example/cal/trips/".to_string();
+    assert_eq!(there(&s, &b), vec![(trips.clone(), "Train".to_string(), String::new(), true); 2], "the series and the occurrence changed on its own");
+    assert!(there(&s, "sample").is_empty(), "not in the account on screen");
+    assert!(s.take_jobs().contains(&Job::SyncDav { account: b.clone() }));
+
+    // On the server since, and opened again with another title: changed there, wherever it is.
+    for e in &mut s.pim_mut(&b).events {
+        (e.href, e.etag, e.dirty) = (format!("{trips}train.ics"), "7".into(), false);
+    }
+    let path = file("Train, later");
+    s.run("file.open", &json!({"path": path, "account": b})).unwrap();
+    assert_eq!(there(&s, &b), vec![(trips.clone(), "Train, later".to_string(), format!("{trips}train.ics"), true); 2]);
+    // Another calendar of the account picked: moved there, its item known by where it was.
+    s.run("file.open", &json!({"path": path, "account": b, "calendar": "Own"})).unwrap();
+    let own = "https://d.example/cal/own/".to_string();
+    assert_eq!(there(&s, &b), vec![(own, "Train, later".to_string(), format!("{trips}train.ics"), true); 2]);
+    // Another account: its own copy, the other as it was.
+    s.run("file.open", &json!({"path": path, "account": "sample", "calendar": LOCAL})).unwrap();
+    assert_eq!((there(&s, &b).len(), there(&s, "sample").len()), (2, 2));
+
+    // In two of the account's calendars (another app's doing): the one picked is changed, and
+    // the other isn't moved onto it.
+    let mut copies: Vec<_> = s.pim[&b].events.iter().filter(|e| e.event.uid == "train@rail.example").cloned().collect();
+    for e in &mut copies {
+        (e.calendar, e.href, e.dirty) = (trips.clone(), format!("{trips}other.ics"), false);
+    }
+    s.pim_mut(&b).events.splice(0..0, copies);
+    let path = file("Train, own");
+    s.run("file.open", &json!({"path": path, "account": b, "calendar": "Own"})).unwrap();
+    let mut now: Vec<_> = there(&s, &b).into_iter().map(|(c, title, _, _)| (c.contains("/own/"), title)).collect();
+    now.sort();
+    assert_eq!(now, [(false, "Train, later"), (false, "Train, later"), (true, "Train, own"), (true, "Train, own")].map(|(o, t)| (o, t.to_string())));
+
+    // The default one can't be changed: the one picked still can.
+    let p = s.pim_mut(&b);
+    p.calendars.rotate_right(1);
+    p.chosen_calendar = Some("https://d.example/cal/team/".into());
+    s.run("file.open", &json!({"path": path, "account": b, "calendar": "Own"})).unwrap();
+}
+
+/// What a calendar file may not do to an event that's in the calendar (found reviewing #506):
+/// one occurrence changed on its own, which other apps send alone, changes that one and leaves
+/// the series; each occurrence keeps its own item, as Exchange has them; an older version, and an
+/// answer to the meeting or a cancellation, change nothing.
+#[test]
+fn a_calendar_file_keeps_the_series_it_changes() {
+    use mailcraft_model::ical::CalEvent;
+    use mailcraft_model::pim::StoredEvent;
+    let mut s = sample_session("open-ics-series");
+    let b = s.run("account.add", &json!({"email": "zoe@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let team = "https://d.example/cal/team/".to_string();
+    let p = s.pim_mut(&b);
+    p.caldav_home = Some("https://d.example/cal/".into());
+    p.calendars = vec![mailcraft_model::pim::CalendarInfo { id: team.clone(), name: "Team".into(), ..Default::default() }];
+    let start = mailcraft_model::dates::days_from_civil(2026, 11, 12) * 86_400 + 12 * 3600;
+    let stored = |recurrence_id: Option<i64>, summary: &str, item: &str| StoredEvent {
+        calendar: team.clone(),
+        href: format!("{team}{item}.ics"),
+        etag: item.into(),
+        event: CalEvent {
+            uid: "stand-up@x.example".into(),
+            summary: summary.into(),
+            start: recurrence_id.unwrap_or(start),
+            end: recurrence_id.unwrap_or(start) + 3600,
+            rrule: recurrence_id.is_none().then(|| "FREQ=DAILY;COUNT=5".into()),
+            recurrence_id,
+            sequence: 2,
+            ..Default::default()
+        },
+        dirty: false,
+    };
+    let day = 86_400;
+    let was = vec![stored(Some(start + day), "Moved", "one"), stored(None, "Stand-up", "series")];
+    s.pim_mut(&b).events = was.clone();
+    let scratch = TempFolder::new("ics-series");
+    let file = |method: &str, parts: &[(&str, &str, u32)]| {
+        let part = |(title, more, n): &(&str, &str, u32)| {
+            format!("BEGIN:VEVENT\r\nUID:stand-up@x.example\r\nSUMMARY:{title}\r\nSEQUENCE:{n}\r\n{more}END:VEVENT\r\n")
+        };
+        let parts: String = parts.iter().map(part).collect();
+        scratch.put("s.ics", format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{method}{parts}END:VCALENDAR\r\n").as_bytes()).display().to_string()
+    };
+    let whole = "DTSTART:20261112T120000Z\r\nDTEND:20261112T130000Z\r\nRRULE:FREQ=DAILY;COUNT=5\r\n";
+    let second = "RECURRENCE-ID:20261113T120000Z\r\nDTSTART:20261113T150000Z\r\nDTEND:20261113T160000Z\r\n";
+    let third = "RECURRENCE-ID:20261114T120000Z\r\nDTSTART:20261114T150000Z\r\nDTEND:20261114T160000Z\r\n";
+    let now = |s: &Session| {
+        let mut v: Vec<(Option<i64>, String, String)> =
+            s.pim[&b].events.iter().map(|e| (e.event.recurrence_id.map(|r| (r - start) / day), e.event.summary.clone(), e.etag.clone())).collect();
+        v.sort();
+        v
+    };
+    let parts = |v: &[(Option<i64>, &str, &str)]| v.iter().map(|(r, t, e)| (*r, t.to_string(), e.to_string())).collect::<Vec<_>>();
+    let before = now(&s);
+
+    for method in ["METHOD:REPLY\r\n", "METHOD:CANCEL\r\n", "METHOD:COUNTER\r\n"] {
+        let path = file(method, &[("Stand-up", whole, 9)]);
+        assert!(s.run("file.open", &json!({"path": path, "account": b})).is_err(), "{method}");
+    }
+    let path = file("", &[("An old one", whole, 1)]);
+    let r = s.run("file.open", &json!({"path": path, "account": b})).unwrap();
+    assert_eq!((r["older"].as_u64(), r["added"].as_u64()), (Some(1), Some(0)), "{r}");
+    assert_eq!(now(&s), before);
+    assert!(s.pim[&b].events.iter().all(|e| !e.dirty));
+
+    let path = file("METHOD:REQUEST\r\n", &[("Third", third, 3)]);
+    s.run("file.open", &json!({"path": path, "account": b})).unwrap();
+    assert_eq!(now(&s), parts(&[(None, "Stand-up", "series"), (Some(1), "Moved", "one"), (Some(2), "Third", "")]));
+
+    s.pim_mut(&b).events = was;
+    let path = file("", &[("New", whole, 3), ("New, second", second, 3), ("New, third", third, 3)]);
+    s.run("file.open", &json!({"path": path, "account": b})).unwrap();
+    assert_eq!(now(&s), parts(&[(None, "New", "series"), (Some(1), "New, second", "one"), (Some(2), "New, third", "")]));
+}

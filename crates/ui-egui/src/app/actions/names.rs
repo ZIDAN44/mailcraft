@@ -39,8 +39,7 @@ impl MailApp {
                 }
             }
         } else if !asks.is_empty() && self.ui.dialog.is_none() {
-            self.ui.dialog = Some(Dialog::CheckNames(Box::new(CheckNamesForm { asks, picked: None })));
-            self.ui.dialog_for = Some(id);
+            self.open_over(Dialog::CheckNames(Box::new(CheckNamesForm { asks, picked: None })), id);
         }
     }
 

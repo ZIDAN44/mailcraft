@@ -26,29 +26,24 @@ fn broken(why: String) -> SignedBy {
     SignedBy { seal: Seal::Broken(why), cert: None, key: None, at: None, weak: false, revocation: None }
 }
 
-/// `signed` as it stands for a message shown as from `from`: a key that doesn't name that
-/// address signs for someone else.
-fn named_by_key(mut signed: SignedBy, from: &str) -> SignedBy {
-    let Some(emails) = signed.key.as_ref().filter(|k| !from.trim().is_empty() && !k.is_for(from)).map(|k| k.emails.clone()) else {
-        return signed;
-    };
-    let other = smime::Problem::OtherAddress(emails);
-    match &mut signed.seal {
-        Seal::Trusted => signed.seal = Seal::Untrusted(vec![other]),
-        Seal::Untrusted(problems) if !problems.iter().any(|p| matches!(p, smime::Problem::OtherAddress(_))) => problems.push(other),
-        _ => {}
-    }
-    signed
-}
-
 impl Session {
     /// What a signature says, as the reading pane shows it: it holds by a key for the sender
     /// that's valid now, or with what's wrong with the key; or it doesn't hold, or can't be
-    /// checked. `keys` are those it was checked with.
-    pub(super) fn pgp_signed_by(&self, sig: &PgpSignature, keys: &[Vec<u8>], from: &str) -> SignedBy {
+    /// checked. `keys` are those it was checked with, `account`'s.
+    pub(super) fn pgp_signed_by(&self, account: &str, sig: &PgpSignature, keys: &[Vec<u8>], from: &str) -> SignedBy {
         match sig {
             PgpSignature::Good { key, at, weak } => {
-                let info = keys.get(*key).and_then(|k| openpgp::info(k).ok());
+                let checked = keys.get(*key).map(Vec::as_slice);
+                // The key as it's kept now, which may have been withdrawn or run out since.
+                let kept = checked.and_then(|k| self.key_as_kept(account, from, k));
+                let info = kept.map(|(k, _)| k).or(checked).and_then(|k| openpgp::info(k).ok());
+                // The part of it that signed withdrawn since: as a check made now would say.
+                if let (Some((now, _)), Some(was), Some(i)) = (kept, checked, &info)
+                    && now != was
+                    && !openpgp::signs_as(now, was)
+                {
+                    return SignedBy { seal: Seal::UnknownKey(i.key_id.clone()), cert: None, key: None, at: None, weak: false, revocation: None };
+                }
                 let mut problems = Vec::new();
                 if let Some(i) = &info {
                     for p in i.problems(self.clock.now) {
@@ -62,6 +57,13 @@ impl Session {
                     if !from.trim().is_empty() && !i.is_for(from) {
                         problems.push(smime::Problem::OtherAddress(i.emails.clone()));
                     }
+                }
+                // A key that came with mail (attached, or in an Autocrypt header), as anyone can
+                // send one for any address: the very message it's checked for, or another before
+                // it, could have brought it (GHSA-h8qq-2hj9-h9vg). Trusted once the user confirms
+                // it, or imported from a file.
+                if !kept.is_some_and(|(_, trusted)| trusted) {
+                    problems.push(smime::Problem::UnknownIssuer);
                 }
                 SignedBy {
                     seal: if problems.is_empty() { Seal::Trusted } else { Seal::Untrusted(problems) },
@@ -80,9 +82,9 @@ impl Session {
     }
 
     /// A check made here (a detached or cleartext signature, a signed message) as shown.
-    fn checked(&self, done: Result<openpgp::Check, openpgp::Error>, keys: &[Vec<u8>], from: &str) -> SignedBy {
+    fn checked(&self, account: &str, done: Result<openpgp::Check, openpgp::Error>, keys: &[Vec<u8>], from: &str) -> SignedBy {
         match done {
-            Ok(c) => self.pgp_signed_by(&as_signature(c), keys, from),
+            Ok(c) => self.pgp_signed_by(account, &as_signature(c), keys, from),
             Err(e) => broken(e.to_string()),
         }
     }
@@ -100,7 +102,8 @@ impl Session {
                     let from = sender(&next);
                     let keys = self.keys_for(&key.account, &from);
                     let refs: Vec<&[u8]> = keys.iter().map(Vec::as_slice).collect();
-                    sec.signed = Some(self.checked(openpgp::verify(&content, &signature, &refs), &keys, &from));
+                    sec.signed = Some(self.checked(&key.account, openpgp::verify(&content, &signature, &refs), &keys, &from));
+                    sec.checked_for = Some((from, mime::smime::names_sender(&content)));
                 }
                 sec.headers |= headers;
                 Step::Next(next)
@@ -119,7 +122,8 @@ impl Session {
                         match openpgp::verify_cleartext(block, &refs) {
                             Ok((text, check)) => {
                                 if sec.signed.is_none() {
-                                    sec.signed = Some(self.checked(Ok(check), &keys, &from));
+                                    sec.signed = Some(self.checked(&key.account, Ok(check), &keys, &from));
+                                    sec.checked_for = Some((from.clone(), false));
                                 }
                                 Step::Next(mime::smime::with_entity(cur, &mime::pgp::text_entity(text.as_bytes(), &charset)))
                             }
@@ -140,7 +144,8 @@ impl Session {
                                 if sec.signed.is_none()
                                     && let Some(c) = d.check
                                 {
-                                    sec.signed = Some(self.checked(Ok(c), &keys, &from));
+                                    sec.signed = Some(self.checked(&key.account, Ok(c), &keys, &from));
+                                    sec.checked_for = Some((from.clone(), false));
                                 }
                                 Step::Next(mime::smime::with_entity(cur, &mime::pgp::text_entity(&d.data, &charset)))
                             }
@@ -164,10 +169,13 @@ impl Session {
         if let Some((entity, _)) = self.opened.get(key) {
             sec.lock = Some(Lock::Open { authenticated: true });
             let (next, headers) = mime::smime::with_entity_protected(cur, entity);
-            if sec.signed.is_none() {
-                // Its signature was checked for the sender on the outside: the one shown is
-                // the one inside, which the key has to name too.
-                sec.signed = self.pgp.signed.get(key).cloned().map(|s| named_by_key(s, &sender(&next)));
+            // Its signature was checked for the sender it was asked for, on the outside: it stands
+            // for them, not for one named inside (GHSA-h8qq-2hj9-h9vg).
+            if sec.signed.is_none()
+                && let Some((sig, keys, from)) = self.pgp.signed.get(key)
+            {
+                sec.signed = Some(self.pgp_signed_by(&key.account, sig, keys, from));
+                sec.checked_for = Some((from.clone(), mime::smime::names_sender(entity)));
             }
             sec.headers |= headers;
             return Step::Next(next);

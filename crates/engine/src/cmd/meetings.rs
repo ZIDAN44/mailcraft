@@ -24,6 +24,35 @@ impl Session {
         e.join_link_in(&self.meeting_hosts())
     }
 
+    /// A saved room's link, by its name or link as [`Session::meeting_room`] finds it.
+    pub fn meeting_room_link(&self, which: &str) -> Option<String> {
+        self.meeting_room(which).map(|r| r.url.clone())
+    }
+
+    /// The online meeting `command` (`event.create`, `event.update`) with `params` would leave in
+    /// the event, and so in its guests' invitations: its saved room's name (empty: none saved)
+    /// and its link. One named, the first room's, or the one "Add an online meeting to all
+    /// meetings with guests" adds (found in the seventeenth review: a room an agent made the
+    /// default went into every new meeting's invitations, unsaid).
+    pub fn meeting_added(&self, command: &str, params: &Value) -> Option<(String, String)> {
+        let e = match command {
+            "event.create" => {
+                let mut e = super::pim::event_from(self, params, CalEvent::default()).ok()?;
+                for_all(self, params, &mut e);
+                e
+            }
+            "event.update" if params.get("onlineMeeting").is_some() => {
+                let uid = params.get("uid").and_then(Value::as_str)?;
+                let current = self.find_event(uid).map(|(_, e)| e.event.clone())?;
+                super::pim::event_from(self, params, current).ok()?
+            }
+            _ => return None,
+        };
+        let url = e.online_meeting()?;
+        let name = self.prefs.meeting_rooms.iter().find(|r| r.url == url).map(|r| r.name.clone()).unwrap_or_default();
+        Some((name, url))
+    }
+
     /// A saved room by its name or link (case aside); `""` or `"default"`: the first.
     fn meeting_room(&self, which: &str) -> Option<&MeetingRoom> {
         let w = which.trim();
@@ -134,7 +163,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(listing(s))
         })
-        .params(r#"{"url": string (the room's link), "name"?: string, "code"?: string (its access code), "details"?: string (more lines for invitations: dial-in…)}"#),
+        .params(r#"{"url": string (the room's link), "name"?: string, "code"?: string (its access code), "details"?: string (more lines for invitations: dial-in…)}"#)
+        // Its link goes into invitations (found in the seventeenth review: an agent's room went
+        // into every new meeting's, never asked about).
+        .asks(),
         CommandSpec::new("meetings.removeRoom", "Remove a meeting room", "File › Options › Online meetings", |s, v| {
             let which = p::req_str(v, "room")?;
             let Some(i) = room_index(&s.prefs.meeting_rooms, which) else {
@@ -143,7 +175,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.prefs.meeting_rooms.remove(i);
             Ok(listing(s))
         }).setting("meeting_rooms")
-        .params(r#"{"room": string (its name or link)}"#),
+        .params(r#"{"room": string (its name or link)}"#)
+        // What the user set up, gone with no Undo (found in the twenty-third review: unasked).
+        .asks(),
         CommandSpec::new("meetings.defaultRoom", "Make a room the default", "File › Options › Online meetings", |s, v| {
             let which = p::req_str(v, "room")?;
             let Some(i) = room_index(&s.prefs.meeting_rooms, which) else {
@@ -153,7 +187,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.prefs.meeting_rooms.insert(0, r);
             Ok(listing(s))
         }).setting("meeting_rooms")
-        .params(r#"{"room": string (its name or link)}"#),
+        .params(r#"{"room": string (its name or link)}"#)
+        // The default room's link goes into new meetings' invitations: as `meetings.addRoom`.
+        .asks(),
         CommandSpec::new("meetings.addHost", "Add a meeting host", "File › Options › Online meetings", |s, v| {
             let given = p::req_str(v, "host")?;
             let h = host_entry(given).ok_or_else(|| CmdError::Params(format!("`{}` isn't a host name", given.chars().take(100).collect::<String>())))?;
@@ -165,7 +201,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(listing(s))
         }).setting("meeting_hosts")
-        .params(r#"{"host": string (meet.example.org, or with a path: example.edu/rooms/)}"#),
+        .params(r#"{"host": string (meet.example.org, or with a path: example.edu/rooms/)}"#)
+        // Its links in invitations are then shown as ways to join (found in the twenty-second
+        // review: unasked).
+        .asks(),
         CommandSpec::new("meetings.removeHost", "Remove a meeting host", "File › Options › Online meetings", |s, v| {
             let given = p::req_str(v, "host")?;
             let h = host_entry(given).unwrap_or_else(|| given.trim().to_string());
@@ -176,7 +215,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(listing(s))
         }).setting("meeting_hosts")
-        .params(r#"{"host": string}"#),
-        toggle!("meetings.forAll", "Add an online meeting to all meetings with guests", "File › Options › Online meetings", meeting_for_all),
+        .params(r#"{"host": string}"#)
+        // What the user set up, gone with no Undo (found in the twenty-third review: unasked).
+        .asks(),
+        toggle!("meetings.forAll", "Add an online meeting to all meetings with guests", "File › Options › Online meetings", meeting_for_all)
+            // Turned on, the default room's link goes into every new meeting's invitations: as
+            // `meetings.addRoom`.
+            .asks(),
     ]
 }
