@@ -548,6 +548,19 @@ impl Data {
         ids
     }
 
+    /// The online archive's folders: its root (the distinguished `archivemsgfolderroot`) and
+    /// everything under it.
+    fn archive_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> =
+            self.folders.iter().filter(|f| f.owner.is_empty() && f.known.as_deref() == Some("archivemsgfolderroot")).map(|f| f.id.clone()).collect();
+        let mut i = 0;
+        while let Some(id) = ids.get(i).cloned() {
+            ids.extend(self.folders.iter().filter(|f| f.parent == id).map(|f| f.id.clone()));
+            i += 1;
+        }
+        ids
+    }
+
     /// Whether this account may change an item: anything of its own, and someone else's only where
     /// they made it an editor.
     fn may_change(&self, id: &str) -> bool {

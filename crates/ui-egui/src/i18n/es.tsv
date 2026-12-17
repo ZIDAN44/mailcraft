@@ -967,6 +967,7 @@ month	May	mayo
 	Remove shared mailbox	Quitar buzón compartido
 	Opened by the server for your access to it	Lo abre el servidor porque tienes acceso
 	Shared mailbox {address}, opened by {email}	Buzón compartido {address}, abierto por {email}
+	Online archive of {email}	Archivo en línea de {email}
 	The outgoing server has its own user name and password	El servidor de salida tiene su propio nombre de usuario y contraseña
 	Sign in with	Iniciar sesión con
 	NTLM (Secure Password Authentication)	NTLM (autenticación segura de contraseña)

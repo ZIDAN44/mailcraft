@@ -968,6 +968,7 @@ month	May	május
 	Remove shared mailbox	Megosztott postafiók eltávolítása
 	Opened by the server for your access to it	A kiszolgáló automatikusan megnyitotta a hozzáférésed alapján
 	Shared mailbox {address}, opened by {email}	Megosztott postafiók: {address}, megnyitva ebből a fiókból: {email}
+	Online archive of {email}	{email} online archívuma
 	The outgoing server has its own user name and password	A kimenő levelek kiszolgálója külön felhasználónevet és jelszót használ
 	Sign in with	Bejelentkezési mód
 	NTLM (Secure Password Authentication)	NTLM (biztonságos jelszó-hitelesítés)

@@ -411,21 +411,28 @@ impl Session {
         // account's mail was moved, and the selection left on it, when the second's was refused).
         let mut plan: Vec<(String, String, Vec<MessageKey>)> = Vec::new();
         for (a, keys) in by_account {
-            let dest = match &target {
-                MoveTarget::Folder(f) => Some(f.clone()),
-                MoveTarget::Role(r) => self.account(&a).and_then(|acc| acc.folder(*r)).map(|f| f.path.clone()),
-            };
-            let Some(dest) = dest else {
-                let what = match target {
-                    MoveTarget::Role(r) => r.label().unwrap_or("that folder"),
-                    MoveTarget::Folder(_) => "that folder",
+            // Each message's destination: by role, the one near it ([`Session::role_folder_near`]).
+            let mut dests: BTreeMap<String, Vec<MessageKey>> = BTreeMap::new();
+            for k in keys {
+                let dest = match &target {
+                    MoveTarget::Folder(f) => Some(f.clone()),
+                    MoveTarget::Role(r) => self.role_folder_near(&a, &k.folder, *r),
                 };
-                return Err(CmdError::Failed(format!("this account has no {what} folder")));
-            };
-            if self.folder(&a, &dest).is_none() {
-                return Err(CmdError::Params(format!("no folder `{dest}`")));
+                let Some(dest) = dest else {
+                    let what = match target {
+                        MoveTarget::Role(r) => r.label().unwrap_or("that folder"),
+                        MoveTarget::Folder(_) => "that folder",
+                    };
+                    return Err(CmdError::Failed(format!("this account has no {what} folder")));
+                };
+                dests.entry(dest).or_default().push(k);
             }
-            plan.push((a, dest, keys));
+            for (dest, keys) in dests {
+                if self.folder(&a, &dest).is_none() {
+                    return Err(CmdError::Params(format!("no folder `{dest}`")));
+                }
+                plan.push((a.clone(), dest, keys));
+            }
         }
         let mut moves: Vec<(String, String, Vec<(String, String)>)> = Vec::new();
         let done = (|| -> Result<(), CmdError> {
@@ -462,6 +469,21 @@ impl Session {
         }
         self.after_removal(next);
         Ok(serde_json::json!({ "moved": moved }))
+    }
+
+    /// The folder of role `r` (Deleted Items, say) a message in `folder` goes to: in the
+    /// account's online archive (a mailbox of the account's own address) the archive's own, as
+    /// Outlook does; elsewhere, a shared mailbox's folders too, the account's.
+    pub(crate) fn role_folder_near(&self, account: &str, folder: &str, r: FolderRole) -> Option<String> {
+        let acc = self.account(account)?;
+        let own = acc.config.email.as_str();
+        let archive = acc.folders.iter().find(|f| f.path == folder).and_then(|f| f.mailbox.as_deref()).filter(|m| m.eq_ignore_ascii_case(own));
+        if let Some(mb) = archive
+            && let Some(t) = acc.folders.iter().find(|t| t.mailbox_role == r && t.mailbox.as_deref().is_some_and(|m| m.eq_ignore_ascii_case(mb)))
+        {
+            return Some(t.path.clone());
+        }
+        acc.folder(r).map(|f| f.path.clone())
     }
 
     /// Delete permanently.

@@ -962,6 +962,7 @@ month	May	mei
 	Remove shared mailbox	Gedeeld postvak verwijderen
 	Opened by the server for your access to it	Door de server geopend omdat u er toegang toe hebt
 	Shared mailbox {address}, opened by {email}	Gedeeld postvak {address}, geopend via {email}
+	Online archive of {email}	Online archief van {email}
 	The outgoing server has its own user name and password	De server voor uitgaande e-mail heeft een eigen gebruikersnaam en wachtwoord
 	Sign in with	Aanmelden met
 	NTLM (Secure Password Authentication)	NTLM (beveiligde wachtwoordverificatie)

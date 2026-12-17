@@ -52,7 +52,16 @@ impl Data {
         let offset: usize = view.and_then(|v| v.attr("Offset")).and_then(|o| o.parse().ok()).unwrap_or(0);
         let max: usize = view.and_then(|v| v.attr("MaxEntriesReturned")).and_then(|o| o.parse().ok()).unwrap_or(1000).min(3);
         let public = self.public_ids();
-        let all: Vec<Fo> = self.folders.iter().filter(|f| f.id != "ROOT" && f.owner.is_empty() && !public.contains(&f.id)).cloned().collect();
+        // The archive is a mailbox of its own: listed under its root, and not under the mailbox's.
+        let archive = self.archive_ids();
+        let in_archive = parent.and_then(|p| self.folder_id(p)).is_some_and(|id| archive.first() == Some(&id));
+        let all: Vec<Fo> = self
+            .folders
+            .iter()
+            .filter(|f| f.id != "ROOT" && f.owner.is_empty() && !public.contains(&f.id))
+            .filter(|f| if in_archive { archive.contains(&f.id) && archive.first() != Some(&f.id) } else { !archive.contains(&f.id) })
+            .cloned()
+            .collect();
         let page: Vec<String> = all.iter().skip(offset).take(max).map(|f| self.folder_xml(f)).collect();
         let last = offset + max >= all.len();
         vec![ok(format!(

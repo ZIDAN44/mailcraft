@@ -1,7 +1,7 @@
 //! Engine tests: a long local move in a data file seals the file as it goes, so a crash part-way
 //! reopens it at once; a short one doesn't. A long copy is written in batches too.
 
-use mailcraft_model::{Flags, MessageKey, Summary};
+use mailcraft_model::{Flags, Job, MessageKey, Op, Summary};
 
 use super::*;
 
@@ -122,4 +122,64 @@ fn a_move_undone_brings_the_mail_back_with_its_source() {
     for k in trash.iter().filter(|k| !still.contains(k)) {
         assert!(store.read_body(k).is_none(), "the copy in Deleted Items of {} stayed", k.to_id());
     }
+}
+
+/// Mail deleted in an Exchange account's online archive (a mailbox of the account's own address)
+/// goes to the archive's own Deleted Items, as Outlook's does, and is deleted for good from
+/// there; a shared mailbox's goes to the account's, as before. Each went to the account's.
+#[test]
+fn mail_deleted_in_the_online_archive_stays_in_it() {
+    let mut s = Session::open(Some(temp("archive-delete")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let email = "zoe@example.org";
+    let id = s.run("account.add", &json!({"email": email, "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let f = |path: &str, role, mailbox: Option<&str>, there| mailcraft_model::Folder {
+        account: id.clone(),
+        path: path.into(),
+        delimiter: Some('/'),
+        role,
+        selectable: true,
+        mailbox: mailbox.map(str::to_string),
+        mailbox_role: there,
+        ..Default::default()
+    };
+    let top = "Online Archive - zoe@example.org";
+    let (old, bin) = (format!("{top}/Old"), format!("{top}/Deleted Items"));
+    let shared = Some("sales@example.org");
+    s.apply(Event::Folders {
+        account: id.clone(),
+        folders: vec![
+            f("INBOX", FolderRole::Inbox, None, FolderRole::Other),
+            f("Trash", FolderRole::Trash, None, FolderRole::Other),
+            f(top, FolderRole::Other, Some(email), FolderRole::Other),
+            f(&old, FolderRole::Other, Some(email), FolderRole::Other),
+            f(&bin, FolderRole::Other, Some(email), FolderRole::Trash),
+            f("sales@example.org", FolderRole::Other, shared, FolderRole::Other),
+            f("sales@example.org/Deleted Items", FolderRole::Other, shared, FolderRole::Trash),
+            f("sales@example.org/Old", FolderRole::Other, shared, FolderRole::Other),
+        ],
+    });
+    let store = s.store.clone().unwrap();
+    for path in [old.as_str(), "sales@example.org/Old", bin.as_str()] {
+        let key = MessageKey { account: id.clone(), folder: path.into(), validity: 9, uid: 1 };
+        let m = Summary { key, subject: "Kept".into(), message_id: format!("{path}@x.example"), date: NOW - 3600, ..Default::default() };
+        store
+            .save_folder(&id, path, &mailcraft_store::FolderState { validity: 9, uid_next: 2, messages: vec![m.into()], ..Default::default() })
+            .unwrap();
+        s.apply(Event::FolderChanged { account: id.clone(), folder: path.into() });
+    }
+    s.take_jobs();
+
+    let delete_first = |s: &mut Session, folder: &str| {
+        s.run("folder.open", &json!({"account": id, "folder": folder})).unwrap();
+        let k = s.list[0].key.to_id();
+        s.run("list.select", &json!({"key": k})).unwrap();
+        s.run("mail.delete", &json!({})).unwrap();
+        s.take_jobs()
+    };
+    let moved_to = |jobs: &[Job]| jobs.iter().find_map(|j| if let Job::Apply { op: Op::Move { to, .. }, .. } = j { Some(to.clone()) } else { None });
+    assert_eq!(moved_to(&delete_first(&mut s, &old)).as_deref(), Some(bin.as_str()), "into the archive's own Deleted Items");
+    assert_eq!(moved_to(&delete_first(&mut s, "sales@example.org/Old")).as_deref(), Some("Trash"), "a shared mailbox's, as before");
+    // From the archive's Deleted Items, for good.
+    let jobs = delete_first(&mut s, &bin);
+    assert!(jobs.iter().any(|j| matches!(j, Job::Apply { op: Op::Expunge { .. }, .. })), "{jobs:?}");
 }
