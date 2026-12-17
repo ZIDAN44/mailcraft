@@ -34,6 +34,7 @@ on GitHub.
 - A calendar or contacts server MailCraft found by itself from a mail account's domain, which refuses the mail's password, no longer puts a sign-in error on the account: it's taken as none, and looked for again a day later. One you gave the address or user name of, or that worked before, still says so (#485).
 - A series made here and one of its occurrences changed before it was first sent reaches Exchange and Microsoft 365 whole: the server names the series its own way, and the changed occurrence was never sent (found for #506).
 - A box with a line on one side keeps the room set beside it (`margin-right`, `margin-left`): a signature's logo next to a column of phone numbers with a line on its right stood against the line, and two buttons side by side against each other (#445).
+- Buttons side by side in a message, and the boxes of a row laid out with CSS (`display: flex`, `inline-block`), are as wide as their words and where the sender puts them, as in a browser, on screen and printed: they were stretched across the whole message. Those that share the row (`flex: 1`, widths in percent) still fill it.
 
 ## 0.46.0
 

@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::RichText;
 
 mod blocks;
+mod box_row;
 mod collapse;
 mod flat;
 mod node;
@@ -642,6 +643,7 @@ pub(crate) fn html_layout_within(html: &str, max: usize) -> Vec<Block> {
             size: 0,
             bold: false,
             italic: false,
+            lines_up: Align::Left,
             face: None,
             faces: Default::default(),
         };

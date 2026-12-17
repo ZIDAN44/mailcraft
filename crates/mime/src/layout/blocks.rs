@@ -20,6 +20,8 @@ pub(super) struct Ctx {
     pub(super) bold: bool,
     /// Text here is in italics, as the boxes around set it (a cell's `font-style`).
     pub(super) italic: bool,
+    /// How words here line up, as the boxes around set it (`text-align`).
+    pub(super) lines_up: Align,
     /// The typefaces of text here, as the boxes around write them (a cell's `font-family`).
     pub(super) face: Option<String>,
     /// The typefaces the text's marks are of, as they came ([`crate::html::typeface_mark`]).
@@ -109,8 +111,8 @@ impl Ctx {
     }
 }
 
-/// `f` with the text colour, size, weight, slant and typeface `n` sets, if it sets them, as CSS
-/// inherits them.
+/// `f` with the text colour, size, weight, slant, typeface and place across its line `n` sets, if
+/// it sets them, as CSS inherits them.
 pub(super) fn colored<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R) -> R {
     let size = n.text_size(ctx.size);
     let saved_size = std::mem::replace(&mut ctx.size, size);
@@ -118,11 +120,14 @@ pub(super) fn colored<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R)
     let saved_bold = std::mem::replace(&mut ctx.bold, bold);
     let italic = n.italic(ctx.italic);
     let saved_italic = std::mem::replace(&mut ctx.italic, italic);
+    let lines_up = n.lines_up(ctx.lines_up);
+    let saved_lines_up = std::mem::replace(&mut ctx.lines_up, lines_up);
     let saved_face = n.typefaces().map(|face| ctx.face.replace(face.to_string()));
     let r = colored_only(ctx, n, f);
     ctx.size = saved_size;
     ctx.bold = saved_bold;
     ctx.italic = saved_italic;
+    ctx.lines_up = saved_lines_up;
     if let Some(face) = saved_face {
         ctx.face = face;
     }
@@ -436,20 +441,24 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             // Boxes side by side with CSS: a table of one row per line of boxes.
             Kid::El(n) if depth < MAX_DEPTH && n.columns().is_some() => {
                 flush(&mut pending, &mut out, ctx);
+                // As wide as what it holds, unless its boxes ask for the room there is.
+                let fitted = n.fitted(ctx.lines_up, ctx.size);
+                let beside = |i: usize, c: &Node| fitted.as_ref().map_or(c.side_margins(), |f| f.beside(i, c.side_margins()));
                 let rows: Vec<Vec<Cell>> = colored(ctx, n, |ctx| {
                     n.columns()
                         .unwrap_or_default()
                         .into_iter()
                         .map(|row| {
                             row.into_iter()
-                                .map(|c| {
+                                .enumerate()
+                                .map(|(i, c)| {
                                     ctx.cells += 1;
                                     // Buttons side by side: each its box, its words still a link.
                                     if c.button() && ctx.buttons < MAX_BUTTONS && ctx.cells <= MAX_CELLS {
                                         return Cell {
                                             width: c.width(),
                                             valign: c.valign().unwrap_or_default(),
-                                            beside: c.side_margins(),
+                                            beside: beside(i, c),
                                             ..button_cell(c, ctx, depth)
                                         };
                                     }
@@ -473,7 +482,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         height: c.min_height(),
                                         radius: c.radius(),
                                         // The room beside it, outside its line and colour (#445).
-                                        beside: c.side_margins(),
+                                        beside: beside(i, c),
                                     }
                                 })
                                 .filter(held)
@@ -486,7 +495,8 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     out.push(Block::Table(Table {
                         rows,
                         width: n.width(),
-                        align: n.table_align(),
+                        align: fitted.as_ref().map_or_else(|| n.table_align(), |f| f.align),
+                        fit: fitted.is_some(),
                         background: n.background(),
                         background_image: n.background_image(),
                         ..Default::default()

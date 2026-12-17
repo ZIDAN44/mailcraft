@@ -5,7 +5,7 @@
 use super::*;
 
 /// `html` as the first message's, opened in the reading pane; the texts drawn.
-fn drawn(name: &str, html: &str) -> Vec<Drawn> {
+pub(super) fn drawn(name: &str, html: &str) -> Vec<Drawn> {
     let (mut a, _) = app(name);
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
@@ -19,7 +19,7 @@ fn drawn(name: &str, html: &str) -> Vec<Drawn> {
     drawn_text(&ctx, &mut a, SIZE)
 }
 
-fn at<'a>(texts: &'a [Drawn], what: &str) -> &'a Drawn {
+pub(super) fn at<'a>(texts: &'a [Drawn], what: &str) -> &'a Drawn {
     texts.iter().find(|d| d.text == what).unwrap_or_else(|| panic!("{what:?} not drawn"))
 }
 
