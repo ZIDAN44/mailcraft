@@ -27,7 +27,7 @@ craft-atomic = { workspace = true }
 # the whole file at every one (a fix for redb to make: however mail is cut into pieces, it does).
 # A 12 GB file took 100 to 106 s, where 5.0.0 took 33 to 38, with the account waiting all the
 # while, and gave back 37 MiB more at best.
-redb = "=5.0.0"
+redb = "=5.0.1"
 # What a data file keeps is compressed (deflate, pure Rust): mail and folder lists are text.
 # flate2 reads it back; miniz_oxide writes it, called directly, since in the app another crate
 # turns flate2's zlib-rs on, whose fast level hardly shrinks base64 (attachments) at all.

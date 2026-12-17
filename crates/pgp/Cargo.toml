@@ -16,7 +16,7 @@ workspace = true
 [dependencies]
 # Its base64, shared with the other crates.
 mailcraft-model = { workspace = true }
-pgp = { version = "0.21", default-features = false }
+pgp = { version = "0.22", default-features = false }
 serde = { workspace = true }
 thiserror = { workspace = true }
 # The caller's generator (rand_core 0.10, as the S/MIME crate's), handed to rPGP as its own
