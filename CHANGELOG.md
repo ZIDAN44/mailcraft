@@ -33,6 +33,7 @@ on GitHub.
 - A contact changed here and on its server no longer fails at every sync with "changed on the server meanwhile": the server's copy is kept, said once, as an event's is. One deleted on the server comes back with your change, and one the server has already (its answer was lost) is stored over (found for #508).
 - A calendar or contacts server MailCraft found by itself from a mail account's domain, which refuses the mail's password, no longer puts a sign-in error on the account: it's taken as none, and looked for again a day later. One you gave the address or user name of, or that worked before, still says so (#485).
 - A series made here and one of its occurrences changed before it was first sent reaches Exchange and Microsoft 365 whole: the server names the series its own way, and the changed occurrence was never sent (found for #506).
+- In everything with someone, a search for `attachment:` finds the messages with a file of that name alone, not those that only say the word in their text too; an AI agent's `everything_with` as well.
 
 ## 0.46.0
 

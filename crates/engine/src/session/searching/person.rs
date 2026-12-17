@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use mailcraft_model::FolderRole;
 use mailcraft_model::pim::signature::{FoundDetails, signature_details};
-use mailcraft_model::search::{Doc, Query, SummaryText, Tri, WholeText};
+use mailcraft_model::search::{Doc, IndexDoc, Query, SummaryText, Tri};
 use mailcraft_model::summary::{MessageKey, SharedSummary};
 
 use super::*;
@@ -100,8 +100,8 @@ pub struct PersonActivity {
     pub not_downloaded: usize,
     /// More messages than are gathered: the oldest left out.
     pub cut_short: bool,
-    /// The text of the messages read (with their files' names), for the search within them.
-    pub texts: Arc<HashMap<MessageKey, String>>,
+    /// The text of the messages read and their files' names, for the search within them.
+    pub texts: Arc<HashMap<MessageKey, IndexDoc>>,
 }
 
 impl PersonActivity {
@@ -132,7 +132,7 @@ impl PersonActivity {
                 Tri::Unknown => self
                     .texts
                     .get(&m.key)
-                    .is_some_and(|text| q.matches(&Doc { summary: m, summary_text: &st, awaiting: false, files: None, text: &WholeText::new(text) })),
+                    .is_some_and(|text| q.matches(&Doc { summary: m, summary_text: &st, awaiting: false, files: None, text: &text.read() })),
                 found => found == Tri::Yes,
             }
         };
@@ -271,7 +271,7 @@ impl Session {
 
         // The files and links of the newest messages on this computer, their text, and their
         // signature.
-        let mut texts: HashMap<MessageKey, String> = HashMap::new();
+        let mut texts: HashMap<MessageKey, IndexDoc> = HashMap::new();
         let mut links: HashSet<String> = HashSet::new();
         let mut signatures = 0;
         for m in mail.iter().take(BODIES_MAX) {
@@ -295,15 +295,12 @@ impl Session {
                 signatures += 1;
                 out.found = signature_details(&parsed.text, &out.name);
             }
-            let mut text: String = match parsed.text.char_indices().nth(TEXT_KEPT) {
+            let text: String = match parsed.text.char_indices().nth(TEXT_KEPT) {
                 Some((i, _)) => parsed.text.get(..i).unwrap_or_default().to_string(),
                 None => parsed.text.clone(),
             };
-            for a in &parsed.attachments {
-                text.push('\n');
-                text.push_str(&a.name);
-            }
-            texts.insert(m.key.clone(), text);
+            let names = parsed.attachments.iter().map(|a| a.name.clone()).collect();
+            texts.insert(m.key.clone(), IndexDoc { text, names, ..Default::default() });
         }
         out.texts = Arc::new(texts);
         // What the contact has already isn't offered again.
