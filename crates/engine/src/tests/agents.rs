@@ -12,6 +12,7 @@ mod given;
 mod later;
 mod names;
 mod occurrences;
+mod others;
 mod params;
 mod paths;
 mod place;
