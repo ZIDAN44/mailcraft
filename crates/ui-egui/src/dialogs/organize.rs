@@ -811,7 +811,7 @@ fn rule_lines(ctx: &egui::Context, s: &Session) -> std::sync::Arc<RuleLines> {
 }
 
 /// A folder as the folder pane names it, with the folders it's in: `Inbox › gzamer`.
-pub(super) fn folder_path_label(s: &Session, path: &str) -> String {
+pub(crate) fn folder_path_label(s: &Session, path: &str) -> String {
     // The folder's own delimiter; "/" (the commonest) for one not synced yet.
     let delimiter = s.accounts.iter().flat_map(|a| &a.folders).find(|f| f.path == path).map_or(Some('/'), |f| f.delimiter);
     let decoded = mailcraft_engine::model::utf7::decode(path);

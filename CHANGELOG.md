@@ -68,6 +68,7 @@ on GitHub.
 - **Reply**, **Reply all** and **Forward** in a message's own window leave it open, to read while you write, as Outlook does. **File › Options › Mail › Close a message's window when replying or forwarding from it** closes it, as before (#461).
 - A mail account whose server keeps no calendar or contacts no longer lists empty ones of its own beside an account that has them on its server; **File › Options › Calendar** lists them again (#496)
 - The question an AI agent's command waits on is a window of its own over your other apps' windows, as Reminders is, and no longer takes the keyboard from what you're typing in, nor brings MailCraft forward. Its notification sounds each time, with MailCraft in front too. It says which agent asks, by the name the agent gives itself, as **File › Info** does for what each did (#255).
+- An AI agent's **Move**, **Copy**, **Archive**, **Delete**, **Report junk**, **Mark as read** or **unread**, **Flag** and **Categorize** take mail of any folder it reads, found with `search_mail` or `list_messages`, and leave MailCraft's window where it was: before, it had to open each message's folder in the window first, one folder at a time. You're asked as before, the question naming the messages and the folders they're in; one gone from its folder by the time you allow it is refused.
 
 ### Fixed
 

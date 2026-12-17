@@ -10,6 +10,7 @@ pub use calendar_file::{AlreadyThere, brings_events, event_numbers};
 mod files;
 pub(crate) use files::OpenedFile;
 mod in_window;
+pub use in_window::KEYS_ANYWHERE;
 pub(crate) use in_window::{StoodIn, folder_message};
 mod pictures;
 mod selecting;

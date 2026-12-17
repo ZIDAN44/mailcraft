@@ -270,6 +270,12 @@ impl Session {
     /// command on all of a big folder's mail doesn't copy each one's addresses and preview
     /// just to read its key and marks.
     pub fn selected_shared(&self) -> Vec<SharedSummary> {
+        // An AI agent's command's, some elsewhere: each where it was found, once, in the order named.
+        if self.acts_elsewhere() {
+            let mut seen = HashSet::new();
+            let found = |k: &MessageKey| self.index_of(k).and_then(|i| self.list.get(i)).or_else(|| self.unlisted_in_window(k));
+            return self.selection.iter().filter(|k| seen.insert(*k)).filter_map(found).cloned().collect();
+        }
         // A message acted on in its own window, which the list needn't have.
         if let [key] = self.selection.as_slice()
             && self.index_of(key).is_none()

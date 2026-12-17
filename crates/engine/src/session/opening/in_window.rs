@@ -3,6 +3,24 @@
 
 use super::*;
 
+/// The commands on the selected messages whose `keys`, an AI agent's, may name mail of any folder it
+/// reads (search_mail, list_messages): acted on there, the window left as it is. Each moves, copies,
+/// marks or deletes those messages alone, as its question names them. The others take mail of the
+/// list shown: Ignore and Clean up take whole conversations, the junk lists and Focused change what
+/// becomes of a sender's mail, Quick Steps forward, Snooze keeps a record.
+pub const KEYS_ANYWHERE: [&str; 10] = [
+    "mail.move",
+    "mail.copy",
+    "mail.archive",
+    "mail.delete",
+    "mail.junk",
+    "mail.markRead",
+    "mail.markUnread",
+    "mail.toggleRead",
+    "mail.flag",
+    "mail.categorize",
+];
+
 /// A message acted on in its own window, and what the main window had ([`Session::stand_in`]).
 pub(crate) struct StoodIn {
     key: MessageKey,
@@ -120,9 +138,86 @@ impl Session {
         self.stood_in.last().map(|w| &w.key)
     }
 
-    /// That message, where it's `key` and not in the list shown.
+    /// That message, where it's `key` and not in the list shown; or one an AI agent's command names
+    /// elsewhere ([`Session::found_elsewhere`]).
     pub(crate) fn unlisted_in_window(&self, key: &MessageKey) -> Option<&SharedSummary> {
-        self.stood_in.last().filter(|w| w.key == *key).and_then(|w| w.summary.as_ref())
+        let window = self.stood_in.last().filter(|w| w.key == *key).and_then(|w| w.summary.as_ref());
+        window.or_else(|| self.named_elsewhere.get(key))
+    }
+
+    /// The messages of `keys` the list shown hasn't, as their folders keep them, each folder's list
+    /// read for it (it may be in none in memory): mail an AI agent's command names elsewhere. One that's
+    /// no message of a folder of an account agents see is refused, nothing done; so are the Outbox's
+    /// beside them (its rows aren't mail), a delete (`id`, with `params`) of some messages in Deleted
+    /// Items and some not, which go for good and don't, and a copy of several accounts' that doesn't
+    /// say whose folder it goes to (one account's mail went to another's server, unsaid). Each is kept as it's found: reading the next
+    /// folder can let go of one read before, so each folder's are found together.
+    pub(crate) fn found_elsewhere(&mut self, id: &str, params: &Value, keys: &[MessageKey]) -> Result<HashMap<MessageKey, SharedSummary>, CmdError> {
+        let mut unlisted: Vec<&MessageKey> = keys.iter().filter(|k| self.index_of(k).is_none()).collect();
+        if !unlisted.is_empty() && keys.iter().all(|k| k.folder == OUTBOX) {
+            return Err(CmdError::Params("`keys`: the Outbox's messages are named with the Outbox shown (folder.outbox first)".into()));
+        }
+        if !unlisted.is_empty() && keys.iter().any(|k| k.folder == OUTBOX) {
+            return Err(CmdError::Params("`keys`: the Outbox's messages are named apart from mail elsewhere".into()));
+        }
+        let in_trash = |k: &MessageKey| self.in_deleted_items(k);
+        let for_good = params.get("permanent").and_then(Value::as_bool) == Some(true);
+        if id == "mail.delete" && !for_good && !unlisted.is_empty() && keys.iter().any(in_trash) && !keys.iter().all(in_trash) {
+            return Err(CmdError::Params("`keys`: messages in Deleted Items, deleted for good, are named apart from others".into()));
+        }
+        if id == "mail.copy"
+            && params.get("account").is_none_or(Value::is_null)
+            && !unlisted.is_empty()
+            && keys.iter().any(|k| keys.first().is_some_and(|f| f.account != k.account))
+        {
+            return Err(CmdError::Params("`account`: whose folder it is, for messages of several accounts".into()));
+        }
+        unlisted.sort_by(|a, b| (&a.account, &a.folder).cmp(&(&b.account, &b.folder)));
+        let mut found = HashMap::with_capacity(unlisted.len());
+        for k in unlisted {
+            let none = || CmdError::Params(format!("`keys`: `{}` names no message an AI agent reads", k.to_id()));
+            // An account kept from agents is told apart from no message by nothing.
+            if !self.reaches(&k.account) || self.folder(&k.account, &k.folder).is_none() {
+                return Err(none());
+            }
+            self.folders_ready(&[(k.account.clone(), k.folder.clone())])?;
+            let m = self.cache.get(&(k.account.clone(), k.folder.clone())).and_then(|f| folder_message(f, k));
+            let m = m.filter(|m| !m.flags.deleted).cloned();
+            found.insert(k.clone(), m.ok_or_else(none)?);
+        }
+        Ok(found)
+    }
+
+    /// Whether an AI agent's command `id` with these `keys` can be asked about, each message named by
+    /// what it is: of one that takes mail of any folder ([`KEYS_ANYWHERE`]), each not
+    /// in the list shown read from its folder, and all of them still in memory as the question names
+    /// them. Asked as the agent asks and again as the user allows it: a message gone meanwhile (moved,
+    /// deleted, its folder synced anew) is refused, never asked about blind nor taken for another.
+    pub fn agent_keys_ready(&mut self, id: &str, params: &Value) -> Result<(), String> {
+        if !KEYS_ANYWHERE.contains(&id) {
+            return Ok(());
+        }
+        let named = params.get("keys").and_then(Value::as_array).into_iter().flatten();
+        let keys: Vec<MessageKey> = named.filter_map(Value::as_str).filter_map(MessageKey::from_id).collect();
+        let was = self.for_agent.replace(true);
+        let found = self.found_elsewhere(id, params, &keys);
+        self.for_agent.set(was);
+        found.map_err(|e| e.to_string())?;
+        // A folder read after another can let go of it: each named as it's kept.
+        if keys.iter().any(|k| self.known_summary(k).is_none()) {
+            return Err("`keys`: their folders hold too much mail to name each message at once: name those of fewer folders".into());
+        }
+        Ok(())
+    }
+
+    /// An AI agent's command over, however it ended: what it named elsewhere is let go of.
+    pub(crate) fn elsewhere_over(&mut self) {
+        self.named_elsewhere.clear();
+    }
+
+    /// An AI agent's command names mail the list shown hasn't: what the window shows tells nothing of it.
+    pub(crate) fn acts_elsewhere(&self) -> bool {
+        !self.named_elsewhere.is_empty()
     }
 
     /// Whether message `key` is kept here, in the list shown or not: its folder's list is read
