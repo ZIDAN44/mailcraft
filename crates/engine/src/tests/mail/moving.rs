@@ -177,9 +177,18 @@ fn mail_deleted_in_the_online_archive_stays_in_it() {
         s.take_jobs()
     };
     let moved_to = |jobs: &[Job]| jobs.iter().find_map(|j| if let Job::Apply { op: Op::Move { to, .. }, .. } = j { Some(to.clone()) } else { None });
+    s.run("folder.open", &json!({"account": id, "folder": old})).unwrap();
+    let k = s.list[0].key.clone();
+    s.run("list.select", &json!({"key": k.to_id()})).unwrap();
+    assert!(!s.in_deleted_items(&k) && !s.deletes_for_good(&json!({})), "not for good");
     assert_eq!(moved_to(&delete_first(&mut s, &old)).as_deref(), Some(bin.as_str()), "into the archive's own Deleted Items");
     assert_eq!(moved_to(&delete_first(&mut s, "sales@example.org/Old")).as_deref(), Some("Trash"), "a shared mailbox's, as before");
-    // From the archive's Deleted Items, for good.
+    // From the archive's Deleted Items, for good, and said so (as an agent's question and the
+    // window's confirmation ask it).
+    s.run("folder.open", &json!({"account": id, "folder": bin})).unwrap();
+    let k = s.list[0].key.clone();
+    s.run("list.select", &json!({"key": k.to_id()})).unwrap();
+    assert!(s.in_deleted_items(&k) && s.deletes_for_good(&json!({})));
     let jobs = delete_first(&mut s, &bin);
     assert!(jobs.iter().any(|j| matches!(j, Job::Apply { op: Op::Expunge { .. }, .. })), "{jobs:?}");
 }

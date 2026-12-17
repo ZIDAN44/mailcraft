@@ -474,7 +474,7 @@ impl Session {
     /// The folder of role `r` (Deleted Items, say) a message in `folder` goes to: in the
     /// account's online archive (a mailbox of the account's own address) the archive's own, as
     /// Outlook does; elsewhere, a shared mailbox's folders too, the account's.
-    pub(crate) fn role_folder_near(&self, account: &str, folder: &str, r: FolderRole) -> Option<String> {
+    pub fn role_folder_near(&self, account: &str, folder: &str, r: FolderRole) -> Option<String> {
         let acc = self.account(account)?;
         let own = acc.config.email.as_str();
         let archive = acc.folders.iter().find(|f| f.path == folder).and_then(|f| f.mailbox.as_deref()).filter(|m| m.eq_ignore_ascii_case(own));
@@ -484,6 +484,12 @@ impl Session {
             return Some(t.path.clone());
         }
         acc.folder(r).map(|f| f.path.clone())
+    }
+
+    /// Whether message `k` is in the Deleted Items it would be deleted into (the account's, or in
+    /// the online archive the archive's): deleted again, it's deleted for good.
+    pub fn in_deleted_items(&self, k: &MessageKey) -> bool {
+        self.role_folder_near(&k.account, &k.folder, FolderRole::Trash).is_some_and(|t| t == k.folder)
     }
 
     /// Delete permanently.

@@ -90,8 +90,9 @@ impl MailApp {
             && self.session.selected_iter().all(|m| self.in_deleted_items(&m.key))
     }
 
-    /// Whether message `k` is in its account's Deleted Items.
+    /// Whether message `k` is in the Deleted Items it would go to (in the online archive, the
+    /// archive's own).
     fn in_deleted_items(&self, k: &MessageKey) -> bool {
-        self.session.account(&k.account).and_then(|a| a.folder(mailcraft_engine::model::FolderRole::Trash)).is_some_and(|t| t.path == k.folder)
+        self.session.in_deleted_items(k)
     }
 }

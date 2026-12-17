@@ -383,8 +383,7 @@ impl Session {
     /// question to say so (found in the fifteenth review: it never did).
     pub fn deletes_for_good(&self, v: &Value) -> bool {
         let s = self;
-        let in_trash =
-            |k: &mailcraft_model::MessageKey| s.account(&k.account).and_then(|a| a.folder(FolderRole::Trash)).is_some_and(|t| t.path == k.folder);
+        let in_trash = |k: &mailcraft_model::MessageKey| s.in_deleted_items(k);
         let named: Vec<mailcraft_model::MessageKey> = v
             .get("keys")
             .and_then(Value::as_array)
@@ -403,8 +402,7 @@ impl Session {
 fn delete_selection(s: &mut Session, v: &Value) -> CmdResult {
     let in_trash = s.view_role() == Some(FolderRole::Trash) && s.search.is_none() && s.window_acted_on().is_none();
     // The Deleted Items each would go to: in the online archive, the archive's own.
-    let all_in_trash =
-        s.selected_shared().iter().all(|m| s.role_folder_near(&m.key.account, &m.key.folder, FolderRole::Trash).is_some_and(|t| t == m.key.folder));
+    let all_in_trash = s.selected_shared().iter().all(|m| s.in_deleted_items(&m.key));
     if p::bool(v, "permanent").unwrap_or(false) || in_trash || all_in_trash {
         return s.expunge_selection();
     }

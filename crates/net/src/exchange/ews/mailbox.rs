@@ -36,8 +36,15 @@ impl Client {
             m.role = role_of.get(&m.id).copied().unwrap_or(FolderRole::Other);
         }
         keep_rooted(&mut out);
-        // The online archive, under a folder of its own (an account without one has none).
-        match self.archive_folders(&archive_name(&self.email)) {
+        // The online archive, under a folder of its own (an account without one has none), named
+        // so it can't be taken for one of the account's folders: their paths would be one.
+        let mut top = archive_name(&self.email);
+        let mut n = 2;
+        while out.iter().any(|m| m.parent.is_none() && m.name.eq_ignore_ascii_case(&top)) && n < 100 {
+            top = format!("{} ({n})", archive_name(&self.email));
+            n += 1;
+        }
+        match self.archive_folders(&top) {
             Ok(a) => out.extend(a),
             Err(e) => log::info!("no online archive: {e}"),
         }
