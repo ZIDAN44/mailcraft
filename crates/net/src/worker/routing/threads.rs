@@ -32,6 +32,35 @@ impl SignIn {
     }
 }
 
+/// Keep what a sign-in was given (`write`) in the keychain while its account is on, and say how
+/// that went (`said`) while `live` says it's still the account's sign-in. Ended before, it
+/// writes nothing; ended as it wrote, what it wrote is taken out (`undo`) and nothing is said.
+/// `live` is never held over the keychain, which may wait for the user: ending a sign-in waits
+/// for no keychain. False when the account is over.
+fn keep<E>(
+    sink: &Sink,
+    live: &Mutex<bool>,
+    write: impl FnOnce() -> std::result::Result<(), E>,
+    undo: impl FnOnce(),
+    said: impl FnOnce(std::result::Result<(), E>),
+) -> bool {
+    sink.while_on(|| {
+        if !*lock(live) {
+            return;
+        }
+        let kept = write();
+        let live = lock(live);
+        if *live {
+            return said(kept);
+        }
+        drop(live);
+        if kept.is_ok() {
+            undo();
+        }
+    })
+    .is_some()
+}
+
 #[cfg(test)]
 thread_local! {
     /// On this (test) thread, [`spawn`] starts no thread.
@@ -52,8 +81,8 @@ impl Pool {
         self.end_sign_in(&id);
         self.pastes.insert(id.clone(), SignIn { live: live.clone(), paste: p.redirect.is_some().then_some(tx) });
         let spawned = spawn("mail-sign-in", move || {
-            // The lock is held over the check and what it guards: an attempt ended in between
-            // neither says anything nor keeps a token.
+            // The lock is held over the check and what it says: an attempt ended in between says
+            // nothing.
             let say = |e: Event| {
                 let live = lock(&live);
                 if *live {
@@ -72,27 +101,29 @@ impl Pool {
                 })
             };
             let signed = crate::oauth::sign_in(&p, &account.email, &mut open, &mut paste, Duration::from_secs(5 * 60));
-            let live = lock(&live);
-            if !*live {
-                return;
-            }
             match signed {
                 Ok(t) => match t.refresh {
-                    Some(r) => match sink.while_on(|| creds.set(&account, &r)) {
-                        // Removed, or moved to Microsoft Graph, which signs in anew.
-                        None => log::info!("{}: signed in too late: the account isn't that one any more", account.id),
-                        Some(Ok(())) => sink.emit(Event::SignedIn { account: account.id, user: t.user }),
-                        Some(Err(e)) => sink.emit(Event::Status {
-                            account: account.id,
-                            status: SyncStatus::NeedsPassword { error: format!("the sign-in couldn't be kept in the keychain: {e}") },
-                        }),
-                    },
-                    None => sink.emit(Event::Status {
-                        account: account.id,
+                    Some(r) => {
+                        let said = |kept: std::result::Result<(), String>| {
+                            sink.emit(match kept {
+                                Ok(()) => Event::SignedIn { account: account.id.clone(), user: t.user.clone() },
+                                Err(e) => Event::Status {
+                                    account: account.id.clone(),
+                                    status: SyncStatus::NeedsPassword { error: format!("the sign-in couldn't be kept in the keychain: {e}") },
+                                },
+                            })
+                        };
+                        if !keep(&sink, &live, || creds.set(&account, &r), || creds.delete(&account), said) {
+                            // Removed, or moved to Microsoft Graph, which signs in anew.
+                            log::info!("{}: signed in too late: the account isn't that one any more", account.id);
+                        }
+                    }
+                    None => say(Event::Status {
+                        account: account.id.clone(),
                         status: SyncStatus::NeedsPassword { error: format!("{} gave no lasting sign-in; try again", p.name) },
                     }),
                 },
-                Err(e) => sink.emit(Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error: e.to_string() } }),
+                Err(e) => say(Event::Status { account: account.id.clone(), status: SyncStatus::NeedsPassword { error: e.to_string() } }),
             }
         });
         if let Err(e) = spawned {
@@ -155,21 +186,22 @@ impl Pool {
                 })
             };
             let signed = crate::oauth::sign_in(&p, &account.email, &mut open, &mut paste, Duration::from_secs(5 * 60));
-            let live = lock(&live);
-            if !*live {
-                return;
-            }
             let error = match signed {
                 Ok(t) => match t.refresh {
-                    Some(r) => sink
-                        .while_on(|| creds.set_secret(&account, DIRECTORY_SECRET, &r))
-                        .and_then(|kept| kept.err())
-                        .map(|e| format!("the permission couldn't be kept in the keychain: {e}")),
+                    Some(r) => {
+                        let said = |kept: std::result::Result<(), String>| {
+                            let error = kept.err().map(|e| format!("the permission couldn't be kept in the keychain: {e}"));
+                            sink.emit(Event::DirectoryAllowed { account: account.id.clone(), error })
+                        };
+                        let (write, undo) = (|| creds.set_secret(&account, DIRECTORY_SECRET, &r), || creds.delete_secret(&account, DIRECTORY_SECRET));
+                        keep(&sink, &live, write, undo, said);
+                        return;
+                    }
                     None => Some(format!("{} gave no lasting permission; try again", p.name)),
                 },
                 Err(e) => Some(e.to_string()),
             };
-            sink.emit(Event::DirectoryAllowed { account: account.id, error });
+            say(Event::DirectoryAllowed { account: account.id.clone(), error });
         });
         if let Err(e) = spawned {
             self.end_sign_in(&id);

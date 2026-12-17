@@ -63,3 +63,94 @@ fn a_sign_in_begun_again_silences_the_first() {
     assert_eq!(Credentials::get(&*creds, &account).as_deref(), Some("r1"));
     assert_eq!(seen.join().unwrap().len(), 1);
 }
+
+/// A keychain asking the user before it writes (macOS), till `answered`; an answer that doesn't
+/// come in time is `unanswered`.
+struct Asking {
+    kept: MemoryCredentials,
+    asks: Mutex<mpsc::Sender<()>>,
+    answered: Mutex<mpsc::Receiver<()>>,
+    unanswered: AtomicBool,
+}
+
+impl Asking {
+    fn ask(&self) {
+        let _ = self.asks.lock().unwrap().send(());
+        if self.answered.lock().unwrap().recv_timeout(Duration::from_secs(5)).is_err() {
+            self.unanswered.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+impl Credentials for Asking {
+    fn get(&self, account: &AccountConfig) -> Option<String> {
+        self.kept.get(account)
+    }
+    fn set(&self, account: &AccountConfig, password: &str) -> std::result::Result<(), String> {
+        self.ask();
+        self.kept.set(account, password)
+    }
+    fn delete(&self, account: &AccountConfig) {
+        self.kept.delete(account);
+    }
+    fn get_smtp(&self, account: &AccountConfig) -> Option<String> {
+        self.kept.get_smtp(account)
+    }
+    fn set_smtp(&self, account: &AccountConfig, password: &str) -> std::result::Result<(), String> {
+        self.kept.set_smtp(account, password)
+    }
+    fn delete_smtp(&self, account: &AccountConfig) {
+        self.kept.delete_smtp(account);
+    }
+    fn get_secret(&self, account: &AccountConfig, what: &str) -> Option<String> {
+        self.kept.get_secret(account, what)
+    }
+    fn set_secret(&self, account: &AccountConfig, what: &str, secret: &str) -> std::result::Result<(), String> {
+        self.ask();
+        self.kept.set_secret(account, what, secret)
+    }
+    fn delete_secret(&self, account: &AccountConfig, what: &str) {
+        self.kept.delete_secret(account, what);
+    }
+}
+
+/// Found in review: a sign-in (or the directory's permission) ended, by its account removed or
+/// a sign-in begun again, as the keychain asked the user before keeping its token waited on the
+/// window's thread for the answer. It waits for nothing, and the token, kept after it ended, is
+/// taken out again, and nothing is said of it.
+#[test]
+fn a_sign_in_ended_as_the_keychain_asks_waits_for_no_answer() {
+    let body = r#"{"access_token":"t1","refresh_token":"r1","expires_in":3600}"#;
+    let token = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+    for (directory, removed) in [(false, false), (false, true), (true, false), (true, true)] {
+        let (base, _seen) = crate::http::tests::serve(vec![token.clone().into_bytes()]);
+        let id = format!("asking-sign-in-{directory}-{removed}");
+        let p = crate::oauth::Provider { id: id.clone(), redirect: Some(REDIRECT.into()), ..crate::oauth::tests::local(&format!("{base}/token")) };
+        crate::oauth::TEST_PROVIDERS.lock().unwrap().push(p);
+        let ((asks, asked), (answer, answered)) = (mpsc::channel(), mpsc::channel());
+        let creds = Arc::new(Asking {
+            kept: MemoryCredentials::default(),
+            asks: Mutex::new(asks),
+            answered: Mutex::new(answered),
+            unanswered: AtomicBool::new(false),
+        });
+        let mut pool = Pool::new(crate::fake::store(&id), creds.clone());
+        let graph = directory.then(|| "http://127.0.0.1:9/v1.0".to_string());
+        let account = AccountConfig { id: "a1".into(), email: "zoe@x.example".into(), oauth: Some(id), graph, ..Default::default() };
+        let job = || if directory { Job::AllowDirectory { account: account.clone() } } else { Job::SignIn { account: account.clone() } };
+        pool.submit(job());
+        let said = until(&pool, "the page", |e| matches!(e, Event::PasteSignIn { .. }));
+        let Some(Event::PasteSignIn { url, .. }) = said.last() else { panic!("{said:?}") };
+        pool.submit(Job::PastedSignIn { account: "a1".into(), address: ended_on(url) });
+        asked.recv_timeout(Duration::from_secs(60)).unwrap();
+        pool.submit(if removed { Job::Remove { account: "a1".into() } } else { job() });
+        answer.send(()).unwrap();
+        assert!(!creds.unanswered.load(Ordering::Relaxed), "the window waited for the keychain ({directory}, {removed})");
+        // Once what it wrote is out again.
+        pool.sink_of("a1").while_on(|| ());
+        assert_eq!(creds.get(&account), None, "{directory}, {removed}");
+        assert_eq!(creds.get_secret(&account, DIRECTORY_SECRET), None, "{directory}, {removed}");
+        let said: Vec<Event> = std::iter::from_fn(|| pool.wait(Duration::ZERO)).collect();
+        assert!(!said.iter().any(|e| matches!(e, Event::SignedIn { .. } | Event::DirectoryAllowed { .. })), "{said:?}");
+    }
+}
