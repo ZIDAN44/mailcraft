@@ -1,5 +1,5 @@
 //! What AI agents read here (issue #255): the accounts and their folders, a folder's mail, a
-//! search of it, one message, the calendar, the tasks and the people, and everything with one
+//! search of it, one message or several, the calendar, the tasks and the people, and everything with one
 //! person (issue #178), each a tool of MailCraft's MCP server. Nothing of it changes anything:
 //! no message is marked read, the window's folder, search and reading pane stay as they are,
 //! and nothing is asked of a server. Changes go through the commands, which the window asks the
@@ -26,6 +26,8 @@ pub use place::AgentsTurn;
 pub const MESSAGES_MAX: usize = 200;
 /// The most characters of a message's text one answer holds.
 pub const TEXT_MAX: usize = 100_000;
+/// The most messages one `read_messages` call reads.
+const KEYS_MAX: usize = 20;
 /// The longest a span of days asked for the calendar may be.
 const DAYS_MAX: i64 = 366;
 
@@ -80,7 +82,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
     AgentTool {
         name: "list_messages",
         title: "Messages in a folder",
-        description: "The messages in one folder, newest first: each one's key (to read it with read_message), date, sender, recipients, subject, the start of its text, and whether it's unread, flagged or has files. Reading them changes nothing.",
+        description: "The messages in one folder, newest first: each one's key (to read it with read_message or read_messages), date, sender, recipients, subject, the start of its text, and whether it's unread, flagged or has files. Reading them changes nothing.",
         schema: || {
             object(
                 json!({
@@ -114,6 +116,17 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         title: "Read a message",
         description: "One message by its key (from list_messages or search_mail): its sender, recipients, date, subject, text (HTML mail as text) and the files attached. It isn't marked read. A message whose text isn't downloaded yet says so.",
         schema: || object(json!({"key": {"type": "string", "description": "The message's key."}}), &["key"]),
+    },
+    AgentTool {
+        name: "read_messages",
+        title: "Read several messages",
+        description: "Up to 20 messages by their keys (from list_messages or search_mail) in one call, each as read_message gives it, in the order asked and a key given twice once. One that can't be read comes as its key and an error, and the others are read all the same. Together they hold 100000 characters at most, but for the first, read whatever it holds: the keys left, once that's spent, are listed in notRead, for another call. None is marked read.",
+        schema: || {
+            object(
+                json!({"keys": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": KEYS_MAX, "description": "The messages' keys."}}),
+                &["keys"],
+            )
+        },
     },
     AgentTool {
         name: "list_events",
@@ -462,6 +475,7 @@ impl Session {
             "list_messages" => self.agent_messages(args),
             "search_mail" => self.agent_search(args),
             "read_message" => self.agent_message(args),
+            "read_messages" => self.agent_messages_read(args),
             "list_events" => self.agent_events(args),
             "list_tasks" => Ok(self.agent_tasks(args)),
             "find_people" => {
@@ -558,7 +572,55 @@ impl Session {
     }
 
     fn agent_message(&mut self, args: &Value) -> Result<Value, String> {
-        let id = text(args, "key").ok_or("say which message (its key)")?;
+        self.agent_message_of(text(args, "key").ok_or("say which message (its key)")?)
+    }
+
+    /// The messages `keys` name, in that order, each once and as [`Session::agent_message_of`]
+    /// reads it: one that can't be read is its key and why, beside the others. They hold
+    /// [`TEXT_MAX`] characters between them, recipients and files' names too (a message can have
+    /// any number): the first is read whatever it holds, and from the first one that no longer
+    /// fits, the keys left are `notRead`.
+    fn agent_messages_read(&mut self, args: &Value) -> Result<Value, String> {
+        let keys = args.get("keys").and_then(Value::as_array).filter(|k| !k.is_empty()).ok_or("say which messages (their keys)")?;
+        if keys.len() > KEYS_MAX {
+            return Err(format!("at most {KEYS_MAX} messages in one call, not {}", keys.len()));
+        }
+        let (mut messages, mut not_read, mut seen) = (Vec::new(), Vec::new(), std::collections::HashSet::new());
+        let mut spent = None;
+        for k in keys {
+            let Some(id) = k.as_str().map(str::trim).filter(|s| !s.is_empty()) else {
+                messages.push(json!({"key": k, "error": "say which message (its key)"}));
+                continue;
+            };
+            if !seen.insert(id) {
+                continue;
+            }
+            if !not_read.is_empty() {
+                not_read.push(id);
+                continue;
+            }
+            match self.agent_message_of(id) {
+                Ok(m) => {
+                    let holds = spent.unwrap_or(0usize).saturating_add(m.to_string().chars().count());
+                    if spent.is_some() && holds > TEXT_MAX {
+                        not_read.push(id);
+                    } else {
+                        spent = Some(holds);
+                        messages.push(m);
+                    }
+                }
+                Err(e) => messages.push(json!({"key": id, "error": e})),
+            }
+        }
+        let mut answer = json!({"messages": messages});
+        if !not_read.is_empty() {
+            answer["notRead"] = json!(not_read);
+        }
+        Ok(answer)
+    }
+
+    /// The message `id` names, as agents read it.
+    fn agent_message_of(&mut self, id: &str) -> Result<Value, String> {
         let key = MessageKey::from_id(id).ok_or_else(|| format!("`{id}` isn't a message's key"))?;
         if !self.agent_sees(&key.account) {
             return Err(format!("no message `{id}`"));
