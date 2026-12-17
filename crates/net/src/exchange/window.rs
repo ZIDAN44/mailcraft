@@ -94,11 +94,13 @@ pub(crate) fn sync_folder_as<W: Window>(
     // of a folder whose total counts more than its listing gives.
     let unseen = newest.iter().filter(|(id, _)| st.number_of(id).is_none_or(|n| !have.contains(&n))).count();
     let part = !opts.newest_only && window < opts.window && window < total_here && newest.len() < total_here && unseen > 0;
-    // Only the newest asked, and every one of them new, with more in the folder: more mail came
+    // Only the newest asked, the oldest of them new, with more in the folder: more mail came
     // since the list was whole than the newest take, and what's between them and the list here
     // was never listed. The next sync lists the folder again (found in review: 1,001 new
-    // messages left one out till the next whole listing).
-    let overrun = opts.newest_only && !newest.is_empty() && unseen == newest.len() && newest.len() < total_here;
+    // messages left one out till the next whole listing; the newest come newest first, and one
+    // kept here among them, newer than what came, left 999 out).
+    let oldest_new = newest.last().is_some_and(|(id, _)| st.number_of(id).is_none_or(|n| !have.contains(&n)));
+    let overrun = opts.newest_only && newest.len() == window && oldest_new && newest.len() < total_here;
     let more_listed = part || overrun;
     // Only the newest, or a part: what they don't say stays, as what changed. A part took out the
     // older mail kept here that it didn't reach, and its sources with it (thousands of new
