@@ -192,8 +192,8 @@ fn unpack(msg: Message<'_>, keys: &[&[u8]], fail: Error) -> Result<Decrypted, Er
         Message::Signed { reader, .. } => {
             // The first signature that holds, else what the first says.
             let mut first = None;
-            for i in 0..reader.num_signatures().min(16) {
-                let Some(sig) = reader.signature(i) else { continue };
+            for i in 0..reader.num_signatures().map_err(|_| fail.clone())?.min(16) {
+                let Some(sig) = reader.signature(i).map_err(|_| fail.clone())? else { continue };
                 let c = self::check(sig, keys, &|c| msg.verify_nested_explicit(i, c.as_dyn()).is_ok());
                 if matches!(c, Check::Good { .. }) {
                     first = Some(c);

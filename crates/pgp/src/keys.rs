@@ -326,8 +326,8 @@ fn created(s: &Signature) -> i64 {
 
 /// The end of a key made at `made` that a signature gives it (`None`: no end).
 fn end(made: i64, s: &Signature) -> Option<i64> {
-    let secs = s.key_expiration_time().map(|d| std::time::Duration::from(d).as_secs()).unwrap_or(0);
-    (secs > 0).then(|| made.saturating_add(i64::try_from(secs).unwrap_or(i64::MAX)))
+    let secs = s.key_expiration_time().and_then(|d| d.as_secs())?;
+    Some(made.saturating_add(i64::from(secs)))
 }
 
 fn can_encrypt_alg(a: PublicKeyAlgorithm) -> bool {
