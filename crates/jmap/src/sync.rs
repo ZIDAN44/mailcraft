@@ -130,7 +130,7 @@ async fn prefetch<H: Http>(
     // The bytes downloaded, and whether the batch stopped at the sync's cap with more to come.
     let (mut bytes, mut cut) = (0u64, false);
     for (n, id) in &wanted {
-        if bytes >= opts.ahead_bytes_per_sync {
+        if bytes >= opts.ahead_bytes_per_sync || !midway.going_on() {
             cut = true;
             break;
         }

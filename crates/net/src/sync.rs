@@ -611,7 +611,7 @@ fn prefetch<S: Read + Write>(
     let (mut bytes, mut cut) = (0u64, false);
     let sizes: HashMap<u32, u32> = wanted.iter().copied().collect();
     for chunk in body_chunks(&wanted) {
-        if bytes >= opts.ahead_bytes_per_sync {
+        if bytes >= opts.ahead_bytes_per_sync || !midway.going_on() {
             cut = true;
             break;
         }

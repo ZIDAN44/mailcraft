@@ -523,6 +523,6 @@ mod notifying;
 mod search;
 mod serving;
 mod structure;
-pub use holding::{Hold, LetGo};
+pub use holding::{Hold, Holding, LetGo};
 #[cfg(test)]
 mod tests;

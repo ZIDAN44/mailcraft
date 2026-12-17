@@ -228,6 +228,11 @@ pub trait Midway {
     fn saved(&mut self);
     /// What's saved is worth showing.
     fn shown(&mut self);
+    /// Whether to go on downloading ahead, asked before each source: not once it was cancelled,
+    /// or the account's worker stopped (a batch is up to 200 MB, minutes on a slow line).
+    fn going_on(&self) -> bool {
+        true
+    }
 }
 
 /// Showing alone, nothing waiting (the tests', the CLI's).

@@ -570,6 +570,9 @@ struct Worker {
     /// with the window their list is whole for: their next sync with that window lists only the
     /// newest ([`SyncOptions::newest_only`]). A wider one (Show more) lists the folder again.
     ahead_only: HashMap<String, usize>,
+    /// Folders with more to download ahead, or to list, than their last sync took: synced again
+    /// once nothing else waits ([`Worker::go_on_ahead`]).
+    more_ahead: VecDeque<String>,
     /// The server search still wanted (the pool's).
     search: Arc<AtomicU64>,
     /// The calendar server's Digest challenge, answered from the next sync's first request.
@@ -686,6 +689,7 @@ impl Worker {
             folders,
             windows,
             ahead_only: HashMap::new(),
+            more_ahead: VecDeque::new(),
             queue: VecDeque::new(),
             rest: VecDeque::new(),
             quick: Arc::default(),
@@ -847,6 +851,10 @@ impl Worker {
             if !self.pim_changed.is_empty() && matches!(self.conn, Some(Conn::Ews(_))) {
                 let changed = std::mem::take(&mut self.pim_changed);
                 self.ews_pass(Some(&rx), Some(&changed));
+                continue;
+            }
+            if let Some(folder) = self.more_ahead.pop_front() {
+                self.go_on_ahead(&folder);
                 continue;
             }
             self.wait_for_mail(&rx);
