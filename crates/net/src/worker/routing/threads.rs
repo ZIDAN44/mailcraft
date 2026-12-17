@@ -101,6 +101,7 @@ impl Pool {
                 })
             };
             let signed = crate::oauth::sign_in(&p, &account.email, &mut open, &mut paste, Duration::from_secs(5 * 60));
+            say(Event::SignInEnded { account: account.id.clone() });
             match signed {
                 Ok(t) => match t.refresh {
                     Some(r) => {
@@ -146,10 +147,11 @@ impl Pool {
         }
     }
 
-    /// The sign-in under way for `account` ends: it says nothing more and keeps no token.
+    /// The sign-in under way for `account` ends: it says nothing more but that, and keeps no token.
     pub(super) fn end_sign_in(&mut self, account: &str) {
         if let Some(old) = self.pastes.remove(account) {
             old.end();
+            self.sink.emit(Event::SignInEnded { account: account.to_string() });
         }
     }
 
@@ -186,6 +188,7 @@ impl Pool {
                 })
             };
             let signed = crate::oauth::sign_in(&p, &account.email, &mut open, &mut paste, Duration::from_secs(5 * 60));
+            say(Event::SignInEnded { account: account.id.clone() });
             let error = match signed {
                 Ok(t) => match t.refresh {
                     Some(r) => {

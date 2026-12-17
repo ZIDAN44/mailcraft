@@ -400,9 +400,11 @@ impl MailApp {
         }
         // One whose page ends elsewhere: its link shown to copy, and the address it ends on asked
         // for, one account at a time and only while no other dialog is open. A newer page for the
-        // account being asked makes its prompt stale: that one goes unanswered.
+        // account being asked, or its sign-in ended, makes its prompt stale: that one goes
+        // unanswered.
+        let ended = std::mem::take(&mut self.session.sign_in_ended);
         if let Some(Dialog::PasteSignIn { account, .. }) = &self.ui.dialog
-            && self.session.paste_sign_in.iter().any(|(a, _)| a == account)
+            && (ended.contains(account) || self.session.paste_sign_in.iter().any(|(a, _)| a == account))
         {
             self.ui.dialog = None;
         }

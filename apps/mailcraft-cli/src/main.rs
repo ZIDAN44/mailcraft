@@ -338,6 +338,7 @@ fn drive_on<W: Workers>(
                 SyncStatus::Error { error, .. } => errln!("error: {error}"),
                 SyncStatus::Offline => {}
             },
+            Event::SignInEnded { account } if awaiting.as_ref() == Some(account) => awaiting = None,
             Event::Notice { message, .. } => errln!("note: {message}"),
             Event::OpFailed { error, .. } => errln!("change refused: {error}"),
             _ => {}

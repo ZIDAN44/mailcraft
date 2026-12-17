@@ -809,3 +809,31 @@ fn a_sign_in_prompt_waits_for_the_open_dialog() {
     assert_eq!(asked(&a), Some(("sample".into(), "https://login.example/again".into())));
     assert!(a.session.paste_sign_in.is_empty());
 }
+
+/// Found in review: a prompt for the address whose sign-in ended (not finished in time while
+/// another dialog was open, its account removed…) stayed, or opened later, for a page nothing
+/// would finish. Its end closes it, or drops it unopened; another account's still waits.
+#[test]
+fn a_sign_in_prompt_goes_with_its_sign_in() {
+    let (mut a, _) = app("paste-sign-in-ended");
+    let other = a.session.run("account.add", &json!({"email": "zoe@pop.example", "password": "pw", "pop": true})).unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    a.session.apply(MailEvent::PasteSignIn { account: "sample".into(), url: "https://login.example/a".into() });
+    a.pump();
+    assert!(matches!(&a.ui.dialog, Some(Dialog::PasteSignIn { account, .. }) if account == "sample"));
+    a.session.apply(MailEvent::SignInEnded { account: "sample".into() });
+    a.pump();
+    assert!(a.ui.dialog.is_none(), "the open prompt closed");
+    a.ui.dialog = Some(Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", false))));
+    a.session.apply(MailEvent::PasteSignIn { account: "sample".into(), url: "https://login.example/b".into() });
+    a.session.apply(MailEvent::PasteSignIn { account: other.clone(), url: "https://login.example/c".into() });
+    a.session.apply(MailEvent::SignInEnded { account: "sample".into() });
+    a.pump();
+    assert!(matches!(a.ui.dialog, Some(Dialog::Signature(_))));
+    a.ui.dialog = None;
+    a.pump();
+    assert!(matches!(&a.ui.dialog, Some(Dialog::PasteSignIn { account, .. }) if *account == other), "only the live one asks");
+    assert!(a.session.paste_sign_in.is_empty());
+}

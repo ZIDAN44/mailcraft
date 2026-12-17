@@ -200,10 +200,15 @@ impl Session {
                 }
             }
             Event::PasteSignIn { account, url } => {
+                self.sign_in_ended.remove(&account);
                 if self.account(&account).is_some() {
                     self.paste_sign_in.retain(|(a, _)| *a != account);
                     self.paste_sign_in.push_back((account, url));
                 }
+            }
+            Event::SignInEnded { account } => {
+                self.paste_sign_in.retain(|(a, _)| *a != account);
+                self.sign_in_ended.insert(account);
             }
             Event::SignedIn { account, user } => self.signed_in(&account, user),
             Event::Remembered { account } => {

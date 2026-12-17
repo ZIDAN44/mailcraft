@@ -170,6 +170,12 @@ pub enum Event {
         account: String,
         url: String,
     },
+    /// The browser sign-in of `account` ended (signed in, refused, not finished in time, begun
+    /// again or the account removed): the address its page ends on is no longer asked for. Said
+    /// before any page of a sign-in begun after it.
+    SignInEnded {
+        account: String,
+    },
     /// An OAuth account is signed in (its token is in the keychain): start it. `user` is who
     /// the provider says signed in, when it said.
     SignedIn {

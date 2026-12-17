@@ -151,3 +151,22 @@ fn every_account_waiting_for_its_sign_in_address_is_asked() {
     s.run("account.pasteSignIn", &json!({"account": id, "address": "https://login.example/nativeclient?code=c1&state=1"})).unwrap();
     assert_eq!(s.paste_sign_in, [("sample".to_string(), "https://login.example/a?state=2".to_string())]);
 }
+
+/// Found in review: a sign-in that ended (not finished in time, its account removed…) left its
+/// prompt queued, for a page nothing would finish. Its end drops it, and the other account's
+/// stays; a page of a sign-in begun after is asked for.
+#[test]
+fn a_sign_in_ended_is_asked_for_no_more() {
+    let mut s = sample_session("paste-sign-in-ended");
+    let add = json!({"email": "riley@contoso.example", "ews": "outlook.office365.com", "oauth": "microsoft"});
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &add).unwrap()["account"].as_str().unwrap().to_string();
+    s.apply(Event::PasteSignIn { account: "sample".into(), url: "https://login.example/a?state=1".into() });
+    s.apply(Event::PasteSignIn { account: id.clone(), url: "https://login.example/b?state=1".into() });
+    s.apply(Event::SignInEnded { account: "sample".into() });
+    assert_eq!(s.paste_sign_in, [(id.clone(), "https://login.example/b?state=1".to_string())]);
+    assert!(s.sign_in_ended.contains("sample"));
+    s.apply(Event::PasteSignIn { account: "sample".into(), url: "https://login.example/a?state=2".into() });
+    assert!(s.sign_in_ended.is_empty());
+    assert_eq!(s.paste_sign_in.len(), 2);
+}

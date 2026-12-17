@@ -583,6 +583,9 @@ pub struct Session {
     /// The sign-ins waiting for the address their page ends on, oldest first: the account, and
     /// the page. One per account, its newest.
     pub paste_sign_in: VecDeque<(String, String)>,
+    /// The accounts whose sign-in ended ([`Event::SignInEnded`]) since the window last looked:
+    /// a prompt it shows for one asks for nothing.
+    pub sign_in_ended: BTreeSet<String>,
     /// The account the command running names (its `account`): whose copy of an event it acts
     /// on, when two of the user's accounts each have one (issue #429; `find_event`).
     pub(crate) event_account: Option<String>,

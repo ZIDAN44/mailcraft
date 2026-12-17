@@ -133,6 +133,7 @@ impl Session {
             last_handed: 0,
             open_urls: Vec::new(),
             paste_sign_in: VecDeque::new(),
+            sign_in_ended: BTreeSet::new(),
             event_account: None,
             for_agent: std::cell::Cell::new(false),
             agents_wrote: Vec::new(),

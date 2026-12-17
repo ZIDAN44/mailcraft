@@ -154,3 +154,34 @@ fn a_sign_in_ended_as_the_keychain_asks_waits_for_no_answer() {
         assert!(!said.iter().any(|e| matches!(e, Event::SignedIn { .. } | Event::DirectoryAllowed { .. })), "{said:?}");
     }
 }
+
+/// Found in review: a sign-in (or the directory's permission) that ended left its prompt for
+/// the address queued, or open, for a page nothing would finish. Each end is said: begun again,
+/// before the new page; its account removed; finished.
+#[test]
+fn a_sign_in_says_it_ended() {
+    let body = r#"{"access_token":"t1","refresh_token":"r1","expires_in":3600}"#;
+    let token = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+    for directory in [false, true] {
+        let (base, _seen) = crate::http::tests::serve(vec![token.clone().into_bytes()]);
+        let (mut pool, _creds, mut account) = pool_signing_in(&format!("ended-sign-in-{directory}"), &format!("{base}/token"));
+        account.graph = directory.then(|| "http://127.0.0.1:9/v1.0".to_string());
+        let job = || if directory { Job::AllowDirectory { account: account.clone() } } else { Job::SignIn { account: account.clone() } };
+        let ended = |e: &Event| matches!(e, Event::SignInEnded { account } if account == "a1");
+        pool.submit(job());
+        until(&pool, "the first page", |e| matches!(e, Event::PasteSignIn { .. }));
+        pool.submit(job());
+        let said = until(&pool, "the second page", |e| matches!(e, Event::PasteSignIn { .. }));
+        assert!(said.iter().any(ended), "{said:?}");
+        pool.submit(Job::Remove { account: "a1".into() });
+        until(&pool, "the second's end", ended);
+        pool.submit(job());
+        let said = until(&pool, "the third page", |e| matches!(e, Event::PasteSignIn { .. }));
+        let Some(Event::PasteSignIn { url, .. }) = said.last() else { panic!("{said:?}") };
+        pool.submit(Job::PastedSignIn { account: "a1".into(), address: ended_on(url) });
+        let done = |e: &Event| matches!(e, Event::SignedIn { .. } | Event::Status { .. } | Event::DirectoryAllowed { .. });
+        let said = until(&pool, "finished", done);
+        assert!(matches!(said.last(), Some(Event::SignedIn { .. } | Event::DirectoryAllowed { error: None, .. })), "{said:?}");
+        assert!(said.iter().any(ended), "{directory}: {said:?}");
+    }
+}
