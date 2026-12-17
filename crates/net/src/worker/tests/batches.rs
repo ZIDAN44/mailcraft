@@ -1,5 +1,6 @@
 //! Every message downloaded ahead (#448), a batch after another: what's asked meanwhile and new
-//! mail go between two batches, Cancel ends them.
+//! mail go between two batches, Cancel ends them, and an account started again takes over from a
+//! worker still at one.
 
 use mailcraft_model::OFFLINE_ALL;
 use mailcraft_model::job::Secret;
@@ -96,4 +97,37 @@ fn new_mail_is_looked_for_between_batches() {
     w.looked = None;
     w.go_on_ahead("Archive");
     assert_eq!(listed(), 1, "its look due");
+}
+
+/// An account started again (its size limit changed) while its worker before downloads a batch:
+/// the old one kept its numbers over the new one's as it ended, and the next start gave the new
+/// one's to other messages, which opened with another's text.
+#[test]
+fn a_worker_replaced_keeps_no_numbers_over_the_next() {
+    use crate::fakes::fake_jmap::{Data, PASSWORD, USER, serve};
+    let mut d = Data::default();
+    let inbox = d.mailbox("Inbox", None, Some("inbox"));
+    let note = |n: u32| format!("From: Sam <sam@studio.example>\r\nSubject: Note {n}\r\nMessage-ID: <n{n}@x>\r\n\r\nHello\r\n");
+    d.deliver(&inbox, note(1).as_bytes(), &[], "2024-05-01T10:00:00Z");
+    let server = serve(d);
+    let hold = Arc::new(crate::fakes::proxy::Hang::default());
+    let jmap = Some(super::removed::held(&server.base, b"GET /download", &hold));
+    let store = crate::fake::store("batch-replaced");
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let account = AccountConfig { id: "a1".into(), email: USER.into(), username: USER.into(), jmap, ..Default::default() };
+    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    crate::waiting::eventually("the download held", || hold.hung.load(Ordering::Relaxed));
+    server.data.lock().unwrap().deliver(&inbox, note(2).as_bytes(), &[], "2024-05-02T10:00:00Z");
+    pool.submit(Job::SetSync { messages: 1000, offline: 0, offline_mb: 20 });
+    // The next worker's numbers are kept as its folder's list is, and it has no more to keep.
+    let kept_both = || {
+        let kept = crate::jmap::State::load(&store, "a1");
+        let f = store.load_folder("a1", "INBOX").unwrap();
+        (f.messages.len(), f.messages.iter().filter(|m| kept.id(m.key.uid).is_some()).count()) == (2, 2)
+    };
+    crate::waiting::eventually("the next worker to list both", || kept_both() && pool.idle("a1"));
+    hold.closed.store(true, Ordering::Relaxed);
+    crate::waiting::eventually("the worker before to end", || connect::ended::count(&store, "a1") == 1);
+    assert!(kept_both(), "both still listed, their numbers kept");
+    pool.submit(Job::Remove { account: "a1".into() });
 }

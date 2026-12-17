@@ -174,6 +174,10 @@ pub struct Pool {
     sink: Sink,
     rx: Receiver<(Event, Option<lives::Life>)>,
     workers: HashMap<String, Handle>,
+    /// Set as an account's next worker takes over the numbers given its messages from the one
+    /// before ([`State::until`](mailcraft_jmap::State::until)), by account; kept past a stop, as
+    /// the thread stopped may go on a while.
+    numbering: HashMap<String, Arc<AtomicBool>>,
     configs: HashMap<String, AccountConfig>,
     pub opts: SyncOptions,
     /// Where ManageSieve listens on IMAP hosts (automatic replies); tests change it.
@@ -251,6 +255,7 @@ impl Pool {
             sink: Sink { tx, wake: Arc::new(Mutex::new(None)), life: None },
             rx,
             workers: HashMap::new(),
+            numbering: HashMap::new(),
             configs: HashMap::new(),
             opts: SyncOptions::default(),
             sieve_port: crate::sieve::PORT,
@@ -334,11 +339,19 @@ impl Pool {
 
     fn start(&mut self, account: AccountConfig, password: Option<Secret>) {
         self.stop(&account.id);
+        // The worker before it, if it's still ending its sync, keeps none of the account's
+        // numbers from here on; a save of them on its way is waited for, then read below.
+        let taken_over = Arc::new(AtomicBool::new(false));
+        if let Some(before) = self.numbering.insert(account.id.clone(), taken_over.clone()) {
+            before.store(true, Ordering::Release);
+            self.store.settle();
+        }
         let (tx, rx) = mpsc::channel();
         // The password is kept in the keychain, or read from it, by the account's own thread
         // (`credentials.rs`): the keychain may ask the user first (macOS, after an update), and
         // the window keeps drawing meanwhile.
         let mut w = Worker::main_connection(account.clone(), self.shared(&account.id), password.map(|p| p.0));
+        w.jstate.until(taken_over);
         // No mail server (issue #61): its calendars and contacts are all its thread does.
         let calendars_only = account.is_calendar_only();
         if !calendars_only {

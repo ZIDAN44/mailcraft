@@ -43,7 +43,7 @@ fn a_folder_synced_as_its_account_is_removed_writes_nothing() {
 /// `base`, a server's address on this computer (`http://127.0.0.1:port/path`), through a
 /// proxy holding the first request with `marker` in it (the Inbox's listing) until `hold` lets
 /// it go.
-fn held(base: &str, marker: &'static [u8], hold: &Arc<Hang>) -> String {
+pub(super) fn held(base: &str, marker: &'static [u8], hold: &Arc<Hang>) -> String {
     let rest = base.strip_prefix("http://127.0.0.1:").unwrap();
     let (port, path) = rest.split_once('/').map_or((rest, String::new()), |(p, path)| (p, format!("/{path}")));
     let proxy = Proxy { client: Some((marker, Cut::Hold(hold.clone()))), ..Proxy::default() }.to(port.parse().unwrap());

@@ -145,13 +145,13 @@ async fn prefetch<H: Http>(
             midway.waiting(fs);
             // Places again: a message moved here meanwhile is out of the list.
             at = places(fs);
-            if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
+            if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
             midway.saved();
             midway.shown();
         }
     }
     midway.waiting(fs);
-    if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
+    if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
     midway.saved();
     Ok((fetched, (full || cut) && fetched > 0))
 }
