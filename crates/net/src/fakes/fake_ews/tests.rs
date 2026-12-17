@@ -825,3 +825,50 @@ fn an_ews_token_refused_is_renewed() {
     assert!(seen.iter().all(|r| r.contains("grant_type=refresh_token&refresh_token=r1")), "{seen:?}");
     pool.submit(Job::Remove { account: "a1".into() });
 }
+
+#[test]
+fn a_message_sent_with_a_refused_ews_token_goes_with_the_renewed_one() {
+    let token = |t: &str| ("200 OK".to_string(), format!(r#"{{"access_token":"{t}","expires_in":3600}}"#));
+    let answers: Vec<Vec<u8>> = [token("t1"), token("t2")]
+        .iter()
+        .map(|(status, body)| {
+            format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_bytes()
+        })
+        .collect();
+    let (oauth_base, token_requests) = crate::http::tests::serve(answers);
+    let mut p = crate::oauth::tests::local(&format!("{oauth_base}/token"));
+    p.id = "ews-oauth-send".into();
+    crate::oauth::TEST_PROVIDERS.lock().unwrap().push(p);
+    let mut d = Data { token: Some("t1".into()), ..Data::default() };
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let store = crate::fake::store("ews-oauth-send");
+    let mut pool = crate::worker::Pool::new(store, Arc::new(crate::worker::MemoryCredentials::default()));
+    let account = AccountConfig { oauth: Some("ews-oauth-send".into()), ..account("a1", &server.url) };
+    pool.submit(Job::Start { account, password: Some(Secret("r1".into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    let send = |pool: &mut crate::worker::Pool, id: u64| {
+        let raw = format!("From: riley@contoso.example\r\nTo: zoe@contoso.example\r\nSubject: Rota\r\nMessage-ID: <r{id}@x>\r\n\r\nx\r\n");
+        let recipients = vec!["zoe@contoso.example".into()];
+        pool.submit(Job::Send {
+            account: "a1".into(),
+            id,
+            raw: raw.into_bytes(),
+            from: "riley@contoso.example".into(),
+            recipients,
+            sent_folder: None,
+        });
+    };
+    // The first opens the connection that sends, with the first token; the server then wants another.
+    send(&mut pool, 6);
+    until(&pool, "the first sent", |e| matches!(e, Event::Sent { id: 6, .. }));
+    server.data.lock().unwrap().token = Some("t2".into());
+    send(&mut pool, 7);
+    let seen = events_until(&pool, "the message's fate", |seen| {
+        seen.iter().any(|e| matches!(e, Event::Sent { id: 7, .. } | Event::Queued { id: 7, .. } | Event::SendFailed { id: 7, .. }))
+    });
+    assert!(seen.iter().any(|e| matches!(e, Event::Sent { id: 7, .. })), "{seen:?}");
+    assert_eq!(server.data.lock().unwrap().sent.len(), 2, "each sent once");
+    pool.submit(Job::Remove { account: "a1".into() });
+    token_requests.join().unwrap();
+}

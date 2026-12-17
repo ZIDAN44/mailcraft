@@ -168,6 +168,7 @@ impl Worker {
         match self.conn.as_mut() {
             Some(Conn::Graph(c)) => c.set_token(token),
             Some(Conn::Jmap(c)) => c.set_bearer(token),
+            Some(Conn::Ews(c)) => c.set_token(token),
             _ => {}
         }
     }

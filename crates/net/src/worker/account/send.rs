@@ -286,7 +286,7 @@ impl Worker {
 
     /// Hand a message to the server: SMTP, or for JMAP accounts a submission (which also files
     /// the copy in Sent).
-    /// An OAuth token the server refuses (SMTP's XOAUTH2, Graph's 401) is renewed from the
+    /// An OAuth token the server refuses (SMTP's XOAUTH2, Graph's or EWS's 401) is renewed from the
     /// refresh token and the message tried once more.
     pub(crate) fn deliver(&mut self, raw: &[u8], from: &str, recipients: &[String], sent_folder: Option<&str>) -> Result<()> {
         match self.deliver_once(raw, from, recipients, sent_folder) {
