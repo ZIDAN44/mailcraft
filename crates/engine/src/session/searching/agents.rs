@@ -6,7 +6,7 @@
 
 use std::cmp::Reverse;
 
-use mailcraft_model::search::{Doc, SummaryText, Tri, WholeText};
+use mailcraft_model::search::{Doc, SummaryText, Tri};
 use mailcraft_model::summary::SharedSummary;
 
 use super::*;
@@ -44,10 +44,18 @@ impl Session {
         let texts_left = unsure.len().saturating_sub(TEXTS_READ);
         let mut texts_read = 0;
         for m in unsure.into_iter().take(TEXTS_READ) {
-            let Some(text) = self.body_raw(&m.key).and_then(|raw| mailcraft_mime::parse(&raw)).map(|p| p.text) else { continue };
+            let Some(raw) = self.body_raw(&m.key) else { continue };
+            // Its text and its files' names, as the index has them; text the index cut short is
+            // read whole, as nothing here says a message was left out for its length.
+            let mut doc = mailcraft_mime::index_doc(&raw);
+            if doc.truncated
+                && let Some(whole) = mailcraft_mime::parse(&raw)
+            {
+                (doc.text, doc.truncated) = (whole.text, false);
+            }
             texts_read += 1;
             let st = SummaryText::for_query(&m, &q);
-            if q.matches(&Doc { summary: &m, summary_text: &st, awaiting: false, files: None, text: &WholeText::new(&text) }) {
+            if q.matches(&Doc { summary: &m, summary_text: &st, awaiting: false, files: None, text: &doc.read() }) {
                 hits.push(m);
             }
         }
