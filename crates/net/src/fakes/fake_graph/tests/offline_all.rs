@@ -211,6 +211,59 @@ fn a_listing_short_of_its_part_still_lists_the_rest() {
     assert_eq!((second.new, second.more_ahead), (1500, false), "the rest (nine short again); past the total, nothing more asked");
 }
 
+/// Found in review: more new mail than a part of the listing takes, in a folder that kept a few
+/// hundred: the part didn't reach the older ones, which were taken out, the sources downloaded
+/// with them, and only their headers came back.
+#[test]
+fn a_part_of_a_listing_takes_out_none_it_didnt_reach() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    notes(&mut d, &inbox, 20);
+    let server = serve(d);
+    let store = crate::fake::store("graph-part-keeps");
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = mailcraft_jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    let opts = crate::sync::SyncOptions { window: usize::MAX, ..Default::default() };
+    let mut sync = |prefetch| {
+        let opts = crate::sync::SyncOptions { prefetch, ..opts };
+        crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, 0, &mut || {}).unwrap()
+    };
+    assert_eq!(sync(20).fetched, 20);
+    {
+        let mut d = server.data.lock().unwrap();
+        d.messages.retain(|m| !m.raw.starts_with(b"From: Sam <sam@contoso.example>\r\nSubject: Note 1\r\n"));
+        for n in 1..=1100 {
+            let raw = format!("From: Sam <sam@contoso.example>\r\nSubject: New {n}\r\nMessage-ID: <new{n}@x>\r\n\r\nHi\r\n");
+            d.deliver(&inbox, raw.as_bytes(), false, &format!("2024-06-01T{:02}:{:02}:{:02}Z", n / 3600, n / 60 % 60, n % 60));
+        }
+    }
+    let part = sync(0);
+    assert_eq!((part.new, part.removed, part.more_listed), (1000, 0, true), "a part, nothing out yet");
+    let whole = sync(0);
+    assert_eq!((whole.new, whole.removed, whole.more_listed), (100, 1, false), "the rest, and the one the server removed out");
+    let f = store.load_folder("a1", "INBOX").unwrap();
+    assert_eq!((f.messages.len(), f.messages.iter().filter(|m| store.has_body(&m.key)).count()), (1119, 19), "their sources kept");
+}
+
+/// A folder whose total counts more than its listing gives: a part that brings nothing new is the
+/// last (it was asked for again at once, for ever).
+#[test]
+fn a_part_that_brings_nothing_new_is_the_last() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    notes(&mut d, &inbox, 2500);
+    d.short_first_page = 1000;
+    let server = serve(d);
+    let store = crate::fake::store("graph-part-nothing");
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = mailcraft_jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    let opts = crate::sync::SyncOptions { window: usize::MAX, prefetch: 0, ..Default::default() };
+    let r = crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, 0, &mut || {}).unwrap();
+    assert_eq!((r.new, r.more_listed, r.more_ahead), (0, false, false));
+}
+
 /// A folder listed whole, synced again only for its next downloads ahead: only the newest are
 /// listed (a whole listing of a big folder took half an hour before each thousand downloaded),
 /// new mail comes in, and nothing is taken out for not being listed. The next whole listing

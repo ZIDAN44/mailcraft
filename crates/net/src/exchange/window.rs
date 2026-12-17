@@ -90,18 +90,20 @@ pub(crate) fn sync_folder_as<W: Window>(
     // short of it (on a real mailbox, 15,991 of 16,000), and the rest was never listed. Once
     // the part asked for is past the total, it's done, whatever the listing left out.
     let total_here = usize::try_from(counts.0).unwrap_or(usize::MAX);
-    let mut more_listed = !opts.newest_only && window < opts.window && window < total_here && newest.len() < total_here;
+    // One that brings nothing new is done too: the same part was asked for again at once, for ever,
+    // of a folder whose total counts more than its listing gives.
+    let unseen = newest.iter().filter(|(id, _)| st.number_of(id).is_none_or(|n| !have.contains(&n))).count();
+    let part = !opts.newest_only && window < opts.window && window < total_here && newest.len() < total_here && unseen > 0;
     // Only the newest asked, and every one of them new, with more in the folder: more mail came
     // since the list was whole than the newest take, and what's between them and the list here
     // was never listed. The next sync lists the folder again (found in review: 1,001 new
     // messages left one out till the next whole listing).
-    let unseen = newest.iter().filter(|(id, _)| st.number_of(id).is_none_or(|n| !have.contains(&n))).count();
-    if opts.newest_only && !newest.is_empty() && unseen == newest.len() && newest.len() < total_here {
-        more_listed = true;
-    }
-    // Only the newest: what they don't say stays, as what changed (one of the newest only takes
-    // nothing out). The window the list is whole for is the part listed.
-    let listing = if opts.newest_only { Listing::Changes(newest, listed, Vec::new()) } else { Listing::Newest(newest, listed) };
+    let overrun = opts.newest_only && !newest.is_empty() && unseen == newest.len() && newest.len() < total_here;
+    let more_listed = part || overrun;
+    // Only the newest, or a part: what they don't say stays, as what changed. A part took out the
+    // older mail kept here that it didn't reach, and its sources with it (thousands of new
+    // messages in a folder that kept a few hundred): only the listing that ends it takes any out.
+    let listing = if opts.newest_only || part { Listing::Changes(newest, listed, Vec::new()) } else { Listing::Newest(newest, listed) };
     let mut report = apply_listing(c, st, store, (account, seen), folder, &SyncOptions { window, ..*opts }, listing, counts, midway)?;
     report.more_ahead |= more_listed;
     report.more_listed = more_listed;
