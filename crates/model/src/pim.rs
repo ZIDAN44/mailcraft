@@ -25,6 +25,12 @@ pub use task::*;
 /// The id of a calendar or address book that lives on this computer only.
 pub const LOCAL: &str = "local";
 
+/// The line an Exchange contact's card is given when the contact has a picture on the server that
+/// isn't in the card (too big to be read, not a picture of a kind a card keeps, or not read this
+/// time): written again, the contact keeps that picture. A picture chosen or taken away here takes
+/// it off.
+pub const PICTURE_ON_SERVER: &str = "X-MAILCRAFT-EXCHANGE-PICTURE:on-server";
+
 /// The id of an Exchange (EWS) account's own calendar.
 pub const EWS_CALENDAR: &str = "ews:calendar";
 

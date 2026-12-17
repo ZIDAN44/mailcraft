@@ -153,7 +153,7 @@ pub(super) fn read_contacts(c: &Client, pim: &Pim, out: &mut DavSync) -> Result<
             let read = read.with_pictures(c, known)?;
             for it in &read.items {
                 if let Some(mut card) = card_of(it) {
-                    read.give_picture(&mut card);
+                    read.give_picture(&mut card, it);
                     let etag = change_key(it);
                     out.cards.push(StoredCard { book: CONTACTS.into(), href: format!("contact:{}", card.uid), etag, card, dirty: false });
                 }
@@ -189,12 +189,15 @@ fn pictures_at_hand(pim: &Pim, book: &str, prefix: &str, items: &[El]) -> std::c
 }
 
 impl Read {
-    /// The picture read for `card`'s contact put in it.
-    pub(super) fn give_picture(&self, card: &mut Card) {
+    /// The picture read for `card`'s contact (`it`) put in it; when its contact has one that
+    /// wasn't read, the card says so ([`photo::ON_SERVER`]).
+    pub(super) fn give_picture(&self, card: &mut Card, it: &El) {
         if let Some(data) = self.pictures.get(&card.uid)
             && let Some(kind) = photo::kind_of(data)
         {
             card.set_photo(Some((kind, data)));
+        } else if photo::has_picture(it) {
+            card.extra.push(photo::ON_SERVER.to_string());
         }
     }
 }
@@ -236,7 +239,7 @@ pub(super) fn read_public(c: &Client, pim: &Pim, out: &mut DavSync, calendars: &
         if contacts_folder {
             for it in &found.items {
                 if let Some(mut card) = card_of(it) {
-                    found.give_picture(&mut card);
+                    found.give_picture(&mut card, it);
                     let etag = change_key(it);
                     out.cards.push(StoredCard { book: key.clone(), href: format!("public:{}", card.uid), etag, card, dirty: false });
                 }

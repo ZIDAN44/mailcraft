@@ -164,6 +164,9 @@ pub struct Data {
     pub photos: Vec<(String, Vec<u8>)>,
     /// Files attached to contacts (their pictures, as Outlook keeps them).
     pub attachments: Vec<Attached>,
+    /// `GetAttachment` and `CreateAttachment` refused (access denied), as a server may.
+    pub refuse_get_attachment: bool,
+    pub refuse_create_attachment: bool,
     /// The `User-Agent` of each request.
     pub agents: Vec<String>,
     /// Refuse (HTTP 403) every request naming another `User-Agent` (issue #9: a server that lets
@@ -284,6 +287,8 @@ impl Default for Data {
             room_lists: Vec::new(),
             photos: Vec::new(),
             attachments: Vec::new(),
+            refuse_get_attachment: false,
+            refuse_create_attachment: false,
             agents: Vec::new(),
             only_agent: None,
             open: false,

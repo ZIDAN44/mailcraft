@@ -143,7 +143,8 @@ fn real_contact_photos_come_from_exchange() {
     s.want_photos(&[contact.to_string()]);
     let photo = s.photo(contact).expect("the contact's picture");
     eprintln!("photo: {} bytes", photo.len());
-    assert!(photo.starts_with(&[0xFF, 0xD8]) || photo.starts_with(b"\x89PNG"), "a picture");
+    let picture = photo.starts_with(&[0xFF, 0xD8]) || photo.starts_with(b"\x89PNG") || photo.starts_with(b"GIF8");
+    assert!(picture || (photo.get(..4) == Some(b"RIFF") && photo.get(8..12) == Some(b"WEBP")), "a picture");
     // Changed here: made again on the server, with its picture.
     let uid = s
         .pim

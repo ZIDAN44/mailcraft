@@ -120,9 +120,13 @@ fn a_contacts_picture_is_added_changed_and_taken_away() {
     s.run("contact.update", &json!({"uid": uid, "photo": uri("jpeg", &jpeg_b64)})).unwrap();
     assert_eq!(shown(&mut s).as_deref(), Some(jpeg));
     assert_eq!(lines(&s).len(), 1);
-    // Taken away.
+    // Taken away, and with it the one an Exchange contact has on the server (not kept then).
+    let p = s.pim_mut("sample");
+    p.cards.iter_mut().find(|c| c.card.uid == uid).unwrap().card.extra.push(mailcraft_model::pim::PICTURE_ON_SERVER.into());
+    s.pim_revision += 1;
     s.run("contact.update", &json!({"uid": uid, "photo": ""})).unwrap();
     assert!(shown(&mut s).is_none() && lines(&s).is_empty());
+    assert!(!s.find_person(&uid).unwrap().card.extra.iter().any(|l| l == mailcraft_model::pim::PICTURE_ON_SERVER));
 
     // A vCard 3.0 card (as Google's CardDAV keeps them) takes 3.0's form.
     let p = s.pim_mut("sample");

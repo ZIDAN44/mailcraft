@@ -251,45 +251,66 @@ pub(super) fn event_updates(e: &CalEvent, fields: &[(&'static str, String)], the
 }
 
 /// The contacts made or changed here, made again: a contact's addresses and numbers are
-/// simplest replaced whole.
+/// simplest replaced whole. The new one is made, with its picture, before the old one goes: one
+/// that couldn't be made whole is taken away again and the old one stays, the card still to be
+/// sent.
 pub(super) fn push_cards(c: &Client, pim: &Pim, out: &mut DavSync) {
     for k in pim.cards.iter().filter(|k| k.dirty) {
+        let old = k.href.strip_prefix("contact:");
         let picture = super::photo::card_picture(&k.card);
-        // A picture the card couldn't have (too big to be read here, say) is put back as it was:
-        // made again, the contact would lose it.
-        let kept = match k.href.strip_prefix("contact:") {
-            Some(old) if picture.is_none() => super::photo::unread_picture(c, old),
+        // A picture on the server the card hasn't (too big to be read here, say) is put back as it
+        // was: made again, the contact would lose it. One removed here isn't.
+        let kept = match old {
+            Some(old) if picture.is_none() && k.card.extra.iter().any(|l| l == super::photo::ON_SERVER) => {
+                match super::photo::server_picture(c, old) {
+                    Ok(kept) => kept,
+                    Err(e) if crate::ews::gone(&e) => None,
+                    Err(e) => {
+                        out.errors.push(format!("{}: its picture: {e}", k.card.display()));
+                        continue;
+                    }
+                }
+            }
             _ => None,
         };
-        if let Some(old) = k.href.strip_prefix("contact:")
-            && let Err(e) = delete(c, old)
-            && !crate::ews::gone(&e)
-        {
-            out.errors.push(format!("{}: {e}", k.card.display()));
-            continue;
-        }
         let r = c.call_one(&format!(
             "<m:CreateItem><m:SavedItemFolderId><t:DistinguishedFolderId Id=\"contacts\"/></m:SavedItemFolderId><m:Items>{}</m:Items></m:CreateItem>",
             contact_xml(&k.card)
         ));
-        match r {
-            Ok(m) => {
-                let (id, mut etag) = id_and_key(m.find("ItemId"));
-                // Its picture goes up with it, as Outlook attaches it: made again, it would have none.
-                let attached = match (&picture, &kept) {
-                    (Some((kind, data)), _) => Some(super::photo::attach_picture(c, (&id, &etag), kind, data)),
-                    (None, Some(kept)) => Some(super::photo::attach_kept(c, (&id, &etag), kept)),
-                    (None, None) => None,
-                };
-                match attached {
-                    Some(Ok(key)) => etag = key,
-                    Some(Err(e)) => out.errors.push(format!("{}: its picture: {e}", k.card.display())),
-                    None => {}
-                }
-                out.pushed_cards.push(StoredCard { book: CONTACTS.into(), href: format!("contact:{id}"), etag, card: k.card.clone(), dirty: false });
+        let (id, mut etag) = match r {
+            Ok(m) => id_and_key(m.find("ItemId")),
+            Err(x) => {
+                out.errors.push(format!("{}: {x}", k.card.display()));
+                continue;
             }
-            Err(x) => out.errors.push(format!("{}: {x}", k.card.display())),
+        };
+        // Its picture goes up with it, as Outlook attaches it: made again, it would have none.
+        let attached = match (&picture, &kept) {
+            (Some((kind, data)), _) => Some(super::photo::attach_picture(c, (&id, &etag), kind, data)),
+            (None, Some(kept)) => Some(super::photo::attach_kept(c, (&id, &etag), kept)),
+            (None, None) => None,
+        };
+        let done = match attached {
+            Some(Ok(key)) => {
+                etag = key;
+                Ok(())
+            }
+            Some(Err(e)) => Err(format!("its picture: {e}")),
+            None => Ok(()),
         }
+        .and_then(|()| match old.map(|old| delete(c, old)) {
+            Some(Err(e)) if !crate::ews::gone(&e) => Err(e.to_string()),
+            _ => Ok(()),
+        });
+        if let Err(e) = done {
+            // The new one taken away: the old one stays as it was, and the card waits to be sent.
+            if let Err(x) = delete(c, &id) {
+                log::warn!("a contact made again couldn't be taken away: {x}");
+            }
+            out.errors.push(format!("{}: {e}", k.card.display()));
+            continue;
+        }
+        out.pushed_cards.push(StoredCard { book: CONTACTS.into(), href: format!("contact:{id}"), etag, card: k.card.clone(), dirty: false });
     }
 }
 

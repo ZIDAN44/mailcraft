@@ -14,6 +14,19 @@ const PICTURES_AT_ONCE: usize = 8;
 /// Pictures read in one pass at most.
 const MAX_PICTURES: usize = 2000;
 const MAX_PHOTO: usize = crate::ews::MAX_PHOTO;
+/// The line a card is given when its contact has a picture on the server that isn't in it.
+pub(super) use mailcraft_model::pim::PICTURE_ON_SERVER as ON_SERVER;
+
+/// Whether contact `it` (as `GetItem` gave it) has a picture on the server.
+pub(super) fn has_picture(it: &El) -> bool {
+    it.child("Attachments").is_some_and(|files| files.children("FileAttachment").any(is_photo))
+}
+
+/// How many bytes `b64` (base64, its padding at the end) decodes to.
+fn decoded_len(b64: &str) -> usize {
+    let padding = b64.bytes().rev().take_while(|b| *b == b'=').count().min(2);
+    (b64.len() / 4 * 3).saturating_sub(padding)
+}
 
 /// The id of the attachment holding the picture of a contact as `GetItem` gave it, when it has
 /// one of a size that is read.
@@ -79,10 +92,10 @@ pub(super) fn read_pictures(c: &Client, items: &[El], known: &HashMap<String, Ve
             }
             let Some(content) = m.find("Content").map(|c| c.text.trim()).filter(|t| !t.is_empty()) else { continue };
             // Base64 is four characters for three bytes: one too big isn't decoded at all.
-            if content.len() / 4 * 3 > MAX_PHOTO {
+            if decoded_len(content) > MAX_PHOTO {
                 continue;
             }
-            if let Some(bytes) = crate::ews::unb64(content).filter(|b| kind_of(b).is_some()) {
+            if let Some(bytes) = crate::ews::unb64(content).filter(|b| b.len() <= MAX_PHOTO && kind_of(b).is_some()) {
                 found.insert(uid.clone(), bytes);
             }
         }
@@ -96,9 +109,8 @@ pub(super) fn card_picture(card: &Card) -> Option<(&'static str, Vec<u8>)> {
     Some((kind_of(&data)?, data))
 }
 
-/// A picture a contact has on the server that its card can't have (too big to be read here, or
-/// of a kind a card doesn't keep): its file as the server has it, put back as it is when the
-/// contact is made again.
+/// A picture a contact has on the server that its card hasn't ([`ON_SERVER`]): its file as the
+/// server has it, put back as it is when the contact is made again.
 pub(super) struct Kept {
     name: String,
     media: String,
@@ -106,35 +118,25 @@ pub(super) struct Kept {
     content: String,
 }
 
-/// The picture contact `id` has on the server when its card can't have it ([`Kept`]). One that
-/// would be read here and isn't in the card was removed here: none then. Nothing is kept of one
-/// the server won't give (said in the log).
-pub(super) fn unread_picture(c: &Client, id: &str) -> Option<Kept> {
-    let asked = || -> Result<Option<Kept>> {
-        let item = c.call_one(&format!(
-            "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI=\"item:Attachments\"/>\
-             </t:AdditionalProperties></m:ItemShape><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:GetItem>",
-            esc(id)
-        ))?;
-        let Some(file) = item.find("Attachments").and_then(|a| a.children("FileAttachment").find(|f| is_photo(f))) else { return Ok(None) };
-        let Some(attachment) = file.child("AttachmentId").and_then(|a| a.attr("Id")) else { return Ok(None) };
-        let m = c.call_one(&format!(
-            "<m:GetAttachment><m:AttachmentShape/><m:AttachmentIds><t:AttachmentId Id=\"{}\"/></m:AttachmentIds></m:GetAttachment>",
-            esc(attachment)
-        ))?;
-        let Some(content) = m.find("Content").map(|t| t.text.trim()).filter(|t| !t.is_empty()) else { return Ok(None) };
-        let read_here = content.len() / 4 * 3 <= MAX_PHOTO && crate::ews::unb64(content).is_some_and(|b| kind_of(&b).is_some());
-        if read_here {
-            return Ok(None);
-        }
-        let name = m.text_of("Name").or(file.text_of("Name")).unwrap_or("ContactPicture.jpg").to_string();
-        let media = m.text_of("ContentType").or(file.text_of("ContentType")).unwrap_or("image/jpeg").to_string();
-        Ok(Some(Kept { name, media, content: content.to_string() }))
-    };
-    asked().unwrap_or_else(|e| {
-        log::info!("a contact's picture not kept: {e}");
-        None
-    })
+/// The picture contact `id` has on the server ([`Kept`]), `None` when the server says it has
+/// none. One the server won't give is an error: the contact isn't made again without it.
+pub(super) fn server_picture(c: &Client, id: &str) -> Result<Option<Kept>> {
+    let item = c.call_one(&format!(
+        "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI=\"item:Attachments\"/>\
+         </t:AdditionalProperties></m:ItemShape><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:GetItem>",
+        esc(id)
+    ))?;
+    let Some(file) = item.find("Attachments").and_then(|a| a.children("FileAttachment").find(|f| is_photo(f))) else { return Ok(None) };
+    let attachment = file.child("AttachmentId").and_then(|a| a.attr("Id")).ok_or_else(|| NetError::Protocol("a picture without its id".into()))?;
+    let m = c.call_one(&format!(
+        "<m:GetAttachment><m:AttachmentShape/><m:AttachmentIds><t:AttachmentId Id=\"{}\"/></m:AttachmentIds></m:GetAttachment>",
+        esc(attachment)
+    ))?;
+    let content =
+        m.find("Content").map(|t| t.text.trim()).filter(|t| !t.is_empty()).ok_or_else(|| NetError::Protocol("a picture without content".into()))?;
+    let name = m.text_of("Name").or(file.text_of("Name")).unwrap_or("ContactPicture.jpg").to_string();
+    let media = m.text_of("ContentType").or(file.text_of("ContentType")).unwrap_or("image/jpeg").to_string();
+    Ok(Some(Kept { name, media, content: content.to_string() }))
 }
 
 /// Whether a file attached to a contact is its picture.

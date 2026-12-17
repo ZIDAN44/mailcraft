@@ -195,3 +195,72 @@ fn a_picture_not_read_here_stays_on_the_server() {
     assert_eq!(made.len(), 1);
     assert!(!made[0].el.kids.iter().any(|k| k.name == "Attachments" && !k.kids.is_empty()), "no picture");
 }
+
+/// The first read of a picture refused: the card says the contact has one on the server, and a
+/// change made here keeps it there (it was taken for one removed here, and lost).
+#[test]
+fn a_picture_not_read_this_time_stays_on_the_server() {
+    let (mut d, contacts) = mailbox(Some(JPEG));
+    d.refuse_get_attachment = true;
+    let server = serve(d);
+    let c = client(&server);
+    let first = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let mut ana: StoredCard = first.cards.iter().find(|k| k.card.name == "Ana").cloned().unwrap();
+    assert_eq!(picture_of(&first, "Ana"), None, "not read");
+    assert!(ana.card.extra.iter().any(|l| l == mailcraft_model::pim::PICTURE_ON_SERVER));
+    server.data.lock().unwrap().refuse_get_attachment = false;
+    ana.card.title = "Editor".into();
+    ana.dirty = true;
+    let sync = crate::ews_pim::sync(&c, &Pim { cards: vec![ana], ..Default::default() }, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    let d = server.data.lock().unwrap();
+    let made: Vec<&PimItem> = d.pim.iter().filter(|p| p.folder == contacts && p.el.text_of("JobTitle") == Some("Editor")).collect();
+    assert_eq!(made.len(), 1);
+    let file = d.attachments.iter().find(|a| a.photo && made[0].el.kids.iter().any(|k| k.name == "Attachments" && xml(k).contains(&a.id)));
+    assert_eq!(file.map(|f| f.bytes.as_slice()), Some(JPEG), "kept");
+}
+
+/// A contact made again whose picture can't be read off the server, or can't be attached to the
+/// new one, isn't changed: the old one stays with its picture, the card waits to be sent again,
+/// and the error is said. The new one was made without its picture, and the card taken as sent.
+#[test]
+fn a_contact_whose_picture_cant_go_with_it_stays_as_it_was() {
+    for refuse_get in [true, false] {
+        let (d, contacts) = mailbox(Some(JPEG));
+        let server = serve(d);
+        let c = client(&server);
+        let first = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+        let mut ana: StoredCard = first.cards.iter().find(|k| k.card.name == "Ana").cloned().unwrap();
+        if refuse_get {
+            // Its picture on the server only (as one too big to be read here).
+            ana.card.set_photo(None);
+            ana.card.extra.push(mailcraft_model::pim::PICTURE_ON_SERVER.into());
+        }
+        ana.card.title = "Editor".into();
+        ana.dirty = true;
+        {
+            let mut d = server.data.lock().unwrap();
+            d.refuse_get_attachment = refuse_get;
+            d.refuse_create_attachment = !refuse_get;
+        }
+        let sync = crate::ews_pim::sync(&c, &Pim { cards: vec![ana], ..Default::default() }, 1_792_000_100).unwrap();
+        assert!(sync.errors.iter().any(|e| e.contains("its picture")), "{:?}", sync.errors);
+        assert!(sync.pushed_cards.is_empty(), "not taken as sent");
+        let d = server.data.lock().unwrap();
+        let ana: Vec<&PimItem> = d.pim.iter().filter(|p| p.folder == contacts && p.el.text_of("DisplayName") == Some("Ana")).collect();
+        assert_eq!(ana.len(), 1, "the old one, alone");
+        assert_eq!(ana[0].id, "K1");
+        assert_eq!(ana[0].el.text_of("HasPicture"), Some("true"));
+    }
+}
+
+/// A picture of the largest size read here is read: its base64's padding isn't counted as bytes.
+#[test]
+fn a_picture_of_the_largest_size_is_read() {
+    let mut largest = JPEG.to_vec();
+    largest.resize(crate::ews::MAX_PHOTO, 0);
+    let (d, _) = mailbox(Some(&largest));
+    let server = serve(d);
+    let first = crate::ews_pim::sync(&client(&server), &Pim::default(), 1_792_000_000).unwrap();
+    assert_eq!(picture_of(&first, "Ana").map(|p| p.len()), Some(crate::ews::MAX_PHOTO));
+}

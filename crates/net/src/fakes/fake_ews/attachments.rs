@@ -51,6 +51,9 @@ impl Data {
     }
 
     pub(super) fn create_attachment(&mut self, op: &El) -> Vec<String> {
+        if self.refuse_create_attachment {
+            return vec![err("ErrorAccessDenied")];
+        }
         let Some(item) = op.child("ParentItemId").and_then(|p| p.attr("Id")).map(str::to_string) else { return vec![err("ErrorInvalidIdMalformed")] };
         if !self.pim.iter().any(|p| p.id == item) {
             return vec![err("ErrorItemNotFound")];
@@ -74,6 +77,9 @@ impl Data {
     }
 
     pub(super) fn get_attachment(&self, op: &El) -> Vec<String> {
+        if self.refuse_get_attachment {
+            return vec![err("ErrorAccessDenied")];
+        }
         ids(op.child("AttachmentIds"))
             .into_iter()
             .map(|id| match self.attachments.iter().find(|a| a.id == id) {

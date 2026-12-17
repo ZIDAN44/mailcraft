@@ -145,6 +145,8 @@ pub(crate) fn card_from(v: &Value, mut c: mailcraft_model::vcard::Card) -> Resul
     }
     if let Some(x) = p::str(v, "photo") {
         c.set_photo(photo_of(x)?.as_ref().map(|(kind, bytes)| (*kind, bytes.as_slice())));
+        // Chosen or taken away here: the picture the server had isn't kept.
+        c.extra.retain(|l| l != mailcraft_model::pim::PICTURE_ON_SERVER);
     }
     Ok(c)
 }
