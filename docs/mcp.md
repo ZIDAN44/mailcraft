@@ -69,7 +69,7 @@ it, as the MailCraft beside it does: give its full path as the command.
 | `list_accounts` | | The accounts and their folders: paths, names, roles, how many messages and unread ones. |
 | `list_messages` | `account?`, `folder?`, `limit?`, `offset?` | A folder's messages, newest first (the account's Inbox by default): key, date, sender, recipients, subject, the start of the text, unread, flagged, files. |
 | `search_mail` | `query`, `account?`, `folder?`, `limit?` | As the search box finds them (`from:`, `subject:`, `has:attachment`, `attachment:` (a file's name), `is:unread`, `received:`, `before:`/`after:`, `category:`, `-word`, `"a phrase"`, words in the text and the files' names of the messages downloaded). |
-| `read_message` | `key` | One message: sender, recipients, date, subject, its text (HTML as text), its files. |
+| `read_message` | `key` | One message: sender, recipients (`to`, `cc`, `bcc`), where replies go (`replyTo`), date, subject, the ids that place it in a conversation (`messageId`, `inReplyTo`, `references`: the last 50), its text (HTML as text), its files. One whose text isn't downloaded (`downloaded` false) has no `replyTo` nor `bcc`: what they are isn't known. |
 | `list_events` | `from?`, `to?` (`YYYY-MM-DD`) | The calendars' events, each occurrence on its own: times, place, the organizer, the guests and their answers, your answer, and the calendar: its name, and its id as `calendarId`, which the calendar commands take. Today and the six days after by default; a year at most. |
 | `list_tasks` | `query?`, `done?` | The tasks: title, due day, list, notes. |
 | `find_people` | `query` | People from the address books, and from the mail and meetings with them. |

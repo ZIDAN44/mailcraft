@@ -9,6 +9,7 @@ mod beside;
 mod changed;
 mod free;
 mod given;
+mod headers;
 mod later;
 mod names;
 mod occurrences;
