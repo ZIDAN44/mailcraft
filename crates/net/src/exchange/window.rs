@@ -98,9 +98,10 @@ pub(crate) fn sync_folder_as<W: Window>(
     // since the list was whole than the newest take, and what's between them and the list here
     // was never listed. The next sync lists the folder again (found in review: 1,001 new
     // messages left one out till the next whole listing; the newest come newest first, and one
-    // kept here among them, newer than what came, left 999 out).
+    // kept here among them, newer than what came, left 999 out). A listing can come short of
+    // the newest asked for (Graph's entries with no id), so not only when it's a full thousand.
     let oldest_new = newest.last().is_some_and(|(id, _)| st.number_of(id).is_none_or(|n| !have.contains(&n)));
-    let overrun = opts.newest_only && newest.len() == window && oldest_new && newest.len() < total_here;
+    let overrun = opts.newest_only && oldest_new && newest.len() < total_here;
     let more_listed = part || overrun;
     // Only the newest, or a part: what they don't say stays, as what changed. A part took out the
     // older mail kept here that it didn't reach, and its sources with it (thousands of new
