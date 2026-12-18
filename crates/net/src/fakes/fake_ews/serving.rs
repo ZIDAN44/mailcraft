@@ -224,6 +224,17 @@ fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>, number: usize) 
             respond(&mut s, 200, &[], answer.as_bytes());
             continue;
         }
+        // Dropped before it's done ([`Data::dropped`]).
+        {
+            let mut d = shared.lock().unwrap();
+            if let Some(at) = d.dropped.iter().position(|n| *n == name) {
+                d.dropped.remove(at);
+                if let Some(n) = in_hand.take() {
+                    d.answered(n);
+                }
+                return;
+            }
+        }
         let (status, answer) = if doc.find("Autodiscover").is_some_and(|a| a.find("EMailAddress").is_some()) {
             (200, autodiscover(shared, &doc))
         } else {
@@ -232,7 +243,9 @@ fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>, number: usize) 
         // Done, and its answer cut off ([`Data::cut_answers`]).
         {
             let mut d = shared.lock().unwrap();
-            if let Some(at) = d.cut_answers.iter().position(|n| *n == name) {
+            // By its name, or its name and kind (`DeleteItem:HardDelete`).
+            let kind = doc.find("Body").and_then(|b| b.kids.first()).and_then(|o| o.attr("DeleteType")).map(|t| format!("{name}:{t}"));
+            if let Some(at) = d.cut_answers.iter().position(|n| *n == name || Some(n) == kind.as_ref()) {
                 d.cut_answers.remove(at);
                 if let Some(n) = in_hand.take() {
                     d.answered(n);

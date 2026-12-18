@@ -170,8 +170,13 @@ pub struct Data {
     /// The next `DeleteItem`s refused (access denied), so many of them.
     pub refuse_deletes: usize,
     /// Operations done, whose answer is then cut off (the connection closed instead), once each:
-    /// what the client can't tell from one never done.
+    /// what the client can't tell from one never done. Named alone, or with their kind
+    /// (`DeleteItem:HardDelete`).
     pub cut_answers: Vec<String>,
+    /// Operations dropped before they're done (the connection closed instead), once each.
+    pub dropped: Vec<String>,
+    /// The change keys items have, besides `ck` (by id): one changed tells the client so.
+    pub change_keys: Vec<(String, String)>,
     /// The `User-Agent` of each request.
     pub agents: Vec<String>,
     /// Refuse (HTTP 403) every request naming another `User-Agent` (issue #9: a server that lets
@@ -296,6 +301,8 @@ impl Default for Data {
             refuse_create_attachment: false,
             refuse_deletes: 0,
             cut_answers: Vec::new(),
+            dropped: Vec::new(),
+            change_keys: Vec::new(),
             agents: Vec::new(),
             only_agent: None,
             open: false,

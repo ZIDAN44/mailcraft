@@ -237,7 +237,7 @@ pub fn decode_base64(text: &str) -> Option<Vec<u8>> {
 }
 
 /// The largest picture a card's `PHOTO` is read as.
-pub const CARD_PHOTO_MAX: usize = 512 * 1024;
+const CARD_PHOTO_MAX: usize = 512 * 1024;
 
 /// A card's own picture, from the lines it keeps besides its fields (`extra`), when its `PHOTO`
 /// is in it (vCard 3's `ENCODING=b`, 2.1's bare `BASE64`, vCard 4's `data:` URI); `None` for one

@@ -310,23 +310,59 @@ pub(super) fn push_cards(c: &Client, pim: &Pim, out: &mut DavSync) {
                 take_back(c, &id, made(etag), format!("{}: {e}", k.card.display()), out);
                 continue;
             }
-            // Gone or not, nobody knows (the answer was cut off, say): the new one, whole, stays,
-            // and the old one may be there beside it.
-            Some(Err(e)) => out.errors.push(format!("{}: the copy before this change may still be there: {e}", k.card.display())),
+            // Gone or not, nobody knows (the answer was cut off, say): asked. Still there, the new
+            // one is taken back, as when refused; unknown still, the new one, whole, stays, and
+            // the old one may be there beside it.
+            Some(Err(e)) => match old.map(|old| still_there(c, old)) {
+                Some(Ok(true)) => {
+                    take_back(c, &id, made(etag), format!("{}: {e}", k.card.display()), out);
+                    continue;
+                }
+                Some(Ok(false)) | None => {}
+                Some(Err(_)) => out.errors.push(format!("{}: the copy before this change may still be there: {e}", k.card.display())),
+            },
         }
         out.pushed_cards.push(made(etag));
     }
 }
 
+/// Whether item `id` is still on the server: `false` once it's gone (deleted).
+fn still_there(c: &Client, id: &str) -> Result<bool> {
+    let asked = c.call_one(&format!(
+        "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape></m:ItemShape><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:GetItem>",
+        esc(id)
+    ));
+    match asked {
+        Ok(_) => Ok(true),
+        Err(e) if crate::ews::gone(&e) => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
 /// A contact made again (`made`, contact `id`) that couldn't take the old one's place, taken away
 /// again, and `why` said: the old one stays, and the card is sent again at the next sync. One
-/// that can't be taken away stays as the card's, so no other is made at the next sync: two are
-/// on the server then, the old one beside it, and that's said too.
+/// that's still there once it couldn't be taken away stays as the card's, so no other is made at
+/// the next sync: two are on the server then, the old one beside it, and that's said too. Whether
+/// it's there unknown, the card waits as it is: at worst it's made once more.
 fn take_back(c: &Client, id: &str, made: StoredCard, why: String, out: &mut DavSync) {
     out.errors.push(why);
-    if let Err(e) = delete(c, id) {
-        out.errors.push(format!("{}: a copy is there twice: {e}", made.card.display()));
-        out.pushed_cards.push(made);
+    // Gone for good: it was only just made, and would fill Deleted Items each time it's tried.
+    let gone = c.call_one(&format!(
+        "<m:DeleteItem DeleteType=\"HardDelete\" SendMeetingCancellations=\"SendToNone\" AffectedTaskOccurrences=\"AllOccurrences\">\
+         <m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:DeleteItem>",
+        esc(id)
+    ));
+    let Err(e) = gone else { return };
+    if crate::ews::gone(&e) {
+        return;
+    }
+    match still_there(c, id) {
+        Ok(false) => {}
+        Ok(true) => {
+            out.errors.push(format!("{}: a copy is there twice: {e}", made.card.display()));
+            out.pushed_cards.push(made);
+        }
+        Err(_) => out.errors.push(format!("{}: a copy may be there twice: {e}", made.card.display())),
     }
 }
 

@@ -13,6 +13,9 @@ use super::*;
 const PICTURES_AT_ONCE: usize = 8;
 /// Pictures read in one pass at most.
 const MAX_PICTURES: usize = 2000;
+/// Bytes of pictures read in one pass at most (as the server says their sizes): the others are
+/// read at the next passes, their cards saying meanwhile that they have one on the server.
+const MAX_PICTURE_BYTES: usize = 64 << 20;
 const MAX_PHOTO: usize = crate::ews::MAX_PHOTO;
 /// The line a card is given when its contact has a picture on the server that isn't in it.
 pub(super) use mailcraft_model::pim::PICTURE_ON_SERVER as ON_SERVER;
@@ -22,15 +25,16 @@ pub(super) fn has_picture(it: &El) -> bool {
     it.child("Attachments").is_some_and(|files| files.children("FileAttachment").any(is_photo))
 }
 
-/// How many bytes `b64` (base64, its padding at the end) decodes to.
+/// How many bytes `b64` (base64, its padding at the end, line breaks anywhere) decodes to.
 fn decoded_len(b64: &str) -> usize {
-    let padding = b64.bytes().rev().take_while(|b| *b == b'=').count().min(2);
-    (b64.len() / 4 * 3).saturating_sub(padding)
+    let len = b64.bytes().filter(|b| !b.is_ascii_whitespace()).count();
+    let padding = b64.bytes().rev().filter(|b| !b.is_ascii_whitespace()).take_while(|b| *b == b'=').count().min(2);
+    (len / 4 * 3).saturating_sub(padding)
 }
 
-/// The id of the attachment holding the picture of a contact as `GetItem` gave it, when it has
-/// one of a size that is read.
-fn picture_id(it: &El) -> Option<String> {
+/// The id of the attachment holding the picture of a contact as `GetItem` gave it, and its size,
+/// when it has one of a size that is read.
+fn picture_id(it: &El) -> Option<(String, usize)> {
     let files = it.child("Attachments")?;
     let file = files.children("FileAttachment").find(|f| is_photo(f))?;
     let size = file.text_of("Size").and_then(|s| s.trim().parse::<usize>().ok()).unwrap_or(0);
@@ -38,7 +42,7 @@ fn picture_id(it: &El) -> Option<String> {
         log::info!("a contact's picture of {size} bytes isn't read");
         return None;
     }
-    file.child("AttachmentId").and_then(|a| a.attr("Id")).map(str::to_string)
+    file.child("AttachmentId").and_then(|a| a.attr("Id")).map(|id| (id.to_string(), size))
 }
 
 /// The kind of picture `data` is, by how it starts: what `Card::set_photo` and Exchange's file
@@ -62,6 +66,7 @@ pub(super) fn kind_of(data: &[u8]) -> Option<&'static str> {
 /// already at hand (not changed since it was read) and which aren't asked for again. A picture
 /// the server won't give is left out (the contact has none here); a connection lost is an error.
 pub(super) fn read_pictures(c: &Client, items: &[El], known: &HashMap<String, Vec<u8>>) -> Result<HashMap<String, Vec<u8>>> {
+    let mut bytes = 0usize;
     let wanted: Vec<(String, String)> = items
         .iter()
         .filter_map(|it| {
@@ -69,9 +74,15 @@ pub(super) fn read_pictures(c: &Client, items: &[El], known: &HashMap<String, Ve
             if known.contains_key(id) {
                 return None;
             }
-            Some((id.to_string(), picture_id(it)?))
+            let (attachment, size) = picture_id(it)?;
+            Some((id.to_string(), attachment, size))
         })
         .take(MAX_PICTURES)
+        .take_while(|(_, _, size)| {
+            bytes = bytes.saturating_add(*size);
+            bytes <= MAX_PICTURE_BYTES
+        })
+        .map(|(id, attachment, _)| (id, attachment))
         .collect();
     let mut found = HashMap::new();
     for chunk in wanted.chunks(PICTURES_AT_ONCE) {

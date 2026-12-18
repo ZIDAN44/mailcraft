@@ -180,6 +180,11 @@ fn pictures_at_hand(pim: &Pim, book: &str, prefix: &str, items: &[El]) -> std::c
     for it in items {
         let Some(id) = it.child("ItemId").and_then(|i| i.attr("Id")) else { continue };
         let (href, key) = (format!("{prefix}{id}"), change_key(it));
+        // Only while the server's contact has a picture (one taken off it, as one never attached,
+        // isn't shown from here).
+        if !photo::has_picture(it) {
+            continue;
+        }
         let kept = pim.cards.iter().find(|k| k.book == book && k.href == href && k.etag == key && !k.dirty);
         if let Some(data) = kept.and_then(|k| mailcraft_mime::vcard_photo(&k.card.extra)) {
             known.insert(id.to_string(), data);

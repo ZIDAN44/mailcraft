@@ -112,7 +112,8 @@ fn real_contact_photos_come_from_carddav() {
 
 /// An Exchange contact's own picture (the file attached to it that Outlook shows as its photo),
 /// on a real server on this computer (`MAILCRAFT_REAL_EXCHANGE_CONTACT`: the server's EWS address,
-/// the account's address and sign-in name, its password and the address of a contact that has a picture): read into the contact
+/// the account's address and sign-in name, its password and the address of a contact that has a
+/// picture): read into the contact
 /// and shown for them; and kept on the server when the contact is changed here.
 #[test]
 #[ignore = "needs an Exchange server in MAILCRAFT_REAL_EXCHANGE_CONTACT"]

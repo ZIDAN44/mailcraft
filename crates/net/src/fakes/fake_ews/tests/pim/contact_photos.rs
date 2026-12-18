@@ -310,25 +310,36 @@ fn a_picture_not_found_while_its_read_isnt_taken_for_none() {
 
 /// The old contact's deletion: refused, the new one is taken away and the old one stays; refused
 /// and the new one can't be taken away either, the new one is the card's (no other is made at the
-/// next sync) and both stay, each with the picture; its answer cut off (deleted or not, nobody
-/// knows), the new one stays, with the picture.
+/// next sync) and both stay, each with the picture. Its answer lost, the old one is asked about:
+/// gone (it was done), the new one stays, with the picture; still there (it wasn't), the new one
+/// is taken away, as when refused, so no copy is left.
 #[test]
 fn a_contact_made_again_is_taken_back_only_when_the_old_one_surely_stays() {
-    for (refused, cut) in [(1, false), (2, false), (0, true)] {
+    for (refused, cut) in [(1, false), (2, false), (0, true), (0, false), (1, true)] {
         let (d, contacts) = mailbox(Some(JPEG));
         let server = serve(d);
         let ana = ana_changed(&server);
         {
             let mut d = server.data.lock().unwrap();
             d.refuse_deletes = refused;
-            if cut {
+            if cut && refused == 1 {
+                // Refused, then the new one's deletion done and its answer cut off: asked, gone.
+                d.cut_answers.push("DeleteItem:HardDelete".into());
+            } else if cut {
                 d.cut_answers.push("DeleteItem".into());
+            } else if refused == 0 {
+                // Dropped, not done: the old one is still there, as asked once the answer is lost.
+                d.dropped.push("DeleteItem".into());
             }
         }
         let sync = crate::ews_pim::sync(&client(&server), &Pim { cards: vec![ana], ..Default::default() }, 1_792_000_100).unwrap();
         let left = anas(&server, &contacts);
         assert!(left.iter().all(|(_, has)| *has), "every one with its picture: {left:?}");
         match (refused, cut) {
+            (1, true) => {
+                assert_eq!(left.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["K1"], "{:?}", sync.errors);
+                assert!(sync.pushed_cards.is_empty(), "the new one is gone: not the card's");
+            }
             (1, _) => {
                 assert_eq!(left.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["K1"], "{:?}", sync.errors);
                 assert!(sync.pushed_cards.is_empty());
@@ -338,11 +349,62 @@ fn a_contact_made_again_is_taken_back_only_when_the_old_one_surely_stays() {
                 assert_eq!(sync.pushed_cards.len(), 1, "the new one is the card's");
                 assert!(sync.errors.iter().any(|e| e.contains("twice")), "{:?}", sync.errors);
             }
-            _ => {
+            (_, true) => {
                 assert_eq!(left.len(), 1, "{:?}", sync.errors);
                 assert_ne!(left[0].0, "K1", "the new one stays");
                 assert_eq!(sync.pushed_cards.len(), 1);
             }
+            _ => {
+                assert_eq!(left.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["K1"], "the old one alone: {:?}", sync.errors);
+                assert!(sync.pushed_cards.is_empty(), "sent again at the next sync");
+            }
         }
     }
+}
+
+/// A contact made here with a picture (no contact on the server yet) has it attached.
+#[test]
+fn a_contact_made_here_has_its_picture() {
+    let (d, contacts) = mailbox(None);
+    let server = serve(d);
+    let mut card = Card { uid: "n1".into(), name: "Cleo".into(), ..Default::default() };
+    card.set_photo(Some(("jpeg", JPEG)));
+    let made = StoredCard { book: crate::ews_pim::CONTACTS.into(), card, dirty: true, ..Default::default() };
+    let sync = crate::ews_pim::sync(&client(&server), &Pim { cards: vec![made], ..Default::default() }, 1_792_000_000).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    let d = server.data.lock().unwrap();
+    let cleo = d.pim.iter().find(|p| p.folder == contacts && p.el.text_of("DisplayName") == Some("Cleo")).unwrap();
+    let file = d.attachments.iter().find(|a| a.photo && cleo.el.kids.iter().any(|k| k.name == "Attachments" && xml(k).contains(&a.id)));
+    assert_eq!(file.map(|f| f.bytes.as_slice()), Some(JPEG));
+}
+
+/// A picture changed on the server, the contact's change key with it, is read again; one taken
+/// off isn't shown from what was kept.
+#[test]
+fn a_picture_changed_on_the_server_is_read_again() {
+    let (d, _) = mailbox(Some(JPEG));
+    let server = serve(d);
+    let c = client(&server);
+    let first = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let other: &[u8] = b"\x89PNG another";
+    {
+        let mut d = server.data.lock().unwrap();
+        d.attachments.clear();
+        for p in d.pim.iter_mut().filter(|p| p.id == "K1") {
+            p.el.kids.retain(|k| k.name != "Attachments" && k.name != "HasPicture");
+        }
+        d.contact_picture("K1", other);
+        d.change_keys.push(("K1".into(), "ck-2".into()));
+    }
+    let second = crate::ews_pim::sync(&c, &Pim { cards: first.cards.clone(), ..Default::default() }, 1_792_000_100).unwrap();
+    assert_eq!(picture_of(&second, "Ana").as_deref(), Some(other), "read again");
+    {
+        let mut d = server.data.lock().unwrap();
+        d.attachments.clear();
+        for p in d.pim.iter_mut().filter(|p| p.id == "K1") {
+            p.el.kids.retain(|k| k.name != "Attachments" && k.name != "HasPicture");
+        }
+    }
+    let third = crate::ews_pim::sync(&c, &Pim { cards: second.cards.clone(), ..Default::default() }, 1_792_000_200).unwrap();
+    assert_eq!(picture_of(&third, "Ana"), None, "taken off on the server");
 }

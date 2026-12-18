@@ -113,7 +113,14 @@ impl Data {
                 let mut el = el.clone();
                 el.kids.insert(
                     0,
-                    El { name: "ItemId".into(), attrs: vec![("Id".into(), id.clone()), ("ChangeKey".into(), "ck".into())], ..Default::default() },
+                    El {
+                        name: "ItemId".into(),
+                        attrs: vec![
+                            ("Id".into(), id.clone()),
+                            ("ChangeKey".into(), self.change_keys.iter().find(|(i, _)| *i == id).map_or("ck".into(), |(_, k)| k.clone())),
+                        ],
+                        ..Default::default()
+                    },
                 );
                 // Each item's own rights (`item:EffectiveRights`), when asked for.
                 let mut fields = Vec::new();
