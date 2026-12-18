@@ -574,6 +574,26 @@ fn a_content_id_refused_is_not_asked_again() {
     assert_eq!(asked, 3, "twice for the first, once for the next");
 }
 
+/// Found in review: a picture the body shows comes as one with its text first, its `contentId`
+/// asked by the file's type; from a server that refuses that, as a file, till the whole message.
+#[test]
+fn a_picture_the_body_shows_comes_inline_with_the_text_first() {
+    let shown = |refused: bool| {
+        let mut d = Data { no_cast_select: refused, ..Data::default() };
+        let inbox = d.folder("Inbox", None, Some("inbox"));
+        let raw = "From: Sam <sam@contoso.example>\r\nSubject: Logo\r\nMessage-ID: <logo@x>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=b\r\n\r\n--b\r\nContent-Type: text/html\r\n\r\n<p>Hi</p><img src=\"cid:logo-1@contoso.example\">\r\n--b\r\nContent-Type: image/png; name=logo.png\r\nContent-Disposition: inline; filename=logo.png\r\nContent-ID: <logo-1@contoso.example>\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n--b--\r\n";
+        let id = d.deliver(&inbox, raw.as_bytes(), false, "2024-05-06T10:00:00Z");
+        let server = serve(d);
+        let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+        let text = String::from_utf8(c.download_text(&id).unwrap().unwrap()).unwrap();
+        let first = server.data.lock().unwrap().calls.iter().find(|c| c.contains("expand=attachments")).cloned().unwrap_or_default();
+        assert!(first.contains("microsoft.graph.fileAttachment/contentId"), "{first}");
+        text.contains("Content-ID: <logo-1@contoso.example>")
+    };
+    assert!(shown(false), "the picture with its Content-ID");
+    assert!(!shown(true), "refused: a file till the whole message comes");
+}
+
 fn text_first_comes(mut d: Data, name: &str) {
     let inbox = d.folder("Inbox", None, Some("inbox"));
     let big = "A".repeat(3 << 20);

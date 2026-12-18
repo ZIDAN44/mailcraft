@@ -178,6 +178,8 @@ impl Data {
             }
             ("GET", ["me", "messages", id]) if query.contains("$expand=attachments") => match self.message(id) {
                 Some(m) => {
+                    // A file's `contentId` only when it's asked for, as Graph gives what's selected.
+                    let content_id = query.contains("fileAttachment/contentId");
                     let mut v = self.message_json(m);
                     let p = mailcraft_mime::parse(&m.raw);
                     v["body"] = json!({"contentType": "text", "content": p.as_ref().map(|p| p.text.clone())});
@@ -185,7 +187,7 @@ impl Data {
                         .map(|p| p
                             .attachments
                             .iter()
-                            .map(|a| json!({"@odata.type": "#microsoft.graph.fileAttachment", "name": a.name, "contentType": a.mime, "size": a.size, "isInline": a.inline, "contentId": a.content_id}))
+                            .map(|a| json!({"@odata.type": "#microsoft.graph.fileAttachment", "name": a.name, "contentType": a.mime, "size": a.size, "isInline": a.inline, "contentId": a.content_id.as_ref().filter(|_| content_id)}))
                             .collect::<Vec<_>>())
                         .unwrap_or_default());
                     ok(v)
