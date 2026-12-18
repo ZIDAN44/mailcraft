@@ -32,6 +32,16 @@ const WORDS: &[&str] = &[
     "vedlægger",
     "se bilag",
     "se bilaget",
+    // Swedish
+    "bifogad",
+    "bifogat",
+    "bifogade",
+    "bifogar",
+    "bifogning",
+    "bilaga",
+    "bilagan",
+    "bilagor",
+    "bilagorna",
     // German
     "anhang",
     "anhänge",
@@ -210,6 +220,7 @@ mod tests {
         assert_eq!(says_attached("Die Rechnung finden Sie im Anhang."), Some("Anhang"), "as written");
         assert_eq!(says_attached("Je vous envoie la Pièce Jointe demain"), Some("Pièce Jointe"));
         assert_eq!(says_attached("Se den vedhæftede faktura."), Some("vedhæftede"));
+        assert_eq!(says_attached("Se den bifogade fakturan."), Some("bifogade"));
         assert_eq!(says_attached("请查收附件"), Some("附件"));
         assert_eq!(says_attached("ملف مرفق"), Some("مرفق"));
         assert_eq!(says_attached("Te adjunto el informe."), Some("Te adjunto"));
