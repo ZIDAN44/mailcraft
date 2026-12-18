@@ -221,7 +221,14 @@ fn downloads_before_a_stop_are_kept() {
         let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
         let mut st = crate::jmap::State::default();
         crate::graph::list_folders(&c, &mut st, "a1").unwrap();
-        assert!(crate::graph::sync_folder(&c, &mut st, store, "a1", "INBOX", &crate::sync::SyncOptions::default()).is_err());
+        // Found in review: those were kept but never shown, the list as it was till the next change.
+        let here = || store.load_folder("a1", "INBOX").unwrap().messages.iter().filter(|m| store.has_body(&m.key)).count();
+        let mut shown = 0;
+        let opts = crate::sync::SyncOptions::default();
+        let removals = store.removals("a1");
+        let synced = crate::graph::sync_folder_as(&c, &mut st, store, "a1", "INBOX", &opts, removals, &mut || shown = here());
+        assert!(synced.is_err());
+        assert_eq!(shown, 2, "shown with the two that came");
     });
 }
 

@@ -28,8 +28,8 @@ impl KeepAlive {
 
     /// Whether a connection is kept and the server hasn't closed it.
     #[cfg(test)]
-    fn open(&self) -> bool {
-        self.conn.as_ref().is_some_and(|(c, _)| c.still_open())
+    fn open(&mut self) -> bool {
+        self.conn.as_mut().is_some_and(|(c, _)| c.still_open())
     }
 
     /// Send `req`, retrying on HTTP 429 up to [`BUSY_ROUNDS`] attempts.
@@ -72,8 +72,12 @@ impl KeepAlive {
             let mut c = Conn::open(&hop_url)?;
             return c.send(&hop_req);
         }
-        let reused = self.conn.take().filter(|(c, at)| at.elapsed() < IDLE_MAX && c.still_open() && c.reaches(&hop_url));
-        if let Some((mut c, _)) = reused {
+        let kept = self.conn.take().map(|(c, at)| (c, at.elapsed()));
+        if let Some((mut c, idle)) = kept
+            && idle < IDLE_MAX
+            && c.reaches(&hop_url)
+            && c.still_open()
+        {
             match c.send(&hop_req) {
                 Ok(resp) => {
                     if c.usable() {
@@ -99,7 +103,7 @@ impl KeepAlive {
 #[cfg(test)]
 impl Client {
     pub(crate) fn conn_open(&self) -> bool {
-        self.conn.borrow().open()
+        self.conn.borrow_mut().open()
     }
 }
 

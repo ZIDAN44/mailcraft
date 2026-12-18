@@ -316,7 +316,7 @@ impl Conn {
 
     /// [`Conn::usable`], and the server hasn't closed it since the last answer: for a connection
     /// kept a while, before a request that can't be sent twice.
-    pub fn still_open(&self) -> bool {
+    pub fn still_open(&mut self) -> bool {
         !self.closing && self.s.quiet()
     }
 
