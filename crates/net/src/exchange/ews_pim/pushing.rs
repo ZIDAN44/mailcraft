@@ -263,7 +263,7 @@ pub(super) fn push_cards(c: &Client, pim: &Pim, out: &mut DavSync) {
         // was: made again, the contact would lose it. One removed here isn't. Not read, the
         // contact isn't changed.
         let kept = match old {
-            Some(old) if picture.is_none() && k.card.extra.iter().any(|l| l == super::photo::ON_SERVER) => {
+            Some(old) if picture.is_none() && k.card.extra.iter().any(|l| mailcraft_model::pim::is_picture_note(l)) => {
                 match super::photo::server_picture(c, old) {
                     Ok(kept) => kept,
                     Err(e) => {

@@ -30,6 +30,15 @@ pub const LOCAL: &str = "local";
 /// time): written again, the contact keeps that picture. A picture chosen or taken away here takes
 /// it off.
 pub const PICTURE_ON_SERVER: &str = "X-MAILCRAFT-EXCHANGE-PICTURE:on-server";
+/// As [`PICTURE_ON_SERVER`], for a picture read that a card can't keep (not a picture of a kind it
+/// keeps): not read again while the contact is as it was.
+pub const PICTURE_UNREADABLE: &str = "X-MAILCRAFT-EXCHANGE-PICTURE:unreadable";
+
+/// Whether `line` of a card is one of those notes of a picture on the server ([`PICTURE_ON_SERVER`],
+/// [`PICTURE_UNREADABLE`]): MailCraft's, nothing of the contact's.
+pub fn is_picture_note(line: &str) -> bool {
+    line == PICTURE_ON_SERVER || line == PICTURE_UNREADABLE
+}
 
 /// The id of an Exchange (EWS) account's own calendar.
 pub const EWS_CALENDAR: &str = "ews:calendar";

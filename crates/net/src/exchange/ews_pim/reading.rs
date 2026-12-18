@@ -144,13 +144,13 @@ fn found_group(c: &Client, email: &str, why: &NetError) -> Option<FoundGroup> {
 /// The account's contacts, read again: its people, with their pictures, and how the folder's
 /// named. A picture isn't read again for a contact the server hasn't changed since (its change
 /// key is the same): the one kept is put back.
-pub(super) fn read_contacts(c: &Client, pim: &Pim, out: &mut DavSync) -> Result<BookInfo> {
+pub(super) fn read_contacts(c: &Client, pim: &Pim, out: &mut DavSync, budget: &photo::Budget) -> Result<BookInfo> {
     match items(c, "contacts") {
         Ok(read) => {
             read.say(out, "Contacts");
             // The pictures at hand, of contacts that are as they were.
             let known = pictures_at_hand(pim, CONTACTS, "contact:", &read.items);
-            let read = read.with_pictures(c, known)?;
+            let read = read.with_pictures(c, known, budget)?;
             for it in &read.items {
                 if let Some(mut card) = card_of(it) {
                     read.give_picture(&mut card, it);
@@ -174,9 +174,10 @@ fn change_key(it: &El) -> String {
 }
 
 /// The pictures kept in `book`'s cards (their href `prefix` and the contact's id) of the contacts
-/// among `items` that the server hasn't changed since (the same change key): not read again.
-fn pictures_at_hand(pim: &Pim, book: &str, prefix: &str, items: &[El]) -> std::collections::HashMap<String, Vec<u8>> {
-    let mut known = std::collections::HashMap::new();
+/// among `items` that the server hasn't changed since (the same change key), and those known not
+/// to be one a card keeps: not read again.
+fn pictures_at_hand(pim: &Pim, book: &str, prefix: &str, items: &[El]) -> photo::Pictures {
+    let mut known = photo::Pictures::default();
     for it in items {
         let Some(id) = it.child("ItemId").and_then(|i| i.attr("Id")) else { continue };
         let (href, key) = (format!("{prefix}{id}"), change_key(it));
@@ -185,9 +186,11 @@ fn pictures_at_hand(pim: &Pim, book: &str, prefix: &str, items: &[El]) -> std::c
         if !photo::has_picture(it) {
             continue;
         }
-        let kept = pim.cards.iter().find(|k| k.book == book && k.href == href && k.etag == key && !k.dirty);
-        if let Some(data) = kept.and_then(|k| mailcraft_mime::vcard_photo(&k.card.extra)) {
-            known.insert(id.to_string(), data);
+        let Some(kept) = pim.cards.iter().find(|k| k.book == book && k.href == href && k.etag == key && !k.dirty) else { continue };
+        if let Some(data) = mailcraft_mime::vcard_photo(&kept.card.extra) {
+            known.found.insert(id.to_string(), data);
+        } else if kept.card.extra.iter().any(|l| l == photo::UNREADABLE) {
+            known.unreadable.insert(id.to_string());
         }
     }
     known
@@ -195,14 +198,15 @@ fn pictures_at_hand(pim: &Pim, book: &str, prefix: &str, items: &[El]) -> std::c
 
 impl Read {
     /// The picture read for `card`'s contact (`it`) put in it; when its contact has one that
-    /// wasn't read, the card says so ([`photo::ON_SERVER`]).
+    /// isn't in it, the card says so ([`photo::ON_SERVER`], [`photo::UNREADABLE`]).
     pub(super) fn give_picture(&self, card: &mut Card, it: &El) {
-        if let Some(data) = self.pictures.get(&card.uid)
+        if let Some(data) = self.pictures.found.get(&card.uid)
             && let Some(kind) = photo::kind_of(data)
         {
             card.set_photo(Some((kind, data)));
         } else if photo::has_picture(it) {
-            card.extra.push(photo::ON_SERVER.to_string());
+            let note = if self.pictures.unreadable.contains(&card.uid) { photo::UNREADABLE } else { photo::ON_SERVER };
+            card.extra.push(note.to_string());
         }
     }
 }
@@ -210,7 +214,14 @@ impl Read {
 /// The organisation's shared contacts and calendars kept as public folders (on-premises
 /// Exchange): read-only, as Outlook shows them under Public Folders. A server without public
 /// folders has none. Found in the tree the folder listing before walked, when there was one.
-pub(super) fn read_public(c: &Client, pim: &Pim, out: &mut DavSync, calendars: &mut Vec<CalendarInfo>, books: &mut Vec<BookInfo>) {
+pub(super) fn read_public(
+    c: &Client,
+    pim: &Pim,
+    out: &mut DavSync,
+    calendars: &mut Vec<CalendarInfo>,
+    books: &mut Vec<BookInfo>,
+    budget: &photo::Budget,
+) {
     let list = match c.public_pim_folders() {
         Ok(list) => list,
         // A server with public folders that won't list them says why; one without has none.
@@ -230,8 +241,8 @@ pub(super) fn read_public(c: &Client, pim: &Pim, out: &mut DavSync, calendars: &
         let (id, name, class) = (f.id, f.path, f.class);
         let key = format!("public:{id}");
         let extra = if class.starts_with("IPF.Contact") { "" } else { RECURRENCE };
-        let contacts_folder = class.starts_with("IPF.Contact");
-        let found = match public_items(c, pim, &id, f.replica.as_deref(), f.total, extra, contacts_folder) {
+        let pictures = class.starts_with("IPF.Contact").then_some(budget);
+        let found = match public_items(c, pim, &id, f.replica.as_deref(), f.total, extra, pictures) {
             Ok(read) => {
                 read.say(out, &name);
                 read
@@ -241,7 +252,7 @@ pub(super) fn read_public(c: &Client, pim: &Pim, out: &mut DavSync, calendars: &
                 continue;
             }
         };
-        if contacts_folder {
+        if pictures.is_some() {
             for it in &found.items {
                 if let Some(mut card) = card_of(it) {
                     found.give_picture(&mut card, it);
@@ -286,7 +297,7 @@ pub(super) struct Read {
     pub(super) items: Vec<El>,
     /// The pictures of the contacts among them (by contact id), when they were asked for
     /// ([`Read::with_pictures`]).
-    pub(super) pictures: std::collections::HashMap<String, Vec<u8>>,
+    pub(super) pictures: photo::Pictures,
     /// How many the server refused (not those gone since they were listed), and why the first.
     refused: usize,
     why: String,
@@ -295,9 +306,10 @@ pub(super) struct Read {
 impl Read {
     /// The contacts' pictures read too, those of `known` (contacts as they were, their picture at
     /// hand) put back and not asked for again.
-    pub(super) fn with_pictures(mut self, c: &Client, known: std::collections::HashMap<String, Vec<u8>>) -> Result<Read> {
-        self.pictures = photo::read_pictures(c, &self.items, &known)?;
-        self.pictures.extend(known);
+    pub(super) fn with_pictures(mut self, c: &Client, known: photo::Pictures, budget: &photo::Budget) -> Result<Read> {
+        self.pictures = photo::read_pictures(c, &self.items, &known, budget)?;
+        self.pictures.found.extend(known.found);
+        self.pictures.unreadable.extend(known.unreadable);
         Ok(self)
     }
 
@@ -443,16 +455,22 @@ pub(super) fn with_changed_occurrences(c: &Client, items: &mut Vec<El>, extra: &
 /// mailbox, and reading it is routed there (asked for by the GUID the folder names); a server
 /// that answers without that (older ones, a single public folder mailbox) is asked plainly
 /// first.
-pub(super) fn public_items(c: &Client, pim: &Pim, id: &str, replica: Option<&str>, total: u32, extra: &str, pictures: bool) -> Result<Read> {
+pub(super) fn public_items(
+    c: &Client,
+    pim: &Pim,
+    id: &str,
+    replica: Option<&str>,
+    total: u32,
+    extra: &str,
+    pictures: Option<&photo::Budget>,
+) -> Result<Read> {
     let folder = format!("<t:FolderId Id=\"{}\"/>", esc(id));
     // A contacts folder's pictures are read where its items were: in the same mailbox.
     let read = || {
         let read = items_in(c, &folder, extra)?;
-        if !pictures {
-            return Ok(read);
-        }
+        let Some(budget) = pictures else { return Ok(read) };
         let known = pictures_at_hand(pim, &format!("public:{id}"), "public:", &read.items);
-        read.with_pictures(c, known)
+        read.with_pictures(c, known, budget)
     };
     let plain = read();
     let Some(guid) = replica else { return plain };

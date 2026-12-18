@@ -36,6 +36,8 @@ pub struct Pass {
     again: Vec<PimFolder>,
     /// Whether what was sent has been told ([`Pass::sent`]).
     told: bool,
+    /// What's left of the bytes of contacts' pictures this pass reads, in every folder.
+    pictures: super::photo::Budget,
 }
 
 impl Pass {
@@ -52,6 +54,7 @@ impl Pass {
             read: Vec::new(),
             again: Vec::new(),
             told: false,
+            pictures: super::photo::budget(),
         }
     }
 
@@ -127,7 +130,7 @@ impl Pass {
                 out.cards.retain(|k| k.book != CONTACTS);
                 out.synced_books.retain(|id| id != CONTACTS);
                 self.books.retain(|b| b.id != CONTACTS);
-                self.books.insert(0, read_contacts(c, pim, out)?);
+                self.books.insert(0, read_contacts(c, pim, out, &self.pictures)?);
             }
             PimFolder::Tasks | PimFolder::Notes => {}
         }
@@ -183,14 +186,14 @@ impl Pass {
             Step::Shared(..) => {
                 // None left: on to the contacts, now.
                 if contacts {
-                    self.books.push(read_contacts(c, pim, out)?);
+                    self.books.push(read_contacts(c, pim, out, &self.pictures)?);
                     self.read.push(PimFolder::Contacts);
                 }
                 Step::Contacts
             }
             Step::Contacts => {
                 if !only {
-                    read_public(c, pim, out, &mut self.calendars, &mut self.books);
+                    read_public(c, pim, out, &mut self.calendars, &mut self.books, &self.pictures);
                 }
                 Step::Public
             }

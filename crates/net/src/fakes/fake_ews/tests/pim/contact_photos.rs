@@ -408,3 +408,23 @@ fn a_picture_changed_on_the_server_is_read_again() {
     let third = crate::ews_pim::sync(&c, &Pim { cards: second.cards.clone(), ..Default::default() }, 1_792_000_200).unwrap();
     assert_eq!(picture_of(&third, "Ana"), None, "taken off on the server");
 }
+
+/// A picture read that a card can't keep (not a picture of a kind it keeps) isn't asked for again
+/// while the contact is as it was, so it doesn't hold up the others; changed, it's asked again.
+#[test]
+fn an_unreadable_picture_isnt_asked_for_again() {
+    let (d, _) = mailbox(Some(b"not a picture"));
+    let server = serve(d);
+    let c = client(&server);
+    let first = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let ana = first.cards.iter().find(|k| k.card.name == "Ana").unwrap();
+    assert!(ana.card.extra.iter().any(|l| l == mailcraft_model::pim::PICTURE_UNREADABLE));
+    assert_eq!(asked(&server, "GetAttachment"), 1);
+    let second = crate::ews_pim::sync(&c, &Pim { cards: first.cards.clone(), ..Default::default() }, 1_792_000_100).unwrap();
+    assert_eq!(asked(&server, "GetAttachment"), 1, "not asked for again");
+    let ana = second.cards.iter().find(|k| k.card.name == "Ana").unwrap();
+    assert!(ana.card.extra.iter().any(|l| l == mailcraft_model::pim::PICTURE_UNREADABLE), "still said");
+    server.data.lock().unwrap().change_keys.push(("K1".into(), "ck-2".into()));
+    crate::ews_pim::sync(&c, &Pim { cards: second.cards.clone(), ..Default::default() }, 1_792_000_200).unwrap();
+    assert_eq!(asked(&server, "GetAttachment"), 2, "changed: asked again");
+}

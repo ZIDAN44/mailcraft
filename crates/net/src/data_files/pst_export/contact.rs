@@ -94,7 +94,7 @@ fn files(card: &Card, photo: bool) -> (Vec<File>, Vec<String>) {
     let (mut files, mut rest) = (Vec::new(), Vec::new());
     for line in &card.extra {
         // MailCraft's own note of an Exchange picture it hadn't read: nothing of the contact's.
-        if line == mailcraft_model::pim::PICTURE_ON_SERVER {
+        if mailcraft_model::pim::is_picture_note(line) {
             continue;
         }
         let (name, params, value) = parts(line);
