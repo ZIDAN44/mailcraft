@@ -111,10 +111,42 @@ pub(crate) fn sync_folder_as<W: Window>(
     // older mail kept here that it didn't reach, and its sources with it (thousands of new
     // messages in a folder that kept a few hundred): only the listing that ends it takes any out.
     let listing = if opts.newest_only || part { Listing::Changes(newest, listed, Vec::new()) } else { Listing::Newest(newest, listed) };
-    let mut report = apply_listing(c, st, store, (account, seen), folder, &SyncOptions { window, ..*opts }, listing, counts, midway)?;
+    // How far it has come against the folder's whole, not the part listed now (found on a real
+    // server: a thousand listed of 1,253 said 1,000 of 1,000, the listing never shown).
+    let mut whole = Whole { midway, total: crate::sync::to_list(counts.0, opts) };
+    let mut report = apply_listing(c, st, store, (account, seen), folder, &SyncOptions { window, ..*opts }, listing, counts, &mut whole)?;
     report.more_ahead |= more_listed;
     report.more_listed = more_listed;
     Ok(report)
+}
+
+/// A [`Midway`] whose progress counts against the folder's whole `total`, for a listing of a
+/// part of it.
+struct Whole<'a> {
+    midway: &'a mut dyn Midway,
+    total: u32,
+}
+
+impl Midway for Whole<'_> {
+    fn waiting(&mut self, fs: &mut FolderState) {
+        self.midway.waiting(fs);
+    }
+
+    fn saved(&mut self) {
+        self.midway.saved();
+    }
+
+    fn shown(&mut self) {
+        self.midway.shown();
+    }
+
+    fn progress(&mut self, p: SyncProgress) {
+        self.midway.progress(SyncProgress { total: self.total, ..p });
+    }
+
+    fn going_on(&self) -> bool {
+        self.midway.going_on()
+    }
 }
 
 /// The folder's cache brought up to what its server said (`listing`; the folder's `counts`,

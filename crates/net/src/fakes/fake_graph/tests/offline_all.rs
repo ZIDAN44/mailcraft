@@ -405,6 +405,35 @@ fn more_new_mail_than_a_short_newest_take_lists_the_folder_again() {
     assert_eq!(store.load_folder("a1", "INBOX").unwrap().messages.len(), 2501, "the rest listed");
 }
 
+/// Found on a real server: a big folder listed a part at a time said the part as its total
+/// (1,000 of 1,000 listed), so how far its listing had come never showed.
+#[test]
+fn a_part_listed_counts_against_the_whole_folder() {
+    #[derive(Default)]
+    struct Said(Vec<(u32, u32)>);
+    impl crate::sync::Midway for Said {
+        fn waiting(&mut self, _: &mut mailcraft_store::FolderState) {}
+        fn saved(&mut self) {}
+        fn shown(&mut self) {}
+        fn progress(&mut self, p: mailcraft_model::SyncProgress) {
+            self.0.push((p.listed, p.total));
+        }
+    }
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    notes(&mut d, &inbox, 2500);
+    let server = serve(d);
+    let store = crate::fake::store("graph-part-progress");
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = mailcraft_jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    let opts = crate::sync::SyncOptions { window: usize::MAX, prefetch: 0, ..Default::default() };
+    let mut said = Said::default();
+    let r = crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, 0, &mut said).unwrap();
+    assert!(r.more_listed);
+    assert_eq!(said.0.last(), Some(&(1000, 2500)), "{:?}", said.0);
+}
+
 /// The worker lists a big folder whole once, then only its newest before each next batch of
 /// downloads ahead, till every message is here.
 #[test]
