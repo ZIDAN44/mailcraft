@@ -56,14 +56,14 @@ pub use attachments::{IndexStats, index_doc_stats};
 pub use attachments::{REACTIONS, is_reaction_text, reaction};
 use attachments::{attached, fields, files_of, has_real_attachments, header_raw, reaction_of};
 use files::attachment_name;
-pub use files::{harmless_to_open, mime_from_name, runs_code, sanitize_filename};
+pub use files::{harmless_to_open, mime_from_name, runs_code, sanitize_filename, title_filename};
 use hidden::hidden_text_where;
 pub use hidden::{HIDDEN_WORDS_MIN, hidden_text};
 use html::*;
 pub use html::*;
 pub use outgoing::{
-    COPY_HEADER, Draft, InlinePicture, OutAttachment, OutCalendar, REPORT_STATUS, SOURCE_HEADER, SUBJECT_MAX, build, clean_subject, new_message_id,
-    same_source, sending_options, with_date, with_subject,
+    COPY_HEADER, Draft, InlinePicture, OutAttachment, OutCalendar, REPORT_STATUS, SOURCE_HEADER, SUBJECT_MAX, build, clean_subject,
+    follows_recipients, new_message_id, same_source, sending_options, with_date, with_subject,
 };
 use outgoing::{b_addr, b_list, fnv, forward_of};
 pub use photos::without_location;

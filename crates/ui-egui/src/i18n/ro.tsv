@@ -744,6 +744,7 @@
 	Cut	Taie
 	Copy	Copiază
 	Paste	Lipește
+	Paste as plain text	Lipește ca text simplu
 	Select all	Selectează tot
 	Link…	Link…
 	Open link	Deschide linkul
@@ -918,6 +919,7 @@
 	On this computer	Pe acest computer
 	Open…	Deschide…
 	Remove account	Elimină cont
+	Account added: {address}	Cont adăugat: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Salvează regulile într-un fișier, pentru a le păstra sau a le folosi pe alt computer.
 	Rules saved in {file}: {n}	Reguli salvate în {file}: {n}
 	Save {n} Selected…	Salvează selecția ({n})…
@@ -987,7 +989,7 @@ month	May	mai
 	Close anyway	Închide oricum
 	Edit notes	Modifică notele
 	Getting them from the server…	Se aduc de pe server…
-	Messages download when you open them and are held in memory only: nothing is written to this computer. Changes made while offline, mail still waiting to be sent, and calendars, contacts and notes kept only in MailCraft are lost when it closes (you're asked first).	Mesajele se descarcă la deschidere și sunt păstrate doar în memorie: nimic nu este scris pe acest computer. Modificările făcute offline, mailurile încă în așteptarea trimiterii și calendarele, contactele și notele păstrate doar în MailCraft se pierd la închidere (ți se cere confirmarea înainte).
+	Messages download when you open them and are held in memory only: nothing is written to this computer. Changes made while offline, mail still waiting to be sent, and calendars, contacts, notes and tasks kept only in MailCraft are lost when it closes (you're asked first).	Mesajele se descarcă la deschidere și sunt păstrate doar în memorie: nimic nu este scris pe acest computer. Modificările făcute offline, mailurile încă în așteptarea trimiterii și calendarele, contactele, notele și activitățile păstrate doar în MailCraft se pierd la închidere (ți se cere confirmarea înainte).
 	Mail older than what's kept here is only on the server.	Mailurile mai vechi decât cele păstrate aici sunt doar pe server.
 	Search the server	Caută pe server
 	Searching the server…	Se caută pe server…
@@ -1100,6 +1102,7 @@ month	May	mai
 	Clear	Șterge
 	No results. Try fewer words.	Niciun rezultat. Încearcă cu mai puține cuvinte.
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	Această actualizare nu a fost trimisă de organizatorul întâlnirii, deci nu poate modifica calendarul tău.
+	You don't organize this meeting, so this message can't change your calendar.	Nu organizezi această întâlnire, deci acest mesaj nu poate modifica calendarul tău.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	Acest răspuns nu a fost trimis de invitatul de la care provine, deci nu poate fi înregistrat.
 	This invitation is out of date: your calendar has a newer version.	Această invitație este depășită: calendarul tău are o versiune mai nouă.
 	Left out because they couldn't be read: {n}	Omise pentru că nu au putut fi citite: {n}
@@ -1773,6 +1776,11 @@ count	occurrences	apariții
 	Downloading: {n} of {total} ({done} of {all})	Se descarcă: {n} din {total} ({done} din {all})
 	Downloading: {n} of {total}	Se descarcă: {n} din {total}
 	Updating {folder} ({n} of {total})	Se actualizează {folder} ({n} din {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	Se actualizează {folder}: {listed} din {total} listate, {done} din {all} descărcate
+	Updating {folder}: {listed} of {total} listed	Se actualizează {folder}: {listed} din {total} listate
+	Updating {folder}: {done} of {all} downloaded	Se actualizează {folder}: {done} din {all} descărcate
+	Waiting: {folders}	În așteptare: {folders}
+	Waiting: {folders} and {n} more	În așteptare: {folders} și încă {n}
 	Checking for new mail…	Se verifică mailurile noi…
 	{account}: sending	{account}: se trimite
 	{account}: receiving	{account}: se primește
@@ -2037,9 +2045,6 @@ count	occurrences	apariții
 	You didn't allow it	Nu ai permis
 	Didn't run: {why}	Nu a rulat: {why}
 	Let AI agents ask to run commands	Permite agenților AI să ceară rularea de comenzi
-	Sending, moving, answering an invitation… each asked about here first, unless you always allow it. Off, agents only read.	Trimitere, mutare, răspuns la o invitație… fiecare ți se cere aici mai întâi, dacă nu o permiți întotdeauna. Dezactivat, agenții doar citesc.
-	Always allow every command	Permite întotdeauna orice comandă
-	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Ți se cere totuși mai întâi: trimiterea către alte persoane, conturile și securitatea, web-ul, salvarea fișierelor și ștergerea definitivă.
 	Accounts AI agents read	Conturi citite de agenții AI
 	One turned off is left out of all they read, and they can't take pictures of the window	Un cont dezactivat este exclus din tot ce citesc, iar ei nu pot face capturi ale ferestrei
 	… and {n} more characters	… și încă alte caractere: {n}
@@ -2234,6 +2239,9 @@ count	occurrences	apariții
 	{n} seconds after it's shown	{n} s după ce este afișat
 	Messages kept from each folder	Mesaje păstrate din fiecare folder
 	Messages downloaded in full to read offline	Mesaje descărcate integral pentru citire offline
+	Size limit for messages downloaded ahead	Limită de dimensiune pentru mesajele descărcate în avans
+	Larger messages are downloaded when opened.	Mesajele mai mari se descarcă la deschidere.
+	No limit	Fără limită
 	Keep messages light in the dark theme	Menține mesajele deschise la culoare în tema întunecată
 	Top bar in the panes' colours	Bara de sus în culorile panourilor
 	Use a certificate on this computer	Folosește un certificat de pe acest computer
@@ -2361,6 +2369,7 @@ count	occurrences	apariții
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Servicii
 	Hide MailCraft	Ascunde MailCraft
 	Hide others	Ascunde-le pe celelalte
@@ -2501,3 +2510,407 @@ count	occurrences	apariții
 	{n} items	Elemente: {n}
 	{n} unread	Necitite: {n}
 	{n} selected	Selectate: {n}
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	Butonul propriu al mesajului din listă
+	Add a meeting host	Adaugă o gazdă de întâlniri
+	Add account	Adaugă cont
+	Add message files to a folder	Adaugă fișiere de mesaj într-un folder
+	Add or change an address	Adaugă sau schimbă o adresă
+	Add sender to contacts	Adaugă expeditorul la contacte
+	Address book to open with	Agenda de adrese deschisă la început
+	All inboxes	Toate Inboxurile
+	Allow searching the directory	Permite căutarea în director
+	Answer an invitation	Răspunde la o invitație
+	Answer the invitation	Răspunde la invitație
+	Arrange notes	Aranjează notele
+	Arrange tasks	Aranjează sarcinile
+	Ask for read receipts	Cere confirmări de citire
+	AutoArchive settings	Setări arhivare automată
+	Can it be encrypted?	Poate fi criptat?
+	Categories not in the list	Categorii care nu sunt în listă
+	Change view	Schimbă vizualizarea
+	Check account settings	Verifică setările contului
+	Check for new mail every	Verifică mailurile noi la fiecare
+	Choose default signature	Alege semnătura implicită
+	Close shared calendar	Închide calendarul partajat
+	Close the message source	Închide sursa mesajului
+	Close the message window	Închide fereastra mesajului
+	Collapse or expand in the folder pane	Restrânge sau extinde în panoul de foldere
+	Collapse or expand the folder open	Restrânge sau extinde folderul deschis
+	Commands agents run without asking	Comenzi pe care agenții le rulează fără să întrebe
+	Connect through Microsoft Graph	Conectează-te prin Microsoft Graph
+	Copy to	Copiază în
+	Customize Search Folder	Personalizează folderul de căutare
+	Data file health	Starea fișierului de date
+	Dates and times	Date și ore
+	Day, week or month	Zi, săptămână sau lună
+	Delete Quick Step	Șterge acțiunea rapidă
+	Delete a rule on the server	Șterge o regulă de pe server
+	Delete category	Șterge categoria
+	Delete contact	Șterge contactul
+	Delete event	Șterge evenimentul
+	Delete folder	Șterge folderul
+	Delete note	Șterge nota
+	Delete rule	Șterge regula
+	Delete signature	Șterge semnătura
+	Delete task	Șterge sarcina
+	Delete template	Șterge șablonul
+	Desktop notifications	Notificări pe desktop
+	Do a Quick Step	Execută o acțiune rapidă
+	Don't show pictures from this sender	Nu afișa imaginile de la acest expeditor
+	Edit a junk list	Modifică o listă de mailuri nedorite
+	Edit draft	Modifică ciorna
+	Edit event	Modifică evenimentul
+	Edit message	Modifică mesajul
+	Edit note	Modifică nota
+	Edit queued message	Modifică mesajul din coadă
+	Edit task	Modifică sarcina
+	Empty folder	Golește folderul
+	Events	Evenimente
+	Everything with this person	Tot ce ține de această persoană
+	Export categories	Exportă categoriile
+	Find addresses on the server	Găsește adrese pe server
+	Find server settings	Găsește setările serverului
+	Focused / Other	Prioritare / Altele
+	Folder's AutoArchive settings	Setările de arhivare automată ale folderului
+	Forget someone's key	Uită cheia cuiva
+	Go to a date	Mergi la o dată
+	Hide completed tasks	Ascunde sarcinile finalizate
+	Ignore conversation	Ignoră conversația
+	Import again	Importă din nou
+	Import key	Importă cheie
+	Import someone's key	Importă cheia cuiva
+	Import status	Starea importului
+	Insert picture	Inserează imagine
+	Insert template	Inserează șablon
+	Invitations into the calendar as tentative	Invitațiile în calendar ca provizorii
+	Junk Email options	Opțiuni Mailuri nedorite
+	Keep events on this computer	Păstrează evenimentele pe acest computer
+	Keep the messages being written	Păstrează mesajele în curs de scriere
+	List messages	Listează mesajele
+	Look at a data file	Examinează un fișier de date
+	Mail, Calendar, People, Tasks or Notes	Mail, Calendar, Persoane, Sarcini sau Note
+	MailCraft is idle	MailCraft este inactiv
+	Make a room the default	Setează o sală ca implicită
+	Mark as read when opened	Marchează ca citit la deschidere
+	Messages being written	Mesaje în curs de scriere
+	Messages on a light background	Mesaje pe fundal deschis
+	Months in the side pane	Luni în panoul lateral
+	Move a rule on the server	Mută o regulă de pe server
+	Move account	Mută contul
+	Move event	Mută evenimentul
+	Move events to the server's calendar	Mută evenimentele în calendarul serverului
+	Move folder	Mută folder
+	Move mailbox	Mută căsuța poștală
+	Move to Focused	Mută în Prioritare
+	Move to Other	Mută în Altele
+	New messages in their own window	Mesaje noi într-o fereastră separată
+	Next folder	Folderul următor
+	Next free time for everyone	Următoarea perioadă liberă pentru toți
+	Next unread message	Următorul mesaj necitit
+	Online only	Doar online
+	Open Search Folder	Deschide folderul de căutare
+	Open attached message	Deschide mesajul atașat
+	Open message	Deschide mesajul
+	Open progress on Send / Receive	Deschide progresul la Trimite / Primește
+	Open shared calendar	Deschide calendar partajat
+	OpenPGP keys	Chei OpenPGP
+	OpenPGP options	Opțiuni OpenPGP
+	People's OpenPGP keys	Cheile OpenPGP ale altor persoane
+	Pick a name	Alege un nume
+	Picture size	Dimensiunea imaginii
+	Pin / Unpin	Fixează / Anulează fixarea
+	Plain text / Formatted	Text normal / Formatat
+	Plain top bar	Bară de sus simplă
+	Play a sound with new mail notifications	Redă un sunet la notificările de mail nou
+	Preview attachment	Previzualizează atașamentul
+	Previous folder	Folderul anterior
+	Previous unread message	Mesajul necitit anterior
+	Put folder in place	Așază folderul la locul lui
+	Put in the calendar	Pune în calendar
+	Quick Step 1	Acțiune rapidă 1
+	Quick Step 2	Acțiune rapidă 2
+	Quick Step 3	Acțiune rapidă 3
+	Quick Step 4	Acțiune rapidă 4
+	Quick Step 5	Acțiune rapidă 5
+	Quick Step 6	Acțiune rapidă 6
+	Quick Step 7	Acțiune rapidă 7
+	Quick Step 8	Acțiune rapidă 8
+	Quick Step 9	Acțiune rapidă 9
+	Quick Steps	Acțiuni rapide
+	Read / Unread	Citit / Necitit
+	Read message	Citește mesajul
+	Reading pane options	Opțiuni panou de citire
+	Record guests' answers as they arrive	Înregistrează răspunsurile invitaților la sosire
+	Refresh address books	Reîmprospătează agendele de adrese
+	Refresh subscribed calendars	Reîmprospătează calendarele la care ești abonat
+	Remember a search	Ține minte o căutare
+	Reminders	Mementouri
+	Remove OpenPGP key	Elimină cheia OpenPGP
+	Remove a meeting host	Elimină o gazdă de întâlniri
+	Remove a meeting room	Elimină o sală de întâlniri
+	Remove a shared mailbox	Elimină o căsuță poștală partajată
+	Remove a subscribed calendar	Elimină un calendar la care ești abonat
+	Remove an address	Elimină o adresă
+	Remove attachment	Elimină atașamentul
+	Remove certificate	Elimină certificatul
+	Replace rules	Înlocuiește regulile
+	Replies and forwards in their own window	Răspunsuri și redirecționări într-o fereastră separată
+	Rooms	Săli
+	Rules on the server	Reguli pe server
+	Run AutoArchive now	Rulează arhivarea automată acum
+	Run my rules on the server again	Rulează din nou regulile mele pe server
+	Run rules now	Rulează regulile acum
+	Save a rule on the server	Salvează o regulă pe server
+	Save all attachments	Salvează toate atașamentele
+	Save as PDF	Salvează ca PDF
+	Save attachment	Salvează atașamentul
+	Save calendar as PDF	Salvează calendarul ca PDF
+	Save contact as PDF	Salvează contactul ca PDF
+	Save event as PDF	Salvează evenimentul ca PDF
+	Save note's file	Salvează fișierul notei
+	Save people as PDF	Salvează persoanele ca PDF
+	Save picture	Salvează imaginea
+	Save task as PDF	Salvează sarcina ca PDF
+	Save tasks as PDF	Salvează sarcinile ca PDF
+	Save template	Salvează șablonul
+	Scroll the message down	Derulează mesajul în jos
+	Scroll the message up	Derulează mesajul în sus
+	Search the calendar	Caută în calendar
+	Search the directory	Caută în director
+	Select	Selectează
+	Select to here	Selectează până aici
+	Show All Inboxes in Favorites	Afișează Toate Inboxurile în Favorite
+	Show All Sent in Favorites	Afișează Toate mailurile trimise în Favorite
+	Show Favorites	Afișează Favorite
+	Show HTML formatted	Afișează HTML cu formatare
+	Show a task list	Afișează o listă de sarcini
+	Show as conversations	Afișează ca conversații
+	Show more from the server	Afișează mai multe de pe server
+	Show or hide a calendar	Afișează sau ascunde un calendar
+	Show or hide a calendar group	Afișează sau ascunde un grup de calendare
+	Show pictures from a sender	Afișează imaginile de la un expeditor
+	Show sender addresses in the message list	Afișează adresele expeditorilor în lista de mesaje
+	Show the signature's pictures	Afișează imaginile semnăturii
+	Sign and encrypt	Semnează și criptează
+	Sign in with the browser	Autentifică-te prin browser
+	Sign or encrypt new messages	Semnează sau criptează mesajele noi
+	Start MailCraft with its window put away	Pornește MailCraft cu fereastra ascunsă
+	Stop importing	Oprește importul
+	Stop trusting this certificate	Nu mai avea încredere în acest certificat
+	Suggest recipients	Sugerează destinatari
+	Switch to a message being written	Comută la un mesaj în curs de scriere
+	Tag mail from outside the organisation	Etichetează mailurile din afara organizației
+	The unread count on the notification area's icon	Numărul de mailuri necitite pe pictograma din zona de notificare
+	Turn a rule on the server on or off	Activează sau dezactivează o regulă de pe server
+	Turn automatic replies on or off	Activează sau dezactivează răspunsurile automate
+	Unsnooze	Anulează amânarea
+	Update the calendar	Actualizează calendarul
+	Use the mail service's servers	Folosește serverele serviciului de mail
+	Use this certificate	Folosește acest certificat
+	Wait before sending, to undo Send	Așteaptă înainte de trimitere, pentru a anula trimiterea
+	What Ctrl+Enter does in a message	Ce face Ctrl+Enter într-un mesaj
+	Work time	Program de lucru
+	Write to a mailto: link	Scrie la un link mailto:
+	Your details for your organisation's signature	Datele tale pentru semnătura organizației tale
+	It's kept on this computer if you save it, and in Drafts only encrypted.	Dacă îl salvezi, este păstrat pe acest computer, iar în Ciorne doar criptat.
+	{n} messages are being written. They're kept in Drafts if you save them; those to be encrypted on this computer, and in Drafts only encrypted.	Se scriu {n} mesaje. Dacă le salvezi, sunt păstrate în Ciorne; cele de criptat pe acest computer, iar în Ciorne doar criptate.
+	The message is kept in Drafts, encrypted, if you save it.	Dacă îl salvezi, mesajul rămâne criptat în Ciorne.
+	The draft couldn't be encrypted, so it isn't saved on the server: it's kept on this computer, and the message stays open until its certificate or key can be used. A copy saved there before, or on its way, stays as it was.	Ciorna nu a putut fi criptată, așa că nu este salvată pe server: este păstrată pe acest computer, iar mesajul rămâne deschis până când certificatul sau cheia sa pot fi folosite. O copie salvată acolo înainte, sau pe drum, rămâne cum era.
+	This account has no certificate or OpenPGP key to encrypt the draft with, so it isn't saved on the server: it's kept on this computer. Set one up in File › Info › Security, or turn encryption off for this message. A copy saved there before, or on its way, stays as it was.	Acest cont nu are niciun certificat sau cheie OpenPGP cu care să cripteze ciorna, așa că nu este salvată pe server: este păstrată pe acest computer. Configurează unul în Fișier › Informații › Securitate sau dezactivează criptarea pentru acest mesaj. O copie salvată acolo înainte, sau pe drum, rămâne cum era.
+	With no certificate or key to encrypt it with, it isn't saved in Drafts: it's kept on this computer if you save it.	Fără un certificat sau o cheie cu care să fie criptat, nu se salvează în Ciorne: dacă îl salvezi, este păstrat pe acest computer.
+	The draft couldn't be encrypted, so it isn't saved on the server, and this computer couldn't keep it either. The message stays open: don't close it until it's saved or sent, or encryption is turned off for it.	Ciorna nu a putut fi criptată, așa că nu se salvează pe server, iar nici acest computer nu a putut-o păstra. Mesajul rămâne deschis: nu-l închide până nu e salvat sau trimis, sau până nu dezactivezi criptarea lui.
+	Drafts an earlier version kept unencrypted, still held on this computer and not saved on the server: {n}. MailCraft opens as many as there's room for each time it starts, once those already open are saved, sent or thrown away. One that can't be read stays held.	Ciorne pe care o versiune anterioară le-a păstrat necriptate, reținute încă pe acest computer și nesalvate pe server: {n}. MailCraft deschide câte încap la fiecare pornire, după ce cele deja deschise sunt salvate, trimise sau abandonate. O ciornă care nu poate fi citită rămâne reținută.
+	This account's certificate or OpenPGP key is still being set up, so the draft isn't saved on the server yet: it's kept on this computer. Save it again once it's ready. A copy saved there before, or on its way, stays as it was.	Certificatul sau cheia OpenPGP a acestui cont încă se configurează, așa că ciorna nu este încă salvată pe server: este păstrată pe acest computer. Salvați-o din nou când este gata. O copie salvată acolo înainte, sau pe drum, rămâne cum era.
+	From: {who}	De la: {who}
+	Bcc: {names}	Bcc: {names}
+	Subject: “{subject}”	Subiect: „{subject}”
+	Files: {names}	Fișiere: {names}
+	{server}, not encrypted	{server}, necriptat
+	Incoming server: {server}	Server de intrare: {server}
+	Outgoing server: {server}	Server de ieșire: {server}
+	Signs in as: {user}	Se conectează ca: {user}
+	Replies go to: {who}	Răspunsurile merg la: {who}
+	Sent no sooner than {when}	Trimis nu mai devreme de {when}
+	The message changed after you were asked. This is what Send sends now:	Mesajul s-a schimbat după ce ai fost întrebat. Iată ce trimite acum Trimite:
+	Forwards each message to: {who}	Redirecționează fiecare mesaj către: {who}
+	Trusts certificate {fingerprint}	Are încredere în certificatul {fingerprint}
+	Outgoing server signs in as: {user}	Serverul de ieșire se conectează ca: {user}
+	Sign-in: {method}	Conectare: {method}
+	Outgoing server's sign-in: {method}	Conectarea serverului de ieșire: {method}
+	Account's address: {email}	Adresa contului: {email}
+	What it acts on changed after you were asked. This is what it does now:	Lucrul asupra căruia acționează s-a schimbat după ce ai fost întrebat. Iată ce face acum:
+	Encrypted and signed	Criptat și semnat
+	Encrypted, not signed	Criptat, nesemnat
+	Not encrypted, signed	Necriptat, semnat
+	Not encrypted or signed	Nici criptat, nici semnat
+	every account	toate conturile
+	Rule “{name}”, for {whose}: {what}	Regula „{name}”, pentru {whose}: {what}
+	{rule} (turned off)	{rule} (dezactivată)
+	In place of every rule here:	În locul tuturor regulilor de aici:
+	Rules from {path}	Reguli din {path}
+	On the mail in the Inbox, and in Sent for rules for mail you send	Pe mesajele din Inbox și, pentru regulile mesajelor trimise, din Elemente trimise
+	On the messages in the list	Pe mesajele din listă
+	Rule “{name}”	Regula „{name}”
+	Turned on	Activată
+	Turned off	Dezactivată
+	Moved up	Mutată în sus
+	Moved down	Mutată în jos
+	Deleted	Ștearsă
+	Encryption no longer follows who can receive it	Criptarea nu mai depinde de cine o poate primi
+	Changed: {rule}	Modificată: {rule}
+	New: {rule}	Nouă: {rule}
+	Removed: {rule}	Eliminată: {rule}
+	Rules as they are: {n}	Reguli neschimbate: {n}
+	Invitation: “{name}”, {when}, from {organizer}	Invitație: „{name}”, {when}, de la {organizer}
+	Attachment: {name}	Atașament: {name}
+	Every attachment	Toate atașamentele
+	File: {path}	Fișier: {path}
+	Folder on this computer: {dir}	Folder pe acest computer: {dir}
+	Folder: {folder}	Folder: {folder}
+	For good, not to Deleted Items	Definitiv, nu în Elemente șterse
+	Was: {rule}	Înainte: {rule}
+	Outlook's own copy of these rules is removed, with its rules that are turned off or run only on its computer	Copia proprie Outlook a acestor reguli este eliminată, cu regulile lui dezactivate sau rulate doar pe computerul lui
+	The order of the rules changes	Ordinea regulilor se schimbă
+	OpenPGP key for {addresses}	Cheie OpenPGP pentru {addresses}
+	And {count} more	Și încă {count}
+	Whole conversations, every message in each	Conversații întregi, fiecare mesaj din fiecare
+	Actions: {actions}	Acțiuni: {actions}
+	Name: {name}	Nume: {name}
+	Calendar server: {url}	Server de calendare: {url}
+	Contacts server: {url}	Server de contacte: {url}
+	The account's mail password goes to them	Parola de e-mail a contului merge la ele
+	Address: {address}	Adresă: {address}
+	Signature: {name}	Semnătură: {name}
+	Text: {text}	Text: {text}
+	HTML: {code}	HTML: {code}
+	{name}: {value}	{name}: {value}
+	Mail is deleted from the POP server once it's downloaded	E-mailurile sunt șterse de pe serverul POP după descărcare
+	Mail is deleted from the POP server {days} days after it's downloaded	E-mailurile sunt șterse de pe serverul POP la {days} zile după descărcare
+	A copy of mail stays on the POP server	O copie a e-mailurilor rămâne pe serverul POP
+	Mail deleted here for good is deleted from the POP server	E-mailurile șterse definitiv aici sunt șterse de pe serverul POP
+	Root folder: {folder}	Folder rădăcină: {folder}
+	Keeps none of its mail on this computer	Nu păstrează niciun e-mail pe acest computer
+	Keeps its mail on this computer	Păstrează e-mailurile pe acest computer
+	The password it has goes to {server}	Parola salvată merge la {server}
+	The outgoing server's password it has goes to {server}	Parola salvată a serverului de ieșire merge la {server}
+	New mail is written from it	E-mailurile noi sunt scrise de la această adresă
+	Automatic replies turned on	Răspunsurile automate sunt activate
+	Automatic replies turned off	Răspunsurile automate sunt dezactivate
+	Reply: {text}	Răspuns: {text}
+	Reply to people outside the organization: {text}	Răspuns pentru persoanele din afara organizației: {text}
+	Everyone outside the organization gets one	O primesc toți cei din afara organizației
+	Only your contacts outside the organization get one	O primesc doar contactele tale din afara organizației
+	No one outside the organization gets one	Nimeni din afara organizației nu o primește
+	Action: {action}	Acțiune: {action}
+	{rule}; then stop processing more rules	{rule}; apoi oprește procesarea altor reguli
+	Added to each forward's subject: {words}	Adăugat la subiectul fiecărei redirecționări: {words}
+	Makes {sender} a safe sender: web pictures in their mail load, and their mail stays out of Junk	Face din {sender} un expeditor sigur: imaginile web din mesajele sale se încarcă, iar mesajele sale rămân în afara Mesajelor nedorite
+	Meeting room link: {link}	Linkul sălii de întâlnire: {link}
+	Default meeting room link: {link}	Linkul sălii de întâlnire implicite: {link}
+	Every new meeting with guests gets the default room's link: {link}	Fiecare întâlnire nouă cu invitați primește linkul sălii implicite: {link}
+	Online meeting in the invitations: {link}	Întâlnire online în invitații: {link}
+	Online meeting in the invitations: {room}, {link}	Întâlnire online în invitații: {room}, {link}
+	New messages, replies and forwards from {account} ask for a read receipt	Mesajele noi, răspunsurile și redirecționările de la {account} cer o confirmare de citire
+	Photos you attach are sent with where they were taken	Fotografiile pe care le atașați sunt trimise cu locul unde au fost făcute
+	Links you open reach their tracking first	Linkurile pe care le deschideți ajung mai întâi la urmărirea lor
+	Loads a picture from the web: {link}	Încarcă o imagine de pe web: {link}
+	Signature on new messages: {name}	Semnătura pentru mesaje noi: {name}
+	Signature on replies and forwards: {name}	Semnătura pentru răspunsuri și redirecționări: {name}
+	Saves {email} on the contact “{name}”: it's then treated as someone you write to	Salvează {email} în contactul „{name}”: apoi e tratat ca cineva căruia îi scrieți
+	Asks {domain} and the web for its mail server settings, sending {email}	Întreabă {domain} și webul despre setările serverului de e-mail, trimițând {email}
+	Replaces the template “{title}”	Înlocuiește șablonul „{title}”
+	Before: {text}	Înainte: {text}
+	After: {text}	După: {text}
+	Contact: “{name}”	Contact: „{name}”
+	Contact: “{name}”, {emails}	Contact: „{name}”, {emails}
+	Note: “{text}”	Notă: „{text}”
+	Template: “{title}”	Șablon: „{title}”
+	Deleted for good: it can't be undone	Șters definitiv: nu se poate anula
+	Tracking pictures, links that report clicks and hidden text are no longer pointed out	Imaginile de urmărire, linkurile care raportează clicurile și textul ascuns nu mai sunt semnalate
+	Sender addresses are never shown in the message list, not even a stranger's	Adresele expeditorilor nu sunt afișate niciodată în lista de mesaje, nici măcar ale necunoscuților
+	Mail from outside the organisation is no longer tagged	Mesajele din afara organizației nu mai sunt etichetate
+	Mail from {domains} is no longer tagged as from outside the organisation	Mesajele de la {domains} nu mai sunt etichetate ca venind din afara organizației
+	Messages you're writing are no longer saved in Drafts as you write	Mesajele pe care le scrieți nu mai sunt salvate în Ciorne în timp ce scrieți
+	Thrown away with what you wrote in it: it can't be undone	Aruncat împreună cu ce ați scris în el: nu se poate anula
+	Replaces what you wrote: {text}	Înlocuiește ce ați scris: {text}
+	With: {text}	Cu: {text}
+	Nothing goes in its place	Nimic nu îi ia locul
+	File taken out: {name}	Fișier scos: {name}
+	Not sent: it comes back to be written	Nu se trimite: revine pentru a fi scris
+	Links to {host} in invitations are shown as ways to join the meeting	Linkurile către {host} din invitații sunt afișate ca modalități de a intra în ședință
+	Notes, tasks, events and contacts kept only in MailCraft, held in memory as their accounts are online only: {n}. They're lost if MailCraft closes now: turn off Online only in the account's settings to keep them.	Note, activități, evenimente și contacte păstrate doar în MailCraft, ținute în memorie fiindcă conturile lor sunt doar online: {n}. Se pierd dacă MailCraft se închide acum: dezactivați Doar online în setările contului pentru a le păstra.
+	The whole series, every occurrence	Toată seria, fiecare apariție
+	Quick Step: “{name}”	Pas rapid: „{name}”
+	Search Folder: “{name}”	Dosar de căutare: „{name}”
+	Category: “{name}”	Categorie: „{name}”
+	Meeting host: {host}	Gazdă de ședințe: {host}
+	Shared mailbox: {address}	Cutie poștală partajată: {address}
+	Certificate trusted: {fingerprint}	Certificat de încredere: {fingerprint}
+	Messages being written from it go from {address} instead	Mesajele scrise de la această adresă pleacă în schimb de la {address}
+	Was: {text}	Înainte: {text}
+	Now: {text}	Acum: {text}
+	Sent at once	Trimis imediat
+	A read receipt is asked for	Se cere confirmare de citire
+	No read receipt is asked for	Nu se cere confirmare de citire
+	Mail is deleted for good with nothing asked first	Mailul este șters definitiv fără să se întrebe înainte
+	Microsoft's sign-in is asked for permission to read and send other people's mail	Conectarea Microsoft cere permisiunea de a citi și trimite mailul altor persoane
+	Goes into your message: {text}	Intră în mesajul dvs.: {text}
+	Messages attached: {names}	Mesaje atașate: {names}
+	Blocks {sender}: mail from it goes to Junk in every account	Blochează {sender}: mailul de la acesta ajunge în Mesaje nedorite în fiecare cont
+	Events moved to the server's calendar “{name}”: {n}	Evenimente mutate în calendarul „{name}” de pe server: {n}
+	The server may mail its guests an invitation: {who}	Serverul poate trimite invitaților o invitație: {who}
+	Everything in this account now is deleted: its mail, contacts, calendar, notes and tasks, with what was changed since they came in	Tot ce este acum în acest cont se șterge: mailul, contactele, calendarul, notele și sarcinile, cu ce s-a modificat de când au sosit
+	Read again from: {path}	Citit din nou din: {path}
+	Link: {link}	Link: {link}
+	Calendar group: “{name}”, {who}	Grup de calendare: „{name}”, {who}
+	Run safe commands without asking	Rulează comenzile sigure fără a întreba
+	Each command is asked about here first, but the safe ones you let run without asking. Off, agents only read.	Fiecare comandă este întâi întrebată aici, în afară de cele sigure pe care le lași să ruleze fără a întreba. Dezactivat, agenții doar citesc.
+	Reading, searching, moving around, how the window looks, and writing in messages they began. Everything else is always asked about first.	Citirea, căutarea, navigarea, aspectul ferestrei și scrisul în mesajele începute de ei. Pentru orice altceva se întreabă întotdeauna întâi.
+	Closed, and kept in Drafts	Închis și păstrat în Ciorne
+	On or off, the other way from how it is now	Activat sau dezactivat, invers față de acum
+	Reminder: {name}	Memento: {name}
+	Messages moved back to where they were: {count}	Mesaje mutate înapoi unde erau: {count}
+	Flags, categories and read marks put back as they were	Semnalizările, categoriile și marcajele de citire revin la cum erau
+	Folder put back: {folder}	Dosar pus la loc: {folder}
+	Put back in Favorites: {name}	Pus înapoi la Favorite: {name}
+	The message changed after you were asked. Look it over, then try again.	Mesajul s-a schimbat după ce ai fost întrebat. Revizuiește-l, apoi încearcă din nou.
+	An AI agent wrote it, and you haven't changed it.	L-a scris un agent AI, iar tu nu l-ai modificat.
+	Asks the directory of {emails} for the names typed	Caută numele tastate în directorul contului {emails}
+	Its guests are told by mail: {who}	Invitații sunt anunțați prin e-mail: {who}
+	The organizer is told by mail: {who}	Organizatorul este anunțat prin e-mail: {who}
+	The messages you chose aren't in the list any more.	Mesajele alese nu mai sunt în listă.
+	This rule changed after you opened it: open it again	Această regulă s-a schimbat după ce ai deschis-o: deschide-o din nou
+	This occurrence: “{name}”, {when}	Această apariție: „{name}”, {when}
+	It was to wait until {when}	Trebuia să aștepte până la {when}
+	Not encrypted any more: there's no certificate or OpenPGP key for {names}	Nu mai este criptat: nu există un certificat sau o cheie OpenPGP pentru {names}
+	Not encrypted any more	Nu mai este criptat
+	An AI agent has seen an encrypted message, and this one isn't encrypted	Un agent IA a văzut un mesaj criptat, iar acesta nu este criptat
+	This message is about more than one meeting, so it can't be answered or change your calendar.	Acest mesaj se referă la mai multe întâlniri, așa că nu i se poate răspunde și nu îți poate schimba calendarul.
+	its key came with mail and isn't confirmed	cheia sa a venit cu un mesaj și nu este confirmată
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	Amprenta cheii este {fingerprint}: confirmați-o după ce ați comparat-o cu cea pe care v-o dă proprietarul ei.
+	Confirm key	Confirmați cheia
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	Mesajele lor au adus o altă cheie decât cea pe care ați confirmat-o, {fingerprint}: este folosită doar după ce o confirmați.
+	Confirm this as {address}'s key	Confirmă drept cheia lui {address}
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Mesajele lor au adus o altă cheie decât cea pe care ați importat-o, {fingerprint}: este folosită doar după ce o confirmați.
+	Checking OpenPGP keys	Se verifică cheile OpenPGP
+	Importing your OpenPGP key	Se importă cheia dvs. OpenPGP
+	Saved. Make or change another, or close.	Salvată. Creează sau modifică alta, sau închide.
+	Every message	Fiecare mesaj
+	Every message: {action}	Fiecare mesaj: {action}
+	Every message you send: {action}	Fiecare mesaj pe care îl trimiți: {action}
+	copy to {folder}	copiază în {folder}
+	Add to calendar	Adaugă în calendar
+	In this calendar already, changed to what the file says: {n}	Deja în acest calendar, schimbate după fișier: {n}
+	In another calendar of this account, moved to this one: {n}	În alt calendar al acestui cont, mutate în acesta: {n}
+	Also in {calendar}, where they stay: {n}	Și în {calendar}, unde rămân: {n}
+	Tasks in it, added to the account's: {n}	Sarcini în el, adăugate la cele ale contului: {n}
+	Changed where they were, as they couldn't be moved: {n}	Schimbate acolo unde erau, fiindcă nu se puteau muta: {n}
+	Choose calendars	Alege calendarele
+	Choose calendars…	Alege calendarele…
+	Calendars shown	Calendare afișate
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	Calendarele bifate apar în Calendar. Celelalte rămân pe server așa cum sunt și nu sunt afișate.
+	Left as they are, as the calendar has a later version: {n}	Lăsate așa cum sunt, fiindcă în calendar e o versiune mai nouă: {n}
+	Ask where an opened calendar file goes	Întreabă unde merge un fișier de calendar deschis
+	Off, its events go to the default calendar of the account you're in.	Dezactivat, evenimentele merg în calendarul implicit al contului deschis.
+	As many months as fit	Câte luni încap

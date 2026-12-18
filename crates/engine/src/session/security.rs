@@ -102,6 +102,10 @@ pub struct Security {
     /// The subject protected inside, when one changed here is shown in its place (issue #392):
     /// shown again once it's put back.
     pub protected_subject: Option<String>,
+    /// The sender its signature was checked for, as the check was asked, and whether that From
+    /// was under the signature (the signed layer carried its own headers): the seal stands for
+    /// them alone (GHSA-h8qq-2hj9-h9vg).
+    pub checked_for: Option<(String, bool)>,
 }
 
 impl Security {
@@ -151,7 +155,9 @@ pub enum Seal {
     UnknownKey(String),
 }
 
-/// A message waiting for [`Event::Protected`] before it goes.
+/// A message waiting for [`Event::Protected`] before it goes, by the number of what was asked,
+/// never the message's: one open again meanwhile (its account moved) and sent anew was answered
+/// by the first time's, its old text sent to the new recipients (found in the thirty-third review).
 #[derive(Clone, Debug)]
 pub(super) struct Protecting {
     compose: Compose,
@@ -186,7 +192,7 @@ impl Session {
         self.load_pgp();
     }
 
-    fn save_smime(&mut self, account: &str) {
+    pub(super) fn save_smime(&mut self, account: &str) {
         // A certificate replaced keeps their count, which the reach shown was told apart by.
         self.forget_reach();
         // Every change to its certificates is kept: what they are is read again with it.
@@ -263,6 +269,7 @@ impl Session {
             return Err(CmdError::Params("that file is too big for a certificate".into()));
         }
         self.jobs.push(Job::ImportIdentity { account: config, data, password: mailcraft_model::Secret(password.to_string()) });
+        self.keys_coming.insert(account.to_string());
         Ok(serde_json::json!({ "importing": account }))
     }
 
@@ -347,9 +354,14 @@ impl Session {
         }
     }
 
-    /// `account`'s messages being signed or encrypted are let go (the account is gone).
+    /// `account`'s messages being signed or encrypted aren't sent (the account is gone): said over
+    /// each, and one closed meanwhile is open again (found in the thirty-second review: its text
+    /// was nowhere any more).
     pub(crate) fn forget_protecting(&mut self, account: &str) {
-        self.protecting.retain(|_, p| p.compose.account != account);
+        let of_it: Vec<Protecting> = self.protecting.extract_if(|_, p| p.compose.account == account).map(|(_, p)| p).collect();
+        for p in of_it {
+            self.send_problem(p.compose.id, "its account was removed or moved before it was signed or encrypted".into());
+        }
     }
 
     /// The certificate to encrypt to `email` with, and whether they read AES-GCM.
@@ -428,25 +440,38 @@ impl Session {
             // The Sent copy reads too.
             encrypt_to.push(own.clone());
         }
+        let hide_subject = !s.keep_subject;
+        let id = self.fresh_id();
         let job = Job::Protect {
             account: config,
-            id: c.id,
+            id,
             raw: Private(raw.to_vec()),
             sign: c.sign,
             encrypt_to,
             gcm: gcm && c.encrypt,
-            hide_subject: !s.keep_subject,
+            hide_subject,
             signer: Some(own),
         };
-        self.protecting.insert(c.id, Protecting { compose: c.clone(), from: from.to_string(), recipients: recipients.to_vec() });
+        self.protecting.insert(id, Protecting { compose: c.clone(), from: from.to_string(), recipients: recipients.to_vec() });
         Ok(Some(job))
     }
 
     pub(super) fn apply_smime(&mut self, e: Event) {
+        // An account's own keys, answered after it was removed: kept for no one (its settings
+        // were made again by it).
+        if let Event::Identity { account, .. } | Event::PgpKeys { account, .. } = &e
+            && self.account(account).is_none()
+        {
+            return;
+        }
         match e {
             Event::Identity { account, chain, older, for_reading, error } => match error {
-                Some(e) => self.notice(format!("The certificate couldn't be kept: {e}"), true),
+                Some(e) => {
+                    self.keys_coming.remove(&account);
+                    self.notice(format!("The certificate couldn't be kept: {e}"), true);
+                }
                 None => {
+                    self.keys_coming.remove(&account);
                     let s = self.smime.entry(account.clone()).or_default();
                     // The one just kept for reading is put first among the older ones.
                     let reading = older.first().filter(|_| for_reading).cloned();
@@ -488,10 +513,10 @@ impl Session {
                 match (raw, error) {
                     (Some(Private(raw)), None) => {
                         if let Err(e) = self.deliver(&p.compose, raw, p.from, p.recipients) {
-                            self.send_problem(id, e.to_string());
+                            self.send_problem(p.compose.id, e.to_string());
                         }
                     }
-                    (_, e) => self.send_problem(id, format!("it couldn't be signed or encrypted: {}", e.unwrap_or_default())),
+                    (_, e) => self.send_problem(p.compose.id, format!("it couldn't be signed or encrypted: {}", e.unwrap_or_default())),
                 }
             }
             Event::Decrypted { key, content, authenticated, error } => {
@@ -510,7 +535,7 @@ impl Session {
             }
             Event::Revocation { cert, status } => self.heard_revocation(cert, status),
             Event::HeldKeys { keys, error } => self.heard_held_keys(keys, error),
-            e @ (Event::PgpKeys { .. } | Event::PgpDecrypted { .. }) => self.apply_pgp(e),
+            e @ (Event::PgpKeys { .. } | Event::PgpChecked { .. } | Event::PgpDecrypted { .. }) => self.apply_pgp(e),
             _ => {}
         }
     }
@@ -520,8 +545,8 @@ impl Session {
     /// signature said: never one shown, which would ask for its key (a keychain or card prompt)
     /// again.
     fn keep_opened(&mut self, key: &MessageKey, entity: Vec<u8>, authenticated: bool) {
-        let (reading, windows) = (&self.reading, &self.windows);
-        let shown = |k: &MessageKey| reading.as_ref().is_some_and(|r| r.key == *k) || windows.iter().any(|w| w.key == *k);
+        let (reading, windows, chosen) = (&self.reading, &self.windows, &self.chosen);
+        let shown = |k: &MessageKey| reading.iter().chain(windows).chain(chosen.iter().filter_map(|c| c.reading.as_ref())).any(|r| r.key == *k);
         if let Some(gone) = self.opened.keep(key, entity, authenticated, shown) {
             self.pgp.forget_message(&gone);
         }
@@ -539,7 +564,7 @@ impl Session {
     /// A message shown (in the reading pane or a window of its own) shown again, its protection
     /// taken off and checked anew.
     pub(crate) fn show_again(&mut self, key: &MessageKey) {
-        let shown = self.reading.as_ref().is_some_and(|r| r.key == *key) || self.windows.iter().any(|w| w.key == *key);
+        let shown = self.shown_copies().any(|r| r.key == *key);
         if shown && let Some(raw) = self.body_raw(key) {
             for w in self.windows.iter_mut().filter(|w| w.key == *key) {
                 w.parsed = None;
@@ -550,16 +575,18 @@ impl Session {
 
     /// The message being written (or set aside) `id` couldn't go: said over it.
     fn send_problem(&mut self, id: u64, error: String) {
-        // Closed while it was being signed or encrypted: open again, to be sent or kept (as one
-        // the server refused is). Only said, its text was nowhere any more.
-        if let Some(at) = self.sent_away.iter().position(|c| c.id == id) {
-            let mut c = self.sent_away.remove(at);
-            c.window = true;
-            self.open_compose(c);
-        }
+        // Closed while it was being signed or encrypted: open again, as one the server refused
+        // is. Only said, its text was nowhere any more.
+        self.open_sent_away(id);
         let mut found = false;
         for c in self.compose.iter_mut().chain(self.composes.iter_mut()).filter(|c| c.id == id) {
             c.sending = false;
+            // The user sent it: theirs from then, whoever wrote it.
+            c.reopened = true;
+            // As one the server refused.
+            if c.draft_id.is_empty() {
+                c.kept_nowhere();
+            }
             c.error = Some(error.clone());
             found = true;
         }

@@ -21,6 +21,7 @@ impl Fake {
         let sel = self.selected.clone().unwrap_or_default();
         let modseq_now = st.modseq;
         let permanent = st.permanent_flags;
+        let others = st.bodies_of_others;
         // Gmail mode: an EXPUNGE in a label folder (anything but Trash/Spam) drops the label
         // and archives the message into "[Gmail]/All Mail".
         let labels = st.caps.contains("X-GM-EXT-1");
@@ -54,7 +55,7 @@ impl Fake {
         } else if verb == "SEARCH" {
             search(b, rest, literal.as_deref(), max)
         } else if verb == "FETCH" {
-            fetch(b, &words, rest, upper, max)
+            fetch(b, &words, rest, upper, max, others)
         } else if verb == "STORE" {
             store(b, &words, rest, permanent, modseq_now, max);
             Done::default()
@@ -120,14 +121,16 @@ fn search(b: &Mailbox, rest: &str, literal: Option<&[u8]>, max: u32) -> Done {
     Done { lines: vec![format!("* SEARCH {}\r\n", hits.join(" ")).trim_end().as_bytes().to_vec()], ..Done::default() }
 }
 
-/// `UID FETCH`: what's asked of each message in the set (changed since a modseq, if asked).
-fn fetch(b: &Mailbox, words: &[&str], rest: &str, upper: &str, max: u32) -> Done {
+/// `UID FETCH`: what's asked of each message in the set (changed since a modseq, if asked);
+/// whole messages, with `others` ([`State::bodies_of_others`]), of every message but those.
+fn fetch(b: &Mailbox, words: &[&str], rest: &str, upper: &str, max: u32, others: bool) -> Done {
     let set = words.get(2).copied().unwrap_or("");
+    let others = others && upper.contains("BODY.PEEK[]");
     let since: u64 = rest.split("CHANGEDSINCE ").nth(1).and_then(|s| s.trim_end_matches(')').trim().parse().ok()).unwrap_or(0);
     let mut lines = Vec::new();
     let (bodystructure, sections) = (upper.contains("BODYSTRUCTURE"), structure::asked_sections(upper));
     for (i, m) in b.msgs.iter().enumerate() {
-        if !in_set(m.uid, set, max) || m.modseq <= since {
+        if in_set(m.uid, set, max) == others || m.modseq <= since {
             continue;
         }
         let mut item = format!("* {} FETCH (UID {} FLAGS ({}) MODSEQ ({})", i + 1, m.uid, m.flags.join(" "), m.modseq).into_bytes();
@@ -137,19 +140,20 @@ fn fetch(b: &Mailbox, words: &[&str], rest: &str, upper: &str, max: u32) -> Done
         if upper.contains("INTERNALDATE") {
             item.extend(b" INTERNALDATE \"14-Oct-2026 09:30:00 +0000\"");
         }
-        // The fields asked for (only `SUBJECT` is), each line as the message has it.
-        if upper.contains("BODY.PEEK[HEADER.FIELDS (SUBJECT)]") {
+        // The fields asked for (only one ever is), each line as the message has it.
+        for field in ["SUBJECT", "MESSAGE-ID"].into_iter().filter(|f| upper.contains(&format!("BODY.PEEK[HEADER.FIELDS ({f})]"))) {
+            let starts = format!("{}:", field.to_ascii_lowercase());
             let end = m.raw.windows(4).position(|w| w == b"\r\n\r\n").map_or(m.raw.len(), |p| p + 2);
             let mut fields = Vec::new();
             let mut on = false;
             for line in m.raw[..end].split_inclusive(|b| *b == b'\n') {
-                on = if line.starts_with(b" ") || line.starts_with(b"\t") { on } else { line.to_ascii_lowercase().starts_with(b"subject:") };
+                on = if line.starts_with(b" ") || line.starts_with(b"\t") { on } else { line.to_ascii_lowercase().starts_with(starts.as_bytes()) };
                 if on {
                     fields.extend_from_slice(line);
                 }
             }
             fields.extend_from_slice(b"\r\n");
-            item.extend(format!(" BODY[HEADER.FIELDS (SUBJECT)] {{{}}}\r\n", fields.len()).as_bytes());
+            item.extend(format!(" BODY[HEADER.FIELDS ({field})] {{{}}}\r\n", fields.len()).as_bytes());
             item.extend(&fields);
         }
         if upper.contains("BODY.PEEK[HEADER]") {

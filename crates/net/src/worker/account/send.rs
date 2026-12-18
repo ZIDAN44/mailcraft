@@ -350,24 +350,7 @@ impl Worker {
         self.transfer_ended(Transfer { done: u32::from(sent.is_ok()), ..going }, sent.as_ref().err().map(ToString::to_string));
         if let Err(e) = sent {
             if e.is_retryable() {
-                // Offline or asked to wait: keep it in the Outbox and send it on reconnect.
-                let item = OutboxItem {
-                    id,
-                    from: from.to_string(),
-                    recipients: recipients.to_vec(),
-                    sent_folder,
-                    queued: now(),
-                    attempts: 1,
-                    error: Some(e.to_string()),
-                    not_before: 0,
-                    refused: false,
-                };
-                match self.store.outbox_add(&self.acc.id, &item, raw) {
-                    Ok(()) => self.sink.emit(Event::Queued { account: self.id(), id, error: e.to_string(), kind: e.failure() }),
-                    Err(se) => {
-                        self.sink.emit(Event::SendFailed { account: self.id(), id, error: format!("{e} (and the Outbox couldn't keep it: {se})") })
-                    }
-                }
+                self.keep_unsent(id, raw, from, recipients, sent_folder, &e);
             } else {
                 self.sink.emit(Event::SendFailed { account: self.id(), id, error: e.to_string() });
             }
@@ -376,25 +359,49 @@ impl Worker {
         self.after_sent(id, raw, from, sent_folder);
     }
 
+    /// A message that can't go now (offline, asked to wait, the connection stopping: `why`): kept
+    /// in the Outbox and sent on reconnect. Its account removed since this worker started, its
+    /// Outbox is gone, or another's: not sent.
+    pub(crate) fn keep_unsent(&mut self, id: u64, raw: &[u8], from: &str, recipients: &[String], sent_folder: Option<String>, why: &NetError) {
+        let item = OutboxItem {
+            id,
+            from: from.to_string(),
+            recipients: recipients.to_vec(),
+            sent_folder,
+            queued: now(),
+            attempts: 1,
+            error: Some(why.to_string()),
+            not_before: 0,
+            refused: false,
+        };
+        let error = match self.store.while_kept(&self.acc.id, self.removals, || self.store.outbox_add(&self.acc.id, &item, raw)) {
+            Some(Ok(())) => return self.sink.emit(Event::Queued { account: self.id(), id, error: why.to_string(), kind: why.failure() }),
+            Some(Err(e)) => format!("{why} (and the Outbox couldn't keep it: {e})"),
+            None => why.to_string(),
+        };
+        self.sink.emit(Event::SendFailed { account: self.id(), id, error });
+    }
+
     /// Send what waits in the Outbox, oldest first. Stops at the first failure that may clear
     /// up later (still offline); a message refused for good stays, marked with the error.
     pub(crate) fn flush_outbox(&mut self) {
         self.store.outbox_sweep(&self.acc.id);
         let items = self.store.outbox(&self.acc.id);
-        // Sent, or refused for good, already (the Outbox couldn't be told); refused for good:
-        // waits for the user to edit or delete it; held back (Delay Delivery) until its time,
-        // then dated when it goes.
-        let due = |done: &std::collections::HashSet<u64>, item: &OutboxItem| !done.contains(&item.id) && !item.refused && item.not_before <= now();
-        let total = u32::try_from(items.iter().filter(|i| due(&self.outbox_done, i)).count()).unwrap_or(u32::MAX);
+        // Refused for good: waits for the user to edit or delete it; held back (Delay Delivery)
+        // until its time, then dated when it goes.
+        let (taken, account) = (self.outbox_taken.clone(), self.id());
+        let key = |item: &OutboxItem| (account.clone(), item.id);
+        let due = |item: &OutboxItem| !item.refused && item.not_before <= now();
+        let total = u32::try_from(items.iter().filter(|i| due(i) && !lock(&taken).contains(&key(i))).count()).unwrap_or(u32::MAX);
         let mut going = Transfer { total, ..Transfer::working(TransferKind::Sending) };
         self.tell_transfer(going.clone());
         let mut pace = transfers::Pace::default();
         let mut refused = None;
         for mut item in items {
-            if !due(&self.outbox_done, &item) {
+            if !due(&item) {
                 continue;
             }
-            if self.cancel_asked() {
+            if self.cancel_asked() || self.let_go_of() {
                 break;
             }
             if pace.due() {
@@ -402,15 +409,15 @@ impl Worker {
             }
             let Some(raw) = self.store.outbox_raw(&self.acc.id, item.id) else { continue };
             let raw = if item.not_before > 0 { mailcraft_mime::with_date(&raw, now()) } else { raw };
+            // Sent already, or another connection's to send ([`OutboxTaken`]).
+            if !lock(&taken).insert(key(&item)) {
+                continue;
+            }
             let sent = self.deliver(&raw, &item.from, &item.recipients, item.sent_folder.as_deref());
             match sent {
                 Ok(()) => {
                     going.done = going.done.saturating_add(1);
-                    // Left in the Outbox, it would go again.
                     let kept = self.store.outbox_remove(&self.acc.id, item.id).err();
-                    if kept.is_some() {
-                        self.outbox_done.insert(item.id);
-                    }
                     let folder = item.sent_folder.take();
                     self.after_sent(item.id, &raw, &item.from, folder);
                     if let Some(e) = kept {
@@ -426,12 +433,15 @@ impl Worker {
                     item.attempts = item.attempts.saturating_add(1);
                     item.error = Some(e.to_string());
                     item.refused = !retry;
-                    if let Err(se) = self.store.outbox_update(&self.acc.id, &item) {
+                    // The account moved meanwhile: the Outbox is its new connection's.
+                    let kept = self.store.while_kept(&self.acc.id, self.removals, || self.store.outbox_update(&self.acc.id, &item));
+                    // Refused for good, and the Outbox not told: not tried again for nothing.
+                    if retry || !matches!(kept, Some(Err(_))) {
+                        lock(&taken).remove(&key(&item));
+                    }
+                    let Some(kept) = kept else { break };
+                    if let Err(se) = kept {
                         log::warn!("{}: message {}: why it wasn't sent couldn't be kept in the Outbox: {se}", self.acc.id, item.id);
-                        // Refused for good: not tried again for nothing.
-                        if !retry {
-                            self.outbox_done.insert(item.id);
-                        }
                     }
                     if retry {
                         self.transfer_ended(going, Some(e.to_string()));

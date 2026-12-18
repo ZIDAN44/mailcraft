@@ -198,7 +198,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             }
             !cancel
         }
-        Dialog::SubscribeCalendar { url, name, google, error } => {
+        Dialog::SubscribeCalendar { url, name, google, account, error } => {
             ui.set_width(crate::sizes::DIALOG_M);
             title(ui, t, "Subscribe to a calendar");
             if google.is_some() {
@@ -239,7 +239,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             let (ok, cancel) = buttons(ui, t, "Subscribe", ready);
             if (ok || enter) && ready {
                 let mut v = json!({"url": url.trim(), "name": name.trim()});
-                if let (Some(account), Some(v)) = (google, v.as_object_mut()) {
+                if let (Some(account), Some(v)) = (google.as_ref().or(account.as_ref()), v.as_object_mut()) {
                     v.insert("account".into(), json!(account));
                 }
                 acts.push(Action::Submit("calendar.subscribe", v));
@@ -282,7 +282,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
         }
         Dialog::Event(f) => crate::pim_dialogs::event(ui, f, s, t, acts),
         Dialog::Task(f) => crate::pim_dialogs::task(ui, f, t, acts),
-        Dialog::NewTaskList { name, error } => {
+        Dialog::NewTaskList { name, account, error } => {
             ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, "New task list");
             label_over(ui, t, "Task list name");
@@ -299,7 +299,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             let (ok, cancel) = buttons(ui, t, "Create", ready);
             if (ok || enter) && ready {
                 *error = None;
-                acts.push(Action::Submit("task.newList", json!({"name": name.trim()})));
+                acts.push(Action::Submit("task.newList", json!({"name": name.trim(), "account": account})));
             }
             !cancel
         }

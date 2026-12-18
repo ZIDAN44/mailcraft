@@ -124,9 +124,10 @@ fn a_renewed_token_refused_in_a_sync_asked_for_meanwhile_is_renewed_again() {
     for (id, refused_at) in [("test-graph-renew-asked-listed", "/$value"), ("test-graph-renew-asked", "?$select=totalItemCount")] {
         let mut r = renewing(id, &[T1, T2, T3, REFUSED]);
         r.server.data.lock().unwrap().deliver(&r.inbox, &mail("After", "m2"), false, "2024-05-06T10:00:00Z");
-        // A sync's first request held while the server stops taking t1, and another sync of the
-        // Inbox asked for: the refusal renews the token, and that sync goes next.
-        let (hold, holding) = crate::fake::Hold::on(&format!("{}/messages?", r.inbox));
+        // A sync's first request (what changed in the Inbox, issue #460) held while the server
+        // stops taking t1, and another sync of the Inbox asked for: the refusal renews the
+        // token, and that sync goes next.
+        let (hold, holding) = crate::fake::Hold::on(&format!("{}/messages/delta?", r.inbox));
         r.server.data.lock().unwrap().hold_on = Some(hold);
         r.sync();
         holding.came();

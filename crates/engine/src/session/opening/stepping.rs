@@ -26,6 +26,7 @@ impl Session {
     /// once the list has none, the next folder with unread mail opens on its first.
     pub fn step_unread(&mut self, back: bool, folders: bool) -> CmdResult {
         if let Some(key) = self.unread_in_list(back) {
+            self.agent_steps_to(&key)?;
             self.open_message(&key);
             return Ok(serde_json::json!({"key": key.to_id()}));
         }
@@ -112,11 +113,13 @@ impl Session {
     }
 
     /// Every mailbox's folders in the order the folder pane has them, and whether each is shown
-    /// there (its account, or a folder it's in, isn't collapsed).
+    /// there (its account, or a folder it's in, isn't collapsed). An AI agent's command steps
+    /// through those of accounts it sees alone (found in the tenth review: Next folder, or Next
+    /// unread across folders, opened one kept from agents, and its first unread message).
     fn pane_tree(&self) -> Vec<(&Folder, bool)> {
         let mut out = Vec::new();
         for sec in self.mail_sections() {
-            let Some(a) = self.account(&sec.account) else { continue };
+            let Some(a) = self.account(&sec.account).filter(|_| self.reaches(&sec.account)) else { continue };
             let id = &a.config.id;
             let collapsed = |path: &str| self.prefs.collapsed.contains(&format!("folder:{id}/{path}"));
             let shown = |f: &Folder| !f.ancestors().any(collapsed);

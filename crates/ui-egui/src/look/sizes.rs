@@ -39,6 +39,9 @@ pub const DIALOG_M: f32 = 440.0;
 pub const DIALOG_L: f32 = 560.0;
 /// The widest a dialog that shows something to read is (a message attached, a person's card).
 pub const VIEWER_MAX: f32 = 720.0;
+/// The tallest a part of a small window that scrolls is (an AI agent's question, what it's about
+/// and its details): its buttons stay in sight under it.
+pub const SCROLLED_MAX_H: f32 = 240.0;
 
 #[cfg(test)]
 mod tests {

@@ -13,7 +13,7 @@
 use super::*;
 
 /// The subjects changed here, by message, with the one each had before (an account's document).
-const EDITED: &str = "edited-subjects.json";
+pub(in crate::session) const EDITED: &str = "edited-subjects.json";
 /// How many are remembered: the oldest go first.
 const EDITED_MAX: usize = 2000;
 /// How many messages whose subject was changed here are remembered until the server says where
@@ -195,10 +195,9 @@ impl Session {
     /// A message whose subject inside is shown (RFC 9788) put back to the one it had before it was
     /// changed here shows the one inside again (kept in its [`Security`] when it was replaced).
     pub(crate) fn subject_shown(&mut self, key: &MessageKey, subject: &str) {
-        let protected = self.reading.iter().chain(&self.windows).any(|r| r.key == *key && r.security.as_ref().is_some_and(|s| s.headers));
+        let protected = self.shown_copies().any(|r| r.key == *key && r.security.as_ref().is_some_and(|s| s.headers));
         let back = protected && self.edited(key).is_some_and(|(_, before)| before == subject);
-        let shown = self.reading.iter_mut().chain(self.windows.iter_mut()).filter(|r| r.key == *key);
-        for r in shown {
+        for r in self.shown_copies_mut().filter(|r| r.key == *key) {
             let Some(p) = r.parsed.as_mut() else { continue };
             let Some(sec) = r.security.as_mut().filter(|s| s.headers) else {
                 Arc::make_mut(p).subject = subject.to_string();
@@ -214,9 +213,7 @@ impl Session {
     /// inside ([`Session::subject_instead`]).
     pub(crate) fn show_subject_waiting(&mut self, key: &MessageKey) {
         let shown = self
-            .reading
-            .iter()
-            .chain(&self.windows)
+            .shown_copies()
             .filter(|r| r.key == *key)
             .find_map(|r| r.parsed.as_ref().map(|p| (p.subject.clone(), r.security.as_ref().is_some_and(|s| s.headers))));
         if let Some(subject) = shown.and_then(|(shown, protected)| self.subject_instead(key, &shown, protected)) {
@@ -264,10 +261,18 @@ impl Session {
         }
     }
 
-    /// The messages the server replaced by a copy since this was last asked: each as it was and
-    /// as it is (what the window keeps by message, its windows, follows them).
-    pub fn take_replaced(&mut self) -> Vec<(MessageKey, MessageKey)> {
+    /// The messages whose key changed since this was last asked, the first change first (what
+    /// the window keeps by message, its windows and its dialogs, follows them).
+    pub fn take_replaced(&mut self) -> Vec<crate::session::Rekeyed> {
         std::mem::take(&mut self.replaced)
+    }
+
+    /// Kept for [`Self::take_replaced`]. Bounded: a window that never looks keeps only the latest.
+    pub(crate) fn rekeyed(&mut self, keys: crate::session::Rekeyed) {
+        if self.replaced.len() >= 256 {
+            self.replaced.remove(0);
+        }
+        self.replaced.push(keys);
     }
 
     /// The server replaced message `from` by a copy with its new subject, `to`
@@ -281,7 +286,7 @@ impl Session {
         self.selection.iter_mut().for_each(follow);
         self.focus.iter_mut().for_each(follow);
         self.anchor.iter_mut().for_each(follow);
-        for r in self.reading.iter_mut().chain(self.windows.iter_mut()) {
+        for r in self.shown_copies_mut() {
             follow(&mut r.key);
             r.thread.iter_mut().for_each(follow);
         }
@@ -306,11 +311,7 @@ impl Session {
         if self.pictures_for.remove(&from) {
             self.pictures_for.insert(to.clone());
         }
-        // Bounded: a window that never looks keeps only the latest.
-        if self.replaced.len() >= 256 {
-            self.replaced.remove(0);
-        }
-        self.replaced.push((from.clone(), to.clone()));
+        self.rekeyed(vec![(from.clone(), Some(to.clone()))]);
         self.moved_in.subject_copied(&from);
         self.subject_sent.retain(|k| *k != from);
         self.edited_follows(&from, &to);

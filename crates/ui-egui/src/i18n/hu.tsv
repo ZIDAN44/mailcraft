@@ -746,6 +746,7 @@
 	Cut	Kivágás
 	Copy	Másolás
 	Paste	Beillesztés
+	Paste as plain text	Beillesztés egyszerű szövegként
 	Select all	Összes kijelölése
 	Link…	Hivatkozás…
 	Open link	Hivatkozás megnyitása
@@ -920,6 +921,7 @@
 	On this computer	Ezen a számítógépen
 	Open…	Megnyitás…
 	Remove account	Fiók eltávolítása
+	Account added: {address}	Fiók hozzáadva: {address}
 	Save your rules in a file, to keep them or to use them on another computer.	Mentsd fájlba a szabályaidat, hogy megőrizhesd vagy másik számítógépen is használhasd őket.
 	Rules saved in {file}: {n}	Mentett szabályok száma a(z) {file} fájlban: {n}
 	Save {n} Selected…	{n} kijelölt elem mentése…
@@ -990,7 +992,7 @@ month	May	május
 	Close anyway	Bezárás ennek ellenére
 	Edit notes	Jegyzetek szerkesztése
 	Getting them from the server…	Letöltés a kiszolgálóról…
-	Messages download when you open them and are held in memory only: nothing is written to this computer. Changes made while offline, mail still waiting to be sent, and calendars, contacts and notes kept only in MailCraft are lost when it closes (you're asked first).	Az üzenetek megnyitáskor töltődnek le, és csak a memóriában maradnak: a számítógép nem menti őket lemezre. Bezáráskor elvesznek a kapcsolat nélkül végzett módosítások, a küldésre váró levelek, valamint a csak a MailCraftban tárolt naptárak, névjegyek és jegyzetek. A program előtte megerősítést kér.
+	Messages download when you open them and are held in memory only: nothing is written to this computer. Changes made while offline, mail still waiting to be sent, and calendars, contacts, notes and tasks kept only in MailCraft are lost when it closes (you're asked first).	Az üzenetek megnyitáskor töltődnek le, és csak a memóriában maradnak: a számítógép nem menti őket lemezre. Bezáráskor elvesznek a kapcsolat nélkül végzett módosítások, a küldésre váró levelek, valamint a csak a MailCraftban tárolt naptárak, névjegyek, jegyzetek és feladatok. A program előtte megerősítést kér.
 	Mail older than what's kept here is only on the server.	Az itt tároltaknál régebbi levelek csak a kiszolgálón érhetők el.
 	Search the server	Keresés a kiszolgálón
 	Searching the server…	Keresés a kiszolgálón…
@@ -1103,6 +1105,7 @@ month	May	május
 	Clear	Törlés
 	No results. Try fewer words.	Nincs találat. Próbálkozz kevesebb szóval.
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	Ezt a frissítést nem az értekezlet szervezője küldte, ezért nem módosíthatja a naptáradat.
+	You don't organize this meeting, so this message can't change your calendar.	Ezt az értekezletet nem te szervezed, ezért ez az üzenet nem módosíthatja a naptáradat.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	A választ nem az a meghívott küldte, akinek a nevében érkezett, ezért nem rögzíthető.
 	This invitation is out of date: your calendar has a newer version.	Ez a meghívó elavult: a naptáradban újabb verzió van.
 	Left out because they couldn't be read: {n}	Kihagyva, mert nem voltak beolvashatók: {n}
@@ -1776,6 +1779,11 @@ count	occurrences	előfordulás
 	Downloading: {n} of {total} ({done} of {all})	Letöltés: {n} / {total} ({done} / {all})
 	Downloading: {n} of {total}	Letöltés: {n} / {total}
 	Updating {folder} ({n} of {total})	A(z) {folder} mappa frissítése ({n} / {total})
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	A(z) {folder} mappa frissítése: {listed} / {total} listázva, {done} / {all} letöltve
+	Updating {folder}: {listed} of {total} listed	A(z) {folder} mappa frissítése: {listed} / {total} listázva
+	Updating {folder}: {done} of {all} downloaded	A(z) {folder} mappa frissítése: {done} / {all} letöltve
+	Waiting: {folders}	Várakozik: {folders}
+	Waiting: {folders} and {n} more	Várakozik: {folders} és még {n}
 	Checking for new mail…	Új levelek keresése…
 	{account}: sending	{account}: küldés
 	{account}: receiving	{account}: fogadás
@@ -2039,9 +2047,6 @@ count	occurrences	előfordulás
 	You didn't allow it	Nem lett engedélyezve
 	Didn't run: {why}	Nem futott le: {why}
 	Let AI agents ask to run commands	Az MI-ügynökök kérhetik parancsok futtatását
-	Sending, moving, answering an invitation… each asked about here first, unless you always allow it. Off, agents only read.	Küldés, áthelyezés, meghívó megválaszolása… mindegyikről itt kérdez előbb, hacsak nem engedélyezi mindig. Kikapcsolva az ügynökök csak olvasnak.
-	Always allow every command	Minden parancs engedélyezése mindig
-	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Továbbra is előbb kérdez: küldés másoknak, fiókok és biztonság, a web, fájlok mentése és végleges törlés.
 	Accounts AI agents read	Az MI-ügynökök által olvasott fiókok
 	One turned off is left out of all they read, and they can't take pictures of the window	A kikapcsolt fiók kimarad mindenből, amit olvasnak, és nem készíthetnek képet az ablakról
 	… and {n} more characters	… és még {n} karakter
@@ -2236,6 +2241,9 @@ count	occurrences	előfordulás
 	{n} seconds after it's shown	{n} másodperccel a megjelenése után
 	Messages kept from each folder	Mappánként megőrzött üzenetek
 	Messages downloaded in full to read offline	Offline olvasáshoz teljesen letöltött üzenetek
+	Size limit for messages downloaded ahead	Előre letöltött üzenetek méretkorlátja
+	Larger messages are downloaded when opened.	A nagyobb üzenetek megnyitáskor töltődnek le.
+	No limit	Nincs korlát
 	Keep messages light in the dark theme	Az üzenetek világosak maradnak a sötét témában
 	Top bar in the panes' colours	Felső sáv a panelek színeivel
 	Use a certificate on this computer	A számítógépen lévő tanúsítvány használata
@@ -2362,6 +2370,7 @@ count	occurrences	előfordulás
 	Ctrl+A	Ctrl+A
 	Ctrl+Shift+{n}	Ctrl+Shift+{n}
 	Ctrl+Space	Ctrl+Space
+	Ctrl+Shift+V	Ctrl+Shift+V
 	Services	Szolgáltatások
 	Hide MailCraft	A MailCraft elrejtése
 	Hide others	A többi elrejtése
@@ -2502,3 +2511,407 @@ count	occurrences	előfordulás
 	{n} items	{n} elem
 	{n} unread	{n} olvasatlan
 	{n} selected	{n} kijelölve
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	Üzenet saját gombja a listában
+	Add a meeting host	Értekezlet-kiszolgáló hozzáadása
+	Add account	Fiók hozzáadása
+	Add message files to a folder	Üzenetfájlok hozzáadása mappához
+	Add or change an address	Cím hozzáadása vagy módosítása
+	Add sender to contacts	Feladó hozzáadása a névjegyekhez
+	Address book to open with	Elsőként megnyíló címjegyzék
+	All inboxes	Összes beérkezett üzenet
+	Allow searching the directory	Címtárkeresés engedélyezése
+	Answer an invitation	Válasz meghívóra
+	Answer the invitation	Válasz a meghívóra
+	Arrange notes	Jegyzetek rendezése
+	Arrange tasks	Feladatok rendezése
+	Ask for read receipts	Olvasási visszaigazolás kérése
+	AutoArchive settings	Automatikus archiválás beállításai
+	Can it be encrypted?	Titkosítható?
+	Categories not in the list	Listában nem szereplő kategóriák
+	Change view	Nézet módosítása
+	Check account settings	Fiókbeállítások ellenőrzése
+	Check for new mail every	Új levelek keresésének gyakorisága
+	Choose default signature	Alapértelmezett aláírás kiválasztása
+	Close shared calendar	Megosztott naptár bezárása
+	Close the message source	Üzenet forrásának bezárása
+	Close the message window	Üzenetablak bezárása
+	Collapse or expand in the folder pane	Összecsukás vagy kibontás a mappapanelen
+	Collapse or expand the folder open	Megnyitott mappa összecsukása vagy kibontása
+	Commands agents run without asking	Parancsok, amelyeket az ügynökök kérdés nélkül futtatnak
+	Connect through Microsoft Graph	Csatlakozás Microsoft Graphon keresztül
+	Copy to	Másolás ide
+	Customize Search Folder	Keresési mappa testreszabása
+	Data file health	Adatfájl állapota
+	Dates and times	Dátumok és időpontok
+	Day, week or month	Nap, hét vagy hónap
+	Delete Quick Step	Gyorsművelet törlése
+	Delete a rule on the server	Szabály törlése a kiszolgálón
+	Delete category	Kategória törlése
+	Delete contact	Névjegy törlése
+	Delete event	Esemény törlése
+	Delete folder	Mappa törlése
+	Delete note	Jegyzet törlése
+	Delete rule	Szabály törlése
+	Delete signature	Aláírás törlése
+	Delete task	Feladat törlése
+	Delete template	Sablon törlése
+	Desktop notifications	Asztali értesítések
+	Do a Quick Step	Gyorsművelet végrehajtása
+	Don't show pictures from this sender	Ne jelenjenek meg a feladó képei
+	Edit a junk list	Levélszemétlista szerkesztése
+	Edit draft	Piszkozat szerkesztése
+	Edit event	Esemény szerkesztése
+	Edit message	Üzenet szerkesztése
+	Edit note	Jegyzet szerkesztése
+	Edit queued message	Kimenő üzenet szerkesztése
+	Edit task	Feladat szerkesztése
+	Empty folder	Mappa ürítése
+	Events	Események
+	Everything with this person	Minden ezzel a személlyel
+	Export categories	Kategóriák exportálása
+	Find addresses on the server	Címek keresése a kiszolgálón
+	Find server settings	Kiszolgálóbeállítások keresése
+	Focused / Other	Fontos / Egyéb
+	Folder's AutoArchive settings	Mappa automatikus archiválási beállításai
+	Forget someone's key	Más személy kulcsának eltávolítása
+	Go to a date	Ugrás dátumra
+	Hide completed tasks	Elvégzett feladatok elrejtése
+	Ignore conversation	Beszélgetés mellőzése
+	Import again	Újbóli importálás
+	Import key	Kulcs importálása
+	Import someone's key	Más személy kulcsának importálása
+	Import status	Importálás állapota
+	Insert picture	Kép beszúrása
+	Insert template	Sablon beszúrása
+	Invitations into the calendar as tentative	Meghívók felvétele a naptárba feltételesként
+	Junk Email options	Levélszemét beállításai
+	Keep events on this computer	Események tárolása ezen a számítógépen
+	Keep the messages being written	Szerkesztés alatt álló üzenetek megtartása
+	List messages	Üzenetek listázása
+	Look at a data file	Adatfájl megtekintése
+	Mail, Calendar, People, Tasks or Notes	Levelezés, Naptár, Személyek, Feladatok vagy Jegyzetek
+	MailCraft is idle	A MailCraft tétlen
+	Make a room the default	Szoba beállítása alapértelmezettként
+	Mark as read when opened	Megjelölés olvasottként megnyitáskor
+	Messages being written	Szerkesztés alatt álló üzenetek
+	Messages on a light background	Üzenetek világos háttéren
+	Months in the side pane	Hónapok az oldalpanelen
+	Move a rule on the server	Szabály áthelyezése a kiszolgálón
+	Move account	Fiók áthelyezése
+	Move event	Esemény áthelyezése
+	Move events to the server's calendar	Események áthelyezése a kiszolgáló naptárába
+	Move folder	Mappa áthelyezése
+	Move mailbox	Postafiók áthelyezése
+	Move to Focused	Áthelyezés a Fontos lapra
+	Move to Other	Áthelyezés az Egyéb lapra
+	New messages in their own window	Új üzenetek külön ablakban
+	Next folder	Következő mappa
+	Next free time for everyone	Következő szabad időpont mindenkinek
+	Next unread message	Következő olvasatlan üzenet
+	Online only	Csak online
+	Open Search Folder	Keresési mappa megnyitása
+	Open attached message	Csatolt üzenet megnyitása
+	Open message	Üzenet megnyitása
+	Open progress on Send / Receive	Küldés / fogadás állapotának megnyitása
+	Open shared calendar	Megosztott naptár megnyitása
+	OpenPGP keys	OpenPGP-kulcsok
+	OpenPGP options	OpenPGP-beállítások
+	People's OpenPGP keys	Más személyek OpenPGP-kulcsai
+	Pick a name	Név kiválasztása
+	Picture size	Képméret
+	Pin / Unpin	Rögzítés / Rögzítés feloldása
+	Plain text / Formatted	Egyszerű szöveg / Formázott
+	Plain top bar	Egyszerű felső sáv
+	Play a sound with new mail notifications	Hang lejátszása új levél értesítésekor
+	Preview attachment	Melléklet előnézete
+	Previous folder	Előző mappa
+	Previous unread message	Előző olvasatlan üzenet
+	Put folder in place	Mappa elhelyezése
+	Put in the calendar	Felvétel a naptárba
+	Quick Step 1	Gyorsművelet 1
+	Quick Step 2	Gyorsművelet 2
+	Quick Step 3	Gyorsművelet 3
+	Quick Step 4	Gyorsművelet 4
+	Quick Step 5	Gyorsművelet 5
+	Quick Step 6	Gyorsművelet 6
+	Quick Step 7	Gyorsművelet 7
+	Quick Step 8	Gyorsművelet 8
+	Quick Step 9	Gyorsművelet 9
+	Quick Steps	Gyorsműveletek
+	Read / Unread	Olvasott / Olvasatlan
+	Read message	Üzenet olvasása
+	Reading pane options	Olvasópanel beállításai
+	Record guests' answers as they arrive	Meghívottak válaszainak rögzítése érkezéskor
+	Refresh address books	Címjegyzékek frissítése
+	Refresh subscribed calendars	Feliratkozott naptárak frissítése
+	Remember a search	Keresés megjegyzése
+	Reminders	Emlékeztetők
+	Remove OpenPGP key	OpenPGP-kulcs eltávolítása
+	Remove a meeting host	Értekezlet-kiszolgáló eltávolítása
+	Remove a meeting room	Értekezleti szoba eltávolítása
+	Remove a shared mailbox	Megosztott postafiók eltávolítása
+	Remove a subscribed calendar	Feliratkozott naptár eltávolítása
+	Remove an address	Cím eltávolítása
+	Remove attachment	Melléklet eltávolítása
+	Remove certificate	Tanúsítvány eltávolítása
+	Replace rules	Szabályok cseréje
+	Replies and forwards in their own window	Válaszok és továbbítások külön ablakban
+	Rooms	Termek
+	Rules on the server	Szabályok a kiszolgálón
+	Run AutoArchive now	Automatikus archiválás futtatása most
+	Run my rules on the server again	Szabályaim újbóli futtatása a kiszolgálón
+	Run rules now	Szabályok futtatása most
+	Save a rule on the server	Szabály mentése a kiszolgálón
+	Save all attachments	Összes melléklet mentése
+	Save as PDF	Mentés PDF-ként
+	Save attachment	Melléklet mentése
+	Save calendar as PDF	Naptár mentése PDF-ként
+	Save contact as PDF	Névjegy mentése PDF-ként
+	Save event as PDF	Esemény mentése PDF-ként
+	Save note's file	Jegyzet fájljának mentése
+	Save people as PDF	Személyek mentése PDF-ként
+	Save picture	Kép mentése
+	Save task as PDF	Feladat mentése PDF-ként
+	Save tasks as PDF	Feladatok mentése PDF-ként
+	Save template	Sablon mentése
+	Scroll the message down	Üzenet görgetése lefelé
+	Scroll the message up	Üzenet görgetése felfelé
+	Search the calendar	Keresés a naptárban
+	Search the directory	Keresés a címtárban
+	Select	Kijelölés
+	Select to here	Kijelölés idáig
+	Show All Inboxes in Favorites	Összes beérkezett üzenet megjelenítése a Kedvencekben
+	Show All Sent in Favorites	Összes elküldött üzenet megjelenítése a Kedvencekben
+	Show Favorites	Kedvencek megjelenítése
+	Show HTML formatted	HTML megjelenítése formázva
+	Show a task list	Feladatlista megjelenítése
+	Show as conversations	Megjelenítés beszélgetésekként
+	Show more from the server	Továbbiak megjelenítése a kiszolgálóról
+	Show or hide a calendar	Naptár megjelenítése vagy elrejtése
+	Show or hide a calendar group	Naptárcsoport megjelenítése vagy elrejtése
+	Show pictures from a sender	Feladó képeinek megjelenítése
+	Show sender addresses in the message list	Feladói címek megjelenítése az üzenetlistában
+	Show the signature's pictures	Aláírás képeinek megjelenítése
+	Sign and encrypt	Aláírás és titkosítás
+	Sign in with the browser	Bejelentkezés a böngészőben
+	Sign or encrypt new messages	Új üzenetek aláírása vagy titkosítása
+	Start MailCraft with its window put away	A MailCraft indítása elrejtett ablakkal
+	Stop importing	Importálás leállítása
+	Stop trusting this certificate	Tanúsítvány megbízhatóságának visszavonása
+	Suggest recipients	Címzettek javaslása
+	Switch to a message being written	Váltás szerkesztés alatt álló üzenetre
+	Tag mail from outside the organisation	Szervezeten kívülről érkező levelek címkézése
+	The unread count on the notification area's icon	Olvasatlanok száma az értesítési terület ikonján
+	Turn a rule on the server on or off	Szabály be- vagy kikapcsolása a kiszolgálón
+	Turn automatic replies on or off	Automatikus válaszok be- vagy kikapcsolása
+	Unsnooze	Halasztás megszüntetése
+	Update the calendar	Naptár frissítése
+	Use the mail service's servers	Levelezőszolgáltató kiszolgálóinak használata
+	Use this certificate	Tanúsítvány használata
+	Wait before sending, to undo Send	Várakozás küldés előtt a küldés visszavonásához
+	What Ctrl+Enter does in a message	A Ctrl+Enter működése üzenetírás közben
+	Work time	Munkaidő
+	Write to a mailto: link	Levél írása mailto: hivatkozásból
+	Your details for your organisation's signature	Saját adatok a szervezet aláírásához
+	It's kept on this computer if you save it, and in Drafts only encrypted.	Mentéskor ezen a számítógépen marad, a Piszkozatok közé pedig csak titkosítva kerül.
+	{n} messages are being written. They're kept in Drafts if you save them; those to be encrypted on this computer, and in Drafts only encrypted.	{n} üzenet írása folyik. Mentéskor a Piszkozatok közé kerülnek; a titkosítandók ezen a számítógépen maradnak, a Piszkozatok közé pedig csak titkosítva kerülnek.
+	The message is kept in Drafts, encrypted, if you save it.	Mentéskor az üzenet titkosítva kerül a Piszkozatok közé.
+	The draft couldn't be encrypted, so it isn't saved on the server: it's kept on this computer, and the message stays open until its certificate or key can be used. A copy saved there before, or on its way, stays as it was.	A piszkozatot nem sikerült titkosítani, ezért nem kerül a kiszolgálóra: ezen a számítógépen marad, az üzenet pedig nyitva marad, amíg a tanúsítványa vagy kulcsa használható nem lesz. Az ott korábban mentett vagy úton lévő másolat változatlan marad.
+	This account has no certificate or OpenPGP key to encrypt the draft with, so it isn't saved on the server: it's kept on this computer. Set one up in File › Info › Security, or turn encryption off for this message. A copy saved there before, or on its way, stays as it was.	Ennek a fióknak nincs tanúsítványa vagy OpenPGP-kulcsa a piszkozat titkosításához, ezért nem kerül a kiszolgálóra: ezen a számítógépen marad. Állíts be egyet itt: Fájl › Információ › Tanúsítványok és titkosítás, vagy kapcsold ki a titkosítást ennél az üzenetnél. Az ott korábban mentett vagy úton lévő másolat változatlan marad.
+	With no certificate or key to encrypt it with, it isn't saved in Drafts: it's kept on this computer if you save it.	Tanúsítvány vagy kulcs nélkül, amivel titkosítani lehetne, nem kerül a Piszkozatok közé: ha mented, ezen a számítógépen marad meg.
+	The draft couldn't be encrypted, so it isn't saved on the server, and this computer couldn't keep it either. The message stays open: don't close it until it's saved or sent, or encryption is turned off for it.	A piszkozatot nem sikerült titkosítani, ezért nem kerül a kiszolgálóra, és ez a számítógép sem tudta megtartani. Az üzenet nyitva marad: ne zárd be, amíg nincs mentve vagy elküldve, vagy amíg ki nem kapcsolod a titkosítását.
+	Drafts an earlier version kept unencrypted, still held on this computer and not saved on the server: {n}. MailCraft opens as many as there's room for each time it starts, once those already open are saved, sent or thrown away. One that can't be read stays held.	Egy korábbi verzió által titkosítás nélkül megtartott piszkozatok, amelyek még ezen a számítógépen várnak, és nincsenek a kiszolgálón: {n}. A MailCraft minden indításkor annyit nyit meg, amennyinek hely van, miután a már nyitottakat mentetted, elküldted vagy elvetetted. Az olvashatatlan piszkozat továbbra is várakozik.
+	This account's certificate or OpenPGP key is still being set up, so the draft isn't saved on the server yet: it's kept on this computer. Save it again once it's ready. A copy saved there before, or on its way, stays as it was.	A fiók tanúsítványának vagy OpenPGP-kulcsának beállítása még folyamatban van, ezért a piszkozat még nem kerül a kiszolgálóra: ezen a számítógépen marad. Mentse újra, ha elkészült. Az ott korábban mentett vagy úton lévő másolat változatlan marad.
+	From: {who}	Feladó: {who}
+	Bcc: {names}	Titkos másolat: {names}
+	Subject: “{subject}”	Tárgy: „{subject}”
+	Files: {names}	Mellékletek: {names}
+	{server}, not encrypted	{server}, titkosítás nélkül
+	Incoming server: {server}	Bejövő kiszolgáló: {server}
+	Outgoing server: {server}	Kimenő kiszolgáló: {server}
+	Signs in as: {user}	Bejelentkezés mint: {user}
+	Replies go to: {who}	A válaszok ide mennek: {who}
+	Sent no sooner than {when}	Legkorábban ekkor megy el: {when}
+	The message changed after you were asked. This is what Send sends now:	Az üzenet megváltozott, miután rákérdeztünk. A Küldés most ezt küldi el:
+	Forwards each message to: {who}	Minden üzenetet továbbít ide: {who}
+	Trusts certificate {fingerprint}	Megbízik ebben a tanúsítványban: {fingerprint}
+	Outgoing server signs in as: {user}	A kimenő kiszolgáló ezzel a névvel jelentkezik be: {user}
+	Sign-in: {method}	Bejelentkezés: {method}
+	Outgoing server's sign-in: {method}	A kimenő kiszolgáló bejelentkezése: {method}
+	Account's address: {email}	A fiók címe: {email}
+	What it acts on changed after you were asked. This is what it does now:	Amire vonatkozik, megváltozott, miután megkérdeztünk. Most ezt csinálja:
+	Encrypted and signed	Titkosítva és aláírva
+	Encrypted, not signed	Titkosítva, aláírás nélkül
+	Not encrypted, signed	Titkosítás nélkül, aláírva
+	Not encrypted or signed	Titkosítás és aláírás nélkül
+	every account	minden fiók
+	Rule “{name}”, for {whose}: {what}	„{name}” szabály, ehhez: {whose}: {what}
+	{rule} (turned off)	{rule} (kikapcsolva)
+	In place of every rule here:	Az itteni összes szabály helyett:
+	Rules from {path}	Szabályok innen: {path}
+	On the mail in the Inbox, and in Sent for rules for mail you send	A Beérkezett üzenetek levelein, és az elküldött levelekre vonatkozó szabályoknál az Elküldött elemekben
+	On the messages in the list	A listában lévő üzeneteken
+	Rule “{name}”	„{name}” szabály
+	Turned on	Bekapcsolva
+	Turned off	Kikapcsolva
+	Moved up	Feljebb helyezve
+	Moved down	Lejjebb helyezve
+	Deleted	Törölve
+	Encryption no longer follows who can receive it	A titkosítás már nem követi, ki tudja fogadni
+	Changed: {rule}	Módosítva: {rule}
+	New: {rule}	Új: {rule}
+	Removed: {rule}	Eltávolítva: {rule}
+	Rules as they are: {n}	Változatlan szabályok: {n}
+	Invitation: “{name}”, {when}, from {organizer}	Meghívó: „{name}”, {when}, feladó: {organizer}
+	Attachment: {name}	Melléklet: {name}
+	Every attachment	Minden melléklet
+	File: {path}	Fájl: {path}
+	Folder on this computer: {dir}	Mappa ezen a számítógépen: {dir}
+	Folder: {folder}	Mappa: {folder}
+	For good, not to Deleted Items	Véglegesen, nem a Törölt elemek közé
+	Was: {rule}	Korábban: {rule}
+	Outlook's own copy of these rules is removed, with its rules that are turned off or run only on its computer	Az Outlook saját másolata ezekről a szabályokról törlődik, a kikapcsolt vagy csak a saját gépén futó szabályaival együtt
+	The order of the rules changes	A szabályok sorrendje megváltozik
+	OpenPGP key for {addresses}	OpenPGP-kulcs ehhez: {addresses}
+	And {count} more	És még {count}
+	Whole conversations, every message in each	Teljes beszélgetések, mindegyik minden üzenete
+	Actions: {actions}	Műveletek: {actions}
+	Name: {name}	Név: {name}
+	Calendar server: {url}	Naptárkiszolgáló: {url}
+	Contacts server: {url}	Névjegykiszolgáló: {url}
+	The account's mail password goes to them	A fiók levelezési jelszava hozzájuk megy
+	Address: {address}	Cím: {address}
+	Signature: {name}	Aláírás: {name}
+	Text: {text}	Szöveg: {text}
+	HTML: {code}	HTML: {code}
+	{name}: {value}	{name}: {value}
+	Mail is deleted from the POP server once it's downloaded	A levelek letöltés után törlődnek a POP-kiszolgálóról
+	Mail is deleted from the POP server {days} days after it's downloaded	A levelek a letöltés után {days} nappal törlődnek a POP-kiszolgálóról
+	A copy of mail stays on the POP server	A levelek másolata a POP-kiszolgálón marad
+	Mail deleted here for good is deleted from the POP server	Az itt véglegesen törölt levelek a POP-kiszolgálóról is törlődnek
+	Root folder: {folder}	Gyökérmappa: {folder}
+	Keeps none of its mail on this computer	Egyetlen levelét sem tárolja ezen a számítógépen
+	Keeps its mail on this computer	A leveleit ezen a számítógépen tárolja
+	The password it has goes to {server}	A mentett jelszava ide megy: {server}
+	The outgoing server's password it has goes to {server}	A kimenő kiszolgáló mentett jelszava ide megy: {server}
+	New mail is written from it	Az új levelek erről a címről íródnak
+	Automatic replies turned on	Az automatikus válaszok bekapcsolnak
+	Automatic replies turned off	Az automatikus válaszok kikapcsolnak
+	Reply: {text}	Válasz: {text}
+	Reply to people outside the organization: {text}	Válasz a szervezeten kívülieknek: {text}
+	Everyone outside the organization gets one	A szervezeten kívül mindenki megkapja
+	Only your contacts outside the organization get one	Csak a szervezeten kívüli névjegyei kapják meg
+	No one outside the organization gets one	A szervezeten kívül senki sem kapja meg
+	Action: {action}	Művelet: {action}
+	{rule}; then stop processing more rules	{rule}; utána a további szabályok feldolgozásának leállítása
+	Added to each forward's subject: {words}	Minden továbbítás tárgyához hozzáadva: {words}
+	Makes {sender} a safe sender: web pictures in their mail load, and their mail stays out of Junk	{sender} biztonságos feladó lesz: a leveleiben lévő webes képek betöltődnek, és a levelei nem kerülnek a Levélszemétbe
+	Meeting room link: {link}	A tárgyaló hivatkozása: {link}
+	Default meeting room link: {link}	Az alapértelmezett tárgyaló hivatkozása: {link}
+	Every new meeting with guests gets the default room's link: {link}	Minden új, vendégekkel tartott értekezlet megkapja az alapértelmezett terem hivatkozását: {link}
+	Online meeting in the invitations: {link}	Online értekezlet a meghívókban: {link}
+	Online meeting in the invitations: {room}, {link}	Online értekezlet a meghívókban: {room}, {link}
+	New messages, replies and forwards from {account} ask for a read receipt	A(z) {account} új üzenetei, válaszai és továbbításai olvasási visszaigazolást kérnek
+	Photos you attach are sent with where they were taken	A csatolt fényképek a készítésük helyével együtt mennek el
+	Links you open reach their tracking first	A megnyitott hivatkozások először a követőjükhöz jutnak el
+	Loads a picture from the web: {link}	Képet tölt be a webről: {link}
+	Signature on new messages: {name}	Aláírás az új üzeneteken: {name}
+	Signature on replies and forwards: {name}	Aláírás a válaszokon és továbbításokon: {name}
+	Saves {email} on the contact “{name}”: it's then treated as someone you write to	A(z) {email} címet a(z) „{name}” névjegyre menti: ezután olyannak számít, akinek ír
+	Asks {domain} and the web for its mail server settings, sending {email}	Lekérdezi a(z) {domain} tartományt és a webet a levelezőkiszolgáló beállításaiért, elküldve ezt: {email}
+	Replaces the template “{title}”	Lecseréli a(z) „{title}” sablont
+	Before: {text}	Előtte: {text}
+	After: {text}	Utána: {text}
+	Contact: “{name}”	Névjegy: „{name}”
+	Contact: “{name}”, {emails}	Névjegy: „{name}”, {emails}
+	Note: “{text}”	Jegyzet: „{text}”
+	Template: “{title}”	Sablon: „{title}”
+	Deleted for good: it can't be undone	Végleg törlődik: nem vonható vissza
+	Tracking pictures, links that report clicks and hidden text are no longer pointed out	A követőképekre, a kattintást jelentő hivatkozásokra és a rejtett szövegre már nem hívja fel a figyelmet
+	Sender addresses are never shown in the message list, not even a stranger's	A feladók címe soha nem jelenik meg az üzenetlistában, még az ismeretleneké sem
+	Mail from outside the organisation is no longer tagged	A szervezeten kívülről érkező levelek már nem kapnak címkét
+	Mail from {domains} is no longer tagged as from outside the organisation	A(z) {domains} felől érkező levelek már nem kapnak külső címkét
+	Messages you're writing are no longer saved in Drafts as you write	Az írás közben a megírt üzenetek többé nem mentődnek a Piszkozatok közé
+	Thrown away with what you wrote in it: it can't be undone	Elvetve mindazzal, amit beleírt: nem vonható vissza
+	Replaces what you wrote: {text}	Lecseréli, amit írt: {text}
+	With: {text}	Erre: {text}
+	Nothing goes in its place	Semmi nem kerül a helyére
+	File taken out: {name}	Eltávolított fájl: {name}
+	Not sent: it comes back to be written	Nem megy el: visszakerül szerkesztésre
+	Links to {host} in invitations are shown as ways to join the meeting	A meghívókban a(z) {host} címre mutató hivatkozások a értekezlethez csatlakozás módjaként jelennek meg
+	Notes, tasks, events and contacts kept only in MailCraft, held in memory as their accounts are online only: {n}. They're lost if MailCraft closes now: turn off Online only in the account's settings to keep them.	Csak a MailCraftban tárolt jegyzetek, feladatok, események és névjegyek, amelyeket a memória tart, mert fiókjuk csak online: {n}. Elvesznek, ha a MailCraft most bezárul: kapcsolja ki a Csak online beállítást a fiók beállításaiban a megtartásukhoz.
+	The whole series, every occurrence	Az egész sorozat, minden előfordulás
+	Quick Step: “{name}”	Gyorslépés: „{name}”
+	Search Folder: “{name}”	Keresési mappa: „{name}”
+	Category: “{name}”	Kategória: „{name}”
+	Meeting host: {host}	Értekezletkiszolgáló: {host}
+	Shared mailbox: {address}	Megosztott postafiók: {address}
+	Certificate trusted: {fingerprint}	Megbízható tanúsítvány: {fingerprint}
+	Messages being written from it go from {address} instead	Az erről írt üzenetek helyette erről mennek: {address}
+	Was: {text}	Korábban: {text}
+	Now: {text}	Most: {text}
+	Sent at once	Azonnal elküldve
+	A read receipt is asked for	Olvasási visszaigazolást kér
+	No read receipt is asked for	Nem kér olvasási visszaigazolást
+	Mail is deleted for good with nothing asked first	A levelek végleg törlődnek, előtte nincs kérdés
+	Microsoft's sign-in is asked for permission to read and send other people's mail	A Microsoft-bejelentkezés engedélyt kér mások leveleinek olvasására és küldésére
+	Goes into your message: {text}	Bekerül az üzenetébe: {text}
+	Messages attached: {names}	Csatolt üzenetek: {names}
+	Blocks {sender}: mail from it goes to Junk in every account	Letiltja ezt: {sender}; a tőle érkező levelek minden fiókban a Levélszemétbe kerülnek
+	Events moved to the server's calendar “{name}”: {n}	A kiszolgáló „{name}” naptárába áthelyezett események: {n}
+	The server may mail its guests an invitation: {who}	A kiszolgáló meghívót küldhet a vendégeknek: {who}
+	Everything in this account now is deleted: its mail, contacts, calendar, notes and tasks, with what was changed since they came in	Minden törlődik, ami most ebben a fiókban van: a levelek, a névjegyek, a naptár, a jegyzetek és a feladatok, azzal együtt, ami a beérkezésük óta változott
+	Read again from: {path}	Újraolvasva innen: {path}
+	Link: {link}	Hivatkozás: {link}
+	Calendar group: “{name}”, {who}	Naptárcsoport: „{name}”, {who}
+	Run safe commands without asking	Biztonságos parancsok futtatása kérdés nélkül
+	Each command is asked about here first, but the safe ones you let run without asking. Off, agents only read.	Minden parancsról előbb itt kérdez, kivéve a biztonságosakat, amelyeket kérdés nélkül futni enged. Kikapcsolva az ügynökök csak olvasnak.
+	Reading, searching, moving around, how the window looks, and writing in messages they began. Everything else is always asked about first.	Olvasás, keresés, mozgás a programban, az ablak megjelenése és írás az általuk kezdett üzenetekbe. Minden másról mindig előbb kérdez.
+	Closed, and kept in Drafts	Bezárva, a Piszkozatok között megtartva
+	On or off, the other way from how it is now	Be vagy ki, a mostani ellentéte
+	Reminder: {name}	Emlékeztető: {name}
+	Messages moved back to where they were: {count}	Eredeti helyükre visszakerülő üzenetek: {count}
+	Flags, categories and read marks put back as they were	A jelzők, kategóriák és olvasottsági jelek visszaállnak
+	Folder put back: {folder}	Visszahelyezett mappa: {folder}
+	Put back in Favorites: {name}	Visszakerül a Kedvencek közé: {name}
+	The message changed after you were asked. Look it over, then try again.	Az üzenet megváltozott a kérdés óta. Nézze át, majd próbálja újra.
+	An AI agent wrote it, and you haven't changed it.	Egy MI-ügynök írta, és Ön nem változtatott rajta.
+	Asks the directory of {emails} for the names typed	A beírt neveket lekérdezi ebből a címtárból: {emails}
+	Its guests are told by mail: {who}	A vendégek levélben értesítést kapnak: {who}
+	The organizer is told by mail: {who}	A szervező levélben értesítést kap: {who}
+	The messages you chose aren't in the list any more.	A kiválasztott üzenetek már nincsenek a listában.
+	This rule changed after you opened it: open it again	Ez a szabály a megnyitása óta megváltozott: nyissa meg újra
+	This occurrence: “{name}”, {when}	Ez az előfordulás: „{name}”, {when}
+	It was to wait until {when}	Eddig kellett volna várnia: {when}
+	Not encrypted any more: there's no certificate or OpenPGP key for {names}	Többé nem titkosított: nincs tanúsítvány vagy OpenPGP-kulcs a következőkhöz: {names}
+	Not encrypted any more	Többé nem titkosított
+	An AI agent has seen an encrypted message, and this one isn't encrypted	Egy MI-ügynök látott egy titkosított levelet, ez pedig nem titkosított
+	This message is about more than one meeting, so it can't be answered or change your calendar.	Ez az üzenet több értekezletről szól, ezért nem lehet rá válaszolni, és nem módosíthatja a naptáradat.
+	its key came with mail and isn't confirmed	a kulcsa levéllel érkezett, és nincs megerősítve
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	A kulcs ujjlenyomata {fingerprint}: erősítse meg, miután összevetette azzal, amelyet a tulajdonosa ad meg.
+	Confirm key	Kulcs megerősítése
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	A levele más kulcsot hozott, mint amit megerősített, {fingerprint}: csak akkor használja, ha megerősíti.
+	Confirm this as {address}'s key	Megerősítés {address} kulcsaként
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	A levele más kulcsot hozott, mint amit importált, {fingerprint}: csak akkor használja, ha megerősíti.
+	Checking OpenPGP keys	OpenPGP-kulcsok ellenőrzése
+	Importing your OpenPGP key	Az OpenPGP-kulcs importálása
+	Saved. Make or change another, or close.	Mentve. Készíts vagy módosíts egy másikat, vagy zárd be.
+	Every message	Minden üzenet
+	Every message: {action}	Minden üzenet: {action}
+	Every message you send: {action}	Minden általad küldött üzenet: {action}
+	copy to {folder}	másolás ide: {folder}
+	Add to calendar	Hozzáadás a naptárhoz
+	In this calendar already, changed to what the file says: {n}	Már ebben a naptárban van, a fájl szerint módosul: {n}
+	In another calendar of this account, moved to this one: {n}	A fiók másik naptárában van, ebbe kerül át: {n}
+	Also in {calendar}, where they stay: {n}	Ebben is megvan, és ott is marad ({calendar}): {n}
+	Tasks in it, added to the account's: {n}	Feladatok benne, a fiók feladataihoz kerülnek: {n}
+	Changed where they were, as they couldn't be moved: {n}	A helyükön módosultak, mert nem helyezhetők át: {n}
+	Choose calendars	Naptárak kiválasztása
+	Choose calendars…	Naptárak kiválasztása…
+	Calendars shown	Megjelenített naptárak
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	A bejelölt naptárak szerepelnek a Naptárban. A többi változatlanul a kiszolgálón marad, és nem látszik.
+	Left as they are, as the calendar has a later version: {n}	Változatlanul maradt, mert a naptárban újabb változat van: {n}
+	Ask where an opened calendar file goes	Kérdezze meg, hová kerüljön a megnyitott naptárfájl
+	Off, its events go to the default calendar of the account you're in.	Kikapcsolva az események a megnyitott fiók alapértelmezett naptárába kerülnek.
+	As many months as fit	Amennyi hónap elfér

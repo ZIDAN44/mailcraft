@@ -6,9 +6,13 @@ use crate::session::pim::{Edge, MAX_SECONDS};
 
 mod card;
 mod event;
+mod replaced;
+mod told;
 pub(super) use card::card_from;
 use card::picture_kept;
 pub(super) use event::event_from;
+pub use replaced::Replaced;
+pub use told::Told;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
@@ -23,14 +27,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 other => return Err(CmdError::Params(format!("unknown module `{other}`"))),
             };
             set_module(s, module)
-        })
+        }).agents_free(MOVES)
         .params(r#"{"name": "mail"|"calendar"|"people"|"tasks"|"notes"}"#),
         // Outlook's keys for its modules: Ctrl+1 Mail, Ctrl+2 Calendar, Ctrl+3 People, Ctrl+5 Notes
         // (Ctrl+4, Tasks: `cmd/tasks.rs`).
-        CommandSpec::new("view.mail", "Mail", "Navigation", |s, _| set_module(s, crate::Module::Mail)).key("Mod+1"),
-        CommandSpec::new("view.calendar", "Calendar", "Navigation", |s, _| set_module(s, crate::Module::Calendar)).key("Mod+2"),
-        CommandSpec::new("view.people", "People", "Navigation", |s, _| set_module(s, crate::Module::People)).key("Mod+3"),
-        CommandSpec::new("view.notes", "Notes", "Navigation", |s, _| set_module(s, crate::Module::Notes)).key("Mod+5"),
+        CommandSpec::new("view.mail", "Mail", "Navigation", |s, _| set_module(s, crate::Module::Mail)).agents_free(MOVES).key("Mod+1"),
+        CommandSpec::new("view.calendar", "Calendar", "Navigation", |s, _| set_module(s, crate::Module::Calendar)).agents_free(MOVES).key("Mod+2"),
+        CommandSpec::new("view.people", "People", "Navigation", |s, _| set_module(s, crate::Module::People)).agents_free(MOVES).key("Mod+3"),
+        CommandSpec::new("view.notes", "Notes", "Navigation", |s, _| set_module(s, crate::Module::Notes)).agents_free(MOVES).key("Mod+5"),
         CommandSpec::new("calendar.view", "Day, week or month", "Calendar › View", |s, v| {
             s.cal_mode = match p::req_str(v, "mode")? {
                 "day" => crate::CalMode::Day,
@@ -41,9 +45,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 other => return Err(CmdError::Params(format!("unknown view `{other}`"))),
             };
             s.cal_goto(None, 0)
-        })
+        }).agents_free(MOVES)
         .params(r#"{"mode": "day"|"workWeek"|"week"|"month"|"schedule"}"#),
-        CommandSpec::new("calendar.goto", "Go to a date", "Calendar › Go to", |s, v| s.cal_goto(p::str(v, "date"), p::i64(v, "step").unwrap_or(0)))
+        CommandSpec::new("calendar.goto", "Go to a date", "Calendar › Go to", |s, v| s.cal_goto(p::str(v, "date"), p::i64(v, "step").unwrap_or(0))).agents_free(MOVES)
             .params(r#"{"date"?: "YYYY-MM-DD"|"today", "step"?: number (days, weeks or months, as on screen)}"#),
         CommandSpec::new("calendar.events", "Events", "Calendar", |s, v| {
             let (d0, d1) = s.cal_days();
@@ -60,10 +64,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 "occurrence": i.occurrence, "recurring": i.recurring, "account": i.account, "calendar": i.calendar,
                 "needsReply": i.needs_reply, "status": i.status, "privacy": i.privacy, "showAs": i.show_as, "busyOnly": i.busy_only,
             })).collect::<Vec<_>>()))
-        })
+        }).agents_free(READS)
         .params(r#"{"from"?: date or date-time, "to"?: …} (default: what the calendar shows)"#),
         // Issue #186: the next (or previous) time everyone shown is free, as Outlook's AutoPick.
-        CommandSpec::new("calendar.findFree", "Next free time", "Calendar › Home", |s, v| s.find_free_time(p::u64(v, "minutes"), p::bool(v, "back").unwrap_or(false)))
+        CommandSpec::new("calendar.findFree", "Next free time", "Calendar › Home", |s, v| s.find_free_time(p::u64(v, "minutes"), p::bool(v, "back").unwrap_or(false))).agents_free(MOVES)
             .params(r#"{"minutes"?: number (15 to 1440; the last length otherwise), "back"?: bool (the one before)}"#),
         // Issue #277: a meeting's Scheduling Assistant, its guests' times and the next time all
         // of them are free.
@@ -77,7 +81,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.want_guest_times(&account, &guests, day);
             let times: Vec<Value> = guests.iter().map(|g| guest_json(s, &account, g)).collect();
             Ok(json!({"account": account, "guests": times}))
-        })
+        }).on_shown_account()
         .params(r#"{"attendees": "a@x, Name <b@y>", "date": "YYYY-MM-DD", "account"?: string (whose server is asked)} (asks their servers; call again for what came)"#),
         CommandSpec::new("event.nextFree", "Next free time for everyone", "Calendar › Event", |s, v| {
             let account = account_param(s, v)?;
@@ -93,7 +97,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 Ok(None) => Ok(json!({"found": false})),
                 Err(why) => Err(CmdError::Failed(why.into())),
             }
-        })
+        }).on_shown_account()
         .params(r#"{"attendees": "a@x, Name <b@y>", "start": "YYYY-MM-DDTHH:MM" (from then on), "minutes": number, "account"?: string, "uid"?: string (the meeting being moved: its own time isn't taken)}"#),
         // Issue #293: the rooms and equipment the account's server lists, to invite as guests.
         CommandSpec::new("event.rooms", "Rooms", "Calendar › Event", |s, v| {
@@ -108,7 +112,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 crate::RoomsState::Known(rooms) => json!({"account": account, "rooms": listed(rooms)}),
                 crate::RoomsState::Failed(why) => json!({"account": account, "error": why}),
             })
-        })
+        }).on_shown_account()
         .params(r#"{"account"?: string} (asks its server; call again for what came; a room's address invited in "attendees" goes as a room)"#),
         CommandSpec::new("calendar.freeLength", "Meeting length", "Calendar › Home", |s, v| {
             let m = p::u64(v, "minutes").filter(|m| (15..=1440).contains(m)).ok_or_else(|| CmdError::Params("`minutes` is 15 to 1440".into()))?;
@@ -129,7 +133,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 "start": h.start, "end": h.end, "allDay": h.all_day, "occurrence": h.occurrence, "recurring": h.recurring,
                 "upcoming": h.upcoming, "categories": h.categories, "privacy": h.privacy, "showAs": h.show_as,
             })).collect::<Vec<_>>()))
-        })
+        }).agents_free(READS)
         .params(
             r#"{"query": words, "quoted phrases", location:, subject:, notes:, organizer:/from:, attendee:/to:, category:, is:private, is:recurring, after:/before: YYYY-MM-DD, "when"?: "all"|"upcoming"|"past", "account"?: string, "calendar"?: string (id or name; default: every calendar shown), "limit"?: number}"#,
         ),
@@ -149,9 +153,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 s.tell_guests(&account, &e, "REQUEST", route, "")?;
             }
             Ok(r)
-        })
+        }).on_shown_account()
         .params(r#"{"summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "location"?: string, "description"?: string, "repeat"?: "daily"|"weekly"|"monthly"|"yearly"|RRULE, "attendees"?: "a@x, Name <b@y>" (invited by mail), "categories"?: [string] | "Work, Clients" (colour it as those categories), "reminder"?: minutes before | "none", "reminders"?: [minutes before, …] (each, at most ten; [] none: in place of "reminder"), "privacy"?: "public"|"private"|"confidential" (show time only), "showAs"?: "free"|"workingElsewhere"|"tentative"|"busy"|"oof", "onlineMeeting"?: a saved room's name | true (the first room) | false (take it out) | {"url": string, "name"?, "code"?, "details"?, "labels"?: {"heading"?, "join"?, "code"?}}, "account"?: string, "calendar"?: string (id or name)}"#)
-        .asks_when(mails_guests),
+        .asks(),
         CommandSpec::new("reminders.list", "Reminders", "File › Reminders", |s, _| {
             let now = s.clock.now;
             Ok(json!(s
@@ -162,7 +166,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                     "start": r.start, "end": r.end, "allDay": r.all_day, "occurrence": r.occurrence, "due": r.due,
                 }))
                 .collect::<Vec<_>>()))
-        })
+        }).agents_free(READS)
         .params("(the reminders due now)"),
         CommandSpec::new("reminders.dismiss", "Dismiss", "Reminders", |s, v| {
             let now = s.clock.now;
@@ -217,7 +221,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(r)
         })
         .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "occurrence"?: unix seconds (that occurrence of a series alone, by when the series starts it), "calendar"?: string (another calendar of its account, by id or name: the event moves there, a series whole), … the fields of event.create to change}"#)
-        .asks_when(mails_guests),
+        // Or what the user wrote in it replaced or cleared, with no Undo (found in the
+        // twenty-third review: a guest-less event's, a guest's own copy too).
+        .asks(),
         // Dragged to another time or day in the calendar (issue #192).
         CommandSpec::new("event.move", "Move event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
@@ -241,32 +247,33 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(r)
         })
         .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "by": seconds later (below 0: earlier; an all-day event by whole days), "occurrence"?: unix seconds (that occurrence of a series alone; a series moves only so), "edge"?: "start"|"end" (that end alone moves: the event made longer or shorter)} (not a meeting someone else organized)"#)
-        .asks_when(mails_guests),
+        .asks(),
         CommandSpec::new("event.delete", "Delete event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             let before = s.find_event(&uid).map(|(a, e)| (a.to_string(), e.event.clone(), e.href.clone()));
             // Decided before it's gone: a server that schedules hears of it first.
             let route = before.as_ref().map(|(a, _, _)| s.meeting_route(a, &uid));
+            // That occurrence as it is (moved, with other guests), when it's one of a series.
             let occurrence = p::i64(v, "occurrence");
+            let of_series = occurrence.filter(|_| repeats(s, &uid));
+            let one = of_series.and_then(|at| s.occurrence_event(&uid, at));
             let r = s.delete_event(&uid, occurrence)?;
+            // Taken out of it already: they were told then.
+            if of_series.is_some() && one.is_none() {
+                return Ok(r);
+            }
             // The guests told unless asked not to (issue #235: as Outlook, the window asks first),
             // with the user's own words when they wrote some.
             let notify = p::bool(v, "notify") != Some(false);
-            if let Some((account, mut e, href)) = before
+            let version = before.as_ref().map(|(_, e, _)| e.sequence).unwrap_or_default();
+            // One occurrence off: the guests are told of that one.
+            if let Some((account, mut e, href)) = before.map(|(a, e, href)| (a, one.unwrap_or(e), href))
                 && let Some(route) = route
                 && notify
                 && organized_by_me(s, &e)
             {
                 e.description = p::str(v, "message").map(|m| m.chars().take(10_000).collect()).unwrap_or_default();
-                // One occurrence off: the guests are told of that one.
-                if let Some(at) = occurrence.filter(|_| e.rrule.is_some()) {
-                    let len = e.end.saturating_sub(e.start);
-                    e.recurrence_id = Some(at);
-                    e.rrule = None;
-                    e.start = at;
-                    e.end = at.saturating_add(len);
-                }
-                e.sequence = e.sequence.saturating_add(1);
+                e.sequence = e.sequence.max(version).saturating_add(1);
                 // The whole meeting waits for its item to be deleted; one occurrence, for the
                 // series to be stored without it.
                 let href = if e.recurrence_id.is_some() { String::new() } else { href };
@@ -275,21 +282,33 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(r)
         })
+        // An occurrence it hasn't is refused before an agent's is asked about.
+        .checks(|s, v| {
+            let Some((uid, at)) = p::str(v, "uid").zip(p::i64(v, "occurrence")) else { return Ok(()) };
+            s.has_occurrence(p::str(v, "account"), uid, at)
+        })
         .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "occurrence"?: unix seconds (only that occurrence), "notify"?: bool (the guests of one's own meeting told: default true; Exchange, through Graph, tells them itself), "message"?: string (said in the cancellation)}"#)
-        .asks_when(deleting_tells),
-        CommandSpec::new("invite.respond", "Answer the invitation", "Reading pane › Invitation", |s, v| s.respond_to_invite(p::req_str(v, "answer")?))
-            .params(r#"{"answer": "accepted"|"tentative"|"declined"}"#)
+        // Gone for good, with no Undo, guests or not (found in the twenty-third review).
+        .asks(),
+        CommandSpec::new("invite.respond", "Answer the invitation", "Reading pane › Invitation", |s, v| {
+            s.respond_to_invite(p::req_str(v, "answer")?)
+        })
+        .on_open_message()
+            .params(r#"{"answer": "accepted"|"tentative"|"declined", "key"?: string (the invitation's message, the one open)}"#)
             .when(has_reading)
             .asks(),
-        CommandSpec::new("invite.apply", "Update the calendar", "Reading pane › Invitation", |s, _| s.apply_invite())
-            .params("(an answer from a guest, or a cancellation)")
-            .when(has_reading),
+        CommandSpec::new("invite.apply", "Update the calendar", "Reading pane › Invitation", |s, _| {
+            s.apply_invite()
+        })
+        .on_open_message()
+        .params(r#"{"key"?: string (the message open)} (an answer from a guest, or a cancellation)"#)
+        .when(has_reading),
         // A new time proposed for a meeting (issue #238): by a guest, taken or turned down by its
         // organizer.
         CommandSpec::new("invite.propose", "Propose new time", "Reading pane › Invitation", |s, v| {
             let uid = match p::str(v, "uid") {
                 Some(u) => u.to_string(),
-                None => s.invite().map(|i| i.event.uid).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?,
+                None => s.invited_to()?,
             };
             let current = s.newest_meeting(&uid).map(|(_, e, _)| e).ok_or_else(|| CmdError::Params(format!("no meeting `{uid}`")))?;
             if v.get("start").is_none() {
@@ -298,27 +317,29 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let proposal = event_from(s, v, current)?;
             s.propose_time(&uid, &proposal, p::str(v, "answer"))
         })
-        .params(r#"{"start": string|number, "end"?: string|number (else as long as the meeting), "uid"?: string (a meeting in the calendar; else the open invitation's), "answer"?: "tentative"|"declined"}"#)
+        .params(r#"{"start": string|number, "end"?: string|number (else as long as the meeting), "uid"?: string (a meeting in the calendar; else the open invitation's), "key"?: string (the invitation's message, the one open), "account"?: string (whose invitation or copy, when two of the user's accounts have one; else the open invitation's), "answer"?: "tentative"|"declined"}"#)
+        .on_open_message()
         .asks(),
-        // A meeting the user is invited to, forwarded to someone else (issue #234).
+        // A meeting the user is invited to, forwarded to someone else (issue #234). One that would
+        // be refused is refused before an agent's is asked about (issue #469).
         CommandSpec::new("invite.forward", "Forward meeting", "Reading pane › Invitation", |s, v| {
-            let uid = match p::str(v, "uid") {
-                Some(u) => u.to_string(),
-                None => s.invite().map(|i| i.event.uid).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?,
-            };
-            s.forward_meeting(&uid, p::req_str(v, "to")?, v.get("occurrence").and_then(serde_json::Value::as_i64))
+            let (account, uid, at) = passed_meeting(s, v)?;
+            s.forward_meeting(account, &uid, p::req_str(v, "to")?, at)
         })
-        .params(r#"{"to": string (addresses, as a recipient box has them), "uid"?: string (a meeting in the calendar; else the open invitation's), "occurrence"?: number (when a series' occurrence starts, as the series has it: that one alone)}"#)
+        .params(r#"{"to": string (addresses, as a recipient box has them), "uid"?: string (a meeting in the calendar; else the open invitation's), "key"?: string (the invitation's message, the one open), "account"?: string (whose invitation or copy, when two of the user's accounts have one; else the open invitation's), "occurrence"?: number (when a series' occurrence starts, as the series has it: that one alone)}"#)
+        .on_open_message()
+        .checks(|s, v| {
+            let (account, uid, at) = passed_meeting(s, v)?;
+            s.forward_plan(account, &uid, p::req_str(v, "to")?, at).map(|_| ())
+        })
         .asks(),
         // Someone else goes in the user's place (issue #254).
         CommandSpec::new("invite.delegate", "Delegate meeting", "Reading pane › Invitation", |s, v| {
-            let uid = match p::str(v, "uid") {
-                Some(u) => u.to_string(),
-                None => s.invite().map(|i| i.event.uid).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?,
-            };
-            s.delegate_meeting(&uid, p::req_str(v, "to")?, v.get("occurrence").and_then(serde_json::Value::as_i64))
+            let (account, uid, at) = passed_meeting(s, v)?;
+            s.delegate_meeting(account, &uid, p::req_str(v, "to")?, at)
         })
-        .params(r#"{"to": string (one address, as a recipient box has it), "uid"?: string (a meeting in the calendar; else the open invitation's), "occurrence"?: number (when a series' occurrence starts, as the series has it: that one alone)}"#)
+        .params(r#"{"to": string (one address, as a recipient box has it), "uid"?: string (a meeting in the calendar; else the open invitation's), "key"?: string (the invitation's message, the one open), "account"?: string (whose invitation or copy, when two of the user's accounts have one; else the open invitation's), "occurrence"?: number (when a series' occurrence starts, as the series has it: that one alone)}"#)
+        .on_open_message()
         .asks(),
         // Invitations already in the Inbox when the account came (issue #237).
         CommandSpec::new("invite.findWaiting", "Invitations in the Inbox", "Calendar › Home", |s, v| {
@@ -329,7 +350,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 .map(|w| json!({"key": w.key.to_id(), "uid": w.uid, "summary": w.summary, "start": w.start, "end": w.end, "organizer": w.organizer}))
                 .collect();
             Ok(json!({"found": found, "reading": reading}))
-        })
+        }).on_shown_account()
         .params(r#"{"account"?: string} (the meetings waiting for an answer in its Inbox and not in the calendar; "reading": messages still to be read for them)"#)
         .when(has_account),
         CommandSpec::new("invite.placeWaiting", "Put in the calendar", "Calendar › Home › Invitations in the Inbox", |s, v| {
@@ -341,12 +362,18 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"placed": s.place_waiting_invitations(&keys)}))
         })
         .params(r#"{"keys": [string] (the messages' keys, as invite.findWaiting gives them): their meetings into the calendar, unanswered}"#),
-        CommandSpec::new("invite.acceptProposal", "Accept proposal", "Reading pane › Invitation", |s, _| s.accept_proposal())
-            .params("(a guest's proposal of a new time, in the open message: the meeting moves, and every guest is told)")
+        CommandSpec::new("invite.acceptProposal", "Accept proposal", "Reading pane › Invitation", |s, _| {
+            s.accept_proposal()
+        })
+        .on_open_message()
+            .params(r#"{"key"?: string (the proposal's message, the one open)} (a guest's proposal of a new time, in the open message: the meeting moves, and every guest is told)"#)
             .when(has_reading)
             .asks(),
-        CommandSpec::new("invite.declineProposal", "Decline proposal", "Reading pane › Invitation", |s, _| s.decline_proposal())
-            .params("(a guest's proposal of a new time, in the open message: they're told)")
+        CommandSpec::new("invite.declineProposal", "Decline proposal", "Reading pane › Invitation", |s, _| {
+            s.decline_proposal()
+        })
+        .on_open_message()
+            .params(r#"{"key"?: string (the proposal's message, the one open)} (a guest's proposal of a new time, in the open message: they're told)"#)
             .when(has_reading)
             .asks(),
         CommandSpec::new("event.respond", "Answer an invitation", "Calendar › Event", |s, v| {
@@ -360,18 +387,21 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .asks(),
         CommandSpec::new("calendar.setDefault", "Use as default calendar", "Calendar › Calendars", |s, v| {
             s.set_default_calendar(p::str(v, "account"), p::str(v, "calendar").unwrap_or_default())
-        })
+        }).on_shown_account()
         .params(r#"{"account"?: string, "calendar": string (id or name; "" for the account's own)}"#),
         CommandSpec::new("calendar.moveLocal", "Move events to the server's calendar", "Calendar › Calendars", |s, v| {
             s.move_local_events(p::str(v, "account"), p::str(v, "calendar"))
-        })
-        .params(r#"{"account"?: string, "calendar"?: string (id or name; default: the account's default calendar)}"#),
-        CommandSpec::new("calendar.keepLocal", "Keep events on this computer", "Calendar › Calendars", |s, v| s.keep_local_events(p::str(v, "account")))
+        }).on_shown_account()
+        .params(r#"{"account"?: string, "calendar"?: string (id or name; default: the account's default calendar)}"#)
+        // A meeting stored on the server may have it mail its guests (Exchange's does; found in
+        // the twenty-sixth review: unasked).
+        .asks(),
+        CommandSpec::new("calendar.keepLocal", "Keep events on this computer", "Calendar › Calendars", |s, v| s.keep_local_events(p::str(v, "account"))).on_shown_account()
             .params(r#"{"account"?: string}"#),
         CommandSpec::new("contact.list", "People", "People", |s, v| {
             let q = p::str(v, "query").unwrap_or_default();
             Ok(json!(s.people(q).iter().map(|x| json!({"uid": x.card.uid, "name": x.card.display(), "emails": x.card.emails, "phones": x.card.phones, "org": x.card.org, "title": x.card.title, "account": x.account})).collect::<Vec<_>>()))
-        })
+        }).agents_free(READS)
         .params(r#"{"query"?: string}"#),
         CommandSpec::new("contact.addressBook", "Address book", "Message › Names", |s, v| {
             let source = p::str(v, "source").map_or_else(|| s.prefs.address_book.clone(), str::to_string);
@@ -415,7 +445,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             picture_kept(s, p::str(v, "account"), None, v)?;
             let c = card_from(v, mailcraft_model::vcard::Card::default())?;
             s.create_card(p::str(v, "account"), c)
-        })
+        }).on_shown_account()
+        // A card's address counts as someone the user writes to, so mail to and from one that
+        // imitates another isn't held or warned of: an agent's is asked about (found in the
+        // eighteenth review: unasked).
+        .asks()
         .params(
             r#"{"name": string, "prefix"?: string, "given"?: string, "middle"?: string, "family"?: string, "suffix"?: string, "nickname"?: string, "emails"?: [string] | "a, b", "phones"?: [string | {"value": string, "kind"?: "work"|"home"|"cell"|"fax"|"pager"}], "addresses"?: [{"kind"?: "work"|"home", "street"?, "city"?, "region"?, "postcode"?, "country"?}], "webPages"?: [string | {"value": string, "kind"?: "work"|"home"}], "ims"?: [string | {"value": string, "kind"?: "work"|"home"}], "birthday"?: "YYYY-MM-DD" | "", "anniversary"?: "YYYY-MM-DD" | "", "org"?: string, "department"?: string, "title"?: string, "profession"?: string, "categories"?: [string] | "a, b", "note"?: string, "photo"?: "data:image/png;base64,…" | "", "account"?: string}"#,
         ),
@@ -426,12 +460,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let c = card_from(v, current)?;
             s.update_card(&uid, |x| *x = c)
         })
-        .params(r#"{"uid": string, … the fields of contact.create to change}"#),
+        .params(r#"{"uid": string, … the fields of contact.create to change}"#)
+        // An address put on a card someone trusts, as `contact.create`; or what the user wrote
+        // replaced or cleared, with no Undo (found in the twenty-second review).
+        .asks(),
         CommandSpec::new("contact.delete", "Delete contact", "People › Contact", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             s.delete_card(&uid)
         })
-        .params(r#"{"uid": string}"#),
+        .params(r#"{"uid": string}"#)
+        // Gone for good, from the server too: no Undo (found in the eighteenth review: unasked).
+        .asks(),
         CommandSpec::new("contact.fromMessage", "Add sender to contacts", "Reading pane", |s, _| {
             let from = s.reading.as_ref().and_then(|r| r.parsed.as_ref()).map(|p| p.from.clone()).ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
             if let Some(existing) = s.people(&from.email).into_iter().find(|x| x.card.emails.iter().any(|e| e.value.eq_ignore_ascii_case(&from.email))) {
@@ -444,32 +483,43 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             };
             let account = s.reading.as_ref().map(|r| r.key.account.clone());
             s.create_card(account.as_deref(), card)
-        })
+        }).on_shown_account()
+        .on_open_message()
+        // The sender's address, as `contact.create`.
+        .asks()
+        .params(r#"{"key"?: string (the message open)}"#)
         .when(has_reading),
-        CommandSpec::new("calendar.openShared", "Open shared calendar", "Calendar", |s, v| s.open_shared_calendars(p::str(v, "account"), p::req_str(v, "email")?))
+        CommandSpec::new("calendar.openShared", "Open shared calendar", "Calendar", |s, v| s.open_shared_calendars(p::str(v, "account"), p::req_str(v, "email")?)).on_shown_account()
             .params(r#"{"email": string (whose calendar; several as in a recipient box), "account"?: string (an Exchange account, or one whose CalDAV server schedules: their free/busy time; else the first)}"#),
         CommandSpec::new("calendar.closeShared", "Close shared calendar", "Calendar", |s, v| s.close_shared_calendar(p::req_str(v, "email")?))
-            .params(r#"{"email": string}"#),
+            .params(r#"{"email": string}"#)
+            // It leaves its groups too, and a group left with no one goes: with no Undo, as
+            // `calendar.groupDelete` (found in the twenty-sixth review).
+            .asks(),
         // Calendar groups (issue #140), as Outlook's.
         CommandSpec::new("calendar.groupCreate", "New calendar group", "Calendar › Calendar groups", |s, v| {
             s.calendar_group_create(p::str(v, "account"), p::req_str(v, "name")?, p::req_str(v, "members")?)
-        })
+        }).on_shown_account()
         .params(r#"{"name": string, "members": string (addresses, as in a recipient box; added to a group of that name), "account"?: string}"#),
         CommandSpec::new("calendar.groupDelete", "Delete calendar group", "Calendar › Calendar groups", |s, v| {
             s.calendar_group_delete(p::str(v, "account"), p::req_str(v, "name")?)
-        })
-        .params(r#"{"name": string, "account"?: string}"#),
+        }).on_shown_account()
+        .params(r#"{"name": string, "account"?: string}"#)
+        // What the user set up, gone with no Undo (found in the twenty-sixth review: unasked).
+        .asks(),
         CommandSpec::new("calendar.groupShow", "Show or hide a calendar group", "Calendar › Calendar groups", |s, v| {
             s.calendar_group_show(p::str(v, "account"), p::req_str(v, "name")?, p::bool(v, "shown").unwrap_or(true))
-        })
+        }).on_shown_account()
         .params(r#"{"name": string, "shown"?: bool (default true), "account"?: string}"#),
         CommandSpec::new("calendar.subscribe", "Subscribe to a calendar", "Calendar", |s, v| {
             s.subscribe_calendar(p::str(v, "account"), p::req_str(v, "url")?, p::str(v, "name"))
-        })
+        }).on_shown_account()
         .params(r#"{"url": string (an iCal or webcal:// link), "name"?: string, "account"?: string (else the one on screen)}"#)
         .asks(),
         CommandSpec::new("calendar.unsubscribe", "Remove a subscribed calendar", "Calendar", |s, v| s.unsubscribe_calendar(p::req_str(v, "calendar")?))
-            .params(r#"{"calendar": string (its id, or its link)}"#),
+            .params(r#"{"calendar": string (its id, or its link)}"#)
+            // As `calendar.groupDelete`: its link may be known nowhere else.
+            .asks(),
         CommandSpec::new("calendar.refreshSubscribed", "Refresh subscribed calendars", "Calendar", |s, v| {
             s.refresh_web_calendars(p::str(v, "calendar"))
         })
@@ -484,23 +534,61 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 })
                 .collect();
             Ok(json!({"notes": list}))
-        })
+        }).agents_free(READS)
         .params(r#"{"query"?: string}"#),
         CommandSpec::new("note.create", "New note", "Notes", |s, v| {
             let color = p::u64(v, "color").and_then(|c| u8::try_from(c).ok());
             s.create_note(p::str(v, "account"), p::str(v, "text").unwrap_or(""), color)
-        })
+        }).on_shown_account()
         .params(r#"{"text"?: string, "color"?: 0|1|2|3|4 (blue, green, pink, yellow, white), "account"?: string}"#),
         CommandSpec::new("note.update", "Edit note", "Notes", |s, v| {
             let color = p::u64(v, "color").and_then(|c| u8::try_from(c).ok());
             s.update_note(p::req_str(v, "uid")?, p::str(v, "text"), color)
         })
-        .params(r#"{"uid": string, "text"?: string, "color"?: 0|1|2|3|4}"#),
-        CommandSpec::new("note.delete", "Delete note", "Notes", |s, v| s.delete_note(p::req_str(v, "uid")?)).params(r#"{"uid": string}"#),
+        .params(r#"{"uid": string, "text"?: string, "color"?: 0|1|2|3|4}"#)
+        // What the user wrote replaced or cleared, with no Undo (found in the twenty-second review).
+        .asks(),
+        CommandSpec::new("note.delete", "Delete note", "Notes", |s, v| s.delete_note(p::req_str(v, "uid")?))
+            .params(r#"{"uid": string}"#)
+            // As `contact.delete`.
+            .asks(),
         CommandSpec::new("note.saveFile", "Save note's file", "Notes", save_note_file)
             .params(r#"{"uid": string, "index": number (its place among the note's files), "path": string, "open"?: bool (saved to be opened by another app: never a file that runs code)}"#)
             .asks(),
     ]
+}
+
+impl Session {
+    /// The addresses `command` (`contact.create`, `contact.update`, `contact.fromMessage`) with
+    /// `params` would put on a card that it hasn't now, and the card's name: a card's addresses
+    /// count as people the user writes to, so mail to or from one that imitates another's isn't
+    /// held or warned of, and it's offered first as they type (found in the eighteenth review:
+    /// an agent's card for a lookalike domain silenced the checks). `None`: none.
+    pub fn contact_addresses_added(&self, command: &str, params: &Value) -> Option<(String, Vec<String>)> {
+        let (before, after) = match command {
+            "contact.create" => (Vec::new(), card_from(params, mailcraft_model::vcard::Card::default()).ok()?),
+            "contact.update" => {
+                let current = self.find_person(params.get("uid").and_then(Value::as_str)?)?.card.clone();
+                (current.emails.iter().map(|e| e.value.trim().to_ascii_lowercase()).collect(), card_from(params, current).ok()?)
+            }
+            "contact.fromMessage" => {
+                let from = self.reading.as_ref()?.parsed.as_ref()?.from.clone();
+                let email = from.email.trim().to_ascii_lowercase();
+                let known = self.people(&email).iter().any(|x| x.card.emails.iter().any(|e| e.value.eq_ignore_ascii_case(&email)));
+                let name = if from.name.trim().is_empty() { email.clone() } else { from.name.clone() };
+                return (!known && !email.is_empty()).then(|| (name, vec![email]));
+            }
+            _ => return None,
+        };
+        let mut added: Vec<String> = Vec::new();
+        for e in &after.emails {
+            let e = e.value.trim().to_ascii_lowercase();
+            if !e.is_empty() && !before.contains(&e) && !added.contains(&e) {
+                added.push(e);
+            }
+        }
+        (!added.is_empty()).then(|| (after.display(), added))
+    }
 }
 
 /// The user organizes this event and it has guests to tell.
@@ -508,37 +596,18 @@ pub(super) fn organized_by_me(s: &Session, e: &mailcraft_model::ical::CalEvent) 
     !e.attendees.is_empty() && s.organizes(e)
 }
 
-/// Whether an event command with `v` would mail guests (issue #281): someone other than the user
-/// in its `attendees`, or the stored event `uid` is a meeting the user organizes, with guests.
-/// Attendees that can't be read are taken as guests. With `occurrence`, of a series, that
-/// occurrence as it is: its own guests are the ones told.
-fn mails_guests(s: &Session, v: &Value) -> bool {
-    let mine = s.my_addresses();
-    let guest = |email: &str| !mine.contains(&email.trim().to_ascii_lowercase());
-    let given = p::str(v, "attendees")
-        .is_some_and(|list| mailcraft_model::addr::parse_list(list).map_or(true, |people| people.iter().any(|a| guest(&a.email))));
-    let stored = p::str(v, "uid").is_some_and(|uid| {
-        let event = match p::i64(v, "occurrence").filter(|_| repeats(s, uid)) {
-            Some(at) => s.occurrence_event(uid, at),
-            None => s.find_event(uid).map(|(_, e)| e.event.clone()),
-        };
-        event.is_some_and(|e| organized_by_me(s, &e) && e.attendees.iter().any(|a| guest(&a.email)))
-    });
-    given || stored
-}
-
-/// Whether `event.delete` with `v` mails guests: as [`mails_guests`]. `notify: false` (which only
-/// deleting heeds) keeps MailCraft from telling them, not a server that tells them itself:
-/// Exchange's, through Graph, or a CalDAV server that schedules a meeting it wasn't told
-/// MailCraft does (RFC 6638 §3.2.2: it cancels for the organizer).
-fn deleting_tells(s: &Session, v: &Value) -> bool {
-    if !mails_guests(s, v) {
-        return false;
-    }
-    let Some((account, e)) = p::str(v, "uid").and_then(|uid| s.find_event(uid)) else { return true };
-    p::bool(v, "notify") != Some(false)
-        || s.meeting_route(account, &e.event.uid) == crate::Route::Server
-        || (s.pim.get(account).is_some_and(|p| p.auto_schedule) && mailcraft_model::pim::is_server_calendar(&e.calendar) && !e.event.client_scheduled)
+/// The meeting a forward or a delegation passes on: whose invitation or copy (`account`, when
+/// named), its uid (the open invitation's when not named), and the occurrence named.
+fn passed_meeting<'a>(s: &Session, v: &'a Value) -> Result<(Option<&'a str>, String, Option<i64>), CmdError> {
+    let uid = match p::str(v, "uid") {
+        Some(u) => u.to_string(),
+        None => {
+            // For what it checks before an agent's is asked about, which nothing looked at yet.
+            open_is(s, v)?;
+            s.invited_to()?
+        }
+    };
+    Ok((p::str(v, "account"), uid, v.get("occurrence").and_then(Value::as_i64)))
 }
 
 /// The user's own meeting `uid`, changed: the guests hear of a change that's theirs to know, a
@@ -558,7 +627,7 @@ fn tell_of_change(s: &mut Session, uid: &str, before: u32) -> Result<(), CmdErro
 
 /// Whether the event `uid` repeats: an occurrence named of one that doesn't is the event itself.
 fn repeats(s: &Session, uid: &str) -> bool {
-    s.find_event(uid).is_some_and(|(_, e)| e.event.rrule.is_some() || !e.event.rdates.is_empty())
+    s.find_event(uid).is_some_and(|(_, e)| e.event.repeats())
 }
 
 /// The user's own meeting `uid` changed at its occurrence `at` alone (issue #241): its guests

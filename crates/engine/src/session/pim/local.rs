@@ -16,6 +16,19 @@ pub struct LocalEvents {
     pub calendar: CalendarInfo,
 }
 
+/// What moving an account's events on this computer to its server would do
+/// ([`Session::local_move`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LocalMove {
+    pub account: String,
+    /// Where they'd go.
+    pub calendar: CalendarInfo,
+    /// The events moved (a series with its changed occurrences is one).
+    pub uids: Vec<String>,
+    /// How many stay, the server having them already.
+    pub kept: usize,
+}
+
 /// How to show a calendar that can't be read the way its account is connected (issue #420).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CalendarWay {
@@ -67,15 +80,14 @@ impl Session {
         (!uids.is_empty()).then_some(LocalEvents { count: uids.len(), calendar })
     }
 
-    /// Move the events on an account's calendar on this computer to one of its calendars on the
-    /// server (the default one unless told), to be stored there at the next sync. One the server
-    /// has already (the same uid) stays here, not to be doubled.
-    pub fn move_local_events(&mut self, account: Option<&str>, calendar: Option<&str>) -> CmdResult {
+    /// What [`Session::move_local_events`] would move, and where to.
+    pub fn local_move(&self, account: Option<&str>, calendar: Option<&str>) -> Result<LocalMove, CmdError> {
         let account = self.account_or_shown(account)?;
         if self.account(&account).is_some_and(AccountState::is_local) {
             return Err(CmdError::Disabled("this account's calendar is on this computer only".into()));
         }
-        let p = self.pim_mut(&account);
+        let none = mailcraft_model::pim::Pim::default();
+        let p = self.pim.get(&account).unwrap_or(&none);
         let target = match calendar.map(str::trim).filter(|c| !c.is_empty()) {
             Some(c) => super::calendar_named(p, c)?.ok_or_else(|| CmdError::Params(format!("no calendar `{c}`")))?,
             None => p.server_calendar().ok_or_else(|| CmdError::Disabled("this account has no calendar on its server yet".into()))?,
@@ -87,21 +99,48 @@ impl Session {
         let mut uids: Vec<String> = p.events.iter().filter(|e| e.calendar == LOCAL).map(|e| e.event.uid.clone()).collect();
         uids.sort_unstable();
         uids.dedup();
-        let (mut moved, mut kept) = (0usize, 0usize);
+        let all = uids.len();
         // Already in one of the user's own (not in a colleague's calendar listed with them).
         let own = p.own_server_calendars();
-        for uid in uids {
-            if p.events.iter().any(|e| e.event.uid == uid && own.contains(&e.calendar)) {
-                kept += 1;
-                continue;
+        uids.retain(|uid| !p.events.iter().any(|e| e.event.uid == *uid && own.contains(&e.calendar)));
+        let kept = all.saturating_sub(uids.len());
+        Ok(LocalMove { account, calendar: target, uids, kept })
+    }
+
+    /// The meetings among what's moved that have guests other than the user: each one's title,
+    /// start and guests' addresses (every occurrence's, changed on its own or not).
+    pub fn local_move_meetings(&self, m: &LocalMove) -> Vec<(String, i64, Vec<String>)> {
+        let mine = self.my_addresses();
+        let Some(p) = self.pim.get(&m.account) else { return Vec::new() };
+        let meeting = |uid: &String| {
+            let parts: Vec<_> = p.events.iter().filter(|e| e.event.uid == *uid && e.calendar == LOCAL).collect();
+            let first = parts.iter().find(|e| e.event.recurrence_id.is_none()).or(parts.first())?;
+            let mut guests: Vec<String> = Vec::new();
+            for a in parts.iter().flat_map(|e| &e.event.attendees) {
+                let email = a.email.trim().to_ascii_lowercase();
+                if !mine.contains(&email) && !guests.contains(&email) {
+                    guests.push(email);
+                }
             }
+            (!guests.is_empty()).then(|| (first.event.summary.clone(), first.event.start, guests))
+        };
+        m.uids.iter().filter_map(meeting).collect()
+    }
+
+    /// Move the events on an account's calendar on this computer to one of its calendars on the
+    /// server (the default one unless told), to be stored there at the next sync. One the server
+    /// has already (the same uid) stays here, not to be doubled.
+    pub fn move_local_events(&mut self, account: Option<&str>, calendar: Option<&str>) -> CmdResult {
+        let LocalMove { account, calendar: target, uids, kept } = self.local_move(account, calendar)?;
+        let moved = uids.len();
+        let p = self.pim_mut(&account);
+        for uid in uids {
             for e in p.events.iter_mut().filter(|e| e.event.uid == uid && e.calendar == LOCAL) {
                 e.calendar = target.id.clone();
                 e.href.clear();
                 e.etag.clear();
                 e.dirty = true;
             }
-            moved += 1;
         }
         let left: Vec<String> = p.events.iter().filter(|e| e.calendar == LOCAL).map(|e| e.event.uid.clone()).collect();
         p.placed.retain(|u| left.contains(u));

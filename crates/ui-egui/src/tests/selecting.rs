@@ -477,14 +477,18 @@ fn a_conversations_row_is_selected_while_one_of_its_messages_is_open() {
     assert_eq!(selected.len(), 1, "one row selected, the conversation's: {selected:?} {all:?}");
 }
 
-/// An unread message is told by the bar at its row's start and its sender and subject in
-/// Semibold; its subject and time in the app colour too made four marks, and the list loud.
+/// Issues #413 and #475: an unread message is told at a glance by a dot in the app colour at its
+/// row's start, centred on its sender's line, and its sender and subject in Semibold; a read one
+/// by neither. A dot is a shape, so it's told without its colour (colour blindness, a desktop's
+/// high contrast) and in any font (one whose Semibold is near its Regular); the bar at a row's
+/// start, which it was, is the selection's in the folder pane, and was hard to see. Its subject
+/// and time aren't in the app colour (they made four marks, and the list loud).
 #[test]
-fn unread_is_the_bar_and_semibold_not_colour() {
+fn unread_is_a_dot_by_the_sender_and_semibold_not_colour() {
     let (mut a, _) = app("unread-marks");
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
-    let unread = a.session.list.iter().find(|m| !m.flags.seen).cloned().expect("the sample has unread mail");
+    let unread: Vec<_> = a.session.list.iter().filter(|m| !m.flags.seen).cloned().collect();
     let size = egui::vec2(1280.0, 800.0);
     let out = sized_frame(&ctx, &mut a, size, vec![]);
     let accent = a.ui.tokens.accent;
@@ -497,10 +501,69 @@ fn unread_is_the_bar_and_semibold_not_colour() {
             _ => None,
         })
     };
-    let subject = colour_of(&unread.subject).expect("its subject drawn");
-    assert_ne!(subject, accent, "the subject in the text's colour");
-    let time = crate::i18n::date(&mailcraft_engine::model::dates::list_time(unread.when(), &a.session.clock));
-    assert_ne!(colour_of(&time), Some(accent), "the time quiet");
+    let text_rects = |text: &str| -> Vec<egui::Rect> {
+        out.shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.job.text == text => Some(egui::Rect::from_min_size(t.pos, t.galley.size())),
+                _ => None,
+            })
+            .collect()
+    };
+    // The unread rows drawn (the list's, not the reading pane's): their subject, and the sender
+    // on the line above it.
+    let shown: Vec<(&mailcraft_engine::model::SharedSummary, egui::Rect)> = unread
+        .iter()
+        .filter_map(|m| {
+            let subject = *text_rects(&m.subject).iter().min_by(|a, b| a.left().total_cmp(&b.left()))?;
+            let who = text_rects(m.from.display()).into_iter().find(|w| (subject.center().y - w.center().y - 20.0).abs() < 4.0)?;
+            Some((m, who))
+        })
+        .collect();
+    assert!(shown.len() >= 2, "the sample's unread mail in the list: {}", shown.len());
+    // The list's gutter, before its avatars: the folder pane's dots, and an avatar in the app
+    // colour, aren't these.
+    let names_at = shown.iter().map(|(_, w)| w.left()).fold(f32::MAX, f32::min);
+    let in_gutter = |x: f32| (names_at - 64.0..names_at - 40.0).contains(&x);
+    let dots: Vec<egui::epaint::CircleShape> = out
+        .shapes
+        .iter()
+        .filter_map(|s| match &s.shape {
+            egui::Shape::Circle(c) if c.fill == accent && in_gutter(c.center.x) => Some(*c),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(dots.len(), shown.len(), "a dot for each unread row, none for the read: {dots:?}");
+    for (m, who) in &shown {
+        let dot = dots.iter().find(|d| (d.center.y - who.center().y).abs() <= 1.5).expect("a dot on its sender's line");
+        assert!((7.0..=9.0).contains(&(dot.radius * 2.0)), "8 points across: {dot:?}");
+        assert!(dot.center.x + dot.radius + 4.0 <= who.left() - 30.0, "before the avatar and the name: {dot:?} {who:?}");
+        let subject = colour_of(&m.subject).expect("its subject drawn");
+        assert_ne!(subject, accent, "the subject in the text's colour");
+        let time = crate::i18n::date(&mailcraft_engine::model::dates::list_time(m.when(), &a.session.clock));
+        assert_ne!(colour_of(&time), Some(accent), "the time quiet");
+    }
+    // No bar in the app colour in the list: that's the selected folder's.
+    let bars: Vec<egui::Rect> = out
+        .shapes
+        .iter()
+        .filter_map(|s| match &s.shape {
+            egui::Shape::Rect(r) if r.fill == accent && r.rect.width() <= 4.0 && in_gutter(r.rect.center().x) => Some(r.rect),
+            _ => None,
+        })
+        .collect();
+    assert!(bars.is_empty(), "no bar beside the dots: {bars:?}");
+    // Its colour reads on the row, at rest, pointed at or selected, in either theme and with an
+    // accent of the user's (WCAG's 3:1 for what isn't text).
+    for dark in [false, true] {
+        for chosen in [None, Some([0xFF, 0xD4, 0x00]), Some([0x8A, 0x2B, 0xE2])] {
+            let t = crate::theme::Tokens::themed(dark, chosen, false);
+            for ground in [t.surface, t.hover_row, t.accent_soft] {
+                let c = crate::theme::contrast([t.accent.r(), t.accent.g(), t.accent.b()], [ground.r(), ground.g(), ground.b()]);
+                assert!(c >= 3.0, "dark {dark}, accent {chosen:?}: {c:.2} on {ground:?}");
+            }
+        }
+    }
 }
 
 /// The folder open is lit once in the folder pane: the Inbox, in Favorites and in its account,

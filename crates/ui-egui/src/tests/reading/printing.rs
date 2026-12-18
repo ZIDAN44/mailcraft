@@ -247,12 +247,42 @@ fn calendar_people_and_tasks_print() {
     assert!(a.session.notices.iter().all(|n| !n.error), "{:?}", a.session.notices);
 }
 
+/// Issue #468: a subject with a slash was printed, saved as a PDF and saved as .eml under what
+/// followed its last slash ("(docx/xlsx/pptx)" as `pptx).pdf`), and a form's title too: a title
+/// isn't a path. Its slashes are kept, as the other characters a file name can't have, as `_`.
+#[test]
+fn a_subjects_slashes_stay_in_its_file_name() {
+    let (mut a, handed, _) = printing("print-slash", Ok(Printed::Sent));
+    open_with(&mut a, 9981, "TEST MC4 – Office-Dateien (docx/xlsx/pptx)", "<p>Hello</p>");
+    let name = "TEST MC4 – Office-Dateien (docx_xlsx_pptx)";
+    assert_eq!(a.message_file_name(), name, "Save as PDF and Save as .eml offer it");
+    a.act(crate::Action::QuickPrint);
+    let path = handed.borrow().last().map(|h| h.0.clone()).expect("handed to the printer");
+    assert_eq!(path.file_name().and_then(|n| n.to_str()), Some(format!("{name}.pdf").as_str()));
+    a.ui.dialog = Some(crate::Dialog::new_task(&a.session, None));
+    let form = match a.ui.dialog.as_mut() {
+        Some(crate::Dialog::Task(f)) => {
+            f.title = "Budget 2026/27".into();
+            f.params()
+        }
+        _ => panic!("a task's form"),
+    };
+    a.act(crate::Action::PrintItem(PrintWhat::Task(form)));
+    let path = handed.borrow().last().map(|h| h.0.clone()).expect("handed to the printer");
+    assert_eq!(path.file_name().and_then(|n| n.to_str()), Some("Budget 2026_27.pdf"));
+}
+
 /// A message with these words in it, opened.
 fn open_saying(a: &mut MailApp, uid: u32, html: &str) -> MessageKey {
+    open_with(a, uid, "Summit", html)
+}
+
+/// A message with this subject and these words in it, opened.
+fn open_with(a: &mut MailApp, uid: u32, subject: &str, html: &str) -> MessageKey {
     let store = a.session.store.clone().unwrap();
     let mut inbox = store.load_folder("sample", "INBOX").unwrap();
     let key = MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: inbox.validity, uid };
-    let raw = format!("From: Ann <ann@news.example>\r\nSubject: Summit\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{html}\r\n").into_bytes();
+    let raw = format!("From: Ann <ann@news.example>\r\nSubject: {subject}\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{html}\r\n").into_bytes();
     inbox.messages.insert(0, mailcraft_engine::mime::summary_from_full(&raw, key.clone(), Default::default(), 0, NOW).into());
     store.save_folder("sample", "INBOX", &inbox).unwrap();
     store.write_body(&key, &raw).unwrap();

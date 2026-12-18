@@ -139,3 +139,118 @@ fn one_occurrence_is_answered_on_its_own() {
     assert_eq!(parts(&s, &uid).iter().filter(|e| e.event.recurrence_id == Some(week3)).count(), 1);
     assert!(s.run("event.respond", &json!({"uid": uid, "occurrence": week3, "answer": "maybe"})).is_err());
 }
+
+/// Found in GHSA-j6hp-9m89-5m2c's thirty-seventh review: an occurrence taken out of the series and
+/// called again went in the current copy's calendar, and was brought back in the first one's.
+#[test]
+fn an_occurrence_is_brought_back_where_its_put() {
+    use mailcraft_model::pim::StoredEvent;
+    for newer_first in [false, true] {
+        let mut s = sample_session("occurrence-back");
+        let series = |sequence| CalEvent { rrule: Some("FREQ=WEEKLY;COUNT=8".into()), ..invitation("d7", "Grade review", sequence) };
+        let at = series(0).start + WEEK;
+        let mut kept = vec![("Old", 2), ("New", 3)];
+        if newer_first {
+            kept.reverse();
+        }
+        for (calendar, sequence) in kept {
+            let event = CalEvent { exdates: vec![at], ..series(sequence) };
+            s.pim_mut("sample").events.push(StoredEvent { calendar: calendar.into(), event, ..Default::default() });
+        }
+        let back = CalEvent { rrule: None, recurrence_id: Some(at), start: at + 3600, end: at + 7200, ..series(4) };
+        deliver(&mut s, 1, ZOE, "REQUEST", &[back], NOW);
+        s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+        let now = parts(&s, "d7");
+        let without = |c: &str| now.iter().find(|e| e.calendar == c && e.event.recurrence_id.is_none()).map(|e| e.event.exdates.clone());
+        assert_eq!((without("New"), without("Old")), (Some(vec![]), Some(vec![at])), "{newer_first}");
+        assert!(now.iter().any(|e| e.calendar == "New" && e.event.recurrence_id == Some(at)), "{newer_first}");
+        // Both have a part for it: the current one's is changed.
+        let part = |sequence| CalEvent { rrule: None, recurrence_id: Some(at), start: at + 3600, end: at + 7200, ..series(sequence) };
+        let events = &mut s.pim_mut("sample").events;
+        let at_old = events.iter().position(|e| e.calendar == "Old").unwrap();
+        events.insert(at_old, StoredEvent { calendar: "Old".into(), event: part(2), ..Default::default() });
+        deliver(&mut s, 2, ZOE, "REQUEST", &[CalEvent { summary: "Again".into(), ..part(5) }], NOW);
+        s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+        let again: Vec<_> = parts(&s, "d7").into_iter().filter(|e| e.event.summary == "Again").map(|e| e.calendar.as_str()).collect();
+        assert_eq!(again, ["New"], "{newer_first}");
+    }
+}
+
+/// Found in GHSA-j6hp-9m89-5m2c's thirty-seventh review: one occurrence answered from the calendar was
+/// the first copy's: an older one's, or a colleague's, so refused though the user has their own.
+#[test]
+fn an_occurrence_is_answered_in_the_users_current_copy() {
+    use mailcraft_model::pim::StoredEvent;
+    let series = |sequence| CalEvent { rrule: Some("FREQ=WEEKLY;COUNT=8".into()), ..invitation("d8", &format!("Review {sequence}"), sequence) };
+    let at = series(0).start + WEEK;
+    for copies in [["Theirs", "Old", "New"], ["New", "Theirs", "Old"]] {
+        for occurrence in [Some(at), None] {
+            let mut s = sample_session("occurrence-current");
+            s.pim_mut("sample").calendars.push(CalendarInfo { id: "Theirs".into(), foreign: true, ..Default::default() });
+            for calendar in copies {
+                let event = series(match calendar {
+                    "Old" => 2,
+                    "New" => 3,
+                    _ => 5,
+                });
+                s.pim_mut("sample").events.push(StoredEvent { calendar: calendar.into(), event, ..Default::default() });
+            }
+            // Another account, first, whose only copy is a colleague's.
+            let mut other = s.accounts[0].clone();
+            other.config.id = "other".into();
+            s.accounts.insert(0, other);
+            let p = s.pim.entry("other".into()).or_default();
+            p.calendars.push(CalendarInfo { id: "Theirs".into(), foreign: true, ..Default::default() });
+            p.events.push(StoredEvent { calendar: "Theirs".into(), event: series(6), ..Default::default() });
+
+            let mut params = json!({"uid": "d8", "answer": "accepted"});
+            if let Some(at) = occurrence {
+                params["occurrence"] = json!(at);
+            }
+            let told = s.event_answered(None, "d8", occurrence).map(|(a, e)| (a, e.summary));
+            assert_eq!(told, Some(("sample".to_string(), "Review 3".to_string())));
+            s.run("event.respond", &params).unwrap_or_else(|e| panic!("{copies:?}: {e}"));
+            let answered = |e: &&StoredEvent| e.event.attendees.iter().any(|a| a.partstat == "ACCEPTED");
+            let now: Vec<_> = parts(&s, "d8").into_iter().filter(answered).map(|e| (e.calendar.clone(), e.event.recurrence_id)).collect();
+            match occurrence {
+                Some(at) => assert_eq!(now, [("New".to_string(), Some(at))], "{copies:?}"),
+                None => assert!(now.len() == 2 && now.iter().all(|(c, _)| c != "Theirs"), "{copies:?}: {now:?}"),
+            }
+        }
+    }
+}
+
+/// Found in GHSA-j6hp-9m89-5m2c's thirty-eighth review: an occurrence the user declined, updated by
+/// the organizer, took the answer to the series; and a colleague's copy of it could say theirs.
+#[test]
+fn an_updated_occurrence_keeps_its_own_answer() {
+    use mailcraft_model::pim::StoredEvent;
+    for theirs in [false, true] {
+        let mut s = sample_session("occurrence-answer-kept");
+        let series = |answer: &str| CalEvent {
+            rrule: Some("FREQ=WEEKLY;COUNT=8".into()),
+            attendees: vec![me(answer)],
+            dtstamp: NOW - 86_400,
+            ..invitation("d9", "Grade review", 1)
+        };
+        let week = |n: i64, answer: &str| {
+            let at = series("").start + n * WEEK;
+            CalEvent { rrule: None, recurrence_id: Some(at), start: at, end: at + 3600, ..series(answer) }
+        };
+        let mut kept = vec![("Mine", series("ACCEPTED")), ("Mine", week(3, "DECLINED"))];
+        if theirs {
+            s.pim_mut("sample").calendars.push(CalendarInfo { id: "Theirs".into(), foreign: true, ..Default::default() });
+            kept.splice(0..0, [("Theirs", series("TENTATIVE")), ("Theirs", week(3, "TENTATIVE"))]);
+        }
+        for (calendar, event) in kept {
+            s.pim_mut("sample").events.push(StoredEvent { calendar: calendar.into(), event, ..Default::default() });
+        }
+        let update = |n: i64| CalEvent { sequence: 2, dtstamp: NOW, summary: "Updated".into(), ..week(n, "NEEDS-ACTION") };
+        deliver(&mut s, 1, ZOE, "REQUEST", &[update(3)], NOW);
+        deliver(&mut s, 2, ZOE, "REQUEST", &[update(4)], NOW);
+        let own = parts(&s, "d9").into_iter().filter(|e| e.event.summary == "Updated");
+        let own: Vec<_> = own.map(|e| (e.calendar.as_str(), e.event.recurrence_id, e.event.attendees[0].partstat.as_str())).collect();
+        let at = |n: i64| week(n, "").recurrence_id;
+        assert_eq!(own, [("Mine", at(3), "DECLINED"), ("Mine", at(4), "ACCEPTED")], "{theirs}");
+    }
+}

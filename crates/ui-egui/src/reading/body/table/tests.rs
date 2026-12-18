@@ -5,6 +5,8 @@ use mime::layout::{Block, Cell, VAlign, Width, html_layout};
 
 use super::*;
 
+mod grids;
+
 /// The first row of the first table in `html`, as the layout reads it.
 fn first_row(html: &str) -> Vec<Cell> {
     let blocks = html_layout(html);

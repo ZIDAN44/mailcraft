@@ -1,16 +1,16 @@
 name: fuzz
 
-# Once a week, every fuzz target (fuzz/README.md) gets FUZZ_SECONDS on Linux, starting from
-# the corpus the previous run left behind plus our seeds. When a target crashes the run goes red
-# and keeps the inputs that did it as a downloadable artifact.
+# Once a week, every fuzz target (fuzz/README.md) gets its share of FUZZ_MINUTES on Linux,
+# starting from the corpus the previous run left behind plus our seeds. When a target crashes the
+# run goes red and keeps the inputs that did it as a downloadable artifact.
 on:
   schedule:
     - cron: "41 3 * * 6"
   workflow_dispatch:
     inputs:
       seconds:
-        description: Seconds per target
-        default: "150"
+        description: Seconds per target (at most each one's share of the run)
+        default: ""
 
 concurrency:
   group: fuzz
@@ -21,9 +21,11 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  # A run that hits the job's timeout-minutes is cancelled and reports nothing, not even a crash.
-  # Eight minutes to compile, then FUZZ_SECONDS plus two for every target, must fit inside it.
-  FUZZ_SECONDS: ${{ github.event.inputs.seconds || '150' }}
+  # A run that hits the job's timeout-minutes is cancelled and reports nothing, not even a crash,
+  # and keeps no corpus. Ten minutes to compile, then FUZZ_MINUTES shared by every target (less two
+  # seconds each to start), must fit inside it however many targets there are.
+  FUZZ_MINUTES: 70
+  FUZZ_SECONDS: ${{ github.event.inputs.seconds }}
   # cargo-fuzz builds for the target it was itself built for, and install-action's cargo-fuzz is a
   # musl build: the address sanitizer can't link musl's static libc, so name the runner's own.
   FUZZ_TARGET: x86_64-unknown-linux-gnu
@@ -35,16 +37,16 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: step-security/dtolnay-rust-toolchain@8dd607977d06adf4ed49b190381e74c17a9dd25f # v1.0.0
+      - uses: step-security/dtolnay-rust-toolchain@b359fd585504ce357228f3cd44e1f2b184083459 # v1.0.1
         with:
           toolchain: nightly
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
           tool: cargo-fuzz
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -63,13 +65,21 @@ jobs:
         working-directory: fuzz
         shell: bash
         run: |
+          mapfile -t targets < <(cargo +nightly fuzz list)
+          share=$(( FUZZ_MINUTES * 60 / ${#targets[@]} - 2 ))
+          # libFuzzer reads -max_total_time=0 as no limit: a missing or odd input is the share.
+          seconds=$share
+          if [[ "$FUZZ_SECONDS" =~ ^[1-9][0-9]{0,5}$ ]] && (( FUZZ_SECONDS < share )); then
+            seconds=$FUZZ_SECONDS
+          fi
+          echo "each of ${#targets[@]} targets gets $seconds seconds"
           crashed=()
-          for target in $(cargo +nightly fuzz list); do
+          for target in "${targets[@]}"; do
             echo "::group::fuzzing $target"
             mkdir -p "corpus/$target"
             if ! cargo +nightly fuzz run -O --target "$FUZZ_TARGET" "$target" "corpus/$target" "seeds/$target" -- \
               -dict="dicts/$target.dict" -max_len=65536 -rss_limit_mb=2048 -timeout=10 \
-              -max_total_time="$FUZZ_SECONDS" -print_final_stats=1; then
+              -max_total_time="$seconds" -print_final_stats=1; then
               crashed+=("$target")
             fi
             echo "::endgroup::"

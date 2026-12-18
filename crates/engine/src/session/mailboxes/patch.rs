@@ -37,7 +37,8 @@ impl Session {
             Op::SetKeyword { keys, keyword, .. } => (
                 keys,
                 filter == ListFilter::Categorized,
-                keyword.eq_ignore_ascii_case(FOLLOW_UP_COMPLETE) && self.prefs.arrange == Arrange::Flag,
+                (keyword.eq_ignore_ascii_case(FOLLOW_UP_COMPLETE) && self.prefs.arrange == Arrange::Flag)
+                    || (self.prefs.arrange == Arrange::Categories && !mailcraft_model::organize::keywords::is_system_keyword(keyword)),
                 keyword.eq_ignore_ascii_case(PINNED),
                 false,
             ),
@@ -76,12 +77,12 @@ impl Session {
                 }
             }
         }
-        let reading = self.reading.as_ref().map(|r| r.key.clone());
+        let reading: Vec<MessageKey> = self.read_in_pane().cloned().collect();
         let mut gone = Vec::new();
         for (i, now) in &changed {
             let Some(m) = self.list.get_mut(*i) else { continue };
             m.clone_from(now);
-            if filtered && !self.list.get(*i).is_some_and(|m| self.filter_keeps(filter, m) || reading.as_ref() == Some(&m.key)) {
+            if filtered && !self.list.get(*i).is_some_and(|m| self.filter_keeps(filter, m) || reading.contains(&m.key)) {
                 gone.push(*i);
             }
         }
@@ -97,7 +98,7 @@ impl Session {
                 });
             }
             if rearranged {
-                arrange_list(&mut list, self.prefs.arrange, self.prefs.reverse_sort);
+                arrange_list(&mut list, self.prefs.arrange, self.prefs.reverse_sort, &self.prefs.categories);
             }
             self.take_list(list);
             return true;

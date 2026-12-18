@@ -6,6 +6,7 @@ use crate::fakes::proxy::{Cut, Proxy};
 mod filed_once;
 mod kept_bench;
 mod kept_files;
+mod sealed;
 
 /// A worker stopped (working offline, its settings or password changed, MailCraft closing) with
 /// a draft still to save keeps it on this computer and says so, so the message held for it goes
@@ -179,9 +180,11 @@ pub(super) fn threads_ended(store: &Store, n: usize) {
 }
 
 /// Every event until the account's thread waits (for a job, or out a wait of its own): what it
-/// was doing is all done, and nothing more is until something wakes it.
+/// was doing is all done, and nothing more is until something wakes it. What it said before
+/// it waited is read too: a wait for something else (a draft on the server) can end with the
+/// worker's word on it still unread, and the thread may be waiting already.
 pub(super) fn until_waiting(pool: &Pool) -> Vec<Event> {
-    events_until(pool, "the account's thread to wait", |_| pool.idle("a1"))
+    crate::fakes::waiting::until_idle(pool, "a1")
 }
 
 /// A draft kept as MailCraft closed, in a pool's files that the next run reads.

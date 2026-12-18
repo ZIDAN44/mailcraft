@@ -268,8 +268,8 @@ fn messages_are_attached_whole() {
     assert_eq!(answer["count"], 2);
     let c = s.compose.clone().unwrap();
     for (a, (key, subject)) in c.attachments.iter().zip(keys.iter().zip(&subjects)) {
-        // Its name one any system can save (`Re: …` is `Re_ …`).
-        assert_eq!((a.name.clone(), a.mime.as_str()), (mailcraft_mime::sanitize_filename(&format!("{subject}.eml")), "message/rfc822"));
+        // Its name one any system can save (`Re: …` is `Re_ …`, `2026/27` is `2026_27`).
+        assert_eq!((a.name.clone(), a.mime.as_str()), (mailcraft_mime::title_filename(&format!("{subject}.eml")), "message/rfc822"));
         assert_eq!(Some(a.data.clone()), s.store.as_ref().unwrap().read_body(key), "the message whole, as it came");
     }
     // Named by their keys.

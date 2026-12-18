@@ -27,6 +27,86 @@ impl Dialog {
         Dialog::SelectNames(Box::new(NamesForm { purpose, to: what.trim().to_string(), stale: true, ..Default::default() }))
     }
 
+    /// Tie it to what's at hand as it opens, where it's about that: the messages selected, the
+    /// account on screen. Its answer is done to those, whatever is selected or shown by then
+    /// (GHSA-j6hp-9m89-5m2c, found in the twenty-eighth review: an AI agent's command selected
+    /// other messages behind Delete permanently, and those were deleted).
+    pub(crate) fn opened_on(&mut self, s: &Session) {
+        match self {
+            Dialog::MoveTo { keys: keys @ None, window, .. } => {
+                *window = s.window_acted_on().is_some();
+                *keys = Some(if *window { s.window_acted_on().cloned().into_iter().collect() } else { s.still_listed(&s.selection) });
+            }
+            Dialog::NewTaskList { account: account @ None, .. } => *account = s.new_task_list_account(),
+            Dialog::SubscribeCalendar { account: account @ None, .. } => *account = s.current_account().map(|a| a.config.id.clone()),
+            _ => {}
+        }
+    }
+
+    /// The messages it was opened on, for a dialog about some in the list.
+    fn messages(&mut self) -> Option<&mut Vec<MessageKey>> {
+        match self {
+            Dialog::ConfirmDelete { keys, one: None, .. } | Dialog::MoveTo { keys: Some(keys), .. } => Some(keys),
+            Dialog::Snooze(f) => Some(&mut f.keys),
+            Dialog::FollowUp(f) => f.target.messages(),
+            _ => None,
+        }
+        .filter(|keys| !keys.is_empty())
+    }
+
+    /// The messages it's about by the keys they have now, where those changed (found in
+    /// GHSA-j6hp-9m89-5m2c's twenty-ninth review: the dialog closed, or left that one out).
+    /// Whether some are still there, or it isn't about any.
+    pub(crate) fn follows(&mut self, moved: &std::collections::HashMap<MessageKey, Option<MessageKey>>) -> bool {
+        let now = |k: &MessageKey| moved.get(k).cloned().unwrap_or_else(|| Some(k.clone()));
+        match self {
+            Dialog::ConfirmDelete { one: Some(key), .. } => return now(key).map(|k| *key = k).is_some(),
+            // The invitation it was opened on: gone, the meeting is the calendar's.
+            Dialog::PassMeeting(f) => f.message = f.message.as_ref().and_then(now),
+            Dialog::Propose(f) => f.message = f.message.as_ref().and_then(now),
+            Dialog::FollowUp(f) => {
+                if let crate::pim_dialogs::follow_up::FollowUpTarget::Todo(key) = &mut f.target {
+                    return MessageKey::from_id(key).is_none_or(|k| now(&k).map(|k| *key = k.to_id()).is_some());
+                }
+            }
+            _ => {}
+        }
+        let Some(keys) = self.messages() else { return true };
+        *keys = keys.iter().filter_map(now).collect();
+        !keys.is_empty()
+    }
+
+    /// Whether it was opened on the message of a window of its own, wherever the list is.
+    pub(crate) fn on_a_window(&self) -> bool {
+        matches!(self, Dialog::ConfirmDelete { window: true, .. } | Dialog::MoveTo { window: true, .. })
+    }
+
+    /// Drop the messages it was opened on that aren't in the list any more. Whether some still
+    /// are, or it isn't about any.
+    pub(crate) fn keeps_to_listed(&mut self, s: &mut Session) -> bool {
+        // A message's own window's: there while its folder has it, listed or not, and in memory
+        // or not (found in GHSA-j6hp-9m89-5m2c's thirtieth review: let go of, its dialog closed).
+        match self {
+            Dialog::ConfirmDelete { window: true, one: Some(key), .. } => return !s.gone_from_folder(key),
+            Dialog::MoveTo { window: true, keys: Some(keys), .. } => return keys.iter().any(|k| !s.gone_from_folder(k)),
+            _ => {}
+        }
+        let Some(keys) = self.messages() else { return true };
+        let still = s.still_listed(keys);
+        if still.is_empty() {
+            return false;
+        }
+        *keys = still;
+        // What it says of them, of those still there.
+        match self {
+            Dialog::ConfirmDelete { count, keys, .. } => *count = s.with_conversations(keys).len(),
+            Dialog::Snooze(f) => f.subject = crate::pim_dialogs::subject_of(s, &f.keys),
+            Dialog::FollowUp(f) => f.name_messages(s),
+            _ => {}
+        }
+        true
+    }
+
     /// A question that must be answered before going on, or a warning: read as an alert.
     pub fn is_alert(&self) -> bool {
         self.about_closing()
@@ -69,8 +149,9 @@ impl Dialog {
     /// Dialogs that belong to the message being written (shown in its window when it has one).
     pub fn for_compose(&self) -> bool {
         // The address book for a meeting's guests (issue #253) is the meeting form's, which isn't
-        // a message's: it shows, and gives the form back, where the form was.
-        matches!(self, Dialog::SelectNames(f) if f.purpose != NamesFor::Guests)
+        // a message's: it shows, and gives the form back, where the form was. One for calendars
+        // is no message's either.
+        matches!(self, Dialog::SelectNames(f) if f.purpose == NamesFor::Message)
             || matches!(
                 self,
                 Dialog::CheckNames(_)
@@ -82,6 +163,13 @@ impl Dialog {
             )
             || matches!(self, Dialog::Signature(f) if f.insert)
             || matches!(self, Dialog::Templates(_))
+            || matches!(self, Dialog::FollowUp(f) if f.target == crate::pim_dialogs::follow_up::FollowUpTarget::Compose)
+    }
+
+    /// A question whether to send or close the message being written, as it is: answered, it's
+    /// done to what's in it.
+    pub fn asks_about_the_message(&self) -> bool {
+        matches!(self, Dialog::SaveChanges | Dialog::EmptySubject | Dialog::CtrlEnter { .. } | Dialog::SendCheck(_))
     }
 
     /// The add-account dialog with the address filled in (servers guessed from it).
@@ -142,11 +230,11 @@ impl Dialog {
     }
 
     pub fn move_to() -> Dialog {
-        Dialog::MoveTo { filter: String::new(), copy: false, chosen: None }
+        Dialog::MoveTo { keys: None, filter: String::new(), copy: false, window: false, chosen: None }
     }
 
     pub fn copy_to() -> Dialog {
-        Dialog::MoveTo { filter: String::new(), copy: true, chosen: None }
+        Dialog::MoveTo { keys: None, filter: String::new(), copy: true, window: false, chosen: None }
     }
 
     /// A new event (at a time, or the next hour).

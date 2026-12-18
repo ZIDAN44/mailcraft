@@ -10,6 +10,7 @@ mod many;
 mod quick_forward;
 mod root_folder;
 mod row_buttons;
+mod rule_copies;
 mod sent_rules;
 mod server_rules;
 

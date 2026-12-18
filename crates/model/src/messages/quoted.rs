@@ -27,6 +27,7 @@ const NAMES: &[(Field, &[&str])] = &[
         &[
             "From",
             "Von",
+            "Fra",
             "De",
             "De la",
             "Da",
@@ -54,6 +55,7 @@ const NAMES: &[(Field, &[&str])] = &[
         &[
             "Sent",
             "Gesendet",
+            "Sendt",
             "Envoyé",
             "Enviado",
             "Enviado el",
@@ -77,12 +79,13 @@ const NAMES: &[(Field, &[&str])] = &[
             "נשלח",
         ],
     ),
-    (Field::Date, &["Date", "Datum", "Fecha", "Data", "Tarih", "Дата", "Dátum", "日付", "날짜", "日期", "التاريخ", "תאריך"]),
+    (Field::Date, &["Date", "Datum", "Dato", "Fecha", "Data", "Tarih", "Дата", "Dátum", "日付", "날짜", "日期", "التاريخ", "תאריך"]),
     (
         Field::To,
         &[
             "To",
             "An",
+            "Til",
             "À",
             "A",
             "Para",
@@ -127,6 +130,7 @@ const NAMES: &[(Field, &[&str])] = &[
         &[
             "Subject",
             "Betreff",
+            "Emne",
             "Objet",
             "Asunto",
             "Oggetto",
@@ -200,6 +204,8 @@ mod tests {
         assert_eq!(label("De : Zoe"), Some((Field::From, 4)), "French, a space before the colon");
         assert_eq!(label("Envoyé\u{a0}: mercredi"), Some((Field::Sent, "Envoyé\u{a0}:".len())));
         assert_eq!(label("De la: Zoe"), Some((Field::From, 6)), "Romanian, not French's De");
+        assert_eq!(label("Fra: Zoe"), Some((Field::From, 4)), "Danish");
+        assert_eq!(["Sendt: x", "Til: x", "Emne: x"].map(|l| label(l).map(|(f, _)| f)), [Some(Field::Sent), Some(Field::To), Some(Field::Subject)]);
         assert_eq!(label("件名：Mix"), Some((Field::Subject, "件名：".len())), "a full-width colon");
         assert_eq!(label("CC: a@x"), Some((Field::Cc, 3)));
         assert_eq!(label("\u{200f}מאת: זואי"), Some((Field::From, "\u{200f}מאת:".len())), "after a direction mark");

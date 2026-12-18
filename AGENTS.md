@@ -167,7 +167,7 @@ How it looks is decided once, in `docs/interface.md`; read it before changing a 
 dialog. In short:
 - **Sizes from `look/sizes.rs` only:** text 12, 14, 20 or 28 (Semibold, never Bold), controls 32
   in dialogs and 26 in panes, corners 4 and 8, gaps 8, 16 and 24, dialogs 360, 440 or 560 wide.
-- **The accent** for the one main button, the selection, the unread bar and links; icons in the
+- **The accent** for the one main button, the selection, the unread dot and links; icons in the
   text's colour. Destructive buttons are red and never the default.
 - **Dialogs** through `dialogs/frame.rs`: buttons in `button_row` (the system's order), saying
   what they do; labels over their fields, errors under them. What can be undone happens with

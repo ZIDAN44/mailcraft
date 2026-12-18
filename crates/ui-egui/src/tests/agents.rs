@@ -6,6 +6,21 @@
 use super::*;
 use crate::AgentAnswer;
 
+mod binding;
+mod by_hand;
+mod changed;
+mod changes;
+mod later;
+mod numbers;
+pub(super) mod opened_on;
+mod passed_on;
+mod plain;
+mod rows;
+mod said;
+mod servers;
+mod targets;
+mod turns;
+
 #[test]
 fn agents_wait_for_the_user_before_running_a_command() {
     let (mut a, _) = app("agents-ask");
@@ -41,6 +56,10 @@ fn agents_wait_for_the_user_before_running_a_command() {
     assert!(texts.iter().any(|t| t == "An AI agent asks"), "{texts:?}");
     assert!(matches!(a.ui.dialog, Some(Dialog::Event(_))), "the form stays");
     assert_eq!(a.session.module, mailcraft_engine::Module::Mail, "not run before the user allowed it");
+    // Allow waits a moment as a question comes to the front (a frame is a 60th of a second).
+    for _ in 0..70 {
+        frame(&ctx, &mut a, vec![]);
+    }
     click_named(&ctx, &mut a, "Allow");
     frame(&ctx, &mut a, vec![]);
     let decided = a.agent_decisions();
@@ -56,7 +75,9 @@ fn agents_wait_for_the_user_before_running_a_command() {
     assert_eq!(a.session.module, mailcraft_engine::Module::Calendar);
     // Always allowed: run at once from then on.
     let AgentAnswer::Asking(_) = a.agent_request("engine.execute", &json!({"command": "view.mail"})) else { panic!("asked") };
-    frame(&ctx, &mut a, vec![]);
+    for _ in 0..70 {
+        frame(&ctx, &mut a, vec![]);
+    }
     click_named(&ctx, &mut a, "Always allow");
     frame(&ctx, &mut a, vec![]);
     assert!(a.agent_decisions().first().is_some_and(|(_, r)| r.is_ok()));
@@ -190,16 +211,18 @@ fn what_agents_asked_runs_only_as_things_are_now() {
     let AgentAnswer::Now(Err(e)) = a.agent_request("engine.execute", &json!({"command": "view.mail"})) else { panic!("refused") };
     assert!(e.contains("window shows an account kept"), "{e}");
     a.session.open_view(mailcraft_engine::View::Folder { account: other.clone(), folder: "INBOX".into() });
-    a.run("options.agentsAlways", json!({"allow": "account.list"}));
-    let AgentAnswer::Now(Ok(v)) = a.agent_request("engine.execute", &json!({"command": "account.list"})) else { panic!("ran") };
+    let AgentAnswer::Asking(t) = a.agent_request("engine.execute", &json!({"command": "account.list"})) else { panic!("asked") };
+    a.agent_decide(t, true, false);
+    let decided = a.agent_decisions();
+    let [(_, Ok(v))] = decided.as_slice() else { panic!("ran: {decided:?}") };
     assert_eq!(v["ran"], true);
     assert!(!v.to_string().contains("studio.example"), "{v}");
 }
 
-/// Always allow every command (issue #281): a command that sends nothing runs at once; one that
-/// sends mail or invitations to other people is still asked about (an event only when it's a
-/// meeting that tells its guests), and so is one that changes an account or security, reaches
-/// the web, saves a file or deletes for good, however it's reached.
+/// Run safe commands without asking (issue #281): one marked safe runs at once; every other is
+/// still asked about, however it's reached: one that sends mail or invitations to other people,
+/// changes an account or security, reaches the web, saves a file or deletes for good, and one
+/// nobody marked.
 #[test]
 fn every_command_allowed_but_some_still_ask() {
     let (mut a, _) = app("agents-all");
@@ -217,16 +240,18 @@ fn every_command_allowed_but_some_still_ask() {
         let answer = a.agent_request("engine.execute", &json!({"command": command, "params": params}));
         assert!(matches!(answer, AgentAnswer::Now(Ok(_))), "{command} {params}: {answer:?}");
     };
+    a.run("mail.new", json!({}));
     asked(&mut a, "compose.send", json!({}));
-    // An event with no guests mails nobody: run at once. One with guests is asked about, and so
-    // is deleting a stored meeting with guests, unless they're not to be told.
-    let alone = a.agent_request("engine.execute", &json!({"command": "event.create", "params": {"summary": "Focus", "start": "2026-12-01T09:00"}}));
-    assert!(matches!(alone, AgentAnswer::Now(Ok(_))), "{alone:?}");
+    a.run("compose.discard", json!({}));
+    // An event is asked about, its guests many or none, and so is deleting a stored meeting, its
+    // guests told or not: it's gone for good.
+    asked(&mut a, "event.create", json!({"summary": "Focus", "start": "2026-12-01T09:00"}));
     let meeting = json!({"summary": "Review", "start": "2026-12-01T10:00", "attendees": "guest@example.org"});
     asked(&mut a, "event.create", meeting.clone());
     let uid = a.session.run("event.create", &meeting).unwrap()["uid"].as_str().unwrap().to_string();
     asked(&mut a, "event.delete", json!({"uid": uid}));
-    ran(&mut a, "event.delete", json!({"uid": uid, "notify": false}));
+    // Gone for good, guests told or not (the twenty-third review).
+    asked(&mut a, "event.delete", json!({"uid": uid, "notify": false}));
     // Past the mailbox: a server (and the password with it), automatic replies, the web, a key,
     // files, and what can't be undone.
     for (command, params) in [
@@ -234,25 +259,26 @@ fn every_command_allowed_but_some_still_ask() {
         ("account.add", json!({"email": "x@elsewhere.example", "password": "made-up"})),
         ("account.setVacation", json!({"enabled": true, "text": "Away"})),
         ("calendar.subscribe", json!({"url": "https://elsewhere.example/c.ics"})),
-        ("message.showPictures", json!({})),
+        ("message.showPictures", json!({"key": "sample:1:1:INBOX"})),
         ("view.autoPictures", json!({"on": true})),
         ("security.defaults", json!({"encrypt": false})),
-        ("pgp.importPublic", json!({"path": "C:/elsewhere/key.asc"})),
-        ("attachment.save", json!({"index": 0, "path": "C:/Users/someone/Documents/report.docx"})),
+        ("attachment.save", json!({"index": 0, "path": "C:/Users/someone/Documents/report.docx", "key": "sample:1:1:INBOX"})),
         ("compose.attach", json!({"path": "C:/Users/someone/.ssh/id_ed25519"})),
         ("folder.empty", json!({"role": "trash"})),
         ("account.remove", json!({"account": "sample"})),
-        ("mail.delete", json!({"permanent": true})),
+        ("mail.delete", json!({"permanent": true, "keys": ["sample:1:1:INBOX"]})),
     ] {
         asked(&mut a, command, params);
     }
-    // Turning automatic replies off sends nothing; deleting into Deleted Items can be undone.
+    // What sends nothing or can be undone is asked about too: automatic replies turned off,
+    // deleting into Deleted Items.
     let server = a.session.run("account.add", &json!({"email": "ann@mc31.test", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     a.session.take_jobs();
-    ran(&mut a, "account.setVacation", json!({"account": server, "enabled": false, "text": ""}));
+    asked(&mut a, "account.setVacation", json!({"account": server, "enabled": false, "text": ""}));
     a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
     let key = a.session.list.first().map(|m| m.key.to_id()).expect("the sample's Inbox");
-    ran(&mut a, "mail.delete", json!({"keys": [key]}));
+    asked(&mut a, "mail.delete", json!({"keys": [key]}));
+    a.run("mail.delete", json!({"keys": [key]}));
     // In Deleted Items, deleting is for good.
     let trash = a.session.account("sample").and_then(|x| x.folder(mailcraft_engine::model::FolderRole::Trash)).map(|f| f.path.clone()).unwrap();
     a.run("folder.open", json!({"account": "sample", "folder": trash}));
@@ -263,32 +289,37 @@ fn every_command_allowed_but_some_still_ask() {
     // older certificate, a data file imported; guests told on a change though `notify` is false
     // (deleting alone heeds it); an occurrence's own guests.
     a.session.run("autoArchive.set", &json!({"delete": false})).unwrap();
-    ran(&mut a, "list.rowAction", json!({"key": key, "action": "flag"}));
-    ran(&mut a, "autoArchive.set", json!({"everyDays": 14}));
+    asked(&mut a, "list.rowAction", json!({"key": key, "action": "flag"}));
+    asked(&mut a, "autoArchive.set", json!({"everyDays": 14}));
     // Archiving to the file already chosen, with its question off.
     asked(&mut a, "autoArchive.set", json!({"everyDays": 1, "prompt": false}));
-    ran(&mut a, "autoArchive.applyToAll", json!({}));
+    asked(&mut a, "autoArchive.applyToAll", json!({}));
     for (command, params) in [
         ("list.rowAction", json!({"key": key, "action": "delete"})),
         ("autoArchive.set", json!({"delete": true})),
         ("autoArchive.set", json!({"path": "C:/elsewhere/archive.pst"})),
         ("autoArchive.folder", json!({"folder": "INBOX", "archive": "own", "delete": true})),
         ("autoArchive.run", json!({})),
-        ("pgp.importAttached", json!({"index": 0})),
         ("security.useOlder", json!({"older": "AB:CD"})),
         ("account.importPst", json!({"path": "C:/elsewhere/old.pst"})),
         ("account.restartImport", json!({"path": "C:/elsewhere/old.pst"})),
-        ("event.create", json!({"summary": "Review", "start": "2026-12-01T10:00", "attendees": "guest@example.org", "notify": false})),
+        ("event.create", json!({"summary": "Review", "start": "2026-12-01T10:00", "attendees": "guest@example.org"})),
     ] {
         asked(&mut a, command, params);
     }
+    // Keeping the key a message brings, or importing one from a file, theirs or the user's own
+    // secret key, is the user's own, as confirming one is: not even asked.
+    for command in ["pgp.importAttached", "pgp.importPublic", "pgp.confirmKnown", "pgp.import", "security.import", "security.useKey"] {
+        let answer = a.agent_request("engine.execute", &json!({"command": command, "params": {"index": 0}}));
+        assert!(matches!(&answer, AgentAnswer::Now(Err(e)) if e.contains("the user's own")), "{command}: {answer:?}");
+    }
     // Set to delete already: its schedule or question changed is asked about, as is every folder
-    // made to follow it; a folder never archived, or deleting turned off, isn't.
+    // made to follow it, a folder never archived, and deleting turned off.
     a.session.run("autoArchive.set", &json!({"delete": true})).unwrap();
     asked(&mut a, "autoArchive.applyToAll", json!({}));
     asked(&mut a, "autoArchive.set", json!({"prompt": false}));
-    ran(&mut a, "autoArchive.folder", json!({"account": "sample", "folder": "INBOX", "archive": "off"}));
-    ran(&mut a, "autoArchive.set", json!({"delete": false}));
+    asked(&mut a, "autoArchive.folder", json!({"account": "sample", "folder": "INBOX", "archive": "off"}));
+    asked(&mut a, "autoArchive.set", json!({"delete": false}));
     let series = a
         .session
         .run(
@@ -305,7 +336,14 @@ fn every_command_allowed_but_some_still_ask() {
     a.session.run("event.update", &json!({"uid": series, "occurrence": at, "attendees": "guest@example.org"})).unwrap();
     assert!(a.session.find_event(&series).unwrap().1.event.attendees.is_empty());
     asked(&mut a, "event.move", json!({"uid": series, "occurrence": at, "by": 3600}));
-    ran(&mut a, "event.move", json!({"uid": series, "occurrence": at + 86_400, "by": 3600}));
+    asked(&mut a, "event.move", json!({"uid": series, "occurrence": at + 86_400, "by": 3600}));
+    // The safe ones, with what they're given.
+    ran(&mut a, "folder.open", json!({"account": "sample", "folder": "INBOX"}));
+    ran(&mut a, "search.run", json!({"query": "budget"}));
+    ran(&mut a, "view.textBigger", json!({}));
+    ran(&mut a, "mail.new", json!({}));
+    ran(&mut a, "compose.update", json!({"to": "ann@example.org", "subject": "Plans", "body": "Hi"}));
+    ran(&mut a, "compose.discard", json!({}));
     // Listed as agents see them: what may ask isn't said to run without asking.
     let listed = a.agent_request("engine.commands", &json!({}));
     let AgentAnswer::Now(Ok(listed)) = listed else { panic!("{listed:?}") };
@@ -330,6 +368,16 @@ fn an_ask_reads_in_words_is_announced_and_a_servers_answer_is_awaited() {
     a.run("options.agentsRun", json!({"on": true}));
     let p = json!({"summary": "Delegation check", "start": "2026-10-22T14:00", "attendees": "Zoe Park <zoe@studio.example>"});
     let uid = a.session.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
+    // Zoe's meeting, the user her guest: one's own isn't forwarded, nor asked about (issue #469).
+    for e in a.session.pim_mut("sample").events.iter_mut().filter(|e| e.event.uid == uid) {
+        let who = |email: &str, partstat: &str| mailcraft_engine::model::ical::Attendee {
+            email: email.into(),
+            partstat: partstat.into(),
+            ..Default::default()
+        };
+        e.event.organizer = Some(who("zoe@studio.example", ""));
+        e.event.attendees = vec![who("riley@studio.example", "ACCEPTED")];
+    }
     let at = a.session.find_event(&uid).unwrap().1.event.start;
     let params = json!({"uid": uid, "occurrence": at, "to": "Jane Doe <jane@studio.example>"});
     let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "invite.forward", "params": params})) else {
@@ -351,10 +399,10 @@ fn an_ask_reads_in_words_is_announced_and_a_servers_answer_is_awaited() {
     // A server's answer awaited: given once it came, under the same ticket.
     let id = a.session.run("account.add", &json!({"email": "ann@mc31.test", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     a.session.take_jobs();
-    a.run("options.agentsAlways", json!({"allow": "rules.server"}));
     let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "rules.server", "params": {"account": id}})) else {
-        panic!("awaited")
+        panic!("asked")
     };
+    a.agent_decide(ticket, true, false);
     frame(&ctx, &mut a, vec![]);
     assert!(a.agent_decisions().is_empty(), "not yet");
     let rules = mailcraft_engine::model::organize::ServerRules { other_script: Some("sogo".into()), ..Default::default() };
@@ -362,4 +410,295 @@ fn an_ask_reads_in_words_is_announced_and_a_servers_answer_is_awaited() {
     frame(&ctx, &mut a, vec![]);
     let decided = a.agent_decisions();
     assert!(matches!(decided.as_slice(), [(t, Ok(v))] if *t == ticket && v["rules"]["otherScript"] == "sogo"), "{decided:?}");
+}
+
+/// GHSA-j6hp-9m89-5m2c: always allowing a command never waives the question its own rule asks
+/// (sending, an account's servers, deleting for good), and that question offers no Always allow,
+/// which would ask again; a Send says what it sends, and a check of an account's settings at
+/// other servers says where they are and that its password goes there.
+#[test]
+fn always_allowed_still_asks_and_says_what_runs() {
+    let (mut a, _) = app("agents-always-asks");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    // Always allowed (MailCraft offered it for every command, before that was refused): asked
+    // all the same.
+    a.session.prefs.agents_always.push("compose.send".into());
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": "ann@example.org", "cc": "bo@example.org", "subject": "Plans", "body": "Hi"}));
+    let answer = a.agent_request("engine.execute", &json!({"command": "compose.send"}));
+    let AgentAnswer::Asking(ticket) = answer else { panic!("{answer:?}") };
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    for want in ["To: ann@example.org", "Cc: bo@example.org", "Subject: \u{201c}Plans\u{201d}"] {
+        assert!(texts.iter().any(|t| t == want), "{want}: {texts:?}");
+    }
+    assert!(texts.iter().any(|t| t.starts_with("From: ") && t.contains('@')), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Allow") && !texts.iter().any(|t| t == "Always allow"), "{texts:?}");
+    a.agent_withdraw(ticket);
+    a.run("compose.discard", json!({}));
+
+    // The safe ones allowed: an account's settings checked as they are, asked about; at another
+    // server, saying where.
+    let id = a.session.run("account.add", &json!({"email": "zoe@mc31.test", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    a.session.take_jobs();
+    a.run("options.agentsAlwaysAll", json!({"on": true}));
+    let as_kept = a.agent_request("engine.execute", &json!({"command": "account.check", "params": {"account": id}}));
+    let AgentAnswer::Asking(ticket) = as_kept else { panic!("{as_kept:?}") };
+    a.agent_withdraw(ticket);
+    let elsewhere = json!({"account": id, "smtpHost": "smtp.elsewhere.example", "smtpSecurity": "none"});
+    let answer = a.agent_request("engine.execute", &json!({"command": "account.check", "params": elsewhere}));
+    let AgentAnswer::Asking(ticket) = answer else { panic!("{answer:?}") };
+    assert!(a.session.take_jobs().is_empty(), "nothing checked before the user allows it");
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    assert!(texts.iter().any(|t| t.starts_with("Outgoing server: smtp.elsewhere.example:") && t.ends_with(", not encrypted")), "{texts:?}");
+    assert!(texts.iter().any(|t| t.starts_with("The password it has goes to smtp.elsewhere.example:")), "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "Always allow"), "{texts:?}");
+    a.agent_withdraw(ticket);
+}
+
+/// The words of the question waiting, as drawn.
+fn asked(a: &MailApp) -> Vec<String> {
+    a.ui.agents.asks.first().map(|q| q.about.clone()).unwrap_or_default()
+}
+
+/// Found in review: Allow sent whatever message was open by then, not the one asked about, and
+/// an agent could change it meanwhile. Changed, it isn't sent: it's asked about again, saying
+/// so, and sent once allowed as it is.
+#[test]
+fn a_send_allowed_sends_what_was_asked_about() {
+    let (mut a, _) = app("agents-send-changed");
+    let ctx = egui::Context::default();
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": "ann@example.org", "subject": "Plans", "body": "Hi"}));
+    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "compose.send"})) else { panic!("asked") };
+    // Meanwhile, to someone else.
+    a.run("compose.update", json!({"to": "eve@elsewhere.example"}));
+    a.agent_decide(ticket, true, false);
+    assert!(a.session.compose.as_ref().is_some_and(|c| !c.sending), "not sent");
+    assert!(a.agent_decisions().is_empty(), "still asking");
+    assert!(a.ui.agents.asks.first().is_some_and(|q| q.changed && q.ticket == ticket));
+    assert!(asked(&a).iter().any(|l| l == "To: eve@elsewhere.example"), "{:?}", asked(&a));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    assert!(texts.iter().any(|t| t == "The message changed after you were asked. This is what Send sends now:"), "{texts:?}");
+    // A warning, in the warning colour: red is for what destroys.
+    let out = sized_frame(&ctx, &mut a, egui::vec2(1280.0, 900.0), vec![]);
+    let color = out.shapes.iter().find_map(|s| match &s.shape {
+        egui::Shape::Text(t) if t.galley.job.text.starts_with("The message changed after") => {
+            let own = t.galley.job.sections.first().map(|x| x.format.color).filter(|c| *c != egui::Color32::PLACEHOLDER);
+            Some(t.override_text_color.or(own).unwrap_or(t.fallback_color))
+        }
+        _ => None,
+    });
+    assert_eq!(color, Some(a.ui.tokens.warn));
+    // Allowed as it is now: sent.
+    a.agent_decide(ticket, true, false);
+    let decided = a.agent_decisions();
+    assert!(matches!(decided.as_slice(), [(t, Ok(_))] if *t == ticket), "{decided:?}");
+}
+
+/// Found in review: what the question said was drawn as given, so a subject's new line drew a
+/// line that looked like the question's own, a direction mark turned it round, and a Bcc of
+/// hundreds pushed Allow out of the window. Each hidden character shows as a mark, a long line
+/// is cut short saying how much more; and every person and file is said (found in review: a
+/// list of people past 200 characters said "and 1 more", and the files' names were cut short,
+/// so an address or a file added among many was said nowhere).
+#[test]
+fn the_question_shows_what_it_says_as_it_is() {
+    let (mut a, _) = app("agents-shown");
+    let ctx = egui::Context::default();
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    a.run("mail.new", json!({}));
+    let bcc: Vec<String> = (0..300).map(|i| format!("person{i}@elsewhere.example")).collect();
+    let subject = "Plans\nTo: boss@example.org\u{202E}fdp.exe\u{3164}\u{FE0F}\u{E0041}\u{034F}";
+    a.run(
+        "compose.update",
+        json!({"to": "ann@example.org", "bcc": bcc.join("; "), "subject": subject, "body": "Hi", "replyTo": "replies@elsewhere.example"}),
+    );
+    if let Some(c) = a.session.compose.as_mut() {
+        c.send_after = Some(NOW + 86_400);
+        for i in 0..40 {
+            let name = format!("report-{i}-{}.pdf", "x".repeat(60));
+            c.attachments.push(mailcraft_engine::mime::OutAttachment {
+                name,
+                mime: "application/pdf".into(),
+                data: vec![b'%'],
+                ..Default::default()
+            });
+        }
+    }
+    let AgentAnswer::Asking(_) = a.agent_request("engine.execute", &json!({"command": "compose.send"})) else { panic!("asked") };
+    let about = asked(&a);
+    let files = about.iter().find(|l| l.starts_with("Files: ")).cloned().unwrap_or_default();
+    assert!(files.contains(&format!("report-39-{}.pdf", "x".repeat(60))) && files.matches("report-").count() == 40, "{files}");
+    let subject = about.iter().find(|l| l.starts_with("Subject: ")).cloned().unwrap_or_default();
+    for mark in ["[U+000A]", "[U+202E]", "[U+3164]", "[U+FE0F]", "[U+E0041]", "[U+034F]"] {
+        assert!(subject.contains(mark), "{mark}: {subject}");
+    }
+    assert!(about.iter().all(|l| !l.contains('\n') && !l.contains('\u{202E}')), "{about:?}");
+    let bcc = about.iter().find(|l| l.starts_with("Bcc: ")).cloned().unwrap_or_default();
+    assert!(bcc.contains("person0@") && bcc.ends_with("person299@elsewhere.example") && !bcc.contains(" more"), "{bcc}");
+    assert_eq!(bcc.matches("@elsewhere.example").count(), 300);
+    assert!(about.iter().any(|l| l == "Replies go to: replies@elsewhere.example"), "{about:?}");
+    assert!(about.iter().any(|l| l.starts_with("Sent no sooner than ")), "{about:?}");
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    assert!(texts.iter().any(|t| t == "Allow"), "{texts:?}");
+}
+
+/// Found in review: a Quick Step that forwards asked as its name alone, not saying to whom.
+#[test]
+fn a_quick_step_that_forwards_says_to_whom() {
+    let (mut a, _) = app("agents-quick-forward");
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    a.session.run("quickStep.create", &json!({"name": "Pass on", "forward": {"to": "fwd@elsewhere.example"}})).unwrap();
+    let keys: Vec<String> = a.session.list.iter().take(1).map(|m| m.key.to_id()).collect();
+    let AgentAnswer::Asking(_) = a.agent_request("engine.execute", &json!({"command": "quickStep.run", "params": {"name": "Pass on", "keys": keys}}))
+    else {
+        panic!("asked")
+    };
+    assert!(asked(&a).iter().any(|l| l == "Forwards each message to: fwd@elsewhere.example"), "{:?}", asked(&a));
+}
+
+/// Found in review: a check of an account's own settings said its servers and user name
+/// whatever changed, not a certificate trusted or how it signs in, and that its password goes
+/// even when the agent gave one. It says each thing that differs from how the account is kept,
+/// and the password only when the one kept goes.
+#[test]
+fn checking_an_account_says_what_differs() {
+    let (mut a, _) = app("agents-check-differs");
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    let id = a.session.run("account.add", &json!({"email": "zoe@mc31.test", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    a.session.take_jobs();
+    let fp = "ab12".repeat(16);
+    let params = json!({"account": id, "username": "admin", "signIn": "ntlm", "trustedCertificates": [fp]});
+    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "account.check", "params": params})) else {
+        panic!("asked")
+    };
+    let about = asked(&a);
+    let trusted = format!("Trusts certificate {fp}");
+    for want in ["Signs in as: admin", "Sign-in: NTLM (Secure Password Authentication)", trusted.as_str()] {
+        assert!(about.iter().any(|l| l == want), "{want}: {about:?}");
+    }
+    assert_eq!(about.iter().filter(|l| l.starts_with("The password it has goes to ")).count(), 2, "{about:?}");
+    assert!(!about.iter().any(|l| l.starts_with("Incoming server") || l.starts_with("Outgoing server")), "unchanged: {about:?}");
+    a.agent_withdraw(ticket);
+    // Asked about as kept (agents not let run commands unasked): nothing differs, but the
+    // password kept goes, and that's said (found in review: it said nothing at all).
+    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "account.check", "params": {"account": id}})) else {
+        panic!("asked")
+    };
+    let about = asked(&a);
+    assert!(about.len() == 2 && about.iter().all(|l| l.starts_with("The password it has goes to ")), "{about:?}");
+    a.agent_withdraw(ticket);
+    // Asked about a certificate trusted alone: the password kept goes, and that's said.
+    let params = json!({"account": id, "trustedCertificates": ["cd".repeat(32)]});
+    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "account.check", "params": params})) else {
+        panic!("asked")
+    };
+    assert!(asked(&a).iter().any(|l| l.starts_with("The password it has goes to ")), "{:?}", asked(&a));
+    a.agent_withdraw(ticket);
+    // Another address: said.
+    let params = json!({"account": id, "email": "zoe@elsewhere.example"});
+    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "account.check", "params": params})) else {
+        panic!("asked")
+    };
+    assert!(asked(&a).iter().any(|l| l == "Account's address: zoe@elsewhere.example"), "{:?}", asked(&a));
+    a.agent_withdraw(ticket);
+    // A password given: not the one kept.
+    let params = json!({"account": id, "username": "admin", "password": "another"});
+    let AgentAnswer::Asking(_) = a.agent_request("engine.execute", &json!({"command": "account.check", "params": params})) else { panic!("asked") };
+    assert!(!asked(&a).iter().any(|l| l.starts_with("The password it has goes")), "{:?}", asked(&a));
+}
+
+/// Found in review: commands asked about every time were still listed under Run without asking,
+/// and could be added there. They can't, and those kept from before stay, unlisted, and count
+/// for nothing: every command not marked safe is one, and its question offers no Always allow,
+/// where a safe one's does.
+#[test]
+fn a_command_asked_every_time_isnt_run_without_asking() {
+    let (mut a, _) = app("agents-always-every-time");
+    assert!(a.session.run("options.agentsAlways", &json!({"allow": "compose.send"})).is_err());
+    assert!(a.session.run("options.agentsAlways", &json!({"allow": "mail.markRead"})).is_err());
+    a.session.prefs.agents_always = vec!["compose.send".into(), "mail.markRead".into(), "view.calendar".into()];
+    a.run("options.agents", json!({"on": true}));
+    let ctx = egui::Context::default();
+    let _tall = super::windows::layout::Dressed::new(egui::vec2(1280.0, 8000.0), "");
+    a.ui.backstage = Some(crate::backstage::Backstage::new(crate::backstage::Page::Options));
+    options_part(&mut a, crate::backstage::Section::Agents);
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 8000.0));
+    let listed = |id: &str| texts.iter().any(|t| t == id);
+    assert!(!listed("compose.send") && !listed("mail.markRead") && listed("view.calendar"), "{texts:?}");
+    a.session.run("options.agentsAlways", &json!({"allow": "view.tasks"})).unwrap();
+    assert_eq!(a.session.prefs.agents_always, ["compose.send", "mail.markRead", "view.calendar", "view.tasks"]);
+    a.ui.backstage = None;
+    a.run("options.agentsRun", json!({"on": true}));
+    let key = a.session.list.first().map(|m| m.key.to_id()).unwrap();
+    for (command, params, offered) in [("mail.markRead", json!({"keys": [key]}), false), ("view.people", json!({}), true)] {
+        let answer = a.agent_request("engine.execute", &json!({"command": command, "params": params}));
+        let AgentAnswer::Asking(ticket) = answer else { panic!("{command}: {answer:?}") };
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+        assert!(texts.iter().any(|t| t == "Allow"), "{texts:?}");
+        assert_eq!(texts.iter().any(|t| t == "Always allow"), offered, "{command}: {texts:?}");
+        a.agent_withdraw(ticket);
+    }
+}
+
+/// Found in review: a Send asked about with no message being written was never checked, and
+/// one written before Allow went out unasked about. It's refused at once.
+#[test]
+fn a_send_with_nothing_written_isnt_asked_about() {
+    let (mut a, _) = app("agents-send-nothing");
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    let answer = a.agent_request("engine.execute", &json!({"command": "compose.send"}));
+    assert!(matches!(&answer, AgentAnswer::Now(Err(e)) if e.contains("nothing to send")), "{answer:?}");
+    assert!(a.ui.agents.asks.is_empty());
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": "eve@elsewhere.example", "subject": "Plans", "body": "Hi"}));
+    assert!(a.session.compose.as_ref().is_some_and(|c| !c.sending), "nothing sent");
+}
+
+/// Found in review: what Allow compared was a list of the message's parts written by hand, and a
+/// pasted table, the signature, the quoted message, importance and more weren't on it. It's what
+/// Send builds, whole: a table changed meanwhile is asked about again.
+#[test]
+fn a_table_changed_after_the_question_isnt_sent() {
+    let (mut a, _) = app("agents-send-table");
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": "ann@example.org", "subject": "Prices", "body": "Prices:\n"}));
+    a.run("compose.pasteHtml", json!({"html": "<table><tr><td>Poster</td><td>100</td></tr></table>"}));
+    assert_eq!(a.session.compose.as_ref().map(|c| c.tables.len()), Some(1));
+    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "compose.send"})) else { panic!("asked") };
+    if let Some(t) = a.session.compose.as_mut().and_then(|c| c.tables.first_mut()) {
+        t.code = t.code.replace("100", "999");
+    }
+    a.agent_decide(ticket, true, false);
+    assert!(a.session.compose.as_ref().is_some_and(|c| !c.sending), "not sent");
+    assert!(a.ui.agents.asks.first().is_some_and(|q| q.changed && q.ticket == ticket));
 }

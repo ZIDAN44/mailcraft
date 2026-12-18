@@ -7,7 +7,10 @@ use super::*;
 /// A signed-in JMAP session.
 pub struct Client<H> {
     pub(super) http: H,
+    /// The `Authorization` header's value; empty, none is sent ([`Client::connect_as`]).
     pub(super) auth: String,
+    /// Who the session says is signed in (its `username`; empty when it doesn't say).
+    pub(super) username: String,
     pub(super) api: String,
     pub(super) download: String,
     pub(super) upload: String,
@@ -63,8 +66,15 @@ impl<H: Http> Client<H> {
         } else {
             format!("Basic {}", mailcraft_model::base64::encode(format!("{user}:{secret}").as_bytes()))
         };
+        Self::connect_as(http, url, auth).await
+    }
+
+    /// [`Client::connect`] with the `Authorization` header's value `auth`: empty, none is sent,
+    /// the HTTP client carrying the sign-in instead (the browser's cookies for a site that signs
+    /// people in itself, issue #457).
+    pub async fn connect_as(http: H, url: &str, auth: String) -> Result<Client<H>> {
         let session = session_url(url);
-        let resp = http.send(Request::get(&session, 1 << 20).header("Authorization", &auth).header("Accept", "application/json")).await?;
+        let resp = http.send(Request::get(&session, 1 << 20).authorized(&auth).header("Accept", "application/json")).await?;
         check(&resp)?;
         let v = json_body(&resp)?;
         let caps = v.get("capabilities").cloned().unwrap_or(Value::Null);
@@ -86,25 +96,47 @@ impl<H: Http> Client<H> {
             Ok(u.full())
         };
         let max_get = caps.get(CORE).and_then(|c| c.get("maxObjectsInGet")).and_then(Value::as_u64).unwrap_or(500);
+        // The sign-in goes with every request to these: only to the site of the address the
+        // session was asked at, whatever the session names.
+        let bound = |key: &str, url: String| -> Result<String> {
+            let host = Url::parse(&url)?.host;
+            if auth.is_empty() || bound_to(&base.host, &host, key == "downloadUrl") {
+                return Ok(url);
+            }
+            Err(Error::Protocol(format!("the JMAP server names {host} for its {key}, another site's: MailCraft won't send the password there")))
+        };
+        let events = v.get("eventSourceUrl").and_then(Value::as_str).and_then(|t| template_url(&base, t).ok());
         Ok(Client {
-            api: resolve("apiUrl")?,
+            api: bound("apiUrl", resolve("apiUrl")?)?,
             // Templates keep their braces: resolve only the part before them.
-            download: template_url(&base, str_at(&v, "downloadUrl")?)?,
-            upload: template_url(&base, str_at(&v, "uploadUrl")?)?,
-            events: v.get("eventSourceUrl").and_then(Value::as_str).and_then(|t| template_url(&base, t).ok()),
+            download: bound("downloadUrl", template_url(&base, str_at(&v, "downloadUrl")?)?)?,
+            upload: bound("uploadUrl", template_url(&base, str_at(&v, "uploadUrl")?)?)?,
+            // Push is worth no password: on another site, changes are asked for instead.
+            events: events.and_then(|e| bound("eventSourceUrl", e).ok()),
             account: account.to_string(),
             submission: caps.get(SUBMISSION).is_some(),
             quota: caps.get(QUOTA).is_some(),
             vacation: caps.get(VACATION).is_some(),
             max_get: usize::try_from(max_get).unwrap_or(500).clamp(1, 1000),
+            username: v.get("username").and_then(Value::as_str).map(|u| u.chars().take(320).collect()).unwrap_or_default(),
             auth,
             http,
         })
     }
 
-    /// The `Authorization` header value every request carries.
+    /// The `Authorization` header value every request carries (empty: none).
     pub fn authorization(&self) -> &str {
         &self.auth
+    }
+
+    /// Who the session says is signed in (empty when it doesn't say).
+    pub fn username(&self) -> &str {
+        &self.username
+    }
+
+    /// The HTTP client the session's requests go through.
+    pub fn http(&self) -> &H {
+        &self.http
     }
 
     /// Carry a new OAuth access token from now on (the old one ran out).
@@ -124,11 +156,7 @@ impl<H: Http> Client<H> {
         let bytes = serde_json::to_vec(&body).map_err(|e| Error::Protocol(e.to_string()))?;
         let resp = self
             .http
-            .send(
-                Request::post(&self.api, "application/json", bytes, MAX_JSON)
-                    .header("Authorization", &self.auth)
-                    .header("Accept", "application/json"),
-            )
+            .send(Request::post(&self.api, "application/json", bytes, MAX_JSON).authorized(&self.auth).header("Accept", "application/json"))
             .await?;
         check(&resp)?;
         let v = json_body(&resp)?;
@@ -225,25 +253,29 @@ impl<H: Http> Client<H> {
         Ok(out)
     }
 
-    /// The blob ids of messages' sources.
+    /// The blob ids of messages' sources, a page of the server's `maxObjectsInGet` at a time (a
+    /// thousand downloaded ahead at once were refused by a server taking fewer).
     pub(super) async fn blobs(&self, ids: &[String]) -> Result<HashMap<String, String>> {
-        let r = self.mail(vec![("Email/get", json!({"accountId": self.account, "ids": ids, "properties": ["id", "blobId"]}))]).await?;
-        Ok(list(r.first(), "list")
-            .iter()
-            .filter_map(|e| Some((e.get("id")?.as_str()?.to_string(), e.get("blobId")?.as_str()?.to_string())))
-            .collect())
+        let mut out = HashMap::new();
+        for chunk in ids.chunks(self.get_chunk()) {
+            let r = self.mail(vec![("Email/get", json!({"accountId": self.account, "ids": chunk, "properties": ["id", "blobId"]}))]).await?;
+            out.extend(
+                list(r.first(), "list").iter().filter_map(|e| Some((e.get("id")?.as_str()?.to_string(), e.get("blobId")?.as_str()?.to_string()))),
+            );
+        }
+        Ok(out)
     }
 
     pub async fn download(&self, blob: &str) -> Result<Vec<u8>> {
         let url = expand(&self.download, &[("accountId", &self.account), ("blobId", blob), ("type", "message/rfc822"), ("name", "message.eml")]);
-        let resp = self.http.send(Request::get(&url, MAX_BLOB).header("Authorization", &self.auth)).await?;
+        let resp = self.http.send(Request::get(&url, MAX_BLOB).authorized(&self.auth)).await?;
         check(&resp)?;
         Ok(resp.body)
     }
 
     pub async fn upload(&self, raw: &[u8]) -> Result<String> {
         let url = expand(&self.upload, &[("accountId", &self.account)]);
-        let resp = self.http.send(Request::post(&url, "message/rfc822", raw.to_vec(), 1 << 20).header("Authorization", &self.auth)).await?;
+        let resp = self.http.send(Request::post(&url, "message/rfc822", raw.to_vec(), 1 << 20).authorized(&self.auth)).await?;
         check(&resp)?;
         let v = json_body(&resp)?;
         Ok(str_at(&v, "blobId")?.to_string())
@@ -267,6 +299,110 @@ impl<H: Http> Client<H> {
             .and_then(Value::as_str)
             .map(str::to_string)
             .ok_or_else(|| Error::Protocol("JMAP: the import made no message".into()))
+    }
+
+    /// [`Client::import`] unless the mailbox has a message of this Message-ID, also one that came
+    /// there as this one was put: it's made only while nothing changed since the mailbox was
+    /// asked (`ifInState`, RFC 8621 §4.8). What was made; `None` when there was one.
+    pub(super) async fn import_once(&self, raw: &[u8], mailbox: &str, keywords: &[&str], message_id: &str) -> Result<Option<crate::Made>> {
+        let blob = self.upload(raw).await?;
+        let kw: Map<String, Value> = keywords.iter().map(|k| (k.to_string(), Value::Bool(true))).collect();
+        let filter = json!({"header": ["Message-ID", message_id]});
+        let mut args = json!({"accountId": self.account, "emails": {"m": {"blobId": blob, "mailboxIds": {mailbox: true}, "keywords": kw}}});
+        for tried in 0..IMPORT_TRIES {
+            // What comes after this state is refused below.
+            let (state, there) = self.newest_of(mailbox, message_id).await?;
+            if !there.is_empty() {
+                return Ok(None);
+            }
+            // An older one, where the server can search for it: what it found is read, as it
+            // finds the words anywhere in the field.
+            let found = match self.search(mailbox, &filter, 16).await {
+                Ok(found) => found,
+                Err(Error::No(_) | Error::Bad(_)) => Vec::new(),
+                Err(e) => return Err(e),
+            };
+            if !found.is_empty() {
+                let got = self.mail(vec![("Email/get", json!({"accountId": self.account, "ids": found, "properties": ["id", "messageId"]}))]).await?;
+                if list(got.first(), "list").iter().any(|e| is_of(e, message_id)) {
+                    return Ok(None);
+                }
+            }
+            // Mail that never stops coming: put at last whatever came meanwhile.
+            if let Some(state) = state.filter(|_| tried + 1 < IMPORT_TRIES) {
+                args["ifInState"] = state;
+            } else if let Some(a) = args.as_object_mut() {
+                a.remove("ifInState");
+            }
+            match self.mail(vec![("Email/import", args.clone())]).await {
+                Err(Error::No(why)) if why.starts_with("stateMismatch") => {}
+                Err(e) => return Err(e),
+                Ok(r) => {
+                    let first = r.first();
+                    // A server that keeps one message of each in the whole account (§4.8) says
+                    // which it has: that's a copy only in this mailbox. Elsewhere it's the
+                    // message being copied, and a rule's move waits for a copy of it.
+                    if let Some(has) = first.and_then(|v| v.pointer("/notCreated/m/existingId")).and_then(Value::as_str)
+                        && self.emails(&[has.to_string()], &["id", "mailboxIds"]).await?.iter().any(|e| is_in(e, mailbox))
+                    {
+                        return Ok(None);
+                    }
+                    set_error(first, "notCreated")?;
+                    let made = |k: &str| first.and_then(|v| v.pointer(&format!("/created/m/{k}"))).and_then(Value::as_str).map(str::to_string);
+                    let id = made("id").ok_or_else(|| Error::Protocol("JMAP: the import made no message".into()))?;
+                    // The one uploaded, where a blob is named by what's in it: another's may be the same.
+                    let own = made("blobId").filter(|b| Some(b.as_str()) != args.pointer("/emails/m/blobId").and_then(Value::as_str));
+                    return Ok(Some(crate::Made { id, blob: own.unwrap_or_default() }));
+                }
+            }
+        }
+        Err(Error::No("other mail kept coming as it was put".into()))
+    }
+
+    /// Stalwart takes two of the same moment in spite of the state: the later one, by its blob
+    /// and id, is taken out by whoever made it (`made`), and only that one, in this mailbox alone.
+    /// Its id may have changed since (Stalwart's, as the two are put in one conversation): its
+    /// blob is its own there. Whether one is there then: two that order them differently (the
+    /// other over IMAP) may each take its own out.
+    pub(super) async fn keep_first(&self, mailbox: &str, message_id: &str, made: &crate::Made) -> Result<bool> {
+        let (_, there) = self.newest_of(mailbox, message_id).await?;
+        let text = |e: &Value, k: &str| e.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+        let mut found: Vec<(String, String)> = there.iter().map(|e| (text(e, "blobId"), text(e, "id"))).collect();
+        found.sort();
+        let by_blob = || {
+            let mut its = found.iter().filter(|(blob, _)| !blob.is_empty() && *blob == made.blob);
+            its.next().filter(|_| its.next().is_none())
+        };
+        let Some(mine) = found.iter().find(|(_, id)| *id == made.id).or_else(by_blob) else { return Ok(true) };
+        let alone = |e: &Value| e.get("mailboxIds").and_then(Value::as_object).is_some_and(|m| m.len() == 1);
+        if found.first() != Some(mine) && there.iter().any(|e| text(e, "id") == mine.1 && alone(e)) {
+            // Refused, it's there still.
+            let _ = self.set_emails(Map::new(), vec![mine.1.clone()]).await;
+            return Ok(self.newest_of(mailbox, message_id).await.is_ok_and(|(_, there)| !there.is_empty()));
+        }
+        Ok(true)
+    }
+
+    /// The state of the account's mail, and those of a mailbox's newest messages with this
+    /// Message-ID. They're read themselves: Stalwart finds nothing by a Message-ID, and doesn't
+    /// say so.
+    async fn newest_of(&self, mailbox: &str, message_id: &str) -> Result<(Option<Value>, Vec<Value>)> {
+        let read = self
+            .mail(vec![
+                ("Email/get", json!({"accountId": self.account, "ids": [], "properties": ["id"]})),
+                (
+                    "Email/query",
+                    json!({"accountId": self.account, "filter": {"inMailbox": mailbox}, "sort": [{"property": "receivedAt", "isAscending": false}],
+                           "limit": self.max_get.min(NEWEST_READ)}),
+                ),
+                (
+                    "Email/get",
+                    json!({"accountId": self.account, "#ids": {"resultOf": "c1", "name": "Email/query", "path": "/ids"}, "properties": ["id", "blobId", "messageId", "mailboxIds"]}),
+                ),
+            ])
+            .await?;
+        let state = read.first().and_then(|v| v.get("state")).cloned();
+        Ok((state, list(read.get(2), "list").iter().filter(|e| is_of(e, message_id)).cloned().collect()))
     }
 
     /// Add a message from its source as another one is (issue #392): in its mailboxes, with its
@@ -477,6 +613,32 @@ impl<H: Http> Client<H> {
         }
         Err(Error::No("the folder's mail didn't all get marked read".into()))
     }
+}
+
+/// Whether a message read has this Message-ID.
+fn is_of(email: &Value, message_id: &str) -> bool {
+    list(Some(email), "messageId").iter().any(|i| i.as_str() == Some(message_id))
+}
+
+/// Whether a message read is in this mailbox.
+fn is_in(email: &Value, mailbox: &str) -> bool {
+    email.get("mailboxIds").and_then(|m| m.get(mailbox)).and_then(Value::as_bool) == Some(true)
+}
+
+/// How often a message to be put once is tried, as other mail comes meanwhile.
+const IMPORT_TRIES: usize = 8;
+/// The newest messages of a folder read for one put there meanwhile.
+const NEWEST_READ: usize = 100;
+
+/// Sites whose JMAP servers hand out downloads from a site of their own: (the session's, its
+/// downloads').
+const DOWNLOAD_SITES: [(&str, &str); 1] = [("fastmail.com", "fastmailusercontent.com")];
+
+/// Whether an endpoint at `host` is the session's (asked at `session`): on its site, or for a
+/// `download`, its provider's download site.
+pub(super) fn bound_to(session: &str, host: &str, download: bool) -> bool {
+    use mailcraft_model::site::same_site;
+    same_site(session, host) || (download && DOWNLOAD_SITES.iter().any(|(s, d)| same_site(session, s) && same_site(host, d)))
 }
 
 /// A download or upload template resolved against the session URL, braces intact.

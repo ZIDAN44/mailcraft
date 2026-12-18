@@ -87,7 +87,10 @@ fn an_account_offline_is_answered_by_the_pool() {
     assert_eq!(said(&mut pool, Job::GetVacation { account: "a1".into() }), std::slice::from_ref(&away));
     assert_eq!(said(&mut pool, Job::SetVacation { account: "a1".into(), vacation: Vacation::default() }), [away]);
     assert_eq!(
-        said(&mut pool, Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: vec![(key.clone(), Flags::default())], moved: true }),
+        said(
+            &mut pool,
+            Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: vec![(key.clone(), Flags::default())], moved: true, once: false }
+        ),
         [Event::CopiesFiled { account: "a1".into(), folder: "Archive".into(), done: Vec::new(), failed: vec![(key, offline.into())], moved: true }]
     );
     let path = "mail/note.eml";

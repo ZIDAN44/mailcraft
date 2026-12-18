@@ -58,12 +58,21 @@ fn box_align(vertical: egui::Align) -> egui::Align2 {
 /// A checkbox whose words wrap: the box beside their first line (egui's centred it on all of
 /// them, two lines of German put it between them), a click on the words ticking it too.
 pub(crate) fn checkbox_wrapped(ui: &mut Ui, on: &mut bool, text: &str) -> Response {
+    checkbox_with(ui, on, text, egui::Label::wrap)
+}
+
+/// [`checkbox_wrapped`] for a row of a list, its words cut short on their one line.
+pub(crate) fn checkbox_truncated(ui: &mut Ui, on: &mut bool, text: &str) -> Response {
+    checkbox_with(ui, on, text, egui::Label::truncate)
+}
+
+fn checkbox_with(ui: &mut Ui, on: &mut bool, text: &str, fit: fn(egui::Label) -> egui::Label) -> Response {
     ui.horizontal_top(|ui| {
         // The box as tall as the words' first line, so it's in that line's middle: a dialog's
         // controls are 32 points, and in their middle it sat lower than the line.
         ui.spacing_mut().interact_size.y = ui.text_style_height(&egui::TextStyle::Body);
         let mut r = ui.checkbox(on, "");
-        let words = ui.add(egui::Label::new(text).wrap().sense(Sense::click()));
+        let words = ui.add(fit(egui::Label::new(text)).sense(Sense::click()));
         if words.clicked() {
             *on = !*on;
             r.mark_changed();

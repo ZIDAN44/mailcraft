@@ -12,7 +12,7 @@ mod patch;
 mod row_buttons;
 mod rows;
 mod sent_aside;
-pub(crate) use across::Transfer;
+pub(crate) use across::{Asked, Transfer};
 pub(crate) use echo::{Echo, Echoes};
 pub(crate) use folding::FolderFolds;
 pub(crate) use nav::{ListNav, NO_ROW, folder_hash, key_hash, key_hash_in};
@@ -229,15 +229,16 @@ impl Session {
     }
 
     /// Keep the cached lists under `cache_limit` summaries: the least recently used folders
-    /// go first (read again when wanted), never the ones on screen, those a search reads, nor
-    /// `keep`. Looking through a big mailbox (the address book, a search of everything) no
+    /// go first (read again when wanted), never the ones on screen, those of messages in windows
+    /// of their own, those a search reads, nor `keep`. Looking through a big mailbox (the address book, a search of everything) no
     /// longer leaves all of it in memory.
     pub(super) fn trim_cache(&mut self, keep: &(String, String)) {
         let mut total: usize = self.cache.values().map(|st| st.messages.len()).sum();
         if total <= self.cache_limit {
             return;
         }
-        let shown = self.view_folders();
+        let mut shown = self.view_folders();
+        shown.extend(self.windows.iter().map(|w| (w.key.account.clone(), w.key.folder.clone())));
         let mut i = 0;
         while total > self.cache_limit && i < self.cache_order.len() {
             let k = self.cache_order.get(i).cloned().unwrap_or_default();
@@ -274,6 +275,7 @@ impl Session {
         }
         self.reload_folder(account, folder);
         self.note_new_mail(account, folder);
+        self.invitations_downloaded(account, folder);
         self.follow_up_folder_changed(account, folder);
         self.want_index(account, Some(folder));
         let visible = self.search.is_some() || self.view_folders().iter().any(|(a, f)| a == account && f == folder);
@@ -505,8 +507,15 @@ impl Session {
         if self.contacts.is_none() {
             let mine: Vec<String> =
                 self.accounts.iter().flat_map(|a| a.config.addresses().chain([a.config.username.as_str()])).map(str::to_string).collect();
-            let folders: Vec<(String, String)> =
-                self.accounts.iter().flat_map(|a| a.folders.iter().filter(|f| f.selectable).map(|f| (a.config.id.clone(), f.path.clone()))).collect();
+            // Not what's never been sent: Drafts (found in review, GHSA-j6hp-9m89-5m2c: a draft's
+            // lookalike recipient became someone the user writes to); a draft elsewhere is left
+            // out by its flag ([`ContactBook::add`]). The Outbox, kept apart, isn't among these.
+            let unsent = |f: &mailcraft_model::Folder| f.role == FolderRole::Drafts;
+            let folders: Vec<(String, String)> = self
+                .accounts
+                .iter()
+                .flat_map(|a| a.folders.iter().filter(|f| f.selectable && !unsent(f)).map(|f| (a.config.id.clone(), f.path.clone())))
+                .collect();
             let mut book = ContactBook::new();
             for (a, f) in folders {
                 for m in &self.folder_state(&a, &f).messages {
@@ -613,7 +622,7 @@ impl Session {
             v
         };
         let mut list = self.filtered(list);
-        arrange_list(&mut list, self.prefs.arrange, self.prefs.reverse_sort);
+        arrange_list(&mut list, self.prefs.arrange, self.prefs.reverse_sort, &self.prefs.categories);
         self.take_list(list);
     }
 
@@ -622,8 +631,10 @@ impl Session {
         let filter = self.filter;
         // The message being read stays where it was though it no longer passes (marked read
         // under Unread, say), as Outlook's: it goes once another is chosen (`show_message`).
-        let reading = self.reading.as_ref().map(|r| r.key.clone()).filter(|k| self.index_of(k).is_some());
-        list.retain(|m| self.filter_keeps(filter, m) || reading.as_ref() == Some(&m.key));
+        // So does one put aside while a command acts on another; that one doesn't stay for it
+        // (marked read in its own window, it stayed under Unread).
+        let reading: Vec<MessageKey> = self.read_in_pane().filter(|k| self.index_of(k).is_some()).cloned().collect();
+        list.retain(|m| self.filter_keeps(filter, m) || reading.contains(&m.key));
         if self.focus_split() {
             self.ensure_focus_book();
             let other = self.focus_other;

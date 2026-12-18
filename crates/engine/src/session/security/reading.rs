@@ -21,8 +21,13 @@ impl Session {
         let mut cur = raw.to_vec();
         let mut sec = Security::default();
         let mut any = false;
-        // The keys it brings (Autocrypt, attached), first: its own signature may be by one.
-        self.learn_keys(&key.account, raw);
+        // The keys it brings (Autocrypt, attached), first: its own signature may be by one, which
+        // doesn't vouch for it until the user confirms the key (GHSA-h8qq-2hj9-h9vg). Those
+        // outside and those inside check so many signatures between them at most (found in the
+        // thirteenth review: a key of thousands that each took a whole check to fail held the
+        // message up for a minute and more, every time it opened).
+        let checks = mailcraft_pgp::Checks::new(mailcraft_pgp::MESSAGE_CHECKS_MAX);
+        self.learn_keys(&key.account, raw, &checks);
         for _ in 0..4 {
             match mime::smime::protection(&cur) {
                 mime::smime::Protection::None => match self.unwrap_pgp(key, &cur, &mut sec) {
@@ -43,17 +48,21 @@ impl Session {
                     // sender, read as signed by the other it named inside otherwise).
                     let (next, headers) = mime::smime::with_entity_protected(&cur, &content);
                     if sec.signed.is_none() {
-                        sec.signed = Some(self.check_signature(&key.account, &signature, Some(&content), &sender(&next)));
+                        let from = sender(&next);
+                        sec.signed = Some(self.check_signature(&key.account, &signature, Some(&content), &from));
+                        sec.checked_for = Some((from, mime::smime::names_sender(&content)));
                     }
                     sec.headers |= headers;
                     cur = next;
                 }
                 mime::smime::Protection::Opaque(cms) => {
                     any = true;
-                    let inside = smime::carried(&cms).ok().map(|content| mime::smime::with_entity_protected(&cur, &content));
+                    let content = smime::carried(&cms).ok();
+                    let inside = content.as_ref().map(|content| mime::smime::with_entity_protected(&cur, content));
                     if sec.signed.is_none() {
                         let from = inside.as_ref().map_or_else(|| sender(&cur), |(next, _)| sender(next));
                         sec.signed = Some(self.check_signature(&key.account, &cms, None, &from));
+                        sec.checked_for = Some((from, content.as_ref().is_some_and(|c| mime::smime::names_sender(c))));
                     }
                     match inside {
                         Some((next, headers)) => {
@@ -89,11 +98,16 @@ impl Session {
         // is shown, and the one named is said beside it (RFC 9788 §4.4.2 and §4.4.3). Anyone
         // with the reader's key or certificate could otherwise send mail from their own domain
         // shown as from anyone (GHSA-54mx-6wcm-6mjg). Before the keys inside are learned: a key
-        // that came with it is the shown sender's, never the one it named.
+        // that came with it is the shown sender's, never the one it named. A signature that
+        // holds counts only when it was checked for the one named, with that From under it: not
+        // for a layer around it, nor with the From from a layer outside the signature
+        // (GHSA-h8qq-2hj9-h9vg).
         if sec.headers {
             let (named, outer) = (sender(&cur), sender(raw));
             if named != outer {
-                if matches!(sec.signed.as_ref().map(|s| &s.seal), Some(Seal::Trusted)) {
+                let trusted = matches!(sec.signed.as_ref().map(|s| &s.seal), Some(Seal::Trusted));
+                let covered = matches!(&sec.checked_for, Some((f, true)) if *f == named);
+                if trusted && covered {
                     if self.sender_confirmed.len() >= SENDERS_CONFIRMED_MAX {
                         self.sender_confirmed.clear();
                     }
@@ -105,9 +119,22 @@ impl Session {
                 }
             }
         }
+        // The seal stands for the sender shown only when its signature was checked for them; one
+        // checked for another layer's sender is said to be for that one (GHSA-h8qq-2hj9-h9vg).
+        // Its certificate or key is for them: a check that found it wasn't says so already.
+        let shown = sender(&cur);
+        let other_one = sec.checked_for.as_ref().map(|(f, _)| f.clone()).filter(|f| !f.is_empty() && *f != shown);
+        if let (Some(signed), Some(f)) = (sec.signed.as_mut(), other_one) {
+            let other = smime::Problem::OtherAddress(vec![f]);
+            match &mut signed.seal {
+                Seal::Trusted => signed.seal = Seal::Untrusted(vec![other]),
+                Seal::Untrusted(problems) if !problems.iter().any(|p| matches!(p, smime::Problem::OtherAddress(_))) => problems.push(other),
+                _ => {}
+            }
+        }
         // Keys attached inside what was protected.
         if any {
-            self.learn_keys(&key.account, &cur);
+            self.learn_keys(&key.account, &cur, &checks);
         }
         (std::borrow::Cow::Owned(cur), any.then_some(sec))
     }

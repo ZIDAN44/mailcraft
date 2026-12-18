@@ -86,6 +86,7 @@ impl Data {
                 }
             }
             ("GET", ["me", "mailFolders", id, "messages"]) => self.messages_in(id, path, query, base),
+            ("GET", ["me", "mailFolders", id, "messages", "delta"]) => self.delta(id, path, query, base),
             _ => not_found(),
         }
     }
@@ -115,6 +116,10 @@ impl Data {
                     "flag/flagStatus eq 'flagged'" => list.retain(|m| m.flagged),
                     "flag/flagStatus ne 'flagged'" => list.retain(|m| !m.flagged),
                     "hasAttachments eq true" => list.clear(),
+                    c if c.starts_with("internetMessageId eq ") => {
+                        let id = c.trim_start_matches("internetMessageId eq ").trim_matches('\'').to_string();
+                        list.retain(|m| format!("<{}>", mailcraft_mime::written_message_id(&m.raw)) == id);
+                    }
                     // When it came (issue #179): its time as Graph writes it compares as text.
                     c if c.starts_with("receivedDateTime ge ") => {
                         let at = c.trim_start_matches("receivedDateTime ge ");
@@ -133,7 +138,11 @@ impl Data {
         let top: usize = param(query, "$top").and_then(|t| t.parse().ok()).unwrap_or(10);
         let skip: usize = param(query, "$skip").and_then(|s| s.parse().ok()).unwrap_or(0);
         let more = list.len() > skip.saturating_add(top);
-        let list: Vec<Value> = list.into_iter().skip(skip).take(top).map(|m| self.message_json(m)).collect();
+        let short = if skip == 0 { self.short_first_page } else { 0 };
+        let mut list: Vec<Value> = list.into_iter().skip(skip).take(top).map(|m| self.message_json(m)).collect();
+        for m in list.iter_mut().rev().take(short) {
+            m["id"] = Value::Null;
+        }
         let mut v = json!({ "value": list });
         if more {
             let rest: String = query.split('&').filter(|kv| !kv.starts_with("$skip=")).collect::<Vec<_>>().join("&");
@@ -221,7 +230,8 @@ impl Data {
             },
             ("DELETE", ["me", "messages", id]) => {
                 let id = plain_id(id).to_string();
-                self.messages.retain(|m| m.id != id);
+                let both = std::mem::take(&mut self.both_go);
+                self.messages.retain(|m| m.id != id && !both);
                 (204, Vec::new(), "text/plain")
             }
             ("POST", ["me", "messages", id, "move"]) => {
@@ -229,6 +239,11 @@ impl Data {
                 match (dest, self.messages.iter_mut().find(|m| m.id == plain_id(id))) {
                     (Some(d), Some(m)) => {
                         m.folder = d;
+                        let like = m.clone();
+                        if let Some(received) = self.twin.take() {
+                            let id = self.id("M");
+                            self.messages.push(Msg { id, received, ..like });
+                        }
                         ok(json!({ "id": id }))
                     }
                     _ => not_found(),

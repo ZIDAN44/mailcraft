@@ -98,7 +98,7 @@ impl Session {
 
     /// The web pictures the HTML code of the signature of the message being written names
     /// (none for a message with no such signature).
-    fn signature_web_pictures(&self) -> Option<Vec<String>> {
+    pub fn signature_web_pictures(&self) -> Option<Vec<String>> {
         let c = self.compose.as_ref()?;
         c.signature_card()?;
         let (html, _) = c.signature_card_parts();

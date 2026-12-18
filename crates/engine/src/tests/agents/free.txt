@@ -1,0 +1,125 @@
+account.importStatus	always	only reads what's on this computer: nothing is sent, changed or marked read
+account.mailbox	always	only reads what's on this computer: nothing is sent, changed or marked read
+account.signatures	always	only reads what's on this computer: nothing is sent, changed or marked read
+calendar.events	always	only reads what's on this computer: nothing is sent, changed or marked read
+calendar.findFree	always	moves about the window and opens no message: nothing is sent, changed or lost
+calendar.firstDay	always	changes only how the window looks, hides no warning, and is put back the same way
+calendar.goto	always	moves about the window and opens no message: nothing is sent, changed or lost
+calendar.months	always	changes only how the window looks, hides no warning, and is put back the same way
+calendar.scheduleWorkHours	always	changes only how the window looks, hides no warning, and is put back the same way
+calendar.search	always	only reads what's on this computer: nothing is sent, changed or marked read
+calendar.sideBySide	always	changes only how the window looks, hides no warning, and is put back the same way
+calendar.view	always	moves about the window and opens no message: nothing is sent, changed or lost
+calendar.weekNumbers	always	changes only how the window looks, hides no warning, and is put back the same way
+category.list	always	only reads what's on this computer: nothing is sent, changed or marked read
+category.unlisted	always	only reads what's on this computer: nothing is sent, changed or marked read
+compose.activate	sometimes	brings forward a message the agent began, the one in front kept as it is
+compose.attach	sometimes	in a message the agent began, from bytes it gives itself, never a file of this computer's; sending it asks
+compose.attachMessages	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.close	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.discard	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.encryption	always	only reads what's on this computer: nothing is sent, changed or marked read
+compose.expandGroup	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.format	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.hideRecipients	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.insertPicture	sometimes	in a message the agent began, from bytes it gives itself, never a file of this computer's; sending it asks
+compose.insertSignature	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.insertTemplate	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.list	always	only reads what's on this computer: nothing is sent, changed or marked read
+compose.pickName	sometimes	in a message the agent began, with no account kept from agents, whose people it could name; sending it asks
+compose.popIn	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.popOut	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.removeAttachment	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.resizePicture	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.saveDraft	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.update	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+contact.list	always	only reads what's on this computer: nothing is sent, changed or marked read
+folder.open	always	moves about the window and opens no message: nothing is sent, changed or lost
+folder.outbox	always	moves about the window and opens no message: nothing is sent, changed or lost
+folder.unified	always	moves about the window and opens no message: nothing is sent, changed or lost
+folderPane.next	always	moves about the window and opens no message: nothing is sent, changed or lost
+folderPane.prev	always	moves about the window and opens no message: nothing is sent, changed or lost
+folderPane.toggle	always	moves about the window and opens no message: nothing is sent, changed or lost
+help.keys	always	only reads what's on this computer: nothing is sent, changed or marked read
+junk.lists	always	only reads what's on this computer: nothing is sent, changed or marked read
+list.collapseAll	always	moves about the window and opens no message: nothing is sent, changed or lost
+list.expandAll	always	moves about the window and opens no message: nothing is sent, changed or lost
+list.filter	always	moves about the window and opens no message: nothing is sent, changed or lost
+list.focusTab	always	moves about the window and opens no message: nothing is sent, changed or lost
+list.foldFocused	always	moves about the window and opens no message: nothing is sent, changed or lost
+list.foldGroup	always	moves about the window and opens no message: nothing is sent, changed or lost
+list.messages	always	only reads what's on this computer: nothing is sent, changed or marked read
+list.selectNone	always	moves about the window and opens no message: nothing is sent, changed or lost
+list.showFocused	always	moves about the window and opens no message: nothing is sent, changed or lost
+mail.forward	sometimes	begins a message of the agent's own beside any the user is writing; sending it asks
+mail.forwardAsAttachment	sometimes	begins a message of the agent's own beside any the user is writing; sending it asks
+mail.mailto	sometimes	begins a message of the agent's own beside any the user is writing; sending it asks
+mail.new	sometimes	begins a message of the agent's own beside any the user is writing; sending it asks
+mail.reply	sometimes	begins a message of the agent's own beside any the user is writing; sending it asks
+mail.replyAll	sometimes	begins a message of the agent's own beside any the user is writing; sending it asks
+message.closeSource	always	moves about the window and opens no message: nothing is sent, changed or lost
+message.closeWindow	always	moves about the window and opens no message: nothing is sent, changed or lost
+message.forward	sometimes	begins a message of the agent's own beside any the user is writing; sending it asks
+message.read	sometimes	reads the message already open; naming another opens it, which marks it read and may load its web pictures
+message.reply	sometimes	begins a message of the agent's own beside any the user is writing; sending it asks
+message.replyAll	sometimes	begins a message of the agent's own beside any the user is writing; sending it asks
+message.source	always	shows a message's source, read from this computer or its own server: not marked read, and none of its pictures load
+note.arrange	always	changes only how the window looks, hides no warning, and is put back the same way
+note.list	always	only reads what's on this computer: nothing is sent, changed or marked read
+person.activity	always	only reads what's on this computer: nothing is sent, changed or marked read
+pgp.keys	always	only reads what's on this computer: nothing is sent, changed or marked read
+pgp.known	always	only reads what's on this computer: nothing is sent, changed or marked read
+quickStep.list	always	only reads what's on this computer: nothing is sent, changed or marked read
+reading.scrollDown	always	moves about the window and opens no message: nothing is sent, changed or lost
+reading.scrollUp	always	moves about the window and opens no message: nothing is sent, changed or lost
+reminders.list	always	only reads what's on this computer: nothing is sent, changed or marked read
+rules.list	always	only reads what's on this computer: nothing is sent, changed or marked read
+search.clear	always	moves about the window and opens no message: nothing is sent, changed or lost
+search.run	sometimes	searches the mail on this computer; not kept among the recent searches, where it would push out one of the user's
+searchFolder.list	always	only reads what's on this computer: nothing is sent, changed or marked read
+searchFolder.open	always	moves about the window and opens no message: nothing is sent, changed or lost
+security.certificates	always	only reads what's on this computer: nothing is sent, changed or marked read
+task.arrange	always	changes only how the window looks, hides no warning, and is put back the same way
+task.foldAll	always	moves about the window and opens no message: nothing is sent, changed or lost
+task.foldGroup	always	moves about the window and opens no message: nothing is sent, changed or lost
+task.hideDone	always	changes only how the window looks, hides no warning, and is put back the same way
+task.lines	always	only reads what's on this computer: nothing is sent, changed or marked read
+task.list	always	only reads what's on this computer: nothing is sent, changed or marked read
+task.lists	always	only reads what's on this computer: nothing is sent, changed or marked read
+task.showList	always	moves about the window and opens no message: nothing is sent, changed or lost
+task.view	always	changes only how the window looks, hides no warning, and is put back the same way
+templates.list	always	only reads what's on this computer: nothing is sent, changed or marked read
+view.accent	always	changes only how the window looks, hides no warning, and is put back the same way
+view.allInboxes	always	changes only how the window looks, hides no warning, and is put back the same way
+view.allSent	always	changes only how the window looks, hides no warning, and is put back the same way
+view.animations	always	changes only how the window looks, hides no warning, and is put back the same way
+view.arrange	always	changes only how the window looks, hides no warning, and is put back the same way
+view.calendar	always	moves about the window and opens no message: nothing is sent, changed or lost
+view.categoryNames	always	changes only how the window looks, hides no warning, and is put back the same way
+view.categoryTint	always	changes only how the window looks, hides no warning, and is put back the same way
+view.classicRibbon	always	changes only how the window looks, hides no warning, and is put back the same way
+view.collapse	always	changes only how the window looks, hides no warning, and is put back the same way
+view.compact	always	changes only how the window looks, hides no warning, and is put back the same way
+view.favorites	always	changes only how the window looks, hides no warning, and is put back the same way
+view.folderDensity	always	changes only how the window looks, hides no warning, and is put back the same way
+view.folderPane	always	changes only how the window looks, hides no warning, and is put back the same way
+view.groupDefaults	always	changes only how the window looks, hides no warning, and is put back the same way
+view.groups	always	changes only how the window looks, hides no warning, and is put back the same way
+view.hideRibbon	always	changes only how the window looks, hides no warning, and is put back the same way
+view.lightMessages	always	changes only how the window looks, hides no warning, and is put back the same way
+view.mail	always	moves about the window and opens no message: nothing is sent, changed or lost
+view.module	always	moves about the window and opens no message: nothing is sent, changed or lost
+view.notes	always	moves about the window and opens no message: nothing is sent, changed or lost
+view.people	always	moves about the window and opens no message: nothing is sent, changed or lost
+view.plainTopBar	always	changes only how the window looks, hides no warning, and is put back the same way
+view.preview	always	changes only how the window looks, hides no warning, and is put back the same way
+view.readingPane	always	changes only how the window looks, hides no warning, and is put back the same way
+view.reverseSort	always	changes only how the window looks, hides no warning, and is put back the same way
+view.singleLine	always	changes only how the window looks, hides no warning, and is put back the same way
+view.stripedList	always	changes only how the window looks, hides no warning, and is put back the same way
+view.tasks	always	moves about the window and opens no message: nothing is sent, changed or lost
+view.textBigger	always	changes only how the window looks, hides no warning, and is put back the same way
+view.textNormal	always	changes only how the window looks, hides no warning, and is put back the same way
+view.textSize	always	changes only how the window looks, hides no warning, and is put back the same way
+view.textSmaller	always	changes only how the window looks, hides no warning, and is put back the same way
+view.todoBar	always	changes only how the window looks, hides no warning, and is put back the same way

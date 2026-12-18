@@ -61,9 +61,9 @@ fn states() -> Vec<(&'static str, Vec<String>)> {
     settle(&mut a, "dark", wide);
     a.ui.dark = Some(false);
     // An alert over it: to no one, then in the engine's words.
-    a.ui.compose_alert = Some(crate::reading::ComposeAlert::NoRecipient);
+    a.alert_over_this(crate::reading::ComposeAlert::NoRecipient);
     settle(&mut a, "alert", wide);
-    a.ui.compose_alert = Some(crate::reading::ComposeAlert::Other("the subject is empty".into()));
+    a.alert_over_this(crate::reading::ComposeAlert::Other("the subject is empty".into()));
     settle(&mut a, "alert-other", wide);
     a.ui.compose_alert = None;
     a.run("compose.discard", json!({}));
@@ -99,7 +99,7 @@ fn states() -> Vec<(&'static str, Vec<String>)> {
     a.run("mail.new", json!({"account": file}));
     a.run("compose.update", json!({"to": "ann@example.org", "subject": "Plans"}));
     settle(&mut a, "blocked", wide);
-    a.ui.compose_alert = Some(crate::reading::ComposeAlert::Blocked(mailcraft_engine::SendBlock::DataFile));
+    a.alert_over_this(crate::reading::ComposeAlert::Blocked(mailcraft_engine::SendBlock::DataFile));
     settle(&mut a, "blocked-alert", wide);
     out
 }

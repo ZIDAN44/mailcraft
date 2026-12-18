@@ -247,7 +247,7 @@ impl Session {
 
     /// A signature's text as it first goes in: plain, its look given after ([`style_signature`]),
     /// after its `-- ` line or without it (`line`).
-    pub(crate) fn signature_text(sig: Option<&Signature>, line: bool) -> String {
+    pub fn signature_text(sig: Option<&Signature>, line: bool) -> String {
         sig.map(|s| signature_parts(s).0).filter(|t| !t.trim().is_empty()).map(|t| signature_block(&t, line)).unwrap_or_default()
     }
 

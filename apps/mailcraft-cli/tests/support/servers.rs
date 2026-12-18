@@ -304,6 +304,21 @@ impl App {
         (app, id)
     }
 
+    /// MailCraft closed: its session and workers let go (nothing reaches the servers), its data
+    /// kept for [`App::reopen`].
+    pub fn close(&mut self) {
+        self.pool = Pool::new(Store::memory(), Arc::new(MemoryCredentials::default()));
+        self.s = Session::open(None, Clock::new(now(), 0));
+    }
+
+    /// MailCraft opened again on its data, after [`App::close`], as the app is: what came
+    /// meanwhile comes with its first sync.
+    pub fn reopen(&mut self) {
+        let store = Store::open(&self.dir).unwrap();
+        self.s = Session::open(Some(store.clone()), Clock::new(now(), 0));
+        self.pool = Pool::new(store, Arc::new(MemoryCredentials::default()));
+    }
+
     /// Add an account (`account.add`'s params); returns its id.
     pub fn add(&mut self, params: Value) -> String {
         self.s.run("account.add", &params).unwrap()["account"].as_str().unwrap().to_string()
@@ -374,10 +389,15 @@ impl App {
 
     /// Sync the account's calendars and wait for that sync: one already under way when asked
     /// (begun before `t0`) may have read the server before the change looked for, and what it
-    /// sent, told before it reads (`sent_only`), isn't the end of it.
+    /// sent, told before it reads (`sent_only`), isn't the end of it. Asked for in a second of its
+    /// own, as a sync says when it began in whole ones: one begun just before, in the same, was
+    /// taken for it.
     pub fn sync_dav(&mut self, id: &str) -> mailcraft_engine::model::pim::DavSync {
         self.submit_jobs();
-        let t0 = now();
+        let t0 = now() + 1;
+        while now() < t0 {
+            std::thread::sleep(Duration::from_millis(20));
+        }
         self.pool.submit(Job::SyncDav { account: id.to_string() });
         let mut got = None;
         self.pump(180, "a calendar sync", |_, e| match e {

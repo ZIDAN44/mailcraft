@@ -175,6 +175,34 @@ fn a_contact_deleted_goes_from_its_server() {
     assert_eq!(gone, [("https://d.example/book/ben.vcf", "7")]);
 }
 
+/// Found for issue #508: a contact changed here and on the server stayed to be sent, with the
+/// version it was made to, and was refused at every sync. The server's copy takes its place.
+#[test]
+fn a_contact_the_server_kept_gives_way_to_its_copy() {
+    use mailcraft_model::pim::{DavSync, StoredCard};
+    let mut s = sample_session("contact-refused");
+    let books = s.pim["sample"].books.clone();
+    let stored = |name: &str, etag: &str, dirty| StoredCard {
+        book: books[0].id.clone(),
+        href: "https://d.example/book/ben.vcf".into(),
+        etag: etag.into(),
+        card: mailcraft_model::vcard::Card { uid: "ben".into(), name: name.into(), ..Default::default() },
+        dirty,
+    };
+    s.pim.get_mut("sample").unwrap().cards.push(stored("Ben here", "1", true));
+    let sync = DavSync {
+        books: Some(books.clone()),
+        cards: vec![stored("Ben there", "2", false)],
+        synced_books: vec![books[0].id.clone()],
+        refused: vec!["ben".into()],
+        ..Default::default()
+    };
+    s.apply(Event::DavSynced { account: "sample".into(), sync: Box::new(sync) });
+    let kept: Vec<_> =
+        s.pim["sample"].cards.iter().filter(|c| c.card.uid == "ben").map(|c| (c.card.name.as_str(), c.etag.as_str(), c.dirty)).collect();
+    assert_eq!(kept, [("Ben there", "2", false)]);
+}
+
 /// Issue #1: an organisation's shared contacts (Exchange public folders) can be read, not
 /// changed or deleted.
 #[test]

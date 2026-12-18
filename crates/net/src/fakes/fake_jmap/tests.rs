@@ -40,6 +40,35 @@ fn a_jmap_folder_keeps_more_than_one_get() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Every message downloaded ahead: their sources' blob ids are asked a page of the server's
+/// `maxObjectsInGet` (100 here) at a time; asked at once, the server refused them and the sync
+/// failed.
+#[test]
+fn more_sources_than_one_get_are_downloaded_ahead() {
+    let mut d = Data::default();
+    let inbox = d.mailbox("Inbox", None, Some("inbox"));
+    for n in 1..=250 {
+        d.deliver(
+            &inbox,
+            &mail(&format!("Message {n}"), &format!("b{n}")),
+            &[],
+            &format!("2024-05-{:02}T{:02}:{:02}:00Z", 1 + n / 60, n % 24, n % 60),
+        );
+    }
+    let server = serve(d);
+    let dir = std::env::temp_dir().join(format!("mailcraft-jmap-ahead-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open(&dir).unwrap();
+    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false).unwrap();
+    let mut st = crate::jmap::State::default();
+    crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
+    let opts = crate::sync::SyncOptions { window: 1000, ..Default::default() }.with_offline(mailcraft_model::OFFLINE_ALL, 20);
+    let r = crate::jmap::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
+    let kept = store.load_folder("a1", "INBOX").unwrap();
+    assert_eq!((r.fetched, kept.messages.iter().filter(|m| store.has_body(&m.key)).count()), (250, 250));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Issue #330: replies another program set from Friday 14:00 to Monday 08:30, formatted, keep
 /// their times and formatting when saved with only their state changed; a changed text goes as
 /// text alone, not beside a formatted copy of the old words.
@@ -311,6 +340,18 @@ fn a_jmap_account_syncs_changes_and_sends() {
         let d = data.lock().unwrap();
         d.emails.iter().filter(|e| e.keywords.contains("$draft")).count() == 1
     });
+    // Saved again before the folder was listed after that save (no copy known to replace, the
+    // same Message-ID): the copy of that Message-ID goes too (#462).
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: mail("Draft three", "d2"), folder: "Sent".into(), replaces: None });
+    let drafts = || {
+        let d = data.lock().unwrap();
+        d.emails
+            .iter()
+            .filter(|e| e.keywords.contains("$draft"))
+            .map(|e| d.blobs.get(&e.blob).is_some_and(|b| String::from_utf8_lossy(b).contains("Draft three")))
+            .collect::<Vec<_>>()
+    };
+    eventually("the earlier copy of the same Message-ID replaced", || drafts() == [true]);
 
     // The numbering survives a restart.
     let numbers = jmap_number(&store, &second);

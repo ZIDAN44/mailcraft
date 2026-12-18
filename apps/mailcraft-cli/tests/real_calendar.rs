@@ -17,6 +17,10 @@ mod servers;
 #[path = "real_calendar/lengths.rs"]
 mod lengths;
 
+/// A calendar file opened into a calendar picked (issue #506).
+#[path = "real_calendar/files.rs"]
+mod files;
+
 /// Distribution groups (issues #320, #321), over EWS.
 #[path = "real_calendar/ews_groups.rs"]
 mod ews_groups;

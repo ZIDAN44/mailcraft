@@ -29,6 +29,7 @@ pub use alt_code::alt_codes;
 pub(crate) use bodies::Bodies;
 pub use boot::BootCard;
 pub use control_click::control_click;
+pub(crate) use dropped::pasted_plain;
 pub use dropped::{ClipboardRead, clipboard_keys};
 pub use frame::FramePart;
 pub use keys::{EditItem, browser_claims_key, edit_item_input, window_close_input};
@@ -203,6 +204,12 @@ impl MailApp {
         self.answer(id, params);
     }
 
+    /// Say `why` the message acted on couldn't go, over that one: another's window, where one
+    /// is open, shows nothing of it.
+    pub(crate) fn alert_over_this(&mut self, why: reading::ComposeAlert) {
+        self.ui.compose_alert = self.session.compose.as_ref().map(|c| (c.id, why));
+    }
+
     /// Run a command as [`MailApp::run`] does: its answer, when it worked.
     pub(crate) fn answer(&mut self, id: &str, params: Value) -> Option<Value> {
         use mailcraft_engine::CmdError;
@@ -217,8 +224,7 @@ impl MailApp {
                     log::warn!("what the check before sending found couldn't be read: {e}");
                     Vec::new()
                 });
-                self.ui.dialog_for = self.session.compose.as_ref().filter(|c| c.window).map(|c| c.id);
-                self.ui.dialog = Some(Dialog::SendCheck(found));
+                self.open_over_this(Dialog::SendCheck(found));
             }
             // A message opened by a command (a script's, a conversation's row in the reading
             // pane) is brought into view in the list: it could be opened out of sight.
@@ -255,17 +261,17 @@ impl MailApp {
                 if id == "compose.send"
                     && let Some(b) = self.session.compose_send_block() =>
             {
-                self.ui.compose_alert = Some(reading::ComposeAlert::Blocked(b));
+                self.alert_over_this(reading::ComposeAlert::Blocked(b));
             }
             Err(CmdError::Disabled(_)) => {}
             // What went wrong with the message being written is said over it, in its own
             // window if it has one, as Outlook does (not in the main window's corner). Sent to
             // no one: said in the window's own words (the engine's are for scripts).
             Err(CmdError::Params(_)) if id == "compose.send" && self.session.compose_has_no_recipient() => {
-                self.ui.compose_alert = Some(reading::ComposeAlert::NoRecipient);
+                self.alert_over_this(reading::ComposeAlert::NoRecipient);
             }
             Err(CmdError::Params(m) | CmdError::Failed(m)) if id.starts_with("compose.") && self.session.compose.is_some() => {
-                self.ui.compose_alert = Some(reading::ComposeAlert::Other(m));
+                self.alert_over_this(reading::ComposeAlert::Other(m));
             }
             Err(CmdError::Params(m) | CmdError::Failed(m)) => self.session.notice(m, true),
             Err(e) => self.session.notice(e.to_string(), true),
@@ -284,7 +290,6 @@ impl MailApp {
     /// shown; or a notification's `mailcraft:` link, the message it names shown. Nothing is sent
     /// and nothing is attached.
     pub fn open_handed(&mut self, what: &str) {
-        use mailcraft_engine::CmdError;
         use mailcraft_engine::model::app_link;
         // A notification's own link (issue #273): MailCraft shown, at its message. Another
         // `mailcraft:` link asks for nothing MailCraft does.
@@ -295,8 +300,32 @@ impl MailApp {
             }
             return;
         }
+        // A calendar file, with more than one calendar it could go to: asked first (issue #506; it
+        // went to the account's whose folder was last open, with nothing said).
+        let account = self.opened_from(what);
+        if self.session.prefs.ask_calendar_file
+            && let Some(f) = crate::dialogs::CalendarFileForm::of(&self.session, what, account.as_deref())
+        {
+            self.ui.backstage = None;
+            self.ui.dialog = Some(Dialog::CalendarFile(Box::new(f)));
+            return;
+        }
+        self.open_file(what, json!({"path": what, "account": account}));
+    }
+
+    /// The account of the message the file at `path` was opened from (an attachment, handed back
+    /// as MailCraft is the system's app for it).
+    fn opened_from(&self, path: &str) -> Option<String> {
+        let from = self.ui.opened_files.get(std::path::Path::new(path))?;
+        let key = mailcraft_engine::model::MessageKey::from_id(from.rsplit_once('#')?.0)?;
+        self.session.account(&key.account).map(|a| a.config.id.clone())
+    }
+
+    /// [`MailApp::open_handed`] for a link or a file, run with `params`.
+    pub(crate) fn open_file(&mut self, what: &str, params: Value) {
+        use mailcraft_engine::CmdError;
         let mailto = mailcraft_engine::model::mailto::is_mailto(what);
-        let r = if mailto { self.session.run("mail.mailto", &json!({"url": what})) } else { self.session.run("file.open", &json!({"path": what})) };
+        let r = if mailto { self.session.run("mail.mailto", &json!({"url": what})) } else { self.session.run("file.open", &params) };
         let name = mailcraft_engine::model::file_name(what);
         // How many the answer says were added or left out (none when it doesn't say).
         let tally = |answer: &Value, field: &str| answer[field].as_u64().unwrap_or(0);
@@ -311,7 +340,19 @@ impl MailApp {
                     Some("calendar") => {
                         self.run("view.calendar", json!({}));
                         let added = tf!("Added to your calendar from {file}: {n}", file = name, n = tally(&v, "added"));
-                        self.session.notice(format!("{added}{left_out}"), false);
+                        let stayed = tally(&v, "stayed");
+                        let stayed = if stayed > 0 {
+                            format!(" {}", tf!("Changed where they were, as they couldn't be moved: {n}", n = stayed))
+                        } else {
+                            String::new()
+                        };
+                        let older = tally(&v, "older");
+                        let older = if older > 0 {
+                            format!(" {}", tf!("Left as they are, as the calendar has a later version: {n}", n = older))
+                        } else {
+                            String::new()
+                        };
+                        self.session.notice(format!("{added}{stayed}{older}{left_out}"), false);
                     }
                     Some("contacts") => {
                         self.run("view.people", json!({}));
@@ -386,6 +427,7 @@ impl MailApp {
             self.session.apply(e);
         }
         self.files_filed();
+        self.ask_new_accounts_calendars();
         // Sign-in pages go to the browser.
         for url in std::mem::take(&mut self.session.open_urls) {
             if let Err(e) = self.services.open_url(&url) {
@@ -439,5 +481,19 @@ impl MailApp {
         for j in self.session.take_jobs() {
             self.backend.submit(j);
         }
+    }
+
+    /// As MailCraft closes: the jobs handed out, and what's said of them already taken in. A
+    /// draft to be encrypted is encrypted as it's handed out, and its refusal is said at once:
+    /// taken in now, the message is kept on this computer before the window goes (found in
+    /// review: it was kept there in plain text at every quit, the encrypted copy filed too).
+    /// Whether one of those couldn't be kept either: the window then stays open.
+    pub(super) fn flush_jobs_closing(&mut self) -> bool {
+        self.flush_jobs();
+        for e in self.backend.poll() {
+            self.session.apply(e);
+        }
+        self.flush_jobs();
+        self.session.take_unkept_on_close()
     }
 }

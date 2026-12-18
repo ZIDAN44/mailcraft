@@ -129,14 +129,21 @@ impl Session {
     /// those its mail service gives, which that certificate is for (issue #402), and connect
     /// again: checked in full, nothing trusted by hand.
     pub fn use_provider_servers(&mut self, account: &str, host: &str) -> CmdResult {
-        let config = self.mail_servers_of(account)?;
+        self.mail_servers_of(account)?;
         let changed = self
-            .provider_servers(account, host)
-            .and_then(|found| found.applied(&config, host))
+            .provider_servers_applied(account, host)
             .ok_or_else(|| CmdError::Params("the mail service gives no server for that one that its certificate is for".into()))?;
         let servers = serde_json::json!({ "imap": changed.imap, "pop": changed.pop, "smtp": changed.smtp });
         self.update_account(changed, None)?;
         Ok(serde_json::json!({ "account": account, "servers": servers }))
+    }
+
+    /// The account's settings as [`Session::use_provider_servers`] would leave them: what an AI
+    /// agent's is asked about with (found in the seventeenth review: its servers, and where its
+    /// password goes, changed unasked).
+    pub fn provider_servers_applied(&self, account: &str, host: &str) -> Option<AccountConfig> {
+        let config = self.mail_servers_of(account).ok()?;
+        self.provider_servers(account, host).and_then(|found| found.applied(&config, host))
     }
 
     /// The account, if it connects to mail servers of its own (IMAP or POP, and SMTP): what it

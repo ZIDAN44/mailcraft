@@ -1,4 +1,4 @@
-//! An account's worker: calendars and contacts with their server (CalDAV and CardDAV, Graph,
+//! An account's worker: calendars, contacts and tasks with their server (CalDAV and CardDAV, Graph,
 //! EWS), and the whole of a calendar-only account's work (issue #61).
 
 use super::*;
@@ -19,7 +19,7 @@ impl Worker {
     /// accounts, and Google's signed in with OAuth). An Exchange account's are read a step at a
     /// time, its mail looked at between ([`Worker::between_pim_steps`]; jobs too, from `rx`).
     pub(in crate::worker) fn sync_dav(&mut self, rx: Option<&Receiver<Job>>) {
-        // Exchange Online: its calendars and contacts through Graph.
+        // Exchange Online: its calendars, contacts and tasks through Graph.
         if matches!(self.conn, Some(Conn::Graph(_))) {
             let pim = self.pim_taken_in();
             let Some(Conn::Graph(c)) = &self.conn else { return };
@@ -40,9 +40,9 @@ impl Worker {
             return;
         }
         if let Err(e) = self.dav_pass() {
-            log::info!("{}: calendars and contacts: {e}", self.acc.id);
+            log::info!("{}: calendars, contacts and tasks: {e}", self.acc.id);
             if matches!(e, NetError::Auth(_)) {
-                self.notice(format!("calendars and contacts: {e}"));
+                self.notice(format!("calendars, contacts and tasks: {e}"));
             }
         }
     }
@@ -152,10 +152,10 @@ impl Worker {
                 self.sink.emit(Event::DavSynced { account: self.id(), sync: Box::new(sync) });
             }
             Err(e) => {
-                log::warn!("{}: calendars and contacts: {e}", self.acc.id);
+                log::warn!("{}: calendars, contacts and tasks: {e}", self.acc.id);
                 let why = e.to_string();
                 if !matches!(e, NetError::Io(_) | NetError::Closed(_)) && self.dav_said.as_deref() != Some(why.as_str()) {
-                    self.notice(format!("calendars and contacts: {why}"));
+                    self.notice(format!("calendars, contacts and tasks: {why}"));
                     self.dav_said = Some(why);
                 }
             }
@@ -182,17 +182,51 @@ impl Worker {
             Some(u) => (u.clone(), self.creds.as_ref().and_then(|c| c.get_secret(&self.acc, DAV_SECRET)).unwrap_or_default()),
             None => (self.acc.login_name().to_string(), Auth::held(&self.auth).secret.clone()),
         };
-        Ok(crate::dav::Dav::new(&user, &password).with_digest(self.dav_digest.take()))
+        let host = self.acc.pop.as_ref().map_or(self.acc.imap.host.as_str(), |p| p.host.as_str());
+        Ok(crate::dav::Dav::new(&user, &password).with_digest(self.dav_digest.take()).of_account(&self.acc.email, host))
     }
 
     /// One sync with the CalDAV and CardDAV server: the addresses given by hand (issue #7), or
     /// those found from the account's address; signed in with their own user name, the mail's password,
     /// or an OAuth Bearer token (Google).
     fn dav_pass(&mut self) -> Result<()> {
-        let given = self.acc.dav.clone().unwrap_or_default();
         let pim = self.pim_taken_in();
         let dav = self.dav_client()?;
         let host = self.acc.pop.as_ref().map_or(self.acc.imap.host.as_str(), |p| p.host.as_str());
+        let (caldav, carddav) = self.dav_addresses();
+        let at = crate::dav::Where {
+            email: &self.acc.email,
+            username: &self.acc.username,
+            others: &self.acc.identities,
+            imap_host: host,
+            caldav: caldav.as_deref(),
+            carddav: carddav.as_deref(),
+            mails: !self.acc.is_calendar_only(),
+            own_sign_in: self.acc.dav.as_ref().is_some_and(|d| d.username.is_some()),
+        };
+        let sync = crate::dav::sync(&dav, &at, &pim, now(), system_zone());
+        self.dav_digest = dav.digest();
+        let mut sync = sync?;
+        self.stamp(&mut sync, &pim);
+        self.sink.emit(Event::DavSynced { account: self.id(), sync: Box::new(sync) });
+        Ok(())
+    }
+
+    /// Where the calendars are, as the last sync found them, when the sync would keep it (on a
+    /// host of the account's, or the site of the address given: [`crate::dav::stored`]): the
+    /// rooms, free/busy times and work time are asked there (found in review: wherever it was).
+    pub(crate) fn caldav_home_kept(&self) -> Option<String> {
+        let pim: mailcraft_model::pim::Pim = self.store.load_account_doc(&self.acc.id, mailcraft_model::pim::PIM_DOC).unwrap_or_default();
+        let host = self.acc.pop.as_ref().map_or(self.acc.imap.host.as_str(), |p| p.host.as_str());
+        let (caldav, _) = self.dav_addresses();
+        let at = crate::dav::Where { email: &self.acc.email, imap_host: host, ..Default::default() };
+        let home = pim.caldav_home.filter(|h| !h.is_empty())?;
+        crate::dav::stored(Some(&home), &at, caldav.as_deref(), pim.caldav_found_at.as_deref()).0
+    }
+
+    /// The CalDAV and CardDAV addresses to start from: those given by hand, or Google's own.
+    fn dav_addresses(&self) -> (Option<String>, Option<String>) {
+        let given = self.acc.dav.clone().unwrap_or_default();
         // Google OAuth: use its CalDAV and CardDAV endpoints when no address is given.
         let google = self.acc.oauth.as_deref() == Some("google") && given.username.is_none();
         let caldav = if google && given.caldav.trim().is_empty() {
@@ -207,21 +241,7 @@ impl Worker {
         } else {
             Some(given.carddav.clone()).filter(|c| !c.trim().is_empty())
         };
-        let at = crate::dav::Where {
-            email: &self.acc.email,
-            username: &self.acc.username,
-            others: &self.acc.identities,
-            imap_host: host,
-            caldav: caldav.as_deref(),
-            carddav: carddav.as_deref(),
-            mails: !self.acc.is_calendar_only(),
-        };
-        let sync = crate::dav::sync(&dav, &at, &pim, now(), system_zone());
-        self.dav_digest = dav.digest();
-        let mut sync = sync?;
-        self.stamp(&mut sync, &pim);
-        self.sink.emit(Event::DavSynced { account: self.id(), sync: Box::new(sync) });
-        Ok(())
+        (caldav, carddav)
     }
 
     /// The account's calendars, contacts and tasks as the engine keeps them, once it has taken in

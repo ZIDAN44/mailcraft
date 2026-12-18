@@ -80,16 +80,23 @@ impl MailApp {
     /// The window of message `mine`, opening `n` steps down and right of the last place (as many
     /// as are open already).
     pub(crate) fn compose_window(&mut self, ctx: &egui::Context, mine: u64, n: usize, acts: &mut Vec<Action>) {
-        let Some(c) = self.session.all_composes().find(|c| c.id == mine) else { return };
+        let Some(builder) = self.compose_builder(ctx, mine, n) else { return };
+        let draw: Draw = std::sync::Arc::new(move |app: &mut MailApp, ui: &mut Ui, acts: &mut Vec<Action>| app.compose_pass(ui, mine, acts));
+        self.own_window(ctx, compose_viewport(mine), builder, draw, acts);
+    }
+
+    /// How the window of message `mine` opens.
+    pub(crate) fn compose_builder(&self, ctx: &egui::Context, mine: u64, n: usize) -> Option<egui::ViewportBuilder> {
+        let c = self.session.all_composes().find(|c| c.id == mine)?;
         let id = compose_viewport(mine);
         let zoom = ctx.zoom_factor();
         let builder = crate::os_window().with_title(compose_title(c)).with_min_inner_size(at_zoom([520.0, 420.0], zoom));
         // Where the last one was, and its size; each further one a step down and right.
         let step = 28.0 * (n % 8) as f32;
         let place = self.ui.places.get("compose").map(|p| WindowPlace { x: p.x + step, y: p.y + step, ..*p });
-        let builder = placed(ctx, id, builder, [900.0, 720.0], place);
-        let draw: Draw = std::sync::Arc::new(move |app: &mut MailApp, ui: &mut Ui, acts: &mut Vec<Action>| app.compose_pass(ui, mine, acts));
-        self.own_window(ctx, id, builder, draw, acts);
+        // An AI agent's opens without taking the keyboard from what the user is typing in.
+        let builder = if opening(ctx, id) && self.session.agents_began(mine) { builder.with_active(false) } else { builder };
+        Some(placed(ctx, id, builder, [900.0, 720.0], place))
     }
 
     /// The window of message `mine`: drawn with it made the one acted on, its actions done to it.
@@ -132,27 +139,18 @@ impl MailApp {
             .inner;
         reading::dragged::label_in_window(ui.ctx());
         let mut closing = requested || escaped;
+        let mut ask_to_save = false;
         // Something written: ask first, as Outlook does.
         if closing && session.compose_written() {
             if requested {
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
             }
-            st.dialog = Some(Dialog::SaveChanges);
-            st.dialog_for = Some(mine);
-            closing = false;
+            (closing, ask_to_save) = (false, true);
         }
-        // A dialog for a message shows in that message's window only.
-        let here = st.dialog_for.is_none_or(|f| f == mine);
-        if let Some(mut d) = st.dialog.take() {
-            if d.for_compose() && here {
-                let keep = dialogs::show(ui.ctx(), &mut d, session, &mut st.pictures, &t, &mut mine_acts);
-                if keep && st.dialog.is_none() {
-                    st.dialog = Some(d);
-                }
-            } else {
-                st.dialog = Some(d);
-            }
+        if ask_to_save {
+            self.open_over(Dialog::SaveChanges, mine);
         }
+        self.dialog_in_window_of(ui.ctx(), mine, &mut mine_acts);
         if closing {
             forget_open(ui.ctx(), id);
             mine_acts.push(Action::Run("compose.close", json!({"save": false})));
@@ -213,16 +211,8 @@ impl MailApp {
                 }
             }
         }
-        // A message the server replaced by a copy (its subject changed, issue #392): its window
-        // stays the same window, as a window gone on to another message does.
-        for (from, to) in self.session.take_replaced() {
-            if let Some(id) = self.ui.window_of.remove(&from.to_id()).or_else(|| {
-                let own = egui::ViewportId::from_hash_of(("message-window", from.to_id()));
-                self.ui.message_windows_shown.contains(&own).then_some(own)
-            }) {
-                self.ui.window_of.insert(to.to_id(), id);
-            }
-        }
+        self.follow_rekeyed();
+        self.session.list_windows_folders();
         let shown: Vec<(MessageKey, String)> = self.session.windows.iter().map(|w| (w.key.clone(), message_title(w))).collect();
         // Windows gone on to another message ([`MailApp::step_window`]) and closed since.
         self.ui.window_of.retain(|k, _| shown.iter().any(|(s, _)| s.to_id() == *k));
@@ -274,35 +264,21 @@ impl MailApp {
         st.compact.note_input(ui);
         raise_once(ui.ctx(), id);
         track_place(&mut st.places, "message", ui);
-        let mut mine: Vec<Action> = Vec::new();
+        let shown = acts.len();
         // Escape in the subject being changed leaves the subject as it was, not the window.
         let typing = crate::reading::subject_box_holds(ui.ctx(), true, key);
         let closing = ui.input(|i| i.viewport().close_requested() || (i.key_pressed(Key::Escape) && !typing));
         egui::Panel::top(egui::Id::unique(("message-window-bar", key.to_id())))
             .frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(8, 6)).stroke(egui::Stroke::new(1.0, t.border)))
-            .show(ui, |ui| window_toolbar(ui, session, st, key, &mut mine));
+            .show(ui, |ui| window_toolbar(ui, session, st, key, acts));
         // An opened file is in no cache: its pictures come out of what was read of it.
         if let Some(raw) = session.opened_file_source(key) {
             st.pictures.keep_source(key, raw);
         }
         egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
-            reading::window(session, st, ui, w, &mut mine);
+            reading::window(session, st, ui, w, acts);
         });
-        let leave = mine.iter().any(|a| matches!(a, Action::Run("message.closeWindow", _)));
-        // What works on "the open message" works on this window's message.
-        acts.extend(mine.into_iter().map(|a| match a {
-            Action::OpenAttachment(_)
-            | Action::SaveAttachment(_)
-            | Action::OpenInCraft(..)
-            | Action::DragOut(_)
-            | Action::SaveAll
-            | Action::Print
-            | Action::PrintPreview
-            | Action::ExportPdf
-            | Action::SaveMessage
-            | Action::Run("attachment.preview", _) => Action::InWindow(key.clone(), Box::new(a)),
-            a => a,
-        }));
+        let leave = acts.iter().skip(shown).any(|a| matches!(a, Action::Run("message.closeWindow", _)));
         if closing && !leave {
             forget_open(ui.ctx(), id);
             acts.push(Action::Run("message.closeWindow", json!({"key": key.to_id()})));
@@ -322,6 +298,60 @@ pub(crate) fn message_viewport(window_of: &HashMap<String, egui::ViewportId>, ke
 }
 
 impl MailApp {
+    /// Do `a` to the message of window `key`, wherever the main window is, which stays there
+    /// ([`Session::stand_in`]).
+    ///
+    /// [`Session::stand_in`]: mailcraft_engine::Session::stand_in
+    pub(crate) fn act_in_window(&mut self, key: &MessageKey, a: Action) {
+        let open = self.session.reading.iter().chain(&self.session.windows).any(|r| r.key == *key);
+        // A dialog the window opened can outlast it, and still has its message to move or delete.
+        if open || matches!(a, Action::Run(..)) {
+            self.session.stand_in(key);
+            self.act(a);
+            self.session.stand_back();
+        }
+    }
+
+    /// Command `id` from the dialog opened on the invitation in message `key`: on that message,
+    /// whatever the main window has gone on to since (found in GHSA-j6hp-9m89-5m2c's thirtieth
+    /// review: there was "no meeting", or the calendar's older version of it was passed on).
+    pub(crate) fn submit_for_invitation(&mut self, key: &MessageKey, id: &'static str, p: Value) {
+        if self.session.reading.as_ref().is_some_and(|r| r.key == *key) {
+            return self.act(Action::Submit(id, p));
+        }
+        self.session.stand_in(key);
+        self.session.read_stood_in();
+        self.act(Action::Submit(id, p));
+        self.session.stand_back();
+    }
+
+    /// What's kept by message, where a message's key changed (the server replaced it by a copy,
+    /// as its subject changed, issue #392; a row of the Outbox went): its window stays the same
+    /// window, as a window gone on to another message does, and the dialog open on it stays on
+    /// it. Before either is drawn, whichever is first.
+    pub(crate) fn follow_rekeyed(&mut self) {
+        for moved in self.session.take_replaced() {
+            let windows: Vec<(String, egui::ViewportId)> = moved
+                .iter()
+                .filter_map(|(from, to)| {
+                    let id = self.ui.window_of.remove(&from.to_id()).or_else(|| {
+                        let own = egui::ViewportId::from_hash_of(("message-window", from.to_id()));
+                        self.ui.message_windows_shown.contains(&own).then_some(own)
+                    })?;
+                    Some((to.as_ref()?.to_id(), id))
+                })
+                .collect();
+            self.ui.window_of.extend(windows);
+            let moved: HashMap<MessageKey, Option<MessageKey>> = moved.into_iter().collect();
+            if let Some(d) = self.ui.dialog.as_mut()
+                && !d.follows(&moved)
+            {
+                self.ui.dialog = None;
+                self.session.notice(tl!("The messages you chose aren't in the list any more."), true);
+            }
+        }
+    }
+
     /// The window of message `key` goes on `by` messages in the list (issue #391), staying the
     /// same window: where it is, as big, its title the new message's.
     pub(crate) fn step_window(&mut self, key: &MessageKey, by: i64) {
@@ -426,8 +456,8 @@ fn raise_once(ctx: &egui::Context, viewport: egui::ViewportId) {
     ctx.data_mut(|d| d.insert_temp(id, r));
 }
 
-/// The toolbar of a message window. Replying and forwarding happen in the main window, so
-/// they close this one; so do Delete and Archive.
+/// The toolbar of a message window. Replying and forwarding open a window of their own, as
+/// Delete and Archive close this one.
 pub(crate) fn window_toolbar(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts: &mut Vec<Action>) {
     if s.opened_file_name(key).is_some() {
         opened_file_toolbar(ui, s, st, key, acts);
@@ -440,48 +470,48 @@ pub(crate) fn window_toolbar(ui: &mut Ui, s: &Session, st: &UiState, key: &Messa
 fn toolbar_row(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts: &mut Vec<Action>) {
     let t = &st.tokens;
     let close = || Action::Run("message.closeWindow", json!({"key": key.to_id()}));
-    let flagged = s.summary(key).is_some_and(|m| m.flags.flagged);
-    let unread = s.summary(key).is_some_and(|m| !m.flags.seen);
+    // Each is done to this window's message, and the main window stays as it is: opened there
+    // first, one it couldn't open left the command to the message selected there.
+    let here = |a: Action| Action::InWindow(key.clone(), Box::new(a));
+    let (flagged, unread) = s.known_summary(key).map_or((false, false), |m| (m.flags.flagged, !m.flags.seen));
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
-        for (id, icon, label) in
-            [("mail.reply", Icon::Reply, "Reply"), ("mail.replyAll", Icon::ReplyAll, "Reply all"), ("mail.forward", Icon::Forward, "Forward")]
-        {
+        // Issue #461: the answer is written in a window of its own, as Outlook's message window
+        // does, the main window left as it was (it opened the message, and wrote the answer in
+        // the list's place with the reading pane off).
+        for (id, icon, label) in [
+            ("message.reply", Icon::Reply, "Reply"),
+            ("message.replyAll", Icon::ReplyAll, "Reply all"),
+            ("message.forward", Icon::Forward, "Forward"),
+        ] {
             if widgets::tool_button(ui, icon, label, t, true).clicked() {
-                acts.push(Action::Open(key.clone()));
-                acts.push(Action::Run(id, json!({})));
-                acts.push(Action::FocusMain);
-                acts.push(close());
+                acts.push(Action::InTurn(vec![Action::Run(id, json!({"key": key.to_id()})), close()]));
             }
         }
         widgets::group_sep(ui, t);
         for (id, icon, label) in [("mail.delete", Icon::Delete, "Delete"), ("mail.archive", Icon::Archive, "Archive")] {
             if widgets::tool_button(ui, icon, label, t, true).clicked() {
-                acts.push(Action::Open(key.clone()));
-                acts.push(Action::Run(id, json!({})));
-                acts.push(close());
+                // The window closes once the message is gone.
+                // (The keys held are this window's, not the main one's.)
+                let a = Action::Run(id, json!({}));
+                acts.push(here(if ui.input(|i| i.modifiers.shift_only()) { a.with_shift() } else { a }));
             }
         }
         if widgets::tool_button(ui, Icon::Move, "Move to", t, true).clicked() {
-            acts.push(Action::Open(key.clone()));
-            acts.push(Action::Dialog(Dialog::move_to()));
+            acts.push(here(Action::Dialog(Dialog::move_to())));
             acts.push(Action::FocusMain);
-            acts.push(close());
         }
         widgets::group_sep(ui, t);
         let (ricon, rlabel) = if unread { (Icon::Read, "Mark read") } else { (Icon::Unread, "Mark unread") };
         if widgets::tool_button(ui, ricon, rlabel, t, true).clicked() {
-            acts.push(Action::Run("list.select", json!({"key": key.to_id()})));
-            acts.push(Action::Run(if unread { "mail.markRead" } else { "mail.markUnread" }, json!({})));
+            acts.push(here(Action::Run(if unread { "mail.markRead" } else { "mail.markUnread" }, json!({}))));
         }
         if widgets::tool_button(ui, Icon::Flag, if flagged { "Unflag" } else { "Flag" }, t, true).clicked() {
-            acts.push(Action::Run("list.select", json!({"key": key.to_id()})));
-            acts.push(Action::Run("mail.flag", json!({"on": !flagged})));
+            acts.push(here(Action::Run("mail.flag", json!({"on": !flagged}))));
         }
         widgets::group_sep(ui, t);
         if widgets::tool_button(ui, Icon::Print, "Print", t, true).clicked() {
-            acts.push(Action::Open(key.clone()));
-            acts.push(Action::Print);
+            acts.push(here(Action::Print));
         }
         widgets::group_sep(ui, t);
         // The message before or after this one in the list (issue #391).
@@ -499,12 +529,13 @@ fn toolbar_row(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts: &
 /// (drawn inside the page, the browser's).
 fn more_and_close(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts: &mut Vec<Action>) {
     let t = &st.tokens;
+    let here = |a: Action| Action::InWindow(key.clone(), Box::new(a));
     let more = widgets::more_pill(ui, "More actions", t);
     crate::menus::drop_down(&more).show(|ui| {
         // Issue #323: as the reading pane's ⋯ has it, the message as it prints (this window's,
         // an opened file's too: [`Action::InWindow`]).
         if ui.button(tl!("Print preview")).clicked() {
-            acts.push(Action::PrintPreview);
+            acts.push(here(Action::PrintPreview));
             ui.close();
         }
         if ui.button(tl!("View message source")).clicked() {
@@ -528,19 +559,20 @@ fn more_and_close(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts
 /// of it. It's in no folder and no account, so nothing answers, files or marks it.
 fn opened_file_toolbar(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts: &mut Vec<Action>) {
     let t = &st.tokens;
+    let here = |a: Action| Action::InWindow(key.clone(), Box::new(a));
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         if widgets::tool_button(ui, Icon::Print, "Print", t, true).on_hover_text(tl!("Print, or open as a PDF to print from the viewer")).clicked() {
-            acts.push(Action::Print);
+            acts.push(here(Action::Print));
         }
         let save = widgets::tool_button(ui, Icon::File, "Save", t, true);
         crate::menus::drop_down(&save).show(|ui| {
             if ui.button(tl!("Save as PDF…")).clicked() {
-                acts.push(Action::ExportPdf);
+                acts.push(here(Action::ExportPdf));
                 ui.close();
             }
             if ui.button(tl!("Save as email (.eml)…")).clicked() {
-                acts.push(Action::SaveMessage);
+                acts.push(here(Action::SaveMessage));
                 ui.close();
             }
         });

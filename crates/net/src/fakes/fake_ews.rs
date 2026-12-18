@@ -89,6 +89,10 @@ impl PimItem {
 pub struct Data {
     pub folders: Vec<Fo>,
     pub items: Vec<It>,
+    /// Another computer's copy of the next message put here, beside it: when it was made.
+    pub twin: Option<String>,
+    /// The twin's computer takes its own out too, as this one's is.
+    pub both_go: bool,
     /// Appointments, contacts and the like.
     pub pim: Vec<PimItem>,
     /// MIME sources sent.
@@ -245,6 +249,8 @@ impl Default for Data {
         let mut d = Data {
             folders: Vec::new(),
             items: Vec::new(),
+            twin: None,
+            both_go: false,
             pim: Vec::new(),
             sent: Vec::new(),
             oof: Oof::default(),

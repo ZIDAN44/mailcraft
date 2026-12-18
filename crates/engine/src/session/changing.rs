@@ -10,6 +10,7 @@ mod subject;
 pub(crate) use folder_edits::keys_by_account;
 pub use follow_up::SentFollowUp;
 pub(crate) use follow_up::{DRAFT_FOLLOW_UPS, DraftFollowUp, REPLY_WATCHES, ReplyWatch, sound_drafts, sound_watches};
+pub(super) use subject::EDITED;
 
 /// The most moves into an Inbox or Junk remembered ([`MovedIn`]) before the oldest are
 /// forgotten: the server's answer takes each out again, so only those it never confirms stay.
@@ -51,6 +52,13 @@ impl MovedIn {
             let at = &self.at;
             self.order.retain(|(when, k)| at.get(k) == Some(when));
         }
+    }
+
+    /// What's remembered of account `account`'s mail goes with it.
+    pub(crate) fn forget_account(&mut self, account: &str) {
+        self.at.retain(|(a, _, _), _| a != account);
+        self.order.retain(|(_, (a, _, _))| a != account);
+        self.subjects.retain(|(k, _)| k.account != account);
     }
 
     /// Message `key`'s copy with a subject changed here is awaited in its folder, by its

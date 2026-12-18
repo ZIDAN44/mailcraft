@@ -11,11 +11,12 @@ const MAX_ANSWERS: usize = 500;
 
 impl Dav {
     /// The user's scheduling outbox (RFC 6638 §2.1), from where their calendars are (`home`):
-    /// their principal's `schedule-outbox-URL`; `None` when the server names none.
+    /// their principal's `schedule-outbox-URL`; `None` when the server names none. The
+    /// principal and the outbox are asked only on the calendars' own server: one named on
+    /// another isn't asked (the password would go there), and it's said.
     pub fn outbox(&self, home: &str) -> Result<Option<String>> {
         let Some(principal) = self.principal(home)? else { return Ok(None) };
-        let (items, at) = self.propfind(&principal, "0", "<c:schedule-outbox-URL/>")?;
-        items.iter().find_map(|i| i.hrefs.get("schedule-outbox-url").and_then(|h| h.first())).map(|h| absolute(&at, h)).transpose()
+        self.own_href(home, &principal, "<c:schedule-outbox-URL/>", "schedule-outbox-url")
     }
 
     /// When `people` are busy between `from` and `to`, asked of the `outbox` as `me` (the

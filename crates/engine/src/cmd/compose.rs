@@ -8,17 +8,23 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("compose.list", "Messages being written", "Message", |s, _| {
             let active = s.compose.as_ref().map(|c| c.id);
             Ok(json!(s.all_composes().map(|c| json!({"id": c.id, "subject": c.subject, "to": c.to, "active": Some(c.id) == active})).collect::<Vec<_>>()))
-        }),
+        }).agents_free(READS),
         CommandSpec::new("compose.activate", "Switch to a message being written", "Message", |s, v| {
             let id = p::u64(v, "id").ok_or_else(|| CmdError::Params("`id` is required (from compose.list)".into()))?;
             if s.activate_compose(id) { Ok(json!({"active": id})) } else { Err(CmdError::Params(format!("no message {id} is being written"))) }
-        })
+        }).agents_free_when(own_message_named, "brings forward a message the agent began, the one in front kept as it is")
         .params(r#"{"id": number (from compose.list)}"#),
         CommandSpec::new("compose.keepAll", "Keep the messages being written", "Closing MailCraft", |s, _| {
-            let kept = s.keep_drafts();
+            let kept = s.keep_all()?;
             Ok(json!({ "kept": kept }))
         }),
         CommandSpec::new("compose.update", "Edit message", "Message", compose_update).leaves_body()
+            // What the user wrote, replaced or cleared by an AI agent, asks (found in review,
+            // GHSA-j6hp-9m89-5m2c: saved over its draft, with nothing to undo); a draft opened
+            // again is theirs, changed or not.
+            // So does any change to whom it goes to, whom from, where replies go, its read
+            // receipt or when it goes (found in the twenty-fourth review: an empty Bcc filled).
+            .agents_free_when(own_message, OWN)
             .params(r#"{"to"?: string, "cc"?: string, "bcc"?: string, "subject"?: string, "body"?: string, "marks"?: bool (the body uses **bold**, *italic*, - lists…), "account"?: string, "from"?: string (one of the account's addresses, a shared mailbox's of it included; "" for its own), "importance"?: "high"|"normal"|"low", "readReceipt"?: bool, "replyTo"?: string (where replies go), "sendAfter"?: number (Unix seconds: held in the Outbox until then; 0 sends at once), "followUp"?: {"due": "today"|"tomorrow"|"thisWeek"|"nextWeek"|"none"|"YYYY-MM-DD", "reminder"?: "YYYY-MM-DDTHH:MM"|"none"} (its copy in Sent flagged so, until a reply) | false}"#)
             .when(has_compose),
         // Issue #321: a distribution group in To, Cc or Bcc, its people in its place.
@@ -26,10 +32,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.expand_recipient_group(p::req_str(v, "field")?, p::req_str(v, "address")?)
         })
         .params(r#"{"field": "to"|"cc"|"bcc", "address": string (a group's, as the account's server said)}"#)
-        .when(has_compose),
+        .when(has_compose)
+        // Whom the user's own message goes to, written again (found in the twenty-sixth review:
+        // unasked).
+        .agents_free_when(own_message, OWN),
         CommandSpec::new("compose.checkNames", "Check names", "Message", |s, _| s.check_names())
             .params(r#"{} (the names typed in To, Cc and Bcc that aren't addresses, looked up: one person is put in; answers {"resolved": n, "several": [{"field", "typed", "people": [{"name", "email"}]}] to pick from with compose.pickName, "none": [{"field", "typed"}], "pending": [{"field", "typed"}] (a directory still asked)})"#)
-            .when(has_compose),
+            .when(has_compose)
+            // The names typed go to every organisation's directory there is an account of, not the
+            // message's alone (found in the twenty-seventh review: unasked in the agent's own).
+            .asks(),
         // A box of people elsewhere: a meeting's guests (issue #253).
         CommandSpec::new("names.check", "Check names", "Event › Invite", |s, v| s.check_names_in(p::req_str(v, "text")?))
             .params(r#"{"text": string (names and addresses, as a recipient box has them)} (answers {"text": the box with each name that's one person put in, "resolved": n, "several": [{"typed", "people": [{"name", "email"}]}], "none": [{"typed"}], "pending": [{"typed"}] (a directory still asked)})"#),
@@ -39,14 +51,22 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let person = mailcraft_model::EmailAddress { name: p::str(v, "name").unwrap_or_default().to_string(), email: p::req_str(v, "email")?.to_string() };
             s.pick_name(field, typed, &person)
         })
-        .params(r#"{"field": "to"|"cc"|"bcc", "typed": string (as Check Names said it), "email": string, "name"?: string}"#)
-        .when(has_compose),
+        .params(r#"{"field": "to"|"cc"|"bcc", "typed": string (as Check Names said it), "email": string (one it offered for it), "name"?: string}"#)
+        .when(has_compose)
+        // Someone in place of a recipient of the user's own message (found in the twenty-fifth
+        // review: unasked, and anyone's address taken).
+        .agents_free_when(own_message_all_seen, "in a message the agent began, with no account kept from agents, whose people it could name; sending it asks"),
         CommandSpec::new("compose.attach", "Attach file", "Message › Insert", attach).params(r#"{"path": string} | {"name": string, "handed": number (a file handed over: Session::hand)} | {"name": string, "data": [bytes]}"#).when(has_compose)
-            .asks_when(|_, v| v.get("path").is_some()),
+            // A file from disk; or any into the user's own message, which then goes with it
+            // (found in the twenty-fourth review).
+            .agents_free_when(own_message_own_data, "in a message the agent began, from bytes it gives itself, never a file of this computer's; sending it asks"),
         // Messages dragged from the list onto the message (issue #270).
         CommandSpec::new("compose.attachMessages", "Attach messages", "Message › Insert", attach_messages)
             .params(r#"{"keys"?: [string] (the messages' keys; the selected ones when left out)} (each attached whole, an .eml, as Forward as attachment attaches one)"#)
-            .when(has_compose),
+            .when(has_compose)
+            // Into the user's own message, which then goes with it: asked (found in the
+            // twenty-fifth review: unasked).
+            .agents_free_when(own_message, OWN),
         // What another program put on the clipboard as HTML: its tables stay tables (issue #268).
         CommandSpec::new("compose.pasteHtml", "Paste", "Message", |s, v| {
             let html = p::req_str(v, "html")?;
@@ -61,21 +81,28 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({ "at": cursor, "tables": c.table_places().len() }))
         })
         .params(r#"{"html": string (as another program puts it on the clipboard: its tables stay tables, sent as they are), "at"?: number (the character it goes in at; default the end)} (answers {"at": where the cursor goes, "tables": the message's tables})"#)
-        .when(has_compose),
+        .when(has_compose)
+        // Into the user's own message, which then goes with it: asked (found in the
+        // twenty-fifth review: unasked).
+        .asks(),
         CommandSpec::new("compose.insertPicture", "Insert picture", "Message › Insert", insert_picture)
             .params(r#"{"path": string} | {"name": string, "handed": number (a file handed over: Session::hand)} | {"name": string, "data": [bytes]}, "insert"?: bool (default true), "at"?: number (character; default the end), "width"?: number (CSS pixels it's shown and sent at; default its own width), "line"?: bool (on a line of its own), "quoteCell"?: number (into that block of text of the quoted original, `at` counted in it)"#)
             .when(has_compose)
-            .asks_when(|_, v| v.get("path").is_some()),
-        CommandSpec::new("compose.resizePicture", "Picture size", "Message › Picture", resize_picture)
+            // A file from disk; or any into the user's own message (found in the twenty-fifth
+            // review: one handed over or given as data went in unasked).
+            .agents_free_when(own_message_own_data, "in a message the agent began, from bytes it gives itself, never a file of this computer's; sending it asks"),
+        CommandSpec::new("compose.resizePicture", "Picture size", "Message › Picture", resize_picture).agents_free_when(own_message, OWN)
             .params(r#"{"cid": string, "width"?: number (CSS pixels; 0 or none: its own width)}"#)
             .when(has_compose),
         CommandSpec::new("compose.signaturePictures", "Show the signature's pictures", "Message › Signature", |s, _| s.show_signature_pictures())
-            .when(has_compose),
+            .when(has_compose)
+            // It loads pictures from the web (found in the seventeenth review: unasked).
+            .asks(),
         CommandSpec::new("compose.format", "Plain text / Formatted", "Message › Format", |s, v| {
             let c = s.composing_mut()?;
             c.plain = p::bool(v, "plain").unwrap_or(!c.plain);
             Ok(json!({"plain": c.plain}))
-        })
+        }).agents_free_when(own_message, OWN)
         .params(r#"{"plain"?: bool}"#)
         .when(has_compose),
         CommandSpec::new("draft.edit", "Edit draft", "Drafts", |s, v| {
@@ -83,7 +110,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.edit_draft(&key)
         })
         .params(r#"{"key": string (a message in Drafts)}"#),
-        CommandSpec::new("compose.removeAttachment", "Remove attachment", "Message › Insert", remove_attachment).params(r#"{"index": number}"#).when(has_compose),
+        CommandSpec::new("compose.removeAttachment", "Remove attachment", "Message › Insert", remove_attachment)
+            .params(r#"{"index": number}"#)
+            .when(has_compose)
+            // A file the user put in, taken out by an AI agent (found in review).
+            .agents_free_when(own_message, OWN),
         CommandSpec::new("compose.saveAttachment", "Save attachment", "Message › Insert", save_compose_attachment)
             .params(r#"{"index": number, "path": string, "open"?: bool (saved to be opened by another app: never a file that runs code)}"#)
             .when(has_compose)
@@ -95,12 +126,19 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"allowEmptySubject"?: bool, "checked"?: bool (without it, a message to a lookalike address or showing many people each other's addresses is held, and the answer is {"check": [...]})}"#)
         .when(can_send_compose)
         .asks(),
-        CommandSpec::new("compose.hideRecipients", "Put everyone in Bcc", "Message", |s, _| s.hide_recipients()).when(has_compose),
-        CommandSpec::new("compose.saveDraft", "Save draft", "Message", |s, _| s.save_draft()).key("Mod+S").when(has_compose),
-        CommandSpec::new("compose.discard", "Discard", "Message", discard).when(has_compose),
-        CommandSpec::new("compose.popOut", "Pop out", "Message", |s, _| pop_out(s, true)).when(has_compose),
-        CommandSpec::new("compose.popIn", "Pop in", "Message", |s, _| pop_out(s, false)).when(has_compose),
-        CommandSpec::new("compose.close", "Close", "Message", close_compose).params(r#"{"save"?: bool (keep it in Drafts; default true)}"#).when(has_compose),
+        CommandSpec::new("compose.hideRecipients", "Put everyone in Bcc", "Message", |s, _| s.hide_recipients())
+            .when(has_compose)
+            // As `compose.expandGroup`.
+            .agents_free_when(own_message, OWN),
+        CommandSpec::new("compose.saveDraft", "Save draft", "Message", |s, _| s.save_draft()).agents_free_when(own_message, OWN).key("Mod+S").when(has_compose),
+        // What the user wrote, thrown away by an AI agent, asks: nothing undoes it (found in review).
+        CommandSpec::new("compose.discard", "Discard", "Message", discard).when(has_compose).agents_free_when(own_message, OWN),
+        CommandSpec::new("compose.popOut", "Pop out", "Message", |s, _| pop_out(s, true)).agents_free_when(own_message, OWN).when(has_compose),
+        CommandSpec::new("compose.popIn", "Pop in", "Message", |s, _| pop_out(s, false)).agents_free_when(own_message, OWN).when(has_compose),
+        CommandSpec::new("compose.close", "Close", "Message", close_compose)
+            .params(r#"{"save"?: bool (keep it in Drafts; default true)}"#)
+            .when(has_compose)
+            .agents_free_when(own_message, OWN),
         CommandSpec::new("contacts.suggest", "Suggest recipients", "Message › To", |s, v| {
             let q = p::req_str(v, "query")?.to_string();
             let limit = p::u64(v, "limit").map_or(8, |n| usize::try_from(n).unwrap_or(8).clamp(1, 100));
@@ -114,17 +152,25 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"query": string, "limit"?: number}"#),
         // Attachments
         CommandSpec::new("attachment.save", "Save attachment", "Reading pane", save_attachment)
-            .params(r#"{"index": number, "path": string, "open"?: bool (saved to be opened by another app: never a file that runs code)}"#)
+            .on_open_message()
+            .params(r#"{"index": number, "path": string, "open"?: bool (saved to be opened by another app: never a file that runs code), "key"?: string (the message open)}"#)
             .when(has_reading)
             .asks(),
-        CommandSpec::new("attachment.saveAll", "Save all attachments", "Reading pane", save_all_attachments).params(r#"{"dir": string, "indices"?: [number] (only these attachments)}"#).when(has_reading)
+        CommandSpec::new("attachment.saveAll", "Save all attachments", "Reading pane", save_all_attachments)
+            .on_open_message()
+            .params(r#"{"dir": string, "indices"?: [number] (only these attachments), "key"?: string (the message open)}"#)
+            .when(has_reading)
             .asks(),
-        CommandSpec::new("attachment.preview", "Preview attachment", "Reading pane", preview_attachment).params(r#"{"index": number}"#).when(has_reading),
+        CommandSpec::new("attachment.preview", "Preview attachment", "Reading pane", preview_attachment)
+            .on_open_message()
+            .params(r#"{"index": number, "key"?: string (the message open)}"#)
+            .when(has_reading),
         CommandSpec::new("attachment.openMessage", "Open attached message", "Reading pane", |s, v| {
             let index = p::u64(v, "index").and_then(|i| usize::try_from(i).ok()).ok_or_else(|| CmdError::Params("`index` is required".into()))?;
             s.open_attached_message(index)
         })
-        .params(r#"{"index": number (an attached message, .eml)}"#)
+        .on_open_message()
+        .params(r#"{"index": number (an attached message, .eml), "key"?: string (the message open)}"#)
         .when(has_reading),
         CommandSpec::new("picture.save", "Save picture", "Reading pane › Picture", save_picture)
             .params(r#"{"key": string (an open message), "src": string (the picture as the message names it), "path": string}"#)
@@ -134,6 +180,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
 
 /// The message being written in a window of its own (`window`), or back in the main one.
 fn pop_out(s: &mut Session, window: bool) -> CmdResult {
+    // An AI agent's stays in its window while the user writes one in the main window (found in
+    // the twenty-seventh review: brought in there, it took that one's place, and its Send).
+    let id = s.composing()?.id;
+    let window = window || (s.for_agent.get() && s.main_window_taken(id));
     s.composing_mut()?.window = window;
     Ok(json!({ "window": window }))
 }
@@ -369,7 +419,7 @@ pub(super) fn attach_messages(s: &mut Session, v: &Value) -> CmdResult {
         if size > ATTACH_MAX {
             return Err(CmdError::Failed(format!("attachments are limited to {ATTACH_MAX_MB} MB in total")));
         }
-        let name = sanitize_filename(&format!("{}.eml", if subject.is_empty() { "message" } else { subject.as_str() }));
+        let name = title_filename(&format!("{}.eml", if subject.is_empty() { "message" } else { subject.as_str() }));
         found.push(OutAttachment { name, mime: "message/rfc822".into(), data, ..Default::default() });
     }
     let names: Vec<String> = found.iter().map(|a| a.name.clone()).collect();
@@ -524,6 +574,24 @@ pub(super) fn close_compose(s: &mut Session, v: &Value) -> CmdResult {
         s.let_go_compose();
     }
     Ok(json!({"closed": id, "saved": saved}))
+}
+
+impl Session {
+    /// What `compose.update` with `v` changes of how the message being written goes: whom it
+    /// goes to (`to`, `cc`, `bcc`), whom from (`from`, `account`), where replies go (`replyTo`),
+    /// its read receipt (`readReceipt`) and when it goes (`sendAfter`), each named by its param.
+    pub fn compose_changes(&self, v: &Value) -> Vec<&'static str> {
+        let Some(c) = self.compose.as_ref() else { return Vec::new() };
+        let text = |k: &'static str, now: &str| p::str(v, k).is_some_and(|new| new.trim() != now.trim()).then_some(k);
+        let from = p::str(v, "from").is_some_and(|new| !new.trim().eq_ignore_ascii_case(c.from.trim())).then_some("from");
+        let account = p::str(v, "account").is_some_and(|new| new != c.account).then_some("account");
+        let receipt = p::bool(v, "readReceipt").is_some_and(|on| on != c.read_receipt).then_some("readReceipt");
+        let after = p::i64(v, "sendAfter").is_some_and(|at| Some(at).filter(|at| *at > 0) != c.send_after).then_some("sendAfter");
+        [text("to", &c.to), text("cc", &c.cc), text("bcc", &c.bcc), text("replyTo", &c.reply_to), from, account, receipt, after]
+            .into_iter()
+            .flatten()
+            .collect()
+    }
 }
 
 pub(super) fn discard(s: &mut Session, _: &Value) -> CmdResult {
