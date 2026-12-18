@@ -628,8 +628,12 @@ struct SaysProgress {
 impl Worker {
     /// What the sync of `path` says its progress with: nothing from the second connection,
     /// whose comings and goings aren't the account's (as [`Worker::status`]).
+    /// The folder list's total is up to the folder's window, as a sync's own is (found in
+    /// review: a folder keeping its newest thousand of 5,000 said 1,000 of 5,000 listed).
     fn says_progress(&self, path: &str, waiting: Vec<String>) -> Option<SaysProgress> {
+        let window = self.windows.get(path).copied().unwrap_or(0).max(self.opts.window);
         let total = self.folders.iter().find(|f| f.path == path).map_or(0, |f| f.total);
+        let total = crate::sync::to_list(total, &SyncOptions { window, ..self.opts });
         self.main.is_none().then_some(SaysProgress { waiting, total })
     }
 

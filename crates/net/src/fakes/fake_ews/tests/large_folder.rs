@@ -78,3 +78,27 @@ fn measure_ews_large_folder_sync() {
     assert_eq!(store.load_folder("a1", "INBOX").unwrap().messages.len(), n as usize);
     println!("MEASURE ews sync of {n} messages: first {first:?}, again with nothing changed {again:?} (quickest of 5)");
 }
+
+/// Found in review: a folder keeping its newest 20 said, before its listing, the folder list's
+/// whole count as the total to list (20 of 45 listed, the window listed whole already).
+#[test]
+fn the_total_said_before_a_listing_is_up_to_the_window() {
+    let server = inbox_of(45);
+    let store = crate::fake::store("ews-progress-window");
+    let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::SetSync { messages: 20, offline: mailcraft_model::OFFLINE_ALL, offline_mb: 20 });
+    pool.submit(Job::Start { account: account("a1", &server.url), password: Some(Secret(PASSWORD.into())) });
+    let online = |e: &Event| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. });
+    let mut seen = until(&pool, "online", online);
+    pool.submit(Job::SyncFolder { account: "a1".into(), folder: "INBOX".into() });
+    seen.extend(until(&pool, "online again", online));
+    let totals: Vec<u32> = seen
+        .iter()
+        .filter_map(|e| match e {
+            Event::Status { status: SyncStatus::Syncing { folder, progress: Some(p), .. }, .. } if folder == "INBOX" => Some(p.total),
+            _ => None,
+        })
+        .collect();
+    assert!(totals.len() > 2 && totals.iter().all(|t| *t <= 20), "{totals:?}");
+    pool.submit(Job::Remove { account: "a1".into() });
+}
