@@ -40,6 +40,7 @@ on GitHub.
 - A box with a line on one side keeps the room set beside it (`margin-right`, `margin-left`): a signature's logo next to a column of phone numbers with a line on its right stood against the line, and two buttons side by side against each other (#445).
 - Buttons side by side in a message, and the boxes of a row laid out with CSS (`display: flex`, `inline-block`), are as wide as their words and where the sender puts them, as in a browser, on screen and printed: they were stretched across the whole message. Those that share the row (`flex: 1`, widths in percent) still fill it.
 - Exchange and JMAP: messages no longer open with another's text after MailCraft was closed, or its offline settings changed, while a folder downloaded: the numbers given new messages are kept before the list that uses them, and only by the connection at work now (#448).
+- On a Microsoft 365 account, a message with files that isn't kept yet shows its text first again, where Graph refused the request (HTTP 400) and the message waited for its files. (#458)
 
 ## 0.46.0
 
