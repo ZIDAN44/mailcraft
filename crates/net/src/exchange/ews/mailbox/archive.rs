@@ -16,10 +16,14 @@ impl Client {
     pub(super) fn archive_folders(&self, top: &str) -> Result<Vec<Mailbox>> {
         let ids: String = [ARCHIVE_ROOT, ARCHIVE_TRASH].iter().map(|n| format!("<t:DistinguishedFolderId Id=\"{n}\"/>")).collect();
         let found = self.call(&format!(
-            "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds>{ids}</m:FolderIds></m:GetFolder>"
+            "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>\
+             <t:FieldURI FieldURI=\"folder:DisplayName\"/></t:AdditionalProperties></m:FolderShape><m:FolderIds>{ids}</m:FolderIds></m:GetFolder>"
         ));
-        let found = match found {
-            Ok(doc) => folder_ids(&doc),
+        let (found, trash_name) = match found {
+            Ok(doc) => {
+                let name = messages(&doc).get(1).and_then(|m| m.find("DisplayName")).map(|n| n.text.trim().to_string()).filter(|n| !n.is_empty());
+                (folder_ids(&doc), name)
+            }
             // A server that refuses to be asked (one whose schema hasn't the archive's
             // folders): none.
             Err(e @ (NetError::Protocol(_) | NetError::Bad(_))) => {
@@ -42,6 +46,9 @@ impl Client {
             }
             out.push(m);
         }
+        if let Some(t) = &trash {
+            with_bin(&mut out, t, trash_name);
+        }
         keep_rooted(&mut out);
         let mut roles = self.archive_roles.borrow_mut();
         roles.clear();
@@ -62,4 +69,34 @@ fn is_outbox(m: &Mailbox) -> bool {
 /// The name the archive's folder has in the list (as Outlook names it, with the address).
 pub(crate) fn archive_name(email: &str) -> String {
     format!("Online Archive - {email}")
+}
+
+/// The archive's Deleted Items (`bin`, named `name`) among its folders `out` (its root first),
+/// even past the folders listed: what's deleted in the archive goes there.
+fn with_bin(out: &mut Vec<Mailbox>, bin: &str, name: Option<String>) {
+    let Some(root) = out.first().map(|m| m.id.clone()) else { return };
+    if !out.iter().any(|m| m.id == bin) {
+        let name = name.unwrap_or_else(|| "Deleted Items".into());
+        out.push(Mailbox { id: bin.to_string(), name, parent: Some(root), role: FolderRole::Other, total: 0, unread: 0 });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(id: &str, parent: Option<&str>) -> Mailbox {
+        Mailbox { id: id.into(), name: id.into(), parent: parent.map(str::to_string), role: FolderRole::Other, total: 0, unread: 0 }
+    }
+
+    /// Past the folders listed, the bin is put under the archive's root; listed, it isn't twice.
+    #[test]
+    fn the_bin_is_there_past_the_folders_listed() {
+        let mut out = vec![folder("R", None), folder("F1", Some("R"))];
+        with_bin(&mut out, "B", Some("Éléments supprimés".into()));
+        let bin = out.iter().find(|m| m.id == "B").unwrap();
+        assert_eq!((bin.name.as_str(), bin.parent.as_deref()), ("Éléments supprimés", Some("R")));
+        with_bin(&mut out, "B", None);
+        assert_eq!(out.iter().filter(|m| m.id == "B").count(), 1);
+    }
 }

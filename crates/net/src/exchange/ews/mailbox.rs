@@ -40,7 +40,8 @@ impl Client {
         // so it can't be taken for one of the account's folders: their paths would be one.
         let mut top = archive_name(&self.email);
         let mut n = 2;
-        while out.iter().any(|m| m.parent.is_none() && m.name.eq_ignore_ascii_case(&top)) && n < 100 {
+        // As many tries as there are folders: one is free by then.
+        while out.iter().any(|m| m.parent.is_none() && m.name.eq_ignore_ascii_case(&top)) && n <= out.len() + 2 {
             top = format!("{} ({n})", archive_name(&self.email));
             n += 1;
         }

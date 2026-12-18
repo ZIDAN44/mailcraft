@@ -191,4 +191,19 @@ fn mail_deleted_in_the_online_archive_stays_in_it() {
     assert!(s.in_deleted_items(&k) && s.deletes_for_good(&json!({})));
     let jobs = delete_first(&mut s, &bin);
     assert!(jobs.iter().any(|j| matches!(j, Job::Apply { op: Op::Expunge { .. }, .. })), "{jobs:?}");
+
+    // An archive whose Deleted Items isn't known: what's deleted there isn't taken out of it into
+    // the account's; Delete says so, and nothing moves.
+    let folders: Vec<mailcraft_model::Folder> = s.account(&id).unwrap().folders.iter().filter(|x| x.path != bin).cloned().collect();
+    s.apply(Event::Folders { account: id.clone(), folders });
+    let key = MessageKey { account: id.clone(), folder: old.clone(), validity: 9, uid: 2 };
+    let m = Summary { key, subject: "Kept too".into(), message_id: "again@x.example".into(), date: NOW - 3600, ..Default::default() };
+    store.save_folder(&id, &old, &mailcraft_store::FolderState { validity: 9, uid_next: 3, messages: vec![m.into()], ..Default::default() }).unwrap();
+    s.apply(Event::FolderChanged { account: id.clone(), folder: old.clone() });
+    s.take_jobs();
+    s.run("folder.open", &json!({"account": id, "folder": old})).unwrap();
+    let k = s.list[0].key.to_id();
+    s.run("list.select", &json!({"key": k})).unwrap();
+    assert!(s.run("mail.delete", &json!({})).is_err());
+    assert!(moved_to(&s.take_jobs()).is_none());
 }

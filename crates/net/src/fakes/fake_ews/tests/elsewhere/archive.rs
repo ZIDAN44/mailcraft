@@ -68,6 +68,9 @@ fn the_archive_isnt_named_as_a_folder_of_the_account() {
     d.folder("Inbox", None, Some("inbox"), "IPF.Note");
     let own = d.folder("Online Archive - riley@contoso.example", None, None, "IPF.Note");
     d.folder("Keep", Some(&own), None, "IPF.Note");
+    // The numbered names taken too: the next free one.
+    d.folder("Online Archive - riley@contoso.example (2)", None, None, "IPF.Note");
+    d.folder("Online Archive - riley@contoso.example (3)", None, None, "IPF.Note");
     let root = d.folder("Top of Information Store", None, Some("archivemsgfolderroot"), "IPF.Note");
     d.folder("Keep", Some(&root), None, "IPF.Note");
     let server = serve(d);
@@ -76,5 +79,5 @@ fn the_archive_isnt_named_as_a_folder_of_the_account() {
     let folders = crate::ews::list_folders(&c, &mut st, "a1").unwrap();
     let paths: Vec<(&str, bool)> = folders.iter().map(|f| (f.path.as_str(), f.mailbox.is_some())).collect();
     assert!(paths.contains(&("Online Archive - riley@contoso.example/Keep", false)), "{paths:?}");
-    assert!(paths.contains(&("Online Archive - riley@contoso.example (2)/Keep", true)), "{paths:?}");
+    assert!(paths.contains(&("Online Archive - riley@contoso.example (4)/Keep", true)), "{paths:?}");
 }
