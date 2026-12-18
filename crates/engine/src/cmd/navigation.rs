@@ -234,6 +234,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let k = match parse_key(v) {
                 // One of the user's own replies the open conversation shows from Sent Items (#148).
                 Some(k) if s.reading.as_ref().is_some_and(|r| r.aside.iter().any(|m| m.key == k)) => k,
+                // One "Everything with them…" lists from another folder than the one shown (#547).
+                Some(k) if s.known_summary(&k).is_some() => k,
                 Some(_) => key_param(s, v)?,
                 None => s
                     .message_in_focus()
