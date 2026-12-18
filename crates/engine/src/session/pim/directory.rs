@@ -56,6 +56,8 @@ impl Session {
     pub fn directory_accounts(&self) -> Vec<String> {
         self.accounts
             .iter()
+            // An AI agent's Check Names asks none of an account kept from agents.
+            .filter(|a| self.reaches(&a.config.id))
             .filter(|a| {
                 let c = &a.config;
                 c.ews.is_some() || (c.graph.is_some() && !mailcraft_model::microsoft_consumer(c.oauth_user.as_deref().unwrap_or(&c.email)))
@@ -89,16 +91,9 @@ impl Session {
         if q.is_empty() || (!short && q.chars().count() < MIN_QUERY) {
             return;
         }
-        let now = self.clock.now;
         for account in self.directory_accounts() {
             let k = (account.clone(), q.clone());
-            let fresh = self.directory.answers.get(&k).is_some_and(|a| match a.at {
-                None => true,
-                Some(_) if again => false,
-                // A failure keeps who was found before, but isn't their answer.
-                Some(at) => now - at < if a.error.is_some() || a.people.is_empty() { NONE_FOR } else { FOUND_FOR },
-            });
-            if fresh {
+            if self.directory_fresh(&k, again) {
                 continue;
             }
             if self.directory.answers.len() >= MAX_KEPT {
@@ -114,6 +109,26 @@ impl Session {
             self.directory.answers.insert(k, Answer { people: keep, error: None, at: None });
             self.jobs.push(Job::SearchDirectory { account, query: q.clone() });
         }
+    }
+
+    /// Whether a search (an account, its text) is being asked or its last answer still stands;
+    /// `again`, only whether it's being asked.
+    fn directory_fresh(&self, k: &(String, String), again: bool) -> bool {
+        let now = self.clock.now;
+        self.directory.answers.get(k).is_some_and(|a| match a.at {
+            None => true,
+            Some(_) if again => false,
+            // A failure keeps who was found before, but isn't their answer.
+            Some(at) => now - at < if a.error.is_some() || a.people.is_empty() { NONE_FOR } else { FOUND_FOR },
+        })
+    }
+
+    /// Whether Check Names would wait for a directory about `query`: one is being asked, or would
+    /// be first.
+    pub(crate) fn directory_waits(&self, query: &str) -> bool {
+        let q = key(query);
+        !q.is_empty()
+            && (self.directory_pending(query) || self.directory_accounts().into_iter().any(|a| !self.directory_fresh(&(a, q.clone()), false)))
     }
 
     /// Everyone the directories found for `query`, by name. While a search is being asked, the

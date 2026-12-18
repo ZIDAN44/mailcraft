@@ -39,9 +39,9 @@ craft-font-catalog = { workspace = true }
 # `desktop/fonts.rs` fails when the two differ.
 skrifa = { version = "0.44", default-features = false, features = ["std"] }
 # The computer's colour emoji font (issue #423): the one the system names for emoji, mapped rather
-# than read (Apple Color Emoji is about 180 MB). The version and features eframe's system fonts
-# take, so nothing is built twice.
-fontique = { version = "0.11", default-features = false, features = ["system", "fontconfig-dlopen"] }
+# than read (Apple Color Emoji is about 180 MB). Newer than the egui fork's own (0.11): the second
+# copy and `windows`' below are 68 KB of the app.
+fontique = { version = "0.14", default-features = false, features = ["system", "fontconfig-dlopen"] }
 serde_json = { workspace = true }
 log = { workspace = true }
 # AI agents in the open window (issue #255): the control channel on loopback, its token and the
@@ -79,9 +79,8 @@ notify-rust = { version = "4", default-features = false, features = ["z"] }
 # The version ipconfig (the network crate's DNS settings) uses, so it's built once.
 windows-registry = "0.101"
 # Windows' toasts, made here (`platform/toast.rs`): one carries a `mailcraft:` link, so a click in
-# the notification centre comes back to MailCraft (issue #273), which notify-rust's can't. The
-# version and the features notify-rust's toasts used, so nothing more is built.
-windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "System", "UI_Notifications"] }
+# the notification centre comes back to MailCraft (issue #273), which notify-rust's can't.
+windows = { version = "0.101", features = ["Data_Xml_Dom", "Foundation", "System", "UI_Notifications"] }
 # One MailCraft per data folder (`startup/single_instance.rs`): Unix sockets on Windows, which std lacks.
 # The version zbus brings, so it's built once.
 uds_windows = "1.2"

@@ -17,12 +17,12 @@ fn window_pass(ctx: &egui::Context, out: &egui::FullOutput, id: egui::ViewportId
 }
 
 /// Where in a window's pass `out` the control named `label` is.
-fn at(out: &egui::FullOutput, label: &str) -> Option<egui::Pos2> {
+pub(super) fn at(out: &egui::FullOutput, label: &str) -> Option<egui::Pos2> {
     named_in(out).iter().filter(|n| n.label.as_deref() == Some(label)).find_map(Named::centre)
 }
 
 /// A click at `pos` in window `id`: the pointer coming, the button down, then up.
-fn click_in(ctx: &egui::Context, out: &egui::FullOutput, id: egui::ViewportId, pos: egui::Pos2) {
+pub(super) fn click_in(ctx: &egui::Context, out: &egui::FullOutput, id: egui::ViewportId, pos: egui::Pos2) {
     let press = |pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
     window_pass(ctx, out, id, vec![Event::PointerMoved(pos)]);
     window_pass(ctx, out, id, vec![press(true)]);

@@ -66,13 +66,15 @@ impl Session {
     /// user's meeting, when the option is on and it's one to record without asking (see the
     /// module); its message then tidied as answered mail is. Whether it was taken.
     pub(super) fn take_answer(&mut self, key: &MessageKey, cal: &ICalendar, sender: &str) -> bool {
-        if !self.prefs.record_answers || self.invite_problem(cal, sender).is_some() {
+        if !self.prefs.record_answers || self.invite_problem(&key.account, cal, sender).is_some() {
             return false;
         }
-        let Some(answer) = cal.events.iter().find(|e| e.recurrence_id.is_none()).or_else(|| cal.events.first()) else { return false };
+        let Some(answer) = event_of(cal) else { return false };
         let Some(who) = answer.attendees.iter().find(|a| same_address(&a.email, sender)).cloned() else { return false };
         let mine = self.my_addresses();
-        let Some((account, meeting)) = self.stored_parts(&answer.uid).and_then(|(a, parts)| {
+        // In the organizer's copy, never a guest's (found in GHSA-j6hp-9m89-5m2c's thirty-eighth
+        // review: in the first account's that had one).
+        let Some((account, meeting)) = self.answered_copy(&key.account, &answer.uid).and_then(|(a, parts)| {
             let part = parts.iter().find(|e| e.event.recurrence_id == answer.recurrence_id)?;
             Some((a.to_string(), part.event.clone()))
         }) else {

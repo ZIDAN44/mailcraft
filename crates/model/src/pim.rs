@@ -238,6 +238,21 @@ impl Note {
     }
 }
 
+impl Pim {
+    /// How many of its notes, tasks, events and contacts are kept nowhere else: only in
+    /// MailCraft, or not on the server yet (what an online-only account loses as MailCraft
+    /// closes; found in the twenty-second review, GHSA-j6hp-9m89-5m2c: closing didn't ask).
+    /// A web calendar's events are read again from its link.
+    pub fn kept_nowhere_else(&self) -> usize {
+        let web = |c: &str| self.subscribed.iter().any(|w| w.id == c);
+        let events = self.events.iter().filter(|e| !web(&e.calendar) && (e.calendar == LOCAL || e.href.is_empty())).count();
+        let cards = self.cards.iter().filter(|c| c.book == LOCAL || c.href.is_empty()).count();
+        let notes = self.notes.iter().filter(|n| n.href.is_empty()).count();
+        let tasks = self.tasks.iter().filter(|t| t.href.is_empty()).count();
+        events.saturating_add(cards).saturating_add(notes).saturating_add(tasks)
+    }
+}
+
 /// A note with where it lives: `href` is its item on the server (Exchange's Notes folder),
 /// empty for a note kept on this computer only.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -307,6 +322,13 @@ pub struct Pim {
     pub caldav_home: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carddav_home: Option<String>,
+    /// The host each home was found at from an address the user gave, where a redirect sent
+    /// MailCraft on (a home on its site is kept: found in the ninth review, one there but not on
+    /// the given address's own site was dropped and looked for at every sync).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub caldav_found_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carddav_found_at: Option<String>,
     /// When the server was last asked where they are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dav_checked: Option<i64>,
@@ -436,6 +458,11 @@ pub struct DavSync {
     /// The homes found (`None`: the server offers none).
     pub caldav_home: Option<String>,
     pub carddav_home: Option<String>,
+    /// The host each was found at, from an address given ([`Pim::caldav_found_at`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub caldav_found_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carddav_found_at: Option<String>,
     pub checked: i64,
     /// The server's calendars (`None`: no CalDAV).
     pub calendars: Option<Vec<CalendarInfo>>,
@@ -483,7 +510,7 @@ pub struct DavSync {
     pub deleted: Vec<String>,
     /// What couldn't be stored or deleted (tried again next time).
     pub errors: Vec<String>,
-    /// Events (by uid) whose change the server refused for good (a colleague's event the user's
+    /// Events, tasks and contacts (by uid) whose change the server refused for good (a colleague's event the user's
     /// role there doesn't let them change): what's here gives way to the server's copy, read
     /// again in this sync.
     #[serde(default)]
@@ -622,6 +649,7 @@ impl Pim {
         }
         self.caldav_home = None;
         self.carddav_home = None;
+        (self.caldav_found_at, self.carddav_found_at) = (None, None);
         self.dav_checked = None;
         // The old server's calendar can't be the default any more; the user said to keep the
         // calendar here for the old one.

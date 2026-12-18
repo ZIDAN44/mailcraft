@@ -1,6 +1,7 @@
 use super::*;
 use crate::waiting::{events_until, eventually, until};
 
+mod batches;
 mod calendar_only;
 mod check_every;
 mod counts;

@@ -44,7 +44,7 @@ fn order(pool: &crate::worker::Pool) -> Vec<String> {
     let mut said: Vec<String> = Vec::new();
     for e in seen {
         let what = match e {
-            Event::Status { status: SyncStatus::Syncing { folder }, .. } => folder,
+            Event::Status { status: SyncStatus::Syncing { folder, .. }, .. } => folder,
             Event::DavSynced { .. } => "calendar".into(),
             _ => continue,
         };

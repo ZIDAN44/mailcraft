@@ -102,24 +102,16 @@ pub fn show(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Actio
     });
 }
 
-/// A message in a window of its own. What it asks for applies to that message: it becomes the
-/// open one first.
+/// A message in a window of its own. What it asks for applies to that message, which stands in
+/// for the open one as it's done ([`Action::InWindow`]): the main window stays as it is, and
+/// needn't have the message in its list.
 pub fn window(s: &mut Session, st: &mut UiState, ui: &mut Ui, w: mailcraft_engine::Reading, acts: &mut Vec<Action>) {
     let key = w.key.clone();
-    let saved = s.reading.replace(w);
+    st.read_aside = Some(s.reading.replace(w));
     let mut mine = Vec::new();
     message(s, st, ui, &mut mine, true);
-    s.reading = saved;
-    if mine.is_empty() {
-        return;
-    }
-    // An opened file is in no list to open it from: it stands in as the open message instead.
-    if s.opened_file_name(&key).is_some() {
-        acts.extend(mine.into_iter().map(|a| Action::InWindow(key.clone(), Box::new(a))));
-    } else {
-        acts.push(Action::Open(key));
-        acts.extend(mine);
-    }
+    s.reading = st.read_aside.take().flatten();
+    acts.extend(mine.into_iter().map(|a| Action::InWindow(key.clone(), Box::new(a))));
 }
 
 /// One message's "Show as plain text", in its More actions (⋯): here rather than over the text,
@@ -149,7 +141,7 @@ struct Open<'a> {
 fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>, in_window: bool) {
     let t = st.tokens;
     let Some(r) = s.reading.clone() else { return };
-    let summary = s.summary(&r.key).cloned();
+    let summary = if in_window { s.known_summary(&r.key) } else { s.summary(&r.key) }.cloned();
     // Being read and parsed on the reading lane (a frame or a few): its subject and a spinner.
     let getting_ready = s.body_waiting(&r.key);
     // A chip clicked a moment ago: its preview, unless that click became a double-click.
@@ -196,7 +188,7 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
         let top = if pinned.is_some() { 12 } else { READING_TOP };
         egui::Frame::new().inner_margin(Margin { left: 24, right: 24, top, bottom: 24 }).show(ui, |ui| {
             let Some(p) = &r.parsed else {
-                not_ready(ui, &t, &r, summary.as_ref(), getting_ready, acts);
+                not_ready(ui, &t, &r, summary.as_ref(), getting_ready, in_window, acts);
                 return;
             };
             let o = Open { r: &r, p, summary: summary.as_ref(), in_window };
@@ -242,7 +234,15 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
 
 /// A message not read yet: why it couldn't be (and Try again), or its subject and a spinner while
 /// it's read and parsed, or downloaded.
-fn not_ready(ui: &mut Ui, t: &Tokens, r: &mailcraft_engine::Reading, summary: Option<&Summary>, getting_ready: bool, acts: &mut Vec<Action>) {
+fn not_ready(
+    ui: &mut Ui,
+    t: &Tokens,
+    r: &mailcraft_engine::Reading,
+    summary: Option<&Summary>,
+    getting_ready: bool,
+    in_window: bool,
+    acts: &mut Vec<Action>,
+) {
     if !getting_ready {
         ui.add_space(30.0);
     }
@@ -254,7 +254,8 @@ fn not_ready(ui: &mut Ui, t: &Tokens, r: &mailcraft_engine::Reading, summary: Op
                 ui.label(RichText::new(tf!("This message couldn't be downloaded: {error}", error = e)).color(t.dim));
             });
             if ui.button(tl!("Try again")).clicked() {
-                acts.push(Action::Open(r.key.clone()));
+                // In its window, read again there.
+                acts.push(if in_window { Action::Run("message.popOut", json!({"key": r.key.to_id()})) } else { Action::Open(r.key.clone()) });
             }
         }
         None if getting_ready => {

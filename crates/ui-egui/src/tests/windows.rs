@@ -2,10 +2,12 @@
 
 use super::*;
 
+mod acting;
 mod columns;
 mod edit_subject;
 mod items;
 pub(super) mod layout;
+mod own_dialogs;
 mod own_passes;
 mod replies;
 mod sizes;

@@ -55,12 +55,23 @@ impl Session {
         Ok(serde_json::json!({"account": account, "calendar": id}))
     }
 
-    /// Stop subscribing to a calendar (by its id or link): it and its events go.
-    pub fn unsubscribe_calendar(&mut self, calendar: &str) -> CmdResult {
+    /// The calendar subscribed to that `calendar` (its id or link) names: its account, its id, its
+    /// name and its link. An AI agent's: in an account it sees (found in the twenty-sixth review).
+    pub fn subscribed_calendar(&self, calendar: &str) -> Option<(String, String, String, String)> {
         let id =
             if is_web_calendar(calendar) { calendar.to_string() } else { calendar_link(calendar).map(|l| web_calendar_id(&l)).unwrap_or_default() };
-        let account = self.pim.iter().find(|(_, p)| p.subscribed.iter().any(|w| w.id == id)).map(|(a, _)| a.clone());
-        let Some(account) = account else { return Err(CmdError::Params("no such calendar is subscribed to".into())) };
+        self.pim.iter().filter(|(a, _)| self.reaches(a)).find_map(|(a, p)| {
+            let w = p.subscribed.iter().find(|w| w.id == id)?;
+            let name = p.calendars.iter().find(|c| c.id == id).map(|c| c.name.clone()).unwrap_or_default();
+            Some((a.clone(), w.id.clone(), name, w.url.clone()))
+        })
+    }
+
+    /// Stop subscribing to a calendar (by its id or link): it and its events go.
+    pub fn unsubscribe_calendar(&mut self, calendar: &str) -> CmdResult {
+        let Some((account, id, ..)) = self.subscribed_calendar(calendar) else {
+            return Err(CmdError::Params("no such calendar is subscribed to".into()));
+        };
         let p = self.pim_mut(&account);
         p.subscribed.retain(|w| w.id != id);
         p.calendars.retain(|c| c.id != id);
@@ -70,11 +81,13 @@ impl Session {
         Ok(serde_json::json!({"unsubscribed": id}))
     }
 
-    /// Read subscribed calendars again now: one (by id), or all.
+    /// Read subscribed calendars again now: one (by id), or all (an AI agent's, those of the
+    /// accounts it sees).
     pub fn refresh_web_calendars(&mut self, calendar: Option<&str>) -> CmdResult {
         let all: Vec<(String, String)> = self
             .pim
             .iter()
+            .filter(|(a, _)| self.reaches(a))
             .flat_map(|(a, p)| p.subscribed.iter().filter(|w| calendar.is_none_or(|c| w.id == c)).map(move |w| (a.clone(), w.id.clone())))
             .collect();
         if all.is_empty() {

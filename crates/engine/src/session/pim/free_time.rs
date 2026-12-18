@@ -49,13 +49,18 @@ impl Session {
     /// free for `minutes` (the length kept when none is given): after the time found last, else
     /// from the days shown on, not before now. The calendar goes to it; nothing found says so.
     pub fn find_free_time(&mut self, minutes: Option<u64>, back: bool) -> CmdResult {
+        let mut length = self.prefs.free_time_minutes;
         if let Some(m) = minutes {
             if !(15..=1440).contains(&m) {
                 return Err(CmdError::Params(format!("`minutes` is 15 to 1440, not {m}")));
             }
-            self.prefs.free_time_minutes = u16::try_from(m).unwrap_or(30);
+            length = u16::try_from(m).unwrap_or(30);
+            // The length to look for from now on is the user's to set, not an AI agent's.
+            if !self.for_agent.get() {
+                self.prefs.free_time_minutes = length;
+            }
         }
-        let length = i64::from(self.prefs.free_time_minutes.clamp(15, 1440)) * 60;
+        let length = i64::from(length.clamp(15, 1440)) * 60;
         let cals = self.shown_calendars();
         if cals.is_empty() {
             return Err(CmdError::Failed("Tick a calendar to show it here".into()));

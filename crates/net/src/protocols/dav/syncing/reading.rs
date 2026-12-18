@@ -95,9 +95,11 @@ impl Run<'_> {
         Ok(())
     }
 
-    /// The address books, and the cards of each that changed there or were pushed to it.
-    pub(super) fn read_books(&self, out: &mut DavSync) -> Result<()> {
+    /// The address books, and the cards of each that changed there or were pushed to it (`refetch`:
+    /// items read whatever their etag).
+    pub(super) fn read_books(&self, refetch: &[String], out: &mut DavSync) -> Result<()> {
         let Some(home) = out.carddav_home.clone() else { return Ok(()) };
+        let refetching: HashSet<&str> = refetch.iter().map(String::as_str).collect();
         let mut books = Vec::new();
         for c in self.dav.collections(Kind::Contacts, &home)? {
             let ctag = ctag(&c);
@@ -108,13 +110,13 @@ impl Run<'_> {
                 read_only: c.writable == Some(false),
                 ctag: keepable(&ctag, self.now),
             };
-            let pushed_here = out.pushed_cards.iter().any(|x| x.book == c.href);
+            let pushed_here = out.pushed_cards.iter().any(|x| x.book == c.href) || refetch.iter().any(|h| h.starts_with(&c.href));
             if !ctag.is_empty() && known.is_some_and(|k| k.ctag == ctag) && !pushed_here {
                 out.unchanged_books.push(c.href.clone());
             } else {
                 let have: HashMap<&str, &str> =
                     self.pim.cards.iter().filter(|x| x.book == c.href).map(|x| (x.href.as_str(), x.etag.as_str())).collect();
-                match unreadable(self.changed(Kind::Contacts, &c.href, &have, &HashSet::new()), &info.name, &mut out.errors)? {
+                match unreadable(self.changed(Kind::Contacts, &c.href, &have, &refetching), &info.name, &mut out.errors)? {
                     Some((kept, got)) => {
                         out.kept.extend(kept);
                         for (href, etag, data) in got {

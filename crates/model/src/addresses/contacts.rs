@@ -103,8 +103,14 @@ impl ContactBook {
     }
 
     /// Count a message. `mine` are the user's own addresses: a message from one of them is one
-    /// you sent, so its recipients are people you write to.
+    /// you sent, so its recipients are people you write to. A draft isn't counted: never sent,
+    /// its recipients aren't people you write to (found in review, GHSA-j6hp-9m89-5m2c: a draft
+    /// to a lookalike address, saved, made its domain one the user writes to, and mail to and
+    /// from it was neither held nor warned of).
     pub fn add(&mut self, m: &Summary, mine: &[String]) {
+        if m.flags.draft {
+            return;
+        }
         let from_me = mine.iter().any(|e| e.eq_ignore_ascii_case(m.from.email.trim()));
         if from_me {
             for a in m.to.iter().chain(&m.cc) {

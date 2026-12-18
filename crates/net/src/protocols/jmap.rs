@@ -7,7 +7,7 @@ use mailcraft_store::Store;
 
 pub use mailcraft_jmap::{FOUND_MAX, Mailbox, State, VALIDITY, block_on, folders, name_special, session_url, utc_date};
 
-use crate::sync::{SyncOptions, SyncReport};
+use crate::sync::{Midway, SyncOptions, SyncReport};
 use crate::{NetError, Result, http};
 
 impl From<mailcraft_jmap::Error> for NetError {
@@ -52,7 +52,15 @@ pub struct Blocking;
 impl mailcraft_jmap::Http for Blocking {
     async fn send(&self, req: mailcraft_jmap::Request) -> mailcraft_jmap::Result<mailcraft_jmap::Response> {
         let r = http::Request { method: req.method, url: req.url, headers: req.headers, body: req.body, max: req.max };
-        let resp = http::send(&r)?;
+        let (resp, bare) = http::send_noting(&r)?;
+        // Sent on to another site, the sign-in left behind: its refusal isn't the password's
+        // (found in review: a domain's own /.well-known/jmap sending MailCraft on to its provider
+        // was said to have had the password refused).
+        if let Some(host) = bare.filter(|_| matches!(resp.status, 401 | 403)) {
+            return Err(mailcraft_jmap::Error::Protocol(format!(
+                "the address sent MailCraft on to {host}, another site's: MailCraft won't send the password there. To use that server, type the server's address ({host})"
+            )));
+        }
         Ok(mailcraft_jmap::Response { status: resp.status, body: resp.body })
     }
 }
@@ -101,14 +109,23 @@ pub fn list_folders(c: &Client, st: &mut State, account: &str) -> Result<Vec<Fol
 /// [`sync_folder_as`] for an account as it is now (the tests').
 #[cfg(test)]
 pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions) -> Result<SyncReport> {
-    sync_folder_as(c, st, store, account, folder, opts, store.removals(account))
+    sync_folder_as(c, st, store, account, folder, opts, store.removals(account), &mut || {})
 }
 
 /// Bring one folder's cache up to date, for a worker that started when its account had been
 /// removed `seen` times: a removal since, while the sync talks to the server, has it write
 /// nothing of the account again.
-pub fn sync_folder_as(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions, seen: u64) -> Result<SyncReport> {
-    Ok(block_on(mailcraft_jmap::sync_folder_as(&c.0, st, store, account, folder, opts, seen))?)
+pub fn sync_folder_as(
+    c: &Client,
+    st: &mut State,
+    store: &Store,
+    account: &str,
+    folder: &str,
+    opts: &SyncOptions,
+    seen: u64,
+    midway: &mut dyn Midway,
+) -> Result<SyncReport> {
+    Ok(block_on(mailcraft_jmap::sync_folder_as(&c.0, st, store, account, folder, opts, seen, midway))?)
 }
 
 /// What the server finds in a folder for a search (issue #4), brought into its list (unless the
@@ -150,6 +167,17 @@ pub fn identities(c: &Client) -> Result<Vec<mailcraft_model::Identity>> {
 /// Store a message in a folder (a draft, or the copy of a sent message).
 pub fn append(c: &Client, st: &State, folder: &str, raw: &[u8], keywords: &[&str]) -> Result<String> {
     Ok(block_on(mailcraft_jmap::append(&c.0, st, folder, raw, keywords))?)
+}
+
+/// Store a message in a folder unless it has one of this Message-ID: what was made.
+pub fn append_once(c: &Client, st: &State, folder: &str, raw: &[u8], keywords: &[&str], message_id: &str) -> Result<Option<mailcraft_jmap::Made>> {
+    Ok(block_on(mailcraft_jmap::append_once(&c.0, st, folder, raw, keywords, message_id))?)
+}
+
+/// Take out `made`, which [`append_once`] made, when the folder has another that comes before it:
+/// whether one is there then.
+pub fn keep_first(c: &Client, st: &State, folder: &str, message_id: &str, made: &mailcraft_jmap::Made) -> Result<bool> {
+    Ok(block_on(mailcraft_jmap::keep_first(&c.0, st, folder, message_id, made))?)
 }
 
 /// Send a message: stored in the Sent folder, then submitted.

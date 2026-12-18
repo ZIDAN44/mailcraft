@@ -231,8 +231,16 @@ impl AwaitingScan {
 
 impl Session {
     /// The folders a search looks in: the one on view, it and the folders inside it, its
-    /// account's (every account's from a unified view), or every account's.
+    /// account's (every account's from a unified view), or every account's. An AI agent's search
+    /// looks in those of accounts it sees alone (found in the tenth review: it counted, and asked
+    /// the servers of, those kept from it).
     pub(crate) fn scope_folders(&self, scope: SearchScope) -> Vec<(String, String)> {
+        let mut folders = self.scope_folders_all(scope);
+        folders.retain(|(a, _)| self.reaches(a));
+        folders
+    }
+
+    fn scope_folders_all(&self, scope: SearchScope) -> Vec<(String, String)> {
         let every = |a: &AccountState| a.folders.iter().filter(|f| f.selectable).map(|f| (a.config.id.clone(), f.path.clone())).collect::<Vec<_>>();
         match (scope, &self.view) {
             (SearchScope::Current, _) => self.view_folders(),

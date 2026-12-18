@@ -13,6 +13,7 @@ mod real_notify;
 mod real_pgp;
 mod real_pop;
 mod real_reminders;
+mod real_sealed_drafts;
 mod real_servers;
 mod real_sieve;
 mod real_vacation;

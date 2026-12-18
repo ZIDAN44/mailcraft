@@ -325,6 +325,12 @@ impl Client {
         self.user_agent = agent.and_then(mailcraft_model::user_agent);
         self
     }
+
+    /// Whether the server asked for the account's password and was given it: a request goes
+    /// without it until a server asks.
+    pub(crate) fn asked_sign_in(&self) -> bool {
+        !matches!(*self.scheme.borrow(), Scheme::Unknown)
+    }
 }
 
 /// Drop folders whose parent was dropped, repeating until every remaining parent is listed.
@@ -651,6 +657,7 @@ mod requests;
 mod rules;
 #[cfg(test)]
 use discover::autodiscover_answer;
+pub(crate) use discover::kept_url_ok;
 pub use discover::{autodiscover, autodiscover_as};
 use discover::{autodiscover_request, autodiscover_urls};
 pub(crate) use requests::into_messages;

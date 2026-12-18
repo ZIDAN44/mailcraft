@@ -30,13 +30,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"on"?: bool}"#),
         // Navigation
-        CommandSpec::new("folder.open", "Open folder", "Folder pane", open_folder).leaves_body().params(r#"{"account": string, "folder": string}"#),
-        CommandSpec::new("folder.unified", "All inboxes", "Folder pane › Favorites", unified).leaves_body().params(r#"{"role"?: "inbox"|"sent"|"drafts"|…}"#),
+        CommandSpec::new("folder.open", "Open folder", "Folder pane", open_folder).agents_free(MOVES).leaves_body().params(r#"{"account": string, "folder": string}"#),
+        CommandSpec::new("folder.unified", "All inboxes", "Folder pane › Favorites", unified).agents_free(MOVES).leaves_body().params(r#"{"role"?: "inbox"|"sent"|"drafts"|…}"#),
         CommandSpec::new("folder.outbox", "Outbox", "Folder pane", |s, _| {
             s.refresh_outbox();
             s.open_view(View::Outbox);
             Ok(json!({"messages": s.list.len()}))
-        }),
+        }).agents_free(MOVES),
         CommandSpec::new("outbox.send", "Send now", "Outbox", |s, v| match parse_key(v) {
             Some(k) => s.send_outbox_now(&k),
             None => s.send_outbox(),
@@ -46,7 +46,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .asks(),
         // Undo Send (issue #135): a message sent, still waiting, back into the form.
         CommandSpec::new("outbox.undoSend", "Undo send", "Outbox", |s, v| s.undo_send(p::u64(v, "id")))
-            .params(r#"{"id"?: number (a message held to be undone; else the newest)}"#),
+            .params(r#"{"id"?: number (a message held to be undone; else the newest)}"#)
+            // One of an account kept from agents is refused before an agent's is asked about.
+            .checks(|s, v| s.undo_send_reaches(p::u64(v, "id")))
+            // A send the user began, stopped by an AI agent (found in the twenty-first review).
+            .asks(),
         CommandSpec::new("options.undoSend", "Wait before sending, to undo Send", "File › Options › Mail", |s, v| {
             if let Some(n) = v.get("seconds") {
                 let n = n.as_u64().filter(|n| *n <= u64::from(crate::session::UNDO_SEND_MAX));
@@ -65,7 +69,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(json!({"minutes": s.prefs.save_drafts_minutes}))
         }).setting("save_drafts_minutes")
-        .params(r#"{"minutes"?: 0-99 (a message being written is saved this often while it changes; 0: never)}"#),
+        .params(r#"{"minutes"?: 0-99 (a message being written is saved this often while it changes; 0: never)}"#)
+        // Turned off by an AI agent, what the user writes is no longer kept (found in review).
+        .asks(),
         CommandSpec::new("options.startIn", "Start in", "File › Options › Mail", start_in).setting("start_in").params(
             r#"{"open"?: "firstInbox"|"allInboxes"|"last"|"folder" (what opens at the start), "account"?: string, "folder"?: string (the folder, for "folder")}"#,
         ),
@@ -73,24 +79,26 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let k = parse_key(v).or_else(|| s.reading.as_ref().map(|r| r.key.clone())).ok_or_else(|| CmdError::Params("`key` is required".into()))?;
             s.edit_outbox(&k)
         })
-        .params(r#"{"key"?: string}"#),
+        .params(r#"{"key"?: string}"#)
+        // Taken out of the Outbox, it isn't sent (found in the twenty-first review).
+        .asks(),
         // Folder › Actions
         CommandSpec::new("folder.create", "New folder", "Folder › New", |s, v| {
             let account = account_param(s, v)?;
             s.create_folder(&account, p::str(v, "parent").filter(|x| !x.is_empty()), p::req_str(v, "name")?)
-        })
+        }).on_shown_account()
         .params(r#"{"name": string, "parent"?: string, "account"?: string}"#)
         .when(has_account),
         CommandSpec::new("folder.rename", "Rename folder", "Folder › Actions", |s, v| {
             let account = account_param(s, v)?;
             s.rename_folder(&account, p::req_str(v, "folder")?, p::req_str(v, "name")?)
-        })
+        }).on_shown_account()
         .params(r#"{"folder": string, "name": string, "account"?: string}"#)
         .when(has_account),
         CommandSpec::new("folder.move", "Move folder", "Folder › Actions", |s, v| {
             let account = account_param(s, v)?;
             s.move_folder(&account, p::req_str(v, "folder")?, p::str(v, "parent").filter(|x| !x.is_empty()))
-        })
+        }).on_shown_account()
         .params(r#"{"folder": string, "parent"?: string (empty or absent: top level), "account"?: string}"#)
         .when(has_account),
         CommandSpec::new("folder.order", "Put folder in place", "Folder pane (dragged)", |s, v| {
@@ -101,38 +109,38 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 (None, Some(t)) => s.order_folder(&account, &folder, t, true),
                 (None, None) => Err(CmdError::Params("`before` or `after` (a folder) is required".into())),
             }
-        })
+        }).on_shown_account()
         .params(r#"{"folder": string, "before"?: string, "after"?: string (a folder: it goes beside it, moved into its folder first when it's in another), "account"?: string} (the folder pane's order, the user's own from then on)"#)
         .when(has_account),
         CommandSpec::new("folder.moveUp", "Move up", "Folder pane › folder menu", |s, v| {
             let account = account_param(s, v)?;
             s.reorder_folder(&account, p::req_str(v, "folder")?, -1)
-        })
+        }).on_shown_account()
         .params(r#"{"folder": string, "account"?: string}"#)
         .when(has_account),
         CommandSpec::new("folder.moveDown", "Move down", "Folder pane › folder menu", |s, v| {
             let account = account_param(s, v)?;
             s.reorder_folder(&account, p::req_str(v, "folder")?, 1)
-        })
+        }).on_shown_account()
         .params(r#"{"folder": string, "account"?: string}"#)
         .when(has_account),
         CommandSpec::new("folder.sortAZ", "Sort folders A to Z", "Folder pane › account menu", |s, v| {
             let account = account_param(s, v)?;
             s.folders_a_to_z(&account)
-        })
+        }).on_shown_account()
         .params(r#"{"account"?: string} (its folders back in A to Z order)"#)
         .when(has_account),
         CommandSpec::new("folder.delete", "Delete folder", "Folder › Actions", |s, v| {
             let account = account_param(s, v)?;
             s.delete_folder(&account, p::req_str(v, "folder")?, p::bool(v, "permanent").unwrap_or(false))
-        })
+        }).on_shown_account()
         .params(r#"{"folder": string, "permanent"?: bool, "account"?: string}"#)
         .when(has_account)
         .asks(),
         CommandSpec::new("folder.favorite", "Show in Favorites", "Folder › Favorites", |s, v| {
             let account = account_param(s, v)?;
             s.set_favorite(&account, p::req_str(v, "folder")?, p::bool(v, "on"))
-        })
+        }).on_shown_account()
         .params(r#"{"folder": string, "on"?: bool, "account"?: string}"#)
         .when(has_account),
         // A shared mailbox's mail left unread when looked at (issue #203). Not an organisation's
@@ -140,7 +148,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("folder.markReadWhenShown", "Mark as read in the reading pane", "Folder menu", |s, v| {
             let account = account_param(s, v)?;
             s.set_marks_read_when_shown(&account, p::req_str(v, "folder")?, p::bool(v, "on"))
-        })
+        }).on_shown_account()
         .params(r#"{"folder": string, "on"?: bool (none: switch; off: its mail and its subfolders' stays unread when shown in the reading pane), "account"?: string}"#)
         .when(has_account),
         CommandSpec::new("list.open", "Open message", "Message list", open_message).leaves_body().params(r#"{"key": "account:validity:uid:folder"}"#),
@@ -157,17 +165,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("list.selectNone", "Select none", "Message list", |s, _| {
             s.select_no_message();
             Ok(json!({"selected": s.selection.len()}))
-        })
+        }).agents_free(MOVES)
         .leaves_body(),
         // Issue #189: a heading folded away, or its mail shown again, as Outlook's groups.
-        CommandSpec::new("list.foldGroup", "Collapse this group", "Message list (a heading)", |s, v| s.fold_group(p::req_str(v, "heading")?, p::bool(v, "folded")))
+        CommandSpec::new("list.foldGroup", "Collapse this group", "Message list (a heading)", |s, v| s.fold_group(p::req_str(v, "heading")?, p::bool(v, "folded"))).agents_free(MOVES)
             .params(r#"{"heading": string (as the list shows it: "Today", a sender's name…), "folded"?: bool (default: the other way)}"#),
-        CommandSpec::new("list.collapseAll", "Collapse all groups", "Message list (a heading)", |s, _| s.fold_all(true)),
-        CommandSpec::new("list.expandAll", "Expand all groups", "Message list (a heading)", |s, _| s.fold_all(false)),
+        CommandSpec::new("list.collapseAll", "Collapse all groups", "Message list (a heading)", |s, _| s.fold_all(true)).agents_free(MOVES),
+        CommandSpec::new("list.expandAll", "Expand all groups", "Message list (a heading)", |s, _| s.fold_all(false)).agents_free(MOVES),
         // The heading the focus is on or under, as Outlook's Left and Right (the other way round
         // in a right-to-left window, which swaps the keys).
-        CommandSpec::new("list.foldFocused", "Collapse this group", "Message list", |s, _| s.fold_focused(true)).leaves_body().key("Left"),
-        CommandSpec::new("list.showFocused", "Expand this group", "Message list", |s, _| s.fold_focused(false)).leaves_body().key("Right"),
+        CommandSpec::new("list.foldFocused", "Collapse this group", "Message list", |s, _| s.fold_focused(true)).agents_free(MOVES).leaves_body().key("Left"),
+        CommandSpec::new("list.showFocused", "Expand this group", "Message list", |s, _| s.fold_focused(false)).agents_free(MOVES).leaves_body().key("Right"),
         CommandSpec::new("list.selectRange", "Select to here", "Message list (Shift+click)", |s, v| {
             let k = key_param(s, v)?;
             s.select_range(&k, p::bool(v, "add").unwrap_or(false))
@@ -184,20 +192,20 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("list.prevUnread", "Previous unread message", "Message list", |s, v| s.step_unread(true, p::bool(v, "folders").unwrap_or(false)))
             .leaves_body()
             .params(UNREAD),
-        CommandSpec::new("folderPane.next", "Next folder", "Folder pane", |s, _| s.step_folder(false)).leaves_body(),
-        CommandSpec::new("folderPane.prev", "Previous folder", "Folder pane", |s, _| s.step_folder(true)).leaves_body(),
+        CommandSpec::new("folderPane.next", "Next folder", "Folder pane", |s, _| s.step_folder(false)).agents_free(MOVES).leaves_body(),
+        CommandSpec::new("folderPane.prev", "Previous folder", "Folder pane", |s, _| s.step_folder(true)).agents_free(MOVES).leaves_body(),
         CommandSpec::new("folderPane.toggle", "Collapse or expand the folder open", "Folder pane", |s, _| match s.fold_of_open_folder() {
             Some(key) => s.run("view.collapse", &json!({ "key": key })),
             None => Ok(json!({"key": null})),
-        }),
-        CommandSpec::new("reading.scrollDown", "Scroll the message down", "Reading pane", |s, v| s.scroll_reading(true, v)).leaves_body().params(SCROLL),
-        CommandSpec::new("reading.scrollUp", "Scroll the message up", "Reading pane", |s, v| s.scroll_reading(false, v)).leaves_body().params(SCROLL),
+        }).agents_free(MOVES),
+        CommandSpec::new("reading.scrollDown", "Scroll the message down", "Reading pane", |s, v| s.scroll_reading(true, v)).agents_free(MOVES).leaves_body().params(SCROLL),
+        CommandSpec::new("reading.scrollUp", "Scroll the message up", "Reading pane", |s, v| s.scroll_reading(false, v)).agents_free(MOVES).leaves_body().params(SCROLL),
         // The window shows them in a list, with the user's own.
         CommandSpec::new("help.keys", "Keyboard shortcuts", "File › Options › General", |_, _| {
             let reg = registry();
             let keys = reg.all().iter().filter(|c| !c.shortcut.is_empty());
             Ok(json!({"keys": keys.map(|c| json!({"keys": c.shortcut, "command": c.id, "label": c.label})).collect::<Vec<_>>()}))
-        })
+        }).agents_free(READS)
         .leaves_body(),
         CommandSpec::new("list.first", "First message", "Message list", |s, _| s.move_focus(Toward::First)).leaves_body().key("Home"),
         CommandSpec::new("list.last", "Last message", "Message list", |s, _| s.move_focus(Toward::Last)).leaves_body().key("End"),
@@ -218,49 +226,49 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("list.extendPageUp", "Select a page up", "Message list", |s, v| s.extend_selection(Toward::By(-page(v)))).leaves_body()
             .key("Shift+PageUp")
             .params(PAGE),
-        CommandSpec::new("list.filter", "Filter", "Message list", filter).leaves_body()
+        CommandSpec::new("list.filter", "Filter", "Message list", filter).agents_free(MOVES).leaves_body()
             .params(r#"{"value": "all"|"unread"|"flagged"|"attachments"|"categorized"|"important"|"toMe"}"#),
-        CommandSpec::new("list.messages", "List messages", "Message list", list_messages).leaves_body().params(r#"{"limit"?: number}"#),
-        CommandSpec::new("message.read", "Read message", "Reading pane", read_message).params(r#"{"key"?: string}"#),
+        CommandSpec::new("list.messages", "List messages", "Message list", list_messages).agents_free(READS).leaves_body().params(r#"{"limit"?: number}"#),
+        CommandSpec::new("message.read", "Read message", "Reading pane", read_message).agents_free_when(|_, v| v.get("key").is_none(), "reads the message already open; naming another opens it, which marks it read and may load its web pictures").params(r#"{"key"?: string}"#),
         CommandSpec::new("message.popOut", "Open in new window", "Message list › Open", |s, v| {
             let k = match parse_key(v) {
                 // One of the user's own replies the open conversation shows from Sent Items (#148).
                 Some(k) if s.reading.as_ref().is_some_and(|r| r.aside.iter().any(|m| m.key == k)) => k,
                 Some(_) => key_param(s, v)?,
                 None => s
-                    .focus
-                    .clone()
-                    .or_else(|| s.selection.first().cloned())
+                    .message_in_focus()
                     .or_else(|| s.reading.as_ref().map(|r| r.key.clone()))
                     .ok_or_else(|| CmdError::Disabled("select a message first".into()))?,
             };
             s.pop_out(&k)
         })
-        .params(r#"{"key"?: string}"#),
+        .on_message_in_focus()
+        .params(r#"{"key"?: string (else the message with the focus)}"#),
         // Enter in the list opens what's selected, as a double-click does (issue #92): a draft to
         // go on writing, other mail in a window of its own.
-        CommandSpec::new("list.openItem", "Open", "Message list › Open", |s, _| {
-            let k = s
-                .focus
-                .clone()
-                .or_else(|| s.selection.first().cloned())
-                .ok_or_else(|| CmdError::Disabled("select a message first".into()))?;
+        CommandSpec::new("list.openItem", "Open", "Message list › Open", |s, v| {
+            let k = match v.get("key") {
+                Some(_) => key_param(s, v)?,
+                None => s.message_in_focus().ok_or_else(|| CmdError::Disabled("select a message first".into()))?,
+            };
             let draft = s.view_role() == Some(FolderRole::Drafts) || s.summary(&k).is_some_and(|m| m.flags.draft);
             if draft { s.edit_draft(&k) } else { s.pop_out(&k) }
         })
+        .on_message_in_focus()
+        .params(r#"{"key"?: string (else the message with the focus)}"#)
         .key("Enter"),
         // Issue #461: answered from its window, the answer is written in a window of its own.
-        CommandSpec::new("message.reply", "Reply", "Message window", |s, v| reply_in_window(s, v, ReplyMode::Reply))
+        CommandSpec::new("message.reply", "Reply", "Message window", |s, v| reply_in_window(s, v, ReplyMode::Reply)).agents_begin(Begins::Answer)
             .params(r#"{"key": string (the window's message)}"#),
-        CommandSpec::new("message.replyAll", "Reply all", "Message window", |s, v| reply_in_window(s, v, ReplyMode::ReplyAll))
+        CommandSpec::new("message.replyAll", "Reply all", "Message window", |s, v| reply_in_window(s, v, ReplyMode::ReplyAll)).agents_begin(Begins::Answer)
             .params(r#"{"key": string (the window's message)}"#),
-        CommandSpec::new("message.forward", "Forward", "Message window", |s, v| reply_in_window(s, v, ReplyMode::Forward))
+        CommandSpec::new("message.forward", "Forward", "Message window", |s, v| reply_in_window(s, v, ReplyMode::Forward)).agents_begin(Begins::Answer)
             .params(r#"{"key": string (the window's message)}"#),
         CommandSpec::new("message.closeWindow", "Close the message window", "Message window", |s, v| {
             let k = parse_key(v).ok_or_else(|| CmdError::Params("`key` is required".into()))?;
             s.close_window(&k);
             Ok(json!({"windows": s.windows.len()}))
-        })
+        }).agents_free(MOVES)
         .params(r#"{"key": string}"#),
         // Issue #391: a message window goes on to the next message in the list, or back, as
         // Outlook's arrows do.
@@ -270,27 +278,44 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("message.windowPrevious", "Previous message", "Message window", |s, v| step_window(s, v, -1))
             .key("Ctrl+,")
             .params(r#"{"key": string (the window's message)}"#),
-        CommandSpec::new("message.source", "View message source", "View › Message (and a message's right-click menu)", message_source)
+        CommandSpec::new("message.source", "View message source", "View › Message (and a message's right-click menu)", message_source).agents_free("shows a message's source, read from this computer or its own server: not marked read, and none of its pictures load")
             .params(r#"{"key"?: string (default: the message read, else the one with the focus), "headers"?: bool (the text: its header only)}"#),
         CommandSpec::new("message.closeSource", "Close the message source", "Message source window", |s, v| {
             let k = parse_key(v).ok_or_else(|| CmdError::Params("`key` is required".into()))?;
             s.close_source(&k);
             Ok(json!({"sources": s.sources.len()}))
-        })
+        }).agents_free(MOVES)
         .params(r#"{"key": string}"#),
-        CommandSpec::new("message.saveAs", "Save as", "File › Save as", save_message).params(r#"{"path": string}"#).when(has_reading)
-            .asks(),
-        CommandSpec::new("message.exportPdf", "Save as PDF", "File › Save as", export_pdf).params(r#"{"path": string}"#).when(has_reading)
-            .asks(),
-        CommandSpec::new("message.showPictures", "Show pictures", "Reading pane", |s, v| s.show_pictures(p::bool(v, "always").unwrap_or(false)))
-            .params(r#"{"always"?: bool}"#)
+        CommandSpec::new("message.saveAs", "Save as", "File › Save as", |s, v| {
+            save_message(s, v)
+        })
+        .on_open_message()
+        .params(r#"{"path": string, "key"?: string (the message open)}"#)
+        .when(has_reading)
+        .asks(),
+        CommandSpec::new("message.exportPdf", "Save as PDF", "File › Save as", |s, v| {
+            export_pdf(s, v)
+        })
+        .on_open_message()
+        .params(r#"{"path": string, "key"?: string (the message open)}"#)
+        .when(has_reading)
+        .asks(),
+        CommandSpec::new("message.showPictures", "Show pictures", "Reading pane", |s, v| {
+            s.show_pictures(p::bool(v, "always").unwrap_or(false))
+        })
+        .on_open_message()
+            .params(r#"{"always"?: bool, "key"?: string (the message open)}"#)
             .when(has_reading)
             .asks(),
-        CommandSpec::new("message.blockPictures", "Don't show pictures from this sender", "Reading pane", |s, _| s.block_pictures())
-            .when(has_reading),
+        CommandSpec::new("message.blockPictures", "Don't show pictures from this sender", "Reading pane", |s, _| {
+            s.block_pictures()
+        })
+        .on_open_message()
+        .params(r#"{"key"?: string (the message open)}"#)
+        .when(has_reading),
         toggle!("view.html", "Show HTML formatted", "View › Messages", show_html),
         // Search
-        CommandSpec::new("search.run", "Search", "Search box", search).leaves_body().key("Mod+E").params(
+        CommandSpec::new("search.run", "Search", "Search box", search).agents_free_when(|_, v| p::bool(v, "remember") != Some(true), "searches the mail on this computer; not kept among the recent searches, where it would push out one of the user's").leaves_body().key("Mod+E").params(
             r#"{"query": string, "scope"?: "current"|"subfolders"|"mailbox"|"all" (kept for the next searches; default: the last one), "remember"?: bool (among the recent searches), "background"?: bool (found as the window steps it, `pending` until done; default: as searches run, settled for the CLI and scripts)}"#,
         ),
         CommandSpec::new("search.remember", "Remember a search", "Search box (left with a search in it)", |s, v| {
@@ -304,7 +329,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }).leaves_body()
         .when(|s| s.recent_searches().is_empty().then_some("no recent searches")),
         // Home › Quick Steps
-        CommandSpec::new("quickStep.list", "Quick Steps", "Home › Quick Steps", |s, _| Ok(json!(s.prefs.quick_steps))),
+        CommandSpec::new("quickStep.list", "Quick Steps", "Home › Quick Steps", |s, _| Ok(json!(s.prefs.quick_steps))).agents_free(READS),
         CommandSpec::new("quickStep.create", "New Quick Step", "Home › Quick Steps", |s, v| {
             let forward = quick_forward(v)?.flatten();
             let actions = match quick_actions(v)? {
@@ -316,24 +341,28 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(QUICK_STEP_PARAMS)
         // Mail forwarded to whoever it names: agents are asked each time.
-        .asks_when(forwards),
+        .asks(),
         CommandSpec::new("quickStep.edit", "Edit Quick Step", "Home › Quick Steps", |s, v| {
             let actions = quick_actions(v)?;
             s.edit_quick_step(p::req_str(v, "name")?, p::str(v, "newName"), actions, quick_forward(v)?)
         })
         .params(r#"{"name": string, "newName"?: string, "actions"?: […], "forward"?: {…} | null (as quickStep.create; null: none)}"#)
-        // Mail forwarded to whoever it names: agents are asked each time.
-        .asks_when(forwards),
+        // Mail forwarded to whoever it names: agents are asked each time. So is any change of one
+        // that forwards, its name too, or of what one does: the user runs it as they made it, with
+        // no Undo (found in the twenty-sixth review: asked about only with a `forward`).
+        .asks(),
         CommandSpec::new("quickStep.delete", "Delete Quick Step", "Home › Quick Steps", |s, v| s.delete_quick_step(p::req_str(v, "name")?))
-            .params(r#"{"name": string}"#),
+            .params(r#"{"name": string}"#)
+            // What the user set up, gone with no Undo (found in the twenty-third review: unasked).
+            .asks(),
         CommandSpec::new("quickStep.run", "Do a Quick Step", "Home › Quick Steps", |s, v| {
             let index = p::u64(v, "index").and_then(|i| usize::try_from(i).ok());
             s.run_quick_step(p::str(v, "name"), index)
         })
         .params(r#"{"name"?: string, "index"?: number (from 0)}"#)
         .on_selection(has_selection)
-        // One that forwards sends mail: agents are asked each time.
-        .asks_when(|s, v| s.quick_step_forwards(p::str(v, "name"), p::u64(v, "index").and_then(|i| usize::try_from(i).ok()))),
+        // One that forwards sends mail, or moves or deletes it: agents are asked each time.
+        .asks(),
         quick_step!(1),
         quick_step!(2),
         quick_step!(3),
@@ -344,7 +373,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         quick_step!(8),
         quick_step!(9),
         // Search Folders
-        CommandSpec::new("searchFolder.list", "Search Folders", "Folder pane › Search Folders", |s, _| Ok(json!(s.prefs.search_folders))),
+        CommandSpec::new("searchFolder.list", "Search Folders", "Folder pane › Search Folders", |s, _| Ok(json!(s.prefs.search_folders))).agents_free(READS),
         CommandSpec::new("searchFolder.create", "New Search Folder", "Folder pane › Search Folders", |s, v| {
             s.create_search_folder(p::req_str(v, "name")?, p::req_str(v, "query")?)
         })
@@ -356,17 +385,19 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("searchFolder.delete", "Delete Search Folder", "Folder pane › Search Folders", |s, v| {
             s.delete_search_folder(p::req_str(v, "name")?)
         })
-        .params(r#"{"name": string (its messages stay where they are)}"#),
+        .params(r#"{"name": string (its messages stay where they are)}"#)
+        // What the user set up, gone with no Undo (found in the twenty-third review: unasked).
+        .asks(),
         CommandSpec::new("searchFolder.open", "Open Search Folder", "Folder pane › Search Folders", |s, v| {
             s.open_search_folder(p::req_str(v, "name")?)
-        }).leaves_body()
+        }).agents_free(MOVES).leaves_body()
         .params(r#"{"name": string}"#),
-        CommandSpec::new("search.clear", "Clear search", "Search box", |s, _| Ok(json!({"results": s.run_search("", SearchScope::All)}))).leaves_body()
+        CommandSpec::new("search.clear", "Clear search", "Search box", |s, _| Ok(json!({"results": s.run_search("", SearchScope::All)}))).agents_free(MOVES).leaves_body()
             .key("Escape"),
         CommandSpec::new("search.server", "Search the server", "Search › end of the results", |s, _| s.search_server())
             .when(|s| s.search.is_none().then_some("search for something first")),
         // Everything exchanged with one person (issue #178).
-        CommandSpec::new("person.activity", "Everything with this person", "Message › a name above it › its card", person_activity)
+        CommandSpec::new("person.activity", "Everything with this person", "Message › a name above it › its card", person_activity).agents_free(READS)
             .params(r#"{"email": string, "query"?: string (narrows each part: the mail as a search does, the rest by words), "limit"?: number (of each part; default 20)}"#),
         CommandSpec::new("folder.more", "Show more from the server", "Folder › end of the list", |s, v| {
             let (account, folder) = match (p::str(v, "account"), p::str(v, "folder")) {
@@ -388,7 +419,9 @@ pub(super) fn sync_folder(s: &mut Session, _: &Value) -> CmdResult {
     // In Calendar, People, Tasks or Notes, what they show is read again, as Outlook's Update
     // Folder does there (issue #142): the mail folder still chosen behind them was.
     if s.module != crate::Module::Mail {
-        let accounts: Vec<String> = s.accounts.iter().filter(|a| a.config.has_server()).map(|a| a.config.id.clone()).collect();
+        // An AI agent's reaches those it sees alone (found in the tenth review), as below.
+        let accounts: Vec<String> =
+            s.accounts.iter().filter(|a| a.config.has_server() && s.reaches(&a.config.id)).map(|a| a.config.id.clone()).collect();
         for account in &accounts {
             let job = mailcraft_model::Job::SyncDav { account: account.clone() };
             if !s.jobs.contains(&job) {
@@ -398,11 +431,12 @@ pub(super) fn sync_folder(s: &mut Session, _: &Value) -> CmdResult {
         return Ok(json!({"accounts": accounts.len()}));
     }
     let mut n = 0;
-    let folders: Vec<(String, String)> = match &s.view {
+    let mut folders: Vec<(String, String)> = match &s.view {
         View::Folder { account, folder } => vec![(account.clone(), folder.clone())],
         View::Unified { role } => s.accounts.iter().filter_map(|a| a.folder(*role).map(|f| (a.config.id.clone(), f.path.clone()))).collect(),
         View::Empty | View::Outbox => Vec::new(),
     };
+    folders.retain(|(a, _)| s.reaches(a));
     for (account, folder) in folders {
         if s.account(&account).is_some_and(|a| !a.is_local()) {
             s.push_job(mailcraft_model::Job::SyncFolder { account, folder });
@@ -450,7 +484,8 @@ pub(super) fn unified(s: &mut Session, v: &Value) -> CmdResult {
         None => FolderRole::Inbox,
     };
     s.open_view(View::Unified { role });
-    Ok(json!({"messages": s.list.len()}))
+    // An AI agent's counts those of accounts it sees (found in the tenth review).
+    Ok(json!({"messages": s.list.iter().filter(|m| s.reaches(&m.key.account)).count()}))
 }
 
 pub(super) const QUICK_STEP_PARAMS: &str = r#"{"name": string, "actions": [{"do": "markRead"|"flag"|"pin"} | {"do": "categorize", "value": name} | {"do": "moveTo", "value": folder} | {"do": "moveToRole", "value": "archive"|"trash"|…} | {"do": "delete"}] (a move comes last; one at most), "forward"?: {"to": addresses, "addToSubject"?: string} (each message forwarded and sent first; actions may then be left out)}"#;
@@ -463,9 +498,13 @@ pub(super) fn quick_actions(v: &Value) -> Result<Option<Vec<mailcraft_model::org
     }
 }
 
-/// Whether a Quick Step made or changed with `v` forwards mail (`forward` given, not `null`).
-fn forwards(_: &Session, v: &Value) -> bool {
-    v.get("forward").is_some_and(|f| !f.is_null())
+impl Session {
+    /// The Quick Step `quickStep.edit` with `v` changes, as it is and as it would be; `None` when
+    /// it would be refused.
+    pub fn quick_step_edited(&self, v: &Value) -> Option<(crate::session::quick_steps::QuickStep, crate::session::quick_steps::QuickStep)> {
+        let (actions, forward) = (quick_actions(v).ok()?, quick_forward(v).ok()?);
+        self.quick_step_changed(p::str(v, "name")?, p::str(v, "newName"), actions, forward).ok().map(|(_, was, now)| (was, now))
+    }
 }
 
 /// A Quick Step's `forward`: not given (`None`), taken away (`null`), or what it is.
@@ -673,7 +712,10 @@ pub(super) fn search(s: &mut Session, v: &Value) -> CmdResult {
     let scope = match p::str(v, "scope") {
         Some(x) => {
             let scope = SearchScope::from_code(x).ok_or_else(|| CmdError::Params(format!("no search scope `{x}`")))?;
-            s.prefs.search_scope = scope;
+            // The user's setting, not an AI agent's, whose search looks there this once.
+            if !s.for_agent.get() {
+                s.prefs.search_scope = scope;
+            }
             scope
         }
         None => s.prefs.search_scope,
