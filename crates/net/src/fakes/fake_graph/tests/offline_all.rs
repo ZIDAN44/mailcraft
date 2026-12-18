@@ -449,7 +449,9 @@ fn the_worker_lists_a_whole_folder_once_while_its_messages_come() {
     let all_here = |s: &mailcraft_store::Store| {
         s.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.len() == 2500 && f.messages.iter().all(|m| s.has_body(&m.key)))
     };
-    until(&pool, "every message downloaded", |_| all_here(&store));
+    // Under a minute alone (15 seconds here), past it on a Windows runner busy with every other
+    // test: a whole minute and only 1,300 of them come.
+    crate::waiting::until_within(&pool, Duration::from_secs(300), "every message downloaded", |_| all_here(&store));
     pool.submit(Job::Remove { account: "a1".into() });
     // Later pages of the Inbox's listing: the whole listing's second and third, once (each
     // batch's whole listing again asked them every time).
