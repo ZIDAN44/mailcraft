@@ -400,3 +400,17 @@ fn an_answer_told_as_sent_moves_its_invitation_at_once() {
     assert_eq!(after, before, "the calendar as it was: nothing read in it");
     assert!(parts(&s, &uid).iter().all(|e| !e.dirty), "stored");
 }
+
+/// The answered message's folder not listed now (the online archive left out of a listing the
+/// server refused): it isn't moved out of where it may be (into the account's Deleted Items).
+#[test]
+fn an_answered_message_in_a_folder_not_listed_stays() {
+    let mut s = sample_session("answered-unlisted");
+    let uid = "grade@studio.example";
+    deliver(&mut s, 1, ZOE, "REQUEST", &[invitation(uid, "Grade review", 0)], NOW);
+    // Not listed, with the message still open.
+    s.accounts.iter_mut().filter(|a| a.config.id == "sample").for_each(|a| a.folders.retain(|f| f.path != "INBOX"));
+    let r = s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    assert_eq!(r["moved"], 0, "{r}");
+    assert!(!has(&mut s, "Trash", "REQUEST 1"));
+}

@@ -170,8 +170,10 @@ impl Session {
         let mut keys: Vec<MessageKey> = Vec::new();
         // The message answered, wherever it is (not out of Sent Items, Drafts or the Outbox).
         if let Some(k) = also {
-            // Nor out of another mailbox (the online archive, a shared one) into the account's.
-            let (role, elsewhere) = self.folder(&k.account, &k.folder).map_or((None, false), |f| (Some(f.look()), f.mailbox.is_some()));
+            // Nor out of another mailbox (the online archive, a shared one) into the account's,
+            // nor out of a folder not listed now (the archive, left out of a listing refused): it
+            // may be one.
+            let (role, elsewhere) = self.folder(&k.account, &k.folder).map_or((None, true), |f| (Some(f.look()), f.mailbox.is_some()));
             if k.folder != to && !elsewhere && !matches!(role, Some(FolderRole::Trash | FolderRole::Sent | FolderRole::Drafts)) && k.folder != OUTBOX
             {
                 keys.push(k.clone());
