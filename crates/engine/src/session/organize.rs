@@ -629,8 +629,9 @@ impl Session {
                         }
                     }
                     RuleAction::MoveTo(f) => dest = own(self.folder(&a, &f).map(|f| f.path.clone())).or(dest),
-                    RuleAction::MoveToRole(r) => dest = own(self.account(&a).and_then(|x| x.folder(r)).map(|f| f.path.clone())).or(dest),
-                    RuleAction::Delete => dest = own(self.account(&a).and_then(|x| x.folder(FolderRole::Trash)).map(|f| f.path.clone())).or(dest),
+                    // The folder of that role near it (in the online archive, the archive's bin).
+                    RuleAction::MoveToRole(r) => dest = own(self.role_folder_near(&a, &m.key.folder, r)).or(dest),
+                    RuleAction::Delete => dest = own(self.role_folder_near(&a, &m.key.folder, FolderRole::Trash)).or(dest),
                     RuleAction::MoveToAccount { account, folder } => {
                         dest = self.folder(&account, &folder).map(|f| (f.account.clone(), f.path.clone())).or(dest);
                     }
@@ -794,7 +795,7 @@ impl Session {
         self.folders_ready(folders)?;
         for (a, f) in folders {
             // Deleted Items and Junk aren't cleaned up into Deleted Items.
-            if self.folder(a, f).is_none_or(|x| matches!(x.role, FolderRole::Trash | FolderRole::Junk)) {
+            if self.folder(a, f).is_none_or(|x| matches!(x.look(), FolderRole::Trash | FolderRole::Junk)) {
                 continue;
             }
             let msgs: Vec<SharedSummary> = self.folder_state(a, f).messages.iter().filter(|m| !m.flags.deleted).cloned().collect();
@@ -830,9 +831,9 @@ impl Session {
             return Ok(serde_json::json!({ "moved": 0, "conversations": looked }));
         }
         // Through the selection, so it can be undone like any move.
-        let n = gone.len();
         self.selection = gone;
-        self.move_selection(MoveTarget::Role(FolderRole::Trash))?;
+        // What moved (none of what's in its Deleted Items already).
+        let n = self.move_selection(MoveTarget::Role(FolderRole::Trash))?["moved"].as_u64().and_then(|n| usize::try_from(n).ok()).unwrap_or(0);
         let what = if n == 1 { "1 message".to_string() } else { format!("{n} messages") };
         self.notice(format!("Clean Up moved {what} to Deleted Items"), false);
         Ok(serde_json::json!({ "moved": n, "conversations": looked }))

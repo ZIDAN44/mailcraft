@@ -83,3 +83,21 @@ fn the_archive_isnt_named_as_a_folder_of_the_account() {
     assert!(paths.contains(&("Online Archive - riley@contoso.example/Keep", false)), "{paths:?}");
     assert!(paths.contains(&("Online Archive - riley@contoso.example (100)/Keep", true)), "{paths:?}");
 }
+
+/// The archive out of reach as it's listed (the connection lost): the listing fails as a whole, so
+/// the folders listed before stay, the archive's with them, rather than its being taken for gone.
+#[test]
+fn an_archive_out_of_reach_fails_the_listing() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let root = d.folder("Top of Information Store", None, Some("archivemsgfolderroot"), "IPF.Note");
+    d.folder("Old", Some(&root), None, "IPF.Note");
+    d.archive_unreachable = true;
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let mut st = crate::jmap::State::default();
+    assert!(crate::ews::list_folders(&c, &mut st, "a1").is_err());
+    server.data.lock().unwrap().archive_unreachable = false;
+    let folders = crate::ews::list_folders(&c, &mut st, "a1").unwrap();
+    assert!(folders.iter().any(|f| f.path == "Online Archive - riley@contoso.example/Old"));
+}

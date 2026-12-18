@@ -47,6 +47,9 @@ impl Client {
         }
         match self.archive_folders(&top) {
             Ok(a) => out.extend(a),
+            // The connection lost: the listing stops, so the archive isn't taken for gone (its
+            // open folder left, its paths dropped) until the next.
+            Err(e @ (NetError::Io(_) | NetError::Closed(_) | NetError::Tls(_))) => return Err(e),
             Err(e) => log::info!("no online archive: {e}"),
         }
         // Exchange's public folders, under a folder of their own (a server without them, or

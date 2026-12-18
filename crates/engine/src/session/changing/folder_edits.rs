@@ -471,10 +471,11 @@ impl Session {
         Ok(serde_json::json!({ "moved": moved }))
     }
 
-    /// The folder of role `r` (Deleted Items, say) a message in `folder` goes to: in the
-    /// account's online archive (a mailbox of the account's own address) the archive's own, as
-    /// Outlook does, and its Deleted Items or none (what's deleted there isn't taken out of the
-    /// archive); elsewhere, a shared mailbox's folders too, the account's.
+    /// The folder of role `r` (Deleted Items, say) a message in `folder` goes to. In the account's
+    /// online archive (a mailbox of the account's own address): the archive's own Deleted Items,
+    /// as Outlook's, or none when it isn't known (what's deleted there isn't taken out of the
+    /// archive); for the roles the archive hasn't (Archive, Junk Email), the account's. Elsewhere,
+    /// a shared mailbox's folders too, the account's.
     pub fn role_folder_near(&self, account: &str, folder: &str, r: FolderRole) -> Option<String> {
         let acc = self.account(account)?;
         let own = acc.config.email.as_str();

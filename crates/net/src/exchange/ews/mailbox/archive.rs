@@ -14,15 +14,22 @@ impl Client {
     /// as the account's, with no mailbox named and no other routing; they're noted in
     /// `archive_roles`, the archive's Deleted Items as its bin.
     pub(super) fn archive_folders(&self, top: &str) -> Result<Vec<Mailbox>> {
+        // What the last listing found isn't taken for this one's, whatever comes.
+        self.archive_roles.borrow_mut().clear();
         let ids: String = [ARCHIVE_ROOT, ARCHIVE_TRASH].iter().map(|n| format!("<t:DistinguishedFolderId Id=\"{n}\"/>")).collect();
         let found = self.call(&format!(
             "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>\
-             <t:FieldURI FieldURI=\"folder:DisplayName\"/></t:AdditionalProperties></m:FolderShape><m:FolderIds>{ids}</m:FolderIds></m:GetFolder>"
+             <t:FieldURI FieldURI=\"folder:DisplayName\"/><t:FieldURI FieldURI=\"folder:TotalCount\"/>\
+             <t:FieldURI FieldURI=\"folder:UnreadCount\"/></t:AdditionalProperties></m:FolderShape><m:FolderIds>{ids}</m:FolderIds></m:GetFolder>"
         ));
-        let (found, trash_name) = match found {
+        let (found, bin) = match found {
             Ok(doc) => {
-                let name = messages(&doc).get(1).and_then(|m| m.find("DisplayName")).map(|n| n.text.trim().to_string()).filter(|n| !n.is_empty());
-                (folder_ids(&doc), name)
+                // The bin as the server has it: its name and counts.
+                let bin = messages(&doc).get(1).and_then(|m| m.find("Folder")).map(|f| {
+                    let name = f.text_of("DisplayName").map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+                    (name, count_of(f, "TotalCount"), count_of(f, "UnreadCount"))
+                });
+                (folder_ids(&doc), bin)
             }
             // A server that refuses to be asked (one whose schema hasn't the archive's
             // folders): none.
@@ -40,18 +47,13 @@ impl Client {
         for mut m in self.mail_folders(&root, &[], MAX_FOLDERS.saturating_sub(1))? {
             // One whose parent isn't said goes under the one named for the archive.
             m.parent = m.parent.or_else(|| Some(root_id.clone()));
-            // Its Outbox stays out, as the mailbox's own does.
-            if m.parent.as_deref() == Some(root_id.as_str()) && is_outbox(&m) {
-                continue;
-            }
             out.push(m);
         }
-        if let Some(t) = &trash {
-            with_bin(&mut out, t, trash_name);
+        if let (Some(t), Some(bin)) = (&trash, bin) {
+            with_bin(&mut out, t, bin);
         }
         keep_rooted(&mut out);
         let mut roles = self.archive_roles.borrow_mut();
-        roles.clear();
         for m in &out {
             let role = if trash.as_deref() == Some(m.id.as_str()) { FolderRole::Trash } else { FolderRole::Other };
             roles.insert(m.id.clone(), role);
@@ -60,24 +62,19 @@ impl Client {
     }
 }
 
-/// Whether a folder right under the archive's root is one of the server's bookkeeping folders
-/// the mailbox's own listing keeps out (its Outbox).
-fn is_outbox(m: &Mailbox) -> bool {
-    m.name.eq_ignore_ascii_case("outbox")
-}
-
 /// The name the archive's folder has in the list (as Outlook names it, with the address).
 pub(crate) fn archive_name(email: &str) -> String {
     format!("Online Archive - {email}")
 }
 
-/// The archive's Deleted Items (`bin`, named `name`) among its folders `out` (its root first),
-/// even past the folders listed: what's deleted in the archive goes there.
-fn with_bin(out: &mut Vec<Mailbox>, bin: &str, name: Option<String>) {
+/// The archive's Deleted Items (`bin`, its name and counts as the server gave them) among its
+/// folders `out` (its root first), even past the folders listed: what's deleted in the archive
+/// goes there.
+fn with_bin(out: &mut Vec<Mailbox>, bin: &str, (name, total, unread): (Option<String>, u32, u32)) {
     let Some(root) = out.first().map(|m| m.id.clone()) else { return };
     if !out.iter().any(|m| m.id == bin) {
         let name = name.unwrap_or_else(|| "Deleted Items".into());
-        out.push(Mailbox { id: bin.to_string(), name, parent: Some(root), role: FolderRole::Other, total: 0, unread: 0 });
+        out.push(Mailbox { id: bin.to_string(), name, parent: Some(root), role: FolderRole::Other, total, unread });
     }
 }
 
@@ -93,10 +90,10 @@ mod tests {
     #[test]
     fn the_bin_is_there_past_the_folders_listed() {
         let mut out = vec![folder("R", None), folder("F1", Some("R"))];
-        with_bin(&mut out, "B", Some("Éléments supprimés".into()));
+        with_bin(&mut out, "B", (Some("Éléments supprimés".into()), 12, 3));
         let bin = out.iter().find(|m| m.id == "B").unwrap();
-        assert_eq!((bin.name.as_str(), bin.parent.as_deref()), ("Éléments supprimés", Some("R")));
-        with_bin(&mut out, "B", None);
+        assert_eq!((bin.name.as_str(), bin.parent.as_deref(), bin.total, bin.unread), ("Éléments supprimés", Some("R"), 12, 3));
+        with_bin(&mut out, "B", (None, 0, 0));
         assert_eq!(out.iter().filter(|m| m.id == "B").count(), 1);
     }
 }

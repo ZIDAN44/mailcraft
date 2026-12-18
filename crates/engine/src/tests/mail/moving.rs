@@ -126,7 +126,8 @@ fn a_move_undone_brings_the_mail_back_with_its_source() {
 
 /// Mail deleted in an Exchange account's online archive (a mailbox of the account's own address)
 /// goes to the archive's own Deleted Items, as Outlook's does, and is deleted for good from
-/// there; a shared mailbox's goes to the account's, as before. Each went to the account's.
+/// there; a shared mailbox's goes to the account's, as before. Before, the archive's went to the
+/// account's Deleted Items too.
 #[test]
 fn mail_deleted_in_the_online_archive_stays_in_it() {
     let mut s = Session::open(Some(temp("archive-delete")), mailcraft_model::dates::Clock::new(NOW, 0));
@@ -206,4 +207,69 @@ fn mail_deleted_in_the_online_archive_stays_in_it() {
     s.run("list.select", &json!({"key": k})).unwrap();
     assert!(s.run("mail.delete", &json!({})).is_err());
     assert!(moved_to(&s.take_jobs()).is_none());
+}
+
+/// An account with an online archive (folders `Old` and its Deleted Items, with a message in
+/// `Old`): its id, and the paths of `Old` and the archive's Deleted Items.
+fn with_archive(s: &mut Session) -> (String, String, String) {
+    let email = "zoe@example.org";
+    let id = s.run("account.add", &json!({"email": email, "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let f = |path: &str, role, mailbox: Option<&str>, there| mailcraft_model::Folder {
+        account: id.clone(),
+        path: path.into(),
+        delimiter: Some('/'),
+        role,
+        selectable: true,
+        mailbox: mailbox.map(str::to_string),
+        mailbox_role: there,
+        ..Default::default()
+    };
+    let top = "Online Archive - zoe@example.org";
+    let (old, bin) = (format!("{top}/Old"), format!("{top}/Deleted Items"));
+    s.apply(Event::Folders {
+        account: id.clone(),
+        folders: vec![
+            f("INBOX", FolderRole::Inbox, None, FolderRole::Other),
+            f("Trash", FolderRole::Trash, None, FolderRole::Other),
+            f(top, FolderRole::Other, Some(email), FolderRole::Other),
+            f(&old, FolderRole::Other, Some(email), FolderRole::Other),
+            f(&bin, FolderRole::Other, Some(email), FolderRole::Trash),
+        ],
+    });
+    let store = s.store.clone().unwrap();
+    for (path, uid) in [(old.as_str(), 1), (bin.as_str(), 1)] {
+        let key = MessageKey { account: id.clone(), folder: path.into(), validity: 9, uid };
+        let m = Summary { key, subject: "Kept".into(), message_id: format!("{path}@x.example"), date: NOW - 3600, ..Default::default() };
+        store
+            .save_folder(&id, path, &mailcraft_store::FolderState { validity: 9, uid_next: 2, messages: vec![m.into()], ..Default::default() })
+            .unwrap();
+        s.apply(Event::FolderChanged { account: id.clone(), folder: path.into() });
+    }
+    s.take_jobs();
+    (id, old, bin)
+}
+
+/// In the online archive, Delete All and a rule that deletes send mail to the archive's Deleted
+/// Items, and Delete All in that one empties it for good, as the account's own: they all used the
+/// account's Deleted Items, and the archive's bin's mail was moved into it, not deleted.
+#[test]
+fn the_online_archives_bin_is_used_by_delete_all_and_rules() {
+    let mut s = Session::open(Some(temp("archive-empty")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let (id, old, bin) = with_archive(&mut s);
+    s.run("folder.empty", &json!({"account": id, "folder": bin})).unwrap();
+    let jobs = s.take_jobs();
+    assert!(jobs.iter().any(|j| matches!(j, Job::Apply { op: Op::EmptyFolder { path }, .. } if *path == bin)), "{jobs:?}");
+    s.run("folder.empty", &json!({"account": id, "folder": old})).unwrap();
+    let jobs = s.take_jobs();
+    assert!(jobs.iter().any(|j| matches!(j, Job::Apply { op: Op::Move { to, .. }, .. } if *to == bin)), "{jobs:?}");
+
+    let mut s = Session::open(Some(temp("archive-rules")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let (id, old, bin) = with_archive(&mut s);
+    s.run("rules.add", &json!({"rule": {"name": "All", "conditions": [{"if": "every"}], "actions": [{"do": "delete"}]}})).unwrap();
+    s.run("folder.open", &json!({"account": id, "folder": old})).unwrap();
+    s.take_jobs();
+    s.run("rules.run", &json!({})).unwrap();
+    let jobs = s.take_jobs();
+    assert!(jobs.iter().any(|j| matches!(j, Job::Apply { op: Op::Move { to, .. }, .. } if *to == bin)), "{jobs:?}");
+    assert!(!jobs.iter().any(|j| matches!(j, Job::Apply { op: Op::Move { to, .. }, .. } if to == "Trash")), "{jobs:?}");
 }

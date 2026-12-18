@@ -178,6 +178,8 @@ pub struct Data {
     pub exchange_2010: bool,
     /// Requests refused so ([`Data::exchange_2010`]).
     pub schema_refusals: usize,
+    /// A request naming the online archive's folders has its connection closed, unanswered.
+    pub archive_unreachable: bool,
     /// Fields its schema doesn't know besides those none does (`schema.rs`): a request naming
     /// one is refused whole, as one naming a field no Exchange knows is (issue #191).
     pub refused_fields: Vec<String>,
@@ -287,6 +289,7 @@ impl Default for Data {
             reminders: Default::default(),
             exchange_2010: false,
             schema_refusals: 0,
+            archive_unreachable: false,
             refused_fields: Vec::new(),
             field_refusals: Vec::new(),
             unsettable: Vec::new(),
