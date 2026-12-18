@@ -2236,6 +2236,9 @@ count	occurrences	előfordulás
 	{n} seconds after it's shown	{n} másodperccel a megjelenése után
 	Messages kept from each folder	Mappánként megőrzött üzenetek
 	Messages downloaded in full to read offline	Offline olvasáshoz teljesen letöltött üzenetek
+	Size limit for messages downloaded ahead	Előre letöltött üzenetek méretkorlátja
+	Larger messages are downloaded when opened.	A nagyobb üzenetek megnyitáskor töltődnek le.
+	No limit	Nincs korlát
 	Keep messages light in the dark theme	Az üzenetek világosak maradnak a sötét témában
 	Top bar in the panes' colours	Felső sáv a panelek színeivel
 	Use a certificate on this computer	A számítógépen lévő tanúsítvány használata

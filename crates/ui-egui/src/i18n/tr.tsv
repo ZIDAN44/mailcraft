@@ -2236,6 +2236,9 @@ count	occurrences	kez
 	{n} seconds after it's shown	Gösterildikten {n} saniye sonra
 	Messages kept from each folder	Her klasörden saklanan iletiler
 	Messages downloaded in full to read offline	Çevrimdışı okumak için tamamen indirilen iletiler
+	Size limit for messages downloaded ahead	Önceden indirilen iletiler için boyut sınırı
+	Larger messages are downloaded when opened.	Daha büyük iletiler açıldığında indirilir.
+	No limit	Sınır yok
 	Keep messages light in the dark theme	Koyu temada iletileri açık tut
 	Top bar in the panes' colours	Bölmelerin renklerinde üst çubuk
 	Use a certificate on this computer	Bu bilgisayardaki bir sertifikayı kullan

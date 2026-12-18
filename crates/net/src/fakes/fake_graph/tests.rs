@@ -16,6 +16,7 @@ mod directory;
 mod follow_up;
 mod free_busy;
 mod large_folder;
+mod offline_all;
 mod renewal;
 mod series;
 mod shared;

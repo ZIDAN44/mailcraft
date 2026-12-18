@@ -2,6 +2,8 @@
 //! server (`searching.rs`), and waiting for new mail.
 
 use super::*;
+use crate::sync::Midway;
+use mailcraft_store::FolderState;
 
 mod calendars;
 mod searching;
@@ -137,6 +139,9 @@ impl Worker {
         // Exchange: told from now on which folders change, for the looks between full syncs (a
         // change during this one is read again at the next look, which costs little).
         self.watch_from_now();
+        // A full sync lists each folder whole, what was removed on the server taken out.
+        self.ahead_only.clear();
+        self.more_ahead.clear();
         let paths: Vec<String> = self.folders.iter().filter(|f| f.selectable).map(|f| f.path.clone()).collect();
         // Counts are said as folders are synced, once a second at most: each time writes them
         // into the account's folder list, and says all of it.
@@ -446,23 +451,29 @@ impl Worker {
         self.status(SyncStatus::Syncing { folder: path.to_string() });
         // A folder asked to keep more keeps them (the API servers keep only the newest window).
         let window = self.windows.get(path).copied().unwrap_or(0).max(self.opts.window);
-        let (store, opts, id, seen) = (self.store.clone(), SyncOptions { window, ..self.opts }, self.id(), self.removals);
+        let newest_only = self.ahead_only.remove(path) == Some(window);
+        self.more_ahead.retain(|f| f != path);
+        let (store, opts, id, seen) = (self.store.clone(), SyncOptions { window, newest_only, ..self.opts }, self.id(), self.removals);
         // Nothing of it written once its account is removed, the sync on its way (found in review:
         // its folder came back with the Inbox in it, over IMAP, JMAP, Graph, Exchange and POP).
+        // What's saved shown as the sync goes: the folder's new list, then every hundred messages
+        // downloaded ahead (a first sync of every message kept showed nothing till the end),
+        // with the changes waiting here on it.
+        let mut shown = Saving::new(self, path);
         let result = match self.conn.as_mut() {
             Some(Conn::Imap(_)) => self.sync_imap_folder(path, &store, &opts, seen),
             Some(Conn::Jmap(c)) => {
-                let r = jmap::sync_folder_as(c, &mut self.jstate, &store, &id, path, &opts, seen);
+                let r = jmap::sync_folder_as(c, &mut self.jstate, &store, &id, path, &opts, seen, &mut shown);
                 self.save_jstate();
                 r
             }
             Some(Conn::Graph(c)) => {
-                let r = crate::graph::sync_folder_as(c, &mut self.jstate, &store, &id, path, &opts, seen);
+                let r = crate::graph::sync_folder_as(c, &mut self.jstate, &store, &id, path, &opts, seen, &mut shown);
                 self.save_jstate();
                 r
             }
             Some(Conn::Ews(c)) => {
-                let r = crate::ews::sync_folder_as(c, &mut self.jstate, &store, &id, path, &opts, seen);
+                let r = crate::ews::sync_folder_as(c, &mut self.jstate, &store, &id, path, &opts, seen, &mut shown);
                 self.save_jstate();
                 r
             }
@@ -490,6 +501,16 @@ impl Worker {
                 // the same as before or not (the window counted mail read here that another
                 // device has marked unread again since).
                 let touched = r.touched() || first;
+                // More to download ahead (or to list) than one sync takes: the folder again,
+                // after what's waiting and what comes meanwhile ([`Worker::go_on_ahead`]). Not
+                // once it was cancelled: left to the next full sync.
+                if r.more_ahead && !self.cancel_asked() {
+                    self.more_ahead.push_back(path.to_string());
+                    // Its list whole: the next sync is for the downloads, the newest listed only.
+                    if !r.more_listed {
+                        self.ahead_only.insert(path.to_string(), window);
+                    }
+                }
                 if touched {
                     self.sink.emit(Event::FolderChanged { account: id, folder: path.to_string() });
                 }
@@ -524,8 +545,9 @@ impl Worker {
             self.reapply_waiting(path);
             self.sink.emit(Event::FolderChanged { account: id.clone(), folder: path.to_string() });
         }
+        let mut shown = Saving::new(self, path);
         match self.conn.as_mut() {
-            Some(Conn::Imap(c)) => crate::sync::finish_folder_as(c, store, &id, path, listed, opts, seen),
+            Some(Conn::Imap(c)) => crate::sync::finish_folder_as(c, store, &id, path, listed, opts, seen, &mut shown),
             _ => Err(NetError::Closed("not connected".into())),
         }
     }
@@ -546,5 +568,60 @@ impl Worker {
             Err(e) if e.is_fatal() => self.failed(e),
             Err(e) => log::info!("{}: quota: {e}", self.acc.id),
         }
+    }
+}
+
+/// What a folder's sync saves and shows before it ends ([`Midway`]): the changes waiting here put
+/// back over it, then said to have changed.
+struct Saving {
+    store: Store,
+    account: String,
+    path: String,
+    sink: Sink,
+    /// The account's removals when the sync began: nothing removed once it's removed again.
+    seen: u64,
+    /// Messages the changes put back took out of the list, their sources to go as soon as it's
+    /// saved without them (at the sync's end, a step failing after that save left them for good).
+    /// Downloaded meanwhile (a folder emptied here as a batch came), they stayed with no message
+    /// in any list: the changes put back at the end found none to take out.
+    gone: Vec<MessageKey>,
+    /// Receiving was cancelled ([`Worker::cancel_asked`]), and the worker stopped.
+    cancel: Arc<AtomicBool>,
+    stop: Arc<changes::Stopped>,
+}
+
+impl Saving {
+    fn new(w: &Worker, path: &str) -> Saving {
+        Saving {
+            store: w.store.clone(),
+            account: w.id(),
+            path: path.to_string(),
+            sink: w.sink.clone(),
+            seen: w.removals,
+            gone: Vec::new(),
+            cancel: w.cancel.clone(),
+            stop: w.stop.clone(),
+        }
+    }
+}
+
+impl Midway for Saving {
+    fn waiting(&mut self, fs: &mut FolderState) {
+        self.gone = Worker::put_back_waiting(&self.store, &self.account, &self.path, fs);
+    }
+
+    fn saved(&mut self) {
+        let gone = std::mem::take(&mut self.gone);
+        if !gone.is_empty() {
+            self.store.while_kept(&self.account, self.seen, || self.store.remove_bodies(&self.account, &gone));
+        }
+    }
+
+    fn shown(&mut self) {
+        self.sink.emit(Event::FolderChanged { account: self.account.clone(), folder: self.path.clone() });
+    }
+
+    fn going_on(&self) -> bool {
+        !self.cancel.load(Ordering::Relaxed) && !self.stop.done.load(Ordering::Relaxed)
     }
 }

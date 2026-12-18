@@ -20,10 +20,13 @@ on GitHub.
 - **Choose calendars…**, in **File › Info › Account settings** and on a calendar's right-click menu, says which of an account's calendars are listed in **Calendar**; the others stay as they are on the server, out of the list and the views. The one new events go to is always listed. An account added with more than one calendar asks which to list (#496).
 - The months beside the calendar are as many as there's room for, up to three; drag the line under them, or right-click it, for a number of your own (#496).
 - Danish as an interface language (#507): **File › Options › General › Language › Dansk**, and a Danish system picks it. The translation was made with the help of an AI and checked once over: a native speaker's corrections are welcome.
+- **All** in **File › Options › Mail › Messages downloaded in full to read offline** downloads every message kept, to read and search with no connection; a big folder comes a thousand messages (or 200 MB) at a time, one batch after another, new mail and opened messages going first, and its messages show as they come, every hundred. **Size limit for messages downloaded ahead** (2, 5, 10 or 20 MB, or No limit) leaves larger ones until they are opened (`account.keepMail` `"offline": "all"` and `account.offlineSizeLimit`; an organisation's profile can set `keepOffline` and `keepOfflineMb` the same way). (#448)
 
 ### Changed
 
 - **Categories** and **Rules** come back once you've made or changed one in them, saved or cancelled, instead of closing with it; and **Signatures** stays open after **Save**, for another (#492).
+- The size limit for messages downloaded ahead to read offline is 20 MB to start, where it was 2 MB and couldn't be changed (2 MB still in the browser, which holds mail in memory) (#448).
+- With more than a thousand messages kept from each folder, an Exchange account's big folder shows its newest thousand in seconds and the rest follow, where nothing showed until every message's details had come (#448).
 
 ### Fixed
 
@@ -35,6 +38,7 @@ on GitHub.
 - A series made here and one of its occurrences changed before it was first sent reaches Exchange and Microsoft 365 whole: the server names the series its own way, and the changed occurrence was never sent (found for #506).
 - A box with a line on one side keeps the room set beside it (`margin-right`, `margin-left`): a signature's logo next to a column of phone numbers with a line on its right stood against the line, and two buttons side by side against each other (#445).
 - Buttons side by side in a message, and the boxes of a row laid out with CSS (`display: flex`, `inline-block`), are as wide as their words and where the sender puts them, as in a browser, on screen and printed: they were stretched across the whole message. Those that share the row (`flex: 1`, widths in percent) still fill it.
+- Exchange and JMAP: messages no longer open with another's text after MailCraft was closed, or its offline settings changed, while a folder downloaded: the numbers given new messages are kept before the list that uses them, and only by the connection at work now (#448).
 
 ## 0.46.0
 

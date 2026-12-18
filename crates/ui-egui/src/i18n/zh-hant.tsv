@@ -2244,6 +2244,9 @@ count	occurrences	次
 	{n} seconds after it's shown	顯示 {n} 秒後
 	Messages kept from each folder	每個資料夾保留的郵件
 	Messages downloaded in full to read offline	完整下載以供離線閱讀的郵件
+	Size limit for messages downloaded ahead	預先下載郵件的大小上限
+	Larger messages are downloaded when opened.	更大的郵件會在開啟時下載。
+	No limit	無限制
 	Keep messages light in the dark theme	在深色主題中保持郵件為淺色
 	Top bar in the panes' colours	頂端列使用窗格的色彩
 	Use a certificate on this computer	使用此電腦上的憑證

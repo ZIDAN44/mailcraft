@@ -33,12 +33,20 @@ pub(super) enum Walk {
 }
 
 /// [`super::sync_folder_as`]'s work, in the mailbox the folder is in.
-pub(super) fn sync(c: &Client, st: &mut State, store: &Store, (account, seen): (&str, u64), folder: &str, opts: &SyncOptions) -> Result<SyncReport> {
+pub(super) fn sync(
+    c: &Client,
+    st: &mut State,
+    store: &Store,
+    (account, seen): (&str, u64),
+    folder: &str,
+    opts: &SyncOptions,
+    midway: &mut dyn Midway,
+) -> Result<SyncReport> {
     let id = st.mailbox(folder)?.to_string();
     if st.delta_refused || opts.window > DELTA_WINDOW {
         // (A link of a smaller window's, from before, isn't asked of the list kept now.)
         st.deltas.remove(&id);
-        return window::sync_folder_as(c, st, store, account, folder, opts, seen);
+        return window::sync_folder_as(c, st, store, account, folder, opts, seen, midway);
     }
     // What changed is asked of a list filled from this server, as big as is wanted now (a folder
     // asked to keep more is listed again).
@@ -50,7 +58,7 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, (account, seen): (
             Walk::Done { items, gone, link } => {
                 let counts = c.counts(&id)?;
                 let said = said(&items);
-                let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Changes(said, items, gone), counts)?;
+                let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Changes(said, items, gone), counts, midway)?;
                 keep_link(st, &id, link);
                 return Ok(r);
             }
@@ -66,20 +74,20 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, (account, seen): (
         Walk::Done { items, link, .. } => {
             let counts = c.counts(&id)?;
             let said = said(&items);
-            let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Newest(said, items), counts)?;
+            let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Newest(said, items), counts, midway)?;
             keep_link(st, &id, link);
             Ok(r)
         }
         // (A round just begun said its link was gone: listed whole, asked again next time.)
         Walk::Gone => {
             st.deltas.remove(&id);
-            window::sync_folder_as(c, st, store, account, folder, opts, seen)
+            window::sync_folder_as(c, st, store, account, folder, opts, seen, midway)
         }
         Walk::Refused(why) => {
             log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
             st.delta_refused = true;
             st.deltas.clear();
-            window::sync_folder_as(c, st, store, account, folder, opts, seen)
+            window::sync_folder_as(c, st, store, account, folder, opts, seen, midway)
         }
     }
 }
