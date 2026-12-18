@@ -152,6 +152,7 @@ async fn prefetch<H: Http>(
             if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
             midway.saved();
             midway.shown();
+            crate::progress_again(store, fs, opts, |m| m.size <= opts.prefetch_max_bytes, so_far);
             midway.progress(*so_far);
         }
     }

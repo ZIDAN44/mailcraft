@@ -283,6 +283,15 @@ pub fn progress_of(store: &Store, fs: &FolderState, opts: &SyncOptions, ahead: i
     SyncProgress { listed: u32::try_from(fs.messages.len()).unwrap_or(u32::MAX), total: 0, downloaded, ahead: meant }
 }
 
+/// `so_far` counted again from the folder's list when a save took messages out of it (changes
+/// made here meanwhile, put back over it): those downloaded and removed were still counted
+/// (found in review). Only then: each count asks the disk for every message's source.
+pub fn progress_again(store: &Store, fs: &FolderState, opts: &SyncOptions, ahead: impl Fn(&Summary) -> bool, so_far: &mut SyncProgress) {
+    if u32::try_from(fs.messages.len()).ok() != Some(so_far.listed) {
+        *so_far = SyncProgress { total: so_far.total, ..progress_of(store, fs, opts, ahead) };
+    }
+}
+
 /// How many of a folder's `total` on the server a sync lists: as many as its window keeps.
 pub fn to_list(total: u32, opts: &SyncOptions) -> u32 {
     total.min(u32::try_from(opts.window).unwrap_or(u32::MAX))

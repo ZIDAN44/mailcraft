@@ -27,7 +27,7 @@ use crate::exchange::window::{kept_numbers, places};
 use crate::imap::{Client, Fetched, uid_set};
 use crate::{NetError, Result};
 
-pub use mailcraft_jmap::{Midway, SyncOptions, SyncReport, fill_from_source, keep_source, progress_of, to_list};
+pub use mailcraft_jmap::{Midway, SyncOptions, SyncReport, fill_from_source, keep_source, progress_again, progress_of, to_list};
 
 /// Downloading ahead, one message at a time: whether to go on after one failed. A message the
 /// server won't give (gone meanwhile, or failing on its side) is left for when it's opened, and
@@ -652,6 +652,7 @@ fn prefetch<S: Read + Write>(
         if fetched >= said + opts.shown_every() {
             said = fetched;
             midway.shown();
+            progress_again(store, st, opts, |m| m.size <= opts.prefetch_max_bytes, so_far);
             midway.progress(*so_far);
         }
         if cut {

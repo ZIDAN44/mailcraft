@@ -325,6 +325,7 @@ fn prefetch<W: Window>(
             if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
             midway.saved();
             midway.shown();
+            crate::sync::progress_again(store, fs, opts, |m| c.ahead(m, opts), so_far);
             midway.progress(*so_far);
         }
     }
