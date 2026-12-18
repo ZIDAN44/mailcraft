@@ -288,3 +288,42 @@ fn a_turning_ring_moves_smoothly() {
     assert!((turn_at(1.2) - turn_at(0.0)).abs() < 1e-4 || turn_at(1.2) < 0.01, "round again");
     assert_eq!((turn_at(f64::NAN), turn_at(-1.0)), (0.0, 0.0));
 }
+
+/// `revoked.asc` (binary), its owner's withdrawal after `n` false ones: read within a read's
+/// checks, it isn't found.
+fn withdrawn_past(n: usize) -> Vec<u8> {
+    let armored = std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../pgp/testdata/revoked.asc")).unwrap();
+    let key = mailcraft_engine::pgp::public_keys(&armored).unwrap().remove(0);
+    mailcraft_engine::pgp::testing::withdrawn_past(&key, n).unwrap()
+}
+
+/// A key the user imports with more withdrawals before its owner's than a read checks is checked
+/// in full away from the window, said in the panel while it is; the user's own key being imported
+/// is said too.
+#[test]
+fn keys_being_checked_and_imported_are_said() {
+    let (mut a, _) = app("activity-pgp");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.session.prefs.work_offline = false;
+    settled(&ctx, &mut a);
+    a.session.take_jobs();
+    a.session.run("pgp.importPublic", &json!({"data": withdrawn_past(1100)})).unwrap();
+    assert!(a.session.take_jobs().iter().any(|j| matches!(j, mailcraft_engine::model::Job::Pgp { .. })), "checked away from the window");
+    settled(&ctx, &mut a);
+    let at = button(&ctx, &mut a).expect("the button, while keys are checked");
+    click(&ctx, &mut a, at);
+    let texts = words(&settled(&ctx, &mut a));
+    assert!(texts.iter().any(|t| t == "Checking OpenPGP keys"), "{texts:?}");
+    let id = a.session.accounts[0].config.id.clone();
+    a.session.apply(MailEvent::PgpChecked {
+        account: id.clone(),
+        keys: Vec::new(),
+        keys_for: mailcraft_engine::model::KeysFor::Imported,
+        error: None,
+    });
+    a.session.run("pgp.import", &json!({"account": id, "path": std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../pgp/testdata/ana-secret.asc").display().to_string(), "passphrase": "secret"})).unwrap();
+    let texts = words(&settled(&ctx, &mut a));
+    assert!(a.session.pgp_work_now().0.is_none(), "the check done (its line stays a moment)");
+    assert!(texts.iter().any(|t| t == "Importing your OpenPGP key"), "{texts:?}");
+}

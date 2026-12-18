@@ -1,7 +1,9 @@
 use super::*;
 
 mod autosave;
+mod earlier;
 mod offline;
+mod sealed;
 
 /// The draft in Drafts with `subject`.
 fn draft_key(s: &mut Session, subject: &str) -> mailcraft_model::MessageKey {
@@ -464,7 +466,7 @@ fn a_message_is_held_until_its_draft_is_kept() {
     assert!(!s.saving.is_empty());
     s.run("account.remove", &json!({"account": id})).unwrap();
     assert!(s.saving.is_empty());
-    assert_eq!(s.keep_held(), 0);
+    assert_eq!(s.keep_held().unwrap(), 0);
 }
 
 /// Issue #52: a message whose reply was left in Drafts is known to have one (the list marks it

@@ -374,6 +374,34 @@ pub(super) fn read_file(
     Ok(Some(out))
 }
 
+/// How long a file from a read transaction is, uncompressed ([`read_file`] would give that many
+/// bytes), counted as its pieces are read and let go: never held whole (found in review: told by
+/// reading it, a size cap read all of what it capped).
+pub(super) fn file_len(tx: &redb::ReadTransaction, files: &impl ReadableTable<&'static str, &'static [u8]>, key: &str) -> io::Result<Option<u64>> {
+    use std::io::Read;
+    let counted = |stream: &mut dyn Read| io::copy(&mut flate2::read::DeflateDecoder::new(stream).take(INFLATE_MAX + 1), &mut io::sink());
+    let Some(v) = files.get(key).map_err(other)?.map(|g| g.value().to_vec()) else { return Ok(None) };
+    let Some(len) = pieced_len(&v) else {
+        return match v.strip_prefix(DEFLATED) {
+            Some(mut stream) => counted(&mut stream).map(Some),
+            None => Ok(Some(v.len() as u64)),
+        };
+    };
+    let pieces = tx.open_table(PIECES).map_err(other)?;
+    let mut reader =
+        PieceReader { pieces: pieces.range((key, 0)..=(key, u32::MAX)).map_err(other)?, piece: None, at: 0, tally: Tally::new(len), failed: false };
+    let mut head = Vec::with_capacity(DEFLATED.len());
+    (&mut reader).take(DEFLATED.len() as u64).read_to_end(&mut head)?;
+    if head != DEFLATED {
+        return Ok(Some(len));
+    }
+    let n = counted(&mut reader);
+    if reader.failed {
+        return Err(n.err().unwrap_or_else(|| io::Error::other("a piece couldn't be read")));
+    }
+    n.map(Some)
+}
+
 fn pieces_missing(key: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, format!("{key}: pieces missing"))
 }

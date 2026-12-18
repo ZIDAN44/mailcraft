@@ -63,8 +63,7 @@ impl Worker {
     /// what's there is said, unwritten); never over one MailCraft can't hold (that error said
     /// instead); not set again once the server refused to keep one.
     fn dav_work_time(&mut self, set: Option<&WorkHours>, seen: Option<&WorkHours>) -> Result<(Option<WorkHours>, bool)> {
-        let pim: mailcraft_model::pim::Pim = self.store.load_account_doc(&self.acc.id, mailcraft_model::pim::PIM_DOC).unwrap_or_default();
-        let Some(home) = pim.caldav_home.filter(|h| !h.is_empty()) else {
+        let Some(home) = self.caldav_home_kept() else {
             return Err(NetError::No(KEEPS_NONE.into()));
         };
         let dav = self.dav_client()?;
@@ -134,8 +133,7 @@ impl Worker {
     /// The rooms and equipment the account's calendar server lists (issue #293), found from
     /// where the user's calendars are.
     fn dav_rooms(&mut self) -> Result<Vec<mailcraft_model::pim::rooms::Room>> {
-        let pim: mailcraft_model::pim::Pim = self.store.load_account_doc(&self.acc.id, mailcraft_model::pim::PIM_DOC).unwrap_or_default();
-        let Some(home) = pim.caldav_home.filter(|h| !h.is_empty()) else {
+        let Some(home) = self.caldav_home_kept() else {
             return Err(NetError::No("this account's calendar server isn't known: its rooms can't be asked for".into()));
         };
         let dav = self.dav_client()?;
@@ -148,8 +146,7 @@ impl Worker {
     /// user's scheduling outbox, found from where their calendars are (the engine asks only once
     /// a sync found that).
     fn dav_free_busy(&mut self, people: &[String], from: i64, to: i64) -> Result<Vec<FreeBusyAnswer>> {
-        let pim: mailcraft_model::pim::Pim = self.store.load_account_doc(&self.acc.id, mailcraft_model::pim::PIM_DOC).unwrap_or_default();
-        let Some(home) = pim.caldav_home.filter(|h| !h.is_empty()) else {
+        let Some(home) = self.caldav_home_kept() else {
             return Err(NetError::No("this account's calendar server isn't known: its colleagues' free/busy time can't be asked".into()));
         };
         let dav = self.dav_client()?;

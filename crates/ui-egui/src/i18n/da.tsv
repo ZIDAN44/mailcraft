@@ -1,0 +1,2907 @@
+# MailCraft interface strings: Danish (Dansk).
+# context<TAB>English<TAB>translation; escapes \n \t \\. Placeholders like {name} stay as they are.
+# Written for MailCraft (clean room): no wording is taken from other mail clients.
+
+	  Loading folders…	  Indlæser mapper…
+	(Top level)	(Øverste niveau)
+	(no subject)	(intet emne)
+	1 attachment	1 vedhæftet fil
+	1. List	1. Liste
+	</>	</>
+	Accounts	Konti
+	Accounts and settings	Konti og indstillinger
+	Add a subject	Tilføj et emne
+	Add account…	Tilføj konto…
+	Add an account	Tilføj en konto
+	Add an email account	Tilføj en mailkonto
+	Added to new messages, replies and forwards.	Føjes til nye meddelelser, svar og videresendte meddelelser.
+	All	Alle
+	All Inboxes	Alle indbakker
+	All Sent	Alt sendt
+	All caught up: nothing in this folder.	Du er helt ajour: Der er intet i denne mappe.
+	All folders	Alle mapper
+	Always show from {sender}	Vis altid fra {sender}
+	Apr	apr
+	Archive	Arkivér
+	Archive (Backspace)	Arkivér (Backspace)
+	Ask before deleting for good	Spørg, før noget slettes permanent
+	At the top of {account}	Øverst i {account}
+	Attach file	Vedhæft fil
+	Audio	Lyd
+	Aug	aug
+	B	F
+	Bcc	Bcc
+	Bold (Ctrl+B)	Fed (Ctrl+B)
+	Bottom	Nederst
+	Bulleted list	Punktliste
+	Cancel	Annullér
+	Categorize	Kategorisér
+	Category	Kategori
+	Cc	Cc
+	Cc / Bcc	Cc / Bcc
+	Cc: {names}	Cc: {names}
+	Choose…	Vælg…
+	Clear search	Ryd søgning
+	Close	Luk
+	Code	Kode
+	Compact	Kompakt
+	Single line	Én linje
+	Connect	Opret forbindelse
+	Connecting…	Opretter forbindelse…
+	Conversations	Samtaler
+	Create	Opret
+	Create rule…	Opret regel…
+	Dark	Mørkt
+	Date	Dato
+	Dec	dec
+	Delete	Slet
+	Delete (Del)	Slet (Del)
+	Delete folder…	Slet mappe…
+	Delete permanently?	Slet permanent?
+	Delete “{folder}”?	Slet ”{folder}”?
+	Deleted Items	Slettet post
+	Discard	Kassér
+	Disconnected: {error}	Forbindelsen er afbrudt: {error}
+	Document	Dokument
+	Don't run later rules on mail this one matches	Kør ikke senere regler på mail, som denne passer på
+	Downloading the message…	Henter meddelelsen…
+	Downloading the attachments…	Henter de vedhæftede filer…
+	Draft saved	Kladden er gemt
+	[Draft]	Kladde
+	Drafts	Kladder
+	Edit	Redigér
+	Edit rule	Redigér regel
+	Email address	Mailadresse
+	Enter the password for {email}.	Skriv adgangskoden til {email}.
+	Enter the password for {email}, which signs in as {user}.	Skriv adgangskoden til {email}, som logger på som {user}.
+	Favorites	Favoritter
+	Feb	feb
+	File	Filer
+	Flag	Sæt flag
+	Flag / Unflag (Insert)	Sæt flag / Fjern flag (Insert)
+	Flagged	Med flag
+	Focused	Fokuseret
+	Focused Inbox	Fokuseret indbakke
+	Focused Inbox: put newsletters and automatic mail in Other	Fokuseret indbakke: Læg nyhedsbreve og automatisk mail i Andet
+	Folder	Mappe
+	Folder name	Mappenavn
+	Forward	Videresend
+	Forward (Ctrl+F)	Videresend (Ctrl+F)
+	Fri	fre
+	Friday	fredag
+	From	Fra
+	From contains	Fra indeholder
+	From {names}	Fra {names}
+	Group messages by conversation	Gruppér meddelelser efter samtale
+	Has attachments	Har vedhæftede filer
+	Has files	Har filer
+	Heading	Overskrift
+	Hidden from the other recipients	Skjult for de andre modtagere
+	Home	Hjem
+	I	K
+	If it {condition}: {action}	Hvis den {condition}: {action}
+	Important	Vigtigt
+	Inbox	Indbakke
+	Incoming mail (IMAP)	Indgående mail (IMAP)
+	Insert a picture (or paste one)	Indsæt et billede (eller sæt et ind fra udklipsholderen)
+	Inside {folder} ({account})	I {folder} ({account})
+	Is a newsletter or list mail	Er et nyhedsbrev eller mail fra en mailingliste
+	Italic (Ctrl+I)	Kursiv (Ctrl+I)
+	Items: {n}	Elementer: {n}
+	Jan	jan
+	Jul	jul
+	Jun	jun
+	Junk Email	Uønsket mail
+	Language	Sprog
+	Dates	Datoer
+	In the message list, the reading pane, the header of a reply, and the event and task forms	På meddelelseslisten, i læseruden, øverst i et svar og i formularerne til begivenheder og opgaver
+	Time	Klokkeslæt
+	24-hour	24 timer
+	12-hour	12 timer
+	Whole date and time in the list	Fuld dato og klokkeslæt på listen
+	Earlier this month	Tidligere på måneden
+	Last month	Sidste måned
+	Last week	Sidste uge
+	Later	Senere
+	Later today	Senere i dag
+	Light	Lyst
+	Link	Link
+	Link (Ctrl+K)	Link (Ctrl+K)
+	Links like {link} aren't opened	Links som {link} åbnes ikke
+	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	Lokalt først: Mail gemmes på denne computer, så du hurtigt kan søge offline. Adgangskoder bliver i systemets nøglering.
+	Looking up the server settings…	Finder serverindstillingerne…
+	Mail from {sender}	Mail fra {sender}
+	MailCraft	MailCraft
+	MailCraft {version} · an ArtCraft app · MIT OR Apache-2.0	MailCraft {version} · en ArtCraft-app · MIT OR Apache-2.0
+	Mar	mar
+	Mark all as read	Markér alle som læst
+	Mark as read	Markér som læst
+	Mark as unread	Markér som ulæst
+	Mark read	Markér som læst
+	Mark unread	Markér som ulæst
+	May	maj
+	Message preview	Forhåndsvisning af meddelelser
+	Message sent	Meddelelsen er sendt
+	Messages waiting to be sent	Meddelelser, der venter på at blive sendt
+	Messages without a subject are easy to overlook.	Meddelelser uden emne er nemme at overse.
+	Mon	man
+	Monday	mandag
+	{time} AM	{time} AM
+	{time} PM	{time} PM
+	{hour} AM	{hour} AM
+	{hour} PM	{hour} PM
+	Move	Flyt
+	Move 1 message	Flyt 1 meddelelse
+	Move folder…	Flyt mappe…
+	Move to	Flyt til
+	Move to a folder (Ctrl+Shift+V)	Flyt til en mappe (Ctrl+Skift+V)
+	Move to folder	Flyt til mappe
+	Move to…	Flyt til…
+	Move {n} messages	Flyt {n} meddelelser
+	Copy to folder	Kopiér til mappe
+	Copy to…	Kopiér til…
+	Copy 1 message	Kopiér 1 meddelelse
+	Copy {n} messages	Kopiér {n} meddelelser
+	Move “{folder}” to	Flyt ”{folder}” til
+	Name	Navn
+	New category	Ny kategori
+	New category…	Ny kategori…
+	New folder	Ny mappe
+	New folder…	Ny mappe…
+	New mail	Ny mail
+	New mail (Ctrl+N)	Ny mail (Ctrl+N)
+	New rule	Ny regel
+	New rule…	Ny regel…
+	Next week	Næste uge
+	No published settings: the usual server names are filled in. Check them under Server settings.	Ingen offentliggjorte indstillinger: De gængse servernavne er udfyldt. Kontrollér dem under Serverindstillinger.
+	No results. Try fewer words, or search all folders.	Ingen resultater. Prøv med færre ord, eller søg i alle mapper.
+	No rules yet.	Ingen regler endnu.
+	None (unsafe)	Ingen (usikkert)
+	Not an email address: {address}	Ikke en mailadresse: {address}
+	Not junk	Ikke uønsket
+	Not sent: {error}	Ikke sendt: {error}
+	Nothing matches this filter.	Intet passer til dette filter.
+	Nov	nov
+	Numbered list	Nummereret liste
+	Oct	okt
+	Off	Fra
+	Offline	Offline
+	Older	Ældre
+	On / off	Til / fra
+	Open	Åbn
+	Print, or open as a PDF to print from the viewer	Udskriv, eller åbn som PDF og udskriv fra PDF-læseren
+	Open in {app}	Åbn i {app}
+	Open it in the Craft app for this kind of file	Åbn den i Craft-appen til denne filtype
+	Open with the system's app	Åbn med systemets app
+	Opened as a PDF: print it from the viewer	Åbnet som PDF: Udskriv den fra PDF-læseren
+	Options	Indstillinger
+	Other	Andet
+	Outbox	Udbakke
+	Outbox: {n}	Udbakke: {n}
+	Outgoing mail (SMTP)	Udgående mail (SMTP)
+	Password	Adgangskode
+	Password needed	Adgangskode mangler
+	Password…	Adgangskode…
+	Personal	Personligt
+	Picture	Billede
+	Pictures from the web are hidden to protect your privacy.	Billeder fra nettet er skjult for at beskytte dit privatliv.
+	Picture…	Billede…
+	Pin	Fastgør
+	Pinned	Fastgjort
+	Plain text	Almindelig tekst
+	Preview	Vis
+	Print	Udskriv
+	Put newsletters and automatic mail in Other	Læg nyhedsbreve og automatisk mail i Andet
+	Quote	Citat
+	Reading pane	Læserude
+	Remove	Fjern
+	Remove account?	Fjern konto?
+	Remove account…	Fjern konto…
+	Remove from Favorites	Fjern fra Favoritter
+	Remove…	Fjern…
+	Rename	Omdøb
+	Rename folder	Omdøb mappe
+	Rename folder…	Omdøb mappe…
+	Reply	Svar
+	Reply (Ctrl+R)	Svar (Ctrl+R)
+	Reply all	Svar alle
+	Reply all (Ctrl+Shift+R)	Svar alle (Ctrl+Skift+R)
+	Report junk	Rapportér uønsket
+	Results for “{query}”	Resultater for ”{query}”
+	Right	Til højre
+	Rules	Regler
+	Rules run in this order, on new mail as it arrives in an Inbox, and on mail you send as its copy reaches Sent.	Reglerne køres i denne rækkefølge: på ny mail, når den ankommer i en indbakke, og på mail, du sender, når kopien når Sendt post.
+	Rules…	Regler…
+	Run now	Kør nu
+	Run on the folder on screen	Kør på den viste mappe
+	S	S
+	Same as the system	Som systemet
+	Sample mailbox (offline)	Eksempelpostkasse (offline)
+	Sample mailbox, kept on this computer only	Eksempelpostkasse, der kun er gemt på denne computer
+	Sat	lør
+	Saturday	lørdag
+	Save	Gem
+	Save all…	Gem alle…
+	Save as PDF…	Gem som PDF…
+	Save as email (.eml)…	Gem som mail (.eml)…
+	Save as…	Gem som…
+	Save draft	Gem kladde
+	Save draft (Ctrl+S)	Gem kladde (Ctrl+S)
+	Saved in the Outbox: it will be sent when you're back online	Gemt i Udbakke: Den sendes, når du er online igen
+	Saved {n} attachments in {folder}	{n} vedhæftede filer er gemt i {folder}
+	Saved {path}	{path} er gemt
+	Search folders	Søg efter mapper
+	(the rest isn't shown: open the file to see it all)	(resten vises ikke: Åbn filen for at se det hele)
+	Pick a category	Vælg en kategori
+	Pick a folder	Vælg en mappe
+	Say what to look for	Skriv, hvad der skal søges efter
+	Give the rule a name	Giv reglen et navn
+	Search mail (from:, subject:, has:attachment…)	Søg i mail (from:, subject:, has:attachment…)
+	Select a message first.	Vælg en meddelelse først.
+	Send	Send
+	Send (Ctrl+Enter)	Send (Ctrl+Enter)
+	Send this message?	Send denne meddelelse?
+	Ctrl+Enter sends the message you're writing.	Ctrl+Enter sender den meddelelse, du er ved at skrive.
+	Don't ask again	Spørg ikke igen
+	Don't send	Send ikke
+	Ctrl+Enter in a message	Ctrl+Enter i en meddelelse
+	Ask first	Spørg først
+	Do nothing	Gør ingenting
+	Send / Receive	Send / modtag
+	Send / Receive all folders (F9)	Send / modtag i alle mapper (F9)
+	Send anyway	Send alligevel
+	Send now	Send nu
+	Send without a subject?	Send uden emne?
+	Send without formatting	Send uden formatering
+	Sender, recipients or subject contain	Afsender, modtagere eller emne indeholder
+	Sending…	Sender…
+	Sent Items	Sendt post
+	Sep	sep
+	Server settings	Serverindstillinger
+	Servers: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})	Servere: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})
+	Show a desktop notification when new mail arrives	Vis en skrivebordsnotifikation, når der kommer ny mail
+	Keep MailCraft running when its window is closed	Lad MailCraft køre, når vinduet lukkes
+	Start MailCraft in the notification area	Start MailCraft i meddelelsesområdet
+	Start MailCraft minimized	Start MailCraft minimeret
+	Start MailCraft when you sign in	Start MailCraft, når du logger på
+	It starts as you sign in to this computer and checks for mail. Its window comes up too, unless it's kept running when closed and started put away (below).	Den starter, når du logger på denne computer, og ser efter mail. Vinduet kommer også frem, medmindre MailCraft kører videre, når det lukkes, og starter skjult (nedenfor).
+	Starting MailCraft at sign-in couldn't be changed: {error}	Start af MailCraft ved logon kunne ikke ændres: {error}
+	It checks for mail and announces it with its window put away, as when it's closed. Started to open a link or a file, it opens the window.	Den ser efter mail og giver besked om den med vinduet skjult, som når det er lukket. Startes den for at åbne et link eller en fil, åbnes vinduet.
+	Show the unread mail on its icon	Vis antal ulæste på ikonet
+	How many unread messages the Inboxes have, in the corner of MailCraft's icon in the notification area	Hvor mange ulæste meddelelser der er i indbakkerne, i hjørnet af MailCrafts ikon i meddelelsesområdet
+	It stays in the notification area, checks for mail and announces it. Exit on the File page, or in its icon's menu, closes it.	Den bliver i meddelelsesområdet, ser efter mail og giver besked om den. Afslut på siden Filer eller i ikonets menu lukker den.
+	Its window is minimized, and MailCraft goes on checking for mail and announcing it. Exit on the File page closes it.	Vinduet minimeres, og MailCraft ser stadig efter mail og giver besked om den. Afslut på siden Filer lukker den.
+	Open MailCraft	Åbn MailCraft
+	Show as plain text	Vis som almindelig tekst
+	Show formatted	Vis formateret
+	Show in Favorites	Vis i Favoritter
+	Show pictures	Vis billeder
+	Shown as text.	Vises som tekst.
+	Shown on mail you send	Vises på mail, du sender
+	Sign in	Log på
+	Sign in again	Log på igen
+	Sign in again…	Log på igen…
+	Sign in with {provider}	Log på med {provider}
+	Signature	Signatur
+	Signature…	Signatur…
+	Snooze	Udsæt
+	Stop showing pictures from this sender	Vis ikke længere billeder fra denne afsender
+	Strikethrough	Gennemstreget
+	Subject	Emne
+	Subject contains	Emne indeholder
+	Sun	søn
+	Sunday	søndag
+	System	System
+	Text	Tekst
+	Text or address	Tekst eller adresse
+	The PDF couldn't be opened: {error}	PDF-filen kunne ikke åbnes: {error}
+	The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.	Mappen, dens undermapper og al mail i dem slettes permanent. Det kan ikke fortrydes.
+	The link couldn't be opened: {error}	Linket kunne ikke åbnes: {error}
+	The sign-in page couldn't be opened: {error}	Logonsiden kunne ikke åbnes: {error}
+	Theme	Tema
+	These {n} messages will be deleted for good. This can't be undone.	Disse {n} meddelelser slettes permanent. Det kan ikke fortrydes.
+	This folder	Denne mappe
+	This message couldn't be downloaded: {error}	Meddelelsen kunne ikke hentes: {error}
+	This message will be deleted for good. This can't be undone.	Meddelelsen slettes permanent. Det kan ikke fortrydes.
+	This weekend	Nu i weekenden
+	Three weeks ago	For tre uger siden
+	Thu	tor
+	Thursday	torsdag
+	To	Til
+	To do	Skal gøres
+	To or Cc contains	Til eller Cc indeholder
+	To: {names}	Til: {names}
+	Today	I dag
+	Tomorrow	I morgen
+	Try again	Prøv igen
+	Tue	tir
+	Tuesday	tirsdag
+	Two weeks ago	For to uger siden
+	Unflag	Fjern flag
+	Unpin	Frigør
+	Unread	Ulæst
+	Unread: {n}	Ulæste: {n}
+	Upcoming	Kommende
+	Update folder	Opdatér mappe
+	Updated {time}	Opdateret {time}
+	Updating {folder}…	Opdaterer {folder}…
+	User name	Brugernavn
+	Usually the email address	Som regel mailadressen
+	Video	Video
+	View	Vis
+	Waiting in the Outbox. Last try: {error}	Venter i Udbakke. Seneste forsøg: {error}
+	Waiting in the Outbox: it will be sent when you're back online.	Venter i Udbakke: Den sendes, når du er online igen.
+	Wed	ons
+	Wednesday	onsdag
+	Welcome to MailCraft	Velkommen til MailCraft
+	Without encryption your password travels in the clear. Use only for local test servers.	Uden kryptering sendes din adgangskode, så andre kan læse den. Brug det kun til lokale testservere.
+	Work	Arbejde
+	Write your message…	Skriv din meddelelse…
+	Yesterday	I går
+	Your mail, on your computer. Add any IMAP account: messages are kept on this device so they're fast to search and readable offline. Your password stays in the system keychain.	Din mail på din computer. Tilføj en hvilken som helst IMAP-konto: Meddelelserne gemmes på denne enhed, så de er hurtige at søge i og kan læses offline. Din adgangskode bliver i systemets nøglering.
+	Your name	Dit navn
+	categorize {category}	kategorisér som {category}
+	folder	mappe
+	from “{text}”	er fra ”{text}”
+	in your browser: no password stored	i din browser: ingen adgangskode gemmes
+	mentions “{text}”	nævner ”{text}”
+	move to {folder}	flyt til {folder}
+	subject has “{text}”	har ”{text}” i emnet
+	you@example.com	dig@example.com
+	{app} couldn't open it: {error}	{app} kunne ikke åbne den: {error}
+	{a} and {b}	{a} og {b}
+	{a}, {b} and others	{a}, {b} og andre
+	{email} (sample)	{email} (eksempel)
+	{name} could not be opened: {error}	{name} kunne ikke åbnes: {error}
+	{n} attachments	{n} vedhæftede filer
+	{n} messages in this conversation	{n} meddelelser i denne samtale
+	{n} new messages	{n} nye meddelelser
+	• List	• Liste
+	Select a message to read it	Vælg en meddelelse for at læse den
+	MailCraft – Sample mailbox	MailCraft – Eksempelpostkasse
+	Mail server	Mailserver
+	IMAP and SMTP	IMAP og SMTP
+	JMAP	JMAP
+	JMAP session address	JMAP-sessionsadresse
+	Server: {url} (JMAP)	Server: {url} (JMAP)
+	Open in new window	Åbn i nyt vindue
+	{subject} – Message	{subject} – Meddelelse
+	About	Om
+	About MailCraft	Om MailCraft
+	Account information	Kontooplysninger
+	Account settings	Kontoindstillinger
+	Free and open source · MIT OR Apache-2.0	Gratis og open source · MIT OR Apache-2.0
+	Automatic replies	Automatiske svar
+	Back	Tilbage
+	Built in the open from the email standards: no code, icons or assets from other mail apps.	Udviklet åbent ud fra mailstandarderne: ingen kode, ikoner eller materialer fra andre mailapps.
+	Change this account's name, servers and sign-in, or its signature.	Redigér kontoens navn, servere og logon eller dens signatur.
+	Checking with the server…	Kontrollerer hos serveren…
+	Compact list	Kompakt liste
+	Single-line list	Liste med én linje
+	Show category names in the list	Vis kategorinavne på listen
+	Tint messages in their category's colour	Farv meddelelser i deres kategoris farve
+	The first category's, when a message has several	Den første kategoris, når en meddelelse har flere
+	Shade every other message	Skygge på hver anden meddelelse
+	One line a message: the sender, the subject and the time	Én linje pr. meddelelse: afsender, emne og klokkeslæt
+	Don't send automatic replies	Send ikke automatiske svar
+	Empty	Tøm
+	Empty Deleted Items…	Tøm Slettet post…
+	Empty Junk Email…	Tøm Uønsket mail…
+	Empty “{folder}”?	Tøm ”{folder}”?
+	Everything in it will be deleted for good, including mail not downloaded to this computer. This can't be undone.	Alt i den slettes permanent, også mail, der ikke er hentet til denne computer. Det kan ikke fortrydes.
+	General	Generelt
+	Google (IMAP)	Google (IMAP)
+	I'm away until…	Jeg er væk indtil…
+	Inbox and notifications	Indbakke og notifikationer
+	Info	Oplysninger
+	Kept on this computer: {size}	Gemt på denne computer: {size}
+	MailCraft talks only to your own mail servers, over encrypted connections. Pictures from the web load only when you ask.	MailCraft taler kun med dine egne mailservere, via krypterede forbindelser. Billeder fra nettet indlæses kun, når du beder om det.
+	MailCraft {version}	MailCraft {version}
+	Mailbox	Postkasse
+	Mailbox settings	Postkasseindstillinger
+	Manage rules	Administrér regler
+	Mark messages as read when opened	Markér meddelelser som læst, når de åbnes
+	Microsoft 365 (IMAP)	Microsoft 365 (IMAP)
+	No senders yet.	Ingen afsendere endnu.
+	Not available: this mailbox has no server.	Ikke tilgængeligt: Denne postkasse har ingen server.
+	Not available: {error}	Ikke tilgængeligt: {error}
+	On	Til
+	On from {from}	Slået til fra {from}
+	On from {from} until {until}	Slået til fra {from} til {until}
+	On until {until}	Slået til indtil {until}
+	Pictures from the web load only when you ask. These senders' pictures always load:	Billeder fra nettet indlæses kun, når du beder om det. Billeder fra disse afsendere indlæses altid:
+	Privacy	Privatliv
+	Reading	Læsning
+	Rules: {n}	Regler: {n}
+	Sample mailbox	Eksempelpostkasse
+	See how much space your mail takes, and empty Deleted Items and Junk Email.	Se, hvor meget din mail fylder, og tøm Slettet post og Uønsket mail.
+	Send automatic replies	Send automatiske svar
+	Server settings…	Serverindstillinger…
+	Read all mail as plain text	Læs al mail som almindelig tekst
+	Formatting, colours and pictures are left out. Show formatted, above a message, shows that one as it was sent.	Formatering, farver og billeder udelades. Vis formateret over en meddelelse viser den, som den blev sendt.
+	Show mail without its formatting	Vis mail uden formatering
+	Show a line of each message in the list	Vis en linje af hver meddelelse på listen
+	Sort mail as it arrives, or as you send it: move it, flag it, categorize it.	Sortér mail, når den ankommer, eller når du sender den: Flyt den, sæt flag på den, kategorisér den.
+	Source code and issues	Kildekode og fejlrapporter
+	Subject (optional)	Emne (valgfrit)
+	Tell people you're away: each sender gets one reply while they're on, even when this computer is off.	Fortæl folk, at du er væk: Hver afsender får ét svar, mens de er slået til, også når denne computer er slukket.
+	The server doesn't say how much space is used.	Serveren oplyser ikke, hvor meget plads der bruges.
+	Until	Indtil
+	{free} free of {total}	{free} ledig af {total}
+	{used} used on the server	{used} brugt på serveren
+	this server doesn't offer automatic replies	denne server tilbyder ikke automatiske svar
+	this server doesn't offer automatic replies (no ManageSieve)	denne server tilbyder ikke automatiske svar (ingen ManageSieve)
+	the account is offline	kontoen er offline
+	Drag it to a folder or another app to copy it	Træk den til en mappe eller en anden app for at kopiere den
+	Accept	Acceptér
+	Accepted	Accepteret
+	Add a title	Tilføj en titel
+	All day	Hele dagen
+	April	april
+	Attendees: {names}	Deltagere: {names}
+	August	august
+	Calendar	Kalender
+	Calendars	Kalendere
+	Changes apply to every occurrence.	Ændringerne gælder alle forekomster.
+	Company	Firma
+	Custom	Tilpasset
+	Day	Dag
+	December	december
+	Decline	Afslå
+	Declined	Afslået
+	Delete the series	Slet serien
+	Delete this occurrence	Slet denne forekomst
+	Edit contact	Redigér kontakt
+	Email	Mail
+	Ends	Slutter
+	Event	Begivenhed
+	Every day	Hver dag
+	Every month	Hver måned
+	Every week	Hver uge
+	Every year	Hvert år
+	February	februar
+	In the address book of {account}	I adressebogen for {account}
+	January	januar
+	Job title	Stilling
+	July	juli
+	June	juni
+	Location	Sted
+	Mail	Mail
+	March	marts
+	Month	Måned
+	Never	Aldrig
+	New contact	Ny kontakt
+	New event	Ny begivenhed
+	Next	Næste
+	Next month	Næste måned
+	No answer yet	Intet svar endnu
+	No contacts yet.	Ingen kontakter endnu.
+	No one matches.	Ingen passer til søgningen.
+	Notes	Noter
+	November	november
+	October	oktober
+	One address per line	Én adresse pr. linje
+	Organizer: {name}	Arrangør: {name}
+	People	Personer
+	Phone	Telefon
+	Pick someone to see their details	Vælg en person for at se vedkommendes oplysninger
+	Previous	Forrige
+	Previous month	Forrige måned
+	Repeat	Gentagelse
+	Search people	Søg efter personer
+	September	september
+	Starts	Starter
+	Tentative	Foreløbig
+	Week	Uge
+	Your answer:	Dit svar:
+	{from} {month_from} – {to} {month} {year}	{from}. {month_from} – {to}. {month} {year}
+	{from} – {to} {month} {year}	{from}. – {to}. {month} {year}
+	{month} {year}	{month} {year}
+	{n} more	{n} mere
+	{weekday}, {day} {month} {year}	{weekday} den {day}. {month} {year}
+	Add to contacts	Føj til kontakter
+	Invite	Invitér
+	Record the answer	Registrér svaret
+	Remove from calendar	Fjern fra kalenderen
+	Show in calendar	Vis i kalenderen
+	This event was cancelled.	Denne begivenhed er aflyst.
+	{name} accepted.	{name} har accepteret.
+	{name} answered.	{name} har svaret.
+	{name} declined.	{name} har afslået.
+	{name} said maybe.	{name} har svaret ”måske”.
+	You accepted.	Du har accepteret.
+	You said maybe.	Du har svaret ”måske”.
+	You declined.	Du har afslået.
+	Open & Export	Åbn og eksportér
+	Open data file	Åbn datafil
+	Open Outlook data file	Åbn Outlook-datafil
+	Bring in the mail of an Outlook data file (.pst). It opens as a mailbox of its own, with its folders, kept on this computer.	Hent mailen fra en Outlook-datafil (.pst) ind. Den åbnes som sin egen postkasse med sine mapper og gemmes på denne computer.
+	Open now: {files}	Åbne nu: {files}
+	Outlook data file	Outlook-datafil
+	Opened from an Outlook data file, kept on this computer only	Åbnet fra en Outlook-datafil, kun gemt på denne computer
+	Not available: a data file has no server.	Ikke tilgængeligt: En datafil har ingen server.
+	Exchange (Microsoft 365)	Exchange (Microsoft 365)
+	Exchange (Microsoft Graph)	Exchange (Microsoft Graph)
+	Server: {url} (Microsoft Graph)	Server: {url} (Microsoft Graph)
+	Signing in with Microsoft isn't set up in this copy of MailCraft.	Logon med Microsoft er ikke sat op i denne udgave af MailCraft.
+	Syncs through Microsoft Graph, for work and school accounts where IMAP is switched off. You sign in with Microsoft in the browser: no password is stored.	Synkroniserer via Microsoft Graph, til arbejds- og skolekonti, hvor IMAP er slået fra. Du logger på hos Microsoft i browseren: Ingen adgangskode gemmes.
+	In the browser, MailCraft works with JMAP providers. Your password stays in this tab only and is only ever sent to your mail server.	I browseren virker MailCraft med JMAP-udbydere. Din adgangskode bliver på denne fane og sendes kun til din mailserver.
+	Your mail in the browser. Add a JMAP account (such as Fastmail): MailCraft talks to your mail server directly, and your password stays in this tab only.	Din mail i browseren. Tilføj en JMAP-konto (f.eks. Fastmail): MailCraft taler direkte med din mailserver, og din adgangskode bliver kun på denne fane.
+	Pop out	Åbn i eget vindue
+	Pop in	Sæt tilbage
+	Back to the reading pane	Tilbage til læseruden
+	Write it in a window of its own	Skriv den i et separat vindue
+	Hide Bcc	Skjul Bcc
+	Untitled	Uden titel
+	Write new messages in a window of their own	Skriv nye meddelelser i deres eget vindue
+	Saved in Drafts	Gemt i Kladder
+	Underline (Ctrl+U)	Understreget (Ctrl+U)
+	Text highlight color	Fremhævningsfarve
+	Font color	Skriftfarve
+	No color	Ingen farve
+	Automatic	Automatisk
+	Bullets (Ctrl+Shift+L)	Punkttegn (Ctrl+Skift+L)
+	Numbering	Nummerering
+	Decrease indent (Ctrl+Shift+T)	Formindsk indrykning (Ctrl+Skift+T)
+	Increase indent (Ctrl+T)	Forøg indrykning (Ctrl+T)
+	Align left (Ctrl+L)	Venstrejustér (Ctrl+L)
+	Center (Ctrl+E)	Centrér (Ctrl+E)
+	Align right (Ctrl+R)	Højrejustér (Ctrl+R)
+	Clear all formatting (Ctrl+Space)	Ryd al formatering (Ctrl+Mellemrum)
+	Ctrl+Shift+B	Ctrl+Skift+B
+	Ctrl+K	Ctrl+K
+	Pictures	Billeder
+	Address	Adresse
+	Insert	Indsæt
+	Remove link	Fjern link
+	Select names	Vælg navne
+	Search	Søg
+	Name or address	Navn eller adresse
+	All addresses	Alle adresser
+	Contacts	Kontakter
+	No one found.	Ingen fundet.
+	To ->	Til ->
+	Cc ->	Cc ->
+	Bcc ->	Bcc ->
+	OK	OK
+	Want to save your changes?	Vil du gemme dine ændringer?
+	The message is kept in Drafts if you save it.	Meddelelsen ligger i Kladder, hvis du gemmer den.
+	Yes	Ja
+	No	Nej
+	Exporting to {file}…	Eksporterer til {file}…
+	Export	Eksportér
+	Export to Outlook data file	Eksportér til Outlook-datafil
+	Write an account's mail, with its folders, to an Outlook data file (.pst) that Outlook and other mail apps can open.	Skriv en kontos mail med dens mapper til en Outlook-datafil (.pst), som Outlook og andre mailapps kan åbne.
+	Exchange server (EWS)	Exchange-server (EWS)
+	Exchange server	Exchange-server
+	Server: {url} (EWS)	Server: {url} (EWS)
+	DOMAIN\\user, or the email address	DOMÆNE\\bruger eller mailadressen
+	For Exchange servers run by your organisation, through Exchange Web Services. Signs in with your network user name and password.	Til Exchange-servere, som din organisation driver, via Exchange Web Services. Logger på med dit brugernavn og din adgangskode til netværket.
+	Found automatically when left empty	Findes automatisk, når feltet er tomt
+	Its contacts, calendar, notes and tasks go inside it too.	Kontoens kontakter, kalender, noter og opgaver kommer også med.
+	You can close this window.	Du kan lukke dette vindue.
+	Browse…	Gennemse…
+	Existing Outlook data file (optional)	Eksisterende Outlook-datafil (valgfri)
+	Incoming mail (POP)	Indgående mail (POP)
+	Mail from an old .pst comes in first	Mail fra en gammel .pst hentes ind først
+	POP and SMTP	POP og SMTP
+	Servers: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})	Servere: {pop} (POP {pop_port}), {smtp} (SMTP {smtp_port})
+	Fonts	Skrifttyper
+	Spelling dictionaries	Ordbøger til stavekontrol
+	Data files	Datafiler
+	Open folder	Åbn mappe
+	Move…	Flyt…
+	Save as an Outlook data file…	Gem som en Outlook-datafil…
+	Moves to {folder} the next time MailCraft starts.	Flyttes til {folder}, næste gang MailCraft starter.
+	Chosen when MailCraft was started (--data or MAILCRAFT_DATA), so it can't be moved here.	Valgt, da MailCraft blev startet (--data eller MAILCRAFT_DATA), så den kan ikke flyttes her.
+	Your mail couldn't be moved, so it stays where it was: {error}	Din mail kunne ikke flyttes, så den bliver, hvor den var: {error}
+	Your mail is now kept in {folder}	Din mail ligger nu i {folder}
+	Your mail moves there the next time MailCraft starts.	Din mail flyttes dertil, næste gang MailCraft starter.
+	Each account's mail, contacts and calendar are kept in a MailCraft data file (.mailcraft) in this folder, as Outlook keeps each account in a .pst in Outlook Files. An Outlook data file you open gets a .mailcraft file of its own here; Outlook's file is left as it was. To have a copy as a .pst, use Save as an Outlook data file under Info.	Hver kontos mail, kontakter og kalender gemmes i en MailCraft-datafil (.mailcraft) i denne mappe, ligesom Outlook gemmer hver konto i en .pst i Outlook-filer. En Outlook-datafil, du åbner, får sin egen .mailcraft-fil her; Outlooks fil bliver, som den var. Vil du have en kopi som .pst, så brug Gem som en Outlook-datafil under Oplysninger.
+	Keep a copy of downloaded mail on the server	Behold en kopi af hentet mail på serveren
+	Remove it from the server after	Fjern den fra serveren efter
+	days	dage
+	Remove it from the server once it's deleted from Deleted Items	Fjern den fra serveren, når den slettes fra Slettet post
+	A copy on the server	En kopi på serveren
+	None: mail is removed from the server once downloaded	Ingen: Mail fjernes fra serveren, når den er hentet
+	Kept for {n} days	Beholdes i {n} dage
+	Kept for {n} days, or until deleted from Deleted Items	Beholdes i {n} dage, eller til den slettes fra Slettet post
+	Kept until deleted from Deleted Items	Beholdes, til den slettes fra Slettet post
+	Kept for good	Beholdes for altid
+	Arrange by: {field}	Arrangér efter: {field}
+	By {field}	Efter {field}
+	Reverse sort	Omvendt sortering
+	Show in groups	Vis i grupper
+	Size	Størrelse
+	Flag status	Flagstatus
+	Attachments	Vedhæftede filer
+	Under 10 KB	Under 10 KB
+	10 to 25 KB	10 til 25 KB
+	25 to 100 KB	25 til 100 KB
+	100 to 500 KB	100 til 500 KB
+	500 KB to 1 MB	500 KB til 1 MB
+	1 to 5 MB	1 til 5 MB
+	Over 5 MB	Over 5 MB
+	Not flagged	Uden flag
+	With attachments	Med vedhæftede filer
+	Without attachments	Uden vedhæftede filer
+	(nobody)	(ingen)
+	Send / Receive all folders	Send / modtag i alle mapper
+	Send all	Send alle
+	Send what's waiting in the Outbox	Send det, der venter i Udbakke
+	Work offline	Arbejd offline
+	Working offline	Arbejder offline
+	Close every connection: changes, mail you send and drafts wait on this computer	Luk alle forbindelser: Ændringer, mail, du sender, og kladder venter på denne computer
+	Undo (Ctrl+Z)	Fortryd (Ctrl+Z)
+	Filter	Filtrér
+	Categorized	Kategoriseret
+	To or Cc me	Til eller Cc mig
+	New items	Nye elementer
+	Email message	Mail
+	Contact	Kontakt
+	More delete options	Flere muligheder for sletning
+	Ignore the conversation	Ignorér samtalen
+	Stop ignoring the conversation	Ignorér ikke længere samtalen
+	Its messages, and replies that arrive later, go to Deleted Items	Dens meddelelser og senere svar lægges i Slettet post
+	Folder pane	Mapperude
+	Minimize the folder pane	Minimér mapperuden
+	Show the folder pane	Vis mapperuden
+	Save attachments	Gem vedhæftede filer
+	Exit	Afslut
+	High importance	Høj prioritet
+	Low importance	Lav prioritet
+	Read receipt	Læsekvittering
+	Ask the recipients to confirm they've read it (their mail app may not, or may ask them)	Bed modtagerne bekræfte, at de har læst den (deres mailapp gør det måske ikke eller spørger dem måske)
+	Works with IMAP, POP, JMAP and Exchange. Your password is kept in this computer's keychain and sent only to your mail server.	Virker med IMAP, POP, JMAP og Exchange. Din adgangskode gemmes i denne computers nøglering og sendes kun til din mailserver.
+	Mail stays on the server and looks the same on every device.	Mailen bliver på serveren og ser ens ud på alle enheder.
+	Mail is downloaded to this computer. The server can keep a copy for a while.	Mailen hentes til denne computer. Serveren kan beholde en kopi i et stykke tid.
+	A newer way to reach your mail, offered by some providers such as Fastmail.	En nyere måde at få fat i din mail på, som nogle udbydere tilbyder, f.eks. Fastmail.
+	Run it now on the mail already in the Inbox	Kør den nu på den mail, der allerede er i Indbakke
+	Run on the mail already in the Inbox	Kør på den mail, der allerede er i Indbakke
+	More options	Flere muligheder
+	Save all attachments…	Gem alle vedhæftede filer…
+	This picture can't be shown.	Billedet kan ikke vises.
+	Close search	Luk søgning
+	Look in	Søg i
+	Account	Konto
+	Account settings…	Kontoindstillinger…
+	Delete all…	Slet alle…
+	Delete all	Slet alle
+	Find related	Find relaterede
+	Messages in this conversation	Meddelelser i denne samtale
+	Messages from sender	Meddelelser fra afsenderen
+	Forward as attachment	Videresend som vedhæftet fil
+	Reply with meeting	Svar med møde
+	More actions	Flere handlinger
+	Ignore	Ignorér
+	Messages	Meddelelser
+	Open file location	Åbn filens placering
+	Properties…	Egenskaber…
+	{folder} properties	Egenskaber for {folder}
+	Size on this computer	Størrelse på denne computer
+	Quick print	Hurtig udskrift
+	Print preview	Vis udskrift
+	Always move to Focused	Flyt altid til Fokuseret
+	Always move to Other	Flyt altid til Andet
+	Follow up	Opfølgning
+	No date	Ingen dato
+	Mark complete	Markér som fuldført
+	Clear flag	Ryd flag
+	This week	Denne uge
+	This message was sent with high importance.	Meddelelsen blev sendt med høj prioritet.
+	This message was sent with low importance.	Meddelelsen blev sendt med lav prioritet.
+	Delay delivery	Udskyd afsendelse
+	Don't send before	Send ikke før
+	Have replies sent to another address	Få svar sendt til en anden adresse
+	Held in the Outbox: it will be sent {when}.	Holdes i Udbakke: Den sendes {when}.
+	Keep it in the Outbox and send it later (MailCraft has to be running then)	Behold den i Udbakke, og send den senere (MailCraft skal køre til den tid)
+	Replies to	Svar til
+	Send right away	Send med det samme
+	Sends {when}	Sendes {when}
+	Set	Angiv
+	Where replies go instead of to you	Hvor svar sendes hen i stedet for til dig
+	In 1 hour	Om 1 time
+	Tomorrow morning	I morgen tidlig
+	Monday morning	Mandag morgen
+	and	og
+	or	eller
+	delete	slet
+	flag	sæt flag
+	has attachments	har vedhæftede filer
+	is list mail	er mail fra en mailingliste
+	mark read	markér som læst
+	pin	fastgør
+	to “{text}”	er til ”{text}”
+	Add a place	Tilføj et sted
+	Add at least one name in To, Cc or Bcc before sending.	Tilføj mindst ét navn i Til, Cc eller Bcc, før du sender.
+	Edit link	Redigér link
+	Edit link…	Redigér link…
+	First and last name	For- og efternavn
+	Link to	Link til
+	One number per line	Ét nummer pr. linje
+	Text to display	Tekst, der vises
+	The address itself	Selve adressen
+	Web page or file	Webside eller fil
+	Cut	Klip
+	Copy	Kopiér
+	Paste	Sæt ind
+	Paste as plain text	Sæt ind som almindelig tekst
+	Select all	Markér alt
+	Link…	Link…
+	Open link	Åbn link
+	Clear formatting	Ryd formatering
+	Insert link	Indsæt link
+	The selected text	Den markerede tekst
+	Outlook.com, Hotmail and Live addresses only connect with Sign in with Microsoft: Microsoft no longer accepts passwords from mail apps. This copy of MailCraft wasn't built with Microsoft sign-in, so it can't add this account.	Adresser hos Outlook.com, Hotmail og Live kan kun bruges via Log på med Microsoft: Microsoft accepterer ikke længere adgangskoder fra mailapps. Denne udgave af MailCraft er ikke bygget med Microsoft-logon, så den kan ikke tilføje kontoen.
+	Back to message	Tilbage til meddelelsen
+	Esc	Esc
+	Open it in its app, or save it.	Åbn den i dens app, eller gem den.
+	Page {n}	Side {n}
+	Slide {n}	Slide {n}
+	The document is empty.	Dokumentet er tomt.
+	The first {shown} of {total} pages: open it to read the rest.	De første {shown} af {total} sider: Åbn det for at læse resten.
+	The sheet is empty.	Arket er tomt.
+	There's no preview for this file.	Filen kan ikke forhåndsvises.
+	{n} people	{n} personer
+	1 person	1 person
+	Cards	Kort
+	Phone list	Telefonliste
+	Full name	Fulde navn
+	Search notes	Søg i noter
+	{n} notes	{n} noter
+	No notes yet: New note starts one.	Ingen noter endnu: Ny note begynder en.
+	No note matches.	Ingen note passer til søgningen.
+	Write your note…	Skriv din note…
+	Blue	Blå
+	Green	Grøn
+	Pink	Lyserød
+	Yellow	Gul
+	White	Hvid
+	Color	Farve
+	New note	Ny note
+	Open a shared calendar	Åbn en delt kalender
+	Open shared calendar…	Åbn delt kalender…
+	Remove this calendar	Fjern denne kalender
+	Shared with you, opened from {account}	Delt med dig, åbnet fra {account}
+	Whose calendar? It opens read-only beside yours, when they've shared it with you in Exchange.	Hvis kalender? Den åbnes skrivebeskyttet ved siden af din, når ejeren har delt den med dig i Exchange.
+	read-only	skrivebeskyttet
+	Public Folders	Offentlige mapper
+folder	Archive	Arkiv
+month	May	maj
+	Copy the whole message	Kopiér hele meddelelsen
+	Existing data file (optional)	Eksisterende datafil (valgfri)
+	Mail from an old .pst or .mailcraft file comes in first	Mail fra en gammel .pst- eller .mailcraft-fil hentes ind først
+	Open a data file	Åbn en datafil
+	Bring in an Outlook data file (.pst, .ost) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer.	Hent en Outlook-datafil (.pst, .ost) eller en MailCraft-datafil (.mailcraft) ind. Den åbnes som sin egen postkasse med sine mapper og gemmes på denne computer.
+	Move up	Flyt op
+	Move down	Flyt ned
+	Updating…	Opdaterer…
+	All folders are up to date	Alle mapper er ajour
+	1 account disconnected	1 konto uden forbindelse
+	{n} accounts disconnected	{n} konti uden forbindelse
+	{account}: {status}	{account}: {status}
+	Sign in with Microsoft	Log på med Microsoft
+	Sign in with Microsoft…	Log på med Microsoft…
+	Mailbox won't open	Postkassen kan ikke åbnes
+	Trust this computer's mail server?	Stol på denne computers mailserver?
+	{host} is on this computer and shows a certificate it made itself, which no authority vouches for. A program that connects a mail service to mail apps does this. Trust it only if you set that program up.	{host} er på denne computer og viser et certifikat, den selv har lavet, og som ingen myndighed står inde for. Det gør et program, der forbinder en mailtjeneste med mailapps. Stol kun på det, hvis du selv har sat programmet op.
+	Certificate fingerprint (SHA-256)	Certifikatets fingeraftryk (SHA-256)
+	MailCraft asks again if the server shows another certificate.	MailCraft spørger igen, hvis serveren viser et andet certifikat.
+	Trust this certificate	Stol på dette certifikat
+	Certificate not trusted yet	Certifikatet er ikke godkendt endnu
+	The mailbox won't open	Postkassen kan ikke åbnes
+	Microsoft Graph reaches the mailbox without IMAP, and brings its calendar and contacts too. The account starts again through it: its mail comes down from the server.	Microsoft Graph når postkassen uden IMAP og henter også dens kalender og kontakter. Kontoen starter forfra med den: Mailen hentes fra serveren.
+	Turned IMAP on, or picked another account in the browser? Sign in again	Har du slået IMAP til eller valgt en anden konto i browseren? Log på igen
+	Use Microsoft Graph	Brug Microsoft Graph
+	A message opened in its own window (double-click) is always marked as read.	En meddelelse, der åbnes i sit eget vindue (dobbeltklik), markeres altid som læst.
+	Mark messages as read in the reading pane	Markér meddelelser som læst i læseruden
+	When I choose another message	Når jeg vælger en anden meddelelse
+	seconds	sekunder
+	Arrange by	Arrangér efter
+	Last changed	Senest ændret
+	Title (A to Z)	Titel (A til Å)
+	Insert signature	Indsæt signatur
+	Save and insert	Gem og indsæt
+	Signatures…	Signaturer…
+	Categories	Kategorier
+	1 month	1 måned
+	{n} months	{n} måneder
+	Day and week show each calendar in a column of its own	Dag og uge viser hver kalender i sin egen kolonne
+	Drag down to show more months	Træk ned for at vise flere måneder
+	Hidden: click to show it	Skjult: Klik for at vise den
+	Shown: click to hide it	Vist: Klik for at skjule den
+	Side by side	Side om side
+	Mail kept on this computer	Mail, der gemmes på denne computer
+	New mail always comes in. Older mail past these stays on the server; the rest of each message is downloaded when it's opened.	Ny mail kommer altid ind. Ældre mail ud over disse bliver på serveren; resten af hver meddelelse hentes, når den åbnes.
+	the newest 1,000	de nyeste 1.000
+	the newest 40	de nyeste 40
+	all	alle
+	A different reply for them	Et andet svar til dem
+	Inside my organization	I min organisation
+	Outside my organization	Uden for min organisation
+	Anyone	Alle
+	My contacts only	Kun mine kontakter
+	No one	Ingen
+	In a shared address book: read-only	I en delt adressebog: skrivebeskyttet
+	Click a column to sort by it; right-click to choose the columns	Klik på en kolonne for at sortere efter den; højreklik for at vælge kolonner
+	Columns	Kolonner
+	List	Liste
+	Business phone	Arbejdstelefon
+	Mobile phone	Mobiltelefon
+	Home phone	Privattelefon
+	Address book	Adressebog
+	Paste one from Outlook or Word and it keeps its look; Ctrl+B, Ctrl+I and Ctrl+U format it.	Sæt en ind fra Outlook eller Word, så beholder den sit udseende; Ctrl+B, Ctrl+I og Ctrl+U formaterer den.
+	Formatted	Formateret
+	HTML code	HTML-kode
+	From a file…	Fra en fil…
+	Paste the HTML of a signature made elsewhere, or open one saved as a web page (Outlook's .htm). It's sent as written, and shown so while you write.	Sæt HTML-koden fra en signatur, der er lavet et andet sted, ind, eller åbn en, der er gemt som webside (Outlooks .htm). Den sendes, som den er skrevet, og vises sådan, mens du skriver.
+	Your signature as it will be sent. To change it, pick Signature above the message.	Din signatur, som den bliver sendt. Vælg Signatur over meddelelsen for at ændre den.
+	{name} can't be read as a signature	{name} kan ikke læses som en signatur
+	All contacts	Alle kontakter
+	Always open with this address book	Åbn altid med denne adressebog
+	Day and week show each calendar in a pane of its own	Dag og uge viser hver kalender i sin egen rude
+	Every contact, in every address book	Alle kontakter i alle adressebøger
+	Everyone you've written to or heard from, and your contacts	Alle, du har skrevet til eller hørt fra, og dine kontakter
+	Hide {calendar}	Skjul {calendar}
+	Write your signature, or paste it…	Skriv din signatur, eller sæt den ind…
+	Address books	Adressebøger
+	Birthday	Fødselsdag
+	Business	Arbejde
+	City	By
+	Fax	Fax
+	Mobile	Mobil
+	Pager	Personsøger
+	Shared with you through {account}: read-only	Delt med dig via {account}: skrivebeskyttet
+	YYYY-MM-DD	ÅÅÅÅ-MM-DD
+	Email 2	Mailadresse 2
+	Email 3	Mailadresse 3
+	Business fax	Arbejdsfax
+	Other phone	Anden telefon
+	Street	Gade
+	Postal code	Postnummer
+	State/Province	Region
+	Country/Region	Land/område
+	Business address	Arbejdsadresse
+	Home address	Privatadresse
+	Delete “{name}”?	Slet ”{name}”?
+	Delete this contact?	Slet denne kontakt?
+	This contact will be deleted, along with everything kept about them. This can't be undone.	Kontakten slettes sammen med alt, hvad der er gemt om vedkommende. Det kan ikke fortrydes.
+	Export…	Eksportér…
+	{file} isn't a MailCraft backup.	{file} er ikke en MailCraft-sikkerhedskopi.
+	A backup is brought in where MailCraft runs in the browser.	En sikkerhedskopi hentes ind der, hvor MailCraft kører i browseren.
+	Backup saved as {file}	Sikkerhedskopien er gemt som {file}
+	Restore…	Gendan…
+	Bring a backup file in. It takes the place of what's kept here now.	Hent en sikkerhedskopi ind. Den erstatter det, der ligger her nu.
+	Back up…	Sikkerhedskopiér…
+	Save what's kept here to a file, with a password if you like.	Gem det, der ligger her, i en fil, med adgangskode, hvis du vil.
+	MailCraft keeps your accounts, settings and mail in this browser only. Clearing the browser's data for this site removes them: a backup file brings them back, here or in another browser.	MailCraft gemmer dine konti, indstillinger og mail i denne browser og ingen andre steder. Rydder du browserens data for dette websted, forsvinder de: En sikkerhedskopi henter dem tilbage, her eller i en anden browser.
+	Backup	Sikkerhedskopi
+	The backup's password	Sikkerhedskopiens adgangskode
+	This takes the place of everything MailCraft keeps in this browser now: its accounts, their settings and their mail. Each account's password is asked for again.	Den erstatter alt, hvad MailCraft har i denne browser nu: konti, deres indstillinger og deres mail. Du bliver spurgt om hver kontos adgangskode igen.
+	Restore from a backup…	Gendan fra en sikkerhedskopi…
+	Restore from backup	Gendan fra sikkerhedskopi
+	The two passwords aren't the same.	De to adgangskoder er ikke ens.
+	Save backup	Gem sikkerhedskopi
+	The file can't be opened without this password: MailCraft can't recover it.	Filen kan ikke åbnes uden denne adgangskode: MailCraft kan ikke genskabe den.
+	Without a password, anyone who has the file can read what's in it.	Uden adgangskode kan alle, der har filen, læse, hvad der er i den.
+	The password again	Adgangskoden igen
+	Password for the file (optional)	Adgangskode til filen (valgfri)
+	Include the mail downloaded to this browser	Tag den mail med, der er hentet til denne browser
+	Your accounts and their settings, rules, signatures, calendars and contacts go into one file. Passwords are never in it.	Dine konti og deres indstillinger, regler, signaturer, kalendere og kontakter samles i én fil. Den indeholder aldrig adgangskoder.
+	Back up	Sikkerhedskopiér
+	Add the rules from a file saved by MailCraft. A rule for an account this computer doesn't have comes in turned off.	Tilføj reglerne fra en fil, som MailCraft har gemt. En regel til en konto, denne computer ikke har, er slået fra, når den kommer ind.
+	Change…	Redigér…
+	Clean up	Ryd op
+	Export rules	Eksportér regler
+	Import rules	Importér regler
+	Rules imported: {n}	Regler importeret: {n}
+	Rules imported: {n} ({off} turned off, as their account isn't on this computer)	Regler importeret: {n} ({off} slået fra, da deres konto ikke er på denne computer)
+	Import…	Importér…
+	No data file is open.	Ingen datafil er åben.
+	On the server	På serveren
+	On this computer	På denne computer
+	Open…	Åbn…
+	Remove account	Fjern konto
+	Account added: {address}	Kontoen er tilføjet: {address}
+	Save your rules in a file, to keep them or to use them on another computer.	Gem dine regler i en fil for at beholde dem eller bruge dem på en anden computer.
+	Rules saved in {file}: {n}	Regler gemt i {file}: {n}
+	Save {n} Selected…	Gem {n} markerede…
+	Run all	Kør alle
+	Find a rule	Find en regel
+	No rule matches.	Ingen regel passer til søgningen.
+	 and {n} more	 og {n} mere
+	Add to contacts…	Føj til kontakter…
+	Copy address	Kopiér adresse
+	Edit contact…	Redigér kontakt…
+	Send email	Send mail
+	Add	Tilføj
+	Add a shared mailbox	Tilføj en delt postkasse
+	Other addresses	Andre adresser
+	Key {key}: signs mail from {addresses}	Nøgle {key}: underskriver mail fra {addresses}
+	Valid until {date}: signs mail from {addresses}	Gyldig til {date}: underskriver mail fra {addresses}
+	Find on the server	Find på serveren
+	Addresses of this same mailbox that you also send from.	Adresser til den samme postkasse, som du også sender fra.
+	Add an address	Tilføj en adresse
+	Change an address	Redigér en adresse
+	Another address of this same mailbox, such as an alias, that mail can be sent from. Pick it in From when you write a message. Your mail server has to allow sending from it.	En anden adresse til den samme postkasse, f.eks. et alias, som der kan sendes mail fra. Vælg den i Fra, når du skriver en meddelelse. Din mailserver skal tillade, at der sendes fra den.
+	Name on mail from it	Navn på mail fra den
+	Replies go to	Svar sendes til
+	(the account's own)	(kontoens egen)
+	Write new mail from this address	Skriv ny mail fra denne adresse
+	A new message starts from this address, not from {email}. Pick another in From as ever.	En ny meddelelse begynder med denne adresse, ikke med {email}. Vælg en anden i Fra som ellers.
+	{address} (new mail)	{address} (ny mail)
+	Add…	Tilføj…
+	Its folders show under this account. You need access to it on the Exchange server; the ones you have full access to open by themselves.	Dens mapper vises under denne konto. Du skal have adgang til den på Exchange-serveren; dem, du har fuld adgang til, åbnes automatisk.
+	Mailboxes you have full access to open by themselves.	Postkasser, du har fuld adgang til, åbnes automatisk.
+	Shared mailboxes	Delte postkasser
+	{email} will be removed from MailCraft. Its data file, {file}, stays in your MailCraft Files folder: open it from File › Open & Export to see its mail again. Nothing is deleted on the server.	{email} fjernes fra MailCraft. Dens datafil, {file}, bliver i din mappe med MailCraft-filer: Åbn den fra Filer › Åbn og eksportér for at se dens mail igen. Intet slettes på serveren.
+	{email} will be removed from MailCraft. Nothing is deleted on the server.	{email} fjernes fra MailCraft. Intet slettes på serveren.
+	{email} will be removed from MailCraft. Its data file, {file}, stays in your MailCraft Files folder: open it from File › Open & Export to see its mail again.	{email} fjernes fra MailCraft. Dens datafil, {file}, bliver i din mappe med MailCraft-filer: Åbn den fra Filer › Åbn og eksportér for at se dens mail igen.
+	{email} will be removed from MailCraft.	{email} fjernes fra MailCraft.
+	Add shared mailbox…	Tilføj delt postkasse…
+	Remove shared mailbox	Fjern delt postkasse
+	Opened by the server for your access to it	Åbnet af serveren, fordi du har adgang til den
+	Shared mailbox {address}, opened by {email}	Delt postkasse {address}, åbnet af {email}
+	The outgoing server has its own user name and password	Den udgående server har sit eget brugernavn og sin egen adgangskode
+	Sign in with	Log på med
+	NTLM (Secure Password Authentication)	NTLM (sikker godkendelse med adgangskode)
+	No sign-in	Intet logon
+	There's no folder to put the attachment in for another app	Der er ingen mappe at lægge den vedhæftede fil i til en anden app
+	Check for updates	Søg efter opdateringer
+	Checking…	Søger…
+	Couldn't check for updates: {error}	Der kunne ikke søges efter opdateringer: {error}
+	Download	Hent
+	Join meeting	Deltag i mødet
+	Links:	Links:
+	MailCraft {version} is available.	MailCraft {version} er klar til at blive hentet.
+	What's new	Nyheder
+	You have the newest version.	Du har den nyeste version.
+	Online only: keep none of this account's mail on this computer	Kun online: Gem intet af denne kontos mail på denne computer
+	Online only: none of this account's mail is kept on this computer.	Kun online: Intet af denne kontos mail gemmes på denne computer.
+	Online only: {email}	Kun online: {email}
+	New message	Ny meddelelse
+	Open MailCraft to read it.	Åbn MailCraft for at læse den.
+	Portable: everything is kept in MailCraftData beside MailCraft, and passwords only until it closes.	Bærbar: Alt gemmes i MailCraftData ved siden af MailCraft, og adgangskoder kun, til den lukkes.
+	Close MailCraft?	Luk MailCraft?
+	Close anyway	Luk alligevel
+	Edit notes	Redigér noter
+	Getting them from the server…	Henter dem fra serveren…
+	Messages download when you open them and are held in memory only: nothing is written to this computer. Changes made while offline, mail still waiting to be sent, and calendars, contacts, notes and tasks kept only in MailCraft are lost when it closes (you're asked first).	Meddelelser hentes, når du åbner dem, og ligger kun i hukommelsen: Intet skrives til denne computer. Ændringer foretaget offline, mail, der venter på at blive sendt, og kalendere, kontakter, noter og opgaver, der kun findes i MailCraft, går tabt, når den lukkes (du bliver spurgt først).
+	Mail older than what's kept here is only on the server.	Mail, der er ældre end det, der gemmes her, er kun på serveren.
+	Search the server	Søg på serveren
+	Searching the server…	Søger på serveren…
+	Show more	Vis flere
+	The account list (no passwords), the window's settings and the log	Listen over konti (ingen adgangskoder), vinduets indstillinger og loggen
+	The server found {n}	Serveren fandt {n}
+	These are held in memory only, as their accounts are online only, and are lost if MailCraft closes now: {what}. Connect and send them first (Send / Receive), or close anyway.	Disse ligger kun i hukommelsen, da deres konti kun er online, og går tabt, hvis MailCraft lukkes nu: {what}. Opret forbindelse, og send dem først (Send / modtag), eller luk alligevel.
+	{n} more on the server	{n} mere på serveren
+	Changes not yet on the server: {n}	Ændringer, der ikke er på serveren endnu: {n}
+	Messages waiting to be sent: {n}	Meddelelser, der venter på at blive sendt: {n}
+	{day} {month}	{day}. {month}
+	Restart to update	Genstart for at opdatere
+	MailCraft {version} is downloaded. It installs when you close MailCraft.	MailCraft {version} er hentet. Den installeres, når du lukker MailCraft.
+	Reminder	Påmindelse
+	None	Ingen
+	1 minute	1 minut
+	{n} minutes	{n} minutter
+	1 hour	1 time
+	{n} hours	{n} timer
+	1 day	1 dag
+	{n} days	{n} dage
+	1 week	1 uge
+	{n} weeks	{n} uger
+	0 minutes before start	0 minutter før start
+	1 reminder	1 påmindelse
+	{n} reminders	{n} påmindelser
+	Click Snooze to be reminded again in:	Klik på Udsæt for at få påmindelsen igen om:
+	Dismiss	Afvis
+	Dismiss all	Afvis alle
+	Open item	Åbn element
+	Overdue	Forfalden
+	Now	Nu
+	In {n} minutes	Om {n} minutter
+	In {n} hours	Om {n} timer
+	In {n} days	Om {n} dage
+	Junk	Uønsket
+	Junk options	Indstillinger for uønsket
+	Junk Email options…	Indstillinger for uønsket mail…
+	Block sender	Blokér afsender
+	Never block sender	Blokér aldrig afsender
+	Never block sender's domain	Blokér aldrig afsenderens domæne
+	Their mail goes to Junk Email from now on	Mail fra vedkommende lægges fra nu af i Uønsket mail
+	Their mail is never treated as junk	Mail fra vedkommende behandles aldrig som uønsket
+	Mail from anyone at their domain is never treated as junk	Mail fra alle på vedkommendes domæne behandles aldrig som uønsket
+	Blocked senders	Blokerede afsendere
+	Safe senders	Sikre afsendere
+	Mail from these addresses and domains goes to Junk Email as it arrives.	Mail fra disse adresser og domæner lægges i Uønsket mail, når den ankommer.
+	Mail from these addresses and domains is never treated as junk, and its pictures load.	Mail fra disse adresser og domæner behandles aldrig som uønsket, og billederne indlæses.
+	name@example.com or @example.com	navn@example.com eller @example.com
+	And {n} more	Og {n} mere
+	Clean up conversation	Ryd op i samtale
+	Clean up folder	Ryd op i mappe
+	Messages quoted in full by a later reply go to Deleted Items	Meddelelser, der er citeret i deres helhed i et senere svar, lægges i Slettet post
+	Work week	Arbejdsuge
+	No conversations to clean up	Ingen samtaler at rydde op i
+	Nothing to clean up: no message is quoted in full by a later reply	Intet at rydde op i: Ingen meddelelse er citeret i sin helhed i et senere svar
+	Search Folders	Søgemapper
+	New Search Folder…	Ny søgemappe…
+	New Search Folder	Ny søgemappe
+	Edit Search Folder	Redigér søgemappe
+	Customize this Search Folder…	Tilpas denne søgemappe…
+	Delete Search Folder	Slet søgemappe
+	Shows the mail it finds in every folder, except Deleted Items and Junk Email.	Viser den mail, den finder i alle mapper undtagen Slettet post og Uønsket mail.
+	Show	Vis
+	From these people (addresses or names, separated by commas)	Fra disse personer (adresser eller navne, adskilt af komma)
+	Search for	Søg efter
+	Unread mail	Ulæst mail
+	Mail flagged for follow up	Mail med opfølgningsflag
+	Important mail	Vigtig mail
+	Categorized mail	Kategoriseret mail
+	Mail with attachments	Mail med vedhæftede filer
+	Large mail (over 100 KB)	Store mails (over 100 KB)
+	Pinned mail	Fastgjort mail
+	Mail from specific people	Mail fra bestemte personer
+	Quick steps	Hurtige trin
+	No Quick Steps yet.	Ingen hurtige trin endnu.
+	New Quick Step…	Nyt hurtigt trin…
+	New Quick Step	Nyt hurtigt trin
+	Edit a Quick Step	Redigér et hurtigt trin
+	Edit Quick Step	Redigér hurtigt trin
+	Done to the selected mail in one click; the first nine also with Ctrl+Shift+1 to 9.	Udføres på den markerede mail med ét klik; de første ni også med Ctrl+Skift+1 til 9.
+	Done	Færdig
+	Then move to	Flyt derefter til
+	Don't move	Flyt ikke
+	Delete this Quick Step	Slet dette hurtige trin
+	Date & time	Dato og klokkeslæt
+	Word count	Ordoptælling
+	Words	Ord
+	Characters (no spaces)	Tegn (uden mellemrum)
+	Characters (with spaces)	Tegn (med mellemrum)
+	Paragraphs	Afsnit
+	Lines	Linjer
+	Save the message you're writing?	Gem den meddelelse, du er ved at skrive?
+	Save the messages you're writing?	Gem de meddelelser, du er ved at skrive?
+	It's kept in Drafts if you save it.	Den ligger i Kladder, hvis du gemmer den.
+	{n} messages are being written. They're kept in Drafts if you save them.	{n} meddelelser er ved at blive skrevet. De ligger i Kladder, hvis du gemmer dem.
+	Don't save	Gem ikke
+	Also being written:	Også under skrivning:
+	Play animations	Afspil animationer
+	Hovers, selections and panes ease into place; off, everything changes at once	Markeringer og ruder glider blødt på plads; når det er slået fra, skifter alt på én gang
+	Current folder	Aktuel mappe
+	Subfolders	Undermapper
+	Current mailbox	Aktuel postkasse
+	All mailboxes	Alle postkasser
+	Recent searches	Seneste søgninger
+	Clear recent searches	Ryd seneste søgninger
+	Advanced search	Avanceret søgning
+	Message text	Meddelelsestekst
+	Other terms	Andre søgeord
+	Clear	Ryd
+	No results. Try fewer words.	Ingen resultater. Prøv med færre ord.
+	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	Opdateringen er ikke sendt af mødets arrangør, så den kan ikke ændre din kalender.
+	You don't organize this meeting, so this message can't change your calendar.	Du er ikke arrangør af dette møde, så meddelelsen kan ikke ændre din kalender.
+	This answer wasn't sent by the guest it's from, so it can't be recorded.	Svaret er ikke sendt af den gæst, det er fra, så det kan ikke registreres.
+	This invitation is out of date: your calendar has a newer version.	Invitationen er forældet: Din kalender har en nyere version.
+	Left out because they couldn't be read: {n}	Udeladt, fordi de ikke kunne læses: {n}
+	Added to your calendar from {file}: {n}	Føjet til din kalender fra {file}: {n}
+	Added to your contacts from {file}: {n}	Føjet til dine kontakter fra {file}: {n}
+	Add an account first: a new message needs an account to send from.	Tilføj en konto først: En ny meddelelse skal have en konto at blive sendt fra.
+	{folder} isn't attached: it's a folder	{folder} er ikke vedhæftet: Det er en mappe
+	Add an account first: events and people are kept with an account.	Tilføj en konto først: Begivenheder og personer hører til en konto.
+	Couldn't open {file}: {error}	{file} kunne ikke åbnes: {error}
+	Safety	Sikkerhed
+	Send where photos were taken	Send med, hvor billeder er taget
+	Off, the place a phone writes into a photo is taken out of JPEG and PNG files as they're sent	Når det er slået fra, fjernes det sted, en telefon skriver i et billede, fra JPEG- og PNG-filer, når de sendes
+	These photos say where they were taken, and go that way (File › Options › Safety)	Disse billeder fortæller, hvor de er taget, og sendes sådan (Filer › Indstillinger › Sikkerhed)
+	Where these photos were taken is left out as they're sent	Hvor disse billeder er taget, udelades, når de sendes
+	Careful: this comes from {domain}, which looks like {like} but isn't it.	Pas på: Denne kommer fra {domain}, som ligner {like}, men ikke er det.
+	Careful: the sender's name shows {shown}, but this comes from {real}.	Pas på: Afsenderens navn viser {shown}, men denne kommer fra {real}.
+	Don't open its links or attachments, or answer it, unless you're sure who sent it.	Åbn ikke dens links eller vedhæftede filer, og svar ikke på den, medmindre du er sikker på, hvem der har sendt den.
+	Check before sending	Se efter, før du sender
+	{address} looks like an address at {like}, but isn't one. Is it the right one?	{address} ligner en adresse hos {like}, men er det ikke. Er det den rigtige?
+	{n} people who may not know each other will all see each other's addresses.	{n} personer, der måske ikke kender hinanden, kan alle se hinandens adresser.
+	Something about the recipients was found to look at, but it can't be shown. Look them over before sending.	Der er noget ved modtagerne, du bør se på, men det kan ikke vises. Se dem igennem, før du sender.
+	Put everyone in Bcc	Sæt alle i Bcc
+	Each of them gets the message without seeing who else did; you're in To	Hver af dem får meddelelsen uden at se, hvem der ellers fik den; du står i Til
+	Open links without their tracking	Åbn links uden sporing
+	A link opens where it really goes: out of redirects that carry the real address, without the tags that say who clicked	Et link åbner der, hvor det reelt fører hen: uden om omdirigeringer, der indeholder den rigtige adresse, og uden de mærker, der fortæller, hvem der klikkede
+	Links open as they are (File › Options › Safety)	Links åbnes, som de er (Filer › Indstillinger › Sikkerhed)
+	Links open without their tracking tags, and out of redirects that carry the real address	Links åbnes uden deres sporingsmærker og uden om omdirigeringer, der indeholder den rigtige adresse
+	Links that report clicks: {links}	Links, der melder klik: {links}
+	Tracking pictures, never loaded: {pictures}	Sporingsbilleder, aldrig indlæst: {pictures}
+	Tracking pictures, never loaded: {pictures} · Links that report clicks: {links}	Sporingsbilleder, aldrig indlæst: {pictures} · Links, der melder klik: {links}
+	This message hides text from you ({n} words).	Meddelelsen skjuler tekst for dig ({n} ord).
+	Hidden text is a way to slip past spam filters, or to give instructions to tools and assistants that read mail for you.	Skjult tekst er en måde at smutte forbi spamfiltre på eller at give instruktioner til værktøjer og assistenter, der læser mail for dig.
+	Show the hidden text	Vis den skjulte tekst
+	Hide it again	Skjul den igen
+	Sent mail waiting for a reply	Sendt mail, der venter på svar
+	Awaiting reply	Afventer svar
+	its certificate isn't from an authority this computer trusts	dens certifikat er ikke fra en myndighed, som denne computer stoler på
+	its certificate ran out on {date}	dens certifikat udløb {date}
+	its certificate isn't valid until {date}	dens certifikat er først gyldigt fra {date}
+	its certificate is for {addresses}, not for the sender	dens certifikat er til {addresses}, ikke til afsenderen
+	its certificate isn't for signing email	dens certifikat er ikke til underskrift af mail
+	Encrypted. Decrypting it…	Krypteret. Dekrypterer den…
+	This message is encrypted, and it couldn't be decrypted: {error}	Meddelelsen er krypteret, og den kunne ikke dekrypteres: {error}
+	It isn't signed, so it could have been changed on the way: be careful with what it asks.	Den er ikke underskrevet, så den kan være ændret undervejs: Vær forsigtig med det, den beder om.
+	Encrypted: only you and its other recipients can read it.	Krypteret: Kun du og dens andre modtagere kan læse den.
+	Issued by {issuer}, valid until {date}	Udstedt af {issuer}, gyldigt til {date}
+	Signed {date}	Underskrevet {date}
+	Signed with SHA-1, which no longer proves much.	Underskrevet med SHA-1, som ikke længere beviser ret meget.
+	Signed by {signer}: the signature holds (certificate from {issuer}).	Underskrevet af {signer}: Underskriften er gyldig (certifikat fra {issuer}).
+	Signed by {signer}, but {why}.	Underskrevet af {signer}, men {why}.
+	The signature doesn't hold: {why}.	Underskriften er ikke gyldig: {why}.
+	Sign your messages so people can tell they're from you, and read and send encrypted mail, with a certificate (S/MIME).	Underskriv dine meddelelser, så folk kan se, at de er fra dig, og læs og send krypteret mail, med et certifikat (S/MIME).
+	Security	Sikkerhed
+	No certificate	Intet certifikat
+	Import the .p12 or .pfx file your certificate came in.	Importér den .p12- eller .pfx-fil, dit certifikat blev leveret i.
+	Import certificate…	Importér certifikat…
+	It ran out on {date}: messages can't be signed with it any more.	Det udløb {date}: Meddelelser kan ikke længere underskrives med det.
+	Forget this certificate: its key goes from the keychain too	Glem dette certifikat: Dets nøgle fjernes også fra nøgleringen
+	Replace…	Erstat…
+	Sign new messages	Underskriv nye meddelelser
+	Encrypt new messages	Kryptér nye meddelelser
+	Each recipient needs to have sent you a signed message first; replies to encrypted mail are always encrypted.	Hver modtager skal først have sendt dig en underskrevet meddelelse; svar på krypteret mail krypteres altid.
+	Certificates from signed mail: {n}	Certifikater fra underskrevet mail: {n}
+	Import certificate	Importér certifikat
+	The password {file} was saved with:	Den adgangskode, {file} blev gemt med:
+	Its private key is kept in the system's keychain, not in MailCraft's files.	Dens private nøgle gemmes i systemets nøglering, ikke i MailCrafts filer.
+	Import	Importér
+	Sign	Underskriv
+	Encrypt	Kryptér
+	Signed with your certificate: the recipients can tell it's from you and unchanged	Underskrevet med dit certifikat: Modtagerne kan se, at den er fra dig og uændret
+	Only the recipients can read it: each needs to have sent you a signed message	Kun modtagerne kan læse den: Hver af dem skal have sendt dig en underskrevet meddelelse
+	the message was changed after it was signed, or the signature isn't the sender's	meddelelsen blev ændret, efter den blev underskrevet, eller underskriften er ikke afsenderens
+	this account has no certificate to decrypt it with (File › Info › Security)	denne konto har intet certifikat at dekryptere den med (Filer › Oplysninger › Sikkerhed)
+	it can't be decrypted with your certificate	den kan ikke dekrypteres med dit certifikat
+	its account is gone	dens konto er væk
+	Hide the subject of encrypted mail	Skjul emnet på krypteret mail
+	On the way it reads [...]; the real one is inside, for its recipients (header protection).	Undervejs står der [...]; det rigtige er indeni, til modtagerne (beskyttelse af meddelelseshoved).
+	Its subject and addresses were protected inside it too.	Dens emne og adresser var også beskyttet indeni.
+	Check whether certificates were withdrawn	Kontrollér, om certifikater er trukket tilbage
+	As signed mail is shown, its certificate's authority is asked whether it withdrew it. Its authority then learns whose mail you're reading	Når underskrevet mail vises, spørges certifikatets myndighed, om den har trukket det tilbage. Myndigheden får så at vide, hvis mail du læser
+	Asking its authority whether the certificate was withdrawn…	Spørger myndigheden, om certifikatet er trukket tilbage…
+	Its authority says the certificate wasn't withdrawn.	Myndigheden oplyser, at certifikatet ikke er trukket tilbage.
+	Whether the certificate was withdrawn couldn't be checked: {why}.	Det kunne ikke kontrolleres, om certifikatet er trukket tilbage: {why}.
+	its authority withdrew its certificate on {date}	certifikatets myndighed trak det tilbage {date}
+	its certificate doesn't say where to ask	certifikatet oplyser ikke, hvor man skal spørge
+	its authority's responder didn't answer	myndighedens svartjeneste svarede ikke
+	its authority's list of withdrawn certificates couldn't be had	myndighedens liste over tilbagetrukne certifikater kunne ikke hentes
+	the certificate's authority isn't known	certifikatets myndighed er ukendt
+	the list of withdrawn certificates can't be read	listen over tilbagetrukne certifikater kan ikke læses
+	the list isn't from the certificate's authority	listen er ikke fra certifikatets myndighed
+	the list's signature doesn't hold	listens underskrift er ikke gyldig
+	the list is from the future	listen er fra fremtiden
+	the list is out of date	listen er forældet
+	a certificate can't be read	et certifikat kan ikke læses
+	the OCSP answer can't be read	OCSP-svaret kan ikke læses
+	the OCSP responder didn't answer	OCSP-tjenesten svarede ikke
+	the OCSP answer is of another kind	OCSP-svaret er af en anden slags
+	the OCSP answer isn't signed by the certificate's authority	OCSP-svaret er ikke underskrevet af certifikatets myndighed
+	the OCSP answer is about another certificate	OCSP-svaret handler om et andet certifikat
+	the OCSP answer is from the future	OCSP-svaret er fra fremtiden
+	the OCSP answer is out of date	OCSP-svaret er forældet
+	the OCSP responder doesn't know the certificate	OCSP-tjenesten kender ikke certifikatet
+	Use a smart card	Brug et chipkort
+	Use a smart card…	Brug et chipkort…
+	Find certificates	Find certifikater
+	Import the .p12 or .pfx file your certificate came in, or use one on a smart card.	Importér den .p12- eller .pfx-fil, dit certifikat blev leveret i, eller brug et på et chipkort.
+	Look in the Keychain	Søg i nøgleringen
+	Looking…	Søger…
+	The key stays on the card; its PIN is kept in the system's keychain.	Nøglen bliver på kortet; dets pinkode gemmes i systemets nøglering.
+	Use	Brug
+	no certificate with its key was found	der blev ikke fundet et certifikat med tilhørende nøgle
+	the PIN is wrong, or the card is locked	pinkoden er forkert, eller kortet er låst
+	this system's keychain can't sign for MailCraft: use a smart card's module, or import a .p12 file	dette systems nøglering kan ikke underskrive for MailCraft: brug et chipkorts modul, eller importér en .p12-fil
+	Unlock	Lås op
+	Unlock…	Lås op…
+	Unlock certificate	Lås certifikat op
+	Your certificate's password, to use it in this browser until the page is closed:	Dit certifikats adgangskode, så det kan bruges i denne browser, til siden lukkes:
+	The browser keeps the file, locked with its password; the password itself isn't kept.	Browseren gemmer filen, låst med dens adgangskode; selve adgangskoden gemmes ikke.
+	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	Angiv adgangskoden igen for at underskrive og dekryptere på denne side (den låser alle de certifikater op, den hører til)
+	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	dit certifikat er låst i denne browser: lås det op med dets adgangskode (Filer › Oplysninger › Sikkerhed)
+	there's no certificate kept in this browser: import its .p12 file	der er ikke gemt noget certifikat i denne browser: importér dets .p12-fil
+	smart cards and the system's keychain are used by the MailCraft desktop app, not in the browser	chipkort og systemets nøglering bruges af MailCrafts skrivebordsapp, ikke i browseren
+	the browser can't ask a certificate's authority	browseren kan ikke spørge et certifikats myndighed
+	A certificate this computer already has, its key staying where it is	Et certifikat, denne computer allerede har, hvor nøglen bliver, hvor den er
+	Look in Windows	Søg i Windows
+	The certificates for email in your Keychain. The key stays there; macOS may ask before it's used.	Certifikaterne til mail i din nøglering. Nøglen bliver der; macOS spørger måske, før den bruges.
+	The certificates for email in your Windows certificate store (Personal). The key stays in Windows; it may ask before it's used.	Certifikaterne til mail i dit Windows-certifikatlager (Personligt). Nøglen bliver i Windows; det spørger måske, før den bruges.
+	Use a certificate from Windows	Brug et certifikat fra Windows
+	Use a certificate from the Keychain	Brug et certifikat fra nøgleringen
+	Use one from Windows…	Brug et fra Windows…
+	Use one from the Keychain…	Brug et fra nøgleringen…
+	the certificate is in another computer's certificate store	certifikatet er i en anden computers certifikatlager
+	On a smart card, or kept by the system: the key stays where it is.	På et chipkort eller gemt af systemet: Nøglen bliver, hvor den er.
+	Windows can't agree a key with this EC key (its provider may keep it for signing only)	Windows kan ikke aftale en nøgle med denne EC-nøgle (dens udbyder forbeholder den måske til underskrift)
+	the card has few PIN tries left, so MailCraft won't try it: give its PIN again (File › Info › Security › Use a smart card…)	kortet har kun få pinforsøg tilbage, så MailCraft prøver ikke: angiv pinkoden igen (Filer › Oplysninger › Sikkerhed › Brug et chipkort…)
+	the list holds only what changed since another one	listen indeholder kun det, der er ændret siden en anden liste
+	the list covers only some certificates or reasons	listen dækker kun nogle certifikater eller årsager
+	the list is for other certificates	listen er til andre certifikater
+	the list has a part MailCraft can't read	listen har en del, som MailCraft ikke kan læse
+	the list's entry for the certificate can't be read	listens post for certifikatet kan ikke læses
+	the certificate has no password, so the browser uses it until the page is closed and doesn't keep it	certifikatet har ingen adgangskode, så browseren bruger det, til siden lukkes, og gemmer det ikke
+	the card needs its PIN (give it in File › Info › Security › Use a smart card…)	kortet skal have sin pinkode (angiv den i Filer › Oplysninger › Sikkerhed › Brug et chipkort…)
+	the card refused its PIN, so MailCraft forgot it: the card would lock if it were tried again (give it again in File › Info › Security › Use a smart card…)	kortet afviste pinkoden, så MailCraft har glemt den: kortet ville låse, hvis den blev prøvet igen (angiv den igen i Filer › Oplysninger › Sikkerhed › Brug et chipkort…)
+	Close without updating	Luk uden at opdatere
+	Downloading MailCraft {version}…	Henter MailCraft {version}…
+	Downloading MailCraft {version}… {percent}%	Henter MailCraft {version}… {percent} %
+	If you close MailCraft now, the download pauses, and carries on from where it stopped the next time you open MailCraft.	Lukker du MailCraft nu, sættes hentningen på pause og fortsætter, hvor den slap, næste gang du åbner MailCraft.
+	Install MailCraft {version} as it closes?	Installér MailCraft {version}, når den lukkes?
+	It installs the next time you close MailCraft.	Den installeres, næste gang du lukker MailCraft.
+	It installs when you close MailCraft.	Den installeres, når du lukker MailCraft.
+	Keep MailCraft open	Lad MailCraft være åben
+	MailCraft {version} is downloading.	MailCraft {version} hentes.
+	MailCraft {version} is ready	MailCraft {version} er klar
+	MailCraft {version} is ready. Restart now to install it, or it installs when you close MailCraft.	MailCraft {version} er klar. Genstart nu for at installere den, ellers installeres den, når du lukker MailCraft.
+	Restart MailCraft to install it now, or it installs when you close MailCraft.	Genstart MailCraft for at installere den nu, ellers installeres den, når du lukker MailCraft.
+	MailCraft is updated to {version}.	MailCraft er opdateret til {version}.
+	MailCraft {version} didn't install. It's offered again.	MailCraft {version} blev ikke installeret. Den tilbydes igen.
+	Restart now	Genstart nu
+	The update is downloaded and checked. It installs now, as MailCraft closes, which takes a moment; open MailCraft again when it's done.	Opdateringen er hentet og kontrolleret. Den installeres nu, mens MailCraft lukkes, og det tager et øjeblik; åbn MailCraft igen, når det er gjort.
+	Update and close	Opdatér og luk
+	Windows asks for an administrator's permission.	Windows beder om en administrators tilladelse.
+	The system asks for your password to install it.	Systemet beder om din adgangskode for at installere den.
+	Your software installer opens to install it.	Dit installationsprogram åbnes for at installere den.
+	An update is still downloading	En opdatering er stadig ved at blive hentet
+	MailCraft {version} is downloading ({done} of {total}).	MailCraft {version} hentes ({done} af {total}).
+	Add another…	Tilføj endnu et…
+	A renewed certificate takes over signing and encrypting; an older one is kept to read old mail	Et fornyet certifikat overtager underskrift og kryptering; et ældre beholdes til at læse gammel mail
+	Older certificate, valid until {date}: kept to read mail encrypted to it	Ældre certifikat, gyldigt til {date}: beholdes til at læse mail krypteret til det
+	Use for sending	Brug til at sende
+	Sign and encrypt with this one again; the one in use is kept for reading	Underskriv og kryptér med dette igen; det, der bruges nu, beholdes til læsning
+	Forget this certificate: mail encrypted to it can't be read any more	Glem dette certifikat: Mail krypteret til det kan ikke længere læses
+	Calendars and contacts	Kalendere og kontakter
+	Calendar server…	Kalenderserver…
+	Calendar server (CalDAV)	Kalenderserver (CalDAV)
+	Contacts server (CardDAV)	Kontaktserver (CardDAV)
+	Calendars at {url}	Kalendere på {url}
+	Calendars come from a server of their own: give its address and sign-in	Kalendere kommer fra deres egen server: Angiv dens adresse og logon
+	Looked for when the account syncs	Der søges efter dem, når kontoen synkroniseres
+	MailCraft looks for your calendars and contacts on your mail provider's server. If it can't find them, give the addresses from your provider's help pages; leave one empty to keep looking for it.	MailCraft leder efter dine kalendere og kontakter på din mailudbyders server. Findes de ikke, så angiv adresserne fra udbyderens hjælpesider; lad et felt stå tomt for fortsat at lede.
+	No calendars were found at the address given: check it, and its sign-in	Der blev ikke fundet kalendere på den angivne adresse: Kontrollér den og dens logon
+	Some providers want an app password for calendars: make one in your account's settings there.	Nogle udbydere kræver en app-adgangskode til kalendere: Lav en i din kontos indstillinger dér.
+	The calendar server has its own user name and password	Kalenderserveren har sit eget brugernavn og sin egen adgangskode
+	Your provider's calendar server wasn't found: give its address	Din udbyders kalenderserver blev ikke fundet: Angiv dens adresse
+	Classic ribbon	Klassisk bånd
+	Big buttons with their names under them, in named groups	Store knapper med navnet under, i navngivne grupper
+	Hide the ribbon	Skjul båndet
+	Its tabs stay on the top bar: click one for its buttons, twice to keep them	Fanerne bliver på den øverste linje: Klik på en for at se dens knapper, to gange for at beholde dem
+	New	Ny
+	Respond	Besvar
+	Tags	Mærker
+	Find	Find
+	Send & Receive	Send og modtag
+	Preferences	Præferencer
+	Scope	Område
+	Refine	Afgræns
+	Layout	Layout
+	Arrangement	Sortering
+	Appearance	Udseende
+	Expand	Udvid
+	Collapse	Fold sammen
+	Sent to	Sendt til
+	To:	Til:
+	Cc:	Cc:
+	Accent colour	Accentfarve
+	Any colour	Valgfri farve
+	Buttons, links, the selection and the top bar	Knapper, links, markeringen og den øverste linje
+	Everyone in your organisation's directory, asked of the server	Alle i din organisations adressekartotek, hentet fra serveren
+	Global Address List	Global adresseliste
+	Indigo	Indigo
+	Left empty: MailCraft's own	Tomt: MailCrafts egen
+	Only if your organisation's server refuses MailCraft: the name of a mail program it lets in.	Kun hvis din organisations server afviser MailCraft: navnet på et mailprogram, den lukker ind.
+	Only letters, digits, spaces and punctuation, up to 256 characters.	Kun bogstaver, cifre, mellemrum og tegnsætning, højst 256 tegn.
+	Orange	Orange
+	Minimize	Minimér
+	Maximize	Maksimér
+	Restore	Gendan
+	Use the system title bar	Brug systemets titellinje
+	Applies when MailCraft starts again	Gælder, når MailCraft startes igen
+	Red	Rød
+	Refresh: search the directory again and read the address books from the server	Opdatér: Søg i adressekartoteket igen, og læs adressebøgerne fra serveren
+	Rose	Rosa
+	Search the directory now	Søg i adressekartoteket nu
+	Searching your organisation's directory…	Søger i din organisations adressekartotek…
+	Teal	Blågrøn
+	The directory couldn't be searched: {error}	Der kunne ikke søges i adressekartoteket: {error}
+	The top bar in the panes' colours instead of the accent colour	Den øverste linje i rudernes farver i stedet for accentfarven
+	Type a name to search your organisation's directory.	Skriv et navn for at søge i din organisations adressekartotek.
+	User-Agent (optional)	User-Agent (valgfri)
+	Root folder path (optional)	Sti til rodmappe (valgfri)
+	Left empty: found by itself	Tomt: findes automatisk
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Kun hvis dine mapper vises inde i Indbakke: den mappe, din server har dem i, f.eks. INBOX.
+	Violet	Violet
+	Allow searching the directory…	Tillad søgning i adressekartoteket…
+	Microsoft asks in your browser; your mail's sign-in stays as it is	Microsoft spørger i din browser; logon til din mail ændres ikke
+	Your organisation's directory needs your permission to be searched from MailCraft.	Der skal din tilladelse til, før MailCraft kan søge i din organisations adressekartotek.
+	Keep unlocked in this browser	Hold det låst op i denne browser
+	The password is kept sealed with a key this browser makes and never lets out: anyone using this browser profile can sign and read your encrypted mail, nobody can take the key elsewhere.	Adgangskoden gemmes forseglet med en nøgle, som denne browser laver og aldrig udleverer: Enhver, der bruger denne browserprofil, kan underskrive og læse din krypterede mail, men ingen kan tage nøglen med andre steder hen.
+	The browser keeps the file, locked with its password, and the password sealed with a key that never leaves this browser.	Browseren gemmer filen, låst med dens adgangskode, og adgangskoden forseglet med en nøgle, der aldrig forlader denne browser.
+	Your certificate's password, to keep it unlocked in this browser:	Dit certifikats adgangskode, så det holdes låst op i denne browser:
+	Subscribe to a calendar	Abonnér på en kalender
+	Subscribe to a calendar…	Abonnér på en kalender…
+	Paste the calendar's link (iCal or webcal://). It shows beside yours, read-only, and is read again every few hours.	Sæt kalenderens link ind (iCal eller webcal://). Den vises ved siden af dine, skrivebeskyttet, og læses igen med nogle timers mellemrum.
+	Name (optional)	Navn (valgfrit)
+	Subscribe	Abonnér
+	Couldn't be read: {error}	Kunne ikke læses: {error}
+	Reading it…	Læser den…
+	Read {time}	Læst {time}
+	couldn't be read	kunne ikke læses
+	Refresh	Opdatér
+	Drop to attach them to a new message	Slip for at vedhæfte dem til en ny meddelelse
+	{name} can't go in a signature: pictures of up to 1 MB, 10 at most (PNG, JPEG, GIF, WebP)	{name} kan ikke bruges i en signatur: billeder på højst 1 MB og højst 10 (PNG, JPEG, GIF, WebP)
+	Original size	Oprindelig størrelse
+	Write replies and forwards in a window of their own	Skriv svar og videresendte meddelelser i deres eget vindue
+	Show Favorites at the top of the folder pane	Vis Favoritter øverst i mapperuden
+	Messages still being sent: {n}. They may not go if MailCraft closes now: wait a moment, or close anyway.	Meddelelser, der stadig sendes: {n}. De kommer måske ikke af sted, hvis MailCraft lukkes nu: Vent et øjeblik, eller luk alligevel.
+	Add meeting invitations to the calendar as tentative when they arrive	Læg mødeinvitationer i kalenderen som foreløbige, når de ankommer
+	Before they're answered; nothing is sent until you answer	Før de er besvaret; intet sendes, før du svarer
+	View message source	Vis meddelelsens kilde
+	{n} messages selected	{n} meddelelser er markeret
+	Message source	Meddelelseskilde
+	View the message as it came, headers and all	Se meddelelsen, som den kom, med meddelelseshoved og det hele
+	Message	Meddelelse
+	{subject} – Message source	{subject} – Meddelelseskilde
+	Whole message	Hele meddelelsen
+	Header only	Kun meddelelseshovedet
+	Copy all	Kopiér alt
+	Only the first {shown} of {size} are shown. Save as email (.eml) keeps all of it.	Kun de første {shown} af {size} vises. Gem som mail (.eml) gemmer det hele.
+	The source couldn't be downloaded: {error}	Kilden kunne ikke hentes: {error}
+	Always	Altid
+	External	Ekstern
+	Check who sent it	Kontrollér, hvem der har sendt den
+	Careful: you know {name} as {known}, but this comes from {real}.	Pas på: Du kender {name} som {known}, men denne kommer fra {real}.
+	This sender is outside your organisation.	Afsenderen er uden for din organisation.
+	Sender addresses in the message list	Afsenderadresser på meddelelseslisten
+	The address a message comes from, after the sender's name: a familiar name can come from anyone's address	Den adresse, en meddelelse kommer fra, efter afsenderens navn: Et kendt navn kan komme fra en hvilken som helst adresse
+	People you don't know	Personer, du ikke kender
+	Tag mail from outside your organisation	Mærk mail fra personer uden for din organisation
+	Messages from other domains are tagged External, in the list and above the message	Meddelelser fra andre domæner mærkes Ekstern, på listen og over meddelelsen
+	Your organisation's domains	Din organisations domæner
+	Separated by commas. Left empty, the domains of your accounts, mail services such as Gmail left out	Adskilt af komma. Er feltet tomt, bruges dine kontis domæner, undtagen mailtjenester som Gmail
+	None: nothing is tagged	Ingen: Intet mærkes
+	Signatures	Signaturer
+	(none)	(ingen)
+	A signature needs a name, on one line.	En signatur skal have et navn på én linje.
+	Default signatures for {email}	Standardsignaturer for {email}
+	New signature	Ny signatur
+	No signatures yet	Ingen signaturer endnu
+	Another signature has that name.	En anden signatur har det navn.
+	Add to the list	Føj til listen
+	All categories…	Alle kategorier…
+	Categories imported: {n} new, {changed} changed	Kategorier importeret: {n} nye, {changed} ændret
+	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Kategorier importeret: {n} nye, {changed} ændret, {skipped} udeladt (deres nøgleord tilhører en anden kategori her)
+	Categories saved in {file}: {n}	Kategorier gemt i {file}: {n}
+	Each category is kept with the mail on the server as a keyword, which other mail programs see too.	Hver kategori gemmes sammen med mailen på serveren som et nøgleord, som andre mailprogrammer også ser.
+	Edit category	Redigér kategori
+	Keyword on the server	Nøgleord på serveren
+	Mail that has the old keyword keeps it, shown as a category not in the list.	Mail, der har det gamle nøgleord, beholder det og vises med en kategori, der ikke er på listen.
+	No categories yet.	Ingen kategorier endnu.
+	Not in the category list	Ikke på kategorilisten
+	Not in the category list: click to name it and choose its colour	Ikke på kategorilisten: Klik for at navngive den og vælge dens farve
+	On mail here, not in the list	På mail her, ikke på listen
+	Other mail programs that set the same keyword show the same category.	Andre mailprogrammer, der sætter det samme nøgleord, viser den samme kategori.
+	That keyword has another use.	Det nøgleord bruges til noget andet.
+	Up to 50 letters, digits and symbols, without spaces, quotes, backslashes or ( ) { } ] % *	Højst 50 bogstaver, cifre og symboler, uden mellemrum, anførselstegn, omvendt skråstreg eller ( ) { } ] % *
+	{name} has that keyword already.	{name} har allerede det nøgleord.
+	Messages: {n}	Meddelelser: {n}
+	All calendars	Alle kalendere
+	Busy	Optaget
+	Free	Ledig
+	No events match.	Ingen begivenheder passer til søgningen.
+	Out of office	Ikke på kontoret
+	Past	Overstået
+	Private	Privat
+	Private appointment	Privat aftale
+	Search calendar (location:, organizer:, after:…)	Søg i kalenderen (location:, organizer:, after:…)
+	Show as	Vis som
+	Show time only	Vis kun klokkeslæt
+	Working elsewhere	Arbejder et andet sted
+	After answering a meeting invitation	Efter svar på en mødeinvitation
+	Answered in the message or in the calendar, the invitation and its earlier versions leave the Inbox; a cancellation too, once it's taken in	Når der er svaret i meddelelsen eller kalenderen, forlader invitationen og dens tidligere versioner Indbakke; det gør en aflysning også, når den er registreret
+	Leave it	Lad den ligge
+	A folder	En mappe
+	Folder for {email}	Mappe for {email}
+	Choose a folder	Vælg en mappe
+	Guests' answers to my meetings go the same way, once recorded	Gæsternes svar på mine møder ryger samme vej, når de er registreret
+	default	standard
+	New events and invitations go to this calendar	Nye begivenheder og invitationer lægges i denne kalender
+	Use as default calendar	Brug som standardkalender
+	Events kept on this computer only: {count}	Begivenheder, der kun er gemt på denne computer: {count}
+	Move them to {calendar}	Flyt dem til {calendar}
+	Keep them here	Behold dem her
+	Online meeting	Onlinemøde
+	Online meetings	Onlinemøder
+	Join:	Deltag:
+	Access code:	Adgangskode til mødet:
+	Remove online meeting	Fjern onlinemøde
+	Add online meeting	Tilføj onlinemøde
+	Adds {room}: its link as the place, and how to join in the notes	Tilføjer {room}: linket som sted og vejledning til at deltage i noterne
+	Add your meeting rooms under File › Options › Online meetings	Tilføj dine møderum under Filer › Indstillinger › Onlinemøder
+	Choose a room	Vælg et rum
+	Your own meeting rooms (a BigBlueButton, Jitsi or other room's link, and its access code). Add online meeting in an event adds one: its link as the place, and how to join in the notes.	Dine egne møderum (link til et rum hos BigBlueButton, Jitsi eller andre og dets adgangskode). Tilføj onlinemøde i en begivenhed tilføjer et: linket som sted og vejledning til at deltage i noterne.
+	Add an online meeting to all meetings with guests	Føj et onlinemøde til alle møder med gæster
+	The first room's, as the meeting is made	Det første rums, når mødet oprettes
+	access code {code}	adgangskode {code}
+	Make default	Gør til standard
+	Add online meeting adds this room unless another is chosen	Tilføj onlinemøde tilføjer dette rum, medmindre et andet vælges
+	Add room	Tilføj rum
+	Meeting hosts	Mødeværter
+	Links to these servers join a meeting (Teams, Zoom, Google Meet, Webex, BigBlueButton rooms and your rooms' servers already do)	Links til disse servere giver adgang til et møde (det gør Teams, Zoom, Google Meet, Webex, BigBlueButton-rum og dine rums servere allerede)
+	Dial-in numbers and other lines for the invitation (optional)	Telefonnumre til opkald og andre linjer til invitationen (valgfrit)
+	Calendar and contacts couldn't be read: changes to them won't be saved	Kalender og kontakter kunne ikke læses: Ændringer i dem bliver ikke gemt
+	Your rules couldn't be read: changes to them won't be saved	Dine regler kunne ikke læses: Ændringer i dem bliver ikke gemt
+	Snoozed mail couldn't be read: changes to it won't be saved	Udsat mail kunne ikke læses: Ændringer i den bliver ikke gemt
+	What replies waiting in the Outbox answer couldn't be read: that mail may not be marked as answered	Det kunne ikke læses, hvad svar i Udbakke er svar på: Den mail markeres måske ikke som besvaret
+	Checking your data file	Kontrollerer din datafil
+	Opening your mail…	Åbner din mail…
+	{file} wasn't closed properly last time. MailCraft is checking it; a large file can take a minute or two.	{file} blev ikke lukket korrekt sidste gang. MailCraft kontrollerer den; en stor fil kan tage et minut eller to.
+	{percent}% checked	{percent} % kontrolleret
+	{done} of {total} data files	{done} af {total} datafiler
+	Some of your mail couldn't be opened	Noget af din mail kunne ikke åbnes
+	MailCraft opens without them; each account says what's wrong when you use it.	MailCraft åbner uden dem; hver konto fortæller, hvad der er galt, når du bruger den.
+	Continue	Fortsæt
+	MailCraft couldn't open its data files, so it runs without its mail cache this time.	MailCraft kunne ikke åbne sine datafiler, så den kører uden sit maillager denne gang.
+	Indexing {percent}%	Indekserer {percent} %
+	Indexing…	Indekserer…
+	Making your mail searchable: {done} of {total} messages	Gør din mail søgbar: {done} af {total} meddelelser
+	Searching…	Søger…
+	Some results may be missing: still indexing ({percent}%)	Nogle resultater mangler måske: Indekserer stadig ({percent} %)
+	Some results may be missing: still indexing	Nogle resultater mangler måske: Indekserer stadig
+	Some long messages were searched only in part	Nogle lange meddelelser blev kun delvist gennemsøgt
+	Couldn't read the date “{value}”	Datoen ”{value}” kunne ikke læses
+	Couldn't read “{value}”	”{value}” kunne ikke læses
+	Part of a long search was left out	En del af en lang søgning blev udeladt
+	Received after	Modtaget efter
+	Received before	Modtaget før
+	About {h} h {m} min left	Ca. {h} t {m} min. tilbage
+	About {n} min left	Ca. {n} min. tilbage
+	Another program is using the data file.	Et andet program bruger datafilen.
+	Calendar items: {n}	Kalenderelementer: {n}
+	Close MailCraft	Luk MailCraft
+	Contacts: {n}	Kontakter: {n}
+	Continue importing	Fortsæt importen
+	Counting items…	Tæller elementer…
+	Data: {done} of {total}	Data: {done} af {total}
+	Folder: {folder} ({n} of {total})	Mappe: {folder} ({n} af {total})
+	Free there: {free}	Ledig plads dér: {free}
+	Go to Inbox	Gå til Indbakke
+	Go to it	Gå til den
+	Import another copy	Importér endnu en kopi
+	Import paused	Importen er på pause
+	Import paused: {done} of {total}	Importen er på pause: {done} af {total}
+	Import paused: {file}	Importen er på pause: {file}
+	Import report…	Importrapport…
+	Import stopped	Importen er stoppet
+	Import stopped: {done} of {total}	Importen er stoppet: {done} af {total}
+	Import stopped: {file}	Importen er stoppet: {file}
+	Imported {file}	{file} er importeret
+	Importing {file}…	Importerer {file}…
+	Importing {file}… {percent}%	Importerer {file}… {percent} %
+	Importing {folder}…	Importerer {folder}…
+	Importing {folder}… {percent}%	Importerer {folder}… {percent} %
+	Importing {percent}%	Importerer {percent} %
+	Importing…	Importerer…
+	Keep importing	Importér videre
+	Keep what's imported	Behold det, der er importeret
+	Not imported yet	Ikke importeret endnu
+	Less than a minute left	Mindre end et minut tilbage
+	MailCraft is importing {file} ({percent}%). If you close it now, the import goes on the next time you open MailCraft.	MailCraft importerer {file} ({percent} %). Lukker du den nu, fortsætter importen, næste gang du åbner MailCraft.
+	MailCraft is importing {file}. If you close it now, the import goes on the next time you open MailCraft.	MailCraft importerer {file}. Lukker du den nu, fortsætter importen, næste gang du åbner MailCraft.
+	MailCraft makes its own copy, about {size}, in {folder}.	MailCraft laver sin egen kopi, ca. {size}, i {folder}.
+	Messages: {done} of {total}	Meddelelser: {done} af {total}
+	Not brought in	Ikke kommet med
+	Not brought in so far: {n}	Ikke kommet med indtil nu: {n}
+	Notes: {n}	Noter: {n}
+	Open an Outlook data file…	Åbn en Outlook-datafil…
+	Removing…	Fjerner…
+	Saved in: {path}	Gemt i: {path}
+	Show how the import is going	Vis, hvordan importen går
+	Start again	Start forfra
+	Stop	Stop
+	Stop importing and remove {file}?	Stop importen, og fjern {file}?
+	Stop importing {file}?	Stop importen af {file}?
+	Stop importing…	Stop importen…
+	Stopping the import of {file}…	Stopper importen af {file}…
+	Stopping…	Stopper…
+	The data file changed after the import began.	Datafilen blev ændret, efter importen begyndte.
+	The data file isn't where it was.	Datafilen er ikke, hvor den var.
+	The file is damaged: reading stopped early ({n})	Filen er beskadiget: Læsningen stoppede før tid ({n})
+	The part imported so far is deleted. The data file itself isn't changed.	Den del, der er importeret indtil nu, slettes. Selve datafilen ændres ikke.
+	There isn't room for the copy. Free up space, or move MailCraft's data folder (File › Options).	Der er ikke plads til kopien. Frigør plads, eller flyt MailCrafts datamappe (Filer › Indstillinger).
+	There's too little room left on the drive ({free} free).	Der er for lidt plads tilbage på drevet ({free} ledig).
+	This data file is already open as {name}.	Datafilen er allerede åben som {name}.
+	This file couldn't be looked at: {error}	Filen kunne ikke undersøges: {error}
+	What came in goes, and the data file is read from its start.	Det, der kom ind, fjernes, og datafilen læses forfra.
+	What's imported so far is kept. You can continue later.	Det, der er importeret indtil nu, beholdes. Du kan fortsætte senere.
+	{h} h {m} min	{h} t {m} min.
+	{items} items in {folders} folders	{items} elementer i {folders} mapper
+	{messages} messages in {folders} folders ({time})	{messages} meddelelser i {folders} mapper ({time})
+	{n} attached messages couldn't be read	{n} vedhæftede meddelelser kunne ikke læses
+	{n} attached messages lost some of their files	{n} vedhæftede meddelelser mistede nogle af deres filer
+	{n} attachments couldn't be read	{n} vedhæftede filer kunne ikke læses
+	{n} attachments were only links to files elsewhere	{n} vedhæftede filer var kun links til filer andre steder
+	{n} attachments were too big to bring in	{n} vedhæftede filer var for store til at komme med
+	{n} contacts, calendar items, tasks or notes couldn't be read	{n} kontakter, kalenderelementer, opgaver eller noter kunne ikke læses
+	{n} folders couldn't be read	{n} mapper kunne ikke læses
+	{n} folders of a kind MailCraft has no place for	{n} mapper af en slags, som MailCraft ikke understøtter
+	{n} folders were nested too deep	{n} mapper lå for dybt inde i andre
+	{n} folders' lists couldn't be saved (their mail is kept, unlisted)	{n} mappers lister kunne ikke gemmes (deres mail er beholdt, men ikke på en liste)
+	{n} items couldn't be used (such as an empty note)	{n} elementer kunne ikke bruges (f.eks. en tom note)
+	{n} items for other reasons	{n} elementer af andre årsager
+	{n} items in those folders	{n} elementer i de mapper
+	{n} message texts couldn't be converted	{n} meddelelsestekster kunne ikke konverteres
+	{n} message texts were in a character set MailCraft can't read	{n} meddelelsestekster brugte et tegnsæt, MailCraft ikke kan læse
+	{n} messages couldn't be put back together	{n} meddelelser kunne ikke samles igen
+	{n} messages couldn't be read	{n} meddelelser kunne ikke læses
+	{n} messages couldn't be saved	{n} meddelelser kunne ikke gemmes
+	{n} messages were attached too deep inside others	{n} meddelelser var vedhæftet for dybt inde i andre
+	{n} min	{n} min.
+	{n} recipients had no address	{n} modtagere havde ingen adresse
+	{n} s	{n} sek.
+	{time} so far	{time} indtil nu
+	A data file with room to give back is made smaller as MailCraft closes, when that takes half a minute at most. Otherwise it's done while MailCraft is left alone, or with Compact now under Info.	En datafil med plads, der kan frigøres, gøres mindre, når MailCraft lukkes, hvis det højst tager et halvt minut. Ellers sker det, mens MailCraft ikke bruges, eller med Komprimér nu under Oplysninger.
+	Being compacted…	Komprimeres…
+	Close now	Luk nu
+	Close without compacting	Luk uden at komprimere
+	Compact data files on close	Komprimér datafiler ved lukning
+	Compact now	Komprimér nu
+	Compact {file} before closing?	Komprimér {file}, før der lukkes?
+	Compact, then close	Komprimér, og luk
+	Compacted: {before} → {after} ({saved} reclaimed) in {time}	Komprimeret: {before} → {after} ({saved} frigjort) på {time}
+	Compacting was stopped; what was done is kept.	Komprimeringen blev stoppet; det, der er gjort, beholdes.
+	Compacting {file} before closing…	Komprimerer {file}, før der lukkes…
+	Compacting {file}…	Komprimerer {file}…
+	Compacting {file}… {percent}%	Komprimerer {file}… {percent} %
+	Compressing mail again	Pakker mail igen
+	Copying it into a smaller file	Kopierer den til en mindre fil
+	Finishing: about {n} s	Afslutter: ca. {n} sek.
+	Finishing…	Afslutter…
+	Gives the room deleted mail took back to the drive. Your mail stays as it is.	Frigør den plads på drevet, som slettet mail optog. Din mail bliver, som den er.
+	Hide	Skjul
+	It goes on in the background if you hide this. Your mail stays as it is: only the room it takes changes.	Det fortsætter i baggrunden, hvis du skjuler dette. Din mail bliver, som den er: Kun den plads, den optager, ændres.
+	It has about {size} to give back, but that takes {time}, longer than MailCraft waits as it closes. Meanwhile nothing of this account can be opened.	Der kan frigøres ca. {size}, men det tager {time}, længere end MailCraft venter ved lukning. Imens kan intet fra denne konto åbnes.
+	It has about {size} to give back. That's done by copying it into a new file, which can take many minutes for a large file; MailCraft closes when it's done.	Der kan frigøres ca. {size}. Det sker ved at kopiere filen til en ny, hvilket kan tage mange minutter for en stor fil; MailCraft lukkes, når det er gjort.
+	Left as it was: compacting it takes about {time}. Compact now does it however long it takes.	Ladt som den var: Det tager ca. {time} at komprimere den. Komprimér nu gør det, uanset hvor længe det tager.
+	MailCraft has the data file to itself for this part, so it can't be stopped. Nothing is lost if the computer goes off meanwhile: the file is checked the next time MailCraft opens.	MailCraft har datafilen for sig selv under denne del, så den kan ikke stoppes. Intet går tabt, hvis computeren slukkes imens: Filen kontrolleres, næste gang MailCraft åbnes.
+	Making the data file smaller: the room deleted mail took goes back to the drive.	Gør datafilen mindre: Den plads, slettet mail optog, frigøres på drevet.
+	Measuring the data file…	Måler datafilen…
+	Not compacted: {error}	Ikke komprimeret: {error}
+	Nothing is lost if you close now: what's done is kept, and the rest is done another time.	Intet går tabt, hvis du lukker nu: Det, der er gjort, beholdes, og resten gøres en anden gang.
+	Nothing to give back.	Der er ingen plads at frigøre.
+	Stop compacting	Stop komprimering
+	Too big to compact here, and the drive has no room for a copy: importing the file again makes it as small.	For stor til at komprimere her, og drevet har ikke plads til en kopi: Importeres filen igen, bliver den lige så lille.
+	You can also compact it later from File › Info, or turn this off in File › Options.	Du kan også komprimere den senere fra Filer › Oplysninger eller slå dette fra i Filer › Indstillinger.
+	about {n} min	ca. {n} min.
+	about {n} s	ca. {n} sek.
+	{size} can be reclaimed	{size} kan frigøres
+	Add an account to send mail.	Tilføj en konto for at sende mail.
+	Mail can't be sent from an Outlook data file. Add an account to send mail.	Der kan ikke sendes mail fra en Outlook-datafil. Tilføj en konto for at sende mail.
+	Mail can't be sent from a mailbox kept only on this computer. Add an account to send mail.	Der kan ikke sendes mail fra en postkasse, der kun er gemt på denne computer. Tilføj en konto for at sende mail.
+	This account has no outgoing (SMTP) server. Add one in its account settings to send mail.	Kontoen har ingen udgående server (SMTP). Tilføj en i kontoindstillingerne for at sende mail.
+	Tasks	Opgaver
+	Search tasks	Søg i opgaver
+	New task	Ny opgave
+	Task	Opgave
+	All tasks	Alle opgaver
+	Active tasks	Aktive opgaver
+	{n} tasks	{n} opgaver
+	{n} overdue	Forfaldne: {n}
+	No tasks yet: New task adds one.	Ingen opgaver endnu: Ny opgave tilføjer en.
+	No task matches.	Ingen opgave passer til søgningen.
+	Task subject	Opgavens emne
+	Due date	Forfaldsdato
+	Status	Status
+	Priority	Prioritet
+	Mark not complete	Markér som ikke fuldført
+	(no title)	(ingen titel)
+	Repeats	Gentages
+	Start date	Startdato
+	complete	fuldført
+	Remind me	Mind mig om det
+	Marked complete, it comes back on its next due date.	Når den markeres som fuldført, kommer den igen på sin næste forfaldsdato.
+	Not started	Ikke begyndt
+	In progress	I gang
+	Completed	Fuldført
+	Waiting on someone else	Venter på en anden
+	Deferred	Udskudt
+	Low	Lav
+	Normal	Normal
+	High	Høj
+	Hide completed	Skjul fuldførte
+	Tasks: {n}	Opgaver: {n}
+	MailCraft's copy of this file is beside it, with what was changed in MailCraft: {file}	MailCrafts kopi af denne fil ligger ved siden af den med det, der er ændret i MailCraft: {file}
+	The file has changed since MailCraft read it.	Filen er ændret, siden MailCraft læste den.
+	MailCraft has no note of what came in from this file before, so its changes can't be read in.	MailCraft har ikke noteret, hvad der kom ind fra denne fil tidligere, så ændringerne kan ikke læses ind.
+	This file's folder can't be written: MailCraft's copy, about {size}, goes in {folder}.	Der kan ikke skrives i denne fils mappe: MailCrafts kopi, ca. {size}, lægges i {folder}.
+	MailCraft keeps its own copy beside the file, about {size}, in {folder}. The file itself is never changed.	MailCraft har sin egen kopi ved siden af filen, ca. {size}, i {folder}. Selve filen ændres aldrig.
+	There isn't room for the copy beside the file. Free up space on that drive.	Der er ikke plads til kopien ved siden af filen. Frigør plads på det drev.
+	Read the changes in	Læs ændringerne ind
+	Open as it was	Åbn, som den var
+	It's an account in another MailCraft data folder: {folder}	Den er en konto i en anden MailCraft-datamappe: {folder}
+	Open it there, or take it over here: it's then this data folder's, and its account there should be removed.	Åbn den dér, eller overtag den her: Så hører den til denne datamappe, og dens konto dér bør fjernes.
+	Take it over and read the changes in	Overtag den, og læs ændringerne ind
+	Take it over	Overtag den
+	Drop to add them to {folder}	Slip for at føje dem til {folder}
+	Added to {folder}: {n}	Føjet til {folder}: {n}
+	Couldn't add {file} to {folder}: {error}	{file} kunne ikke føjes til {folder}: {error}
+	React	Reagér
+	Send a reaction to everyone it went to	Send en reaktion til alle, den blev sendt til
+	Reacted with {emoji}: {people}	Har reageret med {emoji}: {people}
+	its key ran out on {date}	dens nøgle udløb {date}
+	its key isn't valid until {date}	dens nøgle er først gyldig fra {date}
+	its key is for {addresses}, not for the sender	dens nøgle er til {addresses}, ikke til afsenderen
+	its owner withdrew the key on {date}	nøglens ejer trak den tilbage {date}
+	OpenPGP key {fingerprint}	OpenPGP-nøgle {fingerprint}
+	Signed by {signer}: the signature holds (OpenPGP key {key}).	Underskrevet af {signer}: Underskriften er gyldig (OpenPGP-nøgle {key}).
+	Signed with the OpenPGP key {key}, which MailCraft doesn't have, so the signature can't be checked.	Underskrevet med OpenPGP-nøglen {key}, som MailCraft ikke har, så underskriften kan ikke kontrolleres.
+	Their key comes with their mail (Autocrypt), or can be imported in File › Info › Security.	Nøglen kommer med afsenderens mail (Autocrypt) eller kan importeres i Filer › Oplysninger › Sikkerhed.
+	Encryption available: every recipient can receive it (S/MIME)	Kryptering er mulig: Alle modtagere kan modtage det (S/MIME)
+	Encryption available: every recipient can receive it (OpenPGP)	Kryptering er mulig: Alle modtagere kan modtage det (OpenPGP)
+	Encryption not available for {names}: there's no certificate or OpenPGP key for them	Kryptering er ikke mulig for {names}: Der er intet certifikat og ingen OpenPGP-nøgle til dem
+	S/MIME	S/MIME
+	OpenPGP	OpenPGP
+	Sign and encrypt with S/MIME or OpenPGP; Automatic takes the one every recipient can receive	Underskriv og kryptér med S/MIME eller OpenPGP; Automatisk tager den, alle modtagere kan modtage
+	Signed with your certificate or OpenPGP key: the recipients can tell it's from you and unchanged	Underskrevet med dit certifikat eller din OpenPGP-nøgle: Modtagerne kan se, at den er fra dig og uændret
+	Only the recipients can read it: each needs a certificate or OpenPGP key MailCraft has	Kun modtagerne kan læse den: Hver af dem skal have et certifikat eller en OpenPGP-nøgle, som MailCraft har
+	Signing and encryption	Underskrift og kryptering
+	Encrypt when every recipient can receive it	Kryptér, når alle modtagere kan modtage det
+	A new message is encrypted by itself while MailCraft has a certificate or OpenPGP key for everyone in it.	En ny meddelelse krypteres automatisk, når MailCraft har et certifikat eller en OpenPGP-nøgle til alle i den.
+	Withdrawn on {date}	Trukket tilbage {date}
+	It ran out on {date}	Den udløb {date}
+	Valid until {date}	Gyldig til {date}
+	No end date	Ingen slutdato
+	Sign and encrypt with OpenPGP, the way many people and mail programs do: with your own key, and the keys of the people you write to.	Underskriv og kryptér med OpenPGP, som mange mennesker og mailprogrammer gør: med din egen nøgle og nøglerne til dem, du skriver til.
+	OpenPGP keys work in the desktop app	OpenPGP-nøgler virker i skrivebordsappen
+	No OpenPGP key	Ingen OpenPGP-nøgle
+	Import your secret key file (.asc or .gpg), with its passphrase.	Importér din fil med den hemmelige nøgle (.asc eller .gpg) med dens adgangssætning.
+	Import key…	Importér nøgle…
+	Forget this key: its secret part goes from the keychain too	Glem denne nøgle: Dens hemmelige del fjernes også fra nøgleringen
+	A new key takes over signing and decrypting; the one in use is kept to decrypt old mail	En ny nøgle overtager underskrift og dekryptering; den, der bruges nu, beholdes til at dekryptere gammel mail
+	Older key {key}: kept to decrypt mail sent to it	Ældre nøgle {key}: beholdes til at dekryptere mail sendt til den
+	Forget this key: mail encrypted to it can't be read any more	Glem denne nøgle: Mail krypteret til den kan ikke længere læses
+	Sign and decrypt with this key again; the one in use is kept to decrypt	Underskriv og dekryptér med denne nøgle igen; den, der bruges nu, beholdes til dekryptering
+	Send your public key with your mail	Send din offentlige nøgle med din mail
+	Their mail programs can then encrypt their answers (Autocrypt).	Modtagernes mailprogrammer kan så kryptere deres svar (Autocrypt).
+	Keys of the people you write to: {n}	Nøgler til dem, du skriver til: {n}
+	They come with their mail, or from a key file they gave you.	De kommer med deres mail eller fra en nøglefil, de har givet dig.
+	Import someone's key…	Importér en andens nøgle…
+	Import OpenPGP key	Importér OpenPGP-nøgle
+	Its secret part is kept in the system's keychain, not in MailCraft's files; the passphrase isn't kept.	Dens hemmelige del gemmes i systemets nøglering, ikke i MailCrafts filer; adgangssætningen gemmes ikke.
+	this account has no OpenPGP key to decrypt it with (File › Info › Security)	denne konto har ingen OpenPGP-nøgle at dekryptere den med (Filer › Oplysninger › Sikkerhed)
+	it can't be decrypted with your OpenPGP key	den kan ikke dekrypteres med din OpenPGP-nøgle
+	your OpenPGP keys are used by the MailCraft desktop app, not in the browser	dine OpenPGP-nøgler bruges af MailCrafts skrivebordsapp, ikke i browseren
+	Not sent yet: this is a draft.	Ikke sendt endnu: Dette er en kladde.
+	Show web pictures unless a message looks suspicious	Vis billeder fra nettet, medmindre en meddelelse virker mistænkelig
+	This message looks suspicious or its sender couldn't be confirmed, so its pictures stay hidden.	Meddelelsen virker mistænkelig, eller afsenderen kunne ikke bekræftes, så billederne forbliver skjult.
+	These senders' pictures always load, even when a message looks suspicious:	Billeder fra disse afsendere indlæses altid, også når en meddelelse virker mistænkelig:
+	Open a mail file	Åbn en mailfil
+	See a saved message (.eml or Outlook's .msg) in a window of its own, without adding it to a folder. Its pictures from the web are loaded only if you ask, and nothing in it runs.	Se en gemt meddelelse (.eml eller Outlooks .msg) i sit eget vindue uden at føje den til en mappe. Billeder fra nettet indlæses kun, hvis du beder om det, og intet i den køres.
+	Nothing is kept: closing it leaves no trace in your mail.	Intet gemmes: Når den lukkes, efterlader den intet spor i din mail.
+	and {n} more	og {n} mere
+	Checking for new mail	Ser efter ny mail
+	Automatically gets new mail as soon as the server says there's some, where a server can, and otherwise looks every two minutes. With a set time, an account looks only then. Mail you send goes at once, and Send / Receive looks right away.	Automatisk henter ny mail, så snart serveren melder, at der er noget, hvis den kan det, og ser ellers efter hvert andet minut. Med et fast interval ser en konto kun efter på de tidspunkter. Mail, du sender, går af sted med det samme, og Send / modtag ser efter med det samme.
+	Automatically	Automatisk
+	Every {n} minutes	Hvert {n}. minut
+	Only calendars and contacts, with no email?	Kun kalendere og kontakter, uden mail?
+	Add a CalDAV and CardDAV account	Tilføj en CalDAV- og CardDAV-konto
+	Calendar and contacts server	Server til kalender og kontakter
+	Add calendars and contacts	Tilføj kalendere og kontakter
+	For a CalDAV and CardDAV server with no email, such as Nextcloud, Baïkal, SOGo or Radicale. Your password is kept in this computer's keychain and sent only to that server.	Til en CalDAV- og CardDAV-server uden mail, f.eks. Nextcloud, Baïkal, SOGo eller Radicale. Din adgangskode gemmes i denne computers nøglering og sendes kun til den server.
+	Add an email account instead	Tilføj en mailkonto i stedet
+	Server: {url} (CalDAV and CardDAV)	Server: {url} (CalDAV og CardDAV)
+	Not available: this account has no mail server.	Ikke tilgængeligt: Denne konto har ingen mailserver.
+	Your mail came over from MailCraft's earlier Flatpak, which is still installed. To remove it, run: flatpak uninstall --delete-data {id}	Din mail er kommet med over fra MailCrafts tidligere Flatpak, som stadig er installeret. Kør dette for at fjerne den: flatpak uninstall --delete-data {id}
+	Opened from {file}. It isn't in any folder, its pictures from the web are loaded only if you ask, and closing it leaves no trace.	Åbnet fra {file}. Den ligger ikke i nogen mappe, dens billeder fra nettet indlæses kun, hvis du beder om det, og når den lukkes, efterlader den intet spor.
+	To-Do Bar	Opgavelinje
+	Appointments	Aftaler
+	Type a new task	Skriv en ny opgave
+	Nothing to do	Intet at gøre
+	Nothing in the next 7 days	Intet de næste 7 dage
+	Show the calendar, what's coming up and your tasks beside the mail	Vis kalenderen, det kommende og dine opgaver ved siden af mailen
+	Read / Unread (Ctrl+Q / Ctrl+U)	Læst / ulæst (Ctrl+Q / Ctrl+U)
+	{name} couldn't be downloaded: {error}	{name} kunne ikke hentes: {error}
+	Something went wrong in the window, and what it was doing was stopped. MailCraft goes on; the log says where it happened.	Noget gik galt i vinduet, og det, der var i gang, blev stoppet. MailCraft kører videre; loggen viser, hvor det skete.
+	Font size	Skriftstørrelse
+	Repeats every	Gentages med et interval på
+	On these days	På disse dage
+	Which day	Hvilken dag
+	Series ends	Serien slutter
+	After	Efter
+	Pick a date	Vælg en dato
+	On day {day}	Den {day}.
+	On {month} {day}	Den {day}. {month}
+	On the {nth} {weekday}	Den {nth} {weekday}
+	On the {nth} {weekday} of {month}	Den {nth} {weekday} i {month}
+interval	days	dage
+interval	weeks	uger
+interval	months	måneder
+interval	years	år
+nth	first	første
+nth	second	anden
+nth	third	tredje
+nth	fourth	fjerde
+nth	last	sidste
+count	occurrences	forekomster
+	Its pictures from the web aren't shown here. Go back to HTML code without changing it here, and they're kept.	Billederne fra nettet vises ikke her. Gå tilbage til HTML-kode uden at ændre den her, så beholdes de.
+	Show messages on a light background	Vis meddelelser på lys baggrund
+	Show messages on the dark background	Vis meddelelser på den mørke baggrund
+	Copy picture	Kopiér billede
+	Save picture as…	Gem billede som…
+	The picture couldn't be copied	Billedet kunne ikke kopieres
+	The picture couldn't be saved	Billedet kunne ikke gemmes
+	Only when I ask	Kun når jeg beder om det
+	Send / Receive on the account looks; Send / Receive for all leaves it out	Send / modtag på kontoen ser efter; Send / modtag for alle springer den over
+	There's no folder to put the PDF in for the viewer	Der er ingen mappe at lægge PDF-filen i til PDF-læseren
+	Trust this mail server's certificate?	Stol på denne mailservers certifikat?
+	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	Ingen myndighed, som denne computer stoler på, står inde for det certifikat, {host} viser. En virksomheds eller en privat mailserver kan have lavet sit eget, men nogen mellem dig og serveren kunne også vise et. Stol kun på det, hvis den, der driver serveren, bekræfter dette fingeraftryk.
+	Issued to	Udstedt til
+	Issued by	Udstedt af
+	Valid	Gyldigt
+	{from} to {until}	{from} til {until}
+	Whoever runs it may give you its certificate as a file instead: Server settings › Trust a certificate file…	Den, der driver serveren, kan i stedet give dig certifikatet som en fil: Serverindstillinger › Stol på en certifikatfil…
+	Certificates	Certifikater
+	Issued by {issuer}	Udstedt af {issuer}
+	Trusted when asked	Godkendt manuelt
+	Stop trusting	Fjern godkendelse
+	An authority your organisation runs, or your mail server's own certificate (.pem, .crt, .cer)	En myndighed, din organisation driver, eller din mailservers eget certifikat (.pem, .crt, .cer)
+	Trust a certificate file…	Stol på en certifikatfil…
+	The certificate is trusted for this account	Certifikatet er godkendt for denne konto
+	Send / Receive failed	Send / modtag mislykkedes
+	Sending: {n} of {total}	Sender: {n} af {total}
+	Downloading: {n} of {total} ({done} of {all})	Henter: {n} af {total} ({done} af {all})
+	Downloading: {n} of {total}	Henter: {n} af {total}
+	Updating {folder} ({n} of {total})	Opdaterer {folder} ({n} af {total})
+	Checking for new mail…	Ser efter ny mail…
+	{account}: sending	{account}: sender
+	{account}: receiving	{account}: modtager
+	Waiting	Venter
+	Failed	Mislykkedes
+	Stopped	Stoppet
+	{done} of {total}	{done} af {total}
+	Under way	I gang
+	Messages: {n} ({size})	Meddelelser: {n} ({size})
+	Folders: {n}	Mapper: {n}
+	Send / Receive progress	Status for Send / modtag
+	Nothing has been sent or received yet	Intet er sendt eller modtaget endnu
+	{done} of {all} done	{done} af {all} færdige
+	Cancel all	Annullér alle
+	Open this window when Send / Receive starts	Åbn dette vindue, når Send / modtag starter
+	{task} failed: {error}	{task} mislykkedes: {error}
+	Show progress	Vis status
+	How each account's sending and receiving goes	Hvordan det går med at sende og modtage for hver konto
+	Stop sending and receiving	Stop med at sende og modtage
+	Sending	Sender
+	Receiving	Modtager
+	On the server: {account}	På serveren: {account}
+	The server runs these on new mail, even while MailCraft is closed.	Serveren kører disse på ny mail, også mens MailCraft er lukket.
+	Reading the rules on the server…	Læser reglerne på serveren…
+	New rule on the server…	Ny regel på serveren…
+	Made in another program: it can be turned on or off, moved or deleted here	Lavet i et andet program: Den kan slås til eller fra, flyttes eller slettes her
+	The server can't run this rule as it is	Serveren kan ikke køre reglen, som den er
+	Undo send	Fortryd afsendelse
+	A message you send waits this long in the Outbox, with Undo, before it goes.	En meddelelse, du sender, venter så længe i Udbakke med Fortryd, før den går af sted.
+	Sending · {n} s	Sender · {n} sek.
+	Sending {count} messages · {n} s	Sender {count} meddelelser · {n} sek.
+	Undo	Fortryd
+	free/busy	ledig/optaget
+	Asking for its free/busy time…	Spørger, hvornår der er ledigt og optaget…
+	Shared for its free/busy time alone	Delt, så kun ledig og optaget tid kan ses
+	Its free/busy time couldn't be had: {error}	Ledig og optaget tid kunne ikke hentes: {error}
+	Schedule	Tidsplan
+	All together	Alle sammen
+	Tick a calendar to show it here	Sæt flueben ved en kalender for at vise den her
+	Nothing on this day	Intet på denne dag
+	Group name	Gruppenavn
+	Design team	Designteam
+	New calendar group	Ny kalendergruppe
+	Add ->	Tilføj ->
+	Shown: click to hide them	Vist: Klik for at skjule dem
+	Hidden: click to show them	Skjult: Klik for at vise dem
+	Delete calendar group	Slet kalendergruppe
+	New calendar group…	Ny kalendergruppe…
+	Pick from the address book…	Vælg fra adressebogen…
+	Google doesn't let mail apps sign in with your Google password while 2-Step Verification is on. Make an app password at https://myaccount.google.com/apppasswords and enter it here instead.	Google lader ikke mailapps logge på med din Google-adgangskode, når totrinsbekræftelse er slået til. Lav en app-adgangskode på https://myaccount.google.com/apppasswords, og skriv den her i stedet.
+	With 2-Step Verification on, Google takes an app password here, not your Google password.	Når totrinsbekræftelse er slået til, skal Google have en app-adgangskode her, ikke din Google-adgangskode.
+	Make an app password	Lav en app-adgangskode
+	Custom…	Tilpasset…
+	Start in	Start i
+	What opens when MailCraft starts	Det, der åbnes, når MailCraft starter
+	The first account's Inbox	Den første kontos indbakke
+	The folder open last	Den mappe, der var åben sidst
+	Add reminder…	Tilføj påmindelse…
+	No suggestions	Ingen forslag
+	Ignore all	Ignorér alle
+	Add to dictionary	Føj til ordbogen
+	Check spelling as you type	Kontrollér stavning, mens du skriver
+	Misspelled words are underlined in red. Right-click one for suggestions.	Forkert stavede ord understreges med rødt. Højreklik på et for at få forslag.
+	There's no spelling dictionary for {language} on this computer.	Der er ingen ordbog til stavekontrol på {language} på denne computer.
+	Bold on	Fed til
+	Bold off	Fed fra
+	Italic on	Kursiv til
+	Italic off	Kursiv fra
+	Underline on	Understreget til
+	Underline off	Understreget fra
+	{name}: on	{name}: til
+	{name}: off	{name}: fra
+	Font	Skrifttype
+	Default font	Standardskrifttype
+	Font for new messages	Skrifttype til nye meddelelser
+	New messages, replies and forwards are written in it. Text you set a font on keeps its own.	Nye meddelelser, svar og videresendte meddelelser skrives med den. Tekst, du selv sætter en skrifttype på, beholder sin.
+	Font size for new messages	Skriftstørrelse til nye meddelelser
+	New messages, replies and forwards are written in it. Text you set a size on keeps its own.	Nye meddelelser, svar og videresendte meddelelser skrives med den. Tekst, du selv sætter en størrelse på, beholder sin.
+	Clean up old items	Ryd op i gamle elementer
+	Clean up old items…	Ryd op i gamle elementer…
+	Move old mail to an archive file on this computer, out of the mailbox.	Flyt gammel mail ud af postkassen til en arkivfil på denne computer.
+	Old mail goes into an Outlook data file on this computer, into folders of the same names, and is then deleted from the mailbox, which gets its space back. The file shows in the folder list, where its mail can be read, searched and moved back.	Gammel mail lægges i en Outlook-datafil på denne computer, i mapper med samme navne, og slettes derefter fra postkassen, som får pladsen tilbage. Filen vises på mappelisten, hvor dens mail kan læses, gennemsøges og flyttes tilbage.
+	Archive this folder and the folders in it	Arkivér denne mappe og mapperne i den
+	Archive mail received before	Arkivér mail modtaget før
+	Archive file	Arkivfil
+	That's not a date.	Det er ikke en dato.
+	Archive mail older than	Arkivér mail, der er ældre end
+	Move old mail to this file	Flyt gammel mail til denne fil
+	Delete old mail for good	Slet gammel mail permanent
+	AutoArchive	Autoarkivering
+	Every so many days, each folder's old mail is archived to a data file on this computer, or deleted, by the folder's own settings (in its Properties) or these.	Med et bestemt antal dages mellemrum arkiveres hver mappes gamle mail i en datafil på denne computer, eller den slettes, efter mappens egne indstillinger (i dens Egenskaber) eller disse.
+	Run AutoArchive every	Kør autoarkivering med et interval på
+	Ask before AutoArchive runs	Spørg, før autoarkivering kører
+	Show the archive file in the folder list	Vis arkivfilen på mappelisten
+	For folders without settings of their own	For mapper uden egne indstillinger
+	Apply these settings to all folders now	Anvend disse indstillinger på alle mapper nu
+	Folders with settings of their own follow these instead	Mapper med egne indstillinger følger disse i stedet
+	Archive now	Arkivér nu
+	Off: old mail stays where it is until you clean it up.	Fra: Gammel mail bliver, hvor den er, til du rydder op i den.
+	Every {days} days, old mail is archived by each folder's settings.	Hver {days}. dag arkiveres gammel mail efter hver mappes indstillinger.
+	AutoArchive settings…	Indstillinger for autoarkivering…
+	Don't archive this folder	Arkivér ikke denne mappe
+	Archive it by the default settings	Arkivér den efter standardindstillingerne
+	Archive it by these settings	Arkivér den efter disse indstillinger
+	weeks	uger
+	months	måneder
+	Folder density	Mappetæthed
+	How tightly the folder pane's folders sit	Hvor tæt mapperne står i mapperuden
+	Spacious	Rummelig
+	Medium	Mellem
+	Sort folders A to Z	Sortér mapper fra A til Å
+	Work days	Arbejdsdage
+	The work week shows these days	Arbejdsugen viser disse dage
+	Work hours	Arbejdstid
+	The calendar shades the hours outside them	Kalenderen nedtoner timerne uden for den
+	Start time	Starttidspunkt
+	End time	Sluttidspunkt
+	Meeting length	Mødets længde
+	How long a time free for everyone is looked for	Længden af det ledige tidsrum, der søges efter
+	Previous free time	Forrige ledige tid
+	Next free time	Næste ledige tid
+	The time before when everyone shown is free, within work hours	Den forrige tid inden for arbejdstiden, hvor alle de viste er ledige
+	The next time when everyone shown is free, within work hours	Den næste tid inden for arbejdstiden, hvor alle de viste er ledige
+	Free for everyone	Ledigt for alle
+	Free for everyone: click to make a meeting with them	Ledigt for alle: Klik for at oprette et møde med dem
+	No time when everyone is free in the next six weeks	Ingen tid, hvor alle er ledige, i de næste seks uger
+	No time when everyone is free as far as their free/busy times reach: Next looks further once they come	Ingen tid, hvor alle er ledige, så langt deres ledig/optaget-tider rækker: Næste søger længere frem, når de kommer
+	No earlier time when everyone is free	Ingen tidligere tid, hvor alle er ledige
+	No earlier time when everyone is free as far as their free/busy times reach: Previous looks further once they come	Ingen tidligere tid, hvor alle er ledige, så langt deres ledig/optaget-tider rækker: Forrige søger længere tilbage, når de kommer
+	Their free/busy times haven't come yet: try again in a moment	Deres ledig/optaget-tider er ikke kommet endnu: Prøv igen om et øjeblik
+	Some people's free/busy times can't be had: they count as free	Nogle personers ledig/optaget-tider kan ikke hentes: De regnes for ledige
+	Collapse this group	Fold denne gruppe sammen
+	Expand this group	Udvid denne gruppe
+	Collapse all groups	Fold alle grupper sammen
+	Expand all groups	Udvid alle grupper
+	Show this group's mail	Vis denne gruppes mail
+	Hide this group's mail	Skjul denne gruppes mail
+	{heading} ({count}), folded	{heading} ({count}), foldet sammen
+	Clashes with {event} on your calendar	Overlapper {event} i din kalender
+	Clashes with {n} events on your calendar	Overlapper {n} begivenheder i din kalender
+	In {n} min	Om {n} min.
+	Line between the appointments and the tasks	Linje mellem aftalerne og opgaverne
+	Mark all in {folder} as read	Markér alle i {folder} som læst
+	Mark all shown as read	Markér alle viste som læst
+	More ways to mark mail read	Flere måder at markere mail som læst på
+	Nothing else on your calendar then	Intet andet i din kalender på det tidspunkt
+	Right after {event} on your calendar	Lige efter {event} i din kalender
+	Right before {event} on your calendar	Lige før {event} i din kalender
+	{h} h	{h} t
+	Notify of mail in Other too	Giv også besked om mail i Andet
+	Off, only mail that goes to Focused is announced	Når det er slået fra, gives der kun besked om mail, der lægges i Fokuseret
+	Copy link	Kopiér link
+	Add people…	Tilføj personer…
+	Add people to the group	Føj personer til gruppen
+	Department	Afdeling
+	Only work hours	Kun arbejdstid
+	Add reminder	Tilføj påmindelse
+	Remove reminder	Fjern påmindelse
+	Recorded in your calendar.	Registreret i din kalender.
+	Record guests' answers to your meetings as they arrive	Registrér gæsternes svar på dine møder, når de ankommer
+	One from someone not on the guest list, or to an earlier version, waits for Record the answer	Et svar fra en, der ikke er på gæstelisten, eller på en tidligere version venter på Registrér svaret
+	Check names	Kontrollér navne
+	Ctrl+K in To, Cc or Bcc	Ctrl+K i Til, Cc eller Bcc
+	No one found for {names}	Ingen fundet til {names}
+	Still looking up {names} in the directory	Slår stadig {names} op i adressekartoteket
+	More than one person could be “{typed}”. Pick the one you meant:	Flere personer kan være ”{typed}”. Vælg den, du mente:
+	Applies to	Gælder for
+	Mail that arrives	Mail, der ankommer
+	Mail you send	Mail, du sender
+	Run it now on the mail already in Sent	Kør den nu på den mail, der allerede er i Sendt post
+	If mail you send {condition}: {action}	Hvis mail, du sender, {condition}: {action}
+	Run every rule that's on, on the mail already in the Inbox (and in Sent, for mail you send)	Kør alle regler, der er slået til, på den mail, der allerede er i Indbakke (og i Sendt post for mail, du sender)
+	Accept proposal	Acceptér forslag
+	Decline proposal	Afslå forslag
+	Propose new time	Foreslå nyt tidspunkt
+	Send proposal	Send forslag
+	Start	Start
+	End	Slut
+	The organizer declined your proposed time: the meeting stays as it was.	Arrangøren afslog dit foreslåede tidspunkt: Mødet bliver, som det var.
+	Your answer	Dit svar
+	{name} proposes a new time: {when}	{name} foreslår et nyt tidspunkt: {when}
+	Forward meeting	Videresend møde
+	Invitations in the Inbox	Invitationer i Indbakke
+	Invitations in the Inbox…	Invitationer i Indbakke…
+	Meetings waiting for your answer that your calendar doesn't have yet. Those you tick go in unanswered.	Møder, der venter på dit svar, og som din kalender ikke har endnu. Dem, du sætter flueben ved, lægges ind ubesvaret.
+	None: every invitation in the Inbox is in your calendar or answered.	Ingen: Alle invitationer i Indbakke er i din kalender eller besvaret.
+	Put in calendar	Læg i kalenderen
+	Still reading {n} messages…	Læser stadig {n} meddelelser…
+	Sort by	Sortér efter
+	First name	Fornavn
+	Last name	Efternavn
+	Open a repeating event	Åbn en gentaget begivenhed
+	Open this occurrence	Åbn denne forekomst
+	Open the series	Åbn serien
+	Changes apply to this occurrence alone.	Ændringerne gælder kun denne forekomst.
+	Your other filters on the server (“{name}”) run first, and are left as they are.	Dine andre filtre på serveren (”{name}”) køres først og røres ikke.
+	Found: {url}	Fundet: {url}
+	Task list	Opgaveliste
+	Task lists	Opgavelister
+	All task lists	Alle opgavelister
+	This task is in a task list that can't be changed here.	Opgaven er på en opgaveliste, der ikke kan ændres her.
+	Occurrences of this task were changed on their own elsewhere: change it there.	Forekomster af opgaven er ændret enkeltvis et andet sted: Ret den dér.
+	Everything with them…	Alt med vedkommende…
+	Everything with sender…	Alt med afsenderen…
+	Everything with them	Alt med vedkommende
+	Search within everything with them	Søg i alt med vedkommende
+	Mail ({n})	Mail ({n})
+	Files ({n})	Filer ({n})
+	Meetings ({n})	Møder ({n})
+	Links ({n})	Links ({n})
+	People ({n})	Personer ({n})
+	Nothing here.	Intet her.
+	Nothing here matches the search.	Intet her passer til søgningen.
+	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Filer og links kommer fra mailen på denne computer: {n} af disse meddelelser er ikke hentet.
+	Only the newest of the mail with them is shown.	Kun den nyeste mail med vedkommende vises.
+	In their signature	I vedkommendes signatur
+	Add to their contact…	Føj til vedkommendes kontakt…
+	Open the newest	Åbn den nyeste
+	Open (they sent it)	Åbn (vedkommende sendte den)
+	They organise it	Vedkommende er arrangør
+	They're invited	Vedkommende er inviteret
+	{n} messages	{n} meddelelser
+	One message	Én meddelelse
+	Overview	Oversigt
+	Show all	Vis alle
+	Find someone by name or address	Find en person efter navn eller adresse
+	Delegate	Uddelegér
+	Delegate meeting	Uddelegér møde
+	Delegate…	Uddelegér…
+	Delegated	Uddelegeret
+	Invite…	Invitér…
+	Name <address>	Navn <adresse>
+	Pick guests from the address book	Vælg gæster fra adressebogen
+	Someone else goes in your place: they get the invitation to answer, and the organizer is told.	En anden deltager i stedet for dig: Vedkommende får invitationen at svare på, og arrangøren får besked.
+	The whole series	Hele serien
+	This occurrence	Denne forekomst
+	Who goes instead of you	Hvem deltager i stedet for dig
+	Who is “{name}”?	Hvem er ”{name}”?
+	You asked {name} to go in your place.	Du har bedt {name} om at deltage i stedet for dig.
+	{name} asked you to go in their place.	{name} har bedt dig om at deltage i stedet for sig.
+	{name} asked {delegate} to go in their place.	{name} har bedt {delegate} om at deltage i stedet for sig.
+	{name} (delegated to {delegate})	{name} (uddelegeret til {delegate})
+	AI agents	AI-agenter
+	Add MailCraft's MCP server to it: the command mailcraft-cli with the argument mcp	Føj MailCrafts MCP-server til den: kommandoen mailcraft-cli med argumentet mcp
+	Agents run this command from now on without asking	Agenter kører fra nu af denne kommando uden at spørge
+	Allow	Tillad
+	Always allow	Tillad altid
+	An AI agent asks	En AI-agent spørger
+	An AI agent wants to: {command}	En AI-agent vil: {command}
+	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through MailCraft's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	En AI-assistent på denne computer (Claude Desktop, Claude Code…) læser din mail, kalender, opgaver og personer via MailCrafts MCP-server og spørger her før hver kommando, den vil køre. Er det slået fra, har den ikke adgang til noget.
+	Commands agents run without asking first	Kommandoer, agenter kører uden at spørge først
+	Connect an assistant	Tilslut en assistent
+	Deny	Afvis
+	Forget	Glem
+	Let AI agents use MailCraft	Lad AI-agenter bruge MailCraft
+	Nothing yet	Intet endnu
+	Run without asking	Kør uden at spørge
+	What AI agents did	Hvad AI-agenter har gjort
+	{n} more waiting	{n} mere venter
+	Looked, changed nothing	Så efter, ændrede intet
+	Ran	Kørt
+	You didn't allow it	Du tillod det ikke
+	Didn't run: {why}	Blev ikke kørt: {why}
+	Let AI agents ask to run commands	Lad AI-agenter bede om at køre kommandoer
+	Accounts AI agents read	Konti, AI-agenter læser
+	One turned off is left out of all they read, and they can't take pictures of the window	En konto, der er slået fra, udelades af alt, hvad de læser, og de kan ikke tage billeder af vinduet
+	… and {n} more characters	… og {n} tegn mere
+	A copy installed from MailCraft's releases looks for a newer one and installs it as it closes	En udgave installeret fra MailCrafts udgivelser søger efter en nyere og installerer den, når den lukkes
+	A notice under every message sent	En tekst under hver meddelelse, der sendes
+	Accounts of {domains} only	Kun konti hos {domains}
+	Encrypted connections only	Kun krypterede forbindelser
+	Locked	Låst
+	No certificate trusted by hand	Intet certifikat godkendt manuelt
+	Not taken	Ikke brugt
+	Office	Kontor
+	Questions	Spørgsmål
+	Read from	Læst fra
+	Releases only	Kun udgivelser
+	Set by your organisation	Angivet af din organisation
+	Set up for {organisation}	Sat op til {organisation}
+	Update MailCraft by itself	Opdatér MailCraft automatisk
+	Your details for its signature	Dine oplysninger til dens signatur
+	Your organisation	Din organisation
+	Your organisation doesn't allow trusting a certificate by hand.	Din organisation tillader ikke, at et certifikat godkendes manuelt.
+	Your organisation set up MailCraft on this computer. What it locked, you can't change.	Din organisation har sat MailCraft op på denne computer. Det, den har låst, kan du ikke ændre.
+	Text size	Tekststørrelse
+	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Alt i vinduet, større eller mindre. Ctrl og + eller − ændrer den også, og Ctrl+0 nulstiller den.
+	Text size: {percent}%	Tekststørrelse: {percent} %
+	{percent}%	{percent} %
+	A table, as it will be sent. Backspace after it takes it out.	En tabel, som den bliver sendt. Backspace efter den fjerner den.
+	Attach messages	Vedhæft meddelelser
+	Attach 1 message	Vedhæft 1 meddelelse
+	Attach {n} messages	Vedhæft {n} meddelelser
+	Move to To	Flyt til Til
+	Move to Cc	Flyt til Cc
+	Move to Bcc	Flyt til Bcc
+	Copy addresses	Kopiér adresser
+	Mailing list:	Mailingliste:
+	Unsubscribe	Afmeld
+	Show the message in its folder	Vis meddelelsen i dens mappe
+	Buttons on a message in the list	Knapper på en meddelelse på listen
+	Shown when the pointer is over a message, up to {n}.	Vises, når markøren er over en meddelelse, højst {n}.
+	Mark read or unread	Markér som læst eller ulæst
+	Choose a date…	Vælg en dato…
+	Pick a time in the future.	Vælg et tidspunkt i fremtiden.
+	In 1 minute	Om 1 minut
+	In 1 day	Om 1 dag
+	Proposal accepted: the meeting is at {when} now.	Forslaget er accepteret: Mødet er nu {when}.
+	Invitation: {summary}	Invitation: {summary}
+	Updated: {summary}	Opdateret: {summary}
+	Cancelled: {summary}	Aflyst: {summary}
+	Cancelled: {summary} ({when})	Aflyst: {summary} ({when})
+	{summary} has been cancelled.	{summary} er aflyst.
+	{summary} on {when} has been cancelled.	{summary} ({when}) er aflyst.
+	When: {when}	Hvornår: {when}
+	Where: {place}	Hvor: {place}
+	Fwd: {summary}	VS: {summary}
+	{who} forwarded you this meeting, organized by {organizer}.	{who} har videresendt dette møde til dig. Arrangør: {organizer}.
+	{who} asked you to go to this meeting in their place. It's organized by {organizer}.	{who} har bedt dig om at deltage i dette møde i stedet for sig. Arrangør: {organizer}.
+	Accepted: {summary}	Accepteret: {summary}
+	Tentative: {summary}	Foreløbig: {summary}
+	Declined: {summary}	Afslået: {summary}
+	Delegated: {summary}	Uddelegeret: {summary}
+	{who} accepted the invitation to {summary}.	{who} har accepteret invitationen til {summary}.
+	{who} tentatively accepted the invitation to {summary}.	{who} har foreløbigt accepteret invitationen til {summary}.
+	{who} declined the invitation to {summary}.	{who} har afslået invitationen til {summary}.
+	{who} asked {delegate} to go to {summary} in their place.	{who} har bedt {delegate} om at deltage i {summary} i stedet for sig.
+	New time proposed: {summary}	Nyt tidspunkt foreslået: {summary}
+	{who} proposes a new time for {summary}: {when}.	{who} foreslår et nyt tidspunkt for {summary}: {when}.
+	New time declined: {summary}	Nyt tidspunkt afslået: {summary}
+	The proposed new time for {summary} was declined. The meeting stays as it was.	Det foreslåede nye tidspunkt for {summary} blev afslået. Mødet bliver, som det var.
+	Cancel meeting	Aflys møde
+	Cancel this occurrence	Aflys denne forekomst
+	Send cancellation	Send aflysning
+	Delete without sending	Slet uden at sende
+	Message to your guests	Besked til dine gæster
+	Your guests are sent a cancellation. Add a message to them, if you like.	Dine gæster får en aflysning. Føj en besked til dem, hvis du vil.
+	MailCraft's automatic replies and rules on the server aren't running: another program made its own filters (“{name}”) the ones that run.	MailCrafts automatiske svar og regler på serveren kører ikke: Et andet program har gjort sine egne filtre (”{name}”) til dem, der kører.
+	Off: another program's filters (“{name}”) run in place of MailCraft's	Fra: Et andet programs filtre (”{name}”) kører i stedet for MailCrafts
+	On, sent by your other filters on the server (“{name}”)	Til, sendt af dine andre filtre på serveren (”{name}”)
+	Run my rules again	Kør mine regler igen
+	These are the replies your other filters on the server (“{name}”) send: change them in the program that made them. MailCraft's can be on only while those are off: the server sends one reply.	Dette er de svar, dine andre filtre på serveren (”{name}”) sender: Ret dem i det program, der lavede dem. MailCrafts kan kun være slået til, mens de er slået fra: Serveren sender ét svar.
+	These rules aren't running: another program made its own filters the ones that run. Run them again here, with that program's.	Disse regler kører ikke: Et andet program har gjort sine egne filtre til dem, der kører. Kør dem igen her sammen med det programs.
+	Account: {email}	Konto: {email}
+	Details	Detaljer
+	Event: “{name}”, {when}	Begivenhed: ”{name}”, {when}
+	Message: “{subject}”, from {from}	Meddelelse: ”{subject}”, fra {from}
+	Task: “{name}”	Opgave: ”{name}”
+	This occurrence: {when}	Denne forekomst: {when}
+	To: {who}	Til: {who}
+	Asking their server…	Spørger deres server…
+	Click a time to move the meeting there	Klik på et tidspunkt for at flytte mødet dertil
+	Hide Scheduling Assistant	Skjul planlægningsassistent
+	Scheduling Assistant	Planlægningsassistent
+	The next time you and your guests are all free	Næste gang du og dine gæster alle er ledige
+	Their times can't be had: {why}	Deres tider kan ikke hentes: {why}
+	You	Dig
+	{free} of {all} free	{free} af {all} ledige
+	Pictures from the web weren't loaded.	Billeder fra nettet blev ikke indlæst.
+	(The rest of the message didn't fit in this document.)	(Resten af meddelelsen kunne ikke være i dette dokument.)
+	Attach files	Vedhæft filer
+	Save as	Gem som
+	Save attachments to	Gem vedhæftede filer i
+	Trust a certificate file	Stol på en certifikatfil
+	Import categories	Importér kategorier
+	Open mail file	Åbn mailfil
+	Insert pictures	Indsæt billeder
+	All files	Alle filer
+	Certificate with its key	Certifikat med tilhørende nøgle
+	Certificate	Certifikat
+	Mail files	Mailfiler
+	MailCraft categories	MailCraft-kategorier
+	MailCraft data files	MailCraft-datafiler
+	MailCraft rules	MailCraft-regler
+	OpenPGP key	OpenPGP-nøgle
+	Outlook data files	Outlook-datafiler
+	PDF document	PDF-dokument
+	Contact card	Visitkort
+	Web page	Webside
+	{ext} file	{ext}-fil
+	Mailing list (List-Id) contains	Mailingliste (List-Id) indeholder
+	is from the list “{text}”	er fra listen ”{text}”
+	Create event	Opret begivenhed
+	Create task	Opret opgave
+	New task list	Ny opgaveliste
+	Task list name	Opgavelistens navn
+	New task list…	Ny opgaveliste…
+	Reminders over other apps' windows	Påmindelser over andre apps' vinduer
+	The Reminders window comes up over the app you're working in, without taking the keyboard from it.	Vinduet Påmindelser kommer frem over den app, du arbejder i, uden at tage tastaturet fra den.
+	Above a message: its tracking pictures, links that report clicks, and text it hides from you	Over en meddelelse: dens sporingsbilleder, links, der melder klik, og tekst, den skjuler for dig
+	Ask	Spørg
+	Notes about tracking and hidden text	Oplysninger om sporing og skjult tekst
+	Show web pictures	Vis billeder fra nettet
+	This message is in Junk Email or its sender is blocked, so its pictures stay hidden.	Meddelelsen er i Uønsket mail, eller afsenderen er blokeret, så billederne forbliver skjult.
+	Unless suspicious	Undtagen mistænkelige
+	Unless suspicious: when your mail server confirmed who sent a message. Always: every message but those in Junk and from blocked senders. The server each picture is on can see your IP address and when you opened it; tracking pictures stay blocked	Undtagen mistænkelige: når din mailserver har bekræftet, hvem der har sendt en meddelelse. Altid: alle meddelelser undtagen dem i Uønsket mail og fra blokerede afsendere. Den server, hvert billede ligger på, kan se din IP-adresse, og hvornår du åbnede den; sporingsbilleder forbliver blokeret
+	For mail to	For mail til
+	Every account	Alle konti
+	Mark as read in the reading pane	Markér som læst i læseruden
+	Turned off for a folder it's in	Slået fra for en mappe, den ligger i
+	Not in {folders}: a folder's right-click menu turns it off and on.	Ikke i {folders}: En mappes højrekliksmenu slår det fra og til.
+	“{name}” deleted.	”{name}” er slettet.
+	Writing	Skrivning
+	Privacy and safety	Privatliv og sikkerhed
+	Find a setting	Find en indstilling
+	No setting matches that.	Ingen indstilling passer til det.
+	Search mail	Søg i mail
+	Old mail is being archived already: wait until that's done.	Gammel mail er allerede ved at blive arkiveret: Vent, til det er gjort.
+	no access	ingen adgang
+	already open	allerede åben
+	1 message moved to Deleted Items	1 meddelelse er flyttet til Slettet post
+	{n} messages moved to Deleted Items	{n} meddelelser er flyttet til Slettet post
+	“{folder}” moved to Deleted Items	”{folder}” er flyttet til Slettet post
+	Found the server settings for {domain}.	Serverindstillingerne for {domain} er fundet.
+	Outgoing server's user name	Brugernavn til den udgående server
+	Outgoing server's password	Adgangskode til den udgående server
+	Saved: type to replace it	Gemt: Skriv for at erstatte den
+	Show the password	Vis adgangskoden
+	Hide the password	Skjul adgangskoden
+	Purple	Lilla
+	Keyword on the server: {keyword}	Nøgleord på serveren: {keyword}
+	A rule files, flags or answers mail as it arrives. New rule… makes one.	En regel flytter, sætter flag på eller besvarer mail, når den ankommer. Ny regel… laver en.
+	Use this address	Brug denne adresse
+	Not now	Ikke nu
+	AutoArchive is due: archive old mail now, as it's set to?	Det er tid til autoarkivering: Arkivér gammel mail nu, som det er indstillet?
+	Passphrase	Adgangssætning
+	Leave it empty if {file} has none.	Lad feltet stå tomt, hvis {file} ikke har nogen.
+	Card module	Kortmodul
+	Card PIN	Kortets pinkode
+	The one your card came with. OpenSC's works with most cards.	Det, dit kort blev leveret med. OpenSC's virker med de fleste kort.
+	No email certificates were found in Windows' Personal store.	Der blev ikke fundet mailcertifikater i Windows' personlige lager.
+	No email certificates were found in the Keychain.	Der blev ikke fundet mailcertifikater i nøgleringen.
+	Install the one your organisation or certificate authority gave you in Windows, or import its file under Security in File › Options.	Installér det, din organisation eller certifikatmyndighed har givet dig, i Windows, eller importér filen under Sikkerhed i Filer › Indstillinger.
+	Add the one your organisation or certificate authority gave you to the Keychain, or import its file under Security in File › Options.	Føj det, din organisation eller certifikatmyndighed har givet dig, til nøgleringen, eller importér filen under Sikkerhed i Filer › Indstillinger.
+	No certificate with its key was found on the card.	Der blev ikke fundet et certifikat med tilhørende nøgle på kortet.
+	Check the card is in its reader and the module is the one it came with.	Kontrollér, at kortet sidder i læseren, og at modulet er det, kortet blev leveret med.
+	Choose the file old mail goes to, or to delete it.	Vælg den fil, gammel mail lægges i, eller vælg at slette den.
+	Find someone	Find en person
+	New messages	Nye meddelelser
+	Replies and forwards	Svar og videresendte meddelelser
+	More formatting	Mere formatering
+	Follow up · Due today	Opfølgning · Forfalder i dag
+	Follow up · Due {date}	Opfølgning · Forfalder {date}
+	Follow up · Overdue: it was due {date}	Opfølgning · Forfalden: Den skulle være gjort {date}
+	Completed on {date}	Fuldført {date}
+	Add recipients	Tilføj modtagere
+	Add guests	Tilføj gæster
+	Close the To-Do Bar	Luk opgavelinjen
+	Take it off	Fjern den
+	Name and work	Navn og arbejde
+	More	Mere
+	Add email	Tilføj mailadresse
+	Add phone	Tilføj telefon
+	Marked as read	Markeret som læst
+	As soon as it's shown	Så snart den vises
+	{n} seconds after it's shown	{n} sekunder efter, at den vises
+	Messages kept from each folder	Meddelelser, der beholdes fra hver mappe
+	Messages downloaded in full to read offline	Meddelelser, der hentes i deres helhed til offlinelæsning
+	Size limit for messages downloaded ahead	Størrelsesgrænse for meddelelser, der hentes på forhånd
+	Larger messages are downloaded when opened.	Større meddelelser hentes, når de åbnes.
+	No limit	Ingen grænse
+	Keep messages light in the dark theme	Hold meddelelser lyse i det mørke tema
+	Top bar in the panes' colours	Øverste linje i rudernes farver
+	Use a certificate on this computer	Brug et certifikat på denne computer
+	How MailCraft works	Sådan fungerer MailCraft
+	No rules yet: make one in Rules, on the Home tab.	Ingen regler endnu: Lav en i Regler på fanen Hjem.
+	Open data file…	Åbn datafil…
+	Open message file…	Åbn meddelelsesfil…
+	Open on GitHub	Åbn på GitHub
+	Outlook or MailCraft data file	Outlook- eller MailCraft-datafil
+	Saved message (.eml or .msg)	Gemt meddelelse (.eml eller .msg)
+	Signing and encrypting mail: S/MIME certificates and OpenPGP keys	Underskrift og kryptering af mail: S/MIME-certifikater og OpenPGP-nøgler
+	Updates	Opdateringer
+	Access code (optional)	Adgangskode til mødet (valgfri)
+	Add a meeting room	Tilføj et møderum
+	Add a room	Tilføj et rum
+	Add room…	Tilføj rum…
+	That isn't a meeting link: paste the room's https:// address.	Det er ikke et mødelink: Sæt rummets https://-adresse ind.
+	That isn't a server's name, such as jitsi.example.org.	Det er ikke et servernavn som f.eks. jitsi.example.org.
+	Type an address (name@example.com) or a domain (@example.com).	Skriv en adresse (navn@example.com) eller et domæne (@example.com).
+	Activity	Aktivitet
+	Mail isn't sent or received until you go online	Mail sendes og modtages ikke, før du går online
+	Go online	Gå online
+	Couldn't connect	Der kunne ikke oprettes forbindelse
+	It installs when you close MailCraft, or now as it restarts	Den installeres, når du lukker MailCraft, eller nu ved en genstart
+	Exporting {account} to {file}	Eksporterer {account} til {file}
+	Deleting old mail	Sletter gammel mail
+	Archiving old mail to {file}	Arkiverer gammel mail i {file}
+	Making your mail searchable	Gør din mail søgbar
+	{n} messages so far	{n} meddelelser indtil nu
+	Needs you	Kræver handling
+	Recent	Seneste
+	Nothing's going on in the background	Der foregår intet i baggrunden
+	Compose messages in HTML	Skriv meddelelser i HTML
+	Messages go as HTML even with nothing formatted, so a signature your mail server adds keeps its formatting.	Meddelelser sendes som HTML, også når intet er formateret, så en signatur, din mailserver tilføjer, beholder sin formatering.
+	Put a line above signatures	Sæt en linje over signaturer
+	Signatures start with the “-- ” line that tells mail programs where one begins.	Signaturer begynder med linjen ”-- ”, som fortæller mailprogrammer, hvor en signatur starter.
+	Play a sound	Afspil en lyd
+	The system's new mail sound, which its sound settings can change	Systemets lyd for ny mail, som kan ændres i systemets lydindstillinger
+	It says inside that it's from {claimed}, but no signature confirms that.	Indeni står der, at den er fra {claimed}, men ingen underskrift bekræfter det.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	Den vises som værende fra den adresse, dens mailserver modtog den fra. Vær forsigtig med det, den beder om.
+	Rules turned off in Outlook, or run only on its computer, are in Outlook's own copy of the rules, and aren't listed here.	Regler, der er slået fra i Outlook eller kun kører på dens computer, ligger i Outlooks egen kopi af reglerne og vises ikke her.
+	Change the rules on the server?	Ret reglerne på serveren?
+	Outlook keeps its own copy of these rules. Changing them here removes it, and with it the rules Outlook keeps turned off or runs only on its computer. This can't be undone.	Outlook har sin egen kopi af disse regler. Rettes de her, fjernes den, og med den de regler, Outlook har slået fra eller kun kører på sin computer. Det kan ikke fortrydes.
+	Change the rules	Ret reglerne
+	Expand group	Udvid gruppe
+	Group of {n} people	Gruppe på {n} personer
+	Don't answer	Svar ikke
+	Colour	Farve
+	Next 7 days	Næste 7 dage
+	No category	Ingen kategori
+	{done} of {total} subtasks done	{done} af {total} delopgaver færdige
+	Open the message	Åbn meddelelsen
+	Flag it in Sent Items to follow up: a reply to it marks it complete	Sæt opfølgningsflag på den i Sendt post: Et svar på den markerer den som fuldført
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Den mail, der blev sendt til opfølgning, kunne ikke læses: Et svar på den markerer den ikke som fuldført
+	Rooms…	Lokaler…
+	The meeting rooms and equipment your server lists	De mødelokaler og det udstyr, din server har på listen
+	Finding rooms…	Finder lokaler…
+	Rooms can't be listed: {why}	Lokaler kan ikke vises: {why}
+	Your server lists no rooms	Din server har ingen lokaler på listen
+	{name} (equipment)	{name} (udstyr)
+	It's formatted on your server: changing its words here saves it as plain text.	Den er formateret på din server: Ændres ordene her, gemmes den som almindelig tekst.
+	Only between these times	Kun mellem disse tidspunkter
+	the replies stop before they start	svarene slutter, før de begynder
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Hver afsender får ét svar, ikke ét for hver meddelelse. De ligger på din mailserver, så de virker, mens denne computer er slukket.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	Mailinglister, massemail og automatisk sendt mail får intet svar.
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	Dine andre filtre på serveren (”{name}”) sender også et automatisk svar. Serveren sender ét ad gangen: Er begge slået til, sender den måske intet og kører måske ingen af dine regler. Slå et af dem fra.
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	Til, og dine andre filtre på serveren (”{name}”) sender også et: Slå et af dem fra
+	Automatic replies are on	Automatiske svar er slået til
+	Turn off	Slå fra
+	{account}: until {when}	{account}: indtil {when}
+	Ended {when}	Sluttede {when}
+	DD/MM/YYYY	DD/MM/ÅÅÅÅ
+	MM/DD/YYYY	MM/DD/ÅÅÅÅ
+	DD.MM.YYYY	DD.MM.ÅÅÅÅ
+	YYYY.MM.DD	ÅÅÅÅ.MM.DD
+	From:	Fra:
+	Sent:	Sendt:
+	Subject:	Emne:
+	{n}% complete	{n} % fuldført
+	Sent to the printer	Sendt til printeren
+	It couldn't be printed: {error}	Den kunne ikke udskrives: {error}
+	As shown	Som vist
+	As a list	Som liste
+	Importance	Prioritet
+	Received	Modtaget
+	Reset column widths	Nulstil kolonnebredder
+	{column}, sorted ascending	{column}, sorteret stigende
+	{column}, sorted descending	{column}, sorteret faldende
+	Saved {time}	Gemt {time}
+	Save drafts as you write	Gem kladder, mens du skriver
+	A message being written is saved in Drafts this often while it changes	En meddelelse, der er ved at blive skrevet, gemmes så ofte i Kladder, mens den ændres
+	My templates	Mine skabeloner
+	No templates yet	Ingen skabeloner endnu
+	New template…	Ny skabelon…
+	New template from the selection…	Ny skabelon fra markeringen…
+	Edit templates…	Redigér skabeloner…
+	New template	Ny skabelon
+	Template	Skabelon
+	Title	Titel
+	Another template has that title.	En anden skabelon har den titel.
+	Write the template's text, or paste it…	Skriv skabelonens tekst, eller sæt den ind…
+	Formatted as in a message: bold, colours, lists and links are kept, pictures aren't	Formateret som i en meddelelse: Fed, farver, lister og links beholdes, men billeder beholdes ikke
+	Condition	Betingelse
+	Action	Handling
+	Remember on this computer	Husk på denne computer
+	Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.	Gemmes i denne computers nøglering, ikke i MailCraft-mappen: På en anden computer bliver du spurgt igen.
+	Nickname	Kaldenavn
+	Profession	Erhverv
+	IM address	Chatadresse
+	Anniversary	Mærkedag
+	Middle name	Mellemnavn
+	Prefix	Titel foran navnet
+	Suffix	Efterstillet titel
+	Add name details	Tilføj flere navneoplysninger
+	Add web page	Tilføj webside
+	Add IM address	Tilføj chatadresse
+	Web and IM	Web og chat
+	{key}, waiting for the next key	{key}, venter på den næste tast
+	Your keyboard shortcuts in {file} couldn't be read, so MailCraft's own are used: {error}	Dine tastaturgenveje i {file} kunne ikke læses, så MailCrafts egne bruges: {error}
+	Some keys in {file} were left out: {keys}	Nogle taster i {file} blev udeladt: {keys}
+	Ctrl+X	Ctrl+X
+	Ctrl+C	Ctrl+C
+	Ctrl+V	Ctrl+V
+	Ctrl+A	Ctrl+A
+	Ctrl+Shift+{n}	Ctrl+Skift+{n}
+	Ctrl+Space	Ctrl+Mellemrum
+	Ctrl+Shift+V	Ctrl+Skift+V
+	Services	Tjenester
+	Hide MailCraft	Skjul MailCraft
+	Hide others	Skjul andre
+	Quit MailCraft	Slut MailCraft
+	Redo	Annullér fortryd
+	Move left	Flyt til venstre
+	Move right	Flyt til højre
+	Reset column order	Nulstil kolonnerækkefølge
+	Checkboxes	Afkrydsningsfelter
+	Select this message	Markér denne meddelelse
+	Select none	Markér ingen
+	New data file	Ny datafil
+	New data file…	Ny datafil…
+	MailCraft data file	MailCraft-datafil
+	MailCraft data file (.mailcraft)	MailCraft-datafil (.mailcraft)
+	Make a data file	Opret en datafil
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	En tom datafil på denne computer: sin egen postkasse uden server. Mail, du flytter eller kopierer til den, gemmes her, uden for serveren.
+	Add picture…	Tilføj billede…
+	Change picture…	Skift billede…
+	Remove picture	Fjern billede
+	{name} can't be a contact's picture: it isn't a picture MailCraft can read	{name} kan ikke være en kontakts billede: Det er ikke et billede, MailCraft kan læse
+	{name} – Event	{name} – Begivenhed
+	{name} – Task	{name} – Opgave
+	{name} – Contact	{name} – Kontakt
+	{email} needs its password	{email} mangler sin adgangskode
+	{email} needs you to sign in again	{email} kræver, at du logger på igen
+	Previous message	Forrige meddelelse
+	Next message	Næste meddelelse
+	Guests	Gæster
+	Organizer	Arrangør
+	{answer}: {n}	{answer}: {n}
+	Couldn't download the update: {error}	Opdateringen kunne ikke hentes: {error}
+	Calendar views	Kalendervisninger
+	People views	Personvisninger
+	Customize toolbar	Tilpas værktøjslinje
+	Customize toolbar…	Tilpas værktøjslinje…
+	Its own buttons, in their own order	Dens egne knapper i deres egen rækkefølge
+	More buttons	Flere knapper
+	No buttons on this toolbar. Add one from those below.	Ingen knapper på denne værktøjslinje. Tilføj en af dem nedenfor.
+	On the toolbar	På værktøjslinjen
+	Reset toolbar	Nulstil værktøjslinje
+	The buttons each module's Home tab shows, and their order	De knapper, hvert moduls fane Hjem viser, og deres rækkefølge
+	The buttons on the Home tab, in their order. Changes show at once.	Knapperne på fanen Hjem i deres rækkefølge. Ændringer vises med det samme.
+	The toolbar has its own buttons again.	Værktøjslinjen har sine egne knapper igen.
+	Toolbar	Værktøjslinje
+	“{name}” taken off the toolbar.	”{name}” er fjernet fra værktøjslinjen.
+	{address} couldn't be opened: {error}	{address} kunne ikke åbnes: {error}
+	none of its folders could be opened: ask for Full Access to it	ingen af dens mapper kunne åbnes: bed om Fuld adgang til den
+	you don't have access to it: ask for Full Access to it	du har ikke adgang til den: bed om Fuld adgang til den
+	Microsoft refuses this mailbox: sign in again to approve reading the mailboxes you have access to, or ask for Full Access on it	Microsoft afviser denne postkasse: log på igen for at godkende læsning af de postkasser, du har adgang til, eller bed om Fuld adgang til den
+	Use your mail service's server?	Brug din mailtjenestes server?
+	Trust a certificate made out to other names?	Stol på et certifikat, der er udstedt til andre navne?
+	The certificate {host} shows is made out to {names}, not to {host}. A mail service may run your domain's mail on servers of its own names, but someone between you and the server could show such a certificate too.	Det certifikat, {host} viser, er udstedt til {names}, ikke til {host}. En mailtjeneste kan køre dit domænes mail på servere med dens egne navne, men nogen mellem dig og serveren kunne også vise sådan et certifikat.
+	Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.	Din mailtjeneste angiver {servers} til dette, og det er dem, certifikatet er udstedt til. MailCraft kan bruge den i stedet, kontrolleret som ellers: Intet skal godkendes.
+	Use your mail service's server	Brug din mailtjenestes server
+	Looking for your mail service's own servers…	Leder efter din mailtjenestes egne servere…
+	Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.	Stol kun på det, hvis din mailtjeneste bekræfter, at dens servere har disse navne, eller hvis det ikke virker at skrive det navn, den oplyser, i Serverindstillinger.
+	Checking the settings…	Kontrollerer indstillingerne…
+	A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.	En server svarede ikke som ventet. Kontrollér indstillingerne, eller gå videre alligevel: MailCraft bliver ved med at prøve at oprette forbindelse.
+	Add anyway	Tilføj alligevel
+	Save anyway	Gem alligevel
+	Mail can't be sent	Mail kan ikke sendes
+	Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off	Microsoft tager ikke imod mail fra denne konto via SMTP: Dens organisation har slået det fra
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph sender mail uden SMTP og henter også kontoens kalender og kontakter. Kontoen starter forfra med den: Mailen hentes fra serveren, og det, der venter i Udbakke, sendes via den.
+	Save as Search Folder…	Gem som søgemappe…
+	In the dark theme, messages you read and write stay on a light page, in their own colours	I det mørke tema bliver meddelelser, du læser og skriver, på en lys side i deres egne farver
+	Edit subject	Redigér emne
+	Remind me of attachments I mention	Mind mig om vedhæftede filer, jeg nævner
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	En meddelelse, der siger, at noget er vedhæftet, f.eks. ”se vedhæftede”, spørger, før den sendes uden vedhæftede filer.
+	The message says “{word}”, but nothing is attached.	Meddelelsen siger ”{word}”, men intet er vedhæftet.
+	“{name}” is still open: save or close it first.	”{name}” er stadig åben: Gem eller luk den først.
+	Finish or close the dialog open in the main window first.	Afslut eller luk først dialogboksen i hovedvinduet.
+	Finish or close the dialog open in the window of the message you're writing first.	Afslut eller luk først dialogboksen i vinduet med den meddelelse, du er ved at skrive.
+	It was deleted since you opened it. Copy what you need, then close it.	Den er slettet, siden du åbnede den. Kopiér det, du skal bruge, og luk den så.
+	It was changed since you opened it. Save again to keep what's here instead.	Den er ændret, siden du åbnede den. Gem igen for at beholde det, der står her, i stedet.
+	Forward to	Videresend til
+	Add to the subject	Føj til emnet
+	Each message is forwarded to them, then the rest is done.	Hver meddelelse videresendes til dem, og derefter gøres resten.
+	Expand/collapse defaults	Standardvisning af grupper
+	As last left	Som sidst
+	All expanded	Alle udvidet
+	All collapsed	Alle foldet sammen
+	Show fewer	Vis færre
+	Send files from Word, Excel and other programs with MailCraft	Send filer fra Word, Excel og andre programmer med MailCraft
+	Sending a file by email from them opens a new message here, with the file attached	Sendes en fil som mail fra dem, åbnes en ny meddelelse her med filen vedhæftet
+	Sending from other programs couldn't be changed: {error}	Afsendelse fra andre programmer kunne ikke ændres: {error}
+	Keyboard shortcuts	Tastaturgenveje
+	Every key and what it does	Alle taster, og hvad de gør
+	Yours, from {file}	Dine, fra {file}
+	MailCraft's	MailCrafts
+	Flag / Unflag	Sæt flag / Fjern flag
+	First message	Første meddelelse
+	Last message	Sidste meddelelse
+	A page down	En side ned
+	A page up	En side op
+	Select the next message too	Markér også den næste meddelelse
+	Select the previous message too	Markér også den forrige meddelelse
+	Select to the first message	Markér til den første meddelelse
+	Select to the last message	Markér til den sidste meddelelse
+	Select a page down	Markér en side ned
+	Select a page up	Markér en side op
+	Larger text	Større tekst
+	Smaller text	Mindre tekst
+	Text at its own size	Tekst i normal størrelse
+	“{name}” removed from Favorites	”{name}” er fjernet fra Favoritter
+	Show week numbers	Vis ugenumre
+	The calendar of {email} isn't synced	Kalenderen for {email} synkroniseres ikke
+	Show it here…	Vis den her…
+	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Med en app-adgangskode lader Google kun mailapps læse mail, ikke kalenderen. Dens hemmelige adresse viser den her, skrivebeskyttet: Vælg din kalender i Google Kalenders indstillinger på nettet, derefter Integrer kalender, og kopiér den hemmelige adresse i iCal-format. Enhver, der har den adresse, kan læse kalenderen.
+	Open Google Calendar's settings	Åbn Google Kalenders indstillinger
+	Meeting request	Mødeindkaldelse
+	Meeting cancelled	Mødet er aflyst
+	Meeting response	Svar på møde
+	When	Hvornår
+	You accepted	Du har accepteret
+	You accepted tentatively	Du har accepteret foreløbigt
+	You declined	Du har afslået
+	You delegated it	Du har uddelegeret det
+	You haven't answered	Du har ikke svaret
+	Change response	Skift svar
+	View series	Vis serie
+	Required	Påkrævet
+	Optional	Valgfri
+	Room	Lokale
+	Equipment	Udstyr
+	Read receipts	Læsekvitteringer
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Nye meddelelser, svar og videresendte meddelelser fra disse konti beder om en læsekvittering. Du kan slå det fra for en enkelt meddelelse, mens du skriver den.
+	First day of week	Ugens første dag
+	Weeks start on it in the calendar and the lists	Uger begynder med den i kalenderen og på listerne
+	Work time taken from your mailbox	Arbejdstiden er hentet fra din postkasse
+	Work time taken from your calendar server	Arbejdstiden er hentet fra din kalenderserver
+	Time zone	Tidszone
+	Your server's: the hours run past midnight in this computer's	Din servers: Timerne går over midnat i denne computers
+	Use this computer's time zone	Brug denne computers tidszone
+	Different hours each day	Forskellige tider hver dag
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange får den tidligste start og den seneste slutning; en kalenderserver får hver dags tider
+	1 item	1 element
+	{n} items	{n} elementer
+	{n} unread	{n} ulæste
+	{n} selected	{n} markeret
+# A command's name, as the AI agents' window and Options › AI agents show it.
+	A message's own button in the list	En meddelelses egen knap på listen
+	Add a meeting host	Tilføj en mødevært
+	Add account	Tilføj konto
+	Add message files to a folder	Føj meddelelsesfiler til en mappe
+	Add or change an address	Tilføj eller redigér en adresse
+	Add sender to contacts	Føj afsender til kontakter
+	Address book to open with	Adressebog, der åbnes med
+	All inboxes	Alle indbakker
+	Allow searching the directory	Tillad søgning i adressekartoteket
+	Answer an invitation	Besvar en invitation
+	Answer the invitation	Besvar invitationen
+	Arrange notes	Arrangér noter
+	Arrange tasks	Arrangér opgaver
+	Ask for read receipts	Bed om læsekvitteringer
+	AutoArchive settings	Indstillinger for autoarkivering
+	Can it be encrypted?	Kan den krypteres?
+	Categories not in the list	Kategorier, der ikke er på listen
+	Change view	Skift visning
+	Check account settings	Kontrollér kontoindstillinger
+	Check for new mail every	Interval for ny mail
+	Choose default signature	Vælg standardsignatur
+	Close shared calendar	Luk delt kalender
+	Close the message source	Luk meddelelseskilden
+	Close the message window	Luk meddelelsesvinduet
+	Collapse or expand in the folder pane	Fold sammen eller udvid i mapperuden
+	Collapse or expand the folder open	Fold den åbne mappe sammen eller udvid den
+	Commands agents run without asking	Kommandoer, agenter kører uden at spørge
+	Connect through Microsoft Graph	Opret forbindelse via Microsoft Graph
+	Copy to	Kopiér til
+	Customize Search Folder	Tilpas søgemappe
+	Data file health	Datafilens tilstand
+	Dates and times	Datoer og klokkeslæt
+	Day, week or month	Dag, uge eller måned
+	Delete Quick Step	Slet hurtigt trin
+	Delete a rule on the server	Slet en regel på serveren
+	Delete category	Slet kategori
+	Delete contact	Slet kontakt
+	Delete event	Slet begivenhed
+	Delete folder	Slet mappe
+	Delete note	Slet note
+	Delete rule	Slet regel
+	Delete signature	Slet signatur
+	Delete task	Slet opgave
+	Delete template	Slet skabelon
+	Desktop notifications	Skrivebordsnotifikationer
+	Do a Quick Step	Udfør et hurtigt trin
+	Don't show pictures from this sender	Vis ikke billeder fra denne afsender
+	Edit a junk list	Redigér en liste for uønsket mail
+	Edit draft	Redigér kladde
+	Edit event	Redigér begivenhed
+	Edit message	Redigér meddelelse
+	Edit note	Redigér note
+	Edit queued message	Redigér meddelelse i Udbakke
+	Edit task	Redigér opgave
+	Empty folder	Tøm mappe
+	Events	Begivenheder
+	Everything with this person	Alt med denne person
+	Export categories	Eksportér kategorier
+	Find addresses on the server	Find adresser på serveren
+	Find server settings	Find serverindstillinger
+	Focused / Other	Fokuseret / Andet
+	Folder's AutoArchive settings	Mappens indstillinger for autoarkivering
+	Forget someone's key	Glem en andens nøgle
+	Go to a date	Gå til en dato
+	Hide completed tasks	Skjul fuldførte opgaver
+	Ignore conversation	Ignorér samtale
+	Import again	Importér igen
+	Import key	Importér nøgle
+	Import someone's key	Importér en andens nøgle
+	Import status	Importstatus
+	Insert picture	Indsæt billede
+	Insert template	Indsæt skabelon
+	Invitations into the calendar as tentative	Invitationer i kalenderen som foreløbige
+	Junk Email options	Indstillinger for uønsket mail
+	Keep events on this computer	Behold begivenheder på denne computer
+	Keep the messages being written	Behold de meddelelser, der er ved at blive skrevet
+	List messages	Vis liste over meddelelser
+	Look at a data file	Undersøg en datafil
+	Mail, Calendar, People, Tasks or Notes	Mail, Kalender, Personer, Opgaver eller Noter
+	MailCraft is idle	MailCraft er inaktiv
+	Make a room the default	Gør et rum til standard
+	Mark as read when opened	Markér som læst, når den åbnes
+	Messages being written	Meddelelser, der er ved at blive skrevet
+	Messages on a light background	Meddelelser på lys baggrund
+	Months in the side pane	Måneder i sideruden
+	Move a rule on the server	Flyt en regel på serveren
+	Move account	Flyt konto
+	Move event	Flyt begivenhed
+	Move events to the server's calendar	Flyt begivenheder til serverens kalender
+	Move folder	Flyt mappe
+	Move mailbox	Flyt postkasse
+	Move to Focused	Flyt til Fokuseret
+	Move to Other	Flyt til Andet
+	New messages in their own window	Nye meddelelser i deres eget vindue
+	Next folder	Næste mappe
+	Next free time for everyone	Næste tid, der er ledig for alle
+	Next unread message	Næste ulæste meddelelse
+	Online only	Kun online
+	Open Search Folder	Åbn søgemappe
+	Open attached message	Åbn vedhæftet meddelelse
+	Open message	Åbn meddelelse
+	Open progress on Send / Receive	Åbn status ved Send / modtag
+	Open shared calendar	Åbn delt kalender
+	OpenPGP keys	OpenPGP-nøgler
+	OpenPGP options	Indstillinger for OpenPGP
+	People's OpenPGP keys	Andres OpenPGP-nøgler
+	Pick a name	Vælg et navn
+	Picture size	Billedstørrelse
+	Pin / Unpin	Fastgør / Frigør
+	Plain text / Formatted	Almindelig tekst / Formateret
+	Plain top bar	Enkel øverste linje
+	Play a sound with new mail notifications	Afspil en lyd ved notifikationer om ny mail
+	Preview attachment	Vis vedhæftet fil
+	Previous folder	Forrige mappe
+	Previous unread message	Forrige ulæste meddelelse
+	Put folder in place	Sæt mappe på plads
+	Put in the calendar	Læg ind i kalenderen
+	Quick Step 1	Hurtigt trin 1
+	Quick Step 2	Hurtigt trin 2
+	Quick Step 3	Hurtigt trin 3
+	Quick Step 4	Hurtigt trin 4
+	Quick Step 5	Hurtigt trin 5
+	Quick Step 6	Hurtigt trin 6
+	Quick Step 7	Hurtigt trin 7
+	Quick Step 8	Hurtigt trin 8
+	Quick Step 9	Hurtigt trin 9
+	Quick Steps	Hurtige trin
+	Read / Unread	Læst / ulæst
+	Read message	Læs meddelelse
+	Reading pane options	Indstillinger for læseruden
+	Record guests' answers as they arrive	Registrér gæsternes svar, når de ankommer
+	Refresh address books	Opdatér adressebøger
+	Refresh subscribed calendars	Opdatér kalendere, der abonneres på
+	Remember a search	Husk en søgning
+	Reminders	Påmindelser
+	Remove OpenPGP key	Fjern OpenPGP-nøgle
+	Remove a meeting host	Fjern en mødevært
+	Remove a meeting room	Fjern et møderum
+	Remove a shared mailbox	Fjern en delt postkasse
+	Remove a subscribed calendar	Fjern en kalender, der abonneres på
+	Remove an address	Fjern en adresse
+	Remove attachment	Fjern vedhæftet fil
+	Remove certificate	Fjern certifikat
+	Replace rules	Erstat regler
+	Replies and forwards in their own window	Svar og videresendte meddelelser i deres eget vindue
+	Rooms	Lokaler
+	Rules on the server	Regler på serveren
+	Run AutoArchive now	Kør autoarkivering nu
+	Run my rules on the server again	Kør mine regler på serveren igen
+	Run rules now	Kør regler nu
+	Save a rule on the server	Gem en regel på serveren
+	Save all attachments	Gem alle vedhæftede filer
+	Save as PDF	Gem som PDF
+	Save attachment	Gem vedhæftet fil
+	Save calendar as PDF	Gem kalender som PDF
+	Save contact as PDF	Gem kontakt som PDF
+	Save event as PDF	Gem begivenhed som PDF
+	Save note's file	Gem notens fil
+	Save people as PDF	Gem personer som PDF
+	Save picture	Gem billede
+	Save task as PDF	Gem opgave som PDF
+	Save tasks as PDF	Gem opgaver som PDF
+	Save template	Gem skabelon
+	Scroll the message down	Rul meddelelsen ned
+	Scroll the message up	Rul meddelelsen op
+	Search the calendar	Søg i kalenderen
+	Search the directory	Søg i adressekartoteket
+	Select	Markér
+	Select to here	Markér hertil
+	Show All Inboxes in Favorites	Vis Alle indbakker i Favoritter
+	Show All Sent in Favorites	Vis Alt sendt i Favoritter
+	Show Favorites	Vis Favoritter
+	Show HTML formatted	Vis HTML formateret
+	Show a task list	Vis en opgaveliste
+	Show as conversations	Vis som samtaler
+	Show more from the server	Vis flere fra serveren
+	Show or hide a calendar	Vis eller skjul en kalender
+	Show or hide a calendar group	Vis eller skjul en kalendergruppe
+	Show pictures from a sender	Vis billeder fra en afsender
+	Show sender addresses in the message list	Vis afsenderadresser på meddelelseslisten
+	Show the signature's pictures	Vis signaturens billeder
+	Sign and encrypt	Underskriv og kryptér
+	Sign in with the browser	Log på med browseren
+	Sign or encrypt new messages	Underskriv eller kryptér nye meddelelser
+	Start MailCraft with its window put away	Start MailCraft med vinduet skjult
+	Stop importing	Stop importen
+	Stop trusting this certificate	Stol ikke længere på dette certifikat
+	Suggest recipients	Foreslå modtagere
+	Switch to a message being written	Skift til en meddelelse, der er ved at blive skrevet
+	Tag mail from outside the organisation	Mærk mail fra personer uden for organisationen
+	The unread count on the notification area's icon	Antal ulæste på ikonet i meddelelsesområdet
+	Turn a rule on the server on or off	Slå en regel på serveren til eller fra
+	Turn automatic replies on or off	Slå automatiske svar til eller fra
+	Unsnooze	Ophæv udsættelse
+	Update the calendar	Opdatér kalenderen
+	Use the mail service's servers	Brug mailtjenestens servere
+	Use this certificate	Brug dette certifikat
+	Wait before sending, to undo Send	Vent før afsendelse, så Send kan fortrydes
+	What Ctrl+Enter does in a message	Hvad Ctrl+Enter gør i en meddelelse
+	Work time	Arbejdstid
+	Write to a mailto: link	Skriv til et mailto:-link
+	Your details for your organisation's signature	Dine oplysninger til din organisations signatur
+	It's kept on this computer if you save it, and in Drafts only encrypted.	Den gemmes på denne computer, hvis du gemmer den, og i Kladder kun krypteret.
+	{n} messages are being written. They're kept in Drafts if you save them; those to be encrypted on this computer, and in Drafts only encrypted.	{n} meddelelser er ved at blive skrevet. De ligger i Kladder, hvis du gemmer dem; dem, der skal krypteres, på denne computer og i Kladder kun krypteret.
+	The message is kept in Drafts, encrypted, if you save it.	Meddelelsen ligger krypteret i Kladder, hvis du gemmer den.
+	The draft couldn't be encrypted, so it isn't saved on the server: it's kept on this computer, and the message stays open until its certificate or key can be used. A copy saved there before, or on its way, stays as it was.	Kladden kunne ikke krypteres, så den er ikke gemt på serveren: Den ligger på denne computer, og meddelelsen forbliver åben, til dens certifikat eller nøgle kan bruges. En kopi, der er gemt dér tidligere eller er på vej, bliver, som den var.
+	This account has no certificate or OpenPGP key to encrypt the draft with, so it isn't saved on the server: it's kept on this computer. Set one up in File › Info › Security, or turn encryption off for this message. A copy saved there before, or on its way, stays as it was.	Kontoen har intet certifikat og ingen OpenPGP-nøgle at kryptere kladden med, så den er ikke gemt på serveren: Den ligger på denne computer. Sæt det op i Filer › Oplysninger › Sikkerhed, eller slå kryptering fra for denne meddelelse. En kopi, der er gemt dér tidligere eller er på vej, bliver, som den var.
+	With no certificate or key to encrypt it with, it isn't saved in Drafts: it's kept on this computer if you save it.	Uden certifikat eller nøgle at kryptere den med gemmes den ikke i Kladder: Den ligger på denne computer, hvis du gemmer den.
+	The draft couldn't be encrypted, so it isn't saved on the server, and this computer couldn't keep it either. The message stays open: don't close it until it's saved or sent, or encryption is turned off for it.	Kladden kunne ikke krypteres, så den er ikke gemt på serveren, og denne computer kunne heller ikke gemme den. Meddelelsen forbliver åben: Luk den ikke, før den er gemt eller sendt, eller kryptering er slået fra for den.
+	Drafts an earlier version kept unencrypted, still held on this computer and not saved on the server: {n}. MailCraft opens as many as there's room for each time it starts, once those already open are saved, sent or thrown away. One that can't be read stays held.	Kladder, som en tidligere version gemte ukrypteret, og som stadig ligger på denne computer og ikke er gemt på serveren: {n}. MailCraft åbner så mange, der er plads til, hver gang den starter, når de allerede åbne er gemt, sendt eller kasseret. En, der ikke kan læses, bliver liggende.
+	This account's certificate or OpenPGP key is still being set up, so the draft isn't saved on the server yet: it's kept on this computer. Save it again once it's ready. A copy saved there before, or on its way, stays as it was.	Kontoens certifikat eller OpenPGP-nøgle er stadig ved at blive sat op, så kladden er ikke gemt på serveren endnu: Den ligger på denne computer. Gem den igen, når det er klar. En kopi, der er gemt dér tidligere eller er på vej, bliver, som den var.
+	From: {who}	Fra: {who}
+	Bcc: {names}	Bcc: {names}
+	Subject: “{subject}”	Emne: ”{subject}”
+	Files: {names}	Filer: {names}
+	{server}, not encrypted	{server}, ikke krypteret
+	Incoming server: {server}	Indgående server: {server}
+	Outgoing server: {server}	Udgående server: {server}
+	Signs in as: {user}	Logger på som: {user}
+	Replies go to: {who}	Svar sendes til: {who}
+	Sent no sooner than {when}	Sendes tidligst {when}
+	The message changed after you were asked. This is what Send sends now:	Meddelelsen blev ændret, efter du blev spurgt. Dette er, hvad Send sender nu:
+	Forwards each message to: {who}	Videresender hver meddelelse til: {who}
+	Trusts certificate {fingerprint}	Stoler på certifikatet {fingerprint}
+	Outgoing server signs in as: {user}	Den udgående server logger på som: {user}
+	Sign-in: {method}	Logon: {method}
+	Outgoing server's sign-in: {method}	Den udgående servers logon: {method}
+	Account's address: {email}	Kontoens adresse: {email}
+	What it acts on changed after you were asked. This is what it does now:	Det, den virker på, blev ændret, efter du blev spurgt. Dette er, hvad den gør nu:
+	Encrypted and signed	Krypteret og underskrevet
+	Encrypted, not signed	Krypteret, ikke underskrevet
+	Not encrypted, signed	Ikke krypteret, underskrevet
+	Not encrypted or signed	Hverken krypteret eller underskrevet
+	every account	alle konti
+	Rule “{name}”, for {whose}: {what}	Regel ”{name}”, for {whose}: {what}
+	{rule} (turned off)	{rule} (slået fra)
+	In place of every rule here:	I stedet for alle regler her:
+	Rules from {path}	Regler fra {path}
+	On the mail in the Inbox, and in Sent for rules for mail you send	På mailen i Indbakke og i Sendt post for regler til mail, du sender
+	On the messages in the list	På meddelelserne på listen
+	Rule “{name}”	Regel ”{name}”
+	Turned on	Slået til
+	Turned off	Slået fra
+	Moved up	Flyttet op
+	Moved down	Flyttet ned
+	Deleted	Slettet
+	Encryption no longer follows who can receive it	Kryptering afhænger ikke længere af, hvem der kan modtage det
+	Changed: {rule}	Ændret: {rule}
+	New: {rule}	Ny: {rule}
+	Removed: {rule}	Fjernet: {rule}
+	Rules as they are: {n}	Uændrede regler: {n}
+	Invitation: “{name}”, {when}, from {organizer}	Invitation: ”{name}”, {when}, fra {organizer}
+	Attachment: {name}	Vedhæftet fil: {name}
+	Every attachment	Alle vedhæftede filer
+	File: {path}	Fil: {path}
+	Folder on this computer: {dir}	Mappe på denne computer: {dir}
+	Folder: {folder}	Mappe: {folder}
+	For good, not to Deleted Items	Permanent, ikke til Slettet post
+	Was: {rule}	Var: {rule}
+	Outlook's own copy of these rules is removed, with its rules that are turned off or run only on its computer	Outlooks egen kopi af disse regler fjernes sammen med de regler, der er slået fra eller kun kører på dens computer
+	The order of the rules changes	Reglernes rækkefølge ændres
+	OpenPGP key for {addresses}	OpenPGP-nøgle til {addresses}
+	And {count} more	Og {count} mere
+	Whole conversations, every message in each	Hele samtaler, alle meddelelser i hver
+	Actions: {actions}	Handlinger: {actions}
+	Name: {name}	Navn: {name}
+	Calendar server: {url}	Kalenderserver: {url}
+	Contacts server: {url}	Kontaktserver: {url}
+	The account's mail password goes to them	Kontoens mailadgangskode sendes til dem
+	Address: {address}	Adresse: {address}
+	Signature: {name}	Signatur: {name}
+	Text: {text}	Tekst: {text}
+	HTML: {code}	HTML: {code}
+	{name}: {value}	{name}: {value}
+	Mail is deleted from the POP server once it's downloaded	Mail slettes fra POP-serveren, når den er hentet
+	Mail is deleted from the POP server {days} days after it's downloaded	Mail slettes fra POP-serveren {days} dage efter, at den er hentet
+	A copy of mail stays on the POP server	En kopi af mailen bliver på POP-serveren
+	Mail deleted here for good is deleted from the POP server	Mail, der slettes permanent her, slettes fra POP-serveren
+	Root folder: {folder}	Rodmappe: {folder}
+	Keeps none of its mail on this computer	Gemmer intet af sin mail på denne computer
+	Keeps its mail on this computer	Gemmer sin mail på denne computer
+	The password it has goes to {server}	Den adgangskode, den har, sendes til {server}
+	The outgoing server's password it has goes to {server}	Den adgangskode, den har til den udgående server, sendes til {server}
+	New mail is written from it	Ny mail skrives fra den
+	Automatic replies turned on	Automatiske svar slået til
+	Automatic replies turned off	Automatiske svar slået fra
+	Reply: {text}	Svar: {text}
+	Reply to people outside the organization: {text}	Svar til personer uden for organisationen: {text}
+	Everyone outside the organization gets one	Alle uden for organisationen får et
+	Only your contacts outside the organization get one	Kun dine kontakter uden for organisationen får et
+	No one outside the organization gets one	Ingen uden for organisationen får et
+	Action: {action}	Handling: {action}
+	{rule}; then stop processing more rules	{rule}; kør derefter ikke flere regler
+	Added to each forward's subject: {words}	Føjet til emnet på hver videresendt meddelelse: {words}
+	Makes {sender} a safe sender: web pictures in their mail load, and their mail stays out of Junk	Gør {sender} til en sikker afsender: Billeder fra nettet i vedkommendes mail indlæses, og mailen havner ikke i Uønsket mail
+	Meeting room link: {link}	Link til møderum: {link}
+	Default meeting room link: {link}	Link til standardmøderum: {link}
+	Every new meeting with guests gets the default room's link: {link}	Alle nye møder med gæster får linket til standardrummet: {link}
+	Online meeting in the invitations: {link}	Onlinemøde i invitationerne: {link}
+	Online meeting in the invitations: {room}, {link}	Onlinemøde i invitationerne: {room}, {link}
+	New messages, replies and forwards from {account} ask for a read receipt	Nye meddelelser, svar og videresendte meddelelser fra {account} beder om en læsekvittering
+	Photos you attach are sent with where they were taken	Billeder, du vedhæfter, sendes med oplysning om, hvor de er taget
+	Links you open reach their tracking first	Links, du åbner, går først gennem deres sporing
+	Loads a picture from the web: {link}	Indlæser et billede fra nettet: {link}
+	Signature on new messages: {name}	Signatur på nye meddelelser: {name}
+	Signature on replies and forwards: {name}	Signatur på svar og videresendte meddelelser: {name}
+	Saves {email} on the contact “{name}”: it's then treated as someone you write to	Gemmer {email} på kontakten ”{name}”: Adressen behandles så som en, du skriver til
+	Asks {domain} and the web for its mail server settings, sending {email}	Spørger {domain} og nettet om dets mailserverindstillinger og sender {email}
+	Replaces the template “{title}”	Erstatter skabelonen ”{title}”
+	Before: {text}	Før: {text}
+	After: {text}	Efter: {text}
+	Contact: “{name}”	Kontakt: ”{name}”
+	Contact: “{name}”, {emails}	Kontakt: ”{name}”, {emails}
+	Note: “{text}”	Note: ”{text}”
+	Template: “{title}”	Skabelon: ”{title}”
+	Deleted for good: it can't be undone	Slettet permanent: Det kan ikke fortrydes
+	Tracking pictures, links that report clicks and hidden text are no longer pointed out	Sporingsbilleder, links, der melder klik, og skjult tekst påpeges ikke længere
+	Sender addresses are never shown in the message list, not even a stranger's	Afsenderadresser vises aldrig på meddelelseslisten, heller ikke en fremmeds
+	Mail from outside the organisation is no longer tagged	Mail fra personer uden for organisationen mærkes ikke længere
+	Mail from {domains} is no longer tagged as from outside the organisation	Mail fra {domains} mærkes ikke længere som værende uden for organisationen
+	Messages you're writing are no longer saved in Drafts as you write	Meddelelser, du skriver, gemmes ikke længere i Kladder undervejs
+	Thrown away with what you wrote in it: it can't be undone	Kasseret med det, du skrev i den: Det kan ikke fortrydes
+	Replaces what you wrote: {text}	Erstatter det, du skrev: {text}
+	With: {text}	Med: {text}
+	Nothing goes in its place	Intet sættes i stedet
+	File taken out: {name}	Fil fjernet: {name}
+	Not sent: it comes back to be written	Ikke sendt: Den åbnes igen, så du kan skrive videre
+	Links to {host} in invitations are shown as ways to join the meeting	Links til {host} i invitationer vises som måder at deltage i mødet på
+	Notes, tasks, events and contacts kept only in MailCraft, held in memory as their accounts are online only: {n}. They're lost if MailCraft closes now: turn off Online only in the account's settings to keep them.	Noter, opgaver, begivenheder og kontakter, der kun findes i MailCraft og ligger i hukommelsen, da deres konti kun er online: {n}. De går tabt, hvis MailCraft lukkes nu: Slå Kun online fra i kontoens indstillinger for at beholde dem.
+	The whole series, every occurrence	Hele serien, alle forekomster
+	Quick Step: “{name}”	Hurtigt trin: ”{name}”
+	Search Folder: “{name}”	Søgemappe: ”{name}”
+	Category: “{name}”	Kategori: ”{name}”
+	Meeting host: {host}	Mødevært: {host}
+	Shared mailbox: {address}	Delt postkasse: {address}
+	Certificate trusted: {fingerprint}	Godkendt certifikat: {fingerprint}
+	Messages being written from it go from {address} instead	Meddelelser, der skrives fra den, sendes fra {address} i stedet
+	Was: {text}	Var: {text}
+	Now: {text}	Nu: {text}
+	Sent at once	Sendes med det samme
+	A read receipt is asked for	Der bedes om en læsekvittering
+	No read receipt is asked for	Der bedes ikke om en læsekvittering
+	Mail is deleted for good with nothing asked first	Mail slettes permanent, uden at der spørges først
+	Microsoft's sign-in is asked for permission to read and send other people's mail	Microsofts logon bliver bedt om tilladelse til at læse og sende andres mail
+	Goes into your message: {text}	Sættes ind i din meddelelse: {text}
+	Messages attached: {names}	Vedhæftede meddelelser: {names}
+	Blocks {sender}: mail from it goes to Junk in every account	Blokerer {sender}: Mail derfra lægges i Uønsket mail på alle konti
+	Events moved to the server's calendar “{name}”: {n}	Begivenheder flyttet til serverens kalender ”{name}”: {n}
+	The server may mail its guests an invitation: {who}	Serveren sender måske gæsterne en invitation: {who}
+	Everything in this account now is deleted: its mail, contacts, calendar, notes and tasks, with what was changed since they came in	Alt, hvad der nu er på kontoen, slettes: dens mail, kontakter, kalender, noter og opgaver, med det, der er ændret, siden de kom ind
+	Read again from: {path}	Læses igen fra: {path}
+	Link: {link}	Link: {link}
+	Calendar group: “{name}”, {who}	Kalendergruppe: ”{name}”, {who}
+	Run safe commands without asking	Kør sikre kommandoer uden at spørge
+	Each command is asked about here first, but the safe ones you let run without asking. Off, agents only read.	Der spørges her om hver kommando først, undtagen de sikre, du lader køre uden at spørge. Når det er slået fra, kan agenter kun læse.
+	Reading, searching, moving around, how the window looks, and writing in messages they began. Everything else is always asked about first.	Læsning, søgning, navigation, vinduets udseende og skrivning i meddelelser, de selv har begyndt. Alt andet spørges der altid om først.
+	Closed, and kept in Drafts	Lukket og gemt i Kladder
+	On or off, the other way from how it is now	Til eller fra, modsat af hvad det er nu
+	Reminder: {name}	Påmindelse: {name}
+	Messages moved back to where they were: {count}	Meddelelser flyttet tilbage til, hvor de var: {count}
+	Flags, categories and read marks put back as they were	Flag, kategorier og læst-markeringer sat tilbage, som de var
+	Folder put back: {folder}	Mappe sat tilbage: {folder}
+	Put back in Favorites: {name}	Sat tilbage i Favoritter: {name}
+	The message changed after you were asked. Look it over, then try again.	Meddelelsen blev ændret, efter du blev spurgt. Se den igennem, og prøv så igen.
+	An AI agent wrote it, and you haven't changed it.	En AI-agent har skrevet den, og du har ikke ændret den.
+	Asks the directory of {emails} for the names typed	Spørger adressekartoteket for {emails} om de indtastede navne
+	Its guests are told by mail: {who}	Gæsterne får besked via mail: {who}
+	The organizer is told by mail: {who}	Arrangøren får besked via mail: {who}
+	The messages you chose aren't in the list any more.	De meddelelser, du valgte, er ikke længere på listen.
+	This rule changed after you opened it: open it again	Reglen blev ændret, efter du åbnede den: Åbn den igen
+	This occurrence: “{name}”, {when}	Denne forekomst: ”{name}”, {when}
+	It was to wait until {when}	Den skulle vente til {when}
+	Not encrypted any more: there's no certificate or OpenPGP key for {names}	Ikke længere krypteret: Der er intet certifikat og ingen OpenPGP-nøgle til {names}
+	Not encrypted any more	Ikke længere krypteret
+	An AI agent has seen an encrypted message, and this one isn't encrypted	En AI-agent har set en krypteret meddelelse, og denne er ikke krypteret
+	This message is about more than one meeting, so it can't be answered or change your calendar.	Meddelelsen handler om mere end ét møde, så den kan ikke besvares eller ændre din kalender.
+	its key came with mail and isn't confirmed	dens nøgle kom med mail og er ikke bekræftet
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	Nøglens fingeraftryk er {fingerprint}: Bekræft den, når du har sammenlignet det med det, ejeren giver dig.
+	Confirm key	Bekræft nøgle
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	Vedkommendes mail havde en anden nøgle med end den, du har bekræftet, {fingerprint}: Den bruges først, når du bekræfter den.
+	Confirm this as {address}'s key	Bekræft dette som nøglen til {address}
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	Vedkommendes mail havde en anden nøgle med end den, du har importeret, {fingerprint}: Den bruges først, når du bekræfter den.
+	Checking OpenPGP keys	Kontrollerer OpenPGP-nøgler
+	Importing your OpenPGP key	Importerer din OpenPGP-nøgle
+	Saved. Make or change another, or close.	Gemt. Lav eller redigér en til, eller luk.
+	Every message	Alle meddelelser
+	Every message: {action}	Alle meddelelser: {action}
+	Every message you send: {action}	Alle meddelelser, du sender: {action}
+	copy to {folder}	kopiér til {folder}
+	Add to calendar	Føj til kalender
+	In this calendar already, changed to what the file says: {n}	Allerede i denne kalender, ændres til det, filen siger: {n}
+	In another calendar of this account, moved to this one: {n}	I en anden kalender på denne konto, flyttes til denne: {n}
+	Also in {calendar}, where they stay: {n}	Også i {calendar}, hvor de bliver: {n}
+	Tasks in it, added to the account's: {n}	Opgaver i den, føjes til kontoens: {n}
+	Changed where they were, as they couldn't be moved: {n}	Ændret, hvor de var, da de ikke kunne flyttes: {n}
+	Choose calendars	Vælg kalendere
+	Choose calendars…	Vælg kalendere…
+	Calendars shown	Viste kalendere
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	Kalendere med flueben vises i Kalender. De andre bliver, som de er, på serveren og vises ikke.
+	Left as they are, as the calendar has a later version: {n}	Ladt som de er, da kalenderen har en nyere version: {n}
+	Ask where an opened calendar file goes	Spørg, hvor en åbnet kalenderfil skal lægges
+	Off, its events go to the default calendar of the account you're in.	Når det er slået fra, lægges dens begivenheder i standardkalenderen på den konto, du er i.
+	As many months as fit	Så mange måneder, der er plads til

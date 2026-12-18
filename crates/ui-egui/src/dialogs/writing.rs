@@ -21,7 +21,17 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
         Dialog::SaveChanges => {
             ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, "Want to save your changes?");
-            ui.label(RichText::new(tl!("The message is kept in Drafts if you save it.")).color(t.dim));
+            // One to be encrypted is kept in Drafts only encrypted, else on this computer: with
+            // nothing to encrypt it with, Save is refused, and keeps it here (found in review: it
+            // said Drafts).
+            let about = if s.compose.as_ref().is_some_and(|c| s.kept_here(c) && s.draft_refused(c)) {
+                tl!("With no certificate or key to encrypt it with, it isn't saved in Drafts: it's kept on this computer if you save it.")
+            } else if s.compose.as_ref().is_some_and(|c| s.kept_here(c)) {
+                tl!("The message is kept in Drafts, encrypted, if you save it.")
+            } else {
+                tl!("The message is kept in Drafts if you save it.")
+            };
+            ui.label(RichText::new(about).color(t.dim));
             ui.add_space(10.0);
             let mut keep = true;
             button_row(ui, |ui| {
@@ -50,12 +60,16 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
-        Dialog::CtrlEnter { remember } => {
+        Dialog::CtrlEnter { remember, agents } => {
             ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, "Send this message?");
-            ui.label(RichText::new(tl!("Ctrl+Enter sends the message you're writing.")).color(t.dim));
-            ui.add_space(6.0);
-            ui.checkbox(remember, tl!("Don't ask again"));
+            if *agents {
+                ui.label(RichText::new(tl!("An AI agent wrote it, and you haven't changed it.")).color(t.dim));
+            } else {
+                ui.label(RichText::new(tl!("Ctrl+Enter sends the message you're writing.")).color(t.dim));
+                ui.add_space(6.0);
+                ui.checkbox(remember, tl!("Don't ask again"));
+            }
             ui.add_space(10.0);
             let (mut send, mut not) = (false, false);
             // Right to left: Send rightmost, as each dialog's main button.
@@ -233,6 +247,11 @@ impl super::Dialog {
             super::Dialog::SelectNames(f) => f.event.map(super::Dialog::Event),
             _ => None,
         }
+    }
+
+    /// Whether this is the list `d` makes or changes one of: it comes back as `d` closes.
+    pub(crate) fn lists(&self, d: &super::Dialog) -> bool {
+        matches!((self, d), (super::Dialog::Categories, super::Dialog::NewCategory { .. }) | (super::Dialog::Rules, super::Dialog::EditRule(_)))
     }
 }
 

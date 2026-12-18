@@ -3,6 +3,8 @@
 use super::*;
 use crate::fakes::proxy::{Cut, Hang, Proxy};
 
+mod moved;
+
 /// Found in review: an account removed while its worker was syncing a folder had the folder's
 /// cache written back as the sync ended, and its files came back with the Inbox in them (an
 /// account added again by the same name would have had it). The sync writes nothing of it.
@@ -41,7 +43,7 @@ fn a_folder_synced_as_its_account_is_removed_writes_nothing() {
 /// `base`, a server's address on this computer (`http://127.0.0.1:port/path`), through a
 /// proxy holding the first request with `marker` in it (the Inbox's listing) until `hold` lets
 /// it go.
-fn held(base: &str, marker: &'static [u8], hold: &Arc<Hang>) -> String {
+pub(super) fn held(base: &str, marker: &'static [u8], hold: &Arc<Hang>) -> String {
     let rest = base.strip_prefix("http://127.0.0.1:").unwrap();
     let (port, path) = rest.split_once('/').map_or((rest, String::new()), |(p, path)| (p, format!("/{path}")));
     let proxy = Proxy { client: Some((marker, Cut::Hold(hold.clone()))), ..Proxy::default() }.to(port.parse().unwrap());
@@ -155,6 +157,33 @@ fn a_server_autodiscovered_as_its_account_is_removed_isnt_kept() {
     let then: Box<dyn FnOnce()> = Box::new(move || drop(removing.remove_account("a1")));
     crate::worker::connect::AUTODISCOVER_IN_TEST.with(|a| *a.borrow_mut() = (Some(server.url.clone()), Some(then)));
     let _ = w.connect();
-    assert_eq!(store.load_account_doc::<String>("a1", "ews.json").unwrap_or_default(), "", "the server found kept");
+    assert!(store.load_account_doc::<Option<serde_json::Value>>("a1", "ews.json").unwrap().is_none(), "the server found kept");
     assert!(!store.root().join("a1").exists(), "the account's files came back");
+}
+
+/// Found in review: an Exchange server an earlier version kept, from whatever answer named it, went
+/// on getting the password. One that's neither on the account's site nor Microsoft's is looked for
+/// again, and the one found then kept as checked: not looked for at each connection.
+#[test]
+fn a_server_an_earlier_version_autodiscovered_is_checked_once() {
+    use crate::fakes::fake_ews::{Data, PASSWORD, account, serve};
+    let server = serve(Data::default());
+    // The other: whoever connects to it is counted.
+    let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    other.set_nonblocking(true).unwrap();
+    let forged = format!("http://{}/EWS/Exchange.asmx", other.local_addr().unwrap());
+    let store = crate::fake::store("autodiscovered-before");
+    let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let worker =
+        || Worker::new(account("a1", crate::ews::AUTODISCOVER), Auth::shared(PASSWORD), store.clone(), pool.sink.clone(), SyncOptions::default());
+    store.save_account_doc("a1", "ews.json", &forged).unwrap();
+    crate::worker::connect::AUTODISCOVER_IN_TEST.with(|a| *a.borrow_mut() = (Some(server.url.clone()), None));
+    worker().connect().unwrap();
+    assert!(other.accept().is_err(), "asked, with the password");
+    assert_eq!(store.load_account_doc::<serde_json::Value>("a1", "ews.json").unwrap(), serde_json::json!({"checked": server.url}));
+    // The next connection takes it as it is: told to ask the other server, it doesn't.
+    crate::worker::connect::AUTODISCOVER_IN_TEST.with(|a| *a.borrow_mut() = (Some(forged), None));
+    worker().connect().unwrap();
+    crate::worker::connect::AUTODISCOVER_IN_TEST.with(|a| a.borrow_mut().0 = None);
+    assert!(other.accept().is_err(), "looked for again");
 }

@@ -489,6 +489,29 @@ impl Store {
         items
     }
 
+    /// [`Store::outbox`]'s, each with its source; an error when any can't be read, rather than
+    /// the others without it.
+    pub fn outbox_whole(&self, account: &str) -> Result<Vec<(OutboxItem, Vec<u8>)>> {
+        let (dir, items) = (self.outbox_dir(account), self.outbox(account));
+        let files = self.files.list(&dir);
+        let there = |name: &str| files.iter().any(|(n, _)| n == name);
+        for (name, path) in &files {
+            let Some(id) = name.strip_suffix(".json").filter(|id| there(&format!("{id}.eml")) && !there(&format!("{id}{GONE}"))) else { continue };
+            if !items.iter().any(|i| i.id.to_string() == id) {
+                let bytes = self.files.read(path).map_err(io_err(path))?;
+                serde_json::from_slice::<OutboxItem>(&bytes).map_err(|source| StoreError::Json { path: path.display().to_string(), source })?;
+            }
+        }
+        items
+            .into_iter()
+            .map(|i| {
+                let path = dir.join(format!("{}.eml", i.id));
+                let raw = self.files.read(&path).map_err(io_err(&path))?;
+                Ok((i, raw))
+            })
+            .collect()
+    }
+
     pub fn outbox_raw(&self, account: &str, id: u64) -> Option<Vec<u8>> {
         self.files.read(&self.outbox_dir(account).join(format!("{id}.eml"))).ok()
     }

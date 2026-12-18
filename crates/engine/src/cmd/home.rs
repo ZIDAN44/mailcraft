@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// What Reply, Reply all and Forward take: nothing but a name for what they act on anyway.
+const ANSWERED: &str = r#"{"key"?: string (the message open)}"#;
+
 /// `mail.editSubject`: message `key` (else the one open) given `subject`.
 fn edit_subject(s: &mut Session, v: &Value) -> CmdResult {
     let subject = p::req_str(v, "subject")?;
@@ -15,16 +18,16 @@ fn edit_subject(s: &mut Session, v: &Value) -> CmdResult {
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         // Home › New
-        CommandSpec::new("mail.new", "New mail", "Home › New", new_mail)
+        CommandSpec::new("mail.new", "New mail", "Home › New", new_mail).agents_begin(Begins::Given)
             .key("Mod+N")
             .params(r#"{"account"?: string, "to"?: string (who it's to, "Name <address>")}"#)
             .when(has_account),
         // Home › Delete
-        CommandSpec::new("mail.delete", "Delete", "Home › Delete", delete).key("Delete").params(r#"{"permanent"?: bool}"#).on_selection(has_selection)
-            .asks_when(deletes_for_good),
+        CommandSpec::new("mail.delete", "Delete", "Home › Delete", delete).key("Delete / Shift+Delete").params(r#"{"permanent"?: bool}"#).on_selection(has_selection)
+            .asks(),
         CommandSpec::new("list.rowAction", "A message's own button in the list", "Message list › row", row_action)
             .params(r#"{"key": string, "action": "delete"|"archive"|"flag"|"read"|"pin", "permanent"?: bool (with delete: for good)} (that message alone, what's selected and open kept)"#)
-            .asks_when(row_deletes_for_good),
+            .asks(),
         CommandSpec::new("mail.archive", "Archive", "Home › Delete", |s, _| s.move_selection(MoveTarget::Role(FolderRole::Archive)))
             .key("Backspace")
             .on_selection(has_selection),
@@ -55,6 +58,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             };
             s.clean_up(&folders, None)
         })
+        .on_shown_account()
+        // An agent's, with no folder, cleans up the one shown as it's asked (found in the ninth
+        // review: the one shown by the time it was allowed).
+        .on_shown_folder()
         .params(r#"{"account"?: string, "folder"?: string (none: the folder on screen)}"#),
         CommandSpec::new("mail.junk", "Report junk", "Home › Delete", |s, _| s.move_selection(MoveTarget::Role(FolderRole::Junk))).on_selection(has_selection),
         CommandSpec::new("mail.notJunk", "Not junk", "Home › Delete", |s, v| {
@@ -66,19 +73,29 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.move_selection(MoveTarget::Role(FolderRole::Inbox))
         })
         .params(r#"{"always"?: bool}"#)
-        .on_selection(has_selection),
+        .on_selection(has_selection)
+        // A safe sender's pictures load and their mail stays out of Junk: asked about (found in
+        // the seventeenth review: an agent made anyone's, the user's own address among them, safe).
+        .asks(),
         // Home › Delete › Junk
         CommandSpec::new("junk.blockSender", "Block sender", "Home › Delete › Junk", |s, _| s.junk_list_selection(JunkList::Blocked, false))
-            .on_selection(has_selection),
+            .on_selection(has_selection)
+            // Mail from them goes to Junk in every account (found in the twenty-fifth review:
+            // unasked).
+            .asks(),
         CommandSpec::new("junk.neverBlockSender", "Never block sender", "Home › Delete › Junk", |s, _| s.junk_list_selection(JunkList::Safe, false))
-            .on_selection(has_selection),
+            .on_selection(has_selection)
+            // As `mail.notJunk`'s "always".
+            .asks(),
         CommandSpec::new("junk.neverBlockDomain", "Never block sender's domain", "Home › Delete › Junk", |s, _| {
             s.junk_list_selection(JunkList::Safe, true)
         })
-        .on_selection(has_selection),
+        .on_selection(has_selection)
+        // As `mail.notJunk`'s "always".
+        .asks(),
         CommandSpec::new("junk.lists", "Junk Email options", "Home › Delete › Junk", |s, _| {
             Ok(json!({"blocked": s.prefs.blocked_senders, "safe": s.prefs.safe_senders}))
-        }),
+        }).agents_free(READS),
         CommandSpec::new("junk.edit", "Edit a junk list", "Home › Delete › Junk › Junk Email options", |s, v| {
             let which = match p::req_str(v, "list")? {
                 "blocked" => JunkList::Blocked,
@@ -88,19 +105,26 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let entry = s.set_junk_entry(which, p::req_str(v, "entry")?, p::bool(v, "on").unwrap_or(true))?;
             Ok(json!({"entry": entry, "blocked": s.prefs.blocked_senders, "safe": s.prefs.safe_senders}))
         })
-        .params(r#"{"list": "blocked"|"safe", "entry": string (an address or @domain), "on"?: bool}"#),
+        .params(r#"{"list": "blocked"|"safe", "entry": string (an address or @domain), "on"?: bool}"#)
+        // A safe sender's pictures load and their mail stays out of Junk: asked about (found in
+        // the seventeenth review: an agent made anyone's, the user's own address among them, safe).
+        // So is a blocked one: mail from it goes to Junk in every account (found in the
+        // twenty-fifth review: unasked).
+        .asks(),
         // Home › Respond
-        CommandSpec::new("mail.reply", "Reply", "Home › Respond", |s, _| s.reply_compose(ReplyMode::Reply)).key("Mod+R").when(has_reading),
-        CommandSpec::new("mail.replyAll", "Reply all", "Home › Respond", |s, _| s.reply_compose(ReplyMode::ReplyAll)).key("Mod+Shift+R").when(has_reading),
-        CommandSpec::new("mail.forward", "Forward", "Home › Respond", |s, _| s.reply_compose(ReplyMode::Forward)).key("Mod+F").when(has_reading),
-        CommandSpec::new("mail.forwardAsAttachment", "Forward as attachment", "Reading pane › More", |s, _| s.forward_as_attachment()).when(has_reading),
+        CommandSpec::new("mail.reply", "Reply", "Home › Respond", |s, _| s.reply_compose(ReplyMode::Reply)).agents_begin(Begins::Answer).on_open_message().params(ANSWERED).key("Mod+R").when(has_reading),
+        CommandSpec::new("mail.replyAll", "Reply all", "Home › Respond", |s, _| s.reply_compose(ReplyMode::ReplyAll)).agents_begin(Begins::Answer).on_open_message().params(ANSWERED).key("Mod+Shift+R").when(has_reading),
+        CommandSpec::new("mail.forward", "Forward", "Home › Respond", |s, _| s.reply_compose(ReplyMode::Forward)).agents_begin(Begins::Answer).on_open_message().params(ANSWERED).key("Mod+F").when(has_reading),
+        CommandSpec::new("mail.forwardAsAttachment", "Forward as attachment", "Reading pane › More", |s, _| s.forward_as_attachment()).agents_begin(Begins::Answer).on_open_message().params(ANSWERED).when(has_reading),
         // A reaction (issue #39, RFC 9078): an emoji to the sender and everyone else it went to.
         CommandSpec::new("mail.react", "React", "Reading pane › Reactions", |s, v| s.react(parse_key(v), p::req_str(v, "emoji")?))
+            .on_open_message()
             .params(r#"{"emoji": string (👍 ❤️ 🎉 😆 😮 😢, or other emoji), "key"?: string (the message shown)}"#)
             .when(has_reading)
             .asks(),
         // A received message's subject changed, as Outlook's message window lets it be (issue #392).
         CommandSpec::new("mail.editSubject", "Edit subject", "Message › Actions", edit_subject)
+            .on_open_message_or_named()
             .params(r#"{"subject": string, "key"?: string (a message; else the one open)}"#),
         // Home › Move
         CommandSpec::new("mail.move", "Move to", "Home › Move", move_to)
@@ -120,7 +144,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .on_selection(has_selection),
         CommandSpec::new("mail.markAllRead", "Mark all as read", "Folder", mark_all_read)
             .params(r#"{"account"?: string, "folder"?: string} (that folder, all of it; none: the folder on view, or the mail another view lists)"#)
-            .when(has_account),
+            .when(has_account)
+            // An agent's, with no folder, marks the one shown as it's asked (found in the ninth
+            // review: the one shown by the time it was allowed).
+            .on_shown_folder(),
         CommandSpec::new("mail.categorize", "Categorize", "Home › Tags", |s, v| s.categorize_selection(p::str(v, "category"), p::str(v, "keyword"), p::bool(v, "on")))
             .params(r#"{"category": string, "on"?: bool} | {"keyword": string (one not in the list, e.g. "$label6"), "on"?: bool}"#)
             .on_selection(has_selection),
@@ -134,7 +161,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // Categories
         CommandSpec::new("category.list", "Categories", "Home › Tags › Categorize", |s, _| {
             Ok(json!(s.prefs.categories.iter().map(|c| json!({"name": c.name, "keyword": c.keyword, "color": c.color})).collect::<Vec<_>>()))
-        }),
+        }).agents_free(READS),
         CommandSpec::new("category.unlisted", "Categories not in the list", "Home › Tags › Categorize › All Categories", |s, _| {
             Ok(json!(
                 s.unlisted_keywords()
@@ -145,7 +172,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                     })
                     .collect::<Vec<_>>()
             ))
-        }),
+        }).agents_free(READS),
         CommandSpec::new("category.create", "New category", "Home › Tags › Categorize", |s, v| {
             let at = match v.get("at") {
                 None | Some(Value::Null) => None,
@@ -163,7 +190,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"name": string, "newName"?: string, "color"?: number, "keyword"?: string}"#),
         CommandSpec::new("category.delete", "Delete category", "Home › Tags › Categorize", |s, v| s.remove_category(p::req_str(v, "name")?))
-            .params(r#"{"name": string}"#),
+            .params(r#"{"name": string}"#)
+            // What the user set up, gone with no Undo (found in the twenty-third review: unasked).
+            .asks(),
         CommandSpec::new("category.export", "Export categories", "Home › Tags › Categorize › All Categories", |s, v| {
             let path = p::req_str(v, "path")?;
             let bytes = s.categories_file()?;
@@ -177,15 +206,21 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let bytes = read_capped(path, 1 << 20)?;
             s.import_categories(&bytes)
         })
-        .params(r#"{"path": string}"#),
+        .params(r#"{"path": string}"#)
+        // It reads a file on this computer: asked about every time, naming it (found in the
+        // sixteenth review).
+        .asks(),
         // Rules
-        CommandSpec::new("rules.list", "Rules", "Home › Rules", |s, _| Ok(json!(s.rules))),
+        CommandSpec::new("rules.list", "Rules", "Home › Rules", |s, _| Ok(json!(s.rules))).agents_free(READS),
         CommandSpec::new("rules.set", "Replace rules", "Home › Rules", |s, v| {
             let rules = v.get("rules").cloned().ok_or_else(|| CmdError::Params("`rules` is required".into()))?;
             let rules = serde_json::from_value(rules).map_err(|e| CmdError::Params(format!("rules: {e}")))?;
             s.set_rules(rules)
         })
-        .params(r#"{"rules": [Rule]} (see rules.add)"#),
+        .params(r#"{"rules": [Rule]} (see rules.add)"#)
+        // A rule moves, deletes and files mail as it comes: agents are asked each time (found
+        // in review), as for each command below that makes, changes or runs one.
+        .asks(),
         CommandSpec::new("rules.add", "New rule", "Home › Rules", |s, v| {
             let rule = v.get("rule").cloned().ok_or_else(|| CmdError::Params("`rule` is required".into()))?;
             let rule = serde_json::from_value(rule).map_err(|e| CmdError::Params(format!("rule: {e}")))?;
@@ -193,24 +228,29 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             rules.push(rule);
             s.set_rules(rules)
         })
+        .asks()
         .params(
-            r#"{"rule": {"name": string, "conditions": [{"if": "from"|"to"|"subject"|"anyText", "value": string} | {"if": "hasAttachment"|"bulk"}], "matchAll"?: bool, "actions": [{"do": "moveTo", "value": folder} | {"do": "moveToAccount", "value": {"account": string, "folder": string}} (another account's folder) | {"do": "moveToRole", "value": "archive"|…} | {"do": "categorize", "value": name} | {"do": "markRead"|"flag"|"pin"|"delete"}], "account"?: string, "stop"?: bool, "enabled"?: bool, "sent"?: bool (on mail you send, as its copy reaches Sent, not mail arriving)}}"#,
+            r#"{"rule": {"name": string, "conditions": [{"if": "from"|"to"|"subject"|"anyText", "value": string} | {"if": "hasAttachment"|"bulk"|"every"}], "matchAll"?: bool, "actions": [{"do": "moveTo", "value": folder} | {"do": "moveToAccount", "value": {"account": string, "folder": string}} (another account's folder) | {"do": "copyTo", "value": {"account"?: string, "folder": string}} | {"do": "moveToRole", "value": "archive"|…} | {"do": "categorize", "value": name} | {"do": "markRead"|"flag"|"pin"|"delete"}], "account"?: string, "stop"?: bool, "enabled"?: bool, "sent"?: bool (on mail you send, as its copy reaches Sent, not mail arriving)}}"#,
         ),
         CommandSpec::new("rules.delete", "Delete rule", "Home › Rules", |s, v| {
             let i = p::u64(v, "index").and_then(|i| usize::try_from(i).ok()).ok_or_else(|| CmdError::Params("`index` is required".into()))?;
             if i >= s.rules.len() {
                 return Err(CmdError::Params(format!("no rule {i}")));
             }
+            if s.rules.get(i).and_then(|r| r.account.as_ref()).is_some_and(|a| !s.reaches(a)) {
+                return Err(CmdError::Params("that rule is for an account kept from AI agents".into()));
+            }
             let mut rules = s.rules.clone();
             rules.remove(i);
             s.set_rules(rules)
         })
-        .params(r#"{"index": number}"#),
+        .params(r#"{"index": number}"#)
+        .asks(),
         CommandSpec::new("rules.export", "Export rules", "Home › Rules › Options", |s, v| {
             let path = p::req_str(v, "path")?;
             let bytes = s.rules_file()?;
             std::fs::write(path, bytes).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
-            Ok(json!({ "rules": s.rules.len(), "path": path }))
+            Ok(json!({ "rules": s.rules_exported().len(), "path": path }))
         })
         .params(r#"{"path": string}"#)
         .asks(),
@@ -219,7 +259,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let bytes = read_capped(path, 4 << 20)?;
             s.import_rules(&bytes, p::bool(v, "replace").unwrap_or(false))
         })
-        .params(r#"{"path": string, "replace"?: bool (in place of the rules here; else added after them)}"#),
+        .params(r#"{"path": string, "replace"?: bool (in place of the rules here; else added after them)}"#)
+        .asks(),
         // The rules an Exchange mailbox keeps on its server (issue #139), or MailCraft's in an IMAP
         // server's Sieve (issue #243).
         CommandSpec::new("rules.server", "Rules on the server", "Home › Rules", |s, v| {
@@ -230,32 +271,38 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("rules.serverResume", "Run my rules on the server again", "Home › Rules", |s, v| {
             s.resume_server_rules(p::req_str(v, "account")?)
         })
-        .params(r#"{"account": string} (an IMAP account whose server runs another program's filters instead: they run too, first)"#),
+        .params(r#"{"account": string} (an IMAP account whose server runs another program's filters instead: they run too, first)"#)
+        .asks(),
         CommandSpec::new("rules.serverSave", "Save a rule on the server", "Home › Rules", |s, v| {
             let rule = v.get("rule").cloned().ok_or_else(|| CmdError::Params("`rule` is required".into()))?;
             let rule = serde_json::from_value(rule).map_err(|e| CmdError::Params(format!("rule: {e}")))?;
             s.save_server_rule(p::req_str(v, "account")?, p::str(v, "id"), rule, p::bool(v, "dropOutlookList").unwrap_or(false))
         })
-        .params(r#"{"account": string, "rule": Rule (see rules.add), "id"?: string (the server's rule to change; else a new one), "dropOutlookList"?: bool}"#),
+        .params(r#"{"account": string, "rule": Rule (see rules.add), "id"?: string (the server's rule to change; else a new one), "dropOutlookList"?: bool}"#)
+        .asks(),
         CommandSpec::new("rules.serverSwitch", "Turn a rule on the server on or off", "Home › Rules", |s, v| {
             let on = p::bool(v, "on").ok_or_else(|| CmdError::Params("`on` is required".into()))?;
             s.switch_server_rule(p::req_str(v, "account")?, p::req_str(v, "id")?, on, p::bool(v, "dropOutlookList").unwrap_or(false))
         })
-        .params(r#"{"account": string, "id": string, "on": bool, "dropOutlookList"?: bool}"#),
+        .params(r#"{"account": string, "id": string, "on": bool, "dropOutlookList"?: bool}"#)
+        .asks(),
         CommandSpec::new("rules.serverMove", "Move a rule on the server", "Home › Rules", |s, v| {
             let up = p::bool(v, "up").ok_or_else(|| CmdError::Params("`up` is required".into()))?;
             s.move_server_rule(p::req_str(v, "account")?, p::req_str(v, "id")?, up, p::bool(v, "dropOutlookList").unwrap_or(false))
         })
-        .params(r#"{"account": string, "id": string, "up": bool (else down), "dropOutlookList"?: bool}"#),
+        .params(r#"{"account": string, "id": string, "up": bool (else down), "dropOutlookList"?: bool}"#)
+        .asks(),
         CommandSpec::new("rules.serverDelete", "Delete a rule on the server", "Home › Rules", |s, v| {
             s.delete_server_rule(p::req_str(v, "account")?, p::req_str(v, "id")?, p::bool(v, "dropOutlookList").unwrap_or(false))
         })
-        .params(r#"{"account": string, "id": string, "dropOutlookList"?: bool}"#),
+        .params(r#"{"account": string, "id": string, "dropOutlookList"?: bool}"#)
+        .asks(),
         CommandSpec::new("rules.run", "Run rules now", "Home › Rules", |s, v| {
             s.run_rules_now(p::u64(v, "index").and_then(|i| usize::try_from(i).ok()), p::bool(v, "inbox").unwrap_or(false))
         })
         .params(r#"{"index"?: number, "inbox"?: bool (the mail already in the Inbox, and in Sent for rules for mail sent, not the list on screen)}"#)
-            .when(has_account),
+            .when(has_account)
+            .asks(),
     ]
 }
 
@@ -273,13 +320,20 @@ pub(super) fn new_mail(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 pub(super) fn delete(s: &mut Session, v: &Value) -> CmdResult {
-    if s.view == View::Outbox && s.search.is_none() {
+    // One in its own window is the Outbox's or not by itself, whatever folder is shown.
+    let window = s.window_acted_on().cloned();
+    if window.as_ref().map_or(s.view == View::Outbox && s.search.is_none(), |k| k.folder == crate::session::OUTBOX) {
         return s.delete_outbox_selection();
     }
     // A conversation's row stands for the whole conversation (issue #170); put back as it was
     // if nothing is deleted, so what's done next isn't done to the rest of it too.
     let picked = s.selection.clone();
-    s.selection = s.with_conversations(&picked);
+    // An AI agent's messages named are each it was asked about, whole conversations already
+    // (the window names them as it asks): none that came in since (found in the eighth review).
+    let named = s.for_agent.get() && v.get("keys").is_some_and(|k| !k.is_null());
+    if !named && window.is_none() {
+        s.selection = s.with_conversations(&picked);
+    }
     let done = delete_selection(s, v);
     if done.is_err() {
         s.selection = picked;
@@ -294,10 +348,13 @@ fn row_action(s: &mut Session, v: &Value) -> CmdResult {
     let key = key_param(s, v)?;
     let code = p::req_str(v, "action")?;
     let action = crate::RowAction::from_code(code).ok_or_else(|| CmdError::Params(format!("`{code}` isn't delete, archive, flag, read or pin")))?;
-    let selection = std::mem::replace(&mut s.selection, vec![key.clone()]);
-    let (focus, anchor, reading) = (s.focus.take(), s.anchor.take(), s.reading.take());
+    let was = s.choose_instead(vec![key.clone()]);
+    s.put_reading_aside();
+    // An AI agent's, that message alone, as it was asked about (found in the fifteenth review:
+    // with conversations shown, its whole conversation went, for good, asked about as one).
+    let one = s.for_agent.get().then(|| json!([key.to_id()]));
     let done = match action {
-        crate::RowAction::Delete => delete(s, &json!({"permanent": p::bool(v, "permanent").unwrap_or(false)})),
+        crate::RowAction::Delete => delete(s, &json!({"permanent": p::bool(v, "permanent").unwrap_or(false), "keys": one})),
         crate::RowAction::Archive => s.move_selection(MoveTarget::Role(FolderRole::Archive)),
         crate::RowAction::Flag => flag(s, &json!({})),
         crate::RowAction::Read => s.flag_selection(Flag::Seen, None),
@@ -305,40 +362,46 @@ fn row_action(s: &mut Session, v: &Value) -> CmdResult {
     };
     // Put back as it was, but the message deleted or archived (the one it went to stays shown
     // when that was the one open).
-    let gone = matches!(action, crate::RowAction::Delete | crate::RowAction::Archive) && done.is_ok();
-    let kept = |k: &Option<mailcraft_model::MessageKey>| if gone && k.as_ref() == Some(&key) { None } else { k.clone() };
-    s.selection = selection.into_iter().filter(|k| !gone || *k != key).collect();
-    s.focus = kept(&focus);
-    s.anchor = kept(&anchor);
-    if !(gone && reading.as_ref().is_some_and(|r| r.key == key)) {
-        s.reading = reading;
+    // In the Outbox each is by the row it has now already, the deleted one let go there: `key`
+    // is the next message's (found in GHSA-j6hp's twenty-ninth review: what was selected came
+    // back as another message, never sent, and Delete lost it).
+    let before = s.chosen_before(was);
+    let gone = matches!(action, crate::RowAction::Delete | crate::RowAction::Archive) && done.is_ok() && key.folder != crate::session::OUTBOX;
+    let kept = |k: &mailcraft_model::MessageKey| !gone || *k != key;
+    s.selection = before.selection.into_iter().filter(&kept).collect();
+    s.focus = before.focus.filter(&kept);
+    s.anchor = before.anchor.filter(&kept);
+    if before.reading.as_ref().is_none_or(|r| kept(&r.key)) {
+        s.reading = before.reading;
+        s.show_outbox_again();
     }
     done
 }
 
-/// Whether `mail.delete` with `v` deletes for good, as [`delete_selection`] decides, for agents
-/// to be asked first (issue #281): `permanent`, Deleted Items shown, or a message it deletes
-/// (those `keys` names, else the selection) in Deleted Items already.
-fn deletes_for_good(s: &Session, v: &Value) -> bool {
-    let in_trash =
-        |k: &mailcraft_model::MessageKey| s.account(&k.account).and_then(|a| a.folder(FolderRole::Trash)).is_some_and(|t| t.path == k.folder);
-    let named: Vec<mailcraft_model::MessageKey> = v
-        .get("keys")
-        .and_then(Value::as_array)
-        .map(|k| k.iter().filter_map(Value::as_str).filter_map(mailcraft_model::MessageKey::from_id).collect())
-        .unwrap_or_default();
-    let deleted = if named.is_empty() { s.selection.clone() } else { named };
-    p::bool(v, "permanent").unwrap_or(false) || (s.view_role() == Some(FolderRole::Trash) && s.search.is_none()) || deleted.iter().any(in_trash)
-}
-
-/// Whether `list.rowAction` with `v` deletes for good: its delete, of the message `key` names, as
-/// [`deletes_for_good`] decides.
-fn row_deletes_for_good(s: &Session, v: &Value) -> bool {
-    p::str(v, "action") == Some("delete") && deletes_for_good(s, &json!({"keys": [v.get("key").cloned().unwrap_or(Value::Null)]}))
+impl Session {
+    /// Whether `mail.delete` with `v` deletes for good ([`deletes_for_good`]), for an agent's
+    /// question to say so (found in the fifteenth review: it never did).
+    pub fn deletes_for_good(&self, v: &Value) -> bool {
+        let s = self;
+        let in_trash =
+            |k: &mailcraft_model::MessageKey| s.account(&k.account).and_then(|a| a.folder(FolderRole::Trash)).is_some_and(|t| t.path == k.folder);
+        let named: Vec<mailcraft_model::MessageKey> = v
+            .get("keys")
+            .and_then(Value::as_array)
+            .map(|k| k.iter().filter_map(Value::as_str).filter_map(mailcraft_model::MessageKey::from_id).collect())
+            .unwrap_or_default();
+        let deleted = if named.is_empty() { s.selection.clone() } else { named };
+        // The Outbox's are gone with nothing to undo (found in the twenty-first review).
+        let outbox = deleted.iter().any(|k| k.folder == crate::session::OUTBOX);
+        p::bool(v, "permanent").unwrap_or(false)
+            || (s.view_role() == Some(FolderRole::Trash) && s.search.is_none())
+            || deleted.iter().any(in_trash)
+            || outbox
+    }
 }
 
 fn delete_selection(s: &mut Session, v: &Value) -> CmdResult {
-    let in_trash = s.view_role() == Some(FolderRole::Trash) && s.search.is_none();
+    let in_trash = s.view_role() == Some(FolderRole::Trash) && s.search.is_none() && s.window_acted_on().is_none();
     let all_in_trash = s
         .selected_shared()
         .iter()

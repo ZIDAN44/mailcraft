@@ -161,10 +161,28 @@ impl MailApp {
                 Ok(kept) => log::info!("{kept} message(s) being written kept as drafts"),
                 Err(_) => log::error!("keeping what's being written as drafts panicked too"),
             }
-            self.flush_jobs();
+            // The worker's answers taken in, as a close does (found in the eighth review: a
+            // message whose encryption was refused then was kept nowhere); guarded too.
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.flush_jobs_closing())) {
+                Ok(true) => log::error!("a message to be encrypted couldn't be kept on this computer either"),
+                Ok(false) => {}
+                Err(_) => log::error!("handing out what's being written panicked too"),
+            }
             return Some(payload);
         }
         log::error!("the window's {part:?} panicked and was stopped; MailCraft goes on");
+        // A message in its own window was acted on, or drawn, in place of the main window's: that
+        // one is given back, or what's clicked there next would be done to the window's. Guarded
+        // too, as above.
+        let back = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if let Some(read) = self.ui.read_aside.take() {
+                self.session.reading = read;
+            }
+            self.session.all_stand_back();
+        }));
+        if back.is_err() {
+            log::error!("giving the main window its message back panicked too");
+        }
         self.ui.dialog = None;
         self.session.notice(
             tl!("Something went wrong in the window, and what it was doing was stopped. MailCraft goes on; the log says where it happened."),

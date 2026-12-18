@@ -324,7 +324,7 @@ pub(super) fn kept(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>)
             });
             // Five choices and more: a drop-down (segments are for two to four).
             let about = tl!("Larger messages are downloaded when opened.");
-            setting_by(s, "account.keepMail", ui, t, false, tl!("Size limit for messages downloaded ahead"), Some(about), |ui| {
+            setting_by(s, "account.offlineSizeLimit", ui, t, false, tl!("Size limit for messages downloaded ahead"), Some(about), |ui| {
                 let now = s.prefs.keep_offline_mb;
                 let choices = size_limits(now);
                 let r = egui::ComboBox::from_id_salt("offline-mb")
@@ -333,7 +333,7 @@ pub(super) fn kept(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>)
                     .show_choices(ui, |ui| {
                         for &mb in &choices {
                             if ui.selectable_label(now == mb, size_limit(mb)).clicked() && now != mb {
-                                acts.push(Action::Run("account.keepMail", json!({"offlineMb": mb})));
+                                acts.push(Action::Run("account.offlineSizeLimit", json!({"mb": mb})));
                             }
                         }
                     })
@@ -343,7 +343,7 @@ pub(super) fn kept(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>)
                 let mut at = now;
                 crate::drop_down::keys(ui, &r, &mut at, &choices);
                 if at != now {
-                    acts.push(Action::Run("account.keepMail", json!({"offlineMb": at})));
+                    acts.push(Action::Run("account.offlineSizeLimit", json!({"mb": at})));
                 }
             });
             // Issue #4: an account kept online only has none of its mail here.

@@ -214,3 +214,185 @@ fn an_accepted_proposal_is_said_to_be_taken_and_tidied() {
     deliver(&mut s, 3, ZOE, "COUNTER", &[counter(&moved, ZOE, start + 7200, end + 7200)], NOW);
     assert_eq!(s.run("invite.acceptProposal", &json!({})).unwrap()["moved"], 1);
 }
+
+/// Found in GHSA-j6hp-9m89-5m2c's thirty-sixth review: with two versions in the account's calendars, the
+/// new time was proposed for the newer, and the answer sent with it was to the last one.
+#[test]
+fn an_answer_with_a_proposal_is_to_the_version_proposed_for() {
+    for versions in [[2, 3], [3, 2]] {
+        let mut s = sample_session("propose-versions");
+        for (calendar, sequence) in ["One", "Two"].into_iter().zip(versions) {
+            let event = invitation("p7", &format!("Review {sequence}"), sequence);
+            s.pim_mut("sample").events.push(mailcraft_model::pim::StoredEvent { calendar: calendar.into(), event, ..Default::default() });
+        }
+        s.run("invite.propose", &json!({"uid": "p7", "start": NOW + 3 * 86_400, "answer": "tentative"})).unwrap();
+        let sent = s.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap();
+        let mut went: Vec<(String, String, u32)> = sent
+            .messages
+            .iter()
+            .filter_map(|m| s.message_calendar(&m.key))
+            .flat_map(|c| c.events.iter().map(|e| (c.method.clone().unwrap_or_default(), e.summary.clone(), e.sequence)).collect::<Vec<_>>())
+            .filter(|(_, summary, _)| summary.starts_with("Review"))
+            .collect();
+        went.sort();
+        assert_eq!(went, ["COUNTER", "REPLY"].map(|method| (method.to_string(), "Review 3".to_string(), 3)), "{versions:?}");
+    }
+}
+
+/// Found in GHSA-j6hp-9m89-5m2c's thirty-seventh review: with two versions of the user's meeting in
+/// their calendars, a guest's proposal was judged by the current one, and taken or turned down in
+/// the first; and one for an occurrence, by another calendar's older than the series is now.
+#[test]
+fn a_proposal_is_taken_in_the_current_version() {
+    use mailcraft_model::pim::StoredEvent;
+    const WEEK: i64 = 7 * 86_400;
+    let series = |sequence| CalEvent {
+        rrule: Some("FREQ=WEEKLY;COUNT=8".into()),
+        organizer: Some(super::me("")),
+        attendees: vec![Attendee { email: ZOE.1.into(), name: ZOE.0.into(), partstat: "ACCEPTED".into(), ..Default::default() }],
+        ..invitation("p8", &format!("Review {sequence}"), sequence)
+    };
+    let week = |n: i64, sequence| {
+        let at = series(0).start + n * WEEK;
+        CalEvent { rrule: None, recurrence_id: Some(at), start: at, end: at + 3600, ..series(sequence) }
+    };
+    for (one, two) in [("Old", "New"), ("New", "Old"), ("Same", "Same")] {
+        let keep = |s: &mut Session| {
+            let copy = |calendar: &str, sequence| [series(sequence), week(1, sequence)].map(|event| (calendar.to_string(), event));
+            let (old, new) = if one == "New" { (copy(two, 2), copy(one, 3)) } else { (copy(one, 2), copy(two, 3)) };
+            let copies = if one == "New" { [new, old] } else { [old, new] };
+            for (calendar, event) in copies.into_iter().flatten() {
+                s.pim_mut("sample").events.push(StoredEvent { calendar, event, ..Default::default() });
+            }
+        };
+        for for_it in [series(3), week(1, 3), week(2, 3)] {
+            for (command, subject) in [("invite.acceptProposal", "Updated: Review 3"), ("invite.declineProposal", "New time declined: Review 3")] {
+                let mut s = sample_session("proposal-current");
+                keep(&mut s);
+                let before = s.pim["sample"].clone();
+                deliver(&mut s, 1, ZOE, "COUNTER", &[counter(&for_it, ZOE, for_it.start + 7200, for_it.end + 7200)], NOW);
+                assert_eq!(s.invite().unwrap().problem, None, "{one}");
+                assert_eq!(s.proposed_to().unwrap().1.summary, "Review 3", "{one}");
+                s.run(command, &json!({})).unwrap();
+                let sent = s.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap();
+                assert!(
+                    sent.messages.iter().any(|m| m.subject == subject),
+                    "{one} {command}: {:?}",
+                    sent.messages.iter().map(|m| &m.subject).collect::<Vec<_>>()
+                );
+                let changed: Vec<_> =
+                    s.pim["sample"].events.iter().filter(|e| e.event.uid == "p8" && !before.events.iter().any(|b| b.event == e.event)).collect();
+                if command == "invite.declineProposal" {
+                    assert!(changed.is_empty(), "{one}: {changed:?}");
+                    continue;
+                }
+                // The older version's series stays as it was.
+                assert!(s.pim["sample"].events.iter().any(|e| e.event == series(2)), "{one}");
+                // The series moved, its changed occurrence moves with it.
+                let first = changed.iter().find(|e| e.event.recurrence_id == for_it.recurrence_id).unwrap_or_else(|| panic!("{one}: {changed:?}"));
+                assert_eq!((first.event.summary.as_str(), first.event.start), ("Review 3", for_it.start + 7200), "{one}");
+                assert!(one == "Same" || changed.iter().all(|e| e.calendar == "New"), "{one}: {changed:?}");
+            }
+        }
+    }
+    // For the version before: the older copy has that occurrence, the meeting is past it.
+    let mut s = sample_session("proposal-older");
+    for (calendar, event) in [("Old", series(2)), ("Old", week(1, 2)), ("New", series(3))] {
+        s.pim_mut("sample").events.push(StoredEvent { calendar: calendar.into(), event, ..Default::default() });
+    }
+    let old = week(1, 2);
+    deliver(&mut s, 1, ZOE, "COUNTER", &[counter(&old, ZOE, old.start + 7200, old.end + 7200)], NOW);
+    assert_eq!(s.invite().unwrap().problem, Some(InviteProblem::OutOfDate));
+}
+
+/// Found in GHSA-j6hp-9m89-5m2c's thirty-eighth review: a guest's proposal was taken in the first
+/// account that had the meeting, a guest's copy too: that one moved, nobody was told, and the
+/// organizer's stayed. It's for the copy of the account that organizes it, the one it came to
+/// first; where the user is a guest, it's refused.
+#[test]
+fn a_proposal_is_for_the_account_that_organizes_the_meeting() {
+    use super::{ROBIN, another_account, copy_in};
+    const NOT_MINE: &str = "You don't organize this meeting, so this message can't change your calendar.";
+    let riley = super::me("").email;
+    // It comes to the sample's account, Riley's. Whose the meeting is, and the accounts with it
+    // (a data file too, opened first); both accounts have Riley's address where both are
+    // organizers.
+    for (organizer, owner, has) in [
+        (riley.as_str(), Some("sample"), vec!["other", "sample"]),
+        (riley.as_str(), Some("sample"), vec!["file", "both", "other", "sample"]),
+        (ROBIN, Some("other"), vec!["other", "sample"]),
+        (ROBIN, Some("other"), vec!["file", "other", "sample"]),
+        (ROBIN, Some("other"), vec!["other"]),
+        (ZOE.1, None, vec!["other", "sample"]),
+        (ZOE.1, None, vec!["sample"]),
+    ] {
+        for occurrence in [false, true] {
+            for command in ["invite.acceptProposal", "invite.declineProposal"] {
+                let name = format!("{organizer} {has:?} {occurrence} {command}");
+                let mut s = sample_session("proposal-organizer");
+                another_account(&mut s);
+                if has.contains(&"both") {
+                    s.accounts[0].config.identities.push(mailcraft_model::Identity { email: riley.clone(), ..Default::default() });
+                }
+                let mut file = s.accounts[1].clone();
+                (file.config.id, file.config.email, file.config.username) = ("file".into(), "Old.pst".into(), String::new());
+                s.accounts.insert(0, file);
+                let own = has.iter().filter(|a| **a != "both").map(|a| copy_in(&mut s, a, "p9", organizer)).last().unwrap();
+                let at = own.start + 7 * 86_400;
+                let asked =
+                    if occurrence { CalEvent { recurrence_id: Some(at), rrule: None, start: at, end: at + 3600, ..own.clone() } } else { own };
+                let kept = |s: &Session, a: &str| s.pim.get(a).map(|p| p.events.clone()).unwrap_or_default();
+                let accounts = ["sample", "other", "file"];
+                let before = accounts.map(|a| kept(&s, a));
+                let sent = |s: &Session, a: &str| -> Vec<String> {
+                    let folder = s.store.as_ref().unwrap().load_folder(a, "Sent").unwrap();
+                    let filed = folder.messages.iter().filter(|m| m.subject.contains("Grade review")).flat_map(|m| m.to.clone()).map(|t| t.email);
+                    let jobs = s.jobs.iter().filter_map(|j| match j {
+                        mailcraft_model::Job::Send { account, recipients, from, .. } if account == a => {
+                            assert_eq!(from, ROBIN);
+                            Some(recipients.clone())
+                        }
+                        _ => None,
+                    });
+                    filed.chain(jobs.flatten()).collect()
+                };
+                deliver(&mut s, 1, SAM, "COUNTER", &[counter(&asked, SAM, asked.start + 7200, asked.end + 7200)], NOW);
+                // One kept in the Inbox once answered, its card to read again; the other out of it.
+                if occurrence {
+                    s.run("options.answeredInvites", &json!({"after": "keep"})).unwrap();
+                }
+                let problem = s.invite().unwrap().problem.map(|p| p.reason());
+                let told = s.told_by(command, &json!({}));
+                let ran = s.run(command, &json!({}));
+                let Some(owner) = owner else {
+                    assert_eq!((problem, told), (Some(NOT_MINE), None), "{name}");
+                    assert!(ran.is_err_and(|e| e.to_string().contains(NOT_MINE)), "{name}");
+                    assert_eq!(accounts.map(|a| kept(&s, a)), before, "{name}");
+                    assert!(sent(&s, "sample").is_empty() && sent(&s, "other").is_empty(), "{name}");
+                    continue;
+                };
+                assert_eq!(problem, None, "{name}");
+                let ran = ran.unwrap_or_else(|e| panic!("{name}: {e}"));
+                assert_eq!(ran["moved"], usize::from(!occurrence), "{name}: the proposal, from the Inbox it's in");
+                let Some(crate::cmd::Told::Guests(told)) = told else { panic!("{name}: {told:?}") };
+                let mut told: Vec<String> = told.into_iter().map(|t| t.email).collect();
+                let mut mailed = sent(&s, owner);
+                told.sort();
+                mailed.sort();
+                assert_eq!(told, mailed, "{name}");
+                assert!(mailed.contains(&SAM.1.to_string()), "{name}");
+                for (other, before) in accounts.iter().zip(&before).filter(|(a, _)| **a != owner) {
+                    assert!(sent(&s, other).is_empty(), "{name}");
+                    assert_eq!(kept(&s, other), *before, "{name}: {other}'s copy as it was");
+                }
+                let own = kept(&s, owner);
+                let moved = own.iter().find(|e| e.event.recurrence_id == asked.recurrence_id && e.event.start == asked.start + 7200);
+                assert_eq!(moved.map(|e| e.event.sequence), (command == "invite.acceptProposal").then_some(3), "{name}");
+                if command == "invite.acceptProposal" && occurrence {
+                    let card = s.invite().unwrap();
+                    assert!(card.recorded && card.problem.is_none(), "{name}: {card:?}");
+                }
+            }
+        }
+    }
+}

@@ -255,6 +255,21 @@ pub struct AccountConfig {
     pub org_signature: String,
 }
 
+/// Where an account's mail comes in from ([`AccountConfig::incoming_server`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IncomingServer<'a> {
+    /// Microsoft Graph, at this address.
+    Graph(&'a str),
+    /// A POP3 server.
+    Pop(&'a ServerConfig),
+    /// Exchange Web Services, at this address (or found with Autodiscover).
+    Ews(&'a str),
+    /// A JMAP session, at this address.
+    Jmap(&'a str),
+    /// An IMAP server.
+    Imap(&'a ServerConfig),
+}
+
 impl AccountConfig {
     /// The name the account signs in with: its user name, or its address when it has none.
     pub fn login_name(&self) -> &str {
@@ -535,6 +550,24 @@ impl AccountConfig {
     /// SMTP.
     pub fn is_api(&self) -> bool {
         self.jmap.is_some() || self.graph.is_some() || self.ews.is_some()
+    }
+
+    /// The server its mail comes in from, as it connects and as its settings are checked: the
+    /// one choice both make, and what's said of it (found in the thirteenth review: an agent's
+    /// question named a JMAP address set on a POP account, as it chose JMAP first, while the
+    /// check signed in to the POP server, as it chose POP first).
+    pub fn incoming_server(&self) -> IncomingServer<'_> {
+        if let Some(url) = &self.graph {
+            IncomingServer::Graph(url)
+        } else if let Some(pop) = &self.pop {
+            IncomingServer::Pop(pop)
+        } else if let Some(url) = &self.ews {
+            IncomingServer::Ews(url)
+        } else if let Some(url) = &self.jmap {
+            IncomingServer::Jmap(url)
+        } else {
+            IncomingServer::Imap(&self.imap)
+        }
     }
 
     /// Whether it has a part in Send / Receive as Outlook's window shows it: a POP or IMAP

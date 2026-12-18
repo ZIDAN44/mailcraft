@@ -11,20 +11,33 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("account.setSignature", "Signature", "File › Options › Mail › Signatures", set_signature).params(
             r#"{"account": string, "signature": string, "name"?: string (default: the one for new messages, else the first; a new name adds one; empty text and code remove it), "was"?: string (its name before, renamed), "html"?: string (its look: bold, colours, links; the text then comes from it), "code"?: string (HTML code sent as written, a business card in columns; the text and look then come from it)}"#,
-        ),
+        )
+        // It changes what every message from the account carries.
+        .asks(),
         CommandSpec::new("account.removeSignature", "Delete signature", "File › Options › Mail › Signatures", remove_signature)
-            .params(r#"{"account": string, "name": string}"#),
+            .params(r#"{"account": string, "name": string}"#)
+            // Gone for good: no Undo (found in the eighteenth review: unasked).
+            .asks(),
         CommandSpec::new("account.signatureDefaults", "Choose default signature", "File › Options › Mail › Signatures", signature_defaults)
-            .params(r#"{"account": string, "new"?: string|null (the one for new messages; null: none), "reply"?: string|null (for replies and forwards)}"#),
-        CommandSpec::new("account.signatures", "Signatures", "File › Options › Mail › Signatures", list_signatures).params(r#"{"account": string}"#),
+            .params(r#"{"account": string, "new"?: string|null (the one for new messages; null: none), "reply"?: string|null (for replies and forwards)}"#)
+            // The one chosen goes on every message from the account: as `account.setSignature`
+            // (found in the seventeenth review: unasked).
+            .asks(),
+        CommandSpec::new("account.signatures", "Signatures", "File › Options › Mail › Signatures", list_signatures).agents_free(READS).params(r#"{"account": string}"#),
         CommandSpec::new("account.details", "Your details for your organisation's signature", "File › Info", |s, v| {
             let account = p::req_str(v, "account")?.to_string();
             s.set_details(&account, v)
         })
-        .params(r#"{"account": string, "name"?: string, "title"?: string, "department"?: string, "phone"?: string, "mobile"?: string, "office"?: string, "company"?: string ("" takes one out)}"#),
+        .params(r#"{"account": string, "name"?: string, "title"?: string, "department"?: string, "phone"?: string, "mobile"?: string, "office"?: string, "company"?: string ("" takes one out)}"#)
+        // They fill in the organisation's signature on every message from the account (found in
+        // the sixteenth review: changed unasked).
+        .asks(),
         CommandSpec::new("compose.insertSignature", "Insert signature", "Message › Signature", insert_signature)
             .params(r#"{"name"?: string (default: the one in the message, else the account's for this kind of message, else its first), "at"?: number (the character it goes at, when there's none in the message to replace; default where a signature goes: above the quote of a reply or forward, else the end)}"#)
-            .when(has_compose),
+            .when(has_compose)
+            // Into the user's own message, which then goes with it: asked (found in the
+            // twenty-fifth review: unasked).
+            .agents_free_when(own_message, OWN),
     ]
 }
 
@@ -134,15 +147,28 @@ pub(super) fn list_signatures(s: &mut Session, v: &Value) -> CmdResult {
 /// A signature into the message being written (Outlook's Insert › Signature, or one picked from
 /// its list): in place of the one there, else at character `at` (else where a signature goes) on a line of its
 /// own after the usual `-- ` line.
+impl Session {
+    /// The signature `compose.insertSignature` puts in the message being written: the one
+    /// `name`d, else the one in the message, else the account's for this kind of message, else
+    /// its first. `None` when there's none so (for an AI agent's question to say what goes in).
+    pub fn signature_to_insert(&self, name: Option<&str>) -> Option<Signature> {
+        let c = self.compose.as_ref()?;
+        let (account, current, reply, from) = (&c.account, &c.signature_name, c.mode.is_some(), &c.from);
+        match name {
+            Some(name) => self.signature_of(account, name),
+            None => self
+                .signature_of(account, current)
+                .or_else(|| self.signature_for(account, from, reply))
+                .or_else(|| self.account(account).and_then(|a| a.config.signatures.first().cloned())),
+        }
+    }
+}
+
 pub(super) fn insert_signature(s: &mut Session, v: &Value) -> CmdResult {
-    let c = s.composing()?;
-    let (account, current, reply, from) = (c.account.clone(), c.signature_name.clone(), c.mode.is_some(), c.from.clone());
+    s.composing()?;
     let sig = match p::str(v, "name") {
-        Some(name) => Some(s.signature_of(&account, name).ok_or_else(|| CmdError::Params(format!("no signature called {name}")))?),
-        None => s
-            .signature_of(&account, &current)
-            .or_else(|| s.signature_for(&account, &from, reply))
-            .or_else(|| s.account(&account).and_then(|a| a.config.signatures.first().cloned())),
+        Some(name) => Some(s.signature_to_insert(Some(name)).ok_or_else(|| CmdError::Params(format!("no signature called {name}")))?),
+        None => s.signature_to_insert(None),
     };
     let sig = sig
         .filter(|g| !crate::Session::signature_text(Some(g), true).is_empty())

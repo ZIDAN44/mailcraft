@@ -152,3 +152,57 @@ fn changed_occurrences_go_both_ways_through_graph() {
     let back = sync.events.iter().find(|e| e.event.uid == "weekly-1" && e.event.recurrence_id == Some(second)).unwrap();
     assert_eq!((back.event.summary.as_str(), back.event.start), ("Stand-up (moved)", second + 1800));
 }
+
+/// A series made here with one occurrence changed before it was first sent (a calendar file
+/// opened, #506): the series is made, under the uid the server gives it, and the occurrence waits,
+/// refused nothing; under that uid (the engine's `apply_dav` gives it) it's changed there next.
+#[test]
+fn a_new_series_and_its_changed_occurrence_reach_graph() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let made = mailcraft_model::ical::CalEvent {
+        uid: "made@here.example".into(),
+        summary: "Stand-up".into(),
+        start: FIRST,
+        end: FIRST + 1800,
+        rrule: Some("FREQ=WEEKLY;COUNT=6;BYDAY=MO".into()),
+        ..Default::default()
+    };
+    let second = FIRST + WEEK;
+    let moved = mailcraft_model::ical::CalEvent {
+        rrule: None,
+        recurrence_id: Some(second),
+        summary: "Stand-up (moved)".into(),
+        start: second + 1800,
+        end: second + 3600,
+        ..made.clone()
+    };
+    let part = |event| StoredEvent { calendar: "CAL1".into(), event, dirty: true, ..Default::default() };
+    let pim = Pim { events: vec![part(made), part(moved.clone())], ..Default::default() };
+    let first = crate::graph_pim::sync(&c, &pim, FIRST - 86_400).unwrap();
+    assert!(first.errors.is_empty() && first.refused.is_empty(), "{:?} {:?}", first.errors, first.refused);
+    assert_eq!(first.pushed_events.len(), 1, "the series alone: {:?}", first.pushed_events);
+    let series = first.events.iter().find(|e| e.event.summary == "Stand-up").unwrap().clone();
+    assert_ne!(series.event.uid, "made@here.example");
+    // The server lists the occurrences of the series it made.
+    {
+        let mut d = server.data.lock().unwrap();
+        assert_eq!(d.events.len(), 1, "no event of its own for the occurrence");
+        let at = |t: i64| serde_json::json!({"dateTime": mailcraft_model::dates::utc_date_time(t), "timeZone": "UTC"});
+        let all = (0..6)
+            .map(|n| FIRST + n * WEEK)
+            .map(|t| serde_json::json!({"id": format!("{}-{t}", series.href), "start": at(t), "originalStart": mailcraft_model::dates::utc_stamp(t)}))
+            .collect();
+        d.instances.push((series.href.clone(), all));
+    }
+    let moved = part(mailcraft_model::ical::CalEvent { uid: series.event.uid.clone(), ..moved });
+    let pim = Pim { events: vec![series.clone(), moved], ..Default::default() };
+    let next = crate::graph_pim::sync(&c, &pim, FIRST - 86_000).unwrap();
+    assert!(next.errors.is_empty() && next.refused.is_empty(), "{:?} {:?}", next.errors, next.refused);
+    let d = server.data.lock().unwrap();
+    let there = d.instances[0].1.iter().find(|o| o["id"] == format!("{}-{second}", series.href)).unwrap();
+    assert_eq!((there["subject"].as_str(), there["type"].as_str()), (Some("Stand-up (moved)"), Some("exception")));
+}

@@ -364,3 +364,33 @@ BEGIN:AVAILABLE\r\nDTSTART:20261224T000000Z\r\nDTEND:20261227T000000Z\r\nEND:AVA
     assert_eq!(other.data.lock().unwrap().log.len(), before, "{:?}", other.data.lock().unwrap().log);
     pool.submit(Job::Remove { account: "a1".into() });
 }
+
+/// Found in review: the rooms, colleagues' free/busy times and the work time were asked where
+/// the home kept said, whatever host that was, with the password. Only where a sync keeps it.
+#[test]
+fn rooms_and_times_are_asked_only_where_a_sync_keeps_the_home() {
+    let (server, other) = (serve(), serve());
+    other.data.lock().unwrap().schedules = true;
+    let mut pool = start("calendar-only-home-elsewhere", &server.base, PASSWORD);
+    until(&pool, "the first sync", synced);
+    let port = other.base.rsplit(':').next().unwrap_or_default().to_string();
+    save_home(&pool, &format!("http://localhost:{port}"));
+    pool.submit(Job::FreeBusy { account: "a1".into(), people: vec!["ana@studio.example".into()], from: 1_800_000_000, to: 1_800_604_800 });
+    let e = until(&pool, "the times", |e| matches!(e, Event::FreeBusy { .. })).pop().unwrap();
+    let Event::FreeBusy { answers, .. } = e else { panic!("not times: {e:?}") };
+    assert!(answers.iter().all(|a| a.error.as_deref().is_some_and(|e| e.contains("isn't known"))), "{answers:?}");
+    pool.submit(Job::FindRooms { account: "a1".into() });
+    let e = until(&pool, "the rooms", |e| matches!(e, Event::Rooms { .. })).pop().unwrap();
+    let Event::Rooms { error, .. } = e else { panic!("not rooms: {e:?}") };
+    assert!(error.is_some_and(|e| e.contains("isn't known")));
+    pool.submit(Job::WorkTime { account: "a1".into(), request: 7, set: None, seen: None });
+    until(&pool, "the work time", |e| matches!(e, Event::WorkTime { .. }));
+    assert_eq!(requests(&other.data), 0, "{:?}", other.data.lock().unwrap().log);
+    // Where it's kept: asked there.
+    save_home(&pool, &server.base);
+    pool.submit(Job::FindRooms { account: "a1".into() });
+    let e = until(&pool, "the rooms", |e| matches!(e, Event::Rooms { .. })).pop().unwrap();
+    let Event::Rooms { error, .. } = e else { panic!("not rooms: {e:?}") };
+    assert!(!error.is_some_and(|e| e.contains("isn't known")));
+    pool.submit(Job::Remove { account: "a1".into() });
+}

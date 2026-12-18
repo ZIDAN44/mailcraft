@@ -133,7 +133,7 @@ async fn prefetch<H: Http>(
     // The bytes downloaded, and whether the batch stopped at the sync's cap with more to come.
     let (mut bytes, mut cut) = (0u64, false);
     for (n, id) in &wanted {
-        if bytes >= opts.ahead_bytes_per_sync {
+        if bytes >= opts.ahead_bytes_per_sync || !midway.going_on() {
             cut = true;
             break;
         }
@@ -149,14 +149,14 @@ async fn prefetch<H: Http>(
             midway.waiting(fs);
             // Places again: a message moved here meanwhile is out of the list.
             at = places(fs);
-            if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
+            if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
             midway.saved();
             midway.shown();
             midway.progress(*so_far);
         }
     }
     midway.waiting(fs);
-    if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
+    if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
     midway.saved();
     Ok((fetched, (full || cut) && fetched > 0))
 }

@@ -996,7 +996,7 @@ month	May	5月
 	Close anyway	仍然关闭
 	Edit notes	编辑备注
 	Getting them from the server…	正在从服务器获取…
-	Messages download when you open them and are held in memory only: nothing is written to this computer. Changes made while offline, mail still waiting to be sent, and calendars, contacts and notes kept only in MailCraft are lost when it closes (you're asked first).	邮件在打开时下载，只保存在内存中：不会写入这台电脑。离线时所做的更改、尚待发送的邮件，以及只保存在 MailCraft 中的日历、联系人和笔记，会在它关闭时丢失（会先询问你）。
+	Messages download when you open them and are held in memory only: nothing is written to this computer. Changes made while offline, mail still waiting to be sent, and calendars, contacts, notes and tasks kept only in MailCraft are lost when it closes (you're asked first).	邮件在打开时下载，只保存在内存中：不会写入这台电脑。离线时所做的更改、尚待发送的邮件，以及只保存在 MailCraft 中的日历、联系人、笔记和任务，会在它关闭时丢失（会先询问你）。
 	Mail older than what's kept here is only on the server.	比此处保留的更早的邮件仅在服务器上。
 	Search the server	搜索服务器
 	Searching the server…	正在搜索服务器…
@@ -1109,6 +1109,7 @@ month	May	5月
 	Clear	清除
 	No results. Try fewer words.	没有结果。请减少关键词。
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	此更新并非会议组织者发送，因此不能更改你的日历。
+	You don't organize this meeting, so this message can't change your calendar.	你不是此会议的组织者，因此此邮件不能更改你的日历。
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	此答复并非由对应的来宾发送，因此无法记录。
 	This invitation is out of date: your calendar has a newer version.	此邀请已过时：你的日历中有更新的版本。
 	Left out because they couldn't be read: {n}	因无法读取而略过：{n}
@@ -2051,9 +2052,6 @@ count	occurrences	次
 	You didn't allow it	你未允许
 	Didn't run: {why}	未运行：{why}
 	Let AI agents ask to run commands	允许 AI 代理请求运行命令
-	Sending, moving, answering an invitation… each asked about here first, unless you always allow it. Off, agents only read.	发送、移动、答复邀请……每个命令都会先在这里询问，除非你始终允许它。关闭时，代理只能读取。
-	Always allow every command	始终允许所有命令
-	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	仍会先询问：向他人发送、帐户和安全、网络、保存文件以及永久删除。
 	Accounts AI agents read	AI 代理读取的帐户
 	One turned off is left out of all they read, and they can't take pictures of the window	关闭的帐户不在它们读取的任何内容中，它们也不能截取窗口的图片
 	… and {n} more characters	……还有 {n} 个字符
@@ -2721,3 +2719,204 @@ count	occurrences	次
 	Work time	工作时间
 	Write to a mailto: link	写信给 mailto: 链接
 	Your details for your organisation's signature	用于组织签名的你的信息
+	It's kept on this computer if you save it, and in Drafts only encrypted.	保存后会保留在这台计算机上，而在“草稿”中只以加密形式保留。
+	{n} messages are being written. They're kept in Drafts if you save them; those to be encrypted on this computer, and in Drafts only encrypted.	正在撰写 {n} 封邮件。保存后会保留在“草稿”中；需要加密的保留在这台计算机上，而在“草稿”中只以加密形式保留。
+	The message is kept in Drafts, encrypted, if you save it.	保存后，邮件会以加密形式留在草稿中。
+	The draft couldn't be encrypted, so it isn't saved on the server: it's kept on this computer, and the message stays open until its certificate or key can be used. A copy saved there before, or on its way, stays as it was.	无法加密草稿，因此不会保存到服务器：它保留在这台计算机上，邮件会一直打开，直到可以使用其证书或密钥。之前保存在那里或正在传送的副本保持原样。
+	This account has no certificate or OpenPGP key to encrypt the draft with, so it isn't saved on the server: it's kept on this computer. Set one up in File › Info › Security, or turn encryption off for this message. A copy saved there before, or on its way, stays as it was.	此帐户没有可用来加密草稿的证书或 OpenPGP 密钥，因此不会保存到服务器：它保留在这台计算机上。请在 文件 › 信息 › 安全 中设置一个，或为此邮件关闭加密。之前保存在那里或正在传送的副本保持原样。
+	With no certificate or key to encrypt it with, it isn't saved in Drafts: it's kept on this computer if you save it.	没有可用于加密的证书或密钥，因此不会保存到草稿：如果你保存，它会保留在这台电脑上。
+	The draft couldn't be encrypted, so it isn't saved on the server, and this computer couldn't keep it either. The message stays open: don't close it until it's saved or sent, or encryption is turned off for it.	草稿无法加密，因此不会保存到服务器上，这台电脑也无法保留它。邮件保持打开：在保存或发送它，或为它关闭加密之前，请不要关闭。
+	Drafts an earlier version kept unencrypted, still held on this computer and not saved on the server: {n}. MailCraft opens as many as there's room for each time it starts, once those already open are saved, sent or thrown away. One that can't be read stays held.	早期版本未加密保留、仍搁置在这台电脑上且未保存到服务器的草稿：{n} 封。在已打开的草稿保存、发送或丢弃后，MailCraft 每次启动时会打开容纳得下的数量。无法读取的草稿会继续搁置。
+	This account's certificate or OpenPGP key is still being set up, so the draft isn't saved on the server yet: it's kept on this computer. Save it again once it's ready. A copy saved there before, or on its way, stays as it was.	此帐户的证书或 OpenPGP 密钥仍在设置中，因此草稿尚未保存到服务器：它保留在这台电脑上。准备好后请再次保存。之前保存在那里或正在传送的副本保持原样。
+	From: {who}	发件人: {who}
+	Bcc: {names}	密送: {names}
+	Subject: “{subject}”	主题: “{subject}”
+	Files: {names}	附件: {names}
+	{server}, not encrypted	{server}，未加密
+	Incoming server: {server}	接收服务器: {server}
+	Outgoing server: {server}	发送服务器: {server}
+	Signs in as: {user}	登录身份: {user}
+	Replies go to: {who}	回复发送至：{who}
+	Sent no sooner than {when}	不早于 {when} 发送
+	The message changed after you were asked. This is what Send sends now:	在询问你之后邮件已更改。“发送”现在会发送以下内容：
+	Forwards each message to: {who}	将每封邮件转发给：{who}
+	Trusts certificate {fingerprint}	信任证书 {fingerprint}
+	Outgoing server signs in as: {user}	发件服务器的登录名：{user}
+	Sign-in: {method}	登录：{method}
+	Outgoing server's sign-in: {method}	发件服务器登录：{method}
+	Account's address: {email}	账户地址：{email}
+	What it acts on changed after you were asked. This is what it does now:	在询问你之后，它所作用的对象已更改。它现在执行的是：
+	Encrypted and signed	已加密并签名
+	Encrypted, not signed	已加密，未签名
+	Not encrypted, signed	未加密，已签名
+	Not encrypted or signed	未加密也未签名
+	every account	所有帐户
+	Rule “{name}”, for {whose}: {what}	规则“{name}”，适用于 {whose}：{what}
+	{rule} (turned off)	{rule}（已关闭）
+	In place of every rule here:	替换此处的所有规则：
+	Rules from {path}	来自 {path} 的规则
+	On the mail in the Inbox, and in Sent for rules for mail you send	作用于收件箱中的邮件；对发送邮件的规则，作用于已发送邮件
+	On the messages in the list	作用于列表中的邮件
+	Rule “{name}”	规则“{name}”
+	Turned on	已打开
+	Turned off	已关闭
+	Moved up	已上移
+	Moved down	已下移
+	Deleted	已删除
+	Encryption no longer follows who can receive it	加密不再取决于谁能接收
+	Changed: {rule}	已更改：{rule}
+	New: {rule}	新增：{rule}
+	Removed: {rule}	已删除：{rule}
+	Rules as they are: {n}	未更改的规则：{n}
+	Invitation: “{name}”, {when}, from {organizer}	邀请：“{name}”，{when}，来自 {organizer}
+	Attachment: {name}	附件：{name}
+	Every attachment	所有附件
+	File: {path}	文件：{path}
+	Folder on this computer: {dir}	此电脑上的文件夹：{dir}
+	Folder: {folder}	文件夹：{folder}
+	For good, not to Deleted Items	永久删除，不移到“已删除邮件”
+	Was: {rule}	原为：{rule}
+	Outlook's own copy of these rules is removed, with its rules that are turned off or run only on its computer	Outlook 自己的这些规则副本将被移除，连同其已关闭或仅在其电脑上运行的规则
+	The order of the rules changes	规则的顺序会改变
+	OpenPGP key for {addresses}	{addresses} 的 OpenPGP 密钥
+	And {count} more	以及另外 {count} 个
+	Whole conversations, every message in each	整个对话，每个对话中的每封邮件
+	Actions: {actions}	操作：{actions}
+	Name: {name}	名称: {name}
+	Calendar server: {url}	日历服务器: {url}
+	Contacts server: {url}	联系人服务器: {url}
+	The account's mail password goes to them	账户的邮件密码会发送给它们
+	Address: {address}	地址: {address}
+	Signature: {name}	签名: {name}
+	Text: {text}	文本: {text}
+	HTML: {code}	HTML: {code}
+	{name}: {value}	{name}：{value}
+	Mail is deleted from the POP server once it's downloaded	邮件下载后即从 POP 服务器删除
+	Mail is deleted from the POP server {days} days after it's downloaded	邮件在下载 {days} 天后从 POP 服务器删除
+	A copy of mail stays on the POP server	邮件副本保留在 POP 服务器上
+	Mail deleted here for good is deleted from the POP server	在此永久删除的邮件也会从 POP 服务器删除
+	Root folder: {folder}	根文件夹：{folder}
+	Keeps none of its mail on this computer	不在这台电脑上保留任何邮件
+	Keeps its mail on this computer	在这台电脑上保留邮件
+	The password it has goes to {server}	保存的密码会发送到 {server}
+	The outgoing server's password it has goes to {server}	保存的发件服务器密码会发送到 {server}
+	New mail is written from it	新邮件将从此地址撰写
+	Automatic replies turned on	打开自动答复
+	Automatic replies turned off	关闭自动答复
+	Reply: {text}	答复：{text}
+	Reply to people outside the organization: {text}	对组织外部人员的答复：{text}
+	Everyone outside the organization gets one	组织外部的所有人都会收到
+	Only your contacts outside the organization get one	仅组织外部的联系人会收到
+	No one outside the organization gets one	组织外部的人都不会收到
+	Action: {action}	操作：{action}
+	{rule}; then stop processing more rules	{rule}；然后停止处理更多规则
+	Added to each forward's subject: {words}	添加到每封转发邮件的主题：{words}
+	Makes {sender} a safe sender: web pictures in their mail load, and their mail stays out of Junk	将 {sender} 设为安全发件人：其邮件中的网络图片会加载，其邮件不会进入垃圾邮件
+	Meeting room link: {link}	会议室链接：{link}
+	Default meeting room link: {link}	默认会议室链接：{link}
+	Every new meeting with guests gets the default room's link: {link}	每个有来宾的新会议都会加入默认会议室的链接：{link}
+	Online meeting in the invitations: {link}	邀请中的联机会议：{link}
+	Online meeting in the invitations: {room}, {link}	邀请中的联机会议：{room}，{link}
+	New messages, replies and forwards from {account} ask for a read receipt	来自 {account} 的新邮件、答复和转发都会请求已读回执
+	Photos you attach are sent with where they were taken	附加的照片会连同拍摄地点一起发送
+	Links you open reach their tracking first	你打开的链接会先经过其跟踪
+	Loads a picture from the web: {link}	从网络加载图片：{link}
+	Signature on new messages: {name}	新邮件的签名：{name}
+	Signature on replies and forwards: {name}	答复和转发的签名：{name}
+	Saves {email} on the contact “{name}”: it's then treated as someone you write to	将 {email} 保存到联系人“{name}”：之后会被视为你通信的人
+	Asks {domain} and the web for its mail server settings, sending {email}	向 {domain} 和网络查询邮件服务器设置，并发送 {email}
+	Replaces the template “{title}”	替换模板“{title}”
+	Before: {text}	之前：{text}
+	After: {text}	之后：{text}
+	Contact: “{name}”	联系人：“{name}”
+	Contact: “{name}”, {emails}	联系人：“{name}”，{emails}
+	Note: “{text}”	便笺：“{text}”
+	Template: “{title}”	模板：“{title}”
+	Deleted for good: it can't be undone	将永久删除：无法撤消
+	Tracking pictures, links that report clicks and hidden text are no longer pointed out	不再指出跟踪图片、报告点击的链接和隐藏文本
+	Sender addresses are never shown in the message list, not even a stranger's	邮件列表中永不显示发件人地址，陌生人的也不显示
+	Mail from outside the organisation is no longer tagged	不再标记来自组织外部的邮件
+	Mail from {domains} is no longer tagged as from outside the organisation	来自 {domains} 的邮件不再标记为组织外部邮件
+	Messages you're writing are no longer saved in Drafts as you write	你正在写的邮件不再在书写时保存到草稿
+	Thrown away with what you wrote in it: it can't be undone	连同你写的内容一起丢弃：无法撤销
+	Replaces what you wrote: {text}	替换你写的内容：{text}
+	With: {text}	替换为：{text}
+	Nothing goes in its place	不会放入任何内容替代
+	File taken out: {name}	移除的文件：{name}
+	Not sent: it comes back to be written	不会发送：回到编写中
+	Links to {host} in invitations are shown as ways to join the meeting	邀请中指向 {host} 的链接会显示为加入会议的方式
+	Notes, tasks, events and contacts kept only in MailCraft, held in memory as their accounts are online only: {n}. They're lost if MailCraft closes now: turn off Online only in the account's settings to keep them.	仅保存在 MailCraft 中、因账户为仅在线而只存于内存的便笺、任务、事件和联系人：{n}。如果现在关闭 MailCraft，它们将丢失：要保留它们，请在账户设置中关闭“仅在线”。
+	The whole series, every occurrence	整个系列，每一次
+	Quick Step: “{name}”	快速步骤：“{name}”
+	Search Folder: “{name}”	搜索文件夹：“{name}”
+	Category: “{name}”	类别：“{name}”
+	Meeting host: {host}	会议主机：{host}
+	Shared mailbox: {address}	共享邮箱：{address}
+	Certificate trusted: {fingerprint}	信任的证书：{fingerprint}
+	Messages being written from it go from {address} instead	正以此地址撰写的邮件将改为从 {address} 发出
+	Was: {text}	原为：{text}
+	Now: {text}	改为：{text}
+	Sent at once	立即发送
+	A read receipt is asked for	请求已读回执
+	No read receipt is asked for	不请求已读回执
+	Mail is deleted for good with nothing asked first	邮件会被永久删除，事先不询问
+	Microsoft's sign-in is asked for permission to read and send other people's mail	Microsoft 登录将请求读取和发送他人邮件的权限
+	Goes into your message: {text}	放入您的邮件：{text}
+	Messages attached: {names}	附加的邮件：{names}
+	Blocks {sender}: mail from it goes to Junk in every account	阻止 {sender}：来自其的邮件在每个帐户中都进入垃圾邮件
+	Events moved to the server's calendar “{name}”: {n}	移动到服务器日历“{name}”的事件：{n}
+	The server may mail its guests an invitation: {who}	服务器可能会向来宾发送邀请：{who}
+	Everything in this account now is deleted: its mail, contacts, calendar, notes and tasks, with what was changed since they came in	此帐户中现有的一切都会被删除：邮件、联系人、日历、便笺和任务，以及导入后所做的更改
+	Read again from: {path}	重新读取自：{path}
+	Link: {link}	链接：{link}
+	Calendar group: “{name}”, {who}	日历组：“{name}”，{who}
+	Run safe commands without asking	无需询问即可运行安全命令
+	Each command is asked about here first, but the safe ones you let run without asking. Off, agents only read.	除了您允许不询问就运行的安全命令，每个命令都会先在此处询问。关闭后，代理只能读取。
+	Reading, searching, moving around, how the window looks, and writing in messages they began. Everything else is always asked about first.	读取、搜索、切换位置、窗口外观，以及在它们自己新建的邮件中书写。其他一切始终先询问。
+	Closed, and kept in Drafts	关闭并保留在草稿中
+	On or off, the other way from how it is now	开或关，与现在相反
+	Reminder: {name}	提醒：{name}
+	Messages moved back to where they were: {count}	移回原处的邮件：{count}
+	Flags, categories and read marks put back as they were	标记、类别和已读状态恢复原样
+	Folder put back: {folder}	放回原处的文件夹：{folder}
+	Put back in Favorites: {name}	放回收藏夹：{name}
+	The message changed after you were asked. Look it over, then try again.	询问之后邮件已更改。请检查后重试。
+	An AI agent wrote it, and you haven't changed it.	这封邮件由 AI 代理撰写，您尚未更改。
+	Asks the directory of {emails} for the names typed	向 {emails} 的目录查询键入的姓名
+	Its guests are told by mail: {who}	将通过邮件通知来宾：{who}
+	The organizer is told by mail: {who}	将通过邮件通知组织者：{who}
+	The messages you chose aren't in the list any more.	你选择的邮件已不在列表中。
+	This rule changed after you opened it: open it again	此规则在你打开后已更改：请重新打开
+	This occurrence: “{name}”, {when}	这一次: “{name}”，{when}
+	It was to wait until {when}	原定等到 {when}
+	Not encrypted any more: there's no certificate or OpenPGP key for {names}	不再加密：没有 {names} 的证书或 OpenPGP 密钥
+	Not encrypted any more	不再加密
+	An AI agent has seen an encrypted message, and this one isn't encrypted	AI 代理看过一封加密邮件，而这封没有加密
+	This message is about more than one meeting, so it can't be answered or change your calendar.	此邮件涉及多个会议，因此无法答复，也不能更改你的日历。
+	its key came with mail and isn't confirmed	其密钥随邮件而来，尚未确认
+	Its key's fingerprint is {fingerprint}: confirm it once you've compared it with the one its owner gives you.	其密钥的指纹是 {fingerprint}：与密钥所有者提供给你的指纹核对后再确认。
+	Confirm key	确认密钥
+	Their mail brought another key than the one you confirmed, {fingerprint}: it's used only once you confirm it.	其邮件带来了与你确认的不同的另一个密钥 {fingerprint}：只有在你确认后才会使用。
+	Confirm this as {address}'s key	确认为 {address} 的密钥
+	Their mail brought another key than the one you imported, {fingerprint}: it's used only once you confirm it.	其邮件带来了与你导入的不同的另一个密钥 {fingerprint}：只有在你确认后才会使用。
+	Checking OpenPGP keys	正在检查 OpenPGP 密钥
+	Importing your OpenPGP key	正在导入你的 OpenPGP 密钥
+	Saved. Make or change another, or close.	已保存。可以新建或修改其他签名，或关闭。
+	Every message	每封邮件
+	Every message: {action}	每封邮件: {action}
+	Every message you send: {action}	你发送的每封邮件: {action}
+	copy to {folder}	复制到 {folder}
+	Add to calendar	添加到日历
+	In this calendar already, changed to what the file says: {n}	已在此日历中，将按文件更改: {n}
+	In another calendar of this account, moved to this one: {n}	在此帐户的另一日历中，将移到此日历: {n}
+	Also in {calendar}, where they stay: {n}	也在 {calendar} 中，并保留在那里: {n}
+	Tasks in it, added to the account's: {n}	其中的任务，将添加到帐户的任务: {n}
+	Changed where they were, as they couldn't be moved: {n}	无法移动，已在原处更改: {n}
+	Choose calendars	选择日历
+	Choose calendars…	选择日历…
+	Calendars shown	显示的日历
+	The calendars ticked are listed in Calendar. The others stay as they are on the server, and aren't shown.	勾选的日历会列在日历中。其他日历在服务器上保持不变，且不显示。
+	Left as they are, as the calendar has a later version: {n}	日历中已有更新的版本，保持不变: {n}
+	Ask where an opened calendar file goes	打开日历文件时询问添加到哪里
+	Off, its events go to the default calendar of the account you're in.	关闭时，其事件将添加到当前帐户的默认日历。
+	As many months as fit	尽可能多的月份

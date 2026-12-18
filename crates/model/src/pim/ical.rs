@@ -203,6 +203,11 @@ fn is_zero(n: &i64) -> bool {
 }
 
 impl CalEvent {
+    /// Whether it's a series: by a rule, or by dates alone.
+    pub fn repeats(&self) -> bool {
+        self.rrule.is_some() || !self.rdates.is_empty()
+    }
+
     /// The address that joins it online: the server's own, a `CONFERENCE` link, else the first
     /// meeting link in its location or notes (as Outlook's Join finds a Teams or Zoom meeting).
     /// [`CalEvent::join_link_in`] counts the user's own meeting hosts too.

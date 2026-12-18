@@ -94,18 +94,23 @@ pub(crate) fn sync_folder_as<W: Window>(
     // short of it (on a real mailbox, 15,991 of 16,000), and the rest was never listed. Once
     // the part asked for is past the total, it's done, whatever the listing left out.
     let total_here = usize::try_from(counts.0).unwrap_or(usize::MAX);
-    let mut more_listed = !opts.newest_only && window < opts.window && window < total_here && newest.len() < total_here;
-    // Only the newest asked, and every one of them new, with more in the folder: more mail came
+    // One that brings nothing new is done too: the same part was asked for again at once, for ever,
+    // of a folder whose total counts more than its listing gives.
+    let unseen = newest.iter().filter(|(id, _)| st.number_of(id).is_none_or(|n| !have.contains(&n))).count();
+    let part = !opts.newest_only && window < opts.window && window < total_here && newest.len() < total_here && unseen > 0;
+    // Only the newest asked, the oldest of them new, with more in the folder: more mail came
     // since the list was whole than the newest take, and what's between them and the list here
     // was never listed. The next sync lists the folder again (found in review: 1,001 new
-    // messages left one out till the next whole listing).
-    let unseen = newest.iter().filter(|(id, _)| st.number_of(id).is_none_or(|n| !have.contains(&n))).count();
-    if opts.newest_only && !newest.is_empty() && unseen == newest.len() && newest.len() < total_here {
-        more_listed = true;
-    }
-    // Only the newest: what they don't say stays, as what changed (one of the newest only takes
-    // nothing out). The window the list is whole for is the part listed.
-    let listing = if opts.newest_only { Listing::Changes(newest, listed, Vec::new()) } else { Listing::Newest(newest, listed) };
+    // messages left one out till the next whole listing; the newest come newest first, and one
+    // kept here among them, newer than what came, left 999 out). A listing can come short of
+    // the newest asked for (Graph's entries with no id), so not only when it's a full thousand.
+    let oldest_new = newest.last().is_some_and(|(id, _)| st.number_of(id).is_none_or(|n| !have.contains(&n)));
+    let overrun = opts.newest_only && oldest_new && newest.len() < total_here;
+    let more_listed = part || overrun;
+    // Only the newest, or a part: what they don't say stays, as what changed. A part took out the
+    // older mail kept here that it didn't reach, and its sources with it (thousands of new
+    // messages in a folder that kept a few hundred): only the listing that ends it takes any out.
+    let listing = if opts.newest_only || part { Listing::Changes(newest, listed, Vec::new()) } else { Listing::Newest(newest, listed) };
     let mut report = apply_listing(c, st, store, (account, seen), folder, &SyncOptions { window, ..*opts }, listing, counts, midway)?;
     report.more_ahead |= more_listed;
     report.more_listed = more_listed;
@@ -244,11 +249,13 @@ fn prefetch<W: Window>(
     let mut fetched = 0;
     // Too big when they came: put off till they're opened, a batch's progress all the same.
     let mut put_off = 0;
+    // A size found so: shown once kept, as the sync may have nothing else to show.
+    let mut resized = false;
     let mut failures = AheadFailures::new();
     // The bytes downloaded, and whether the batch stopped at the sync's cap with more to come.
     let (mut bytes, mut cut) = (0u64, false);
     for (n, id) in &wanted {
-        if bytes >= opts.ahead_bytes_per_sync {
+        if bytes >= opts.ahead_bytes_per_sync || !midway.going_on() {
             cut = true;
             break;
         }
@@ -269,6 +276,7 @@ fn prefetch<W: Window>(
             // Its size kept (Graph lists none), so it isn't downloaded again every sync to be
             // dropped again ([`Window::ahead`]), until the cap is raised.
             Ahead::TooBig(size) => {
+                resized |= m.size != size;
                 m.size = size;
                 put_off += 1;
                 continue;
@@ -282,15 +290,18 @@ fn prefetch<W: Window>(
             midway.waiting(fs);
             // Places again: a message moved here meanwhile is out of the list.
             at = places(fs);
-            if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
+            if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
             midway.saved();
             midway.shown();
             midway.progress(*so_far);
         }
     }
     midway.waiting(fs);
-    if_kept(store, account, seen, || store.save_folder(account, folder, fs))?;
+    if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
     midway.saved();
+    if resized {
+        midway.shown();
+    }
     Ok((fetched, (full || cut) && fetched + put_off > 0))
 }
 

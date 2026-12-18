@@ -410,6 +410,30 @@ impl Activity {
                 quiet: false,
             });
         }
+        // OpenPGP keys the user imported, being checked or imported away from the window.
+        let (checking, importing) = s.pgp_work_now();
+        if let Some(checking) = checking {
+            self.work.push(Work {
+                key: "pgp-check".into(),
+                icon: Icon::Seal,
+                title: tl!("Checking OpenPGP keys").into(),
+                detail: checking.join(", "),
+                permille: None,
+                action: None,
+                quiet: false,
+            });
+        }
+        if importing {
+            self.work.push(Work {
+                key: "pgp-import".into(),
+                icon: Icon::Seal,
+                title: tl!("Importing your OpenPGP key").into(),
+                detail: String::new(),
+                permille: None,
+                action: None,
+                quiet: false,
+            });
+        }
         if let Some(work) = s.indexing_work() {
             self.work.push(Work {
                 key: "index".into(),
