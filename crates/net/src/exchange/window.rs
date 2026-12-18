@@ -34,8 +34,8 @@ pub(crate) trait Window {
     fn ahead(&self, m: &Summary, opts: &SyncOptions) -> bool;
     /// A message's source, or its size when it turns out too big to keep ahead.
     fn source(&self, id: &str, opts: &SyncOptions) -> Result<Ahead>;
-    /// Each of `items` (`(number, server id)`) downloaded ahead, passed to `on_item` as it comes:
-    /// one at a time here, in their order; a transport able to download several at once
+    /// Each of `items` (`(number, server id)`) downloaded ahead, passed to `on_item` as it comes,
+    /// in their order: one at a time here; a transport able to download several at once
     /// overrides it. `on_item` returning `Ok(false)` stops it, and an error stops it with that.
     fn fetch_sources(&self, items: &[(u32, String)], opts: &SyncOptions, mut on_item: impl FnMut(u32, Result<Ahead>) -> Result<bool>) -> Result<()> {
         for (n, id) in items {
@@ -289,7 +289,8 @@ fn prefetch<W: Window>(
         .filter_map(|m| Some((m.key.uid, st.id(m.key.uid)?.to_string())))
         .collect();
     let full = wanted.len() >= opts.ahead_per_sync;
-    if wanted.is_empty() {
+    // Cancelled while the folder was listed: none is begun (several are, at once).
+    if wanted.is_empty() || !midway.going_on() {
         return Ok((0, false));
     }
     let mut at = places(fs);

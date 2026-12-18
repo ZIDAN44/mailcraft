@@ -126,6 +126,105 @@ fn keep_alive_does_not_retry_post_on_closed_connection() {
     assert_eq!(accepted.load(Ordering::SeqCst), 1, "POST must never retry on a dropped connection");
 }
 
+/// Found in review: a message sent on a kept connection the server had closed meanwhile failed
+/// with a lost connection, as it can't be sent twice. Seen to be closed first, it goes on
+/// another.
+#[test]
+fn a_post_after_the_server_closed_the_idle_connection_goes_on_another() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://127.0.0.1:{}/v1.0", listener.local_addr().unwrap().port());
+    let (closed, closing) = std::sync::mpsc::channel();
+    let server = std::thread::spawn(move || {
+        let mut asked = Vec::new();
+        for stream in listener.incoming().take(2) {
+            let mut stream = stream.unwrap();
+            let req = crate::fakes::http::read_request(&mut BufReader::new(stream.try_clone().unwrap())).unwrap();
+            asked.push(format!("{} {}", req.method, req.target));
+            // Kept open, it says, and closed all the same.
+            crate::fakes::http::respond(&mut stream, "200 OK", &[("Connection", "keep-alive".into())], br#"{"id":"F1"}"#);
+            drop(stream);
+            closed.send(()).unwrap();
+        }
+        asked
+    });
+    let c = crate::graph::Client::connect(&base, TOKEN).unwrap();
+    closing.recv().unwrap();
+    // The close reaches this side a moment after.
+    eventually("the server's close", || !c.conn_open());
+    c.send_mime(b"From: a@x.example\r\nTo: b@x.example\r\nSubject: Hi\r\n\r\nbody\r\n").unwrap();
+    assert_eq!(server.join().unwrap(), ["GET /v1.0/me/mailFolders/inbox?$select=id", "POST /v1.0/me/sendMail"]);
+}
+
+/// Found in review: three messages here and there the server won't give, quicker to fail than
+/// the others to come, counted as three failures running and stopped the folder's sync. They're
+/// given in their order, however they come.
+#[test]
+fn sources_fetched_at_once_are_given_in_their_order() {
+    use crate::exchange::window::{Ahead, Window};
+    let (base, _) = serve_keep_alive(|req| {
+        if req.target.contains("/mailFolders/inbox") {
+            return Some((200, br#"{"id":"F1"}"#.to_vec(), "application/json", true));
+        }
+        let n: usize = req.target.trim_start_matches("/v1.0/me/messages/M").trim_end_matches("/$value").parse().unwrap();
+        if n % 2 == 1 {
+            return Some((500, b"{}".to_vec(), "application/json", true));
+        }
+        std::thread::sleep(Duration::from_millis(40));
+        Some((200, b"Subject: Hi\r\n\r\nhello\r\n".to_vec(), "text/plain", true))
+    });
+    let c = crate::graph::Client::connect(&base, TOKEN).unwrap();
+    let items: Vec<(u32, String)> = (1..=12).map(|n| (n, format!("M{n}"))).collect();
+    let mut given = Vec::new();
+    c.fetch_sources(&items, &crate::sync::SyncOptions::default(), |n, source| {
+        given.push((n, matches!(source, Ok(Ahead::Came(_)))));
+        Ok(true)
+    })
+    .unwrap();
+    assert_eq!(given, (1..=12).map(|n| (n, n % 2 == 0)).collect::<Vec<_>>());
+}
+
+/// Found in review: a sync cancelled while its folder was listed still began downloading
+/// ahead, several messages at once.
+#[test]
+fn a_sync_cancelled_while_listing_downloads_nothing_ahead() {
+    struct Cancelled;
+    impl crate::sync::Midway for Cancelled {
+        fn waiting(&mut self, _: &mut mailcraft_store::FolderState) {}
+        fn saved(&mut self) {}
+        fn shown(&mut self) {}
+        fn going_on(&self) -> bool {
+            false
+        }
+    }
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    for i in 1..=5 {
+        d.deliver(&inbox, &mail(&format!("Note {i}"), &format!("n{i}")), false, &format!("2024-05-{i:02}T09:00:00Z"));
+    }
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let store = crate::fake::store("graph-prefetch-cancelled");
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    let opts = crate::sync::SyncOptions::default();
+    let report = crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, store.removals("a1"), &mut Cancelled).unwrap();
+    assert_eq!((report.fetched, store.load_folder("a1", "INBOX").unwrap().messages.len()), (0, 5), "listed, none downloaded");
+    let calls = server.data.lock().unwrap().calls.clone();
+    assert!(!calls.iter().any(|c| c.ends_with("/$value")), "{calls:?}");
+}
+
+/// Downloading ahead stopped by three failures running keeps what came down before, as over EWS.
+#[test]
+fn downloads_before_a_stop_are_kept() {
+    let server = serve(Data::default());
+    crate::fakes::exchange_e2e::downloads_before_a_stop_are_kept("graph-stopped-ahead", &server, |store| {
+        let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+        let mut st = crate::jmap::State::default();
+        crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+        assert!(crate::graph::sync_folder(&c, &mut st, store, "a1", "INBOX", &crate::sync::SyncOptions::default()).is_err());
+    });
+}
+
 #[test]
 fn concurrent_prefetch_downloads_in_parallel_over_keep_alive() {
     let count = 12usize;

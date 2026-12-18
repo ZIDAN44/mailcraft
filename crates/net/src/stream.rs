@@ -36,6 +36,23 @@ pub enum Stream {
     Tls(Box<StreamOwned<ClientConnection, TcpStream>>),
 }
 
+impl Stream {
+    /// Whether the connection is open and silent, as one kept between requests is, without
+    /// waiting: the other side has neither closed it nor said anything since (a goodbye, most
+    /// likely). One it closed a moment ago can still look open.
+    pub(crate) fn quiet(&self) -> bool {
+        let sock = match self {
+            Stream::Plain(s) => s,
+            Stream::Tls(s) => &s.sock,
+        };
+        if sock.set_nonblocking(true).is_err() {
+            return false;
+        }
+        let quiet = matches!(sock.peek(&mut [0u8; 1]), Err(e) if e.kind() == io::ErrorKind::WouldBlock);
+        sock.set_nonblocking(false).is_ok() && quiet
+    }
+}
+
 impl Read for Stream {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         match self {

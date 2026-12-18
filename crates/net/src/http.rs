@@ -314,6 +314,12 @@ impl Conn {
         !self.closing
     }
 
+    /// [`Conn::usable`], and the server hasn't closed it since the last answer: for a connection
+    /// kept a while, before a request that can't be sent twice.
+    pub fn still_open(&self) -> bool {
+        !self.closing && self.s.quiet()
+    }
+
     /// Send a request to this server and read its answer.
     pub fn send(&mut self, req: &Request) -> Result<Response> {
         if self.closing {

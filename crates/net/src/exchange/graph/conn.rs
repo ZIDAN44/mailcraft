@@ -2,9 +2,9 @@
 //!
 //! Each Graph session (and each prefetch lane) keeps one TLS connection open to the API origin,
 //! avoiding a fresh TCP and TLS handshake on every message. Idle connections are refreshed before
-//! Azure Front Door closes them; a safe request (`GET` / `HEAD`) that hits a closed reused
-//! connection retries once on a fresh one, while non-idempotent requests (`POST`, `PATCH`,
-//! `DELETE`) never retry blindly.
+//! Azure Front Door closes them, and one the server has closed isn't used; a safe request
+//! (`GET` / `HEAD`) that still hits a closed reused connection retries once on a fresh one, while
+//! the others (`POST`, `PATCH`, `DELETE`) are never sent twice: the server may have done them.
 
 use std::time::{Duration, Instant};
 
@@ -24,6 +24,12 @@ impl KeepAlive {
     pub(super) fn new(base: &str) -> KeepAlive {
         let origin = Url::parse(base).map(|u| u.origin()).unwrap_or_default();
         KeepAlive { origin, conn: None }
+    }
+
+    /// Whether a connection is kept and the server hasn't closed it.
+    #[cfg(test)]
+    fn open(&self) -> bool {
+        self.conn.as_ref().is_some_and(|(c, _)| c.still_open())
     }
 
     /// Send `req`, retrying on HTTP 429 up to [`BUSY_ROUNDS`] attempts.
@@ -66,7 +72,7 @@ impl KeepAlive {
             let mut c = Conn::open(&hop_url)?;
             return c.send(&hop_req);
         }
-        let reused = self.conn.take().filter(|(c, at)| at.elapsed() < IDLE_MAX && c.usable() && c.reaches(&hop_url));
+        let reused = self.conn.take().filter(|(c, at)| at.elapsed() < IDLE_MAX && c.still_open() && c.reaches(&hop_url));
         if let Some((mut c, _)) = reused {
             match c.send(&hop_req) {
                 Ok(resp) => {
@@ -90,17 +96,17 @@ impl KeepAlive {
     }
 }
 
-/// Standalone `http::send` with 429 back-off (for callers without a [`Client`], such as directory search).
-pub(super) fn send_through_limits(r: &Request) -> Result<Response> {
-    let mut round = 0;
-    loop {
-        round += 1;
-        let resp = http::send(r)?;
-        if resp.status != 429 || round >= BUSY_ROUNDS {
-            return Ok(resp);
-        }
-        std::thread::sleep(Duration::from_secs(backoff_secs(resp.header("Retry-After"), round)));
+#[cfg(test)]
+impl Client {
+    pub(crate) fn conn_open(&self) -> bool {
+        self.conn.borrow().open()
     }
+}
+
+/// `r` sent on a connection of its own, with the same back-off (for callers without a [`Client`],
+/// such as directory search).
+pub(super) fn send_through_limits(r: &Request) -> Result<Response> {
+    KeepAlive::new(&r.url).send_through_limits(r)
 }
 
 /// Seconds to pause before attempt `round + 1`: a numeric `Retry-After` hint if present,
