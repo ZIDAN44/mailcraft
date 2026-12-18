@@ -159,13 +159,28 @@ const NAMES: &[(Field, &[&str])] = &[
 /// The marks of direction a right-to-left line may start with before its label.
 const DIRECTION_MARKS: [char; 3] = ['\u{200e}', '\u{200f}', '\u{61c}'];
 
+/// Strips `prefix` from `text` matching Unicode characters case-insensitively while preserving
+/// the exact byte slice offset into `text`.
+fn strip_prefix_ignore_case<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
+    let mut text_chars = text.char_indices();
+    let mut matched_end = 0;
+    for pc in prefix.chars() {
+        let (idx, tc) = text_chars.next()?;
+        if !tc.to_lowercase().eq(pc.to_lowercase()) {
+            return None;
+        }
+        matched_end = idx + tc.len_utf8();
+    }
+    text.get(matched_end..)
+}
+
 /// The field whose label `line` starts with, and where the label ends (in bytes, its colon
-/// included). Letters are compared without ASCII case (`CC:`, `Cc:`).
+/// included). Letters are compared case-insensitively (`CC:`, `Cc:`, `FRÅN:`, `ämne:`).
 pub fn label(line: &str) -> Option<(Field, usize)> {
     let text = line.trim_start_matches(DIRECTION_MARKS);
     for (field, names) in NAMES {
         for name in *names {
-            let Some(rest) = text.get(..name.len()).filter(|head| head.eq_ignore_ascii_case(name)).and_then(|_| text.get(name.len()..)) else {
+            let Some(rest) = strip_prefix_ignore_case(text, name) else {
                 continue;
             };
             let spaced = rest.strip_prefix([' ', '\u{a0}', '\u{202f}']).unwrap_or(rest);
@@ -211,9 +226,10 @@ mod tests {
         assert_eq!(label("Fra: Zoe"), Some((Field::From, 4)), "Danish");
         assert_eq!(["Sendt: x", "Til: x", "Emne: x"].map(|l| label(l).map(|(f, _)| f)), [Some(Field::Sent), Some(Field::To), Some(Field::Subject)]);
         assert_eq!(label("Från: Zoe"), Some((Field::From, "Från:".len())), "Swedish");
+        assert_eq!(label("FRÅN: Zoe"), Some((Field::From, "FRÅN:".len())), "Swedish uppercase non-ASCII");
         assert_eq!(
-            ["Skickat: x", "Till: x", "Kopia: x", "Ämne: x"].map(|l| label(l).map(|(f, _)| f)),
-            [Some(Field::Sent), Some(Field::To), Some(Field::Cc), Some(Field::Subject)]
+            ["Skickat: x", "Till: x", "Kopia: x", "Ämne: x", "ämne: x"].map(|l| label(l).map(|(f, _)| f)),
+            [Some(Field::Sent), Some(Field::To), Some(Field::Cc), Some(Field::Subject), Some(Field::Subject)]
         );
         assert_eq!(label("件名：Mix"), Some((Field::Subject, "件名：".len())), "a full-width colon");
         assert_eq!(label("CC: a@x"), Some((Field::Cc, 3)));
