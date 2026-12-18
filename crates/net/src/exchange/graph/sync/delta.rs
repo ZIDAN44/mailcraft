@@ -138,7 +138,7 @@ fn walk(c: &Client, url: String) -> Result<Walk> {
         for (name, value) in [("Authorization", c.auth.as_str()), ("Accept", "application/json"), ("Prefer", DELTA_PREFER)] {
             r = r.header(name, value);
         }
-        let resp = send_through_limits(&r)?;
+        let resp = c.send_through_limits(&r)?;
         let body: Option<Value> = serde_json::from_slice(&resp.body).ok();
         if let Some(stop) = stopped(resp.status, body.as_ref()) {
             return Ok(stop);
