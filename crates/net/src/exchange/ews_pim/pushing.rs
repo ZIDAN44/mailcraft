@@ -251,27 +251,118 @@ pub(super) fn event_updates(e: &CalEvent, fields: &[(&'static str, String)], the
 }
 
 /// The contacts made or changed here, made again: a contact's addresses and numbers are
-/// simplest replaced whole.
+/// simplest replaced whole. The new one is made, with its picture, before the old one goes, so a
+/// picture is never only in a contact deleted: one that couldn't be made whole, or whose old one
+/// the server refused to delete, is taken away again, the old one stays and the card is sent
+/// again at the next sync.
 pub(super) fn push_cards(c: &Client, pim: &Pim, out: &mut DavSync) {
     for k in pim.cards.iter().filter(|k| k.dirty) {
-        if let Some(old) = k.href.strip_prefix("contact:")
-            && let Err(e) = delete(c, old)
-            && !crate::ews::gone(&e)
-        {
-            out.errors.push(format!("{}: {e}", k.card.display()));
-            continue;
-        }
+        let old = k.href.strip_prefix("contact:");
+        let picture = super::photo::card_picture(&k.card);
+        // A picture on the server the card hasn't (too big to be read here, say) is put back as it
+        // was: made again, the contact would lose it. One removed here isn't. Not read, the
+        // contact isn't changed.
+        let kept = match old {
+            Some(old) if picture.is_none() && k.card.extra.iter().any(|l| mailcraft_model::pim::is_picture_note(l)) => {
+                match super::photo::server_picture(c, old) {
+                    Ok(kept) => kept,
+                    Err(e) => {
+                        out.errors.push(format!("{}: its picture: {e}", k.card.display()));
+                        continue;
+                    }
+                }
+            }
+            _ => None,
+        };
         let r = c.call_one(&format!(
             "<m:CreateItem><m:SavedItemFolderId><t:DistinguishedFolderId Id=\"contacts\"/></m:SavedItemFolderId><m:Items>{}</m:Items></m:CreateItem>",
             contact_xml(&k.card)
         ));
-        match r {
-            Ok(m) => {
-                let (id, etag) = id_and_key(m.find("ItemId"));
-                out.pushed_cards.push(StoredCard { book: CONTACTS.into(), href: format!("contact:{id}"), etag, card: k.card.clone(), dirty: false });
+        let (id, mut etag) = match r {
+            Ok(m) => id_and_key(m.find("ItemId")),
+            Err(x) => {
+                out.errors.push(format!("{}: {x}", k.card.display()));
+                continue;
             }
-            Err(x) => out.errors.push(format!("{}: {x}", k.card.display())),
+        };
+        let made = |etag: String| StoredCard { book: CONTACTS.into(), href: format!("contact:{id}"), etag, card: k.card.clone(), dirty: false };
+        // Its picture goes up with it, as Outlook attaches it: made again, it would have none.
+        let attached = match (&picture, &kept) {
+            (Some((kind, data)), _) => Some(super::photo::attach_picture(c, (&id, &etag), kind, data)),
+            (None, Some(kept)) => Some(super::photo::attach_kept(c, (&id, &etag), kept)),
+            (None, None) => None,
+        };
+        match attached {
+            Some(Ok(key)) => etag = key,
+            Some(Err(e)) => {
+                // The old one, untouched, keeps its picture.
+                let why = format!("{}: its picture: {e}", k.card.display());
+                take_back(c, &id, made(etag), why, out);
+                continue;
+            }
+            None => {}
         }
+        match old.map(|old| delete(c, old)) {
+            None | Some(Ok(())) => {}
+            Some(Err(e)) if crate::ews::gone(&e) => {}
+            // Refused: the old one is there as it was.
+            Some(Err(e @ (NetError::No(_) | NetError::Bad(_) | NetError::Auth(_)))) => {
+                take_back(c, &id, made(etag), format!("{}: {e}", k.card.display()), out);
+                continue;
+            }
+            // Gone or not, nobody knows (the answer was cut off, say): asked. Still there, the new
+            // one is taken back, as when refused; unknown still, the new one, whole, stays, and
+            // the old one may be there beside it.
+            Some(Err(e)) => match old.map(|old| still_there(c, old)) {
+                Some(Ok(true)) => {
+                    take_back(c, &id, made(etag), format!("{}: {e}", k.card.display()), out);
+                    continue;
+                }
+                Some(Ok(false)) | None => {}
+                Some(Err(_)) => out.errors.push(format!("{}: the copy before this change may still be there: {e}", k.card.display())),
+            },
+        }
+        out.pushed_cards.push(made(etag));
+    }
+}
+
+/// Whether item `id` is still on the server: `false` once it's gone (deleted).
+fn still_there(c: &Client, id: &str) -> Result<bool> {
+    let asked = c.call_one(&format!(
+        "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape></m:ItemShape><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:GetItem>",
+        esc(id)
+    ));
+    match asked {
+        Ok(_) => Ok(true),
+        Err(e) if crate::ews::gone(&e) => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// A contact made again (`made`, contact `id`) that couldn't take the old one's place, taken away
+/// again, and `why` said: the old one stays, and the card is sent again at the next sync. One
+/// that's still there once it couldn't be taken away stays as the card's, so no other is made at
+/// the next sync: two are on the server then, the old one beside it, and that's said too. Whether
+/// it's there unknown, the card waits as it is: at worst it's made once more.
+fn take_back(c: &Client, id: &str, made: StoredCard, why: String, out: &mut DavSync) {
+    out.errors.push(why);
+    // Gone for good: it was only just made, and would fill Deleted Items each time it's tried.
+    let gone = c.call_one(&format!(
+        "<m:DeleteItem DeleteType=\"HardDelete\" SendMeetingCancellations=\"SendToNone\" AffectedTaskOccurrences=\"AllOccurrences\">\
+         <m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:DeleteItem>",
+        esc(id)
+    ));
+    let Err(e) = gone else { return };
+    if crate::ews::gone(&e) {
+        return;
+    }
+    match still_there(c, id) {
+        Ok(false) => {}
+        Ok(true) => {
+            out.errors.push(format!("{}: a copy is there twice: {e}", made.card.display()));
+            out.pushed_cards.push(made);
+        }
+        Err(_) => out.errors.push(format!("{}: a copy may be there twice: {e}", made.card.display())),
     }
 }
 

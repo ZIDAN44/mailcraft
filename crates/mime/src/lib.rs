@@ -236,6 +236,46 @@ pub fn decode_base64(text: &str) -> Option<Vec<u8>> {
     encodify::base64::LENIENT.decode(&clean).ok()
 }
 
+/// The largest picture a card's `PHOTO` is read as.
+const CARD_PHOTO_MAX: usize = 512 * 1024;
+
+/// A card's own picture, from the lines it keeps besides its fields (`extra`), when its `PHOTO`
+/// is in it (vCard 3's `ENCODING=b`, 2.1's bare `BASE64`, vCard 4's `data:` URI); `None` for one
+/// at a web address, or none.
+pub fn vcard_photo(extra: &[String]) -> Option<Vec<u8>> {
+    for line in extra {
+        let Some((head, value)) = line.split_once(':') else { continue };
+        let mut parts = head.split(';');
+        let name = parts.next().unwrap_or_default();
+        // A group before the name (`item1.PHOTO`).
+        let name = name.rsplit('.').next().unwrap_or(name);
+        if !name.eq_ignore_ascii_case("PHOTO") || value.len() > CARD_PHOTO_MAX * 2 {
+            continue;
+        }
+        let base64 = parts.any(|p| {
+            let p = p.trim().to_ascii_lowercase().replace('"', "");
+            matches!(p.as_str(), "encoding=b" | "encoding=base64" | "base64")
+        });
+        let data = if base64 {
+            value.to_string()
+        } else {
+            // A 4.0 value's escapes undone (`base64\,`, as RFC 6350 erratum 3845 writes it, and
+            // `\;`, as Radicale writes it back).
+            let value = value.trim().replace("\\,", ",").replace("\\;", ";");
+            match value.split_once(',') {
+                Some((kind, data)) if kind.to_ascii_lowercase().starts_with("data:image/") && kind.to_ascii_lowercase().ends_with(";base64") => {
+                    data.to_string()
+                }
+                _ => continue,
+            }
+        };
+        if let Some(bytes) = decode_base64(&data).filter(|b| !b.is_empty() && b.len() <= CARD_PHOTO_MAX) {
+            return Some(bytes);
+        }
+    }
+    None
+}
+
 /// How important the sender marked a message: 1 high, -1 low, 0 normal. `Importance` (RFC 2156),
 /// else the de-facto `X-Priority` (1–2 high, 4–5 low), else `Priority` (urgent, non-urgent).
 pub(crate) fn importance(m: &Message<'_>) -> i8 {

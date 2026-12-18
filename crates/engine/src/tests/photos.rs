@@ -120,9 +120,13 @@ fn a_contacts_picture_is_added_changed_and_taken_away() {
     s.run("contact.update", &json!({"uid": uid, "photo": uri("jpeg", &jpeg_b64)})).unwrap();
     assert_eq!(shown(&mut s).as_deref(), Some(jpeg));
     assert_eq!(lines(&s).len(), 1);
-    // Taken away.
+    // Taken away, and with it the one an Exchange contact has on the server (not kept then).
+    let p = s.pim_mut("sample");
+    p.cards.iter_mut().find(|c| c.card.uid == uid).unwrap().card.extra.push(mailcraft_model::pim::PICTURE_ON_SERVER.into());
+    s.pim_revision += 1;
     s.run("contact.update", &json!({"uid": uid, "photo": ""})).unwrap();
     assert!(shown(&mut s).is_none() && lines(&s).is_empty());
+    assert!(!s.find_person(&uid).unwrap().card.extra.iter().any(|l| l == mailcraft_model::pim::PICTURE_ON_SERVER));
 
     // A vCard 3.0 card (as Google's CardDAV keeps them) takes 3.0's form.
     let p = s.pim_mut("sample");
@@ -143,8 +147,15 @@ fn a_contacts_picture_is_added_changed_and_taken_away() {
     }
     assert_eq!(lines(&s), [format!("PHOTO;ENCODING=b;TYPE=PNG:{PNG_B64}")]);
 
-    // An Exchange account's contacts (sent to Graph and EWS field by field) don't keep one:
-    // refused, rather than shown until the next sync takes it away; taking one away still works.
+    // An on-premises Exchange account's contacts keep one (as the file attached to the contact).
+    let p = s.pim_mut("sample");
+    p.carddav_home = Some("ews".into());
+    if let Some(c) = p.cards.iter_mut().find(|c| c.card.uid == uid) {
+        c.book = "ews:contacts".into();
+    }
+    assert!(s.keeps_contact_picture(None, Some(&uid)) && s.keeps_contact_picture(Some("sample"), None));
+    // A Microsoft 365 account's contacts (sent to Graph field by field) don't: refused, rather
+    // than shown until the next sync takes it away; taking one away still works.
     assert!(s.keeps_contact_picture(None, Some(&uid)) && s.keeps_contact_picture(Some("sample"), None));
     let p = s.pim_mut("sample");
     p.carddav_home = Some("graph".into());
@@ -153,9 +164,9 @@ fn a_contacts_picture_is_added_changed_and_taken_away() {
     }
     assert!(!s.keeps_contact_picture(None, Some(&uid)) && !s.keeps_contact_picture(Some("sample"), None));
     let e = s.run("contact.update", &json!({"uid": uid, "photo": uri("png", PNG_B64)})).unwrap_err().to_string();
-    assert!(e.contains("Exchange"), "{e}");
+    assert!(e.contains("Microsoft 365"), "{e}");
     let e = s.run("contact.create", &json!({"name": "Sam", "photo": uri("png", PNG_B64)})).unwrap_err().to_string();
-    assert!(e.contains("Exchange"), "{e}");
+    assert!(e.contains("Microsoft 365"), "{e}");
     s.run("contact.update", &json!({"uid": uid, "photo": ""})).unwrap();
     assert!(lines(&s).is_empty());
 }

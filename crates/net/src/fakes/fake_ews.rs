@@ -6,6 +6,7 @@
 use std::sync::{Arc, Mutex};
 
 use crate::ews::{El, esc, parse, unb64};
+pub use attachments::Attached;
 pub use oof::Oof;
 pub use reminders::Listed;
 use serving::serve_at;
@@ -161,6 +162,21 @@ pub struct Data {
     pub room_lists: Vec<(String, String, Vec<(String, String)>)>,
     /// People's photos (issue #223): (address, the picture's bytes).
     pub photos: Vec<(String, Vec<u8>)>,
+    /// Files attached to contacts (their pictures, as Outlook keeps them).
+    pub attachments: Vec<Attached>,
+    /// `GetAttachment` and `CreateAttachment` refused (access denied), as a server may.
+    pub refuse_get_attachment: bool,
+    pub refuse_create_attachment: bool,
+    /// The next `DeleteItem`s refused (access denied), so many of them.
+    pub refuse_deletes: usize,
+    /// Operations done, whose answer is then cut off (the connection closed instead), once each:
+    /// what the client can't tell from one never done. Named alone, or with their kind
+    /// (`DeleteItem:HardDelete`).
+    pub cut_answers: Vec<String>,
+    /// Operations dropped before they're done (the connection closed instead), once each.
+    pub dropped: Vec<String>,
+    /// The change keys items have, besides `ck` (by id): one changed tells the client so.
+    pub change_keys: Vec<(String, String)>,
     /// The `User-Agent` of each request.
     pub agents: Vec<String>,
     /// Refuse (HTTP 403) every request naming another `User-Agent` (issue #9: a server that lets
@@ -280,6 +296,13 @@ impl Default for Data {
             directory_aliases: false,
             room_lists: Vec::new(),
             photos: Vec::new(),
+            attachments: Vec::new(),
+            refuse_get_attachment: false,
+            refuse_create_attachment: false,
+            refuse_deletes: 0,
+            cut_answers: Vec::new(),
+            dropped: Vec::new(),
+            change_keys: Vec::new(),
             agents: Vec::new(),
             only_agent: None,
             open: false,
@@ -584,6 +607,8 @@ impl Data {
             "GetRooms" => vec![self.rooms_answer(op)],
             "FindItem" => self.find_item(op),
             "GetItem" => self.get_item(op),
+            "CreateAttachment" => self.create_attachment(op),
+            "GetAttachment" => self.get_attachment(op),
             "CreateItem" => self.create_item(op),
             "UpdateItem" => self.update_item(op),
             "MoveItem" => self.move_item(op),
@@ -644,6 +669,7 @@ fn xml(e: &El) -> String {
     format!("<t:{0}{attrs}>{1}{inner}</t:{0}>", e.name, esc(&e.text))
 }
 
+mod attachments;
 mod availability;
 mod directory;
 mod folders;

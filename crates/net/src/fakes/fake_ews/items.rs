@@ -113,7 +113,14 @@ impl Data {
                 let mut el = el.clone();
                 el.kids.insert(
                     0,
-                    El { name: "ItemId".into(), attrs: vec![("Id".into(), id.clone()), ("ChangeKey".into(), "ck".into())], ..Default::default() },
+                    El {
+                        name: "ItemId".into(),
+                        attrs: vec![
+                            ("Id".into(), id.clone()),
+                            ("ChangeKey".into(), self.change_keys.iter().find(|(i, _)| *i == id).map_or("ck".into(), |(_, k)| k.clone())),
+                        ],
+                        ..Default::default()
+                    },
                 );
                 // Each item's own rights (`item:EffectiveRights`), when asked for.
                 let mut fields = Vec::new();
@@ -322,6 +329,10 @@ impl Data {
     }
 
     pub(super) fn delete_item(&mut self, op: &El) -> Vec<String> {
+        if self.refuse_deletes > 0 {
+            self.refuse_deletes -= 1;
+            return vec![err("ErrorAccessDenied")];
+        }
         let mut out = Vec::new();
         // An occurrence named by its series and number: deleted from its series.
         for o in op.child("ItemIds").map(|i| i.children("OccurrenceItemId").cloned().collect::<Vec<_>>()).unwrap_or_default() {

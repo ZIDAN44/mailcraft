@@ -25,6 +25,21 @@ pub use task::*;
 /// The id of a calendar or address book that lives on this computer only.
 pub const LOCAL: &str = "local";
 
+/// The line an Exchange contact's card is given when the contact has a picture on the server that
+/// isn't in the card (too big to be read, not a picture of a kind a card keeps, or not read this
+/// time): written again, the contact keeps that picture. A picture chosen or taken away here takes
+/// it off.
+pub const PICTURE_ON_SERVER: &str = "X-MAILCRAFT-EXCHANGE-PICTURE:on-server";
+/// As [`PICTURE_ON_SERVER`], for a picture read that a card can't keep (not a picture of a kind it
+/// keeps): not read again while the contact is as it was.
+pub const PICTURE_UNREADABLE: &str = "X-MAILCRAFT-EXCHANGE-PICTURE:unreadable";
+
+/// Whether `line` of a card is one of those notes of a picture on the server ([`PICTURE_ON_SERVER`],
+/// [`PICTURE_UNREADABLE`]): MailCraft's, nothing of the contact's.
+pub fn is_picture_note(line: &str) -> bool {
+    line == PICTURE_ON_SERVER || line == PICTURE_UNREADABLE
+}
+
 /// The id of an Exchange (EWS) account's own calendar.
 pub const EWS_CALENDAR: &str = "ews:calendar";
 
