@@ -54,12 +54,17 @@ pub(super) fn sync(
         st.deltas.remove(&id);
         return window::sync_folder_as(c, st, store, account, folder, opts, seen, midway);
     }
-    // What changed is asked of a list filled from this server, as big as is wanted now (a folder
-    // asked to keep more is listed again).
+    // What changed is asked of a list filled from this server, kept with the window wanted now
+    // (a folder asked to keep more, or less, is listed again). A link of another window's goes
+    // before the new round: kept with the new list's window, should the sync stop after the list
+    // is saved, it would be asked next time for what changed in the old window alone.
     let fs = store.load_folder(account, folder)?;
-    let current = fs.validity == VALIDITY && fs.window >= opts.window;
+    let current = fs.validity == VALIDITY && fs.window == opts.window;
     drop(fs);
-    let walked = match st.deltas.get(&id).filter(|_| current).cloned() {
+    if !current {
+        st.deltas.remove(&id);
+    }
+    let walked = match st.deltas.get(&id).cloned() {
         Some(link) => match walk(c, link)? {
             Walk::Done { items, gone, link } => {
                 let counts = c.counts(&id)?;
