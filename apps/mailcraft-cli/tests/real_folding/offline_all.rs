@@ -14,6 +14,7 @@
 
 use std::time::Instant;
 
+use mailcraft_engine::model::SyncStatus;
 use serde_json::json;
 
 use super::servers::{App, Imap};
@@ -97,6 +98,8 @@ fn real_every_message_comes_offline() {
     app.s.run("account.offlineSizeLimit", &json!({"mb": 2})).unwrap();
     server.append("INBOX", "", &message(SMALL + 3, 0));
     let mut said = Instant::now();
+    // How far the sync has come, as Activity says it (#454): the latest seen of the Inbox's.
+    let mut progress = None;
     while here(&app, &id) != (SMALL + 3, SMALL + 1) {
         assert!(began.elapsed().as_secs() < 900, "all of them: {:?}", here(&app, &id));
         if said.elapsed().as_secs() >= 10 {
@@ -104,6 +107,15 @@ fn real_every_message_comes_offline() {
             eprintln!("{:?} after {:?}", here(&app, &id), began.elapsed());
         }
         app.settle(2);
+        if let Some(SyncStatus::Syncing { folder, progress: Some(p), .. }) = app.s.account(&id).map(|a| a.status.clone())
+            && folder == "INBOX"
+        {
+            assert!(p.downloaded <= p.ahead && p.ahead <= p.listed, "{p:?}");
+            progress = Some(p);
+        }
     }
     eprintln!("every message here after {:?}, the two past the limit left", began.elapsed());
+    let p = progress.expect("how far the Inbox's sync had come, said as it went");
+    eprintln!("the last progress seen: {p:?}");
+    assert!(p.total >= 1000 && p.downloaded > 150, "{p:?}");
 }
