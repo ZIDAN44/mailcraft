@@ -31,9 +31,17 @@ impl Client {
         // Graph refuses the whole request (HTTP 400 "Could not find a property named
         // 'contentId' on type 'microsoft.graph.attachment'"), and no text came first. A server
         // that refuses the cast too gives the files without it: their pictures shown as files
-        // till the whole message comes.
+        // till the whole message comes, and it isn't asked again (each message asked twice).
+        if self.no_content_id.get() {
+            return Ok(text_first(&ask(FILE_FIELDS)?));
+        }
         let v = match ask(&format!("{FILE_FIELDS},microsoft.graph.fileAttachment/contentId")) {
-            Err(NetError::No(e)) if e.starts_with("HTTP 400") => ask(FILE_FIELDS)?,
+            Err(NetError::No(e)) if e.starts_with("HTTP 400") => {
+                let v = ask(FILE_FIELDS)?;
+                // Refused for the cast, not for the message: asked without it, it came.
+                self.no_content_id.set(true);
+                v
+            }
             r => r?,
         };
         Ok(text_first(&v))

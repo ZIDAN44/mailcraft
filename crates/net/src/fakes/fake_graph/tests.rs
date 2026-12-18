@@ -551,6 +551,29 @@ fn a_server_refusing_a_files_content_id_still_gives_the_text_first() {
     text_first_comes(Data { no_cast_select: true, ..Data::default() }, "graph-text-first-no-cast");
 }
 
+/// A server that refuses a file's `contentId` asked by its type is asked once: the next
+/// message's text comes with one request, where each was asked twice.
+#[test]
+fn a_content_id_refused_is_not_asked_again() {
+    let mut d = Data { no_cast_select: true, ..Data::default() };
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    let ids: Vec<String> = (1..=2)
+        .map(|n| {
+            let raw = format!(
+                "From: Sam <sam@contoso.example>\r\nSubject: Files {n}\r\nMessage-ID: <files{n}@x>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nHello {n}\r\n--b\r\nContent-Type: application/pdf; name=a.pdf\r\nContent-Disposition: attachment; filename=a.pdf\r\n\r\nPDF\r\n--b--\r\n"
+            );
+            d.deliver(&inbox, raw.as_bytes(), false, "2024-05-06T10:00:00Z")
+        })
+        .collect();
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    for id in &ids {
+        assert!(c.download_text(id).unwrap().is_some_and(|t| String::from_utf8_lossy(&t).contains("Hello")));
+    }
+    let asked = server.data.lock().unwrap().calls.iter().filter(|c| c.contains("expand=attachments")).count();
+    assert_eq!(asked, 3, "twice for the first, once for the next");
+}
+
 fn text_first_comes(mut d: Data, name: &str) {
     let inbox = d.folder("Inbox", None, Some("inbox"));
     let big = "A".repeat(3 << 20);

@@ -85,6 +85,9 @@ pub struct Client {
     /// The mailbox requests are aimed at (`/users/{mailbox}/…` instead of `/me/…`) while a
     /// shared mailbox's folder is worked in.
     anchor: RefCell<Option<String>>,
+    /// The server refused a file's `contentId` asked by its type: not asked again on this
+    /// connection ([`Client::download_text`]).
+    no_content_id: Cell<bool>,
 }
 
 /// Turn an HTTP failure into the error the worker knows how to handle.
@@ -152,6 +155,7 @@ impl Client {
             shared_tried: Cell::new(None),
             shared_again: Cell::new(shared::SHARED_AGAIN),
             anchor: RefCell::new(None),
+            no_content_id: Cell::new(false),
         };
         c.get("/me/mailFolders/inbox?$select=id")?;
         Ok(c)
