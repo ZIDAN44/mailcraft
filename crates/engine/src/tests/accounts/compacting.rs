@@ -38,7 +38,7 @@ fn left_alone_data_files_are_measured_once_a_day_and_compacted_when_they_need_it
     s.run("mail.new", &json!({})).unwrap();
     assert!(idle(&mut s, IDLE_AFTER_S).is_empty(), "a message is being written");
     s.run("compose.discard", &json!({})).unwrap();
-    s.apply(Event::Status { account: id.clone(), status: SyncStatus::Syncing { folder: "INBOX".into() } });
+    s.apply(Event::Status { account: id.clone(), status: SyncStatus::Syncing { folder: "INBOX".into(), progress: None, waiting: Vec::new() } });
     assert!(idle(&mut s, IDLE_AFTER_S).is_empty(), "syncing");
     s.apply(Event::Status { account: id.clone(), status: SyncStatus::Online { at: NOW } });
     s.take_jobs();

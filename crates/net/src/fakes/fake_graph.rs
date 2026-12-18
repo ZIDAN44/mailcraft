@@ -147,8 +147,14 @@ pub struct Data {
     pub others: Vec<(String, bool)>,
     /// Messages whose source can't be had (the server fails on it).
     pub unreadable: Vec<String>,
+    /// A listing's first page has this many entries with no id, which MailCraft can't keep: its
+    /// list comes that many short of the part asked for (a real mailbox's 16,000 came 15,991).
+    pub short_first_page: usize,
     /// A message's change (its read state, flag…) fails on the server.
     pub unchangeable: bool,
+    /// A file's `contentId` asked of the attachments by its type's cast
+    /// (`microsoft.graph.fileAttachment/contentId`) is refused as well as asked plainly.
+    pub no_cast_select: bool,
     /// A received message's subject isn't changed, answered with this status: 403 without a
     /// permission an administrator grants (Mail-Advanced.ReadWrite, from 31 December 2026), 400
     /// as Microsoft's reference has it ("updatable only if isDraft = true").

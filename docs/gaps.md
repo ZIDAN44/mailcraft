@@ -495,6 +495,16 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   (`crates/model/src/site.rs`): the names under a country's short ones, and the shared hosting,
   dynamic DNS and tunnel names most used.
 
+### 37. Boxes in a row: what's still stretched
+
+- **Impact:** Boxes side by side in a message are as wide as their words, as in a browser, but
+  still share the whole row when the row has a width or a colour of its own, spreads its boxes
+  (`justify-content: space-between`), floats one to the right, or is a flex row in centred words.
+- **Workaround:** None: everything in them can be read, only wider than in a browser.
+- **Cause:** A row is laid out as one table, as wide as its colour and its width: boxes narrower
+  than it need the room left over kept beside, between or after them
+  (`crates/mime/src/layout/box_row.rs`).
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.

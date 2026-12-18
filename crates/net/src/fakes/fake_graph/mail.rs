@@ -138,7 +138,11 @@ impl Data {
         let top: usize = param(query, "$top").and_then(|t| t.parse().ok()).unwrap_or(10);
         let skip: usize = param(query, "$skip").and_then(|s| s.parse().ok()).unwrap_or(0);
         let more = list.len() > skip.saturating_add(top);
-        let list: Vec<Value> = list.into_iter().skip(skip).take(top).map(|m| self.message_json(m)).collect();
+        let short = if skip == 0 { self.short_first_page } else { 0 };
+        let mut list: Vec<Value> = list.into_iter().skip(skip).take(top).map(|m| self.message_json(m)).collect();
+        for m in list.iter_mut().rev().take(short) {
+            m["id"] = Value::Null;
+        }
         let mut v = json!({ "value": list });
         if more {
             let rest: String = query.split('&').filter(|kv| !kv.starts_with("$skip=")).collect::<Vec<_>>().join("&");
@@ -161,8 +165,21 @@ impl Data {
                 ok(json!({ "id": id, "parentFolderId": drafts }))
             }
             // With its body and files' list (a message's text first, issue #24).
+            // As Graph: `contentId` is a file's own, not every attachment's.
+            ("GET", ["me", "messages", _])
+                if query.contains("$expand=attachments")
+                    && query.split([',', '(', ')', '&']).any(|f| f == "contentId" || (self.no_cast_select && f.ends_with("/contentId"))) =>
+            {
+                error(
+                    400,
+                    "BadRequest",
+                    "Parsing OData Select and Expand failed: Could not find a property named 'contentId' on type 'microsoft.graph.attachment'.",
+                )
+            }
             ("GET", ["me", "messages", id]) if query.contains("$expand=attachments") => match self.message(id) {
                 Some(m) => {
+                    // A file's `contentId` only when it's asked for, as Graph gives what's selected.
+                    let content_id = query.contains("fileAttachment/contentId");
                     let mut v = self.message_json(m);
                     let p = mailcraft_mime::parse(&m.raw);
                     v["body"] = json!({"contentType": "text", "content": p.as_ref().map(|p| p.text.clone())});
@@ -170,7 +187,7 @@ impl Data {
                         .map(|p| p
                             .attachments
                             .iter()
-                            .map(|a| json!({"@odata.type": "#microsoft.graph.fileAttachment", "name": a.name, "contentType": a.mime, "size": a.size, "isInline": a.inline, "contentId": a.content_id}))
+                            .map(|a| json!({"@odata.type": "#microsoft.graph.fileAttachment", "name": a.name, "contentType": a.mime, "size": a.size, "isInline": a.inline, "contentId": a.content_id.as_ref().filter(|_| content_id)}))
                             .collect::<Vec<_>>())
                         .unwrap_or_default());
                     ok(v)

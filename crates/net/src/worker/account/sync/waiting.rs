@@ -14,6 +14,28 @@ pub(super) const BY_HAND: Duration = Duration::from_secs(365 * 24 * 3600);
 pub(super) const QUIET_MINUTES: u32 = 10;
 
 impl Worker {
+    /// The next batch of `folder`'s messages downloaded ahead (or the next part of its list),
+    /// with nothing else waiting: queued with what's asked, it went before what came during the
+    /// batch before it. A download of hours doesn't hold new mail back either: it's looked for
+    /// when that's due, as while waiting.
+    pub(crate) fn go_on_ahead(&mut self, folder: &str) {
+        if self.cancel_asked() {
+            self.more_ahead.clear();
+            return;
+        }
+        if self.soon.iter().any(|(at, _)| *at <= Instant::now()) {
+            self.sync_soon_folders();
+        }
+        // (Asked before the time is: one never looked at is due as it's asked.)
+        let due = self.look_due();
+        if self.conn.is_some() && Instant::now() >= due {
+            self.look_for_mail();
+        }
+        if self.conn.is_some() && self.folders.iter().any(|f| f.path == folder) {
+            self.sync_one(folder);
+        }
+    }
+
     /// Wait for new mail: IDLE on the Inbox when the server supports it, told of the other folders
     /// too where it offers NOTIFY; else poll.
     pub(crate) fn wait_for_mail(&mut self, rx: &Receiver<Job>) {
