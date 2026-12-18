@@ -320,7 +320,10 @@ impl Activity {
                 icon,
                 title: super::send_receive::email(s, &r.account),
                 detail,
-                permille: r.transfer.permille(),
+                // The bar with the words: how far the folder has come, not how many folders are
+                // done (found in the app: 1,000 of 1,253 downloaded over an empty bar, none of
+                // the two folders done yet).
+                permille: syncing_permille(progress).or_else(|| r.transfer.permille()),
                 action: Some(("Details", Do::SendReceive)),
                 quiet: true,
             });

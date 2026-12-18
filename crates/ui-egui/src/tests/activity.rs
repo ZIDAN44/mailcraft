@@ -177,6 +177,29 @@ fn a_long_sync_says_how_far_it_has_come_and_what_waits() {
     assert_eq!(bar, Some(70), "the list's share while it comes");
 }
 
+/// Found in the app: during a Send / Receive the bar under how far the folder had come counted
+/// the folders done, and stayed empty while the first one's thousands came.
+#[test]
+fn a_send_receive_bar_follows_the_folder_coming() {
+    use mailcraft_engine::model::job::{Transfer, TransferKind};
+    let (mut a, _) = app("activity-progress-receiving");
+    let added =
+        a.session.run("account.add", &serde_json::json!({"email": "zoe@imap.example", "password": "pw", "imapHost": "imap.example"})).unwrap();
+    let id = added["account"].as_str().unwrap().to_string();
+    a.session.run("mail.sync", &serde_json::json!({})).unwrap();
+    let transfer = Transfer { folders_total: 2, ..Transfer::working(TransferKind::Receiving) };
+    a.session.apply(MailEvent::Transfer { account: id.clone(), transfer });
+    let progress = mailcraft_engine::model::SyncProgress { listed: 1250, total: 1250, downloaded: 1000, ahead: 1250 };
+    a.session.apply(MailEvent::Status {
+        account: id,
+        status: SyncStatus::Syncing { folder: "INBOX".into(), progress: Some(progress), waiting: Vec::new() },
+    });
+    let now = crate::app::activity::Activity::of(&a.session, &Default::default(), &Default::default(), 0.0);
+    let rows: Vec<_> = now.work.iter().map(|w| (w.key.as_str(), w.detail.as_str(), w.permille)).collect();
+    let row = now.work.iter().find(|w| w.key.starts_with("Receiving:") && w.detail.contains(": 1,000 of 1,250 downloaded"));
+    assert_eq!(row.map(|w| w.permille), Some(Some(800)), "{rows:?}");
+}
+
 /// Work going on by itself for a moment (an account checked, an index pass for a few new
 /// messages) never shows: the button and its ring came and went with each, a flicker too quick
 /// to see what it was. Work that lasts shows, a short pause doesn't put it out, and work the user
