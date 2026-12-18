@@ -41,6 +41,7 @@ on GitHub.
 - Buttons side by side in a message, and the boxes of a row laid out with CSS (`display: flex`, `inline-block`), are as wide as their words and where the sender puts them, as in a browser, on screen and printed: they were stretched across the whole message. Those that share the row (`flex: 1`, widths in percent) still fill it.
 - Exchange and JMAP: messages no longer open with another's text after MailCraft was closed, or its offline settings changed, while a folder downloaded: the numbers given new messages are kept before the list that uses them, and only by the connection at work now (#448).
 - On a Microsoft 365 account, a message with files that isn't kept yet shows its text first again, where Graph refused the request (HTTP 400) and the message waited for its files. (#458)
+- In everything with someone, a search for `attachment:` finds the messages with a file of that name alone, not those that only say the word in their text too; an AI agent's `everything_with` as well.
 
 ## 0.46.0
 

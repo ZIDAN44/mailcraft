@@ -113,6 +113,9 @@ fn everything_with_someone_from_their_mail() {
     let r = a.refined("second");
     assert_eq!((r.message_count(), r.threads[0].messages[0].subject.as_str()), (1, "The cut"));
     assert_eq!(a.refined("notes").message_count(), 1, "by its file's name");
+    assert_eq!(a.refined("attachment:notes").message_count(), 1);
+    assert_eq!(a.refined("attachment:second").message_count(), 0, "a word of the text isn't a file's name");
+    assert_eq!(a.refined("-attachment:second").message_count(), 2);
     assert_eq!(a.refined("nowhere-word").message_count(), 0);
 
     // Someone with no mail, and no address at all.
