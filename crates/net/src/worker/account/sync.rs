@@ -633,15 +633,15 @@ impl Worker {
         self.main.is_none().then_some(SaysProgress { waiting, total })
     }
 
-    /// The folders to be synced after `path`, in turn: the rest of a full sync, then those asked
-    /// for on their own (each once).
+    /// The folders to be synced after `path`, in turn: the rest of a full sync, those asked for
+    /// on their own, then those with more to download ahead (each once).
     fn waiting_folders(&self, path: &str) -> Vec<String> {
         let queued = self.queue.iter().filter_map(|j| match j {
             Job::SyncFolder { folder, .. } => Some(folder),
             _ => None,
         });
         let mut waiting: Vec<String> = Vec::new();
-        for f in self.sync_left.iter().chain(queued) {
+        for f in self.sync_left.iter().chain(queued).chain(&self.more_ahead) {
             if f != path && !waiting.contains(f) {
                 waiting.push(f.clone());
             }
