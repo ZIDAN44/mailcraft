@@ -28,6 +28,7 @@ on GitHub.
 - **Categories** and **Rules** come back once you've made or changed one in them, saved or cancelled, instead of closing with it; and **Signatures** stays open after **Save**, for another (#492).
 - The size limit for messages downloaded ahead to read offline is 20 MB to start, where it was 2 MB and couldn't be changed (2 MB still in the browser, which holds mail in memory) (#448).
 - With more than a thousand messages kept from each folder, an Exchange account's big folder shows its newest thousand in seconds and the rest follow, where nothing showed until every message's details had come (#448).
+- On a Microsoft 365 account, messages downloaded to read offline come faster: connections are reused, three messages come at once (one left free for a message you open), and they're written to the data file together. (#498)
 
 ### Fixed
 

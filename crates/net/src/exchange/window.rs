@@ -34,6 +34,17 @@ pub(crate) trait Window {
     fn ahead(&self, m: &Summary, opts: &SyncOptions) -> bool;
     /// A message's source, or its size when it turns out too big to keep ahead.
     fn source(&self, id: &str, opts: &SyncOptions) -> Result<Ahead>;
+    /// Each of `items` (`(number, server id)`) downloaded ahead, passed to `on_item` as it comes,
+    /// in their order: one at a time here; a transport able to download several at once
+    /// overrides it. `on_item` returning `Ok(false)` stops it, and an error stops it with that.
+    fn fetch_sources(&self, items: &[(u32, String)], opts: &SyncOptions, mut on_item: impl FnMut(u32, Result<Ahead>) -> Result<bool>) -> Result<()> {
+        for (n, id) in items {
+            if !on_item(*n, self.source(id, opts))? {
+                break;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// A source downloaded ahead ([`Window::source`]).
@@ -244,6 +255,10 @@ pub(crate) fn apply_listing<W: Window>(
 /// rather than once every header of a folder of tens of thousands has come.
 pub(crate) const LIST_FIRST: usize = 1000;
 
+/// Sources downloaded ahead written in one data-file transaction (or fewer, once
+/// [`mailcraft_store::BACKGROUND_COMMIT`] bytes have come).
+const PREFETCH_BATCH: usize = 16;
+
 /// How many of a folder's newest to list this sync when `kept` are in its list: four times as
 /// many each sync ([`SyncReport::more_ahead`] asks for the next at once), up to `window`. Each
 /// sync lists again what the last one did (the newest come first), so the steps grow: a folder
@@ -274,7 +289,8 @@ fn prefetch<W: Window>(
         .filter_map(|m| Some((m.key.uid, st.id(m.key.uid)?.to_string())))
         .collect();
     let full = wanted.len() >= opts.ahead_per_sync;
-    if wanted.is_empty() {
+    // Cancelled while the folder was listed: none is begun (several are, at once).
+    if wanted.is_empty() || !midway.going_on() {
         return Ok((0, false));
     }
     let mut at = places(fs);
@@ -286,55 +302,75 @@ fn prefetch<W: Window>(
     let mut failures = AheadFailures::new();
     // The bytes downloaded, and whether the batch stopped at the sync's cap with more to come.
     let (mut bytes, mut cut) = (0u64, false);
-    for (n, id) in &wanted {
-        if bytes >= opts.ahead_bytes_per_sync || !midway.going_on() {
-            cut = true;
-            break;
-        }
-        let raw = match c.source(id, opts) {
+    // Sources come and not yet written: written in batches, one transaction each.
+    let mut pending: Vec<(MessageKey, Vec<u8>)> = Vec::new();
+    let mut pending_bytes = 0usize;
+    let mut handled = 0usize;
+    let stopped = c.fetch_sources(&wanted, opts, |n, raw| {
+        handled += 1;
+        let came = match raw {
             Ok(raw) => {
                 failures.ok();
                 bytes = bytes.saturating_add(raw.size());
-                raw
+                Some(raw)
             }
             Err(e) => {
                 failures.failed(&format!("{account}/{folder}: message {n}"), e)?;
-                continue;
+                None
             }
         };
-        let Some(m) = at.get(n).and_then(|&i| fs.messages.get_mut(i)).map(SharedSummary::make_mut) else { continue };
-        let raw = match raw {
-            Ahead::Came(raw) => raw,
+        let m = at.get(&n).and_then(|&i| fs.messages.get_mut(i)).map(SharedSummary::make_mut);
+        match (m, came) {
+            (Some(m), Some(Ahead::Came(raw))) => {
+                fill_from_source(m, &raw);
+                pending_bytes = pending_bytes.saturating_add(raw.len());
+                pending.push((m.key.clone(), raw));
+                fetched += 1;
+                so_far.downloaded = so_far.downloaded.saturating_add(1);
+                if pending.len() >= PREFETCH_BATCH || pending_bytes >= mailcraft_store::BACKGROUND_COMMIT || fetched % opts.shown_every() == 0 {
+                    pending_bytes = 0;
+                    let batch = std::mem::take(&mut pending);
+                    if_kept(store, account, seen, || store.write_bodies(batch))?;
+                }
+                if fetched % opts.shown_every() == 0 {
+                    midway.waiting(fs);
+                    // Places again: a message moved here meanwhile is out of the list.
+                    at = places(fs);
+                    if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
+                    midway.saved();
+                    midway.shown();
+                    crate::sync::progress_again(store, fs, opts, |m| c.ahead(m, opts), so_far);
+                    midway.progress(*so_far);
+                }
+            }
             // Its size kept (Graph lists none), so it isn't downloaded again every sync to be
             // dropped again ([`Window::ahead`]), until the cap is raised.
-            Ahead::TooBig(size) => {
+            (Some(m), Some(Ahead::TooBig(size))) => {
                 resized |= m.size != size;
                 m.size = size;
                 put_off += 1;
-                continue;
             }
-        };
-        if_kept(store, account, seen, || store.write_body(&m.key, &raw))?;
-        fill_from_source(m, &raw);
-        fetched += 1;
-        so_far.downloaded = so_far.downloaded.saturating_add(1);
-        if fetched % opts.shown_every() == 0 {
-            midway.waiting(fs);
-            // Places again: a message moved here meanwhile is out of the list.
-            at = places(fs);
-            if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
-            midway.saved();
-            midway.shown();
-            crate::sync::progress_again(store, fs, opts, |m| c.ahead(m, opts), so_far);
-            midway.progress(*so_far);
+            _ => {}
         }
+        if handled < wanted.len() && (bytes >= opts.ahead_bytes_per_sync || !midway.going_on()) {
+            cut = true;
+            return Ok(false);
+        }
+        Ok(true)
+    });
+    // Those downloaded before a stop (a refused sign-in, failures running) are kept all the same,
+    // not downloaded again; the stop's error is said once they are.
+    if !pending.is_empty() {
+        if_kept(store, account, seen, || store.write_bodies(pending))?;
     }
     midway.waiting(fs);
     if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
     midway.saved();
-    if resized {
+    // After a stop too: the sync ends with its error, and nothing shows the folder then.
+    if resized || stopped.is_err() {
         midway.shown();
     }
+    stopped?;
     Ok((fetched, (full || cut) && fetched + put_off > 0))
 }
 
